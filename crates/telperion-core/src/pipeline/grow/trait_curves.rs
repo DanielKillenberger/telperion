@@ -2,10 +2,16 @@
 //! Every parameter acts by degree and is dormant at `0.0`; zero species branches.
 
 use super::arena::Segment;
+use super::rng::{key_mix, unit_f64};
 use super::traits::{ModelConstants, Traits};
 
 /// The buds the fork zone releases on the first stem at full `stem_fork`.
 const STEM_FORK_BUDS: f64 = 4.0;
+/// How far a tree's own fork height may stand from its species', in bands.
+const FORK_HEIGHT_DRIFT: f64 = 0.4;
+/// The likelihood over which a bud's stem share rises from none to whole.
+const FORK_DRAW_SOFT: f64 = 0.3;
+const TAG_FORK: u64 = 0x464F_524B;
 
 #[inline]
 pub(super) fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
@@ -195,25 +201,44 @@ impl Traits {
         }
     }
 
-    /// How far `z` is from the fork height, in bands: the fork zone reaches
-    /// one band above and below `stem_fork_height_m`, a metre at the ground
-    /// and gently wider with the height.
-    #[inline]
-    fn stem_fork_offset(&self, z: f64) -> f64 {
+    /// One tree's fork zone, its height and its band in metres: the
+    /// species' favoured height (`stem_fork_height_m`) and band, a metre at
+    /// the ground and gently wider with the height, each moved by a draw of
+    /// the tree's `root` key, so two seeds of one species fork at different
+    /// heights over different depths. A fork at the ground stays there.
+    fn stem_fork_zone(&self, root: u64) -> (f64, f64) {
         let band = 1.0 + 0.125 * self.stem_fork_height_m;
-        ((z - self.stem_fork_height_m) / band).clamp(-1.0, 1.0)
+        let reach = self.stem_fork_height_m.min(FORK_HEIGHT_DRIFT * band);
+        let drift = 2.0 * unit_f64(key_mix(root, TAG_FORK, 1, 0)) - 1.0;
+        let width = 0.75 + 0.5 * unit_f64(key_mix(root, TAG_FORK, 2, 0));
+        (self.stem_fork_height_m + drift * reach, band * width)
     }
 
-    /// How strongly stems fork at height `z`: `stem_fork` at
-    /// `stem_fork_height_m`, easing to nothing a band above and below it.
+    /// How far `z` is from the tree's fork height, in bands: its fork zone
+    /// reaches one band above and below.
     #[inline]
-    pub fn stem_fork_at(&self, z: f64) -> f64 {
+    fn stem_fork_offset(&self, z: f64, root: u64) -> f64 {
+        let (height, band) = self.stem_fork_zone(root);
+        ((z - height) / band).clamp(-1.0, 1.0)
+    }
+
+    /// How likely a bud at height `z` is to grow as a stem: `stem_fork` at
+    /// the tree's fork height, easing to nothing a band above and below it.
+    #[inline]
+    pub fn stem_fork_at(&self, z: f64, root: u64) -> f64 {
         if self.stem_fork <= 0.0 {
             return 0.0;
         }
-        let u = self.stem_fork_offset(z);
+        let u = self.stem_fork_offset(z, root);
         let near = 1.0 - u * u;
         self.stem_fork * near * near
+    }
+
+    /// The height a clump's stems are seated toward on the collar of the
+    /// tree `root` keys.
+    #[inline]
+    pub fn stem_fork_height(&self, root: u64) -> f64 {
+        self.stem_fork_zone(root).0
     }
 
     /// How much of a stem `parent` hands on to the shoots born on it: all
@@ -225,12 +250,22 @@ impl Traits {
         f64::from(parent.stem_share) * 0.5_f64.powi(i32::from(parent.order))
     }
 
-    /// The stem share of a shoot born at height `z` on `parent`
-    /// (`Segment::stem_share`): the fork's strength there by its parent's
-    /// lineage. Zero wherever `stem_fork` is.
+    /// The stem share of the shoot `key` born at height `z` on `parent`
+    /// (`Segment::stem_share`). Each bud draws its own lot against the
+    /// fork's likelihood there: a bud whose draw the likelihood passes
+    /// grows as a stem by its parent's lineage, one it does not reach stays
+    /// a branch, and between them the share rises over `FORK_DRAW_SOFT` of
+    /// likelihood, so a fixed seed moves without a jump as a row is
+    /// dragged while two seeds pick different buds. Zero wherever
+    /// `stem_fork` is, and every bud's whole lineage at a likelihood of one.
     #[inline]
-    pub fn stem_share_born(&self, z: f64, parent: &Segment) -> f64 {
-        self.stem_fork_at(z) * Self::stem_lineage(parent)
+    pub fn stem_share_born(&self, z: f64, parent: &Segment, root: u64, key: u64) -> f64 {
+        let likely = self.stem_fork_at(z, root);
+        if likely <= 0.0 {
+            return 0.0;
+        }
+        let from = (1.0 - FORK_DRAW_SOFT) * unit_f64(key_mix(key, TAG_FORK, 3, 0));
+        smoothstep(from, from + FORK_DRAW_SOFT, likely) * Self::stem_lineage(parent)
     }
 
     /// The buds a flush of `parent` releases beside its own between heights
@@ -240,7 +275,7 @@ impl Traits {
     /// however many flushes it takes. A flush from the collar has no `lo`:
     /// it releases what the ground cut off.
     #[inline]
-    pub fn stem_buds_released(&self, lo: Option<f64>, hi: f64, parent: &Segment) -> f64 {
+    pub fn stem_buds_released(&self, lo: Option<f64>, hi: f64, parent: &Segment, root: u64) -> f64 {
         if self.stem_fork <= 0.0 {
             return 0.0;
         }
@@ -252,8 +287,8 @@ impl Traits {
             let u2 = u * u;
             0.5 + 0.9375 * u * (1.0 - u2 * (2.0 / 3.0 - 0.2 * u2))
         };
-        let from = lo.map_or(-1.0, |z| self.stem_fork_offset(z));
-        let span = (below(self.stem_fork_offset(hi)) - below(from)).max(0.0);
+        let from = lo.map_or(-1.0, |z| self.stem_fork_offset(z, root));
+        let span = (below(self.stem_fork_offset(hi, root)) - below(from)).max(0.0);
         STEM_FORK_BUDS * self.stem_fork * span * Self::stem_lineage(parent)
     }
 

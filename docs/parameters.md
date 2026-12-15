@@ -4634,7 +4634,7 @@ Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zer
 
 ### `/traits/form/stemFork`
 
-Codominant stem reiteration: how far a branch or fork born on a stem in the fork zone keeps the leader's vigour, its youth and its upright growth, and so thickens into a stem of its own beside it; dormant at zero.
+Codominant stem reiteration: how likely a branch or fork born on a stem in the fork zone is to keep the leader's vigour, its youth and its upright growth, and so thicken into a stem of its own beside it. Each bud draws its own lot, so seeds of one species bear different numbers of stems; dormant at zero.
 
 - real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
@@ -4643,7 +4643,7 @@ Codominant stem reiteration: how far a branch or fork born on a stem in the fork
 
 ### `/traits/form/stemForkHeightM`
 
-Height on the trunk where stemFork peaks, falling to nothing a band above and below it: the ground for a coppice clump on one collar, a metre or two for a low multi-trunk tree, higher for codominant leaders on a clear bole; dormant while stemFork is zero.
+Height on the trunk the species favours for its fork: stemFork peaks near it and falls to nothing a band above and below, and each tree draws its own height and band about it, so seeds fork at different heights. The ground for a coppice clump on one collar, a metre or two for a low multi-trunk tree, higher for codominant leaders on a clear bole; dormant while stemFork is zero.
 
 - real, m, [0, 20], default 0
 - read by grow; removed growth path: as the direct build

@@ -230,17 +230,20 @@ crate::catalogue::rows! {
             wire: 465, check: value(Site::Traits, 42, "crownClearStrength"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Codominant stem reiteration: how far a branch or fork born on a
-        /// stem in the fork zone keeps the leader's vigour, its youth and
-        /// its upright growth, and so thickens into a stem of its own
-        /// beside it; dormant at zero.
+        /// Codominant stem reiteration: how likely a branch or fork born on
+        /// a stem in the fork zone is to keep the leader's vigour, its
+        /// youth and its upright growth, and so thicken into a stem of its
+        /// own beside it. Each bud draws its own lot, so seeds of one
+        /// species bear different numbers of stems; dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub stem_fork: f64 = "stemFork" "-" Bounds::closed(0.0, 1.0) => [Grow] {
             wire: 471, check: value(Site::Traits, 43, "stemFork"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Height on the trunk where stemFork peaks, falling to nothing a
-        /// band above and below it: the ground for a coppice clump on one
+        /// Height on the trunk the species favours for its fork: stemFork
+        /// peaks near it and falls to nothing a band above and below, and
+        /// each tree draws its own height and band about it, so seeds fork
+        /// at different heights. The ground for a coppice clump on one
         /// collar, a metre or two for a low multi-trunk tree, higher for
         /// codominant leaders on a clear bole; dormant while stemFork is
         /// zero.

@@ -578,23 +578,35 @@ fn the_vocabulary_names_the_stems_and_the_swollen_bole() {
 fn a_stronger_fork_grows_thicker_and_taller_stems() {
     let walk = [0.0, 0.35, 0.70, 1.0].map(|fork| forked(40, fork, 1.5));
     assert!(stems(&walk[0]).1.is_empty(), "no fork, no stem");
-    // The branches the zone bears unforked, read on a fork too slight to
-    // move them: the walk's first step.
+    // A fork too slight to pass any bud's draw moves the tree by the buds
+    // it releases and no more: the walk's first step.
     let slight = forked(40, 1e-6, 1.5);
     let (near, far) = (wood(&walk[0]), wood(&slight));
     assert!((far / near - 1.0).abs() < 0.002, "{near} to {far} m3");
     assert!((stems(&slight).0 - stems(&walk[0]).0).abs() < 0.03);
-    let mut before = leaders(&slight);
-    assert!(before.1 < 0.35, "branches reach {}", before.1);
-    for g in &walk[1..] {
-        let now = leaders(g);
-        assert!(now.0 > 1.15 * before.0, "girth {} to {}", before.0, now.0);
-        assert!(now.1 > before.1 + 0.08, "reach {} to {}", before.1, now.1);
+    // Each step passes more buds' draws: the stems' wood and reach only
+    // rise, and by the last two steps they stand with the leader.
+    let standing = |g: &GrowthSession| {
+        let (height, stems) = stems(g);
+        stems.iter().filter(|s| s.top > 0.7 * height).count()
+    };
+    let mut before = (0.0, 0.0, 0);
+    for (k, g) in walk.iter().enumerate().skip(1) {
+        let (girth, reach, _) = leaders(g);
+        let now = (girth, reach, standing(g));
+        assert!(now.0 >= before.0, "girth {} to {}", before.0, now.0);
+        assert!(now.1 >= before.1, "reach {} to {}", before.1, now.1);
+        assert!(now.2 >= before.2, "{} stems to {}", before.2, now.2);
+        assert!(
+            k < 2 || now.0 > 1.15 * before.0,
+            "girth {} to {}",
+            before.0,
+            now.0
+        );
         before = now;
     }
-    let (height, full) = stems(&walk[3]);
     assert!(before.1 > 0.85, "full stems reach {}", before.1);
-    assert!(full.iter().filter(|s| s.top > 0.7 * height).count() >= 3);
+    assert!(before.2 >= 3, "{} stems stand with the leader", before.2);
     // A fine walk: growth is discrete below a shoot, so a step moves the
     // wood by that grain and no more.
     let fine: Vec<_> = (0..=10)
@@ -603,7 +615,7 @@ fn a_stronger_fork_grows_thicker_and_taller_stems() {
     for pair in fine.windows(2) {
         let (a, b) = (&pair[0], &pair[1]);
         assert!((wood(b) / wood(a) - 1.0).abs() < 0.03);
-        assert!((leaders(b).0 / leaders(a).0 - 1.0).abs() < 0.05);
+        assert!((leaders(b).0 / leaders(a).0 - 1.0).abs() < 0.10);
         assert!((stems(b).0 / stems(a).0 - 1.0).abs() < 0.015);
     }
 }
@@ -713,7 +725,7 @@ fn a_cut_through_a_reiterated_stem_leaves_the_tree_growing() {
         let stem = |s: &&Segment| s.alive() && s.order == 1 && s.reiterated() > 0.5;
         let kept = a.segs.iter().filter(stem).count();
         // Clear of the trunk, so the cut takes the stem and not the collar.
-        let clear = |s: &&Segment| s.midpoint_v3()[..2].iter().all(|v| v.abs() > 0.2);
+        let clear = |s: &&Segment| s.midpoint_v3()[0].hypot(s.midpoint_v3()[1]) > 0.25;
         let out = a.segs.iter().filter(stem).filter(clear);
         let cut = out.max_by(|x, y| x.section.total_cmp(&y.section));
         let mid = cut.expect("a stem").midpoint_v3();
@@ -744,34 +756,82 @@ fn a_cut_through_a_reiterated_stem_leaves_the_tree_growing() {
 fn a_sprout_on_a_stem_is_a_branch_above_the_fork() {
     let mut traits = traits_of(Preset::Ordinary);
     (traits.stem_fork, traits.stem_fork_height_m) = (0.9, 0.0);
-    let mut g = session(traits.clone(), 42);
-    g.grow_to(25);
-    g.cut(&above(0.6 * height(&g))).unwrap();
-    g.grow_to(28);
-    let segs = &g.arena().segs;
     let (mut woken, mut replaced) = (0, 0);
-    for s in segs.iter().filter(|s| s.alive() && s.parent != u32::MAX) {
-        let parent = &segs[s.parent as usize];
-        let off: f32 = (0..3).map(|k| (s.base[k] - parent.tip[k]).abs()).sum();
-        let aside = f64::from(off) > 0.25 * parent.length;
-        if s.birth_year <= 25 || parent.birth_year > 25 || !aside || parent.order == 0 {
-            continue;
-        }
-        if parent.flags & FLAG_SEVERED != 0 {
-            assert_eq!((s.order, s.stem_share), (parent.order, parent.stem_share));
-            replaced += usize::from(parent.reiterated() > 0.5);
-        } else {
-            let law = traits.stem_share_born(f64::from(s.base[2]), parent);
-            assert!(
-                f64::from(s.stem_share) <= law + 1e-6,
-                "{} of {law}",
-                s.stem_share
-            );
-            woken += usize::from(parent.reiterated() > 0.5 && s.base[2] > 1.2);
+    for seed in [42, 7, 13, 99] {
+        let mut g = session(traits.clone(), seed);
+        g.grow_to(25);
+        g.cut(&above(0.6 * height(&g))).unwrap();
+        g.grow_to(28);
+        let segs = &g.arena().segs;
+        for s in segs.iter().filter(|s| s.alive() && s.parent != u32::MAX) {
+            let parent = &segs[s.parent as usize];
+            let off: f32 = (0..3).map(|k| (s.base[k] - parent.tip[k]).abs()).sum();
+            let aside = f64::from(off) > 0.25 * parent.length;
+            if s.birth_year <= 25 || parent.birth_year > 25 || !aside || parent.order == 0 {
+                continue;
+            }
+            if parent.flags & FLAG_SEVERED != 0 {
+                assert_eq!((s.order, s.stem_share), (parent.order, parent.stem_share));
+                replaced += usize::from(parent.reiterated() > 0.5);
+            } else {
+                let z = f64::from(s.base[2]);
+                let law = traits.stem_share_born(z, parent, segs[0].key, s.key);
+                let share = f64::from(s.stem_share);
+                assert!((share - law).abs() < 1e-3, "{share} of {law} at {z} m");
+                assert!(z < 1.5 || share == 0.0, "{share} at {z} m");
+                woken += usize::from(parent.reiterated() > 0.5 && z > 1.5);
+            }
         }
     }
     assert!(
         woken > 0 && replaced > 0,
         "{woken} woken, {replaced} replaced"
     );
+}
+
+/// Seeds of one species fork differently: the fork height is where the
+/// species favours a fork, not where every tree has one. Each tree draws its
+/// own zone and each bud its own lot, so the stems' number and the height
+/// they leave at vary from seed to seed, while one seed grows the same tree
+/// every time and moves without a jump as the height is dragged.
+#[test]
+fn seeds_of_one_species_fork_at_their_own_heights() {
+    let tree = |seed: u64, at: f64| {
+        let traits = birch(40.0, 0.85, at, 0.0, 0.45).traits.to_traits();
+        let mut g = GrowthSession::begin(traits, ModelConstants::default(), seed);
+        g.grow_to(40);
+        g
+    };
+    // The stems that stand with the leader, and the lowest of their seats.
+    let fork = |g: &GrowthSession| {
+        let (height, stems) = stems(g);
+        let standing = stems.iter().filter(|s| s.top > 0.7 * height);
+        let seats: Vec<f64> = standing.map(|s| s.seat).collect();
+        (seats.len(), seats.iter().copied().fold(f64::MAX, f64::min))
+    };
+    let seeds = [42, 7, 13, 99];
+    let forks = seeds.map(|seed| fork(&tree(seed, 1.5)));
+    for (seed, (count, low)) in seeds.iter().zip(forks) {
+        assert!(count >= 2, "seed {seed}: {count} stems");
+        assert!((0.5..2.6).contains(&low), "seed {seed}: forked at {low} m");
+        assert_eq!(digest(&tree(*seed, 1.5)), digest(&tree(*seed, 1.5)));
+    }
+    let mut counts: Vec<usize> = forks.iter().map(|f| f.0).collect();
+    counts.sort_unstable();
+    counts.dedup();
+    assert!(counts.len() >= 3, "stem counts {forks:?}");
+    let lows = forks.map(|f| f.1);
+    let spread =
+        lows.iter().copied().fold(0.0, f64::max) - lows.iter().copied().fold(9.0, f64::min);
+    assert!(spread > 0.3, "fork heights {lows:?}");
+    // One seed, the height dragged: growth's own grain and no more.
+    let drag: Vec<_> = (0..=8)
+        .map(|k| tree(7, 1.5 + 0.002 * f64::from(k)))
+        .collect();
+    for pair in drag.windows(2) {
+        let (a, b) = (&pair[0], &pair[1]);
+        assert!((wood(b) / wood(a) - 1.0).abs() < 0.05);
+        assert!((leaders(b).0 / leaders(a).0 - 1.0).abs() < 0.03);
+        assert!((stems(b).0 / stems(a).0 - 1.0).abs() < 0.015);
+    }
 }

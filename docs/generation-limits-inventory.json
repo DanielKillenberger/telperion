@@ -4600,5 +4600,17 @@
     "site": "if self . stem_fork < = 0 . 0 {",
     "classification": "algorithm",
     "reason": "Dormancy of the fork's bud release where stemFork is zero (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". min ( FORK_HEIGHT_DRIFT * band )",
+    "classification": "algorithm",
+    "reason": "A tree's own fork height drifts from its species' by no more than that height itself, so a fork at the ground stays at the ground; a placement, not a bound on growth (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if likely < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormancy of a bud's stem share where the fork has no likelihood, so no draw is made outside the fork zone or on an unforked tree (multistem-and-caudex-trunk)."
   }
 ]

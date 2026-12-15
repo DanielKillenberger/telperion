@@ -242,7 +242,7 @@ fn fork_seat(s: &Segment, key: u64, above: f64, traits: &Traits) -> Option<f64> 
     if traits.stem_fork <= 0.0 || s.parent != u32::MAX {
         return None;
     }
-    let seat = traits.stem_fork_height_m.max(COLLAR_SEAT_M)
+    let seat = traits.stem_fork_height(s.key).max(COLLAR_SEAT_M)
         + COLLAR_SPREAD_M * unit_f64(key_mix(key, 13, 14, 15));
     let grown = s.length + above;
     let near = 1.0 - traits.stem_fork;
@@ -291,6 +291,7 @@ pub fn build_proposal(
     let mut total_new_shoots = 0u64;
 
     let n_base = segs.len();
+    let root = segs.first().map_or(0, |s| s.key);
     let a_f = traits.fine_shoot_leaf_m2;
     let v_f = traits.fine_shoot_wood_vol(r_ls);
     let pa_step_eff = traits.pa_step_eff(mc);
@@ -328,7 +329,7 @@ pub fn build_proposal(
                 let (order, stem) = if s.flags & FLAG_SEVERED != 0 {
                     (s.order, s.stem_share)
                 } else {
-                    (1, traits.stem_share_born(mid[2], s) as f32)
+                    (1, traits.stem_share_born(mid[2], s, root, key) as f32)
                 };
                 extras.push(TrialSeg {
                     parent: cand.seg_idx,
@@ -459,7 +460,7 @@ pub fn build_proposal(
                         is_stem: false,
                     });
                     if record {
-                        let stem = traits.stem_share_born(base[2], s);
+                        let stem = traits.stem_share_born(base[2], s, root, key);
                         let pa = (s.pa + (1.0 - stem) * (mc.relay_pa_frac * pa_step_eff)).min(1.0);
                         meta_segs.push(CommittedNewSeg {
                             parent: cand.seg_idx,
@@ -489,8 +490,8 @@ pub fn build_proposal(
                 if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
                     // Where stems fork the flush releases buds of its own.
                     let low = (s.parent != u32::MAX).then_some(base[2]);
-                    let expected =
-                        m_exp * (1.0 - share) + traits.stem_buds_released(low, cont_tip[2], s);
+                    let expected = m_exp * (1.0 - share)
+                        + traits.stem_buds_released(low, cont_tip[2], s, root);
                     let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999))
                         * std::f64::consts::TAU;
                     let ins_lat = traits.insertion_at(s.pa);
@@ -561,7 +562,7 @@ pub fn build_proposal(
                             is_stem: false,
                         });
                         if record {
-                            let stem = traits.stem_share_born(attach_pos[2], s);
+                            let stem = traits.stem_share_born(attach_pos[2], s, root, lat_key);
                             meta_segs.push(CommittedNewSeg {
                                 parent: lat_parent,
                                 key: lat_key,
