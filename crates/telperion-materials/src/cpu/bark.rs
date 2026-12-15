@@ -160,12 +160,15 @@ pub(crate) fn cross_crack_field(
     n_tracks: f32,
     d_fissure: f32,
     ridge_u: f32,
+    warp_y: f32,
     n_seg: f32,
     seed_off: f32,
 ) -> [f32; 4] {
     let y_phase = site01(ridge_id, seed_off + 2.0, n_tracks, 1.0);
-    let slant = 0.34 * site(ridge_id, seed_off + 5.0, n_tracks, 1.0);
-    let y_loc = q_y * n_seg + y_phase + slant * ridge_u.clamp(-0.5, 0.5);
+    let slant = 0.54 * site(ridge_id, seed_off + 5.0, n_tracks, 1.0);
+    let bow = 0.24 * site(ridge_id + 17.0, seed_off + 7.0, n_tracks, 1.0);
+    let ru = ridge_u.clamp(-0.5, 0.5);
+    let y_loc = q_y * n_seg + y_phase + slant * ru + bow * (ru * ru - 0.10) + warp_y;
     let base_s = y_loc.floor();
 
     let mut lo_y = -1e9f32;
@@ -268,22 +271,22 @@ fn torn_lenticels(
         let by = p_y.floor();
         let fx = p_x - bx;
         let fy = p_y - by;
-        let live = smoothstep(0.28, 0.68, site01(bx + 3.0, by + 7.0, rx, ry));
+        let live = smoothstep(0.36, 0.62, site01(bx + 3.0, by + 7.0, rx, ry));
         let half_len = mix(0.22, 0.46, site01(bx + 11.0, by + 17.0, rx, ry));
         let cx = 0.5 + 0.18 * site(bx + 19.0, by + 29.0, rx, ry);
         let cy = 0.5 + 0.24 * site(bx + 31.0, by + 5.0, rx, ry);
         let dx = (fx - cx).abs() / half_len.max(0.08);
-        let end_tear = 1.0 - smoothstep(0.48, 1.02, dx + 0.26 * chips + 0.18 * grit);
-        let half_thick = mix(0.055, 0.145, end_tear) * (1.0 + 0.40 * splinters);
+        let end_tear = 1.0 - smoothstep(0.46, 0.98, dx + 0.26 * chips + 0.18 * grit);
+        let half_thick = mix(0.055, 0.150, end_tear) * (1.0 + 0.38 * splinters);
         let dy = fy - cy;
         let ady = dy.abs();
-        let slit = live * end_tear * (1.0 - smoothstep(0.32 * half_thick, 1.10 * half_thick, ady));
+        let slit = live * end_tear * (1.0 - smoothstep(0.20 * half_thick, 0.88 * half_thick, ady));
         let rim_band = smoothstep(0.65 * half_thick, 1.35 * half_thick, ady)
-            * (1.0 - smoothstep(1.35 * half_thick, 2.65 * half_thick, ady));
+            * (1.0 - smoothstep(1.35 * half_thick, 2.55 * half_thick, ady));
         let lip_asym = mix(0.45, 1.15, smoothstep(-0.07, 0.07, dy));
         slit_sum += slit;
         rim_sum += live * end_tear * rim_band * lip_asym;
-        mask_sum += slit * (0.75 + 0.25 * end_tear);
+        mask_sum += slit * (0.82 + 0.18 * end_tear);
     }
 
     {
@@ -294,22 +297,22 @@ fn torn_lenticels(
         let by = p_y.floor();
         let fx = p_x - bx;
         let fy = p_y - by;
-        let live = smoothstep(0.40, 0.78, site01(bx + 13.0, by + 23.0, rx, ry));
+        let live = smoothstep(0.42, 0.68, site01(bx + 13.0, by + 23.0, rx, ry));
         let half_len = mix(0.18, 0.44, site01(bx + 37.0, by + 41.0, rx, ry));
         let cx = 0.5 + 0.20 * site(bx + 43.0, by + 11.0, rx, ry);
         let cy = 0.5 + 0.22 * site(bx + 53.0, by + 17.0, rx, ry);
         let dx = (fx - cx).abs() / half_len.max(0.08);
-        let end_tear = 1.0 - smoothstep(0.42, 0.98, dx + 0.30 * splinters + 0.20 * grit);
-        let half_thick = mix(0.045, 0.13, end_tear);
+        let end_tear = 1.0 - smoothstep(0.40, 0.96, dx + 0.30 * splinters + 0.20 * grit);
+        let half_thick = mix(0.045, 0.135, end_tear);
         let ady = (fy - cy).abs();
-        let slit = live * end_tear * (1.0 - smoothstep(0.28 * half_thick, 1.05 * half_thick, ady));
+        let slit = live * end_tear * (1.0 - smoothstep(0.20 * half_thick, 0.85 * half_thick, ady));
         let rim = live
             * end_tear
             * smoothstep(0.68 * half_thick, 1.35 * half_thick, ady)
-            * (1.0 - smoothstep(1.35 * half_thick, 2.55 * half_thick, ady));
-        slit_sum += 0.65 * slit;
+            * (1.0 - smoothstep(1.35 * half_thick, 2.50 * half_thick, ady));
+        slit_sum += 0.72 * slit;
         rim_sum += 0.55 * rim;
-        mask_sum += 0.62 * slit;
+        mask_sum += 0.70 * slit;
     }
 
     let keep = retained((px * 9.0).max(py * 67.0));
@@ -404,19 +407,31 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32;
     let sec_gate = smoothstep(0.11, 0.30, primary[0])
         * smoothstep(-0.35, 0.38, band(qx, qy, 9.0, 5.0, px, py) + 0.20 * med);
 
-    let cross_pri = cross_crack_field(qy, primary[2], 9.0, pri_edge, primary[1], 7.0, 101.0);
+    let cross_warp_pri = 0.26 * oblique + 0.18 * med + 0.09 * chips;
+    let cross_warp_sub = 0.22 * oblique + 0.16 * med + 0.08 * chips;
+    let cross_pri = cross_crack_field(
+        qy,
+        primary[2],
+        9.0,
+        pri_edge,
+        primary[1],
+        cross_warp_pri,
+        7.0,
+        101.0,
+    );
     let cross_sub = cross_crack_field(
         qy + 0.13,
         secondary[2],
         15.0,
         sec_edge,
         secondary[1],
+        cross_warp_sub,
         13.0,
         211.0,
     );
 
-    let pri_cross_edge = (cross_pri[0] + 0.018 * med + 0.008 * oblique).max(0.0);
-    let sub_cross_edge = (cross_sub[0] + 0.014 * med).max(0.0);
+    let pri_cross_edge = (cross_pri[0] + 0.022 * med + 0.012 * oblique).max(0.0);
+    let sub_cross_edge = (cross_sub[0] + 0.018 * med + 0.008 * oblique).max(0.0);
 
     let pri_plateau = ridge_plateau(pri_edge) * smoothstep(0.0, 0.012, px_y);
     let sec_plateau = ridge_plateau(sec_edge) * sec_gate;
@@ -440,20 +455,20 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32;
     let strata_detail = terrace_steps(pri_edge, ridge_seed)
         * (1.0 - 0.65 * peel_polarity)
         * smoothstep(0.0, 0.012, px_y)
-        + 0.78 * scales * terrace_steps(sec_edge, cross_sub[2]) * sec_gate;
+        + 0.78 * scales * terrace_steps(sec_edge, 0.5 * med) * sec_gate;
 
-    let shingle_lip = (smoothstep(0.016, 0.088, pri_cross_edge)
-        - smoothstep(0.088, 0.25, pri_cross_edge))
-        * smoothstep(-0.04, 0.12, cross_pri[1])
+    let shingle_lip = (smoothstep(0.020, 0.095, pri_cross_edge)
+        - smoothstep(0.095, 0.24, pri_cross_edge))
+        * smoothstep(-0.08, 0.18, cross_pri[1])
         * cross_pri[3]
         * smoothstep(0.035, 0.14, pri_edge);
-    let sub_shingle = (smoothstep(0.016, 0.080, sub_cross_edge)
-        - smoothstep(0.080, 0.22, sub_cross_edge))
-        * smoothstep(-0.04, 0.12, cross_sub[1])
+    let sub_shingle = (smoothstep(0.018, 0.085, sub_cross_edge)
+        - smoothstep(0.085, 0.22, sub_cross_edge))
+        * smoothstep(-0.08, 0.18, cross_sub[1])
         * cross_sub[3];
-    let plate_tilt = cross_pri[1].clamp(-0.45, 0.45) * 0.18 * smoothstep(0.03, 0.14, pri_edge);
-    let plate_proud =
-        (0.06 * ridge_seed + 0.14 * cross_pri[2]) * smoothstep(0.025, 0.12, pri_edge) + plate_tilt;
+    let ridge_undul = band(qx, qy, 9.0, 4.0, px, py);
+    let plate_proud = (0.06 * ridge_seed + 0.10 * ridge_undul + 0.07 * oblique)
+        * smoothstep(0.025, 0.12, pri_edge);
 
     let spine = band(qx, qy, 10.0, 3.0, px, py);
     let forks_meso = band(qx, qy, 19.0, 7.0, px, py);
@@ -504,10 +519,10 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32;
         - mix(0.04, 0.14, oak_furrow) * undercut_pocket
         - mix(0.07, 0.22, oak_furrow) * cross_pri_slit;
 
-    let plate_h = mix(0.68 * scales, scales, oak_furrow)
-        * (mix(0.30, 0.38 - 0.22 * long_plate, oak_furrow) * sec_plateau
-            - mix(0.05, 0.14, oak_furrow) * sec_slit
-            - mix(0.05, 0.14, oak_furrow) * cross_sub_slit);
+    let plate_h = mix(0.76 * scales, scales, oak_furrow)
+        * (mix(0.36, 0.42 - 0.22 * long_plate, oak_furrow) * sec_plateau
+            - mix(0.08, 0.16, oak_furrow) * sec_slit
+            - mix(0.09, 0.16, oak_furrow) * cross_sub_slit);
 
     let lent = torn_lenticels(ux, uy, med, chips, splinters, grit, px, py);
     let peel_band = band(
@@ -547,26 +562,29 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32;
     let dry = scales * ridged * (1.0 - loose);
     let fray = dry * (0.32 * strand + 0.20 * grit + 0.04 - 0.85 * split_mask);
 
-    let total_h = bark_h + 0.060 * grain + 0.020 * loose * (0.75 * lent[1] - 1.15 * lent[0]);
+    let total_h = bark_h + 0.060 * grain + 0.022 * loose * (0.75 * lent[1] - 1.40 * lent[0]);
     let micro_relief = ridged
         * (1.0 - loose)
         * (0.50 * bridge_zone * bridge_fine
             + 0.65 * strata_detail
-            + 0.48 * lifted_flank
-            + 0.42 * (shingle_lip + scales * sub_shingle)
+            + 0.44 * lifted_flank
+            + 0.16 * shingle_lip
+            + 0.26 * scales * sub_shingle
             - 0.40 * plate_craze
             + 0.28 * (rough_cork - 0.25));
     let fibre_signal = grain
         + threads
         + fray
         + loose
-            * (0.34 * lent[1] - 0.54 * lent[2] + 0.24 * skin * paper_curl + 0.14 * paper_fine
-                - 0.32 * skin * paper_tear)
+            * (0.34 * lent[1] - 0.78 * lent[2] + 0.24 * skin * paper_curl + 0.14 * paper_fine
+                - 0.34 * skin * paper_tear)
         + 0.48 * micro_relief;
 
     let plate_tone = ridged
         * (1.0 - loose)
-        * (0.06 * ridge_seed + 0.11 * cross_pri[2] + 0.07 * cross_sub[2] * scales);
+        * (0.06 * ridge_seed * smoothstep(0.02, 0.12, pri_edge)
+            + 0.09 * band(qx, qy, 9.0, 5.0, px, py)
+            + 0.06 * med);
 
     let fleck_hi = band(ux, uy, 317.0, 293.0, px, py);
     let fleck_pin = band(ux + 0.13, uy + 0.29, 461.0, 419.0, px, py);

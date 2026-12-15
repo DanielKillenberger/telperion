@@ -599,14 +599,27 @@ fn leaf_transmittance_albedo(
     // dominates so green foliage is 100% unchanged while anthocyanin-red leaves gain scatter.
     let red_antho = saturate(row.r - max(row.g, row.b));
     let chl_scatter = saturate(3.0 * green) * shell * (1.0 - 0.75 * relief_depth.x);
-    let antho_scatter = saturate(2.8 * red_antho) * shell * (1.0 - 0.65 * relief_depth.x);
+    let antho_scatter = saturate(2.6 * red_antho) * shell * (1.0 - 0.65 * relief_depth.x);
     let warm = 1.0
         + vec3f(0.32, 0.09, -0.15) * shell
         + chl_scatter * vec3f(0.65, 0.36, 0.04)
-        + antho_scatter * vec3f(0.58, 0.24, 0.06);
+        + antho_scatter * vec3f(0.28, 0.12, 0.06);
     let atten = exp(-0.24 * depth) * (0.85 + 0.35 * diffuse);
-    let coral_lift = vec3f(0.15, 0.050, 0.015) * (antho_scatter * row.w * atten);
+    let coral_lift = vec3f(0.048, 0.020, 0.012) * (antho_scatter * row.w * atten);
     return saturate(tint * row.w * atten * warm + coral_lift);
+}
+
+// Filmic front-lit anthocyanin luminance parity calibration for ACES-tonemapped
+// deferred foliage (e.g. UE 5.9): lifts deep anthocyanin-red diffuse albedo to
+// match WebGPU AgX natural coral-crimson luminance without clipping orange or
+// altering any green/neutral foliage (`r <= max(g, b)` returns exact `col`).
+fn leaf_anthocyanin_diffuse_lift(col: vec3f) -> vec3f {
+    let red_antho = saturate(col.r - max(col.g, col.b));
+    if (red_antho <= 0.001) {
+        return col;
+    }
+    let k = smoothstep(0.015, 0.26, red_antho);
+    return saturate(col * (1.0 + 0.44 * k) + vec3f(0.088, 0.046, 0.036) * k);
 }
 
 // Analytic per-blade 3D physical leaf surface deformation z(s, v) and exact
@@ -634,11 +647,11 @@ fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32) -> vec3f {
     let r3 = fract(r1 * 7.13 + r2 * 3.71);
     let r4 = fract(r1 * 11.37 + r2 * 5.29);
 
-    let droop = mix(0.065, 0.165, r1) * flex;
-    let arch = mix(0.032, 0.095, r2) * flex;
-    let cup = mix(0.12, 0.25, r3) * flex;
-    let twist = (r4 - 0.5) * 0.22 * flex;
-    let wave_amp = mix(0.024, 0.056, fract(r1 + r2)) * flex;
+    let droop = mix(0.14, 0.30, r1) * flex;
+    let arch = mix(0.08, 0.20, r2) * flex;
+    let cup = mix(0.32, 0.56, r3) * flex;
+    let twist = (r4 - 0.5) * 0.42 * flex;
+    let wave_amp = mix(0.055, 0.115, fract(r1 + r2)) * flex;
     let wave_ph = r3 * 6.2831853;
 
     let s2 = s * s;
@@ -649,8 +662,8 @@ fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32) -> vec3f {
     let dz_long_ds = amp_long * (arch * (2.0 * s - 1.95 * s2) - 2.0 * droop * s);
 
     // 2. Transverse V-fold & cupping across midrib (smooth hyperbolic keel at v = 0).
-    let env = s2 * (1.55 - 0.65 * s);
-    let denv_ds = s * (3.10 - 1.95 * s);
+    let env = s2 * (1.75 - 0.75 * s);
+    let denv_ds = s * (3.50 - 2.25 * s);
     let v_rad = sqrt(v2 + 0.0225);
     let f_cup = 0.55 * (v_rad - 0.15) + 0.45 * v2;
     let df_cup_dv = 0.55 * (v / v_rad) + 0.90 * v;
@@ -755,9 +768,9 @@ fn canopy_interior_bounce(
 ) -> vec3f {
     let sv = clamp(sky_vis, 0.0, 1.0);
     let shade = clamp(1.0 - exposed, 0.0, 1.0);
-    let pocket = 0.20 + 0.80 * sqrt(sv);
-    let filtered = mix(leaf_tint, max(trans_tint, leaf_tint), 0.62);
-    return shade * pocket * (vec3f(0.032) + 0.56 * filtered);
+    let pocket = 0.05 + 0.62 * sv * sqrt(sv);
+    let filtered = mix(leaf_tint, max(trans_tint, leaf_tint), 0.68);
+    return shade * pocket * (vec3f(0.010) + 0.36 * filtered);
 }
 
 fn leaf_scatter(

@@ -222,7 +222,7 @@ fn crown_sky(world: vec3<f32>, depth: f32) -> f32 {
         return 1.0;
     }
     if (u.crown_shade.w > 0.5) {
-        return volumetric_sky_occlusion(1.0 - depth, u.crown_shade.x, 1.65, 0.08);
+        return volumetric_sky_occlusion(1.0 - depth, u.crown_shade.x, 1.95, 0.04);
     }
     let chord = crown_chord(world, vec3<f32>(0.0, 1.0, 0.0), u.crown_centre.xyz, u.crown_radii.xyz);
     return through_crown(chord, u.crown_shade.x);
@@ -277,6 +277,11 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
+    let eye = normalize(u.eye.xyz - in.world);
+    let nv_geom = saturate(abs(dot(geometric, eye)));
+    // Horizon-mask high-frequency atlas vein pleats at grazing view angles so
+    // pleated facets do not flip across the grazing sky Fresnel rim.
+    let atlas_blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv_geom);
     let dpdx_w = dpdx(in.world);
     let dpdy_w = dpdy(in.world);
     let dpdx_m = dpdx(in.mesh_pos);
@@ -304,7 +309,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         shape.xy,
         curl_slope,
         select(-1.0, 1.0, front),
-        subpixel,
+        atlas_blur,
     );
     let margin = mix(leaf_margin(surface.z,u.margin.w), select(u.leaf_colour_detail.w,0.0,flower), smoothstep(0.5,2.0,width));
     let fields = leaf_detail_fields(surface);
@@ -338,22 +343,24 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     // The full depth of the local mass applies the authored attenuation.
     let own = 1.0 - u.crown_shade.y * in.mass * in.mass;
     let exposed = (1.0 - u.bark_colour_detail.w*in.leaf.z)*interior*crown_sky(in.world, in.leaf.z)*own;
-    let eye = normalize(u.eye.xyz - in.world);
-    let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
+    let sky_vis = 1.0 - in.leaf.z;
+    let has_vol = u.crown_shade.w > 0.5 && u.crown_shade.x > 0.0 && u.crown_centre.w > 0.5;
+    let vol_direct = select(1.0, mix(0.62, 1.06, smoothstep(0.04, 0.86, sky_vis)), has_vol);
+    let vol_ambient = select(1.0, mix(0.42, 1.06, smoothstep(0.04, 0.86, sky_vis)), has_vol);
+    let direct = incident * (wrapped(dot(lit,sun), u.canopy.y) * vol_direct);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);
     let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y);
     let light = leaf_light(sky_mean, u.ground_colour.rgb,
         bounce_tint, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
     let sky_ibl = ibl_diffuse(lit);
-    let sky_vis = 1.0 - in.leaf.z;
     let leaf_indirect = sky_mean * canopy_interior_bounce(sky_vis, exposed, bounce_tint, u.transmission.rgb);
-    let shade_floor = light.below * (1.0 - exposed) * (0.5 - 0.5 * lit.y) * (0.45 + 0.55 * sky_vis);
+    let shade_floor = light.below * (1.0 - exposed) * (0.5 - 0.5 * lit.y) * (0.28 + 0.72 * sky_vis);
     let wrap_fill = u.sky_horizon.rgb * (u.canopy.y * (0.28 + 1.10 * shape.w) * (1.0 - 0.5 * lit.y) * exposed);
-    let shaded = (sky_ibl * exposed + shade_floor + leaf_indirect + wrap_fill) * ss.x
+    let shaded = ((sky_ibl * exposed + shade_floor + wrap_fill) * vol_ambient + leaf_indirect) * ss.x
         + bloom_light(in.world,lit);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let shell = select((1.0-in.leaf.z)*(1.0-in.withered),0.0,flower);
-    let through = leaf_scatter(n,eye,sun,incident*(own*(1.0-0.24*subpixel)),behind,
+    let through = leaf_scatter(n,eye,sun,incident*(own*(1.0-0.24*subpixel)*vol_direct),behind,
         u.transmission,shape.zw,u.canopy.z,shell);
 
     let rough = leaf_roughness(u.leaf_colour_detail.z,shape.z,fields.x,surface.w,subpixel);
@@ -361,14 +368,19 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let mirrors = LeafMirrors(u.leaf_reflection, u.reflectance.y, u.reflectance.z,
         sqrt(mix(polish*polish,1.0,subpixel)), u.canopy.w);
     let mirror = reflect(-eye,n);
-    // Waxy leaf cuticles reflect the real directional physical Sky IBL cubemap.
-    let environment = ibl_specular(mirror, rough) * (mix(0.28 * interior, 1.0, light.exposed) * ss.x);
+    // Waxy leaf cuticles reflect the real directional physical Sky IBL cubemap,
+    // attenuated cleanly at grazing angles on rough surfaces to prevent blue sky striping.
+    let env_g = 1.0 - saturate(abs(dot(n, eye)));
+    let env_atten = 1.0 - 0.80 * rough * env_g * env_g;
+    let environment = ibl_specular(mirror, rough) * (mix(0.28 * interior, 1.0, light.exposed) * ss.x * env_atten);
     var underside = vec3f(0.0);
     if (!front && mirrors.back.w > 0.0) {
         underside = valley_env_radiance(mirror,mirrors.polish)*light.exposed;
     }
+    let grazing_geom = 1.0 - nv_geom;
+    let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
-        environment,underside,mirrors,front,margin,rough,subpixel);
+        environment,underside,mirrors,front,margin,rough,refl_filter);
     if (!front && mirrors.cuticle > 0.0 && dot(n,sun) > 0.0) {
         let matte = cuticle_glint(n,sun,eye,0.45*mirrors.cuticle,mix(rough,1.0,0.54),subpixel);
         radiance += incident * (matte.y*dot(n,sun));

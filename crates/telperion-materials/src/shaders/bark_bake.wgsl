@@ -143,7 +143,7 @@ fn stress_fissure_field(q: vec2f, n_tracks: f32, seed_off: f32) -> vec4f {
 
 // Secondary branching & tapering transverse cross-cracks bounded inside each
 // primary axial ridge strip, breaking long vertical ridges into irregular
-// blocky/scaly elongated bark plates (T-junctions & blind relief cracks).
+// organic bark plates (jagged diagonal/curved T-junctions & blind relief cracks).
 // Brackets [lo_y, hi_y) against the actual two bounding jittered cracks so
 // `plate_v in [-0.5, +0.5]` is strictly continuous across every plate midpoint.
 fn cross_crack_field(
@@ -152,13 +152,16 @@ fn cross_crack_field(
     n_tracks: f32,
     d_fissure: f32,
     ridge_u: f32,
+    warp_y: f32,
     n_seg: f32,
     seed_off: f32,
 ) -> vec4f {
     let periods = vec2f(n_tracks, n_seg);
     let y_phase = site01(vec2f(ridge_id, seed_off + 2.0), vec2f(n_tracks, 1.0));
-    let slant = 0.34 * site(vec2f(ridge_id, seed_off + 5.0), vec2f(n_tracks, 1.0));
-    let y_loc = q_y * n_seg + y_phase + slant * clamp(ridge_u, -0.5, 0.5);
+    let slant = 0.54 * site(vec2f(ridge_id, seed_off + 5.0), vec2f(n_tracks, 1.0));
+    let bow = 0.24 * site(vec2f(ridge_id + 17.0, seed_off + 7.0), vec2f(n_tracks, 1.0));
+    let ru = clamp(ridge_u, -0.5, 0.5);
+    let y_loc = q_y * n_seg + y_phase + slant * ru + bow * (ru * ru - 0.10) + warp_y;
     let base_s = floor(y_loc);
 
     var lo_y = -1e9;
@@ -224,28 +227,28 @@ fn torn_lenticels(uv: vec2f, med: f32, chips: f32, splinters: f32, grit: f32, pi
     var rim_sum = 0.0;
     var mask_sum = 0.0;
 
-    // Layer A: longer ragged torn horizontal lenticel strips.
+    // Layer A: longer ragged torn horizontal lenticel strips (crisp dark charcoal contrast).
     {
         let p = vec2f(uv.x * rows_a.x + 0.025 * med, uv.y * rows_a.y + 0.045 * chips + 0.035 * splinters);
         let base = floor(p);
         let fy = fract(p.y);
         let fx = fract(p.x);
-        let live = smoothstep(0.28, 0.68, site01(base + vec2f(3.0, 7.0), rows_a));
+        let live = smoothstep(0.36, 0.62, site01(base + vec2f(3.0, 7.0), rows_a));
         let half_len = mix(0.22, 0.46, site01(base + vec2f(11.0, 17.0), rows_a));
         let cx = 0.5 + 0.18 * site(base + vec2f(19.0, 29.0), rows_a);
         let cy = 0.5 + 0.24 * site(base + vec2f(31.0, 5.0), rows_a);
         let dx = abs(fx - cx) / max(half_len, 0.08);
-        let end_tear = 1.0 - smoothstep(0.48, 1.02, dx + 0.26 * chips + 0.18 * grit);
-        let half_thick = mix(0.055, 0.145, end_tear) * (1.0 + 0.40 * splinters);
+        let end_tear = 1.0 - smoothstep(0.46, 0.98, dx + 0.26 * chips + 0.18 * grit);
+        let half_thick = mix(0.055, 0.150, end_tear) * (1.0 + 0.38 * splinters);
         let dy = fy - cy;
         let ady = abs(dy);
-        let slit = live * end_tear * (1.0 - smoothstep(0.32 * half_thick, 1.10 * half_thick, ady));
+        let slit = live * end_tear * (1.0 - smoothstep(0.20 * half_thick, 0.88 * half_thick, ady));
         let rim_band = smoothstep(0.65 * half_thick, 1.35 * half_thick, ady)
-            * (1.0 - smoothstep(1.35 * half_thick, 2.65 * half_thick, ady));
+            * (1.0 - smoothstep(1.35 * half_thick, 2.55 * half_thick, ady));
         let lip_asym = mix(0.45, 1.15, smoothstep(-0.07, 0.07, dy));
         slit_sum += slit;
         rim_sum += live * end_tear * rim_band * lip_asym;
-        mask_sum += slit * (0.75 + 0.25 * end_tear);
+        mask_sum += slit * (0.82 + 0.18 * end_tear);
     }
 
     // Layer B: finer jagged horizontal micro-lenticels & splinter tears.
@@ -254,20 +257,20 @@ fn torn_lenticels(uv: vec2f, med: f32, chips: f32, splinters: f32, grit: f32, pi
         let base = floor(p);
         let fy = fract(p.y);
         let fx = fract(p.x);
-        let live = smoothstep(0.40, 0.78, site01(base + vec2f(13.0, 23.0), rows_b));
+        let live = smoothstep(0.42, 0.68, site01(base + vec2f(13.0, 23.0), rows_b));
         let half_len = mix(0.18, 0.44, site01(base + vec2f(37.0, 41.0), rows_b));
         let cx = 0.5 + 0.20 * site(base + vec2f(43.0, 11.0), rows_b);
         let cy = 0.5 + 0.22 * site(base + vec2f(53.0, 17.0), rows_b);
         let dx = abs(fx - cx) / max(half_len, 0.08);
-        let end_tear = 1.0 - smoothstep(0.42, 0.98, dx + 0.30 * splinters + 0.20 * grit);
-        let half_thick = mix(0.045, 0.13, end_tear);
+        let end_tear = 1.0 - smoothstep(0.40, 0.96, dx + 0.30 * splinters + 0.20 * grit);
+        let half_thick = mix(0.045, 0.135, end_tear);
         let ady = abs(fy - cy);
-        let slit = live * end_tear * (1.0 - smoothstep(0.28 * half_thick, 1.05 * half_thick, ady));
+        let slit = live * end_tear * (1.0 - smoothstep(0.20 * half_thick, 0.85 * half_thick, ady));
         let rim = live * end_tear * smoothstep(0.68 * half_thick, 1.35 * half_thick, ady)
-            * (1.0 - smoothstep(1.35 * half_thick, 2.55 * half_thick, ady));
-        slit_sum += 0.65 * slit;
+            * (1.0 - smoothstep(1.35 * half_thick, 2.50 * half_thick, ady));
+        slit_sum += 0.72 * slit;
         rim_sum += 0.55 * rim;
-        mask_sum += 0.62 * slit;
+        mask_sum += 0.70 * slit;
     }
 
     let keep = retained(max(pixel.x * 9.0, pixel.y * 67.0));
@@ -343,15 +346,17 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let sec_gate = smoothstep(0.11, 0.30, primary.x)
         * smoothstep(-0.35, 0.38, band(q, vec2f(9.0, 5.0), pixel) + 0.20 * med);
 
-    // 2. Crisp ridge-bounded transverse cross-cracks breaking long vertical ridges
-    //    into rugged elongated rectangular/scaly plates (7 primary, 13 sub-scale).
-    let cross_pri = cross_crack_field(q.y, primary.z, 9.0, pri_edge, primary.y, 7.0, 101.0);
-    let cross_sub = cross_crack_field(q.y + 0.13, secondary.z, 15.0, sec_edge, secondary.y, 13.0, 211.0);
+    // 2. Organic jagged ridge-bounded transverse cross-cracks breaking long vertical
+    //    ridges naturally without straight horizontal shelf lines (7 primary, 13 sub-scale).
+    let cross_warp_pri = 0.26 * oblique + 0.18 * med + 0.09 * chips;
+    let cross_warp_sub = 0.22 * oblique + 0.16 * med + 0.08 * chips;
+    let cross_pri = cross_crack_field(q.y, primary.z, 9.0, pri_edge, primary.y, cross_warp_pri, 7.0, 101.0);
+    let cross_sub = cross_crack_field(q.y + 0.13, secondary.z, 15.0, sec_edge, secondary.y, cross_warp_sub, 13.0, 211.0);
 
-    let pri_cross_edge = max(cross_pri.x + 0.018 * med + 0.008 * oblique, 0.0);
-    let sub_cross_edge = max(cross_sub.x + 0.014 * med, 0.0);
+    let pri_cross_edge = max(cross_pri.x + 0.022 * med + 0.012 * oblique, 0.0);
+    let sub_cross_edge = max(cross_sub.x + 0.018 * med + 0.008 * oblique, 0.0);
 
-    // Combined ridge & cross-broken plate elevation (true irregular blocky vertical plates!).
+    // Combined ridge & cross-broken plate elevation (true irregular craggy vertical ridges).
     let pri_plateau = ridge_plateau(pri_edge) * smoothstep(0.0, 0.012, p.x.y);
     let sec_plateau = ridge_plateau(sec_edge) * sec_gate;
 
@@ -360,7 +365,8 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let cross_pri_slit = (1.0 - smoothstep(0.012, 0.125, pri_cross_edge)) * cross_pri.w * smoothstep(0.025, 0.11, pri_edge);
     let cross_sub_slit = (1.0 - smoothstep(0.012, 0.105, sub_cross_edge)) * cross_sub.w * smoothstep(0.025, 0.11, sec_edge);
 
-    // 3. Asymmetric lifted flake edges, shingled overhangs & micro-undercuts.
+    // 3. Asymmetric lifted flake edges & micro-undercuts (strictly C1-continuous across
+    //    transverse cell boundaries wherever no open cross-crack exists — zero shingle ledges).
     let ridge_seed = site(vec2f(primary.z, 71.0), vec2f(9.0, 1.0));
     let peel_polarity = smoothstep(-0.10, 0.10, primary.y * select(-1.0, 1.0, ridge_seed >= 0.0))
         * smoothstep(0.05, 0.35, abs(ridge_seed));
@@ -368,15 +374,15 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
         * peel_polarity;
     let undercut_pocket = (1.0 - smoothstep(0.0, 0.050, pri_edge)) * peel_polarity;
     let strata_detail = terrace_steps(pri_edge, ridge_seed) * (1.0 - 0.65 * peel_polarity) * smoothstep(0.0, 0.012, p.x.y)
-        + 0.78 * scales * terrace_steps(sec_edge, cross_sub.z) * sec_gate;
+        + 0.78 * scales * terrace_steps(sec_edge, 0.5 * med) * sec_gate;
 
-    // Prominent shingled plate lift & axial plate tilt above transverse cross-cracks.
-    let shingle_lip = (smoothstep(0.016, 0.088, pri_cross_edge) - smoothstep(0.088, 0.25, pri_cross_edge))
-        * smoothstep(-0.04, 0.12, cross_pri.y) * cross_pri.w * smoothstep(0.035, 0.14, pri_edge);
-    let sub_shingle = (smoothstep(0.016, 0.080, sub_cross_edge) - smoothstep(0.080, 0.22, sub_cross_edge))
-        * smoothstep(-0.04, 0.12, cross_sub.y) * cross_sub.w;
-    let plate_tilt = clamp(cross_pri.y, -0.45, 0.45) * 0.18 * smoothstep(0.03, 0.14, pri_edge);
-    let plate_proud = (0.06 * ridge_seed + 0.14 * cross_pri.z) * smoothstep(0.025, 0.12, pri_edge) + plate_tilt;
+    // Gentle organic crack-lip relief gated strictly to open jagged fractures (zero shelf step).
+    let shingle_lip = (smoothstep(0.020, 0.095, pri_cross_edge) - smoothstep(0.095, 0.24, pri_cross_edge))
+        * smoothstep(-0.08, 0.18, cross_pri.y) * cross_pri.w * smoothstep(0.035, 0.14, pri_edge);
+    let sub_shingle = (smoothstep(0.018, 0.085, sub_cross_edge) - smoothstep(0.085, 0.22, sub_cross_edge))
+        * smoothstep(-0.08, 0.18, cross_sub.y) * cross_sub.w;
+    let ridge_undul = band(q, vec2f(9.0, 4.0), pixel);
+    let plate_proud = (0.06 * ridge_seed + 0.10 * ridge_undul + 0.07 * oblique) * smoothstep(0.025, 0.12, pri_edge);
 
     // Craggy rough-hewn cork surface breakup on plate tops + torn wood-strand bridges.
     let spine = band(q, vec2f(10.0, 3.0), pixel);
@@ -417,10 +423,10 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
         - mix(0.04, 0.14, oak_furrow) * undercut_pocket
         - mix(0.07, 0.22, oak_furrow) * cross_pri_slit;
 
-    let plate_h = mix(0.68 * scales, scales, oak_furrow) * (
-        mix(0.30, 0.38 - 0.22 * long_plate, oak_furrow) * sec_plateau
-        - mix(0.05, 0.14, oak_furrow) * sec_slit
-        - mix(0.05, 0.14, oak_furrow) * cross_sub_slit
+    let plate_h = mix(0.76 * scales, scales, oak_furrow) * (
+        mix(0.36, 0.42 - 0.22 * long_plate, oak_furrow) * sec_plateau
+        - mix(0.08, 0.16, oak_furrow) * sec_slit
+        - mix(0.09, 0.16, oak_furrow) * cross_sub_slit
     );
 
     // Smooth/papery peeling bark regime (birch, cherry): horizontally-taut ragged
@@ -459,24 +465,26 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let dry = scales * ridged * (1.0 - loose);
     let fray = dry * (0.32 * strand + 0.20 * grit + 0.04 - 0.85 * split_mask);
 
-    let total_h = bark_h + 0.060 * grain + 0.020 * loose * (0.75 * lent.y - 1.15 * lent.x);
+    let total_h = bark_h + 0.060 * grain + 0.022 * loose * (0.75 * lent.y - 1.40 * lent.x);
     let micro_relief = ridged * (1.0 - loose) * (
         0.50 * bridge_zone * bridge_fine
         + 0.65 * strata_detail
-        + 0.48 * lifted_flank
-        + 0.42 * (shingle_lip + scales * sub_shingle)
+        + 0.44 * lifted_flank
+        + 0.16 * shingle_lip
+        + 0.26 * scales * sub_shingle
         - 0.40 * plate_craze
         + 0.28 * (rough_cork - 0.25)
     );
     let fibre_signal = grain + threads + fray
-        + loose * (0.34 * lent.y - 0.54 * lent.z + 0.24 * skin * paper_curl + 0.14 * paper_fine - 0.32 * skin * paper_tear)
+        + loose * (0.34 * lent.y - 0.78 * lent.z + 0.24 * skin * paper_curl + 0.14 * paper_fine - 0.34 * skin * paper_tear)
         + 0.48 * micro_relief;
 
-    // Zero-mean per-plate tonal variation aligned 1:1 with cross-broken stress plates.
+    // Zero-mean smooth per-ridge & multi-scale tonal variation (strictly continuous
+    // across transverse cell boundaries so zero horizontal shingle tone bands appear).
     let plate_tone = ridged * (1.0 - loose) * (
-        0.06 * ridge_seed
-        + 0.11 * cross_pri.z
-        + 0.07 * cross_sub.z * scales
+        0.06 * ridge_seed * smoothstep(0.02, 0.12, pri_edge)
+        + 0.09 * band(q, vec2f(9.0, 5.0), pixel)
+        + 0.06 * med
     );
 
     // Dense mm-scale cork flecking (breaks smooth CG gradients).

@@ -81,6 +81,7 @@ mod tests {
             "leaf_pigment",
             "cuticle_glint",
             "leaf_transmittance_albedo",
+            "leaf_anthocyanin_diffuse_lift",
             "leaf_surface_curl",
             "leaf_surface_curl_slopes",
             "leaf_surface_normal",
@@ -212,14 +213,16 @@ mod tests {
                 prev = cur;
             }
         }
-        // Sweep q.y along fixed ridges and verify plate_v has no midpoint discontinuity.
+        // Sweep q.y along fixed ridges and verify plate_v has no midpoint discontinuity
+        // and that zero-taper cross-crack transitions never create horizontal shelf steps.
         for ridge_id in [0.0f32, 1.0, 2.0, 5.0] {
             let mut prev =
-                cpu::bark::cross_crack_field(0.0, ridge_id, n_tracks, 0.25, 0.12, 7.0, 101.0);
+                cpu::bark::cross_crack_field(0.0, ridge_id, n_tracks, 0.25, 0.12, 0.08, 7.0, 101.0);
             for i in 1..=2000 {
                 let qy = i as f32 / 2000.0;
-                let cur =
-                    cpu::bark::cross_crack_field(qy, ridge_id, n_tracks, 0.25, 0.12, 7.0, 101.0);
+                let cur = cpu::bark::cross_crack_field(
+                    qy, ridge_id, n_tracks, 0.25, 0.12, 0.08, 7.0, 101.0,
+                );
                 if (cur[2] - prev[2]).abs() < 1e-6 {
                     assert!(
                         (cur[1] - prev[1]).abs() < 0.05,
@@ -231,6 +234,27 @@ mod tests {
                 prev = cur;
             }
         }
+        // R1 shingle-ledge regression: on mature Oak bark (1024-equivalent pitch),
+        // adjacent vertical rows inside an uncracked ridge must not exhibit synchronized
+        // horizontal 2-row shelf steps.
+        let oak = Preset::from_id("oregon-white-oak").unwrap().parameters();
+        let inputs = BarkBakeInputs::from_material(&oak.material);
+        let baked = cpu::bake_bark_maps(&inputs, 256, false);
+        let mip0_a = baked.mip_a(0).unwrap();
+        let mut max_row_mean_step = 0.0f32;
+        for y in 0..255usize {
+            let mut sum_step = 0.0f32;
+            for x in 0..256usize {
+                let h0 = mip0_a[(y * 256 + x) * 4 + 2] as f32;
+                let h1 = mip0_a[((y + 1) * 256 + x) * 4 + 2] as f32;
+                sum_step += (h1 - h0).abs();
+            }
+            max_row_mean_step = max_row_mean_step.max(sum_step / 256.0);
+        }
+        assert!(
+            max_row_mean_step < 14.0,
+            "excessive synchronized horizontal bark height step across a row: {max_row_mean_step}"
+        );
     }
 
     #[test]
@@ -262,18 +286,18 @@ mod tests {
             let r2 = seed[1].clamp(0.0, 1.0);
             let r3 = (r1 * 7.13 + r2 * 3.71).fract();
             let r4 = (r1 * 11.37 + r2 * 5.29).fract();
-            let droop = mix(0.065, 0.165, r1) * flex;
-            let arch = mix(0.032, 0.095, r2) * flex;
-            let cup = mix(0.12, 0.25, r3) * flex;
-            let twist = (r4 - 0.5) * 0.22 * flex;
-            let wave_amp = mix(0.024, 0.056, (r1 + r2).fract()) * flex;
+            let droop = mix(0.14, 0.30, r1) * flex;
+            let arch = mix(0.08, 0.20, r2) * flex;
+            let cup = mix(0.32, 0.56, r3) * flex;
+            let twist = (r4 - 0.5) * 0.42 * flex;
+            let wave_amp = mix(0.055, 0.115, (r1 + r2).fract()) * flex;
             let wave_ph = r3 * 6.283_185_5;
             let s2 = s * s;
             let v2 = v * v;
             let z_long = amp_long * (arch * s2 * (1.0 - 0.65 * s) - droop * s2);
             let dz_long_ds = amp_long * (arch * (2.0 * s - 1.95 * s2) - 2.0 * droop * s);
-            let env = s2 * (1.55 - 0.65 * s);
-            let denv_ds = s * (3.10 - 1.95 * s);
+            let env = s2 * (1.75 - 0.75 * s);
+            let denv_ds = s * (3.50 - 2.25 * s);
             let v_rad = (v2 + 0.0225).sqrt();
             let f_cup = 0.55 * (v_rad - 0.15) + 0.45 * v2;
             let df_cup_dv = 0.55 * (v / v_rad) + 0.90 * v;
@@ -339,7 +363,7 @@ mod tests {
         assert_eq!(leaf_blade_curl_ref(0.6, 0.4, [0.3, 0.7], 3.0), [0.0; 3]);
 
         // S2 specific check on 100 mm x 75 mm Oak blade (seed=(0,0), s=0.5, v=0, full flex)
-        // under a rotated screen-space Jacobian: exact physical slope = -0.033048.
+        // under a rotated screen-space Jacobian: exact physical slope = -0.06732.
         let (a, b) = (0.012f32, 0.007f32);
         let oak_dpdx_uv = [a, -b];
         let oak_dpdy_uv = [b, a];
@@ -356,13 +380,13 @@ mod tests {
             oak_dpdy_uv,
         );
         assert!(
-            (oak_slope[0] - (-0.033_048)).abs() < 1e-5,
-            "expected exact 100 mm Oak dz/dL = -0.033048, got {}",
+            (oak_slope[0] - (-0.067_32)).abs() < 1e-5,
+            "expected exact 100 mm Oak dz/dL = -0.06732, got {}",
             oak_slope[0]
         );
 
         // S2 specific check on 619.7 mm Date Palm leaflet (beyond former 0.60 m upper clamp):
-        // exact physical slope = -0.0033048 / 0.6197 = -0.0053329.
+        // exact physical slope = -0.006732 / 0.6197 = -0.0108633.
         let palm_dpdx_p = [oak_dpdx_uv[1] * 0.015, oak_dpdx_uv[0] * 0.6197, 0.0];
         let palm_dpdy_p = [oak_dpdy_uv[1] * 0.015, oak_dpdy_uv[0] * 0.6197, 0.0];
         let palm_slope = leaf_blade_curl_slopes_ref(
@@ -376,13 +400,13 @@ mod tests {
             oak_dpdy_uv,
         );
         assert!(
-            (palm_slope[0] - (-0.005_332_9)).abs() < 1e-5,
-            "expected exact 619.7 mm Date Palm dz/dL = -0.005333, got {}",
+            (palm_slope[0] - (-0.010_863_3)).abs() < 1e-5,
+            "expected exact 619.7 mm Date Palm dz/dL = -0.0108633, got {}",
             palm_slope[0]
         );
 
         // S2 specific check crossing the 0.2 mm full-width boundary: 0.15 mm wide blade
-        // (half_w = 0.075 mm = 7.5e-5 m), seed=(0,0), s=0.5, v=0, full flexibility -> exact -11.0.
+        // (half_w = 0.075 mm = 7.5e-5 m), seed=(0,0), s=0.5, v=0, full flexibility -> exact -21.0.
         let narrow_dpdx_p = [oak_dpdx_uv[1] * 0.000_075, oak_dpdx_uv[0] * 0.050, 0.0];
         let narrow_dpdy_p = [oak_dpdy_uv[1] * 0.000_075, oak_dpdy_uv[0] * 0.050, 0.0];
         let narrow_slope = leaf_blade_curl_slopes_ref(
@@ -396,8 +420,8 @@ mod tests {
             oak_dpdy_uv,
         );
         assert!(
-            (narrow_slope[1] - (-11.0)).abs() < 1e-4,
-            "expected exact 0.15 mm blade dz/dW = -11.0, got {}",
+            (narrow_slope[1] - (-21.0)).abs() < 1e-4,
+            "expected exact 0.15 mm blade dz/dW = -21.0, got {}",
             narrow_slope[1]
         );
         // Degenerate zero Jacobian returns exact 0.0 without NaN.
@@ -486,11 +510,29 @@ mod tests {
 
     #[test]
     fn red_anthocyanin_scatter_vanishes_strictly_on_green_foliage() {
-        // S6 regression: red_antho = saturate(r - max(g, b)) must be exact 0 on any
-        // green-dominant row (including (0.30, 0.40, 0.05)) and positive on red maple.
+        // S6 + R3 regression: red_antho = saturate(r - max(g, b)) must be exact 0 on any
+        // green-dominant row (including (0.30, 0.40, 0.05)) and positive on red maple,
+        // and `leaf_anthocyanin_diffuse_lift` must be exact identity on green/neutral foliage.
         let red_antho = |rgb: [f32; 3]| (rgb[0] - rgb[1].max(rgb[2])).clamp(0.0, 1.0);
+        let diffuse_lift = |col: [f32; 3]| -> [f32; 3] {
+            let ra = red_antho(col);
+            if ra <= 0.001 {
+                return col;
+            }
+            let t = ((ra - 0.015) / (0.26 - 0.015)).clamp(0.0, 1.0);
+            let k = t * t * (3.0 - 2.0 * t);
+            [
+                (col[0] * (1.0 + 0.44 * k) + 0.088 * k).clamp(0.0, 1.0),
+                (col[1] * (1.0 + 0.44 * k) + 0.046 * k).clamp(0.0, 1.0),
+                (col[2] * (1.0 + 0.44 * k) + 0.036 * k).clamp(0.0, 1.0),
+            ]
+        };
         assert_eq!(red_antho([0.30, 0.40, 0.05]), 0.0);
         assert_eq!(red_antho([0.22, 0.38, 0.08]), 0.0);
+        assert_eq!(diffuse_lift([0.30, 0.40, 0.05]), [0.30, 0.40, 0.05]);
+        assert_eq!(diffuse_lift([0.22, 0.38, 0.08]), [0.22, 0.38, 0.08]);
         assert!(red_antho([0.58, 0.14, 0.10]) > 0.4);
+        let lifted = diffuse_lift([0.18, 0.03, 0.025]);
+        assert!(lifted[0] > 0.25 && lifted[1] > 0.055 && lifted[0] > lifted[1] * 3.0);
     }
 }

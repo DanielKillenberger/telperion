@@ -629,11 +629,21 @@ float3 leaf_transmittance_albedo(float4 row_1, float2 relief_depth_2, float diff
     float green_1 = saturate((row_1.y - (0.5 * (row_1.x + row_1.z))));
     float red_antho = saturate((row_1.x - max(row_1.y, row_1.z)));
     float chl_scatter = ((saturate((3.0 * green_1)) * shell) * (1.0 - (0.75 * relief_depth_2.x)));
-    float antho_scatter = ((saturate((2.8 * red_antho)) * shell) * (1.0 - (0.65 * relief_depth_2.x)));
-    float3 warm_1 = ((((1.0).xxx + (float3(0.32, 0.09, -0.15) * shell)) + (chl_scatter * float3(0.65, 0.36, 0.04))) + (antho_scatter * float3(0.58, 0.24, 0.06)));
+    float antho_scatter = ((saturate((2.6 * red_antho)) * shell) * (1.0 - (0.65 * relief_depth_2.x)));
+    float3 warm_1 = ((((1.0).xxx + (float3(0.32, 0.09, -0.15) * shell)) + (chl_scatter * float3(0.65, 0.36, 0.04))) + (antho_scatter * float3(0.28, 0.12, 0.06)));
     float atten = (exp((-0.24 * _e4)) * (0.85 + (0.35 * diffuse)));
-    float3 coral_lift = (float3(0.15, 0.05, 0.015) * ((antho_scatter * row_1.w) * atten));
+    float3 coral_lift = (float3(0.048, 0.02, 0.012) * ((antho_scatter * row_1.w) * atten));
     return saturate(((((_e5 * row_1.w) * atten) * warm_1) + coral_lift));
+}
+
+float3 leaf_anthocyanin_diffuse_lift(float3 col_1)
+{
+    float red_antho_1 = saturate((col_1.x - max(col_1.y, col_1.z)));
+    if ((red_antho_1 <= 0.001)) {
+        return col_1;
+    }
+    float k_1 = smoothstep(0.015, 0.26, red_antho_1);
+    return saturate(((col_1 * (1.0 + (0.44 * k_1))) + (float3(0.088, 0.046, 0.036) * k_1)));
 }
 
 float3 leaf_surface_curl(float2 coord_1, float2 seed, float thickness_1)
@@ -656,18 +666,18 @@ float3 leaf_surface_curl(float2 coord_1, float2 seed, float thickness_1)
     float r2_ = clamp(seed.y, 0.0, 1.0);
     float r3_ = frac(((r1_ * 7.13) + (r2_ * 3.71)));
     float r4_ = frac(((r1_ * 11.37) + (r2_ * 5.29)));
-    float droop = (lerp(0.065, 0.165, r1_) * flex);
-    float arch = (lerp(0.032, 0.095, r2_) * flex);
-    float cup = (lerp(0.12, 0.25, r3_) * flex);
-    float twist = (((r4_ - 0.5) * 0.22) * flex);
-    float wave_amp = (lerp(0.024, 0.056, frac((r1_ + r2_))) * flex);
+    float droop = (lerp(0.14, 0.3, r1_) * flex);
+    float arch = (lerp(0.08, 0.2, r2_) * flex);
+    float cup = (lerp(0.32, 0.56, r3_) * flex);
+    float twist = (((r4_ - 0.5) * 0.42) * flex);
+    float wave_amp = (lerp(0.055, 0.115, frac((r1_ + r2_))) * flex);
     float wave_ph = (r3_ * 6.2831855);
     float s2_ = (s_1 * s_1);
     float v2_ = (v_1 * v_1);
     float z_long = (0.068 * (((arch * s2_) * (1.0 - (0.65 * s_1))) - (droop * s2_)));
     float dz_long_ds = (0.068 * ((arch * ((2.0 * s_1) - (1.95 * s2_))) - ((2.0 * droop) * s_1)));
-    float env = (s2_ * (1.55 - (0.65 * s_1)));
-    float denv_ds = (s_1 * (3.1 - (1.95 * s_1)));
+    float env = (s2_ * (1.75 - (0.75 * s_1)));
+    float denv_ds = (s_1 * (3.5 - (2.25 * s_1)));
     float v_rad = sqrt((v2_ + 0.0225));
     float f_cup = ((0.55 * (v_rad - 0.15)) + (0.45 * v2_));
     float df_cup_dv = ((0.55 * (v_1 / v_rad)) + (0.9 * v_1));
@@ -731,9 +741,9 @@ float3 canopy_interior_bounce(float sky_vis, float exposed, float3 leaf_tint, fl
 {
     float sv = clamp(sky_vis, 0.0, 1.0);
     float shade_1 = clamp((1.0 - exposed), 0.0, 1.0);
-    float pocket = (0.2 + (0.8 * sqrt(sv)));
-    float3 filtered = lerp(leaf_tint, max(trans_tint, leaf_tint), 0.62);
-    return ((shade_1 * pocket) * ((0.032).xxx + (0.56 * filtered)));
+    float pocket = (0.05 + ((0.62 * sv) * sqrt(sv)));
+    float3 filtered = lerp(leaf_tint, max(trans_tint, leaf_tint), 0.68);
+    return ((shade_1 * pocket) * ((0.01).xxx + (0.36 * filtered)));
 }
 
 float3 leaf_scatter(float3 n_4, float3 eye_2, float3 sun_1, float3 incident, float3 behind, float4 row_2, float2 relief_depth_3, float diffuse_1, float shell_1)

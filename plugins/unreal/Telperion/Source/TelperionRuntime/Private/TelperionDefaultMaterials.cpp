@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 3.4f;
+    constexpr float CurrentPathBMaterialGraphVersion = 3.5f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -976,14 +976,21 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float leafAge = (vRnd.x - 0.5) * (LeafVariationParams.w - LeafVariationParams.z);\n"
         "float3 pigment = flower ? face : leaf_pigment(face, shape.z, leafAge, modulation - 1.0);\n"
         "float3 col = saturate(hue_shift(pigment, hue) * bright * modulation + margin * LeafMarginColor.rgb);\n"
+        "if (!flower) {\n"
+        "    col = leaf_anthocyanin_diffuse_lift(col);\n"
+        "}\n"
         "\n"
-        "// Deeper volumetric 3D Beer-Lambert sky_visibility piped into OutAO (PR #235 Option 2)\n"
-        "// so sunlit outer crown clusters pop cleanly over shaded interior canopy pockets.\n"
+        "// Deeper volumetric 3D Beer-Lambert sky_visibility piped into OutAO and interior\n"
+        "// canopy cavity contrast (PR #235 Option 2) so sunlit outer crown clusters pop\n"
+        "// cleanly in 3D depth over velvety shaded interior canopy pockets.\n"
         "float skyVis = saturate(SkyVisibility);\n"
         "float crownDepth = 1.0 - skyVis;\n"
         "float interior = 1.0 - LeafFrontColor.w * crownDepth;\n"
-        "float skyOcc = volumetric_sky_occlusion(skyVis, LeafBackColor.w, 1.25, 0.30);\n"
-        "OutAO = clamp(interior * skyOcc, 0.30, 1.0);\n"
+        "float skyOcc = volumetric_sky_occlusion(skyVis, LeafBackColor.w, 1.75, 0.12);\n"
+        "OutAO = clamp(interior * skyOcc, 0.12, 1.0);\n"
+        "if (!flower) {\n"
+        "    col = saturate(col * lerp(0.68, 1.05, smoothstep(0.04, 0.84, skyVis)));\n"
+        "}\n"
         "\n"
         "// Physical dielectric cuticle specular & natural waxy leaf roughness.\n"
         "// UE5 MSM_TwoSidedFoliage already evaluates GGX + Schlick Fresnel from Specular (0.5 == F0 0.04),\n"
