@@ -121,9 +121,18 @@ export function isPresetId(id: string | null | undefined): id is string {
   return typeof id === "string" && PRESET_IDS.has(id);
 }
 
+/** A Public Tree Library id: the UUID a publication is stored under. */
+const LIBRARY_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/** A species the Explorer can blend: a built-in preset or a Library tree. */
+export function isSpeciesId(id: string | null | undefined): id is string {
+  return isPresetId(id) || typeof id === "string" && LIBRARY_ID.test(id);
+}
+
 export function shortSpeciesName(id: string): string {
   const mapped = SHORT_NAMES.get(id);
   if (mapped) return mapped;
+  if (LIBRARY_ID.test(id)) return "Library tree";
   const preset = PRESETS.find((p) => p.id === id);
   if (!preset) return id;
   const words = preset.name.trim().split(/\s+/);
@@ -334,12 +343,12 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
     const rawA = query.get("a") ?? pathPreset;
     const rawB = query.get("b");
     const rawC = query.get("c");
-    const a = isPresetId(rawA) ? rawA : DEFAULT_BLEND_IDS[0];
-    const b = isPresetId(rawB) ? rawB : DEFAULT_BLEND_IDS[1];
-    const c = isPresetId(rawC) ? rawC : DEFAULT_BLEND_IDS[2];
-    if (rawA && !isPresetId(rawA)) warnings.push(`Unknown tree preset: ${rawA}`);
-    if (rawB && !isPresetId(rawB)) warnings.push(`Unknown tree preset: ${rawB}`);
-    if (rawC && !isPresetId(rawC)) warnings.push(`Unknown tree preset: ${rawC}`);
+    const a = isSpeciesId(rawA) ? rawA : DEFAULT_BLEND_IDS[0];
+    const b = isSpeciesId(rawB) ? rawB : DEFAULT_BLEND_IDS[1];
+    const c = isSpeciesId(rawC) ? rawC : DEFAULT_BLEND_IDS[2];
+    if (rawA && !isSpeciesId(rawA)) warnings.push(`Unknown tree preset: ${rawA}`);
+    if (rawB && !isSpeciesId(rawB)) warnings.push(`Unknown tree preset: ${rawB}`);
+    if (rawC && !isSpeciesId(rawC)) warnings.push(`Unknown tree preset: ${rawC}`);
     const rawW = query.get("w");
     const weightParts = rawW ? rawW.split(",").length : 0;
     const isThree = rawC !== null || weightParts === 3;
@@ -609,11 +618,12 @@ export function buildBreadcrumbs(input: {
         id: "blend-species",
         label: activeIds.map(shortSpeciesName).join(" · "),
         current: true,
-        speciesTokens: activeIds.map((id, i) => ({
+        // A token opens its preset; a Library tree at a corner leaves the label plain.
+        ...(activeIds.every(id => isPresetId(id)) && { speciesTokens: activeIds.map((id, i) => ({
           id: `${id}-${i}`,
           label: shortSpeciesName(id),
           presetId: id,
-        })),
+        })) }),
       },
     ];
   }

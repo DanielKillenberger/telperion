@@ -3,15 +3,12 @@ import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } fr
 import { PRESETS, type TreePreset } from "telperion";
 import type { GrowerParams } from "@telperion/render/params";
 import { fields, type DraftState } from "./fit/draft";
+import { merge, newer, newest, OVERLAP_MS, watch, type Card } from "./library-live";
 import { publish } from "./publish";
 import { libraryTree } from "./trees";
 import { Portrait } from "./Portrait";
 import "./library.css";
 
-type Card = {
-  id: string; common_name: string; scientific_name: string; tags: string[];
-  tier: string; author: string; thumb_key?: string;
-};
 const builtins: Card[] = PRESETS.map(({ id, name }) => ({
   id, common_name: name, scientific_name: "", tags: [id], tier: "official", author: "Telperion",
 }));
@@ -43,8 +40,34 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
   const [more, page] = useState("");
   const [pending, loading] = useState(false);
   const [notice, tell] = useState("");
+  // The Library's whole count, and a turn that reloads the first page.
+  const [total, count] = useState<number | null>(null);
+  const [turn, reload] = useState(0);
   const job = useRef<AbortController | null>(null);
   useEffect(() => () => job.current?.abort(), []);
+  // What the watcher reads when the Library changes, without restarting it.
+  const view = useRef({ q, tag, tier, cards, offline, fetching });
+  view.current = { q, tag, tier, cards, offline, fetching };
+  useEffect(() => {
+    const task = new AbortController();
+    let work = Promise.resolve();
+    const again = () => { next(""); reload(n => n + 1); };
+    const stop = watch((now, before) => {
+      count(now.total);
+      // Trees were removed, or the Library has just come back: read it afresh.
+      if (view.current.offline || before && now.total < before.total) return again();
+      // A page being read now is at least as new as this summary.
+      if (view.current.fetching) return;
+      work = work.then(async () => {
+        const { q, tag, tier, cards } = view.current;
+        const fresh = await newer({ q, tag, tier }, newest(cards) - OVERLAP_MS, task.signal);
+        const same = view.current;
+        if (task.signal.aborted || same.q !== q || same.tag !== tag || same.tier !== tier) return;
+        show(held => merge(held, fresh));
+      }).catch(() => {});
+    });
+    return () => { task.abort(); stop(); };
+  }, []);
   useEffect(() => {
     wait(true);
     const controller = new AbortController();
@@ -69,7 +92,7 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
       finally { if (!signal.aborted) wait(false); }
     }, 180);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [q, tier, tag, cursor]);
+  }, [q, tier, tag, cursor, turn]);
 
   async function open(card: Card) {
     const task = job.current = new AbortController();
@@ -82,9 +105,14 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
     finally { loading(false); }
   }
   const tags = new Set([tag, ...cards.flatMap(c => c.tags)].filter(Boolean));
+  const waiting = !offline && total === 0 && !q && !tag && !tier;
   return <>
-    <input type="search" aria-label="Search trees" placeholder="Search by name or author" value={q}
-      onChange={e => { search(e.target.value); next(""); }}/>
+    <div className="line find">
+      <input type="search" aria-label="Search trees" placeholder="Search by name or author" value={q}
+        onChange={e => { search(e.target.value); next(""); }}/>
+      {total !== null && !offline && <span className="count" role="status" aria-label="Species in the Library">
+        <b>{total}</b> species</span>}
+    </div>
     <div className="line">{["", "official", "community"].map(t =>
       <button key={t} aria-pressed={tier === t} onClick={() => { filter(t); next(""); choose(""); }}>
         {t ? t[0].toUpperCase() + t.slice(1) : "All"}</button>)}</div>
@@ -93,14 +121,17 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
     {offline && <p>Library offline · Only built-in trees are available.</p>}
     {notice && <p role="status">{notice}</p>}
     <div className="shelf">{cards.map(c => <button key={c.id} disabled={pending} onClick={() => open(c)}>
-      {c.thumb_key ? <img src={"/api/thumbs/" + c.thumb_key} alt=""/> :
+      {c.thumb_key ? <img src={"/api/thumbs/" + c.thumb_key} alt="" loading="lazy" decoding="async"/> :
         <OfficialPortrait card={c} offline={offline}/>}
       <strong>{c.common_name}</strong>
       {c.scientific_name && <span>{c.scientific_name}</span>}
       <span>{c.tier === "official" ? "Official" : c.author}</span>
     </button>)}</div>
-    {fetching && <p>Searching…</p>}
-    {!fetching && !cards.length && <p>No matching trees.</p>}
+    {fetching && !cards.length && <p>Searching…</p>}
+    {!fetching && !cards.length && (waiting ? <div className="empty" role="status">
+      <strong>The Library is empty</strong>
+      <span>Ready and waiting. A species appears here the moment it is published.</span>
+    </div> : <p>No matching trees.</p>)}
     {more && !fetching && <button onClick={() => next(more)}>Load more</button>}
   </>;
 }

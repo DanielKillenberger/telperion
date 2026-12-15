@@ -204,6 +204,16 @@ describe("MCP tools", () => {
       .toEqual({ status: "offline", error: "Publishing is offline." });
   });
 
+  it("publishes one species after another in two calls each, as a timelapse does", async () => {
+    const { host, log } = fakeStudio();
+    for (const [i, id] of ["norway-spruce", "silver-birch", "scots-pine"].entries()) {
+      await go(host, "select_preset", { id });
+      const reply = await go(host, "publish_to_library", { common_name: "Species " + i, author: "ada", licence: "CC0", confirm: true });
+      expect(reply.status).toBe("published");
+    }
+    expect(log.sent.map((fields: { common_name: string }) => fields.common_name)).toEqual(["Species 0", "Species 1", "Species 2"]);
+  });
+
   it("refuses a second publication, from either path, before reopening the form", async () => {
     for (const human of [false, true]) {
       const { host, log } = fakeStudio({ human });

@@ -5,11 +5,12 @@ import { PRESETS } from "telperion";
 import { AgeDial, position, years } from "./Dock";
 import { Explorer } from "./Explorer";
 import { Library } from "./Library";
+import { BUILTINS } from "./library-space";
 import { LIGHTING_RIGS, Lighting, LightingRigSwitcher, matchesLightingRig } from "./Lighting";
 import { Trees } from "./LookControls";
 import { tabs } from "./GrowerDev";
 import { Dials, Studio } from "./dials";
-import { blend, space } from "./tree-space";
+import { blend, locate, nearest, space, spaceOf } from "./tree-space";
 import { groupColorControls } from "./color";
 import { controls } from "@telperion/render/panel";
 import { presetToParams } from "@telperion/render/family";
@@ -74,11 +75,41 @@ describe("drawer", () => {
       move: () => {},
       params: blend(plane, [0.5, 0.5], 1),
       traits: plane.traits,
+      restore: () => {}, species: BUILTINS, names: ["Oregon white oak", "Norway spruce"],
+      mapping: false, chart: () => {}, dots: [], spot: { x: 0, y: 0 }, place: () => {},
     };
     const html = render(createElement(Explorer, { model, take: () => {} }));
     expect(html).toContain("Tree-Space Blend");
-    expect(html).toContain("Edit in Sculpt →");
+    expect(html).toContain("Space Map");
+    expect(html).toContain("Edit in Studio →");
     expect(html).not.toContain("Take into Dials");
+  });
+  it("draws the Space Map with every species and offers Library trees at the corners", () => {
+    const elm = { id: "3f2b9c1e-7a4d-4e8b-9c0f-5d6a7b8c9d0e", name: "Wych elm", family: BUILTINS[1].family, library: true };
+    const species = [...BUILTINS, elm];
+    const dots = species.map(s => ({ ...locate(s.family), id: s.id, name: s.name, library: s.library }));
+    const near = nearest(dots, .4, .5);
+    const ids = near.map(n => dots[n.index].id), weights = near.map(n => n.weight);
+    const plane = spaceOf(near.map(n => species[n.index].family));
+    const model = {
+      ids, select: () => {}, weights, move: () => {}, restore: () => {}, params: blend(plane, weights, 1), traits: plane.traits,
+      species, names: near.map(n => species[n.index].name), mapping: true, chart: () => {}, dots, spot: { x: .4, y: .5 }, place: () => {},
+    };
+    const map = render(createElement(Explorer, { model, take: () => {} }));
+    expect(map).toContain(`Tree-space map of ${species.length} species`);
+    expect(map).toContain("Crown habit");
+    expect(map).toContain("Apical control");
+    expect(map).toContain("1 from the Library");
+    expect(map.match(/<circle class="dot/g)).toHaveLength(species.length);
+    expect(map).toContain(model.names[0]);
+    expect(map).toContain('aria-pressed="true">Space Map');
+    expect(map).not.toContain("<select");
+    const picker = render(createElement(Explorer, { model: { ...model, mapping: false }, take: () => {} }));
+    expect(picker).toContain('<optgroup label="Library"><option value="' + elm.id + '">Wych elm</option>');
+    expect(picker.match(/<optgroup label="Built-in">/g)).toHaveLength(3);
+    // A corner whose Library tree has not arrived yet still shows something to choose from.
+    const waiting = render(createElement(Explorer, { model: { ...model, ids: [elm.id, ids[1], ids[2]], mapping: false, species: BUILTINS }, take: () => {} }));
+    expect(waiting).toContain("Library tree (loading)");
   });
   it("offers exact edits as well as sliders for sun and wind", () => {
     const scene = { sunAzimuth: 34.5, sunElevation: 12.5, windStrength: 0.125 };

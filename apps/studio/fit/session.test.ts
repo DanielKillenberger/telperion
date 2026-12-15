@@ -28,7 +28,7 @@ it("takes a blend into Sculpt through Edit in Sculpt's transfer, citing its wood
   const source = "Blended from Oregon white oak 25% & Norway spruce 75%";
 
   const fit = session(OPENING_PARAMS);
-  transfer({ ids, weights, params }, fit.setParams);
+  transfer({ names: ["Oregon white oak", "Norway spruce"], weights, params }, fit.setParams);
   expect(prompt).not.toHaveBeenCalled();
   const { steps, head } = fit.live();
   expect(head).toBe(1);
@@ -66,7 +66,7 @@ it("restores history specimens via restoreParams with genuine citations and leav
   const source = "Blended from Oregon white oak 25% & Norway spruce 75%";
 
   const fit = session(OPENING_PARAMS);
-  transfer({ ids, weights, params: blended }, fit.setParams);
+  transfer({ names: ["Oregon white oak", "Norway spruce"], weights, params: blended }, fit.setParams);
   expect(fit.setParams(OPENING_PARAMS)).toBe(true);
   // Restoring a fresh clone of the blended specimen reuses step 1's genuine citations without prompting.
   expect(fit.restoreParams(structuredClone(blended))).toBe(true);
