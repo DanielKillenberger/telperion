@@ -55,7 +55,7 @@ fn through_crown(chord: f32, shade: f32) -> f32 {
 }
 
 // Peak-normalized Henyey-Greenstein phase (g = 0.45). The directional
-// and diffuse lobes share one coefficient and the same sun visibility.
+// and diffuse terms share one coefficient and the same sun visibility.
 fn leaf_scatter(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f,
     behind: vec3f, transmittance: vec3f, diffuse: f32) -> vec3f {
     let back = saturate(dot(-n,sun));
