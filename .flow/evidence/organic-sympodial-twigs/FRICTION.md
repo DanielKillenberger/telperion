@@ -23,3 +23,23 @@ Doing: copying the round-1 stills aside before re-rendering after the review fix
 ## 14 Dec 2026, 23:30: the gate cannot finish on a machine with a GPU
 
 Doing: the closing gate on round 2's head. What hindered: two tests of the render crate failed, both skipped in CI, which has no adapter. `forest::batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low` fails on `d834c2460` itself (15 draw calls against 14). `prefix_lod::crown_coverage_is_preserved_across_prefixes` passes on `d834c2460` at 1.499 against a bound of 1.50 for both the oak and the beech, so any change to a crown tips it; here the beech reads 1.517. After a failure the gate reruns the failed set first and runs no suite until it passes, and both tests are in a crate this build may not touch, so the gate cannot be run to its end on the final head. Cost: about 25 minutes (tracing both to the base in its own worktree, a second direct test run). What would remove it: the base green on the owner's machine before a build is dispatched from it, and the coverage bound set with room over its measurement, or the renderer's prefix compensation brought nearer 1.
+
+## 15 Dec 2026, 00:20: short nodes cost leaf area again, four rounds
+
+Doing: the second geometry pass, nodes from 17 cm to 9. What hindered: the same blind spot as on 14 Dec. A spray is shrunk to its span in `foliage_pack.rs`, so the first build at 9 cm lost 61% of the birch's leaf area, 54% of the willow's and 26% of the beech's, and each remedy (a collar that does not eat the first internode, a spray axis capped to the straight wood, span weights by what a span can seat) had to be found by building six trees and summing scales. Cost: four rounds, about 60 minutes. What would remove it: the packer reporting, per build, how many sprays it shrank and by how much, so the twig layer's author sees the cause and not only the sum.
+
+## 15 Dec 2026, 00:50: the headless camera cannot frame one twig
+
+Doing: the two sky-silhouette stills the host asked for. What hindered: `--camera` always looks at a point on the tree's axis (`targetHeight`) and its elevation stops at -20 degrees, so a spray is in frame by luck. Six sheets of candidates (azimuth, target height, field of view, distance) to find one spray of each species against clear sky. Cost: about 30 minutes and some 60 renders. What would remove it: a camera given by eye and target points in metres, or `--frame-node <id>`.
+
+## 15 Dec 2026, 01:20: a regression seen only in the last full gallery
+
+Doing: tuning by the oak and maple macros between measurements. What hindered: I rendered only those four stills each round, and a willow whip standing 1.3 m straight up over the crown showed only when all 28 were rendered for the record. Cost: about 25 minutes to trace (crook sampled at a whip's long internodes) and re-render. What would remove it: rendering the 12-still bare sheet every round; it takes three minutes on the GPU. I do that now.
+
+## 15 Dec 2026, 01:55: the six-species report does not see the pine
+
+Doing: the all-preset foliage check for the record, after review round 4. What hindered: the Scots pine, the one shipped preset between one and five leaf years, had lost 16% of its sprays, and nothing measured it: `report_six_species_organic_twig_metrics` covers the six gallery species and the pine was last counted by hand in the first build. Cost: about 20 minutes to find and fix (persistence is whole at three years), and it would have shipped had the record not asked for the line. What would remove it: a test that holds every shipped preset's foliage count against its last measured value within a tolerance, in the gate.
+
+## 15 Dec 2026, 01:45: a wait that waited on itself
+
+A shell loop waiting for the gate with `pgrep -f scripts/gate.py` matched its own command line and ran ten minutes after the gate had ended. My slip; `pgrep -x` or waiting on the task's own notification would not have.
