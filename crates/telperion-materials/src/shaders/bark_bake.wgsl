@@ -1,16 +1,17 @@
-// Multi-pass fracture-mechanics bark synthesis (1024^2 periodic tile covering
-// 36 by 48 cm of bark). Only integer lattice sites contribute entropy; no
-// static textures, species branches, or cache layer indices exist anywhere.
+// Multi-pass directional stress-field bark synthesis (1024^2 periodic tile
+// covering 36 by 48 cm of bark). Replaces Voronoi cellular tiling with a
+// physically inspired radial-growth circumferential hoop-tension fracture model:
 //
-// Pass 1 (bake_height):    sheared flat-topped stepped fracture plates, crisp
-//                          hoop-tension fissures, torn fibrous bridges,
-//                          peeling paper lips, and cork micro-flecking -> Rgba16Float.
+// Pass 1 (bake_height):    dense craggy axial/helical primary tension fissures,
+//                          sharp ridge-bounded branching/tapering cross-cracks,
+//                          asymmetric lifted flake edges & micro-undercuts,
+//                          healed branch-whorl knot flow deflection, ragged
+//                          horizontally-taut torn lenticels, and rough cork grain.
 // Pass 2 (bake_curvature): directional slope-blur fracture erosion, multi-scale
-//                          Laplacian curvature, and 8-direction horizon cavity AO
-//                          -> Rgba16Float.
+//                          Laplacian curvature, and 8-direction horizon cavity AO.
 // Pass 3 (bake_surface):   Scharr normal, eroded height, cavity AO, biological
-//                          roughness, radial/Voronoi chalky lichen rosettes,
-//                          fibrous contrast, and mm-scale flecking -> mip 0.
+//                          roughness, crustose lichen rosettes, plate/fibre
+//                          contrast, and mm-scale flecking -> mip 0.
 // Pass 4 (bake_mip):       periodic 4x4 symmetric tent mip chain with Toksvig
 //                          normal-variance roughness preservation -> mips 1..10.
 
@@ -19,6 +20,8 @@
 @group(1) @binding(2) var curv_in: texture_2d<f32>;
 @group(1) @binding(3) var mip_src_a: texture_2d<f32>;
 @group(1) @binding(4) var mip_src_b: texture_2d<f32>;
+
+const TAU: f32 = 6.28318530718;
 
 fn site(cell: vec2f, periods: vec2f) -> f32 {
     let ci = vec2i(round(cell));
@@ -51,59 +54,207 @@ fn band(uv: vec2f, cells: vec2f, pixel: vec2f) -> f32 {
     );
 }
 
-// Weighted periodic Voronoi fracture partition returning:
-//   x: distance to nearest fissure edge
-//   y: signed axial offset from cell centre (lifts one end of a plate/scale)
-//   z: per-plate deterministic seed in [-1, 1]
-//   w: distance to nearest site (for rosette/radial shapes)
-fn fracture_plate(uv: vec2f, cells: vec2f) -> vec4f {
-    let point = uv * cells;
-    let base = floor(point);
-    var first = 16.0;
-    var second = 16.0;
-    var axial = 0.0;
-    var plate_seed = 0.0;
+// Periodic branch-history knot / dormant-bud scar flow-field deflection & concentric
+// healing callus rings on the [0, 1)^2 torus.
+fn stress_knot_warp(uv: vec2f) -> vec3f {
+    let cells = vec2f(2.0, 2.0);
+    let p = uv * cells;
+    let base = floor(p);
+    var warp = vec2f(0.0);
+    var callus = 0.0;
     for (var y = -1; y <= 1; y++) {
         for (var x = -1; x <= 1; x++) {
             let id = base + vec2f(f32(x), f32(y));
-            let jx = site(id, cells);
-            let jy = site(id + vec2f(3.0, 2.0), cells);
-            let weight = mix(0.76, 1.24, site01(id + vec2f(7.0, 5.0), cells));
-            let delta = (point - id - 0.5 - 0.41 * vec2f(jx, jy)) / weight;
-            let d = dot(delta, delta);
-            if (d < first) {
-                second = first;
-                first = d;
-                axial = delta.y;
-                plate_seed = site(id + vec2f(11.0, 13.0), cells);
-            } else if (d < second) {
-                second = d;
+            let live = smoothstep(0.42, 0.78, site01(id + vec2f(41.0, 13.0), cells));
+            if (live <= 0.001) {
+                continue;
+            }
+            let jx = site(id + vec2f(7.0, 19.0), cells);
+            let jy = site(id + vec2f(23.0, 3.0), cells);
+            let d = p - id - 0.5 - 0.28 * vec2f(jx, jy);
+            let e = vec2f(d.x * 1.25, d.y * 1.85);
+            let r2 = dot(e, e);
+            if (r2 < 0.56) {
+                let r = sqrt(r2 + 0.0025);
+                let env = exp(-5.8 * r2) * live;
+                warp += vec2f((d.x / max(r, 0.08)) * env * 0.026, -d.y * env * 0.020);
+                let eye_pit = -exp(-22.0 * r2);
+                callus += live * 0.065 * eye_pit;
             }
         }
     }
-    let f1 = sqrt(first);
-    let f2 = sqrt(second);
-    return vec4f(f2 - f1, axial, plate_seed, f1);
+    return vec3f(warp, callus);
 }
 
-// Flat-topped, sheared fracture plateau (replaces soft Voronoi pillows).
-// Steep fractured cliff wall with broad flat-ish plateau top; stratified
-// exfoliation ledges and micro-cracks sculpt the normal & curvature passes.
-fn fracture_plateau(edge: f32) -> f32 {
-    let cliff = smoothstep(0.016, 0.10, edge);
-    let shoulder = smoothstep(0.075, 0.28, edge);
-    let crown = smoothstep(0.20, 0.62, edge);
-    return 0.54 * cliff + 0.27 * shoulder + 0.19 * crown - 0.68;
+// Radial-growth circumferential hoop-tension longitudinal fissure network.
+// Dense craggy axial cracks that weave slightly and anastomose into narrow
+// spindle ridges without smooth sinusoidal ribbon banding.
+// Returns vec4f(d_min, signed_d, ridge_id, strain_openness).
+fn stress_fissure_field(q: vec2f, n_tracks: f32, seed_off: f32) -> vec4f {
+    let y_ang = TAU * q.y;
+    let u_hel = q.x * n_tracks;
+    let base = floor(u_hel);
+    var best_d = 16.0;
+    var best_sd = 0.0;
+    var best_tid = 0.0;
+    var best_open = 1.0;
+
+    for (var k = -2; k <= 2; k++) {
+        let tid = base + f32(k);
+        let ph1 = site(vec2f(tid, seed_off + 1.0), vec2f(n_tracks, 1.0)) * TAU;
+        let ph2 = site(vec2f(tid, seed_off + 3.0), vec2f(n_tracks, 1.0)) * TAU;
+        let ph3 = site(vec2f(tid, seed_off + 7.0), vec2f(n_tracks, 1.0)) * TAU;
+        let ph4 = site(vec2f(tid, seed_off + 19.0), vec2f(n_tracks, 1.0)) * TAU;
+        // Tighter irregular axial wander + angular high-harmonic jogs (no smooth sine snakes).
+        let amp1 = mix(0.08, 0.21, site01(vec2f(tid, seed_off + 11.0), vec2f(n_tracks, 1.0)));
+        let amp2 = mix(0.05, 0.13, site01(vec2f(tid, seed_off + 13.0), vec2f(n_tracks, 1.0)));
+        let amp3 = mix(0.03, 0.08, site01(vec2f(tid, seed_off + 17.0), vec2f(n_tracks, 1.0)));
+        let amp4 = mix(0.015, 0.045, site01(vec2f(tid, seed_off + 23.0), vec2f(n_tracks, 1.0)));
+        let x_track = tid + 0.5
+            + amp1 * sin(y_ang + ph1)
+            + amp2 * sin(2.0 * y_ang + ph2)
+            + amp3 * cos(3.0 * y_ang + ph3)
+            + amp4 * sin(5.0 * y_ang + ph4);
+        let sd = u_hel - x_track;
+        let ad = abs(sd);
+        if (ad < best_d) {
+            best_d = ad;
+            best_sd = sd;
+            best_tid = tid;
+            let open_wave = 0.5 + 0.5 * sin(2.0 * y_ang + ph2 * 1.15 + ph3 * 0.6);
+            best_open = mix(0.62, 1.28, open_wave);
+        }
+    }
+    let ridge_id = select(best_tid - 1.0, best_tid, best_sd >= 0.0);
+    // Continuous across-ridge coordinate in [-0.5, +0.5]: -0.5 at left fissure,
+    // 0.0 at ridge crest (no sign-flip discontinuity), +0.5 at right fissure.
+    let ridge_u = clamp(select(best_sd + 0.5, best_sd - 0.5, best_sd >= 0.0), -0.5, 0.5);
+    return vec4f(best_d, ridge_u, ridge_id, best_open);
 }
 
-// Stratified cork exfoliation terrace signal for crisp stepped normal & lip shading.
+// Secondary branching & tapering transverse cross-cracks bounded inside each
+// primary axial ridge strip, breaking long vertical ridges into irregular
+// blocky/scaly elongated bark plates (T-junctions & blind relief cracks).
+fn cross_crack_field(
+    q_y: f32,
+    ridge_id: f32,
+    n_tracks: f32,
+    d_fissure: f32,
+    signed_d: f32,
+    n_seg: f32,
+    seed_off: f32,
+) -> vec4f {
+    let periods = vec2f(n_tracks, n_seg);
+    let y_phase = site01(vec2f(ridge_id, seed_off + 2.0), vec2f(n_tracks, 1.0));
+    let slant = 0.34 * site(vec2f(ridge_id, seed_off + 5.0), vec2f(n_tracks, 1.0));
+    let y_loc = q_y * n_seg + y_phase + slant * clamp(signed_d, -0.5, 0.5);
+    let base_s = floor(y_loc);
+
+    var best_dy = 16.0;
+    var best_sdy = 0.0;
+    var best_crack = 0.0;
+    for (var k = -1; k <= 1; k++) {
+        let cid = base_s + f32(k);
+        let jitter = 0.36 * site(vec2f(ridge_id, cid + seed_off), periods);
+        let c_pos = cid + 0.5 + jitter;
+        let sdy = y_loc - c_pos;
+        let ady = abs(sdy);
+        if (ady < best_dy) {
+            best_dy = ady;
+            best_sdy = sdy;
+            best_crack = cid;
+        }
+    }
+    let plate_idx = select(best_crack - 1.0, best_crack, best_sdy >= 0.0);
+    let plate_v = clamp(select(best_sdy + 0.5, best_sdy - 0.5, best_sdy >= 0.0), -0.5, 0.5);
+    let plate_seed = site(vec2f(ridge_id + 13.0, plate_idx + seed_off + 23.0), periods);
+
+    let branch_code = site(vec2f(ridge_id + 5.0, best_crack + seed_off + 19.0), periods);
+    let full_cut = smoothstep(-0.48, 0.12, branch_code);
+    let side_dir = select(-1.0, 1.0, site(vec2f(ridge_id + 9.0, best_crack + seed_off + 31.0), periods) >= 0.0);
+    let side_gate = smoothstep(-0.14, 0.14, signed_d * side_dir);
+    let blind_reach = smoothstep(0.48, 0.06, d_fissure) * mix(0.22, 1.0, side_gate);
+    let presence = smoothstep(-0.72, 0.10, site(vec2f(ridge_id + 2.0, best_crack + seed_off + 41.0), periods));
+    let taper = presence * mix(blind_reach, 1.0, full_cut);
+    return vec4f(best_dy, plate_v, plate_seed, taper);
+}
+
+// Steep sheared fractured cork ridge profile.
+fn ridge_plateau(edge: f32) -> f32 {
+    let cliff = smoothstep(0.025, 0.14, edge);
+    let shoulder = smoothstep(0.11, 0.30, edge);
+    let crown = smoothstep(0.24, 0.52, edge);
+    return 0.54 * cliff + 0.27 * shoulder + 0.19 * crown - 0.72;
+}
+
+// Stratified cork exfoliation terrace ledges along furrow flanks.
 fn terrace_steps(edge: f32, strata_seed: f32) -> f32 {
-    let base = smoothstep(0.012, 0.34, edge);
-    let levels = 3.5 + 0.6 * strata_seed;
+    let base = smoothstep(0.012, 0.26, edge);
+    let levels = 3.6 + 0.7 * strata_seed;
     let scaled = base * levels;
-    let step_h = (floor(scaled) + smoothstep(0.0, 0.28, fract(scaled))) / levels;
-    let flank = smoothstep(0.015, 0.08, edge) * (1.0 - smoothstep(0.18, 0.44, edge));
+    let step_h = (floor(scaled) + smoothstep(0.0, 0.24, fract(scaled))) / levels;
+    let flank = smoothstep(0.012, 0.065, edge) * (1.0 - smoothstep(0.16, 0.38, edge));
     return (step_h - base) * flank;
+}
+
+// Irregular horizontally-taut torn lenticels for smooth/papery bark (birch, cherry).
+// Crisp splintered end-taper and jagged rims without wavy worm oscillation or geometric ellipses.
+fn torn_lenticels(uv: vec2f, med: f32, chips: f32, splinters: f32, grit: f32, pixel: vec2f) -> vec3f {
+    let rows_a = vec2f(5.0, 31.0);
+    let rows_b = vec2f(9.0, 67.0);
+
+    var slit_sum = 0.0;
+    var rim_sum = 0.0;
+    var mask_sum = 0.0;
+
+    // Layer A: longer ragged torn horizontal lenticel strips.
+    {
+        let p = vec2f(uv.x * rows_a.x + 0.025 * med, uv.y * rows_a.y + 0.045 * chips + 0.035 * splinters);
+        let base = floor(p);
+        let fy = fract(p.y);
+        let fx = fract(p.x);
+        let live = smoothstep(0.28, 0.68, site01(base + vec2f(3.0, 7.0), rows_a));
+        let half_len = mix(0.22, 0.46, site01(base + vec2f(11.0, 17.0), rows_a));
+        let cx = 0.5 + 0.18 * site(base + vec2f(19.0, 29.0), rows_a);
+        let cy = 0.5 + 0.24 * site(base + vec2f(31.0, 5.0), rows_a);
+        let dx = abs(fx - cx) / max(half_len, 0.08);
+        let end_tear = 1.0 - smoothstep(0.48, 1.02, dx + 0.26 * chips + 0.18 * grit);
+        let half_thick = mix(0.055, 0.145, end_tear) * (1.0 + 0.40 * splinters);
+        let dy = fy - cy;
+        let ady = abs(dy);
+        let slit = live * end_tear * (1.0 - smoothstep(0.32 * half_thick, 1.10 * half_thick, ady));
+        let rim_band = smoothstep(0.65 * half_thick, 1.35 * half_thick, ady)
+            * (1.0 - smoothstep(1.35 * half_thick, 2.65 * half_thick, ady));
+        let lip_asym = mix(0.45, 1.15, smoothstep(-0.07, 0.07, dy));
+        slit_sum += slit;
+        rim_sum += live * end_tear * rim_band * lip_asym;
+        mask_sum += slit * (0.75 + 0.25 * end_tear);
+    }
+
+    // Layer B: finer jagged horizontal micro-lenticels & splinter tears.
+    {
+        let p = vec2f(uv.x * rows_b.x + 0.02 * chips, uv.y * rows_b.y + 0.04 * splinters + 0.03 * grit);
+        let base = floor(p);
+        let fy = fract(p.y);
+        let fx = fract(p.x);
+        let live = smoothstep(0.40, 0.78, site01(base + vec2f(13.0, 23.0), rows_b));
+        let half_len = mix(0.18, 0.44, site01(base + vec2f(37.0, 41.0), rows_b));
+        let cx = 0.5 + 0.20 * site(base + vec2f(43.0, 11.0), rows_b);
+        let cy = 0.5 + 0.22 * site(base + vec2f(53.0, 17.0), rows_b);
+        let dx = abs(fx - cx) / max(half_len, 0.08);
+        let end_tear = 1.0 - smoothstep(0.42, 0.98, dx + 0.30 * splinters + 0.20 * grit);
+        let half_thick = mix(0.045, 0.13, end_tear);
+        let ady = abs(fy - cy);
+        let slit = live * end_tear * (1.0 - smoothstep(0.28 * half_thick, 1.05 * half_thick, ady));
+        let rim = live * end_tear * smoothstep(0.68 * half_thick, 1.35 * half_thick, ady)
+            * (1.0 - smoothstep(1.35 * half_thick, 2.55 * half_thick, ady));
+        slit_sum += 0.65 * slit;
+        rim_sum += 0.55 * rim;
+        mask_sum += 0.62 * slit;
+    }
+
+    let keep = retained(max(pixel.x * 9.0, pixel.y * 67.0));
+    return vec3f(clamp(slit_sum, 0.0, 1.0), clamp(rim_sum, 0.0, 1.0), clamp(mask_sum, 0.0, 1.0)) * keep;
 }
 
 // Radial scalloped crustose lichen rosette field on the periodic torus.
@@ -116,7 +267,7 @@ fn rosette_field(uv: vec2f, cells: vec2f, micro_warp: f32) -> f32 {
             let id = base + vec2f(f32(x), f32(y));
             let jx = site(id + vec2f(19.0, 7.0), cells);
             let jy = site(id + vec2f(5.0, 23.0), cells);
-            let phase = site(id + vec2f(31.0, 17.0), cells) * 6.2831853;
+            let phase = site(id + vec2f(31.0, 17.0), cells) * TAU;
             let radius_bias = site01(id + vec2f(13.0, 29.0), cells);
             let delta = point - id - 0.5 - 0.38 * vec2f(jx, jy);
             let dist = length(delta);
@@ -132,9 +283,8 @@ fn rosette_field(uv: vec2f, cells: vec2f, micro_warp: f32) -> f32 {
     return best;
 }
 
-// Pass 1: fracture-mechanics height field + fibrous strands + plate identity + micro-fleck.
+// Pass 1: directional stress-field height + fibrous strands + plate tone + micro-fleck.
 fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
-    let size = max(pixel.x, pixel.y);
     let ridged = smoothstep(0.0, 0.02, p.x.x);
     let broad = p.x.x / (0.026 + p.x.x);
     let long_plate = p.x.y / (0.065 + p.x.y);
@@ -145,112 +295,133 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
     let skin = loose * long_plate * smoothstep(0.0, 0.002, p.x.x);
 
-    // Multi-scale domain warp: hoop-tension meander + crisp periodic oblique fracture shear.
-    // Every linear shear shifts the lattice by an exact integer across uv + (0, 1) / (1, 0)
-    // so repeating the 1024^2 atlas is 100% seam-free on both axes.
-    let coarse = band(uv, vec2f(5.0, 4.0), pixel);
-    let med = band(uv, vec2f(15.0, 10.0), pixel);
-    let chips = band(uv, vec2f(41.0, 43.0), pixel);
-    let splinters = band(uv, vec2f(119.0, 61.0), pixel);
+    // Multi-scale periodic domain warp: restrained macro meander + crisp angular
+    // meso/chip fracture jitter + branch-history knot flow deflection.
+    let coarse = band(uv, vec2f(5.0, 3.0), pixel);
+    let med = band(uv, vec2f(17.0, 11.0), pixel);
+    let chips = band(uv, vec2f(47.0, 41.0), pixel);
+    let splinters = band(uv, vec2f(127.0, 59.0), pixel);
     let grit = band(uv, vec2f(223.0, 197.0), pixel);
-    let oblique = band(vec2f(uv.x + uv.y, 2.0 * uv.y), vec2f(8.0, 3.0), pixel);
-    let drift_x = 0.030 * coarse + 0.012 * med + 0.007 * oblique + 0.0030 * chips + 0.0018 * splinters;
-    let drift_y = 0.036 * band(uv, vec2f(6.0, 4.0), pixel) + 0.004 * chips + 0.002 * grit;
+    let oblique = band(vec2f(uv.x + uv.y, 2.0 * uv.y), vec2f(11.0, 4.0), pixel);
+    let knot = stress_knot_warp(uv);
+
+    let drift_x = 0.017 * coarse + 0.011 * med + 0.006 * oblique
+        + knot.x * (1.0 - 0.65 * loose);
+    let drift_y = 0.022 * band(uv, vec2f(6.0, 4.0), pixel)
+        + 0.004 * med + knot.y * (1.0 - 0.65 * loose);
     let q = uv + vec2f(drift_x, drift_y);
 
-    // Longitudinal hoop-tension ridge network & periodic oblique fork cracks.
-    let spine = band(q, vec2f(12.0, 4.0), pixel);
-    let forks_meso = band(q, vec2f(26.0, 9.0), pixel);
+    // 1. Hierarchical circumferential hoop-tension longitudinal fissures:
+    //    - 9 primary craggy axial ridges (~6.8 cm spacing on 0.62 m tile)
+    //    - 15 secondary bifurcating sub-fissures tapering inside broad ridges
+    let primary = stress_fissure_field(q, 9.0, 0.0);
+    let secondary = stress_fissure_field(q + vec2f(0.041, 0.19), 15.0, 53.0);
+
+    // Band-limited angular fracture tearing along every fissure rim (keeps macro
+    // height clean of Nyquist aliasing at large trunk circumferences).
+    let edge_tear = 0.018 * med + 0.010 * oblique;
+    let pri_edge = max(primary.x / primary.w + edge_tear, 0.0);
+    let sec_edge = max(secondary.x / secondary.w + 0.015 * med, 0.0);
+
+    let sec_gate = smoothstep(0.11, 0.30, primary.x)
+        * smoothstep(-0.35, 0.38, band(q, vec2f(9.0, 5.0), pixel) + 0.20 * med);
+
+    // 2. Crisp ridge-bounded transverse cross-cracks breaking long vertical ridges
+    //    into rugged elongated rectangular/scaly plates (7 primary, 13 sub-scale).
+    let cross_pri = cross_crack_field(q.y, primary.z, 9.0, pri_edge, primary.y, 7.0, 101.0);
+    let cross_sub = cross_crack_field(q.y + 0.13, secondary.z, 15.0, sec_edge, secondary.y, 13.0, 211.0);
+
+    let pri_cross_edge = max(cross_pri.x + 0.018 * med + 0.008 * oblique, 0.0);
+    let sub_cross_edge = max(cross_sub.x + 0.014 * med, 0.0);
+
+    // Combined ridge & cross-broken plate elevation (true irregular blocky vertical plates!).
+    let pri_plateau = ridge_plateau(pri_edge) * smoothstep(0.0, 0.012, p.x.y);
+    let sec_plateau = ridge_plateau(sec_edge) * sec_gate;
+
+    let pri_slit = 1.0 - smoothstep(0.010, 0.115, pri_edge);
+    let sec_slit = (1.0 - smoothstep(0.010, 0.095, sec_edge)) * sec_gate;
+    let cross_pri_slit = (1.0 - smoothstep(0.012, 0.125, pri_cross_edge)) * cross_pri.w * smoothstep(0.025, 0.11, pri_edge);
+    let cross_sub_slit = (1.0 - smoothstep(0.012, 0.105, sub_cross_edge)) * cross_sub.w * smoothstep(0.025, 0.11, sec_edge);
+
+    // 3. Asymmetric lifted flake edges, shingled overhangs & micro-undercuts.
+    let ridge_seed = site(vec2f(primary.z, 71.0), vec2f(9.0, 1.0));
+    let peel_polarity = smoothstep(-0.10, 0.10, primary.y * select(-1.0, 1.0, ridge_seed >= 0.0))
+        * smoothstep(0.05, 0.35, abs(ridge_seed));
+    let lifted_flank = (smoothstep(0.022, 0.078, pri_edge) - smoothstep(0.085, 0.22, pri_edge))
+        * peel_polarity;
+    let undercut_pocket = (1.0 - smoothstep(0.0, 0.050, pri_edge)) * peel_polarity;
+    let strata_detail = terrace_steps(pri_edge, ridge_seed) * (1.0 - 0.65 * peel_polarity) * smoothstep(0.0, 0.012, p.x.y)
+        + 0.78 * scales * terrace_steps(sec_edge, cross_sub.z) * sec_gate;
+
+    // Prominent shingled plate lift & axial plate tilt above transverse cross-cracks.
+    let shingle_lip = (smoothstep(0.016, 0.088, pri_cross_edge) - smoothstep(0.088, 0.25, pri_cross_edge))
+        * smoothstep(-0.04, 0.12, cross_pri.y) * cross_pri.w * smoothstep(0.035, 0.14, pri_edge);
+    let sub_shingle = (smoothstep(0.016, 0.080, sub_cross_edge) - smoothstep(0.080, 0.22, sub_cross_edge))
+        * smoothstep(-0.04, 0.12, cross_sub.y) * cross_sub.w;
+    let plate_tilt = clamp(cross_pri.y, -0.45, 0.45) * 0.18 * smoothstep(0.03, 0.14, pri_edge);
+    let plate_proud = (0.06 * ridge_seed + 0.14 * cross_pri.z) * smoothstep(0.025, 0.12, pri_edge) + plate_tilt;
+
+    // Craggy rough-hewn cork surface breakup on plate tops + torn wood-strand bridges.
+    let spine = band(q, vec2f(10.0, 3.0), pixel);
+    let forks_meso = band(q, vec2f(19.0, 7.0), pixel);
     let forks = band(q, vec2f(47.0, 13.0), pixel);
-    let oblique_crack = band(vec2f(q.x + q.y, 2.0 * q.y), vec2f(12.0, 3.0), pixel);
+    let oblique_crack = band(vec2f(q.x + q.y, 2.0 * q.y), vec2f(10.0, 3.0), pixel);
 
-    // Primary and secondary sheared fracture plates.
-    let main = fracture_plate(q, vec2f(8.0, 3.0));
-    let split = fracture_plate(q + vec2f(0.17, 0.23), vec2f(14.0, 7.0));
-    let sub_flake = fracture_plate(q + vec2f(0.41, 0.13), vec2f(29.0, 13.0));
+    let tension_line = abs(spine + 0.26 * forks_meso + 0.18 * oblique_crack);
+    let v_fissure = (1.0 - smoothstep(0.008, 0.14, tension_line)) * smoothstep(0.04, 0.15, pri_edge);
+    let fracture_var = smoothstep(-0.50, 0.40, forks_meso + 0.35 * med);
 
-    // Chip plate borders at meso fracture scale in the height field; finer
-    // torn fibrils, chips, and splinters drive the normal map & fibre contrast in Pass 3.
-    let edge_tear = 0.016 * med + 0.008 * oblique;
-    let main_edge = max(main.x + edge_tear, 0.0);
-    let split_edge = max(split.x + 0.014 * med, 0.0);
+    let bridge_zone = smoothstep(0.004, 0.028, pri_edge) * (1.0 - smoothstep(0.032, 0.13, pri_edge));
+    let bridge_fine = smoothstep(0.02, 0.56,
+        0.55 * (1.0 - abs(band(q, vec2f(173.0, 17.0), pixel)))
+        + 0.45 * (1.0 - abs(band(q, vec2f(311.0, 29.0), pixel))) - 0.34);
+    let craze_a = 1.0 - smoothstep(0.012, 0.115, abs(band(q + vec2f(0.04 * splinters, 0.0), vec2f(79.0, 19.0), pixel)));
+    let craze_b = 1.0 - smoothstep(0.010, 0.095, abs(band(q + vec2f(0.0, 0.04 * chips), vec2f(23.0, 83.0), pixel)));
+    let plate_craze = smoothstep(0.05, 0.16, pri_edge) * (0.58 * craze_a + 0.42 * craze_b);
+    let rough_cork = 0.55 * (1.0 - abs(band(q, vec2f(157.0, 37.0), pixel)))
+        + 0.45 * band(q, vec2f(277.0, 109.0), pixel);
 
-    let main_plateau = fracture_plateau(main_edge) * smoothstep(0.0, 0.012, p.x.y);
-    let split_plateau = fracture_plateau(split_edge);
-    let strata_detail = terrace_steps(main_edge, main.z) * smoothstep(0.0, 0.012, p.x.y)
-        + 0.75 * scales * terrace_steps(split_edge, split.z);
-
-    // Proudness and subtle shingle overlap per fractured plate.
-    let main_proud = 0.12 * main.z * smoothstep(0.02, 0.10, main_edge);
-    let overlap = split.y * smoothstep(0.0, 0.12, split_edge) * 0.24;
-
-    // Crisp V-notched vertical & oblique hoop-tension fissures.
-    let tension_line = abs(spine + 0.24 * forks_meso + 0.16 * oblique_crack);
-    let v_fissure = 1.0 - smoothstep(0.008, 0.19, tension_line);
-    let main_slit = 1.0 - smoothstep(0.010, 0.10, main_edge);
-    let split_slit = 1.0 - smoothstep(0.010, 0.085, split_edge);
-    let fracture_var = smoothstep(-0.55, 0.35, forks_meso + 0.35 * med);
-
-    // Torn fibrous wood strands bridging across the fissure lips + crisp dry
-    // surface stress cracks across the flat plate tops (sculpt normal & contrast).
-    let bridge_zone = smoothstep(0.004, 0.032, main_edge) * (1.0 - smoothstep(0.038, 0.155, main_edge));
-    let bridge_fine = smoothstep(0.02, 0.58,
-        0.55 * (1.0 - abs(band(q, vec2f(173.0, 19.0), pixel)))
-        + 0.45 * (1.0 - abs(band(q, vec2f(311.0, 31.0), pixel))) - 0.35);
-    let craze_a = 1.0 - smoothstep(0.015, 0.13, abs(band(q + vec2f(0.05 * splinters, 0.0), vec2f(67.0, 17.0), pixel)));
-    let craze_b = 1.0 - smoothstep(0.012, 0.11, abs(band(q + vec2f(0.0, 0.04 * chips), vec2f(19.0, 73.0), pixel)));
-    let plate_craze = smoothstep(0.06, 0.18, main_edge) * (0.58 * craze_a + 0.42 * craze_b);
-    let rough_cork = 0.55 * (1.0 - abs(band(q, vec2f(157.0, 41.0), pixel)))
-        + 0.45 * band(q, vec2f(277.0, 113.0), pixel);
-
-    // Transverse fracture checks cutting across tall vertical plates.
-    let crosscut = band(q, vec2f(8.0, 32.0), pixel) + 0.12 * med;
-    let tear = smoothstep(0.32, 0.68, crosscut);
-
-    // Raised sharp flake lip right behind a peeling split margin (feeds normal & curvature).
-    let flake_lip = (smoothstep(0.018, 0.075, split_edge) - smoothstep(0.075, 0.21, split_edge))
-        * (0.45 + 0.55 * split.y);
-
-    // Fibrous cork grain or broad elongated plates drive deep vertical oak/willow
-    // hoop-tension fissures; non-fibrous small-plate barks (e.g. Scots pine) stay
-    // in the shallow flaky overlapping plate regime with zero deep oak furrows.
-    // Effective grain vanishes continuously at either zero grain scale or zero strength.
+    // Fibrous cork grain or broad elongated plates drive deep axial oak/willow
+    // tension fissures; smaller-plate conifer barks stay in the flaky shingled regime.
     let eff_grain = p.z.x * p.y.w / (0.001 + p.y.w);
     let fibrous = smoothstep(0.0, 0.10, eff_grain);
     let oak_furrow = max(fibrous, smoothstep(0.052, 0.14, p.x.y));
 
-    let ridge_h = mix(0.28, 0.36 + 0.24 * broad, oak_furrow) * main_plateau
-        + main_proud * mix(0.55, 1.0, oak_furrow)
+    // Narrow lifted flake lips (`lifted_flank`, `shingle_lip`, `sub_shingle`) drive
+    // crisp exfoliating normal relief & curvature in `micro_relief` so the macro
+    // height field stays clean and scale-invariant across trunk circumferences.
+    let ridge_h = mix(0.28, 0.36 + 0.24 * broad, oak_furrow) * pri_plateau
+        + plate_proud * mix(0.60, 1.0, oak_furrow)
         + 0.12 * coarse * mix(0.45, 1.0, oak_furrow)
-        + 0.14 * spine * oak_furrow
+        + 0.13 * spine * oak_furrow
+        + knot.z * mix(0.45, 1.0, oak_furrow)
         - (0.14 + 0.15 * wide) * oak_furrow * v_fissure
-        - mix(0.05, 0.24, oak_furrow) * main_slit * (0.45 + 0.55 * fracture_var);
+        - mix(0.07, 0.30, oak_furrow) * pri_slit * (0.48 + 0.52 * fracture_var)
+        - mix(0.04, 0.14, oak_furrow) * undercut_pocket
+        - mix(0.07, 0.22, oak_furrow) * cross_pri_slit;
 
-    let plate_h = mix(0.65 * scales, scales, oak_furrow) * (
-        mix(0.32, 0.42 - 0.24 * long_plate, oak_furrow) * split_plateau
-        + overlap * mix(0.75, 1.0, oak_furrow)
-        - mix(0.045, 0.14, oak_furrow) * split_slit
-        - mix(0.04, 0.13, oak_furrow) * tear
+    let plate_h = mix(0.68 * scales, scales, oak_furrow) * (
+        mix(0.30, 0.38 - 0.22 * long_plate, oak_furrow) * sec_plateau
+        - mix(0.05, 0.14, oak_furrow) * sec_slit
+        - mix(0.05, 0.14, oak_furrow) * cross_sub_slit
     );
 
-    // Smooth/papery peeling bark regime (birch, cherry): delicate horizontal strata
-    // and crisp curled paper edges with ZERO oak furrows and sleek cylinder height.
-    let paper_curl = smoothstep(0.18, 0.46, crosscut) - 1.50 * smoothstep(0.43, 0.66, crosscut);
-    let paper_strata = band(uv + vec2f(0.0, 0.005 * coarse), vec2f(7.0, 33.0), pixel);
+    // Smooth/papery peeling bark regime (birch, cherry): horizontally-taut ragged
+    // torn lenticels + jagged curling paper-bark delamination bands.
+    let lent = torn_lenticels(uv, med, chips, splinters, grit, pixel);
+    let peel_band = band(uv + vec2f(0.006 * med, 0.004 * coarse + 0.002 * chips), vec2f(5.0, 27.0), pixel);
+    let peel_edge = peel_band + 0.14 * splinters + 0.08 * grit;
+    let paper_curl = smoothstep(0.16, 0.42, peel_edge) - 1.60 * smoothstep(0.42, 0.62, peel_edge);
     let paper_fine = band(uv + vec2f(0.0, 0.002 * med), vec2f(13.0, 149.0), pixel);
-    let stripe = band(uv + vec2f(0.0, 0.0012 * chips), vec2f(11.0, 93.0), pixel);
-    let pore = stripe + 0.12 * grit;
-    let rim = smoothstep(0.22, 0.39, pore) - 1.65 * smoothstep(0.39, 0.56, pore);
-    let dashes = loose * (0.68 * smoothstep(0.26, 0.78, stripe)
-        + 1.38 * smoothstep(0.24, 0.66, paper_strata));
+    let paper_tear = smoothstep(0.30, 0.65, peel_edge);
 
     let bark_h = ridged * (
         (ridge_h + plate_h) * (1.0 - loose)
-        + skin * paper_curl * 0.024
+        + skin * paper_curl * 0.030
     );
 
     // Fine vertical cork fibres & bundles (dormant when bark_grain_strength == 0).
-    let grain_on = p.z.x * p.y.w / (0.001 + p.y.w);
+    let grain_on = eff_grain;
     let fibre = mix(
         band(q, vec2f(237.0, 53.0), pixel),
         band(q, vec2f(127.0, 29.0), pixel),
@@ -267,25 +438,29 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
 
     // Dry scale fraying + micro-splinter cracks on mature bark faces.
     let split_line = abs(forks + 0.25 * splinters + 0.15 * strand);
-    let split_mask = (1.0 - smoothstep(0.01, 0.16, split_line)) * smoothstep(-0.45, 0.40, chips);
+    let split_mask = (1.0 - smoothstep(0.01, 0.15, split_line)) * smoothstep(-0.45, 0.40, chips);
     let dry = scales * ridged * (1.0 - loose);
-    let fray = dry * (0.30 * strand + 0.18 * grit + 0.04 - 0.82 * split_mask);
+    let fray = dry * (0.32 * strand + 0.20 * grit + 0.04 - 0.85 * split_mask);
 
-    let total_h = bark_h + 0.060 * grain + 0.016 * loose * rim;
+    let total_h = bark_h + 0.060 * grain + 0.020 * loose * (0.75 * lent.y - 1.15 * lent.x);
     let micro_relief = ridged * (1.0 - loose) * (
-        0.52 * bridge_zone * bridge_fine
+        0.50 * bridge_zone * bridge_fine
         + 0.65 * strata_detail
-        + 0.45 * scales * flake_lip
-        - 0.34 * plate_craze
-        + 0.22 * (rough_cork - 0.25)
-        + 0.14 * (sub_flake.x - 0.32) * splinters
+        + 0.48 * lifted_flank
+        + 0.42 * (shingle_lip + scales * sub_shingle)
+        - 0.40 * plate_craze
+        + 0.28 * (rough_cork - 0.25)
     );
     let fibre_signal = grain + threads + fray
-        + loose * (0.24 * rim + 0.22 * skin * paper_curl + 0.12 * paper_fine - 0.36 * dashes - 0.32 * skin * tear)
+        + loose * (0.34 * lent.y - 0.54 * lent.z + 0.24 * skin * paper_curl + 0.14 * paper_fine - 0.32 * skin * paper_tear)
         + 0.48 * micro_relief;
 
-    // Per-plate tonal variation aligned 1:1 with the fracture plates (zero sticker mismatch).
-    let plate_tone = ridged * (1.0 - loose) * (0.14 * main.z + 0.08 * split.z * scales - 0.14 * plate_craze);
+    // Zero-mean per-plate tonal variation aligned 1:1 with cross-broken stress plates.
+    let plate_tone = ridged * (1.0 - loose) * (
+        0.06 * ridge_seed
+        + 0.11 * cross_pri.z
+        + 0.07 * cross_sub.z * scales
+    );
 
     // Dense mm-scale cork flecking (breaks smooth CG gradients).
     let fleck_hi = band(uv, vec2f(317.0, 293.0), pixel);
@@ -312,7 +487,6 @@ fn sample_wrap_linear(tex: texture_2d<f32>, pos: vec2f, extent: vec2i) -> vec4f 
     return mix(mix(a, b, t.x), mix(d, e, t.x), t.y);
 }
 
-// Pass 1 entry: 1024x1024 fracture-mechanics height + fibres + plate tone + flecking.
 @compute @workgroup_size(8, 8)
 fn bake_height(@builtin(global_invocation_id) id: vec3u) {
     let extent = textureDimensions(scratch_out);
@@ -323,8 +497,6 @@ fn bake_height(@builtin(global_invocation_id) id: vec3u) {
     textureStore(scratch_out, id.xy, h);
 }
 
-// Pass 2 entry: directional slope-blur erosion, multi-scale Laplacian curvature,
-// and 8-direction multi-radius horizon cavity AO.
 @compute @workgroup_size(8, 8)
 fn bake_curvature(@builtin(global_invocation_id) id: vec3u) {
     let extent = vec2i(textureDimensions(scratch_out));
@@ -341,7 +513,6 @@ fn bake_curvature(@builtin(global_invocation_id) id: vec3u) {
     let oak_furrow = max(smoothstep(0.0, 0.10, eff_grain), smoothstep(0.052, 0.14, params.x.y));
     let fracture_amt = ridged * (1.0 - loose) * mix(0.32, 1.0, oak_furrow);
 
-    // 3x3 Scharr gradient of base height for directional slope-blur.
     let h_tl = load_wrap(height_in, p + vec2i(-1, -1), extent).x;
     let h_t  = load_wrap(height_in, p + vec2i( 0, -1), extent).x;
     let h_tr = load_wrap(height_in, p + vec2i( 1, -1), extent).x;
@@ -354,9 +525,6 @@ fn bake_curvature(@builtin(global_invocation_id) id: vec3u) {
     let gy = (3.0 * (h_bl - h_tl) + 10.0 * (h_b - h_t) + 3.0 * (h_br - h_tr)) * (1.0 / 32.0);
     let g_len = length(vec2f(gx, gy));
 
-    // Directional slope-blur (Substance Min-erosion on flanks): bilinearly stepped
-    // along -grad(h) to sharpen rounded shoulders into sheared cork fracture planes
-    // with zero pixel stairstepping.
     var eroded = h0;
     if (fracture_amt > 0.001 && g_len > 1e-4) {
         let dir = vec2f(gx, gy) / g_len;
@@ -368,12 +536,10 @@ fn bake_curvature(@builtin(global_invocation_id) id: vec3u) {
             let s = sample_wrap_linear(height_in, pf - dir * (radii[i] * jitter), extent).x;
             min_h = min(min_h, mix(h0, s, 0.60 - 0.12 * f32(i)));
         }
-        // Erode flanks and shoulders while preserving sharp flat ridge crests.
         let slope_weight = smoothstep(0.004, 0.045, g_len) * fracture_amt;
         eroded = mix(h0, min_h, 0.48 * slope_weight);
     }
 
-    // Explicit multi-scale finite-difference Laplacian curvature at r = 1, 3, 8 px.
     let avg1 = 0.25 * (h_l + h_r + h_t + h_b);
     let avg3 = 0.25 * (
         load_wrap(height_in, p + vec2i(-3, 0), extent).x
@@ -389,7 +555,6 @@ fn bake_curvature(@builtin(global_invocation_id) id: vec3u) {
     );
     let curv = 0.45 * (eroded - avg1) + 0.35 * (eroded - avg3) + 0.20 * (eroded - avg8);
 
-    // 8-direction multi-radius horizon cavity AO.
     let dirs = array<vec2i, 8>(
         vec2i( 1,  0), vec2i(-1,  0), vec2i( 0,  1), vec2i( 0, -1),
         vec2i( 1,  1), vec2i(-1,  1), vec2i( 1, -1), vec2i(-1, -1),
@@ -414,7 +579,6 @@ fn bake_curvature(@builtin(global_invocation_id) id: vec3u) {
     let combined_occ = clamp(0.55 * horizon_occ + 0.45 * (recess + 0.42 * pocket), 0.0, 1.0);
     let cavity = 1.0 - params.y.z * combined_occ;
 
-    // Deep fresh crevice mask for warm inner bark exposure.
     let fissure_mask = smoothstep(0.06, 0.34, -eroded) * smoothstep(0.01, -0.055, curv) * fracture_amt;
 
     textureStore(scratch_out, id.xy, vec4f(eroded, curv, cavity, fissure_mask));
@@ -425,8 +589,6 @@ fn colony(field: f32, coverage: f32, keep: f32) -> f32 {
     return mix(mix(0.034, 0.33, coverage), mask, keep);
 }
 
-// Pass 3 entry: bake final mip 0 (1024x1024) normal, height, cavity, roughness,
-// radial lichen rosettes, fibrous/plate contrast, and curvature-enhanced flecking.
 @compute @workgroup_size(8, 8)
 fn bake_surface(@builtin(global_invocation_id) id: vec3u) {
     let extent = vec2i(textureDimensions(out_a));
@@ -443,8 +605,6 @@ fn bake_surface(@builtin(global_invocation_id) id: vec3u) {
     let cavity = c_rec.z;
     let fissure_mask = c_rec.w;
 
-    // 3x3 Scharr normal directly from the slope-blurred fracture height + fine
-    // fibrous strands & torn bridge micro-relief from Pass 1 (`height_in.y`).
     let tl = load_wrap(curv_in, p + vec2i(-1, -1), extent).x;
     let t  = load_wrap(curv_in, p + vec2i( 0, -1), extent).x;
     let tr = load_wrap(curv_in, p + vec2i( 1, -1), extent).x;
@@ -463,7 +623,6 @@ fn bake_surface(@builtin(global_invocation_id) id: vec3u) {
 
     let normal = normalize(vec3f(-0.0066 * (vec2f(gx, gy) + fg) / (footprint * vec2f(0.36, 0.48)), 1.0));
 
-    // Radial/Voronoi chalky lichen rosettes growing preferentially on convex ridge crests.
     let coverage = params.z.z * params.z.y / (0.008 + params.z.y);
     let ridge_bias = 0.24 * clamp(curv * 4.5, -0.35, 0.55) + 0.14 * clamp(eroded, -0.35, 0.35);
     let small_ros = rosette_field(uv, vec2f(22.0, 28.0), h_rec.w) + ridge_bias;
@@ -475,8 +634,6 @@ fn bake_surface(@builtin(global_invocation_id) id: vec3u) {
     );
     let lichen = cover * smoothstep(0.0, 0.08, coverage);
 
-    // Biological roughness: weathered dusty cork on convex edges/ridges, matte chalky
-    // on lichen rosettes, and mature furrow roughness modulation (isolating p.x.w).
     let recess = smoothstep(0.04, 0.53, -eroded);
     let pocket = recess * (1.0 - recess);
     let convex_wear = smoothstep(0.006, 0.065, curv);
@@ -489,9 +646,6 @@ fn bake_surface(@builtin(global_invocation_id) id: vec3u) {
     );
     let rough = saturate(mix(base_rough, 0.95, 0.65 * lichen));
 
-    // Multi-layer surface contrast encoded into out_b.zw:
-    //   out_b.z: fibrous strands + aligned fracture plate tone + convex edge wear
-    //   out_b.w: dense mm-scale pigment flecking + sharp flake lip curvature + fissure cue
     let broad_var = 0.28 * band(uv, vec2f(5.0, 6.0), footprint);
     let detail_z = h_rec.y + h_rec.z + 0.30 * convex_wear - 0.14 * fissure_mask;
     let detail_w = 0.85 * h_rec.w + broad_var + 0.42 * clamp(curv * 4.5, -0.38, 0.55);
@@ -509,11 +663,6 @@ fn bake_surface(@builtin(global_invocation_id) id: vec3u) {
     );
 }
 
-// Pass 4 entry: periodic 4x4 symmetric tent-filtered mip downsample (weights
-// [1, 3, 3, 1] / 8 per axis). Every source texel carries exact equal total
-// weight (1/4), conserving exact areal means across all 11 mips while giving
-// strong Nyquist anti-aliasing for height, normals, and cavity, plus Toksvig
-// normal-variance roughness preservation.
 @compute @workgroup_size(8, 8)
 fn bake_mip(@builtin(global_invocation_id) id: vec3u) {
     let extent = textureDimensions(out_a);
@@ -545,17 +694,12 @@ fn bake_mip(@builtin(global_invocation_id) id: vec3u) {
         }
     }
 
-    // Toksvig normal variance keeps distant bark matte rather than glossy, and
-    // gently relaxes sub-texel cliff slope energy into roughness so nonlinear
-    // dot(N, L) shading stays alias-free across mip transitions while mip 0
-    // retains full fractured sharpness.
     let n_var = max(n_sq - dot(n_mean, n_mean), 0.0);
     b_avg.x = saturate(b_avg.x + min(0.14, 0.34 * n_var));
     let slope_keep = 1.0 / (1.0 + 0.60 * n_var);
     a_avg.x = centre + (a_avg.x - centre) * slope_keep;
     a_avg.y = centre + (a_avg.y - centre) * slope_keep;
 
-    // At 2x2 and 1x1 mips the tile spans less than a texel; settle normal flat.
     if (extent.x <= 2u) {
         a_avg.x = centre;
         a_avg.y = centre;
@@ -565,8 +709,6 @@ fn bake_mip(@builtin(global_invocation_id) id: vec3u) {
     textureStore(out_b, id.xy, b_avg);
 }
 
-// Prelude hook required by material_bake.wgsl (shared with leaf_bake.wgsl via shaders.rs);
-// runtime bark baking always dispatches the 4-pass Graph (bake_height -> bake_curvature -> bake_surface -> bake_mip).
 fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
     let h = synthesize_height(uv, footprint, p);
     let centre = 128.0 / 255.0;

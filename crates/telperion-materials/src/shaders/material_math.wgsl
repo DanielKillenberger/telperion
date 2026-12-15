@@ -105,8 +105,9 @@ fn bark_coords(circle: vec2f, along: f32, radius: f32) -> vec4f {
 }
 
 // Smooth C-infinity anatomical bark-flow swirl around healed knots & branch-collar
-// whorls: gently deflects & compresses bark ridges along mature stems with zero
-// cell-boundary or derivative jumps. Strictly zero when `flow == 0` or on thin shoots.
+// whorls: deflects axial bark ridges cleanly around dormant bud scars / branch eyes
+// and compresses callus rings above/below each whorl with zero cell-boundary or
+// derivative jumps. Strictly zero when `flow == 0` or on thin shoots.
 fn bark_coords_collar(circle: vec2f, along: f32, radius: f32, flow: f32) -> vec4f {
     var uv = bark_coords(circle, along, radius);
     let warp = clamp(flow, 0.0, 1.0) * smoothstep(0.035, 0.12, radius);
@@ -114,12 +115,44 @@ fn bark_coords_collar(circle: vec2f, along: f32, radius: f32, flow: f32) -> vec4
         let arc = circle * radius;
         let phase_a = dot(arc, vec2f(3.4, -2.6)) + along * 1.9;
         let phase_b = dot(arc, vec2f(2.1, 3.1)) - along * 1.35;
-        let site = smoothstep(0.35, 0.95, sin(phase_b) * sin(phase_a * 0.65 + 1.1));
-        let deflect = 0.075 * warp * site * cos(phase_a);
-        let compress = -0.055 * warp * site * sin(phase_b);
-        uv += vec4f(deflect, compress, -deflect, compress);
+        let site = smoothstep(0.28, 0.92, sin(phase_b) * sin(phase_a * 0.65 + 1.1));
+        let deflect = 0.105 * warp * site * cos(phase_a);
+        let compress = -0.072 * warp * site * sin(phase_b);
+        // Secondary sparser healed whorl eyes further up mature trunks.
+        let phase_c = dot(arc, vec2f(-2.8, 3.6)) + along * 1.15;
+        let eye = smoothstep(0.42, 0.96, cos(phase_c) * sin(along * 2.4 - phase_a * 0.4));
+        let eye_deflect = 0.068 * warp * eye * sin(phase_c);
+        uv += vec4f(deflect + eye_deflect, compress, -(deflect + eye_deflect), compress);
     }
     return uv;
+}
+
+// Physically calibrated rough-dielectric GGX IBL split-sum weights (Lazarov 2013
+// analytic DFG + Fdez-Aguera multi-scattering energy conservation, zero plastic
+// grazing rim highlight on rough bark). Returns vec2f(diffuse_weight, spec_weight).
+fn bark_ibl_ggx_weights(nv: f32, rough: f32, f0: f32) -> vec2f {
+    let f0_d = clamp(f0, 0.0, 0.04);
+    if (f0_d <= 0.0) {
+        return vec2f(1.0, 0.0);
+    }
+    let c_nv = clamp(nv, 0.0, 1.0);
+    let r = clamp(rough, 0.08, 1.0);
+    let c0 = vec4f(-1.0, -0.0275, -0.572, 0.022);
+    let c1 = vec4f(1.0, 0.0425, 1.04, -0.04);
+    let rv = r * c0 + c1;
+    let a004 = min(rv.x * rv.x, exp2(-9.28 * c_nv)) * rv.x + rv.y;
+    let ab = vec2f(-1.04, 1.04) * a004 + rv.zw;
+    let f_env = f0_d * ab.x + ab.y * smoothstep(0.0, 0.015, f0_d);
+    let ess = clamp(ab.x + ab.y, 0.0, 1.0);
+    let ems = 1.0 - ess;
+    let f_avg = f0_d + (1.0 - f0_d) / 21.0;
+    let spec_ms = clamp(f_env * (1.0 + f_avg * ems / max(1.0 - f_avg * ems, 0.1)), 0.0, 0.32);
+    // Porous organic cork micro-cavities absorb multi-bounce sky reflections at high
+    // roughness while preserving calibrated GGX dielectric sheen on smooth/damp bark.
+    let s = 1.0 - r;
+    let matte_damp = mix(1.0, s * s * 1.15, smoothstep(0.20, 0.72, r));
+    let spec_w = spec_ms * matte_damp;
+    return vec2f(clamp(1.0 - spec_w, 0.68, 1.0), spec_w);
 }
 
 // ---- Close-up analytic micro-fibre, cork grain, POM & silhouette displacement ----
@@ -515,8 +548,8 @@ fn leaf_transmission_tint(row: vec4f, relief_depth: vec2f, depth: f32) -> vec3f 
 }
 
 // Physical leaf transmittance albedo for deferred PBR two-sided foliage (e.g. UE5
-// MSM_TwoSidedFoliage SubsurfaceColor), sharing the canonical thickness, chlorophyll
-// absorption, diffuse transmission, and shell warmth law without pre-multiplying dot(-n, sun).
+// MSM_TwoSidedFoliage SubsurfaceColor), sharing the canonical thickness, chlorophyll &
+// anthocyanin absorption/scatter, diffuse transmission, and shell warmth law.
 fn leaf_transmittance_albedo(
     row: vec4f,
     relief_depth: vec2f,
@@ -526,10 +559,96 @@ fn leaf_transmittance_albedo(
     let depth = leaf_thickness_depth(relief_depth);
     let tint = leaf_transmission_tint(row, relief_depth, depth);
     let green = saturate(row.g - 0.5 * (row.r + row.b));
-    let scatter = saturate(3.0 * green) * shell * (1.0 - 0.75 * relief_depth.x);
-    let warm = 1.0 + vec3f(0.32, 0.09, -0.15) * shell + scatter * vec3f(0.65, 0.36, 0.04);
+    let red_antho = saturate(row.r - 0.5 * (row.g + row.b));
+    let chl_scatter = saturate(3.0 * green) * shell * (1.0 - 0.75 * relief_depth.x);
+    let antho_scatter = saturate(2.5 * red_antho) * shell * (1.0 - 0.65 * relief_depth.x);
+    let warm = 1.0
+        + vec3f(0.32, 0.09, -0.15) * shell
+        + chl_scatter * vec3f(0.65, 0.36, 0.04)
+        + antho_scatter * vec3f(0.58, 0.24, 0.06);
     let atten = exp(-0.24 * depth) * (0.85 + 0.35 * diffuse);
-    return saturate(tint * row.w * atten * warm);
+    let coral_lift = vec3f(0.14, 0.048, 0.014) * (antho_scatter * row.w * atten);
+    return saturate(tint * row.w * atten * warm + coral_lift);
+}
+
+// Analytic per-blade 3D physical leaf surface deformation z(s, v) and exact
+// analytical physical surface slopes (dz/dy along midrib, dz/dx across blade).
+// Combines midrib longitudinal arch/droop, smooth transverse V-fold cupping,
+// asymmetric helical twist, and subtle margin undulation.
+// Strictly C1-clamped to 0 at the petiole junction (`s == 0`) so zero leaf-petiole
+// detachment can ever occur, and vanishes continuously on thick rigid needles.
+// Returns vec3f(z_m, dz_dy, dz_dx).
+fn leaf_blade_curl(coord: vec2f, seed: vec2f, thickness: f32, blade_scale: vec2f) -> vec3f {
+    let flex = 1.0 - smoothstep(1.15, 2.20, thickness);
+    if (coord.x <= 0.0 || flex <= 0.001 || blade_scale.x <= 1e-4) {
+        return vec3f(0.0);
+    }
+    let s = clamp(coord.x, 0.0, 1.0);
+    let v = clamp(coord.y, -1.0, 1.0);
+    let len_m = max(blade_scale.x, 0.005);
+    let half_w = max(blade_scale.y, 0.002);
+
+    let r1 = clamp(seed.x, 0.0, 1.0);
+    let r2 = clamp(seed.y, 0.0, 1.0);
+    let r3 = fract(r1 * 7.13 + r2 * 3.71);
+    let r4 = fract(r1 * 11.37 + r2 * 5.29);
+
+    let droop = mix(0.065, 0.165, r1) * flex;
+    let arch = mix(0.032, 0.095, r2) * flex;
+    let cup = mix(0.12, 0.25, r3) * flex;
+    let twist = (r4 - 0.5) * 0.22 * flex;
+    let wave_amp = mix(0.024, 0.056, fract(r1 + r2)) * flex;
+    let wave_ph = r3 * 6.2831853;
+
+    let s2 = s * s;
+    let v2 = v * v;
+
+    // 1. Longitudinal midrib arch & graceful tip droop (vanishes as s^2 at petiole).
+    let z_long = len_m * (arch * s2 * (1.0 - 0.65 * s) - droop * s2);
+    let dz_long_ds = len_m * (arch * (2.0 * s - 1.95 * s2) - 2.0 * droop * s);
+
+    // 2. Transverse V-fold & cupping across midrib (smooth hyperbolic keel at v = 0).
+    let env = s2 * (1.55 - 0.65 * s);
+    let denv_ds = s * (3.10 - 1.95 * s);
+    let v_rad = sqrt(v2 + 0.0225);
+    let f_cup = 0.55 * (v_rad - 0.15) + 0.45 * v2;
+    let df_cup_dv = 0.55 * (v / v_rad) + 0.90 * v;
+    let z_cup = half_w * cup * env * f_cup;
+    let dz_cup_ds = half_w * cup * denv_ds * f_cup;
+    let dz_cup_dv = half_w * cup * env * df_cup_dv;
+
+    // 3. Asymmetric helical twist & organic margin curl/undulation.
+    let z_twist = half_w * twist * s2 * v;
+    let dz_twist_ds = half_w * twist * 2.0 * s * v;
+    let dz_twist_dv = half_w * twist * s2;
+
+    let w_arg = 4.4 * s + wave_ph + 0.85 * v;
+    let sw = sin(w_arg);
+    let cw = cos(w_arg);
+    let z_wave = half_w * wave_amp * s2 * v2 * sw;
+    let dz_wave_ds = half_w * wave_amp * v2 * (2.0 * s * sw + 4.4 * s2 * cw);
+    let dz_wave_dv = half_w * wave_amp * s2 * (2.0 * v * sw + 0.85 * v2 * cw);
+
+    let z_m = z_long + z_cup + z_twist + z_wave;
+    let dz_dy = clamp(1.20 * (dz_long_ds + dz_cup_ds + dz_twist_ds + dz_wave_ds) / len_m, -1.25, 1.25);
+    let dz_dx = clamp(1.20 * (dz_cup_dv + dz_twist_dv + dz_wave_dv) / half_w, -1.25, 1.25);
+    return vec3f(z_m, dz_dy, dz_dx);
+}
+
+// Volumetric canopy interior chlorophyll/pigment-filtered bounce light (PR #235 Option 2).
+// Peaks in the sunlit-adjacent mid-canopy translucent shell and falls off into rich
+// deep ambient occlusion toward the shadowed core so outer clusters pop in 3D depth.
+fn canopy_interior_bounce(
+    sky_vis: f32,
+    exposed: f32,
+    leaf_tint: vec3f,
+    trans_tint: vec3f,
+) -> vec3f {
+    let sv = clamp(sky_vis, 0.0, 1.0);
+    let shade = clamp(1.0 - exposed, 0.0, 1.0);
+    let pocket = 0.20 + 0.80 * sqrt(sv);
+    let filtered = mix(leaf_tint, max(trans_tint, leaf_tint), 0.62);
+    return shade * pocket * (vec3f(0.032) + 0.56 * filtered);
 }
 
 fn leaf_scatter(

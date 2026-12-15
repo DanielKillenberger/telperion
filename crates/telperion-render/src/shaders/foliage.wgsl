@@ -98,16 +98,26 @@ fn vertex(
         1.0,
         organ,
     );
-    var world = placement * vec4<f32>(position * leaf_draw_scale, 1.0);
-    var facing = (placement * vec4<f32>(normal, 0.0)).xyz;
+    let offsets = vary(id);
+    let kind = coord.x;
+    let stalk = kind < -0.5;
+    var blade_pos = position;
+    var blade_nrm = normal;
+    if (!is_clay() && !organ && !stalk && coord.x > 0.0 && u.leaf_detail.z < 0.99) {
+        let flat_gate = 1.0 - smoothstep(0.35, 0.95, u.leaf_detail.z);
+        let len_m = clamp(u.leaf_box_min.w * 1.15, 0.018, 0.095);
+        let curl = leaf_blade_curl(coord, offsets, u.leaf_detail.w, vec2<f32>(len_m, len_m * 0.42));
+        blade_pos.z += curl.x * flat_gate;
+        blade_nrm = normalize(blade_nrm - vec3<f32>(curl.z, curl.y, 0.0) * flat_gate);
+    }
+    var world = placement * vec4<f32>(blade_pos * leaf_draw_scale, 1.0);
+    var facing = (placement * vec4<f32>(blade_nrm, 0.0)).xyz;
     // A flower's stalks (fn-253) run between ends no transform of the
     // floret moves, at widths in metres: laid from the instance, never
     // scaled with it. An organ's rachis instance draws its rachis alone,
     // a floret its petals, stamens and pedicel; the rest of the element
     // folds to a point outside the frame.
     let rachis = u.stalk.x > 0.0 && leaf_withered(words);
-    let kind = coord.x;
-    let stalk = kind < -0.5;
     let code = u32(max(coord.y, 0.0) + 0.5);
     let ring = code / STALK_SIDES;
     let side = code % STALK_SIDES;
@@ -134,15 +144,14 @@ fn vertex(
         let xform = blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z);
         if (!organ && !stalk) {
             let q_hinge = leaf_hinge_quat(seat, id, u.wind.w, xform.gust, u.motion_branch.z);
-            let local_pos = qrot(q_hinge, position * leaf_draw_scale);
-            let local_nrm = qrot(q_hinge, normal);
+            let local_pos = qrot(q_hinge, blade_pos * leaf_draw_scale);
+            let local_nrm = qrot(q_hinge, blade_nrm);
             world = placement * vec4<f32>(local_pos, 1.0);
             facing = (placement * vec4<f32>(local_nrm, 0.0)).xyz;
         }
         world = vec4<f32>(xform.pos + qrot(xform.rot, world.xyz - seat), 1.0);
         facing = qrot(xform.rot, facing);
     }
-    let offsets = vary(id);
     var out: Varying;
     out.clip = u.view_projection * world;
     if (folded) {
@@ -212,7 +221,7 @@ fn crown_sky(world: vec3<f32>, depth: f32) -> f32 {
         return 1.0;
     }
     if (u.crown_shade.w > 0.5) {
-        return volumetric_sky_occlusion(1.0 - depth, u.crown_shade.x, 1.45, 0.12);
+        return volumetric_sky_occlusion(1.0 - depth, u.crown_shade.x, 1.65, 0.08);
     }
     let chord = crown_chord(world, vec3<f32>(0.0, 1.0, 0.0), u.crown_centre.xyz, u.crown_radii.xyz);
     return through_crown(chord, u.crown_shade.x);
@@ -234,7 +243,8 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     // A transmitting sheet receives sunlight on the sunward side, even
     // when the eye sees the other face. Bias into light, never into itself.
     let ss = screen_occlusion(in.clip.xy, in.world);
-    let receiver = geometric * dot(geometric, sun);
+    let sun_dot = dot(geometric, sun);
+    let receiver = select(-geometric, geometric, sun_dot >= 0.0) * max(abs(sun_dot), 0.35);
     let incident = u.sun.rgb * min(sunlight_at(in.world, receiver, in.clip.xy), ss.y);
     let pixel = fwidth(in.coord);
     // A floret's eye (fn-217 F1): its petals turn toward the eye's colour
@@ -306,8 +316,9 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let light = leaf_light(sky_mean, u.ground_colour.rgb,
         bounce_tint, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
     let sky_ibl = ibl_diffuse(lit);
-    let leaf_indirect = sky_mean * (1.0 - exposed) * (0.07 + bounce_tint);
-    let shade_floor = light.below * (1.0 - exposed) * (0.5 - 0.5 * lit.y);
+    let sky_vis = 1.0 - in.leaf.z;
+    let leaf_indirect = sky_mean * canopy_interior_bounce(sky_vis, exposed, bounce_tint, u.transmission.rgb);
+    let shade_floor = light.below * (1.0 - exposed) * (0.5 - 0.5 * lit.y) * (0.45 + 0.55 * sky_vis);
     let wrap_fill = u.sky_horizon.rgb * (u.canopy.y * (0.28 + 1.10 * shape.w) * (1.0 - 0.5 * lit.y) * exposed);
     let shaded = (sky_ibl * exposed + shade_floor + leaf_indirect + wrap_fill) * ss.x
         + bloom_light(in.world,lit);

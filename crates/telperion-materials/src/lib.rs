@@ -76,10 +76,13 @@ mod tests {
             "bark_horizon_shade",
             "bark_rosette_patina",
             "bark_roughness_eval",
+            "bark_ibl_ggx_weights",
             "leaf_alpha_eval",
             "leaf_pigment",
             "cuticle_glint",
             "leaf_transmittance_albedo",
+            "leaf_blade_curl",
+            "canopy_interior_bounce",
             "leaf_scatter",
             "volumetric_sky_occlusion",
         ] {
