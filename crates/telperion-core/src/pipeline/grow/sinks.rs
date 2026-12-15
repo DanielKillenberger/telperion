@@ -112,16 +112,16 @@ pub fn build_sink_candidates(
                 - summer.shared_renewal[i];
             let v_self = s.extension(traits, mc);
             // Lever 2a directional PAR growth response on lateral shoots facing the
-            // brighter microsite sky hemisphere (zero-sum over azimuth, dormant at 0).
+            // brighter microsite sky hemisphere: softly normalized horizontal projection
+            // `(h_xy . bias) / (|h_xy| + 0.15)` fades smoothly to 0 at vertical with
+            // zero threshold discontinuity and is zero-sum over azimuth.
             let site_lat_mod = if s.order > 0 {
                 let h = s.heading_v3();
                 let hxy = h[0].hypot_fixed(h[1]);
-                let align = if hxy > mc.eps_vec {
-                    (h[0] * site_bias[0] + h[1] * site_bias[1]) / hxy
-                } else {
-                    0.0
-                };
-                1.0 + (0.14 + 0.70 * traits.whorl_strength) * align
+                let align = (h[0] * site_bias[0] + h[1] * site_bias[1]) / (hxy + 0.15);
+                let excurrent = super::trait_curves::smoothstep(0.51, 0.71, traits.apical_control);
+                let gain = 0.22 + 1.40 * excurrent + 0.30 * traits.whorl_strength;
+                (gain * align).exp_fixed()
             } else {
                 1.0
             };

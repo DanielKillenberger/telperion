@@ -1741,39 +1741,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
-    "site": ". clamp ( - 1 . 5 , 1 . 5 )",
+    "site": "if val < = lo | | val > = hi | | delta = = 0 . 0 {",
     "classification": "numeric",
-    "reason": "Keep per-seed lateral pitch plasticity within valid [-1.5, 1.5] rad trait bounds (across-seed-botanical-diversity)."
+    "reason": "Endpoint dormancy and zero-delta guard for bounded log-odds genotype perturbation inside declared catalogue bounds (across-seed-botanical-diversity)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
-    "site": ". clamp ( - 1 . 5 , 1 . 5 )",
+    "site": "if val < = lo | | val > = hi | | delta = = 0 . 0 {",
     "classification": "numeric",
-    "reason": "Keep per-seed lateral pitch plasticity within valid [-1.5, 1.5] rad trait bounds (across-seed-botanical-diversity)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
-    "site": ". clamp ( 0 . 0 , 0 . 8 )",
-    "classification": "numeric",
-    "reason": "Keep per-seed crown-clear fraction plasticity inside valid [0, 0.8] trait range (across-seed-botanical-diversity)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
-    "site": ". clamp ( 0 . 01 , 1 . 0 )",
-    "classification": "numeric",
-    "reason": "Keep per-seed pa_step_branch plasticity inside valid [0.01, 1.0] trait range (across-seed-botanical-diversity)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
-    "site": ". clamp ( 0 . 05 , 0 . 99 )",
-    "classification": "numeric",
-    "reason": "Keep per-seed log-alpha apical_control plasticity inside valid [0.05, 0.99] trait range (across-seed-botanical-diversity)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
-    "site": ". clamp ( 0 . 18 , 2 . 20 )",
-    "classification": "numeric",
-    "reason": "Keep per-seed insertion_rad plasticity inside valid [0.18, 2.20] rad trait range (across-seed-botanical-diversity)."
+    "reason": "Endpoint dormancy and zero-delta guard for bounded hyperbolic genotype perturbation inside declared catalogue bounds (across-seed-botanical-diversity)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
@@ -1795,9 +1771,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
-    "site": ". max ( 0 . 01 )",
+    "site": ". max ( 0 . 0 )",
     "classification": "numeric",
-    "reason": "Positive-denominator guard for log-alpha conversion alpha = lam / (1 - lam) (across-seed-botanical-diversity)."
+    "reason": "Non-negative multi-pass reserve removal guard when reconciling cut reserve loss (across-seed-botanical-diversity)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",

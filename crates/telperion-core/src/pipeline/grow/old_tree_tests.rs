@@ -77,8 +77,8 @@ fn spruce(seed: u64) {
         eprintln!("spruce {seed}@{y} H {h:.3} crown {crown:.3} pitch {pitch:.2} steep {steep}/{count} pooled {pooled} min {low:.4}");
         if y == 80 {
             // Seed 42 re-measured after `across-seed-botanical-diversity` decoupled seed 42
-            // from its old 1D drive = -0.849 outlier (N=16 NorwaySpruce@80 mean is 31.18 m).
-            let reference = if seed == 1 { 28.543 } else { 32.506 };
+            // from its old 1D drive = -0.849 outlier (N=16 NorwaySpruce@80 mean is 31.12 m).
+            let reference = if seed == 1 { 28.543 } else { 31.910 };
             assert!((h / reference - 1.).abs() < 0.1);
         } else {
             let pose = g.try_sag().unwrap();
@@ -131,13 +131,13 @@ fn broadleaf_and_synthetic_crowns() {
     // SilverBirch and Laurelin re-measured after `across-seed-botanical-diversity`
     // decoupled seed 42 from its old 1D drive = -0.849 outlier (N=16 means stay calibrated).
     for (preset, base, crown) in [
-        (Preset::SilverBirch, 24.383, 22.983),
+        (Preset::SilverBirch, 23.558, 22.376),
         (Preset::OregonWhiteOak, 15.75, 13.67),
         (Preset::EuropeanBeech, 16.80, 15.16),
         (Preset::Ordinary, 17.54, 14.37),
         // Re-measured at the same seed and age for the redesigned habits.
         (Preset::Telperion, 10.929, 9.620),
-        (Preset::Laurelin, 11.378, 9.998),
+        (Preset::Laurelin, 11.295, 9.957),
     ] {
         let mut g = session(preset, 42);
         g.grow_to(80);

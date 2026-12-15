@@ -244,7 +244,7 @@ fn across_seed_diversity_breaks_1d_collapse_with_mechanical_sanity() {
                 s.max_eps_stock
             );
             assert!(
-                s.stem_lean_pct_h < 18.0,
+                s.stem_lean_pct_h < 15.0,
                 "{preset:?} seed={seed} excessive stem lean {:.1}% of H ({:.2}m / {:.2}m)",
                 s.stem_lean_pct_h,
                 s.stem_lean_m,
@@ -267,12 +267,270 @@ fn across_seed_diversity_breaks_1d_collapse_with_mechanical_sanity() {
         assert!(hcv >= 6.0, "{preset:?}: height CV too low ({hcv:.1}%)");
         assert!(wcv >= 5.0, "{preset:?}: width CV too low ({wcv:.1}%)");
         // Beech's 6.0-deg centroid uprightness contract (`sympodial_relay_keeps_crown_upright_and_isotropic`)
-        // caps single-seed Beech CoM near ~4.5% of W, so allow mean >= 2.2% on wide crowns
-        // (nearly 2x the 1.2% baseline) while bounding max asymmetry cleanly below 15%.
+        // caps single-seed Beech CoM near ~4.6% of W, so scope the lower CoM band
+        // strictly to `EuropeanBeech` while enforcing the full ~5–13% band on all others.
+        let (com_lo, com_hi) = if matches!(preset, Preset::EuropeanBeech) {
+            (2.2, 6.0)
+        } else {
+            (4.8, 13.0)
+        };
         assert!(
-            com_mean >= 2.2 && com_mean <= 15.0,
-            "{preset:?}: mean CoM offset {com_mean:.1}% of W outside botanical range"
+            com_mean >= com_lo && com_mean <= com_hi,
+            "{preset:?}: mean CoM offset {com_mean:.1}% of W outside botanical range [{com_lo}, {com_hi}]"
         );
+    }
+}
+
+#[test]
+fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
+    let mc = ModelConstants::default();
+    let base = Preset::OregonWhiteOak.parameters().traits.to_traits();
+
+    // Test both exact declared catalogue endpoints (dormancy) and interior values
+    // immediately inside the endpoints across 64 seeds.
+    let mut lo = base;
+    lo.shoot_max_m = 0.05;
+    lo.height_scale = 2.0;
+    lo.p_max = 0.05;
+    lo.apical_control = 0.05;
+    lo.pa_step_branch = 0.01;
+    lo.branch_readiness = 0.0;
+    lo.lateral_angle_target = -1.5;
+    lo.lateral_pitch_hi = -1.5;
+    lo.insertion_rad = 0.05;
+    lo.crown_clear_frac = 0.0;
+
+    let mut hi = base;
+    hi.shoot_max_m = 5.0;
+    hi.height_scale = 200.0;
+    hi.p_max = 5.0;
+    hi.apical_control = 0.99;
+    hi.pa_step_branch = 1.0;
+    hi.branch_readiness = 20.0;
+    hi.lateral_angle_target = 1.5;
+    hi.lateral_pitch_hi = 1.5;
+    hi.insertion_rad = 2.5;
+    hi.crown_clear_frac = 0.8;
+
+    let mut near_lo = base;
+    near_lo.shoot_max_m = 0.06;
+    near_lo.height_scale = 2.2;
+    near_lo.p_max = 0.06;
+    near_lo.apical_control = 0.08;
+    near_lo.pa_step_branch = 0.02;
+    near_lo.branch_readiness = 0.5;
+    near_lo.lateral_angle_target = -1.48;
+    near_lo.lateral_pitch_hi = -1.48;
+    near_lo.insertion_rad = 0.06;
+    near_lo.crown_clear_frac = 0.01;
+
+    let mut near_hi = base;
+    near_hi.shoot_max_m = 4.95;
+    near_hi.height_scale = 198.0;
+    near_hi.p_max = 4.95;
+    near_hi.apical_control = 0.98;
+    near_hi.pa_step_branch = 0.99;
+    near_hi.branch_readiness = 19.9;
+    near_hi.lateral_angle_target = 1.48;
+    near_hi.lateral_pitch_hi = 1.48;
+    near_hi.insertion_rad = 2.48;
+    near_hi.crown_clear_frac = 0.79;
+
+    for seed in 1u64..=64 {
+        // Exact endpoints stay dormant (bit-identical).
+        let t_lo = *GrowthSession::begin(lo, mc, seed).traits();
+        assert_eq!(t_lo.shoot_max_m, 0.05);
+        assert_eq!(t_lo.height_scale, 2.0);
+        assert_eq!(t_lo.p_max, 0.05);
+        assert_eq!(t_lo.apical_control, 0.05);
+        assert_eq!(t_lo.pa_step_branch, 0.01);
+        assert_eq!(t_lo.branch_readiness, 0.0);
+        assert_eq!(t_lo.lateral_angle_target, -1.5);
+        assert_eq!(t_lo.lateral_pitch_hi, -1.5);
+        assert_eq!(t_lo.insertion_rad, 0.05);
+        assert_eq!(t_lo.crown_clear_frac, 0.0);
+
+        let t_hi = *GrowthSession::begin(hi, mc, seed).traits();
+        assert_eq!(t_hi.shoot_max_m, 5.0);
+        assert_eq!(t_hi.height_scale, 200.0);
+        assert_eq!(t_hi.p_max, 5.0);
+        assert_eq!(t_hi.apical_control, 0.99);
+        assert_eq!(t_hi.pa_step_branch, 1.0);
+        assert_eq!(t_hi.branch_readiness, 20.0);
+        assert_eq!(t_hi.lateral_angle_target, 1.5);
+        assert_eq!(t_hi.lateral_pitch_hi, 1.5);
+        assert_eq!(t_hi.insertion_rad, 2.5);
+        assert_eq!(t_hi.crown_clear_frac, 0.8);
+
+        // Near-endpoint interior inputs never overshoot declared catalogue bounds.
+        for (label, input) in [("near_lo", near_lo), ("near_hi", near_hi)] {
+            let t = *GrowthSession::begin(input, mc, seed).traits();
+            assert!(
+                (0.05..=5.0).contains(&t.shoot_max_m),
+                "{label} seed={seed} shoot_max_m={}",
+                t.shoot_max_m
+            );
+            assert!(
+                (2.0..=200.0).contains(&t.height_scale),
+                "{label} seed={seed} height_scale={}",
+                t.height_scale
+            );
+            assert!(
+                (0.05..=5.0).contains(&t.p_max),
+                "{label} seed={seed} p_max={}",
+                t.p_max
+            );
+            assert!(
+                (0.05..=0.99).contains(&t.apical_control),
+                "{label} seed={seed} apical_control={}",
+                t.apical_control
+            );
+            assert!(
+                (0.01..=1.0).contains(&t.pa_step_branch),
+                "{label} seed={seed} pa_step_branch={}",
+                t.pa_step_branch
+            );
+            assert!(
+                (0.0..=20.0).contains(&t.branch_readiness),
+                "{label} seed={seed} branch_readiness={}",
+                t.branch_readiness
+            );
+            assert!(
+                (-1.5..=1.5).contains(&t.lateral_angle_target),
+                "{label} seed={seed} lateral_angle_target={}",
+                t.lateral_angle_target
+            );
+            assert!(
+                (-1.5..=1.5).contains(&t.lateral_pitch_hi),
+                "{label} seed={seed} lateral_pitch_hi={}",
+                t.lateral_pitch_hi
+            );
+            assert!(
+                (0.05..=2.5).contains(&t.insertion_rad),
+                "{label} seed={seed} insertion_rad={}",
+                t.insertion_rad
+            );
+            assert!(
+                (0.0..=0.8).contains(&t.crown_clear_frac),
+                "{label} seed={seed} crown_clear_frac={}",
+                t.crown_clear_frac
+            );
+        }
+    }
+}
+
+#[test]
+fn directional_site_alignment_is_continuous_across_vertical() {
+    use super::light::LightField;
+    use super::pass2::run_pass2a_summer_with_reach;
+    use super::sinks::{build_sink_candidates, SinkKind};
+
+    let mc = ModelConstants::default();
+    let tr = Preset::NorwaySpruce.parameters().traits.to_traits();
+    let mut sess = GrowthSession::begin(tr, mc, 7);
+    sess.grow_to(6);
+    let base_arena = sess.arena().clone();
+    let light: LightField = sess.last_light().clone();
+    let site_bias = [0.21_f64, 0.0_f64];
+
+    // Pick a living lateral apex (`order > 0`) and sweep its heading smoothly
+    // across vertical (`hxy` crossing `mc.eps_vec = 1e-6`).
+    let lat_idx = base_arena
+        .segs
+        .iter()
+        .position(|s| s.alive() && s.terminal_alive() && s.order > 0)
+        .expect("spruce at age 6 has a living lateral apex");
+
+    let n = base_arena.segs.len();
+    let n_cap = vec![10u32; n];
+    let shoots = vec![2u32; n];
+    let r_ls = tr.r_ls(4.0, &mc);
+    let n_sap = tr.n_sap(6, &mc);
+
+    let mut prev_g: Option<f64> = None;
+    let mut prev_lcap: Option<f64> = None;
+    for hxy in [0.0_f64, 1e-8, 5e-7, 1e-6, 2e-6, 1e-5, 1e-4] {
+        let mut arena = base_arena.clone();
+        let hz = (1.0 - hxy * hxy).sqrt();
+        arena.segs[lat_idx].heading = [hxy as f32, 0.0, hz as f32];
+        let summer = run_pass2a_summer_with_reach(
+            &mut arena, &light, 4.0, r_ls, n_sap, 1.0, site_bias, &tr, &mc,
+        );
+        let g = summer.tip_g(lat_idx, &arena, &tr, &mc);
+        let cands = build_sink_candidates(
+            &arena, &summer, &n_cap, &shoots, &light, 4.0, r_ls, n_sap, 6, 1.0, site_bias, 100.0,
+            &tr, &mc,
+        );
+        let l_cap = cands
+            .iter()
+            .find(|c| c.kind == SinkKind::Apex && c.seg_idx == lat_idx)
+            .map(|c| c.l_cap)
+            .expect("lateral apex remains a candidate across vertical sweep");
+        if let (Some(pg), Some(pl)) = (prev_g, prev_lcap) {
+            assert!(
+                (g - pg).abs() < 1e-3,
+                "tip_g jumped across vertical at hxy={hxy}: {pg} -> {g}"
+            );
+            assert!(
+                (l_cap - pl).abs() < 1e-3,
+                "l_cap jumped across vertical at hxy={hxy}: {pl} -> {l_cap}"
+            );
+        }
+        prev_g = Some(g);
+        prev_lcap = Some(l_cap);
+    }
+}
+
+#[test]
+fn retry_after_failed_year_step_matches_uninterrupted_growth() {
+    use super::{CrownSummary, ExternalCanopy};
+
+    let mc = ModelConstants::default();
+    let tr = Preset::NorwaySpruce.parameters().traits.to_traits();
+    let mut clean = GrowthSession::begin(tr, mc, 13);
+    clean.grow_to(16);
+
+    let mut retried = GrowthSession::begin(tr, mc, 13);
+    retried.grow_to(5);
+    // Inject an invalid neighbor canopy and call `step_year_for_test()` so
+    // `LightField::try_build_with_neighbors_and_sky` fails AFTER `next_climate_z`
+    // is computed and BEFORE `age` / `climate_z` commit.
+    let bad = ExternalCanopy::from_world(
+        [0.0; 3],
+        0.0,
+        [2.0, 0.0, 0.0],
+        0.0,
+        CrownSummary {
+            center: [0.0, 0.0, 2.0],
+            radius: f64::NAN,
+            half_height: 1.0,
+            leaf_area: 10.0,
+            extinction_k: 0.5,
+        },
+    );
+    retried.set_external_canopies(vec![bad]);
+    assert!(
+        retried.step_year_for_test().is_err(),
+        "invalid neighbor must fail inside LightField build"
+    );
+    assert_eq!(retried.committed(), 5);
+    // Repeat a second failure to ensure repeated retries still do not advance AR(1) state.
+    assert!(retried.step_year_for_test().is_err());
+    assert_eq!(retried.committed(), 5);
+
+    retried.set_external_canopies(Vec::new());
+    retried.try_grow_to(16).expect("retry succeeds");
+
+    let g_clean = clean.into_grown();
+    let g_retry = retried.into_grown();
+    assert_eq!(g_clean.age, g_retry.age);
+    assert_eq!(g_clean.c_res.to_bits(), g_retry.c_res.to_bits());
+    assert_eq!(g_clean.arena.segs.len(), g_retry.arena.segs.len());
+    for (sa, sb) in g_clean.arena.segs.iter().zip(&g_retry.arena.segs) {
+        assert_eq!(sa.key, sb.key);
+        assert_eq!(sa.base.map(f32::to_bits), sb.base.map(f32::to_bits));
+        assert_eq!(sa.tip.map(f32::to_bits), sb.tip.map(f32::to_bits));
+        assert_eq!(sa.section.to_bits(), sb.section.to_bits());
     }
 }
 

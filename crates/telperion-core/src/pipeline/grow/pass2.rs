@@ -142,15 +142,13 @@ impl SummerAssimilate {
     pub fn tip_g(&self, i: usize, arena: &Arena, traits: &Traits, mc: &ModelConstants) -> f64 {
         let s = &arena.segs[i];
         let g = traits.hydraulic_g(s.tip_v3()[2], s.path_len, mc);
-        let site_reach = if s.order > 0 && traits.whorl_strength > 0.0 {
+        // Softly normalized horizontal projection `(h_xy . bias) / (|h_xy| + 0.15)`:
+        // strictly C-infinity, fades smoothly to 0 at vertical with zero threshold jump.
+        let site_reach = if s.order > 0 {
             let h = s.heading_v3();
             let hxy = h[0].hypot_fixed(h[1]);
-            if hxy > mc.eps_vec {
-                let align = (h[0] * self.site_bias[0] + h[1] * self.site_bias[1]) / hxy;
-                (1.15 * traits.whorl_strength * align).exp_fixed()
-            } else {
-                1.0
-            }
+            let align = (h[0] * self.site_bias[0] + h[1] * self.site_bias[1]) / (hxy + 0.15);
+            ((2.15 - 1.05 * traits.whorl_strength) * align).exp_fixed()
         } else {
             1.0
         };

@@ -91,15 +91,7 @@ fn cut_keeps_every_whole_survivor_and_every_gram() {
         let left = compute_arena_stocks(after, tree.traits()).total;
         assert!((out.removed_carbon - (stocks - left)).abs() < 1e-9 * stocks);
         assert!(out.removed_reserve > 0.);
-        // Multi-pass cuts subtract each pass's removed reserve sequentially, so
-        // `(reserve - d1) - d2` and `reserve - (d1 + d2)` may differ by 1 ULP.
-        assert!(
-            (tree.snapshot().c_res - (reserve - out.removed_reserve)).abs()
-                <= 4.0 * f64::EPSILON * reserve.max(1.0),
-            "reserve drift: {} vs {}",
-            tree.snapshot().c_res,
-            reserve - out.removed_reserve
-        );
+        assert_eq!(tree.snapshot().c_res, reserve - out.removed_reserve);
         tree.grow_to(40);
         let grown = tree.snapshot();
         assert!(grown.alive);

@@ -43,6 +43,36 @@ fn tanh_fixed(x: f64) -> f64 {
     (e - 1.0) / (e + 1.0)
 }
 
+/// Smoothly perturb `val` multiplicatively inside the declared closed catalogue
+/// interval `[lo, hi]`. Strictly continuous (`C^infinity`), strictly monotonic in
+/// `val`, dormant at both endpoints (`val <= lo` or `val >= hi`), and guaranteed
+/// to remain inside `[lo, hi]` with no hard clamp.
+#[inline]
+fn perturb_mul_bounded(val: f64, lo: f64, hi: f64, delta: f64) -> f64 {
+    if val <= lo || val >= hi || delta == 0.0 {
+        return val;
+    }
+    let t = (val - lo) / (hi - lo);
+    let num = t * delta.exp_fixed();
+    lo + (hi - lo) * (num / (num + (1.0 - t)))
+}
+
+/// Smoothly perturb `val` additively inside the declared closed catalogue
+/// interval `[lo, hi]` via the hyperbolic addition law `(y + u) / (1 + y * u)`.
+/// Strictly continuous (`C^infinity`), strictly monotonic in `val`, dormant at
+/// both endpoints, and guaranteed to remain inside `[lo, hi]` with no hard clamp.
+#[inline]
+fn perturb_add_bounded(val: f64, lo: f64, hi: f64, delta: f64) -> f64 {
+    if val <= lo || val >= hi || delta == 0.0 {
+        return val;
+    }
+    let mid = 0.5 * (lo + hi);
+    let half = 0.5 * (hi - lo);
+    let y = (val - mid) / half;
+    let u = tanh_fixed(delta / half);
+    mid + half * ((y + u) / (1.0 + y * u))
+}
+
 #[derive(Debug, Clone)]
 pub struct GrownTree {
     pub arena: Arena,
@@ -107,40 +137,56 @@ impl GrowthSession {
 
         let activity = traits.branch_activity();
         // Axis 0 — Vigor / site fertility (`shoot_max_m`, `height_scale`, weak `p_max`).
-        // Dormant on unbranched columnar monocots (`activity == 0`) to preserve
-        // monocot stature calibration while giving branching trees healthy spread.
-        traits.shoot_max_m *= (0.095 * activity * z_vigor).exp_fixed();
-        traits.height_scale *= (0.095 * activity * z_vigor).exp_fixed();
-        traits.p_max *= (0.035 * activity * z_vigor).exp_fixed();
+        // Dormant on unbranched columnar monocots (`activity == 0`) and bounded
+        // strictly inside declared catalogue ranges (`traits_form.rs`, `traits_wood.rs`).
+        traits.shoot_max_m =
+            perturb_mul_bounded(traits.shoot_max_m, 0.05, 5.0, 0.10 * activity * z_vigor);
+        traits.height_scale =
+            perturb_mul_bounded(traits.height_scale, 2.0, 200.0, 0.10 * activity * z_vigor);
+        traits.p_max = perturb_mul_bounded(traits.p_max, 0.05, 5.0, 0.035 * activity * z_vigor);
 
         // Axis 1 — Apical dominance & branching-order plasticity.
-        // Perturb in log-alpha space (`alpha = lam / (1 - lam)`) so dominance
-        // plasticity stays uniform from decurrent broadleaves to excurrent conifers
-        // instead of blowing up near `lam -> 1`.
+        // Log-odds perturbation inside `[0.05, 0.99]` keeps dominance plasticity
+        // uniform from decurrent broadleaves to excurrent conifers and dormant at
+        // both declared endpoints without clamping.
         let lam = traits.apical_control;
         let lam_gate = smoothstep(0.05, 0.15, lam) * (1.0 - smoothstep(0.90, 0.99, lam));
-        let alpha = lam / (1.0 - lam).max(0.01);
-        let alpha_new = alpha * (0.20 * activity * lam_gate * z_apical).exp_fixed();
-        traits.apical_control = (alpha_new / (1.0 + alpha_new)).clamp(0.05, 0.99);
-        traits.pa_step_branch = (traits.pa_step_branch
-            * (0.12 * activity * lam_gate * z_apical).exp_fixed())
-        .clamp(0.01, 1.0);
+        traits.apical_control =
+            perturb_mul_bounded(lam, 0.05, 0.99, 0.20 * activity * lam_gate * z_apical);
+        traits.pa_step_branch = perturb_mul_bounded(
+            traits.pa_step_branch,
+            0.01,
+            1.0,
+            0.12 * activity * lam_gate * z_apical,
+        );
 
         // Axis 2 — Branching habit & posture (attenuated smoothly as `branch_activity() -> 0`).
         // Positive `z_habit` is more ascending/compact; negative `z_habit` is wider/spreading.
-        traits.branch_readiness *= (0.20 * activity * z_habit).exp_fixed();
-        traits.lateral_angle_target =
-            (traits.lateral_angle_target + 0.15 * activity * z_habit).clamp(-1.5, 1.5);
-        traits.lateral_pitch_hi =
-            (traits.lateral_pitch_hi + 0.15 * activity * z_habit).clamp(-1.5, 1.5);
-        traits.insertion_rad = (traits.insertion_rad - 0.12 * activity * z_habit).clamp(0.18, 2.20);
+        traits.branch_readiness = perturb_mul_bounded(
+            traits.branch_readiness,
+            0.0,
+            20.0,
+            0.20 * activity * z_habit,
+        );
+        traits.lateral_angle_target = perturb_add_bounded(
+            traits.lateral_angle_target,
+            -1.5,
+            1.5,
+            0.15 * activity * z_habit,
+        );
+        traits.lateral_pitch_hi = perturb_add_bounded(
+            traits.lateral_pitch_hi,
+            -1.5,
+            1.5,
+            0.15 * activity * z_habit,
+        );
+        traits.insertion_rad =
+            perturb_add_bounded(traits.insertion_rad, 0.05, 2.5, -0.12 * activity * z_habit);
         let reach_scale = (0.22 * activity * z_habit).exp_fixed();
 
-        // Axis 3 — Crown-base / self-pruning plasticity (dormant at `0.0`).
-        if traits.crown_clear_frac > 0.0 {
-            traits.crown_clear_frac =
-                (traits.crown_clear_frac * (0.24 * activity * z_clear).exp_fixed()).clamp(0.0, 0.8);
-        }
+        // Axis 3 — Crown-base / self-pruning plasticity (dormant at `0.0` and `0.8`).
+        traits.crown_clear_frac =
+            perturb_mul_bounded(traits.crown_clear_frac, 0.0, 0.8, 0.24 * activity * z_clear);
 
         // Lever 2a: Zero-sum microsite directional sky bias (sum == 1.0).
         // Concentrated smoothly in [0.08, 0.21] so typical individuals show realistic
@@ -283,6 +329,7 @@ impl GrowthSession {
     pub fn cut(&mut self, region: &Solid) -> crate::Result<CutOutcome> {
         region.validate("cut region")?;
         let mut total = CutOutcome::default();
+        let c_res_before = self.c_res;
         let mut ended = std::collections::BTreeSet::new();
         loop {
             let pose = self.try_sag()?;
@@ -295,6 +342,14 @@ impl GrowthSession {
                 &mut ended,
             )?;
             let Some(pass) = pass else {
+                if total.severed > 0 {
+                    // Reconcile multi-pass reserve accounting under one subtraction
+                    // so `self.c_res == c_res_before - total.removed_reserve` holds
+                    // bit-for-bit across multi-pass cuts.
+                    let removed = (c_res_before - self.c_res).max(0.0);
+                    total.removed_reserve = removed;
+                    self.c_res = c_res_before - removed;
+                }
                 return Ok(total);
             };
             compact_dead(&mut self.arena, &mut self.strain);
@@ -314,6 +369,11 @@ impl GrowthSession {
     #[cfg(test)]
     pub(crate) fn mark_pending_creep_for_test(&mut self) {
         self.pending_creep = true;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn step_year_for_test(&mut self) -> crate::Result<()> {
+        self.step_year()
     }
 
     /// Traits of this session.
@@ -414,12 +474,14 @@ impl GrowthSession {
 
         // Lever 4: AR(1)-correlated inter-annual growing-season weather multiplier
         // (unit-mean log-space, smoothly bounded inside [0.87, 1.15], independent of traits).
+        // Compute `next_climate_z` locally and commit it alongside `self.age` ONLY after
+        // the fallible light-field allocation succeeds, so retrying an OOM year is bit-exact.
         let root_key = self.arena.segs[0].key;
         let eps = 2.0 * unit_f64(key_mix(root_key, u64::from(y), TAG_YEAR_WEATHER, 0)) - 1.0;
         const AR1_PHI: f64 = 0.45;
         const AR1_INNOV: f64 = 0.893_028_554_974_587_6; // sqrt(1 - 0.45^2)
-        self.climate_z = AR1_PHI * self.climate_z + AR1_INNOV * eps;
-        let clim = tanh_fixed(0.95 * self.climate_z);
+        let next_climate_z = AR1_PHI * self.climate_z + AR1_INNOV * eps;
+        let clim = tanh_fixed(0.95 * next_climate_z);
         let yr_mod = ((0.14 * clim - 0.0025) * traits.branch_activity()).exp_fixed();
         let a_f = traits.fine_shoot_leaf_m2;
         let light = LightField::try_build_with_neighbors_and_sky(
@@ -431,6 +493,7 @@ impl GrowthSession {
             &self.site_sky,
         )?;
         self.age = y;
+        self.climate_z = next_climate_z;
 
         let r_ls = traits.r_ls(h_tree, mc);
         let n_sap = traits.n_sap(y, mc);
