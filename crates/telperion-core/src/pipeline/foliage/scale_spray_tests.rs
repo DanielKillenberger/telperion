@@ -908,7 +908,8 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
     }
 
     // S7: Short 1 mm element at intermediate flattening (`scaleAppress = 1, sprayFlatten = 0.5`)
-    // must keep scale roots and supporting shoot-core sheaths on the same vertical span.
+    // must keep consecutive scales overlapping (>= 50%) and seated directly on the sheath
+    // right through the terminal scale (no detached distal scale).
     let mut short_f = Preset::NorwaySpruce.parameters();
     short_f.age = 10.0;
     short_f.skeleton.seed = 1;
@@ -917,18 +918,41 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
     short_f.element.connector_length = 0.0001;
     short_f.element.scale_appress = 1.0;
     short_f.canopy.spray_flatten = 0.5;
+    let short_base = build_element(short_f.element).unwrap();
     let short_elem = pipeline::build(&short_f, Request::drawn())
         .unwrap()
         .outputs
         .element
         .unwrap();
     assert_eq!(short_elem.validate(), Ok(()));
-    let short_stride = build_element(short_f.element).unwrap().positions.len();
+    let short_stride = short_base.positions.len();
+    let short_tip = short_base.anatomy.as_ref().unwrap().vertices.end - 1;
     let fine_end = n_scales * short_stride;
     let max_scale_y = (0..n_scales)
         .map(|i| short_elem.positions[i * short_stride].y)
         .fold(0.0_f64, f64::max);
-    // Sheath vertices immediately follow `fine_end` up to the highest index in `indices`.
+    // Every scale root on the 1 mm intermediate frond must overlap its nearest
+    // neighbor by >= 50% (dist <= 0.50 * local scale length).
+    let short_roots: Vec<(Vec3, f64)> = (0..n_scales)
+        .map(|i| {
+            let r = short_elem.positions[i * short_stride];
+            let t = short_elem.positions[i * short_stride + short_tip];
+            (r, (t - r).length())
+        })
+        .collect();
+    for i in 1..n_scales {
+        let (r_i, len_i) = short_roots[i];
+        let min_d = (0..n_scales)
+            .filter(|&j| j != i)
+            .map(|j| r_i.distance(short_roots[j].0))
+            .fold(f64::INFINITY, f64::min);
+        assert!(
+            min_d <= 0.50 * len_i,
+            "S7: 1 mm sf=0.5 scale {i} detached (min_d={min_d:.6} > 0.50 * len={:.6})",
+            0.50 * len_i
+        );
+    }
+    // Sheath reaches the terminal scale root (`u = 1.0`), within 0.2 mm on 1 mm scale.
     let max_fine_idx = *short_elem.indices.iter().max().unwrap() as usize;
     assert!(
         max_fine_idx >= fine_end,
@@ -939,8 +963,8 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
         .map(|p| p.y)
         .fold(0.0_f64, f64::max);
     assert!(
-        (max_scale_y - max_sheath_y).abs() < 0.006,
-        "S7: 1 mm intermediate flattening detached scales (max_y={max_scale_y:.5}) from sheath (max_y={max_sheath_y:.5})"
+        (max_scale_y - max_sheath_y).abs() < 0.0003,
+        "S7: 1 mm sf=0.5 sheath tip (max_y={max_sheath_y:.6}) detached from terminal scale (max_y={max_scale_y:.6})"
     );
 
     // S8: Zero-endpoint directional convergence (`scaleAppress = 0.0` vs `1e-9`, `sprayFlatten = 0.0`).
@@ -967,35 +991,71 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
         "S8: zero-endpoint discontinuity at scale_appress=1e-9: max vertex move {max_eps_move:.3e} m"
     );
 
-    // S9: Continuous optical area across both rachis and lateral sheath activation boundaries.
-    for (sa_lo, sf_lo, sa_hi, sf_hi, label) in [
-        (0.008, 0.0, 0.012, 0.0, "rachis sheath activation"),
-        (1.0, 0.149, 1.0, 0.155, "lateral pinna sheath activation"),
-    ] {
-        let mut f_lo = z0.clone();
-        f_lo.element.scale_appress = sa_lo;
-        f_lo.canopy.spray_flatten = sf_lo;
-        let mut f_hi = z0.clone();
-        f_hi.element.scale_appress = sa_hi;
-        f_hi.canopy.spray_flatten = sf_hi;
-        let e_lo = pipeline::build(&f_lo, Request::drawn())
+    // S9: Fine sweep across BOTH exact sheath activation thresholds (rachis `r_eff = 1e-6`
+    // around `sa = 0.001..0.004` and lateral `pinna_mix = 0.15..0.155`), proving zero
+    // discrete optical-area jump across the actual index-count activation step.
+    let mut saw_rachis_activation = false;
+    let mut prev_e = ez0.clone();
+    for step in 1..=25 {
+        let sa = step as f64 * 0.0005; // 0.0005 .. 0.0125
+        let mut f = z0.clone();
+        f.element.scale_appress = sa;
+        let e = pipeline::build(&f, Request::drawn())
             .unwrap()
             .outputs
             .element
             .unwrap();
-        let e_hi = pipeline::build(&f_hi, Request::drawn())
-            .unwrap()
-            .outputs
-            .element
-            .unwrap();
-        assert_eq!(e_lo.validate(), Ok(()));
-        assert_eq!(e_hi.validate(), Ok(()));
-        let a_lo = element_optical_area(&e_lo);
-        let a_hi = element_optical_area(&e_hi);
-        let rel = (a_hi - a_lo).abs() / a_lo;
-        assert!(
-            rel < 0.015,
-            "S9 ({label}): optical area jumped {a_lo:.8} -> {a_hi:.8} (rel={rel:.3e})"
-        );
+        assert_eq!(e.validate(), Ok(()));
+        if e.indices.len() > prev_e.indices.len() {
+            saw_rachis_activation = true;
+            let a_prev = element_optical_area(&prev_e);
+            let a_curr = element_optical_area(&e);
+            let rel = (a_curr - a_prev).abs() / a_prev;
+            assert!(
+                rel < 0.005,
+                "S9 rachis activation at sa={sa:.4}: optical area jumped {a_prev:.8} -> {a_curr:.8} (rel={rel:.3e})"
+            );
+        }
+        prev_e = e;
     }
+    assert!(
+        saw_rachis_activation,
+        "S9: test sweep did not cross rachis sheath activation"
+    );
+
+    let mut saw_lateral_activation = false;
+    let mut f_lat0 = z0.clone();
+    f_lat0.element.scale_appress = 1.0;
+    f_lat0.canopy.spray_flatten = 0.149;
+    let mut prev_lat = pipeline::build(&f_lat0, Request::drawn())
+        .unwrap()
+        .outputs
+        .element
+        .unwrap();
+    for step in 0..=12 {
+        let sf = 0.150 + step as f64 * 0.0005; // 0.1500 .. 0.1560
+        let mut f = f_lat0.clone();
+        f.canopy.spray_flatten = sf;
+        let e = pipeline::build(&f, Request::drawn())
+            .unwrap()
+            .outputs
+            .element
+            .unwrap();
+        assert_eq!(e.validate(), Ok(()));
+        if e.indices.len() > prev_lat.indices.len() {
+            saw_lateral_activation = true;
+            let a_prev = element_optical_area(&prev_lat);
+            let a_curr = element_optical_area(&e);
+            let rel = (a_curr - a_prev).abs() / a_prev;
+            assert!(
+                rel < 0.001,
+                "S9 lateral activation at sf={sf:.4}: optical area jumped {a_prev:.8} -> {a_curr:.8} (rel={rel:.3e})"
+            );
+        }
+        prev_lat = e;
+    }
+    assert!(
+        saw_lateral_activation,
+        "S9: test sweep did not cross lateral pinna sheath activation"
+    );
 }

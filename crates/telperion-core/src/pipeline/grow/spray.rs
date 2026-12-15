@@ -356,16 +356,16 @@ fn build_fan_segments(
 }
 
 /// Append a continuous tapered 4-sided green shoot-core sheath along one
-/// braided branchlet segment using the exact same `y_stretch` deformation as
-/// the scale roots, with length and radius ramping smoothly from zero at
-/// activation so optical area has zero step jump across thresholds.
+/// braided branchlet segment. Radius ramps from zero and segment length ramps
+/// from zero only after `r_eff` crosses the degenerate threshold (`1e-6`), so
+/// the newly added tube starts with near-zero area (zero optical-area step jump)
+/// and smoothly reaches the terminal scale base (`u = 1.0`) where it tapers to
+/// a quarter radius tucked inside the terminal clasping scale.
 #[allow(clippy::too_many_arguments)]
 fn append_shoot_sheath(
     seg: &FanSegment,
     shoot_len: f64,
-    sa: f64,
     pinna_mix: f64,
-    y_stretch: f64,
     is_rachis: bool,
     base_r: f64,
     steps: usize,
@@ -375,15 +375,17 @@ fn append_shoot_sheath(
     coords: &mut Vec<f32>,
     has_coords: bool,
 ) {
-    let gain = if is_rachis {
-        let g = sa / 0.08;
-        if g > 1.0 {
-            1.0
-        } else {
-            g
-        }
+    let r_eff = if is_rachis {
+        base_r
     } else if pinna_mix > 0.15 {
         let g = (pinna_mix - 0.15) / 0.30;
+        base_r * if g > 1.0 { 1.0 } else { g }
+    } else {
+        0.0
+    };
+    let r_span = if base_r > 1e-5 { base_r * 0.25 } else { 1e-5 };
+    let len_gain = if r_eff > 1e-6 {
+        let g = (r_eff - 1e-6) / r_span;
         if g > 1.0 {
             1.0
         } else {
@@ -392,18 +394,15 @@ fn append_shoot_sheath(
     } else {
         0.0
     };
-    let r_eff = base_r * gain;
-    let u_max = 0.88 * gain;
-    let eff_len = seg.seg_len * y_stretch * u_max;
-    if r_eff >= 1e-6 && eff_len >= 1e-5 && steps > 0 {
+    let u_max = len_gain;
+    let eff_len = seg.seg_len * u_max;
+    if r_eff > 1e-6 && eff_len >= 1e-5 && steps > 0 {
         let ring_base = positions.len() as u32;
         let z_ref = Vec3::new(0.0, 0.0, 1.0);
         for s in 0..=steps {
             let frac = (s as f64) / (steps as f64);
             let u = frac * u_max;
-            let (pt_raw, tan_raw) = seg.eval(u, shoot_len, pinna_mix);
-            let pt = Vec3::new(pt_raw.x, pt_raw.y * y_stretch, pt_raw.z);
-            let tan = Vec3::new(tan_raw.x, tan_raw.y * y_stretch, tan_raw.z).normalized();
+            let (pt, tan) = seg.eval(u, shoot_len, pinna_mix);
             let rx_raw = tan.cross(z_ref);
             let rx = if rx_raw.length_squared() > 1e-12 {
                 rx_raw.normalized()
@@ -411,7 +410,7 @@ fn append_shoot_sheath(
                 Vec3::new(1.0, 0.0, 0.0)
             };
             let rz = rx.cross(tan).normalized();
-            let r_here = r_eff * (1.0 - 0.56 * frac);
+            let r_here = r_eff * (1.0 - 0.75 * frac);
             let rz_here = r_here * 0.72;
             for (cx, cz) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)] {
                 let v = pt + rx * (cx * r_here) + rz * (cz * rz_here);
@@ -539,17 +538,6 @@ fn build_conifer_frond(
     }
     let (fan_segs, fan_slots) = build_fan_segments(n_needles, len, base_len, pinna_mix);
     let core_r = base_hw * 0.46 * sa;
-    // Shared vertical stretch factor uniting scale roots and shoot-core sheaths
-    // at every intermediate `pinna_mix` (1.0 at full fan `pinna_mix = 1.0`,
-    // matching `len` at `pinna_mix = 0.0` even for short 1 mm elements).
-    let fan_y_end = fan_segs[0].start.y + fan_segs[0].seg_len;
-    let y_stretch_0 = if fan_y_end > 1e-6 {
-        len / fan_y_end
-    } else {
-        1.0
-    };
-    let y_relax = 1.0 - (1.0 - pinna_mix) * (1.0 - pinna_mix);
-    let y_stretch = y_stretch_0 + (1.0 - y_stretch_0) * y_relax;
 
     for i in 0..n_needles {
         let k = key_mix(0x5350_5255, i as u64, n_needles as u64, 0x4E44);
@@ -655,12 +643,10 @@ fn build_conifer_frond(
                     ),
                 )
             };
-            // Both scale roots and shoot-core sheaths share the exact same
-            // `y_stretch` curve; ease the tiny residual offset from `orig_0.y`
-            // over `pinna_mix` in `[0, 0.15]` (before lateral sheaths activate)
-            // so every scale sits directly on its supporting sheath at every
-            // intermediate `(scaleAppress, sprayFlatten)`, including 1 mm leaves.
-            let seg_pos_y = seg_pos.y * y_stretch;
+            // Lock scale roots directly onto the overlap-bounded `orig_pinna`
+            // geometry over `pinna_mix` in `[0, 0.15]` (before lateral sheaths
+            // activate) so consecutive scales preserve >= 50% overlap and clasp
+            // their shoot-core sheath identically at every intermediate mix.
             let lock = if pinna_mix >= 0.15 {
                 1.0
             } else {
@@ -671,7 +657,7 @@ fn build_conifer_frond(
             } else {
                 Vec3::new(
                     orig_pinna.x,
-                    orig_0.y + (seg_pos_y - orig_0.y) * lock,
+                    orig_0.y + (orig_pinna.y - orig_0.y) * lock,
                     orig_pinna.z,
                 )
             };
@@ -751,9 +737,7 @@ fn build_conifer_frond(
             append_shoot_sheath(
                 seg,
                 len,
-                sa,
                 pinna_mix,
-                y_stretch,
                 is_rachis,
                 r_seg,
                 steps,
