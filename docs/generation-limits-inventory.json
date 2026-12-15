@@ -2847,7 +2847,7 @@
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
-    "reason": "Leaf persistence is a share: 0 where a leaf lives one season, 1 from five years; it blends two internode rules by degree and limits no growth (organic-sympodial-twigs R1)."
+    "reason": "Leaf persistence is a share: 0 where a leaf lives one season, 1 from three years; it blends two internode rules by degree and limits no growth (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
@@ -2872,6 +2872,18 @@
     "site": "if across < 1e - 9 | | most < 1e - 9 {",
     "classification": "numeric",
     "reason": "Two headings already aligned, or an internode of no length, give no axis to turn about; the heading is kept (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 1 . 2 * ds / NODE_TURN )",
+    "classification": "algorithm",
+    "reason": "The arc a falling shoot levels off on over the ground is the wider of two: a fifth over the tightest its wood bends by its rate, and by what one joint turns over the internode. It shapes a heading and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". min ( NODE_TURN )",
+    "classification": "algorithm",
+    "reason": "A heading lifted over the ground swings towards the side it wanted by no more than one joint turns, the lesser of the wood's rate over the internode and the joint cap (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",

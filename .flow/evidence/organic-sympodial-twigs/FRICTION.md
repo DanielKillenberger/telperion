@@ -43,3 +43,11 @@ Doing: the all-preset foliage check for the record, after review round 4. What h
 ## 15 Dec 2026, 01:45: a wait that waited on itself
 
 A shell loop waiting for the gate with `pgrep -f scripts/gate.py` matched its own command line and ran ten minutes after the gate had ended. My slip; `pgrep -x` or waiting on the task's own notification would not have.
+
+## 15 Dec 2026, 02:15: two review rounds on a turn that cannot be continuous
+
+Doing: review rounds 4 and 5. What hindered: a needled fork left by a keyed side and a leafy one by its node's leaf, and I joined the two by a degree of leaf persistence, first as a blend of the two directions, then as a turn round the shoot by the shorter way. The reviewer found the step in each. No turn between two free directions on a circle is without one, which is a paragraph of topology I did not write down before building the second. Cost: one review round, a commit and its test thrown away, about 40 minutes with the re-render. What would have removed it: asking of any new degree between two rules "is there one rule both ends are cases of" before interpolating; here there was (the leaf's place, pressed level by the share of needles), and it deleted the keyed side.
+
+## 15 Dec 2026, 02:40: the limit guard, found by the five-minute run
+
+Doing: the workspace run on round 5's code. What hindered: I had not run `generation_limit_guard` after adding two clamps, though the rule says to run it before any gate; the workspace run named them at its eighth test and went on for five minutes. Cost: none beyond a second commit, since only that test reads the inventory. My slip.

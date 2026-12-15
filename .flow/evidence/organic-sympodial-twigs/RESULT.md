@@ -4,7 +4,7 @@
 
 ## Outcome
 
-A broadleaf's carried twigs are now jointed every 9 cm, fork into compact shoots that fork again into spurs, are two to three times as stout for their length, and leave thick wood through a collar. On the maple, oak and beech the median run of near-straight wood fell from 14 to 15 cm to 8 cm, the median shoot from 77 to 110 diameters long to 32 to 39, and 38% to 44% of all shoots are spurs of 10 cm or less where there were none. The willow and the birch keep their arches with shorter straight runs. The spruce and the Scots pine keep their layout: the spruce's counts are `master`'s within 0.2%, the pine draws 0.7% fewer sprays.
+A broadleaf's carried twigs are now jointed every 9 cm, fork into compact shoots that fork again into spurs, are two to three times as stout for their length, and leave thick wood through a collar. On the maple, oak and beech the median run of near-straight wood fell from 14 to 15 cm to 8 cm, the median shoot from 77 to 110 diameters long to 32 to 39, and 38% to 44% of all shoots are spurs of 10 cm or less where there were none. The willow and the birch keep their arches with shorter straight runs. The spruce and the Scots pine keep their look: their stills show no difference from `master` that I can see, the spruce drawing 2.5% more sprays and 8% more whole-tree wood triangles, the pine 0.7% fewer sprays.
 
 It is nearer the reference and not there. The oak reads as crooked woody twigs with spurs. The maple still reads as a dense fan of fine jointed lines. Every twig is straight between its nodes, because a rigid spray needs straight wood under it, and at a frame 40 cm across that shows ("Seen").
 
@@ -32,12 +32,12 @@ The cost is wood. Against the rejected build, whole-tree wood triangles rise 30%
 | Most turn within 8 cm of a shoot | 27.6° → 30.5° | 28.9° → 31.7° | 36.0° → 22.5° | 25.0° → 30.2° | 46.5° → 24.5° | 23.1° → 22.5° |
 | Shoots of 15 cm or more bowing under 1% | 1.3% → 0.8% | 1.7% → 0.3% | 0 → 1.7% | 2.9% → 0.3% | 0 → 0.1% | 59.6% → 59.8% |
 | Median bow of a primary, of length | 0.081 → 0.058 | 0.068 → 0.062 | 0.157 → 0.153 | 0.063 → 0.050 | 0.180 → 0.216 | 0.051 → 0.048 |
-| Curve points, full detail | 29,122 → 45,970 → 48,232 | 21,010 → 35,160 → 50,014 | 46,904 → 59,531 → 89,980 | 57,213 → 98,285 → 137,573 | 30,515 → 30,115 → 54,287 | 129,893 → 125,065 → 125,071 |
+| Curve points, full detail | 29,122 → 45,970 → 48,232 | 21,010 → 35,160 → 50,014 | 46,904 → 59,531 → 89,980 | 57,213 → 98,285 → 137,573 | 30,515 → 30,115 → 54,297 | 129,893 → 125,065 → 125,073 |
 | Curve points, coarse floor | 9,219 all three | 5,994 all three | 10,147 all three | 15,786 all three | 9,439 all three | 30,978 all three |
-| Whole-tree wood triangles | 135,640 → 219,488 → 206,740 | 82,076 → 135,908 → 179,012 | 160,384 → 218,696 → 299,040 | 177,228 → 337,020 → 464,604 | 166,020 → 187,252 → 243,092 | 332,496 → 357,092 → 357,732 |
+| Whole-tree wood triangles | 135,640 → 219,488 → 206,740 | 82,076 → 135,908 → 179,012 | 160,384 → 218,696 → 299,040 | 177,228 → 337,020 → 464,604 | 166,020 → 187,252 → 243,132 | 332,496 → 357,092 → 357,792 |
 | the same, against `master` | +52% | +118% | +86% | +162% | +46% | +8% |
-| Foliage instances | 20,665 all three | 30,711 all three | 37,288 all three | 55,889 all three | 24,880 all three | 44,521 → 44,863 → 45,633 |
-| Leaf area (sum of squared scale) | 20,685 → 20,672 → 20,423 | 30,615 → 30,646 → 30,675 | 37,062 → 36,245 → 37,190 | 55,920 → 55,139 → 55,122 | 24,461 → 24,033 → 22,911 | 60,725 → 61,248 → 62,263 |
+| Foliage instances | 20,665 all three | 30,711 all three | 37,288 all three | 55,889 all three | 24,880 all three | 44,521 → 44,863 → 45,620 |
+| Leaf area (sum of squared scale) | 20,685 → 20,672 → 20,423 | 30,615 → 30,646 → 30,675 | 37,062 → 36,245 → 37,190 | 55,920 → 55,139 → 55,122 | 24,461 → 24,033 → 22,911 | 60,725 → 61,248 → 62,244 |
 | Build, s | 0.065 → 0.084 → 0.084 | 0.046 → 0.055 → 0.064 | 0.071 → 0.082 → 0.121 | 0.115 → 0.144 → 0.212 | 0.077 → 0.073 → 0.099 | 0.181 → 0.174 → 0.187 |
 
 The first two build times of each cell are medians of five from the earlier results; the last is one run on a machine busy with other builds.
@@ -48,17 +48,17 @@ Rows that move the wrong way and are kept:
 - **The willow's leaf area, 6.3% under `master`.** Its whips are laid node by node where they arch, and a long willow spray is shrunk to the short straight wood there.
 - **A stiff primary bows less from its chord** (0.081 → 0.058 on the maple). It no longer sweeps one way; it crooks about its line, which the turn-per-window rows show instead.
 - **The stiff broadleaves turn 2° to 5° more within 8 cm.** The bound is 32° and the oak is at 31.7°.
-- **The spruce draws 1.7% more sprays** than the rejected build; its wood is the same to six points.
+- **The spruce draws 1.7% more sprays** than the rejected build; its wood is the same to eight points.
 
-At their own preset ages (`master` → this build, seed 42): Scots pine 33,364 → 33,144 sprays, leaf area 42,022 → 41,429 (-1.4%); `ordinary` the same count, area -1.4%; Yoshino cherry the same count, area -1.9%; weeping willow (age 51) the same count, area 36,625 → 34,152 (-6.8%); Japanese maple (age 48) area -1.1%; Telperion +0.2% and Laurelin -0.3%; the date palm, which has no carried twigs, unchanged to the point. Curve points about double on every broadleaf preset (`ordinary` 20,506 → 50,422, cherry 15,647 → 37,079, Telperion 135,328 → 262,700, Laurelin 191,044 → 400,376).
+At their own preset ages (`master` → this build, seed 42): Scots pine 33,364 → 33,137 sprays, leaf area 42,022 → 41,425 (-1.4%); `ordinary` the same count, area -1.4%; Yoshino cherry the same count, area -1.9%; weeping willow (age 51) the same count, area 36,625 → 34,152 (-6.8%); Japanese maple (age 48) area -1.1%; Telperion +0.2% and Laurelin -0.3%; the date palm, which has no carried twigs, unchanged to the point. Curve points about double on every broadleaf preset (`ordinary` 20,506 → 50,422, cherry 15,647 → 37,079, Telperion 135,328 → 262,700, Laurelin 191,044 → 400,376).
 
-**The Scots pine was nearly shipped 16% thinner.** It is the one preset between one and five leaf years (three). With leaf persistence running to five years it was laid half as stiff leafy wood and drew 27,874 sprays. Persistence is whole at three years now (`747a93fe2`). Found by the all-preset line above, not by any test (`FRICTION.md`).
+**The Scots pine was nearly shipped 16% thinner.** It is the one preset between one and five leaf years (three). With leaf persistence running to five years it was laid half as stiff leafy wood and drew 27,874 sprays. Persistence is whole at three years now (`747a93fe2`); it drew 33,144 then, and 33,137 since its forks leave by the phyllotaxis. Found by the all-preset line above, not by any test (`FRICTION.md`).
 
 Measured and not taken: nodes at 8 cm (straight run 7.3 to 7.7 cm at the median, 7.1% to 8.5% more whole-tree triangles than at 9 cm, no difference at a 1 m frame), and a crook gain of 1.6 (median bow 0.054 → 0.055).
 
 ## Seen
 
-RTX 3080, 1024×1024, seed 42, each preset at its own age, `--no-figure`. Stills: `/tmp/telperion-gallery/organic-sympodial-twigs/after/`, 30, also in `/tmp/twigs3/after-r3/` with checksums in `/tmp/twigs3/after-r3.md5` (the shared directory was overwritten by another session once; it matched its checksums when this was written). `before/` holds `master`'s 28 and `/tmp/twigs3/after-r2/` the rejected build's.
+RTX 3080, 1024×1024, seed 42, each preset at its own age, `--no-figure`. Stills: `/tmp/telperion-gallery/organic-sympodial-twigs/after/`, 30, also in `/tmp/twigs3/after-r3/` with checksums in `/tmp/twigs3/after-r3.md5` (the shared directory was overwritten by another session once; it matched its checksums when this was written). They were rendered again on the final head after review round 5: 24 of the 30 are the stills of `747a93fe2` to the byte, the two whole-tree willow stills differ in under one pixel, and the four spruce stills in 1% to 1.6% of their pixels. `before/` holds `master`'s 28 and `/tmp/twigs3/after-r2/` the rejected build's.
 
 - 28 as before: `<preset>-{whole,bare,closeup-bare,closeup-whole}.png` at the default camera and `{"fill":2.2,"targetHeight":0.72}`, and `{oregon-white-oak,japanese-maple}-macro-{bare,whole}.png` (`fov` 20, `distance` 3.0, `elevation` 4; oak `azimuth` 115 `targetHeight` 0.86, maple 250 and 0.8).
 - 2 new: `oregon-white-oak-spray-sky-bare.png` (`{"azimuth":90,"elevation":-20,"targetHeight":0.97,"fov":14,"distance":1.6}`) and `japanese-maple-spray-sky-bare.png` (`azimuth` 0, `targetHeight` 0.95, the rest the same). The frame is about 40 cm across at the tree's axis. The camera looks at a point on the axis from 20° below, so the spray in frame is the one that happened to stand clear there, chosen from about twenty candidates.
@@ -75,11 +75,12 @@ I viewed every one of the 30 stills of this build, at full size or on these shee
 - **Willow close-up, bare.** Smooth arches over the top, no polygonal corner. One short upright shoot stands above the crown at the right of the whole-tree stills.
 - **Birch.** Hanging arcs as before, more of them forked.
 - **In leaf.** All six crowns keep their form and density on the whole-tree and close-up sheets; I found no floating leaf in the two macros in leaf. The willow's curtain is no thinner to the eye for its 6% of area.
-- **Spruce and Scots pine.** No difference I can see from `master`; the two leafed spruce stills differ from the rejected build's in scattered pixels.
+- **Spruce and Scots pine.** No difference I can see from `master`. Their forks leave by the phyllotaxis since review round 5, where they left by a keyed side: I viewed the spruce's four stills and the pine's two close-ups beside those of `747a93fe2` and could not tell them apart in form or density.
 
 ## Found, not changed
 
 - **Structural limb tips end in a hook**, in wood of radius 4.3 mm or more, the same on `master` (the first result measured 159 windows over 60° within 6 cm on the oak). It needs its own spec.
+- **A needled tree with almost no twig reach loses sprays.** Measured on the first build and not again on this one: the spruce of `attachment_tests` with `twigReachM` walked to 0.05, seed 101, age 50, drew 2.8% fewer sprays with its forks and half with them turned off. No shipped preset is near it.
 - **A twig's first edge runs inside its bearer**, 1.7 cm at the median, the same on `master`. Every measurement above starts at the twig's own first node.
 
 ## `generation_digest`, seed 42
@@ -87,26 +88,26 @@ I viewed every one of the 30 stills of this build, at full size or on these shee
 `DIGEST_SEEDS=42 cargo run --profile ci -p telperion-render --example generation_digest japanese-maple oregon-white-oak silver-birch european-beech weeping-willow norway-spruce scots-pine`:
 
 ```json
-{"fieldOnly":{"field":"3ff7cdb7cacfd3ad","leaves":"669b18c6d2d9c95b","plan":"3830e57446fecc1f"},"mesh":"42ecf4d06d2cb0e8","pipeline":{"element":"b91e3ec327774b2c","field":"3ff7cdb7cacfd3ad","leaves":"9b06dc11ce520822","plan":"3830e57446fecc1f","structure":"303dd1b6cae017f5","tree":"703c8e0b92595e2a","wood":"5e243fd3e1d68eec"},"preset":"japanese-maple","seed":42}
-{"fieldOnly":{"field":"d8ffebc25c6c28a2","leaves":"669b18c6d2d9c95b","plan":"d3a5fed1cae26364"},"mesh":"8b6c6b949c5db0b8","pipeline":{"element":"945ecfc269e49590","field":"d8ffebc25c6c28a2","leaves":"bbadcc0237c8a824","plan":"d3a5fed1cae26364","structure":"176814a37779d298","tree":"ba2390c72eabc4ac","wood":"2426cce83a9454f0"},"preset":"oregon-white-oak","seed":42}
-{"fieldOnly":{"field":"4100505521d5631e","leaves":"669b18c6d2d9c95b","plan":"05067e39ed69add3"},"mesh":"e73ff95a79090e0d","pipeline":{"element":"90f6a86a87f7a97d","field":"4100505521d5631e","leaves":"38513a7da24c069e","plan":"05067e39ed69add3","structure":"ee129992fcb448f5","tree":"53d4fe1ca8741c42","wood":"370d2788011773da"},"preset":"silver-birch","seed":42}
-{"fieldOnly":{"field":"2465ad004ba83c49","leaves":"669b18c6d2d9c95b","plan":"74293a48ecb5a917"},"mesh":"9128379563bb4469","pipeline":{"element":"aee25f6af126450a","field":"2465ad004ba83c49","leaves":"166a041af5ec2c49","plan":"74293a48ecb5a917","structure":"2efc0410cb0fc1ed","tree":"89da7f1481d3a338","wood":"d5d8c4f75e645e11"},"preset":"european-beech","seed":42}
-{"fieldOnly":{"field":"10cdf1de951620ac","leaves":"669b18c6d2d9c95b","plan":"c43a666a73a19038"},"mesh":"ffd909ab56ea65ac","pipeline":{"element":"4989552176e7ac8e","field":"10cdf1de951620ac","leaves":"7493b8dd51fe9016","plan":"c43a666a73a19038","structure":"32965d7789e23444","tree":"8e5cf47f54d0501b","wood":"ceb4513a194fcbbf"},"preset":"weeping-willow","seed":42}
-{"fieldOnly":{"field":"394ba7d7fd2c9b16","leaves":"669b18c6d2d9c95b","plan":"92ab614ed7fe9829"},"mesh":"a36595e4b84d960a","pipeline":{"element":"a135b818ba6cb724","field":"394ba7d7fd2c9b16","leaves":"e5057fe355cc0b2e","plan":"92ab614ed7fe9829","structure":"a88f3116cd3f7195","tree":"a8310c73708807dc","wood":"833eaa6da6eba3a7"},"preset":"norway-spruce","seed":42}
-{"fieldOnly":{"field":"376a79f7e1291dfa","leaves":"669b18c6d2d9c95b","plan":"41be68804dc46952"},"mesh":"f4fe75c087509704","pipeline":{"element":"825b394f6f3ad976","field":"376a79f7e1291dfa","leaves":"be0c051d9249e5d6","plan":"41be68804dc46952","structure":"5630ced61e84942e","tree":"b666de032ff08c9a","wood":"4e52575f9feb7c54"},"preset":"scots-pine","seed":42}
+{"fieldOnly":{"field":"88bd066f30a18b7a","leaves":"669b18c6d2d9c95b","plan":"19b8703babdacc01"},"mesh":"e6053ee0c9f1a4d3","pipeline":{"element":"b91e3ec327774b2c","field":"88bd066f30a18b7a","leaves":"9b06dc11ce520822","plan":"19b8703babdacc01","structure":"c7a63a2d775575bb","tree":"cacac737c82660c2","wood":"92d96fc79cf069bf"},"preset":"japanese-maple","seed":42}
+{"fieldOnly":{"field":"036be661d32ba666","leaves":"669b18c6d2d9c95b","plan":"7c91fdd76e5ca577"},"mesh":"2d19e8a06ce51706","pipeline":{"element":"945ecfc269e49590","field":"036be661d32ba666","leaves":"bbadcc0237c8a824","plan":"7c91fdd76e5ca577","structure":"5f648714a5561234","tree":"dc21727abcfef550","wood":"4b00aee37ba5c3c3"},"preset":"oregon-white-oak","seed":42}
+{"fieldOnly":{"field":"f9d34c71ab02f996","leaves":"669b18c6d2d9c95b","plan":"06628072091f0aa2"},"mesh":"8542c46d9822a7a3","pipeline":{"element":"90f6a86a87f7a97d","field":"f9d34c71ab02f996","leaves":"38513a7da24c069e","plan":"06628072091f0aa2","structure":"caa7da1f8236fd8d","tree":"9935f2e70662f453","wood":"33fbf8d9213a0bff"},"preset":"silver-birch","seed":42}
+{"fieldOnly":{"field":"0a0f912e977e1523","leaves":"669b18c6d2d9c95b","plan":"110785b68b331fba"},"mesh":"ea5a8811645c6380","pipeline":{"element":"aee25f6af126450a","field":"0a0f912e977e1523","leaves":"166a041af5ec2c49","plan":"110785b68b331fba","structure":"ec3f53b8c31aa442","tree":"0bf751bdd450f1fa","wood":"d0e00ba0e8a78a5c"},"preset":"european-beech","seed":42}
+{"fieldOnly":{"field":"a6d18e4aaba53245","leaves":"669b18c6d2d9c95b","plan":"d230cec314218c56"},"mesh":"1541a058b8d25f2a","pipeline":{"element":"4989552176e7ac8e","field":"a6d18e4aaba53245","leaves":"416ad73522f4b61d","plan":"d230cec314218c56","structure":"68b0b87ebebbc1f7","tree":"17d6a0a50526983e","wood":"dc4d7305eefefb2b"},"preset":"weeping-willow","seed":42}
+{"fieldOnly":{"field":"7dac7d81373d570a","leaves":"669b18c6d2d9c95b","plan":"642244a78cf8aac9"},"mesh":"a3f4772a629d64da","pipeline":{"element":"a135b818ba6cb724","field":"7dac7d81373d570a","leaves":"c9f828fe54082063","plan":"642244a78cf8aac9","structure":"4351a215c79dc038","tree":"ec80f6217830f84c","wood":"6b043a85b4a0eacf"},"preset":"norway-spruce","seed":42}
+{"fieldOnly":{"field":"ac3a48060a3b02f6","leaves":"669b18c6d2d9c95b","plan":"968571e19d1a8a75"},"mesh":"e1130f46a0e78f0c","pipeline":{"element":"825b394f6f3ad976","field":"ac3a48060a3b02f6","leaves":"e5ac328fe267c014","plan":"968571e19d1a8a75","structure":"f39317ff32f3a48e","tree":"2cb415340592a518","wood":"a425e2b9e082073e"},"preset":"scots-pine","seed":42}
 ```
 
 ## Verification
 
-On `747a93fe2`: five commits on the rejected `580dad913`, nine on `master` at `b722185ae`.
+On the final head: seven commits on the rejected `580dad913`, eleven on `master` at `b722185ae`.
 
 - `cargo fmt --all -- --check` clean; `generation_limit_guard` 2 passed; `telperion-render --lib compile_size` 2 passed; `organic_twigs` 4 passed and its report; `--lib twig attachment mesh_detail spray foliage_pack` 49 passed.
-- The whole workspace under the gate's nextest profile, run directly inside the queue (`telperion-heavy 8 --threads 4 -- cargo nextest run --no-fail-fast --cargo-profile ci --workspace --profile gate`): 1,229 run, 1,227 passed, 2 failed, 60 skipped, 298 s.
-- `telperion-heavy 8 --threads 4 -- python3 scripts/gate.py --full`, on `fd96b6312`: the package check passed (28 s), the node suite passed (557 tests, 209 s), the core without geometry passed (172 tests, 66 s). Its test run reran the last failed set first, the two tests below, and ran no suite after them; the direct run above stands in for it.
+- The whole workspace under the gate's nextest profile, run directly inside the queue (`telperion-heavy 8 --threads 4 -- cargo nextest run --no-fail-fast --cargo-profile ci --workspace --profile gate`) on `0f4a312f4`, the round-5 code: 1,229 run, 1,226 passed, 3 failed, 60 skipped, 283 s. The third failure was mine: `generation_limit_guard` named the two clamps the round-5 fix added, which I had not classified. They are classified in `docs/generation-limits-inventory.json` in the commit after it and the guard passes alone; the workspace was not run a third time for a JSON file only that test reads. The other two are the render tests below.
+- `telperion-heavy 8 --threads 4 -- python3 scripts/gate.py`, on `a0a4c7895` (before round 5's code): the package check passed, the node suite passed (557 tests), the core without geometry passed (174 tests). Its test run reran the last failed set first, the two tests below, and ran no suite after them; the direct run above stands in for it.
 
 **The local gate is not green.** Both failures are in `crates/telperion-render/tests/`, which this build may not touch (host, 14 Dec 2026: documented here, fixed separately). Both need a GPU and are skipped in CI.
 
 - `forest::batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low`: 15 draw calls against a bound of 14, the same on `master`.
 - `prefix_lod::crown_coverage_is_preserved_across_prefixes` **now fails at a different bound, and by this build's doing.** At a 25% foliage prefix the oak covers 1.307 times its full crown against a bound of 1.30; the test stops there. On `d834c2460` it reads 1.271 at 25% and 1.499 at 6% (bound 1.50), for the beech 1.193 and 1.499. The rejected build failed at the beech's 6% (1.517). The oak's full-crown coverage in that view fell from 0.0508 of the frame to 0.0471 (-7%) with its leaf area unchanged. The cause was not measured; the likely one is that more of its leaves sit on short spurs and overlap. So the bound is not only tight on its base; this build moves the reading by 0.036.
 
-Review, `gpt-6.3-astra` on Main Codex: rounds 1 and 2 `NEEDS_WORK`, round 3 `SHIP` on `cad2e5552` (the rejected build), round 4 `NEEDS_WORK` on `fd96b6312` (S7 to S10). The QA stage is skipped: a generator spec with nothing UI-observable to drive.
+Review, `gpt-6.3-astra` on Main Codex: rounds 1 and 2 `NEEDS_WORK`, round 3 `SHIP` on `cad2e5552` (the rejected build), round 4 `NEEDS_WORK` on `fd96b6312` (S7 to S10), round 5 `NEEDS_WORK` on `a0a4c7895` (S9 and S10 resolved; S7 and S8 still open, both then fixed at the root: spec, "Decision Context"). The QA stage is skipped: a generator spec with nothing UI-observable to drive.
