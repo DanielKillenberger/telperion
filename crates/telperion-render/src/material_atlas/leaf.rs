@@ -1,86 +1,21 @@
 use telperion_core::{foliage::Element, material::MaterialParams};
+use telperion_materials::{LeafAnatomy, LeafBakeInputs};
 
 use crate::device::{RenderError, Result};
-use std::hash::{DefaultHasher, Hash, Hasher};
 
-#[derive(Default, Debug, PartialEq, Clone, Copy)]
-pub(crate) struct Anatomy {
-    pub(crate) span: [f32; 4],
-    pub(crate) outline: [f32; 8],
-    pub(crate) geometry: u64,
-}
+pub(crate) type Anatomy = LeafAnatomy;
 
 /// Blade dimensions in metres, excluding the connector and independent of
 /// the simplification ladder. Hand-authored elements may have no connector.
 pub(crate) fn anatomy(element: &Element) -> Result<Anatomy> {
-    let mut key = DefaultHasher::new();
-    let mut vertices = 0..element.positions.len();
-    let mut indices = 0..element.indices.len();
-    if let Some(a) = &element.anatomy {
-        vertices = a.vertices.clone();
-        indices = a.indices.clone();
-        (a.unit as u8).hash(&mut key);
-        a.sections.hash(&mut key);
-    }
-    let invalid = || RenderError::InvalidInput("leaf anatomy outside element".into());
-    let blade = element
-        .positions
-        .get(vertices.clone())
-        .ok_or_else(invalid)?;
-    element
-        .indices
-        .get(indices)
-        .ok_or_else(invalid)?
-        .hash(&mut key);
-    if !element.coords.is_empty() {
-        let coords = element
-            .coords
-            .get(2 * vertices.start..2 * vertices.end)
-            .ok_or_else(invalid)?;
-        bytemuck::cast_slice::<f32, u8>(coords).hash(&mut key);
-    }
-    let mut span = [0.; 3];
-    if let Some(first) = blade.first() {
-        let (mut lo, mut hi) = (*first, *first);
-        for &p in blade {
-            [p.x, p.y, p.z].map(f64::to_bits).hash(&mut key);
-            lo.x = lo.x.min(p.x);
-            lo.y = lo.y.min(p.y);
-            lo.z = lo.z.min(p.z);
-            hi.x = hi.x.max(p.x);
-            hi.y = hi.y.max(p.y);
-            hi.z = hi.z.max(p.z);
-        }
-        let size = hi - lo;
-        span = [size.y, size.x, size.z];
-    }
-    Ok(Anatomy {
-        outline: element.anatomy.as_ref().map_or([0.; 8], |a| a.outline),
-        geometry: key.finish(),
-        span: [span[0], span[1], span[2], element.section_roundness].map(|x| x as f32),
-    })
+    LeafAnatomy::from_element(element).map_err(|msg| RenderError::InvalidInput(msg.into()))
 }
 
 pub(super) fn inputs(m: &MaterialParams, anatomy: Anatomy) -> super::Inputs<20> {
-    let mut values = [0.; 20];
-    values[..8].copy_from_slice(
-        &[
-            m.vein_scale,
-            m.vein_contrast,
-            m.thickness,
-            0., // Gloss is applied to the filtered roughness variation at draw time.
-            m.blade_grain_scale,
-            m.blade_grain_strength,
-            m.margin_width,
-            m.blade_mottle_scale,
-        ]
-        .map(|x| x as f32),
-    );
-    values[8..12].copy_from_slice(&anatomy.span);
-    values[12..].copy_from_slice(&anatomy.outline);
+    let packed = LeafBakeInputs::from_material_and_anatomy(m, anatomy);
     super::Inputs {
-        values,
-        geometry: anatomy.geometry,
+        values: packed.values,
+        geometry: packed.geometry,
     }
 }
 
@@ -96,7 +31,8 @@ mod tests {
     // Read real quantized atlas slices at fixed coordinates. Each row returns
     // shape, surface, then on-axis and off-axis transmission under white light.
     fn probe(gpu: &Gpu, pair: &Pair) -> Vec<[f32; 12]> {
-        let source = include_str!("../shaders/transmission.wgsl").to_owned()
+        let source = telperion_materials::wgsl::MATERIAL_MATH.to_owned()
+            + "\n"
             + include_str!("../shaders/canopy.wgsl")
             + r#"
 @group(0) @binding(0) var a: texture_2d_array<f32>;
@@ -286,6 +222,41 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         assert_eq!(islands(sweep(0, 8)), 7);
         assert_eq!(islands(sweep(1, 9)), 5);
         assert!(sweep(2, 8).into_iter().all(|inside| inside));
+
+        // Verify CPU 1024^2 leaf synthesis matches GPU leaf atlas across oak, maple, spruce.
+        for (layer, id) in ["japanese-maple", "oregon-white-oak", "norway-spruce"]
+            .iter()
+            .enumerate()
+        {
+            let f = Preset::from_id(id).unwrap().parameters();
+            let e = executor::element(f.element).unwrap();
+            let cpu_in =
+                telperion_materials::LeafBakeInputs::from_material_and_element(&f.material, &e)
+                    .unwrap();
+            let cpu = telperion_materials::cpu::bake_leaf_maps(&cpu_in, 1024, true);
+            let cpu_a0 = cpu.mip_a(0).unwrap();
+            let cpu_b0 = cpu.mip_b(0).unwrap();
+            let base = (11 * layer) * 32;
+            let mut sum = 0.0f32;
+            for i in 0..32usize {
+                let row = &rows[base + i];
+                let x = 394usize;
+                let y = 512 + 16 * i;
+                let off = (y * 1024 + x) * 4;
+                for c in 0..4 {
+                    let ga = (row[c] * 255.0).round();
+                    let gb = (row[4 + c] * 255.0).round();
+                    sum += (ga - f32::from(cpu_a0[off + c])).abs();
+                    sum += (gb - f32::from(cpu_b0[off + c])).abs();
+                }
+            }
+            let mad = sum / (32.0 * 8.0);
+            eprintln!("CPU vs GPU leaf atlas ({id}) mip0 MAD: {mad:.4}/255");
+            assert!(
+                mad < 1.5,
+                "CPU vs GPU leaf atlas ({id}) diverged: {mad:.3}/255"
+            );
+        }
     }
 
     fn isolated_leaf(family: &Family) -> (TreeMesh, Camera) {

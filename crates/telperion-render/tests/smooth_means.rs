@@ -33,9 +33,13 @@ fn read(id: u32, footprint: vec2<f32>) -> vec4<f32> {
 "#;
 
 fn sample(share: f32) -> Option<(Vec<[f32; 4]>, [f32; 4])> {
-    let source = include_str!("../src/shaders/common.wgsl").replace(
-        "@group(0) @binding(0) var<uniform> u: Uniforms;",
-        "var<private> u: Uniforms;",
+    let source = format!(
+        "{}\n{}",
+        telperion_materials::wgsl::MATERIAL_MATH,
+        include_str!("../src/shaders/common.wgsl").replace(
+            "@group(0) @binding(0) var<uniform> u: Uniforms;",
+            "var<private> u: Uniforms;",
+        )
     ) + include_str!("../src/shaders/bark.wgsl")
         + include_str!("../src/shaders/plates.wgsl")
         + include_str!("../src/shaders/smooth.wgsl")

@@ -193,7 +193,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/nextest
         with:
-          packages: telperion-wasm telperion-export telperion-studio-export telperion-ffi
+          packages: telperion-materials telperion-wasm telperion-export telperion-studio-export telperion-ffi
 
   ffi:
     name: native FFI & C++ harness
@@ -205,8 +205,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
-      - name: Build and test telperion-ffi + C++17 smoke harness
+      - name: Build and test telperion-materials + telperion-ffi + C++17 smoke harness
         run: |
+          cargo test --profile ci -p telperion-materials --all-features
           cargo build --profile ci -p telperion-ffi
           cargo test --profile ci -p telperion-ffi
           g++ -std=c++17 -Wall -Wextra -Werror -Icrates/telperion-ffi/include \

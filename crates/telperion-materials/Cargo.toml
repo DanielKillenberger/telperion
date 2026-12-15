@@ -1,0 +1,28 @@
+[package]
+name = "telperion-materials"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Engine-neutral Path B mathematical procedural material synthesis and canonical close-up PBR shader math for WebGPU and Unreal Engine 5."
+
+[features]
+default = []
+# Parallel deterministic CPU map synthesis (4-pass fracture bark + 1024^2 SDF leaf).
+# Kept off for Wasm / WebGPU-only consumers (`telperion-render`) so Wasm bundle size stays zero-bloat.
+cpu = ["dep:rayon"]
+# Build/tool-time WGSL -> HLSL transpilation via naga for Unreal Engine 5 `.ush` generation.
+hlsl = ["dep:naga"]
+
+[dependencies]
+telperion-core = { path = "../telperion-core", default-features = false }
+rayon = { version = "1", optional = true }
+naga = { version = "30", features = ["wgsl-in", "hlsl-out"], optional = true }
+
+[dev-dependencies]
+telperion-core = { path = "../telperion-core", features = ["geometry"] }
+rayon = "1"
+naga = { version = "30", features = ["wgsl-in", "hlsl-out"] }
+
+[[example]]
+name = "emit_ue_ush"
+required-features = ["hlsl"]

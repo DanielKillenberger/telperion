@@ -108,14 +108,14 @@ fn parallax_scale(radius: f32, furrow: f32) -> f32 {
 // - When both are active, both must hold (`r_age * h_age`).
 // - When `mature_radius.z == 0`, this reduces bit-for-bit to radius-only aging.
 fn bark_age(radius: f32, height: f32) -> f32 {
-    let t = clamp((radius - u.mature_radius.x) / max(u.mature_radius.y, 1e-6), 0.0, 1.0);
-    let r_age = t * t * (3.0 - 2.0 * t);
-    if (u.mature_radius.z > 0.0) {
-        let h = clamp((max(height, 0.0) - u.mature_radius.z) / max(u.mature_radius.w, 1e-6), 0.0, 1.0);
-        let h_age = 1.0 - h * h * (3.0 - 2.0 * h);
-        return select(h_age, r_age * h_age, u.mature_radius.x > 0.0);
-    }
-    return select(0.0, r_age, u.mature_radius.x > 0.0);
+    return bark_age_eval(
+        radius,
+        height,
+        u.mature_radius.x,
+        u.mature_radius.y,
+        u.mature_radius.z,
+        u.mature_radius.w,
+    );
 }
 
 // The furrow strength for a bark age: the row's own, giving way to old bark's.
@@ -262,11 +262,12 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         + (u.crest.rgb * u.crest.w + weathered * u.weathering.w) * crest
         + u.orientation.rgb * u.orientation.w * orientation;
     let own = u.bark_structure.x * (2.0 * identity.x - 1.0);
-    // Modulate secondary plate identity gently onto resolved ridges so separate
-    // 3D Voronoi cells never stamp hard flat stickers across atlas fissures.
+    // Keep secondary plate identity subtle up close so directional stress-field
+    // ridges and cross-broken plates lead cleanly without polygonal sticker smudges.
     let ridge_mask = smoothstep(-0.18, 0.14, sample.height);
+    let near_plate = smoothstep(0.015, 0.003, max(footprint.x, footprint.y));
     let plate = vec3f(1.0 + 0.10 * scale * identity.z)
-        + own * mix(0.28, 0.62, ridge_mask) * vec3f(0.32, 0.27, 0.19);
+        + own * mix(0.28, 0.62, ridge_mask) * mix(1.0, 0.45, near_plate) * vec3f(0.32, 0.27, 0.19);
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
     let weather = bark_weathering(
         above, radius, base_normal, mottle, recess, sample.cavity,
@@ -297,7 +298,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let shadow = min(map_shadow, ss.y);
     let sun = u.sun.rgb * cosine * shadow * (1.0 - u.bark_structure.y * occlusion);
     let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
-        u.bark_detail.w, age, cover, damp);
+        furrow, age, cover, damp);
     let ridge_mature = bark_relief(radius, u.bark_detail.x)
         * smoothstep(0.015, 0.032, u.bark_detail.x)
         * (1.0 - smoothstep(0.08, 0.35, skin));
@@ -307,16 +308,16 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let to_eye = normalize(u.eye.xyz - in.world);
     var crown_occ = 0.0;
     if (u.crown_shade.w > 0.5) {
-        crown_occ = clamp(u.bark_colour_detail.w * 1.55 * clamp(1.0 - in.radius_height_sky.z, 0.0, 1.0), 0.0, 0.86);
+        crown_occ = 1.0 - volumetric_sky_occlusion(in.radius_height_sky.z, u.bark_colour_detail.w, 1.72, 0.10);
     } else {
         crown_occ = u.bark_colour_detail.w * depth_in_crown(in.world);
     }
     let direct = sun * hit.shade * finish.direct;
     let amb = wood_ambient_ibl(n, crown_occ, u.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n));
     let reflected = ibl_specular(reflect(-to_eye, n), finish.rough);
-    let smooth_f = 1.0 - finish.rough;
-    let spec_share = sheen(n, to_eye, finish.specular) * (smooth_f * smooth_f) * sample.cavity;
-    let indirect = (mix(finish.pigment * amb, reflected * (1.0 - crown_occ), spec_share) + finish.velvet * amb) * ss.x;
+    let ibl_w = bark_ibl_ggx_weights(dot(n, to_eye), finish.rough, finish.specular);
+    let spec_vis = sample.cavity * (1.0 - crown_occ);
+    let indirect = (finish.pigment * amb * ibl_w.x + reflected * (ibl_w.y * spec_vis) + finish.velvet * amb) * ss.x;
     return vec4f(tone((direct + indirect + finish.pigment * bloom_light(in.world,n)) * visibility + veil(in.world)), 1.0);
 }
 

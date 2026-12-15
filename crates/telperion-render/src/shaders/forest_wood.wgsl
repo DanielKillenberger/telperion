@@ -224,14 +224,14 @@ fn vertex(
     if (!is_clay() && radius > 0.0) {
         let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
         let above_v = max(position.y, 0.0);
-        let age_t = clamp((radius - mat.bark_mature.w) / max(mat.bark_detail.x, 1e-6), 0.0, 1.0);
-        let r_age = age_t * age_t * (3.0 - 2.0 * age_t);
-        var age_v = select(0.0, r_age, mat.bark_mature.w > 0.0);
-        if (mat.bark_height.x > 0.0) {
-            let h_t = clamp((above_v - mat.bark_height.x) / max(mat.bark_height.y, 1e-6), 0.0, 1.0);
-            let h_age = 1.0 - h_t * h_t * (3.0 - 2.0 * h_t);
-            age_v = select(h_age, r_age * h_age, mat.bark_mature.w > 0.0);
-        }
+        let age_v = bark_age_eval(
+            radius,
+            above_v,
+            mat.bark_mature.w,
+            mat.bark_detail.x,
+            mat.bark_height.x,
+            mat.bark_height.y,
+        );
         let furrow_v = mix(mat.bark_detail.w, mat.bark_profile.z, age_v);
         // Keep a felled tree's positive-radius bark rim strictly coincident with
         // its negative-radius cut-face ring by fading displacement to 0 at the cut plane.
@@ -266,7 +266,7 @@ fn vertex(
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
     var wood_depth = 0.0;
     if ((u32(tree.crown_min_valid.w + 0.5) & 2u) != 0u) {
-        wood_depth = (1.0 - wood_sky) * 1.55;
+        wood_depth = (1.0 - wood_sky) * 1.72;
     } else {
         wood_depth = forest_crown_depth(position, tree);
     }
@@ -330,22 +330,14 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         mottle += mat.bark_extra.z * (2.0 * noise - 1.0);
     }
 
-    let age_t = clamp(
-        (radius - mat.bark_mature.w) / max(mat.bark_detail.x, 1e-6),
-        0.0,
-        1.0,
+    let age = bark_age_eval(
+        radius,
+        above,
+        mat.bark_mature.w,
+        mat.bark_detail.x,
+        mat.bark_height.x,
+        mat.bark_height.y,
     );
-    let r_age = age_t * age_t * (3.0 - 2.0 * age_t);
-    var age = select(0.0, r_age, mat.bark_mature.w > 0.0);
-    if (mat.bark_height.x > 0.0) {
-        let h_t = clamp(
-            (above - mat.bark_height.x) / max(mat.bark_height.y, 1e-6),
-            0.0,
-            1.0,
-        );
-        let h_age = 1.0 - h_t * h_t * (3.0 - 2.0 * h_t);
-        age = select(h_age, r_age * h_age, mat.bark_mature.w > 0.0);
-    }
     let old = select(
         mat.bark.rgb,
         mix(mat.bark.rgb, mat.bark_mature.rgb, age),
@@ -420,7 +412,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let to_eye = normalize(u.eye.xyz - in.world);
     // Slopes too fine for a normal broaden the reflected lobe instead.
     let rough = bark_roughness(sample, mat.bark.w, mat.bark_profile.w,
-        mat.bark_detail.w, age, patch_cover, damp);
+        furrow, age, patch_cover, damp);
     let ridge_mature = bark_relief(radius, mat.bark_profile.x)
         * smoothstep(0.015, 0.032, mat.bark_profile.x)
         * smoothstep(0.02, 0.12, furrow);
@@ -428,9 +420,9 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         rough, mat.bark_extra.x, shadow, patch_cover,
         ridge_mature, hit.uv, bark_blend(circle), abs(frame.ux) + abs(frame.uy));
     let reflected = ibl_specular(reflect(-to_eye, n_lit), finish.rough);
-    let smooth_f = 1.0 - finish.rough;
-    let share = sheen(n_lit, to_eye, finish.specular) * (smooth_f * smooth_f) * cavity;
-    let indirect = (mix(finish.pigment * amb, reflected * (1.0 - crown_occ), share) + finish.velvet * amb) * ss.x;
+    let ibl_w = bark_ibl_ggx_weights(dot(n_lit, to_eye), finish.rough, finish.specular);
+    let spec_vis = cavity * (1.0 - crown_occ);
+    let indirect = (finish.pigment * amb * ibl_w.x + reflected * (ibl_w.y * spec_vis) + finish.velvet * amb) * ss.x;
     let direct = sun * hit.shade * finish.direct;
     let radiance = max((indirect + direct) * (contact * cavity), vec3<f32>(0.0));
     return vec4<f32>(tone(forest_haze(in.world, mix(mean, radiance, resolved))), 1.0);

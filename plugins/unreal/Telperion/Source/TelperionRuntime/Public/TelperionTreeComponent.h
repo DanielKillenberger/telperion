@@ -286,6 +286,20 @@ private:
     FLinearColor CachedFlowerColor = FLinearColor(0.95f, 0.80f, 0.85f, 1.0f);
     TelperionProceduralPbrInfo CachedPbrInfo{};
     bool bHasCachedPbrInfo = false;
+    TelperionUnifiedMaterialParams CachedUnifiedMaterial{};
+    bool bHasCachedUnifiedMaterial = false;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> CachedBarkAtlasA = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> CachedBarkAtlasB = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> CachedLeafAtlasA = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> CachedLeafAtlasB = nullptr;
 
     // Native RAII FFI handles.
     FTelperionSession Session;
@@ -343,6 +357,7 @@ private:
     TArray<FVector> DeformedWoodNormals;
     TArray<FVector2D> WoodUV0;
     TArray<FVector2D> WoodUV1;
+    TArray<FVector2D> WoodUV2;
     TArray<FLinearColor> WoodColors;
     TArray<FProcMeshTangent> WoodTangents;
     TArray<int32> WoodIndices;

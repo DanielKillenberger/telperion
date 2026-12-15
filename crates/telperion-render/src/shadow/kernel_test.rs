@@ -5,9 +5,13 @@ use crate::pass::{attachment, pass, pipeline, Depth, Surface, Target};
 
 #[test]
 fn kernel_averages_comparisons_and_offsets_the_receiver() {
-    let source = include_str!("../shaders/common.wgsl").replace(
-        "@group(0) @binding(0) var<uniform> u: Uniforms;",
-        "var<private> u: Uniforms;",
+    let source = format!(
+        "{}\n{}",
+        telperion_materials::wgsl::MATERIAL_MATH,
+        include_str!("../shaders/common.wgsl").replace(
+            "@group(0) @binding(0) var<uniform> u: Uniforms;",
+            "var<private> u: Uniforms;",
+        )
     );
     let stages = r#"
 @vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
@@ -173,9 +177,13 @@ fn kernel_averages_comparisons_and_offsets_the_receiver() {
 
 #[test]
 fn pcss_penumbra_tightens_for_closer_blockers() {
-    let source = include_str!("../shaders/common.wgsl").replace(
-        "@group(0) @binding(0) var<uniform> u: Uniforms;",
-        "var<private> u: Uniforms;",
+    let source = format!(
+        "{}\n{}",
+        telperion_materials::wgsl::MATERIAL_MATH,
+        include_str!("../shaders/common.wgsl").replace(
+            "@group(0) @binding(0) var<uniform> u: Uniforms;",
+            "var<private> u: Uniforms;",
+        )
     );
     let stages = r#"
 @vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {

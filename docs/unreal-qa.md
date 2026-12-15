@@ -23,19 +23,19 @@ What this does:
 1. Builds release `libtelperion_ffi.so` (`cargo build --release -p telperion-ffi`; pass `--skip-cargo` if already current).
 2. Stages `plugins/unreal/Telperion/` and the `TelperionVisualQA` commandlet (`scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp`) into `/tmp/telperion-ue-qa-project/`.
 3. Compiles `TelperionVisualQAEditor Linux Development` against UE 5.9.
-4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan under `flock /tmp/telperion-gpu.lock`, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check).
-5. Captures 5 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
+4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan under `flock /tmp/telperion-gpu.lock`, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check and an Age-20 `japanese-maple` pass verifying crisp 1024² SDF `BLEND_Masked` 7-ray palmate leaves, smooth maple bark, and shadows).
+5. Captures 12 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
 6. Runs the pure-stdlib Python verifier `scripts/check-ue-visual-qa.py`, exiting non-zero if any gate fails.
 
 ### Re-cook Packaged Path B Default Material Assets
 
-Whenever `TelperionDefaultMaterials.cpp` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
+Whenever `TelperionDefaultMaterials.cpp` or `Shaders/Private/TelperionMaterialMath.ush` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
 
 ```bash
 scripts/ue-visual-qa.sh --recook-defaults
 ```
 
-This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, and `T_TelperionIdentityLimbPose` on UE 5.9, fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
+This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, and `T_TelperionIdentityLimbPose` on UE 5.9 (zero static bitmap textures), fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
 
 ### Re-run Pixel Verifier Standalone
 
@@ -45,31 +45,44 @@ python3 scripts/check-ue-visual-qa.py /tmp/telperion-gallery/ue-visual-qa
 
 ## 3. Deterministic Camera Poses
 
-All 5 shots are rendered at `1280x720` with locked exposure (`AEM_Histogram`, `AutoExposureMinBrightness == AutoExposureMaxBrightness == 1.0`, `AutoExposureBias = 0.55`, `ExtendDefaultLuminanceRange = False`) so A/B shadow comparisons are unaffected by auto-exposure adaptation:
+All 12 shots are rendered at `1280x720` into a 16-bit float render target (`RTF_RGBA16f`, `SCS_FinalToneCurveHDR`, exact sRGB conversion on readback — zero 8-bit linear shadow quantization) with calibrated 30°-elevation `DirectionalLight` (explicitly resetting `SetActorRotation` + `SetWorldRotation` after `FinishSpawning` to avoid UE 5.9's `-46°` `ADirectionalLight` root-pitch composition bug, verified via `sun_pitch_deg` / `sun_yaw_deg` in `metrics.json`), locked manual exposure (`AEM_Manual`, `AutoExposureApplyPhysicalCameraExposure = false`, `AutoExposureBias = 0.65`, `FilmToe = 0.46`, `VignetteIntensity = 0.0`, flat `LocalExposure` scales `= 1.0`), neutral matte daylight ground (`~0.18` linear matching WebGPU Studio), and post-shader-compilation synchronous `SkyLight` capture after warm-up renders so A/B shadow comparisons and Oak vs. Maple frames have identical daylight balance:
 
 | File | Framing & Purpose |
 |---|---|
-| `01_full_tree_and_shadow.png` | 3/4 establishing view from the sunlit side showing full tree silhouette, trunk, crown, and cast ground shadow. |
-| `02_ground_shadow_with_leaves.png` | Elevated overhead/angled view aimed at the sunlit ground shadow center beneath the canopy with leaves visible and casting shadows. |
-| `02b_ground_shadow_trunk_only.png` | **Exact same camera, light, locked exposure, frozen pose, and visible leaves** as `02`, toggling **only** `LeafInstances` shadow casting (`SetCastShadow(false)` / `bCastDynamicShadow = false`), strictly isolating the cast leaf shadow delta on the sunlit ground. |
-| `03_bark_macro_closeup.png` | Tight macro close-up of the sunlit lower trunk and root flare under 30° raking sunlight, verifying 3D procedural bark fissures, normal relief, and micro-roughness. |
-| `04_canopy_leaf_closeup.png` | Close-up of an outer sunlit/side-lit foliage cluster and twigs, verifying outward normals, venation, per-instance color variation, backlit subsurface warmth, and twig attachment. |
+| `01_full_tree_and_shadow.png` | 3/4 establishing view of Oregon White Oak showing full tree silhouette, trunk, crown, and cast ground shadow. |
+| `02_ground_shadow_with_leaves.png` | Elevated view aimed at the sunlit oak ground shadow beneath the canopy with leaves casting shadows. |
+| `02b_ground_shadow_trunk_only.png` | Exact same camera, light, locked exposure, frozen pose, and visible leaves as `02`, toggling **only** `LeafInstances` shadow casting (`SetCastShadow(false)` / `bCastDynamicShadow = false`), strictly isolating the cast leaf shadow delta. |
+| `03_bark_macro_closeup.png` | Tight macro close-up of the sunlit lower oak trunk and root flare under 30° raking sunlight, verifying 4-pass fracture bark plates, POM, directional horizon self-shadowing, close-up micro-fibre, lichen rosettes, and girth-gated 3D trunk silhouette displacement. |
+| `03b_bark_rotated_sun.png` | Exact same camera as `03` with the sun azimuth rotated by +95° (at constant `-30°` pitch) to verify directional sunlight/normal lighting response (combined direct N·L + POM horizon response, not isolated POM-only proof). |
+| `04_canopy_leaf_closeup.png` | Close-up of an outer sunlit/side-lit oak foliage cluster and twigs, verifying 1024² SDF `BLEND_Masked` lobed silhouettes, bullation/venation normals, per-instance color variation, physical dielectric cuticle reflectance (`leaf_sheen` bounded non-metallic), unboosted canonical `leaf_transmittance_albedo` backlit SSS, and twig attachment. |
+| `05_maple_full_tree.png` | 3/4 establishing view of Age-20 Japanese Maple showing crimson crown silhouette, smooth fine grey-brown bark, and ground shadow. |
+| `06_maple_leaf_closeup.png` | Close-up of sunlit outer Japanese Maple 7-ray serrated palmate leaves verifying crisp `BLEND_Masked` SDF cutouts, palmate venation, cuticle sheen, and unboosted backlit SSS. |
+| `06b_maple_leaf_grazing.png` | Grazing-angle close-up of the same outer Japanese Maple leaf cluster to permanently regression-test against double-Fresnel blue-cyan / purple metallic foil at shallow viewing angles. |
+| `07_maple_ground_shadow_with_leaves.png` | Elevated view of the Japanese Maple cast canopy shadow with masked palmate leaves casting shadows. |
+| `07b_maple_ground_shadow_trunk_only.png` | Exact A/B counterpart to `07` toggling only `LeafInstances` shadow casting to prove masked palmate leaves cast real VSM shadows. |
+| `08_maple_bark_closeup.png` | Tight macro close-up of the sunlit Age-20 Japanese Maple lower trunk verifying smooth grey-brown periderm bark with fine micro-fibre and zero oak-style coarse ridges. |
 
 ## 4. Quantitative Pass / Fail Gates (`scripts/check-ue-visual-qa.py`)
 
 | Gate | Threshold | Catches |
 |---|---|---|
 | **Material Slot & Shadow Flags** | `leaf_section_material_index == 0`, `cherry_leaf_section_material_index == 0`, `cherry_flower_section_material_index == 0` (`flowers > 0`), `wood_material_bound == true`, `leaf_material_bound == true`, `leaf_cast_shadow == true`, `leaf_evaluate_wpo == true` | Unbound `Section.MaterialIndex = -1` causing Virtual Shadow Maps to drop leaf/flower shadows. |
+| **Sun Light Calibration** | `sun_pitch_deg == -30.0 ± 1.0`, `sun_yaw_deg == 140.0 ± 1.0` logged from actual `UDirectionalLightComponent::GetComponentRotation()` | UE 5.9 `ADirectionalLight` `-46°` root-pitch composition bug turning 30° raking daylight into ~76° overhead sun on shots `01–03`. |
 | **Leaf Shadow A/B Proof** | Comparing `02` vs `02b` on sunlit neutral ground pixels (excluding green foreground foliage): `>= 5%` of ground pixels darken by `>= 15%` relative luminance (`>= 0.04` absolute), and mean luminance drop across newly shadowed ground pixels is `>= 20%` | Missing/invisible leaf shadows even when trunk shadow is present. |
-| **Bark Texture & Relief** | On interior trunk bark mask of `03`: coverage `>= 15%`, normalized luminance std `>= 0.14`, normalized Sobel gradient energy `>= 0.14`, `p90 - p10 >= 0.06` | Flat, smooth, untextured bark or missing normal mapping. |
+| **Bark Texture & Relief** | On strict central interior trunk bark mask of `03`: coverage `>= 15%`, normalized luminance std `>= 0.14`, normalized Sobel gradient energy `>= 0.10` (calibrated to WebGPU Studio's `0.127` at daylight `mean_luma ~ 0.44`), `p90 - p10 >= 0.06` | Flat, smooth, untextured bark or missing normal mapping. |
+| **Bark Parity & Shadow Floor** | On strict central trunk masks of `03`, `03b`, `08`, and lower Oak trunk of `01`: `03` median `>= 0.25`, `< 0.10 <= 20%`, `< 0.03 <= 8%`, `p10 >= 0.04`; `03b` median `>= 0.20`; `01` trunk median `>= 0.20`, `< 0.10 <= 35%`; `08` median in `[0.38, 0.62]`, `< 0.03 <= 8%` | Triple-darkened crevices, overhead self-shadowing, charred black Oak trunk, or obsidian-crushed shadows. |
+| **Shadow Floor & Neutral Daylight Cast** | On newly shadowed neutral ground pixels of `02`/`02b` (Oak) and `07`/`07b` (Maple): `mean_shadow_luma >= 0.14`, `p10_shadow_luma >= 0.06`, `mean_blue_excess <= 0.085`, `mean_B / mean_R <= 1.55` | Uninitialized near-black SkyLight (pitch-black / deep-navy ink shadows) or uncalibrated electric-blue ground shadows. |
+| **Foliage Daylight Parity & No Metallic Wash** | Reference-calibrated lower AND upper bounds: Oak `01` (`median` in `[0.32, 0.52]`, channel spread `<= 72`, green `> 175 <= 2.5%`), Oak `04` (`median` in `[0.32, 0.50]`, spread `<= 65`, green `> 175 <= 2.0%`), Maple `05` (`median` in `[0.20, 0.42]`, spread `<= 85`, orange-red clip `<= 2.0%`), Maple `06` (`median` in `[0.22, 0.42]`, `< 0.10 <= 15%`, orange-red clip `<= 2.0%`). On foreground foliage pixels of `04`, `06`, and grazing `06b` (sky/ground exclusion guarded by `±2px` local smoothness `<= 6` so metallic glare on textured leaves cannot hide): blue-cyan foil `<= 1.5%`, Maple purple foil `<= 2.0%` | Both under-lit dark-burgundy/shadowed foliage AND over-boosted fluorescent-lime Oak / orange-clipped Maple SSS, plus double-Fresnel sheen or glossy `0.24` lacquer turning grazing leaves into metallic foil. |
+| **Bark Directional Response** | Comparing `03` vs `03b` (+95° sun yaw at constant `-30°` pitch) strictly on the eroded central trunk intersection (zero background leakage): `trunk_px >= 50,000`, `mean_abs_luma_diff >= 0.04` | Static/unlit bark ignoring directional sunlight/normal changes across azimuth rotation. |
 | **Canopy Outward Shading** | On living leaf pixels of `04`: coverage `>= 12%`, `mean_luma >= 0.08`, `p90 - p10 >= 0.10` | Inverted winding / dark inside-out leaves or flat unshaded foliage. |
-| **Frame Health & Zero Artifacts** | All 5 PNGs `>= 1280x720`, `mean_luma >= 0.04`, `p95_luma >= 0.15`, `0` magenta shader-error pixels (`R>200, G<40, B>200`) | Black frames, broken cameras, failed material compilation. |
+| **Japanese Maple SDF, Bark & Shadows** | On Age-20 Maple (`06`, `07`/`07b`, `08`): leaf coverage `>= 8%`, background gaps `>= 8%`, `p90 - p10 >= 0.08`, shadow ground darkening `>= 3%` (`drop >= 18%`), maple bark coverage `>= 12%` (`std_norm >= 0.08`, `grad_norm >= 0.05`), and `maple_gpu_fps >= 60.0` | Broken 1024² SDF palmate masking, missing masked leaf shadows, or flat maple bark. |
+| **Frame Health & Zero Artifacts** | All 12 PNGs `>= 1280x720`, `mean_luma >= 0.04`, `p95_luma >= 0.15`, `0` magenta shader-error pixels (`R>200, G<40, B>200`) | Black frames, broken cameras, failed material compilation. |
 | **Age-40 Vulkan Performance** | `preset_id == "oregon-white-oak"`, `age_years >= 40`, `bench_frames >= 120`, `bench_sim_elapsed_s >= 1.9` (`GFrameCounter`/`GFrameNumber` advanced each tick), `bench_gpu_synced == true` (`RHICmdList.SubmitAndBlockUntilGPUIdle()` at both boundaries), `gpu_fps >= 60.0` at `1280x720` | CPU per-frame vertex/instance upload regressions, skipped ticks, unsynchronized GPU queues, wrong benchmark workload, or heavy shader collapse. |
 
 ## 5. Mandatory Visual Inspection Rule
 
-Passing `scripts/check-ue-visual-qa.py` is **necessary but never sufficient**. Every agent or contributor modifying UE rendering MUST open and inspect **all 5 PNGs** in `/tmp/telperion-gallery/ue-visual-qa/` (using `read_file` for agents) to confirm with their own eyes:
-- Dappled, realistic leaf shadows extending well beyond the trunk shadow (`01`, `02` vs `02b`).
-- Unmistakable, crisp 3D fissured procedural bark relief and roughness variation (`03`).
-- Natural leaf venation, per-leaf color variation, backlit subsurface scattering, and solid branch attachment (`04`).
+Passing `scripts/check-ue-visual-qa.py` is **necessary but never sufficient**. Every agent or contributor modifying UE rendering MUST open and inspect **all 12 PNGs** in `/tmp/telperion-gallery/ue-visual-qa/` (using `read_file` for agents) to confirm with their own eyes:
+- Dappled, realistic leaf shadows extending well beyond the trunk shadow (`01`, `02` vs `02b`, `05`, `07` vs `07b`).
+- Unmistakable, crisp 3D fissured procedural oak bark relief, directional light/horizon response, and smooth grey-brown maple bark (`03`, `03b`, `08`).
+- Natural leaf venation, crisp 1024² SDF lobed & 7-ray palmate cutouts, per-leaf color variation, dual-lobe cuticle sheen, backlit subsurface scattering, and solid branch attachment (`04`, `06`).
 - Zero visual defects (inverted faces, washed-out lighting, UV seams, or floating geometry).

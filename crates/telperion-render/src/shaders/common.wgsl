@@ -446,72 +446,9 @@ fn tone(colour: vec3<f32>) -> vec3<f32> {
     return colour;
 }
 
-/// Two unrelated values in 0..1 from one identity, by integer hash. The
-/// identity is the leaf's placement index, which every level of the ladder
-/// hands the shader alike, so a leaf keeps its own colour when its level
-/// changes and the crown does not shimmer as the camera moves.
-fn vary(id: u32) -> vec2<f32> {
-    var h = id * 747796405u + 2891336453u;
-    h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u;
-    h = h ^ (h >> 22u);
-    let second = (h ^ 61u) * 2654435761u;
-    return vec2<f32>(f32(h >> 8u), f32(second >> 8u)) / 16777216.0;
-}
-
-/// A colour turned about the grey axis by a fraction of the colour circle:
-/// Rodrigues' rotation, which needs no trip through HSV and leaves a grey
-/// exactly where it was. Negative channels are clamped away by the caller.
-fn hue_shift(colour: vec3<f32>, turns: f32) -> vec3<f32> {
-    let axis = vec3<f32>(0.5773503);
-    let angle = turns * 6.2831855;
-    return colour * cos(angle)
-        + cross(axis, colour) * sin(angle)
-        + axis * dot(axis, colour) * (1.0 - cos(angle));
-}
-
-// Filtered value noise shared by wood relief and leaf/wood colour.
-fn bark_hash(p: vec2<f32>) -> f32 {
-    var q = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
-}
-
-fn bark_noise(t: f32) -> f32 {
-    let cell = floor(t);
-    let f = fract(t);
-    return mix(bark_hash(vec2(cell, 7.0)), bark_hash(vec2(cell + 1.0, 7.0)),
-        f * f * (3.0 - 2.0 * f));
-}
-
-// Independent axial/circumferential noise avoids diagonal waves in the cuts.
-fn bark_noise2(p: vec2<f32>) -> f32 {
-    let c = floor(p);
-    let f = fract(p);
-    let w = f * f * (3.0 - 2.0 * f);
-    return mix(mix(bark_hash(c), bark_hash(c + vec2(1.0, 0.0)), w.x),
-        mix(bark_hash(c + vec2(0.0, 1.0)), bark_hash(c + vec2(1.0)), w.x), w.y);
-}
-
-// A whole wavelength starts fading only below two pixels, reaching its mean
-// at one. Profiles are averaged independently of this final band rejection.
-fn bark_pass(footprint: f32) -> f32 {
-    return 1.0 - smoothstep(0.5, 1.0, footprint);
-}
-
-fn bark_noise_filtered(t: f32, footprint: f32) -> f32 {
-    // Alternating lattice values have a two-cell wavelength. Filtering the
-    // final warped field averages the profile; fading the warp itself before
-    // that wavelength is unresolved would move the coarse outlines.
-    return 0.5 + (bark_noise(t) - 0.5) * bark_pass(footprint * 0.5);
-}
-
-fn bark_noise2_filtered(p: vec2<f32>, footprint: vec2<f32>) -> f32 {
-    let retained = bark_pass(max(footprint.x, footprint.y) * 0.5);
-    // A fully rejected band returns its exact mean; avoid four hashes
-    // when the filtered value is already known.
-    if (retained <= 0.0) { return 0.5; }
-    return 0.5 + (bark_noise2(p) - 0.5) * retained;
-}
+// Canonical `vary`, `hue_shift`, `bark_hash`, `bark_noise`, `bark_noise2`,
+// `bark_pass`, `bark_noise_filtered`, and `bark_noise2_filtered` are prepended
+// from `telperion-materials` (`material_math.wgsl`).
 
 // The lattice basis one value of the noise above is weighted by: a
 // smoothstep rising over the cell before its point and falling over the

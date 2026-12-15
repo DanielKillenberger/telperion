@@ -137,3 +137,44 @@ public:
 private:
     TelperionWindSolver* Handle = nullptr;
 };
+
+class TELPERIONRUNTIME_API FTelperionBakedMaps
+{
+public:
+    FTelperionBakedMaps() = default;
+    explicit FTelperionBakedMaps(TelperionBakedMaps* InHandle) : Handle(InHandle) {}
+    ~FTelperionBakedMaps() { Reset(); }
+
+    FTelperionBakedMaps(const FTelperionBakedMaps&) = delete;
+    FTelperionBakedMaps& operator=(const FTelperionBakedMaps&) = delete;
+
+    FTelperionBakedMaps(FTelperionBakedMaps&& Other) noexcept : Handle(Other.Handle)
+    {
+        Other.Handle = nullptr;
+    }
+    FTelperionBakedMaps& operator=(FTelperionBakedMaps&& Other) noexcept
+    {
+        if (this != &Other)
+        {
+            Reset();
+            Handle = Other.Handle;
+            Other.Handle = nullptr;
+        }
+        return *this;
+    }
+
+    void Reset(TelperionBakedMaps* NewHandle = nullptr)
+    {
+        if (Handle != nullptr)
+        {
+            telperion_baked_maps_free(Handle);
+        }
+        Handle = NewHandle;
+    }
+
+    bool IsValid() const { return Handle != nullptr; }
+    TelperionBakedMaps* Get() const { return Handle; }
+
+private:
+    TelperionBakedMaps* Handle = nullptr;
+};

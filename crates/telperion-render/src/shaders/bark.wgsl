@@ -37,17 +37,12 @@ fn bark_edge(low: f32, high: f32, at: f32, footprint: f32) -> f32 {
 // so fine fracture cracks never visibly double-blur across trunk faces.
 struct BarkSample { normal: vec3f, height: f32, cavity: f32, detail: vec4f }
 
-fn bark_blend(circle: vec2f) -> f32 {
-    return smoothstep(0.36, 0.64, circle.x * circle.x);
-}
-
-fn bark_relief(radius: f32, ridge: f32) -> f32 {
-    // Thin shoots carry pigment, but no projecting ridges. Mature relief
-    // continues to deepen as the girth grows beyond the initial transition.
-    let ratio = radius / max(ridge, 0.0001);
-    return smoothstep(0.0, 0.0001, ridge) * smoothstep(1.0, 2.5, ratio)
-        * (0.67 + 0.33 * smoothstep(2.5, 20.0, ratio));
-}
+// Canonical `bark_blend`, `bark_relief`, `bark_depth`, `bark_coords`,
+// `bark_coords_collar`, `bark_micro_fibre`, `cork_filtered`, `cork`,
+// `cork_diffuse`, `bark_rosette_chart`, `bark_rosette_patina`,
+// `charlie_sheen_ndf`, `bark_roughness_eval`, `bark_displacement_offset`,
+// `bark_pom_fade`, and `bark_pom_refine` live in `telperion-materials`
+// (`material_math.wgsl`).
 
 // Integrate the two diffuse hemispheres and let the shaded side see
 // skylight from the horizon and sunlight scattered by leaves and ground.
@@ -67,39 +62,12 @@ fn wood_ambient(n: vec3f, occlusion: f32, leaf: vec3f, direct: f32) -> vec3f {
 // from its lower hemisphere, and shaded limbs receive soft canopy scatter.
 fn wood_ambient_ibl(n: vec3f, occlusion: f32, leaf: vec3f, direct: f32, ibl: vec3f) -> vec3f {
     let up = 0.5 + 0.5 * n.y;
-    let sky_vis = 1.0 - occlusion * mix(0.35, 1.0, up);
+    let sky_vis = 1.0 - occlusion * mix(0.45, 1.0, up);
     let floor_sun = u.sun.rgb * max(u.sun_direction.y, 0.0);
-    let bounce = mix(u.ground_colour.rgb, leaf, 0.35 + 0.45 * up);
-    let scatter = floor_sun * bounce * vec3f(0.24, 0.17, 0.12) * (1.0 - direct) * (1.0 - 0.35 * occlusion);
+    let bounce = mix(u.ground_colour.rgb, leaf, 0.35 + 0.48 * up);
+    let canopy_pocket = 1.0 - 0.50 * occlusion;
+    let scatter = floor_sun * bounce * vec3f(0.24, 0.17, 0.12) * (1.0 - direct) * canopy_pocket;
     return ibl * (0.72 * sky_vis) + scatter;
-}
-
-fn bark_coords(circle: vec2f, along: f32, radius: f32) -> vec4f {
-    let arc = circle * radius;
-    let drift = bark_noise2(vec2f(dot(arc, vec2f(5.1, 3.7)), along * 2.3)) - 0.5;
-    let around = arc / 0.36 + 0.114 * drift;
-    let run = along / 0.48 + 0.19 * drift;
-    return vec4f(around.x, run + 0.32 * arc.y,
-        around.y + 0.37, run - 0.32 * arc.x + 0.57);
-}
-
-// Smooth C-infinity anatomical bark-flow swirl around healed knots & branch-
-// collar whorls: gently deflects & compresses bark ridges around organic whorl
-// sites along mature stems with zero cell-boundary or derivative jumps.
-// Strictly zero on thin shoots and papery/smooth barks (`flow == 0`).
-fn bark_coords_collar(circle: vec2f, along: f32, radius: f32, flow: f32) -> vec4f {
-    var uv = bark_coords(circle, along, radius);
-    let warp = clamp(flow, 0.0, 1.0) * smoothstep(0.035, 0.12, radius);
-    if (warp > 0.001) {
-        let arc = circle * radius;
-        let phase_a = dot(arc, vec2f(3.4, -2.6)) + along * 1.9;
-        let phase_b = dot(arc, vec2f(2.1, 3.1)) - along * 1.35;
-        let site = smoothstep(0.35, 0.95, sin(phase_b) * sin(phase_a * 0.65 + 1.1));
-        let deflect = 0.075 * warp * site * cos(phase_a);
-        let compress = -0.055 * warp * site * sin(phase_b);
-        uv += vec4f(deflect, compress, -deflect, compress);
-    }
-    return uv;
 }
 
 // Take all derivatives before branching on projected radius. Both the
@@ -118,57 +86,6 @@ fn bark_frame_collar(world: vec3f, surface: vec3f, radius: f32, flow: f32) -> Ba
 
 fn bark_frame(world: vec3f, surface: vec3f, radius: f32) -> BarkFrame {
     return bark_frame_collar(world, surface, radius, 0.0);
-}
-
-// Seamless close-range procedural micro-fibre & cork-fleck detail evaluated on
-// the stem's UV charts with analytic box prefiltering. Ridged torn fibres run
-// vertically on furrowed bark and horizontally on smooth/papery bark (`papery`),
-// giving infinite crisp tactile detail even 5 cm from the trunk while keeping
-// exact zero-mean linear prefiltering before Nyquist so half-resolution box
-// reductions never shift brightness or alias.
-fn bark_micro_fibre(uv: vec2f, width: vec2f, pixel: f32, ridged: f32, papery: f32) -> vec3f {
-    let orient = ridged * (1.0 - 0.92 * papery);
-    // Octave 1: crisp torn wood fibres (~1.6 mm across x 11 mm along on furrowed bark,
-    // or delicate horizontal papery striations on birch/cherry).
-    let pitch_a = mix(vec2f(42.0, 290.0), vec2f(225.0, 38.0), orient);
-    let box_a = width * pitch_a;
-    let keep_a = bark_pass(0.85 * max(box_a.x, box_a.y));
-    var out = vec3f(0.0);
-    if (keep_a > 0.0) {
-        let f_a = cork_filtered(uv * pitch_a, box_a);
-        // Zero-mean linear fibre + crisp smooth ridge accent only well below Nyquist.
-        let fine_keep = bark_pass(1.6 * max(box_a.x, box_a.y));
-        let centered = f_a.x - 0.5;
-        let ridge_v = mix(centered, (0.19 - abs(centered)) * 1.4, 0.55 * fine_keep);
-        let grad_scale = mix(1.0, 1.35 * clamp(-centered * 6.0, -1.0, 1.0), 0.45 * fine_keep);
-        out += keep_a * vec3f(
-            ridge_v,
-            f_a.y * grad_scale * mix(0.30, 0.82, orient),
-            f_a.z * grad_scale * mix(0.72, 0.26, orient),
-        );
-    }
-    // Octave 2: crisp sub-millimetre cork grit, pores, and pigment flecking for 5-40 cm macro views.
-    let pitch_b = mix(vec2f(175.0, 620.0), vec2f(620.0, 230.0), orient);
-    let box_b = width * pitch_b;
-    let keep_b = bark_pass(0.95 * max(box_b.x, box_b.y)) * (1.0 - smoothstep(0.00035, 0.0014, pixel));
-    if (keep_b > 0.0) {
-        let f_b = cork_filtered(uv * pitch_b + vec2f(7.3, 13.1), box_b);
-        out += keep_b * vec3f(2.15 * (f_b.x - 0.5), 1.15 * f_b.y, 0.82 * f_b.z);
-    }
-    // Octave 3: analytic pixel-frequency torn bast micro-fibres & cork pores (~0.25 mm)
-    // for infinite close-up sharpness with zero bilinear softening; clamped via fwidth/bark_pass.
-    let pitch_c = mix(vec2f(460.0, 1420.0), vec2f(1480.0, 520.0), orient);
-    let box_c = width * pitch_c;
-    let keep_c = bark_pass(0.95 * max(box_c.x, box_c.y)) * (1.0 - smoothstep(0.00018, 0.00072, pixel));
-    if (keep_c > 0.0) {
-        let f_c = cork_filtered(uv * pitch_c + vec2f(-19.4, 27.8), box_c);
-        out += keep_c * vec3f(
-            1.95 * (f_c.x - 0.5),
-            f_c.y * mix(0.55, 1.32, orient),
-            f_c.z * mix(1.20, 0.48, orient),
-        );
-    }
-    return out;
 }
 
 fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: vec3f,
@@ -289,20 +206,11 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
 
 fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
     furrow: f32, age: f32, cover: f32, damp: f32) -> f32 {
-    let recess = saturate(-1.85 * sample.height);
-    let young = base + variation * (recess * (0.5 + 0.5 * furrow)
-        - 1.4 * sample.height + 0.36 * sample.detail.z);
-    return saturate(mix(young, sample.detail.x, age) + 0.55 * variation * cover - 0.28 * damp);
+    return bark_roughness_eval(sample.height, sample.detail.x, sample.detail.z,
+        base, variation, furrow, age, cover, damp);
 }
 // End bark sample
 
-// Close-up vertex silhouette displacement along the geometric outward normal,
-// driven directly by the shared baked fracture height field (`bark_atlas_a.z`).
-// Uses an independent thin-wood girth gate (`radius > max(ridge, 0.025)`) plus
-// shared atlas plate amplitude and furrow depth so ALL attachment-bearing twigs
-// stay at exact 0.0000 mm regardless of ridge scale, papery/peeling barks (birch,
-// cherry, upper pine) stay smooth identically in Studio and Forest, and mature
-// ridged trunks & roots show organic bark-plate silhouettes.
 fn bark_vertex_displacement(
     pos: vec3<f32>,
     nrm: vec3<f32>,
@@ -318,16 +226,7 @@ fn bark_vertex_displacement(
         return pos;
     }
     let dist = length(u.eye.xyz - pos);
-    // Full organic bark-plate silhouette relief across macro (0.4 m) and close-up (1.2-1.8 m)
-    // inspection; fades smoothly to 0.0 by 2.35 m so mid/far bounds & box-reductions stay exact.
-    let near = (1.0 - smoothstep(1.65, 2.35, dist)) * smoothstep(0.08, 0.24, dist);
-    if (near <= 0.0) {
-        return pos;
-    }
-    let twig_clear = smoothstep(0.025, 0.065, radius);
-    let furrow_gate = smoothstep(0.14, 0.42, furrow);
-    let relief = bark_relief(radius, ridge) * twig_clear * furrow_gate;
-    if (relief <= 0.0) {
+    if (dist >= 2.35 || dist <= 0.08) {
         return pos;
     }
     let circle = vec2f(cos(angle), sin(angle));
@@ -335,17 +234,11 @@ fn bark_vertex_displacement(
     let blend = bark_blend(circle);
     let lod = mix(1.5, 2.6, smoothstep(0.4, 2.0, dist));
     let h = bark_ray_height(uv, blend, layer, lod);
-    // Only true fractured macro bark plates (|h| > 0.035 in the shared atlas) displace
-    // outward; smooth/papery periderm (birch/cherry, |h| <= 0.025) stays exact 0.0 in
-    // both Studio and Forest. Outer cork sits proud (disp >= 0), preventing shadow acne.
-    let plate_signal = smoothstep(0.035, 0.11, abs(h));
-    if (plate_signal <= 0.0) {
+    let disp = bark_displacement_offset(h, radius, ridge, furrow, dist);
+    if (disp <= 0.0) {
         return pos;
     }
-    let proud = max(h + 0.12 * plate_signal, 0.0) * plate_signal;
-    let girth = clamp(radius / 0.14, 0.35, 1.25);
-    let amp = relief * near * girth * (0.012 + 0.016 * furrow);
-    var moved = pos + nrm * (proud * amp);
+    var moved = pos + nrm * disp;
     if (pos.y >= 0.0 && moved.y < 0.0) {
         moved.y = 0.0;
     }
@@ -435,13 +328,6 @@ fn bark_weathering(
     return BarkWeather(bleach_tint * moss_tint * soil_tint * runoff_tint, damp, runoff);
 }
 
-// The atlas stores a unit height around 128. A mature furrow spans about
-// 0.6 of that range. Smooth periderm retains only the shallow relief.
-fn bark_depth(radius: f32, ridge: f32, furrow: f32) -> f32 {
-    return bark_relief(radius, ridge) * smoothstep(0.0, 0.02, ridge)
-        * (0.003 + 0.031 * furrow);
-}
-
 fn bark_ray_height(uv: vec4f, blend: f32, layer: i32, lod: f32) -> f32 {
     var h = 0.0;
     if (blend < 1.0) {
@@ -463,7 +349,7 @@ fn bark_intersect(uv: vec4f, ray: vec4f, blend: f32, layer: i32, lod: f32, strid
         let next = min(1.0, f32(i) * stride);
         let residual = crest - next - bark_ray_height(uv - next * ray, blend, layer, lod);
         if (residual <= 0.0) {
-            travel = mix(travel, next, gap / max(gap - residual, 1e-6));
+            travel = bark_pom_refine(gap, residual, travel, next);
             break;
         }
         gap = residual;
@@ -479,8 +365,7 @@ fn bark_horizon(hit: vec4f, light: vec4f, blend: f32, layer: i32, lod: f32,
     for (var i = 1; i <= 3; i++) {
         let reach = 0.075 * f32(i*i);
         let blocker = bark_ray_height(hit + reach * light, blend, layer, lod);
-        let excess = blocker - height - reach * cosine;
-        horizon = max(horizon, smoothstep(0.025, 0.12 + reach * 0.13, excess));
+        horizon = max(horizon, bark_horizon_step(blocker, height, reach, cosine));
     }
     return horizon;
 }
@@ -501,14 +386,11 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
     let view = normalize(eye);
     let facing = dot(view, n);
     let pixel = max(footprint.x, footprint.y);
-    let extent = min(ridge,0.035)*smoothstep(0.015,0.11,radius);
     let distance_to_eye = length(eye);
     let proximity = 1.0 - smoothstep(3.0, 8.0, distance_to_eye);
     // Suppress long streaks at the silhouette by shortening the ray,
     // while retaining the full near-field sampling density.
-    let fade = proximity
-        * bark_pass(pixel / max(0.0001,0.84*extent))
-        * smoothstep(0.32, 0.88, facing);
+    let fade = bark_pom_fade(distance_to_eye, pixel, radius, ridge, facing);
     if (depth * fade <= 0.0) { return BarkHit(surface, uv, 1.0); }
     let rx = cross(dy, n);
     let ry = cross(n, dx);
@@ -537,122 +419,7 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
         horizon = bark_horizon(hit, light, blend, layer, lod, travel, cosine);
     }
     let coord = surface - (frame.sx * step.x + frame.sy * step.y) * (offset * fade);
-    let shade = occlusion * fade * smoothstep(0.0, 0.22, cosine) * horizon;
-    return BarkHit(coord, hit, 1.0 - 0.72 * shade);
-}
-
-// Project the pixel box onto the cubic lattice basis instead of visiting
-// neighbouring cells for each strand. For basis b, the box response near
-// zero width is 1 - w² integral(b'²)/(24 integral(b²)). For smoothstep
-// this coefficient is 7/52, and for its derivative it is 5/12. A rational
-// approximation stays positive through the octave's Nyquist fade.
-fn cork_filtered(p: vec2f, width: vec2f) -> vec3f {
-    let c = floor(p);
-    let f = fract(p);
-    let a = bark_hash(c);
-    let b = bark_hash(c + vec2f(1.0, 0.0));
-    let d = bark_hash(c + vec2f(0.0, 1.0));
-    let e = bark_hash(c + vec2f(1.0));
-    let w = f*f*(3.0 - 2.0*f);
-    let slope = 6.0*f*(1.0-f);
-    let rows = mix(vec2f(a,d), vec2f(b,e), w.x);
-    let value = mix(rows.x, rows.y, w.y);
-    let grad = slope * vec2f(mix(b-a, e-d, w.y), rows.y-rows.x);
-    let square = width * width;
-    let mean = 1.0 / (1.0 + (7.0/52.0) * square);
-    let derivative = 1.0 / (1.0 + (5.0/12.0) * square);
-    return vec3f(0.5 + (value - 0.5) * mean.x * mean.y, grad * derivative * mean.yx);
-}
-
-// A continuous projection around the stem, elongated along its axis.
-// Each octave loses its contrast before the cells become subpixel.
-fn cork(uv: vec2f, cell: f32, width: vec2f) -> vec3f {
-    let scale = vec2f(0.36, 0.48) / cell;
-    let pitch = scale * vec2f(1.65, 0.23);
-    let box = width * pitch;
-    let strand = bark_pass(0.5 * max(box.x, box.y));
-    if (strand <= 0.0) { return vec3f(0.0); }
-    let fibre = cork_filtered(uv * pitch, box);
-    var detail = strand * vec3f(fibre.x - 0.5, fibre.y, 0.14*fibre.z);
-    let poreBox = width * (2.7 * scale);
-    let pore = bark_pass(0.5 * max(poreBox.x, poreBox.y));
-    if (pore > 0.0) {
-        let pit = cork_filtered(uv * (2.7 * scale), poreBox);
-        detail += pore * vec3f(0.21 - smoothstep(0.62, 0.92, pit.x), -0.55*pit.yz);
-        // At macro distances a single atlas texel covers several pixels.
-        // Bend the finest fibrils around the pits, fading before Nyquist.
-        let pitch_fine = scale * vec2f(13.0, 4.0);
-        let fine_box = width * pitch_fine;
-        let resolved = bark_pass(max(fine_box.x, fine_box.y));
-        if (resolved > 0.0) {
-            let p = uv * pitch_fine + vec2f(1.8*pit.x, fibre.x);
-            let fine = cork_filtered(p, fine_box);
-            detail += resolved * vec3f(1.8*(fine.x - 0.5), fine.y, 0.31*fine.z);
-        }
-    }
-    return detail;
-}
-
-// Oren–Nayar's projected azimuth term without angles. The tangential
-// dot divided by max(N.L,N.V) is cos(phi) sin(alpha) tan(beta).
-fn cork_diffuse(n: vec3f, eye: vec3f, light: vec3f, rough: f32) -> f32 {
-    let nl = saturate(dot(n, light));
-    let nv = saturate(dot(n, eye));
-    let tangent = max(0.0, dot(eye, light) - nl*nv);
-    let variance = 0.36 * rough * rough;
-    let a = 1.0 - 0.5 * variance / (variance + 0.33);
-    let b = 0.45 * variance / (variance + 0.09);
-    return a + b * tangent / max(0.22, max(nl,nv));
-}
-
-fn bark_rosette_chart(p_uv: vec2f, w_uv: vec2f, fleck: f32) -> f32 {
-    let cells = vec2f(11.0, 14.0);
-    let foot = max(w_uv.x * cells.x, w_uv.y * cells.y);
-    let keep = bark_pass(foot * 1.15);
-    let mean_cover = 0.038;
-    if (keep <= 0.0) { return mean_cover; }
-    let p = p_uv * cells;
-    let id = floor(p);
-    let present = smoothstep(0.72, 0.84, bark_hash(id + vec2f(89.2, 23.4)));
-    if (present <= 0.0) { return mix(mean_cover, 0.0, keep); }
-    let h1 = bark_hash(id + vec2f(17.3, 41.9));
-    let h2 = bark_hash(id + vec2f(53.1, 11.7));
-    // Bounded jitter (<= 0.08) + bounded radius (<= 0.365) stays strictly inside its cell,
-    // giving exact scalloped Voronoi rosettes in O(1) without a 3x3 neighbourhood loop.
-    let delta = p - id - 0.5 - 0.16 * (vec2f(h1, h2) - 0.5);
-    let d2 = dot(delta, delta);
-    if (d2 > 0.155) { return mix(mean_cover, 0.0, keep); }
-    let d = sqrt(d2);
-    let ang = atan2(delta.y, delta.x);
-    let phase = h1 * 6.2831853;
-    let lobes = 1.0 + 0.18 * cos(5.0 * ang + phase) + 0.12 * sin(9.0 * ang - phase)
-        + 0.10 * clamp(fleck, -0.5, 0.5);
-    let r_lim = (0.15 + 0.12 * h2) * lobes;
-    let aa = max(foot * 0.95, r_lim * 0.24);
-    let body = 1.0 - smoothstep(r_lim - aa, r_lim + 0.40 * aa, d);
-    let rim = smoothstep(r_lim * 0.55, r_lim * 0.86, d) * body;
-    let crust = body * (0.72 + 0.35 * rim + 0.22 * clamp(fleck, -0.4, 0.4));
-    return mix(mean_cover, saturate(crust) * present, keep);
-}
-
-// Crisp, chalky crustose lichen rosettes on mature convex bark ridges
-// (blended smoothly across both cylindrical charts with no hard seam).
-fn bark_rosette_patina(uv: vec4f, blend: f32, width: vec4f, fleck: f32) -> f32 {
-    var r = 0.0;
-    if (blend < 1.0) {
-        r = bark_rosette_chart(uv.xy, width.xy, fleck);
-    }
-    if (blend > 0.0) {
-        r = mix(r, bark_rosette_chart(uv.zw, width.zw, fleck), blend);
-    }
-    return r;
-}
-
-// Estevez & Kulla (2017) Charlie sheen NDF for grazing micro-fibre velvet rim.
-fn charlie_sheen_ndf(rough: f32, nh: f32) -> f32 {
-    let inv_r = 1.0 / max(rough, 0.18);
-    let sin2h = max(1.0 - nh * nh, 0.0001);
-    return (2.0 + inv_r) * pow(sin2h, 0.5 * inv_r) / 6.2831853;
+    return BarkHit(coord, hit, bark_horizon_shade(occlusion, fade, cosine, horizon));
 }
 
 struct BarkLight { pigment: vec3f, direct: vec3f, rough: f32, specular: f32, velvet: vec3f }
@@ -672,22 +439,21 @@ fn bark_light(n: vec3f, world: vec3f, colour: vec3f, sample: BarkSample,
     var total_lichen = cover;
     if (close > 0.0) {
         cavity_depth = saturate(-3.2 * sample.height) * close;
-        let crest = saturate(3.8 * sample.height) * close;
         let grey = dot(colour, vec3f(0.30, 0.60, 0.10));
 
-        // 1. Warm ochre/cinnamon inner bark exposed inside deep fresh fissures.
-        let inner_fissure = cavity_depth * smoothstep(0.92, 0.35, sample.cavity) * ridge_mature;
-        let warm_inner = vec3f(0.28, 0.115, 0.042) * clamp(grey * 3.4 + 0.24, 0.28, 1.45);
-        pigment = mix(pigment, warm_inner, 0.50 * inner_fissure);
-        pigment *= vec3f(1.0) - cavity_depth * vec3f(0.12, 0.28, 0.42);
-
-        // 2. Weathered dusty/desaturated outer cork on convex ridges & crisp dry flake edges.
-        let dusty_cork = vec3f(grey * 1.22) * vec3f(0.99, 0.98, 0.94) + vec3f(0.016, 0.016, 0.014);
-        pigment = mix(pigment, dusty_cork, clamp(0.28 * crest, 0.0, 0.42));
-        rough = mix(rough, clamp(0.88 + 0.04 * rough, 0.88, 0.92), crest);
-
-        // 3. Linear zero-mean mm-scale pigment flecking & micro-roughness breakup on structured bark.
-        pigment *= 1.0 + close * ridge_mature * clamp(0.20 * sample.detail.w, -0.18, 0.22);
+        // 1-3. Canonical warm inner-fissure cork depth, weathered dusty ridge crests,
+        // crest roughness, and mm-scale flecking (shared with UE 5.9 via material_math.wgsl).
+        let surface_mod = bark_close_surface_mod(
+            pigment,
+            sample.height,
+            sample.cavity,
+            sample.detail.w,
+            ridge_mature,
+            close,
+            rough,
+        );
+        pigment = surface_mod.rgb;
+        rough = surface_mod.w;
 
         // 4. Chalky crustose lichen rosettes on mature convex ridge crests (roughness ~0.96).
         let crest_gate = ridge_mature
@@ -713,8 +479,8 @@ fn bark_light(n: vec3f, world: vec3f, colour: vec3f, sample: BarkSample,
         rough = mix(rough, 0.96, saturate(0.80 * total_lichen));
         rough = mix(rough, 0.94, dry_crevice);
         rough = mix(rough, 0.55, 0.65 * resin_damp);
-        mirror = max(mirror, 0.032 * resin_damp);
-        mirror *= (1.0 - 0.75 * dry_crevice) * (1.0 - 0.78 * total_lichen);
+        mirror = max(mirror, 0.030 * resin_damp);
+        mirror *= (1.0 - 0.86 * dry_crevice) * (1.0 - 0.82 * total_lichen);
         diffuse = mix(1.0, cork_diffuse(n, view, light, rough), close);
     }
     var direct = pigment * diffuse;

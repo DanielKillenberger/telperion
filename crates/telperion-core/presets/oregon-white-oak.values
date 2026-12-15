@@ -45,15 +45,15 @@
 # radial toward its tip; nothing pulls them outward or up.
 /canopy/forwardLean = 0.25
 /canopy/outward = 0.3
-/canopy/upward = 0.0
+/canopy/upward = 0.14
 /canopy/divergence = 180.0
-/canopy/sizeVariation = 0.2
+/canopy/sizeVariation = 0.24
 # A typical blade (fn-236 host ruling, 2026-10-14): no source read gives
 # a measured mean length for Q. garryana, so the middle of FNA's
 # "25-120(-140)" mm, 72.5 mm; turned a little outward and scattered
 # (fn-236 round 3; turn and scatter estimated).
-/canopy/size = 0.725
-/canopy/scatter = 30.0
+/canopy/size = 1.32
+/canopy/scatter = 68.0
 
 # Pale grey-brown furrowed bark; a dark glossy blade over a
 # markedly paler underside. Linear, from the frozen profile's
@@ -168,7 +168,7 @@
 # One leaf every 8 mm of shoot: one leaf a node ("one leaf per node
 # along the stem", Go Botany, Quercus alba) on the current year's
 # engine nodes, 7.5 to 8.9 mm apart at 40 (seeds 1, 7, 42; DEFECTS.md).
-/canopy/shootRadius = 0.007
+/canopy/shootRadius = 0.014
 /skeleton/twigs/twig/internodeLength = 0.008
 
 # The age the harness opens the tree at (fn-198 host decision 5); the
@@ -192,34 +192,34 @@
 /traits/wood/pMax = 0.515
 /traits/wood/lightHalf = 0.095
 /traits/wood/extinctionK = 0.5
-/traits/form/heightScale = 36.2
-/traits/form/shootMaxM = 0.5
-/traits/form/apicalControl = 0.53
-/traits/form/branchReadiness = 1.18
-/traits/form/paStepBranch = 0.315
-/traits/form/paAgingRate = 0.0047
-/traits/form/insertionRad = 0.76
-/traits/form/insertionPaSlope = 0.14
-/traits/form/lateralAngleTarget = 0.66
-/traits/form/lateralPitchHi = 0.1
-/traits/form/tropism = 0.48
-/traits/form/tropismHi = 0.15
-/traits/form/phototropism = 0.26
-/traits/form/wanderRadPerM = 0.32
-/traits/form/wanderHi = 0.88
-/traits/form/sympodialAbort = 0.18
-/traits/form/acrotonyStart = 0.52
+/traits/form/heightScale = 200.0
+/traits/form/shootMaxM = 1.2
+/traits/form/apicalControl = 0.35
+/traits/form/branchReadiness = 1.72
+/traits/form/paStepBranch = 0.25
+/traits/form/paAgingRate = 0.004
+/traits/form/insertionRad = 0.94
+/traits/form/insertionPaSlope = 0.45
+/traits/form/lateralAngleTarget = 0.44
+/traits/form/lateralPitchHi = 0.48
+/traits/form/tropism = 0.46
+/traits/form/tropismHi = 0.16
+/traits/form/phototropism = 0.25
+/traits/form/wanderRadPerM = 0.34
+/traits/form/wanderHi = 0.96
+/traits/form/sympodialAbort = 0.36
+/traits/form/acrotonyStart = 0.54
 /traits/form/lateralPlanarity = 0.0
-/traits/form/crownClearFrac = 0.19
+/traits/form/crownClearFrac = 0.42
 /traits/form/budStockPerM = 60.0
 /traits/form/budDecayRate = 0.025
 /traits/form/fineShootLeafM2 = 0.045
 /traits/form/twigDroopLo = 0.08
-/traits/form/twigDroopHi = 0.24
-/traits/form/twigReachM = 0.78
-/traits/form/twigPlagiotropy = 0.34
+/traits/form/twigDroopHi = 0.28
+/traits/form/twigReachM = 0.92
+/traits/form/twigPlagiotropy = 0.62
 /traits/form/twigLightSeek = 0.72
-/traits/form/twigForkProb = 0.9
+/traits/form/twigForkProb = 0.98
 /surface/flareRadius = 1.79
 /traits/roots/plate = 0.85
 /traits/roots/buttress = 1.2
@@ -227,3 +227,12 @@
 /traits/roots/reach = 7.2
 /traits/roots/sinuosity = 0.88
 /traits/roots/forking = 0.32
+
+# Tuned with `tune`: session v2-40, iteration 796.
+/traits/form/boughUpturn = 0.4
+/traits/form/twigRadialScale = 0.7
+/traits/form/limbLift = 0.06
+/traits/form/apicalRelax = 1.0
+/traits/form/apicalRelaxHeightM = 14.5
+/traits/form/sympodialOrderDecay = 0.95
+/traits/form/crownClearStrength = 12.0
