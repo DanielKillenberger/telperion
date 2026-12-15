@@ -508,6 +508,16 @@ pub fn build_proposal(
                             0.22,
                             expected - f64::from(j) - 0.78 * cand.u_draw,
                         );
+                        if bud_raw == 0.0 {
+                            continue;
+                        }
+                        // Advance decussate phase for every recruited node (`bud_raw > 0`)
+                        // independently of whorl dormancy attenuation so a dormant bud at
+                        // `whorl_strength -> 1.0` never rotates surviving opposite pairs by 90°.
+                        let node_dec_phase = dec_phase;
+                        if opp > 0.0 {
+                            dec_phase = dec_phase.wrapping_add(1) & 0b11;
+                        }
                         let inter = if j % 3 == 2 { whorl } else { 0.0 };
                         // Smooth per-bud keyed dormancy/suppression attenuation: dormant
                         // (`1.0`) when `whorl == 0`, rising smoothly with `whorl` to form
@@ -533,8 +543,7 @@ pub fn build_proposal(
                             (unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5) * (0.65 + 0.30 * whorl);
                         let phi_alt = phi0 + f64::from(j) * traits.phyllotaxis_rad + phi_jitter;
                         let phi_sp = if opp > 0.0 {
-                            let phi_dec = f64::from(dec_phase) * std::f64::consts::FRAC_PI_2;
-                            dec_phase = dec_phase.wrapping_add(1) & 0b11;
+                            let phi_dec = f64::from(node_dec_phase) * std::f64::consts::FRAC_PI_2;
                             let mut d = (phi_dec - phi_alt).rem_euclid(std::f64::consts::TAU);
                             if d > std::f64::consts::PI {
                                 d -= std::f64::consts::TAU;

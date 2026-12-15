@@ -272,7 +272,7 @@ fn across_seed_diversity_breaks_1d_collapse_with_mechanical_sanity() {
         let (com_lo, com_hi) = if matches!(preset, Preset::EuropeanBeech) {
             (2.2, 6.0)
         } else {
-            (4.8, 13.0)
+            (5.0, 13.0)
         };
         assert!(
             com_mean >= com_lo && com_mean <= com_hi,
@@ -336,6 +336,30 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
     near_hi.insertion_rad = 2.48;
     near_hi.crown_clear_frac = 0.79;
 
+    let mut adj_lo = base;
+    adj_lo.shoot_max_m = 0.05_f64.next_up();
+    adj_lo.height_scale = 2.0_f64.next_up();
+    adj_lo.p_max = 0.05_f64.next_up();
+    adj_lo.apical_control = 0.05_f64.next_up();
+    adj_lo.pa_step_branch = 0.01_f64.next_up();
+    adj_lo.branch_readiness = 1.0;
+    adj_lo.lateral_angle_target = (-1.5_f64).next_up();
+    adj_lo.lateral_pitch_hi = (-1.5_f64).next_up();
+    adj_lo.insertion_rad = 0.05_f64.next_up();
+    adj_lo.crown_clear_frac = 0.0_f64.next_up();
+
+    let mut adj_hi = base;
+    adj_hi.shoot_max_m = 5.0_f64.next_down();
+    adj_hi.height_scale = 200.0_f64.next_down();
+    adj_hi.p_max = 5.0_f64.next_down();
+    adj_hi.apical_control = 0.99_f64.next_down();
+    adj_hi.pa_step_branch = 1.0_f64.next_down();
+    adj_hi.branch_readiness = 20.0_f64.next_down();
+    adj_hi.lateral_angle_target = 1.5_f64.next_down();
+    adj_hi.lateral_pitch_hi = 1.5_f64.next_down();
+    adj_hi.insertion_rad = 2.5_f64.next_down();
+    adj_hi.crown_clear_frac = 0.8_f64.next_down();
+
     for seed in 1u64..=64 {
         // Exact endpoints stay dormant (bit-identical).
         let t_lo = *GrowthSession::begin(lo, mc, seed).traits();
@@ -362,8 +386,14 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
         assert_eq!(t_hi.insertion_rad, 2.5);
         assert_eq!(t_hi.crown_clear_frac, 0.8);
 
-        // Near-endpoint interior inputs never overshoot declared catalogue bounds.
-        for (label, input) in [("near_lo", near_lo), ("near_hi", near_hi)] {
+        // Near-endpoint and IEEE-754 adjacent interior inputs never overshoot
+        // declared catalogue bounds (including seed 26 `0.05_f64.next_up()`).
+        for (label, input) in [
+            ("near_lo", near_lo),
+            ("near_hi", near_hi),
+            ("adj_lo", adj_lo),
+            ("adj_hi", adj_hi),
+        ] {
             let t = *GrowthSession::begin(input, mc, seed).traits();
             assert!(
                 (0.05..=5.0).contains(&t.shoot_max_m),
@@ -531,6 +561,91 @@ fn retry_after_failed_year_step_matches_uninterrupted_growth() {
         assert_eq!(sa.base.map(f32::to_bits), sb.base.map(f32::to_bits));
         assert_eq!(sa.tip.map(f32::to_bits), sb.tip.map(f32::to_bits));
         assert_eq!(sa.section.to_bits(), sb.section.to_bits());
+    }
+}
+
+#[test]
+fn whorl_dormancy_endpoint_preserves_decussate_phase_and_surviving_pair_heading() {
+    use super::arena::FLAG_DECUSSATE_MASK;
+    use super::propose::{build_proposal, plan_proposals, Proposal};
+    use super::sinks::{SinkCandidate, SinkKind};
+
+    let mc = ModelConstants::default();
+    for (seed, year) in [(13u64, 3u32), (9u64, 1u32)] {
+        let run_at = |whorl_strength: f64| {
+            let mut f = Preset::Ordinary.parameters();
+            f.traits.form.branch_readiness = 4.5;
+            f.traits.form.sympodial_abort = 0.0;
+            f.traits.form.opposite_branching = 1.0;
+            f.traits.form.whorl_strength = whorl_strength;
+            let traits = f.traits.to_traits();
+            let sess = GrowthSession::begin(traits, mc, seed);
+            let arena = sess.arena();
+            let eff = *sess.traits();
+            let cand = SinkCandidate {
+                kind: SinkKind::Apex,
+                seg_idx: 0,
+                weight: 1.0,
+                c_est: 1.0,
+                ref_share: 1.0,
+                l_cap: eff.shoot_max_m,
+                g_val: 1.0,
+                room: 0,
+                relay: 0.0,
+                u_draw: 0.0,
+                grad_light: [0.0, 0.0, 1.0],
+                pa_new: 0.0,
+                share: 1.0,
+                term_check: 1.0,
+            };
+            let mut plan = Vec::new();
+            plan_proposals(&mut plan, &arena.segs, &[cand.clone()], year, &eff, &mc);
+            let mut prop = Proposal::default();
+            build_proposal(
+                &mut prop,
+                &plan,
+                1.0,
+                &arena.segs,
+                &[cand],
+                eff.leaf_per_sapwood_lo,
+                year,
+                &eff,
+                &mc,
+                true,
+            );
+            let cont = prop.meta_segs[0].clone();
+            let lats: Vec<_> = prop
+                .meta_segs
+                .iter()
+                .filter(|m| m.order == 1)
+                .map(|m| (m.key, m.heading))
+                .collect();
+            (cont.flags & FLAG_DECUSSATE_MASK, lats)
+        };
+
+        let (phase_lo, lats_lo) = run_at(0.999_999);
+        let (phase_hi, lats_hi) = run_at(1.0);
+        assert_eq!(
+            phase_lo, phase_hi,
+            "seed={seed} year={year}: continuation decussate phase jumped across whorl_strength 0.999999 -> 1.0"
+        );
+        // Every surviving keyed lateral (e.g. bud 1 and its twin) keeps its heading continuously
+        // with zero 90-degree phase jump when bud 0's dormancy gate reaches 0.
+        assert!(
+            lats_hi.len() >= 2,
+            "seed={seed} year={year}: expected surviving opposite pair"
+        );
+        for &(k, h_hi) in &lats_hi {
+            let (_, h_lo) = lats_lo
+                .iter()
+                .find(|&&(kl, _)| kl == k)
+                .expect("surviving keyed lateral existed at whorl_strength=0.999999");
+            let dot_h = h_lo[0] * h_hi[0] + h_lo[1] * h_hi[1] + h_lo[2] * h_hi[2];
+            assert!(
+                dot_h > 0.999_999,
+                "seed={seed} year={year} key={k:#x}: heading jumped across dormancy endpoint (dot={dot_h})"
+            );
+        }
     }
 }
 

@@ -120,7 +120,7 @@ pub fn build_sink_candidates(
                 let hxy = h[0].hypot_fixed(h[1]);
                 let align = (h[0] * site_bias[0] + h[1] * site_bias[1]) / (hxy + 0.15);
                 let excurrent = super::trait_curves::smoothstep(0.51, 0.71, traits.apical_control);
-                let gain = 0.22 + 1.40 * excurrent + 0.30 * traits.whorl_strength;
+                let gain = 0.32 + 1.25 * excurrent + 0.35 * traits.whorl_strength;
                 (gain * align).exp_fixed()
             } else {
                 1.0

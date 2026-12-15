@@ -142,13 +142,13 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
 // Re-pinned after `across-seed-botanical-diversity` (5 botanical-cause levers;
 // N=16 species means remain calibrated to master while 1D `drive` collapse is broken).
 const PINS: [(Preset, u32, u64); 7] = [
-    (Preset::Ordinary, 80, 0x5dc1_8b0f_9fee_c8fb),
+    (Preset::Ordinary, 80, 0x733e_d992_0e53_d2bf),
     (Preset::NorwaySpruce, 80, 0xe06c_586e_af4f_3c94),
-    (Preset::EuropeanBeech, 60, 0xf840_614f_0c16_a8d7),
-    (Preset::SilverBirch, 40, 0x5fe1_7a9e_bbd8_0244),
+    (Preset::EuropeanBeech, 60, 0xb0f6_85cf_d4da_224a),
+    (Preset::SilverBirch, 40, 0xdb14_868e_f07b_b5fb),
     (Preset::DatePalm, 80, 0x1d86_60dc_d6a1_29b2),
-    (Preset::Telperion, 80, 0x84f2_be17_95b6_fb97),
-    (Preset::Laurelin, 80, 0xedfa_af24_8f64_55ee),
+    (Preset::Telperion, 80, 0x1bed_c9fc_6151_0ce1),
+    (Preset::Laurelin, 80, 0xff0d_ef21_09f3_3320),
 ];
 
 /// The upper third of a mature crown widens against its height with every
@@ -270,10 +270,10 @@ fn all_twelve_presets_leave_decurrent_rows_dormant() {
 
 // Re-pinned after `across-seed-botanical-diversity`.
 const NEWER_PINS: [(Preset, u32, u64); 4] = [
-    (Preset::ScotsPine, 60, 0x3fd5_4bb3_5eb1_4a6b),
-    (Preset::JapaneseMaple, 40, 0xb218_09ba_db65_d229),
-    (Preset::WeepingWillow, 40, 0x74bf_b9c6_5584_8d3a),
-    (Preset::YoshinoCherry, 40, 0xad83_694b_cd14_8c92),
+    (Preset::ScotsPine, 60, 0xe8df_7c2f_a871_e496),
+    (Preset::JapaneseMaple, 40, 0xe32e_1745_4269_526c),
+    (Preset::WeepingWillow, 40, 0x669d_2106_fd50_5244),
+    (Preset::YoshinoCherry, 40, 0x77cf_ebfa_5899_c42a),
 ];
 
 /// R1–R3 follow their continuous curves at fine resolution and act monotonically

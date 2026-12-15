@@ -46,7 +46,7 @@ fn tanh_fixed(x: f64) -> f64 {
 /// Smoothly perturb `val` multiplicatively inside the declared closed catalogue
 /// interval `[lo, hi]`. Strictly continuous (`C^infinity`), strictly monotonic in
 /// `val`, dormant at both endpoints (`val <= lo` or `val >= hi`), and guaranteed
-/// to remain inside `[lo, hi]` with no hard clamp.
+/// bit-for-bit inside `[lo, hi]` even at IEEE-754 adjacent endpoint values.
 #[inline]
 fn perturb_mul_bounded(val: f64, lo: f64, hi: f64, delta: f64) -> f64 {
     if val <= lo || val >= hi || delta == 0.0 {
@@ -54,13 +54,14 @@ fn perturb_mul_bounded(val: f64, lo: f64, hi: f64, delta: f64) -> f64 {
     }
     let t = (val - lo) / (hi - lo);
     let num = t * delta.exp_fixed();
-    lo + (hi - lo) * (num / (num + (1.0 - t)))
+    (lo + (hi - lo) * (num / (num + (1.0 - t)))).clamp(lo, hi)
 }
 
 /// Smoothly perturb `val` additively inside the declared closed catalogue
 /// interval `[lo, hi]` via the hyperbolic addition law `(y + u) / (1 + y * u)`.
 /// Strictly continuous (`C^infinity`), strictly monotonic in `val`, dormant at
-/// both endpoints, and guaranteed to remain inside `[lo, hi]` with no hard clamp.
+/// both endpoints, and guaranteed bit-for-bit inside `[lo, hi]` even at IEEE-754
+/// adjacent endpoint values.
 #[inline]
 fn perturb_add_bounded(val: f64, lo: f64, hi: f64, delta: f64) -> f64 {
     if val <= lo || val >= hi || delta == 0.0 {
@@ -70,7 +71,7 @@ fn perturb_add_bounded(val: f64, lo: f64, hi: f64, delta: f64) -> f64 {
     let half = 0.5 * (hi - lo);
     let y = (val - mid) / half;
     let u = tanh_fixed(delta / half);
-    mid + half * ((y + u) / (1.0 + y * u))
+    (mid + half * ((y + u) / (1.0 + y * u))).clamp(lo, hi)
 }
 
 #[derive(Debug, Clone)]
