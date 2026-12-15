@@ -37,7 +37,35 @@ Along the strength walk at 1.5 m the thickest stem's radius goes 0.084 → 0.109
 
 ## Stills
 
-Rendered from the reviewed production commit once its review ends in `SHIP`, and added here with their sheets in the evidence commit that follows it. The first build's sheets showed the removed stem counter and are deleted.
+Production commit: `82b9ba01877de74555d2f35564e4c2af03de2b46` (code review and security review both `SHIP` on it, round 2). The headless renderer was built from that commit with a clean tree (binary written 2026-12-15 17:50:42 +01:00) and all 24 stills were rendered from it between 17:50:47 and 17:51:04 +01:00 into `/tmp/telperion-gallery/multistem-and-caudex-trunk/`, 1024², seed 42, RTX 3080, after the stale PNGs there were deleted. Only `.flow/` files changed after it. Every PNG was opened and looked at. The first build's sheets showed the removed stem counter and are deleted.
+
+| Sheet | Tiles |
+|---|---|
+| [birch-fork-height-sheet.jpg](birch-fork-height-sheet.jpg) | the birch unforked and forked at 0, 1.5 and 4 m (`stemFork 0.9`): whole above, bare below |
+| [birch-fork-closeups-sheet.jpg](birch-fork-closeups-sheet.jpg) | the unforked trunk; the collar of the fork at the ground, bare from azimuth 115 and 235 and clay from 235; the forks at 1.5 and 4 m, bare and clay |
+| [birch-strength-morph-strip.jpg](birch-strength-morph-strip.jpg) | `stemFork 0 → 0.35 → 0.70 → 1.00` at 1.5 m, bare (half size; the full strip is the gallery's `birch-strength-morph-strip.png`) |
+| [baobab-sheet.jpg](baobab-sheet.jpg) | the swollen oak: whole, bare, trunk close-up bare and clay |
+
+Specimens are in-memory families; no preset file changed.
+
+- **Birch**: `silver-birch` at its preset age (40), with only `stemFork` and `stemForkHeightM` set.
+- **Baobab**: `oregon-white-oak`, age 80, `trunkSwell 2.2`, `trunkSwellAt 0.45`, with `crownClearFrac 0.65`, `crownClearStrength 8`, `apicalRelaxHeightM 5`, `apicalRelax 1.0`, `apicalControl 0.3`, `wanderRadPerM 0.05`, `wanderHi 0.3`, `insertionRad 1.25`, `lateralAngleTarget 0.2`, `lateralPitchHi 0.1`, `boughUpturn 0.15`, as in the first build but for the peak (0.48 then).
+
+What the stills show, as seen:
+
+- **Fork at the ground.** Four white stems leave one stool just above the roots and stand apart as a clump, each with its own crown; a fifth, thinner one stands among them. From azimuth 235 all can be counted; from 115 one stands behind another.
+- **Fork at 1.5 m.** One bole to about a man's height, then five stems fanning up from it, the middle one the first stem. The bole below the fork carries no stem.
+- **Fork at 4 m.** A single trunk with its ordinary low boughs, then a head of several thinner ascending stems from about 4 m; in the whole view it reads as a single-trunked tree with a broad, rounded, many-leadered crown.
+- **Strength walk.** At 0 one leader and level boughs; at 0.35 three boughs lift and thicken; at 0.70 they stand as stems beside a leader still a little taller; at 1.00 the stems stand level with it and the crown is as broad as it is tall. Each step is a further degree of the one before.
+- **Baobab.** The barrel on its broad foot, widest near the middle, easing into the neck, with its roots sized to it, as the first build's stills showed it.
+
+Not clean, as seen:
+
+- Where the stems leave the stool at the ground their surfaces pass through each other and through the collar; no union is built (a known limit). The stool reads as a knuckle of bark, not as one modelled surface.
+- In the collar view from azimuth 115 a thin drooping branch hooks round the left stem in a tight curl.
+- At the 1.5 m fork one of the five stems is drawn in the darker young bark while its neighbours are white.
+- The clay views are taken in leaf (the renderer's clay view draws foliage), so at 1.5 and 4 m the leaves hide most of the fork; the bare views are the ones that show it. The clay view at the ground is clear.
+- The baobab's neck shows the thin seam at the lowest scaffold ring that the first build's baseline also had.
 
 ## Checks
 

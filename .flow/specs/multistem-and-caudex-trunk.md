@@ -65,6 +65,12 @@ Rebuilt on `feat/multistem-and-caudex-trunk` at `47ca4f50a`, merged with master 
 - **Coupled blends.** `blend::led` weights each end by share times how awake it is (`stemFork`, `trunkSwell`), falls back to the shares when no end is awake, and holds its mean between the lowest and highest value it weighed.
 - **The roots follow the foot** `[inferred]`: `r0` is the swollen radius, the budget is taken on the radii the wood grew to (`Tree::as_grown`).
 
+### Review of the rebuild
+
+- **A sprout is a stem by the law, not by the wood it stands on** (review round 1, S1). A sprout woken on a stem's uncut wood took that stem's whole share; it now takes `stem_share_born` at its height, and only a sprout that replaces a cut axis keeps the axis's share.
+- **The rings are reserved** (security round 1, X1). The nodes a swollen bole or a seated collar adds are counted and reserved fallibly before emission, so the named memory refusal covers them.
+- **The catalogue digests move with the rows** (S2, declined). `tests/catalogue_identity.rs` hashes the serialized families; four appended rows re-pin its four digests, as every row-adding change has. The grown trees' pins do not move.
+
 ### Limits inventory
 
 `docs/generation-limits-inventory.json` loses `basal.rs`'s two sites and gains the fork's, each a fraction's clamp or added drawing detail; none bounds growth.
@@ -84,6 +90,28 @@ Rebuilt on `feat/multistem-and-caudex-trunk` at `47ca4f50a`, merged with master 
 - The 0-to-first-swelling step, and the first seated stem, add rings: continuous in shape, not in vertex count.
 - Growth is discrete below a seed shoot: the walk tests bound a step's change at that grain, not at zero.
 
+## Reviews
+
+The first build (the stem counter, since removed), on `Main Codex`:
+
+```
+Flow-Review: 27364b731fca4dba94775a3e9a4debc82045567d NEEDS_WORK round=1 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=S1
+Flow-Review: 57c52d4a56ad6d68a43e7783aeb7319b670d10ba NEEDS_WORK round=2 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=-
+Flow-Review: f34873115a8d009db0548b48cae0c479b6cdd693 NEEDS_WORK round=3 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=-
+Flow-Review: 850276e25f419f81308fd21a63cccee7d37b7131 SHIP round=4 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=-
+Flow-Review: 79f8f9da4afd545b2a0cdf97a21c64a2d9f9c3bf SHIP round=5 by=openai/gpt-6.3-astra family=other lenses=1/1 declined=-
+Flow-Review: aacb4dbfeb076ee086cd8011ab9a9b88f416b3c4 NEEDS_WORK round=6 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=S9
+Flow-Review: c265f4f04bbe49892fb3b19505010b92d18afa1a NEEDS_WORK round=7 by=openai/gpt-6.3-astra family=other lenses=1/1 declined=-
+Flow-Review: 3996683922acd9d703bbe51a874db32d3d16f2b7 SHIP round=8 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=-
+```
+
+The rebuild (the codominant fork), a code reviewer and a security reviewer each round, on `Main Codex`. Its rounds are counted from one, for the rebuild's own dispatch; the conducting session owns the counter:
+
+```
+Flow-Review: 6b41980ee0382c04f75ce1d5a4b511711d7762e2 NEEDS_WORK round=1 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=S2
+Flow-Review: 82b9ba01877de74555d2f35564e4c2af03de2b46 SHIP round=2 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=S2
+```
+
 Evidence: [RESULT.md](../evidence/multistem-and-caudex-trunk/RESULT.md).
 
 ## Digest
@@ -95,7 +123,7 @@ Thesis: a stem is a branch that grew as one, by a share the fork's height and st
 | | Criterion | Proof |
 |---|---|---|
 | R1 | four rows, wires 471–474, dormant | `catalogue::tests`, `catalogue_identity`, `fork_height_and_peak_are_dormant_while_their_rows_sleep` |
-| R2 | one law, by degree, no pop | `a_stronger_fork_grows_thicker_and_taller_stems`, `every_fork_builds_sound_wood_roots_and_wind`, `a_cut_through_a_reiterated_stem_leaves_the_tree_growing` |
+| R2 | one law, by degree, no pop | `a_stronger_fork_grows_thicker_and_taller_stems`, `every_fork_builds_sound_wood_roots_and_wind`, `a_cut_through_a_reiterated_stem_leaves_the_tree_growing`, `a_sprout_on_a_stem_is_a_branch_above_the_fork` |
 | R3 | fork at 0, 1.5 and 4 m | `the_fork_height_is_where_the_stems_leave`, `stems_at_the_collar_stand_on_its_wood` |
 | R4 | C² bell, 3× at the peak, crown seated | `the_bell_is_twice_continuously_differentiable`, `a_swollen_bole_is_three_times_as_wide_and_seats_its_crown`, `a_walk_of_the_swelling_has_no_pop` |
 | R5 | coupled blends | `blend::rows_a_dormant_end_cannot_draw_follow_the_end_that_is_awake` |
