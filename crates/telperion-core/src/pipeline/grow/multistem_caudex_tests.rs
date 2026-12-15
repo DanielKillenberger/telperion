@@ -857,3 +857,23 @@ fn a_branch_born_on_the_collar_stands_where_it_is_born() {
         }
     }
 }
+
+/// A fork whose zone the tree never reaches leaves its skeleton as it was:
+/// the trunk carries its run on from the collar, which the years have bent,
+/// and no node is added to it.
+#[test]
+fn a_fork_out_of_reach_leaves_the_skeleton_alone() {
+    for seed in [42, 7, 13, 99] {
+        let mut plain = birch(12.0, 0.0, 20.0, 0.0, 0.45);
+        plain.skeleton.seed = seed;
+        let mut forked = birch(12.0, 0.5, 20.0, 0.0, 0.45);
+        forked.skeleton.seed = seed;
+        let (plain, forked) = (tree(&plain), tree(&forked));
+        assert_eq!(plain.nodes.len(), forked.nodes.len(), "seed {seed}");
+        for (a, b) in plain.nodes.iter().zip(&forked.nodes) {
+            assert_eq!(a.parent, b.parent, "seed {seed}");
+            assert_eq!(a.position, b.position, "seed {seed}");
+            assert_eq!(a.radius, b.radius, "seed {seed}");
+        }
+    }
+}

@@ -1,6 +1,6 @@
 //! Pass 4a pure monotone proposal generator `BuildProposal(s)` (`BENCH-V2-DESIGN.md` §5.2).
 
-use super::arena::{Segment, FLAG_ALIVE, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
+use super::arena::{Segment, FLAG_ALIVE, FLAG_SEATED, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
 use super::mechanics::TrialSeg;
 use super::rng::{
     add, any_perp, cross, dot, key_mix, norm, parallel_transport, rodrigues, scale, sub, unit_f64,
@@ -533,6 +533,11 @@ pub fn build_proposal(
                                     s.path_len + t_attach * l_new,
                                 ),
                             };
+                        let on_collar = if lat_parent == cand.seg_idx {
+                            FLAG_SEATED
+                        } else {
+                            0
+                        };
                         let phi_jitter = (unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5) * 0.65;
                         let phi_sp = phi0 + f64::from(j) * traits.phyllotaxis_rad + phi_jitter;
                         let phi = if p_eff > 0.0 {
@@ -576,7 +581,7 @@ pub fn build_proposal(
                                 share: bud,
                                 stem_share: stem as f32,
                                 order: s.order.saturating_add(1),
-                                flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+                                flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE | on_collar,
                                 init_shoots: lat_shoots,
                                 is_epicormic: false,
                             });

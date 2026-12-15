@@ -3,7 +3,7 @@
 //! light-guided meso-twigs + `CarriedCrown`, and applies `/supernatural` scale, flowering,
 //! and `/skeleton/bias/supernatural` writhe/spiral displacement. Zero species branches.
 
-use super::arena::{try_mark_main_stem, Arena, FLAG_SEVERED};
+use super::arena::{try_mark_main_stem, Arena, FLAG_SEATED, FLAG_SEVERED};
 use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 use super::rng::V3;
@@ -472,8 +472,7 @@ fn convert_parts(
     // A shoot born along the collar's own wood where stems fork
     // (`/traits/form/stemFork`) stands on it where it is seated, a stem or
     // not, and never carries its run on.
-    let forks = traits.stem_fork > 0.0;
-    let seated = |i: usize| forks && segs[i].parent == 0 && segs[i].base != segs[0].tip;
+    let seated = |i: usize| segs[i].flags & FLAG_SEATED != 0;
     let mut best_child = try_vec(n, u32::MAX, "skeleton")?;
     for i in 0..n {
         if !segs[i].alive() {

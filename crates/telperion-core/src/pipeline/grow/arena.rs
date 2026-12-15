@@ -8,6 +8,9 @@ pub const FLAG_TERMINAL_ALIVE: u8 = 1 << 0;
 pub const FLAG_ALIVE: u8 = 1 << 1;
 /// The axis ended at a cut here; a sprout on this segment repeats its order (fn-16).
 pub const FLAG_SEVERED: u8 = 1 << 2;
+/// Born along the collar's own wood where stems fork, and standing on it
+/// there (`/traits/form/stemFork`).
+pub const FLAG_SEATED: u8 = 1 << 3;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Cohort {
