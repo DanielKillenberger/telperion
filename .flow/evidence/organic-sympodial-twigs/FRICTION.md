@@ -83,3 +83,7 @@ Doing: waiting for that workspace run. What hindered: `until ! pgrep -f "cargo-n
 ## 15 Dec 2026, 05:10: a continuity test that bounds a slope's noise
 
 Doing: the failing core test. What hindered: its check for "no step at `sectionRoundness` 0.5" asks that the foliage count move under 5% between 0.49 and 0.51. The count falls from 3,004 to about 700 across the walk, about 60 per 0.02 near one half, 4.5% of the 1,342 there, and the allocation rounds to whole shootlets. `a3cdb536d` passes at 3.96% and reads 5.2% two hundredths aside, between 0.42 and 0.44; this build reads 5.14% at the tested place and has no step on a grid of hundredths. Cost: about 25 minutes to tell the real defect (the lost seats, fixed) from the proxy. The test is outside this build's list, so its bound is asked of the host. What would remove it: judging the step against the fall either side of it.
+
+## 15 Dec 2026, 05:35: a proposed check that dropped a sign
+
+Doing: the host-approved rewrite of the continuity check. What hindered: I wrote each fall of the count as an absolute difference, the form the old check had, and proposed it to the host that way; review round 11 found that a rise against the fall then reads as no step. Cost: a second question to the host and a twelfth review round, about ten minutes, on a rule that allowed two. My slip: I tested the proposal on the two builds it had to pass and on no walk it had to fail.
