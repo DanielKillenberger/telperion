@@ -23,3 +23,7 @@ Doing: the closing `--full` gate. Five `telperion-render` GPU tests fail on mast
 ## 2026-12-15: the drawn rachis reached four call sites one review round at a time
 
 Doing: the visual QA round's drawn rachis (R13). Review rounds 5, 6 and 7 each found the same rule missing at one more place that copies a leaf: the element's coarse levels, the dense spray's fine copies, then its middle copies, and the plan's reach twice. Each round cost a fix, a red/green test, a clean render of all 25 stills and a review turn, about 25 minutes apiece, 75 in all. What would remove it: one function that copies a leaf for a spray, used by the fine, middle and grouped builders, so a rule about a copy's first vertex has one home; and the plan's reach measured from the built element instead of estimated beside it.
+
+## 2026-12-15: the blade's mesh is wider than the blade that is drawn
+
+Doing: the leaflet stalk's length (R14), first measured from the blade's vertices. A toothed or lobed blade's mesh is a carrier widened past the outline the shader cuts, so the stalk came out two pixels long and the stills still showed thirteen pieces. Cost: one build and probe render, about 12 minutes. What would remove it: a line on `AnatomyGeometry` or in `docs/pipeline.md` saying the drawn margin is `outline::half_width` at cover 0 and the vertices are its carrier.
