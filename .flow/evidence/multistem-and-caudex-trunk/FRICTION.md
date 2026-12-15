@@ -41,3 +41,12 @@ Doing: releasing the fork's buds. A young birch bears no laterals for three year
 ## 2026-12-15 — the codominant rebuild: shell hook, again
 
 Doing: restoring master's version of five files, and later appending to this file. The `dcg` hook refuses a path-scoped checkout from another ref, shell redirects to a computed path, and any command whose text merely quotes such a checkout. Cost: about 12 minutes; done with a reverse `git apply` on a clean tree and the Write and Edit tools. Local setup, reported only.
+
+## 2026-12-15 — seed-varied fork: two review rounds on one seating rule
+
+Doing: answering review round 3's finding that a branch seated on the collar hung from its tip. The first fix read the seat from the shoot's position against the collar's tip and passed every test, but the years bend the collar, so it also seated the trunk's own continuation; round 4 caught it by reading `sag.rs`. Cost: one extra review round and about 15 minutes. What would have removed it: a test comparing the converted skeleton of an out-of-reach fork with the unforked tree, which now exists (`a_fork_out_of_reach_leaves_the_skeleton_alone`); the module had compared arenas only.
+
+## 2026-12-15 — seed-varied fork: reviewers cannot run a test
+
+Doing: five review rounds on `Main Codex`. Both reviewers reported each round that `telperion-heavy` cannot open its lock file in the read-only sandbox, so every review was a static read and each claim about a run was mine. Cost: none in minutes; the review's weight rests on reading. Reported for the host: a queue lock a read-only reviewer can take would let a reviewer run the narrow test it doubts.
+

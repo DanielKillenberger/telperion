@@ -70,6 +70,7 @@ Rebuilt on `feat/multistem-and-caudex-trunk` at `47ca4f50a`, merged with master 
 
 - **A sprout is a stem by the law, not by the wood it stands on** (review round 1, S1). A sprout woken on a stem's uncut wood took that stem's whole share; it now takes `stem_share_born` at its height, and only a sprout that replaces a cut axis keeps the axis's share.
 - **The rings are reserved** (security round 1, X1). The nodes a swollen bole or a seated collar adds are counted and reserved fallibly before emission, so the named memory refusal covers them.
+- **A shoot seated on the collar is marked at birth** (review rounds 3 and 4, S4 and S5). With a lot per bud, a lateral the fork seats along the collar may draw no share; the converter seated only shoots with one, so such a branch was joined to the collar's tip and hung 0.4 to 0.75 m down to its own base. Reading the seat from the shoot's position instead was wrong too: the years bend the collar, the trunk's continuation no longer starts exactly on its tip, and any positive `stemFork` then ringed the collar and split the trunk's run. A lateral `fork_seat` puts on the collar's wood now carries `FLAG_SEATED` from birth, and the converter reads that flag alone; the share still sets the wood a seated shoot takes. In both rounds the security lens found nothing.
 - **The catalogue digests move with the rows** (S2, declined). `tests/catalogue_identity.rs` hashes the serialized families; four appended rows re-pin its four digests, as every row-adding change has. The grown trees' pins do not move.
 
 ### Limits inventory
@@ -112,6 +113,9 @@ The rebuild (the codominant fork), a code reviewer and a security reviewer each 
 ```
 Flow-Review: 6b41980ee0382c04f75ce1d5a4b511711d7762e2 NEEDS_WORK round=1 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=S2
 Flow-Review: 82b9ba01877de74555d2f35564e4c2af03de2b46 SHIP round=2 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=S2
+Flow-Review: 171f0ec94c7de6a69dd62651b19deaf85c8046e4 NEEDS_WORK round=3 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=-
+Flow-Review: 26f3b494029b0edaedf8890b2d31a1a2967400e7 NEEDS_WORK round=4 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=-
+Flow-Review: 06ae29450e081ef86537a2c2e6a148dba9edc8c0 SHIP round=5 by=openai/gpt-6.3-astra family=other lenses=2/2 declined=-
 ```
 
 Evidence: [RESULT.md](../evidence/multistem-and-caudex-trunk/RESULT.md).
