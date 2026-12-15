@@ -53,30 +53,45 @@ const TURN_RATE: f64 = 2.9;
 /// hard turn is left to the internodes after it.
 #[inline]
 pub(super) fn ease_turn(from: V3, to: V3, ds: f64) -> V3 {
-    ease_within(from, to, TURN_RATE * ds)
+    ease_within(from, to, TURN_RATE * ds, 0.0)
 }
 
 /// The most one node turns a shoot, in radians: 26 degrees, a crook and
 /// no elbow.
 const NODE_TURN: f64 = 0.45;
 
-/// The heading the internode after `from` takes when its node wants
-/// `to`: the same while the turn is small, eased up to `NODE_TURN`.
+/// The least a node turns a shoot whose wood crooks all the way, in
+/// radians: seven degrees, the way it wants to go. Two internodes that
+/// happen to agree are otherwise one ruler twice as long.
+const NODE_LEAST: f64 = 0.12;
+
+/// The least a joint of this wood turns, in radians: `NODE_LEAST` as far
+/// as it crooks, and nothing under kept needles.
 #[inline]
-pub(super) fn ease_node(from: V3, to: V3) -> V3 {
-    ease_within(from, to, NODE_TURN)
+pub(super) fn node_least(traits: &Traits) -> f64 {
+    NODE_LEAST * crookedness(traits)
 }
 
-/// `to`, turned from `from` by the same while that is small and eased
-/// smoothly up to `most` radians.
+/// The heading the internode after `from` takes when its node wants
+/// `to`: that way by `least` radians at least, the same while the turn
+/// is over that and small, eased up to `NODE_TURN`.
 #[inline]
-fn ease_within(from: V3, to: V3, most: f64) -> V3 {
+pub(super) fn ease_node(from: V3, to: V3, least: f64) -> V3 {
+    ease_within(from, to, NODE_TURN, least)
+}
+
+/// `to`, turned from `from` by the same while that is small and over
+/// `least` radians, which it turns at least, and eased smoothly up to
+/// `most` radians.
+#[inline]
+fn ease_within(from: V3, to: V3, most: f64, least: f64) -> V3 {
     let axis = cross(from, to);
     let across = norm(axis);
     if across < 1e-9 || most < 1e-9 {
         return from;
     }
-    let turn = across.atan2_fixed(dot(from, to)) / most;
+    let wanted = across.atan2_fixed(dot(from, to));
+    let turn = (wanted * wanted + least * least).sqrt() / most;
     let eased = most * turn / (1.0 + turn * turn).sqrt();
     unit_or(rodrigues(from, scale(axis, 1.0 / across), eased), to)
 }
@@ -168,6 +183,16 @@ pub(super) fn node_spacing(traits: &Traits) -> f64 {
     0.09 + 0.245 * leaf_persistence(traits)
 }
 
+/// How far a shoot's wood crooks from one short internode to the next,
+/// in `[0, 1]`: all the way where the leaves fall each year, less on a
+/// whip by the run its internodes have, and not at all under kept
+/// needles.
+#[inline]
+pub(super) fn crookedness(traits: &Traits) -> f64 {
+    let spacing = node_spacing(traits);
+    (1.0 - leaf_persistence(traits)) * spacing / (spacing + whip_run(traits))
+}
+
 /// What a long whip adds to an internode where it runs straight, in metres.
 #[inline]
 fn whip_run(traits: &Traits) -> f64 {
@@ -187,13 +212,14 @@ fn compression(traits: &Traits) -> f64 {
 /// and where it hangs straight in long internodes.
 const WHIP_TURN: f64 = 0.4;
 
-/// The most of an internode a bend at one end may take: an eighth where
-/// the leaves fall each year, whose short internodes must stay three
-/// quarters straight under their sprays, to three tenths under kept
-/// needles, whose long ones have the room.
+/// The most of an internode a bend at one end may take: an eighth on a
+/// leafy whip, whose runs stay straight; a quarter where leafy wood
+/// crooks, whose short internodes keep half their length straight under
+/// their sprays; three tenths under kept needles, whose long ones have
+/// the room.
 #[inline]
 pub(super) fn bend_most(traits: &Traits) -> f64 {
-    0.125 + 0.175 * leaf_persistence(traits)
+    0.125 + 0.125 * crookedness(traits) + 0.175 * leaf_persistence(traits)
 }
 
 /// The internode a leafy spray seats whole on, in metres: a shoot's
@@ -535,18 +561,35 @@ mod tests {
     }
 
     /// A joint never turns past its cap, whatever its node asks, and
-    /// turns as asked while that is small.
+    /// turns as asked while that is small. Where its wood crooks it
+    /// turns the way asked by its least at least, however little is
+    /// asked, and no further than both together.
     #[test]
-    fn a_joint_turns_no_more_than_its_cap() {
+    fn a_joint_turns_no_more_than_its_cap_and_no_less_than_its_least() {
         let from = [1.0, 0.0, 0.0];
-        for k in 1..=180 {
-            let asked = f64::from(k).to_radians();
-            let to = [asked.cos(), 0.0, asked.sin()];
-            let got = turn(from, ease_node(from, to));
-            assert!(got < NODE_TURN && got <= asked + 1e-12, "{k} deg: {got}");
+        for least in [0.0, 0.5 * NODE_LEAST, NODE_LEAST] {
+            // The least, eased as any turn is.
+            let floor = least / (1.0 + (least / NODE_TURN).powi(2)).sqrt();
+            // Straight back has no way to turn, and is left be.
+            let back = ease_node(from, [-1.0, 0.0, 0.0], least);
+            assert!(turn(from, back) < NODE_TURN);
+            let asks = (1..180).map(|k| f64::from(k).to_radians());
+            for asked in asks.chain([1e-6, 1e-3]) {
+                let next = ease_node(from, [asked.cos(), 0.0, asked.sin()], least);
+                let got = turn(from, next);
+                assert!(
+                    got < NODE_TURN && got >= floor - 1e-12,
+                    "{asked} rad over {least}: {got}"
+                );
+                assert!(got <= asked.hypot(least) + 1e-12, "{asked} rad: {got}");
+                assert!(
+                    next[2] > 0.0 && next[1].abs() < 1e-12,
+                    "{asked} rad: {next:?}"
+                );
+            }
         }
         let small = 0.02_f64;
-        let got = turn(from, ease_node(from, [small.cos(), small.sin(), 0.0]));
+        let got = turn(from, ease_node(from, [small.cos(), small.sin(), 0.0], 0.0));
         assert!((got - small).abs() < 1e-4);
     }
 
@@ -583,7 +626,9 @@ mod tests {
                 };
                 let swing = 0.9 * f64::from(k);
                 let want = unit_or([swing.cos(), swing.sin(), fall], d);
-                let next = level_off(p, d, ease_node(d, want), ds, radius);
+                // Every third joint as wood that crooks turns it.
+                let least = f64::from(k % 3 / 2) * NODE_LEAST;
+                let next = level_off(p, d, ease_node(d, want, least), ds, radius);
                 assert!(
                     turn(d, next) <= NODE_TURN + 1e-9,
                     "an internode of {ds:.3} m of {longest} turns {:.1} deg at {:.3} m up",

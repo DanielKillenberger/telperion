@@ -1,6 +1,76 @@
 # Result: organic-sympodial-twigs
 
-15 Dec 2026. Branch `feat/organic-sympodial-twigs-3` on `master` at `b722185ae`. This is the third result of the spec. The first (checkpoint `e853d255b`) was rejected by the host for elbows and hairline forks. The second (`580dad913`) was rejected by the independent visual gate on 14 Dec 2026 as wire: long thin nearly straight rods. This one is the second geometry pass the host then asked for.
+15 Dec 2026. Branch `feat/organic-sympodial-twigs-3` on `master` at `b722185ae`. This is the fourth result of the spec. The first (checkpoint `e853d255b`) was rejected by the host for elbows and hairline forks. The second (`580dad913`) was rejected by the independent visual gate on 14 Dec 2026 as wire: long thin nearly straight rods. The third (`a3cdb536d`) passed the gate's second round on five species and on the oak's crown, with one defect left: pixel-straight terminal runs and short forks on the maple's and the oak's sky sprays. "Round 3" below is the fix for that defect; every section after it is the record of `a3cdb536d`, and its tables read "this build" for that head.
+
+## Round 3: the gate's one defect
+
+**What changed.** Where wood crooks (the maple, oak, beech, cherry and `ordinary` all the way, the birch 0.41 and the willow 0.23 of the way, needles not at all):
+
+- an internode gives half of itself to its bends, where a bend took an eighth of the shorter internode beside it; the other half stays exactly straight under its spray;
+- a joint turns 7° at least, the way it wants to go;
+- a shoot of one internode turns at its end, over the last half of its length.
+
+The spruce and the Scots pine are the same to the byte (`generation_digest`), and the spruce's four stills have no pixel different.
+
+**Measured on the tree**, age 40, seed 42, `a3cdb536d` → this build (`organic_twigs`, `report_six`):
+
+| | Japanese maple | Oregon white oak | Silver birch | European beech | Weeping willow | Norway spruce |
+|---|---:|---:|---:|---:|---:|---:|
+| Shoots of 4 cm or more within a 150th of their length of a straight line | 48.6% → 0 | 46.5% → 0 | 6.8% → 1.4% | 42.1% → 0 | 0.4% → 0.1% | 59.6% same |
+| Twig wood drawn in runs of 6 cm or more within 0.4 mm of straight | 84% → 35% | 79% → 29% | 88% → 78% | 82% → 36% | 86% → 79% | 96% same |
+| Longest near-straight run of a shoot, cm, median | 8.5 → 6.6 | 8.0 → 6.5 | 16.0 → 13.8 | 8.2 → 6.5 | 21.0 → 19.4 | 19.9 same |
+| Most turn within 8 cm of the drawn curve | 32.2° → 27.0° | 33.3° → 28.9° | 22.5° → 22.1° | 29.6° → 27.5° | 24.5° same | 22.5° same |
+| Turn of heading per 6 cm window, median and ninth decile | 5.9°, 16.2° → 6.8°, 11.1° | 7.5°, 17.4° → 7.3°, 12.3° | 0°, 9.4° → 3.1°, 8.8° | 7.2°, 17.0° → 7.2°, 11.6° | 0°, 10.4° → 4.2°, 9.8° | 0°, 5.9° same |
+| Curve points, full detail | 48,232 → 52,678 | 50,014 → 54,344 | 89,980 → 90,763 | 137,573 → 148,050 | 54,321 → 54,331 | 125,073 same |
+| Curve points, coarse floor | 9,219 same | 5,994 same | 10,147 same | 15,786 same | 9,439 same | 30,978 same |
+| Whole-tree wood triangles | 206,740 → 257,816 (+25%) | 179,012 → 186,224 (+4%) | 299,040 → 297,632 (−0.5%) | 464,604 → 493,068 (+6%) | 243,228 → 249,688 (+3%) | 357,772 same |
+| Close-view wood triangles | 915,884 → 1,319,096 (+44%) | 427,376 → 559,388 (+31%) | 465,328 → 522,496 (+12%) | 1,273,000 → 1,847,872 (+45%) | 948,428 → 1,030,312 (+9%) | 605,428 same |
+| Leaf area (leaf counts unchanged) | 20,423 → 19,681 (−3.6%) | 30,675 → 30,690 | 37,190 → 37,177 | 55,122 → 53,931 (−2.2%) | 22,910 → 22,893 | 62,250 same |
+
+The ninth decile of the turn per 6 cm window fell on the three stiff broadleaves: the same turn is drawn over a longer arc. The criterion asks for 10° or more and the maple reads 11.1°.
+
+At their own preset ages, `a3cdb536d` → this build: leaf counts unchanged on all twelve presets; leaf area `ordinary` −1.5%, Japanese maple (age 48) −3.5%, Yoshino cherry −3.7%, Laurelin −0.5%, Telperion +0.1%; curve points `ordinary` +7.6%, maple +9.0%, cherry +7.1%, Telperion +8.9%, Laurelin +3.4%; Scots pine, Norway spruce and date palm the same to the point.
+
+**Pixels.** The gate measured four features on the two sky sprays. The same features on the same cameras, traced along the twig's centre line in the still from end to end:
+
+| Feature | `a3cdb536d` (gate) | This build |
+|---|---|---|
+| Maple, central Y fork, left arm | 205 px within 0.28 px | 215 px, 6.5 px off straight |
+| Maple, central Y fork, right arm | 147 px within 0.39 px | 263 px, 8.9 px |
+| Oak, right-hand diagonal | 366 px within 1.36 px | 399 px, 6.5 px |
+| Maple, upper-left diagonal | 269 px within 0.46 px | its last 349 px, 2.7 px; the whole 476 px, 8.5 px |
+
+**The maple's upper-left diagonal is the one that still reads straight.** Its two joints turn 14° and 16°, but both turn mostly in the line of sight of that camera, so its last 270 px still lie within one pixel of a line. No rule of the wood can promise a turn across every camera.
+
+Every run of drawn wood in each frame, the wood projected through the still's own camera (matched to the still: 99.6% to 100% of the projected samples fall on twig pixels):
+
+| Runs of 150 px or more | `a3cdb536d` | This build |
+|---|---|---|
+| Oak sky spray, within 1 px of straight; longest | 29; 326 px | 22; 256 px |
+| the same, within 0.5 px | 29; 306 px | 16; 248 px |
+| Maple sky spray, within 1 px; longest | 26; 314 px | 9; 270 px |
+| the same, within 0.5 px | 24; 298 px | 7; 187 px |
+
+**Runs of 150 px within a pixel remain, and will while a spray needs straight wood.** That camera stands 1.05 to 1.6 m from the twigs it frames, a quarter of a millimetre a pixel at the nearest. The straight half of a 9 to 13.5 cm internode is 4.5 to 6.9 cm, 150 to 250 px there by itself. What is left on the oak is those seats in the foreground, each between two visible bends.
+
+**Seen.** All 30 stills rendered again on this build: `/tmp/telperion-gallery/organic-sympodial-twigs/after/`, also `/tmp/twigs3/after-r4/` and `/tmp/twigs3/after-final/` (checksums `/tmp/twigs3/after-final.md5`). The stills the gate's second round saw are kept in `/tmp/telperion-gallery/organic-sympodial-twigs/round2-a3cdb536d/`. Sheets: [`sky-spray-round3.jpg`](./sky-spray-round3.jpg) and [`macro-bare-round3.jpg`](./macro-bare-round3.jpg), `a3cdb536d` left of this build. I viewed both sky sprays at full size, both bare macros, the bare close-ups of the beech, birch and willow and the close-ups in leaf of the maple, oak and beech, each beside its still of `a3cdb536d`.
+
+- **Oak sky spray.** The central spray flows: its leader and both side shoots are long S curves where they were three straight pieces each, and the spur at the upper middle turns at its end. The right-hand diagonal bows. The short spur at the left of centre and the thick foreground shoots still read as straight pieces between their bends.
+- **Maple sky spray.** Both Y forks curve, arm by arm, and their tips turn. The long upper-left diagonal and the thick shoot crossing the lower middle still read as nearly straight lines.
+- **Macros, bare.** The oak's twigs wave where they were jointed; the maple's fan is the same fan with softer lines. No elbow in either.
+- **Beech, birch, willow, bare close-ups.** The same crowns. The birch's and the willow's arches are unchanged to the eye; no corner.
+- **In leaf.** The maple, oak and beech keep their form and density; I could not see the maple's 3.6% or the beech's 2.2% of leaf area.
+- **Spruce.** No pixel different in its four stills.
+- **Still short of the reference:** flat-cut tips, no buds, smooth even tubes, and the maple's long thin runs. The gate left the tips and the maple's reach to later specs.
+
+**The cost is not modest at a close view.** The host asked that wood triangles grow modestly. Whole-tree they grow 3% to 6% on four species and fall on the birch, but 25% on the maple, where nearly half the shoots are one internode and each gained a node. At a close view they grow 44% on the maple, 45% on the beech and 31% on the oak. The tessellator cuts an arc by its length times its turn, and half of every internode is now an arc. Scaling the rule by how far wood crooks kept that off the willow, the birch and the conifers; on the stiff broadleaves it is what the curve costs.
+
+**Verification, on this build.**
+
+- `generation_limit_guard` 2 passed; `telperion-render --lib compile_size` 2 passed; `--lib twig attachment mesh_detail spray foliage_pack` 52 passed; `organic_twigs` 5 passed with its report; `cargo test --profile ci -p telperion-core --no-default-features --lib` 175 passed.
+- Contact: every twig rooted and every spray seated within 0.5 mm at full detail and at the coarse floor, at unchanged bounds (`twigs_and_leaves_maintain_exact_spatial_contact`).
+- GATE_LINE
+- Review: REVIEW_LINE
 
 ## Outcome
 
@@ -83,16 +153,18 @@ I viewed every one of the 30 stills of this build, at full size or on these shee
 - **A needled tree with almost no twig reach loses sprays.** Measured on the first build and not again on this one: the spruce of `attachment_tests` with `twigReachM` walked to 0.05, seed 101, age 50, drew 2.8% fewer sprays with its forks and half with them turned off. No shipped preset is near it.
 - **A twig's first edge runs inside its bearer**, 1.7 cm at the median, the same on `master`. Every measurement above starts at the twig's own first node.
 
-## `generation_digest`, seed 42
+## `generation_digest`, seed 42, on the round 3 build
+
+The spruce's and the Scots pine's lines are those of `a3cdb536d`, to the character.
 
 `DIGEST_SEEDS=42 cargo run --profile ci -p telperion-render --example generation_digest japanese-maple oregon-white-oak silver-birch european-beech weeping-willow norway-spruce scots-pine`:
 
 ```json
-{"fieldOnly":{"field":"88bd066f30a18b7a","leaves":"669b18c6d2d9c95b","plan":"19b8703babdacc01"},"mesh":"e6053ee0c9f1a4d3","pipeline":{"element":"b91e3ec327774b2c","field":"88bd066f30a18b7a","leaves":"9b06dc11ce520822","plan":"19b8703babdacc01","structure":"c7a63a2d775575bb","tree":"cacac737c82660c2","wood":"92d96fc79cf069bf"},"preset":"japanese-maple","seed":42}
-{"fieldOnly":{"field":"036be661d32ba666","leaves":"669b18c6d2d9c95b","plan":"7c91fdd76e5ca577"},"mesh":"2d19e8a06ce51706","pipeline":{"element":"945ecfc269e49590","field":"036be661d32ba666","leaves":"bbadcc0237c8a824","plan":"7c91fdd76e5ca577","structure":"5f648714a5561234","tree":"dc21727abcfef550","wood":"4b00aee37ba5c3c3"},"preset":"oregon-white-oak","seed":42}
-{"fieldOnly":{"field":"08f25dacd3a4e3f9","leaves":"669b18c6d2d9c95b","plan":"e1b926080ef727c3"},"mesh":"13fa5bfc68a35658","pipeline":{"element":"90f6a86a87f7a97d","field":"08f25dacd3a4e3f9","leaves":"d3ce6812eb5d2cde","plan":"e1b926080ef727c3","structure":"72182f2e8cfe197d","tree":"fc2b2bc1865dba9c","wood":"8e44732e217a9176"},"preset":"silver-birch","seed":42}
-{"fieldOnly":{"field":"0a0f912e977e1523","leaves":"669b18c6d2d9c95b","plan":"110785b68b331fba"},"mesh":"ea5a8811645c6380","pipeline":{"element":"aee25f6af126450a","field":"0a0f912e977e1523","leaves":"166a041af5ec2c49","plan":"110785b68b331fba","structure":"ec3f53b8c31aa442","tree":"0bf751bdd450f1fa","wood":"d0e00ba0e8a78a5c"},"preset":"european-beech","seed":42}
-{"fieldOnly":{"field":"670ac51bf0c2426a","leaves":"669b18c6d2d9c95b","plan":"28ffebf8e2c2e165"},"mesh":"9a5f5e9bebb278da","pipeline":{"element":"4989552176e7ac8e","field":"670ac51bf0c2426a","leaves":"5463de246ca1a08b","plan":"28ffebf8e2c2e165","structure":"ea97bfdc67445acd","tree":"4b00301e5322cdb5","wood":"55a4684c3298426b"},"preset":"weeping-willow","seed":42}
+{"fieldOnly":{"field":"e9ac4ec902ef5791","leaves":"669b18c6d2d9c95b","plan":"ae8efaf884c969dc"},"mesh":"3abd69aa25f8e96d","pipeline":{"element":"d42e289733e5675b","field":"e9ac4ec902ef5791","leaves":"342da60e2ea146eb","plan":"ae8efaf884c969dc","structure":"35715ba836456c5b","tree":"89828240c0351fe8","wood":"b32180ab5909c361"},"preset":"japanese-maple","seed":42}
+{"fieldOnly":{"field":"007fb4a3589a3911","leaves":"669b18c6d2d9c95b","plan":"4463c2b21da9fb91"},"mesh":"83da449b3561cb10","pipeline":{"element":"945ecfc269e49590","field":"007fb4a3589a3911","leaves":"758c807c2f2604a1","plan":"4463c2b21da9fb91","structure":"207c87f40d39637d","tree":"5e34664342d8bc6f","wood":"94777705a8b2d357"},"preset":"oregon-white-oak","seed":42}
+{"fieldOnly":{"field":"d897e004b0d85e7f","leaves":"669b18c6d2d9c95b","plan":"7105214053df49e4"},"mesh":"c928b6ba2facdbe4","pipeline":{"element":"4b17408867ca784a","field":"d897e004b0d85e7f","leaves":"ca88aaadb227d3b4","plan":"7105214053df49e4","structure":"8e8aa58ab65f97e6","tree":"ef9e6b62db33431f","wood":"8c423ad0911260d4"},"preset":"silver-birch","seed":42}
+{"fieldOnly":{"field":"4c66c1c8e6501c31","leaves":"669b18c6d2d9c95b","plan":"80612d30caa8f20f"},"mesh":"aceb5b64c521c9cb","pipeline":{"element":"cc426214d961f9aa","field":"4c66c1c8e6501c31","leaves":"1b0bf0dd73940b18","plan":"80612d30caa8f20f","structure":"16dd3fa8c37f9df3","tree":"ca114430efe90040","wood":"a7954ede7fa308d0"},"preset":"european-beech","seed":42}
+{"fieldOnly":{"field":"41a82a99857d37da","leaves":"669b18c6d2d9c95b","plan":"51ce8fbdae97a14b"},"mesh":"4be3557315d8ecb7","pipeline":{"element":"74b7719af8455361","field":"41a82a99857d37da","leaves":"994b8e0f2bfff4d6","plan":"51ce8fbdae97a14b","structure":"8ae61f424e3d4733","tree":"665445b32f562833","wood":"480a88a58ea5c37e"},"preset":"weeping-willow","seed":42}
 {"fieldOnly":{"field":"bae0b7f0fdd0a9dc","leaves":"669b18c6d2d9c95b","plan":"72e4eb6aa71a8743"},"mesh":"38434d639f25a3a4","pipeline":{"element":"a135b818ba6cb724","field":"bae0b7f0fdd0a9dc","leaves":"203bd7d4eeebc8dd","plan":"72e4eb6aa71a8743","structure":"e388a0e409637eb8","tree":"c0350c1316114daa","wood":"763fddbd54bed226"},"preset":"norway-spruce","seed":42}
 {"fieldOnly":{"field":"ac3a48060a3b02f6","leaves":"669b18c6d2d9c95b","plan":"968571e19d1a8a75"},"mesh":"e1130f46a0e78f0c","pipeline":{"element":"825b394f6f3ad976","field":"ac3a48060a3b02f6","leaves":"e5ac328fe267c014","plan":"968571e19d1a8a75","structure":"f39317ff32f3a48e","tree":"2cb415340592a518","wood":"a425e2b9e082073e"},"preset":"scots-pine","seed":42}
 ```

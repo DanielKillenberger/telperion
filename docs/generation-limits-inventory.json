@@ -2833,9 +2833,21 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 2 )",
+    "site": ". min ( 2 . 0 * rb )",
     "classification": "algorithm",
-    "reason": "A bend is laid as at least its two ends, where the wood leaves one straight internode and meets the next; more nodes follow the turn (organic-sympodial-twigs R1)."
+    "reason": "A bend reaches into one internode at most twice as far as into the other, so the chord between its two nodes turns under 18 degrees from either at the most a joint turns; it shapes a curve and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 2 . 0 * ra )",
+    "classification": "algorithm",
+    "reason": "A bend reaches into one internode at most twice as far as into the other, so the chord between its two nodes turns under 18 degrees from either at the most a joint turns; it shapes a curve and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if half < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "A tip whose bud does not turn, or whose wood does not crook, stays one node; the bud's bend grows continuously from nothing with either (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",

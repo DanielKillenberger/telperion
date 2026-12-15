@@ -438,3 +438,118 @@ fn a_fork_leaves_by_its_leaf_pressed_level_by_degree_of_needles() {
         }
     }
 }
+
+/// A shoot laid level through internodes of `lens`, turning `turn` at
+/// every joint, one way and then the other.
+fn zigzag(lens: &[f64], turn: f64) -> Vec<super::rng::V3> {
+    let mut at = vec![[0.0; 3]];
+    for (i, len) in lens.iter().enumerate() {
+        let (heading, from) = (if i % 2 == 0 { 0.0 } else { turn }, at[i]);
+        at.push([
+            from[0] + len * heading.cos(),
+            from[1] + len * heading.sin(),
+            0.0,
+        ]);
+    }
+    at
+}
+
+/// Where leafy wood crooks, every internode keeps the same share of its
+/// own length straight for its spray, whatever its neighbours' lengths,
+/// and its bends take the rest: half each, or all of it at the one bend
+/// of a shoot's first or last internode. The chord between a bend's two
+/// nodes turns under 18 degrees from either internode up to the most a
+/// joint turns. Under kept needles the bend is the arc it was, and the
+/// degree between has no step.
+#[test]
+fn an_internode_keeps_its_share_straight_and_its_bends_take_the_rest() {
+    use super::rng::{dot, norm, sub, V3};
+    use super::twigs::bend_nodes;
+    let angle = |a: V3, b: V3| (dot(a, b) / (norm(a) * norm(b))).clamp(-1.0, 1.0).acos();
+    // What the joints of a shoot take of the internode before and after.
+    let took = |at: &[V3], bends: (f64, f64)| {
+        let mut took = vec![(0.0, 0.0); at.len()];
+        for j in 1..at.len() - 1 {
+            let nodes = bend_nodes(at, j, [0.0; 3], bends);
+            assert_eq!(nodes.len(), 2);
+            let ((from, leaves), (to, meets)) = (nodes[0], nodes[1]);
+            let (before, after) = (sub(at[j], at[j - 1]), sub(at[j + 1], at[j]));
+            // It leaves one internode and meets the next along them.
+            assert!(angle(leaves, before) < 1e-7 && angle(meets, after) < 1e-7);
+            assert!(angle(sub(at[j], from), before) < 1e-7 && angle(sub(to, at[j]), after) < 1e-7);
+            let most = 18.0_f64.to_radians();
+            assert!(angle(before, sub(to, from)) <= most && angle(sub(to, from), after) <= most);
+            took[j] = (norm(sub(at[j], from)), norm(sub(to, at[j])));
+        }
+        took
+    };
+    // The joint cap, `twig_steer::NODE_TURN`.
+    let cap = 0.45;
+    let shoots = [
+        vec![0.09; 4],
+        vec![0.05, 0.12, 0.07, 0.10, 0.04],
+        vec![0.03, 0.14],
+    ];
+    for lens in &shoots {
+        for turn in [0.004, 0.02, 0.1, 0.3, cap] {
+            let at = zigzag(lens, turn);
+            let crooked = took(&at, (0.25, 1.0));
+            for (i, len) in lens.iter().enumerate() {
+                let straight = len - crooked[i].1 - crooked[i + 1].0;
+                assert!(
+                    straight >= 0.5 * len - 1e-12,
+                    "{lens:?} at {turn}: internode {i} keeps {straight} of {len}"
+                );
+                // Even internodes that turn enough to fill their room
+                // keep exactly their share.
+                if lens[0] == 0.09 && turn >= 0.1 {
+                    assert!((straight - 0.045).abs() < 1e-12, "{i}: {straight}");
+                }
+            }
+            // Under needles: one radius, over three tenths of the shorter.
+            let needled = took(&at, (0.3, 0.0));
+            for j in 1..lens.len() {
+                let arc = (0.2 * (0.5 * turn).tan()).min(0.3 * lens[j - 1].min(lens[j]));
+                assert!((needled[j].0 - arc).abs() < 1e-12 && (needled[j].1 - arc).abs() < 1e-12);
+            }
+            // By degree between the two.
+            for k in 0..100 {
+                let at_degree = |k: i32| took(&at, (0.25, f64::from(k) / 100.0));
+                for (a, b) in at_degree(k).iter().zip(at_degree(k + 1)) {
+                    assert!((a.0 - b.0).abs() < 0.005 && (a.1 - b.1).abs() < 0.005);
+                }
+            }
+        }
+    }
+}
+
+/// A shoot of one internode has no joint, so its end turns as far as its
+/// wood crooks: its straight wood stops two shares short of its length
+/// and the rest bends to where its bud heads. Under kept needles, and
+/// where the end does not turn, it stays one node, and the bend grows
+/// from nothing with either.
+#[test]
+fn a_shoot_of_one_internode_turns_at_its_end_as_far_as_its_wood_crooks() {
+    use super::rng::{norm, sub, V3};
+    use super::twigs::bend_nodes;
+    let (len, most, along): (f64, f64, V3) = (0.08, 0.25, [1.0, 0.0, 0.0]);
+    let at = [[0.0; 3], [len, 0.0, 0.0]];
+    let bud = |turn: f64| [turn.cos(), turn.sin(), 0.0];
+    assert_eq!(
+        bend_nodes(&at, 1, bud(0.3), (0.3, 0.0)),
+        vec![(at[1], along)]
+    );
+    assert_eq!(bend_nodes(&at, 1, along, (most, 1.0)), vec![(at[1], along)]);
+    for crook in [1e-9, 0.25, 0.5, 1.0] {
+        let nodes = bend_nodes(&at, 1, bud(0.3), (most, crook));
+        let half = crook * most * len;
+        let tip = [len - half + half * bud(0.3)[0], half * bud(0.3)[1], 0.0];
+        assert_eq!(nodes.len(), 2);
+        assert!(norm(sub(nodes[0].0, [len - 2.0 * half, 0.0, 0.0])) < 1e-12);
+        assert!(norm(sub(nodes[1].0, tip)) < 1e-12);
+        assert!(nodes[0].1 == along && nodes[1].1 == bud(0.3));
+    }
+    // A slight turn bends at the wood's radius, short of its room.
+    let slight = bend_nodes(&at, 1, bud(0.002), (most, 1.0));
+    assert!((norm(sub(at[1], slight[0].0)) - 2.0 * 2.0 * 0.001_f64.tan()).abs() < 1e-9);
+}

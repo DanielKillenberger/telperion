@@ -55,3 +55,19 @@ Doing: the workspace run on round 5's code. What hindered: I had not run `genera
 ## 15 Dec 2026, 03:05: a test that did not compile without geometry, found by the reviewer
 
 Doing: review round 8. What hindered: the bound test I added in round 7 took its traits from `environment_tests::traits_of`, a module compiled only with the `geometry` feature, so `cargo test --no-default-features --lib` did not compile. The workspace nextest run I use while the gate's own test run is blocked by the two render tests does not build the core without geometry; the gate does, as its own stage, and I had not run the gate on that head. Cost: the eighth review round, the last under the cap. What would have removed it: running the gate on every head that changes code even though its test run cannot pass here, for its other three stages; or a `--stages` flag on `scripts/gate.py` to run the package check and the core without geometry alone.
+
+## 15 Dec 2026, 03:55: a measuring patch that did not apply, read as four results
+
+Doing: the visual gate's round 3 fix, comparing four variants of the bend's share through temporary knobs. What hindered: the knob was patched in by an exact-string script after `cargo fmt` had re-wrapped the line, so the patch matched nothing and four "variants" ran the same code and printed the same figures. I read them as "this knob does nothing" before I looked at the diff. Cost: about 15 minutes and four builds. What would have removed it: a patch script that asserts its match count before it writes, which every one after it does.
+
+## 15 Dec 2026, 04:05: the drawn curve is not the nodes joined up
+
+Doing: moving the test's turn-within-8-cm measure from the nodes' chords to the curve a shoot is drawn as. What hindered: the first two cuts stitched tree nodes into a line and read 193° to 541°. A fork's curve starts one or two millimetres off its bearer's node, and a tenth of the shoots are drawn in several runs that start again at a collar's mouth, so a stitched line doubles back. Nothing says so where `Curve::runs` is defined. Cost: three attempts, about 25 minutes. What would have removed it: a line in `surface/curve.rs` saying a run starts off its bearer's node, and a helper that returns a shoot's drawn line.
+
+## 15 Dec 2026, 04:20: half a pass spent before measuring the still in pixels
+
+Doing: the same fix. The gate stated its defect in pixels on two stills (a 366 px run within 1.36 px). What hindered: I built and measured the fix in metres on the tree (rods, ruled wood) and only then looked at the gate's own feature: the oak's diagonal still read 371 px within 1.5 px, because its one joint turned 1°, which no share of an internode given to a bend can show. The projection that found it (a dump of the drawn wood through the still's camera, matched to the still's twig pixels) took 20 minutes to write and named the shoot at once. It also cost a wrong turn of its own: the maple's still is grown to its preset's age of 48 and my dump to the test's 40, so nothing matched until I read the preset. Cost: about 45 minutes, one extra build and render. What would have removed it: a `--dump-curve` or a pixel-run report on the headless example, so a defect stated in pixels is reproduced in pixels before any rule is changed. A line for a spec, not built here: the example is in `crates/telperion-render/`, outside this build.
+
+## 15 Dec 2026, 04:25: the guard hook and a compound command
+
+Doing: clearing a scratch worktree. What hindered: the `dcg` hook refused a compound command that ended in `rm -rf` of the worktree's directory. It was right to; `git worktree remove` is the command. Cost: one refused call.

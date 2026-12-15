@@ -3,7 +3,9 @@
 //! willow and Norway spruce:
 //! 1. A shoot curves and never folds: smooth at every joint, no elbow
 //!    within a short length of itself, hardly one of 15 cm or more ruler
-//!    straight from its collar to its tip, and no corkscrew.
+//!    straight from its collar to its tip, and no corkscrew. Where leafy
+//!    wood crooks, none of 4 cm or more is one straight line, and under
+//!    half its wood is drawn in ruler-straight runs of 6 cm or more.
 //! 2. Forks are shoots too, of several internodes, and the wood is not
 //!    mostly as thin as a living tip.
 //! 3. No twig leaves its bearer and no leaf its twig.
@@ -11,7 +13,7 @@
 //!    budget, at full detail and at the coarse floor.
 //! 5. A seeded build repeats exactly.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use telperion_core::{
     foliage::transform_point,
     math::Vec3,
@@ -45,8 +47,15 @@ struct CurvatureStats {
     max_cubic_eighth_deg: f64,
     /// The most two consecutive edges of one shoot turn at a node.
     max_node_turn_deg: f64,
-    /// The most one shoot turns within `SPAN` of its own length.
+    /// The most one shoot's drawn curve turns within `SPAN` of its own
+    /// length.
     max_span_turn_deg: f64,
+    /// The share of the shoots of `SHORT` or more whose nodes all stand
+    /// on one straight line, within a thousandth of the shoot's length.
+    rod_share: f64,
+    /// The share of the drawn twig wood, by length, in runs of `RULER` or
+    /// more that stay within `RULER_SAG` of a straight line.
+    ruler_share: f64,
     /// The shoots, primaries and forks, at least `LONG` from collar to tip.
     long_shoots: usize,
     /// The share of those that bow under 1% of their length.
@@ -57,6 +66,15 @@ struct CurvatureStats {
 const SPAN: f64 = 0.08;
 /// The length of shoot, in metres, from which a straight one is a rod.
 const LONG: f64 = 0.15;
+/// The length of shoot, in metres, from which one straight line is a
+/// needle: a spur of 4 cm. And how many of its lengths to one of its sag
+/// make it a rod: a pixel off straight in 150.
+const SHORT: f64 = 0.04;
+const ROD: f64 = 150.0;
+/// A run of wood that reads as ruled, in metres: 150 pixels long and
+/// within a pixel of straight in a still 40 cm across.
+const RULER: f64 = 0.06;
+const RULER_SAG: f64 = 0.0004;
 
 fn degrees(a: Vec3, b: Vec3) -> f64 {
     let la = a.length();
@@ -90,6 +108,100 @@ fn shoots(tree: &Tree) -> Vec<(bool, Vec<Vec3>)> {
         shoot.1.push(node.position);
     }
     by_branch.into_values().collect()
+}
+
+/// The point a share `t` along the curve drawn from `a` to `b`.
+fn stretch_at(a: &CurvePoint, b: &CurvePoint, t: f64) -> Vec3 {
+    let d = b.centre - a.centre;
+    let (ta, tb) = (tangent(a) * d.length(), tangent(b) * d.length());
+    a.centre + d * (t * t * (3. - 2. * t)) + (ta * (1. - t) - tb * t) * (t * (1. - t))
+}
+
+/// The twig wood as it is drawn, in unbroken lines: each stretch of a
+/// curve run into a twig's node, cut every 4 mm and in eight at least.
+/// A line is a shoot, or a part of one where the curve starts a new run
+/// (at a collar's mouth). A fork's starts where the curve leaves its
+/// bearer, a millimetre or two off the node there; a primary's at its
+/// own first node, as in `shoots`.
+fn drawn_lines(tree: &Tree, curve: &Curve) -> Vec<Vec<Vec3>> {
+    let key = |p: Vec3| [p.x.to_bits(), p.y.to_bits(), p.z.to_bits()];
+    let (mut twig, mut off_limb) = (HashSet::new(), HashSet::new());
+    for (i, node) in tree.nodes.iter().enumerate() {
+        if node.kind != NodeKind::Twig {
+            continue;
+        }
+        twig.insert(key(node.position));
+        let bearer = &tree.nodes[node.parent.unwrap() as usize];
+        if node.branch as usize == i && bearer.kind != NodeKind::Twig {
+            off_limb.insert(key(node.position));
+        }
+    }
+    let mut lines = Vec::new();
+    for run in &curve.runs {
+        let mut line = Vec::new();
+        for pair in curve.run_points(run).windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let to = key(b.centre);
+            if !twig.contains(&to) || off_limb.contains(&to) {
+                lines.push(std::mem::take(&mut line));
+                continue;
+            }
+            if line.is_empty() {
+                line.push(a.centre);
+            }
+            let n = ((b.centre.distance(a.centre) / 0.004).ceil() as u32).max(8);
+            line.extend((1..=n).map(|k| stretch_at(&a, &b, f64::from(k) / f64::from(n))));
+        }
+        lines.push(line);
+    }
+    lines.retain(|line| line.len() > 1);
+    lines
+}
+
+/// The most `line` turns within `span` of its own length, in degrees:
+/// the turns between its chords, summed over every stretch that long.
+fn most_turn_within(line: &[Vec3], span: f64) -> f64 {
+    let mut turns = Vec::with_capacity(line.len());
+    let mut along = 0.0;
+    for w in line.windows(3) {
+        along += w[0].distance(w[1]);
+        turns.push((along, degrees(w[1] - w[0], w[2] - w[1])));
+    }
+    let mut most = 0.0_f64;
+    for (i, &(from, _)) in turns.iter().enumerate() {
+        let within = turns[i..].iter().take_while(|&&(at, _)| at - from <= span);
+        most = most.max(within.map(|&(_, t)| t).sum());
+    }
+    most
+}
+
+/// How far `line` stands off the chord between its ends, at its most.
+fn sag(line: &[Vec3]) -> f64 {
+    let chord = *line.last().unwrap() - line[0];
+    let u = chord * (1.0 / chord.length().max(1e-12));
+    let off = |p: Vec3| ((p - line[0]) - u * (p - line[0]).dot(u)).length();
+    line.iter().map(|&p| off(p)).fold(0.0, f64::max)
+}
+
+/// The length of `line` in runs of `RULER` or more within `RULER_SAG` of
+/// straight, cutting it from its start into the longest such runs, and
+/// its whole length.
+fn ruled(line: &[Vec3]) -> (f64, f64) {
+    let (mut ruled, mut whole) = (0.0, 0.0);
+    let mut i = 0;
+    while i + 1 < line.len() {
+        let mut j = i + 1;
+        while j + 1 < line.len() && sag(&line[i..=j + 1]) <= RULER_SAG {
+            j += 1;
+        }
+        let run: f64 = line[i..=j].windows(2).map(|w| w[0].distance(w[1])).sum();
+        whole += run;
+        if run >= RULER {
+            ruled += run;
+        }
+        i = j;
+    }
+    (ruled, whole)
 }
 
 fn measure_twig_curvature(tree: &Tree, curve: &Curve) -> CurvatureStats {
@@ -142,11 +254,7 @@ fn measure_twig_curvature(tree: &Tree, curve: &Curve) -> CurvatureStats {
         let Some(&(a, b)) = into.get(&key(node.position)) else {
             continue;
         };
-        let d = b.centre - a.centre;
-        let (ta, tb) = (tangent(&a) * d.length(), tangent(&b) * d.length());
-        let at = |t: f64| {
-            a.centre + d * (t * t * (3. - 2. * t)) + (ta * (1. - t) - tb * t) * (t * (1. - t))
-        };
+        let at = |t: f64| stretch_at(&a, &b, t);
         let mut prev = tangent(&a);
         for k in 0..8 {
             let chord = at(f64::from(k + 1) / 8.) - at(f64::from(k) / 8.);
@@ -163,25 +271,34 @@ fn measure_twig_curvature(tree: &Tree, curve: &Curve) -> CurvatureStats {
         }
     }
 
-    let (mut max_node, mut max_span) = (0.0_f64, 0.0_f64);
+    // The chords between a shoot's nodes bound how far any one node
+    // turns. A bend reaches further into one internode than the other,
+    // so those chords put most of its turn on one node; what a shoot
+    // turns within `SPAN` is read off the curve it is drawn as.
+    let mut max_node = 0.0_f64;
     for (_, pts) in shoots.iter().filter(|(_, pts)| pts.len() >= 3) {
-        // The turn at each inner node, and its distance along the shoot.
-        let mut turns = Vec::with_capacity(pts.len() - 2);
-        let mut along = 0.0;
         for w in pts.windows(3) {
-            along += w[0].distance(w[1]);
-            turns.push((along, degrees(w[1] - w[0], w[2] - w[1])));
-        }
-        for (i, &(from, turn)) in turns.iter().enumerate() {
-            max_node = max_node.max(turn);
-            let span: f64 = turns[i..]
-                .iter()
-                .take_while(|&&(at, _)| at - from <= SPAN)
-                .map(|&(_, t)| t)
-                .sum();
-            max_span = max_span.max(span);
+            max_node = max_node.max(degrees(w[1] - w[0], w[2] - w[1]));
         }
     }
+    let drawn = drawn_lines(tree, curve);
+    let max_span = drawn
+        .iter()
+        .map(|line| most_turn_within(line, SPAN))
+        .fold(0.0, f64::max);
+    let short: Vec<_> = shoots
+        .iter()
+        .map(|(_, pts)| pts)
+        .filter(|pts| path(pts) >= SHORT)
+        .collect();
+    let rods = short
+        .iter()
+        .filter(|pts| sag(pts) * ROD < path(pts))
+        .count();
+    let (ruler, wood) = drawn
+        .iter()
+        .map(|line| ruled(line))
+        .fold((0.0, 0.0), |sum, run| (sum.0 + run.0, sum.1 + run.1));
     let q = |v: &[f64], p: f64| {
         if v.is_empty() {
             0.0
@@ -201,6 +318,8 @@ fn measure_twig_curvature(tree: &Tree, curve: &Curve) -> CurvatureStats {
         max_cubic_eighth_deg: max_eighth,
         max_node_turn_deg: max_node,
         max_span_turn_deg: max_span,
+        rod_share: rods as f64 / short.len().max(1) as f64,
+        ruler_share: ruler / wood.max(1e-12),
         long_shoots,
         straight_share: straight as f64 / long_shoots.max(1) as f64,
     }
@@ -519,6 +638,20 @@ fn organic_twig_curvature_and_smoothness_across_species() {
             Preset::JapaneseMaple | Preset::OregonWhiteOak | Preset::EuropeanBeech
         );
         if stiff {
+            // And no ruler. A joint turns by its least at least and a
+            // shoot of one internode turns at its end, so none of `SHORT`
+            // or more lies within a `ROD`th of its length of one straight
+            // line (a3cdb536d: 0.42 to 0.49 of them), and each internode
+            // keeps half of itself straight for its spray and gives the
+            // rest to its bends, so under half the wood lies in runs of
+            // `RULER` or more within `RULER_SAG` of straight (a3cdb536d:
+            // 0.79 to 0.84; measured 0.29 to 0.37).
+            assert!(
+                stats.rod_share <= 0.002 && stats.ruler_share <= 0.50,
+                "{preset:?}: {:.3} of shoots are rods and {:.3} of the wood is ruled",
+                stats.rod_share,
+                stats.ruler_share
+            );
             assert!(
                 form.straight_run_cm[0] <= 12.0 && form.straight_run_cm[1] <= 16.0,
                 "{preset:?}: shoots run straight for {:?} cm",
@@ -721,15 +854,20 @@ fn twigs_and_leaves_maintain_exact_spatial_contact() {
 #[test]
 fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
     // Full-detail curve points, the whole-tree view's wood vertices and
-    // triangles, and coarse curve points. The first three are about a
-    // tenth over what age 40, seed 42 measures, so the wood cannot grow
-    // unnoticed. A broadleaf's triangles are a quarter to two fifths over
-    // 580dad913: what nodes 9 cm apart, forks' spurs and a collar cost.
-    // The maple's are 6% under, its leaders ending in their pairs. The coarse
-    // tree has no twig of its own to curve, and measures what d834c2460
-    // did: its cap is a twentieth over that.
+    // triangles, and coarse curve points. The first three were set about
+    // a tenth over what age 40, seed 42 measured on a3cdb536d, so the
+    // wood cannot grow unnoticed. A broadleaf's triangles were then a
+    // quarter to two fifths over 580dad913: what nodes 9 cm apart, forks'
+    // spurs and a collar cost. Bends that take half of every internode
+    // where leafy wood crooks, and a turned end on every shoot of one
+    // internode, add up to 9% to the points and 4% to these triangles
+    // and stay under those caps, but for the maple: its small crown fills
+    // this view, its bends cut finer, and its vertices and triangles
+    // measure 19% and 22% more (211,424 and 251,704). Those two caps are
+    // a tenth over that. The coarse tree has no twig of its own to curve,
+    // and measures what d834c2460 did: its cap is a twentieth over that.
     let caps: [(Preset, usize, usize, usize, usize); 6] = [
-        (Preset::JapaneseMaple, 53_100, 195_500, 227_500, 9_700),
+        (Preset::JapaneseMaple, 53_100, 232_500, 277_000, 9_700),
         (Preset::OregonWhiteOak, 55_100, 178_000, 197_000, 6_300),
         (Preset::SilverBirch, 98_100, 296_000, 326_000, 10_650),
         (Preset::EuropeanBeech, 151_500, 476_000, 512_000, 16_600),
@@ -879,7 +1017,7 @@ fn report_six_species_organic_twig_metrics() {
             .map(|m| f64::from(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]))
             .sum();
         eprintln!(
-            "{preset:?}: build {:.3}s | leaves {} area {area:.0} | pts {} (coarse {}) runs {} clusters {} | whole tris {} verts {} | close tris {} verts {} | bow p50 {:.4} p90 {:.4} | tort p50 {:.4} p90 {:.4} | max_joint {:.1}deg max_eighth {:.1}deg max_node {:.1}deg max_span {:.1}deg | straight {:.4} of {} | forks {}/{} | twigs {}",
+            "{preset:?}: build {:.3}s | leaves {} area {area:.0} | pts {} (coarse {}) runs {} clusters {} | whole tris {} verts {} | close tris {} verts {} | bow p50 {:.4} p90 {:.4} | tort p50 {:.4} p90 {:.4} | max_joint {:.1}deg max_eighth {:.1}deg max_node {:.1}deg max_span {:.1}deg | straight {:.4} of {} | rods {:.4} ruled {:.4} | forks {}/{} | twigs {}",
             times[2],
             leaves.len(),
             curve.points.len(),
@@ -900,6 +1038,8 @@ fn report_six_species_organic_twig_metrics() {
             stats.max_span_turn_deg,
             stats.straight_share,
             stats.long_shoots,
+            stats.rod_share,
+            stats.ruler_share,
             stats.secondary_curved,
             stats.secondary_twigs,
             stats.primary_twigs,

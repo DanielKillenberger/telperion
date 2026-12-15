@@ -13,9 +13,9 @@ use super::rng::{
 use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
 use super::twig_steer::{
-    arch, bend_most, crook_length, ease_node, ease_turn, internode_bound, leaf_persistence,
-    level_off, level_radius, longest_internode, next_internode, node_spacing, spray_internode,
-    steer_step, turn_between, whips, ShootMotion,
+    arch, bend_most, crook_length, crookedness, ease_node, ease_turn, internode_bound,
+    leaf_persistence, level_off, level_radius, longest_internode, next_internode, node_least,
+    node_spacing, spray_internode, steer_step, turn_between, whips, ShootMotion,
 };
 use crate::math::{Transcendental, Vec3};
 use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree};
@@ -198,9 +198,8 @@ fn collect_active_bearers(
     Ok((bearers, tree_total_leaf))
 }
 
-/// The most one node of a bend turns, in radians: 18°.
-const BEND_FROM: f64 = 0.314_159_265_358_979_3;
-/// The radius wood bends at between two internodes, in metres.
+/// The radius wood bends at between two internodes, in metres: under
+/// kept needles, and ten times as wide where the leaves fall.
 const BEND_RADIUS: f64 = 0.2;
 
 /// One point a shoot is laid through.
@@ -218,6 +217,9 @@ struct Joint {
     /// the shoot: a second leaves opposite.
     forks: u8,
     out: V3,
+    /// At the tip of a shoot of one internode, the heading its end turns
+    /// to; else nothing.
+    bud: V3,
     /// The key its forks are drawn from.
     key: u64,
 }
@@ -231,63 +233,131 @@ struct Seat {
     joint: usize,
 }
 
-/// Joint `j` of a shoot as the nodes it is laid with: the two ends of
-/// its smooth C¹ bend, from where the wood leaves the straight internode
-/// before it to where it meets the next, and nodes between them where it
-/// turns past `BEND_FROM`. Rigid sprays need straight wood under them, so
-/// a shoot turns between its internodes, at the radius of the shorter
-/// one. The bend grows from nothing with the turn, so no shoot changes
-/// shape by a step, and a joint that does not turn stays one node.
-fn bend(pts: &[Joint], j: usize, most: f64, out: &mut Vec<(V3, f64, V3)>) {
+/// How far a bend from heading `ua` to `ub` reaches each way from its
+/// corner at its radius, in metres: nothing where the wood does not
+/// turn, so a bend grows from nothing with its turn. Wood that crooks
+/// bends ten times as wide as needled wood, so all but its slightest
+/// turns fill the room they have. None where the two headings give the
+/// bend no plane.
+fn bend_reach(ua: V3, ub: V3, crook: f64) -> Option<f64> {
+    // Half the turn, from the two headings' sum and difference.
+    let (along, across) = (norm(add(ua, ub)), norm(sub(ub, ua)));
+    if across < 1e-6 || along < 1e-6 {
+        return None;
+    }
+    Some(BEND_RADIUS * (1.0 + 9.0 * crook) * across / along)
+}
+
+/// Joint `j` of a shoot as the two nodes it is laid with: the ends of its
+/// smooth C¹ bend, from where the wood leaves the straight internode
+/// before it to where it meets the next. A joint turns `NODE_TURN` at
+/// most (`twig_steer::ease_node`), which one curve between two nodes
+/// carries, and one that does not turn stays one node.
+///
+/// Rigid sprays need straight wood under them, so a shoot turns between
+/// its internodes. Under kept needles it does so at the radius of the
+/// shorter one, over `most` of it at most. As far as its wood crooks
+/// (`twig_steer::crookedness`), each internode gives up `most` of itself
+/// to the bend at either end, and both shares to its one bend where its
+/// other end is the shoot's base or its tip: every internode keeps the
+/// same share of its own length straight, and the rest of the shoot is
+/// curve. A bend's longer side is twice its shorter at most, so the
+/// chord between its two nodes turns under 18° from either internode at
+/// the most a joint turns.
+fn bend(pts: &[Joint], j: usize, most: f64, crook: f64, out: &mut Vec<(V3, f64, V3)>) {
     out.clear();
     let (at, r) = (pts[j].at, pts[j].radius);
     let (a, b) = (sub(at, pts[j - 1].at), sub(pts[j + 1].at, at));
     let (la, lb) = (norm(a), norm(b));
     let (ua, ub) = (unit_or(a, pts[j].dir), unit_or(b, pts[j + 1].dir));
-    // Half the turn, from the two headings' sum and difference.
-    let (along, across) = (norm(add(ua, ub)), norm(sub(ub, ua)));
     // A shoot doubling back on itself has no plane to bend in.
-    if across < 1e-6 || along < 1e-6 {
+    let Some(reach) = bend_reach(ua, ub, crook) else {
         out.push((at, r, pts[j].dir));
         return;
-    }
-    let turn = 2.0 * across.atan2_fixed(along);
-    let short = la.min(lb);
-    let t = (BEND_RADIUS * across / along).min(most * short);
-    let (r0, r1) = (
-        r + (pts[j - 1].radius - r) * t / la,
-        r + (pts[j + 1].radius - r) * t / lb,
-    );
-    // Equal edges, each turned at most `BEND_FROM`, close the gap smoothly
-    // between the two straight internodes.
-    let n = ((turn / BEND_FROM).ceil() as usize).max(2);
-    let heading = |k: usize| {
-        let u = k as f64 / n as f64;
-        let (wa, wb) = (((1.0 - u) * turn).sin_fixed(), (u * turn).sin_fixed());
-        unit_or(add(scale(ua, wa), scale(ub, wb)), ub)
     };
-    let reach: f64 = (1..n)
-        .map(|k| ((k as f64 / n as f64 - 0.5) * turn).cos_fixed())
-        .sum();
-    let edge = t * along / reach;
-    let mut p = sub(at, scale(ua, t));
-    out.push((p, r0, ua));
-    for k in 1..n {
-        let u = k as f64 / (n - 1) as f64;
-        if k + 1 == n {
-            out.push((add(at, scale(ub, t)), r1, ub));
-        } else {
-            p = add(p, scale(heading(k), edge));
-            out.push((p, r0 + (r1 - r0) * u, heading(k)));
-        }
+    let short = la.min(lb);
+    let room = |own: f64, free: bool| {
+        let all = if free { 2.0 * own } else { own };
+        most * (short + crook * (all - short))
+    };
+    // The base, and the mouth of a collar, lie at none of the length.
+    let (ra, rb) = (
+        room(la, pts[j - 1].along == 0.0),
+        room(lb, j + 2 == pts.len()),
+    );
+    let (ta, tb) = (reach.min(ra).min(2.0 * rb), reach.min(rb).min(2.0 * ra));
+    out.push((
+        sub(at, scale(ua, ta)),
+        r + (pts[j - 1].radius - r) * ta / la,
+        ua,
+    ));
+    out.push((
+        add(at, scale(ub, tb)),
+        r + (pts[j + 1].radius - r) * tb / lb,
+        ub,
+    ));
+}
+
+/// The tip of a shoot of one internode as the nodes it is laid with. It
+/// has no joint to turn at, so as far as its wood crooks its end turns
+/// as it would into a second internode, whether it ends in a bud or in
+/// a pair of forks, through the two shares of the internode a joint
+/// would bend through: the node its straight wood ends at, and its tip.
+/// Under kept needles it stays one node.
+fn bud_bend(pts: &[Joint], most: f64, crook: f64, out: &mut Vec<(V3, f64, V3)>) {
+    out.clear();
+    let (from, tip) = (pts[pts.len() - 2], pts[pts.len() - 1]);
+    let len = norm(sub(tip.at, from.at));
+    let half =
+        bend_reach(tip.dir, tip.bud, crook).map_or(0.0, |reach| reach.min(crook * most * len));
+    if half <= 0.0 {
+        out.push((tip.at, tip.radius, tip.dir));
+        return;
     }
+    let corner = sub(tip.at, scale(tip.dir, half));
+    out.push((
+        sub(corner, scale(tip.dir, half)),
+        tip.radius + (from.radius - tip.radius) * 2.0 * half / len,
+        tip.dir,
+    ));
+    out.push((add(corner, scale(tip.bud, half)), tip.radius, tip.bud));
+}
+
+/// The place and heading of each node a shoot through `at` is laid with
+/// at joint `j`, or at its tip where its end turns to `bud`: the bend's
+/// rule on its own, for `attachment_tests`.
+#[cfg(test)]
+pub(super) fn bend_nodes(at: &[V3], j: usize, bud: V3, (most, crook): (f64, f64)) -> Vec<(V3, V3)> {
+    let last = at.len() - 1;
+    let joint = |(i, &p): (usize, &V3)| Joint {
+        at: p,
+        radius: 0.002,
+        dir: unit_or(sub(p, at[i.saturating_sub(1)]), [1.0, 0.0, 0.0]),
+        bears: 1.0,
+        along: i as f64 / last as f64,
+        forks: 0,
+        out: [0.0; 3],
+        bud: if i == last { bud } else { [0.0; 3] },
+        key: 0,
+    };
+    let pts: Vec<Joint> = at.iter().enumerate().map(joint).collect();
+    let mut out = Vec::new();
+    if j < last {
+        bend(&pts, j, most, crook, &mut out);
+    } else {
+        bud_bend(&pts, most, crook, &mut out);
+    }
+    out.into_iter()
+        .map(|(p, _, heading)| (p, heading))
+        .collect()
 }
 
 /// Record bearing edges only after their wood exists. The first point
 /// connects to the structural branch, or is the shared node at a fork.
-/// A joint between is laid as the nodes of its bend, and the internode
-/// into the first of them bears. `seats` takes that first node of every
-/// joint and of the tip, with its place and radius: where a fork leaves.
+/// A joint between is laid as the two nodes of its bend, as is a tip
+/// whose bud turns, and the internode into the first of them bears.
+/// `seats` takes the first node of every joint and the last of the tip,
+/// with its place and radius: where a fork leaves.
 #[allow(clippy::too_many_arguments)]
 fn push_twig_chain(
     tree: &mut Tree,
@@ -297,13 +367,13 @@ fn push_twig_chain(
     base_key: u64,
     flowering_share: f64,
     spans: &mut Vec<CarriedSpan>,
-    most: f64,
+    (most, crook): (f64, f64),
     seats: &mut Vec<Seat>,
 ) -> Result<()> {
     seats.clear();
-    let mut ends = Vec::with_capacity(4);
-    // A joint's turn is under a half turn: ten nodes at most.
-    let add = 10 * pts.len();
+    let mut ends = Vec::with_capacity(2);
+    // A joint, and a tip, is two nodes at most.
+    let add = 2 * pts.len();
     let per_node = std::mem::size_of::<Node>()
         + std::mem::size_of::<[f32; 6]>()
         + std::mem::size_of::<u32>()
@@ -324,7 +394,9 @@ fn push_twig_chain(
     let last = pts.len() - 1;
     for idx in 0..=last {
         if idx > 0 && idx < last {
-            bend(pts, idx, most, &mut ends);
+            bend(pts, idx, most, crook, &mut ends);
+        } else if idx > 0 && pts[idx].bud != [0.0; 3] {
+            bud_bend(pts, most, crook, &mut ends);
         } else {
             ends.clear();
             ends.push((pts[idx].at, pts[idx].radius, pts[idx].dir));
@@ -375,19 +447,22 @@ fn push_twig_chain(
             tree.keys
                 .push((key_mix(base_key, idx as u64, 0x6B65, end as u64) & 0xFFFF_FFFF) as u32);
             tree.grown.push(seg_len);
-            if idx > 0 && end == 0 {
+            if idx > 0 && end == 0 && pts[idx].bears > 0.0 {
+                spans.push(CarriedSpan {
+                    node: node_idx,
+                    weight: pts[idx].bears,
+                });
+            }
+            // A fork leaves a joint where its bend begins, and a tip at
+            // its end.
+            let seat = if idx == last { ends.len() - 1 } else { 0 };
+            if idx > 0 && end == seat {
                 seats.push(Seat {
                     node: node_idx,
                     at: pt,
                     radius: rad,
                     joint: idx,
                 });
-                if pts[idx].bears > 0.0 {
-                    spans.push(CarriedSpan {
-                        node: node_idx,
-                        weight: pts[idx].bears,
-                    });
-                }
             }
             parent = node_idx;
             prev_pos = pos;
@@ -553,6 +628,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         along: 0.0,
         forks: 0,
         out: [0.0; 3],
+        bud: [0.0; 3],
         key: 0,
     };
     chain.push(base);
@@ -607,7 +683,9 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         // stands the internode off that line.
         line = ease_turn(line, next_spine, ds * b.supple);
         let wants = unit_or(add(line, offset), line);
-        d = level_off(p, d, ease_node(d, wants), hidden + ds, level);
+        // A joint turns; a shoot's first internode only leaves its bearer.
+        let least = if st > 1 { node_least(traits) } else { 0.0 };
+        d = level_off(p, d, ease_node(d, wants, least), hidden + ds, level);
         if st == 1 {
             // A shoot leaves its bearer along its first internode.
             chain[0].dir = d;
@@ -661,11 +739,24 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
             along: sf,
             forks,
             out,
+            bud: [0.0; 3],
             key,
         });
     }
-    // The base of a shoot of several internodes is bare, or bears less.
     let first = if sh.collar > 0.0 { 2 } else { 1 };
+    // A shoot of one internode has no joint to turn at: where its wood
+    // crooks, its end turns as the shoot would into a second.
+    if st == 1 && sh.coarse.is_none() && crookedness(traits) > 0.0 {
+        let key = Some(key_mix(sh.key, 2, 7, 8));
+        let (to, offset) = steer_step(
+            spine, b.light, along, 2, 1.0, sh.pa, traits, key, sh.motion, 0.0,
+        );
+        let line = ease_turn(line, to, along * b.supple);
+        let wants = unit_or(add(line, offset), line);
+        let to = ease_node(d, wants, node_least(traits));
+        chain[first].bud = level_off(p, d, to, along, level);
+    }
+    // The base of a shoot of several internodes is bare, or bears less.
     if sh.coarse.is_none() && st >= sh.bare_from {
         chain[first].bears *= sh.first_bears;
     }
@@ -776,7 +867,7 @@ fn grow_shoot(
         sh.key,
         sh.bloom,
         spans,
-        bend_most(b.traits),
+        (bend_most(b.traits), crookedness(b.traits)),
         &mut mine.seats,
     )?;
     for seat in &mine.seats {
