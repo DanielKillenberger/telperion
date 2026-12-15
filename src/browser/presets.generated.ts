@@ -526,7 +526,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "curl": 0.12,
         "length": 0.1,
         "lobeCount": 5,
-        "lobeDepth": 0.58,
+        "lobeDepth": 0.7,
         "palmate": 0,
         "sectionRoundness": 0,
         "serrationCount": 0,
