@@ -2725,12 +2725,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". clamp ( 2 , 4 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". max ( 0 . 00025 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -2821,27 +2815,87 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( pts [ 0 ] . 1 )",
-    "classification": "algorithm",
-    "reason": "A fork's wood starts from the radius it has on its bearer's node, never below its own (smooth-organic-twigs R2)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". min ( 1 . 5 * own )",
     "classification": "algorithm",
     "reason": "A shoot's flare out of thicker wood is bounded by half again its own radius; it sizes one node and limits no growth (smooth-organic-twigs R2)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". min ( BEND_MOST )",
-    "classification": "algorithm",
-    "reason": "A bend takes at most 0.3 of an internode at one end, so the bends at both ends never overlap; it shapes a joint and limits no growth (smooth-organic-twigs R1)."
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A shoot has at least one reference joint when its fork probability is spread over finer internodes; a positive denominator, not a limit on forks (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": "if turn < = BEND_FROM | | along < 1e - 6 {",
+    "site": "if across < 1e - 6 | | along < 1e - 6 {",
     "classification": "numeric",
-    "reason": "A joint under 18 degrees stays one node, and a shoot doubling back has no plane to bend in; the bend grows from nothing at that turn (smooth-organic-twigs R1)."
+    "reason": "A joint that does not turn stays one node, and a shoot doubling back has no plane to bend in; the bend grows continuously from nothing with the turn (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 2 . 0 * rb )",
+    "classification": "algorithm",
+    "reason": "A bend reaches into one internode at most twice as far as into the other, so the chord between its two nodes turns under 18 degrees from either at the most a joint turns; it shapes a curve and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 2 . 0 * ra )",
+    "classification": "algorithm",
+    "reason": "A bend reaches into one internode at most twice as far as into the other, so the chord between its two nodes turns under 18 degrees from either at the most a joint turns; it shapes a curve and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if half < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "A tip whose bud does not turn, or whose wood does not crook, stays one node; the bud's bend grows continuously from nothing with either (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "A fork is laid as at least one internode; the count above that follows its length with no ceiling (organic-sympodial-twigs R2)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Leaf persistence is a share: 0 where a leaf lives one season, 1 from three years; it blends two internode rules by degree and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Only the reach past 0.80 m lengthens a whip's internodes; shorter reaches add nothing (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A shoot born under the ground clearance rises at the slope that ends its internode on the clearance; a slope is a sine and stops at plumb (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": "if to [ 2 ] > = floor_z {",
+    "classification": "algorithm",
+    "reason": "A heading that already falls no steeper than the shoot can level off from is kept; the slope allowed opens continuously to plumb where the rule goes dormant (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": "if across < 1e - 9 | | most < 1e - 9 {",
+    "classification": "numeric",
+    "reason": "Two headings already aligned, or an internode of no length, give no axis to turn about; the heading is kept (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( longest / NODE_TURN )",
+    "classification": "algorithm",
+    "reason": "The arc a falling shoot levels off on over the ground is the wider of two: a fifth over the tightest its wood bends by its rate, and the tightest one joint allows over the longest internode the tree can lay. It shapes a heading and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". min ( NODE_TURN )",
+    "classification": "algorithm",
+    "reason": "A heading lifted over the ground swings towards the side it wanted by no more than one joint turns, the lesser of the wood's rate over the internode and the joint cap (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
@@ -4390,5 +4444,89 @@
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
     "reason": "Clamp query z to ground level (z >= 0) when sampling volumetric sky_visibility on buried roots/flares."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( pts [ 0 ] . radius )",
+    "classification": "algorithm",
+    "reason": "A fork's wood starts from the radius it has on its bearer's node, never below its own (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( ( len * bearing . stout ) . min ( 0 . 7 * b_info . r_par ) )",
+    "classification": "algorithm",
+    "reason": "A shoot off a limb is no thinner than its length needs to carry it, which sizes one shoot and refuses none (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 0 . 7 * b_info . r_par )",
+    "classification": "algorithm",
+    "reason": "The wood a shoot's length asks for stays within seven tenths of its bearer's radius, so no shoot leaves thicker than the limb it stands on (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 0 . 9 * seat . radius )",
+    "classification": "algorithm",
+    "reason": "A fork's stout base stays within nine tenths of its bearer's radius at the joint it leaves (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . 0003 )",
+    "classification": "numeric",
+    "reason": "A twig radius floor of 0.3 mm under a tiny primary radius trait, the same floor the chain's base radius has (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Only the length past the coarse-collapse reach adds an expected flank to a collapsed primary's weight; a shorter one adds nothing (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . 5 )",
+    "classification": "numeric",
+    "reason": "The sine of the angle a shoot leaves its limb at is held from zero, a positive denominator for how far its collar stands from the axis (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . 10 * ( 1 . 0 - 0 . 65 * b . gnarl ) + 0 . 10 * b . evergreen )",
+    "classification": "algorithm",
+    "reason": "A fork is at least a spur's length, by degree from 3.5 cm on stiff leafy wood to 20 cm under kept needles; it sizes a fork and refuses none (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 9 . 0 )",
+    "classification": "algorithm",
+    "reason": "A spur hooks at no more than 9 rad/m however short it is, so its hook stays a curve; the node turn is eased separately (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The share of a shoot's length laid at a joint is at most one; rounding in the running sum cannot carry it past the tip (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A whip's look-ahead asks where its spine is one spacing on, at most at its tip (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A joint forks at most as often as the species' fork probability: the share of it an internode takes is at most one (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "An internode long enough for a whole spray bears by its length alone; the share of a spray a shorter one keeps is at most one (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "while len - along > 1e - 9 {",
+    "classification": "numeric",
+    "reason": "A shoot is laid until its length is, to a nanometre of rounding; every internode has positive length, so the loop ends, and it sets no cap on a shoot's internodes (organic-sympodial-twigs)."
   }
 ]
