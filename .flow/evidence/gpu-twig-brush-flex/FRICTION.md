@@ -19,3 +19,7 @@ Doing: the renderer test that a brushed tree returns to its rest picture. It fai
 ## 15 Dec 2026 · A shell guard refused an edit script
 
 Doing: rewriting a test through a Python heredoc. The command guard read `>` inside the embedded Rust as a redirect and blocked it. Cost: one retry through the file tools. A local setup matter, reported and not specced.
+
+## 15 Dec 2026 · Two checks no narrow run includes failed at the end
+
+Doing: closing the build. `generation_limit_guard` failed on twenty sites of the new wind code, which no narrow `--lib wind` run touches, and the first full gate stopped after 129 s because the worktree had no `node_modules` (`tsc: command not found`). Cost: about 15 minutes and one wasted gate start. Would have removed it: running the two guards after the first commit, as `AGENTS.md` says, and a gate that names a missing `node_modules` before it builds.
