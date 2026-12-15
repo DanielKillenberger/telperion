@@ -41,3 +41,28 @@ transmission and the zero-light response unchanged.
 ## Digest
 
 No inferred requirements. Share intrinsic leaf optics and verify the distinct lighting adapters with shader probes, live comparison and a moving forest. No open design questions.
+
+## Friction
+
+- 15 Dec 2026. Comparing the five unrelated red GPU fixtures to a clean
+  base cost two minutes. The host confirmed all five on the base and
+  reserved fixture work for a separate change. Preserve the assertions
+  and reuse those measurements when investigating.
+- 15 Dec 2026. The anatomy guard matched “lobes” in a shader comment,
+  costing one minute including renewed review. Resolved here by naming
+  the two scattering terms unambiguously.
+- 15 Dec 2026. Hardware adapter selection and UE configuration cost
+  about three minutes. Use headless Chromium shell with Vulkan, isolate
+  hot reload from captures, put the Substrate override in RendererSettings
+  and verify its runtime value. Local setup only.
+- 15 Dec 2026. Cold Substrate shader compilation stopped with SIGTERM
+  after about three minutes. Temporary config restored and orphan workers
+  stopped. The host deferred the live retry. Use a bounded worker count
+  for a future check. Conversion was verified in source only.
+
+## Open
+
+The live Substrate check remains inconclusive. The host requested a
+Draft with that limitation and the five inherited GPU assertions disclosed.
+The [report](../evidence/engine-agnostic-leaf-translucency/RESULT.md)
+also identifies a small stippled area on the isolated Studio blade.
