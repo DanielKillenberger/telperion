@@ -537,6 +537,17 @@ crate::catalogue::rows! {
             dial: bounded("frond_early_share", "the share of a mature frond's size a crown's \
                 first frond is made at, and of its stem's girth where first laid", [0.05, 0.15]),
         },
+        /// Opposite-decussate leaf pairing share along leaf-bearing shoots (0 alternate/spiral,
+        /// 1 opposite 180-degree pairs rotating 90 degrees at each successive station while
+        /// conserving modeled optical leaf area); dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub opposite_leaves: f64 = "oppositeLeaves" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 467,
+            check: input(Site::Canopy, 16, "opposite leaves"),
+            dial: bounded("opposite_leaves", "how far leaves pair opposite at each station with a \
+                quarter-turn decussate twist between stations; dormant at zero", [0.15, 0.3]),
+        },
         /// Hard total budget. Exceeding it returns an error, never partial foliage.
         #[cfg_attr(feature = "json", serde(with = "crate::ranges::portable_index"))]
         pub max_instances: usize = "maxInstances" "leaves"
@@ -604,6 +615,7 @@ impl Default for CanopyParams {
             frond_life: 0.0,
             frond_establishment: 0.0,
             frond_early_share: 0.0,
+            opposite_leaves: 0.0,
             max_instances: usize::MAX,
         }
     }

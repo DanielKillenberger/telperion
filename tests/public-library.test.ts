@@ -180,7 +180,9 @@ it("opens and round-trips trees published before the limb, relaxation and light 
     "apicalRelaxHeightM",
     "sympodialOrderDecay",
     "crownClearStrength",
+    "oppositeBranching",
   ]) Reflect.deleteProperty(old.traits.form, path);
+  Reflect.deleteProperty(old.canopy, "oppositeLeaves");
   vi.stubGlobal("fetch", async () => Response.json({ ...data, family_json: old }));
   const check = vi.fn(async value => { validateFamily(value); return { blob: new Blob(), buildMs: 0 }; });
   const { params } = await libraryTree("?tree=legacy", new AbortController().signal, check);

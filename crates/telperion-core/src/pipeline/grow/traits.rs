@@ -98,6 +98,7 @@ impl GrowthTraits {
             apical_relax_height_m: f.apical_relax_height_m,
             sympodial_order_decay: f.sympodial_order_decay,
             crown_clear_strength: f.crown_clear_strength,
+            opposite_branching: f.opposite_branching,
             roots: self.roots,
         }
     }
@@ -267,6 +268,7 @@ pub struct Traits {
     pub apical_relax_height_m: f64,
     pub sympodial_order_decay: f64,
     pub crown_clear_strength: f64,
+    pub opposite_branching: f64,
     pub roots: RootTraits,
 }
 

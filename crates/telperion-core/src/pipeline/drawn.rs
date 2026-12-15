@@ -359,6 +359,7 @@ fn leaves(
                 reference,
                 input.canopy.max_instances,
                 prefix,
+                input.canopy.opposite_leaves,
                 record_owners.then_some(&mut cauline_owners),
             )?
         } else {

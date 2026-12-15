@@ -301,6 +301,7 @@ pub fn build_composite_spray(
     mut base: Element,
     target_area: f64,
     traits: &Traits,
+    opposite_leaves: f64,
 ) -> (Element, f64) {
     if base.positions.is_empty() || traits.cauline_frac <= 0.0 {
         return (base, 0.);
@@ -327,23 +328,58 @@ pub fn build_composite_spray(
         .lateral_planarity
         .max(traits.twig_plagiotropy)
         .clamp(0.0, 1.0);
+    let opp = if opposite_leaves < 0.0 {
+        0.0
+    } else if opposite_leaves > 1.0 {
+        1.0
+    } else {
+        opposite_leaves
+    };
+    let n_nodes = k.div_ceil(2);
+    let has_terminal = (k % 2) == 1;
 
     // A leaf every 32 mm of axis, closer where the shoot's internodes
     // leave less straight wood under it.
     let axis_length = (0.032 * k as f64).min(super::twig_steer::spray_run(traits));
     let mut max_sc = 0.0_f64;
     for i in 0..k {
-        let f = (i as f64) / ((k - 1).max(1) as f64);
+        let f_alt = (i as f64) / ((k - 1).max(1) as f64);
 
         let phi_raw = (i as f64) * traits.phyllotaxis_rad;
         let side = if (i % 2) == 0 { 1.0 } else { -1.0 };
-        let dir = if i + 1 == k {
+        let dir_alt = if i + 1 == k {
             Vec3::new(0.0, 1.0, 0.12 * (1.0 - planarity))
         } else {
             let px = side * (0.68 + 0.12 * planarity)
                 + (1.0 - planarity) * (0.55 * phi_raw.cos_fixed() - side * 0.68);
             let pz = (1.0 - planarity) * 0.55 * phi_raw.sin_fixed() + 0.14 * planarity;
             Vec3::new(px, 0.68, pz)
+        };
+        let (f, dir) = if opp > 0.0 {
+            let pair_idx = i / 2;
+            let pair_mem = i % 2;
+            let f_opp = if n_nodes <= 1 {
+                0.5
+            } else {
+                (pair_idx as f64) / ((n_nodes - 1) as f64)
+            };
+            let dir_opp = if has_terminal && i + 1 == k {
+                Vec3::new(0.0, 1.0, 0.0)
+            } else {
+                let phi_opp = (pair_idx as f64) * std::f64::consts::FRAC_PI_2
+                    + (pair_mem as f64) * std::f64::consts::PI;
+                Vec3::new(0.76 * phi_opp.cos_fixed(), 0.58, 0.76 * phi_opp.sin_fixed())
+            };
+            (
+                f_alt + opp * (f_opp - f_alt),
+                Vec3::new(
+                    dir_alt.x + opp * (dir_opp.x - dir_alt.x),
+                    dir_alt.y + opp * (dir_opp.y - dir_alt.y),
+                    dir_alt.z + opp * (dir_opp.z - dir_alt.z),
+                ),
+            )
+        } else {
+            (f_alt, dir_alt)
         };
         let sc = 0.88 + 0.22 * (1.0 - (f - 0.5).abs() * 2.0);
         if sc > max_sc {

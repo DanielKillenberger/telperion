@@ -334,6 +334,7 @@ pub fn place_carried_sprays(
     reference: Reference,
     max_instances: usize,
     prefix: f64,
+    opposite_leaves: f64,
     mut owners: Option<&mut Vec<u32>>,
 ) -> Result<Instances> {
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
@@ -397,6 +398,13 @@ pub fn place_carried_sprays(
     };
     let traits = &crown.traits;
     let light_bias = (0.35 + 0.55 * traits.twig_light_seek).clamp(0.0, 0.95);
+    let opp = if opposite_leaves < 0.0 {
+        0.0
+    } else if opposite_leaves > 1.0 {
+        1.0
+    } else {
+        opposite_leaves
+    };
 
     let thinning = prefix < 1.0;
     let full_inst: usize = counts.iter().sum();
@@ -511,6 +519,11 @@ pub fn place_carried_sprays(
             .planarity_at(b.pa)
             .max(traits.twig_plagiotropy)
             .clamp(0.0, 1.0);
+        let phi_bearer = if opp > 0.0 {
+            unit_f64(key_mix(b.seg_key, TAG_LEAF, 777, 0)) * std::f64::consts::TAU
+        } else {
+            0.0
+        };
 
         for slot in 0..use_inst {
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
@@ -530,7 +543,16 @@ pub fn place_carried_sprays(
             } else {
                 jitters[slot]
             };
-            let target_w = ((slot as f64) + 0.5) * (sum_w / (use_inst as f64));
+            let pair_idx = slot / 2;
+            let pair_mem = slot & 1;
+            let single_paired = opp > 0.0 && axis_length <= 0.0 && (slot ^ 1) < use_inst;
+            let target_w_alt = ((slot as f64) + 0.5) * (sum_w / (use_inst as f64));
+            let target_w = if single_paired {
+                let target_w_opp = ((2 * pair_idx + 1) as f64) * (sum_w / (use_inst as f64));
+                target_w_alt + opp * (target_w_opp - target_w_alt)
+            } else {
+                target_w_alt
+            };
             let raw_idx = cum_w.partition_point(|&cw| cw < target_w);
             let sp_idx = if raw_idx < n_sp { raw_idx } else { n_sp - 1 };
             let sp = &b.spans[sp_idx];
@@ -538,7 +560,7 @@ pub fn place_carried_sprays(
             let span_w_raw = cum_w[sp_idx] - span_lo;
             let span_w = if span_w_raw > 1e-9 { span_w_raw } else { 1e-9 };
             let u_f = unit_f64(k);
-            let f_broad = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
+            let f_broad_raw = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
             // Compare woody span length and element extent in the same world-metre
             // coordinate system so fitting is exact and invariant to `crown.scale`.
             let [start, end] = sp.endpoints(tree);
@@ -577,6 +599,12 @@ pub fn place_carried_sprays(
                 1.0
             } else {
                 strat_raw
+            };
+            let f_broad = if opp > 0.0 {
+                let f_opp = 0.12 + 0.80 * strat;
+                f_broad_raw + opp * (f_opp - f_broad_raw)
+            } else {
+                f_broad_raw
             };
             let f_needle = avail * strat;
             let mut sc = base_sc * j * span_fit * crown.season_leaf_scale;
@@ -646,10 +674,32 @@ pub fn place_carried_sprays(
                 ),
                 rad_v,
             );
-            let dir_broad = unit_or(
+            let mut dir_broad = unit_or(
                 add(scale(dir_spiral, 1.0 - p_eff), scale(dir_planar, p_eff)),
                 d_tw,
             );
+            let rad_dec = if opp > 0.0 {
+                let phi_dec = if axis_length > 0.0 {
+                    phi_bearer + (slot as f64) * std::f64::consts::FRAC_PI_2
+                } else {
+                    phi_bearer
+                        + (pair_idx as f64) * std::f64::consts::FRAC_PI_2
+                        + (pair_mem as f64) * std::f64::consts::PI
+                };
+                unit_or(
+                    add(
+                        scale(flank, phi_dec.sin_fixed()),
+                        scale(up_perp, phi_dec.cos_fixed()),
+                    ),
+                    up_perp,
+                )
+            } else {
+                up_perp
+            };
+            if opp > 0.0 && axis_length <= 0.0 {
+                let dir_opp = unit_or(add(scale(d_tw, 0.52), scale(rad_dec, 0.85)), rad_dec);
+                dir_broad = unit_or(add(scale(dir_broad, 1.0 - opp), scale(dir_opp, opp)), d_tw);
+            }
             // Needle shootlets stay locked dead-center on the real woody twig axis
             // (zero angular offset) so every needle peg touches the twig bark from
             // base to tip instead of peeling sideways into mid-air.
@@ -668,7 +718,17 @@ pub fn place_carried_sprays(
             } else {
                 0.0
             };
-            let up = add(scale([0.0, 0.0, 1.0], 1.0 - roll), scale(rad_v, roll));
+            let up_alt = add(scale([0.0, 0.0, 1.0], 1.0 - roll), scale(rad_v, roll));
+            let up = if opp > 0.0 {
+                if axis_length > 0.0 {
+                    let up_blend = opp * (1.0 - round);
+                    add(scale(up_alt, 1.0 - up_blend), scale(rad_dec, up_blend))
+                } else {
+                    add(scale(up_alt, 1.0 - opp), scale(d_tw, opp))
+                }
+            } else {
+                up_alt
+            };
             let x_ref = unit_or(cross(dir, up), flank);
             let x_ax = to_yup(x_ref);
             let z_ax = Vec3::new(

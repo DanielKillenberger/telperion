@@ -222,6 +222,9 @@ const HELD: &[&str] = &[
     "/traits/wood/rLsHHi",
     "/traits/wood/rLsHLo",
     "/traits/wood/sapwoodResp",
+    // opposite-attachment: dormant at 0 across all 12 shipped presets.
+    "/canopy/oppositeLeaves",
+    "/traits/form/oppositeBranching",
 ];
 
 fn family(id: &str) -> Family {

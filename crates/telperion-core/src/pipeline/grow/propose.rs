@@ -15,6 +15,7 @@ const TAG_CONT_KEY: u64 = 0x434F_4E54;
 const TAG_RELAY_DOM: u64 = 0x5244_4F4D;
 const TAG_RELAY_SIS: u64 = 0x5253_4953;
 const TAG_LAT_KEY: u64 = 0x4C41_544B;
+const TAG_LAT_TWIN: u64 = 0x4C41_5454;
 const TAG_EPI_KEY: u64 = 0x4550_494B;
 
 #[derive(Debug, Clone)]
@@ -462,6 +463,13 @@ pub fn build_proposal(
                     let flank_p = unit_or(cross([0.0, 0.0, 1.0], leader), frame);
                     let phi_f = dot(flank_p, bn_p).atan2_fixed(dot(flank_p, frame));
                     let whorl = traits.whorl_at(axis);
+                    let opp = if traits.opposite_branching < 0.0 {
+                        0.0
+                    } else if traits.opposite_branching > 1.0 {
+                        1.0
+                    } else {
+                        traits.opposite_branching
+                    };
                     for j in 0..expected.ceil() as u32 {
                         let lat_key = key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
                         let bud = super::trait_curves::smoothstep(
@@ -481,7 +489,18 @@ pub fn build_proposal(
                             - inter * (0.55 - 0.34 * rank);
                         let attach_pos = add(base, scale(leader, t_attach * l_new));
                         let phi_jitter = (unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5) * 0.65;
-                        let phi_sp = phi0 + f64::from(j) * traits.phyllotaxis_rad + phi_jitter;
+                        let phi_alt = phi0 + f64::from(j) * traits.phyllotaxis_rad + phi_jitter;
+                        let phi_sp = if opp > 0.0 {
+                            let phi_dec =
+                                f64::from(year.wrapping_add(j)) * std::f64::consts::FRAC_PI_2;
+                            let mut d = (phi_dec - phi_alt).rem_euclid(std::f64::consts::TAU);
+                            if d > std::f64::consts::PI {
+                                d -= std::f64::consts::TAU;
+                            }
+                            phi_alt + opp * d
+                        } else {
+                            phi_alt
+                        };
                         let phi = if p_eff > 0.0 {
                             let target = phi_f + std::f64::consts::PI * f64::from(j & 1);
                             let mut d = (target - phi_sp).rem_euclid(std::f64::consts::TAU);
@@ -527,6 +546,57 @@ pub fn build_proposal(
                             });
                         }
                         total_new_shoots += u64::from(lat_shoots);
+
+                        // Opposite-decussate twin lateral at the same node, emerging
+                        // smoothly from zero length and zero recruitment as
+                        // `oppositeBranching` rises from 0 to 1.
+                        if opp > 0.0 {
+                            let twin_key =
+                                key_mix(s.key, u64::from(year), TAG_LAT_TWIN, u64::from(j));
+                            let twin_bud = bud * opp;
+                            let pitch_twin = unit_f64(key_mix(twin_key, 7, 8, 9)) - 0.5;
+                            let ins_twin = ins_lat * (1.0 + 0.40 * pitch_twin + 0.08 * inter);
+                            let strength_twin = unit_f64(key_mix(twin_key, 10, 11, 12));
+                            let l_twin = l_lat
+                                * twin_bud
+                                * (0.76 + 0.48 * strength_twin)
+                                * (1.0 - 0.26 * inter);
+                            if l_twin > 0.0 {
+                                let phi_twin = phi + std::f64::consts::PI;
+                                let (h_twin, s_twin) =
+                                    tilt_from_frame(leader, frame, phi_twin, ins_twin);
+                                let twin_tip = add(attach_pos, scale(h_twin, l_twin));
+                                let twin_shoots = traits.birth_n_init(twin_key, l_twin, mc);
+                                extras.push(TrialSeg {
+                                    parent: cont_idx,
+                                    base: attach_pos,
+                                    tip: twin_tip,
+                                    length: l_twin,
+                                    leaf_area: f64::from(twin_shoots) * a_f,
+                                    fine_vol: f64::from(twin_shoots) * v_f,
+                                    is_stem: false,
+                                });
+                                if record {
+                                    meta_segs.push(CommittedNewSeg {
+                                        parent: cont_idx,
+                                        key: twin_key,
+                                        base: attach_pos,
+                                        tip: twin_tip,
+                                        heading: h_twin,
+                                        side: s_twin,
+                                        length: l_twin,
+                                        path_len: s.path_len + t_attach * l_new + l_twin,
+                                        pa: pa_lat,
+                                        share: twin_bud,
+                                        order: s.order.saturating_add(1),
+                                        flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+                                        init_shoots: twin_shoots,
+                                        is_epicormic: false,
+                                    });
+                                }
+                                total_new_shoots += u64::from(twin_shoots);
+                            }
+                        }
                     }
                 }
             }
