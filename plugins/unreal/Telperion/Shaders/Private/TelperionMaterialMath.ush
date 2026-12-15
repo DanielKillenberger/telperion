@@ -624,6 +624,14 @@ float3 leaf_anthocyanin_diffuse_lift(float3 col_1)
     return saturate(((col_1 * (1.0 + (0.44 * k_1))) + (float3(0.088, 0.046, 0.036) * k_1)));
 }
 
+float3 leaf_aces_diffuse(float3 col_2)
+{
+    float chroma = ((col_2.y - max(col_2.x, col_2.z)) / max(0.06, col_2.y));
+    float3 lift = (smoothstep(0.0, 0.3, chroma) * float3(0.052, 0.08, 0.03));
+    const float3 _e18 = leaf_anthocyanin_diffuse_lift(col_2);
+    return saturate((_e18 + lift));
+}
+
 float3 leaf_surface_curl(float2 coord_1, float2 seed, float thickness)
 {
     bool local_5 = (bool)0;
