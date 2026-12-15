@@ -80,8 +80,8 @@ fn lerp(a: f64, b: f64, t: f64) -> f64 {
 }
 
 /// Above-ground woody shoot volume of `tree` in cubic metres (sum of frustum
-/// segments), of the wood as it grew: a swollen bole's storage (`Tree::swollen`)
-/// is taken off, each stem ring's start by the swelling of the ring below it.
+/// segments), on the radii the wood grew to (`Tree::as_grown`): a swollen
+/// bole's storage is no part of it.
 pub(crate) fn shoot_volume(tree: &Tree) -> f64 {
     let mut vol = 0.0_f64;
     for (i, node) in tree.nodes.iter().enumerate().skip(1) {
@@ -91,13 +91,7 @@ pub(crate) fn shoot_volume(tree: &Tree) -> f64 {
         if len <= 0.0 {
             continue;
         }
-        let below = if node.stem {
-            tree.swelling(p as usize)
-        } else {
-            1.0
-        };
-        let r0 = node.start_radius / below;
-        let r1 = node.radius / tree.swelling(i);
+        let (r0, r1) = tree.as_grown(i);
         vol += (std::f64::consts::PI / 3.0) * len * (r0 * r0 + r0 * r1 + r1 * r1);
     }
     vol

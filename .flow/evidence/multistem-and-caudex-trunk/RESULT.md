@@ -22,29 +22,9 @@ Four continuous `/traits/form` rows (`basalStems`, `basalSpreadRad`, `trunkSwell
 
 `blend::rows_a_dormant_end_cannot_draw_follow_the_end_that_is_awake` covers the coupled rows in `mixed` and `centroid`, and that a lone awake end at a row's bound validates.
 
-## Stills (RTX 3080, seed 42, 1024×1024, `headless --no-figure`)
+## Stills
 
-All 17 PNGs in `/tmp/telperion-gallery/multistem-and-caudex-trunk/` were opened and read one by one, and the five baobab stills again after each review round's fixes (the birch stills came out pixel for pixel as before); the two sheets below are their 512 px tiles.
-
-**Synthetic African baobab** — `oregon-white-oak`, age 80, `apicalRelaxHeightM 7`, `crownClearFrac 0.55`, `insertionRad 1.25`, `lateralAngleTarget 0.2`, `lateralPitchHi 0.1`, `boughUpturn 0.15`; `trunkSwell 2.2`, `trunkSwellAt 0.48`. The baseline is the same overlay without the two swell rows.
-
-![baobab](baobab-sheet.jpg)
-
-- The crown is the baseline's, branch for branch: a wide flat dome of short boughs on a 14.3 m tree.
-- The bole is a smooth bottle: collar radius 0.42 m, 3.2 times the grown girth at 1.95 m (radius 1.35 m), back to the grown girth at 4.06 m, the node under the lowest scaffold (31 swollen nodes; measured by a probe since removed).
-- Bark keeps its grain width over the swelling. The dark bands above the bole are in the baseline trunk too.
-- Read as a limit: the foot is narrow, since the bell is one at the collar.
-
-**Synthetic multi-stem silver birch** — `silver-birch` at its preset age of 40; `basalStems 5.0`, `basalSpreadRad 0.28`. The baseline is the preset.
-
-![birch clump](birch-clump-sheet.jpg)
-
-- Five white stems, 0.12–0.15 m in radius and 11.3–11.8 m tall, leave one collar (radius 0.30 m) with one root flare; four lean 2.9–3.9 m out at their tops. Each carries its own narrower weeping crown, and the crowns share the light rather than repeat the lone tree five times.
-- No gap, fold or stray ring at the collar in the bare close-up.
-
-## First swelling
-
-Unswollen against `trunkSwell = 1e-6` on the baobab's bare trunk close-up: 68 of 1,048,576 pixels differ past 2% fuzz, PSNR 50.6 dB (`magick compare`). The step adds rings to the bole on the same axis.
+Being re-rendered. The visual QA gate vetoed the first stills (an onion on a pinched ankle, a crease at the neck, the birch collar hidden), and the swell's profile, the roots and the surface changed in answer. The two sheets in this folder predate that change and show the vetoed trunk; they are replaced, with measurements, from the final production commit.
 
 ## Checks
 

@@ -400,6 +400,11 @@ fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
         assert!(swollen.nodes[on].radius >= plain.nodes[on].radius);
     }
     scaffolds_on_grown_wood(&swollen);
+    // The roots' budget is taken on the wood that grew: the swollen tree's
+    // shoot volume is the plain tree's, less the wander its bole lost.
+    let volume = crate::pipeline::roots::shoot_volume;
+    let (grew, kept) = (volume(&plain), volume(&swollen));
+    assert!(kept <= grew && kept > 0.995 * grew, "{kept} of {grew} m³");
     // A seedling's one segment is all bole, and its bell is sampled whole.
     let seedling = tree(&birch(1.0, 1.0, 0.0, 2.0, 0.45));
     let widest = seedling.swollen.iter().map(|s| s.1).fold(0.0, f64::max);
