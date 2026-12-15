@@ -147,12 +147,15 @@ fn grove(root: &Path, gpu: Gpu, scene: SceneRow) {
         let mut n = 0;
         let mut sum = 0.;
         for p in still.rgba.chunks_exact(4) {
-            if p[1] > p[0].saturating_add(10) && p[1] > p[2].saturating_add(10) {
+            let green = p[1] > p[0].saturating_add(10) && p[1] > p[2].saturating_add(10);
+            let red = p[0] > p[1].saturating_add(30) && p[0] > p[2].saturating_add(30);
+            if green || red {
                 n += 1;
                 sum +=
                     0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2]);
             }
         }
+        assert!(n > 0, "no foliage colours at {distance} m");
         println!(
             "forest {distance} {n} {:.3} {:?}",
             sum / f64::from(n),

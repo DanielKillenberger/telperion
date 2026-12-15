@@ -31,6 +31,16 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
     result[10] = vec4f(leaf_optical_transmittance(row,0.5,0.5,false,1.0),0.0);
     result[11] = vec4f(leaf_scatter(n,eye,sun,vec3f(0),vec3f(0),tint,1.0),0.0);
 
+    let angles = array<vec2f,6>(vec2f(15,0),vec2f(30,0),vec2f(45,0),
+        vec2f(0,45),vec2f(35,45),vec2f(75,75));
+    for (var i=0u; i<6u; i++) {
+        let a = radians(angles[i]);
+        let v = vec3f(sin(a.x),0,-cos(a.x));
+        let l = vec3f(-sin(a.y),0,cos(a.y));
+        let t = leaf_scatter(n,v,l,vec3f(1),vec3f(0),vec3f(1),0.0);
+        result[12u+i] = vec4f(t.x, -dot(n,l), -dot(v,l), 0.0);
+    }
+
 }
 "#;
     let shader = gpu
@@ -51,13 +61,13 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         });
     let output = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("transmission values"),
-        size: 12 * 16,
+        size: 18 * 16,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
     let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("transmission readback"),
-        size: 12 * 16,
+        size: 18 * 16,
         usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -76,7 +86,7 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         pass.set_bind_group(0, &group, &[]);
         pass.dispatch_workgroups(1, 1, 1);
     }
-    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, 12 * 16);
+    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, 18 * 16);
     gpu.submit([encoder.finish()]);
     let (send, recv) = std::sync::mpsc::channel();
     readback
@@ -93,15 +103,19 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
     for i in [6, 7, 11] {
         assert_eq!(rows[i], [0.; 4], "disabled, connector or dark {i}");
     }
-    // UE 5.9 TwoSidedBxDF at normal incidence, D_GGX(0.36, 1).
-    let wrap_ggx = (1.5 / 2.25) / (std::f32::consts::PI * 0.36);
+    // UE 5.9 TwoSidedBxDF: wrap times D_GGX(0.36, -VoL), divided by
+    // its on-axis peak. WebGPU is broader near normal and loses more
+    // energy at grazing. Record the signed residuals of the retained lobe.
+    let residuals = [0.0667, 0.1253, 0.1095, 0.0924, -0.0309, -0.3359];
+    for (&[web, back, forward, _], delta) in rows[12..].iter().zip(residuals) {
+        let ue = (back + 0.5) / 1.5 * (0.36 / (1.0 - 0.64 * forward.powi(2))).powi(2);
+        assert!((web - ue - delta).abs() < 0.001, "WebGPU {web} vs UE {ue}");
+    }
     for (channel, tint) in [0.2, 0.6, 0.1].into_iter().enumerate() {
         assert!((rows[8][channel] - rows[3][channel]).abs() < 1e-6);
         assert!((rows[9][channel] - 0.5 * rows[3][channel]).abs() < 1e-6);
         assert!((rows[10][channel] - 0.25 * rows[3][channel]).abs() < 1e-6);
         let expected = tint * 0.8 * (-0.5_f32).exp();
-        let ue = tint * 0.8 * (-0.5_f32).exp() * wrap_ggx;
-        assert!((rows[1][channel] * wrap_ggx - ue).abs() < 1e-6);
         assert!(
             (rows[1][channel] - expected).abs() < 1e-6,
             "lit backface tint {channel}"

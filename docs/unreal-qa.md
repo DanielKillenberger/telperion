@@ -111,6 +111,6 @@ flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~ \
 Compare the two faces of one oak blade from 10 cm, plus its dark control.
 Inspect the outer and interior branches and compare the interior with Lumen
 enabled in the same view. Read the Substrate state from the commandlet log.
-The forest pass prints mean green-pixel luminance and tier counts for every
+The forest pass prints mean red- and green-pixel luminance and tier counts for every
 metre from 50 to 10, keeping three stills. Inspect them together with the
 mip error test since a moving view also changes the visible leaves.
