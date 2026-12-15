@@ -3579,7 +3579,7 @@
     "path": "crates/telperion-core/src/wind.rs",
     "site": "const MAX_LIMBS : usize = 384 ;",
     "classification": "algorithm",
-    "reason": "The limbs the wind solver simulates, chosen top-down by depth and mechanical prominence. Every run past them rides its nearest simulated ancestor rigidly (`run_to_limb`), so the count sets the motion's resolution and the pose buffer's size; the grown tree, its wood and its leaves are untouched by it. Moved with the solver from the render crate (public-wind-and-contact-solver)."
+    "reason": "The limbs the wind solver simulates, chosen top-down by depth and mechanical prominence. Every run past them rides its nearest simulated ancestor (`run_to_limb`) and flexes on it as a twig (`twig`), so the count sets the motion's resolution and the pose buffer's size; the grown tree, its wood and its leaves are untouched by it. Moved with the solver from the render crate (public-wind-and-contact-solver)."
   },
   {
     "path": "crates/telperion-core/src/wind/contact.rs",
@@ -3613,18 +3613,6 @@
   },
   {
     "path": "crates/telperion-core/src/wind/grid.rs",
-    "site": ". clamp ( 0 , dim - 1 )",
-    "classification": "algorithm",
-    "reason": "A queried point's cell index stays inside the grid, so a point on or past the bounds reads the nearest cell."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/grid.rs",
-    "site": ". clamp ( 0 , dim - 1 )",
-    "classification": "algorithm",
-    "reason": "A queried point's cell index stays inside the grid, so a point on or past the bounds reads the nearest cell."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/grid.rs",
     "site": ". clamp ( 0 , dim as isize - 1 )",
     "classification": "algorithm",
     "reason": "A sample's cell index stays inside the grid it is binned into."
@@ -3646,6 +3634,36 @@
     "site": ". max ( 0 . 5 )",
     "classification": "numeric",
     "reason": "The lookup grid of a tree with almost no extent still has cells of a positive size."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 24 , 128 )",
+    "classification": "algorithm",
+    "reason": "Cells along one side of the limb-map lookup grid, from about four cells a sample. It sets how fast the nearest sample is found, never which one: the search widens until it has the nearest."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". max ( 0 )",
+    "classification": "algorithm",
+    "reason": "A row of cells scanned for the nearest sample starts inside the grid."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". min ( dim - 1 )",
+    "classification": "algorithm",
+    "reason": "A row of cells scanned for the nearest sample ends inside the grid."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": "if x0 > x1 | | y < 0 | | z < 0 | | y > = dim | | z > = dim {",
+    "classification": "algorithm",
+    "reason": "A row of cells wholly outside the grid holds no sample and is skipped."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": "while best . 0 = = f32 : : INFINITY & & radius < dim {",
+    "classification": "algorithm",
+    "reason": "The search for the nearest sample widens shell by shell until one holds a sample, at most across the whole grid; it drops no sample."
   },
   {
     "path": "crates/telperion-core/src/wind/gust.rs",
@@ -3775,12 +3793,6 @@
   },
   {
     "path": "crates/telperion-core/src/wind/rig.rs",
-    "site": ". max ( 1 )",
-    "classification": "algorithm",
-    "reason": "The stride over unsimulated runs when sampling for the limb map is at least every run."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/rig.rs",
     "site": ". max ( 1 . 0 )",
     "classification": "numeric",
     "reason": "Height and span floors of a metre for the springs' scale arithmetic on a seedling; the tree's own size is unchanged."
@@ -3796,12 +3808,6 @@
     "site": ". max ( motion . height . max ( 1 . 0 ) )",
     "classification": "algorithm",
     "reason": "A trunk's spring reads the taller of its own reach and the tree's height."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/rig.rs",
-    "site": ". min ( 16_000 )",
-    "classification": "algorithm",
-    "reason": "A capacity hint for the limb-map samples; the vector grows past it when a tree has more."
   },
   {
     "path": "crates/telperion-core/src/wind/rig.rs",
@@ -4092,6 +4098,18 @@
     "reason": "Sub-millimetre radius floor when copying real curve radii onto wind limb profiles; prevents degenerate zero radii and limits no growth."
   },
   {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 0 , raw_lens [ i ] )",
+    "classification": "algorithm",
+    "reason": "The point of a limb's chord nearest one of its own curve points stays between the collar and the tip, when measuring the radius the limb's own wood stays within."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". max ( super : : twig : : lever ( pose , p ) . 1 - twig . core )",
+    "classification": "algorithm",
+    "reason": "A limb's reach is the farthest any wood riding it stands from its chord, past its own wood: a running maximum over real points, not a bound on them."
+  },
+  {
     "path": "crates/telperion-core/src/wind.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -4186,6 +4204,90 @@
     "site": "if raw . position [ 1 ] > = stump_min {",
     "classification": "algorithm",
     "reason": "Returns the requested trunk strike fraction unchanged when already at or above the rooted buttress stump height; limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The nearest points of a twig's lever and a contact's axis stay on their own segments."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The nearest points of a twig's lever and a contact's axis stay on their own segments."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The nearest points of a twig's lever and a contact's axis stay on their own segments."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". clamp ( 0 . 0 , len )",
+    "classification": "algorithm",
+    "reason": "A twig's foot, the point of its limb's chord nearest it, stays between the collar and the tip."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Division guard for a limb pose whose inverse length is zero; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". clamp ( SLOWEST * own , own )",
+    "classification": "algorithm",
+    "reason": "The frequency a limb's twigs lag it at, from the limb's own, within the range a twig swings over. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": "const MAX_FLEX : f32 = 0 . 6 ;",
+    "classification": "algorithm",
+    "reason": "The most a twig turns from its limb's whip and every contact on it together, in radians, so two brushes on one twig cannot fold it over. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": "const MAX_WHIP : f32 = 0 . 35 ;",
+    "classification": "algorithm",
+    "reason": "The most a limb's twigs lag behind it, in radians. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": "if lever_len < = 0 . 0 | | ! ( pressing | | whip . len_sq ( ) > 0 . 0 ) {",
+    "classification": "algorithm",
+    "reason": "A point inside its limb's own wood, or on a tree nothing presses or whips, keeps its limb's pose bit for bit: the dormant path, exact rather than a clamp."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig/ring.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "The distance from a contact's centre to the tree's box along one axis is zero inside the box."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig/ring.rs",
+    "site": "const MAX_PRESS : f64 = 0 . 45 ;",
+    "classification": "algorithm",
+    "reason": "The most one contact presses a twig over, in radians; a harder push saturates toward it as a limb's bend saturates at its own limit. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig/ring.rs",
+    "site": "for k in 0 . . TWIG_SLOTS {",
+    "classification": "algorithm",
+    "reason": "The ring holds eight contact impulses at once, the number the shaders' uniform carries (gpu-twig-brush-flex, owner-approved). A brush's row of spheres is one impulse; a ninth stroke held at the same moment bends no twig until a slot frees. It shapes how a built tree answers a touch and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig/ring.rs",
+    "site": "if dot ( step , step ) > 4 . 0 * radius * radius {",
+    "classification": "algorithm",
+    "reason": "Two contacts belong to one stroke only while their spheres overlap."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig/ring.rs",
+    "site": "if m < = 1e - 9 {",
+    "classification": "numeric",
+    "reason": "A push of no size presses nothing, without a division."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
