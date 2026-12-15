@@ -1291,6 +1291,26 @@ Whether a single leaflet closes the rachis's end, blended 0 to 1: the last leafl
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - blend: linear; dial: `terminal_leaflet` (how far a leaflet closes the rachis's end), window its bounds (validated bound), steps 0.05 and 0.2
 
+### `/canopy/leafletFanSpread`
+
+How far a placement's leaflets are gathered from along its rachis to its end, the hastula: at zero the pinnate leaf, each leaflet at its own station; rising, the leaflet-bearing span shortens toward the rachis's end and each leaflet turns toward its place in the fan (`leafletFanArc`), through the costapalmate leaf; at one every leaflet leaves the one point, the palmate leaf, and what was rachis is all petiole.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 27, as invalid input `leaflet fan spread`
+- dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; dial: `leaflet_fan_spread` (how far the leaflets are gathered from along the rachis to its end; at zero the pinnate leaf, at one the palmate fan), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/leafletFanArc`
+
+The degrees the gathered leaflets fan across about the rachis's end, evenly and centred on the rachis's own direction there: half a turn is a palmate hand, most of a turn a fan palm's blade.
+
+- real, degrees, [0, 360], default 180
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 28, as invalid input `leaflet fan arc`
+- dormant: `leafletFanSpread` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; dial: `leaflet_fan_arc` (the degrees the gathered leaflets fan across about the rachis's end), window its bounds (validated bound), steps 5 and 20
+
 ### `/canopy/rachisWidth`
 
 Metres across a frond's rachis where it leaves the stem (fn-283): each frond whose leaflets string along a rachis hangs it as wood through its leaflet stations, at this width scaled by the frond's size and tapering to its tip. At zero no rachis is drawn.
