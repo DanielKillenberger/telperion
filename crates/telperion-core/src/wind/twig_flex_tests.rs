@@ -115,6 +115,9 @@ fn a_tree_nothing_moves_draws_every_twig_exactly_where_its_limb_puts_it() {
         s.advance(k as f32 / 60.0, 0.8, 0.6, 0.5);
     }
     assert!(s.twigs().iter().any(|t| t.whip != [0.0; 3]));
+    // A caller that only steps, now at no strength, has them still at once.
+    s.advance(121.0 / 60.0, 0.0, 0.6, 0.5);
+    assert!(at_rest(&s, &all));
     assert!(s.calm() && at_rest(&s, &all));
 }
 
@@ -338,7 +341,8 @@ fn a_stroke_that_turns_back_is_two_and_a_held_one_keeps_its_slot() {
     s.reset();
 
     // Eight strokes held. One gives way to a new one that comes first in the
-    // list: the seven still pressing keep their slots and their deflection.
+    // list: the seven still pressing keep their slots and their deflection,
+    // and the new one has the slot the eighth let go of in the same step.
     let eight: Vec<Contact> = (0..8).map(|k| at(0.0, -2.45 + 0.7 * k as f32)).collect();
     s.set_contacts(&eight);
     run_for(&mut s, &mut t, 30);
@@ -353,9 +357,9 @@ fn a_stroke_that_turns_back_is_two_and_a_held_one_keeps_its_slot() {
         assert_eq!(slot.start, before[k].start, "stroke {k} keeps its slot");
         assert!(slot.flex[0] > 0.9 * before[k].flex[0]);
     }
-    // The new one takes the slot the eighth let go of, a step later.
-    run_for(&mut s, &mut t, 1);
-    assert_eq!(s.twig_contacts().slots()[7].start, [1.0, 5.0, 0.0, 0.3]);
+    let new = s.twig_contacts().slots()[7];
+    assert_eq!(new.start, [1.0, 5.0, 0.0, 0.3]);
+    assert!(new.flex[0] > 0.0, "and is pressed");
 }
 
 #[test]

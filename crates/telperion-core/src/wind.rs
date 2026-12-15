@@ -566,12 +566,17 @@ impl WindSolver {
             pose.base_quat = Quat::IDENTITY.arr();
             pose.bend = [0.0; 4];
         }
+        self.still_twigs();
+        self.ring.clear();
+        true
+    }
+
+    /// The twigs back on their limbs, with no lag behind them.
+    fn still_twigs(&mut self) {
         for (twig, pose) in self.twigs.iter_mut().zip(self.twig_poses.iter_mut()) {
             twig.rest();
             pose.whip = [0.0; 3];
         }
-        self.ring.clear();
-        true
     }
 
     /// Advances the spring-damper simulation to elapsed time `seconds`.
@@ -600,6 +605,8 @@ impl WindSolver {
                 && !self.ground_reaches()
                 && !TwigContactRing::reached(&self.contacts, self.bounds))
         {
+            // Nothing drives the limbs, so nothing whips their twigs.
+            self.still_twigs();
             return;
         }
         self.ring.press(&self.contacts, self.bounds);

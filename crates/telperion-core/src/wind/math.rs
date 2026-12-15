@@ -1,7 +1,7 @@
 //! The solver's single-precision vectors and quaternions: the arithmetic the
 //! shaders repeat, component for component (`wind.wgsl`).
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct V3(pub(super) f32, pub(super) f32, pub(super) f32);
 
 impl V3 {

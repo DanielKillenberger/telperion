@@ -6,11 +6,11 @@ Machine: RTX 3080, native Vulkan, `VK_LOADER_LAYERS_DISABLE=~implicit~`, under `
 
 ## Frames
 
-Sixteen 1280×800 PNGs, four sheets and `frames.txt` in `/tmp/telperion-gallery/gpu-twig-brush-flex/`. I inspected all sixteen: the eight `twig-*` frames as the close-up sheet above, the eight `stroke-*` frames as their two sheets.
+Sixteen 1280×800 PNGs, four sheets and `frames.txt` in `/tmp/telperion-gallery/gpu-twig-brush-flex/`, drawn again after the review's fixes. I inspected all sixteen: the eight `twig-*` frames as the close-up sheet above, the eight `stroke-*` frames as their two sheets.
 
 | Sequence | Brush | Peak (step 60) | Rebound | Settled |
 |---|---|---|---|---|
-| `twig-{bare,whole}` | one 0.6 m sphere on the tip of the oak's longest twig (lever 0.89 m), push 8 down | tip 17.0 cm down, all of it twig flex; 0 limbs bent | step 71: 7.7 cm above rest | step 170: 0 pixels off the rest frame |
+| `twig-{bare,whole}` | one 0.6 m sphere on the tip of the oak's longest twig (lever 0.89 m), push 8 down | tip 16.9 cm down, all of it twig flex; 0 limbs bent | step 71: 7.7 cm above rest | step 170: 0 pixels off the rest frame |
 | `stroke-{bare,whole}` | Studio's row: 9 spheres of 1.29 m down the eye's ray, push 8 down | tip 26.3 cm down, 15.8 cm of it twig flex; 57 limbs bent | step 71: twig 6.1 cm above its limb, most lag 0.087 rad | step 1060: 0 pixels off the rest frame |
 
 What I looked for and saw: the brushed twig bends from the trunk outward as a curve with no hinge at its foot; its forks and the leaves at its tip travel with it and stay attached; the rebound frame stands above rest; the settled frame is the rest frame. One limit shows in `twig-bare-2-peak`: the forks follow their twig a little flatter than it bends (see Length).
@@ -19,7 +19,7 @@ What I looked for and saw: the brushed twig bends from the trunk outward as a cu
 
 | Claim | Measured | Where |
 |---|---|---|
-| Dormant is exact | `deform` equals the limb pose bit for bit; all whips zero; after wind and after a brush too | `twig_flex_tests` |
+| Dormant is exact | `deform` equals the limb pose bit for bit; all whips zero; after a brush, and one step at no strength after wind, with no reset | `twig_flex_tests`, `ffi_smoke.cpp` |
 | Brushed tip, no limb bent | 19.3 cm under a 0.35 m sphere, push 8 | `twig_flex_tests` |
 | Far side | under 1 mm beyond 2 m | `twig_flex_tests` |
 | Lever length | within 0.5 % drawn in 16 pieces, every touched point | `twig_flex_tests` |
@@ -27,12 +27,26 @@ What I looked for and saw: the brushed twig bends from the trunk outward as a cu
 | Rebound | overshoots rest; last third of the swing under 10 % of the first; at exact rest within 180 steps | `twig_flex_tests` |
 | Struck bough | twigs lag over 1 cm, overshoot past 20 % of the peak, settle | `twig_flex_tests` |
 | Roots and own surface | every drawn vertex of the age-40 oak's trunk and roots, and of a straight fluted stem, equals the limb's pose bit for bit under a brush in a gale; without the root rule a root drifts 0.7 mm, without the surface rule a crest 0.19 mm | `twig_flex_tests`, `wind::tests` |
-| Strokes | there and back is two slots; with eight held, a new stroke listed first takes none of them and gets the freed one a step later | `twig_flex_tests` |
+| Strokes | there and back is two slots; with eight held, a new stroke listed first takes none of the seven still pressing and has the freed slot in the same step | `twig_flex_tests` |
 | Leaf on its twig | within 0.5 mm of where its twig's limb draws the seat, over 100 leaves near the brush | `twig_flex_tests` |
 | Device against solver | 3.1 µm held, 4.0 µm ringing, 37 µm in wind 0.9, over 14,073 curve points and leaf seats; asserted under 0.2 mm | `render::wind::tests` |
 | Sun's map | a twig-only brush changes the picture and the sun's map against the same brush pressing nothing; both return exactly | `render::wind::tests` |
-| C API | age-40 oak: 17.9 cm held flex over 23 sampled vertices, slot freed after 112 frames, exact rest | `ffi_smoke.cpp` section 6b |
+| C API | age-40 oak: 17.9 cm held flex over 23 sampled vertices, slot freed after 112 frames, exact rest; wind whips all 384 limbs' twigs and one `telperion_wind_step` at no strength stills them | `ffi_smoke.cpp` section 6b |
 | Wind | lag at most 0.048 rad at strength 0.85; twig flex at most 1.0 cm on limbs swaying 1.9 m | probe, not kept |
+
+## Live
+
+Studio in a browser, `/tree/oregon-white-oak` at age 40, at `a8c25014d`: `npm run dev`, then `raw/live-brush.mjs` dragging the brush from (625, 205) to (625, 290) in a 1280×900 page, Whole and Bare, twice over. MergeFoundry's session browser has `navigator.gpu` but `requestAdapter()` returned null there, so the run used headless Chromium on Vulkan as `tests/browser/landscape.mjs` does; its adapter reported `nvidia` and the console stayed clean. Pixels that differ at all, of 1,152,000:
+
+| Compared | Whole | Bare |
+|---|---:|---:|
+| Two stills 6 s apart before the brush | 0 in the canvas | 0 in the canvas |
+| Rest against held | 122,907 (10.7 %) | 94,821 (8.2 %) |
+| Settled against settled after the same brush again, 20 s after release | 9,151 | 7,241 |
+| The same, 50 s after release | not run | 0 |
+| Rest against settled, 50 s after release | not run | 28,590 (2.5 %) |
+
+The second brush returns the picture to exactly where the first left it once the age-40 limbs have come to rest, which takes longer than 20 s. The last row compares the page's first picture with a later one: the difference lies on the ground shadow and the shaded lower boughs, as the sun's first map does on the base (Found on the way), and on the brush's own buttons. I looked at the rest still, the settled still, that difference and two close-up sheets of the held frame: the bough and its twigs bend under the brush's halo, the leaves stay on them, and they return.
 
 ## Cost
 

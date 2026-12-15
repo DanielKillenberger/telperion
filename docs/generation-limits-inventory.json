@@ -4290,6 +4290,12 @@
     "reason": "A push of no size presses nothing, without a division."
   },
   {
+    "path": "crates/telperion-core/src/wind/twig/ring.rs",
+    "site": "if reached & & toward . len_sq ( ) > 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "A stroke presses the twigs only when it reaches the tree's box and pushes at all; any other is no stroke, so a tree nothing touches keeps its ring empty."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",

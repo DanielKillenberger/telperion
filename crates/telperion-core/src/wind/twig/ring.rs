@@ -85,6 +85,53 @@ fn pressed(push: [f64; 3]) -> V3 {
     narrow(push.map(|v| v * COMPLIANCE / (1.0 + m / MAX_PRESS)))
 }
 
+/// Consecutive contacts of one push and radius that overlap along a line,
+/// held as one capsule: a brush is a row of spheres down the pointer's ray.
+struct Stroke {
+    a: V3,
+    b: V3,
+    radius: f32,
+    toward: V3,
+}
+
+impl Stroke {
+    /// Whether `slot` rings where this stroke lies.
+    fn lies_on(&self, slot: &TwigImpulseSlot) -> bool {
+        let near = (0.25 * self.radius).powi(2);
+        slot.start[3] == self.radius
+            && xyz(slot.start).sub(self.a).len_sq() < near
+            && xyz(slot.start).add(xyz(slot.span)).sub(self.b).len_sq() < near
+    }
+}
+
+/// The strokes among `contacts` that reach the tree's box and press.
+fn strokes(contacts: &[Contact], bounds: Bounds) -> impl Iterator<Item = Stroke> + '_ {
+    let mut i = 0;
+    core::iter::from_fn(move || {
+        while i < contacts.len() {
+            let first = contacts[i];
+            let mut last = first;
+            let mut reached = reaches(&first, bounds);
+            i += 1;
+            while i < contacts.len() && continues(&first, &last, &contacts[i]) {
+                last = contacts[i];
+                reached |= reaches(&last, bounds);
+                i += 1;
+            }
+            let toward = pressed(first.push);
+            if reached && toward.len_sq() > 0.0 {
+                return Some(Stroke {
+                    a: narrow(first.centre),
+                    b: narrow(last.centre),
+                    radius: first.radius,
+                    toward,
+                });
+            }
+        }
+        None
+    })
+}
+
 impl TwigContactRing {
     /// The slots as a shader reads them; `count` of them from the front can
     /// hold an impulse.
@@ -121,78 +168,55 @@ impl TwigContactRing {
             .any(|c| reaches(c, bounds) && pressed(c.push).len_sq() > 0.0)
     }
 
-    /// Holds the contacts that reach the tree's box in their slots until the
-    /// next call, and lets go of every other slot. Consecutive contacts of
-    /// one push and radius that overlap along a line are one stroke, held
-    /// as one capsule: a brush is a row of spheres down the pointer's ray.
+    /// Holds the strokes among `contacts` in their slots until the next call,
+    /// and lets go of every other slot. A stroke still pressing where a slot
+    /// rings keeps that slot, whatever order the strokes come in; only then
+    /// do the new ones take what is left.
     pub(in crate::wind) fn press(&mut self, contacts: &[Contact], bounds: Bounds) {
-        let held = self.press.map(|p| p.is_some());
         self.press = [None; TWIG_SLOTS];
-        let mut i = 0;
-        while i < contacts.len() {
-            let first = contacts[i];
-            let mut last = first;
-            let mut reached = reaches(&first, bounds);
-            i += 1;
-            while i < contacts.len() && continues(&first, &last, &contacts[i]) {
-                last = contacts[i];
-                reached |= reaches(&last, bounds);
-                i += 1;
+        for stroke in strokes(contacts, bounds) {
+            let ringing = |k: &usize| self.press[*k].is_none() && stroke.lies_on(&self.slots[*k]);
+            if let Some(k) = (0..TWIG_SLOTS).find(ringing) {
+                self.press[k] = Some(stroke.toward);
             }
-            let toward = pressed(first.push);
-            if reached && toward.len_sq() > 0.0 {
-                self.hold(
-                    narrow(first.centre),
-                    narrow(last.centre),
-                    first.radius,
-                    toward,
-                    &held,
-                );
+        }
+        for stroke in strokes(contacts, bounds) {
+            let held = |k| self.press[k] == Some(stroke.toward) && stroke.lies_on(&self.slots[k]);
+            if !(0..TWIG_SLOTS).any(held) {
+                self.begin(&stroke);
             }
         }
     }
 
-    /// Presses the slot already ringing where this stroke lies, or else a
-    /// free one, or else the quietest one no stroke holds or `held` until
-    /// now: a stroke still pressing keeps its slot whatever order the
-    /// strokes come in. A ninth stroke at once finds none and is not recorded.
-    fn hold(&mut self, a: V3, b: V3, radius: f32, toward: V3, held: &[bool; TWIG_SLOTS]) {
-        let near = (0.25 * radius).powi(2);
-        let here = |s: &TwigImpulseSlot| {
-            s.start[3] == radius
-                && xyz(s.start).sub(a).len_sq() < near
-                && xyz(s.start).add(xyz(s.span)).sub(b).len_sq() < near
-        };
+    /// Starts a stroke in a free slot, or else over the quietest impulse no
+    /// stroke holds. A ninth stroke at once finds none and is not recorded.
+    fn begin(&mut self, stroke: &Stroke) {
         let energy = |k: &usize| {
             xyz(self.slots[*k].flex).len_sq() * self.omega * self.omega + self.rate[*k].len_sq()
         };
-        let open = |k: &usize| self.press[*k].is_none();
         let Some(k) = (0..TWIG_SLOTS)
-            .find(|k| open(k) && here(&self.slots[*k]))
-            .or_else(|| (0..TWIG_SLOTS).find(|k| self.slots[*k].start[3] == 0.0))
+            .find(|k| self.slots[*k].start[3] == 0.0)
             .or_else(|| {
                 (0..TWIG_SLOTS)
-                    .filter(|k| open(k) && !held[*k])
+                    .filter(|k| self.press[*k].is_none())
                     .min_by(|a, b| energy(a).total_cmp(&energy(b)))
             })
         else {
             return;
         };
-        if !here(&self.slots[k]) {
-            let span = b.sub(a);
-            let inverse = if span.len_sq() > 1e-12 {
-                1.0 / span.len_sq()
-            } else {
-                0.0
-            };
-            self.slots[k] = TwigImpulseSlot {
-                start: [a.0, a.1, a.2, radius],
-                span: [span.0, span.1, span.2, inverse],
-                flex: [0.0; 4],
-            };
-            self.rate[k] = V3::ZERO;
-        }
-        self.press[k] = Some(toward);
+        let (a, span) = (stroke.a, stroke.b.sub(stroke.a));
+        let inverse = if span.len_sq() > 1e-12 {
+            1.0 / span.len_sq()
+        } else {
+            0.0
+        };
+        self.slots[k] = TwigImpulseSlot {
+            start: [a.0, a.1, a.2, stroke.radius],
+            span: [span.0, span.1, span.2, inverse],
+            flex: [0.0; 4],
+        };
+        self.rate[k] = V3::ZERO;
+        self.press[k] = Some(stroke.toward);
     }
 
     /// One step of every impulse's spring. A released one that has come to

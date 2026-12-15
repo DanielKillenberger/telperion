@@ -1017,9 +1017,29 @@ int main() {
         }
         CHECK(telperion_wind_limb_poses(twig_solver, &tposes, &tpose_count) == TELPERION_OK, "rest poses");
         CHECK(max_flex(nullptr) == 0.0f, "the twigs come back to exact rest");
+
+        // Wind lags the twigs behind their limbs. A caller that then only steps, at no
+        // strength and with no reset, has them still at once.
+        const auto whipped = [&] {
+            uint32_t n = 0u;
+            CHECK(telperion_wind_limb_poses(twig_solver, &tposes, &tpose_count) == TELPERION_OK, "stepped poses");
+            CHECK(telperion_wind_twig_poses(twig_solver, &twigs, &twig_count) == TELPERION_OK, "stepped twigs");
+            for (uint32_t i = 0u; i < twig_count; ++i) {
+                const float* w = twigs[i].whip;
+                n += (w[0] != 0.0f || w[1] != 0.0f || w[2] != 0.0f) ? 1u : 0u;
+            }
+            return n;
+        };
+        for (int k = 0; k < 120; ++k) {
+            CHECK(telperion_wind_step(twig_solver, ++frame / 60.0f, 0.8f, 0.6f, 0.5f) == TELPERION_OK, "wind step");
+        }
+        const uint32_t in_wind = whipped();
+        CHECK(in_wind > 0u && max_flex(nullptr) > 0.0f, "wind whips the twigs");
+        CHECK(telperion_wind_step(twig_solver, ++frame / 60.0f, 0.0f, 0.6f, 0.5f) == TELPERION_OK, "calm step");
+        CHECK(whipped() == 0u && max_flex(nullptr) == 0.0f, "a calm step stills the twigs with no reset");
         std::printf("[6b] Twig brush-flex OK: limbs=%u, held flex=%.1f cm over %u sampled vertices, "
-                    "slot freed after %d frames\n",
-                    twig_count, held * 100.0f, moved, settle);
+                    "slot freed after %d frames, %u limbs' twigs whipped in wind and still a calm step later\n",
+                    twig_count, held * 100.0f, moved, settle, in_wind);
         telperion_wind_free(twig_solver);
     }
 
