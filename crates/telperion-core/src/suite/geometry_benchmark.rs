@@ -361,6 +361,13 @@ fn frozen_parameters_resolve_without_default_substitution() {
             Some(1.0),
             "cauline"
         );
+        // opposite-attachment added oppositeLeaves; at zero, every frozen
+        // tree's leaves stay alternate/spiral as before.
+        assert_eq!(
+            canopy.remove("oppositeLeaves").unwrap().as_f64(),
+            Some(0.0),
+            "oppositeLeaves"
+        );
         // fn-216 added the flowers' rows. The frozen file predates them;
         // where no age flowers, which is every frozen tree, they act on
         // nothing.
