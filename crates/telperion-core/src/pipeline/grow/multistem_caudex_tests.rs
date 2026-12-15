@@ -2,8 +2,9 @@
 //! boles (`trunkSwell`, `trunkSwellAt`): dormant on every shipped preset,
 //! sound through the wood, the roots and the wind, and without a jump along
 //! either walk. The grower's arena is in metres with +Z up, the tree with +Y.
-use super::arena::Segment;
+use super::arena::{Segment, FLAG_SEVERED};
 use super::crown_tests::{digest, pinned};
+use super::environment_tests::{above, height, session, traits_of};
 use super::swell::{bell, FOOT};
 use super::{GrowthSession, ModelConstants, Solid, Traits};
 use crate::presets::{Family, Preset, CATALOGUE};
@@ -734,4 +735,43 @@ fn a_cut_through_a_reiterated_stem_leaves_the_tree_growing() {
             .clone()
             .any(|s| s.order == 0 && s.terminal_alive() || s.order > 0));
     }
+}
+
+/// A sprout woken on a stem is a stem only by the fork's law: above the
+/// fork zone it is a branch, whatever share the wood it stands on carries,
+/// and one that replaces a cut axis keeps that axis's share.
+#[test]
+fn a_sprout_on_a_stem_is_a_branch_above_the_fork() {
+    let mut traits = traits_of(Preset::Ordinary);
+    (traits.stem_fork, traits.stem_fork_height_m) = (0.9, 0.0);
+    let mut g = session(traits.clone(), 42);
+    g.grow_to(25);
+    g.cut(&above(0.6 * height(&g))).unwrap();
+    g.grow_to(28);
+    let segs = &g.arena().segs;
+    let (mut woken, mut replaced) = (0, 0);
+    for s in segs.iter().filter(|s| s.alive() && s.parent != u32::MAX) {
+        let parent = &segs[s.parent as usize];
+        let off: f32 = (0..3).map(|k| (s.base[k] - parent.tip[k]).abs()).sum();
+        let aside = f64::from(off) > 0.25 * parent.length;
+        if s.birth_year <= 25 || parent.birth_year > 25 || !aside || parent.order == 0 {
+            continue;
+        }
+        if parent.flags & FLAG_SEVERED != 0 {
+            assert_eq!((s.order, s.stem_share), (parent.order, parent.stem_share));
+            replaced += usize::from(parent.reiterated() > 0.5);
+        } else {
+            let law = traits.stem_share_born(f64::from(s.base[2]), parent);
+            assert!(
+                f64::from(s.stem_share) <= law + 1e-6,
+                "{} of {law}",
+                s.stem_share
+            );
+            woken += usize::from(parent.reiterated() > 0.5 && s.base[2] > 1.2);
+        }
+    }
+    assert!(
+        woken > 0 && replaced > 0,
+        "{woken} woken, {replaced} replaced"
+    );
 }

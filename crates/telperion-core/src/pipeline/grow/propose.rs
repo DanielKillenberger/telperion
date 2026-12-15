@@ -322,11 +322,13 @@ pub fn build_proposal(
                 let tip = add(mid, scale(h_epi, l_epi));
                 let init_shoots = traits.birth_n_init(key, l_epi, mc);
                 let path_len = (s.path_len - 0.5 * s.length).max(0.0) + l_epi;
-                // A sprout on wood a cut ended repeats the axis it lost.
-                let order = if s.flags & FLAG_SEVERED != 0 {
-                    s.order
+                // A sprout on wood a cut ended repeats the axis it lost, a
+                // stem's share with it; any other is a stem by where it
+                // is born, as a lateral is.
+                let (order, stem) = if s.flags & FLAG_SEVERED != 0 {
+                    (s.order, s.stem_share)
                 } else {
-                    1
+                    (1, traits.stem_share_born(mid[2], s) as f32)
                 };
                 extras.push(TrialSeg {
                     parent: cand.seg_idx,
@@ -349,7 +351,7 @@ pub fn build_proposal(
                         path_len,
                         pa: cand.pa_new,
                         share: cand.share,
-                        stem_share: if order == s.order { s.stem_share } else { 0.0 },
+                        stem_share: stem,
                         order,
                         flags: FLAG_ALIVE
                             | if cand.pa_new < 1.0 {

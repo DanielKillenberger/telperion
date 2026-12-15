@@ -321,6 +321,12 @@ fn try_vec<T: Clone>(len: usize, val: T, store: &'static str) -> Result<Vec<T>> 
 /// The spacing of the collar's nodes where stems are seated on its wood.
 const COLLAR_RING_M: f64 = 0.05;
 
+/// The whole multiple of a segment's `own` nodes it is drawn with to stand
+/// `rings` rings along it: one where it asks for none.
+fn ring_multiple(own: usize, rings: usize) -> usize {
+    rings.div_ceil(own).max(1)
+}
+
 #[inline]
 fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
     if is_rosette_stem {
@@ -517,6 +523,26 @@ fn convert_parts(
         bole_rings[0] = bole_rings[0].max(rings);
     }
 
+    // The rings are reserved with the nodes they stand between, so a tree
+    // the machine cannot hold is refused by name with them counted.
+    let ringed = bole_rings.iter().zip(segs).enumerate();
+    let ringed = ringed.filter(|(_, (&rings, s))| rings > 0 && s.alive());
+    let more = ringed.fold(0usize, |sum, (i, (&rings, s))| {
+        let own = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
+        sum.saturating_add(own * (ring_multiple(own, rings as usize) - 1))
+    });
+    if more > 0 {
+        let cap = cap.saturating_add(more);
+        let refused = |_| Error::Memory {
+            store: "skeleton",
+            needed: (cap as u64) * (per_node as u64),
+        };
+        nodes.try_reserve(cap - nodes.len()).map_err(refused)?;
+        frames.try_reserve(cap - frames.len()).map_err(refused)?;
+        keys.try_reserve(cap - keys.len()).map_err(refused)?;
+        lengths.try_reserve(cap - lengths.len()).map_err(refused)?;
+    }
+
     let mut seg_first_node = try_vec(n, u32::MAX, "skeleton")?;
     let mut seg_tip_node = try_vec(n, u32::MAX, "skeleton")?;
     let mut seg_run_id = try_vec(n, 0u32, "skeleton")?;
@@ -679,7 +705,7 @@ fn convert_parts(
         // those stay where they were.
         let own = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
         let rings = bole_rings.get(i).map_or(0, |&r| r as usize);
-        let per_own = rings.div_ceil(own).max(1);
+        let per_own = ring_multiple(own, rings);
         let steps = own * per_own;
         // A node the segment always had keeps its key; a ring between two
         // takes one past them.
