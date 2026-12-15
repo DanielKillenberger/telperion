@@ -12,6 +12,14 @@ pub(super) struct SpatialGrid {
     entries: Vec<SamplePoint>,
 }
 
+/// The cell of `dim` along one axis that holds `cells`, a distance from the
+/// grid's origin in cells: the first for one before it, the last for one
+/// past the end. The cast drops the fraction and stops at zero, so no
+/// `floor` is called, which baseline x86-64 has no instruction for.
+fn along(cells: f32, dim: usize) -> usize {
+    (cells as usize).min(dim - 1)
+}
+
 impl SpatialGrid {
     pub(super) fn build(samples: &[SamplePoint], bounds: Bounds) -> Self {
         // About four cells a sample: a crown's samples crowd along its twigs,
@@ -29,24 +37,23 @@ impl SpatialGrid {
             .max(0.5);
         let inv_cell = dim as f32 / span;
         let cells = dim * dim * dim;
-        let mut counts = vec![0u32; cells];
         let cell_of = |p: [f32; 3]| -> usize {
-            let ix =
-                (((p[0] - min[0]) * inv_cell).floor() as isize).clamp(0, dim as isize - 1) as usize;
-            let iy =
-                (((p[1] - min[1]) * inv_cell).floor() as isize).clamp(0, dim as isize - 1) as usize;
-            let iz =
-                (((p[2] - min[2]) * inv_cell).floor() as isize).clamp(0, dim as isize - 1) as usize;
+            let [ix, iy, iz] = [0, 1, 2].map(|k| along((p[k] - min[k]) * inv_cell, dim));
             ix + dim * (iy + dim * iz)
         };
-        for s in samples {
-            counts[cell_of(s.pos)] += 1;
-        }
+        // One array of cells: each cell's count, summed to where it ends,
+        // then walked back to where it starts as the samples are laid from
+        // the last to the first, which keeps a cell's samples in their order.
+        let keys: Vec<u32> = samples.iter().map(|s| cell_of(s.pos) as u32).collect();
         let mut offsets = vec![0u32; cells + 1];
-        for i in 0..cells {
-            offsets[i + 1] = offsets[i] + counts[i];
+        for &key in &keys {
+            offsets[key as usize] += 1;
         }
-        let mut cursor = offsets[..cells].to_vec();
+        let mut end = 0;
+        for offset in &mut offsets {
+            end += *offset;
+            *offset = end;
+        }
         let mut entries = vec![
             SamplePoint {
                 pos: [0.0; 3],
@@ -54,10 +61,10 @@ impl SpatialGrid {
             };
             samples.len()
         ];
-        for &s in samples {
-            let c = cell_of(s.pos);
-            entries[cursor[c] as usize] = s;
-            cursor[c] += 1;
+        for (sample, &key) in samples.iter().zip(&keys).rev() {
+            let start = &mut offsets[key as usize];
+            *start -= 1;
+            entries[*start as usize] = *sample;
         }
         Self {
             origin: min,
@@ -95,9 +102,8 @@ impl SpatialGrid {
 
         // The nearest sample in the first shell of cells round `p`'s own that
         // holds any, then every cell a nearer one could lie in.
-        let cell_of = |v: f32, axis: usize| {
-            (((v - self.origin[axis]) * self.inv_cell).floor() as isize).clamp(0, dim - 1)
-        };
+        let cell_of =
+            |v: f32, axis: usize| along((v - self.origin[axis]) * self.inv_cell, self.dim) as isize;
         let (cx, cy, cz) = (cell_of(p[0], 0), cell_of(p[1], 1), cell_of(p[2], 2));
         let mut radius = 0;
         while best.0 == f32::INFINITY && radius < dim {
@@ -113,12 +119,19 @@ impl SpatialGrid {
             }
             radius += 1;
         }
+        // Shells up to `seen` are scanned: only the cells outside them are left.
+        let seen = radius - 1;
         let far = best.0.sqrt();
         let span = |axis: usize| (cell_of(p[axis] - far, axis), cell_of(p[axis] + far, axis));
         let ((x0, x1), (y0, y1), (z0, z1)) = (span(0), span(1), span(2));
         for z in z0..=z1 {
             for y in y0..=y1 {
-                scan(x0, x1, y, z, &mut best);
+                if (y - cy).abs().max((z - cz).abs()) > seen {
+                    scan(x0, x1, y, z, &mut best);
+                } else {
+                    scan(x0, cx - seen - 1, y, z, &mut best);
+                    scan(cx + seen + 1, x1, y, z, &mut best);
+                }
             }
         }
         best.1

@@ -83,6 +83,14 @@ Merged with the oak's new crown (#241) and its organic twigs (#240), the age-20 
 
 **For the host, not changed here.** The tip's limb is a two-point run 1.4 cm long, a limb of depth 3, where the rig ranks the runs of one depth by their subtree's reach times the root of their radius; its chord is floored to 8 cm and points away from the 0.81 m twig it bears. 281 of the oak's 384 limbs have a chord under 10 cm. Such a limb's twigs are whole sub-branches, which is where the stretch above comes from. The rig's choice of limbs (`wind/rig.rs`, on `master` before this spec) is outside this spec.
 
+### The leaf map on Laurelin
+
+#240 took Laurelin's curve from 191,044 to 413,935 points and its florets from 25,549 to 43,227, so the map holds 412,303 samples and answers 193,538 seats. Its 80 ms budget test measured 49 to 67 ms on the desk (48 to 59 ms before #240) and 124 and 91 ms on CI's runner, which runs it beside three other tests: failed twice.
+
+`wind/grid.rs` now builds with one array of cells in place of three, takes a cell by a cast in place of `floor`, and does not scan again the shells it has scanned. The answers are the same sample for sample (`the_lazy_map_names_the_limb_of_the_sample_nearest_each_seat` holds every oak leaf and 1,331 far seats against a search of all samples). The budget test: 32 to 39 ms over seven runs, median 33 (grid build 11 to 6 ms warm). The budget is unchanged.
+
+Tried and left out: keeping only a run's samples 4 cm apart. Laurelin's points already stand further apart (412,303 to 411,363 samples, no time gained), and on the oak and the pine it moved leaves to another limb (8 of 24,599 on the age-40 oak, 174 of 33,137 on the pine). A coarser grid is slower (2, 1, 0.5 and 0.25 cells a sample), and a finer one is past the 128 cap.
+
 ## Found on the way
 
 - **The sun's first map differs from every later one.** With plain wind for one frame and no contact, the rest picture afterwards differs from the one before by 681 of 76,800 pixels and 59,763 of 4,194,304 sun-map texels, on this branch and on the base alike (`sun::wind_only_change` lets a redraw reuse the camera's wood). It is the cold-to-settled difference `studio-limb-contact-poke` left unverified. Not changed here.

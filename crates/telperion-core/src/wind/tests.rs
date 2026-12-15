@@ -230,6 +230,54 @@ fn laurelin_wind_step_and_lazy_map_budget() {
 }
 
 #[test]
+fn the_lazy_map_names_the_limb_of_the_sample_nearest_each_seat() {
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 20.0;
+    let built = mesh::drawn(&oak).expect("oak drawn");
+    let leaves = &built.foliage.instances;
+    let mut solver = WindSolver::default();
+    solver.set_tree(&built.curve, built.motion, built.bounds, Some(leaves), None);
+    let samples = solver.samples.clone();
+    // How near the nearest sample of all stands, and the nearest of `limb`.
+    let nearest = |p: [f32; 3], limb: u32| {
+        let (mut any, mut own) = (f32::INFINITY, f32::INFINITY);
+        for s in &samples {
+            let d2 =
+                (s.pos[0] - p[0]).powi(2) + (s.pos[1] - p[1]).powi(2) + (s.pos[2] - p[2]).powi(2);
+            any = any.min(d2);
+            if s.limb == limb {
+                own = own.min(d2);
+            }
+        }
+        (any, own)
+    };
+
+    // Every leaf, a few centimetres off its twig.
+    let map = solver.take_lazy_maps().0.expect("the leaves' limbs");
+    assert!(map.len() > 1000, "{} leaves", map.len());
+    for (i, &limb) in map.iter().enumerate() {
+        let p = leaves.position(i);
+        let (any, own) = nearest([p.x as f32, p.y as f32, p.z as f32], limb);
+        assert_eq!(own, any, "leaf {i}");
+    }
+
+    // Seats metres off any wood, inside the tree's box and 2 m outside it:
+    // the search runs out through shells of empty cells first.
+    let grid = super::grid::SpatialGrid::build(&samples, built.bounds);
+    let (lo, hi) = (built.bounds.min, built.bounds.max);
+    let at = |lo: f64, hi: f64, k: usize| (lo - 2.0 + (hi - lo + 4.0) * k as f64 / 10.0) as f32;
+    for k in 0..11 * 11 * 11 {
+        let p = [
+            at(lo.x, hi.x, k % 11),
+            at(lo.y, hi.y, k / 11 % 11),
+            at(lo.z, hi.z, k / 121),
+        ];
+        let (any, own) = nearest(p, grid.nearest(p));
+        assert_eq!(own, any, "seat {p:?}");
+    }
+}
+
+#[test]
 fn root_vertices_below_ground_stay_stationary_and_ridge_tracks_trunk_at_wind_1() {
     let mut oak = Preset::OregonWhiteOak.parameters();
     oak.age = 40.0;

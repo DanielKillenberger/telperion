@@ -3661,27 +3661,9 @@
   },
   {
     "path": "crates/telperion-core/src/wind/grid.rs",
-    "site": ". clamp ( 0 , dim - 1 )",
+    "site": ". min ( dim - 1 )",
     "classification": "algorithm",
-    "reason": "A queried point's cell index stays inside the grid, so a point on or past the bounds reads the nearest cell."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/grid.rs",
-    "site": ". clamp ( 0 , dim as isize - 1 )",
-    "classification": "algorithm",
-    "reason": "A sample's cell index stays inside the grid it is binned into."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/grid.rs",
-    "site": ". clamp ( 0 , dim as isize - 1 )",
-    "classification": "algorithm",
-    "reason": "A sample's cell index stays inside the grid it is binned into."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/grid.rs",
-    "site": ". clamp ( 0 , dim as isize - 1 )",
-    "classification": "algorithm",
-    "reason": "A sample's cell index stays inside the grid it is binned into."
+    "reason": "A sample's or a queried point's cell index along one axis stays inside the grid, so a point on or past the bounds reads the nearest cell."
   },
   {
     "path": "crates/telperion-core/src/wind/grid.rs",
