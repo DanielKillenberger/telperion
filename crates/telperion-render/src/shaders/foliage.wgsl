@@ -222,7 +222,7 @@ fn crown_sky(world: vec3<f32>, depth: f32) -> f32 {
         return 1.0;
     }
     if (u.crown_shade.w > 0.5) {
-        return volumetric_sky_occlusion(1.0 - depth, u.crown_shade.x, 1.95, 0.04);
+        return volumetric_sky_occlusion(1.0 - depth, u.crown_shade.x, 1.65, 0.12);
     }
     let chord = crown_chord(world, vec3<f32>(0.0, 1.0, 0.0), u.crown_centre.xyz, u.crown_radii.xyz);
     return through_crown(chord, u.crown_shade.x);
@@ -350,18 +350,23 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         u.crown_shade.w > 0.5 && u.crown_centre.w > 0.5,
     );
     let vol_t = smoothstep(0.04, 0.86, sky_vis);
-    let vol_direct = mix(1.0, mix(0.62, 1.06, vol_t), vol_strength);
-    let vol_ambient = mix(1.0, mix(0.42, 1.06, vol_t), vol_strength);
+    let vol_direct = mix(1.0, mix(0.62, 1.08, vol_t), vol_strength);
+    let vol_ambient = mix(1.0, mix(0.64, 1.06, vol_t), vol_strength);
     let direct = incident * (wrapped(dot(lit,sun), u.canopy.y) * vol_direct);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);
     let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y);
     let light = leaf_light(sky_mean, u.ground_colour.rgb,
         bounce_tint, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
     let sky_ibl = ibl_diffuse(lit);
-    let leaf_indirect = sky_mean * canopy_interior_bounce(sky_vis, exposed, bounce_tint, u.transmission.rgb);
-    let shade_floor = light.below * (1.0 - exposed) * (0.5 - 0.5 * lit.y) * (0.28 + 0.72 * sky_vis);
+    let deep_core = (1.0 - sky_vis) * (1.0 - sky_vis);
+    let leaf_indirect = sky_mean * (
+        canopy_interior_bounce(sky_vis, exposed, bounce_tint, u.transmission.rgb)
+        + (1.0 - exposed) * deep_core * (0.066 + 0.68 * bounce_tint)
+    );
+    let shade_floor = light.below * (1.0 - exposed) * (0.5 - 0.5 * lit.y) * (0.76 + 0.24 * sky_vis);
     let wrap_fill = u.sky_horizon.rgb * (u.canopy.y * (0.28 + 1.10 * shape.w) * (1.0 - 0.5 * lit.y) * exposed);
-    let shaded = ((sky_ibl * exposed + shade_floor + wrap_fill) * vol_ambient + leaf_indirect) * ss.x
+    let shaded = ((sky_ibl * exposed + wrap_fill) * vol_ambient + shade_floor) * ss.x
+        + leaf_indirect * mix(0.55, 1.0, ss.x)
         + bloom_light(in.world,lit);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let shell = select((1.0-in.leaf.z)*(1.0-in.withered),0.0,flower);
