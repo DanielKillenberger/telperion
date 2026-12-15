@@ -4632,27 +4632,27 @@ Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zer
 - checked: Traits site, rank 42, as invalid value `crownClearStrength`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
 
-### `/traits/form/basalStems`
+### `/traits/form/stemFork`
 
-Stems leaving the root collar. One is a single trunk; each whole stem above it is a full competitor in the same light and carbon, and the fraction is one more stem growing in from nothing.
+Codominant stem reiteration: how far a branch or fork born on a stem in the fork zone keeps the leader's vigour, its youth and its upright growth, and so thickens into a stem of its own beside it; dormant at zero.
 
-- real, stems, [1, 12], default 1
+- real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 43, as invalid value `basalStems`
+- checked: Traits site, rank 43, as invalid value `stemFork`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
 
-### `/traits/form/basalSpreadRad`
+### `/traits/form/stemForkHeightM`
 
-Outward lean of each stem beside the first where it leaves the collar, and its seat on the collar ring; dormant on one stem.
+Height on the trunk where stemFork peaks, falling to nothing a band above and below it: the ground for a coppice clump on one collar, a metre or two for a low multi-trunk tree, higher for codominant leaders on a clear bole; dormant while stemFork is zero.
 
-- real, rad, [0, 1], default 0
+- real, m, [0, 20], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 44, as invalid value `basalSpreadRad`
+- checked: Traits site, rank 44, as invalid value `stemForkHeightM`
 - blend: with the rows it is coupled to; dial: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/trunkSwell`
 
-Pachycaul swelling of each stem's clear bole: the bole's radius grows by this multiple at trunkSwellAt, stands on a foot seven tenths as swollen with the root and its roots as much wider, and eases back to its own at the crown's base; a stem growing in swells by its share of a whole stem; dormant at zero.
+Pachycaul swelling of each stem's clear bole: the bole's radius grows by this multiple at trunkSwellAt, stands on a foot seven tenths as swollen with the root and its roots as much wider, and eases back to its own at the crown's base; dormant at zero.
 
 - real, multiple, [0, 3], default 0
 - read by grow; removed growth path: as the direct build

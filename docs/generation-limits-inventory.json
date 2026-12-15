@@ -4518,18 +4518,6 @@
     "reason": "A shoot is laid until its length is, to a nanometre of rounding; every internode has positive length, so the loop ends, and it sets no cap on a shoot's internodes (organic-sympodial-twigs)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/grow/basal.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "algorithm",
-    "reason": "A basal stem's share is the part of the stem count that reaches it, a fraction by definition; basalStems carries the row's own range (multistem-and-caudex-trunk)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/basal.rs",
-    "site": "if out < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "A collar seated on the axis has no bearing to lean along, so the stem stays upright; this bounds no growth (multistem-and-caudex-trunk)."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -4546,5 +4534,71 @@
     "site": "if on = = u32 : : MAX as usize | | ( crown > 0 . 0 & & leaf_above [ on ] < = crown ) {",
     "classification": "algorithm",
     "reason": "The clear bole ends at the node where a twentieth of the stem's leaf has parted from it, or at the stem's end; a measure of the grown tree that only places the swelling (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . 0015_f64 . min ( r_st ) , r_st )",
+    "classification": "numeric",
+    "reason": "A collar's girth above a seated stem is the wood the stems have not taken, between conversion's least drawn radius and the collar's own; this bounds no growth (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Positive denominator for a seat's place along its collar segment (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "A stem's reach from its fork is never less than the hold its parent already carries; a non-negative difference (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( COLLAR_SEAT_M )",
+    "classification": "algorithm",
+    "reason": "A stem forked at the ground is seated just above it, on wood the collar has; a placement, not a bound on growth (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": "if traits . stem_fork < = 0 . 0 | | s . parent ! = u32 : : MAX {",
+    "classification": "algorithm",
+    "reason": "Dormancy of the collar seat where no stem forks, and on every flush but the collar's first; bounds no growth (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The leader's standing is its apex's earning over break-even as a share of the most a leaf earns, a fraction by definition (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "A stem draws by the leader's standing only where that is above its own; a non-negative difference (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". clamp ( - 1 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The fork zone's envelope is defined one band above and below the fork height and is flat beyond it; stemForkHeightM carries the row's own range (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "The buds a flush releases are the envelope's integral over the height it crosses, non-negative for a flush that hangs (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . stem_fork < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormancy of the fork's strength where stemFork is zero, so an unforked tree runs the arithmetic it ran (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . stem_fork < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormancy of the fork's bud release where stemFork is zero (multistem-and-caudex-trunk)."
   }
 ]
