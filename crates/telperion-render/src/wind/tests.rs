@@ -155,7 +155,8 @@ fn the_device_draws_a_brushed_twig_where_the_solver_puts_it() {
     let leaves = Some(&built.foliage.instances);
     solver.set_tree(&built.curve, built.motion, built.bounds, leaves, None);
     let mut points = Vec::new();
-    for (run, r) in built.curve.runs.iter().enumerate().filter(|(_, r)| !r.root) {
+    // Every point of the wood, the roots' with it.
+    for (run, r) in built.curve.runs.iter().enumerate() {
         let limb = solver.run_to_limb()[run] as f32;
         for pt in built.curve.run_points(r) {
             let c = pt.centre;

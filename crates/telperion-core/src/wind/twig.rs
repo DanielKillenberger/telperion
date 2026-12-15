@@ -61,7 +61,11 @@ pub struct TwigPose {
     /// How far past `core` the limb's twigs and their leaves reach, in
     /// metres: the length of the line a contact weighs on.
     pub reach: f32,
-    pub reserved: [f32; 3],
+    /// How far along the limb's chord, from its collar, the root wood that
+    /// rides it stands, in metres: wood at or before it is in the ground's
+    /// hold and never flexes. Zero on a limb that bears no root.
+    pub root: f32,
+    pub reserved: [f32; 2],
 }
 
 /// One contact impulse as a shader reads it (48 bytes): a capsule in the
@@ -137,15 +141,25 @@ fn pressed_turn(slots: &[TwigImpulseSlot], foot: V3, along: V3, reach: f32) -> V
     turn
 }
 
-/// The lever a limb's twigs turn on at the rest point `point`, in rest-limb
-/// space: from the nearest point of the limb's chord, as a vector and its
-/// length. `TwigPose::core` of it is the limb's own.
-pub(super) fn lever(pose: &LimbPose, point: [f32; 3]) -> (V3, f32) {
+/// Where the rest point `point` stands on its limb, in rest-limb space: how
+/// far along the chord the nearest point of it lies, and the lever from
+/// there to the point. `TwigPose::core` of that lever is the limb's own.
+pub(super) fn lever(pose: &LimbPose, point: [f32; 3]) -> (f32, V3) {
     let dir = xyz(pose.dir);
     let rel = V3(point[0], point[1], point[2]).sub(xyz(pose.base_rest));
     let len = 1.0 / pose.base_rest[3].max(1e-6);
-    let out = rel.sub(dir.scale(rel.dot(dir).clamp(0.0, len)));
-    (out, out.len())
+    let along = rel.dot(dir).clamp(0.0, len);
+    (along, rel.sub(dir.scale(along)))
+}
+
+/// The share of its flex the wood standing `along` its limb's chord takes:
+/// none at or before the limb's root wood, all of it a core's width past.
+fn free(twig: &TwigPose, along: f32) -> f32 {
+    if twig.root > 0.0 {
+        ((along - twig.root) / twig.core).clamp(0.0, 1.0)
+    } else {
+        1.0
+    }
 }
 
 /// Where a lever of `length` along `along` ends once `turn` bends it, and
@@ -164,9 +178,9 @@ fn bent(along: V3, length: f32, bend: f32, turn: V3) -> (V3, V3) {
 
 /// Where a limb's `pose`, its twigs' lag and the contact impulses in `slots`
 /// carry the rest point `point`, and the rotation they turn it by: what
-/// `eval_limb` draws. Wood within the limb's `core` takes the pose alone;
-/// past it a point rides its lever, which bends from its foot on the core
-/// as a cantilever and keeps its length.
+/// `eval_limb` draws. Wood within the limb's `core`, and its root wood,
+/// take the pose alone; past them a point rides its lever, which bends from
+/// its foot on the core as a cantilever and keeps its length.
 pub fn flex(
     pose: &LimbPose,
     twig: &TwigPose,
@@ -174,11 +188,13 @@ pub fn flex(
     point: [f32; 3],
 ) -> ([f32; 3], [f32; 4]) {
     let (at, rot) = pose.deform(point);
-    let (out, far) = lever(pose, point);
+    let (stands, out) = lever(pose, point);
+    let far = out.len();
     let lever_len = far - twig.core;
+    let free = free(twig, stands);
     let whip = V3(twig.whip[0], twig.whip[1], twig.whip[2]);
     let pressing = slots.iter().any(|s| s.start[3] > 0.0);
-    if lever_len <= 0.0 || !(pressing || whip.len_sq() > 0.0) {
+    if lever_len <= 0.0 || free == 0.0 || !(pressing || whip.len_sq() > 0.0) {
         return (at, rot);
     }
     let frame = Quat(rot[0], rot[1], rot[2], rot[3]);
@@ -190,7 +206,7 @@ pub fn flex(
         .rotate(whip)
         .add(pressed_turn(slots, foot.sub(lever), along, reach));
     // A twig's twist about its own line moves nothing on it.
-    let turn = clamp_vec(turn.sub(along.scale(turn.dot(along))), MAX_FLEX);
+    let turn = clamp_vec(turn.sub(along.scale(turn.dot(along))), MAX_FLEX).scale(free);
     if turn.len_sq() == 0.0 {
         return (at, rot);
     }

@@ -298,13 +298,15 @@ typedef struct TelperionLimbPose {
 
 /*
  * 32-byte per-limb twig state beside TelperionLimbPose (telperion_core::wind::TwigPose):
- * the wood too fine to be a limb turns about its foot on the limb's core as a rigid lever.
+ * the wood too fine to be a limb bends from its foot on the limb's core as a cantilever,
+ * an arc over the inner half of the limb's reach and straight beyond.
  */
 typedef struct TelperionTwigPose {
     float whip[3];                 /* Lag rotvec behind the limb in radians, rest-limb space */
     float core;                    /* Radius of the limb's own wood about its chord (m): no flex within */
     float reach;                   /* How far past the core the limb's twigs reach (m) */
-    float reserved[3];
+    float root;                    /* How far along the chord its root wood stands (m): none of it flexes; 0 without roots */
+    float reserved[2];
 } TelperionTwigPose;
 
 /* 48-byte contact impulse ringing in the twigs (telperion_core::wind::TwigImpulseSlot); a free slot is all zero. */

@@ -33,7 +33,8 @@ impl Limb {
             whip: [0.0; 3],
             core: 0.0,
             reach: 0.0,
-            reserved: [0.0; 3],
+            root: 0.0,
+            reserved: [0.0; 2],
         },
     };
 

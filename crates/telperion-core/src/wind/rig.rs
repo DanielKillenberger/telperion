@@ -10,7 +10,7 @@ use super::{
 use crate::{
     foliage::Instances,
     motion::MotionRig,
-    surface::{Bounds, Curve},
+    surface::{Bounds, Curve, CurvePoint, CurveRun, TrunkCollar},
 };
 
 fn deterministic_jitter(p: V3) -> (f32, f32) {
@@ -288,7 +288,8 @@ impl WindSolver {
                 let p = V3(pt.centre.x as f32, pt.centre.y as f32, pt.centre.z as f32);
                 let rel = p.sub(raw_pivots[i]);
                 let along = rel.dot(raw_dirs[i]).clamp(0.0, raw_lens[i]);
-                core = core.max(rel.sub(raw_dirs[i].scale(along)).len() + pt.radius as f32);
+                let skin = skin(curve, &curve.runs[i], pt);
+                core = core.max(rel.sub(raw_dirs[i].scale(along)).len() + skin);
                 if let Some(prev) = prev_pos {
                     arc += p.sub(prev).len();
                 }
@@ -356,9 +357,6 @@ impl WindSolver {
         let max_seg = (span / 20.0).max(0.35);
         self.samples.reserve(curve.points.len());
         for (ri, run) in curve.runs.iter().enumerate() {
-            if run.root {
-                continue;
-            }
             let limb = self.run_to_limb[ri];
             let pts = curve.run_points(run);
             if pts.is_empty() {
@@ -370,7 +368,16 @@ impl WindSolver {
             );
             for pt in pts {
                 let p = [pt.centre.x as f32, pt.centre.y as f32, pt.centre.z as f32];
-                twig.reach = twig.reach.max(super::twig::lever(pose, p).1 - twig.core);
+                let (along, out) = super::twig::lever(pose, p);
+                if run.root {
+                    // Root wood rides its trunk and is held by the ground.
+                    twig.root = twig.root.max(along + skin(curve, run, pt));
+                } else {
+                    twig.reach = twig.reach.max(out.len() - twig.core);
+                }
+            }
+            if run.root {
+                continue;
             }
             if selected[ri] {
                 for (k, pt) in pts.iter().enumerate() {
@@ -413,4 +420,18 @@ impl WindSolver {
             twig.reach *= 1.25;
         }
     }
+}
+
+/// The most a point's wood stands out from its centre, never less than the
+/// surface it is drawn with: its radius, on a trunk every buttress rib's
+/// whole amplitude below its rise, and the lobes of its section.
+fn skin(curve: &Curve, run: &CurveRun, pt: &CurvePoint) -> f32 {
+    let ribs = if run.trunk {
+        let below = |c: &&TrunkCollar| pt.centre.y < f64::from(c.rise);
+        let squared = |c: &TrunkCollar| f64::from(c.amplitude).powi(2);
+        curve.collars.iter().filter(below).map(squared).sum::<f64>()
+    } else {
+        0.0
+    };
+    ((pt.radius + ribs.sqrt()) * curve.lobe()) as f32
 }

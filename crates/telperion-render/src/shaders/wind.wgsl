@@ -9,7 +9,7 @@ struct LimbPose {
     dir: vec4<f32>,        // xyz = rest unit axis, |w| = flexibility weight, w < 0 = ground-anchored trunk
     bend: vec4<f32>,       // xyz = local cantilever bend rotation vector (rad)
     twig: vec4<f32>,       // xyz = the twigs' lag rotation vector (rad, rest-limb space), w = core radius
-    twig_reach: vec4<f32>, // x = how far past the core the twigs reach
+    twig_reach: vec4<f32>, // x = how far past the core the twigs reach, y = how far along the chord its root wood stands
 };
 
 // The most a twig turns from everything on it, in radians (`twig.rs`).
@@ -74,15 +74,19 @@ fn twig_apart_sq(p: vec3<f32>, u: vec3<f32>, q: vec3<f32>, v: vec3<f32>, inverse
 // (`flex` in `twig.rs`): past the limb's core a point rides its lever, which
 // bends from its foot on the core as a cantilever, an arc over the inner
 // `TWIG_BEND` of the limb's reach and straight beyond, by the twigs' lag
-// behind the limb and by every contact impulse that reaches its line.
+// behind the limb and by every contact impulse that reaches its line. Root
+// wood, at or before `twig_reach.y` along the chord, takes none of it.
 // Nothing is added to a tree no wind or contact has moved.
 fn flex_twig(rel: vec3<f32>, limb: LimbPose, posed: LimbTransform) -> LimbTransform {
     let len = 1.0 / max(limb.base_rest.w, 1e-6);
-    let lever_rest = rel - limb.dir.xyz * clamp(dot(rel, limb.dir.xyz), 0.0, len);
+    let stands = clamp(dot(rel, limb.dir.xyz), 0.0, len);
+    let lever_rest = rel - limb.dir.xyz * stands;
     let far = length(lever_rest);
     let lever_len = far - limb.twig.w;
+    let root = limb.twig_reach.y;
+    let free = select(1.0, clamp((stands - root) / limb.twig.w, 0.0, 1.0), root > 0.0);
     let slots = twig_slot_count();
-    if (lever_len <= 0.0 || (slots == 0u && all(limb.twig.xyz == vec3<f32>(0.0)))) {
+    if (lever_len <= 0.0 || free == 0.0 || (slots == 0u && all(limb.twig.xyz == vec3<f32>(0.0)))) {
         return posed;
     }
     let along = qrot(posed.rot, lever_rest / far);
@@ -107,9 +111,7 @@ fn flex_twig(rel: vec3<f32>, limb: LimbPose, posed: LimbTransform) -> LimbTransf
     if (angle == 0.0) {
         return posed;
     }
-    if (angle > TWIG_MAX_FLEX) {
-        turn *= TWIG_MAX_FLEX / angle;
-    }
+    turn *= free * min(1.0, TWIG_MAX_FLEX / angle);
     let bend = TWIG_BEND * reach;
     let arc = min(lever_len, bend);
     let here = turn * (arc / bend);

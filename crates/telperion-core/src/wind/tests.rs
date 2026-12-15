@@ -262,12 +262,14 @@ fn root_vertices_below_ground_stay_stationary_and_ridge_tracks_trunk_at_wind_1()
         }
         let lid = solver.run_to_limb()[ri] as usize;
         assert_eq!(lid, trunk_limb, "root run {ri} must attach to trunk limb");
-        let pose = &poses[lid];
         for pt in built.curve.run_points(run) {
             let p = V3(pt.centre.x as f32, pt.centre.y as f32, pt.centre.z as f32);
+            let drawn = |p: V3| {
+                let at = solver.deform(lid as u32, [p.0, p.1, p.2]).expect("a limb");
+                V3(at.0[0], at.0[1], at.0[2])
+            };
             if p.1 <= 0.0 {
-                let (moved, _) = eval_limb_cpu(p, pose);
-                let drift = moved.sub(p).len();
+                let drift = drawn(p).sub(p).len();
                 assert!(
                     drift < 1e-6,
                     "root vertex at y={:.3} drifted {:.6} m under wind=1.0",
@@ -277,7 +279,7 @@ fn root_vertices_below_ground_stay_stationary_and_ridge_tracks_trunk_at_wind_1()
                 checked_ground += 1;
             } else {
                 // Ridge vertex at height y > 0 must track the trunk's displacement at height y within 1 mm.
-                let (moved_root, _) = eval_limb_cpu(p, pose);
+                let moved_root = drawn(p);
                 let trunk_at_y = V3(0.0, p.1, 0.0);
                 let (moved_trunk, _) = eval_limb_cpu(trunk_at_y, trunk_pose);
                 let root_disp = moved_root.sub(p);

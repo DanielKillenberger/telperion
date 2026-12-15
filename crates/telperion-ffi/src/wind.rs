@@ -53,7 +53,8 @@ pub struct TelperionTwigPose {
     pub whip: [f32; 3],
     pub core: f32,
     pub reach: f32,
-    pub reserved: [f32; 3],
+    pub root: f32,
+    pub reserved: [f32; 2],
 }
 
 /// One contact impulse ringing in the twigs (`telperion_core::wind::TwigImpulseSlot`).

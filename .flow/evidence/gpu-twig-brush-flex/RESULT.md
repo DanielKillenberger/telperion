@@ -26,6 +26,8 @@ What I looked for and saw: the brushed twig bends from the trunk outward as a cu
 | Real segments on touched runs | 1.7 % mean, 5.8 % worst (16 points touched) | printed once, not asserted beyond a 5 % mean |
 | Rebound | overshoots rest; last third of the swing under 10 % of the first; at exact rest within 180 steps | `twig_flex_tests` |
 | Struck bough | twigs lag over 1 cm, overshoot past 20 % of the peak, settle | `twig_flex_tests` |
+| Roots and own surface | every drawn vertex of the age-40 oak's trunk and roots, and of a straight fluted stem, equals the limb's pose bit for bit under a brush in a gale; without the root rule a root drifts 0.7 mm, without the surface rule a crest 0.19 mm | `twig_flex_tests`, `wind::tests` |
+| Strokes | there and back is two slots; with eight held, a new stroke listed first takes none of them and gets the freed one a step later | `twig_flex_tests` |
 | Leaf on its twig | within 0.5 mm of where its twig's limb draws the seat, over 100 leaves near the brush | `twig_flex_tests` |
 | Device against solver | 3.1 µm held, 4.0 µm ringing, 37 µm in wind 0.9, over 14,073 curve points and leaf seats; asserted under 0.2 mm | `render::wind::tests` |
 | Sun's map | a twig-only brush changes the picture and the sun's map against the same brush pressing nothing; both return exactly | `render::wind::tests` |
@@ -59,7 +61,12 @@ Two things were tried and replaced after looking at frames: a rigid turn about t
 ## Found on the way
 
 - **The sun's first map differs from every later one.** With plain wind for one frame and no contact, the rest picture afterwards differs from the one before by 681 of 76,800 pixels and 59,763 of 4,194,304 sun-map texels, on this branch and on the base alike (`sun::wind_only_change` lets a redraw reuse the camera's wood). It is the cold-to-settled difference `studio-limb-contact-poke` left unverified. Not changed here.
+- **A forest test fails on the base** (Gate, below). Reported to the host; its file and the forest's draw path are outside this spec.
 - **Not proven here:** Unreal draws no twig flex yet; a forest hero gets the whip and no brush flex.
+
+## Gate
+
+`telperion-heavy 8 --threads 4 -- python3 scripts/gate.py --full` at `6c85a7f35`, before the review fixes: 1,230 passed, 1 failed, 62 skipped in 568 s; package, node and the core without geometry passed. The one failure is not this branch's: `telperion-render::forest batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low` asks for at most 14 draw calls and gets 15, and fails the same way on the untouched base `aa615be53` in its own worktree and target directory. GitHub's Tests run on that commit is green, so CI does not run it.
 
 ## Reproduce
 

@@ -67,6 +67,10 @@ fn continues(first: &Contact, last: &Contact, next: &Contact) -> bool {
     if dot(line, line) == 0.0 {
         return true;
     }
+    // A stroke runs on past its last contact; one that turns back is another.
+    if dot(to, line) < dot(line, line) {
+        return false;
+    }
     let off = sub(to, line.map(|v| v * dot(to, line) / dot(line, line)));
     dot(off, off) < (0.25 * radius).powi(2)
 }
@@ -122,6 +126,7 @@ impl TwigContactRing {
     /// one push and radius that overlap along a line are one stroke, held
     /// as one capsule: a brush is a row of spheres down the pointer's ray.
     pub(in crate::wind) fn press(&mut self, contacts: &[Contact], bounds: Bounds) {
+        let held = self.press.map(|p| p.is_some());
         self.press = [None; TWIG_SLOTS];
         let mut i = 0;
         while i < contacts.len() {
@@ -141,15 +146,17 @@ impl TwigContactRing {
                     narrow(last.centre),
                     first.radius,
                     toward,
+                    &held,
                 );
             }
         }
     }
 
     /// Presses the slot already ringing where this stroke lies, or else a
-    /// free one, or else the quietest one no stroke holds. A ninth stroke at
-    /// once finds none and is not recorded.
-    fn hold(&mut self, a: V3, b: V3, radius: f32, toward: V3) {
+    /// free one, or else the quietest one no stroke holds or `held` until
+    /// now: a stroke still pressing keeps its slot whatever order the
+    /// strokes come in. A ninth stroke at once finds none and is not recorded.
+    fn hold(&mut self, a: V3, b: V3, radius: f32, toward: V3, held: &[bool; TWIG_SLOTS]) {
         let near = (0.25 * radius).powi(2);
         let here = |s: &TwigImpulseSlot| {
             s.start[3] == radius
@@ -165,7 +172,7 @@ impl TwigContactRing {
             .or_else(|| (0..TWIG_SLOTS).find(|k| self.slots[*k].start[3] == 0.0))
             .or_else(|| {
                 (0..TWIG_SLOTS)
-                    .filter(open)
+                    .filter(|k| open(k) && !held[*k])
                     .min_by(|a, b| energy(a).total_cmp(&energy(b)))
             })
         else {

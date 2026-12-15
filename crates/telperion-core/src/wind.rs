@@ -529,7 +529,7 @@ impl WindSolver {
 
     /// Where the tree draws the rest point `point` that limb `limb_id`
     /// poses, and the rotation it turns it by: the limb's pose, then its
-    /// twigs' flex (`flex`). None for a limb the tree has not.
+    /// twigs' flex (`flex`). None past the rows of `poses`.
     pub fn deform(&self, limb_id: u32, point: [f32; 3]) -> Option<([f32; 3], [f32; 4])> {
         let (pose, twig) = (
             self.poses.get(limb_id as usize)?,
@@ -689,15 +689,16 @@ impl WindSolver {
     }
 
     /// Whether every limb, and its twigs' lag behind it, is within a tenth
-    /// of a milliradian of rest and slower than a milliradian a second: half
-    /// a millimetre at the tip of a 5 m bough, so the snap to exact rest
-    /// cannot be seen. True of a tree nothing has moved and of one a calm
-    /// `advance` has returned to rest.
+    /// of a milliradian of rest and slower than a milliradian a second, and
+    /// no contact impulse rings in the twigs: half a millimetre at the tip
+    /// of a 5 m bough, so the snap to exact rest cannot be seen. True of a
+    /// tree nothing has moved and of one a calm `advance` has returned to rest.
     pub fn settled(&self) -> bool {
         self.limbs
             .iter()
             .all(|l| l.bend.len_sq() < 1e-8 && l.vel.len_sq() < 1e-6)
             && self.twigs.iter().all(twig::Twig::quiet)
+            && self.ring.count() == 0
     }
 
     /// One integration step; returns whether a contact reached any limb.

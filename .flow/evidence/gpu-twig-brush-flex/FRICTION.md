@@ -23,3 +23,7 @@ Doing: rewriting a test through a Python heredoc. The command guard read `>` ins
 ## 15 Dec 2026 · Two checks no narrow run includes failed at the end
 
 Doing: closing the build. `generation_limit_guard` failed on twenty sites of the new wind code, which no narrow `--lib wind` run touches, and the first full gate stopped after 129 s because the worktree had no `node_modules` (`tsc: command not found`). Cost: about 15 minutes and one wasted gate start. Would have removed it: running the two guards after the first commit, as `AGENTS.md` says, and a gate that names a missing `node_modules` before it builds.
+
+## 15 Dec 2026 · The gate cannot pass on this base
+
+Doing: the full gate before review. Its one failure, the forest's 14-draw-call test, fails identically on the untouched base, so no change of this spec can turn the gate green. Cost: one base rebuild of the forest test and a 20-minute gate whose verdict was decided before it started. Would have removed it: a base that passes its own gate, or a gate that names failures already present on the merge base.
