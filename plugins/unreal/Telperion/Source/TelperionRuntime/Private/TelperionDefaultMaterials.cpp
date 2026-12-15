@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 3.5f;
+    constexpr float CurrentPathBMaterialGraphVersion = 3.6f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -989,7 +989,8 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float skyOcc = volumetric_sky_occlusion(skyVis, LeafBackColor.w, 1.75, 0.12);\n"
         "OutAO = clamp(interior * skyOcc, 0.12, 1.0);\n"
         "if (!flower) {\n"
-        "    col = saturate(col * lerp(0.68, 1.05, smoothstep(0.04, 0.84, skyVis)));\n"
+        "    float volStrength = saturate(LeafBackColor.w * 2.4);\n"
+        "    col = saturate(col * lerp(1.0, lerp(0.68, 1.05, smoothstep(0.04, 0.84, skyVis)), volStrength));\n"
         "}\n"
         "\n"
         "// Physical dielectric cuticle specular & natural waxy leaf roughness.\n"

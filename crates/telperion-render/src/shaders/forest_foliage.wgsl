@@ -416,7 +416,7 @@ fn vertex(
     out.leaf = vec4<f32>(offsets, crown_depth, overhead);
     out.coord = coord;
     out.outward_withered = vec4<f32>(outward_world, own_withered);
-    out.mat_id = mat_id;
+    out.mat_id = (mat_id & 0x7FFFFFFFu) | select(0u, 0x80000000u, has_volumetric);
     out.fade = tree.pos_yaw.w;
     // Sample before wind, at the continuously moving parent/child seat.
     // Two oblique waves break up colour over branch-sized groups of leaves.
@@ -450,7 +450,9 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let receiver = select(-geometric, geometric, sun_dot >= 0.0) * max(abs(sun_dot), 0.35);
     let incident = u.sun.rgb * min(forest_sunlight(in.world, receiver, in.clip.xy), ss.y);
     let pixel = fwidth(in.coord);
-    let mat = materials[min(in.mat_id, arrayLength(&materials) - 1u)];
+    let mat_id = in.mat_id & 0x7FFFFFFFu;
+    let has_volumetric = (in.mat_id & 0x80000000u) != 0u;
+    let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
 
     // The anchor inherits the parent's colour continuously during a split.
     let living = select(mat.leaf_back.rgb, mat.leaf_front.rgb, front);
@@ -529,9 +531,10 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let lit = canopy_normal(n, in.outward_withered.xyz, mat.canopy.x);
     let exposed = (1.0 - mat.bark_extra.y*in.leaf.z)*interior*in.leaf.w;
     let sky_vis = 1.0 - in.leaf.z;
-    let has_vol = mat.crown_shade.x > 0.0 && in.leaf.z > 0.001;
-    let vol_direct = select(1.0, mix(0.62, 1.06, smoothstep(0.04, 0.86, sky_vis)), has_vol);
-    let vol_ambient = select(1.0, mix(0.42, 1.06, smoothstep(0.04, 0.86, sky_vis)), has_vol);
+    let vol_strength = select(0.0, clamp(mat.crown_shade.x * 2.4, 0.0, 1.0), has_volumetric);
+    let vol_t = smoothstep(0.04, 0.86, sky_vis);
+    let vol_direct = mix(1.0, mix(0.62, 1.06, vol_t), vol_strength);
+    let vol_ambient = mix(1.0, mix(0.42, 1.06, vol_t), vol_strength);
     let direct = incident * (wrapped(dot(lit,sun), mat.canopy.y) * vol_direct);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);
     let bounce_tint = leaf_bounce(mat.leaf_front.rgb, mat.canopy.y);
