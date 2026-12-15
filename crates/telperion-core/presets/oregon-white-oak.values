@@ -33,7 +33,7 @@
 /element/baseFullness = 0.6
 /element/tipSharpness = 0.6
 /element/lobeCount = 5
-/element/lobeDepth = 0.58
+/element/lobeDepth = 0.7
 
 # The atlas resolves all five lobes on a cupped carrier.
 /element/axialSegments = 12
