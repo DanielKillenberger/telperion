@@ -7,6 +7,8 @@ mod bloom_params;
 mod canopy;
 pub(super) mod clumping;
 mod cluster;
+#[cfg(feature = "geometry")]
+mod compound;
 mod crown;
 mod element;
 mod leaflet;
@@ -40,6 +42,8 @@ pub use bloom_params::BloomParams;
 /// Every canopy rail `place` judges, with no tree to place against.
 pub(crate) use canopy::rows as canopy_rows;
 pub use canopy::{CanopyParams, TwigPlacement};
+#[cfg(feature = "geometry")]
+pub(crate) use compound::compound;
 pub use crown::{blade, establishment, waited, Crown};
 pub use element::{build_element, AnatomyGeometry, Element, ElementParams, FoliageUnit};
 /// A frond's leaflets before any draw, for the suite's gap check (fn-275 R2c).

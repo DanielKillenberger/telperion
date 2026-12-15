@@ -310,6 +310,36 @@ crate::catalogue::rows! {
             dial: bounded("terminal_leaflet", "how far a leaflet closes the rachis's end",
                 [0.05, 0.2]),
         },
+        /// How far a placement's leaflets are gathered from along its rachis
+        /// to its end, the hastula: at zero the pinnate leaf, each leaflet at
+        /// its own station; rising, the leaflet-bearing span shortens toward
+        /// the rachis's end and each leaflet turns toward its place in the
+        /// fan (`leafletFanArc`), through the costapalmate leaf; at one every
+        /// leaflet leaves the one point, the palmate leaf, and what was
+        /// rachis is all petiole.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub leaflet_fan_spread: f64 = "leafletFanSpread" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 466,
+            check: input(Site::Rosette, 27, "leaflet fan spread"),
+            applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
+            dial: bounded("leaflet_fan_spread", "how far the leaflets are gathered from along \
+                the rachis to its end; at zero the pinnate leaf, at one the palmate fan",
+                [0.05, 0.2]),
+        },
+        /// The degrees the gathered leaflets fan across about the rachis's
+        /// end, evenly and centred on the rachis's own direction there: half a
+        /// turn is a palmate hand, most of a turn a fan palm's blade.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaflet_fan_arc"))]
+        pub leaflet_fan_arc: f64 = "leafletFanArc" "degrees"
+            Bounds::closed(0.0, 360.0) => [Plan, Expand] {
+            wire: 467,
+            check: input(Site::Rosette, 28, "leaflet fan arc"),
+            applies: "`leafletFanSpread` zero, or no leaflet grouping (`leafletCount` one or \
+                `rachisLength` zero)",
+            dial: bounded("leaflet_fan_arc", "the degrees the gathered leaflets fan across \
+                about the rachis's end", [5.0, 20.0]),
+        },
         /// Metres across a frond's rachis where it leaves the stem (fn-283):
         /// each frond whose leaflets string along a rachis hangs it as wood
         /// through its leaflet stations, at this width scaled by the frond's
@@ -585,6 +615,9 @@ impl Default for CanopyParams {
             rachis_arch: 0.,
             terminal_leaflet: 0.,
             rachis_width: 0.,
+            // Neutral: the leaflets stand along the rachis, none gathered.
+            leaflet_fan_spread: 0.,
+            leaflet_fan_arc: crate::ranges::default_leaflet_fan_arc(),
             // Neutral: the trunk carries no retained base and no frond bears a
             // spine until a table states a count and the reach to draw it at.
             leaf_bases: 0.0,

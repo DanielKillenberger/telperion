@@ -3,13 +3,14 @@
 //! leaflets stand at.
 //!
 //! The axis reads the fronds the leaflets are placed from
-//! (`rosette::placed`) and the stations they stand at (`leaflet::station`,
+//! (`rosette::placed`) and the stations they stand at (`leaflet::shares`,
 //! `leaflet::rachis`), so every leaflet and spine base is a node of it and a
-//! young frond's axis ends at its last segment's base. It is hung beside the
+//! young frond's axis ends at its last segment's base, as a fan's ends at
+//! its hastula, where its leaflets are gathered. It is hung beside the
 //! retained leaf bases, after the radius solve, so it never thickens the
 //! stem; a node of wood that is no stem, so no foliage clothes it.
 use super::{
-    leaflet::{rachis, radius, station},
+    leaflet::{rachis, radius, shares},
     rosette::{self, frame},
     CanopyParams,
 };
@@ -75,10 +76,8 @@ pub(crate) fn rachises(tree: &Tree, p: &CanopyParams, blade: f64) -> Vec<Rachis>
         // Tapering by its station alone.
         let r0 = girth(&c, &placed.apex);
         let (lift, _) = frame(frond.heading);
-        let shares =
-            std::iter::once(0.).chain((0..count).map(|k| station(k, count, &c, frond.split).0));
         let (mut points, mut radii) = (Vec::new(), Vec::new());
-        for t in shares {
+        for t in shares(count, &c, frond.split) {
             points.push(rachis(frond.at, frond.heading, lift, &c, r0, t).0);
             radii.push(radius(r0, t));
         }

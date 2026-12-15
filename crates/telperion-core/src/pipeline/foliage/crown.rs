@@ -163,7 +163,8 @@ impl Crown {
 
     /// Frond `serial`'s table `c` as segments of one blade that splits
     /// (fn-275 R2b, host): at `f = pinnate`, its leaflets' count, their
-    /// pitch from along the rachis to the mature pitch, and its spines the
+    /// pitch from along the rachis to the mature pitch and their fan from
+    /// closed to the mature arc, and its spines the
     /// mature share of its leaflets; and where each segment stands and how
     /// long it is (`Split`), a leaf element reaching `unit` metres at a
     /// size of one. A frond made mature, or one that groups no leaflets,
@@ -184,6 +185,7 @@ impl Crown {
         let young = CanopyParams {
             leaflet_count: n,
             leaflet_pitch: p.leaflet_pitch * f,
+            leaflet_fan_arc: p.leaflet_fan_arc * f,
             acanthophylls: p.acanthophylls * n / p.leaflet_count,
             ..c
         };

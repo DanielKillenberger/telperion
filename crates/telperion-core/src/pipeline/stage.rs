@@ -25,19 +25,21 @@ pub(super) struct Prepared {
 }
 
 /// Build the drawn leaf element for `tree`: composite spray when the tree carries
-/// a closed-loop cauline crown (and no apical rosette), else the single element.
+/// a closed-loop cauline crown (and no apical rosette), of compound leaves where
+/// the canopy groups leaflets (`foliage::compound`), else the single element.
 pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> (Element, f64) {
     #[cfg(feature = "geometry")]
     if let Some(carried) = tree.carried.as_ref() {
         // A mixed crown shares one blade with its rosettes. It still
         // needs the petiole at every resolution, but no grouping.
-        let target_area =
-            if input.canopy.rosette_fronds > 0. || carried.traits.rosette_leaf_cap > 0. {
-                0.
-            } else {
-                super::grow::SHOOTLET_TARGET_AREA
-            };
-        return super::grow::build_composite_spray(raw, target_area, &carried.traits);
+        if input.canopy.rosette_fronds > 0. || carried.traits.rosette_leaf_cap > 0. {
+            return super::grow::build_composite_spray(raw, 0., &carried.traits);
+        }
+        // A shoot's own leaf is compound where the canopy groups leaflets:
+        // the blade drawn once a leaflet, by the law a frond's are.
+        let leaf = foliage::compound(raw, &input.canopy);
+        let target_area = super::grow::SHOOTLET_TARGET_AREA;
+        return super::grow::build_composite_spray(leaf, target_area, &carried.traits);
     }
     #[cfg(not(feature = "geometry"))]
     let _ = (tree, input);

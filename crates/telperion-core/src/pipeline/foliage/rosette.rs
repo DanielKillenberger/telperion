@@ -398,8 +398,7 @@ pub(super) fn fan(
         out.push(&rest(matrix(
             point,
             heading,
-            tangent,
-            normal,
+            [Vec3::Y, tangent, normal],
             CanopyParams {
                 size: p.size * length,
                 ..p
@@ -416,7 +415,13 @@ pub(super) fn fan(
             Some(more) if k > 0 => more,
             _ => &mut *rng,
         };
-        let mut placed = matrix(leaflet.at, leaflet.axis, leaflet.run, side, p, rng)?;
+        let mut placed = matrix(
+            leaflet.at,
+            leaflet.axis,
+            [leaflet.sky, leaflet.run, side],
+            p,
+            rng,
+        )?;
         if let Some(share) = leaflet.share {
             for column in 0..3 {
                 for row in 0..3 {

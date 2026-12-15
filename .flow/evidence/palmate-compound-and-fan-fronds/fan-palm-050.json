@@ -1,0 +1,27 @@
+{
+ "canopy": {
+  "leafletCount": 28,
+  "rachisLength": 1.9,
+  "rachisArch": -0.18,
+  "rachisWidth": 0.09,
+  "acanthophylls": 0,
+  "leafletFanSpread": 0.5,
+  "leafletFanArc": 300.0,
+  "rosetteFronds": 34,
+  "skirtFronds": 12,
+  "size": 2.1,
+  "scatter": 5.0,
+  "sizeVariation": 0.08
+ },
+ "element": {
+  "width": 0.095
+ },
+ "material": {
+  "leafFrontRed": 0.085,
+  "leafFrontGreen": 0.125,
+  "leafFrontBlue": 0.115,
+  "leafBackRed": 0.095,
+  "leafBackGreen": 0.135,
+  "leafBackBlue": 0.125
+ }
+}

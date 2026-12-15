@@ -7,7 +7,7 @@ use crate::{
     envelope::Envelope,
     math::Vec3,
     pipeline::{
-        foliage::{canopy, CanopyParams, ElementParams, TwigPlacement},
+        foliage::{canopy, organs, CanopyParams, ElementParams, TwigPlacement},
         grow::{CarriedCrown, SHOOTLET_TARGET_AREA},
         surface::SurfaceParams,
     },
@@ -15,18 +15,25 @@ use crate::{
     Error, Result,
 };
 
-/// Target leaf-plan `(unit_area_m2, spray_reach_m)` matching composite spray geometry.
-fn plan_spray_metrics(element: ElementParams) -> (f64, f64) {
+/// Target leaf-plan `(unit_area_m2, spray_reach_m)` matching composite spray
+/// geometry, a compound leaf's `leaflets` its blade drawn that many times
+/// (`foliage::compound`).
+fn plan_spray_metrics(element: ElementParams, leaflets: usize) -> (f64, f64) {
     let target_area = SHOOTLET_TARGET_AREA;
-    let base_est = (element.length * element.width * 0.65).max(1e-5);
+    let base_est = (element.length * element.width * 0.65).max(1e-5) * leaflets as f64;
     let ratio = target_area / base_est;
+    let petiole = match leaflets > 1 {
+        true => element.connector_length,
+        false => 0.,
+    };
     if ratio > 7.5 {
         ((0.10 * target_area).max(0.0007), 0.22 + element.length)
     } else {
         let k = ratio.round().clamp(1.0, 5.0);
         (
             (k * base_est * 0.75).clamp(0.002, 0.005),
-            0.032 * k + element.length * 1.15,
+            // A compound leaf's leaflets leave the end of its petiole.
+            0.032 * k + element.length * 1.15 + petiole,
         )
     }
 }
@@ -67,7 +74,7 @@ pub fn plan_carried(
 
     let system = clumping::systems(tree, limb_order.unwrap_or(p.clump_system_order));
     let sc = carried.scale;
-    let (unit_area, spray_reach) = plan_spray_metrics(element);
+    let (unit_area, spray_reach) = plan_spray_metrics(element, organs::leaflets(&p));
     let span_cap: usize = carried.bearers.iter().map(|b| b.spans.len()).sum();
     let mut descriptors = Vec::new();
     descriptors

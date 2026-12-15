@@ -72,6 +72,7 @@ pub(super) fn describe(
                     at: frond.at,
                     axis: frond.heading,
                     run: frond.radial,
+                    sky: Vec3::Y,
                     share: frond.split.map(|s| rosette::lone(&s, &c)),
                 };
                 out.push(shape.boxed(&blade, apex.axis, &c, &mut rng, system));
@@ -127,7 +128,7 @@ impl Shape {
         rng: &mut Rng,
         system: u32,
     ) -> Descriptor {
-        let (frame, scale) = leaflet::drawn(leaf.axis, leaf.run, normal, c, rng);
+        let (frame, scale) = leaflet::drawn(leaf.axis, [leaf.sky, leaf.run, normal], c, rng);
         let k = scale * leaf.share.unwrap_or(1.0);
         let [flank, axis, face] = rested(frame, k, leaf.at, &self.wedge);
         let (centre, half) = (self.centre * k, self.half * k);
