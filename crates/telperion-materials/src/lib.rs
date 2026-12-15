@@ -82,6 +82,7 @@ mod tests {
             "cuticle_glint",
             "leaf_optical_transmittance",
             "leaf_anthocyanin_diffuse_lift",
+            "leaf_aces_diffuse",
             "leaf_surface_curl",
             "leaf_surface_curl_slopes",
             "leaf_surface_normal",

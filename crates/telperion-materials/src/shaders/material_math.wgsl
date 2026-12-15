@@ -584,6 +584,15 @@ fn leaf_anthocyanin_diffuse_lift(col: vec3f) -> vec3f {
     return saturate(col * (1.0 + 0.44 * k) + vec3f(0.088, 0.046, 0.036) * k);
 }
 
+// Match ACES daylight on dark green tissue. Relative chroma avoids a
+// narrow hue transition on bright veins. The denominator floor fades
+// the correction to zero on near-black pigment.
+fn leaf_aces_diffuse(col: vec3f) -> vec3f {
+    let chroma = (col.g - max(col.r, col.b)) / max(0.06, col.g);
+    let lift = smoothstep(0.0, 0.30, chroma) * vec3f(0.052, 0.080, 0.030);
+    return saturate(leaf_anthocyanin_diffuse_lift(col) + lift);
+}
+
 // Analytic per-blade 3D physical leaf surface deformation z(s, v) and exact
 // parametric partial derivatives (dz/ds, dz/dv), all in metres on the unscaled
 // leaf element mesh. Combines midrib longitudinal arch/droop, smooth transverse

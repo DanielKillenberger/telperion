@@ -303,3 +303,24 @@ fn a_sunlit_floor_returns_light_to_the_leaf_underside() {
     );
     assert_eq!(rows[0], [0.5, 1.0, 0.25, 0.0]);
 }
+
+#[test]
+fn aces_green_lift_tracks_relative_chroma_and_fades_to_black() {
+    let Some(gpu) = common::gpu() else { return };
+    let rows = evaluate(
+        &gpu,
+        5,
+        r#"
+        let samples = array<vec3f,5>(vec3f(0),vec3f(0.4),vec3f(0.34,0.4,0.1),
+                                     vec3f(0.085,0.1,0.025),vec3f(0.032,0.058,0.016));
+        for (var i=0u; i<5u; i++) {
+            result[i] = vec4f(leaf_aces_diffuse(samples[i])-samples[i],0);
+        }
+    "#,
+    );
+    assert_eq!(rows[0], [0.; 4]);
+    assert_eq!(rows[1], [0.; 4]);
+    assert!(close(rows[2][1], 0.04));
+    assert!(close(rows[3][1], 0.04));
+    assert!(close(rows[4][1], 0.08));
+}
