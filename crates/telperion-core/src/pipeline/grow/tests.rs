@@ -656,7 +656,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
 
     // 6. Continuity across section_roundness (no step at 0.5) and leaf_years
     //    (zero activation jump at 1.0 -> 1.0 + 1e-9 and smooth ramp across 1.0..4.0).
-    let round_counts: Vec<usize> = [0.0, 0.25, 0.49, 0.50, 0.51, 0.75, 1.0]
+    let round_counts: Vec<usize> = [0.0, 0.25, 0.47, 0.49, 0.50, 0.51, 0.53, 0.75, 1.0]
         .into_iter()
         .map(|r| {
             let mut m = oak.clone();
@@ -670,10 +670,13 @@ fn incremental_growth_session_and_within_year_unfolding() {
             dm.foliage.instances.len()
         })
         .collect();
-    let step_at_half = round_counts[4].abs_diff(round_counts[2]);
-    let base_half = round_counts[3].max(1);
+    // The count falls all the way from broadleaf to needled, so a step at
+    // one half is what the 0.02 across it moves over the 0.02 either side.
+    let fall = |a: usize, b: usize| round_counts[a].abs_diff(round_counts[b]) as f64;
+    let step_at_half = fall(3, 5) - 0.5 * (fall(2, 3) + fall(5, 6));
+    let base_half = round_counts[4].max(1);
     assert!(
-        (step_at_half as f64) / (base_half as f64) < 0.05,
+        step_at_half.abs() / (base_half as f64) < 0.05,
         "section_roundness 0.49->0.51 must be smooth, got {round_counts:?}"
     );
 
