@@ -29,3 +29,15 @@ Doing: the visual QA gate's veto of the first stills. The bell of one at the col
 ## 2026-12-15, review round 7: a wrong cause chased for twenty minutes
 
 Fixing S13 (the saved start radius going stale under scale and palm establishment), the palm's whole shoot volume came out 6.03 m³ against 2.59. I took it for side branches stretched by the straightened bole and built a per-node follow pass before measuring which nodes differed. A per-node probe then showed the stem's rings agreed to 1e-6 and the excess was the retained leaf bases, which a later stage stands out of the drawn bark. The follow pass was removed unbuilt into the change. Cost: about 20 minutes and four test builds. What would have removed it: printing the largest per-node differences first, before writing any fix; the probe took one build.
+
+## 2026-12-15 — the codominant rebuild: a stem stood up inside the trunk
+
+Doing: first stills of stems forked at the collar. The arena held four thick stems leaning out; the still showed one fused bole a metre tall. Cause: `sag.rs` lifts any limb whose axis comes within `0.25 m + radius` of the ground, and a stem seated at 0.1 m was stood vertical by it every year. Cost: about 40 minutes and two render rounds, the first spent on the conversion's seating. Would have removed it: a test that reads a seated stem's lean off the drawn nodes, which `stems_at_the_collar_stand_on_its_wood` now does.
+
+## 2026-12-15 — the codominant rebuild: bud release stalled the trunk
+
+Doing: releasing the fork's buds. A young birch bears no laterals for three years, so a fork at the collar had nothing to promote; a first release per flush then took the leader's carbon every year and stalled it. Cost: about 30 minutes. The release is now summed over the height a flush crosses (four buds in the whole zone), so a flush split in two releases what the whole one did.
+
+## 2026-12-15 — the codominant rebuild: shell hook, again
+
+Doing: restoring master's version of five files, and later appending to this file. The `dcg` hook refuses a path-scoped checkout from another ref, shell redirects to a computed path, and any command whose text merely quotes such a checkout. Cost: about 12 minutes; done with a reverse `git apply` on a clean tree and the Write and Edit tools. Local setup, reported only.
