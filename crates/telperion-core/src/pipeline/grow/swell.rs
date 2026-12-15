@@ -118,8 +118,8 @@ impl<'a> Boles<'a> {
         for &(collar, bole) in &self.found {
             let (mut seg, mut from) = (collar, 0.0_f64);
             while seg != u32::MAX as usize && from < bole {
-                let inside = (bole - from).min(segs[seg].length);
-                steps[seg] = steps[seg].max((BOLE_RINGS * inside / bole).ceil() as u32);
+                let rings = (BOLE_RINGS * segs[seg].length / bole).ceil() as u32;
+                steps[seg] = steps[seg].max(rings);
                 from += segs[seg].length;
                 seg = self.next(seg);
             }
@@ -144,15 +144,9 @@ impl<'a> Boles<'a> {
             // The bole's own line, from the collar to the crown's base.
             let foot = nodes[0].position;
             let mut head = foot;
-            walk(collar, segs, seg_nodes, next, |s, step, node| {
+            walk(collar, segs, seg_nodes, next, |s, _, node| {
                 if s < bole {
-                    let before = if node == seg_nodes.0[collar] as usize {
-                        foot
-                    } else {
-                        nodes[nodes[node].parent.unwrap() as usize].position
-                    };
-                    let along = ((bole - s) / step).min(1.0);
-                    head = before + (nodes[node].position - before) * along;
+                    head = nodes[node].position;
                 }
             });
             walk(collar, segs, seg_nodes, next, |s, step, node| {
@@ -202,33 +196,23 @@ fn walk(
     }
 }
 
-/// The length of the stem on `collar` below its crown: where the leaf it
-/// still carries has fallen by `BOLE_LEAF_SHARE` of what it carries at the
-/// collar, each segment parting with its own evenly along its length. A stem
-/// bearing no leaf is all bole.
+/// The length of the stem on `collar` below its crown, in whole segments:
+/// to the end of the first across which the leaf the stem still carries has
+/// fallen by `BOLE_LEAF_SHARE` of what it carries at the collar, the node
+/// the lowest scaffold leaves. A stem bearing no leaf is all bole.
 fn clear_bole(
     collar: usize,
     segs: &[super::arena::Segment],
     leaf_above: &[f64],
     next: impl Fn(usize) -> usize,
 ) -> f64 {
-    let total = leaf_above[collar];
-    let (mut seg, mut from) = (collar, 0.0_f64);
+    let crown = (1.0 - BOLE_LEAF_SHARE) * leaf_above[collar];
+    let (mut seg, mut length) = (collar, 0.0_f64);
     loop {
+        length += segs[seg].length;
         let on = next(seg);
-        let ended = on == u32::MAX as usize;
-        let parted = |leaf: f64| if total > 0.0 { 1.0 - leaf / total } else { 0.0 };
-        let (below, above) = (
-            parted(leaf_above[seg]),
-            if ended { 1.0 } else { parted(leaf_above[on]) },
-        );
-        if total > 0.0 && above >= BOLE_LEAF_SHARE {
-            let along = (BOLE_LEAF_SHARE - below) / (above - below);
-            return from + segs[seg].length * along.clamp(0.0, 1.0);
-        }
-        from += segs[seg].length;
-        if ended {
-            return from;
+        if on == u32::MAX as usize || (crown > 0.0 && leaf_above[on] <= crown) {
+            return length;
         }
         seg = on;
     }

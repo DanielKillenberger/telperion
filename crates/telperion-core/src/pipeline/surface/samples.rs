@@ -83,8 +83,10 @@ fn girths<'a>(
     (path_nodes, trunk): (&'a [usize], bool),
     distance: &'a [f64],
 ) -> impl Iterator<Item = f64> + 'a {
-    // The wood as it grew: a bole's swelling is taken off for the easing
-    // and laid back on the eased girth, so only the grown wood's falls hold.
+    // The wood as it grew: a bole's swelling is taken off for the easing, so
+    // only the grown wood's falls hold; the ring drawn is that hold or the
+    // node's own swollen wood, whichever is wider, so a hold inherited from
+    // wider wood below is never swollen itself.
     let swelling = move |k: usize| tree.swelling(path_nodes[k]);
     let radius = move |k: usize| tree.nodes[path_nodes[k]].radius / swelling(k);
     let at = move |k: usize| distance[path_nodes[k]];
@@ -120,7 +122,7 @@ fn girths<'a>(
             girth = girth.max(below - (at(k) - at(k - 1)));
         }
         below = girth;
-        girth * swelling(k)
+        girth.max(own * swelling(k))
     })
 }
 

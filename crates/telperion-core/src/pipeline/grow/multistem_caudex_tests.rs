@@ -388,6 +388,10 @@ fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
         assert!(swollen.nodes[on].radius >= plain.nodes[on].radius);
     }
     scaffolds_on_grown_wood(&swollen);
+    // A seedling's one segment is all bole, and its bell is sampled whole.
+    let seedling = tree(&birch(1.0, 1.0, 0.0, 2.0, 0.45));
+    let widest = seedling.swollen.iter().map(|s| s.1).fold(0.0, f64::max);
+    assert!(widest > 2.9 && widest <= 3.0, "a seedling swollen {widest}");
     // A decurrent crown's scaffolds, which a birch has none of.
     let mut oak = Preset::OregonWhiteOak.parameters();
     (oak.age, oak.skeleton.seed) = (40.0, SEED);
@@ -576,25 +580,40 @@ fn a_walk_of_the_swelling_has_no_pop() {
 }
 
 /// A stem that has just begun is drawn inside the collar it stands on: its
-/// run, a hair long, is no wider than the root and reaches no further than
-/// its own length, so no wood appears where the tree had none.
+/// run, a hair long, is no wider than the root's own ring and reaches no
+/// further than its own length, so no wood appears where the tree had none,
+/// swollen or not, on a seedling or a tree.
 #[test]
 fn a_stem_just_begun_is_drawn_inside_its_collar() {
-    for whole in [1.0, 2.0] {
-        let f = birch(14.0, whole + 1e-4, 0.28, 0.0, 0.45);
-        let root = tree(&f).nodes[0].clone();
+    for (age, whole, swell) in [(1.0, 1, 0.0), (1.0, 1, 2.0), (14.0, 1, 2.0), (14.0, 2, 0.0)] {
+        let f = birch(age, f64::from(whole) + 1e-4, 0.28, swell, 0.45);
+        let t = tree(&f);
+        let root = t.nodes[0].clone();
+        let stems = stem_roots(&t).len();
+        assert!(
+            age > 1.0 || stems == whole as usize + 1,
+            "a seedling of {stems}"
+        );
         let curve = sound(&f, "a stem just begun").curve;
         let trunks: Vec<_> = curve.runs.iter().filter(|r| r.trunk).collect();
-        assert!(trunks.len() <= whole as usize + 1, "{whole}");
+        let collar = curve.points[trunks[0].first as usize].radius;
         let born = trunks.iter().filter(|r| {
             let tip = curve.points[(r.first + r.count - 1) as usize];
             tip.centre.distance(root.position) < 0.01
         });
-        assert!(born.clone().count() <= 1, "{whole}");
+        assert_eq!(
+            born.clone().count(),
+            stems - whole as usize,
+            "{age} {whole}"
+        );
         for run in born {
             for p in &curve.points[run.first as usize..][..run.count as usize] {
-                assert!(p.radius <= trunks[0].largest_radius * (1.0 + 1e-9));
-                assert!(p.centre.y < root.position.y + 0.01, "{whole}");
+                assert!(
+                    p.radius <= collar * (1.0 + 1e-9),
+                    "{} past {collar}",
+                    p.radius
+                );
+                assert!(p.centre.y < root.position.y + 0.01, "{age} {whole}");
             }
         }
     }

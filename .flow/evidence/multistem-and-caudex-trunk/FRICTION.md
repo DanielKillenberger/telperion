@@ -7,3 +7,7 @@ Doing: final stills of the swollen bole. The node radii followed the bell and ev
 ## 2026-12-15 — shell hook refuses heredocs that contain Rust
 
 Doing: scripted multi-file edits through `python3 - <<EOF`. The `dcg` hook reads `>` inside the heredoc's Rust text (`->`, `>=`, closures) as a shell redirect to a dynamic path and blocks the command. Cost: three blocked commands, about 6 minutes, each redone with the Edit tool. Local setup, reported only.
+
+## 2026-12-15 — two review rounds inside the bole's own machinery
+
+Doing: review rounds 1 and 2. Both found edge cases in what the swelling added (the bole's end, the extra rings, the eased hold), on trees no test grew: a one-year seedling and a sprout a hair long. Cost: two rounds, about two hours. Round 2 was answered by deleting, not adding: the bole's end is whole segments (no interpolation, three limit sites fewer) and the hold is never swollen. Would have removed it: running every drawn-curve assertion on a seedling and a just-born stem from the first build.

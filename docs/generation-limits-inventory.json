@@ -4531,27 +4531,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "numeric",
-    "reason": "The clear bole's end is interpolated inside the one segment where the leaf share crosses (multistem-and-caudex-trunk)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
     "site": ". min ( 1 . 0 )",
     "classification": "numeric",
     "reason": "A node's place along the bole's chord ends at the crown base; this positions wood and bounds no growth (multistem-and-caudex-trunk)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
-    "site": ". min ( 1 . 0 )",
-    "classification": "numeric",
-    "reason": "The bole's end inside its last segment is a fraction of that segment (multistem-and-caudex-trunk)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
-    "site": "if total > 0 . 0 & & above > = BOLE_LEAF_SHARE {",
-    "classification": "algorithm",
-    "reason": "The clear bole ends where a fifth of the stem's leaf has parted from it, a measure of the grown tree that changes only where the swelling sits (multistem-and-caudex-trunk)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
@@ -4561,8 +4543,8 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
-    "site": ". max ( ( BOLE_RINGS * inside / bole ) . ceil ( ) as u32 )",
+    "site": "if on = = u32 : : MAX as usize | | ( crown > 0 . 0 & & leaf_above [ on ] < = crown ) {",
     "classification": "algorithm",
-    "reason": "Raises the nodes a bole's segment is drawn with to the rings its bell is sampled by; it adds detail and refuses none (multistem-and-caudex-trunk)."
+    "reason": "The clear bole ends at the node where a twentieth of the stem's leaf has parted from it, or at the stem's end; a measure of the grown tree that only places the swelling (multistem-and-caudex-trunk)."
   }
 ]
