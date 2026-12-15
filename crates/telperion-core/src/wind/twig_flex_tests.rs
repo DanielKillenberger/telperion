@@ -1,6 +1,6 @@
 //! Twig flex on a grown oak (`gpu-twig-brush-flex` R4): what `WindSolver::deform`
 //! draws of the wood too fine to be a limb, which is what `eval_limb` draws.
-use super::{math::V3, twig, Contact, WindSolver, TWIG_SLOTS};
+use super::{math::V3, twig, Contact, TwigImpulseSlot, WindSolver, TWIG_SLOTS};
 use crate::{
     math::Vec3,
     mesh,
@@ -447,4 +447,41 @@ fn a_lobed_limbs_crests_take_its_pose_alone() {
         let p = [p[0], p[1], p[2]];
         assert_eq!(s.deform(0, p), Some(s.poses()[0].deform(p)), "at {p:?}");
     }
+}
+
+#[test]
+fn a_step_of_almost_no_time_and_a_stroke_from_too_far_keep_the_twigs_finite() {
+    let built = oak();
+    let mut s = solver(&built);
+    let all = points(&built, &s);
+    let finite = |s: &WindSolver| {
+        let slot = |k: &TwigImpulseSlot| {
+            k.start
+                .iter()
+                .chain(&k.span)
+                .chain(&k.flex)
+                .all(|v| v.is_finite())
+        };
+        s.twigs()
+            .iter()
+            .all(|t| t.whip.iter().all(|w| w.is_finite()))
+            && s.twig_contacts().slots().iter().all(slot)
+            && all.iter().all(|p| drawn(s, p).len_sq().is_finite())
+    };
+
+    // A first step of almost no time, then wind as usual.
+    s.advance(1e-40, 0.8, 0.6, 0.5);
+    assert!(finite(&s));
+    for k in 1..=60 {
+        s.advance(k as f32 / 60.0, 0.8, 0.6, 0.5);
+    }
+    assert!(finite(&s) && s.twigs().iter().any(|t| t.whip != [0.0; 3]));
+    s.reset();
+
+    // Two spheres that swallow the tree from 2e38 m either side make one
+    // stroke whose span single precision cannot hold: it presses no twig.
+    let far = |x: f32| Contact::new([x, 5.0, 0.0], 3e38, [8.0, 0.0, 0.0]).unwrap();
+    s.set_contacts(&[far(-2e38), far(2e38)]);
+    run_for(&mut s, &mut 0.0, 2);
+    assert!(finite(&s) && s.twig_contacts().count() == 0);
 }

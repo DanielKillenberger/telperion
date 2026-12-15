@@ -900,7 +900,7 @@ impl WindSolver {
             // The twigs lag the frame their limb's tip turns with.
             let twig = &mut self.twigs[i];
             twig.base_spin = base_spin;
-            twig.bend_rate = limb.bend.sub(bend_before).scale(1.0 / dt);
+            twig.bend_rate = twig::rate(limb.bend.sub(bend_before), dt);
             let whip = twig.step(base_quat.conj().rotate(base_spin).add(twig.bend_rate), dt);
             self.twig_poses[i].whip = [whip.0, whip.1, whip.2];
         }

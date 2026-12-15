@@ -4291,9 +4291,15 @@
   },
   {
     "path": "crates/telperion-core/src/wind/twig/ring.rs",
-    "site": "if reached & & toward . len_sq ( ) > 0 . 0 {",
+    "site": "if reached & & stroke . toward . len_sq ( ) > 0 . 0 & & stroke . held ( ) {",
     "classification": "algorithm",
-    "reason": "A stroke presses the twigs only when it reaches the tree's box and pushes at all; any other is no stroke, so a tree nothing touches keeps its ring empty."
+    "reason": "A stroke presses the twigs only when it reaches the tree's box, pushes at all, and lies where single precision holds its distances from the tree; any other is no stroke, so a tree nothing touches keeps its ring empty and no slot is ever non-finite."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "A limb's turn in one step is timed over at least a microsecond, so a caller's first step of a denormal time gives a finite rate and not a division overflow."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",

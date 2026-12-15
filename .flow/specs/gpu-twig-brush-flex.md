@@ -21,6 +21,7 @@ Evidence: [RESULT.md](../evidence/gpu-twig-brush-flex/RESULT.md).
   - A tree nothing moves adds exactly zero: `WindSolver::deform` equals `LimbPose::deform` bit for bit and the whips are zero.
   - `[inferred]` A brush's row of overlapping collinear spheres is one stroke and takes one slot; a row that turns back on itself is two; a drag leaves earlier strokes ringing; a ninth simultaneous stroke is not held, a stroke still pressing keeps its slot whatever order the strokes arrive in, and a new one has a slot another let go of in the same step.
   - `[inferred]` `settled()` is false while any slot rings, so a caller that stops stepping on it never freezes a bent twig.
+  - `[inferred]` Every whip and slot stays finite for any contact `Contact::new` accepts and any positive step: a step under a microsecond is timed as one, and a stroke 10^19 m or more from the tree, where single precision cannot hold its distances, presses no twig.
 - **R2 shaders.** `eval_limb` in `wind.wgsl` adds the twig flex, so wood, foliage, flowers, the collider overlay and both sun passes move together with no edit to `wood.wgsl`, `foliage.wgsl`, `forest_wood.wgsl` or `forest_foliage.wgsl`.
   - The eight slots ride the frame's uniform block and the sun's light block; each limb's whip, core and reach ride the limb storage buffer beside its unchanged 80-byte `LimbPose`.
   - Wood within a limb's own surface about its chord, its buttress and lobes included, takes the limb's pose alone. So does the root wood that rides a trunk: it is held by the ground.
@@ -63,7 +64,7 @@ Evidence: [RESULT.md](../evidence/gpu-twig-brush-flex/RESULT.md).
 
 **Constants.** Twig frequency 16 rad/s scaled by the tree's stiffness, damping ratio 0.22; whip frequency 1.8 times its limb's, clamped to 30 % to 100 % of a twig's own; a push saturates at 0.45 rad, a whip at 0.35 rad, their sum at 0.6 rad. Fitted by eye on the oak; not preset rows.
 
-**Outside the brief's file list.** `crates/telperion-render/src/lib.rs` changed by seven lines: `WindGpu::upload` takes the solver, and the frame hands the slots to the scene and the sun. Nothing else could wire them. `docs/generation-limits-inventory.json` gained the twig's constants and the limb map's new search, and lost four sites the old map had: `generation_limit_guard` fails without it.
+**Outside the brief's file list.** `crates/telperion-render/src/lib.rs` changed by seven lines: `WindGpu::upload` takes the solver, and the frame hands the slots to the scene and the sun. `crates/telperion-render/src/shadow.rs` packs the slots after the sun's 48 floats in the light block `shadow.wgsl` reads. Nothing else could wire them. `docs/generation-limits-inventory.json` gained the twig's constants and the limb map's new search, and lost four sites the old map had: `generation_limit_guard` fails without it.
 
 **Sun's first map.** Found while testing, on the base too: the sun's first map of a tree is drawn from its own wood and every later one from the camera's (`sun::wind_only_change`, fn-258), so a rest picture after any motion differs from the one before it (681 of 76,800 pixels at 320×240, with plain wind and no contact). The exact-return test therefore compares warm with warm.
 

@@ -95,6 +95,13 @@ struct Stroke {
 }
 
 impl Stroke {
+    /// Whether single precision, which the slots and the shaders work in,
+    /// holds the stroke's distances from a tree. One too far off for that,
+    /// 10^19 m and more, presses no twig.
+    fn held(&self) -> bool {
+        (4.0 * (self.a.len_sq() + self.b.len_sq())).is_finite()
+    }
+
     /// Whether `slot` rings where this stroke lies.
     fn lies_on(&self, slot: &TwigImpulseSlot) -> bool {
         let near = (0.25 * self.radius).powi(2);
@@ -118,14 +125,14 @@ fn strokes(contacts: &[Contact], bounds: Bounds) -> impl Iterator<Item = Stroke>
                 reached |= reaches(&last, bounds);
                 i += 1;
             }
-            let toward = pressed(first.push);
-            if reached && toward.len_sq() > 0.0 {
-                return Some(Stroke {
-                    a: narrow(first.centre),
-                    b: narrow(last.centre),
-                    radius: first.radius,
-                    toward,
-                });
+            let stroke = Stroke {
+                a: narrow(first.centre),
+                b: narrow(last.centre),
+                radius: first.radius,
+                toward: pressed(first.push),
+            };
+            if reached && stroke.toward.len_sq() > 0.0 && stroke.held() {
+                return Some(stroke);
             }
         }
         None
@@ -163,9 +170,7 @@ impl TwigContactRing {
 
     /// Whether any contact would press a slot (`press`).
     pub(in crate::wind) fn reached(contacts: &[Contact], bounds: Bounds) -> bool {
-        contacts
-            .iter()
-            .any(|c| reaches(c, bounds) && pressed(c.push).len_sq() > 0.0)
+        strokes(contacts, bounds).next().is_some()
     }
 
     /// Holds the strokes among `contacts` in their slots until the next call,

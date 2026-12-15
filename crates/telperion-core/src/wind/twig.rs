@@ -218,6 +218,13 @@ pub fn flex(
     )
 }
 
+/// A turn of `turned` radians in `dt` seconds as a rate. A caller's step may
+/// be any positive time: one under a microsecond is timed as a microsecond,
+/// so the rate stays finite.
+pub(super) fn rate(turned: V3, dt: f32) -> V3 {
+    turned.scale(1.0 / dt.max(1e-6))
+}
+
 /// One limb's twigs in the solver: the oscillator behind `TwigPose::whip`
 /// and the limb's frame rates it is driven by.
 #[derive(Clone, Copy, Debug)]
