@@ -72,6 +72,17 @@ A twig's lever keeps its length. A real sub-twig whose neighbouring points stand
 
 Two things were tried and replaced after looking at frames: a rigid turn about the foot (a hinge with a kink; mean stretch 3.0 %), and the limb contact's kernel `(1 - d/r)²` (steepest at the brush's middle; forks under it sheared off their twig).
 
+## On the oak of 15 Dec 2026
+
+Merged with the oak's new crown (#241) and its organic twigs (#240), the age-20 oak is 4.8 by 6.6 by 3.1 m and four tests failed. None was the flex's arithmetic, which is unchanged; each was the test's aim.
+
+- **Brush rows missed the tree.** Two tests laid eight and ten strokes 4.9 and 5.9 m along z at a fixed height; the box is now 3.1 m deep, so 5 and 7 took slots. The strokes now stand up the middle of the tree's own box (`stacked`), and the rows at its mid-height.
+- **The push was not unit.** The furthest tip now rides a limb whose chord it stands past the end of, so chord cross lever is 0.76 long, and "along the push" compared the tip's travel with a short vector. `tip_and_brush` makes it unit, as its doc said.
+- **Few leaves by the furthest tip.** Of 146 leaves within a metre of it, 8 ride its spray and the rest sit 0.64 m and more off, at the edge of the second brush's 0.8 m, where its kernel weighs nothing: 10 flexed. That brush is now 1.2 m, wider than the leaves looked at: 108 of 146 flex, each within 0.5 mm of its twig.
+- **Segment stretch follows the tree, not the code.** On #241's oak alone the furthest tip hung 1.14 m off its limb on a chain of four straight two-point runs, each a quarter metre standing across the lever lines: 9.3 % mean over those four segments, past the 5 % the test holds. On today's oak the same tip is a 0.81 m twig of 16 points with 13 side shoots: 57 points touched, the tip moved 16.7 cm, 4.0 % mean (0.7 % on the twig itself, up to 20 % on a 4 cm side shoot lying along the push at the brush's edge). The 5 % bound is unchanged.
+
+**For the host, not changed here.** The tip's limb is a two-point run 1.4 cm long, chosen as a limb because the rig ranks a run by its subtree's reach; its chord is floored to 8 cm and points away from the 0.81 m twig it bears. 281 of the oak's 384 limbs have a chord under 10 cm. Such a limb's twigs are whole sub-branches, which is where the stretch above comes from. The rig's choice of limbs (`wind/rig.rs`, on `master` before this spec) is outside this spec.
+
 ## Found on the way
 
 - **The sun's first map differs from every later one.** With plain wind for one frame and no contact, the rest picture afterwards differs from the one before by 681 of 76,800 pixels and 59,763 of 4,194,304 sun-map texels, on this branch and on the base alike (`sun::wind_only_change` lets a redraw reuse the camera's wood). It is the cold-to-settled difference `studio-limb-contact-poke` left unverified. Not changed here.

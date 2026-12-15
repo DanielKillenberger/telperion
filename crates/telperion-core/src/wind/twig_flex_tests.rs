@@ -68,7 +68,8 @@ fn moved(s: &WindSolver, p: &Point) -> V3 {
 }
 
 /// The twig tip standing furthest from its limb, a 0.35 m sphere on it and
-/// a brush's push (eight, as Studio's) across both the twig and the limb.
+/// a brush's push (eight, as Studio's) across both the twig and the limb,
+/// with the unit vector it pushes along.
 fn tip_and_brush(s: &WindSolver, all: &[Point]) -> (Point, Contact, V3) {
     let tip = *all
         .iter()
@@ -76,11 +77,31 @@ fn tip_and_brush(s: &WindSolver, all: &[Point]) -> (Point, Contact, V3) {
         .expect("the oak has twigs");
     let pose = &s.poses()[tip.limb as usize];
     let out = twig::lever(pose, tip.rest).1;
-    let far = out.len();
-    let across = v([pose.dir[0], pose.dir[1], pose.dir[2]]).cross(out.scale(1.0 / far));
+    // A tip past its limb's end does not stand square to it: made unit.
+    let across = v([pose.dir[0], pose.dir[1], pose.dir[2]]).cross(out);
+    let across = across.scale(1.0 / across.len());
     let push = across.scale(8.0);
     let brush = Contact::new(tip.rest, 0.35, [push.0, push.1, push.2]).expect("a contact");
     (tip, brush, across)
+}
+
+/// The middle of the tree's box: a brush there reaches it however the crown
+/// is shaped.
+fn middle(built: &mesh::TreeMesh) -> [f32; 3] {
+    let (lo, hi) = (built.bounds.min, built.bounds.max);
+    [lo.x + hi.x, lo.y + hi.y, lo.z + hi.z].map(|sum| 0.5 * sum as f32)
+}
+
+/// `count` brush centres `gap` apart up the middle of the tree's box, which
+/// is tall enough to hold them all.
+fn stacked(built: &mesh::TreeMesh, count: usize, gap: f32) -> Vec<[f32; 3]> {
+    let [x, y, z] = middle(built);
+    let tall = (built.bounds.max.y - built.bounds.min.y) as f32;
+    let span = gap * (count - 1) as f32;
+    assert!(span < tall, "{count} brushes span {span} m of {tall} m");
+    (0..count)
+        .map(|k| [x, y - 0.5 * span + gap * k as f32, z])
+        .collect()
 }
 
 fn run_for(s: &mut WindSolver, t: &mut f32, steps: usize) {
@@ -173,7 +194,7 @@ fn brushing_a_twig_tip_turns_the_twig_from_its_foot_and_it_springs_back_to_rest(
         assert!(turned(0) < 0.2 * turned(15) + 1e-3, "a kink at the foot");
     }
     // A sub-twig standing across its line is carried by neighbouring lines
-    // and does stretch: 1.7 % of its length on average here (RESULT.md).
+    // and does stretch: 4.0 % of its length on average here (RESULT.md).
     let (mut rest_len, mut drawn_gap) = (0.0, 0.0);
     for pair in all.windows(2).filter(|w| w[0].run == w[1].run) {
         if touched.iter().any(|p| p.run == pair[0].run) {
@@ -248,7 +269,9 @@ fn a_leaf_rides_the_limb_its_twig_rides() {
     let (tip, brush, _) = tip_and_brush(&s, &all);
     let (leaf_limbs, _) = s.take_lazy_maps();
     let leaf_limbs = leaf_limbs.expect("the leaves' limbs");
-    let wide = Contact::new(tip.rest, 0.8, [0.0, 0.0, 8.0]).unwrap();
+    // A second brush wider than the metre of leaves looked at: the oak
+    // bears few on the spray at its furthest tip and most a way off it.
+    let wide = Contact::new(tip.rest, 1.2, [0.0, 0.0, 8.0]).unwrap();
     s.set_contacts(&[brush, wide]);
     run_for(&mut s, &mut 0.0, 20);
 
@@ -285,9 +308,10 @@ fn a_leaf_rides_the_limb_its_twig_rides() {
 fn a_brush_row_is_one_impulse_and_a_drag_leaves_its_trail_ringing() {
     let built = oak();
     let mut s = solver(&built);
+    let [_, y, _] = middle(&built);
     let row = |x: f32| -> Vec<Contact> {
         (0..6)
-            .map(|k| Contact::new([x, 5.0, -2.0 + 0.6 * k as f32], 0.8, [8.0, 0.0, 0.0]).unwrap())
+            .map(|k| Contact::new([x, y, -2.0 + 0.6 * k as f32], 0.8, [8.0, 0.0, 0.0]).unwrap())
             .collect()
     };
     let mut t = 0.0;
@@ -308,8 +332,9 @@ fn a_brush_row_is_one_impulse_and_a_drag_leaves_its_trail_ringing() {
     assert!(ring.slots()[1].flex[0] > 0.2);
 
     // Ten strokes apart at once: eight are held, and every slot stays bounded.
-    let many: Vec<Contact> = (0..10)
-        .map(|k| Contact::new([0.0, 4.0, -3.0 + 0.65 * k as f32], 0.3, [1e30, 0.0, 0.0]).unwrap())
+    let many: Vec<Contact> = stacked(&built, 10, 0.65)
+        .into_iter()
+        .map(|c| Contact::new(c, 0.3, [1e30, 0.0, 0.0]).unwrap())
         .collect();
     s.set_contacts(&many);
     run_for(&mut s, &mut t, 120);
@@ -330,14 +355,17 @@ fn a_brush_row_is_one_impulse_and_a_drag_leaves_its_trail_ringing() {
 fn a_stroke_that_turns_back_is_two_and_a_held_one_keeps_its_slot() {
     let built = oak();
     let mut s = solver(&built);
-    let at = |x: f32, z: f32| Contact::new([x, 5.0, z], 0.3, [8.0, 0.0, 0.0]).unwrap();
+    let brush = |c: [f32; 3]| Contact::new(c, 0.3, [8.0, 0.0, 0.0]).unwrap();
+    let [x, y, z] = middle(&built);
+    let at = |dx: f32, dz: f32| brush([x + dx, y, z + dz]);
 
     // There and back: the far contact is not lost between the two near ones.
     let mut t = 0.0;
     s.set_contacts(&[at(0.0, 0.0), at(0.0, 0.5), at(0.0, 0.0)]);
     run_for(&mut s, &mut t, 1);
     assert_eq!(s.twig_contacts().count(), 2);
-    assert_eq!(s.twig_contacts().slots()[0].span[..3], [0.0, 0.0, 0.5]);
+    let there = (z + 0.5) - z;
+    assert_eq!(s.twig_contacts().slots()[0].span[..3], [0.0, 0.0, there]);
     s.reset();
 
     // A short way there and back, nearer than a held stroke may drift and
@@ -353,7 +381,7 @@ fn a_stroke_that_turns_back_is_two_and_a_held_one_keeps_its_slot() {
     // Eight strokes held. One gives way to a new one that comes first in the
     // list: the seven still pressing keep their slots and their deflection,
     // and the new one has the slot the eighth let go of in the same step.
-    let eight: Vec<Contact> = (0..8).map(|k| at(0.0, -2.45 + 0.7 * k as f32)).collect();
+    let eight: Vec<Contact> = stacked(&built, 8, 0.7).into_iter().map(brush).collect();
     s.set_contacts(&eight);
     run_for(&mut s, &mut t, 30);
     let before = *s.twig_contacts().slots();
@@ -368,7 +396,7 @@ fn a_stroke_that_turns_back_is_two_and_a_held_one_keeps_its_slot() {
         assert!(slot.flex[0] > 0.9 * before[k].flex[0]);
     }
     let new = s.twig_contacts().slots()[7];
-    assert_eq!(new.start, [1.0, 5.0, 0.0, 0.3]);
+    assert_eq!(new.start, [x + 1.0, y, z, 0.3]);
     assert!(new.flex[0] > 0.0, "and is pressed");
 }
 
