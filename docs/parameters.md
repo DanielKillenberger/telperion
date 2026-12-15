@@ -1242,18 +1242,18 @@ Metres below the apex the frond insertions are spread down the axis. At zero eve
 
 ### `/canopy/leafletCount`
 
-Leaflets one placement carries along its rachis. One is the single blade every family drew. A fraction is split by a keyed draw at each placement (fn-277).
+Leaflets one placement carries along its rachis. One is the single blade every family drew. A fraction is split by a keyed draw at each placement (fn-277); a grown shoot's leaf, one element shared by every spray, takes the whole part.
 
 - real, leaflets, [1, 256], default 1
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 20, as invalid input `leaflet count`
 - dormant: `rachisLength` zero
-- note: Leaflets group only above one and with `rachisLength` above zero.
+- note: Leaflets group only above one and with `rachisLength` above zero. A grown shoot's leaf takes the count's whole part.
 - blend: linear on the logarithm; dial: `leaflet_count` (leaflets along one frond's rachis), window its bounds (validated bound), steps 2 and 8
 
 ### `/canopy/rachisLength`
 
-Metres of rachis the leaflets are strung along. At zero the placement is one blade whatever the count says. A placement on wood draws no rachis, so there its leaflets stand at its point as one tuft (fn-309).
+Metres of rachis the leaflets are strung along. At zero the placement is one blade whatever the count says. A placement on wood draws no rachis, so there its leaflets stand at its point as one tuft (fn-309). A grown shoot's own compound leaf draws it, straight on from its petiole's end (palmate-compound-and-fan-fronds R13).
 
 - real, m, [0, 1000], default 0
 - read by plan, expand; removed growth path: as the direct build
@@ -1290,6 +1290,36 @@ Whether a single leaflet closes the rachis's end, blended 0 to 1: the last leafl
 - checked: Rosette site, rank 7, as invalid input `terminal leaflet`
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - blend: linear; dial: `terminal_leaflet` (how far a leaflet closes the rachis's end), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/leafletFanSpread`
+
+How far a placement's leaflets are gathered from along its rachis to its end, the hastula: at zero the pinnate leaf, each leaflet at its own station; rising, the leaflet-bearing span shortens toward the rachis's end and each leaflet turns toward its place in the fan (`leafletFanArc`), through the costapalmate leaf; at one every leaflet leaves the one point, the palmate leaf, and what was rachis is all petiole.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 27, as invalid input `leaflet fan spread`
+- dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; dial: `leaflet_fan_spread` (how far the leaflets are gathered from along the rachis to its end; at zero the pinnate leaf, at one the palmate fan), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/leafletFanArc`
+
+The degrees the gathered leaflets fan across about the rachis's end, evenly and centred on the rachis's own direction there: half a turn is a palmate hand, most of a turn a fan palm's blade.
+
+- real, degrees, [0, 360], default 180
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 28, as invalid input `leaflet fan arc`
+- dormant: `leafletFanSpread` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; dial: `leaflet_fan_arc` (the degrees the gathered leaflets fan across about the rachis's end), window its bounds (validated bound), steps 5 and 20
+
+### `/canopy/leafletTaper`
+
+The share of its size a compound leaf's basal pair of leaflets gives up: each pair toward the tip gives up evenly less and the last leaflet of an odd count none, so the leaf's outline narrows to its base as a horse chestnut's hand and a fan palm's outer segments do. The basal pair keeps at least a tenth of its size, so every leaflet stays a drawn blade.
+
+- real, share, [0, 0.9], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 29, as invalid input `leaflet taper`
+- dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; dial: `leaflet_taper` (how much smaller the basal leaflets are than the last; at zero every leaflet is the one size), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/rachisWidth`
 
@@ -1466,6 +1496,16 @@ The share of a mature frond's size a crown's first frond is made at while it est
 - dormant: `frondEstablishment` zero
 - blend: linear; dial: `frond_early_share` (the share of a mature frond's size a crown's first frond is made at, and of its stem's girth where first laid), window its bounds (validated bound), steps 0.05 and 0.15
 
+### `/canopy/sprayFlatten`
+
+Flattens shoot foliage orientation and placement from 3D radial scatter (0, dormant) into planar, overlapping, forward-imbricated conifer branchlet sprays hugging the lateral shoot plane (1).
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Canopy site, rank 16, as invalid input `spray flatten`
+- dormant: a crown of fronds (`rosetteFronds` above zero)
+- blend: linear; dial: `canopy_spray_flatten` (flattens shoot foliage from 3D radial scatter into planar, overlapping, forward-imbricated conifer branchlet sprays), window its bounds (validated bound), steps 0.15 and 0.3
+
 ### `/canopy/maxInstances`
 
 Hard total budget. Exceeding it returns an error, never partial foliage.
@@ -1617,6 +1657,16 @@ Flat blade at 0, four-sided shaft at 1.
 - checked: Leaf site, rank 8, as invalid input `leaf section roundness`
 - note: Refused above zero on a card; 0.5 or more marks the unit a needle; the renderer shades by it.
 - blend: linear; dial: `leaf_section_roundness` (the blade's section, flat at nought and a four-sided needle at one), window its bounds (validated bound), steps 0.15 and 0.3
+
+### `/element/scaleAppress`
+
+Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap).
+
+- real, share, [0, 1], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 12, as invalid input `leaf scale appression`
+- dormant: `card`
+- blend: linear; dial: `leaf_scale_appress` (morphs a free blade or needle into a broad-based, keeled, forward-appressed conifer scale or awl), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/element/axialSegments`
 

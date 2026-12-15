@@ -76,6 +76,9 @@ pub const fn default_cauline() -> f64 {
 pub const fn default_leaflet_pitch() -> f64 {
     45.0
 }
+pub const fn default_leaflet_fan_arc() -> f64 {
+    180.0
+}
 /// The trunk organs' own neutrals: a base a third of the stem's girth
 /// standing well out of the bark, and a spine drawn at a third of the leaflet
 /// it replaces, leaving the rachis far steeper than a blade does.

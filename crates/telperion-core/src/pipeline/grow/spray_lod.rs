@@ -10,15 +10,20 @@
 //!   exact needle-count and topology area ratio (`count_ratio * fine/coarse`)
 //!   and clamped inside the fine shoot AABB so optical area is conserved.
 
-use super::spray::append_transformed_aniso;
+use super::spray::{append_transformed_aniso, room, stands_on_peg};
 use crate::math::Vec3;
 use crate::pipeline::foliage::{Element, Level};
+use crate::Result;
+
+/// The far level's three quads: their vertices and their indices.
+pub(super) const FAR: (usize, usize) = (12, 18);
 
 pub(super) struct ShootNeedle {
     pub origin: Vec3,
     pub dir: Vec3,
     pub roll_up: Vec3,
     pub scale: f64,
+    pub rad_scale: f64,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -143,7 +148,7 @@ pub(super) fn build_conifer_levels(
     positions: &mut Vec<Vec3>,
     coords: &mut Vec<f32>,
     has_coords: bool,
-) -> (Vec<u32>, Vec<Level>) {
+) -> Result<(Vec<u32>, Vec<Level>)> {
     let (aabb_min, aabb_max) = fine_aabb(positions);
     let (span_x, span_y, span_z) = (
         aabb_max.x - aabb_min.x,
@@ -174,7 +179,8 @@ pub(super) fn build_conifer_levels(
     } else {
         0.5 * (far_dev + coarse_dev)
     };
-    let mut level_indices = Vec::with_capacity(coarse.len() + indices.len());
+    let mid = coarse_indices.len() * mid_needles.len();
+    let mut level_indices = room(FAR.1 + mid + coarse.len() + indices.len())?;
     let mut levels = Vec::with_capacity(4);
 
     let far_start = level_indices.len() as u32;
@@ -262,7 +268,7 @@ pub(super) fn build_conifer_levels(
             1.0
         };
         let mid_rad_boost = count_ratio * topo_ratio;
-        let mut raw_mid = Vec::with_capacity(coarse_indices.len() * mid_needles.len());
+        let mut raw_mid = room(mid)?;
         for needle in mid_needles {
             let v_start = positions.len();
             append_transformed_aniso(
@@ -272,13 +278,13 @@ pub(super) fn build_conifer_levels(
                 needle.dir,
                 needle.roll_up,
                 needle.scale,
-                needle.scale * 0.92 * mid_rad_boost,
+                needle.rad_scale * mid_rad_boost,
                 positions,
                 &mut raw_mid,
                 coords,
                 has_coords,
             );
-            if base.anatomy.is_some() {
+            if stands_on_peg(base) {
                 positions[v_start] = needle.origin;
             }
             for p in &mut positions[v_start..] {
@@ -316,5 +322,5 @@ pub(super) fn build_conifer_levels(
         indices: fine_start..level_indices.len() as u32,
         deviation: 0.0,
     });
-    (level_indices, levels)
+    Ok((level_indices, levels))
 }

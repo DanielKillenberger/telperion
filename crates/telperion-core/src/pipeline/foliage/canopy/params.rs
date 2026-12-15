@@ -257,20 +257,24 @@ crate::catalogue::rows! {
         },
         /// Leaflets one placement carries along its rachis. One is the single
         /// blade every family drew. A fraction is split by a keyed draw at each
-        /// placement (fn-277).
+        /// placement (fn-277); a grown shoot's leaf, one element shared by
+        /// every spray, takes the whole part.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaflet_count"))]
         pub leaflet_count: f64 = "leafletCount" "leaflets"
             Bounds::closed(1.0, crate::pipeline::foliage::MAX_LEAFLETS as f64) => [Plan, Expand] {
             wire: 109,
             check: input(Site::Rosette, 20, "leaflet count"),
             applies: "`rachisLength` zero",
-            note: "Leaflets group only above one and with `rachisLength` above zero.",
+            note: "Leaflets group only above one and with `rachisLength` above zero. A grown \
+                shoot's leaf takes the count's whole part.",
             blend: Blend::Log,
             dial: bounded("leaflet_count", "leaflets along one frond's rachis", [2.0, 8.0]),
         },
         /// Metres of rachis the leaflets are strung along. At zero the placement
         /// is one blade whatever the count says. A placement on wood draws no
         /// rachis, so there its leaflets stand at its point as one tuft (fn-309).
+        /// A grown shoot's own compound leaf draws it, straight on from its
+        /// petiole's end (palmate-compound-and-fan-fronds R13).
         #[cfg_attr(feature = "json", serde(default))]
         pub rachis_length: f64 = "rachisLength" "m" Bounds::closed(0.0, 1e3) => [Plan, Expand] {
             wire: 110,
@@ -309,6 +313,51 @@ crate::catalogue::rows! {
             applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
             dial: bounded("terminal_leaflet", "how far a leaflet closes the rachis's end",
                 [0.05, 0.2]),
+        },
+        /// How far a placement's leaflets are gathered from along its rachis
+        /// to its end, the hastula: at zero the pinnate leaf, each leaflet at
+        /// its own station; rising, the leaflet-bearing span shortens toward
+        /// the rachis's end and each leaflet turns toward its place in the
+        /// fan (`leafletFanArc`), through the costapalmate leaf; at one every
+        /// leaflet leaves the one point, the palmate leaf, and what was
+        /// rachis is all petiole.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub leaflet_fan_spread: f64 = "leafletFanSpread" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 468,
+            check: input(Site::Rosette, 27, "leaflet fan spread"),
+            applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
+            dial: bounded("leaflet_fan_spread", "how far the leaflets are gathered from along \
+                the rachis to its end; at zero the pinnate leaf, at one the palmate fan",
+                [0.05, 0.2]),
+        },
+        /// The degrees the gathered leaflets fan across about the rachis's
+        /// end, evenly and centred on the rachis's own direction there: half a
+        /// turn is a palmate hand, most of a turn a fan palm's blade.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaflet_fan_arc"))]
+        pub leaflet_fan_arc: f64 = "leafletFanArc" "degrees"
+            Bounds::closed(0.0, 360.0) => [Plan, Expand] {
+            wire: 469,
+            check: input(Site::Rosette, 28, "leaflet fan arc"),
+            applies: "`leafletFanSpread` zero, or no leaflet grouping (`leafletCount` one or \
+                `rachisLength` zero)",
+            dial: bounded("leaflet_fan_arc", "the degrees the gathered leaflets fan across \
+                about the rachis's end", [5.0, 20.0]),
+        },
+        /// The share of its size a compound leaf's basal pair of leaflets
+        /// gives up: each pair toward the tip gives up evenly less and the
+        /// last leaflet of an odd count none, so the leaf's outline narrows to its base as a
+        /// horse chestnut's hand and a fan palm's outer segments do. The
+        /// basal pair keeps at least a tenth of its size, so every leaflet
+        /// stays a drawn blade.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub leaflet_taper: f64 = "leafletTaper" "share"
+            Bounds::closed(0.0, 0.9) => [Plan, Expand] {
+            wire: 470,
+            check: input(Site::Rosette, 29, "leaflet taper"),
+            applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
+            dial: bounded("leaflet_taper", "how much smaller the basal leaflets are than \
+                the last; at zero every leaflet is the one size", [0.05, 0.2]),
         },
         /// Metres across a frond's rachis where it leaves the stem (fn-283):
         /// each frond whose leaflets string along a rachis hangs it as wood
@@ -537,6 +586,19 @@ crate::catalogue::rows! {
             dial: bounded("frond_early_share", "the share of a mature frond's size a crown's \
                 first frond is made at, and of its stem's girth where first laid", [0.05, 0.15]),
         },
+        /// Flattens shoot foliage orientation and placement from 3D radial
+        /// scatter (0, dormant) into planar, overlapping, forward-imbricated
+        /// conifer branchlet sprays hugging the lateral shoot plane (1).
+        #[cfg_attr(feature = "json", serde(default))]
+        pub spray_flatten: f64 = "sprayFlatten" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 467,
+            check: input(Site::Canopy, 16, "spray flatten"),
+            applies: "a crown of fronds (`rosetteFronds` above zero)",
+            dial: bounded("canopy_spray_flatten", "flattens shoot foliage from 3D radial \
+                scatter into planar, overlapping, forward-imbricated conifer branchlet sprays",
+                [0.15, 0.3]),
+        },
         /// Hard total budget. Exceeding it returns an error, never partial foliage.
         #[cfg_attr(feature = "json", serde(with = "crate::ranges::portable_index"))]
         pub max_instances: usize = "maxInstances" "leaves"
@@ -585,6 +647,10 @@ impl Default for CanopyParams {
             rachis_arch: 0.,
             terminal_leaflet: 0.,
             rachis_width: 0.,
+            // Neutral: the leaflets stand along the rachis, none gathered.
+            leaflet_fan_spread: 0.,
+            leaflet_fan_arc: crate::ranges::default_leaflet_fan_arc(),
+            leaflet_taper: 0.,
             // Neutral: the trunk carries no retained base and no frond bears a
             // spine until a table states a count and the reach to draw it at.
             leaf_bases: 0.0,
@@ -604,6 +670,7 @@ impl Default for CanopyParams {
             frond_life: 0.0,
             frond_establishment: 0.0,
             frond_early_share: 0.0,
+            spray_flatten: 0.0,
             max_instances: usize::MAX,
         }
     }

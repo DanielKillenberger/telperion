@@ -125,11 +125,13 @@ fn allocate_conifer_spans(
     bearers: &[CarriedBearer],
     elem_y_max: f64,
     budget: usize,
+    step_mult: f64,
+    min_sl_mult: f64,
 ) -> Vec<usize> {
     // All lengths here are in unscaled grower metres; `crown.scale` cancels
     // identically between `span_world = sl * scale` and `shoot_world = elem_y_max * needle_sc`.
-    let step_nom = elem_y_max * 0.90;
-    let min_sl = elem_y_max * 0.95;
+    let step_nom = elem_y_max * step_mult;
+    let min_sl = elem_y_max * min_sl_mult;
     let ramp_w = elem_y_max * 0.15;
     let n = bearers.len();
     let mut caps = vec![0usize; n];
@@ -246,8 +248,10 @@ fn compute_allometry_norm(
     axis_length: f64,
     sc_unit: f64,
     round: f64,
+    min_sl_mult: f64,
+    min_fit: f64,
 ) -> f64 {
-    let min_sl = elem_y_max * 0.95;
+    let min_sl = elem_y_max * min_sl_mult;
     let ramp_w = elem_y_max * 0.15;
     let mut area_base = 0.0_f64;
     let mut area_mod = 0.0_f64;
@@ -288,7 +292,12 @@ fn compute_allometry_norm(
             }
             let shoot_world = elem_y_max * base_sc;
             let fit_sc = if span_world > 0.0 && span_world < shoot_world {
-                (span_world / shoot_world).max(0.86)
+                let ratio = span_world / shoot_world;
+                if ratio < min_fit {
+                    min_fit
+                } else {
+                    ratio
+                }
             } else {
                 1.0
             };
@@ -331,6 +340,8 @@ pub fn place_carried_sprays(
     crown: &CarriedCrown,
     element: &Element,
     axis_length: f64,
+    scale_appress: f64,
+    spray_flatten: f64,
     reference: Reference,
     max_instances: usize,
     prefix: f64,
@@ -339,7 +350,42 @@ pub fn place_carried_sprays(
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
         return Ok(Instances::new(reference));
     }
-    let elem_area = element_optical_area(element);
+    // Tightly appressed imbricate scales on composite shootlets (`axis_length > 0`)
+    // overlap longitudinally by 55-70% along every branchlet axis, and flat
+    // planar sprays project less oblique silhouette than 3D cylindrical brushes;
+    // discount occluded/collapsed area so imbricate flat-fan crowns stay lush all
+    // the way into the upper crown instead of thinning out. Dormant at (0, 0).
+    let overlap_exposure = if axis_length > 0.0 && (scale_appress > 0.0 || spray_flatten > 0.0) {
+        (1.0 - 0.60 * scale_appress) * (1.0 - 0.26 * spray_flatten)
+    } else {
+        1.0
+    };
+    let raw_elem_area = element_optical_area(element) * overlap_exposure;
+    let elem_area = if raw_elem_area > 1e-6 {
+        raw_elem_area
+    } else {
+        1e-6
+    };
+    let spray_act = if scale_appress > spray_flatten {
+        scale_appress
+    } else {
+        spray_flatten
+    };
+    let step_mult = if spray_act == 0.0 {
+        0.90
+    } else {
+        0.90 - 0.40 * spray_act
+    };
+    let min_sl_mult = if spray_act == 0.0 {
+        0.95
+    } else {
+        0.95 - 0.48 * spray_act
+    };
+    let min_fit = if spray_act == 0.0 {
+        0.86
+    } else {
+        0.86 - 0.36 * spray_act
+    };
     // The natural tree's count at every scale (S1): the scale enlarges each
     // spray, never the number of them. Only the caller's own ceiling refuses.
     let raw_budget = (crown.total_leaf / elem_area).round();
@@ -373,11 +419,27 @@ pub fn place_carried_sprays(
     let counts = if round <= 0.0 {
         counts_raw
     } else if round >= 1.0 {
-        allocate_conifer_spans(tree, sc_unit, &crown.bearers, elem_y_max, budget)
+        allocate_conifer_spans(
+            tree,
+            sc_unit,
+            &crown.bearers,
+            elem_y_max,
+            budget,
+            step_mult,
+            min_sl_mult,
+        )
     } else {
         // Blend allocation continuously by `round` (`section_roundness`) so
         // species walks between broadleaf and conifer never jump at 0.5.
-        let conif = allocate_conifer_spans(tree, sc_unit, &crown.bearers, elem_y_max, budget);
+        let conif = allocate_conifer_spans(
+            tree,
+            sc_unit,
+            &crown.bearers,
+            elem_y_max,
+            budget,
+            step_mult,
+            min_sl_mult,
+        );
         let mut blended = Vec::with_capacity(counts_raw.len());
         let mut sum = 0usize;
         for (a, b) in counts_raw.iter().zip(&conif) {
@@ -418,6 +480,8 @@ pub fn place_carried_sprays(
             axis_length,
             sc_unit,
             round,
+            min_sl_mult,
+            min_fit,
         )
     } else {
         1.0
@@ -448,7 +512,7 @@ pub fn place_carried_sprays(
     }
     let mut jitters: Vec<f64> = Vec::with_capacity(64);
     let mut cum_w: Vec<f64> = Vec::with_capacity(32);
-    let min_sl = elem_y_max * 0.95;
+    let min_sl = elem_y_max * min_sl_mult;
     let ramp_w = elem_y_max * 0.15;
 
     for (bi, b) in crown.bearers.iter().enumerate() {
@@ -507,10 +571,15 @@ pub fn place_carried_sprays(
         let base_sc = raw_sc * (1.0 - round) + needle_sc * round;
         let n_sp = b.spans.len();
         let use_inst = n_inst;
-        let p_eff = traits
+        let base_p_eff = traits
             .planarity_at(b.pa)
             .max(traits.twig_plagiotropy)
             .clamp(0.0, 1.0);
+        let p_eff = if spray_flatten == 0.0 {
+            base_p_eff
+        } else {
+            base_p_eff + spray_flatten * (1.0 - base_p_eff)
+        };
 
         for slot in 0..use_inst {
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
@@ -546,8 +615,8 @@ pub fn place_carried_sprays(
             let shoot_world = elem_y_max * base_sc * j;
             let fit_sc = if span_world > 0.0 && span_world < shoot_world {
                 let ratio = span_world / shoot_world;
-                if ratio < 0.86 {
-                    0.86
+                if ratio < min_fit {
+                    min_fit
                 } else {
                     ratio
                 }
@@ -632,13 +701,34 @@ pub fn place_carried_sprays(
             );
 
             let planar_splay = 0.28 + 0.34 * unit_f64(key_mix(k, 4, 5, 6));
-            let dir_planar = unit_or(
-                add(
-                    add(scale(d_tw, 0.82), scale(flank, side_sgn * planar_splay)),
-                    scale([0.0, 0.0, 1.0], 0.14 * traits.twig_light_seek),
-                ),
-                d_tw,
-            );
+            let dir_planar = if spray_flatten == 0.0 {
+                unit_or(
+                    add(
+                        add(scale(d_tw, 0.82), scale(flank, side_sgn * planar_splay)),
+                        scale([0.0, 0.0, 1.0], 0.14 * traits.twig_light_seek),
+                    ),
+                    d_tw,
+                )
+            } else {
+                // Tighten single-element carried placement into the lateral
+                // shoot plane with forward imbrication as `spray_flatten` rises.
+                unit_or(
+                    add(
+                        add(
+                            scale(d_tw, 0.82 + 0.10 * spray_flatten),
+                            scale(
+                                flank,
+                                side_sgn * planar_splay * (1.0 - 0.35 * spray_flatten),
+                            ),
+                        ),
+                        scale(
+                            [0.0, 0.0, 1.0],
+                            0.14 * traits.twig_light_seek * (1.0 - spray_flatten),
+                        ),
+                    ),
+                    d_tw,
+                )
+            };
             let dir_spiral = unit_or(
                 add(
                     add(scale(d_tw, 0.45), scale(rad_v, 0.72)),
@@ -670,12 +760,24 @@ pub fn place_carried_sprays(
             };
             let up = add(scale([0.0, 0.0, 1.0], 1.0 - roll), scale(rad_v, roll));
             let x_ref = unit_or(cross(dir, up), flank);
-            let x_ax = to_yup(x_ref);
-            let z_ax = Vec3::new(
-                x_ax.y * y_ax.z - x_ax.z * y_ax.y,
-                x_ax.z * y_ax.x - x_ax.x * y_ax.z,
-                x_ax.x * y_ax.y - x_ax.y * y_ax.x,
+            let x_base = to_yup(x_ref);
+            let z_base = Vec3::new(
+                x_base.y * y_ax.z - x_base.z * y_ax.y,
+                x_base.z * y_ax.x - x_base.x * y_ax.z,
+                x_base.x * y_ax.y - x_base.y * y_ax.x,
             );
+            // Bounded alternating shingle bank (`±0.32 rad ≈ ±18.3 deg`) around
+            // `y_ax` inside the resolved orthonormal frame `(x_base, y_ax, z_base)`,
+            // preserving exact continuity on vertical and near-vertical shoots and
+            // bit-exact dormancy at `spray_flatten == 0`.
+            let (x_ax, z_ax) = if axis_length > 0.0 && spray_flatten > 0.0 {
+                let bank_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
+                let theta = 0.32 * spray_flatten * round * bank_sgn;
+                let (sb, cb) = theta.sin_cos_fixed();
+                (x_base * cb + z_base * sb, z_base * cb - x_base * sb)
+            } else {
+                (x_base, z_base)
+            };
             let m = [
                 x_ax.x as f32 * sc,
                 x_ax.y as f32 * sc,

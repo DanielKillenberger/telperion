@@ -5,10 +5,12 @@
 //! one instance per composite shootlet. Zero species branches.
 
 use super::rng::{key_mix, unit_f64};
-use super::spray_lod::{build_conifer_levels, ShootNeedle};
+use super::spray_lod::{build_conifer_levels, ShootNeedle, FAR};
 use super::traits::Traits;
 use crate::math::{Transcendental, Vec3};
-use crate::pipeline::foliage::{Element, Level};
+use crate::memory::reserve;
+use crate::pipeline::foliage::{AnatomyGeometry, Element, Level};
+use crate::Result;
 
 /// The optical area one composite twiglet or shootlet groups, in square metres
 /// at a scale of one (75 cm²). A grouping scale for the spray builder and the
@@ -107,7 +109,384 @@ pub(super) fn shootlet_spacing(traits: &Traits) -> f64 {
     (traits.twig_reach_m * 0.25).min(shortest_internode(traits) * seat_share(traits))
 }
 
-fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, f64) {
+/// An empty store with room for `n`, or the machine's refusal by name: a
+/// spray is its leaf many times over, and a compound leaf is large.
+pub(super) fn room<T>(n: usize) -> Result<Vec<T>> {
+    let mut store = Vec::new();
+    reserve(&mut store, n, "leaf spray")?;
+    Ok(store)
+}
+
+/// Static hierarchical definition of one shootlet segment in the 2D feathery
+/// braided conifer frond (1 central rachis + 6 alternating primary pinnae +
+/// 4 forked secondary sub-pinnae). Every child attaches strictly onto its
+/// parent's realized curve so zero detached fragments occur at any scale.
+#[derive(Clone, Copy)]
+struct FanSegmentDef {
+    parent: Option<usize>,
+    attach_u: f64,
+    angle_rad: f64,
+    curve_rad: f64,
+    len_frac: f64,
+}
+
+fn fan_defs() -> [FanSegmentDef; 11] {
+    [
+        // 0: Main central rachis
+        FanSegmentDef {
+            parent: None,
+            attach_u: 0.0,
+            angle_rad: 0.0,
+            curve_rad: 0.0,
+            len_frac: 1.00,
+        },
+        // 1..=6: Alternating primary lateral pinnae (deltoid-ovate cedar fan)
+        FanSegmentDef {
+            parent: Some(0),
+            attach_u: 0.10,
+            angle_rad: 0.78,
+            curve_rad: -0.18,
+            len_frac: 0.56,
+        },
+        FanSegmentDef {
+            parent: Some(0),
+            attach_u: 0.16,
+            angle_rad: -0.78,
+            curve_rad: 0.18,
+            len_frac: 0.56,
+        },
+        FanSegmentDef {
+            parent: Some(0),
+            attach_u: 0.34,
+            angle_rad: 0.70,
+            curve_rad: -0.16,
+            len_frac: 0.48,
+        },
+        FanSegmentDef {
+            parent: Some(0),
+            attach_u: 0.40,
+            angle_rad: -0.70,
+            curve_rad: 0.16,
+            len_frac: 0.48,
+        },
+        FanSegmentDef {
+            parent: Some(0),
+            attach_u: 0.60,
+            angle_rad: 0.54,
+            curve_rad: -0.14,
+            len_frac: 0.32,
+        },
+        FanSegmentDef {
+            parent: Some(0),
+            attach_u: 0.66,
+            angle_rad: -0.54,
+            curve_rad: 0.14,
+            len_frac: 0.32,
+        },
+        // 7..=10: Forked secondary sub-pinnae off the 4 lower primary pinnae
+        FanSegmentDef {
+            parent: Some(1),
+            attach_u: 0.38,
+            angle_rad: 0.34,
+            curve_rad: -0.10,
+            len_frac: 0.25,
+        },
+        FanSegmentDef {
+            parent: Some(2),
+            attach_u: 0.38,
+            angle_rad: -0.34,
+            curve_rad: 0.10,
+            len_frac: 0.25,
+        },
+        FanSegmentDef {
+            parent: Some(3),
+            attach_u: 0.42,
+            angle_rad: 0.32,
+            curve_rad: -0.10,
+            len_frac: 0.24,
+        },
+        FanSegmentDef {
+            parent: Some(4),
+            attach_u: 0.42,
+            angle_rad: -0.32,
+            curve_rad: 0.10,
+            len_frac: 0.24,
+        },
+    ]
+}
+
+#[derive(Clone, Copy)]
+struct FanSegment {
+    start: Vec3,
+    theta0: f64,
+    curve_rad: f64,
+    seg_len: f64,
+    count: usize,
+}
+
+impl FanSegment {
+    fn eval(&self, u: f64, shoot_len: f64, pinna_mix: f64) -> (Vec3, Vec3) {
+        let theta_mid = self.theta0 + 0.5 * self.curve_rad * u;
+        let (s_mid, c_mid) = theta_mid.sin_cos_fixed();
+        let x = self.start.x + self.seg_len * u * s_mid;
+        let y = self.start.y + self.seg_len * u * c_mid;
+        let fy = if shoot_len > 1e-6 { y / shoot_len } else { 0.0 };
+        let z = -0.05 * shoot_len * fy * fy * pinna_mix;
+        let theta = self.theta0 + self.curve_rad * u;
+        let (s_t, c_t) = theta.sin_cos_fixed();
+        let tz = -0.10 * fy * c_t * pinna_mix;
+        let tan = Vec3::new(s_t, c_t, tz).normalized();
+        (Vec3::new(x, y, z), tan)
+    }
+}
+
+/// One scale's stable slot in the 11-segment hierarchical frond, sorted by full-fan
+/// vertical height so every scale's baseline `y_pos` stays within millimetres of
+/// its branched pinna height across `pinna_mix` in `[0, 1]`.
+#[derive(Clone, Copy)]
+struct FanSlot {
+    seg_idx: usize,
+    loc: usize,
+    u_p: f64,
+    sort_y: f64,
+}
+
+/// Allocate `n_needles` across the 11 frond segments proportionally to desired
+/// branchlet length (largest remainder), folding branch angles smoothly by
+/// `pinna_mix` so scales and shoot-core sheaths stay locked on the exact same
+/// curve at every intermediate `(scaleAppress, sprayFlatten)`.
+fn build_fan_segments(
+    n_needles: usize,
+    shoot_len: f64,
+    base_len: f64,
+    pinna_mix: f64,
+) -> ([FanSegment; 11], Vec<FanSlot>) {
+    let defs = fan_defs();
+    let mut total_w = 0.0_f64;
+    for d in &defs {
+        total_w += d.len_frac;
+    }
+    let mut counts = [0usize; 11];
+    let mut fracs = [(0.0_f64, 0usize); 11];
+    let mut assigned = 0usize;
+    for (idx, d) in defs.iter().enumerate() {
+        let raw = (n_needles as f64) * (d.len_frac / total_w);
+        let fl = raw.floor() as usize;
+        counts[idx] = fl;
+        assigned += fl;
+        fracs[idx] = (raw - fl as f64, idx);
+    }
+    let rem = n_needles.saturating_sub(assigned);
+    fracs.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    for &(_, idx) in fracs.iter().take(rem) {
+        counts[idx] += 1;
+    }
+    // Guarantee segment 0 (main rachis) always owns needle 0 for anatomy.
+    if counts[0] == 0 && n_needles > 0 {
+        if let Some(donor) = counts.iter_mut().skip(1).find(|c| **c > 0) {
+            *donor -= 1;
+            counts[0] = 1;
+        }
+    }
+    // Use invariant desired segment lengths (`shoot_len * def.len_frac`) when
+    // constructing `full_segs` for slot sorting so slot indices depend ONLY on
+    // `(n_needles, shoot_len)` and never swap as `base_len` changes with
+    // `scale_appress`. Realized `segs` still bound each segment by `base_len`.
+    let build_at = |mix: f64, bound_overlap: bool| -> [FanSegment; 11] {
+        let mut segs = [FanSegment {
+            start: Vec3::new(0.0, 0.003, 0.0),
+            theta0: 0.0,
+            curve_rad: 0.0,
+            seg_len: 0.0,
+            count: 0,
+        }; 11];
+        for (idx, &def) in defs.iter().enumerate() {
+            let span = counts[idx];
+            let desired = shoot_len * def.len_frac;
+            let seg_len = if bound_overlap {
+                // Bound segment length by `(span - 1) * 0.34 * base_len` (< 0.50 *
+                // min_distal_taper 0.82 * min_jitter 0.85 = 0.3485) so every consecutive
+                // scale pair overlaps by >= 50% at any element size.
+                let overlap_reach = (span.saturating_sub(1) as f64) * base_len * 0.34;
+                if desired < overlap_reach {
+                    desired
+                } else {
+                    overlap_reach
+                }
+            } else {
+                desired
+            };
+            let angle = def.angle_rad * mix;
+            let curve = def.curve_rad * mix;
+            let (start, theta0) = match def.parent {
+                None => (Vec3::new(0.0, 0.003, 0.0), angle),
+                Some(p_idx) => {
+                    let p = segs[p_idx];
+                    let (p_pos, _) = p.eval(def.attach_u, shoot_len, mix);
+                    let p_theta = p.theta0 + p.curve_rad * def.attach_u;
+                    (p_pos, p_theta + angle)
+                }
+            };
+            segs[idx] = FanSegment {
+                start,
+                theta0,
+                curve_rad: curve,
+                seg_len,
+                count: span,
+            };
+        }
+        segs
+    };
+    let full_segs = build_at(1.0, false);
+    let segs = build_at(pinna_mix, true);
+    // Build stable slot mapping sorted by full-fan Y (pinning index 0 to rachis
+    // base `(seg=0, loc=0)`) so scale indices never swap as `pinna_mix` walks.
+    let mut slots = Vec::with_capacity(n_needles);
+    for (seg_idx, seg) in full_segs.iter().enumerate() {
+        let denom = if seg.count > 1 {
+            (seg.count - 1) as f64
+        } else {
+            1.0
+        };
+        for loc in 0..seg.count {
+            let u_p = (loc as f64) / denom;
+            let (p_full, _) = seg.eval(u_p, shoot_len, 1.0);
+            slots.push(FanSlot {
+                seg_idx,
+                loc,
+                u_p,
+                sort_y: p_full.y,
+            });
+        }
+    }
+    if slots.len() > 1 {
+        slots[1..].sort_by(|a, b| {
+            a.sort_y
+                .total_cmp(&b.sort_y)
+                .then_with(|| a.seg_idx.cmp(&b.seg_idx))
+                .then_with(|| a.loc.cmp(&b.loc))
+        });
+    }
+    (segs, slots)
+}
+
+/// Append a continuous tapered 4-sided green shoot-core sheath along one
+/// braided branchlet segment. Radius ramps from zero and segment length ramps
+/// from zero only after `r_eff` crosses the degenerate threshold (`1e-6`), so
+/// the newly added tube starts with near-zero area (zero optical-area step jump)
+/// and smoothly reaches the terminal scale base (`u = 1.0`) where it tapers to
+/// `0.35 * r_eff` tucked inside the terminal clasping scale.
+#[allow(clippy::too_many_arguments)]
+fn append_shoot_sheath(
+    seg: &FanSegment,
+    shoot_len: f64,
+    fan_open: f64,
+    is_rachis: bool,
+    base_r: f64,
+    steps: usize,
+    positions: &mut Vec<Vec3>,
+    indices: &mut Vec<u32>,
+    coarse: &mut Vec<u32>,
+    coords: &mut Vec<f32>,
+    has_coords: bool,
+) {
+    let r_eff = if is_rachis {
+        base_r
+    } else if fan_open > 0.0 {
+        let g = fan_open / 0.06;
+        base_r * if g > 1.0 { 1.0 } else { g }
+    } else {
+        0.0
+    };
+    let q_r = base_r * 0.25;
+    let r_span = if q_r > 1e-5 { q_r } else { 1e-5 };
+    let len_gain = if r_eff > 1e-6 {
+        let g = (r_eff - 1e-6) / r_span;
+        if g > 1.0 {
+            1.0
+        } else {
+            g
+        }
+    } else {
+        0.0
+    };
+    let u_max = len_gain;
+    let eff_len = seg.seg_len * u_max;
+    if r_eff > 1e-6 && eff_len >= 1e-5 && steps > 0 {
+        let ring_base = positions.len() as u32;
+        let z_ref = Vec3::new(0.0, 0.0, 1.0);
+        for s in 0..=steps {
+            let frac = (s as f64) / (steps as f64);
+            let u = frac * u_max;
+            let (pt, tan) = seg.eval(u, shoot_len, fan_open);
+            let rx_raw = tan.cross(z_ref);
+            let rx = if rx_raw.length_squared() > 1e-12 {
+                rx_raw.normalized()
+            } else {
+                Vec3::new(1.0, 0.0, 0.0)
+            };
+            let rz = rx.cross(tan).normalized();
+            let r_here = r_eff * (1.0 - 0.65 * frac);
+            let rz_here = r_here * 0.72;
+            for (cx, cz) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)] {
+                let v = pt + rx * (cx * r_here) + rz * (cz * rz_here);
+                positions.push(Vec3::new(
+                    v.x as f32 as f64,
+                    v.y as f32 as f64,
+                    v.z as f32 as f64,
+                ));
+                if has_coords {
+                    coords.extend([frac as f32, 0.0]);
+                }
+            }
+        }
+        let mut push_tri = |a: u32, b: u32, c: u32| {
+            let [pa, pb, pc] = [
+                positions[a as usize],
+                positions[b as usize],
+                positions[c as usize],
+            ];
+            if (pb - pa).cross(pc - pa).length_squared() > 0.0 {
+                indices.extend([a, b, c]);
+                coarse.extend([a, b, c]);
+            }
+        };
+        for s in 0..steps {
+            let r0 = ring_base + (s * 4) as u32;
+            let r1 = r0 + 4;
+            for (m, n) in [(0u32, 1u32), (1, 2), (2, 3), (3, 0)] {
+                push_tri(r0 + m, r1 + m, r1 + n);
+                push_tri(r0 + m, r1 + n, r0 + n);
+            }
+        }
+        let top = ring_base + (steps * 4) as u32;
+        push_tri(ring_base, ring_base + 1, ring_base + 2);
+        push_tri(ring_base, ring_base + 2, ring_base + 3);
+        push_tri(top, top + 3, top + 2);
+        push_tri(top, top + 2, top + 1);
+    }
+}
+
+/// A sheath's rings past its first: the rachis's, then a pinna's.
+const SHEATH_STEPS: (usize, usize) = (4, 3);
+
+/// The most one spray's sheaths add, in vertices and in indices: a ring of
+/// four at each step and its first, two triangles a side and two a cap. A
+/// spray of free needles reserves them too, a few hundred words unused.
+pub(super) fn sheaths() -> (usize, usize) {
+    let of = |steps: usize| (4 * (steps + 1), 3 * (8 * steps + 4));
+    let (rachis, pinna) = (of(SHEATH_STEPS.0), of(SHEATH_STEPS.1));
+    let pinnae = fan_defs().len() - 1;
+    (rachis.0 + pinnae * pinna.0, rachis.1 + pinnae * pinna.1)
+}
+
+fn build_conifer_frond(
+    base: &Element,
+    density: f64,
+    spacing: f64,
+    scale_appress: f64,
+    spray_flatten: f64,
+) -> Result<(Element, f64)> {
     // `base.levels[0]` is a 1-ring needle (8 tris) for hero/far LOD;
     // `base.levels[1]` keeps both t=0.2 and t=0.8 rings (16 tris) so close-up
     // needles stay parallel-sided 4-sided shafts with blunt tips (never diamond
@@ -144,24 +523,75 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
     let n_needles = ((100.0 + 44.0 * d_c) * fit).round() as usize;
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
-    let mut positions = Vec::with_capacity(n_base_v * n_needles);
-    let mut indices = Vec::with_capacity(fine_indices.len() * n_needles + base.indices.len());
-    let mut coarse = Vec::with_capacity(coarse_indices.len() * n_needles + base.indices.len());
-    let mut coords = Vec::with_capacity(if has_coords {
-        2 * n_base_v * n_needles
-    } else {
-        0
-    });
+    // Every needle, the mid level's every third again and the far level's
+    // quads, and a scale spray's sheaths: each store at its final size, so
+    // none grows past its reserve.
+    let sheath = sheaths();
+    let drawn = n_base_v * (n_needles + n_needles.div_ceil(3)) + FAR.0 + sheath.0;
+    let mut positions = room(drawn)?;
+    let mut indices = room(fine_indices.len() * n_needles + base.indices.len() + sheath.1)?;
+    let mut coarse = room(coarse_indices.len() * n_needles + base.indices.len() + sheath.1)?;
+    let mut coords = room(if has_coords { 2 * drawn } else { 0 })?;
     let mut mid_needles = Vec::with_capacity(n_needles.div_ceil(3));
     let mut axis_length = 0.0_f64;
     let golden = 2.399963229728653_f64;
+
+    let sa = scale_appress;
+    let sf = spray_flatten;
+    let pinna_mix = sf * sa;
+    let len = fit * shoot_len;
+    // Measure actual element axial and lateral extent so imbricate pinnae
+    // maintain continuous shingle overlap and matched green shoot-core radius
+    // with zero detached gaps at any element size.
+    let mut base_min_y = f64::INFINITY;
+    let mut base_max_y = f64::NEG_INFINITY;
+    let mut base_hw = 0.0_f64;
+    for p in &base.positions {
+        if p.y < base_min_y {
+            base_min_y = p.y;
+        }
+        if p.y > base_max_y {
+            base_max_y = p.y;
+        }
+        let ax = p.x.abs();
+        if ax > base_hw {
+            base_hw = ax;
+        }
+    }
+    let base_len = if base_max_y > base_min_y {
+        base_max_y - base_min_y
+    } else {
+        0.012
+    };
+    if base_hw < 1e-5 {
+        base_hw = base_len * 0.12;
+    }
+    // Split `pinna_mix` into two C^0-continuous phases:
+    // 1. `[0, 0.08]`: scales slide onto the central rachis (`fan_open = 0.0`,
+    //    zero lateral splay) so no scale floats off the rachis before lateral
+    //    sheaths activate.
+    // 2. `(0.08, 1.0]`: `lock == 1.0`, lateral pinnae open smoothly by `fan_open`
+    //    while lateral shoot-core sheaths reach full radius and `u = 1.0` by
+    //    `fan_open = 0.06` (`pinna_mix ≈ 0.135`, well before morph `0.40`).
+    let lock = if pinna_mix >= 0.08 {
+        1.0
+    } else {
+        pinna_mix / 0.08
+    };
+    let fan_open = if pinna_mix > 0.08 {
+        (pinna_mix - 0.08) / 0.92
+    } else {
+        0.0
+    };
+    let (fan_segs, fan_slots) = build_fan_segments(n_needles, len, base_len, fan_open);
+    let core_r = base_hw * 0.48 * (1.0 - (1.0 - sa) * (1.0 - sa));
 
     for i in 0..n_needles {
         let k = key_mix(0x5350_5255, i as u64, n_needles as u64, 0x4E44);
         let f = (i as f64) / ((n_needles - 1).max(1) as f64);
         let jitter_y =
             (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * 0.90 * (shoot_len / (n_needles as f64));
-        let y_pos = 0.003 + f * (fit * shoot_len) + fit * jitter_y;
+        let y_pos = 0.003 + f * len + fit * jitter_y;
         // Start phase at +PI/2 so needle 0 is naturally an upper-combed needle.
         let raw_phi = std::f64::consts::FRAC_PI_2
             + (i as f64) * golden
@@ -189,11 +619,102 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
             + (unit_f64(key_mix(k, 7, 8, 9)) - 0.5) * 0.22;
         let lateral = 0.92 - 0.14 * f + (unit_f64(key_mix(k, 10, 11, 12)) - 0.5) * 0.18;
         let roll_j = (unit_f64(key_mix(k, 16, 17, 18)) - 0.5) * 0.45;
-        let roll_up = Vec3::new(roll_j.sin_fixed() * 0.35, 0.82, 0.55);
-        let dir = Vec3::new(rx * lateral, forward, rz * lateral + 0.05);
+        let roll_up_0 = Vec3::new(roll_j.sin_fixed() * 0.35, 0.82, 0.55);
+        let dir_0 = Vec3::new(rx * lateral, forward, rz * lateral + 0.05);
         let sc = (1.02 - 0.20 * f * f) * (0.85 + 0.26 * unit_f64(key_mix(k, 13, 14, 15)));
         axis_length = axis_length.max(y_pos);
-        let orig = Vec3::new(0., y_pos, 0.);
+        let orig_0 = Vec3::new(0., y_pos, 0.);
+        let (orig, dir, roll_up, sc_len, sc_rad) = if sa == 0.0 && sf == 0.0 {
+            (orig_0, dir_0, roll_up_0, sc, sc * 0.92)
+        } else {
+            // 3D tightly braided appressed awl/scale direction: pulls radial
+            // shoots sleekly forward to 10-16 deg along +Y as `scale_appress`
+            // rises (0.5 = Sequoia/Araucaria awl; 1.0 = braided scale cord).
+            let dir_3d = if sa == 0.0 {
+                dir_0
+            } else {
+                Vec3::new(
+                    rx * lateral * (1.0 - 0.78 * sa),
+                    forward + 1.45 * sa,
+                    rz * lateral * (1.0 - 0.78 * sa) + 0.05 * (1.0 - sa),
+                )
+            };
+            // Planar 2-ranked comb direction (Coast Redwood / Yew / Hemlock)
+            // when `spray_flatten = 1, scale_appress = 0`.
+            let comb_side = if (i % 2) == 0 { 1.0 } else { -1.0 };
+            let j_cx = (unit_f64(key_mix(k, 19, 20, 21)) - 0.5) * 0.14;
+            let j_cy = (unit_f64(key_mix(k, 22, 23, 24)) - 0.5) * 0.12;
+            let j_cz = (unit_f64(key_mix(k, 25, 26, 27)) - 0.5) * 0.08;
+            let dir_comb = Vec3::new(
+                comb_side * (0.78 + j_cx),
+                0.62 + 0.22 * f + j_cy,
+                0.04 + j_cz,
+            );
+            // Planar 2D feathery 11-segment braided scale frond (Western Red
+            // Cedar / Thuja / Hinoki / Cypress) with 4-ranked decussate scales
+            // clasping every branchlet at 8-15 deg forward appression.
+            let slot = fan_slots[i];
+            let seg = fan_segs[slot.seg_idx];
+            let loc = slot.loc;
+            let u_p = slot.u_p;
+            let (seg_pos, seg_tan) = seg.eval(u_p, len, fan_open);
+            let seg_perp_raw = Vec3::new(-seg_tan.y, seg_tan.x, 0.0);
+            let seg_perp = if seg_perp_raw.length_squared() > 1e-12 {
+                seg_perp_raw.normalized()
+            } else {
+                Vec3::new(1.0, 0.0, 0.0)
+            };
+            let rank = loc % 3;
+            let offset_r = if i == 0 { 0.0 } else { core_r * fan_open };
+            let (orig_pinna, dir_scale_flat) = if rank == 2 {
+                // Dorsal/ventral facial scale seated on axis centerline,
+                // braiding seamlessly over consecutive lateral scale bases.
+                let face_sgn = if ((loc / 3) % 2) == 0 { 1.0 } else { -1.0 };
+                (
+                    seg_pos + Vec3::new(0.0, 0.0, face_sgn * offset_r * 0.28),
+                    Vec3::new(seg_tan.x, seg_tan.y, seg_tan.z + face_sgn * 0.09),
+                )
+            } else {
+                // Alternating left/right lateral clasping scales at ~10-14 deg
+                // forward appression hugging the green shoot core.
+                let lat_sgn = if rank == 0 { 1.0 } else { -1.0 };
+                let splay = 0.22 * (1.0 - 0.35 * u_p);
+                (
+                    seg_pos
+                        + seg_perp * (lat_sgn * offset_r * 0.16)
+                        + Vec3::new(0.0, 0.0, -lat_sgn * offset_r * 0.08),
+                    Vec3::new(
+                        seg_tan.x + seg_perp.x * (lat_sgn * splay),
+                        seg_tan.y + seg_perp.y * (lat_sgn * splay),
+                        seg_tan.z + 0.04,
+                    ),
+                )
+            };
+            // Over `pinna_mix` in `[0, 0.08]` (`fan_open == 0`), slide `orig.y`
+            // smoothly onto the central rachis; once `fan_open > 0`, `lock == 1`
+            // so every scale is locked to its overlap-bounded sheath centerline.
+            let orig = if pinna_mix == 0.0 {
+                orig_0
+            } else {
+                Vec3::new(
+                    orig_pinna.x,
+                    orig_0.y + (orig_pinna.y - orig_0.y) * lock,
+                    orig_pinna.z,
+                )
+            };
+            let dir_flat = dir_comb
+                .normalized()
+                .lerp(dir_scale_flat.normalized(), sa)
+                .normalized();
+            let dir = dir_3d.normalized().lerp(dir_flat, sf).normalized();
+            let roll_up = roll_up_0.lerp(Vec3::new(0.0, 0.06, 1.0), sf);
+            // Keep per-element longitudinal and radial scale independent of
+            // `spray_flatten` so flattening conserves composite optical area
+            // identically at every `scale_appress` in [0, 1].
+            let sc_len = sc;
+            let sc_rad = sc * (0.92 + 0.14 * sa);
+            (orig, dir, roll_up, sc_len, sc_rad)
+        };
         let v_off = positions.len() as u32;
         let use_fine = if i == 0 {
             &base.indices[..]
@@ -206,16 +727,14 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
             orig,
             dir,
             roll_up,
-            sc,
-            sc * 0.92,
+            sc_len,
+            sc_rad,
             &mut positions,
             &mut indices,
             &mut coords,
             has_coords,
         );
-        // A simplified shaft has no peg triangles. Its base vertex
-        // therefore reaches the shoot axis itself.
-        if i != 0 && base.anatomy.is_some() {
+        if i != 0 && stands_on_peg(base) {
             positions[v_off as usize] = orig;
         }
         let use_coarse = if i == 0 {
@@ -231,8 +750,45 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
                 origin: orig,
                 dir,
                 roll_up,
-                scale: sc,
+                scale: sc_len,
+                rad_scale: sc_rad,
             });
+        }
+    }
+    // Add continuous green shoot-core sheaths along the main rachis (when
+    // `scale_appress > 0`) and each fanned lateral pinna/sub-pinna (when
+    // `pinna_mix > 0`) so imbricate scale bases clasp a solid axis with zero
+    // sky gaps. Completely dormant at `scale_appress == 0.0`.
+    if sa > 0.0 {
+        for (seg_idx, seg) in fan_segs.iter().enumerate() {
+            if seg.count < 2 {
+                continue;
+            }
+            let is_rachis = seg_idx == 0;
+            let r_seg = if is_rachis {
+                core_r
+            } else if seg_idx <= 6 {
+                core_r * 0.80
+            } else {
+                core_r * 0.65
+            };
+            let steps = match is_rachis {
+                true => SHEATH_STEPS.0,
+                false => SHEATH_STEPS.1,
+            };
+            append_shoot_sheath(
+                seg,
+                len,
+                fan_open,
+                is_rachis,
+                r_seg,
+                steps,
+                &mut positions,
+                &mut indices,
+                &mut coarse,
+                &mut coords,
+                has_coords,
+            );
         }
     }
     let (level_indices, levels) = build_conifer_levels(
@@ -246,8 +802,8 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
         &mut positions,
         &mut coords,
         has_coords,
-    );
-    (
+    )?;
+    Ok((
         Element {
             section_roundness: base.section_roundness,
             positions,
@@ -259,12 +815,24 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
             stalk: 0.0,
         },
         axis_length,
-    )
+    ))
+}
+
+/// Whether a simplified copy's base vertex reaches the shoot axis itself. A
+/// simplified shaft has no peg triangles, so a simple element's does: its
+/// one blade and the peg that blade stood on (`element::connector`'s ten
+/// vertices), nothing more. A compound leaf's leaflets stand on their own
+/// stalks and its rachis, which every level of it draws down to the twig,
+/// and stay there.
+pub(super) fn stands_on_peg(base: &Element) -> bool {
+    let simple = |a: &AnatomyGeometry| base.positions.len() == a.vertices.end + 10;
+    base.anatomy.as_ref().is_some_and(simple)
 }
 
 /// Keep one side of the petiole, including both cap centres, at every
 /// resolution. Give it its own vertices so the other three sides can
-/// collapse together without pulling it off the blade or twig.
+/// collapse together without pulling it off the blade or twig. A level
+/// that still draws the petiole, as a compound leaf's does, keeps its own.
 fn retain_petiole(base: &mut Element) {
     let Some(anatomy) = &base.anatomy else {
         return;
@@ -287,10 +855,13 @@ fn retain_petiole(base: &mut Element) {
         if level.deviation == 0. {
             base.level_indices.extend_from_slice(&base.indices);
         } else {
-            base.level_indices
-                .extend_from_slice(&old[level.indices.start as usize..level.indices.end as usize]);
-            base.level_indices
-                .extend_from_slice(&base.indices[strip.clone()]);
+            let kept = &old[level.indices.start as usize..level.indices.end as usize];
+            base.level_indices.extend_from_slice(kept);
+            let stalked = |v: &u32| (start..start + 10).contains(&(*v as usize));
+            if !kept.iter().any(stalked) {
+                base.level_indices
+                    .extend_from_slice(&base.indices[strip.clone()]);
+            }
         }
         level.indices = first..base.level_indices.len() as u32;
     }
@@ -301,32 +872,46 @@ pub fn build_composite_spray(
     mut base: Element,
     target_area: f64,
     traits: &Traits,
-) -> (Element, f64) {
+    scale_appress: f64,
+    spray_flatten: f64,
+    grouping_area: Option<f64>,
+) -> Result<(Element, f64)> {
     if base.positions.is_empty() || traits.cauline_frac <= 0.0 {
-        return (base, 0.);
+        return Ok((base, 0.));
     }
-    let base_area = element_optical_area(&base);
+    let base_area = grouping_area.unwrap_or_else(|| element_optical_area(&base));
     let ratio = target_area / base_area;
     if ratio > 7.5 {
         let density = ((ratio.ln_fixed() - 7.5_f64.ln_fixed())
             / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed()))
         .clamp(0.0, 1.0);
-        return build_conifer_frond(&base, density, shootlet_spacing(traits));
+        return build_conifer_frond(
+            &base,
+            density,
+            shootlet_spacing(traits),
+            scale_appress,
+            spray_flatten,
+        );
     }
     retain_petiole(&mut base);
     let k = ratio.round().clamp(1.0, 5.0) as usize;
     if k <= 1 {
-        return (base, 0.);
+        return Ok((base, 0.));
     }
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
-    let mut positions = Vec::with_capacity(n_base_v * k);
-    let mut indices = Vec::with_capacity(base.indices.len() * k);
-    let mut coords = Vec::with_capacity(if has_coords { 2 * n_base_v * k } else { 0 });
-    let planarity = traits
+    let mut positions = room(n_base_v * k)?;
+    let mut indices = room(base.indices.len() * k)?;
+    let mut coords = room(if has_coords { 2 * n_base_v * k } else { 0 })?;
+    let base_planarity = traits
         .lateral_planarity
         .max(traits.twig_plagiotropy)
         .clamp(0.0, 1.0);
+    let planarity = if spray_flatten == 0.0 {
+        base_planarity
+    } else {
+        base_planarity + spray_flatten * (1.0 - base_planarity)
+    };
 
     // A leaf every 32 mm of axis, closer where the shoot's internodes
     // leave less straight wood under it.
@@ -342,8 +927,14 @@ pub fn build_composite_spray(
         } else {
             let px = side * (0.68 + 0.12 * planarity)
                 + (1.0 - planarity) * (0.55 * phi_raw.cos_fixed() - side * 0.68);
-            let pz = (1.0 - planarity) * 0.55 * phi_raw.sin_fixed() + 0.14 * planarity;
-            Vec3::new(px, 0.68, pz)
+            let pz = (1.0 - planarity) * 0.55 * phi_raw.sin_fixed()
+                + 0.14 * planarity * (1.0 - 0.7 * spray_flatten);
+            let py = if spray_flatten == 0.0 {
+                0.68
+            } else {
+                0.68 + 0.24 * spray_flatten
+            };
+            Vec3::new(px, py, pz)
         };
         let sc = 0.88 + 0.22 * (1.0 - (f - 0.5).abs() * 2.0);
         if sc > max_sc {
@@ -370,7 +961,7 @@ pub fn build_composite_spray(
     let mut level_indices = Vec::new();
     let mut levels = Vec::new();
     if !base.levels.is_empty() && !base.level_indices.is_empty() {
-        level_indices.reserve(base.level_indices.len() * k);
+        level_indices = room(base.level_indices.len() * k)?;
         levels.reserve(base.levels.len());
         for lvl in &base.levels {
             let (s, e) = (lvl.indices.start as usize, lvl.indices.end as usize);
@@ -397,7 +988,7 @@ pub fn build_composite_spray(
             deviation: 0.0,
         });
     }
-    (
+    Ok((
         Element {
             section_roundness: base.section_roundness,
             positions,
@@ -409,5 +1000,5 @@ pub fn build_composite_spray(
             stalk: 0.0,
         },
         axis_length,
-    )
+    ))
 }

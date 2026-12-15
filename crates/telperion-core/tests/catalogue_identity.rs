@@ -80,8 +80,9 @@ fn every_preset_is_the_family_it_was() {
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        // multistem-and-caudex-trunk appends /traits/form/{basalStems,basalSpreadRad,trunkSwell,trunkSwellAt} at wires 466-469.
-        5_207_462_752_948_705_423,
+        // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
+        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
+        15_185_920_256_493_971_363,
         "{}",
         digest(&text)
     );
@@ -160,8 +161,9 @@ fn every_walk_is_the_walk_it_was() {
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        // multistem-and-caudex-trunk appends /traits/form/{basalStems,basalSpreadRad,trunkSwell,trunkSwellAt} at wires 466-469.
-        3_820_947_671_980_605_135,
+        // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
+        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
+        6_351_538_434_437_674_637,
         "{}",
         digest(&text)
     );
@@ -208,8 +210,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        // multistem-and-caudex-trunk appends /traits/form/{basalStems,basalSpreadRad,trunkSwell,trunkSwellAt} at wires 466-469.
-        10_189_096_628_424_312_795,
+        // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
+        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
+        10_418_449_403_952_330_499,
         "{}",
         digest(&text)
     );
@@ -283,8 +286,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
-        // multistem-and-caudex-trunk appends /traits/form/{basalStems,basalSpreadRad,trunkSwell,trunkSwellAt} at wires 466-469.
-        5_922_722_216_145_577_698,
+        // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
+        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
+        3_394_725_610_597_470_254,
         "{}",
         digest(&text)
     );

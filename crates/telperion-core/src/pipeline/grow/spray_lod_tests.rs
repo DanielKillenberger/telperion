@@ -1,7 +1,8 @@
 //! Deterministic optical-area, projected-silhouette, and multi-distance screen
 //! coverage tests for composite conifer shoot LODs (`conifer-distance-lod-coverage`).
 
-use super::spray::{element_optical_area, SHOOTLET_TARGET_AREA};
+use super::spray::{element_optical_area, sheaths, SHOOTLET_TARGET_AREA};
+use super::spray_lod::FAR;
 use crate::math::Vec3;
 use crate::pipeline::foliage::{build_element, Element};
 use crate::pipeline::{self, Request};
@@ -628,5 +629,43 @@ fn far_shoot_quads_span_both_sides_of_the_blade_atlas() {
                 [-1., 1., 1., -1.]
             );
         }
+    }
+}
+
+/// A scale spray's sheaths are counted in its reserve (palmate-compound-and-
+/// fan-fronds R10, review round 11): a store that outgrew its reserve was
+/// grown again by the allocator, unrefused, to at least twice it, so its
+/// spare room is then nearly its length. A store inside its reserve spares
+/// only what was not drawn: the far quads, sheaths, a skipped mid level and
+/// the triangles too thin to keep.
+#[test]
+fn a_scale_sprays_sheaths_are_inside_its_reserve() {
+    for (appress, flatten) in [(0.0, 0.0), (0.5, 0.0), (1.0, 1.0)] {
+        let mut f = Preset::NorwaySpruce.parameters();
+        (f.age, f.skeleton.seed) = (20.0, 1);
+        (f.element.scale_appress, f.canopy.spray_flatten) = (appress, flatten);
+        let request = Request {
+            leaves: true,
+            ..Request::default()
+        };
+        let e = pipeline::build(&f, request)
+            .unwrap()
+            .outputs
+            .element
+            .unwrap();
+        let sheath = sheaths();
+        let spare = |capacity: usize, len: usize| capacity - len;
+        let vertices = spare(e.positions.capacity(), e.positions.len());
+        assert!(
+            vertices <= e.positions.len() / 3 + FAR.0 + sheath.0,
+            "{vertices} vertices spare of {} at {appress}",
+            e.positions.len()
+        );
+        let indices = spare(e.indices.capacity(), e.indices.len());
+        assert!(
+            indices <= e.indices.len() / 3 + sheath.1,
+            "{indices} indices spare of {} at {appress}",
+            e.indices.len()
+        );
     }
 }

@@ -184,7 +184,7 @@ fn a_rested_leaflet_lies_in_its_planned_box() {
 
 /// The most leaflets matched each to a box of its own (Kuhn's augmenting
 /// paths, iterative).
-fn matching(candidates: &[Vec<usize>], boxes: usize) -> usize {
+pub(super) fn matching(candidates: &[Vec<usize>], boxes: usize) -> usize {
     let mut owner = vec![usize::MAX; boxes];
     let mut matched = 0;
     for leaf in 0..candidates.len() {

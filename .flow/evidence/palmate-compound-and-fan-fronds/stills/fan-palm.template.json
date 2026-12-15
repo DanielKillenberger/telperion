@@ -1,0 +1,30 @@
+{
+ "canopy": {
+  "leafletCount": 36,
+  "rachisLength": 1.9,
+  "rachisArch": -0.18,
+  "rachisWidth": 0.09,
+  "acanthophylls": 0,
+  "leafletFanSpread": 0.95,
+  "leafletFanArc": 320.0,
+  "leafletTaper": 0.3,
+  "rosetteFronds": 34,
+  "skirtFronds": 12,
+  "size": 2.1,
+  "scatter": 7.0,
+  "sizeVariation": 0.12
+ },
+ "element": {
+  "width": 0.11,
+  "cup": 0.6,
+  "curl": -0.2
+ },
+ "material": {
+  "leafFrontRed": 0.085,
+  "leafFrontGreen": 0.125,
+  "leafFrontBlue": 0.115,
+  "leafBackRed": 0.095,
+  "leafBackGreen": 0.135,
+  "leafBackBlue": 0.125
+ }
+}

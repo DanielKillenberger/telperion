@@ -4387,12 +4387,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
-    "site": ". max ( 0 . 86 )",
-    "classification": "numeric",
-    "reason": "Matching span-fit lower ratio in optical-area-conserving sun-vs-shade allometry norm."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": ". max ( 1e - 9 )",
     "classification": "numeric",
     "reason": "Positive-denominator guard in optical-area-conserving sun-vs-shade allometry norm."
@@ -4426,6 +4420,18 @@
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
     "reason": "Clamp query z to ground level (z >= 0) when sampling volumetric sky_visibility on buried roots/flares."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/compound.rs",
+    "site": "if count < 2 {",
+    "classification": "algorithm",
+    "reason": "palmate-compound-and-fan-fronds R5: a leaf of one leaflet is the simple leaf, its element unchanged; the row's dormant state, not a limit on how many leaflets a leaf may bear."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/compound.rs",
+    "site": "for _ in 0 . . 40 {",
+    "classification": "numeric",
+    "reason": "palmate-compound-and-fan-fronds R14: forty halvings find where a blade's outline is twice its stalk's width, to a 2^-40 share of the blade; a root's precision, not a limit on what a leaf may bear."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
