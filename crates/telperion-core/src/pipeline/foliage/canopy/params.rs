@@ -257,14 +257,16 @@ crate::catalogue::rows! {
         },
         /// Leaflets one placement carries along its rachis. One is the single
         /// blade every family drew. A fraction is split by a keyed draw at each
-        /// placement (fn-277).
+        /// placement (fn-277); a grown shoot's leaf, one element shared by
+        /// every spray, takes the whole part.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaflet_count"))]
         pub leaflet_count: f64 = "leafletCount" "leaflets"
             Bounds::closed(1.0, crate::pipeline::foliage::MAX_LEAFLETS as f64) => [Plan, Expand] {
             wire: 109,
             check: input(Site::Rosette, 20, "leaflet count"),
             applies: "`rachisLength` zero",
-            note: "Leaflets group only above one and with `rachisLength` above zero.",
+            note: "Leaflets group only above one and with `rachisLength` above zero. A grown \
+                shoot's leaf takes the count's whole part.",
             blend: Blend::Log,
             dial: bounded("leaflet_count", "leaflets along one frond's rachis", [2.0, 8.0]),
         },

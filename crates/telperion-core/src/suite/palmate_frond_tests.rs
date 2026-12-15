@@ -43,14 +43,29 @@ fn leaf(p: CanopyParams, n: usize) -> Vec<(Vec3, Vec3)> {
         .collect()
 }
 
-/// The degrees `axis` is turned from `run` about `lift`, signed by its
-/// side: read in the plane square to `lift`, since the turn keeps whatever
-/// an arched rachis's run has along it.
+/// The degrees `axis` is turned from `run` in the frond's surface there,
+/// signed by its side: about `lift` made square to the run, which is what
+/// a fan opens about.
 fn off(axis: Vec3, run: Vec3, lift: Vec3) -> f64 {
-    let flat = (run - lift * run.dot(lift)).normalized();
-    axis.dot(lift.cross(flat))
-        .atan2(axis.dot(flat))
+    let surface = (lift - run * run.dot(lift)).normalized();
+    axis.dot(surface.cross(run))
+        .atan2(axis.dot(run))
         .to_degrees()
+}
+
+/// A fan's leaflets by their place: each at the middle of its own share of
+/// the arc, `n` shares across it.
+fn fanned(mut fan: Vec<f64>, arc: f64, what: &str) {
+    let n = fan.len();
+    fan.sort_by(f64::total_cmp);
+    let step = arc / n as f64;
+    for (j, angle) in fan.iter().enumerate() {
+        let place = (j as f64 + 0.5) * step - arc / 2.;
+        assert!(
+            (angle - place).abs() < 1e-6,
+            "{what}, {n} over {arc}: leaflet {j} at {angle}, not {place}"
+        );
+    }
 }
 
 /// A fan palm no preset ships: the date palm's stem and crown under a
@@ -193,10 +208,11 @@ fn the_date_palm_reads_no_arc_without_a_spread() {
     assert_eq!(digest(&shipped), digest(&turned));
 }
 
-/// At a whole spread every leaflet leaves the rachis's end, and they fan
-/// evenly across the arc, centred on the rachis: the palmate hand of seven
-/// over half a turn, the fan palm's 28 over 300 degrees, an even count, a
-/// pair. An arched rachis gathers them at its own arched end.
+/// At a whole spread every leaflet leaves the rachis's end, and they share
+/// the arc evenly, centred on the rachis: the palmate hand of seven over
+/// half a turn, the fan palm's 28 over 300 degrees, an even count, a pair.
+/// An arched rachis gathers them at its own arched end, and a whole turn is
+/// filled once: no two leaflets on one line, a pair opposite each other.
 #[test]
 fn at_a_whole_spread_the_leaflets_fan_from_the_hastula() {
     for (n, arc, arch) in [
@@ -205,26 +221,27 @@ fn at_a_whole_spread_the_leaflets_fan_from_the_hastula() {
         (5, 160.0, 0.2),
         (6, 200.0, 0.0),
         (2, 90.0, 0.0),
+        (7, 360.0, 0.0),
+        (2, 360.0, 0.3),
     ] {
         let p = table(n, 1.0, arc, arch);
         let (lift, _) = foliage::frame(HEADING);
         let (hastula, run) = foliage::rachis(POINT, HEADING, lift, &p, 0.02, 1.0);
         let drawn = leaf(p, n);
-        let mut fan: Vec<f64> = drawn
+        let fan: Vec<f64> = drawn
             .iter()
             .map(|&(at, axis)| {
                 assert_eq!(at, hastula, "{n} leaflets: a base off the hastula");
                 off(axis, run, lift)
             })
             .collect();
-        fan.sort_by(f64::total_cmp);
-        let step = arc / (n - 1) as f64;
-        for (j, angle) in fan.iter().enumerate() {
-            let place = j as f64 * step - arc / 2.;
-            assert!(
-                (angle - place).abs() < 1e-9,
-                "{n} over {arc}: leaflet {j} at {angle}, not {place}"
-            );
+        fanned(fan, arc, "a free frond");
+        for (i, a) in drawn.iter().enumerate() {
+            for b in &drawn[..i] {
+                let apart = a.1.dot(b.1).clamp(-1., 1.).acos().to_degrees();
+                let least = (arc / n as f64).min(360. - arc * (n - 1) as f64 / n as f64);
+                assert!(apart > least - 1e-6, "{n} over {arc}: two {apart} apart");
+            }
         }
         // Each side's leaflets step inward from the base to the tip.
         for (k, pair) in drawn.windows(3).enumerate() {
@@ -275,7 +292,9 @@ fn the_leaf_walks_from_pinnate_to_palmate_without_a_pop() {
         let at = |i: usize| leaf(table(n, i as f64 / STEPS as f64, arc, arch), n);
         let step = 1. / STEPS as f64;
         let length = 2.0 * (1. + 2. * f64::abs(arch));
-        let turn = (arc / 2.).to_radians() + 2. * f64::abs(arch);
+        // The pitch closes about the lift as the fan opens about the
+        // surface, and the two differ on an arched rachis.
+        let turn = (arc / 2.).to_radians() + 50f64.to_radians() + 2. * f64::abs(arch);
         let (mut moved, mut turned) = (0f64, 0f64);
         let mut before = at(0);
         for i in 1..=STEPS {
@@ -483,23 +502,29 @@ fn area(e: &foliage::Element, from: usize) -> f64 {
         .sum()
 }
 
-/// The leaf a grown shoot carries, with seven leaflets a hand.
-fn hand(spread: f64) -> (foliage::Element, foliage::Element) {
-    let base = executor::element(Preset::EuropeanBeech.parameters().element).unwrap();
+/// The leaf a grown shoot carries, with seven leaflets a hand, on a
+/// petiole `connector` long (the beech's own where none is given).
+fn hand_on(spread: f64, connector: Option<f64>) -> (foliage::Element, foliage::Element) {
+    let mut element = Preset::EuropeanBeech.parameters().element;
+    element.connector_length = connector.unwrap_or(element.connector_length);
+    let base = executor::element(element).unwrap();
     let p = CanopyParams {
         rachis_length: 0.1,
         ..table(7, spread, 180.0, 0.0)
     };
-    (foliage::compound(base.clone(), &p), base)
+    (foliage::compound(base.clone(), &p, 7).unwrap(), base)
+}
+
+fn hand(spread: f64) -> (foliage::Element, foliage::Element) {
+    hand_on(spread, None)
 }
 
 /// A broadleaf bears the palmate hand by the same two rows: its shoots
 /// carry one element a spray, so the leaf itself is compound, one petiole
 /// and from its end the blade drawn once a leaflet by the law that stands
-/// a frond's. At a whole spread the seven fan evenly over half a turn,
-/// thirty degrees apart in the leaf's own plane; at none they are the
-/// pinnate tuft's two rows; and a table that groups none is the element
-/// it was.
+/// a frond's. At a whole spread the seven share half a turn evenly in the
+/// leaf's own plane; at none they are the pinnate tuft's two rows; and a
+/// table that groups none is the element it was.
 #[test]
 fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
     let (palmate, base) = hand(1.0);
@@ -535,7 +560,7 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
         };
         (0..7).map(|i| e.positions[copy(i)] - hastula).collect()
     };
-    let mut fan: Vec<f64> = tips(&palmate)
+    let fan: Vec<f64> = tips(&palmate)
         .iter()
         .map(|t| {
             assert!(
@@ -546,11 +571,49 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
             t.x.atan2(t.y).to_degrees()
         })
         .collect();
-    fan.sort_by(f64::total_cmp);
-    for (j, angle) in fan.iter().enumerate() {
-        let place = j as f64 * 30. - 90.;
-        assert!((angle - place).abs() < 0.5, "leaflet {j} at {angle}");
-    }
+    let spaced = |mut fan: Vec<f64>, what: &str| {
+        fan.sort_by(f64::total_cmp);
+        for (j, angle) in fan.iter().enumerate() {
+            let place = (j as f64 + 0.5) * 180. / 7. - 90.;
+            assert!(
+                (angle - place).abs() < 0.5,
+                "{what}: leaflet {j} at {angle}"
+            );
+        }
+    };
+    spaced(fan, "the beech's petiole");
+    // The leaf's frame is its own, not the world's: a petiole a tenth of a
+    // millimetre long, and a leaf with none, open the same hand.
+    let (short, stub) = hand_on(1.0, Some(1e-4));
+    let stub = stub.positions[blade + 9];
+    assert!(stub.y < FINEST, "the petiole is not short");
+    let turned = |e: &foliage::Element, from: Vec3| -> Vec<f64> {
+        let at = |i: usize| {
+            e.positions[if i == 0 {
+                tip
+            } else {
+                whole + (i - 1) * blade + tip
+            }]
+        };
+        let off = (0..7).map(|i| at(i) - from);
+        off.map(|t| t.x.atan2(t.y).to_degrees()).collect()
+    };
+    spaced(turned(&short, stub), "a short petiole");
+    let bare = foliage::Element {
+        anatomy: None,
+        ..base.clone()
+    };
+    let p = CanopyParams {
+        rachis_length: 0.1,
+        ..table(7, 1.0, 180.0, 0.0)
+    };
+    let card = foliage::compound(bare, &p, 7).unwrap();
+    assert_eq!(card.positions.len(), 7 * whole);
+    let ends = (0..7).map(|i| card.positions[i * whole + tip]);
+    spaced(
+        ends.map(|t| t.x.atan2(t.y).to_degrees()).collect(),
+        "a leaf with no petiole",
+    );
     // Seven blades' area on the one petiole.
     let (one, petiole) = (area(&base, 0), area(&base, a.indices.end));
     let seven = area(&palmate, 0);
@@ -565,7 +628,125 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
         leaflet_fan_spread: 1.0,
         ..CanopyParams::default()
     };
-    assert_eq!(foliage::compound(base.clone(), &lone), base);
+    assert_eq!(foliage::compound(base.clone(), &lone, 1).unwrap(), base);
+}
+
+/// A frond lying on the ground fans on it. One that met the ground
+/// straight down lies along its own lift, and one that met it on a slant
+/// lies level where it was headed; at a whole spread the segments of each
+/// share the arc in the ground's plane, no two on one line.
+#[test]
+fn a_resting_frond_fans_on_the_ground() {
+    let slant = Vec3::new(0.6, -0.8, 0.0);
+    for heading in [Vec3::new(0.0, -1.0, 0.0), slant] {
+        let p = table(7, 1.0, 180.0, 0.0);
+        let from = Vec3::new(0.0, 0.81, 0.0);
+        let (lift, _) = foliage::frame(heading);
+        let (hastula, run) = foliage::rachis(from, heading, lift, &p, 0.02, 1.0);
+        assert!(run.y == 0.0 && hastula.y <= 0.02, "the frond does not rest");
+        let fan = foliage::leaflets(from, heading, (p, Some(0.02)), 7, None)
+            .map(|l| {
+                assert!(l.axis.y.abs() < 1e-9, "a segment leaves the ground");
+                assert!((l.sky - Vec3::Y).length() < 1e-9, "a segment faces aside");
+                l.axis
+                    .dot(Vec3::Y.cross(run))
+                    .atan2(l.axis.dot(run))
+                    .to_degrees()
+            })
+            .collect();
+        fanned(fan, 180.0, "a resting frond");
+    }
+}
+
+/// A table off its rails is refused by its row's name before any leaflet
+/// is drawn of it, on a build that asks for the leaves alone: a count past
+/// the rail, a spread past one and an arc past a whole turn.
+#[test]
+fn a_shoots_leaf_off_its_rails_is_refused_by_name() {
+    let _turn = crate::one_tree::turn();
+    let stated = |count: f64, spread: f64, arc: f64| {
+        let mut f = Preset::EuropeanBeech.parameters();
+        (f.skeleton.seed, f.age) = (3, 6.0);
+        let c = &mut f.canopy;
+        (c.leaflet_count, c.rachis_length) = (count, 0.1);
+        (c.leaflet_fan_spread, c.leaflet_fan_arc) = (spread, arc);
+        let request = Request {
+            leaves: true,
+            ..Request::default()
+        };
+        pipeline::build(&f, request)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    };
+    assert_eq!(stated(7.0, 1.0, 180.0), Ok(()));
+    for (table, row) in [
+        ((257.0, 1.0, 180.0), "leaflet count"),
+        ((1e12, 1.0, 180.0), "leaflet count"),
+        ((7.0, 1.5, 180.0), "leaflet fan spread"),
+        ((7.0, 1.0, 400.0), "leaflet fan arc"),
+    ] {
+        let refused = stated(table.0, table.1, table.2).unwrap_err();
+        assert!(refused.contains(row), "{table:?} answered {refused}");
+    }
+}
+
+/// A compound leaf the machine cannot hold is refused by its store's name
+/// and the bytes it asked for, before a vertex of it is drawn.
+#[test]
+fn a_leaf_the_machine_cannot_hold_is_refused_with_its_bytes() {
+    let base = executor::element(Preset::EuropeanBeech.parameters().element).unwrap();
+    let p = CanopyParams {
+        rachis_length: 0.1,
+        ..table(7, 1.0, 180.0, 0.0)
+    };
+    let refused = foliage::compound(base, &p, 1 << 40).unwrap_err();
+    let said = refused.to_string();
+    assert!(
+        matches!(
+            refused,
+            telperion_core::Error::Memory {
+                store: "compound leaf",
+                ..
+            }
+        ),
+        "{said}"
+    );
+    assert!(said.contains("bytes"), "{said}");
+}
+
+/// The plan counts the leaflets the element draws, and no others: a crown
+/// that could stand rosettes shares one blade with them (`foliage::hand`),
+/// so its plan and its element are what they are with no leaflets stated.
+#[test]
+fn the_plan_groups_what_the_element_groups() {
+    let _turn = crate::one_tree::turn();
+    let planned = |count: f64, cap: f64| {
+        let mut f = Preset::EuropeanBeech.parameters();
+        (f.skeleton.seed, f.age) = (3, 8.0);
+        f.traits.form.rosette_leaf_cap = cap;
+        let c = &mut f.canopy;
+        (c.leaflet_count, c.rachis_length) = (count, 0.1);
+        (c.leaflet_fan_spread, c.leaflet_fan_arc) = (1.0, 180.0);
+        let request = Request {
+            leaves: true,
+            field: Some(FieldRequest {
+                n: 16,
+                limb_order: None,
+            }),
+            ..Request::default()
+        };
+        let o = pipeline::build(&f, request).unwrap().outputs;
+        let plan = o.plan.unwrap();
+        (plan.total, plan.blade, o.element.unwrap().positions.len())
+    };
+    assert_eq!(planned(7.0, 0.01), planned(1.0, 0.01), "a mixed crown");
+    let (hands, leaves) = (planned(7.0, 0.0), planned(1.0, 0.0));
+    // Where it stands none, both read the hand: the plan its reach, the
+    // element its blades.
+    assert!(
+        hands.1 != leaves.1 && hands.2 != leaves.2,
+        "{hands:?} {leaves:?}"
+    );
 }
 
 /// A grown broadleaf carries the hands: the beech's own crown under seven

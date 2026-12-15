@@ -8,7 +8,9 @@ use super::rng::{key_mix, unit_f64};
 use super::spray_lod::{build_conifer_levels, ShootNeedle};
 use super::traits::Traits;
 use crate::math::{Transcendental, Vec3};
+use crate::memory::reserve;
 use crate::pipeline::foliage::{Element, Level};
+use crate::Result;
 
 /// The optical area one composite twiglet or shootlet groups, in square metres
 /// at a scale of one (75 cm²). A grouping scale for the spray builder and the
@@ -102,7 +104,15 @@ pub(super) fn shootlet_spacing(traits: &Traits) -> f64 {
     traits.twig_reach_m * 0.25
 }
 
-fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, f64) {
+/// An empty store with room for `n`, or the machine's refusal by name: a
+/// spray is its leaf many times over, and a compound leaf is large.
+fn room<T>(n: usize) -> Result<Vec<T>> {
+    let mut store = Vec::new();
+    reserve(&mut store, n, "leaf spray")?;
+    Ok(store)
+}
+
+fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> Result<(Element, f64)> {
     // `base.levels[0]` is a 1-ring needle (8 tris) for hero/far LOD;
     // `base.levels[1]` keeps both t=0.2 and t=0.8 rings (16 tris) so close-up
     // needles stay parallel-sided 4-sided shafts with blunt tips (never diamond
@@ -139,14 +149,14 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
     let n_needles = ((100.0 + 44.0 * d_c) * fit).round() as usize;
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
-    let mut positions = Vec::with_capacity(n_base_v * n_needles);
-    let mut indices = Vec::with_capacity(fine_indices.len() * n_needles + base.indices.len());
-    let mut coarse = Vec::with_capacity(coarse_indices.len() * n_needles + base.indices.len());
-    let mut coords = Vec::with_capacity(if has_coords {
+    let mut positions = room(n_base_v * n_needles)?;
+    let mut indices = room(fine_indices.len() * n_needles + base.indices.len())?;
+    let mut coarse = room(coarse_indices.len() * n_needles + base.indices.len())?;
+    let mut coords = room(if has_coords {
         2 * n_base_v * n_needles
     } else {
         0
-    });
+    })?;
     let mut mid_needles = Vec::with_capacity(n_needles.div_ceil(3));
     let mut axis_length = 0.0_f64;
     let golden = 2.399963229728653_f64;
@@ -242,7 +252,7 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
         &mut coords,
         has_coords,
     );
-    (
+    Ok((
         Element {
             section_roundness: base.section_roundness,
             positions,
@@ -254,7 +264,7 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
             stalk: 0.0,
         },
         axis_length,
-    )
+    ))
 }
 
 /// Keep one side of the petiole, including both cap centres, at every
@@ -296,9 +306,9 @@ pub fn build_composite_spray(
     mut base: Element,
     target_area: f64,
     traits: &Traits,
-) -> (Element, f64) {
+) -> Result<(Element, f64)> {
     if base.positions.is_empty() || traits.cauline_frac <= 0.0 {
-        return (base, 0.);
+        return Ok((base, 0.));
     }
     let base_area = element_optical_area(&base);
     let ratio = target_area / base_area;
@@ -311,13 +321,13 @@ pub fn build_composite_spray(
     retain_petiole(&mut base);
     let k = ratio.round().clamp(1.0, 5.0) as usize;
     if k <= 1 {
-        return (base, 0.);
+        return Ok((base, 0.));
     }
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
-    let mut positions = Vec::with_capacity(n_base_v * k);
-    let mut indices = Vec::with_capacity(base.indices.len() * k);
-    let mut coords = Vec::with_capacity(if has_coords { 2 * n_base_v * k } else { 0 });
+    let mut positions = room(n_base_v * k)?;
+    let mut indices = room(base.indices.len() * k)?;
+    let mut coords = room(if has_coords { 2 * n_base_v * k } else { 0 })?;
     let planarity = traits
         .lateral_planarity
         .max(traits.twig_plagiotropy)
@@ -363,7 +373,7 @@ pub fn build_composite_spray(
     let mut level_indices = Vec::new();
     let mut levels = Vec::new();
     if !base.levels.is_empty() && !base.level_indices.is_empty() {
-        level_indices.reserve(base.level_indices.len() * k);
+        level_indices = room(base.level_indices.len() * k)?;
         levels.reserve(base.levels.len());
         for lvl in &base.levels {
             let (s, e) = (lvl.indices.start as usize, lvl.indices.end as usize);
@@ -390,7 +400,7 @@ pub fn build_composite_spray(
             deviation: 0.0,
         });
     }
-    (
+    Ok((
         Element {
             section_roundness: base.section_roundness,
             positions,
@@ -402,5 +412,5 @@ pub fn build_composite_spray(
             stalk: 0.0,
         },
         axis_length,
-    )
+    ))
 }

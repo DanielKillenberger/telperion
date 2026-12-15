@@ -43,7 +43,7 @@ pub use bloom_params::BloomParams;
 pub(crate) use canopy::rows as canopy_rows;
 pub use canopy::{CanopyParams, TwigPlacement};
 #[cfg(feature = "geometry")]
-pub(crate) use compound::compound;
+pub(crate) use compound::{compound, hand};
 pub use crown::{blade, establishment, waited, Crown};
 pub use element::{build_element, AnatomyGeometry, Element, ElementParams, FoliageUnit};
 /// A frond's leaflets before any draw, for the suite's gap check (fn-275 R2c).

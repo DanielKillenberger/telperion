@@ -7,7 +7,7 @@ use crate::{
     envelope::Envelope,
     math::Vec3,
     pipeline::{
-        foliage::{canopy, organs, CanopyParams, ElementParams, TwigPlacement},
+        foliage::{canopy, hand, CanopyParams, ElementParams, TwigPlacement},
         grow::{CarriedCrown, SHOOTLET_TARGET_AREA},
         surface::SurfaceParams,
     },
@@ -74,7 +74,10 @@ pub fn plan_carried(
 
     let system = clumping::systems(tree, limb_order.unwrap_or(p.clump_system_order));
     let sc = carried.scale;
-    let (unit_area, spray_reach) = plan_spray_metrics(element, organs::leaflets(&p));
+    let (unit_area, spray_reach) = plan_spray_metrics(
+        element,
+        hand(&p, carried.traits.rosette_leaf_cap).unwrap_or(1),
+    );
     let span_cap: usize = carried.bearers.iter().map(|b| b.spans.len()).sum();
     let mut descriptors = Vec::new();
     descriptors

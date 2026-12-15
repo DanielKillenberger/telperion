@@ -8,7 +8,7 @@
 //! (palmate-compound-and-fan-fronds): `leafletFanSpread` gathers the
 //! stations toward the rachis's last, the hastula (`gathered`), and turns
 //! each leaflet from its pitch toward its place in a fan of `leafletFanArc`
-//! (`splay`). At no spread both are the pinnate leaf's own numbers.
+//! (`place`). At no spread both are the pinnate leaf's own numbers.
 use super::{crown::Split, rosette::frame, CanopyParams};
 use crate::{
     math::{Transcendental, Vec3},
@@ -28,7 +28,7 @@ pub(crate) struct Leaflet {
     /// The rachis's direction where the leaflet leaves it.
     pub(super) run: Vec3,
     /// What its face is turned toward (`leaf_frame`).
-    pub(super) sky: Vec3,
+    pub(crate) sky: Vec3,
     /// The share of its size a basal leaflet borne as a spine is drawn at.
     pub(crate) share: Option<f64>,
 }
@@ -217,18 +217,14 @@ pub(super) fn shares(count: usize, p: &CanopyParams, split: Option<Split>) -> Ve
     shares
 }
 
-/// The radians leaflet `leaf` of `count` stands off its rachis: its
-/// `pitch`, turned by the fan's spread toward its place in the fan. The
-/// fan's places are even across its arc and centred on the rachis: the
-/// basal pair outermost, each next pair a step in, and the last leaflet of
-/// an odd count on the rachis's own line. A lone leaflet has no fan.
-fn splay(pitch: f64, leaf: usize, count: usize, p: &CanopyParams) -> f64 {
-    if count < 2 {
-        return pitch;
-    }
-    let rank = (leaf / 2) as f64 / (count - 1) as f64;
-    let place = p.leaflet_fan_arc.to_radians() * (0.5 - rank);
-    pitch * (1. - p.leaflet_fan_spread) + place * p.leaflet_fan_spread
+/// The radians leaflet `leaf` of `count` stands off its rachis in the fan:
+/// the arc is shared evenly among the leaflets and each stands at the
+/// middle of its own share, so a whole turn is filled once and no two
+/// leaflets share a line. The basal pair is outermost, each next pair a
+/// step in, and the last leaflet of an odd count on the rachis's own line.
+fn place(leaf: usize, count: usize, p: &CanopyParams) -> f64 {
+    let rank = ((leaf / 2) as f64 + 0.5) / count as f64;
+    p.leaflet_fan_arc.to_radians() * (0.5 - rank)
 }
 
 /// The `count` leaflets of the rachis that leaves `point` on `heading`,
@@ -243,9 +239,10 @@ fn splay(pitch: f64, leaf: usize, count: usize, p: &CanopyParams) -> f64 {
 /// end as `terminal_leaflet` blends its pitch back toward the rachis itself.
 /// A young frond's (`split`) are strips of one blade (`Split::segment`):
 /// each stands where its strip begins and runs toward the blade's tip.
-/// The fan's spread gathers the stations and turns the leaflets (`station`,
-/// `splay`), and turns each face from the sky toward the frond's own plane,
-/// so a fan is one blade's surface.
+/// The fan's spread gathers the stations (`station`), turns each leaflet
+/// from its pitch to its place in the fan (`place`), about the frond's own
+/// surface there, and turns its face from the sky toward that surface, so
+/// a fan is one blade's surface. A rachis lying on the ground fans on it.
 pub(crate) fn leaflets(
     point: Vec3,
     heading: Vec3,
@@ -257,10 +254,18 @@ pub(crate) fn leaflets(
     // leave it to either side, and the arch lifts it out of the line between.
     let (lift, _) = frame(heading);
     let pitch = p.leaflet_pitch.to_radians();
-    let sky = Vec3::Y * (1. - p.leaflet_fan_spread) + lift * p.leaflet_fan_spread;
+    let spread = p.leaflet_fan_spread;
     (0..count).map(move |leaf| {
         let (t, length) = station(leaf, count, &p, split);
-        let (at, run) = rachis(point, heading, lift, &p, girth.unwrap_or(0.), t);
+        let (at, run) = match girth {
+            Some(girth) => rachis(point, heading, lift, &p, girth, t),
+            // No rachis is drawn, so none rests on any ground: the leaflet
+            // leaves on the heading the free rachis has there.
+            None => (
+                point,
+                (heading + lift * (2. * p.rachis_arch * t)).normalized(),
+            ),
+        };
         let closing = if leaf + 1 == count {
             1. - p.terminal_leaflet
         } else {
@@ -272,11 +277,23 @@ pub(crate) fn leaflets(
         // had. No draw moves: the spine is the same instance, scaled.
         let borne = spine(leaf, &p);
         let pitch = borne.map_or(pitch, |(_, steeper)| steeper);
+        // The frond's surface where the leaflet leaves it: its lift, square
+        // to the rachis there, and the sky's side of a rachis that lies
+        // along its lift, which is one resting where it met the ground
+        // straight down.
+        let square = |v: Vec3| v - run * run.dot(v);
+        let surface = match square(lift) {
+            n if n.length_squared() > 1e-12 => n,
+            _ => square(Vec3::Y),
+        }
+        .normalized();
         Leaflet {
-            at: girth.map_or(point, |_| at),
-            axis: run.rotate(lift, hand * splay(pitch * closing, leaf, count, &p)),
+            at,
+            axis: run
+                .rotate(lift, hand * (pitch * closing * (1. - spread)))
+                .rotate(surface, hand * (place(leaf, count, &p) * spread)),
             run,
-            sky,
+            sky: Vec3::Y * (1. - spread) + surface * spread,
             share: match (borne, split) {
                 (_, None) => borne.map(|(share, _)| share),
                 (b, Some(_)) => Some(b.map_or(1.0, |(share, _)| share) * length),

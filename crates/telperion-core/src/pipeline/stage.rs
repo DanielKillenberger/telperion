@@ -27,23 +27,23 @@ pub(super) struct Prepared {
 /// Build the drawn leaf element for `tree`: composite spray when the tree carries
 /// a closed-loop cauline crown (and no apical rosette), of compound leaves where
 /// the canopy groups leaflets (`foliage::compound`), else the single element.
-pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> (Element, f64) {
+pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Result<(Element, f64)> {
     #[cfg(feature = "geometry")]
     if let Some(carried) = tree.carried.as_ref() {
+        use super::grow::{build_composite_spray, SHOOTLET_TARGET_AREA};
         // A mixed crown shares one blade with its rosettes. It still
         // needs the petiole at every resolution, but no grouping.
-        if input.canopy.rosette_fronds > 0. || carried.traits.rosette_leaf_cap > 0. {
-            return super::grow::build_composite_spray(raw, 0., &carried.traits);
-        }
+        let Some(count) = foliage::hand(&input.canopy, carried.traits.rosette_leaf_cap) else {
+            return build_composite_spray(raw, 0., &carried.traits);
+        };
         // A shoot's own leaf is compound where the canopy groups leaflets:
         // the blade drawn once a leaflet, by the law a frond's are.
-        let leaf = foliage::compound(raw, &input.canopy);
-        let target_area = super::grow::SHOOTLET_TARGET_AREA;
-        return super::grow::build_composite_spray(leaf, target_area, &carried.traits);
+        let leaf = foliage::compound(raw, &input.canopy, count)?;
+        return build_composite_spray(leaf, SHOOTLET_TARGET_AREA, &carried.traits);
     }
     #[cfg(not(feature = "geometry"))]
     let _ = (tree, input);
-    (raw, 0.)
+    Ok((raw, 0.))
 }
 
 /// The element and the leaf plan, each only where read, and the box where
@@ -111,7 +111,7 @@ pub(super) fn prepare(
     let mut axis_length = 0.;
     if request.leaves {
         if let Some(raw) = element.take() {
-            let (drawn, length) = leaf_element(tree, input, raw);
+            let (drawn, length) = leaf_element(tree, input, raw)?;
             element = Some(drawn);
             axis_length = length;
         }

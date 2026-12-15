@@ -4281,18 +4281,6 @@
     "path": "crates/telperion-core/src/pipeline/foliage/compound.rs",
     "site": "if count < 2 {",
     "classification": "algorithm",
-    "reason": "palmate-compound-and-fan-fronds R5: a canopy that groups fewer than two leaflets draws the simple leaf, its element unchanged; the row's dormant state, not a limit on how many leaflets a leaf may bear."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
-    "site": "if count < 2 {",
-    "classification": "algorithm",
-    "reason": "palmate-compound-and-fan-fronds R1: a lone leaflet has no fan to take a place in (its place divides by count - 1), so it keeps its pitch; a positive-denominator guard, not a limit."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/stage.rs",
-    "site": "if input . canopy . rosette_fronds > 0 . | | carried . traits . rosette_leaf_cap > 0 . {",
-    "classification": "algorithm",
-    "reason": "A crown that bears rosettes shares one blade with them and so groups no leaflets on its shoots (fn-384's condition, restated as an early return by palmate-compound-and-fan-fronds R5); a choice of element by presence, not a limit."
+    "reason": "palmate-compound-and-fan-fronds R5: a leaf of one leaflet is the simple leaf, its element unchanged; the row's dormant state, not a limit on how many leaflets a leaf may bear."
   }
 ]
