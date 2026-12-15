@@ -222,6 +222,12 @@ const HELD: &[&str] = &[
     "/traits/wood/rLsHHi",
     "/traits/wood/rLsHLo",
     "/traits/wood/sapwoodResp",
+    // multistem-and-caudex-trunk: every shipped preset stands on one stem
+    // with no swell, where all four rows are dormant.
+    "/traits/form/basalSpreadRad",
+    "/traits/form/basalStems",
+    "/traits/form/trunkSwell",
+    "/traits/form/trunkSwellAt",
 ];
 
 fn family(id: &str) -> Family {

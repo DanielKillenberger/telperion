@@ -4510,5 +4510,65 @@
     "site": "while len - along > 1e - 9 {",
     "classification": "numeric",
     "reason": "A shoot is laid until its length is, to a nanometre of rounding; every internode has positive length, so the loop ends, and it sets no cap on a shoot's internodes (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/blend.rs",
+    "site": "if total > 0 . 0 {",
+    "classification": "numeric",
+    "reason": "A coupled row's mix divides by the weight of the ends that draw it, and falls back to the plain shares when none does (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/basal.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A basal stem's share is the part of the stem count that reaches it, a fraction by definition; basalStems carries the row's own range (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/basal.rs",
+    "site": "if out < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "A collar seated on the axis has no bearing to lean along, so the stem stays upright; this bounds no growth (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The bell's rise is defined on the unit interval and is flat outside it (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The clear bole's end is interpolated inside the one segment where the leaf share crosses (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A node's place along the bole's chord ends at the crown base; this positions wood and bounds no growth (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The bole's end inside its last segment is a fraction of that segment (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
+    "site": "if total > 0 . 0 & & above > = BOLE_LEAF_SHARE {",
+    "classification": "algorithm",
+    "reason": "The clear bole ends where a fifth of the stem's leaf has parted from it, a measure of the grown tree that changes only where the swelling sits (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "A segment is drawn with at least its own nodes; a swollen bole's rings are whole multiples of them and bound no growth (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
+    "site": ". max ( ( BOLE_RINGS * inside / bole ) . ceil ( ) as u32 )",
+    "classification": "algorithm",
+    "reason": "Raises the nodes a bole's segment is drawn with to the rings its bell is sampled by; it adds detail and refuses none (multistem-and-caudex-trunk)."
   }
 ]

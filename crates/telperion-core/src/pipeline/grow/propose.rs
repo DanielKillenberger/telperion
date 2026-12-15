@@ -116,7 +116,15 @@ pub fn plan_proposals(
             SinkKind::Apex => CandPlan::Apex {
                 heading: s.heading_v3(),
                 side: s.side_v3(),
-                steer: steer_dir(s, segs[0].key, cand.grad_light, year, traits, mc),
+                steer: steer_dir(
+                    s,
+                    stem_up(segs, cand.seg_idx, traits),
+                    segs[0].key,
+                    cand.grad_light,
+                    year,
+                    traits,
+                    mc,
+                ),
             },
         }
     }));
@@ -129,10 +137,19 @@ fn steered(h: V3, sd: V3, steer: V3, l_new: f64) -> (V3, V3) {
     (h_new, parallel_transport(sd, h, h_new))
 }
 
+/// The direction a stem's apex on segment `i` grows up in: the vertical, or
+/// the lean a clump's stem left the collar on (`basal::upright`).
+fn stem_up(segs: &[Segment], i: usize, traits: &Traits) -> V3 {
+    let stem = (segs[i].order == 0).then(|| super::basal::upright(segs, i, traits));
+    stem.flatten().unwrap_or([0.0, 0.0, 1.0])
+}
+
 /// The turn one metre of new shoot steers an apex by: tropism, light seeking
-/// and wander, which the shoot's length only scales.
+/// and wander, which the shoot's length only scales. `up` is where a stem's
+/// apex grows up to.
 fn steer_dir(
     s: &Segment,
+    up: V3,
     root: u64,
     grad_light: V3,
     year: u32,
@@ -153,7 +170,7 @@ fn steer_dir(
 
     let (u_trop, tau) = if s.order == 0 {
         let crown_relax = (1.0 - (1.0 - lam_c) * s.pa).max(0.15);
-        ([0.0, 0.0, 1.0], traits.tropism_at(s.pa) * crown_relax)
+        (up, traits.tropism_at(s.pa) * crown_relax)
     } else {
         let tip = s.tip_v3();
         let r_h = tip[0].hypot_fixed(tip[1]);

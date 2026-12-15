@@ -98,6 +98,10 @@ impl GrowthTraits {
             apical_relax_height_m: f.apical_relax_height_m,
             sympodial_order_decay: f.sympodial_order_decay,
             crown_clear_strength: f.crown_clear_strength,
+            basal_stems: f.basal_stems,
+            basal_spread_rad: f.basal_spread_rad,
+            trunk_swell: f.trunk_swell,
+            trunk_swell_at: f.trunk_swell_at,
             roots: self.roots,
         }
     }
@@ -267,6 +271,10 @@ pub struct Traits {
     pub apical_relax_height_m: f64,
     pub sympodial_order_decay: f64,
     pub crown_clear_strength: f64,
+    pub basal_stems: f64,
+    pub basal_spread_rad: f64,
+    pub trunk_swell: f64,
+    pub trunk_swell_at: f64,
     pub roots: RootTraits,
 }
 

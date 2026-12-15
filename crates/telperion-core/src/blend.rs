@@ -44,6 +44,8 @@ pub fn centroid(points: &[(&Family, f64)]) -> Result<Family> {
         }
     }
     mean.traits.form.apical_relax_height_m = apical_relax_height_centroid(&shares);
+    mean.traits.form.basal_spread_rad = led(&shares, basal_spread);
+    mean.traits.form.trunk_swell_at = led(&shares, trunk_swell_at);
     Ok(mean)
 }
 
@@ -109,7 +111,43 @@ fn mixed(a: &Family, b: &Family, t: f64) -> Result<Family> {
     f.space = Space;
     f.supernatural = crate::supernatural::blend(a, b, t);
     f.traits.form.apical_relax_height_m = apical_relax_height(a, b, t);
+    let ends = [(a, 1.0 - t), (b, t)];
+    f.traits.form.basal_spread_rad = led(&ends, basal_spread);
+    f.traits.form.trunk_swell_at = led(&ends, trunk_swell_at);
     Ok(f)
+}
+
+/// A clump's spread and how far the row that wakes it is off one stem.
+fn basal_spread(f: &Family) -> (f64, f64) {
+    let form = &f.traits.form;
+    (form.basal_spread_rad, form.basal_stems - 1.0)
+}
+
+/// Where a bole's swelling peaks and how far the bole swells.
+fn trunk_swell_at(f: &Family) -> (f64, f64) {
+    let form = &f.traits.form;
+    (form.trunk_swell_at, form.trunk_swell)
+}
+
+/// A row that lies dormant until another wakes it, between `points` at
+/// their shares: each point's value counts by how far its waking row is on,
+/// so a dormant point's value, which draws nothing, pulls nothing. Where no
+/// point is awake the values mix by their shares alone, and stay dormant.
+/// `row` reads a point's value and how far it is awake.
+fn led(points: &[(&Family, f64)], row: impl Fn(&Family) -> (f64, f64)) -> f64 {
+    let mix = |weigh: &dyn Fn(f64, f64) -> f64| -> (f64, f64) {
+        points.iter().fold((0.0, 0.0), |(sum, total), &(p, share)| {
+            let (value, awake) = row(p);
+            let w = weigh(share, awake);
+            (sum + w * value, total + w)
+        })
+    };
+    let (sum, total) = mix(&|share, awake| share * awake);
+    if total > 0.0 {
+        return sum / total;
+    }
+    let (sum, total) = mix(&|share, _| share);
+    sum / total
 }
 
 fn apical_relax_height_hi() -> f64 {
@@ -289,6 +327,68 @@ mod tests {
         assert_eq!(half.writhe_amplitude, 0.05);
         assert_eq!(half.spiral_rate, 1.0);
         assert_eq!(supernatural(off, off, 0.5), SupernaturalParams::NONE);
+    }
+
+    /// A walk from one stem to a spread clump, or from a plain bole to a
+    /// swollen one, holds the awake end's spread and peak from its first
+    /// step, and a centroid reads the same whatever order its points come in.
+    #[test]
+    fn rows_a_dormant_end_cannot_draw_follow_the_end_that_is_awake() {
+        let make = |stems: f64, spread: f64, swell: f64, at: f64| {
+            let mut f = crate::presets::Preset::SilverBirch.parameters();
+            let form = &mut f.traits.form;
+            form.basal_stems = stems;
+            form.basal_spread_rad = spread;
+            form.trunk_swell = swell;
+            form.trunk_swell_at = at;
+            f
+        };
+        let plain = make(1.0, 0.0, 0.0, 0.45);
+        let clump = make(5.0, 0.28, 2.0, 0.30);
+        for t in [1e-9, 0.25, 0.5, 0.999] {
+            let f = families(&plain, &clump, t).unwrap().traits.form;
+            assert!(f64::abs(f.basal_stems - (1.0 + 4.0 * t)) < 1e-12);
+            assert!(f64::abs(f.trunk_swell - 2.0 * t) < 1e-12);
+            assert!(f64::abs(f.basal_spread_rad - 0.28) < 1e-12, "{t}");
+            assert!(f64::abs(f.trunk_swell_at - 0.30) < 1e-12, "{t}");
+        }
+        let ends = [(0.0, &plain), (1.0, &clump)];
+        for (t, end) in ends {
+            let f = families(&plain, &clump, t).unwrap();
+            assert_eq!(f.traits.form, end.traits.form);
+        }
+        // Two awake ends weigh by how far each is awake: 2 and 4 stems beside
+        // the first at spreads 0.1 and 0.4, and swells 1 and 3 at 0.2 and 0.6.
+        let (a, b) = (make(3.0, 0.1, 1.0, 0.2), make(5.0, 0.4, 3.0, 0.6));
+        let f = families(&a, &b, 0.5).unwrap().traits.form;
+        assert!(f64::abs(f.basal_spread_rad - 0.3) < 1e-12);
+        assert!(f64::abs(f.trunk_swell_at - 0.5) < 1e-12);
+        // Two dormant ends mix by their shares and stay dormant.
+        let (a, b) = (make(1.0, 0.2, 0.0, 0.2), make(1.0, 0.4, 0.0, 0.6));
+        let f = families(&a, &b, 0.25).unwrap().traits.form;
+        assert!(f64::abs(f.basal_spread_rad - 0.25) < 1e-12);
+        assert!(f64::abs(f.trunk_swell_at - 0.3) < 1e-12);
+        assert_eq!((f.basal_stems, f.trunk_swell), (1.0, 0.0));
+        let c = make(2.0, 0.6, 0.5, 0.8);
+        let perms = [
+            [&plain, &clump, &c],
+            [&plain, &c, &clump],
+            [&clump, &plain, &c],
+            [&clump, &c, &plain],
+            [&c, &plain, &clump],
+            [&c, &clump, &plain],
+        ];
+        for perm in perms {
+            let out = centroid(&[(perm[0], 1.0), (perm[1], 2.0), (perm[2], 1.0)]).unwrap();
+            assert!(out.validate().is_ok());
+            let weight = |p: &Family| if std::ptr::eq(p, perm[1]) { 2.0 } else { 1.0 };
+            let (wp, wc) = (weight(&clump), weight(&c));
+            let f = out.traits.form;
+            let spread = (wp * 4.0 * 0.28 + wc * 0.6) / (wp * 4.0 + wc);
+            let at = (wp * 2.0 * 0.30 + wc * 0.5 * 0.8) / (wp * 2.0 + wc * 0.5);
+            assert!(f64::abs(f.basal_spread_rad - spread) < 1e-12);
+            assert!(f64::abs(f.trunk_swell_at - at) < 1e-12);
+        }
     }
 
     #[test]

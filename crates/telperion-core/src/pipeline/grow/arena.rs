@@ -304,43 +304,69 @@ pub fn compute_arena_stocks(arena: &Arena, traits: &Traits) -> ArenaStocks {
     }
 }
 
-/// Identify geometric main stem: path from root collar (`seg 0`) to highest living tip.
+/// The main stems: for each stem leaving the root collar, the path from its
+/// collar segment to the highest living tip it carries. A tree on one stem
+/// has the one path it always had.
 pub fn mark_main_stem(segs: &[Segment]) -> Vec<bool> {
     try_mark_main_stem(segs).expect("native main stem allocation")
 }
 
-/// Fallible geometric main-stem identification returning `Error::Memory` on OOM.
+/// The highest living tip found so far above one collar segment.
+#[derive(Clone, Copy)]
+struct Apex {
+    tip: Option<usize>,
+    z: f64,
+    section: f64,
+}
+
+/// Fallible main-stem identification returning `Error::Memory` on OOM.
 pub fn try_mark_main_stem(segs: &[Segment]) -> crate::Result<Vec<bool>> {
+    let refused = |_| crate::Error::Memory {
+        store: "skeleton",
+        needed: (segs.len() as u64).saturating_mul(5),
+    };
     let mut is_main = Vec::new();
-    is_main
-        .try_reserve_exact(segs.len())
-        .map_err(|_| crate::Error::Memory {
-            store: "skeleton",
-            needed: segs.len() as u64,
-        })?;
+    is_main.try_reserve_exact(segs.len()).map_err(refused)?;
     is_main.resize(segs.len(), false);
-    let mut best_tip: Option<usize> = None;
-    let mut best_z = f64::NEG_INFINITY;
-    let mut best_t = -1.0f64;
+    // Which collar segment each segment stands on, as its rank among them.
+    let mut stem_of: Vec<u32> = Vec::new();
+    stem_of.try_reserve_exact(segs.len()).map_err(refused)?;
+    let mut stems: Vec<Apex> = Vec::new();
     for (i, s) in segs.iter().enumerate() {
+        let stem = if s.parent == u32::MAX {
+            stems.push(Apex {
+                tip: None,
+                z: f64::NEG_INFINITY,
+                section: -1.0,
+            });
+            stems.len() - 1
+        } else {
+            stem_of[s.parent as usize] as usize
+        };
+        stem_of.push(stem as u32);
         if !s.alive() {
             continue;
         }
+        let best = &mut stems[stem];
         let tz = f64::from(s.tip[2]);
-        if tz > best_z + 1e-6 || ((tz - best_z).abs() <= 1e-6 && s.section > best_t) {
-            best_z = tz;
-            best_t = s.section;
-            best_tip = Some(i);
+        if tz > best.z + 1e-6 || ((tz - best.z).abs() <= 1e-6 && s.section > best.section) {
+            *best = Apex {
+                tip: Some(i),
+                z: tz,
+                section: s.section,
+            };
         }
     }
-    let mut cur = best_tip;
-    while let Some(idx) = cur {
-        is_main[idx] = true;
-        cur = if segs[idx].parent == u32::MAX {
-            None
-        } else {
-            Some(segs[idx].parent as usize)
-        };
+    for stem in stems {
+        let mut cur = stem.tip;
+        while let Some(idx) = cur {
+            is_main[idx] = true;
+            cur = if segs[idx].parent == u32::MAX {
+                None
+            } else {
+                Some(segs[idx].parent as usize)
+            };
+        }
     }
     Ok(is_main)
 }

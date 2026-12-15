@@ -1,0 +1,9 @@
+# Friction: `multistem-and-caudex-trunk`
+
+## 2026-12-15 — node-level tests passed while the drawn bole was wrong
+
+Doing: final stills of the swollen bole. The node radii followed the bell and every test passed, but the still showed a fat shoulder and a crease at the crown's base. Cause: `surface/samples.rs::girths` eases every fall of radius over two radii, so the drawn girth lagged the bell by about a metre. Cost: about 45 minutes and three render rounds, including a wrong first guess (too few rings). Would have removed it: asserting on `mesh::build(..).curve` from the start, which the test now does; a one-line note in `docs/pipeline.md` that a node's radius is not the drawn girth.
+
+## 2026-12-15 — shell hook refuses heredocs that contain Rust
+
+Doing: scripted multi-file edits through `python3 - <<EOF`. The `dcg` hook reads `>` inside the heredoc's Rust text (`->`, `>=`, closures) as a shell redirect to a dynamic path and blocks the command. Cost: three blocked commands, about 6 minutes, each redone with the Edit tool. Local setup, reported only.

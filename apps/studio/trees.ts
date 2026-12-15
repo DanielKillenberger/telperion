@@ -108,6 +108,10 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     if (form.apicalRelaxHeightM === undefined) form.apicalRelaxHeightM = 0;
     if (form.sympodialOrderDecay === undefined) form.sympodialOrderDecay = 0;
     if (form.crownClearStrength === undefined) form.crownClearStrength = 0;
+    if (form.basalStems === undefined) form.basalStems = 1;
+    if (form.basalSpreadRad === undefined) form.basalSpreadRad = 0;
+    if (form.trunkSwell === undefined) form.trunkSwell = 0;
+    if (form.trunkSwellAt === undefined) form.trunkSwellAt = 0.45;
     if (light.lustre === undefined) light.lustre = 0;
     if (light.throat === undefined) light.throat = 0;
     await check(family, false, signal);

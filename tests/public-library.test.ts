@@ -180,6 +180,10 @@ it("opens and round-trips trees published before the limb, relaxation and light 
     "apicalRelaxHeightM",
     "sympodialOrderDecay",
     "crownClearStrength",
+    "basalStems",
+    "basalSpreadRad",
+    "trunkSwell",
+    "trunkSwellAt",
   ]) Reflect.deleteProperty(old.traits.form, path);
   vi.stubGlobal("fetch", async () => Response.json({ ...data, family_json: old }));
   const check = vi.fn(async value => { validateFamily(value); return { blob: new Blob(), buildMs: 0 }; });

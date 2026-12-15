@@ -107,19 +107,28 @@ impl GrowthSession {
             cohorts: init_list,
         };
 
-        let init_snap = AnnualSnapshot::zero_aging(1);
+        super::basal::seat_stems(&mut arena, &traits, &mc, a_f, v_f_0);
+
+        let n = arena.segs.len();
+        let leaf: Vec<f64> = (0..n).map(|i| arena.seg_leaf_area(i)).collect();
+        let fine: Vec<f64> = (0..n).map(|i| arena.seg_fine_vol(i)).collect();
+        let init_snap = AnnualSnapshot::zero_aging(n);
         let init_sol = solve_sections(
             &init_snap,
             &arena.segs,
-            &[arena.seg_leaf_area(0)],
-            &[arena.seg_fine_vol(0)],
+            &leaf,
+            &fine,
             &[],
             r_ls_0,
             mc.wind_drag_pa,
             &traits,
         );
-        arena.segs[0].section = init_sol.t_final[0];
-        arena.segs[0].sapwood = init_sol.s_final[0];
+        for (i, s) in arena.segs.iter_mut().enumerate() {
+            // A stem growing in starts on its share of a stem's first wood.
+            let share = f64::from(s.recruitment);
+            s.section = init_sol.t_final[i] * share;
+            s.sapwood = init_sol.s_final[i] * share;
+        }
 
         let stocks = compute_arena_stocks(&arena, &traits);
         let c_res = mc.seed_init_nsc;

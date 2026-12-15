@@ -100,8 +100,14 @@ fn foliage(g: &GrowthSession, lo: f64, hi: f64) -> (f64, f64) {
     (area, moment / area)
 }
 
+/// Every shipped preset's pinned age and digest, measured before the rows
+/// that left it dormant existed.
+pub(super) fn pinned() -> impl Iterator<Item = (Preset, u32, u64)> {
+    PINS.into_iter().chain(NEWER_PINS)
+}
+
 /// FNV-1a over every segment's place, wood, age and foliage.
-fn digest(g: &GrowthSession) -> u64 {
+pub(super) fn digest(g: &GrowthSession) -> u64 {
     let a = g.arena();
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     let mut eat = |bits: u64| {

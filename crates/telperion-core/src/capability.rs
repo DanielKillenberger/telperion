@@ -26,7 +26,8 @@ pub struct Capability {
 /// table; then what the shipped beech and birch require and draw, and last the
 /// pinnate grouping and the frond crown fn-109 gave the canopy, the two
 /// trunk organs fn-110 gave it, the dead fronds fn-120 hangs below it, and
-/// the lattice fn-144 packs the retained bases into.
+/// the lattice fn-144 packs the retained bases into, and the clump of stems and
+/// the swollen bole multistem-and-caudex-trunk gave the trunk.
 pub const EXPRESSED: &[Capability] = &[
     Capability {
         name: "woody-axes",
@@ -87,6 +88,14 @@ pub const EXPRESSED: &[Capability] = &[
     Capability {
         name: "leaf-base-lattice",
         meaning: "retained leaf bases packed edge to edge on the crown's spiral, a diamond lattice of flat-faced boots",
+    },
+    Capability {
+        name: "multistem-clump",
+        meaning: "several stems leaving one root collar, sharing its light and carbon as one tree",
+    },
+    Capability {
+        name: "caudex-swell",
+        meaning: "a clear bole swollen past its pipe-model girth, the bottle or barrel trunk of a pachycaul",
     },
 ];
 

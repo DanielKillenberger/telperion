@@ -385,9 +385,18 @@ fn sag_into(
         // - Lateral limbs (`order > 0`): gentle shade-driven epinastic opening.
         if let Some(creep) = &annual {
             if s.order == 0 {
-                let h_xy = fast_hypot(h_turned[0], h_turned[1]);
+                // A clump's stem straightens to the lean it left the collar
+                // on; every other stem to the vertical.
+                let (up, h_xy, h_up) = match super::basal::upright(segs, i, traits) {
+                    Some(up) => (up, norm(cross(h_turned, up)), dot(h_turned, up)),
+                    None => (
+                        [0.0, 0.0, 1.0],
+                        fast_hypot(h_turned[0], h_turned[1]),
+                        h_turned[2],
+                    ),
+                };
                 if h_xy > 1e-5 {
-                    let lean = h_xy.atan2_fixed(h_turned[2]);
+                    let lean = h_xy.atan2_fixed(h_up);
                     let response = 1.0
                         - traits.branch_activity()
                             * (1.0 - traits.whorl_strength)
@@ -398,7 +407,7 @@ fn sag_into(
                     let raw_up = lean * 0.16 * active * response;
                     let delta_up = raw_up / (1.0 + raw_up / 0.06);
                     if delta_up > 1e-12 {
-                        let up_ax = unit_or(cross(h_turned, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);
+                        let up_ax = unit_or(cross(h_turned, up), [1.0, 0.0, 0.0]);
                         let up_rot = rot_axis_angle_fast(up_ax, delta_up);
                         d_rot = if has_rot {
                             mat_mul(&up_rot, &d_rot)

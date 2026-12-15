@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 pub(crate) mod arena;
+mod basal;
 mod competition;
 pub use competition::{CrownSummary, ExternalCanopy};
 pub(crate) mod convert;
@@ -24,6 +25,7 @@ mod solver;
 pub(crate) mod spray;
 #[cfg(feature = "geometry")]
 mod spray_lod;
+mod swell;
 mod trait_curves;
 mod traits;
 mod traits_form;
@@ -64,6 +66,8 @@ mod twig_shape_tests;
 
 #[cfg(test)]
 mod crown_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod multistem_caudex_tests;
 #[cfg(test)]
 mod side_light_tests;
 #[cfg(all(test, feature = "geometry"))]

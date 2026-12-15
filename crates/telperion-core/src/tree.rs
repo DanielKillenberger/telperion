@@ -153,6 +153,13 @@ pub struct Tree {
     /// chord. Never stored, as `sections`.
     #[cfg_attr(feature = "json", serde(skip))]
     pub grown: Vec<f64>,
+    /// Each swollen node of a bole and its swelling, a multiple of the wood
+    /// it grew (`/traits/form/trunkSwell`), in node order: the drawn girth's
+    /// easing is laid on the grown wood under it, so the bell's own fall is
+    /// not eased again as a fork's is. Empty on every tree that swells
+    /// none, and never stored, as `sections` is.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub swollen: Vec<(u32, f64)>,
     /// The nodes that may flower, in node order (fn-216). Empty on every
     /// tree whose ages bear none, and never stored, as `sections` is.
     #[cfg_attr(feature = "json", serde(skip))]
@@ -312,6 +319,11 @@ impl Tree {
             return self.sample_sky_visibility(self.nodes[i].position);
         }
         1.0
+    }
+    /// Node `i`'s swelling (`swollen`): one wherever no bole swells.
+    pub fn swelling(&self, i: usize) -> f64 {
+        let found = self.swollen.binary_search_by_key(&(i as u32), |s| s.0);
+        found.map_or(1.0, |at| self.swollen[at].1)
     }
     /// Node `i`'s grown wood (`grown`), or its chord from its parent where
     /// no engine grew it.

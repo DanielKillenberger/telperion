@@ -230,6 +230,36 @@ crate::catalogue::rows! {
             wire: 465, check: value(Site::Traits, 42, "crownClearStrength"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Stems leaving the root collar. One is a single trunk; each whole
+        /// stem above it is a full competitor in the same light and carbon,
+        /// and the fraction is one more stem growing in from nothing.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_basal_stems"))]
+        pub basal_stems: f64 = "basalStems" "stems" Bounds::closed(1.0, 12.0) => [Grow] {
+            wire: 466, check: value(Site::Traits, 43, "basalStems"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Outward lean of each stem beside the first where it leaves the
+        /// collar, and its seat on the collar ring; dormant on one stem.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub basal_spread_rad: f64 = "basalSpreadRad" "rad" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 467, check: value(Site::Traits, 44, "basalSpreadRad"), growth: Growth::Same,
+            blend: Blend::Coupled, dial: TRAIT,
+        },
+        /// Pachycaul swelling of each stem's clear bole: the bole's radius
+        /// grows by this multiple at trunkSwellAt and eases back to its own
+        /// at the collar and at the crown's base; dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub trunk_swell: f64 = "trunkSwell" "multiple" Bounds::closed(0.0, 3.0) => [Grow] {
+            wire: 468, check: value(Site::Traits, 45, "trunkSwell"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Where along the clear bole trunkSwell peaks; dormant while
+        /// trunkSwell is zero.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_trunk_swell_at"))]
+        pub trunk_swell_at: f64 = "trunkSwellAt" "share of bole" Bounds::closed(0.1, 0.85) => [Grow] {
+            wire: 469, check: value(Site::Traits, 46, "trunkSwellAt"), growth: Growth::Same,
+            blend: Blend::Coupled, dial: TRAIT,
+        },
     }
 }
 
@@ -280,6 +310,10 @@ impl Default for FormTraits {
             apical_relax_height_m: 0.0,
             sympodial_order_decay: 0.0,
             crown_clear_strength: 0.0,
+            basal_stems: crate::ranges::default_basal_stems(),
+            basal_spread_rad: 0.0,
+            trunk_swell: 0.0,
+            trunk_swell_at: crate::ranges::default_trunk_swell_at(),
         }
     }
 }

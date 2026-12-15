@@ -8,6 +8,7 @@ use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 use super::rng::V3;
 use super::sag::SaggedPose;
+use super::swell::Boles;
 use super::traits::{ModelConstants, Traits};
 use super::twigs::{append_carried_twigs, SegSpan};
 use super::{ExternalCanopy, Occluder};
@@ -414,15 +415,16 @@ fn convert_parts(
     keys.try_reserve(cap).map_err(refused)?;
     lengths.try_reserve(cap).map_err(refused)?;
 
-    let root_r = segs
-        .first()
-        .filter(|s| s.alive())
-        .map(|s| {
-            (s.section / std::f64::consts::PI)
-                .sqrt()
-                .max(traits.primary_radius_m.min(0.005))
-        })
-        .unwrap_or(0.01);
+    // The root carries every stem's pipe together: one stem's own on a tree
+    // of one stem, the sum of a clump's.
+    let collars = || segs.iter().filter(|s| s.parent == u32::MAX && s.alive());
+    let root_r = if collars().next().is_some() {
+        (collars().map(|s| s.section).sum::<f64>() / std::f64::consts::PI)
+            .sqrt()
+            .max(traits.primary_radius_m.min(0.005))
+    } else {
+        0.01
+    };
     let mut root = Node::root();
     root.position = segs
         .first()
@@ -475,6 +477,17 @@ fn convert_parts(
             c = next_sibling[ci];
         }
     }
+
+    // A swollen bole is drawn with the rings its bell needs.
+    let mut bole_rings = Vec::new();
+    let boles = if traits.trunk_swell > 0.0 {
+        let boles = Boles::measure(arena, &is_main, (&first_child, &next_sibling))?;
+        bole_rings = try_vec(n, 0u32, "skeleton")?;
+        boles.rings(&mut bole_rings);
+        Some(boles)
+    } else {
+        None
+    };
 
     let mut seg_first_node = try_vec(n, u32::MAX, "skeleton")?;
     let mut seg_tip_node = try_vec(n, u32::MAX, "skeleton")?;
@@ -628,7 +641,18 @@ fn convert_parts(
         };
         let h_y = to_yup(pose.headings[i]);
         let s_y = to_yup(pose.sides[i]);
-        let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
+        // A bole's rings are whole multiples of the segment's own nodes, so
+        // those stay where they were.
+        let own = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
+        let rings = bole_rings.get(i).map_or(0, |&r| r as usize);
+        let per_own = rings.div_ceil(own).max(1);
+        let steps = own * per_own;
+        // A node the segment always had keeps its key; a ring between two
+        // takes one past them.
+        let key_of = |st: usize| match st % per_own {
+            0 => st / per_own,
+            _ => own + st,
+        };
         let run_branch = if is_lateral || par_node == 0 {
             nodes.len() as u32
         } else {
@@ -661,7 +685,7 @@ fn convert_parts(
             let first_of_lateral = is_lateral && st == 1;
             let idx = nodes.len() as u32;
             let mut node = Node::root();
-            node.identity = NodeIdentity::lineage(s.key.wrapping_add(st as u64));
+            node.identity = NodeIdentity::lineage(s.key.wrapping_add(key_of(st) as u64));
             node.shoot = ShootState {
                 bud_fate: if first_of_lateral {
                     BudFate::Lateral
@@ -704,7 +728,7 @@ fn convert_parts(
                 s_y.y as f32,
                 s_y.z as f32,
             ]);
-            keys.push((s.key as u32).wrapping_add(st as u32));
+            keys.push((s.key as u32).wrapping_add(key_of(st) as u32));
             lengths.push((s.length * elong / (steps as f64)).max(0.002));
             par_node = idx;
         }
@@ -722,6 +746,10 @@ fn convert_parts(
         });
     }
 
+    let swollen = boles.map_or_else(Vec::new, |boles| {
+        boles.swell(&mut nodes, (&seg_first_node, &seg_tip_node), traits)
+    });
+
     let crossover = nodes.len();
     let mut tree = Tree {
         nodes,
@@ -729,6 +757,7 @@ fn convert_parts(
         frames,
         keys,
         grown: lengths,
+        swollen,
         severed,
         year: Some(Year {
             age: f64::from(age),

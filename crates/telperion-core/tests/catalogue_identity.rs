@@ -80,7 +80,8 @@ fn every_preset_is_the_family_it_was() {
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        14_398_640_935_954_989_165,
+        // multistem-and-caudex-trunk appends /traits/form/{basalStems,basalSpreadRad,trunkSwell,trunkSwellAt} at wires 466-469.
+        5_207_462_752_948_705_423,
         "{}",
         digest(&text)
     );
@@ -159,7 +160,8 @@ fn every_walk_is_the_walk_it_was() {
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        11_133_353_493_331_654_458,
+        // multistem-and-caudex-trunk appends /traits/form/{basalStems,basalSpreadRad,trunkSwell,trunkSwellAt} at wires 466-469.
+        3_820_947_671_980_605_135,
         "{}",
         digest(&text)
     );
@@ -206,7 +208,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        3_033_021_681_584_731_365,
+        // multistem-and-caudex-trunk appends /traits/form/{basalStems,basalSpreadRad,trunkSwell,trunkSwellAt} at wires 466-469.
+        10_189_096_628_424_312_795,
         "{}",
         digest(&text)
     );
@@ -280,7 +283,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
-        3_865_432_819_786_097_970,
+        // multistem-and-caudex-trunk appends /traits/form/{basalStems,basalSpreadRad,trunkSwell,trunkSwellAt} at wires 466-469.
+        5_922_722_216_145_577_698,
         "{}",
         digest(&text)
     );
