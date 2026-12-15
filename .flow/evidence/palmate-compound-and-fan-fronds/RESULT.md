@@ -35,7 +35,7 @@ The same wood polyline carries every spread on the stills below: 2,704 curve poi
 
 ## Stills (RTX 3080, 1024×1024, 4 samples a pixel)
 
-**Build `6457bded0a1819cd4a842ad793509f604c6dfea0`**, the last commit that changes production code, reviewed SHIP at 14:55:11 CET on 15 Dec 2026. `target/ci/examples/headless` was built from that commit with a clean tree at 14:54:51 CET, and all 25 stills, the 4 strips and the 7 sheets below were rendered from that binary between 14:55:37 and 14:57:11 CET the same day, after the earlier renders were moved aside. Every commit after it touches `.flow/` only. The fan palm's 13 stills are byte-identical to the round-2 render (`b3fab4407`); the chestnut's 12 changed and each was viewed.
+**Build `24ff05977653ed7f3b639aff90e888f678cd9075`**, the merge of master `3df1a9bd9` (scale-conifer-sprays, #244) into this branch and the last commit that changes production code. `target/ci/examples/headless` was built from it with a clean tree at 15:10:32 CET on 15 Dec 2026, and all 25 stills, the 4 strips and the 7 sheets below were rendered from that binary between 15:10:38 and 15:12:12 CET the same day, after the earlier renders were moved aside. Every commit after it touches `.flow/` only. All 25 stills are byte-identical to the render of `6457bded0` (this spec's last own code commit, reviewed SHIP at 14:55:11 CET; built 14:54:51, rendered 14:55:37 to 14:57:11 CET): the merge changes no pixel of them. Against the round-2 render (`b3fab4407`) the fan palm's 13 stills are byte-identical and the chestnut's 12 changed; each of those was viewed.
 
 `stills/all.sh <out-dir>` regenerates everything from the checkout it sits in: `stills/gen.py` writes one overlay per step from the two templates into `<out-dir>`, `stills/render.sh` runs `headless --preset <id> --seed <n> --family <overlay>.json --size 1024x1024` under `flock /tmp/telperion-gpu.lock`, and `stills/components.py` counts the leaf stills' foreground components. The templates are the in-memory specimens; no preset file was edited. Full-size PNGs are in `/tmp/telperion-gallery/palmate-compound-and-fan-fronds/` on the build machine (the vetoed round-1 stills are kept apart in `round1-stale/`, round 2's in `round2-stale/`).
 
@@ -62,7 +62,7 @@ What the visual QA round's veto named, and what answers it:
 
 No leaflet floats: `python3 -I stills/components.py` on the five isolated leaf stills, 8-connected, foreground more than 30 of 765 from the background colour.
 
-| Still | Components at `17bccd85d` | Components at `6457bded0` | Foreground pixels |
+| Still | Components at `17bccd85d` | Components at `6457bded0` and `24ff05977` | Foreground pixels |
 |---|---|---|---|
 | `chestnut-000-leaf.png` | 8 | 1 | 151,864 |
 | `chestnut-025-leaf.png` | 10 | 1 | 154,627 |
@@ -78,7 +78,7 @@ What the stills show that is not finished: the fan palm's petioles taper to a po
 
 | Check | Result |
 |---|---|
-| `palmate_frond_tests` (20) and the neighbouring core lib suites (catalogue, pins, rachis, rosette, establish, organs, field_fronds, skirt, frond, sweep, spray, foliage, capability, stage) | pass |
+| `palmate_frond_tests` (21) and the neighbouring core lib suites (catalogue, pins, rachis, rosette, establish, organs, field_fronds, skirt, frond, sweep, spray, foliage, capability, stage) | pass |
 | `catalogue_identity` (8), `parameter_reference` (2), `preset_values` (5), `capability` (10) | pass |
 | `generation_limit_guard` | pass, after `docs/generation-limits-inventory.json` declared two sites in `compound`: `count < 2` (a leaf of one leaflet is the simple leaf) and the 40 halvings that find a stalk's reach (a root's precision) |
 | `telperion-render --lib compile_size` | pass |
@@ -87,7 +87,7 @@ What the stills show that is not finished: the fan palm's petioles taper to a po
 | `npx vitest run` | 54 files, 557 tests passed (after `npm run render:build`; without the built render module five files cannot import it) |
 | `cargo fmt --all --check` | clean |
 
-Rerun on `6457bded0`: `palmate_frond_tests` 20 of 20 and `foliage::compound`'s unit test, the core lib subset (spray, plan, foliage, catalogue, palmate, geometry_benchmark, stage, compound) 153 of 153, `catalogue_identity` 8, `parameter_reference` 2, `preset_values` 5, both guards, the core without geometry 175, `cargo fmt --all --check`. Vitest 557 of 557 ran on `e0193e65c`; no TypeScript changed after it. The full gate was not rerun on this head: it stops on master's five GPU failures below.
+Rerun on the merged `24ff05977`: `palmate_frond_tests` 21 of 21 (one new, holding this spec's rows with #244's) and `foliage::compound`'s unit test, the core lib subset (spray, plan, foliage, catalogue, palmate, geometry_benchmark, stage, compound, scale, rachis, rosette, frond, sweep, capability) 224 of 224, `catalogue_identity` 8, `parameter_reference` 2, `preset_values` 5, both guards, the core without geometry 175, `npm run build` and the artifact budgets, `npm run typecheck`, Vitest 557 of 557, `cargo fmt --all --check`. The full gate was not rerun on this head: it stops on master's five GPU failures below.
 
 ## Gate
 
