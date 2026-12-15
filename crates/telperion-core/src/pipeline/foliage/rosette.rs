@@ -346,6 +346,10 @@ pub(super) fn clothe(
         let mut rng = stream(seed, stem, &frond);
         let (at, heading, radial) = (frond.at, frond.heading, frond.radial);
         reserve(out, count, apex)?;
+        let table = CanopyParams {
+            spray_flatten: 0.0,
+            ..table
+        };
         fan(
             at,
             heading,

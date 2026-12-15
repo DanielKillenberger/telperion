@@ -37,12 +37,32 @@ pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> (Ele
             } else {
                 super::grow::SHOOTLET_TARGET_AREA
             };
+        // Cards declare `scaleAppress` dormant; keep it zero through composite
+        // assembly too. For non-cards with nonzero `scaleAppress`, derive the
+        // grouping ratio from the zero-appression element so fixed-seed walks
+        // keep stable shootlet grouping and needle identities across 0 -> 1.
+        let scale_appress = if input.element.card {
+            0.0
+        } else {
+            input.element.scale_appress
+        };
+        let grouping_area = if scale_appress > 0.0 {
+            foliage::build_element(foliage::ElementParams {
+                scale_appress: 0.0,
+                ..input.element
+            })
+            .ok()
+            .map(|e| super::grow::spray::element_optical_area(&e))
+        } else {
+            None
+        };
         return super::grow::build_composite_spray(
             raw,
             target_area,
             &carried.traits,
-            input.element.scale_appress,
+            scale_appress,
             input.canopy.spray_flatten,
+            grouping_area,
         );
     }
     #[cfg(not(feature = "geometry"))]

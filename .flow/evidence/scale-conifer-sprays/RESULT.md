@@ -13,15 +13,15 @@ All full-resolution `1024×1024` PNG stills are archived in `/tmp/telperion-gall
 
 1. **5-Step Continuous Morph Strip (`0.00 -> 0.25 -> 0.50 -> 0.75 -> 1.00`, `NorwaySpruce`, seed `42`):**
    - `0.00`: 3D radial 4-sided needle bottlebrush (`5,789` instances, bit-identical baseline).
-   - `0.50`: broad-based, forward-appressed Giant Sequoia / Araucaria keeled awl branchlet (`5,814` instances).
-   - `1.00`: planar, tightly shingled, zero-gap imbricate flat scale-spray fan (`5,996` instances).
+   - `0.50`: broad-based, forward-appressed Giant Sequoia / Araucaria keeled awl branchlet (`5,811` instances).
+   - `1.00`: planar, tightly shingled, zero-gap imbricate flat scale-spray fan (`6,171` instances).
    - ![Continuous morph strip 0.00 to 1.00](morph-strip.jpg)
 
 2. **Synthetic Western Red Cedar (`Thuja plicata`, `scaleAppress = 0.85, sprayFlatten = 0.95`) vs `0.0` Baseline (same seed `42`, Age `38`):**
-   - Rendered with `30,006` foliage instances (`59.3M` triangles) vs `29,870` baseline (`58.0M` triangles).
+   - Rendered with `29,679` foliage instances (`57.7M` triangles) vs `29,870` baseline (`58.0M` triangles).
    - Baseline shows narrow radial cylindrical shootlets with airy gaps; Cedar fills into unmistakably flat, lush, overlapping plagiotropic frond fans clothing the entire crown from base to leader tip.
    - ![Western Red Cedar vs 0.0 baseline](cedar-vs-baseline.jpg)
 
 3. **Synthetic Italian Cypress (`Cupressus sempervirens`, `scaleAppress = 1.0, sprayFlatten = 0.75`, Age `42`, seed `42`):**
-   - Rendered with `20,617` foliage instances (`29.8M` triangles) in a narrow fastigiate Tuscan columnar flame silhouette clothed in dense ascending imbricate cypress scale plumes.
+   - Rendered with `20,606` foliage instances (`29.8M` triangles) in a narrow fastigiate Tuscan columnar flame silhouette clothed in dense ascending imbricate cypress scale plumes.
    - ![Italian Cypress columnar flame sheet](cypress-sheet.jpg)

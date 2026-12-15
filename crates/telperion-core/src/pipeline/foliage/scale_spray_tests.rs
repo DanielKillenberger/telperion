@@ -484,3 +484,277 @@ fn fixed_seed_continuous_walk_zero_to_one_has_zero_pops() {
         assert!((out.canopy.spray_flatten - 0.4).abs() < 1e-12);
     }
 }
+
+#[test]
+fn spray_flatten_conserves_optical_area_and_mid_lod_at_nonzero_scale_appress() {
+    for scale_appress in [0.0, 0.5, 1.0] {
+        let mut f0 = Preset::NorwaySpruce.parameters();
+        f0.age = 12.0;
+        f0.skeleton.seed = 42;
+        f0.element.scale_appress = scale_appress;
+        f0.canopy.spray_flatten = 0.0;
+        let e0 = pipeline::build(&f0, Request::drawn())
+            .unwrap()
+            .outputs
+            .element
+            .unwrap();
+        let area0 = element_optical_area(&e0);
+
+        for sf in [0.5, 1.0] {
+            let mut f1 = f0.clone();
+            f1.canopy.spray_flatten = sf;
+            let e1 = pipeline::build(&f1, Request::drawn())
+                .unwrap()
+                .outputs
+                .element
+                .unwrap();
+            assert_eq!(e1.validate(), Ok(()));
+            let area1 = element_optical_area(&e1);
+            let rel = (area1 - area0).abs() / area0;
+            assert!(
+                rel < 1e-6,
+                "scale_appress={scale_appress} sf={sf}: optical area drifted {area0:.8} -> {area1:.8} (rel={rel:.2e})"
+            );
+            // Mid LOD (level 1 when 4 levels exist) must keep radial area parity.
+            if e1.levels.len() >= 4 {
+                let slice_area = |lvl_idx: usize| -> f64 {
+                    let lvl = &e1.levels[lvl_idx];
+                    let ix =
+                        &e1.level_indices[lvl.indices.start as usize..lvl.indices.end as usize];
+                    let mut sum = 0.0;
+                    for tri in ix.chunks_exact(3) {
+                        let [p0, p1, p2] =
+                            [tri[0], tri[1], tri[2]].map(|i| e1.positions[i as usize]);
+                        sum += 0.5 * (p1 - p0).cross(p2 - p0).length();
+                    }
+                    sum
+                };
+                let fine_a = slice_area(e1.levels.len() - 1);
+                let mid_a = slice_area(1);
+                let ratio = mid_a / fine_a;
+                assert!(
+                    (0.75..=1.25).contains(&ratio),
+                    "scale_appress={scale_appress} sf={sf}: mid/fine LOD area ratio {ratio:.3} out of bounds"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn scale_appress_walk_keeps_stable_grouping_across_scots_pine_and_threshold_blade() {
+    // 1. Scots Pine walk: needle count and per-vertex trajectories must stay
+    // invariant and smooth (no discrete count jump or RNG reseed).
+    let mut pine = Preset::ScotsPine.parameters();
+    pine.age = 14.0;
+    pine.skeleton.seed = 42;
+    let base_elem = pipeline::build(&pine, Request::drawn())
+        .unwrap()
+        .outputs
+        .element
+        .unwrap();
+    let expected_indices = base_elem.indices.len();
+    let mut prev_pos = base_elem.positions;
+    for step in 1..=10 {
+        let s = step as f64 / 10.0;
+        let mut f = pine.clone();
+        f.element.scale_appress = s;
+        let elem = pipeline::build(&f, Request::drawn())
+            .unwrap()
+            .outputs
+            .element
+            .unwrap();
+        assert_eq!(
+            elem.indices.len(),
+            expected_indices,
+            "ScotsPine step {step} ({s}): needle grouping/count jumped"
+        );
+        // Check per-vertex step continuity across the fine shootlet vertices.
+        let n_check = prev_pos.len().min(elem.positions.len());
+        let max_move = (0..n_check)
+            .map(|i| elem.positions[i].distance(prev_pos[i]))
+            .fold(0.0_f64, f64::max);
+        assert!(
+            max_move < 0.015,
+            "ScotsPine step {step} ({s}): abrupt per-vertex jump {max_move:.5} m"
+        );
+        prev_pos = elem.positions;
+    }
+
+    // 2. Threshold-crossing flat blade (0.1 x 0.001 m) around s = 0.820349:
+    // must keep stable conifer grouping without switching to 5 broadleaf blades.
+    let mut blade_f = Preset::NorwaySpruce.parameters();
+    blade_f.age = 10.0;
+    blade_f.skeleton.seed = 7;
+    blade_f.element = ElementParams {
+        length: 0.1,
+        width: 0.001,
+        connector_length: 0.001,
+        widest_at: 0.5,
+        base_fullness: 0.85,
+        tip_sharpness: 1.0,
+        cup: 0.0,
+        curl: 0.0,
+        section_roundness: 0.0,
+        axial_segments: 2,
+        cross_segments: 2,
+        ..ElementParams::default()
+    };
+    let mut ref_indices = None;
+    for s in [0.0, 0.81, 0.82, 0.821, 0.83, 1.0] {
+        let mut f = blade_f.clone();
+        f.element.scale_appress = s;
+        let elem = pipeline::build(&f, Request::drawn())
+            .unwrap()
+            .outputs
+            .element
+            .unwrap();
+        assert_eq!(elem.validate(), Ok(()));
+        if let Some(expected) = ref_indices {
+            assert_eq!(
+                elem.indices.len(),
+                expected,
+                "threshold blade switched topology at scale_appress={s}"
+            );
+        } else {
+            ref_indices = Some(elem.indices.len());
+        }
+    }
+}
+
+#[test]
+fn pinna_partition_roots_every_pinna_at_rachis_with_scale_relative_overlap() {
+    // Test both standard 144-needle count (115 lateral scales, non-divisible by 14)
+    // and tiny 0.001 m element length.
+    for (len, width, conn) in [(0.015, 0.006, 0.001), (0.001, 0.0005, 0.0001)] {
+        let mut f = Preset::NorwaySpruce.parameters();
+        f.age = 10.0;
+        f.skeleton.seed = 1;
+        f.element.length = len;
+        f.element.width = width;
+        f.element.connector_length = conn;
+        f.element.scale_appress = 1.0;
+        f.canopy.spray_flatten = 1.0;
+        let base = build_element(f.element).unwrap();
+        let composite = pipeline::build(&f, Request::drawn())
+            .unwrap()
+            .outputs
+            .element
+            .unwrap();
+        assert_eq!(composite.validate(), Ok(()));
+
+        // Reconstruct each copy's root vertex (vertex 0 of each `base` instance).
+        let stride = base.positions.len();
+        let n_copies = 1 + (*composite.indices.iter().max().unwrap() as usize) / stride;
+        assert!(
+            n_copies >= 100,
+            "expected full conifer shootlet, got {n_copies}"
+        );
+        let n_axial = n_copies.div_ceil(5);
+        let n_lat = n_copies - n_axial;
+        const PINNAE: usize = 14;
+        let mut prev_by_pinna: Vec<Option<Vec3>> = vec![None; PINNAE];
+        for i in 0..n_copies {
+            let root = composite.positions[i * stride];
+            if i % 5 == 0 {
+                assert!(
+                    root.x.abs() < 1e-6,
+                    "len={len}: axial scale {i} off rachis x={}",
+                    root.x
+                );
+            } else {
+                let sub_rank = i - (i / 5) - 1;
+                let p_idx = (sub_rank * PINNAE) / n_lat;
+                let w_start = (p_idx * n_lat).div_ceil(PINNAE);
+                if sub_rank == w_start {
+                    // First scale of every pinna MUST sit directly on x == 0 (rachis)!
+                    assert!(
+                        root.x.abs() < 1e-6,
+                        "len={len} n={n_copies} pinna {p_idx} first scale detached from rachis: x={}",
+                        root.x
+                    );
+                }
+                if let Some(prev) = prev_by_pinna[p_idx] {
+                    let step = root.distance(prev);
+                    // Consecutive scales along a pinna must sit closer than 0.65 * base_len
+                    // so every pair overlaps continuously (including Z offset scaled by base_len).
+                    assert!(
+                        step < len * 0.65,
+                        "len={len} pinna {p_idx}: consecutive scale gap {step:.6} >= 0.65 * {len}"
+                    );
+                }
+                prev_by_pinna[p_idx] = Some(root);
+            }
+        }
+    }
+}
+
+#[test]
+fn shaped_blade_margin_cuts_fade_continuously_with_scale_appress() {
+    let maple = Preset::JapaneseMaple.parameters().element;
+    let e0 = build_element(maple).unwrap();
+    let e_mid = build_element(ElementParams {
+        scale_appress: 0.5,
+        ..maple
+    })
+    .unwrap();
+    let e1 = build_element(ElementParams {
+        scale_appress: 1.0,
+        ..maple
+    })
+    .unwrap();
+    let o0 = e0.anatomy.as_ref().unwrap().outline;
+    let o_mid = e_mid.anatomy.as_ref().unwrap().outline;
+    let o1 = e1.anatomy.as_ref().unwrap().outline;
+    // Palmate (index 5) and serration_depth (index 6) fade smoothly to 0 at scale_appress = 1.
+    assert!(o0[5] > 0.9 && o0[6] > 0.3);
+    assert!((o_mid[5] - 0.5 * o0[5]).abs() < 1e-5);
+    assert!((o_mid[6] - 0.5 * o0[6]).abs() < 1e-5);
+    assert_eq!(o1[4], 0.0, "lobe_depth must vanish at scale_appress=1");
+    assert_eq!(o1[5], 0.0, "palmate must vanish at scale_appress=1");
+    assert_eq!(o1[6], 0.0, "serration_depth must vanish at scale_appress=1");
+    for e in [&e0, &e_mid, &e1] {
+        assert_eq!(e.validate(), Ok(()));
+    }
+}
+
+#[test]
+fn card_and_rosette_dormancy_hold_through_full_pipeline() {
+    // 1. Small card on a carried crown keeps scale_appress dormant through composite assembly.
+    let mut card0 = Preset::NorwaySpruce.parameters();
+    card0.age = 8.0;
+    card0.skeleton.seed = 42;
+    card0.element = ElementParams {
+        length: 0.018,
+        width: 0.0015,
+        connector_length: 0.001,
+        section_roundness: 0.0,
+        lobe_count: 0,
+        card: true,
+        scale_appress: 0.0,
+        ..ElementParams::default()
+    };
+    let mut card1 = card0.clone();
+    card1.element.scale_appress = 1.0;
+    let built0 = pipeline::build(&card0, Request::drawn()).unwrap();
+    let built1 = pipeline::build(&card1, Request::drawn()).unwrap();
+    assert_eq!(
+        built0.outputs.element, built1.outputs.element,
+        "card composite element must stay dormant across scale_appress"
+    );
+
+    // 2. DatePalm apical rosette crown keeps spray_flatten dormant.
+    let mut palm0 = Preset::DatePalm.parameters();
+    palm0.age = 10.0;
+    palm0.skeleton.seed = 42;
+    palm0.canopy.spray_flatten = 0.0;
+    let mut palm1 = palm0.clone();
+    palm1.canopy.spray_flatten = 1.0;
+    let p0 = pipeline::build(&palm0, Request::drawn()).unwrap();
+    let p1 = pipeline::build(&palm1, Request::drawn()).unwrap();
+    assert_eq!(
+        p0.outputs.leaves.as_ref().unwrap().instances.leaves,
+        p1.outputs.leaves.as_ref().unwrap().instances.leaves,
+        "rosette crown must keep spray_flatten dormant"
+    );
+}

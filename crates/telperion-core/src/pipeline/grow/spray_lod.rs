@@ -19,6 +19,7 @@ pub(super) struct ShootNeedle {
     pub dir: Vec3,
     pub roll_up: Vec3,
     pub scale: f64,
+    pub rad_scale: f64,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -272,7 +273,7 @@ pub(super) fn build_conifer_levels(
                 needle.dir,
                 needle.roll_up,
                 needle.scale,
-                needle.scale * 0.92 * mid_rad_boost,
+                needle.rad_scale * mid_rad_boost,
                 positions,
                 &mut raw_mid,
                 coords,

@@ -27,7 +27,24 @@ const LOBE_BROADNESS: i32 = 6;
 pub(super) fn carrier(p: &ElementParams) -> f64 {
     let teeth = p.serration_depth * p.serration_count.min(1.);
     let lobes = if p.lobe_count > 0 { p.lobe_depth } else { 0. };
-    (10. * teeth.max(lobes).max(p.palmate)).min(1.) * (1. - 2. * p.section_roundness).max(0.)
+    let base =
+        (10. * teeth.max(lobes).max(p.palmate)).min(1.) * (1. - 2. * p.section_roundness).max(0.);
+    if p.scale_appress == 0.0 {
+        base
+    } else {
+        base * (1. - p.scale_appress)
+    }
+}
+
+/// Effective peak width in metres: authored `p.width` at `scale_appress == 0`,
+/// widening smoothly toward a botanical scale proportion (`0.42 * length`) for
+/// narrow needles as `scale_appress` approaches 1.
+pub(super) fn effective_width(p: &ElementParams) -> f64 {
+    if p.scale_appress == 0.0 || p.width >= 0.42 * p.length {
+        p.width
+    } else {
+        p.width + p.scale_appress * (0.42 * p.length - p.width)
+    }
 }
 
 /// Half the transverse extent at `t` along the axis, in metres. The envelope
@@ -68,11 +85,7 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
     // botanical scale width ratio (0.42 * length) without altering already-broad
     // authored scales.
     const SCALE_WIDEST: f64 = 0.16;
-    let scale_width = if p.width < 0.42 * p.length {
-        p.width + s * (0.42 * p.length - p.width)
-    } else {
-        p.width
-    };
+    let scale_width = effective_width(p);
     let scale_env = if t <= SCALE_WIDEST {
         (FRAC_PI_2 * t / SCALE_WIDEST).sin_fixed().powf_fixed(0.24)
     } else {

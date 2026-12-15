@@ -363,6 +363,7 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
             p.curl * (1.0 - 0.7 * s) * p.length * t * t
                 + 0.06 * s * p.length * (4.0 * t * (1.0 - t) - 0.8 * t * t)
         };
+        let eff_width = outline::effective_width(&p);
         for col in 0..=columns {
             let (x, z) = outline::section(&p, half, 2. * col as f64 / columns as f64 - 1.);
             e.positions
@@ -372,7 +373,7 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
             e.coords.extend([
                 t as f32,
                 ((2. * col as f64 / columns as f64 - 1.)
-                    * (1. + cover * (2. * half / p.width - 1.))) as f32,
+                    * (1. + cover * (2. * half / eff_width - 1.))) as f32,
             ]);
         }
         sections.push(start..e.positions.len());
@@ -409,17 +410,23 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
         } else {
             FoliageUnit::Leaf
         },
-        outline: [
-            p.widest_at,
-            p.base_fullness,
-            p.tip_sharpness,
-            p.lobe_count as f64,
-            p.lobe_depth,
-            p.palmate,
-            p.serration_depth,
-            p.serration_count,
-        ]
-        .map(|v| v as f32),
+        // Continuously attenuate blade margin cuts (lobes, palmate rays, teeth)
+        // as `scale_appress` approaches 1 so Path B leaf coverage and optical
+        // area stay in sync with the entire-margined conifer scale geometry.
+        outline: {
+            let keep_margin = if s == 0.0 { 1.0 } else { 1.0 - s };
+            [
+                p.widest_at,
+                p.base_fullness,
+                p.tip_sharpness,
+                p.lobe_count as f64,
+                p.lobe_depth * keep_margin,
+                p.palmate * keep_margin,
+                p.serration_depth * keep_margin,
+                p.serration_count,
+            ]
+            .map(|v| v as f32)
+        },
         vertices: 0..e.positions.len(),
         indices: 0..e.indices.len(),
         sections,

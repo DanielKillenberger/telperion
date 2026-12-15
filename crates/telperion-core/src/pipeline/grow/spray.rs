@@ -246,20 +246,23 @@ fn build_conifer_frond(
             );
             // Planar overlapping pinnate imbricate scale spray (Cedar / Thuja /
             // Cypress) when both `spray_flatten` and `scale_appress` are active.
-            let (orig_pinna, dir_scale_flat, tip_taper) = if i % 5 == 0 {
-                let z_off = if i == 0 { 0.0 } else { 0.0007 * comb_side };
+            let z_step = base_len * 0.05;
+            let (orig_pinna, dir_scale_flat) = if i % 5 == 0 {
+                let z_off = if i == 0 { 0.0 } else { z_step * comb_side };
                 (
                     Vec3::new(0.0, y_pos, z_off),
                     Vec3::new(comb_side * 0.28, 0.96, 0.04 * comb_side),
-                    0.0,
                 )
             } else {
                 const PINNAE: usize = 14;
                 let sub_rank = i - (i / 5) - 1;
                 let n_lat_nz = if n_lat > 0 { n_lat } else { 1 };
                 let pinna_idx = (sub_rank * PINNAE) / n_lat_nz;
-                let w_start = (pinna_idx * n_lat_nz) / PINNAE;
-                let w_end = ((pinna_idx + 1) * n_lat_nz) / PINNAE;
+                // Exact inverse of `floor(sub_rank * PINNAE / n_lat_nz)` uses
+                // ceiling division so every pinna starts at exact `u_p = 0.0`
+                // on the rachis and ends at exact `u_p = 1.0`.
+                let w_start = (pinna_idx * n_lat_nz).div_ceil(PINNAE);
+                let w_end = ((pinna_idx + 1) * n_lat_nz).div_ceil(PINNAE);
                 let span = w_end.saturating_sub(w_start);
                 let denom = if span > 1 { (span - 1) as f64 } else { 1.0 };
                 let u_p = (sub_rank.saturating_sub(w_start) as f64) / denom;
@@ -267,7 +270,10 @@ fn build_conifer_frond(
                 let p_side = if (pinna_idx % 2) == 0 { 1.0 } else { -1.0 };
                 let y_attach = 0.004 + f_pinna * len * 0.86;
                 let desired_len = len * 0.46 * (1.0 - 0.76 * f_pinna * f_pinna);
-                let overlap_reach = (span as f64) * base_len * 0.46;
+                // Bound pinna reach by `(span - 1)` intervals * `0.42 * base_len`
+                // (< 0.50 * min_jitter 0.85) so every consecutive scale pair
+                // overlaps by >= 50% at any element size.
+                let overlap_reach = (span.saturating_sub(1) as f64) * base_len * 0.42;
                 let pinna_len = if desired_len < overlap_reach {
                     desired_len
                 } else {
@@ -277,13 +283,11 @@ fn build_conifer_frond(
                 let px_base = p_side * (0.64 - 0.22 * f_pinna);
                 let px_dir = px_base * (1.0 - 0.28 * u_p);
                 let py_dir = (1.0 - px_dir * px_dir).sqrt();
-                let z_arch = 0.0012 * (1.0 - 2.0 * u_p) + 0.0007 * comb_side;
+                let z_arch = base_len * 0.08 * u_p * (1.0 - 2.0 * u_p) + z_step * comb_side;
                 let sub_side = if (sub_rank % 2) == 0 { 1.0 } else { -1.0 };
                 let splay = 0.28 * (1.0 - 0.50 * u_p);
                 let lat_x = -py_dir;
                 let lat_y = px_dir;
-                // Root first scale right into the central rachis; curve smoothly
-                // along the pinna so every consecutive scale overlaps >= 50%.
                 let arc_x = p_side * (0.64 - 0.22 * f_pinna) * (1.0 - 0.14 * u_p);
                 let arc_y = (1.0 - arc_x * arc_x).sqrt();
                 (
@@ -297,7 +301,6 @@ fn build_conifer_frond(
                         py_dir + lat_y * sub_side * splay,
                         0.04 * sub_side,
                     ),
-                    u_p,
                 )
             };
             let orig = orig_0.lerp(orig_pinna, pinna_mix);
@@ -307,8 +310,11 @@ fn build_conifer_frond(
                 .normalized();
             let dir = dir_3d.normalized().lerp(dir_flat, sf).normalized();
             let roll_up = roll_up_0.lerp(Vec3::new(0.0, 0.08, 1.0), sf);
-            let sc_len = sc * (1.0 + 0.14 * pinna_mix) * (1.0 - 0.14 * pinna_mix * tip_taper);
-            let sc_rad = sc * (0.92 + 0.36 * sa * (0.4 + 0.6 * sf));
+            // Keep per-element longitudinal and radial scale independent of
+            // `spray_flatten` so flattening conserves composite optical area
+            // identically at every `scale_appress` in [0, 1].
+            let sc_len = sc;
+            let sc_rad = sc * (0.92 + 0.18 * sa);
             (orig, dir, roll_up, sc_len, sc_rad)
         };
         let v_off = positions.len() as u32;
@@ -349,6 +355,7 @@ fn build_conifer_frond(
                 dir,
                 roll_up,
                 scale: sc_len,
+                rad_scale: sc_rad,
             });
         }
     }
@@ -420,11 +427,12 @@ pub fn build_composite_spray(
     traits: &Traits,
     scale_appress: f64,
     spray_flatten: f64,
+    grouping_area: Option<f64>,
 ) -> (Element, f64) {
     if base.positions.is_empty() || traits.cauline_frac <= 0.0 {
         return (base, 0.);
     }
-    let base_area = element_optical_area(&base);
+    let base_area = grouping_area.unwrap_or_else(|| element_optical_area(&base));
     let ratio = target_area / base_area;
     if ratio > 7.5 {
         let density = ((ratio.ln_fixed() - 7.5_f64.ln_fixed())
