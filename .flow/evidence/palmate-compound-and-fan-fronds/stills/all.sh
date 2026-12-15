@@ -1,31 +1,35 @@
 #!/usr/bin/env bash
-# all.sh <repo>: every still of the palmate-frond proof from the repo's built
-# headless example, then the strips and the evidence sheets.
+# all.sh <out-dir>: every still of the palmate-frond proof from this
+# checkout's built headless example into <out-dir>, then the strips there and
+# the evidence sheets beside this folder. The helpers and templates are the
+# ones checked in beside this script; <out-dir> holds output only.
 set -euo pipefail
-G=/tmp/telperion-gallery/palmate-compound-and-fan-fronds
-W="$1"
-E="$W/.flow/evidence/palmate-compound-and-fan-fronds"
+D=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+W=$(cd "$D/../../../.." && pwd)
+E=$(cd "$D/.." && pwd)
+G=$(mkdir -p "$1" && cd "$1" && pwd)
 C='{"fill":3.4,"targetHeight":0.86,"elevation":10,"azimuth":115}'
 K='{"fill":7,"targetHeight":0.55,"elevation":14,"azimuth":115}'
 F='{"azimuth":0,"elevation":0,"fill":0.8}'
 U='{"fill":9,"targetHeight":0.8,"elevation":-20,"azimuth":115}'
 O='{"fill":8,"targetHeight":0.9,"elevation":38,"azimuth":70}'
 STEPS="000 025 050 075 100"
-cd "$G"
-python3 -I gen.py fan-palm.template.json "$G" fan-palm 0 0.25 0.5 0.75 0.95 1
-python3 -I gen.py chestnut.template.json "$G" chestnut 0 0.25 0.5 0.75 1
-for s in $STEPS 095; do ./render.sh "$W" date-palm 1 fan-palm-$s whole closeup_frond "$C"; done
-for s in 000 095; do ./render.sh "$W" date-palm 1 fan-palm-$s whole whole; done
-for s in 000 050 095; do ./render.sh "$W" date-palm 1 fan-palm-$s bare bare "$C"; done
-./render.sh "$W" date-palm 1 fan-palm-095 whole hastula_underside "$U"
-./render.sh "$W" date-palm 1 fan-palm-095 whole hastula_oblique "$O"
-./render.sh "$W" yoshino-cherry 3 chestnut-100 whole whole
-./render.sh "$W" yoshino-cherry 3 chestnut-100 bare bare
+render() { "$D/render.sh" "$W" "$G" "$@"; }
+python3 -I "$D/gen.py" "$D/fan-palm.template.json" "$G" fan-palm 0 0.25 0.5 0.75 0.95 1
+python3 -I "$D/gen.py" "$D/chestnut.template.json" "$G" chestnut 0 0.25 0.5 0.75 1
+for s in $STEPS 095; do render date-palm 1 fan-palm-$s whole closeup_frond "$C"; done
+for s in 000 095; do render date-palm 1 fan-palm-$s whole whole; done
+for s in 000 050 095; do render date-palm 1 fan-palm-$s bare bare "$C"; done
+render date-palm 1 fan-palm-095 whole hastula_underside "$U"
+render date-palm 1 fan-palm-095 whole hastula_oblique "$O"
+render yoshino-cherry 3 chestnut-100 whole whole
+render yoshino-cherry 3 chestnut-100 bare bare
 for s in $STEPS; do
-  ./render.sh "$W" yoshino-cherry 3 chestnut-$s whole closeup_frond "$K"
-  ./render.sh "$W" yoshino-cherry 3 chestnut-$s leaf leaf "$F"
+  render yoshino-cherry 3 chestnut-$s whole closeup_frond "$K"
+  render yoshino-cherry 3 chestnut-$s leaf leaf "$F"
 done
-T=$(mktemp -d /tmp/palmate-strips.XXXXXX)
+cd "$G"
+T=$(mktemp -d)
 label() { magick "$1" -gravity south -background '#111' -fill white -pointsize 34 -splice 0x56 -annotate +0+10 "$2" "$3"; }
 for s in $STEPS; do
   v="0.${s:1}"; [ "$s" = 100 ] && v=1.00
@@ -46,7 +50,7 @@ sheet fan-palm-095-hastula.jpg 1400 fan-palm-095-hastula_underside.png fan-palm-
 sheet palmate-broadleaf-whole-and-closeup.jpg 1400 chestnut-100-whole.png chestnut-100-closeup_frond.png
 sheet palmate-broadleaf-morph-strip.jpg 2000 chestnut-morph_strip.png
 sheet compound-leaf-element-morph-strip.jpg 2000 chestnut-leaf-morph_strip.png
-mkdir -p "$E/stills"
-cp fan-palm.template.json chestnut.template.json gen.py render.sh all.sh "$E/stills/"
 rm -r "$T"
+# No leaflet floats off its leaf: one 8-connected foreground component a still.
+python3 -I "$D/components.py" chestnut-000-leaf.png chestnut-025-leaf.png chestnut-050-leaf.png chestnut-075-leaf.png chestnut-100-leaf.png
 echo SHEETS_DONE

@@ -270,13 +270,14 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> Result<(El
 }
 
 /// Whether a simplified copy's base vertex reaches the shoot axis itself. A
-/// simplified shaft has no peg triangles, so it does where it stood on the
-/// peg's end, whose far cap centre follows the blade (`element::connector`).
-/// A compound leaf's first leaflet stands on its rachis, which every level
-/// of it draws down to the twig, and stays there.
+/// simplified shaft has no peg triangles, so a simple element's does: its
+/// one blade and the peg that blade stood on (`element::connector`'s ten
+/// vertices), nothing more. A compound leaf's leaflets stand on their own
+/// stalks and its rachis, which every level of it draws down to the twig,
+/// and stay there.
 pub(super) fn stands_on_peg(base: &Element) -> bool {
-    let stands = |a: &AnatomyGeometry| base.positions[0] == base.positions[a.vertices.end + 9];
-    base.anatomy.as_ref().is_some_and(stands)
+    let simple = |a: &AnatomyGeometry| base.positions.len() == a.vertices.end + 10;
+    base.anatomy.as_ref().is_some_and(simple)
 }
 
 /// Keep one side of the petiole, including both cap centres, at every

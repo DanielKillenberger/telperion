@@ -212,17 +212,25 @@ pub(crate) fn compound(
 }
 
 /// How far into its blade a leaflet's stalk runs, in metres of `leaf`: to
-/// where the blade's drawn outline has grown twice as wide as the stalk,
-/// `radius` thick, and no further than where the blade is widest. None for
+/// where the blade's drawn outline first grows twice as wide as the stalk,
+/// `radius` thick. A lobed outline narrows again at every sinus, so the
+/// blade's own sections up to its widest are read in turn for the first
+/// that wide, and the crossing is halved for between it and the one
+/// before; a blade never that wide is met at the widest of them. None for
 /// an element with no connector.
 fn reach(leaf: &ElementParams, radius: f64) -> Option<f64> {
-    let wide = |t: f64| outline::half_width(leaf, t, 0.) >= 2. * radius;
-    // The outline rises from its base to its widest: halve toward the
-    // first station that wide.
-    let (mut thin, mut full) = (0., leaf.widest_at);
+    let half = |t: f64| outline::half_width(leaf, t, 0.);
+    let section = |i: u32| leaf.widest_at * i as f64 / leaf.axial_segments as f64;
+    let sections = (1..=leaf.axial_segments).map(section);
+    let wide = |t: &f64| half(*t) >= 2. * radius;
+    let Some(mut full) = sections.clone().find(wide) else {
+        let widest = sections.max_by(|a, b| half(*a).total_cmp(&half(*b)));
+        return (radius > 0.).then_some(widest? * leaf.length);
+    };
+    let mut thin = full - section(1);
     for _ in 0..40 {
         let t = 0.5 * (thin + full);
-        match wide(t) {
+        match wide(&t) {
             true => full = t,
             false => thin = t,
         }
@@ -232,3 +240,39 @@ fn reach(leaf: &ElementParams, radius: f64) -> Option<f64> {
 
 /// What a refused reserve names (`memory::reserve`).
 const STORE: &str = "compound leaf";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A lobed blade narrows again past its first lobe: the stalk ends at
+    /// the first crossing, where the outline is as wide as asked, and not
+    /// at a sinus beyond it (review round 9: two full-depth lobes about a
+    /// widest point that is itself a sinus).
+    #[test]
+    fn a_lobed_blades_stalk_ends_where_the_outline_is_first_wide_enough() {
+        let leaf = ElementParams {
+            lobe_count: 2,
+            lobe_depth: 1.,
+            widest_at: 0.5,
+            base_fullness: 5.25,
+            axial_segments: 32,
+            ..ElementParams::default()
+        };
+        let radius = 0.175 * leaf.width;
+        let t = reach(&leaf, radius).unwrap() / leaf.length;
+        let half = outline::half_width(&leaf, t, 0.);
+        assert!(t < 0.45 && half >= 2. * radius, "{t} up, {half} m a side");
+        // A blade never twice its stalk's width: the widest section read.
+        let t = reach(&leaf, leaf.width).unwrap() / leaf.length;
+        assert!((0.3..0.45).contains(&t), "{t}");
+        // An entire margin's crossing, to the halving's precision.
+        let entire = ElementParams {
+            lobe_count: 0,
+            ..leaf
+        };
+        let t = reach(&entire, radius).unwrap() / leaf.length;
+        let just = |t: f64| outline::half_width(&entire, t, 0.) >= 2. * radius;
+        assert!(just(t) && !just(t - 1e-9));
+    }
+}

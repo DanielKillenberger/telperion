@@ -1038,6 +1038,18 @@ fn a_small_leafed_hand_keeps_its_leaflets_on_its_rachis() {
         let off = seat.x.hypot(seat.z);
         assert!(off > 0.01, "a middle copy's first leaflet is {off} m out");
     }
+    // On a rachis too short to draw, the first leaflet still stays on its
+    // own stalk at the petiole's end in every copy.
+    f.canopy.rachis_length = 1e-300;
+    let seated = pipeline::build(&f, request).unwrap().outputs.element;
+    let seated = seated.unwrap();
+    let each = whole + 6 * blade + 7 * (whole - blade);
+    assert!(seated.positions.len() >= 4 * each);
+    for copy in 0..4 {
+        let at = |v: usize| seated.positions[copy * each + v];
+        // The first stalk's near cap centre (`element::connector`).
+        assert_eq!(at(0), at(whole + 6 * blade + 8), "copy {copy}");
+    }
     // Every level of the hand draws its petiole and its rachis.
     let rachis = whole + 6 * blade;
     for level in &hand.levels {
