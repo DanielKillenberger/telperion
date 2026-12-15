@@ -4293,7 +4293,7 @@
     "path": "crates/telperion-core/src/wind/twig/ring.rs",
     "site": "if reached & & stroke . toward . len_sq ( ) > 0 . 0 & & stroke . held ( ) {",
     "classification": "algorithm",
-    "reason": "A stroke presses the twigs only when it reaches the tree's box, pushes at all, and lies where single precision holds its distances from the tree; any other is no stroke, so a tree nothing touches keeps its ring empty and no slot is ever non-finite."
+    "reason": "A stroke presses the twigs only when it reaches the tree's box, pushes at all, and single precision can square its ends and span as the kernel does; any other is no stroke, so a tree nothing touches keeps its ring empty and no slot the solver holds is non-finite. The cut is the arithmetic's own overflow, not an authored distance."
   },
   {
     "path": "crates/telperion-core/src/wind/twig.rs",

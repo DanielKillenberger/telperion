@@ -133,7 +133,8 @@ fn pressed_turn(slots: &[TwigImpulseSlot], foot: V3, along: V3, reach: f32) -> V
             xyz(slot.span),
             slot.span[3],
         );
-        let weight = 1.0 - gap / (radius * radius);
+        // Divided twice: a radius single precision cannot square still weighs.
+        let weight = 1.0 - gap / radius / radius;
         if weight > 0.0 {
             turn = turn.add(along.cross(xyz(slot.flex)).scale(weight * weight));
         }

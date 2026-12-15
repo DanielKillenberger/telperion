@@ -96,10 +96,11 @@ struct Stroke {
 
 impl Stroke {
     /// Whether single precision, which the slots and the shaders work in,
-    /// holds the stroke's distances from a tree. One too far off for that,
-    /// 10^19 m and more, presses no twig.
+    /// can square the stroke's ends and its span, as the kernel does. One it
+    /// cannot, 10^19 m from the tree and more, presses no twig.
     fn held(&self) -> bool {
-        (4.0 * (self.a.len_sq() + self.b.len_sq())).is_finite()
+        let squares = [self.a, self.b, self.b.sub(self.a)].map(V3::len_sq);
+        squares.iter().all(|s| s.is_finite())
     }
 
     /// Whether `slot` rings where this stroke lies.

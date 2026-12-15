@@ -100,7 +100,7 @@ fn flex_twig(rel: vec3<f32>, limb: LimbPose, posed: LimbTransform) -> LimbTransf
             continue;
         }
         let gap = twig_apart_sq(foot, along * reach, slot[0].xyz, slot[1].xyz, slot[1].w);
-        let weight = 1.0 - gap / (slot[0].w * slot[0].w);
+        let weight = 1.0 - gap / slot[0].w / slot[0].w;
         if (weight > 0.0) {
             turn += cross(along, slot[2].xyz) * (weight * weight);
         }

@@ -450,17 +450,14 @@ fn a_lobed_limbs_crests_take_its_pose_alone() {
 }
 
 #[test]
-fn a_step_of_almost_no_time_and_a_stroke_from_too_far_keep_the_twigs_finite() {
+fn a_step_of_almost_no_time_and_brushes_at_the_edge_of_single_precision_stay_finite() {
     let built = oak();
     let mut s = solver(&built);
     let all = points(&built, &s);
     let finite = |s: &WindSolver| {
         let slot = |k: &TwigImpulseSlot| {
-            k.start
-                .iter()
-                .chain(&k.span)
-                .chain(&k.flex)
-                .all(|v| v.is_finite())
+            let floats = k.start.iter().chain(&k.span).chain(&k.flex);
+            floats.copied().all(f32::is_finite)
         };
         s.twigs()
             .iter()
@@ -478,8 +475,27 @@ fn a_step_of_almost_no_time_and_a_stroke_from_too_far_keep_the_twigs_finite() {
     assert!(finite(&s) && s.twigs().iter().any(|t| t.whip != [0.0; 3]));
     s.reset();
 
+    // The most a brush of `radius` centred `x` m off turns any twig.
+    let mut most = |x: f32, radius: f32| {
+        s.set_contacts(&[Contact::new([x, 5.0, 0.0], radius, [0.0, 8.0, 0.0]).unwrap()]);
+        run_for(&mut s, &mut 0.0, 30);
+        assert!(finite(&s) && s.twig_contacts().count() == 1);
+        let own = |p: &Point| drawn(&s, p).sub(posed(&s, p)).len();
+        let flex = all.iter().map(own).fold(0.0, f32::max);
+        s.reset();
+        flex
+    };
+    // Single precision squares these distances, so they press: at the
+    // kernel's weight, also where it cannot square the radius.
+    let (whole, off, wide) = (most(0.0, 1e19), most(7e18, 1e19), most(1.5e19, 2e19));
+    assert!(whole > 0.05 && off > 0.1 * whole && off < 0.5 * whole);
+    assert!(
+        wide > 0.05 * whole && wide < 0.4 * whole,
+        "{wide} of {whole}"
+    );
+
     // Two spheres that swallow the tree from 2e38 m either side make one
-    // stroke whose span single precision cannot hold: it presses no twig.
+    // stroke whose span it cannot square: that one presses no twig.
     let far = |x: f32| Contact::new([x, 5.0, 0.0], 3e38, [8.0, 0.0, 0.0]).unwrap();
     s.set_contacts(&[far(-2e38), far(2e38)]);
     run_for(&mut s, &mut 0.0, 2);

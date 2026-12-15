@@ -6,7 +6,7 @@ Machine: RTX 3080, native Vulkan, `VK_LOADER_LAYERS_DISABLE=~implicit~`, under `
 
 ## Frames
 
-Sixteen 1280×800 PNGs, four sheets and `frames.txt` in `/tmp/telperion-gallery/gpu-twig-brush-flex/`, drawn again after the review's fixes. I inspected all sixteen: the eight `twig-*` frames as the close-up sheet above, the eight `stroke-*` frames as their two sheets.
+Sixteen 1280×800 PNGs, four sheets and `frames.txt` in `/tmp/telperion-gallery/gpu-twig-brush-flex/`, drawn again after the review's fixes. The last render, after the weight's arithmetic changed by a rounding, differs from the sheets I looked at by at most 11 pixels in three rebound frames and by none over 2 % in the close-up sheet. I inspected all sixteen: the eight `twig-*` frames as the close-up sheet above, the eight `stroke-*` frames as their two sheets.
 
 | Sequence | Brush | Peak (step 60) | Rebound | Settled |
 |---|---|---|---|---|
@@ -28,7 +28,7 @@ What I looked for and saw: the brushed twig bends from the trunk outward as a cu
 | Struck bough | twigs lag over 1 cm, overshoot past 20 % of the peak, settle | `twig_flex_tests` |
 | Roots and own surface | every drawn vertex of the age-40 oak's trunk and roots, and of a straight fluted stem, equals the limb's pose bit for bit under a brush in a gale; without the root rule a root drifts 0.7 mm, without the surface rule a crest 0.19 mm | `twig_flex_tests`, `wind::tests` |
 | Strokes | there and back is two slots, a 6 cm way under a 0.3 m brush too; with eight held, a new stroke listed first takes none of the seven still pressing and has the freed slot in the same step | `twig_flex_tests` |
-| Hostile input | a first step of 1e-40 s, then wind, and two 3e38 m spheres 2e38 m either side of the tree: every whip, slot and drawn point finite, no slot taken; without the fixes the first gives NaN whips and the second an infinite span | `twig_flex_tests` |
+| Edge of single precision | a first step of 1e-40 s, then wind; brushes of 1e19 m centred on the tree and 7e18 m off it, and one of 2e19 m 1.5e19 m off, each take a slot and press within the band asserted about the kernel's weight; two 3e38 m spheres 2e38 m either side take none; every whip, slot and drawn point finite throughout | `twig_flex_tests` |
 | Leaf on its twig | within 0.5 mm of where its twig's limb draws the seat, over 100 leaves near the brush | `twig_flex_tests` |
 | Device against solver | 3.1 µm held, 4.0 µm ringing, 37 µm in wind 0.9, over 14,073 curve points and leaf seats; asserted under 0.2 mm | `render::wind::tests` |
 | Sun's map | a twig-only brush changes the picture and the sun's map against the same brush pressing nothing; both return exactly | `render::wind::tests` |
