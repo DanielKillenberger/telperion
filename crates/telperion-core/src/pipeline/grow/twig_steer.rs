@@ -608,7 +608,6 @@ mod tests {
     /// first internode laid sooner or in more parts (review round 7, S7).
     #[test]
     fn no_internode_is_as_long_as_its_bound() {
-        use crate::pipeline::grow::environment_tests::traits_of;
         use crate::presets::Preset;
         let mut longest_share = 0.0_f64;
         for id in [
@@ -621,7 +620,8 @@ mod tests {
                 .into_iter()
                 .flat_map(|y| [0.3, 0.8, 1.45, 2.32].map(|r| (y, r)))
             {
-                let mut traits = traits_of(Preset::from_id(id).expect("a shipped preset"));
+                let preset = Preset::from_id(id).expect("a shipped preset");
+                let mut traits = preset.parameters().traits.to_traits();
                 (traits.leaf_years, traits.twig_reach_m) = (leaf_years, reach);
                 let bound = internode_bound(&traits);
                 for (n, least, sooner) in

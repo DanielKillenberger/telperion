@@ -51,3 +51,7 @@ Doing: review rounds 4 and 5. What hindered: a needled fork left by a keyed side
 ## 15 Dec 2026, 02:40: the limit guard, found by the five-minute run
 
 Doing: the workspace run on round 5's code. What hindered: I had not run `generation_limit_guard` after adding two clamps, though the rule says to run it before any gate; the workspace run named them at its eighth test and went on for five minutes. Cost: none beyond a second commit, since only that test reads the inventory. My slip.
+
+## 15 Dec 2026, 03:05: a test that did not compile without geometry, found by the reviewer
+
+Doing: review round 8. What hindered: the bound test I added in round 7 took its traits from `environment_tests::traits_of`, a module compiled only with the `geometry` feature, so `cargo test --no-default-features --lib` did not compile. The workspace nextest run I use while the gate's own test run is blocked by the two render tests does not build the core without geometry; the gate does, as its own stage, and I had not run the gate on that head. Cost: the eighth review round, the last under the cap. What would have removed it: running the gate on every head that changes code even though its test run cannot pass here, for its other three stages; or a `--stages` flag on `scripts/gate.py` to run the package check and the core without geometry alone.
