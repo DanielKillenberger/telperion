@@ -342,6 +342,19 @@ crate::catalogue::rows! {
             dial: bounded("leaflet_fan_arc", "the degrees the gathered leaflets fan across \
                 about the rachis's end", [5.0, 20.0]),
         },
+        /// The share of its size a compound leaf's basal pair of leaflets
+        /// gives up: each pair toward the tip gives up evenly less and the
+        /// last leaflet none, so the leaf's outline narrows to its base as a
+        /// horse chestnut's hand and a fan palm's outer segments do.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub leaflet_taper: f64 = "leafletTaper" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 468,
+            check: input(Site::Rosette, 29, "leaflet taper"),
+            applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
+            dial: bounded("leaflet_taper", "how much smaller the basal leaflets are than \
+                the last; at zero every leaflet is the one size", [0.05, 0.2]),
+        },
         /// Metres across a frond's rachis where it leaves the stem (fn-283):
         /// each frond whose leaflets string along a rachis hangs it as wood
         /// through its leaflet stations, at this width scaled by the frond's
@@ -620,6 +633,7 @@ impl Default for CanopyParams {
             // Neutral: the leaflets stand along the rachis, none gathered.
             leaflet_fan_spread: 0.,
             leaflet_fan_arc: crate::ranges::default_leaflet_fan_arc(),
+            leaflet_taper: 0.,
             // Neutral: the trunk carries no retained base and no frond bears a
             // spine until a table states a count and the reach to draw it at.
             leaf_bases: 0.0,

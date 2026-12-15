@@ -80,8 +80,8 @@ fn every_preset_is_the_family_it_was() {
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc} at wires 466-467.
-        3_194_222_891_868_926_235,
+        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 466-468.
+        9_619_527_853_782_124_379,
         "{}",
         digest(&text)
     );
@@ -160,8 +160,8 @@ fn every_walk_is_the_walk_it_was() {
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc} at wires 466-467.
-        3_391_894_329_285_764_838,
+        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 466-468.
+        6_696_701_915_466_439_910,
         "{}",
         digest(&text)
     );
@@ -208,8 +208,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc} at wires 466-467.
-        789_713_844_390_575_529,
+        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 466-468.
+        18_347_169_980_675_296_039,
         "{}",
         digest(&text)
     );
@@ -283,8 +283,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
-        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc} at wires 466-467.
-        16_487_683_042_303_657_025,
+        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 466-468.
+        10_666_309_960_424_827_635,
         "{}",
         digest(&text)
     );

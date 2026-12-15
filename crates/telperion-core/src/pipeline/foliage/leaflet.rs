@@ -206,18 +206,30 @@ fn gathered(t: f64, end: f64, spread: f64) -> f64 {
 /// gathered leaflet, keeps the stations the pinnate leaf had there, so it
 /// follows the rachis's arch and its rest on the ground as the rachis did.
 pub(super) fn shares(count: usize, p: &CanopyParams, split: Option<Split>) -> Vec<f64> {
+    stations(count, p, split).collect()
+}
+
+/// `shares`, one at a time and holding none, for a caller that must first
+/// ask the machine for the room (`compound`): at most twice `count` and one.
+pub(super) fn stations(
+    count: usize,
+    p: &CanopyParams,
+    split: Option<Split>,
+) -> impl Iterator<Item = f64> + '_ {
     let first = station(0, count, p, split).0;
     let bare = (0..count)
-        .map(|k| strung(k, count, p, split).0)
-        .take_while(|t| *t < first);
-    let borne = (0..count).map(|k| station(k, count, p, split).0);
-    let mut shares = vec![0.];
-    for t in bare.chain(borne) {
-        if shares.last().is_some_and(|last| t > *last) {
-            shares.push(t);
+        .map(move |k| strung(k, count, p, split).0)
+        .take_while(move |t| *t < first);
+    let borne = (0..count).map(move |k| station(k, count, p, split).0);
+    let mut last = 0.;
+    let rising = move |t: &f64| {
+        let on = *t > last;
+        if on {
+            last = *t;
         }
-    }
-    shares
+        on
+    };
+    std::iter::once(0.).chain(bare.chain(borne).filter(rising))
 }
 
 /// The radians leaflet `leaf` of `count` stands off its rachis in the fan:
@@ -228,6 +240,28 @@ pub(super) fn shares(count: usize, p: &CanopyParams, split: Option<Split>) -> Ve
 fn place(leaf: usize, count: usize, p: &CanopyParams) -> f64 {
     let rank = ((leaf / 2) as f64 + 0.5) / count as f64;
     p.leaflet_fan_arc.to_radians() * (0.5 - rank)
+}
+
+/// The share of its size leaflet `leaf` of `count` keeps under the leaf's
+/// taper: the basal pair gives up `leafletTaper` of it, each pair toward
+/// the tip evenly less, and the last leaflet of an odd count none. None
+/// where the leaf states no taper, so such a leaf is scaled by nothing.
+fn graded(leaf: usize, count: usize, p: &CanopyParams) -> Option<f64> {
+    (p.leaflet_taper > 0. && count > 1).then(|| {
+        let n = count as f64;
+        let outer = 1. - (2 * (leaf / 2) + 1) as f64 / n;
+        1. - p.leaflet_taper * outer / (1. - 1. / n)
+    })
+}
+
+/// A leaflet's share of its size under both what it is borne as and the
+/// leaf's taper: either alone where the other states none.
+fn tapered(share: Option<f64>, graded: Option<f64>) -> Option<f64> {
+    match (share, graded) {
+        (share, None) => share,
+        (None, graded) => graded,
+        (Some(share), Some(graded)) => Some(share * graded),
+    }
 }
 
 /// The `count` leaflets of the rachis that leaves `point` on `heading`,
@@ -298,10 +332,13 @@ pub(crate) fn leaflets(
             run,
             sky: Vec3::Y * (1. - spread) + surface * spread,
             surface,
-            share: match (borne, split) {
-                (_, None) => borne.map(|(share, _)| share),
-                (b, Some(_)) => Some(b.map_or(1.0, |(share, _)| share) * length),
-            },
+            share: tapered(
+                match (borne, split) {
+                    (_, None) => borne.map(|(share, _)| share),
+                    (b, Some(_)) => Some(b.map_or(1.0, |(share, _)| share) * length),
+                },
+                graded(leaf, count, &p),
+            ),
         }
     })
 }

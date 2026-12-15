@@ -523,8 +523,9 @@ fn hand(spread: f64) -> (foliage::Element, foliage::Element) {
 /// carry one element a spray, so the leaf itself is compound, one petiole
 /// and from its end the blade drawn once a leaflet by the law that stands
 /// a frond's. At a whole spread the seven share half a turn evenly in the
-/// leaf's own plane; at none they are the pinnate tuft's two rows; and a
-/// table that groups none is the element it was.
+/// leaf's own plane about the rachis's end; at none they are the pinnate
+/// leaf, each on its station of the drawn rachis; and a table that groups
+/// none is the element it was.
 #[test]
 fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
     let (palmate, base) = hand(1.0);
@@ -533,7 +534,13 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
     let hastula = base.positions[blade + 9];
     assert!(hastula.y > 0. && hastula.x == 0. && hastula.z == 0.);
     palmate.validate().unwrap();
-    assert_eq!(palmate.positions.len(), whole + 6 * blade);
+    // Seven blades, and the rachis drawn through its seven stations.
+    assert_eq!(
+        palmate.positions.len(),
+        whole + 6 * blade + 7 * (whole - blade)
+    );
+    // The rachis's end, a tenth of a metre on from the petiole's.
+    let end = hastula + Vec3::Y * 0.1;
     assert_eq!(palmate.coords.len(), 2 * palmate.positions.len());
     assert_eq!(palmate.anatomy, base.anatomy, "the anatomy names one blade");
     assert_eq!(
@@ -558,14 +565,14 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
                 whole + (i - 1) * blade + tip
             }
         };
-        (0..7).map(|i| e.positions[copy(i)] - hastula).collect()
+        (0..7).map(|i| e.positions[copy(i)] - end).collect()
     };
     let fan: Vec<f64> = tips(&palmate)
         .iter()
         .map(|t| {
             assert!(
                 (t.length() - reach).abs() < 1e-9,
-                "a leaflet off the hastula"
+                "a leaflet off the rachis's end"
             );
             assert!(t.z.abs() < 1e-6 * reach + base.positions[tip].z.abs() + 1e-9);
             t.x.atan2(t.y).to_degrees()
@@ -598,7 +605,7 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
         let off = (0..7).map(|i| at(i) - from);
         off.map(|t| t.x.atan2(t.y).to_degrees()).collect()
     };
-    spaced(turned(&short, stub), "a short petiole");
+    spaced(turned(&short, stub + Vec3::Y * 0.1), "a short petiole");
     let bare = foliage::Element {
         anatomy: None,
         ..base.clone()
@@ -614,13 +621,28 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
         ends.map(|t| t.x.atan2(t.y).to_degrees()).collect(),
         "a leaf with no petiole",
     );
-    // Seven blades' area on the one petiole.
+    // Seven blades' area on the one petiole, and the rachis's after them.
     let (one, petiole) = (area(&base, 0), area(&base, a.indices.end));
-    let seven = area(&palmate, 0);
+    let rachis = area(&palmate, base.indices.len() + 6 * a.indices.end);
+    let seven = area(&palmate, 0) - rachis;
     assert!(((seven - petiole) / (one - petiole) - 7.).abs() < 1e-6);
-    // The pinnate tuft: two rows either side, so tips share a heading.
+    // The rachis is the petiole drawn on: its first stretch leaves the
+    // petiole's end and its last ends where the hand opens.
+    let stretch = whole + 6 * blade;
+    assert!(rachis > 0. && palmate.positions[stretch + 8].distance(hastula) < 1e-12);
+    assert!(palmate.positions.last().unwrap().distance(end) < 1e-12);
+    // The pinnate leaf: each leaflet on its own station of the rachis, in
+    // two rows either side, so those of a row share a heading.
     let (pinnate, _) = hand(0.0);
-    let rows = tips(&pinnate);
+    let seat = |i: usize| pinnate.positions[if i == 0 { 0 } else { whole + (i - 1) * blade }];
+    for i in 0..7 {
+        let station = hastula + Vec3::Y * (0.1 * (i + 1) as f64 / 7.);
+        assert!(
+            seat(i).distance(station) < 1e-12,
+            "leaflet {i} off its station"
+        );
+    }
+    let rows: Vec<Vec3> = (0..7).map(|i| tips(&pinnate)[i] + end - seat(i)).collect();
     assert!(rows[0].distance(rows[2]) < 1e-9 && rows[1].distance(rows[3]) < 1e-9);
     assert!(rows[0].distance(rows[1]) > reach);
     // No grouping, no change.
@@ -720,6 +742,8 @@ fn an_arched_hands_blades_face_its_surface() {
     let run = (Vec3::Y + lift * (2. * p.rachis_arch)).normalized();
     let surface = (lift - run * run.dot(lift)).normalized();
     assert!(surface.dot(Vec3::Z) < 0.8, "the hand is not arched");
+    // The rachis's end, where every blade of a whole spread leaves it.
+    let end = hastula + (Vec3::Y + lift * p.rachis_arch) * p.rachis_length;
     for i in 0..3 {
         let at = |v: usize| {
             hand.positions[if i == 0 {
@@ -728,8 +752,8 @@ fn an_arched_hands_blades_face_its_surface() {
                 whole + (i - 1) * blade + v
             }]
         };
-        let axis = (at(tip) - hastula).normalized();
-        let across = at(wide) - hastula;
+        let axis = (at(tip) - end).normalized();
+        let across = at(wide) - end;
         let side = (across - axis * axis.dot(across)).normalized();
         let face = side.cross(axis);
         let off = face.dot(surface).abs().clamp(0., 1.).acos().to_degrees();
@@ -831,4 +855,59 @@ fn a_grown_broadleaf_carries_palmate_hands() {
         .map(|(stored, placed)| base_of(&stored).distance(base_of(placed)))
         .fold(0., f64::max);
     assert!(clamped < ON, "a hand packed {clamped} m from its place");
+}
+
+/// A leaf's taper grades its leaflets by degree: the basal pair gives up
+/// the row's share of its size, each pair toward the tip evenly less and
+/// the last leaflet none; a leaf that states none is scaled by nothing.
+#[test]
+fn a_tapered_leafs_basal_leaflets_are_the_smaller() {
+    let shares = |taper: f64, n: usize| -> Vec<Option<f64>> {
+        let p = CanopyParams {
+            leaflet_taper: taper,
+            ..table(n, 1.0, 180.0, 0.0)
+        };
+        foliage::leaflets(POINT, HEADING, (p, Some(0.02)), n, None)
+            .map(|l| l.share)
+            .collect()
+    };
+    assert!(
+        shares(0.0, 7).iter().all(Option::is_none),
+        "no taper scales"
+    );
+    let near = |got: &[Option<f64>], want: &[f64]| {
+        assert_eq!(got.len(), want.len());
+        for (g, w) in got.iter().zip(want) {
+            assert!((g.unwrap() - w).abs() < 1e-12, "{got:?} against {want:?}");
+        }
+    };
+    let third = 0.4 / 3.;
+    near(
+        &shares(0.4, 7),
+        &[
+            0.6,
+            0.6,
+            0.6 + third,
+            0.6 + third,
+            1. - third,
+            1. - third,
+            1.0,
+        ],
+    );
+    // An even count has no last leaflet on the rachis's line: its top pair
+    // stands a half step short of one.
+    near(&shares(0.4, 6), &[0.6, 0.6, 0.76, 0.76, 0.92, 0.92]);
+    // By degree: a taper next to none is a size next to whole.
+    for share in shares(1e-6, 7) {
+        assert!((1. - share.unwrap()).abs() <= 1.001e-6);
+    }
+    // The pinnate leaf tapers by the same row.
+    let pinnate = CanopyParams {
+        leaflet_taper: 0.4,
+        ..table(7, 0.0, 180.0, 0.0)
+    };
+    let first = foliage::leaflets(POINT, HEADING, (pinnate, Some(0.02)), 7, None)
+        .next()
+        .unwrap();
+    assert!((first.share.unwrap() - 0.6).abs() < 1e-12);
 }

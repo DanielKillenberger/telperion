@@ -1311,6 +1311,16 @@ The degrees the gathered leaflets fan across about the rachis's end, evenly and 
 - dormant: `leafletFanSpread` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - blend: linear; dial: `leaflet_fan_arc` (the degrees the gathered leaflets fan across about the rachis's end), window its bounds (validated bound), steps 5 and 20
 
+### `/canopy/leafletTaper`
+
+The share of its size a compound leaf's basal pair of leaflets gives up: each pair toward the tip gives up evenly less and the last leaflet none, so the leaf's outline narrows to its base as a horse chestnut's hand and a fan palm's outer segments do.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 29, as invalid input `leaflet taper`
+- dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; dial: `leaflet_taper` (how much smaller the basal leaflets are than the last; at zero every leaflet is the one size), window its bounds (validated bound), steps 0.05 and 0.2
+
 ### `/canopy/rachisWidth`
 
 Metres across a frond's rachis where it leaves the stem (fn-283): each frond whose leaflets string along a rachis hangs it as wood through its leaflet stations, at this width scaled by the frond's size and tapering to its tip. At zero no rachis is drawn.

@@ -17,13 +17,13 @@ use crate::{
 
 /// Target leaf-plan `(unit_area_m2, spray_reach_m)` matching composite spray
 /// geometry, a compound leaf's `leaflets` its blade drawn that many times
-/// (`foliage::compound`).
-fn plan_spray_metrics(element: ElementParams, leaflets: usize) -> (f64, f64) {
+/// along `rachis` metres past its petiole (`foliage::compound`).
+fn plan_spray_metrics(element: ElementParams, leaflets: usize, rachis: f64) -> (f64, f64) {
     let target_area = SHOOTLET_TARGET_AREA;
     let base_est = (element.length * element.width * 0.65).max(1e-5) * leaflets as f64;
     let ratio = target_area / base_est;
     let petiole = match leaflets > 1 {
-        true => element.connector_length,
+        true => element.connector_length + rachis,
         false => 0.,
     };
     if ratio > 7.5 {
@@ -32,7 +32,7 @@ fn plan_spray_metrics(element: ElementParams, leaflets: usize) -> (f64, f64) {
         let k = ratio.round().clamp(1.0, 5.0);
         (
             (k * base_est * 0.75).clamp(0.002, 0.005),
-            // A compound leaf's leaflets leave the end of its petiole.
+            // A compound leaf's leaflets leave its rachis past its petiole.
             0.032 * k + element.length * 1.15 + petiole,
         )
     }
@@ -77,6 +77,7 @@ pub fn plan_carried(
     let (unit_area, spray_reach) = plan_spray_metrics(
         element,
         hand(&p, carried.traits.rosette_leaf_cap).unwrap_or(1),
+        p.rachis_length,
     );
     let span_cap: usize = carried.bearers.iter().map(|b| b.spans.len()).sum();
     let mut descriptors = Vec::new();

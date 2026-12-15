@@ -101,6 +101,7 @@ const HELD: &[&str] = &[
     // palmate-compound-and-fan-fronds: no shipped preset gathers a fan.
     "/canopy/leafletFanSpread",
     "/canopy/leafletFanArc",
+    "/canopy/leafletTaper",
     "/canopy/leafletPitch",
     "/canopy/rachisArch",
     "/canopy/terminalLeaflet",
