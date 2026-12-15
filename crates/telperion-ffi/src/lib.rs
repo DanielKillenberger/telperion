@@ -49,9 +49,14 @@ pub use wind::{
     TelperionFractureEvent, TelperionGroundPlane, TelperionLimbDamage, TelperionLimbInfo,
     TelperionLimbPose, TelperionStrikeResult, TelperionWindSolver,
 };
+pub use wind::{
+    telperion_wind_deform_twig_point, telperion_wind_twig_poses, telperion_wind_twig_slots,
+    TelperionTwigImpulseSlot, TelperionTwigPose,
+};
 
 pub const TELPERION_ABI_VERSION: u32 = 1;
 pub const TELPERION_LIMB_NONE: u32 = u32::MAX;
+pub const TELPERION_TWIG_SLOTS: usize = 8;
 pub const TELPERION_CUT_MAX_PLANES: usize = 8;
 
 pub const TELPERION_ORGAN_LEAF: u32 = 0;

@@ -23,6 +23,15 @@ struct ForestTreeGpu {
 };
 
 @group(0) @binding(0) var<uniform> light: ForestLight;
+
+/// A forest's passes share one block across trees, so none carries a tree's
+/// twig contact impulses (`wind.wgsl`): its twigs lag their limbs and no more.
+fn twig_slot_count() -> u32 {
+    return 0u;
+}
+fn twig_slot(k: u32) -> mat3x4<f32> {
+    return mat3x4<f32>();
+}
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
 // The forest table used by the lit draw. Only the final atlas indices
 // are needed here, so the preceding material rows are opaque.

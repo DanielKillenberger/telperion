@@ -5,15 +5,15 @@
 use crate::{
     buffer::{Owned, Region},
     device::{Gpu, RenderError, Result},
-    wind::LimbPose,
+    wind::{Limb, LimbPose, TwigPose},
 };
 
-const LIMB_BYTES: u64 = size_of::<LimbPose>() as u64;
+const LIMB_BYTES: u64 = size_of::<Limb>() as u64;
 
 /// Contiguous GPU storage buffer of active detail-tree `LimbPose` arrays plus
 /// a 4-byte zero `dummy_leaf_limbs` buffer for base `FoliagePage` bindings.
 pub(crate) struct ForestWindPool {
-    cpu_limbs: Vec<LimbPose>,
+    cpu_limbs: Vec<Limb>,
     limbs: Owned,
     dummy_leaf_limbs: Owned,
     generation: u64,
@@ -28,7 +28,7 @@ impl ForestWindPool {
             .max_buffer_size
             .min(gpu.device.limits().max_storage_buffer_binding_size)
             & !3;
-        let limbs = create_limbs_buffer(gpu, &[LimbPose::IDENTITY]);
+        let limbs = create_limbs_buffer(gpu, &[Limb::IDENTITY]);
         let dummy_leaf_limbs = Owned::create(
             gpu,
             &wgpu::BufferDescriptor {
@@ -41,7 +41,7 @@ impl ForestWindPool {
         gpu.queue
             .write_buffer(&dummy_leaf_limbs, 0, bytemuck::cast_slice(&[0u32; 4]));
         Self {
-            cpu_limbs: vec![LimbPose::IDENTITY],
+            cpu_limbs: vec![Limb::IDENTITY],
             limbs,
             dummy_leaf_limbs,
             generation: 1,
@@ -49,16 +49,16 @@ impl ForestWindPool {
         }
     }
 
-    /// Packs every active `(tree_id, poses)` entry contiguously into the shared
-    /// GPU limb buffer and returns `(tree_id, limb_base, limb_count)` offsets.
+    /// Packs every active `(tree_id, poses, twigs)` entry contiguously into the
+    /// shared GPU limb buffer and returns `(tree_id, limb_base, limb_count)` offsets.
     pub(crate) fn sync_poses(
         &mut self,
         gpu: &Gpu,
-        entries: &[(usize, &[LimbPose])],
+        entries: &[(usize, &[LimbPose], &[TwigPose])],
     ) -> Result<Vec<(usize, u32, u32)>> {
         self.cpu_limbs.clear();
         let mut ranges = Vec::with_capacity(entries.len());
-        for &(tree_id, poses) in entries {
+        for &(tree_id, poses, twigs) in entries {
             if poses.is_empty() {
                 continue;
             }
@@ -82,11 +82,11 @@ impl ForestWindPool {
                     limit: self.hard_limit,
                 });
             }
-            self.cpu_limbs.extend_from_slice(poses);
+            self.cpu_limbs.extend(Limb::pair(poses, twigs));
             ranges.push((tree_id, base, count));
         }
         if self.cpu_limbs.is_empty() {
-            self.cpu_limbs.push(LimbPose::IDENTITY);
+            self.cpu_limbs.push(Limb::IDENTITY);
         }
         let bytes: &[u8] = bytemuck::cast_slice(&self.cpu_limbs);
         let needed = (bytes.len() as u64).max(LIMB_BYTES).div_ceil(4) * 4;
@@ -111,7 +111,7 @@ impl ForestWindPool {
 
     pub(crate) fn clear(&mut self, gpu: &Gpu) {
         self.cpu_limbs.clear();
-        self.cpu_limbs.push(LimbPose::IDENTITY);
+        self.cpu_limbs.push(Limb::IDENTITY);
         let bytes: &[u8] = bytemuck::cast_slice(&self.cpu_limbs);
         if bytes.len() as u64 <= self.limbs.size() {
             gpu.queue.write_buffer(&self.limbs, 0, bytes);
@@ -135,7 +135,7 @@ impl ForestWindPool {
     }
 }
 
-fn create_limbs_buffer(gpu: &Gpu, initial: &[LimbPose]) -> Owned {
+fn create_limbs_buffer(gpu: &Gpu, initial: &[Limb]) -> Owned {
     let bytes: &[u8] = bytemuck::cast_slice(initial);
     let size = (bytes.len() as u64).max(LIMB_BYTES).div_ceil(4) * 4;
     let buf = Owned::create(
@@ -163,12 +163,14 @@ mod tests {
         let mut pool = ForestWindPool::new(&gpu);
         let p0 = [LimbPose::IDENTITY; 3];
         let p1 = [LimbPose::IDENTITY; 5];
-        let ranges = pool.sync_poses(&gpu, &[(4, &p0), (9, &p1)]).unwrap();
+        let twigs = [TwigPose::default(); 5];
+        let entries = [(4, &p0[..], &twigs[..3]), (9, &p1[..], &twigs[..])];
+        let ranges = pool.sync_poses(&gpu, &entries).unwrap();
         assert_eq!(ranges, vec![(4, 0, 3), (9, 3, 5)]);
         assert!(pool.bytes() >= 8 * LIMB_BYTES);
 
         pool.hard_limit = 4 * LIMB_BYTES;
-        let err = pool.sync_poses(&gpu, &[(4, &p0), (9, &p1)]).unwrap_err();
+        let err = pool.sync_poses(&gpu, &entries).unwrap_err();
         assert!(matches!(
             err,
             RenderError::Oversize {

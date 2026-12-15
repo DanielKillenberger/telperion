@@ -136,10 +136,23 @@ struct Uniforms {
     dew: vec4f, // seconds, fall speed, radius, effective count
     atlas_layers: vec4<u32>, // bark, leaf, reserved, reserved
     /// A contact holds the limbs off rest with no wind to open their sway.
-    contact: vec4<f32>, // posed, reserved, reserved, reserved
+    contact: vec4<f32>, // posed, twig slots that can hold an impulse, reserved, reserved
+    /// The contact impulses ringing in the twigs (`wind.wgsl`), a slot a
+    /// column each: where its axis starts and its radius, the axis and one
+    /// over its squared length, and its deflection.
+    twig: array<mat3x4<f32>, 8>,
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
+
+/// The frame's twig contact impulses, as `eval_limb` reads them in a lit
+/// pass; the sun's passes read their own light block's.
+fn twig_slot_count() -> u32 {
+    return u32(u.contact.y);
+}
+fn twig_slot(k: u32) -> mat3x4<f32> {
+    return u.twig[k];
+}
 /// The sky as light: the scene's sky and the ground under it, baked into a
 /// cube whose levels run from a mirror's view to diffuse light (`ibl.rs`).
 @group(0) @binding(1) var sky_map: texture_cube<f32>;

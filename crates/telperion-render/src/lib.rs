@@ -515,7 +515,7 @@ impl Renderer {
         let moved = row.sun_azimuth != self.scene.row().sun_azimuth;
         self.scene.set_row(row);
         if self.scene.row().wind_strength <= 0.0 && self.wind.calm() {
-            self.wind_gpu.upload(&self.gpu, self.wind.poses());
+            self.wind_gpu.upload(&self.gpu, &self.wind);
         }
         if let (true, Some(bounds)) = (moved, self.bounds) {
             self.place_figure(scene::figure_placement(bounds, row.sun_azimuth).0);
@@ -657,9 +657,9 @@ impl Renderer {
         if (strength > 0.0 || self.wind.touched()) && self.view != View::Leaf {
             self.ensure_wind_maps();
             self.wind.advance(seconds, strength, dir_rad, gust);
-            self.wind_gpu.upload(&self.gpu, self.wind.poses());
+            self.wind_gpu.upload(&self.gpu, &self.wind);
         } else if self.wind.reset() {
-            self.wind_gpu.upload(&self.gpu, self.wind.poses());
+            self.wind_gpu.upload(&self.gpu, &self.wind);
         }
     }
 
@@ -840,6 +840,7 @@ impl Renderer {
         self.scene.set_foliage_prefix(self.foliage.prefix_share());
         self.scene.set_organ_prefix(self.organ.prefix_share());
         self.scene.contact_posed = self.wind.contact_moved();
+        self.scene.twig_slots = wind::TwigSlots::of(&self.wind);
         self.scene
             .set_frame(&self.gpu, camera, viewport, &light, self.view);
         let (shadow_active, shadow_prefix) = self.foliage.shadow_prefix();
@@ -853,6 +854,7 @@ impl Renderer {
             self.scene.leaf_reference(),
             wind,
             self.scene.contact_posed,
+            &self.scene.twig_slots,
         );
         // The sun's side is drawn again only when what it sees changed
         // (fn-246), its wood surfaced into the buffers the camera's is
