@@ -45,6 +45,7 @@ pub fn centroid(points: &[(&Family, f64)]) -> Result<Family> {
     }
     mean.traits.form.apical_relax_height_m = apical_relax_height_centroid(&shares);
     mean.traits.form.stem_fork_height_m = led(&shares, stem_fork_height);
+    mean.traits.form.stem_fork_spread_m = led(&shares, stem_fork_spread);
     mean.traits.form.trunk_swell_at = led(&shares, trunk_swell_at);
     Ok(mean)
 }
@@ -113,6 +114,7 @@ fn mixed(a: &Family, b: &Family, t: f64) -> Result<Family> {
     f.traits.form.apical_relax_height_m = apical_relax_height(a, b, t);
     let ends = [(a, 1.0 - t), (b, t)];
     f.traits.form.stem_fork_height_m = led(&ends, stem_fork_height);
+    f.traits.form.stem_fork_spread_m = led(&ends, stem_fork_spread);
     f.traits.form.trunk_swell_at = led(&ends, trunk_swell_at);
     Ok(f)
 }
@@ -121,6 +123,12 @@ fn mixed(a: &Family, b: &Family, t: f64) -> Result<Family> {
 fn stem_fork_height(f: &Family) -> (f64, f64) {
     let form = &f.traits.form;
     (form.stem_fork_height_m, form.stem_fork)
+}
+
+/// How far about its height a fork reaches and how strongly stems fork.
+fn stem_fork_spread(f: &Family) -> (f64, f64) {
+    let form = &f.traits.form;
+    (form.stem_fork_spread_m, form.stem_fork)
 }
 
 /// Where a bole's swelling peaks and how far the bole swells.
@@ -350,12 +358,14 @@ mod tests {
             f
         };
         let plain = make(0.0, 0.0, 0.0, 0.45);
-        let clump = make(0.8, 1.5, 2.0, 0.30);
+        let mut clump = make(0.8, 1.5, 2.0, 0.30);
+        clump.traits.form.stem_fork_spread_m = 0.7;
         for t in [1e-9, 0.25, 0.5, 0.999] {
             let f = families(&plain, &clump, t).unwrap().traits.form;
             assert!(f64::abs(f.stem_fork - 0.8 * t) < 1e-12);
             assert!(f64::abs(f.trunk_swell - 2.0 * t) < 1e-12);
             assert!(f64::abs(f.stem_fork_height_m - 1.5) < 1e-12, "{t}");
+            assert!(f64::abs(f.stem_fork_spread_m - 0.7) < 1e-12, "{t}");
             assert!(f64::abs(f.trunk_swell_at - 0.30) < 1e-12, "{t}");
         }
         let ends = [(0.0, &plain), (1.0, &clump)];
@@ -382,8 +392,11 @@ mod tests {
             assert_eq!(f.traits.form.trunk_swell_at, at);
             f.validate().unwrap();
         }
-        let f = families(&plain, &make(1.0, 20.0, 0.0, 0.45), 0.07).unwrap();
+        let mut wide = make(1.0, 20.0, 0.0, 0.45);
+        wide.traits.form.stem_fork_spread_m = 12.0;
+        let f = families(&plain, &wide, 0.07).unwrap();
         assert_eq!(f.traits.form.stem_fork_height_m, 20.0);
+        assert_eq!(f.traits.form.stem_fork_spread_m, 12.0);
         f.validate().unwrap();
         let c = make(0.5, 6.0, 0.5, 0.8);
         let perms = [

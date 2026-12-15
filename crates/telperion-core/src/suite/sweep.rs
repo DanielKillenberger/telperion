@@ -230,9 +230,10 @@ const HELD: &[&str] = &[
     "/canopy/sprayFlatten",
     "/element/scaleAppress",
     // multistem-and-caudex-trunk: every shipped preset forks no stem and
-    // swells no bole, where all four rows are dormant.
+    // swells no bole, where all five rows are dormant.
     "/traits/form/stemFork",
     "/traits/form/stemForkHeightM",
+    "/traits/form/stemForkSpreadM",
     "/traits/form/trunkSwell",
     "/traits/form/trunkSwellAt",
 ];

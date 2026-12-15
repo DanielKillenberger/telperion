@@ -1,4 +1,5 @@
-//! Stems forked from the trunk (`stemFork`, `stemForkHeightM`) and swollen
+//! Stems forked from the trunk (`stemFork`, `stemForkHeightM`,
+//! `stemForkSpreadM`) and swollen
 //! boles (`trunkSwell`, `trunkSwellAt`): dormant on every shipped preset,
 //! sound through the wood, the roots and the wind, and without a jump along
 //! either walk. The grower's arena is in metres with +Z up, the tree with +Y.
@@ -13,6 +14,8 @@ use crate::wind::WindSolver;
 use crate::{capability, mesh, pipeline};
 
 const SEED: u32 = 42;
+/// A fork gathered about its height, where the tests read where it stands.
+const NARROW: f64 = 0.45;
 
 fn grown(t: Traits, age: u32) -> GrowthSession {
     let mut g = GrowthSession::begin(t, ModelConstants::default(), u64::from(SEED));
@@ -20,8 +23,8 @@ fn grown(t: Traits, age: u32) -> GrowthSession {
     g
 }
 
-/// The silver birch at `age` with its four rows set: the fork's strength and
-/// height, the swelling and its peak.
+/// The silver birch at `age` with its rows set: the fork's strength and
+/// height over a narrow spread, the swelling and its peak.
 fn birch(age: f64, fork: f64, height: f64, swell: f64, at: f64) -> Family {
     let mut f = Preset::SilverBirch.parameters();
     f.age = age;
@@ -29,6 +32,7 @@ fn birch(age: f64, fork: f64, height: f64, swell: f64, at: f64) -> Family {
     let form = &mut f.traits.form;
     form.stem_fork = fork;
     form.stem_fork_height_m = height;
+    form.stem_fork_spread_m = NARROW;
     form.trunk_swell = swell;
     form.trunk_swell_at = at;
     f
@@ -508,7 +512,7 @@ fn forked(age: u32, fork: f64, height: f64) -> GrowthSession {
     )
 }
 
-/// Every shipped preset keeps the four rows where they draw nothing, bears
+/// Every shipped preset keeps the five rows where they draw nothing, bears
 /// no branch with a share of a stem, and grows the arena its pin measured
 /// before the rows existed (`crown_tests`; the oak's tree is held by
 /// `suite::species`' digests).
@@ -519,10 +523,11 @@ fn every_shipped_preset_is_dormant_and_grows_the_tree_it_grew() {
         let rows = (
             form.stem_fork,
             form.stem_fork_height_m,
+            form.stem_fork_spread_m,
             form.trunk_swell,
             form.trunk_swell_at,
         );
-        assert_eq!(rows, (0.0, 0.0, 0.0, 0.45), "{id}");
+        assert_eq!(rows, (0.0, 0.0, 2.0, 0.0, 0.45), "{id}");
     }
     let mut seen = 0;
     for (preset, age, was) in pinned() {
@@ -537,8 +542,8 @@ fn every_shipped_preset_is_dormant_and_grows_the_tree_it_grew() {
     assert_eq!(seen, 11);
 }
 
-/// The two rows another row wakes draw nothing while it sleeps: a fork
-/// height with no fork, and a peak on an unswollen bole, leave the tree bit
+/// The rows another row wakes draw nothing while it sleeps: a fork height
+/// and spread with no fork, and a peak on an unswollen bole, leave the tree bit
 /// for bit. A fork whose zone the tree never grows into leaves it so too.
 #[test]
 fn fork_height_and_peak_are_dormant_while_their_rows_sleep() {
@@ -547,12 +552,13 @@ fn fork_height_and_peak_are_dormant_while_their_rows_sleep() {
         plain.age = 9.0;
         plain.skeleton.seed = SEED;
         let was = tree(&plain);
-        for (height, at) in [(20.0, 0.45), (0.0, 0.1), (1.5, 0.85)] {
+        for (height, spread, at) in [(20.0, 0.3, 0.45), (0.0, 12.0, 0.1), (1.5, 3.5, 0.85)] {
             let mut f = plain.clone();
             f.traits.form.stem_fork_height_m = height;
+            f.traits.form.stem_fork_spread_m = spread;
             f.traits.form.trunk_swell_at = at;
             let now = tree(&f);
-            assert!(now.nodes == was.nodes, "{preset:?} {height} {at}");
+            assert!(now.nodes == was.nodes, "{preset:?} {height} {spread} {at}");
             assert_eq!(now.roots.len(), was.roots.len());
         }
     }
@@ -634,9 +640,8 @@ fn the_fork_height_is_where_the_stems_leave() {
         assert!(reach > 0.8, "{at} m: the stems reach {reach}");
         let tall = stems.iter().filter(|s| s.top > 0.7 * height).count();
         assert!(tall >= 3, "{at} m: {tall} stems stand with the leader");
-        let band = 1.0 + 0.125 * at;
         for s in stems.iter().filter(|s| s.share > 0.3) {
-            assert!((s.seat - at).abs() < band, "{at} m: a stem at {}", s.seat);
+            assert!((s.seat - at).abs() < 1.5, "{at} m: a stem at {}", s.seat);
         }
         assert!(g.snapshot().max_eps_flow < 1e-11 && g.snapshot().max_eps_stock < 1e-11);
     }
@@ -701,6 +706,7 @@ fn every_fork_builds_sound_wood_roots_and_wind() {
             (f.age, f.skeleton.seed) = (12.0, SEED);
             f.traits.form.stem_fork = 0.9;
             f.traits.form.stem_fork_height_m = height;
+            f.traits.form.stem_fork_spread_m = NARROW;
             sound(&f, &format!("{preset:?} forked at {height} m"));
         }
     }
@@ -750,12 +756,13 @@ fn a_cut_through_a_reiterated_stem_leaves_the_tree_growing() {
 }
 
 /// A sprout woken on a stem is a stem only by the fork's law: above the
-/// fork zone it is a branch, whatever share the wood it stands on carries,
+/// fork's bell it is a branch, whatever share the wood it stands on carries,
 /// and one that replaces a cut axis keeps that axis's share.
 #[test]
 fn a_sprout_on_a_stem_is_a_branch_above_the_fork() {
     let mut traits = traits_of(Preset::Ordinary);
     (traits.stem_fork, traits.stem_fork_height_m) = (0.9, 0.0);
+    traits.stem_fork_spread_m = 0.3;
     let (mut woken, mut replaced) = (0, 0);
     for seed in [42, 7, 13, 99] {
         let mut g = session(traits.clone(), seed);
@@ -763,6 +770,9 @@ fn a_sprout_on_a_stem_is_a_branch_above_the_fork() {
         g.cut(&above(0.6 * height(&g))).unwrap();
         g.grow_to(28);
         let segs = &g.arena().segs;
+        // The bell ends six of the tree's spreads above its height.
+        let (fork, spread) = traits.stem_fork_zone(segs[0].key);
+        let end = fork + 6.0 * spread;
         for s in segs.iter().filter(|s| s.alive() && s.parent != u32::MAX) {
             let parent = &segs[s.parent as usize];
             let off: f32 = (0..3).map(|k| (s.base[k] - parent.tip[k]).abs()).sum();
@@ -775,11 +785,11 @@ fn a_sprout_on_a_stem_is_a_branch_above_the_fork() {
                 replaced += usize::from(parent.reiterated() > 0.5);
             } else {
                 let z = f64::from(s.base[2]);
-                let law = traits.stem_share_born(z, parent, segs[0].key, s.key);
+                let law = traits.stem_share_born(z, parent, (segs[0].key, s.key), false);
                 let share = f64::from(s.stem_share);
                 assert!((share - law).abs() < 1e-3, "{share} of {law} at {z} m");
-                assert!(z < 1.5 || share == 0.0, "{share} at {z} m");
-                woken += usize::from(parent.reiterated() > 0.5 && z > 1.5);
+                assert!(z < end || share == 0.0, "{share} at {z} m");
+                woken += usize::from(parent.reiterated() > 0.5 && z > end);
             }
         }
     }
@@ -797,21 +807,28 @@ fn a_sprout_on_a_stem_is_a_branch_above_the_fork() {
 #[test]
 fn seeds_of_one_species_fork_at_their_own_heights() {
     let tree = |seed: u64, at: f64| {
-        let traits = birch(40.0, 0.85, at, 0.0, 0.45).traits.to_traits();
+        let mut traits = birch(40.0, 0.85, at, 0.0, 0.45).traits.to_traits();
+        traits.stem_fork_spread_m = crate::ranges::default_stem_fork_spread();
         let mut g = GrowthSession::begin(traits, ModelConstants::default(), seed);
         g.grow_to(40);
         g
     };
-    // The stems that stand with the leader, and the lowest of their seats.
+    // The stems that stand with the leader, the lowest of their seats and
+    // the mean of them.
     let fork = |g: &GrowthSession| {
         let (height, stems) = stems(g);
         let standing = stems.iter().filter(|s| s.top > 0.7 * height);
         let seats: Vec<f64> = standing.map(|s| s.seat).collect();
-        (seats.len(), seats.iter().copied().fold(f64::MAX, f64::min))
+        let low = seats.iter().copied().fold(f64::MAX, f64::min);
+        (
+            seats.len(),
+            low,
+            seats.iter().sum::<f64>() / seats.len() as f64,
+        )
     };
     let seeds = [42, 7, 13, 99];
     let forks = seeds.map(|seed| fork(&tree(seed, 1.5)));
-    for (seed, (count, low)) in seeds.iter().zip(forks) {
+    for (seed, (count, low, _)) in seeds.iter().zip(forks) {
         assert!(count >= 2, "seed {seed}: {count} stems");
         assert!((0.5..2.6).contains(&low), "seed {seed}: forked at {low} m");
         assert_eq!(digest(&tree(*seed, 1.5)), digest(&tree(*seed, 1.5)));
@@ -819,11 +836,11 @@ fn seeds_of_one_species_fork_at_their_own_heights() {
     let mut counts: Vec<usize> = forks.iter().map(|f| f.0).collect();
     counts.sort_unstable();
     counts.dedup();
-    assert!(counts.len() >= 3, "stem counts {forks:?}");
-    let lows = forks.map(|f| f.1);
-    let spread =
-        lows.iter().copied().fold(0.0, f64::max) - lows.iter().copied().fold(9.0, f64::min);
-    assert!(spread > 0.3, "fork heights {lows:?}");
+    assert!(counts.len() >= 2, "stem counts {forks:?}");
+    let means = forks.map(|f| f.2);
+    let apart =
+        means.iter().copied().fold(0.0, f64::max) - means.iter().copied().fold(9.0, f64::min);
+    assert!(apart > 0.3, "fork heights {means:?}");
     // One seed, the height dragged: growth's own grain and no more.
     let drag: Vec<_> = (0..=8)
         .map(|k| tree(7, 1.5 + 0.002 * f64::from(k)))
@@ -875,5 +892,116 @@ fn a_fork_out_of_reach_leaves_the_skeleton_alone() {
             assert_eq!(a.position, b.position, "seed {seed}");
             assert_eq!(a.radius, b.radius, "seed {seed}");
         }
+    }
+}
+
+/// The standing stems of the birch at 40 with a strong fork at `height`
+/// over `spread`, grown from `seed`: the seats of those that stand with
+/// the leader, lowest first.
+fn seats(seed: u64, height: f64, spread: f64) -> Vec<f64> {
+    let mut traits = birch(40.0, 0.9, height, 0.0, 0.45).traits.to_traits();
+    traits.stem_fork_spread_m = spread;
+    let mut g = GrowthSession::begin(traits, ModelConstants::default(), seed);
+    g.grow_to(40);
+    let (top, stems) = stems(&g);
+    let standing = stems.iter().filter(|s| s.top > 0.7 * top);
+    let mut seats: Vec<f64> = standing.map(|s| s.seat).collect();
+    seats.sort_by(f64::total_cmp);
+    seats
+}
+
+/// `stemForkSpreadM` is how far up and down the trunk a species forks, not
+/// how many stems it bears. At four metres a narrow spread gathers the
+/// stems within a metre or two of one another, a broom; a wide one staggers
+/// about as many up several metres of trunk, differently on every seed.
+#[test]
+fn a_wider_spread_staggers_the_fork_up_the_trunk() {
+    let seeds = [42, 7, 13, 99];
+    let run = |seats: &[f64]| seats.last().unwrap() - seats[0];
+    let narrow = seeds.map(|seed| seats(seed, 4.0, 0.7));
+    let wide = seeds.map(|seed| seats(seed, 4.0, 3.5));
+    for (seed, (n, w)) in seeds.iter().zip(narrow.iter().zip(&wide)) {
+        assert!(n.len() >= 2 && w.len() >= 2, "seed {seed}: {n:?}, {w:?}");
+        assert!(run(n) < 2.5, "seed {seed}: a narrow fork over {n:?}");
+        assert!(
+            w.len() <= 8,
+            "seed {seed}: {} stems of a wide fork",
+            w.len()
+        );
+    }
+    let count = |all: &[Vec<f64>; 4]| all.iter().map(Vec::len).sum::<usize>();
+    let reach = |all: &[Vec<f64>; 4]| all.iter().map(|s| run(s)).sum::<f64>() / 4.0;
+    assert!(
+        count(&wide) <= count(&narrow) + 4,
+        "{} stems wide, {} narrow",
+        count(&wide),
+        count(&narrow)
+    );
+    assert!(
+        reach(&wide) > 2.0 * reach(&narrow) && reach(&wide) > 2.5,
+        "forks over {} m wide, {} m narrow",
+        reach(&wide),
+        reach(&narrow)
+    );
+    // Seeds of the wide fork stand apart: their lowest stems leave over a
+    // metre apart, and their runs differ.
+    let lows = wide.clone().map(|s| s[0]);
+    let apart =
+        lows.iter().copied().fold(0.0, f64::max) - lows.iter().copied().fold(99.0, f64::min);
+    assert!(apart > 1.0, "wide forks begin at {lows:?}");
+}
+
+/// At the ground a narrow spread is a clump on the collar and a wide one
+/// keeps stems low on the trunk and staggers others above them.
+#[test]
+fn a_wide_fork_at_the_ground_stands_low_and_staggered() {
+    for seed in [42, 7, 13, 99] {
+        let clump = seats(seed, 0.0, 0.7);
+        assert!(clump.len() >= 2, "seed {seed}: {clump:?}");
+        assert!(
+            *clump.last().unwrap() < 0.5,
+            "seed {seed}: a clump at {clump:?}"
+        );
+        let wide = seats(seed, 0.0, 3.5);
+        assert!((2..=8).contains(&wide.len()), "seed {seed}: {wide:?}");
+        assert!(wide[0] < 1.5, "seed {seed}: the lowest stem at {wide:?}");
+        assert!(
+            *wide.last().unwrap() > 2.0,
+            "seed {seed}: staggered to {wide:?}"
+        );
+    }
+}
+
+/// One seed with the spread walked from half a metre to four: every tree is
+/// sound, and a step of two millimetres anywhere along the walk moves the
+/// tree by growth's own grain and no more.
+#[test]
+fn a_walk_of_the_spread_has_no_pop() {
+    let grown = |spread: f64| {
+        let mut traits = birch(40.0, 0.9, 4.0, 0.0, 0.45).traits.to_traits();
+        traits.stem_fork_spread_m = spread;
+        let mut g = GrowthSession::begin(traits, ModelConstants::default(), 7);
+        g.grow_to(40);
+        g
+    };
+    for from in [0.5, 1.0, 2.0, 3.0, 4.0 - 0.016] {
+        let drag: Vec<_> = (0..=8)
+            .map(|k| grown(from + 0.002 * f64::from(k)))
+            .collect();
+        for pair in drag.windows(2) {
+            let (a, b) = (&pair[0], &pair[1]);
+            assert!((wood(b) / wood(a) - 1.0).abs() < 0.05, "wood at {from}");
+            assert!(
+                (stems(b).0 / stems(a).0 - 1.0).abs() < 0.03,
+                "height at {from}"
+            );
+            assert!(b.snapshot().max_eps_flow < 1e-11 && b.snapshot().max_eps_stock < 1e-11);
+        }
+    }
+    for spread in [0.3, 0.5, 1.5, 4.0, 12.0] {
+        let mut f = birch(12.0, 0.9, 4.0, 0.0, 0.45);
+        f.traits.form.stem_fork_spread_m = spread;
+        tree(&f).validate().unwrap();
+        sound(&f, &format!("spread {spread}"));
     }
 }

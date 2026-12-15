@@ -4,14 +4,47 @@
 use super::arena::Segment;
 use super::rng::{key_mix, unit_f64};
 use super::traits::{ModelConstants, Traits};
+use crate::math::Transcendental;
 
 /// The buds the fork zone releases on the first stem at full `stem_fork`.
 const STEM_FORK_BUDS: f64 = 4.0;
-/// How far a tree's own fork height may stand from its species', in bands.
-const FORK_HEIGHT_DRIFT: f64 = 0.4;
+/// How far a tree's own fork height may stand from its species', in spreads.
+const FORK_HEIGHT_DRIFT: f64 = 0.6;
+/// The spreads from a tree's fork height at which its bell ends: past them
+/// no bud is released and none is a stem, so a fork a tree never reaches
+/// leaves it the tree it was.
+const FORK_REACH: f64 = 6.0;
+/// The normal bell's height at `FORK_REACH`, taken off it so it ends at zero.
+const FORK_FLOOR: f64 = 1.522_997_974_471_262_8e-8;
 /// The likelihood over which a bud's stem share rises from none to whole.
 const FORK_DRAW_SOFT: f64 = 0.3;
+/// The spread of a bell whose every lucky bud forks. A wider bell passes as
+/// many buds over more trunk, each by a lot as much harder to draw.
+const FORK_DENSE_M: f64 = 0.5;
 const TAG_FORK: u64 = 0x464F_524B;
+
+/// The share of a normal bell below `u` spreads from its middle, for `u`
+/// within `FORK_REACH`: the normal distribution by Abramowitz and Stegun's
+/// 7.1.26, within 1e-7 of it, less what lies beyond the reach, as a share
+/// of what lies within it.
+fn normal_below(u: f64) -> f64 {
+    let whole = |u: f64| {
+        let x = u.abs() * std::f64::consts::FRAC_1_SQRT_2;
+        let t = 1.0 / (1.0 + 0.327_591_1 * x);
+        let poly = t
+            * (0.254_829_592
+                + t * (-0.284_496_736
+                    + t * (1.421_413_741 + t * (-1.453_152_027 + t * 1.061_405_429))));
+        let tail = 0.5 * poly * (-x * x).exp_fixed();
+        if u < 0.0 {
+            tail
+        } else {
+            1.0 - tail
+        }
+    };
+    let beyond = whole(-FORK_REACH);
+    ((whole(u) - beyond) / (1.0 - 2.0 * beyond)).clamp(0.0, 1.0)
+}
 
 #[inline]
 pub(super) fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
@@ -201,44 +234,38 @@ impl Traits {
         }
     }
 
-    /// One tree's fork zone, its height and its band in metres: the
-    /// species' favoured height (`stem_fork_height_m`) and band, a metre at
-    /// the ground and gently wider with the height, each moved by a draw of
-    /// the tree's `root` key, so two seeds of one species fork at different
-    /// heights over different depths. A fork at the ground stays there.
-    fn stem_fork_zone(&self, root: u64) -> (f64, f64) {
-        let band = 1.0 + 0.125 * self.stem_fork_height_m;
-        let reach = self.stem_fork_height_m.min(FORK_HEIGHT_DRIFT * band);
+    /// One tree's fork bell, its height and its spread in metres: the
+    /// species' favoured height (`stem_fork_height_m`) and spread
+    /// (`stem_fork_spread_m`), each moved by a draw of the tree's `root`
+    /// key, so two seeds of one species fork at different heights over
+    /// different depths. A fork at the ground stays there.
+    pub fn stem_fork_zone(&self, root: u64) -> (f64, f64) {
+        let spread = self.stem_fork_spread_m;
+        let reach = self.stem_fork_height_m.min(FORK_HEIGHT_DRIFT * spread);
         let drift = 2.0 * unit_f64(key_mix(root, TAG_FORK, 1, 0)) - 1.0;
         let width = 0.75 + 0.5 * unit_f64(key_mix(root, TAG_FORK, 2, 0));
-        (self.stem_fork_height_m + drift * reach, band * width)
+        (self.stem_fork_height_m + drift * reach, spread * width)
     }
 
-    /// How far `z` is from the tree's fork height, in bands: its fork zone
-    /// reaches one band above and below.
+    /// How far `z` is from the tree's fork height, in its spreads, no
+    /// further than the bell reaches.
     #[inline]
     fn stem_fork_offset(&self, z: f64, root: u64) -> f64 {
-        let (height, band) = self.stem_fork_zone(root);
-        ((z - height) / band).clamp(-1.0, 1.0)
+        let (height, spread) = self.stem_fork_zone(root);
+        ((z - height) / spread).clamp(-FORK_REACH, FORK_REACH)
     }
 
     /// How likely a bud at height `z` is to grow as a stem: `stem_fork` at
-    /// the tree's fork height, easing to nothing a band above and below it.
+    /// the tree's fork height, falling as a normal bell with the distance
+    /// from it, to exactly nothing `FORK_REACH` spreads away.
     #[inline]
     pub fn stem_fork_at(&self, z: f64, root: u64) -> f64 {
         if self.stem_fork <= 0.0 {
             return 0.0;
         }
         let u = self.stem_fork_offset(z, root);
-        let near = 1.0 - u * u;
-        self.stem_fork * near * near
-    }
-
-    /// The height a clump's stems are seated toward on the collar of the
-    /// tree `root` keys.
-    #[inline]
-    pub fn stem_fork_height(&self, root: u64) -> f64 {
-        self.stem_fork_zone(root).0
+        let bell = ((-0.5 * u * u).exp_fixed() - FORK_FLOOR) / (1.0 - FORK_FLOOR);
+        self.stem_fork * bell.max(0.0)
     }
 
     /// How much of a stem `parent` hands on to the shoots born on it: all
@@ -258,37 +285,50 @@ impl Traits {
     /// likelihood, so a fixed seed moves without a jump as a row is
     /// dragged while two seeds pick different buds. Zero wherever
     /// `stem_fork` is, and every bud's whole lineage at a likelihood of one.
+    /// `collar` is whether the bud is of the collar's own flush.
     #[inline]
-    pub fn stem_share_born(&self, z: f64, parent: &Segment, root: u64, key: u64) -> f64 {
+    pub fn stem_share_born(
+        &self,
+        z: f64,
+        parent: &Segment,
+        (root, key): (u64, u64),
+        collar: bool,
+    ) -> f64 {
         let likely = self.stem_fork_at(z, root);
         if likely <= 0.0 {
             return 0.0;
         }
-        let from = (1.0 - FORK_DRAW_SOFT) * unit_f64(key_mix(key, TAG_FORK, 3, 0));
+        // A bell wider than `FORK_DENSE_M` holds more buds, so each needs a
+        // luckier lot: the stems it bears stay as many, further apart. The
+        // collar's buds stand for the bell the ground cut off, gathered
+        // on them, and are spared by that share of it.
+        let wide = (FORK_DENSE_M / self.stem_fork_zone(root).1).min(1.0);
+        let under = if collar {
+            normal_below(self.stem_fork_offset(0.0, root))
+        } else {
+            0.0
+        };
+        let dense = wide + (1.0 - wide) * under;
+        let lot = unit_f64(key_mix(key, TAG_FORK, 3, 0)) / dense;
+        let from = (1.0 - FORK_DRAW_SOFT) * lot;
         smoothstep(from, from + FORK_DRAW_SOFT, likely) * Self::stem_lineage(parent)
     }
 
     /// The buds a flush of `parent` releases beside its own between heights
     /// `lo` and `hi`, where the fork lifts the leader's hold on them: the
-    /// fork's strength summed over that height, `STEM_FORK_BUDS` in all for
-    /// a first stem that climbs through the whole zone at full `stem_fork`,
-    /// however many flushes it takes. A flush from the collar has no `lo`:
-    /// it releases what the ground cut off.
+    /// bell's share between those heights, `STEM_FORK_BUDS` in all for a
+    /// first stem that climbs through the whole of it at full `stem_fork`,
+    /// however many flushes it takes and however wide the bell is. A flush
+    /// from the collar has no `lo`: it releases what the ground cut off.
     #[inline]
     pub fn stem_buds_released(&self, lo: Option<f64>, hi: f64, parent: &Segment, root: u64) -> f64 {
         if self.stem_fork <= 0.0 {
             return 0.0;
         }
-        // The fork's strength summed from below the zone up to the offset
-        // `u`, as a share of the whole. Below the zone and under the ground
-        // are the same offset, so a zone a flush never reaches releases
-        // exactly nothing.
-        let below = |u: f64| {
-            let u2 = u * u;
-            0.5 + 0.9375 * u * (1.0 - u2 * (2.0 / 3.0 - 0.2 * u2))
-        };
-        let from = lo.map_or(-1.0, |z| self.stem_fork_offset(z, root));
-        let span = (below(self.stem_fork_offset(hi, root)) - below(from)).max(0.0);
+        // Below the bell and under the ground are the same offset, so a
+        // bell a flush never reaches releases exactly nothing.
+        let from = lo.map_or(-FORK_REACH, |z| self.stem_fork_offset(z, root));
+        let span = (normal_below(self.stem_fork_offset(hi, root)) - normal_below(from)).max(0.0);
         STEM_FORK_BUDS * self.stem_fork * span * Self::stem_lineage(parent)
     }
 

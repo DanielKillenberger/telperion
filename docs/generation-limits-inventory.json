@@ -4579,9 +4579,27 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
-    "site": ". clamp ( - 1 . 0 , 1 . 0 )",
+    "site": ". clamp ( - FORK_REACH , FORK_REACH )",
     "classification": "algorithm",
-    "reason": "The fork zone's envelope is defined one band above and below the fork height and is flat beyond it; stemForkHeightM carries the row's own range (multistem-and-caudex-trunk)."
+    "reason": "The fork's bell is defined to six spreads above and below the tree's fork height and is exactly nothing beyond, so a fork a tree never reaches leaves it unchanged; stemForkHeightM and stemForkSpreadM carry the rows' own ranges (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The share of the fork's bell below a height is a share, held in its range against the approximation's rounding (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "The fork's bell less its height at its reach is non-negative; the guard holds it there against rounding at the reach (multistem-and-caudex-trunk)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A bell wider than FORK_DENSE_M thins each bud's lot so the stems it bears stay as many; a narrower one thins nothing. A share of buds, not a bound on growth (multistem-and-caudex-trunk)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
@@ -4603,7 +4621,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
-    "site": ". min ( FORK_HEIGHT_DRIFT * band )",
+    "site": ". min ( FORK_HEIGHT_DRIFT * spread )",
     "classification": "algorithm",
     "reason": "A tree's own fork height drifts from its species' by no more than that height itself, so a fork at the ground stays at the ground; a placement, not a bound on growth (multistem-and-caudex-trunk)."
   },

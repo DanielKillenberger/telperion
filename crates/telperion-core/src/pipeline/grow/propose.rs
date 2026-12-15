@@ -17,9 +17,9 @@ const TAG_RELAY_SIS: u64 = 0x5253_4953;
 const TAG_LAT_KEY: u64 = 0x4C41_544B;
 const TAG_EPI_KEY: u64 = 0x4550_494B;
 /// The lowest a stem leaves the collar, and the run of wood above it the
-/// stems of a clump are seated along.
+/// stems of a clump are seated along, in the tree's fork spreads.
 const COLLAR_SEAT_M: f64 = 0.02;
-const COLLAR_SPREAD_M: f64 = 0.18;
+const COLLAR_SPREAD: f64 = 0.45;
 
 #[derive(Debug, Clone)]
 pub struct CommittedNewSeg {
@@ -242,8 +242,9 @@ fn fork_seat(s: &Segment, key: u64, above: f64, traits: &Traits) -> Option<f64> 
     if traits.stem_fork <= 0.0 || s.parent != u32::MAX {
         return None;
     }
-    let seat = traits.stem_fork_height(s.key).max(COLLAR_SEAT_M)
-        + COLLAR_SPREAD_M * unit_f64(key_mix(key, 13, 14, 15));
+    let (height, spread) = traits.stem_fork_zone(s.key);
+    let seat =
+        height.max(COLLAR_SEAT_M) + COLLAR_SPREAD * spread * unit_f64(key_mix(key, 13, 14, 15));
     let grown = s.length + above;
     let near = 1.0 - traits.stem_fork;
     (seat < grown).then(|| grown + (1.0 - near * near) * (seat - grown))
@@ -329,7 +330,10 @@ pub fn build_proposal(
                 let (order, stem) = if s.flags & FLAG_SEVERED != 0 {
                     (s.order, s.stem_share)
                 } else {
-                    (1, traits.stem_share_born(mid[2], s, root, key) as f32)
+                    (
+                        1,
+                        traits.stem_share_born(mid[2], s, (root, key), false) as f32,
+                    )
                 };
                 extras.push(TrialSeg {
                     parent: cand.seg_idx,
@@ -460,7 +464,7 @@ pub fn build_proposal(
                         is_stem: false,
                     });
                     if record {
-                        let stem = traits.stem_share_born(base[2], s, root, key);
+                        let stem = traits.stem_share_born(base[2], s, (root, key), false);
                         let pa = (s.pa + (1.0 - stem) * (mc.relay_pa_frac * pa_step_eff)).min(1.0);
                         meta_segs.push(CommittedNewSeg {
                             parent: cand.seg_idx,
@@ -567,7 +571,12 @@ pub fn build_proposal(
                             is_stem: false,
                         });
                         if record {
-                            let stem = traits.stem_share_born(attach_pos[2], s, root, lat_key);
+                            let stem = traits.stem_share_born(
+                                attach_pos[2],
+                                s,
+                                (root, lat_key),
+                                s.parent == u32::MAX,
+                            );
                             meta_segs.push(CommittedNewSeg {
                                 parent: lat_parent,
                                 key: lat_key,
