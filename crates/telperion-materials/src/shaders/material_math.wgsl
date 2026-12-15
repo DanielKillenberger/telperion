@@ -696,22 +696,17 @@ fn leaf_blade_curl_slopes(
         return vec2f(0.0);
     }
     let det = dpdx_uv.x * dpdy_uv.y - dpdy_uv.x * dpdx_uv.y;
-    var len_m = 0.068;
-    var half_w = 0.030;
-    if (abs(det) > 1e-12) {
-        let inv_det = 1.0 / det;
-        let dp_ds = (dpdx_p * dpdy_uv.y - dpdy_p * dpdx_uv.y) * inv_det;
-        let dp_dv = (dpdy_p * dpdx_uv.x - dpdx_p * dpdy_uv.x) * inv_det;
-        let raw_len = length(dp_ds);
-        let raw_hw = length(dp_dv);
-        if (raw_len > 1e-4) {
-            len_m = raw_len;
-        }
-        if (raw_hw > 1e-4) {
-            half_w = raw_hw;
-        }
+    if (abs(det) <= 1e-12) {
+        return vec2f(0.0);
     }
-    return vec2f(curl.y / len_m, curl.z / half_w);
+    let inv_det = 1.0 / det;
+    let dp_ds = (dpdx_p * dpdy_uv.y - dpdy_p * dpdx_uv.y) * inv_det;
+    let dp_dv = (dpdy_p * dpdx_uv.x - dpdx_p * dpdy_uv.x) * inv_det;
+    let raw_len = length(dp_ds);
+    let raw_hw = length(dp_dv);
+    let slope_s = select(0.0, curl.y / raw_len, raw_len > 1e-7);
+    let slope_v = select(0.0, curl.z / raw_hw, raw_hw > 1e-7);
+    return vec2f(slope_s, slope_v);
 }
 
 // Perturb a leaf's geometric surface normal by both atlas venation/bullation

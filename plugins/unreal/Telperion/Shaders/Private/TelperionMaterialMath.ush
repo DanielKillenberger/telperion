@@ -691,30 +691,22 @@ float3 leaf_blade_curl(float2 coord_1, float2 seed, float thickness_1)
 
 float2 leaf_blade_curl_slopes(float2 coord_2, float2 seed_1, float thickness_2, float3 dpdx_p, float3 dpdy_p, float2 dpdx_uv, float2 dpdy_uv)
 {
-    float len_m = 0.068;
-    float half_w = 0.03;
-
     const float3 _e7 = leaf_blade_curl(coord_2, seed_1, thickness_2);
     if (((abs(_e7.y) + abs(_e7.z)) <= 1e-9)) {
         return (0.0).xx;
     }
     float det = ((dpdx_uv.x * dpdy_uv.y) - (dpdy_uv.x * dpdx_uv.y));
-    if ((abs(det) > 1e-12)) {
-        float inv_det = (1.0 / det);
-        float3 dp_ds = (((dpdx_p * dpdy_uv.y) - (dpdy_p * dpdx_uv.y)) * inv_det);
-        float3 dp_dv = (((dpdy_p * dpdx_uv.x) - (dpdx_p * dpdy_uv.x)) * inv_det);
-        float raw_len = length(dp_ds);
-        float raw_hw = length(dp_dv);
-        if ((raw_len > 0.0001)) {
-            len_m = raw_len;
-        }
-        if ((raw_hw > 0.0001)) {
-            half_w = raw_hw;
-        }
+    if ((abs(det) <= 1e-12)) {
+        return (0.0).xx;
     }
-    float _e52 = len_m;
-    float _e55 = half_w;
-    return float2((_e7.y / _e52), (_e7.z / _e55));
+    float inv_det = (1.0 / det);
+    float3 dp_ds = (((dpdx_p * dpdy_uv.y) - (dpdy_p * dpdx_uv.y)) * inv_det);
+    float3 dp_dv = (((dpdy_p * dpdx_uv.x) - (dpdx_p * dpdy_uv.x)) * inv_det);
+    float raw_len = length(dp_ds);
+    float raw_hw = length(dp_dv);
+    float slope_s = ((raw_len > 1e-7) ? (_e7.y / raw_len) : 0.0);
+    float slope_v = ((raw_hw > 1e-7) ? (_e7.z / raw_hw) : 0.0);
+    return float2(slope_s, slope_v);
 }
 
 float3 leaf_surface_normal(float3 n_3, float3 dpdx_w, float3 dpdy_w, float2 dpdx_c, float2 dpdy_c, float2 encoded, float2 curl_slope, float face_sign, float blur_1)

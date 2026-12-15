@@ -307,32 +307,29 @@ mod tests {
                 return [0.0; 2];
             }
             let det = dpdx_uv[0] * dpdy_uv[1] - dpdy_uv[0] * dpdx_uv[1];
-            let mut len_m = 0.068f32;
-            let mut half_w = 0.030f32;
-            if det.abs() > 1e-12 {
-                let inv_det = 1.0 / det;
-                let dp_ds = [
-                    (dpdx_p[0] * dpdy_uv[1] - dpdy_p[0] * dpdx_uv[1]) * inv_det,
-                    (dpdx_p[1] * dpdy_uv[1] - dpdy_p[1] * dpdx_uv[1]) * inv_det,
-                    (dpdx_p[2] * dpdy_uv[1] - dpdy_p[2] * dpdx_uv[1]) * inv_det,
-                ];
-                let dp_dv = [
-                    (dpdy_p[0] * dpdx_uv[0] - dpdx_p[0] * dpdy_uv[0]) * inv_det,
-                    (dpdy_p[1] * dpdx_uv[0] - dpdx_p[1] * dpdy_uv[0]) * inv_det,
-                    (dpdy_p[2] * dpdx_uv[0] - dpdx_p[2] * dpdy_uv[0]) * inv_det,
-                ];
-                let raw_len =
-                    (dp_ds[0] * dp_ds[0] + dp_ds[1] * dp_ds[1] + dp_ds[2] * dp_ds[2]).sqrt();
-                let raw_hw =
-                    (dp_dv[0] * dp_dv[0] + dp_dv[1] * dp_dv[1] + dp_dv[2] * dp_dv[2]).sqrt();
-                if raw_len > 1e-4 {
-                    len_m = raw_len;
-                }
-                if raw_hw > 1e-4 {
-                    half_w = raw_hw;
-                }
+            if det.abs() <= 1e-12 {
+                return [0.0; 2];
             }
-            [curl[1] / len_m, curl[2] / half_w]
+            let inv_det = 1.0 / det;
+            let dp_ds = [
+                (dpdx_p[0] * dpdy_uv[1] - dpdy_p[0] * dpdx_uv[1]) * inv_det,
+                (dpdx_p[1] * dpdy_uv[1] - dpdy_p[1] * dpdx_uv[1]) * inv_det,
+                (dpdx_p[2] * dpdy_uv[1] - dpdy_p[2] * dpdx_uv[1]) * inv_det,
+            ];
+            let dp_dv = [
+                (dpdy_p[0] * dpdx_uv[0] - dpdx_p[0] * dpdy_uv[0]) * inv_det,
+                (dpdy_p[1] * dpdx_uv[0] - dpdx_p[1] * dpdy_uv[0]) * inv_det,
+                (dpdy_p[2] * dpdx_uv[0] - dpdx_p[2] * dpdy_uv[0]) * inv_det,
+            ];
+            let raw_len = (dp_ds[0] * dp_ds[0] + dp_ds[1] * dp_ds[1] + dp_ds[2] * dp_ds[2]).sqrt();
+            let raw_hw = (dp_dv[0] * dp_dv[0] + dp_dv[1] * dp_dv[1] + dp_dv[2] * dp_dv[2]).sqrt();
+            let slope_s = if raw_len > 1e-7 {
+                curl[1] / raw_len
+            } else {
+                0.0
+            };
+            let slope_v = if raw_hw > 1e-7 { curl[2] / raw_hw } else { 0.0 };
+            [slope_s, slope_v]
         }
 
         // Exact zero at petiole and rigid thick needle.
@@ -382,11 +379,45 @@ mod tests {
             palm_slope[0]
         );
 
-        // Central finite differences across five distinct physical blade sizes spanning
-        // tiny micro-leaves (2.5x1.2 mm) through Date Palm (619.7 mm) & giant fronds (1.50x0.80 m).
+        // S2 specific check crossing the 0.2 mm full-width boundary: 0.15 mm wide blade
+        // (half_w = 0.075 mm = 7.5e-5 m), seed=(0,0), s=0.5, v=0, full flexibility -> exact -11.0.
+        let narrow_dpdx_p = [oak_dpdx_uv[1] * 0.000_075, oak_dpdx_uv[0] * 0.050, 0.0];
+        let narrow_dpdy_p = [oak_dpdy_uv[1] * 0.000_075, oak_dpdy_uv[0] * 0.050, 0.0];
+        let narrow_slope = leaf_blade_curl_slopes_ref(
+            0.5,
+            0.0,
+            [0.0, 0.0],
+            0.5,
+            narrow_dpdx_p,
+            narrow_dpdy_p,
+            oak_dpdx_uv,
+            oak_dpdy_uv,
+        );
+        assert!(
+            (narrow_slope[1] - (-11.0)).abs() < 1e-4,
+            "expected exact 0.15 mm blade dz/dW = -11.0, got {}",
+            narrow_slope[1]
+        );
+        // Degenerate zero Jacobian returns exact 0.0 without NaN.
+        assert_eq!(
+            leaf_blade_curl_slopes_ref(
+                0.5,
+                0.0,
+                [0.0, 0.0],
+                0.5,
+                [0.0; 3],
+                [0.0; 3],
+                [0.0; 2],
+                [0.0; 2],
+            ),
+            [0.0; 2]
+        );
+
+        // Central finite differences across six distinct physical blade sizes spanning
+        // narrow 0.15 mm blades through Date Palm (619.7 mm) & giant fronds (1.50 m).
         let eps = 1e-3f32;
         for &(len_m, half_w) in &[
-            (0.0025f32, 0.0006f32),
+            (0.0025f32, 0.000_075f32),
             (0.050, 0.0185),
             (0.068, 0.030),
             (0.100, 0.0375),
@@ -397,6 +428,8 @@ mod tests {
             let dpdy_uv = [0.004f32, 0.009];
             let dpdx_p = [dpdx_uv[1] * half_w, dpdx_uv[0] * len_m, 0.0];
             let dpdy_p = [dpdy_uv[1] * half_w, dpdy_uv[0] * len_m, 0.0];
+            let tol_l = 5e-4 * (0.068 / len_m).max(1.0);
+            let tol_w = 5e-4 * (0.030 / half_w).max(1.0);
             for seed in [[0.0, 0.0], [0.27, 0.61], [0.83, 0.19]] {
                 for &s in &[0.15f32, 0.5, 0.85] {
                     for &v in &[-0.75f32, 0.0, 0.65] {
@@ -410,12 +443,12 @@ mod tests {
                             - leaf_blade_curl_ref(s, v - eps, seed, 0.55)[0])
                             / (2.0 * eps * half_w);
                         assert!(
-                            (slopes[0] - fd_dl).abs() < 5e-4,
+                            (slopes[0] - fd_dl).abs() < tol_l,
                             "dz/dL mismatch (L={len_m},W={half_w},s={s},v={v}): analytic={} fd={fd_dl}",
                             slopes[0]
                         );
                         assert!(
-                            (slopes[1] - fd_dw).abs() < 5e-4,
+                            (slopes[1] - fd_dw).abs() < tol_w,
                             "dz/dW mismatch (L={len_m},W={half_w},s={s},v={v}): analytic={} fd={fd_dw}",
                             slopes[1]
                         );
