@@ -632,7 +632,11 @@ fn fork_way(b: &Bearing, sh: &Shoot, st: usize, d: V3) -> V3 {
     };
     let phi = sh.motion.phi0 + (st as f64) * step_rad;
     let alt = if (st & 1) == 0 { 1.0 } else { -1.0 };
-    let flat = sh.motion.planarity;
+    let flat = if opp > 0.0 {
+        sh.motion.planarity * (1.0 - opp)
+    } else {
+        sh.motion.planarity
+    };
     let (across, up) = (
         phi.cos_fixed() * (1.0 - flat) + alt * flat,
         phi.sin_fixed() * (1.0 - flat),
@@ -771,10 +775,22 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
                     } else {
                         1.0
                     };
-                }
-                fork_taper *= 0.87;
-                if unit_f64(key_mix(key, 12, 13, 14)) < ends {
-                    len = along;
+                    fork_taper *= 0.92 + pair_amp * (0.87 - 0.92);
+                    let side_ax = unit_or(cross(d, [0.0, 0.0, 1.0]), any_perp(d));
+                    let single_recoil = if dot(out, side_ax) < 0.0 { 1.0 } else { -1.0 };
+                    recoil = single_recoil * (1.0 - pair_amp);
+                    let single_len = along + (len - along) * (1.0 - 0.3 * ends);
+                    let paired_len = if unit_f64(key_mix(key, 12, 13, 14)) < ends {
+                        along
+                    } else {
+                        len
+                    };
+                    len = single_len + pair_amp * (paired_len - single_len);
+                } else {
+                    fork_taper *= 0.87;
+                    if unit_f64(key_mix(key, 12, 13, 14)) < ends {
+                        len = along;
+                    }
                 }
             } else {
                 forks = 1;
@@ -1154,7 +1170,12 @@ pub fn append_carried_twigs(
             } else {
                 phi0 + (tw as f64) * traits.phyllotaxis_rad
             };
-            let phi_base = if p_eff > 0.0 {
+            let p_eff_tw = if opp > 0.0 {
+                p_eff * (1.0 - opp)
+            } else {
+                p_eff
+            };
+            let phi_base = if p_eff_tw > 0.0 {
                 let flank = unit_or(cross([0.0, 0.0, 1.0], h), sd_orth);
                 let phi_f = dot(flank, bn).atan2_fixed(dot(flank, sd_orth));
                 let target = phi_f + std::f64::consts::PI * f64::from((tw as u32) & 1);
@@ -1162,7 +1183,7 @@ pub fn append_carried_twigs(
                 if d_ang > std::f64::consts::PI {
                     d_ang -= std::f64::consts::TAU;
                 }
-                phi_sp + p_eff * d_ang
+                phi_sp + p_eff_tw * d_ang
             } else {
                 phi_sp
             };

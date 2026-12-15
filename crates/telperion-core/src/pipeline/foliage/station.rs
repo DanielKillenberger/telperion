@@ -101,14 +101,7 @@ pub(super) fn place_run(
             } else {
                 p.opposite_leaves
             };
-            let turn_opp = match twig {
-                Some(a) if a.stations_per_internode > 1 => {
-                    (k / a.stations_per_internode as usize) as f64 * std::f64::consts::FRAC_PI_2
-                        + (k % a.stations_per_internode as usize) as f64 * TAU
-                            / a.stations_per_internode as f64
-                }
-                _ => (k / 2) as f64 * std::f64::consts::FRAC_PI_2 + (k % 2) as f64 * PI,
-            };
+            let turn_opp = (k / 2) as f64 * std::f64::consts::FRAC_PI_2 + (k % 2) as f64 * PI;
             let mut d_turn = (turn_opp - turn_alt).rem_euclid(TAU);
             if d_turn > PI {
                 d_turn -= TAU;
@@ -214,21 +207,22 @@ fn stations(
     }
     let spacing = spacing(envelope, p)?;
     for i in 0..total - p.clump as usize {
-        let base = i as f64 * spacing;
-        let d = if p.opposite_leaves > 0.0 {
-            let opp = if p.opposite_leaves > 1.0 {
-                1.0
-            } else {
-                p.opposite_leaves
-            };
-            base + opp * ((i & !1) as f64 * spacing - base)
-        } else {
-            base
-        };
-        stations.push(d);
+        stations.push(i as f64 * spacing);
     }
     for _ in 0..p.clump {
         stations.push(length * (1. - p.clump_span * rng.next_f64()));
+    }
+    if p.opposite_leaves > 0.0 {
+        let opp = if p.opposite_leaves > 1.0 {
+            1.0
+        } else {
+            p.opposite_leaves
+        };
+        for k in 0..stations.len() {
+            let paired = stations[k & !1];
+            let base = stations[k];
+            stations[k] = base + opp * (paired - base);
+        }
     }
     Ok(stations)
 }

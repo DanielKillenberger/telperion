@@ -121,7 +121,7 @@ impl Run {
     /// below a distance; this lower bound keeps that tie convention,
     /// repeated zero-length segments included, without enumerating leaves.
     pub fn stations_before(&self, distance: f64, twig: TwigPlacement, opposite: f64) -> u32 {
-        if opposite > 0.0 && twig.stations_per_internode == 1 {
+        if opposite > 0.0 {
             let (mut lo, mut hi) = (0u32, self.count);
             while lo < hi {
                 let mid = lo + (hi - lo) / 2;

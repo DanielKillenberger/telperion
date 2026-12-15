@@ -573,11 +573,10 @@ fn convert_parts(
         } else {
             (raw_p0, false)
         };
-        // Anchor interior lateral buds to the closest emitted node along the
-        // parent during spring unfolding or when opposite branching places
-        // multiple decussate pairs along one flush, so distinct pairs attach at
-        // their own axial stations instead of collapsing onto the parent tip.
-        if is_lateral && (shifted || traits.opposite_branching > 0.0) && s.parent != u32::MAX {
+        // During spring unfolding, anchor interior lateral buds to the closest
+        // emitted node along the shortened parent so the rendered curve attaches
+        // directly at the reached interior node instead of jumping to the tip.
+        if is_lateral && shifted && s.parent != u32::MAX {
             let pu = s.parent as usize;
             let first = seg_first_node[pu];
             let last = seg_tip_node[pu];

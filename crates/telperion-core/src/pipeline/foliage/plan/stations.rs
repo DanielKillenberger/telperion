@@ -68,13 +68,13 @@ pub(crate) fn station_at(ordinal: usize, t: TwigPlacement) -> f64 {
 }
 
 /// Station distance along a run under `t`, smoothly pairing consecutive
-/// single-station internodes onto shared nodes as `opposite` rises from `0` to `1`
-/// while preserving station count and monotonic ordering.
+/// station slots onto shared nodes as `opposite` rises from `0` to `1`
+/// while preserving station count, shoot bounds, and monotonic ordering.
 pub(crate) fn station_at_for(ordinal: usize, t: TwigPlacement, opposite: f64) -> f64 {
     let base = station_at(ordinal, t);
-    if opposite > 0.0 && t.stations_per_internode == 1 {
+    if opposite > 0.0 {
         let opp = if opposite > 1.0 { 1.0 } else { opposite };
-        let paired = (ordinal & !1) as f64 * micrometres(t.internode_length);
+        let paired = station_at(ordinal & !1, t);
         base + opp * (paired - base)
     } else {
         base

@@ -8,6 +8,16 @@ pub const FLAG_TERMINAL_ALIVE: u8 = 1 << 0;
 pub const FLAG_ALIVE: u8 = 1 << 1;
 /// The axis ended at a cut here; a sprout on this segment repeats its order (fn-16).
 pub const FLAG_SEVERED: u8 = 1 << 2;
+/// Two-bit decussate quarter-turn phase (`0..4`) carried along a continuing axis
+/// so successive opposite lateral pairs rotate by 90° within multi-pair flushes
+/// and across annual flushes without widening `Segment`.
+pub const FLAG_DECUSSATE_SHIFT: u8 = 3;
+pub const FLAG_DECUSSATE_MASK: u8 = 0b11 << FLAG_DECUSSATE_SHIFT;
+
+#[inline]
+pub const fn decussate_flags(phase: u8) -> u8 {
+    (phase & 0b11) << FLAG_DECUSSATE_SHIFT
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct Cohort {
@@ -73,6 +83,10 @@ impl Segment {
     #[inline]
     pub fn terminal_alive(&self) -> bool {
         self.flags & FLAG_TERMINAL_ALIVE != 0
+    }
+    #[inline]
+    pub fn decussate_phase(&self) -> u8 {
+        (self.flags & FLAG_DECUSSATE_MASK) >> FLAG_DECUSSATE_SHIFT
     }
     #[inline]
     pub fn base_v3(&self) -> V3 {

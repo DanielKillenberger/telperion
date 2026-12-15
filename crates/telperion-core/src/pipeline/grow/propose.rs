@@ -1,6 +1,8 @@
 //! Pass 4a pure monotone proposal generator `BuildProposal(s)` (`BENCH-V2-DESIGN.md` §5.2).
 
-use super::arena::{Segment, FLAG_ALIVE, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
+use super::arena::{
+    decussate_flags, Segment, FLAG_ALIVE, FLAG_DECUSSATE_MASK, FLAG_SEVERED, FLAG_TERMINAL_ALIVE,
+};
 use super::mechanics::TrialSeg;
 use super::rng::{
     add, any_perp, cross, dot, key_mix, norm, parallel_transport, rodrigues, scale, sub, unit_f64,
@@ -382,7 +384,13 @@ pub fn build_proposal(
                     fine_vol: f64::from(cont_shoots) * v_f,
                     is_stem: s.order == 0,
                 });
+                let cont_meta_idx = meta_segs.len();
                 if record {
+                    let carry_dec = if traits.opposite_branching > 0.0 {
+                        decussate_flags(s.decussate_phase())
+                    } else {
+                        0
+                    };
                     meta_segs.push(CommittedNewSeg {
                         parent: cand.seg_idx,
                         key: cont_key,
@@ -400,7 +408,8 @@ pub fn build_proposal(
                                 FLAG_TERMINAL_ALIVE
                             } else {
                                 0
-                            },
+                            }
+                            | carry_dec,
                         init_shoots: cont_shoots,
                         is_epicormic: false,
                     });
@@ -458,7 +467,6 @@ pub fn build_proposal(
                     let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999))
                         * std::f64::consts::TAU;
                     let ins_lat = traits.insertion_at(s.pa);
-                    let p_eff = traits.planarity_at(axis);
                     let bn_p = unit_or(cross(leader, frame), any_perp(leader));
                     let flank_p = unit_or(cross([0.0, 0.0, 1.0], leader), frame);
                     let phi_f = dot(flank_p, bn_p).atan2_fixed(dot(flank_p, frame));
@@ -470,6 +478,12 @@ pub fn build_proposal(
                     } else {
                         traits.opposite_branching
                     };
+                    let p_eff = if opp > 0.0 {
+                        traits.planarity_at(axis) * (1.0 - opp)
+                    } else {
+                        traits.planarity_at(axis)
+                    };
+                    let mut dec_phase = s.decussate_phase();
                     for j in 0..expected.ceil() as u32 {
                         let lat_key = key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
                         let bud = super::trait_curves::smoothstep(
@@ -491,8 +505,8 @@ pub fn build_proposal(
                         let phi_jitter = (unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5) * 0.65;
                         let phi_alt = phi0 + f64::from(j) * traits.phyllotaxis_rad + phi_jitter;
                         let phi_sp = if opp > 0.0 {
-                            let phi_dec =
-                                f64::from(year.wrapping_add(j)) * std::f64::consts::FRAC_PI_2;
+                            let phi_dec = f64::from(dec_phase) * std::f64::consts::FRAC_PI_2;
+                            dec_phase = dec_phase.wrapping_add(1) & 0b11;
                             let mut d = (phi_dec - phi_alt).rem_euclid(std::f64::consts::TAU);
                             if d > std::f64::consts::PI {
                                 d -= std::f64::consts::TAU;
@@ -597,6 +611,11 @@ pub fn build_proposal(
                                 total_new_shoots += u64::from(twin_shoots);
                             }
                         }
+                    }
+                    if record && opp > 0.0 {
+                        meta_segs[cont_meta_idx].flags = (meta_segs[cont_meta_idx].flags
+                            & !FLAG_DECUSSATE_MASK)
+                            | decussate_flags(dec_phase);
                     }
                 }
             }

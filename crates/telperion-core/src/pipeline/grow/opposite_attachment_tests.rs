@@ -456,15 +456,47 @@ fn composite_spray_opposite_leaves_pairs_180_and_twists_90_conserving_area() {
         r0.dot(r2)
     );
 
-    // Optical leaf area stays conserved (within 5%).
+    // Optical leaf area stays conserved across EVERY composite blade count k = 2, 3, 4, 5
+    // and intermediate oppositeLeaves values (exact quadrature conservation).
     let area_alt = element_optical_area(&spray_alt);
     let area_opp = element_optical_area(&spray_opp);
     let rel = (area_opp - area_alt).abs() / area_alt;
     assert!(
-        rel < 0.05,
-        "composite optical area drifted by {:.2}% ({area_alt:.5} -> {area_opp:.5})",
+        rel < 1e-6,
+        "composite optical area drifted by {:.6}% ({area_alt:.6} -> {area_opp:.6})",
         rel * 100.0
     );
+    for (target_k, len, wid) in [
+        (2usize, 0.095, 0.068),
+        (3usize, 0.078, 0.056),
+        (4usize, 0.068, 0.048),
+        (5usize, 0.060, 0.042),
+    ] {
+        let mut ep_k = ep;
+        ep_k.length = len;
+        ep_k.width = wid;
+        let base_k = build_element(ep_k).unwrap();
+        let actual_k = (SHOOTLET_TARGET_AREA / element_optical_area(&base_k))
+            .round()
+            .clamp(1.0, 5.0) as usize;
+        assert_eq!(
+            actual_k, target_k,
+            "expected k={target_k} for ({len},{wid})"
+        );
+        let (alt_k, _) = build_composite_spray(base_k.clone(), SHOOTLET_TARGET_AREA, &traits, 0.0);
+        let area_alt_k = element_optical_area(&alt_k);
+        for opp in [0.25, 0.5, 0.75, 1.0] {
+            let (opp_k, _) =
+                build_composite_spray(base_k.clone(), SHOOTLET_TARGET_AREA, &traits, opp);
+            let area_opp_k = element_optical_area(&opp_k);
+            let rel_k = (area_opp_k - area_alt_k).abs() / area_alt_k;
+            assert!(
+                rel_k < 1e-6,
+                "k={target_k} opp={opp}: optical area drifted by {:.6}% ({area_alt_k:.6} -> {area_opp_k:.6})",
+                rel_k * 100.0
+            );
+        }
+    }
 }
 
 #[test]
@@ -668,6 +700,87 @@ fn station_placement_opposite_leaves_pairs_180_twists_90_and_matches_plan() {
         prev_y1 = y1;
     }
     assert!(prev_y1.abs() < 1e-3);
+
+    // Multi-station odd multiplicity (`stations_per_internode = 3`) pairs consecutive slots
+    // consistently across placement and planning (4 opposite pairs + 1 valid trailing slot).
+    let twig3 = Some(TwigPlacement {
+        internode_length: 0.2,
+        stations_per_internode: 3,
+    });
+    let (inst3, _) =
+        foliage::place_on_tracked(&tree, env, 1, p1, twig3, None, reference, &elem, false).unwrap();
+    let plan3 = plan::plan(
+        &tree,
+        env,
+        p1,
+        twig3,
+        &SurfaceParams::default(),
+        &elem,
+        None,
+        1,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(inst3.len(), 9);
+    assert_eq!(plan3.total as usize, 9);
+    let mut dirs3 = Vec::new();
+    for pair in 0..4 {
+        let a = 2 * pair;
+        let b = a + 1;
+        assert!(
+            (inst3.position(a).y - inst3.position(b).y).abs() < 1e-3,
+            "stationsPerInternode=3 pair {pair} axial mismatch"
+        );
+        let ma = inst3.matrix(a);
+        let mb = inst3.matrix(b);
+        let da = Vec3::new(f64::from(ma[4]), 0.0, f64::from(ma[6])).normalized();
+        let db = Vec3::new(f64::from(mb[4]), 0.0, f64::from(mb[6])).normalized();
+        assert!(
+            da.dot(db) < -0.999,
+            "stationsPerInternode=3 pair {pair} must be 180° opposite (dot={})",
+            da.dot(db)
+        );
+        dirs3.push(da);
+    }
+    for w in dirs3.windows(2) {
+        assert!(
+            w[0].dot(w[1]).abs() < 0.01,
+            "stationsPerInternode=3 consecutive pairs must twist 90° decussate (dot={})",
+            w[0].dot(w[1])
+        );
+    }
+    let last_pos = inst3.position(8);
+    assert!(last_pos.x.is_finite() && last_pos.y.is_finite() && last_pos.z.is_finite());
+
+    // No-twig mode with terminal clump pairs both stem and clump stations consistently.
+    let mut p_clump = p1;
+    p_clump.shoot_radius = 1.0;
+    p_clump.spacing = 0.2;
+    p_clump.clump = 4;
+    p_clump.clump_span = 0.25;
+    let (inst_clump, _) =
+        foliage::place_on_tracked(&tree, env, 1, p_clump, None, None, reference, &elem, false)
+            .unwrap();
+    assert!(inst_clump.len() >= 6);
+    for pair in 0..(inst_clump.len() / 2) {
+        let a = 2 * pair;
+        let b = a + 1;
+        assert!(
+            (inst_clump.position(a).y - inst_clump.position(b).y).abs() < 1e-3,
+            "no-twig clump pair {pair} axial mismatch: ya={}, yb={}",
+            inst_clump.position(a).y,
+            inst_clump.position(b).y
+        );
+        let ma = inst_clump.matrix(a);
+        let mb = inst_clump.matrix(b);
+        let da = Vec3::new(f64::from(ma[4]), 0.0, f64::from(ma[6])).normalized();
+        let db = Vec3::new(f64::from(mb[4]), 0.0, f64::from(mb[6])).normalized();
+        assert!(
+            da.dot(db) < -0.999,
+            "no-twig clump pair {pair} must be 180° opposite (dot={})",
+            da.dot(db)
+        );
+    }
 }
 
 #[test]
@@ -712,6 +825,45 @@ fn continuous_walk_opposite_branching_and_leaves_has_no_sudden_pops() {
         "oppositeBranching=0.001 jumped height from {:.3} to {:.3}",
         h_of(&g0),
         h_of(&g_eps)
+    );
+
+    // 1b. Converted Tree geometry near zero (0.0 vs 1e-5): every existing structural node
+    // keeps its parent index (no midpoint jump) and moves continuously.
+    let mut f_tiny = f0.clone();
+    f_tiny.traits.form.opposite_branching = 1e-5;
+    let built0 = crate::pipeline::build(&f0, crate::pipeline::Request::default()).unwrap();
+    let built_tiny = crate::pipeline::build(&f_tiny, crate::pipeline::Request::default()).unwrap();
+    let t0 = &built0.skeleton.tree;
+    let t_tiny = &built_tiny.skeleton.tree;
+    let mut pos_by_id: BTreeMap<crate::tree::NodeIdentity, (Option<u32>, Vec3)> = BTreeMap::new();
+    for n in t_tiny.nodes.iter().take(t_tiny.crossover) {
+        pos_by_id.insert(n.identity, (n.parent, n.position));
+    }
+    let mut matched = 0usize;
+    let mut max_shift = 0.0_f64;
+    for n0 in t0.nodes.iter().take(t0.crossover) {
+        if let Some(&(par_t, pos_t)) = pos_by_id.get(&n0.identity) {
+            matched += 1;
+            let shift = n0.position.distance(pos_t);
+            max_shift = max_shift.max(shift);
+            if let (Some(p0), Some(pt)) = (n0.parent, par_t) {
+                let p_shift = t0.nodes[p0 as usize]
+                    .position
+                    .distance(t_tiny.nodes[pt as usize].position);
+                assert!(
+                    p_shift < 0.01,
+                    "converted parent attachment jumped by {p_shift:.4} m at oppositeBranching=1e-5"
+                );
+            }
+        }
+    }
+    assert!(
+        matched >= 20,
+        "expected >= 20 matched structural nodes, got {matched}"
+    );
+    assert!(
+        max_shift < 0.01,
+        "converted node jumped by {max_shift:.4} m at oppositeBranching=1e-5"
     );
 
     // 2. Walk oppositeBranching across 11 steps 0.0 -> 1.0 on a fixed seed.
@@ -850,4 +1002,291 @@ fn carried_twig_forks_pair_opposite_at_one() {
         paired_seats > single_seats * 3,
         "expected majority of twig forks to be opposite pairs (paired={paired_seats}, single={single_seats})"
     );
+}
+
+#[test]
+fn multi_pair_inter_year_decussate_phase_carries_across_annual_boundary() {
+    use super::arena::Segment;
+    use super::propose::{build_proposal, plan_proposals, Proposal};
+    use super::sinks::{SinkCandidate, SinkKind};
+
+    let mut f = synthetic_ash_olive(42, 10.0, 1.0);
+    // Choose branch_readiness that produces exactly 2 lateral pairs on year 3 so
+    // an uncarried `year + j` formula would repeat the same plane on year 4.
+    f.traits.form.branch_readiness = 2.6;
+    f.traits.form.sympodial_abort = 0.0;
+    let traits = f.traits.to_traits();
+    let mc = ModelConstants::default();
+    let g_seed = GrowthSession::begin(traits, mc, 42);
+    let segs_y3 = g_seed.arena().segs.clone();
+
+    let mk_cand = |seg_idx: usize| SinkCandidate {
+        kind: SinkKind::Apex,
+        seg_idx,
+        weight: 1.0,
+        c_est: 1.0,
+        ref_share: 1.0,
+        l_cap: traits.shoot_max_m,
+        g_val: 1.0,
+        room: 0,
+        relay: 0.0,
+        u_draw: 0.0,
+        grad_light: [0.0, 0.0, 1.0],
+        pa_new: 0.0,
+        share: 1.0,
+    };
+
+    let mut plan3 = Vec::new();
+    let cand3 = mk_cand(0);
+    plan_proposals(&mut plan3, &segs_y3, &[cand3.clone()], 3, &traits, &mc);
+    let mut prop3 = Proposal::default();
+    build_proposal(
+        &mut prop3,
+        &plan3,
+        1.0,
+        &segs_y3,
+        &[cand3],
+        traits.leaf_per_sapwood_lo,
+        3,
+        &traits,
+        &mc,
+        true,
+    );
+    let cont3 = &prop3.meta_segs[0];
+    let lats3 = &prop3.meta_segs[1..];
+    assert_eq!(
+        lats3.len(),
+        4,
+        "expected exactly 2 opposite lateral pairs (4 segs) in year 3, got {}",
+        lats3.len()
+    );
+
+    // Commit cont3 into segs_y4 carrying its updated decussate phase bits in `flags`.
+    let mut segs_y4 = segs_y3;
+    let cont_idx = segs_y4.len();
+    segs_y4.push(Segment {
+        parent: cont3.parent as u32,
+        key: cont3.key,
+        drive: 0.0,
+        recruitment: 1.0,
+        base: [
+            cont3.base[0] as f32,
+            cont3.base[1] as f32,
+            cont3.base[2] as f32,
+        ],
+        tip: [
+            cont3.tip[0] as f32,
+            cont3.tip[1] as f32,
+            cont3.tip[2] as f32,
+        ],
+        heading: [
+            cont3.heading[0] as f32,
+            cont3.heading[1] as f32,
+            cont3.heading[2] as f32,
+        ],
+        side: [
+            cont3.side[0] as f32,
+            cont3.side[1] as f32,
+            cont3.side[2] as f32,
+        ],
+        length: cont3.length,
+        path_len: cont3.path_len,
+        section: 1e-3,
+        sapwood: 1e-3,
+        pa: cont3.pa,
+        peak_distal_leaf: 0.0,
+        dormant_buds: 0.0,
+        cohort_start: 0,
+        cohort_len: 0,
+        birth_year: 3,
+        bare_years: 0,
+        order: cont3.order,
+        flags: cont3.flags,
+        wound: 0,
+    });
+
+    let mut plan4 = Vec::new();
+    let cand4 = mk_cand(cont_idx);
+    plan_proposals(&mut plan4, &segs_y4, &[cand4.clone()], 4, &traits, &mc);
+    let mut prop4 = Proposal::default();
+    build_proposal(
+        &mut prop4,
+        &plan4,
+        1.0,
+        &segs_y4,
+        &[cand4],
+        traits.leaf_per_sapwood_lo,
+        4,
+        &traits,
+        &mc,
+        true,
+    );
+    let cont4 = &prop4.meta_segs[0];
+    let lats4 = &prop4.meta_segs[1..];
+    assert!(lats4.len() >= 2, "expected >= 1 pair in year 4");
+
+    let ref_y3 = unit_or(cross(cont3.heading, cont3.side), any_perp(cont3.heading));
+    let phi_y3_last = azimuth_in_frame(lats3[2].heading, cont3.heading, cont3.side, ref_y3);
+    let ref_y4 = unit_or(cross(cont4.heading, cont4.side), any_perp(cont4.heading));
+    let phi_y4_first = azimuth_in_frame(lats4[0].heading, cont4.heading, cont4.side, ref_y4);
+    let dec_err = (angle_diff_rad(phi_y3_last, phi_y4_first) - FRAC_PI_2)
+        .abs()
+        .to_degrees();
+    assert!(
+        dec_err < 1.0,
+        "inter-year twist after 2-pair flush must be 90°, error={dec_err:.3}°"
+    );
+}
+
+#[test]
+fn opposite_branching_preserves_decussate_twist_under_nonzero_planarity() {
+    use super::arena::Segment;
+    use super::propose::{build_proposal, plan_proposals, Proposal};
+    use super::sinks::{SinkCandidate, SinkKind};
+
+    let mut f = synthetic_ash_olive(42, 10.0, 1.0);
+    f.traits.form.lateral_planarity = 1.0;
+    f.traits.form.twig_plagiotropy = 1.0;
+    f.traits.form.branch_readiness = 4.0;
+    f.traits.form.sympodial_abort = 0.0;
+    let traits = f.traits.to_traits();
+    let mc = ModelConstants::default();
+
+    // Order-1 horizontal bough where `planarity_at(axis)` is high.
+    let g_seed = GrowthSession::begin(traits, mc, 42);
+    let mut segs = g_seed.arena().segs.clone();
+    segs.push(Segment {
+        parent: 0,
+        key: 0xBEEF_1234,
+        drive: 0.0,
+        recruitment: 1.0,
+        base: [0.0, 0.0, 1.0],
+        tip: [0.6, 0.0, 1.0],
+        heading: [1.0, 0.0, 0.0],
+        side: [0.0, 1.0, 0.0],
+        length: 0.6,
+        path_len: 1.6,
+        section: 1e-3,
+        sapwood: 1e-3,
+        pa: 0.3,
+        peak_distal_leaf: 0.0,
+        dormant_buds: 0.0,
+        cohort_start: 0,
+        cohort_len: 0,
+        birth_year: 2,
+        bare_years: 0,
+        order: 1,
+        flags: super::arena::FLAG_ALIVE | super::arena::FLAG_TERMINAL_ALIVE,
+        wound: 0,
+    });
+    let cand = SinkCandidate {
+        kind: SinkKind::Apex,
+        seg_idx: 1,
+        weight: 1.0,
+        c_est: 1.0,
+        ref_share: 1.0,
+        l_cap: traits.shoot_max_m,
+        g_val: 1.0,
+        room: 0,
+        relay: 0.0,
+        u_draw: 0.0,
+        grad_light: [0.0, 0.0, 1.0],
+        pa_new: 0.35,
+        share: 1.0,
+    };
+    let mut plan = Vec::new();
+    plan_proposals(&mut plan, &segs, &[cand.clone()], 3, &traits, &mc);
+    let mut prop = Proposal::default();
+    build_proposal(
+        &mut prop,
+        &plan,
+        1.0,
+        &segs,
+        &[cand],
+        traits.leaf_per_sapwood_lo,
+        3,
+        &traits,
+        &mc,
+        true,
+    );
+    let cont = &prop.meta_segs[0];
+    let lats = &prop.meta_segs[1..];
+    assert!(lats.len() >= 4, "expected >= 2 pairs on planar bough");
+    let ref_y = unit_or(cross(cont.heading, cont.side), any_perp(cont.heading));
+    let phi0 = azimuth_in_frame(lats[0].heading, cont.heading, cont.side, ref_y);
+    let phi1 = azimuth_in_frame(lats[2].heading, cont.heading, cont.side, ref_y);
+    let dec_err = (angle_diff_rad(phi0, phi1) - FRAC_PI_2).abs().to_degrees();
+    assert!(
+        dec_err < 1e-3,
+        "planar bough at oppositeBranching=1 must still twist 90° decussate, err={dec_err:.4}°"
+    );
+
+    // Also verify meso-twigs under `lateral_planarity = 1.0, twig_plagiotropy = 1.0`
+    // retain 3D decussate fork planes rather than collapsing onto one horizontal plane.
+    let built = crate::pipeline::build(&f, crate::pipeline::Request::default()).unwrap();
+    let tree = &built.skeleton.tree;
+    let mut vertical_forks = 0usize;
+    let mut total_forks = 0usize;
+    for n in &tree.nodes {
+        if n.kind == NodeKind::Twig && n.shoot.bud_fate == crate::tree::BudFate::Lateral {
+            if let Some(p) = n.parent {
+                if tree.nodes[p as usize].kind == NodeKind::Twig {
+                    let parent_pos = tree.nodes[p as usize].position;
+                    let gp = tree.nodes[p as usize].parent.unwrap() as usize;
+                    let axis = (parent_pos - tree.nodes[gp].position).normalized();
+                    let d = (n.position - parent_pos).normalized();
+                    let radial = (d - axis * d.dot(axis)).normalized();
+                    total_forks += 1;
+                    // Out-of-plane vertical component confirms 3D decussate cross (not flat plane).
+                    if radial.y.abs() > 0.35 {
+                        vertical_forks += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        total_forks >= 20,
+        "expected >= 20 twig forks, got {total_forks}"
+    );
+    assert!(
+        vertical_forks * 5 >= total_forks,
+        "expected >= 20% out-of-plane decussate twig forks under full planarity, got {vertical_forks}/{total_forks}"
+    );
+}
+
+#[test]
+fn secondary_twig_fork_pairing_threshold_is_continuous_for_sympodial_leader() {
+    // High sympodial_abort exercises the `u_pair <= b.pair` leader-ending path in `twigs.rs`.
+    let mut f = synthetic_maple_dogwood(7, 8.0, 0.0);
+    f.traits.form.sympodial_abort = 0.85;
+    f.traits.form.twig_fork_prob = 0.95;
+    let twig_wood_len = |opp: f64| -> f64 {
+        let mut fc = f.clone();
+        fc.traits.form.opposite_branching = opp;
+        let built = crate::pipeline::build(&fc, crate::pipeline::Request::default()).unwrap();
+        let tree = &built.skeleton.tree;
+        let mut sum = 0.0_f64;
+        for n in &tree.nodes {
+            if n.kind == NodeKind::Twig {
+                if let Some(p) = n.parent {
+                    sum += n.position.distance(tree.nodes[p as usize].position);
+                }
+            }
+        }
+        sum
+    };
+    let mut prev = twig_wood_len(0.0);
+    assert!(prev > 1.0, "expected substantial twig wood at 0.0");
+    for step in 1..=20 {
+        let opp = f64::from(step) / 20.0;
+        let cur = twig_wood_len(opp);
+        let rel = (cur - prev).abs() / prev.max(1e-6);
+        assert!(
+            rel < 0.20,
+            "sympodial twig wood jumped by {:.1}% at oppositeBranching={opp:.2} ({prev:.2} -> {cur:.2})",
+            rel * 100.0
+        );
+        prev = cur;
+    }
 }

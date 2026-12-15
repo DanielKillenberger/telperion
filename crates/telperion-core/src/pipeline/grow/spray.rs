@@ -342,8 +342,9 @@ pub fn build_composite_spray(
     // leave less straight wood under it.
     let axis_length = (0.032 * k as f64).min(super::twig_steer::spray_run(traits));
     let mut max_sc = 0.0_f64;
+    let k_denom = (k - 1).max(1) as f64;
     for i in 0..k {
-        let f_alt = (i as f64) / ((k - 1).max(1) as f64);
+        let f_alt = (i as f64) / k_denom;
 
         let phi_raw = (i as f64) * traits.phyllotaxis_rad;
         let side = if (i % 2) == 0 { 1.0 } else { -1.0 };
@@ -381,7 +382,16 @@ pub fn build_composite_spray(
         } else {
             (f_alt, dir_alt)
         };
-        let sc = 0.88 + 0.22 * (1.0 - (f - 0.5).abs() * 2.0);
+        let sc_alt = 0.88 + 0.22 * (1.0 - (f_alt - 0.5).abs() * 2.0);
+        let sc = if opp > 0.0 && !(has_terminal && i + 1 == k) {
+            let mate = i ^ 1;
+            let f_mate = (mate as f64) / k_denom;
+            let sc_mate = 0.88 + 0.22 * (1.0 - (f_mate - 0.5).abs() * 2.0);
+            let sc_pair_sq = 0.5 * (sc_alt * sc_alt + sc_mate * sc_mate);
+            (sc_alt * sc_alt + opp * (sc_pair_sq - sc_alt * sc_alt)).sqrt()
+        } else {
+            sc_alt
+        };
         if sc > max_sc {
             max_sc = sc;
         }
