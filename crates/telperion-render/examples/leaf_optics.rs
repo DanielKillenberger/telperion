@@ -92,6 +92,23 @@ fn studio(root: &Path, gpu: Gpu, scene: SceneRow) {
                 renderer.submit(&blade(&family)).unwrap();
                 renderer.set_family(&family);
             }
+            if name.starts_with("check-") {
+                let mut marker = family.drawn_material();
+                marker.leaf_front_red = 1.;
+                marker.leaf_front_green = 0.;
+                marker.leaf_front_blue = 0.;
+                marker.leaf_back_red = 0.;
+                marker.leaf_back_green = 0.;
+                marker.leaf_back_blue = 1.;
+                renderer.set_material(marker);
+                renderer.set_scene(scene);
+            }
+            if matches!(name, "lower" | "check-lower") {
+                renderer.set_scene(SceneRow {
+                    sun_azimuth: scene.sun_azimuth + 180.0,
+                    ..scene
+                });
+            }
             if name == "dark" {
                 renderer.set_scene(SceneRow {
                     sun_red: 0.,

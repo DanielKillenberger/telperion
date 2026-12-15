@@ -108,7 +108,11 @@ flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~ \
   cargo run --profile ci -p telperion-render --example leaf_optics -- "$gallery"
 ```
 
-Compare the two faces of one oak blade from 10 cm, plus its dark control.
+Compare the oak faces at 10 cm. The key turns with the camera for `lower`,
+while `backlit` keeps the original key. The check images mark upper tissue
+red and lower tissue blue. With the browser tree captures in `browser/<id>/`,
+run `python3 scripts/check-leaf-optics.py "$gallery"` for winding, tip,
+spruce, front-lit ordering and zero-light checks.
 Inspect the outer and interior branches and compare the interior with Lumen
 enabled in the same view. Read the Substrate state from the commandlet log.
 The forest pass prints mean red- and green-pixel luminance and tier counts for every

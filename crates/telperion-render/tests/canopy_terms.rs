@@ -324,3 +324,32 @@ fn aces_green_lift_tracks_relative_chroma_and_fades_to_black() {
     assert!(close(rows[3][1], 0.04));
     assert!(close(rows[4][1], 0.08));
 }
+
+#[test]
+fn diffuse_return_needs_an_incident_field_and_preserves_sky_exposure() {
+    let Some(gpu) = common::gpu() else { return };
+    let rows = evaluate(
+        &gpu,
+        5,
+        r#"
+        let z = vec3f(0);
+        let sky = vec3f(0.35,0.46,0.7);
+        let sun = vec3f(1.5,1.44,1.35);
+        let floor = vec3f(0.10,0.12,0.065);
+        let scatter = leaf_bounce(vec3f(0.024,0.055,0.014),0.28);
+        let c = vec3f(0.024,0.055,0.014);
+        result[0] = vec4f(leaf_fill(z,z,floor,scatter,0.3,c,0.04),0);
+        result[1] = vec4f(leaf_fill(sky,z,floor,scatter,1.0,c,0.04),0);
+        result[2] = vec4f(leaf_fill(sky,z,floor,scatter,0.0,c,0.04),0);
+        result[3] = vec4f(leaf_fill(z,sun,floor,scatter,0.0,c,0.04),0);
+        result[4] = vec4f(leaf_fill(sky,sun,floor,scatter,1.0,z,0.0),0);
+    "#,
+    );
+    assert_eq!(rows[0], [0.; 4]);
+    assert_eq!(rows[4], [0.; 4]);
+    for i in 0..3 {
+        assert!(rows[1][i] > rows[2][i]);
+        assert!(rows[3][i] > 0.);
+    }
+    assert!(rows[3][1] > rows[3][0].max(rows[3][2]));
+}

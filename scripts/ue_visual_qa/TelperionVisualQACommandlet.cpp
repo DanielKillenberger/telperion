@@ -20,6 +20,7 @@
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Misc/FileHelper.h"
@@ -839,11 +840,30 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             const FVector Blade(0, 0, 106);
             const FVector Offset(10, 0, 0);
             PairShot(TEXT("upper"), Blade + Offset, Blade, 99);
+            PairShot(TEXT("backlit"), Blade - Offset, Blade, 99);
+            // Turn the key with the camera to keep incidence fixed on each face.
+            SunComp->SetWorldRotation(FRotator(SunRot.Pitch, SunRot.Yaw - 180.0, 0.0));
             PairShot(TEXT("lower"), Blade - Offset, Blade, 99);
+            const float Key = SunComp->Intensity;
+            const float Sky = SkyActor->GetLightComponent()->Intensity;
             SunComp->SetIntensity(0);
             SkyActor->GetLightComponent()->SetIntensity(0);
             CapComp->ShowFlags.SetAtmosphere(false);
             PairShot(TEXT("dark"), Blade - Offset, Blade, 99);
+
+            // Independent winding proof. Override only the two pigment rows.
+            CapComp->ShowFlags.SetAtmosphere(true);
+            SunComp->SetIntensity(Key);
+            SkyActor->GetLightComponent()->SetIntensity(Sky);
+            if (auto* Mark = LeafComp->CreateDynamicMaterialInstance(0))
+            {
+                Mark->SetVectorParameterValue(TEXT("LeafFrontColor"), FLinearColor::Red);
+                Mark->SetVectorParameterValue(TEXT("LeafBackColor"), FLinearColor::Blue);
+                PairShot(TEXT("check-lower"), Blade - Offset, Blade, 99);
+                SunComp->SetWorldRotation(SunRot);
+                PairShot(TEXT("check-upper"), Blade + Offset, Blade, 99);
+            }
+            else { bSaved = false; }
         }
         bSaved &= FFileHelper::SaveStringToFile(Cameras, *FPaths::Combine(OutDir, TEXT("cameras.txt")),
             FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);

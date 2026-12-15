@@ -210,7 +210,10 @@ The material row also controls procedural surface detail: `ridgeScale` and
 and `thickness` (0–8 optical depth). Studio, Forest and Unreal 5.9 share
 one leaf calculation. Each point transmits the linear tint times strength
 times `exp(-depth)`. Veins increase local depth, margins thin and woody
-connectors block transmission. Each engine supplies its own light and shadows. Round sections suppress
+connectors block transmission. Each engine supplies its own light and shadows.
+Studio and Forest return diffuse light from nearby foliage and the ground
+to shaded blades. Curl keeps its shadow lookup on the casting surface.
+Round sections suppress
 vein and margin tone. Ridge scale sets circumferential ridge spacing; plate
 scale sets staggered scale height, bounded to 1.5–2 ridge widths so long
 furrows still carry short scales.

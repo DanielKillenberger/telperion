@@ -99,6 +99,8 @@ override single_sample: bool = false;
 
 struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
+    // Map the curved sheet to its uncurled shadow caster before interpolation.
+    @location(9) caster: vec3f,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     @location(2) @interpolate(flat) leaf: vec4<f32>,
@@ -324,11 +326,13 @@ fn vertex(
     let cos_y = tree.sin_cos_mat_h.y;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
 
+    var bend = 0.0;
     var curl_pos = mesh_pos;
     let curl_nrm = mesh_nrm;
     let lod_keep = 1.0 - lod_morph;
     if (!is_clay() && coord.x > 0.0 && lod_keep > 0.001) {
         let curl = leaf_surface_curl(coord, offsets, mat.leaf_detail.x);
+        bend = curl.x * lod_keep * eff_scale;
         curl_pos += normalize(curl_nrm) * (curl.x * lod_keep);
     }
 
@@ -413,6 +417,7 @@ fn vertex(
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
     out.normal = world_nrm;
     out.world = world_pos;
+    out.caster = world_pos - world_nrm * bend;
     out.leaf = vec4<f32>(offsets, crown_depth, overhead);
     out.coord = coord;
     out.outward_withered = vec4<f32>(outward_world, own_withered);
@@ -448,7 +453,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let ss = screen_occlusion(in.clip.xy, in.world);
     let sun_dot = dot(geometric, sun);
     let receiver = select(-geometric, geometric, sun_dot >= 0.0) * max(abs(sun_dot), 0.35);
-    let incident = u.sun.rgb * min(forest_sunlight(in.world, receiver, in.clip.xy), ss.y);
+    let incident = u.sun.rgb * min(forest_sunlight(in.caster, receiver, in.clip.xy), ss.y);
     let pixel = fwidth(in.coord);
     let mat_id = in.mat_id & 0x7FFFFFFFu;
     let has_volumetric = (in.mat_id & 0x80000000u) != 0u;
@@ -570,8 +575,10 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
+    let diffuse = leaf_fill(sky_mean * vol_ambient, u.sun.rgb * max(sun.y, 0.0),
+        u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
-        environment,underside,mirrors,front,margin,rough,refl_filter);
+        environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
     return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), alpha);
 }
 

@@ -35,6 +35,8 @@ struct Varying {
     // Invariant: the depth prepass and the lit pass compute the same position
     // in two pipelines, and the lit pass tests against the prepass's depth.
     @builtin(position) @invariant clip: vec4<f32>,
+    // Map the curved sheet to its uncurled shadow caster before interpolation.
+    @location(8) caster: vec3f,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     // Colour variation, crown depth and enlargement per placement.
@@ -104,10 +106,12 @@ fn vertex(
     let offsets = vary(id);
     let kind = coord.x;
     let stalk = kind < -0.5;
+    var bend = 0.0;
     var leaf_pos = position;
     let leaf_nrm = normal;
     if (!is_clay() && !organ && !stalk && coord.x > 0.0) {
         let curl = leaf_surface_curl(coord, offsets, u.leaf_detail.w);
+        bend = curl.x * leaf_draw_scale;
         leaf_pos += normalize(leaf_nrm) * curl.x;
     }
     var world = placement * vec4<f32>(leaf_pos * leaf_draw_scale, 1.0);
@@ -159,6 +163,7 @@ fn vertex(
     }
     out.normal = facing;
     out.world = world.xyz;
+    out.caster = world.xyz - facing * bend;
     out.stalk = select(0.0, 1.0, stalk);
     out.mesh_pos = position;
     // The signed side travels with the leaf in a rotated spray.
@@ -243,7 +248,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let ss = screen_occlusion(in.clip.xy, in.world);
     let sun_dot = dot(geometric, sun);
     let receiver = select(-geometric, geometric, sun_dot >= 0.0) * max(abs(sun_dot), 0.35);
-    let incident = u.sun.rgb * min(sunlight_at(in.world, receiver, in.clip.xy), ss.y);
+    let incident = u.sun.rgb * min(sunlight_at(in.caster, receiver, in.clip.xy), ss.y);
     let pixel = fwidth(in.coord);
     // A floret's eye (fn-217 F1): its petals turn toward the eye's colour
     // from their base up the row's share of their length, and the stamens,
@@ -386,8 +391,10 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
+    let diffuse = leaf_fill(sky_mean * vol_ambient, u.sun.rgb * max(sun.y, 0.0),
+        u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
-        environment,underside,mirrors,front,margin,rough,refl_filter);
+        environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
     // A flower's stalk is the shoot's young wood (fn-253): its colour under
     // the light the face reads, with nothing passed through or mirrored.
     if (in.stalk > 0.5) {

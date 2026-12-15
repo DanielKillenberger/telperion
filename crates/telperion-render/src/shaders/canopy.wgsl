@@ -90,6 +90,20 @@ fn leaf_light(sky: vec3f, ground: vec3f, scatter: vec3f, interior: f32,
     return LeafLight(sky*exposed + indirect, below + indirect, exposed);
 }
 
+// The ground and neighbouring leaves return light from outside the local
+// occlusion footprint. Integrate the projected sun over a horizontal floor
+// and over randomly oriented sunlit leaves (mean cosine 1/2). The rough
+// dielectric reflects the incident field without the second pigment tint.
+fn leaf_fill(sky: vec3f, sun_ground: vec3f, ground: vec3f, scatter: vec3f,
+    exposed: f32, colour: vec3f, f0: f32) -> vec3f {
+    let ambient = sky * exposed;
+    let floor = ground * (ambient + sun_ground);
+    let canopy = scatter * (ambient + 0.5 * sun_ground);
+    // Cosine-weighted average of Schlick over the hemisphere.
+    let fresnel = f0 + (1.0 - f0) * smoothstep(0.0, 0.04, f0) / 21.0;
+    return mix(colour * (floor + canopy), floor + 0.5 * (sky + ambient), fresnel);
+}
+
 // Light from the horizon wraps onto the near face. Thick tissue returns
 // more of it here as the far face loses transmission.
 fn leaf_ambient(light: LeafLight, y: f32, horizon: vec3f, wrap: f32, thickness: f32) -> vec3f {
