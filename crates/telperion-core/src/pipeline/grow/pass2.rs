@@ -211,7 +211,8 @@ fn clear_be_with_extra(
     if base > 1.0 && clear_extra > 0.0 {
         let z_clear = traits.crown_clear_frac * h_tree;
         let u = if z > 0.0 { 1.0 - z / z_clear } else { 1.0 };
-        base + clear_extra * u * u
+        let fade = super::trait_curves::smoothstep(0.25, 0.75, z_clear);
+        base + clear_extra * fade * u * u
     } else {
         base
     }

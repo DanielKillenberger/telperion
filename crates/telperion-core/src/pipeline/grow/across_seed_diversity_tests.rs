@@ -650,6 +650,181 @@ fn whorl_dormancy_endpoint_preserves_decussate_phase_and_surviving_pair_heading(
 }
 
 #[test]
+fn whorl_walk_at_fractional_opposite_has_no_azimuth_flip() {
+    use super::propose::{build_proposal, plan_proposals, Proposal};
+    use super::sinks::{SinkCandidate, SinkKind};
+
+    let mc = ModelConstants::default();
+    // Exact S10 reviewer repro pairs where whorl-dependent jitter previously crossed ±π
+    // and flipped the surviving bud azimuth by 180° at fractional `opposite_branching = 0.5`.
+    let cases = [
+        (93u64, 3u32, 0.489_944_039_1_f64, 0.489_946_039_1_f64),
+        (106u64, 1u32, 0.173_778_489_9_f64, 0.173_778_689_9_f64),
+    ];
+    for (seed, year, w_lo, w_hi) in cases {
+        let run_at = |whorl_strength: f64| {
+            let mut f = Preset::Ordinary.parameters();
+            f.traits.form.branch_readiness = 4.5;
+            f.traits.form.sympodial_abort = 0.0;
+            f.traits.form.opposite_branching = 0.5;
+            f.traits.form.whorl_strength = whorl_strength;
+            let sess = GrowthSession::begin(f.traits.to_traits(), mc, seed);
+            let arena = sess.arena();
+            let eff = *sess.traits();
+            let cand = SinkCandidate {
+                kind: SinkKind::Apex,
+                seg_idx: 0,
+                weight: 1.0,
+                c_est: 1.0,
+                ref_share: 1.0,
+                l_cap: eff.shoot_max_m,
+                g_val: 1.0,
+                room: 0,
+                relay: 0.0,
+                u_draw: 0.0,
+                grad_light: [0.0, 0.0, 1.0],
+                pa_new: 0.0,
+                share: 1.0,
+                term_check: 1.0,
+            };
+            let mut plan = Vec::new();
+            plan_proposals(&mut plan, &arena.segs, &[cand.clone()], year, &eff, &mc);
+            let mut prop = Proposal::default();
+            build_proposal(
+                &mut prop,
+                &plan,
+                1.0,
+                &arena.segs,
+                &[cand],
+                eff.leaf_per_sapwood_lo,
+                year,
+                &eff,
+                &mc,
+                true,
+            );
+            prop.meta_segs
+                .iter()
+                .filter(|m| m.order == 1)
+                .map(|m| (m.key, m.heading))
+                .collect::<Vec<_>>()
+        };
+        let lats_lo = run_at(w_lo);
+        let lats_hi = run_at(w_hi);
+        assert!(!lats_lo.is_empty() && !lats_hi.is_empty());
+        for &(k, h_hi) in &lats_hi {
+            if let Some(&(_, h_lo)) = lats_lo.iter().find(|&&(kl, _)| kl == k) {
+                let dot_h = h_lo[0] * h_hi[0] + h_lo[1] * h_hi[1] + h_lo[2] * h_hi[2];
+                assert!(
+                    dot_h > 0.999_99,
+                    "seed={seed} year={year} key={k:#x}: heading flipped across whorl {w_lo}->{w_hi} (dot={dot_h})"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn opposite_branching_walk_preserves_continuation_decussate_phase() {
+    use super::arena::FLAG_DECUSSATE_MASK;
+    use super::propose::{build_proposal, plan_proposals, Proposal};
+    use super::sinks::{SinkCandidate, SinkKind};
+
+    let mc = ModelConstants::default();
+    // Exact S11 reviewer repro pairs where `opp_fade` changing `expected` across an integer
+    // previously flipped the continuation's decussate phase by 90° on a vanishing bud.
+    let cases = [
+        (1u64, 5u32, 0.574_f64, 0.576_f64, 1.5_f64),
+        (8u64, 5u32, 0.664_623_f64, 0.664_625_f64, 2.4_f64),
+    ];
+    for (seed, year, opp_lo, opp_hi, readiness) in cases {
+        let run_at = |opp: f64| {
+            let mut f = Preset::Ordinary.parameters();
+            f.traits.form.branch_readiness = readiness;
+            f.traits.form.sympodial_abort = 0.0;
+            f.traits.form.opposite_branching = opp;
+            f.traits.form.whorl_strength = 0.0;
+            let sess = GrowthSession::begin(f.traits.to_traits(), mc, seed);
+            let arena = sess.arena();
+            let eff = *sess.traits();
+            let cand = SinkCandidate {
+                kind: SinkKind::Apex,
+                seg_idx: 0,
+                weight: 1.0,
+                c_est: 1.0,
+                ref_share: 1.0,
+                l_cap: eff.shoot_max_m,
+                g_val: 1.0,
+                room: 0,
+                relay: 0.0,
+                u_draw: 0.0,
+                grad_light: [0.0, 0.0, 1.0],
+                pa_new: 0.0,
+                share: 1.0,
+                term_check: 1.0,
+            };
+            let mut plan = Vec::new();
+            plan_proposals(&mut plan, &arena.segs, &[cand.clone()], year, &eff, &mc);
+            let mut prop = Proposal::default();
+            build_proposal(
+                &mut prop,
+                &plan,
+                1.0,
+                &arena.segs,
+                &[cand],
+                eff.leaf_per_sapwood_lo,
+                year,
+                &eff,
+                &mc,
+                true,
+            );
+            prop.meta_segs[0].flags & FLAG_DECUSSATE_MASK
+        };
+        assert_eq!(
+            run_at(opp_lo),
+            run_at(opp_hi),
+            "seed={seed} year={year}: continuation decussate phase jumped across opp {opp_lo}->{opp_hi}"
+        );
+    }
+}
+
+#[test]
+fn clear_extra_fades_continuously_across_clear_bole_threshold() {
+    use super::light::LightField;
+    use super::pass2::run_pass2a_summer_with_reach;
+
+    let mc = ModelConstants::default();
+    let mut tr = Preset::OregonWhiteOak.parameters().traits.to_traits();
+    tr.crown_clear_frac = 0.25;
+    let sess = GrowthSession::begin(tr, mc, 15);
+    let mut arena = sess.arena().clone();
+    let light: LightField = sess.last_light().clone();
+    let r_ls = tr.r_ls(1.0, &mc);
+    let n_sap = tr.n_sap(1, &mc);
+
+    // At z = 0.10 m, sweep `z_clear = crown_clear_frac * h_tree` across 0.25 m with
+    // full `clear_extra = 6.5`: the extra contribution must fade smoothly from 0 with
+    // no discontinuous jump past the base `clear_be_mult` step.
+    let summer = run_pass2a_summer_with_reach(
+        &mut arena, &light, 1.0, r_ls, n_sap, 1.0, [0.0; 2], 6.5, &tr, &mc,
+    );
+    let below_extra =
+        summer.clear_mult(0.10, 0.999, false, 0.0, &tr) - tr.clear_be_mult(0.10, 0.999, false, 0.0);
+    let just_above_extra =
+        summer.clear_mult(0.10, 1.001, false, 0.0, &tr) - tr.clear_be_mult(0.10, 1.001, false, 0.0);
+    let mature_extra =
+        summer.clear_mult(0.10, 4.0, false, 0.0, &tr) - tr.clear_be_mult(0.10, 4.0, false, 0.0);
+    assert_eq!(below_extra, 0.0);
+    assert!(
+        just_above_extra < 1e-4,
+        "clear_extra jumped across z_clear=0.25 m: {just_above_extra}"
+    );
+    assert!(
+        mature_extra > 4.0,
+        "clear_extra must remain active at mature heights (got {mature_extra})"
+    );
+}
+
+#[test]
 fn same_seed_is_bit_exact_deterministic() {
     let mc = ModelConstants::default();
     for preset in [

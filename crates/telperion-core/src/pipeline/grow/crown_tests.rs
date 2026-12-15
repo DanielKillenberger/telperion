@@ -143,7 +143,7 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
 // N=16 species means remain calibrated to master while 1D `drive` collapse is broken).
 const PINS: [(Preset, u32, u64); 7] = [
     (Preset::Ordinary, 80, 0x81e5_da4b_a83c_53b9),
-    (Preset::NorwaySpruce, 80, 0xfce1_7cc5_94d5_9336),
+    (Preset::NorwaySpruce, 80, 0xe9cf_eac5_fb46_5b11),
     (Preset::EuropeanBeech, 60, 0x6976_2f5f_d313_2620),
     (Preset::SilverBirch, 40, 0xda17_a264_5d09_025d),
     (Preset::DatePalm, 80, 0xcc98_244b_04ff_9acd),

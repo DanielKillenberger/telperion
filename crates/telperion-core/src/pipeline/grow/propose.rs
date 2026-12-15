@@ -525,13 +525,14 @@ pub fn build_proposal(
                     } else {
                         1.0
                     };
+                    let expected_dec = expected;
                     let expected = expected * whorl_n_mod * tier_mod * (1.0 + 0.22 * whorl);
                     let p_eff = if opp > 0.0 {
                         traits.planarity_at(axis) * (1.0 - opp)
                     } else {
                         traits.planarity_at(axis)
                     };
-                    let mut dec_phase = s.decussate_phase();
+                    let base_dec_phase = s.decussate_phase();
                     for j in 0..expected.ceil() as u32 {
                         let lat_key = key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
                         let bud_raw = super::trait_curves::smoothstep(
@@ -542,13 +543,11 @@ pub fn build_proposal(
                         if bud_raw == 0.0 {
                             continue;
                         }
-                        // Advance decussate phase for every recruited node (`bud_raw > 0`)
-                        // independently of whorl dormancy attenuation so a dormant bud at
-                        // `whorl_strength -> 1.0` never rotates surviving opposite pairs by 90°.
-                        let node_dec_phase = dec_phase;
-                        if opp > 0.0 {
-                            dec_phase = dec_phase.wrapping_add(1) & 0b11;
-                        }
+                        // Each node's decussate phase depends purely on its parent phase and
+                        // index `j` (independent of `dorm_gate`, `tier_mod`, and `whorl_n_mod`),
+                        // so crossing a bud recruitment or dormancy threshold never rotates
+                        // surviving opposite pairs by 90°.
+                        let node_dec_phase = base_dec_phase.wrapping_add(j as u8) & 0b11;
                         let inter = if j % 3 == 2 { whorl } else { 0.0 };
                         // Smooth per-bud keyed dormancy attenuation on conifer whorls (`whorl > 0`):
                         // dormant (`1.0`) at `whorl == 0` so broadleaf buds never suffer discrete
@@ -571,13 +570,17 @@ pub fn build_proposal(
                         let t_attach = t_base + whorl * (0.83 + 0.16 * rank - t_base)
                             - inter * (0.55 - 0.34 * rank);
                         let attach_pos = add(base, scale(leader, t_attach * l_new));
-                        let phi_spread = if s.order == 0 && year >= 2 {
-                            0.95 + 0.25 * whorl
+                        let u_phi = unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5;
+                        let (base_spread, whorl_spread) = if s.order == 0 && year >= 2 {
+                            (0.95, 0.25)
                         } else {
-                            0.65 + 0.30 * whorl
+                            (0.65, 0.30)
                         };
-                        let phi_jitter = (unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5) * phi_spread;
-                        let phi_alt = phi0 + f64::from(j) * traits.phyllotaxis_rad + phi_jitter;
+                        // Keep shortest-angle interpolation winding independent of `whorl`,
+                        // then apply the whorl-dependent scatter smoothly afterward so
+                        // walking `whorl_strength` never crosses a ±π branch cut.
+                        let phi_alt =
+                            phi0 + f64::from(j) * traits.phyllotaxis_rad + u_phi * base_spread;
                         let phi_sp = if opp > 0.0 {
                             let phi_dec = f64::from(node_dec_phase) * std::f64::consts::FRAC_PI_2;
                             let mut d = (phi_dec - phi_alt).rem_euclid(std::f64::consts::TAU);
@@ -588,7 +591,7 @@ pub fn build_proposal(
                         } else {
                             phi_alt
                         };
-                        let phi = if p_eff > 0.0 {
+                        let phi_base = if p_eff > 0.0 {
                             let target = phi_f + std::f64::consts::PI * f64::from(j & 1);
                             let mut d = (target - phi_sp).rem_euclid(std::f64::consts::TAU);
                             if d > std::f64::consts::PI {
@@ -598,6 +601,8 @@ pub fn build_proposal(
                         } else {
                             phi_sp
                         };
+                        let phi =
+                            phi_base + (1.0 - opp) * (1.0 - p_eff) * u_phi * whorl_spread * whorl;
                         let twin_key = key_mix(s.key, u64::from(year), TAG_LAT_TWIN, u64::from(j));
                         // Unbiased lineage-keyed vigor asymmetry between opposite buds:
                         // both buds are born 180° opposite at the same node, but one side
@@ -727,9 +732,23 @@ pub fn build_proposal(
                         }
                     }
                     if record && opp > 0.0 {
+                        // Advance continuation decussate phase from the pre-tier, pre-whorl
+                        // expected count (`expected_dec = m_exp * (1 - share)`), decoupled from
+                        // `opp_fade` and `whorl_n_mod` so walking `opposite_branching` or
+                        // `whorl_strength` never flips next year's phase on a vanishing bud.
+                        let dec_recruited = (0..expected_dec.ceil() as u32)
+                            .filter(|&j| {
+                                super::trait_curves::smoothstep(
+                                    0.0,
+                                    0.22,
+                                    expected_dec - f64::from(j) - 0.78 * cand.u_draw,
+                                ) > 0.0
+                            })
+                            .count() as u8;
+                        let next_dec_phase = base_dec_phase.wrapping_add(dec_recruited) & 0b11;
                         meta_segs[cont_meta_idx].flags = (meta_segs[cont_meta_idx].flags
                             & !FLAG_DECUSSATE_MASK)
-                            | decussate_flags(dec_phase);
+                            | decussate_flags(next_dec_phase);
                     }
                 }
             }
