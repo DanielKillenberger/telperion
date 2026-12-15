@@ -79,18 +79,25 @@ fn lerp(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t
 }
 
-/// Above-ground woody shoot volume of `tree` in cubic metres (sum of frustum segments).
+/// Above-ground woody shoot volume of `tree` in cubic metres (sum of frustum
+/// segments), of the wood as it grew: a swollen bole's storage (`Tree::swollen`)
+/// is taken off, each stem ring's start by the swelling of the ring below it.
 pub(crate) fn shoot_volume(tree: &Tree) -> f64 {
     let mut vol = 0.0_f64;
-    for node in tree.nodes.iter().skip(1) {
+    for (i, node) in tree.nodes.iter().enumerate().skip(1) {
         let Some(p) = node.parent else { continue };
         let parent = &tree.nodes[p as usize];
         let len = parent.position.distance(node.position);
         if len <= 0.0 {
             continue;
         }
-        let r0 = node.start_radius;
-        let r1 = node.radius;
+        let below = if node.stem {
+            tree.swelling(p as usize)
+        } else {
+            1.0
+        };
+        let r0 = node.start_radius / below;
+        let r1 = node.radius / tree.swelling(i);
         vol += (std::f64::consts::PI / 3.0) * len * (r0 * r0 + r0 * r1 + r1 * r1);
     }
     vol
@@ -767,7 +774,11 @@ pub(crate) fn layout_roots_on_ground(
     if !r0.is_finite() || r0 <= 0.0 {
         return Ok(Vec::new());
     }
-    let v_cap = coarse_root_ratio * shoot_volume(tree);
+    // A swollen root carries a root plate laid out for its own girth: the
+    // roots' sizes and reach follow `r0`, and the budget, which is the grown
+    // tree's, grows as their volume does, with `r0` cubed.
+    let foot = tree.swelling(0);
+    let v_cap = coarse_root_ratio * shoot_volume(tree) * foot * foot * foot;
     if !v_cap.is_finite() || v_cap <= 0.0 {
         return Ok(Vec::new());
     }

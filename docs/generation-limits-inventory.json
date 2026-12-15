@@ -4530,12 +4530,6 @@
     "reason": "The bell's rise is defined on the unit interval and is flat outside it (multistem-and-caudex-trunk)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/grow/swell.rs",
-    "site": ". min ( 1 . 0 )",
-    "classification": "numeric",
-    "reason": "A node's place along the bole's chord ends at the crown base; this positions wood and bounds no growth (multistem-and-caudex-trunk)."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( 1 )",
     "classification": "algorithm",

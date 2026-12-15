@@ -5,7 +5,7 @@
 use super::arena::{mark_main_stem, Arena};
 use super::basal::stem_share;
 use super::crown_tests::{digest, pinned};
-use super::swell::bell;
+use super::swell::{bell, FOOT};
 use super::{GrowthSession, ModelConstants, Solid, Traits};
 use crate::presets::{Family, Preset, CATALOGUE};
 use crate::tree::Tree;
@@ -246,16 +246,17 @@ fn every_stem_count_builds_sound_wood_roots_and_wind() {
     sound(&both, "three swollen stems");
 }
 
-/// The bell is zero at both ends, one at its peak, and has no jump in its
-/// value, slope or curvature anywhere, the ends and the peak included.
+/// The bell stands at its foot's share at the collar and below, is one at
+/// its peak and zero from the crown's base, and has no jump in its value,
+/// slope or curvature anywhere, the ends and the peak included.
 #[test]
 fn the_bell_is_twice_continuously_differentiable() {
     for at in [0.1, 0.45, 0.85] {
         assert_eq!(
             (bell(0.0, at), bell(1.0, at), bell(at, at)),
-            (0.0, 0.0, 1.0)
+            (FOOT, 0.0, 1.0)
         );
-        assert_eq!((bell(-0.5, at), bell(1.5, at)), (0.0, 0.0));
+        assert_eq!((bell(-0.5, at), bell(1.5, at)), (FOOT, 0.0));
         let h = 1e-4;
         let slope = |x: f64| (bell(x + h, at) - bell(x - h, at)) / (2.0 * h);
         let curve = |x: f64| (bell(x + h, at) - 2.0 * bell(x, at) + bell(x - h, at)) / (h * h);
@@ -331,9 +332,9 @@ fn scaffolds_on_grown_wood(t: &Tree) -> usize {
     scaffolds
 }
 
-/// A bole swollen twofold at 0.45 is three times as wide at its peak, eases
-/// to its own girth at the collar and the crown's base, and leaves the crown
-/// above it exactly where and as it was. The unswollen tree is the same tree
+/// A bole swollen twofold at 0.45 is three times as wide at its peak, stands
+/// on a foot and a root 2.4 times as wide, eases to its own girth at the
+/// crown's base, and leaves the crown above it exactly where and as it was. The unswollen tree is the same tree
 /// with fewer rings on its bole.
 #[test]
 fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
@@ -372,9 +373,20 @@ fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
         widths[rising..].windows(2).all(|w| w[1] <= w[0]),
         "{widths:?}"
     );
-    // The collar and everything from the crown's base up are as they were:
-    // every bough's own wood, and the stem that bears the crown.
-    assert_eq!(plain.nodes[0], swollen.nodes[0]);
+    // The bole stands on a broad foot, and the root is as wide as the foot.
+    let foot = 1.0 + 2.0 * FOOT;
+    assert!(widths[0] >= foot && widths[0] < foot * 1.01, "{widths:?}");
+    let (was, now) = (&plain.nodes[0], &swollen.nodes[0]);
+    assert_eq!(was.position, now.position);
+    assert!((now.radius / was.radius - foot).abs() < 1e-6);
+    let first = bole[0].0;
+    let seat = swollen.nodes[first].start_radius / plain.nodes[first].start_radius;
+    assert!(
+        seat >= foot - 1e-6 && seat < foot * 1.01,
+        "the bole starts {seat} times as wide"
+    );
+    // Everything from the crown's base up is as it was: every bough's own
+    // wood, and the stem that bears the crown.
     let in_bole = |i: usize| bole.iter().any(|&(b, _)| b == i);
     for i in (1..plain.nodes.len()).filter(|&i| !in_bole(i)) {
         let (was, now) = (&plain.nodes[i], &swollen.nodes[i]);
@@ -408,19 +420,37 @@ fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
         let moved = swollen.nodes[i].position.distance(plain.nodes[i].position);
         assert!(moved < swollen.nodes[i].radius, "node {i} moved {moved}");
     }
-    let f = birch(25.0, 1.0, 0.0, 2.0, 0.45);
+    // The wood above the ground: roots are sized by the root's girth.
+    let rootless = |swell: f64| {
+        let mut f = birch(25.0, 1.0, 0.0, swell, 0.45);
+        f.traits.roots.count = 0.0;
+        f
+    };
     let (drawn, was) = (
-        sound(&f, "swollen"),
-        sound(&birch(25.0, 1.0, 0.0, EASED, 0.45), "plain"),
+        sound(&rootless(2.0), "swollen"),
+        sound(&rootless(EASED), "plain"),
     );
     // Bark is laid in metres along and the angle round, which no girth
-    // stretches: the swollen bole keeps every ring and its ring's coords.
+    // stretches: the swollen trunk keeps every ring and its ring's coords.
+    // The trunk is the widest run and so the first swept; a twig seated on
+    // the bole is socketed to the girth it finds, and may be cut finer.
     let (a, b) = (
         drawn.wood.unwrap().flattened(),
         was.wood.unwrap().flattened(),
     );
-    assert_eq!(a.indices, b.indices);
-    let turn = |c: &[f32]| c.chunks_exact(2).map(|c| c[1]).collect::<Vec<_>>();
+    let ring = a.indices[2] as usize;
+    let rings = drawn.curve.runs[0].count as usize;
+    assert_eq!(rings, was.curve.runs[0].count as usize);
+    let swept = 6 * ring * (rings - 1);
+    assert_eq!(a.indices[..swept], b.indices[..swept]);
+    let corners = 1 + *a.indices[..swept].iter().max().unwrap() as usize;
+    assert!(corners >= ring * rings);
+    let turn = |c: &[f32]| {
+        c[..2 * corners]
+            .chunks_exact(2)
+            .map(|c| c[1])
+            .collect::<Vec<_>>()
+    };
     assert_eq!(turn(&a.coords), turn(&b.coords));
     // The drawn girth is the bell too: the surface eases a fall of the grown
     // wood, not the swelling's own, so the crown's base is drawn at its girth.
@@ -431,11 +461,33 @@ fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
     let (fat, thin) = (trunk(&drawn.curve), trunk(&was.curve));
     let widths = fat.iter().zip(&thin).map(|(a, b)| a.radius / b.radius);
     assert!(widths.clone().fold(0.0, f64::max) > 2.7);
-    let above = fat.iter().zip(widths).filter(|(p, _)| p.along > top);
-    assert!(above.clone().count() > 4);
-    for (p, width) in above {
-        assert!((width - 1.0).abs() < 1e-3, "drawn {width} at {}", p.along);
-    }
+    // A fall of the grown wood stays eased inside the bole: the drawn trunk
+    // is the unswollen trunk's ring for ring, times one rise and one fall
+    // from the foot's girth.
+    let drawn_widths: Vec<f64> = widths.clone().collect();
+    assert!((drawn_widths[0] - foot).abs() < 1e-6, "{}", drawn_widths[0]);
+    let up = drawn_widths
+        .windows(2)
+        .take_while(|w| w[1] >= w[0] - 1e-9)
+        .count();
+    assert!(
+        drawn_widths[up..].windows(2).all(|w| w[1] <= w[0] + 1e-9),
+        "{drawn_widths:?}"
+    );
+    // The root plate is laid out for the swollen root: its widest root is
+    // as much wider as the root is, and no root is lost.
+    let rooted = |swell: f64| sound(&birch(25.0, 1.0, 0.0, swell, 0.45), "rooted").curve;
+    let roots = |c: crate::surface::Curve| {
+        let runs = c.runs.iter().filter(|r| r.root);
+        runs.map(|r| r.largest_radius).collect::<Vec<_>>()
+    };
+    let (wide, narrow) = (roots(rooted(2.0)), roots(rooted(EASED)));
+    assert!(!narrow.is_empty() && wide.len() >= narrow.len());
+    let widest = wide[0] / narrow[0];
+    assert!(
+        (widest - foot).abs() < 0.02 * foot,
+        "a root {widest} times as wide"
+    );
 }
 
 /// The seedling a walk starts from moves with `basalStems` by no jump: a
@@ -529,10 +581,16 @@ fn a_walk_from_one_stem_to_three_has_no_pop() {
 /// A fixed-seed walk of `trunkSwell` from nothing to two: the first swelling
 /// only adds rings to the bole where it stood, and from there the tree keeps
 /// its every node and ring, and no step moves a node or a vertex of the wood
-/// by more than the step's share of the widest bole.
+/// by more than the step's share of the widest bole. The wood read is the
+/// wood above the ground: the roots are sized by the root's girth, as they
+/// are at every age, and cut into rings by their own length.
 #[test]
 fn a_walk_of_the_swelling_has_no_pop() {
-    let at = |swell: f64| birch(14.0, 1.0, 0.0, swell, 0.45);
+    let at = |swell: f64| {
+        let mut f = birch(14.0, 1.0, 0.0, swell, 0.45);
+        f.traits.roots.count = 0.0;
+        f
+    };
     let wood = |f: &Family| mesh::build(f).unwrap().wood.unwrap().flattened();
     let plain = tree(&at(EASED));
     only_more_rings(&tree(&at(0.0)), &plain);

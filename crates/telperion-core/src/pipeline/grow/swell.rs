@@ -1,8 +1,9 @@
 //! Pachycaul swelling of a stem's clear bole (`/traits/form/trunkSwell`): the
 //! bottle and barrel trunks of the baobab, the bottle tree and the silk floss.
 //! The grower's pipe-model wood is left as it grew; the drawn radius of each
-//! stem's bole is multiplied by a bell that is one at the collar and at the
-//! crown's base, so the boughs leave wood of the girth they grew on.
+//! stem's bole is multiplied by a profile that stands broad on the ground,
+//! peaks in the bole and is one at the crown's base, so the boughs leave wood
+//! of the girth they grew on. The root collar swells with the stems on it.
 
 use super::arena::Arena;
 use super::traits::Traits;
@@ -35,14 +36,20 @@ fn rise(t: f64) -> f64 {
     t * t * t * (10.0 + t * (6.0 * t - 15.0))
 }
 
+/// The share of its peak a bole's swelling keeps at the ground: a pachycaul
+/// trunk stands on a broad foot, never on an ankle.
+pub const FOOT: f64 = 0.7;
+
 /// The swelling at `h`, a share of the clear bole from the collar (0) to the
-/// crown's base (1): a bell twice continuously differentiable everywhere,
-/// one at `at` and zero at both ends and beyond them.
+/// crown's base (1): twice continuously differentiable everywhere, `FOOT`
+/// at the collar and below it, one at `at`, and zero from the crown's base.
 pub fn bell(h: f64, at: f64) -> f64 {
-    if h <= 0.0 || h >= 1.0 {
+    if h <= 0.0 {
+        FOOT
+    } else if h >= 1.0 {
         0.0
     } else if h < at {
-        rise(h / at)
+        FOOT + (1.0 - FOOT) * rise(h / at)
     } else {
         rise((1.0 - h) / (1.0 - at))
     }
@@ -129,7 +136,8 @@ impl<'a> Boles<'a> {
     /// Multiplies the radius of every bole by `1 + trunkSwell · bell`, and
     /// returns each swollen node with its swelling, in node order. A stem
     /// growing in swells by its share of a whole stem, so it is born
-    /// unswollen as it is born from nothing.
+    /// unswollen as it is born from nothing. The root swells to carry the
+    /// feet of the stems on it, each by the wood it brings.
     /// `seg_nodes` are each segment's first and last emitted node.
     pub fn swell(
         &self,
@@ -140,37 +148,58 @@ impl<'a> Boles<'a> {
         let segs = &self.arena.segs;
         let mut swollen = Vec::new();
         let next = |seg: usize| self.next(seg);
+        // The wood at the root, as it grew and with each stem's foot swollen.
+        let (mut grown, mut feet) = (0.0_f64, 0.0_f64);
+        for s in segs.iter().filter(|s| s.parent == u32::MAX && s.alive()) {
+            grown += s.section;
+            feet += s.section;
+        }
         for &(collar, bole) in &self.found {
             let swell = traits.trunk_swell * f64::from(segs[collar].recruitment);
-            let swelling = |s: f64| 1.0 + swell * bell(s / bole, traits.trunk_swell_at);
-            // The bole's own line, from the collar to the crown's base.
+            // The bole as it is drawn: each node and how far along it stands.
+            // The bell is laid on that length, so its ends are flat where the
+            // rings are, whatever a segment's own length says.
             let foot = nodes[0].position;
-            let mut head = foot;
+            let mut drawn = Vec::new();
+            let (mut head, mut length) = (foot, 0.0_f64);
             walk(collar, segs, seg_nodes, next, |s, _, node| {
                 if s < bole {
+                    length += nodes[node].position.distance(head);
                     head = nodes[node].position;
+                    drawn.push((node, length));
                 }
             });
-            walk(collar, segs, seg_nodes, next, |s, step, node| {
-                if s >= bole {
-                    return;
-                }
-                let end = s + step;
-                let girth = swelling(end);
+            if length <= 0.0 {
+                continue;
+            }
+            let swelling = |d: f64| 1.0 + swell * bell(d / length, traits.trunk_swell_at);
+            feet += segs[collar].section * (swelling(0.0) * swelling(0.0) - 1.0);
+            let mut below = 0.0;
+            for (node, d) in drawn {
+                let girth = swelling(d);
                 swollen.push((node as u32, girth));
                 let node = &mut nodes[node];
                 // The swelling engulfs the stem's wander: an axis `girth`
                 // times as wide keeps the square of that less of its wander
                 // about its own line, so each ring leans, and its rim steps,
                 // by `girth` times less than the unswollen stem's did.
-                let line = foot + (head - foot) * (end / bole).min(1.0);
+                let line = foot + (head - foot) * (d / length);
                 node.position = line + (node.position - line) * (1.0 / (girth * girth));
                 node.radius *= girth;
                 // An edge's proximal radius is never under its distal one
                 // (`Tree::validate`), so where the bole widens upward the
                 // edge starts at the girth it ends on.
-                node.start_radius = (node.start_radius * swelling(s)).max(node.radius);
-            });
+                node.start_radius = (node.start_radius * swelling(below)).max(node.radius);
+                below = d;
+            }
+        }
+        // The root carries the feet of its stems, and is listed first: the
+        // roots are laid out for the root that grew and drawn this much wider.
+        if grown > 0.0 && feet > grown {
+            let foot = (feet / grown).sqrt();
+            nodes[0].radius *= foot;
+            nodes[0].start_radius *= foot;
+            swollen.push((0, foot));
         }
         swollen.sort_unstable_by_key(|s| s.0);
         swollen
