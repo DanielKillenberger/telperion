@@ -13,9 +13,9 @@ use super::rng::{
 use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
 use super::twig_steer::{
-    arch, bend_most, crook_length, ease_node, ease_turn, leaf_persistence, level_off, level_radius,
-    longest_internode, next_internode, node_spacing, spray_internode, steer_step, turn_between,
-    whips, ShootMotion,
+    arch, bend_most, crook_length, ease_node, ease_turn, internode_bound, leaf_persistence,
+    level_off, level_radius, longest_internode, next_internode, node_spacing, spray_internode,
+    steer_step, turn_between, whips, ShootMotion,
 };
 use crate::math::{Transcendental, Vec3};
 use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree};
@@ -541,7 +541,7 @@ pub(super) fn fork_side((side_ax, up_ax): (V3, V3), (across, up): (f64, f64), le
 fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
     let traits = b.traits;
     let spacing = node_spacing(traits);
-    let level = level_radius(longest_internode(traits));
+    let level = level_radius(internode_bound(traits));
     chain.clear();
     let (mut p, mut d) = (sh.origin, sh.dir);
     let base_r = flare(sh.radius, sh.bearer_radius);

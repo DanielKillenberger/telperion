@@ -84,14 +84,14 @@ fn ease_within(from: V3, to: V3, most: f64) -> V3 {
 /// The lowest a shoot grows over the ground, in metres.
 const CLEARANCE: f64 = 0.22;
 /// The radius a falling shoot levels off at over the ground, in metres,
-/// on a tree whose longest internode is `longest`: a fifth wider than the
-/// tightest its wood bends, by its rate and by what one joint turns over
-/// that internode. A chord of `ds` laid along that arc turns `ds` over
-/// the radius at most, so no internode up to the longest, after any
-/// other, asks a joint for more than its cap.
+/// on a tree that lays no internode longer than `longest`: the wider of a
+/// fifth over the tightest its wood bends by its rate, and the tightest a
+/// joint allows over that internode. A chord of `ds` laid along the arc
+/// turns `ds` over the radius at most, so no internode up to the longest,
+/// after any other, asks a joint for more than its cap.
 #[inline]
 pub(super) fn level_radius(longest: f64) -> f64 {
-    (1.2 / TURN_RATE).max(1.2 * longest / NODE_TURN)
+    (1.2 / TURN_RATE).max(longest / NODE_TURN)
 }
 
 /// The heading an internode of length `ds` takes from `origin` when it
@@ -203,10 +203,20 @@ pub(super) fn spray_internode(traits: &Traits) -> f64 {
     node_spacing(traits) * (1.0 - compression(traits)) + 0.25 * whip_run(traits)
 }
 
-/// The longest internode a shoot is laid with, in metres.
+/// The longest an internode is meant to be, in metres: at a shoot's
+/// base, with all of a whip's run.
 #[inline]
 pub(super) fn longest_internode(traits: &Traits) -> f64 {
     node_spacing(traits) * (1.0 + compression(traits)) + whip_run(traits)
+}
+
+/// What no internode is as long as, in metres. `next_internode` divides
+/// what is left of a shoot by a rounded count, and a count rounds down
+/// by under a half, so an internode stays under one and a half of the
+/// longest it is meant to be.
+#[inline]
+pub(super) fn internode_bound(traits: &Traits) -> f64 {
+    1.5 * longest_internode(traits)
 }
 
 /// The straight wood a leafy spray's axis may count on, in metres: what
@@ -541,12 +551,12 @@ mod tests {
     }
 
     /// Laid as the grower lays it, each joint eased to its cap and then
-    /// levelled off on the arc of its tree's longest internode, a shoot
-    /// falling plumb or swinging round as it falls turns no more at any
-    /// joint than the cap, over the ground as anywhere, and ends no
-    /// internode under the clearance: at even internodes and at ones
-    /// that lengthen and shorten from joint to joint as a whip's do
-    /// (review rounds 4 to 6, S7).
+    /// levelled off on the arc of the longest internode its tree can lay,
+    /// a shoot falling plumb or swinging round as it falls turns no more
+    /// at any joint than the cap, over the ground as anywhere, and ends
+    /// no internode under the clearance: at even internodes and at ones
+    /// that lengthen and shorten from joint to joint, up to that longest
+    /// (review rounds 4 to 7, S7).
     #[test]
     fn a_falling_shoot_laid_joint_by_joint_neither_folds_nor_sinks() {
         for (longest, fall, even) in [0.045, 0.099, 0.229, 0.339, 0.403, 0.75]
@@ -590,6 +600,56 @@ mod tests {
                 "{longest} m: stays {lowest:.3} m up"
             );
         }
+    }
+
+    /// No internode the grower lays reaches `internode_bound`, the length
+    /// the level-off arc is sized to: on shipped species and between
+    /// them, for any length of shoot, any turn of a whip, and with the
+    /// first internode laid sooner or in more parts (review round 7, S7).
+    #[test]
+    fn no_internode_is_as_long_as_its_bound() {
+        use crate::pipeline::grow::environment_tests::traits_of;
+        use crate::presets::Preset;
+        let mut longest_share = 0.0_f64;
+        for id in [
+            "weeping-willow",
+            "silver-birch",
+            "norway-spruce",
+            "oregon-white-oak",
+        ] {
+            for (leaf_years, reach) in [1.0, 2.0, 3.0, 6.0]
+                .into_iter()
+                .flat_map(|y| [0.3, 0.8, 1.45, 2.32].map(|r| (y, r)))
+            {
+                let mut traits = traits_of(Preset::from_id(id).expect("a shipped preset"));
+                (traits.leaf_years, traits.twig_reach_m) = (leaf_years, reach);
+                let bound = internode_bound(&traits);
+                for (n, least, sooner) in
+                    (1..=600).flat_map(|n| [(n, 1, 0.0), (n, 2, 0.0), (n, 1, 0.45), (n, 2, 0.95)])
+                {
+                    let len = 0.005 * f64::from(n);
+                    let (mut along, mut st) = (0.0, 0_u32);
+                    while len - along > 1e-9 {
+                        st += 1;
+                        // A whip's turn, different at every joint.
+                        let turn = (0.3 * f64::from(st % 3), 0.2 * f64::from((st + n) % 4));
+                        let (least, sooner) = if st == 1 { (least, sooner) } else { (1, 0.0) };
+                        let ds = next_internode(&traits, len, along, turn, least, sooner);
+                        assert!(
+                            ds < bound,
+                            "{id}, {leaf_years} y, reach {reach}: {ds:.4} m of {len:.3} at {along:.3}"
+                        );
+                        longest_share = longest_share.max(ds / bound);
+                        along += ds;
+                    }
+                }
+            }
+        }
+        // The bound is the least there is: rounding comes within a hair.
+        assert!(
+            longest_share > 0.97,
+            "longest {longest_share:.3} of the bound"
+        );
     }
 
     /// The slope allowed opens to plumb as the dormant height is reached:
