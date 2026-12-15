@@ -752,6 +752,68 @@ fn station_placement_opposite_leaves_pairs_180_twists_90_and_matches_plan() {
     let last_pos = inst3.position(8);
     assert!(last_pos.x.is_finite() && last_pos.y.is_finite() && last_pos.z.is_finite());
 
+    // Six stations per internode on a single 0.6 m internode: 3 opposite pairs must occupy
+    // strictly distinct axial stations (no pair landing on top of another) and match planning.
+    let twig6 = Some(TwigPlacement {
+        internode_length: 0.6,
+        stations_per_internode: 6,
+    });
+    let (inst6, _) =
+        foliage::place_on_tracked(&tree, env, 1, p1, twig6, None, reference, &elem, false).unwrap();
+    let plan6 = plan::plan(
+        &tree,
+        env,
+        p1,
+        twig6,
+        &SurfaceParams::default(),
+        &elem,
+        None,
+        1,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(inst6.len(), 6);
+    assert_eq!(plan6.total as usize, 6);
+    let mut pair_ys6 = Vec::new();
+    let mut pair_dirs6 = Vec::new();
+    for pair in 0..3 {
+        let a = 2 * pair;
+        let b = a + 1;
+        let ya = inst6.position(a).y;
+        let yb = inst6.position(b).y;
+        assert!(
+            (ya - yb).abs() < 1e-3,
+            "stationsPerInternode=6 pair {pair} axial mismatch: ya={ya}, yb={yb}"
+        );
+        let ma = inst6.matrix(a);
+        let mb = inst6.matrix(b);
+        let da = Vec3::new(f64::from(ma[4]), 0.0, f64::from(ma[6])).normalized();
+        let db = Vec3::new(f64::from(mb[4]), 0.0, f64::from(mb[6])).normalized();
+        assert!(
+            da.dot(db) < -0.999,
+            "stationsPerInternode=6 pair {pair} must be 180° opposite (dot={})",
+            da.dot(db)
+        );
+        pair_ys6.push(ya);
+        pair_dirs6.push(da);
+    }
+    for i in 0..pair_ys6.len() {
+        for j in (i + 1)..pair_ys6.len() {
+            assert!(
+                (pair_ys6[i] - pair_ys6[j]).abs() > 0.15,
+                "stationsPerInternode=6 pairs {i} and {j} overlap axially: y={:?}",
+                pair_ys6
+            );
+        }
+    }
+    for w in pair_dirs6.windows(2) {
+        assert!(
+            w[0].dot(w[1]).abs() < 0.01,
+            "stationsPerInternode=6 consecutive pairs must twist 90° decussate (dot={})",
+            w[0].dot(w[1])
+        );
+    }
+
     // No-twig mode with terminal clump pairs both stem and clump stations consistently.
     let mut p_clump = p1;
     p_clump.shoot_radius = 1.0;
@@ -864,6 +926,31 @@ fn continuous_walk_opposite_branching_and_leaves_has_no_sudden_pops() {
     assert!(
         max_shift < 0.01,
         "converted node jumped by {max_shift:.4} m at oppositeBranching=1e-5"
+    );
+    // Newly introduced emerging twin identities at oppositeBranching=1e-5 must also have
+    // vanishing converted edge length from their parent node (never a ~20 cm chord to parent tip).
+    let ids0: std::collections::BTreeSet<crate::tree::NodeIdentity> = t0
+        .nodes
+        .iter()
+        .take(t0.crossover)
+        .map(|n| n.identity)
+        .collect();
+    let mut new_twins_checked = 0usize;
+    for n in t_tiny.nodes.iter().take(t_tiny.crossover) {
+        if !ids0.contains(&n.identity) {
+            if let Some(p) = n.parent {
+                let edge = n.position.distance(t_tiny.nodes[p as usize].position);
+                new_twins_checked += 1;
+                assert!(
+                    edge < 0.005,
+                    "emerging twin node has finite converted edge {edge:.4} m at oppositeBranching=1e-5"
+                );
+            }
+        }
+    }
+    assert!(
+        new_twins_checked >= 5,
+        "expected >= 5 newly emerging twin structural nodes at oppositeBranching=1e-5, got {new_twins_checked}"
     );
 
     // 2. Walk oppositeBranching across 11 steps 0.0 -> 1.0 on a fixed seed.

@@ -122,10 +122,12 @@ impl Run {
     /// repeated zero-length segments included, without enumerating leaves.
     pub fn stations_before(&self, distance: f64, twig: TwigPlacement, opposite: f64) -> u32 {
         if opposite > 0.0 {
+            let run_length = self.along.last().copied().unwrap_or(0.0);
+            let total = self.count as usize;
             let (mut lo, mut hi) = (0u32, self.count);
             while lo < hi {
                 let mid = lo + (hi - lo) / 2;
-                if station_at_for(mid as usize, twig, opposite) < distance {
+                if station_at_for(mid as usize, total, run_length, twig, opposite) < distance {
                     lo = mid + 1;
                 } else {
                     hi = mid;
@@ -158,9 +160,19 @@ impl Run {
         if tree.leafing.is_empty() {
             return last - first;
         }
+        let run_length = self.along.last().copied().unwrap_or(0.0);
+        let total = self.count as usize;
         let wood = (&self.nodes[..], &self.along[..]);
         (first..last)
-            .filter(|&k| kept(tree, wood, station_at_for(k as usize, twig, opposite), k).is_some())
+            .filter(|&k| {
+                kept(
+                    tree,
+                    wood,
+                    station_at_for(k as usize, total, run_length, twig, opposite),
+                    k,
+                )
+                .is_some()
+            })
             .count() as u32
     }
     /// The leaves the stations from ordinal `first` up to `last` that keep
@@ -171,13 +183,15 @@ impl Run {
         (twig, p): (TwigPlacement, &CanopyParams),
         (first, last): (u32, u32),
     ) -> u32 {
+        let run_length = self.along.last().copied().unwrap_or(0.0);
+        let total = self.count as usize;
         let key = tree.key(self.nodes[1]);
         let wood = (&self.nodes[..], &self.along[..]);
         let kept = |k: u32| {
             kept(
                 tree,
                 wood,
-                station_at_for(k as usize, twig, p.opposite_leaves),
+                station_at_for(k as usize, total, run_length, twig, p.opposite_leaves),
                 k,
             )
             .is_some()

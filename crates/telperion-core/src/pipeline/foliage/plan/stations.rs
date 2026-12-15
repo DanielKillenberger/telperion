@@ -67,14 +67,26 @@ pub(crate) fn station_at(ordinal: usize, t: TwigPlacement) -> f64 {
     (ordinal / t.stations_per_internode as usize) as f64 * micrometres(t.internode_length)
 }
 
-/// Station distance along a run under `t`, smoothly pairing consecutive
-/// station slots onto shared nodes as `opposite` rises from `0` to `1`
-/// while preserving station count, shoot bounds, and monotonic ordering.
-pub(crate) fn station_at_for(ordinal: usize, t: TwigPlacement, opposite: f64) -> f64 {
+/// Station distance along a run of length `run_length` (micrometres) with
+/// `total` stations under `t`, smoothly pairing consecutive station slots onto
+/// distinct axial stations as `opposite` rises from `0` to `1` while
+/// preserving station count, shoot bounds, and monotonic ordering.
+pub(crate) fn station_at_for(
+    ordinal: usize,
+    total: usize,
+    run_length: f64,
+    t: TwigPlacement,
+    opposite: f64,
+) -> f64 {
     let base = station_at(ordinal, t);
     if opposite > 0.0 {
         let opp = if opposite > 1.0 { 1.0 } else { opposite };
-        let paired = station_at(ordinal & !1, t);
+        let paired = if t.stations_per_internode > 2 {
+            let n_pairs = total.div_ceil(2);
+            ((ordinal / 2) as f64 / (n_pairs as f64)) * run_length
+        } else {
+            station_at(ordinal & !1, t)
+        };
         base + opp * (paired - base)
     } else {
         base

@@ -769,12 +769,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
             if u_pair <= b.pair {
                 forks = 2;
                 if u_pair > b.base_pair && b.traits.opposite_branching > 0.0 {
-                    let denom = 1.0 - u_pair;
-                    pair_amp = if denom > 1e-6 {
-                        unit_share((b.pair - u_pair) / denom)
-                    } else {
-                        1.0
-                    };
+                    pair_amp = unit_share((b.pair - u_pair) / (1.0 - u_pair));
                     fork_taper *= 0.92 + pair_amp * (0.87 - 0.92);
                     let side_ax = unit_or(cross(d, [0.0, 0.0, 1.0]), any_perp(d));
                     let single_recoil = if dot(out, side_ax) < 0.0 { 1.0 } else { -1.0 };
@@ -1351,4 +1346,110 @@ pub fn append_carried_twigs(
         season_leaf_keep: 1.0,
         season_leaf_scale: 1.0,
     }))
+}
+
+#[cfg(test)]
+mod opposite_fork_threshold_tests {
+    use super::*;
+    use crate::presets::Preset;
+
+    #[test]
+    fn high_u_pair_fork_threshold_is_continuous_without_leader_jump() {
+        // Find a deterministic shoot key whose joint 1 qualifies to fork,
+        // has `1.0 - u_pair < 1e-6`, and draws below `ends = 0.85`.
+        let (shoot_key, u_pair) = (1u64..5_000_000)
+            .find_map(|sk| {
+                let fk = key_mix(sk, TAG_SUB, 1, 0);
+                if unit_f64(fk) >= 0.25 {
+                    return None;
+                }
+                let up = unit_f64(key_mix(fk, 9, 10, 11));
+                if up <= 1.0 - 1e-6 {
+                    return None;
+                }
+                if unit_f64(key_mix(fk, 12, 13, 14)) >= 0.85 {
+                    return None;
+                }
+                Some((sk, up))
+            })
+            .expect("must find high-u_pair qualifying fork key");
+        assert!(u_pair > 1.0 - 1e-6 && u_pair < 1.0, "u_pair={u_pair}");
+
+        let mut f = Preset::Ordinary.parameters();
+        f.traits.form.sympodial_abort = 0.85;
+        f.traits.form.twig_fork_prob = 1.0;
+        let mut traits = f.traits.to_traits();
+        traits.opposite_branching = 0.5;
+        let sh = Shoot {
+            key: shoot_key,
+            order: 1,
+            origin: [0.0, 0.0, 2.0],
+            dir: [1.0, 0.0, 0.0],
+            len: 0.5,
+            radius: 0.004,
+            bearer_radius: 0.01,
+            collar: 0.0,
+            pa: 0.5,
+            motion: ShootMotion {
+                phi0: 0.0,
+                sweep_lat: 0.0,
+                sweep_up: 0.0,
+                wave_phase: 0.0,
+                planarity: 0.0,
+                evergreen: 0.0,
+                droop_mult: 1.0,
+                light_level: 1.0,
+                length: 0.5,
+                crook_length: 0.1,
+                hook: [0.0; 3],
+            },
+            first_bears: 1.0,
+            bare_from: 3,
+            least: 2,
+            sooner: 0.0,
+            coarse: None,
+            bloom: 0.0,
+        };
+        let eval = |pair: f64| -> (f64, u8, f64) {
+            let b = Bearing {
+                traits: &traits,
+                light: [0.0, 0.0, 1.0],
+                level: 1.0,
+                side: [0.0, 1.0, 0.0],
+                evergreen: 0.0,
+                leafy: 1.0,
+                gnarl: 0.0,
+                supple: 1.0,
+                pair,
+                base_pair: 0.0,
+                stout: 0.008,
+                r_floor: 0.0005,
+                floor: 0.0,
+                long: false,
+                fork_pa: 0.6,
+                fork_droop: 1.0,
+            };
+            let mut chain = Vec::new();
+            lay_shoot(&b, &sh, &mut chain);
+            let total_len: f64 = chain.windows(2).map(|w| norm(sub(w[1].at, w[0].at))).sum();
+            (total_len, chain[1].forks, chain[1].pair_amp)
+        };
+
+        let eps = 0.05 * (1.0 - u_pair);
+        let (len_below, forks_below, _) = eval(u_pair - eps);
+        let (len_above, forks_above, amp_above) = eval(u_pair + eps);
+        let (len_full, forks_full, amp_full) = eval(1.0);
+        assert_eq!(forks_below, 1);
+        assert_eq!(forks_above, 2);
+        assert_eq!(forks_full, 2);
+        assert!(
+            amp_above > 0.0 && amp_above < 0.1,
+            "pair_amp must emerge continuously just above u_pair, got {amp_above}"
+        );
+        assert!((amp_full - 1.0).abs() < 1e-12);
+        assert!(
+            (len_above - len_below).abs() < 0.05 * len_below,
+            "leader truncated abruptly across u_pair={u_pair}: below={len_below:.4}, above={len_above:.4}, full={len_full:.4}"
+        );
+    }
 }

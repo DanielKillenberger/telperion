@@ -142,7 +142,7 @@ fn leaves_on(
                 Some(t) if !tree.leafing.is_empty() => kept(
                     tree,
                     (nodes, &along),
-                    station_at_for(k as usize, t, p.opposite_leaves),
+                    station_at_for(k as usize, count, length, t, p.opposite_leaves),
                     k,
                 )
                 .is_some(),

@@ -202,7 +202,7 @@ fn stations(
         .try_reserve_exact(total)
         .map_err(|_| Error::ResourceLimit("foliage allocation"))?;
     if let Some(t) = twig {
-        stations.extend((0..total).map(|k| station_at_for(k, t, p.opposite_leaves)));
+        stations.extend((0..total).map(|k| station_at_for(k, total, length, t, p.opposite_leaves)));
         return Ok(stations);
     }
     let spacing = spacing(envelope, p)?;

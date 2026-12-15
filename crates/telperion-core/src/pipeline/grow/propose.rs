@@ -579,11 +579,17 @@ pub fn build_proposal(
                                 let phi_twin = phi + std::f64::consts::PI;
                                 let (h_twin, s_twin) =
                                     tilt_from_frame(leader, frame, phi_twin, ins_twin);
-                                let twin_tip = add(attach_pos, scale(h_twin, l_twin));
+                                // Slide the emerging twin's base smoothly from the parent tip
+                                // (`t = 1.0`, matching `convert.rs`'s parent anchor) to `t_attach`
+                                // so its converted first edge vanishes continuously as `opp -> 0+`
+                                // and sits at exact `attach_pos` (`Δs = 0`) at `opp = 1.0`.
+                                let twin_t = 1.0 + opp * (t_attach - 1.0);
+                                let twin_base = add(base, scale(leader, twin_t * l_new));
+                                let twin_tip = add(twin_base, scale(h_twin, l_twin));
                                 let twin_shoots = traits.birth_n_init(twin_key, l_twin, mc);
                                 extras.push(TrialSeg {
                                     parent: cont_idx,
-                                    base: attach_pos,
+                                    base: twin_base,
                                     tip: twin_tip,
                                     length: l_twin,
                                     leaf_area: f64::from(twin_shoots) * a_f,
@@ -594,12 +600,12 @@ pub fn build_proposal(
                                     meta_segs.push(CommittedNewSeg {
                                         parent: cont_idx,
                                         key: twin_key,
-                                        base: attach_pos,
+                                        base: twin_base,
                                         tip: twin_tip,
                                         heading: h_twin,
                                         side: s_twin,
                                         length: l_twin,
-                                        path_len: s.path_len + t_attach * l_new + l_twin,
+                                        path_len: s.path_len + twin_t * l_new + l_twin,
                                         pa: pa_lat,
                                         share: twin_bud,
                                         order: s.order.saturating_add(1),
