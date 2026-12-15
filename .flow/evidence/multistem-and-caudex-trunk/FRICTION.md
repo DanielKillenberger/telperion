@@ -15,3 +15,7 @@ Doing: review rounds 1 and 2. Both found edge cases in what the swelling added (
 ## 2026-12-15 — a third round on the same finding
 
 Doing: review round 3. S1 (a newborn stem drawn past its collar) came back a third time, on a thinner seedling. Rounds 1 and 2 had answered it in the drawing. Cost: one more round, about 25 minutes. The cause was upstream: the stem was born at its full swelling. Would have removed it: asking after round 1 what must vanish with a stem's share, not where the drawing showed it.
+
+## 2026-12-15 — the gate stops on five render tests that are red on master
+
+Doing: the closing `gate.py --full`. It reran a recorded failed set first and ended there: five GPU tests of `telperion-render` (`the_log_is_drawn_lying_where_the_fall_put_it`, `fresh_close_view_sizes_output_without_frame_zero_clipping`, `batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low`, `crown_coverage_is_preserved_across_prefixes`, `a_crown_of_small_leaves_draws_fewer_and_covers_the_same`). All five fail with the same numbers on an export of `origin/master` at 047db27e4 built in its own target directory, so they are red on the base; which merge brought them was not looked into. Master's CI run for that commit is green. Cost: one gate run and a base build, about 15 minutes. Not fixed here: they are render behaviour outside this spec. Would have removed it: a green local gate on master.
