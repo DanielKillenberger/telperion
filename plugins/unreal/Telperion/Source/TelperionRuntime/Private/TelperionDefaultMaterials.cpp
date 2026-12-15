@@ -29,6 +29,7 @@
 #include "Materials/MaterialExpressionTwoSidedSign.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
+#include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Misc/PackageName.h"
@@ -48,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 3.1f;
+    constexpr float CurrentPathBMaterialGraphVersion = 3.3f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -299,6 +300,9 @@ namespace
 
         if (LeafPivotExpr)
         {
+            auto* MeshLocalPos = AddExpr<UMaterialExpressionLocalPosition>(Mat);
+            MeshLocalPos->LocalOrigin = ELocalPositionOrigin::Instance;
+            MeshLocalPos->IncludedOffsets = EPositionIncludedOffsets::ExcludeOffsets;
             auto* LeafVertNrmWS = AddExpr<UMaterialExpressionVertexNormalWS>(Mat);
             WpoExpr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
             WpoExpr->Code = TEXT(
@@ -322,12 +326,15 @@ namespace
                 "float3 defPivot = DefPivot.xyz + localDef + BaseQuat.w * tB + cross(BaseQuat.xyz, tB);\n"
                 "float3 bladeOff = LocalPos - LeafPivot;\n"
                 "// Canonical analytic per-blade 3D curl (TelperionMaterialMath.ush::leaf_blade_curl,\n"
-                "// C1-clamped to 0 at petiole UV0.x == 0 so zero leaf-petiole detachment occurs).\n"
+                "// C1-clamped to 0 at petiole UV0.x == 0 and scaled by per-instance scale so UE5\n"
+                "// matches WebGPU identically across every leaf instance scale).\n"
                 "if (IsFlowerOrgan < 0.5 && LeafUV0.x > 0.0) {\n"
                 "    float2 vRnd = vary((uint)(saturate(LeafInstRand) * 16777215.0));\n"
                 "    float3 curl = leaf_blade_curl(LeafUV0, vRnd, LeafOpticsParams.x);\n"
+                "    float meshLen = length(MeshLocalPos);\n"
+                "    float instScale = (meshLen > 1e-3) ? (length(bladeOff) / meshLen) : 1.0;\n"
                 "    float3 bladeNrmLocal = normalize(mul(GetLocalToWorld3x3(Parameters), LeafVertNormalWS));\n"
-                "    bladeOff += bladeNrmLocal * (curl.x * 100.0);\n"
+                "    bladeOff += bladeNrmLocal * (curl.x * instScale * 100.0);\n"
                 "}\n"
                 "float3 tL1 = 2.0 * cross(qT.xyz, bladeOff);\n"
                 "float3 rL1 = bladeOff + qT.w * tL1 + cross(qT.xyz, tL1);\n"
@@ -336,6 +343,7 @@ namespace
                 "return mul((defPivot + rL2) - LocalPos, GetLocalToWorld3x3(Parameters));"
             );
             AddCustomIn(WpoExpr, TEXT("LocalPos"), LocalPos, 0);
+            AddCustomIn(WpoExpr, TEXT("MeshLocalPos"), MeshLocalPos, 0);
             AddCustomIn(WpoExpr, TEXT("LeafPivot"), LeafPivotExpr, 0);
             AddCustomIn(WpoExpr, TEXT("LeafVertNormalWS"), LeafVertNrmWS, 0);
             AddCustomIn(WpoExpr, TEXT("LeafUV0"), LeafUV0Expr, 0);
@@ -913,6 +921,14 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     // Unified Path B 1024^2 SDF Foliage PBR shader consuming canonical WGSL->HLSL math from
     // TelperionMaterialMath.ush (bullation normals, multi-order veins, physical dielectric
     // leaf roughness/F0 without double-Fresnel, Beer-Lambert transmittance SSS, and volumetric sky_visibility).
+    // Interpolate unscaled mesh-local vertex position from the vertex shader via VertexInterpolator
+    // so the pixel shader avoids per-pixel 64-bit GetWorldToInstanceDF transforms (matches WebGPU `in.mesh_pos`).
+    auto* FoliageMeshLocalPos = AddExpr<UMaterialExpressionLocalPosition>(Mat);
+    FoliageMeshLocalPos->LocalOrigin = ELocalPositionOrigin::Instance;
+    FoliageMeshLocalPos->IncludedOffsets = EPositionIncludedOffsets::ExcludeOffsets;
+    auto* FoliageMeshLocalPosInterp = AddExpr<UMaterialExpressionVertexInterpolator>(Mat);
+    FoliageMeshLocalPosInterp->Input.Connect(0, FoliageMeshLocalPos);
+
     auto* FoliagePbr = AddExpr<UMaterialExpressionCustom>(Mat);
     FoliagePbr->Description = TEXT("TelperionUnifiedPathBFoliagePBR");
     FoliagePbr->OutputType = CMOT_Float3;
@@ -932,14 +948,19 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "}\n"
         "float field = surface.z;\n"
         "float fieldFw = fwidth(field);\n"
-        "float2 coordFw = fwidth(UV0);\n"
+        "float2 dpdxUV = ddx(UV0);\n"
+        "float2 dpdyUV = ddy(UV0);\n"
+        "float2 coordFw = abs(dpdxUV) + abs(dpdyUV);\n"
+        "float3 meshPosM = MeshLocalPos * 0.01;\n"
+        "float3 dpdxM = ddx(meshPosM);\n"
+        "float3 dpdyM = ddy(meshPosM);\n"
         "\n"
         "// Bullation + multi-order venation + exact analytical 3D blade-curl normal perturbation.\n"
         "float2 vRnd = vary((uint)(saturate(InstRand) * 16777215.0));\n"
         "float width = max(coordFw.x, coordFw.y);\n"
         "float subpixel = leaf_filter(width, surface.w);\n"
         "float2 tilt = (shape.xy - 128.0 / 255.0) * ((1.0 - subpixel) / 0.49);\n"
-        "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_blade_curl(UV0, vRnd, LeafOpticsParams.x).yz * (1.0 - 0.5 * subpixel);\n"
+        "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_blade_curl_slopes(UV0, vRnd, LeafOpticsParams.x, dpdxM, dpdyM, dpdxUV, dpdyUV) * (1.0 - 0.5 * subpixel);\n"
         "OutNormal = normalize(float3(tilt.x - curlSlope.x, tilt.y - curlSlope.y, 1.0));\n"
         "\n"
         "// Canonical front/back albedo, withered blend, margin, pigment, and per-instance hue/value shift.\n"
@@ -987,6 +1008,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
 
     FoliagePbr->Inputs.Reset();
     AddCustomIn(FoliagePbr, TEXT("UV0"), UV0, 0);
+    AddCustomIn(FoliagePbr, TEXT("MeshLocalPos"), FoliageMeshLocalPosInterp, 0);
     AddCustomIn(FoliagePbr, TEXT("InstRand"), InstRand, 0);
     AddCustomIn(FoliagePbr, TEXT("TwoSidedSign"), TwoSidedSign, 0);
     AddCustomIn(FoliagePbr, TEXT("SkyVisibility"), CustomSkyVis, 0);

@@ -684,9 +684,55 @@ float3 leaf_blade_curl(float2 coord_1, float2 seed, float thickness_1)
     float dz_wave_ds = (((0.03 * wave_amp) * v2_) * (((2.0 * s_1) * sw) + ((4.4 * s2_) * cw)));
     float dz_wave_dv = (((0.03 * wave_amp) * s2_) * (((2.0 * v_1) * sw) + ((0.85 * v2_) * cw)));
     float z_m = (((z_long + z_cup) + z_twist) + z_wave);
-    float dz_dy = ((((dz_long_ds + dz_cup_ds) + dz_twist_ds) + dz_wave_ds) / 0.068);
-    float dz_dx = (((dz_cup_dv + dz_twist_dv) + dz_wave_dv) / 0.03);
-    return float3(z_m, dz_dy, dz_dx);
+    float dz_ds = (((dz_long_ds + dz_cup_ds) + dz_twist_ds) + dz_wave_ds);
+    float dz_dv = ((dz_cup_dv + dz_twist_dv) + dz_wave_dv);
+    return float3(z_m, dz_ds, dz_dv);
+}
+
+float2 leaf_blade_curl_slopes(float2 coord_2, float2 seed_1, float thickness_2, float3 dpdx_p, float3 dpdy_p, float2 dpdx_uv, float2 dpdy_uv)
+{
+    float len_m = 0.068;
+    float half_w = 0.03;
+
+    const float3 _e7 = leaf_blade_curl(coord_2, seed_1, thickness_2);
+    if (((abs(_e7.y) + abs(_e7.z)) <= 1e-9)) {
+        return (0.0).xx;
+    }
+    float det = ((dpdx_uv.x * dpdy_uv.y) - (dpdy_uv.x * dpdx_uv.y));
+    if ((abs(det) > 1e-12)) {
+        float inv_det = (1.0 / det);
+        float3 dp_ds = (((dpdx_p * dpdy_uv.y) - (dpdy_p * dpdx_uv.y)) * inv_det);
+        float3 dp_dv = (((dpdy_p * dpdx_uv.x) - (dpdx_p * dpdy_uv.x)) * inv_det);
+        float raw_len = length(dp_ds);
+        float raw_hw = length(dp_dv);
+        if ((raw_len > 0.0001)) {
+            len_m = clamp(raw_len, 0.004, 0.6);
+        }
+        if ((raw_hw > 0.0001)) {
+            half_w = clamp(raw_hw, 0.002, 0.3);
+        }
+    }
+    float _e58 = len_m;
+    float _e61 = half_w;
+    return float2((_e7.y / _e58), (_e7.z / _e61));
+}
+
+float3 leaf_surface_normal(float3 n_3, float3 dpdx_w, float3 dpdy_w, float2 dpdx_c, float2 dpdy_c, float2 encoded, float2 curl_slope, float face_sign, float blur_1)
+{
+    float det_1 = ((dpdx_c.x * dpdy_c.y) - (dpdy_c.x * dpdx_c.y));
+    if ((abs(det_1) <= 1e-12)) {
+        return n_3;
+    }
+    float orientation = (sign(det_1) * face_sign);
+    float2 atlas_tilt = ((blur_1 >= 1.0) ? (0.0).xx : ((encoded - (0.5019608).xx) * ((1.0 - blur_1) / 0.49)));
+    float2 total_tilt = ((atlas_tilt - curl_slope) * orientation);
+    float3 along_raw = ((dpdx_w * dpdy_c.y) - (dpdy_w * dpdx_c.y));
+    float3 across_raw = ((dpdy_w * dpdx_c.x) - (dpdx_w * dpdy_c.x));
+    float3 along_2 = (along_raw - (n_3 * dot(n_3, along_raw)));
+    float3 across = (across_raw - (n_3 * dot(n_3, across_raw)));
+    float3 t_3 = (along_2 * rsqrt(max(dot(along_2, along_2), 1e-24)));
+    float3 b_1 = (across * rsqrt(max(dot(across, across), 1e-24)));
+    return normalize(((n_3 + (total_tilt.x * t_3)) + (total_tilt.y * b_1)));
 }
 
 float3 canopy_interior_bounce(float sky_vis, float exposed, float3 leaf_tint, float3 trans_tint)
@@ -698,7 +744,7 @@ float3 canopy_interior_bounce(float sky_vis, float exposed, float3 leaf_tint, fl
     return ((shade_1 * pocket) * ((0.032).xxx + (0.56 * filtered)));
 }
 
-float3 leaf_scatter(float3 n_3, float3 eye_2, float3 sun_1, float3 incident, float3 behind, float4 row_2, float2 relief_depth_3, float diffuse_1, float shell_1)
+float3 leaf_scatter(float3 n_4, float3 eye_2, float3 sun_1, float3 incident, float3 behind, float4 row_2, float2 relief_depth_3, float diffuse_1, float shell_1)
 {
     float3 beam = (0.0).xxx;
     bool local_6 = (bool)0;
@@ -706,14 +752,14 @@ float3 leaf_scatter(float3 n_3, float3 eye_2, float3 sun_1, float3 incident, flo
     const float _e9 = leaf_thickness_depth(relief_depth_3);
     float green_2 = saturate((row_2.y - (0.5 * (row_2.x + row_2.z))));
     const float3 _e18 = leaf_transmission_tint(row_2, relief_depth_3, _e9);
-    if ((dot(n_3, sun_1) < 0.0)) {
+    if ((dot(n_4, sun_1) < 0.0)) {
         local_6 = (diffuse_1 < 1.0);
     } else {
         local_6 = false;
     }
     bool _e30 = local_6;
     if (_e30) {
-        const float3 _e33 = transmitted(n_3, eye_2, sun_1, _e18, row_2.w, _e9, 1.0);
+        const float3 _e33 = transmitted(n_4, eye_2, sun_1, _e18, row_2.w, _e9, 1.0);
         beam = _e33;
     }
     float3 broad_1 = (_e18 * ((row_2.w * diffuse_1) * exp(-(_e9))));
@@ -721,7 +767,7 @@ float3 leaf_scatter(float3 n_3, float3 eye_2, float3 sun_1, float3 incident, flo
     float scatter = (leaf * (1.0 - (0.75 * relief_depth_3.x)));
     float3 warm_2 = (((1.0).xxx + (float3(0.35, 0.08, -0.18) * shell_1)) + (scatter * float3(1.65, 0.87, 0.08)));
     float3 _e65 = beam;
-    return (((incident * warm_2) * ((_e65 * (1.0 - diffuse_1)) + (broad_1 * max(dot(-(n_3), sun_1), 0.0)))) + ((behind * broad_1) * ((1.0).xxx + (scatter * float3(0.85, 0.68, 0.04)))));
+    return (((incident * warm_2) * ((_e65 * (1.0 - diffuse_1)) + (broad_1 * max(dot(-(n_4), sun_1), 0.0)))) + ((behind * broad_1) * ((1.0).xxx + (scatter * float3(0.85, 0.68, 0.04)))));
 }
 
 float volumetric_sky_occlusion(float sky_vis_1, float strength_1, float scale, float floor_min)

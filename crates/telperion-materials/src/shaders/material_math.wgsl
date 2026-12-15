@@ -610,14 +610,15 @@ fn leaf_transmittance_albedo(
 }
 
 // Analytic per-blade 3D physical leaf surface deformation z(s, v) and exact
-// analytical physical surface slopes (dz/dy along midrib, dz/dx across blade).
-// Combines midrib longitudinal arch/droop, smooth transverse V-fold cupping,
-// asymmetric helical twist, and subtle margin undulation using one canonical
-// physical blade scale (68 mm x 60 mm full width) and continuous thickness
-// compliance shared identically by WebGPU Studio, Forest, and Unreal Engine 5.9.
+// parametric partial derivatives (dz/ds, dz/dv), all in metres on the unscaled
+// leaf element mesh. Combines midrib longitudinal arch/droop, smooth transverse
+// V-fold cupping, asymmetric helical twist, and subtle margin undulation using
+// continuous thickness compliance shared identically by WebGPU Studio, Forest,
+// and Unreal Engine 5.9.
 // Strictly C1-clamped to 0 at the petiole junction (`s == 0`) so zero leaf-petiole
 // detachment can ever occur, and vanishes continuously on thick rigid needles.
-// Returns vec3f(z_m, dz_dy, dz_dx).
+// Returns vec3f(z_m, dz_ds, dz_dv). Pair with `leaf_blade_curl_slopes` to divide
+// `(dz_ds, dz_dv)` by each blade's actual physical length & half-width `(L, W)`.
 fn leaf_blade_curl(coord: vec2f, seed: vec2f, thickness: f32) -> vec3f {
     let flex = 1.0 - smoothstep(1.15, 2.20, thickness);
     if (coord.x <= 0.0 || flex <= 0.001) {
@@ -625,8 +626,8 @@ fn leaf_blade_curl(coord: vec2f, seed: vec2f, thickness: f32) -> vec3f {
     }
     let s = clamp(coord.x, 0.0, 1.0);
     let v = clamp(coord.y, -1.0, 1.0);
-    let len_m = 0.068;
-    let half_w = 0.030;
+    let amp_long = 0.068;
+    let amp_trans = 0.030;
 
     let r1 = clamp(seed.x, 0.0, 1.0);
     let r2 = clamp(seed.y, 0.0, 1.0);
@@ -644,8 +645,8 @@ fn leaf_blade_curl(coord: vec2f, seed: vec2f, thickness: f32) -> vec3f {
     let v2 = v * v;
 
     // 1. Longitudinal midrib arch & graceful tip droop (vanishes as s^2 at petiole).
-    let z_long = len_m * (arch * s2 * (1.0 - 0.65 * s) - droop * s2);
-    let dz_long_ds = len_m * (arch * (2.0 * s - 1.95 * s2) - 2.0 * droop * s);
+    let z_long = amp_long * (arch * s2 * (1.0 - 0.65 * s) - droop * s2);
+    let dz_long_ds = amp_long * (arch * (2.0 * s - 1.95 * s2) - 2.0 * droop * s);
 
     // 2. Transverse V-fold & cupping across midrib (smooth hyperbolic keel at v = 0).
     let env = s2 * (1.55 - 0.65 * s);
@@ -653,26 +654,99 @@ fn leaf_blade_curl(coord: vec2f, seed: vec2f, thickness: f32) -> vec3f {
     let v_rad = sqrt(v2 + 0.0225);
     let f_cup = 0.55 * (v_rad - 0.15) + 0.45 * v2;
     let df_cup_dv = 0.55 * (v / v_rad) + 0.90 * v;
-    let z_cup = half_w * cup * env * f_cup;
-    let dz_cup_ds = half_w * cup * denv_ds * f_cup;
-    let dz_cup_dv = half_w * cup * env * df_cup_dv;
+    let z_cup = amp_trans * cup * env * f_cup;
+    let dz_cup_ds = amp_trans * cup * denv_ds * f_cup;
+    let dz_cup_dv = amp_trans * cup * env * df_cup_dv;
 
     // 3. Asymmetric helical twist & organic margin curl/undulation.
-    let z_twist = half_w * twist * s2 * v;
-    let dz_twist_ds = half_w * twist * 2.0 * s * v;
-    let dz_twist_dv = half_w * twist * s2;
+    let z_twist = amp_trans * twist * s2 * v;
+    let dz_twist_ds = amp_trans * twist * 2.0 * s * v;
+    let dz_twist_dv = amp_trans * twist * s2;
 
     let w_arg = 4.4 * s + wave_ph + 0.85 * v;
     let sw = sin(w_arg);
     let cw = cos(w_arg);
-    let z_wave = half_w * wave_amp * s2 * v2 * sw;
-    let dz_wave_ds = half_w * wave_amp * v2 * (2.0 * s * sw + 4.4 * s2 * cw);
-    let dz_wave_dv = half_w * wave_amp * s2 * (2.0 * v * sw + 0.85 * v2 * cw);
+    let z_wave = amp_trans * wave_amp * s2 * v2 * sw;
+    let dz_wave_ds = amp_trans * wave_amp * v2 * (2.0 * s * sw + 4.4 * s2 * cw);
+    let dz_wave_dv = amp_trans * wave_amp * s2 * (2.0 * v * sw + 0.85 * v2 * cw);
 
     let z_m = z_long + z_cup + z_twist + z_wave;
-    let dz_dy = (dz_long_ds + dz_cup_ds + dz_twist_ds + dz_wave_ds) / len_m;
-    let dz_dx = (dz_cup_dv + dz_twist_dv + dz_wave_dv) / half_w;
-    return vec3f(z_m, dz_dy, dz_dx);
+    let dz_ds = dz_long_ds + dz_cup_ds + dz_twist_ds + dz_wave_ds;
+    let dz_dv = dz_cup_dv + dz_twist_dv + dz_wave_dv;
+    return vec3f(z_m, dz_ds, dz_dv);
+}
+
+// Convert canonical parametric blade-curl derivatives `(dz/ds, dz/dv)` (metres)
+// into exact dimensionless physical surface slopes `(dz/dL, dz/dW)` along each
+// blade's actual midrib (`s`) and cross-blade (`v`) tangent axes using the 2x2
+// inverse Jacobian of the unscaled, undisplaced element mesh position `P_mesh(s, v)`.
+// Invariant to uniform per-instance scaling and shared identically across WebGPU
+// Studio, Forest, and Unreal Engine 5.9.
+fn leaf_blade_curl_slopes(
+    coord: vec2f,
+    seed: vec2f,
+    thickness: f32,
+    dpdx_p: vec3f,
+    dpdy_p: vec3f,
+    dpdx_uv: vec2f,
+    dpdy_uv: vec2f,
+) -> vec2f {
+    let curl = leaf_blade_curl(coord, seed, thickness);
+    if (abs(curl.y) + abs(curl.z) <= 1e-9) {
+        return vec2f(0.0);
+    }
+    let det = dpdx_uv.x * dpdy_uv.y - dpdy_uv.x * dpdx_uv.y;
+    var len_m = 0.068;
+    var half_w = 0.030;
+    if (abs(det) > 1e-12) {
+        let inv_det = 1.0 / det;
+        let dp_ds = (dpdx_p * dpdy_uv.y - dpdy_p * dpdx_uv.y) * inv_det;
+        let dp_dv = (dpdy_p * dpdx_uv.x - dpdx_p * dpdy_uv.x) * inv_det;
+        let raw_len = length(dp_ds);
+        let raw_hw = length(dp_dv);
+        if (raw_len > 1e-4) {
+            len_m = clamp(raw_len, 0.004, 0.60);
+        }
+        if (raw_hw > 1e-4) {
+            half_w = clamp(raw_hw, 0.002, 0.30);
+        }
+    }
+    return vec2f(curl.y / len_m, curl.z / half_w);
+}
+
+// Perturb a leaf's geometric surface normal by both atlas venation/bullation
+// tilt (`encoded` in [0, 1]) and exact analytical 3D blade-curl physical slopes
+// (`curl_slope = (dz/dL, dz/dW)`), resolving the tangent frame `(dP/ds, dP/dv)`
+// orthogonal to `n` from screen-space derivatives (including reflected UVs).
+fn leaf_surface_normal(
+    n: vec3f,
+    dpdx_w: vec3f,
+    dpdy_w: vec3f,
+    dpdx_c: vec2f,
+    dpdy_c: vec2f,
+    encoded: vec2f,
+    curl_slope: vec2f,
+    face_sign: f32,
+    blur: f32,
+) -> vec3f {
+    let det = dpdx_c.x * dpdy_c.y - dpdy_c.x * dpdx_c.y;
+    if (abs(det) <= 1e-12) {
+        return n;
+    }
+    let orientation = sign(det) * face_sign;
+    let atlas_tilt = select(
+        (encoded - 128.0 / 255.0) * ((1.0 - blur) / 0.49),
+        vec2f(0.0),
+        blur >= 1.0,
+    );
+    let total_tilt = (atlas_tilt - curl_slope) * orientation;
+    let along_raw = dpdx_w * dpdy_c.y - dpdy_w * dpdx_c.y;
+    let across_raw = dpdy_w * dpdx_c.x - dpdx_w * dpdy_c.x;
+    let along = along_raw - n * dot(n, along_raw);
+    let across = across_raw - n * dot(n, across_raw);
+    let t = along * inverseSqrt(max(dot(along, along), 1e-24));
+    let b = across * inverseSqrt(max(dot(across, across), 1e-24));
+    return normalize(n + total_tilt.x * t + total_tilt.y * b);
 }
 
 // Volumetric canopy interior chlorophyll/pigment-filtered bounce light (PR #235 Option 2).

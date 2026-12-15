@@ -46,6 +46,9 @@ struct Varying {
     @location(5) @interpolate(flat) withered: f32,
     // One on a flower's stalk, drawn in the shoot's colour (fn-253).
     @location(6) @interpolate(flat) stalk: f32,
+    // Undisplaced unscaled element-mesh position (metres) for exact physical
+    // blade-curl Jacobian slopes across every blade size and instance scale.
+    @location(7) mesh_pos: vec3<f32>,
 };
 
 /// The depth in its own mass of the cell a placement stands in. A grid of no
@@ -102,12 +105,10 @@ fn vertex(
     let kind = coord.x;
     let stalk = kind < -0.5;
     var blade_pos = position;
-    var blade_nrm = normal;
+    let blade_nrm = normal;
     if (!is_clay() && !organ && !stalk && coord.x > 0.0) {
         let curl = leaf_blade_curl(coord, offsets, u.leaf_detail.w);
-        let unit_n = normalize(blade_nrm);
-        blade_pos += unit_n * curl.x;
-        blade_nrm = normalize(unit_n - vec3<f32>(curl.z, curl.y, 0.0));
+        blade_pos += normalize(blade_nrm) * curl.x;
     }
     var world = placement * vec4<f32>(blade_pos * leaf_draw_scale, 1.0);
     var facing = (placement * vec4<f32>(blade_nrm, 0.0)).xyz;
@@ -159,6 +160,7 @@ fn vertex(
     out.normal = facing;
     out.world = world.xyz;
     out.stalk = select(0.0, 1.0, stalk);
+    out.mesh_pos = position;
     // The signed side travels with the leaf in a rotated spray.
     // Shared coarse triangles can cross the midrib without erasing it.
     out.coord = coord;
@@ -275,7 +277,35 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
-    let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front), subpixel);
+    let dpdx_w = dpdx(in.world);
+    let dpdy_w = dpdy(in.world);
+    let dpdx_m = dpdx(in.mesh_pos);
+    let dpdy_m = dpdy(in.mesh_pos);
+    let dpdx_c = dpdx(in.coord);
+    let dpdy_c = dpdy(in.coord);
+    var curl_slope = vec2f(0.0);
+    if (!flower && in.stalk < 0.5 && in.coord.x > 0.0) {
+        curl_slope = leaf_blade_curl_slopes(
+            in.coord,
+            in.leaf.xy,
+            u.leaf_detail.w,
+            dpdx_m,
+            dpdy_m,
+            dpdx_c,
+            dpdy_c,
+        ) * (1.0 - 0.5 * subpixel);
+    }
+    let n = leaf_surface_normal(
+        geometric,
+        dpdx_w,
+        dpdy_w,
+        dpdx_c,
+        dpdy_c,
+        shape.xy,
+        curl_slope,
+        select(-1.0, 1.0, front),
+        subpixel,
+    );
     let margin = mix(leaf_margin(surface.z,u.margin.w), select(u.leaf_colour_detail.w,0.0,flower), smoothstep(0.5,2.0,width));
     let fields = leaf_detail_fields(surface);
     let modulation = 1.0 + 0.36*shape.z + 0.60*fields.x + u.leaf_colour_detail.y*fields.y*1.48;

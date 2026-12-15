@@ -107,6 +107,8 @@ struct Varying {
     @location(5) @interpolate(flat) mat_id: u32,
     @location(6) @interpolate(flat) fade: f32,
     @location(7) @interpolate(flat) warmth: f32,
+    // Undisplaced unscaled element-mesh position (metres) + curl LOD weight (`1 - lod_morph`).
+    @location(8) mesh_pos: vec4<f32>,
 };
 
 fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
@@ -323,15 +325,11 @@ fn vertex(
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
 
     var curl_pos = mesh_pos;
-    var curl_nrm = mesh_nrm;
-    if (!is_clay() && coord.x > 0.0) {
-        let lod_keep = 1.0 - lod_morph;
-        if (lod_keep > 0.001) {
-            let curl = leaf_blade_curl(coord, offsets, mat.leaf_detail.x);
-            let unit_n = normalize(curl_nrm);
-            curl_pos += unit_n * (curl.x * lod_keep);
-            curl_nrm = normalize(unit_n - vec3<f32>(curl.z, curl.y, 0.0) * lod_keep);
-        }
+    let curl_nrm = mesh_nrm;
+    let lod_keep = 1.0 - lod_morph;
+    if (!is_clay() && coord.x > 0.0 && lod_keep > 0.001) {
+        let curl = leaf_blade_curl(coord, offsets, mat.leaf_detail.x);
+        curl_pos += normalize(curl_nrm) * (curl.x * lod_keep);
     }
 
     var local_pos = local_seat + rot * (curl_pos * eff_scale);
@@ -427,6 +425,7 @@ fn vertex(
         * sin(dot(local_seat, vec3<f32>(-1.4, 0.8, 2.1)));
     out.warmth = (phase - 0.5 + 0.55 * sector)
         * min(0.32, mat.leaf_variation.w - mat.leaf_variation.z) * (1.0 - own_withered);
+    out.mesh_pos = vec4<f32>(mesh_pos, lod_keep);
     return out;
 }
 
@@ -467,7 +466,35 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
-    let n = leaf_normal(geometric, in.world, in.coord, shape.xy, select(-1.0,1.0,front), subpixel);
+    let dpdx_w = dpdx(in.world);
+    let dpdy_w = dpdy(in.world);
+    let dpdx_m = dpdx(in.mesh_pos.xyz);
+    let dpdy_m = dpdy(in.mesh_pos.xyz);
+    let dpdx_c = dpdx(in.coord);
+    let dpdy_c = dpdy(in.coord);
+    var curl_slope = vec2f(0.0);
+    if (in.coord.x > 0.0 && in.mesh_pos.w > 0.001) {
+        curl_slope = leaf_blade_curl_slopes(
+            in.coord,
+            in.leaf.xy,
+            mat.leaf_detail.x,
+            dpdx_m,
+            dpdy_m,
+            dpdx_c,
+            dpdy_c,
+        ) * ((1.0 - 0.5 * subpixel) * in.mesh_pos.w);
+    }
+    let n = leaf_surface_normal(
+        geometric,
+        dpdx_w,
+        dpdy_w,
+        dpdx_c,
+        dpdy_c,
+        shape.xy,
+        curl_slope,
+        select(-1.0, 1.0, front),
+        subpixel,
+    );
     let margin = mix(leaf_margin(surface.z,mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5,2.0,width));
     let fields = leaf_detail_fields(surface);
     let modulation = 1.0 + 0.36*shape.z + 0.60*fields.x + mat.leaf_colour_detail.x*fields.y*1.48;
