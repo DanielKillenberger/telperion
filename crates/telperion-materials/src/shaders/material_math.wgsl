@@ -617,9 +617,9 @@ fn leaf_transmittance_albedo(
 // and Unreal Engine 5.9.
 // Strictly C1-clamped to 0 at the petiole junction (`s == 0`) so zero leaf-petiole
 // detachment can ever occur, and vanishes continuously on thick rigid needles.
-// Returns vec3f(z_m, dz_ds, dz_dv). Pair with `leaf_blade_curl_slopes` to divide
-// `(dz_ds, dz_dv)` by each blade's actual physical length & half-width `(L, W)`.
-fn leaf_blade_curl(coord: vec2f, seed: vec2f, thickness: f32) -> vec3f {
+// Returns vec3f(z_m, dz_ds, dz_dv). Pair with `leaf_surface_curl_slopes` to divide
+// `(dz_ds, dz_dv)` by each element's actual physical length & half-width `(L, W)`.
+fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32) -> vec3f {
     let flex = 1.0 - smoothstep(1.15, 2.20, thickness);
     if (coord.x <= 0.0 || flex <= 0.001) {
         return vec3f(0.0);
@@ -682,7 +682,7 @@ fn leaf_blade_curl(coord: vec2f, seed: vec2f, thickness: f32) -> vec3f {
 // inverse Jacobian of the unscaled, undisplaced element mesh position `P_mesh(s, v)`.
 // Invariant to uniform per-instance scaling and shared identically across WebGPU
 // Studio, Forest, and Unreal Engine 5.9.
-fn leaf_blade_curl_slopes(
+fn leaf_surface_curl_slopes(
     coord: vec2f,
     seed: vec2f,
     thickness: f32,
@@ -691,7 +691,7 @@ fn leaf_blade_curl_slopes(
     dpdx_uv: vec2f,
     dpdy_uv: vec2f,
 ) -> vec2f {
-    let curl = leaf_blade_curl(coord, seed, thickness);
+    let curl = leaf_surface_curl(coord, seed, thickness);
     if (abs(curl.y) + abs(curl.z) <= 1e-9) {
         return vec2f(0.0);
     }

@@ -636,7 +636,7 @@ float3 leaf_transmittance_albedo(float4 row_1, float2 relief_depth_2, float diff
     return saturate(((((_e5 * row_1.w) * atten) * warm_1) + coral_lift));
 }
 
-float3 leaf_blade_curl(float2 coord_1, float2 seed, float thickness_1)
+float3 leaf_surface_curl(float2 coord_1, float2 seed, float thickness_1)
 {
     bool local_5 = (bool)0;
 
@@ -689,9 +689,9 @@ float3 leaf_blade_curl(float2 coord_1, float2 seed, float thickness_1)
     return float3(z_m, dz_ds, dz_dv);
 }
 
-float2 leaf_blade_curl_slopes(float2 coord_2, float2 seed_1, float thickness_2, float3 dpdx_p, float3 dpdy_p, float2 dpdx_uv, float2 dpdy_uv)
+float2 leaf_surface_curl_slopes(float2 coord_2, float2 seed_1, float thickness_2, float3 dpdx_p, float3 dpdy_p, float2 dpdx_uv, float2 dpdy_uv)
 {
-    const float3 _e7 = leaf_blade_curl(coord_2, seed_1, thickness_2);
+    const float3 _e7 = leaf_surface_curl(coord_2, seed_1, thickness_2);
     if (((abs(_e7.y) + abs(_e7.z)) <= 1e-9)) {
         return (0.0).xx;
     }

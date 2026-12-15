@@ -328,7 +328,7 @@ fn vertex(
     let curl_nrm = mesh_nrm;
     let lod_keep = 1.0 - lod_morph;
     if (!is_clay() && coord.x > 0.0 && lod_keep > 0.001) {
-        let curl = leaf_blade_curl(coord, offsets, mat.leaf_detail.x);
+        let curl = leaf_surface_curl(coord, offsets, mat.leaf_detail.x);
         curl_pos += normalize(curl_nrm) * (curl.x * lod_keep);
     }
 
@@ -474,7 +474,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let dpdy_c = dpdy(in.coord);
     var curl_slope = vec2f(0.0);
     if (in.coord.x > 0.0 && in.mesh_pos.w > 0.001) {
-        curl_slope = leaf_blade_curl_slopes(
+        curl_slope = leaf_surface_curl_slopes(
             in.coord,
             in.leaf.xy,
             mat.leaf_detail.x,

@@ -47,7 +47,7 @@ struct Varying {
     // One on a flower's stalk, drawn in the shoot's colour (fn-253).
     @location(6) @interpolate(flat) stalk: f32,
     // Undisplaced unscaled element-mesh position (metres) for exact physical
-    // blade-curl Jacobian slopes across every blade size and instance scale.
+    // curl Jacobian slopes across every element size and instance scale.
     @location(7) mesh_pos: vec3<f32>,
 };
 
@@ -104,14 +104,14 @@ fn vertex(
     let offsets = vary(id);
     let kind = coord.x;
     let stalk = kind < -0.5;
-    var blade_pos = position;
-    let blade_nrm = normal;
+    var leaf_pos = position;
+    let leaf_nrm = normal;
     if (!is_clay() && !organ && !stalk && coord.x > 0.0) {
-        let curl = leaf_blade_curl(coord, offsets, u.leaf_detail.w);
-        blade_pos += normalize(blade_nrm) * curl.x;
+        let curl = leaf_surface_curl(coord, offsets, u.leaf_detail.w);
+        leaf_pos += normalize(leaf_nrm) * curl.x;
     }
-    var world = placement * vec4<f32>(blade_pos * leaf_draw_scale, 1.0);
-    var facing = (placement * vec4<f32>(blade_nrm, 0.0)).xyz;
+    var world = placement * vec4<f32>(leaf_pos * leaf_draw_scale, 1.0);
+    var facing = (placement * vec4<f32>(leaf_nrm, 0.0)).xyz;
     // A flower's stalks (fn-253) run between ends no transform of the
     // floret moves, at widths in metres: laid from the instance, never
     // scaled with it. An organ's rachis instance draws its rachis alone,
@@ -144,8 +144,8 @@ fn vertex(
         let xform = blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z);
         if (!organ && !stalk) {
             let q_hinge = leaf_hinge_quat(seat, id, u.wind.w, xform.gust, u.motion_branch.z);
-            let local_pos = qrot(q_hinge, blade_pos * leaf_draw_scale);
-            let local_nrm = qrot(q_hinge, blade_nrm);
+            let local_pos = qrot(q_hinge, leaf_pos * leaf_draw_scale);
+            let local_nrm = qrot(q_hinge, leaf_nrm);
             world = placement * vec4<f32>(local_pos, 1.0);
             facing = (placement * vec4<f32>(local_nrm, 0.0)).xyz;
         }
@@ -285,7 +285,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let dpdy_c = dpdy(in.coord);
     var curl_slope = vec2f(0.0);
     if (!flower && in.stalk < 0.5 && in.coord.x > 0.0) {
-        curl_slope = leaf_blade_curl_slopes(
+        curl_slope = leaf_surface_curl_slopes(
             in.coord,
             in.leaf.xy,
             u.leaf_detail.w,

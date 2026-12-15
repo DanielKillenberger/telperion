@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 3.3f;
+    constexpr float CurrentPathBMaterialGraphVersion = 3.4f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -325,12 +325,12 @@ namespace
                 "float3 tB = 2.0 * cross(BaseQuat.xyz, localDef);\n"
                 "float3 defPivot = DefPivot.xyz + localDef + BaseQuat.w * tB + cross(BaseQuat.xyz, tB);\n"
                 "float3 bladeOff = LocalPos - LeafPivot;\n"
-                "// Canonical analytic per-blade 3D curl (TelperionMaterialMath.ush::leaf_blade_curl,\n"
+                "// Canonical analytic per-blade 3D curl (TelperionMaterialMath.ush::leaf_surface_curl,\n"
                 "// C1-clamped to 0 at petiole UV0.x == 0 and scaled by per-instance scale so UE5\n"
                 "// matches WebGPU identically across every leaf instance scale).\n"
                 "if (IsFlowerOrgan < 0.5 && LeafUV0.x > 0.0) {\n"
                 "    float2 vRnd = vary((uint)(saturate(LeafInstRand) * 16777215.0));\n"
-                "    float3 curl = leaf_blade_curl(LeafUV0, vRnd, LeafOpticsParams.x);\n"
+                "    float3 curl = leaf_surface_curl(LeafUV0, vRnd, LeafOpticsParams.x);\n"
                 "    float meshLen = length(MeshLocalPos);\n"
                 "    float instScale = (meshLen > 1e-3) ? (length(bladeOff) / meshLen) : 1.0;\n"
                 "    float3 bladeNrmLocal = normalize(mul(GetLocalToWorld3x3(Parameters), LeafVertNormalWS));\n"
@@ -960,7 +960,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float width = max(coordFw.x, coordFw.y);\n"
         "float subpixel = leaf_filter(width, surface.w);\n"
         "float2 tilt = (shape.xy - 128.0 / 255.0) * ((1.0 - subpixel) / 0.49);\n"
-        "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_blade_curl_slopes(UV0, vRnd, LeafOpticsParams.x, dpdxM, dpdyM, dpdxUV, dpdyUV) * (1.0 - 0.5 * subpixel);\n"
+        "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_surface_curl_slopes(UV0, vRnd, LeafOpticsParams.x, dpdxM, dpdyM, dpdxUV, dpdyUV) * (1.0 - 0.5 * subpixel);\n"
         "OutNormal = normalize(float3(tilt.x - curlSlope.x, tilt.y - curlSlope.y, 1.0));\n"
         "\n"
         "// Canonical front/back albedo, withered blend, margin, pigment, and per-instance hue/value shift.\n"
