@@ -2,7 +2,7 @@
 
 ## Summary
 
-`/canopy/leafletFanSpread` (wire 466) and `/canopy/leafletFanArc` (wire 467) draw the pinnate, the costapalmate and the palmate leaf by one law in `leaflet.rs`. A rosette's frond gathers its segments to the hastula and its wood axis ends there; a grown broadleaf's leaf element becomes a compound hand on its own petiole (`foliage/compound.rs`). The 12 shipped presets draw what they drew: `suite::catalogue::pins` passes with no pin or `.values` file edited.
+`/canopy/leafletFanSpread` (wire 466) and `/canopy/leafletFanArc` (wire 467) draw the pinnate, the costapalmate and the palmate leaf by one law in `leaflet.rs`, and `/canopy/leafletTaper` (wire 468) grades a leaf's leaflets smaller toward its base. A rosette's frond gathers its segments to the hastula and its wood axis ends there; a grown broadleaf's leaf element becomes a compound leaf on its own petiole and a drawn rachis (`foliage/compound.rs`), kept at every level of detail and in both sprays. The 12 shipped presets draw what they drew: `suite::catalogue::pins` passes with no pin or `.values` file edited.
 
 One requirement was read differently from the brief, on purpose: the hastula is the rachis's **last** station, so the wood's total length does not change with the spread. The leaflet-bearing span shortens toward it and no wood passes the fan. The spec's Decision Context gives the reason.
 
@@ -25,37 +25,54 @@ One requirement was read differently from the brief, on purpose: the hastula is 
 | Off its rails, refused by name | `a_shoots_leaf_off_its_rails_is_refused_by_name` | leaves-only build: `leafletCount` 257, 1e12 and 0.5, spread 1.5, arc 400 each answer their row's name, with leaflets grouped and with none |
 | Past the machine, refused by name | `a_leaf_the_machine_cannot_hold_is_refused_with_its_bytes` | `Error::Memory`, store `compound leaf`, with its bytes |
 | An arched hand is one surface | `an_arched_hands_blades_face_its_surface` | 3 leaflets over 270° at arch 0.5: every blade within 10° of the fan's surface |
-| Plan and element group alike | `the_plan_groups_what_the_element_groups` | beech with `rosetteLeafCap` 0.01: plan and element equal at 7 leaflets and at 1 |
+| Plan and element group alike | `the_plan_groups_what_the_element_groups` | beech with `rosetteLeafCap` 0.01: plan and element equal at 7 leaflets and at 1; the planned reach holds the drawn spray at (7, 0.1 m), (3, 1.9 m) and three 4 cm leaflets on a 3 m rachis (3.37 m drawn; 3.27 m planned before review round 7's fix) |
+| A taper grades the leaflets | `a_tapered_leafs_basal_leaflets_are_the_smaller` | basal pair gives up the row's share, each pair toward the tip evenly less; at 0 no leaflet is scaled |
+| A small-leafed hand keeps its rachis | `a_small_leafed_hand_keeps_its_leaflets_on_its_rachis` | 2 cm leaflets drawn as the dense spray: no first leaflet stretched to the twig in the fine or the middle copies (0.107 m before review round 6's fix), petiole and rachis at every level |
 
-The same wood polyline carries every spread on the stills below: 2,336 curve points at spread 0 and at 1.0 (28 stations either way), 2,980 at 0.5 and 3,532 at 0.95, where the bare petiole keeps its pinnate stations below the gathered ones.
+The same wood polyline carries every spread on the stills below: 2,704 curve points at spread 0 and at 1.0 (36 stations either way), 3,118 at 0.25, 3,532 at 0.5, 3,946 at 0.75 and 4,268 at 0.95, where the bare petiole keeps its pinnate stations below the gathered ones.
 
 ## Stills (RTX 3080, 1024×1024, 4 samples a pixel)
 
-Rendered with `target/ci/examples/headless --preset <id> --seed <n> --family <overlay>.json --size 1024x1024`, under `flock /tmp/telperion-gpu.lock`. The overlays beside this file are the in-memory specimens; no preset file was edited. Full-size PNGs are in `/tmp/telperion-gallery/palmate-compound-and-fan-fronds/` on the build machine.
+**Build `b3fab4407796ae2f36d26a6c2aae8ef100c0543b`**, the last commit that changes production code. `target/ci/examples/headless` was built from it at 14:08:12 CET on 15 Dec 2026, and all 25 stills, the 4 strips and the 7 sheets below were rendered from that binary between 14:18:16 and 14:19:45 CET the same day, after the earlier renders were deleted. Every commit after it touches `.flow/` only. All 25 PNGs were viewed after this render.
 
-- **Fan palm** (`date-palm`, seed 1, `fan-palm-*.json`): `leafletCount = 28`, `rachisLength = 1.9`, `leafletFanArc = 300`, silver-green blades.
-  - [fan-palm-whole-000-vs-095.jpg](fan-palm-whole-000-vs-095.jpg): pinnate baseline left, spread 0.95 right, same seed. The right crown is round fans on bare petioles above the skirt; the left is feather fronds.
-  - [fan-palm-morph-strip.jpg](fan-palm-morph-strip.jpg): crown close up at 0.0, 0.5 and 1.0. At 0.5 the segments stand on the outer half of each axis and fan part-way.
-  - [fan-palm-095-closeup-and-bare.jpg](fan-palm-095-closeup-and-bare.jpg): each frond a near-circular fan from one point; in the bare view each petiole ends where its fan stood and tapers to it.
-- **Palmate-compound broadleaf** (`european-beech`, seed 3, age 30, `chestnut-*.json`): `leafletCount = 7`, `leafletFanSpread = 1.0`, `leafletFanArc = 180`, leaflet 17 cm on a 13 cm petiole.
-  - [palmate-broadleaf-whole-and-closeup.jpg](palmate-broadleaf-whole-and-closeup.jpg): seven-leaflet hands on every shoot.
-  - [palmate-broadleaf-morph-strip.jpg](palmate-broadleaf-morph-strip.jpg): the same branches at 0.0 (two-row tufts), 0.5 and 1.0.
-  - [compound-leaf-element-morph-strip.jpg](compound-leaf-element-morph-strip.jpg): the leaf element face on, one petiole and its blades at 0.0, 0.5 and 1.0.
+`stills/all.sh <repo>` regenerates everything: `stills/gen.py` writes one overlay per step from the two templates, and `stills/render.sh` runs `headless --preset <id> --seed <n> --family <overlay>.json --size 1024x1024` under `flock /tmp/telperion-gpu.lock`. The templates are the in-memory specimens; no preset file was edited. Full-size PNGs are in `/tmp/telperion-gallery/palmate-compound-and-fan-fronds/` on the build machine (the vetoed round-1 stills are kept apart in `round1-stale/`).
 
-What the stills show that is not finished: the fan palm's petioles taper to a point at the hastula (spec, Open Questions), and a fan's segments are flat blades with no pleat of their own.
+- **Fan palm** (`date-palm`, seed 1, `stills/fan-palm.template.json`): 36 segments over 320°, `leafletTaper = 0.3`, `rachisArch = -0.18`, 34 fronds and a skirt of 12; element `cup = 0.6`, `curl = -0.2`; `scatter = 7`, `sizeVariation = 0.12`; silver-green blades.
+  - [fan-palm-whole-000-vs-095.jpg](fan-palm-whole-000-vs-095.jpg): pinnate baseline left, spread 0.95 right, same seed.
+  - [fan-palm-morph-strip.jpg](fan-palm-morph-strip.jpg): crown close up at 0.00, 0.25, 0.50, 0.75 and 1.00.
+  - [fan-palm-095-closeup-and-bare.jpg](fan-palm-095-closeup-and-bare.jpg): folded, drooping segments of unequal length fanning from one point; in the bare view each petiole ends where its fan stood.
+  - [fan-palm-095-hastula.jpg](fan-palm-095-hastula.jpg): the hastula from below (elevation −20°) and obliquely from above (38°): every segment's base on its petiole's end.
+- **Palmate-compound broadleaf** (`yoshino-cherry`, seed 3, age 45, `stills/chestnut.template.json`): 7 leaflets over 270°, `leafletTaper = 0.4`, `rachisLength = 0.16`; obovate leaflet 20 cm long, widest at 0.7, on a 3 cm petiole. The cherry's own blossom is left on.
+  - [palmate-broadleaf-whole-and-closeup.jpg](palmate-broadleaf-whole-and-closeup.jpg): a broad full crown of seven-leaflet hands.
+  - [palmate-broadleaf-morph-strip.jpg](palmate-broadleaf-morph-strip.jpg): the same branches at 0.00, 0.25, 0.50, 0.75 and 1.00.
+  - [compound-leaf-element-morph-strip.jpg](compound-leaf-element-morph-strip.jpg): the leaf element face on at the same five steps: seven leaflets on the drawn rachis at 0.00, gathered to seven separate graded leaflets at 1.00.
+
+What the visual QA round's veto named, and what answers it:
+
+| Defect | Cause | Answer |
+|---|---|---|
+| Flat starburst fan | the specimen left `cup`, `curl`, `scatter` and `sizeVariation` at rest | those rows, and `leafletTaper`; no new code for the fold or the droop |
+| Fused, overlapping leaflets at 1.00 | coplanar blades wider than their 26° share of a 180° arc | arc 270°, obovate leaflets, taper |
+| Two silhouettes at 0.00 | a shoot's leaf drew no rachis (fn-309), so its leaflets stood in one tuft | R13: a straight drawn rachis with the leaflets at their stations |
+| Sparse tiered crown | the beech base at age 30 | the cherry base at age 45 |
+| Stale renders | stills predated the last code commit | everything re-rendered from the build above |
+
+What the stills show that is not finished: the fan palm's petioles taper to a point at the hastula (spec, Open Questions); a fan's segments fold as one cupped blade each, with no accordion pleat shared between neighbours; and a shoot's rachis is straight, which `rachisArch` does not bend.
 
 ## Checks
 
 | Check | Result |
 |---|---|
-| `palmate_frond_tests` (17) and the neighbouring core lib suites (catalogue, pins, rachis, rosette, establish, organs, field_fronds, skirt, frond, sweep, spray, foliage, capability, stage) | pass |
+| `palmate_frond_tests` (19) and the neighbouring core lib suites (catalogue, pins, rachis, rosette, establish, organs, field_fronds, skirt, frond, sweep, spray, foliage, capability, stage) | pass |
 | `catalogue_identity` (8), `parameter_reference` (2), `preset_values` (5), `capability` (10) | pass |
 | `generation_limit_guard` | pass, after `docs/generation-limits-inventory.json` declared one site: `compound`'s `count < 2` (a leaf of one leaflet is the simple leaf) |
 | `telperion-render --lib compile_size` | pass |
-| `telperion-core --no-default-features --lib` | 169 passed |
+| `telperion-core --no-default-features --lib` | 175 passed |
 | `npm run build`, `node scripts/artifact-budgets.mjs` | pass |
 | `npx vitest run` | 54 files, 557 tests passed (after `npm run render:build`; without the built render module five files cannot import it) |
 | `cargo fmt --all --check` | clean |
+
+Rerun on `b3fab4407`: `palmate_frond_tests` 19 of 19, the core lib subset (spray, plan, foliage, catalogue, palmate, geometry_benchmark) 149 of 149, `catalogue_identity` 8, `parameter_reference` 2, `preset_values` 5, both guards, the core without geometry 175, Vitest 557 of 557, `npm run typecheck`, `cargo fmt --all --check`. The full gate was not rerun on this head: it stops on master's five GPU failures below.
 
 ## Gate
 
@@ -75,7 +92,7 @@ None was changed, retried or ignored here. Which merge broke each of the first f
 
 ## Live harness
 
-**Inconclusive for the draw.** `apps/studio/trees.ts` gained two lines that give a stored tree without the new rows their dormant defaults. MergeFoundry's session browser opened the served Studio (`http://127.0.0.1:4317/`) and showed the no-adapter card; the standalone `RENDER_HEADLESS=1 node scripts/test-render.mjs` then printed `SKIP` with `webgpu found no adapters` on this host. What stands for the two lines is `tests/public-library.test.ts`, which loads a stored tree with both rows removed through `libraryTree` and its validation.
+**Inconclusive for the draw.** `apps/studio/trees.ts` gained three lines that give a stored tree without the new rows their dormant defaults. MergeFoundry's session browser opened the served Studio (`http://127.0.0.1:4317/`) and showed the no-adapter card; the standalone `RENDER_HEADLESS=1 node scripts/test-render.mjs` then printed `SKIP` with `webgpu found no adapters` on this host. What stands for the two lines is `tests/public-library.test.ts`, which loads a stored tree with the rows removed through `libraryTree` and its validation.
 
 ## Not verified
 
