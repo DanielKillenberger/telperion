@@ -13,7 +13,7 @@ import { fromRecipe, libraryTree, recipe } from "../apps/studio/trees";
 import { submission, validateFamily } from "../library/schema";
 import { applyPatch, branch } from "../apps/studio/fit/tools";
 import { OPENING_PARAMS } from "@telperion/render/params";
-import type { Env } from "../library/publish";
+import { sameSecret, type Env } from "../library/publish";
 
 const image = Buffer.from("UklGRjgAAABXRUJQVlA4ICwAAADQAQCdASoCAAIAAgA0JaACdLoB+AADsAD+8Oj3/yC5YXXI1/5sCua5+agAAA==", "base64");
 const family = CATALOGUE[0].family;
@@ -155,6 +155,152 @@ it("enforces both sliding windows across simultaneous writes, pruning on expiry"
   expect((await post()).status).toBe(201);
   expect(sql.prepare("SELECT min(window_start),ip_hash FROM rate_limits").get())
     .toMatchObject({ "min(window_start)": 3600000, ip_hash: expect.stringMatching(/^[0-9a-f]{64}$/) });
+});
+
+const bearer = { Authorization: "Bearer test-admin" };
+const turnstile = { LOCAL_DEV: undefined, TURNSTILE_SECRET: "fake", IP_SALT: "salt" };
+
+it("lets the admin token publish past Turnstile and both rate windows, and nobody else", async () => {
+  const { post, sql } = local(turnstile);
+  const verify = vi.fn(async () => Response.json({ success: false }));
+  vi.stubGlobal("fetch", verify);
+  for (let i = 0; i < 25; i++) expect((await post(data, image, bearer)).status).toBe(201);
+  expect(verify).not.toHaveBeenCalled();
+  expect(sql.prepare("SELECT count(*) AS n FROM rate_limits").get()).toEqual({ n: 0 });
+  // Every other bearer is refused before Turnstile is asked, and stores nothing.
+  for (const Authorization of ["Bearer test-admi", "Bearer test-admin1", "Bearer ", "bearer test-admin", "test-admin",
+    "Bearer test-admin, Bearer x", "Basic dGVzdC1hZG1pbg==", ""]) {
+    expect((await post(data, image, { Authorization })).status, Authorization).toBe(401);
+  }
+  // No bearer at all is the public path: Turnstile still decides.
+  const cf = { "CF-Connecting-IP": "203.0.113.7" };
+  expect((await post(data, image, cf)).status).toBe(403);
+  expect((await post(data, image, { ...cf, "X-Turnstile-Token": "forged" })).status).toBe(403);
+  expect(verify).toHaveBeenCalledTimes(1);
+  expect(sql.prepare("SELECT count(*) AS n FROM trees").get()).toEqual({ n: 25 });
+});
+
+it("refuses every bearer when no admin token is configured", async () => {
+  for (const ADMIN_TOKEN of [undefined, ""]) {
+    const { post, call } = local({ ADMIN_TOKEN });
+    for (const Authorization of ["Bearer ", "Bearer undefined", "Bearer test-admin"]) {
+      expect((await post(data, image, { Authorization })).status).toBe(401);
+      expect((await call("admin/trees", { method: "DELETE", headers: { Authorization } })).status).toBe(401);
+    }
+  }
+});
+
+it("holds a missing or wrong bearer to the public rate limits", async () => {
+  const { post } = local();
+  for (let i = 0; i < 5; i++) expect((await post()).status).toBe(201);
+  expect((await post()).status).toBe(429);
+  expect((await post(data, image, { Authorization: "Bearer wrong" })).status).toBe(401);
+  expect((await post(data, image, bearer)).status).toBe(201);
+  expect((await post()).status).toBe(429);
+});
+
+it("compares the bearer by digest, never by the strings themselves", async () => {
+  const digest = vi.spyOn(crypto.subtle, "digest");
+  expect(await sameSecret("Bearer test-admin", "Bearer test-admin")).toBe(true);
+  for (const wrong of ["", "B", "Bearer test-admiN", "Bearer test-admin\0", "x".repeat(4096)])
+    expect(await sameSecret(wrong, "Bearer test-admin")).toBe(false);
+  // Two fixed-width digests per comparison, whatever the lengths.
+  expect(digest).toHaveBeenCalledTimes(12);
+  expect(digest.mock.calls.every(([algorithm]) => algorithm === "SHA-256")).toBe(true);
+  digest.mockClear();
+  await local(turnstile).post(data, image, { Authorization: "Bearer nope" });
+  expect(digest).toHaveBeenCalledTimes(2);
+});
+
+it("honours the local batch flag on a loopback dev host only", async () => {
+  const flag = { TELPERION_LOCAL_BATCH_PUBLISH: "1" };
+  const batch = local(flag);
+  for (let i = 0; i < 25; i++) expect((await batch.post()).status).toBe(201);
+  expect(batch.sql.prepare("SELECT count(*) AS n FROM rate_limits").get()).toEqual({ n: 0 });
+  // Anything but the exact value, or a host that is not local development, changes nothing.
+  for (const options of [{ TELPERION_LOCAL_BATCH_PUBLISH: "true" }, { TELPERION_LOCAL_BATCH_PUBLISH: "0" },
+    { TELPERION_LOCAL_BATCH_PUBLISH: "" }]) {
+    const { post } = local(options);
+    for (let i = 0; i < 5; i++) expect((await post()).status).toBe(201);
+    expect((await post()).status).toBe(429);
+  }
+  expect((await local({ ...flag, LOCAL_DEV: undefined }).post()).status).toBe(503);
+  expect((await local({ ...flag, LOCAL_DEV: "false" }).post()).status).toBe(503);
+  for (const origin of ["https://telperion.killenberger.com", "http://localhost.evil.example", "http://127.0.0.1.nip.io",
+    "http://192.168.1.4:8788"]) {
+    // A production host with the flag set by mistake, with and without a spoofed Host header.
+    const { env, sql } = local({ ...flag, LOCAL_DEV: "true", TURNSTILE_SECRET: "fake", IP_SALT: "salt" });
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ success: false })));
+    const json = Buffer.from(JSON.stringify(data));
+    for (const Host of [undefined, "localhost"]) {
+      const response = await onRequest({ env, request: new Request(origin + "/api/trees", { method: "POST",
+        body: Buffer.concat([json, image]), headers: { "X-Tree-Bytes": String(json.length),
+          "CF-Connecting-IP": "203.0.113.7", "X-Turnstile-Token": "t", ...(Host && { Host }) } }) });
+      expect(response.status, origin).toBe(403);
+    }
+    expect((await onRequest({ env, request: new Request(origin + "/api/admin/trees", { method: "DELETE", headers: bearer }) })).status).toBe(403);
+    expect(sql.prepare("SELECT count(*) AS n FROM trees").get()).toEqual({ n: 0 });
+  }
+});
+
+it.each([["admin", {}, bearer], ["local batch", { TELPERION_LOCAL_BATCH_PUBLISH: "1" }, {}]])
+("still validates, bounds and caps a trusted %s publish", async (_, options, headers) => {
+  const { post, objects } = local({ MAX_COMMUNITY_TREES: "2", ...options });
+  const refused = async (input: unknown, photo = image) => (await post(input, photo, headers)).status;
+  expect(await refused({ ...data, family: { ...family, unknown: true } })).toBe(400);
+  expect(await refused({ ...data, family: { ...family, age: -1 } })).toBe(400);
+  expect(await refused({ ...data, params_revision: "retired" })).toBe(400);
+  expect(await refused({ ...data, core_version: "0.0.0" })).toBe(400);
+  expect(await refused({ ...data, seed: family.skeleton.seed + 1 })).toBe(400);
+  expect(await refused({ ...data, common_name: "" })).toBe(400);
+  expect(await refused({ ...data, summary: "é".repeat(16384) })).toBe(413);
+  expect(await refused(data, Buffer.alloc(61441))).toBe(413);
+  expect(await refused(data, Buffer.alloc(50))).toBe(400);
+  expect(objects.size).toBe(0);
+  expect((await Promise.all([0, 1, 2].map(() => post(data, image, headers)))).map(r => r.status).sort()).toEqual([201, 201, 503]);
+  expect(objects.size).toBe(2);
+});
+
+it("summarises the Library in one query and serves only what is newer", async () => {
+  const { post, call, sql } = local({ TELPERION_LOCAL_BATCH_PUBLISH: "1" });
+  const summary = async () => (await call("trees/summary")).json();
+  expect(await summary()).toEqual({ total: 0, latestCreatedAt: null, revision: "0:" });
+  const clock = vi.spyOn(Date, "now");
+  for (let i = 1; i <= 60; i++) { clock.mockReturnValue(i * 1000); await post({ ...data, common_name: "Tree " + i }); }
+  expect(await summary()).toEqual({ total: 60, latestCreatedAt: 60000, revision: "60:60000" });
+  expect((await call("trees/summary")).headers.get("Cache-Control")).toBe("no-store");
+  sql.exec("UPDATE trees SET status='hidden' WHERE common_name='Tree 60'");
+  expect(await summary()).toEqual({ total: 59, latestCreatedAt: 59000, revision: "59:59000" });
+  const fresh = await (await call("trees?since=57000")).json();
+  expect(fresh.cards.map((c: { common_name: string }) => c.common_name)).toEqual(["Tree 59", "Tree 58", "Tree 57"]);
+  expect(fresh.cards[0]).not.toHaveProperty("family_json");
+  const page = await (await call("trees?since=1000&limit=48&families=1")).json();
+  expect(page.cards).toHaveLength(48);
+  expect(page.cards[0].family_json).toEqual(family);
+  const rest = await (await call("trees?since=1000&limit=48&families=1&cursor=" + page.cursor)).json();
+  expect(rest.cards).toHaveLength(11);
+  expect(rest.cursor).toBeNull();
+  for (const bad of ["since=-1", "since=abc", "since=1e9", "since=" + "9".repeat(17)])
+    expect((await call("trees?" + bad)).status).toBe(400);
+});
+
+it("empties a local Library for either credential and nothing else", async () => {
+  const { post, call, sql, objects } = local();
+  sql.exec(execFileSync(process.execPath, ["scripts/library-seed.mjs"], { encoding: "utf8" }));
+  await post(); await post();
+  expect((await call("admin/trees", { method: "DELETE" })).status).toBe(401);
+  expect((await call("admin/trees", { method: "DELETE", headers: { Authorization: "Bearer wrong" } })).status).toBe(401);
+  expect(objects.size).toBe(2);
+  expect(await (await call("admin/trees", { method: "DELETE", headers: bearer })).json()).toEqual({ removed: 2 });
+  expect(objects.size).toBe(0);
+  expect(sql.prepare("SELECT trees,bytes FROM capacity").get()).toEqual({ trees: 0, bytes: 0 });
+  expect(sql.prepare("SELECT count(*) AS n FROM rate_limits").get()).toEqual({ n: 0 });
+  expect((await (await call("trees/summary")).json()).total).toBe(CATALOGUE.length);
+  const flagged = local({ TELPERION_LOCAL_BATCH_PUBLISH: "1" });
+  flagged.sql.exec(execFileSync(process.execPath, ["scripts/library-seed.mjs"], { encoding: "utf8" }));
+  await flagged.post();
+  expect(await (await flagged.call("admin/trees?tier=all", { method: "DELETE" })).json()).toEqual({ removed: CATALOGUE.length + 1 });
+  expect((await (await flagged.call("trees/summary")).json()).total).toBe(0);
 });
 
 it.each([{ MAX_COMMUNITY_TREES: "1" }, { MAX_R2_BYTES: String(image.length) }])

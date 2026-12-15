@@ -1,4 +1,4 @@
-import { publish, type Env } from "../../library/publish";
+import { admin, loopback, publish, trusted, type Env } from "../../library/publish";
 import { Refusal } from "../../library/schema";
 
 const missing = () => Response.json({ error: "Tree unavailable" }, { status: 404 });
@@ -16,6 +16,13 @@ async function browse(url: URL, { DB }: Env) {
     conditions.push("(created_at,id)<(?,?)");
     args.push(Number(stamp), id);
   }
+  const since = params.get("since");
+  if (since) {
+    if (!/^\d{1,16}$/.test(since)) throw new Refusal("Invalid since");
+    conditions.push("created_at>=?");
+    args.push(Number(since));
+  }
+  const families = params.get("families") === "1";
   const q = params.get("q"), tier = params.get("tier"), tag = params.get("tag");
   if (tier) { conditions.push("tier=?"); args.push(tier); }
   if (tag) { conditions.push("EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value=?)"); args.push(tag); }
@@ -24,16 +31,39 @@ async function browse(url: URL, { DB }: Env) {
     args.push(q);
   }
   const { results } = await DB.prepare(`SELECT id,tier,common_name,scientific_name,author,tags_json,
-    thumb_key,created_at FROM trees WHERE ${conditions.join(" AND ")}
+    thumb_key,created_at${families ? ",family_json" : ""} FROM trees WHERE ${conditions.join(" AND ")}
     ORDER BY created_at DESC,id DESC LIMIT ?`).bind(...args, limit + 1).all();
-  const cards = results.slice(0, limit).map(({ tags_json, ...row }) => ({ ...row, tags: JSON.parse(String(tags_json)) }));
+  const cards = results.slice(0, limit).map(({ tags_json, family_json, ...row }) => ({
+    ...row, tags: JSON.parse(String(tags_json)), ...(families && { family_json: JSON.parse(String(family_json)) }),
+  }));
   const last = results[limit - 1];
   return Response.json({ cards, cursor: results.length > limit ? last!.created_at + ":" + last!.id : null });
 }
 
+/** What a watcher needs to learn that the Library changed: one query, no cards. */
+async function summary({ DB }: Env) {
+  const row = await DB.prepare(`SELECT COUNT(*) AS total, MAX(created_at) AS latest
+    FROM trees WHERE status='published'`).first();
+  const total = Number(row?.total ?? 0);
+  const latestCreatedAt = row?.latest == null ? null : Number(row.latest);
+  return Response.json({ total, latestCreatedAt, revision: total + ":" + (latestCreatedAt ?? "") },
+    { headers: { "Cache-Control": "no-store" } });
+}
+
+/** Empties a local Library before a rehearsal or a recording. Never in
+ *  production, whatever the request carries. */
+async function reset(request: Request, url: URL, env: Env) {
+  if (!loopback(request, env)) throw new Refusal("Reset is local only", 403);
+  if (!await trusted(request, env)) throw new Refusal("Unauthorized", 401);
+  const scope = url.searchParams.get("tier") === "all" ? "" : " WHERE tier='community'";
+  const { results } = await env.DB.prepare("DELETE FROM trees" + scope + " RETURNING thumb_key").all();
+  await env.DB.prepare("DELETE FROM rate_limits").run();
+  for (const { thumb_key } of results) if (thumb_key) await env.THUMBS.delete(String(thumb_key));
+  return Response.json({ removed: results.length });
+}
+
 async function remove(request: Request, env: Env, id: string) {
-  if (!env.ADMIN_TOKEN || request.headers.get("Authorization") !== "Bearer " + env.ADMIN_TOKEN)
-    throw new Refusal("Unauthorized", 401);
+  if (!await admin(request, env)) throw new Refusal("Unauthorized", 401);
   const row = await env.DB.prepare(`UPDATE trees SET status='hidden',updated_at=?
     WHERE id=? AND tier='community' AND status!='reserved' RETURNING thumb_key`).bind(Date.now(), id).first();
   if (!row) return missing();
@@ -46,10 +76,12 @@ async function route(request: Request, env: Env) {
   const url = new URL(request.url);
   const path = url.pathname;
   if (request.method === "POST" && path === "/api/trees") return publish(request, env);
-  const admin = path.match(/^\/api\/admin\/trees\/([\w-]+)$/);
-  if (request.method === "DELETE" && admin) return remove(request, env, admin[1]);
+  if (request.method === "DELETE" && path === "/api/admin/trees") return reset(request, url, env);
+  const moderated = path.match(/^\/api\/admin\/trees\/([\w-]+)$/);
+  if (request.method === "DELETE" && moderated) return remove(request, env, moderated[1]);
   if (request.method !== "GET") return missing();
   if (path === "/api/trees") return browse(url, env);
+  if (path === "/api/trees/summary") return summary(env);
   const detail = path.match(/^\/api\/trees\/([\w-]+)$/);
   if (detail) {
     const row = await env.DB.prepare("SELECT * FROM trees WHERE id=? AND status IN ('published','stale')")
