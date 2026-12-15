@@ -15,3 +15,7 @@ Doing: the live harness proof for two lines in `apps/studio/trees.ts`. MergeFoun
 ## 2026-12-15: the shell hook refuses a heredoc holding Rust generics
 
 Doing: scripted edits to Rust sources. The `dcg` pre-tool hook read `Result<(Element, f64)>` inside a quoted heredoc as shell process substitution and blocked the command, twice. Cost: about 6 minutes, the edits redone one by one. A local setup problem: reported, not specced.
+
+## 2026-12-15: the gate cannot pass on master, and says so only after a full run
+
+Doing: the closing `--full` gate. Five `telperion-render` GPU tests fail on master by itself (four since before `23fc7cd78`, one since #243); CI does not run them, so nothing had flagged them. The gate then reruns its failed set first and never reaches the suites, so the merged head's suites had to be run by hand with the gate's nextest profile. Proving the failures were the base's took two exports and builds; the first master run shared the base export's target directory and reused its binaries, the trap AGENTS.md names, and had to be repeated. Cost: about 45 minutes. What would remove it: master's GPU tests green, or run somewhere before merge; and a gate line that names failures already present on the base.

@@ -57,6 +57,22 @@ What the stills show that is not finished: the fan palm's petioles taper to a po
 | `npx vitest run` | 54 files, 557 tests passed (after `npm run render:build`; without the built render module five files cannot import it) |
 | `cargo fmt --all --check` | clean |
 
+## Gate
+
+**Not green, on five tests master fails by itself.** `telperion-heavy 8 --threads 4 -- python3 scripts/gate.py --full` on `cce372d04` ran 1,244 Rust tests: 1,239 passed and 5 failed; node 557 passed, the package check and the core without geometry passed. One failure was this change's and is fixed: `suite::geometry_benchmark::frozen_parameters_resolve_without_default_substitution` compared 13 resolved canopy rows with the frozen file's 11, and now reads the two new rows at their dormant values first, as it does `cauline` and the flower rows. After the merge of master `047db27e4` (#243), every Rust suite ran on `ac8ee269f` with the gate's nextest profile: 1,271 tests, 1,266 passed, 5 failed. The gate itself reruns its last failed set first and stops there, so it cannot reach the suites while these fail.
+
+The five are `telperion-render` GPU tests, which CI does not run. Each was run on an export of master with its own target directory, and prints there what the merged head prints:
+
+| Test | Master `047db27e4` and merged head | Base `23fc7cd78` |
+|---|---|---|
+| `forest::felling::tests::gpu::the_log_is_drawn_lying_where_the_fall_put_it` | `log: 0 left, 315 right` | fails, 301 |
+| `forest::foliage_select::tests::fresh_close_view_sizes_output_without_frame_zero_clipping` | `unclamped demand=62862`, needs over 64k | fails, 63570 |
+| `forest batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low` | 15 draw calls, bound 14 | fails, 15 |
+| `prefix_lod crown_coverage_is_preserved_across_prefixes` | OregonWhiteOak prefix 0.25, ratio 1.418 | fails, 1.334 |
+| `thinning a_crown_of_small_leaves_draws_fewer_and_covers_the_same` | covers 0.0571 against 0.0465 | passes |
+
+None was changed, retried or ignored here. Which merge broke each of the first four was not bisected; the fifth came with #243.
+
 ## Live harness
 
 **Inconclusive for the draw.** `apps/studio/trees.ts` gained two lines that give a stored tree without the new rows their dormant defaults. MergeFoundry's session browser opened the served Studio (`http://127.0.0.1:4317/`) and showed the no-adapter card; the standalone `RENDER_HEADLESS=1 node scripts/test-render.mjs` then printed `SKIP` with `webgpu found no adapters` on this host. What stands for the two lines is `tests/public-library.test.ts`, which loads a stored tree with both rows removed through `libraryTree` and its validation.
