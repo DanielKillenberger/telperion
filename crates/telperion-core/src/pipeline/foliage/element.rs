@@ -358,10 +358,11 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
         let z_bend = if s == 0.0 {
             p.curl * p.length * t * t
         } else {
-            // Damp free-blade curl as appression rises, adding a gentle convex
-            // dorsal dome in the lower scale and a neatly tucked appressed tip.
-            p.curl * (1.0 - 0.7 * s) * p.length * t * t
-                + 0.06 * s * p.length * (4.0 * t * (1.0 - t) - 0.8 * t * t)
+            // Damp free-blade curl as appression rises, gently arching the
+            // scale body so its base seats cleanly into the shoot core and its
+            // tip lies flush against the overlapping neighbor above.
+            p.curl * (1.0 - 0.85 * s) * p.length * t * t
+                + 0.03 * s * p.length * (4.0 * t * (1.0 - t) - 1.2 * t * t)
         };
         let eff_width = outline::effective_width(&p);
         for col in 0..=columns {
@@ -382,7 +383,7 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
     let tip_z = if s == 0.0 {
         p.curl * p.length
     } else {
-        p.curl * (1.0 - 0.7 * s) * p.length - 0.048 * s * p.length
+        p.curl * (1.0 - 0.85 * s) * p.length - 0.036 * s * p.length
     };
     e.positions.push(Vec3::new(0., y_base + p.length, tip_z));
     e.coords.extend([1., 0.]);
@@ -438,12 +439,12 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
     let conn_len = if s == 0.0 {
         p.connector_length
     } else {
-        p.connector_length * (1.0 - 0.5 * s)
+        p.connector_length * (1.0 - 0.55 * s)
     };
     let conn_rad = if s == 0.0 {
         p.width * (0.018 + p.section_roundness * (0.175 - 0.018))
     } else {
-        p.width * (0.018 + p.section_roundness * (0.175 - 0.018)) * (1.0 - 0.35 * s)
+        p.width * (0.018 + p.section_roundness * (0.175 - 0.018)) * (1.0 - 0.45 * s)
     };
     connector(&mut e, conn_len, conn_rad);
     // Match the authored float32 element before culling or computing bounds.

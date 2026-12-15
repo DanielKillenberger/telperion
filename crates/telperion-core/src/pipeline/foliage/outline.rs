@@ -41,13 +41,13 @@ pub(super) fn carrier(p: &ElementParams) -> f64 {
 }
 
 /// Effective peak width in metres: authored `p.width` at `scale_appress == 0`,
-/// widening smoothly toward a botanical scale proportion (`0.42 * length`) for
-/// narrow needles as `scale_appress` approaches 1.
+/// widening smoothly toward a sleek botanical scale proportion (`0.30 * length`)
+/// for narrow needles as `scale_appress` approaches 1.
 pub(super) fn effective_width(p: &ElementParams) -> f64 {
-    if p.scale_appress == 0.0 || p.width >= 0.42 * p.length {
+    if p.scale_appress == 0.0 || p.width >= 0.30 * p.length {
         p.width
     } else {
-        p.width + p.scale_appress * (0.42 * p.length - p.width)
+        p.width + p.scale_appress * (0.30 * p.length - p.width)
     }
 }
 
@@ -83,18 +83,16 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
     if s == 0.0 {
         return base_hw;
     }
-    // Broad-based clasping diamond/triangular scale silhouette: full shoulder
-    // immediately above the shoot attachment (widest near t = 0.16), tapering
-    // crisply to an acute point. Narrow needle proportions widen smoothly to a
-    // botanical scale width ratio (0.42 * length) without altering already-broad
-    // authored scales.
-    const SCALE_WIDEST: f64 = 0.16;
+    // Sleek ovate-lanceolate clasping conifer scale silhouette: decurrent base
+    // seating smoothly into the shoot axis (widest near t = 0.34) and tapering
+    // gracefully to a gently rounded-acute tip (avoiding blunt arrowhead corners).
+    const SCALE_WIDEST: f64 = 0.34;
     let scale_width = effective_width(p);
     let scale_env = if t <= SCALE_WIDEST {
-        (FRAC_PI_2 * t / SCALE_WIDEST).sin_fixed().powf_fixed(0.24)
+        (FRAC_PI_2 * t / SCALE_WIDEST).sin_fixed().powf_fixed(0.42)
     } else {
         let u = (t - SCALE_WIDEST) / (1.0 - SCALE_WIDEST);
-        (1.0 - u).powf_fixed(0.92)
+        (FRAC_PI_2 * u).cos_fixed().powf_fixed(0.88)
     };
     let scale_hw = 0.5 * scale_width * scale_env;
     base_hw + s * (scale_hw - base_hw)
@@ -116,23 +114,24 @@ pub(super) fn section(p: &ElementParams, half: f64, u: f64) -> (f64, f64) {
     let flat = if s == 0.0 {
         (u * half, p.cup * half * u * u)
     } else {
-        // Keeled boat/chevron scale section: raised central dorsal ridge at
-        // u = 0 with slightly clasping lateral margins at u = +/-1.
-        let keel_z = half * (0.44 * (1.0 - u.abs()) - 0.14 * u * u);
+        // Thin, gently arched clasping scale shell: smooth convex dorsal ridge
+        // at u = 0 with softly tucked margins at u = +/-1.
+        let keel_z = half * (0.24 * (1.0 - u * u) - 0.08 * u * u);
         (u * half, (1.0 - s) * (p.cup * half * u * u) + s * keel_z)
     };
     let (sin, cos) = (-FRAC_PI_2 - PI * u).sin_cos_fixed();
     // The four-sided section is the unit ball of |x| + |z|, sampled by angle.
-    let reach = half / (sin.abs() + cos.abs());
+    let diamond = half / (sin.abs() + cos.abs());
     let round = if s == 0.0 {
-        (reach * cos, reach * sin)
+        (diamond * cos, diamond * sin)
     } else {
-        // Dorsiventrally flattened keeled diamond: prominent outer dorsal
-        // keel (+Z) and flatter appressed underside (-Z), strictly non-degenerate.
+        // Smoothly round the faceted needle diamond into a thin, sleek, gently
+        // keeled clasping scale lens (thin +Z dorsal ridge, flat -Z underside).
+        let reach = diamond + s * (half - diamond);
         let z_scale = if sin >= 0.0 {
-            1.0 - 0.38 * s
+            1.0 - 0.68 * s
         } else {
-            1.0 - 0.72 * s
+            1.0 - 0.88 * s
         };
         (reach * cos, reach * sin * z_scale)
     };

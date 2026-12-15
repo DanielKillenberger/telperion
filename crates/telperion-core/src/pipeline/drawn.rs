@@ -350,12 +350,18 @@ fn leaves(
     let prefix = request.detail.foliage_prefix;
     let (mut placed, mut owners) = if let Some(carried) = &tree.carried {
         let mut cauline_owners = Vec::new();
+        let scale_appress = if inputs.plan.element.card {
+            0.0
+        } else {
+            inputs.plan.element.scale_appress
+        };
         let cauline = if input.canopy.cauline > 0.0 && input.canopy.size > 0.0 {
             super::grow::place_carried_sprays(
                 tree,
                 carried,
                 element,
                 prepared.axis_length,
+                scale_appress,
                 input.canopy.spray_flatten,
                 reference,
                 input.canopy.max_instances,

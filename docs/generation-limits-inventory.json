@@ -4237,12 +4237,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
-    "site": ". max ( 0 . 86 )",
-    "classification": "numeric",
-    "reason": "Matching span-fit lower ratio in optical-area-conserving sun-vs-shade allometry norm."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": ". max ( 1e - 9 )",
     "classification": "numeric",
     "reason": "Positive-denominator guard in optical-area-conserving sun-vs-shade allometry norm."

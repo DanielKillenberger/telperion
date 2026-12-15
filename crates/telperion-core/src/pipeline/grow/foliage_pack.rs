@@ -125,11 +125,13 @@ fn allocate_conifer_spans(
     bearers: &[CarriedBearer],
     elem_y_max: f64,
     budget: usize,
+    step_mult: f64,
+    min_sl_mult: f64,
 ) -> Vec<usize> {
     // All lengths here are in unscaled grower metres; `crown.scale` cancels
     // identically between `span_world = sl * scale` and `shoot_world = elem_y_max * needle_sc`.
-    let step_nom = elem_y_max * 0.90;
-    let min_sl = elem_y_max * 0.95;
+    let step_nom = elem_y_max * step_mult;
+    let min_sl = elem_y_max * min_sl_mult;
     let ramp_w = elem_y_max * 0.15;
     let n = bearers.len();
     let mut caps = vec![0usize; n];
@@ -246,8 +248,10 @@ fn compute_allometry_norm(
     axis_length: f64,
     sc_unit: f64,
     round: f64,
+    min_sl_mult: f64,
+    min_fit: f64,
 ) -> f64 {
-    let min_sl = elem_y_max * 0.95;
+    let min_sl = elem_y_max * min_sl_mult;
     let ramp_w = elem_y_max * 0.15;
     let mut area_base = 0.0_f64;
     let mut area_mod = 0.0_f64;
@@ -288,7 +292,12 @@ fn compute_allometry_norm(
             }
             let shoot_world = elem_y_max * base_sc;
             let fit_sc = if span_world > 0.0 && span_world < shoot_world {
-                (span_world / shoot_world).max(0.86)
+                let ratio = span_world / shoot_world;
+                if ratio < min_fit {
+                    min_fit
+                } else {
+                    ratio
+                }
             } else {
                 1.0
             };
@@ -331,6 +340,7 @@ pub fn place_carried_sprays(
     crown: &CarriedCrown,
     element: &Element,
     axis_length: f64,
+    scale_appress: f64,
     spray_flatten: f64,
     reference: Reference,
     max_instances: usize,
@@ -340,7 +350,42 @@ pub fn place_carried_sprays(
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
         return Ok(Instances::new(reference));
     }
-    let elem_area = element_optical_area(element);
+    // Tightly appressed imbricate scales on composite shootlets (`axis_length > 0`)
+    // overlap longitudinally by 55-70% along every branchlet axis; discount
+    // hidden overlapped surface so effective unoccluded optical area keeps
+    // crown foliage lush instead of thinning it. Standalone blades (`axis_length == 0`)
+    // retain full single-element optical area.
+    let overlap_exposure = if axis_length > 0.0 && scale_appress > 0.0 {
+        1.0 - 0.56 * scale_appress
+    } else {
+        1.0
+    };
+    let raw_elem_area = element_optical_area(element) * overlap_exposure;
+    let elem_area = if raw_elem_area > 1e-6 {
+        raw_elem_area
+    } else {
+        1e-6
+    };
+    let spray_act = if scale_appress > spray_flatten {
+        scale_appress
+    } else {
+        spray_flatten
+    };
+    let step_mult = if spray_act == 0.0 {
+        0.90
+    } else {
+        0.90 - 0.30 * spray_act
+    };
+    let min_sl_mult = if spray_act == 0.0 {
+        0.95
+    } else {
+        0.95 - 0.35 * spray_act
+    };
+    let min_fit = if spray_act == 0.0 {
+        0.86
+    } else {
+        0.86 - 0.30 * spray_act
+    };
     // The natural tree's count at every scale (S1): the scale enlarges each
     // spray, never the number of them. Only the caller's own ceiling refuses.
     let raw_budget = (crown.total_leaf / elem_area).round();
@@ -374,11 +419,27 @@ pub fn place_carried_sprays(
     let counts = if round <= 0.0 {
         counts_raw
     } else if round >= 1.0 {
-        allocate_conifer_spans(tree, sc_unit, &crown.bearers, elem_y_max, budget)
+        allocate_conifer_spans(
+            tree,
+            sc_unit,
+            &crown.bearers,
+            elem_y_max,
+            budget,
+            step_mult,
+            min_sl_mult,
+        )
     } else {
         // Blend allocation continuously by `round` (`section_roundness`) so
         // species walks between broadleaf and conifer never jump at 0.5.
-        let conif = allocate_conifer_spans(tree, sc_unit, &crown.bearers, elem_y_max, budget);
+        let conif = allocate_conifer_spans(
+            tree,
+            sc_unit,
+            &crown.bearers,
+            elem_y_max,
+            budget,
+            step_mult,
+            min_sl_mult,
+        );
         let mut blended = Vec::with_capacity(counts_raw.len());
         let mut sum = 0usize;
         for (a, b) in counts_raw.iter().zip(&conif) {
@@ -419,6 +480,8 @@ pub fn place_carried_sprays(
             axis_length,
             sc_unit,
             round,
+            min_sl_mult,
+            min_fit,
         )
     } else {
         1.0
@@ -449,7 +512,7 @@ pub fn place_carried_sprays(
     }
     let mut jitters: Vec<f64> = Vec::with_capacity(64);
     let mut cum_w: Vec<f64> = Vec::with_capacity(32);
-    let min_sl = elem_y_max * 0.95;
+    let min_sl = elem_y_max * min_sl_mult;
     let ramp_w = elem_y_max * 0.15;
 
     for (bi, b) in crown.bearers.iter().enumerate() {
@@ -552,8 +615,8 @@ pub fn place_carried_sprays(
             let shoot_world = elem_y_max * base_sc * j;
             let fit_sc = if span_world > 0.0 && span_world < shoot_world {
                 let ratio = span_world / shoot_world;
-                if ratio < 0.86 {
-                    0.86
+                if ratio < min_fit {
+                    min_fit
                 } else {
                     ratio
                 }
