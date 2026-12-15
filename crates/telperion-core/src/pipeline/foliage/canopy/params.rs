@@ -348,8 +348,8 @@ crate::catalogue::rows! {
         /// gives up: each pair toward the tip gives up evenly less and the
         /// last leaflet none, so the leaf's outline narrows to its base as a
         /// horse chestnut's hand and a fan palm's outer segments do. The
-        /// basal pair keeps a tenth of its size at the most, so every
-        /// leaflet stays a drawn blade.
+        /// basal pair keeps at least a tenth of its size, so every leaflet
+        /// stays a drawn blade.
         #[cfg_attr(feature = "json", serde(default))]
         pub leaflet_taper: f64 = "leafletTaper" "share"
             Bounds::closed(0.0, 0.9) => [Plan, Expand] {

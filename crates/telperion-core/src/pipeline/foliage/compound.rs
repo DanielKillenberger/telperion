@@ -41,8 +41,9 @@ pub(crate) fn hand(p: &CanopyParams, rosette_leaf_cap: f64) -> Option<usize> {
 /// copy of the blade's vertices after them, and the rachis's after those.
 /// A triangle that touches the blade is drawn for every leaflet, the
 /// connector's own once and once more for the rachis. A level that has
-/// shed the connector keeps the rachis as the one side of it the spray
-/// keeps of every petiole (`grow::spray`), so no level's hand floats.
+/// shed the connector keeps one side of it, cap to cap, as the spray keeps
+/// of every petiole (`grow::spray::retain_petiole`), and the same side of
+/// the rachis, so no level's hand floats off its twig in either spray.
 pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<Element> {
     if count < 2 {
         return Ok(base);
@@ -113,12 +114,13 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
     };
     // Every triangle of `source`, then leaflet `i`'s copy of each that
     // touches the blade, then the rachis: its copy of each that does not,
-    // or of the connector's one side where the level has shed the rest.
+    // or the connector's one side and the rachis's where the level has
+    // shed the connector.
     let drawn = |source: &[u32], out: &mut Vec<u32>| {
         let room = source
             .len()
             .saturating_mul(count)
-            .saturating_add(side.len());
+            .saturating_add(2 * side.len());
         reserve(out, out.len().saturating_add(room), STORE)?;
         out.extend_from_slice(source);
         let bladed = |triangle: &&[u32]| triangle.iter().any(|v| (*v as usize) < blade);
@@ -140,6 +142,7 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
             out.extend(triangle.iter().map(|v| v + moved));
         }
         if out.len() == stalked {
+            out.extend_from_slice(side);
             out.extend(side.iter().map(|v| v + moved));
         }
         Ok(())

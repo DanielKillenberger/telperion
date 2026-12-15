@@ -9,7 +9,7 @@ use super::spray_lod::{build_conifer_levels, ShootNeedle, FAR};
 use super::traits::Traits;
 use crate::math::{Transcendental, Vec3};
 use crate::memory::reserve;
-use crate::pipeline::foliage::{Element, Level};
+use crate::pipeline::foliage::{AnatomyGeometry, Element, Level};
 use crate::Result;
 
 /// The optical area one composite twiglet or shootlet groups, in square metres
@@ -223,8 +223,12 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> Result<(El
             has_coords,
         );
         // A simplified shaft has no peg triangles. Its base vertex
-        // therefore reaches the shoot axis itself.
-        if i != 0 && base.anatomy.is_some() {
+        // therefore reaches the shoot axis itself, where it stood on the
+        // peg's end: a compound leaf's first leaflet stands on its rachis,
+        // which every level of it draws down to the twig.
+        // The peg's far cap centre follows the blade (`element::connector`).
+        let stands = |a: &AnatomyGeometry| base.positions[0] == base.positions[a.vertices.end + 9];
+        if i != 0 && base.anatomy.as_ref().is_some_and(stands) {
             positions[v_off as usize] = orig;
         }
         let use_coarse = if i == 0 {
@@ -273,7 +277,8 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> Result<(El
 
 /// Keep one side of the petiole, including both cap centres, at every
 /// resolution. Give it its own vertices so the other three sides can
-/// collapse together without pulling it off the blade or twig.
+/// collapse together without pulling it off the blade or twig. A level
+/// that still draws the petiole, as a compound leaf's does, keeps its own.
 fn retain_petiole(base: &mut Element) {
     let Some(anatomy) = &base.anatomy else {
         return;
@@ -296,10 +301,13 @@ fn retain_petiole(base: &mut Element) {
         if level.deviation == 0. {
             base.level_indices.extend_from_slice(&base.indices);
         } else {
-            base.level_indices
-                .extend_from_slice(&old[level.indices.start as usize..level.indices.end as usize]);
-            base.level_indices
-                .extend_from_slice(&base.indices[strip.clone()]);
+            let kept = &old[level.indices.start as usize..level.indices.end as usize];
+            base.level_indices.extend_from_slice(kept);
+            let stalked = |v: &u32| (start..start + 10).contains(&(*v as usize));
+            if !kept.iter().any(stalked) {
+                base.level_indices
+                    .extend_from_slice(&base.indices[strip.clone()]);
+            }
         }
         level.indices = first..base.level_indices.len() as u32;
     }

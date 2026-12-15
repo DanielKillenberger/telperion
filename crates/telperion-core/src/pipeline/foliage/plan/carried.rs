@@ -36,8 +36,9 @@ fn plan_spray_metrics(element: ElementParams, leaflets: usize, rachis: f64) -> (
         let k = ratio.round().clamp(1.0, 5.0);
         (
             (k * base_est * 0.75).clamp(0.002, 0.005),
-            // A compound leaf's leaflets leave its rachis past its petiole.
-            0.032 * k + element.length * 1.15 + petiole,
+            // A compound leaf's leaflets leave its rachis past its petiole,
+            // and a spray's copy scales the stalk with the blade.
+            0.032 * k + (element.length + petiole) * 1.15,
         )
     }
 }

@@ -825,12 +825,12 @@ fn a_leaf_the_machine_cannot_hold_is_refused_with_its_bytes() {
 #[test]
 fn the_plan_groups_what_the_element_groups() {
     let _turn = crate::one_tree::turn();
-    let planned = |count: f64, cap: f64| {
+    let reached = |count: f64, cap: f64, rachis: f64| {
         let mut f = Preset::EuropeanBeech.parameters();
         (f.skeleton.seed, f.age) = (3, 8.0);
         f.traits.form.rosette_leaf_cap = cap;
         let c = &mut f.canopy;
-        (c.leaflet_count, c.rachis_length) = (count, 0.1);
+        (c.leaflet_count, c.rachis_length) = (count, rachis);
         (c.leaflet_fan_spread, c.leaflet_fan_arc) = (1.0, 180.0);
         let request = Request {
             leaves: true,
@@ -841,9 +841,15 @@ fn the_plan_groups_what_the_element_groups() {
             ..Request::default()
         };
         let o = pipeline::build(&f, request).unwrap().outputs;
-        let plan = o.plan.unwrap();
-        (plan.total, plan.blade, o.element.unwrap().positions.len())
+        let (plan, element) = (o.plan.unwrap(), o.element.unwrap());
+        // How far the drawn spray reaches from its seat on the shoot.
+        let far = element.positions.iter().map(|v| v.length());
+        (
+            (plan.total, plan.blade, element.positions.len()),
+            far.fold(0., f64::max),
+        )
     };
+    let planned = |count: f64, cap: f64| reached(count, cap, 0.1).0;
     assert_eq!(planned(7.0, 0.01), planned(1.0, 0.01), "a mixed crown");
     let (hands, leaves) = (planned(7.0, 0.0), planned(1.0, 0.0));
     // Where it stands none, both read the hand: the plan its reach, the
@@ -852,6 +858,68 @@ fn the_plan_groups_what_the_element_groups() {
         hands.1 != leaves.1 && hands.2 != leaves.2,
         "{hands:?} {leaves:?}"
     );
+    // The plan's reach holds the spray it plans for, a hand on a short
+    // rachis and three leaflets on one far longer than they are.
+    for (count, rachis) in [(7.0, 0.1), (3.0, 1.9)] {
+        let ((_, blade, _), far) = reached(count, 0.0, rachis);
+        assert!(
+            far <= blade,
+            "{count} leaflets on {rachis} m reach {far} m of a planned {blade}"
+        );
+    }
+}
+
+/// A compound leaf of small leaflets is drawn as the dense spray a needle
+/// is: every copy of it keeps its first leaflet on the rachis's end, none
+/// drawn back to the twig, and its petiole and rachis at every level.
+#[test]
+fn a_small_leafed_hand_keeps_its_leaflets_on_its_rachis() {
+    let _turn = crate::one_tree::turn();
+    let mut f = Preset::EuropeanBeech.parameters();
+    (f.skeleton.seed, f.age) = (3, 6.0);
+    (f.element.length, f.element.width) = (0.02, 0.004);
+    f.element.connector_length = 0.01;
+    let c = &mut f.canopy;
+    (c.leaflet_count, c.rachis_length) = (7.0, 0.1);
+    (c.leaflet_fan_spread, c.leaflet_fan_arc) = (1.0, 180.0);
+    let base = executor::element(f.element).unwrap();
+    let a = base.anatomy.as_ref().unwrap();
+    let (blade, whole) = (a.vertices.end, base.positions.len());
+    let tip = (0..blade)
+        .max_by(|i, j| base.positions[*i].y.total_cmp(&base.positions[*j].y))
+        .unwrap();
+    let hand = foliage::compound(base.clone(), &f.canopy, 7).unwrap();
+    let request = Request {
+        leaves: true,
+        ..Request::default()
+    };
+    let spray = pipeline::build(&f, request).unwrap().outputs.element;
+    let spray = spray.unwrap();
+    let each = hand.positions.len();
+    assert!(
+        spray.positions.len() >= 4 * each,
+        "the leaf is not drawn as a dense spray"
+    );
+    for copy in 0..4 {
+        let at = |v: usize| spray.positions[copy * each + v];
+        let long = at(0).distance(at(tip));
+        assert!(
+            long < 2. * f.element.length,
+            "copy {copy}'s first leaflet is {long} m long"
+        );
+    }
+    // Every level of the hand draws its petiole and its rachis.
+    let rachis = whole + 6 * blade;
+    for level in &hand.levels {
+        let drawn = &hand.level_indices[level.indices.start as usize..level.indices.end as usize];
+        let any =
+            |from: usize, to: usize| drawn.iter().any(|v| (from..to).contains(&(*v as usize)));
+        assert!(any(blade, whole), "a level draws no petiole");
+        assert!(
+            any(rachis, rachis + whole - blade),
+            "a level draws no rachis"
+        );
+    }
 }
 
 /// A grown broadleaf carries the hands: the beech's own crown under seven
