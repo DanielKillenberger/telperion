@@ -402,32 +402,39 @@ fn retaining_short_internodes_does_not_enable_coarse_blooms() {
 }
 
 /// A fork's side round its shoot moves by degree with how leafy the tree
-/// is, also where the node's leaf stands opposite the keyed side: there
-/// a blend of the two directions cancelled at a half and flipped the
-/// fork across the shoot (review round 4, S8).
+/// is and with its node's place in the phyllotaxis, also where the leaf
+/// stands straight across the shoot or straight up: a turn between a
+/// keyed side and the leaf had a step wherever the two stood opposite
+/// (review rounds 4 and 5, S8).
 #[test]
-fn a_fork_turns_round_its_shoot_by_degree_between_needles_and_leaves() {
+fn a_fork_leaves_by_its_leaf_pressed_level_by_degree_of_needles() {
     use super::rng::{dot, norm, V3};
     use super::twigs::fork_side;
     // The grower's frame of a shoot heading along x: its level side, and
     // up as the side crossed with the heading.
-    let frame: (V3, V3, V3) = ([0., -1., 0.], [0., 0., 1.], [1., 0., 0.]);
+    let (frame, heading): ((V3, V3), V3) = (([0., -1., 0.], [0., 0., 1.]), [1., 0., 0.]);
+    let step = (1.0_f64).to_radians().cos();
     for (across, up) in [(-1., 0.), (-1., -0.), (-0.8, 0.6), (0.3, -0.9), (1., 0.)] {
-        for keyed in [1., -1.] {
-            let at = |leafy: f64| fork_side(frame, (across, up), keyed, leafy);
-            let keyed_side = [0., -keyed, 0.];
-            let long = f64::hypot(across, up);
-            let leaf = [0., -across / long, up / long];
-            assert!(dot(at(0.), keyed_side) > 1. - 1e-12);
-            assert!(dot(at(1.), leaf) > 1. - 1e-12);
-            for k in 0..200 {
-                let (a, b) = (at(f64::from(k) / 200.), at(f64::from(k + 1) / 200.));
-                assert!((norm(a) - 1.).abs() < 1e-12 && dot(a, frame.2).abs() < 1e-12);
-                assert!(
-                    dot(a, b) > (1.0_f64).to_radians().cos(),
-                    "leaf ({across}, {up}), keyed {keyed}: a step at {k}/200"
-                );
-            }
+        let at = |leafy: f64| fork_side(frame, (across, up), leafy);
+        let long = f64::hypot(across, up);
+        // Under needles the fork is level, on its leaf's side.
+        assert!(dot(at(0.), [0., -f64::signum(across), 0.]) > 1. - 1e-12);
+        assert!(dot(at(1.), [0., -across / long, up / long]) > 1. - 1e-12);
+        for k in 0..200 {
+            let (a, b) = (at(f64::from(k) / 200.), at(f64::from(k + 1) / 200.));
+            assert!((norm(a) - 1.).abs() < 1e-12 && dot(a, heading).abs() < 1e-12);
+            assert!(dot(a, b) > step, "leaf ({across}, {up}): a step at {k}/200");
+        }
+    }
+    // Round the phyllotaxis at every share of shed leaves, through the
+    // leaf straight across on either side and straight up and down.
+    for leafy in [0.02, 0.25, 0.5, 0.75, 1.] {
+        let at = |phi: f64| fork_side(frame, (phi.cos(), 0.75 * phi.sin()), leafy);
+        let n = 36_000;
+        for k in 0..n {
+            let turn = std::f64::consts::TAU / f64::from(n);
+            let (a, b) = (at(f64::from(k) * turn), at(f64::from(k + 1) * turn));
+            assert!(dot(a, b) > step, "leafy {leafy}: a step at {k}/{n}");
         }
     }
 }

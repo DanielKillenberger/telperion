@@ -504,12 +504,10 @@ fn fork_chance(b: &Bearing, sh: &Shoot, ds: f64, sf: f64) -> f64 {
 }
 
 /// The way a fork leaves the joint that ends internode `st` of `sh`,
-/// whose heading is `d`, across the shoot. Under kept needles it leaves
-/// level, to the side `keyed`. Where the leaves fall each year it leaves
-/// from the node's own leaf: round the shoot by the phyllotaxis, to
-/// alternate sides as the spray is flat. Between the two it stands
-/// round the shoot between them, by the shorter way.
-fn fork_way(b: &Bearing, sh: &Shoot, st: usize, d: V3, keyed: f64) -> V3 {
+/// whose heading is `d`, across the shoot: from the node's own leaf,
+/// round the shoot by the phyllotaxis, to alternate sides as the spray
+/// is flat.
+fn fork_way(b: &Bearing, sh: &Shoot, st: usize, d: V3) -> V3 {
     let side_ax = unit_or(cross(d, [0.0, 0.0, 1.0]), any_perp(d));
     let up_ax = unit_or(cross(side_ax, d), any_perp(d));
     let phi = sh.motion.phi0 + (st as f64) * b.traits.phyllotaxis_rad;
@@ -519,24 +517,22 @@ fn fork_way(b: &Bearing, sh: &Shoot, st: usize, d: V3, keyed: f64) -> V3 {
         phi.cos_fixed() * (1.0 - flat) + alt * flat,
         phi.sin_fixed() * (1.0 - flat),
     );
-    fork_side((side_ax, up_ax, d), (across, up), keyed, b.leafy)
+    fork_side((side_ax, up_ax), (across, up), b.leafy)
 }
 
-/// The side a fork leaves on round a shoot heading `d`, in its frame of
-/// `side_ax` and `up_ax`: the keyed side at no `leafy`, the leaf's own
-/// place (`across` and `up` in that frame) at all of it, and between
-/// the two turned round the shoot by the shorter way. A leaf opposite
-/// the keyed side is reached always the same way round, so no degree of
-/// `leafy` is a step.
-pub(super) fn fork_side(
-    (side_ax, up_ax, d): (V3, V3, V3),
-    (across, up): (f64, f64),
-    keyed: f64,
-    leafy: f64,
-) -> V3 {
-    let leaf = unit_or(add(scale(side_ax, across), scale(up_ax, up)), side_ax);
-    let round = (keyed * up + 0.0).atan2_fixed(keyed * across);
-    unit_or(rodrigues(leaf, d, (1.0 - leafy) * round), side_ax)
+/// The side a fork leaves on round its shoot, in the shoot's frame of
+/// `side_ax` and `up_ax`: its node's own leaf (`across` and `up` in that
+/// frame) where the leaves fall each year, and that leaf pressed into
+/// the frond's plane by the share of needles, so under kept needles a
+/// fork leaves level, on the side its leaf stands. One rule with no
+/// second direction to turn towards, so no degree of `leafy` and no
+/// place in the phyllotaxis is a step while any leaf is shed; under
+/// needles alone a side is one of two.
+pub(super) fn fork_side((side_ax, up_ax): (V3, V3), (across, up): (f64, f64), leafy: f64) -> V3 {
+    unit_or(
+        add(scale(side_ax, across), scale(up_ax, leafy * up)),
+        side_ax,
+    )
 }
 
 /// Lay `sh` into `chain`: its base, its collar where it comes out of
@@ -639,7 +635,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         let (mut forks, mut out) = (0u8, [0.0; 3]);
         recoil = 0.0;
         if !tip && unit_f64(key) < fork_chance(b, sh, ds, sf) {
-            out = fork_way(b, sh, st, d, if (key & 1) == 0 { -1.0 } else { 1.0 });
+            out = fork_way(b, sh, st, d);
             if unit_f64(key_mix(key, 9, 10, 11)) <= b.pair {
                 forks = 2;
                 fork_taper *= 0.87;

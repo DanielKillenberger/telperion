@@ -83,23 +83,29 @@ fn ease_within(from: V3, to: V3, most: f64) -> V3 {
 
 /// The lowest a shoot grows over the ground, in metres.
 const CLEARANCE: f64 = 0.22;
-/// The radius a falling shoot levels off at over the ground, in metres: a
-/// fifth wider than the tightest wood bends, so the turn is always there.
-const LEVEL_RADIUS: f64 = 1.2 / TURN_RATE;
+/// The radius a falling shoot of internodes `ds` long levels off at over
+/// the ground, in metres: a fifth wider than the tightest its wood bends,
+/// by its rate and by what one joint turns over that internode, so the
+/// turn is always there.
+#[inline]
+fn level_radius(ds: f64) -> f64 {
+    (1.2 / TURN_RATE).max(1.2 * ds / NODE_TURN)
+}
 
 /// The heading an internode of length `ds` takes from `origin` when it
 /// wants `to` after `from`: `to` itself, unless that falls steeper than
 /// the shoot can still level off from over `CLEARANCE`. Then it is lifted
 /// to the steepest slope that can, and swung towards `from` until the
-/// turn is within `TURN_RATE`. The slope allowed grows smoothly to plumb
-/// a radius and an internode over the clearance, where this is dormant.
+/// turn is within `TURN_RATE` and one joint's. The slope allowed grows
+/// smoothly to plumb a radius and an internode over the clearance, where
+/// this is dormant.
 ///
 /// Only a shoot born under the clearance is ever under it. It rises to
 /// the clearance within the internode, plumb where that is too short:
 /// its launch heading is no wood, so no turn is spared for it.
 pub(super) fn level_off(origin: V3, from: V3, to: V3, ds: f64) -> V3 {
-    let height = origin[2] - CLEARANCE;
-    if height >= LEVEL_RADIUS + ds {
+    let (height, radius) = (origin[2] - CLEARANCE, level_radius(ds));
+    if height >= radius + ds {
         return to;
     }
     let floor_z = if height < 0.0 {
@@ -107,9 +113,9 @@ pub(super) fn level_off(origin: V3, from: V3, to: V3, ds: f64) -> V3 {
     } else {
         // The slope whose level-off arc, begun at this internode's end,
         // just touches the clearance: level on it, plumb where dormant.
-        let reach = LEVEL_RADIUS.hypot_fixed(ds);
-        let x = (height - LEVEL_RADIUS) / reach;
-        -(LEVEL_RADIUS * (1.0 - x * x).sqrt() + ds * x) / reach
+        let reach = radius.hypot_fixed(ds);
+        let x = (height - radius) / reach;
+        -(radius * (1.0 - x * x).sqrt() + ds * x) / reach
     };
     if to[2] >= floor_z {
         return to;
@@ -125,7 +131,7 @@ pub(super) fn level_off(origin: V3, from: V3, to: V3, ds: f64) -> V3 {
     // more than wood does: the cosine of the most they may differ by.
     let from_xy = from[0].hypot_fixed(from[1]) * flat;
     let near = if from_xy > 1e-9 {
-        ((TURN_RATE * ds).cos_fixed() - floor_z * from[2]) / from_xy
+        ((TURN_RATE * ds).min(NODE_TURN).cos_fixed() - floor_z * from[2]) / from_xy
     } else {
         -1.0
     };
@@ -447,7 +453,7 @@ mod tests {
                 let want = unit_or([swing.cos(), swing.sin(), -3.0], d);
                 let eased = ease_turn(d, want, ds);
                 let next = level_off(p, d, eased, ds);
-                if p[2] - CLEARANCE >= LEVEL_RADIUS + ds {
+                if p[2] - CLEARANCE >= level_radius(ds) + ds {
                     assert_eq!(next, eased, "dormant {:.2} m up", p[2]);
                 }
                 assert!((norm(next) - 1.0).abs() < 1e-12);
@@ -532,20 +538,24 @@ mod tests {
     }
 
     /// Laid as the grower lays it, each joint eased to its cap and then
-    /// levelled off, a falling shoot at any internode turns no more at a
-    /// joint than the cap or the wood's rate over the internode, and ends
-    /// no internode under the clearance (review round 4, S7).
+    /// levelled off, a shoot falling plumb or swinging round as it falls
+    /// turns no more at any joint than the cap, over the ground as
+    /// anywhere and at any internode, and ends no internode under the
+    /// clearance (review rounds 4 and 5, S7).
     #[test]
     fn a_falling_shoot_laid_joint_by_joint_neither_folds_nor_sinks() {
-        for ds in [0.045, 0.09, 0.17, 0.4] {
+        for (ds, fall) in [0.045, 0.09, 0.17, 0.335, 0.4]
+            .into_iter()
+            .flat_map(|ds| [(ds, -3.0), (ds, -1e9)])
+        {
             let (mut p, mut d) = ([0.0, 0.0, 3.0], unit_or([1.0, 0.0, -0.2], [1.0, 0.0, 0.0]));
             let mut lowest = f64::INFINITY;
             for k in 0..200 {
                 let swing = 0.9 * f64::from(k);
-                let want = unit_or([swing.cos(), swing.sin(), -3.0], d);
+                let want = unit_or([swing.cos(), swing.sin(), fall], d);
                 let next = level_off(p, d, ease_node(d, want), ds);
                 assert!(
-                    turn(d, next) <= NODE_TURN.max(TURN_RATE * ds) + 1e-9,
+                    turn(d, next) <= NODE_TURN + 1e-9,
                     "an internode of {ds} m turns {:.1} deg at {:.3} m up",
                     turn(d, next).to_degrees(),
                     p[2]
@@ -565,7 +575,7 @@ mod tests {
     fn levelling_off_wakes_without_a_step() {
         let (ds, down) = (0.2, [0.0, 0.0, -1.0]);
         let from = unit_or([0.3, 0.0, -1.0], down);
-        let woken = [0.0, 0.0, CLEARANCE + LEVEL_RADIUS + ds - 1e-6];
+        let woken = [0.0, 0.0, CLEARANCE + level_radius(ds) + ds - 1e-6];
         assert!(turn(level_off(woken, from, down, ds), down) < 2e-3);
     }
 }
