@@ -35,7 +35,7 @@ The same wood polyline carries every spread on the stills below: 2,704 curve poi
 
 ## Stills (RTX 3080, 1024×1024, 4 samples a pixel)
 
-**Build `24ff05977653ed7f3b639aff90e888f678cd9075`**, the merge of master `3df1a9bd9` (scale-conifer-sprays, #244) into this branch and the last commit that changes production code. `target/ci/examples/headless` was built from it with a clean tree at 15:10:32 CET on 15 Dec 2026, and all 25 stills, the 4 strips and the 7 sheets below were rendered from that binary between 15:10:38 and 15:12:12 CET the same day, after the earlier renders were moved aside. Every commit after it touches `.flow/` only. All 25 stills are byte-identical to the render of `6457bded0` (this spec's last own code commit, reviewed SHIP at 14:55:11 CET; built 14:54:51, rendered 14:55:37 to 14:57:11 CET): the merge changes no pixel of them. Against the round-2 render (`b3fab4407`) the fan palm's 13 stills are byte-identical and the chestnut's 12 changed; each of those was viewed.
+**Build `ea776213291eb9bbc0581dcc332f6c7720bd483e`**, the last commit that changes production code: review round 11's two fixes on the merge of master `3df1a9bd9` (scale-conifer-sprays, #244), reviewed SHIP at round 12 at 15:48:47 CET on 15 Dec 2026. `target/ci/examples/headless` was built from it with a clean tree at 15:49:32 CET, and all 25 stills, the 4 strips and the 7 sheets below were rendered from that binary between 15:49:37 and 15:51:12 CET the same day (the stills' own times 15:49:38 to 15:50:52), after the earlier renders were moved aside. Every commit after it touches `.flow/` only. All 25 stills are byte-identical to the renders of the merge `24ff05977` (built 15:10:32, rendered 15:10:38 to 15:12:12 CET) and of `6457bded0` (built 14:54:51, rendered 14:55:37 to 14:57:11 CET), the 4 strips differ from them in no pixel (`magick compare -metric AE`: 0) and the 7 sheets are the same bytes: neither the merge nor round 11's fixes, which move a blade and size a reserve only under `scaleAppress`, change a pixel. Against the round-2 render (`b3fab4407`) the fan palm's 13 stills are byte-identical and the chestnut's 12 changed; each of those was viewed.
 
 `stills/all.sh <out-dir>` regenerates everything from the checkout it sits in: `stills/gen.py` writes one overlay per step from the two templates into `<out-dir>`, `stills/render.sh` runs `headless --preset <id> --seed <n> --family <overlay>.json --size 1024x1024` under `flock /tmp/telperion-gpu.lock`, and `stills/components.py` counts the leaf stills' foreground components. The templates are the in-memory specimens; no preset file was edited. Full-size PNGs are in `/tmp/telperion-gallery/palmate-compound-and-fan-fronds/` on the build machine (the vetoed round-1 stills are kept apart in `round1-stale/`, round 2's in `round2-stale/`).
 
@@ -62,7 +62,7 @@ What the visual QA round's veto named, and what answers it:
 
 No leaflet floats: `python3 -I stills/components.py` on the five isolated leaf stills, 8-connected, foreground more than 30 of 765 from the background colour.
 
-| Still | Components at `17bccd85d` | Components at `6457bded0` and `24ff05977` | Foreground pixels |
+| Still | Components at `17bccd85d` | Components at `6457bded0`, `24ff05977` and `ea7762132` | Foreground pixels |
 |---|---|---|---|
 | `chestnut-000-leaf.png` | 8 | 1 | 151,864 |
 | `chestnut-025-leaf.png` | 10 | 1 | 154,627 |
@@ -88,6 +88,8 @@ What the stills show that is not finished: the fan palm's petioles taper to a po
 | `cargo fmt --all --check` | clean |
 
 Rerun on the merged `24ff05977`: `palmate_frond_tests` 21 of 21 (one new, holding this spec's rows with #244's) and `foliage::compound`'s unit test, the core lib subset (spray, plan, foliage, catalogue, palmate, geometry_benchmark, stage, compound, scale, rachis, rosette, frond, sweep, capability) 224 of 224, `catalogue_identity` 8, `parameter_reference` 2, `preset_values` 5, both guards, the core without geometry 175, `npm run build` and the artifact budgets, `npm run typecheck`, Vitest 557 of 557, `cargo fmt --all --check`. The full gate was not rerun on this head: it stops on master's five GPU failures below.
+
+Rerun on `ea7762132` (review round 11's fixes): the palmate and spray tests 26 of 26, two of them red on `24ff05977` first (`a_scale_sprays_sheaths_are_inside_its_reserve`: 6,136 vertices spare of 6,176 at `scaleAppress` 0.5, the store grown past its reserve; the blade-on-stalk check in `a_compound_leaf_builds_under_scale_appression_and_a_flattened_spray`: leaflet 0 1.8 mm off its stalk at 0.5), the core lib subset (foliage, spray, palmate, compound, element, leaf) 167 of 167, `catalogue_identity` 8 with the digests unchanged, both guards, the core without geometry 175, `npm run build` and the artifact budgets, `cargo fmt --all --check`. The leaf stills' components after the render: 1, 1, 1, 1, 1.
 
 ## Gate
 
