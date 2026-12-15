@@ -257,6 +257,7 @@ pub(super) fn fronds(
         let canopy = CanopyParams {
             size: p.size * length * share,
             rachis_length: p.rachis_length * length * share,
+            spray_flatten: 0.0,
             ..p
         };
         let (canopy, split) = crown.segments(canopy, &p, serial as f64, blade);
@@ -346,10 +347,6 @@ pub(super) fn clothe(
         let mut rng = stream(seed, stem, &frond);
         let (at, heading, radial) = (frond.at, frond.heading, frond.radial);
         reserve(out, count, apex)?;
-        let table = CanopyParams {
-            spray_flatten: 0.0,
-            ..table
-        };
         fan(
             at,
             heading,

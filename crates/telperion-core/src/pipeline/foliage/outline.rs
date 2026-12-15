@@ -25,15 +25,19 @@ const LOBE_BROADNESS: i32 = 6;
 /// Widen the cupped strip continuously to carry the analytically cut
 /// outline. Keep the original point fans and all rolled needle sections.
 pub(super) fn carrier(p: &ElementParams) -> f64 {
-    let teeth = p.serration_depth * p.serration_count.min(1.);
-    let lobes = if p.lobe_count > 0 { p.lobe_depth } else { 0. };
-    let base =
-        (10. * teeth.max(lobes).max(p.palmate)).min(1.) * (1. - 2. * p.section_roundness).max(0.);
-    if p.scale_appress == 0.0 {
-        base
+    let keep = if p.scale_appress == 0.0 {
+        1.
     } else {
-        base * (1. - p.scale_appress)
-    }
+        1. - p.scale_appress
+    };
+    let teeth = (p.serration_depth * keep) * p.serration_count.min(1.);
+    let lobes = if p.lobe_count > 0 {
+        p.lobe_depth * keep
+    } else {
+        0.
+    };
+    let fan = p.palmate * keep;
+    (10. * teeth.max(lobes).max(fan)).min(1.) * (1. - 2. * p.section_roundness).max(0.)
 }
 
 /// Effective peak width in metres: authored `p.width` at `scale_appress == 0`,

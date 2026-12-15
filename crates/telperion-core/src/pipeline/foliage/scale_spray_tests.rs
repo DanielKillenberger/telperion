@@ -643,7 +643,8 @@ fn pinna_partition_roots_every_pinna_at_rachis_with_scale_relative_overlap() {
             .unwrap();
         assert_eq!(composite.validate(), Ok(()));
 
-        // Reconstruct each copy's root vertex (vertex 0 of each `base` instance).
+        let base_anatomy = base.anatomy.as_ref().unwrap();
+        let tip_local = base_anatomy.vertices.end - 1;
         let stride = base.positions.len();
         let n_copies = 1 + (*composite.indices.iter().max().unwrap() as usize) / stride;
         assert!(
@@ -653,9 +654,10 @@ fn pinna_partition_roots_every_pinna_at_rachis_with_scale_relative_overlap() {
         let n_axial = n_copies.div_ceil(5);
         let n_lat = n_copies - n_axial;
         const PINNAE: usize = 14;
-        let mut prev_by_pinna: Vec<Option<Vec3>> = vec![None; PINNAE];
+        let mut prev_by_pinna: Vec<Option<(Vec3, Vec3)>> = vec![None; PINNAE];
         for i in 0..n_copies {
             let root = composite.positions[i * stride];
+            let tip = composite.positions[i * stride + tip_local];
             if i % 5 == 0 {
                 assert!(
                     root.x.abs() < 1e-6,
@@ -674,16 +676,18 @@ fn pinna_partition_roots_every_pinna_at_rachis_with_scale_relative_overlap() {
                         root.x
                     );
                 }
-                if let Some(prev) = prev_by_pinna[p_idx] {
-                    let step = root.distance(prev);
-                    // Consecutive scales along a pinna must sit closer than 0.65 * base_len
-                    // so every pair overlaps continuously (including Z offset scaled by base_len).
+                if let Some((prev_root, prev_tip)) = prev_by_pinna[p_idx] {
+                    let prev_vec = prev_tip - prev_root;
+                    let prev_len = prev_vec.length();
+                    let advance = (root - prev_root).dot(prev_vec / prev_len);
+                    let overlap = 1.0 - advance / prev_len;
                     assert!(
-                        step < len * 0.65,
-                        "len={len} pinna {p_idx}: consecutive scale gap {step:.6} >= 0.65 * {len}"
+                        overlap >= 0.50,
+                        "len={len} pinna {p_idx} scale {i}: axial overlap {:.3} < 0.50 (advance={advance:.6}, prev_len={prev_len:.6})",
+                        overlap
                     );
                 }
-                prev_by_pinna[p_idx] = Some(root);
+                prev_by_pinna[p_idx] = Some((root, tip));
             }
         }
     }
@@ -698,6 +702,11 @@ fn shaped_blade_margin_cuts_fade_continuously_with_scale_appress() {
         ..maple
     })
     .unwrap();
+    let e_hi = build_element(ElementParams {
+        scale_appress: 0.9,
+        ..maple
+    })
+    .unwrap();
     let e1 = build_element(ElementParams {
         scale_appress: 1.0,
         ..maple
@@ -705,6 +714,7 @@ fn shaped_blade_margin_cuts_fade_continuously_with_scale_appress() {
     .unwrap();
     let o0 = e0.anatomy.as_ref().unwrap().outline;
     let o_mid = e_mid.anatomy.as_ref().unwrap().outline;
+    let o_hi = e_hi.anatomy.as_ref().unwrap().outline;
     let o1 = e1.anatomy.as_ref().unwrap().outline;
     // Palmate (index 5) and serration_depth (index 6) fade smoothly to 0 at scale_appress = 1.
     assert!(o0[5] > 0.9 && o0[6] > 0.3);
@@ -713,9 +723,27 @@ fn shaped_blade_margin_cuts_fade_continuously_with_scale_appress() {
     assert_eq!(o1[4], 0.0, "lobe_depth must vanish at scale_appress=1");
     assert_eq!(o1[5], 0.0, "palmate must vanish at scale_appress=1");
     assert_eq!(o1[6], 0.0, "serration_depth must vanish at scale_appress=1");
-    for e in [&e0, &e_mid, &e1] {
-        assert_eq!(e.validate(), Ok(()));
+    // Geometry carrier and Path B shader carrier (`min(1, 10 * max(fan, lobes, teeth))`)
+    // must agree identically at intermediate appression (e.g., 0.9 and 0.95).
+    for (s, elem, out) in [(0.5, &e_mid, o_mid), (0.9, &e_hi, o_hi), (1.0, &e1, o1)] {
+        let p = ElementParams {
+            scale_appress: s,
+            ..maple
+        };
+        let geom_carrier = super::outline::carrier(&p);
+        let n = f64::from(out[3]);
+        let lobes = f64::from(out[4]) * n.min(1.0);
+        let fan = f64::from(out[5]);
+        let teeth = f64::from(out[6]) * f64::from(out[7]).min(1.0);
+        let path_b_carrier = (10.0 * fan.max(lobes).max(teeth)).min(1.0)
+            * (1.0 - 2.0 * p.section_roundness).max(0.0);
+        assert!(
+            (geom_carrier - path_b_carrier).abs() < 1e-6,
+            "s={s}: geometry carrier ({geom_carrier}) != Path B carrier ({path_b_carrier})"
+        );
+        assert_eq!(elem.validate(), Ok(()));
     }
+    assert_eq!(e0.validate(), Ok(()));
 }
 
 #[test]
@@ -743,18 +771,34 @@ fn card_and_rosette_dormancy_hold_through_full_pipeline() {
         "card composite element must stay dormant across scale_appress"
     );
 
-    // 2. DatePalm apical rosette crown keeps spray_flatten dormant.
+    // 2. DatePalm apical rosette crown keeps spray_flatten dormant across BOTH
+    // drawn placement and field planning.
     let mut palm0 = Preset::DatePalm.parameters();
     palm0.age = 10.0;
     palm0.skeleton.seed = 42;
     palm0.canopy.spray_flatten = 0.0;
     let mut palm1 = palm0.clone();
     palm1.canopy.spray_flatten = 1.0;
-    let p0 = pipeline::build(&palm0, Request::drawn()).unwrap();
-    let p1 = pipeline::build(&palm1, Request::drawn()).unwrap();
+    let req = Request {
+        field: Some(pipeline::FieldRequest {
+            n: 16,
+            limb_order: None,
+        }),
+        ..Request::drawn()
+    };
+    let p0 = pipeline::build(&palm0, req).unwrap();
+    let p1 = pipeline::build(&palm1, req).unwrap();
     assert_eq!(
         p0.outputs.leaves.as_ref().unwrap().instances.leaves,
         p1.outputs.leaves.as_ref().unwrap().instances.leaves,
-        "rosette crown must keep spray_flatten dormant"
+        "rosette crown drawn leaves must keep spray_flatten dormant"
+    );
+    assert_eq!(
+        p0.outputs.plan, p1.outputs.plan,
+        "rosette crown leaf plan must keep spray_flatten dormant"
+    );
+    assert_eq!(
+        p0.outputs.field, p1.outputs.field,
+        "rosette crown field grid must keep spray_flatten dormant"
     );
 }

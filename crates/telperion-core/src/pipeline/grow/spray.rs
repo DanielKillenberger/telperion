@@ -270,10 +270,10 @@ fn build_conifer_frond(
                 let p_side = if (pinna_idx % 2) == 0 { 1.0 } else { -1.0 };
                 let y_attach = 0.004 + f_pinna * len * 0.86;
                 let desired_len = len * 0.46 * (1.0 - 0.76 * f_pinna * f_pinna);
-                // Bound pinna reach by `(span - 1)` intervals * `0.42 * base_len`
-                // (< 0.50 * min_jitter 0.85) so every consecutive scale pair
-                // overlaps by >= 50% at any element size.
-                let overlap_reach = (span.saturating_sub(1) as f64) * base_len * 0.42;
+                // Bound pinna reach by `(span - 1)` intervals * `0.34 * base_len`
+                // (< 0.50 * min_distal_taper 0.82 * min_jitter 0.85 = 0.3485) so
+                // every consecutive scale pair overlaps by >= 50% at any element size.
+                let overlap_reach = (span.saturating_sub(1) as f64) * base_len * 0.34;
                 let pinna_len = if desired_len < overlap_reach {
                     desired_len
                 } else {
