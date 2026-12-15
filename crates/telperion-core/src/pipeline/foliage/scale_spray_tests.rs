@@ -1144,3 +1144,132 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
         }
     }
 }
+
+#[test]
+fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
+    use crate::pipeline::foliage::Reference;
+    use crate::pipeline::grow::foliage_pack::{
+        place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan,
+    };
+    use crate::tree::{Node, Tree};
+
+    let mut sp = Preset::NorwaySpruce.parameters();
+    sp.age = 12.0;
+    sp.skeleton.seed = 42;
+    let elem = pipeline::build(&sp, Request::drawn())
+        .unwrap()
+        .outputs
+        .element
+        .unwrap();
+    let axis_length = 0.14;
+
+    // Test both exact vertical (0 deg) and near-vertical (1 deg from vertical)
+    // composite conifer shoots with `section_roundness = 1.0`.
+    for (label, tip_pos) in [
+        ("exact_vertical", Vec3::new(0.0, 0.50, 0.0)),
+        (
+            "one_deg_from_vertical",
+            Vec3::new(
+                0.50 * (1.0_f64.to_radians()).sin(),
+                0.50 * (1.0_f64.to_radians()).cos(),
+                0.0,
+            ),
+        ),
+    ] {
+        let mut root = Node::root();
+        root.position = Vec3::ZERO;
+        let mut tip = Node::root();
+        tip.parent = Some(0);
+        tip.position = tip_pos;
+        let tree = Tree {
+            nodes: vec![root, tip],
+            ..Tree::default()
+        };
+        let crown = CarriedCrown {
+            traits: sp.traits.to_traits(),
+            bearers: vec![CarriedBearer {
+                seg_key: 12345,
+                node_idx: 1,
+                pa: 0.0,
+                eff_leaf: 0.05,
+                sd: [0.0, 0.0, 1.0],
+                spans: vec![CarriedSpan {
+                    node: 1,
+                    weight: 1.0,
+                }],
+            }],
+            total_leaf: 0.05,
+            scale: 1.0,
+            season_leaf_keep: 1.0,
+            season_leaf_scale: 1.0,
+        };
+        let rf = Reference::spanning(Vec3::new(-1.0, -1.0, -1.0), Vec3::new(1.0, 1.0, 1.0));
+        let inst0 = place_carried_sprays(
+            &tree,
+            &crown,
+            &elem,
+            axis_length,
+            0.0,
+            0.0,
+            rf,
+            4096,
+            1.0,
+            None,
+        )
+        .unwrap();
+        let inst_eps = place_carried_sprays(
+            &tree,
+            &crown,
+            &elem,
+            axis_length,
+            0.0,
+            1e-9,
+            rf,
+            4096,
+            1.0,
+            None,
+        )
+        .unwrap();
+        let inst1 = place_carried_sprays(
+            &tree,
+            &crown,
+            &elem,
+            axis_length,
+            0.0,
+            1.0,
+            rf,
+            4096,
+            1.0,
+            None,
+        )
+        .unwrap();
+        assert!(!inst0.is_empty() && !inst_eps.is_empty() && !inst1.is_empty());
+
+        let x_unit = |m: [f32; 16]| Vec3::new(m[0] as f64, m[1] as f64, m[2] as f64).normalized();
+        let y_unit = |m: [f32; 16]| Vec3::new(m[4] as f64, m[5] as f64, m[6] as f64).normalized();
+        let z_unit = |m: [f32; 16]| Vec3::new(m[8] as f64, m[9] as f64, m[10] as f64).normalized();
+
+        // 1. Exact zero-endpoint continuity (`sf = 0` vs `1e-9`): zero 90-deg jump.
+        let m0 = inst0.matrix(0);
+        let me = inst_eps.matrix(0);
+        let ang_eps = x_unit(m0).dot(x_unit(me)).clamp(-1.0, 1.0).acos();
+        assert!(
+            ang_eps < 0.01,
+            "S10 {label}: banking jumped {ang_eps:.4} rad at sf=1e-9"
+        );
+
+        // 2. Bounded banking at full `sf = 1.0`: rotation around `y_ax` must stay
+        // near `0.32 rad` (~18.3 deg) instead of blowing up to 87 deg near vertical.
+        let m1 = inst1.matrix(0);
+        let ang_full = x_unit(m0).dot(x_unit(m1)).clamp(-1.0, 1.0).acos();
+        assert!(
+            (ang_full - 0.32).abs() < 0.03,
+            "S10 {label}: full bank angle {ang_full:.4} rad outside bounded 0.32 +/- 0.03 rad"
+        );
+        // Basis stays right-handed orthonormal with `y_ax` preserved.
+        assert!(y_unit(m0).dot(y_unit(m1)) > 0.999);
+        assert!(x_unit(m1).dot(y_unit(m1)).abs() < 1e-2);
+        assert!(z_unit(m1).dot(y_unit(m1)).abs() < 1e-2);
+        assert!(x_unit(m1).dot(z_unit(m1)).abs() < 1e-2);
+    }
+}

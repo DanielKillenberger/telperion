@@ -758,24 +758,26 @@ pub fn place_carried_sprays(
             } else {
                 0.0
             };
-            let up_base = add(scale([0.0, 0.0, 1.0], 1.0 - roll), scale(rad_v, roll));
-            // Gentle alternating shingle bank (~18 deg) on flattened composite
-            // conifer sprays so horizontal upper-crown fronds present lush angled
-            // green surfaces instead of vanishing edge-on. Dormant at `spray_flatten == 0`.
-            let up = if axis_length > 0.0 && spray_flatten > 0.0 {
-                let bank_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
-                let bank = 0.34 * spray_flatten * round * bank_sgn;
-                unit_or(add(up_base, scale(flank, bank)), up_base)
-            } else {
-                up_base
-            };
+            let up = add(scale([0.0, 0.0, 1.0], 1.0 - roll), scale(rad_v, roll));
             let x_ref = unit_or(cross(dir, up), flank);
-            let x_ax = to_yup(x_ref);
-            let z_ax = Vec3::new(
-                x_ax.y * y_ax.z - x_ax.z * y_ax.y,
-                x_ax.z * y_ax.x - x_ax.x * y_ax.z,
-                x_ax.x * y_ax.y - x_ax.y * y_ax.x,
+            let x_base = to_yup(x_ref);
+            let z_base = Vec3::new(
+                x_base.y * y_ax.z - x_base.z * y_ax.y,
+                x_base.z * y_ax.x - x_base.x * y_ax.z,
+                x_base.x * y_ax.y - x_base.y * y_ax.x,
             );
+            // Bounded alternating shingle bank (`±0.32 rad ≈ ±18.3 deg`) around
+            // `y_ax` inside the resolved orthonormal frame `(x_base, y_ax, z_base)`,
+            // preserving exact continuity on vertical and near-vertical shoots and
+            // bit-exact dormancy at `spray_flatten == 0`.
+            let (x_ax, z_ax) = if axis_length > 0.0 && spray_flatten > 0.0 {
+                let bank_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
+                let theta = 0.32 * spray_flatten * round * bank_sgn;
+                let (sb, cb) = theta.sin_cos_fixed();
+                (x_base * cb + z_base * sb, z_base * cb - x_base * sb)
+            } else {
+                (x_base, z_base)
+            };
             let m = [
                 x_ax.x as f32 * sc,
                 x_ax.y as f32 * sc,
