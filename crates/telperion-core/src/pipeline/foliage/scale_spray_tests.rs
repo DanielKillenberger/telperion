@@ -867,3 +867,135 @@ fn card_and_rosette_dormancy_hold_through_full_pipeline() {
         "rosette crown field grid must keep spray_flatten dormant"
     );
 }
+
+#[test]
+fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
+    // S6: Slot ordering must remain invariant across `scale_appress = 0.815 -> 0.816`
+    // at `spray_flatten = 1.0` on NorwaySpruce (zero cross-fan index swaps).
+    let mut sp = Preset::NorwaySpruce.parameters();
+    sp.age = 12.0;
+    sp.skeleton.seed = 42;
+    sp.canopy.spray_flatten = 1.0;
+    let raw_stride = build_element(sp.element).unwrap().positions.len();
+    let mut sp_a = sp.clone();
+    sp_a.element.scale_appress = 0.815;
+    let mut sp_b = sp.clone();
+    sp_b.element.scale_appress = 0.816;
+    let ea = pipeline::build(&sp_a, Request::drawn())
+        .unwrap()
+        .outputs
+        .element
+        .unwrap();
+    let eb = pipeline::build(&sp_b, Request::drawn())
+        .unwrap()
+        .outputs
+        .element
+        .unwrap();
+    let base_zero = pipeline::build(&Preset::NorwaySpruce.parameters(), Request::drawn())
+        .unwrap()
+        .outputs
+        .element
+        .unwrap();
+    let n_scales = 1 + (*base_zero.indices.iter().max().unwrap() as usize) / raw_stride;
+    for i in 0..n_scales {
+        let ra = ea.positions[i * raw_stride];
+        let rb = eb.positions[i * raw_stride];
+        let move_m = ra.distance(rb);
+        assert!(
+            move_m < 0.002,
+            "S6: slot {i} jumped {move_m:.5} m across scale_appress 0.815 -> 0.816 ({ra:?} -> {rb:?})"
+        );
+    }
+
+    // S7: Short 1 mm element at intermediate flattening (`scaleAppress = 1, sprayFlatten = 0.5`)
+    // must keep scale roots and supporting shoot-core sheaths on the same vertical span.
+    let mut short_f = Preset::NorwaySpruce.parameters();
+    short_f.age = 10.0;
+    short_f.skeleton.seed = 1;
+    short_f.element.length = 0.001;
+    short_f.element.width = 0.0005;
+    short_f.element.connector_length = 0.0001;
+    short_f.element.scale_appress = 1.0;
+    short_f.canopy.spray_flatten = 0.5;
+    let short_elem = pipeline::build(&short_f, Request::drawn())
+        .unwrap()
+        .outputs
+        .element
+        .unwrap();
+    assert_eq!(short_elem.validate(), Ok(()));
+    let short_stride = build_element(short_f.element).unwrap().positions.len();
+    let fine_end = n_scales * short_stride;
+    let max_scale_y = (0..n_scales)
+        .map(|i| short_elem.positions[i * short_stride].y)
+        .fold(0.0_f64, f64::max);
+    // Sheath vertices immediately follow `fine_end` up to the highest index in `indices`.
+    let max_fine_idx = *short_elem.indices.iter().max().unwrap() as usize;
+    assert!(
+        max_fine_idx >= fine_end,
+        "S7: expected shoot-core sheath vertices after scale vertices"
+    );
+    let max_sheath_y = short_elem.positions[fine_end..=max_fine_idx]
+        .iter()
+        .map(|p| p.y)
+        .fold(0.0_f64, f64::max);
+    assert!(
+        (max_scale_y - max_sheath_y).abs() < 0.006,
+        "S7: 1 mm intermediate flattening detached scales (max_y={max_scale_y:.5}) from sheath (max_y={max_sheath_y:.5})"
+    );
+
+    // S8: Zero-endpoint directional convergence (`scaleAppress = 0.0` vs `1e-9`, `sprayFlatten = 0.0`).
+    let mut z0 = Preset::NorwaySpruce.parameters();
+    z0.age = 10.0;
+    z0.skeleton.seed = 42;
+    let mut z_eps = z0.clone();
+    z_eps.element.scale_appress = 1e-9;
+    let ez0 = pipeline::build(&z0, Request::drawn())
+        .unwrap()
+        .outputs
+        .element
+        .unwrap();
+    let ez1 = pipeline::build(&z_eps, Request::drawn())
+        .unwrap()
+        .outputs
+        .element
+        .unwrap();
+    let max_eps_move = (0..n_scales * raw_stride)
+        .map(|i| ez0.positions[i].distance(ez1.positions[i]))
+        .fold(0.0_f64, f64::max);
+    assert!(
+        max_eps_move < 1e-6,
+        "S8: zero-endpoint discontinuity at scale_appress=1e-9: max vertex move {max_eps_move:.3e} m"
+    );
+
+    // S9: Continuous optical area across both rachis and lateral sheath activation boundaries.
+    for (sa_lo, sf_lo, sa_hi, sf_hi, label) in [
+        (0.008, 0.0, 0.012, 0.0, "rachis sheath activation"),
+        (1.0, 0.149, 1.0, 0.155, "lateral pinna sheath activation"),
+    ] {
+        let mut f_lo = z0.clone();
+        f_lo.element.scale_appress = sa_lo;
+        f_lo.canopy.spray_flatten = sf_lo;
+        let mut f_hi = z0.clone();
+        f_hi.element.scale_appress = sa_hi;
+        f_hi.canopy.spray_flatten = sf_hi;
+        let e_lo = pipeline::build(&f_lo, Request::drawn())
+            .unwrap()
+            .outputs
+            .element
+            .unwrap();
+        let e_hi = pipeline::build(&f_hi, Request::drawn())
+            .unwrap()
+            .outputs
+            .element
+            .unwrap();
+        assert_eq!(e_lo.validate(), Ok(()));
+        assert_eq!(e_hi.validate(), Ok(()));
+        let a_lo = element_optical_area(&e_lo);
+        let a_hi = element_optical_area(&e_hi);
+        let rel = (a_hi - a_lo).abs() / a_lo;
+        assert!(
+            rel < 0.015,
+            "S9 ({label}): optical area jumped {a_lo:.8} -> {a_hi:.8} (rel={rel:.3e})"
+        );
+    }
+}

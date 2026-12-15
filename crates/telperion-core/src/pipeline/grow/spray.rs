@@ -273,7 +273,11 @@ fn build_fan_segments(
             counts[0] = 1;
         }
     }
-    let build_at = |mix: f64| -> [FanSegment; 11] {
+    // Use invariant desired segment lengths (`shoot_len * def.len_frac`) when
+    // constructing `full_segs` for slot sorting so slot indices depend ONLY on
+    // `(n_needles, shoot_len)` and never swap as `base_len` changes with
+    // `scale_appress`. Realized `segs` still bound each segment by `base_len`.
+    let build_at = |mix: f64, bound_overlap: bool| -> [FanSegment; 11] {
         let mut segs = [FanSegment {
             start: Vec3::new(0.0, 0.002, 0.0),
             theta0: 0.0,
@@ -284,14 +288,18 @@ fn build_fan_segments(
         for (idx, &def) in defs.iter().enumerate() {
             let span = counts[idx];
             let desired = shoot_len * def.len_frac;
-            // Bound segment length by `(span - 1) * 0.34 * base_len` (< 0.50 *
-            // min_distal_taper 0.82 * min_jitter 0.85 = 0.3485) so every consecutive
-            // scale pair overlaps by >= 50% at any element size.
-            let overlap_reach = (span.saturating_sub(1) as f64) * base_len * 0.34;
-            let seg_len = if desired < overlap_reach {
-                desired
+            let seg_len = if bound_overlap {
+                // Bound segment length by `(span - 1) * 0.34 * base_len` (< 0.50 *
+                // min_distal_taper 0.82 * min_jitter 0.85 = 0.3485) so every consecutive
+                // scale pair overlaps by >= 50% at any element size.
+                let overlap_reach = (span.saturating_sub(1) as f64) * base_len * 0.34;
+                if desired < overlap_reach {
+                    desired
+                } else {
+                    overlap_reach
+                }
             } else {
-                overlap_reach
+                desired
             };
             let angle = def.angle_rad * mix;
             let curve = def.curve_rad * mix;
@@ -314,8 +322,8 @@ fn build_fan_segments(
         }
         segs
     };
-    let full_segs = build_at(1.0);
-    let segs = build_at(pinna_mix);
+    let full_segs = build_at(1.0, false);
+    let segs = build_at(pinna_mix, true);
     // Build stable slot mapping sorted by full-fan Y (pinning index 0 to rachis
     // base `(seg=0, loc=0)`) so scale indices never swap as `pinna_mix` walks.
     let mut slots = Vec::with_capacity(n_needles);
@@ -348,14 +356,16 @@ fn build_fan_segments(
 }
 
 /// Append a continuous tapered 4-sided green shoot-core sheath along one
-/// braided branchlet segment so scales visibly clasp a solid axis with zero
-/// daylight gaps from frontal, oblique, or edge-on views. Stops at `u = 0.88`
-/// so apical scales crown each branchlet tip naturally without a bare spike.
+/// braided branchlet segment using the exact same `y_stretch` deformation as
+/// the scale roots, with length and radius ramping smoothly from zero at
+/// activation so optical area has zero step jump across thresholds.
 #[allow(clippy::too_many_arguments)]
 fn append_shoot_sheath(
     seg: &FanSegment,
     shoot_len: f64,
+    sa: f64,
     pinna_mix: f64,
+    y_stretch: f64,
     is_rachis: bool,
     base_r: f64,
     steps: usize,
@@ -365,22 +375,35 @@ fn append_shoot_sheath(
     coords: &mut Vec<f32>,
     has_coords: bool,
 ) {
-    let r_eff = if is_rachis {
-        base_r
+    let gain = if is_rachis {
+        let g = sa / 0.08;
+        if g > 1.0 {
+            1.0
+        } else {
+            g
+        }
     } else if pinna_mix > 0.15 {
-        let t = (pinna_mix - 0.15) / 0.40;
-        let gain = if t > 1.0 { 1.0 } else { t };
-        base_r * gain
+        let g = (pinna_mix - 0.15) / 0.30;
+        if g > 1.0 {
+            1.0
+        } else {
+            g
+        }
     } else {
         0.0
     };
-    if r_eff >= 2e-5 && seg.seg_len >= 2e-4 && steps > 0 {
+    let r_eff = base_r * gain;
+    let u_max = 0.88 * gain;
+    let eff_len = seg.seg_len * y_stretch * u_max;
+    if r_eff >= 1e-6 && eff_len >= 1e-5 && steps > 0 {
         let ring_base = positions.len() as u32;
         let z_ref = Vec3::new(0.0, 0.0, 1.0);
         for s in 0..=steps {
             let frac = (s as f64) / (steps as f64);
-            let u = frac * 0.88;
-            let (pt, tan) = seg.eval(u, shoot_len, pinna_mix);
+            let u = frac * u_max;
+            let (pt_raw, tan_raw) = seg.eval(u, shoot_len, pinna_mix);
+            let pt = Vec3::new(pt_raw.x, pt_raw.y * y_stretch, pt_raw.z);
+            let tan = Vec3::new(tan_raw.x, tan_raw.y * y_stretch, tan_raw.z).normalized();
             let rx_raw = tan.cross(z_ref);
             let rx = if rx_raw.length_squared() > 1e-12 {
                 rx_raw.normalized()
@@ -516,6 +539,17 @@ fn build_conifer_frond(
     }
     let (fan_segs, fan_slots) = build_fan_segments(n_needles, len, base_len, pinna_mix);
     let core_r = base_hw * 0.46 * sa;
+    // Shared vertical stretch factor uniting scale roots and shoot-core sheaths
+    // at every intermediate `pinna_mix` (1.0 at full fan `pinna_mix = 1.0`,
+    // matching `len` at `pinna_mix = 0.0` even for short 1 mm elements).
+    let fan_y_end = fan_segs[0].start.y + fan_segs[0].seg_len;
+    let y_stretch_0 = if fan_y_end > 1e-6 {
+        len / fan_y_end
+    } else {
+        1.0
+    };
+    let y_relax = 1.0 - (1.0 - pinna_mix) * (1.0 - pinna_mix);
+    let y_stretch = y_stretch_0 + (1.0 - y_stretch_0) * y_relax;
 
     for i in 0..n_needles {
         let k = key_mix(0x5350_5255, i as u64, n_needles as u64, 0x4E44);
@@ -567,7 +601,7 @@ fn build_conifer_frond(
                 Vec3::new(
                     rx * lateral * (1.0 - 0.78 * sa),
                     forward + 1.45 * sa,
-                    rz * lateral * (1.0 - 0.78 * sa) + 0.04 * (1.0 - sa),
+                    rz * lateral * (1.0 - 0.78 * sa) + 0.05 * (1.0 - sa),
                 )
             };
             // Planar 2-ranked comb direction (Coast Redwood / Yew / Hemlock)
@@ -621,19 +655,23 @@ fn build_conifer_frond(
                     ),
                 )
             };
-            // Since `fan_segs` already folds branch angles smoothly by
-            // `pinna_mix` and `fan_slots` pairs each needle with its matching
-            // vertical height, lock X/Z directly to `orig_pinna` (scaled by
-            // `pinna_mix` so `pinna_mix = 0` stays on X=0) and ease Y smoothly
-            // onto `orig_pinna.y` so scales sit dead-center on their sheaths at
-            // every intermediate `(scaleAppress, sprayFlatten)`.
-            let y_lock = 1.0 - (1.0 - pinna_mix) * (1.0 - pinna_mix);
+            // Both scale roots and shoot-core sheaths share the exact same
+            // `y_stretch` curve; ease the tiny residual offset from `orig_0.y`
+            // over `pinna_mix` in `[0, 0.15]` (before lateral sheaths activate)
+            // so every scale sits directly on its supporting sheath at every
+            // intermediate `(scaleAppress, sprayFlatten)`, including 1 mm leaves.
+            let seg_pos_y = seg_pos.y * y_stretch;
+            let lock = if pinna_mix >= 0.15 {
+                1.0
+            } else {
+                pinna_mix / 0.15
+            };
             let orig = if pinna_mix == 0.0 {
                 orig_0
             } else {
                 Vec3::new(
                     orig_pinna.x,
-                    orig_0.y + (orig_pinna.y - orig_0.y) * y_lock,
+                    orig_0.y + (seg_pos_y - orig_0.y) * lock,
                     orig_pinna.z,
                 )
             };
@@ -713,7 +751,9 @@ fn build_conifer_frond(
             append_shoot_sheath(
                 seg,
                 len,
+                sa,
                 pinna_mix,
+                y_stretch,
                 is_rachis,
                 r_seg,
                 steps,
