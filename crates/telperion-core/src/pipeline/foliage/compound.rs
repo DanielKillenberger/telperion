@@ -7,7 +7,6 @@
 //! frond's. A leaf on wood draws no rachis (fn-309), so they leave the one
 //! point: the pinnate tuft at no spread, the palmate hand at a whole one.
 use super::{
-    canopy,
     leaflet::{leaf_frame, leaflets},
     organs, CanopyParams, Element, Level,
 };
@@ -23,8 +22,9 @@ pub(crate) fn hand(p: &CanopyParams, rosette_leaf_cap: f64) -> Option<usize> {
 
 /// `base` with its blade drawn once for each of the `count` leaflets `p`
 /// groups (`hand`), about the end of its connector; `base` itself for one.
-/// The rows are held to their rails before the count is read, and a leaf
-/// the machine cannot hold is refused by name. The element's
+/// The stage holds the rows to their rails before the count is read
+/// (`stage::leaf_element`), and a leaf the machine cannot hold is refused
+/// by name. The element's
 /// own frame is the leaf's: its petiole along +Y and its face to +Z, which
 /// is where a leaflet's face is turned (`leaf_frame`) in place of the sky.
 ///
@@ -36,7 +36,6 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
     if count < 2 {
         return Ok(base);
     }
-    canopy::rows(*p, None)?;
     let whole = base.positions.len();
     let (blade, hastula) = match &base.anatomy {
         // The connector's far cap centre (`element::connector`).
@@ -51,7 +50,11 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
         reserve(&mut texture, 2 * (whole + (count - 1) * blade), STORE)?;
     }
     for (i, leaflet) in leaflets(hastula, Vec3::Y, (*p, None), count, None).enumerate() {
-        let (face, side) = leaf_frame(leaflet.axis, Vec3::Z, leaflet.run, Vec3::X);
+        // The leaf's own face in place of the sky, turned toward the fan's
+        // surface as a frond's leaflet's is.
+        let spread = p.leaflet_fan_spread;
+        let toward = Vec3::Z * (1. - spread) + leaflet.surface * spread;
+        let (face, side) = leaf_frame(leaflet.axis, toward, leaflet.run, Vec3::X);
         let share = leaflet.share.unwrap_or(1.0);
         let stood = |v: Vec3| {
             hastula + (side * v.x + leaflet.axis * (v.y - hastula.y) + face * v.z) * share

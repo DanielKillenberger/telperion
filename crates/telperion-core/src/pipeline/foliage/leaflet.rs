@@ -29,6 +29,9 @@ pub(crate) struct Leaflet {
     pub(super) run: Vec3,
     /// What its face is turned toward (`leaf_frame`).
     pub(crate) sky: Vec3,
+    /// The frond's surface where the leaflet leaves it, which a fan opens
+    /// about and its faces turn toward.
+    pub(crate) surface: Vec3,
     /// The share of its size a basal leaflet borne as a spine is drawn at.
     pub(crate) share: Option<f64>,
 }
@@ -294,6 +297,7 @@ pub(crate) fn leaflets(
                 .rotate(surface, hand * (place(leaf, count, &p) * spread)),
             run,
             sky: Vec3::Y * (1. - spread) + surface * spread,
+            surface,
             share: match (borne, split) {
                 (_, None) => borne.map(|(share, _)| share),
                 (b, Some(_)) => Some(b.map_or(1.0, |(share, _)| share) * length),

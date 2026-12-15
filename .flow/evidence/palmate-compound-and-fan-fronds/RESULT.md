@@ -22,7 +22,9 @@ One requirement was read differently from the brief, on purpose: the hastula is 
 | Compound element | `a_shoots_leaf_is_a_palmate_hand_of_its_own_blade` | 7 blades sharing 180° (25.7° apart), one petiole, blade area 7×; the same hand on a 0.1 mm petiole and on a leaf with none |
 | A whole turn is filled once | `at_a_whole_spread_the_leaflets_fan_from_the_hastula` | 7 and 2 leaflets over 360°: no two on one line, the pair opposite |
 | A frond on the ground fans on it | `a_resting_frond_fans_on_the_ground` | met straight down and on a slant: 7 segments level, faces up, sharing 180° |
-| Off its rails, refused by name | `a_shoots_leaf_off_its_rails_is_refused_by_name` | leaves-only build: `leafletCount` 257 and 1e12, spread 1.5, arc 400 each answer their row's name |
+| Off its rails, refused by name | `a_shoots_leaf_off_its_rails_is_refused_by_name` | leaves-only build: `leafletCount` 257, 1e12 and 0.5, spread 1.5, arc 400 each answer their row's name, with leaflets grouped and with none |
+| Past the machine, refused by name | `a_leaf_the_machine_cannot_hold_is_refused_with_its_bytes` | `Error::Memory`, store `compound leaf`, with its bytes |
+| An arched hand is one surface | `an_arched_hands_blades_face_its_surface` | 3 leaflets over 270° at arch 0.5: every blade within 10° of the fan's surface |
 | Plan and element group alike | `the_plan_groups_what_the_element_groups` | beech with `rosetteLeafCap` 0.01: plan and element equal at 7 leaflets and at 1 |
 
 The same wood polyline carries every spread on the stills below: 2,336 curve points at spread 0 and at 1.0 (28 stations either way), 2,980 at 0.5 and 3,532 at 0.95, where the bare petiole keeps its pinnate stations below the gathered ones.
@@ -46,9 +48,9 @@ What the stills show that is not finished: the fan palm's petioles taper to a po
 
 | Check | Result |
 |---|---|
-| `palmate_frond_tests` (15) and the neighbouring core lib suites (catalogue, pins, rachis, rosette, establish, organs, field_fronds, skirt, frond, sweep, spray, foliage, capability, stage) | pass |
+| `palmate_frond_tests` (17) and the neighbouring core lib suites (catalogue, pins, rachis, rosette, establish, organs, field_fronds, skirt, frond, sweep, spray, foliage, capability, stage) | pass |
 | `catalogue_identity` (8), `parameter_reference` (2), `preset_values` (5), `capability` (10) | pass |
-| `generation_limit_guard` | pass, after `docs/generation-limits-inventory.json` declared three sites: the two `count < 2` guards (a lone leaflet has no fan; fewer than two leaflets is the simple leaf) and `stage::leaf_element`'s rosette condition, restated as an early return |
+| `generation_limit_guard` | pass, after `docs/generation-limits-inventory.json` declared one site: `compound`'s `count < 2` (a leaf of one leaflet is the simple leaf) |
 | `telperion-render --lib compile_size` | pass |
 | `telperion-core --no-default-features --lib` | 169 passed |
 | `npm run build`, `node scripts/artifact-budgets.mjs` | pass |

@@ -684,9 +684,56 @@ fn a_shoots_leaf_off_its_rails_is_refused_by_name() {
         ((1e12, 1.0, 180.0), "leaflet count"),
         ((7.0, 1.5, 180.0), "leaflet fan spread"),
         ((7.0, 1.0, 400.0), "leaflet fan arc"),
+        // A table that groups no leaflets is held to its rails as well.
+        ((1.0, 1.5, 180.0), "leaflet fan spread"),
+        ((1.0, 0.0, 400.0), "leaflet fan arc"),
+        ((0.5, 0.0, 180.0), "leaflet count"),
     ] {
         let refused = stated(table.0, table.1, table.2).unwrap_err();
         assert!(refused.contains(row), "{table:?} answered {refused}");
+    }
+}
+
+/// An arched hand is one surface: every blade of it faces the way the fan
+/// lies, the surface square to the rachis's end, and none the element's
+/// flat face.
+#[test]
+fn an_arched_hands_blades_face_its_surface() {
+    let base = executor::element(Preset::EuropeanBeech.parameters().element).unwrap();
+    let a = base.anatomy.as_ref().unwrap();
+    let (blade, whole) = (a.vertices.end, base.positions.len());
+    let hastula = base.positions[blade + 9];
+    let p = CanopyParams {
+        rachis_length: 0.1,
+        ..table(3, 1.0, 270.0, 0.5)
+    };
+    let hand = foliage::compound(base.clone(), &p, 3).unwrap();
+    let far = |by: fn(Vec3) -> f64| {
+        let reach = |i: &usize| by(base.positions[*i] - hastula);
+        (0..blade)
+            .max_by(|i, j| reach(i).total_cmp(&reach(j)))
+            .unwrap()
+    };
+    let (tip, wide) = (far(|v| v.y), far(|v| v.x));
+    // The surface the fan lies in: square to the run at the rachis's end.
+    let (lift, _) = foliage::frame(Vec3::Y);
+    let run = (Vec3::Y + lift * (2. * p.rachis_arch)).normalized();
+    let surface = (lift - run * run.dot(lift)).normalized();
+    assert!(surface.dot(Vec3::Z) < 0.8, "the hand is not arched");
+    for i in 0..3 {
+        let at = |v: usize| {
+            hand.positions[if i == 0 {
+                v
+            } else {
+                whole + (i - 1) * blade + v
+            }]
+        };
+        let axis = (at(tip) - hastula).normalized();
+        let across = at(wide) - hastula;
+        let side = (across - axis * axis.dot(across)).normalized();
+        let face = side.cross(axis);
+        let off = face.dot(surface).abs().clamp(0., 1.).acos().to_degrees();
+        assert!(off < 10., "blade {i} faces {off} degrees off the hand");
     }
 }
 

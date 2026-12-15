@@ -5,7 +5,7 @@
 //! one instance per composite shootlet. Zero species branches.
 
 use super::rng::{key_mix, unit_f64};
-use super::spray_lod::{build_conifer_levels, ShootNeedle};
+use super::spray_lod::{build_conifer_levels, ShootNeedle, FAR};
 use super::traits::Traits;
 use crate::math::{Transcendental, Vec3};
 use crate::memory::reserve;
@@ -106,7 +106,7 @@ pub(super) fn shootlet_spacing(traits: &Traits) -> f64 {
 
 /// An empty store with room for `n`, or the machine's refusal by name: a
 /// spray is its leaf many times over, and a compound leaf is large.
-fn room<T>(n: usize) -> Result<Vec<T>> {
+pub(super) fn room<T>(n: usize) -> Result<Vec<T>> {
     let mut store = Vec::new();
     reserve(&mut store, n, "leaf spray")?;
     Ok(store)
@@ -149,14 +149,13 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> Result<(El
     let n_needles = ((100.0 + 44.0 * d_c) * fit).round() as usize;
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
-    let mut positions = room(n_base_v * n_needles)?;
+    // Every needle, the mid level's every third again and the far level's
+    // quads: each store at its final size, so none grows past a reserve.
+    let drawn = n_base_v * (n_needles + n_needles.div_ceil(3)) + FAR.0;
+    let mut positions = room(drawn)?;
     let mut indices = room(fine_indices.len() * n_needles + base.indices.len())?;
     let mut coarse = room(coarse_indices.len() * n_needles + base.indices.len())?;
-    let mut coords = room(if has_coords {
-        2 * n_base_v * n_needles
-    } else {
-        0
-    })?;
+    let mut coords = room(if has_coords { 2 * drawn } else { 0 })?;
     let mut mid_needles = Vec::with_capacity(n_needles.div_ceil(3));
     let mut axis_length = 0.0_f64;
     let golden = 2.399963229728653_f64;
@@ -251,7 +250,7 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> Result<(El
         &mut positions,
         &mut coords,
         has_coords,
-    );
+    )?;
     Ok((
         Element {
             section_roundness: base.section_roundness,

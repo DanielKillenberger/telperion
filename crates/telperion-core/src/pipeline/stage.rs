@@ -31,6 +31,9 @@ pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Resu
     #[cfg(feature = "geometry")]
     if let Some(carried) = tree.carried.as_ref() {
         use super::grow::{build_composite_spray, SHOOTLET_TARGET_AREA};
+        // The rows on their rails before any is read: a build that asks
+        // for the leaves alone meets them here first.
+        foliage::canopy_rows(input.canopy, None)?;
         // A mixed crown shares one blade with its rosettes. It still
         // needs the petiole at every resolution, but no grouping.
         let Some(count) = foliage::hand(&input.canopy, carried.traits.rosette_leaf_cap) else {

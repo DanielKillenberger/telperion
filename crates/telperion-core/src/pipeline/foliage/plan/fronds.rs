@@ -73,6 +73,7 @@ pub(super) fn describe(
                     axis: frond.heading,
                     run: frond.radial,
                     sky: Vec3::Y,
+                    surface: Vec3::Y,
                     share: frond.split.map(|s| rosette::lone(&s, &c)),
                 };
                 out.push(shape.boxed(&blade, apex.axis, &c, &mut rng, system));
