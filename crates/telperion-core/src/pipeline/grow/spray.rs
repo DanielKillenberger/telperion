@@ -102,7 +102,13 @@ pub(super) fn shootlet_spacing(traits: &Traits) -> f64 {
     traits.twig_reach_m * 0.25
 }
 
-fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, f64) {
+fn build_conifer_frond(
+    base: &Element,
+    density: f64,
+    spacing: f64,
+    scale_appress: f64,
+    spray_flatten: f64,
+) -> (Element, f64) {
     // `base.levels[0]` is a 1-ring needle (8 tris) for hero/far LOD;
     // `base.levels[1]` keeps both t=0.2 and t=0.8 rings (16 tris) so close-up
     // needles stay parallel-sided 4-sided shafts with blunt tips (never diamond
@@ -151,12 +157,36 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
     let mut axis_length = 0.0_f64;
     let golden = 2.399963229728653_f64;
 
+    let sa = scale_appress;
+    let sf = spray_flatten;
+    let pinna_mix = sf * sa;
+    let n_axial = n_needles.div_ceil(5);
+    let n_lat = n_needles.saturating_sub(n_axial);
+    let len = fit * shoot_len;
+    // Measure actual element axial extent so imbricate pinnae always maintain
+    // continuous shingle overlap with zero detached gaps at any element size.
+    let mut base_min_y = f64::INFINITY;
+    let mut base_max_y = f64::NEG_INFINITY;
+    for p in &base.positions {
+        if p.y < base_min_y {
+            base_min_y = p.y;
+        }
+        if p.y > base_max_y {
+            base_max_y = p.y;
+        }
+    }
+    let base_len = if base_max_y > base_min_y {
+        base_max_y - base_min_y
+    } else {
+        0.012
+    };
+
     for i in 0..n_needles {
         let k = key_mix(0x5350_5255, i as u64, n_needles as u64, 0x4E44);
         let f = (i as f64) / ((n_needles - 1).max(1) as f64);
         let jitter_y =
             (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * 0.90 * (shoot_len / (n_needles as f64));
-        let y_pos = 0.003 + f * (fit * shoot_len) + fit * jitter_y;
+        let y_pos = 0.003 + f * len + fit * jitter_y;
         // Start phase at +PI/2 so needle 0 is naturally an upper-combed needle.
         let raw_phi = std::f64::consts::FRAC_PI_2
             + (i as f64) * golden
@@ -184,11 +214,103 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
             + (unit_f64(key_mix(k, 7, 8, 9)) - 0.5) * 0.22;
         let lateral = 0.92 - 0.14 * f + (unit_f64(key_mix(k, 10, 11, 12)) - 0.5) * 0.18;
         let roll_j = (unit_f64(key_mix(k, 16, 17, 18)) - 0.5) * 0.45;
-        let roll_up = Vec3::new(roll_j.sin_fixed() * 0.35, 0.82, 0.55);
-        let dir = Vec3::new(rx * lateral, forward, rz * lateral + 0.05);
+        let roll_up_0 = Vec3::new(roll_j.sin_fixed() * 0.35, 0.82, 0.55);
+        let dir_0 = Vec3::new(rx * lateral, forward, rz * lateral + 0.05);
         let sc = (1.02 - 0.20 * f * f) * (0.85 + 0.26 * unit_f64(key_mix(k, 13, 14, 15)));
         axis_length = axis_length.max(y_pos);
-        let orig = Vec3::new(0., y_pos, 0.);
+        let orig_0 = Vec3::new(0., y_pos, 0.);
+        let (orig, dir, roll_up, sc_len, sc_rad) = if sa == 0.0 && sf == 0.0 {
+            (orig_0, dir_0, roll_up_0, sc, sc * 0.92)
+        } else {
+            // 3D appressed awl/scale direction: pulls radial shoots forward
+            // along +Y as `scale_appress` rises.
+            let dir_3d = if sa == 0.0 {
+                dir_0
+            } else {
+                Vec3::new(
+                    rx * lateral * (1.0 - 0.58 * sa),
+                    forward + 0.95 * sa,
+                    rz * lateral * (1.0 - 0.58 * sa) + 0.05 * (1.0 - sa),
+                )
+            };
+            // Planar 2-ranked comb direction (Coast Redwood / Yew / Hemlock)
+            // when `spray_flatten = 1, scale_appress = 0`.
+            let comb_side = if (i % 2) == 0 { 1.0 } else { -1.0 };
+            let j_cx = (unit_f64(key_mix(k, 19, 20, 21)) - 0.5) * 0.14;
+            let j_cy = (unit_f64(key_mix(k, 22, 23, 24)) - 0.5) * 0.12;
+            let j_cz = (unit_f64(key_mix(k, 25, 26, 27)) - 0.5) * 0.08;
+            let dir_comb = Vec3::new(
+                comb_side * (0.78 + j_cx),
+                0.62 + 0.22 * f + j_cy,
+                0.04 + j_cz,
+            );
+            // Planar overlapping pinnate imbricate scale spray (Cedar / Thuja /
+            // Cypress) when both `spray_flatten` and `scale_appress` are active.
+            let (orig_pinna, dir_scale_flat, tip_taper) = if i % 5 == 0 {
+                let z_off = if i == 0 { 0.0 } else { 0.0007 * comb_side };
+                (
+                    Vec3::new(0.0, y_pos, z_off),
+                    Vec3::new(comb_side * 0.28, 0.96, 0.04 * comb_side),
+                    0.0,
+                )
+            } else {
+                const PINNAE: usize = 14;
+                let sub_rank = i - (i / 5) - 1;
+                let n_lat_nz = if n_lat > 0 { n_lat } else { 1 };
+                let pinna_idx = (sub_rank * PINNAE) / n_lat_nz;
+                let w_start = (pinna_idx * n_lat_nz) / PINNAE;
+                let w_end = ((pinna_idx + 1) * n_lat_nz) / PINNAE;
+                let span = w_end.saturating_sub(w_start);
+                let denom = if span > 1 { (span - 1) as f64 } else { 1.0 };
+                let u_p = (sub_rank.saturating_sub(w_start) as f64) / denom;
+                let f_pinna = (pinna_idx as f64 + 0.30) / (PINNAE as f64 + 0.20);
+                let p_side = if (pinna_idx % 2) == 0 { 1.0 } else { -1.0 };
+                let y_attach = 0.004 + f_pinna * len * 0.86;
+                let desired_len = len * 0.46 * (1.0 - 0.76 * f_pinna * f_pinna);
+                let overlap_reach = (span as f64) * base_len * 0.46;
+                let pinna_len = if desired_len < overlap_reach {
+                    desired_len
+                } else {
+                    overlap_reach
+                };
+                // Graceful forward-sweeping pinna arc in the X-Y spray plane.
+                let px_base = p_side * (0.64 - 0.22 * f_pinna);
+                let px_dir = px_base * (1.0 - 0.28 * u_p);
+                let py_dir = (1.0 - px_dir * px_dir).sqrt();
+                let z_arch = 0.0012 * (1.0 - 2.0 * u_p) + 0.0007 * comb_side;
+                let sub_side = if (sub_rank % 2) == 0 { 1.0 } else { -1.0 };
+                let splay = 0.28 * (1.0 - 0.50 * u_p);
+                let lat_x = -py_dir;
+                let lat_y = px_dir;
+                // Root first scale right into the central rachis; curve smoothly
+                // along the pinna so every consecutive scale overlaps >= 50%.
+                let arc_x = p_side * (0.64 - 0.22 * f_pinna) * (1.0 - 0.14 * u_p);
+                let arc_y = (1.0 - arc_x * arc_x).sqrt();
+                (
+                    Vec3::new(
+                        arc_x * pinna_len * u_p,
+                        y_attach + arc_y * pinna_len * u_p,
+                        z_arch,
+                    ),
+                    Vec3::new(
+                        px_dir + lat_x * sub_side * splay,
+                        py_dir + lat_y * sub_side * splay,
+                        0.04 * sub_side,
+                    ),
+                    u_p,
+                )
+            };
+            let orig = orig_0.lerp(orig_pinna, pinna_mix);
+            let dir_flat = dir_comb
+                .normalized()
+                .lerp(dir_scale_flat.normalized(), sa)
+                .normalized();
+            let dir = dir_3d.normalized().lerp(dir_flat, sf).normalized();
+            let roll_up = roll_up_0.lerp(Vec3::new(0.0, 0.08, 1.0), sf);
+            let sc_len = sc * (1.0 + 0.14 * pinna_mix) * (1.0 - 0.14 * pinna_mix * tip_taper);
+            let sc_rad = sc * (0.92 + 0.36 * sa * (0.4 + 0.6 * sf));
+            (orig, dir, roll_up, sc_len, sc_rad)
+        };
         let v_off = positions.len() as u32;
         let use_fine = if i == 0 {
             &base.indices[..]
@@ -201,8 +323,8 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
             orig,
             dir,
             roll_up,
-            sc,
-            sc * 0.92,
+            sc_len,
+            sc_rad,
             &mut positions,
             &mut indices,
             &mut coords,
@@ -226,7 +348,7 @@ fn build_conifer_frond(base: &Element, density: f64, spacing: f64) -> (Element, 
                 origin: orig,
                 dir,
                 roll_up,
-                scale: sc,
+                scale: sc_len,
             });
         }
     }
@@ -296,6 +418,8 @@ pub fn build_composite_spray(
     mut base: Element,
     target_area: f64,
     traits: &Traits,
+    scale_appress: f64,
+    spray_flatten: f64,
 ) -> (Element, f64) {
     if base.positions.is_empty() || traits.cauline_frac <= 0.0 {
         return (base, 0.);
@@ -306,7 +430,13 @@ pub fn build_composite_spray(
         let density = ((ratio.ln_fixed() - 7.5_f64.ln_fixed())
             / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed()))
         .clamp(0.0, 1.0);
-        return build_conifer_frond(&base, density, shootlet_spacing(traits));
+        return build_conifer_frond(
+            &base,
+            density,
+            shootlet_spacing(traits),
+            scale_appress,
+            spray_flatten,
+        );
     }
     retain_petiole(&mut base);
     let k = ratio.round().clamp(1.0, 5.0) as usize;
@@ -318,10 +448,15 @@ pub fn build_composite_spray(
     let mut positions = Vec::with_capacity(n_base_v * k);
     let mut indices = Vec::with_capacity(base.indices.len() * k);
     let mut coords = Vec::with_capacity(if has_coords { 2 * n_base_v * k } else { 0 });
-    let planarity = traits
+    let base_planarity = traits
         .lateral_planarity
         .max(traits.twig_plagiotropy)
         .clamp(0.0, 1.0);
+    let planarity = if spray_flatten == 0.0 {
+        base_planarity
+    } else {
+        base_planarity + spray_flatten * (1.0 - base_planarity)
+    };
 
     let axis_length = 0.032 * k as f64;
     let mut max_sc = 0.0_f64;
@@ -335,8 +470,14 @@ pub fn build_composite_spray(
         } else {
             let px = side * (0.68 + 0.12 * planarity)
                 + (1.0 - planarity) * (0.55 * phi_raw.cos_fixed() - side * 0.68);
-            let pz = (1.0 - planarity) * 0.55 * phi_raw.sin_fixed() + 0.14 * planarity;
-            Vec3::new(px, 0.68, pz)
+            let pz = (1.0 - planarity) * 0.55 * phi_raw.sin_fixed()
+                + 0.14 * planarity * (1.0 - 0.7 * spray_flatten);
+            let py = if spray_flatten == 0.0 {
+                0.68
+            } else {
+                0.68 + 0.24 * spray_flatten
+            };
+            Vec3::new(px, py, pz)
         };
         let sc = 0.88 + 0.22 * (1.0 - (f - 0.5).abs() * 2.0);
         if sc > max_sc {

@@ -331,6 +331,7 @@ pub fn place_carried_sprays(
     crown: &CarriedCrown,
     element: &Element,
     axis_length: f64,
+    spray_flatten: f64,
     reference: Reference,
     max_instances: usize,
     prefix: f64,
@@ -507,10 +508,15 @@ pub fn place_carried_sprays(
         let base_sc = raw_sc * (1.0 - round) + needle_sc * round;
         let n_sp = b.spans.len();
         let use_inst = n_inst;
-        let p_eff = traits
+        let base_p_eff = traits
             .planarity_at(b.pa)
             .max(traits.twig_plagiotropy)
             .clamp(0.0, 1.0);
+        let p_eff = if spray_flatten == 0.0 {
+            base_p_eff
+        } else {
+            base_p_eff + spray_flatten * (1.0 - base_p_eff)
+        };
 
         for slot in 0..use_inst {
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
@@ -632,13 +638,34 @@ pub fn place_carried_sprays(
             );
 
             let planar_splay = 0.28 + 0.34 * unit_f64(key_mix(k, 4, 5, 6));
-            let dir_planar = unit_or(
-                add(
-                    add(scale(d_tw, 0.82), scale(flank, side_sgn * planar_splay)),
-                    scale([0.0, 0.0, 1.0], 0.14 * traits.twig_light_seek),
-                ),
-                d_tw,
-            );
+            let dir_planar = if spray_flatten == 0.0 {
+                unit_or(
+                    add(
+                        add(scale(d_tw, 0.82), scale(flank, side_sgn * planar_splay)),
+                        scale([0.0, 0.0, 1.0], 0.14 * traits.twig_light_seek),
+                    ),
+                    d_tw,
+                )
+            } else {
+                // Tighten single-element carried placement into the lateral
+                // shoot plane with forward imbrication as `spray_flatten` rises.
+                unit_or(
+                    add(
+                        add(
+                            scale(d_tw, 0.82 + 0.10 * spray_flatten),
+                            scale(
+                                flank,
+                                side_sgn * planar_splay * (1.0 - 0.35 * spray_flatten),
+                            ),
+                        ),
+                        scale(
+                            [0.0, 0.0, 1.0],
+                            0.14 * traits.twig_light_seek * (1.0 - spray_flatten),
+                        ),
+                    ),
+                    d_tw,
+                )
+            };
             let dir_spiral = unit_or(
                 add(
                     add(scale(d_tw, 0.45), scale(rad_v, 0.72)),

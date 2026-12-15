@@ -37,7 +37,13 @@ pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> (Ele
             } else {
                 super::grow::SHOOTLET_TARGET_AREA
             };
-        return super::grow::build_composite_spray(raw, target_area, &carried.traits);
+        return super::grow::build_composite_spray(
+            raw,
+            target_area,
+            &carried.traits,
+            input.element.scale_appress,
+            input.canopy.spray_flatten,
+        );
     }
     #[cfg(not(feature = "geometry"))]
     let _ = (tree, input);

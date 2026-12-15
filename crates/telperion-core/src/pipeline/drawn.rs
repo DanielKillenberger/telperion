@@ -356,6 +356,7 @@ fn leaves(
                 carried,
                 element,
                 prepared.axis_length,
+                input.canopy.spray_flatten,
                 reference,
                 input.canopy.max_instances,
                 prefix,
