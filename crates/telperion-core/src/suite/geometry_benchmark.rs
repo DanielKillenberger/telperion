@@ -361,6 +361,12 @@ fn frozen_parameters_resolve_without_default_substitution() {
             Some(1.0),
             "cauline"
         );
+        // palmate-compound-and-fan-fronds added the fan's two rows. The
+        // frozen file predates them; at no spread, every frozen tree's, a
+        // leaf is the pinnate leaf it was and the arc is read by nothing.
+        for (key, value) in [("leafletFanSpread", 0.0), ("leafletFanArc", 180.0)] {
+            assert_eq!(canopy.remove(key).unwrap().as_f64(), Some(value), "{key}");
+        }
         // fn-216 added the flowers' rows. The frozen file predates them;
         // where no age flowers, which is every frozen tree, they act on
         // nothing.
