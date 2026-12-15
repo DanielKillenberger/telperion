@@ -247,7 +247,8 @@ crate::catalogue::rows! {
         },
         /// Pachycaul swelling of each stem's clear bole: the bole's radius
         /// grows by this multiple at trunkSwellAt and eases back to its own
-        /// at the collar and at the crown's base; dormant at zero.
+        /// at the collar and at the crown's base; a stem growing in swells
+        /// by its share of a whole stem; dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub trunk_swell: f64 = "trunkSwell" "multiple" Bounds::closed(0.0, 3.0) => [Grow] {
             wire: 468, check: value(Site::Traits, 45, "trunkSwell"), growth: Growth::Same,

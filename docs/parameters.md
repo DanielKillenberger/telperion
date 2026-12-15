@@ -4602,7 +4602,7 @@ Outward lean of each stem beside the first where it leaves the collar, and its s
 
 ### `/traits/form/trunkSwell`
 
-Pachycaul swelling of each stem's clear bole: the bole's radius grows by this multiple at trunkSwellAt and eases back to its own at the collar and at the crown's base; dormant at zero.
+Pachycaul swelling of each stem's clear bole: the bole's radius grows by this multiple at trunkSwellAt and eases back to its own at the collar and at the crown's base; a stem growing in swells by its share of a whole stem; dormant at zero.
 
 - real, multiple, [0, 3], default 0
 - read by grow; removed growth path: as the direct build

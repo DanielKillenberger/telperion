@@ -974,7 +974,7 @@ export interface Family {
       basalStems: number;
       /** Outward lean of each stem beside the first where it leaves the collar, and its seat on the collar ring; dormant on one stem. */
       basalSpreadRad: number;
-      /** Pachycaul swelling of each stem's clear bole: the bole's radius grows by this multiple at trunkSwellAt and eases back to its own at the collar and at the crown's base; dormant at zero. */
+      /** Pachycaul swelling of each stem's clear bole: the bole's radius grows by this multiple at trunkSwellAt and eases back to its own at the collar and at the crown's base; a stem growing in swells by its share of a whole stem; dormant at zero. */
       trunkSwell: number;
       /** Where along the clear bole trunkSwell peaks; dormant while trunkSwell is zero. */
       trunkSwellAt: number;
@@ -1499,7 +1499,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/crownClearStrength", label: "crown clear strength", kind: "real", optional: false, meaning: "Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zero.", unit: "-", low: 0, high: 12, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/basalStems", label: "basal stems", kind: "real", optional: false, meaning: "Stems leaving the root collar. One is a single trunk; each whole stem above it is a full competitor in the same light and carbon, and the fraction is one more stem growing in from nothing.", unit: "stems", low: 1, high: 12, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/basalSpreadRad", label: "basal spread rad", kind: "real", optional: false, meaning: "Outward lean of each stem beside the first where it leaves the collar, and its seat on the collar ring; dormant on one stem.", unit: "rad", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
-  { path: "/traits/form/trunkSwell", label: "trunk swell", kind: "real", optional: false, meaning: "Pachycaul swelling of each stem's clear bole: the bole's radius grows by this multiple at trunkSwellAt and eases back to its own at the collar and at the crown's base; dormant at zero.", unit: "multiple", low: 0, high: 3, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/trunkSwell", label: "trunk swell", kind: "real", optional: false, meaning: "Pachycaul swelling of each stem's clear bole: the bole's radius grows by this multiple at trunkSwellAt and eases back to its own at the collar and at the crown's base; a stem growing in swells by its share of a whole stem; dormant at zero.", unit: "multiple", low: 0, high: 3, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/trunkSwellAt", label: "trunk swell at", kind: "real", optional: false, meaning: "Where along the clear bole trunkSwell peaks; dormant while trunkSwell is zero.", unit: "share of bole", low: 0.1, high: 0.85, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/roots/plate", label: "plate", kind: "real", optional: false, meaning: "Share of stem bending capacity carried by surface lateral roots; dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/roots/count", label: "count", kind: "real", optional: false, meaning: "Real-valued count of major surface lateral roots leaving the collar.", unit: "-", low: 0, high: 16, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
@@ -1509,5 +1509,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/sinuosity", label: "sinuosity", kind: "real", optional: false, meaning: "Horizontal heading wander amplitude and gentle vertical undulation along surface roots.", unit: "rad", low: 0, high: 1.5, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/forking", label: "forking", kind: "real", optional: false, meaning: "Expected area-conserving fork sites per 1.2 metres of surface root run.", unit: "1/1.2m", low: 0, high: 3, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "9763b3d24c5a351d";
+export const PARAMETERS_REVISION = "702fc3c0d8acd409";
 export const CORE_VERSION = "0.1.0";
