@@ -38,3 +38,9 @@ confirmed both signs. The old lower shot had the sun behind it.
 Regression bounds for the fixed framing allow some branches in the
 spruce crop (under 15% dark, median green over 30 and dominant) and
 under 0.5% dark tip pixels. These are image checks, never growth limits.
+
+## Friction
+
+15 Dec 2026. The offscreen batch exited 143 after saving both birch
+shots. Resuming at spruce with the existing per-preset command cost
+about 15 seconds and preserved all earlier captures. Cause unknown.
