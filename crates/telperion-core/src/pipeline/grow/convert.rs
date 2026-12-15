@@ -469,9 +469,11 @@ fn convert_parts(
             first_child[pu] = i as u32;
         }
     }
-    // A stem reiterated on the collar's own wood (`/traits/form/stemFork`)
-    // stands on it where it is seated, and never carries its run on.
-    let seated = |i: usize| segs[i].parent == 0 && segs[i].reiterated() > 0.0;
+    // A shoot born along the collar's own wood where stems fork
+    // (`/traits/form/stemFork`) stands on it where it is seated, a stem or
+    // not, and never carries its run on.
+    let forks = traits.stem_fork > 0.0;
+    let seated = |i: usize| forks && segs[i].parent == 0 && segs[i].base != segs[0].tip;
     let mut best_child = try_vec(n, u32::MAX, "skeleton")?;
     for i in 0..n {
         if !segs[i].alive() {

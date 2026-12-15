@@ -835,3 +835,25 @@ fn seeds_of_one_species_fork_at_their_own_heights() {
         assert!((stems(b).0 / stems(a).0 - 1.0).abs() < 0.015);
     }
 }
+
+/// A shoot born on the collar stands where it is born whether or not its lot
+/// made it a stem: no branch of a weak clump hangs from the collar's tip to
+/// a seat below it.
+#[test]
+fn a_branch_born_on_the_collar_stands_where_it_is_born() {
+    for seed in [42, 7, 13, 99] {
+        for fork in [0.3, 0.6] {
+            let mut f = birch(40.0, fork, 0.0, 0.0, 0.45);
+            f.skeleton.seed = seed;
+            let t = tree(&f);
+            for n in &t.nodes[1..t.crossover] {
+                let on = t.nodes[n.parent.unwrap() as usize].position.y;
+                let hangs = on - n.position.y;
+                assert!(
+                    n.position.y > 3.0 || hangs < 0.15,
+                    "seed {seed}, fork {fork}: a shoot hangs {hangs} m from {on} m"
+                );
+            }
+        }
+    }
+}
