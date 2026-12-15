@@ -105,6 +105,7 @@ impl GrowthSession {
                 wound: 0,
             }],
             cohorts: init_list,
+            storage: Vec::new(),
         };
 
         let init_snap = AnnualSnapshot::zero_aging(1);
@@ -441,6 +442,7 @@ impl GrowthSession {
                         self.arena.segs[i].sapwood = base_full.s_final[i];
                     }
                 }
+                self.arena.commit_storage(&base_full.st_final);
                 self.arena
                     .commit_flat_cohorts(&p2b.cohorts, &add_shoots, year_u16, a_f, v_f);
                 let d_b = base_full.d_b_wood * (1.0 + traits.coarse_root_ratio)

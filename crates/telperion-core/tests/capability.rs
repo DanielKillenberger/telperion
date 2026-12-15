@@ -212,3 +212,11 @@ fn opposite_attachment_is_expressed_and_not_unexpressed() {
     assert!(EXPRESSED.iter().any(|c| c.name == "opposite-attachment"));
     assert!(!UNEXPRESSED.iter().any(|c| c.name == "opposite-attachment"));
 }
+
+#[test]
+fn cambial_parenchyma_is_expressed() {
+    assert_eq!(
+        capability::support("cambial-parenchyma"),
+        Support::Expressed
+    );
+}

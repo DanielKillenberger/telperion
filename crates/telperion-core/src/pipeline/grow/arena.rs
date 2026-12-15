@@ -147,6 +147,10 @@ impl FlatCohorts {
 pub struct Arena {
     pub segs: Vec<Segment>,
     pub cohorts: Vec<Cohort>,
+    /// Water-storing parenchyma within each segment's `section`, m2, in the
+    /// order of `segs`. A segment past its end holds none, and a tree that
+    /// deposits none leaves it empty.
+    pub storage: Vec<f64>,
 }
 
 impl Arena {
@@ -166,6 +170,22 @@ impl Arena {
     #[inline]
     pub fn seg_fine_vol(&self, idx: usize) -> f64 {
         self.seg_cohorts(idx).iter().map(|c| c.wood_vol).sum()
+    }
+
+    /// Parenchyma area within segment `idx`'s section.
+    #[inline]
+    pub fn seg_storage(&self, idx: usize) -> f64 {
+        self.storage.get(idx).copied().unwrap_or(0.0)
+    }
+
+    /// Takes a year's solved parenchyma areas, which lead with one entry for
+    /// each segment the arena held when they were solved.
+    pub fn commit_storage(&mut self, solved: &[f64]) {
+        if !solved.is_empty() {
+            let held = self.segs.len().min(solved.len());
+            self.storage.clear();
+            self.storage.extend_from_slice(&solved[..held]);
+        }
     }
 
     #[inline]
@@ -233,6 +253,8 @@ impl Arena {
         let mut remap = vec![u32::MAX; n];
         let mut new_segs = Vec::with_capacity(n);
         let mut new_cohorts = Vec::with_capacity(self.cohorts.len());
+        let mut live = self.segs.iter().map(Segment::alive);
+        self.storage.retain(|_| live.next().unwrap());
         for i in 0..n {
             if !self.segs[i].alive() {
                 continue;
@@ -295,6 +317,7 @@ pub struct ArenaStocks {
 
 pub fn compute_arena_stocks(arena: &Arena, traits: &Traits) -> ArenaStocks {
     let rho_c = traits.rho_c();
+    let rho_st = traits.rho_storage_c();
     let mut b_wood = 0.0;
     let mut b_fine = 0.0;
     let mut b_leaf = 0.0;
@@ -302,7 +325,8 @@ pub fn compute_arena_stocks(arena: &Arena, traits: &Traits) -> ArenaStocks {
         if !s.alive() {
             continue;
         }
-        b_wood += s.section * s.length * rho_c;
+        let st = arena.seg_storage(i);
+        b_wood += (s.section - st) * s.length * rho_c + st * s.length * rho_st;
         b_fine += arena.seg_fine_vol(i) * rho_c;
         b_leaf += arena.seg_leaf_area(i) * traits.lma_c;
     }

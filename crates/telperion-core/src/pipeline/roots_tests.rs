@@ -287,10 +287,10 @@ fn biomass_stays_within_coarse_root_ratio_even_at_extremes() {
         sinuosity: 0.0,
         forking: 0.0,
     };
-    let short_err = layout_roots(&t_short, &rt_short, 1e-5, 1)
+    let short_err = layout_roots(&t_short, &rt_short, 1e-5, &Collar::WOOD, 1)
         .expect_err("short-reach overconstrained budget must refuse instead of returning empty");
     assert!(matches!(short_err, Error::InvalidInput(_)));
-    let short_ok = layout_roots(&t_short, &rt_short, 0.50, 1).unwrap();
+    let short_ok = layout_roots(&t_short, &rt_short, 0.50, &Collar::WOOD, 1).unwrap();
     assert_eq!(
         short_ok.len(),
         1,
@@ -425,6 +425,7 @@ fn continuous_parameter_walks_and_sub_0_2mm_integer_crossing() {
             &base_tree,
             &rt_tiny,
             oak.traits.wood.coarse_root_ratio,
+            &Collar::WOOD,
             oak.skeleton.seed,
         )
         .unwrap(),
@@ -444,6 +445,7 @@ fn continuous_parameter_walks_and_sub_0_2mm_integer_crossing() {
                 &base_tree,
                 &rt,
                 oak.traits.wood.coarse_root_ratio,
+                &Collar::WOOD,
                 oak.skeleton.seed,
             )
             .unwrap();
@@ -482,7 +484,7 @@ fn continuous_parameter_walks_and_sub_0_2mm_integer_crossing() {
     rt_cross.forking = 0.0;
     let measure = |reach| {
         let rt = RootTraits { reach, ..rt_cross };
-        let runs = layout_roots(&tree_r02, &rt, 0.50, 1).unwrap();
+        let runs = layout_roots(&tree_r02, &rt, 0.50, &Collar::WOOD, 1).unwrap();
         (runs[0].samples.len(), roots_volume(&runs, &|_, _| 0.0))
     };
     // Resolve the steep but continuous dive on this 7 cm lateral. Keep
@@ -659,9 +661,9 @@ fn multi_age_10_40_120_monotonic_and_space_locked() {
     rt_step.forking = 0.0;
     // Choose reach so primary 0 ends at exactly d = 1.05 m (`d_collar = 0.18 m`, `reach_m = 0.87 m`).
     rt_step.reach = 0.87 / (0.20 * reach_var_0);
-    let young_step = layout_roots(&t_step, &rt_step, 0.50, 1).unwrap();
+    let young_step = layout_roots(&t_step, &rt_step, 0.50, &Collar::WOOD, 1).unwrap();
     rt_step.reach = 1.40 / (0.20 * reach_var_0);
-    let old_step = layout_roots(&t_step, &rt_step, 0.50, 1).unwrap();
+    let old_step = layout_roots(&t_step, &rt_step, 0.50, &Collar::WOOD, 1).unwrap();
     let old_step_poly: Vec<(f64, f64)> = old_step[0]
         .samples
         .iter()
@@ -685,7 +687,7 @@ fn multi_age_10_40_120_monotonic_and_space_locked() {
         let mut t = base_tree.clone();
         t.nodes[0].radius = r0_test;
         t.nodes[0].start_radius = r0_test;
-        let runs = layout_roots(&t, &rt_fork, 0.50, 1).unwrap();
+        let runs = layout_roots(&t, &rt_fork, 0.50, &Collar::WOOD, 1).unwrap();
         let cur_forks: Vec<(u32, (f64, f64))> = runs
             .iter()
             .filter_map(|r| {
@@ -819,7 +821,7 @@ fn geometry_hygiene_ring_parity_oval_shape_and_sloped_ground_callback() {
                                          test_tree: &Tree,
                                          rt: &RootTraits,
                                          seed: u32| {
-        let runs = layout_roots(test_tree, rt, 0.80, seed).unwrap();
+        let runs = layout_roots(test_tree, rt, 0.80, &Collar::WOOD, seed).unwrap();
         let r0_t = test_tree.nodes[0].radius;
         let secs = collar_sections(r0_t, rt, seed);
         let zrt_scale = 2.5 * r0_t;
@@ -1070,6 +1072,7 @@ fn geometry_hygiene_ring_parity_oval_shape_and_sloped_ground_callback() {
         tree,
         &beech.traits.roots,
         beech.traits.wood.coarse_root_ratio,
+        &Collar::WOOD,
         beech.skeleton.seed,
         slope_fn,
     )

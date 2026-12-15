@@ -232,6 +232,10 @@ const HELD: &[&str] = &[
     // opposite-attachment: dormant at 0 across all 12 shipped presets.
     "/canopy/oppositeLeaves",
     "/traits/form/oppositeBranching",
+    // cambial-storage-parenchyma: no shipped preset deposits any, where
+    // both rows are dormant.
+    "/traits/wood/storageFocus",
+    "/traits/wood/storageParenchyma",
 ];
 
 fn family(id: &str) -> Family {

@@ -315,7 +315,8 @@ fn sag_into(
         let r_eff = norm(q_eff);
         let cap_horiz = fast_hypot(q_unbent_eff[0], q_unbent_eff[1]);
         let min_sec = std::f64::consts::PI * traits.primary_radius_m * traits.primary_radius_m;
-        let sec_stiff = s.section.max(min_sec);
+        // Storage parenchyma adds weight above and no stiffness here.
+        let sec_stiff = (s.section - arena.seg_storage(i)).max(min_sec);
         let inertia = (sec_stiff * sec_stiff) / (4.0 * std::f64::consts::PI);
         // Smooth juvenile green-wood compliance: slender shoots flex/creep much
         // more than thick lignified limbs and trunks (`0.5` at r = 1.8 cm).
@@ -539,7 +540,7 @@ pub fn measure_sag_delta(arena: &Arena, pose: &SaggedPose, traits: &Traits) -> S
             let qy = q_sub[i][1] + w_here * my;
             let m_nm = GRAVITY * qx.hypot_fixed(qy);
             moments[i] = m_nm;
-            stresses[i] = stress_of_section(m_nm, s.section) * 1e-6;
+            stresses[i] = stress_of_section(m_nm, s.section - arena.seg_storage(i)) * 1e-6;
             if s.parent != u32::MAX {
                 let p = s.parent as usize;
                 let pb = if use_sagged {

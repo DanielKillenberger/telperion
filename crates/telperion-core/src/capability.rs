@@ -26,8 +26,9 @@ pub struct Capability {
 /// table; then what the shipped beech and birch require and draw, and last the
 /// pinnate grouping and the frond crown fn-109 gave the canopy, the fan
 /// palmate-compound-and-fan-fronds gathers that grouping into, the two
-/// trunk organs fn-110 gave it, the dead fronds fn-120 hangs below it, and
-/// the lattice fn-144 packs the retained bases into.
+/// trunk organs fn-110 gave it, the dead fronds fn-120 hangs below it, the
+/// lattice fn-144 packs the retained bases into, and the storage parenchyma
+/// cambial-storage-parenchyma has the cambium deposit.
 pub const EXPRESSED: &[Capability] = &[
     Capability {
         name: "woody-axes",
@@ -100,6 +101,10 @@ pub const EXPRESSED: &[Capability] = &[
     Capability {
         name: "opposite-attachment",
         meaning: "leaves borne as opposite pairs at one station, not scattered one to a node",
+    },
+    Capability {
+        name: "cambial-parenchyma",
+        meaning: "water-storing parenchyma deposited yearly by the cambium, the swollen stem of a pachycaul",
     },
 ];
 

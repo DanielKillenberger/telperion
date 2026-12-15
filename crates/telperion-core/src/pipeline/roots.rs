@@ -79,6 +79,27 @@ fn lerp(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t
 }
 
+/// What the grower knows of the collar's tissue and a `Tree` does not carry
+/// (`cambial-storage-parenchyma`). Roots are of the collar's tissue: they
+/// reach as far as its structural wood is wide, and fill the volume the
+/// grower's coarse-root carbon builds in that tissue.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Collar {
+    /// Radius of the collar's structural wood, as a share of its radius.
+    pub wood_radius: f64,
+    /// Root volume the coarse-root carbon builds in the collar's tissue, as
+    /// a multiple of what it builds in the shoot's own mix of tissues.
+    pub volume: f64,
+}
+
+impl Collar {
+    /// A collar of wood alone, as every tree without parenchyma has.
+    pub(crate) const WOOD: Self = Self {
+        wood_radius: 1.0,
+        volume: 1.0,
+    };
+}
+
 /// Above-ground woody shoot volume of `tree` in cubic metres (sum of frustum segments).
 pub(crate) fn shoot_volume(tree: &Tree) -> f64 {
     let mut vol = 0.0_f64;
@@ -334,6 +355,7 @@ struct ForkSpawn {
 fn build_with_reach_scale(
     origin: Vec3,
     r0: f64,
+    r_wood: f64,
     trunk_height: f64,
     sections: &[CollarSection],
     roots: &RootTraits,
@@ -359,7 +381,7 @@ fn build_with_reach_scale(
         // Seed-locked per-root reach variation breaks symmetrical starburst silhouettes
         // while staying strictly monotonic as `r0` grows with age.
         let reach_var = 0.72 + 0.56 * root_unit(seed, ku, 7);
-        let reach_m = roots.reach * r0 * sec.presence * reach_var * reach_scale;
+        let reach_m = roots.reach * r_wood * sec.presence * reach_var * reach_scale;
         if reach_m <= 0.0 {
             continue;
         }
@@ -740,9 +762,10 @@ pub(crate) fn layout_roots(
     tree: &Tree,
     roots: &RootTraits,
     coarse_root_ratio: f64,
+    collar: &Collar,
     seed: u32,
 ) -> Result<Vec<RootRun>> {
-    layout_roots_on_ground(tree, roots, coarse_root_ratio, seed, |_, _| 0.0)
+    layout_roots_on_ground(tree, roots, coarse_root_ratio, collar, seed, |_, _| 0.0)
 }
 
 /// Lay out surface roots against an arbitrary terrain-height callback `ground_y(x, z)`.
@@ -751,6 +774,7 @@ pub(crate) fn layout_roots_on_ground(
     tree: &Tree,
     roots: &RootTraits,
     coarse_root_ratio: f64,
+    collar: &Collar,
     seed: u32,
     ground_y: impl Fn(f64, f64) -> f64,
 ) -> Result<Vec<RootRun>> {
@@ -767,7 +791,8 @@ pub(crate) fn layout_roots_on_ground(
     if !r0.is_finite() || r0 <= 0.0 {
         return Ok(Vec::new());
     }
-    let v_cap = coarse_root_ratio * shoot_volume(tree);
+    let v_cap = coarse_root_ratio * shoot_volume(tree) * collar.volume;
+    let r_wood = r0 * collar.wood_radius;
     if !v_cap.is_finite() || v_cap <= 0.0 {
         return Ok(Vec::new());
     }
@@ -793,6 +818,7 @@ pub(crate) fn layout_roots_on_ground(
     let runs = build_with_reach_scale(
         origin,
         r0,
+        r_wood,
         trunk_height,
         &sections,
         roots,
@@ -811,6 +837,7 @@ pub(crate) fn layout_roots_on_ground(
     let min_distal = build_with_reach_scale(
         origin,
         r0,
+        r_wood,
         trunk_height,
         &sections,
         roots,
@@ -827,6 +854,7 @@ pub(crate) fn layout_roots_on_ground(
             let cand = build_with_reach_scale(
                 origin,
                 r0,
+                r_wood,
                 trunk_height,
                 &sections,
                 roots,
@@ -850,6 +878,7 @@ pub(crate) fn layout_roots_on_ground(
     let min_anchor = build_with_reach_scale(
         origin,
         r0,
+        r_wood,
         trunk_height,
         &sections,
         roots,
@@ -866,6 +895,7 @@ pub(crate) fn layout_roots_on_ground(
             let cand = build_with_reach_scale(
                 origin,
                 r0,
+                r_wood,
                 trunk_height,
                 &sections,
                 roots,
