@@ -1650,3 +1650,120 @@ fn opposite_scale_and_palmate_coexist_cleanly_and_presets_stay_dormant() {
         assert!(pos.x.is_finite() && pos.y.is_finite() && pos.z.is_finite());
     }
 }
+
+#[test]
+fn station_placement_spray_flatten_and_opposite_leaves_are_jointly_continuous() {
+    // Exact S8 regression case: vertical twig (4 mm radius), 1 station/internode,
+    // divergence = 60°, sprayFlatten = 1.0, sweeping oppositeLeaves across 0.25
+    // (where unflattened turn = 90° previously flipped r_lat.signum() by 8 mm).
+    let mk = |parent: Option<u32>, y: f64, kind: NodeKind| Node {
+        parent,
+        position: Vec3::new(0.0, y, 0.0),
+        radius: 0.004,
+        start_radius: 0.004,
+        kind,
+        ..Node::root()
+    };
+    let tree = Tree {
+        crossover: 1,
+        nodes: vec![
+            mk(None, 0.0, NodeKind::Structural),
+            mk(Some(0), 0.3, NodeKind::Twig),
+            mk(Some(1), 0.6, NodeKind::Twig),
+        ],
+        ..Tree::default()
+    };
+    let env = Envelope {
+        height: 1.0,
+        ..Envelope::default()
+    };
+    let reference = Reference::spanning(Vec3::new(-1.0, -1.0, -1.0), Vec3::new(1.0, 2.0, 1.0));
+    let elem = build_element(ElementParams::default()).unwrap();
+    let twig = Some(TwigPlacement {
+        internode_length: 0.1,
+        stations_per_internode: 1,
+    });
+    let make_canopy = |opp: f64, sf: f64| CanopyParams {
+        cauline: 1.0,
+        divergence: 60.0,
+        size: 0.05,
+        size_variation: 0.0,
+        scatter: 0.0,
+        outward: 0.0,
+        upward: 0.0,
+        forward_lean: 0.0,
+        lean_rise: 0.0,
+        surface_contact: 0.0,
+        spray_flatten: sf,
+        opposite_leaves: opp,
+        max_instances: 256,
+        ..CanopyParams::default()
+    };
+    let place = |opp: f64, sf: f64| {
+        foliage::place_on_tracked(
+            &tree,
+            env,
+            1,
+            make_canopy(opp, sf),
+            twig,
+            None,
+            reference,
+            &elem,
+            false,
+        )
+        .unwrap()
+        .0
+    };
+
+    // 1. Tight bracket across oppositeLeaves = 0.25 at sprayFlatten = 1.0.
+    let a = place(0.24999, 1.0);
+    let b = place(0.25001, 1.0);
+    assert_eq!(a.len(), b.len());
+    assert!(a.len() >= 4);
+    for i in 0..a.len() {
+        let shift = a.position(i).distance(b.position(i));
+        assert!(
+            shift < 1e-4,
+            "station {i} jumped by {shift:.6} m across oppositeLeaves=0.25 at sprayFlatten=1.0"
+        );
+    }
+
+    // 2. Dense sweep of oppositeLeaves in [0, 1] at sprayFlatten = 1.0:
+    // every consecutive step moves smoothly without any sign-flip jump.
+    let steps = 40usize;
+    let mut prev = place(0.0, 1.0);
+    for step in 1..=steps {
+        let opp = (step as f64) / (steps as f64);
+        let cur = place(opp, 1.0);
+        assert_eq!(cur.len(), prev.len());
+        for i in 0..cur.len() {
+            let radial_prev = Vec3::new(prev.position(i).x, 0.0, prev.position(i).z);
+            let radial_cur = Vec3::new(cur.position(i).x, 0.0, cur.position(i).z);
+            let radial_jump = radial_prev.distance(radial_cur);
+            assert!(
+                radial_jump < 1e-3,
+                "station {i} radial jumped {radial_jump:.6} m at step {step} (opp={opp:.3})"
+            );
+        }
+        prev = cur;
+    }
+
+    // 3. Dense sweep of sprayFlatten in [0, 1] at fixed oppositeLeaves = 0.5:
+    // jointly continuous with zero sign-flip jump.
+    let mut prev_sf = place(0.5, 0.0);
+    for step in 1..=steps {
+        let sf = (step as f64) / (steps as f64);
+        let cur_sf = place(0.5, sf);
+        assert_eq!(cur_sf.len(), prev_sf.len());
+        for i in 0..cur_sf.len() {
+            let radial_prev = Vec3::new(prev_sf.position(i).x, 0.0, prev_sf.position(i).z);
+            let radial_cur = Vec3::new(cur_sf.position(i).x, 0.0, cur_sf.position(i).z);
+            let radial_jump = radial_prev.distance(radial_cur);
+            assert!(
+                radial_jump < 1e-3,
+                "station {i} radial jumped {radial_jump:.6} m at sprayFlatten={sf:.3} (opp=0.5)"
+            );
+        }
+        prev_sf = cur_sf;
+    }
+}

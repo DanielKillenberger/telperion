@@ -52,15 +52,15 @@ Verified byte-for-byte identity of `skeleton`, `element`, `wood`, `leaves`, `str
 
 ## Verification
 
-- `cargo test --profile ci -p telperion-core --lib opposite_attachment_tests`: 14/14 passed (including joint `#244 + #246 + #245` coexistence & 12-preset dormancy)
-- `cargo test --profile ci -p telperion-core --lib`: 680/680 passed (38 ignored; includes `scale_spray_tests` 14/14, `palmate_frond_tests` 21/21, `opposite_fork_threshold_tests` 1/1, `catalogue::tests` 10/10, `suite::geometry_benchmark` 4/4, `crown_tests` 6/6)
+- `cargo test --profile ci -p telperion-core --lib opposite_attachment_tests`: 15/15 passed (including joint `#244 + #246 + #245` coexistence, 12-preset dormancy, and joint `sprayFlatten` × `oppositeLeaves` station continuity)
+- `cargo test --profile ci -p telperion-core --lib`: 681/681 passed (38 ignored; includes `scale_spray_tests` 14/14, `palmate_frond_tests` 21/21, `opposite_fork_threshold_tests` 1/1, `catalogue::tests` 10/10, `suite::geometry_benchmark` 4/4, `crown_tests` 6/6)
 - `cargo test --profile ci -p telperion-core --test capability`: 11/11 passed
 - `cargo test --profile ci -p telperion-core --test catalogue_identity`: 8/8 passed
 - `cargo test --profile ci -p telperion-core --test generation_limit_guard`: 2/2 passed (0 unclassified sites)
 - `cargo test --profile ci -p telperion-core --test parameter_reference`: 2/2 passed
 - `cargo test --profile ci -p telperion-render --lib compile_size`: 2/2 passed
 - `cargo test --profile ci -p telperion-core --no-default-features --lib`: 176/176 passed (6 ignored)
-- `npm run build && node scripts/artifact-budgets.mjs`: passed (`dist/telperion.wasm` 1,177,187 / 1,338,000 B; `dist/presets.js` 139,520 / 200,000 B)
+- `npm run build && node scripts/artifact-budgets.mjs`: passed (`dist/telperion.wasm` 1,177,387 / 1,338,000 B; `dist/presets.js` 139,520 / 200,000 B)
 - `npx vitest run`: 54/54 files, 557/557 tests passed
 - `npm run typecheck`: passed
 - `cargo fmt --all --check`: passed

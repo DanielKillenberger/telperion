@@ -95,26 +95,12 @@ pub(super) fn place_run(
         } else {
             k as f64 * p.divergence * PI / 180.
         };
-        let turn = if p.opposite_leaves > 0.0 {
-            let opp = if p.opposite_leaves > 1.0 {
-                1.0
-            } else {
-                p.opposite_leaves
-            };
-            let turn_opp = (k / 2) as f64 * std::f64::consts::FRAC_PI_2 + (k % 2) as f64 * PI;
-            let mut d_turn = (turn_opp - turn_alt).rem_euclid(TAU);
-            if d_turn > PI {
-                d_turn -= TAU;
-            }
-            turn_alt + opp * d_turn
-        } else {
-            turn_alt
-        };
-        let (sin, cos) = turn.sin_cos_fixed();
-        let mut radial = normal * cos + binormal * sin;
+        let (sin_alt, cos_alt) = turn_alt.sin_cos_fixed();
+        let dir_alt = normal * cos_alt + binormal * sin_alt;
+        let mut radial_alt = dir_alt;
         if p.spray_flatten > 0.0 {
             let (shoot_lat, _) = shoot_plane(tangent, normal);
-            let r_lat = radial.dot(shoot_lat);
+            let r_lat = radial_alt.dot(shoot_lat);
             let side = if r_lat.abs() > 1e-6 {
                 r_lat.signum()
             } else if k % 2 == 0 {
@@ -123,13 +109,41 @@ pub(super) fn place_run(
                 -1.0
             };
             let flat_radial = shoot_lat * side;
-            let mixed = radial * (1.0 - p.spray_flatten) + flat_radial * p.spray_flatten;
-            radial = if mixed.length_squared() > 1e-12 {
+            let mixed = radial_alt * (1.0 - p.spray_flatten) + flat_radial * p.spray_flatten;
+            radial_alt = if mixed.length_squared() > 1e-12 {
                 mixed.normalized()
             } else {
                 flat_radial
             };
         }
+        // Blend the flattened alternate azimuth continuously toward the opposite-decussate
+        // target so walking `oppositeLeaves` at nonzero `sprayFlatten` never crosses
+        // `shoot_lat`'s sign flip (`r_lat == 0`) discontinuously.
+        let radial = if p.opposite_leaves > 0.0 {
+            let opp = if p.opposite_leaves > 1.0 {
+                1.0
+            } else {
+                p.opposite_leaves
+            };
+            let d_flat = if p.spray_flatten > 0.0 {
+                let perp_alt = binormal * cos_alt - normal * sin_alt;
+                radial_alt
+                    .dot(perp_alt)
+                    .atan2_fixed(radial_alt.dot(dir_alt))
+            } else {
+                0.0
+            };
+            let turn_opp = (k / 2) as f64 * std::f64::consts::FRAC_PI_2 + (k % 2) as f64 * PI;
+            let mut d_opp = (turn_opp - turn_alt).rem_euclid(TAU);
+            if d_opp > PI {
+                d_opp -= TAU;
+            }
+            let turn = turn_alt + (1.0 - opp) * d_flat + opp * d_opp;
+            let (sin, cos) = turn.sin_cos_fixed();
+            normal * cos + binormal * sin
+        } else {
+            radial_alt
+        };
         // The station sits on the shoot axis at contact 0 and on the wood's
         // own surface at 1; between them it walks out along the same radial.
         let mut point = centre + radial * wood;
