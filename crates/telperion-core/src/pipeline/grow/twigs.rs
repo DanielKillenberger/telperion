@@ -1,7 +1,8 @@
 //! Deterministic, light-guided multi-order meso-twig realization into `Tree` (`fn-384`).
-//! Expands carried cohorts into 2-order curved `NodeKind::Twig` runs attached to structural
-//! nodes, records outer-tip `Bloom` seats when flowering is active, and populates `CarriedCrown`
-//! spans for Stage 4 optical-area foliage packing. Zero species branches.
+//! Expands carried cohorts into curved `NodeKind::Twig` runs of up to three orders (a shoot
+//! off the limb, its forks, their spurs) attached to structural nodes, records outer-tip
+//! `Bloom` seats when flowering is active, and populates `CarriedCrown` spans for Stage 4
+//! optical-area foliage packing. Zero species branches.
 
 use super::arena::{try_mark_main_stem, Arena};
 use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan};
@@ -11,6 +12,11 @@ use super::rng::{
 };
 use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
+use super::twig_steer::{
+    arch, bend_most, crook_length, crookedness, ease_node, ease_turn, internode_bound,
+    leaf_persistence, level_off, level_radius, longest_internode, next_internode, node_least,
+    node_spacing, spray_internode, steer_step, turn_between, whips, ShootMotion,
+};
 use crate::math::{Transcendental, Vec3};
 use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree};
 use crate::{Error, Result};
@@ -49,47 +55,14 @@ fn to_yup(p: V3) -> Vec3 {
     Vec3::new(p[0], p[2], -p[1])
 }
 
-#[inline]
-fn steer_step(
-    dir: V3,
-    g_raw: V3,
-    ds: f64,
-    step_frac: f64,
-    pa: f64,
-    traits: &Traits,
-    step_key: u64,
-    droop_mult: f64,
-) -> V3 {
-    let g_perp = sub(g_raw, scale(dir, dot(g_raw, dir)));
-    let gm = norm(g_perp);
-    let g_dir = if gm > 1e-6 {
-        scale(g_perp, 1.0 / (gm + 0.25))
-    } else {
-        [0.0; 3]
-    };
-    let horiz = unit_or([dir[0], dir[1], 0.0], any_perp(dir));
-    let plag_pull = scale(
-        sub(horiz, scale(dir, dot(horiz, dir))),
-        traits.twig_plagiotropy,
-    );
-    let droop = traits.twig_droop_at(pa) * droop_mult * (0.35 + 0.95 * step_frac);
-    let grav = [0.0, 0.0, -droop];
-    let w_phi = unit_f64(step_key) * std::f64::consts::TAU;
-    let sd = any_perp(dir);
-    let bn = unit_or(cross(dir, sd), sd);
-    let w_vec = scale(
-        add(scale(sd, w_phi.cos_fixed()), scale(bn, w_phi.sin_fixed())),
-        0.42 * traits.wander_at(pa),
-    );
-    let delta = scale(
-        add(
-            add(scale(g_dir, traits.twig_light_seek), plag_pull),
-            add(grav, w_vec),
-        ),
-        ds,
-    );
-    unit_or(add(dir, delta), dir)
-}
+/// The reach from which the coarse draw lays a long primary as one span, and
+/// the internode length the species' fork probability was fitted at.
+const COARSE_COLLAPSE_REACH: f64 = 0.36;
+
+/// The length of shoot, in metres, over which its radius halves: wood
+/// thins with its distance from the bearer, so a short shoot ends stout
+/// and a long whip fine.
+const TAPER_LENGTH: f64 = 0.45;
 
 /// The radius a shoot of radius `own` leaves wood of radius `bearer`
 /// with: their geometric mean, at most half again its own, so thin wood eases
@@ -103,36 +76,11 @@ fn flare(own: f64, bearer: f64) -> f64 {
     }
 }
 
-/// Keep synthesized fine twigs above the ground clearance plane (`z >= 0.22 m`
-/// so hanging foliage stays above `y = 0`) by smoothly tilting `dir` upward
-/// while preserving exact segment length. Strictly dormant when `next[2] >= 0.22`.
+/// The length over diameter a shoot's wood carries it at: 50 where it
+/// holds itself up, to 160 on a whip that hangs.
 #[inline]
-fn keep_above_ground(origin: V3, dir: V3, step: f64) -> (V3, V3) {
-    let next = add(origin, scale(dir, step));
-    let clearance = 0.22;
-    let below = step > 1e-9 && next[2] < clearance;
-    if below {
-        let raw_z = (clearance - origin[2]) / step;
-        let need_z = if raw_z < -0.95 {
-            -0.95
-        } else if raw_z > 0.95 {
-            0.95
-        } else {
-            raw_z
-        };
-        let xy_sq = 1.0 - need_z * need_z;
-        let xy = if xy_sq > 0.0 { xy_sq.sqrt() } else { 0.0 };
-        let cur_xy = dir[0].hypot_fixed(dir[1]);
-        let lifted = if cur_xy > 1e-9 {
-            [dir[0] * (xy / cur_xy), dir[1] * (xy / cur_xy), need_z]
-        } else {
-            [xy, 0.0, need_z]
-        };
-        let d_u = unit_or(lifted, [0.0, 0.0, 1.0]);
-        (d_u, add(origin, scale(d_u, step)))
-    } else {
-        (dir, next)
-    }
+fn slenderness(non_weeping: f64) -> f64 {
+    50.0 + 110.0 * (1.0 - non_weeping)
 }
 
 struct ActiveMeta {
@@ -250,88 +198,205 @@ fn collect_active_bearers(
     Ok((bearers, tree_total_leaf))
 }
 
-/// The most a shoot turns at one node, in radians: 18°.
-const BEND_FROM: f64 = 0.314_159_265_358_979_3;
-/// A bend's radius at a hard turn, as a share of the shorter internode
-/// at its joint.
-const BEND_RADIUS: f64 = 0.75;
-/// The most of an internode a bend at one end may take.
-const BEND_MOST: f64 = 0.3;
+/// The radius wood bends at between two internodes, in metres: under
+/// kept needles, and ten times as wide where the leaves fall.
+const BEND_RADIUS: f64 = 0.2;
 
-/// Joint `j` of a shoot as the nodes it is laid with: itself, or, where
-/// it turns too far to read as growth, the nodes of its bend, from where
-/// the wood leaves the straight internode before it to where it meets
-/// the next, no node turning more than `BEND_FROM`. Rigid sprays need
-/// straight wood under them, so a shoot turns between its internodes.
-/// The bend grows from nothing at the turn a joint keeps, so no shoot
-/// changes shape by a step.
-fn bend(pts: &[(V3, f64, V3)], j: usize, out: &mut Vec<(V3, f64, V3)>) {
-    out.clear();
-    let (at, r, _) = pts[j];
-    let (a, b) = (sub(at, pts[j - 1].0), sub(pts[j + 1].0, at));
-    let (la, lb) = (norm(a), norm(b));
-    let (ua, ub) = (unit_or(a, pts[j].2), unit_or(b, pts[j + 1].2));
+/// One point a shoot is laid through.
+#[derive(Clone, Copy)]
+struct Joint {
+    at: V3,
+    radius: f64,
+    /// The heading of the internode into it.
+    dir: V3,
+    /// The weight the internode into it bears foliage with.
+    bears: f64,
+    /// The share of the shoot's length laid at it.
+    along: f64,
+    /// The forks that leave it, and the way the first leaves, across
+    /// the shoot: a second leaves opposite.
+    forks: u8,
+    out: V3,
+    /// At the tip of a shoot of one internode, the heading its end turns
+    /// to; else nothing.
+    bud: V3,
+    /// The key its forks are drawn from.
+    key: u64,
+}
+
+/// Where a fork leaves a laid shoot: the node, and the joint it is.
+#[derive(Clone, Copy)]
+struct Seat {
+    node: u32,
+    at: V3,
+    radius: f64,
+    joint: usize,
+}
+
+/// How far a bend from heading `ua` to `ub` reaches each way from its
+/// corner at its radius, in metres: nothing where the wood does not
+/// turn, so a bend grows from nothing with its turn. Wood that crooks
+/// bends ten times as wide as needled wood, so all but its slightest
+/// turns fill the room they have. None where the two headings give the
+/// bend no plane.
+fn bend_reach(ua: V3, ub: V3, crook: f64) -> Option<f64> {
     // Half the turn, from the two headings' sum and difference.
     let (along, across) = (norm(add(ua, ub)), norm(sub(ub, ua)));
-    let turn = 2.0 * across.atan2_fixed(along);
+    if across < 1e-6 || along < 1e-6 {
+        return None;
+    }
+    Some(BEND_RADIUS * (1.0 + 9.0 * crook) * across / along)
+}
+
+/// Joint `j` of a shoot as the two nodes it is laid with: the ends of its
+/// smooth C¹ bend, from where the wood leaves the straight internode
+/// before it to where it meets the next. A joint turns `NODE_TURN` at
+/// most (`twig_steer::ease_node`), which one curve between two nodes
+/// carries, and one that does not turn stays one node.
+///
+/// Rigid sprays need straight wood under them, so a shoot turns between
+/// its internodes. Under kept needles it does so at the radius of the
+/// shorter one, over `most` of it at most. As far as its wood crooks
+/// (`twig_steer::crookedness`), each internode gives up `most` of itself
+/// to the bend at either end, and both shares to its one bend where its
+/// other end is the shoot's base or its tip: every internode keeps the
+/// same share of its own length straight, and the rest of the shoot is
+/// curve. A bend's longer side is twice its shorter at most, so the
+/// chord between its two nodes turns under 18° from either internode at
+/// the most a joint turns.
+fn bend(pts: &[Joint], j: usize, most: f64, crook: f64, out: &mut Vec<(V3, f64, V3)>) {
+    out.clear();
+    let (at, r) = (pts[j].at, pts[j].radius);
+    let (a, b) = (sub(at, pts[j - 1].at), sub(pts[j + 1].at, at));
+    let (la, lb) = (norm(a), norm(b));
+    let (ua, ub) = (unit_or(a, pts[j].dir), unit_or(b, pts[j + 1].dir));
     // A shoot doubling back on itself has no plane to bend in.
-    if turn <= BEND_FROM || along < 1e-6 {
-        out.push(pts[j]);
+    let Some(reach) = bend_reach(ua, ub, crook) else {
+        out.push((at, r, pts[j].dir));
+        return;
+    };
+    let short = la.min(lb);
+    let room = |own: f64, free: bool| {
+        let all = if free { 2.0 * own } else { own };
+        most * (short + crook * (all - short))
+    };
+    // The base, and the mouth of a collar, lie at none of the length.
+    let (ra, rb) = (
+        room(la, pts[j - 1].along == 0.0),
+        room(lb, j + 2 == pts.len()),
+    );
+    let (ta, tb) = (reach.min(ra).min(2.0 * rb), reach.min(rb).min(2.0 * ra));
+    out.push((
+        sub(at, scale(ua, ta)),
+        r + (pts[j - 1].radius - r) * ta / la,
+        ua,
+    ));
+    out.push((
+        add(at, scale(ub, tb)),
+        r + (pts[j + 1].radius - r) * tb / lb,
+        ub,
+    ));
+}
+
+/// The heading the end of a shoot of one internode turns to when its
+/// node wants `to` after `d`: eased as a joint's, by `least` at least,
+/// and levelled off over the ground from the corner its end turns
+/// about, `room` back from its `tip`, where the turn through all its
+/// room begins. A turn through less of it (`bud_bend`) ends on the line
+/// between that turn's tip and the unturned one, so the turned end is
+/// under the clearance nowhere the unturned internode was over it.
+pub(super) fn bud_heading(tip: V3, d: V3, to: V3, room: f64, least: f64, level: f64) -> V3 {
+    level_off(
+        sub(tip, scale(d, room)),
+        d,
+        ease_node(d, to, least),
+        room,
+        level,
+    )
+}
+
+/// The tip of a shoot of one internode as the nodes it is laid with. It
+/// has no joint to turn at, so as far as its wood crooks its end turns
+/// as it would into a second internode, whether it ends in a bud or in
+/// a pair of forks, through the two shares of the internode a joint
+/// would bend through: the node its straight wood ends at, and its tip,
+/// a share on along its bud's heading from the corner a joint would
+/// have. Under kept needles it stays one node.
+///
+/// A curve is drawn into its last point along its last chord
+/// (`surface::frames`), which here lies half-way between the internode
+/// and the bud: the wood's end stands off the internode's line as a
+/// joint's bend would, and its last heading is half the bud's turn.
+fn bud_bend(pts: &[Joint], most: f64, crook: f64, out: &mut Vec<(V3, f64, V3)>) {
+    out.clear();
+    let (from, tip) = (pts[pts.len() - 2], pts[pts.len() - 1]);
+    let len = norm(sub(tip.at, from.at));
+    let half =
+        bend_reach(tip.dir, tip.bud, crook).map_or(0.0, |reach| reach.min(crook * most * len));
+    if half <= 0.0 {
+        out.push((tip.at, tip.radius, tip.dir));
         return;
     }
-    let half = across / along;
-    let share = (BEND_RADIUS * (half - (0.5 * BEND_FROM).tan_fixed())).min(BEND_MOST);
-    let t = share * la.min(lb);
-    let (r0, r1) = (
-        r + (pts[j - 1].1 - r) * t / la,
-        r + (pts[j + 1].1 - r) * t / lb,
-    );
-    // Equal edges, each turned `turn / n` from the last, close the gap
-    // between the two straight internodes.
-    let n = (turn / BEND_FROM).ceil() as usize;
-    let heading = |k: usize| {
-        let u = k as f64 / n as f64;
-        let (wa, wb) = (((1.0 - u) * turn).sin_fixed(), (u * turn).sin_fixed());
-        unit_or(add(scale(ua, wa), scale(ub, wb)), ub)
+    let corner = sub(tip.at, scale(tip.dir, half));
+    out.push((
+        sub(corner, scale(tip.dir, half)),
+        tip.radius + (from.radius - tip.radius) * 2.0 * half / len,
+        tip.dir,
+    ));
+    out.push((add(corner, scale(tip.bud, half)), tip.radius, tip.bud));
+}
+
+/// The place and heading of each node a shoot through `at` is laid with
+/// at joint `j`, or at its tip where its end turns to `bud`: the bend's
+/// rule on its own, for `attachment_tests`.
+#[cfg(test)]
+pub(super) fn bend_nodes(at: &[V3], j: usize, bud: V3, (most, crook): (f64, f64)) -> Vec<(V3, V3)> {
+    let last = at.len() - 1;
+    let joint = |(i, &p): (usize, &V3)| Joint {
+        at: p,
+        radius: 0.002,
+        dir: unit_or(sub(p, at[i.saturating_sub(1)]), [1.0, 0.0, 0.0]),
+        bears: 1.0,
+        along: i as f64 / last as f64,
+        forks: 0,
+        out: [0.0; 3],
+        bud: if i == last { bud } else { [0.0; 3] },
+        key: 0,
     };
-    let reach: f64 = (1..n)
-        .map(|k| ((k as f64 / n as f64 - 0.5) * turn).cos_fixed())
-        .sum();
-    let edge = t * along / reach;
-    let mut p = sub(at, scale(ua, t));
-    out.push((p, r0, ua));
-    for k in 1..n {
-        let u = k as f64 / (n - 1) as f64;
-        if k + 1 == n {
-            out.push((add(at, scale(ub, t)), r1, ub));
-        } else {
-            p = add(p, scale(heading(k), edge));
-            out.push((p, r0 + (r1 - r0) * u, heading(k)));
-        }
+    let pts: Vec<Joint> = at.iter().enumerate().map(joint).collect();
+    let mut out = Vec::new();
+    if j < last {
+        bend(&pts, j, most, crook, &mut out);
+    } else {
+        bud_bend(&pts, most, crook, &mut out);
     }
+    out.into_iter()
+        .map(|(p, _, heading)| (p, heading))
+        .collect()
 }
 
 /// Record bearing edges only after their wood exists. The first point
 /// connects to the structural branch, or is the shared node at a fork.
-/// A joint between is laid as the nodes of its bend, and the internode
-/// into the first of them bears. `seats` takes that first node of every
-/// joint and of the tip, with its place and radius: where a fork leaves.
+/// A joint between is laid as the two nodes of its bend, as is a tip
+/// whose bud turns, and the internode into the first of them bears.
+/// `seats` takes the first node of every joint and the last of the tip,
+/// with its place and radius: where a fork leaves.
 #[allow(clippy::too_many_arguments)]
 fn push_twig_chain(
     tree: &mut Tree,
     parent_node: u32,
-    pts: &[(V3, f64, V3)],
+    pts: &[Joint],
     fallback_sd: V3,
     base_key: u64,
     flowering_share: f64,
     spans: &mut Vec<CarriedSpan>,
-    first_weight: f64,
-    seats: &mut Vec<(u32, V3, f64)>,
+    (most, crook): (f64, f64),
+    seats: &mut Vec<Seat>,
 ) -> Result<()> {
     seats.clear();
-    let mut ends = Vec::with_capacity(4);
-    // A joint's turn is under a half turn: ten nodes at most.
-    let add = 10 * pts.len();
+    let mut ends = Vec::with_capacity(2);
+    // A joint, and a tip, is two nodes at most.
+    let add = 2 * pts.len();
     let per_node = std::mem::size_of::<Node>()
         + std::mem::size_of::<[f32; 6]>()
         + std::mem::size_of::<u32>()
@@ -346,16 +411,18 @@ fn push_twig_chain(
     tree.keys.try_reserve(add).map_err(refused)?;
     tree.grown.try_reserve(add).map_err(refused)?;
     let run_branch = tree.nodes.len() as u32;
-    let base_r = pts[0].1.max(0.0003);
+    let base_r = pts[0].radius.max(0.0003);
     let mut parent = parent_node;
     let mut prev_pos = tree.nodes[parent_node as usize].position;
     let last = pts.len() - 1;
     for idx in 0..=last {
         if idx > 0 && idx < last {
-            bend(pts, idx, &mut ends);
+            bend(pts, idx, most, crook, &mut ends);
+        } else if idx > 0 && pts[idx].bud != [0.0; 3] {
+            bud_bend(pts, most, crook, &mut ends);
         } else {
             ends.clear();
-            ends.push(pts[idx]);
+            ends.push((pts[idx].at, pts[idx].radius, pts[idx].dir));
         }
         for (end, &(pt, rad, dir)) in ends.iter().enumerate() {
             let pos = to_yup(pt);
@@ -383,7 +450,7 @@ fn push_twig_chain(
             // A fork's first point is its bearer's node: its wood starts
             // from the radius it has there.
             node.start_radius = if parent == parent_node {
-                r.max(pts[0].1)
+                r.max(pts[0].radius)
             } else {
                 tree.nodes[parent as usize].radius.max(r)
             };
@@ -403,15 +470,22 @@ fn push_twig_chain(
             tree.keys
                 .push((key_mix(base_key, idx as u64, 0x6B65, end as u64) & 0xFFFF_FFFF) as u32);
             tree.grown.push(seg_len);
-            if idx > 0 && end == 0 {
-                seats.push((node_idx, pt, rad));
-                let weight = if idx == 1 { first_weight } else { 1.0 };
-                if weight > 0.0 {
-                    spans.push(CarriedSpan {
-                        node: node_idx,
-                        weight,
-                    });
-                }
+            if idx > 0 && end == 0 && pts[idx].bears > 0.0 {
+                spans.push(CarriedSpan {
+                    node: node_idx,
+                    weight: pts[idx].bears,
+                });
+            }
+            // A fork leaves a joint where its bend begins, and a tip at
+            // its end.
+            let seat = if idx == last { ends.len() - 1 } else { 0 };
+            if idx > 0 && end == seat {
+                seats.push(Seat {
+                    node: node_idx,
+                    at: pt,
+                    radius: rad,
+                    joint: idx,
+                });
             }
             parent = node_idx;
             prev_pos = pos;
@@ -426,6 +500,415 @@ fn push_twig_chain(
             node: parent,
             share: flowering_share,
         });
+    }
+    Ok(())
+}
+
+/// What the shoots of one bearer share.
+struct Bearing<'a> {
+    traits: &'a Traits,
+    /// The light's gradient and its level at the bearer.
+    light: V3,
+    level: f64,
+    side: V3,
+    evergreen: f64,
+    /// How far the leaves fall each year, in `[0, 1]`.
+    leafy: f64,
+    /// How far the bearer's shoots are stiff leafy wood, in `[0, 1]`:
+    /// nothing on a whip or under kept needles.
+    gnarl: f64,
+    /// How much tighter than a whip its wood turns as it grows.
+    supple: f64,
+    /// The chance a joint that forks does so to both sides.
+    pair: f64,
+    /// A shoot's least radius for a metre of its length, in metres.
+    stout: f64,
+    r_floor: f64,
+    /// The detail floor, and whether a shoot under it is dropped whole.
+    floor: f64,
+    long: bool,
+    /// Where on the tree its forks stand, and how they weep there.
+    fork_pa: f64,
+    fork_droop: f64,
+}
+
+/// One shoot to lay: a primary off the limb, a fork off a shoot, or a
+/// spur off a fork.
+#[derive(Clone, Copy)]
+struct Shoot {
+    key: u64,
+    order: usize,
+    origin: V3,
+    dir: V3,
+    len: f64,
+    /// Its own radius at its base, and its bearer's there.
+    radius: f64,
+    bearer_radius: f64,
+    /// How far its base lies inside the bearer's wood, in metres, where
+    /// that is thick enough to hide it; else zero. Its length is laid
+    /// from there.
+    collar: f64,
+    pa: f64,
+    motion: ShootMotion,
+    /// The weight of its basal internode, once it has `bare_from`.
+    first_bears: f64,
+    bare_from: usize,
+    /// The fewest internodes it is laid with.
+    least: usize,
+    /// How much sooner than by rounding its length is laid as one more
+    /// internode.
+    sooner: f64,
+    /// Laid as one span under the detail floor, bearing this weight.
+    coarse: Option<f64>,
+    bloom: f64,
+}
+
+/// The weight an internode of length `ds` bears with where a spray seats
+/// anywhere along the wood: its length in node spacings, by the share of
+/// a whole spray's area one fitted to it keeps. Kept needles clothe a
+/// span by its own length, at a weight of one.
+#[inline]
+fn bears_by(traits: &Traits, ds: f64) -> f64 {
+    let fit = (ds / spray_internode(traits)).min(1.0);
+    ds / node_spacing(traits) * fit * fit
+}
+
+/// The buffers one order of shoot is laid in.
+#[derive(Default)]
+struct Laid {
+    chain: Vec<Joint>,
+    seats: Vec<Seat>,
+}
+
+/// The chance a joint forks, at the end of an internode of length `ds`
+/// that ends `sf` of the way along its shoot. A primary forks as often
+/// a shoot as the species' rate fitted at `COARSE_COLLAPSE_REACH`, at
+/// whatever internode it is laid, and oftener as its wood is stiff and
+/// its laterals short, most under a lit tip. A fork forks only as far as
+/// that; a spur never.
+#[inline]
+fn fork_chance(b: &Bearing, sh: &Shoot, ds: f64, sf: f64) -> f64 {
+    let ref_joints = (sh.len / COARSE_COLLAPSE_REACH - 0.12).max(1.0);
+    // Joints that fork one way make up the forks a pair would have been.
+    let single = (1.0 + b.traits.twig_fork_prob) / (1.0 + b.pair);
+    let crowd = single * (1.0 + b.gnarl * (0.4 + 1.2 * sf * b.level));
+    let share = (crowd * ref_joints * ds / (sh.len - ds).max(ds)).min(1.0);
+    let depth = match sh.order {
+        1 => 1.0,
+        2 => b.gnarl * (0.35 + 0.65 * b.level),
+        _ => 0.0,
+    };
+    b.traits.twig_fork_prob * share * depth
+}
+
+/// The way a fork leaves the joint that ends internode `st` of `sh`,
+/// whose heading is `d`, across the shoot: from the node's own leaf,
+/// round the shoot by the phyllotaxis, to alternate sides as the spray
+/// is flat.
+fn fork_way(b: &Bearing, sh: &Shoot, st: usize, d: V3) -> V3 {
+    let side_ax = unit_or(cross(d, [0.0, 0.0, 1.0]), any_perp(d));
+    let up_ax = unit_or(cross(side_ax, d), any_perp(d));
+    let phi = sh.motion.phi0 + (st as f64) * b.traits.phyllotaxis_rad;
+    let alt = if (st & 1) == 0 { 1.0 } else { -1.0 };
+    let flat = sh.motion.planarity;
+    let (across, up) = (
+        phi.cos_fixed() * (1.0 - flat) + alt * flat,
+        phi.sin_fixed() * (1.0 - flat),
+    );
+    fork_side((side_ax, up_ax), (across, up), b.leafy)
+}
+
+/// The side a fork leaves on round its shoot, in the shoot's frame of
+/// `side_ax` and `up_ax`: its node's own leaf (`across` and `up` in that
+/// frame) where the leaves fall each year, and that leaf pressed into
+/// the frond's plane by the share of needles, so under kept needles a
+/// fork leaves level, on the side its leaf stands. One rule with no
+/// second direction to turn towards, so no degree of `leafy` and no
+/// place in the phyllotaxis is a step while any leaf is shed; under
+/// needles alone a side is one of two.
+pub(super) fn fork_side((side_ax, up_ax): (V3, V3), (across, up): (f64, f64), leafy: f64) -> V3 {
+    unit_or(
+        add(scale(side_ax, across), scale(up_ax, leafy * up)),
+        side_ax,
+    )
+}
+
+/// Lay `sh` into `chain`: its base, its collar where it comes out of
+/// wood that hides it, and a joint at the end of every internode, each
+/// steered from the last and marked with the forks that leave it.
+fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
+    let traits = b.traits;
+    let spacing = node_spacing(traits);
+    let level = level_radius(internode_bound(traits));
+    chain.clear();
+    let (mut p, mut d) = (sh.origin, sh.dir);
+    let base_r = flare(sh.radius, sh.bearer_radius);
+    let base = Joint {
+        at: p,
+        radius: base_r,
+        dir: d,
+        bears: 0.0,
+        along: 0.0,
+        forks: 0,
+        out: [0.0; 3],
+        bud: [0.0; 3],
+        key: 0,
+    };
+    chain.push(base);
+    let (mut along, mut hidden) = (0.0_f64, sh.collar);
+    let (mut spine, mut line) = (d, d);
+    let (mut prev_r, mut fork_taper, mut recoil) = (base_r, 1.0_f64, 0.0_f64);
+    let mut st = 0usize;
+    // On a sympodial shoot the forks go on and the leader gives way: it
+    // ends in a pair as often as it aborts, and gives up to one fork
+    // three tenths as much of the length it has left.
+    let ends = traits.sympodial_abort * b.leafy;
+    let mut len = sh.len;
+    while len - along > 1e-9 {
+        st += 1;
+        let ds = if sh.coarse.is_some() {
+            len - along
+        } else {
+            // A whip asks where its spine goes over the next spacing.
+            let turn = if whips(traits) {
+                let ahead = ((along + spacing) / len).min(1.0);
+                let (to, _) = steer_step(
+                    spine, b.light, spacing, st, ahead, sh.pa, traits, None, sh.motion, recoil,
+                );
+                // The ground may turn it sooner than its own weight.
+                let to = level_off(p, d, to, longest_internode(traits), level);
+                (turn_between(line, spine), turn_between(spine, to))
+            } else {
+                (0.0, 0.0)
+            };
+            let (least, sooner) = if st == 1 {
+                (sh.least, sh.sooner)
+            } else {
+                (1, 0.0)
+            };
+            next_internode(traits, len, along, turn, least, sooner)
+        };
+        along += ds;
+        let sf = (along / len).min(1.0);
+        let (next_spine, offset) = steer_step(
+            spine,
+            b.light,
+            ds,
+            st,
+            sf,
+            sh.pa,
+            traits,
+            Some(key_mix(sh.key, st as u64, 7, 8)),
+            sh.motion,
+            recoil,
+        );
+        // The shoot's line follows its spine as wood can turn; the node
+        // stands the internode off that line.
+        line = ease_turn(line, next_spine, ds * b.supple);
+        let wants = unit_or(add(line, offset), line);
+        // A joint turns; a shoot's first internode only leaves its bearer.
+        let least = if st > 1 { node_least(traits) } else { 0.0 };
+        d = level_off(p, d, ease_node(d, wants, least), hidden + ds, level);
+        if st == 1 {
+            // A shoot leaves its bearer along its first internode.
+            chain[0].dir = d;
+        }
+        if hidden > 0.0 {
+            // It runs straight out through the collar.
+            p = add(p, scale(d, hidden));
+            chain.push(Joint {
+                at: p,
+                dir: d,
+                ..base
+            });
+            hidden = 0.0;
+        }
+        p = add(p, scale(d, ds));
+        spine = next_spine;
+        // Wood thins with its distance from the collar, never thickens.
+        let r = (sh.radius * fork_taper / (1.0 + along / TAPER_LENGTH))
+            .min(prev_r)
+            .max(b.r_floor);
+        prev_r = r;
+        // A fork takes wood with it, and one that leaves on one side
+        // leans the leader the other way.
+        let key = key_mix(sh.key, TAG_SUB, st as u64, 0);
+        let tip = len - along <= 1e-9;
+        let (mut forks, mut out) = (0u8, [0.0; 3]);
+        recoil = 0.0;
+        if !tip && unit_f64(key) < fork_chance(b, sh, ds, sf) {
+            out = fork_way(b, sh, st, d);
+            if unit_f64(key_mix(key, 9, 10, 11)) <= b.pair {
+                forks = 2;
+                fork_taper *= 0.87;
+                if unit_f64(key_mix(key, 12, 13, 14)) < ends {
+                    len = along;
+                }
+            } else {
+                forks = 1;
+                fork_taper *= 0.92;
+                let side_ax = unit_or(cross(d, [0.0, 0.0, 1.0]), any_perp(d));
+                recoil = if dot(out, side_ax) < 0.0 { 1.0 } else { -1.0 };
+                len = along + (len - along) * (1.0 - 0.3 * ends);
+            }
+        }
+        chain.push(Joint {
+            at: p,
+            radius: r,
+            dir: d,
+            bears: sh
+                .coarse
+                .unwrap_or(1.0 + b.leafy * (bears_by(traits, ds) - 1.0)),
+            along: sf,
+            forks,
+            out,
+            bud: [0.0; 3],
+            key,
+        });
+    }
+    let first = if sh.collar > 0.0 { 2 } else { 1 };
+    // A shoot of one internode has no joint to turn at: where its wood
+    // crooks, its end turns as the shoot would into a second.
+    if st == 1 && sh.coarse.is_none() && crookedness(traits) > 0.0 {
+        let key = Some(key_mix(sh.key, 2, 7, 8));
+        let (to, offset) = steer_step(
+            spine, b.light, along, 2, 1.0, sh.pa, traits, key, sh.motion, 0.0,
+        );
+        let line = ease_turn(line, to, along * b.supple);
+        let wants = unit_or(add(line, offset), line);
+        // All the room its end may turn in (`bud_bend`).
+        let room = crookedness(traits) * bend_most(traits) * along;
+        chain[first].bud = bud_heading(p, d, wants, room, node_least(traits), level);
+    }
+    // The base of a shoot of several internodes is bare, or bears less.
+    if sh.coarse.is_none() && st >= sh.bare_from {
+        chain[first].bears *= sh.first_bears;
+    }
+}
+
+/// The fork that leaves `joint` of `sh` at `seat` the way `out`, the
+/// `si`th there: shorter than its bearer and further out shorter still,
+/// and on stiff leafy wood compact, each by its own draw, so the forks
+/// of one shoot are a few long laterals among short spurs.
+fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: V3) -> Shoot {
+    let traits = b.traits;
+    let (d_main, fk) = (joint.dir, joint.key);
+    let side_ax = unit_or(cross(d_main, [0.0, 0.0, 1.0]), any_perp(d_main));
+    let up_ax = unit_or(cross(side_ax, d_main), any_perp(d_main));
+    let sk = key_mix(fk, si as u64, 0x5355, 0);
+    let raw = sh.len * (1.0 - 0.55 * joint.along) * (0.45 + 0.30 * unit_f64(key_mix(fk, 1, 2, 3)));
+    let own = unit_f64(key_mix(sk, 59, 61, 67));
+    let compact = 1.0 - 0.8 * b.gnarl * (1.0 - own * own);
+    let len = (raw * compact).max(0.10 * (1.0 - 0.65 * b.gnarl) + 0.10 * b.evergreen);
+    let radius = ((0.72 + 0.13 * b.gnarl) * seat.radius)
+        .max(len * b.stout)
+        .min(0.9 * seat.radius)
+        .max(b.r_floor);
+    let planarity = traits.planarity_at(b.fork_pa).max(traits.twig_plagiotropy);
+    // A fork leaves at its own angle, not every one alike.
+    let splay = 0.44 + 0.42 * unit_f64(key_mix(sk, 1, 2, 3));
+    let fwd = 0.54 + 0.28 * unit_f64(key_mix(sk, 4, 5, 6));
+    let pitch_j = (unit_f64(key_mix(sk, 7, 8, 9)) - 0.5) * (0.48 * (1.0 - 0.35 * planarity));
+    let pitch = 0.22 * (1.0 - traits.twig_plagiotropy) - 0.25 * b.fork_droop + pitch_j;
+    let dir = unit_or(
+        add(
+            add(scale(d_main, fwd), scale(out, splay)),
+            scale(up_ax, pitch),
+        ),
+        d_main,
+    );
+    let sweep = 1.1 + 0.9 * traits.wander_at(b.fork_pa) + 0.5 * traits.sympodial_abort;
+    // Stiff leafy wood hooks a fork up and along its bearer, by a turn of
+    // its own over its length, the tighter the shorter it is.
+    let hooks = b.gnarl * (0.35 + 0.5 * unit_f64(key_mix(sk, 83, 89, 97)));
+    let hook = scale(
+        unit_or(add(scale(d_main, 0.45), [0.0, 0.0, 0.9]), d_main),
+        (hooks / len).min(9.0),
+    );
+    Shoot {
+        key: sk,
+        order: sh.order + 1,
+        origin: seat.at,
+        dir,
+        len,
+        radius,
+        bearer_radius: seat.radius,
+        collar: 0.0,
+        pa: b.fork_pa,
+        motion: ShootMotion {
+            phi0: unit_f64(key_mix(sk, 11, 13, 17)) * std::f64::consts::TAU,
+            sweep_lat: arch(unit_f64(key_mix(sk, 19, 23, 29))) * sweep,
+            sweep_up: arch(unit_f64(key_mix(sk, 31, 37, 41))) * (0.8 * sweep),
+            wave_phase: unit_f64(key_mix(sk, 43, 47, 53)) * std::f64::consts::TAU,
+            planarity,
+            evergreen: b.evergreen,
+            droop_mult: 0.85,
+            light_level: b.level,
+            length: len,
+            crook_length: crook_length(unit_f64(key_mix(sk, 71, 73, 79))),
+            hook,
+        },
+        // A fork's first internode is bare where the leaves fall each
+        // year, as the base of a shoot is. Kept needles clothe it, and
+        // alone it bears.
+        first_bears: leaf_persistence(traits),
+        bare_from: 2,
+        // A fork is a shoot with a joint, not a stick, as soon as it has
+        // the length of two nodes.
+        least: if len >= 1.75 * node_spacing(traits) {
+            2
+        } else {
+            1
+        },
+        // Under kept needles a fork is jointed as soon as each internode
+        // still carries its rigid spray, and in stiff leafy wood as soon
+        // as it has a hook to turn through.
+        sooner: 0.45 * leaf_persistence(traits) + 0.5 * b.gnarl,
+        coarse: None,
+        bloom: if b.floor > radius { 0.0 } else { sh.bloom },
+    }
+}
+
+/// Lay `sh` on `parent` and, from the joints that fork, the shoots that
+/// leave it, each in the next of `laid`.
+fn grow_shoot(
+    b: &Bearing,
+    sh: &Shoot,
+    parent: u32,
+    tree: &mut Tree,
+    spans: &mut Vec<CarriedSpan>,
+    laid: &mut [Laid],
+) -> Result<()> {
+    let Some((mine, rest)) = laid.split_first_mut() else {
+        return Ok(());
+    };
+    lay_shoot(b, sh, &mut mine.chain);
+    push_twig_chain(
+        tree,
+        parent,
+        &mine.chain,
+        b.side,
+        sh.key,
+        sh.bloom,
+        spans,
+        (bend_most(b.traits), crookedness(b.traits)),
+        &mut mine.seats,
+    )?;
+    for seat in &mine.seats {
+        let joint = &mine.chain[seat.joint];
+        for si in 0..usize::from(joint.forks) {
+            let out = if si == 0 {
+                joint.out
+            } else {
+                scale(joint.out, -1.0)
+            };
+            let fork = fork_of(b, sh, joint, seat, si, out);
+            // A short primary's forks bear most of its sprays.
+            if b.long && b.floor > fork.radius {
+                continue;
+            }
+            grow_shoot(b, &fork, seat.node, tree, spans, rest)?;
+        }
     }
     Ok(())
 }
@@ -474,9 +957,16 @@ pub fn append_carried_twigs(
             store: "twig layer",
             needed: (bearers.len() * std::mem::size_of::<CarriedBearer>()) as u64,
         })?;
-    let mut chain: Vec<(V3, f64, V3)> = Vec::with_capacity(8);
-    let (mut seats, mut fork_seats) = (Vec::with_capacity(4), Vec::with_capacity(2));
+    // A primary, its forks and their spurs.
+    let mut laid = [Laid::default(), Laid::default(), Laid::default()];
     let mut skipped_any = false;
+    let leafy = 1.0 - leaf_persistence(traits);
+    // Leaves stand in pairs where each pair is a quarter turn from the
+    // last, and so do the forks from their buds; round a spiral they
+    // stand alone. Under kept needles a joint forks to both sides as
+    // often as it forks.
+    let decussate = (traits.phyllotaxis_rad - std::f64::consts::FRAC_PI_2) / 0.25;
+    let pair = traits.twig_fork_prob * (1.0 - leafy * (1.0 - 1.0 / (1.0 + decussate * decussate)));
 
     for b_info in &bearers {
         let i = b_info.seg_idx;
@@ -518,7 +1008,6 @@ pub fn append_carried_twigs(
         } else {
             young * (traits.leaf_years - 1.0) / 4.0
         };
-        let g_seg = light.gradient(s.midpoint_v3());
         let wood_factor = if b_info.is_end {
             1.0
         } else {
@@ -548,8 +1037,7 @@ pub fn append_carried_twigs(
         };
         let phi0 = unit_f64(key_mix(s.key, TAG_TWIG, 999, 0)) * std::f64::consts::TAU;
         let ins_tw = traits.insertion_at(s.pa.max(0.55));
-        let sub_pa = (s.pa + 0.15).min(1.0);
-        let sub_droop_eff = traits.twig_droop_at(sub_pa).min(1.5);
+        let fork_pa = (s.pa + 0.15).min(1.0);
         let p_eff = traits.planarity_at(s.pa);
         let r_pipe = (b_info.eff_leaf
             / ((n_twigs as f64)
@@ -557,20 +1045,39 @@ pub fn append_carried_twigs(
                 * traits.leaf_per_sapwood_lo.max(0.05)
                 * 1e4))
             .sqrt();
-        let r_floor = if 0.09 * traits.primary_radius_m > 0.0003 {
-            0.09 * traits.primary_radius_m
-        } else {
-            0.0003
-        };
+        // How far the bearer's shoots hold themselves up: none of a
+        // whip's droop in them.
+        let non_weeping = 1.0 / (1.0 + traits.twig_droop_at(s.pa) / 1.10);
+        let gnarl = leafy * non_weeping;
+        // Stiff leafy wood ends stout, in a bud; a whip or a frond fine.
+        let r_floor = (traits.primary_radius_m * (0.09 + 0.16 * gnarl)).max(0.0003);
         // A shoot is never thinner at its base than a living tip.
         let r_least = r_floor.max(0.0010);
         let r0 = r_pipe.clamp(r_least, b_info.r_par.min(0.0038).max(r_least));
         let mut leaf_spans = Vec::with_capacity(16);
         // Retain the joints of short primaries. Even one merged step
         // would admit a shootlet too long for either natural internode.
-        let step_length = 0.36;
-        let long = traits.twig_reach_m >= step_length;
+        let long = traits.twig_reach_m >= COARSE_COLLAPSE_REACH;
         let coarse = floor > r0 && long;
+        let bearing = Bearing {
+            traits,
+            light: light.gradient(s.midpoint_v3()),
+            level: b_info.l_seg,
+            side: sd,
+            evergreen,
+            leafy,
+            gnarl,
+            supple: 1.0 + 2.0 * gnarl,
+            pair,
+            stout: leafy * 0.5 / slenderness(non_weeping),
+            r_floor,
+            floor,
+            long,
+            fork_pa,
+            fork_droop: traits.twig_droop_at(fork_pa).min(1.5),
+        };
+        let shoot_planarity = p_eff.max(traits.twig_plagiotropy);
+        let wander_s = traits.wander_at(s.pa);
         for tw in 0..n_twigs {
             let k = key_mix(s.key, TAG_TWIG, tw as u64, 0);
             let u_al = ((tw as f64) + 0.25 + 0.5 * unit_f64(k)) / (n_twigs as f64);
@@ -586,7 +1093,7 @@ pub fn append_carried_twigs(
             let bn = unit_or(cross(h, sd), any_perp(h));
             let sd_orth = unit_or(cross(bn, h), sd);
             let phi_sp = phi0 + (tw as f64) * traits.phyllotaxis_rad;
-            let phi = if p_eff > 0.0 {
+            let phi_base = if p_eff > 0.0 {
                 let flank = unit_or(cross([0.0, 0.0, 1.0], h), sd_orth);
                 let phi_f = dot(flank, bn).atan2_fixed(dot(flank, sd_orth));
                 let target = phi_f + std::f64::consts::PI * f64::from((tw as u32) & 1);
@@ -598,10 +1105,15 @@ pub fn append_carried_twigs(
             } else {
                 phi_sp
             };
+            // A little spread in azimuth, so a flat bough is no comb.
+            let phi_jitter = (unit_f64(key_mix(k, 17, 19, 23)) - 0.5)
+                * (0.28 + 0.34 * (1.0 - p_eff))
+                * (1.0 - 0.50 * evergreen);
+            let phi = phi_base + phi_jitter;
             let radial = add(scale(sd_orth, phi.cos_fixed()), scale(bn, phi.sin_fixed()));
             let rot_ax = unit_or(cross(h, radial), bn);
             let tilt = ins_tw * (0.70 + 0.42 * unit_f64(key_mix(k, 1, 2, 3)));
-            let mut d = unit_or(rodrigues(h, rot_ax, tilt), radial);
+            let d = unit_or(rodrigues(h, rot_ax, tilt), radial);
 
             let r_h = p[0].hypot_fixed(p[1]);
             let rad_scale = if traits.twig_radial_scale > 0.0 {
@@ -624,149 +1136,64 @@ pub fn append_carried_twigs(
                 * rad_scale
                 * (0.55 + 0.65 * unit_f64(key_mix(k, 4, 5, 6)))
                 * (0.55 + 0.45 * wood_factor);
-            let n_steps = if coarse {
-                1
+            // A shoot of length has wood to carry it, within its bearer's.
+            let radius = if coarse {
+                r0
             } else {
-                ((len / step_length).round() as usize).clamp(2, 4)
+                r0.max((len * bearing.stout).min(0.7 * b_info.r_par))
             };
-            let ds = len / (n_steps as f64);
-            chain.clear();
-            chain.push((p, flare(r0, b_info.r_par), d));
-
-            for st in 1..=n_steps {
-                let sf = (st as f64) / (n_steps as f64);
-                let d_raw = steer_step(
-                    d,
-                    g_seg,
-                    ds,
-                    sf,
-                    s.pa,
-                    traits,
-                    key_mix(k, st as u64, 7, 8),
-                    droop_base,
-                );
-                let (d_cl, p_next) = keep_above_ground(p, d_raw, ds);
-                d = d_cl;
-                let r_st_raw = r0 * (1.0 - 0.65 * sf);
-                let r_st = if r_st_raw > r_floor {
-                    r_st_raw
-                } else {
-                    r_floor
-                };
-                chain.push((p_next, r_st, d));
-                p = p_next;
-            }
-            let tip_bloom = if b_info.is_end && floor <= r0 {
-                flowering_share
+            // Wood thick enough hides a shoot's base: its collar stands
+            // where it comes out. Kept needles hide a base themselves.
+            let leaves = norm(cross(h, d)).max(0.5);
+            let collar = if !coarse && leafy * b_info.r_par > 2.0 * radius {
+                b_info.r_par / leaves
             } else {
                 0.0
             };
-            // A collapsed primary loses all its fork bearings. Beyond the
-            // first step, carry one expected flank on the surviving wood.
-            // The packer still fits every spray to the real edge.
-            let first_weight = if coarse && len > step_length {
-                1.0 + traits.twig_fork_prob * (len - step_length) / len
-            } else if n_steps <= 2 {
-                1.0
-            } else {
-                evergreen
+            let sweep_mag = 1.1 + 0.9 * wander_s + 0.5 * traits.sympodial_abort;
+            // A longer shoot's basal internode bears less as the shoot
+            // weeps, whose whips hang bare near the limb.
+            let basal = 1.0 / (1.0 + traits.twig_droop_at(s.pa) * droop_base / 1.10);
+            let shoot = Shoot {
+                key: k,
+                order: 1,
+                origin: p,
+                dir: d,
+                len,
+                radius,
+                bearer_radius: b_info.r_par,
+                collar,
+                pa: s.pa,
+                motion: ShootMotion {
+                    phi0: unit_f64(key_mix(k, 29, 31, 37)) * std::f64::consts::TAU,
+                    sweep_lat: arch(unit_f64(key_mix(k, 41, 43, 47))) * sweep_mag,
+                    sweep_up: arch(unit_f64(key_mix(k, 53, 59, 61))) * (0.8 * sweep_mag),
+                    wave_phase: unit_f64(key_mix(k, 67, 71, 73)) * std::f64::consts::TAU,
+                    planarity: shoot_planarity,
+                    evergreen,
+                    droop_mult: droop_base,
+                    light_level: b_info.l_seg,
+                    length: len,
+                    crook_length: crook_length(unit_f64(key_mix(k, 79, 83, 89))),
+                    hook: [0.0; 3],
+                },
+                first_bears: basal.max(evergreen),
+                bare_from: 3,
+                least: 2,
+                sooner: 0.0,
+                // A collapsed primary loses all its fork bearings. Beyond
+                // the first step, carry one expected flank on the
+                // surviving wood.
+                coarse: coarse.then(|| {
+                    1.0 + traits.twig_fork_prob * (len - COARSE_COLLAPSE_REACH).max(0.0) / len
+                }),
+                bloom: if b_info.is_end && floor <= r0 {
+                    flowering_share
+                } else {
+                    0.0
+                },
             };
-            push_twig_chain(
-                tree,
-                par_node,
-                &chain,
-                sd,
-                k,
-                tip_bloom,
-                &mut leaf_spans,
-                first_weight,
-                &mut seats,
-            )?;
-            for st in 1..n_steps {
-                let d = chain[st].2;
-                // A fork leaves where the internode into its joint ends.
-                let (parent, p_next, r_st) = seats[st - 1];
-                let sf = st as f64 / n_steps as f64;
-                let bn = any_perp(d);
-                let fk = key_mix(k, TAG_SUB, st as u64, 0);
-                if unit_f64(fk) < traits.twig_fork_prob {
-                    let side_ax = unit_or(cross(d, [0.0, 0.0, 1.0]), any_perp(d));
-                    let up_ax = unit_or(cross(side_ax, d), bn);
-                    let min_sub = 0.10 + 0.10 * evergreen;
-                    let sub_raw =
-                        len * (1.0 - 0.55 * sf) * (0.45 + 0.30 * unit_f64(key_mix(fk, 1, 2, 3)));
-                    let sub_len = if sub_raw > min_sub { sub_raw } else { min_sub };
-                    for (si, &sgn) in [-1.0_f64, 1.0_f64].iter().enumerate() {
-                        if si == 1 && unit_f64(key_mix(fk, 9, 10, 11)) > traits.twig_fork_prob {
-                            continue;
-                        }
-                        let s_d0 = unit_or(
-                            add(
-                                add(scale(d, 0.65), scale(side_ax, 0.68 * sgn)),
-                                scale(
-                                    up_ax,
-                                    0.22 * (1.0 - traits.twig_plagiotropy) - 0.25 * sub_droop_eff,
-                                ),
-                            ),
-                            d,
-                        );
-                        let sd1_raw = steer_step(
-                            s_d0,
-                            g_seg,
-                            0.5 * sub_len,
-                            0.4,
-                            sub_pa,
-                            traits,
-                            key_mix(fk, si as u64, 12, 13),
-                            0.75,
-                        );
-                        let (sd1, sp1) = keep_above_ground(p_next, sd1_raw, 0.5 * sub_len);
-                        let sd2_raw = steer_step(
-                            sd1,
-                            g_seg,
-                            0.5 * sub_len,
-                            0.9,
-                            sub_pa,
-                            traits,
-                            key_mix(fk, si as u64, 14, 15),
-                            0.95,
-                        );
-                        let (sd2, sp2) = keep_above_ground(sp1, sd2_raw, 0.5 * sub_len);
-                        let sr0_raw = r_st * 0.65;
-                        let sr0 = if sr0_raw > r_floor { sr0_raw } else { r_floor };
-                        // No wood is thinner than a living shoot.
-                        let sr1 = (sr0 * 0.68).max(r_floor);
-                        let sr2 = (sr0 * 0.42).max(r_floor);
-                        // A short primary's forks bear most of its sprays.
-                        if long && floor > sr0 {
-                            continue;
-                        }
-                        let mut sub_chain = [
-                            (p_next, flare(sr0, r_st), sd1),
-                            (sp1, sr1, sd1),
-                            (sp2, sr2, sd2),
-                        ];
-                        let steps = if sub_len < 0.28 {
-                            let dir = unit_or(sub(sp2, p_next), sd1);
-                            sub_chain[1] = (add(p_next, scale(dir, sub_len)), sr2, dir);
-                            1
-                        } else {
-                            2
-                        };
-                        push_twig_chain(
-                            tree,
-                            parent,
-                            &sub_chain[..=steps],
-                            sd,
-                            key_mix(fk, si as u64, 0x5355, 0),
-                            if floor > sr0 { 0.0 } else { tip_bloom },
-                            &mut leaf_spans,
-                            1.0,
-                            &mut fork_seats,
-                        )?;
-                    }
-                }
-            }
+            grow_shoot(&bearing, &shoot, par_node, tree, &mut leaf_spans, &mut laid)?;
         }
 
         carried_bearers.push(CarriedBearer {
