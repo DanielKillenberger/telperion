@@ -2725,12 +2725,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". clamp ( 2 , 4 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". max ( 0 . 00025 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -2821,27 +2815,87 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( pts [ 0 ] . 1 )",
-    "classification": "algorithm",
-    "reason": "A fork's wood starts from the radius it has on its bearer's node, never below its own (smooth-organic-twigs R2)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". min ( 1 . 5 * own )",
     "classification": "algorithm",
     "reason": "A shoot's flare out of thicker wood is bounded by half again its own radius; it sizes one node and limits no growth (smooth-organic-twigs R2)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". min ( BEND_MOST )",
-    "classification": "algorithm",
-    "reason": "A bend takes at most 0.3 of an internode at one end, so the bends at both ends never overlap; it shapes a joint and limits no growth (smooth-organic-twigs R1)."
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A shoot has at least one reference joint when its fork probability is spread over finer internodes; a positive denominator, not a limit on forks (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": "if turn < = BEND_FROM | | along < 1e - 6 {",
+    "site": "if across < 1e - 6 | | along < 1e - 6 {",
     "classification": "numeric",
-    "reason": "A joint under 18 degrees stays one node, and a shoot doubling back has no plane to bend in; the bend grows from nothing at that turn (smooth-organic-twigs R1)."
+    "reason": "A joint that does not turn stays one node, and a shoot doubling back has no plane to bend in; the bend grows continuously from nothing with the turn (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 2 . 0 * rb )",
+    "classification": "algorithm",
+    "reason": "A bend reaches into one internode at most twice as far as into the other, so the chord between its two nodes turns under 18 degrees from either at the most a joint turns; it shapes a curve and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 2 . 0 * ra )",
+    "classification": "algorithm",
+    "reason": "A bend reaches into one internode at most twice as far as into the other, so the chord between its two nodes turns under 18 degrees from either at the most a joint turns; it shapes a curve and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if half < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "A tip whose bud does not turn, or whose wood does not crook, stays one node; the bud's bend grows continuously from nothing with either (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "A fork is laid as at least one internode; the count above that follows its length with no ceiling (organic-sympodial-twigs R2)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Leaf persistence is a share: 0 where a leaf lives one season, 1 from three years; it blends two internode rules by degree and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Only the reach past 0.80 m lengthens a whip's internodes; shorter reaches add nothing (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A shoot born under the ground clearance rises at the slope that ends its internode on the clearance; a slope is a sine and stops at plumb (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": "if to [ 2 ] > = floor_z {",
+    "classification": "algorithm",
+    "reason": "A heading that already falls no steeper than the shoot can level off from is kept; the slope allowed opens continuously to plumb where the rule goes dormant (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": "if across < 1e - 9 | | most < 1e - 9 {",
+    "classification": "numeric",
+    "reason": "Two headings already aligned, or an internode of no length, give no axis to turn about; the heading is kept (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( longest / NODE_TURN )",
+    "classification": "algorithm",
+    "reason": "The arc a falling shoot levels off on over the ground is the wider of two: a fifth over the tightest its wood bends by its rate, and the tightest one joint allows over the longest internode the tree can lay. It shapes a heading and limits no growth (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". min ( NODE_TURN )",
+    "classification": "algorithm",
+    "reason": "A heading lifted over the ground swings towards the side it wanted by no more than one joint turns, the lesser of the wood's rate over the internode and the joint cap (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
@@ -3579,7 +3633,7 @@
     "path": "crates/telperion-core/src/wind.rs",
     "site": "const MAX_LIMBS : usize = 384 ;",
     "classification": "algorithm",
-    "reason": "The limbs the wind solver simulates, chosen top-down by depth and mechanical prominence. Every run past them rides its nearest simulated ancestor rigidly (`run_to_limb`), so the count sets the motion's resolution and the pose buffer's size; the grown tree, its wood and its leaves are untouched by it. Moved with the solver from the render crate (public-wind-and-contact-solver)."
+    "reason": "The limbs the wind solver simulates, chosen top-down by depth and mechanical prominence. Every run past them rides its nearest simulated ancestor (`run_to_limb`) and flexes on it as a twig (`twig`), so the count sets the motion's resolution and the pose buffer's size; the grown tree, its wood and its leaves are untouched by it. Moved with the solver from the render crate (public-wind-and-contact-solver)."
   },
   {
     "path": "crates/telperion-core/src/wind/contact.rs",
@@ -3607,45 +3661,45 @@
   },
   {
     "path": "crates/telperion-core/src/wind/grid.rs",
-    "site": ". clamp ( 0 , dim - 1 )",
+    "site": ". min ( dim - 1 )",
     "classification": "algorithm",
-    "reason": "A queried point's cell index stays inside the grid, so a point on or past the bounds reads the nearest cell."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/grid.rs",
-    "site": ". clamp ( 0 , dim - 1 )",
-    "classification": "algorithm",
-    "reason": "A queried point's cell index stays inside the grid, so a point on or past the bounds reads the nearest cell."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/grid.rs",
-    "site": ". clamp ( 0 , dim - 1 )",
-    "classification": "algorithm",
-    "reason": "A queried point's cell index stays inside the grid, so a point on or past the bounds reads the nearest cell."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/grid.rs",
-    "site": ". clamp ( 0 , dim as isize - 1 )",
-    "classification": "algorithm",
-    "reason": "A sample's cell index stays inside the grid it is binned into."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/grid.rs",
-    "site": ". clamp ( 0 , dim as isize - 1 )",
-    "classification": "algorithm",
-    "reason": "A sample's cell index stays inside the grid it is binned into."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/grid.rs",
-    "site": ". clamp ( 0 , dim as isize - 1 )",
-    "classification": "algorithm",
-    "reason": "A sample's cell index stays inside the grid it is binned into."
+    "reason": "A sample's or a queried point's cell index along one axis stays inside the grid, so a point on or past the bounds reads the nearest cell."
   },
   {
     "path": "crates/telperion-core/src/wind/grid.rs",
     "site": ". max ( 0 . 5 )",
     "classification": "numeric",
     "reason": "The lookup grid of a tree with almost no extent still has cells of a positive size."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". clamp ( 24 , 128 )",
+    "classification": "algorithm",
+    "reason": "Cells along one side of the limb-map lookup grid, from about four cells a sample. It sets how fast the nearest sample is found, never which one: the search widens until it has the nearest."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". max ( 0 )",
+    "classification": "algorithm",
+    "reason": "A row of cells scanned for the nearest sample starts inside the grid."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": ". min ( dim - 1 )",
+    "classification": "algorithm",
+    "reason": "A row of cells scanned for the nearest sample ends inside the grid."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": "if x0 > x1 | | y < 0 | | z < 0 | | y > = dim | | z > = dim {",
+    "classification": "algorithm",
+    "reason": "A row of cells wholly outside the grid holds no sample and is skipped."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/grid.rs",
+    "site": "while best . 0 = = f32 : : INFINITY & & radius < dim {",
+    "classification": "algorithm",
+    "reason": "The search for the nearest sample widens shell by shell until one holds a sample, at most across the whole grid; it drops no sample."
   },
   {
     "path": "crates/telperion-core/src/wind/gust.rs",
@@ -3775,12 +3829,6 @@
   },
   {
     "path": "crates/telperion-core/src/wind/rig.rs",
-    "site": ". max ( 1 )",
-    "classification": "algorithm",
-    "reason": "The stride over unsimulated runs when sampling for the limb map is at least every run."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/rig.rs",
     "site": ". max ( 1 . 0 )",
     "classification": "numeric",
     "reason": "Height and span floors of a metre for the springs' scale arithmetic on a seedling; the tree's own size is unchanged."
@@ -3796,12 +3844,6 @@
     "site": ". max ( motion . height . max ( 1 . 0 ) )",
     "classification": "algorithm",
     "reason": "A trunk's spring reads the taller of its own reach and the tree's height."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/rig.rs",
-    "site": ". min ( 16_000 )",
-    "classification": "algorithm",
-    "reason": "A capacity hint for the limb-map samples; the vector grows past it when a tree has more."
   },
   {
     "path": "crates/telperion-core/src/wind/rig.rs",
@@ -4092,6 +4134,12 @@
     "reason": "Sub-millimetre radius floor when copying real curve radii onto wind limb profiles; prevents degenerate zero radii and limits no growth."
   },
   {
+    "path": "crates/telperion-core/src/wind/rig.rs",
+    "site": ". clamp ( 0 . 0 , raw_lens [ i ] )",
+    "classification": "algorithm",
+    "reason": "The point of a limb's chord nearest one of its own curve points stays between the collar and the tip, when measuring the radius the limb's own wood stays within."
+  },
+  {
     "path": "crates/telperion-core/src/wind.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -4188,6 +4236,108 @@
     "reason": "Returns the requested trunk strike fraction unchanged when already at or above the rooted buttress stump height; limits no growth."
   },
   {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The nearest points of a twig's lever and a contact's axis stay on their own segments."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The nearest points of a twig's lever and a contact's axis stay on their own segments."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The nearest points of a twig's lever and a contact's axis stay on their own segments."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The share of its flex wood takes by where it stands on its limb's chord: none at or before the limb's root wood, all of it a core's width past. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". clamp ( 0 . 0 , len )",
+    "classification": "algorithm",
+    "reason": "A twig's foot, the point of its limb's chord nearest it, stays between the collar and the tip."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Division guard for a limb pose whose inverse length is zero; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". clamp ( SLOWEST * own , own )",
+    "classification": "algorithm",
+    "reason": "The frequency a limb's twigs lag it at, from the limb's own, within the range a twig swings over. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": "const MAX_FLEX : f32 = 0 . 6 ;",
+    "classification": "algorithm",
+    "reason": "The most a twig turns from its limb's whip and every contact on it together, in radians, so two brushes on one twig cannot fold it over. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": "const MAX_WHIP : f32 = 0 . 35 ;",
+    "classification": "algorithm",
+    "reason": "The most a limb's twigs lag behind it, in radians. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": "if lever_len < = 0 . 0 | | free = = 0 . 0 | | ! ( pressing | | whip . len_sq ( ) > 0 . 0 ) {",
+    "classification": "algorithm",
+    "reason": "A point inside its limb's own wood, one of its root wood, or one on a tree nothing presses or whips, keeps its limb's pose bit for bit: the dormant path, exact rather than a clamp."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig/ring.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "The distance from a contact's centre to the tree's box along one axis is zero inside the box."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig/ring.rs",
+    "site": "const MAX_PRESS : f64 = 0 . 45 ;",
+    "classification": "algorithm",
+    "reason": "The most one contact presses a twig over, in radians; a harder push saturates toward it as a limb's bend saturates at its own limit. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig/ring.rs",
+    "site": "for k in 0 . . TWIG_SLOTS {",
+    "classification": "algorithm",
+    "reason": "The ring holds eight contact impulses at once, the number the shaders' uniform carries (gpu-twig-brush-flex, owner-approved). A brush's row of spheres is one impulse; a ninth stroke held at the same moment bends no twig until a slot frees. It shapes how a built tree answers a touch and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig/ring.rs",
+    "site": "if dot ( step , step ) > 4 . 0 * radius * radius {",
+    "classification": "algorithm",
+    "reason": "Two contacts belong to one stroke only while their spheres overlap."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig/ring.rs",
+    "site": "if m < = 1e - 9 {",
+    "classification": "numeric",
+    "reason": "A push of no size presses nothing, without a division."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig/ring.rs",
+    "site": "if reached & & stroke . toward . len_sq ( ) > 0 . 0 & & stroke . held ( ) {",
+    "classification": "algorithm",
+    "reason": "A stroke presses the twigs only when it reaches the tree's box, pushes at all, and single precision can square its ends and span as the kernel does; any other is no stroke, so a tree nothing touches keeps its ring empty and no slot the solver holds is non-finite. The cut is the arithmetic's own overflow, not an authored distance."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/twig.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "A limb's turn in one step is timed over at least a microsecond, so a caller's first step of a denormal time gives a finite rate and not a division overflow."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
@@ -4270,5 +4420,89 @@
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
     "reason": "Clamp query z to ground level (z >= 0) when sampling volumetric sky_visibility on buried roots/flares."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( pts [ 0 ] . radius )",
+    "classification": "algorithm",
+    "reason": "A fork's wood starts from the radius it has on its bearer's node, never below its own (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( ( len * bearing . stout ) . min ( 0 . 7 * b_info . r_par ) )",
+    "classification": "algorithm",
+    "reason": "A shoot off a limb is no thinner than its length needs to carry it, which sizes one shoot and refuses none (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 0 . 7 * b_info . r_par )",
+    "classification": "algorithm",
+    "reason": "The wood a shoot's length asks for stays within seven tenths of its bearer's radius, so no shoot leaves thicker than the limb it stands on (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 0 . 9 * seat . radius )",
+    "classification": "algorithm",
+    "reason": "A fork's stout base stays within nine tenths of its bearer's radius at the joint it leaves (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . 0003 )",
+    "classification": "numeric",
+    "reason": "A twig radius floor of 0.3 mm under a tiny primary radius trait, the same floor the chain's base radius has (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Only the length past the coarse-collapse reach adds an expected flank to a collapsed primary's weight; a shorter one adds nothing (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . 5 )",
+    "classification": "numeric",
+    "reason": "The sine of the angle a shoot leaves its limb at is held from zero, a positive denominator for how far its collar stands from the axis (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . 10 * ( 1 . 0 - 0 . 65 * b . gnarl ) + 0 . 10 * b . evergreen )",
+    "classification": "algorithm",
+    "reason": "A fork is at least a spur's length, by degree from 3.5 cm on stiff leafy wood to 20 cm under kept needles; it sizes a fork and refuses none (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 9 . 0 )",
+    "classification": "algorithm",
+    "reason": "A spur hooks at no more than 9 rad/m however short it is, so its hook stays a curve; the node turn is eased separately (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The share of a shoot's length laid at a joint is at most one; rounding in the running sum cannot carry it past the tip (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A whip's look-ahead asks where its spine is one spacing on, at most at its tip (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A joint forks at most as often as the species' fork probability: the share of it an internode takes is at most one (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "An internode long enough for a whole spray bears by its length alone; the share of a spray a shorter one keeps is at most one (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "while len - along > 1e - 9 {",
+    "classification": "numeric",
+    "reason": "A shoot is laid until its length is, to a nanometre of rounding; every internode has positive length, so the loop ends, and it sets no cap on a shoot's internodes (organic-sympodial-twigs)."
   }
 ]

@@ -12,8 +12,19 @@ struct Light {
     motion_trunk: vec4<f32>,
     motion_branch: vec4<f32>,
     motion_gust: vec4<f32>,
+    twig_meta: vec4<f32>, // twig slots that can hold an impulse, reserved
+    twig: array<mat3x4<f32>, 8>, // the frame's twig contact impulses (`wind.wgsl`)
 };
 @group(0) @binding(0) var<uniform> light: Light;
+
+/// The twig contact impulses `eval_limb` reads, the same the frame's block
+/// carries, so a cast shadow flexes with the wood and the leaves casting it.
+fn twig_slot_count() -> u32 {
+    return u32(light.twig_meta.x);
+}
+fn twig_slot(k: u32) -> mat3x4<f32> {
+    return light.twig[k];
+}
 
 @group(2) @binding(0) var<storage, read> limbs: array<LimbPose>;
 
