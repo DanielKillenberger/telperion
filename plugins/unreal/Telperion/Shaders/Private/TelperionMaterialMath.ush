@@ -706,15 +706,15 @@ float2 leaf_blade_curl_slopes(float2 coord_2, float2 seed_1, float thickness_2, 
         float raw_len = length(dp_ds);
         float raw_hw = length(dp_dv);
         if ((raw_len > 0.0001)) {
-            len_m = clamp(raw_len, 0.004, 0.6);
+            len_m = raw_len;
         }
         if ((raw_hw > 0.0001)) {
-            half_w = clamp(raw_hw, 0.002, 0.3);
+            half_w = raw_hw;
         }
     }
-    float _e58 = len_m;
-    float _e61 = half_w;
-    return float2((_e7.y / _e58), (_e7.z / _e61));
+    float _e52 = len_m;
+    float _e55 = half_w;
+    return float2((_e7.y / _e52), (_e7.z / _e55));
 }
 
 float3 leaf_surface_normal(float3 n_3, float3 dpdx_w, float3 dpdy_w, float2 dpdx_c, float2 dpdy_c, float2 encoded, float2 curl_slope, float face_sign, float blur_1)

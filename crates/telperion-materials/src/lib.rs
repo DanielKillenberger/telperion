@@ -326,10 +326,10 @@ mod tests {
                 let raw_hw =
                     (dp_dv[0] * dp_dv[0] + dp_dv[1] * dp_dv[1] + dp_dv[2] * dp_dv[2]).sqrt();
                 if raw_len > 1e-4 {
-                    len_m = raw_len.clamp(0.004, 0.60);
+                    len_m = raw_len;
                 }
                 if raw_hw > 1e-4 {
-                    half_w = raw_hw.clamp(0.002, 0.30);
+                    half_w = raw_hw;
                 }
             }
             [curl[1] / len_m, curl[2] / half_w]
@@ -362,10 +362,37 @@ mod tests {
             oak_slope[0]
         );
 
-        // Central finite differences across three distinct physical blade sizes
-        // (68x60 mm reference, 100x75 mm Oak, 50x37 mm Birch).
+        // S2 specific check on 619.7 mm Date Palm leaflet (beyond former 0.60 m upper clamp):
+        // exact physical slope = -0.0033048 / 0.6197 = -0.0053329.
+        let palm_dpdx_p = [oak_dpdx_uv[1] * 0.015, oak_dpdx_uv[0] * 0.6197, 0.0];
+        let palm_dpdy_p = [oak_dpdy_uv[1] * 0.015, oak_dpdy_uv[0] * 0.6197, 0.0];
+        let palm_slope = leaf_blade_curl_slopes_ref(
+            0.5,
+            0.0,
+            [0.0, 0.0],
+            0.85,
+            palm_dpdx_p,
+            palm_dpdy_p,
+            oak_dpdx_uv,
+            oak_dpdy_uv,
+        );
+        assert!(
+            (palm_slope[0] - (-0.005_332_9)).abs() < 1e-5,
+            "expected exact 619.7 mm Date Palm dz/dL = -0.005333, got {}",
+            palm_slope[0]
+        );
+
+        // Central finite differences across five distinct physical blade sizes spanning
+        // tiny micro-leaves (2.5x1.2 mm) through Date Palm (619.7 mm) & giant fronds (1.50x0.80 m).
         let eps = 1e-3f32;
-        for &(len_m, half_w) in &[(0.068f32, 0.030f32), (0.100, 0.0375), (0.050, 0.0185)] {
+        for &(len_m, half_w) in &[
+            (0.0025f32, 0.0006f32),
+            (0.050, 0.0185),
+            (0.068, 0.030),
+            (0.100, 0.0375),
+            (0.6197, 0.015),
+            (1.50, 0.40),
+        ] {
             let dpdx_uv = [0.011f32, -0.005];
             let dpdy_uv = [0.004f32, 0.009];
             let dpdx_p = [dpdx_uv[1] * half_w, dpdx_uv[0] * len_m, 0.0];

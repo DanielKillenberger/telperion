@@ -705,10 +705,10 @@ fn leaf_blade_curl_slopes(
         let raw_len = length(dp_ds);
         let raw_hw = length(dp_dv);
         if (raw_len > 1e-4) {
-            len_m = clamp(raw_len, 0.004, 0.60);
+            len_m = raw_len;
         }
         if (raw_hw > 1e-4) {
-            half_w = clamp(raw_hw, 0.002, 0.30);
+            half_w = raw_hw;
         }
     }
     return vec2f(curl.y / len_m, curl.z / half_w);
