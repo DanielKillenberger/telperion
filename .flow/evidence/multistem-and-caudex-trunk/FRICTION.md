@@ -62,3 +62,11 @@ Doing: the node suite after adding the row. `npx vitest run` failed five tests w
 
 Doing: review round 6. S7 held that a stem seated past the collar's interior must hang from the collar's tip; the reviewer cannot run a test and derived it from the code. One measurement (0.12 m at most, the unforked tree's own) and a test declined it, and round 7 accepted. Cost: one review round, about 20 minutes. Same remedy as the entry above: a reviewer able to run the narrow test it doubts.
 
+## 2026-12-15 — the fork was built, reviewed and rendered three times before it was dropped
+
+Doing: the stem half of this spec. A counter at the ground, then one fork law, then its spread as a row, each with its review rounds and its stills; the owner then dropped all of it to try the existing branching rows first. Cost: most of a day, fifteen review rounds and three galleries for code that is not in the change. Would have removed it: the three botanical checks (could an existing organ express this if a restriction were lifted) asked before the first row was specced; they came into AGENTS.md the same day.
+
+## 2026-12-15 — master moved under the brief
+
+Doing: the caudex-only cut. The brief named master `aeef5cdd6` and wires 471 and 472; `origin/master` was `929bdacd7`, whose opposite-attachment rows hold those wires. Merged the newer master and took 473 and 474, since the PR's merge ref would otherwise collide. Cost: about 10 minutes. Reported to the host.
+
