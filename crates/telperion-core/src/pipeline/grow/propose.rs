@@ -1,6 +1,6 @@
 //! Pass 4a pure monotone proposal generator `BuildProposal(s)` (`BENCH-V2-DESIGN.md` §5.2).
 
-use super::arena::{Segment, FLAG_ALIVE, FLAG_SEATED, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
+use super::arena::{Segment, FLAG_ALIVE, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
 use super::mechanics::TrialSeg;
 use super::rng::{
     add, any_perp, cross, dot, key_mix, norm, parallel_transport, rodrigues, scale, sub, unit_f64,
@@ -16,10 +16,6 @@ const TAG_RELAY_DOM: u64 = 0x5244_4F4D;
 const TAG_RELAY_SIS: u64 = 0x5253_4953;
 const TAG_LAT_KEY: u64 = 0x4C41_544B;
 const TAG_EPI_KEY: u64 = 0x4550_494B;
-/// The lowest a stem leaves the collar, and the run of wood above it the
-/// stems of a clump are seated along, in the tree's fork spreads.
-const COLLAR_SEAT_M: f64 = 0.02;
-const COLLAR_SPREAD: f64 = 0.45;
 
 #[derive(Debug, Clone)]
 pub struct CommittedNewSeg {
@@ -33,7 +29,6 @@ pub struct CommittedNewSeg {
     pub path_len: f64,
     pub pa: f64,
     pub share: f64,
-    pub stem_share: f32,
     pub order: u8,
     pub flags: u8,
     pub init_shoots: u32,
@@ -191,13 +186,6 @@ fn steer_dir(
         } else {
             0.0
         };
-        // A branch reiterated as a stem grows upright by its share of one.
-        let stem = s.reiterated();
-        let ortho_w = if stem > 0.0 {
-            1.0 - (1.0 - ortho_w) * (1.0 - stem)
-        } else {
-            ortho_w
-        };
         if ortho_w > 0.0 {
             let tau_up = traits.tropism_at(s.pa) * (1.0 - (1.0 - lam_c) * s.pa).max(0.15);
             let u_mix = unit_or(
@@ -231,23 +219,6 @@ fn steer_dir(
         add(scale(trop_perp, tau), scale(g_perp, seek)),
         scale(drift, traits.wander_at(s.pa)),
     )
-}
-
-/// How far from the collar, along its segment and the flush beyond it, a
-/// lateral of the collar's first flush is seated where the stems fork below
-/// the `above` metres of flush it would stand on: toward the fork height,
-/// and by the collar itself for a clump (`/traits/form/stemFork`,
-/// `stemForkHeightM`). None on every other flush, and where no stem forks.
-fn fork_seat(s: &Segment, key: u64, above: f64, traits: &Traits) -> Option<f64> {
-    if traits.stem_fork <= 0.0 || s.parent != u32::MAX {
-        return None;
-    }
-    let (height, spread) = traits.stem_fork_zone(s.key);
-    let seat =
-        height.max(COLLAR_SEAT_M) + COLLAR_SPREAD * spread * unit_f64(key_mix(key, 13, 14, 15));
-    let grown = s.length + above;
-    let near = 1.0 - traits.stem_fork;
-    (seat < grown).then(|| grown + (1.0 - near * near) * (seat - grown))
 }
 
 fn tilt_from_frame(h: V3, sd: V3, phi: f64, angle: f64) -> (V3, V3) {
@@ -292,7 +263,6 @@ pub fn build_proposal(
     let mut total_new_shoots = 0u64;
 
     let n_base = segs.len();
-    let root = segs.first().map_or(0, |s| s.key);
     let a_f = traits.fine_shoot_leaf_m2;
     let v_f = traits.fine_shoot_wood_vol(r_ls);
     let pa_step_eff = traits.pa_step_eff(mc);
@@ -324,16 +294,11 @@ pub fn build_proposal(
                 let tip = add(mid, scale(h_epi, l_epi));
                 let init_shoots = traits.birth_n_init(key, l_epi, mc);
                 let path_len = (s.path_len - 0.5 * s.length).max(0.0) + l_epi;
-                // A sprout on wood a cut ended repeats the axis it lost, a
-                // stem's share with it; any other is a stem by where it
-                // is born, as a lateral is.
-                let (order, stem) = if s.flags & FLAG_SEVERED != 0 {
-                    (s.order, s.stem_share)
+                // A sprout on wood a cut ended repeats the axis it lost.
+                let order = if s.flags & FLAG_SEVERED != 0 {
+                    s.order
                 } else {
-                    (
-                        1,
-                        traits.stem_share_born(mid[2], s, (root, key), false) as f32,
-                    )
+                    1
                 };
                 extras.push(TrialSeg {
                     parent: cand.seg_idx,
@@ -356,7 +321,6 @@ pub fn build_proposal(
                         path_len,
                         pa: cand.pa_new,
                         share: cand.share,
-                        stem_share: stem,
                         order,
                         flags: FLAG_ALIVE
                             | if cand.pa_new < 1.0 {
@@ -429,7 +393,6 @@ pub fn build_proposal(
                         path_len: s.path_len + l_new,
                         pa: pa_cont,
                         share: 1.0,
-                        stem_share: s.stem_share,
                         order: s.order,
                         flags: FLAG_ALIVE
                             | if pa_cont < 1.0 {
@@ -464,8 +427,7 @@ pub fn build_proposal(
                         is_stem: false,
                     });
                     if record {
-                        let stem = traits.stem_share_born(base[2], s, (root, key), false);
-                        let pa = (s.pa + (1.0 - stem) * (mc.relay_pa_frac * pa_step_eff)).min(1.0);
+                        let pa = (s.pa + mc.relay_pa_frac * pa_step_eff).min(1.0);
                         meta_segs.push(CommittedNewSeg {
                             parent: cand.seg_idx,
                             key,
@@ -477,7 +439,6 @@ pub fn build_proposal(
                             path_len: s.path_len + length,
                             pa,
                             share,
-                            stem_share: stem as f32,
                             order: s.order.saturating_add(1),
                             flags: FLAG_ALIVE | if pa < 1.0 { FLAG_TERMINAL_ALIVE } else { 0 },
                             init_shoots,
@@ -492,10 +453,7 @@ pub fn build_proposal(
                 let (m_exp, l_lat, t_start) =
                     traits.lateral_burst(s.pa, axis, l_new, cand.l_cap, cand.g_val, mc);
                 if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
-                    // Where stems fork the flush releases buds of its own.
-                    let low = (s.parent != u32::MAX).then_some(base[2]);
-                    let expected = m_exp * (1.0 - share)
-                        + traits.stem_buds_released(low, cont_tip[2], s, root);
+                    let expected = m_exp * (1.0 - share);
                     let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999))
                         * std::f64::consts::TAU;
                     let ins_lat = traits.insertion_at(s.pa);
@@ -521,27 +479,7 @@ pub fn build_proposal(
                         let inter = if j % 3 == 2 { whorl } else { 0.0 };
                         let t_attach = t_base + whorl * (0.83 + 0.16 * rank - t_base)
                             - inter * (0.55 - 0.34 * rank);
-                        // A lateral stands on the new flush, or where the
-                        // stems fork below it on the collar's own wood.
-                        let (lat_parent, attach_pos, attach_path) =
-                            match fork_seat(s, lat_key, t_attach * l_new, traits) {
-                                Some(p) if p < s.length => {
-                                    let up = sub(base, s.base_v3());
-                                    let at = add(s.base_v3(), scale(up, p / s.length));
-                                    (cand.seg_idx, at, p)
-                                }
-                                Some(p) => (cont_idx, add(base, scale(leader, p - s.length)), p),
-                                None => (
-                                    cont_idx,
-                                    add(base, scale(leader, t_attach * l_new)),
-                                    s.path_len + t_attach * l_new,
-                                ),
-                            };
-                        let on_collar = if lat_parent == cand.seg_idx {
-                            FLAG_SEATED
-                        } else {
-                            0
-                        };
+                        let attach_pos = add(base, scale(leader, t_attach * l_new));
                         let phi_jitter = (unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5) * 0.65;
                         let phi_sp = phi0 + f64::from(j) * traits.phyllotaxis_rad + phi_jitter;
                         let phi = if p_eff > 0.0 {
@@ -562,7 +500,7 @@ pub fn build_proposal(
                         let lat_tip = add(attach_pos, scale(h_lat, l_lat_j));
                         let lat_shoots = traits.birth_n_init(lat_key, l_lat_j, mc);
                         extras.push(TrialSeg {
-                            parent: lat_parent,
+                            parent: cont_idx,
                             base: attach_pos,
                             tip: lat_tip,
                             length: l_lat_j,
@@ -571,26 +509,19 @@ pub fn build_proposal(
                             is_stem: false,
                         });
                         if record {
-                            let stem = traits.stem_share_born(
-                                attach_pos[2],
-                                s,
-                                (root, lat_key),
-                                s.parent == u32::MAX,
-                            );
                             meta_segs.push(CommittedNewSeg {
-                                parent: lat_parent,
+                                parent: cont_idx,
                                 key: lat_key,
                                 base: attach_pos,
                                 tip: lat_tip,
                                 heading: h_lat,
                                 side: s_lat,
                                 length: l_lat_j,
-                                path_len: attach_path + l_lat_j,
-                                pa: s.pa + (1.0 - stem) * pa_step_eff,
+                                path_len: s.path_len + t_attach * l_new + l_lat_j,
+                                pa: pa_lat,
                                 share: bud,
-                                stem_share: stem as f32,
                                 order: s.order.saturating_add(1),
-                                flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE | on_collar,
+                                flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
                                 init_shoots: lat_shoots,
                                 is_epicormic: false,
                             });

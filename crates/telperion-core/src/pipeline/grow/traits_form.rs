@@ -230,53 +230,20 @@ crate::catalogue::rows! {
             wire: 465, check: value(Site::Traits, 42, "crownClearStrength"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Codominant stem reiteration: how likely a branch or fork born on
-        /// a stem in the fork zone is to keep the leader's vigour, its
-        /// youth and its upright growth, and so thicken into a stem of its
-        /// own beside it. Each bud draws its own lot, so seeds of one
-        /// species bear different numbers of stems; dormant at zero.
-        #[cfg_attr(feature = "json", serde(default))]
-        pub stem_fork: f64 = "stemFork" "-" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 471, check: value(Site::Traits, 43, "stemFork"), growth: Growth::Same,
-            blend: Blend::Linear, dial: TRAIT,
-        },
-        /// Height on the trunk the species favours for its fork: stemFork
-        /// peaks near it and falls away above and below over
-        /// stemForkSpreadM, and each tree draws its own height about it,
-        /// so seeds fork at different heights. The ground for a coppice
-        /// clump on one collar, a metre or two for a low multi-trunk tree,
-        /// higher for codominant leaders on a clear bole; dormant while
-        /// stemFork is zero.
-        #[cfg_attr(feature = "json", serde(default))]
-        pub stem_fork_height_m: f64 = "stemForkHeightM" "m" Bounds::closed(0.0, 20.0) => [Grow] {
-            wire: 472, check: value(Site::Traits, 44, "stemForkHeightM"), growth: Growth::Same,
-            blend: Blend::Coupled, dial: TRAIT,
-        },
-        /// How far above and below stemForkHeightM the species forks: the
-        /// standard deviation of the bell stemFork follows along the trunk.
-        /// The buds the fork releases are the same in number however wide
-        /// it is, so a narrow spread gathers the stems at one height and a
-        /// wide one staggers them up the trunk; each tree draws its own
-        /// spread about it. Dormant while stemFork is zero.
-        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_stem_fork_spread"))]
-        pub stem_fork_spread_m: f64 = "stemForkSpreadM" "m" Bounds::closed(0.3, 12.0) => [Grow] {
-            wire: 473, check: value(Site::Traits, 45, "stemForkSpreadM"), growth: Growth::Same,
-            blend: Blend::Coupled, dial: TRAIT,
-        },
         /// Pachycaul swelling of each stem's clear bole: the bole's radius
         /// grows by this multiple at trunkSwellAt, stands on a foot seven
         /// tenths as swollen with the root and its roots as much wider, and
         /// eases back to its own at the crown's base; dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub trunk_swell: f64 = "trunkSwell" "multiple" Bounds::closed(0.0, 3.0) => [Grow] {
-            wire: 474, check: value(Site::Traits, 46, "trunkSwell"), growth: Growth::Same,
+            wire: 471, check: value(Site::Traits, 43, "trunkSwell"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Where along the clear bole trunkSwell peaks; dormant while
         /// trunkSwell is zero.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_trunk_swell_at"))]
         pub trunk_swell_at: f64 = "trunkSwellAt" "share of bole" Bounds::closed(0.1, 0.85) => [Grow] {
-            wire: 475, check: value(Site::Traits, 47, "trunkSwellAt"), growth: Growth::Same,
+            wire: 472, check: value(Site::Traits, 44, "trunkSwellAt"), growth: Growth::Same,
             blend: Blend::Coupled, dial: TRAIT,
         },
     }
@@ -329,9 +296,6 @@ impl Default for FormTraits {
             apical_relax_height_m: 0.0,
             sympodial_order_decay: 0.0,
             crown_clear_strength: 0.0,
-            stem_fork: 0.0,
-            stem_fork_height_m: 0.0,
-            stem_fork_spread_m: crate::ranges::default_stem_fork_spread(),
             trunk_swell: 0.0,
             trunk_swell_at: crate::ranges::default_trunk_swell_at(),
         }

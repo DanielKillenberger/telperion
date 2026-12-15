@@ -278,14 +278,6 @@ fn sag_into(
         if !s.alive() {
             continue;
         }
-        // How far the wood answers load as a limb does: all the way on a
-        // branch, not at all on the first stem, and between on a branch
-        // reiterated as a stem (`Segment::stem_share`).
-        let limb = if s.order > 0 {
-            1.0 - s.reiterated()
-        } else {
-            0.0
-        };
         let b = s.base_v3();
         let t = s.tip_v3();
         let h_v = s.heading_v3();
@@ -360,17 +352,16 @@ fn sag_into(
             let axis = unit_or(cross(q_eff, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
             if annual.is_some() {
                 // Finite delayed compliance, including off-axis torsion (G ~ E/14).
-                // A reiterated stem creeps as a stem by its share of one.
-                let compliance = 5.0 - 4.5 * (1.0 - limb);
+                let compliance = if s.order > 0 { 5.0 } else { 0.5 };
                 let bend = delta_el * (1.0 + compliance * greenness);
                 target = scale(axis, bend / (1.0 + bend / 0.30));
-                if limb > 0.0 {
-                    let tau = limb * dot(cross(q_eff, [0.0, 0.0, -GRAVITY]), h_turned);
+                if s.order > 0 {
+                    let tau = dot(cross(q_eff, [0.0, 0.0, -GRAVITY]), h_turned);
                     let roll = (7.0 * tau * s.length / (e_pa * inertia)) * (1.0 + 6.0 * greenness);
                     target = add(target, scale(h_turned, roll / (1.0 + roll.abs() / 0.35)));
                 }
             } else if delta_el > 1e-12 {
-                let flex_mult = 1.0 + 2.5 * limb;
+                let flex_mult = if s.order > 0 { 3.5 } else { 1.0 };
                 let raw = delta_el * (1.0 + flex_mult * greenness * leaf_load);
                 d_rot = rot_axis_angle_fast(axis, raw / (1.0 + raw / 0.30));
                 has_rot = true;
@@ -421,7 +412,7 @@ fn sag_into(
                 let mid_p = add(base_pos, scale(d_turned, 0.5));
                 let l_here = creep.light.sample(mid_p);
                 let shade = if l_here < 0.75 {
-                    limb * ((0.75 - l_here) / 0.75)
+                    (0.75 - l_here) / 0.75
                 } else {
                     0.0
                 };
@@ -434,12 +425,6 @@ fn sag_into(
                 // how buds are arranged around the parent.
                 let reach = fast_hypot(mid_p[0], mid_p[1]);
                 let goal = traits.bough_pitch_at(s.pa, reach).sin_fixed();
-                // A reiterated stem holds itself toward the vertical.
-                let goal = if limb < 1.0 {
-                    goal + (1.0 - limb) * (1.0 - goal)
-                } else {
-                    goal
-                };
                 let (lift, recovery) = if h_turned[2] < goal {
                     let deficit = goal - h_turned[2];
                     let lift = traits.branch_activity()
@@ -481,9 +466,7 @@ fn sag_into(
         // Ground contact acts on the lower wood surface and the fine shoot
         // extending beyond the tip. A descending branch must level out over
         // that remaining reach rather than pile its centerline onto the plane.
-        // A limb keeps clear of the ground; a stem stands on it, so one
-        // reiterated at the collar is held off it by its limb's share only.
-        let clearance = limb * (0.25 + (s.section / std::f64::consts::PI).sqrt());
+        let clearance = 0.25 + (s.section / std::f64::consts::PI).sqrt();
         if s.order > 0 && s.length > 1e-9 && tip_pos[2] < clearance + traits.fine_shoot_len_m {
             let cur_dir = unit_or(sub(tip_pos, base_pos), mat_vec(&r_here, h_v));
             let room = base_pos[2] - clearance;

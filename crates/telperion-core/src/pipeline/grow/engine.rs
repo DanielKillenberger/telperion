@@ -84,7 +84,6 @@ impl GrowthSession {
                 parent: u32::MAX,
                 drive,
                 recruitment: 1.0,
-                stem_share: 1.0,
                 key,
                 base: [0.0, 0.0, 0.0],
                 tip: [0.0, 0.0, traits.shoot_max_m as f32],

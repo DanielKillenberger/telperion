@@ -44,8 +44,6 @@ pub fn centroid(points: &[(&Family, f64)]) -> Result<Family> {
         }
     }
     mean.traits.form.apical_relax_height_m = apical_relax_height_centroid(&shares);
-    mean.traits.form.stem_fork_height_m = led(&shares, stem_fork_height);
-    mean.traits.form.stem_fork_spread_m = led(&shares, stem_fork_spread);
     mean.traits.form.trunk_swell_at = led(&shares, trunk_swell_at);
     Ok(mean)
 }
@@ -113,22 +111,8 @@ fn mixed(a: &Family, b: &Family, t: f64) -> Result<Family> {
     f.supernatural = crate::supernatural::blend(a, b, t);
     f.traits.form.apical_relax_height_m = apical_relax_height(a, b, t);
     let ends = [(a, 1.0 - t), (b, t)];
-    f.traits.form.stem_fork_height_m = led(&ends, stem_fork_height);
-    f.traits.form.stem_fork_spread_m = led(&ends, stem_fork_spread);
     f.traits.form.trunk_swell_at = led(&ends, trunk_swell_at);
     Ok(f)
-}
-
-/// The height stems fork at and how strongly they fork there.
-fn stem_fork_height(f: &Family) -> (f64, f64) {
-    let form = &f.traits.form;
-    (form.stem_fork_height_m, form.stem_fork)
-}
-
-/// How far about its height a fork reaches and how strongly stems fork.
-fn stem_fork_spread(f: &Family) -> (f64, f64) {
-    let form = &f.traits.form;
-    (form.stem_fork_spread_m, form.stem_fork)
 }
 
 /// Where a bole's swelling peaks and how far the bole swells.
@@ -342,81 +326,63 @@ mod tests {
         assert_eq!(supernatural(off, off, 0.5), SupernaturalParams::NONE);
     }
 
-    /// A walk from one stem to forking stems, or from a plain bole to a
-    /// swollen one, holds the awake end's fork height and peak from its
-    /// first step, and a centroid reads the same whatever order its points
-    /// come in.
+    /// A walk from a plain bole to a swollen one holds the awake end's peak
+    /// from its first step, and a centroid reads the same whatever order
+    /// its points come in.
     #[test]
     fn rows_a_dormant_end_cannot_draw_follow_the_end_that_is_awake() {
-        let make = |fork: f64, height: f64, swell: f64, at: f64| {
+        let make = |swell: f64, at: f64| {
             let mut f = crate::presets::Preset::SilverBirch.parameters();
             let form = &mut f.traits.form;
-            form.stem_fork = fork;
-            form.stem_fork_height_m = height;
             form.trunk_swell = swell;
             form.trunk_swell_at = at;
             f
         };
-        let plain = make(0.0, 0.0, 0.0, 0.45);
-        let mut clump = make(0.8, 1.5, 2.0, 0.30);
-        clump.traits.form.stem_fork_spread_m = 0.7;
+        let plain = make(0.0, 0.45);
+        let bottle = make(2.0, 0.30);
         for t in [1e-9, 0.25, 0.5, 0.999] {
-            let f = families(&plain, &clump, t).unwrap().traits.form;
-            assert!(f64::abs(f.stem_fork - 0.8 * t) < 1e-12);
+            let f = families(&plain, &bottle, t).unwrap().traits.form;
             assert!(f64::abs(f.trunk_swell - 2.0 * t) < 1e-12);
-            assert!(f64::abs(f.stem_fork_height_m - 1.5) < 1e-12, "{t}");
-            assert!(f64::abs(f.stem_fork_spread_m - 0.7) < 1e-12, "{t}");
             assert!(f64::abs(f.trunk_swell_at - 0.30) < 1e-12, "{t}");
         }
-        let ends = [(0.0, &plain), (1.0, &clump)];
+        let ends = [(0.0, &plain), (1.0, &bottle)];
         for (t, end) in ends {
-            let f = families(&plain, &clump, t).unwrap();
+            let f = families(&plain, &bottle, t).unwrap();
             assert_eq!(f.traits.form, end.traits.form);
         }
-        // Two awake ends weigh by how far each is awake: forks of 0.2 and 0.4
-        // at 1 m and 4 m, and swells 1 and 3 at 0.2 and 0.6.
-        let (a, b) = (make(0.2, 1.0, 1.0, 0.2), make(0.4, 4.0, 3.0, 0.6));
+        // Two awake ends weigh by how far each is awake: swells 1 and 3 at
+        // 0.2 and 0.6.
+        let (a, b) = (make(1.0, 0.2), make(3.0, 0.6));
         let f = families(&a, &b, 0.5).unwrap().traits.form;
-        assert!(f64::abs(f.stem_fork_height_m - 3.0) < 1e-12);
         assert!(f64::abs(f.trunk_swell_at - 0.5) < 1e-12);
         // Two dormant ends mix by their shares and stay dormant.
-        let (a, b) = (make(0.0, 2.0, 0.0, 0.2), make(0.0, 4.0, 0.0, 0.6));
+        let (a, b) = (make(0.0, 0.2), make(0.0, 0.6));
         let f = families(&a, &b, 0.25).unwrap().traits.form;
-        assert!(f64::abs(f.stem_fork_height_m - 2.5) < 1e-12);
         assert!(f64::abs(f.trunk_swell_at - 0.3) < 1e-12);
-        assert_eq!((f.stem_fork, f.trunk_swell), (0.0, 0.0));
+        assert_eq!(f.trunk_swell, 0.0);
         // A lone awake end at its row's bound stays on it, and in range:
         // the mean's rounding once left it an ulp outside.
         for (at, t) in [(0.85, 0.01), (0.1, 0.09)] {
-            let f = families(&plain, &make(0.0, 0.0, 1.0, at), t).unwrap();
+            let f = families(&plain, &make(1.0, at), t).unwrap();
             assert_eq!(f.traits.form.trunk_swell_at, at);
             f.validate().unwrap();
         }
-        let mut wide = make(1.0, 20.0, 0.0, 0.45);
-        wide.traits.form.stem_fork_spread_m = 12.0;
-        let f = families(&plain, &wide, 0.07).unwrap();
-        assert_eq!(f.traits.form.stem_fork_height_m, 20.0);
-        assert_eq!(f.traits.form.stem_fork_spread_m, 12.0);
-        f.validate().unwrap();
-        let c = make(0.5, 6.0, 0.5, 0.8);
+        let c = make(0.5, 0.8);
         let perms = [
-            [&plain, &clump, &c],
-            [&plain, &c, &clump],
-            [&clump, &plain, &c],
-            [&clump, &c, &plain],
-            [&c, &plain, &clump],
-            [&c, &clump, &plain],
+            [&plain, &bottle, &c],
+            [&plain, &c, &bottle],
+            [&bottle, &plain, &c],
+            [&bottle, &c, &plain],
+            [&c, &plain, &bottle],
+            [&c, &bottle, &plain],
         ];
         for perm in perms {
             let out = centroid(&[(perm[0], 1.0), (perm[1], 2.0), (perm[2], 1.0)]).unwrap();
             assert!(out.validate().is_ok());
             let weight = |p: &Family| if std::ptr::eq(p, perm[1]) { 2.0 } else { 1.0 };
-            let (wp, wc) = (weight(&clump), weight(&c));
-            let f = out.traits.form;
-            let height = (wp * 0.8 * 1.5 + wc * 0.5 * 6.0) / (wp * 0.8 + wc * 0.5);
+            let (wp, wc) = (weight(&bottle), weight(&c));
             let at = (wp * 2.0 * 0.30 + wc * 0.5 * 0.8) / (wp * 2.0 + wc * 0.5);
-            assert!(f64::abs(f.stem_fork_height_m - height) < 1e-12);
-            assert!(f64::abs(f.trunk_swell_at - at) < 1e-12);
+            assert!(f64::abs(out.traits.form.trunk_swell_at - at) < 1e-12);
         }
     }
 

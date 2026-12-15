@@ -321,5 +321,5 @@ fn occluder_refusals_leave_the_session_and_cleared_ones_leave_the_bytes() {
     assert_eq!(a.curve.packed(), b.curve.packed());
     assert_eq!(a.curve, b.curve);
     assert_eq!(a.foliage.instances, b.foliage.instances);
-    assert_eq!(std::mem::size_of::<Segment>(), 144);
+    assert_eq!(std::mem::size_of::<Segment>(), 136);
 }

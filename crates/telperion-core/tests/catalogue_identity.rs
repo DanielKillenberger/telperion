@@ -82,7 +82,7 @@ fn every_preset_is_the_family_it_was() {
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
         // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
         // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
-        // multistem-and-caudex-trunk appends /traits/form/{stemFork,stemForkHeightM,stemForkSpreadM,trunkSwell,trunkSwellAt} at wires 471-475.
+        // multistem-and-caudex-trunk appends /traits/form/{trunkSwell,trunkSwellAt} at wires 471-472.
         16_414_115_199_457_571_315,
         "{}",
         digest(&text)
@@ -164,7 +164,7 @@ fn every_walk_is_the_walk_it_was() {
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
         // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
         // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
-        // multistem-and-caudex-trunk appends /traits/form/{stemFork,stemForkHeightM,stemForkSpreadM,trunkSwell,trunkSwellAt} at wires 471-475.
+        // multistem-and-caudex-trunk appends /traits/form/{trunkSwell,trunkSwellAt} at wires 471-472.
         3_348_215_800_534_425_270,
         "{}",
         digest(&text)
@@ -214,7 +214,7 @@ fn every_override_reads_and_writes_as_it_did() {
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
         // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
         // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
-        // multistem-and-caudex-trunk appends /traits/form/{stemFork,stemForkHeightM,stemForkSpreadM,trunkSwell,trunkSwellAt} at wires 471-475.
+        // multistem-and-caudex-trunk appends /traits/form/{trunkSwell,trunkSwellAt} at wires 471-472.
         3_866_801_527_129_431_993,
         "{}",
         digest(&text)
@@ -291,7 +291,7 @@ fn every_refusal_is_the_refusal_it_was() {
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
         // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
-        // multistem-and-caudex-trunk appends /traits/form/{stemFork,stemForkHeightM,stemForkSpreadM,trunkSwell,trunkSwellAt} at wires 471-475.
+        // multistem-and-caudex-trunk appends /traits/form/{trunkSwell,trunkSwellAt} at wires 471-472.
         6_181_737_709_054_951_276,
         "{}",
         digest(&text)

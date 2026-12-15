@@ -8,9 +8,6 @@ pub const FLAG_TERMINAL_ALIVE: u8 = 1 << 0;
 pub const FLAG_ALIVE: u8 = 1 << 1;
 /// The axis ended at a cut here; a sprout on this segment repeats its order (fn-16).
 pub const FLAG_SEVERED: u8 = 1 << 2;
-/// Born along the collar's own wood where stems fork, and standing on it
-/// there (`/traits/form/stemFork`).
-pub const FLAG_SEATED: u8 = 1 << 3;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Cohort {
@@ -30,10 +27,6 @@ pub struct Segment {
     /// Fraction of potential growth carried by this axis and its descendants.
     /// Kept independent of physiological age, whose vigor exponent can be near zero.
     pub recruitment: f32,
-    /// How much of a stem this axis is: one on the first stem, none on an
-    /// ordinary branch, and between them on a branch `/traits/form/stemFork`
-    /// reiterated as a stem. An axis keeps the share it was born with.
-    pub stem_share: f32,
     pub base: [f32; 3],
     pub tip: [f32; 3],
     pub heading: [f32; 3],
@@ -71,17 +64,6 @@ impl Segment {
         let drive = f64::from(self.drive) * traits.branch_activity();
         let v = traits.vigor(self.pa, mc);
         f64::from(self.recruitment) * (v + 0.40 * drive * v * (1.0 - v))
-    }
-
-    /// How far this branch grows as a stem does (`stem_share`): none on the
-    /// first stem, which is one already and is read by its order.
-    #[inline]
-    pub fn reiterated(&self) -> f64 {
-        if self.order == 0 {
-            0.0
-        } else {
-            f64::from(self.stem_share)
-        }
     }
 
     #[inline]

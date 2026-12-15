@@ -17,10 +17,6 @@ pub const fn default_sampling_attempts_per_attractor() -> u32 {
 pub const fn default_reach_probe_steps() -> u32 {
     96
 }
-/// A fork reaches two metres above and below the height it favours.
-pub const fn default_stem_fork_spread() -> f64 {
-    2.0
-}
 /// A bole's swelling peaks a little below its middle.
 pub const fn default_trunk_swell_at() -> f64 {
     0.45

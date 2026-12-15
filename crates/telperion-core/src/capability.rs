@@ -27,9 +27,8 @@ pub struct Capability {
 /// pinnate grouping and the frond crown fn-109 gave the canopy, the fan
 /// palmate-compound-and-fan-fronds gathers that grouping into, the two
 /// trunk organs fn-110 gave it, the dead fronds fn-120 hangs below it, and
-/// the lattice fn-144 packs the retained bases into, and the clump, the
-/// codominant stems and the swollen bole multistem-and-caudex-trunk gave the
-/// trunk.
+/// the lattice fn-144 packs the retained bases into, and the swollen bole
+/// multistem-and-caudex-trunk gave the trunk.
 pub const EXPRESSED: &[Capability] = &[
     Capability {
         name: "woody-axes",
@@ -98,14 +97,6 @@ pub const EXPRESSED: &[Capability] = &[
     Capability {
         name: "scale-spray",
         meaning: "broad-based keeled conifer scales or awls packed into planar overlapping branchlet sprays",
-    },
-    Capability {
-        name: "multistem-clump",
-        meaning: "several stems leaving one root collar as branches reiterated at the ground, sharing its light and carbon as one tree",
-    },
-    Capability {
-        name: "codominant-stems",
-        meaning: "a trunk forking above the ground into stems of its own vigour, each a branch reiterated as a stem at the fork height",
     },
     Capability {
         name: "caudex-swell",
