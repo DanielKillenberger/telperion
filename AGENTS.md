@@ -54,13 +54,19 @@ Native stills and synchronous helpers do not prove browser streaming or interact
 
 ## Design principles (owner, 2026-09-25)
 
-STRATEGY.md's "Our approach" is enforced by structure, not policing; `docs/principles.md` is the guide. Five questions steer every decision:
+STRATEGY.md's "Our approach" is enforced by structure, not policing; `docs/principles.md` is the guide. Eight questions steer every decision:
 
 - Does every tree still pass through the one pipeline, with no copy of a stage outside it?
 - Does an input the pipeline cannot draw fail with an error, never take a fallback path?
 - Does every parameter change the tree by degree, dormant where its structure is absent, never a switch between ways of building?
 - Is each new output read by a consumer, each cost measured, and each new stop one that catches what its neighbours cannot?
 - Does every requirement name who set it and why, and was deleting the work tried before making it cheaper (`docs/principles.md`, "Question, delete, then optimise"; owner, 2026-10-02)?
+
+Three botanical checks come before any spec is written or code dispatched (owner, 2026-12-15; STRATEGY.md, "Botanical causes, not sculpted outcomes"):
+
+- Is each proposed parameter a developmental cause or propensity, never a predetermined geometric outcome or count knob?
+- Could an existing organ express this if an artificial restriction in the grower were removed or relaxed?
+- Do different seeds at the same species point diverge organically in macro-structure rather than read as deterministic clones?
 
 Three things hold them: the one pipeline, whose stages are private to it so a second chain does not compile (`docs/pipeline.md`); an ordinary test that builds every shipped preset's every artifact through the pipeline and through each package entry; and CI's size budget on every shipped artifact. A sanctioned trade-off names one of the exceptions `docs/principles.md` lists; a claim of approval without one is none.
 
