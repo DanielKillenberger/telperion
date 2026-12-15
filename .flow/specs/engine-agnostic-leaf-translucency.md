@@ -22,7 +22,21 @@ Keep the existing botanical inputs, seed diversity, geometry, two procedural RGB
 
 ## Decision Context
 
-Option C from the owner's research brief uses the authored tint as pigment weighting and neutral extinction. The host approved the mip threshold and retained WebGPU phase shape on 15 Dec 2026. The bake owns the vein multiplier. The existing graph adds canopy bounce to the coefficient and applies a separate attenuation law. Unreal supplies its own scattering and indirect illumination.
+Option C from the owner's research brief uses the authored tint as pigment weighting and neutral extinction. The host approved the mip threshold and retained WebGPU phase shape on 15 Dec 2026. The bake owns the vein multiplier. The previous graph added canopy bounce to the coefficient and applied a separate attenuation law. Unreal supplies its own scattering and indirect illumination.
+
+The baseline peak-channel mip bias was at most 0.363/255, so keep linear
+depth filtering. Birch failed CPU parity at the last level (1.625/255).
+Increasing the coarse quadrature to 32 by 32 reduced this to 0.625/255.
+After deleting the shader relief multiplier, the existing vein contrast
+test failed. Calibrating the single baked factor to 2.6 restored contrast
+and the peak-channel bias remained below 0.595/255.
+
+The host approved applying volumetric exposure to sky bounce and the far
+hemisphere after two overcast tests showed insufficient canopy depth. Unreal
+keeps sky exposure in AO. Deleting duplicate crown shading alone left the
+oak close-up median at 0.291 against the 0.32 floor. A bounded additive
+green-dominance correction calibrates reflected pigment under ACES, leaving
+transmission and the zero-light response unchanged.
 
 ## Digest
 

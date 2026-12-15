@@ -811,7 +811,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         PairShot(TEXT("back"), Center - SunSideXY * Distance, Center, 52);
         if (FParse::Param(FCommandLine::Get(), TEXT("LeafDetail")))
         {
-            const FVector Outer = BestClusterTarget + SunSideXY * 35;
+            const FVector Outer = BestClusterTarget + SunSideXY * 35 + SidePerpXY * 10 + FVector(0, 0, 12);
             const FVector Interior = LeafBox.GetCenter() + SidePerpXY * 35;
             const FVector Eye = Interior + SunRayDir * 130;
             PairShot(TEXT("cluster"), Outer + SunRayDir * 55, Outer, 46);
@@ -838,12 +838,12 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             CapComp->CustomNearClippingPlane = 0.1f;
             const FVector Blade(0, 0, 106);
             const FVector Offset(10, 0, 0);
-            PairShot(TEXT("upper"), Blade + Offset, Blade, 84);
-            PairShot(TEXT("lower"), Blade - Offset, Blade, 84);
+            PairShot(TEXT("upper"), Blade + Offset, Blade, 99);
+            PairShot(TEXT("lower"), Blade - Offset, Blade, 99);
             SunComp->SetIntensity(0);
             SkyActor->GetLightComponent()->SetIntensity(0);
             CapComp->ShowFlags.SetAtmosphere(false);
-            PairShot(TEXT("dark"), Blade - Offset, Blade, 84);
+            PairShot(TEXT("dark"), Blade - Offset, Blade, 99);
         }
         bSaved &= FFileHelper::SaveStringToFile(Cameras, *FPaths::Combine(OutDir, TEXT("cameras.txt")),
             FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);

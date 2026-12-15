@@ -347,15 +347,15 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         u.crown_shade.w > 0.5 && u.crown_centre.w > 0.5,
     );
     let vol_t = smoothstep(0.04, 0.86, sky_vis);
-    let vol_ambient = mix(1.0, mix(0.64, 1.06, vol_t), vol_strength);
+    let vol_ambient = mix(1.0, mix(0.48, 1.0, vol_t), vol_strength);
     let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);
     let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y);
-    let light = leaf_light(sky_mean, u.ground_colour.rgb,
+    let light = leaf_light(sky_mean * vol_ambient, u.ground_colour.rgb,
         bounce_tint, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
     let sky_ibl = ibl_diffuse(lit);
     let deep_core = (1.0 - sky_vis) * (1.0 - sky_vis);
-    let leaf_indirect = sky_mean * (
+    let leaf_indirect = sky_mean * vol_ambient * (
         canopy_interior_bounce(sky_vis, exposed, bounce_tint, u.transmission.rgb)
         + (1.0 - exposed) * deep_core * (0.066 + 0.68 * bounce_tint)
     );
