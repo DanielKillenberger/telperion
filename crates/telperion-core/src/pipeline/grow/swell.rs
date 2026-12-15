@@ -127,7 +127,9 @@ impl<'a> Boles<'a> {
     }
 
     /// Multiplies the radius of every bole by `1 + trunkSwell · bell`, and
-    /// returns each swollen node with its swelling, in node order.
+    /// returns each swollen node with its swelling, in node order. A stem
+    /// growing in swells by its share of a whole stem, so it is born
+    /// unswollen as it is born from nothing.
     /// `seg_nodes` are each segment's first and last emitted node.
     pub fn swell(
         &self,
@@ -139,8 +141,8 @@ impl<'a> Boles<'a> {
         let mut swollen = Vec::new();
         let next = |seg: usize| self.next(seg);
         for &(collar, bole) in &self.found {
-            let swelling =
-                |s: f64| 1.0 + traits.trunk_swell * bell(s / bole, traits.trunk_swell_at);
+            let swell = traits.trunk_swell * f64::from(segs[collar].recruitment);
+            let swelling = |s: f64| 1.0 + swell * bell(s / bole, traits.trunk_swell_at);
             // The bole's own line, from the collar to the crown's base.
             let foot = nodes[0].position;
             let mut head = foot;

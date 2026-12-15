@@ -582,11 +582,26 @@ fn a_walk_of_the_swelling_has_no_pop() {
 /// A stem that has just begun is drawn inside the collar it stands on: its
 /// run, a hair long, is no wider than the root's own ring and reaches no
 /// further than its own length, so no wood appears where the tree had none,
-/// swollen or not, on a seedling or a tree.
+/// swollen or not, on a seedling or a tree, and on a seedling so thin that
+/// the sprout's least radius is three quarters of its collar's.
 #[test]
 fn a_stem_just_begun_is_drawn_inside_its_collar() {
-    for (age, whole, swell) in [(1.0, 1, 0.0), (1.0, 1, 2.0), (14.0, 1, 2.0), (14.0, 2, 0.0)] {
-        let f = birch(age, f64::from(whole) + 1e-4, 0.28, swell, 0.45);
+    let cases = [
+        (1.0, 1, 0.0, false),
+        (1.0, 1, 2.0, false),
+        (1.0, 1, 3.0, true),
+        (14.0, 1, 2.0, false),
+        (14.0, 2, 0.0, false),
+    ];
+    for (age, whole, swell, thin) in cases {
+        let mut f = birch(age, f64::from(whole) + 1e-4, 0.28, swell, 0.5);
+        if thin {
+            let form = &mut f.traits.form;
+            form.primary_radius_m = 0.002;
+            form.secondary_growth = 0.0;
+            form.shoot_max_m = 0.05;
+            form.fine_shoot_leaf_m2 = 0.001;
+        }
         let t = tree(&f);
         let root = t.nodes[0].clone();
         let stems = stem_roots(&t).len();

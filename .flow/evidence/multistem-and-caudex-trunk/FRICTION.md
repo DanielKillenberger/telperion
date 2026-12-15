@@ -11,3 +11,7 @@ Doing: scripted multi-file edits through `python3 - <<EOF`. The `dcg` hook reads
 ## 2026-12-15 — two review rounds inside the bole's own machinery
 
 Doing: review rounds 1 and 2. Both found edge cases in what the swelling added (the bole's end, the extra rings, the eased hold), on trees no test grew: a one-year seedling and a sprout a hair long. Cost: two rounds, about two hours. Round 2 was answered by deleting, not adding: the bole's end is whole segments (no interpolation, three limit sites fewer) and the hold is never swollen. Would have removed it: running every drawn-curve assertion on a seedling and a just-born stem from the first build.
+
+## 2026-12-15 — a third round on the same finding
+
+Doing: review round 3. S1 (a newborn stem drawn past its collar) came back a third time, on a thinner seedling. Rounds 1 and 2 had answered it in the drawing. Cost: one more round, about 25 minutes. The cause was upstream: the stem was born at its full swelling. Would have removed it: asking after round 1 what must vanish with a stem's share, not where the drawing showed it.
