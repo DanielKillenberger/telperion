@@ -141,11 +141,12 @@ pub(super) fn level_off(origin: V3, from: V3, to: V3, ds: f64) -> V3 {
     [ax * flat, ay * flat, floor_z]
 }
 
-/// How long a tree keeps a leaf, from 0 at one season to 1 at five years:
-/// the share of a needled tree's rule its shoots are laid by.
+/// How long a tree keeps a leaf, from 0 at one season to 1 at three
+/// years, a pine's needles: the share of a needled tree's rule its
+/// shoots are laid by.
 #[inline]
 pub(super) fn leaf_persistence(traits: &Traits) -> f64 {
-    ((traits.leaf_years - 1.0) / 4.0).clamp(0.0, 1.0)
+    ((traits.leaf_years - 1.0) / 2.0).clamp(0.0, 1.0)
 }
 
 /// The spacing of a stiff shoot's nodes, in metres: 9 cm where the leaves
