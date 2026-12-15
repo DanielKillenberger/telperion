@@ -25,3 +25,7 @@ With the recorded failed set cleared, the whole pool ran on 5263c661f: 1,267 tes
 ## 2026-12-15 — the visual gate found what four review rounds did not
 
 Doing: the visual QA gate's veto of the first stills. The bell of one at the collar, as briefed, drew an onion on an ankle; the round-2 surface change had dropped the fork easing inside the bole (a band at every fall of the grown wood); and the bell was laid on grown segment lengths, so it ended on a slope. None showed on the one specimen I had looked at closely enough, and no test read the drawn profile's shape. Cost: about two hours. Would have removed it: the visual gate before the code reviews, and a clay close-up of more than one specimen in the first render round.
+
+## 2026-12-15, review round 7: a wrong cause chased for twenty minutes
+
+Fixing S13 (the saved start radius going stale under scale and palm establishment), the palm's whole shoot volume came out 6.03 m³ against 2.59. I took it for side branches stretched by the straightened bole and built a per-node follow pass before measuring which nodes differed. A per-node probe then showed the stem's rings agreed to 1e-6 and the excess was the retained leaf bases, which a later stage stands out of the drawn bark. The follow pass was removed unbuilt into the change. Cost: about 20 minutes and four test builds. What would have removed it: printing the largest per-node differences first, before writing any fix; the probe took one build.
