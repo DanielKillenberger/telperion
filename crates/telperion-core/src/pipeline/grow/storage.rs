@@ -34,9 +34,8 @@ pub(crate) struct Deposit {
 
 impl Deposit {
     /// Reads the two scales the weight is taken against: the tree's leaf
-    /// area and its longest water path, the year's trial shoots (which
-    /// follow their parents in `extras`) counted in both. `sec_g` is the
-    /// cambium's activity.
+    /// area and its longest water path, the year's trial shoots counted in
+    /// both. `sec_g` is the cambium's activity.
     pub(crate) fn read(
         traits: &Traits,
         sec_g: f64,
@@ -53,15 +52,9 @@ impl Deposit {
                     path_len = path_len.max(s.path_len);
                 }
             }
-            let mut reach = Vec::with_capacity(extras.len());
             for e in extras {
-                let from = match e.parent.checked_sub(segs.len()) {
-                    Some(trial) => reach[trial],
-                    None => segs[e.parent].path_len,
-                };
-                reach.push(from + e.length);
                 leaf_area += e.leaf_area;
-                path_len = path_len.max(from + e.length);
+                path_len = path_len.max(e.path_len);
             }
             let span = PATH_EXP[1] / PATH_EXP[0];
             path_exp = PATH_EXP[0] * span.powf_fixed(traits.storage_focus);

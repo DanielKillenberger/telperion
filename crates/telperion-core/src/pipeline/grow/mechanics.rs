@@ -85,6 +85,9 @@ pub struct TrialSeg {
     pub leaf_area: f64,
     pub fine_vol: f64,
     pub is_stem: bool,
+    /// Water path from the collar to this shoot's tip, as the arena will
+    /// hold it once the shoot is committed.
+    pub path_len: f64,
 }
 
 #[derive(Debug, Clone)]

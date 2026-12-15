@@ -128,7 +128,8 @@ fn storage_focus(f: &Family) -> (f64, f64) {
 fn led(points: &[(&Family, f64)], row: impl Fn(&Family) -> (f64, f64)) -> f64 {
     // How far the points are awake counts against the most awake of them,
     // so the faintest waking still weighs.
-    let most = points.iter().map(|&(p, _)| row(p).1).fold(0.0, f64::max);
+    let sharing = points.iter().filter(|(_, share)| *share > 0.0);
+    let most = sharing.map(|&(p, _)| row(p).1).fold(0.0, f64::max);
     // A mean lies between the values it weighs, and so inside the row's
     // range: its rounding is held to them.
     let mix = |weigh: &dyn Fn(f64, f64) -> f64| -> Option<f64> {
@@ -377,6 +378,8 @@ mod tests {
         let faint = make(f64::from_bits(1), 1.0);
         let f = families(&faint, &make(0.0, 0.0), 0.5).unwrap();
         assert_eq!(f.traits.wood.storage_focus, 1.0);
+        let lead = centroid(&[(&faint, 1.0), (&plain, 1.0), (&bottle, 0.0)]).unwrap();
+        assert_eq!(lead.traits.wood.storage_focus, 1.0);
         // A focus that is no number is refused by validation, never a panic
         // here, alone or beside a sound point.
         let broken = make(1.0, f64::NAN);
