@@ -103,12 +103,11 @@ fn vertex(
     let stalk = kind < -0.5;
     var blade_pos = position;
     var blade_nrm = normal;
-    if (!is_clay() && !organ && !stalk && coord.x > 0.0 && u.leaf_detail.z < 0.99) {
-        let flat_gate = 1.0 - smoothstep(0.35, 0.95, u.leaf_detail.z);
-        let len_m = clamp(u.leaf_box_min.w * 1.15, 0.018, 0.095);
-        let curl = leaf_blade_curl(coord, offsets, u.leaf_detail.w, vec2<f32>(len_m, len_m * 0.42));
-        blade_pos.z += curl.x * flat_gate;
-        blade_nrm = normalize(blade_nrm - vec3<f32>(curl.z, curl.y, 0.0) * flat_gate);
+    if (!is_clay() && !organ && !stalk && coord.x > 0.0) {
+        let curl = leaf_blade_curl(coord, offsets, u.leaf_detail.w);
+        let unit_n = normalize(blade_nrm);
+        blade_pos += unit_n * curl.x;
+        blade_nrm = normalize(unit_n - vec3<f32>(curl.z, curl.y, 0.0));
     }
     var world = placement * vec4<f32>(blade_pos * leaf_draw_scale, 1.0);
     var facing = (placement * vec4<f32>(blade_nrm, 0.0)).xyz;

@@ -308,6 +308,42 @@ fn bark_rosette_patina(uv: vec4f, blend: f32, width: vec4f, fleck: f32) -> f32 {
     return r;
 }
 
+// Canonical close-up inner-fissure warm cork depth, weathered dusty outer ridge
+// crests, crest roughness, and mm-scale pigment flecking shared identically by
+// WebGPU Studio and Unreal Engine 5.9. Returns vec4f(pigment.rgb, out_rough).
+fn bark_close_surface_mod(
+    col: vec3f,
+    sample_height: f32,
+    sample_cavity: f32,
+    detail_w: f32,
+    ridge_mature: f32,
+    close: f32,
+    rough: f32,
+) -> vec4f {
+    var pigment = col;
+    var out_rough = rough;
+    if (close > 0.0) {
+        let cavity_depth = saturate(-3.2 * sample_height) * close;
+        let crest = saturate(3.8 * sample_height) * close;
+        let grey = dot(col, vec3f(0.30, 0.60, 0.10));
+
+        // 1. Warm dusty inner-bark/cork depth exposed inside deep fresh tension fissures.
+        let inner_fissure = cavity_depth * smoothstep(0.92, 0.32, sample_cavity) * ridge_mature;
+        let warm_inner = vec3f(0.30, 0.135, 0.055) * clamp(grey * 3.4 + 0.26, 0.30, 1.45);
+        pigment = mix(pigment, warm_inner, 0.54 * inner_fissure);
+        pigment *= vec3f(1.0) - cavity_depth * vec3f(0.11, 0.20, 0.28);
+
+        // 2. Weathered dusty/pale outer cork on convex lifted flake edges & dry ridges.
+        let dusty_cork = vec3f(grey * 1.22) * vec3f(0.99, 0.98, 0.94) + vec3f(0.016, 0.016, 0.014);
+        pigment = mix(pigment, dusty_cork, clamp(0.28 * crest, 0.0, 0.42));
+        out_rough = mix(out_rough, clamp(0.88 + 0.04 * out_rough, 0.88, 0.92), crest);
+
+        // 3. Linear zero-mean mm-scale pigment flecking on structured bark.
+        pigment *= 1.0 + close * ridge_mature * clamp(0.20 * detail_w, -0.18, 0.22);
+    }
+    return vec4f(pigment, out_rough);
+}
+
 fn bark_roughness_eval(
     height: f32,
     detail_x: f32,
@@ -559,34 +595,38 @@ fn leaf_transmittance_albedo(
     let depth = leaf_thickness_depth(relief_depth);
     let tint = leaf_transmission_tint(row, relief_depth, depth);
     let green = saturate(row.g - 0.5 * (row.r + row.b));
-    let red_antho = saturate(row.r - 0.5 * (row.g + row.b));
+    // Strict red dominance: vanishes cleanly to exact 0.0 whenever green (or blue)
+    // dominates so green foliage is 100% unchanged while anthocyanin-red leaves gain scatter.
+    let red_antho = saturate(row.r - max(row.g, row.b));
     let chl_scatter = saturate(3.0 * green) * shell * (1.0 - 0.75 * relief_depth.x);
-    let antho_scatter = saturate(2.5 * red_antho) * shell * (1.0 - 0.65 * relief_depth.x);
+    let antho_scatter = saturate(2.8 * red_antho) * shell * (1.0 - 0.65 * relief_depth.x);
     let warm = 1.0
         + vec3f(0.32, 0.09, -0.15) * shell
         + chl_scatter * vec3f(0.65, 0.36, 0.04)
         + antho_scatter * vec3f(0.58, 0.24, 0.06);
     let atten = exp(-0.24 * depth) * (0.85 + 0.35 * diffuse);
-    let coral_lift = vec3f(0.14, 0.048, 0.014) * (antho_scatter * row.w * atten);
+    let coral_lift = vec3f(0.15, 0.050, 0.015) * (antho_scatter * row.w * atten);
     return saturate(tint * row.w * atten * warm + coral_lift);
 }
 
 // Analytic per-blade 3D physical leaf surface deformation z(s, v) and exact
 // analytical physical surface slopes (dz/dy along midrib, dz/dx across blade).
 // Combines midrib longitudinal arch/droop, smooth transverse V-fold cupping,
-// asymmetric helical twist, and subtle margin undulation.
+// asymmetric helical twist, and subtle margin undulation using one canonical
+// physical blade scale (68 mm x 60 mm full width) and continuous thickness
+// compliance shared identically by WebGPU Studio, Forest, and Unreal Engine 5.9.
 // Strictly C1-clamped to 0 at the petiole junction (`s == 0`) so zero leaf-petiole
 // detachment can ever occur, and vanishes continuously on thick rigid needles.
 // Returns vec3f(z_m, dz_dy, dz_dx).
-fn leaf_blade_curl(coord: vec2f, seed: vec2f, thickness: f32, blade_scale: vec2f) -> vec3f {
+fn leaf_blade_curl(coord: vec2f, seed: vec2f, thickness: f32) -> vec3f {
     let flex = 1.0 - smoothstep(1.15, 2.20, thickness);
-    if (coord.x <= 0.0 || flex <= 0.001 || blade_scale.x <= 1e-4) {
+    if (coord.x <= 0.0 || flex <= 0.001) {
         return vec3f(0.0);
     }
     let s = clamp(coord.x, 0.0, 1.0);
     let v = clamp(coord.y, -1.0, 1.0);
-    let len_m = max(blade_scale.x, 0.005);
-    let half_w = max(blade_scale.y, 0.002);
+    let len_m = 0.068;
+    let half_w = 0.030;
 
     let r1 = clamp(seed.x, 0.0, 1.0);
     let r2 = clamp(seed.y, 0.0, 1.0);
@@ -630,8 +670,8 @@ fn leaf_blade_curl(coord: vec2f, seed: vec2f, thickness: f32, blade_scale: vec2f
     let dz_wave_dv = half_w * wave_amp * s2 * (2.0 * v * sw + 0.85 * v2 * cw);
 
     let z_m = z_long + z_cup + z_twist + z_wave;
-    let dz_dy = clamp(1.20 * (dz_long_ds + dz_cup_ds + dz_twist_ds + dz_wave_ds) / len_m, -1.25, 1.25);
-    let dz_dx = clamp(1.20 * (dz_cup_dv + dz_twist_dv + dz_wave_dv) / half_w, -1.25, 1.25);
+    let dz_dy = (dz_long_ds + dz_cup_ds + dz_twist_ds + dz_wave_ds) / len_m;
+    let dz_dx = (dz_cup_dv + dz_twist_dv + dz_wave_dv) / half_w;
     return vec3f(z_m, dz_dy, dz_dx);
 }
 

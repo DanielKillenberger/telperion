@@ -89,15 +89,19 @@ fn stress_knot_warp(uv: vec2f) -> vec3f {
 // Radial-growth circumferential hoop-tension longitudinal fissure network.
 // Dense craggy axial cracks that weave slightly and anastomose into narrow
 // spindle ridges without smooth sinusoidal ribbon banding.
-// Returns vec4f(d_min, signed_d, ridge_id, strain_openness).
+// Bounded meander (sum <= 0.37 < 0.50) guarantees adjacent tracks never cross,
+// so bracketing [left_x, right_x) yields a strictly C0-continuous across-ridge
+// coordinate `ridge_u in [-0.5, +0.5]` and continuous interpolated `openness`.
+// Returns vec4f(d_min, ridge_u, ridge_id, strain_openness).
 fn stress_fissure_field(q: vec2f, n_tracks: f32, seed_off: f32) -> vec4f {
     let y_ang = TAU * q.y;
     let u_hel = q.x * n_tracks;
     let base = floor(u_hel);
-    var best_d = 16.0;
-    var best_sd = 0.0;
-    var best_tid = 0.0;
-    var best_open = 1.0;
+    var left_x = -1e9;
+    var left_tid = base - 1.0;
+    var left_open = 1.0;
+    var right_x = 1e9;
+    var right_open = 1.0;
 
     for (var k = -2; k <= 2; k++) {
         let tid = base + f32(k);
@@ -105,74 +109,87 @@ fn stress_fissure_field(q: vec2f, n_tracks: f32, seed_off: f32) -> vec4f {
         let ph2 = site(vec2f(tid, seed_off + 3.0), vec2f(n_tracks, 1.0)) * TAU;
         let ph3 = site(vec2f(tid, seed_off + 7.0), vec2f(n_tracks, 1.0)) * TAU;
         let ph4 = site(vec2f(tid, seed_off + 19.0), vec2f(n_tracks, 1.0)) * TAU;
-        // Tighter irregular axial wander + angular high-harmonic jogs (no smooth sine snakes).
-        let amp1 = mix(0.08, 0.21, site01(vec2f(tid, seed_off + 11.0), vec2f(n_tracks, 1.0)));
-        let amp2 = mix(0.05, 0.13, site01(vec2f(tid, seed_off + 13.0), vec2f(n_tracks, 1.0)));
-        let amp3 = mix(0.03, 0.08, site01(vec2f(tid, seed_off + 17.0), vec2f(n_tracks, 1.0)));
-        let amp4 = mix(0.015, 0.045, site01(vec2f(tid, seed_off + 23.0), vec2f(n_tracks, 1.0)));
+        // Tighter irregular axial wander + angular high-harmonic jogs (sum <= 0.37 < 0.5).
+        let amp1 = mix(0.08, 0.18, site01(vec2f(tid, seed_off + 11.0), vec2f(n_tracks, 1.0)));
+        let amp2 = mix(0.04, 0.10, site01(vec2f(tid, seed_off + 13.0), vec2f(n_tracks, 1.0)));
+        let amp3 = mix(0.02, 0.06, site01(vec2f(tid, seed_off + 17.0), vec2f(n_tracks, 1.0)));
+        let amp4 = mix(0.01, 0.03, site01(vec2f(tid, seed_off + 23.0), vec2f(n_tracks, 1.0)));
         let x_track = tid + 0.5
             + amp1 * sin(y_ang + ph1)
             + amp2 * sin(2.0 * y_ang + ph2)
             + amp3 * cos(3.0 * y_ang + ph3)
             + amp4 * sin(5.0 * y_ang + ph4);
-        let sd = u_hel - x_track;
-        let ad = abs(sd);
-        if (ad < best_d) {
-            best_d = ad;
-            best_sd = sd;
-            best_tid = tid;
-            let open_wave = 0.5 + 0.5 * sin(2.0 * y_ang + ph2 * 1.15 + ph3 * 0.6);
-            best_open = mix(0.62, 1.28, open_wave);
+        let open_wave = 0.5 + 0.5 * sin(2.0 * y_ang + ph2 * 1.15 + ph3 * 0.6);
+        let open_val = mix(0.62, 1.28, open_wave);
+        if (x_track <= u_hel && x_track > left_x) {
+            left_x = x_track;
+            left_tid = tid;
+            left_open = open_val;
+        }
+        if (x_track > u_hel && x_track < right_x) {
+            right_x = x_track;
+            right_open = open_val;
         }
     }
-    let ridge_id = select(best_tid - 1.0, best_tid, best_sd >= 0.0);
-    // Continuous across-ridge coordinate in [-0.5, +0.5]: -0.5 at left fissure,
-    // 0.0 at ridge crest (no sign-flip discontinuity), +0.5 at right fissure.
-    let ridge_u = clamp(select(best_sd + 0.5, best_sd - 0.5, best_sd >= 0.0), -0.5, 0.5);
-    return vec4f(best_d, ridge_u, ridge_id, best_open);
+    let d_left = max(u_hel - left_x, 0.0);
+    let d_right = max(right_x - u_hel, 0.0);
+    let span = max(right_x - left_x, 0.15);
+    let frac = clamp(d_left / span, 0.0, 1.0);
+    let ridge_u = frac - 0.5;
+    let best_d = min(d_left, d_right);
+    let best_open = mix(left_open, right_open, frac);
+    return vec4f(best_d, ridge_u, left_tid, best_open);
 }
 
 // Secondary branching & tapering transverse cross-cracks bounded inside each
 // primary axial ridge strip, breaking long vertical ridges into irregular
 // blocky/scaly elongated bark plates (T-junctions & blind relief cracks).
+// Brackets [lo_y, hi_y) against the actual two bounding jittered cracks so
+// `plate_v in [-0.5, +0.5]` is strictly continuous across every plate midpoint.
 fn cross_crack_field(
     q_y: f32,
     ridge_id: f32,
     n_tracks: f32,
     d_fissure: f32,
-    signed_d: f32,
+    ridge_u: f32,
     n_seg: f32,
     seed_off: f32,
 ) -> vec4f {
     let periods = vec2f(n_tracks, n_seg);
     let y_phase = site01(vec2f(ridge_id, seed_off + 2.0), vec2f(n_tracks, 1.0));
     let slant = 0.34 * site(vec2f(ridge_id, seed_off + 5.0), vec2f(n_tracks, 1.0));
-    let y_loc = q_y * n_seg + y_phase + slant * clamp(signed_d, -0.5, 0.5);
+    let y_loc = q_y * n_seg + y_phase + slant * clamp(ridge_u, -0.5, 0.5);
     let base_s = floor(y_loc);
 
-    var best_dy = 16.0;
-    var best_sdy = 0.0;
-    var best_crack = 0.0;
-    for (var k = -1; k <= 1; k++) {
+    var lo_y = -1e9;
+    var lo_cid = base_s - 1.0;
+    var hi_y = 1e9;
+    var hi_cid = base_s;
+    for (var k = -2; k <= 2; k++) {
         let cid = base_s + f32(k);
         let jitter = 0.36 * site(vec2f(ridge_id, cid + seed_off), periods);
         let c_pos = cid + 0.5 + jitter;
-        let sdy = y_loc - c_pos;
-        let ady = abs(sdy);
-        if (ady < best_dy) {
-            best_dy = ady;
-            best_sdy = sdy;
-            best_crack = cid;
+        if (c_pos <= y_loc && c_pos > lo_y) {
+            lo_y = c_pos;
+            lo_cid = cid;
+        }
+        if (c_pos > y_loc && c_pos < hi_y) {
+            hi_y = c_pos;
+            hi_cid = cid;
         }
     }
-    let plate_idx = select(best_crack - 1.0, best_crack, best_sdy >= 0.0);
-    let plate_v = clamp(select(best_sdy + 0.5, best_sdy - 0.5, best_sdy >= 0.0), -0.5, 0.5);
-    let plate_seed = site(vec2f(ridge_id + 13.0, plate_idx + seed_off + 23.0), periods);
+    let d_lo = max(y_loc - lo_y, 0.0);
+    let d_hi = max(hi_y - y_loc, 0.0);
+    let span_y = max(hi_y - lo_y, 0.15);
+    let plate_v = clamp(d_lo / span_y, 0.0, 1.0) - 0.5;
+    let best_dy = min(d_lo, d_hi);
+    let best_crack = select(hi_cid, lo_cid, d_lo <= d_hi);
+    let plate_seed = site(vec2f(ridge_id + 13.0, lo_cid + seed_off + 23.0), periods);
 
     let branch_code = site(vec2f(ridge_id + 5.0, best_crack + seed_off + 19.0), periods);
     let full_cut = smoothstep(-0.48, 0.12, branch_code);
     let side_dir = select(-1.0, 1.0, site(vec2f(ridge_id + 9.0, best_crack + seed_off + 31.0), periods) >= 0.0);
-    let side_gate = smoothstep(-0.14, 0.14, signed_d * side_dir);
+    let side_gate = smoothstep(-0.14, 0.14, ridge_u * side_dir);
     let blind_reach = smoothstep(0.48, 0.06, d_fissure) * mix(0.22, 1.0, side_gate);
     let presence = smoothstep(-0.72, 0.10, site(vec2f(ridge_id + 2.0, best_crack + seed_off + 41.0), periods));
     let taper = presence * mix(blind_reach, 1.0, full_cut);

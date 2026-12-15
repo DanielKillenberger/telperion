@@ -105,14 +105,15 @@ fn stress_knot_warp(ux: f32, uy: f32) -> [f32; 3] {
 }
 
 #[inline]
-fn stress_fissure_field(qx: f32, qy: f32, n_tracks: f32, seed_off: f32) -> [f32; 4] {
+pub(crate) fn stress_fissure_field(qx: f32, qy: f32, n_tracks: f32, seed_off: f32) -> [f32; 4] {
     let y_ang = TAU * qy;
     let u_hel = qx * n_tracks;
     let base = u_hel.floor();
-    let mut best_d = 16.0f32;
-    let mut best_sd = 0.0f32;
-    let mut best_tid = 0.0f32;
-    let mut best_open = 1.0f32;
+    let mut left_x = -1e9f32;
+    let mut left_tid = base - 1.0;
+    let mut left_open = 1.0f32;
+    let mut right_x = 1e9f32;
+    let mut right_open = 1.0f32;
 
     for k in -2..=2 {
         let tid = base + k as f32;
@@ -120,87 +121,77 @@ fn stress_fissure_field(qx: f32, qy: f32, n_tracks: f32, seed_off: f32) -> [f32;
         let ph2 = site(tid, seed_off + 3.0, n_tracks, 1.0) * TAU;
         let ph3 = site(tid, seed_off + 7.0, n_tracks, 1.0) * TAU;
         let ph4 = site(tid, seed_off + 19.0, n_tracks, 1.0) * TAU;
-        let amp1 = mix(0.08, 0.21, site01(tid, seed_off + 11.0, n_tracks, 1.0));
-        let amp2 = mix(0.05, 0.13, site01(tid, seed_off + 13.0, n_tracks, 1.0));
-        let amp3 = mix(0.03, 0.08, site01(tid, seed_off + 17.0, n_tracks, 1.0));
-        let amp4 = mix(0.015, 0.045, site01(tid, seed_off + 23.0, n_tracks, 1.0));
+        let amp1 = mix(0.08, 0.18, site01(tid, seed_off + 11.0, n_tracks, 1.0));
+        let amp2 = mix(0.04, 0.10, site01(tid, seed_off + 13.0, n_tracks, 1.0));
+        let amp3 = mix(0.02, 0.06, site01(tid, seed_off + 17.0, n_tracks, 1.0));
+        let amp4 = mix(0.01, 0.03, site01(tid, seed_off + 23.0, n_tracks, 1.0));
         let x_track = tid
             + 0.5
             + amp1 * (y_ang + ph1).sin()
             + amp2 * (2.0 * y_ang + ph2).sin()
             + amp3 * (3.0 * y_ang + ph3).cos()
             + amp4 * (5.0 * y_ang + ph4).sin();
-        let sd = u_hel - x_track;
-        let ad = sd.abs();
-        if ad < best_d {
-            best_d = ad;
-            best_sd = sd;
-            best_tid = tid;
-            let open_wave = 0.5 + 0.5 * (2.0 * y_ang + ph2 * 1.15 + ph3 * 0.6).sin();
-            best_open = mix(0.62, 1.28, open_wave);
+        let open_wave = 0.5 + 0.5 * (2.0 * y_ang + ph2 * 1.15 + ph3 * 0.6).sin();
+        let open_val = mix(0.62, 1.28, open_wave);
+        if x_track <= u_hel && x_track > left_x {
+            left_x = x_track;
+            left_tid = tid;
+            left_open = open_val;
+        }
+        if x_track > u_hel && x_track < right_x {
+            right_x = x_track;
+            right_open = open_val;
         }
     }
-    let ridge_id = if best_sd >= 0.0 {
-        best_tid
-    } else {
-        best_tid - 1.0
-    };
-    let ridge_u = (if best_sd >= 0.0 {
-        best_sd - 0.5
-    } else {
-        best_sd + 0.5
-    })
-    .clamp(-0.5, 0.5);
-    [best_d, ridge_u, ridge_id, best_open]
+    let d_left = (u_hel - left_x).max(0.0);
+    let d_right = (right_x - u_hel).max(0.0);
+    let span = (right_x - left_x).max(0.15);
+    let frac = (d_left / span).clamp(0.0, 1.0);
+    let ridge_u = frac - 0.5;
+    let best_d = d_left.min(d_right);
+    let best_open = mix(left_open, right_open, frac);
+    [best_d, ridge_u, left_tid, best_open]
 }
 
 #[inline]
-fn cross_crack_field(
+pub(crate) fn cross_crack_field(
     q_y: f32,
     ridge_id: f32,
     n_tracks: f32,
     d_fissure: f32,
-    signed_d: f32,
+    ridge_u: f32,
     n_seg: f32,
     seed_off: f32,
 ) -> [f32; 4] {
     let y_phase = site01(ridge_id, seed_off + 2.0, n_tracks, 1.0);
     let slant = 0.34 * site(ridge_id, seed_off + 5.0, n_tracks, 1.0);
-    let y_loc = q_y * n_seg + y_phase + slant * signed_d.clamp(-0.5, 0.5);
+    let y_loc = q_y * n_seg + y_phase + slant * ridge_u.clamp(-0.5, 0.5);
     let base_s = y_loc.floor();
 
-    let mut best_dy = 16.0f32;
-    let mut best_sdy = 0.0f32;
-    let mut best_crack = 0.0f32;
-    for k in -1..=1 {
+    let mut lo_y = -1e9f32;
+    let mut lo_cid = base_s - 1.0;
+    let mut hi_y = 1e9f32;
+    let mut hi_cid = base_s;
+    for k in -2..=2 {
         let cid = base_s + k as f32;
         let jitter = 0.36 * site(ridge_id, cid + seed_off, n_tracks, n_seg);
         let c_pos = cid + 0.5 + jitter;
-        let sdy = y_loc - c_pos;
-        let ady = sdy.abs();
-        if ady < best_dy {
-            best_dy = ady;
-            best_sdy = sdy;
-            best_crack = cid;
+        if c_pos <= y_loc && c_pos > lo_y {
+            lo_y = c_pos;
+            lo_cid = cid;
+        }
+        if c_pos > y_loc && c_pos < hi_y {
+            hi_y = c_pos;
+            hi_cid = cid;
         }
     }
-    let plate_idx = if best_sdy >= 0.0 {
-        best_crack
-    } else {
-        best_crack - 1.0
-    };
-    let plate_v = (if best_sdy >= 0.0 {
-        best_sdy - 0.5
-    } else {
-        best_sdy + 0.5
-    })
-    .clamp(-0.5, 0.5);
-    let plate_seed = site(
-        ridge_id + 13.0,
-        plate_idx + seed_off + 23.0,
-        n_tracks,
-        n_seg,
-    );
+    let d_lo = (y_loc - lo_y).max(0.0);
+    let d_hi = (hi_y - y_loc).max(0.0);
+    let span_y = (hi_y - lo_y).max(0.15);
+    let plate_v = (d_lo / span_y).clamp(0.0, 1.0) - 0.5;
+    let best_dy = d_lo.min(d_hi);
+    let best_crack = if d_lo <= d_hi { lo_cid } else { hi_cid };
+    let plate_seed = site(ridge_id + 13.0, lo_cid + seed_off + 23.0, n_tracks, n_seg);
 
     let branch_code = site(
         ridge_id + 5.0,
@@ -220,7 +211,7 @@ fn cross_crack_field(
     } else {
         -1.0
     };
-    let side_gate = smoothstep(-0.14, 0.14, signed_d * side_dir);
+    let side_gate = smoothstep(-0.14, 0.14, ridge_u * side_dir);
     let blind_reach = smoothstep(0.48, 0.06, d_fissure) * mix(0.22, 1.0, side_gate);
     let presence = smoothstep(
         -0.72,

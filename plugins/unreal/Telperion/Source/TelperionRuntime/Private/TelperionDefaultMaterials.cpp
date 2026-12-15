@@ -48,7 +48,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 3.0f;
+    constexpr float CurrentPathBMaterialGraphVersion = 3.1f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -325,7 +325,7 @@ namespace
                 "// C1-clamped to 0 at petiole UV0.x == 0 so zero leaf-petiole detachment occurs).\n"
                 "if (IsFlowerOrgan < 0.5 && LeafUV0.x > 0.0) {\n"
                 "    float2 vRnd = vary((uint)(saturate(LeafInstRand) * 16777215.0));\n"
-                "    float3 curl = leaf_blade_curl(LeafUV0, vRnd, LeafOpticsParams.x, float2(0.085, 0.036));\n"
+                "    float3 curl = leaf_blade_curl(LeafUV0, vRnd, LeafOpticsParams.x);\n"
                 "    float3 bladeNrmLocal = normalize(mul(GetLocalToWorld3x3(Parameters), LeafVertNormalWS));\n"
                 "    bladeOff += bladeNrmLocal * (curl.x * 100.0);\n"
                 "}\n"
@@ -723,17 +723,11 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float ridgeMature = bark_relief(radiusM, ridgeM) * smoothstep(0.015, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, papery));\n"
         "float totalLichen = cover;\n"
         "float cavityDepth = saturate(-3.2 * sampleHeight) * close;\n"
-        "float crestClose = saturate(3.8 * sampleHeight) * close;\n"
         "float greyC = dot(col, float3(0.30, 0.60, 0.10));\n"
         "if (close > 0.0) {\n"
-        "    float innerFissure = cavityDepth * smoothstep(0.92, 0.32, sampleCavity) * ridgeMature;\n"
-        "    float3 warmInner = float3(0.30, 0.135, 0.055) * clamp(greyC * 3.4 + 0.26, 0.30, 1.45);\n"
-        "    col = lerp(col, warmInner, 0.54 * innerFissure);\n"
-        "    col *= 1.0 - cavityDepth * float3(0.10, 0.16, 0.22);\n"
-        "    float3 dustyCork = float3(greyC * 1.24, greyC * 1.24, greyC * 1.24) * float3(0.99, 0.98, 0.94) + float3(0.018, 0.017, 0.015);\n"
-        "    col = lerp(col, dustyCork, clamp(0.32 * crestClose, 0.0, 0.46));\n"
-        "    rough = lerp(rough, clamp(0.89 + 0.04 * rough, 0.89, 0.93), crestClose);\n"
-        "    col *= 1.0 + close * ridgeMature * clamp(0.20 * detailW, -0.18, 0.22);\n"
+        "    float4 surfaceMod = bark_close_surface_mod(col, sampleHeight, sampleCavity, detailW, ridgeMature, close, rough);\n"
+        "    col = surfaceMod.rgb;\n"
+        "    rough = surfaceMod.w;\n"
         "    float crestGate = ridgeMature * (1.0 - smoothstep(1.7, 2.35, distM)) * smoothstep(0.28, 0.58, viewFacing) * smoothstep(0.008, 0.095, sampleHeight) * smoothstep(0.58, 0.88, sampleCavity) * close;\n"
         "    if (crestGate > 0.005) {\n"
         "        float rosette = bark_rosette_patina(hitUV, blend, uvWidth, detailW) * crestGate;\n"
@@ -945,7 +939,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float width = max(coordFw.x, coordFw.y);\n"
         "float subpixel = leaf_filter(width, surface.w);\n"
         "float2 tilt = (shape.xy - 128.0 / 255.0) * ((1.0 - subpixel) / 0.49);\n"
-        "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_blade_curl(UV0, vRnd, LeafOpticsParams.x, float2(0.085, 0.036)).yz * (1.0 - 0.5 * subpixel);\n"
+        "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_blade_curl(UV0, vRnd, LeafOpticsParams.x).yz * (1.0 - 0.5 * subpixel);\n"
         "OutNormal = normalize(float3(tilt.x - curlSlope.x, tilt.y - curlSlope.y, 1.0));\n"
         "\n"
         "// Canonical front/back albedo, withered blend, margin, pigment, and per-instance hue/value shift.\n"
@@ -984,8 +978,9 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "// anthocyanin coral scatter) + warm canopy interior pocket bounce for UE5 MSM_TwoSidedFoliage.\n"
         "float leafDiffuseTrans = saturate(LeafOpticalExtra.x);\n"
         "float shell = flower ? 0.0 : (skyVis * (1.0 - saturate(WitheredFlag)));\n"
+        "float transGate = saturate(LeafTransColor.w);\n"
         "float3 transAlbedo = leaf_transmittance_albedo(LeafTransColor, shape.zw, leafDiffuseTrans, shell);\n"
-        "float3 pocketBounce = canopy_interior_bounce(skyVis, OutAO, LeafFrontColor.rgb, LeafTransColor.rgb) * 0.22;\n"
+        "float3 pocketBounce = canopy_interior_bounce(skyVis, OutAO, LeafFrontColor.rgb, LeafTransColor.rgb) * (0.22 * transGate);\n"
         "OutSSS = saturate((transAlbedo + pocketBounce) * (1.0 - 0.75 * saturate(WitheredFlag)));\n"
         "return saturate(col + 0.0 * GraphVersion);"
     );

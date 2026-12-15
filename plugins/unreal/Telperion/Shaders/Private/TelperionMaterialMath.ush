@@ -309,6 +309,37 @@ float bark_rosette_patina(float4 uv_3, float blend, float4 width_3, float fleck_
     return _e18;
 }
 
+float4 bark_close_surface_mod(float3 col, float sample_height, float sample_cavity, float detail_w, float ridge_mature, float close, float rough_3)
+{
+    float3 pigment = (float3)0;
+    float out_rough = (float)0;
+
+    pigment = col;
+    out_rough = rough_3;
+    if ((close > 0.0)) {
+        float cavity_depth = (saturate((-3.2 * sample_height)) * close);
+        float crest = (saturate((3.8 * sample_height)) * close);
+        float grey = dot(col, float3(0.3, 0.6, 0.1));
+        float inner_fissure = ((cavity_depth * smoothstep(0.92, 0.32, sample_cavity)) * ridge_mature);
+        float3 warm_inner = (float3(0.3, 0.135, 0.055) * clamp(((grey * 3.4) + 0.26), 0.3, 1.45));
+        float3 _e41 = pigment;
+        pigment = lerp(_e41, warm_inner, (0.54 * inner_fissure));
+        float3 _e45 = pigment;
+        pigment = (_e45 * ((1.0).xxx - (cavity_depth * float3(0.11, 0.2, 0.28))));
+        float3 dusty_cork = ((((grey * 1.22)).xxx * float3(0.99, 0.98, 0.94)) + float3(0.016, 0.016, 0.014));
+        float3 _e68 = pigment;
+        pigment = lerp(_e68, dusty_cork, clamp((0.28 * crest), 0.0, 0.42));
+        float _e75 = out_rough;
+        float _e76 = out_rough;
+        out_rough = lerp(_e75, clamp((0.88 + (0.04 * _e76)), 0.88, 0.92), crest);
+        float3 _e85 = pigment;
+        pigment = (_e85 * (1.0 + ((close * ridge_mature) * clamp((0.2 * detail_w), -0.18, 0.22))));
+    }
+    float3 _e96 = pigment;
+    float _e97 = out_rough;
+    return float4(_e96, _e97);
+}
+
 float bark_roughness_eval(float height_1, float detail_x, float detail_z, float base, float variation, float furrow_1, float age, float cover, float damp)
 {
     float recess = saturate((-1.85 * height_1));
@@ -515,20 +546,20 @@ float leaf_margin_eval(float field_1, float field_fw_1, float width_5)
 float3 leaf_pigment(float3 face_1, float relief, float age_1, float mottle)
 {
     float3 warm = float3(1.0, 0.78, 0.32);
-    float3 pigment = (face_1 * ((1.0).xxx + (float3(0.75, 0.12, -0.36) * (age_1 + (0.45 * mottle)))));
-    return lerp(pigment, (warm * (0.08 + max(face_1.y, face_1.x))), (0.52 * relief));
+    float3 pigment_1 = (face_1 * ((1.0).xxx + (float3(0.75, 0.12, -0.36) * (age_1 + (0.45 * mottle)))));
+    return lerp(pigment_1, (warm * (0.08 + max(face_1.y, face_1.x))), (0.52 * relief));
 }
 
 float leaf_roughness(float gloss, float relief_1, float grain, float variance_1, float subpixel)
 {
-    float rough_5 = clamp((((1.0 - (0.83 * sqrt(gloss))) + (0.12 * relief_1)) + (0.16 * grain)), 0.24, 1.0);
-    float sq_3 = min(1.0, ((rough_5 * rough_5) + variance_1));
+    float rough_6 = clamp((((1.0 - (0.83 * sqrt(gloss))) + (0.12 * relief_1)) + (0.16 * grain)), 0.24, 1.0);
+    float sq_3 = min(1.0, ((rough_6 * rough_6) + variance_1));
     return sqrt(lerp(sq_3, 1.0, subpixel));
 }
 
-float2 cuticle_ggx(float nl, float nv_1, float nh_1, float rough_3, float f0_3, float rise)
+float2 cuticle_ggx(float nl, float nv_1, float nh_1, float rough_4, float f0_3, float rise)
 {
-    float alpha_1 = (rough_3 * rough_3);
+    float alpha_1 = (rough_4 * rough_4);
     float a2_ = (alpha_1 * alpha_1);
     float d_1 = (1.0 - ((nh_1 * nh_1) * (1.0 - a2_)));
     float v = ((nl * sqrt((((nv_1 * nv_1) * (1.0 - a2_)) + a2_))) + (nv_1 * sqrt((((nl * nl) * (1.0 - a2_)) + a2_))));
@@ -543,7 +574,7 @@ float2 cuticle_ggx(float nl, float nv_1, float nh_1, float rough_3, float f0_3, 
     return float2(reflected, ((reflected * single) + multiple));
 }
 
-float2 cuticle_glint(float3 n_2, float3 sun, float3 eye_1, float f0_4, float rough_4, float blur)
+float2 cuticle_glint(float3 n_2, float3 sun, float3 eye_1, float f0_4, float rough_5, float blur)
 {
     float nv_3 = dot(n_2, eye_1);
     if ((nv_3 <= 0.0)) {
@@ -558,11 +589,11 @@ float2 cuticle_glint(float3 n_2, float3 sun, float3 eye_1, float f0_4, float rou
     float nl_2 = saturate(dot(n_2, sun));
     float edge_1 = (1.0 - saturate(dot(h_3, eye_1)));
     float rise_1 = ((((edge_1 * edge_1) * edge_1) * edge_1) * edge_1);
-    float wax = max(0.3, (rough_4 * (0.48 + (0.52 * blur))));
-    float broad = lerp(rough_4, 1.0, 0.24);
+    float wax = max(0.3, (rough_5 * (0.48 + (0.52 * blur))));
+    float broad = lerp(rough_5, 1.0, 0.24);
     const float2 _e42 = cuticle_ggx(nl_2, nv_3, nh_2, wax, (0.81 * f0_4), rise_1);
     const float2 _e43 = cuticle_ggx(nl_2, nv_3, nh_2, broad, f0_4, rise_1);
-    return lerp(lerp(_e43, _e42, (0.85 * (1.0 - (rough_4 * rough_4)))), mean_1, blur);
+    return lerp(lerp(_e43, _e42, (0.85 * (1.0 - (rough_5 * rough_5)))), mean_1, blur);
 }
 
 float3 transmitted(float3 normal_1, float3 to_eye_2, float3 to_sun_1, float3 tint, float strength, float thickness, float visibility)
@@ -596,19 +627,18 @@ float3 leaf_transmittance_albedo(float4 row_1, float2 relief_depth_2, float diff
     const float _e4 = leaf_thickness_depth(relief_depth_2);
     const float3 _e5 = leaf_transmission_tint(row_1, relief_depth_2, _e4);
     float green_1 = saturate((row_1.y - (0.5 * (row_1.x + row_1.z))));
-    float red_antho = saturate((row_1.x - (0.5 * (row_1.y + row_1.z))));
+    float red_antho = saturate((row_1.x - max(row_1.y, row_1.z)));
     float chl_scatter = ((saturate((3.0 * green_1)) * shell) * (1.0 - (0.75 * relief_depth_2.x)));
-    float antho_scatter = ((saturate((2.5 * red_antho)) * shell) * (1.0 - (0.65 * relief_depth_2.x)));
+    float antho_scatter = ((saturate((2.8 * red_antho)) * shell) * (1.0 - (0.65 * relief_depth_2.x)));
     float3 warm_1 = ((((1.0).xxx + (float3(0.32, 0.09, -0.15) * shell)) + (chl_scatter * float3(0.65, 0.36, 0.04))) + (antho_scatter * float3(0.58, 0.24, 0.06)));
     float atten = (exp((-0.24 * _e4)) * (0.85 + (0.35 * diffuse)));
-    float3 coral_lift = (float3(0.14, 0.048, 0.014) * ((antho_scatter * row_1.w) * atten));
+    float3 coral_lift = (float3(0.15, 0.05, 0.015) * ((antho_scatter * row_1.w) * atten));
     return saturate(((((_e5 * row_1.w) * atten) * warm_1) + coral_lift));
 }
 
-float3 leaf_blade_curl(float2 coord_1, float2 seed, float thickness_1, float2 blade_scale)
+float3 leaf_blade_curl(float2 coord_1, float2 seed, float thickness_1)
 {
     bool local_5 = (bool)0;
-    bool local_6 = (bool)0;
 
     float flex = (1.0 - smoothstep(1.15, 2.2, thickness_1));
     if (!((coord_1.x <= 0.0))) {
@@ -616,20 +646,12 @@ float3 leaf_blade_curl(float2 coord_1, float2 seed, float thickness_1, float2 bl
     } else {
         local_5 = true;
     }
-    bool _e18 = local_5;
-    if (!(_e18)) {
-        local_6 = (blade_scale.x <= 0.0001);
-    } else {
-        local_6 = true;
-    }
-    bool _e26 = local_6;
-    if (_e26) {
+    bool _e17 = local_5;
+    if (_e17) {
         return (0.0).xxx;
     }
     float s_1 = clamp(coord_1.x, 0.0, 1.0);
     float v_1 = clamp(coord_1.y, -1.0, 1.0);
-    float len_m = max(blade_scale.x, 0.005);
-    float half_w = max(blade_scale.y, 0.002);
     float r1_ = clamp(seed.x, 0.0, 1.0);
     float r2_ = clamp(seed.y, 0.0, 1.0);
     float r3_ = frac(((r1_ * 7.13) + (r2_ * 3.71)));
@@ -642,28 +664,28 @@ float3 leaf_blade_curl(float2 coord_1, float2 seed, float thickness_1, float2 bl
     float wave_ph = (r3_ * 6.2831855);
     float s2_ = (s_1 * s_1);
     float v2_ = (v_1 * v_1);
-    float z_long = (len_m * (((arch * s2_) * (1.0 - (0.65 * s_1))) - (droop * s2_)));
-    float dz_long_ds = (len_m * ((arch * ((2.0 * s_1) - (1.95 * s2_))) - ((2.0 * droop) * s_1)));
+    float z_long = (0.068 * (((arch * s2_) * (1.0 - (0.65 * s_1))) - (droop * s2_)));
+    float dz_long_ds = (0.068 * ((arch * ((2.0 * s_1) - (1.95 * s2_))) - ((2.0 * droop) * s_1)));
     float env = (s2_ * (1.55 - (0.65 * s_1)));
     float denv_ds = (s_1 * (3.1 - (1.95 * s_1)));
     float v_rad = sqrt((v2_ + 0.0225));
     float f_cup = ((0.55 * (v_rad - 0.15)) + (0.45 * v2_));
     float df_cup_dv = ((0.55 * (v_1 / v_rad)) + (0.9 * v_1));
-    float z_cup = (((half_w * cup) * env) * f_cup);
-    float dz_cup_ds = (((half_w * cup) * denv_ds) * f_cup);
-    float dz_cup_dv = (((half_w * cup) * env) * df_cup_dv);
-    float z_twist = (((half_w * twist) * s2_) * v_1);
-    float dz_twist_ds = ((((half_w * twist) * 2.0) * s_1) * v_1);
-    float dz_twist_dv = ((half_w * twist) * s2_);
+    float z_cup = (((0.03 * cup) * env) * f_cup);
+    float dz_cup_ds = (((0.03 * cup) * denv_ds) * f_cup);
+    float dz_cup_dv = (((0.03 * cup) * env) * df_cup_dv);
+    float z_twist = (((0.03 * twist) * s2_) * v_1);
+    float dz_twist_ds = ((((0.03 * twist) * 2.0) * s_1) * v_1);
+    float dz_twist_dv = ((0.03 * twist) * s2_);
     float w_arg = (((4.4 * s_1) + wave_ph) + (0.85 * v_1));
     float sw = sin(w_arg);
     float cw = cos(w_arg);
-    float z_wave = ((((half_w * wave_amp) * s2_) * v2_) * sw);
-    float dz_wave_ds = (((half_w * wave_amp) * v2_) * (((2.0 * s_1) * sw) + ((4.4 * s2_) * cw)));
-    float dz_wave_dv = (((half_w * wave_amp) * s2_) * (((2.0 * v_1) * sw) + ((0.85 * v2_) * cw)));
+    float z_wave = ((((0.03 * wave_amp) * s2_) * v2_) * sw);
+    float dz_wave_ds = (((0.03 * wave_amp) * v2_) * (((2.0 * s_1) * sw) + ((4.4 * s2_) * cw)));
+    float dz_wave_dv = (((0.03 * wave_amp) * s2_) * (((2.0 * v_1) * sw) + ((0.85 * v2_) * cw)));
     float z_m = (((z_long + z_cup) + z_twist) + z_wave);
-    float dz_dy = clamp(((1.2 * (((dz_long_ds + dz_cup_ds) + dz_twist_ds) + dz_wave_ds)) / len_m), -1.25, 1.25);
-    float dz_dx = clamp(((1.2 * ((dz_cup_dv + dz_twist_dv) + dz_wave_dv)) / half_w), -1.25, 1.25);
+    float dz_dy = ((((dz_long_ds + dz_cup_ds) + dz_twist_ds) + dz_wave_ds) / 0.068);
+    float dz_dx = (((dz_cup_dv + dz_twist_dv) + dz_wave_dv) / 0.03);
     return float3(z_m, dz_dy, dz_dx);
 }
 
@@ -679,17 +701,17 @@ float3 canopy_interior_bounce(float sky_vis, float exposed, float3 leaf_tint, fl
 float3 leaf_scatter(float3 n_3, float3 eye_2, float3 sun_1, float3 incident, float3 behind, float4 row_2, float2 relief_depth_3, float diffuse_1, float shell_1)
 {
     float3 beam = (0.0).xxx;
-    bool local_7 = (bool)0;
+    bool local_6 = (bool)0;
 
     const float _e9 = leaf_thickness_depth(relief_depth_3);
     float green_2 = saturate((row_2.y - (0.5 * (row_2.x + row_2.z))));
     const float3 _e18 = leaf_transmission_tint(row_2, relief_depth_3, _e9);
     if ((dot(n_3, sun_1) < 0.0)) {
-        local_7 = (diffuse_1 < 1.0);
+        local_6 = (diffuse_1 < 1.0);
     } else {
-        local_7 = false;
+        local_6 = false;
     }
-    bool _e30 = local_7;
+    bool _e30 = local_6;
     if (_e30) {
         const float3 _e33 = transmitted(n_3, eye_2, sun_1, _e18, row_2.w, _e9, 1.0);
         beam = _e33;

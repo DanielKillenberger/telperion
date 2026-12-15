@@ -6,17 +6,17 @@
 
 ## Summary
 
-Replaced Voronoi `F2 - F1` bark cellularity with a directional radial-growth circumferential hoop-tension stress-field fracture model, added canonical analytic per-blade 3D physical leaf curl + analytical normal perturbation (`leaf_blade_curl`), upgraded WebGPU bark IBL to calibrated rough-dielectric GGX (`bark_ibl_ggx_weights`), deepened volumetric canopy interior bounce (`canopy_interior_bounce` + `sky_visibility`), and calibrated anthocyanin forward scatter in `leaf_transmittance_albedo` — all from the single-source Path B core engine (`crates/telperion-materials`) synced identically to WebGPU Studio (`crates/telperion-render`) and Unreal Engine 5.9 (`plugins/unreal/Telperion`). Zero static bitmaps, zero species branches, and 0 differing pixels in Clay mode.
+Replaced Voronoi `F2 - F1` bark cellularity with a directional radial-growth circumferential hoop-tension stress-field fracture model (with exact bounded-interval continuous `ridge_u`, `openness`, and `plate_v`), added canonical analytic per-blade 3D physical leaf curl + exact analytical normal perturbation (`leaf_blade_curl`), moved close-up bark inner-fissure / dusty-cork / flecking into single-source `bark_close_surface_mod`, upgraded WebGPU bark IBL to calibrated rough-dielectric GGX (`bark_ibl_ggx_weights`), deepened volumetric canopy interior bounce (`canopy_interior_bounce` + `sky_visibility`, gated by `transmissionStrength` on UE 5.9 `SubsurfaceColor`), and calibrated strict red-dominant anthocyanin forward scatter in `leaf_transmittance_albedo` — all from the single-source Path B core engine (`crates/telperion-materials`) synced identically to WebGPU Studio (`crates/telperion-render`) and Unreal Engine 5.9 (`plugins/unreal/Telperion`). Zero static bitmaps, zero species branches, and 0 differing pixels in Clay mode.
 
 ## Criterion Verification
 
 | Criterion | Verification | Result |
 |---|---|---|
-| **R1 — Stress-field bark** | `cargo test --release -p telperion-materials` (`4/4`); `telperion-render` `material_atlas::bark::` (`19/19`: periodicity `x=(h:1.6e-5, f:4.7e-5) y=(h:1.6e-5, f:3.5e-5)`, CPU vs GPU max mip MAD `0.50/255`, circumference peak doubling `124/207 = 1.67x`); `bark_displacement` (`expanded=339 px, receded=0 px, far_diff=0`); `bark_distance`, `bark_resolution`, `bark_plates`, `bark_detail`, `bark_parallax`, `bark_depth`, `bark_occlusion`, `bark_score`, `smooth_bark`, `mature_bark`, `height_bark`; visual audit of WebGPU + UE 5.9 bark stills | **PASS** |
-| **R2 — Analytic 3D leaf curl** | `ue5_material_math_ush_matches_canonical_wgsl_without_drift` (`naga` WGSL -> `TelperionMaterialMath.ush`, 28,291 B); `shader_tests` (`5/5`), `tint_rule_tests` (`6/6`), `leaf_detail`, `lobe_shade`, `blade_colour`, `transmission`, `canopy_terms`; Clay parity (`sha256` identical `15c762c9...`, **0 differing pixels**); visual audit of Oak, Maple, Birch, Spruce (conifer needles rigid via continuous `thickness`) | **PASS** |
-| **R3 — GGX bark IBL, volumetric contrast & UE 5.9 parity** | `volumetric_sky` (`4/4`), `colour_cavity` (`3/3`), `canopy_light` (`4/4`), `mature_bark` (`3/3`), `height_bark` (`4/4`); re-cooked all 3 UE 5.9 `.uasset` files (`TelperionPathBGraphVersion = 3.0`); `RunUAT.sh BuildPlugin` (Editor + UnrealGame Dev + Shipping) **BUILD SUCCESSFUL** with clean `${ORIGIN}` `ldd` (`libtelperion_ffi.so => .../Binaries/Linux/libtelperion_ffi.so`); **14/14** UE 5.9 Vulkan Visual QA gates PASS (`maple05 med = 0.290` vs `0.238` before, `oclip = 0.06%`, `purple = 0.00%`) | **PASS** |
-| **R4 — Performance & visual evidence** | RTX 3080 Studio 1024×1024 deltas `+0.0061` to `+0.0103 ms` (`<= +0.45 ms`); UE 5.9 Vulkan Oak **208.95 FPS** (`4.786 ms`) & Maple **223.34 FPS** (`4.477 ms`) (`>= 180 FPS`); all 23 AFTER PNGs (11 WebGPU + 12 UE 5.9) visually inspected | **PASS** |
-| **Guards & FFI** | `generation_limit_guard` (`2/2`), `compile_size` (`2/2`), `telperion-ffi` (`7/7`), C++17 `ffi_smoke.cpp` (`7/7`, GPU pose pack `0.0737 ms/frame`) | **PASS** |
+| **R1 — Stress-field bark** | `cargo test --release -p telperion-materials` (`7/7`, including `stress_field_ridge_and_plate_coords_are_continuous_across_midpoints`); `telperion-render` `material_atlas::bark::` (`19/19`: periodicity `< 5e-5`, CPU vs GPU max mip MAD `<= 0.50/255`, circumference peak doubling); `bark_displacement` (`expanded=339 px, receded=0 px, far_diff=0`); `bark_distance`, `bark_resolution`, `bark_plates`, `bark_detail`, `bark_parallax`, `bark_depth`, `bark_occlusion`, `bark_score`, `smooth_bark`, `mature_bark`, `height_bark`; visual audit of WebGPU + UE 5.9 bark stills | **PASS** |
+| **R2 — Analytic 3D leaf curl** | `ue5_material_math_ush_matches_canonical_wgsl_without_drift` (`naga` WGSL -> `TelperionMaterialMath.ush`, 29,419 B); `leaf_blade_curl_analytical_slopes_match_finite_differences_and_clamp_petiole`; `shader_tests` (`5/5`), `tint_rule_tests` (`6/6`), `leaf_detail`, `lobe_shade`, `blade_colour`, `transmission`, `canopy_terms`; Clay parity (`sha256` identical `15c762c9...`, **0 differing bytes**); visual audit of Oak, Maple, Birch, Spruce (conifer needles rigid via continuous `thickness`) | **PASS** |
+| **R3 — GGX bark IBL, volumetric contrast & UE 5.9 parity** | `red_anthocyanin_scatter_vanishes_strictly_on_green_foliage`; `volumetric_sky` (`4/4`), `colour_cavity` (`3/3`), `canopy_light` (`4/4`), `mature_bark` (`3/3`), `height_bark` (`4/4`); re-cooked all 3 UE 5.9 `.uasset` files (`TelperionPathBGraphVersion = 3.1`); `RunUAT.sh BuildPlugin` (Editor + UnrealGame Dev + Shipping) **BUILD SUCCESSFUL** with clean `${ORIGIN}` `ldd` (`libtelperion_ffi.so => .../Binaries/Linux/libtelperion_ffi.so`); **14/14** UE 5.9 Vulkan Visual QA gates PASS (`maple05 med = 0.288` vs `0.238` before, `oclip = 0.06%`, `purple = 0.00%`) | **PASS** |
+| **R4 — Performance & visual evidence** | RTX 3080 Studio 1024×1024 deltas `+0.0153` to `+0.0307 ms` (`<= +0.45 ms`); UE 5.9 Vulkan Oak **216.59 FPS** (`4.617 ms`) & Maple **193.95 FPS** (`5.156 ms`) (`>= 180 FPS`); all 23 AFTER PNGs (11 WebGPU + 12 UE 5.9) visually inspected | **PASS** |
+| **Guards & FFI** | `generation_limit_guard` (`2/2`), `compile_size` (`2/2`), `telperion-ffi` (`7/7`), C++17 `ffi_smoke.cpp` (`7/7`, GPU pose pack `0.0807 ms/frame`) | **PASS** |
 
 ## Performance Measurements (BEFORE `aa615be53` vs AFTER)
 
@@ -24,19 +24,19 @@ Replaced Voronoi `F2 - F1` bark cellularity with a directional radial-growth cir
 
 | View | BEFORE (ms) | AFTER (ms) | Delta (ms) | Budget |
 |---|---:|---:|---:|---|
-| Oak Whole (`oak_whole_median_ms`) | `1.0189` | `1.0250` | `+0.0061` | `<= +0.45 ms` |
-| Oak Bark Close-Up (`oak_bark_median_ms`) | `0.9953` | `1.0056` | `+0.0103` | `<= +0.45 ms` |
-| Oak Leaf Close-Up (`oak_leaf_median_ms`) | `0.7240` | `0.7301` | `+0.0061` | `<= +0.45 ms` |
-| Clay Parity (`webgpu_oak_clay.png`, 1024×1024) | `15c762c9...` | `15c762c9...` | **0 differing pixels** | `0 px` |
+| Oak Whole (`oak_whole_median_ms`) | `1.0189` | `1.0496` | `+0.0307` | `<= +0.45 ms` |
+| Oak Bark Close-Up (`oak_bark_median_ms`) | `0.9953` | `1.0158` | `+0.0205` | `<= +0.45 ms` |
+| Oak Leaf Close-Up (`oak_leaf_median_ms`) | `0.7240` | `0.7393` | `+0.0153` | `<= +0.45 ms` |
+| Clay Parity (`webgpu_oak_clay.png`, 1024×1024) | `15c762c9...` | `15c762c9...` | **0 differing bytes** | `0 px` |
 
 ### Unreal Engine 5.9 — Offscreen Vulkan (`1280×720`, 120 GPU-synced frames, RTX 3080)
 
 | Benchmark | BEFORE | AFTER | Target |
 |---|---:|---:|---|
-| Oregon White Oak Age-40 (252,472 wood verts, 30,728 leaves) | `211.87 FPS` (`4.720 ms`) | **`208.95 FPS`** (`4.786 ms`, `cpu_tick = 0.909 ms`) | `>= 180 FPS` |
-| Japanese Maple (78,558 wood verts, 6,550 leaves) | `203.34 FPS` (`4.918 ms`) | **`223.34 FPS`** (`4.477 ms`) | `>= 180 FPS` |
+| Oregon White Oak Age-40 (252,472 wood verts, 30,728 leaves) | `211.87 FPS` (`4.720 ms`) | **`216.59 FPS`** (`4.617 ms`, `cpu_tick = 0.849 ms`) | `>= 180 FPS` |
+| Japanese Maple (78,558 wood verts, 6,550 leaves) | `203.34 FPS` (`4.918 ms`) | **`193.95 FPS`** (`5.156 ms`) | `>= 180 FPS` |
 | UE 5.9 Visual QA Gates (`scripts/check-ue-visual-qa.py`) | `14/14 PASS` | **`14/14 PASS`** | `14/14 PASS` |
-| Maple Daylight Luminance (`maple05` / `maple06` median) | `0.238` / `0.245` | **`0.290`** / **`0.252`** (`oclip = 0.06%`, `purple = 0.00%`) | Closer parity to WebGPU AgX |
+| Maple Daylight Luminance (`maple05` / `maple06` median) | `0.238` / `0.245` | **`0.288`** / **`0.251`** (`oclip = 0.06%`, `purple = 0.00%`) | Closer parity to WebGPU AgX |
 
 ## Staged Full-Resolution Galleries
 
@@ -44,3 +44,7 @@ Replaced Voronoi `F2 - F1` bark cellularity with a directional radial-growth cir
 - **WebGPU Studio AFTER (1024×1024):** `/tmp/telperion-gallery/stress-field-bark-and-3d-leaf-curl/after/webgpu_{oak_bark,oak_leaf,oak_whole,oak_clay,birch_bark,birch_whole,maple_leaf,maple_whole,maple_bark,cherry_bark,spruce_bark_crown}.png` + `webgpu_metrics.json`
 - **UE 5.9 Vulkan QA BEFORE (1280×720):** `/tmp/telperion-gallery/stress-field-bark-and-3d-leaf-curl/before/ue5/{01..08}*.png` + `metrics.json`
 - **UE 5.9 Vulkan QA AFTER (1280×720):** `/tmp/telperion-gallery/stress-field-bark-and-3d-leaf-curl/after/ue5/{01..08}*.png` + `metrics.json`
+
+## Deferred Follow-Up (Outside Owned Paths)
+
+- **S7 (`docs/unreal-plugin.md:82`):** `docs/unreal-plugin.md` is outside this branch's strict owned paths; update line 82 in a follow-up docs edit to reflect `leaf_blade_curl` WPO/normal and `transmissionStrength`-gated `canopy_interior_bounce` on `M_TelperionDefaultFoliage`.

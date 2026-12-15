@@ -246,14 +246,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         plate_foot, u.plate, vec3(u.bark_structure.xw, u.peel.w));
     var dash = vec2f(0.0);
     if (SMOOTH_BARK && u.lenticel.z > 0.0 && u.lenticel.y > 0.0) {
-        // Subtle high-frequency edge roughness keeps lenticels horizontally taut
-        // while breaking geometric smoothness into ragged torn strips (zero mean).
-        let tear_n = bark_noise2_filtered(
-            vec2<f32>(dot(arc, vec2<f32>(0.85, -0.52)) * 120.0, surface.x * 38.0),
-            vec2<f32>(footprint.x * 120.0, footprint.y * 38.0),
-        ) - 0.5;
-        let torn_along = surface.x + (0.014 * u.lenticel.y) * tear_n;
-        dash = u.lenticel.z * lenticel_dash(seen, torn_along, radius, plate_foot,
+        dash = u.lenticel.z * lenticel_dash(seen, surface.x, radius, plate_foot,
             u.lenticel, LENTICEL_REACH_CELLS);
     }
     let cover = sample.detail.y * u.lichen.w;

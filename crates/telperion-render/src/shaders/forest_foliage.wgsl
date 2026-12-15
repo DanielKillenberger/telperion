@@ -324,13 +324,13 @@ fn vertex(
 
     var curl_pos = mesh_pos;
     var curl_nrm = mesh_nrm;
-    if (!is_clay() && coord.x > 0.0 && mat.leaf_back.w < 0.99) {
-        let flat_gate = (1.0 - smoothstep(0.35, 0.95, mat.leaf_back.w)) * (1.0 - lod_morph);
-        if (flat_gate > 0.001) {
-            let len_m = clamp(tree.box_min_radius.w * 1.15, 0.018, 0.095);
-            let curl = leaf_blade_curl(coord, offsets, mat.leaf_detail.x, vec2<f32>(len_m, len_m * 0.42));
-            curl_pos.z += curl.x * flat_gate;
-            curl_nrm = normalize(curl_nrm - vec3<f32>(curl.z, curl.y, 0.0) * flat_gate);
+    if (!is_clay() && coord.x > 0.0) {
+        let lod_keep = 1.0 - lod_morph;
+        if (lod_keep > 0.001) {
+            let curl = leaf_blade_curl(coord, offsets, mat.leaf_detail.x);
+            let unit_n = normalize(curl_nrm);
+            curl_pos += unit_n * (curl.x * lod_keep);
+            curl_nrm = normalize(unit_n - vec3<f32>(curl.z, curl.y, 0.0) * lod_keep);
         }
     }
 

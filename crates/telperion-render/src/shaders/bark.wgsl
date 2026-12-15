@@ -439,22 +439,21 @@ fn bark_light(n: vec3f, world: vec3f, colour: vec3f, sample: BarkSample,
     var total_lichen = cover;
     if (close > 0.0) {
         cavity_depth = saturate(-3.2 * sample.height) * close;
-        let crest = saturate(3.8 * sample.height) * close;
         let grey = dot(colour, vec3f(0.30, 0.60, 0.10));
 
-        // 1. Warm dusty inner-bark/cork depth exposed inside deep fresh tension fissures.
-        let inner_fissure = cavity_depth * smoothstep(0.92, 0.32, sample.cavity) * ridge_mature;
-        let warm_inner = vec3f(0.30, 0.135, 0.055) * clamp(grey * 3.4 + 0.26, 0.30, 1.45);
-        pigment = mix(pigment, warm_inner, 0.54 * inner_fissure);
-        pigment *= vec3f(1.0) - cavity_depth * vec3f(0.14, 0.30, 0.44);
-
-        // 2. Weathered dusty/pale outer cork on convex lifted flake edges & dry ridges.
-        let dusty_cork = vec3f(grey * 1.22) * vec3f(0.99, 0.98, 0.94) + vec3f(0.016, 0.016, 0.014);
-        pigment = mix(pigment, dusty_cork, clamp(0.28 * crest, 0.0, 0.42));
-        rough = mix(rough, clamp(0.88 + 0.04 * rough, 0.88, 0.92), crest);
-
-        // 3. Linear zero-mean mm-scale pigment flecking & micro-roughness breakup on structured bark.
-        pigment *= 1.0 + close * ridge_mature * clamp(0.20 * sample.detail.w, -0.18, 0.22);
+        // 1-3. Canonical warm inner-fissure cork depth, weathered dusty ridge crests,
+        // crest roughness, and mm-scale flecking (shared with UE 5.9 via material_math.wgsl).
+        let surface_mod = bark_close_surface_mod(
+            pigment,
+            sample.height,
+            sample.cavity,
+            sample.detail.w,
+            ridge_mature,
+            close,
+            rough,
+        );
+        pigment = surface_mod.rgb;
+        rough = surface_mod.w;
 
         // 4. Chalky crustose lichen rosettes on mature convex ridge crests (roughness ~0.96).
         let crest_gate = ridge_mature
