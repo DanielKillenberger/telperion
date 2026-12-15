@@ -4582,6 +4582,42 @@ Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zer
 - checked: Traits site, rank 42, as invalid value `crownClearStrength`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
 
+### `/traits/form/basalStems`
+
+Stems leaving the root collar. One is a single trunk; each whole stem above it is a full competitor in the same light and carbon, and the fraction is one more stem growing in from nothing.
+
+- real, stems, [1, 12], default 1
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 43, as invalid value `basalStems`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/basalSpreadRad`
+
+Outward lean of each stem beside the first where it leaves the collar, and its seat on the collar ring; dormant on one stem.
+
+- real, rad, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 44, as invalid value `basalSpreadRad`
+- blend: with the rows it is coupled to; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/trunkSwell`
+
+Pachycaul swelling of each stem's clear bole: the bole's radius grows by this multiple at trunkSwellAt and eases back to its own at the collar and at the crown's base; dormant at zero.
+
+- real, multiple, [0, 3], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 45, as invalid value `trunkSwell`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/trunkSwellAt`
+
+Where along the clear bole trunkSwell peaks; dormant while trunkSwell is zero.
+
+- real, share of bole, [0.1, 0.85], default 0.45
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 46, as invalid value `trunkSwellAt`
+- blend: with the rows it is coupled to; dial: none: Architectural species trait calibrated from botanical sources.
+
 ## `/traits/roots`
 
 ### `/traits/roots/plate`
