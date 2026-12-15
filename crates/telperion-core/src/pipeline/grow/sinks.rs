@@ -82,11 +82,12 @@ pub fn build_sink_candidates(
     let inv_pipe = 1.0 / (r_ls * 1e4);
     let pa_step_eff = traits.pa_step_eff(mc);
     let root_key = segs[0].key;
-    // Continuous low-bole sympodial onset modulated by clear-bole fraction and seed propensity.
+    // Continuous low-bole sympodial onset modulated by clear-bole fraction and seed propensity,
+    // spanning low open-grown forks (~1.0-2.0 m) to tall woodland boles (~4.5-5.5 m).
     let fork_prop = unit_f64(key_mix(root_key, 0, TAG_ABORT_DRAW, 1));
-    let clear_lift = 2.6 * traits.crown_clear_frac;
-    let z_fork_lo = 0.75 + clear_lift * (0.45 + 0.55 * fork_prop);
-    let z_fork_hi = mc.abort_min_h + clear_lift * 0.25 * fork_prop;
+    let clear_lift = (2.0 + 0.15 * traits.crown_clear_strength) * traits.crown_clear_frac;
+    let z_fork_lo = 0.70 + clear_lift * (0.20 + 0.80 * fork_prop);
+    let z_fork_hi = mc.abort_min_h + clear_lift * (0.35 + 0.65 * fork_prop);
     let mut cands = Vec::new();
 
     for (i, s) in segs.iter().enumerate() {
@@ -108,7 +109,7 @@ pub fn build_sink_candidates(
             let g_lateral = g_tip * f64::from(s.recruitment);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
             let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
-                * traits.clear_be_mult(tip[2], h_tree, summer.is_main[i], s.drive)
+                * summer.clear_mult(tip[2], h_tree, summer.is_main[i], s.drive, traits)
                 - summer.shared_renewal[i];
             let v_self = s.extension(traits, mc);
             // Lever 2a directional PAR growth response on lateral shoots facing the
@@ -120,22 +121,24 @@ pub fn build_sink_candidates(
                 let hxy = h[0].hypot_fixed(h[1]);
                 let align = (h[0] * site_bias[0] + h[1] * site_bias[1]) / (hxy + 0.15);
                 let excurrent = super::trait_curves::smoothstep(0.51, 0.71, traits.apical_control);
-                let gain = 0.32 + 1.25 * excurrent + 0.35 * traits.whorl_strength;
+                let gain = 0.34 + 1.25 * excurrent + 0.35 * traits.whorl_strength;
                 (gain * align).exp_fixed()
             } else {
                 1.0
             };
-            // Lever 5: Rare smooth developmental terminal bud hesitation (~5% of flushes
-            // on branching main leaders past establishment) enabling organic bayonet crooks.
+            // Lever 5: Rare smooth developmental terminal bud hesitation on branching main
+            // leaders past establishment, producing genuine bayonet crooks and occasional
+            // upper-crown codominant leader splits on non-whorl broadleaves (`sympodial_abort > 0`).
             // Keyed on `root_key` + `year` so fixed-seed trait walks experience the exact
             // same hesitation years without discrete leader-key jumps.
-            let term_check = if s.order == 0 && year >= 3 {
+            let (term_check, hes_dip) = if s.order == 0 && year >= 4 {
                 let u_check = unit_f64(key_mix(root_key, u64::from(year), TAG_TERM_CHECK, 0));
-                let h_check = super::trait_curves::smoothstep(1.5, 3.0, tip[2]);
-                let dip = 1.0 - super::trait_curves::smoothstep(0.0, 0.05, u_check);
-                1.0 - 0.40 * traits.branch_activity() * h_check * dip
+                let h_check = super::trait_curves::smoothstep(2.8, 5.0, tip[2]);
+                let p_hes = 0.095 * (1.0 - 0.65 * traits.whorl_strength);
+                let dip = h_check * (1.0 - super::trait_curves::smoothstep(0.0, p_hes, u_check));
+                (1.0 - 0.45 * traits.branch_activity() * dip, dip)
             } else {
-                1.0
+                (1.0, 0.0)
             };
             let l_cap = traits.shoot_max_m * v_self * g_tip * yr_mod * site_lat_mod * term_check;
             if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
@@ -145,7 +148,12 @@ pub fn build_sink_candidates(
                 let p_relay = traits.relay_prob(h_ramp, s.pa, s.order, mc);
                 // A more dominant axis yields less to its competitor. Spread
                 // each keyed bud's recruitment over a band of abortion rates.
-                let pressure = p_relay * (1.0 - 0.65 * (1.0 - p_relay) * f64::from(s.drive));
+                let base_pressure = p_relay * (1.0 - 0.65 * (1.0 - p_relay) * f64::from(s.drive));
+                // Occasional leader-yield codominant fork when a broadleaf terminal bud
+                // hesitates (`sympodial_abort > 0`, strictly dormant at `sympodial_abort == 0`).
+                let symp_gate = super::trait_curves::smoothstep(0.0, 0.012, traits.sympodial_abort);
+                let hes_relay = 0.85 * symp_gate * (1.0 - traits.whorl_strength) * hes_dip;
+                let pressure = base_pressure + hes_relay * (1.0 - base_pressure);
                 let relay = traits.branch_activity()
                     * super::trait_curves::smoothstep(
                         0.64 * u_abort,

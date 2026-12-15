@@ -30,11 +30,13 @@ const TAG_YEAR_WEATHER: u64 = 0x5745_4154_4845_5231;
 
 #[inline]
 fn genotype_draw(seed: u64, axis: u64) -> f64 {
-    // 3-locus additive polygenic draw (Irwin-Hall 3, C1 bell curve), zero-mean in `[-1, 1]`.
+    // 3-locus additive polygenic draw stretched smoothly via tanh into (-1, 1):
+    // zero-mean, C^infinity, bounded, with realistic stand-level spread (sd ≈ 0.57).
     let u1 = unit_f64(key_mix(seed, 0, TAG_GENOTYPE, axis * 3));
     let u2 = unit_f64(key_mix(seed, 0, TAG_GENOTYPE, axis * 3 + 1));
     let u3 = unit_f64(key_mix(seed, 0, TAG_GENOTYPE, axis * 3 + 2));
-    (u1 + u2 + u3) * (2.0 / 3.0) - 1.0
+    let x = (u1 + u2 + u3) * (2.0 / 3.0) - 1.0;
+    tanh_fixed(2.2 * x) / tanh_fixed(2.2)
 }
 
 #[inline]
@@ -117,9 +119,12 @@ pub struct GrowthSession {
     site_sky: [(V3, f64); 9],
     /// Microsite horizontal bright-sky bias vector `[a_site * cos(phi), a_site * sin(phi)]`.
     site_bias: [f64; 2],
-    /// Smooth lateral-reach habit scaling (`exp(-0.16 * activity * z_habit)`), decoupling
-    /// excurrent crown width from height without shifting species mean width.
+    /// Smooth lateral-reach habit scaling (`exp(0.36 * activity * z_habit)`), decoupling
+    /// crown spread from height without shifting species mean width.
     reach_scale: f64,
+    /// Seeded lower-bole shade self-pruning extra gain derived from `z_clear`,
+    /// strictly dormant whenever `crown_clear_frac == 0.0`.
+    clear_extra: f64,
     /// AR(1) inter-annual growing-season climate state (survives pause/resume).
     climate_z: f64,
 }
@@ -141,68 +146,77 @@ impl GrowthSession {
         // Dormant on unbranched columnar monocots (`activity == 0`) and bounded
         // strictly inside declared catalogue ranges (`traits_form.rs`, `traits_wood.rs`).
         traits.shoot_max_m =
-            perturb_mul_bounded(traits.shoot_max_m, 0.05, 5.0, 0.10 * activity * z_vigor);
+            perturb_mul_bounded(traits.shoot_max_m, 0.05, 5.0, 0.08 * activity * z_vigor);
         traits.height_scale =
             perturb_mul_bounded(traits.height_scale, 2.0, 200.0, 0.10 * activity * z_vigor);
-        traits.p_max = perturb_mul_bounded(traits.p_max, 0.05, 5.0, 0.035 * activity * z_vigor);
+        traits.p_max = perturb_mul_bounded(traits.p_max, 0.05, 5.0, 0.025 * activity * z_vigor);
 
-        // Axis 1 — Apical dominance & branching-order plasticity.
-        // Log-odds perturbation inside `[0.05, 0.99]` keeps dominance plasticity
-        // uniform from decurrent broadleaves to excurrent conifers and dormant at
-        // both declared endpoints without clamping.
+        // Axis 1 — Apical dominance, sympodial propensity & branching-order plasticity.
+        // Log-odds perturbation inside declared intervals keeps plasticity uniform
+        // across decurrent broadleaves and excurrent conifers, dormant at endpoints.
         let lam = traits.apical_control;
         let lam_gate = smoothstep(0.05, 0.15, lam) * (1.0 - smoothstep(0.90, 0.99, lam));
         traits.apical_control =
-            perturb_mul_bounded(lam, 0.05, 0.99, 0.20 * activity * lam_gate * z_apical);
+            perturb_mul_bounded(lam, 0.05, 0.99, 0.24 * activity * lam_gate * z_apical);
         traits.pa_step_branch = perturb_mul_bounded(
             traits.pa_step_branch,
             0.01,
             1.0,
-            0.12 * activity * lam_gate * z_apical,
+            0.18 * activity * lam_gate * z_apical,
+        );
+        traits.sympodial_abort = perturb_mul_bounded(
+            traits.sympodial_abort,
+            0.0,
+            1.0,
+            -0.50 * activity * z_apical,
         );
 
         // Axis 2 — Branching habit & posture (attenuated smoothly as `branch_activity() -> 0`).
-        // Positive `z_habit` is more ascending/compact; negative `z_habit` is wider/spreading.
+        // Stand-level spread (~±14 deg pitch/insertion, ±26% readiness, wide spread/slenderness).
         traits.branch_readiness = perturb_mul_bounded(
             traits.branch_readiness,
             0.0,
             20.0,
-            0.20 * activity * z_habit,
+            0.26 * activity * z_habit,
         );
         traits.lateral_angle_target = perturb_add_bounded(
             traits.lateral_angle_target,
             -1.5,
             1.5,
-            0.15 * activity * z_habit,
+            0.25 * activity * z_habit,
         );
         traits.lateral_pitch_hi = perturb_add_bounded(
             traits.lateral_pitch_hi,
             -1.5,
             1.5,
-            0.15 * activity * z_habit,
+            0.25 * activity * z_habit,
         );
         traits.insertion_rad =
-            perturb_add_bounded(traits.insertion_rad, 0.05, 2.5, -0.12 * activity * z_habit);
-        let reach_scale = (0.22 * activity * z_habit).exp_fixed();
+            perturb_add_bounded(traits.insertion_rad, 0.05, 2.5, -0.22 * activity * z_habit);
+        let reach_scale = ((0.28 - 0.16 * traits.whorl_strength) * activity * z_habit).exp_fixed();
 
-        // Axis 3 — Crown-base / self-pruning plasticity (dormant at `0.0` and `0.8`).
+        // Axis 3 — Crown-base & lower-bole self-pruning plasticity (dormant at `0.0` and `0.8`).
+        // Open-grown phenotypes (`z_clear < 0`) lower clear-bole fraction to keep sweeping
+        // low limbs; woodland phenotypes (`z_clear > 0`) raise clear-bole height and strengthen
+        // lower-stem shade self-pruning without weakening base clearing on negative draws.
         traits.crown_clear_frac =
-            perturb_mul_bounded(traits.crown_clear_frac, 0.0, 0.8, 0.24 * activity * z_clear);
+            perturb_mul_bounded(traits.crown_clear_frac, 0.0, 0.8, 0.40 * activity * z_clear);
+        let clear_extra = 6.5 * activity * smoothstep(0.12, 0.85, z_clear);
 
         // Lever 2a: Zero-sum microsite directional sky bias (sum == 1.0).
-        // Concentrated smoothly in [0.08, 0.21] so typical individuals show realistic
-        // asymmetric crown development while keeping broadleaf centroid lean under 6 deg.
+        // Spans balanced open-site crowns (~0.06) to forest-edge asymmetric crowns (~0.185).
         let phi_site = unit_f64(key_mix(seed, 0, TAG_SITE_SKY, 0)) * std::f64::consts::TAU;
-        let a_site = 0.08 + 0.13 * unit_f64(key_mix(seed, 0, TAG_SITE_SKY, 1));
+        let a_site = 0.06 + 0.125 * unit_f64(key_mix(seed, 0, TAG_SITE_SKY, 1));
         let site_sky = sky_directions_tilted(phi_site, a_site);
         let (s_phi, c_phi) = phi_site.sin_cos_fixed();
         let site_bias = [a_site * c_phi, a_site * s_phi];
 
-        // Lever 2b: Subtle seedling emergence tilt, damped smoothly by high tropism
-        // and dormant on unbranched columnar axes (`activity == 0`).
+        // Lever 2b: Seedling emergence tilt, damped smoothly by high tropism & whorl
+        // excurrence and dormant on unbranched columnar axes (`activity == 0`).
         let phi_tilt = unit_f64(key_mix(seed, 0, TAG_TILT, 0)) * std::f64::consts::TAU;
         let u_tilt = unit_f64(key_mix(seed, 0, TAG_TILT, 1));
-        let tilt = activity * (0.008 + 0.014 * u_tilt) / (1.0 + 0.30 * traits.tropism.max(0.0));
+        let tilt = activity * (1.0 - 0.65 * traits.whorl_strength) * (0.012 + 0.026 * u_tilt)
+            / (1.0 + 0.35 * traits.tropism.max(0.0));
         let (st, ct) = tilt.sin_cos_fixed();
         let (sp, cp) = phi_tilt.sin_cos_fixed();
         let init_heading: V3 = [st * cp, st * sp, ct];
@@ -297,6 +311,7 @@ impl GrowthSession {
             site_sky,
             site_bias,
             reach_scale,
+            clear_extra,
             climate_z: 0.0,
         }
     }
@@ -509,6 +524,7 @@ impl GrowthSession {
             n_sap,
             self.reach_scale,
             self.site_bias,
+            self.clear_extra,
             traits,
             mc,
         );

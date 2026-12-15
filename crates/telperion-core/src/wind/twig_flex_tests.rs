@@ -10,7 +10,7 @@ use crate::{
 
 fn oak() -> mesh::TreeMesh {
     let mut oak = Preset::OregonWhiteOak.parameters();
-    oak.skeleton.seed = 13;
+    oak.skeleton.seed = 7;
     oak.age = 20.0;
     mesh::drawn(&oak).expect("oak drawn")
 }

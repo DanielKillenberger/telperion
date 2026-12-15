@@ -484,7 +484,7 @@ fn directional_site_alignment_is_continuous_across_vertical() {
         let hz = (1.0 - hxy * hxy).sqrt();
         arena.segs[lat_idx].heading = [hxy as f32, 0.0, hz as f32];
         let summer = run_pass2a_summer_with_reach(
-            &mut arena, &light, 4.0, r_ls, n_sap, 1.0, site_bias, &tr, &mc,
+            &mut arena, &light, 4.0, r_ls, n_sap, 1.0, site_bias, 0.0, &tr, &mc,
         );
         let g = summer.tip_g(lat_idx, &arena, &tr, &mc);
         let cands = build_sink_candidates(

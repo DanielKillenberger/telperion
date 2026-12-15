@@ -131,6 +131,7 @@ pub struct SummerAssimilate {
     dominance: f64,
     reach_scale: f64,
     site_bias: [f64; 2],
+    clear_extra: f64,
     pub c_gross: f64,
     pub r_maint_due: f64,
 }
@@ -143,16 +144,38 @@ impl SummerAssimilate {
         let s = &arena.segs[i];
         let g = traits.hydraulic_g(s.tip_v3()[2], s.path_len, mc);
         // Softly normalized horizontal projection `(h_xy . bias) / (|h_xy| + 0.15)`:
-        // strictly C-infinity, fades smoothly to 0 at vertical with zero threshold jump.
+        // continuously differentiable (`C^1`), fades smoothly to 0 at vertical with zero jump.
+        // Coupled with each limb's inherited `drive` so dominant primary scaffolds break
+        // out of uniform cylindrical crowns (e.g. birch bottle-brush) into sweeping alpha
+        // boughs while subordinate twigs stay compact and conifers keep natural ragged whorls.
         let site_reach = if s.order > 0 {
             let h = s.heading_v3();
             let hxy = h[0].hypot_fixed(h[1]);
             let align = (h[0] * self.site_bias[0] + h[1] * self.site_bias[1]) / (hxy + 0.15);
-            ((2.15 - 1.05 * traits.whorl_strength) * align).exp_fixed()
+            let dir_term = (2.60 - 1.05 * traits.whorl_strength) * align;
+            let limb_drive = 0.32
+                * traits.branch_activity()
+                * (1.0 - traits.whorl_strength)
+                * f64::from(s.drive);
+            (dir_term + limb_drive).exp_fixed()
         } else {
             1.0
         };
         g * self.extension_factor_scaled(i, s.path_len, site_reach, traits)
+    }
+
+    /// Lower-bole self-pruning multiplier incorporating the seed's stand-clearing
+    /// extra gain; strictly `1.0` when `is_main` or `crown_clear_frac <= 0`.
+    #[inline]
+    pub fn clear_mult(
+        &self,
+        z: f64,
+        h_tree: f64,
+        is_main: bool,
+        drive: f32,
+        traits: &Traits,
+    ) -> f64 {
+        clear_be_with_extra(z, h_tree, is_main, drive, self.clear_extra, traits)
     }
 
     pub fn extension_factor(&self, i: usize, path: f64, traits: &Traits) -> f64 {
@@ -175,6 +198,25 @@ impl SummerAssimilate {
     }
 }
 
+#[inline]
+fn clear_be_with_extra(
+    z: f64,
+    h_tree: f64,
+    is_main: bool,
+    drive: f32,
+    clear_extra: f64,
+    traits: &Traits,
+) -> f64 {
+    let base = traits.clear_be_mult(z, h_tree, is_main, drive);
+    if base > 1.0 && clear_extra > 0.0 {
+        let z_clear = traits.crown_clear_frac * h_tree;
+        let u = if z > 0.0 { 1.0 - z / z_clear } else { 1.0 };
+        base + clear_extra * u * u
+    } else {
+        base
+    }
+}
+
 /// Pass 2a: summer subtree leaf area, peak update before litterfall, top-down sapwood burden,
 /// gross carbon assimilation, and wood + leaf + fine-root maintenance due.
 pub fn run_pass2a_summer(
@@ -186,7 +228,9 @@ pub fn run_pass2a_summer(
     traits: &Traits,
     mc: &ModelConstants,
 ) -> SummerAssimilate {
-    run_pass2a_summer_with_reach(arena, light, h_tree, r_ls, n_sap, 1.0, [0.0; 2], traits, mc)
+    run_pass2a_summer_with_reach(
+        arena, light, h_tree, r_ls, n_sap, 1.0, [0.0; 2], 0.0, traits, mc,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -198,6 +242,7 @@ pub fn run_pass2a_summer_with_reach(
     n_sap: f64,
     reach_scale: f64,
     site_bias: [f64; 2],
+    clear_extra: f64,
     traits: &Traits,
     mc: &ModelConstants,
 ) -> SummerAssimilate {
@@ -275,8 +320,8 @@ pub fn run_pass2a_summer_with_reach(
         let mid_path = (s.path_len - 0.5 * s.length).max(0.0);
         let l_mid = light.sample(mid);
         let p_mid_i = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
-        let c_be_i = traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
-            * traits.clear_be_mult(mid[2], h_tree, is_main[i], s.drive)
+        let clear_m = clear_be_with_extra(mid[2], h_tree, is_main[i], s.drive, clear_extra, traits);
+        let c_be_i = traits.break_even_c(path_sap_mid[i], r_ls, n_sap) * clear_m
             - if is_main[i] { 0. } else { shared_renewal[i] };
         c_be_mid[i] = c_be_i;
 
@@ -306,6 +351,7 @@ pub fn run_pass2a_summer_with_reach(
         dominance,
         reach_scale,
         site_bias,
+        clear_extra,
         c_gross,
         r_maint_due,
     }
@@ -376,7 +422,13 @@ pub fn run_pass2b_turnover(
             let g_tip = summer.tip_g(i, arena, traits, mc);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], arena.segs[i].path_len, mc);
             let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
-                * traits.clear_be_mult(tip[2], h_tree, summer.is_main[i], arena.segs[i].drive);
+                * summer.clear_mult(
+                    tip[2],
+                    h_tree,
+                    summer.is_main[i],
+                    arena.segs[i].drive,
+                    traits,
+                );
             let l_cap = traits.shoot_max_m * arena.segs[i].extension(traits, mc) * g_tip;
             if p_tip <= c_be_tip - summer.shared_renewal[i] || l_cap < mc.min_flush_m {
                 arena.segs[i].flags &= !FLAG_TERMINAL_ALIVE;
