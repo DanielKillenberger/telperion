@@ -671,8 +671,9 @@ fn incremental_growth_session_and_within_year_unfolding() {
         })
         .collect();
     // The count falls all the way from broadleaf to needled, so a step at
-    // one half is what the 0.02 across it moves over the 0.02 either side.
-    let fall = |a: usize, b: usize| round_counts[a].abs_diff(round_counts[b]) as f64;
+    // one half is what the 0.02 across it moves over the 0.02 either side,
+    // each with its sign: a rise against the fall is a step too.
+    let fall = |a: usize, b: usize| round_counts[a] as f64 - round_counts[b] as f64;
     let step_at_half = fall(3, 5) - 0.5 * (fall(2, 3) + fall(5, 6));
     let base_half = round_counts[4].max(1);
     assert!(
