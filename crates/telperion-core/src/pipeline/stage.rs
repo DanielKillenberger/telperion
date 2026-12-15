@@ -75,6 +75,7 @@ pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Resu
             scale_appress,
             input.canopy.spray_flatten,
             grouping_area,
+            input.canopy.opposite_leaves,
         );
     }
     #[cfg(not(feature = "geometry"))]

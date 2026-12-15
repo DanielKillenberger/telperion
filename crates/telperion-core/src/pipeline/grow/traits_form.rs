@@ -230,20 +230,26 @@ crate::catalogue::rows! {
             wire: 465, check: value(Site::Traits, 42, "crownClearStrength"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 180-degree laterals with 90-degree decussate twist); dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub opposite_branching: f64 = "oppositeBranching" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 471, check: value(Site::Traits, 43, "oppositeBranching"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
         /// Pachycaul swelling of each stem's clear bole: the bole's radius
         /// grows by this multiple at trunkSwellAt, stands on a foot seven
         /// tenths as swollen with the root and its roots as much wider, and
         /// eases back to its own at the crown's base; dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub trunk_swell: f64 = "trunkSwell" "multiple" Bounds::closed(0.0, 3.0) => [Grow] {
-            wire: 471, check: value(Site::Traits, 43, "trunkSwell"), growth: Growth::Same,
+            wire: 473, check: value(Site::Traits, 44, "trunkSwell"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Where along the clear bole trunkSwell peaks; dormant while
         /// trunkSwell is zero.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_trunk_swell_at"))]
         pub trunk_swell_at: f64 = "trunkSwellAt" "share of bole" Bounds::closed(0.1, 0.85) => [Grow] {
-            wire: 472, check: value(Site::Traits, 44, "trunkSwellAt"), growth: Growth::Same,
+            wire: 474, check: value(Site::Traits, 45, "trunkSwellAt"), growth: Growth::Same,
             blend: Blend::Coupled, dial: TRAIT,
         },
     }
@@ -296,6 +302,7 @@ impl Default for FormTraits {
             apical_relax_height_m: 0.0,
             sympodial_order_decay: 0.0,
             crown_clear_strength: 0.0,
+            opposite_branching: 0.0,
             trunk_swell: 0.0,
             trunk_swell_at: crate::ranges::default_trunk_swell_at(),
         }

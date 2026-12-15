@@ -130,9 +130,22 @@ pub fn build_sink_candidates(
                     g_lateral,
                     mc,
                 );
+                let opp = if traits.opposite_branching < 0.0 {
+                    0.0
+                } else if traits.opposite_branching > 1.0 {
+                    1.0
+                } else {
+                    traits.opposite_branching
+                };
                 let (m_full, n_bl) = if pa_lat < 1.0 && l_lat_full >= mc.min_flush_m {
+                    let m_base = m_lat_cap * (1.0 - relay);
+                    let m_eff = if opp > 0.0 {
+                        m_base * (1.0 + opp)
+                    } else {
+                        m_base
+                    };
                     (
-                        m_lat_cap * (1.0 - relay),
+                        m_eff,
                         traits.cauline_frac.clamp(0.0, 1.0)
                             * mc.init_fill_frac
                             * mc.spray_pack

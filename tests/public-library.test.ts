@@ -180,9 +180,11 @@ it("opens and round-trips trees published before the limb, relaxation, light and
     "apicalRelaxHeightM",
     "sympodialOrderDecay",
     "crownClearStrength",
+    "oppositeBranching",
     "trunkSwell",
     "trunkSwellAt",
   ]) Reflect.deleteProperty(old.traits.form, path);
+  Reflect.deleteProperty(old.canopy, "oppositeLeaves");
   for (const path of ["leafletFanSpread", "leafletFanArc", "leafletTaper"]) Reflect.deleteProperty(old.canopy, path);
   Reflect.deleteProperty(old.element, "scaleAppress");
   Reflect.deleteProperty(old.canopy, "sprayFlatten");

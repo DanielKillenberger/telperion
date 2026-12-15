@@ -202,3 +202,13 @@ fn the_printed_vocabulary_carries_the_version_and_every_declared_name() {
         }
     }
 }
+
+#[test]
+fn opposite_attachment_is_expressed_and_not_unexpressed() {
+    assert_eq!(
+        capability::support("opposite-attachment"),
+        Support::Expressed
+    );
+    assert!(EXPRESSED.iter().any(|c| c.name == "opposite-attachment"));
+    assert!(!UNEXPRESSED.iter().any(|c| c.name == "opposite-attachment"));
+}

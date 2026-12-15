@@ -1506,6 +1506,15 @@ Flattens shoot foliage orientation and placement from 3D radial scatter (0, dorm
 - dormant: a crown of fronds (`rosetteFronds` above zero)
 - blend: linear; dial: `canopy_spray_flatten` (flattens shoot foliage from 3D radial scatter into planar, overlapping, forward-imbricated conifer branchlet sprays), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/canopy/oppositeLeaves`
+
+Opposite-decussate leaf pairing share along leaf-bearing shoots (0 alternate/spiral, 1 opposite 180-degree pairs rotating 90 degrees at each successive station while conserving modeled optical leaf area); dormant at zero.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Canopy site, rank 17, as invalid input `opposite leaves`
+- blend: linear; dial: `opposite_leaves` (how far leaves pair opposite at each station with a quarter-turn decussate twist between stations; dormant at zero), window its bounds (validated bound), steps 0.15 and 0.3
+
 ### `/canopy/maxInstances`
 
 Hard total budget. Exceeding it returns an error, never partial foliage.
@@ -4632,32 +4641,14 @@ Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zer
 - checked: Traits site, rank 42, as invalid value `crownClearStrength`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
 
-### `/traits/form/stemFork`
+### `/traits/form/oppositeBranching`
 
-Codominant stem reiteration: how likely a branch or fork born on a stem in the fork zone is to keep the leader's vigour, its youth and its upright growth, and so thicken into a stem of its own beside it. Each bud draws its own lot, so seeds of one species bear different numbers of stems; dormant at zero.
+Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 180-degree laterals with 90-degree decussate twist); dormant at zero.
 
-- real, -, [0, 1], default 0
+- real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 43, as invalid value `stemFork`
+- checked: Traits site, rank 43, as invalid value `oppositeBranching`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
-
-### `/traits/form/stemForkHeightM`
-
-Height on the trunk the species favours for its fork: stemFork peaks near it and falls away above and below over stemForkSpreadM, and each tree draws its own height about it, so seeds fork at different heights. The ground for a coppice clump on one collar, a metre or two for a low multi-trunk tree, higher for codominant leaders on a clear bole; dormant while stemFork is zero.
-
-- real, m, [0, 20], default 0
-- read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 44, as invalid value `stemForkHeightM`
-- blend: with the rows it is coupled to; dial: none: Architectural species trait calibrated from botanical sources.
-
-### `/traits/form/stemForkSpreadM`
-
-How far above and below stemForkHeightM the species forks: the standard deviation of the bell stemFork follows along the trunk. The buds the fork releases are the same in number however wide it is, so a narrow spread gathers the stems at one height and a wide one staggers them up the trunk; each tree draws its own spread about it. Dormant while stemFork is zero.
-
-- real, m, [0.3, 12], default 2
-- read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 45, as invalid value `stemForkSpreadM`
-- blend: with the rows it is coupled to; dial: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/trunkSwell`
 
@@ -4665,7 +4656,7 @@ Pachycaul swelling of each stem's clear bole: the bole's radius grows by this mu
 
 - real, multiple, [0, 3], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 46, as invalid value `trunkSwell`
+- checked: Traits site, rank 44, as invalid value `trunkSwell`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/trunkSwellAt`
@@ -4674,7 +4665,7 @@ Where along the clear bole trunkSwell peaks; dormant while trunkSwell is zero.
 
 - real, share of bole, [0.1, 0.85], default 0.45
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 47, as invalid value `trunkSwellAt`
+- checked: Traits site, rank 45, as invalid value `trunkSwellAt`
 - blend: with the rows it is coupled to; dial: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`

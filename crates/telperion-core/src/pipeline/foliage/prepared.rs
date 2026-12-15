@@ -60,7 +60,10 @@ pub struct PreparedStations<R = Vec<Vec3>> {
 /// Capability check only; preparation still validates every parameter. A
 /// rosette is planned frond by frond but has no stations to prepare.
 pub fn supports_stations(p: CanopyParams, twig: Option<TwigPlacement>) -> bool {
-    plan::supports(p, twig) && !super::rosette::bearing(&p) && p.spray_flatten == 0.0
+    plan::supports(p, twig)
+        && !super::rosette::bearing(&p)
+        && p.spray_flatten == 0.0
+        && p.opposite_leaves == 0.0
 }
 
 /// `None` is an explicit capability fallback, after parameter validation.
@@ -161,7 +164,7 @@ fn prepare_inner<C>(
         for (segment, (tangent, normal, binormal)) in
             station::station_frame_iter(&points, &chord, tree.seed_side(run.nodes[0])).enumerate()
         {
-            let (first, last) = run.segment_stations(segment, twig);
+            let (first, last) = run.segment_stations(segment, twig, p.opposite_leaves);
             if run.leaves_between(tree, (twig, &p), (first, last)) == 0 {
                 continue;
             }
