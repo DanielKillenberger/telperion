@@ -527,7 +527,10 @@ fn an_internode_keeps_its_share_straight_and_its_bends_take_the_rest() {
 /// wood crooks: its straight wood stops two shares short of its length
 /// and the rest bends to where its bud heads. Under kept needles, and
 /// where the end does not turn, it stays one node, and the bend grows
-/// from nothing with either.
+/// from nothing with either. As it is drawn, into its tip along its last
+/// chord, the wood's last heading is half the bud's turn and its tip
+/// stands off the internode's line by a share times the sine of the turn
+/// (review round 10, S15).
 #[test]
 fn a_shoot_of_one_internode_turns_at_its_end_as_far_as_its_wood_crooks() {
     use super::rng::{norm, sub, V3};
@@ -548,8 +551,66 @@ fn a_shoot_of_one_internode_turns_at_its_end_as_far_as_its_wood_crooks() {
         assert!(norm(sub(nodes[0].0, [len - 2.0 * half, 0.0, 0.0])) < 1e-12);
         assert!(norm(sub(nodes[1].0, tip)) < 1e-12);
         assert!(nodes[0].1 == along && nodes[1].1 == bud(0.3));
+        // A bend of next to no length has no chord to measure.
+        let chord = sub(nodes[1].0, nodes[0].0);
+        assert!(crook < 1e-6 || (chord[1].atan2(chord[0]) - 0.15).abs() < 1e-9);
+        assert!((nodes[1].0[1] - half * 0.3_f64.sin()).abs() < 1e-12);
     }
     // A slight turn bends at the wood's radius, short of its room.
     let slight = bend_nodes(&at, 1, bud(0.002), (most, 1.0));
     assert!((norm(sub(at[1], slight[0].0)) - 2.0 * 2.0 * 0.001_f64.tan()).abs() < 1e-9);
+}
+
+/// The turned end of a shoot of one internode stays over the ground: it
+/// is levelled off from the corner it turns about, so a shoot lifted to
+/// the clearance does not dip back under it, nor one falling to it, at
+/// any length, slope, share of crook or turn its bud asks, and its tip
+/// is never lower than the clearance and the unturned tip both. In
+/// free air its end turns no more than a joint (review round 10,
+/// S13: an 8 cm shoot born at 0.204 m and lifted to 0.22 m ended at
+/// 0.216 m when its bud headed level).
+#[test]
+fn a_turned_end_stays_over_the_ground() {
+    use super::rng::{add, scale, unit_or, V3};
+    use super::twig_steer::{level_radius, turn_between, CLEARANCE};
+    use super::twigs::{bend_nodes, bud_heading};
+    let (most, least) = (0.25, 0.12);
+    let level = level_radius(0.1485);
+    let emitted = |tip: V3, d: V3, to: V3, len: f64, crook: f64| {
+        let bud = bud_heading(tip, d, to, crook * most * len, least * crook, level);
+        let at = [add(tip, scale(d, -len)), tip];
+        let nodes = bend_nodes(&at, 1, bud, (most, crook));
+        (nodes[nodes.len() - 1].0, bud)
+    };
+    // The reviewer's shoot.
+    let d = unit_or([0.96_f64.sqrt(), 0.0, 0.2], [1.0, 0.0, 0.0]);
+    let tip = add([0.0, 0.0, 0.204], scale(d, 0.08));
+    let (end, _) = emitted(tip, d, [1.0, 0.0, 0.0], 0.08, 1.0);
+    assert!(end[2] >= CLEARANCE - 1e-9, "ends at {:.4} m", end[2]);
+    for len in [0.04, 0.08, 0.1485] {
+        for crook in [0.05, 0.23, 1.0] {
+            // From under the clearance to over it, and in free air.
+            let heights = (0..=40).map(|k| CLEARANCE - 0.02 + 0.004 * f64::from(k));
+            for up in heights.chain([CLEARANCE + level + len, 3.0]) {
+                for slope in [-0.9, -0.4, -0.1, 0.0, 0.2, 0.6] {
+                    let d = unit_or([1.0, 0.0, slope], [1.0, 0.0, 0.0]);
+                    for to in [[1.0, 0.0, 0.0], [0.6, 0.8, -0.5], [0.0, 0.0, -1.0]] {
+                        let tip = [0.0, 0.0, up];
+                        let to = unit_or(to, d);
+                        let (end, bud) = emitted(tip, d, to, len, crook);
+                        assert!(
+                            end[2] >= CLEARANCE.min(up) - 1e-9,
+                            "{len} m at {up:.3} m, slope {slope}: ends at {:.4} m",
+                            end[2]
+                        );
+                        // In free air its end turns as a joint does,
+                        // under the cap.
+                        if up >= CLEARANCE + level + len {
+                            assert!(turn_between(d, bud) < 0.45, "{len} m at {up:.3} m");
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

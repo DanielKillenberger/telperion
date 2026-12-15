@@ -71,3 +71,15 @@ Doing: the same fix. The gate stated its defect in pixels on two stills (a 366 p
 ## 15 Dec 2026, 04:25: the guard hook and a compound command
 
 Doing: clearing a scratch worktree. What hindered: the `dcg` hook refused a compound command that ended in `rm -rf` of the worktree's directory. It was right to; `git worktree remove` is the command. Cost: one refused call.
+
+## 15 Dec 2026, 04:45: the workspace run came after the review was sent
+
+Doing: round 3's wrap-up. What hindered: I ran the focused tests, sent review round 10, and only then started the whole workspace under the gate's profile. It named two failures of mine the focused set does not hold: `grow::tests::incremental_growth_session_and_within_year_unfolding`, which runs in CI, and the GPU test `thinning::a_crown_of_small_leaves_…`. The first hid a real defect outside the six species: needles on wood that crooks had lost their seats (an oak asked for needles bore 1 shootlet). Cost: the fix and its measurements landed after the first of two allowed review rounds, about 40 minutes, and the reviewer read a diff without it. What would have removed it: the four-minute workspace run before any review is sent, whenever a rule every tree passes through has changed.
+
+## 15 Dec 2026, 04:50: the same `pgrep` wait, again
+
+Doing: waiting for that workspace run. What hindered: `until ! pgrep -f "cargo-nextest"` matches its own command line, the slip already recorded above for the gate. It ran until I stopped it. Cost: about five minutes. The background task's own notification is the wait.
+
+## 15 Dec 2026, 05:10: a continuity test that bounds a slope's noise
+
+Doing: the failing core test. What hindered: its check for "no step at `sectionRoundness` 0.5" asks that the foliage count move under 5% between 0.49 and 0.51. The count falls from 3,004 to about 700 across the walk, about 60 per 0.02 near one half, 4.5% of the 1,342 there, and the allocation rounds to whole shootlets. `a3cdb536d` passes at 3.96% and reads 5.2% two hundredths aside, between 0.42 and 0.44; this build reads 5.14% at the tested place and has no step on a grid of hundredths. Cost: about 25 minutes to tell the real defect (the lost seats, fixed) from the proxy. The test is outside this build's list, so its bound is asked of the host. What would remove it: judging the step against the fall either side of it.

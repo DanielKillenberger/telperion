@@ -17,6 +17,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use telperion_core::{
     foliage::transform_point,
     math::Vec3,
+    mesh,
     pipeline::{self, Detail, Request},
     presets::Preset,
     surface::{Curve, CurvePoint, Viewer},
@@ -204,6 +205,20 @@ fn ruled(line: &[Vec3]) -> (f64, f64) {
     (ruled, whole)
 }
 
+/// Whether a shoot has a joint, a node between two of its internodes.
+/// A joint that turns is laid as two nodes, and one that does not as
+/// one on the shoot's line. A shoot of one internode whose end turns
+/// has three points too, but turns at one of them only, the node its
+/// end's bend begins at: that is a turned tip and no joint (review
+/// round 10, S14).
+fn jointed(pts: &[Vec3]) -> bool {
+    let turns = pts
+        .windows(3)
+        .filter(|w| degrees(w[1] - w[0], w[2] - w[1]) > 1e-3)
+        .count();
+    pts.len() >= 3 && turns != 1
+}
+
 fn measure_twig_curvature(tree: &Tree, curve: &Curve) -> CurvatureStats {
     let shoots = shoots(tree);
     let path = |pts: &[Vec3]| pts.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>();
@@ -211,7 +226,7 @@ fn measure_twig_curvature(tree: &Tree, curve: &Curve) -> CurvatureStats {
         .iter()
         .filter(|(fork, pts)| *fork && path(pts) >= LONG);
     let secondary_twigs = forks.clone().count();
-    let secondary_curved = forks.filter(|(_, pts)| pts.len() >= 3).count();
+    let secondary_curved = forks.filter(|(_, pts)| jointed(pts)).count();
 
     let (mut bows, mut torts) = (Vec::new(), Vec::new());
     let (mut long_shoots, mut straight) = (0usize, 0usize);
@@ -964,6 +979,28 @@ fn organic_twigs_are_bit_exact_deterministic() {
             "{preset:?}: foliage instances nondeterministic"
         );
     }
+}
+
+/// Needles on wood that crooks keep their seats. A rigid shootlet is
+/// borne by straight wood as long as itself, and wood that crooks keeps
+/// half of each internode straight, so the shootlet is sized to that
+/// half (`spray::shootlet_spacing`). Sized to the whole internode it
+/// found no seat, and an oak asked for needles bore one where it now
+/// bears as many as at three quarters of the way there.
+#[test]
+fn needles_on_wood_that_crooks_keep_their_seats() {
+    let bears = |roundness: f64| {
+        let mut f = Preset::OregonWhiteOak.parameters();
+        f.age = 10.0;
+        f.skeleton.seed = 42;
+        f.element.section_roundness = roundness;
+        mesh::drawn(&f).unwrap().foliage.instances.len()
+    };
+    let (most, all) = (bears(0.75), bears(1.0));
+    assert!(
+        all * 2 >= most && most >= 300,
+        "needled all the way bears {all} against {most} at three quarters"
+    );
 }
 
 #[test]

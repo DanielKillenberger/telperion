@@ -97,7 +97,7 @@ fn ease_within(from: V3, to: V3, most: f64, least: f64) -> V3 {
 }
 
 /// The lowest a shoot grows over the ground, in metres.
-const CLEARANCE: f64 = 0.22;
+pub(super) const CLEARANCE: f64 = 0.22;
 /// The radius a falling shoot levels off at over the ground, in metres,
 /// on a tree that lays no internode longer than `longest`: the wider of a
 /// fifth over the tightest its wood bends by its rate, and the tightest a
@@ -243,6 +243,15 @@ pub(super) fn longest_internode(traits: &Traits) -> f64 {
 #[inline]
 pub(super) fn internode_bound(traits: &Traits) -> f64 {
     1.5 * longest_internode(traits)
+}
+
+/// The share of an internode its bends are sure to leave straight under
+/// a rigid shoot: the whole of it where the wood does not crook, whose
+/// bends are tight corners, and by degree of how far it crooks down to
+/// what a bend at either end leaves (`bend_most`), half on stiff wood.
+#[inline]
+pub(super) fn seat_share(traits: &Traits) -> f64 {
+    1.0 - 2.0 * bend_most(traits) * crookedness(traits)
 }
 
 /// The straight wood a leafy spray's axis may count on, in metres: what

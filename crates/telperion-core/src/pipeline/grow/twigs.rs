@@ -298,12 +298,35 @@ fn bend(pts: &[Joint], j: usize, most: f64, crook: f64, out: &mut Vec<(V3, f64, 
     ));
 }
 
+/// The heading the end of a shoot of one internode turns to when its
+/// node wants `to` after `d`: eased as a joint's, by `least` at least,
+/// and levelled off over the ground from the corner its end turns
+/// about, `room` back from its `tip`, where the turn through all its
+/// room begins. A turn through less of it (`bud_bend`) ends on the line
+/// between that turn's tip and the unturned one, so the turned end is
+/// under the clearance nowhere the unturned internode was over it.
+pub(super) fn bud_heading(tip: V3, d: V3, to: V3, room: f64, least: f64, level: f64) -> V3 {
+    level_off(
+        sub(tip, scale(d, room)),
+        d,
+        ease_node(d, to, least),
+        room,
+        level,
+    )
+}
+
 /// The tip of a shoot of one internode as the nodes it is laid with. It
 /// has no joint to turn at, so as far as its wood crooks its end turns
 /// as it would into a second internode, whether it ends in a bud or in
 /// a pair of forks, through the two shares of the internode a joint
-/// would bend through: the node its straight wood ends at, and its tip.
-/// Under kept needles it stays one node.
+/// would bend through: the node its straight wood ends at, and its tip,
+/// a share on along its bud's heading from the corner a joint would
+/// have. Under kept needles it stays one node.
+///
+/// A curve is drawn into its last point along its last chord
+/// (`surface::frames`), which here lies half-way between the internode
+/// and the bud: the wood's end stands off the internode's line as a
+/// joint's bend would, and its last heading is half the bud's turn.
 fn bud_bend(pts: &[Joint], most: f64, crook: f64, out: &mut Vec<(V3, f64, V3)>) {
     out.clear();
     let (from, tip) = (pts[pts.len() - 2], pts[pts.len() - 1]);
@@ -753,8 +776,9 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         );
         let line = ease_turn(line, to, along * b.supple);
         let wants = unit_or(add(line, offset), line);
-        let to = ease_node(d, wants, node_least(traits));
-        chain[first].bud = level_off(p, d, to, along, level);
+        // All the room its end may turn in (`bud_bend`).
+        let room = crookedness(traits) * bend_most(traits) * along;
+        chain[first].bud = bud_heading(p, d, wants, room, node_least(traits), level);
     }
     // The base of a shoot of several internodes is bare, or bears less.
     if sh.coarse.is_none() && st >= sh.bare_from {
