@@ -102,8 +102,8 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     // Frozen library entries can predate these rows. Match the Rust wire
     // defaults before validation and editing. Explicit invalid values still fail.
     const { form } = family.traits;
-    const { canopy } = family;
     const { light } = family.supernatural;
+    const { element, canopy } = family;
     if (form.limbLift === undefined) form.limbLift = 0;
     if (form.apicalRelax === undefined) form.apicalRelax = 0;
     if (form.apicalRelaxHeightM === undefined) form.apicalRelaxHeightM = 0;
@@ -111,8 +111,13 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     if (form.crownClearStrength === undefined) form.crownClearStrength = 0;
     if (form.oppositeBranching === undefined) form.oppositeBranching = 0;
     if (canopy.oppositeLeaves === undefined) canopy.oppositeLeaves = 0;
+    if (canopy.leafletFanSpread === undefined) canopy.leafletFanSpread = 0;
+    if (canopy.leafletFanArc === undefined) canopy.leafletFanArc = 180;
+    if (canopy.leafletTaper === undefined) canopy.leafletTaper = 0;
     if (light.lustre === undefined) light.lustre = 0;
     if (light.throat === undefined) light.throat = 0;
+    if (element.scaleAppress === undefined) element.scaleAppress = 0;
+    if (canopy.sprayFlatten === undefined) canopy.sprayFlatten = 0;
     await check(family, false, signal);
     if (seed !== family.skeleton.seed || age !== family.age) throw Error("Mismatched seed or age");
     if (entry.status === "stale") throw Error(entry.refusal || "This entry was marked stale.");

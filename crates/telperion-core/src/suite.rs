@@ -56,6 +56,8 @@ mod organs;
 mod outline;
 #[path = "suite/packed_leaf.rs"]
 mod packed_leaf;
+#[path = "suite/palmate_frond_tests.rs"]
+mod palmate_frond_tests;
 #[path = "suite/pendulous.rs"]
 mod pendulous;
 #[path = "suite/rachis.rs"]

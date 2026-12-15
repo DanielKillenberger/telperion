@@ -12,6 +12,8 @@ STRATEGY.md's "Our approach" is enforced by structure, not policing (owner, 2026
 | Only what the consumer reads | Generate only the detail the consuming engine needs. |
 | Measured cost and look | Judge each advance through measured runtime costs and visual evidence. |
 | Stops that earn their place | A step that stops work must catch a defect the steps around it cannot. |
+| Causes, not outcomes | Parameters model developmental rules and propensities, never predetermined geometric outcomes or outcome counters; existing organs are generalized before new spawn sites are added (Botanical causes, not sculpted outcomes). |
+| Across-seed structural diversity | A species point is a developmental propensity, not a blueprint; different seeds produce distinct macro-structures alongside fixed-seed continuity (Botanical causes, not sculpted outcomes). |
 
 ## How they are held
 
@@ -26,7 +28,7 @@ Timing and memory are measured on named hardware by the spec that changes them, 
 Every design takes these steps in order, and a later step never starts on something an earlier one would remove (owner, 2026-10-02, after Musk's five-step algorithm).
 
 1. **Every requirement has a name.** A constraint in a spec or in the generator states who set it and why: the owner with a date, a measurement, a cited source, or a principle above. A spec's `[inferred]` requirement is a hypothesis to question before it is built, not a settled one. A constraint in code that no one can name is a candidate for deletion, not a fact to work around.
-2. **Delete before simplifying.** Before a design makes something cheaper, simpler or more general, it answers, with a measurement, whether the thing can be removed instead, including whether the real tree has a botanical cause that makes the constraint unnecessary. Some deletions come back, as fn-183's curtain floor did for the clearance dial; a design that never restores anything has not deleted enough.
+2. **Delete before simplifying.** Before a design makes something cheaper, simpler or more general, it answers, with a measurement, whether the thing can be removed instead, including whether the real tree has a botanical cause that makes the constraint unnecessary. The same holds for a new capability: before a design adds a parameter or side mechanism, it checks whether removing an artificial restriction on an existing organ lets the trait emerge (owner, 2026-12-15). Some deletions come back, as fn-183's curtain floor did for the clearance dial; a design that never restores anything has not deleted enough.
 3. **Then simplify and optimise.** Count who asks before making the answer cheap: a profile ranks functions by time, not by which code calls them or what for, so a speed spec counts a hot function's calls by caller and purpose before designing a faster one. A spec is named for its purpose, not a mechanism, and its boundaries do not hand the deletion question to a neighbouring spec.
 4. **Then shorten the loop, then automate.** Faster iteration and automation come last, on what survived the first three.
 

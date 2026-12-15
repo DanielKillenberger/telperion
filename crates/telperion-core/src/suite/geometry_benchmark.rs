@@ -171,9 +171,14 @@ fn frozen_parameters_resolve_without_default_substitution() {
             .unwrap()
             .remove("supernatural")
             .expect("the family publishes its supernatural group");
-        // The frozen protocol predates palmate radiation and serration.
+        // The frozen protocol predates palmate radiation, serration, and scale appression.
         // Verify their neutral values before comparing its original rows.
-        for name in ["palmate", "serrationDepth", "serrationCount"] {
+        for name in [
+            "palmate",
+            "serrationDepth",
+            "serrationCount",
+            "scaleAppress",
+        ] {
             let value = emitted["element"]
                 .as_object_mut()
                 .unwrap()
@@ -279,6 +284,14 @@ fn frozen_parameters_resolve_without_default_substitution() {
             .unwrap()
             .remove("limbClumping")
             .expect("the canopy publishes its limb clumping");
+        // scale-conifer-sprays adds sprayFlatten; the frozen file predates it,
+        // and at zero it is dormant.
+        let spray_flatten = emitted["canopy"]
+            .as_object_mut()
+            .unwrap()
+            .remove("sprayFlatten")
+            .expect("the canopy publishes its spray flatten");
+        assert_eq!(spray_flatten.as_f64(), Some(0.0), "sprayFlatten");
         // fn-37 turned the curtain from a hidden mode into four twig rows,
         // fn-44 added the sag as a fifth, fn-47 the variation as a sixth and
         // fn-51 the drop and its clearance. The frozen file predates them and
@@ -361,13 +374,19 @@ fn frozen_parameters_resolve_without_default_substitution() {
             Some(1.0),
             "cauline"
         );
-        // opposite-attachment added oppositeLeaves; at zero, every frozen
-        // tree's leaves stay alternate/spiral as before.
-        assert_eq!(
-            canopy.remove("oppositeLeaves").unwrap().as_f64(),
-            Some(0.0),
-            "oppositeLeaves"
-        );
+        // palmate-compound-and-fan-fronds added the fan's two rows and the
+        // leaflets' taper; opposite-attachment added oppositeLeaves. The frozen
+        // file predates them; at no spread, no taper, and oppositeLeaves = 0,
+        // every frozen tree stays as it was.
+        let dormant = [
+            ("leafletFanSpread", 0.0),
+            ("leafletFanArc", 180.0),
+            ("leafletTaper", 0.0),
+            ("oppositeLeaves", 0.0),
+        ];
+        for (key, value) in dormant {
+            assert_eq!(canopy.remove(key).unwrap().as_f64(), Some(value), "{key}");
+        }
         // fn-216 added the flowers' rows. The frozen file predates them;
         // where no age flowers, which is every frozen tree, they act on
         // nothing.

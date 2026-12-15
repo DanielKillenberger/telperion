@@ -5,9 +5,9 @@
 Implemented the **Opposite & Decussate Leaf + Branch Attachment** botanical capability (`opposite-attachment`) in Telperion's continuous tree space without modifying any shipped `.values` preset, pin file, or renderer shader:
 
 - Moved `"opposite-attachment"` from `capability::UNEXPRESSED` to `capability::EXPRESSED` (`crates/telperion-core/src/capability.rs`).
-- Added `/traits/form/oppositeBranching` (`[0, 1]`, default `0.0`, wire `466`, `Site::Traits` rank `43`) to continuously transition structural lateral emission (`propose.rs`, `sinks.rs`, `arena.rs`) and meso-twig branching (`twigs.rs`) from alternate/spiral (`0.0`, bit-identical to `master`) to opposite-decussate paired shoots (`1.0`): paired laterals born at matching axial height (`Δs = 0`), `180°` opposite azimuth, and `90°` decussate twist between consecutive nodes (carrying mod-4 phase across multi-pair flushes and annual boundaries, fading competing planarity overrides smoothly to `0`, carrying unbiased lineage-keyed per-pair differential vigor asymmetry so mature broadleaf crowns grow organically rather than as cloned ladder rungs, and emerging twin laterals/secondary forks smoothly from zero length and recruitment on fixed-seed walks).
-- Added `/canopy/oppositeLeaves` (`[0, 1]`, default `0.0`, wire `467`, `Site::Canopy` rank `16`) to continuously transition broadleaf composite shootlets (`spray.rs`, with exact quadrature area-conserving pair scales across all blade counts `k >= 2`), carried foliage packing (`foliage_pack.rs`), and station-based placement/planning (`station.rs`, `plan/stations.rs`, `plan.rs`, `placement.rs`, `prepared.rs`, uniformly across all `stations_per_internode` values and terminal clumps) from alternate/spiral (`0.0`, bit-identical to `master`) to `180°` opposite-decussate paired leaves (`1.0`) rotating `90°` at each successive station while conserving modeled optical leaf area (zero double-leaf explosion).
-- Updated catalogue count (`466 -> 468`), regenerated `docs/parameters.md`, `src/browser/parameters.generated.ts`, and `src/browser/presets.generated.ts`, refreshed `catalogue_identity.rs` digests, `suite::sweep::HELD`, and `suite::geometry_benchmark.rs`, and added frozen library entry hydration in `apps/studio/trees.ts` (`tests/public-library.test.ts`).
+- Added `/traits/form/oppositeBranching` (`[0, 1]`, default `0.0`, wire `471`, `Site::Traits` rank `43`) to continuously transition structural lateral emission (`propose.rs`, `sinks.rs`, `arena.rs`) and meso-twig branching (`twigs.rs`) from alternate/spiral (`0.0`, bit-identical to `master`) to opposite-decussate paired shoots (`1.0`): paired laterals born at matching axial height (`Δs = 0`), `180°` opposite azimuth, and `90°` decussate twist between consecutive nodes (carrying mod-4 phase across multi-pair flushes and annual boundaries, fading competing planarity overrides smoothly to `0`, carrying unbiased lineage-keyed per-pair differential vigor asymmetry so mature broadleaf crowns grow organically rather than as cloned ladder rungs, and emerging twin laterals/secondary forks smoothly from zero length and recruitment on fixed-seed walks).
+- Added `/canopy/oppositeLeaves` (`[0, 1]`, default `0.0`, wire `472`, `Site::Canopy` rank `17`) to continuously transition broadleaf composite shootlets (`spray.rs`, with exact quadrature area-conserving pair scales across all blade counts `k >= 2`), carried foliage packing (`foliage_pack.rs`), and station-based placement/planning (`station.rs`, `plan/stations.rs`, `plan.rs`, `placement.rs`, `prepared.rs`, uniformly across all `stations_per_internode` values and terminal clumps) from alternate/spiral (`0.0`, bit-identical to `master`) to `180°` opposite-decussate paired leaves (`1.0`) rotating `90°` at each successive station while conserving modeled optical leaf area (zero double-leaf explosion).
+- Updated catalogue count (`471 -> 473`, after `origin/master` `aeef5cdd6` PR #244 wires `466–467` and PR #246 wires `468–470`), regenerated `docs/parameters.md`, `src/browser/parameters.generated.ts`, and `src/browser/presets.generated.ts`, refreshed `catalogue_identity.rs` digests, `suite::sweep::HELD`, and `suite::geometry_benchmark.rs`, and added frozen library entry hydration in `apps/studio/trees.ts` (`tests/public-library.test.ts`).
 
 ## Synthetic Visual Proof Specimens (RTX 3080, 1024×1024 WebGPU Studio)
 
@@ -52,17 +52,15 @@ Verified byte-for-byte identity of `skeleton`, `element`, `wood`, `leaves`, `str
 
 ## Verification
 
-- `cargo test --profile ci -p telperion-core --lib opposite_attachment_tests`: 13/13 passed
-- `cargo test --profile ci -p telperion-core --lib opposite_fork_threshold_tests`: 1/1 passed
+- `cargo test --profile ci -p telperion-core --lib opposite_attachment_tests`: 14/14 passed (including joint `#244 + #246 + #245` coexistence & 12-preset dormancy)
+- `cargo test --profile ci -p telperion-core --lib`: 680/680 passed (38 ignored; includes `scale_spray_tests` 14/14, `palmate_frond_tests` 21/21, `opposite_fork_threshold_tests` 1/1, `catalogue::tests` 10/10, `suite::geometry_benchmark` 4/4, `crown_tests` 6/6)
 - `cargo test --profile ci -p telperion-core --test capability`: 11/11 passed
 - `cargo test --profile ci -p telperion-core --test catalogue_identity`: 8/8 passed
 - `cargo test --profile ci -p telperion-core --test generation_limit_guard`: 2/2 passed (0 unclassified sites)
 - `cargo test --profile ci -p telperion-core --test parameter_reference`: 2/2 passed
-- `cargo test --profile ci -p telperion-core --lib suite::geometry_benchmark`: 4/4 passed
-- `cargo test --profile ci -p telperion-core --lib crown_tests`: 6/6 passed
 - `cargo test --profile ci -p telperion-render --lib compile_size`: 2/2 passed
 - `cargo test --profile ci -p telperion-core --no-default-features --lib`: 176/176 passed (6 ignored)
-- `npm run build && node scripts/artifact-budgets.mjs`: passed (`dist/telperion.wasm` 1,138,294 / 1,338,000 B; `dist/presets.js` 137,936 / 200,000 B)
+- `npm run build && node scripts/artifact-budgets.mjs`: passed (`dist/telperion.wasm` 1,177,187 / 1,338,000 B; `dist/presets.js` 139,520 / 200,000 B)
 - `npx vitest run`: 54/54 files, 557/557 tests passed
 - `npm run typecheck`: passed
 - `cargo fmt --all --check`: passed

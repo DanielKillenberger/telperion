@@ -98,6 +98,10 @@ const HELD: &[&str] = &[
     "/canopy/rosetteDepth",
     "/canopy/leafletCount",
     "/canopy/rachisLength",
+    // palmate-compound-and-fan-fronds: no shipped preset gathers a fan.
+    "/canopy/leafletFanSpread",
+    "/canopy/leafletFanArc",
+    "/canopy/leafletTaper",
     "/canopy/leafletPitch",
     "/canopy/rachisArch",
     "/canopy/terminalLeaflet",
@@ -222,6 +226,9 @@ const HELD: &[&str] = &[
     "/traits/wood/rLsHHi",
     "/traits/wood/rLsHLo",
     "/traits/wood/sapwoodResp",
+    // scale-conifer-sprays: dormant at 0 across all 12 shipped presets.
+    "/canopy/sprayFlatten",
+    "/element/scaleAppress",
     // opposite-attachment: dormant at 0 across all 12 shipped presets.
     "/canopy/oppositeLeaves",
     "/traits/form/oppositeBranching",

@@ -80,8 +80,10 @@ fn every_preset_is_the_family_it_was() {
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        // opposite-attachment appends /traits/form/oppositeBranching (wire 466) and /canopy/oppositeLeaves (wire 467).
-        746_938_768_739_710_787,
+        // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
+        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
+        // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
+        10_539_937_151_216_041_321,
         "{}",
         digest(&text)
     );
@@ -160,8 +162,10 @@ fn every_walk_is_the_walk_it_was() {
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        // opposite-attachment appends /traits/form/oppositeBranching (wire 466) and /canopy/oppositeLeaves (wire 467).
-        2_142_415_829_024_473_490,
+        // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
+        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
+        // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
+        16_242_717_686_624_376_991,
         "{}",
         digest(&text)
     );
@@ -208,8 +212,10 @@ fn every_override_reads_and_writes_as_it_did() {
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        // opposite-attachment appends /traits/form/oppositeBranching (wire 466) and /canopy/oppositeLeaves (wire 467).
-        5_884_392_676_700_172_201,
+        // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
+        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
+        // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
+        4_394_126_003_709_603_707,
         "{}",
         digest(&text)
     );
@@ -283,8 +289,10 @@ fn every_refusal_is_the_refusal_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
-        // opposite-attachment appends /traits/form/oppositeBranching (wire 466) and /canopy/oppositeLeaves (wire 467).
-        15_173_426_653_007_399_103,
+        // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
+        // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
+        // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
+        4_700_999_900_602_352_993,
         "{}",
         digest(&text)
     );

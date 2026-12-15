@@ -1,6 +1,6 @@
 //! Geometric, optical-area-conservation, dormancy, blending, and continuity
-//! proofs for `/traits/form/oppositeBranching` (wire 466) and
-//! `/canopy/oppositeLeaves` (wire 467).
+//! proofs for `/traits/form/oppositeBranching` (wire 471) and
+//! `/canopy/oppositeLeaves` (wire 472).
 
 use super::rng::{any_perp, cross, dot, scale, sub, unit_or, V3};
 use super::spray::{build_composite_spray, element_optical_area, SHOOTLET_TARGET_AREA};
@@ -394,10 +394,26 @@ fn composite_spray_opposite_leaves_pairs_180_and_twists_90_conserving_area() {
     let base = build_element(ep).unwrap();
     let n_base_v = base.positions.len();
 
-    let (spray_alt, axis_alt) =
-        build_composite_spray(base.clone(), SHOOTLET_TARGET_AREA, &traits, 0.0);
-    let (spray_opp, axis_opp) =
-        build_composite_spray(base.clone(), SHOOTLET_TARGET_AREA, &traits, 1.0);
+    let (spray_alt, axis_alt) = build_composite_spray(
+        base.clone(),
+        SHOOTLET_TARGET_AREA,
+        &traits,
+        0.0,
+        0.0,
+        None,
+        0.0,
+    )
+    .unwrap();
+    let (spray_opp, axis_opp) = build_composite_spray(
+        base.clone(),
+        SHOOTLET_TARGET_AREA,
+        &traits,
+        0.0,
+        0.0,
+        None,
+        1.0,
+    )
+    .unwrap();
     assert!(axis_alt > 0.0 && (axis_alt - axis_opp).abs() < 1e-12);
 
     let k = (SHOOTLET_TARGET_AREA / element_optical_area(&base))
@@ -494,11 +510,28 @@ fn composite_spray_opposite_leaves_pairs_180_and_twists_90_conserving_area() {
             actual_k, target_k,
             "expected k={target_k} for ({len},{wid})"
         );
-        let (alt_k, _) = build_composite_spray(base_k.clone(), SHOOTLET_TARGET_AREA, &traits, 0.0);
+        let (alt_k, _) = build_composite_spray(
+            base_k.clone(),
+            SHOOTLET_TARGET_AREA,
+            &traits,
+            0.0,
+            0.0,
+            None,
+            0.0,
+        )
+        .unwrap();
         let area_alt_k = element_optical_area(&alt_k);
         for opp in [0.25, 0.5, 0.75, 1.0] {
-            let (opp_k, _) =
-                build_composite_spray(base_k.clone(), SHOOTLET_TARGET_AREA, &traits, opp);
+            let (opp_k, _) = build_composite_spray(
+                base_k.clone(),
+                SHOOTLET_TARGET_AREA,
+                &traits,
+                0.0,
+                0.0,
+                None,
+                opp,
+            )
+            .unwrap();
             let area_opp_k = element_optical_area(&opp_k);
             let rel_k = (area_opp_k - area_alt_k).abs() / area_alt_k;
             assert!(
@@ -1426,8 +1459,18 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
     ep.length = 0.065;
     ep.width = 0.042;
     let base = build_element(ep).unwrap();
-    let (spray0, axis0) = build_composite_spray(base.clone(), SHOOTLET_TARGET_AREA, &traits, 0.0);
-    let (spray_eps, axis_eps) = build_composite_spray(base, SHOOTLET_TARGET_AREA, &traits, 1e-5);
+    let (spray0, axis0) = build_composite_spray(
+        base.clone(),
+        SHOOTLET_TARGET_AREA,
+        &traits,
+        0.0,
+        0.0,
+        None,
+        0.0,
+    )
+    .unwrap();
+    let (spray_eps, axis_eps) =
+        build_composite_spray(base, SHOOTLET_TARGET_AREA, &traits, 0.0, 0.0, None, 1e-5).unwrap();
     assert!(axis0 > 0.0 && (axis0 - axis_eps).abs() < 1e-12);
     let elem_area = element_optical_area(&spray0);
     let crown = CarriedCrown {
@@ -1462,6 +1505,8 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         &crown,
         &spray0,
         axis0,
+        0.0,
+        0.0,
         reference,
         64,
         1.0,
@@ -1474,6 +1519,8 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         &crown,
         &spray_eps,
         axis_eps,
+        0.0,
+        0.0,
         reference,
         64,
         1.0,
@@ -1516,4 +1563,90 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         max_shift < 2e-3,
         "Ash composite spray jumped by {max_shift:.5} m at oppositeLeaves=1e-5"
     );
+}
+
+#[test]
+fn opposite_scale_and_palmate_coexist_cleanly_and_presets_stay_dormant() {
+    // Verify all 12 shipped presets keep wires 466-472 at their dormant defaults
+    // (0.0 for scaleAppress, sprayFlatten, leafletFanSpread, leafletTaper,
+    // oppositeBranching, oppositeLeaves; 180.0 for leafletFanArc).
+    for preset in [
+        Preset::Ordinary,
+        Preset::OregonWhiteOak,
+        Preset::NorwaySpruce,
+        Preset::ScotsPine,
+        Preset::JapaneseMaple,
+        Preset::EuropeanBeech,
+        Preset::SilverBirch,
+        Preset::WeepingWillow,
+        Preset::DatePalm,
+        Preset::YoshinoCherry,
+        Preset::Telperion,
+        Preset::Laurelin,
+    ] {
+        let f = preset.parameters();
+        assert_eq!(f.element.scale_appress, 0.0, "{preset:?} scale_appress");
+        assert_eq!(f.canopy.spray_flatten, 0.0, "{preset:?} spray_flatten");
+        assert_eq!(
+            f.canopy.leaflet_fan_spread, 0.0,
+            "{preset:?} leaflet_fan_spread"
+        );
+        assert_eq!(
+            f.canopy.leaflet_fan_arc, 180.0,
+            "{preset:?} leaflet_fan_arc"
+        );
+        assert_eq!(f.canopy.leaflet_taper, 0.0, "{preset:?} leaflet_taper");
+        assert_eq!(
+            f.traits.form.opposite_branching, 0.0,
+            "{preset:?} opposite_branching"
+        );
+        assert_eq!(f.canopy.opposite_leaves, 0.0, "{preset:?} opposite_leaves");
+    }
+
+    // Joint coexistence 1: opposite-decussate + palmate compound broadleaf
+    // (horse chestnut / buckeye Aesculus morphology: opposite branching & leaves +
+    // palmate compound leaflets with fan spread and taper).
+    let mut buckeye = synthetic_ash_olive(11, 8.0, 1.0);
+    buckeye.canopy.leaflet_count = 7.0;
+    buckeye.canopy.rachis_length = 0.09;
+    buckeye.canopy.leaflet_fan_spread = 0.95;
+    buckeye.canopy.leaflet_fan_arc = 220.0;
+    buckeye.canopy.leaflet_taper = 0.55;
+    buckeye.validate().expect("buckeye family validates");
+    let m_buckeye = mesh::drawn(&buckeye).expect("buckeye draws cleanly");
+    assert!(m_buckeye.foliage.instances.len() >= 10);
+    assert!(!m_buckeye.curve.runs.is_empty());
+    for p in &m_buckeye.foliage.element.positions {
+        assert!(p.x.is_finite() && p.y.is_finite() && p.z.is_finite());
+    }
+
+    // Joint coexistence 2: opposite-decussate + scale-conifer spray flattening
+    // (Cupressaceae / Thuja scale-leaf decussate spray morphology).
+    let mut cypress = Preset::NorwaySpruce.parameters();
+    cypress.age = 8.0;
+    cypress.skeleton.seed = 19;
+    cypress.element.scale_appress = 0.85;
+    cypress.canopy.spray_flatten = 0.9;
+    cypress.traits.form.opposite_branching = 0.8;
+    cypress.canopy.opposite_leaves = 1.0;
+    cypress.validate().expect("cypress family validates");
+    let m_cypress = mesh::drawn(&cypress).expect("cypress draws cleanly");
+    assert!(m_cypress.foliage.instances.len() >= 10);
+    assert!(!m_cypress.curve.runs.is_empty());
+    for p in &m_cypress.foliage.element.positions {
+        assert!(p.x.is_finite() && p.y.is_finite() && p.z.is_finite());
+    }
+
+    // Joint coexistence 3: all three families (#244 + #246 + #245) active together
+    // validate and draw with finite geometry and no panic.
+    let mut mixed = buckeye.clone();
+    mixed.element.scale_appress = 0.4;
+    mixed.canopy.spray_flatten = 0.5;
+    mixed.validate().expect("mixed family validates");
+    let m_mixed = mesh::drawn(&mixed).expect("mixed draws cleanly");
+    assert!(m_mixed.foliage.instances.len() >= 10);
+    for i in 0..m_mixed.foliage.instances.len() {
+        let pos = m_mixed.foliage.instances.position(i);
+        assert!(pos.x.is_finite() && pos.y.is_finite() && pos.z.is_finite());
+    }
 }

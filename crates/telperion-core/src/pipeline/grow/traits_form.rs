@@ -233,7 +233,7 @@ crate::catalogue::rows! {
         /// Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 180-degree laterals with 90-degree decussate twist); dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub opposite_branching: f64 = "oppositeBranching" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 466, check: value(Site::Traits, 43, "oppositeBranching"), growth: Growth::Same,
+            wire: 471, check: value(Site::Traits, 43, "oppositeBranching"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
     }

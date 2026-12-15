@@ -171,7 +171,7 @@ it("reclaims storage when R2 fails", async () => {
   expect((await post()).status).toBe(201);
 });
 
-it("opens and round-trips trees published before the limb, relaxation and light rows", async () => {
+it("opens and round-trips trees published before the limb, relaxation, light and leaflet fan rows", async () => {
   const old = structuredClone(family);
   for (const path of ["lustre", "throat"]) Reflect.deleteProperty(old.supernatural.light, path);
   for (const path of [
@@ -183,6 +183,9 @@ it("opens and round-trips trees published before the limb, relaxation and light 
     "oppositeBranching",
   ]) Reflect.deleteProperty(old.traits.form, path);
   Reflect.deleteProperty(old.canopy, "oppositeLeaves");
+  for (const path of ["leafletFanSpread", "leafletFanArc", "leafletTaper"]) Reflect.deleteProperty(old.canopy, path);
+  Reflect.deleteProperty(old.element, "scaleAppress");
+  Reflect.deleteProperty(old.canopy, "sprayFlatten");
   vi.stubGlobal("fetch", async () => Response.json({ ...data, family_json: old }));
   const check = vi.fn(async value => { validateFamily(value); return { blob: new Blob(), buildMs: 0 }; });
   const { params } = await libraryTree("?tree=legacy", new AbortController().signal, check);
