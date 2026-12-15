@@ -1395,3 +1395,125 @@ fn secondary_twig_fork_pairing_threshold_is_continuous_for_sympodial_leader() {
         prev = cur;
     }
 }
+
+#[test]
+fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
+    use super::foliage_pack::{place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan};
+
+    // Part A: Direct 2-equal-span, 1-composite-spray bearer where `target_w_alt` sits
+    // directly on the `cum_w[0]` span boundary: `oppositeLeaves = 1e-5` must keep the
+    // exact same owner span and shift attachment position continuously (zero twig jump).
+    let mk = |parent: Option<u32>, pos: Vec3, kind: NodeKind| Node {
+        parent,
+        position: pos,
+        radius: 0.004,
+        start_radius: 0.004,
+        kind,
+        ..Node::root()
+    };
+    let tree = Tree {
+        crossover: 1,
+        nodes: vec![
+            mk(None, Vec3::new(0.0, 0.0, 0.0), NodeKind::Structural),
+            mk(Some(0), Vec3::new(0.5, 0.5, 0.0), NodeKind::Twig),
+            mk(Some(0), Vec3::new(-0.5, 0.5, 0.0), NodeKind::Twig),
+        ],
+        ..Tree::default()
+    };
+    let f = synthetic_ash_olive(42, 10.0, 0.0);
+    let traits = f.traits.to_traits();
+    let mut ep = f.element;
+    ep.length = 0.065;
+    ep.width = 0.042;
+    let base = build_element(ep).unwrap();
+    let (spray0, axis0) = build_composite_spray(base.clone(), SHOOTLET_TARGET_AREA, &traits, 0.0);
+    let (spray_eps, axis_eps) = build_composite_spray(base, SHOOTLET_TARGET_AREA, &traits, 1e-5);
+    assert!(axis0 > 0.0 && (axis0 - axis_eps).abs() < 1e-12);
+    let elem_area = element_optical_area(&spray0);
+    let crown = CarriedCrown {
+        traits,
+        bearers: vec![CarriedBearer {
+            seg_key: 0x1234_5678,
+            node_idx: 0,
+            pa: 0.5,
+            eff_leaf: elem_area,
+            sd: [0.0, 1.0, 0.0],
+            spans: vec![
+                CarriedSpan {
+                    node: 1,
+                    weight: 1.0,
+                },
+                CarriedSpan {
+                    node: 2,
+                    weight: 1.0,
+                },
+            ],
+        }],
+        total_leaf: elem_area,
+        scale: 1.0,
+        season_leaf_keep: 1.0,
+        season_leaf_scale: 1.0,
+    };
+    let reference = Reference::spanning(Vec3::new(-2.0, -1.0, -2.0), Vec3::new(2.0, 2.0, 2.0));
+    let mut owners0 = Vec::new();
+    let mut owners_eps = Vec::new();
+    let inst0 = place_carried_sprays(
+        &tree,
+        &crown,
+        &spray0,
+        axis0,
+        reference,
+        64,
+        1.0,
+        0.0,
+        Some(&mut owners0),
+    )
+    .unwrap();
+    let inst_eps = place_carried_sprays(
+        &tree,
+        &crown,
+        &spray_eps,
+        axis_eps,
+        reference,
+        64,
+        1.0,
+        1e-5,
+        Some(&mut owners_eps),
+    )
+    .unwrap();
+    assert_eq!(inst0.len(), 1);
+    assert_eq!(inst_eps.len(), 1);
+    assert_eq!(
+        owners0, owners_eps,
+        "composite spray jumped twig span at oppositeLeaves=1e-5: {owners0:?} -> {owners_eps:?}"
+    );
+    let shift = inst0.position(0).distance(inst_eps.position(0));
+    assert!(
+        shift < 5e-4,
+        "composite spray attachment jumped by {shift:.6} m at oppositeLeaves=1e-5"
+    );
+
+    // Part B: Fixed-skeleton composite-spray Ash crown comparing 0.0 vs 1e-5:
+    // every carried spray stays on its twig with sub-millimetre continuity.
+    let mut f0 = synthetic_ash_olive(42, 10.0, 0.0);
+    f0.traits.form.opposite_branching = 0.0;
+    let mut f_eps = f0.clone();
+    f_eps.canopy.opposite_leaves = 1e-5;
+    let m0 = mesh::drawn(&f0).unwrap();
+    let m_eps = mesh::drawn(&f_eps).unwrap();
+    assert_eq!(m0.foliage.instances.len(), m_eps.foliage.instances.len());
+    assert!(m0.foliage.instances.len() >= 100);
+    let mut max_shift = 0.0_f64;
+    for i in 0..m0.foliage.instances.len() {
+        let d = m0
+            .foliage
+            .instances
+            .position(i)
+            .distance(m_eps.foliage.instances.position(i));
+        max_shift = max_shift.max(d);
+    }
+    assert!(
+        max_shift < 2e-3,
+        "Ash composite spray jumped by {max_shift:.5} m at oppositeLeaves=1e-5"
+    );
+}
