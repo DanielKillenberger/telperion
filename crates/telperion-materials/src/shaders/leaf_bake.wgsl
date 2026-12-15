@@ -133,7 +133,7 @@ fn tissue_sample(uv: vec2f, p: BakeInputs, resolve: f32) -> TissueSample {
     let margin = 0.5 + 0.5*distance/(abs(distance)+0.025);
     // A coloured band may cover half the leaf. Only its outer lip is papery.
     let thin = smoothstep(0.96-0.35*p.y.z,1.0,edge)*(1.0-roundness);
-    let depth = p.x.z * (1.0 - 0.24*thin + 1.35*relief + 0.23*warp + 0.06*grain.x);
+    let depth = p.x.z * (1.0 - 0.24*thin + 2.6*relief + 0.23*warp + 0.06*grain.x);
     // The signed roughness variation also drives pigment. Keep the two
     // independent spatial fields separate through the mip integration.
     return TissueSample(vec4f(resolved.xy, relief, depth), vec3f(grain.x, 0.94*mottle + (0.51*warp + 0.29*tissue(uv*p.y.w*4.1 + 19.0).x)*smoothstep(0.0,1.0,p.y.w), margin), normal);
@@ -141,9 +141,9 @@ fn tissue_sample(uv: vec2f, p: BakeInputs, resolve: f32) -> TissueSample {
 
 fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
     // Stratified quadrature of the SAME continuous field at every level.
-    // Use all base texel centres through 16x16 footprints. Bound the cost of
+    // Use all base texel centres through 32x32 footprints. Bound the cost of
     // larger footprints by spreading the strata over the whole texel.
-    let count = clamp(u32(1024.0*footprint.x),1u,16u);
+    let count = clamp(u32(1024.0*footprint.x),1u,32u);
     var a = vec4f(0);
     var b = vec3f(0);
     var mean = vec3f(0);

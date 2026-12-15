@@ -27,16 +27,19 @@ SEED="${SEED:-42}"
 
 RECOOK_DEFAULTS=0
 SKIP_CARGO=0
+OPTICS=()
 for arg in "$@"; do
   case "$arg" in
     --recook-defaults) RECOOK_DEFAULTS=1 ;;
+    --leaf-optics) OPTICS=(-LeafOptics) ;;
+    --leaf-detail) OPTICS=(-LeafOptics -LeafDetail) ;;
     --skip-cargo) SKIP_CARGO=1 ;;
     --out=*) OUT_DIR="${arg#*=}" ;;
     --preset=*) PRESET_ID="${arg#*=}" ;;
     --age=*) AGE_YEARS="${arg#*=}" ;;
     --seed=*) SEED="${arg#*=}" ;;
     -h|--help)
-      echo "Usage: $0 [--recook-defaults] [--skip-cargo] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
+      echo "Usage: $0 [--recook-defaults] [--skip-cargo] [--leaf-optics|--leaf-detail] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
       exit 0
       ;;
     *)
@@ -204,9 +207,10 @@ flock "$GPU_LOCK" env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS
   -OutDir="$OUT_DIR" \
   -Preset="$PRESET_ID" \
   -Age="$AGE_YEARS" \
-  -Seed="$SEED" \
+  -Seed="$SEED" "${OPTICS[@]}" \
   -AllowCommandletRendering -RenderOffScreen -vulkan \
   -unattended -nop4 -nosplash -nosound -NoShaderDistrib
 
+if (( ${#OPTICS[@]} )); then exit 0; fi
 echo "Running deterministic pixel & metric verifier..."
 python3 "$SCRIPT_DIR/check-ue-visual-qa.py" "$OUT_DIR"

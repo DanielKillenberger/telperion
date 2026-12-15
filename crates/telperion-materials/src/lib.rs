@@ -13,7 +13,7 @@ pub mod wgsl {
     /// 1024² SDF palmate/serrated leaf + venation + bullation + thickness synthesizer.
     pub const LEAF_BAKE: &str = include_str!("shaders/leaf_bake.wgsl");
     /// Pure close-up PBR shader math (POM, micro-fibre, knot swirl, displacement,
-    /// dual-lobe cuticle specular, slab-refraction SSS, volumetric sky visibility).
+    /// dual-lobe cuticle specular, leaf transmittance, volumetric sky visibility).
     pub const MATERIAL_MATH: &str = include_str!("shaders/material_math.wgsl");
 
     /// Composed WGSL module for the 4-pass fracture bark compute bake.
@@ -80,13 +80,14 @@ mod tests {
             "leaf_alpha_eval",
             "leaf_pigment",
             "cuticle_glint",
-            "leaf_transmittance_albedo",
+            "leaf_optical_transmittance",
             "leaf_anthocyanin_diffuse_lift",
             "leaf_surface_curl",
             "leaf_surface_curl_slopes",
             "leaf_surface_normal",
             "canopy_interior_bounce",
-            "leaf_scatter",
+            "leaf_face",
+            "leaf_cuticle",
             "volumetric_sky_occlusion",
         ] {
             assert!(

@@ -151,13 +151,13 @@ fn diffuse_transmission_reaches_a_leaf_lit_from_behind_at_any_angle() {
          let leaf = vec4f(0.1, 0.2, 0.05, 1.0);\n\
          let away = normalize(vec3<f32>(-0.6, 0.0, 0.8));\n\
          result[0] = vec4(leaf_scatter(away, away, to_sun, sun, sky, \
-             leaf, vec2f(0.0), 1.0, 0.0), 0.0);\n\
+             leaf.rgb, 1.0), 0.0);\n\
          result[1] = vec4(leaf_scatter(-away, away, to_sun, sun, sky, \
-             leaf, vec2f(0.0), 1.0, 0.0), 0.0);\n\
+             leaf.rgb, 1.0), 0.0);\n\
          result[2] = vec4(leaf_scatter(away, away, to_sun, vec3f(0.0), sky, \
-             leaf, vec2f(0.0), 1.0, 0.0), 0.0);\n\
+             leaf.rgb, 1.0), 0.0);\n\
          result[3] = vec4(leaf_scatter(away, away, to_sun, sun, vec3f(0.0), \
-             leaf, vec2f(0.0), 1.0, 0.0), 0.0);",
+             leaf.rgb, 1.0), 0.0);",
     );
     for (channel, t) in [0.1_f32, 0.2, 0.05].into_iter().enumerate() {
         // Facing away from the sun: the sun through the far face at its

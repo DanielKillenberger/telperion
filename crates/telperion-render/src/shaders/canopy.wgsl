@@ -2,7 +2,7 @@
 // Canonical `crown_outward`, `canopy_normal`, `wrapped`, `sheen`, `highlight`,
 // `leaf_roughness`, `leaf_filter`, `leaf_detail_fields`, `leaf_alpha_eval`,
 // `leaf_margin_eval`, `leaf_pigment`, `cuticle_ggx`, `cuticle_glint`,
-// `transmitted`, and `leaf_scatter` live in `telperion-materials`
+// and `leaf_optical_transmittance` live in `telperion-materials`
 // (`material_math.wgsl`).
 
 // Resolve the two axes of signed leaf coordinates on the actual triangle,
@@ -52,6 +52,18 @@ fn crown_chord(position: vec3<f32>, direction: vec3<f32>, centre: vec3<f32>,
 /// mass: each crown radius of chord takes `shade` of it, none at zero.
 fn through_crown(chord: f32, shade: f32) -> f32 {
     return max(1.0 - shade * chord, 0.0);
+}
+
+// Peak-normalized Henyey-Greenstein phase (g = 0.45). The directional
+// and diffuse lobes share one coefficient and the same sun visibility.
+fn leaf_scatter(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f,
+    behind: vec3f, transmittance: vec3f, diffuse: f32) -> vec3f {
+    let back = saturate(dot(-n,sun));
+    let forward = normalize(-sun + n * (0.44 * (1.0 - back)));
+    let ratio = 0.3025 / (1.2025 - 0.9 * dot(eye,forward));
+    let edge = 1.0 - saturate(abs(dot(n,eye)));
+    let beam = ratio * sqrt(ratio) * (1.0 - edge*edge*edge*edge*edge);
+    return transmittance * (incident * (back * mix(beam,1.0,diffuse)) + behind * diffuse);
 }
 
 // Same filtered cuticle, sky and ground exchange for either draw path.
@@ -111,7 +123,7 @@ fn leaf_reflected(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f, direct: vec
     var silver = vec2f(0.0);
     var rim = vec2f(0.0);
     if (cosine > 0.0 && any(incident > vec3f(0.0))) {
-        if (front && m.cuticle > 0.0) {
+        if (m.cuticle > 0.0) {
             glint = cuticle_glint(n,sun,eye,m.cuticle,rough,subpixel);
         }
         if (back > 0.0) {

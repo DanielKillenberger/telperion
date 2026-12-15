@@ -28,6 +28,7 @@
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "RHICommandList.h"
+#include "RenderUtils.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "TelperionDefaultMaterials.h"
@@ -785,6 +786,70 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     }
     const FVector Shot4Dir = (SunSideXY * 0.68 + SidePerpXY * 0.73).GetSafeNormal();
     const FVector Shot4Loc = BestClusterTarget + Shot4Dir * 82.0 + FVector(0.0, 0.0, 10.0);
+
+    // Export the actual cameras for the WebGPU Studio pass. Keep the standard
+    // shadow and performance tests separate from these destructive controls.
+    if (FParse::Param(FCommandLine::Get(), TEXT("LeafOptics")))
+    {
+        if (!SunComp || !SkyActor || !LeafCount)
+        {
+            TeardownWorld();
+            return 3;
+        }
+        UE_LOG(LogTelperionVisualQA, Display, TEXT("Leaf optics Substrate=%d"), Substrate::IsSubstrateEnabled());
+        FString Cameras;
+        bool bSaved = true;
+        auto PairShot = [&](const TCHAR* Name, FVector Eye, FVector Aim, float Horizontal)
+        {
+            bSaved &= CaptureShot(Eye, Aim, Horizontal, FString(Name) + TEXT(".png"), false);
+            Cameras += FString::Printf(TEXT("%s %.6f %.6f %.6f %.6f %.6f %.6f %.4f\n"),
+                Name, Eye.X, Eye.Y, Eye.Z, Aim.X, Aim.Y, Aim.Z, Horizontal);
+        };
+        const FVector Center = TreeCenterXY + FVector(0, 0, 0.50 * TreeHeight);
+        const double Distance = FMath::Max(2.1 * TreeHeight, 2.6 * CrownRadius);
+        PairShot(TEXT("front"), Center + SunSideXY * Distance, Center, 52);
+        PairShot(TEXT("back"), Center - SunSideXY * Distance, Center, 52);
+        if (FParse::Param(FCommandLine::Get(), TEXT("LeafDetail")))
+        {
+            const FVector Outer = BestClusterTarget + SunSideXY * 35;
+            const FVector Interior = LeafBox.GetCenter() + SidePerpXY * 35;
+            const FVector Eye = Interior + SunRayDir * 130;
+            PairShot(TEXT("cluster"), Outer + SunRayDir * 55, Outer, 46);
+            PairShot(TEXT("interior"), Eye, Interior, 64);
+            auto& Post = CapComp->PostProcessSettings;
+            Post.bOverride_DynamicGlobalIlluminationMethod = true;
+            Post.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::Lumen;
+            for (int32 i = 0; i < 24; ++i)
+            {
+                AdvanceWorldTick(1.0f / 60.0f);
+                CapComp->CaptureScene();
+                FlushRenderingCommands();
+            }
+            bSaved &= CaptureShot(Eye, Interior, 64, TEXT("interior-lumen.png"), false);
+            Post.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::None;
+
+            // One unscaled element in its native basis at one metre height.
+            WoodComp->SetVisibility(false);
+            LeafComp->ClearInstances();
+            LeafComp->AddInstance(FTransform(FVector(0, 0, 100)), true);
+            LeafComp->SetCustomDataValue(0, 4, 1.0f, true);
+            LeafComp->SetEvaluateWorldPositionOffset(false);
+            CapComp->bOverride_CustomNearClippingPlane = true;
+            CapComp->CustomNearClippingPlane = 0.1f;
+            const FVector Blade(0, 0, 106);
+            const FVector Offset(10, 0, 0);
+            PairShot(TEXT("upper"), Blade + Offset, Blade, 84);
+            PairShot(TEXT("lower"), Blade - Offset, Blade, 84);
+            SunComp->SetIntensity(0);
+            SkyActor->GetLightComponent()->SetIntensity(0);
+            CapComp->ShowFlags.SetAtmosphere(false);
+            PairShot(TEXT("dark"), Blade - Offset, Blade, 84);
+        }
+        bSaved &= FFileHelper::SaveStringToFile(Cameras, *FPaths::Combine(OutDir, TEXT("cameras.txt")),
+            FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        TeardownWorld();
+        return bSaved ? 0 : 4;
+    }
 
     // Project the unobstructed lower Oak trunk core (radius shrunk to 60% so every pixel inside the
     // projected box lies strictly on trunk bark, zero ground background leakage) into Shot 1 screen space.

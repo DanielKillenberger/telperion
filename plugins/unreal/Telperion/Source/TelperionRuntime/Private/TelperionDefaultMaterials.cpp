@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 3.6f;
+    constexpr float CurrentPathBMaterialGraphVersion = 3.7f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -964,17 +964,14 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "OutNormal = normalize(float3(tilt.x - curlSlope.x, tilt.y - curlSlope.y, 1.0));\n"
         "\n"
         "// Canonical front/back albedo, withered blend, margin, pigment, and per-instance hue/value shift.\n"
-        "float3 face = front ? LeafFrontColor.rgb : LeafBackColor.rgb;\n"
-        "if (WitheredFlag > 0.5) {\n"
-        "    face = (LeafDeadColor.w >= 1.0) ? LeafDeadColor.rgb : lerp(face, LeafDeadColor.rgb, LeafDeadColor.w);\n"
-        "}\n"
+        "float3 face = leaf_face(LeafFrontColor.rgb, LeafBackColor.rgb, LeafDeadColor, front, WitheredFlag);\n"
         "float2 fields = leaf_detail_fields(surface);\n"
         "float margin = leaf_margin_eval(field, fieldFw, LeafMarginColor.w);\n"
         "float modulation = 1.0 + 0.36 * shape.z + 0.60 * fields.x + LeafOpticsParams.w * fields.y * 1.48;\n"
         "float hue = lerp(LeafVariationParams.x, LeafVariationParams.y, vRnd.x);\n"
         "float bright = 1.0 + lerp(LeafVariationParams.z, LeafVariationParams.w, vRnd.y);\n"
         "float leafAge = (vRnd.x - 0.5) * (LeafVariationParams.w - LeafVariationParams.z);\n"
-        "float3 pigment = flower ? face : leaf_pigment(face, shape.z, leafAge, modulation - 1.0);\n"
+        "float3 pigment = flower ? face : leaf_pigment(front, face, shape.z, leafAge, modulation - 1.0);\n"
         "float3 col = saturate(hue_shift(pigment, hue) * bright * modulation + margin * LeafMarginColor.rgb);\n"
         "if (!flower) {\n"
         "    col = leaf_anthocyanin_diffuse_lift(col);\n"
@@ -997,20 +994,11 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "// UE5 MSM_TwoSidedFoliage already evaluates GGX + Schlick Fresnel from Specular (0.5 == F0 0.04),\n"
         "// so feed ONLY dielectric F0/0.08 + bounded non-Fresnel leaf_sheen modulation (zero Fresnel duplication).\n"
         "float rough = leaf_roughness(LeafOpticsParams.y, shape.z, fields.x, surface.w, subpixel);\n"
-        "float leafSheen = saturate(LeafOpticalExtra.y) * (front ? 1.0 : 0.35) * (1.0 - subpixel);\n"
-        "float cuticleF0 = LeafOpticsParams.z * (front ? 1.0 : 0.48);\n"
-        "float glintRough = front ? rough : lerp(rough, 1.0, 0.54);\n"
-        "OutRoughness = clamp(glintRough - 0.14 * leafSheen, 0.48, 0.94);\n"
-        "OutSpecular = min(saturate(((cuticleF0 + 0.012 * leafSheen) / 0.08) * (1.0 - 0.35 * subpixel)), 0.50);\n"
-        "\n"
-        "// Canonical Beer-Lambert transmittance albedo (`leaf_transmittance_albedo`, unified chlorophyll +\n"
-        "// anthocyanin coral scatter) + warm canopy interior pocket bounce for UE5 MSM_TwoSidedFoliage.\n"
-        "float leafDiffuseTrans = saturate(LeafOpticalExtra.x);\n"
-        "float shell = flower ? 0.0 : (skyVis * (1.0 - saturate(WitheredFlag)));\n"
-        "float transGate = saturate(LeafTransColor.w);\n"
-        "float3 transAlbedo = leaf_transmittance_albedo(LeafTransColor, shape.zw, leafDiffuseTrans, shell);\n"
-        "float3 pocketBounce = canopy_interior_bounce(skyVis, OutAO, LeafFrontColor.rgb, LeafTransColor.rgb) * (0.22 * transGate);\n"
-        "OutSSS = saturate((transAlbedo + pocketBounce) * (1.0 - 0.75 * saturate(WitheredFlag)));\n"
+        "float3 coat = leaf_cuticle(front, LeafOpticsParams.z, rough, saturate(LeafOpticalExtra.y));\n"
+        "float leafSheen = coat.z * (1.0 - subpixel);\n"
+        "OutRoughness = clamp(coat.y - 0.14 * leafSheen, 0.48, 0.94);\n"
+        "OutSpecular = min(saturate(((coat.x + 0.012 * leafSheen) / 0.08) * (1.0 - 0.35 * subpixel)), 0.50);\n"
+        "OutSSS = leaf_optical_transmittance(LeafTransColor, shape.w, UV0.x, flower, WitheredFlag);\n"
         "return saturate(col + 0.0 * GraphVersion);"
     );
 

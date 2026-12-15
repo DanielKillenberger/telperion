@@ -198,7 +198,7 @@ fn eval_base_sample(ux: f32, uy: f32, v: &[f32; 20]) -> BaseLeafSample {
     let margin = 0.5 + 0.5 * distance / (distance.abs() + 0.025);
     let covered = smoothstep(0.48, 0.52, margin);
     let thin = smoothstep(0.96 - 0.35 * v[6], 1.0, edge_d) * (1.0 - roundness);
-    let depth_base = v[2] * (1.0 - 0.24 * thin + 1.35 * relief + 0.23 * warp);
+    let depth_base = v[2] * (1.0 - 0.24 * thin + 2.6 * relief + 0.23 * warp);
     let depth_grain_coeff = v[2] * 0.06 * cells_raw[0];
 
     BaseLeafSample {
@@ -257,7 +257,7 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
         });
 
     // Pack mip 0 and hierarchically average exact float channels for mips 1..N.
-    // Note: for mips 0..4 (1x1..16x16 footprints), averaging the mip-0 base texel
+    // Note: for mips 0..5 (1x1..32x32 footprints), averaging the mip-0 base texel
     // centers matches `leaf_bake.wgsl`'s stratified quadrature identically!
     #[derive(Clone, Copy)]
     struct MipAccum {

@@ -236,10 +236,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     // A leaf is paler underneath, and the eye is shown whichever face it is
     // looking at; the seeded offset is the leaf's own and applies to both. A
     // withered leaf has aged to one colour on either face.
-    var face = select(u.leaf_back.rgb, u.leaf_front.rgb, front);
-    if (in.withered > 0.5) {
-        face = select(mix(face, u.leaf_dead.rgb, u.leaf_dead.w), u.leaf_dead.rgb, u.leaf_dead.w >= 1.0);
-    }
+    var face = leaf_face(u.leaf_front.rgb, u.leaf_back.rgb, u.leaf_dead, front, in.withered);
     let sun = u.sun_direction.xyz;
     // A transmitting sheet receives sunlight on the sunward side, even
     // when the eye sees the other face. Bias into light, never into itself.
@@ -317,7 +314,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let hue = mix(u.leaf_variation.x, u.leaf_variation.y, in.leaf.x);
     let brightness = 1.0 + mix(u.leaf_variation.z, u.leaf_variation.w, in.leaf.y);
     let age = (in.leaf.x-0.5)*(u.leaf_variation.w-u.leaf_variation.z);
-    var pigment = select(leaf_pigment(face,shape.z,age,modulation-1.0),face,flower);
+    var pigment = select(leaf_pigment(front,face,shape.z,age,modulation-1.0),face,flower);
     // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
     // healthy crowns (dormant on flowers, withered/autumn leaves, or zero-variation tests).
     let var_active = smoothstep(0.0, 0.02, abs(u.leaf_variation.y - u.leaf_variation.x) + abs(u.leaf_variation.w - u.leaf_variation.z));
@@ -350,9 +347,8 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         u.crown_shade.w > 0.5 && u.crown_centre.w > 0.5,
     );
     let vol_t = smoothstep(0.04, 0.86, sky_vis);
-    let vol_direct = mix(1.0, mix(0.62, 1.08, vol_t), vol_strength);
     let vol_ambient = mix(1.0, mix(0.64, 1.06, vol_t), vol_strength);
-    let direct = incident * (wrapped(dot(lit,sun), u.canopy.y) * vol_direct);
+    let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);
     let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y);
     let light = leaf_light(sky_mean, u.ground_colour.rgb,
@@ -369,14 +365,15 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         + leaf_indirect * mix(0.55, 1.0, ss.x)
         + bloom_light(in.world,lit);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
-    let shell = select((1.0-in.leaf.z)*(1.0-in.withered),0.0,flower);
-    let through = leaf_scatter(n,eye,sun,incident*(own*(1.0-0.24*subpixel)*vol_direct),behind,
-        u.transmission,shape.zw,u.canopy.z,shell);
+    let transmittance = leaf_optical_transmittance(u.transmission, shape.w, in.coord.x, flower, in.withered);
+    let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,u.canopy.z);
 
-    let rough = leaf_roughness(u.leaf_colour_detail.z,shape.z,fields.x,surface.w,subpixel);
+    let tissue_rough = leaf_roughness(u.leaf_colour_detail.z,shape.z,fields.x,surface.w,subpixel);
+    let coat = leaf_cuticle(front, u.reflectance.y, tissue_rough, u.canopy.w);
+    let rough = coat.y;
     let polish = u.reflectance.w;
-    let mirrors = LeafMirrors(u.leaf_reflection, u.reflectance.y, u.reflectance.z,
-        sqrt(mix(polish*polish,1.0,subpixel)), u.canopy.w);
+    let mirrors = LeafMirrors(u.leaf_reflection, coat.x, u.reflectance.z,
+        sqrt(mix(polish*polish,1.0,subpixel)), coat.z);
     let mirror = reflect(-eye,n);
     // Waxy leaf cuticles reflect the real directional physical Sky IBL cubemap,
     // attenuated cleanly at grazing angles on rough surfaces to prevent blue sky striping.
@@ -391,10 +388,6 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,refl_filter);
-    if (!front && mirrors.cuticle > 0.0 && dot(n,sun) > 0.0) {
-        let matte = cuticle_glint(n,sun,eye,0.45*mirrors.cuticle,mix(rough,1.0,0.54),subpixel);
-        radiance += incident * (matte.y*dot(n,sun));
-    }
     // A flower's stalk is the shoot's young wood (fn-253): its colour under
     // the light the face reads, with nothing passed through or mirrored.
     if (in.stalk > 0.5) {
