@@ -510,29 +510,28 @@ pub fn build_proposal(
                     // Independent of `opp` so walking `oppositeBranching` from 0 stays strictly continuous.
                     let u_whorl_n = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999));
                     let whorl_n_mod = 1.0 + 0.28 * whorl * (2.0 * u_whorl_n - 1.0);
-                    // Per-year main-stem tier rhythm (`year >= 4`, smooth in `whorl` and
-                    // dormant at `opp == 1` via `opp_fade` above 0.25): alternates quiet
-                    // trunk internodes (`0.48x`) with bold scaffold clusters (`1.52x`) without
-                    // ever hard-zeroing buds or starving lower-bole cut survival (`year <= 3`).
-                    let opp_fade = 1.0 - super::trait_curves::smoothstep(0.25, 0.90, opp);
+                    // Per-year main-stem tier rhythm (`year >= 5`, smooth in `whorl` and
+                    // completely independent of `opposite_branching` so walking `opp` never
+                    // alters recruited bud counts or continuation decussate phase): alternates
+                    // quiet trunk internodes (`0.36x`) with bold scaffold clusters (`2.28x`)
+                    // without ever hard-zeroing buds or starving lower-bole cut survival (`year <= 4`).
                     let tier_mod = if s.order == 0 && year >= 5 {
                         let u_tier =
                             unit_f64(key_mix(segs[0].key, u64::from(year), TAG_LAT_KEY, 777));
-                        let tier_w = (1.0 - whorl) * opp_fade;
+                        let tier_w = 1.0 - whorl;
                         // Mean == 1.0 (`0.36 + 1.92 / 3 = 1.0`): creates genuine open-bark
                         // trunk windows alternating with bold primary scaffold bursts past year 4.
                         1.0 + tier_w * ((0.36 + 1.92 * u_tier * u_tier) - 1.0)
                     } else {
                         1.0
                     };
-                    let expected_dec = expected;
                     let expected = expected * whorl_n_mod * tier_mod * (1.0 + 0.22 * whorl);
                     let p_eff = if opp > 0.0 {
                         traits.planarity_at(axis) * (1.0 - opp)
                     } else {
                         traits.planarity_at(axis)
                     };
-                    let base_dec_phase = s.decussate_phase();
+                    let mut dec_phase = s.decussate_phase();
                     for j in 0..expected.ceil() as u32 {
                         let lat_key = key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
                         let bud_raw = super::trait_curves::smoothstep(
@@ -543,11 +542,13 @@ pub fn build_proposal(
                         if bud_raw == 0.0 {
                             continue;
                         }
-                        // Each node's decussate phase depends purely on its parent phase and
-                        // index `j` (independent of `dorm_gate`, `tier_mod`, and `whorl_n_mod`),
-                        // so crossing a bud recruitment or dormancy threshold never rotates
-                        // surviving opposite pairs by 90°.
-                        let node_dec_phase = base_dec_phase.wrapping_add(j as u8) & 0b11;
+                        // Advance decussate phase for every recruited node (`bud_raw > 0`)
+                        // independently of `dorm_gate`: since `expected` is independent of `opp`,
+                        // both inter-year 90° decussate parity and `opp`-walk continuity hold.
+                        let node_dec_phase = dec_phase;
+                        if opp > 0.0 {
+                            dec_phase = dec_phase.wrapping_add(1) & 0b11;
+                        }
                         let inter = if j % 3 == 2 { whorl } else { 0.0 };
                         // Smooth per-bud keyed dormancy attenuation on conifer whorls (`whorl > 0`):
                         // dormant (`1.0`) at `whorl == 0` so broadleaf buds never suffer discrete
@@ -732,23 +733,9 @@ pub fn build_proposal(
                         }
                     }
                     if record && opp > 0.0 {
-                        // Advance continuation decussate phase from the pre-tier, pre-whorl
-                        // expected count (`expected_dec = m_exp * (1 - share)`), decoupled from
-                        // `opp_fade` and `whorl_n_mod` so walking `opposite_branching` or
-                        // `whorl_strength` never flips next year's phase on a vanishing bud.
-                        let dec_recruited = (0..expected_dec.ceil() as u32)
-                            .filter(|&j| {
-                                super::trait_curves::smoothstep(
-                                    0.0,
-                                    0.22,
-                                    expected_dec - f64::from(j) - 0.78 * cand.u_draw,
-                                ) > 0.0
-                            })
-                            .count() as u8;
-                        let next_dec_phase = base_dec_phase.wrapping_add(dec_recruited) & 0b11;
                         meta_segs[cont_meta_idx].flags = (meta_segs[cont_meta_idx].flags
                             & !FLAG_DECUSSATE_MASK)
-                            | decussate_flags(next_dec_phase);
+                            | decussate_flags(dec_phase);
                     }
                 }
             }

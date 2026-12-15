@@ -785,6 +785,118 @@ fn opposite_branching_walk_preserves_continuation_decussate_phase() {
             "seed={seed} year={year}: continuation decussate phase jumped across opp {opp_lo}->{opp_hi}"
         );
     }
+
+    // S13 / whorl-walk inter-year decussate parity & continuity regressions:
+    // (1) Full opposite + whorl (`seed=9 yr=3 whorl=1.0`, `seed=21 yr=1 whorl=0.7`):
+    //     continuation decussate phase must equal the exact number of recruited nodes (mod 4)
+    //     so next year's first pair twists 90° past this year's last recruited pair.
+    // (2) Whorl walk at `opp=1.0` (`seed=93 yr=3 whorl 0.1666665667 -> 0.1666667667`):
+    //     when actual recruited node count does not change, carried phase stays constant.
+    for (seed, year, readiness, whorl, phyllo) in [
+        (9u64, 3u32, 2.6_f64, 1.0_f64, 2.4_f64),
+        (21u64, 1u32, 2.0_f64, 0.7_f64, 2.4_f64),
+    ] {
+        let mut f = Preset::Ordinary.parameters();
+        f.traits.form.branch_readiness = readiness;
+        f.traits.form.apical_control = 0.5;
+        f.traits.form.pa_step_branch = 0.25;
+        f.traits.form.phyllotaxis_rad = phyllo;
+        f.traits.form.sympodial_abort = 0.0;
+        f.traits.form.opposite_branching = 1.0;
+        f.traits.form.whorl_strength = whorl;
+        let sess = GrowthSession::begin(f.traits.to_traits(), mc, seed);
+        let arena = sess.arena();
+        let eff = *sess.traits();
+        let cand = SinkCandidate {
+            kind: SinkKind::Apex,
+            seg_idx: 0,
+            weight: 1.0,
+            c_est: 1.0,
+            ref_share: 1.0,
+            l_cap: eff.shoot_max_m,
+            g_val: 1.0,
+            room: 0,
+            relay: 0.0,
+            u_draw: 0.0,
+            grad_light: [0.0, 0.0, 1.0],
+            pa_new: 0.0,
+            share: 1.0,
+            term_check: 1.0,
+        };
+        let mut plan = Vec::new();
+        plan_proposals(&mut plan, &arena.segs, &[cand.clone()], year, &eff, &mc);
+        let mut prop = Proposal::default();
+        build_proposal(
+            &mut prop,
+            &plan,
+            1.0,
+            &arena.segs,
+            &[cand],
+            eff.leaf_per_sapwood_lo,
+            year,
+            &eff,
+            &mc,
+            true,
+        );
+        let pairs = prop.meta_segs.iter().filter(|m| m.order == 1).count() / 2;
+        let carried = (prop.meta_segs[0].flags & FLAG_DECUSSATE_MASK) >> 3;
+        assert_eq!(
+            carried,
+            (pairs as u8) & 0b11,
+            "seed={seed} year={year} whorl={whorl}: carried phase {carried} != recruited pairs {pairs} mod 4"
+        );
+    }
+
+    let run_whorl_opp1 = |whorl: f64| {
+        let mut f = Preset::Ordinary.parameters();
+        f.traits.form.branch_readiness = 2.0;
+        f.traits.form.apical_control = 0.5;
+        f.traits.form.pa_step_branch = 0.25;
+        f.traits.form.phyllotaxis_rad = std::f64::consts::FRAC_PI_2;
+        f.traits.form.sympodial_abort = 0.0;
+        f.traits.form.opposite_branching = 1.0;
+        f.traits.form.whorl_strength = whorl;
+        let sess = GrowthSession::begin(f.traits.to_traits(), mc, 93);
+        let arena = sess.arena();
+        let eff = *sess.traits();
+        let cand = SinkCandidate {
+            kind: SinkKind::Apex,
+            seg_idx: 0,
+            weight: 1.0,
+            c_est: 1.0,
+            ref_share: 1.0,
+            l_cap: eff.shoot_max_m,
+            g_val: 1.0,
+            room: 0,
+            relay: 0.0,
+            u_draw: 0.0,
+            grad_light: [0.0, 0.0, 1.0],
+            pa_new: 0.0,
+            share: 1.0,
+            term_check: 1.0,
+        };
+        let mut plan = Vec::new();
+        plan_proposals(&mut plan, &arena.segs, &[cand.clone()], 3, &eff, &mc);
+        let mut prop = Proposal::default();
+        build_proposal(
+            &mut prop,
+            &plan,
+            1.0,
+            &arena.segs,
+            &[cand],
+            eff.leaf_per_sapwood_lo,
+            3,
+            &eff,
+            &mc,
+            true,
+        );
+        prop.meta_segs[0].flags & FLAG_DECUSSATE_MASK
+    };
+    assert_eq!(
+        run_whorl_opp1(0.166_666_566_7),
+        run_whorl_opp1(0.166_666_766_7),
+        "seed=93 yr=3: carried phase jumped across whorl walk while recruited node count stayed constant"
+    );
 }
 
 #[test]
