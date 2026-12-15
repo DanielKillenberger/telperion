@@ -97,23 +97,20 @@ pub const EXPRESSED: &[Capability] = &[
         name: "scale-spray",
         meaning: "broad-based keeled conifer scales or awls packed into planar overlapping branchlet sprays",
     },
-];
-
-/// Names an assessment may use that the generator cannot express yet. Each is
-/// a gap with a spec of its own, and none of them is a capability the
-/// generator has: a required name here is missing, not satisfied. The first is
-/// the ash's remaining unmet name and the second the date palm's fruiting
-/// cluster.
-pub const UNEXPRESSED: &[Capability] = &[
     Capability {
         name: "opposite-attachment",
         meaning: "leaves borne as opposite pairs at one station, not scattered one to a node",
     },
-    Capability {
-        name: "infructescence",
-        meaning: "a branched fruiting cluster borne from an axis, distinct from the foliage",
-    },
 ];
+
+/// Names an assessment may use that the generator cannot express yet. Each is
+/// a gap with a spec of its own, and none of them is a capability the
+/// generator has: a required name here is missing, not satisfied. Only the date
+/// palm's fruiting cluster remains unmet.
+pub const UNEXPRESSED: &[Capability] = &[Capability {
+    name: "infructescence",
+    meaning: "a branched fruiting cluster borne from an axis, distinct from the foliage",
+}];
 
 /// The names [`derived`] can read off a value table: the frozen fn-19
 /// protocol's six, the three fn-109 added, the two fn-110 added, the skirt

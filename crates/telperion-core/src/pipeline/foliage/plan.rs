@@ -22,7 +22,7 @@ pub use carried::plan_carried;
 use stations::addressable;
 #[cfg(feature = "geometry")]
 pub(crate) use stations::spacing;
-pub(crate) use stations::{station_at, station_count};
+pub(crate) use stations::{station_at_for, station_count};
 
 /// Capability check only; `runs` still validates every parameter. Limb
 /// clumping and a canopy without a twig layer have no plan, so such a
@@ -120,27 +120,59 @@ impl Run {
     /// original reverse search chooses the last segment starting at or
     /// below a distance; this lower bound keeps that tie convention,
     /// repeated zero-length segments included, without enumerating leaves.
-    pub fn stations_before(&self, distance: f64, twig: TwigPlacement) -> u32 {
-        let (mut lo, mut hi) = (0u32, self.internodes);
-        while lo < hi {
-            let mid = lo + (hi - lo) / 2;
-            if f64::from(mid) * micrometres(twig.internode_length) < distance {
-                lo = mid + 1;
-            } else {
-                hi = mid;
+    pub fn stations_before(&self, distance: f64, twig: TwigPlacement, opposite: f64) -> u32 {
+        if opposite > 0.0 {
+            let run_length = self.along.last().copied().unwrap_or(0.0);
+            let total = self.count as usize;
+            let (mut lo, mut hi) = (0u32, self.count);
+            while lo < hi {
+                let mid = lo + (hi - lo) / 2;
+                if station_at_for(mid as usize, total, run_length, twig, opposite) < distance {
+                    lo = mid + 1;
+                } else {
+                    hi = mid;
+                }
             }
+            lo
+        } else {
+            let (mut lo, mut hi) = (0u32, self.internodes);
+            while lo < hi {
+                let mid = lo + (hi - lo) / 2;
+                if f64::from(mid) * micrometres(twig.internode_length) < distance {
+                    lo = mid + 1;
+                } else {
+                    hi = mid;
+                }
+            }
+            lo * twig.stations_per_internode
         }
-        lo * twig.stations_per_internode
     }
     /// The stations from ordinal `first` up to `last` that keep their
     /// leaves (`keeps`).
-    pub fn kept_between(&self, tree: &Tree, twig: TwigPlacement, (first, last): (u32, u32)) -> u32 {
+    #[allow(dead_code)]
+    pub fn kept_between(
+        &self,
+        tree: &Tree,
+        twig: TwigPlacement,
+        opposite: f64,
+        (first, last): (u32, u32),
+    ) -> u32 {
         if tree.leafing.is_empty() {
             return last - first;
         }
+        let run_length = self.along.last().copied().unwrap_or(0.0);
+        let total = self.count as usize;
         let wood = (&self.nodes[..], &self.along[..]);
         (first..last)
-            .filter(|&k| kept(tree, wood, station_at(k as usize, twig), k).is_some())
+            .filter(|&k| {
+                kept(
+                    tree,
+                    wood,
+                    station_at_for(k as usize, total, run_length, twig, opposite),
+                    k,
+                )
+                .is_some()
+            })
             .count() as u32
     }
     /// The leaves the stations from ordinal `first` up to `last` that keep
@@ -151,25 +183,40 @@ impl Run {
         (twig, p): (TwigPlacement, &CanopyParams),
         (first, last): (u32, u32),
     ) -> u32 {
+        let run_length = self.along.last().copied().unwrap_or(0.0);
+        let total = self.count as usize;
         let key = tree.key(self.nodes[1]);
         let wood = (&self.nodes[..], &self.along[..]);
-        let kept = |k: u32| kept(tree, wood, station_at(k as usize, twig), k).is_some();
+        let kept = |k: u32| {
+            kept(
+                tree,
+                wood,
+                station_at_for(k as usize, total, run_length, twig, p.opposite_leaves),
+                k,
+            )
+            .is_some()
+        };
         (first..last)
             .filter(|&k| kept(k))
             .map(|k| organs::leaflets(&organs::placed(p, key, k)) as u32)
             .sum()
     }
     /// The station range one segment of the run carries.
-    pub fn segment_stations(&self, segment: usize, twig: TwigPlacement) -> (u32, u32) {
+    pub fn segment_stations(
+        &self,
+        segment: usize,
+        twig: TwigPlacement,
+        opposite: f64,
+    ) -> (u32, u32) {
         let first = if segment == 0 {
             0
         } else {
-            self.stations_before(self.along[segment], twig)
+            self.stations_before(self.along[segment], twig, opposite)
         };
         let last = if segment + 2 == self.nodes.len() {
             self.count
         } else {
-            self.stations_before(self.along[segment + 1], twig)
+            self.stations_before(self.along[segment + 1], twig, opposite)
         };
         (first, last)
     }
@@ -337,7 +384,7 @@ pub fn plan(
     let mut total = 0u32;
     for run in &runs {
         for segment in 0..run.nodes.len() - 1 {
-            let (first, last) = run.segment_stations(segment, twig);
+            let (first, last) = run.segment_stations(segment, twig, p.opposite_leaves);
             let leaves = run.leaves_between(tree, (twig, &p), (first, last));
             if leaves == 0 {
                 continue;

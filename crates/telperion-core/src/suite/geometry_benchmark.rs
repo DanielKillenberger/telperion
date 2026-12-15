@@ -375,13 +375,14 @@ fn frozen_parameters_resolve_without_default_substitution() {
             "cauline"
         );
         // palmate-compound-and-fan-fronds added the fan's two rows and the
-        // leaflets' taper. The frozen file predates them; at no spread and
-        // no taper, every frozen tree's, a leaf is the pinnate leaf it was
-        // and the arc is read by nothing.
+        // leaflets' taper; opposite-attachment added oppositeLeaves. The frozen
+        // file predates them; at no spread, no taper, and oppositeLeaves = 0,
+        // every frozen tree stays as it was.
         let dormant = [
             ("leafletFanSpread", 0.0),
             ("leafletFanArc", 180.0),
             ("leafletTaper", 0.0),
+            ("oppositeLeaves", 0.0),
         ];
         for (key, value) in dormant {
             assert_eq!(canopy.remove(key).unwrap().as_f64(), Some(value), "{key}");

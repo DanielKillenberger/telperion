@@ -2,7 +2,7 @@
 use super::{
     canopy::validate,
     clumping, cluster, organs,
-    plan::{bearing_runs, cauline, kept, station_at, station_count, walk},
+    plan::{bearing_runs, cauline, kept, station_at_for, station_count, walk},
     rest::Wedge,
     rosette,
     station::{self, place_run, reserve_all, Run},
@@ -139,9 +139,13 @@ fn leaves_on(
         let key = tree.key(nodes[1]);
         for k in 0..count as u32 {
             let kept = match twig {
-                Some(t) if !tree.leafing.is_empty() => {
-                    kept(tree, (nodes, &along), station_at(k as usize, t), k).is_some()
-                }
+                Some(t) if !tree.leafing.is_empty() => kept(
+                    tree,
+                    (nodes, &along),
+                    station_at_for(k as usize, count, length, t, p.opposite_leaves),
+                    k,
+                )
+                .is_some(),
                 _ => true,
             };
             if kept {

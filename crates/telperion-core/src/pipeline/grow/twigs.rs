@@ -22,7 +22,19 @@ use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree
 use crate::{Error, Result};
 
 const TAG_TWIG: u64 = 0x5457_4947;
+const TAG_TWIG_TWIN: u64 = 0x5457_494E;
 const TAG_SUB: u64 = 0x5355_4254;
+
+#[inline]
+fn unit_share(x: f64) -> f64 {
+    if x < 0.0 {
+        0.0
+    } else if x > 1.0 {
+        1.0
+    } else {
+        x
+    }
+}
 
 #[derive(Clone, Copy)]
 pub struct SegSpan {
@@ -214,8 +226,9 @@ struct Joint {
     /// The share of the shoot's length laid at it.
     along: f64,
     /// The forks that leave it, and the way the first leaves, across
-    /// the shoot: a second leaves opposite.
+    /// the shoot: a second leaves opposite, scaled by `pair_amp`.
     forks: u8,
+    pair_amp: f64,
     out: V3,
     /// At the tip of a shoot of one internode, the heading its end turns
     /// to; else nothing.
@@ -359,6 +372,7 @@ pub(super) fn bend_nodes(at: &[V3], j: usize, bud: V3, (most, crook): (f64, f64)
         bears: 1.0,
         along: i as f64 / last as f64,
         forks: 0,
+        pair_amp: 1.0,
         out: [0.0; 3],
         bud: if i == last { bud } else { [0.0; 3] },
         key: 0,
@@ -519,8 +533,10 @@ struct Bearing<'a> {
     gnarl: f64,
     /// How much tighter than a whip its wood turns as it grows.
     supple: f64,
-    /// The chance a joint that forks does so to both sides.
+    /// The chance a joint that forks does so to both sides, and the base
+    /// value before `opposite_branching` boosts it.
     pair: f64,
+    base_pair: f64,
     /// A shoot's least radius for a metre of its length, in metres.
     stout: f64,
     r_floor: f64,
@@ -608,9 +624,19 @@ fn fork_chance(b: &Bearing, sh: &Shoot, ds: f64, sf: f64) -> f64 {
 fn fork_way(b: &Bearing, sh: &Shoot, st: usize, d: V3) -> V3 {
     let side_ax = unit_or(cross(d, [0.0, 0.0, 1.0]), any_perp(d));
     let up_ax = unit_or(cross(side_ax, d), any_perp(d));
-    let phi = sh.motion.phi0 + (st as f64) * b.traits.phyllotaxis_rad;
+    let opp = unit_share(b.traits.opposite_branching);
+    let step_rad = if opp > 0.0 {
+        b.traits.phyllotaxis_rad + opp * (std::f64::consts::FRAC_PI_2 - b.traits.phyllotaxis_rad)
+    } else {
+        b.traits.phyllotaxis_rad
+    };
+    let phi = sh.motion.phi0 + (st as f64) * step_rad;
     let alt = if (st & 1) == 0 { 1.0 } else { -1.0 };
-    let flat = sh.motion.planarity;
+    let flat = if opp > 0.0 {
+        sh.motion.planarity * (1.0 - opp)
+    } else {
+        sh.motion.planarity
+    };
     let (across, up) = (
         phi.cos_fixed() * (1.0 - flat) + alt * flat,
         phi.sin_fixed() * (1.0 - flat),
@@ -650,6 +676,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         bears: 0.0,
         along: 0.0,
         forks: 0,
+        pair_amp: 1.0,
         out: [0.0; 3],
         bud: [0.0; 3],
         key: 0,
@@ -734,15 +761,31 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         // leans the leader the other way.
         let key = key_mix(sh.key, TAG_SUB, st as u64, 0);
         let tip = len - along <= 1e-9;
-        let (mut forks, mut out) = (0u8, [0.0; 3]);
+        let (mut forks, mut pair_amp, mut out) = (0u8, 1.0_f64, [0.0; 3]);
         recoil = 0.0;
         if !tip && unit_f64(key) < fork_chance(b, sh, ds, sf) {
             out = fork_way(b, sh, st, d);
-            if unit_f64(key_mix(key, 9, 10, 11)) <= b.pair {
+            let u_pair = unit_f64(key_mix(key, 9, 10, 11));
+            if u_pair <= b.pair {
                 forks = 2;
-                fork_taper *= 0.87;
-                if unit_f64(key_mix(key, 12, 13, 14)) < ends {
-                    len = along;
+                if u_pair > b.base_pair && b.traits.opposite_branching > 0.0 {
+                    pair_amp = unit_share((b.pair - u_pair) / (1.0 - u_pair));
+                    fork_taper *= 0.92 + pair_amp * (0.87 - 0.92);
+                    let side_ax = unit_or(cross(d, [0.0, 0.0, 1.0]), any_perp(d));
+                    let single_recoil = if dot(out, side_ax) < 0.0 { 1.0 } else { -1.0 };
+                    recoil = single_recoil * (1.0 - pair_amp);
+                    let single_len = along + (len - along) * (1.0 - 0.3 * ends);
+                    let paired_len = if unit_f64(key_mix(key, 12, 13, 14)) < ends {
+                        along
+                    } else {
+                        len
+                    };
+                    len = single_len + pair_amp * (paired_len - single_len);
+                } else {
+                    fork_taper *= 0.87;
+                    if unit_f64(key_mix(key, 12, 13, 14)) < ends {
+                        len = along;
+                    }
                 }
             } else {
                 forks = 1;
@@ -761,6 +804,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
                 .unwrap_or(1.0 + b.leafy * (bears_by(traits, ds) - 1.0)),
             along: sf,
             forks,
+            pair_amp,
             out,
             bud: [0.0; 3],
             key,
@@ -897,12 +941,26 @@ fn grow_shoot(
     for seat in &mine.seats {
         let joint = &mine.chain[seat.joint];
         for si in 0..usize::from(joint.forks) {
+            let amp = if si == 1 { joint.pair_amp } else { 1.0 };
+            if amp <= 0.0 {
+                continue;
+            }
             let out = if si == 0 {
                 joint.out
             } else {
                 scale(joint.out, -1.0)
             };
-            let fork = fork_of(b, sh, joint, seat, si, out);
+            let mut fork = fork_of(b, sh, joint, seat, si, out);
+            if amp < 1.0 {
+                fork.len *= amp;
+                fork.motion.length = fork.len;
+                fork.radius = (fork.radius * (0.35 + 0.65 * amp)).max(b.r_floor);
+                fork.least = if fork.len >= 1.75 * node_spacing(b.traits) {
+                    2
+                } else {
+                    1
+                };
+            }
             // A short primary's forks bear most of its sprays.
             if b.long && b.floor > fork.radius {
                 continue;
@@ -966,7 +1024,14 @@ pub fn append_carried_twigs(
     // stand alone. Under kept needles a joint forks to both sides as
     // often as it forks.
     let decussate = (traits.phyllotaxis_rad - std::f64::consts::FRAC_PI_2) / 0.25;
-    let pair = traits.twig_fork_prob * (1.0 - leafy * (1.0 - 1.0 / (1.0 + decussate * decussate)));
+    let base_pair =
+        traits.twig_fork_prob * (1.0 - leafy * (1.0 - 1.0 / (1.0 + decussate * decussate)));
+    let opp = unit_share(traits.opposite_branching);
+    let pair = if opp > 0.0 {
+        base_pair + opp * (1.0 - base_pair)
+    } else {
+        base_pair
+    };
 
     for b_info in &bearers {
         let i = b_info.seg_idx;
@@ -1069,6 +1134,7 @@ pub fn append_carried_twigs(
             gnarl,
             supple: 1.0 + 2.0 * gnarl,
             pair,
+            base_pair,
             stout: leafy * 0.5 / slenderness(non_weeping),
             r_floor,
             floor,
@@ -1081,10 +1147,27 @@ pub fn append_carried_twigs(
         for tw in 0..n_twigs {
             let k = key_mix(s.key, TAG_TWIG, tw as u64, 0);
             let u_al = ((tw as f64) + 0.25 + 0.5 * unit_f64(k)) / (n_twigs as f64);
-            let frac = if b_info.is_end {
+            let frac_alt = if b_info.is_end {
                 0.42 + 0.58 * u_al
             } else {
                 0.32 + 0.68 * u_al
+            };
+            let has_mate = (tw ^ 1) < n_twigs;
+            let frac = if opp > 0.0 && has_mate {
+                let even = tw & !1;
+                let k_e = key_mix(s.key, TAG_TWIG, even as u64, 0);
+                let k_o = key_mix(s.key, TAG_TWIG, (even + 1) as u64, 0);
+                let u_e = ((even as f64) + 0.25 + 0.5 * unit_f64(k_e)) / (n_twigs as f64);
+                let u_o = (((even + 1) as f64) + 0.25 + 0.5 * unit_f64(k_o)) / (n_twigs as f64);
+                let u_pair = 0.5 * (u_e + u_o);
+                let frac_opp = if b_info.is_end {
+                    0.42 + 0.58 * u_pair
+                } else {
+                    0.32 + 0.68 * u_pair
+                };
+                frac_alt + opp * (frac_opp - frac_alt)
+            } else {
+                frac_alt
             };
             let (mut p, h) = span.sample(frac, h_base);
             if coarse {
@@ -1109,7 +1192,21 @@ pub fn append_carried_twigs(
             let phi_jitter = (unit_f64(key_mix(k, 17, 19, 23)) - 0.5)
                 * (0.28 + 0.34 * (1.0 - p_eff))
                 * (1.0 - 0.50 * evergreen);
-            let phi = phi_base + phi_jitter;
+            let phi_alt = phi_base + phi_jitter;
+            let phi = if opp > 0.0 {
+                let pair_idx = tw / 2;
+                let pair_mem = tw & 1;
+                let phi_opp = phi0
+                    + (pair_idx as f64) * std::f64::consts::FRAC_PI_2
+                    + (pair_mem as f64) * std::f64::consts::PI;
+                let mut d_phi = (phi_opp - phi_alt).rem_euclid(std::f64::consts::TAU);
+                if d_phi > std::f64::consts::PI {
+                    d_phi -= std::f64::consts::TAU;
+                }
+                phi_alt + opp * d_phi
+            } else {
+                phi_alt
+            };
             let radial = add(scale(sd_orth, phi.cos_fixed()), scale(bn, phi.sin_fixed()));
             let rot_ax = unit_or(cross(h, radial), bn);
             let tilt = ins_tw * (0.70 + 0.42 * unit_f64(key_mix(k, 1, 2, 3)));
@@ -1136,64 +1233,114 @@ pub fn append_carried_twigs(
                 * rad_scale
                 * (0.55 + 0.65 * unit_f64(key_mix(k, 4, 5, 6)))
                 * (0.55 + 0.45 * wood_factor);
-            // A shoot of length has wood to carry it, within its bearer's.
-            let radius = if coarse {
-                r0
-            } else {
-                r0.max((len * bearing.stout).min(0.7 * b_info.r_par))
-            };
-            // Wood thick enough hides a shoot's base: its collar stands
-            // where it comes out. Kept needles hide a base themselves.
-            let leaves = norm(cross(h, d)).max(0.5);
-            let collar = if !coarse && leafy * b_info.r_par > 2.0 * radius {
-                b_info.r_par / leaves
-            } else {
-                0.0
-            };
-            let sweep_mag = 1.1 + 0.9 * wander_s + 0.5 * traits.sympodial_abort;
-            // A longer shoot's basal internode bears less as the shoot
-            // weeps, whose whips hang bare near the limb.
-            let basal = 1.0 / (1.0 + traits.twig_droop_at(s.pa) * droop_base / 1.10);
-            let shoot = Shoot {
-                key: k,
-                order: 1,
-                origin: p,
-                dir: d,
-                len,
-                radius,
-                bearer_radius: b_info.r_par,
-                collar,
-                pa: s.pa,
-                motion: ShootMotion {
-                    phi0: unit_f64(key_mix(k, 29, 31, 37)) * std::f64::consts::TAU,
-                    sweep_lat: arch(unit_f64(key_mix(k, 41, 43, 47))) * sweep_mag,
-                    sweep_up: arch(unit_f64(key_mix(k, 53, 59, 61))) * (0.8 * sweep_mag),
-                    wave_phase: unit_f64(key_mix(k, 67, 71, 73)) * std::f64::consts::TAU,
-                    planarity: shoot_planarity,
-                    evergreen,
-                    droop_mult: droop_base,
-                    light_level: b_info.l_seg,
-                    length: len,
-                    crook_length: crook_length(unit_f64(key_mix(k, 79, 83, 89))),
-                    hook: [0.0; 3],
-                },
-                first_bears: basal.max(evergreen),
-                bare_from: 3,
-                least: 2,
-                sooner: 0.0,
-                // A collapsed primary loses all its fork bearings. Beyond
-                // the first step, carry one expected flank on the
-                // surviving wood.
-                coarse: coarse.then(|| {
-                    1.0 + traits.twig_fork_prob * (len - COARSE_COLLAPSE_REACH).max(0.0) / len
-                }),
-                bloom: if b_info.is_end && floor <= r0 {
-                    flowering_share
+            let make_primary = |shoot_key: u64, dir_s: V3, len: f64, amp: f64, least_s: usize| {
+                // A shoot of length has wood to carry it, within its bearer's.
+                let radius = if coarse {
+                    r0
+                } else {
+                    let full = r0.max((len * bearing.stout).min(0.7 * b_info.r_par));
+                    if amp < 1.0 {
+                        (full * (0.35 + 0.65 * amp)).max(r_floor)
+                    } else {
+                        full
+                    }
+                };
+                // Wood thick enough hides a shoot's base: its collar stands
+                // where it comes out. Kept needles hide a base themselves.
+                let leaves = norm(cross(h, dir_s)).max(0.5);
+                let collar = if !coarse && leafy * b_info.r_par > 2.0 * radius {
+                    b_info.r_par / leaves
                 } else {
                     0.0
-                },
+                };
+                let sweep_mag = 1.1 + 0.9 * wander_s + 0.5 * traits.sympodial_abort;
+                // A longer shoot's basal internode bears less as the shoot
+                // weeps, whose whips hang bare near the limb.
+                let basal = 1.0 / (1.0 + traits.twig_droop_at(s.pa) * droop_base / 1.10);
+                Shoot {
+                    key: shoot_key,
+                    order: 1,
+                    origin: p,
+                    dir: dir_s,
+                    len,
+                    radius,
+                    bearer_radius: b_info.r_par,
+                    collar,
+                    pa: s.pa,
+                    motion: ShootMotion {
+                        phi0: unit_f64(key_mix(shoot_key, 29, 31, 37)) * std::f64::consts::TAU,
+                        sweep_lat: arch(unit_f64(key_mix(shoot_key, 41, 43, 47))) * sweep_mag,
+                        sweep_up: arch(unit_f64(key_mix(shoot_key, 53, 59, 61)))
+                            * (0.8 * sweep_mag),
+                        wave_phase: unit_f64(key_mix(shoot_key, 67, 71, 73))
+                            * std::f64::consts::TAU,
+                        planarity: shoot_planarity,
+                        evergreen,
+                        droop_mult: droop_base,
+                        light_level: b_info.l_seg,
+                        length: len,
+                        crook_length: crook_length(unit_f64(key_mix(shoot_key, 79, 83, 89))),
+                        hook: [0.0; 3],
+                    },
+                    first_bears: basal.max(evergreen),
+                    bare_from: 3,
+                    least: least_s,
+                    sooner: 0.0,
+                    // A collapsed primary loses all its fork bearings. Beyond
+                    // the first step, carry one expected flank on the
+                    // surviving wood.
+                    coarse: coarse.then(|| {
+                        1.0 + traits.twig_fork_prob * (len - COARSE_COLLAPSE_REACH).max(0.0) / len
+                    }),
+                    bloom: if b_info.is_end && floor <= r0 {
+                        flowering_share * amp
+                    } else {
+                        0.0
+                    },
+                }
             };
+            let shoot = make_primary(k, d, len, 1.0, 2);
             grow_shoot(&bearing, &shoot, par_node, tree, &mut leaf_spans, &mut laid)?;
+
+            // Only an unpaired odd trailing primary twig needs an emerging twin;
+            // even pairs already converge onto shared opposite-decussate nodes
+            // without doubling primary twig wood for the same carried leaf area.
+            if opp > 0.0 && !has_mate {
+                let k_twin = key_mix(s.key, TAG_TWIG_TWIN, tw as u64, 0);
+                let u_onset = 0.5 * unit_f64(key_mix(k_twin, 101, 103, 107));
+                let twin_amp = unit_share((opp - u_onset) / (1.0 - u_onset));
+                if twin_amp > 0.0 {
+                    let phi_twin = phi + std::f64::consts::PI;
+                    let radial_t = add(
+                        scale(sd_orth, phi_twin.cos_fixed()),
+                        scale(bn, phi_twin.sin_fixed()),
+                    );
+                    let rot_ax_t = unit_or(cross(h, radial_t), bn);
+                    let tilt_t = ins_tw * (0.70 + 0.42 * unit_f64(key_mix(k_twin, 1, 2, 3)));
+                    let d_t = unit_or(rodrigues(h, rot_ax_t, tilt_t), radial_t);
+                    let len_t = traits.twig_reach_m
+                        * rad_scale
+                        * (0.55 + 0.65 * unit_f64(key_mix(k_twin, 4, 5, 6)))
+                        * (0.55 + 0.45 * wood_factor)
+                        * twin_amp;
+                    if len_t > 1e-4 {
+                        let least_t = if len_t >= 1.75 * node_spacing(traits) {
+                            2
+                        } else {
+                            1
+                        };
+                        let twin_shoot = make_primary(k_twin, d_t, len_t, twin_amp, least_t);
+                        grow_shoot(
+                            &bearing,
+                            &twin_shoot,
+                            par_node,
+                            tree,
+                            &mut leaf_spans,
+                            &mut laid,
+                        )?;
+                    }
+                }
+            }
         }
 
         carried_bearers.push(CarriedBearer {
@@ -1219,4 +1366,110 @@ pub fn append_carried_twigs(
         season_leaf_keep: 1.0,
         season_leaf_scale: 1.0,
     }))
+}
+
+#[cfg(test)]
+mod opposite_fork_threshold_tests {
+    use super::*;
+    use crate::presets::Preset;
+
+    #[test]
+    fn high_u_pair_fork_threshold_is_continuous_without_leader_jump() {
+        // Find a deterministic shoot key whose joint 1 qualifies to fork,
+        // has `1.0 - u_pair < 1e-6`, and draws below `ends = 0.85`.
+        let (shoot_key, u_pair) = (1u64..5_000_000)
+            .find_map(|sk| {
+                let fk = key_mix(sk, TAG_SUB, 1, 0);
+                if unit_f64(fk) >= 0.25 {
+                    return None;
+                }
+                let up = unit_f64(key_mix(fk, 9, 10, 11));
+                if up <= 1.0 - 1e-6 {
+                    return None;
+                }
+                if unit_f64(key_mix(fk, 12, 13, 14)) >= 0.85 {
+                    return None;
+                }
+                Some((sk, up))
+            })
+            .expect("must find high-u_pair qualifying fork key");
+        assert!(u_pair > 1.0 - 1e-6 && u_pair < 1.0, "u_pair={u_pair}");
+
+        let mut f = Preset::Ordinary.parameters();
+        f.traits.form.sympodial_abort = 0.85;
+        f.traits.form.twig_fork_prob = 1.0;
+        let mut traits = f.traits.to_traits();
+        traits.opposite_branching = 0.5;
+        let sh = Shoot {
+            key: shoot_key,
+            order: 1,
+            origin: [0.0, 0.0, 2.0],
+            dir: [1.0, 0.0, 0.0],
+            len: 0.5,
+            radius: 0.004,
+            bearer_radius: 0.01,
+            collar: 0.0,
+            pa: 0.5,
+            motion: ShootMotion {
+                phi0: 0.0,
+                sweep_lat: 0.0,
+                sweep_up: 0.0,
+                wave_phase: 0.0,
+                planarity: 0.0,
+                evergreen: 0.0,
+                droop_mult: 1.0,
+                light_level: 1.0,
+                length: 0.5,
+                crook_length: 0.1,
+                hook: [0.0; 3],
+            },
+            first_bears: 1.0,
+            bare_from: 3,
+            least: 2,
+            sooner: 0.0,
+            coarse: None,
+            bloom: 0.0,
+        };
+        let eval = |pair: f64| -> (f64, u8, f64) {
+            let b = Bearing {
+                traits: &traits,
+                light: [0.0, 0.0, 1.0],
+                level: 1.0,
+                side: [0.0, 1.0, 0.0],
+                evergreen: 0.0,
+                leafy: 1.0,
+                gnarl: 0.0,
+                supple: 1.0,
+                pair,
+                base_pair: 0.0,
+                stout: 0.008,
+                r_floor: 0.0005,
+                floor: 0.0,
+                long: false,
+                fork_pa: 0.6,
+                fork_droop: 1.0,
+            };
+            let mut chain = Vec::new();
+            lay_shoot(&b, &sh, &mut chain);
+            let total_len: f64 = chain.windows(2).map(|w| norm(sub(w[1].at, w[0].at))).sum();
+            (total_len, chain[1].forks, chain[1].pair_amp)
+        };
+
+        let eps = 0.05 * (1.0 - u_pair);
+        let (len_below, forks_below, _) = eval(u_pair - eps);
+        let (len_above, forks_above, amp_above) = eval(u_pair + eps);
+        let (len_full, forks_full, amp_full) = eval(1.0);
+        assert_eq!(forks_below, 1);
+        assert_eq!(forks_above, 2);
+        assert_eq!(forks_full, 2);
+        assert!(
+            amp_above > 0.0 && amp_above < 0.1,
+            "pair_amp must emerge continuously just above u_pair, got {amp_above}"
+        );
+        assert!((amp_full - 1.0).abs() < 1e-12);
+        assert!(
+            (len_above - len_below).abs() < 0.05 * len_below,
+            "leader truncated abruptly across u_pair={u_pair}: below={len_below:.4}, above={len_above:.4}, full={len_full:.4}"
+        );
+    }
 }
