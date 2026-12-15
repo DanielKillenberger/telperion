@@ -182,6 +182,8 @@ it("opens and round-trips trees published before the limb, relaxation, light and
     "crownClearStrength",
   ]) Reflect.deleteProperty(old.traits.form, path);
   for (const path of ["leafletFanSpread", "leafletFanArc", "leafletTaper"]) Reflect.deleteProperty(old.canopy, path);
+  Reflect.deleteProperty(old.element, "scaleAppress");
+  Reflect.deleteProperty(old.canopy, "sprayFlatten");
   vi.stubGlobal("fetch", async () => Response.json({ ...data, family_json: old }));
   const check = vi.fn(async value => { validateFamily(value); return { blob: new Blob(), buildMs: 0 }; });
   const { params } = await libraryTree("?tree=legacy", new AbortController().signal, check);

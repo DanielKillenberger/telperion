@@ -991,6 +991,49 @@ fn every_leaflet_stands_on_a_stalk_from_its_station_into_its_blade() {
     }
 }
 
+/// The compound leaf and the scale spray (scale-conifer-sprays) are rows of
+/// one table: a hand of appressed, flattened leaflets builds through the
+/// one pipeline, a sound element, with every leaflet still on its stalk.
+#[test]
+fn a_compound_leaf_builds_under_scale_appression_and_a_flattened_spray() {
+    let _turn = crate::one_tree::turn();
+    let mut f = Preset::EuropeanBeech.parameters();
+    (f.skeleton.seed, f.age) = (3, 6.0);
+    let c = &mut f.canopy;
+    (c.leaflet_count, c.rachis_length) = (7.0, 0.1);
+    (c.leaflet_fan_spread, c.leaflet_fan_arc) = (1.0, 180.0);
+    let request = Request {
+        leaves: true,
+        ..Request::default()
+    };
+    let plain = pipeline::build(&f, request)
+        .unwrap()
+        .outputs
+        .element
+        .unwrap();
+    for (appress, flatten) in [(0.5, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+        (f.element.scale_appress, f.canopy.spray_flatten) = (appress, flatten);
+        let base = executor::element(f.element).unwrap();
+        let a = base.anatomy.as_ref().unwrap();
+        let (blade, whole) = (a.vertices.end, base.positions.len());
+        let hand = foliage::compound(base, &f.element, &f.canopy, 7).unwrap();
+        hand.validate().unwrap();
+        assert_eq!(
+            hand.positions.len(),
+            whole + 6 * blade + 8 * (whole - blade)
+        );
+        let drawn = pipeline::build(&f, request)
+            .unwrap()
+            .outputs
+            .element
+            .unwrap();
+        drawn.validate().unwrap();
+        // The grouping is read at no appression, so the spray keeps its copies.
+        let copies = |e: &foliage::Element| e.positions.len() / hand.positions.len();
+        assert_eq!(copies(&drawn), copies(&plain), "at {appress}, {flatten}");
+    }
+}
+
 /// A compound leaf of small leaflets is drawn as the dense spray a needle
 /// is: every copy of it keeps its first leaflet on the rachis's end, none
 /// drawn back to the twig, and its petiole and rachis at every level.

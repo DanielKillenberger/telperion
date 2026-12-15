@@ -2,7 +2,7 @@
 
 ## Summary
 
-`/canopy/leafletFanSpread` (wire 466) and `/canopy/leafletFanArc` (wire 467) draw the pinnate, the costapalmate and the palmate leaf by one law in `leaflet.rs`, and `/canopy/leafletTaper` (wire 468) grades a leaf's leaflets smaller toward its base. A rosette's frond gathers its segments to the hastula and its wood axis ends there; a grown broadleaf's leaf element becomes a compound leaf on its own petiole and a drawn rachis (`foliage/compound.rs`), kept at every level of detail and in both sprays, with a short stalk under each leaflet so none floats off it. The 12 shipped presets draw what they drew: `suite::catalogue::pins` passes with no pin or `.values` file edited.
+`/canopy/leafletFanSpread` (wire 468) and `/canopy/leafletFanArc` (wire 469) draw the pinnate, the costapalmate and the palmate leaf by one law in `leaflet.rs`, and `/canopy/leafletTaper` (wire 470) grades a leaf's leaflets smaller toward its base. A rosette's frond gathers its segments to the hastula and its wood axis ends there; a grown broadleaf's leaf element becomes a compound leaf on its own petiole and a drawn rachis (`foliage/compound.rs`), kept at every level of detail and in both sprays, with a short stalk under each leaflet so none floats off it. The 12 shipped presets draw what they drew: `suite::catalogue::pins` passes with no pin or `.values` file edited.
 
 One requirement was read differently from the brief, on purpose: the hastula is the rachis's **last** station, so the wood's total length does not change with the spread. The leaflet-bearing span shortens toward it and no wood passes the fan. The spec's Decision Context gives the reason.
 

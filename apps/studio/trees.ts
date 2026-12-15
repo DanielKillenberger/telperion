@@ -103,7 +103,7 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     // defaults before validation and editing. Explicit invalid values still fail.
     const { form } = family.traits;
     const { light } = family.supernatural;
-    const { canopy } = family;
+    const { element, canopy } = family;
     if (form.limbLift === undefined) form.limbLift = 0;
     if (form.apicalRelax === undefined) form.apicalRelax = 0;
     if (form.apicalRelaxHeightM === undefined) form.apicalRelaxHeightM = 0;
@@ -114,6 +114,8 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     if (canopy.leafletTaper === undefined) canopy.leafletTaper = 0;
     if (light.lustre === undefined) light.lustre = 0;
     if (light.throat === undefined) light.throat = 0;
+    if (element.scaleAppress === undefined) element.scaleAppress = 0;
+    if (canopy.sprayFlatten === undefined) canopy.sprayFlatten = 0;
     await check(family, false, signal);
     if (seed !== family.skeleton.seed || age !== family.age) throw Error("Mismatched seed or age");
     if (entry.status === "stale") throw Error(entry.refusal || "This entry was marked stale.");

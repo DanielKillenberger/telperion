@@ -93,6 +93,10 @@ pub const EXPRESSED: &[Capability] = &[
         name: "leaf-base-lattice",
         meaning: "retained leaf bases packed edge to edge on the crown's spiral, a diamond lattice of flat-faced boots",
     },
+    Capability {
+        name: "scale-spray",
+        meaning: "broad-based keeled conifer scales or awls packed into planar overlapping branchlet sprays",
+    },
 ];
 
 /// Names an assessment may use that the generator cannot express yet. Each is

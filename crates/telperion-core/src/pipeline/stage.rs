@@ -36,13 +36,46 @@ pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Resu
         foliage::canopy_rows(input.canopy, None)?;
         // A mixed crown shares one blade with its rosettes. It still
         // needs the petiole at every resolution, but no grouping.
-        let Some(count) = foliage::hand(&input.canopy, carried.traits.rosette_leaf_cap) else {
-            return build_composite_spray(raw, 0., &carried.traits);
+        let count = foliage::hand(&input.canopy, carried.traits.rosette_leaf_cap);
+        let target_area = if count.is_some() {
+            SHOOTLET_TARGET_AREA
+        } else {
+            0.
         };
         // A shoot's own leaf is compound where the canopy groups leaflets:
         // the blade drawn once a leaflet, by the law a frond's are.
-        let leaf = foliage::compound(raw, &input.element, &input.canopy, count)?;
-        return build_composite_spray(leaf, SHOOTLET_TARGET_AREA, &carried.traits);
+        let grouped = |leaf: Element, rows: &foliage::ElementParams| match count {
+            Some(count) => foliage::compound(leaf, rows, &input.canopy, count),
+            None => Ok(leaf),
+        };
+        // Cards declare `scaleAppress` dormant; keep it zero through composite
+        // assembly too. For non-cards with nonzero `scaleAppress`, derive the
+        // grouping ratio from the zero-appression element so fixed-seed walks
+        // keep stable shootlet grouping and needle identities across 0 -> 1.
+        let scale_appress = if input.element.card {
+            0.0
+        } else {
+            input.element.scale_appress
+        };
+        let grouping_area = if scale_appress > 0.0 {
+            let rows = foliage::ElementParams {
+                scale_appress: 0.0,
+                ..input.element
+            };
+            let free = foliage::build_element(rows).ok();
+            let free = free.map(|e| grouped(e, &rows)).transpose()?;
+            free.map(|e| super::grow::spray::element_optical_area(&e))
+        } else {
+            None
+        };
+        return build_composite_spray(
+            grouped(raw, &input.element)?,
+            target_area,
+            &carried.traits,
+            scale_appress,
+            input.canopy.spray_flatten,
+            grouping_area,
+        );
     }
     #[cfg(not(feature = "geometry"))]
     let _ = (tree, input);

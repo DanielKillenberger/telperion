@@ -96,7 +96,25 @@ pub(super) fn place_run(
             k as f64 * p.divergence * PI / 180.
         };
         let (sin, cos) = turn.sin_cos_fixed();
-        let radial = normal * cos + binormal * sin;
+        let mut radial = normal * cos + binormal * sin;
+        if p.spray_flatten > 0.0 {
+            let (shoot_lat, _) = shoot_plane(tangent, normal);
+            let r_lat = radial.dot(shoot_lat);
+            let side = if r_lat.abs() > 1e-6 {
+                r_lat.signum()
+            } else if k % 2 == 0 {
+                1.0
+            } else {
+                -1.0
+            };
+            let flat_radial = shoot_lat * side;
+            let mixed = radial * (1.0 - p.spray_flatten) + flat_radial * p.spray_flatten;
+            radial = if mixed.length_squared() > 1e-12 {
+                mixed.normalized()
+            } else {
+                flat_radial
+            };
+        }
         // The station sits on the shoot axis at contact 0 and on the wood's
         // own surface at 1; between them it walks out along the same radial.
         let mut point = centre + radial * wood;
@@ -249,9 +267,25 @@ pub(super) fn reserve_all(
     Ok(())
 }
 
+/// Lateral shoot plane `(lateral, plane_normal)` for a shoot running along
+/// `tangent`: horizontal lateral on angled/horizontal shoots (plagiotropic
+/// flat fans), smoothly using `normal` on vertical ascending shoots.
+pub(super) fn shoot_plane(tangent: Vec3, normal: Vec3) -> (Vec3, Vec3) {
+    let raw = Vec3::Y.cross(tangent);
+    let lateral = if raw.length_squared() > 1e-12 {
+        raw.normalized()
+    } else {
+        normal
+    };
+    let up = tangent.cross(lateral).normalized();
+    (lateral, up)
+}
+
 /// The leaf's own axis: the radial off the wood, leaned along the shoot by
 /// forward lean and by lean rise where the radial faces up, then carried
-/// outward from the trunk and upward by the canopy's own terms.
+/// outward from the trunk and upward by the canopy's own terms. As
+/// `spray_flatten` rises from 0 to 1, the axis collapses smoothly into the
+/// lateral shoot plane at a forward-imbricated angle.
 pub(super) fn axis(point: Vec3, radial: Vec3, tangent: Vec3, p: CanopyParams) -> Vec3 {
     let outward = Vec3::new(point.x, 0., point.z);
     let mut axis = radial + tangent * (p.forward_lean + p.lean_rise * radial.y.max(0.));
@@ -262,7 +296,23 @@ pub(super) fn axis(point: Vec3, radial: Vec3, tangent: Vec3, p: CanopyParams) ->
     if axis.length_squared() <= 1e-12 {
         axis = radial;
     }
-    axis.normalized()
+    let base = axis.normalized();
+    if p.spray_flatten == 0.0 {
+        return base;
+    }
+    let (shoot_lat, _) = shoot_plane(tangent, radial);
+    let side = if radial.dot(shoot_lat) >= 0.0 {
+        1.0
+    } else {
+        -1.0
+    };
+    let imbricate = (tangent * 0.85 + shoot_lat * (side * 0.52)).normalized();
+    let mixed = base * (1.0 - p.spray_flatten) + imbricate * p.spray_flatten;
+    if mixed.length_squared() > 1e-12 {
+        mixed.normalized()
+    } else {
+        imbricate
+    }
 }
 
 /// The matrix of the leaf at `point` along `axis`, its face turned toward

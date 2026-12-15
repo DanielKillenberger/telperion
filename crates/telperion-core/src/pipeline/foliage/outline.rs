@@ -25,9 +25,30 @@ const LOBE_BROADNESS: i32 = 6;
 /// Widen the cupped strip continuously to carry the analytically cut
 /// outline. Keep the original point fans and all rolled needle sections.
 pub(super) fn carrier(p: &ElementParams) -> f64 {
-    let teeth = p.serration_depth * p.serration_count.min(1.);
-    let lobes = if p.lobe_count > 0 { p.lobe_depth } else { 0. };
-    (10. * teeth.max(lobes).max(p.palmate)).min(1.) * (1. - 2. * p.section_roundness).max(0.)
+    let keep = if p.scale_appress == 0.0 {
+        1.
+    } else {
+        1. - p.scale_appress
+    };
+    let teeth = (p.serration_depth * keep) * p.serration_count.min(1.);
+    let lobes = if p.lobe_count > 0 {
+        p.lobe_depth * keep
+    } else {
+        0.
+    };
+    let fan = p.palmate * keep;
+    (10. * teeth.max(lobes).max(fan)).min(1.) * (1. - 2. * p.section_roundness).max(0.)
+}
+
+/// Effective peak width in metres: authored `p.width` at `scale_appress == 0`,
+/// widening smoothly toward a sleek botanical scale proportion (`0.30 * length`)
+/// for narrow needles as `scale_appress` approaches 1.
+pub(super) fn effective_width(p: &ElementParams) -> f64 {
+    if p.scale_appress == 0.0 || p.width >= 0.30 * p.length {
+        p.width
+    } else {
+        p.width + p.scale_appress * (0.30 * p.length - p.width)
+    }
 }
 
 /// Half the transverse extent at `t` along the axis, in metres. The envelope
@@ -57,7 +78,24 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
     let axial = (1.07 * envelope + 0.025).min(1.);
     let fan = (4.6 * (1. - t)).min(1.);
     let support = axial + p.palmate * (fan - axial);
-    p.width / 2. * (natural + cover * (support - natural))
+    let base_hw = p.width / 2. * (natural + cover * (support - natural));
+    let s = p.scale_appress;
+    if s == 0.0 {
+        return base_hw;
+    }
+    // Sleek ovate-lanceolate clasping conifer scale silhouette: decurrent base
+    // seating smoothly into the shoot axis (widest near t = 0.34) and tapering
+    // gracefully to a gently rounded-acute tip (avoiding blunt arrowhead corners).
+    const SCALE_WIDEST: f64 = 0.34;
+    let scale_width = effective_width(p);
+    let scale_env = if t <= SCALE_WIDEST {
+        (FRAC_PI_2 * t / SCALE_WIDEST).sin_fixed().powf_fixed(0.42)
+    } else {
+        let u = (t - SCALE_WIDEST) / (1.0 - SCALE_WIDEST);
+        (FRAC_PI_2 * u).cos_fixed().powf_fixed(0.88)
+    };
+    let scale_hw = 0.5 * scale_width * scale_env;
+    base_hw + s * (scale_hw - base_hw)
 }
 
 /// One vertex of the transverse section, as (x, z) in metres, at `u` across
@@ -72,11 +110,31 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
 /// seam, which is the strip's own direction at either edge, so the wound face
 /// points outward all the way round and forward at roundness 0.
 pub(super) fn section(p: &ElementParams, half: f64, u: f64) -> (f64, f64) {
-    let flat = (u * half, p.cup * half * u * u);
+    let s = p.scale_appress;
+    let flat = if s == 0.0 {
+        (u * half, p.cup * half * u * u)
+    } else {
+        // Thin, gently arched clasping scale shell: smooth convex dorsal ridge
+        // at u = 0 with softly tucked margins at u = +/-1.
+        let keel_z = half * (0.24 * (1.0 - u * u) - 0.08 * u * u);
+        (u * half, (1.0 - s) * (p.cup * half * u * u) + s * keel_z)
+    };
     let (sin, cos) = (-FRAC_PI_2 - PI * u).sin_cos_fixed();
     // The four-sided section is the unit ball of |x| + |z|, sampled by angle.
-    let reach = half / (sin.abs() + cos.abs());
-    let round = (reach * cos, reach * sin);
+    let diamond = half / (sin.abs() + cos.abs());
+    let round = if s == 0.0 {
+        (diamond * cos, diamond * sin)
+    } else {
+        // Smoothly round the faceted needle diamond into a thin, sleek, gently
+        // keeled clasping scale lens (thin +Z dorsal ridge, flat -Z underside).
+        let reach = diamond + s * (half - diamond);
+        let z_scale = if sin >= 0.0 {
+            1.0 - 0.68 * s
+        } else {
+            1.0 - 0.88 * s
+        };
+        (reach * cos, reach * sin * z_scale)
+    };
     let r = p.section_roundness;
     (
         (1. - r) * flat.0 + r * round.0,

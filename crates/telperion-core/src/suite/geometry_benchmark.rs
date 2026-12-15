@@ -171,9 +171,14 @@ fn frozen_parameters_resolve_without_default_substitution() {
             .unwrap()
             .remove("supernatural")
             .expect("the family publishes its supernatural group");
-        // The frozen protocol predates palmate radiation and serration.
+        // The frozen protocol predates palmate radiation, serration, and scale appression.
         // Verify their neutral values before comparing its original rows.
-        for name in ["palmate", "serrationDepth", "serrationCount"] {
+        for name in [
+            "palmate",
+            "serrationDepth",
+            "serrationCount",
+            "scaleAppress",
+        ] {
             let value = emitted["element"]
                 .as_object_mut()
                 .unwrap()
@@ -279,6 +284,14 @@ fn frozen_parameters_resolve_without_default_substitution() {
             .unwrap()
             .remove("limbClumping")
             .expect("the canopy publishes its limb clumping");
+        // scale-conifer-sprays adds sprayFlatten; the frozen file predates it,
+        // and at zero it is dormant.
+        let spray_flatten = emitted["canopy"]
+            .as_object_mut()
+            .unwrap()
+            .remove("sprayFlatten")
+            .expect("the canopy publishes its spray flatten");
+        assert_eq!(spray_flatten.as_f64(), Some(0.0), "sprayFlatten");
         // fn-37 turned the curtain from a hidden mode into four twig rows,
         // fn-44 added the sag as a fifth, fn-47 the variation as a sixth and
         // fn-51 the drop and its clearance. The frozen file predates them and

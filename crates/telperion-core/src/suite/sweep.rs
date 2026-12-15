@@ -226,6 +226,9 @@ const HELD: &[&str] = &[
     "/traits/wood/rLsHHi",
     "/traits/wood/rLsHLo",
     "/traits/wood/sapwoodResp",
+    // scale-conifer-sprays: dormant at 0 across all 12 shipped presets.
+    "/canopy/sprayFlatten",
+    "/element/scaleAppress",
 ];
 
 fn family(id: &str) -> Family {

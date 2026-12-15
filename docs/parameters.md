@@ -1496,6 +1496,16 @@ The share of a mature frond's size a crown's first frond is made at while it est
 - dormant: `frondEstablishment` zero
 - blend: linear; dial: `frond_early_share` (the share of a mature frond's size a crown's first frond is made at, and of its stem's girth where first laid), window its bounds (validated bound), steps 0.05 and 0.15
 
+### `/canopy/sprayFlatten`
+
+Flattens shoot foliage orientation and placement from 3D radial scatter (0, dormant) into planar, overlapping, forward-imbricated conifer branchlet sprays hugging the lateral shoot plane (1).
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Canopy site, rank 16, as invalid input `spray flatten`
+- dormant: a crown of fronds (`rosetteFronds` above zero)
+- blend: linear; dial: `canopy_spray_flatten` (flattens shoot foliage from 3D radial scatter into planar, overlapping, forward-imbricated conifer branchlet sprays), window its bounds (validated bound), steps 0.15 and 0.3
+
 ### `/canopy/maxInstances`
 
 Hard total budget. Exceeding it returns an error, never partial foliage.
@@ -1647,6 +1657,16 @@ Flat blade at 0, four-sided shaft at 1.
 - checked: Leaf site, rank 8, as invalid input `leaf section roundness`
 - note: Refused above zero on a card; 0.5 or more marks the unit a needle; the renderer shades by it.
 - blend: linear; dial: `leaf_section_roundness` (the blade's section, flat at nought and a four-sided needle at one), window its bounds (validated bound), steps 0.15 and 0.3
+
+### `/element/scaleAppress`
+
+Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap).
+
+- real, share, [0, 1], default 0
+- read by plan, draw; removed growth path: as the direct build
+- checked: Leaf site, rank 12, as invalid input `leaf scale appression`
+- dormant: `card`
+- blend: linear; dial: `leaf_scale_appress` (morphs a free blade or needle into a broad-based, keeled, forward-appressed conifer scale or awl), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/element/axialSegments`
 

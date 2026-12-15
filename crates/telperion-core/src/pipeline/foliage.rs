@@ -27,6 +27,8 @@ mod rachis;
 mod reference;
 mod rest;
 mod rosette;
+#[cfg(all(test, feature = "geometry"))]
+mod scale_spray_tests;
 #[cfg(feature = "geometry")]
 mod station;
 #[cfg(test)]

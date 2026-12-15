@@ -324,7 +324,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub leaflet_fan_spread: f64 = "leafletFanSpread" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 466,
+            wire: 468,
             check: input(Site::Rosette, 27, "leaflet fan spread"),
             applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
             dial: bounded("leaflet_fan_spread", "how far the leaflets are gathered from along \
@@ -337,7 +337,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaflet_fan_arc"))]
         pub leaflet_fan_arc: f64 = "leafletFanArc" "degrees"
             Bounds::closed(0.0, 360.0) => [Plan, Expand] {
-            wire: 467,
+            wire: 469,
             check: input(Site::Rosette, 28, "leaflet fan arc"),
             applies: "`leafletFanSpread` zero, or no leaflet grouping (`leafletCount` one or \
                 `rachisLength` zero)",
@@ -353,7 +353,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub leaflet_taper: f64 = "leafletTaper" "share"
             Bounds::closed(0.0, 0.9) => [Plan, Expand] {
-            wire: 468,
+            wire: 470,
             check: input(Site::Rosette, 29, "leaflet taper"),
             applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
             dial: bounded("leaflet_taper", "how much smaller the basal leaflets are than \
@@ -586,6 +586,19 @@ crate::catalogue::rows! {
             dial: bounded("frond_early_share", "the share of a mature frond's size a crown's \
                 first frond is made at, and of its stem's girth where first laid", [0.05, 0.15]),
         },
+        /// Flattens shoot foliage orientation and placement from 3D radial
+        /// scatter (0, dormant) into planar, overlapping, forward-imbricated
+        /// conifer branchlet sprays hugging the lateral shoot plane (1).
+        #[cfg_attr(feature = "json", serde(default))]
+        pub spray_flatten: f64 = "sprayFlatten" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 467,
+            check: input(Site::Canopy, 16, "spray flatten"),
+            applies: "a crown of fronds (`rosetteFronds` above zero)",
+            dial: bounded("canopy_spray_flatten", "flattens shoot foliage from 3D radial \
+                scatter into planar, overlapping, forward-imbricated conifer branchlet sprays",
+                [0.15, 0.3]),
+        },
         /// Hard total budget. Exceeding it returns an error, never partial foliage.
         #[cfg_attr(feature = "json", serde(with = "crate::ranges::portable_index"))]
         pub max_instances: usize = "maxInstances" "leaves"
@@ -657,6 +670,7 @@ impl Default for CanopyParams {
             frond_life: 0.0,
             frond_establishment: 0.0,
             frond_early_share: 0.0,
+            spray_flatten: 0.0,
             max_instances: usize::MAX,
         }
     }
