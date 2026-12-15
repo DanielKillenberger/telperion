@@ -174,15 +174,17 @@ impl TwigContactRing {
     /// do the new ones take what is left.
     pub(in crate::wind) fn press(&mut self, contacts: &[Contact], bounds: Bounds) {
         self.press = [None; TWIG_SLOTS];
-        for stroke in strokes(contacts, bounds) {
-            let ringing = |k: &usize| self.press[*k].is_none() && stroke.lies_on(&self.slots[*k]);
+        // Which stroke of this call keeps each slot.
+        let mut keeps = [None; TWIG_SLOTS];
+        for (n, stroke) in strokes(contacts, bounds).enumerate() {
+            let ringing = |k: &usize| keeps[*k].is_none() && stroke.lies_on(&self.slots[*k]);
             if let Some(k) = (0..TWIG_SLOTS).find(ringing) {
+                keeps[k] = Some(n);
                 self.press[k] = Some(stroke.toward);
             }
         }
-        for stroke in strokes(contacts, bounds) {
-            let held = |k| self.press[k] == Some(stroke.toward) && stroke.lies_on(&self.slots[k]);
-            if !(0..TWIG_SLOTS).any(held) {
+        for (n, stroke) in strokes(contacts, bounds).enumerate() {
+            if !keeps.contains(&Some(n)) {
                 self.begin(&stroke);
             }
         }

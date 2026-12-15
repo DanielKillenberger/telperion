@@ -340,6 +340,16 @@ fn a_stroke_that_turns_back_is_two_and_a_held_one_keeps_its_slot() {
     assert_eq!(s.twig_contacts().slots()[0].span[..3], [0.0, 0.0, 0.5]);
     s.reset();
 
+    // A short way there and back, nearer than a held stroke may drift and
+    // keep its slot: still two, on the first step and while held.
+    s.set_contacts(&[at(0.0, 0.0), at(0.0, 0.06), at(0.0, 0.0)]);
+    for _ in 0..2 {
+        run_for(&mut s, &mut t, 1);
+        assert_eq!(s.twig_contacts().count(), 2);
+        assert!(s.twig_contacts().slots()[1].flex[0] > 0.0);
+    }
+    s.reset();
+
     // Eight strokes held. One gives way to a new one that comes first in the
     // list: the seven still pressing keep their slots and their deflection,
     // and the new one has the slot the eighth let go of in the same step.
