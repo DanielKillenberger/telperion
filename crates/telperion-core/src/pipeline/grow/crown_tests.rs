@@ -121,10 +121,11 @@ fn digest(g: &GrowthSession) -> u64 {
     h
 }
 
-/// Every shipped preset leaves `apicalRelax` at zero, where the year's traits
-/// are the tree's own. The digests were measured on 4e2cec761, before the row
-/// existed, at an age by which no tree's clear height has passed the 4.2 m
-/// the old ceiling held it to.
+/// Every dormant shipped preset leaves `apicalRelax` at zero, where the year's
+/// traits are the tree's own. The digests were measured on 4e2cec761, before the
+/// row existed, at an age by which no tree's clear height has passed the 4.2 m
+/// the old ceiling held it to. `OregonWhiteOak` adopts `apicalRelax = 1.0` and
+/// PR #238 wires 463–465 in `oak-crown-botanical-silhouette`.
 #[test]
 fn no_relaxation_grows_the_tree_it_grew_before() {
     for (preset, age, was) in PINS {
@@ -138,9 +139,8 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
     }
 }
 
-const PINS: [(Preset, u32, u64); 8] = [
+const PINS: [(Preset, u32, u64); 7] = [
     (Preset::Ordinary, 80, 0x580e_808c_dcb0_a32a),
-    (Preset::OregonWhiteOak, 80, 0x9481_afce_9359_5181),
     (Preset::NorwaySpruce, 80, 0x23b1_6ff1_7bce_930a),
     (Preset::EuropeanBeech, 60, 0x6e0a_5512_2436_db26),
     (Preset::SilverBirch, 40, 0x2919_401f_cd75_79b1),
@@ -204,9 +204,8 @@ fn a_tall_tree_clears_its_bole_above_four_metres() {
     assert!(t.clear_be_mult(12., 30., false, 0.) > 1.5);
 }
 
-const ALL_PRESETS: [Preset; 12] = [
+const DORMANT_PRESETS: [Preset; 11] = [
     Preset::Ordinary,
-    Preset::OregonWhiteOak,
     Preset::NorwaySpruce,
     Preset::ScotsPine,
     Preset::JapaneseMaple,
@@ -219,12 +218,16 @@ const ALL_PRESETS: [Preset; 12] = [
     Preset::Laurelin,
 ];
 
-/// All 12 shipped presets leave the three decurrent-crown rows dormant at zero,
-/// matching the exact legacy `matured` and `clear_be_mult` formulas bit-for-bit.
+/// The 11 dormant shipped presets leave the three decurrent-crown rows at zero,
+/// matching the exact legacy `matured` and `clear_be_mult` formulas bit-for-bit,
+/// while `OregonWhiteOak` intentionally activates wires 463–465.
 #[test]
 fn all_twelve_presets_leave_decurrent_rows_dormant() {
     let mc = ModelConstants::default();
-    for preset in ALL_PRESETS {
+    let oak = traits(Preset::OregonWhiteOak);
+    assert!(oak.apical_relax > 0.0 && oak.apical_relax_height_m > 0.0);
+    assert!(oak.sympodial_order_decay > 0.0 && oak.crown_clear_strength > 0.0);
+    for preset in DORMANT_PRESETS {
         let t = traits(preset);
         assert_eq!(t.apical_relax_height_m, 0.0, "{preset:?}");
         assert_eq!(t.sympodial_order_decay, 0.0, "{preset:?}");
@@ -280,6 +283,7 @@ fn decurrent_parameters_act_monotonically_and_smoothly() {
     let mut r1_curve = traits(Preset::OregonWhiteOak);
     r1_curve.height_scale = 80.0;
     r1_curve.apical_relax = 1.0;
+    r1_curve.apical_relax_height_m = 0.0;
     let fallback_lam = r1_curve.matured(12.0, &mc).apical_control;
     let expected_fallback = r1_curve.apical_control
         - super::trait_curves::smoothstep(0.0, 80.0, 12.0)
@@ -329,16 +333,17 @@ fn decurrent_parameters_act_monotonically_and_smoothly() {
     }
 
     // 1c. R1 coupled blending across mixed endpoints (0 -> positive) avoids jumping near zero.
-    let oak = Preset::OregonWhiteOak.parameters();
-    let mut oak_relaxed = oak.clone();
-    oak_relaxed.traits.form.apical_relax = 1.0;
-    oak_relaxed.traits.form.apical_relax_height_m = 9.5;
-    let mut prev_h_relax = oak.traits.form.height_scale;
+    let dormant = Preset::EuropeanBeech.parameters();
+    assert_eq!(dormant.traits.form.apical_relax_height_m, 0.0);
+    let mut relaxed = dormant.clone();
+    relaxed.traits.form.apical_relax = 1.0;
+    relaxed.traits.form.apical_relax_height_m = 9.5;
+    let mut prev_h_relax = dormant.traits.form.height_scale;
     for t_blend in [0.001, 0.01, 0.25, 0.5, 0.75, 1.0] {
-        let mid = crate::blend::families(&oak, &oak_relaxed, t_blend).unwrap();
+        let mid = crate::blend::families(&dormant, &relaxed, t_blend).unwrap();
         assert!(mid.validate().is_ok(), "blend t={t_blend} must validate");
         let got = mid.traits.form.apical_relax_height_m;
-        let expected = oak.traits.form.height_scale * (1.0 - t_blend) + 9.5 * t_blend;
+        let expected = dormant.traits.form.height_scale * (1.0 - t_blend) + 9.5 * t_blend;
         assert!(
             (got - expected).abs() < 1e-12 && got < prev_h_relax,
             "t={t_blend}: got={got}, expected={expected}, prev={prev_h_relax}"
@@ -463,16 +468,25 @@ fn synthetic_decurrent_oak_family() -> crate::Family {
     f.apical_control = 0.38;
     f.branch_readiness = 1.65;
     f.pa_step_branch = 0.25;
+    f.pa_aging_rate = 0.0047;
     f.insertion_rad = 0.86;
     f.insertion_pa_slope = 0.45;
     f.lateral_angle_target = 0.68;
     f.lateral_pitch_hi = -0.05;
     f.tropism = 0.15;
     f.tropism_hi = 0.06;
+    f.phototropism = 0.26;
     f.wander_rad_per_m = 0.85;
     f.wander_hi = 1.35;
     f.sympodial_abort = 0.50;
+    f.acrotony_start = 0.52;
+    f.twig_radial_scale = 0.0;
     f.crown_clear_frac = 0.42;
+    f.bud_stock_per_m = 60.0;
+    f.bud_decay_rate = 0.025;
+    f.fine_shoot_leaf_m2 = 0.045;
+    f.fine_shoot_len_m = 0.08;
+    f.bough_upturn = 0.0;
     f.limb_lift = 0.06;
     f.apical_relax = 1.0;
     f.apical_relax_height_m = 10.0;

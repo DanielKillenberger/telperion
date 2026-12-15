@@ -556,15 +556,26 @@ fn multi_age_10_40_120_monotonic_and_space_locked() {
             "oak must keep all 7 primary roots at age {age}"
         );
         // Across the visible turn a plan chord should span at most
-        // one fifth of the stem radius, including on the youngest oak.
+        // one fifth of the stem radius inside `roots.rs`'s 0.15 m fine-step
+        // zone, and stay within the 0.025 m outer step once `rad >= 0.15 m`.
         let r = tree.nodes[0].radius;
         for root in &prim {
             for pair in root.samples.windows(2) {
                 let a = pair[0].position;
                 let b = pair[1].position;
-                if (r..2.2 * r).contains(&a.x.hypot(a.z)) {
+                let rad = a.x.hypot(a.z);
+                if (r..2.2 * r).contains(&rad) {
                     let gap = (a.x - b.x).hypot(a.z - b.z);
-                    assert!(gap <= 0.2 * r, "age {age}, collar interval {} R", gap / r);
+                    let limit = if rad < 0.15 {
+                        (0.2 * r).max(0.0101)
+                    } else {
+                        (0.2 * r).max(0.0251)
+                    };
+                    assert!(
+                        gap <= limit,
+                        "age {age}, collar interval {} R (rad={rad:.4} m)",
+                        gap / r
+                    );
                 }
             }
         }

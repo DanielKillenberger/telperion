@@ -678,3 +678,7 @@ fn seam_direct(@builtin(global_invocation_id) id: vec3u) {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "../../tests/bark/live.rs"]
 mod live;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "gallery.rs"]
+mod gallery;

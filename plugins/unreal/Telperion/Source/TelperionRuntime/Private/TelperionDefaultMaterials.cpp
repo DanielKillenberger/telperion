@@ -29,6 +29,7 @@
 #include "Materials/MaterialExpressionTwoSidedSign.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
+#include "Materials/MaterialExpressionVertexInterpolator.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Misc/PackageName.h"
@@ -48,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 2.0f;
+    constexpr float CurrentPathBMaterialGraphVersion = 3.6f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -244,7 +245,11 @@ namespace
         UMaterialExpression* WoodUV2Expr = nullptr,
         UMaterialExpression* BarkReliefParamsExpr = nullptr,
         UMaterialExpression* BarkSkinParamsExpr = nullptr,
-        UMaterialExpression* BarkMaturityParamsExpr = nullptr
+        UMaterialExpression* BarkMaturityParamsExpr = nullptr,
+        UMaterialExpression* LeafUV0Expr = nullptr,
+        UMaterialExpression* LeafInstRandExpr = nullptr,
+        UMaterialExpression* LeafOpticsParamsExpr = nullptr,
+        UMaterialExpression* LeafIsFlowerExpr = nullptr
     )
     {
         auto* TexParam = AddLinearTexParam(Mat, TEXT("LimbPoseTex"), IdentityTex);
@@ -295,6 +300,11 @@ namespace
 
         if (LeafPivotExpr)
         {
+            auto* MeshLocalPos = AddExpr<UMaterialExpressionLocalPosition>(Mat);
+            MeshLocalPos->LocalOrigin = ELocalPositionOrigin::Instance;
+            MeshLocalPos->IncludedOffsets = EPositionIncludedOffsets::ExcludeOffsets;
+            auto* LeafVertNrmWS = AddExpr<UMaterialExpressionVertexNormalWS>(Mat);
+            WpoExpr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
             WpoExpr->Code = TEXT(
                 "float3 rel = LeafPivot - RestPivot.xyz;\n"
                 "float proj = dot(rel, DirFlex.xyz);\n"
@@ -315,6 +325,17 @@ namespace
                 "float3 tB = 2.0 * cross(BaseQuat.xyz, localDef);\n"
                 "float3 defPivot = DefPivot.xyz + localDef + BaseQuat.w * tB + cross(BaseQuat.xyz, tB);\n"
                 "float3 bladeOff = LocalPos - LeafPivot;\n"
+                "// Canonical analytic per-blade 3D curl (TelperionMaterialMath.ush::leaf_surface_curl,\n"
+                "// C1-clamped to 0 at petiole UV0.x == 0 and scaled by per-instance scale so UE5\n"
+                "// matches WebGPU identically across every leaf instance scale).\n"
+                "if (IsFlowerOrgan < 0.5 && LeafUV0.x > 0.0) {\n"
+                "    float2 vRnd = vary((uint)(saturate(LeafInstRand) * 16777215.0));\n"
+                "    float3 curl = leaf_surface_curl(LeafUV0, vRnd, LeafOpticsParams.x);\n"
+                "    float meshLen = length(MeshLocalPos);\n"
+                "    float instScale = (meshLen > 1e-3) ? (length(bladeOff) / meshLen) : 1.0;\n"
+                "    float3 bladeNrmLocal = normalize(mul(GetLocalToWorld3x3(Parameters), LeafVertNormalWS));\n"
+                "    bladeOff += bladeNrmLocal * (curl.x * instScale * 100.0);\n"
+                "}\n"
                 "float3 tL1 = 2.0 * cross(qT.xyz, bladeOff);\n"
                 "float3 rL1 = bladeOff + qT.w * tL1 + cross(qT.xyz, tL1);\n"
                 "float3 tL2 = 2.0 * cross(BaseQuat.xyz, rL1);\n"
@@ -322,7 +343,13 @@ namespace
                 "return mul((defPivot + rL2) - LocalPos, GetLocalToWorld3x3(Parameters));"
             );
             AddCustomIn(WpoExpr, TEXT("LocalPos"), LocalPos, 0);
+            AddCustomIn(WpoExpr, TEXT("MeshLocalPos"), MeshLocalPos, 0);
             AddCustomIn(WpoExpr, TEXT("LeafPivot"), LeafPivotExpr, 0);
+            AddCustomIn(WpoExpr, TEXT("LeafVertNormalWS"), LeafVertNrmWS, 0);
+            AddCustomIn(WpoExpr, TEXT("LeafUV0"), LeafUV0Expr, 0);
+            AddCustomIn(WpoExpr, TEXT("LeafInstRand"), LeafInstRandExpr, 0);
+            AddCustomIn(WpoExpr, TEXT("LeafOpticsParams"), LeafOpticsParamsExpr, 5);
+            AddCustomIn(WpoExpr, TEXT("IsFlowerOrgan"), LeafIsFlowerExpr, 0);
         }
         else if (BarkAtlasAParam && WoodUV0Expr && WoodUV2Expr && BarkReliefParamsExpr && BarkSkinParamsExpr && BarkMaturityParamsExpr)
         {
@@ -704,17 +731,11 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float ridgeMature = bark_relief(radiusM, ridgeM) * smoothstep(0.015, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, papery));\n"
         "float totalLichen = cover;\n"
         "float cavityDepth = saturate(-3.2 * sampleHeight) * close;\n"
-        "float crestClose = saturate(3.8 * sampleHeight) * close;\n"
         "float greyC = dot(col, float3(0.30, 0.60, 0.10));\n"
         "if (close > 0.0) {\n"
-        "    float innerFissure = cavityDepth * smoothstep(0.92, 0.35, sampleCavity) * ridgeMature;\n"
-        "    float3 warmInner = float3(0.28, 0.115, 0.042) * clamp(greyC * 3.4 + 0.24, 0.28, 1.45);\n"
-        "    col = lerp(col, warmInner, 0.50 * innerFissure);\n"
-        "    col *= 1.0 - cavityDepth * float3(0.08, 0.14, 0.20);\n"
-        "    float3 dustyCork = float3(greyC * 1.22, greyC * 1.22, greyC * 1.22) * float3(0.99, 0.98, 0.94) + float3(0.016, 0.016, 0.014);\n"
-        "    col = lerp(col, dustyCork, clamp(0.28 * crestClose, 0.0, 0.42));\n"
-        "    rough = lerp(rough, clamp(0.88 + 0.04 * rough, 0.88, 0.92), crestClose);\n"
-        "    col *= 1.0 + close * ridgeMature * clamp(0.20 * detailW, -0.18, 0.22);\n"
+        "    float4 surfaceMod = bark_close_surface_mod(col, sampleHeight, sampleCavity, detailW, ridgeMature, close, rough);\n"
+        "    col = surfaceMod.rgb;\n"
+        "    rough = surfaceMod.w;\n"
         "    float crestGate = ridgeMature * (1.0 - smoothstep(1.7, 2.35, distM)) * smoothstep(0.28, 0.58, viewFacing) * smoothstep(0.008, 0.095, sampleHeight) * smoothstep(0.58, 0.88, sampleCavity) * close;\n"
         "    if (crestGate > 0.005) {\n"
         "        float rosette = bark_rosette_patina(hitUV, blend, uvWidth, detailW) * crestGate;\n"
@@ -734,12 +755,12 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "// carries cavity, volumetric sky visibility, and directional POM horizon self-shadowing\n"
         "// (zero triple-darkening on BaseColor, matte roughness [0.78, 0.98], capped dielectric specular).\n"
         "float footContact = 1.0 - smoothstep(0.0, 0.22 + radiusM, aboveM);\n"
-        "float skyOcc = volumetric_sky_occlusion(skyVis, skyOccStrength, 0.80, 0.55);\n"
+        "float skyOcc = volumetric_sky_occlusion(skyVis, skyOccStrength, 1.05, 0.40);\n"
         "float vis = sampleCavity * (1.0 - cavityStrength * 0.45 * footContact);\n"
-        "float horizonAo = lerp(1.0, horizonShade, 0.42 * dirOcclusion);\n"
+        "float horizonAo = lerp(1.0, horizonShade, 0.44 * dirOcclusion);\n"
         "OutRoughness = clamp(rough, 0.78, 0.98);\n"
-        "OutAO = clamp(vis * skyOcc * horizonAo, 0.38, 1.0);\n"
-        "OutSpecular = min(saturate((f0 / 0.08) * sampleCavity * (1.0 - 0.72 * totalLichen)), 0.38);\n"
+        "OutAO = clamp(vis * skyOcc * horizonAo, 0.32, 1.0);\n"
+        "OutSpecular = min(saturate((f0 / 0.08) * sampleCavity * (1.0 - 0.80 * totalLichen) * (1.0 - 0.80 * cavityDepth)), 0.36);\n"
         "return saturate(col + 0.0 * GraphVersion);"
     );
 
@@ -900,6 +921,14 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     // Unified Path B 1024^2 SDF Foliage PBR shader consuming canonical WGSL->HLSL math from
     // TelperionMaterialMath.ush (bullation normals, multi-order veins, physical dielectric
     // leaf roughness/F0 without double-Fresnel, Beer-Lambert transmittance SSS, and volumetric sky_visibility).
+    // Interpolate unscaled mesh-local vertex position from the vertex shader via VertexInterpolator
+    // so the pixel shader avoids per-pixel 64-bit GetWorldToInstanceDF transforms (matches WebGPU `in.mesh_pos`).
+    auto* FoliageMeshLocalPos = AddExpr<UMaterialExpressionLocalPosition>(Mat);
+    FoliageMeshLocalPos->LocalOrigin = ELocalPositionOrigin::Instance;
+    FoliageMeshLocalPos->IncludedOffsets = EPositionIncludedOffsets::ExcludeOffsets;
+    auto* FoliageMeshLocalPosInterp = AddExpr<UMaterialExpressionVertexInterpolator>(Mat);
+    FoliageMeshLocalPosInterp->Input.Connect(0, FoliageMeshLocalPos);
+
     auto* FoliagePbr = AddExpr<UMaterialExpressionCustom>(Mat);
     FoliagePbr->Description = TEXT("TelperionUnifiedPathBFoliagePBR");
     FoliagePbr->OutputType = CMOT_Float3;
@@ -919,13 +948,20 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "}\n"
         "float field = surface.z;\n"
         "float fieldFw = fwidth(field);\n"
-        "float2 coordFw = fwidth(UV0);\n"
+        "float2 dpdxUV = ddx(UV0);\n"
+        "float2 dpdyUV = ddy(UV0);\n"
+        "float2 coordFw = abs(dpdxUV) + abs(dpdyUV);\n"
+        "float3 meshPosM = MeshLocalPos * 0.01;\n"
+        "float3 dpdxM = ddx(meshPosM);\n"
+        "float3 dpdyM = ddy(meshPosM);\n"
         "\n"
-        "// Bullation + multi-order venation tangent-space normal with subpixel variance filtering.\n"
+        "// Bullation + multi-order venation + exact analytical 3D blade-curl normal perturbation.\n"
+        "float2 vRnd = vary((uint)(saturate(InstRand) * 16777215.0));\n"
         "float width = max(coordFw.x, coordFw.y);\n"
         "float subpixel = leaf_filter(width, surface.w);\n"
         "float2 tilt = (shape.xy - 128.0 / 255.0) * ((1.0 - subpixel) / 0.49);\n"
-        "OutNormal = normalize(float3(tilt.x, tilt.y, 1.0));\n"
+        "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_surface_curl_slopes(UV0, vRnd, LeafOpticsParams.x, dpdxM, dpdyM, dpdxUV, dpdyUV) * (1.0 - 0.5 * subpixel);\n"
+        "OutNormal = normalize(float3(tilt.x - curlSlope.x, tilt.y - curlSlope.y, 1.0));\n"
         "\n"
         "// Canonical front/back albedo, withered blend, margin, pigment, and per-instance hue/value shift.\n"
         "float3 face = front ? LeafFrontColor.rgb : LeafBackColor.rgb;\n"
@@ -935,19 +971,27 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float2 fields = leaf_detail_fields(surface);\n"
         "float margin = leaf_margin_eval(field, fieldFw, LeafMarginColor.w);\n"
         "float modulation = 1.0 + 0.36 * shape.z + 0.60 * fields.x + LeafOpticsParams.w * fields.y * 1.48;\n"
-        "float2 vRnd = vary((uint)(saturate(InstRand) * 16777215.0));\n"
         "float hue = lerp(LeafVariationParams.x, LeafVariationParams.y, vRnd.x);\n"
         "float bright = 1.0 + lerp(LeafVariationParams.z, LeafVariationParams.w, vRnd.y);\n"
         "float leafAge = (vRnd.x - 0.5) * (LeafVariationParams.w - LeafVariationParams.z);\n"
         "float3 pigment = flower ? face : leaf_pigment(face, shape.z, leafAge, modulation - 1.0);\n"
         "float3 col = saturate(hue_shift(pigment, hue) * bright * modulation + margin * LeafMarginColor.rgb);\n"
+        "if (!flower) {\n"
+        "    col = leaf_anthocyanin_diffuse_lift(col);\n"
+        "}\n"
         "\n"
-        "// Volumetric 3D Beer-Lambert sky_visibility piped ONLY into OutAO (pure pigment BaseColor).\n"
+        "// Deeper volumetric 3D Beer-Lambert sky_visibility piped into OutAO and interior\n"
+        "// canopy cavity contrast (PR #235 Option 2) so sunlit outer crown clusters pop\n"
+        "// cleanly in 3D depth over velvety shaded interior canopy pockets.\n"
         "float skyVis = saturate(SkyVisibility);\n"
         "float crownDepth = 1.0 - skyVis;\n"
         "float interior = 1.0 - LeafFrontColor.w * crownDepth;\n"
-        "float skyOcc = volumetric_sky_occlusion(skyVis, LeafBackColor.w, 0.85, 0.50);\n"
-        "OutAO = clamp(interior * skyOcc, 0.55, 1.0);\n"
+        "float skyOcc = volumetric_sky_occlusion(skyVis, LeafBackColor.w, 1.75, 0.12);\n"
+        "OutAO = clamp(interior * skyOcc, 0.12, 1.0);\n"
+        "if (!flower) {\n"
+        "    float volStrength = saturate(LeafBackColor.w * 2.4);\n"
+        "    col = saturate(col * lerp(1.0, lerp(0.68, 1.05, smoothstep(0.04, 0.84, skyVis)), volStrength));\n"
+        "}\n"
         "\n"
         "// Physical dielectric cuticle specular & natural waxy leaf roughness.\n"
         "// UE5 MSM_TwoSidedFoliage already evaluates GGX + Schlick Fresnel from Specular (0.5 == F0 0.04),\n"
@@ -959,17 +1003,20 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "OutRoughness = clamp(glintRough - 0.14 * leafSheen, 0.48, 0.94);\n"
         "OutSpecular = min(saturate(((cuticleF0 + 0.012 * leafSheen) / 0.08) * (1.0 - 0.35 * subpixel)), 0.50);\n"
         "\n"
-        "// Canonical Beer-Lambert transmittance albedo (`leaf_transmittance_albedo`) for UE5\n"
-        "// MSM_TwoSidedFoliage SubsurfaceColor (unboosted 1.0x physical transmittance, zero clipping).\n"
+        "// Canonical Beer-Lambert transmittance albedo (`leaf_transmittance_albedo`, unified chlorophyll +\n"
+        "// anthocyanin coral scatter) + warm canopy interior pocket bounce for UE5 MSM_TwoSidedFoliage.\n"
         "float leafDiffuseTrans = saturate(LeafOpticalExtra.x);\n"
         "float shell = flower ? 0.0 : (skyVis * (1.0 - saturate(WitheredFlag)));\n"
+        "float transGate = saturate(LeafTransColor.w);\n"
         "float3 transAlbedo = leaf_transmittance_albedo(LeafTransColor, shape.zw, leafDiffuseTrans, shell);\n"
-        "OutSSS = saturate(transAlbedo * (1.0 - 0.75 * saturate(WitheredFlag)));\n"
+        "float3 pocketBounce = canopy_interior_bounce(skyVis, OutAO, LeafFrontColor.rgb, LeafTransColor.rgb) * (0.22 * transGate);\n"
+        "OutSSS = saturate((transAlbedo + pocketBounce) * (1.0 - 0.75 * saturate(WitheredFlag)));\n"
         "return saturate(col + 0.0 * GraphVersion);"
     );
 
     FoliagePbr->Inputs.Reset();
     AddCustomIn(FoliagePbr, TEXT("UV0"), UV0, 0);
+    AddCustomIn(FoliagePbr, TEXT("MeshLocalPos"), FoliageMeshLocalPosInterp, 0);
     AddCustomIn(FoliagePbr, TEXT("InstRand"), InstRand, 0);
     AddCustomIn(FoliagePbr, TEXT("TwoSidedSign"), TwoSidedSign, 0);
     AddCustomIn(FoliagePbr, TEXT("SkyVisibility"), CustomSkyVis, 0);
@@ -1016,7 +1063,22 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     }
     FoliagePbr->RebuildOutputs();
 
-    UMaterialExpressionCustom* WpoExpr = BuildLimbPoseWPO(Mat, IdentityPoseTex, CustomLimbId, 0, CustomLeafPivot);
+    UMaterialExpressionCustom* WpoExpr = BuildLimbPoseWPO(
+        Mat,
+        IdentityPoseTex,
+        CustomLimbId,
+        0,
+        CustomLeafPivot,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        UV0,
+        InstRand,
+        LeafOpticsParams,
+        IsFlowerOrgan);
 
     UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
     EditorData->BaseColor.Connect(0, FoliagePbr);
