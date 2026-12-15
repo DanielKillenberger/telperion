@@ -663,7 +663,14 @@ fn station_placement_opposite_leaves_pairs_180_twists_90_and_matches_plan() {
     assert_eq!(inst1.len(), 6);
     assert_eq!(plan1.total as usize, inst1.len());
 
-    // Pair (0,1), (2,3), (4,5): same Y, 180° opposite XZ, 90° decussate twist between pairs!
+    // Pair (0,1), (2,3), (4,5): same Y, 180° opposite XZ, 90° decussate twist between pairs,
+    // and the distal pair reaches the same terminal station (0.5 m) as oppositeLeaves=0.0!
+    assert!(
+        (inst1.position(5).y - inst0.position(5).y).abs() < 1e-3,
+        "distal opposite pair must reach terminal station ({} vs {})",
+        inst1.position(5).y,
+        inst0.position(5).y
+    );
     let mut pair_dirs = Vec::new();
     for pair in 0..3 {
         let a = 2 * pair;

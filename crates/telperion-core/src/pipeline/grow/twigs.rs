@@ -1147,10 +1147,27 @@ pub fn append_carried_twigs(
         for tw in 0..n_twigs {
             let k = key_mix(s.key, TAG_TWIG, tw as u64, 0);
             let u_al = ((tw as f64) + 0.25 + 0.5 * unit_f64(k)) / (n_twigs as f64);
-            let frac = if b_info.is_end {
+            let frac_alt = if b_info.is_end {
                 0.42 + 0.58 * u_al
             } else {
                 0.32 + 0.68 * u_al
+            };
+            let has_mate = (tw ^ 1) < n_twigs;
+            let frac = if opp > 0.0 && has_mate {
+                let even = tw & !1;
+                let k_e = key_mix(s.key, TAG_TWIG, even as u64, 0);
+                let k_o = key_mix(s.key, TAG_TWIG, (even + 1) as u64, 0);
+                let u_e = ((even as f64) + 0.25 + 0.5 * unit_f64(k_e)) / (n_twigs as f64);
+                let u_o = (((even + 1) as f64) + 0.25 + 0.5 * unit_f64(k_o)) / (n_twigs as f64);
+                let u_pair = 0.5 * (u_e + u_o);
+                let frac_opp = if b_info.is_end {
+                    0.42 + 0.58 * u_pair
+                } else {
+                    0.32 + 0.68 * u_pair
+                };
+                frac_alt + opp * (frac_opp - frac_alt)
+            } else {
+                frac_alt
             };
             let (mut p, h) = span.sample(frac, h_base);
             if coarse {
@@ -1158,19 +1175,8 @@ pub fn append_carried_twigs(
             }
             let bn = unit_or(cross(h, sd), any_perp(h));
             let sd_orth = unit_or(cross(bn, h), sd);
-            let phi_sp = if opp > 0.0 {
-                let step_rad = traits.phyllotaxis_rad
-                    + opp * (std::f64::consts::FRAC_PI_2 - traits.phyllotaxis_rad);
-                phi0 + (tw as f64) * step_rad
-            } else {
-                phi0 + (tw as f64) * traits.phyllotaxis_rad
-            };
-            let p_eff_tw = if opp > 0.0 {
-                p_eff * (1.0 - opp)
-            } else {
-                p_eff
-            };
-            let phi_base = if p_eff_tw > 0.0 {
+            let phi_sp = phi0 + (tw as f64) * traits.phyllotaxis_rad;
+            let phi_base = if p_eff > 0.0 {
                 let flank = unit_or(cross([0.0, 0.0, 1.0], h), sd_orth);
                 let phi_f = dot(flank, bn).atan2_fixed(dot(flank, sd_orth));
                 let target = phi_f + std::f64::consts::PI * f64::from((tw as u32) & 1);
@@ -1178,16 +1184,29 @@ pub fn append_carried_twigs(
                 if d_ang > std::f64::consts::PI {
                     d_ang -= std::f64::consts::TAU;
                 }
-                phi_sp + p_eff_tw * d_ang
+                phi_sp + p_eff * d_ang
             } else {
                 phi_sp
             };
             // A little spread in azimuth, so a flat bough is no comb.
             let phi_jitter = (unit_f64(key_mix(k, 17, 19, 23)) - 0.5)
                 * (0.28 + 0.34 * (1.0 - p_eff))
-                * (1.0 - 0.50 * evergreen)
-                * if opp > 0.0 { 1.0 - opp } else { 1.0 };
-            let phi = phi_base + phi_jitter;
+                * (1.0 - 0.50 * evergreen);
+            let phi_alt = phi_base + phi_jitter;
+            let phi = if opp > 0.0 {
+                let pair_idx = tw / 2;
+                let pair_mem = tw & 1;
+                let phi_opp = phi0
+                    + (pair_idx as f64) * std::f64::consts::FRAC_PI_2
+                    + (pair_mem as f64) * std::f64::consts::PI;
+                let mut d_phi = (phi_opp - phi_alt).rem_euclid(std::f64::consts::TAU);
+                if d_phi > std::f64::consts::PI {
+                    d_phi -= std::f64::consts::TAU;
+                }
+                phi_alt + opp * d_phi
+            } else {
+                phi_alt
+            };
             let radial = add(scale(sd_orth, phi.cos_fixed()), scale(bn, phi.sin_fixed()));
             let rot_ax = unit_or(cross(h, radial), bn);
             let tilt = ins_tw * (0.70 + 0.42 * unit_f64(key_mix(k, 1, 2, 3)));
@@ -1283,9 +1302,10 @@ pub fn append_carried_twigs(
             let shoot = make_primary(k, d, len, 1.0, 2);
             grow_shoot(&bearing, &shoot, par_node, tree, &mut leaf_spans, &mut laid)?;
 
-            // Opposite-decussate twin primary twig emerging smoothly at the
-            // same attachment point `p` and 180 degrees opposite in azimuth.
-            if opp > 0.0 {
+            // Only an unpaired odd trailing primary twig needs an emerging twin;
+            // even pairs already converge onto shared opposite-decussate nodes
+            // without doubling primary twig wood for the same carried leaf area.
+            if opp > 0.0 && !has_mate {
                 let k_twin = key_mix(s.key, TAG_TWIG_TWIN, tw as u64, 0);
                 let u_onset = 0.5 * unit_f64(key_mix(k_twin, 101, 103, 107));
                 let twin_amp = unit_share((opp - u_onset) / (1.0 - u_onset));

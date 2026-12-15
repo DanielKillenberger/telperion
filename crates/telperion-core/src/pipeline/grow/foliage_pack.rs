@@ -545,10 +545,19 @@ pub fn place_carried_sprays(
             };
             let pair_idx = slot / 2;
             let pair_mem = slot & 1;
-            let single_paired = opp > 0.0 && axis_length <= 0.0 && (slot ^ 1) < use_inst;
             let target_w_alt = ((slot as f64) + 0.5) * (sum_w / (use_inst as f64));
-            let target_w = if single_paired {
-                let target_w_opp = ((2 * pair_idx + 1) as f64) * (sum_w / (use_inst as f64));
+            let target_w = if opp > 0.0 {
+                // Distribute opposite stations (pairs for single leaves, sprays for
+                // composites) cleanly to the distal shoot tip so halving the station
+                // count never leaves bare terminal sticks protruding past the last pair.
+                let n_stations = if axis_length <= 0.0 {
+                    use_inst.div_ceil(2)
+                } else {
+                    use_inst
+                };
+                let st_idx = if axis_length <= 0.0 { pair_idx } else { slot };
+                let u_st = ((st_idx as f64) + 0.88) / (n_stations as f64);
+                let target_w_opp = u_st * sum_w;
                 target_w_alt + opp * (target_w_opp - target_w_alt)
             } else {
                 target_w_alt
@@ -601,7 +610,12 @@ pub fn place_carried_sprays(
                 strat_raw
             };
             let f_broad = if opp > 0.0 {
-                let f_opp = 0.12 + 0.86 * strat;
+                let f_opp = if axis_length > 0.0 {
+                    let s1 = 1.0 - strat;
+                    1.0 - 0.86 * s1 * s1
+                } else {
+                    0.14 + 0.85 * strat
+                };
                 f_broad_raw + opp * (f_opp - f_broad_raw)
             } else {
                 f_broad_raw
