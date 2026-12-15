@@ -13,7 +13,7 @@ use super::rng::{
 use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
 use super::twig_steer::{
-    arch, bend_most, crook_length, ease_node, ease_turn, leaf_persistence, level_off,
+    arch, bend_most, crook_length, ease_node, ease_turn, leaf_persistence, level_off, level_radius,
     longest_internode, next_internode, node_spacing, spray_internode, steer_step, turn_between,
     whips, ShootMotion,
 };
@@ -541,6 +541,7 @@ pub(super) fn fork_side((side_ax, up_ax): (V3, V3), (across, up): (f64, f64), le
 fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
     let traits = b.traits;
     let spacing = node_spacing(traits);
+    let level = level_radius(longest_internode(traits));
     chain.clear();
     let (mut p, mut d) = (sh.origin, sh.dir);
     let base_r = flare(sh.radius, sh.bearer_radius);
@@ -576,7 +577,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
                     spine, b.light, spacing, st, ahead, sh.pa, traits, None, sh.motion, recoil,
                 );
                 // The ground may turn it sooner than its own weight.
-                let to = level_off(p, d, to, longest_internode(traits));
+                let to = level_off(p, d, to, longest_internode(traits), level);
                 (turn_between(line, spine), turn_between(spine, to))
             } else {
                 (0.0, 0.0)
@@ -606,7 +607,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         // stands the internode off that line.
         line = ease_turn(line, next_spine, ds * b.supple);
         let wants = unit_or(add(line, offset), line);
-        d = level_off(p, d, ease_node(d, wants), hidden + ds);
+        d = level_off(p, d, ease_node(d, wants), hidden + ds, level);
         if st == 1 {
             // A shoot leaves its bearer along its first internode.
             chain[0].dir = d;

@@ -2875,9 +2875,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
-    "site": ". max ( 1 . 2 * ds / NODE_TURN )",
+    "site": ". max ( 1 . 2 * longest / NODE_TURN )",
     "classification": "algorithm",
-    "reason": "The arc a falling shoot levels off on over the ground is the wider of two: a fifth over the tightest its wood bends by its rate, and by what one joint turns over the internode. It shapes a heading and limits no growth (organic-sympodial-twigs R1)."
+    "reason": "The arc a falling shoot levels off on over the ground is the wider of two: a fifth over the tightest its wood bends by its rate, and by what one joint turns over the tree's longest internode. It shapes a heading and limits no growth (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
