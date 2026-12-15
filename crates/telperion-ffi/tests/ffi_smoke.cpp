@@ -473,14 +473,15 @@ int main() {
     }
     uint32_t whip_bough = TELPERION_LIMB_NONE;
     TelperionLimbInfo whip_info{};
-    float highest_y = -1e9f;
+    float best_whip_leverage = -1e9f;
     for (uint32_t i = 1; i < felled_limb_count; ++i) {
         if (i == underside_bough) continue;
         TelperionLimbInfo info{};
         CHECK(telperion_wind_limb_info(ground_only, i, &info) == TELPERION_OK, "limb info for upper whip");
         if (info.order != 2u || info.length < 0.8f) continue;
-        if (info.pivot[1] > highest_y) {
-            highest_y = info.pivot[1];
+        const float leverage = info.pivot[1] * info.length;
+        if (leverage > best_whip_leverage) {
+            best_whip_leverage = leverage;
             whip_bough = i;
             whip_info = info;
         }
