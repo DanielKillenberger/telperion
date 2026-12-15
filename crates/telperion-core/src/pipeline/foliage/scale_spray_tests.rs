@@ -991,13 +991,14 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
         "S8: zero-endpoint discontinuity at scale_appress=1e-9: max vertex move {max_eps_move:.3e} m"
     );
 
-    // S9: Fine sweep across BOTH exact sheath activation thresholds (rachis `r_eff = 1e-6`
-    // around `sa = 0.001..0.004` and lateral `pinna_mix = 0.15..0.155`), proving zero
-    // discrete optical-area jump across the actual index-count activation step.
+    // S9: Fine sweep across BOTH exact sheath activation thresholds AND through
+    // the full rachis length ramp (`sa = 0.0005..0.040`, covering `base_r = 1e-5`
+    // around `sa = 0.029`) and lateral activation (`sf = 0.150..0.156`), proving
+    // zero discrete optical-area or sheath-length jump anywhere in the ramp.
     let mut saw_rachis_activation = false;
     let mut prev_e = ez0.clone();
-    for step in 1..=25 {
-        let sa = step as f64 * 0.0005; // 0.0005 .. 0.0125
+    for step in 1..=80 {
+        let sa = step as f64 * 0.0005; // 0.0005 .. 0.0400
         let mut f = z0.clone();
         f.element.scale_appress = sa;
         let e = pipeline::build(&f, Request::drawn())
@@ -1006,21 +1007,51 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
             .element
             .unwrap();
         assert_eq!(e.validate(), Ok(()));
+        let a_prev = element_optical_area(&prev_e);
+        let a_curr = element_optical_area(&e);
+        let rel = (a_curr - a_prev).abs() / a_prev;
         if e.indices.len() > prev_e.indices.len() {
             saw_rachis_activation = true;
-            let a_prev = element_optical_area(&prev_e);
-            let a_curr = element_optical_area(&e);
-            let rel = (a_curr - a_prev).abs() / a_prev;
-            assert!(
-                rel < 0.005,
-                "S9 rachis activation at sa={sa:.4}: optical area jumped {a_prev:.8} -> {a_curr:.8} (rel={rel:.3e})"
-            );
         }
+        assert!(
+            rel < 0.005,
+            "S9 rachis ramp at sa={sa:.4}: optical area jumped {a_prev:.8} -> {a_curr:.8} (rel={rel:.3e})"
+        );
         prev_e = e;
     }
     assert!(
         saw_rachis_activation,
         "S9: test sweep did not cross rachis sheath activation"
+    );
+    // Explicitly check the `base_r = 1e-5` boundary (`sa = 0.02900286 -> 0.02900486`).
+    let mut f_b0 = z0.clone();
+    f_b0.element.scale_appress = 0.02900286;
+    let mut f_b1 = z0.clone();
+    f_b1.element.scale_appress = 0.02900486;
+    let eb0 = pipeline::build(&f_b0, Request::drawn())
+        .unwrap()
+        .outputs
+        .element
+        .unwrap();
+    let eb1 = pipeline::build(&f_b1, Request::drawn())
+        .unwrap()
+        .outputs
+        .element
+        .unwrap();
+    let fine_verts_z = n_scales * raw_stride;
+    let sheath_max_y = |e: &Element| -> f64 {
+        let max_i = *e.indices.iter().max().unwrap() as usize;
+        e.positions[fine_verts_z..=max_i]
+            .iter()
+            .map(|p| p.y)
+            .fold(0.0_f64, f64::max)
+    };
+    let dy_boundary = (sheath_max_y(&eb1) - sheath_max_y(&eb0)).abs();
+    let da_boundary = (element_optical_area(&eb1) - element_optical_area(&eb0)).abs()
+        / element_optical_area(&eb0);
+    assert!(
+        dy_boundary < 1e-4 && da_boundary < 1e-4,
+        "S9 base_r=1e-5 boundary jump: dy={dy_boundary:.6} m, rel_area={da_boundary:.3e}"
     );
 
     let mut saw_lateral_activation = false;

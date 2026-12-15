@@ -383,7 +383,8 @@ fn append_shoot_sheath(
     } else {
         0.0
     };
-    let r_span = if base_r > 1e-5 { base_r * 0.25 } else { 1e-5 };
+    let q_r = base_r * 0.25;
+    let r_span = if q_r > 1e-5 { q_r } else { 1e-5 };
     let len_gain = if r_eff > 1e-6 {
         let g = (r_eff - 1e-6) / r_span;
         if g > 1.0 {
