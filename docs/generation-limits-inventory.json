@@ -4512,12 +4512,6 @@
     "reason": "A shoot is laid until its length is, to a nanometre of rounding; every internode has positive length, so the loop ends, and it sets no cap on a shoot's internodes (organic-sympodial-twigs)."
   },
   {
-    "path": "crates/telperion-core/src/blend.rs",
-    "site": "if total > 0 . 0 {",
-    "classification": "numeric",
-    "reason": "A coupled row's mix divides by the weight of the ends that draw it, and falls back to the plain shares when none does (multistem-and-caudex-trunk)."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/grow/basal.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",

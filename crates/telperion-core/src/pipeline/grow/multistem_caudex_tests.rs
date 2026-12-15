@@ -6,7 +6,7 @@ use super::arena::{mark_main_stem, Arena};
 use super::basal::stem_share;
 use super::crown_tests::{digest, pinned};
 use super::swell::bell;
-use super::{GrowthSession, ModelConstants, Traits};
+use super::{GrowthSession, ModelConstants, Solid, Traits};
 use crate::presets::{Family, Preset, CATALOGUE};
 use crate::tree::Tree;
 use crate::wind::WindSolver;
@@ -302,16 +302,33 @@ fn only_more_rings(plain: &Tree, eased: &Tree) {
                 let (below, above) = (&eased.nodes[b.parent.unwrap() as usize], next.unwrap());
                 assert!(b.stem && above.stem, "a ring off the stem");
                 let (span, to) = (above.position - below.position, b.position - below.position);
-                // A segment starts where the pose put it, a hair off the tip
-                // it stands on: a hundredth of the ring's radius is on the line.
+                // A ring stands on the line the wood was drawn along, from
+                // the node below it to the next the tree had.
                 let off = span.cross(to).length() / span.length();
-                assert!(off < 0.01 * b.radius, "a ring {off} m off the line");
+                assert!(off < 1e-6, "a ring {off} m off the line");
                 assert!(below.radius + 1e-6 >= b.radius && b.radius + 1e-6 >= above.radius);
             }
         }
     }
     assert_eq!(p, plain.nodes.len());
     assert!(eased.nodes.len() > plain.nodes.len(), "a bole with no ring");
+}
+
+/// Every scaffold of `t`, a bough at least two fifths as thick as the stem
+/// it leaves, is seated on wood of the girth it grew: the bell is over
+/// below the lowest. Returns how many there are.
+fn scaffolds_on_grown_wood(t: &Tree) -> usize {
+    let mut scaffolds = 0;
+    for (i, n) in t.nodes.iter().enumerate().take(t.crossover).skip(1) {
+        let on = n.parent.unwrap() as usize;
+        let bearer = t.nodes[on].radius / t.swelling(on);
+        if n.stem || !t.nodes[on].stem || n.start_radius < 0.4 * bearer {
+            continue;
+        }
+        assert_eq!(t.swelling(on), 1.0, "node {i} leaves swollen wood");
+        scaffolds += 1;
+    }
+    scaffolds
 }
 
 /// A bole swollen twofold at 0.45 is three times as wide at its peak, eases
@@ -370,6 +387,18 @@ fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
         let on = now.parent.unwrap() as usize;
         assert!(swollen.nodes[on].radius >= plain.nodes[on].radius);
     }
+    scaffolds_on_grown_wood(&swollen);
+    // A decurrent crown's scaffolds, which a birch has none of.
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    (oak.age, oak.skeleton.seed) = (40.0, SEED);
+    (
+        oak.traits.form.trunk_swell,
+        oak.traits.form.crown_clear_frac,
+    ) = (2.0, 0.5);
+    assert!(
+        scaffolds_on_grown_wood(&tree(&oak)) > 0,
+        "an oak of no scaffold"
+    );
     // The swollen axis stays within its girth of where the stem stood.
     for &(i, _) in &bole {
         let moved = swollen.nodes[i].position.distance(plain.nodes[i].position);
@@ -503,6 +532,9 @@ fn a_walk_of_the_swelling_has_no_pop() {
     let wood = |f: &Family| mesh::build(f).unwrap().wood.unwrap().flattened();
     let plain = tree(&at(EASED));
     only_more_rings(&tree(&at(0.0)), &plain);
+    // A clump's stems stand off the collar, and their rings on the same wood.
+    let clump = |swell: f64| tree(&birch(14.0, 3.0, 1.0, swell, 0.45));
+    only_more_rings(&clump(0.0), &clump(EASED));
     let girth = plain.nodes[0].radius;
     let (mut before, mut drawn) = (plain.clone(), wood(&at(EASED)));
     let step = 0.05;
@@ -541,4 +573,45 @@ fn a_walk_of_the_swelling_has_no_pop() {
         widest > 2.5 && widest <= 3.0,
         "the walk ends {widest} times as wide"
     );
+}
+
+/// A stem that has just begun is drawn inside the collar it stands on: its
+/// run, a hair long, is no wider than the root and reaches no further than
+/// its own length, so no wood appears where the tree had none.
+#[test]
+fn a_stem_just_begun_is_drawn_inside_its_collar() {
+    for whole in [1.0, 2.0] {
+        let f = birch(14.0, whole + 1e-4, 0.28, 0.0, 0.45);
+        let root = tree(&f).nodes[0].clone();
+        let curve = sound(&f, "a stem just begun").curve;
+        let trunks: Vec<_> = curve.runs.iter().filter(|r| r.trunk).collect();
+        assert!(trunks.len() <= whole as usize + 1, "{whole}");
+        let born = trunks.iter().filter(|r| {
+            let tip = curve.points[(r.first + r.count - 1) as usize];
+            tip.centre.distance(root.position) < 0.01
+        });
+        assert!(born.clone().count() <= 1, "{whole}");
+        for run in born {
+            for p in &curve.points[run.first as usize..][..run.count as usize] {
+                assert!(p.radius <= trunks[0].largest_radius * (1.0 + 1e-9));
+                assert!(p.centre.y < root.position.y + 0.01, "{whole}");
+            }
+        }
+    }
+}
+
+/// A cut that takes one stem of a clump at its collar leaves the others
+/// standing, and the clump grows on with its carbon closed.
+#[test]
+fn a_stem_cut_at_its_collar_leaves_the_clump_standing() {
+    let mut g = grown(birch(6.0, 3.0, 1.0, 0.0, 0.45).traits.to_traits(), 6);
+    let seats = collars(g.arena());
+    assert_eq!(seats.len(), 3);
+    let base = g.arena().segs[seats[1]].base_v3();
+    let at = [base[0], base[2], -base[1]];
+    let cut = g.cut(&Solid::cuboid([0.; 3], 0., at, [0.05; 3], 0.));
+    assert!(cut.unwrap().removed_segments > 0);
+    assert_eq!(collars(g.arena()).len(), 2);
+    g.grow_to(8);
+    assert!(g.snapshot().max_eps_flow < 1e-11 && g.snapshot().max_eps_stock < 1e-11);
 }

@@ -135,19 +135,24 @@ fn trunk_swell_at(f: &Family) -> (f64, f64) {
 /// point is awake the values mix by their shares alone, and stay dormant.
 /// `row` reads a point's value and how far it is awake.
 fn led(points: &[(&Family, f64)], row: impl Fn(&Family) -> (f64, f64)) -> f64 {
-    let mix = |weigh: &dyn Fn(f64, f64) -> f64| -> (f64, f64) {
-        points.iter().fold((0.0, 0.0), |(sum, total), &(p, share)| {
+    // A mean lies between the values it weighs, and so inside the row's
+    // range: its rounding is held to them.
+    let mix = |weigh: &dyn Fn(f64, f64) -> f64| -> Option<f64> {
+        let (mut sum, mut total) = (0.0, 0.0);
+        let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
+        for &(p, share) in points {
             let (value, awake) = row(p);
             let w = weigh(share, awake);
-            (sum + w * value, total + w)
-        })
+            if w > 0.0 {
+                (sum, total) = (sum + w * value, total + w);
+                (low, high) = (low.min(value), high.max(value));
+            }
+        }
+        (total > 0.0).then(|| (sum / total).clamp(low, high))
     };
-    let (sum, total) = mix(&|share, awake| share * awake);
-    if total > 0.0 {
-        return sum / total;
-    }
-    let (sum, total) = mix(&|share, _| share);
-    sum / total
+    mix(&|share, awake| share * awake)
+        .or_else(|| mix(&|share, _| share))
+        .unwrap_or(f64::NAN)
 }
 
 fn apical_relax_height_hi() -> f64 {
@@ -369,6 +374,16 @@ mod tests {
         assert!(f64::abs(f.basal_spread_rad - 0.25) < 1e-12);
         assert!(f64::abs(f.trunk_swell_at - 0.3) < 1e-12);
         assert_eq!((f.basal_stems, f.trunk_swell), (1.0, 0.0));
+        // A lone awake end at its row's bound stays on it, and in range:
+        // the mean's rounding once left it an ulp outside.
+        for (at, t) in [(0.85, 0.01), (0.1, 0.09)] {
+            let f = families(&plain, &make(1.0, 0.0, 1.0, at), t).unwrap();
+            assert_eq!(f.traits.form.trunk_swell_at, at);
+            f.validate().unwrap();
+        }
+        let f = families(&plain, &make(12.0, 1.0, 0.0, 0.45), 0.07).unwrap();
+        assert_eq!(f.traits.form.basal_spread_rad, 1.0);
+        f.validate().unwrap();
         let c = make(2.0, 0.6, 0.5, 0.8);
         let perms = [
             [&plain, &clump, &c],

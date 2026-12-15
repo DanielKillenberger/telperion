@@ -6,12 +6,28 @@
 
 use super::arena::Arena;
 use super::traits::Traits;
+use crate::math::Vec3;
 use crate::tree::Node;
 use crate::{Error, Result};
 
 /// The share of the leaf a stem carries that has left it for its laterals
-/// where its clear bole ends: the crown's base, read off the foliage.
-const BOLE_LEAF_SHARE: f64 = 0.20;
+/// where its clear bole ends: the lowest scaffold, read off the foliage. The
+/// twigs a bole bears below it carry less than this between them.
+const BOLE_LEAF_SHARE: f64 = 0.05;
+
+/// Where ring `st` of a segment stands, drawn with `per_own` rings to each
+/// of its own nodes: on its own node (`own_at`), or between two of them on
+/// the line the wood is drawn along, the first from `seat`, the node the
+/// segment stands on.
+pub fn ring(seat: Vec3, own_at: impl Fn(usize) -> Vec3, st: usize, per_own: usize) -> Vec3 {
+    let to = st.div_ceil(per_own);
+    let past = st - (to - 1) * per_own;
+    if past == per_own {
+        return own_at(to);
+    }
+    let from = if to == 1 { seat } else { own_at(to - 1) };
+    from + (own_at(to) - from) * (past as f64 / per_own as f64)
+}
 
 /// Zero at 0 with no slope or curvature, one at 1 with neither.
 fn rise(t: f64) -> f64 {

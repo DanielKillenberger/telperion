@@ -29,7 +29,7 @@ Two trunk forms had no place in the tree space. A clump of stems on one root col
 
 ## Owned Paths
 
-- `crates/telperion-core/src/pipeline/grow/{basal.rs,swell.rs}` (new), `{traits_form.rs,traits.rs,arena.rs,engine.rs,propose.rs,sag.rs,convert.rs,mod.rs}`, `multistem_caudex_tests.rs` (new), `crown_tests.rs` (two helpers shared)
+- `crates/telperion-core/src/pipeline/grow/{basal.rs,swell.rs}` (new), `{traits_form.rs,traits.rs,arena.rs,engine.rs,propose.rs,sag.rs,convert.rs,damage.rs,mod.rs}`, `multistem_caudex_tests.rs` (new), `crown_tests.rs` (two helpers shared)
 - `crates/telperion-core/src/{blend.rs,capability.rs,ranges.rs,tree.rs}`, `pipeline/surface/samples.rs`
 - `crates/telperion-core/src/catalogue/tests.rs`, `suite/sweep.rs`, `tests/catalogue_identity.rs`
 - `docs/parameters.md`, `docs/generation-limits-inventory.json`, `src/browser/{parameters,presets}.generated.ts`
@@ -43,13 +43,16 @@ Built on `feat/multistem-and-caudex-trunk` from `b1c115beb` (#240), where the hi
 - **A clump is more collar segments, nothing else.** `basal::seat_stems` pushes `ceil(basalStems) - 1` segments with `parent == u32::MAX`. Mechanics, sag and the second pass already read that per segment, and `Tree` already draws the children of node 0 as trunk runs, so the wood, the roots (`nodes[0].radius`, now the radius of the collars' summed sections) and the wind needed no clump path. `try_mark_main_stem` marks one main path per collar; with one collar it marks what it marked.
 - **A fractional stem is scaled by `recruitment`.** The row that already scales an axis's extension carries the stem's share, so a stem at share 0.01 is a sprout. Its seed shoots are whole, as every axis's are (`round_half_up(share · seedInitShoots)`), which is the model's own grain: the walk test bounds a step's change in wood by a third of a seedling stem.
 - **Stems hold their lean.** Order-0 tropism and creep straightened every stem to vertical, which pulled a clump into one bundle. An order-0 axis off the collar's axis now steers and creeps toward `basal::upright`, its collar's lean; on the axis that is `+Z` by the original code path, bit for bit.
-- **The bole is read off the foliage** `[inferred]`. The brief ends the bell at "the crown scaffold fork". `swell::clear_bole` puts that where the leaf the stem still carries has fallen by a fifth of what it carries at the collar (`BOLE_LEAF_SHARE = 0.20`), linear inside the segment. At a tenth the bole ended at the first minor low branch.
+- **The bole is read off the foliage** `[inferred]`. The brief ends the bell at "the crown scaffold fork". `swell::clear_bole` puts that where the leaf the stem still carries has fallen by a twentieth of what it carries at the collar (`BOLE_LEAF_SHARE = 0.05`), linear inside the segment: the lowest scaffold, with the twigs a bole bears below it carrying less than that between them. A first build used a fifth for a longer bottle, and review round 1 (S2) showed a scaffold carrying 15% of the leaf then left swollen wood, against the brief; the test now finds every bough two fifths as thick as the stem it leaves and requires a swelling of exactly one under it, on the birch and on a decurrent oak.
 - **The swelling is drawn, not grown.** The arena keeps its pipe-model sections; `Boles::swell` multiplies node radii at conversion. Carbon, mechanics and light see the stem that grew.
 - **A swollen axis is straightened.** A tube `girth` times as wide folds on a wander its thin axis carried. Each bole node moves toward the collar-to-crown-base chord by `1 / girth²`, which is the identity at girth one.
-- **A swollen bole is drawn with 24 rings** (`BOLE_RINGS`). A young stem's bole is four nodes, and a bell sampled four times is a diamond. Segments inside a bole are drawn with whole multiples of their own nodes, so every node the tree had keeps its place and key; the first swelling adds rings on the same line and from there the node count is fixed. Measured on the synthetic baobab's trunk close-up: unswollen against `trunkSwell = 1e-6`, 152 of 1,048,576 pixels differ past 2% (PSNR 47.3 dB).
-- **The surface eases grown wood, not the bell.** `surface/samples.rs::girths` holds every fall of radius for two radii, a rule for forks. On the bell's falling side it drew the bole fat for a metre past the crown's base (drawn 0.97 m against a node radius of 0.46 m on the synthetic baobab) and creased it. `Tree::swollen` now carries each bole node's swelling; the easing runs on `radius / swelling` and the swelling is laid back on the result. With no swollen node both are `x / 1.0 · 1.0`, exact.
+- **A swollen bole is drawn with 24 rings** (`BOLE_RINGS`). A young stem's bole is four nodes, and a bell sampled four times is a diamond. Segments inside a bole are drawn with whole multiples of their own nodes, so every node the tree had keeps its place and key; the first swelling adds rings and from there the node count is fixed. A ring stands on the line the wood was already drawn along, from the node below it to the next the tree had (`swell::ring`): a clump's stem is seated off the collar, and rings laid from its arena base bent its first edge (review round 1, S4). Measured on the synthetic baobab's trunk close-up: unswollen against `trunkSwell = 1e-6`, 68 of 1,048,576 pixels differ past 2% (PSNR 50.6 dB).
+- **The surface eases grown wood, not the bell.** `surface/samples.rs::girths` holds every fall of radius for two radii, a rule for forks. On the bell's falling side it drew the bole fat for a metre past the crown's base (drawn 0.97 m against a node radius of 0.46 m on the synthetic baobab, measured before the fix) and creased it. `Tree::swollen` now carries each bole node's swelling; the easing runs on `radius / swelling` and the swelling is laid back on the result. With no swollen node both are `x / 1.0 · 1.0`, exact.
 - **Coupled blends.** A linear mix of `basalSpreadRad` from a one-stem end, or of `trunkSwellAt` from an unswollen end, would drag in a value that end never drew. `blend::led` weights each end by share times how awake it is (`basalStems - 1`, `trunkSwell`), and falls back to the shares when no end is awake.
-- **Limits inventory.** Ten new sites in `docs/generation-limits-inventory.json`, each a fraction's clamp or a visit of every collar; none bounds growth.
+- **A mean stays between its values.** `blend::led` holds its weighted mean to the lowest and highest value it weighed: the division's rounding put a lone awake end's `trunkSwellAt = 0.85` an ulp past the row's bound, which `Family::validate` refuses (review round 1, S3).
+- **A stem just begun is drawn inside its collar** (review round 1, S1, declined as a pop). Every trunk run starts at node 0 at the root's radius and falls no faster than 1 in 1, so a stem a hair long is a ring no wider than the root and no taller than itself, inside the wood already there; its height grows with its share. `a_stem_just_begun_is_drawn_inside_its_collar` reads that off the drawn curve at `1 + 1e-4` and `2 + 1e-4` stems.
+- **A cut may take a stem at its collar.** `damage::sever` indexed the wood a removed segment stood on, which a clump's second collar has none of, and panicked (security review round 1, X1). It now skips the wound bookkeeping there; `a_stem_cut_at_its_collar_leaves_the_clump_standing` was red on that panic.
+- **Limits inventory.** Nine new sites in `docs/generation-limits-inventory.json`, each a fraction's clamp or added detail; none bounds growth.
 
 Known limits, measured or read, not fixed here:
 
@@ -57,19 +60,21 @@ Known limits, measured or read, not fixed here:
 - The bell is one at the collar as the brief states, so the bole is a bottle on a narrow foot; a ground-fat baobab foot is not expressible with these rows.
 - `Tree::swollen` is not stored, as `sections`, `keys` and `grown` are not; a tree rebuilt from stored nodes alone is drawn with the fork easing on its bell.
 - The 0-to-first-swelling step adds rings; it is continuous in shape, not in vertex count.
+- A cut that takes the first stem whole is refused ("the cut leaves no tree") while other stems stand: `sever` reads the first collar as the tree, as it did.
+- Growth is discrete below a seed shoot: the walk tests bound a step's change at that grain, not at zero.
 
 Evidence: [RESULT.md](../evidence/multistem-and-caudex-trunk/RESULT.md).
 
 ## Digest
 
-`[inferred]`: the bole's end is where a fifth of the stem's leaf has left it; a swollen bole gets 24 rings; the surface's fork easing is laid under the swelling.
+`[inferred]`: the bole's end is where a twentieth of the stem's leaf has left it, the lowest scaffold; a swollen bole gets 24 rings; the surface's fork easing is laid under the swelling.
 
 Thesis: a clump is more collar segments in the one grower, and a bottle trunk is a bell laid on the clear bole at conversion; both vanish at their defaults.
 
 | | Criterion | Proof |
 |---|---|---|
 | R1 | four rows, wires 466–469, dormant | `catalogue::tests`, `catalogue_identity`, `spread_and_peak_are_dormant_on_one_unswollen_stem` |
-| R2 | stems on one collar, one light and carbon, no pop | `five_stems_share_one_collar_and_compete_for_its_light`, `every_stem_count_builds_sound_wood_roots_and_wind`, `a_stem_is_born_from_nothing`, `a_walk_from_one_stem_to_three_has_no_pop` |
+| R2 | stems on one collar, one light and carbon, no pop | `five_stems_share_one_collar_and_compete_for_its_light`, `every_stem_count_builds_sound_wood_roots_and_wind`, `a_stem_is_born_from_nothing`, `a_stem_just_begun_is_drawn_inside_its_collar`, `a_walk_from_one_stem_to_three_has_no_pop`, `a_stem_cut_at_its_collar_leaves_the_clump_standing` |
 | R3 | C² bell, 3× at the peak, crown seated | `the_bell_is_twice_continuously_differentiable`, `a_swollen_bole_is_three_times_as_wide_and_seats_its_crown`, `a_walk_of_the_swelling_has_no_pop` |
 | R4 | coupled blends | `blend::rows_a_dormant_end_cannot_draw_follow_the_end_that_is_awake` |
 | R5 | vocabulary and stills | `the_vocabulary_names_the_clump_and_the_swollen_bole`, two contact sheets |

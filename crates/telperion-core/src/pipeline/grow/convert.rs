@@ -671,14 +671,20 @@ fn convert_parts(
             0.5 * (p0.y + p1.y),
             0.5 * (p0.z + p1.z),
         );
-        for st in 1..=steps {
-            let f = (st as f64) / (steps as f64);
-            let pos = Vec3::new(
+        let seat = nodes[par_node as usize].position;
+        let own_at = |j: usize| {
+            let f = (j as f64) / (own as f64);
+            Vec3::new(
                 p0.x + f * (p1.x - p0.x),
                 p0.y + f * (p1.y - p0.y),
                 p0.z + f * (p1.z - p0.z),
-            );
-            if st * 2 == steps {
+            )
+        };
+        for st in 1..=steps {
+            let f = (st as f64) / (steps as f64);
+            let pos = super::swell::ring(seat, own_at, st, per_own);
+            // The segment's own middle node, whatever rings stand around it.
+            if st % per_own == 0 && (st / per_own) * 2 == own {
                 mid_pt = pos;
             }
             let r_st = r + (tip_r - r) * f;
