@@ -11,8 +11,8 @@ Implemented the **Opposite & Decussate Leaf + Branch Attachment** botanical capa
 
 ## Synthetic Visual Proof Specimens (RTX 3080, 1024×1024 WebGPU Studio)
 
-- **Code commit:** `4bc6250542a5bd1809398d4f038f8c1d741130ca` (merged with `origin/master` `047db27e4`, including PR #240's organically curved woody twigs and PR #243)
-- **Render timestamp (UTC):** `2026-12-15T12:07:13Z`
+- **Code commit:** `7b7f1fb03b96d60b91c5a625370108e14d78f279` (merged with `origin/master` `047db27e4`, including PR #240's organically curved woody twigs and PR #243)
+- **Render timestamp (UTC):** `2026-12-15T12:13:52Z`
 - **Capture command:**
   `flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~ cargo test --profile ci -p telperion-render --test opposite_attachment_gallery -- --ignored --nocapture`
 
@@ -21,7 +21,7 @@ All 22 full-resolution `1024×1024` PNGs saved under `/tmp/telperion-gallery/opp
 | Specimen | Variant | Curve Runs | Foliage Instances | Height | Visual Inspection |
 |---|---|---:|---:|---:|---|
 | Synthetic European Ash (age 35, seed 42) | `0.0` baseline | 16,989 | 57,401 | 7.42 m | Deciduous broadleaf dome with staggered alternate limbs & leaves |
-| Synthetic European Ash (age 35, seed 42) | `1.0` opposite | 33,379 | 52,815 | 7.26 m | Ascending deciduous broadleaf dome with organic asymmetrical `180°` opposite / `90°` decussate scaffold pairs & opposite leaves reaching distal twig tips |
+| Synthetic European Ash (age 35, seed 42) | `1.0` opposite | 33,379 | 52,815 | 7.25 m | Ascending deciduous broadleaf dome with organic asymmetrical `180°` opposite / `90°` decussate scaffold pairs & opposite leaves reaching distal twig tips |
 | Synthetic Sugar Maple (age 18, seed 7) | `0.0` baseline | 1,852 | 2,638 | 5.12 m | Ascending maple crown with staggered alternate branches & single palmate leaves |
 | Synthetic Sugar Maple (age 18, seed 7) | `1.0` opposite | 3,428 | 2,502 | 4.95 m | Ascending maple crown with unmistakable `180°` opposite V-pairs, paired twigs, and opposite palmate leaf pairs clothing distal twig tips |
 | Isolated Woody Shoot (age 9, seed 42, `0°` & `90°`) | `0.0` vs `1.0` | 143 vs 342 | 1,292 vs 1,634 | 4.64 vs 4.56 m | 4 consecutive shared trunk nodes cleanly inside frame alternating `0° <-> 90°` between orthogonal views |
@@ -33,7 +33,7 @@ All 22 full-resolution `1024×1024` PNGs saved under `/tmp/telperion-gallery/opp
 
 ## Base vs Head 12-Preset Bit-Identity Proof (`0.0` Dormancy)
 
-Verified byte-for-byte identity of `skeleton`, `element`, `wood`, `leaves`, `structure`, and `field` across all 12 shipped presets at `seed=7, age=12` comparing an isolated detached base worktree (`b1c115beb`) against `4bc625054` via `artifact_digest <preset> 7 12 | sha256sum`:
+Verified byte-for-byte identity of `skeleton`, `element`, `wood`, `leaves`, `structure`, and `field` across all 12 shipped presets at `seed=7, age=12` comparing an isolated detached base worktree (`b1c115beb`) against `7b7f1fb03` via `artifact_digest <preset> 7 12 | sha256sum`:
 
 | Preset | Base (`b1c115beb`) == Head SHA-256 |
 |---|---|
@@ -52,7 +52,7 @@ Verified byte-for-byte identity of `skeleton`, `element`, `wood`, `leaves`, `str
 
 ## Verification
 
-- `cargo test --profile ci -p telperion-core --lib opposite_attachment_tests`: 12/12 passed
+- `cargo test --profile ci -p telperion-core --lib opposite_attachment_tests`: 13/13 passed
 - `cargo test --profile ci -p telperion-core --lib opposite_fork_threshold_tests`: 1/1 passed
 - `cargo test --profile ci -p telperion-core --test capability`: 11/11 passed
 - `cargo test --profile ci -p telperion-core --test catalogue_identity`: 8/8 passed
@@ -62,7 +62,7 @@ Verified byte-for-byte identity of `skeleton`, `element`, `wood`, `leaves`, `str
 - `cargo test --profile ci -p telperion-core --lib crown_tests`: 6/6 passed
 - `cargo test --profile ci -p telperion-render --lib compile_size`: 2/2 passed
 - `cargo test --profile ci -p telperion-core --no-default-features --lib`: 176/176 passed (6 ignored)
-- `npm run build && node scripts/artifact-budgets.mjs`: passed (`dist/telperion.wasm` 1,138,264 / 1,338,000 B; `dist/presets.js` 137,936 / 200,000 B)
+- `npm run build && node scripts/artifact-budgets.mjs`: passed (`dist/telperion.wasm` 1,138,294 / 1,338,000 B; `dist/presets.js` 137,936 / 200,000 B)
 - `npx vitest run`: 54/54 files, 557/557 tests passed
 - `npm run typecheck`: passed
 - `cargo fmt --all --check`: passed
