@@ -157,10 +157,11 @@ pub struct Tree {
     /// its swelling, a multiple of the wood it grew
     /// (`/traits/form/trunkSwell`), in node order: the drawn girth's easing
     /// is laid on the grown wood under it, so the bell's own fall is not
-    /// eased again as a fork's is. With each stands the radius its edge
-    /// started at as it grew, which the swollen start no longer tells
-    /// (`Node::start_radius` is held to the ring it ends on), for the roots'
-    /// budget on the wood that grew. Empty on every tree that swells
+    /// eased again as a fork's is. With each stands the swelling of its
+    /// edge's start, which is not the swelling of the ring below it where
+    /// `Node::start_radius` is held to the ring it ends on: the roots are
+    /// budgeted on the wood that grew. Both are multiples, so whatever
+    /// scales the tree's radii afterwards leaves them true. Empty on every tree that swells
     /// none, and never stored, as `sections` is.
     #[cfg_attr(feature = "json", serde(skip))]
     pub swollen: Vec<(u32, f64, f64)>,
@@ -336,7 +337,7 @@ impl Tree {
         let found = self.swollen.binary_search_by_key(&(i as u32), |s| s.0);
         found.map_or((node.start_radius, node.radius), |at| {
             let (_, swelling, start) = self.swollen[at];
-            (start, node.radius / swelling)
+            (node.start_radius / start, node.radius / swelling)
         })
     }
     /// Node `i`'s grown wood (`grown`), or its chord from its parent where

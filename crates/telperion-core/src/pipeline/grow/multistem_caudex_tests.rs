@@ -405,6 +405,57 @@ fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
     let volume = crate::pipeline::roots::shoot_volume;
     let (grew, kept) = (volume(&plain), volume(&swollen));
     assert!(kept <= grew && kept > 0.995 * grew, "{kept} of {grew} m³");
+    // So it is on a tree its scale enlarges after the swelling, and on a
+    // palm in its establishment, which narrows a stem by its height: each
+    // swollen ring's grown radii are the unswollen tree's. A palm's leaf
+    // bases stand out of the bark as drawn, so its stem's wood is compared.
+    let mut scaled = birch(25.0, 1.0, 0.0, 0.0, 0.45);
+    (scaled.supernatural.enabled, scaled.supernatural.scale) = (true, 2.0);
+    // A tree twice the size grew twice the radii, at each ring's start too.
+    let twice = |scale: f64| {
+        let mut f = scaled.clone();
+        f.supernatural.enabled = true;
+        (f.supernatural.scale, f.traits.form.trunk_swell) = (scale, 2.0);
+        tree(&f)
+    };
+    let (one, two) = (twice(1.0), twice(2.0));
+    assert!(!one.swollen.is_empty() && one.swollen == two.swollen);
+    for &(i, ..) in &one.swollen {
+        let (was, now) = (one.as_grown(i as usize), two.as_grown(i as usize));
+        let off = (now.0 / was.0 - 2.0).abs().max((now.1 / was.1 - 2.0).abs());
+        assert!(off < 1e-12, "node {i}: {now:?} of {was:?}");
+    }
+    let mut palm = Preset::DatePalm.parameters();
+    (palm.age, palm.skeleton.seed) = (6.0, SEED);
+    for (preset, family, near) in [("scaled", scaled, 1e-9), ("palm", palm, 1e-4)] {
+        let grow = |swell: f64| {
+            let mut f = family.clone();
+            f.traits.form.trunk_swell = swell;
+            tree(&f)
+        };
+        let (plain, swollen) = (grow(EASED), grow(2.0));
+        let widest = swollen.swollen.iter().map(|s| s.1).fold(0.0, f64::max);
+        assert!(widest > 2.9, "{preset} swollen {widest}");
+        for &(i, ..) in &swollen.swollen {
+            let (was, now) = (plain.as_grown(i as usize), swollen.as_grown(i as usize));
+            let off = ((now.0 / was.0 - 1.0).abs()).max((now.1 / was.1 - 1.0).abs());
+            assert!(off < near, "{preset} node {i}: {now:?} of {was:?}");
+        }
+        let wood = |t: &Tree| -> f64 {
+            let stem = (1..t.nodes.len()).filter(|&i| t.nodes[i].stem);
+            let cone = |i: usize| {
+                let on = t.nodes[i].parent.unwrap() as usize;
+                let (a, b) = t.as_grown(i);
+                t.nodes[on].position.distance(t.nodes[i].position) * (a * a + a * b + b * b)
+            };
+            stem.map(cone).sum()
+        };
+        let (grew, kept) = (wood(&plain), wood(&swollen));
+        assert!(
+            kept <= grew * (1.0 + near) && kept > 0.99 * grew,
+            "{preset}: {kept} of {grew}"
+        );
+    }
     // A seedling's one segment is all bole, and its bell is sampled whole.
     let seedling = tree(&birch(1.0, 1.0, 0.0, 2.0, 0.45));
     let widest = seedling.swollen.iter().map(|s| s.1).fold(0.0, f64::max);

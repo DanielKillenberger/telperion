@@ -134,8 +134,8 @@ impl<'a> Boles<'a> {
     }
 
     /// Multiplies the radius of every bole by `1 + trunkSwell · bell`, and
-    /// returns each swollen node with its swelling and the radius its edge
-    /// started at as it grew, in node order. A stem
+    /// returns each swollen node with its swelling and its edge's start's,
+    /// in node order. A stem
     /// growing in swells by its share of a whole stem, so it is born
     /// unswollen as it is born from nothing. The root swells to carry the
     /// feet of the stems on it, each by the wood it brings.
@@ -180,7 +180,6 @@ impl<'a> Boles<'a> {
                 let girth = swelling(d);
                 let at = node as u32;
                 let node = &mut nodes[node];
-                swollen.push((at, girth, node.start_radius));
                 // The swelling engulfs the stem's wander: an axis `girth`
                 // times as wide keeps the square of that less of its wander
                 // about its own line, so each ring leans, and its rim steps,
@@ -191,7 +190,9 @@ impl<'a> Boles<'a> {
                 // An edge's proximal radius is never under its distal one
                 // (`Tree::validate`), so where the bole widens upward the
                 // edge starts at the girth it ends on.
-                node.start_radius = (node.start_radius * swelling(below)).max(node.radius);
+                let start = (node.start_radius * swelling(below)).max(node.radius);
+                swollen.push((at, girth, start / node.start_radius));
+                node.start_radius = start;
                 below = d;
             }
         }
@@ -199,7 +200,7 @@ impl<'a> Boles<'a> {
         // roots are laid out for the root that grew and drawn this much wider.
         if grown > 0.0 && feet > grown {
             let foot = (feet / grown).sqrt();
-            swollen.push((0, foot, nodes[0].start_radius));
+            swollen.push((0, foot, foot));
             nodes[0].radius *= foot;
             nodes[0].start_radius *= foot;
         }
