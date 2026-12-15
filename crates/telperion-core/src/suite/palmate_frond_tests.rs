@@ -1022,6 +1022,18 @@ fn a_compound_leaf_builds_under_scale_appression_and_a_flattened_spray() {
             hand.positions.len(),
             whole + 6 * blade + 8 * (whole - blade)
         );
+        // An appressed blade's base is drawn back down its connector, and
+        // it is that base which stands on the station, under its own stalk.
+        let (each, stalks) = (whole - blade, whole + 6 * blade + whole - blade);
+        for i in 0..7 {
+            let first = if i == 0 { 0 } else { whole + (i - 1) * blade };
+            let near = hand.positions[stalks + i * each + 8];
+            let gap = near.distance(hand.positions[first]);
+            assert!(
+                gap < 1e-12,
+                "leaflet {i} is {gap} m off its stalk at {appress}"
+            );
+        }
         let drawn = pipeline::build(&f, request)
             .unwrap()
             .outputs

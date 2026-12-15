@@ -67,6 +67,12 @@ pub(crate) fn compound(
         Some(a) => (a.vertices.end, base.positions[a.vertices.end + 9]),
         None => (whole, Vec3::ZERO),
     };
+    // The blade's own base, which an appressed scale draws back down its
+    // connector (`element::build_element`): that is what stands on a station.
+    let seat = match &base.anatomy {
+        Some(a) => base.positions[a.vertices.start].y,
+        None => hastula.y,
+    };
     // The connector's vertices, and whether the rachis is drawn with them:
     // only where its end is a point of its own.
     let stalk = whole - blade;
@@ -102,8 +108,9 @@ pub(crate) fn compound(
         let (face, side) = leaf_frame(leaflet.axis, toward, leaflet.run, Vec3::X);
         let share = leaflet.share.unwrap_or(1.0);
         let at = rachis(station(i, count, p, None).0);
-        let stood =
-            |v: Vec3| at + (side * v.x + leaflet.axis * (v.y - hastula.y) + face * v.z) * share;
+        let from =
+            |v: Vec3, y: f64| at + (side * v.x + leaflet.axis * (v.y - y) + face * v.z) * share;
+        let (stood, stalk_stood) = (|v: Vec3| from(v, seat), |v: Vec3| from(v, hastula.y));
         if let Some(stem) = stem {
             // The connector's near ring on the station, its far in the blade.
             let along = |v: &Vec3| match v.y > 0.5 * hastula.y {
@@ -111,7 +118,7 @@ pub(crate) fn compound(
                 false => hastula.y,
             };
             let stems = base.positions[blade..].iter();
-            stemmed.extend(stems.map(|v| stood(Vec3::new(v.x, along(v), v.z))));
+            stemmed.extend(stems.map(|v| stalk_stood(Vec3::new(v.x, along(v), v.z))));
         }
         if i == 0 {
             for v in &mut positions[..blade] {

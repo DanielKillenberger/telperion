@@ -467,6 +467,19 @@ fn append_shoot_sheath(
     }
 }
 
+/// A sheath's rings past its first: the rachis's, then a pinna's.
+const SHEATH_STEPS: (usize, usize) = (4, 3);
+
+/// The most one spray's sheaths add, in vertices and in indices: a ring of
+/// four at each step and its first, two triangles a side and two a cap. A
+/// spray of free needles reserves them too, a few hundred words unused.
+pub(super) fn sheaths() -> (usize, usize) {
+    let of = |steps: usize| (4 * (steps + 1), 3 * (8 * steps + 4));
+    let (rachis, pinna) = (of(SHEATH_STEPS.0), of(SHEATH_STEPS.1));
+    let pinnae = fan_defs().len() - 1;
+    (rachis.0 + pinnae * pinna.0, rachis.1 + pinnae * pinna.1)
+}
+
 fn build_conifer_frond(
     base: &Element,
     density: f64,
@@ -511,12 +524,13 @@ fn build_conifer_frond(
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
     // Every needle, the mid level's every third again and the far level's
-    // quads: each store at its final size, so none grows past a reserve
-    // but by a scale spray's own sheaths, a bounded few rings a segment.
-    let drawn = n_base_v * (n_needles + n_needles.div_ceil(3)) + FAR.0;
+    // quads, and a scale spray's sheaths: each store at its final size, so
+    // none grows past its reserve.
+    let sheath = sheaths();
+    let drawn = n_base_v * (n_needles + n_needles.div_ceil(3)) + FAR.0 + sheath.0;
     let mut positions = room(drawn)?;
-    let mut indices = room(fine_indices.len() * n_needles + base.indices.len())?;
-    let mut coarse = room(coarse_indices.len() * n_needles + base.indices.len())?;
+    let mut indices = room(fine_indices.len() * n_needles + base.indices.len() + sheath.1)?;
+    let mut coarse = room(coarse_indices.len() * n_needles + base.indices.len() + sheath.1)?;
     let mut coords = room(if has_coords { 2 * drawn } else { 0 })?;
     let mut mid_needles = Vec::with_capacity(n_needles.div_ceil(3));
     let mut axis_length = 0.0_f64;
@@ -758,7 +772,10 @@ fn build_conifer_frond(
             } else {
                 core_r * 0.65
             };
-            let steps = if is_rachis { 4 } else { 3 };
+            let steps = match is_rachis {
+                true => SHEATH_STEPS.0,
+                false => SHEATH_STEPS.1,
+            };
             append_shoot_sheath(
                 seg,
                 len,
