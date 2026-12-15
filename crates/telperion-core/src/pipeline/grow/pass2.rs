@@ -129,6 +129,8 @@ pub struct SummerAssimilate {
     pub shared_renewal: Vec<f64>,
     junction: Vec<f64>,
     dominance: f64,
+    reach_scale: f64,
+    site_bias: [f64; 2],
     pub c_gross: f64,
     pub r_maint_due: f64,
 }
@@ -140,14 +142,37 @@ impl SummerAssimilate {
     pub fn tip_g(&self, i: usize, arena: &Arena, traits: &Traits, mc: &ModelConstants) -> f64 {
         let s = &arena.segs[i];
         let g = traits.hydraulic_g(s.tip_v3()[2], s.path_len, mc);
-        g * self.extension_factor(i, s.path_len, traits)
+        let site_reach = if s.order > 0 && traits.whorl_strength > 0.0 {
+            let h = s.heading_v3();
+            let hxy = h[0].hypot_fixed(h[1]);
+            if hxy > mc.eps_vec {
+                let align = (h[0] * self.site_bias[0] + h[1] * self.site_bias[1]) / hxy;
+                (1.15 * traits.whorl_strength * align).exp_fixed()
+            } else {
+                1.0
+            }
+        } else {
+            1.0
+        };
+        g * self.extension_factor_scaled(i, s.path_len, site_reach, traits)
     }
 
     pub fn extension_factor(&self, i: usize, path: f64, traits: &Traits) -> f64 {
+        self.extension_factor_scaled(i, path, 1.0, traits)
+    }
+
+    fn extension_factor_scaled(
+        &self,
+        i: usize,
+        path: f64,
+        site_reach: f64,
+        traits: &Traits,
+    ) -> f64 {
         let reach = (path - self.junction[i]).max(0.);
 
         let head = 1.0 + 4.0 * (self.junction[i] / traits.height_scale).powi(2);
-        let q = self.dominance * reach * head / traits.shoot_max_m;
+        let q =
+            self.dominance * self.reach_scale * reach * head / (traits.shoot_max_m * site_reach);
         1.0 / (1.0 + q.powi(8))
     }
 }
@@ -160,6 +185,21 @@ pub fn run_pass2a_summer(
     h_tree: f64,
     r_ls: f64,
     n_sap: f64,
+    traits: &Traits,
+    mc: &ModelConstants,
+) -> SummerAssimilate {
+    run_pass2a_summer_with_reach(arena, light, h_tree, r_ls, n_sap, 1.0, [0.0; 2], traits, mc)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_pass2a_summer_with_reach(
+    arena: &mut Arena,
+    light: &LightField,
+    h_tree: f64,
+    r_ls: f64,
+    n_sap: f64,
+    reach_scale: f64,
+    site_bias: [f64; 2],
     traits: &Traits,
     mc: &ModelConstants,
 ) -> SummerAssimilate {
@@ -266,6 +306,8 @@ pub fn run_pass2a_summer(
         shared_renewal,
         junction,
         dominance,
+        reach_scale,
+        site_bias,
         c_gross,
         r_maint_due,
     }

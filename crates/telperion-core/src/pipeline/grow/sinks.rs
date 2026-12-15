@@ -11,6 +11,7 @@ const TAG_LAT_DRAW: u64 = 0x4C41_5444;
 const TAG_BEARER_DRAW: u64 = 0x4245_4152;
 const TAG_WAKE_DRAW: u64 = 0x5741_4B45;
 const TAG_ABORT_DRAW: u64 = 0x4142_4F52;
+const TAG_TERM_CHECK: u64 = 0x5445_524D;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SinkKind {
@@ -34,6 +35,8 @@ pub struct SinkCandidate {
     pub grad_light: V3,
     pub pa_new: f64,
     pub share: f64,
+    /// Smooth terminal bud hesitation factor in `(0, 1]` (1.0 on ~95% of flushes).
+    pub term_check: f64,
 }
 
 /// What an apex of this order turns to at `tip`: the light gradient, the
@@ -66,6 +69,8 @@ pub fn build_sink_candidates(
     r_ls: f64,
     n_sap: f64,
     year: u32,
+    yr_mod: f64,
+    site_bias: [f64; 2],
     c_avail: f64,
     traits: &Traits,
     mc: &ModelConstants,
@@ -76,6 +81,12 @@ pub fn build_sink_candidates(
     let c_path_unit = traits.path_unit_cost(n_sap);
     let inv_pipe = 1.0 / (r_ls * 1e4);
     let pa_step_eff = traits.pa_step_eff(mc);
+    let root_key = segs[0].key;
+    // Continuous low-bole sympodial onset modulated by clear-bole fraction and seed propensity.
+    let fork_prop = unit_f64(key_mix(root_key, 0, TAG_ABORT_DRAW, 1));
+    let clear_lift = 2.6 * traits.crown_clear_frac;
+    let z_fork_lo = 0.75 + clear_lift * (0.45 + 0.55 * fork_prop);
+    let z_fork_hi = mc.abort_min_h + clear_lift * 0.25 * fork_prop;
     let mut cands = Vec::new();
 
     for (i, s) in segs.iter().enumerate() {
@@ -100,11 +111,37 @@ pub fn build_sink_candidates(
                 * traits.clear_be_mult(tip[2], h_tree, summer.is_main[i], s.drive)
                 - summer.shared_renewal[i];
             let v_self = s.extension(traits, mc);
-            let l_cap = traits.shoot_max_m * v_self * g_tip;
+            // Lever 2a directional PAR growth response on lateral shoots facing the
+            // brighter microsite sky hemisphere (zero-sum over azimuth, dormant at 0).
+            let site_lat_mod = if s.order > 0 {
+                let h = s.heading_v3();
+                let hxy = h[0].hypot_fixed(h[1]);
+                let align = if hxy > mc.eps_vec {
+                    (h[0] * site_bias[0] + h[1] * site_bias[1]) / hxy
+                } else {
+                    0.0
+                };
+                1.0 + (0.14 + 0.70 * traits.whorl_strength) * align
+            } else {
+                1.0
+            };
+            // Lever 5: Rare smooth developmental terminal bud hesitation (~5% of flushes
+            // on branching main leaders past establishment) enabling organic bayonet crooks.
+            // Keyed on `root_key` + `year` so fixed-seed trait walks experience the exact
+            // same hesitation years without discrete leader-key jumps.
+            let term_check = if s.order == 0 && year >= 3 {
+                let u_check = unit_f64(key_mix(root_key, u64::from(year), TAG_TERM_CHECK, 0));
+                let h_check = super::trait_curves::smoothstep(1.5, 3.0, tip[2]);
+                let dip = 1.0 - super::trait_curves::smoothstep(0.0, 0.05, u_check);
+                1.0 - 0.40 * traits.branch_activity() * h_check * dip
+            } else {
+                1.0
+            };
+            let l_cap = traits.shoot_max_m * v_self * g_tip * yr_mod * site_lat_mod * term_check;
             if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
                 let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
                 let u_abort = unit_f64(key_mix(s.key, u64::from(year), TAG_ABORT_DRAW, 0));
-                let h_ramp = ((tip[2] - 2.0) / (mc.abort_min_h - 1.0).max(0.5)).clamp(0.0, 1.0);
+                let h_ramp = super::trait_curves::smoothstep(z_fork_lo, z_fork_hi, tip[2]);
                 let p_relay = traits.relay_prob(h_ramp, s.pa, s.order, mc);
                 // A more dominant axis yields less to its competitor. Spread
                 // each keyed bud's recruitment over a band of abortion rates.
@@ -167,6 +204,7 @@ pub fn build_sink_candidates(
                         grad_light: light_pull(light, traits, s.order, tip),
                         pa_new: s.pa,
                         share: 1.0,
+                        term_check,
                     });
                 }
             }
@@ -195,6 +233,7 @@ pub fn build_sink_candidates(
                         grad_light: [0.0; 3],
                         pa_new: s.pa,
                         share: 1.0,
+                        term_check: 1.0,
                     });
                 }
             }
@@ -254,6 +293,7 @@ pub fn build_sink_candidates(
                             grad_light: [0.0; 3],
                             pa_new: pa_epi,
                             share,
+                            term_check: 1.0,
                         });
                     }
                 }

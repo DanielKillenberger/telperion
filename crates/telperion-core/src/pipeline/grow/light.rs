@@ -43,6 +43,13 @@ pub struct LightScratch {
 
 /// Standard overcast sky directions (zenith + 60 deg ring + 30 deg ring, 9 rays summing to 1).
 pub(super) fn sky_directions() -> [(V3, f64); 9] {
+    sky_directions_tilted(0.0, 0.0)
+}
+
+/// Overcast sky directions with optional zero-sum microsite directional weight modulation
+/// (`1 + a_site * cos(az_ray - phi_site)` on non-zenith rings, renormalized so total weight == 1.0).
+/// Strictly bit-identical to `sky_directions()` when `a_site == 0.0`.
+pub(super) fn sky_directions_tilted(phi_site: f64, a_site: f64) -> [(V3, f64); 9] {
     let std_cum = |deg: f64| -> f64 {
         let s = deg.to_radians().sin_fixed();
         (s * s * 0.5 + (2.0 / 3.0) * s * s * s) / (7.0 / 6.0)
@@ -54,19 +61,32 @@ pub(super) fn sky_directions() -> [(V3, f64); 9] {
     let mut dirs = [([0.0, 0.0, 1.0], b0); 9];
     let rings = [(60.0_f64, 0.0_f64, b1), (30.0_f64, 45.0_f64, b2)];
     let mut idx = 1;
+    let mut sum = b0;
     for (elev_deg, turn_deg, share) in rings {
         let e = elev_deg.to_radians();
         for k in 0..4 {
             let a = (turn_deg + 90.0 * f64::from(k)).to_radians();
+            let weight = if a_site != 0.0 {
+                share * (1.0 + a_site * (a - phi_site).cos_fixed())
+            } else {
+                share
+            };
             dirs[idx] = (
                 [
                     e.cos_fixed() * a.cos_fixed(),
                     e.cos_fixed() * a.sin_fixed(),
                     e.sin_fixed(),
                 ],
-                share,
+                weight,
             );
+            sum += weight;
             idx += 1;
+        }
+    }
+    if a_site != 0.0 && sum > 0.0 {
+        let inv = 1.0 / sum;
+        for (_, w) in &mut dirs {
+            *w *= inv;
         }
     }
     dirs
@@ -168,13 +188,33 @@ impl LightField {
         occluders: &Arc<[Occluder]>,
     ) -> crate::Result<Self> {
         let dirs = sky_directions();
-        Self::try_build_inner(
+        Self::try_build_with_neighbors_and_sky(
             deposits,
             extinction_k,
             scratch,
             external,
             occluders,
             &dirs,
+        )
+    }
+
+    /// The sweep with custom zero-sum sky ray weights (microsite directional sky bias)
+    /// under neighbours' crowns and solid obstacles.
+    pub(super) fn try_build_with_neighbors_and_sky(
+        deposits: &[(V3, f64)],
+        extinction_k: f64,
+        scratch: &mut LightScratch,
+        external: &[ExternalCanopy],
+        occluders: &Arc<[Occluder]>,
+        dirs: &[(V3, f64); 9],
+    ) -> crate::Result<Self> {
+        Self::try_build_inner(
+            deposits,
+            extinction_k,
+            scratch,
+            external,
+            occluders,
+            dirs,
             false,
             false,
         )

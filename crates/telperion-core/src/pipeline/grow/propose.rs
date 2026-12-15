@@ -201,24 +201,25 @@ fn steer_dir(
     let trop_perp = sub(u_trop, scale(h, dot(u_trop, h)));
     let eta = wander_perp(key_mix(s.key, u64::from(year), TAG_WANDER, 0), h, sd);
     let activity = traits.branch_activity();
-    let drift = if s.order == 0 {
-        // Transport the seed's preferred bend with the stem. The slow
-        // oscillation changes curvature without consulting the final age.
+    let w_at = traits.wander_at(s.pa);
+    let drift_term = if s.order == 0 {
+        // Transport the seed's preferred bend with the stem. Lower spatial
+        // frequency (~0.22 rad/m, ~29 m wavelength) with bounded coherent sweep
+        // rate preserves gentle organic bole sweep across all species without
+        // runaway lean on high-wander trees.
         let phase = unit_f64(root) * std::f64::consts::TAU;
-        let bend = 0.28 + 0.80 * (phase + 0.55 * s.path_len).sin_fixed();
+        let bend = 0.25 + 0.75 * (phase + 0.22 * s.path_len).sin_fixed();
         let sweep = wander_perp(root ^ TAG_WANDER, h, sd);
+        let sweep_rate = 0.12 * activity * (w_at / (w_at + 0.14));
         add(
-            scale(eta, 1.0 - 0.30 * activity),
-            scale(sweep, bend * activity),
+            scale(eta, w_at * (1.0 - 0.30 * activity)),
+            scale(sweep, bend * sweep_rate),
         )
     } else {
-        eta
+        scale(eta, w_at)
     };
     let seek = traits.light_seek(s.order);
-    add(
-        add(scale(trop_perp, tau), scale(g_perp, seek)),
-        scale(drift, traits.wander_at(s.pa)),
-    )
+    add(add(scale(trop_perp, tau), scale(g_perp, seek)), drift_term)
 }
 
 fn tilt_from_frame(h: V3, sd: V3, phi: f64, angle: f64) -> (V3, V3) {
@@ -345,7 +346,17 @@ pub fn build_proposal(
                     continue;
                 }
                 let base = s.tip_v3();
-                let (h_prime, s_prime) = steered(heading, side, steer, l_new);
+                let (h_steered, s_steered) = steered(heading, side, steer, l_new);
+                // Smooth bayonet-crook deflection when a terminal bud hesitates (`term_check < 1.0`).
+                let (h_prime, s_prime) = if cand.term_check < 1.0 {
+                    let phi_crook =
+                        unit_f64(key_mix(segs[0].key, u64::from(year), TAG_CONT_KEY, 7))
+                            * std::f64::consts::TAU;
+                    let crook_ang = 0.16 * (1.0 - cand.term_check);
+                    tilt_from_frame(h_steered, s_steered, phi_crook, crook_ang)
+                } else {
+                    (h_steered, s_steered)
+                };
                 if record {
                     cont_parents.push(cand.seg_idx);
                 }
@@ -462,13 +473,30 @@ pub fn build_proposal(
                     let flank_p = unit_or(cross([0.0, 0.0, 1.0], leader), frame);
                     let phi_f = dot(flank_p, bn_p).atan2_fixed(dot(flank_p, frame));
                     let whorl = traits.whorl_at(axis);
+                    // Zero-mean per-whorl spoke count variation plus gentle dormancy-gap
+                    // compensation so conifer whorls vary organically (3-7 uneven limbs
+                    // with natural gaps) without starving mean lateral carbon demand.
+                    let u_whorl_n = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999));
+                    let whorl_n_mod = 1.0 + 0.24 * whorl * (2.0 * u_whorl_n - 1.0);
+                    let expected = expected * whorl_n_mod * (1.0 + 0.20 * whorl);
                     for j in 0..expected.ceil() as u32 {
                         let lat_key = key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
-                        let bud = super::trait_curves::smoothstep(
+                        let bud_raw = super::trait_curves::smoothstep(
                             0.0,
                             0.22,
                             expected - f64::from(j) - 0.78 * cand.u_draw,
                         );
+                        let inter = if j % 3 == 2 { whorl } else { 0.0 };
+                        // Smooth per-bud keyed dormancy/suppression attenuation: dormant
+                        // (`1.0`) when `whorl == 0`, rising smoothly with `whorl` to form
+                        // organic 3-6 uneven limbs with natural gaps on conifer whorls.
+                        let u_dorm = unit_f64(key_mix(lat_key, 13, 14, 15));
+                        let gap_cut = 0.07 * whorl * (1.0 - 0.55 * inter);
+                        let dorm_gate = 1.0
+                            - whorl
+                                * (1.0
+                                    - super::trait_curves::smoothstep(0.0, 0.06, u_dorm - gap_cut));
+                        let bud = bud_raw * dorm_gate;
                         if bud == 0.0 {
                             continue;
                         }
@@ -476,11 +504,11 @@ pub fn build_proposal(
                         let rank =
                             (f64::from(j) + 0.5 + unit_f64(lat_key) * 0.5) / (expected + 1.0);
                         let t_base = t_start + (1.0 - t_start) * rank;
-                        let inter = if j % 3 == 2 { whorl } else { 0.0 };
                         let t_attach = t_base + whorl * (0.83 + 0.16 * rank - t_base)
                             - inter * (0.55 - 0.34 * rank);
                         let attach_pos = add(base, scale(leader, t_attach * l_new));
-                        let phi_jitter = (unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5) * 0.65;
+                        let phi_jitter =
+                            (unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5) * (0.65 + 0.30 * whorl);
                         let phi_sp = phi0 + f64::from(j) * traits.phyllotaxis_rad + phi_jitter;
                         let phi = if p_eff > 0.0 {
                             let target = phi_f + std::f64::consts::PI * f64::from(j & 1);
@@ -495,7 +523,8 @@ pub fn build_proposal(
                         let pitch = unit_f64(key_mix(lat_key, 7, 8, 9)) - 0.5;
                         let ins_j = ins_lat * (1.0 + 0.40 * pitch + 0.08 * inter);
                         let strength = unit_f64(key_mix(lat_key, 10, 11, 12));
-                        let l_lat_j = l_lat * bud * (0.76 + 0.48 * strength) * (1.0 - 0.26 * inter);
+                        let vigor_mult = 0.64 + 0.72 * strength;
+                        let l_lat_j = l_lat * bud * vigor_mult * (1.0 - 0.26 * inter);
                         let (h_lat, s_lat) = tilt_from_frame(leader, frame, phi, ins_j);
                         let lat_tip = add(attach_pos, scale(h_lat, l_lat_j));
                         let lat_shoots = traits.birth_n_init(lat_key, l_lat_j, mc);

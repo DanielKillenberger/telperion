@@ -55,7 +55,7 @@ impl Segment {
     }
 
     pub fn child_drive(&self, key: u64, order: u8) -> f32 {
-        let renewal = if order == self.order { 0.035 } else { 0.55 };
+        let renewal = if order == self.order { 0.035 } else { 0.75 };
         let draw = Self::drive_draw(key);
         self.drive + renewal * (draw - self.drive)
     }
@@ -63,7 +63,16 @@ impl Segment {
     pub fn extension(&self, traits: &Traits, mc: &super::ModelConstants) -> f64 {
         let drive = f64::from(self.drive) * traits.branch_activity();
         let v = traits.vigor(self.pa, mc);
-        f64::from(self.recruitment) * (v + 0.40 * drive * v * (1.0 - v))
+        let gain = if self.order > 0 {
+            // Young vigorous primary limbs race each other for crown dominance
+            // even at low PA (where v * (1 - v) used to vanish).
+            1.0 + 0.28 * drive * (0.30 + 0.70 * (1.0 - v))
+        } else {
+            // Keep main-stem extension weakly coupled to root `drive` at pa = 0
+            // so height stays driven by orthogonal genotype vigor, not 1D drive.
+            1.0 + 0.40 * drive * (1.0 - v)
+        };
+        f64::from(self.recruitment) * v * gain
     }
 
     #[inline]

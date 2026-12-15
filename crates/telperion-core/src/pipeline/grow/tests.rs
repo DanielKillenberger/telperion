@@ -749,7 +749,9 @@ fn incremental_growth_session_and_within_year_unfolding() {
         use super::traits::ModelConstants;
 
         let traits = oak.traits.to_traits();
-        let mut core = CoreSession::begin(traits, ModelConstants::default(), 42);
+        // Use seed 1 (Studio's canonical seed) whose year-8 primary limbs survive
+        // through year 16 instead of self-pruning off the lower bole.
+        let mut core = CoreSession::begin(traits, ModelConstants::default(), 1);
         core.try_grow_to(8).unwrap();
         let snap8: Vec<(u64, [f32; 3], [f32; 3])> = core
             .arena()

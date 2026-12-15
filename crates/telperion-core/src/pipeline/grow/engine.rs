@@ -6,21 +6,42 @@ use super::arena::{
 };
 use super::damage::{sever, CutOutcome};
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
-use super::light::{LightField, LightScratch};
+use super::light::{sky_directions_tilted, LightField, LightScratch};
 use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapshot};
-use super::pass2::{collect_light_deposits, run_pass2a_summer, run_pass2b_turnover};
-use super::rng::{key_mix, V3};
+use super::pass2::{collect_light_deposits, run_pass2a_summer_with_reach, run_pass2b_turnover};
+use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
     apply_annual_creep, sag_tree, try_sag_tree, try_sag_tree_at_load, SagScratch, SaggedPose,
 };
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
+use super::trait_curves::smoothstep;
 use super::traits::{ModelConstants, Traits};
 use super::{CrownSummary, ExternalCanopy, Occluder, Solid};
+use crate::math::Transcendental;
 use std::sync::Arc;
 
 /// Fraction of the remaining distance to equilibrium taken in one year.
 const ANNUAL_CREEP_FRAC: f64 = 0.12;
+const TAG_GENOTYPE: u64 = 0x4745_4E4F_5459_5045;
+const TAG_SITE_SKY: u64 = 0x5349_5445_534B_5931;
+const TAG_TILT: u64 = 0x5449_4C54_454D_4552;
+const TAG_YEAR_WEATHER: u64 = 0x5745_4154_4845_5231;
+
+#[inline]
+fn genotype_draw(seed: u64, axis: u64) -> f64 {
+    // 3-locus additive polygenic draw (Irwin-Hall 3, C1 bell curve), zero-mean in `[-1, 1]`.
+    let u1 = unit_f64(key_mix(seed, 0, TAG_GENOTYPE, axis * 3));
+    let u2 = unit_f64(key_mix(seed, 0, TAG_GENOTYPE, axis * 3 + 1));
+    let u3 = unit_f64(key_mix(seed, 0, TAG_GENOTYPE, axis * 3 + 2));
+    (u1 + u2 + u3) * (2.0 / 3.0) - 1.0
+}
+
+#[inline]
+fn tanh_fixed(x: f64) -> f64 {
+    let e = (2.0 * x).exp_fixed();
+    (e - 1.0) / (e + 1.0)
+}
 
 #[derive(Debug, Clone)]
 pub struct GrownTree {
@@ -61,18 +82,90 @@ pub struct GrowthSession {
     sag_scratch: SagScratch,
     // Delayed rotation of each section. Unlike scratch this survives a pause.
     strain: Vec<[f32; 3]>,
+    /// Seeded zero-sum microsite directional sky ray weights (sum == 1.0).
+    site_sky: [(V3, f64); 9],
+    /// Microsite horizontal bright-sky bias vector `[a_site * cos(phi), a_site * sin(phi)]`.
+    site_bias: [f64; 2],
+    /// Smooth lateral-reach habit scaling (`exp(-0.16 * activity * z_habit)`), decoupling
+    /// excurrent crown width from height without shifting species mean width.
+    reach_scale: f64,
+    /// AR(1) inter-annual growing-season climate state (survives pause/resume).
+    climate_z: f64,
 }
 
 impl GrowthSession {
     /// Start a fresh seedling session at year 0.
     pub fn begin(mut traits: Traits, mc: ModelConstants, seed: u64) -> Self {
-        // Correlate the seedling's apical dominance with the competition
-        // inherited by its axes. Keep the perturbation inside the trait range.
+        // Lever 1: 4 orthogonal, zero-mean, smoothly bounded genetic & microsite
+        // plasticity axes, all strictly continuous in `Traits` and dormant where zero.
         let key = key_mix(seed, 0, 0x524F_4F54, 0);
         let drive = Segment::drive_draw(key);
-        let lam = traits.apical_control;
+        let z_vigor = genotype_draw(seed, 0);
+        let z_apical = genotype_draw(seed, 1);
+        let z_habit = genotype_draw(seed, 2);
+        let z_clear = genotype_draw(seed, 3);
+
         let activity = traits.branch_activity();
-        traits.apical_control += activity * (lam - 0.05) * (0.99 - lam) * 0.25 * f64::from(drive);
+        // Axis 0 — Vigor / site fertility (`shoot_max_m`, `height_scale`, weak `p_max`).
+        // Dormant on unbranched columnar monocots (`activity == 0`) to preserve
+        // monocot stature calibration while giving branching trees healthy spread.
+        traits.shoot_max_m *= (0.095 * activity * z_vigor).exp_fixed();
+        traits.height_scale *= (0.095 * activity * z_vigor).exp_fixed();
+        traits.p_max *= (0.035 * activity * z_vigor).exp_fixed();
+
+        // Axis 1 — Apical dominance & branching-order plasticity.
+        // Perturb in log-alpha space (`alpha = lam / (1 - lam)`) so dominance
+        // plasticity stays uniform from decurrent broadleaves to excurrent conifers
+        // instead of blowing up near `lam -> 1`.
+        let lam = traits.apical_control;
+        let lam_gate = smoothstep(0.05, 0.15, lam) * (1.0 - smoothstep(0.90, 0.99, lam));
+        let alpha = lam / (1.0 - lam).max(0.01);
+        let alpha_new = alpha * (0.20 * activity * lam_gate * z_apical).exp_fixed();
+        traits.apical_control = (alpha_new / (1.0 + alpha_new)).clamp(0.05, 0.99);
+        traits.pa_step_branch = (traits.pa_step_branch
+            * (0.12 * activity * lam_gate * z_apical).exp_fixed())
+        .clamp(0.01, 1.0);
+
+        // Axis 2 — Branching habit & posture (attenuated smoothly as `branch_activity() -> 0`).
+        // Positive `z_habit` is more ascending/compact; negative `z_habit` is wider/spreading.
+        traits.branch_readiness *= (0.20 * activity * z_habit).exp_fixed();
+        traits.lateral_angle_target =
+            (traits.lateral_angle_target + 0.15 * activity * z_habit).clamp(-1.5, 1.5);
+        traits.lateral_pitch_hi =
+            (traits.lateral_pitch_hi + 0.15 * activity * z_habit).clamp(-1.5, 1.5);
+        traits.insertion_rad = (traits.insertion_rad - 0.12 * activity * z_habit).clamp(0.18, 2.20);
+        let reach_scale = (0.22 * activity * z_habit).exp_fixed();
+
+        // Axis 3 — Crown-base / self-pruning plasticity (dormant at `0.0`).
+        if traits.crown_clear_frac > 0.0 {
+            traits.crown_clear_frac =
+                (traits.crown_clear_frac * (0.24 * activity * z_clear).exp_fixed()).clamp(0.0, 0.8);
+        }
+
+        // Lever 2a: Zero-sum microsite directional sky bias (sum == 1.0).
+        // Concentrated smoothly in [0.08, 0.21] so typical individuals show realistic
+        // asymmetric crown development while keeping broadleaf centroid lean under 6 deg.
+        let phi_site = unit_f64(key_mix(seed, 0, TAG_SITE_SKY, 0)) * std::f64::consts::TAU;
+        let a_site = 0.08 + 0.13 * unit_f64(key_mix(seed, 0, TAG_SITE_SKY, 1));
+        let site_sky = sky_directions_tilted(phi_site, a_site);
+        let (s_phi, c_phi) = phi_site.sin_cos_fixed();
+        let site_bias = [a_site * c_phi, a_site * s_phi];
+
+        // Lever 2b: Subtle seedling emergence tilt, damped smoothly by high tropism
+        // and dormant on unbranched columnar axes (`activity == 0`).
+        let phi_tilt = unit_f64(key_mix(seed, 0, TAG_TILT, 0)) * std::f64::consts::TAU;
+        let u_tilt = unit_f64(key_mix(seed, 0, TAG_TILT, 1));
+        let tilt = activity * (0.008 + 0.014 * u_tilt) / (1.0 + 0.30 * traits.tropism.max(0.0));
+        let (st, ct) = tilt.sin_cos_fixed();
+        let (sp, cp) = phi_tilt.sin_cos_fixed();
+        let init_heading: V3 = [st * cp, st * sp, ct];
+        let init_side = parallel_transport([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], init_heading);
+        let init_tip = [
+            (init_heading[0] * traits.shoot_max_m) as f32,
+            (init_heading[1] * traits.shoot_max_m) as f32,
+            (init_heading[2] * traits.shoot_max_m) as f32,
+        ];
+
         let r_ls_0 = traits.r_ls(traits.shoot_max_m, &mc);
         let a_f = traits.fine_shoot_leaf_m2;
         let v_f_0 = traits.fine_shoot_wood_vol(r_ls_0);
@@ -86,9 +179,17 @@ impl GrowthSession {
                 recruitment: 1.0,
                 key,
                 base: [0.0, 0.0, 0.0],
-                tip: [0.0, 0.0, traits.shoot_max_m as f32],
-                heading: [0.0, 0.0, 1.0],
-                side: [1.0, 0.0, 0.0],
+                tip: init_tip,
+                heading: [
+                    init_heading[0] as f32,
+                    init_heading[1] as f32,
+                    init_heading[2] as f32,
+                ],
+                side: [
+                    init_side[0] as f32,
+                    init_side[1] as f32,
+                    init_side[2] as f32,
+                ],
                 length: traits.shoot_max_m,
                 path_len: traits.shoot_max_m,
                 section: 0.0,
@@ -146,6 +247,10 @@ impl GrowthSession {
             solver_scratch: SolverScratch::default(),
             sag_scratch: SagScratch::default(),
             strain: Vec::new(),
+            site_sky,
+            site_bias,
+            reach_scale,
+            climate_z: 0.0,
         }
     }
 
@@ -306,13 +411,24 @@ impl GrowthSession {
         let year_u16 = y as u16;
         let h_tree = collect_light_deposits(&self.arena, &self.traits, mc, &mut self.deposits);
         let traits = &self.traits.matured(h_tree, mc);
+
+        // Lever 4: AR(1)-correlated inter-annual growing-season weather multiplier
+        // (unit-mean log-space, smoothly bounded inside [0.87, 1.15], independent of traits).
+        let root_key = self.arena.segs[0].key;
+        let eps = 2.0 * unit_f64(key_mix(root_key, u64::from(y), TAG_YEAR_WEATHER, 0)) - 1.0;
+        const AR1_PHI: f64 = 0.45;
+        const AR1_INNOV: f64 = 0.893_028_554_974_587_6; // sqrt(1 - 0.45^2)
+        self.climate_z = AR1_PHI * self.climate_z + AR1_INNOV * eps;
+        let clim = tanh_fixed(0.95 * self.climate_z);
+        let yr_mod = ((0.14 * clim - 0.0025) * traits.branch_activity()).exp_fixed();
         let a_f = traits.fine_shoot_leaf_m2;
-        let light = LightField::try_build_with_neighbors(
+        let light = LightField::try_build_with_neighbors_and_sky(
             &self.deposits,
             traits.extinction_k,
             &mut self.light_scratch,
             &self.external,
             &self.occluders,
+            &self.site_sky,
         )?;
         self.age = y;
 
@@ -321,7 +437,17 @@ impl GrowthSession {
         let v_f = traits.fine_shoot_wood_vol(r_ls);
         let c_shoot = traits.fine_shoot_build_cost(r_ls);
 
-        let summer = run_pass2a_summer(&mut self.arena, &light, h_tree, r_ls, n_sap, traits, mc);
+        let summer = run_pass2a_summer_with_reach(
+            &mut self.arena,
+            &light,
+            h_tree,
+            r_ls,
+            n_sap,
+            self.reach_scale,
+            self.site_bias,
+            traits,
+            mc,
+        );
         let c_in = summer.c_gross + self.c_res;
 
         if c_in < summer.r_maint_due {
@@ -426,6 +552,8 @@ impl GrowthSession {
                     r_ls,
                     n_sap,
                     y,
+                    yr_mod,
+                    self.site_bias,
                     c_avail,
                     traits,
                     mc,
