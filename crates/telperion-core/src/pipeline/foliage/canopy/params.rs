@@ -346,7 +346,7 @@ crate::catalogue::rows! {
         },
         /// The share of its size a compound leaf's basal pair of leaflets
         /// gives up: each pair toward the tip gives up evenly less and the
-        /// last leaflet none, so the leaf's outline narrows to its base as a
+        /// last leaflet of an odd count none, so the leaf's outline narrows to its base as a
         /// horse chestnut's hand and a fan palm's outer segments do. The
         /// basal pair keeps at least a tenth of its size, so every leaflet
         /// stays a drawn blade.

@@ -10,7 +10,7 @@
 //!   exact needle-count and topology area ratio (`count_ratio * fine/coarse`)
 //!   and clamped inside the fine shoot AABB so optical area is conserved.
 
-use super::spray::{append_transformed_aniso, room};
+use super::spray::{append_transformed_aniso, room, stands_on_peg};
 use crate::math::Vec3;
 use crate::pipeline::foliage::{Element, Level};
 use crate::Result;
@@ -283,7 +283,7 @@ pub(super) fn build_conifer_levels(
                 coords,
                 has_coords,
             );
-            if base.anatomy.is_some() {
+            if stands_on_peg(base) {
                 positions[v_start] = needle.origin;
             }
             for p in &mut positions[v_start..] {

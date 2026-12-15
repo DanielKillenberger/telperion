@@ -825,9 +825,13 @@ fn a_leaf_the_machine_cannot_hold_is_refused_with_its_bytes() {
 #[test]
 fn the_plan_groups_what_the_element_groups() {
     let _turn = crate::one_tree::turn();
-    let reached = |count: f64, cap: f64, rachis: f64| {
+    let reached = |count: f64, cap: f64, rachis: f64, leaf: Option<(f64, f64)>| {
         let mut f = Preset::EuropeanBeech.parameters();
         (f.skeleton.seed, f.age) = (3, 8.0);
+        if let Some(size) = leaf {
+            (f.element.length, f.element.width) = size;
+            (f.element.connector_length, f.element.axial_segments) = (0.01, 2);
+        }
         f.traits.form.rosette_leaf_cap = cap;
         let c = &mut f.canopy;
         (c.leaflet_count, c.rachis_length) = (count, rachis);
@@ -849,7 +853,7 @@ fn the_plan_groups_what_the_element_groups() {
             far.fold(0., f64::max),
         )
     };
-    let planned = |count: f64, cap: f64| reached(count, cap, 0.1).0;
+    let planned = |count: f64, cap: f64| reached(count, cap, 0.1, None).0;
     assert_eq!(planned(7.0, 0.01), planned(1.0, 0.01), "a mixed crown");
     let (hands, leaves) = (planned(7.0, 0.0), planned(1.0, 0.0));
     // Where it stands none, both read the hand: the plan its reach, the
@@ -861,12 +865,19 @@ fn the_plan_groups_what_the_element_groups() {
     // The plan's reach holds the spray it plans for, a hand on a short
     // rachis and three leaflets on one far longer than they are.
     for (count, rachis) in [(7.0, 0.1), (3.0, 1.9)] {
-        let ((_, blade, _), far) = reached(count, 0.0, rachis);
+        let ((_, blade, _), far) = reached(count, 0.0, rachis, None);
         assert!(
             far <= blade,
             "{count} leaflets on {rachis} m reach {far} m of a planned {blade}"
         );
     }
+    // Small leaflets plan a dense spray, and their long stalk's own area
+    // draws a grouped one: the planned reach holds that too.
+    let ((_, blade, _), far) = reached(3.0, 0.0, 3.0, Some((0.04, 0.0075)));
+    assert!(
+        far <= blade,
+        "the stalk reaches {far} m of a planned {blade}"
+    );
 }
 
 /// A compound leaf of small leaflets is drawn as the dense spray a needle
@@ -907,6 +918,14 @@ fn a_small_leafed_hand_keeps_its_leaflets_on_its_rachis() {
             long < 2. * f.element.length,
             "copy {copy}'s first leaflet is {long} m long"
         );
+    }
+    // The middle level draws its own copies last, and each of those keeps
+    // its first leaflet out on its rachis's end, off the shoot's axis.
+    assert_eq!(spray.levels.len(), 4, "no middle level");
+    for copy in 1..=2 {
+        let seat = spray.positions[spray.positions.len() - copy * each];
+        let off = seat.x.hypot(seat.z);
+        assert!(off > 0.01, "a middle copy's first leaflet is {off} m out");
     }
     // Every level of the hand draws its petiole and its rachis.
     let rachis = whole + 6 * blade;
