@@ -1005,3 +1005,27 @@ fn a_walk_of_the_spread_has_no_pop() {
         sound(&f, &format!("spread {spread}"));
     }
 }
+
+/// A stem the fork seats just past the collar's end stands on the flush
+/// above it as every branch of the tree stands on its flush, joined at that
+/// flush's tip: widening the spread across the collar's end leaves no
+/// junction hanging further than an unforked tree's do.
+#[test]
+fn a_stem_seated_past_the_collar_stands_as_any_branch_does() {
+    for seed in [13, 42, 7, 99] {
+        for spread in [0.7, 2.0, 2.90, 2.92, 2.94, 2.96, 3.5, 12.0] {
+            let mut f = birch(40.0, 1.0, 0.0, 0.0, 0.45);
+            f.skeleton.seed = seed;
+            f.traits.form.stem_fork_spread_m = spread;
+            let t = tree(&f);
+            for n in &t.nodes[1..t.crossover] {
+                let on = t.nodes[n.parent.unwrap() as usize].position.y;
+                let hangs = on - n.position.y;
+                assert!(
+                    n.position.y > 4.0 || hangs < 0.15,
+                    "seed {seed}, spread {spread}: a shoot hangs {hangs} m from {on} m"
+                );
+            }
+        }
+    }
+}

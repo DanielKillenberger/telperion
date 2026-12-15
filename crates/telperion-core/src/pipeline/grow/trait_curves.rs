@@ -284,8 +284,11 @@ impl Traits {
     /// a branch, and between them the share rises over `FORK_DRAW_SOFT` of
     /// likelihood, so a fixed seed moves without a jump as a row is
     /// dragged while two seeds pick different buds. Zero wherever
-    /// `stem_fork` is, and every bud's whole lineage at a likelihood of one.
-    /// `collar` is whether the bud is of the collar's own flush.
+    /// `stem_fork` is. Under a bell no wider than `FORK_DENSE_M` every bud
+    /// takes its whole lineage at a likelihood of one; under a wider one a
+    /// bud's lot is harder by the bell's width, and the unlucky stay
+    /// branches even at its peak. `collar` is whether the bud is of the
+    /// collar's own flush.
     #[inline]
     pub fn stem_share_born(
         &self,
