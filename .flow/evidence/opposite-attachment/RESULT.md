@@ -60,7 +60,7 @@ Verified byte-for-byte identity of `skeleton`, `element`, `wood`, `leaves`, `str
 - `cargo test --profile ci -p telperion-core --test parameter_reference`: 2/2 passed
 - `cargo test --profile ci -p telperion-render --lib compile_size`: 2/2 passed
 - `cargo test --profile ci -p telperion-core --no-default-features --lib`: 176/176 passed (6 ignored)
-- `npm run build && node scripts/artifact-budgets.mjs`: passed (`dist/telperion.wasm` 1,177,387 / 1,338,000 B; `dist/presets.js` 139,520 / 200,000 B)
+- `npm run build && node scripts/artifact-budgets.mjs`: passed (`dist/telperion.wasm` 1,177,641 / 1,338,000 B; `dist/presets.js` 139,520 / 200,000 B)
 - `npx vitest run`: 54/54 files, 557/557 tests passed
 - `npm run typecheck`: passed
 - `cargo fmt --all --check`: passed

@@ -119,12 +119,14 @@ pub(super) fn place_run(
         // Blend the flattened alternate azimuth continuously toward the opposite-decussate
         // target so walking `oppositeLeaves` at nonzero `sprayFlatten` never crosses
         // `shoot_lat`'s sign flip (`r_lat == 0`) discontinuously.
-        let radial = if p.opposite_leaves > 0.0 {
-            let opp = if p.opposite_leaves > 1.0 {
-                1.0
-            } else {
-                p.opposite_leaves
-            };
+        let opp = if p.opposite_leaves <= 0.0 {
+            0.0
+        } else if p.opposite_leaves >= 1.0 {
+            1.0
+        } else {
+            p.opposite_leaves
+        };
+        let radial = if opp > 0.0 {
             let d_flat = if p.spray_flatten > 0.0 {
                 let perp_alt = binormal * cos_alt - normal * sin_alt;
                 radial_alt
@@ -167,6 +169,11 @@ pub(super) fn place_run(
         let table = placement(
             &CanopyParams {
                 size: p.size * share,
+                spray_flatten: if opp > 0.0 {
+                    p.spray_flatten * (1.0 - opp)
+                } else {
+                    p.spray_flatten
+                },
                 ..p
             },
             key,
@@ -179,7 +186,7 @@ pub(super) fn place_run(
         let mut more = (count > 1).then(|| Rng::new(leaflet_stream(seed, key, k as u32)));
         super::rosette::fan(
             point,
-            axis(point, radial, tangent, p),
+            axis_for(point, radial, radial_alt, tangent, p),
             tangent,
             normal,
             (table, count, None, None),
@@ -328,6 +335,14 @@ pub(super) fn shoot_plane(tangent: Vec3, normal: Vec3) -> (Vec3, Vec3) {
 /// `spray_flatten` rises from 0 to 1, the axis collapses smoothly into the
 /// lateral shoot plane at a forward-imbricated angle.
 pub(super) fn axis(point: Vec3, radial: Vec3, tangent: Vec3, p: CanopyParams) -> Vec3 {
+    axis_for(point, radial, radial, tangent, p)
+}
+
+/// Leaf axis with explicit alternate radial `radial_alt`: when both
+/// `spray_flatten` and `opposite_leaves` are active, anchors the flattening
+/// side to `radial_alt` and fades flattening smoothly to zero as
+/// `opposite_leaves` reaches 1 so walking either control never flips sides.
+fn axis_for(point: Vec3, radial: Vec3, radial_alt: Vec3, tangent: Vec3, p: CanopyParams) -> Vec3 {
     let outward = Vec3::new(point.x, 0., point.z);
     let mut axis = radial + tangent * (p.forward_lean + p.lean_rise * radial.y.max(0.));
     if outward.length_squared() > 1e-12 {
@@ -341,14 +356,25 @@ pub(super) fn axis(point: Vec3, radial: Vec3, tangent: Vec3, p: CanopyParams) ->
     if p.spray_flatten == 0.0 {
         return base;
     }
-    let (shoot_lat, _) = shoot_plane(tangent, radial);
-    let side = if radial.dot(shoot_lat) >= 0.0 {
+    let opp = if p.opposite_leaves <= 0.0 {
+        0.0
+    } else if p.opposite_leaves >= 1.0 {
+        1.0
+    } else {
+        p.opposite_leaves
+    };
+    let sf = p.spray_flatten * (1.0 - opp);
+    if sf == 0.0 {
+        return base;
+    }
+    let (shoot_lat, _) = shoot_plane(tangent, radial_alt);
+    let side = if radial_alt.dot(shoot_lat) >= 0.0 {
         1.0
     } else {
         -1.0
     };
     let imbricate = (tangent * 0.85 + shoot_lat * (side * 0.52)).normalized();
-    let mixed = base * (1.0 - p.spray_flatten) + imbricate * p.spray_flatten;
+    let mixed = base * (1.0 - sf) + imbricate * sf;
     if mixed.length_squared() > 1e-12 {
         mixed.normalized()
     } else {

@@ -1715,7 +1715,12 @@ fn station_placement_spray_flatten_and_opposite_leaves_are_jointly_continuous() 
         .0
     };
 
-    // 1. Tight bracket across oppositeLeaves = 0.25 at sprayFlatten = 1.0.
+    let blade_axis = |inst: &crate::pipeline::foliage::Instances, i: usize| {
+        let m = inst.matrix(i);
+        Vec3::new(m[4] as f64, m[5] as f64, m[6] as f64).normalized()
+    };
+
+    // 1. Tight bracket across oppositeLeaves = 0.25 at sprayFlatten = 1.0 (vertical twig).
     let a = place(0.24999, 1.0);
     let b = place(0.25001, 1.0);
     assert_eq!(a.len(), b.len());
@@ -1726,10 +1731,15 @@ fn station_placement_spray_flatten_and_opposite_leaves_are_jointly_continuous() 
             shift < 1e-4,
             "station {i} jumped by {shift:.6} m across oppositeLeaves=0.25 at sprayFlatten=1.0"
         );
+        let dot = blade_axis(&a, i).dot(blade_axis(&b, i));
+        assert!(
+            dot > 0.9999,
+            "vertical station {i} blade axis jumped across oppositeLeaves=0.25 (dot={dot:.6})"
+        );
     }
 
-    // 2. Dense sweep of oppositeLeaves in [0, 1] at sprayFlatten = 1.0:
-    // every consecutive step moves smoothly without any sign-flip jump.
+    // 2. Dense sweep of oppositeLeaves in [0, 1] at sprayFlatten = 1.0 (vertical twig):
+    // every consecutive step moves smoothly in both attachment position and blade heading.
     let steps = 40usize;
     let mut prev = place(0.0, 1.0);
     for step in 1..=steps {
@@ -1744,12 +1754,16 @@ fn station_placement_spray_flatten_and_opposite_leaves_are_jointly_continuous() 
                 radial_jump < 1e-3,
                 "station {i} radial jumped {radial_jump:.6} m at step {step} (opp={opp:.3})"
             );
+            let dot = blade_axis(&prev, i).dot(blade_axis(&cur, i));
+            assert!(
+                dot > 0.98,
+                "vertical station {i} blade axis jumped at step {step} (opp={opp:.3}, dot={dot:.6})"
+            );
         }
         prev = cur;
     }
 
-    // 3. Dense sweep of sprayFlatten in [0, 1] at fixed oppositeLeaves = 0.5:
-    // jointly continuous with zero sign-flip jump.
+    // 3. Dense sweep of sprayFlatten in [0, 1] at fixed oppositeLeaves = 0.5 (vertical twig).
     let mut prev_sf = place(0.5, 0.0);
     for step in 1..=steps {
         let sf = (step as f64) / (steps as f64);
@@ -1763,7 +1777,98 @@ fn station_placement_spray_flatten_and_opposite_leaves_are_jointly_continuous() 
                 radial_jump < 1e-3,
                 "station {i} radial jumped {radial_jump:.6} m at sprayFlatten={sf:.3} (opp=0.5)"
             );
+            let dot = blade_axis(&prev_sf, i).dot(blade_axis(&cur_sf, i));
+            assert!(
+                dot > 0.98,
+                "vertical station {i} blade axis jumped at sprayFlatten={sf:.3} (dot={dot:.6})"
+            );
         }
         prev_sf = cur_sf;
+    }
+
+    // 4. Horizontal +X twig (exact S8 Round 8 boundary): divergence = 60°,
+    // sprayFlatten = 1.0, scatter = 0.0, sweeping oppositeLeaves across 0.5
+    // (0.49999 -> 0.50001) and over [0, 1] verifying continuous attachment AND blade axis.
+    let mk_h = |parent: Option<u32>, x: f64, kind: NodeKind| Node {
+        parent,
+        position: Vec3::new(x, 1.0, 0.0),
+        radius: 0.004,
+        start_radius: 0.004,
+        kind,
+        ..Node::root()
+    };
+    let h_tree = Tree {
+        crossover: 1,
+        nodes: vec![
+            mk_h(None, 0.0, NodeKind::Structural),
+            mk_h(Some(0), 0.3, NodeKind::Twig),
+            mk_h(Some(1), 0.6, NodeKind::Twig),
+        ],
+        ..Tree::default()
+    };
+    let place_h = |opp: f64, sf: f64| {
+        foliage::place_on_tracked(
+            &h_tree,
+            env,
+            1,
+            make_canopy(opp, sf),
+            twig,
+            None,
+            reference,
+            &elem,
+            false,
+        )
+        .unwrap()
+        .0
+    };
+    let ha = place_h(0.49999, 1.0);
+    let hb = place_h(0.50001, 1.0);
+    assert_eq!(ha.len(), hb.len());
+    assert!(ha.len() >= 4);
+    for i in 0..ha.len() {
+        let shift = ha.position(i).distance(hb.position(i));
+        assert!(
+            shift < 1e-4,
+            "horizontal station {i} position jumped {shift:.6} m across oppositeLeaves=0.5"
+        );
+        let dot = blade_axis(&ha, i).dot(blade_axis(&hb, i));
+        assert!(
+            dot > 0.9999,
+            "horizontal station {i} blade axis flipped across oppositeLeaves=0.5 (dot={dot:.6})"
+        );
+    }
+    let mut h_prev = place_h(0.0, 1.0);
+    for step in 1..=steps {
+        let opp = (step as f64) / (steps as f64);
+        let h_cur = place_h(opp, 1.0);
+        assert_eq!(h_cur.len(), h_prev.len());
+        for i in 0..h_cur.len() {
+            let radial_prev = Vec3::new(0.0, h_prev.position(i).y, h_prev.position(i).z);
+            let radial_cur = Vec3::new(0.0, h_cur.position(i).y, h_cur.position(i).z);
+            assert!(
+                radial_prev.distance(radial_cur) < 1e-3,
+                "horizontal station {i} radial jumped at opp={opp:.3}"
+            );
+            let dot = blade_axis(&h_prev, i).dot(blade_axis(&h_cur, i));
+            assert!(
+                dot > 0.98,
+                "horizontal station {i} blade axis jumped at opp={opp:.3} (dot={dot:.6})"
+            );
+        }
+        h_prev = h_cur;
+    }
+    let mut h_prev_sf = place_h(0.5, 0.0);
+    for step in 1..=steps {
+        let sf = (step as f64) / (steps as f64);
+        let h_cur_sf = place_h(0.5, sf);
+        assert_eq!(h_cur_sf.len(), h_prev_sf.len());
+        for i in 0..h_cur_sf.len() {
+            let dot = blade_axis(&h_prev_sf, i).dot(blade_axis(&h_cur_sf, i));
+            assert!(
+                dot > 0.98,
+                "horizontal station {i} blade axis jumped at sprayFlatten={sf:.3} (dot={dot:.6})"
+            );
+        }
+        h_prev_sf = h_cur_sf;
     }
 }
