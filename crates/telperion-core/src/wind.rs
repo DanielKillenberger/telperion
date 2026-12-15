@@ -10,7 +10,8 @@
 //!
 //! Completely dormant at `wind_strength == 0.0` with no contact on the tree:
 //! zero per-frame simulation and zero foliage mapping. Contacts (`contact`)
-//! add their moment to the limbs they reach, in wind or in calm.
+//! add their moment to the limbs they reach, in wind or in calm, and the
+//! wood too fine to be a limb flexes on its limb (`twig`).
 
 use crate::{foliage::Instances, surface::Bounds, Result};
 use grid::SpatialGrid;
@@ -29,6 +30,9 @@ mod physical_tests;
 mod rig;
 #[cfg(test)]
 mod tests;
+mod twig;
+#[cfg(test)]
+mod twig_flex_tests;
 
 pub use body::BodyMotion;
 pub use contact::Contact;
@@ -36,6 +40,7 @@ pub use damage::{
     FractureEvent, FractureKind, LimbDamage, LimbInfo, LimbSection, StrikeResult, TreeDamageState,
 };
 pub use ground::GroundPlane;
+pub use twig::{flex, TwigContactRing, TwigImpulseSlot, TwigPose, TWIG_SLOTS};
 
 /// One limb's deformed pose as a shader reads it (`80` bytes, `5 × vec4<f32>`).
 #[repr(C)]
@@ -141,6 +146,12 @@ pub struct WindSolver {
     /// index (`0..limbs.len()`).
     run_to_limb: Vec<u32>,
     poses: Vec<LimbPose>,
+    /// Each limb's twigs: the lag the solver integrates and what a shader
+    /// reads of it beside the limb's pose.
+    twigs: Vec<twig::Twig>,
+    twig_poses: Vec<TwigPose>,
+    /// The contact impulses ringing in the twigs.
+    ring: TwigContactRing,
     /// Cached curve samples + bounds for lazy spatial mapping when wind turns on.
     samples: Vec<SamplePoint>,
     bounds: Bounds,
@@ -171,6 +182,9 @@ impl Default for WindSolver {
             order: Vec::new(),
             run_to_limb: Vec::new(),
             poses: vec![LimbPose::IDENTITY],
+            twigs: Vec::new(),
+            twig_poses: vec![TwigPose::default()],
+            ring: TwigContactRing::default(),
             samples: Vec::new(),
             bounds: Bounds {
                 min: crate::math::Vec3::ZERO,
@@ -467,6 +481,8 @@ impl WindSolver {
                     pose.base_quat = [0.0, 0.0, 0.0, 1.0];
                     pose.bend = [0.0; 4];
                 }
+                self.twigs[i].rest();
+                self.twig_poses[i].whip = [0.0; 3];
             }
         }
         self.order.retain(|&idx| keep[idx as usize]);
@@ -495,10 +511,36 @@ impl WindSolver {
             || self.damage.is_damaged()
     }
 
-    /// Whether a contact has moved the limbs and they have not settled, so
-    /// their poses are off rest even in calm.
+    /// Whether a contact has moved the limbs or their twigs and they have
+    /// not settled, so the tree is drawn off rest even in calm.
     pub fn contact_moved(&self) -> bool {
         self.contact_motion
+    }
+
+    /// Each limb's twigs as a shader reads them, in limb order beside `poses`.
+    pub fn twigs(&self) -> &[TwigPose] {
+        &self.twig_poses
+    }
+
+    /// The contact impulses ringing in the twigs, in the tree's own space.
+    pub fn twig_contacts(&self) -> &TwigContactRing {
+        &self.ring
+    }
+
+    /// Where the tree draws the rest point `point` that limb `limb_id`
+    /// poses, and the rotation it turns it by: the limb's pose, then its
+    /// twigs' flex (`flex`). None for a limb the tree has not.
+    pub fn deform(&self, limb_id: u32, point: [f32; 3]) -> Option<([f32; 3], [f32; 4])> {
+        let (pose, twig) = (
+            self.poses.get(limb_id as usize)?,
+            self.twig_poses.get(limb_id as usize)?,
+        );
+        Some(flex(
+            pose,
+            twig,
+            &self.ring.slots()[..self.ring.count()],
+            point,
+        ))
     }
 
     /// Wind returned to zero: back to exact rest poses, unless a contact is
@@ -524,6 +566,11 @@ impl WindSolver {
             pose.base_quat = Quat::IDENTITY.arr();
             pose.bend = [0.0; 4];
         }
+        for (twig, pose) in self.twigs.iter_mut().zip(self.twig_poses.iter_mut()) {
+            twig.rest();
+            pose.whip = [0.0; 3];
+        }
+        self.ring.clear();
         true
     }
 
@@ -550,10 +597,12 @@ impl WindSolver {
                 && !self.contact_motion
                 && !physical_active
                 && !self.contact_reaches()
-                && !self.ground_reaches())
+                && !self.ground_reaches()
+                && !TwigContactRing::reached(&self.contacts, self.bounds))
         {
             return;
         }
+        self.ring.press(&self.contacts, self.bounds);
         let t_local = seconds - lag;
         let dir = (direction_rad.cos(), direction_rad.sin());
         let first_jump = !calm && !self.active && seconds > 0.1;
@@ -592,7 +641,7 @@ impl WindSolver {
             }
         }
         self.last_time = t_local;
-        if reached || physical_active {
+        if reached || physical_active || self.ring.count() > 0 {
             self.contact_motion = true;
         } else if !calm {
             self.contact_motion = false;
@@ -639,24 +688,27 @@ impl WindSolver {
             })
     }
 
-    /// Whether every limb is within a tenth of a milliradian of rest and
-    /// slower than a milliradian a second: half a millimetre at the tip of a
-    /// 5 m bough, so the snap to exact rest cannot be seen. True of a tree
-    /// nothing has moved and of one a calm `advance` has returned to rest.
+    /// Whether every limb, and its twigs' lag behind it, is within a tenth
+    /// of a milliradian of rest and slower than a milliradian a second: half
+    /// a millimetre at the tip of a 5 m bough, so the snap to exact rest
+    /// cannot be seen. True of a tree nothing has moved and of one a calm
+    /// `advance` has returned to rest.
     pub fn settled(&self) -> bool {
         self.limbs
             .iter()
             .all(|l| l.bend.len_sq() < 1e-8 && l.vel.len_sq() < 1e-6)
+            && self.twigs.iter().all(twig::Twig::quiet)
     }
 
     /// One integration step; returns whether a contact reached any limb.
     fn substep(&mut self, dt: f32, t: f32, strength: f32, dir: (f32, f32), gust: f32) -> bool {
         let mut reached = false;
+        self.ring.step(dt);
         for &idx in &self.order {
             let i = idx as usize;
             let parent = self.limbs[i].parent;
-            let (base_world, base_quat) = if parent == u32::MAX {
-                (self.limbs[i].pivot, Quat::IDENTITY)
+            let (base_world, base_quat, base_spin) = if parent == u32::MAX {
+                (self.limbs[i].pivot, Quat::IDENTITY, V3::ZERO)
             } else {
                 let p = &self.limbs[parent as usize];
                 let rel = self.limbs[i].pivot.sub(p.pivot);
@@ -676,7 +728,11 @@ impl WindSolver {
                         .rotate(q_chord.rotate(axial).add(q_tan.rotate(off))),
                 );
                 let quat = p.base_quat.mul(q_tan).normalize();
-                (world, quat)
+                let turning = &self.twigs[parent as usize];
+                let spin = turning
+                    .base_spin
+                    .add(p.base_quat.rotate(turning.bend_rate.scale(s)));
+                (world, quat, spin)
             };
 
             let limb = &mut self.limbs[i];
@@ -803,6 +859,7 @@ impl WindSolver {
                 .sub(limb.bend)
                 .scale(w0 * w0)
                 .sub(limb.vel.scale(2.0 * limb.zeta * w0));
+            let bend_before = limb.bend;
             limb.vel = limb.vel.add(acc.scale(dt));
             limb.bend = clamp_vec(limb.bend.add(limb.vel.scale(dt)), bend_cap);
 
@@ -831,6 +888,13 @@ impl WindSolver {
             pose.base_world = [base_world.0, base_world.1, base_world.2, local_gust];
             pose.base_quat = base_quat.arr();
             pose.bend = [limb.bend.0, limb.bend.1, limb.bend.2, 0.0];
+
+            // The twigs lag the frame their limb's tip turns with.
+            let twig = &mut self.twigs[i];
+            twig.base_spin = base_spin;
+            twig.bend_rate = limb.bend.sub(bend_before).scale(1.0 / dt);
+            let whip = twig.step(base_quat.conj().rotate(base_spin).add(twig.bend_rate), dt);
+            self.twig_poses[i].whip = [whip.0, whip.1, whip.2];
         }
         reached
     }

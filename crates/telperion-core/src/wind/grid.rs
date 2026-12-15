@@ -13,10 +13,10 @@ pub(super) struct SpatialGrid {
 }
 
 impl SpatialGrid {
-    const DIM: usize = 24;
-
     pub(super) fn build(samples: &[SamplePoint], bounds: Bounds) -> Self {
-        let dim = Self::DIM;
+        // About four cells a sample: a crown's samples crowd along its twigs,
+        // and a seat's own cell should hold few of them.
+        let dim = ((4.0 * samples.len() as f32).cbrt().ceil() as usize).clamp(24, 128);
         let min = [
             bounds.min.x as f32 - 0.1,
             bounds.min.y as f32 - 0.1,
@@ -68,58 +68,59 @@ impl SpatialGrid {
         }
     }
 
+    /// The limb of the sample nearest `p`.
     pub(super) fn nearest(&self, p: [f32; 3]) -> u32 {
         let dim = self.dim as isize;
-        let cx = (((p[0] - self.origin[0]) * self.inv_cell).floor() as isize).clamp(0, dim - 1);
-        let cy = (((p[1] - self.origin[1]) * self.inv_cell).floor() as isize).clamp(0, dim - 1);
-        let cz = (((p[2] - self.origin[2]) * self.inv_cell).floor() as isize).clamp(0, dim - 1);
+        let mut best = (f32::INFINITY, 0u32);
+        // Cells `x0..=x1` of one row lie side by side in `entries`.
+        let scan = |x0: isize, x1: isize, y: isize, z: isize, best: &mut (f32, u32)| {
+            let (x0, x1) = (x0.max(0), x1.min(dim - 1));
+            if x0 > x1 || y < 0 || z < 0 || y >= dim || z >= dim {
+                return;
+            }
+            let row = self.dim * (y as usize + self.dim * z as usize);
+            let (a, b) = (
+                self.offsets[row + x0 as usize],
+                self.offsets[row + x1 as usize + 1],
+            );
+            for e in &self.entries[a as usize..b as usize] {
+                let d2 = (e.pos[0] - p[0]).powi(2)
+                    + (e.pos[1] - p[1]).powi(2)
+                    + (e.pos[2] - p[2]).powi(2);
+                if d2 < best.0 {
+                    *best = (d2, e.limb);
+                }
+            }
+        };
 
-        let mut best_d2 = f32::INFINITY;
-        let mut best_limb = 0u32;
-        for radius in [0isize, 1isize, 3isize] {
+        // The nearest sample in the first shell of cells round `p`'s own that
+        // holds any, then every cell a nearer one could lie in.
+        let cell_of = |v: f32, axis: usize| {
+            (((v - self.origin[axis]) * self.inv_cell).floor() as isize).clamp(0, dim - 1)
+        };
+        let (cx, cy, cz) = (cell_of(p[0], 0), cell_of(p[1], 1), cell_of(p[2], 2));
+        let mut radius = 0;
+        while best.0 == f32::INFINITY && radius < dim {
             for dz in -radius..=radius {
-                let z = cz + dz;
-                if z < 0 || z >= dim {
-                    continue;
-                }
                 for dy in -radius..=radius {
-                    let y = cy + dy;
-                    if y < 0 || y >= dim {
-                        continue;
-                    }
-                    for dx in -radius..=radius {
-                        let x = cx + dx;
-                        if x < 0 || x >= dim {
-                            continue;
-                        }
-                        let c = x as usize + self.dim * (y as usize + self.dim * z as usize);
-                        let a = self.offsets[c] as usize;
-                        let b = self.offsets[c + 1] as usize;
-                        for e in &self.entries[a..b] {
-                            let d2 = (e.pos[0] - p[0]).powi(2)
-                                + (e.pos[1] - p[1]).powi(2)
-                                + (e.pos[2] - p[2]).powi(2);
-                            if d2 < best_d2 {
-                                best_d2 = d2;
-                                best_limb = e.limb;
-                            }
-                        }
+                    if dy.abs().max(dz.abs()) == radius {
+                        scan(cx - radius, cx + radius, cy + dy, cz + dz, &mut best);
+                    } else {
+                        scan(cx - radius, cx - radius, cy + dy, cz + dz, &mut best);
+                        scan(cx + radius, cx + radius, cy + dy, cz + dz, &mut best);
                     }
                 }
             }
-            if best_d2.is_finite() {
-                return best_limb;
+            radius += 1;
+        }
+        let far = best.0.sqrt();
+        let span = |axis: usize| (cell_of(p[axis] - far, axis), cell_of(p[axis] + far, axis));
+        let ((x0, x1), (y0, y1), (z0, z1)) = (span(0), span(1), span(2));
+        for z in z0..=z1 {
+            for y in y0..=y1 {
+                scan(x0, x1, y, z, &mut best);
             }
         }
-        // Final fallback for outlier placements far from any branch sample.
-        for e in &self.entries {
-            let d2 =
-                (e.pos[0] - p[0]).powi(2) + (e.pos[1] - p[1]).powi(2) + (e.pos[2] - p[2]).powi(2);
-            if d2 < best_d2 {
-                best_d2 = d2;
-                best_limb = e.limb;
-            }
-        }
-        best_limb
+        best.1
     }
 }

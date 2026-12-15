@@ -820,14 +820,14 @@ impl ForestRenderer {
         // A limb range opens a tree's sway in the shaders: in calm, only a
         // tree a contact has moved carries one.
         let windy = self.scene.row().wind_strength > 0.0;
-        let wind_entries: Vec<(usize, &[crate::wind::LimbPose])> = self
+        let wind_entries: Vec<_> = self
             .hero_pool
             .slots()
             .filter_map(|slot| {
                 let id = slot.tree_id;
                 let swaying = windy || slot.wind.contact_moved();
                 (id < self.trees.len() && self.trees[id].hero_wind_blend > 0.0 && swaying)
-                    .then(|| (id, slot.wind.poses()))
+                    .then(|| (id, slot.wind.poses(), slot.wind.twigs()))
             })
             .collect();
         match self.wind_pool.sync_poses(&self.gpu, &wind_entries) {

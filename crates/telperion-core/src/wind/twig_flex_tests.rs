@@ -1,0 +1,310 @@
+//! Twig flex on a grown oak (`gpu-twig-brush-flex` R4): what `WindSolver::deform`
+//! draws of the wood too fine to be a limb, which is what `eval_limb` draws.
+use super::{math::V3, twig, Contact, WindSolver, TWIG_SLOTS};
+use crate::{mesh, presets::Preset};
+
+fn oak() -> mesh::TreeMesh {
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 20.0;
+    mesh::drawn(&oak).expect("oak drawn")
+}
+
+fn solver(built: &mesh::TreeMesh) -> WindSolver {
+    let mut s = WindSolver::default();
+    let leaves = Some(&built.foliage.instances);
+    s.set_tree(&built.curve, built.motion, built.bounds, leaves, None);
+    s
+}
+
+fn v(a: [f32; 3]) -> V3 {
+    V3(a[0], a[1], a[2])
+}
+
+/// A curve point a limb poses: its run, its limb, where it rests and how far
+/// past the limb's core it stands (negative on the limb's own wood).
+#[derive(Clone, Copy)]
+struct Point {
+    run: usize,
+    limb: u32,
+    rest: [f32; 3],
+    lever: f32,
+}
+
+fn points(built: &mesh::TreeMesh, s: &WindSolver) -> Vec<Point> {
+    let mut out = Vec::new();
+    for (run, r) in built.curve.runs.iter().enumerate().filter(|(_, r)| !r.root) {
+        let limb = s.run_to_limb()[run];
+        let (pose, core) = (&s.poses()[limb as usize], s.twigs()[limb as usize].core);
+        for pt in built.curve.run_points(r) {
+            let rest = [pt.centre.x as f32, pt.centre.y as f32, pt.centre.z as f32];
+            let lever = twig::lever(pose, rest).1 - core;
+            out.push(Point {
+                run,
+                limb,
+                rest,
+                lever,
+            });
+        }
+    }
+    out
+}
+
+fn drawn(s: &WindSolver, p: &Point) -> V3 {
+    v(s.deform(p.limb, p.rest).expect("a limb of the tree").0)
+}
+
+/// Where the limb's pose alone puts the point: the twig flex left out.
+fn posed(s: &WindSolver, p: &Point) -> V3 {
+    v(s.poses()[p.limb as usize].deform(p.rest).0)
+}
+
+fn moved(s: &WindSolver, p: &Point) -> V3 {
+    drawn(s, p).sub(v(p.rest))
+}
+
+/// The twig tip standing furthest from its limb, a 0.35 m sphere on it and
+/// a brush's push (eight, as Studio's) across both the twig and the limb.
+fn tip_and_brush(s: &WindSolver, all: &[Point]) -> (Point, Contact, V3) {
+    let tip = *all
+        .iter()
+        .max_by(|a, b| a.lever.total_cmp(&b.lever))
+        .expect("the oak has twigs");
+    let pose = &s.poses()[tip.limb as usize];
+    let (out, far) = twig::lever(pose, tip.rest);
+    let across = v([pose.dir[0], pose.dir[1], pose.dir[2]]).cross(out.scale(1.0 / far));
+    let push = across.scale(8.0);
+    let brush = Contact::new(tip.rest, 0.35, [push.0, push.1, push.2]).expect("a contact");
+    (tip, brush, across)
+}
+
+fn run_for(s: &mut WindSolver, t: &mut f32, steps: usize) {
+    for _ in 0..steps {
+        *t += 1.0 / 60.0;
+        s.advance(*t, 0.0, 0.0, 0.0);
+    }
+}
+
+fn at_rest(s: &WindSolver, all: &[Point]) -> bool {
+    s.twig_contacts().count() == 0
+        && s.twigs().iter().all(|t| t.whip == [0.0; 3])
+        && all
+            .iter()
+            .all(|p| s.deform(p.limb, p.rest) == Some(s.poses()[p.limb as usize].deform(p.rest)))
+}
+
+#[test]
+fn a_tree_nothing_moves_draws_every_twig_exactly_where_its_limb_puts_it() {
+    let built = oak();
+    let mut s = solver(&built);
+    let all = points(&built, &s);
+    assert!(all.iter().any(|p| p.lever > 0.3), "the oak has twigs");
+    assert!(at_rest(&s, &all));
+    let far = Contact::new([900.0, 5.0, -900.0], 2.0, [3.0, 0.0, 0.0]).unwrap();
+    s.set_contacts(&[far]);
+    run_for(&mut s, &mut 0.0, 60);
+    assert!(!s.active && at_rest(&s, &all), "a calm tree never steps");
+
+    // Wind lags the twigs behind their limbs; calm again, all is zero.
+    for k in 1..=120 {
+        s.advance(k as f32 / 60.0, 0.8, 0.6, 0.5);
+    }
+    assert!(s.twigs().iter().any(|t| t.whip != [0.0; 3]));
+    assert!(s.calm() && at_rest(&s, &all));
+}
+
+#[test]
+fn brushing_a_twig_tip_turns_the_twig_from_its_foot_and_it_springs_back_to_rest() {
+    let built = oak();
+    let (mut s, mut twin) = (solver(&built), solver(&built));
+    let all = points(&built, &s);
+    let (tip, brush, across) = tip_and_brush(&s, &all);
+    let mut t = 0.0;
+    for each in [&mut s, &mut twin] {
+        each.set_contacts(&[brush]);
+        run_for(each, &mut t.clone(), 90);
+    }
+    t += 1.5;
+    assert_eq!(s.twigs(), twin.twigs(), "one run is every run");
+    assert_eq!(s.twig_contacts().slots(), twin.twig_contacts().slots());
+
+    // The sphere reaches no limb's chord: the bough never moved.
+    assert!(s.poses().iter().all(|p| p.bend == [0.0; 4]));
+    let pushed = moved(&s, &tip);
+    assert!(pushed.len() > 0.10, "the tip moves {} m", pushed.len());
+    assert!(pushed.dot(across) > 0.8 * pushed.len(), "along the push");
+
+    // Twigs across the crown stand still.
+    let away = |p: &Point| v(p.rest).sub(v(tip.rest)).len() > 2.0;
+    let stray = all.iter().filter(|p| away(p)).map(|p| moved(&s, p).len());
+    assert!(
+        stray.fold(0.0, f32::max) < 1e-3,
+        "the far side is untouched"
+    );
+
+    // Every touched point keeps its distance from its foot on the limb and
+    // from the middle of its own lever: a twig turns, it does not stretch.
+    let touched: Vec<&Point> = all.iter().filter(|p| moved(&s, p).len() > 0.01).collect();
+    assert!(touched.len() > 4, "the brush touches a spray of twigs");
+    for p in &touched {
+        let pose = &s.poses()[p.limb as usize];
+        let (out, far) = twig::lever(pose, p.rest);
+        for share in [1.0, 0.5] {
+            let step = out.scale(share * p.lever / far);
+            let inner = v(p.rest).sub(step);
+            let inner = v(s.deform(p.limb, [inner.0, inner.1, inner.2]).unwrap().0);
+            let kept = drawn(&s, p).sub(inner).len() / step.len();
+            assert!((kept - 1.0).abs() < 0.005, "lever kept to {kept}");
+        }
+    }
+    // A sub-twig standing across its line is carried by neighbouring lines
+    // and does stretch: 3.0 % of its length on average here (RESULT.md).
+    let (mut rest_len, mut drawn_gap) = (0.0, 0.0);
+    for pair in all.windows(2).filter(|w| w[0].run == w[1].run) {
+        if touched.iter().any(|p| p.run == pair[0].run) {
+            let was = v(pair[1].rest).sub(v(pair[0].rest)).len();
+            rest_len += was;
+            drawn_gap += (drawn(&s, &pair[1]).sub(drawn(&s, &pair[0])).len() - was).abs();
+        }
+    }
+    assert!(
+        drawn_gap / rest_len < 0.05,
+        "wood stretch {drawn_gap} of {rest_len}"
+    );
+
+    // Released, the twig swings back through rest and its swing dies away.
+    s.set_contacts(&[]);
+    let mut along = Vec::new();
+    while s.touched() && along.len() < 600 {
+        run_for(&mut s, &mut t, 1);
+        along.push(moved(&s, &tip).dot(across));
+    }
+    let peak = |w: &[f32]| w.iter().fold(0.0f32, |m, a| m.max(a.abs()));
+    let third = along.len() / 3;
+    assert!(along.iter().any(|&a| a < -0.01), "it overshoots rest");
+    assert!(peak(&along[2 * third..]) < 0.1 * peak(&along[..third]));
+    assert!(along.len() < 180, "and is still within three seconds");
+    assert!(!s.touched() && !s.active && at_rest(&s, &all));
+    assert!(moved(&s, &tip).len() < 1e-3);
+}
+
+#[test]
+fn a_struck_bough_whips_its_twigs_past_rest_and_they_settle() {
+    let built = oak();
+    let mut s = solver(&built);
+    let all = points(&built, &s);
+    let (tip, _, _) = tip_and_brush(&s, &all);
+    let mut bough = tip.limb as usize;
+    while s.limbs[bough].order > 1 {
+        bough = s.limbs[bough].parent as usize;
+    }
+    s.apply_strike(bough as u32, 0.8, [0.0, -1.0, 0.0], 6.0, 0.0)
+        .expect("a blow with no cut");
+
+    // The twig against where its limb alone would carry it.
+    let (mut t, mut lag) = (0.0, Vec::new());
+    while s.touched() && lag.len() < 6000 {
+        run_for(&mut s, &mut t, 1);
+        lag.push(drawn(&s, &tip).sub(posed(&s, &tip)));
+    }
+    let first = *lag
+        .iter()
+        .max_by(|a, b| a.len().total_cmp(&b.len()))
+        .unwrap();
+    assert!(first.len() > 0.01, "the twig lags {} m", first.len());
+    let along: Vec<f32> = lag.iter().map(|g| g.dot(first) / first.len()).collect();
+    let back = along.iter().fold(0.0f32, |m, &a| m.min(a));
+    assert!(back < -0.2 * first.len(), "and overshoots, to {back} m");
+    let third = along.len() / 3;
+    let peak = |w: &[f32]| w.iter().fold(0.0f32, |m, a| m.max(a.abs()));
+    assert!(
+        peak(&along[2 * third..]) < 0.25 * first.len(),
+        "then settles"
+    );
+    assert!(!s.touched() && at_rest(&s, &all));
+}
+
+#[test]
+fn a_leaf_rides_the_limb_its_twig_rides() {
+    let built = oak();
+    let mut s = solver(&built);
+    let all = points(&built, &s);
+    let (tip, brush, _) = tip_and_brush(&s, &all);
+    let (leaf_limbs, _) = s.take_lazy_maps();
+    let leaf_limbs = leaf_limbs.expect("the leaves' limbs");
+    let wide = Contact::new(tip.rest, 0.8, [0.0, 0.0, 8.0]).unwrap();
+    s.set_contacts(&[brush, wide]);
+    run_for(&mut s, &mut 0.0, 20);
+
+    // A leaf is seated on the wood nearest it. Drawn by its own limb, its
+    // seat lands where that wood's limb would draw the same point.
+    let leaves = &built.foliage.instances;
+    let (mut seen, mut flexed) = (0, 0);
+    for i in 0..leaves.len() {
+        let seat = leaves.position(i);
+        let seat = [seat.x as f32, seat.y as f32, seat.z as f32];
+        if v(seat).sub(v(tip.rest)).len() > 1.0 {
+            continue;
+        }
+        let near = |p: &&Point| v(p.rest).sub(v(seat)).len_sq();
+        let wood = all
+            .iter()
+            .min_by(|a, b| near(a).total_cmp(&near(b)))
+            .unwrap();
+        let (own, twigs) = (
+            v(s.deform(leaf_limbs[i], seat).unwrap().0),
+            v(s.deform(wood.limb, seat).unwrap().0),
+        );
+        assert!(own.sub(twigs).len() < 5e-4, "leaf {i} off its twig");
+        seen += 1;
+        flexed += usize::from(own.sub(v(seat)).len() > 0.01);
+    }
+    assert!(
+        seen > 100 && flexed > 20,
+        "{flexed} of {seen} leaves flexed"
+    );
+}
+
+#[test]
+fn a_brush_row_is_one_impulse_and_a_drag_leaves_its_trail_ringing() {
+    let built = oak();
+    let mut s = solver(&built);
+    let row = |x: f32| -> Vec<Contact> {
+        (0..6)
+            .map(|k| Contact::new([x, 5.0, -2.0 + 0.6 * k as f32], 0.8, [8.0, 0.0, 0.0]).unwrap())
+            .collect()
+    };
+    let mut t = 0.0;
+    s.set_contacts(&row(0.0));
+    run_for(&mut s, &mut t, 30);
+    let ring = s.twig_contacts();
+    assert_eq!(ring.count(), 1, "a row down one ray is one stroke");
+    assert_eq!(ring.slots()[0].span[..3], [0.0, 0.0, 3.0]);
+    let held = ring.slots()[0].flex[0];
+    assert!(held > 0.2, "pressed along the push, {held} rad");
+
+    // Dragged on, the stroke presses a new slot and the old one rings down.
+    s.set_contacts(&row(0.5));
+    run_for(&mut s, &mut t, 30);
+    let ring = s.twig_contacts();
+    assert_eq!(ring.count(), 2);
+    assert!(ring.slots()[0].flex[0].abs() < 0.5 * held);
+    assert!(ring.slots()[1].flex[0] > 0.2);
+
+    // Ten strokes apart at once: eight are held, and every slot stays bounded.
+    let many: Vec<Contact> = (0..10)
+        .map(|k| Contact::new([0.0, 4.0, -3.0 + 0.65 * k as f32], 0.3, [1e30, 0.0, 0.0]).unwrap())
+        .collect();
+    s.set_contacts(&many);
+    run_for(&mut s, &mut t, 120);
+    let ring = s.twig_contacts();
+    assert_eq!(ring.count(), TWIG_SLOTS);
+    assert!(ring
+        .slots()
+        .iter()
+        .all(|k| v([k.flex[0], k.flex[1], k.flex[2]]).len() < 0.7));
+    s.set_contacts(&[]);
+    while s.touched() && t < 60.0 {
+        run_for(&mut s, &mut t, 1);
+    }
+    assert!(!s.touched() && s.twig_contacts().count() == 0);
+}

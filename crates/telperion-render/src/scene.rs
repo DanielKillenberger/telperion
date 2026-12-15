@@ -137,9 +137,12 @@ struct Uniforms {
     motion_gust: [f32; 4],
     lighting: crate::light::Lighting,
     atlas_layers: [u32; 4],
-    /// A contact holds the limbs off rest with no wind to open their sway:
-    /// `(posed, reserved, reserved, reserved)`.
+    /// A contact holds the limbs off rest with no wind to open their sway,
+    /// and how many of `twig`'s slots can hold an impulse:
+    /// `(posed, twig slots, reserved, reserved)`.
     contact: [f32; 4],
+    /// The contact impulses ringing in the twigs (`wind.wgsl`).
+    twig: [crate::wind::TwigImpulseSlot; 8],
 }
 
 /// The room and the light every pipeline draws under. Owns the one uniform
@@ -185,6 +188,8 @@ pub struct Scene {
     wind_time: f32,
     /// A contact holds the limbs off rest (`WindSolver::contact_moved`).
     pub(crate) contact_posed: bool,
+    /// The contact impulses ringing in the twigs (`WindSolver::twig_contacts`).
+    pub(crate) twig_slots: crate::wind::TwigSlots,
     /// Realized leaf prefix share written into `leaf_box_extent.w`.
     foliage_prefix: f32,
     /// Realized organ prefix share written into the organ block's `leaf_box_extent.w`.
@@ -410,6 +415,7 @@ impl Scene {
             motion: telperion_core::motion::MotionRig::default(),
             wind_time: 0.0,
             contact_posed: false,
+            twig_slots: Default::default(),
             lighting: Default::default(),
             foliage_prefix: 1.0,
             organ_prefix: 1.0,
