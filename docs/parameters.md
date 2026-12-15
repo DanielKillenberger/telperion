@@ -1253,7 +1253,7 @@ Leaflets one placement carries along its rachis. One is the single blade every f
 
 ### `/canopy/rachisLength`
 
-Metres of rachis the leaflets are strung along. At zero the placement is one blade whatever the count says. A placement on wood draws no rachis, so there its leaflets stand at its point as one tuft (fn-309).
+Metres of rachis the leaflets are strung along. At zero the placement is one blade whatever the count says. A placement on wood draws no rachis, so there its leaflets stand at its point as one tuft (fn-309). A grown shoot's own compound leaf draws it, straight on from its petiole's end (palmate-compound-and-fan-fronds R13).
 
 - real, m, [0, 1000], default 0
 - read by plan, expand; removed growth path: as the direct build
@@ -1313,9 +1313,9 @@ The degrees the gathered leaflets fan across about the rachis's end, evenly and 
 
 ### `/canopy/leafletTaper`
 
-The share of its size a compound leaf's basal pair of leaflets gives up: each pair toward the tip gives up evenly less and the last leaflet none, so the leaf's outline narrows to its base as a horse chestnut's hand and a fan palm's outer segments do.
+The share of its size a compound leaf's basal pair of leaflets gives up: each pair toward the tip gives up evenly less and the last leaflet none, so the leaf's outline narrows to its base as a horse chestnut's hand and a fan palm's outer segments do. The basal pair keeps a tenth of its size at the most, so every leaflet stays a drawn blade.
 
-- real, share, [0, 1], default 0
+- real, share, [0, 0.9], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 29, as invalid input `leaflet taper`
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)

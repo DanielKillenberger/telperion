@@ -534,11 +534,8 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
     let hastula = base.positions[blade + 9];
     assert!(hastula.y > 0. && hastula.x == 0. && hastula.z == 0.);
     palmate.validate().unwrap();
-    // Seven blades, and the rachis drawn through its seven stations.
-    assert_eq!(
-        palmate.positions.len(),
-        whole + 6 * blade + 7 * (whole - blade)
-    );
+    // Seven blades, and the rachis: the petiole's vertices once more.
+    assert_eq!(palmate.positions.len(), whole + 6 * blade + (whole - blade));
     // The rachis's end, a tenth of a metre on from the petiole's.
     let end = hastula + Vec3::Y * 0.1;
     assert_eq!(palmate.coords.len(), 2 * palmate.positions.len());
@@ -626,11 +623,40 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
     let rachis = area(&palmate, base.indices.len() + 6 * a.indices.end);
     let seven = area(&palmate, 0) - rachis;
     assert!(((seven - petiole) / (one - petiole) - 7.).abs() < 1e-6);
-    // The rachis is the petiole drawn on: its first stretch leaves the
-    // petiole's end and its last ends where the hand opens.
+    // The rachis is the petiole drawn on: it leaves the petiole's end and
+    // ends where the hand opens, and every level of the leaf draws some of
+    // it, so no level's hand floats off its petiole.
     let stretch = whole + 6 * blade;
     assert!(rachis > 0. && palmate.positions[stretch + 8].distance(hastula) < 1e-12);
     assert!(palmate.positions.last().unwrap().distance(end) < 1e-12);
+    for level in &palmate.levels {
+        let range = level.indices.start as usize..level.indices.end as usize;
+        let on_rachis = |v: &u32| *v as usize >= stretch;
+        assert!(
+            palmate.level_indices[range].iter().any(on_rachis),
+            "a level of deviation {} draws no rachis",
+            level.deviation
+        );
+    }
+    // A rachis too short to leave the petiole's end draws nothing, and the
+    // hand opens on the petiole.
+    let short = CanopyParams {
+        rachis_length: 1e-300,
+        ..table(7, 1.0, 180.0, 0.0)
+    };
+    let seated = foliage::compound(base.clone(), &short, 7).unwrap();
+    seated.validate().unwrap();
+    assert_eq!(seated.positions.len(), whole + 6 * blade);
+    // The most a leaf tapers leaves every leaflet a drawn blade.
+    for n in [2, 7] {
+        let tapered = CanopyParams {
+            rachis_length: 0.1,
+            leaflet_taper: 0.9,
+            ..table(n, 1.0, 180.0, 0.0)
+        };
+        let leaf = foliage::compound(base.clone(), &tapered, n).unwrap();
+        leaf.validate().unwrap();
+    }
     // The pinnate leaf: each leaflet on its own station of the rachis, in
     // two rows either side, so those of a row share a heading.
     let (pinnate, _) = hand(0.0);
@@ -686,12 +712,13 @@ fn a_resting_frond_fans_on_the_ground() {
 #[test]
 fn a_shoots_leaf_off_its_rails_is_refused_by_name() {
     let _turn = crate::one_tree::turn();
-    let stated = |count: f64, spread: f64, arc: f64| {
+    let stated = |[count, spread, arc, taper]: [f64; 4]| {
         let mut f = Preset::EuropeanBeech.parameters();
         (f.skeleton.seed, f.age) = (3, 6.0);
         let c = &mut f.canopy;
         (c.leaflet_count, c.rachis_length) = (count, 0.1);
         (c.leaflet_fan_spread, c.leaflet_fan_arc) = (spread, arc);
+        c.leaflet_taper = taper;
         let request = Request {
             leaves: true,
             ..Request::default()
@@ -700,18 +727,24 @@ fn a_shoots_leaf_off_its_rails_is_refused_by_name() {
             .map(|_| ())
             .map_err(|e| e.to_string())
     };
-    assert_eq!(stated(7.0, 1.0, 180.0), Ok(()));
+    assert_eq!(stated([7.0, 1.0, 180.0, 0.0]), Ok(()));
+    // The most a leaf tapers builds, through the whole pipeline.
+    assert_eq!(stated([7.0, 1.0, 180.0, 0.9]), Ok(()));
+    assert_eq!(stated([2.0, 1.0, 180.0, 0.9]), Ok(()));
     for (table, row) in [
-        ((257.0, 1.0, 180.0), "leaflet count"),
-        ((1e12, 1.0, 180.0), "leaflet count"),
-        ((7.0, 1.5, 180.0), "leaflet fan spread"),
-        ((7.0, 1.0, 400.0), "leaflet fan arc"),
+        ([257.0, 1.0, 180.0, 0.0], "leaflet count"),
+        ([1e12, 1.0, 180.0, 0.0], "leaflet count"),
+        ([7.0, 1.5, 180.0, 0.0], "leaflet fan spread"),
+        ([7.0, 1.0, 400.0, 0.0], "leaflet fan arc"),
+        // The taper's rail keeps the basal pair a drawn blade.
+        ([7.0, 1.0, 180.0, 0.95], "leaflet taper"),
         // A table that groups no leaflets is held to its rails as well.
-        ((1.0, 1.5, 180.0), "leaflet fan spread"),
-        ((1.0, 0.0, 400.0), "leaflet fan arc"),
-        ((0.5, 0.0, 180.0), "leaflet count"),
+        ([1.0, 1.5, 180.0, 0.0], "leaflet fan spread"),
+        ([1.0, 0.0, 400.0, 0.0], "leaflet fan arc"),
+        ([1.0, 0.0, 180.0, 1.0], "leaflet taper"),
+        ([0.5, 0.0, 180.0, 0.0], "leaflet count"),
     ] {
-        let refused = stated(table.0, table.1, table.2).unwrap_err();
+        let refused = stated(table).unwrap_err();
         assert!(refused.contains(row), "{table:?} answered {refused}");
     }
 }
@@ -742,8 +775,9 @@ fn an_arched_hands_blades_face_its_surface() {
     let run = (Vec3::Y + lift * (2. * p.rachis_arch)).normalized();
     let surface = (lift - run * run.dot(lift)).normalized();
     assert!(surface.dot(Vec3::Z) < 0.8, "the hand is not arched");
-    // The rachis's end, where every blade of a whole spread leaves it.
-    let end = hastula + (Vec3::Y + lift * p.rachis_arch) * p.rachis_length;
+    // The rachis's end, where every blade of a whole spread leaves it: the
+    // leaf's rachis is drawn straight, and its arch turns the headings.
+    let end = hastula + Vec3::Y * p.rachis_length;
     for i in 0..3 {
         let at = |v: usize| {
             hand.positions[if i == 0 {

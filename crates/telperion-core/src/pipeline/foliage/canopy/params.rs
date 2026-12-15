@@ -273,6 +273,8 @@ crate::catalogue::rows! {
         /// Metres of rachis the leaflets are strung along. At zero the placement
         /// is one blade whatever the count says. A placement on wood draws no
         /// rachis, so there its leaflets stand at its point as one tuft (fn-309).
+        /// A grown shoot's own compound leaf draws it, straight on from its
+        /// petiole's end (palmate-compound-and-fan-fronds R13).
         #[cfg_attr(feature = "json", serde(default))]
         pub rachis_length: f64 = "rachisLength" "m" Bounds::closed(0.0, 1e3) => [Plan, Expand] {
             wire: 110,
@@ -345,10 +347,12 @@ crate::catalogue::rows! {
         /// The share of its size a compound leaf's basal pair of leaflets
         /// gives up: each pair toward the tip gives up evenly less and the
         /// last leaflet none, so the leaf's outline narrows to its base as a
-        /// horse chestnut's hand and a fan palm's outer segments do.
+        /// horse chestnut's hand and a fan palm's outer segments do. The
+        /// basal pair keeps a tenth of its size at the most, so every
+        /// leaflet stays a drawn blade.
         #[cfg_attr(feature = "json", serde(default))]
         pub leaflet_taper: f64 = "leafletTaper" "share"
-            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            Bounds::closed(0.0, 0.9) => [Plan, Expand] {
             wire: 468,
             check: input(Site::Rosette, 29, "leaflet taper"),
             applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",

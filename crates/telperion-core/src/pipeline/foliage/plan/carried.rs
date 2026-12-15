@@ -17,17 +17,21 @@ use crate::{
 
 /// Target leaf-plan `(unit_area_m2, spray_reach_m)` matching composite spray
 /// geometry, a compound leaf's `leaflets` its blade drawn that many times
-/// along `rachis` metres past its petiole (`foliage::compound`).
+/// along `rachis` metres past its petiole (`foliage::compound`); a card
+/// carries no petiole and so no rachis.
 fn plan_spray_metrics(element: ElementParams, leaflets: usize, rachis: f64) -> (f64, f64) {
     let target_area = SHOOTLET_TARGET_AREA;
     let base_est = (element.length * element.width * 0.65).max(1e-5) * leaflets as f64;
     let ratio = target_area / base_est;
-    let petiole = match leaflets > 1 {
+    let petiole = match leaflets > 1 && !element.card {
         true => element.connector_length + rachis,
         false => 0.,
     };
     if ratio > 7.5 {
-        ((0.10 * target_area).max(0.0007), 0.22 + element.length)
+        (
+            (0.10 * target_area).max(0.0007),
+            0.22 + element.length + petiole,
+        )
     } else {
         let k = ratio.round().clamp(1.0, 5.0);
         (

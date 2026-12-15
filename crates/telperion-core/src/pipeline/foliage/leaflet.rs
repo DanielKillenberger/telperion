@@ -206,30 +206,18 @@ fn gathered(t: f64, end: f64, spread: f64) -> f64 {
 /// gathered leaflet, keeps the stations the pinnate leaf had there, so it
 /// follows the rachis's arch and its rest on the ground as the rachis did.
 pub(super) fn shares(count: usize, p: &CanopyParams, split: Option<Split>) -> Vec<f64> {
-    stations(count, p, split).collect()
-}
-
-/// `shares`, one at a time and holding none, for a caller that must first
-/// ask the machine for the room (`compound`): at most twice `count` and one.
-pub(super) fn stations(
-    count: usize,
-    p: &CanopyParams,
-    split: Option<Split>,
-) -> impl Iterator<Item = f64> + '_ {
     let first = station(0, count, p, split).0;
     let bare = (0..count)
-        .map(move |k| strung(k, count, p, split).0)
-        .take_while(move |t| *t < first);
-    let borne = (0..count).map(move |k| station(k, count, p, split).0);
-    let mut last = 0.;
-    let rising = move |t: &f64| {
-        let on = *t > last;
-        if on {
-            last = *t;
+        .map(|k| strung(k, count, p, split).0)
+        .take_while(|t| *t < first);
+    let borne = (0..count).map(|k| station(k, count, p, split).0);
+    let mut shares = vec![0.];
+    for t in bare.chain(borne) {
+        if shares.last().is_some_and(|last| t > *last) {
+            shares.push(t);
         }
-        on
-    };
-    std::iter::once(0.).chain(bare.chain(borne).filter(rising))
+    }
+    shares
 }
 
 /// The radians leaflet `leaf` of `count` stands off its rachis in the fan:

@@ -2,16 +2,14 @@
 //! leaf a grown shoot carries, its blade divided into the leaflets the
 //! canopy's rows state. A carried crown draws one element a spray, so the
 //! grouping a frond makes of placements is made here of the element: one
-//! petiole, the element's own connector, the leaf's rachis on from its end
-//! and along it the leaflets `leaflet::leaflets` stands there, by the law
-//! that draws a frond's. At no spread that is the pinnate leaf, its
+//! petiole, the element's own connector, the leaf's rachis straight on from
+//! its end and along it the leaflets `leaflet::leaflets` stands there, by
+//! the law that draws a frond's. At no spread that is the pinnate leaf, its
 //! leaflets strung along the rachis; at a whole one the palmate hand, every
 //! leaflet leaving the rachis's end and what was rachis all petiole.
 use super::{
-    leaflet::{leaf_frame, leaflets, station, stations},
-    organs,
-    rosette::frame,
-    CanopyParams, Element, Level,
+    leaflet::{leaf_frame, leaflets, station},
+    organs, CanopyParams, Element, Level,
 };
 use crate::{math::Vec3, memory::reserve, Result};
 
@@ -31,16 +29,20 @@ pub(crate) fn hand(p: &CanopyParams, rosette_leaf_cap: f64) -> Option<usize> {
 /// leaf's: its petiole along +Y and its face to +Z, which is where a
 /// leaflet's face is turned (`leaf_frame`) in place of the sky.
 ///
-/// The rachis is the connector drawn again between each two of the leaf's
-/// stations (`leaflet::stations`), free of any ground. An element with no
-/// connector, a card, draws none, so its leaflets leave the one point, as
-/// a placement's on wood do (fn-309).
+/// The rachis is the connector drawn once more, from its own end straight
+/// to the leaf's last station, free of any ground and of the arch, which
+/// still turns the leaflets' headings. An element with no connector, a
+/// card, draws none, and neither does a rachis too short to leave the
+/// connector's end: there the leaflets leave the one point, as a
+/// placement's on wood do (fn-309).
 ///
 /// The first leaflet keeps the base's own vertices, so the anatomy still
 /// names one blade and the connector still follows it; every other is a
 /// copy of the blade's vertices after them, and the rachis's after those.
 /// A triangle that touches the blade is drawn for every leaflet, the
-/// connector's own once and once more for each stretch of rachis.
+/// connector's own once and once more for the rachis. A level that has
+/// shed the connector keeps the rachis as the one side of it the spray
+/// keeps of every petiole (`grow::spray`), so no level's hand floats.
 pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<Element> {
     if count < 2 {
         return Ok(base);
@@ -51,34 +53,24 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
         Some(a) => (a.vertices.end, base.positions[a.vertices.end + 9]),
         None => (whole, Vec3::ZERO),
     };
+    // The connector's vertices, and whether the rachis is drawn with them:
+    // only where its end is a point of its own.
     let stalk = whole - blade;
-    let (lift, _) = frame(Vec3::Y);
-    // Where the rachis stands at share `t`: on from the connector's end,
-    // bent by its arch, where the element has a connector to draw it with.
-    let rachis = |t: f64| {
-        let run = Vec3::Y * t + lift * (p.rachis_arch * t * t);
-        hastula + run * if stalk > 0 { p.rachis_length } else { 0. }
+    let end = hastula + Vec3::Y * p.rachis_length;
+    let stalk = if end != hastula { stalk } else { 0 };
+    // Where the rachis stands at share `t`, straight on from the connector.
+    let rachis = |t: f64| match stalk > 0 {
+        true => hastula + Vec3::Y * (p.rachis_length * t),
+        false => hastula,
     };
+    let leaflets_end = whole.saturating_add((count - 1).saturating_mul(blade));
+    let drawn_vertices = leaflets_end.saturating_add(stalk);
     let coords = base.coords.len() == 2 * whole;
     let mut positions = base.positions.clone();
     let mut texture = base.coords.clone();
-    // The leaflets' room first: a count the machine cannot hold is refused
-    // before a station of it is walked.
-    reserve(&mut positions, whole + (count - 1) * blade, STORE)?;
-    // The stretches of rachis, each between two stations that follow.
-    let mut stretches: Vec<(f64, f64)> = Vec::new();
-    if stalk > 0 {
-        reserve(&mut stretches, 2 * count, STORE)?;
-        let mut from = 0.;
-        for to in stations(count, p, None).skip(1) {
-            stretches.push((from, to));
-            from = to;
-        }
-    }
-    let drawn_vertices = whole + (count - 1) * blade + stretches.len() * stalk;
     reserve(&mut positions, drawn_vertices, STORE)?;
     if coords {
-        reserve(&mut texture, 2 * drawn_vertices, STORE)?;
+        reserve(&mut texture, drawn_vertices.saturating_mul(2), STORE)?;
     }
     for (i, leaflet) in leaflets(hastula, Vec3::Y, (*p, None), count, None).enumerate() {
         // The leaf's own face in place of the sky, turned toward the fan's
@@ -101,25 +93,33 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
             texture.extend_from_slice(&base.coords[..2 * blade]);
         }
     }
-    for (from, to) in &stretches {
-        // The connector's near ring at the stretch's start, its far at its end.
-        let moved = |v: &Vec3| {
-            let end = rachis(if v.y > 0.5 * hastula.y { *to } else { *from });
-            end + Vec3::new(v.x, 0., v.z)
+    if stalk > 0 {
+        // The connector's near ring at its own end, its far at the rachis's.
+        let lifted = Vec3::Y * p.rachis_length;
+        let moved = |v: &Vec3| match v.y > 0.5 * hastula.y {
+            true => *v + lifted,
+            false => Vec3::new(v.x, hastula.y, v.z),
         };
         positions.extend(base.positions[blade..].iter().map(moved));
         if coords {
             texture.extend_from_slice(&base.coords[2 * blade..]);
         }
     }
+    // The one side of the connector, cap to cap, that the spray keeps of a
+    // petiole at every level (`grow::spray::retain_petiole`).
+    let side: &[u32] = match &base.anatomy {
+        Some(a) => &base.indices[a.indices.end..a.indices.end + 12],
+        None => &[],
+    };
     // Every triangle of `source`, then leaflet `i`'s copy of each that
-    // touches the blade and each stretch's copy of each that does not.
+    // touches the blade, then the rachis: its copy of each that does not,
+    // or of the connector's one side where the level has shed the rest.
     let drawn = |source: &[u32], out: &mut Vec<u32>| {
-        reserve(
-            out,
-            out.len() + source.len() * (count + stretches.len()),
-            STORE,
-        )?;
+        let room = source
+            .len()
+            .saturating_mul(count)
+            .saturating_add(side.len());
+        reserve(out, out.len().saturating_add(room), STORE)?;
         out.extend_from_slice(source);
         let bladed = |triangle: &&[u32]| triangle.iter().any(|v| (*v as usize) < blade);
         for i in 1..count {
@@ -131,11 +131,16 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
                 }));
             }
         }
-        for j in 0..stretches.len() {
-            let moved = (whole + (count - 1) * blade + j * stalk - blade) as u32;
-            for triangle in source.chunks_exact(3).filter(|t| !bladed(t)) {
-                out.extend(triangle.iter().map(|v| v + moved));
-            }
+        if stalk == 0 {
+            return Ok(());
+        }
+        let moved = (leaflets_end - blade) as u32;
+        let stalked = out.len();
+        for triangle in source.chunks_exact(3).filter(|t| !bladed(t)) {
+            out.extend(triangle.iter().map(|v| v + moved));
+        }
+        if out.len() == stalked {
+            out.extend(side.iter().map(|v| v + moved));
         }
         Ok(())
     };
