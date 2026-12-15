@@ -305,6 +305,8 @@ export interface Family {
     frondEstablishment: number;
     /** The share of a mature frond's size a crown's first frond is made at while it establishes, and of its stem's girth where the stem was first laid (fn-275 R2, R2a). */
     frondEarlyShare: number;
+    /** Flattens shoot foliage orientation and placement from 3D radial scatter (0, dormant) into planar, overlapping, forward-imbricated conifer branchlet sprays hugging the lateral shoot plane (1). */
+    sprayFlatten: number;
     /** Hard total budget. Exceeding it returns an error, never partial foliage. */
     maxInstances: number;
   };
@@ -337,6 +339,8 @@ export interface Family {
     serrationCount: number;
     /** Flat blade at 0, four-sided shaft at 1. */
     sectionRoundness: number;
+    /** Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap). */
+    scaleAppress: number;
     /** Sections along the blade. More sections smooth the carrier's curvature and increase the number of triangles per leaf. */
     axialSegments: number;
     /** How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf. */
@@ -1170,6 +1174,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/canopy/frondLife", label: "frond life", kind: "real", optional: false, meaning: "The years a living frond lives (fn-270 R5b): a rosette makes its living crown's count over that many years, its fronds aged by their place on the spiral, this year's emerging over its stem's elongation and unfolding by its expansion, the oldest passing into the skirt and out of it as new ones emerge above. At zero the crown makes none and stands as it is all year.", unit: "years", low: 0, high: 100, lowOpen: false, zero: false, applies: "`rosetteFronds` zero", reach: "mature", group: "leaves", dial: { window: [0, 100], step: 3 } },
   { path: "/canopy/frondEstablishment", label: "frond establishment", kind: "real", optional: false, meaning: "The years a rosette's crown takes to make a mature frond (fn-275 R2, R2a): a frond is made at a share of its size set by the crown's age when it was made, along the logistic course from `frondEarlyShare` to whole over these years, and keeps it for its life; the stem the rosette crowns widens by the same course and waits at the ground until the crown is established. At zero every frond is made whole and the stem rises from its first year.", unit: "years", low: 0, high: 100, lowOpen: false, zero: false, applies: "`rosetteFronds` zero", reach: "mature", group: "leaves", dial: { window: [0, 100], step: 1 } },
   { path: "/canopy/frondEarlyShare", label: "frond early share", kind: "real", optional: false, meaning: "The share of a mature frond's size a crown's first frond is made at while it establishes, and of its stem's girth where the stem was first laid (fn-275 R2, R2a).", unit: "share of a mature frond", low: 0, high: 1, lowOpen: false, zero: false, applies: "`frondEstablishment` zero", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.05 } },
+  { path: "/canopy/sprayFlatten", label: "spray flatten", kind: "real", optional: false, meaning: "Flattens shoot foliage orientation and placement from 3D radial scatter (0, dormant) into planar, overlapping, forward-imbricated conifer branchlet sprays hugging the lateral shoot plane (1).", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "a crown of fronds (`rosetteFronds` above zero)", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
   { path: "/canopy/maxInstances", label: "max instances", kind: "count", optional: false, meaning: "Hard total budget. Exceeding it returns an error, never partial foliage.", unit: "leaves", low: 1, high: 18446744073709552000, lowOpen: false, zero: false, applies: "", reach: "mature", group: "advanced" },
   { path: "/element/connectorLength", label: "connector length", kind: "real", optional: false, meaning: "Metres of petiole or woody peg below the blade, excluded from unit dimensions. Every element carries one.", unit: "m", low: 0.000001, high: 1000, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [0.000001, 0.0325], step: 0.005 } },
   { path: "/element/length", label: "length", kind: "real", optional: false, meaning: "Blade/needle longitudinal extent, excluding connector, in metres.", unit: "m", low: 0.0001, high: 1000, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0.0001, 1000], step: 0.025 } },
@@ -1185,6 +1190,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/element/serrationDepth", label: "serration depth", kind: "real", optional: false, meaning: "Tooth depth as a fraction of the local margin allowance.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`card`, needle or zero `serrationCount`", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.1 } },
   { path: "/element/serrationCount", label: "serration count", kind: "real", optional: false, meaning: "Teeth along one margin, dormant at zero.", unit: "teeth", low: 0, high: 96, lowOpen: false, zero: false, applies: "`card`, needle or zero `serrationDepth`", reach: "mature", group: "leaves", dial: { window: [0, 96], step: 4 } },
   { path: "/element/sectionRoundness", label: "section roundness", kind: "real", optional: false, meaning: "Flat blade at 0, four-sided shaft at 1.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/element/scaleAppress", label: "scale appress", kind: "real", optional: false, meaning: "Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap).", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
   { path: "/element/axialSegments", label: "axial segments", kind: "count", optional: false, meaning: "Sections along the blade. More sections smooth the carrier's curvature and increase the number of triangles per leaf.", unit: "sections", low: 2, high: 64, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "advanced", dial: { window: [2, 64], step: 8 } },
   { path: "/element/crossSegments", label: "cross segments", kind: "count", optional: false, meaning: "How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf.", unit: "columns", low: 2, high: 64, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "advanced", dial: { window: [2, 64], step: 1 } },
   { path: "/element/card", label: "card", kind: "switch", optional: false, meaning: "A flat two-triangle card in place of the modelled blade: no outline, no cup or curl, no sections and no connector.", unit: "switch", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves" },
@@ -1497,5 +1503,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/sinuosity", label: "sinuosity", kind: "real", optional: false, meaning: "Horizontal heading wander amplitude and gentle vertical undulation along surface roots.", unit: "rad", low: 0, high: 1.5, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/forking", label: "forking", kind: "real", optional: false, meaning: "Expected area-conserving fork sites per 1.2 metres of surface root run.", unit: "1/1.2m", low: 0, high: 3, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "7490e012405d715d";
+export const PARAMETERS_REVISION = "7ac3ba2b83f233cf";
 export const CORE_VERSION = "0.1.0";

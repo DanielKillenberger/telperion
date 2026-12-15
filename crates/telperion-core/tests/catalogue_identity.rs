@@ -80,7 +80,8 @@ fn every_preset_is_the_family_it_was() {
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        14_398_640_935_954_989_165,
+        // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
+        10_446_658_502_190_770_465,
         "{}",
         digest(&text)
     );
@@ -159,7 +160,8 @@ fn every_walk_is_the_walk_it_was() {
         // species-scots-pine, species-japanese-maple, species-weeping-willow, species-yoshino-cherry (12 presets).
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        11_133_353_493_331_654_458,
+        // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
+        8_638_368_283_098_315_213,
         "{}",
         digest(&text)
     );
@@ -206,7 +208,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
         // oak-crown-botanical-silhouette tunes OregonWhiteOak form/canopy rows using wires 463-465.
-        3_033_021_681_584_731_365,
+        // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
+        12_547_636_674_556_086_269,
         "{}",
         digest(&text)
     );
@@ -280,7 +283,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // petal-tip-notch-morphology appends wire 458 (/bloom/petalNotch).
         // crown-maturation-and-self-pruning appends /traits/form/apicalRelax at wire 459.
         // decurrent-crown-apical-relax appends /traits/form/{apicalRelaxHeightM,sympodialOrderDecay,crownClearStrength} at wires 463-465.
-        3_865_432_819_786_097_970,
+        // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
+        11_737_457_464_252_591_731,
         "{}",
         digest(&text)
     );

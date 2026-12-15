@@ -243,13 +243,41 @@ pub(super) fn drawn(
     rng: &mut Rng,
 ) -> ([Vec3; 3], f64) {
     let (mut face, mut side) = leaf_frame(axis, tangent, normal);
+    if p.spray_flatten > 0.0 {
+        // Align the foliage face normal perpendicular to the lateral shoot
+        // plane as `spray_flatten` approaches 1.
+        let raw_lat = Vec3::Y.cross(tangent);
+        let shoot_lat = if raw_lat.length_squared() > 1e-12 {
+            raw_lat.normalized()
+        } else {
+            normal
+        };
+        let shoot_up = tangent.cross(shoot_lat).normalized();
+        let mut flat_face = shoot_up - axis * shoot_up.dot(axis);
+        if flat_face.length_squared() > 1e-12 {
+            flat_face = flat_face.normalized();
+            if flat_face.dot(face) < 0.0 {
+                flat_face = -flat_face;
+            }
+            let blended = face * (1.0 - p.spray_flatten) + flat_face * p.spray_flatten;
+            if blended.length_squared() > 1e-12 {
+                face = blended.normalized();
+                side = axis.cross(face).normalized();
+            }
+        }
+    }
     let mut axis = axis;
     if p.scatter > 0. {
         let z = rng.range(-1., 1.);
         let phi = rng.range(0., TAU);
         let ring = (1. - z * z).max(0.).sqrt();
         let jitter = Vec3::new(ring * phi.cos_fixed(), z, ring * phi.sin_fixed());
-        let angle = p.scatter * PI / 180. * rng.next_f64();
+        let damp = if p.spray_flatten == 0.0 {
+            1.0
+        } else {
+            1.0 - 0.85 * p.spray_flatten
+        };
+        let angle = p.scatter * PI / 180. * rng.next_f64() * damp;
         let sin_cos = angle.sin_cos_fixed();
         axis = axis.rotate_sin_cos(jitter, sin_cos);
         face = face.rotate_sin_cos(jitter, sin_cos);

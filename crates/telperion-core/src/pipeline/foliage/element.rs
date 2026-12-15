@@ -151,6 +151,18 @@ crate::catalogue::rows! {
             dial: bounded("leaf_section_roundness", "the blade's section, flat at nought and a \
                 four-sided needle at one", [0.15, 0.3]),
         },
+        /// Morphs a free blade or needle into a broad-based, keeled,
+        /// forward-appressed imbricate conifer scale or awl (0 dormant, 0.5
+        /// keeled awl, 1 tightly appressed overlapping scale with zero bare
+        /// petiole gap).
+        pub scale_appress: f64 = "scaleAppress" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Draw] {
+            wire: 466,
+            check: input(Site::Leaf, 12, "leaf scale appression"),
+            applies: "`card`",
+            dial: bounded("leaf_scale_appress", "morphs a free blade or needle into a \
+                broad-based, keeled, forward-appressed conifer scale or awl", [0.15, 0.3]),
+        },
         /// Sections along the blade. More sections smooth the carrier's
         /// curvature and increase the number of triangles per leaf.
         pub axial_segments: u32 = "axialSegments" "sections" Bounds::closed(2.0, 64.0) => [Plan] {
@@ -203,6 +215,7 @@ impl Default for ElementParams {
             serration_depth: 0.,
             serration_count: 0.,
             section_roundness: 0.,
+            scale_appress: 0.,
             axial_segments: 5,
             cross_segments: 2,
             card: false,
@@ -321,9 +334,16 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
         indices: Vec::with_capacity((6 * columns * rows) as usize),
         ..Element::default()
     };
-    // The blade stands on its connector, and narrows to a point at either end:
-    // one vertex at the base, one at the tip, a section apiece.
-    e.positions.push(Vec3::new(0., p.connector_length, 0.));
+    // The blade stands on its connector at scale_appress 0, and slides
+    // continuously down onto the attachment origin as scale_appress approaches
+    // 1 so a clasping imbricate scale leaves zero bare petiole gap.
+    let s = p.scale_appress;
+    let y_base = if s == 0.0 {
+        p.connector_length
+    } else {
+        p.connector_length * (1.0 - s)
+    };
+    e.positions.push(Vec3::new(0., y_base, 0.));
     e.coords.extend([0., 0.]);
     let mut sections = Vec::with_capacity(p.axial_segments as usize + 1);
     sections.push(0..1);
@@ -335,29 +355,37 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
         let t = t + cover * (t * (1. - t) * (2. * t - 1.));
         let half = outline::half_width(&p, t, cover);
         let start = e.positions.len();
+        let z_bend = if s == 0.0 {
+            p.curl * p.length * t * t
+        } else {
+            // Damp free-blade curl as appression rises, gently arching the
+            // scale body so its base seats cleanly into the shoot core and its
+            // tip lies flush against the overlapping neighbor above.
+            p.curl * (1.0 - 0.85 * s) * p.length * t * t
+                + 0.03 * s * p.length * (4.0 * t * (1.0 - t) - 1.2 * t * t)
+        };
+        let eff_width = outline::effective_width(&p);
         for col in 0..=columns {
             let (x, z) = outline::section(&p, half, 2. * col as f64 / columns as f64 - 1.);
-            e.positions.push(Vec3::new(
-                x,
-                p.connector_length + t * p.length,
-                z + p.curl * p.length * t * t,
-            ));
+            e.positions
+                .push(Vec3::new(x, y_base + t * p.length, z + z_bend));
             // Keep the side in blade space. A rotated spray's local x
             // can have the same sign on both sides of the midrib.
             e.coords.extend([
                 t as f32,
                 ((2. * col as f64 / columns as f64 - 1.)
-                    * (1. + cover * (2. * half / p.width - 1.))) as f32,
+                    * (1. + cover * (2. * half / eff_width - 1.))) as f32,
             ]);
         }
         sections.push(start..e.positions.len());
     }
     let tip = e.positions.len() as u32;
-    e.positions.push(Vec3::new(
-        0.,
-        p.connector_length + p.length,
-        p.curl * p.length,
-    ));
+    let tip_z = if s == 0.0 {
+        p.curl * p.length
+    } else {
+        p.curl * (1.0 - 0.85 * s) * p.length - 0.036 * s * p.length
+    };
+    e.positions.push(Vec3::new(0., y_base + p.length, tip_z));
     e.coords.extend([1., 0.]);
     sections.push(tip as usize..tip as usize + 1);
     let first = |r, c| 1 + r * (columns + 1) + c;
@@ -383,28 +411,42 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
         } else {
             FoliageUnit::Leaf
         },
-        outline: [
-            p.widest_at,
-            p.base_fullness,
-            p.tip_sharpness,
-            p.lobe_count as f64,
-            p.lobe_depth,
-            p.palmate,
-            p.serration_depth,
-            p.serration_count,
-        ]
-        .map(|v| v as f32),
+        // Continuously attenuate blade margin cuts (lobes, palmate rays, teeth)
+        // as `scale_appress` approaches 1 so Path B leaf coverage and optical
+        // area stay in sync with the entire-margined conifer scale geometry.
+        outline: {
+            let keep_margin = if s == 0.0 { 1.0 } else { 1.0 - s };
+            [
+                p.widest_at,
+                p.base_fullness,
+                p.tip_sharpness,
+                p.lobe_count as f64,
+                p.lobe_depth * keep_margin,
+                p.palmate * keep_margin,
+                p.serration_depth * keep_margin,
+                p.serration_count,
+            ]
+            .map(|v| v as f32)
+        },
         vertices: 0..e.positions.len(),
         indices: 0..e.indices.len(),
         sections,
     });
     // A flat blade hangs on a petiole and a shaft sits on a woody peg: one
-    // radius, read from the same roundness the section is built from.
-    connector(
-        &mut e,
-        p.connector_length,
-        p.width * (0.018 + p.section_roundness * (0.175 - 0.018)),
-    );
+    // radius, read from the same roundness the section is built from. As
+    // `scale_appress` rises, the connector shortens and tucks inside the broad
+    // clasping scale base so zero bare petiole gap remains exposed.
+    let conn_len = if s == 0.0 {
+        p.connector_length
+    } else {
+        p.connector_length * (1.0 - 0.55 * s)
+    };
+    let conn_rad = if s == 0.0 {
+        p.width * (0.018 + p.section_roundness * (0.175 - 0.018))
+    } else {
+        p.width * (0.018 + p.section_roundness * (0.175 - 0.018)) * (1.0 - 0.45 * s)
+    };
+    connector(&mut e, conn_len, conn_rad);
     // Match the authored float32 element before culling or computing bounds.
     for v in &mut e.positions {
         *v = Vec3::new(v.x as f32 as f64, v.y as f32 as f64, v.z as f32 as f64);
