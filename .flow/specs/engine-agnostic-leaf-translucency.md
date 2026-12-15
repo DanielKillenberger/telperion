@@ -1,0 +1,29 @@
+---
+id: engine-agnostic-leaf-translucency
+title: Engine-agnostic leaf translucency
+after: [core-unified-path-b-materials]
+---
+
+## Goal
+
+A leaf grown from the same inputs transmits the same linear RGB fraction in Studio, Forest and Unreal Engine 5.9. Each engine supplies illumination and shadows.
+
+## Acceptance Criteria
+
+- **R1** Share Beer–Lambert attenuation and face optics in telperion-materials and its Naga-generated Unreal include. Thickness accounts for veins once. Preserve reciprocal transmission, darker veins, thin margins, matte pale undersides and flower geometry. Suppress woody connectors smoothly. Zero strength transmits nothing and unlit leaves stay dark.
+- **R2** Measure every mip before changing filtering. Integrate transmission and re-encode effective depth if the peak-channel mean differs from mip zero by more than 1.5/255. Require CPU/GPU mean absolute error below 1.5/255 at every level on the four reference presets.
+- **R3** Studio and Forest apply directional and broad transmission once. Shadow visibility controls sunflecks independently of sky exposure. Check the angular response against the Unreal wrapped GGX reference.
+- **R4** Version and recook the masked Two Sided Foliage graph on UE 5.9. Supply the coefficient directly to Subsurface Color, retain default Opacity and one-sample Opacity Mask. Verify Substrate conversion, Lumen on/off and the existing daylight, foil and shadow guards.
+- **R5** After cross-family code and security SHIP, inspect every RTX 3080 WebGPU and live Unreal PNG. Compare seed 42 maple, oak, birch and spruce front/back, 10 cm leaf faces, outer cluster, interior sunflecks and dark controls. Check an eight-tree WebGPU distance sweep for pumping. Retain compact comparisons and [measurements](../evidence/engine-agnostic-leaf-translucency/RESULT.md).
+
+## Boundaries
+
+Keep the existing botanical inputs, seed diversity, geometry, two procedural RGBA8 atlases, FFI, component and stock engine. No bitmap, species branch, export change or additional VRAM.
+
+## Decision Context
+
+Option C from the owner's research brief uses the authored tint as pigment weighting and neutral extinction. The host approved the mip threshold and retained WebGPU phase shape on 15 Dec 2026. The bake owns the vein multiplier. The existing graph adds canopy bounce to the coefficient and applies a separate attenuation law. Unreal supplies its own scattering and indirect illumination.
+
+## Digest
+
+No inferred requirements. Share intrinsic leaf optics and verify the distinct lighting adapters with shader probes, live comparison and a moving forest. No open design questions.
