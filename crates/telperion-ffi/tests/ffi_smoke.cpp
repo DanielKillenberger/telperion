@@ -941,6 +941,123 @@ int main() {
                 min_wood_sky, max_wood_sky, max_wood_r, min_leaf_sky, max_leaf_sky, min_h, max_h,
                 oak_lobes, maple_rays, maple_inside, maple_outside);
 
+    // Twig brush-flex & secondary whip (gpu-twig-brush-flex): the wood too fine to be a limb
+    // turns about its foot under a brush, rings on after release and comes back to exact rest.
+    {
+        TelperionWindSolver* twig_solver = nullptr;
+        CHECK(telperion_wind_create(oak40_mesh, &twig_solver) == TELPERION_OK, "create twig solver");
+        const TelperionLimbPose* tposes = nullptr;
+        const TelperionTwigPose* twigs = nullptr;
+        const TelperionTwigImpulseSlot* slots = nullptr;
+        uint32_t tpose_count = 0u, twig_count = 0u, active = 99u;
+        CHECK(telperion_wind_twig_poses(nullptr, &twigs, &twig_count) == TELPERION_ERR_NULL_PTR,
+              "twig poses reject a null solver");
+        CHECK(telperion_wind_twig_slots(twig_solver, nullptr, &active) == TELPERION_ERR_NULL_PTR,
+              "twig slots reject a null output");
+        CHECK(telperion_wind_limb_poses(twig_solver, &tposes, &tpose_count) == TELPERION_OK, "twig solver poses");
+        CHECK(telperion_wind_twig_poses(twig_solver, &twigs, &twig_count) == TELPERION_OK, "twig poses");
+        CHECK(telperion_wind_twig_slots(twig_solver, &slots, &active) == TELPERION_OK, "twig slots");
+        CHECK(twig_count == tpose_count && active == 0u, "a twig pose per limb and no impulse at rest");
+
+        // What the twigs add to their limb's pose at wood vertex `v`, in metres.
+        const auto flex_at = [&](uint32_t v) {
+            const float* rest = oak40_wood.positions + 3u * v;
+            const uint32_t limb = oak40_wood.limb_ids[v];
+            float posed[3]{}, flexed[3]{};
+            CHECK(telperion_wind_deform_point(&tposes[limb], rest, posed, nullptr) == TELPERION_OK, "posed vertex");
+            CHECK(telperion_wind_deform_twig_point(twig_solver, limb, rest, flexed, nullptr) == TELPERION_OK,
+                  "flexed vertex");
+            return v3_len({flexed[0] - posed[0], flexed[1] - posed[1], flexed[2] - posed[2]});
+        };
+        const auto max_flex = [&](uint32_t* out_moved) {
+            float most = 0.0f;
+            uint32_t moved = 0u;
+            for (uint32_t v = 0u; v < oak40_wood.vertex_count; v += 7u) {
+                const float flex = flex_at(v);
+                most = std::fmax(most, flex);
+                moved += flex > 0.002f ? 1u : 0u;
+            }
+            if (out_moved != nullptr) *out_moved = moved;
+            return most;
+        };
+        CHECK(max_flex(nullptr) == 0.0f, "twig flex adds exactly nothing at rest");
+        float q_tmp4[4]{}, p_tmp3[3]{};
+        CHECK(telperion_wind_deform_twig_point(twig_solver, tpose_count, oak40_wood.positions, p_tmp3, q_tmp4) ==
+                  TELPERION_ERR_OUT_OF_RANGE,
+              "twig deform rejects a limb the solver does not have");
+
+        // Brush the crown's outermost wood across its edge, as Studio's brush does.
+        uint32_t tip = 0u;
+        float tip_out = 0.0f;
+        for (uint32_t v = 0u; v < oak40_wood.vertex_count; ++v) {
+            const float* p = oak40_wood.positions + 3u * v;
+            const float out = std::hypot(p[0], p[2]);
+            if (out > tip_out) {
+                tip_out = out;
+                tip = v;
+            }
+        }
+        const float* tp = oak40_wood.positions + 3u * tip;
+        TelperionContact brush{};
+        brush.center[0] = tp[0];
+        brush.center[1] = tp[1];
+        brush.center[2] = tp[2];
+        brush.radius = 0.5f;
+        brush.push[0] = -8.0f * tp[2] / tip_out;
+        brush.push[2] = 8.0f * tp[0] / tip_out;
+        CHECK(telperion_wind_set_contacts(twig_solver, &brush, 1u) == TELPERION_OK, "brush the twigs");
+        int frame = 0;
+        for (int k = 0; k < 30; ++k) {
+            CHECK(telperion_wind_step(twig_solver, ++frame / 60.0f, 0.0f, 0.0f, 0.0f) == TELPERION_OK, "brush step");
+        }
+        CHECK(telperion_wind_twig_slots(twig_solver, &slots, &active) == TELPERION_OK, "held slots");
+        CHECK(active == 1u && slots[0].start[3] == brush.radius, "the brush holds one impulse of its radius");
+        uint32_t moved = 0u;
+        const float held = max_flex(&moved);
+        CHECK(held > 0.02f && moved > 10u, "the brush flexes the twigs it reaches");
+
+        // Released, the impulse rings on in its slot, then frees it: exact rest again.
+        CHECK(telperion_wind_set_contacts(twig_solver, nullptr, 0u) == TELPERION_OK, "release the brush");
+        CHECK(telperion_wind_step(twig_solver, ++frame / 60.0f, 0.0f, 0.0f, 0.0f) == TELPERION_OK, "release step");
+        CHECK(telperion_wind_twig_slots(twig_solver, &slots, &active) == TELPERION_OK, "ringing slots");
+        CHECK(active == 1u, "a released impulse rings on");
+        int settle = 0;
+        for (; settle < 900 && active > 0u; ++settle) {
+            CHECK(telperion_wind_step(twig_solver, ++frame / 60.0f, 0.0f, 0.0f, 0.0f) == TELPERION_OK, "settle step");
+            CHECK(telperion_wind_twig_slots(twig_solver, &slots, &active) == TELPERION_OK, "settling slots");
+        }
+        CHECK(active == 0u, "the impulse frees its slot");
+        for (int k = 0; k < 600; ++k) {
+            CHECK(telperion_wind_step(twig_solver, ++frame / 60.0f, 0.0f, 0.0f, 0.0f) == TELPERION_OK, "rest step");
+        }
+        CHECK(telperion_wind_limb_poses(twig_solver, &tposes, &tpose_count) == TELPERION_OK, "rest poses");
+        CHECK(max_flex(nullptr) == 0.0f, "the twigs come back to exact rest");
+
+        // Wind lags the twigs behind their limbs. A caller that then only steps, at no
+        // strength and with no reset, has them still at once.
+        const auto whipped = [&] {
+            uint32_t n = 0u;
+            CHECK(telperion_wind_limb_poses(twig_solver, &tposes, &tpose_count) == TELPERION_OK, "stepped poses");
+            CHECK(telperion_wind_twig_poses(twig_solver, &twigs, &twig_count) == TELPERION_OK, "stepped twigs");
+            for (uint32_t i = 0u; i < twig_count; ++i) {
+                const float* w = twigs[i].whip;
+                n += (w[0] != 0.0f || w[1] != 0.0f || w[2] != 0.0f) ? 1u : 0u;
+            }
+            return n;
+        };
+        for (int k = 0; k < 120; ++k) {
+            CHECK(telperion_wind_step(twig_solver, ++frame / 60.0f, 0.8f, 0.6f, 0.5f) == TELPERION_OK, "wind step");
+        }
+        const uint32_t in_wind = whipped();
+        CHECK(in_wind > 0u && max_flex(nullptr) > 0.0f, "wind whips the twigs");
+        CHECK(telperion_wind_step(twig_solver, ++frame / 60.0f, 0.0f, 0.6f, 0.5f) == TELPERION_OK, "calm step");
+        CHECK(whipped() == 0u && max_flex(nullptr) == 0.0f, "a calm step stills the twigs with no reset");
+        std::printf("[6b] Twig brush-flex OK: limbs=%u, held flex=%.1f cm over %u sampled vertices, "
+                    "slot freed after %d frames, %u limbs' twigs whipped in wind and still a calm step later\n",
+                    twig_count, held * 100.0f, moved, settle, in_wind);
+        telperion_wind_free(twig_solver);
+    }
+
     // 7. Clean teardown with zero crashes / UB.
     telperion_baked_maps_free(maple_leaf_maps);
     telperion_mesh_free(maple_mesh);

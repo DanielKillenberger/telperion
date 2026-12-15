@@ -17,9 +17,9 @@ const PACKED: usize = 7;
 /// tree's frame never leaves the range it was given in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Contact {
-    centre: [f64; 3],
-    radius: f32,
-    push: [f64; 3],
+    pub(super) centre: [f64; 3],
+    pub(super) radius: f32,
+    pub(super) push: [f64; 3],
 }
 
 impl Contact {

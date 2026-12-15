@@ -8,7 +8,14 @@ struct LimbPose {
     base_quat: vec4<f32>,  // xyzw = inherited ancestor world quaternion
     dir: vec4<f32>,        // xyz = rest unit axis, |w| = flexibility weight, w < 0 = ground-anchored trunk
     bend: vec4<f32>,       // xyz = local cantilever bend rotation vector (rad)
+    twig: vec4<f32>,       // xyz = the twigs' lag rotation vector (rad, rest-limb space), w = core radius
+    twig_reach: vec4<f32>, // x = how far past the core the twigs reach, y = how far along the chord its root wood stands
 };
+
+// The most a twig turns from everything on it, in radians (`twig.rs`).
+const TWIG_MAX_FLEX: f32 = 0.6;
+// The share of a limb's reach its twigs bend over (`twig.rs`).
+const TWIG_BEND: f32 = 0.5;
 
 struct LimbTransform {
     pos: vec3<f32>,
@@ -39,9 +46,89 @@ fn quat_from_rotvec(r: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(r * (sin(half) / angle), cos(half));
 }
 
+// The squared distance between the segment from `p` along `u` and the one
+// from `q` along `v`, where `inverse` is one over `v`'s squared length, or
+// zero for a `v` of no length (`apart_sq` in `twig.rs`).
+fn twig_apart_sq(p: vec3<f32>, u: vec3<f32>, q: vec3<f32>, v: vec3<f32>, inverse: f32) -> f32 {
+    let r = p - q;
+    let a = dot(u, u);
+    let inv_a = select(0.0, 1.0 / a, a > 0.0);
+    let b = dot(u, v);
+    let c = dot(u, r);
+    let f = dot(v, r);
+    let denom = a - b * b * inverse;
+    var s = select(0.0, clamp((b * f * inverse - c) / denom, 0.0, 1.0), denom > 1e-9);
+    var t = (b * s + f) * inverse;
+    if (t < 0.0) {
+        t = 0.0;
+        s = clamp(-c * inv_a, 0.0, 1.0);
+    } else if (t > 1.0) {
+        t = 1.0;
+        s = clamp((b - c) * inv_a, 0.0, 1.0);
+    }
+    let gap = r + u * s - v * t;
+    return dot(gap, gap);
+}
+
+// What the wood too fine to be a limb does on top of its limb's pose
+// (`flex` in `twig.rs`): past the limb's core a point rides its lever, which
+// bends from its foot on the core as a cantilever, an arc over the inner
+// `TWIG_BEND` of the limb's reach and straight beyond, by the twigs' lag
+// behind the limb and by every contact impulse that reaches its line. Root
+// wood, at or before `twig_reach.y` along the chord, takes none of it.
+// Nothing is added to a tree no wind or contact has moved.
+fn flex_twig(rel: vec3<f32>, limb: LimbPose, posed: LimbTransform) -> LimbTransform {
+    let len = 1.0 / max(limb.base_rest.w, 1e-6);
+    let stands = clamp(dot(rel, limb.dir.xyz), 0.0, len);
+    let lever_rest = rel - limb.dir.xyz * stands;
+    let far = length(lever_rest);
+    let lever_len = far - limb.twig.w;
+    let root = limb.twig_reach.y;
+    let free = select(1.0, clamp((stands - root) / limb.twig.w, 0.0, 1.0), root > 0.0);
+    let slots = twig_slot_count();
+    if (lever_len <= 0.0 || free == 0.0 || (slots == 0u && all(limb.twig.xyz == vec3<f32>(0.0)))) {
+        return posed;
+    }
+    let along = qrot(posed.rot, lever_rest / far);
+    let lever = along * lever_len;
+    let foot = posed.pos - lever;
+    let reach = max(limb.twig_reach.x, lever_len);
+    var turn = qrot(posed.rot, limb.twig.xyz);
+    for (var k = 0u; k < slots; k++) {
+        let slot = twig_slot(k);
+        if (slot[0].w <= 0.0) {
+            continue;
+        }
+        let gap = twig_apart_sq(foot, along * reach, slot[0].xyz, slot[1].xyz, slot[1].w);
+        let weight = 1.0 - gap / slot[0].w / slot[0].w;
+        if (weight > 0.0) {
+            turn += cross(along, slot[2].xyz) * (weight * weight);
+        }
+    }
+    // A twig's twist about its own line moves nothing on it.
+    turn -= along * dot(turn, along);
+    let angle = length(turn);
+    if (angle == 0.0) {
+        return posed;
+    }
+    turn *= free * min(1.0, TWIG_MAX_FLEX / angle);
+    let bend = TWIG_BEND * reach;
+    let arc = min(lever_len, bend);
+    let here = turn * (arc / bend);
+    let half = 0.5 * length(here);
+    let chord = select(1.0, sin(half) / max(half, 1e-3), half > 1e-3);
+    let end = qrot(quat_from_rotvec(0.5 * here), along) * (arc * chord)
+        + qrot(quat_from_rotvec(here), along) * (lever_len - arc);
+    var out = posed;
+    out.pos = posed.pos + (end - lever);
+    out.rot = normalize(qmul(quat_from_rotvec(here), posed.rot));
+    return out;
+}
+
 // Rigid, length-preserving cantilever rotation around `limb`'s collar pivot,
-// composed onto the ancestor chain (`base_world`, `base_quat`). Matches CPU
-// `WindSolver::substep` identically for seamless branch forks.
+// composed onto the ancestor chain (`base_world`, `base_quat`), then the
+// limb's twigs' flex on it. Matches CPU `WindSolver::substep` identically
+// for seamless branch forks.
 fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
     let rel = pos - limb.base_rest.xyz;
     let proj = dot(rel, limb.dir.xyz);
@@ -55,7 +142,7 @@ fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
     out.pos = limb.base_world.xyz + qrot(limb.base_quat, local_pos);
     out.rot = qmul(limb.base_quat, q_tan);
     out.gust = limb.base_world.w;
-    return out;
+    return flex_twig(rel, limb, out);
 }
 
 /// Blends a Hero hierarchical `LimbTransform` from the tree's 1-cantilever

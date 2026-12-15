@@ -21,6 +21,9 @@ pub(crate) struct FrameInput<'a> {
     pub wind_time: f32,
     /// A contact holds the limbs off rest, opening their sway in calm.
     pub contact_posed: bool,
+    /// The contact impulses ringing in the subject's twigs; none in a forest,
+    /// whose passes share one block across trees.
+    pub twig_slots: crate::wind::TwigSlots,
     pub foliage_prefix: f32,
     /// The low sun's forward scatter share, `atmosphere.w` (fn-393).
     pub scatter: f32,
@@ -127,6 +130,7 @@ impl Scene {
             motion: self.motion,
             wind_time: self.wind_time,
             contact_posed: self.contact_posed,
+            twig_slots: self.twig_slots,
             foliage_prefix: self.foliage_prefix,
             scatter: self.scatter,
             hero_fade: 0.0,
@@ -468,7 +472,13 @@ fn build_uniforms(
             ..Default::default()
         },
         atlas_layers: [input.atlas_layers[0], input.atlas_layers[1], 0, 0],
-        contact: [f32::from(u8::from(input.contact_posed)), 0.0, 0.0, 0.0],
+        contact: [
+            f32::from(u8::from(input.contact_posed)),
+            input.twig_slots.count as f32,
+            0.0,
+            0.0,
+        ],
+        twig: input.twig_slots.slots,
     }
 }
 
@@ -667,6 +677,7 @@ mod tests {
                 motion: Default::default(),
                 wind_time: 0.0,
                 contact_posed: false,
+                twig_slots: Default::default(),
                 foliage_prefix: 1.0,
                 scatter: 0.0,
                 hero_fade: 0.0,
