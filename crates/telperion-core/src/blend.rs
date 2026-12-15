@@ -126,6 +126,9 @@ fn storage_focus(f: &Family) -> (f64, f64) {
 /// point is awake the values mix by their shares alone, and stay dormant.
 /// `row` reads a point's value and how far it is awake.
 fn led(points: &[(&Family, f64)], row: impl Fn(&Family) -> (f64, f64)) -> f64 {
+    // How far the points are awake counts against the most awake of them,
+    // so the faintest waking still weighs.
+    let most = points.iter().map(|&(p, _)| row(p).1).fold(0.0, f64::max);
     // A mean lies between the values it weighs, and so inside the row's
     // range: its rounding is held to them.
     let mix = |weigh: &dyn Fn(f64, f64) -> f64| -> Option<f64> {
@@ -139,9 +142,13 @@ fn led(points: &[(&Family, f64)], row: impl Fn(&Family) -> (f64, f64)) -> f64 {
                 (low, high) = (low.min(value), high.max(value));
             }
         }
-        (total > 0.0).then(|| (sum / total).clamp(low, high))
+        // Compared, not clamped: a value that is no number stays none, for
+        // validation to refuse, where `clamp` would panic on its bounds.
+        let mean = sum / total;
+        let held = if mean < low { low } else { mean };
+        (total > 0.0).then_some(if held > high { high } else { held })
     };
-    mix(&|share, awake| share * awake)
+    mix(&|share, awake| share * (awake / most))
         .or_else(|| mix(&|share, _| share))
         .unwrap_or(f64::NAN)
 }
@@ -364,6 +371,18 @@ mod tests {
             let f = families(&plain, &make(1.0, focus), t).unwrap();
             assert_eq!(f.traits.wood.storage_focus, focus);
             f.validate().unwrap();
+        }
+        // The faintest waking still leads: a subnormal deposit's weight
+        // does not round away beside a dormant end.
+        let faint = make(f64::from_bits(1), 1.0);
+        let f = families(&faint, &make(0.0, 0.0), 0.5).unwrap();
+        assert_eq!(f.traits.wood.storage_focus, 1.0);
+        // A focus that is no number is refused by validation, never a panic
+        // here, alone or beside a sound point.
+        let broken = make(1.0, f64::NAN);
+        for points in [vec![(&broken, 1.0)], vec![(&broken, 1.0), (&bottle, 1.0)]] {
+            let out = centroid(&points).unwrap();
+            assert!(out.validate().is_err());
         }
         let c = make(0.5, 0.8);
         let perms = [

@@ -127,20 +127,26 @@ fn a_dormant_deposit_leaves_every_shipped_tree_bit_for_bit() {
     }
 }
 
-/// R3 and R5: the bole swells in the grower, a year at a time on the one session.
-/// No segment ever loses parenchyma it laid down, the collar never jumps,
-/// and the carbon books close to rounding every year.
+/// R3 and R5: the bole swells in the grower, a year at a time on the one
+/// session. No living segment ever loses parenchyma it laid down, the
+/// collar never shrinks or jumps, the tree lives to 60, and the carbon
+/// books close to rounding.
 #[test]
 fn the_bole_swells_year_by_year_without_a_pop() {
     let mut g = begun(&pachycaul(8.0, 0.5));
-    let (mut r_was, mut st_was) = (0.0, 0.0);
+    let mut held = std::collections::HashMap::new();
+    let mut r_was = 0.0;
     let mut at = Vec::new();
     for age in 1..=60 {
         g.grow_to(age);
         let a = g.arena();
         sound(a);
-        let (r, st) = (radius(a, 0), a.seg_storage(0));
-        assert!(st >= st_was, "the collar lost parenchyma at {age}");
+        for (i, s) in a.segs.iter().enumerate().filter(|(_, s)| s.alive()) {
+            let st = a.seg_storage(i);
+            let was = held.insert(s.key, st).unwrap_or(0.0);
+            assert!(st >= was, "segment {i} lost parenchyma at {age}");
+        }
+        let r = radius(a, 0);
         assert!(r >= r_was, "the collar shrank at {age}");
         if age > 5 {
             assert!(
@@ -148,7 +154,7 @@ fn the_bole_swells_year_by_year_without_a_pop() {
                 "the collar jumped {r_was} to {r} at {age}"
             );
         }
-        (r_was, st_was) = (r, st);
+        r_was = r;
         if [5, 15, 30, 60].contains(&age) {
             at.push((r, swell(a, 0)));
         }
@@ -157,6 +163,7 @@ fn the_bole_swells_year_by_year_without_a_pop() {
     assert!(at.windows(2).all(|w| w[1].1 > w[0].1), "{at:?}");
     assert!(at[0].0 < 0.05 && at[3].0 > 0.4 && at[3].1 > 2.5, "{at:?}");
     let grown = g.snapshot();
+    assert!(grown.alive, "the pachycaul died before 60");
     assert!(grown.max_eps_flow < 1e-9 && grown.max_eps_stock < 1e-9);
 }
 
@@ -205,21 +212,26 @@ fn the_focus_walks_from_a_caudex_to_a_column_without_a_step() {
     assert!(mid_was > 1.8, "a column swells its middle {mid_was}");
 }
 
-/// R7: no neck. Up the main stem the radius only falls, and no fork leaves a
-/// bough wider than the stem under it (a leafless twig's two histories may
-/// differ by a hair, 0.7 % measured). Where the deposit reaches the crown
-/// (a caudex keeps it at the collar, by its own law) a bough that carries a
-/// fifth of the crown keeps most of the swell of the stem it leaves.
+/// R7: no neck. Up the main stem neither the radius nor the swelling ever
+/// rises, and no fork bears wood wider than the stem under it. A twig
+/// under 2 cm lays its wood down over other years than its parent, and may
+/// stand a hair wider (0.2 % measured at the row's bound). Where the
+/// deposit reaches the crown (a caudex keeps it at the collar, by its own
+/// law) a bough that carries a fifth of the crown keeps most of the swell
+/// of the stem it leaves.
 #[test]
 fn the_stem_tapers_into_its_boughs_without_a_neck() {
-    for focus in [0.0, 0.5, 1.0] {
-        let g = grown(&pachycaul(8.0, focus), 50);
+    const ROUNDING: f64 = 1.0 + 1e-9;
+    for (deposit, focus) in [(8.0, 0.0), (8.0, 0.5), (8.0, 1.0), (12.0, 0.5)] {
+        let g = grown(&pachycaul(deposit, focus), 50);
         let a = g.arena();
-        let stem = bole(a);
-        for w in stem.windows(2) {
+        for w in bole(a).windows(2) {
             let (below, above) = (radius(a, w[0]), radius(a, w[1]));
-            assert!(above <= below * 1.001, "focus {focus}: {below} to {above}");
-            assert!(swell(a, w[1]) <= swell(a, w[0]) * 1.05, "focus {focus}");
+            assert!(
+                above <= below * ROUNDING,
+                "focus {focus}: {below} to {above}"
+            );
+            assert!(swell(a, w[1]) <= swell(a, w[0]) * ROUNDING, "focus {focus}");
         }
         let n = a.segs.len();
         let mut above = vec![0.0; n];
@@ -231,7 +243,9 @@ fn the_stem_tapers_into_its_boughs_without_a_neck() {
         }
         for i in (1..n).filter(|&i| a.segs[i].alive()) {
             let p = a.segs[i].parent as usize;
-            assert!(radius(a, i) <= radius(a, p) * 1.02, "focus {focus}: {i}");
+            let (child, parent) = (radius(a, i), radius(a, p));
+            let hair = if child > 0.02 { ROUNDING } else { 1.005 };
+            assert!(child <= parent * hair, "focus {focus}: {i} at {child}");
             if focus >= 0.5 && above[i] >= 0.2 * above[0] && swell(a, p) > 1.5 {
                 let kept = (swell(a, i) - 1.0) / (swell(a, p) - 1.0);
                 assert!(kept > 0.5, "focus {focus}: bough {i} keeps {kept}");
@@ -260,6 +274,7 @@ fn a_tree_that_stores_water_pays_for_it_and_stands() {
 /// R8: the whole pipeline draws a storing tree of every habit, wood, roots
 /// and motion rig, and a blend with a dormant species. A palm has no cambium
 /// and lays nothing down at any strength.
+#[cfg(feature = "geometry")]
 #[test]
 fn every_habit_builds_through_wood_roots_wind_and_blend() {
     let aged = |mut f: Family| {

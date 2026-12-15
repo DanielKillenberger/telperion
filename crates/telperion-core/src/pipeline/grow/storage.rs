@@ -34,7 +34,9 @@ pub(crate) struct Deposit {
 
 impl Deposit {
     /// Reads the two scales the weight is taken against: the tree's leaf
-    /// area and its longest water path. `sec_g` is the cambium's activity.
+    /// area and its longest water path, the year's trial shoots (which
+    /// follow their parents in `extras`) counted in both. `sec_g` is the
+    /// cambium's activity.
     pub(crate) fn read(
         traits: &Traits,
         sec_g: f64,
@@ -51,7 +53,16 @@ impl Deposit {
                     path_len = path_len.max(s.path_len);
                 }
             }
-            leaf_area += extras.iter().map(|e| e.leaf_area).sum::<f64>();
+            let mut reach = Vec::with_capacity(extras.len());
+            for e in extras {
+                let from = match e.parent.checked_sub(segs.len()) {
+                    Some(trial) => reach[trial],
+                    None => segs[e.parent].path_len,
+                };
+                reach.push(from + e.length);
+                leaf_area += e.leaf_area;
+                path_len = path_len.max(from + e.length);
+            }
             let span = PATH_EXP[1] / PATH_EXP[0];
             path_exp = PATH_EXP[0] * span.powf_fixed(traits.storage_focus);
         }
@@ -87,7 +98,8 @@ impl Deposit {
 
 /// The collar's tissue as the roots read it: how much of its radius is
 /// structural wood, and how much lighter it is than the shoot it stands
-/// under. A tree that holds no parenchyma has a collar of wood.
+/// under, fine shoots counted as the grower charges their roots. A tree
+/// that holds no parenchyma has a collar of wood.
 pub(crate) fn collar_tissue(arena: &Arena, traits: &Traits) -> Collar {
     let (Some(collar), st) = (arena.segs.first(), arena.seg_storage(0)) else {
         return Collar::WOOD;
@@ -99,9 +111,9 @@ pub(crate) fn collar_tissue(arena: &Arena, traits: &Traits) -> Collar {
     let wood = (collar.section - st) / collar.section;
     let (mut carbon, mut volume) = (0.0, 0.0);
     for (i, s) in arena.segs.iter().enumerate().filter(|(_, s)| s.alive()) {
-        let st = arena.seg_storage(i);
-        carbon += ((s.section - st) * rho_c + st * rho_st) * s.length;
-        volume += s.section * s.length;
+        let (st, fine) = (arena.seg_storage(i), arena.seg_fine_vol(i));
+        carbon += ((s.section - st) * rho_c + st * rho_st) * s.length + fine * rho_c;
+        volume += s.section * s.length + fine;
     }
     Collar {
         wood_radius: wood.sqrt(),
