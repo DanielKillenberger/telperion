@@ -245,6 +245,7 @@ fn structural_opposite_branching_pairs_180_and_twists_90_decussate() {
     }
 
     let mut pairs_checked = 0usize;
+    let mut asymmetric_pairs = 0usize;
     let mut inter_year_trunk_nodes: Vec<(u16, f64)> = Vec::new();
     let mut max_axial_err = 0.0_f64;
 
@@ -318,6 +319,12 @@ fn structural_opposite_branching_pairs_180_and_twists_90_decussate() {
                 arena.segs[i0].birth_year
             );
             pairs_checked += 1;
+            let r0 = f64::from(arena.segs[i0].recruitment);
+            let r1 = f64::from(arena.segs[i1].recruitment);
+            let asym = (r0 - r1).abs() / r0.max(r1).max(1e-6);
+            if asym > 0.10 {
+                asymmetric_pairs += 1;
+            }
             node_phis.push((phi0, arena.segs[i0].birth_year));
         }
 
@@ -361,6 +368,10 @@ fn structural_opposite_branching_pairs_180_and_twists_90_decussate() {
     assert!(
         pairs_checked >= 20,
         "expected >= 20 opposite structural lateral pairs, found {pairs_checked}"
+    );
+    assert!(
+        asymmetric_pairs * 2 >= pairs_checked,
+        "expected >= 50% of opposite pairs to carry organic vigor asymmetry (got {asymmetric_pairs}/{pairs_checked})"
     );
     assert!(
         inter_year_checked >= 3,

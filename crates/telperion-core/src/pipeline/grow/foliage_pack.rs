@@ -601,7 +601,7 @@ pub fn place_carried_sprays(
                 strat_raw
             };
             let f_broad = if opp > 0.0 {
-                let f_opp = 0.12 + 0.80 * strat;
+                let f_opp = 0.12 + 0.86 * strat;
                 f_broad_raw + opp * (f_opp - f_broad_raw)
             } else {
                 f_broad_raw

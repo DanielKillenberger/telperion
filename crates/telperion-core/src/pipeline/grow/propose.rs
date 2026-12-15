@@ -525,10 +525,33 @@ pub fn build_proposal(
                         } else {
                             phi_sp
                         };
+                        let twin_key = key_mix(s.key, u64::from(year), TAG_LAT_TWIN, u64::from(j));
+                        // Unbiased lineage-keyed vigor asymmetry between opposite buds:
+                        // both buds are born 180° opposite at the same node, but one side
+                        // naturally leads while its partner lags so mature crowns develop
+                        // organic broadleaf asymmetry rather than cloned ladder rungs.
+                        let (lat_vigor, twin_vigor) = if opp > 0.0 {
+                            let asym = 2.0 * unit_f64(key_mix(twin_key, 13, 14, 15)) - 1.0;
+                            let lv = if asym > 0.0 {
+                                1.0 - opp * 0.42 * asym
+                            } else {
+                                1.0
+                            };
+                            let tv = if asym < 0.0 {
+                                1.0 + opp * 0.42 * asym
+                            } else {
+                                1.0
+                            };
+                            (lv, tv)
+                        } else {
+                            (1.0, 1.0)
+                        };
                         let pitch = unit_f64(key_mix(lat_key, 7, 8, 9)) - 0.5;
                         let ins_j = ins_lat * (1.0 + 0.40 * pitch + 0.08 * inter);
                         let strength = unit_f64(key_mix(lat_key, 10, 11, 12));
-                        let l_lat_j = l_lat * bud * (0.76 + 0.48 * strength) * (1.0 - 0.26 * inter);
+                        let lat_bud = if opp > 0.0 { bud * lat_vigor } else { bud };
+                        let l_lat_j =
+                            l_lat * lat_bud * (0.76 + 0.48 * strength) * (1.0 - 0.26 * inter);
                         let (h_lat, s_lat) = tilt_from_frame(leader, frame, phi, ins_j);
                         let lat_tip = add(attach_pos, scale(h_lat, l_lat_j));
                         let lat_shoots = traits.birth_n_init(lat_key, l_lat_j, mc);
@@ -552,7 +575,7 @@ pub fn build_proposal(
                                 length: l_lat_j,
                                 path_len: s.path_len + t_attach * l_new + l_lat_j,
                                 pa: pa_lat,
-                                share: bud,
+                                share: lat_bud,
                                 order: s.order.saturating_add(1),
                                 flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
                                 init_shoots: lat_shoots,
@@ -565,9 +588,7 @@ pub fn build_proposal(
                         // smoothly from zero length and zero recruitment as
                         // `oppositeBranching` rises from 0 to 1.
                         if opp > 0.0 {
-                            let twin_key =
-                                key_mix(s.key, u64::from(year), TAG_LAT_TWIN, u64::from(j));
-                            let twin_bud = bud * opp;
+                            let twin_bud = bud * opp * twin_vigor;
                             let pitch_twin = unit_f64(key_mix(twin_key, 7, 8, 9)) - 0.5;
                             let ins_twin = ins_lat * (1.0 + 0.40 * pitch_twin + 0.08 * inter);
                             let strength_twin = unit_f64(key_mix(twin_key, 10, 11, 12));
