@@ -27,3 +27,11 @@ Doing: the visual QA round's drawn rachis (R13). Review rounds 5, 6 and 7 each f
 ## 2026-12-15: the blade's mesh is wider than the blade that is drawn
 
 Doing: the leaflet stalk's length (R14), first measured from the blade's vertices. A toothed or lobed blade's mesh is a carrier widened past the outline the shader cuts, so the stalk came out two pixels long and the stills still showed thirteen pieces. Cost: one build and probe render, about 12 minutes. What would remove it: a line on `AnatomyGeometry` or in `docs/pipeline.md` saying the drawn margin is `outline::half_width` at cover 0 and the vertices are its carrier.
+
+## 2026-12-15: master moved under the open PR and took its wires
+
+Doing: the push of round 3's evidence. scale-conifer-sprays (#244) had merged while this PR was in review, with wires `466` and `467` and a rewrite of `grow/spray.rs`; the PR turned CONFLICTING in 8 files and CI did not start, with nothing said but `no checks reported`. Cost: about 40 minutes for the merge, the renumbering to `468` to `470`, four digests, the regenerated references, the suites and a fresh render. What would remove it: two open PRs that each append catalogue rows agreeing their wires before either builds, or wires assigned at merge.
+
+## 2026-12-15: CI's `laurelin_wind_step_and_lazy_map_budget` failed twice on runner speed
+
+Doing: CI on the merged head `3f0ff99c0`. `core 2/4` failed twice on the lazy map's 80 ms wall-clock ceiling (104.33 ms, then 96.30 ms) and passed on the third attempt. The same test measures 31 to 33 ms here on master `3df1a9bd9` and 32 to 40 ms on this branch, on the same workload (150,311 foliage instances, 43,227 organs, 413,935 curve points), so the branch did not move it; the runner was about three times slower than this machine. Cost: about 20 minutes, one export and build of master to prove it. What would remove it: the budget measured as work (instances mapped) or against a calibration loop on the same runner, not as wall time on a shared one.
