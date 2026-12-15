@@ -33,6 +33,8 @@ const HERO_SPECIES: [Preset; 6] = [
 #[derive(Debug, Clone, Copy)]
 struct CurvatureStats {
     primary_twigs: usize,
+    /// The forks at least `LONG` from their bearer to their tip, and
+    /// those of them with a joint.
     secondary_twigs: usize,
     secondary_curved: usize,
     median_bow_ratio: f64,
@@ -49,8 +51,6 @@ struct CurvatureStats {
     long_shoots: usize,
     /// The share of those that bow under 1% of their length.
     straight_share: f64,
-    /// The median twig node's radius over the thinnest twig node's.
-    median_over_thinnest: f64,
 }
 
 /// The length of shoot, in metres, an elbow is looked for within.
@@ -94,7 +94,10 @@ fn shoots(tree: &Tree) -> Vec<(bool, Vec<Vec3>)> {
 
 fn measure_twig_curvature(tree: &Tree, curve: &Curve) -> CurvatureStats {
     let shoots = shoots(tree);
-    let forks = shoots.iter().filter(|(fork, _)| *fork);
+    let path = |pts: &[Vec3]| pts.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>();
+    let forks = shoots
+        .iter()
+        .filter(|(fork, pts)| *fork && path(pts) >= LONG);
     let secondary_twigs = forks.clone().count();
     let secondary_curved = forks.filter(|(_, pts)| pts.len() >= 3).count();
 
@@ -160,12 +163,6 @@ fn measure_twig_curvature(tree: &Tree, curve: &Curve) -> CurvatureStats {
         }
     }
 
-    let mut radii: Vec<f64> = tree
-        .nodes
-        .iter()
-        .filter(|n| n.kind == NodeKind::Twig)
-        .map(|n| n.radius)
-        .collect();
     let (mut max_node, mut max_span) = (0.0_f64, 0.0_f64);
     for (_, pts) in shoots.iter().filter(|(_, pts)| pts.len() >= 3) {
         // The turn at each inner node, and its distance along the shoot.
@@ -185,8 +182,6 @@ fn measure_twig_curvature(tree: &Tree, curve: &Curve) -> CurvatureStats {
             max_span = max_span.max(span);
         }
     }
-    radii.sort_by(f64::total_cmp);
-
     let q = |v: &[f64], p: f64| {
         if v.is_empty() {
             0.0
@@ -208,7 +203,170 @@ fn measure_twig_curvature(tree: &Tree, curve: &Curve) -> CurvatureStats {
         max_span_turn_deg: max_span,
         long_shoots,
         straight_share: straight as f64 / long_shoots.max(1) as f64,
-        median_over_thinnest: q(&radii, 0.5) / radii.first().copied().unwrap_or(1.0),
+    }
+}
+
+/// One shoot from its collar to its tip: its points, the radius at each,
+/// and its order (1 off a limb, 2 off a shoot, 3 off that).
+struct Shoot {
+    order: usize,
+    pts: Vec<Vec3>,
+    radii: Vec<f64>,
+}
+
+fn shoots_with_radii(tree: &Tree) -> Vec<Shoot> {
+    let mut by_branch: BTreeMap<u32, Shoot> = BTreeMap::new();
+    let mut order_of: HashMap<u32, usize> = HashMap::new();
+    for node in tree.nodes.iter().filter(|n| n.kind == NodeKind::Twig) {
+        let shoot = by_branch.entry(node.branch).or_insert_with(|| {
+            let first = &tree.nodes[node.branch as usize];
+            let bearer = &tree.nodes[first.parent.unwrap() as usize];
+            if bearer.kind == NodeKind::Twig {
+                let order = order_of[&bearer.branch] + 1;
+                order_of.insert(node.branch, order);
+                Shoot {
+                    order,
+                    pts: vec![bearer.position],
+                    radii: vec![first.start_radius],
+                }
+            } else {
+                order_of.insert(node.branch, 1);
+                Shoot {
+                    order: 1,
+                    pts: Vec::new(),
+                    radii: Vec::new(),
+                }
+            }
+        });
+        shoot.pts.push(node.position);
+        shoot.radii.push(node.radius);
+    }
+    by_branch.into_values().collect()
+}
+
+/// What a close look reads as wire or as wood: how long a shoot runs
+/// without turning, how much it turns over a short length, how slender
+/// it is, and how many shoots are short spurs.
+#[derive(Debug, Clone, Copy)]
+struct FormStats {
+    /// The longest stretch, in cm, over which a shoot's heading stays
+    /// within `NEAR_STRAIGHT` of where the stretch began: median, 90th
+    /// centile and most, over shoots of `WINDOW` or more.
+    straight_run_cm: [f64; 3],
+    /// The change of heading, in degrees, over every `WINDOW` of shoot:
+    /// 10th centile, median, 90th centile and most.
+    window_turn_deg: [f64; 4],
+    /// A shoot's length over its diameter a `WINDOW` from its collar, or at
+    /// its tip where it is shorter: median and 90th centile.
+    slenderness: [f64; 2],
+    /// The median diameter of a shoot's tip, in mm.
+    tip_mm: f64,
+    /// The shoots of each order, and the share of all of 10 cm or less.
+    orders: [usize; 3],
+    spur_share: f64,
+    /// The median length of a shoot of each order, in cm.
+    order_len_cm: [f64; 3],
+    /// The median diameter of a shoot off a limb a `WINDOW` from its
+    /// collar, over the thinnest twig wood's.
+    base_over_thinnest: f64,
+}
+
+const WINDOW: f64 = 0.06;
+const NEAR_STRAIGHT: f64 = 3.0;
+
+fn measure_form(tree: &Tree) -> FormStats {
+    let shoots = shoots_with_radii(tree);
+    let (mut runs, mut turns, mut slender, mut tips) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut lens: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+    let (mut spurs, mut bases, mut thinnest) = (0usize, Vec::new(), f64::INFINITY);
+    for shoot in &shoots {
+        let pts = &shoot.pts;
+        let edges: Vec<(f64, Vec3)> = pts
+            .windows(2)
+            .map(|w| (w[0].distance(w[1]), w[1] - w[0]))
+            .collect();
+        let len: f64 = edges.iter().map(|e| e.0).sum();
+        lens[shoot.order.min(3) - 1].push(100.0 * len);
+        if len <= 0.10 {
+            spurs += 1;
+        }
+        tips.push(2000.0 * shoot.radii.last().unwrap());
+        // The diameter a window out, past the collar's flare.
+        let mut along = 0.0;
+        let mut d_base = 2.0 * shoot.radii.last().unwrap();
+        for (i, e) in edges.iter().enumerate() {
+            if along + e.0 >= WINDOW {
+                let t = (WINDOW - along) / e.0;
+                d_base = 2.0 * (shoot.radii[i] + (shoot.radii[i + 1] - shoot.radii[i]) * t);
+                break;
+            }
+            along += e.0;
+        }
+        slender.push(len / d_base);
+        thinnest = shoot.radii.iter().fold(thinnest, |t, &r| t.min(2.0 * r));
+        if shoot.order == 1 {
+            bases.push(d_base);
+        }
+        if len < WINDOW {
+            continue;
+        }
+        let mut longest = 0.0_f64;
+        for i in 0..edges.len() {
+            let mut run = 0.0;
+            for e in &edges[i..] {
+                if degrees(edges[i].1, e.1) > NEAR_STRAIGHT {
+                    break;
+                }
+                run += e.0;
+            }
+            longest = longest.max(run);
+        }
+        runs.push(100.0 * longest);
+        // The heading at a distance along the shoot is its edge's there.
+        let heading = |s: f64| {
+            let mut at = 0.0;
+            for e in &edges {
+                at += e.0;
+                if s < at {
+                    return e.1;
+                }
+            }
+            edges.last().unwrap().1
+        };
+        let mut s = 0.0;
+        while s + WINDOW < len {
+            turns.push(degrees(heading(s), heading(s + WINDOW)));
+            s += 0.02;
+        }
+    }
+    for v in [&mut runs, &mut turns, &mut slender, &mut tips, &mut bases]
+        .into_iter()
+        .chain(lens.iter_mut())
+    {
+        v.sort_by(f64::total_cmp);
+    }
+    let q = |v: &[f64], p: f64| {
+        if v.is_empty() {
+            0.0
+        } else {
+            v[((v.len() - 1) as f64 * p) as usize]
+        }
+    };
+    FormStats {
+        straight_run_cm: [q(&runs, 0.5), q(&runs, 0.9), q(&runs, 1.0)],
+        window_turn_deg: [
+            q(&turns, 0.1),
+            q(&turns, 0.5),
+            q(&turns, 0.9),
+            q(&turns, 1.0),
+        ],
+        slenderness: [q(&slender, 0.5), q(&slender, 0.9)],
+        tip_mm: q(&tips, 0.5),
+        orders: [lens[0].len(), lens[1].len(), lens[2].len()],
+        spur_share: spurs as f64 / shoots.len().max(1) as f64,
+        order_len_cm: [q(&lens[0], 0.5), q(&lens[1], 0.5), q(&lens[2], 0.5)],
+        base_over_thinnest: q(&bases, 0.5) / thinnest,
     }
 }
 
@@ -248,14 +406,15 @@ fn organic_twig_curvature_and_smoothness_across_species() {
         // No elbow, by the turn within `SPAN` of a shoot (d834c2460 turned
         // up to 31 deg on the maple, 51 on the birch and 100 on the
         // willow); a median bow of a primary, off the chord from its collar
-        // to its tip, well over the straighter shoots of before (0.02 to
-        // 0.05 on the maple, oak and beech); and no corkscrew. Weeping
-        // whips turn and bow more, falling to plumb.
+        // to its tip; and no corkscrew. Weeping whips turn and bow more,
+        // falling to plumb. Stiff leafy wood crooks about its line and no
+        // longer sweeps one way, so its bow is held only clear of a rod's
+        // (d834c2460: from 0.02), and its crook is held below.
         let (max_span, min_med_bow, max_med_tort, max_p90_tort) = match preset {
             Preset::NorwaySpruce => (32.0, 0.040, 1.05, 1.10),
             Preset::SilverBirch => (40.0, 0.100, 1.25, 1.60),
             Preset::WeepingWillow => (50.0, 0.100, 1.25, 1.60),
-            _ => (32.0, 0.055, 1.10, 1.20),
+            _ => (32.0, 0.040, 1.10, 1.20),
         };
         assert!(
             stats.max_span_turn_deg <= max_span,
@@ -293,18 +452,10 @@ fn organic_twig_curvature_and_smoothness_across_species() {
             "{preset:?}: p90 tortuosity {:.4} over {max_p90_tort} (stats={stats:?})",
             stats.p90_tortuosity
         );
-        // Half the twig wood is clearly stouter than a living tip. The
-        // spruce's shoots are all as thick as its tip, by its own rows.
-        if preset != Preset::NorwaySpruce {
-            assert!(
-                stats.median_over_thinnest >= 1.5,
-                "{preset:?}: the median twig node is {:.2} of the thinnest",
-                stats.median_over_thinnest
-            );
-        }
-        // A broadleaf's forks are shoots of several internodes, not single
-        // sticks: four in five of them (d834c2460: a fifth on the maple
-        // and oak, a third on the beech).
+        // A broadleaf's forks of `LONG` or more are shoots of several
+        // internodes, not single sticks: four in five of them (d834c2460:
+        // a fifth on the maple and oak, a third on the beech). A shorter
+        // fork is a spur.
         if preset != Preset::NorwaySpruce {
             assert!(
                 stats.secondary_twigs >= 100
@@ -312,6 +463,60 @@ fn organic_twig_curvature_and_smoothness_across_species() {
                 "{preset:?}: {} of {} forks have a joint, under four in five",
                 stats.secondary_curved,
                 stats.secondary_twigs
+            );
+        }
+
+        let form = measure_form(&built.skeleton.tree);
+        // No elbow by the heading either: it changes by no more than 30
+        // degrees over any `WINDOW` of a shoot.
+        assert!(
+            form.window_turn_deg[3] <= 30.0,
+            "{preset:?}: a shoot's heading turns {:.1} deg within {WINDOW} m",
+            form.window_turn_deg[3]
+        );
+        // A shoot off a limb is wood at its base: twice a living tip
+        // where the leaves fall, whose tips end stout in a bud. The
+        // spruce's shoots are all as thick as its tip, by its own rows.
+        if preset != Preset::NorwaySpruce {
+            assert!(
+                form.base_over_thinnest >= 2.0,
+                "{preset:?}: a shoot's base is {:.2} of the thinnest twig",
+                form.base_over_thinnest
+            );
+        }
+        // Stiff leafy wood is no wire. Its shoots turn at every node:
+        // half of them run straight for under 12 cm and nine in ten for
+        // under 16 (580dad913: 14 to 15 and 20 to 22), and the heading
+        // changes over half of all `WINDOW`s, by 3 degrees or more
+        // (580dad913: by none on the oak and beech). They are stout, a
+        // median length under 60 diameters (580dad913: 77 to 110), and
+        // they end in spurs: a fifth of all shoots are 10 cm or less and
+        // some stand on forks (580dad913: none).
+        let stiff = matches!(
+            preset,
+            Preset::JapaneseMaple | Preset::OregonWhiteOak | Preset::EuropeanBeech
+        );
+        if stiff {
+            assert!(
+                form.straight_run_cm[0] <= 12.0 && form.straight_run_cm[1] <= 16.0,
+                "{preset:?}: shoots run straight for {:?} cm",
+                form.straight_run_cm
+            );
+            assert!(
+                form.window_turn_deg[1] >= 3.0 && form.window_turn_deg[2] >= 10.0,
+                "{preset:?}: heading changes {:?} deg a {WINDOW} m",
+                form.window_turn_deg
+            );
+            assert!(
+                form.slenderness[0] <= 60.0,
+                "{preset:?}: a shoot is {:.0} diameters long",
+                form.slenderness[0]
+            );
+            assert!(
+                form.spur_share >= 0.2 && form.orders[2] >= 100,
+                "{preset:?}: {:.3} of shoots are spurs, {} on forks",
+                form.spur_share,
+                form.orders[2]
             );
         }
     }
@@ -496,14 +701,17 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
     // Full-detail curve points, the whole-tree view's wood vertices and
     // triangles, and coarse curve points. The first three are about a
     // tenth over what age 40, seed 42 measures, so the wood cannot grow
-    // unnoticed. The coarse tree has no twig of its own to curve, and
-    // measures what d834c2460 did: its cap is a twentieth over that.
+    // unnoticed. A broadleaf's triangles are a quarter to two fifths over
+    // 580dad913: what nodes 9 cm apart, forks' spurs and a collar cost.
+    // The maple's are 6% under, its leaders ending in their pairs. The coarse
+    // tree has no twig of its own to curve, and measures what d834c2460
+    // did: its cap is a twentieth over that.
     let caps: [(Preset, usize, usize, usize, usize); 6] = [
-        (Preset::JapaneseMaple, 50_500, 198_000, 241_000, 9_700),
-        (Preset::OregonWhiteOak, 38_700, 128_000, 149_000, 6_300),
-        (Preset::SilverBirch, 65_500, 216_000, 240_000, 10_650),
-        (Preset::EuropeanBeech, 108_000, 336_000, 370_000, 16_600),
-        (Preset::WeepingWillow, 33_100, 157_000, 206_000, 9_900),
+        (Preset::JapaneseMaple, 53_100, 195_500, 227_500, 9_700),
+        (Preset::OregonWhiteOak, 55_100, 178_000, 197_000, 6_300),
+        (Preset::SilverBirch, 98_100, 296_000, 326_000, 10_650),
+        (Preset::EuropeanBeech, 151_500, 476_000, 512_000, 16_600),
+        (Preset::WeepingWillow, 56_800, 199_000, 254_000, 9_900),
         (Preset::NorwaySpruce, 137_500, 433_000, 393_000, 32_500),
     ];
     for (preset, max_pts, max_whole_verts, max_whole_tris, max_coarse_pts) in caps {
@@ -649,7 +857,7 @@ fn report_six_species_organic_twig_metrics() {
             .map(|m| f64::from(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]))
             .sum();
         eprintln!(
-            "{preset:?}: build {:.3}s | leaves {} area {area:.0} | pts {} (coarse {}) runs {} clusters {} | whole tris {} verts {} | close tris {} verts {} | bow p50 {:.4} p90 {:.4} | tort p50 {:.4} p90 {:.4} | max_joint {:.1}deg max_eighth {:.1}deg max_node {:.1}deg max_span {:.1}deg | straight {:.4} of {} | r p50/min {:.2} | forks {}/{} | twigs {}",
+            "{preset:?}: build {:.3}s | leaves {} area {area:.0} | pts {} (coarse {}) runs {} clusters {} | whole tris {} verts {} | close tris {} verts {} | bow p50 {:.4} p90 {:.4} | tort p50 {:.4} p90 {:.4} | max_joint {:.1}deg max_eighth {:.1}deg max_node {:.1}deg max_span {:.1}deg | straight {:.4} of {} | forks {}/{} | twigs {}",
             times[2],
             leaves.len(),
             curve.points.len(),
@@ -670,10 +878,27 @@ fn report_six_species_organic_twig_metrics() {
             stats.max_span_turn_deg,
             stats.straight_share,
             stats.long_shoots,
-            stats.median_over_thinnest,
             stats.secondary_curved,
             stats.secondary_twigs,
             stats.primary_twigs,
+        );
+        let form = measure_form(tree);
+        eprintln!(
+            "{preset:?} form: base/thinnest {:.2} | straight run cm p50 {:.1} p90 {:.1} max {:.1} | turn per {WINDOW} m deg p10 {:.1} p50 {:.1} p90 {:.1} max {:.1} | L/D p50 {:.0} p90 {:.0} | tip {:.2} mm | orders {:?} median cm {:.0?} | spurs {:.3}",
+            form.base_over_thinnest,
+            form.straight_run_cm[0],
+            form.straight_run_cm[1],
+            form.straight_run_cm[2],
+            form.window_turn_deg[0],
+            form.window_turn_deg[1],
+            form.window_turn_deg[2],
+            form.window_turn_deg[3],
+            form.slenderness[0],
+            form.slenderness[1],
+            form.tip_mm,
+            form.orders,
+            form.order_len_cm,
+            form.spur_share,
         );
     }
 }

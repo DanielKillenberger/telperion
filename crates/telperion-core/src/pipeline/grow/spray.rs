@@ -324,7 +324,9 @@ pub fn build_composite_spray(
         .max(traits.twig_plagiotropy)
         .clamp(0.0, 1.0);
 
-    let axis_length = 0.032 * k as f64;
+    // A leaf every 32 mm of axis, closer where the shoot's internodes
+    // leave less straight wood under it.
+    let axis_length = (0.032 * k as f64).min(super::twig_steer::spray_run(traits));
     let mut max_sc = 0.0_f64;
     for i in 0..k {
         let f = (i as f64) / ((k - 1).max(1) as f64);

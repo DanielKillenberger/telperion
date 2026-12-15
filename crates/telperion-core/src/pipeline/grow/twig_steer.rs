@@ -3,7 +3,9 @@
 //! it, and each node sets the next internode a little off the spine.
 //! Every term is a trait by degree. Zero species branches.
 
-use super::rng::{add, any_perp, cross, dot, norm, rodrigues, scale, sub, unit_f64, unit_or, V3};
+use super::rng::{
+    add, any_perp, cross, dot, key_mix, norm, rodrigues, scale, sub, unit_f64, unit_or, V3,
+};
 use super::traits::Traits;
 use crate::math::Transcendental;
 
@@ -27,7 +29,18 @@ pub(super) struct ShootMotion {
     pub droop_mult: f64,
     /// The light at the shoot's bearer, in `[0, 1]`.
     pub light_level: f64,
+    /// The shoot's length, in metres.
+    pub length: f64,
+    /// The length of one crook of a stiff shoot, in metres.
+    pub crook_length: f64,
+    /// The way the shoot hooks as it grows and how hard, in radians a
+    /// metre: a spur turns up and along its bearer.
+    pub hook: V3,
 }
+
+/// The most a node stands its internode off the shoot's line, in radians:
+/// seventeen degrees.
+const NODE_MOST: f64 = 0.3;
 
 /// The most a living shoot turns over a metre of itself, in radians:
 /// wood bends at a radius, so a long internode may turn further than a
@@ -40,8 +53,26 @@ const TURN_RATE: f64 = 2.9;
 /// hard turn is left to the internodes after it.
 #[inline]
 pub(super) fn ease_turn(from: V3, to: V3, ds: f64) -> V3 {
+    ease_within(from, to, TURN_RATE * ds)
+}
+
+/// The most one node turns a shoot, in radians: 26 degrees, a crook and
+/// no elbow.
+const NODE_TURN: f64 = 0.45;
+
+/// The heading the internode after `from` takes when its node wants
+/// `to`: the same while the turn is small, eased up to `NODE_TURN`.
+#[inline]
+pub(super) fn ease_node(from: V3, to: V3) -> V3 {
+    ease_within(from, to, NODE_TURN)
+}
+
+/// `to`, turned from `from` by the same while that is small and eased
+/// smoothly up to `most` radians.
+#[inline]
+fn ease_within(from: V3, to: V3, most: f64) -> V3 {
     let axis = cross(from, to);
-    let (across, most) = (norm(axis), TURN_RATE * ds);
+    let across = norm(axis);
     if across < 1e-9 || most < 1e-9 {
         return from;
     }
@@ -117,48 +148,116 @@ pub(super) fn leaf_persistence(traits: &Traits) -> f64 {
     ((traits.leaf_years - 1.0) / 4.0).clamp(0.0, 1.0)
 }
 
-/// The internode a fork is laid at, in metres: 17 cm, longer on a tree
-/// that keeps its leaves for years, whose rigid sprays need the length
-/// under them.
+/// The spacing of a stiff shoot's nodes, in metres: 9 cm where the leaves
+/// fall each year, so a shoot turns at every node a hand's width apart
+/// and a leafy spray is sized to the straight wood between two
+/// (`spray_run`), to 33.5 cm under kept needles, whose rigid fronds need
+/// the length.
 #[inline]
-fn fork_internode(traits: &Traits) -> f64 {
+pub(super) fn node_spacing(traits: &Traits) -> f64 {
+    0.09 + 0.245 * leaf_persistence(traits)
+}
+
+/// What a long whip adds to an internode where it runs straight, in metres.
+#[inline]
+fn whip_run(traits: &Traits) -> f64 {
+    0.2 * (traits.twig_reach_m - 0.80).max(0.0)
+}
+
+/// The share either side of their mean a shoot's internodes shorten by
+/// from its base to its tip, as a year's growth is compressed toward its
+/// end. Long-lived needled shoots stay even.
+#[inline]
+fn compression(traits: &Traits) -> f64 {
+    0.10 * (1.0 - leaf_persistence(traits))
+}
+
+/// The turn a whip's longest internode would take, in radians, at which
+/// it has lost half its run: where a whip arches it is laid node by node,
+/// and where it hangs straight in long internodes.
+const WHIP_TURN: f64 = 0.4;
+
+/// The most of an internode a bend at one end may take: an eighth where
+/// the leaves fall each year, whose short internodes must stay three
+/// quarters straight under their sprays, to three tenths under kept
+/// needles, whose long ones have the room.
+#[inline]
+pub(super) fn bend_most(traits: &Traits) -> f64 {
+    0.125 + 0.175 * leaf_persistence(traits)
+}
+
+/// The internode a leafy spray seats whole on, in metres: a shoot's
+/// last, with a quarter of a whip's run, which it has where it hangs.
+#[inline]
+pub(super) fn spray_internode(traits: &Traits) -> f64 {
+    node_spacing(traits) * (1.0 - compression(traits)) + 0.25 * whip_run(traits)
+}
+
+/// The longest internode a shoot is laid with, in metres.
+#[inline]
+pub(super) fn longest_internode(traits: &Traits) -> f64 {
+    node_spacing(traits) * (1.0 + compression(traits)) + whip_run(traits)
+}
+
+/// The straight wood a leafy spray's axis may count on, in metres: what
+/// the bends at its ends leave of that internode.
+#[inline]
+pub(super) fn spray_run(traits: &Traits) -> f64 {
+    spray_internode(traits) * (1.0 - 2.0 * bend_most(traits))
+}
+
+/// The length of internode a shoot's wander was fitted at, in metres: a
+/// shoot laid at shorter ones wanders as far over its length.
+#[inline]
+fn wander_internode(traits: &Traits) -> f64 {
     0.17 + 0.165 * leaf_persistence(traits)
 }
 
-/// The internode a shoot off a limb is laid at, in metres: a fork's, and
-/// longer on a long whip.
+/// The internode a shoot of length `len` lays next, `along` of it laid,
+/// when its wood is `behind` its spine by that turn, in radians, and the
+/// spine turns `ahead` more over a spacing. What is left is divided
+/// evenly, in at least `least` internodes, and in one more `sooner`
+/// before rounding would.
 #[inline]
-pub(super) fn internode(traits: &Traits) -> f64 {
-    fork_internode(traits) + 0.2 * (traits.twig_reach_m - 0.80).max(0.0)
+pub(super) fn next_internode(
+    traits: &Traits,
+    len: f64,
+    along: f64,
+    (behind, ahead): (f64, f64),
+    least: usize,
+    sooner: f64,
+) -> f64 {
+    let rest = len - along;
+    let (spacing, run) = (node_spacing(traits), whip_run(traits));
+    let over = (behind + ahead * (spacing + run) / spacing) / WHIP_TURN;
+    let nominal = spacing * (1.0 + compression(traits) * (1.0 - 2.0 * along / len))
+        + run / (1.0 + over * over);
+    let count = ((rest / nominal + sooner).round() as usize)
+        .max(least)
+        .max(1);
+    rest / count as f64
 }
 
-/// The internodes a fork of length `len` is laid with: its shoot's, and
-/// two as soon as each would still carry its spray. That is from 0.88 of
-/// a fork's internode where leaves seat anywhere along it, to 1.05 under
-/// the rigid sprays of a tree that keeps its needles.
+/// Whether a whip's internodes follow its turning: a shoot with no whip
+/// in it need not ask.
 #[inline]
-pub(super) fn fork_internodes(traits: &Traits, len: f64) -> usize {
-    let round = 0.62 - 0.17 * leaf_persistence(traits);
-    let jointed = ((len / fork_internode(traits) + round).round() as usize).min(2);
-    ((len / internode(traits) + round).round() as usize)
-        .max(jointed)
-        .max(1)
+pub(super) fn whips(traits: &Traits) -> bool {
+    whip_run(traits) > 0.0
 }
 
-/// The share either side of their mean a shoot's internodes lengthen by
-/// from its base to its tip, so it curves most where it is stoutest and
-/// its outer sprays keep their length. Long-lived needled shoots stay even.
-#[inline]
-pub(super) fn lengthening(traits: &Traits) -> f64 {
-    0.25 * (1.0 - leaf_persistence(traits))
-}
-
-/// The shortest internode a shoot of three or more is laid with, in
-/// metres: the first of a fork rounded down to its count. A rigid spray
-/// is sized to it (`spray::shootlet_spacing`).
+/// The shortest internode a shoot off a limb is laid with when it has
+/// three or more and no whip in it, in metres: its last, rounded down to
+/// its count. A rigid spray is sized to it (`spray::shootlet_spacing`).
 #[inline]
 pub(super) fn shortest_internode(traits: &Traits) -> f64 {
-    fork_internode(traits) * (5.0 / 6.0) * (1.0 - lengthening(traits))
+    node_spacing(traits) * (5.0 / 6.0) * (1.0 - compression(traits))
+}
+
+/// The length of one crook of a stiff shoot from its draw `u` in
+/// `[0, 1)`, in metres: 22 to 44 cm, so no two shoots crook in step.
+#[inline]
+pub(super) fn crook_length(u: f64) -> f64 {
+    0.22 + 0.22 * u
 }
 
 /// A shoot's own arch from its draw `u` in `[0, 1)`: to either side, and
@@ -171,10 +270,12 @@ pub(super) fn arch(u: f64) -> f64 {
 
 /// Advance a shoot's spine over internode `step_idx`, of length `ds` and
 /// ending `step_frac` of the way along the shoot, and return the spine
-/// and the internode's heading. The heading stands off the spine by the
-/// node's place in the phyllotaxis, to alternate sides on a flat spray,
-/// so consecutive internodes zig-zag about the curve the spine draws.
-/// `fork_recoil_sgn` is the side a fork left the last joint on, or zero.
+/// and the node's offset from it. The offset stands the internode off the
+/// spine by the node's place in the phyllotaxis, to alternate sides on a
+/// flat spray, so consecutive internodes zig-zag about the curve the
+/// spine draws. `fork_recoil_sgn` is the side a fork left the last joint
+/// on, or zero. Without a `step_key` the spine goes where its arch, the
+/// light and its weight take it, with no wander of the node's own.
 #[inline]
 #[allow(clippy::too_many_arguments)]
 pub(super) fn steer_step(
@@ -185,7 +286,7 @@ pub(super) fn steer_step(
     step_frac: f64,
     pa: f64,
     traits: &Traits,
-    step_key: u64,
+    step_key: Option<u64>,
     motion: ShootMotion,
     fork_recoil_sgn: f64,
 ) -> (V3, V3) {
@@ -231,37 +332,54 @@ pub(super) fn steer_step(
     let stiff = 1.0 - 0.74 * motion.evergreen;
     let flat = 1.0 - 0.18 * motion.planarity;
     let wave = (std::f64::consts::PI * 1.15 * step_frac + motion.wave_phase).sin_fixed();
+    // A whip or a needled frond keeps one arch along its length. Stiff
+    // leafy wood has none to keep: it crooks one way and then the other,
+    // to its side and up at two lengths that never fall in step. A whip
+    // has less of the crook by the run its internodes have.
+    let leafy = 1.0 - leaf_persistence(traits);
+    let spacing = node_spacing(traits);
+    let crook = (1.0 - droop_frac) * leafy * spacing / (spacing + whip_run(traits));
+    let turns = std::f64::consts::TAU * step_frac * motion.length / motion.crook_length;
+    let crook_lat = (turns + motion.wave_phase).sin_fixed();
+    let crook_up = (1.37 * turns + 1.9 * motion.wave_phase).sin_fixed();
+    let lat_shape = (0.85 + 0.45 * wave) * (1.0 - crook) + 1.7 * crook_lat * crook;
+    let up_shape = (0.45 + 0.55 * wave) * (1.0 - crook) + 1.4 * crook_up * crook;
     let lat_curve =
-        motion.sweep_lat * (0.85 + 0.45 * wave) + droop_frac * 0.90 * wave * (0.55 + 0.45 * wander);
-    let up_curve = motion.sweep_up * flat * (0.45 + 0.55 * wave);
+        motion.sweep_lat * lat_shape + droop_frac * 0.90 * wave * (0.55 + 0.45 * wander);
+    let up_curve = motion.sweep_up * flat * up_shape;
     let sweep_vec = scale(add(scale(side, lat_curve), scale(up_p, up_curve)), stiff);
 
-    let w_phi = unit_f64(step_key) * std::f64::consts::TAU;
+    // A node's wander is a step of a walk: it grows with the root of the
+    // internode, so a shoot strays as far however finely it is laid.
+    // Stiff leafy wood strays further, each year's growth off the last.
+    let w_phi = unit_f64(step_key.unwrap_or(0)) * std::f64::consts::TAU;
+    let w_step = step_key.map_or(0.0, |_| (ds * wander_internode(traits)).sqrt());
     let w_vec = scale(
         add(
             scale(side, w_phi.cos_fixed()),
             scale(up_p, w_phi.sin_fixed() * flat),
         ),
-        (0.75 * wander + 0.22) * stiff,
+        (0.75 * wander + 0.22 + 0.7 * crook) * stiff * w_step,
     );
 
     // The leader leans away from a fork that left on one side.
-    let recoil_amp = (0.11 + 0.15 * traits.sympodial_abort + 0.08 * wander)
+    let recoil_amp = (0.11 + 0.10 * crook + 0.15 * traits.sympodial_abort + 0.08 * wander)
         * (1.0 - 0.62 * droop_frac)
         * (1.0 - 0.75 * motion.evergreen);
     let recoil_vec = scale(side, fork_recoil_sgn * recoil_amp);
 
+    let hook = sub(motion.hook, scale(spine, dot(motion.hook, spine)));
     let phys = scale(
         add(
             add(scale(g_dir, traits.twig_light_seek), plag_pull),
-            add(grav, [0.0, 0.0, lift]),
+            add(add(grav, [0.0, 0.0, lift]), hook),
         ),
         ds,
     );
     // Arch, wander and recoil together saturate smoothly at half a radian,
     // so draws that happen to agree cannot fold the shoot. Light and droop
     // are not held back here.
-    let org_raw = add(scale(add(sweep_vec, w_vec), ds), recoil_vec);
+    let org_raw = add(add(scale(sweep_vec, ds), w_vec), recoil_vec);
     let org_perp = sub(org_raw, scale(spine, dot(org_raw, spine)));
     let om = norm(org_perp);
     let org_sat = if om > 1e-9 {
@@ -273,12 +391,14 @@ pub(super) fn steer_step(
     let next_spine = unit_or(add(spine, add(phys, org_sat)), spine);
 
     // The node's offset: a spiral by the phyllotaxis, flattened to an
-    // alternation as the spray is planar, and smaller as the shoot weeps
-    // or carries needles.
-    let symp_raw = 0.05 + 0.16 * traits.sympodial_abort + 0.04 * wander;
-    let symp_amp = symp_raw / (1.0 + 2.0 * symp_raw)
-        * (1.0 - 0.66 * droop_frac)
-        * (1.0 - 0.78 * motion.evergreen);
+    // alternation as the spray is planar, and a turn of the node's own
+    // that leafy wood adds by its wander. Both are smaller as the shoot
+    // weeps or carries needles.
+    let free = (1.0 - 0.66 * droop_frac) * (1.0 - 0.78 * motion.evergreen);
+    let symp_raw =
+        0.05 + 0.04 * leafy + 0.08 * crook + 0.16 * traits.sympodial_abort + 0.04 * wander;
+    let symp_amp = symp_raw / (1.0 + 2.0 * symp_raw) * free;
+    let own_amp = (0.05 * leafy + 0.10 * crook + 0.09 * wander * leafy) * free;
     let s_side = unit_or(cross(next_spine, [0.0, 0.0, 1.0]), any_perp(next_spine));
     let s_up = unit_or(cross(next_spine, s_side), any_perp(next_spine));
     let node_phi = motion.phi0 + (step_idx as f64) * traits.phyllotaxis_rad;
@@ -287,8 +407,21 @@ pub(super) fn steer_step(
     let vert_comp =
         node_phi.sin_fixed() * (1.0 - 0.28 * motion.planarity) + 0.22 * alt_sgn * motion.planarity;
     let zig_dir = unit_or(add(scale(s_side, lat_comp), scale(s_up, vert_comp)), s_side);
-    let step_dir = unit_or(add(next_spine, scale(zig_dir, symp_amp)), next_spine);
-    (next_spine, step_dir)
+    let own_phi = unit_f64(key_mix(step_key.unwrap_or(0), 3, 5, 7)) * std::f64::consts::TAU;
+    let own_dir = add(
+        scale(s_side, own_phi.cos_fixed()),
+        scale(s_up, own_phi.sin_fixed() * flat),
+    );
+    let raw = add(scale(zig_dir, symp_amp), scale(own_dir, own_amp));
+    let ratio = norm(raw) / NODE_MOST;
+    let offset = scale(raw, 1.0 / (1.0 + ratio * ratio).sqrt());
+    (next_spine, offset)
+}
+
+/// The angle between two headings, in radians.
+#[inline]
+pub(super) fn turn_between(a: V3, b: V3) -> f64 {
+    norm(cross(a, b)).atan2_fixed(dot(a, b))
 }
 
 #[cfg(test)]
@@ -296,7 +429,7 @@ mod tests {
     use super::*;
 
     fn turn(a: V3, b: V3) -> f64 {
-        norm(cross(a, b)).atan2(dot(a, b))
+        turn_between(a, b)
     }
 
     /// A shoot that wants to fall plumb while it swings round, laid at

@@ -262,10 +262,15 @@ fn every_span_is_a_straight_stretch_of_wood_and_forks_share_nodes() {
                         forks += 1;
                         assert_ne!(seat.branch, tip.branch);
                         assert_ne!(seat.position, first.position);
-                        assert_eq!(
-                            tree.nodes[seat.branch as usize].parent,
-                            Some(bearer.node_idx as u32)
-                        );
+                        // The shoot it leaves is a fork itself or stands
+                        // on the limb: by a fork or two, on this bearer.
+                        let mut shoot = seat.branch as usize;
+                        let mut limb = tree.nodes[shoot].parent.unwrap() as usize;
+                        while tree.nodes[limb].kind == NodeKind::Twig {
+                            shoot = tree.nodes[limb].branch as usize;
+                            limb = tree.nodes[shoot].parent.unwrap() as usize;
+                        }
+                        assert_eq!(limb, bearer.node_idx);
                     }
                     // The cubic between two tangents along one line is that line.
                     let (socket, end) = ends[&key(tip.position)];
