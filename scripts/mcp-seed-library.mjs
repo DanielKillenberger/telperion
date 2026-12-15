@@ -163,7 +163,9 @@ export async function painter() {
   const { portrait } = await import("../apps/studio/portrait-raster.ts");
   const { chromium } = await import("playwright");
   const engine = await initializeTreeCore();
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true }).catch(error => {
+    throw Error("Cannot start Chromium to encode portraits (try `npx playwright install chromium`): " + error.message.split("\n")[0]);
+  });
   const page = await browser.newPage();
   return {
     async draw(family) {
@@ -262,10 +264,10 @@ async function main() {
   }
   for (const tree of synthetic(options.synthetic)) species.push({ tree });
   if (!species.length) return;
-  let paint;
-  const draw = async family => (paint ??= await painter()).draw(family);
+  // Started before the first tree: a missing browser stops the run, it does not refuse every species.
+  const paint = species.some(one => !one.image) ? await painter() : undefined;
   try {
-    const { published, refused } = await seed(species, { ...options, token }, { draw });
+    const { published, refused } = await seed(species, { ...options, token }, { draw: family => paint.draw(family) });
     console.log(`Published ${published} of ${species.length} species to ${options.url}` + (refused ? `, ${refused} refused` : ""));
     if (refused) process.exitCode = 1;
   } finally { await paint?.close(); }

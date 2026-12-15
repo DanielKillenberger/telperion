@@ -56,7 +56,8 @@ export function useExplorer(
     setWeights(near.map(n => n.weight));
     setPin(at);
   }, [dots, onCommit]);
-  const names = corners.map(s => s.name);
+  const named = corners.map(s => s.name).join("\n");
+  const names = useMemo(() => named.split("\n"), [named]);
   return { ids, select, weights, move, restore, params, traits: plane.traits, species, names, mapping, chart, dots, spot, place };
 }
 

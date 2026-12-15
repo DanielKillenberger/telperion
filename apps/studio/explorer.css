@@ -113,16 +113,16 @@
 .space-map:focus-visible { outline:2px solid #d2f29a;outline-offset:2px }
 .space-map .plot { fill:#16241f }
 .space-map .grid { stroke:#ffffff10;fill:none }
-.space-map .axis { fill:#8fa598;font-size:9px;letter-spacing:.02em }
-.space-map .axis.title { fill:#c9d8cc;font-weight:650 }
+.space-map .axis { fill:#a9bbae;font-size:10px;letter-spacing:.01em }
+.space-map .axis.title { fill:#e3eee4;font-weight:650 }
 .space-map .dot { fill:#9fb7a8;opacity:.8;transform-box:fill-box;transform-origin:center;animation:land .5s ease-out both }
 .space-map .dot.builtin { fill:#eaf6e2;opacity:1 }
 .space-map .name {
-  font-size:10px;fill:#b7c8bb;pointer-events:none;
+  font-size:10.5px;fill:#c3d2c6;pointer-events:none;
   paint-order:stroke;stroke:#101b18;stroke-width:3px;stroke-linejoin:round;
 }
 .space-map .name.builtin { fill:#f1f8ea;font-weight:600 }
-.space-map .name.tip { fill:white;font-size:11px;font-weight:650;stroke-width:4px }
+.space-map .name.tip { fill:white;font-size:11.5px;font-weight:650;stroke-width:4px }
 .space-map .marker { fill:#16221b;stroke:white;stroke-width:2.5;pointer-events:none }
 .space figcaption { margin-top:6px;font-size:12px;color:var(--muted) }
 .reading-line { font-size:13px;min-width:0 }

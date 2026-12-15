@@ -751,7 +751,8 @@ export function GrowerDev() {
   const displayTreeName = draftName
     ? (draftName === tree ? draftName : `${draftName} · from ${tree}`)
     : `${count ? "Custom · " : ""}${tree}`;
-  const breadcrumbs = useMemo(() => buildBreadcrumbs({ route, treeName: displayTreeName }), [route, displayTreeName]);
+  const breadcrumbs = useMemo(() => buildBreadcrumbs({ route, treeName: displayTreeName, blendNames: explorer.names }),
+    [route, displayTreeName, explorer.names]);
   const routeTitle = useMemo(() => documentTitleForRoute(route, draftName || tree), [route, draftName, tree]);
 
   useEffect(() => {

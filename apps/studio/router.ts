@@ -601,6 +601,8 @@ export function routeFromStudioState(input: {
 export function buildBreadcrumbs(input: {
   route: StudioRoute;
   treeName: string;
+  /** The names of a blend's species, corner by corner, for those that are not presets. */
+  blendNames?: readonly string[];
 }): BreadcrumbSegment[] {
   const { route, treeName } = input;
   if (route.mode === "two-trees") {
@@ -616,7 +618,7 @@ export function buildBreadcrumbs(input: {
       { id: "blend", label: "Blend" },
       {
         id: "blend-species",
-        label: activeIds.map(shortSpeciesName).join(" · "),
+        label: activeIds.map((id, i) => isPresetId(id) ? shortSpeciesName(id) : input.blendNames?.[i] ?? shortSpeciesName(id)).join(" · "),
         current: true,
         // A token opens its preset; a Library tree at a corner leaves the label plain.
         ...(activeIds.every(id => isPresetId(id)) && { speciesTokens: activeIds.map((id, i) => ({

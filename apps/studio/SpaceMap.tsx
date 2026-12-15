@@ -8,7 +8,8 @@ export const colors = ["#d2f29a", "#87d6fc", "#ffb382"];
    for a name that starts on a dot at its edge. */
 const W = 360, H = 286;
 const PLOT = { left: 24, top: 10, width: 326, height: 244 };
-const SNAP = 7, HOVER = 12;
+// A press within SNAP of a dot is a press on that dot; anywhere else blends.
+const SNAP = 5, HOVER = 10;
 
 export interface Dot extends Spot { id: string; name: string; library: boolean }
 
@@ -27,12 +28,12 @@ function closest(dots: Dot[], at: Spot, within: number) {
 
 /* Hundreds of dots are drawn once per Library change, never per pointer move. */
 const Field = memo(function Field({ dots }: { dots: Dot[] }) {
-  const named = useMemo(() => labels(dots.map(dot => ({ ...px(dot), name: short(dot.name) })), W, H), [dots]);
+  const named = useMemo(() => labels(dots.map(dot => ({ ...px(dot), name: short(dot.name) })), W, H, 6.4, 13), [dots]);
   return <g>
     {dots.map(dot => { const p = px(dot);
       return <circle key={dot.id} className={dot.library ? "dot" : "dot builtin"} cx={p.x} cy={p.y} r={dot.library ? 2.6 : 3.4}/>; })}
     {named.map(({ index, x, y, end }) => <text key={dots[index].id} className={dots[index].library ? "name" : "name builtin"}
-      x={x} y={y + 3.5} textAnchor={end ? "end" : "start"}>{short(dots[index].name)}</text>)}
+      x={x} y={y + 3.8} textAnchor={end ? "end" : "start"}>{short(dots[index].name)}</text>)}
   </g>;
 });
 
