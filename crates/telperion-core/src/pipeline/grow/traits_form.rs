@@ -230,26 +230,29 @@ crate::catalogue::rows! {
             wire: 465, check: value(Site::Traits, 42, "crownClearStrength"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Stems leaving the root collar. One is a single trunk; each whole
-        /// stem above it is a full competitor in the same light and carbon,
-        /// and the fraction is one more stem growing in from nothing.
-        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_basal_stems"))]
-        pub basal_stems: f64 = "basalStems" "stems" Bounds::closed(1.0, 12.0) => [Grow] {
-            wire: 471, check: value(Site::Traits, 43, "basalStems"), growth: Growth::Same,
+        /// Codominant stem reiteration: how far a branch or fork born on a
+        /// stem in the fork zone keeps the leader's vigour, its youth and
+        /// its upright growth, and so thickens into a stem of its own
+        /// beside it; dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub stem_fork: f64 = "stemFork" "-" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 471, check: value(Site::Traits, 43, "stemFork"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Outward lean of each stem beside the first where it leaves the
-        /// collar, and its seat on the collar ring; dormant on one stem.
+        /// Height on the trunk where stemFork peaks, falling to nothing a
+        /// band above and below it: the ground for a coppice clump on one
+        /// collar, a metre or two for a low multi-trunk tree, higher for
+        /// codominant leaders on a clear bole; dormant while stemFork is
+        /// zero.
         #[cfg_attr(feature = "json", serde(default))]
-        pub basal_spread_rad: f64 = "basalSpreadRad" "rad" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 472, check: value(Site::Traits, 44, "basalSpreadRad"), growth: Growth::Same,
+        pub stem_fork_height_m: f64 = "stemForkHeightM" "m" Bounds::closed(0.0, 20.0) => [Grow] {
+            wire: 472, check: value(Site::Traits, 44, "stemForkHeightM"), growth: Growth::Same,
             blend: Blend::Coupled, dial: TRAIT,
         },
         /// Pachycaul swelling of each stem's clear bole: the bole's radius
         /// grows by this multiple at trunkSwellAt, stands on a foot seven
         /// tenths as swollen with the root and its roots as much wider, and
-        /// eases back to its own at the crown's base; a stem growing in
-        /// swells by its share of a whole stem; dormant at zero.
+        /// eases back to its own at the crown's base; dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub trunk_swell: f64 = "trunkSwell" "multiple" Bounds::closed(0.0, 3.0) => [Grow] {
             wire: 473, check: value(Site::Traits, 45, "trunkSwell"), growth: Growth::Same,
@@ -312,8 +315,8 @@ impl Default for FormTraits {
             apical_relax_height_m: 0.0,
             sympodial_order_decay: 0.0,
             crown_clear_strength: 0.0,
-            basal_stems: crate::ranges::default_basal_stems(),
-            basal_spread_rad: 0.0,
+            stem_fork: 0.0,
+            stem_fork_height_m: 0.0,
             trunk_swell: 0.0,
             trunk_swell_at: crate::ranges::default_trunk_swell_at(),
         }

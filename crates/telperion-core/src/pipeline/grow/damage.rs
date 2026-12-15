@@ -265,11 +265,7 @@ pub(super) fn sever(
         let s = arena.segs[i];
         arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
         // A branch cut flush wounds the whole wood it stood on, and a
-        // continuation cut at its joint ends that wood's axis. A stem of a
-        // clump cut at its collar stood on no wood.
-        if s.parent == u32::MAX {
-            continue;
-        }
+        // continuation cut at its joint ends that wood's axis.
         let p = s.parent as usize;
         if keep[p] == 1.0 {
             if !faces.contains(&p) {

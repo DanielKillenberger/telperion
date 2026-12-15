@@ -318,6 +318,9 @@ fn try_vec<T: Clone>(len: usize, val: T, store: &'static str) -> Result<Vec<T>> 
     Ok(v)
 }
 
+/// The spacing of the collar's nodes where stems are seated on its wood.
+const COLLAR_RING_M: f64 = 0.05;
+
 #[inline]
 fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
     if is_rosette_stem {
@@ -415,16 +418,15 @@ fn convert_parts(
     keys.try_reserve(cap).map_err(refused)?;
     lengths.try_reserve(cap).map_err(refused)?;
 
-    // The root carries every stem's pipe together: one stem's own on a tree
-    // of one stem, the sum of a clump's.
-    let collars = || segs.iter().filter(|s| s.parent == u32::MAX && s.alive());
-    let root_r = if collars().next().is_some() {
-        (collars().map(|s| s.section).sum::<f64>() / std::f64::consts::PI)
-            .sqrt()
-            .max(traits.primary_radius_m.min(0.005))
-    } else {
-        0.01
-    };
+    let root_r = segs
+        .first()
+        .filter(|s| s.alive())
+        .map(|s| {
+            (s.section / std::f64::consts::PI)
+                .sqrt()
+                .max(traits.primary_radius_m.min(0.005))
+        })
+        .unwrap_or(0.01);
     let mut root = Node::root();
     root.position = segs
         .first()
@@ -461,6 +463,9 @@ fn convert_parts(
             first_child[pu] = i as u32;
         }
     }
+    // A stem reiterated on the collar's own wood (`/traits/form/stemFork`)
+    // stands on it where it is seated, and never carries its run on.
+    let seated = |i: usize| segs[i].parent == 0 && segs[i].reiterated() > 0.0;
     let mut best_child = try_vec(n, u32::MAX, "skeleton")?;
     for i in 0..n {
         if !segs[i].alive() {
@@ -470,7 +475,7 @@ fn convert_parts(
         let mut c = first_child[i];
         while c != u32::MAX {
             let ci = c as usize;
-            if segs[ci].section > best_sec {
+            if segs[ci].section > best_sec && !seated(ci) {
                 best_sec = segs[ci].section;
                 best_child[i] = c;
             }
@@ -488,6 +493,29 @@ fn convert_parts(
     } else {
         None
     };
+
+    // Where each seated stem leaves the collar's wood, as a share of its
+    // length, and the wood it takes with it: its section by its stem share.
+    let mut stools: Vec<(f64, f64)> = Vec::new();
+    let mut c = first_child.first().copied().unwrap_or(u32::MAX);
+    while c != u32::MAX {
+        let ci = c as usize;
+        if seated(ci) {
+            let along = f64::from(segs[ci].base[2] - segs[0].base[2])
+                / f64::from(segs[0].tip[2] - segs[0].base[2]).max(1e-9);
+            stools.push((along, segs[ci].reiterated() * segs[ci].section));
+        }
+        c = next_sibling[ci];
+    }
+    // The collar is then drawn with a node every few centimetres, so each
+    // stem stands on the node nearest its seat.
+    if !stools.is_empty() {
+        if bole_rings.is_empty() {
+            bole_rings = try_vec(n, 0u32, "skeleton")?;
+        }
+        let rings = (segs[0].length / COLLAR_RING_M).ceil() as u32;
+        bole_rings[0] = bole_rings[0].max(rings);
+    }
 
     let mut seg_first_node = try_vec(n, u32::MAX, "skeleton")?;
     let mut seg_tip_node = try_vec(n, u32::MAX, "skeleton")?;
@@ -608,6 +636,12 @@ fn convert_parts(
                 par_node = best_idx;
             }
         }
+        if seated(i) {
+            let from = |node: u32| nodes[node as usize].position.distance(p0);
+            let collar = seg_first_node[0]..=seg_tip_node[0];
+            let nearest = collar.fold(0, |a, b| if from(b) < from(a) { b } else { a });
+            par_node = nearest;
+        }
         let r_base = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
         let r = if elong < 1.0 {
             let scaled = r_base * (0.45 + 0.55 * elong);
@@ -688,6 +722,19 @@ fn convert_parts(
                 mid_pt = pos;
             }
             let r_st = r + (tip_r - r) * f;
+            // The collar's wood thins past each stem seated on it by the
+            // wood that stem takes, to no less than the wood it carries on.
+            let r_st = if i == 0 && !stools.is_empty() {
+                let left = stools.iter().filter(|seat| seat.0 <= f);
+                let taken: f64 = left.map(|seat| seat.1).sum();
+                let on = best_child[0] as usize;
+                let least = segs.get(on).map_or(0.0, |c| c.section);
+                ((s.section - taken).max(least) / std::f64::consts::PI)
+                    .sqrt()
+                    .clamp(0.0015_f64.min(r_st), r_st)
+            } else {
+                r_st
+            };
             let first_of_lateral = is_lateral && st == 1;
             let idx = nodes.len() as u32;
             let mut node = Node::root();

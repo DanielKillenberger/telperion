@@ -1,7 +1,11 @@
 //! Continuous PA- and radius-dependent architectural curve evaluators on `Traits` (`fn-381`).
 //! Every parameter acts by degree and is dormant at `0.0`; zero species branches.
 
+use super::arena::Segment;
 use super::traits::{ModelConstants, Traits};
+
+/// The buds the fork zone releases on the first stem at full `stem_fork`.
+const STEM_FORK_BUDS: f64 = 4.0;
 
 #[inline]
 pub(super) fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
@@ -191,10 +195,73 @@ impl Traits {
         }
     }
 
-    /// Continuous lower-bole self-pruning multiplier on break-even cost for non-main-stem
-    /// branches below `crown_clear_frac * h_tree`. Dormant (`1.0`) when `crown_clear_frac <= 0`.
+    /// How far `z` is from the fork height, in bands: the fork zone reaches
+    /// one band above and below `stem_fork_height_m`, a metre at the ground
+    /// and gently wider with the height.
     #[inline]
-    pub fn clear_be_mult(&self, z: f64, h_tree: f64, is_main: bool, drive: f32) -> f64 {
+    fn stem_fork_offset(&self, z: f64) -> f64 {
+        let band = 1.0 + 0.125 * self.stem_fork_height_m;
+        ((z - self.stem_fork_height_m) / band).clamp(-1.0, 1.0)
+    }
+
+    /// How strongly stems fork at height `z`: `stem_fork` at
+    /// `stem_fork_height_m`, easing to nothing a band above and below it.
+    #[inline]
+    pub fn stem_fork_at(&self, z: f64) -> f64 {
+        if self.stem_fork <= 0.0 {
+            return 0.0;
+        }
+        let u = self.stem_fork_offset(z);
+        let near = 1.0 - u * u;
+        self.stem_fork * near * near
+    }
+
+    /// How much of a stem `parent` hands on to the shoots born on it: all
+    /// of its own share, halved with each order, so a reiterated stem
+    /// reiterates less than the one it left and an ordinary branch not at
+    /// all.
+    #[inline]
+    fn stem_lineage(parent: &Segment) -> f64 {
+        f64::from(parent.stem_share) * 0.5_f64.powi(i32::from(parent.order))
+    }
+
+    /// The stem share of a shoot born at height `z` on `parent`
+    /// (`Segment::stem_share`): the fork's strength there by its parent's
+    /// lineage. Zero wherever `stem_fork` is.
+    #[inline]
+    pub fn stem_share_born(&self, z: f64, parent: &Segment) -> f64 {
+        self.stem_fork_at(z) * Self::stem_lineage(parent)
+    }
+
+    /// The buds a flush of `parent` releases beside its own between heights
+    /// `lo` and `hi`, where the fork lifts the leader's hold on them: the
+    /// fork's strength summed over that height, `STEM_FORK_BUDS` in all for
+    /// a first stem that climbs through the whole zone at full `stem_fork`,
+    /// however many flushes it takes. A flush from the collar has no `lo`:
+    /// it releases what the ground cut off.
+    #[inline]
+    pub fn stem_buds_released(&self, lo: Option<f64>, hi: f64, parent: &Segment) -> f64 {
+        if self.stem_fork <= 0.0 {
+            return 0.0;
+        }
+        // The fork's strength summed from below the zone up to the offset
+        // `u`, as a share of the whole. Below the zone and under the ground
+        // are the same offset, so a zone a flush never reaches releases
+        // exactly nothing.
+        let below = |u: f64| {
+            let u2 = u * u;
+            0.5 + 0.9375 * u * (1.0 - u2 * (2.0 / 3.0 - 0.2 * u2))
+        };
+        let from = lo.map_or(-1.0, |z| self.stem_fork_offset(z));
+        let span = (below(self.stem_fork_offset(hi)) - below(from)).max(0.0);
+        STEM_FORK_BUDS * self.stem_fork * span * Self::stem_lineage(parent)
+    }
+
+    /// Continuous lower-bole self-pruning multiplier on break-even cost for non-main-stem
+    /// branches below `crown_clear_frac * h_tree`, eased off a branch by its share of a
+    /// stem (`stem`). Dormant (`1.0`) when `crown_clear_frac <= 0`.
+    #[inline]
+    pub fn clear_be_mult(&self, z: f64, h_tree: f64, is_main: bool, stem: f64, drive: f32) -> f64 {
         if is_main || self.crown_clear_frac <= 0.0 {
             return 1.0;
         }
@@ -204,6 +271,6 @@ impl Traits {
         }
         let u = (1.0 - (z.max(0.0) / z_clear)).clamp(0.0, 1.0);
         let gain = 3.0 + self.crown_clear_strength;
-        1.0 + (gain - 1.2 * f64::from(drive) * self.branch_activity()) * u * u
+        1.0 + (1.0 - stem) * ((gain - 1.2 * f64::from(drive) * self.branch_activity()) * u * u)
     }
 }

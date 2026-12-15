@@ -135,10 +135,7 @@ impl<'a> Boles<'a> {
 
     /// Multiplies the radius of every bole by `1 + trunkSwell · bell`, and
     /// returns each swollen node with its swelling and its edge's start's,
-    /// in node order. A stem
-    /// growing in swells by its share of a whole stem, so it is born
-    /// unswollen as it is born from nothing. The root swells to carry the
-    /// feet of the stems on it, each by the wood it brings.
+    /// in node order. The root swells to carry the foot of the stem on it.
     /// `seg_nodes` are each segment's first and last emitted node.
     pub fn swell(
         &self,
@@ -156,7 +153,7 @@ impl<'a> Boles<'a> {
             feet += s.section;
         }
         for &(collar, bole) in &self.found {
-            let swell = traits.trunk_swell * f64::from(segs[collar].recruitment);
+            let swell = traits.trunk_swell;
             // The bole as it is drawn: each node and how far along it stands.
             // The bell is laid on that length, so its ends are flat where the
             // rings are, whatever a segment's own length says.

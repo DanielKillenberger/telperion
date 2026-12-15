@@ -205,9 +205,9 @@ fn a_tall_tree_clears_its_bole_above_four_metres() {
     }
     let mut t = traits(Preset::NorwaySpruce);
     assert_eq!(t.crown_clear_frac, 0.);
-    assert_eq!(t.clear_be_mult(1., 30., false, 0.), 1.);
+    assert_eq!(t.clear_be_mult(1., 30., false, 0.0, 0.), 1.);
     t.crown_clear_frac = 0.7;
-    assert!(t.clear_be_mult(12., 30., false, 0.) > 1.5);
+    assert!(t.clear_be_mult(12., 30., false, 0.0, 0.) > 1.5);
 }
 
 const DORMANT_PRESETS: [Preset; 11] = [
@@ -252,7 +252,7 @@ fn all_twelve_presets_leave_decurrent_rows_dormant() {
         }
         // Bit-identical `clear_be_mult` against the legacy 1 + (3 - 1.2*d*ba)*u^2 law.
         for (z, h, drive) in [(1.0, 16.0, 0.0f32), (2.0, 24.0, 0.7f32)] {
-            let got = t.clear_be_mult(z, h, false, drive);
+            let got = t.clear_be_mult(z, h, false, 0.0, drive);
             let expected = if t.crown_clear_frac <= 0.0
                 || t.crown_clear_frac * h <= 0.25
                 || z >= t.crown_clear_frac * h
@@ -429,9 +429,9 @@ fn decurrent_parameters_act_monotonically_and_smoothly() {
         let strength = f64::from(step) * 0.5;
         let mut t = base_r3;
         t.crown_clear_strength = strength;
-        let mult = t.clear_be_mult(2.0, 16.0, false, 0.5);
-        assert_eq!(t.clear_be_mult(2.0, 16.0, true, 0.5), 1.0);
-        assert_eq!(t.clear_be_mult(7.0, 16.0, false, 0.5), 1.0);
+        let mult = t.clear_be_mult(2.0, 16.0, false, 0.0, 0.5);
+        assert_eq!(t.clear_be_mult(2.0, 16.0, true, 0.0, 0.5), 1.0);
+        assert_eq!(t.clear_be_mult(7.0, 16.0, false, 0.0, 0.5), 1.0);
         if let Some(prev) = prev_mult {
             assert!(
                 ((mult - prev) - 0.5 * u * u).abs() < 1e-12,

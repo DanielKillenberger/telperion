@@ -1,9 +1,8 @@
-//! Clumps of stems on one collar (`basalStems`, `basalSpreadRad`) and swollen
+//! Stems forked from the trunk (`stemFork`, `stemForkHeightM`) and swollen
 //! boles (`trunkSwell`, `trunkSwellAt`): dormant on every shipped preset,
 //! sound through the wood, the roots and the wind, and without a jump along
 //! either walk. The grower's arena is in metres with +Z up, the tree with +Y.
-use super::arena::{mark_main_stem, Arena};
-use super::basal::stem_share;
+use super::arena::Segment;
 use super::crown_tests::{digest, pinned};
 use super::swell::{bell, FOOT};
 use super::{GrowthSession, ModelConstants, Solid, Traits};
@@ -20,14 +19,15 @@ fn grown(t: Traits, age: u32) -> GrowthSession {
     g
 }
 
-/// The silver birch at `age` with its four rows set.
-fn birch(age: f64, stems: f64, spread: f64, swell: f64, at: f64) -> Family {
+/// The silver birch at `age` with its four rows set: the fork's strength and
+/// height, the swelling and its peak.
+fn birch(age: f64, fork: f64, height: f64, swell: f64, at: f64) -> Family {
     let mut f = Preset::SilverBirch.parameters();
     f.age = age;
     f.skeleton.seed = SEED;
     let form = &mut f.traits.form;
-    form.basal_stems = stems;
-    form.basal_spread_rad = spread;
+    form.stem_fork = fork;
+    form.stem_fork_height_m = height;
     form.trunk_swell = swell;
     form.trunk_swell_at = at;
     f
@@ -39,37 +39,6 @@ fn tree(f: &Family) -> Tree {
         ..pipeline::Request::default()
     };
     pipeline::build(f, wood).expect("a tree").skeleton.tree
-}
-
-/// The collar segments of an arena: the stems' first.
-fn collars(a: &Arena) -> Vec<usize> {
-    let collar = |i: &usize| a.segs[*i].parent == u32::MAX && a.segs[*i].alive();
-    (0..a.segs.len()).filter(collar).collect()
-}
-
-/// Each stem's wood volume, leaf area and apex, by the collar it stands on.
-fn stems(g: &GrowthSession) -> Vec<(f64, f64, [f64; 3])> {
-    let a = g.arena();
-    let main = mark_main_stem(&a.segs);
-    let mut of = vec![0usize; a.segs.len()];
-    let mut out = vec![(0.0, 0.0, [0.0, 0.0, f64::NEG_INFINITY]); a.segs.len()];
-    for (i, s) in a.segs.iter().enumerate() {
-        of[i] = if s.parent == u32::MAX {
-            i
-        } else {
-            of[s.parent as usize]
-        };
-        if !s.alive() {
-            continue;
-        }
-        let stem = &mut out[of[i]];
-        stem.0 += s.section * s.length;
-        stem.1 += a.seg_leaf_area(i);
-        if main[i] && f64::from(s.tip[2]) > stem.2[2] {
-            stem.2 = s.tip_v3();
-        }
-    }
-    collars(a).into_iter().map(|c| out[c]).collect()
 }
 
 /// A stem's nodes from the root up, with how far along the stem each is.
@@ -85,12 +54,6 @@ fn stem_nodes(t: &Tree, first: usize) -> Vec<(usize, f64)> {
         let step = t.nodes[on].position.distance(t.nodes[at].position);
         out.push((on, along + step));
     }
-}
-
-/// The stems' first nodes: the root's children on a stem.
-fn stem_roots(t: &Tree) -> Vec<usize> {
-    let stem = |i: &usize| t.nodes[*i].parent == Some(0) && t.nodes[*i].stem;
-    (1..t.crossover).filter(stem).collect()
 }
 
 /// The wood, the roots and the wind of `f` are sound: every position,
@@ -119,131 +82,6 @@ fn sound(f: &Family, what: &str) -> mesh::TreeMesh {
         .all(f32::is_finite);
     assert!(finite, "{what}: a pose is not finite");
     built
-}
-
-/// Every shipped preset keeps the four rows where they draw nothing, stands
-/// on one stem, and grows the arena its pin measured before the rows existed
-/// (`crown_tests`; the oak's tree is held by `suite::species`' digests).
-#[test]
-fn every_shipped_preset_is_dormant_and_grows_the_tree_it_grew() {
-    for &(_, id, _, _) in CATALOGUE {
-        let form = Preset::from_id(id).unwrap().parameters().traits.form;
-        let rows = (
-            form.basal_stems,
-            form.basal_spread_rad,
-            form.trunk_swell,
-            form.trunk_swell_at,
-        );
-        assert_eq!(rows, (1.0, 0.0, 0.0, 0.45), "{id}");
-    }
-    let mut seen = 0;
-    for (preset, age, was) in pinned() {
-        let g = grown(preset.parameters().traits.to_traits(), age);
-        assert_eq!(collars(g.arena()), [0], "{preset:?}");
-        assert_eq!(digest(&g), was, "{preset:?} at {age}");
-        seen += 1;
-    }
-    assert_eq!(seen, 11);
-}
-
-/// The two rows another row wakes draw nothing while it sleeps: a spread on
-/// one stem, and a peak on an unswollen bole, leave the tree bit for bit.
-#[test]
-fn spread_and_peak_are_dormant_on_one_unswollen_stem() {
-    for preset in [Preset::SilverBirch, Preset::NorwaySpruce, Preset::DatePalm] {
-        let mut plain = preset.parameters();
-        plain.age = 9.0;
-        plain.skeleton.seed = SEED;
-        let was = tree(&plain);
-        for (spread, at) in [(1.0, 0.45), (0.0, 0.1), (0.6, 0.85)] {
-            let mut f = plain.clone();
-            f.traits.form.basal_spread_rad = spread;
-            f.traits.form.trunk_swell_at = at;
-            let now = tree(&f);
-            assert!(now.nodes == was.nodes, "{preset:?} {spread} {at}");
-            assert_eq!(now.roots.len(), was.roots.len());
-        }
-    }
-}
-
-#[test]
-fn the_vocabulary_names_the_clump_and_the_swollen_bole() {
-    for name in ["multistem-clump", "caudex-swell"] {
-        assert!(capability::EXPRESSED.iter().any(|c| c.name == name));
-        assert_eq!(capability::support(name), capability::Support::Expressed);
-    }
-}
-
-/// Five stems on one collar: five major stems, each smaller than the lone
-/// tree's because they share its light and carbon, fanned apart, with the
-/// year's carbon closed.
-#[test]
-fn five_stems_share_one_collar_and_compete_for_its_light() {
-    let lone = grown(birch(20.0, 1.0, 0.0, 0.0, 0.45).traits.to_traits(), 20);
-    let clump = grown(birch(20.0, 5.0, 0.28, 0.0, 0.45).traits.to_traits(), 20);
-    assert!(clump.snapshot().max_eps_flow < 1e-11 && clump.snapshot().max_eps_stock < 1e-11);
-    let (one, five) = (stems(&lone), stems(&clump));
-    assert_eq!((one.len(), five.len()), (1, 5));
-    let (wood, leaf, top) = one[0];
-    let total_leaf: f64 = five.iter().map(|s| s.1).sum();
-    assert!(total_leaf > leaf && total_leaf < 5.0 * leaf, "{total_leaf}");
-    for (k, &(w, l, apex)) in five.iter().enumerate() {
-        // A major stem, not a sprout: over half the lone tree's height and
-        // a tenth of its wood; and a competitor: under all of either.
-        assert!(apex[2] > 0.5 * top[2] && apex[2] < top[2], "stem {k}");
-        assert!(w > 0.1 * wood && w < wood && l < leaf, "stem {k}: {w} {l}");
-        // The stems stand apart at their apices by over a metre each.
-        for other in &five[..k] {
-            let apart = (apex[0] - other.2[0]).hypot(apex[1] - other.2[1]);
-            assert!(apart > 1.0, "stems {k} apart by {apart}");
-        }
-        // Each beside the first holds its lean away from the collar.
-        assert!(k == 0 || apex[0].hypot(apex[1]) > 1.0, "stem {k}");
-    }
-
-    let f = birch(20.0, 5.0, 0.28, 0.0, 0.45);
-    let t = tree(&f);
-    t.validate().unwrap();
-    let roots = stem_roots(&t);
-    assert_eq!((roots.len(), t.stem_apices().len()), (5, 5));
-    // One connected tree: every node's parent is before it, back to node 0,
-    // which carries every stem's pipe together.
-    let pipes: f64 = roots.iter().map(|&i| t.nodes[i].radius.powi(2)).sum();
-    assert!(t.nodes[0].radius >= pipes.sqrt() * 0.999, "{pipes}");
-    assert!(t.nodes[0].radius < 1.3 * pipes.sqrt());
-    assert!(!t.roots.is_empty(), "a clump keeps its root flare");
-    for (i, r) in t.roots.iter().enumerate() {
-        assert!(r.is_valid(i), "root {i}");
-    }
-    sound(&f, "five stems");
-}
-
-/// Every count of stems, whole and part, and a clump of palms, builds wood,
-/// roots and a wind rig with nothing degenerate.
-#[test]
-fn every_stem_count_builds_sound_wood_roots_and_wind() {
-    for stems in [1.0001, 1.5, 2.0, 3.0, 4.7, 6.0, 9.0, 12.0] {
-        for spread in [0.0, 0.28, 1.0] {
-            let f = birch(7.0, stems, spread, 0.0, 0.45);
-            let t = tree(&f);
-            t.validate().unwrap();
-            assert_eq!(
-                stem_roots(&t).len(),
-                stems.ceil() as usize,
-                "{stems} {spread}"
-            );
-            sound(&f, &format!("{stems} stems spread {spread}"));
-        }
-    }
-    let mut palms = Preset::DatePalm.parameters();
-    palms.age = 25.0;
-    palms.traits.form.basal_stems = 3.0;
-    palms.traits.form.basal_spread_rad = 0.3;
-    assert_eq!(tree(&palms).stem_apices().len(), 3);
-    sound(&palms, "three palms");
-    let both = birch(12.0, 3.0, 0.3, 1.5, 0.45);
-    tree(&both).validate().unwrap();
-    sound(&both, "three swollen stems");
 }
 
 /// The bell stands at its foot's share at the collar and below, is one at
@@ -338,15 +176,15 @@ fn scaffolds_on_grown_wood(t: &Tree) -> usize {
 /// with fewer rings on its bole.
 #[test]
 fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
-    let unswollen = tree(&birch(25.0, 1.0, 0.0, 0.0, 0.45));
+    let unswollen = tree(&birch(25.0, 0.0, 0.0, 0.0, 0.45));
     let (plain, swollen) = (
-        tree(&birch(25.0, 1.0, 0.0, EASED, 0.45)),
-        tree(&birch(25.0, 1.0, 0.0, 2.0, 0.45)),
+        tree(&birch(25.0, 0.0, 0.0, EASED, 0.45)),
+        tree(&birch(25.0, 0.0, 0.0, 2.0, 0.45)),
     );
     swollen.validate().unwrap();
     only_more_rings(&unswollen, &plain);
     assert_eq!(plain.nodes.len(), swollen.nodes.len());
-    let stem = stem_nodes(&plain, stem_roots(&plain)[0]);
+    let stem = stem_nodes(&plain, 1);
     let ratio = |i: usize| swollen.nodes[i].radius / plain.nodes[i].radius;
     // The bole: the stem's nodes the swelling widened.
     let bole: Vec<(usize, f64)> = stem
@@ -409,7 +247,7 @@ fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
     // palm in its establishment, which narrows a stem by its height: each
     // swollen ring's grown radii are the unswollen tree's. A palm's leaf
     // bases stand out of the bark as drawn, so its stem's wood is compared.
-    let mut scaled = birch(25.0, 1.0, 0.0, 0.0, 0.45);
+    let mut scaled = birch(25.0, 0.0, 0.0, 0.0, 0.45);
     (scaled.supernatural.enabled, scaled.supernatural.scale) = (true, 2.0);
     // A tree twice the size grew twice the radii, at each ring's start too.
     let twice = |scale: f64| {
@@ -457,7 +295,7 @@ fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
         );
     }
     // A seedling's one segment is all bole, and its bell is sampled whole.
-    let seedling = tree(&birch(1.0, 1.0, 0.0, 2.0, 0.45));
+    let seedling = tree(&birch(1.0, 0.0, 0.0, 2.0, 0.45));
     let widest = seedling.swollen.iter().map(|s| s.1).fold(0.0, f64::max);
     assert!(widest > 2.9 && widest <= 3.0, "a seedling swollen {widest}");
     // A decurrent crown's scaffolds, which a birch has none of.
@@ -478,7 +316,7 @@ fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
     }
     // The wood above the ground: roots are sized by the root's girth.
     let rootless = |swell: f64| {
-        let mut f = birch(25.0, 1.0, 0.0, swell, 0.45);
+        let mut f = birch(25.0, 0.0, 0.0, swell, 0.45);
         f.traits.roots.count = 0.0;
         f
     };
@@ -532,7 +370,7 @@ fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
     );
     // The root plate is laid out for the swollen root: its widest root is
     // as much wider as the root is, and no root is lost.
-    let rooted = |swell: f64| sound(&birch(25.0, 1.0, 0.0, swell, 0.45), "rooted").curve;
+    let rooted = |swell: f64| sound(&birch(25.0, 0.0, 0.0, swell, 0.45), "rooted").curve;
     let roots = |c: crate::surface::Curve| {
         let runs = c.runs.iter().filter(|r| r.root);
         runs.map(|r| r.largest_radius).collect::<Vec<_>>()
@@ -546,94 +384,6 @@ fn a_swollen_bole_is_three_times_as_wide_and_seats_its_crown() {
     );
 }
 
-/// The seedling a walk starts from moves with `basalStems` by no jump: a
-/// stem is born with nothing, and every stem's place and share moves by no
-/// more than the step allows. Its leaves come in whole shoots, as every
-/// axis's do, so its wood moves by under one seed shoot's third of a
-/// seedling stem's.
-#[test]
-fn a_stem_is_born_from_nothing() {
-    let seedling = |stems: f64| {
-        let mut t = birch(1.0, stems, 0.28, 0.0, 0.45).traits.to_traits();
-        t.basal_stems = stems;
-        GrowthSession::begin(t, ModelConstants::default(), u64::from(SEED))
-    };
-    let shoot = Preset::SilverBirch.parameters().traits.form.shoot_max_m;
-    let step = 1e-3;
-    let mut before = seedling(1.0);
-    for k in 1..=4000 {
-        let stems = 1.0 + f64::from(k) * step;
-        let now = seedling(stems);
-        let (a, b) = (before.arena(), now.arena());
-        assert_eq!(collars(b).len(), stems.ceil() as usize, "{stems}");
-        for (i, s) in b.segs.iter().enumerate() {
-            let share = stem_share(stems, i as u32);
-            assert!(i == 0 || (f64::from(s.recruitment) - share).abs() < 1e-6);
-            // A stem not there a step ago is compared with nothing at all.
-            let (was_tip, was_wood) = a
-                .segs
-                .get(i)
-                .map_or(([0.0; 3], 0.0), |p| (p.tip_v3(), p.section * p.length));
-            let tip = s.tip_v3();
-            let moved = (0..3)
-                .map(|c| (tip[c] - was_tip[c]).powi(2))
-                .sum::<f64>()
-                .sqrt();
-            assert!(
-                moved <= 2.0 * shoot * step + 1e-6,
-                "{stems} stem {i}: {moved}"
-            );
-            let wood = (s.section * s.length - was_wood).abs();
-            let whole = b.segs[0].section * b.segs[0].length;
-            assert!(
-                wood < whole / 3.0,
-                "{stems} stem {i}: {wood} of {whole} m³ in a step"
-            );
-        }
-        before = now;
-    }
-}
-
-/// A fixed-seed walk from one stem to three: the stems counted are the
-/// walk's, and no step moves the grown tree's wood or height by more than a
-/// twelfth, across the two steps a stem is born on as across every other.
-#[test]
-fn a_walk_from_one_stem_to_three_has_no_pop() {
-    let measure = |stems: f64| {
-        let g = grown(birch(15.0, stems, 0.28, 0.0, 0.45).traits.to_traits(), 15);
-        let each = self::stems(&g);
-        let wood: f64 = each.iter().map(|s| s.0).sum();
-        let height = each.iter().map(|s| s.2[2]).fold(0.0, f64::max);
-        (each, wood, height)
-    };
-    let (_, mut wood, mut height) = measure(1.0);
-    for k in 1..=200 {
-        let stems = 1.0 + f64::from(k) * 0.01;
-        let (each, w, h) = measure(stems);
-        assert_eq!(each.len(), stems.ceil() as usize);
-        assert!(
-            (w - wood).abs() < wood / 12.0,
-            "{stems}: wood {wood} to {w}"
-        );
-        assert!(
-            (h - height).abs() < height / 12.0,
-            "{stems}: {height} to {h}"
-        );
-        // The stem growing in is as much of a stem as its share, and no
-        // more than a sprout while its share is a twentieth.
-        let frac = stems - stems.floor();
-        if frac > 0.0 && frac <= 0.05 {
-            let newest = each.last().unwrap();
-            assert!(
-                newest.0 < 0.01 * w,
-                "{stems}: a stem born with {}",
-                newest.0
-            );
-        }
-        (wood, height) = (w, h);
-    }
-}
-
 /// A fixed-seed walk of `trunkSwell` from nothing to two: the first swelling
 /// only adds rings to the bole where it stood, and from there the tree keeps
 /// its every node and ring, and no step moves a node or a vertex of the wood
@@ -643,16 +393,13 @@ fn a_walk_from_one_stem_to_three_has_no_pop() {
 #[test]
 fn a_walk_of_the_swelling_has_no_pop() {
     let at = |swell: f64| {
-        let mut f = birch(14.0, 1.0, 0.0, swell, 0.45);
+        let mut f = birch(14.0, 0.0, 0.0, swell, 0.45);
         f.traits.roots.count = 0.0;
         f
     };
     let wood = |f: &Family| mesh::build(f).unwrap().wood.unwrap().flattened();
     let plain = tree(&at(EASED));
     only_more_rings(&tree(&at(0.0)), &plain);
-    // A clump's stems stand off the collar, and their rings on the same wood.
-    let clump = |swell: f64| tree(&birch(14.0, 3.0, 1.0, swell, 0.45));
-    only_more_rings(&clump(0.0), &clump(EASED));
     let girth = plain.nodes[0].radius;
     let (mut before, mut drawn) = (plain.clone(), wood(&at(EASED)));
     let step = 0.05;
@@ -693,73 +440,298 @@ fn a_walk_of_the_swelling_has_no_pop() {
     );
 }
 
-/// A stem that has just begun is drawn inside the collar it stands on: its
-/// run, a hair long, is no wider than the root's own ring and reaches no
-/// further than its own length, so no wood appears where the tree had none,
-/// swollen or not, on a seedling or a tree, and on a seedling so thin that
-/// the sprout's least radius is three quarters of its collar's.
+/// A branch reiterated as a stem: its share, the height it leaves its parent
+/// at, the height its highest shoot reaches and its section where it leaves.
+struct Stem {
+    share: f64,
+    seat: f64,
+    top: f64,
+    section: f64,
+}
+
+/// The tree's height, and every living branch born on the first stem with a
+/// share of a stem, strongest wood first.
+fn stems(g: &GrowthSession) -> (f64, Vec<Stem>) {
+    let a = g.arena();
+    let n = a.segs.len();
+    let mut top = vec![0.0_f64; n];
+    for i in (0..n).rev() {
+        let s = &a.segs[i];
+        if !s.alive() {
+            continue;
+        }
+        top[i] = top[i].max(f64::from(s.tip[2]));
+        if s.parent != u32::MAX {
+            let p = s.parent as usize;
+            top[p] = top[p].max(top[i]);
+        }
+    }
+    let born_on_first = |s: &Segment| {
+        s.alive() && s.order == 1 && a.segs[s.parent as usize].order == 0 && s.stem_share > 0.0
+    };
+    let mut out: Vec<Stem> = (0..n)
+        .filter(|&i| born_on_first(&a.segs[i]))
+        .map(|i| Stem {
+            share: a.segs[i].reiterated(),
+            seat: f64::from(a.segs[i].base[2]),
+            top: top[i],
+            section: a.segs[i].section,
+        })
+        .collect();
+    out.sort_by(|x, y| y.section.total_cmp(&x.section));
+    (top[0], out)
+}
+
+/// The three strongest stems of a fork: their summed section, their mean
+/// height as a share of the tree's, and their mean seat by their wood.
+fn leaders(g: &GrowthSession) -> (f64, f64, f64) {
+    let (height, stems) = stems(g);
+    let lead = &stems[..stems.len().min(3)];
+    let girth: f64 = lead.iter().map(|s| s.section).sum();
+    let reach = lead.iter().map(|s| s.top).sum::<f64>() / (3.0 * height);
+    let seat = lead.iter().map(|s| s.seat * s.section).sum::<f64>() / girth.max(1e-12);
+    (girth, reach, seat)
+}
+
+fn wood(g: &GrowthSession) -> f64 {
+    let live = g.arena().segs.iter().filter(|s| s.alive());
+    live.map(|s| s.section * s.length).sum()
+}
+
+fn forked(age: u32, fork: f64, height: f64) -> GrowthSession {
+    grown(
+        birch(f64::from(age), fork, height, 0.0, 0.45)
+            .traits
+            .to_traits(),
+        age,
+    )
+}
+
+/// Every shipped preset keeps the four rows where they draw nothing, bears
+/// no branch with a share of a stem, and grows the arena its pin measured
+/// before the rows existed (`crown_tests`; the oak's tree is held by
+/// `suite::species`' digests).
 #[test]
-fn a_stem_just_begun_is_drawn_inside_its_collar() {
-    let cases = [
-        (1.0, 1, 0.0, false),
-        (1.0, 1, 2.0, false),
-        (1.0, 1, 3.0, true),
-        (14.0, 1, 2.0, false),
-        (14.0, 2, 0.0, false),
-    ];
-    for (age, whole, swell, thin) in cases {
-        let mut f = birch(age, f64::from(whole) + 1e-4, 0.28, swell, 0.5);
-        if thin {
-            let form = &mut f.traits.form;
-            form.primary_radius_m = 0.002;
-            form.secondary_growth = 0.0;
-            form.shoot_max_m = 0.05;
-            form.fine_shoot_leaf_m2 = 0.001;
-        }
-        let t = tree(&f);
-        let root = t.nodes[0].clone();
-        let stems = stem_roots(&t).len();
-        assert!(
-            age > 1.0 || stems == whole as usize + 1,
-            "a seedling of {stems}"
+fn every_shipped_preset_is_dormant_and_grows_the_tree_it_grew() {
+    for &(_, id, _, _) in CATALOGUE {
+        let form = Preset::from_id(id).unwrap().parameters().traits.form;
+        let rows = (
+            form.stem_fork,
+            form.stem_fork_height_m,
+            form.trunk_swell,
+            form.trunk_swell_at,
         );
-        let curve = sound(&f, "a stem just begun").curve;
-        let trunks: Vec<_> = curve.runs.iter().filter(|r| r.trunk).collect();
-        let collar = curve.points[trunks[0].first as usize].radius;
-        let born = trunks.iter().filter(|r| {
-            let tip = curve.points[(r.first + r.count - 1) as usize];
-            tip.centre.distance(root.position) < 0.01
-        });
-        assert_eq!(
-            born.clone().count(),
-            stems - whole as usize,
-            "{age} {whole}"
-        );
-        for run in born {
-            for p in &curve.points[run.first as usize..][..run.count as usize] {
-                assert!(
-                    p.radius <= collar * (1.0 + 1e-9),
-                    "{} past {collar}",
-                    p.radius
-                );
-                assert!(p.centre.y < root.position.y + 0.01, "{age} {whole}");
-            }
+        assert_eq!(rows, (0.0, 0.0, 0.0, 0.45), "{id}");
+    }
+    let mut seen = 0;
+    for (preset, age, was) in pinned() {
+        let g = grown(preset.parameters().traits.to_traits(), age);
+        let shares = g.arena().segs.iter().map(|s| (s.order, s.stem_share));
+        for (order, share) in shares {
+            assert_eq!(share, if order == 0 { 1.0 } else { 0.0 }, "{preset:?}");
         }
+        assert_eq!(digest(&g), was, "{preset:?} at {age}");
+        seen += 1;
+    }
+    assert_eq!(seen, 11);
+}
+
+/// The two rows another row wakes draw nothing while it sleeps: a fork
+/// height with no fork, and a peak on an unswollen bole, leave the tree bit
+/// for bit. A fork whose zone the tree never grows into leaves it so too.
+#[test]
+fn fork_height_and_peak_are_dormant_while_their_rows_sleep() {
+    for preset in [Preset::SilverBirch, Preset::NorwaySpruce, Preset::DatePalm] {
+        let mut plain = preset.parameters();
+        plain.age = 9.0;
+        plain.skeleton.seed = SEED;
+        let was = tree(&plain);
+        for (height, at) in [(20.0, 0.45), (0.0, 0.1), (1.5, 0.85)] {
+            let mut f = plain.clone();
+            f.traits.form.stem_fork_height_m = height;
+            f.traits.form.trunk_swell_at = at;
+            let now = tree(&f);
+            assert!(now.nodes == was.nodes, "{preset:?} {height} {at}");
+            assert_eq!(now.roots.len(), was.roots.len());
+        }
+    }
+    let (plain, above) = (forked(40, 0.0, 0.0), forked(40, 0.9, 20.0));
+    assert!(stems(&plain).0 < 16.0, "the birch stands under the zone");
+    assert_eq!(digest(&above), digest(&plain));
+}
+
+#[test]
+fn the_vocabulary_names_the_stems_and_the_swollen_bole() {
+    for name in ["multistem-clump", "codominant-stems", "caudex-swell"] {
+        assert!(capability::EXPRESSED.iter().any(|c| c.name == name));
+        assert_eq!(capability::support(name), capability::Support::Expressed);
     }
 }
 
-/// A cut that takes one stem of a clump at its collar leaves the others
-/// standing, and the clump grows on with its carbon closed.
+/// A walk of `stemFork` at a metre and a half: the stems the fork zone
+/// bears grow thicker and taller with every step, from ordinary branches a
+/// quarter of the tree's height to three stems that stand with the leader.
+/// The first hair of fork moves nothing a shoot's grain cannot, and no fine
+/// step along the walk moves the tree by more than that grain.
 #[test]
-fn a_stem_cut_at_its_collar_leaves_the_clump_standing() {
-    let mut g = grown(birch(6.0, 3.0, 1.0, 0.0, 0.45).traits.to_traits(), 6);
-    let seats = collars(g.arena());
-    assert_eq!(seats.len(), 3);
-    let base = g.arena().segs[seats[1]].base_v3();
-    let at = [base[0], base[2], -base[1]];
-    let cut = g.cut(&Solid::cuboid([0.; 3], 0., at, [0.05; 3], 0.));
-    assert!(cut.unwrap().removed_segments > 0);
-    assert_eq!(collars(g.arena()).len(), 2);
-    g.grow_to(8);
-    assert!(g.snapshot().max_eps_flow < 1e-11 && g.snapshot().max_eps_stock < 1e-11);
+fn a_stronger_fork_grows_thicker_and_taller_stems() {
+    let walk = [0.0, 0.35, 0.70, 1.0].map(|fork| forked(40, fork, 1.5));
+    assert!(stems(&walk[0]).1.is_empty(), "no fork, no stem");
+    // The branches the zone bears unforked, read on a fork too slight to
+    // move them: the walk's first step.
+    let slight = forked(40, 1e-6, 1.5);
+    let (near, far) = (wood(&walk[0]), wood(&slight));
+    assert!((far / near - 1.0).abs() < 0.002, "{near} to {far} m3");
+    assert!((stems(&slight).0 - stems(&walk[0]).0).abs() < 0.03);
+    let mut before = leaders(&slight);
+    assert!(before.1 < 0.35, "branches reach {}", before.1);
+    for g in &walk[1..] {
+        let now = leaders(g);
+        assert!(now.0 > 1.15 * before.0, "girth {} to {}", before.0, now.0);
+        assert!(now.1 > before.1 + 0.08, "reach {} to {}", before.1, now.1);
+        before = now;
+    }
+    let (height, full) = stems(&walk[3]);
+    assert!(before.1 > 0.85, "full stems reach {}", before.1);
+    assert!(full.iter().filter(|s| s.top > 0.7 * height).count() >= 3);
+    // A fine walk: growth is discrete below a shoot, so a step moves the
+    // wood by that grain and no more.
+    let fine: Vec<_> = (0..=10)
+        .map(|k| forked(40, 0.60 + 0.002 * f64::from(k), 1.5))
+        .collect();
+    for pair in fine.windows(2) {
+        let (a, b) = (&pair[0], &pair[1]);
+        assert!((wood(b) / wood(a) - 1.0).abs() < 0.03);
+        assert!((leaders(b).0 / leaders(a).0 - 1.0).abs() < 0.05);
+        assert!((stems(b).0 / stems(a).0 - 1.0).abs() < 0.015);
+    }
+}
+
+/// A walk of `stemForkHeightM` under a strong fork: the stems leave the
+/// trunk where the row says, by the collar for a clump, at a metre and a
+/// half over one bole, at four metres over a tall one, with no strong stem
+/// seated under the zone, and at least three of them stand with the leader.
+#[test]
+fn the_fork_height_is_where_the_stems_leave() {
+    for (at, low, high) in [(0.0, 0.0, 0.4), (1.5, 1.1, 1.9), (4.0, 3.4, 4.6)] {
+        let g = forked(40, 0.9, at);
+        let (height, stems) = stems(&g);
+        let (_, reach, seat) = leaders(&g);
+        assert!(seat >= low && seat < high, "{at} m: seated at {seat} m");
+        assert!(reach > 0.8, "{at} m: the stems reach {reach}");
+        let tall = stems.iter().filter(|s| s.top > 0.7 * height).count();
+        assert!(tall >= 3, "{at} m: {tall} stems stand with the leader");
+        let band = 1.0 + 0.125 * at;
+        for s in stems.iter().filter(|s| s.share > 0.3) {
+            assert!((s.seat - at).abs() < band, "{at} m: a stem at {}", s.seat);
+        }
+        assert!(g.snapshot().max_eps_flow < 1e-11 && g.snapshot().max_eps_stock < 1e-11);
+    }
+}
+
+/// Stems forked at the collar stand on the collar's own wood where each is
+/// seated, a hand's breadth from the ground, and the collar thins past them
+/// to the trunk it carries on.
+#[test]
+fn stems_at_the_collar_stand_on_its_wood() {
+    let f = birch(40.0, 0.9, 0.0, 0.0, 0.45);
+    let t = tree(&f);
+    t.validate().unwrap();
+    let collar: Vec<usize> = stem_nodes(&t, 1)
+        .into_iter()
+        .map(|(node, _)| node)
+        .take_while(|&node| t.nodes[node].position.y < 1.2)
+        .collect();
+    let root = t.nodes[0].radius;
+    let seated: Vec<&crate::tree::Node> = (1..t.crossover)
+        .map(|i| &t.nodes[i])
+        .filter(|n| !n.stem && n.radius > 0.2 * root)
+        .filter(|n| n.parent == Some(0) || collar.contains(&(n.parent.unwrap() as usize)))
+        .collect();
+    assert!(seated.len() >= 3, "{} stems on the collar", seated.len());
+    for n in &seated {
+        let on = t.nodes[n.parent.unwrap() as usize].position.y;
+        assert!(on < 0.3, "a stem stands {on} m up the collar");
+    }
+    let above = &t.nodes[*collar.last().unwrap()];
+    assert!(
+        above.radius < 0.8 * root,
+        "the collar keeps {}",
+        above.radius
+    );
+    let rings = collar.windows(2);
+    for pair in rings {
+        assert!(t.nodes[pair[1]].radius <= t.nodes[pair[0]].radius);
+    }
+    sound(&f, "a clump");
+}
+
+/// Every strength and height of fork, on a broadleaf, a conifer and a palm,
+/// swollen and not, builds wood, roots and a wind rig with nothing
+/// degenerate.
+#[test]
+fn every_fork_builds_sound_wood_roots_and_wind() {
+    for fork in [1e-4, 0.35, 1.0] {
+        for height in [0.0, 0.3, 1.5, 4.0, 20.0] {
+            let f = birch(9.0, fork, height, 0.0, 0.45);
+            tree(&f).validate().unwrap();
+            sound(&f, &format!("fork {fork} at {height} m"));
+        }
+    }
+    for preset in [
+        Preset::NorwaySpruce,
+        Preset::DatePalm,
+        Preset::OregonWhiteOak,
+    ] {
+        for height in [0.0, 2.0] {
+            let mut f = preset.parameters();
+            (f.age, f.skeleton.seed) = (12.0, SEED);
+            f.traits.form.stem_fork = 0.9;
+            f.traits.form.stem_fork_height_m = height;
+            sound(&f, &format!("{preset:?} forked at {height} m"));
+        }
+    }
+    for height in [0.0, 1.5, 4.0] {
+        let both = birch(25.0, 0.9, height, 1.5, 0.45);
+        let t = tree(&both);
+        t.validate().unwrap();
+        let widest = t.nodes.iter().map(|n| n.radius).fold(0.0, f64::max);
+        assert!(widest.is_finite() && widest >= t.nodes[0].radius);
+        sound(&both, &format!("swollen and forked at {height} m"));
+    }
+}
+
+/// A cut through a reiterated stem, at the collar and above a bole, takes
+/// that stem and leaves the tree standing: it grows on with its carbon
+/// closed and the stems it kept.
+#[test]
+fn a_cut_through_a_reiterated_stem_leaves_the_tree_growing() {
+    for at in [0.0, 1.5] {
+        let mut g = forked(12, 0.9, at);
+        let a = g.arena();
+        let stem = |s: &&Segment| s.alive() && s.order == 1 && s.reiterated() > 0.5;
+        let kept = a.segs.iter().filter(stem).count();
+        // Clear of the trunk, so the cut takes the stem and not the collar.
+        let clear = |s: &&Segment| s.midpoint_v3()[..2].iter().all(|v| v.abs() > 0.2);
+        let out = a.segs.iter().filter(stem).filter(clear);
+        let cut = out.max_by(|x, y| x.section.total_cmp(&y.section));
+        let mid = cut.expect("a stem").midpoint_v3();
+        let region = Solid::cuboid([0.; 3], 0., [mid[0], mid[2], -mid[1]], [0.06; 3], 0.);
+        let outcome = g.cut(&region).unwrap();
+        assert!(
+            outcome.severed > 0 && outcome.removed_carbon > 0.0,
+            "{at} m"
+        );
+        assert!(g.arena().segs.iter().filter(stem).count() < kept || outcome.removed_segments > 0);
+        g.grow_to(16);
+        let grown = g.snapshot();
+        assert!(grown.alive && grown.max_eps_flow < 1e-11 && grown.max_eps_stock < 1e-11);
+        let live = grown.arena.segs.iter().filter(|s| s.alive());
+        assert!(live
+            .clone()
+            .all(|s| s.section.is_finite() && s.tip.iter().all(|v| v.is_finite())));
+        assert!(live
+            .clone()
+            .any(|s| s.order == 0 && s.terminal_alive() || s.order > 0));
+    }
 }

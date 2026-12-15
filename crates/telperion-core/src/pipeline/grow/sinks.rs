@@ -78,6 +78,37 @@ pub fn build_sink_candidates(
     let pa_step_eff = traits.pa_step_eff(mc);
     let mut cands = Vec::new();
 
+    // What an apex earns from a square metre of leaf, and what that leaf
+    // must earn to pay for itself.
+    let apex_balance = |i: usize| {
+        let s = &segs[i];
+        let tip = s.tip_v3();
+        let l_tip = light.sample(tip);
+        let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
+        let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
+            * traits.clear_be_mult(
+                tip[2],
+                h_tree,
+                summer.is_main[i],
+                summer.stem(i, s),
+                s.drive,
+            )
+            - summer.shared_renewal[i];
+        (p_tip, c_be_tip)
+    };
+    // The leader's standing: its apex's earning over its break-even.
+    let lead = if traits.stem_fork > 0.0 {
+        let leader = (0..segs.len())
+            .rev()
+            .find(|&i| summer.is_main[i] && segs[i].alive() && segs[i].terminal_alive());
+        leader.map_or(0.0, |i| {
+            let (p_tip, c_be_tip) = apex_balance(i);
+            ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0)
+        })
+    } else {
+        0.0
+    };
+
     for (i, s) in segs.iter().enumerate() {
         if !s.alive() {
             continue;
@@ -92,17 +123,22 @@ pub fn build_sink_candidates(
         // 1. Living terminal apex sink.
         if s.terminal_alive() {
             let tip = s.tip_v3();
-            let l_tip = light.sample(tip);
             let g_tip = summer.tip_g(i, arena, traits, mc);
             let g_lateral = g_tip * f64::from(s.recruitment);
-            let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
-            let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
-                * traits.clear_be_mult(tip[2], h_tree, summer.is_main[i], s.drive)
-                - summer.shared_renewal[i];
+            let (p_tip, c_be_tip) = apex_balance(i);
             let v_self = s.extension(traits, mc);
             let l_cap = traits.shoot_max_m * v_self * g_tip;
             if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
                 let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
+                // A stem beside the leader draws carbon by the leader's
+                // standing, by its share of a stem, whatever light its own
+                // apex stands in.
+                let stem = summer.stem(i, s);
+                let e_k = if stem > 0.0 {
+                    e_k + stem * (lead - e_k).max(0.0)
+                } else {
+                    e_k
+                };
                 let u_abort = unit_f64(key_mix(s.key, u64::from(year), TAG_ABORT_DRAW, 0));
                 let h_ramp = ((tip[2] - 2.0) / (mc.abort_min_h - 1.0).max(0.5)).clamp(0.0, 1.0);
                 let p_relay = traits.relay_prob(h_ramp, s.pa, s.order, mc);

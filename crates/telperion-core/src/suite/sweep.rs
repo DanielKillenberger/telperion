@@ -229,10 +229,10 @@ const HELD: &[&str] = &[
     // scale-conifer-sprays: dormant at 0 across all 12 shipped presets.
     "/canopy/sprayFlatten",
     "/element/scaleAppress",
-    // multistem-and-caudex-trunk: every shipped preset stands on one stem
-    // with no swell, where all four rows are dormant.
-    "/traits/form/basalSpreadRad",
-    "/traits/form/basalStems",
+    // multistem-and-caudex-trunk: every shipped preset forks no stem and
+    // swells no bole, where all four rows are dormant.
+    "/traits/form/stemFork",
+    "/traits/form/stemForkHeightM",
     "/traits/form/trunkSwell",
     "/traits/form/trunkSwellAt",
 ];

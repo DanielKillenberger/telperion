@@ -180,8 +180,8 @@ it("opens and round-trips trees published before the limb, relaxation, light and
     "apicalRelaxHeightM",
     "sympodialOrderDecay",
     "crownClearStrength",
-    "basalStems",
-    "basalSpreadRad",
+    "stemFork",
+    "stemForkHeightM",
     "trunkSwell",
     "trunkSwellAt",
   ]) Reflect.deleteProperty(old.traits.form, path);

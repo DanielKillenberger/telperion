@@ -1,7 +1,9 @@
 //! Pass 1 light deposit collection and Pass 2a/2b summer assimilation, turnover,
 //! bud decay, apex retirement, cohort aging, and bare-limb shedding.
 
-use super::arena::{mark_main_stem, Arena, Cohort, FlatCohorts, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
+use super::arena::{
+    mark_main_stem, Arena, Cohort, FlatCohorts, Segment, FLAG_ALIVE, FLAG_TERMINAL_ALIVE,
+};
 use super::light::LightField;
 use super::mechanics::AnnualSnapshot;
 use super::rng::V3;
@@ -129,11 +131,31 @@ pub struct SummerAssimilate {
     pub shared_renewal: Vec<f64>,
     junction: Vec<f64>,
     dominance: f64,
+    lead_share: f64,
     pub c_gross: f64,
     pub r_maint_due: f64,
 }
 
+/// How far segment `i` grows as a stem beside the leader: a branch by its
+/// stem share (`Segment::reiterated`), and the first stem, once a reiterated
+/// one has overtopped it, by that one's (`lead_share`), so the stems of a
+/// fork stand alike whichever of them leads.
+fn stem_beside(is_main: &[bool], lead_share: f64, i: usize, s: &Segment) -> f64 {
+    if s.order > 0 {
+        s.reiterated()
+    } else if is_main[i] {
+        0.0
+    } else {
+        lead_share
+    }
+}
+
 impl SummerAssimilate {
+    /// How far segment `i` grows as a stem beside the leader (`stem_beside`).
+    pub fn stem(&self, i: usize, s: &Segment) -> f64 {
+        stem_beside(&self.is_main, self.lead_share, i, s)
+    }
+
     /// The shared stem supplies water to the junction. Beyond it, resistance
     /// to elongation builds with lateral reach, sooner high in the crown.
     /// This response affects flush length only, never gross assimilation.
@@ -167,6 +189,14 @@ pub fn run_pass2a_summer(
     let inv_pipe = 1.0 / (r_ls * 1e4);
     let rho_c = traits.rho_c();
     let is_main = mark_main_stem(&arena.segs);
+    // The share of the reiterated stem the leader's path leaves the first
+    // stem on, where one has overtopped it.
+    let lead_share = if traits.stem_fork > 0.0 {
+        let left = (0..n).find(|&i| is_main[i] && arena.segs[i].order > 0);
+        left.map_or(0.0, |i| arena.segs[i].reiterated())
+    } else {
+        0.0
+    };
 
     // The highest shoot can leave a section before its end. Record where
     // the leader actually exits each section, then propagate fork distances.
@@ -226,7 +256,15 @@ pub fn run_pass2a_summer(
                     junction[i] = fork;
                 }
             } else {
-                junction[i] = junction[parent];
+                // A branch is held back by its reach from the stem it left,
+                // and a reiterated stem is one by the square of its share.
+                let stem = stem_beside(&is_main, lead_share, parent, &arena.segs[parent]);
+                junction[i] = if stem > 0.0 {
+                    let fork = s.path_len - s.length;
+                    junction[parent] + stem * stem * (fork - junction[parent]).max(0.0)
+                } else {
+                    junction[parent]
+                };
                 shared_renewal[i] = shared_renewal[parent];
             }
         }
@@ -238,7 +276,13 @@ pub fn run_pass2a_summer(
         let l_mid = light.sample(mid);
         let p_mid_i = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
         let c_be_i = traits.break_even_c(path_sap_mid[i], r_ls, n_sap)
-            * traits.clear_be_mult(mid[2], h_tree, is_main[i], s.drive)
+            * traits.clear_be_mult(
+                mid[2],
+                h_tree,
+                is_main[i],
+                stem_beside(&is_main, lead_share, i, s),
+                s.drive,
+            )
             - if is_main[i] { 0. } else { shared_renewal[i] };
         c_be_mid[i] = c_be_i;
 
@@ -266,6 +310,7 @@ pub fn run_pass2a_summer(
         shared_renewal,
         junction,
         dominance,
+        lead_share,
         c_gross,
         r_maint_due,
     }
@@ -336,7 +381,13 @@ pub fn run_pass2b_turnover(
             let g_tip = summer.tip_g(i, arena, traits, mc);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], arena.segs[i].path_len, mc);
             let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
-                * traits.clear_be_mult(tip[2], h_tree, summer.is_main[i], arena.segs[i].drive);
+                * traits.clear_be_mult(
+                    tip[2],
+                    h_tree,
+                    summer.is_main[i],
+                    summer.stem(i, &arena.segs[i]),
+                    arena.segs[i].drive,
+                );
             let l_cap = traits.shoot_max_m * arena.segs[i].extension(traits, mc) * g_tip;
             if p_tip <= c_be_tip - summer.shared_renewal[i] || l_cap < mc.min_flush_m {
                 arena.segs[i].flags &= !FLAG_TERMINAL_ALIVE;
