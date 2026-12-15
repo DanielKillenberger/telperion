@@ -4711,7 +4711,7 @@ Surface root exposure along the lateral outside the collar (0 buried past collar
 
 ### `/traits/roots/reach`
 
-Nominal lateral length from the collar in collar radii. Each root enters the soil before its tip.
+Nominal lateral length from the collar in radii of the collar's structural wood, which is the whole collar where it holds no storage parenchyma. Each root enters the soil before its tip.
 
 - real, collar radii, [0, 40], default 7
 - read by grow; removed growth path: as the direct build
