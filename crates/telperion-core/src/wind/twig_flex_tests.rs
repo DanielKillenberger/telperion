@@ -141,23 +141,27 @@ fn brushing_a_twig_tip_turns_the_twig_from_its_foot_and_it_springs_back_to_rest(
         "the far side is untouched"
     );
 
-    // Every touched point keeps its distance from its foot on the limb and
-    // from the middle of its own lever: a twig turns, it does not stretch.
+    // Every touched point's lever bends as a cantilever: drawn in sixteen
+    // pieces from its foot it is as long as it rests, and it leaves the
+    // limb as it rests on it, turning a little there and the most at its end.
     let touched: Vec<&Point> = all.iter().filter(|p| moved(&s, p).len() > 0.01).collect();
     assert!(touched.len() > 4, "the brush touches a spray of twigs");
     for p in &touched {
         let pose = &s.poses()[p.limb as usize];
         let (out, far) = twig::lever(pose, p.rest);
-        for share in [1.0, 0.5] {
-            let step = out.scale(share * p.lever / far);
-            let inner = v(p.rest).sub(step);
-            let inner = v(s.deform(p.limb, [inner.0, inner.1, inner.2]).unwrap().0);
-            let kept = drawn(&s, p).sub(inner).len() / step.len();
-            assert!((kept - 1.0).abs() < 0.005, "lever kept to {kept}");
-        }
+        let piece = out.scale(p.lever / far / 16.0);
+        let foot = v(p.rest).sub(piece.scale(16.0));
+        let on = |k: usize| foot.add(piece.scale(k as f32));
+        let flexed = |q: V3| v(s.deform(p.limb, [q.0, q.1, q.2]).unwrap().0);
+        let posed = |q: V3| v(pose.deform([q.0, q.1, q.2]).0);
+        let span = |k: usize, at: &dyn Fn(V3) -> V3| at(on(k + 1)).sub(at(on(k)));
+        let long: f32 = (0..16).map(|k| span(k, &flexed).len()).sum();
+        assert!((long / p.lever - 1.0).abs() < 0.005, "lever kept to {long}");
+        let turned = |k: usize| span(k, &flexed).cross(span(k, &posed)).len() / piece.len_sq();
+        assert!(turned(0) < 0.2 * turned(15) + 1e-3, "a kink at the foot");
     }
     // A sub-twig standing across its line is carried by neighbouring lines
-    // and does stretch: 3.0 % of its length on average here (RESULT.md).
+    // and does stretch: 1.7 % of its length on average here (RESULT.md).
     let (mut rest_len, mut drawn_gap) = (0.0, 0.0);
     for pair in all.windows(2).filter(|w| w[0].run == w[1].run) {
         if touched.iter().any(|p| p.run == pair[0].run) {

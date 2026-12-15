@@ -11,9 +11,10 @@
 //! A twig is known to a shader only as a point its limb poses, so its foot
 //! is the nearest point of the limb's chord, moved out to the limb's own
 //! wood (`TwigPose::core`), and the twig is the straight lever from there.
-//! Everything on one such line turns as one: a contact weighs on the whole
-//! line out to the limb's `reach`, so a twig brushed at its tip turns from
-//! its foot and keeps its length.
+//! Everything on one such line bends as one cantilever: a contact weighs on
+//! the whole line out to the limb's `reach`, and the line turns evenly over
+//! the inner `BEND` of that reach, an arc that leaves the limb as it rests
+//! on it, and runs straight beyond, so no length of it changes.
 //!
 //! The shaders draw both in `eval_limb` (`wind.wgsl`); `flex` is that
 //! arithmetic on the CPU. All of it is exactly zero on a tree nothing moves.
@@ -45,6 +46,8 @@ const MAX_PRESS: f64 = 0.45;
 const MAX_WHIP: f32 = 0.35;
 /// The most a twig turns from everything on it, in radians (`wind.wgsl`).
 const MAX_FLEX: f32 = 0.6;
+/// The share of a limb's reach its twigs bend over (`wind.wgsl`).
+const BEND: f32 = 0.5;
 
 /// One limb's twigs as a shader reads them beside its `LimbPose` (32 bytes).
 #[repr(C)]
@@ -288,10 +291,10 @@ impl TwigContactRing {
     }
 }
 
-/// The distance between the segment from `p` along `u` and the one from `q`
-/// along `v`, where `inverse` is one over `v`'s squared length, or zero for
-/// a `v` of no length.
-fn apart(p: V3, u: V3, q: V3, v: V3, inverse: f32) -> f32 {
+/// The squared distance between the segment from `p` along `u` and the one
+/// from `q` along `v`, where `inverse` is one over `v`'s squared length, or
+/// zero for a `v` of no length.
+fn apart_sq(p: V3, u: V3, q: V3, v: V3, inverse: f32) -> f32 {
     let r = p.sub(q);
     let a = u.len_sq();
     let inv_a = if a > 0.0 { 1.0 / a } else { 0.0 };
@@ -310,13 +313,14 @@ fn apart(p: V3, u: V3, q: V3, v: V3, inverse: f32) -> f32 {
         t = 1.0;
         s = ((b - c) * inv_a).clamp(0.0, 1.0);
     }
-    r.add(u.scale(s)).sub(v.scale(t)).len()
+    r.add(u.scale(s)).sub(v.scale(t)).len_sq()
 }
 
 /// The rotation the impulses in `slots` turn a twig by: `foot` is where its
 /// lever starts, `along` its unit direction and `reach` its length. A slot
-/// weighs `(1 - d/r)^2` at distance `d` between its axis and that line, as
-/// a contact weighs on a limb, and turns the lever toward its deflection.
+/// weighs `(1 - d²/r²)²` at distance `d` between its axis and that line,
+/// level under the brush's middle so a spray of twigs there turns together,
+/// and turns the lever toward its deflection.
 fn pressed_turn(slots: &[TwigImpulseSlot], foot: V3, along: V3, reach: f32) -> V3 {
     let mut turn = V3::ZERO;
     for slot in slots {
@@ -324,14 +328,14 @@ fn pressed_turn(slots: &[TwigImpulseSlot], foot: V3, along: V3, reach: f32) -> V
         if radius <= 0.0 {
             continue;
         }
-        let gap = apart(
+        let gap = apart_sq(
             foot,
             along.scale(reach),
             xyz(slot.start),
             xyz(slot.span),
             slot.span[3],
         );
-        let weight = 1.0 - gap / radius;
+        let weight = 1.0 - gap / (radius * radius);
         if weight > 0.0 {
             turn = turn.add(along.cross(xyz(slot.flex)).scale(weight * weight));
         }
@@ -350,12 +354,25 @@ pub(super) fn lever(pose: &LimbPose, point: [f32; 3]) -> (V3, f32) {
     (out, out.len())
 }
 
+/// Where a lever of `length` along `along` ends once `turn` bends it, and
+/// the turn it has made there: a circular arc over its first `bend` metres,
+/// turning evenly up to `turn`, and straight on from there.
+fn bent(along: V3, length: f32, bend: f32, turn: V3) -> (V3, V3) {
+    let arc = length.min(bend);
+    let here = turn.scale(arc / bend);
+    let half = 0.5 * here.len();
+    let chord = if half > 1e-3 { half.sin() / half } else { 1.0 };
+    let elbow = Quat::from_rotvec(here.scale(0.5)).rotate(along);
+    let beyond = Quat::from_rotvec(here).rotate(along);
+    let end = elbow.scale(arc * chord).add(beyond.scale(length - arc));
+    (end, here)
+}
+
 /// Where a limb's `pose`, its twigs' lag and the contact impulses in `slots`
 /// carry the rest point `point`, and the rotation they turn it by: what
 /// `eval_limb` draws. Wood within the limb's `core` takes the pose alone;
-/// past it a point turns about its foot on the core as a rigid lever, so
-/// its distance from that foot never changes, and neither does its distance
-/// from anything else on its line.
+/// past it a point rides its lever, which bends from its foot on the core
+/// as a cantilever and keeps its length.
 pub fn flex(
     pose: &LimbPose,
     twig: &TwigPose,
@@ -371,20 +388,23 @@ pub fn flex(
         return (at, rot);
     }
     let frame = Quat(rot[0], rot[1], rot[2], rot[3]);
-    let at = V3(at[0], at[1], at[2]);
+    let foot = V3(at[0], at[1], at[2]);
     let along = frame.rotate(out.scale(1.0 / far));
     let lever = along.scale(lever_len);
-    let turn = frame.rotate(whip).add(pressed_turn(
-        slots,
-        at.sub(lever),
-        along,
-        twig.reach.max(lever_len),
-    ));
-    let turn = Quat::from_rotvec(clamp_vec(turn, MAX_FLEX));
-    let moved = at.add(turn.rotate(lever).sub(lever));
+    let reach = twig.reach.max(lever_len);
+    let turn = frame
+        .rotate(whip)
+        .add(pressed_turn(slots, foot.sub(lever), along, reach));
+    // A twig's twist about its own line moves nothing on it.
+    let turn = clamp_vec(turn.sub(along.scale(turn.dot(along))), MAX_FLEX);
+    if turn.len_sq() == 0.0 {
+        return (at, rot);
+    }
+    let (end, here) = bent(along, lever_len, BEND * reach, turn);
+    let moved = foot.add(end.sub(lever));
     (
         [moved.0, moved.1, moved.2],
-        turn.mul(frame).normalize().arr(),
+        Quat::from_rotvec(here).mul(frame).normalize().arr(),
     )
 }
 

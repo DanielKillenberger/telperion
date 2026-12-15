@@ -14,6 +14,8 @@ struct LimbPose {
 
 // The most a twig turns from everything on it, in radians (`twig.rs`).
 const TWIG_MAX_FLEX: f32 = 0.6;
+// The share of a limb's reach its twigs bend over (`twig.rs`).
+const TWIG_BEND: f32 = 0.5;
 
 struct LimbTransform {
     pos: vec3<f32>,
@@ -44,10 +46,10 @@ fn quat_from_rotvec(r: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(r * (sin(half) / angle), cos(half));
 }
 
-// The distance between the segment from `p` along `u` and the one from `q`
-// along `v`, where `inverse` is one over `v`'s squared length, or zero for a
-// `v` of no length (`apart` in `twig.rs`).
-fn twig_apart(p: vec3<f32>, u: vec3<f32>, q: vec3<f32>, v: vec3<f32>, inverse: f32) -> f32 {
+// The squared distance between the segment from `p` along `u` and the one
+// from `q` along `v`, where `inverse` is one over `v`'s squared length, or
+// zero for a `v` of no length (`apart_sq` in `twig.rs`).
+fn twig_apart_sq(p: vec3<f32>, u: vec3<f32>, q: vec3<f32>, v: vec3<f32>, inverse: f32) -> f32 {
     let r = p - q;
     let a = dot(u, u);
     let inv_a = select(0.0, 1.0 / a, a > 0.0);
@@ -64,14 +66,16 @@ fn twig_apart(p: vec3<f32>, u: vec3<f32>, q: vec3<f32>, v: vec3<f32>, inverse: f
         t = 1.0;
         s = clamp((b - c) * inv_a, 0.0, 1.0);
     }
-    return length(r + u * s - v * t);
+    let gap = r + u * s - v * t;
+    return dot(gap, gap);
 }
 
 // What the wood too fine to be a limb does on top of its limb's pose
-// (`flex` in `twig.rs`): past the limb's core a point turns about its foot
-// on the core as a rigid lever, by the twigs' lag behind the limb and by
-// every contact impulse that reaches its line. Nothing is added to a tree
-// no wind or contact has moved.
+// (`flex` in `twig.rs`): past the limb's core a point rides its lever, which
+// bends from its foot on the core as a cantilever, an arc over the inner
+// `TWIG_BEND` of the limb's reach and straight beyond, by the twigs' lag
+// behind the limb and by every contact impulse that reaches its line.
+// Nothing is added to a tree no wind or contact has moved.
 fn flex_twig(rel: vec3<f32>, limb: LimbPose, posed: LimbTransform) -> LimbTransform {
     let len = 1.0 / max(limb.base_rest.w, 1e-6);
     let lever_rest = rel - limb.dir.xyz * clamp(dot(rel, limb.dir.xyz), 0.0, len);
@@ -84,27 +88,38 @@ fn flex_twig(rel: vec3<f32>, limb: LimbPose, posed: LimbTransform) -> LimbTransf
     let along = qrot(posed.rot, lever_rest / far);
     let lever = along * lever_len;
     let foot = posed.pos - lever;
-    let reach = along * max(limb.twig_reach.x, lever_len);
+    let reach = max(limb.twig_reach.x, lever_len);
     var turn = qrot(posed.rot, limb.twig.xyz);
     for (var k = 0u; k < slots; k++) {
         let slot = twig_slot(k);
         if (slot[0].w <= 0.0) {
             continue;
         }
-        let gap = twig_apart(foot, reach, slot[0].xyz, slot[1].xyz, slot[1].w);
-        let weight = 1.0 - gap / slot[0].w;
+        let gap = twig_apart_sq(foot, along * reach, slot[0].xyz, slot[1].xyz, slot[1].w);
+        let weight = 1.0 - gap / (slot[0].w * slot[0].w);
         if (weight > 0.0) {
             turn += cross(along, slot[2].xyz) * (weight * weight);
         }
     }
+    // A twig's twist about its own line moves nothing on it.
+    turn -= along * dot(turn, along);
     let angle = length(turn);
+    if (angle == 0.0) {
+        return posed;
+    }
     if (angle > TWIG_MAX_FLEX) {
         turn *= TWIG_MAX_FLEX / angle;
     }
-    let q = quat_from_rotvec(turn);
+    let bend = TWIG_BEND * reach;
+    let arc = min(lever_len, bend);
+    let here = turn * (arc / bend);
+    let half = 0.5 * length(here);
+    let chord = select(1.0, sin(half) / max(half, 1e-3), half > 1e-3);
+    let end = qrot(quat_from_rotvec(0.5 * here), along) * (arc * chord)
+        + qrot(quat_from_rotvec(here), along) * (lever_len - arc);
     var out = posed;
-    out.pos = posed.pos + (qrot(q, lever) - lever);
-    out.rot = normalize(qmul(q, posed.rot));
+    out.pos = posed.pos + (end - lever);
+    out.rot = normalize(qmul(quat_from_rotvec(here), posed.rot));
     return out;
 }
 

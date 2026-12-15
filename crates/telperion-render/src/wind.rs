@@ -12,6 +12,10 @@ use crate::{
 };
 
 #[cfg(test)]
+mod cost;
+#[cfg(test)]
+mod frames;
+#[cfg(test)]
 mod tests;
 
 /// One limb as `wind.wgsl` reads it: its pose, then its twigs (112 bytes).

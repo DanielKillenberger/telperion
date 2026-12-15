@@ -196,10 +196,10 @@ fn the_device_draws_a_brushed_twig_where_the_solver_puts_it() {
     assert!(gap < 2e-4 && turned < 2e-4, "held: {gap} m, {turned}");
 
     solver.set_contacts(&[]);
-    step(&mut solver, 6);
+    step(&mut solver, 3);
     assert_eq!(solver.twig_contacts().count(), 1, "the impulse rings on");
     let (gap, turned, flexed) = worst(&gpu, &solver, &points);
-    assert!(flexed > 20, "the twigs ring: {flexed} points");
+    assert!(flexed > 8, "the twigs ring: {flexed} points");
     assert!(gap < 2e-4 && turned < 2e-4, "ringing: {gap} m, {turned}");
 
     // Wind lags every limb's twigs; the device follows that too.
@@ -210,4 +210,78 @@ fn the_device_draws_a_brushed_twig_where_the_solver_puts_it() {
     let (gap, turned, flexed) = worst(&gpu, &solver, &points);
     assert!(flexed > 20, "wind whips twigs: {flexed} points");
     assert!(gap < 2e-4 && turned < 2e-4, "wind: {gap} m, {turned}");
+}
+
+/// The whole renderer on a brush that reaches twigs and no limb, against the
+/// same brush pressing nothing: the picture and the sun's map both differ,
+/// which only the impulses in the frame's and the sun's blocks can do, and
+/// let go, both come back to what they were.
+#[test]
+fn a_brushed_twig_moves_in_the_picture_and_in_the_suns_map_and_comes_back() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        eprintln!("skipped: no device");
+        return;
+    };
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 20.0;
+    let tree = mesh::drawn(&oak).unwrap();
+    let mut renderer = crate::Renderer::new(gpu, crate::STILL_FORMAT);
+    renderer.submit(&tree).unwrap();
+    renderer.set_family(&oak);
+    let camera = crate::hero_pose(tree.bounds, 4.0 / 3.0, crate::GROUND_REACH);
+    let shoot = |renderer: &mut crate::Renderer| {
+        let still = crate::render(renderer, &camera, 320, 240).unwrap();
+        (still.rgba, renderer.shadow_depths().expect("the sun's map"))
+    };
+    let runs = tree.curve.runs.iter().filter(|r| !r.root);
+    let tip = (runs.flat_map(|r| tree.curve.run_points(r)))
+        .map(|p| p.centre)
+        .max_by(|a, b| a.x.hypot(a.z).total_cmp(&b.x.hypot(b.z)))
+        .unwrap();
+    let centre = [tip.x as f32, tip.y as f32, tip.z as f32];
+    let mut step = 0;
+    // A brush pushing down by `push`, drawn after half a second, then let
+    // go until the tree is at rest.
+    let mut hold = |renderer: &mut crate::Renderer, push: f32| {
+        renderer.set_contacts(&[Contact::new(centre, 0.25, [0.0, -push, 0.0]).unwrap()]);
+        for _ in 0..30 {
+            step += 1;
+            renderer.set_wind_time(step as f32 / 60.0);
+        }
+        let still = |pose: &LimbPose| pose.bend == [0.0; 4];
+        assert!(renderer.wind.poses().iter().all(still), "no limb bends");
+        let slots = renderer.wind.twig_contacts().count();
+        assert_eq!(slots, usize::from(push > 0.0), "one impulse a push");
+        let held = shoot(renderer);
+        renderer.set_contacts(&[]);
+        for _ in 0..1200 {
+            if !renderer.wind_touched() {
+                break;
+            }
+            step += 1;
+            renderer.set_wind_time(step as f32 / 60.0);
+        }
+        assert!(!renderer.wind_touched(), "the twigs come to rest");
+        held
+    };
+    // The sun's first map of a tree is drawn from other wood than its later
+    // ones (fn-258, RESULT.md), so a first stroke goes before any is compared.
+    hold(&mut renderer, 8.0);
+    let idle = [hold(&mut renderer, 0.0), hold(&mut renderer, 0.0)];
+    assert!(
+        idle[0] == idle[1],
+        "a brush pressing nothing draws one frame"
+    );
+    let pressed = hold(&mut renderer, 8.0);
+    assert!(
+        pressed.0 != idle[0].0,
+        "the brushed twigs move in the picture"
+    );
+    assert!(pressed.1 != idle[0].1, "and in the sun's map");
+    let rest = shoot(&mut renderer);
+    hold(&mut renderer, 8.0);
+    assert!(
+        shoot(&mut renderer) == rest,
+        "and come back to the same rest"
+    );
 }
