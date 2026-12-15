@@ -507,27 +507,36 @@ fn fork_chance(b: &Bearing, sh: &Shoot, ds: f64, sf: f64) -> f64 {
 /// whose heading is `d`, across the shoot. Under kept needles it leaves
 /// level, to the side `keyed`. Where the leaves fall each year it leaves
 /// from the node's own leaf: round the shoot by the phyllotaxis, to
-/// alternate sides as the spray is flat.
+/// alternate sides as the spray is flat. Between the two it stands
+/// round the shoot between them, by the shorter way.
 fn fork_way(b: &Bearing, sh: &Shoot, st: usize, d: V3, keyed: f64) -> V3 {
     let side_ax = unit_or(cross(d, [0.0, 0.0, 1.0]), any_perp(d));
     let up_ax = unit_or(cross(side_ax, d), any_perp(d));
     let phi = sh.motion.phi0 + (st as f64) * b.traits.phyllotaxis_rad;
     let alt = if (st & 1) == 0 { 1.0 } else { -1.0 };
     let flat = sh.motion.planarity;
-    let leaf = unit_or(
-        add(
-            scale(side_ax, phi.cos_fixed() * (1.0 - flat) + alt * flat),
-            scale(up_ax, phi.sin_fixed() * (1.0 - flat)),
-        ),
-        side_ax,
+    let (across, up) = (
+        phi.cos_fixed() * (1.0 - flat) + alt * flat,
+        phi.sin_fixed() * (1.0 - flat),
     );
-    unit_or(
-        add(
-            scale(side_ax, keyed * (1.0 - b.leafy)),
-            scale(leaf, b.leafy),
-        ),
-        side_ax,
-    )
+    fork_side((side_ax, up_ax, d), (across, up), keyed, b.leafy)
+}
+
+/// The side a fork leaves on round a shoot heading `d`, in its frame of
+/// `side_ax` and `up_ax`: the keyed side at no `leafy`, the leaf's own
+/// place (`across` and `up` in that frame) at all of it, and between
+/// the two turned round the shoot by the shorter way. A leaf opposite
+/// the keyed side is reached always the same way round, so no degree of
+/// `leafy` is a step.
+pub(super) fn fork_side(
+    (side_ax, up_ax, d): (V3, V3, V3),
+    (across, up): (f64, f64),
+    keyed: f64,
+    leafy: f64,
+) -> V3 {
+    let leaf = unit_or(add(scale(side_ax, across), scale(up_ax, up)), side_ax);
+    let round = (keyed * up + 0.0).atan2_fixed(keyed * across);
+    unit_or(rodrigues(leaf, d, (1.0 - leafy) * round), side_ax)
 }
 
 /// Lay `sh` into `chain`: its base, its collar where it comes out of

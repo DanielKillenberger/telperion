@@ -514,6 +514,50 @@ mod tests {
         }
     }
 
+    /// A joint never turns past its cap, whatever its node asks, and
+    /// turns as asked while that is small.
+    #[test]
+    fn a_joint_turns_no_more_than_its_cap() {
+        let from = [1.0, 0.0, 0.0];
+        for k in 1..=180 {
+            let asked = f64::from(k).to_radians();
+            let to = [asked.cos(), 0.0, asked.sin()];
+            let got = turn(from, ease_node(from, to));
+            assert!(got < NODE_TURN && got <= asked + 1e-12, "{k} deg: {got}");
+        }
+        let small = 0.02_f64;
+        let got = turn(from, ease_node(from, [small.cos(), small.sin(), 0.0]));
+        assert!((got - small).abs() < 1e-4);
+    }
+
+    /// Laid as the grower lays it, each joint eased to its cap and then
+    /// levelled off, a falling shoot at any internode turns no more at a
+    /// joint than the cap or the wood's rate over the internode, and ends
+    /// no internode under the clearance (review round 4, S7).
+    #[test]
+    fn a_falling_shoot_laid_joint_by_joint_neither_folds_nor_sinks() {
+        for ds in [0.045, 0.09, 0.17, 0.4] {
+            let (mut p, mut d) = ([0.0, 0.0, 3.0], unit_or([1.0, 0.0, -0.2], [1.0, 0.0, 0.0]));
+            let mut lowest = f64::INFINITY;
+            for k in 0..200 {
+                let swing = 0.9 * f64::from(k);
+                let want = unit_or([swing.cos(), swing.sin(), -3.0], d);
+                let next = level_off(p, d, ease_node(d, want), ds);
+                assert!(
+                    turn(d, next) <= NODE_TURN.max(TURN_RATE * ds) + 1e-9,
+                    "an internode of {ds} m turns {:.1} deg at {:.3} m up",
+                    turn(d, next).to_degrees(),
+                    p[2]
+                );
+                p = add(p, scale(next, ds));
+                d = next;
+                assert!(p[2] >= CLEARANCE - 1e-9, "{ds} m: ends at {:.4} m", p[2]);
+                lowest = lowest.min(p[2]);
+            }
+            assert!(lowest < CLEARANCE + 0.03, "{ds} m: stays {lowest:.3} m up");
+        }
+    }
+
     /// The slope allowed opens to plumb as the dormant height is reached:
     /// no step in a shoot's heading where the rule wakes.
     #[test]

@@ -269,6 +269,9 @@ struct FormStats {
     /// The median diameter of a shoot off a limb a `WINDOW` from its
     /// collar, over the thinnest twig wood's.
     base_over_thinnest: f64,
+    /// The median twig node's diameter and the thinnest's, in millimetres,
+    /// over every shoot of every order.
+    node_mm: [f64; 2],
 }
 
 const WINDOW: f64 = 0.06;
@@ -280,6 +283,7 @@ fn measure_form(tree: &Tree) -> FormStats {
         (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     let mut lens: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
     let (mut spurs, mut bases, mut thinnest) = (0usize, Vec::new(), f64::INFINITY);
+    let mut nodes = Vec::new();
     for shoot in &shoots {
         let pts = &shoot.pts;
         let edges: Vec<(f64, Vec3)> = pts
@@ -305,6 +309,7 @@ fn measure_form(tree: &Tree) -> FormStats {
         }
         slender.push(len / d_base);
         thinnest = shoot.radii.iter().fold(thinnest, |t, &r| t.min(2.0 * r));
+        nodes.extend(shoot.radii.iter().skip(1).map(|r| 2000.0 * r));
         if shoot.order == 1 {
             bases.push(d_base);
         }
@@ -340,9 +345,16 @@ fn measure_form(tree: &Tree) -> FormStats {
             s += 0.02;
         }
     }
-    for v in [&mut runs, &mut turns, &mut slender, &mut tips, &mut bases]
-        .into_iter()
-        .chain(lens.iter_mut())
+    for v in [
+        &mut runs,
+        &mut turns,
+        &mut slender,
+        &mut tips,
+        &mut bases,
+        &mut nodes,
+    ]
+    .into_iter()
+    .chain(lens.iter_mut())
     {
         v.sort_by(f64::total_cmp);
     }
@@ -367,6 +379,7 @@ fn measure_form(tree: &Tree) -> FormStats {
         spur_share: spurs as f64 / shoots.len().max(1) as f64,
         order_len_cm: [q(&lens[0], 0.5), q(&lens[1], 0.5), q(&lens[2], 0.5)],
         base_over_thinnest: q(&bases, 0.5) / thinnest,
+        node_mm: [q(&nodes, 0.5), 1000.0 * thinnest],
     }
 }
 
@@ -482,6 +495,15 @@ fn organic_twig_curvature_and_smoothness_across_species() {
                 form.base_over_thinnest >= 2.0,
                 "{preset:?}: a shoot's base is {:.2} of the thinnest twig",
                 form.base_over_thinnest
+            );
+            // And no order of it is hairline: over every shoot, fork and
+            // spur, half the nodes are 1.9 mm or more across and none is
+            // under 1.25 mm (measured: 2.1 to 3.5 mm, and 1.4 to 2.7).
+            assert!(
+                form.node_mm[0] >= 1.9 && form.node_mm[1] >= 1.25,
+                "{preset:?}: the median twig node is {:.2} mm across, the thinnest {:.2}",
+                form.node_mm[0],
+                form.node_mm[1]
             );
         }
         // Stiff leafy wood is no wire. Its shoots turn at every node:
@@ -884,8 +906,10 @@ fn report_six_species_organic_twig_metrics() {
         );
         let form = measure_form(tree);
         eprintln!(
-            "{preset:?} form: base/thinnest {:.2} | straight run cm p50 {:.1} p90 {:.1} max {:.1} | turn per {WINDOW} m deg p10 {:.1} p50 {:.1} p90 {:.1} max {:.1} | L/D p50 {:.0} p90 {:.0} | tip {:.2} mm | orders {:?} median cm {:.0?} | spurs {:.3}",
+            "{preset:?} form: base/thinnest {:.2} | node p50 {:.2} mm thinnest {:.2} mm | straight run cm p50 {:.1} p90 {:.1} max {:.1} | turn per {WINDOW} m deg p10 {:.1} p50 {:.1} p90 {:.1} max {:.1} | L/D p50 {:.0} p90 {:.0} | tip {:.2} mm | orders {:?} median cm {:.0?} | spurs {:.3}",
             form.base_over_thinnest,
+            form.node_mm[0],
+            form.node_mm[1],
             form.straight_run_cm[0],
             form.straight_run_cm[1],
             form.straight_run_cm[2],
