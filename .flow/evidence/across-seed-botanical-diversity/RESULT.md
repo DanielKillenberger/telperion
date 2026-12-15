@@ -12,6 +12,7 @@
 - `Flow-Review: ea3dd3e9a25fa86485b5351a29d5bf88cb9dc38d NEEDS_WORK round=1 by=gpt-6.3-astra family=other lenses=3/3 declined=-`
 - `Flow-Review: 8819ee719e4950acd9845feea733eb0e08261426 NEEDS_WORK round=2 by=gpt-6.3-astra family=other lenses=3/3 declined=-`
 - `Flow-Review: e67ff43b12299c1577d0462471a9f78859b7349b SHIP round=3 by=gpt-6.3-astra family=other lenses=3/3 declined=-`
+- `Flow-Review: 8d8c32297ebad2ea2efb1a9400b42ddbdd6f6670 SHIP round=4 by=gpt-6.3-astra family=other lenses=3/3 declined=-` *(test-only C++ `ffi_smoke.cpp` `whip_bough` leverage selector fix; zero generator/renderer bytes changed after `e67ff43b1`)*
 
 ## BEFORE vs AFTER Quantitative Comparison
 
@@ -37,7 +38,7 @@
 | `japanese-maple` | `0.396` → **`0.353`** | `0.598` → **`0.542`** | `0.338` → **`0.303`** | `0.587` → **`0.537`** | `30.1%` → `26.5%` |
 | `norway-spruce` | `0.512` → **`0.472`** | `0.797` → **`0.782`** | `0.489` → **`0.457`** | `0.797` → **`0.783`** | *(whorls `<25% r0`)* |
 
-*(Note on Birch/Oak/Beech 4-seed Macro-Envelope IoU: on `master`, seed 42 was an extreme `-0.849` `drive` dwarf and seed 7 was a `+0.693` `drive` giant, artificially inflating 4-seed height spread purely from 1D uniform scaling. Once 1D `drive` scaling is replaced by 4 independent polygenic axes, seeds `1, 7, 13, 42` no longer sort monotonically by `drive`—e.g. birch seed 42 becomes the tallest at `20.13m` instead of the shortest—so pixel/architectural diversity increases organically without caricaturing heights, while Maple and Spruce drop substantially on both exact and Macro-Envelope IoU and Beech drops on exact Whole/Bare IoU.)*
+*(Qualification note — R7 Macro-Envelope IoU sub-clause / Round 4 nit S9: 4-seed Macro-Envelope IoU dropped on `japanese-maple` `0.598 -> 0.542` and `norway-spruce` `0.797 -> 0.782` and exact Whole/Bare IoU also dropped on `european-beech` `0.339 -> 0.315`, `japanese-maple` `0.396 -> 0.353`, and `norway-spruce` `0.512 -> 0.472`, whereas 4-seed Macro-Envelope IoU rose on `oregon-white-oak` `0.515 -> 0.544`, `european-beech` `0.594 -> 0.616`, and `silver-birch` `0.603 -> 0.653`. On `master`, seed 42 was an extreme `-0.849` `drive` dwarf and seed 7 was a `+0.693` `drive` giant, artificially lowering 4-seed envelope IoU purely via 1D uniform scaling; once 4 independent polygenic axes decouple seed 42 from 1D scaling, birch seed 42 becomes the tallest specimen at `20.13m` instead of the shortest. Recorded openly as a partial R7 sub-criterion for independent Astra 6.3 Visual QA and owner judgment.)*
 
 ### 3. Age-80 Oregon White Oak Calibration Check (Seeds `1, 7, 13, 42`)
 
@@ -72,6 +73,7 @@ All 10 BEFORE-vs-AFTER stacked comparison strips (`whole` and `bare`, seeds `1, 
 - `RAYON_NUM_THREADS=4 cargo test --profile ci -p telperion-render --lib compile_size`: **2 passed, 0 failed**
 - `RAYON_NUM_THREADS=4 cargo test --profile ci -p telperion-core --no-default-features --lib`: **182 passed, 0 failed**
 - `RAYON_NUM_THREADS=4 cargo test --profile ci -p telperion-ffi -p telperion-tune`: **34 passed, 0 failed**
+- `telperion-ffi` C++17 smoke harness (`crates/telperion-ffi/tests/ffi_smoke.cpp`, `8d8c32297`): **7/7 assertions PASSED** (`impact_whip=10.00 vs ctrl=4.41 deg`, `downward_whip=-0.214 m`, rebound `6.18 deg`)
 - `npm run build && node scripts/artifact-budgets.mjs`: PASS (`dist/telperion.wasm` `1,187,815 B` / `1,338,000 B` ceiling; `"Built the Wasm; the family metadata was current."`)
 - `npm test` (Vitest): **54/54 files, 557/557 tests passed** (including 12/12 native/Wasm parity)
 - `npm run typecheck`: PASS (`tsc --noEmit`, 0 errors)
