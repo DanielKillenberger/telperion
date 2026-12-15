@@ -109,6 +109,9 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     if (form.apicalRelaxHeightM === undefined) form.apicalRelaxHeightM = 0;
     if (form.sympodialOrderDecay === undefined) form.sympodialOrderDecay = 0;
     if (form.crownClearStrength === undefined) form.crownClearStrength = 0;
+    if (canopy.leafletFanSpread === undefined) canopy.leafletFanSpread = 0;
+    if (canopy.leafletFanArc === undefined) canopy.leafletFanArc = 180;
+    if (canopy.leafletTaper === undefined) canopy.leafletTaper = 0;
     if (light.lustre === undefined) light.lustre = 0;
     if (light.throat === undefined) light.throat = 0;
     if (element.scaleAppress === undefined) element.scaleAppress = 0;

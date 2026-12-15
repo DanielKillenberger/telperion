@@ -1,0 +1,26 @@
+{
+ "canopy": {
+  "leafletCount": 7,
+  "rachisLength": 0.16,
+  "leafletFanSpread": 1.0,
+  "leafletFanArc": 270.0,
+  "leafletTaper": 0.4,
+  "leafletPitch": 55.0,
+  "terminalLeaflet": 1.0,
+  "size": 1.0
+ },
+ "element": {
+  "length": 0.2,
+  "width": 0.078,
+  "connectorLength": 0.03,
+  "widestAt": 0.7,
+  "baseFullness": 2.2,
+  "tipSharpness": 1.0,
+  "serrationDepth": 0.1,
+  "serrationCount": 34,
+  "axialSegments": 10,
+  "cup": 0.15,
+  "curl": -0.12
+ },
+ "age": 45.0
+}

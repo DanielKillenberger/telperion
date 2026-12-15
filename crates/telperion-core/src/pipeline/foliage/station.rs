@@ -315,15 +315,16 @@ pub(super) fn axis(point: Vec3, radial: Vec3, tangent: Vec3, p: CanopyParams) ->
     }
 }
 
+/// The matrix of the leaf at `point` along `axis`, its face turned toward
+/// the first of `toward` and failing that the next (`leaflet::leaf_frame`).
 pub(super) fn matrix(
     point: Vec3,
     axis: Vec3,
-    tangent: Vec3,
-    normal: Vec3,
+    toward: [Vec3; 3],
     p: CanopyParams,
     rng: &mut Rng,
 ) -> Result<[f32; 16]> {
-    let ([side, axis, face], scale) = super::leaflet::drawn(axis, tangent, normal, &p, rng);
+    let ([side, axis, face], scale) = super::leaflet::drawn(axis, toward, &p, rng);
     let matrix = [
         side.x * scale,
         side.y * scale,

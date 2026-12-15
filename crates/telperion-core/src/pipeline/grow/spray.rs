@@ -5,10 +5,12 @@
 //! one instance per composite shootlet. Zero species branches.
 
 use super::rng::{key_mix, unit_f64};
-use super::spray_lod::{build_conifer_levels, ShootNeedle};
+use super::spray_lod::{build_conifer_levels, ShootNeedle, FAR};
 use super::traits::Traits;
 use crate::math::{Transcendental, Vec3};
-use crate::pipeline::foliage::{Element, Level};
+use crate::memory::reserve;
+use crate::pipeline::foliage::{AnatomyGeometry, Element, Level};
+use crate::Result;
 
 /// The optical area one composite twiglet or shootlet groups, in square metres
 /// at a scale of one (75 cm²). A grouping scale for the spray builder and the
@@ -105,6 +107,14 @@ pub(super) fn append_transformed_aniso(
 pub(super) fn shootlet_spacing(traits: &Traits) -> f64 {
     use super::twig_steer::{seat_share, shortest_internode};
     (traits.twig_reach_m * 0.25).min(shortest_internode(traits) * seat_share(traits))
+}
+
+/// An empty store with room for `n`, or the machine's refusal by name: a
+/// spray is its leaf many times over, and a compound leaf is large.
+pub(super) fn room<T>(n: usize) -> Result<Vec<T>> {
+    let mut store = Vec::new();
+    reserve(&mut store, n, "leaf spray")?;
+    Ok(store)
 }
 
 /// Static hierarchical definition of one shootlet segment in the 2D feathery
@@ -457,13 +467,26 @@ fn append_shoot_sheath(
     }
 }
 
+/// A sheath's rings past its first: the rachis's, then a pinna's.
+const SHEATH_STEPS: (usize, usize) = (4, 3);
+
+/// The most one spray's sheaths add, in vertices and in indices: a ring of
+/// four at each step and its first, two triangles a side and two a cap. A
+/// spray of free needles reserves them too, a few hundred words unused.
+pub(super) fn sheaths() -> (usize, usize) {
+    let of = |steps: usize| (4 * (steps + 1), 3 * (8 * steps + 4));
+    let (rachis, pinna) = (of(SHEATH_STEPS.0), of(SHEATH_STEPS.1));
+    let pinnae = fan_defs().len() - 1;
+    (rachis.0 + pinnae * pinna.0, rachis.1 + pinnae * pinna.1)
+}
+
 fn build_conifer_frond(
     base: &Element,
     density: f64,
     spacing: f64,
     scale_appress: f64,
     spray_flatten: f64,
-) -> (Element, f64) {
+) -> Result<(Element, f64)> {
     // `base.levels[0]` is a 1-ring needle (8 tris) for hero/far LOD;
     // `base.levels[1]` keeps both t=0.2 and t=0.8 rings (16 tris) so close-up
     // needles stay parallel-sided 4-sided shafts with blunt tips (never diamond
@@ -500,14 +523,15 @@ fn build_conifer_frond(
     let n_needles = ((100.0 + 44.0 * d_c) * fit).round() as usize;
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
-    let mut positions = Vec::with_capacity(n_base_v * n_needles);
-    let mut indices = Vec::with_capacity(fine_indices.len() * n_needles + base.indices.len());
-    let mut coarse = Vec::with_capacity(coarse_indices.len() * n_needles + base.indices.len());
-    let mut coords = Vec::with_capacity(if has_coords {
-        2 * n_base_v * n_needles
-    } else {
-        0
-    });
+    // Every needle, the mid level's every third again and the far level's
+    // quads, and a scale spray's sheaths: each store at its final size, so
+    // none grows past its reserve.
+    let sheath = sheaths();
+    let drawn = n_base_v * (n_needles + n_needles.div_ceil(3)) + FAR.0 + sheath.0;
+    let mut positions = room(drawn)?;
+    let mut indices = room(fine_indices.len() * n_needles + base.indices.len() + sheath.1)?;
+    let mut coarse = room(coarse_indices.len() * n_needles + base.indices.len() + sheath.1)?;
+    let mut coords = room(if has_coords { 2 * drawn } else { 0 })?;
     let mut mid_needles = Vec::with_capacity(n_needles.div_ceil(3));
     let mut axis_length = 0.0_f64;
     let golden = 2.399963229728653_f64;
@@ -710,9 +734,7 @@ fn build_conifer_frond(
             &mut coords,
             has_coords,
         );
-        // A simplified shaft has no peg triangles. Its base vertex
-        // therefore reaches the shoot axis itself.
-        if i != 0 && base.anatomy.is_some() {
+        if i != 0 && stands_on_peg(base) {
             positions[v_off as usize] = orig;
         }
         let use_coarse = if i == 0 {
@@ -750,7 +772,10 @@ fn build_conifer_frond(
             } else {
                 core_r * 0.65
             };
-            let steps = if is_rachis { 4 } else { 3 };
+            let steps = match is_rachis {
+                true => SHEATH_STEPS.0,
+                false => SHEATH_STEPS.1,
+            };
             append_shoot_sheath(
                 seg,
                 len,
@@ -777,8 +802,8 @@ fn build_conifer_frond(
         &mut positions,
         &mut coords,
         has_coords,
-    );
-    (
+    )?;
+    Ok((
         Element {
             section_roundness: base.section_roundness,
             positions,
@@ -790,12 +815,24 @@ fn build_conifer_frond(
             stalk: 0.0,
         },
         axis_length,
-    )
+    ))
+}
+
+/// Whether a simplified copy's base vertex reaches the shoot axis itself. A
+/// simplified shaft has no peg triangles, so a simple element's does: its
+/// one blade and the peg that blade stood on (`element::connector`'s ten
+/// vertices), nothing more. A compound leaf's leaflets stand on their own
+/// stalks and its rachis, which every level of it draws down to the twig,
+/// and stay there.
+pub(super) fn stands_on_peg(base: &Element) -> bool {
+    let simple = |a: &AnatomyGeometry| base.positions.len() == a.vertices.end + 10;
+    base.anatomy.as_ref().is_some_and(simple)
 }
 
 /// Keep one side of the petiole, including both cap centres, at every
 /// resolution. Give it its own vertices so the other three sides can
-/// collapse together without pulling it off the blade or twig.
+/// collapse together without pulling it off the blade or twig. A level
+/// that still draws the petiole, as a compound leaf's does, keeps its own.
 fn retain_petiole(base: &mut Element) {
     let Some(anatomy) = &base.anatomy else {
         return;
@@ -818,10 +855,13 @@ fn retain_petiole(base: &mut Element) {
         if level.deviation == 0. {
             base.level_indices.extend_from_slice(&base.indices);
         } else {
-            base.level_indices
-                .extend_from_slice(&old[level.indices.start as usize..level.indices.end as usize]);
-            base.level_indices
-                .extend_from_slice(&base.indices[strip.clone()]);
+            let kept = &old[level.indices.start as usize..level.indices.end as usize];
+            base.level_indices.extend_from_slice(kept);
+            let stalked = |v: &u32| (start..start + 10).contains(&(*v as usize));
+            if !kept.iter().any(stalked) {
+                base.level_indices
+                    .extend_from_slice(&base.indices[strip.clone()]);
+            }
         }
         level.indices = first..base.level_indices.len() as u32;
     }
@@ -835,9 +875,9 @@ pub fn build_composite_spray(
     scale_appress: f64,
     spray_flatten: f64,
     grouping_area: Option<f64>,
-) -> (Element, f64) {
+) -> Result<(Element, f64)> {
     if base.positions.is_empty() || traits.cauline_frac <= 0.0 {
-        return (base, 0.);
+        return Ok((base, 0.));
     }
     let base_area = grouping_area.unwrap_or_else(|| element_optical_area(&base));
     let ratio = target_area / base_area;
@@ -856,13 +896,13 @@ pub fn build_composite_spray(
     retain_petiole(&mut base);
     let k = ratio.round().clamp(1.0, 5.0) as usize;
     if k <= 1 {
-        return (base, 0.);
+        return Ok((base, 0.));
     }
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
-    let mut positions = Vec::with_capacity(n_base_v * k);
-    let mut indices = Vec::with_capacity(base.indices.len() * k);
-    let mut coords = Vec::with_capacity(if has_coords { 2 * n_base_v * k } else { 0 });
+    let mut positions = room(n_base_v * k)?;
+    let mut indices = room(base.indices.len() * k)?;
+    let mut coords = room(if has_coords { 2 * n_base_v * k } else { 0 })?;
     let base_planarity = traits
         .lateral_planarity
         .max(traits.twig_plagiotropy)
@@ -921,7 +961,7 @@ pub fn build_composite_spray(
     let mut level_indices = Vec::new();
     let mut levels = Vec::new();
     if !base.levels.is_empty() && !base.level_indices.is_empty() {
-        level_indices.reserve(base.level_indices.len() * k);
+        level_indices = room(base.level_indices.len() * k)?;
         levels.reserve(base.levels.len());
         for lvl in &base.levels {
             let (s, e) = (lvl.indices.start as usize, lvl.indices.end as usize);
@@ -948,7 +988,7 @@ pub fn build_composite_spray(
             deviation: 0.0,
         });
     }
-    (
+    Ok((
         Element {
             section_roundness: base.section_roundness,
             positions,
@@ -960,5 +1000,5 @@ pub fn build_composite_spray(
             stalk: 0.0,
         },
         axis_length,
-    )
+    ))
 }

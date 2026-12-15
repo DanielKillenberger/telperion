@@ -7,7 +7,7 @@ use crate::{
     envelope::Envelope,
     math::Vec3,
     pipeline::{
-        foliage::{canopy, CanopyParams, ElementParams, TwigPlacement},
+        foliage::{canopy, hand, CanopyParams, ElementParams, TwigPlacement},
         grow::{CarriedCrown, SHOOTLET_TARGET_AREA},
         surface::SurfaceParams,
     },
@@ -15,18 +15,34 @@ use crate::{
     Error, Result,
 };
 
-/// Target leaf-plan `(unit_area_m2, spray_reach_m)` matching composite spray geometry.
-fn plan_spray_metrics(element: ElementParams) -> (f64, f64) {
+/// Target leaf-plan `(unit_area_m2, spray_reach_m)` matching composite spray
+/// geometry, a compound leaf's `leaflets` its blade drawn that many times
+/// along `rachis` metres past its petiole (`foliage::compound`); a card
+/// carries no petiole and so no rachis. A spray's copy scales the stalk with
+/// the blade, and the stalk's own area can draw the leaf as the other kind
+/// of spray than its blades alone plan, so a compound leaf's reach holds both.
+fn plan_spray_metrics(element: ElementParams, leaflets: usize, rachis: f64) -> (f64, f64) {
     let target_area = SHOOTLET_TARGET_AREA;
-    let base_est = (element.length * element.width * 0.65).max(1e-5);
+    let base_est = (element.length * element.width * 0.65).max(1e-5) * leaflets as f64;
     let ratio = target_area / base_est;
+    let petiole = match leaflets > 1 && !element.card {
+        true => element.connector_length + rachis,
+        false => 0.,
+    };
+    let (frond, grouped) = (0.22 + element.length, |k: f64| {
+        0.032 * k + element.length * 1.15
+    });
+    let either = |own: f64, other: f64| match petiole > 0. {
+        true => own.max(other) + petiole * 1.15,
+        false => own,
+    };
     if ratio > 7.5 {
-        ((0.10 * target_area).max(0.0007), 0.22 + element.length)
+        ((0.10 * target_area).max(0.0007), either(frond, grouped(5.)))
     } else {
         let k = ratio.round().clamp(1.0, 5.0);
         (
             (k * base_est * 0.75).clamp(0.002, 0.005),
-            0.032 * k + element.length * 1.15,
+            either(grouped(k), frond),
         )
     }
 }
@@ -67,7 +83,11 @@ pub fn plan_carried(
 
     let system = clumping::systems(tree, limb_order.unwrap_or(p.clump_system_order));
     let sc = carried.scale;
-    let (unit_area, spray_reach) = plan_spray_metrics(element);
+    let (unit_area, spray_reach) = plan_spray_metrics(
+        element,
+        hand(&p, carried.traits.rosette_leaf_cap).unwrap_or(1),
+        p.rachis_length,
+    );
     let span_cap: usize = carried.bearers.iter().map(|b| b.spans.len()).sum();
     let mut descriptors = Vec::new();
     descriptors

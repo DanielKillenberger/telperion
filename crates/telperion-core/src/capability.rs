@@ -24,7 +24,8 @@ pub struct Capability {
 /// The vocabulary: what the generator expresses today. The first six names
 /// are the frozen fn-19 protocol's, the ones [`derived`] reads off a value
 /// table; then what the shipped beech and birch require and draw, and last the
-/// pinnate grouping and the frond crown fn-109 gave the canopy, the two
+/// pinnate grouping and the frond crown fn-109 gave the canopy, the fan
+/// palmate-compound-and-fan-fronds gathers that grouping into, the two
 /// trunk organs fn-110 gave it, the dead fronds fn-120 hangs below it, and
 /// the lattice fn-144 packs the retained bases into.
 pub const EXPRESSED: &[Capability] = &[
@@ -71,6 +72,10 @@ pub const EXPRESSED: &[Capability] = &[
     Capability {
         name: "pinnate-frond",
         meaning: "a palm's frond: the same pinnate grouping the ash needs, at a frond's scale",
+    },
+    Capability {
+        name: "palmate-frond",
+        meaning: "leaflets or segments gathered to the end of one petiole and fanned about it: a fan palm's frond, a palmate hand",
     },
     Capability {
         name: "acanthophyll",

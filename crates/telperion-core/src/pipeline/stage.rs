@@ -25,18 +25,29 @@ pub(super) struct Prepared {
 }
 
 /// Build the drawn leaf element for `tree`: composite spray when the tree carries
-/// a closed-loop cauline crown (and no apical rosette), else the single element.
-pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> (Element, f64) {
+/// a closed-loop cauline crown (and no apical rosette), of compound leaves where
+/// the canopy groups leaflets (`foliage::compound`), else the single element.
+pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Result<(Element, f64)> {
     #[cfg(feature = "geometry")]
     if let Some(carried) = tree.carried.as_ref() {
+        use super::grow::{build_composite_spray, SHOOTLET_TARGET_AREA};
+        // The rows on their rails before any is read: a build that asks
+        // for the leaves alone meets them here first.
+        foliage::canopy_rows(input.canopy, None)?;
         // A mixed crown shares one blade with its rosettes. It still
         // needs the petiole at every resolution, but no grouping.
-        let target_area =
-            if input.canopy.rosette_fronds > 0. || carried.traits.rosette_leaf_cap > 0. {
-                0.
-            } else {
-                super::grow::SHOOTLET_TARGET_AREA
-            };
+        let count = foliage::hand(&input.canopy, carried.traits.rosette_leaf_cap);
+        let target_area = if count.is_some() {
+            SHOOTLET_TARGET_AREA
+        } else {
+            0.
+        };
+        // A shoot's own leaf is compound where the canopy groups leaflets:
+        // the blade drawn once a leaflet, by the law a frond's are.
+        let grouped = |leaf: Element, rows: &foliage::ElementParams| match count {
+            Some(count) => foliage::compound(leaf, rows, &input.canopy, count),
+            None => Ok(leaf),
+        };
         // Cards declare `scaleAppress` dormant; keep it zero through composite
         // assembly too. For non-cards with nonzero `scaleAppress`, derive the
         // grouping ratio from the zero-appression element so fixed-seed walks
@@ -47,17 +58,18 @@ pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> (Ele
             input.element.scale_appress
         };
         let grouping_area = if scale_appress > 0.0 {
-            foliage::build_element(foliage::ElementParams {
+            let rows = foliage::ElementParams {
                 scale_appress: 0.0,
                 ..input.element
-            })
-            .ok()
-            .map(|e| super::grow::spray::element_optical_area(&e))
+            };
+            let free = foliage::build_element(rows).ok();
+            let free = free.map(|e| grouped(e, &rows)).transpose()?;
+            free.map(|e| super::grow::spray::element_optical_area(&e))
         } else {
             None
         };
-        return super::grow::build_composite_spray(
-            raw,
+        return build_composite_spray(
+            grouped(raw, &input.element)?,
             target_area,
             &carried.traits,
             scale_appress,
@@ -67,7 +79,7 @@ pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> (Ele
     }
     #[cfg(not(feature = "geometry"))]
     let _ = (tree, input);
-    (raw, 0.)
+    Ok((raw, 0.))
 }
 
 /// The element and the leaf plan, each only where read, and the box where
@@ -135,7 +147,7 @@ pub(super) fn prepare(
     let mut axis_length = 0.;
     if request.leaves {
         if let Some(raw) = element.take() {
-            let (drawn, length) = leaf_element(tree, input, raw);
+            let (drawn, length) = leaf_element(tree, input, raw)?;
             element = Some(drawn);
             axis_length = length;
         }
