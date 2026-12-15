@@ -1466,6 +1466,15 @@ The share of a mature frond's size a crown's first frond is made at while it est
 - dormant: `frondEstablishment` zero
 - blend: linear; dial: `frond_early_share` (the share of a mature frond's size a crown's first frond is made at, and of its stem's girth where first laid), window its bounds (validated bound), steps 0.05 and 0.15
 
+### `/canopy/oppositeLeaves`
+
+Opposite-decussate leaf pairing share along leaf-bearing shoots (0 alternate/spiral, 1 opposite 180-degree pairs rotating 90 degrees at each successive station while conserving modeled optical leaf area); dormant at zero.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Canopy site, rank 16, as invalid input `opposite leaves`
+- blend: linear; dial: `opposite_leaves` (how far leaves pair opposite at each station with a quarter-turn decussate twist between stations; dormant at zero), window its bounds (validated bound), steps 0.15 and 0.3
+
 ### `/canopy/maxInstances`
 
 Hard total budget. Exceeding it returns an error, never partial foliage.
@@ -4580,6 +4589,15 @@ Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zer
 - real, -, [0, 12], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 42, as invalid value `crownClearStrength`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/oppositeBranching`
+
+Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 180-degree laterals with 90-degree decussate twist); dormant at zero.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 43, as invalid value `oppositeBranching`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`
