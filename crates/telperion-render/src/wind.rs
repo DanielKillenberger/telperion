@@ -1,20 +1,78 @@
-//! The wind's limb poses on the device: one storage buffer of `LimbPose` the
-//! wood, foliage and shadow shaders read. The solver that writes the poses is
-//! `telperion_core::wind`, the one every consumer shares; at rest the buffer
-//! holds one 80-byte identity pose.
+//! The wind's limbs on the device: one storage buffer of `Limb` the wood,
+//! foliage and shadow shaders read, each a limb's pose and its twigs. The
+//! solver that writes them is `telperion_core::wind`, the one every consumer
+//! shares; at rest the buffer holds one 112-byte identity limb.
 
-pub use telperion_core::wind::{Contact, LimbPose, WindSolver};
+use telperion_core::wind::TWIG_SLOTS;
+pub use telperion_core::wind::{Contact, LimbPose, TwigImpulseSlot, TwigPose, WindSolver};
 
 use crate::{
     buffer::{self, Held},
     device::Gpu,
 };
 
+#[cfg(test)]
+mod cost;
+#[cfg(test)]
+mod frames;
+#[cfg(test)]
+mod tests;
+
+/// One limb as `wind.wgsl` reads it: its pose, then its twigs (112 bytes).
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+pub(crate) struct Limb {
+    pose: LimbPose,
+    twig: TwigPose,
+}
+
+impl Limb {
+    pub(crate) const IDENTITY: Self = Self {
+        pose: LimbPose::IDENTITY,
+        twig: TwigPose {
+            whip: [0.0; 3],
+            core: 0.0,
+            reach: 0.0,
+            root: 0.0,
+            reserved: [0.0; 2],
+        },
+    };
+
+    /// Each limb's pose beside its twigs, as the buffer holds them.
+    pub(crate) fn pair<'a>(
+        poses: &'a [LimbPose],
+        twigs: &'a [TwigPose],
+    ) -> impl Iterator<Item = Self> + 'a {
+        let twigs = poses.iter().zip(twigs);
+        twigs.map(|(&pose, &twig)| Self { pose, twig })
+    }
+}
+
+/// The contact impulses ringing in a tree's twigs, as its frame's block and
+/// its sun's read them: none on a tree no contact has brushed.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TwigSlots {
+    pub(crate) slots: [TwigImpulseSlot; TWIG_SLOTS],
+    pub(crate) count: u32,
+}
+
+impl TwigSlots {
+    pub(crate) fn of(solver: &WindSolver) -> Self {
+        let ring = solver.twig_contacts();
+        Self {
+            slots: *ring.slots(),
+            count: ring.count() as u32,
+        }
+    }
+}
+
 /// Shared GPU limb pose storage buffer and bind group (`@binding(0)`).
 pub struct WindGpu {
     layout: wgpu::BindGroupLayout,
     limbs: Option<Held>,
     group: wgpu::BindGroup,
+    /// The limbs last written, kept so a frame allocates nothing.
+    staged: Vec<Limb>,
 }
 
 impl WindGpu {
@@ -46,13 +104,14 @@ impl WindGpu {
             &mut limbs,
             "wind limb poses",
             wgpu::BufferUsages::STORAGE,
-            bytemuck::bytes_of(&LimbPose::IDENTITY),
+            bytemuck::bytes_of(&Limb::IDENTITY),
         );
         let group = make_group(gpu, &layout, limbs.as_ref().unwrap().buffer());
         Self {
             layout,
             limbs,
             group,
+            staged: Vec::new(),
         }
     }
 
@@ -68,19 +127,21 @@ impl WindGpu {
         self.limbs.as_ref().map_or(0, |h| h.buffer().size())
     }
 
-    pub fn upload(&mut self, gpu: &Gpu, poses: &[LimbPose]) {
-        let slice = if poses.is_empty() {
-            std::slice::from_ref(&LimbPose::IDENTITY)
-        } else {
-            poses
-        };
+    /// Writes the solver's limbs, each pose beside its twigs.
+    pub fn upload(&mut self, gpu: &Gpu, solver: &WindSolver) {
+        self.staged.clear();
+        self.staged
+            .extend(Limb::pair(solver.poses(), solver.twigs()));
+        if self.staged.is_empty() {
+            self.staged.push(Limb::IDENTITY);
+        }
         let prev_size = self.limbs.as_ref().map(|h| h.buffer().size());
         buffer::write(
             gpu,
             &mut self.limbs,
             "wind limb poses",
             wgpu::BufferUsages::STORAGE,
-            bytemuck::cast_slice(slice),
+            bytemuck::cast_slice(&self.staged),
         );
         if self.limbs.as_ref().map(|h| h.buffer().size()) != prev_size {
             self.group = make_group(gpu, &self.layout, self.limbs.as_ref().unwrap().buffer());

@@ -100,7 +100,7 @@ impl Shadow {
             gpu,
             &wgpu::BufferDescriptor {
                 label: Some("light"),
-                size: size_of::<[f32; 48]>() as u64,
+                size: size_of::<[f32; LIGHT_FLOATS]>() as u64,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             },
@@ -196,6 +196,7 @@ impl Shadow {
         reference: telperion_core::foliage::Reference,
         wind: [[f32; 4]; 4],
         contact_posed: bool,
+        twig_slots: &crate::wind::TwigSlots,
     ) {
         write_light(
             gpu,
@@ -208,6 +209,7 @@ impl Shadow {
             wind,
             1.0,
             contact_posed,
+            twig_slots,
         );
     }
 
@@ -326,7 +328,12 @@ impl Shadow {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod kernel_test;
 
-/// Packs the 192-byte light uniform block read by `shadow.wgsl`.
+/// Floats in the light block: the sun's 48, then how many twig slots can
+/// hold an impulse and the eight slots themselves.
+const LIGHT_FLOATS: usize = 48 + 4 + 96;
+
+/// Packs the 592-byte light uniform block read by `shadow.wgsl`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn light_uniform(
     light: &Light,
     stride: u32,
@@ -336,8 +343,9 @@ pub(crate) fn light_uniform(
     wind: [[f32; 4]; 4],
     wind_blend: f32,
     contact_posed: bool,
-) -> [f32; 48] {
-    let mut uniform = [0.0f32; 48];
+    twig_slots: &crate::wind::TwigSlots,
+) -> [f32; LIGHT_FLOATS] {
+    let mut uniform = [0.0f32; LIGHT_FLOATS];
     uniform[..16].copy_from_slice(&light.view_projection);
     uniform[16] = stride as f32;
     uniform[17] =
@@ -352,10 +360,12 @@ pub(crate) fn light_uniform(
     uniform[36..40].copy_from_slice(&wind[1]);
     uniform[40..44].copy_from_slice(&wind[2]);
     uniform[44..48].copy_from_slice(&wind[3]);
+    uniform[48] = twig_slots.count as f32;
+    uniform[52..].copy_from_slice(bytemuck::cast_slice(&twig_slots.slots));
     uniform
 }
 
-/// Writes the 192-byte light uniform block into `buffer`.
+/// Writes the 592-byte light uniform block into `buffer`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn write_light(
     gpu: &Gpu,
@@ -368,6 +378,7 @@ pub(crate) fn write_light(
     wind: [[f32; 4]; 4],
     wind_blend: f32,
     contact_posed: bool,
+    twig_slots: &crate::wind::TwigSlots,
 ) {
     let uniform = light_uniform(
         light,
@@ -378,6 +389,7 @@ pub(crate) fn write_light(
         wind,
         wind_blend,
         contact_posed,
+        twig_slots,
     );
     gpu.queue
         .write_buffer(buffer, 0, bytemuck::cast_slice(&uniform));

@@ -19,6 +19,7 @@ extern "C" {
 #define TELPERION_ABI_VERSION 1u
 #define TELPERION_LIMB_NONE 0xFFFFFFFFu
 #define TELPERION_CUT_MAX_PLANES 8u
+#define TELPERION_TWIG_SLOTS 8u
 
 /* Organ flags on TelperionFoliageInstance::organ_flag */
 #define TELPERION_ORGAN_LEAF 0u
@@ -295,6 +296,26 @@ typedef struct TelperionLimbPose {
     float bend[4];                 /* Local cantilever bend rotvec in radians (xyz) */
 } TelperionLimbPose;
 
+/*
+ * 32-byte per-limb twig state beside TelperionLimbPose (telperion_core::wind::TwigPose):
+ * the wood too fine to be a limb bends from its foot on the limb's core as a cantilever,
+ * an arc over the inner half of the limb's reach and straight beyond.
+ */
+typedef struct TelperionTwigPose {
+    float whip[3];                 /* Lag rotvec behind the limb in radians, rest-limb space */
+    float core;                    /* Radius of the limb's own wood about its chord (m): no flex within */
+    float reach;                   /* How far past the core the limb's twigs reach (m) */
+    float root;                    /* How far along the chord its root wood stands (m): none of it flexes; 0 without roots */
+    float reserved[2];
+} TelperionTwigPose;
+
+/* 48-byte contact impulse ringing in the twigs (telperion_core::wind::TwigImpulseSlot); a free slot is all zero. */
+typedef struct TelperionTwigImpulseSlot {
+    float start[4];                /* Start of the stroke's axis (xyz, tree-local m) and its radius (w) */
+    float span[4];                 /* Axis from start to end (xyz) and 1 / its squared length (w, 0 for a sphere) */
+    float flex[4];                 /* Deflection the stroke turns a twig's lever by (xyz, radians) */
+} TelperionTwigImpulseSlot;
+
 /* Rigid-body tree motion for tilting, felling, and ground-impact whip (R1). */
 typedef struct TelperionBodyMotion {
     float world_to_local_quat[4];  /* Unit quaternion (x, y, z, w); default [0,0,0,1] */
@@ -534,6 +555,36 @@ TelperionStatus telperion_wind_limb_damage(
 );
 TelperionStatus telperion_wind_deform_point(
     const TelperionLimbPose* pose,
+    const float rest_point[3],
+    float out_pos[3],
+    float out_quat[4]
+);
+/*
+ * Borrowed per-limb twig poses, in limb order beside telperion_wind_limb_poses
+ * (same count; valid until the solver is next stepped, reset or freed).
+ */
+TelperionStatus telperion_wind_twig_poses(
+    const TelperionWindSolver* solver,
+    const TelperionTwigPose** out_twigs,
+    uint32_t* out_count
+);
+/*
+ * Borrowed TELPERION_TWIG_SLOTS contact impulses; out_active is how many of them,
+ * from the first, can hold one (0 on a tree nothing has brushed).
+ */
+TelperionStatus telperion_wind_twig_slots(
+    const TelperionWindSolver* solver,
+    const TelperionTwigImpulseSlot** out_slots,
+    uint32_t* out_active
+);
+/*
+ * telperion_wind_deform_point for limb `limb_id`, then its twigs' flex: the lag
+ * behind the limb and every contact impulse that reaches the point's lever.
+ * Identical to telperion_wind_deform_point on a tree nothing has moved.
+ */
+TelperionStatus telperion_wind_deform_twig_point(
+    const TelperionWindSolver* solver,
+    uint32_t limb_id,
     const float rest_point[3],
     float out_pos[3],
     float out_quat[4]

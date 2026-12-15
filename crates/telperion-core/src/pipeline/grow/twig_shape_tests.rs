@@ -123,8 +123,10 @@ fn no_joint_of_a_birch_twig_is_a_corner() {
     let s = shape(&built.skeleton.tree, built.outputs.curve.as_ref().unwrap());
     let sharpest = at(&s.turns, 1.);
     assert!(sharpest <= 18.0 + 1e-6, "a joint turns {sharpest}°");
-    // The turn a corner held is spread along its bend.
-    assert!(s.chord > 5. && s.chord <= 18., "a bend turns {}°", s.chord);
+    // The turn a corner held is spread along its bend. A joint turns 26°
+    // at most (organic-sympodial-twigs), so the sharpest eighth of a
+    // bend turns under 4°: still a bend, over 2°.
+    assert!(s.chord > 2. && s.chord <= 18., "a bend turns {}°", s.chord);
     assert!(s.turns.len() > 10_000);
     assert!(attachment_tests::measure_bases(&f, Preset::SilverBirch, 0.) < 0.0005);
 }

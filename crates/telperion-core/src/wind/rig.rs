@@ -4,12 +4,13 @@
 use super::{
     damage::LimbSample,
     math::{Quat, V3},
-    Limb, LimbPose, SamplePoint, WindSolver, MAX_LIMBS,
+    twig::Twig,
+    Limb, LimbPose, SamplePoint, TwigPose, WindSolver, MAX_LIMBS,
 };
 use crate::{
     foliage::Instances,
     motion::MotionRig,
-    surface::{Bounds, Curve},
+    surface::{Bounds, Curve, CurvePoint, CurveRun, TrunkCollar},
 };
 
 fn deterministic_jitter(p: V3) -> (f32, f32) {
@@ -32,6 +33,8 @@ impl WindSolver {
         organ: Option<&Instances>,
     ) {
         self.limbs.clear();
+        self.twigs.clear();
+        self.twig_poses.clear();
         self.order.clear();
         self.run_to_limb.clear();
         self.samples.clear();
@@ -52,6 +55,8 @@ impl WindSolver {
         if n == 0 {
             self.poses.clear();
             self.poses.push(LimbPose::IDENTITY);
+            self.twig_poses.push(TwigPose::default());
+            self.ring.retune(1.0);
             return;
         }
 
@@ -207,6 +212,7 @@ impl WindSolver {
 
         // Wood stiffness modulation inferred smoothly from MotionRig (higher freq -> stiffer).
         let stiffness_scale = (motion.branch_freq / 2.8).clamp(0.65, 1.6);
+        self.ring.retune(stiffness_scale);
 
         self.limbs.reserve(m);
         self.poses.clear();
@@ -276,8 +282,14 @@ impl WindSolver {
             let mut profile = Vec::with_capacity(run_pts.len());
             let mut arc = 0.0f32;
             let mut prev_pos: Option<V3> = None;
+            // The radius round the chord this run's own wood stays within.
+            let mut core = 0.0f32;
             for pt in run_pts {
                 let p = V3(pt.centre.x as f32, pt.centre.y as f32, pt.centre.z as f32);
+                let rel = p.sub(raw_pivots[i]);
+                let along = rel.dot(raw_dirs[i]).clamp(0.0, raw_lens[i]);
+                let skin = skin(curve, &curve.runs[i], pt);
+                core = core.max(rel.sub(raw_dirs[i].scale(along)).len() + skin);
                 if let Some(prev) = prev_pos {
                     arc += p.sub(prev).len();
                 }
@@ -326,26 +338,45 @@ impl WindSolver {
                 dir: [raw_dirs[i].0, raw_dirs[i].1, raw_dirs[i].2, packed_weight],
                 bend: [0.0; 4],
             });
+            self.twigs.push(Twig::new(omega0, stiffness_scale));
+            self.twig_poses.push(TwigPose {
+                core,
+                ..TwigPose::default()
+            });
         }
         self.damage.reset(self.limbs.len());
 
-        // Save sparse point samples mapped to compact limb IDs for fast lazy foliage mapping.
-        // For huge twiggy crowns (e.g. 44k-run Laurelin), take start+end of each run
-        // and subdivide only long structural runs so mapping completes in a few ms.
+        // Save every run's points mapped to compact limb IDs for the lazy foliage
+        // mapping, so a leaf rides the limb its own twig rides and flexes with it
+        // (`twig`); long structural segments are subdivided. The same pass finds how
+        // far each limb's twigs reach past its core.
         let span = ((bounds.max.x - bounds.min.x)
             .max(bounds.max.y - bounds.min.y)
             .max(bounds.max.z - bounds.min.z) as f32)
             .max(1.0);
         let max_seg = (span / 20.0).max(0.35);
-        let stride = (n / 6000).max(1);
-        self.samples.reserve(n.min(16_000));
+        self.samples.reserve(curve.points.len());
         for (ri, run) in curve.runs.iter().enumerate() {
-            if run.root {
-                continue;
-            }
             let limb = self.run_to_limb[ri];
             let pts = curve.run_points(run);
             if pts.is_empty() {
+                continue;
+            }
+            let (pose, twig) = (
+                &self.poses[limb as usize],
+                &mut self.twig_poses[limb as usize],
+            );
+            for pt in pts {
+                let p = [pt.centre.x as f32, pt.centre.y as f32, pt.centre.z as f32];
+                let (along, out) = super::twig::lever(pose, p);
+                if run.root {
+                    // Root wood rides its trunk and is held by the ground.
+                    twig.root = twig.root.max(along + skin(curve, run, pt));
+                } else {
+                    twig.reach = twig.reach.max(out.len() - twig.core);
+                }
+            }
+            if run.root {
                 continue;
             }
             if selected[ri] {
@@ -377,13 +408,30 @@ impl WindSolver {
                         }
                     }
                 }
-            } else if ri % stride == 0 {
-                let pt = pts.last().unwrap();
-                self.samples.push(SamplePoint {
+            } else {
+                self.samples.extend(pts.iter().map(|pt| SamplePoint {
                     pos: [pt.centre.x as f32, pt.centre.y as f32, pt.centre.z as f32],
                     limb,
-                });
+                }));
             }
         }
+        // A quarter again for the leaves past the last wood.
+        for twig in &mut self.twig_poses {
+            twig.reach *= 1.25;
+        }
     }
+}
+
+/// The most a point's wood stands out from its centre, never less than the
+/// surface it is drawn with: its radius, on a trunk every buttress rib's
+/// whole amplitude below its rise, and the lobes of its section.
+fn skin(curve: &Curve, run: &CurveRun, pt: &CurvePoint) -> f32 {
+    let ribs = if run.trunk {
+        let below = |c: &&TrunkCollar| pt.centre.y < f64::from(c.rise);
+        let squared = |c: &TrunkCollar| f64::from(c.amplitude).powi(2);
+        curve.collars.iter().filter(below).map(squared).sum::<f64>()
+    } else {
+        0.0
+    };
+    ((pt.radius + ribs.sqrt()) * curve.lobe()) as f32
 }

@@ -337,13 +337,13 @@ impl ForestTree {
                 local_dir_rad,
                 world_row.wind_gust as f32,
             );
-            slot.wind_gpu.upload(gpu, slot.wind.poses());
+            slot.wind_gpu.upload(gpu, &slot.wind);
             slot.wind_revision = wind_revision;
             true
         } else if slot.wind.touched() {
             slot.wind_time = seconds;
             slot.wind.advance_lagged(seconds, 0.0, 0.0, 0.0, 0.0);
-            slot.wind_gpu.upload(gpu, slot.wind.poses());
+            slot.wind_gpu.upload(gpu, &slot.wind);
             slot.wind_revision = wind_revision;
             true
         } else {
@@ -396,6 +396,7 @@ impl ForestTree {
             motion: self.motion,
             wind_time: slot.wind_time,
             contact_posed: slot.wind.contact_moved(),
+            twig_slots: Default::default(),
             foliage_prefix: organ_prefix,
             scatter: 0.0,
             hero_fade: 0.0,
@@ -419,7 +420,7 @@ impl ForestTree {
 
 pub(crate) fn reset_hero_wind(slot: &mut HeroSlot, gpu: &Gpu) -> bool {
     if slot.wind.calm() {
-        slot.wind_gpu.upload(gpu, slot.wind.poses());
+        slot.wind_gpu.upload(gpu, &slot.wind);
         true
     } else {
         false

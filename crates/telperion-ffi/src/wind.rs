@@ -8,7 +8,8 @@ use crate::{
     TELPERION_FRACTURE_BRANCH_SEVER, TELPERION_FRACTURE_TRUNK_FELL,
 };
 use telperion_core::wind::{
-    Contact, FractureEvent, FractureKind, GroundPlane, LimbPose, WindSolver,
+    Contact, FractureEvent, FractureKind, GroundPlane, LimbPose, TwigImpulseSlot, TwigPose,
+    WindSolver, TWIG_SLOTS,
 };
 
 pub struct TelperionWindSolver {
@@ -43,6 +44,38 @@ pub struct TelperionLimbPose {
 const _: () = {
     assert!(std::mem::size_of::<TelperionLimbPose>() == std::mem::size_of::<LimbPose>());
     assert!(std::mem::align_of::<TelperionLimbPose>() == std::mem::align_of::<LimbPose>());
+};
+
+/// One limb's twigs beside its `TelperionLimbPose` (`telperion_core::wind::TwigPose`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionTwigPose {
+    pub whip: [f32; 3],
+    pub core: f32,
+    pub reach: f32,
+    pub root: f32,
+    pub reserved: [f32; 2],
+}
+
+/// One contact impulse ringing in the twigs (`telperion_core::wind::TwigImpulseSlot`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionTwigImpulseSlot {
+    pub start: [f32; 4],
+    pub span: [f32; 4],
+    pub flex: [f32; 4],
+}
+
+const _: () = {
+    assert!(std::mem::size_of::<TelperionTwigPose>() == std::mem::size_of::<TwigPose>());
+    assert!(std::mem::align_of::<TelperionTwigPose>() == std::mem::align_of::<TwigPose>());
+    assert!(
+        std::mem::size_of::<TelperionTwigImpulseSlot>() == std::mem::size_of::<TwigImpulseSlot>()
+    );
+    assert!(
+        std::mem::align_of::<TelperionTwigImpulseSlot>() == std::mem::align_of::<TwigImpulseSlot>()
+    );
+    assert!(TWIG_SLOTS == crate::TELPERION_TWIG_SLOTS);
 };
 
 #[repr(C)]
@@ -620,6 +653,103 @@ pub unsafe extern "C" fn telperion_wind_deform_point(
                 *out_quat.add(1) = quat[1];
                 *out_quat.add(2) = quat[2];
                 *out_quat.add(3) = quat[3];
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Each limb's twigs, in limb order beside `telperion_wind_limb_poses`.
+///
+/// # Safety
+/// `solver` must be null or valid; `out_twigs` and `out_count` must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_wind_twig_poses(
+    solver: *const TelperionWindSolver,
+    out_twigs: *mut *const TelperionTwigPose,
+    out_count: *mut u32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if solver.is_null() || out_twigs.is_null() || out_count.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "solver, out_twigs, or out_count is null".into(),
+            ));
+        }
+        let twigs = unsafe { &*solver }.inner.twigs();
+        unsafe {
+            *out_twigs = twigs.as_ptr().cast::<TelperionTwigPose>();
+            *out_count = twigs.len() as u32;
+        }
+        Ok(())
+    })
+}
+
+/// The `TELPERION_TWIG_SLOTS` contact impulses ringing in the twigs, and how
+/// many of them, from the first, can hold one: zero on a tree nothing brushed.
+///
+/// # Safety
+/// `solver` must be null or valid; `out_slots` and `out_active` must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_wind_twig_slots(
+    solver: *const TelperionWindSolver,
+    out_slots: *mut *const TelperionTwigImpulseSlot,
+    out_active: *mut u32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if solver.is_null() || out_slots.is_null() || out_active.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "solver, out_slots, or out_active is null".into(),
+            ));
+        }
+        let ring = unsafe { &*solver }.inner.twig_contacts();
+        unsafe {
+            *out_slots = ring.slots().as_ptr().cast::<TelperionTwigImpulseSlot>();
+            *out_active = ring.count() as u32;
+        }
+        Ok(())
+    })
+}
+
+/// Where limb `limb_id` draws the rest point with its twigs' flex on top of
+/// its pose: `telperion_wind_deform_point`, then the lag and the impulses.
+///
+/// # Safety
+/// `solver` must be null or valid; `rest_point` readable; `out_pos` (3 floats)
+/// and optional `out_quat` (4 floats) writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_wind_deform_twig_point(
+    solver: *const TelperionWindSolver,
+    limb_id: u32,
+    rest_point: *const f32,
+    out_pos: *mut f32,
+    out_quat: *mut f32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if solver.is_null() || rest_point.is_null() || out_pos.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "solver, rest_point, or out_pos is null".into(),
+            ));
+        }
+        let pt = unsafe { [*rest_point, *rest_point.add(1), *rest_point.add(2)] };
+        if !pt.iter().all(|v| v.is_finite()) {
+            return Err((
+                TelperionStatus::ErrInvalidArg,
+                "rest_point contains non-finite value".into(),
+            ));
+        }
+        let Some((pos, quat)) = unsafe { &*solver }.inner.deform(limb_id, pt) else {
+            return Err((
+                TelperionStatus::ErrOutOfRange,
+                format!("limb_id {limb_id} is not a limb of the solver"),
+            ));
+        };
+        unsafe {
+            std::ptr::copy_nonoverlapping(pos.as_ptr(), out_pos, 3);
+            if !out_quat.is_null() {
+                std::ptr::copy_nonoverlapping(quat.as_ptr(), out_quat, 4);
             }
         }
         Ok(())

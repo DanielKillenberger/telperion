@@ -99,9 +99,14 @@ pub(super) fn append_transformed_aniso(
 }
 
 /// Short primary twigs have two internodes and vary down to roughly
-/// half the authored reach. Size the shared shoot for those shorter axes.
+/// half the authored reach, and longer ones are laid no shorter than
+/// their shortest internode. Size the shared shoot for those shorter
+/// axes, and where the wood crooks for the straight wood its bends
+/// leave of one (`twig_steer::seat_share`): a rigid shoot longer than
+/// its seat is borne by none.
 pub(super) fn shootlet_spacing(traits: &Traits) -> f64 {
-    traits.twig_reach_m * 0.25
+    use super::twig_steer::{seat_share, shortest_internode};
+    (traits.twig_reach_m * 0.25).min(shortest_internode(traits) * seat_share(traits))
 }
 
 /// An empty store with room for `n`, or the machine's refusal by name: a
@@ -332,7 +337,9 @@ pub fn build_composite_spray(
         .max(traits.twig_plagiotropy)
         .clamp(0.0, 1.0);
 
-    let axis_length = 0.032 * k as f64;
+    // A leaf every 32 mm of axis, closer where the shoot's internodes
+    // leave less straight wood under it.
+    let axis_length = (0.032 * k as f64).min(super::twig_steer::spray_run(traits));
     let mut max_sc = 0.0_f64;
     for i in 0..k {
         let f = (i as f64) / ((k - 1).max(1) as f64);
