@@ -1057,14 +1057,14 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
     let mut saw_lateral_activation = false;
     let mut f_lat0 = z0.clone();
     f_lat0.element.scale_appress = 1.0;
-    f_lat0.canopy.spray_flatten = 0.149;
+    f_lat0.canopy.spray_flatten = 0.079;
     let mut prev_lat = pipeline::build(&f_lat0, Request::drawn())
         .unwrap()
         .outputs
         .element
         .unwrap();
     for step in 0..=12 {
-        let sf = 0.150 + step as f64 * 0.0005; // 0.1500 .. 0.1560
+        let sf = 0.080 + step as f64 * 0.0005; // 0.0800 .. 0.0860
         let mut f = f_lat0.clone();
         f.canopy.spray_flatten = sf;
         let e = pipeline::build(&f, Request::drawn())
@@ -1089,4 +1089,58 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
         saw_lateral_activation,
         "S9: test sweep did not cross lateral pinna sheath activation"
     );
+
+    // Every morph step (`0.20, 0.40, 0.60, 0.80, 1.00`) must seat EVERY scale
+    // root directly on an active shoot-core sheath triangle (zero floating scales).
+    let pt_seg_dist = |p: Vec3, a: Vec3, b: Vec3| -> f64 {
+        let ab = b - a;
+        let l2 = ab.length_squared();
+        if l2 <= 1e-18 {
+            return p.distance(a);
+        }
+        let t = ((p - a).dot(ab) / l2).clamp(0.0, 1.0);
+        p.distance(a + ab * t)
+    };
+    for t in [0.20, 0.40, 0.60, 0.80, 1.00] {
+        let mut fm = z0.clone();
+        fm.age = 20.0;
+        fm.element.scale_appress = t;
+        fm.canopy.spray_flatten = t;
+        let em = pipeline::build(&fm, Request::drawn())
+            .unwrap()
+            .outputs
+            .element
+            .unwrap();
+        assert_eq!(em.validate(), Ok(()));
+        // Collect all sheath triangle edges (indices >= fine_verts_z).
+        let mut sheath_edges: Vec<(Vec3, Vec3)> = Vec::new();
+        for tri in em.indices.chunks_exact(3) {
+            if (tri[0] as usize) >= fine_verts_z
+                && (tri[1] as usize) >= fine_verts_z
+                && (tri[2] as usize) >= fine_verts_z
+            {
+                let a = em.positions[tri[0] as usize];
+                let b = em.positions[tri[1] as usize];
+                let c = em.positions[tri[2] as usize];
+                sheath_edges.push((a, b));
+                sheath_edges.push((b, c));
+                sheath_edges.push((c, a));
+            }
+        }
+        assert!(
+            !sheath_edges.is_empty(),
+            "morph t={t:.2}: expected active shoot-core sheath triangles"
+        );
+        for i in 0..n_scales {
+            let root = em.positions[i * raw_stride];
+            let min_d = sheath_edges
+                .iter()
+                .map(|&(a, b)| pt_seg_dist(root, a, b))
+                .fold(f64::INFINITY, f64::min);
+            assert!(
+                min_d < 0.0015,
+                "morph t={t:.2}: scale {i} root {root:?} detached from sheath (min_d={min_d:.6} m)"
+            );
+        }
+    }
 }

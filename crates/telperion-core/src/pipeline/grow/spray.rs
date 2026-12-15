@@ -123,7 +123,7 @@ fn fan_defs() -> [FanSegmentDef; 11] {
             attach_u: 0.0,
             angle_rad: 0.0,
             curve_rad: 0.0,
-            len_frac: 0.96,
+            len_frac: 1.00,
         },
         // 1..=6: Alternating primary lateral pinnae (deltoid-ovate cedar fan)
         FanSegmentDef {
@@ -279,7 +279,7 @@ fn build_fan_segments(
     // `scale_appress`. Realized `segs` still bound each segment by `base_len`.
     let build_at = |mix: f64, bound_overlap: bool| -> [FanSegment; 11] {
         let mut segs = [FanSegment {
-            start: Vec3::new(0.0, 0.002, 0.0),
+            start: Vec3::new(0.0, 0.003, 0.0),
             theta0: 0.0,
             curve_rad: 0.0,
             seg_len: 0.0,
@@ -304,7 +304,7 @@ fn build_fan_segments(
             let angle = def.angle_rad * mix;
             let curve = def.curve_rad * mix;
             let (start, theta0) = match def.parent {
-                None => (Vec3::new(0.0, 0.002, 0.0), angle),
+                None => (Vec3::new(0.0, 0.003, 0.0), angle),
                 Some(p_idx) => {
                     let p = segs[p_idx];
                     let (p_pos, _) = p.eval(def.attach_u, shoot_len, mix);
@@ -360,12 +360,12 @@ fn build_fan_segments(
 /// from zero only after `r_eff` crosses the degenerate threshold (`1e-6`), so
 /// the newly added tube starts with near-zero area (zero optical-area step jump)
 /// and smoothly reaches the terminal scale base (`u = 1.0`) where it tapers to
-/// a quarter radius tucked inside the terminal clasping scale.
+/// `0.35 * r_eff` tucked inside the terminal clasping scale.
 #[allow(clippy::too_many_arguments)]
 fn append_shoot_sheath(
     seg: &FanSegment,
     shoot_len: f64,
-    pinna_mix: f64,
+    fan_open: f64,
     is_rachis: bool,
     base_r: f64,
     steps: usize,
@@ -377,8 +377,8 @@ fn append_shoot_sheath(
 ) {
     let r_eff = if is_rachis {
         base_r
-    } else if pinna_mix > 0.15 {
-        let g = (pinna_mix - 0.15) / 0.30;
+    } else if fan_open > 0.0 {
+        let g = fan_open / 0.06;
         base_r * if g > 1.0 { 1.0 } else { g }
     } else {
         0.0
@@ -403,7 +403,7 @@ fn append_shoot_sheath(
         for s in 0..=steps {
             let frac = (s as f64) / (steps as f64);
             let u = frac * u_max;
-            let (pt, tan) = seg.eval(u, shoot_len, pinna_mix);
+            let (pt, tan) = seg.eval(u, shoot_len, fan_open);
             let rx_raw = tan.cross(z_ref);
             let rx = if rx_raw.length_squared() > 1e-12 {
                 rx_raw.normalized()
@@ -411,7 +411,7 @@ fn append_shoot_sheath(
                 Vec3::new(1.0, 0.0, 0.0)
             };
             let rz = rx.cross(tan).normalized();
-            let r_here = r_eff * (1.0 - 0.75 * frac);
+            let r_here = r_eff * (1.0 - 0.65 * frac);
             let rz_here = r_here * 0.72;
             for (cx, cz) in [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)] {
                 let v = pt + rx * (cx * r_here) + rz * (cz * rz_here);
@@ -537,8 +537,25 @@ fn build_conifer_frond(
     if base_hw < 1e-5 {
         base_hw = base_len * 0.12;
     }
-    let (fan_segs, fan_slots) = build_fan_segments(n_needles, len, base_len, pinna_mix);
-    let core_r = base_hw * 0.46 * sa;
+    // Split `pinna_mix` into two C^0-continuous phases:
+    // 1. `[0, 0.08]`: scales slide onto the central rachis (`fan_open = 0.0`,
+    //    zero lateral splay) so no scale floats off the rachis before lateral
+    //    sheaths activate.
+    // 2. `(0.08, 1.0]`: `lock == 1.0`, lateral pinnae open smoothly by `fan_open`
+    //    while lateral shoot-core sheaths reach full radius and `u = 1.0` by
+    //    `fan_open = 0.06` (`pinna_mix ≈ 0.135`, well before morph `0.40`).
+    let lock = if pinna_mix >= 0.08 {
+        1.0
+    } else {
+        pinna_mix / 0.08
+    };
+    let fan_open = if pinna_mix > 0.08 {
+        (pinna_mix - 0.08) / 0.92
+    } else {
+        0.0
+    };
+    let (fan_segs, fan_slots) = build_fan_segments(n_needles, len, base_len, fan_open);
+    let core_r = base_hw * 0.48 * (1.0 - (1.0 - sa) * (1.0 - sa));
 
     for i in 0..n_needles {
         let k = key_mix(0x5350_5255, i as u64, n_needles as u64, 0x4E44);
@@ -611,7 +628,7 @@ fn build_conifer_frond(
             let seg = fan_segs[slot.seg_idx];
             let loc = slot.loc;
             let u_p = slot.u_p;
-            let (seg_pos, seg_tan) = seg.eval(u_p, len, pinna_mix);
+            let (seg_pos, seg_tan) = seg.eval(u_p, len, fan_open);
             let seg_perp_raw = Vec3::new(-seg_tan.y, seg_tan.x, 0.0);
             let seg_perp = if seg_perp_raw.length_squared() > 1e-12 {
                 seg_perp_raw.normalized()
@@ -619,7 +636,7 @@ fn build_conifer_frond(
                 Vec3::new(1.0, 0.0, 0.0)
             };
             let rank = loc % 3;
-            let offset_r = if i == 0 { 0.0 } else { core_r * pinna_mix };
+            let offset_r = if i == 0 { 0.0 } else { core_r * fan_open };
             let (orig_pinna, dir_scale_flat) = if rank == 2 {
                 // Dorsal/ventral facial scale seated on axis centerline,
                 // braiding seamlessly over consecutive lateral scale bases.
@@ -644,15 +661,9 @@ fn build_conifer_frond(
                     ),
                 )
             };
-            // Lock scale roots directly onto the overlap-bounded `orig_pinna`
-            // geometry over `pinna_mix` in `[0, 0.15]` (before lateral sheaths
-            // activate) so consecutive scales preserve >= 50% overlap and clasp
-            // their shoot-core sheath identically at every intermediate mix.
-            let lock = if pinna_mix >= 0.15 {
-                1.0
-            } else {
-                pinna_mix / 0.15
-            };
+            // Over `pinna_mix` in `[0, 0.08]` (`fan_open == 0`), slide `orig.y`
+            // smoothly onto the central rachis; once `fan_open > 0`, `lock == 1`
+            // so every scale is locked to its overlap-bounded sheath centerline.
             let orig = if pinna_mix == 0.0 {
                 orig_0
             } else {
@@ -738,7 +749,7 @@ fn build_conifer_frond(
             append_shoot_sheath(
                 seg,
                 len,
-                pinna_mix,
+                fan_open,
                 is_rachis,
                 r_seg,
                 steps,

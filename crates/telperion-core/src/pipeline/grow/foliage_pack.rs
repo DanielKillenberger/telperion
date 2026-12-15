@@ -351,12 +351,12 @@ pub fn place_carried_sprays(
         return Ok(Instances::new(reference));
     }
     // Tightly appressed imbricate scales on composite shootlets (`axis_length > 0`)
-    // overlap longitudinally by 55-70% along every branchlet axis; discount
-    // hidden overlapped surface so effective unoccluded optical area keeps
-    // crown foliage lush instead of thinning it. Standalone blades (`axis_length == 0`)
-    // retain full single-element optical area.
-    let overlap_exposure = if axis_length > 0.0 && scale_appress > 0.0 {
-        1.0 - 0.56 * scale_appress
+    // overlap longitudinally by 55-70% along every branchlet axis, and flat
+    // planar sprays project less oblique silhouette than 3D cylindrical brushes;
+    // discount occluded/collapsed area so imbricate flat-fan crowns stay lush all
+    // the way into the upper crown instead of thinning out. Dormant at (0, 0).
+    let overlap_exposure = if axis_length > 0.0 && (scale_appress > 0.0 || spray_flatten > 0.0) {
+        (1.0 - 0.60 * scale_appress) * (1.0 - 0.26 * spray_flatten)
     } else {
         1.0
     };
@@ -374,17 +374,17 @@ pub fn place_carried_sprays(
     let step_mult = if spray_act == 0.0 {
         0.90
     } else {
-        0.90 - 0.30 * spray_act
+        0.90 - 0.40 * spray_act
     };
     let min_sl_mult = if spray_act == 0.0 {
         0.95
     } else {
-        0.95 - 0.35 * spray_act
+        0.95 - 0.48 * spray_act
     };
     let min_fit = if spray_act == 0.0 {
         0.86
     } else {
-        0.86 - 0.30 * spray_act
+        0.86 - 0.36 * spray_act
     };
     // The natural tree's count at every scale (S1): the scale enlarges each
     // spray, never the number of them. Only the caller's own ceiling refuses.
@@ -758,7 +758,17 @@ pub fn place_carried_sprays(
             } else {
                 0.0
             };
-            let up = add(scale([0.0, 0.0, 1.0], 1.0 - roll), scale(rad_v, roll));
+            let up_base = add(scale([0.0, 0.0, 1.0], 1.0 - roll), scale(rad_v, roll));
+            // Gentle alternating shingle bank (~18 deg) on flattened composite
+            // conifer sprays so horizontal upper-crown fronds present lush angled
+            // green surfaces instead of vanishing edge-on. Dormant at `spray_flatten == 0`.
+            let up = if axis_length > 0.0 && spray_flatten > 0.0 {
+                let bank_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
+                let bank = 0.34 * spray_flatten * round * bank_sgn;
+                unit_or(add(up_base, scale(flank, bank)), up_base)
+            } else {
+                up_base
+            };
             let x_ref = unit_or(cross(dir, up), flank);
             let x_ax = to_yup(x_ref);
             let z_ax = Vec3::new(
