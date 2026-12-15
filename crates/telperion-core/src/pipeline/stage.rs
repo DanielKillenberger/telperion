@@ -41,7 +41,7 @@ pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Resu
         };
         // A shoot's own leaf is compound where the canopy groups leaflets:
         // the blade drawn once a leaflet, by the law a frond's are.
-        let leaf = foliage::compound(raw, &input.canopy, count)?;
+        let leaf = foliage::compound(raw, &input.element, &input.canopy, count)?;
         return build_composite_spray(leaf, SHOOTLET_TARGET_AREA, &carried.traits);
     }
     #[cfg(not(feature = "geometry"))]

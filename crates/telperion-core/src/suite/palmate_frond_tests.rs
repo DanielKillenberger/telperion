@@ -512,7 +512,10 @@ fn hand_on(spread: f64, connector: Option<f64>) -> (foliage::Element, foliage::E
         rachis_length: 0.1,
         ..table(7, spread, 180.0, 0.0)
     };
-    (foliage::compound(base.clone(), &p, 7).unwrap(), base)
+    (
+        foliage::compound(base.clone(), &element, &p, 7).unwrap(),
+        base,
+    )
 }
 
 fn hand(spread: f64) -> (foliage::Element, foliage::Element) {
@@ -534,8 +537,12 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
     let hastula = base.positions[blade + 9];
     assert!(hastula.y > 0. && hastula.x == 0. && hastula.z == 0.);
     palmate.validate().unwrap();
-    // Seven blades, and the rachis: the petiole's vertices once more.
-    assert_eq!(palmate.positions.len(), whole + 6 * blade + (whole - blade));
+    // Seven blades, the rachis and a stalk a leaflet: the petiole's
+    // vertices once more for each.
+    assert_eq!(
+        palmate.positions.len(),
+        whole + 6 * blade + 8 * (whole - blade)
+    );
     // The rachis's end, a tenth of a metre on from the petiole's.
     let end = hastula + Vec3::Y * 0.1;
     assert_eq!(palmate.coords.len(), 2 * palmate.positions.len());
@@ -611,14 +618,15 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
         rachis_length: 0.1,
         ..table(7, 1.0, 180.0, 0.0)
     };
-    let card = foliage::compound(bare, &p, 7).unwrap();
+    let card = foliage::compound(bare, &Preset::EuropeanBeech.parameters().element, &p, 7).unwrap();
     assert_eq!(card.positions.len(), 7 * whole);
     let ends = (0..7).map(|i| card.positions[i * whole + tip]);
     spaced(
         ends.map(|t| t.x.atan2(t.y).to_degrees()).collect(),
         "a leaf with no petiole",
     );
-    // Seven blades' area on the one petiole, and the rachis's after them.
+    // Seven blades' area on the one petiole, and after them the rachis's
+    // and the leaflets' stalks'.
     let (one, petiole) = (area(&base, 0), area(&base, a.indices.end));
     let rachis = area(&palmate, base.indices.len() + 6 * a.indices.end);
     let seven = area(&palmate, 0) - rachis;
@@ -628,7 +636,7 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
     // it, so no level's hand floats off its petiole.
     let stretch = whole + 6 * blade;
     assert!(rachis > 0. && palmate.positions[stretch + 8].distance(hastula) < 1e-12);
-    assert!(palmate.positions.last().unwrap().distance(end) < 1e-12);
+    assert!(palmate.positions[stretch + 9].distance(end) < 1e-12);
     for level in &palmate.levels {
         let range = level.indices.start as usize..level.indices.end as usize;
         let on_rachis = |v: &u32| *v as usize >= stretch;
@@ -639,14 +647,23 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
         );
     }
     // A rachis too short to leave the petiole's end draws nothing, and the
-    // hand opens on the petiole.
+    // hand opens on the petiole, each leaflet on its own stalk.
     let short = CanopyParams {
         rachis_length: 1e-300,
         ..table(7, 1.0, 180.0, 0.0)
     };
-    let seated = foliage::compound(base.clone(), &short, 7).unwrap();
+    let seated = foliage::compound(
+        base.clone(),
+        &Preset::EuropeanBeech.parameters().element,
+        &short,
+        7,
+    )
+    .unwrap();
     seated.validate().unwrap();
-    assert_eq!(seated.positions.len(), whole + 6 * blade);
+    assert_eq!(
+        seated.positions.len(),
+        whole + 6 * blade + 7 * (whole - blade)
+    );
     // The most a leaf tapers leaves every leaflet a drawn blade.
     for n in [2, 7] {
         let tapered = CanopyParams {
@@ -654,7 +671,13 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
             leaflet_taper: 0.9,
             ..table(n, 1.0, 180.0, 0.0)
         };
-        let leaf = foliage::compound(base.clone(), &tapered, n).unwrap();
+        let leaf = foliage::compound(
+            base.clone(),
+            &Preset::EuropeanBeech.parameters().element,
+            &tapered,
+            n,
+        )
+        .unwrap();
         leaf.validate().unwrap();
     }
     // The pinnate leaf: each leaflet on its own station of the rachis, in
@@ -676,7 +699,16 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
         leaflet_fan_spread: 1.0,
         ..CanopyParams::default()
     };
-    assert_eq!(foliage::compound(base.clone(), &lone, 1).unwrap(), base);
+    assert_eq!(
+        foliage::compound(
+            base.clone(),
+            &Preset::EuropeanBeech.parameters().element,
+            &lone,
+            1
+        )
+        .unwrap(),
+        base
+    );
 }
 
 /// A frond lying on the ground fans on it. One that met the ground
@@ -762,7 +794,13 @@ fn an_arched_hands_blades_face_its_surface() {
         rachis_length: 0.1,
         ..table(3, 1.0, 270.0, 0.5)
     };
-    let hand = foliage::compound(base.clone(), &p, 3).unwrap();
+    let hand = foliage::compound(
+        base.clone(),
+        &Preset::EuropeanBeech.parameters().element,
+        &p,
+        3,
+    )
+    .unwrap();
     let far = |by: fn(Vec3) -> f64| {
         let reach = |i: &usize| by(base.positions[*i] - hastula);
         (0..blade)
@@ -804,7 +842,13 @@ fn a_leaf_the_machine_cannot_hold_is_refused_with_its_bytes() {
         rachis_length: 0.1,
         ..table(7, 1.0, 180.0, 0.0)
     };
-    let refused = foliage::compound(base, &p, 1 << 40).unwrap_err();
+    let refused = foliage::compound(
+        base,
+        &Preset::EuropeanBeech.parameters().element,
+        &p,
+        1 << 40,
+    )
+    .unwrap_err();
     let said = refused.to_string();
     assert!(
         matches!(
@@ -880,6 +924,73 @@ fn the_plan_groups_what_the_element_groups() {
     );
 }
 
+/// No leaflet floats off its leaf. A blade narrows to a point at its base,
+/// thinner there than a view resolves, so each leaflet stands on a stalk of
+/// its own: from the leaflet's base on its station of the rachis, along the
+/// leaflet, to where the blade's outline is twice the stalk's width; at no
+/// spread, a half and a whole one, the terminal leaflet with the rest, and
+/// at every level of detail.
+#[test]
+fn every_leaflet_stands_on_a_stalk_from_its_station_into_its_blade() {
+    let leaf = Preset::EuropeanBeech.parameters().element;
+    assert_eq!(
+        leaf.lobe_count, 0,
+        "the outline below is an entire margin's"
+    );
+    for spread in [0.0, 0.5, 1.0] {
+        let (hand, base) = hand(spread);
+        hand.validate().unwrap();
+        let a = base.anatomy.as_ref().unwrap();
+        let (blade, whole) = (a.vertices.end, base.positions.len());
+        let (each, hastula) = (whole - blade, base.positions[blade + 9]);
+        let radius = base.positions[blade].x;
+        let tip = (0..blade)
+            .max_by(|i, j| base.positions[*i].y.total_cmp(&base.positions[*j].y))
+            .unwrap();
+        let stalks = whole + 6 * blade + each;
+        for i in 0..7 {
+            let first = if i == 0 { 0 } else { whole + (i - 1) * blade };
+            let (seat, tip) = (hand.positions[first], hand.positions[first + tip]);
+            let at = |v: usize| hand.positions[stalks + i * each + v];
+            // The connector's cap centres (`element::connector`).
+            let (near, far) = (at(8), at(9));
+            assert!(near.distance(seat) < 1e-12, "leaflet {i} leaves its stalk");
+            let on_rachis = near.x.abs() < 1e-12
+                && near.z.abs() < 1e-12
+                && (hastula.y - 1e-12..=hastula.y + 0.1 + 1e-12).contains(&near.y);
+            assert!(
+                on_rachis,
+                "leaflet {i}'s stalk leaves the rachis at {near:?}"
+            );
+            // The stalk runs along its leaflet, in the leaflet's own size.
+            let share = at(0).distance(near) / radius;
+            let (run, blade_run) = (far - near, tip - seat);
+            let along = run.dot(blade_run) / (run.length() * blade_run.length());
+            assert!(along > 0.95, "leaflet {i}'s stalk turns {along} off it");
+            // It ends where the drawn outline is twice as wide as it is,
+            // short of where the blade is widest.
+            let t = run.length() / share / leaf.length;
+            let rise = (std::f64::consts::FRAC_PI_2 * t / leaf.widest_at).sin();
+            let half = leaf.width / 2. * rise.powf(leaf.base_fullness);
+            assert!(
+                t <= leaf.widest_at && half >= 1.99 * radius,
+                "leaflet {i}'s stalk ends {t} up a blade {half} m to a side of it"
+            );
+        }
+        for level in &hand.levels {
+            let drawn =
+                &hand.level_indices[level.indices.start as usize..level.indices.end as usize];
+            for i in 0..7 {
+                let own = stalks + i * each..stalks + (i + 1) * each;
+                assert!(
+                    drawn.iter().any(|v| own.contains(&(*v as usize))),
+                    "a level draws no stalk under leaflet {i} at spread {spread}"
+                );
+            }
+        }
+    }
+}
+
 /// A compound leaf of small leaflets is drawn as the dense spray a needle
 /// is: every copy of it keeps its first leaflet on the rachis's end, none
 /// drawn back to the twig, and its petiole and rachis at every level.
@@ -899,7 +1010,7 @@ fn a_small_leafed_hand_keeps_its_leaflets_on_its_rachis() {
     let tip = (0..blade)
         .max_by(|i, j| base.positions[*i].y.total_cmp(&base.positions[*j].y))
         .unwrap();
-    let hand = foliage::compound(base.clone(), &f.canopy, 7).unwrap();
+    let hand = foliage::compound(base.clone(), &f.element, &f.canopy, 7).unwrap();
     let request = Request {
         leaves: true,
         ..Request::default()

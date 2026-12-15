@@ -4434,6 +4434,12 @@
     "reason": "palmate-compound-and-fan-fronds R5: a leaf of one leaflet is the simple leaf, its element unchanged; the row's dormant state, not a limit on how many leaflets a leaf may bear."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/compound.rs",
+    "site": "for _ in 0 . . 40 {",
+    "classification": "numeric",
+    "reason": "palmate-compound-and-fan-fronds R14: forty halvings find where a blade's outline is twice its stalk's width, to a 2^-40 share of the blade; a root's precision, not a limit on what a leaf may bear."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". max ( pts [ 0 ] . radius )",
     "classification": "algorithm",

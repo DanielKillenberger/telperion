@@ -9,7 +9,7 @@
 //! leaflet leaving the rachis's end and what was rachis all petiole.
 use super::{
     leaflet::{leaf_frame, leaflets, station},
-    organs, CanopyParams, Element, Level,
+    organs, outline, CanopyParams, Element, ElementParams, Level,
 };
 use crate::{math::Vec3, memory::reserve, Result};
 
@@ -21,7 +21,8 @@ pub(crate) fn hand(p: &CanopyParams, rosette_leaf_cap: f64) -> Option<usize> {
     (p.rosette_fronds <= 0. && rosette_leaf_cap <= 0.).then(|| organs::leaflets(p))
 }
 
-/// `base` with its blade drawn once for each of the `count` leaflets `p`
+/// `base`, the element `leaf` builds, with its blade drawn once for each
+/// of the `count` leaflets `p`
 /// groups (`hand`), along the rachis that runs on from the end of its
 /// connector; `base` itself for one. The stage holds the rows to their
 /// rails before the count is read (`stage::leaf_element`), and a leaf the
@@ -36,15 +37,27 @@ pub(crate) fn hand(p: &CanopyParams, rosette_leaf_cap: f64) -> Option<usize> {
 /// connector's end: there the leaflets leave the one point, as a
 /// placement's on wood do (fn-309).
 ///
+/// A blade narrows to a point at its base, thinner there than any view
+/// resolves, so each leaflet stands on a stalk of its own: the connector
+/// drawn again from the leaflet's station along its axis, as far into the
+/// blade as `leaf`'s outline takes to grow twice the stalk's width (`reach`).
+///
 /// The first leaflet keeps the base's own vertices, so the anatomy still
 /// names one blade and the connector still follows it; every other is a
-/// copy of the blade's vertices after them, and the rachis's after those.
-/// A triangle that touches the blade is drawn for every leaflet, the
-/// connector's own once and once more for the rachis. A level that has
+/// copy of the blade's vertices after them, the rachis's after those and
+/// the leaflets' stalks last. A triangle that touches the blade is drawn
+/// for every leaflet, the connector's own once, once more for the rachis
+/// and once for each leaflet's stalk. A level that has
 /// shed the connector keeps one side of it, cap to cap, as the spray keeps
 /// of every petiole (`grow::spray::retain_petiole`), and the same side of
-/// the rachis, so no level's hand floats off its twig in either spray.
-pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<Element> {
+/// the rachis and of each stalk, so no level's hand floats off its twig in
+/// either spray.
+pub(crate) fn compound(
+    base: Element,
+    leaf: &ElementParams,
+    p: &CanopyParams,
+    count: usize,
+) -> Result<Element> {
     if count < 2 {
         return Ok(base);
     }
@@ -65,7 +78,15 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
         false => hastula,
     };
     let leaflets_end = whole.saturating_add((count - 1).saturating_mul(blade));
-    let drawn_vertices = leaflets_end.saturating_add(stalk);
+    // Each leaflet's own stalk, the connector's vertices once more.
+    let stem = (whole > blade)
+        .then(|| reach(leaf, base.positions[blade].x))
+        .flatten();
+    let (each, stemmed_leaflets) = (whole - blade, stem.map_or(0, |_| count));
+    let stems = stemmed_leaflets.saturating_mul(each);
+    let drawn_vertices = leaflets_end.saturating_add(stalk).saturating_add(stems);
+    let mut stemmed = Vec::new();
+    reserve(&mut stemmed, stems, STORE)?;
     let coords = base.coords.len() == 2 * whole;
     let mut positions = base.positions.clone();
     let mut texture = base.coords.clone();
@@ -83,6 +104,15 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
         let at = rachis(station(i, count, p, None).0);
         let stood =
             |v: Vec3| at + (side * v.x + leaflet.axis * (v.y - hastula.y) + face * v.z) * share;
+        if let Some(stem) = stem {
+            // The connector's near ring on the station, its far in the blade.
+            let along = |v: &Vec3| match v.y > 0.5 * hastula.y {
+                true => hastula.y + stem,
+                false => hastula.y,
+            };
+            let stems = base.positions[blade..].iter();
+            stemmed.extend(stems.map(|v| stood(Vec3::new(v.x, along(v), v.z))));
+        }
         if i == 0 {
             for v in &mut positions[..blade] {
                 *v = stood(*v);
@@ -106,6 +136,12 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
             texture.extend_from_slice(&base.coords[2 * blade..]);
         }
     }
+    positions.append(&mut stemmed);
+    if coords {
+        for _ in 0..stemmed_leaflets {
+            texture.extend_from_slice(&base.coords[2 * blade..]);
+        }
+    }
     // The one side of the connector, cap to cap, that the spray keeps of a
     // petiole at every level (`grow::spray::retain_petiole`).
     let side: &[u32] = match &base.anatomy {
@@ -113,14 +149,15 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
         None => &[],
     };
     // Every triangle of `source`, then leaflet `i`'s copy of each that
-    // touches the blade, then the rachis: its copy of each that does not,
-    // or the connector's one side and the rachis's where the level has
-    // shed the connector.
+    // touches the blade, then the rachis and each leaflet's stalk: a copy
+    // of each that does not, or the connector's one side and theirs where
+    // the level has shed the connector.
+    let stalks = (stalk > 0) as usize + stemmed_leaflets;
     let drawn = |source: &[u32], out: &mut Vec<u32>| {
         let room = source
             .len()
-            .saturating_mul(count)
-            .saturating_add(2 * side.len());
+            .saturating_mul(count.saturating_add(stalks))
+            .saturating_add(side.len().saturating_mul(1 + stalks));
         reserve(out, out.len().saturating_add(room), STORE)?;
         out.extend_from_slice(source);
         let bladed = |triangle: &&[u32]| triangle.iter().any(|v| (*v as usize) < blade);
@@ -133,17 +170,22 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
                 }));
             }
         }
-        if stalk == 0 {
-            return Ok(());
-        }
-        let moved = (leaflets_end - blade) as u32;
-        let stalked = out.len();
-        for triangle in source.chunks_exact(3).filter(|t| !bladed(t)) {
-            out.extend(triangle.iter().map(|v| v + moved));
-        }
-        if out.len() == stalked {
+        let shed = source.chunks_exact(3).all(|t| bladed(&t));
+        if shed && stalks > 0 {
             out.extend_from_slice(side);
-            out.extend(side.iter().map(|v| v + moved));
+        }
+        // The rachis's vertices follow the last leaflet's, the stalks' those.
+        let rachis = (stalk > 0).then_some(leaflets_end - blade);
+        let stems = (0..stemmed_leaflets).map(|i| leaflets_end + stalk - blade + i * each);
+        for moved in rachis.into_iter().chain(stems) {
+            let moved = moved as u32;
+            match shed {
+                true => out.extend(side.iter().map(|v| v + moved)),
+                false => {
+                    let own = source.chunks_exact(3).filter(|t| !bladed(t));
+                    out.extend(own.flatten().map(|v| v + moved));
+                }
+            }
         }
         Ok(())
     };
@@ -167,6 +209,25 @@ pub(crate) fn compound(base: Element, p: &CanopyParams, count: usize) -> Result<
         levels,
         ..base
     })
+}
+
+/// How far into its blade a leaflet's stalk runs, in metres of `leaf`: to
+/// where the blade's drawn outline has grown twice as wide as the stalk,
+/// `radius` thick, and no further than where the blade is widest. None for
+/// an element with no connector.
+fn reach(leaf: &ElementParams, radius: f64) -> Option<f64> {
+    let wide = |t: f64| outline::half_width(leaf, t, 0.) >= 2. * radius;
+    // The outline rises from its base to its widest: halve toward the
+    // first station that wide.
+    let (mut thin, mut full) = (0., leaf.widest_at);
+    for _ in 0..40 {
+        let t = 0.5 * (thin + full);
+        match wide(t) {
+            true => full = t,
+            false => thin = t,
+        }
+    }
+    (radius > 0.).then_some(full * leaf.length)
 }
 
 /// What a refused reserve names (`memory::reserve`).
