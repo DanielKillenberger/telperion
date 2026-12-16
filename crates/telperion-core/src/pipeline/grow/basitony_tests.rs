@@ -889,8 +889,30 @@ fn clump_stem_collars_stay_grounded_without_hanging_bulbs() {
         ("river_birch_s42", river_birch_family(42, 0.80)),
         ("common_hazel_s1", common_hazel_family(1, 0.95)),
         ("common_hazel_s13", common_hazel_family(13, 0.95)),
-        ("med_olive_s1", mediterranean_olive_family(1, 0.70)),
-        ("med_olive_s7", mediterranean_olive_family(7, 0.70)),
+        ("med_olive_s7", {
+            let mut f = mediterranean_olive_family(7, 0.70);
+            f.element.lobe_count = 0;
+            f.element.lobe_depth = 0.0;
+            f.element.length = 0.065;
+            f.element.width = 0.018;
+            f
+        }),
+        ("med_olive_s42", {
+            let mut f = mediterranean_olive_family(42, 0.70);
+            f.element.lobe_count = 0;
+            f.element.lobe_depth = 0.0;
+            f.element.length = 0.065;
+            f.element.width = 0.018;
+            f
+        }),
+        ("med_olive_s1", {
+            let mut f = mediterranean_olive_family(1, 0.70);
+            f.element.lobe_count = 0;
+            f.element.lobe_depth = 0.0;
+            f.element.length = 0.065;
+            f.element.width = 0.018;
+            f
+        }),
         ("med_olive_s13", {
             let mut f = mediterranean_olive_family(13, 0.70);
             f.element.lobe_count = 0;
@@ -933,6 +955,11 @@ fn clump_stem_collars_stay_grounded_without_hanging_bulbs() {
         let run0 = &curve.runs[0];
         let pts0 = &curve.points[run0.first as usize..(run0.first + run0.count) as usize];
         let trunk_r0 = pts0[0].radius;
+        let root_r_ref = if tree.root_wood_radius > 0.0 {
+            tree.root_wood_radius
+        } else {
+            tree.nodes[0].radius
+        };
         // Verify smoothed thick trunk centerline never folds its outer surface (`r * turn < 0.75 * ds`).
         for k in 2..pts0.len().saturating_sub(1).min(16) {
             let ds = pts0[k].centre.distance(pts0[k - 1].centre);
@@ -953,6 +980,7 @@ fn clump_stem_collars_stay_grounded_without_hanging_bulbs() {
             );
         }
         let mut checked = 0usize;
+        let mut grounded = 0usize;
         for &node_idx in &tree.basal_reiters {
             let ri = traced.node_to_run[node_idx as usize] as usize;
             let run = &curve.runs[ri];
@@ -981,10 +1009,32 @@ fn clump_stem_collars_stay_grounded_without_hanging_bulbs() {
                 pts[0].radius,
                 trunk_r0
             );
+            if tree.nodes[node_idx as usize].start_radius / root_r_ref.max(1e-6) >= 0.28 {
+                grounded += 1;
+                let h0 = pts[0].centre.x.hypot(pts[0].centre.z);
+                let h1 = pts[1].centre.x.hypot(pts[1].centre.z);
+                assert!(
+                    pts[0].centre.y.abs() <= 1e-6,
+                    "{label}: thick codominant basal stem must coalesce to ground (p0.y={:.4})",
+                    pts[0].centre.y
+                );
+                assert!(
+                    h0 <= 0.88 * trunk_r0,
+                    "{label}: grounded basal stem foot must stay fused inside root stool (h0={:.4}, trunk_r0={:.4})",
+                    h0,
+                    trunk_r0
+                );
+                assert!(
+                    h0 <= h1 + 1e-3,
+                    "{label}: grounded basal stem tangent must not tilt inward off ground (h0={:.4}, h1={:.4})",
+                    h0,
+                    h1
+                );
+            }
         }
         assert!(
-            checked >= 1,
-            "{label}: expected at least 1 thick basal stem run"
+            checked >= 1 && grounded >= 1,
+            "{label}: expected at least 1 grounded thick basal stem run (checked={checked}, grounded={grounded})"
         );
     }
 }

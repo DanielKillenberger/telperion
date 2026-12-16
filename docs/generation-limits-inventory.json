@@ -4692,27 +4692,279 @@
     "reason": "Prevents clump stem vertical stool sink from pushing socket below ground `y = 0` (basitony-multistem)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". clamp ( 0 . 0 , 0 . 65 )",
+    "classification": "numeric",
+    "reason": "Caps extrapolated basal foot lean slope so grounded compound-stool columns stay within a physically bounded inclination (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". clamp ( 0 . 0 , 0 . 86 * r_core_0 )",
+    "classification": "algorithm",
+    "reason": "Keeps grounded basal stem foot center fused inside the shared root stool collar radius `0.86 * r_core_0` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". clamp ( 0 . 0 , 0 . 86 * trunk_core_1 )",
+    "classification": "algorithm",
+    "reason": "Keeps shifted lower station center fused inside the trunk collar radius `0.86 * trunk_core_1` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Unit interpolation fraction along a trunk segment in `trunk_section_at_y` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative geometric height/offset/margin domain in compound-stool column math (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative geometric height/offset/margin domain in compound-stool column math (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative geometric height/offset/margin domain in compound-stool column math (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative geometric height/offset/margin domain in compound-stool column math (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative geometric height/offset/margin domain in compound-stool column math (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative geometric height/offset/margin domain in compound-stool column math (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative geometric height/offset/margin domain in compound-stool column math (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative geometric height/offset/margin domain in compound-stool column math (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative geometric height/offset/margin domain in compound-stool column math (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 05 )",
+    "classification": "numeric",
+    "reason": "Positive vertical span floor preventing division by zero in `p1 -> p2` slope estimate (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 25 )",
+    "classification": "numeric",
+    "reason": "Positive floor on lobe-trough factor `(1 - lobe_depth)` preventing division by zero (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 25 )",
+    "classification": "numeric",
+    "reason": "Positive floor on lobe-trough factor `(1 - lobe_depth)` preventing division by zero (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 45 )",
+    "classification": "algorithm",
+    "reason": "Minimum vertical extent of the basal stool clearance check zone above ground (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 45 )",
+    "classification": "algorithm",
+    "reason": "Minimum vertical extent of the basal stool clearance check zone above ground (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 65 )",
+    "classification": "algorithm",
+    "reason": "Minimum exponential vertical decay length for smooth basal collar radius flare (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 90 )",
+    "classification": "algorithm",
+    "reason": "Minimum exponential vertical decay length for smooth compound-stool centerline shift (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive denominator guard preventing division by zero in relative radius/flare ratios (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive denominator guard preventing division by zero in relative radius/flare ratios (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive denominator guard preventing division by zero in relative radius/flare ratios (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive denominator guard preventing division by zero in relative radius/flare ratios (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( samples [ 1 ] . r )",
+    "classification": "algorithm",
+    "reason": "Monotonic downward basal taper floor (`r0 >= r1`) on grounded compound-stool columns (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". min ( 0 . 45 * r_core_0 )",
+    "classification": "algorithm",
+    "reason": "Bounds horizontal back-projection of the ground foot so it stays near the trunk collar (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". min ( 0 . 92 * r_core_0 )",
+    "classification": "algorithm",
+    "reason": "Bounds natural ground-projected stem radius relative to trunk collar radius (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". min ( 0 . 98 * r_core_0 )",
+    "classification": "algorithm",
+    "reason": "Keeps coalesced basal stem foot radius strictly below main trunk collar radius `r_core_0` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". min ( 0 . 98 * r_core_0 )",
+    "classification": "algorithm",
+    "reason": "Keeps coalesced basal stem foot radius strictly below main trunk collar radius `r_core_0` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". min ( h1_after . max ( 0 . 0 ) )",
+    "classification": "algorithm",
+    "reason": "Guarantees `h0 <= h1` so basal ring `0`'s tangent never tilts inward off the ground plane (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". min ( samples [ 1 ] . r * 1 . 06 )",
+    "classification": "algorithm",
+    "reason": "Keeps ground foot radius flush with `samples[1].r` so ring `0` never overhangs ring `1` into a ground-clamped rim (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". take ( 4 )",
+    "classification": "algorithm",
+    "reason": "Scans up to four lower stations to recover a non-degenerate horizontal emergence direction (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". take ( 4 )",
+    "classification": "algorithm",
+    "reason": "Scans up to four lower stations to recover a non-degenerate horizontal emergence direction (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "const SECTOR : [ ( f64 , f64 ) ;",
+    "classification": "algorithm",
+    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0\u00b0, \u00b118\u00b0, \u00b134\u00b0`) for buttress rib clearance (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "for _ in 0 . . 2 {",
     "classification": "algorithm",
     "reason": "Two-pass symmetric B-spline centerline filter in `smooth_thick_centerline`; fixed filter order, sets no cap (basitony-multistem)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
-    "site": "if ! samples [ start . . end ] . iter ( ) . any ( | s | s . r > 0 . 035 ) {",
-    "classification": "algorithm",
-    "reason": "Early skip for thin runs where `smoothstep(0.035, 0.085, r)` is identically zero; sets no cap (basitony-multistem)."
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if h > 1e - 4 {",
+    "classification": "numeric",
+    "reason": "Non-degenerate horizontal direction threshold in `horizontal_dir_*` (basitony-multistem)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "if s_hi < = s_lo + 1e - 6 {",
     "classification": "numeric",
     "reason": "Degenerate zero-length run guard in `smooth_thick_centerline` (basitony-multistem)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if self . push_1 < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Zero-shift fast-path in `ColumnShift::offset_at` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if start > = end | | ! samples [ start . . end ] . iter ( ) . any ( | s | s . r > 0 . 035 ) {",
+    "classification": "algorithm",
+    "reason": "Early skip for thin runs where `smoothstep(0.035, 0.085, r)` is identically zero; sets no cap (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if stool_w < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Exact O(1) fast-path when a bearer is not a grounded stool column (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if stool_w < = 0 . 0 | | samples . len ( ) < 2 {",
+    "classification": "algorithm",
+    "reason": "Exact O(1) fast-path when a stem has zero stool weight or fewer than two stations (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if tree . basal_reiters . is_empty ( ) | | bearer . len ( ) < 2 {",
+    "classification": "algorithm",
+    "reason": "Exact O(1) dormancy fast-path when `basal_reiters` is empty (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "if tree . basal_reiters . is_empty ( ) | | samples . len ( ) < 4 {",
     "classification": "algorithm",
     "reason": "Exact O(1) dormancy fast-path when `basal_reiters` is empty and minimum-interior-point guard for centerline filtering; sets no cap (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if trunk_h < = 1e - 4 {",
+    "classification": "numeric",
+    "reason": "Degenerate zero-height trunk guard in `column_weight` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if y < = first . position . y | | trunk_nodes . len ( ) = = 1 {",
+    "classification": "algorithm",
+    "reason": "Lower-endpoint boundary condition in `trunk_section_at_y` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Positive parent-radius denominator guard in `bearer_shift_at` swelling calculation (basitony-multistem)."
   }
 ]
