@@ -37,6 +37,20 @@ One run on 615e9abe2, inside `telperion-heavy 8 --threads 4`:
 
 Tests that carry the criteria: `apps/studio/fit/fit.test.ts` "Dial search" (20 ranked botanical queries, full-match precedence, the alias table held to catalogue words, dormancy, the `get_dials` filter), `apps/studio/fit/mcp-tools.test.ts` (reply shape, `changed_only` with seed and age, `group`, `active_only`, 17 refusals, the `groups` summary), `workers/mcp/mcp.test.ts` (18 tools, the schema, instructions, a search through the Worker, the Durable Object and the tab's client).
 
+## Local gate
+
+`telperion-heavy 8 --threads 4 -- python3 scripts/gate.py` at e3dacd216 failed on `rust-render` and passed everything else (package check, `rust-core`, `rust-tune`, `rust-wasm`, core without geometry, node: 56 files, 646 tests). The test run took 432 s against its 1,560 s budget. Seven render tests failed, each on its retry too:
+
+- `bark_resolution` `grazing_trunks_agree_with_a_box_reduction_at_half_resolution`
+- `forest` `batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low` (15 draw calls against 14)
+- `forest::felling::tests::gpu::the_log_is_drawn_lying_where_the_fall_put_it`
+- `forest::foliage_select::tests::fresh_close_view_sizes_output_without_frame_zero_clipping`
+- `lobe_shade` `a_lobe_s_face_keeps_its_light_and_its_underside_falls_into_shade`
+- `prefix_lod` `crown_coverage_is_preserved_across_prefixes`
+- `thinning` `a_crown_of_small_leaves_draws_fewer_and_covers_the_same`
+
+This change touches no file under `crates/`, `src/`, `Cargo.toml` or `Cargo.lock` (`git diff --stat a7928f304..HEAD -- crates src Cargo.toml Cargo.lock` is empty), so the render crate and its tests are the base's. They were not re-run on a checkout of a7928f304, so whether they fail there every time or only on this desk's GPU today is unknown. CI's Tests workflow passed on a7928f304 and does not run GPU tests. They are reported to the host, not fixed here: their thresholds are render and tree decisions outside this spec.
+
 ## Not verified
 
 No call was made against a `wrangler dev` relay with a real Studio tab: wrangler is not installed in this checkout. The Worker, the session object and Studio's client run together in Node in `workers/mcp/mcp.test.ts`, which is where `search_dials` crosses the relay. No client model was re-run against the new instructions, so "Astra calls `search_dials` first" is the instructions' intent, not a measurement.
@@ -51,4 +65,4 @@ Three rounds on Main Codex, gpt-6.3-astra (another family than the builder, clau
 
 ## Friction
 
-None recorded.
+One entry in `FRICTION.md`: in a new worktree the gate has no receipts and ran the whole Rust workspace (about 13 minutes) for a TypeScript-only change. Proposed, for the host to decide: receipts a new worktree can read.
