@@ -1,0 +1,4 @@
+16 Dec 2026 — The existing UE guard halted the baseline gallery after 1 minute. Maple blue coverage was 2.69% at 98fd21bf. Running the gallery independently preserves evidence even on verifier failure.
+16 Dec 2026 — The third redundant UE build hit a temporary disk quota on a compiler output after ~1 min. Reuse the staged QA binary for all five captures under both locks, building only once per revision.
+16 Dec 2026 — Chromium refused a socket path nested under the worktree and Vite reloaded during the live test when generated tsconfig files changed. Cost ~30 seconds. Use a short temporary directory outside the worktree.
+16 Dec 2026 — First full gate terminated with SIGTERM at 269/1359 (~3 minutes). Its rank test still expected 476 entries. Update the contiguous range to 478, reap finished command sessions promptly and restart the full gate.

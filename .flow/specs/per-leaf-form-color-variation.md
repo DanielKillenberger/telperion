@@ -27,3 +27,7 @@ The existing blade already curls and has a seeded pair. Reuse both so the contro
 ## Digest
 
 [inferred] Replay the Unreal camera poses in WebGPU for comparable views. Vary blade expansion and colour across seeds. Check R1–R5 above within the material and renderer boundary. No open design questions.
+
+## QA camera decision
+
+At 98fd21bf the 40° maple macro failed the existing metallic-wash guard. Of 18,373 pixels flagged, 18,367 lay at x ≥ 940 on the cast ground shadow. Raising the view brought blue sky into the predicate and missed the sunlit surface. Keep the exact pose and cluster and use a 24° lens. The verifier, 1.5% threshold, lighting and separate grazing view stay fixed. Re-run the base and change with identical framing.
