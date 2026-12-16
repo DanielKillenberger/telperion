@@ -48,7 +48,7 @@ session, row table and library validation as the page's own controls.
   (`tools/call`). Together they encode Telperion's 5-step
   Proof-of-Unreachability Protocol (also available locally as
   `.claude/skills/report-engine-gap/SKILL.md`). The tool has zero side
-  effects: it validates that dials were audited and concrete boundary
+  effects: it validates that parameters were audited and concrete boundary
   experiments were run, optionally enriches the draft with live Studio state
   when `session_code` is provided and online, and returns standardized
   Markdown, a 1-click pre-filled GitHub new-issue URL (safely truncated if

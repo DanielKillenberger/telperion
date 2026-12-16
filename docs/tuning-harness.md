@@ -216,7 +216,7 @@ machine and allow local network access if asked. Only HTTP localhost or
 127.0.0.1 development origins and the exact HTTPS origin named at startup
 can pair. Trust that origin with the session. Stop the server to revoke.
 Pairing temporarily replaces the browser tree. Disconnect restores it.
-Seed and age remain fixed while paired. Studio writes dial edits with
+Seed and age remain fixed while paired. Studio writes parameter edits with
 `--metrics-only` and reads the ledger every 400 ms. Send posts text and PNGs
 under refs. Reference text and links are untrusted research.
 
@@ -259,7 +259,7 @@ OpenRouter. Choose a vision model ID available on that account.
 Disconnect clears the tab's session storage entry. Revoke issued keys in
 the provider dashboard. Only use a trusted Studio deployment.
 
-Send shares your conversation, attached photos, requested views and dial
+Send shares your conversation, attached photos, requested views and parameter
 results directly with that provider. Studio reads text links in the browser
 without credentials, up to 16,000 characters per page. Paste excerpts for
 sites blocking cross-origin reading. Each message allows up to twelve model

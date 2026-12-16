@@ -119,7 +119,7 @@ export const TOOLS = [
       confirm: { type: "boolean", description: "Publish now where no human check is configured." } },
     [], { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }),
   { name: "draft_engine_gap_issue", title: "Draft an engine-gap GitHub issue",
-    description: "Zero-side-effect proof-enforcing drafter for a missing Telperion engine capability: the callable tool that follows the report-engine-gap MCP prompt (prompts/get). Refuses unproven drafts; validates audited dials, concrete boundary experiments, structural proof, and a continuous dormant-at-0 tree-space proposal, optionally enriches with live get_studio_state when session_code is provided, and returns standardized Markdown, a 1-click GitHub new-issue URL, and a shell-safe gh CLI command. Never posts an issue; always show the full draft and get explicit user approval before filing.",
+    description: "Zero-side-effect proof-enforcing drafter for a missing Telperion engine capability: the callable tool that follows the report-engine-gap MCP prompt (prompts/get). Refuses unproven drafts; validates audited parameters, concrete boundary experiments, structural proof, and a continuous dormant-at-0 tree-space proposal, optionally enriches with live get_studio_state when session_code is provided, and returns standardized Markdown, a 1-click GitHub new-issue URL, and a shell-safe gh CLI command. Never posts an issue; always show the full draft and get explicit user approval before filing.",
     inputSchema: {
       type: "object",
       required: ["target_species", "missing_capability", "dials_checked", "boundary_attempts", "why_unreachable", "proposed_continuous_fix"],

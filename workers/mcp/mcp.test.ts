@@ -372,7 +372,7 @@ function sampleGapArgs(overrides: Record<string, unknown> = {}) {
         observed_result: "Height 12.5 m, foliage_instances 1200, floret_instances 0; crown widened laterally with no hanging curtain.",
       },
     ],
-    why_unreachable: "Current shoot tropism lacks progressive flexural droop along slender terminal whips, so no valid dial combination bends distal shoots past horizontal into hanging curtains.",
+    why_unreachable: "Current shoot tropism lacks progressive flexural droop along slender terminal whips, so no valid parameter combination bends distal shoots past horizontal into hanging curtains.",
     proposed_continuous_fix: "Add a continuous flexural droop trait (e.g. /traits/form/shootDroop, dormant at 0 so existing presets stay identical) applied inside the grow stage proportional to slenderness; acceptance check: 0 matches baseline and > 0 yields downward terminal tangent angles without pops across a walk.",
     references: [
       {

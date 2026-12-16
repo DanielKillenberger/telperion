@@ -38,7 +38,7 @@ The bridge prints a pairing code locally. Keep it out of messages and logs.
 8. If no parameter combination in the current tree space can reach the requested
    species or form, do not silently settle for a poor approximation. Follow
    `.claude/skills/report-engine-gap/SKILL.md` (Proof-of-Unreachability Protocol)
-   to audit dials, run boundary experiments, prove structural unreachability,
+   to audit parameters, run boundary experiments, prove structural unreachability,
    propose a continuous dormant-at-0 capability, and show a complete
    `[engine-gap]` GitHub issue draft for explicit user approval before filing.
 
