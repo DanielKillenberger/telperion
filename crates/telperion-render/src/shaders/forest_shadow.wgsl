@@ -33,8 +33,8 @@ fn twig_slot(k: u32) -> mat3x4<f32> {
     return mat3x4<f32>();
 }
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
-// The forest table used by the lit draw. Only the final atlas indices
-// are needed here, so the preceding material rows are opaque.
+// ForestMaterialGpu also supplies thickness (row 9.x) and form (row 21.z)
+// in addition to the atlas layer used for cutouts.
 struct CasterMaterial { rows: array<vec4f,22>, layers: vec4u }
 @group(1) @binding(1) var<storage,read> caster_materials: array<CasterMaterial>;
 @group(1) @binding(2) var<storage, read> limbs: array<LimbPose>;

@@ -6,3 +6,4 @@
 16 Dec 2026 — Isolated baseline and branch Landscape checks both missed growth p95 (about 2 minutes). Record worker count and run the same harness with browser hardware concurrency controlled to distinguish worker contention from shader time.
 16 Dec 2026 — Rebuilding browser Wasm during UE startup led to 19.22 ms synchronized frames against 4.98 ms isolated. About 1 minute for isolation. The GPU lock should cover renderer builds as well during performance runs.
 16 Dec 2026 — The long-lived Vite dev server exited during spruce orbit, costing roughly a minute. Use a fresh harness server for each live suite.
+16 Dec 2026 — Another SIGTERM interrupted the full gate at 939/1361 after three minutes. Launching the same queued gate as a user service isolates it from shell session cleanup.

@@ -25,6 +25,18 @@ const POSITION: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float
 const NORMAL: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![1 => Float32x3];
 const COORD: [wgpu::VertexAttribute; 2] = wgpu::vertex_attr_array![2 => Float32x2, 3 => Float32x4];
 
+/// One interleaved template format for camera, shadow and creek reflection.
+pub(crate) fn vertex_layout() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] {
+    let vertex = |attributes, floats: u64| {
+        Some(wgpu::VertexBufferLayout {
+            array_stride: floats * size_of::<f32>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes,
+        })
+    };
+    [vertex(&POSITION, 3), vertex(&NORMAL, 3), vertex(&COORD, 6)]
+}
+
 pub(crate) fn coordinates(element: &Element) -> Vec<f32> {
     let frames =
         telperion_materials::frame::frames(&element.positions, &element.coords, &element.indices);
@@ -138,13 +150,6 @@ impl FoliagePipelines {
         output: crate::pass::Surface,
     ) -> Self {
         let shader = crate::shaders::module(gpu, "foliage", crate::shaders::foliage());
-        let vertex = |attributes, floats: u64| {
-            Some(wgpu::VertexBufferLayout {
-                array_stride: floats * size_of::<f32>() as u64,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes,
-            })
-        };
         let select = SelectPipelines::new(gpu);
         let groups = [
             Some(layout),
@@ -152,7 +157,7 @@ impl FoliagePipelines {
             Some(shadow.layout()),
             Some(wind),
         ];
-        let buffers = [vertex(&POSITION, 3), vertex(&NORMAL, 3), vertex(&COORD, 6)];
+        let buffers = vertex_layout();
         let depth = crate::pass::prepass_pipeline(
             gpu,
             &groups,

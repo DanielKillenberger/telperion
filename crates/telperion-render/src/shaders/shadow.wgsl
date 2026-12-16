@@ -12,7 +12,7 @@ struct Light {
     motion_trunk: vec4<f32>,
     motion_branch: vec4<f32>,
     motion_gust: vec4<f32>,
-    twig_meta: vec4<f32>, // twig slots that can hold an impulse, reserved
+    twig_meta: vec4<f32>, // twig slot count, thickness, form variation, reserved
     twig: array<mat3x4<f32>, 8>, // the frame's twig contact impulses (`wind.wgsl`)
 };
 @group(0) @binding(0) var<uniform> light: Light;

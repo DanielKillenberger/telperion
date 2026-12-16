@@ -1,7 +1,7 @@
 //! The batched wood and foliage at one sample, for the creek's mirror
 //! (fn-393): the frame's own modules, layouts and vertex streams, drawn into
 //! the half-size reflected picture the water reads back.
-use super::{ForestBatch, FOLIAGE_NRM, FOLIAGE_POS, FOLIAGE_UV, WOOD_ATTRS};
+use super::{ForestBatch, WOOD_ATTRS};
 use crate::{
     device::Gpu,
     forest::{
@@ -60,11 +60,7 @@ impl ForestBatch {
             ],
             &self.foliage_module,
             surface,
-            &[
-                vtx(&FOLIAGE_POS, 12),
-                vtx(&FOLIAGE_NRM, 12),
-                vtx(&FOLIAGE_UV, 8),
-            ],
+            &crate::foliage::vertex_layout(),
             Depth::Surface,
             Stage::LIT,
             "forest foliage mirror",
