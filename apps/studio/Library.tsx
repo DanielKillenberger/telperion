@@ -50,15 +50,24 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
   view.current = { q, tag, tier, cards, offline, fetching, more };
   useEffect(() => {
     const task = new AbortController();
-    const again = () => { next(""); reload(n => n + 1); };
+    // The revision whose first page is being read again.
+    let reloading = "";
     // A throw leaves the revision unseen, so the watcher offers it again on its next tick.
     const stop = watch(async (now, before) => {
       count(now.total);
       const { q, tag, tier, cards, offline, fetching, more } = view.current;
-      // The Library has just come back, or trees were removed: read it afresh.
-      const fewer = before ? now.total < before.total : !q && !tag && !tier && !more && now.total < cards.length;
-      if (offline || fewer) return again();
       if (fetching) throw Error("A page is being read");
+      // The page read again for this revision arrived: it is at least as new as the summary.
+      if (reloading === now.revision && !offline) { reloading = ""; return; }
+      // The Library is unreachable, or trees were removed: read the first page
+      // again, on every tick until it arrives.
+      const fewer = before ? now.total < before.total : !q && !tag && !tier && !more && now.total < cards.length;
+      if (offline || fewer) {
+        reloading = now.revision;
+        next("");
+        reload(n => n + 1);
+        throw Error("Reading the Library again");
+      }
       const fresh = await newer({ q, tag, tier }, newest(cards) - OVERLAP_MS, task.signal);
       const same = view.current;
       if (same.q !== q || same.tag !== tag || same.tier !== tier || same.fetching) throw Error("The view moved");

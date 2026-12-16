@@ -107,18 +107,23 @@ describe("drawer", () => {
     const picker = render(createElement(Explorer, { model: { ...model, mapping: false }, take: () => {} }));
     expect(picker).toContain('<optgroup label="Library"><option value="' + elm.id + '">Wych elm</option>');
     expect(picker.match(/<optgroup label="Built-in">/g)).toHaveLength(3);
-    expect(picker).not.toContain("disabled");
-    // A corner whose Library tree has not arrived says so, and the blend cannot be taken to an editor.
-    const absent = { ...model, ids: [elm.id, ids[1], ids[2]], mapping: false, species: BUILTINS };
+    // A corner whose Library tree has not arrived says so. Nothing is blended, so
+    // there is no tree to read, compare or take to an editor, only another to pick.
+    const absent = { ...model, ids: [elm.id, ids[1], ids[2]], mapping: false, species: BUILTINS, params: null, traits: [] };
     const waiting = render(createElement(Explorer, { model: { ...absent, status: "loading" }, take: () => {} }));
     expect(waiting).toContain("Library tree (loading)");
     expect(waiting).toContain('role="status">Loading a tree from the Library');
-    expect(waiting).toMatch(/<button class="accent" disabled="">Edit in Studio/);
-    // One the Library does not hold is named as missing, never passed off as the built-in standing in.
+    expect(waiting).toContain("<select");
+    expect(waiting).not.toContain("Edit in Studio");
+    expect(waiting).not.toContain("differing");
+    // One the Library does not hold is named as missing, and no built-in is grown in its place.
     const missing = render(createElement(Explorer, { model: { ...absent, status: "missing" }, take: () => {} }));
     expect(missing).toContain("Unavailable Library tree");
-    expect(missing).toContain('role="alert">A tree in this blend is not in the Library');
-    expect(missing).toMatch(/<button class="accent" disabled="">Edit in Studio/);
+    expect(missing).toContain('role="alert">A tree in this blend is not in the Library, so nothing is blended');
+    expect(missing).not.toContain("Edit in Studio");
+    const lost = render(createElement(Explorer, { model: { ...absent, status: "missing", mapping: true }, take: () => {} }));
+    expect(lost).toContain("Tree-space map of");
+    expect(lost).not.toContain("Crown habit <b>");
   });
   it("offers exact edits as well as sliders for sun and wind", () => {
     const scene = { sunAzimuth: 34.5, sunElevation: 12.5, windStrength: 0.125 };

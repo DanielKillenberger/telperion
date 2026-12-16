@@ -169,6 +169,21 @@ describe("live refresh against the Library", () => {
     expect(newest(held)).toBe(121_000);
   });
 
+  it("dates every publication after the last, whatever the publishing Worker's clock says", async () => {
+    const { get, publish, sql } = origin();
+    const clock = vi.spyOn(Date, "now");
+    clock.mockReturnValue(200_000); await publish("Landed first");
+    const signal = new AbortController().signal;
+    const held = merge([] as Card[], await newer({}, 0, signal, get));
+    // A write that read its clock seven seconds earlier and landed later.
+    clock.mockReturnValue(193_000); await publish("Slow write");
+    const rows = sql.prepare("SELECT common_name,created_at FROM trees ORDER BY created_at").all();
+    expect(rows).toEqual([{ common_name: "Landed first", created_at: 200_000 }, { common_name: "Slow write", created_at: 200_001 }]);
+    // Even with no margin at all, the reader that holds the first is handed the second.
+    const fresh = await newer({}, newest(held) + 1, signal, get);
+    expect(fresh.map(c => c.common_name)).toEqual(["Slow write"]);
+  });
+
   it("offers a revision again until its change has been applied", async () => {
     const { get, publish } = origin();
     await publish("Elm");
@@ -271,6 +286,36 @@ describe("the species store", () => {
     await vi.advanceTimersByTimeAsync(0);
     await store.settled();
     expect(store.snapshot()).toBe(BUILTINS);
+    stop();
+  });
+
+  it("holds each built-in once when the Library carries the official rows too", async () => {
+    const { get, publish, sql } = origin();
+    const clock = vi.spyOn(Date, "now");
+    for (const [i, preset] of PRESETS.entries()) {
+      clock.mockReturnValue(1000 + i);
+      await publish(preset.name);
+      sql.prepare("UPDATE trees SET id=?,tier='official' WHERE common_name=?").run(preset.id, preset.name);
+    }
+    clock.mockReturnValue(5000); await publish("Community elm");
+    const store = librarySpace(get, tab());
+    let stop = store.follow();
+    await vi.advanceTimersByTimeAsync(0);
+    await store.settled();
+    const first = store.snapshot();
+    expect(first.map(s => s.id).slice(0, -1)).toEqual(PRESETS.map(p => p.id));
+    expect(first.at(-1)).toMatchObject({ name: "Community elm", library: true });
+    expect(first.slice(0, -1)).toEqual([...BUILTINS]);
+    // Read again in full after a restart: still one of each.
+    stop();
+    stop = store.follow();
+    await vi.advanceTimersByTimeAsync(0);
+    await store.settled();
+    expect(store.snapshot()).toBe(first);
+    const asked = vi.fn();
+    store.subscribe(asked);
+    await vi.advanceTimersByTimeAsync(POLL_MS * 3);
+    expect(asked).not.toHaveBeenCalled();
     stop();
   });
 

@@ -146,6 +146,13 @@ export function choose(dots: readonly (Spot & { id: string })[], at: Spot, id?: 
   return { ids, weights: ids.map((_, i) => Number(i === 0)) };
 }
 
+/** The species a press on dot `index` means. Species sharing its spot take
+ *  turns: a press while one of them is the whole blend gives the next. */
+export function turn<T extends Spot & { id: string }>(dots: readonly T[], index: number, held?: string): T {
+  const twins = dots.filter(dot => dot.x === dots[index].x && dot.y === dots[index].y);
+  return twins[(twins.findIndex(dot => dot.id === held) + 1) % twins.length];
+}
+
 export const LABEL_CHARS = 18;
 /** A species name cut to what a map label holds. */
 export const short = (name: string) => name.length > LABEL_CHARS ? name.slice(0, LABEL_CHARS - 1).trimEnd() + "…" : name;

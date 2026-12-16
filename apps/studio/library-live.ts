@@ -9,9 +9,10 @@ export interface Card {
 export interface Summary { total: number; latestCreatedAt: number | null; revision: string }
 
 export const POLL_MS = 1500;
-/** A card is dated when it is published, by the Worker that publishes it, so
- *  two publications close together can land in either order. Each refresh reads
- *  this far back before the newest card held, and `merge` drops what is already there. */
+/** A card is dated in the write that publishes it, later than every card
+ *  before it, so nothing newer can hide behind the newest card held. Each
+ *  refresh still reads this far back as a margin, and `merge` drops what is
+ *  already there. */
 export const OVERLAP_MS = 5000;
 const CHANNEL = "telperion.library";
 

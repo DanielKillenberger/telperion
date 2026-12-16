@@ -121,11 +121,13 @@ export async function publish(request: Request, env: Env) {
   }
   try {
     await env.THUMBS.put(key, image);
-    // Dated at publication, not reservation: a reader that asks for what is
-    // newer than the newest card it holds must never be behind a slow portrait.
+    // Dated at publication, and inside the one write that publishes it, later
+    // than every row the Library has: a reader asking for what is newer than
+    // the newest card it holds can never be behind a slow portrait or a slow write.
     const published = Date.now();
-    await db.prepare("UPDATE trees SET status='published',created_at=?,updated_at=? WHERE id=?")
-      .bind(published, published, id).run();
+    await db.prepare(`UPDATE trees SET status='published',updated_at=?,
+      created_at=max(?,coalesce((SELECT max(created_at)+1 FROM trees WHERE id<>?),0)) WHERE id=?`)
+      .bind(published, published, id, id).run();
   } catch (error) {
     await env.THUMBS.delete(key);
     await db.prepare("DELETE FROM trees WHERE id=?").bind(id).run();

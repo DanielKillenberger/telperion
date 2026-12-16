@@ -1,5 +1,6 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore, type PointerEvent } from "react";
 import type { Family } from "telperion";
+import type { GrowerParams } from "@telperion/render/params";
 import { readRow, type Value } from "@telperion/render/rows";
 import { library, type Species } from "./library-space";
 import { colors, SpaceMap } from "./SpaceMap";
@@ -11,9 +12,10 @@ const fallback = ["oregon-white-oak", "norway-spruce", "silver-birch"];
 type Status = "ready" | "loading" | "missing";
 const UNRESOLVED: Record<Status, string> = { ready: "", loading: "Library tree (loading)", missing: "Unavailable Library tree" };
 const NOTICE = {
-  loading: "Loading a tree from the Library. A built-in stands in until it arrives.",
-  missing: "A tree in this blend is not in the Library. A built-in stands in for it: pick another tree.",
+  loading: "Loading a tree from the Library. The blend grows once it arrives.",
+  missing: "A tree in this blend is not in the Library, so nothing is blended. Pick another tree.",
 };
+const NONE: Trait[] = [];
 
 export function useExplorer(
   seed: number,
@@ -41,22 +43,21 @@ export function useExplorer(
     setWeights([...nextWeights]);
     setPin(null);
   }, []);
-  // A corner whose species the store does not hold is unresolved: its slot's
-  // built-in grows in its place under a name that says so, and the blend
-  // cannot be taken to an editor until every corner is the species asked for.
+  // A corner whose species the store does not hold is unresolved, and nothing
+  // is blended until every corner is the species asked for: no built-in is
+  // grown in its place.
   const ready = useSyncExternalStore(library.subscribe, library.ready, library.ready);
   const byId = useMemo(() => new Map(species.map(s => [s.id, s])), [species]);
   const asked = ids.slice(0, weights.length);
   const absent = asked.some(id => !byId.has(id));
   const status: Status = !absent ? "ready" : ready ? "missing" : "loading";
   useEffect(() => status === "loading" ? library.follow() : undefined, [status]);
-  const corners = asked.map((id, i) => byId.get(id) ?? { ...byId.get(fallback[i])!, name: UNRESOLVED[status] });
-  const [a, b, c] = corners.map(s => s.family);
+  const [a, b, c] = asked.map(id => byId.get(id)?.family);
   // Keyed on the families themselves: a species landing elsewhere regrows nothing.
-  const plane = useMemo(() => spaceOf(c ? [a, b, c] : [a, b]), [a, b, c]);
-  const params = useMemo(() => blend(plane, weights, seed), [plane, weights, seed]);
+  const plane = useMemo(() => absent ? null : spaceOf([a!, b!, ...(c ? [c] : [])]), [absent, a, b, c]);
+  const params = useMemo(() => plane && blend(plane, weights, seed), [plane, weights, seed]);
   const dots = useMemo(() => species.map(s => ({ ...locate(s.family), id: s.id, name: s.name, library: s.library })), [species]);
-  const spot = useMemo(() => pin ?? locate(params.family), [pin, params]);
+  const spot = useMemo(() => pin ?? (params ? locate(params.family) : { x: .5, y: .5 }), [pin, params]);
   const chart = useCallback((on: boolean) => {
     onCommit?.("push");
     setMapping(on);
@@ -78,9 +79,9 @@ export function useExplorer(
     setIds(next.ids);
     setWeights(next.weights);
   }, [dots]);
-  const named = corners.map(s => s.name).join("\n");
+  const named = asked.map(id => byId.get(id)?.name ?? UNRESOLVED[status]).join("\n");
   const names = useMemo(() => named.split("\n"), [named]);
-  return { ids, select, weights, move, restore, params, traits: plane.traits, species, names, status, mapping, chart, dots, spot, place };
+  return { ids, select, weights, move, restore, params, traits: plane?.traits ?? NONE, species, names, status, mapping, chart, dots, spot, place };
 }
 
 type Model = ReturnType<typeof useExplorer>;
@@ -93,8 +94,8 @@ function percentages(weights: number[]) {
 }
 
 /** Hands the blend to an editor, its rows cited to the species at its corners and their weights. */
-export function transfer({ names, weights, params }: Pick<Model, "names" | "weights" | "params">,
-  edit: (params: Model["params"], source: string) => void) {
+export function transfer({ names, weights, params }: Pick<Model, "names" | "weights"> & { params: GrowerParams },
+  edit: (params: GrowerParams, source: string) => void) {
   edit(params, "Blended from " + percentages(weights).map((label, i) => names[i] + label.slice(1)).join(" & "));
 }
 
@@ -202,8 +203,7 @@ function Options({ species, id, status }: { species: readonly Species[]; id: str
 }
 
 /** What the map's point is made of, and where the tree it grows reads on both axes. */
-function Reading({ model }: { model: Model }) {
-  const { names, weights, params } = model;
+function Reading({ names, weights, params }: Pick<Model, "names" | "weights"> & { params: GrowerParams }) {
   const shares = percentages(weights).map((label, i) => ({ name: names[i], share: label.slice(2), color: colors[i], weight: weights[i] }))
     .filter(part => part.weight > .0005);
   const at = locate(params.family);
@@ -233,7 +233,7 @@ export function Explorer({ model, take }: { model: Model; take(): void }) {
     </div>
     {mapping ? <>
       <SpaceMap dots={model.dots} spot={model.spot} ids={ids.slice(0, weights.length)} weights={weights} place={model.place}/>
-      <Reading model={model}/>
+      {params && <Reading names={model.names} weights={weights} params={params}/>}
     </> : <div className={three ? "vertices three" : "vertices"}>
       {percentages(weights).map((label, i) => <div key={i} className="line">
         <button style={{color:colors[i]}} aria-label={"Snap to " + letters[i]}
@@ -249,9 +249,11 @@ export function Explorer({ model, take }: { model: Model; take(): void }) {
           onChange={e => move([1 - e.target.valueAsNumber, e.target.valueAsNumber])}/>}
     </div>}
     {status !== "ready" && <p className="unresolved" role={status === "missing" ? "alert" : "status"}>{NOTICE[status]}</p>}
-    <div className="line commit"><span>Fixed seed {params.seed}</span>
-      <button className="accent" disabled={status !== "ready"} onClick={take}>Edit in Studio →</button>
-    </div>
-    <Inspector key={ids.slice(0,weights.length).join()} family={params.family} traits={model.traits}/>
+    {params && <>
+      <div className="line commit"><span>Fixed seed {params.seed}</span>
+        <button className="accent" onClick={take}>Edit in Studio →</button>
+      </div>
+      <Inspector key={ids.slice(0,weights.length).join()} family={params.family} traits={model.traits}/>
+    </>}
   </div>;
 }

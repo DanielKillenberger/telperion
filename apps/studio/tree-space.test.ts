@@ -3,7 +3,7 @@ import { PRESETS, presetById } from "telperion";
 import { presetToParams, toFamily } from "@telperion/render/family";
 import { readRow } from "@telperion/render/rows";
 import { PARAMETERS } from "telperion/internal/parameters";
-import { AXES, blend, choose, differences, labels, LABEL_CHARS, locate, nearest, point, short, space, spaceOf, triangle } from "./tree-space";
+import { AXES, blend, choose, differences, labels, LABEL_CHARS, locate, nearest, point, short, space, spaceOf, triangle, turn } from "./tree-space";
 import { synthetic } from "../../scripts/mcp-seed-library.mjs";
 import { fromRecipe, recipe } from "./trees";
 
@@ -175,6 +175,21 @@ describe("blending anywhere on the map", () => {
     expect(choose(named, { x: .5, y: .5 }, "s2")).toEqual({ ids: ["s2", "s1", "s0"], weights: [1, 0, 0] });
     // A species that has left the Library is not chosen by its old name.
     expect(choose(named, { x: .5, y: .5 }, "gone")).toEqual(choose(named, { x: .5, y: .5 }));
+  });
+
+  it("lets every species on a shared spot be chosen by pressing it again", () => {
+    const dots = [{ x: .2, y: .2, id: "oak" }, { x: .5, y: .5, id: "built-in" }, { x: .5, y: .5, id: "variant" },
+      { x: .9, y: .1, id: "far" }, { x: .5, y: .5, id: "third" }];
+    // Whichever of the three the pointer finds, the first press is the first and each next press the next.
+    expect(turn(dots, 2).id).toBe("built-in");
+    expect(turn(dots, 1, "built-in").id).toBe("variant");
+    expect(turn(dots, 1, "variant").id).toBe("third");
+    expect(turn(dots, 4, "third").id).toBe("built-in");
+    // A dot alone is itself, pressed once or again.
+    expect(turn(dots, 0).id).toBe("oak");
+    expect(turn(dots, 0, "oak").id).toBe("oak");
+    expect(choose(dots, dots[1], turn(dots, 1, "built-in").id)).toMatchObject({ weights: [1, 0, 0] });
+    expect(choose(dots, dots[1], turn(dots, 1, "built-in").id).ids[0]).toBe("variant");
   });
 
   it("shares equally where the three nearest and the fourth are all equally far", () => {

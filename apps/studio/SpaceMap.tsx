@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type PointerEvent } from "react";
-import { AXES, labels, short, type Spot } from "./tree-space";
+import { AXES, labels, short, turn, type Spot } from "./tree-space";
 
 /** The colours of a blend's first, second and third species. */
 export const colors = ["#d2f29a", "#87d6fc", "#ffb382"];
@@ -48,6 +48,7 @@ export function SpaceMap({ dots, spot, ids, weights, place }: {
   const parts = ids.map((id, i) => ({ dot: dots.find(dot => dot.id === id), weight: weights[i], color: colors[i] }))
     .filter(part => part.dot && part.weight > .0005);
   const shown = hover >= 0 ? dots[hover] : undefined;
+  const twins = shown ? dots.filter(dot => dot.x === shown.x && dot.y === shown.y).length - 1 : 0;
   const tip = shown && px(shown);
   const library = dots.filter(dot => dot.library).length;
   return <figure className="space">
@@ -57,8 +58,9 @@ export function SpaceMap({ dots, spot, ids, weights, place }: {
         event.currentTarget.setPointerCapture(event.pointerId);
         const p = at(event);
         const on = closest(dots, p, SNAP);
-        // A press on a dot is that species by name, even where two share a spot.
-        if (on >= 0) place({ x: dots[on].x, y: dots[on].y }, dots[on].id);
+        // A press on a dot is a species by name; where several share the spot, each press is the next.
+        const one = on >= 0 && turn(dots, on, weights[0] === 1 ? ids[0] : undefined);
+        if (one) place({ x: one.x, y: one.y }, one.id);
         else place(free(p));
       }}
       onPointerMove={event => {
@@ -92,7 +94,7 @@ export function SpaceMap({ dots, spot, ids, weights, place }: {
       </g>; })}
       <circle className="marker" cx={marker.x} cy={marker.y} r="6"/>
       {tip && <text className="name tip" x={tip.x > W - 120 ? tip.x - 8 : tip.x + 8} y={tip.y < 22 ? tip.y + 16 : tip.y - 8}
-        textAnchor={tip.x > W - 120 ? "end" : "start"}>{short(shown.name)}</text>}
+        textAnchor={tip.x > W - 120 ? "end" : "start"}>{short(shown.name)}{twins ? ` +${twins} here` : ""}</text>}
     </svg>
     <figcaption>{dots.length} species on the map{library ? ` · ${library} from the Library` : " · built-ins only until the Library has trees"}</figcaption>
   </figure>;

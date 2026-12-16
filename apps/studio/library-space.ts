@@ -13,6 +13,8 @@ export interface Species { id: string; name: string; family: Family; library: bo
 export const BUILTINS: readonly Species[] = PRESETS.map(tree =>
   ({ id: tree.id, name: tree.name, family: presetToParams(tree).family, library: false }));
 
+const BUILTIN_IDS = new Set(BUILTINS.map(s => s.id));
+
 /** A Library card as a species, or nothing when this build would refuse its family. */
 export function admit(card: Card): Species | null {
   try {
@@ -50,6 +52,8 @@ export function librarySpace(get?: typeof fetch, page?: Parameters<typeof watch>
       newest = Math.max(newest, card.created_at ?? 0);
       if (known.has(card.id)) continue;
       known.add(card.id);
+      // The Library's official rows are the built-ins under their own ids: counted, never added twice.
+      if (BUILTIN_IDS.has(card.id)) continue;
       const one = whole && held.get(card.id) || admit(card);
       if (one) fresh.push(one);
     }
