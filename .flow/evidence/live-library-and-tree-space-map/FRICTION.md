@@ -15,3 +15,7 @@ Running `scripts/mcp-seed-library.mjs --synthetic 150` to film a live Library. P
 ## 2026-12-15 a direct /blend link redirects to / under `wrangler pages dev`
 
 Writing the browser QA. `apps/site-assets/_redirects` rewrites `/blend` to `/index.html` with 200, but `wrangler pages dev` answers `308 Location: /`, so a script that opens `/blend` lands on the Trees tab. Cost: about ten minutes and two failed QA runs. The QA opens `/` and clicks the Blend tab instead. Untouched by this spec and unchecked on production Pages; rewriting to `/` instead of `/index.html` is the usual remedy and would be its own small spec.
+
+## 2026-12-16 one `npm test` failure on the base under this Mac's Node
+
+Running the closing `npm test` (606 of 607 pass). `src/field/compile.test.ts` "resolves two concurrent default calls" fails alone too, on a file this branch does not touch: the test spies on `WebAssembly.compile`, and this Node's built-in fetch (undici's lazy llhttp) compiles a module of its own, so the spy counts 2. Cost: about ten minutes to tell it from the change. CI's Node is the check. Counting only calls made with the field's own bytes would make the test independent of the Node version; a one-line test fix outside this spec's scope.

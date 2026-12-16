@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PRESETS } from "telperion";
 import { data, family, local } from "../../tests/fixtures/library-env";
-import { merge, newer, newest, OVERLAP_MS, POLL_MS, watch, type Card, type Summary } from "./library-live";
+import { append, merge, newer, newest, OVERLAP_MS, POLL_MS, watch, type Card, type Summary } from "./library-live";
 import { admit, BUILTINS, librarySpace } from "./library-space";
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -43,6 +43,20 @@ describe("merge", () => {
     expect(next[3]).toBe(held[1]);
     expect(newest([card("a", 5), card("b", 9), card("c")])).toBe(9);
     expect(newest([])).toBe(0);
+  });
+
+  it("keeps the Library's order and leaves a later page's cards to that page", () => {
+    // Fifty cards inside the overlap, the first 24 held, then one more is published.
+    const all = Array.from({ length: 50 }, (_, i) => card("c" + String(i).padStart(2, "0"), 1000 + i)).reverse();
+    const held = all.slice(0, 24);
+    const next = merge(held, [card("new", 2000), ...all], true);
+    expect(next.map(c => c.id)).toEqual(["new", ...held.map(c => c.id)]);
+    // "Load more" then brings the rest once, whatever the refresh already saw.
+    const whole = append(merge(held, [card("new", 2000), ...all]), all.slice(24));
+    expect(whole.map(c => c.id)).toEqual(["new", ...all.map(c => c.id)]);
+    expect(new Set(whole.map(c => c.id)).size).toBe(whole.length);
+    // A card dated between two held ones takes its place between them.
+    expect(merge([card("z", 30), card("x", 10)], [card("y", 20)]).map(c => c.id)).toEqual(["z", "y", "x"]);
   });
 });
 
@@ -140,18 +154,38 @@ describe("live refresh against the Library", () => {
     await expect(newer({}, 0, signal, (async () => new Response("", { status: 503 })) as typeof fetch)).rejects.toThrow("Library HTTP 503");
   });
 
-  it("picks up a tree published late with an earlier creation time", async () => {
-    const { get, publish, sql } = origin();
+  it("picks up a tree whose portrait took far longer than the overlap to store", async () => {
+    const { get, publish } = origin();
     const clock = vi.spyOn(Date, "now");
-    clock.mockReturnValue(100_000); await publish("Slow portrait");
-    sql.exec("UPDATE trees SET status='reserved'");
     clock.mockReturnValue(101_000); await publish("Quick one");
     const signal = new AbortController().signal;
     let held = merge([] as Card[], await newer({}, 0, signal, get));
     expect(held.map(c => c.common_name)).toEqual(["Quick one"]);
-    sql.exec("UPDATE trees SET status='published'");
+    // Reserved before the quick one, published twenty seconds after it: dated at publication.
+    clock.mockReturnValueOnce(100_000).mockReturnValue(121_000); await publish("Slow portrait");
+    expect(121_000 - 101_000).toBeGreaterThan(OVERLAP_MS);
     held = merge(held, await newer({}, newest(held) - OVERLAP_MS, signal, get));
     expect(held.map(c => c.common_name)).toEqual(["Slow portrait", "Quick one"]);
+    expect(newest(held)).toBe(121_000);
+  });
+
+  it("offers a revision again until its change has been applied", async () => {
+    const { get, publish } = origin();
+    await publish("Elm");
+    let busy = true;
+    const applied: number[] = [];
+    const stop = watch(async now => {
+      if (busy) throw Error("A page is being read");
+      applied.push(now.total);
+    }, get, tab(), () => () => {});
+    await vi.advanceTimersByTimeAsync(POLL_MS * 2);
+    expect(applied).toEqual([]);
+    busy = false;
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+    expect(applied).toEqual([1]);
+    await vi.advanceTimersByTimeAsync(POLL_MS * 3);
+    expect(applied).toEqual([1]);
+    stop();
   });
 });
 
@@ -209,12 +243,45 @@ describe("the species store", () => {
     stop();
   });
 
+  it("forgets species removed while nothing followed it, and keeps the ones that stayed", async () => {
+    const { get, publish, call, sql } = origin();
+    const store = librarySpace(get, tab());
+    const clock = vi.spyOn(Date, "now");
+    clock.mockReturnValue(1000); await publish("Stays");
+    clock.mockReturnValue(2000); await publish("Goes");
+    expect(store.ready()).toBe(false);
+    let stop = store.follow();
+    await vi.advanceTimersByTimeAsync(0);
+    await store.settled();
+    expect(store.ready()).toBe(true);
+    const stays = store.snapshot().find(s => s.name === "Stays");
+    expect(store.snapshot()).toHaveLength(BUILTINS.length + 2);
+    stop();
+    // One removed and one published while the Blend tab was closed: the count alone would not show it.
+    sql.exec("DELETE FROM trees WHERE common_name='Goes'");
+    clock.mockReturnValue(3000); await publish("Arrives");
+    stop = store.follow();
+    await vi.advanceTimersByTimeAsync(0);
+    await store.settled();
+    expect(store.snapshot().filter(s => s.library).map(s => s.name)).toEqual(["Stays", "Arrives"]);
+    expect(store.snapshot().find(s => s.name === "Stays")).toBe(stays);
+    stop();
+    await call("admin/trees", { method: "DELETE" });
+    stop = store.follow();
+    await vi.advanceTimersByTimeAsync(0);
+    await store.settled();
+    expect(store.snapshot()).toBe(BUILTINS);
+    stop();
+  });
+
   it("keeps the built-ins when the Library is offline", async () => {
     const store = librarySpace((async () => { throw Error("offline"); }) as unknown as typeof fetch, tab());
     const stop = store.follow();
     await vi.advanceTimersByTimeAsync(POLL_MS * 2);
     await store.settled();
     expect(store.snapshot()).toBe(BUILTINS);
+    // Unreachable is an answer too: a tree asked for is then missing, not loading.
+    expect(store.ready()).toBe(true);
     stop();
   });
 });

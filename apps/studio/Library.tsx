@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } fr
 import { PRESETS, type TreePreset } from "telperion";
 import type { GrowerParams } from "@telperion/render/params";
 import { fields, type DraftState } from "./fit/draft";
-import { merge, newer, newest, OVERLAP_MS, watch, type Card } from "./library-live";
+import { append, merge, newer, newest, OVERLAP_MS, watch, type Card } from "./library-live";
 import { publish } from "./publish";
 import { libraryTree } from "./trees";
 import { Portrait } from "./Portrait";
@@ -46,25 +46,23 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
   const job = useRef<AbortController | null>(null);
   useEffect(() => () => job.current?.abort(), []);
   // What the watcher reads when the Library changes, without restarting it.
-  const view = useRef({ q, tag, tier, cards, offline, fetching });
-  view.current = { q, tag, tier, cards, offline, fetching };
+  const view = useRef({ q, tag, tier, cards, offline, fetching, more });
+  view.current = { q, tag, tier, cards, offline, fetching, more };
   useEffect(() => {
     const task = new AbortController();
-    let work = Promise.resolve();
     const again = () => { next(""); reload(n => n + 1); };
-    const stop = watch((now, before) => {
+    // A throw leaves the revision unseen, so the watcher offers it again on its next tick.
+    const stop = watch(async (now, before) => {
       count(now.total);
-      // Trees were removed, or the Library has just come back: read it afresh.
-      if (view.current.offline || before && now.total < before.total) return again();
-      // A page being read now is at least as new as this summary.
-      if (view.current.fetching) return;
-      work = work.then(async () => {
-        const { q, tag, tier, cards } = view.current;
-        const fresh = await newer({ q, tag, tier }, newest(cards) - OVERLAP_MS, task.signal);
-        const same = view.current;
-        if (task.signal.aborted || same.q !== q || same.tag !== tag || same.tier !== tier) return;
-        show(held => merge(held, fresh));
-      }).catch(() => {});
+      const { q, tag, tier, cards, offline, fetching, more } = view.current;
+      // The Library has just come back, or trees were removed: read it afresh.
+      const fewer = before ? now.total < before.total : !q && !tag && !tier && !more && now.total < cards.length;
+      if (offline || fewer) return again();
+      if (fetching) throw Error("A page is being read");
+      const fresh = await newer({ q, tag, tier }, newest(cards) - OVERLAP_MS, task.signal);
+      const same = view.current;
+      if (same.q !== q || same.tag !== tag || same.tier !== tier || same.fetching) throw Error("The view moved");
+      show(held => merge(held, fresh, !!more));
     });
     return () => { task.abort(); stop(); };
   }, []);
@@ -79,7 +77,7 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
         const result = await response.json();
         if (signal.aborted) return;
         if (!Array.isArray(result.cards)) throw Error();
-        show(old => cursor ? old.concat(result.cards) : result.cards);
+        show(old => cursor ? append(old, result.cards) : result.cards);
         page(result.cursor || "");
         fallback(false);
       } catch {

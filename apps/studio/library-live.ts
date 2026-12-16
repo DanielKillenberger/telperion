@@ -9,9 +9,9 @@ export interface Card {
 export interface Summary { total: number; latestCreatedAt: number | null; revision: string }
 
 export const POLL_MS = 1500;
-/** A tree is reserved, its portrait stored and only then published, so one
- *  created earlier can appear after a later one. Each refresh reads this far
- *  back before the newest card held, and `merge` drops what is already there. */
+/** A card is dated when it is published, by the Worker that publishes it, so
+ *  two publications close together can land in either order. Each refresh reads
+ *  this far back before the newest card held, and `merge` drops what is already there. */
 export const OVERLAP_MS = 5000;
 const CHANNEL = "telperion.library";
 
@@ -33,12 +33,25 @@ function heard(listener: () => void) {
 /** The newest creation time among cards, zero for none. */
 export const newest = (cards: Card[]) => cards.reduce((at, card) => Math.max(at, card.created_at ?? 0), 0);
 
-/** Puts cards not yet held in front, newest first, and leaves the held ones
- *  as they are, so a list drawn from the result redraws nothing it showed. */
-export function merge<T extends { id: string }>(held: T[], fresh: T[]): T[] {
+const order = (a: Dated, b: Dated) => (b.created_at ?? 0) - (a.created_at ?? 0) || (a.id < b.id ? 1 : -1);
+type Dated = { id: string; created_at?: number };
+
+/** Adds the cards not yet held, in the Library's own order (newest first),
+ *  and keeps the held ones as they are, so a list drawn from the result
+ *  redraws nothing it showed. With `partial`, the held list stops at a page
+ *  boundary: a card older than its last belongs to a later page and is left
+ *  for it. */
+export function merge<T extends Dated>(held: T[], fresh: T[], partial = false): T[] {
   const known = new Set(held.map(card => card.id));
-  const added = fresh.filter(card => !known.has(card.id) && known.add(card.id));
-  return added.length ? [...added, ...held] : held;
+  const floor = partial && held.length ? held[held.length - 1].created_at ?? 0 : -Infinity;
+  const added = fresh.filter(card => (card.created_at ?? 0) >= floor && !known.has(card.id) && known.add(card.id));
+  return added.length ? [...added, ...held].sort(order) : held;
+}
+
+/** A later page after the held cards, without any the list already holds. */
+export function append<T extends Dated>(held: T[], page: T[]): T[] {
+  const known = new Set(held.map(card => card.id));
+  return held.concat(page.filter(card => !known.has(card.id)));
 }
 
 /** Every published card created at or after `since` that matches `query`, newest first. */
@@ -66,8 +79,10 @@ interface Page {
 
 /** Reads the summary every POLL_MS while the page is visible, at once when it
  *  becomes visible or a publish is announced, and calls `changed` each time
- *  the revision moves. A hidden page asks nothing. Returns the stop. */
-export function watch(changed: (now: Summary, before: Summary | null) => void,
+ *  the revision moves. A revision counts as seen only once `changed` has
+ *  applied it: while it throws or rejects, every tick offers the same
+ *  revision again. A hidden page asks nothing. Returns the stop. */
+export function watch(changed: (now: Summary, before: Summary | null) => void | Promise<void>,
   get: typeof fetch = fetch, page: Page = document, listen = heard) {
   const task = new AbortController();
   let last: Summary | null = null;
@@ -81,11 +96,10 @@ export function watch(changed: (now: Summary, before: Summary | null) => void,
       const response = await get("/api/trees/summary", { signal: task.signal });
       const now = response.ok ? await response.json() as Summary : null;
       if (now && !task.signal.aborted && typeof now.revision === "string" && now.revision !== last?.revision) {
-        const before = last;
+        await changed(now, last);
         last = now;
-        changed(now, before);
       }
-    } catch { /* Offline or stopped: the next tick asks again. */ }
+    } catch { /* Offline, stopped or not yet applied: the next tick asks again. */ }
     asking = false;
     if (again) { again = false; void check(); }
   }

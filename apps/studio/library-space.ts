@@ -25,47 +25,81 @@ export function admit(card: Card): Species | null {
 /** One store of species. `follow` keeps it current while something shows it. */
 export function librarySpace(get?: typeof fetch, page?: Parameters<typeof watch>[2]) {
   let species = BUILTINS;
-  let seen = new Set(species.map(s => s.id));
+  // Every Library card read, admitted or not, and the newest of them.
+  let seen = new Set<string>();
   let latest = 0;
+  let ready = false;
   let work = Promise.resolve();
   let followers = 0;
   let stop: (() => void) | undefined;
   const listeners = new Set<() => void>();
+  const tell = () => { for (const listener of listeners) listener(); };
 
-  async function load(signal: AbortSignal) {
-    const cards = await newer({ families: "1" }, latest - OVERLAP_MS, signal, get);
+  /** Reads the cards since `from`. From zero it replaces what is held, so a
+   *  tree removed from the Library leaves the store in the same step. */
+  async function load(from: number, signal: AbortSignal) {
+    const cards = await newer({ families: "1" }, from, signal, get);
+    if (signal.aborted) return;
+    const whole = from <= 0;
+    const known = whole ? new Set<string>() : seen;
+    // A species still in the Library stays the same object, so its dot and any blend on it stand.
+    const held = new Map(species.map(s => [s.id, s]));
     const fresh: Species[] = [];
+    let newest = whole ? 0 : latest;
     for (const card of cards.reverse()) {
-      latest = Math.max(latest, card.created_at ?? 0);
-      if (seen.has(card.id)) continue;
-      seen.add(card.id);
-      const one = admit(card);
+      newest = Math.max(newest, card.created_at ?? 0);
+      if (known.has(card.id)) continue;
+      known.add(card.id);
+      const one = whole && held.get(card.id) || admit(card);
       if (one) fresh.push(one);
     }
-    if (!fresh.length || signal.aborted) return;
-    species = [...species, ...fresh];
-    for (const listener of listeners) listener();
+    seen = known;
+    latest = newest;
+    const next = whole ? fresh.length ? [...BUILTINS, ...fresh] : BUILTINS : fresh.length ? [...species, ...fresh] : species;
+    if (next.length === species.length && next.every((s, i) => s === species[i])) return;
+    species = next;
+    tell();
+  }
+
+  /** Brings the store to a summary. What it holds is read again in full when
+   *  it was not watching since its last read, when trees were removed, or when
+   *  the newer cards alone do not add up to the Library's count. */
+  async function reconcile(now: Summary, before: Summary | null, signal: AbortSignal) {
+    const whole = before ? now.total < before.total : seen.size > 0;
+    await load(whole ? 0 : latest - OVERLAP_MS, signal);
+    if (!whole && !signal.aborted && seen.size !== now.total) await load(0, signal);
   }
 
   function start() {
     const task = new AbortController();
-    const quiet = watch((now: Summary, before: Summary | null) => {
-      work = work.then(() => {
-        if (before && now.total < before.total) {
-          // Trees were removed: forget the Library's and read it again.
-          species = BUILTINS;
-          seen = new Set(species.map(s => s.id));
-          latest = 0;
-          for (const listener of listeners) listener();
-        }
-        return load(task.signal);
-      }).catch(() => { /* The Library is offline: the built-ins remain. */ });
-    }, get, page);
+    // The first read is over, arrived or not: what is absent now is not loading.
+    const arrived = () => {
+      if (ready || task.signal.aborted) return;
+      ready = true;
+      tell();
+    };
+    const ask: typeof fetch = async (...request) => {
+      try {
+        const response = await (get ?? fetch)(...request);
+        if (!response.ok) arrived();
+        return response;
+      } catch (error) {
+        arrived();
+        throw error;
+      }
+    };
+    const quiet = watch((now, before) => {
+      const done = reconcile(now, before, task.signal).finally(arrived);
+      work = done.catch(() => { /* The Library is offline: the built-ins remain. */ });
+      return done;
+    }, ask, page);
     return () => { task.abort(); quiet(); };
   }
 
   return {
     snapshot: () => species,
+    /** True once the Library has been read, or found unreachable, at least once. */
+    ready: () => ready,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

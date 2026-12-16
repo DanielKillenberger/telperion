@@ -76,7 +76,7 @@ describe("drawer", () => {
       params: blend(plane, [0.5, 0.5], 1),
       traits: plane.traits,
       restore: () => {}, species: BUILTINS, names: ["Oregon white oak", "Norway spruce"],
-      mapping: false, chart: () => {}, dots: [], spot: { x: 0, y: 0 }, place: () => {},
+      status: "ready" as const, mapping: false, chart: () => {}, dots: [], spot: { x: 0, y: 0 }, place: () => {},
     };
     const html = render(createElement(Explorer, { model, take: () => {} }));
     expect(html).toContain("Tree-Space Blend");
@@ -93,7 +93,7 @@ describe("drawer", () => {
     const plane = spaceOf(near.map(n => species[n.index].family));
     const model = {
       ids, select: () => {}, weights, move: () => {}, restore: () => {}, params: blend(plane, weights, 1), traits: plane.traits,
-      species, names: near.map(n => species[n.index].name), mapping: true, chart: () => {}, dots, spot: { x: .4, y: .5 }, place: () => {},
+      species, names: near.map(n => species[n.index].name), status: "ready" as "ready" | "loading" | "missing", mapping: true, chart: () => {}, dots, spot: { x: .4, y: .5 }, place: () => {},
     };
     const map = render(createElement(Explorer, { model, take: () => {} }));
     expect(map).toContain(`Tree-space map of ${species.length} species`);
@@ -107,9 +107,18 @@ describe("drawer", () => {
     const picker = render(createElement(Explorer, { model: { ...model, mapping: false }, take: () => {} }));
     expect(picker).toContain('<optgroup label="Library"><option value="' + elm.id + '">Wych elm</option>');
     expect(picker.match(/<optgroup label="Built-in">/g)).toHaveLength(3);
-    // A corner whose Library tree has not arrived yet still shows something to choose from.
-    const waiting = render(createElement(Explorer, { model: { ...model, ids: [elm.id, ids[1], ids[2]], mapping: false, species: BUILTINS }, take: () => {} }));
+    expect(picker).not.toContain("disabled");
+    // A corner whose Library tree has not arrived says so, and the blend cannot be taken to an editor.
+    const absent = { ...model, ids: [elm.id, ids[1], ids[2]], mapping: false, species: BUILTINS };
+    const waiting = render(createElement(Explorer, { model: { ...absent, status: "loading" }, take: () => {} }));
     expect(waiting).toContain("Library tree (loading)");
+    expect(waiting).toContain('role="status">Loading a tree from the Library');
+    expect(waiting).toMatch(/<button class="accent" disabled="">Edit in Studio/);
+    // One the Library does not hold is named as missing, never passed off as the built-in standing in.
+    const missing = render(createElement(Explorer, { model: { ...absent, status: "missing" }, take: () => {} }));
+    expect(missing).toContain("Unavailable Library tree");
+    expect(missing).toContain('role="alert">A tree in this blend is not in the Library');
+    expect(missing).toMatch(/<button class="accent" disabled="">Edit in Studio/);
   });
   it("offers exact edits as well as sliders for sun and wind", () => {
     const scene = { sunAzimuth: 34.5, sunElevation: 12.5, windStrength: 0.125 };

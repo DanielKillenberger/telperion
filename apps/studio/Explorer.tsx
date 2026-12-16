@@ -3,11 +3,17 @@ import type { Family } from "telperion";
 import { readRow, type Value } from "@telperion/render/rows";
 import { library, type Species } from "./library-space";
 import { colors, SpaceMap } from "./SpaceMap";
-import { AXES, blend, locate, nearest, point, spaceOf, triangle, type Spot, type Trait } from "./tree-space";
+import { AXES, blend, choose, locate, point, spaceOf, triangle, type Spot, type Trait } from "./tree-space";
 import "./explorer.css";
 
 const letters = ["A", "B", "C"];
 const fallback = ["oregon-white-oak", "norway-spruce", "silver-birch"];
+type Status = "ready" | "loading" | "missing";
+const UNRESOLVED: Record<Status, string> = { ready: "", loading: "Library tree (loading)", missing: "Unavailable Library tree" };
+const NOTICE = {
+  loading: "Loading a tree from the Library. A built-in stands in until it arrives.",
+  missing: "A tree in this blend is not in the Library. A built-in stands in for it: pick another tree.",
+};
 
 export function useExplorer(
   seed: number,
@@ -21,7 +27,7 @@ export function useExplorer(
   // `pin` is where the person last pressed; before that the marker stands
   // where the tree on screen reads on the plane.
   const [mapping, setMapping] = useState(false);
-  const [pin, setPin] = useState<Spot | null>(null);
+  const [pin, setPin] = useState<Spot & { id?: string } | null>(null);
   const select = useCallback((next: string[]) => {
     onCommit?.("push");
     setIds(next);
@@ -35,9 +41,16 @@ export function useExplorer(
     setWeights([...nextWeights]);
     setPin(null);
   }, []);
-  // A Library species still loading stands in as its slot's built-in until it arrives.
+  // A corner whose species the store does not hold is unresolved: its slot's
+  // built-in grows in its place under a name that says so, and the blend
+  // cannot be taken to an editor until every corner is the species asked for.
+  const ready = useSyncExternalStore(library.subscribe, library.ready, library.ready);
   const byId = useMemo(() => new Map(species.map(s => [s.id, s])), [species]);
-  const corners = ids.slice(0, weights.length).map((id, i) => byId.get(id) ?? byId.get(fallback[i])!);
+  const asked = ids.slice(0, weights.length);
+  const absent = asked.some(id => !byId.has(id));
+  const status: Status = !absent ? "ready" : ready ? "missing" : "loading";
+  useEffect(() => status === "loading" ? library.follow() : undefined, [status]);
+  const corners = asked.map((id, i) => byId.get(id) ?? { ...byId.get(fallback[i])!, name: UNRESOLVED[status] });
   const [a, b, c] = corners.map(s => s.family);
   // Keyed on the families themselves: a species landing elsewhere regrows nothing.
   const plane = useMemo(() => spaceOf(c ? [a, b, c] : [a, b]), [a, b, c]);
@@ -49,16 +62,25 @@ export function useExplorer(
     setMapping(on);
     setPin(null);
   }, [onCommit]);
-  const place = useCallback((at: Spot) => {
-    const near = nearest(dots, at.x, at.y);
+  const place = useCallback((at: Spot, id?: string) => {
+    const next = choose(dots, at, id);
     onCommit?.("replace");
-    setIds(near.map(n => dots[n.index].id));
-    setWeights(near.map(n => n.weight));
-    setPin(at);
+    setIds(next.ids);
+    setWeights(next.weights);
+    setPin({ ...at, id });
   }, [dots, onCommit]);
+  // The pin stays where it was pressed while species land or leave around
+  // it, so what it stands for is read again whenever the dots change.
+  useEffect(() => {
+    if (!pin) return;
+    const next = choose(dots, pin, pin.id);
+    if (next.ids.join() === asked.join() && next.weights.every((w, i) => w === weights[i])) return;
+    setIds(next.ids);
+    setWeights(next.weights);
+  }, [dots]);
   const named = corners.map(s => s.name).join("\n");
   const names = useMemo(() => named.split("\n"), [named]);
-  return { ids, select, weights, move, restore, params, traits: plane.traits, species, names, mapping, chart, dots, spot, place };
+  return { ids, select, weights, move, restore, params, traits: plane.traits, species, names, status, mapping, chart, dots, spot, place };
 }
 
 type Model = ReturnType<typeof useExplorer>;
@@ -169,10 +191,10 @@ const Rows = memo(function Rows({ traits, family }: Comparison) {
   </section>;
 });
 
-function Options({ species, id }: { species: readonly Species[]; id: string }) {
+function Options({ species, id, status }: { species: readonly Species[]; id: string; status: Model["status"] }) {
   const shelves = [["Built-in", species.filter(s => !s.library)], ["Library", species.filter(s => s.library)]] as const;
   return <>
-    {!species.some(s => s.id === id) && <option value={id}>Library tree (loading)</option>}
+    {!species.some(s => s.id === id) && <option value={id}>{UNRESOLVED[status]}</option>}
     {shelves.map(([label, trees]) => !!trees.length && <optgroup key={label} label={label}>
       {trees.map(tree => <option key={tree.id} value={tree.id}>{tree.name}</option>)}
     </optgroup>)}
@@ -194,7 +216,7 @@ function Reading({ model }: { model: Model }) {
 }
 
 export function Explorer({ model, take }: { model: Model; take(): void }) {
-  const { ids, select, weights, move, params, species, mapping, chart } = model;
+  const { ids, select, weights, move, params, species, status, mapping, chart } = model;
   const three = weights.length === 3;
   // The Library is read, and watched for new species, only while this panel is open.
   useEffect(() => library.follow(), []);
@@ -218,7 +240,7 @@ export function Explorer({ model, take }: { model: Model; take(): void }) {
           onClick={() => move(weights.map((_,j) => Number(i === j)), "push")}>{label}</button>
         <select aria-label={"Tree " + letters[i]} value={ids[i]}
           onChange={e => select(ids.map((id,j) => i === j ? e.target.value : id))}>
-          <Options species={species} id={ids[i]}/>
+          <Options species={species} id={ids[i]} status={status}/>
         </select>
       </div>)}
       {three ? <Pad weights={weights} move={move}/> :
@@ -226,8 +248,9 @@ export function Explorer({ model, take }: { model: Model; take(): void }) {
           type="range" min="0" max="1" step=".001" value={weights[1]}
           onChange={e => move([1 - e.target.valueAsNumber, e.target.valueAsNumber])}/>}
     </div>}
+    {status !== "ready" && <p className="unresolved" role={status === "missing" ? "alert" : "status"}>{NOTICE[status]}</p>}
     <div className="line commit"><span>Fixed seed {params.seed}</span>
-      <button className="accent" onClick={take}>Edit in Studio →</button>
+      <button className="accent" disabled={status !== "ready"} onClick={take}>Edit in Studio →</button>
     </div>
     <Inspector key={ids.slice(0,weights.length).join()} family={params.family} traits={model.traits}/>
   </div>;

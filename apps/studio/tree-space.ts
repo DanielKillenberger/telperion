@@ -116,22 +116,34 @@ export function locate(family: Family): Spot {
 }
 
 /** The three dots nearest a point and each one's share of the blend there,
- *  strongest first. Shares fall with squared distance, reach exactly one on a
- *  dot, and taper to nothing at the fourth dot's distance, so a dot joins or
- *  leaves the three with no share and the blend never jumps. */
+ *  strongest first. Shares fall with squared distance and taper to nothing at
+ *  the fourth dot's distance, so a dot joins or leaves the three with no share
+ *  and the blend never jumps. Dots standing exactly on the point share it
+ *  equally, which is the limit of approaching them. Where the three and the
+ *  fourth are all equally far no limit exists, and the three share equally. */
 export function nearest(dots: readonly Spot[], x: number, y: number): { index: number; weight: number }[] {
   const ranked = dots.map((dot, index) => ({ index, d2: (dot.x - x) ** 2 + (dot.y - y) ** 2 }))
     .sort((a, b) => a.d2 - b.d2 || a.index - b.index);
   const near = ranked.slice(0, 3);
+  const on = near.filter(dot => dot.d2 === 0).length;
+  if (on) return near.map(({ index }, i) => ({ index, weight: i < on ? 1 / on : 0 }));
   const reach = ranked[3] ? Math.sqrt(ranked[3].d2) : Infinity;
   const raw = near.map(({ d2 }) => {
     const taper = reach === Infinity ? 1 : Math.max(0, 1 - Math.sqrt(d2) / reach);
     return taper * taper / d2;
   });
   const sum = raw.reduce((a, b) => a + b, 0);
-  // On a dot, or with the three and the fourth all equally far, the nearest has it all.
-  const alone = near[0].d2 === 0 || !(sum > 0);
-  return near.map(({ index }, i) => ({ index, weight: alone ? Number(i === 0) : raw[i] / sum }));
+  return near.map(({ index }, i) => ({ index, weight: sum > 0 ? raw[i] / sum : 1 / near.length }));
+}
+
+/** The species and weights a point on the map stands for. With `id`, the
+ *  point is that species itself, whatever else stands on the same spot, and
+ *  its neighbours ride along at zero so the blend's corners stay filled. */
+export function choose(dots: readonly (Spot & { id: string })[], at: Spot, id?: string) {
+  const near = nearest(dots, at.x, at.y).map(({ index, weight }) => ({ id: dots[index].id, weight }));
+  if (id === undefined || !dots.some(dot => dot.id === id)) return { ids: near.map(n => n.id), weights: near.map(n => n.weight) };
+  const ids = [id, ...near.map(n => n.id).filter(other => other !== id)].slice(0, near.length);
+  return { ids, weights: ids.map((_, i) => Number(i === 0)) };
 }
 
 export const LABEL_CHARS = 18;

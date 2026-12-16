@@ -134,3 +134,4 @@
 /* The map needs its height: the panel scrolls as one sheet under it. */
 .exploring .scroll:not([hidden]):has(.mapping) { display:block;overflow-y:auto }
 .mapping .inspector { overflow:visible;min-height:0 }
+.unresolved { margin:8px 0 0;padding:8px 10px;border:1px solid #ffb38266;border-radius:8px;font-size:13px;line-height:1.35;color:#ffd9bd }

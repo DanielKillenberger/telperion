@@ -21,7 +21,7 @@ function closest(dots: Dot[], at: Spot, within: number) {
   for (const [i, dot] of dots.entries()) {
     const p = px(dot);
     const d2 = (p.x - at.x) ** 2 + (p.y - at.y) ** 2;
-    if (d2 <= best) { best = d2; found = i; }
+    if (d2 < best || found < 0 && d2 === best) { best = d2; found = i; }
   }
   return found;
 }
@@ -38,7 +38,7 @@ const Field = memo(function Field({ dots }: { dots: Dot[] }) {
 });
 
 export function SpaceMap({ dots, spot, ids, weights, place }: {
-  dots: Dot[]; spot: Spot; ids: string[]; weights: number[]; place(at: Spot): void;
+  dots: Dot[]; spot: Spot; ids: string[]; weights: number[]; place(at: Spot, id?: string): void;
 }) {
   const [hover, point] = useState(-1);
   const at = (event: PointerEvent<SVGSVGElement>) =>
@@ -57,7 +57,9 @@ export function SpaceMap({ dots, spot, ids, weights, place }: {
         event.currentTarget.setPointerCapture(event.pointerId);
         const p = at(event);
         const on = closest(dots, p, SNAP);
-        place(on >= 0 ? { x: dots[on].x, y: dots[on].y } : free(p));
+        // A press on a dot is that species by name, even where two share a spot.
+        if (on >= 0) place({ x: dots[on].x, y: dots[on].y }, dots[on].id);
+        else place(free(p));
       }}
       onPointerMove={event => {
         const p = at(event);

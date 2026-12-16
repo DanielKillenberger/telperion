@@ -3,7 +3,7 @@ import { PRESETS, presetById } from "telperion";
 import { presetToParams, toFamily } from "@telperion/render/family";
 import { readRow } from "@telperion/render/rows";
 import { PARAMETERS } from "telperion/internal/parameters";
-import { AXES, blend, differences, labels, LABEL_CHARS, locate, nearest, point, short, space, spaceOf, triangle } from "./tree-space";
+import { AXES, blend, choose, differences, labels, LABEL_CHARS, locate, nearest, point, short, space, spaceOf, triangle } from "./tree-space";
 import { synthetic } from "../../scripts/mcp-seed-library.mjs";
 import { fromRecipe, recipe } from "./trees";
 
@@ -146,18 +146,59 @@ describe("blending anywhere on the map", () => {
     }
   });
 
-  it.each([8, 50, 500])("recovers each of %i species exactly on its dot", count => {
+  it.each([8, 50, 500])("recovers each of %i species by a press on its dot, also where two share a spot", count => {
     const { families, dots } = population(count);
-    for (const [i, dot] of dots.entries()) {
-      const near = nearest(dots, dot.x, dot.y);
-      expect(near.map(n => n.weight)).toEqual([1, 0, 0]);
-      // Two species can share a spot; the dot gives one that stands there.
-      expect(dots[near[0].index]).toEqual(dot);
-      if (near[0].index !== i) continue;
-      const grown = blend(spaceOf(near.map(n => families[n.index])), near.map(n => n.weight), 7);
+    const named = dots.map((dot, i) => ({ ...dot, id: "s" + i }));
+    for (const [i, dot] of named.entries()) {
+      const { ids, weights } = choose(named, dot, dot.id);
+      expect(ids[0]).toBe(dot.id);
+      expect(new Set(ids).size).toBe(3);
+      expect(weights).toEqual([1, 0, 0]);
+      const grown = blend(spaceOf(ids.map(id => families[Number(id.slice(1))])), weights, 7);
       expect(grown.family).toEqual(families[i]);
     }
   });
+
+  it("shares a spot equally between the species standing on it, as approaching it does", () => {
+    const dots = [{ x: .2, y: .2 }, { x: .5, y: .5 }, { x: .5, y: .5 }, { x: .9, y: .1 }, { x: .1, y: .9 }];
+    expect(nearest(dots, .5, .5)).toEqual([{ index: 1, weight: .5 }, { index: 2, weight: .5 }, { index: 0, weight: 0 }]);
+    // A hair away the two still hold half each: the point itself is no jump.
+    const beside = nearest(dots, .5 + 1e-7, .5);
+    expect(beside.map(n => n.index).slice(0, 2)).toEqual([1, 2]);
+    expect(beside[0].weight).toBeCloseTo(.5, 6);
+    expect(beside[1].weight).toBeCloseTo(.5, 6);
+    // Three on one spot share it in thirds.
+    expect(nearest([...dots, { x: .5, y: .5 }], .5, .5).map(n => n.weight)).toEqual([1 / 3, 1 / 3, 1 / 3]);
+    // A free point between them is the nearest three; a press on one of them is that one alone.
+    const named = dots.map((dot, i) => ({ ...dot, id: "s" + i }));
+    expect(choose(named, { x: .5, y: .5 })).toEqual({ ids: ["s1", "s2", "s0"], weights: [.5, .5, 0] });
+    expect(choose(named, { x: .5, y: .5 }, "s2")).toEqual({ ids: ["s2", "s1", "s0"], weights: [1, 0, 0] });
+    // A species that has left the Library is not chosen by its old name.
+    expect(choose(named, { x: .5, y: .5 }, "gone")).toEqual(choose(named, { x: .5, y: .5 }));
+  });
+
+  it("shares equally where the three nearest and the fourth are all equally far", () => {
+    const square = [{ x: .4, y: .4 }, { x: .6, y: .4 }, { x: .4, y: .6 }, { x: .6, y: .6 }];
+    const near = nearest(square, .5, .5);
+    expect(near.map(n => n.index)).toEqual([0, 1, 2]);
+    for (const n of near) expect(n.weight).toBeCloseTo(1 / 3, 12);
+  });
+
+  it("reads a pinned point again when a species lands on it", () => {
+    const { dots } = population(50);
+    const named = dots.map((dot, i) => ({ ...dot, id: "s" + i }));
+    const pin = { x: .41, y: .57 };
+    const before = choose(named, pin);
+    expect(before.weights[0]).toBeLessThan(1);
+    const after = choose([...named, { ...pin, id: "landed" }], pin);
+    expect(after.ids[0]).toBe("landed");
+    expect(after.weights).toEqual([1, 0, 0]);
+    // A pin pressed on a species keeps that species when another lands on the same spot.
+    const held = choose([...named, { x: named[4].x, y: named[4].y, id: "twin" }], named[4], "s4");
+    expect(held.ids[0]).toBe("s4");
+    expect(held.weights).toEqual([1, 0, 0]);
+  });
+
 
   it.each([8, 50, 500])("changes every species' share continuously along a drag across %i species", count => {
     const { dots } = population(count);
@@ -198,6 +239,9 @@ describe("blending anywhere on the map", () => {
     expect(at.y).toBeGreaterThanOrEqual(Math.min(...ys) - 1e-9); expect(at.y).toBeLessThanOrEqual(Math.max(...ys) + 1e-9);
     // The recipe carries the specimen seed beside the rows; the family's own seed row is not a trait.
     expect(toFamily(fromRecipe(recipe(grown, "ordinary")))).toEqual(toFamily(grown));
+    // A blend that starts from a Library species has no built-in baseline and no
+    // opened preset to fall back on; Saved Looks must still be able to write it.
+    expect(toFamily(fromRecipe(recipe(grown)))).toEqual(toFamily(grown));
   });
 });
 

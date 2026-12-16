@@ -121,7 +121,11 @@ export async function publish(request: Request, env: Env) {
   }
   try {
     await env.THUMBS.put(key, image);
-    await db.prepare("UPDATE trees SET status='published' WHERE id=?").bind(id).run();
+    // Dated at publication, not reservation: a reader that asks for what is
+    // newer than the newest card it holds must never be behind a slow portrait.
+    const published = Date.now();
+    await db.prepare("UPDATE trees SET status='published',created_at=?,updated_at=? WHERE id=?")
+      .bind(published, published, id).run();
   } catch (error) {
     await env.THUMBS.delete(key);
     await db.prepare("DELETE FROM trees WHERE id=?").bind(id).run();
