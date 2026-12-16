@@ -255,7 +255,7 @@ impl Target {
         use wgpu::BufferUsages as U;
         let s = Slices::of(budget);
         let (vertex_slice, index_slice, record_slice) = (s.vertex, s.index, s.record);
-        let config = buffer(gpu, label, 720, U::UNIFORM);
+        let config = buffer(gpu, label, 736, U::UNIFORM);
         let totals = buffer(gpu, label, 192, U::STORAGE | U::COPY_SRC);
         let args = buffer(gpu, label, 64, U::STORAGE | U::INDIRECT | U::COPY_SRC);
         // The points' second slice, or where they fit one, a read-only

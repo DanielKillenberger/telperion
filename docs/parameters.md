@@ -156,38 +156,27 @@ How many sides each piece of wood is drawn with. Raising it makes the wood round
 - count (u32), sides, [3, 64], default 12
 - read by expand; removed growth path: as the direct build
 - checked: Surface site, rank 1, as invalid input `surface parameters`
-- note: Wood is drawn with at most `max(radialSegments, 4·lobes)` sides; a run whose widest ring stands within 0.2 mm of its circle with fewer takes the fewest that do (fn-362).
+- note: Wood is drawn with at most `radialSegments` sides (grown pipelines raise the floor to 20 sides, or 36 when `/surface/cambialFluting > 0`, unless capped by export detail); a run whose widest ring stands within 0.2 mm of its circle with fewer takes the fewest that do (fn-362).
 - blend: rounded to the nearest; dial: `radial_segments` (how many sides each piece of wood is drawn with), window its bounds (validated bound), steps 2 and 4, presets span [6, 18]
 
-### `/surface/lobes`
+### `/surface/cambialFluting`
 
-How many ridges run up around the trunk. Raising it gives the bark more flutes; zero leaves the section unfluted.
+Organic longitudinal cambial fluting and sinewy musclewood ridges along mature trunks and major boughs, driven by specimen seed and secondary thickening. Zero leaves stems unfluted; higher values sculpt deeper irregular sinew (hornbeam, fig, old olive) that fades smoothly to round wood on slender branches and twigs.
 
-- count (u32), lobes, [0, 16], default 5
-- read by expand; removed growth path: as the direct build
-- checked: Surface site, rank 2, as invalid input `surface parameters`
-- note: Raises the side count even at `lobeDepth` zero.
-- blend: rounded to the nearest; dial: `surface_lobes` (how many ridges run up around the trunk), window its bounds (validated bound), steps 2 and 4
-
-### `/surface/lobeDepth`
-
-How deep the flutes between those ridges cut, as a share of the wood's own radius. Bark furrows add to this authored depth as a function of stem girth, ridge scale and branching activity.
-
-- real, share of radius, [0, 0.9], default 0
+- real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
-- checked: Surface site, rank 3, as invalid input `surface parameters`
-- note: The effective depth also sets the junction clearance, leaf box, contact seating and plan scale, including when `lobes` is zero.
-- blend: linear; dial: `surface_lobe_depth` (how deep the flutes between those ridges cut, as a share of the radius, before the contribution from bark), window its bounds (validated bound), steps 0.15 and 0.3
+- checked: Surface site, rank 2, as invalid value `cambialFluting`
+- note: Attenuates smoothly to zero on slender branches and twigs so fluting expresses only on thickened trunks and major scaffolds; varies organically across specimen seeds.
+- blend: linear; dial: `cambial_fluting` (organic cambial fluting and musclewood sinew on mature trunks and major boughs), window its bounds (validated bound), steps 0.1 and 0.25
 
-### `/surface/twistRate`
+### `/surface/spiralGrain`
 
-How many turns those ridges make over the tree's height. Raising it winds them more tightly around the trunk.
+Natural helical spiral grain and twisted trunk vascular flow along the wood, in normalized turns over the tree's height (negative left-handed, positive right-handed; ±1 reaches ±2 full turns). Zero leaves grain straight; turns cambial flutes and bark grain coherently.
 
-- real, turns over the height, [-64, 64], default 0
+- real, turns / 2, [-1, 1], default 0
 - read by expand; removed growth path: as the direct build
-- checked: Surface site, rank 4, as invalid input `surface parameters`
-- dormant: unless `lobes` and the effective flute depth are both above zero
-- blend: linear; dial: `twist_rate` (how many turns those ridges make over the tree's height), window its bounds (validated bound), steps 1 and 2, presets span [-1.2, 3.6]
+- checked: Surface site, rank 3, as invalid value `spiralGrain`
+- blend: linear; dial: `spiral_grain` (helical spiral grain and twisted trunk vascular flow), window its bounds (validated bound), steps 0.15 and 0.35
 
 ### `/surface/flareRadius`
 
@@ -195,7 +184,7 @@ How much wider the trunk is where it meets the ground, as a multiple of its own 
 
 - real, multiple of radius, [1, 8], default 2.1
 - read by plan, expand; removed growth path: as the direct build
-- checked: Surface site, rank 5, as invalid input `surface parameters`
+- checked: Surface site, rank 4, as invalid input `surface parameters`
 - note: Applies by height, to branches near the ground too; seats leaves where surface contact is on.
 - blend: linear; dial: `flare_radius` (how much wider the trunk is at the ground, as a multiple of its radius), window its bounds (validated bound), steps 0.2 and 0.4, presets span [1.2, 2.4]
 
@@ -205,7 +194,7 @@ How far up the trunk that flare reaches, as a share of the height. Raising it ca
 
 - real, share of height, [0.0001, 1], default 0.022
 - read by expand; removed growth path: as the direct build
-- checked: Surface site, rank 6, as invalid input `surface parameters`
+- checked: Surface site, rank 5, as invalid input `surface parameters`
 - dormant: `flareRadius` one
 - blend: linear; dial: `flare_falloff` (how far up the bole that flare reaches, as a share of the height), window its bounds (validated bound), steps 0.15 and 0.3
 
@@ -215,7 +204,7 @@ How deep the trunk's base is sunk below the ground, as a share of the height. Ra
 
 - real, share of height, [0, 1], default 0.004
 - read by expand; removed growth path: as the direct build
-- checked: Surface site, rank 7, as invalid input `surface parameters`
+- checked: Surface site, rank 6, as invalid input `surface parameters`
 - note: Buries one ring per trunk run even with no flare.
 - blend: linear; dial: `flare_depth` (how deep the trunk's base is sunk below the ground, as a share of the height), window its bounds (validated bound), steps 0.15 and 0.3
 
@@ -225,7 +214,7 @@ How deeply a child branch is set into its parent at a fork. Raising it sinks the
 
 - real, share, [0, 0.9], default 0.5
 - read by expand; removed growth path: as the direct build
-- checked: Surface site, rank 8, as invalid input `surface parameters`
+- checked: Surface site, rank 7, as invalid input `surface parameters`
 - dormant: a stem that never forks
 - blend: linear; dial: `fork_socket` (how deeply a child branch is set into its parent at a fork), window its bounds (validated bound), steps 0.15 and 0.3
 
@@ -245,7 +234,7 @@ How much wood thickens at a fork. Raising it leaves a more pronounced collar whe
 
 - real, multiple of radius, [1, 4], default 1.35
 - read by plan, expand; removed growth path: as the direct build
-- checked: Surface site, rank 9, as invalid input `surface parameters`
+- checked: Surface site, rank 8, as invalid input `surface parameters`
 - dormant: a stem that never forks
 - note: Seats leaves and sizes the leaf box where surface contact is on.
 - blend: linear; dial: `fork_swell` (how much wood thickens at a fork), window its bounds (validated bound), steps 0.5 and 1

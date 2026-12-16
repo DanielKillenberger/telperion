@@ -87,8 +87,10 @@ fn every_preset_is_the_family_it_was() {
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401), keeps 5 live /skeleton/bias/supernatural rows, compacts wires 0..400.
         // umbellate-crown-release appends /traits/form/crownArrest at wire 401 (402 total rows).
-        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 402–403.
-        4_334_042_160_808_149_345,
+        // per-leaf-form-color-variation appends the material rows at wires 402–403.
+        // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15),
+        // appends /surface/{cambialFluting,spiralGrain} (wires 404-405), and updates Laurelin & Telperion.
+        774_997_531_603_523_097,
         "{}",
         digest(&text)
     );
@@ -172,8 +174,10 @@ fn every_walk_is_the_walk_it_was() {
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
         // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
-        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 402–403.
-        13_866_887_827_884_748_969,
+        // per-leaf-form-color-variation appends the material rows at wires 402–403.
+        // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15),
+        // appends /surface/{cambialFluting,spiralGrain} (wires 404-405), and updates Laurelin & Telperion.
+        8_826_486_465_283_678_718,
         "{}",
         digest(&text)
     );
@@ -221,8 +225,10 @@ fn every_override_reads_and_writes_as_it_did() {
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401) and tests supernatural optional overrides.
         // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
-        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 402–403.
-        15_604_327_880_577_436_431,
+        // per-leaf-form-color-variation appends the material rows at wires 402–403.
+        // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15)
+        // and appends /surface/{cambialFluting,spiralGrain} (wires 404-405).
+        13_848_206_966_739_085_807,
         "{}",
         digest(&text)
     );
@@ -303,8 +309,10 @@ fn every_refusal_is_the_refusal_it_was() {
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
         // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
-        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 402–403.
-        9_164_815_827_720_636_031,
+        // per-leaf-form-color-variation appends the material rows at wires 402–403.
+        // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15)
+        // and appends /surface/{cambialFluting,spiralGrain} (wires 404-405).
+        7_698_628_831_960_923_023,
         "{}",
         digest(&text)
     );

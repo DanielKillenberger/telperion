@@ -1197,7 +1197,6 @@ fn stool_grounding_is_continuous_across_stool_height_boundary() {
     };
     let params = SurfaceParams {
         flare_radius: 1.0,
-        lobe_depth: 0.0,
         fork_swell: 1.0,
         ..SurfaceParams::default()
     };
@@ -1491,7 +1490,6 @@ fn child_socket_matches_smoothed_grounded_stool_bearer() {
     };
     let params = SurfaceParams {
         flare_radius: 1.0,
-        lobe_depth: 0.0,
         fork_swell: 1.0,
         ..SurfaceParams::default()
     };

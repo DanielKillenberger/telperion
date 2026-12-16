@@ -119,12 +119,13 @@ pub(super) fn prepare(
                 f.limb_order,
             )?;
         } else if let Some(element) = element.as_ref() {
-            leaf_plan = plan::plan(
+            leaf_plan = plan::plan_with_furrow(
                 tree,
                 input.envelope,
                 input.canopy,
                 Some(twig),
                 &input.surface,
+                input.furrow_depth,
                 element,
                 f.limb_order,
                 input.seed,
@@ -132,12 +133,13 @@ pub(super) fn prepare(
         }
         #[cfg(not(feature = "geometry"))]
         if let Some(element) = element.as_ref() {
-            leaf_plan = plan::plan(
+            leaf_plan = plan::plan_with_furrow(
                 tree,
                 input.envelope,
                 input.canopy,
                 Some(twig),
                 &input.surface,
+                input.furrow_depth,
                 element,
                 f.limb_order,
                 input.seed,

@@ -262,6 +262,20 @@ const RETIRED: &[(&str, &str)] = &[
         "/canopy/shortShootSpread is retired: a short shoot is an engine axis that bears its \
          leaves at its tip, /space/ages/N/clusterLeaves and clusterSpread (fn-223)",
     ),
+    (
+        "/surface/lobes",
+        "/surface/lobes is retired: rigid periodic trunk lobes were replaced by continuous \
+         organic /surface/cambialFluting (0..=1)",
+    ),
+    (
+        "/surface/lobeDepth",
+        "/surface/lobeDepth is retired: periodic trunk lobe depth was replaced by continuous \
+         organic /surface/cambialFluting (0..=1)",
+    ),
+    (
+        "/surface/twistRate",
+        "/surface/twistRate is retired: use continuous helical /surface/spiralGrain (-1..=1)",
+    ),
 ];
 
 /// Why the row at `path` is refused if the catalogue retired it (exact path or

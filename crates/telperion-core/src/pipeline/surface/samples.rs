@@ -4,33 +4,38 @@
 //! into the socket of the wood it forks off. Wherever a run's wood thins, at
 //! a fork of stems or anywhere else, the drawn girth eases into it.
 use super::{
+    fluting,
     paths::{Paths, Run},
-    stool, Sample, SurfaceParams,
+    stool, Sample, SurfaceExtra, SurfaceParams,
 };
 use crate::{
     math::{smoothstep, Transcendental, Vec3},
     tree::Tree,
 };
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn sample_path(
     tree: &Tree,
     height: f64,
     params: &SurfaceParams,
+    extra: SurfaceExtra,
     paths: &Paths,
     run: &Run,
     distance: &[f64],
     samples: &mut Vec<Sample>,
 ) {
-    sample_unshaped(tree, height, params, paths, run, distance, samples);
+    sample_unshaped(tree, height, params, extra, paths, run, distance, samples);
     if let Some(section) = super::section::of(tree, paths, run) {
         super::section::reshape(section, samples);
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn sample_unshaped(
     tree: &Tree,
     height: f64,
     params: &SurfaceParams,
+    extra: SurfaceExtra,
     paths: &Paths,
     run: &Run,
     distance: &[f64],
@@ -74,6 +79,7 @@ fn sample_unshaped(
                 tree,
                 height,
                 params,
+                extra,
                 paths,
                 parent,
                 distance,
@@ -115,6 +121,7 @@ fn sample_unshaped(
                         tree,
                         height,
                         params,
+                        extra,
                         bearer,
                         trunk_nodes,
                         &flare,
@@ -128,6 +135,7 @@ fn sample_unshaped(
         let stool_w = branch_run(
             tree,
             params,
+            extra,
             path_nodes,
             parent.trunk,
             bearer,
@@ -141,7 +149,7 @@ fn sample_unshaped(
         stool::smooth_thick_centerline(tree, path_nodes, false, &paths.pinned, samples);
         if stool_w > 0.0 {
             stool::ground_column(
-                tree, height, params, path_nodes, bearer, &flare, stool_w, samples,
+                tree, height, params, extra, path_nodes, bearer, &flare, stool_w, samples,
             );
         }
     }
@@ -246,6 +254,7 @@ fn trunk_run(
 fn branch_run(
     tree: &Tree,
     params: &SurfaceParams,
+    extra: SurfaceExtra,
     path_nodes: &[usize],
     parent_trunk: bool,
     parent_nodes: &[usize],
@@ -257,8 +266,8 @@ fn branch_run(
     pinned: &[bool],
 ) -> f64 {
     let nodes = &tree.nodes;
-    let depth = params.lobe_depth;
-    let segments = params.radial_segments.max(params.lobes * 4) as usize;
+    let depth = fluting::skin_depth(params, extra.furrow_depth);
+    let segments = fluting::ring_segments(params, extra);
     let swell = params.fork_swell;
     let attach = path_nodes[0];
     let first = path_nodes[1];
@@ -266,7 +275,7 @@ fn branch_run(
     let pr = nodes[attach].radius;
     let away = (nodes[first].position - nodes[attach].position).normalized();
     // Allow for the narrow side of a loaded parent at any inclination.
-    let narrow = super::section::oval(pr, depth, 0.0, 1.0).0;
+    let narrow = super::section::oval(pr, extra.furrow_depth, 0.0, 1.0).0;
     let inscribed =
         pr * narrow * (1.0 - depth) * (std::f64::consts::PI / segments as f64).cos_fixed();
     let attach_pos = nodes[attach].position + offset;

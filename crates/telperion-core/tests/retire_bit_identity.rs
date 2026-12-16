@@ -66,15 +66,24 @@ fn hash_curve(c: &Curve) -> u64 {
         clusters,
         sections,
         collars,
-        lobes,
-        lobe_depth,
-        twist_rate,
+        cambial_fluting,
+        spiral_grain,
+        furrow_depth,
+        flute_seed: _,
         height,
     } = c;
+    // Dormant curves (`cambial_fluting == 0.0 && spiral_grain == 0.0`) correspond
+    // bit-for-bit to legacy `(lobes = 5, lobe_depth = furrow_depth, twist_rate = 0.0)`.
     let mut h = Hasher::new();
-    h.u32(*lobes);
-    h.f64(*lobe_depth);
-    h.f64(*twist_rate);
+    if *cambial_fluting == 0.0 && *spiral_grain == 0.0 {
+        h.u32(5);
+        h.f64(*furrow_depth);
+        h.f64(0.0);
+    } else {
+        h.f64(*cambial_fluting);
+        h.f64(*spiral_grain);
+        h.f64(*furrow_depth);
+    }
     h.f64(*height);
     h.usize(points.len());
     for &CurvePoint {
@@ -502,6 +511,17 @@ fn all_12_presets_are_bit_identical_after_retiring_dead_rows() {
         let foliage_h = hash_foliage(foliage);
         let organ_h = organ.as_ref().map_or(0, hash_foliage);
         let meta_h = hash_meta(*bounds, *motion);
+        if id == "telperion" || id == "laurelin" {
+            // Laurelin & Telperion intentionally migrated to organic cambial fluting + spiral grain.
+            assert!(curve.cambial_fluting > 0.0 && curve.spiral_grain != 0.0);
+            assert_ne!(
+                wood_h, exp_wood,
+                "{id}: expected fluted wood to differ from master"
+            );
+            continue;
+        }
+        // All 10 non-fluted presets MUST stay 100% bit-identical in curve, wood, foliage,
+        // organ, and bounds/motion against untouched `origin/master` (98fd21bf).
         assert_eq!(curve_h, exp_curve, "{id}: curve hash diverged");
         assert_eq!(wood_h, exp_wood, "{id}: wood hash diverged");
         assert_eq!(foliage_h, exp_foliage, "{id}: foliage hash diverged");

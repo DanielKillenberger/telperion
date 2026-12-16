@@ -6,9 +6,23 @@ use crate::pipeline::surface::curve::{CurveRun, CLUSTER};
 /// The most a polygon of `n` sides through the lobed outline
 /// `ρ(1 + d·cos(kθ))` stands off it, in the outline's own units: each
 /// outline point's distance from the chord of its side.
-fn polygon_error(rho: f64, lobes: u32, depth: f64, n: u32) -> f64 {
+fn polygon_error(rho: f64, cambial_fluting: f64, seed: u32, n: u32) -> f64 {
+    let basis = crate::pipeline::surface::fluting::CambialBasis::from_seed(seed);
     let at = |t: f64| {
-        let r = rho * (1.0 + depth * (f64::from(lobes) * t).cos());
+        let p = crate::pipeline::surface::fluting::eval_profile(
+            cambial_fluting,
+            0.0,
+            0.0,
+            &basis,
+            10.0,
+            0.40,
+            2.0,
+            0.0,
+            t,
+            false,
+        )
+        .0;
+        let r = rho * p;
         Vec3::new(r * t.cos(), r * t.sin(), 0.0)
     };
     let step = std::f64::consts::TAU / f64::from(n);
@@ -27,18 +41,14 @@ fn polygon_error(rho: f64, lobes: u32, depth: f64, n: u32) -> f64 {
 
 #[test]
 fn a_lobed_ring_takes_the_sides_its_outline_needs() {
-    for (rho, lobes, depth) in [(2.0, 12, 0.4), (40.0, 7, 0.11), (300.0, 4, 0.24)] {
-        let curve = Curve {
-            lobes,
-            lobe_depth: depth,
-            height: 1.0,
-            ..Curve::default()
-        };
-        let n = sides(rho * (1.0 + depth), 0.25, curve.bend(depth));
-        let off = polygon_error(rho, lobes, depth, n);
+    for (rho, fluting) in [(2.0, 1.0), (40.0, 0.5), (300.0, 0.85)] {
+        let (depth, bend) =
+            crate::pipeline::surface::fluting::ring_depth_and_bend(fluting, 0.0, 0.40, false);
+        let n = sides(rho * (1.0 + depth), 0.25, bend);
+        let off = polygon_error(rho, fluting, 42, n);
         assert!(
             off <= 0.25,
-            "{lobes} lobes at {rho} px: {n} sides stand {off} px off"
+            "fluting {fluting} at {rho} px: {n} sides stand {off} px off"
         );
     }
 }
@@ -61,6 +71,10 @@ fn straight(count: usize, length: f64) -> Vec<CurvePoint> {
 
 #[test]
 fn twisting_lobes_keep_the_rings_that_hold_their_turn() {
+    let mut points = straight(CLUSTER, 1.0);
+    for p in &mut points {
+        p.radius = 0.25;
+    }
     let run = CurveRun {
         first: 0,
         count: CLUSTER as u32,
@@ -68,25 +82,43 @@ fn twisting_lobes_keep_the_rings_that_hold_their_turn() {
         root: false,
         parent: u32::MAX,
         section: None,
-        largest_radius: 0.1,
+        largest_radius: 0.25,
     };
-    let mut curve = Curve::of_runs(straight(CLUSTER, 1.0), vec![run]);
+    let mut curve = Curve::of_runs(points, vec![run]);
     let round = curve.clusters[0].errors;
     assert!(
         round.iter().all(|&e| e < 1e-9),
         "a straight round run has no error: {round:?}"
     );
-    (curve.lobes, curve.lobe_depth, curve.twist_rate) = (4, 0.24, 1.0);
+    (curve.cambial_fluting, curve.spiral_grain) = (0.85, 0.5);
     let mut made = Vec::new();
     super::super::super::clusters(&curve, 0, &run, &mut made);
     let twisted = made[0].errors;
-    // Skipping half the turn's rings at the top level leaves the lobes'
-    // whole depth in doubt: 0.1 m × 0.24 × 2.
+    // Skipping half the turn's rings on a mature trunk (`r = 0.25 m`, full weight)
+    // leaves the flutes' depth in doubt: 0.25 m × 0.24 × 0.85 × 1.16 × 2 ≈ 0.118 m.
     assert!(
         twisted[LEVELS - 1] > 0.04,
         "the twist was not measured: {twisted:?}"
     );
     assert!(twisted[1] > 0.0 && twisted[1] < twisted[LEVELS - 1]);
+    // Slender branches below CAMBIAL_R_LO stay strictly unfluted (zero twist error).
+    let mut slender_points = straight(CLUSTER, 1.0);
+    for p in &mut slender_points {
+        p.radius = 0.04;
+    }
+    let slender_run = CurveRun {
+        largest_radius: 0.04,
+        ..run
+    };
+    let mut slender = Curve::of_runs(slender_points, vec![slender_run]);
+    (slender.cambial_fluting, slender.spiral_grain) = (0.85, 0.5);
+    let mut slender_made = Vec::new();
+    super::super::super::clusters(&slender, 0, &slender_run, &mut slender_made);
+    assert!(
+        slender_made[0].errors.iter().all(|&e| e < 1e-9),
+        "slender branch below CAMBIAL_R_LO must have zero twist error: {:?}",
+        slender_made[0].errors
+    );
 }
 
 #[test]
@@ -188,8 +220,7 @@ fn tapering_flutes_resolve_the_changing_crest() {
     let curve = Curve {
         points,
         height: 1.0,
-        lobes: 4,
-        lobe_depth: 0.05,
+        furrow_depth: 0.05,
         ..Default::default()
     };
     let errors = super::super::super::ladder(&curve.points, &curve, false, false);
@@ -207,12 +238,12 @@ fn tapering_flutes_resolve_the_changing_crest() {
         &curve.points[2],
         &viewer,
         0.25,
-        curve.outline(&curve.points[0], &curve.points[2], false),
-        curve.lobe_depth,
+        curve.outline(&curve.points[0], &curve.points[2], false, false),
+        curve.furrow_depth,
     );
     let crest = |t: f64| {
         let radius = 0.115 - 0.087 * t;
-        radius * (1.0 + 0.05 * crate::pipeline::surface::section::fluting(radius, 0.05))
+        radius * (1.0 + 0.05 * crate::pipeline::surface::fluting::furrow_weight(radius))
     };
     for i in 0..1000 {
         let t = i as f64 / 1000.0;
@@ -234,8 +265,7 @@ fn horizontal_taper_resolves_the_narrow_axis() {
     let curve = Curve {
         points,
         height: 1.0,
-        lobes: 4,
-        lobe_depth: 0.05,
+        furrow_depth: 0.05,
         ..Default::default()
     };
     let errors = super::super::super::ladder(&curve.points, &curve, false, false);
@@ -259,8 +289,8 @@ fn horizontal_taper_resolves_the_narrow_axis() {
         &curve.points[2],
         &viewer,
         0.25,
-        curve.outline(&curve.points[0], &curve.points[2], false),
-        curve.lobe_depth,
+        curve.outline(&curve.points[0], &curve.points[2], false, false),
+        curve.furrow_depth,
     );
     for i in 0..1000 {
         let t = f64::from(i) / 1000.0;
@@ -319,7 +349,7 @@ fn taper_ellipse_stays_within_the_angular_error() {
         p.radius = 0.04;
     }
     let (mut curve, viewer) = taper_fixture(points, 600.0);
-    curve.lobe_depth = 0.05;
+    curve.furrow_depth = 0.05;
     let n = curve.plan(0, &viewer, 0.5).unwrap().rings[0].sides;
     let step = std::f64::consts::TAU / f64::from(n);
     let at = |t| curve.vertex(&curve.points[0], t, 0.0, false, false).0;

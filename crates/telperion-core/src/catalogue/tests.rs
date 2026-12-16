@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 404);
+    assert_eq!(paths.len(), 403);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -186,7 +186,10 @@ fn the_deprecated_rows_parse_overlay_and_serialise_as_before() {
 fn every_row_has_its_own_rank_on_the_wire() {
     let mut ranks: Vec<u16> = entries().map(|e| e.info().wire).collect();
     ranks.sort_unstable();
-    assert_eq!(ranks, (0..404).collect::<Vec<u16>>());
+    // Retired `/surface/{lobes,lobeDepth,twistRate}` vacated wire ranks 13..=15;
+    // `/traits/form/crownArrest` is at 401 and `/surface/{cambialFluting,spiralGrain}` at 404..=405.
+    let expected: Vec<u16> = (0..=405).filter(|r| !(13..=15).contains(r)).collect();
+    assert_eq!(ranks, expected);
 }
 
 /// Every live catalogue row names at least one stage that reads it; only the

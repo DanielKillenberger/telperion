@@ -463,9 +463,9 @@ fn trunk_buttress_swells_at_root_azimuth_recesses_in_valleys_and_has_exact_norma
     // Active twisting flutes + trunk buttress: analytical normal matches finite difference
     // across crest and flank because d(width)/ds includes the axial twist derivative of profile.
     curve.height = 12.0;
-    curve.lobes = 6;
-    curve.lobe_depth = 0.1;
-    curve.twist_rate = 2.0;
+    curve.cambial_fluting = 0.7;
+    curve.spiral_grain = 0.6;
+    curve.flute_seed = 42;
     for theta_t in [0.0, 0.22] {
         let y = 0.25;
         let p_mid = make_pt(y);
@@ -483,9 +483,8 @@ fn trunk_buttress_swells_at_root_azimuth_recesses_in_valleys_and_has_exact_norma
             n_analytic.dot(n_fd)
         );
     }
-    curve.lobes = 0;
-    curve.lobe_depth = 0.0;
-    curve.twist_rate = 0.0;
+    curve.cambial_fluting = 0.0;
+    curve.spiral_grain = 0.0;
 
     // Non-trunk runs (branches and roots) never receive trunk buttress modulation.
     let (pos_branch, _) = curve.vertex(&p0, 0.0, 0.0, false, false);

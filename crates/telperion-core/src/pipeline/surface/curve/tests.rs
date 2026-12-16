@@ -92,7 +92,7 @@ fn packed_points_stand_within_their_stated_error() {
         for run in &curve.runs {
             let points = curve.run_points(run);
             let largest = points.iter().map(|p| p.radius).fold(0.0, f64::max);
-            let lobe = 1.0 + curve.lobe_depth.abs();
+            let lobe = curve.lobe();
             let vertices = points.len() * run.sides(segments) + 2;
             for v in at..at + vertices {
                 let e = |k: usize| f64::from(exact[v * 3 + k]);
@@ -131,7 +131,6 @@ fn a_cap_under_three_draws_three_sided_rings() {
         ..Tree::default()
     };
     let params = SurfaceParams {
-        lobes: 0,
         radial_segments: 8,
         ..SurfaceParams::default()
     };

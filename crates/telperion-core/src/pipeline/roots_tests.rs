@@ -746,9 +746,7 @@ fn geometry_hygiene_ring_parity_oval_shape_and_sloped_ground_callback() {
     }
 
     // Curve::rings must match surface::build positions to the bit.
-    let (ring_pos, _) = curve
-        .rings(beech.surface.radial_segments.max(beech.surface.lobes * 4) as usize)
-        .unwrap();
+    let (ring_pos, _) = curve.rings(beech.surface.grown_segments()).unwrap();
     let mut wood_pos = Vec::new();
     for c in &wood.chunks {
         wood_pos.extend_from_slice(&c.positions);
@@ -1018,13 +1016,13 @@ fn geometry_hygiene_ring_parity_oval_shape_and_sloped_ground_callback() {
         "r0=0.35 reach=1.1 must exercise engulfed fork conservation"
     );
 
-    // Verify terminal cap vertices remain strictly < 0 even at max supported `lobeDepth = 0.9`
+    // Verify terminal cap vertices remain strictly < 0 even at max supported `cambialFluting = 1.0`
     // AND at tiny positive `reach = 0.0002` (sub-0.1 mm distal reach).
     let mut lobed = Preset::OregonWhiteOak.parameters();
     lobed.age = 25.0;
-    lobed.surface.lobe_depth = 0.9;
+    lobed.surface.cambial_fluting = 1.0;
     let built_lobed = pipeline::build(&lobed, Request::mesh()).unwrap();
-    let segs = lobed.surface.radial_segments.max(lobed.surface.lobes * 4) as usize;
+    let segs = lobed.surface.grown_segments();
     let (lobed_pos, _) = built_lobed
         .outputs
         .curve

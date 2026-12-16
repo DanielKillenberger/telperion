@@ -52,11 +52,7 @@ impl Default for Family {
             age: 100.0,
             skeleton: SkeletonParams::default(),
             radii: RadiusParams::default(),
-            surface: SurfaceParams {
-                lobe_depth: 0.0,
-                twist_rate: 0.0,
-                ..Default::default()
-            },
+            surface: SurfaceParams::default(),
             canopy: CanopyParams::default(),
             element: ElementParams::default(),
             material: MaterialParams::default(),

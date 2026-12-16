@@ -34,7 +34,16 @@ fn contacts_read_from_the_wood_are_the_swept_ones() {
             };
             // Drawn rings as the parallel step sweeps them, bare ones in turn.
             let limit = if drawn { CHUNK_VERTICES } else { usize::MAX };
-            let rings = super::rings::rings_mode(tree, height, params, sweep, None, drawn, limit);
+            let rings = super::rings::rings_mode(
+                tree,
+                height,
+                params,
+                SurfaceExtra::default(),
+                sweep,
+                None,
+                drawn,
+                limit,
+            );
             let rings = rings.unwrap();
             let read = AttachmentSurface::on_wood(&rings).unwrap();
             for (node, n) in tree.nodes.iter().enumerate().skip(1) {
@@ -100,7 +109,16 @@ fn a_seat_on_resting_wood_stands_on_the_drawn_bark() {
         edges: true,
         distances: false,
     };
-    let rings = super::rings::rings_mode(tree, height, params, sweep, None, true, CHUNK_VERTICES);
+    let rings = super::rings::rings_mode(
+        tree,
+        height,
+        params,
+        SurfaceExtra::default(),
+        sweep,
+        None,
+        true,
+        CHUNK_VERTICES,
+    );
     let rings = rings.unwrap();
     let read = AttachmentSurface::on_wood(&rings).unwrap();
     let (down, mut seated) = (Vec3::new(0.0, -1.0, 0.0), 0);

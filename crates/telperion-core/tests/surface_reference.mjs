@@ -11,7 +11,7 @@ run('node',['scripts/export-reference.mjs',...cases],{REFERENCE_BUFFERS:'1',REFE
 for(const id of cases) {
     const record=JSON.parse(readFileSync(join(directory,id+'.json'),'utf8'));
     const s=record.parameters.surface;
-    writeFileSync(join(directory,id+'-surface-config.txt'),[record.parameters.skeleton.envelope.height,s.radialSegments,s.lobes,s.lobeDepth,s.twistRate,s.flareRadius,s.flareFalloff,s.flareDepth,s.forkSocket,s.forkSwell].join(' '));
+    writeFileSync(join(directory,id+'-surface-config.txt'),[record.parameters.skeleton.envelope.height,s.radialSegments,s.cambialFluting,s.spiralGrain,s.flareRadius,s.flareFalloff,s.flareDepth,s.forkSocket,s.forkSwell].join(' '));
     const typed=(suffix,Type)=>{const b=readFileSync(join(directory,id+suffix));return new Type(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));};
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(typed('-surface-positions.bin',Float32Array),3));

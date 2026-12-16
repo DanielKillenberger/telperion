@@ -49,7 +49,7 @@ const BELOW: f64 = -1e-4;
 /// mesh's vertices, its run's sides a ring and two caps a run, in the
 /// curve's run order, a trunk's below the root not counted.
 fn wood_low(m: &TreeMesh, params: &SurfaceParams) -> f64 {
-    let segments = params.radial_segments.max(params.lobes * 4) as usize;
+    let segments = params.grown_segments();
     let drawn = m
         .wood
         .as_ref()

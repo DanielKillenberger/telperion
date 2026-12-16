@@ -167,7 +167,7 @@ fn lattice(count: u32, width: f64) -> (f64, f64, f64, usize) {
         let q = r - axis * h;
         (q.dot(binormal).atan2(q.dot(normal)), h, q.length())
     };
-    let segments = f.surface.radial_segments.max(f.surface.lobes * 4) as usize;
+    let segments = f.surface.grown_segments();
     let found = bases(&wood, segments, unroll);
     assert_eq!(
         found.len(),

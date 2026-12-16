@@ -107,8 +107,149 @@ fn tube_radius_match(sides: u32) -> f32 {
     return 1.0 / sqrt(max(cos(PI / f32(sides)), 0.5));
 }
 
-fn endpoint_flute_depth(r_px: f32, lobe_depth: f32, enabled: bool) -> f32 {
-    return select(0.0, lobe_depth * smoothstep(4.0, 10.0, r_px), enabled);
+const MAX_FLUTE_AMP: f32 = 0.36;
+const MAX_SPIRAL_TURNS: f32 = 2.0;
+const CAMBIAL_R_LO: f32 = 0.06;
+const CAMBIAL_R_HI: f32 = 0.24;
+const FURROW_LOBES: f32 = 5.0;
+const FURROW_R_LO: f32 = 0.028;
+const FURROW_R_HI: f32 = 0.115;
+const MUSCLE_WARP: f32 = 0.24;
+const MUSCLE_MEAN_SQ: f32 = 0.14;
+
+fn flute_hash_u32(v: u32) -> u32 {
+    var x = v;
+    x = x ^ (x >> 16u);
+    x = x * 0x7feb352du;
+    x = x ^ (x >> 15u);
+    x = x * 0x846ca68bu;
+    x = x ^ (x >> 16u);
+    return x;
+}
+
+fn flute_hash_unit(seed: u32, salt: u32) -> f32 {
+    let h = flute_hash_u32(seed + salt * 0x9e3779b9u);
+    return f32(h >> 8u) * (1.0 / 16777216.0);
+}
+
+fn forest_cambial_weight_and_deriv(radius: f32, is_root: bool) -> vec2<f32> {
+    if (is_root || radius <= CAMBIAL_R_LO) { return vec2<f32>(0.0, 0.0); }
+    if (radius >= CAMBIAL_R_HI) { return vec2<f32>(1.0, 0.0); }
+    let span = CAMBIAL_R_HI - CAMBIAL_R_LO;
+    let t = (radius - CAMBIAL_R_LO) / span;
+    return vec2<f32>(t * t * (3.0 - 2.0 * t), 6.0 * t * (1.0 - t) / span);
+}
+
+fn forest_furrow_weight_and_deriv(radius: f32) -> vec2<f32> {
+    if (radius <= FURROW_R_LO) { return vec2<f32>(0.0, 0.0); }
+    if (radius >= FURROW_R_HI) { return vec2<f32>(1.0, 0.0); }
+    let span = FURROW_R_HI - FURROW_R_LO;
+    let t = (radius - FURROW_R_LO) / span;
+    return vec2<f32>(t * t * (3.0 - 2.0 * t), 6.0 * t * (1.0 - t) / span);
+}
+
+fn endpoint_flute_scale(r_px: f32, enabled: bool) -> f32 {
+    return select(0.0, smoothstep(4.0, 10.0, r_px), enabled);
+}
+
+fn eval_forest_profile(
+    cambial_fluting: f32,
+    spiral_grain: f32,
+    furrow_depth: f32,
+    flute_seed: u32,
+    inv_h: f32,
+    px_scale: f32,
+    radius: f32,
+    along: f32,
+    slope: f32,
+    angle: f32,
+    is_root: bool,
+) -> vec3<f32> {
+    if (px_scale <= 0.0) { return vec3<f32>(1.0, 0.0, 0.0); }
+    var profile = 1.0;
+    var d_theta = 0.0;
+    var d_s = 0.0;
+    if (cambial_fluting > 0.0) {
+        let wd = forest_cambial_weight_and_deriv(radius, is_root);
+        let w = wd.x;
+        let dw_dr = wd.y;
+        if (w != 0.0 || dw_dr != 0.0) {
+            let seed = flute_seed & 0x3FFFu;
+            let u = along * inv_h;
+            let d_psi_du = TAU * MAX_SPIRAL_TURNS * spiral_grain;
+            let psi = d_psi_du * u;
+
+            let modes_n = array<f32, 4>(3.0, 5.0, 7.0, 9.0);
+            let modes_w0 = array<f32, 4>(0.28, 0.32, 0.26, 0.14);
+            let modes_om = array<f32, 4>(3.7, 5.1, 6.8, 8.9);
+            let modes_beta = array<f32, 4>(0.35, 0.42, 0.50, 0.55);
+            let modes_nu = array<f32, 4>(2.9, 4.3, 5.7, 7.1);
+
+            var mw: array<f32, 4>;
+            var w_sum = 0.0;
+            for (var k = 0u; k < 4u; k++) {
+                mw[k] = modes_w0[k] * (0.78 + 0.44 * flute_hash_unit(seed, k));
+                w_sum += mw[k];
+            }
+            let inv_w = 1.0 / w_sum;
+
+            var q = 0.0;
+            var dq_dtheta = 0.0;
+            var dq_du = 0.0;
+            for (var k = 0u; k < 4u; k++) {
+                let nk = modes_n[k];
+                let wk = mw[k] * inv_w;
+                let phi_k = TAU * flute_hash_unit(seed, 4u + k);
+                let alpha_k = TAU * flute_hash_unit(seed, 8u + k);
+                let gamma_k = TAU * flute_hash_unit(seed, 12u + k);
+                let om = modes_om[k];
+                let ang_om = om * u + alpha_k;
+                let ak = wk * (0.78 + 0.22 * cos(ang_om));
+                let dak_du = -0.22 * wk * om * sin(ang_om);
+
+                let nu = modes_nu[k];
+                let beta = modes_beta[k];
+                let ang_nu = nu * u + gamma_k;
+                let theta_k = nk * (angle + psi) + phi_k + beta * sin(ang_nu);
+                let dtheta_du = nk * d_psi_du + beta * nu * cos(ang_nu);
+
+                let c_th = cos(theta_k);
+                let s_th = sin(theta_k);
+                q += ak * c_th;
+                dq_dtheta -= ak * nk * s_th;
+                dq_du += dak_du * c_th - ak * s_th * dtheta_du;
+            }
+            let g = q - MUSCLE_WARP * (q * q - MUSCLE_MEAN_SQ);
+            let gp = 1.0 - 2.0 * MUSCLE_WARP * q;
+            let amp = MAX_FLUTE_AMP * cambial_fluting * px_scale;
+            let d = amp * w;
+            let dd_ds = amp * dw_dr * slope;
+            profile += d * g;
+            d_theta += d * gp * dq_dtheta;
+            d_s += dd_ds * g + d * gp * (dq_du * inv_h);
+        }
+    }
+    if (furrow_depth > 0.0 && cambial_fluting < 1.0) {
+        let f_scale = max(1.0 - cambial_fluting, 0.0);
+        let fwd = select(
+            vec2<f32>(smoothstep(FURROW_R_LO, FURROW_R_HI, radius), 0.0),
+            forest_furrow_weight_and_deriv(radius),
+            cambial_fluting > 0.0 || spiral_grain != 0.0,
+        );
+        let depth = furrow_depth * f_scale * fwd.x * px_scale;
+        let dd_ds = furrow_depth * f_scale * fwd.y * slope * px_scale;
+        if (depth > 0.0 || dd_ds != 0.0) {
+            let d_psi_ds = TAU * MAX_SPIRAL_TURNS * spiral_grain * inv_h;
+            let psi = d_psi_ds * along;
+            let a = FURROW_LOBES * (angle + psi);
+            let c_a = cos(a);
+            let d_th = -depth * FURROW_LOBES * sin(a);
+            profile += depth * c_a;
+            d_theta += d_th;
+            d_s += dd_ds * c_a + d_th * d_psi_ds;
+        }
+    }
+    return vec3<f32>(profile, d_theta, d_s);
 }
 
 fn index_of(group: vec3<u32>, local: u32) -> u32 {
@@ -619,9 +760,12 @@ fn emit_ring_vertices(
     frame: mat3x3<f32>,
     slope: f32,
     sides: u32,
-    flute_d: f32,
-    lobes: u32,
-    phase: f32,
+    px_scale: f32,
+    cambial_fluting: f32,
+    spiral_grain: f32,
+    furrow_depth: f32,
+    flute_seed: u32,
+    inv_h: f32,
     v_start: u32,
     clear: bool,
     is_surface_root: bool,
@@ -632,27 +776,40 @@ fn emit_ring_vertices(
 ) {
     let r_match = tube_radius_match(sides);
     let r = base_r * r_match;
-    let d_phase_ds = TAU * trees[tree_id].curve_shape.y * trees[tree_id].curve_shape.w;
     var load_factor = 0.20 * smoothstep(0.014, 0.075, base_r)
-        + 0.36 * smoothstep(0.0, 0.04, trees[tree_id].curve_shape.x) * smoothstep(0.01, 0.04, base_r);
+        + 0.36 * smoothstep(0.0, 0.04, furrow_depth) * smoothstep(0.01, 0.04, base_r);
     if (is_surface_root && base_r > 0.0) {
         let a = clamp((base_r - p.centre.y) / 0.6, base_r / 32.0, base_r);
         let ratio = base_r / a;
         load_factor = max(ratio * ratio - 1.0, 0.0);
     }
+    let grain_shift = select(
+        0.0,
+        TAU * MAX_SPIRAL_TURNS * spiral_grain * (p.along * inv_h),
+        !is_surface_root && spiral_grain != 0.0 && inv_h > 0.0,
+    );
     for (var k = 0u; k < sides; k++) {
         let angle = TAU * f32(k) / f32(sides);
         let ca = cos(angle);
         let sa = sin(angle);
         let rad = frame[0] * ca + frame[1] * sa;
         let around = frame[1] * ca - frame[0] * sa;
-        var prof = 1.0;
-        var flute_turn = 0.0;
-        if (flute_d != 0.0) {
-            let a = f32(lobes) * (angle + phase);
-            prof = 1.0 + flute_d * cos(a);
-            flute_turn = -flute_d * f32(lobes) * sin(a);
-        }
+        let fp = eval_forest_profile(
+            cambial_fluting,
+            spiral_grain,
+            furrow_depth,
+            flute_seed,
+            inv_h,
+            px_scale,
+            base_r,
+            p.along,
+            slope,
+            angle,
+            is_surface_root,
+        );
+        var prof = fp.x;
+        let flute_turn = fp.y;
+        let d_flute_ds = fp.z;
         var turn = flute_turn;
         var oval_scale = 1.0;
         // Gravity ellipse and angular derivative, as in section::oval.
@@ -672,11 +829,11 @@ fn emit_ring_vertices(
         let nw = nr_eff * prof;
         let d_width_dtheta = (buttress.y * r_match) * prof + nr_eff * turn;
         let d_r_ds = slope + buttress.z * r_match * frame[2].y;
-        let d_prof_ds = flute_turn * oval_scale * d_phase_ds;
+        let d_prof_ds = d_flute_ds * oval_scale;
         let d_width_ds = d_r_ds * prof + nr_eff * d_prof_ds;
         let nrm = normalize(rad * nw - around * d_width_dtheta - frame[2] * (nw * d_width_ds));
         let pos = p.centre + rad * w;
-        write_vertex(v_start + k, pos, nrm, p.along, angle, w, clear, tree_id, local_limb, p.sky_vis);
+        write_vertex(v_start + k, pos, nrm, p.along, angle + grain_shift, w, clear, tree_id, local_limb, p.sky_vis);
     }
 }
 
@@ -866,26 +1023,32 @@ fn emit_segments(
     }
     let ring1 = v_dst + s0;
 
-    let lobe_depth = tree.curve_shape.x;
-    let twist_rate = tree.curve_shape.y;
-    let lobes = u32(max(tree.curve_shape.z, 0.0) + 0.5);
+    let cambial_fluting = tree.curve_shape.x;
+    let spiral_grain = tree.curve_shape.y;
+    var furrow_depth = 0.0;
+    var flute_seed = 0u;
+    if (cambial_fluting > 0.0) {
+        // Already an exact 24-bit integer in f32 mantissa (`<= 16_777_215`); do
+        // not add 0.5, which rounds odd integers above 2^23 to the next even.
+        let packed_z = u32(max(tree.curve_shape.z, 0.0));
+        furrow_depth = f32(packed_z & 0x3FFu) * (1.0 / 10230.0);
+        flute_seed = packed_z >> 10u;
+    } else {
+        furrow_depth = tree.curve_shape.z;
+    }
     let inv_h = tree.curve_shape.w;
-    let flute_active = lobes > 0u && lobe_depth != 0.0 && inv_h > 0.0;
-    let limb0 = mix(smoothstep(0.028, 0.115, r0), 1.0, smoothstep(0.075, 0.15, lobe_depth));
-    let flute_d0 = endpoint_flute_depth(r_px0, lobe_depth * limb0, flute_active);
-    let limb1 = mix(smoothstep(0.028, 0.115, r1), 1.0, smoothstep(0.075, 0.15, lobe_depth));
-    let flute_d1 = endpoint_flute_depth(r_px1, lobe_depth * limb1, flute_active);
-    let phase0 = TAU * twist_rate * (p0.along * inv_h);
-    let phase1 = TAU * twist_rate * (p1.along * inv_h);
+    let flute_active = (cambial_fluting > 0.0 || furrow_depth > 0.0) && inv_h > 0.0;
+    let px_scale0 = endpoint_flute_scale(r_px0, flute_active);
+    let px_scale1 = endpoint_flute_scale(r_px1, flute_active);
 
     // The end on a cut is a ring in the cut's plane, the other the trunk's
     // own. Stump and butt slide along the one span that crossed the cut,
     // so the two faces are the same ring where the trunk bends over it.
     let slide = fell_slide_along(fs.across);
     fell_slide = select(vec3<f32>(0.0), slide, faced && face_p0);
-    emit_ring_vertices(p0, r0, f0, slope0, s0, flute_d0, lobes, phase0, v_dst, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+    emit_ring_vertices(p0, r0, f0, slope0, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, flute_seed, inv_h, v_dst, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
     fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);
-    emit_ring_vertices(p1, r1, f1, slope1, s1, flute_d1, lobes, phase1, ring1, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+    emit_ring_vertices(p1, r1, f1, slope1, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, flute_seed, inv_h, ring1, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
     emit_zipper(i_dst, v_dst, s0, ring1, s1);
     if (!faced) {
         return;
@@ -898,9 +1061,9 @@ fn emit_segments(
     var sides = s1;
     if (face_p0) {
         sides = s0;
-        emit_ring_vertices(p0, r0, f0, slope, s0, flute_d0, lobes, phase0, face, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+        emit_ring_vertices(p0, r0, f0, slope, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, flute_seed, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
     } else {
-        emit_ring_vertices(p1, r1, f1, slope, s1, flute_d1, lobes, phase1, face, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+        emit_ring_vertices(p1, r1, f1, slope, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, flute_seed, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
     }
     let fan = i_dst + 3u * (s0 + s1);
     for (var k = 1u; k + 1u < sides; k++) {

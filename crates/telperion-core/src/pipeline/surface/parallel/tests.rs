@@ -20,12 +20,13 @@ fn candidate(tree: &Tree, params: &SurfaceParams, limit: usize) -> Result<Surfac
     let paths = paths(tree)?;
     let segments = segments(params);
     let distance = distances(tree)?;
-    let rounds = angular::Rounds::new(segments, params)?;
+    let rounds = angular::Rounds::new(segments)?;
     let collars = buttress::trunk_collars(tree, height, params);
     let at = Swept {
         tree,
         height,
         params,
+        extra: SurfaceExtra::default(),
         paths: &paths,
         distance: &distance,
         rounds: &rounds,
@@ -45,12 +46,25 @@ fn candidate(tree: &Tree, params: &SurfaceParams, limit: usize) -> Result<Surfac
     };
     rings(at, None, &ordered, &mut out, at.longest()?, workers())?;
     let out = table(ordered, out)?;
-    let faces = faces(&out, &Resweep::new(tree, height, params), workers())?;
+    let faces = faces(
+        &out,
+        &Resweep::new(tree, height, params, SurfaceExtra::default()),
+        workers(),
+    )?;
     Ok(out.into_mesh(faces))
 }
 /// Both steps in turn, in chunks of at most `limit` vertices.
 fn serial(tree: &Tree, height: f64, params: &SurfaceParams, limit: usize) -> Result<SurfaceMesh> {
-    let rings = super::super::rings::rings_mode(tree, height, params, DRAWN, None, false, limit)?;
+    let rings = super::super::rings::rings_mode(
+        tree,
+        height,
+        params,
+        SurfaceExtra::default(),
+        DRAWN,
+        None,
+        false,
+        limit,
+    )?;
     let faces = super::super::faces(&rings, tree, height, params)?;
     Ok(rings.into_mesh(faces))
 }
@@ -78,9 +92,14 @@ fn independent_slices_match_serial_with_modulation_and_caps() {
         return;
     }
     let tree = tree(25);
-    for (twist, limit) in [(0.0, CHUNK_VERTICES), (0.37, CHUNK_VERTICES), (0.37, 120)] {
+    for (flute, spiral, limit) in [
+        (0.0, 0.0, CHUNK_VERTICES),
+        (0.65, 0.37, CHUNK_VERTICES),
+        (0.65, 0.37, 200),
+    ] {
         let p = SurfaceParams {
-            twist_rate: twist,
+            cambial_fluting: flute,
+            spiral_grain: spiral,
             ..Default::default()
         };
         let expected = serial(&tree, 24.0, &p, limit).unwrap();

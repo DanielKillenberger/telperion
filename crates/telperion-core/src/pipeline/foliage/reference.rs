@@ -50,7 +50,18 @@ impl Reach {
         surface: &SurfaceParams,
         canopy: CanopyParams,
     ) -> Self {
-        reach(envelope, twigs, radii, surface, canopy)
+        reach(envelope, twigs, radii, surface, 0.0, canopy)
+    }
+
+    pub(crate) fn from_params_with_furrow(
+        envelope: Envelope,
+        twigs: &TwigParams,
+        radii: RadiusParams,
+        surface: &SurfaceParams,
+        furrow_depth: f64,
+        canopy: CanopyParams,
+    ) -> Self {
+        reach(envelope, twigs, radii, surface, furrow_depth, canopy)
     }
 
     /// How far a station seated on wood of radius `wood` stands from its
@@ -127,6 +138,7 @@ fn reach(
     twigs: &TwigParams,
     radii: RadiusParams,
     surface: &SurfaceParams,
+    furrow_depth: f64,
     canopy: CanopyParams,
 ) -> Reach {
     // The root is the thickest node there is: the pipe model normalises it to
@@ -159,10 +171,11 @@ fn reach(
     // Seating a station on the swept surface walks it out along the same
     // radial to wherever the sweep's own lobes, fork swell and basal flare put
     // that wood's skin.
+    let depth = crate::pipeline::surface::fluting::skin_depth(surface, furrow_depth);
     let mut reach = Reach {
         authored: 0.0,
         seats: canopy.surface_contact > 0.0,
-        skin: [surface.fork_swell, surface.lobe_depth, surface.flare_radius],
+        skin: [surface.fork_swell, depth, surface.flare_radius],
         beyond: apex,
         rachis,
     };

@@ -16,10 +16,10 @@ struct Config {
     forward: vec4<f32>,    // xyz; w pixels a metre at one metre's depth
     planes: array<vec4<f32>, 6>,
     error: f32,
-    lobe_depth: f32,
-    twist_rate: f32,
+    cambial_fluting: f32,
+    spiral_grain: f32,
     height: f32,
-    lobes: u32,
+    flute_seed: u32,
     orthographic: u32,
     culling: u32,
     clusters: u32,
@@ -37,6 +37,7 @@ struct Config {
     collar_count: u32,     // primary root collars on the trunk (0..=16)
     collars: array<vec4<f32>, 16>,     // (dir_x, dir_z, sharpness, amplitude)
     collar_rise: array<vec4<f32>, 16>, // (rise, 0, 0, 0)
+    flute_extra: vec4<f32>,            // (furrow_depth, 0, 0, 0)
 };
 
 @group(0) @binding(0) var<uniform> cfg: Config;

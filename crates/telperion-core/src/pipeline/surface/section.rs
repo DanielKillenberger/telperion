@@ -36,13 +36,6 @@ pub(super) fn square(section: &Section, frame: &mut [(Vec3, Vec3)]) {
     frame.fill((section.across, section.axis));
 }
 
-/// Ease in above the forest's fine shoot range. All lengths are metres.
-pub(super) fn fluting(radius: f64, depth: f64) -> f64 {
-    // Keep deliberately deep, authored sections on fine runs too.
-    let authored = crate::math::smoothstep(0.075, 0.15, depth);
-    authored + (1.0 - authored) * crate::math::smoothstep(0.028, 0.115, radius)
-}
-
 /// Maximum buttress aspect ratio (`1 + max(buttress) = 31` with headroom).
 pub(super) const MAX_ROOT_ASPECT: f64 = 32.0;
 

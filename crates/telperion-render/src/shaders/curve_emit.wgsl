@@ -80,20 +80,123 @@ fn eval_cfg_buttress(y: f32, radial: vec3<f32>, around: vec3<f32>) -> vec3<f32> 
     return buttress_finish(acc);
 }
 
+fn flute_hash_u32(v: u32) -> u32 {
+    var x = v;
+    x = x ^ (x >> 16u);
+    x = x * 0x7feb352du;
+    x = x ^ (x >> 15u);
+    x = x * 0x846ca68bu;
+    x = x ^ (x >> 16u);
+    return x;
+}
+
+fn flute_hash_unit(seed: u32, salt: u32) -> f32 {
+    let h = flute_hash_u32(seed + salt * 0x9e3779b9u);
+    return f32(h >> 8u) * (1.0 / 16777216.0);
+}
+
+// Organic cambial fluting + spiral grain + internal bark-furrow cross-section,
+// mirrored line-for-line from telperion-core `fluting::eval_profile`.
+// Returns (profile, d_profile_dtheta, d_profile_ds).
+fn eval_cambial_profile(radius: f32, along: f32, slope: f32, angle: f32, is_root: bool) -> vec3<f32> {
+    var profile = 1.0;
+    var d_theta = 0.0;
+    var d_s = 0.0;
+    if (cfg.cambial_fluting > 0.0) {
+        let wd = cambial_weight_and_deriv(radius, is_root);
+        let w = wd.x;
+        let dw_dr = wd.y;
+        if (w != 0.0 || dw_dr != 0.0) {
+            let seed = cfg.flute_seed & 0x3FFFu;
+            let h_eff = max(cfg.height, 1e-6);
+            let inv_h = 1.0 / h_eff;
+            let u = along * inv_h;
+            let d_psi_du = TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain;
+            let psi = d_psi_du * u;
+
+            let modes_n = array<f32, 4>(3.0, 5.0, 7.0, 9.0);
+            let modes_w0 = array<f32, 4>(0.28, 0.32, 0.26, 0.14);
+            let modes_om = array<f32, 4>(3.7, 5.1, 6.8, 8.9);
+            let modes_beta = array<f32, 4>(0.35, 0.42, 0.50, 0.55);
+            let modes_nu = array<f32, 4>(2.9, 4.3, 5.7, 7.1);
+
+            var mw: array<f32, 4>;
+            var w_sum = 0.0;
+            for (var k = 0u; k < 4u; k++) {
+                mw[k] = modes_w0[k] * (0.78 + 0.44 * flute_hash_unit(seed, k));
+                w_sum += mw[k];
+            }
+            let inv_w = 1.0 / w_sum;
+
+            var q = 0.0;
+            var dq_dtheta = 0.0;
+            var dq_du = 0.0;
+            for (var k = 0u; k < 4u; k++) {
+                let nk = modes_n[k];
+                let wk = mw[k] * inv_w;
+                let phi_k = TAU * flute_hash_unit(seed, 4u + k);
+                let alpha_k = TAU * flute_hash_unit(seed, 8u + k);
+                let gamma_k = TAU * flute_hash_unit(seed, 12u + k);
+                let om = modes_om[k];
+                let ang_om = om * u + alpha_k;
+                let ak = wk * (0.78 + 0.22 * cos(ang_om));
+                let dak_du = -0.22 * wk * om * sin(ang_om);
+
+                let nu = modes_nu[k];
+                let beta = modes_beta[k];
+                let ang_nu = nu * u + gamma_k;
+                let theta_k = nk * (angle + psi) + phi_k + beta * sin(ang_nu);
+                let dtheta_du = nk * d_psi_du + beta * nu * cos(ang_nu);
+
+                let c_th = cos(theta_k);
+                let s_th = sin(theta_k);
+                q += ak * c_th;
+                dq_dtheta -= ak * nk * s_th;
+                dq_du += dak_du * c_th - ak * s_th * dtheta_du;
+            }
+            let g = q - MUSCLE_WARP * (q * q - MUSCLE_MEAN_SQ);
+            let gp = 1.0 - 2.0 * MUSCLE_WARP * q;
+            let amp = MAX_FLUTE_AMP * cfg.cambial_fluting;
+            let d = amp * w;
+            let dd_ds = amp * dw_dr * slope;
+            profile += d * g;
+            d_theta += d * gp * dq_dtheta;
+            d_s += dd_ds * g + d * gp * (dq_du * inv_h);
+        }
+    }
+    let furrow_depth = cfg.flute_extra.x;
+    if (furrow_depth != 0.0 && cfg.cambial_fluting < 1.0) {
+        let f_scale = max(1.0 - cfg.cambial_fluting, 0.0);
+        let fwd = select(
+            vec2<f32>(furrow_weight(radius), 0.0),
+            furrow_weight_and_deriv(radius),
+            cfg.cambial_fluting > 0.0 || cfg.spiral_grain != 0.0,
+        );
+        let depth = furrow_depth * f_scale * fwd.x;
+        let dd_ds = furrow_depth * f_scale * fwd.y * slope;
+        if (depth != 0.0 || dd_ds != 0.0) {
+            let d_psi_ds = select(0.0, TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain / cfg.height, cfg.height > 0.0);
+            let psi = d_psi_ds * along;
+            let a = FURROW_LOBES * (angle + psi);
+            let c_a = cos(a);
+            let d_th = -depth * FURROW_LOBES * sin(a);
+            profile += depth * c_a;
+            d_theta += d_th;
+            d_s += dd_ds * c_a + d_th * d_psi_ds;
+        }
+    }
+    return vec3<f32>(profile, d_theta, d_s);
+}
+
 fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool) -> array<vec3<f32>, 2> {
     let c = cos(angle);
     let s = sin(angle);
     let radial = p.normal * c + p.binormal * s;
     let around = p.binormal * c - p.normal * s;
-    let phase = TAU * cfg.twist_rate * (p.along / cfg.height);
-    var profile = 1.0;
-    var flute_turn = 0.0;
-    if (cfg.lobes > 0u) {
-        let a = f32(cfg.lobes) * (angle + phase);
-        let depth = cfg.lobe_depth * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth));
-        profile = 1.0 + depth * cos(a);
-        flute_turn = -depth * f32(cfg.lobes) * sin(a);
-    }
+    let fp = eval_cambial_profile(p.radius, p.along, slope, angle, is_root);
+    var profile = fp.x;
+    let flute_turn = fp.y;
+    let d_flute_ds = fp.z;
     var turn = flute_turn;
     var oval_scale = 1.0;
     // Gravity / root-buttress ellipse and angular derivative, as in section::oval.
@@ -112,8 +215,7 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool) 
     let width = r_eff * profile;
     let d_width_dtheta = buttress.y * profile + r_eff * turn;
     let tg = tangent(p);
-    let d_phase_ds = TAU * cfg.twist_rate / cfg.height;
-    let d_prof_ds = flute_turn * oval_scale * d_phase_ds;
+    let d_prof_ds = d_flute_ds * oval_scale;
     let d_width_ds = (slope + buttress.z * tg.y) * profile + r_eff * d_prof_ds;
     let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
     return array(p.centre + radial * width, normalize(normal));
@@ -181,6 +283,11 @@ fn emit_ring(r: u32) {
     let previous = vec3(record(r, 19u), record(r, 20u), record(r, 21u));
     let polygon = v;
     if ((flags & POLYGON) != 0u) {
+        let grain_shift = select(
+            0.0,
+            TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain * (p.along / cfg.height),
+            section == 0xFFFFFFFFu && !is_root && cfg.spiral_grain != 0.0 && cfg.height > 0.0,
+        );
         for (var k = 0u; k < sides; k++) {
             let angle = TAU * f32(k) / f32(sides);
             var at: array<vec3<f32>, 2>;
@@ -189,7 +296,7 @@ fn emit_ring(r: u32) {
             } else {
                 at = tube_vertex(p, angle, slope, is_trunk, is_root);
             }
-            put(v + k, at[0], at[1], p.along, angle, p.radius);
+            put(v + k, at[0], at[1], p.along, angle + grain_shift, p.radius);
         }
         v += sides;
         if ((flags & STRIP) != 0u) { t += zipper(t, previous.x, previous.y, polygon, sides); }

@@ -140,6 +140,11 @@ describe("Parameter search",()=>{
     ["collar",["/traits/form/basitony","/traits/roots/buttress"],8],
     ["bark",["/material/barkRed"],25],
     ["leaf",["/material/leafFrontRed"],25],
+    ["fluting",["/surface/cambialFluting"],3],
+    ["musclewood",["/surface/cambialFluting"],3],
+    ["sinew",["/surface/cambialFluting"],3],
+    ["spiral grain",["/surface/spiralGrain"],3],
+    ["twisted trunk",["/surface/spiralGrain"],5],
   ])("finds %s among the first rows",(query,paths,n)=>expect(top(query,n)).toEqual(expect.arrayContaining(paths)));
   it("answers in one call what paging the table took seven for",()=>{
     const pages=Math.ceil(getParameters(base).length/60);
@@ -147,7 +152,7 @@ describe("Parameter search",()=>{
     const found=searchParameters(base,{query:"peeling bark"});
     expect(found.returned).toBe(25);
     expect(found.rows.slice(0,4).map(r=>r.path)).toEqual(["/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue"]);
-    expect(found.groups).toEqual(expect.arrayContaining([{name:"bark",count:108}]));
+    expect(found.groups).toEqual(expect.arrayContaining([{name:"bark",count:107}]));
     expect(searchParameters(base,{query:"zzzz qqqq"})).toEqual({total_matches:0,returned:0,groups:[],rows:[]});
     const metres=searchParameters(base,{query:"m",limit:60});
     expect(metres.total_matches).toBeLessThan(getParameters(base).length);
@@ -192,7 +197,7 @@ describe("Parameter search",()=>{
   it("matches get_parameters filters whatever the case, and several words together",()=>{
     const paths=(filter:string)=>getParameters(base,filter).map(r=>r.path);
     expect(paths("/traits/wood/")).toHaveLength(28);
-    expect(paths("bark")).toHaveLength(108);
+    expect(paths("bark")).toHaveLength(107);
     expect(paths("bark")).toEqual(expect.arrayContaining(["/material/leafFormVariation","/material/leafChromaVariation"]));
     expect(paths("BARK")).toEqual(paths("bark"));
     expect(paths("peel curl")).toEqual(["/material/peelCurl"]);

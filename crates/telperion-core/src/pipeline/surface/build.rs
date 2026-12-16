@@ -11,9 +11,14 @@ pub(super) struct Sample {
     pub(super) d: f64,
     pub(super) sky_vis: f32,
 }
-/// The most sides a ring is cut into: never fewer than four to a lobe.
+/// The most sides a ring is cut into.
+#[allow(dead_code)]
 pub(crate) fn segments(params: &SurfaceParams) -> usize {
-    params.radial_segments.max(params.lobes * 4) as usize
+    segments_with_extra(params, SurfaceExtra::default())
+}
+
+pub(crate) fn segments_with_extra(params: &SurfaceParams, extra: SurfaceExtra) -> usize {
+    fluting::ring_segments(params, extra)
 }
 
 /// The sides every ring of a run is cut with, read off its widest drawn
@@ -33,6 +38,16 @@ pub(crate) fn sides(radius: f64, most: usize) -> usize {
 /// What `build` would fill for this tree, without sweeping it: the same paths
 /// pass, the same ranking and the same layout, and no mesh.
 pub fn extent(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<WoodExtent> {
+    extent_with_extra(tree, height, params, SurfaceExtra::default())
+}
+
+#[cfg(test)]
+pub(crate) fn extent_with_extra(
+    tree: &Tree,
+    height: f64,
+    params: &SurfaceParams,
+    extra: SurfaceExtra,
+) -> Result<WoodExtent> {
     tree.validate()?;
     params.validate()?;
     crate::pipeline::surface::height(height)?;
@@ -41,12 +56,13 @@ pub fn extent(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<WoodEx
         return Ok(WoodExtent::default());
     }
     let distance = rings::distances(tree)?;
-    let rounds = angular::Rounds::new(segments(params), params)?;
+    let rounds = angular::Rounds::new(segments_with_extra(params, extra))?;
     let collars = buttress::trunk_collars(tree, height.max(1e-6), params);
     let at = rings::Swept {
         tree,
         height: height.max(1e-6),
         params,
+        extra,
         paths: &paths,
         distance: &distance,
         rounds: &rounds,
@@ -58,14 +74,24 @@ pub fn extent(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<WoodEx
 }
 
 /// Builds only wood geometry. Invalid input or allocation failure returns no partial mesh.
+#[allow(dead_code)]
 pub fn build(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<SurfaceMesh> {
+    build_with_extra(tree, height, params, SurfaceExtra::default())
+}
+
+pub(crate) fn build_with_extra(
+    tree: &Tree,
+    height: f64,
+    params: &SurfaceParams,
+    extra: SurfaceExtra,
+) -> Result<SurfaceMesh> {
     let sweep = Sweep {
         drawn: true,
         edges: false,
         distances: false,
     };
-    let rings = rings(tree, height, params, sweep)?;
-    let faces = faces(&rings, tree, height, params)?;
+    let rings = rings_with_extra(tree, height, params, extra, sweep)?;
+    let faces = faces_with_extra(&rings, tree, height, params, extra)?;
     Ok(rings.into_mesh(faces))
 }
 
@@ -90,16 +116,27 @@ pub(crate) struct FaceChunk {
 
 /// The mesh step: indices, normals and bounds around rings swept for a
 /// drawn wood, on the sweep's workers where it had them.
+#[allow(dead_code)]
 pub(crate) fn faces(
     rings: &Rings,
     tree: &Tree,
     height: f64,
     params: &SurfaceParams,
 ) -> Result<Faces> {
+    faces_with_extra(rings, tree, height, params, SurfaceExtra::default())
+}
+
+pub(crate) fn faces_with_extra(
+    rings: &Rings,
+    tree: &Tree,
+    height: f64,
+    params: &SurfaceParams,
+    extra: SurfaceExtra,
+) -> Result<Faces> {
     if rings.runs.is_empty() {
         return Ok(Faces::default());
     }
-    let resweep = Resweep::new(tree, height, params);
+    let resweep = Resweep::new(tree, height, params, extra);
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     if let Some(workers) = rings.workers {
         if let Ok(faces) = parallel::faces(rings, &resweep, workers) {
@@ -328,11 +365,12 @@ pub(super) fn shade(
     Ok(dropped)
 }
 
-/// What every ring of a sweep is drawn with: the section's rows, the
-/// tree's height (the twist runs over it) and the points round a ring.
+/// What every ring of a sweep is drawn with: the section's rows, internal
+/// surface context, the tree's height, and the points round a ring.
 #[derive(Clone, Copy)]
 pub(super) struct Ring<'a> {
     pub(super) params: &'a SurfaceParams,
+    pub(super) extra: SurfaceExtra,
     pub(super) height: f64,
     pub(super) angular: &'a [angular::Angular],
     pub(super) collars: &'a [TrunkCollar],
@@ -352,10 +390,12 @@ pub(super) fn emit_run(
 ) -> Result<()> {
     let Ring {
         params,
+        extra,
         height,
         angular,
         collars,
     } = ring;
+    let basis = fluting::CambialBasis::from_seed(extra.seed);
     let mut vertex = |p: Vec3, coord: [f32; 2], sky_vis: f32| {
         let mut xyz = [p.x as f32, p.y as f32, p.z as f32];
         if !xyz.iter().all(|v| v.is_finite()) {
@@ -377,12 +417,10 @@ pub(super) fn emit_run(
             continue;
         }
         let (normal, binormal) = frame[i];
-        let phase = std::f64::consts::TAU * params.twist_rate * (s.d / height);
-        let relief = section::fluting(s.r, params.lobe_depth);
         let load = if root {
             section::root_oval_load(s.r, s.p.y)
         } else {
-            section::oval_load(s.r, params.lobe_depth)
+            section::oval_load(s.r, extra.furrow_depth)
         };
         for sample in angular {
             let radial = normal * sample.cos + binormal * sample.sin;
@@ -393,11 +431,28 @@ pub(super) fn emit_run(
             } else {
                 0.0
             };
-            let width =
-                (s.r + b_m) * ((1.0 + relief * (sample.profile(params, phase) - 1.0)) * oval);
+            let (profile, _, _) = fluting::eval_profile(
+                params.cambial_fluting,
+                params.spiral_grain,
+                extra.furrow_depth,
+                &basis,
+                height,
+                s.r,
+                s.d,
+                0.0,
+                sample.angle,
+                root,
+            );
+            let width = (s.r + b_m) * (profile * oval);
+            let coord_angle = if params.spiral_grain == 0.0 || root {
+                sample.angle
+            } else {
+                fluting::grain_angle(params.spiral_grain, s.d, height, sample.angle, root)
+                    .rem_euclid(std::f64::consts::TAU)
+            };
             vertex(
                 s.p + radial * width,
-                [s.d as f32, sample.angle as f32],
+                [s.d as f32, coord_angle as f32],
                 s.sky_vis,
             )?;
         }

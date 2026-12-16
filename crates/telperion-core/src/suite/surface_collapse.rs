@@ -15,7 +15,6 @@ const SEGMENTS: usize = 12;
 fn params() -> SurfaceParams {
     SurfaceParams {
         radial_segments: SEGMENTS as u32,
-        lobes: 0,
         flare_radius: 1.0,
         flare_depth: 0.0,
         ..SurfaceParams::default()

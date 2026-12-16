@@ -284,6 +284,7 @@ it("opens and round-trips trees published before the limb, relaxation, light and
   for (const path of ["leafletFanSpread", "leafletFanArc", "leafletTaper"]) Reflect.deleteProperty(old.canopy, path);
   Reflect.deleteProperty(old.element, "scaleAppress");
   Reflect.deleteProperty(old.canopy, "sprayFlatten");
+  for (const path of ["cambialFluting", "spiralGrain"]) Reflect.deleteProperty(old.surface, path);
   // Simulate a frozen pre-retirement entry still carrying retired legacy rows.
   const legacy = old as unknown as Record<string, unknown>;
   legacy.shellDepth = 1;

@@ -45,6 +45,9 @@ describe("hydrate", () => {
       "forkExponent", "lengthTaper", "maxTaperExponent", "lateralShare", "forkBalance",
       "girthHold", "girthFall",
     ]) radii[k] = 1;
+    const surface = legacy.surface as Record<string, unknown>;
+    delete surface.cambialFluting;
+    delete surface.spiralGrain;
 
     const snapshot = structuredClone(legacy);
     // Unhydrated legacy submission must be refused by validateFamily.
@@ -59,6 +62,8 @@ describe("hydrate", () => {
     expect(hydrated.skeleton.bias.supernatural).toEqual(family.skeleton.bias.supernatural);
     expect(hydrated.skeleton.twigs.twig).toEqual(family.skeleton.twigs.twig);
     expect(hydrated.radii.trunkRadius).toBe(family.radii.trunkRadius);
+    expect(hydrated.surface.cambialFluting).toBe(0);
+    expect(hydrated.surface.spiralGrain).toBe(0);
   });
 
   it("refuses unknown children inside retired groups and non-object retired groups", () => {
@@ -73,6 +78,21 @@ describe("hydrate", () => {
       (bad.skeleton as Record<string, unknown>)[group] = structuredClone(value);
       const hydrated = hydrate(bad as unknown as typeof family);
       expect(() => validateFamily(hydrated), `skeleton.${group}`).toThrow();
+    }
+  });
+
+  it("refuses retired surface fluting rows by name with replacement paths", () => {
+    for (const [key, value, replacement] of [
+      ["lobes", 7, "/surface/cambialFluting"],
+      ["lobeDepth", 0.1, "/surface/cambialFluting"],
+      ["twistRate", 0.25, "/surface/spiralGrain"],
+    ] as const) {
+      const bad = structuredClone(family) as unknown as Record<string, unknown>;
+      (bad.surface as Record<string, unknown>)[key] = value;
+      expect(() => hydrate(bad as unknown as typeof family), `hydrate surface.${key}`)
+        .toThrow(new RegExp(`/surface/${key}.*${replacement.replace("/", "\\/")}`));
+      expect(() => validateFamily(bad), `validateFamily surface.${key}`)
+        .toThrow(new RegExp(`/surface/${key}.*${replacement.replace("/", "\\/")}`));
     }
   });
 });

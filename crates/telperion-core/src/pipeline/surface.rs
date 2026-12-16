@@ -17,6 +17,7 @@ mod chunks;
 #[cfg(feature = "geometry")]
 mod curve;
 pub mod encode;
+pub(crate) mod fluting;
 #[cfg(feature = "geometry")]
 mod frames;
 #[cfg(feature = "geometry")]
@@ -38,19 +39,24 @@ use crate::catalogue::{bounded, input, value, Blend, Bounds as Rail, Site};
 #[cfg(feature = "geometry")]
 pub(crate) use attachment::AttachmentSurface;
 #[cfg(feature = "geometry")]
+#[allow(unused_imports)]
 pub use build::build;
 #[cfg(all(test, feature = "geometry"))]
 pub use build::extent;
 #[cfg(feature = "geometry")]
 use build::*;
 #[cfg(feature = "geometry")]
-pub(crate) use build::{faces, segments, Faces};
+#[allow(unused_imports)]
+pub(crate) use build::{
+    build_with_extra, faces, faces_with_extra, segments, segments_with_extra, Faces,
+};
 #[cfg(feature = "geometry")]
 pub use buttress::{TrunkCollar, MAX_TRUNK_COLLARS};
 #[cfg(feature = "geometry")]
 use chunks::{Layout, Piece};
 #[cfg(feature = "geometry")]
-pub(crate) use curve::{curve, traced_with};
+#[allow(unused_imports)]
+pub(crate) use curve::{curve, curve_with_extra, traced_with, traced_with_extra};
 #[cfg(feature = "geometry")]
 pub use curve::{
     Budget, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, Demand, PackedPoint,
@@ -58,11 +64,13 @@ pub use curve::{
     SECTION_FLOATS, STROKE,
 };
 #[cfg(feature = "geometry")]
+pub(crate) use fluting::SurfaceExtra;
+#[cfg(feature = "geometry")]
 use rings::Resweep;
 #[cfg(all(feature = "geometry", target_os = "linux", target_arch = "x86_64"))]
 use rings::Swept;
 #[cfg(feature = "geometry")]
-pub(crate) use rings::{drawn_from, rings, Rings, Sweep};
+pub(crate) use rings::{drawn_from_with_extra, rings_with_extra, Rings, Sweep};
 #[cfg(all(test, feature = "geometry"))]
 pub(crate) use section::root_oval_load;
 #[cfg(feature = "geometry")]
@@ -142,50 +150,47 @@ crate::catalogue::rows! {
         pub radial_segments: u32 = "radialSegments" "sides" Rail::closed(3.0, 64.0) => [Expand] {
             wire: 12,
             check: input(Site::Surface, 1, "surface parameters"),
-            note: "Wood is drawn with at most `max(radialSegments, 4·lobes)` sides; a run whose \
-                widest ring stands within 0.2 mm of its circle with fewer takes the fewest that \
-                do (fn-362).",
+            note: "Wood is drawn with at most `radialSegments` sides (grown pipelines raise the \
+                floor to 20 sides, or 36 when `/surface/cambialFluting > 0`, unless capped by \
+                export detail); a run whose widest ring stands within 0.2 mm of its circle with \
+                fewer takes the fewest that do (fn-362).",
             blend: Blend::Count,
             dial: bounded("radial_segments", "how many sides each piece of wood is drawn with",
                 [2.0, 4.0]).span([6.0, 18.0]),
         },
-        /// How many ridges run up around the trunk. Raising it gives the
-        /// bark more flutes; zero leaves the section unfluted.
-        pub lobes: u32 = "lobes" "lobes" Rail::closed(0.0, 16.0) => [Expand] {
-            wire: 13,
-            check: input(Site::Surface, 2, "surface parameters"),
-            note: "Raises the side count even at `lobeDepth` zero.",
-            blend: Blend::Count,
-            dial: bounded("surface_lobes", "how many ridges run up around the trunk", [2.0, 4.0]),
+        /// Organic longitudinal cambial fluting and sinewy musclewood ridges along
+        /// mature trunks and major boughs, driven by specimen seed and secondary
+        /// thickening. Zero leaves stems unfluted; higher values sculpt deeper
+        /// irregular sinew (hornbeam, fig, old olive) that fades smoothly to round
+        /// wood on slender branches and twigs.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub cambial_fluting: f64 = "cambialFluting" "share"
+            Rail::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 404,
+            check: value(Site::Surface, 2, "cambialFluting"),
+            note: "Attenuates smoothly to zero on slender branches and twigs so fluting expresses \
+                only on thickened trunks and major scaffolds; varies organically across specimen seeds.",
+            dial: bounded("cambial_fluting", "organic cambial fluting and musclewood sinew on \
+                mature trunks and major boughs", [0.1, 0.25]),
         },
-        /// How deep the flutes between those ridges cut, as a share of the
-        /// wood's own radius. Bark furrows add to this authored depth as a
-        /// function of stem girth, ridge scale and branching activity.
-        pub lobe_depth: f64 = "lobeDepth" "share of radius"
-            Rail::closed(0.0, 0.9) => [Plan, Expand] {
-            wire: 14,
-            check: input(Site::Surface, 3, "surface parameters"),
-            note: "The effective depth also sets the junction clearance, leaf box, \
-                contact seating and plan scale, including when `lobes` is zero.",
-            dial: bounded("surface_lobe_depth", "how deep the flutes between those ridges cut, \
-                as a share of the radius, before the contribution from bark", [0.15, 0.3]),
-        },
-        /// How many turns those ridges make over the tree's height. Raising
-        /// it winds them more tightly around the trunk.
-        pub twist_rate: f64 = "twistRate" "turns over the height"
-            Rail::closed(-64.0, 64.0) => [Expand] {
-            wire: 15,
-            check: input(Site::Surface, 4, "surface parameters"),
-            applies: "unless `lobes` and the effective flute depth are both above zero",
-            dial: bounded("twist_rate", "how many turns those ridges make over the tree's height",
-                [1.0, 2.0]).span([-1.2, 3.6]),
+        /// Natural helical spiral grain and twisted trunk vascular flow along the
+        /// wood, in normalized turns over the tree's height (negative left-handed,
+        /// positive right-handed; ±1 reaches ±2 full turns). Zero leaves grain
+        /// straight; turns cambial flutes and bark grain coherently.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub spiral_grain: f64 = "spiralGrain" "turns / 2"
+            Rail::closed(-1.0, 1.0) => [Expand] {
+            wire: 405,
+            check: value(Site::Surface, 3, "spiralGrain"),
+            dial: bounded("spiral_grain", "helical spiral grain and twisted trunk vascular flow",
+                [0.15, 0.35]),
         },
         /// How much wider the trunk is where it meets the ground, as a
         /// multiple of its own radius. Raising it gives a broader buttress.
         pub flare_radius: f64 = "flareRadius" "multiple of radius"
             Rail::closed(1.0, 8.0) => [Plan, Expand] {
             wire: 16,
-            check: input(Site::Surface, 5, "surface parameters"),
+            check: input(Site::Surface, 4, "surface parameters"),
             note: "Applies by height, to branches near the ground too; seats leaves where \
                 surface contact is on.",
             dial: bounded("flare_radius", "how much wider the trunk is at the ground, as a \
@@ -196,7 +201,7 @@ crate::catalogue::rows! {
         pub flare_falloff: f64 = "flareFalloff" "share of height"
             Rail::closed(1e-4, 1.0) => [Expand] {
             wire: 17,
-            check: input(Site::Surface, 6, "surface parameters"),
+            check: input(Site::Surface, 5, "surface parameters"),
             applies: "`flareRadius` one",
             dial: bounded("flare_falloff", "how far up the bole that flare reaches, as a share \
                 of the height", [0.15, 0.3]),
@@ -205,7 +210,7 @@ crate::catalogue::rows! {
         /// of the height. Raising it buries more of the flare.
         pub flare_depth: f64 = "flareDepth" "share of height" Rail::closed(0.0, 1.0) => [Expand] {
             wire: 18,
-            check: input(Site::Surface, 7, "surface parameters"),
+            check: input(Site::Surface, 6, "surface parameters"),
             note: "Buries one ring per trunk run even with no flare.",
             dial: bounded("flare_depth", "how deep the trunk's base is sunk below the ground, as \
                 a share of the height", [0.15, 0.3]),
@@ -215,7 +220,7 @@ crate::catalogue::rows! {
         /// piece of wood rather than two tubes meeting.
         pub fork_socket: f64 = "forkSocket" "share" Rail::closed(0.0, 0.9) => [Expand] {
             wire: 19,
-            check: input(Site::Surface, 8, "surface parameters"),
+            check: input(Site::Surface, 7, "surface parameters"),
             applies: "a stem that never forks",
             dial: bounded("fork_socket", "how deeply a child branch is set into its parent at a \
                 fork", [0.15, 0.3]),
@@ -235,7 +240,7 @@ crate::catalogue::rows! {
         pub fork_swell: f64 = "forkSwell" "multiple of radius"
             Rail::closed(1.0, 4.0) => [Plan, Expand] {
             wire: 21,
-            check: input(Site::Surface, 9, "surface parameters"),
+            check: input(Site::Surface, 8, "surface parameters"),
             applies: "a stem that never forks",
             note: "Seats leaves and sizes the leaf box where surface contact is on.",
             dial: bounded("fork_swell", "how much wood thickens at a fork", [0.5, 1.0]),
@@ -246,9 +251,8 @@ impl Default for SurfaceParams {
     fn default() -> Self {
         Self {
             radial_segments: 12,
-            lobes: 5,
-            lobe_depth: 0.16,
-            twist_rate: 1.5,
+            cambial_fluting: 0.0,
+            spiral_grain: 0.0,
             flare_radius: 2.1,
             flare_falloff: 0.022,
             flare_depth: 0.004,
@@ -268,6 +272,11 @@ pub(crate) fn height(height: f64) -> Result<()> {
 impl SurfaceParams {
     pub fn validate(&self) -> Result<()> {
         crate::catalogue::check(Self::CHECKS, self, Site::Surface)
+    }
+
+    /// Maximum ring sides used by grown-tree CPU sweeps for these parameters.
+    pub fn grown_segments(&self) -> usize {
+        fluting::grown_segments(self)
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -355,6 +364,10 @@ pub struct FlatWood {
 }
 #[cfg(all(test, feature = "geometry"))]
 mod ease_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod fluting_dormancy_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod fluting_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod fork_tests;
 #[cfg(all(test, feature = "geometry"))]

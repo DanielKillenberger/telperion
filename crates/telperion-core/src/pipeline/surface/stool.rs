@@ -5,7 +5,7 @@
 //! continuously down into the shared ground-level root stool (`y = root.y`)
 //! instead of terminating mid-air against the trunk flare skirt. Strictly
 //! dormant (zero work, zero allocation) when `tree.basal_reiters.is_empty()`.
-use super::{buttress, Sample, SurfaceParams};
+use super::{buttress, fluting, Sample, SurfaceExtra, SurfaceParams};
 use crate::{
     math::{smoothstep, Transcendental, Vec3},
     tree::{Node, Tree},
@@ -243,6 +243,7 @@ impl ColumnShift {
 fn column_shift_for_bearer(
     tree: &Tree,
     params: &SurfaceParams,
+    extra: SurfaceExtra,
     collars: &[buttress::TrunkCollar],
     bearer: &[usize],
     trunk_nodes: &[usize],
@@ -266,7 +267,7 @@ fn column_shift_for_bearer(
         bearer.iter().skip(1).take(4).map(|&i| nodes[i].position),
     );
 
-    let depth = params.lobe_depth;
+    let depth = fluting::skin_depth(params, extra.furrow_depth);
     let trough = (1.0 - depth).max(0.25);
     let r_core_0 = root.radius * flare(root.position.y);
     let trunk_outer_0 = trunk_outer_radius(collars, r_core_0, root.position.y, u_h, depth);
@@ -323,6 +324,7 @@ pub(super) fn bearer_shift_at(
     tree: &Tree,
     height: f64,
     params: &SurfaceParams,
+    extra: SurfaceExtra,
     bearer: &[usize],
     trunk_nodes: &[usize],
     flare: &impl Fn(f64) -> f64,
@@ -333,7 +335,16 @@ pub(super) fn bearer_shift_at(
         return Vec3::ZERO;
     }
     let collars = buttress::trunk_collars(tree, height, params);
-    let cs = column_shift_for_bearer(tree, params, &collars, bearer, trunk_nodes, flare, stool_w);
+    let cs = column_shift_for_bearer(
+        tree,
+        params,
+        extra,
+        &collars,
+        bearer,
+        trunk_nodes,
+        flare,
+        stool_w,
+    );
     cs.offset_at(y)
 }
 
@@ -350,6 +361,7 @@ pub(super) fn ground_column(
     tree: &Tree,
     height: f64,
     params: &SurfaceParams,
+    extra: SurfaceExtra,
     path_nodes: &[usize],
     parent_nodes: &[usize],
     flare: &impl Fn(f64) -> f64,
@@ -365,6 +377,7 @@ pub(super) fn ground_column(
     let mut cs = column_shift_for_bearer(
         tree,
         params,
+        extra,
         &collars,
         path_nodes,
         parent_nodes,
@@ -374,7 +387,7 @@ pub(super) fn ground_column(
 
     // Ensure intermediate stations in the lower buttress zone also clear the
     // trunk skirt smoothly by raising `extra_r_0` with C¹ zone attenuation.
-    let depth = params.lobe_depth;
+    let depth = fluting::skin_depth(params, extra.furrow_depth);
     let trough = (1.0 - depth).max(0.25);
     let stool_h = (3.2 * root.radius).max(0.45);
     let stool_hi = 1.25 * stool_h;
