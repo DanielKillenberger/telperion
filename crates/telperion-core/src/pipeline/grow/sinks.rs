@@ -1,7 +1,7 @@
 //! Pass 3 non-compounding sink weights, exact `c_est`, and pre-drawn keyed uniforms
 //! (`BENCH-V2-DESIGN.md` §5.2 plus `BENCH-V2-RESULTS.md` §2 epicormic delta).
 
-use super::arena::{Arena, FLAG_SEVERED};
+use super::arena::{Arena, Segment, FLAG_SEVERED};
 use super::light::{LightField, CELL};
 use super::rng::{key_mix, unit_f64, V3};
 use super::traits::{ModelConstants, Traits};
@@ -37,8 +37,36 @@ pub struct SinkCandidate {
     pub share: f64,
     /// Smooth terminal bud hesitation factor in `(0, 1]` (1.0 on ~95% of flushes).
     pub term_check: f64,
-    /// Continuous basal trunk reiteration identity in `[0, 1]` (dormant `0.0` when `basitony == 0.0`).
-    pub reiteration: f64,
+}
+
+/// Basal trunk reiteration identity in `[0, 1]` for a sink candidate, derived
+/// on demand from `arena.reiter` and `traits.basitony` so `SinkCandidate` adds
+/// zero bytes on the dormant path.
+#[inline]
+pub(crate) fn candidate_reiteration(
+    cand: &SinkCandidate,
+    segs: &[Segment],
+    reiter: &[f64],
+    traits: &Traits,
+) -> f64 {
+    if traits.basitony <= 0.0 && reiter.is_empty() {
+        return 0.0;
+    }
+    match cand.kind {
+        SinkKind::Bearer => 0.0,
+        SinkKind::Apex => reiter.get(cand.seg_idx).copied().unwrap_or(0.0),
+        SinkKind::Epicormic => {
+            let s = &segs[cand.seg_idx];
+            if traits.basitony > 0.0 && s.order == 0 {
+                let base_path = (s.path_len - s.length).max(0.0);
+                traits.basitony * (-base_path / (2.0 * traits.shoot_max_m)).exp_fixed()
+            } else if s.flags & FLAG_SEVERED != 0 {
+                reiter.get(cand.seg_idx).copied().unwrap_or(0.0)
+            } else {
+                0.0
+            }
+        }
+    }
 }
 
 /// What an apex of this order turns to at `tip`: the light gradient, the
@@ -256,7 +284,6 @@ pub fn build_sink_candidates(
                         pa_new: s.pa,
                         share: 1.0,
                         term_check,
-                        reiteration: reit,
                     });
                 }
             }
@@ -286,7 +313,6 @@ pub fn build_sink_candidates(
                         pa_new: s.pa,
                         share: 1.0,
                         term_check: 1.0,
-                        reiteration: 0.0,
                     });
                 }
             }
@@ -393,7 +419,6 @@ pub fn build_sink_candidates(
                             pa_new: pa_epi,
                             share,
                             term_check: 1.0,
-                            reiteration: reit,
                         });
                     }
                 }

@@ -597,7 +597,6 @@ fn whorl_dormancy_endpoint_preserves_decussate_phase_and_surviving_pair_heading(
                 pa_new: 0.0,
                 share: 1.0,
                 term_check: 1.0,
-                reiteration: 0.0,
             };
             let mut plan = Vec::new();
             plan_proposals(&mut plan, &arena.segs, &[cand.clone()], year, &eff, &mc);
@@ -687,7 +686,6 @@ fn whorl_walk_at_fractional_opposite_has_no_azimuth_flip() {
                 pa_new: 0.0,
                 share: 1.0,
                 term_check: 1.0,
-                reiteration: 0.0,
             };
             let mut plan = Vec::new();
             plan_proposals(&mut plan, &arena.segs, &[cand.clone()], year, &eff, &mc);
@@ -763,7 +761,6 @@ fn opposite_branching_walk_preserves_continuation_decussate_phase() {
                 pa_new: 0.0,
                 share: 1.0,
                 term_check: 1.0,
-                reiteration: 0.0,
             };
             let mut plan = Vec::new();
             plan_proposals(&mut plan, &arena.segs, &[cand.clone()], year, &eff, &mc);
@@ -825,7 +822,6 @@ fn opposite_branching_walk_preserves_continuation_decussate_phase() {
             pa_new: 0.0,
             share: 1.0,
             term_check: 1.0,
-            reiteration: 0.0,
         };
         let mut plan = Vec::new();
         plan_proposals(&mut plan, &arena.segs, &[cand.clone()], year, &eff, &mc);
@@ -878,7 +874,6 @@ fn opposite_branching_walk_preserves_continuation_decussate_phase() {
             pa_new: 0.0,
             share: 1.0,
             term_check: 1.0,
-            reiteration: 0.0,
         };
         let mut plan = Vec::new();
         plan_proposals(&mut plan, &arena.segs, &[cand.clone()], 3, &eff, &mc);

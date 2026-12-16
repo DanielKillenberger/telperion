@@ -149,7 +149,16 @@ fn measure_stems(g: &GrownTree) -> StemMetrics {
 
 #[test]
 fn segment_remains_136_bytes_and_all_presets_are_dormant() {
+    use super::propose::{CommittedNewSeg, Proposal};
+    use super::sinks::SinkCandidate;
     assert_eq!(std::mem::size_of::<Segment>(), 136);
+    // Verify neither transient candidate nor proposal-commit records widened on the dormant path.
+    #[cfg(target_pointer_width = "64")]
+    {
+        assert_eq!(std::mem::size_of::<SinkCandidate>(), 120);
+        assert_eq!(std::mem::size_of::<CommittedNewSeg>(), 152);
+    }
+    assert!(Proposal::default().meta_reiter.is_empty());
     let mc = ModelConstants::default();
     for preset in ALL_PRESETS {
         let fam = preset.parameters();

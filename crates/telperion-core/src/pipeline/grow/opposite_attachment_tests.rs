@@ -178,7 +178,6 @@ fn structural_opposite_branching_pairs_180_and_twists_90_decussate() {
             pa_new: 0.0,
             share: 1.0,
             term_check: 1.0,
-            reiteration: 0.0,
         };
         let mut plan = Vec::new();
         plan_proposals(&mut plan, &arena.segs, &[cand.clone()], 3, &traits, &mc);
@@ -1179,7 +1178,6 @@ fn multi_pair_inter_year_decussate_phase_carries_across_annual_boundary() {
         pa_new: 0.0,
         share: 1.0,
         term_check: 1.0,
-        reiteration: 0.0,
     };
 
     let mut plan3 = Vec::new();
@@ -1340,7 +1338,6 @@ fn opposite_branching_preserves_decussate_twist_under_nonzero_planarity() {
         pa_new: 0.35,
         share: 1.0,
         term_check: 1.0,
-        reiteration: 0.0,
     };
     let mut plan = Vec::new();
     plan_proposals(&mut plan, &segs, &[cand.clone()], 3, &traits, &mc);

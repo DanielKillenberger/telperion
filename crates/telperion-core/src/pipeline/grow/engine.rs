@@ -664,6 +664,7 @@ impl GrowthSession {
                 let outcome = solve_and_select_proposal(
                     &p2b.snapshot,
                     &self.arena.segs,
+                    &self.arena.reiter,
                     &p2b.rep_leaf,
                     &p2b.rep_fvol,
                     base_full,

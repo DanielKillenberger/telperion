@@ -4590,6 +4590,18 @@
     "reason": "Physiological age of a reiterated basal bud stays bounded in its biological domain [0, 1] (basitony-multistem)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative base path length `(s.path_len - s.length).max(0.0)` in `candidate_reiteration` guards against float rounding below zero at the collar (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
+    "site": "if traits . basitony < = 0 . 0 & & reiter . is_empty ( ) {",
+    "classification": "algorithm",
+    "reason": "Exact O(1) dormancy fast-path in `candidate_reiteration` when `basitony == 0.0` and `Arena::reiter` is empty; sets no cap (basitony-multistem)."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
     "site": "if reit < = 0 . 0 {",
     "classification": "algorithm",
