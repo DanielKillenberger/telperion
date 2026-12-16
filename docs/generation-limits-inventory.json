@@ -1993,9 +1993,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
-    "site": "for _ in 0 . . 8 {",
+    "site": "for pass in 0 . . = 8 {",
     "classification": "algorithm",
-    "reason": "Fixed-point mechanical and parent-monotonic parenchyma cap convergence bound in solve_sections_into_scratch (monotonic-parenchyma-taper)."
+    "reason": "Fixed-point mechanical and parent-monotonic parenchyma cap convergence passes plus conservative completion pass in solve_sections_into_scratch (monotonic-parenchyma-taper)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",

@@ -354,7 +354,10 @@ pub fn solve_sections_into_scratch(
 
     // Converge mechanical loads and parent-monotonic parenchyma caps together:
     // dormant trees (`!stored`) and uncapped solves exit after the first pass.
-    for _ in 0..8 {
+    // If 8 fixed-point passes still tighten any bound, pass 8 completes with
+    // non-root storage frozen at `st_prev`, guaranteeing both the taper bound
+    // and working-stress equilibrium against the final deposited masses.
+    for pass in 0..=8 {
         scratch.a_above.clear();
         scratch.a_above.resize(n_tot, 0.0);
         scratch.w_sub.clear();
@@ -587,7 +590,7 @@ pub fn solve_sections_into_scratch(
             }
         }
 
-        if !stored {
+        if !stored || pass == 8 {
             break;
         }
 
@@ -623,6 +626,13 @@ pub fn solve_sections_into_scratch(
         }
         if !any_capped {
             break;
+        }
+        if pass == 7 {
+            for (i, s) in segs.iter().enumerate() {
+                if s.parent != u32::MAX {
+                    st_bound[i] = snapshot.st_prev.get(i).copied().unwrap_or(0.0);
+                }
+            }
         }
     }
 

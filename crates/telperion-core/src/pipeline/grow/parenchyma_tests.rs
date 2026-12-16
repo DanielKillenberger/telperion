@@ -486,6 +486,148 @@ fn capped_storage_preserves_working_stress_under_opposing_branches() {
     }
 }
 
+/// S1 Round-2 regression (`monotonic-parenchyma-taper`): even on a slow-converging
+/// multi-level opposing-branch chain that does not settle within the fixed-point
+/// passes, the conservative completion pass guarantees final deposited masses
+/// satisfy working stress, parent-monotonic storage, and exact carbon balance.
+#[test]
+fn slow_converging_opposing_chain_meets_working_stress_on_final_masses() {
+    let mut traits = pachycaul(4.0, 1.0).traits.to_traits();
+    traits.secondary_growth = 1.0;
+    traits.rho_green = 1000.0;
+    traits.leaf_wet_kg_m2 = 0.4;
+    traits.working_stress_mpa = 13.0;
+    let sigma_pa = traits.sigma_work_pa();
+    let k = 0.000_114_493_585_711_766_21_f64;
+    let seg = |parent: u32,
+               key: u64,
+               base: [f32; 3],
+               tip: [f32; 3],
+               len: f64,
+               path: f64,
+               sec: f64,
+               order: u8| {
+        let inv = 1.0 / len as f32;
+        Segment {
+            parent,
+            key,
+            drive: 0.0,
+            recruitment: 1.0,
+            base,
+            tip,
+            heading: [
+                (tip[0] - base[0]) * inv,
+                (tip[1] - base[1]) * inv,
+                (tip[2] - base[2]) * inv,
+            ],
+            side: [0.0, 1.0, 0.0],
+            length: len,
+            path_len: path,
+            section: sec,
+            sapwood: sec,
+            pa: 1.0,
+            peak_distal_leaf: 0.0,
+            dormant_buds: 0.0,
+            cohort_start: 0,
+            cohort_len: 0,
+            birth_year: 1,
+            bare_years: 0,
+            order,
+            flags: FLAG_ALIVE,
+            wound: 0,
+        }
+    };
+    let segs = vec![
+        seg(
+            u32::MAX,
+            1,
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            1.0,
+            1.0,
+            130.0 * k,
+            0,
+        ),
+        seg(0, 2, [0.0, 0.0, 1.0], [0.0, 0.0, 2.0], 1.0, 2.0, 6.0 * k, 0),
+        seg(1, 3, [0.0, 0.0, 2.0], [2.0, 0.0, 2.0], 2.0, 4.0, k, 1),
+        seg(
+            0,
+            4,
+            [0.0, 0.0, 1.0],
+            [-2.0, 0.0, 1.0],
+            2.0,
+            3.0,
+            30.0 * k,
+            1,
+        ),
+    ];
+    let st_prev = vec![100.0 * k, 0.0, 0.0, 0.0];
+    let snapshot = AnnualSnapshot::from_segments(&segs, &st_prev, 10.0);
+    let leaf = [0.0, 0.0, 0.1, 0.0];
+    let fvol = [
+        0.0,
+        0.0,
+        0.001_791_897_371_388_259_3,
+        0.068_772_995_075_095_96,
+    ];
+    let sol = solve_sections(&snapshot, &segs, &leaf, &fvol, &[], 1.0, 0.0, &traits);
+
+    let mut w_sub = [0.0; 4];
+    let mut q_sub = [[0.0; 2]; 4];
+    for i in (0..4).rev() {
+        let s = &segs[i];
+        let b = s.base_v3();
+        let t = s.tip_v3();
+        let mid = [0.5 * (t[0] - b[0]), 0.5 * (t[1] - b[1])];
+        let w_org = leaf[i] * traits.leaf_wet_kg_m2 + fvol[i] * traits.rho_green;
+        let w_own = traits.rho_green * sol.t_final[i] * s.length;
+        let qx = q_sub[i][0] + (w_org + w_own) * mid[0];
+        let qy = q_sub[i][1] + (w_org + w_own) * mid[1];
+        let m_nm = GRAVITY * qx.hypot(qy);
+        let ts = sol.t_final[i] - sol.st_final[i];
+        let stress = stress_of_section(m_nm, ts);
+        assert!(
+            stress <= 1.001 * sigma_pa + 1e-3,
+            "seg {i}: post-cap stress {:.4} MPa > working {:.3} MPa (t={:.6e}, st={:.6e})",
+            stress * 1e-6,
+            sigma_pa * 1e-6,
+            sol.t_final[i],
+            sol.st_final[i]
+        );
+        if s.parent != u32::MAX {
+            let p = s.parent as usize;
+            let pb = segs[p].base_v3();
+            let w_here = w_sub[i] + w_org + w_own;
+            w_sub[p] += w_here;
+            q_sub[p][0] += qx + w_here * (b[0] - pb[0]);
+            q_sub[p][1] += qy + w_here * (b[1] - pb[1]);
+        }
+    }
+    for i in 1..4 {
+        let p = segs[i].parent as usize;
+        let ts_p = sol.t_final[p] - sol.st_final[p];
+        let ts_i = sol.t_final[i] - sol.st_final[i];
+        assert!(sol.st_final[i] >= st_prev[i]);
+        assert!(sol.st_final[i] / ts_i <= (sol.st_final[p] / ts_p) * (1.0 + 1e-9));
+        assert!(sol.t_final[i] <= sol.t_final[p] * (1.0 + 1e-9));
+    }
+    let want_db: f64 = (0..4)
+        .map(|i| {
+            let ts_prev_i = snapshot.t_prev[i] - st_prev[i];
+            let ts_i = sol.t_final[i] - sol.st_final[i];
+            let d_t = ts_i - ts_prev_i;
+            let d_st = sol.st_final[i] - st_prev[i];
+            (d_t * traits.rho_c() + d_st * traits.rho_storage_c()) * segs[i].length
+        })
+        .sum();
+    assert!(
+        (sol.d_b_wood - want_db).abs() <= 1e-12 * want_db.max(1.0),
+        "d_b_wood {} != expected {}",
+        sol.d_b_wood,
+        want_db
+    );
+}
+
 /// R9: the roots are of the collar's tissue: they reach with its structural wood
 /// and fill the volume the coarse-root carbon builds, so a swollen collar
 /// keeps a root plate in proportion and never asks for more than it paid.
