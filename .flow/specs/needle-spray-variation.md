@@ -23,3 +23,5 @@ Continue the [paired comparison](../evidence/per-leaf-form-color-variation/RESUL
 The short wall-time comparison overlapped a site build on its first run. Three further launches per build cost about four minutes and differed by up to 3.95 ms on the same revision. The isolated comparison added 15 synchronized timing windows per launch after warmup, starting after the full gate and a drop in host load. Keep both series and their limitations in the evidence.
 
 The target branch retired 75 rows during verification. Resolving four conflicts cost another check and capture cycle. Check the target just before publishing results. The final catalogue has 403 rows.
+
+The new upstream surface test relied on a grown oak admitting parallel sweep. It ran serially on the local host even on isolated master. Use a branching fixture large enough for both retry paths, preserving exact launch and mesh assertions. The integrated search checks also need the exact current catalogue order and both material rows. See the CI integration section of the result.

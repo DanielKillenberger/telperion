@@ -132,3 +132,9 @@ All ten catalogue checks, eight identity checks, two reference checks, 18 Studio
 The integration changes no renderer, material math or plugin code. Rebuilt the Wasm renderer and UE FFI and recaptured all five species in both engines. All 30 new 1024² captures in raw/integrated/{ue,webgpu} are byte-identical to raw/after. All 14 live UE guards passed again (raw/integrated-guards.log). The short oak guard window took 5.5577 ms. The matched timing series above remains the controlled comparison.
 
 The integrated WebGPU oak replay returned five valid sessions with total p50 1.4326 ms (+0.0133 ms from baseline), 15 draws, 6,305 instances and 380,625 non-wood triangles.
+
+### CI integration
+
+The integrated upstream tree reduced the total Rust and no-default-feature test inventories. The first combined full run had the seven known failures and a new upstream surface fixture failure (raw/gate7.log). At 1b1effe9 in an isolated worktree the same public build test expected two worker launches and observed zero (raw/upstream-admission.log). The grown oak introduced by #259 does not always qualify for parallel sweep. Use a deterministic branching fixture with enough runs for the existing admission rule. Keep both injected failures, exact launch counts and full mesh comparisons. No production path or threshold changes.
+
+The first integrated Actions run rejected three stale parameter search expectations. Material rows belong to the existing bark and colour group, now 108 entries. The test checks both new paths explicitly. The supernatural group moved earlier when upstream kept the supernatural skeleton rows. The two exact error strings now follow catalogue order. Both affected suites passed all 48 tests in a detached checkout (raw/ci-search.log).
