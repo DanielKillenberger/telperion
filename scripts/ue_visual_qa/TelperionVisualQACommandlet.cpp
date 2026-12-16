@@ -553,8 +553,9 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
 
     // 4. Configure 1280x720 16-bit float offscreen SceneCapture2D (tone-curved linear HDR -> exact sRGB PNG)
     //    so dark bark/leaf shadows keep full smooth tonal gradation with zero 8-bit linear quantization.
-    constexpr int32 Width = 1280;
-    constexpr int32 Height = 720;
+    const bool bGallery = FParse::Param(FCommandLine::Get(), TEXT("LeafGallery"));
+    const int32 Width = bGallery ? 1024 : 1280;
+    const int32 Height = bGallery ? 1024 : 720;
     UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), TEXT("TelperionVisualQART"));
     RT->RenderTargetFormat = RTF_RGBA16f;
     RT->bAutoGenerateMips = false;
@@ -807,7 +808,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
                 Name, Eye.X, Eye.Y, Eye.Z, Aim.X, Aim.Y, Aim.Z, Horizontal);
         };
         const FVector Center = TreeCenterXY + FVector(0, 0, 0.50 * TreeHeight);
-        const double Distance = FMath::Max(2.1 * TreeHeight, 2.6 * CrownRadius);
+        const double Distance = bGallery ? FMath::Max(1.32 * TreeHeight, 2.65 * CrownRadius) : FMath::Max(2.1 * TreeHeight, 2.6 * CrownRadius);
         PairShot(TEXT("front"), Center + SunSideXY * Distance, Center, 52);
         PairShot(TEXT("back"), Center - SunSideXY * Distance, Center, 52);
         if (FParse::Param(FCommandLine::Get(), TEXT("LeafDetail")))
@@ -831,6 +832,14 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             }
             const FVector Interior = LeafBox.GetCenter() + SidePerpXY * 35;
             const FVector Eye = Interior + SunRayDir * 130;
+            if (bGallery)
+            {
+                PairShot(TEXT("macro"), Outer + SunRayDir * 42, Outer, 32);
+                bSaved &= FFileHelper::SaveStringToFile(Cameras, *FPaths::Combine(OutDir, TEXT("cameras.txt")),
+                    FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+                TeardownWorld();
+                return bSaved ? 0 : 4;
+            }
             PairShot(TEXT("cluster"), Outer + SunRayDir * 42, Outer, 44);
             PairShot(TEXT("interior"), Eye, Interior, 64);
             auto& Post = CapComp->PostProcessSettings;
@@ -1129,8 +1138,10 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
                 MClusterTarget += ToCenterXY * 18.0;
             }
             const FVector MShot6Dir = (SunSideXY * 0.85 + SidePerpXY * 0.52).GetSafeNormal();
+            // Keep the original sunlit pose. Fill the macro with leaves so the ground shadow
+            // behind the tree is not mistaken for blue specular on the blade.
             const FVector MShot6Loc = MClusterTarget + MShot6Dir * 44.0 + FVector(0.0, 0.0, 22.0);
-            bAllSaved &= CaptureShot(MShot6Loc, MClusterTarget, 40.0f, TEXT("06_maple_leaf_closeup.png"), false);
+            bAllSaved &= CaptureShot(MShot6Loc, MClusterTarget, 24.0f, TEXT("06_maple_leaf_closeup.png"), false);
             // Shot 6b: Grazing-angle Maple leaf close-up to permanently regression-test against
             // double-Fresnel blue-cyan / purple metallic foil at shallow leaf viewing angles.
             const FVector MShot6bLoc = MClusterTarget + Shot4Dir * 44.0 + FVector(0.0, 0.0, 6.0);
