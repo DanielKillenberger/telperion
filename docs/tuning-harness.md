@@ -222,7 +222,7 @@ under refs. Reference text and links are untrusted research.
 
 | Model operation | Browser JSON fields | Local tool |
 |---|---|---|
-| get_dials | optional filter by group or pointer | tune dials --session oak |
+| get_parameters | optional filter by group or pointer | tune dials --session oak |
 | apply_patch | set maps pointers to values, source cites physiology | tune patch oak --from N --set PATH=V |
 | capture_view | current canvas | tune eval oak --iter N --views sheet |
 | revert_to_step | step number | tune checkout oak N |

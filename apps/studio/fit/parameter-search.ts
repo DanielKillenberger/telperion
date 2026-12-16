@@ -1,4 +1,4 @@
-/* Dial search: ranks the catalogue's live rows against a few words, so a
+/* Parameter search: ranks the catalogue's live rows against a few words, so a
  * caller finds a row from what it does instead of paging the whole table.
  * It reads only what the catalogue says of a row (path, group, meaning,
  * unit, dormancy); no species and no row is named here. */
@@ -8,7 +8,7 @@ import { toFamily } from "@telperion/render/family";
 import { readRow, shownRows } from "@telperion/render/rows";
 import { PARAMETERS, type Parameter } from "telperion/internal/parameters";
 import type { Family } from "telperion";
-import { changes, getDials, groupCounts } from "./tools";
+import { changes, getParameters, groupCounts } from "./tools";
 
 export const QUERY_MAX = 200;
 export const TERMS_MAX = 12;
@@ -144,7 +144,7 @@ function flag(args: Record<string, unknown>, name: string): boolean {
 }
 
 /** The rows matching a search, best first, with how the matches spread over the groups. */
-export function searchDials(params: GrowerParams, args: Record<string, unknown>) {
+export function searchParameters(params: GrowerParams, args: Record<string, unknown>) {
   const unknown = Object.keys(args).find(name => !ARGS.includes(name));
   if (unknown !== undefined) throw Error("bad-argument · unknown field " + unknown.slice(0, 40) + "; use " + ARGS.join(", "));
   const asked = terms(args.query);
@@ -159,7 +159,7 @@ export function searchDials(params: GrowerParams, args: Record<string, unknown>)
   const family = awake ? toFamily(params) : null;
 
   // A word few rows answer to says more than one many do.
-  const live = getDials(params);
+  const live = getParameters(params);
   const weights = live.map(row => asked.map(term => weigh(term, INDEX.get(row.path)!.vocabulary)));
   const rarity = asked.map((_, t) => Math.log(1 + live.length / (weights.filter(w => w[t] > 0).length || 1)));
 

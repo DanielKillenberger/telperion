@@ -37,7 +37,7 @@ session, row table and library validation as the page's own controls.
 
 | Group | Tools |
 |---|---|
-| Inspect | `get_studio_state`, `list_presets(query?, include_community?)`, `search_dials(query?, group?, changed_only?, active_only?, limit?)`, `get_dials(filter?, offset?)`, `get_timeline` |
+| Inspect | `get_studio_state`, `list_presets(query?, include_community?)`, `search_parameters(query?, group?, changed_only?, active_only?, limit?)`, `get_parameters(filter?, offset?)`, `get_timeline` |
 | Fit | `select_preset(id)`, `set_tree_basics(age?, seed?)`, `apply_patch(set, note?, source?, citations?)`, `revert_to_step(step)`, `add_research(notes?, sources?, citations?, replace?)`, `remove_research(url?, citation_path?, clear_notes?)` |
 | View | `set_view(view?, camera?)`, `set_scene(wind?, sun_elevation?, sun_azimuth?, sun_color?, sky_zenith?, sky_horizon?, ground_color?)`, `capture_view(view?, camera?)` |
 | Publish | `set_tree_metadata`, `get_publish_payload`, `publish_to_library(confirm?)` |

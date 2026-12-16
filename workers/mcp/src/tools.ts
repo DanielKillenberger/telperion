@@ -9,13 +9,13 @@ export const INSTRUCTIONS = `Telperion grows trees botanically in the user's bro
 On a connection or setup message without a fitting request: call only get_studio_state to verify the session code, confirm you are connected in one short sentence, and wait for the user's next message. Make no edits, camera moves, captures, preset changes, or publish previews until the user asks.
 
 Once the user asks to fit or inspect a tree:
-1. Call get_studio_state and capture_view to look. Find rows with search_dials: a few words for what the row does (e.g. "peeling bark", "weeping droop", "buttress root", "leaf translucency"), optionally a group, changed_only or active_only; it returns the best rows with value, bounds, unit and meaning in one call. Never guess a path, and do not page through get_dials to find rows: it is for reading a whole group or the whole table.
+1. Call get_studio_state and capture_view to look. Find rows with search_parameters: a few words for what the row does (e.g. "peeling bark", "weeping droop", "buttress root", "leaf translucency"), optionally a group, changed_only or active_only; it returns the best rows with value, bounds, unit and meaning in one call. Never guess a path, and do not page through get_parameters to find rows: it is for reading a whole group or the whole table.
 2. Keep the currently open tree unless the user asks for another species or base. select_preset replaces the live tree with that preset's default age and seed (resetting edits, though revert_to_step can return to any prior step); set_tree_basics changes age or seed. select_preset keeps the draft names and research of the tree before it (see carried_over_draft in its reply): when switching to a new species, call set_tree_metadata straight away with the new common_name and scientific_name, and replace or remove research that belonged to the old one (add_research with replace, remove_research).
 3. Change a few rows at a time with apply_patch and inspect with capture_view before the next change. revert_to_step undoes.
 4. Record sources with add_research (notes, http(s) URLs, per-row citations). Rows under /traits/wood/ need a citation from a real source the user gave; never invent one.
 5. Flowering: /bloom/* shape and /material/bloom* colour rows stay dormant (floret_instances: 0) until flowering is enabled via /supernatural/enabled: true and at least one non-zero /supernatural/flowering/age0..age14 share (or a flowering preset such as telperion or laurelin). Check metrics.floret_instances and metrics.flowering, and inspect blossoms with capture_view({ camera: "closeup_crown" }).
 6. set_tree_metadata sets the specimen's Public Library draft metadata (it does not create an official built-in preset); name the specimen as soon as its species is known (step 2). Ask for author and licence only when the user wants to publish; check get_publish_payload, then publish_to_library (the user completes any human check in Studio).
-7. Engine gaps: if a requested species or tree form genuinely cannot be reached by any parameter combination, do not silently settle for a poor approximation or file an unsubstantiated complaint. Follow the report-engine-gap MCP prompt (fetch it with prompts/get; it is a prompt, not a tool: audit search_dials and get_dials, run at least one concrete boundary experiment with apply_patch + capture_view + get_studio_state, prove why it is structurally unreachable, and propose a continuous dormant-at-0 tree-space capability), then call the draft_engine_gap_issue tool with tools/call (passing session_code when live), show the full draft to the user, and require explicit confirmation before filing.`;
+7. Engine gaps: if a requested species or tree form genuinely cannot be reached by any parameter combination, do not silently settle for a poor approximation or file an unsubstantiated complaint. Follow the report-engine-gap MCP prompt (fetch it with prompts/get; it is a prompt, not a tool: audit search_parameters and get_parameters, run at least one concrete boundary experiment with apply_patch + capture_view + get_studio_state, prove why it is structurally unreachable, and propose a continuous dormant-at-0 tree-space capability), then call the draft_engine_gap_issue tool with tools/call (passing session_code when live), show the full draft to the user, and require explicit confirmation before filing.`;
 
 const code = { type: "string", description: "The live session code shown in Studio's AI Fit tab, e.g. K7M4-Q2P9." };
 const citations = { type: "object", additionalProperties: { type: "string" },
@@ -49,11 +49,11 @@ export const TOOLS = [
     inputSchema: { type: "object", properties: { session_code: code, query: text("Words to match in the name."),
       include_community: { type: "boolean", description: "Also search the Public Tree Library (needs session_code)." } } },
     annotations: read },
-  tool("get_dials", "Read parameter rows",
-    "Live parameter rows in catalogue order, 60 a page: path, group, value, bounds, unit, when the row lies dormant, and its meaning. To find rows by what they do, use search_dials instead. filter takes a path fragment or a group (size, form, branching, leaves, flowers [bloom shape/colour; dormant until /supernatural/enabled is true and a /supernatural/flowering/age* share > 0], bark, supernatural, advanced), or several words that must all match; case does not matter. The first unfiltered page lists every group with its row count.",
+  tool("get_parameters", "Read parameter rows",
+    "Live parameter rows in catalogue order, 60 a page: path, group, value, bounds, unit, when the row lies dormant, and its meaning. To find rows by what they do, use search_parameters instead. filter takes a path fragment or a group (size, form, branching, leaves, flowers [bloom shape/colour; dormant until /supernatural/enabled is true and a /supernatural/flowering/age* share > 0], bark, supernatural, advanced), or several words that must all match; case does not matter. The first unfiltered page lists every group with its row count.",
     { filter: { type: "string", maxLength: 200, description: "Path fragment, group name, or words that must all match a row's path, group or meaning." }, offset: { type: "integer", minimum: 0, description: "First row, 0 by default; the reply gives next_offset." } }, [], read),
-  { name: "search_dials", title: "Search parameter rows",
-    description: "Find live parameter rows by what they do. query words are matched, whatever their case or ending, against each row's path (storageParenchyma answers to storage and parenchyma), group, meaning, unit and dormancy condition; rows answering to more of the words come first, then the higher score. Returns total_matches, returned, groups (matches per group) and rows with the same fields as get_dials. Without a query it lists rows in catalogue order, which with changed_only reads what was edited since the starting preset. At most limit rows come back: when total_matches is larger, narrow by group or add a word.",
+  { name: "search_parameters", title: "Search parameter rows",
+    description: "Find live parameter rows by what they do. query words are matched, whatever their case or ending, against each row's path (storageParenchyma answers to storage and parenchyma), group, meaning, unit and dormancy condition; rows answering to more of the words come first, then the higher score. Returns total_matches, returned, groups (matches per group) and rows with the same fields as get_parameters. Without a query it lists rows in catalogue order, which with changed_only reads what was edited since the starting preset. At most limit rows come back: when total_matches is larger, narrow by group or add a word.",
     inputSchema: { type: "object", required: ["session_code"], additionalProperties: false, properties: { session_code: code,
       query: { type: "string", maxLength: 200, description: "Up to 12 words for what the row does, e.g. \"peeling bark\", \"multi stem basal\", \"wood density\"." },
       group: text("Only rows of this group, whatever its case: size, form, branching, leaves, flowers, bark, supernatural or advanced."),
@@ -74,7 +74,7 @@ export const TOOLS = [
   tool("apply_patch", "Change parameter rows",
     "Validate and set rows on the live tree, wait for it to regrow and add a reversible timeline step. Rows under /traits/wood/ need a source or a citation.",
     { set: { type: "object", additionalProperties: { type: ["number", "boolean", "null"] },
-        description: "Row paths from search_dials or get_dials to values, e.g. {\"/traits/form/shootMaxM\": 0.6}; null clears an optional row." },
+        description: "Row paths from search_parameters or get_parameters to values, e.g. {\"/traits/form/shootMaxM\": 0.6}; null clears an optional row." },
       note: text("One short line for the timeline saying why."),
       source: text("One citation for every cited row in this patch."), citations }, ["set"]),
   tool("revert_to_step", "Go back to a step",
@@ -128,14 +128,14 @@ export const TOOLS = [
         missing_capability: text("Short summary of the missing core engine capability."),
         dials_checked: {
           type: "array", minItems: 1,
-          description: "Non-empty audit of relevant get_dials rows checked before claiming a gap.",
+          description: "Non-empty audit of relevant get_parameters rows checked before claiming a gap.",
           items: {
             type: "object",
             required: ["path", "bounds_or_behavior", "why_insufficient"],
             properties: {
-              path: text("Parameter path from get_dials."),
+              path: text("Parameter path from get_parameters."),
               bounds_or_behavior: text("Observed bounds, unit, or dormancy behaviour."),
-              why_insufficient: text("Why this dial cannot reach the requested species or form."),
+              why_insufficient: text("Why this parameter cannot reach the requested species or form."),
             },
           },
         },
@@ -155,7 +155,7 @@ export const TOOLS = [
             },
           },
         },
-        why_unreachable: text("Concrete structural, geometric, or botanical proof of why no valid dial combination can reach the target."),
+        why_unreachable: text("Concrete structural, geometric, or botanical proof of why no valid parameter combination can reach the target."),
         proposed_continuous_fix: text("Proposed continuous tree-space mechanism (dormant at 0, zero species switches/fallbacks) and verifiable acceptance check."),
         references: {
           type: "array",

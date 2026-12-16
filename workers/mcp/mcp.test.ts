@@ -114,7 +114,7 @@ describe("MCP endpoint", () => {
     expect(init.result.instructions).toContain("wait for the user's next message");
     expect(init.result.instructions).toContain("/supernatural/enabled");
     expect(init.result.instructions).toContain("floret_instances");
-    expect(init.result.instructions).toMatch(/Find rows with search_dials[^]*do not page through get_dials/);
+    expect(init.result.instructions).toMatch(/Find rows with search_parameters[^]*do not page through get_parameters/);
     expect(init.result.instructions).toMatch(/select_preset keeps the draft names and research[^]*call set_tree_metadata straight away/);
     expect(init.result.instructions).toContain("report-engine-gap");
     expect(init.result.instructions).toContain("draft_engine_gap_issue");
@@ -123,12 +123,12 @@ describe("MCP endpoint", () => {
     expect(note.status).toBe(202);
     expect((await w.rpc("ping")).result).toEqual({});
     const { tools } = (await w.rpc("tools/list")).result;
-    expect(tools.map((t: { name: string }) => t.name)).toEqual(["get_studio_state", "list_presets", "get_dials", "search_dials", "get_timeline",
+    expect(tools.map((t: { name: string }) => t.name)).toEqual(["get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline",
       "select_preset", "set_tree_basics", "apply_patch", "revert_to_step", "add_research", "remove_research",
       "set_view", "set_scene", "capture_view", "set_tree_metadata", "get_publish_payload", "publish_to_library",
       "draft_engine_gap_issue"]);
     expect(tools).toHaveLength(18);
-    const search = tools.find((t: { name: string }) => t.name === "search_dials");
+    const search = tools.find((t: { name: string }) => t.name === "search_parameters");
     expect(search.annotations).toEqual({ readOnlyHint: true, openWorldHint: false });
     expect(search.inputSchema.required).toEqual(["session_code"]);
     expect(search.inputSchema.additionalProperties).toBe(false);
@@ -203,12 +203,12 @@ describe("Live round trip", () => {
     expect(statuses).toContainEqual({ kind: "working", tool: "get_studio_state" });
     expect(statuses.at(-1)).toEqual({ kind: "connected" });
     expect((await read("list_presets", { include_community: true })).community[0].id).toBe("hedge-oak-1");
-    expect((await read("get_dials", { filter: "/traits/form/" })).total).toBeGreaterThan(5);
-    const found = await read("search_dials", { query: "Peeling BARK", limit: 3 });
+    expect((await read("get_parameters", { filter: "/traits/form/" })).total).toBeGreaterThan(5);
+    const found = await read("search_parameters", { query: "Peeling BARK", limit: 3 });
     expect(found).toMatchObject({ session_code: created.sessionCode, returned: 3 });
     expect(found.rows[0]).toMatchObject({ path: "/material/peelCurl", group: "bark" });
-    expect(statuses).toContainEqual({ kind: "working", tool: "search_dials" });
-    expect(text(await w.call("search_dials", { session_code: code, query: "x".repeat(201) }))).toMatch(/^bad-argument · query/);
+    expect(statuses).toContainEqual({ kind: "working", tool: "search_parameters" });
+    expect(text(await w.call("search_parameters", { session_code: code, query: "x".repeat(201) }))).toMatch(/^bad-argument · query/);
 
     // Select, regrow, patch with a citation, revert.
     expect(await read("select_preset", { id: "norway-spruce" })).toMatchObject({ step: 1, tree: { preset: "norway-spruce" } });
@@ -217,7 +217,7 @@ describe("Live round trip", () => {
     expect(await read("apply_patch", { set: { [shoot]: 1 }, note: "longer shoots" })).toMatchObject({ step: 3 });
     expect(statuses.at(-1)).toEqual({ kind: "applied", step: 3 });
     const unknown = await w.call("apply_patch", { session_code: code, set: { "/traits/form/nope": 1 } });
-    expect(text(unknown)).toBe("unknown-row · /traits/form/nope. Find valid paths with search_dials.");
+    expect(text(unknown)).toBe("unknown-row · /traits/form/nope. Find valid paths with search_parameters.");
     const uncited = await w.call("apply_patch", { session_code: code, set: { [wood]: 600 } });
     expect(text(uncited)).toMatch(/^unsourced · \/traits\/wood\/rhoDry\. Pass source or citations/);
     await use("apply_patch", { set: { [wood]: 600 }, citations: { [wood]: "Wood Handbook, table 5-3a" }, note: "denser" });
@@ -401,7 +401,7 @@ describe("Engine-gap prompts and issue drafter", () => {
     const plain = await w.rpc("prompts/get", { name: "report-engine-gap" });
     expect(plain.result.messages).toHaveLength(1);
     const plainText: string = plain.result.messages[0].content.text;
-    expect(plainText).toContain("get_dials");
+    expect(plainText).toContain("get_parameters");
     expect(plainText).toContain("apply_patch + capture_view + get_studio_state");
     expect(plainText).toContain("dormant at 0");
     expect(plainText).toContain("draft_engine_gap_issue");
@@ -445,7 +445,7 @@ describe("Engine-gap prompts and issue drafter", () => {
     expect(emptyMsg).toContain("boundary_attempts");
     expect(emptyMsg).toContain("why_unreachable");
     expect(emptyMsg).toContain("proposed_continuous_fix");
-    expect(emptyMsg).toContain("get_dials");
+    expect(emptyMsg).toContain("get_parameters");
 
     const emptyArrays = await w.call("draft_engine_gap_issue", sampleGapArgs({
       dials_checked: [],

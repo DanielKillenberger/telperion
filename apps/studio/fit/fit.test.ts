@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OPENING_PARAMS } from "@telperion/render/params";
-import { applyPatch, branch, guardedOverrides, uncited, execute, getDials, loop, type Tools } from "./tools";
-import { ALIASES, dormantNow, searchDials, stem, words } from "./dial-search";
+import { applyPatch, branch, guardedOverrides, uncited, execute, getParameters, loop, type Tools } from "./tools";
+import { ALIASES, dormantNow, searchParameters, stem, words } from "./parameter-search";
 import { shownRows } from "@telperion/render/rows";
 import { exchange, pkce, providers, router } from "./providers";
 import { fromRecipe, recipe } from "../trees";
@@ -13,7 +13,7 @@ const path="/traits/form/shootMaxM";
 const wood="/traits/wood/rhoDry";
 describe("Fit",()=>{
   it("admits only live typed values and requires sources",()=>{
-    const [row]=getDials(base,path);
+    const [row]=getParameters(base,path);
     expect(row.value).toBe(base.family.traits.form.shootMaxM);
     expect(row.unit).toBeTruthy();
     expect(row.dormant).toBeDefined();
@@ -40,7 +40,7 @@ describe("Fit",()=>{
     const tools:Tools={head:()=>head,params:()=>steps[head].params,
       async apply(params,rows){steps.push(branch(steps,head,params,"Fit",rows)); head++;},
       async capture(){return "view"+head;}, async revert(step){head=step;}};
-    const calls=[{tool:"get_dials",filter:path},{tool:"apply_patch",set:{[wood]:600}},
+    const calls=[{tool:"get_parameters",filter:path},{tool:"apply_patch",set:{[wood]:600}},
       {tool:"apply_patch",set:{[path]:1}},{tool:"capture_view"},{tool:"revert_to_step",step:0},{text:"Done"}];
     const ask=vi.fn(async()=>JSON.stringify(calls.shift()));
     const say=vi.fn();
@@ -91,7 +91,7 @@ it("clears optional rows without treating null as zero or a missing patch",()=>{
   const path="/supernatural/material/leafFrontRed";
   const set=applyPatch(base,{[path]:0.5}).params;
   const cleared=applyPatch(set,{[path]:null}).params;
-  expect(getDials(cleared,path)[0].value).toBeNull();
+  expect(getParameters(cleared,path)[0].value).toBeNull();
   expect(branch([branch([],0,set,"set")],0,cleared,"clear").set).toEqual({[path]:null});
   expect(()=>applyPatch(base,{"/traits/form/shootMaxM":null})).toThrow("wrong-kind");
 });
@@ -109,8 +109,8 @@ it("requires a new citation when a saved recipe reintroduces a wood override",()
   expect(uncited(cited)).toEqual([]);
 });
 
-describe("Dial search",()=>{
-  const top=(query:string,n=5)=>searchDials(base,{query,limit:n}).rows.map(r=>r.path);
+describe("Parameter search",()=>{
+  const top=(query:string,n=5)=>searchParameters(base,{query,limit:n}).rows.map(r=>r.path);
   it("splits paths and sentences into words and drops plural and participle endings",()=>{
     expect(words("/traits/wood/storageParenchyma")).toEqual(["traits","wood","storage","parenchyma"]);
     expect(words("Multi-stem, BASAL  reiteration (0…1), in m")).toEqual(["multi","stem","basal","reiteration","0","1","in","m"]);
@@ -142,17 +142,17 @@ describe("Dial search",()=>{
     ["leaf",["/material/leafFrontRed"],25],
   ])("finds %s among the first rows",(query,paths,n)=>expect(top(query,n)).toEqual(expect.arrayContaining(paths)));
   it("answers in one call what paging the table took seven for",()=>{
-    const pages=Math.ceil(getDials(base).length/60);
+    const pages=Math.ceil(getParameters(base).length/60);
     expect(pages).toBe(7);
-    const found=searchDials(base,{query:"peeling bark"});
+    const found=searchParameters(base,{query:"peeling bark"});
     expect(found.returned).toBe(25);
     expect(found.rows.slice(0,4).map(r=>r.path)).toEqual(["/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue"]);
     expect(found.groups).toEqual(expect.arrayContaining([{name:"bark",count:106}]));
-    expect(searchDials(base,{query:"zzzz qqqq"})).toEqual({total_matches:0,returned:0,groups:[],rows:[]});
-    const metres=searchDials(base,{query:"m",limit:60});
-    expect(metres.total_matches).toBeLessThan(getDials(base).length);
+    expect(searchParameters(base,{query:"zzzz qqqq"})).toEqual({total_matches:0,returned:0,groups:[],rows:[]});
+    const metres=searchParameters(base,{query:"m",limit:60});
+    expect(metres.total_matches).toBeLessThan(getParameters(base).length);
     expect(metres.rows.filter(r=>r.unit==="m").length).toBeGreaterThan(30);
-    expect(searchDials(base,{}).total_matches).toBe(getDials(base).length);
+    expect(searchParameters(base,{}).total_matches).toBe(getParameters(base).length);
   });
   it("puts a row answering to every word before one answering to some, whatever their scores",()=>{
     // Each pair: a row holding both words, if only in its meaning, group or dormancy, and a row whose key holds one.
@@ -189,8 +189,8 @@ describe("Dial search",()=>{
       dormantNow(family,p.path) || dormantNow(applyPatch(base,{"/supernatural/enabled":true}).params.family,p.path)).length;
     expect(judged).toBeGreaterThan(100);
   });
-  it("matches get_dials filters whatever the case, and several words together",()=>{
-    const paths=(filter:string)=>getDials(base,filter).map(r=>r.path);
+  it("matches get_parameters filters whatever the case, and several words together",()=>{
+    const paths=(filter:string)=>getParameters(base,filter).map(r=>r.path);
     expect(paths("/traits/wood/")).toHaveLength(28);
     expect(paths("bark")).toHaveLength(106);
     expect(paths("BARK")).toEqual(paths("bark"));

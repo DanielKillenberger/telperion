@@ -1,10 +1,10 @@
-# MCP dial search: result
+# MCP parameter search: result
 
 Spec: `.flow/specs/mcp-dial-search.md`. Measured 16 Dec 2026 on `feat/mcp-dial-search` at 615e9abe2, against origin/master a7928f30.
 
 ## Calls and bytes
 
-Measured through the tab's own tool runner (`run()` in `apps/studio/fit/mcp-tools.ts`) on the opening tree, reply sizes as JSON. Reading the table with `get_dials` is 7 calls, 393 rows, 121,108 bytes. Each query below is 1 call.
+Measured through the tab's own tool runner (`run()` in `apps/studio/fit/mcp-tools.ts`) on the opening tree, reply sizes as JSON. Reading the table with `get_parameters` is 7 calls, 393 rows, 121,108 bytes. Each query below is 1 call.
 
 | Query | Calls | Matches | Returned | Reply bytes | Row wanted | Its rank | ms |
 |---|---|---|---|---|---|---|---|
@@ -35,7 +35,7 @@ One run on 615e9abe2, inside `telperion-heavy 8 --threads 4`:
 - `npm run build` and `node scripts/artifact-budgets.mjs`: every ceiling held (`telperion.wasm` 1,231,685 of 1,338,000 bytes). The growth limit is checked on the pull request, not locally.
 - `npm run site:build`: built.
 
-Tests that carry the criteria: `apps/studio/fit/fit.test.ts` "Dial search" (20 ranked botanical queries, full-match precedence, the alias table held to catalogue words, dormancy, the `get_dials` filter), `apps/studio/fit/mcp-tools.test.ts` (reply shape, `changed_only` with seed and age, `group`, `active_only`, 17 refusals, the `groups` summary), `workers/mcp/mcp.test.ts` (18 tools, the schema, instructions, a search through the Worker, the Durable Object and the tab's client).
+Tests that carry the criteria: `apps/studio/fit/fit.test.ts` "Parameter search" (20 ranked botanical queries, full-match precedence, the alias table held to catalogue words, dormancy, the `get_parameters` filter), `apps/studio/fit/mcp-tools.test.ts` (reply shape, `changed_only` with seed and age, `group`, `active_only`, 17 refusals, the `groups` summary), `workers/mcp/mcp.test.ts` (18 tools, the schema, instructions, a search through the Worker, the Durable Object and the tab's client).
 
 ## Local gate
 
@@ -53,15 +53,20 @@ This change touches no file under `crates/`, `src/`, `Cargo.toml` or `Cargo.lock
 
 ## Not verified
 
-No call was made against a `wrangler dev` relay with a real Studio tab: wrangler is not installed in this checkout. The Worker, the session object and Studio's client run together in Node in `workers/mcp/mcp.test.ts`, which is where `search_dials` crosses the relay. No client model was re-run against the new instructions, so "Astra calls `search_dials` first" is the instructions' intent, not a measurement.
+No call was made against a `wrangler dev` relay with a real Studio tab: wrangler is not installed in this checkout. The Worker, the session object and Studio's client run together in Node in `workers/mcp/mcp.test.ts`, which is where `search_parameters` crosses the relay. No client model was re-run against the new instructions, so "Astra calls `search_parameters` first" is the instructions' intent, not a measurement.
 
 ## Review
 
 Three rounds on Main Codex, gpt-6.3-astra (another family than the builder, claude-fable-5-2).
 
-- Round 1 (three lenses, 59a72487d): NEEDS_WORK, eight findings, all fixed in c10d373da: F1 several-word `get_dials` filters skipped meaning matches; F2 `changed_only` missed a seed edit; F3 a partial match could outrank a full one; F4 a dotted dormancy reference was not resolved; F5 the 12-word limit counted distinct words and flags were checked after rows were read; F6 one-letter words and wordless queries; F7 the schema's lowercase group enum and open fields; F8 the unknown-row hint named `get_dials`.
+- Round 1 (three lenses, 59a72487d): NEEDS_WORK, eight findings, all fixed in c10d373da: F1 several-word `get_parameters` filters skipped meaning matches; F2 `changed_only` missed a seed edit; F3 a partial match could outrank a full one; F4 a dotted dormancy reference was not resolved; F5 the 12-word limit counted distinct words and flags were checked after rows were read; F6 one-letter words and wordless queries; F7 the schema's lowercase group enum and open fields; F8 the unknown-row hint named `get_parameters`.
 - Round 2 (c10d373da): NEEDS_WORK, F6 open for a blank query; fixed in 615e9abe2.
 - Round 3 (615e9abe2): SHIP. Declined: none.
+
+## Rename
+
+Owner, 16 Dec 2026, before merge: parameters, never dials. `search_dials` became `search_parameters`, `get_dials` became `get_parameters`, `dial-search.ts` became `parameter-search.ts`; this file names them as they now are. The measurements above were taken under the old names and the rename moves no behaviour. `dials_checked` on `draft_engine_gap_issue`, its "Dials Audited" heading and the `tune dials` command keep their names.
+
 
 ## Friction
 

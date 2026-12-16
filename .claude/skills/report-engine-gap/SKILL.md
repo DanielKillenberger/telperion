@@ -9,8 +9,8 @@ Use this skill when fitting a requested species or tree form in Tree Studio (via
 
 ## 5-Step Proof-of-Unreachability Protocol
 
-1. **Audit `get_dials` before claiming a gap**
-   - Inspect every relevant parameter path, bounds, unit, meaning, and dormancy condition (`get_dials` over MCP, or `tune dials --session S` locally) across `size`, `form`, `branching`, `leaves`, `flowers`, `bark`, `supernatural`, and `advanced`.
+1. **Audit `get_parameters` before claiming a gap**
+   - Inspect every relevant parameter path, bounds, unit, meaning, and dormancy condition (`get_parameters` over MCP, or `tune dials --session S` locally) across `size`, `form`, `branching`, `leaves`, `flowers`, `bark`, `supernatural`, and `advanced`.
    - Verify dormant prerequisites are not simply turned off (for example, `/bloom/*` and `/material/bloom*` remain dormant with `floret_instances: 0` until `/supernatural/enabled` is `true` and at least one `/supernatural/flowering/age0..age14` share is `> 0`).
    - Record each relevant path, its bounds or dormancy behaviour, and why it cannot reach the target.
 
