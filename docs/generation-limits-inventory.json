@@ -4017,7 +4017,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "const SECTOR : [ ( f64 , f64 ) ;",
     "classification": "algorithm",
-    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0\u00b0, \u00b118\u00b0, \u00b134\u00b0`) for buttress rib clearance (basitony-multistem)."
+    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0°, ±18°, ±34°`) for buttress rib clearance (basitony-multistem)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
@@ -5176,5 +5176,89 @@
     "site": ". max ( 1 . 0 )",
     "classification": "algorithm",
     "reason": "Conservative upper-bound factor on fork_swell radius expansion for parent-smoothing eligibility."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Attachment station as a fraction of the living parent span."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Fraction of the local section occupied by storage tissue."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
+    "site": ". max ( 1e - 16 )",
+    "classification": "numeric",
+    "reason": "Guard a degenerate parent span when projecting the shed limb base."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
+    "site": ". max ( 1e - 16 )",
+    "classification": "numeric",
+    "reason": "Guard division by zero in the storage fraction."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Compact support of the smooth relief profile."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": ". max ( rings [ 1 ] . r * ( 1 . + 0 . 02 * weight ( tree , path [ 1 ] ) ) )",
+    "classification": "algorithm",
+    "reason": "Continue grounded column taper across the first free station."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": ". max ( rings [ 1 ] . r + strength * base * 0 . 04 )",
+    "classification": "algorithm",
+    "reason": "Keep the socket wider than the departing shoulder."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": ". max ( rings [ 2 ] . r )",
+    "classification": "algorithm",
+    "reason": "Remove proximal radius reversals at the collar."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": ". min ( path . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "Use the incoming tangent at the last node."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": "for _ in 0 . . 12 {",
+    "classification": "algorithm",
+    "reason": "Relaxation sweeps distribute tight bends across the existing stations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": "for i in 1 . . rings . len ( ) - 1 {",
+    "classification": "algorithm",
+    "reason": "Only interior stations have two adjacent segments."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": "if d > = 1 . 1 * self . span {",
+    "classification": "algorithm",
+    "reason": "The downward scan stops outside the support of the relief and skin folds."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": "if d > = 1 . 1 * self . span {",
+    "classification": "algorithm",
+    "reason": "The upward scan stops outside the support of the relief and skin folds."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": "if w < = 0 . | | rings . len ( ) < 2 {",
+    "classification": "algorithm",
+    "reason": "A collar needs stored tissue and a neighbouring ring."
   }
 ]

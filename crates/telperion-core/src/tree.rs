@@ -227,6 +227,11 @@ pub struct Tree {
     /// (meaning `nodes[0].radius` is used identically).
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) root_wood_radius: f64,
+    /// Local storage fraction and relief sites reconstructed with the grown skeleton.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) tissue: Vec<f32>,
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) callus: Vec<Callus>,
 }
 
 /// The year a tree is drawn in (fn-270 R5b): its age in years, whole or a
@@ -545,4 +550,12 @@ mod tests {
         }
         assert_eq!(radius(&shootless), 0.3);
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Callus {
+    pub node: u32,
+    pub direction: Vec3,
+    pub radius: f64,
+    pub healing: f64,
 }

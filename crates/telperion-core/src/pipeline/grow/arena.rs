@@ -190,6 +190,7 @@ pub struct Arena {
     /// order of `segs`. A segment past its end holds none, and a tree that
     /// deposits none leaves it empty.
     pub storage: Vec<f64>,
+    pub scars: Vec<super::storage::Scar>,
     /// Basal trunk reiteration identity in `[0, 1]` for each segment, in the
     /// order of `segs`. A segment past its end holds `0.0`, and a tree with
     /// `basitony == 0` leaves it empty.
@@ -339,6 +340,10 @@ impl Arena {
             new_cohorts.extend_from_slice(old_slice);
             new_segs.push(s);
         }
+        self.scars.retain_mut(|scar| {
+            scar.parent = remap[scar.parent as usize];
+            scar.parent != u32::MAX
+        });
         self.segs = new_segs;
         self.cohorts = new_cohorts;
     }

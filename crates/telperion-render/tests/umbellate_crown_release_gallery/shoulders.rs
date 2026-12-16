@@ -3,8 +3,11 @@ use super::*;
 fn baobab(seed: u32, african: bool) -> Family {
     let mut f = madagascar_baobab(seed, 0.92);
     if african {
+        f.age = 29.0;
+        f.traits.form.branch_readiness = 0.95;
+        f.traits.form.height_scale = 18.0;
         f.traits.form.basitony = 0.65;
-        f.traits.form.apical_relax_height_m = 5.5;
+        f.traits.form.apical_relax_height_m = 4.5;
         f.traits.form.crown_clear_frac = 0.30;
         f.traits.form.lateral_angle_target = 0.85;
         f.traits.form.apical_control = 0.49;
@@ -26,6 +29,48 @@ fn close(target: Vec3, dir: Vec3) -> Camera {
 
 fn capture(r: &mut Renderer, dir: &Path, name: &str, f: &Family) {
     let m = built(name, f);
+    let mut bends = 0;
+    let mut lips = 0;
+    for run in &m.curve.runs {
+        if run.root || run.count < 3 {
+            continue;
+        }
+        let pts = &m.curve.points[run.first as usize..][..run.count as usize];
+        if !run.trunk
+            && pts[1].radius > 0.08
+            && (pts[1].radius >= pts[0].radius || pts[2].radius > pts[1].radius)
+        {
+            lips += 1;
+            eprintln!(
+                "lip {} at {:?} radii {:?}",
+                run.first,
+                pts[0].centre,
+                pts[..3].iter().map(|p| p.radius).collect::<Vec<_>>()
+            );
+        }
+        for (i, pair) in pts.windows(2).enumerate() {
+            let [a, b] = [pair[0], pair[1]];
+            let angle = a
+                .normal
+                .cross(a.binormal)
+                .dot(b.normal.cross(b.binormal))
+                .clamp(-1., 1.)
+                .acos();
+            if a.radius.max(b.radius) > 0.08
+                && angle * a.radius.max(b.radius) >= a.centre.distance(b.centre)
+            {
+                bends += 1;
+                eprintln!(
+                    "bend {} ring {i} at {:?} r={} ds={} angle={angle}",
+                    run.first,
+                    a.centre,
+                    a.radius,
+                    a.centre.distance(b.centre)
+                );
+            }
+        }
+    }
+    eprintln!("{name} folds={bends} lips={lips}");
     let cam = hero(&[&m]);
     let points = &m.curve.points;
     let trunk = m.curve.runs.iter().find(|x| x.trunk).unwrap();
@@ -70,7 +115,33 @@ fn capture(r: &mut Renderer, dir: &Path, name: &str, f: &Family) {
         ("shoulder", View::Bare, false, &summit),
         ("knot", View::Bare, false, &knot),
     ] {
-        still(r, dir, &format!("{name}_{shot}"), view, figure, c);
+        let file = dir.parent().unwrap().join(format!("{name}_{shot}.camera"));
+        let mut camera = *c;
+        if dir.ends_with("before") {
+            std::fs::write(
+                &file,
+                format!(
+                    "{} {} {} {} {} {}",
+                    c.position.x, c.position.y, c.position.z, c.target.x, c.target.y, c.target.z
+                ),
+            )
+            .unwrap();
+        } else {
+            let data = std::fs::read_to_string(file).unwrap();
+            let v: Vec<f64> = data
+                .split_whitespace()
+                .map(|x| x.parse().unwrap())
+                .collect();
+            camera.position = Vec3::new(v[0], v[1], v[2]);
+            camera.target = Vec3::new(v[3], v[4], v[5]);
+        }
+        still(r, dir, &format!("{name}_{shot}"), view, figure, &camera);
+        if shot == "whole" && name.ends_with("_01") {
+            let size = (1024, 1024);
+            let target = telperion_render::Frame::new(r, "shoulder proof", size);
+            let report = telperion_render::measure(r, &camera, size, target.target()).unwrap();
+            eprintln!("{name} GPU {:?} {:?}", report.p50_ms(), report.p95_ms());
+        }
     }
 }
 
@@ -99,12 +170,14 @@ fn gallery() {
         }
     }
     for value in [0., 2., 5., 10., 12.] {
-        let mut f = baobab(1, false);
+        let mut f = baobab(1, true);
+        f.age = 17.0;
         f.traits.wood.storage_parenchyma = value;
         capture(&mut r, &dir, &format!("deposit_{value:.1}"), &f);
     }
     for focus in [0.2, 0.5, 0.9] {
-        let mut f = baobab(1, false);
+        let mut f = baobab(1, true);
+        f.age = 17.0;
         f.traits.wood.storage_focus = focus;
         capture(&mut r, &dir, &format!("focus_{focus:.1}"), &f);
     }

@@ -480,3 +480,6 @@ fn the_trunks_girth_eases_into_the_stem_over_the_forks_diameter() {
         assert_eq!(s.r, own, "the stem is not its own girth past the ease");
     }
 }
+
+#[cfg(test)]
+mod parenchyma;

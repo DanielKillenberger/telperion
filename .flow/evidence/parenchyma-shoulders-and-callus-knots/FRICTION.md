@@ -1,0 +1,7 @@
+# Friction
+
+16 Dec 2026 — The RTX baseline gallery stopped after four Madagascar specimens because the public grower rejects storageParenchyma 14.0. The catalogue ceiling is 12.0. One 9 s run and about one minute of investigation. Align the requested endpoint with the catalogue or authorize a range change before capture.
+
+16 Dec 2026 — At age 100 the synthetic African tree had 173,483 runs and failed the settled 3 m capture (scale 2, 63 s). Use age 50 for that specimen and keep the full-quality check.
+
+16 Dec 2026 — Age 50 and 35 still exceeded the renderer's finest curve capacity in some close-ups. African age 29 and walk age 17 settled without changing the quality check. Several repeated captures and a separate baseline build cost about three minutes. Keep the final gallery fixtures for repeatability.

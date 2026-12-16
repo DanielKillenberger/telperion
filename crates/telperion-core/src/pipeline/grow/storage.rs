@@ -113,3 +113,81 @@ pub(crate) fn collar_tissue(arena: &Arena, traits: &Traits) -> Collar {
         volume: carbon / volume / (wood * rho_c + (1.0 - wood) * rho_st),
     }
 }
+
+/// A lost lateral's attachment in its bearer's own coordinates. Only the
+/// first segment of a shed subtree leaves a wound on surviving wood.
+#[derive(Debug, Clone, Copy)]
+pub struct Scar {
+    pub parent: u32,
+    station: f32,
+    heading: [f32; 3],
+    radius: f32,
+    year: u32,
+}
+
+pub(super) fn shed(arena: &mut Arena, i: usize, year: u32) {
+    use super::rng::{dot, sub};
+    let s = &arena.segs[i];
+    let Some(p) = arena.segs.get(s.parent as usize) else {
+        return;
+    };
+    let axis = sub(p.tip_v3(), p.base_v3());
+    let v = sub(s.base_v3(), p.base_v3());
+    arena.scars.push(Scar {
+        parent: s.parent,
+        station: (dot(v, axis) / dot(axis, axis).max(1e-16)).clamp(0., 1.) as f32,
+        heading: s.heading,
+        radius: (s.section / std::f64::consts::PI).sqrt() as f32,
+        year,
+    });
+}
+
+pub(super) fn tissue(
+    arena: &Arena,
+    tree: &mut crate::tree::Tree,
+    first: &[u32],
+    last: &[u32],
+    age: u32,
+    scale: f64,
+) {
+    use super::rng::{from_f32, unit_f64};
+    use crate::{math::Vec3, tree::Callus};
+    if arena.storage.is_empty() {
+        return;
+    }
+    let yup = |[x, y, z]: [f64; 3]| Vec3::new(x, z, -y);
+    tree.tissue.resize(tree.nodes.len(), 0.);
+    for (i, s) in arena.segs.iter().enumerate() {
+        if first[i] == u32::MAX || last[i] < first[i] {
+            continue;
+        }
+        let fraction = (arena.seg_storage(i) / s.section.max(1e-16)).clamp(0., 1.);
+        tree.tissue[first[i] as usize..=last[i] as usize].fill(fraction as f32);
+        let node = last[i];
+        let r = tree.nodes[node as usize].radius;
+        if s.dormant_buds > 0. && r > 0.035 && fraction > 0. {
+            let vigour = s.dormant_buds / (1. + s.dormant_buds);
+            tree.callus.push(Callus {
+                node,
+                direction: yup(s.side_v3()),
+                radius: r * 0.09,
+                healing: vigour * unit_f64(s.key).powi(3),
+            });
+        }
+    }
+    for scar in &arena.scars {
+        let i = scar.parent as usize;
+        if first[i] == u32::MAX || last[i] < first[i] {
+            continue;
+        }
+        let node = first[i] + ((last[i] - first[i]) as f32 * scar.station).round() as u32;
+        let years = f64::from(age.saturating_sub(scar.year));
+        tree.callus.push(Callus {
+            node,
+            direction: yup(from_f32(scar.heading)),
+            radius: f64::from(scar.radius) * scale,
+            healing: years / (years + 2.),
+        });
+    }
+    tree.callus.sort_unstable_by_key(|c| c.node);
+}

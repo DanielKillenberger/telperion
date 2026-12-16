@@ -34,6 +34,8 @@ mod samples;
 #[cfg(feature = "geometry")]
 mod section;
 #[cfg(feature = "geometry")]
+mod shoulders;
+#[cfg(feature = "geometry")]
 mod stool;
 use crate::catalogue::{bounded, input, value, Blend, Bounds as Rail, Site};
 #[cfg(feature = "geometry")]

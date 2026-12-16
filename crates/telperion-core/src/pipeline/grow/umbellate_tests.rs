@@ -30,7 +30,7 @@ const ALL_PRESETS: [(Preset, u64); 12] = [
     (Preset::Laurelin, 14_947_347_748_303_057_950),
 ];
 
-fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
+pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
     // Madagascar Baobab (Adansonia grandidieri): low-density pachycaul wood with
     // massive columnar water-storage parenchyma (Chapotin et al. 2006), tall clear
     // straight bottle bole, and determinate flat-topped summit candelabra arrest.
@@ -689,6 +689,7 @@ fn apical_relax_and_sub_2m_release_height_follow_spec_contracts() {
         ],
         cohorts: Vec::new(),
         storage: Vec::new(),
+        scars: Vec::new(),
         reiter: Vec::new(),
     };
     let light = LightField::build(&[], t.extinction_k);
@@ -880,6 +881,7 @@ fn basitony_secondary_trunks_retain_summit_crowns_under_strong_clearing() {
         ],
         cohorts: Vec::new(),
         storage: Vec::new(),
+        scars: Vec::new(),
         reiter: vec![0.0, 1.0, 0.0],
     };
     let light = LightField::build(&[], t.extinction_k);
