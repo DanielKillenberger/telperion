@@ -685,7 +685,6 @@ fn build_with_reach_scale(
                     width_a: sec.width_a,
                     height_b: sec.height_b,
                     reach: reach_m,
-                    wood_radius: r_ref,
                 }),
                 samples,
             });

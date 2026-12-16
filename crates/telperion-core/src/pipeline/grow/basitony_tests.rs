@@ -452,38 +452,67 @@ fn basitony_bounds_and_blend_validate_cleanly() {
 
 #[test]
 fn sympodial_floor_relaxes_continuously_with_basitony() {
+    use super::sinks::{build_sink_candidates, SinkKind};
     let mc = ModelConstants::default();
     let mut base = Preset::JapaneseMaple.parameters().traits.to_traits();
     base.crown_clear_frac = 0.20;
     base.sympodial_abort = 0.85;
-    base.basitony = 0.0;
-    let mut low = base;
-    low.basitony = 1.0;
+    base.shoot_max_m = 0.40;
 
-    let g0 = grow_closed_loop(&base, &mc, 1, 12);
-    let g1 = grow_closed_loop(&low, &mc, 1, 12);
-    assert!(g0.alive && g1.alive);
-    // Find lowest non-epicormic fork height (order > 0 with reiteration == 0) along the trunk.
-    let lowest_fork = |g: &GrownTree| -> f64 {
-        g.arena
-            .segs
+    // Directly evaluate `build_sink_candidates` on a 1-year seedling whose terminal apex stands
+    // at `tip.z < 0.70 m` across `basitony ∈ {0.0, 0.5, 1.0}` so the actual `z_fork_lo..z_fork_hi`
+    // relay height ramp is tested directly (independent of ordinary lateral buds).
+    let apex_relay = |basitony: f64| -> (f64, f64) {
+        let mut t = base;
+        t.basitony = basitony;
+        let session = super::engine::GrowthSession::begin(t, mc, 1);
+        let mut arena = session.arena().clone();
+        let light = session.last_light();
+        let tip_z = arena.segs[0].tip_v3()[2];
+        let r_ls = t.r_ls(tip_z, &mc);
+        let summer = super::pass2::run_pass2a_summer(&mut arena, light, tip_z, r_ls, 1.0, &t, &mc);
+        let n_cap = vec![100u32; arena.segs.len()];
+        let shoots = (0..arena.segs.len())
+            .map(|i| arena.seg_shoots(i))
+            .collect::<Vec<_>>();
+        let cands = build_sink_candidates(
+            &arena,
+            &summer,
+            &n_cap,
+            &shoots,
+            light,
+            tip_z,
+            r_ls,
+            1.0,
+            1,
+            1.0,
+            [0.0, 0.0],
+            1.0,
+            &t,
+            &mc,
+        );
+        let relay = cands
             .iter()
-            .enumerate()
-            .filter(|&(i, s)| {
-                s.alive()
-                    && s.order > 0
-                    && s.parent != u32::MAX
-                    && g.arena.segs[s.parent as usize].order == 0
-                    && g.arena.seg_reiter(i) == 0.0
-            })
-            .map(|(i, _)| g.sagged.bases[i][2])
-            .fold(f64::INFINITY, f64::min)
+            .find(|c| c.seg_idx == 0 && matches!(c.kind, SinkKind::Apex))
+            .map(|c| c.relay)
+            .expect("living root apex sink");
+        (tip_z, relay)
     };
-    let f0 = lowest_fork(&g0);
-    let f1 = lowest_fork(&g1);
+
+    let (z0, r0) = apex_relay(0.0);
+    let (_, r5) = apex_relay(0.5);
+    let (z1, r1) = apex_relay(1.0);
     assert!(
-        f1 <= f0 + 0.05,
-        "sympodial relaxation should allow lower forks: f0={f0:.3} f1={f1:.3}"
+        z0 < 0.70 && z1 < 0.70,
+        "seedling tip must sit below the 0.70 m floor: z0={z0:.3}, z1={z1:.3}"
+    );
+    assert_eq!(
+        r0, 0.0,
+        "at basitony=0.0 a seedling apex below 0.70 m must receive zero height-driven relay"
+    );
+    assert!(
+        r1 > 0.0 && r1 >= r5 && r5 >= r0,
+        "sympodial height floor must relax continuously to complete relaxation at basitony=1.0: r0={r0:.4} r5={r5:.4} r1={r1:.4}"
     );
 }
 
@@ -853,6 +882,8 @@ fn short_collar_sprout_and_leaning_parent_attach_at_exact_station() {
 #[cfg(feature = "geometry")]
 #[test]
 fn clump_stem_collars_stay_grounded_without_hanging_bulbs() {
+    use crate::pipeline::GrowInput;
+    let mc = ModelConstants::default();
     for (label, fam) in [
         ("river_birch_s7", river_birch_family(7, 0.80)),
         ("river_birch_s42", river_birch_family(42, 0.80)),
@@ -860,17 +891,76 @@ fn clump_stem_collars_stay_grounded_without_hanging_bulbs() {
         ("common_hazel_s13", common_hazel_family(13, 0.95)),
         ("med_olive_s1", mediterranean_olive_family(1, 0.70)),
         ("med_olive_s7", mediterranean_olive_family(7, 0.70)),
+        ("med_olive_s13", {
+            let mut f = mediterranean_olive_family(13, 0.70);
+            f.element.lobe_count = 0;
+            f.element.lobe_depth = 0.0;
+            f.element.length = 0.065;
+            f.element.width = 0.018;
+            f
+        }),
     ] {
-        let drawn = crate::mesh::drawn(&fam).expect("specimen builds");
-        let trunk_r0 = drawn.curve.points[drawn.curve.runs[0].first as usize].radius;
-        let mut checked = 0usize;
-        for run in drawn.curve.runs.iter().skip(1) {
-            if run.root || run.parent != 0 || run.count < 2 {
+        let g = grow_closed_loop(
+            &fam.traits.to_traits(),
+            &mc,
+            u64::from(fam.skeleton.seed),
+            fam.age.round() as u32,
+        );
+        let input = GrowInput::of(&fam).expect("grow input");
+        let tree = super::convert::tree_from_parts(
+            &g.arena,
+            &g.light,
+            &g.sagged,
+            fam.age.round() as u32,
+            &fam.traits.to_traits(),
+            &input,
+            super::convert::SeasonPose::summer(),
+        )
+        .expect("tree converts");
+        assert!(
+            !tree.basal_reiters.is_empty(),
+            "{label}: expected recorded basal reiteration births"
+        );
+        let traced = crate::pipeline::surface::traced_with(
+            &tree,
+            fam.skeleton.envelope.height,
+            &fam.surface,
+            true,
+            0.0,
+        )
+        .expect("curve builds");
+        let curve = &traced.curve;
+        let run0 = &curve.runs[0];
+        let pts0 = &curve.points[run0.first as usize..(run0.first + run0.count) as usize];
+        let trunk_r0 = pts0[0].radius;
+        // Verify smoothed thick trunk centerline never folds its outer surface (`r * turn < 0.75 * ds`).
+        for k in 2..pts0.len().saturating_sub(1).min(16) {
+            let ds = pts0[k].centre.distance(pts0[k - 1].centre);
+            if ds < 0.04 || pts0[k].radius < 0.08 {
                 continue;
             }
-            let pts = &drawn.curve.points[run.first as usize..(run.first + run.count) as usize];
-            // Inspect thick basal collar stems (emerging near the ground stool).
-            if pts[0].centre.y > 0.45 || pts[1].radius < 0.04 {
+            let tg_prev = pts0[k - 1].normal.cross(pts0[k - 1].binormal);
+            let tg_curr = pts0[k].normal.cross(pts0[k].binormal);
+            let turn = tg_prev.dot(tg_curr).clamp(-1.0, 1.0).acos();
+            let outer_sweep = pts0[k].radius * turn;
+            assert!(
+                outer_sweep < 0.75 * ds,
+                "{label}: trunk ring {k} pinches/folds (r={:.3}, turn={:.3}, ds={:.3}, r*turn={:.3})",
+                pts0[k].radius,
+                turn,
+                ds,
+                outer_sweep
+            );
+        }
+        let mut checked = 0usize;
+        for &node_idx in &tree.basal_reiters {
+            let ri = traced.node_to_run[node_idx as usize] as usize;
+            let run = &curve.runs[ri];
+            if run.trunk || run.root || run.parent != 0 || run.count < 2 {
+                continue;
+            }
+            let pts = &curve.points[run.first as usize..(run.first + run.count) as usize];
+            if pts[1].radius < 0.03 {
                 continue;
             }
             checked += 1;
@@ -897,6 +987,116 @@ fn clump_stem_collars_stay_grounded_without_hanging_bulbs() {
             "{label}: expected at least 1 thick basal stem run"
         );
     }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn zero_basitony_elevated_stem_fork_keeps_exact_surface_socket() {
+    use crate::{
+        math::Vec3,
+        pipeline::surface::{self, SurfaceParams},
+        tree::{Node, Tree},
+    };
+    // Hand-built elevated fork at basitony == 0.0: a narrower, taller `stem = true`
+    // lateral diverges from a wider continuation at y = 2.0 m so `paths.rs` assigns
+    // the taller `stem = true` fork its own non-trunk `branch_run`.
+    let build_fork = |lateral_stem: bool| -> Tree {
+        let mut nodes = vec![Node {
+            radius: 0.28,
+            start_radius: 0.28,
+            ..Node::root()
+        }];
+        let mut add_chain = |from: usize, dir: Vec3, count: usize, r: f64, stem: bool| {
+            let mut at = from;
+            for _ in 0..count {
+                let idx = nodes.len();
+                nodes.push(Node {
+                    position: nodes[at].position + dir * 0.20,
+                    parent: Some(at as u32),
+                    radius: r,
+                    start_radius: r,
+                    base_radius: r,
+                    branch: idx as u32,
+                    stem,
+                    ..Node::root()
+                });
+                at = idx;
+            }
+            at
+        };
+        let fork = add_chain(0, Vec3::Y, 10, 0.26, true);
+        // Wider continuation keeps `run.trunk == true`.
+        add_chain(
+            fork,
+            Vec3::new(0.25, 0.968, 0.0).normalized(),
+            12,
+            0.20,
+            false,
+        );
+        // Narrower, taller fork gets its own non-trunk `branch_run` with `stem = lateral_stem`.
+        add_chain(
+            fork,
+            Vec3::new(-0.32, 0.947, 0.0).normalized(),
+            18,
+            0.14,
+            lateral_stem,
+        );
+        Tree {
+            crossover: nodes.len(),
+            nodes,
+            ..Tree::default()
+        }
+    };
+    let params = SurfaceParams::default();
+    let t_stem = build_fork(true);
+    let t_limb = build_fork(false);
+    assert!(t_stem.basal_reiters.is_empty());
+    let mesh_stem = surface::build(&t_stem, 10.0, &params)
+        .expect("elevated stem fork sweeps")
+        .flattened();
+    let mesh_limb = surface::build(&t_limb, 10.0, &params)
+        .expect("elevated limb fork sweeps")
+        .flattened();
+    assert_eq!(
+        mesh_stem.positions, mesh_limb.positions,
+        "at basitony=0.0 an elevated non-basal `stem = true` branch run must match ordinary fork socket geometry bit-for-bit"
+    );
+    assert_eq!(mesh_stem.normals, mesh_limb.normals);
+    assert_eq!(mesh_stem.indices, mesh_limb.indices);
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn original_trunk_remains_in_stem_apices_when_basal_sister_overtakes() {
+    use crate::pipeline::GrowInput;
+    let mc = ModelConstants::default();
+    let fam = river_birch_family(1, 1.0);
+    let g = grow_closed_loop(&fam.traits.to_traits(), &mc, 1, 40);
+    assert!(g.alive);
+    let input = GrowInput::of(&fam).expect("grow input");
+    let (tree, owners) = super::convert::tree_with_owners(
+        &g.arena,
+        &g.light,
+        &g.sagged,
+        40,
+        &fam.traits.to_traits(),
+        &input,
+    )
+    .expect("tree converts");
+    let apices = tree.stem_apices();
+    assert!(
+        apices.len() >= 2,
+        "multi-stem birch must expose multiple stem apices, got {}",
+        apices.len()
+    );
+    let has_order0_apex = apices.iter().any(|&node_idx| {
+        let seg_idx = owners[node_idx] as usize;
+        g.arena.segs[seg_idx].order == 0 && tree.nodes[node_idx].position.y >= 10.0
+    });
+    assert!(
+        has_order0_apex,
+        "living original order-0 trunk apex (>= 10 m) must remain in Tree::stem_apices() even when a basal sister overtakes is_main"
+    );
 }
 
 #[cfg(feature = "geometry")]

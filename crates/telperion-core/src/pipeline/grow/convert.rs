@@ -402,6 +402,7 @@ fn convert_parts(
         Vec::new()
     };
     let mut basal_stations: Vec<(u32, f64, f64)> = Vec::new();
+    let mut basal_reiters: Vec<u32> = Vec::new();
     if has_reiter {
         let mut total_basal = 0usize;
         for i in 0..n {
@@ -417,6 +418,12 @@ fn convert_parts(
             }
         }
         if total_basal > 0 {
+            basal_reiters
+                .try_reserve(total_basal)
+                .map_err(|_| Error::Memory {
+                    store: "skeleton",
+                    needed: (total_basal as u64) * (std::mem::size_of::<u32>() as u64),
+                })?;
             basal_stations
                 .try_reserve(total_basal)
                 .map_err(|_| Error::Memory {
@@ -877,16 +884,18 @@ fn convert_parts(
             };
             node.base_radius = run_base_r;
             node.branch = run_branch;
-            node.stem = is_main[i] || (has_reiter && arena.seg_reiter(i) > 0.0);
-            node.kind =
-                if is_main[i] || (has_reiter && arena.seg_reiter(i) > 0.0) || r_st >= 0.05 * root_r
-                {
-                    NodeKind::Structural
-                } else {
-                    NodeKind::Branch
-                };
+            let is_clump_stem = has_reiter && (s.order == 0 || arena.seg_reiter(i) > 0.0);
+            node.stem = is_main[i] || is_clump_stem;
+            node.kind = if is_main[i] || is_clump_stem || r_st >= 0.05 * root_r {
+                NodeKind::Structural
+            } else {
+                NodeKind::Branch
+            };
             if first_of_lateral {
                 node.codominant = codominance(r, par_r);
+            }
+            if has_reiter && st == 1 && is_basal_birth[i] {
+                basal_reiters.push(idx);
             }
             nodes.push(node);
             if let Some(owners) = owners.as_deref_mut() {
@@ -938,6 +947,7 @@ fn convert_parts(
             elongation: 226.0,
             expansion: 139.0,
         }),
+        basal_reiters,
         ..Tree::default()
     };
 
@@ -1031,11 +1041,17 @@ fn convert_parts(
     }
     apply_scale(&mut tree, scale);
     apply_writhe_bias(&mut tree, bias, seed);
+    let collar = super::storage::collar_tissue(arena, traits);
+    tree.root_wood_radius = if collar.wood_radius == 1.0 || tree.nodes.is_empty() {
+        0.0
+    } else {
+        tree.nodes[0].radius * collar.wood_radius
+    };
     tree.roots = crate::pipeline::roots::layout_roots(
         &tree,
         &traits.roots,
         traits.coarse_root_ratio,
-        &super::storage::collar_tissue(arena, traits),
+        &collar,
         seed,
     )?;
     Ok(tree)

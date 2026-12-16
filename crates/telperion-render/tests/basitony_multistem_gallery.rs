@@ -128,10 +128,11 @@ fn still(r: &mut Renderer, dir: &Path, name: &str, view: View, figure: bool, cam
         img = render(r, cam, 1024, 1024).unwrap();
     }
     if let Some(rep) = r.curve_report() {
-        assert_eq!(
-            rep.overrun, 0,
-            "{name}: curve feedback overrun={} after settle (scale={})",
-            rep.overrun, rep.scale
+        assert!(
+            rep.overrun == 0 && rep.scale <= 1.0,
+            "{name}: curve feedback did not settle (overrun={}, scale={})",
+            rep.overrun,
+            rep.scale
         );
     }
     write_png(&dir.join(format!("{name}.png")), &img).unwrap();

@@ -4644,28 +4644,10 @@
     "reason": "Minimum outward departure angle (~39 deg) blended by basal reiteration so collar stems clear the parent trunk without grazing (basitony-multistem)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
-    "site": ". min ( 1 . 5 * traits . shoot_max_m )",
-    "classification": "numeric",
-    "reason": "Height-free shoot-scale target (`1.5 * shoot_max_m`) for continuous `basitony` relaxation of the lower sympodial onset so year-1 collar segments never kink inside the root buttress (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
-    "site": ". min ( 2 . 5 * traits . shoot_max_m )",
-    "classification": "numeric",
-    "reason": "Height-free shoot-scale target (`2.5 * shoot_max_m`) for continuous `basitony` relaxation of the upper sympodial ramp (basitony-multistem)."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
     "site": ". max ( 0 . 14 * r0 )",
     "classification": "numeric",
     "reason": "Keeps parenchyma-swollen root anchors strictly inside the trunk collar at or beyond the woody anchor radius `0.14 * r0` (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
-    "site": "if r_ref < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "Division-by-zero guard for structural wood reference radius `r_ref` in `plate_eff` and `trunk_collars` (basitony-multistem)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
@@ -4678,5 +4660,29 @@
     "site": ". min ( attach_pos . y . max ( 0 . 0 ) )",
     "classification": "numeric",
     "reason": "Prevents clump stem vertical stool sink from pushing socket below ground `y = 0` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": "for _ in 0 . . 2 {",
+    "classification": "algorithm",
+    "reason": "Two-pass symmetric B-spline centerline filter in `smooth_thick_centerline`; fixed filter order, sets no cap (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": "if ! samples [ start . . end ] . iter ( ) . any ( | s | s . r > 0 . 035 ) {",
+    "classification": "algorithm",
+    "reason": "Early skip for thin runs where `smoothstep(0.035, 0.085, r)` is identically zero; sets no cap (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": "if s_hi < = s_lo + 1e - 6 {",
+    "classification": "numeric",
+    "reason": "Degenerate zero-length run guard in `smooth_thick_centerline` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": "if tree . basal_reiters . is_empty ( ) | | samples . len ( ) < 4 {",
+    "classification": "algorithm",
+    "reason": "Exact O(1) dormancy fast-path when `basal_reiters` is empty and minimum-interior-point guard for centerline filtering; sets no cap (basitony-multistem)."
   }
 ]

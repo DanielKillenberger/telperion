@@ -41,21 +41,16 @@ fn reach_fade(reach: f64, r0: f64) -> f64 {
 }
 
 /// Effective plate share reconstructed continuously from grown primary root collars:
-/// `Σ (a_k b_k² · reach_fade) / r0³ ∈ [0, 1]`. Zero when no primary roots exist.
+/// `Σ (a_k b_k² · reach_fade) / r_ref³ ∈ [0, 1]`. Zero when no primary roots exist.
 fn plate_eff(tree: &Tree, r0: f64) -> f64 {
     if r0 <= 0.0 || tree.roots.is_empty() {
         return 0.0;
     }
-    let r_ref = tree
-        .roots
-        .iter()
-        .filter_map(|r| r.collar)
-        .map(|c| c.wood_radius)
-        .next()
-        .unwrap_or(r0);
-    if r_ref <= 0.0 {
-        return 0.0;
-    }
+    let r_ref = if tree.root_wood_radius > 0.0 {
+        tree.root_wood_radius
+    } else {
+        r0
+    };
     let inv_r_ref_3 = 1.0 / (r_ref * r_ref * r_ref);
     let sum: f64 = tree
         .roots
@@ -106,6 +101,11 @@ pub(crate) fn trunk_collars(tree: &Tree, height: f64, params: &SurfaceParams) ->
         .fold(0.0_f64, f64::max)
         .max(r0);
 
+    let r_ref = if tree.root_wood_radius > 0.0 {
+        tree.root_wood_radius
+    } else {
+        r0
+    };
     let mut out = Vec::new();
     for run in &tree.roots {
         let Some(c) = run.collar else {
@@ -117,10 +117,6 @@ pub(crate) fn trunk_collars(tree: &Tree, height: f64, params: &SurfaceParams) ->
         let a = c.width_a;
         let b = c.height_b;
         if a <= 0.0 || b <= 0.0 {
-            continue;
-        }
-        let r_ref = c.wood_radius;
-        if r_ref <= 0.0 {
             continue;
         }
         let fade = reach_fade(c.reach, r_ref);

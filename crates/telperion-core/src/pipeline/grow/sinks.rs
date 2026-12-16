@@ -118,13 +118,10 @@ pub fn build_sink_candidates(
     let fork_prop = unit_f64(key_mix(root_key, 0, TAG_ABORT_DRAW, 1));
     let clear_lift = (2.0 + 0.15 * traits.crown_clear_strength) * traits.crown_clear_frac;
     let (z_fork_lo, z_fork_hi) = if traits.basitony > 0.0 {
-        let lo_base = 0.70 + clear_lift * (0.20 + 0.80 * fork_prop);
-        let hi_base = mc.abort_min_h + clear_lift * (0.35 + 0.65 * fork_prop);
-        let lo_target = lo_base.min(1.5 * traits.shoot_max_m);
-        let hi_target = hi_base.min(2.5 * traits.shoot_max_m);
+        let bas_relax = 1.0 - traits.basitony;
         (
-            lo_base + traits.basitony * (lo_target - lo_base),
-            hi_base + traits.basitony * (hi_target - hi_base),
+            (0.70 + clear_lift * (0.20 + 0.80 * fork_prop)) * bas_relax,
+            (mc.abort_min_h + clear_lift * (0.35 + 0.65 * fork_prop)) * bas_relax,
         )
     } else {
         (
