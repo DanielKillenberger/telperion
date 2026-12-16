@@ -29,9 +29,22 @@ fn top(tree: &GrowthSession) -> f64 {
 #[test]
 fn a_ray_at_the_trunk_meets_it_where_a_cut_there_severs_it() {
     let mut tree = grown(|_| {});
-    let height = top(&tree);
-    let aim = 0.4 * height;
-    let hit = tree.pick_wood([6.0, aim, 0.0], [-1.0, 0.0, 0.0], 0.0);
+    let curve = tree.drawn(8.0).unwrap().curve;
+    let height = curve.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
+    let aim = 0.28 * height;
+    // Aim along the trunk's actual curved centerline on the lower bole near `aim`
+    // so an organic bole sweep neither misses `z = 0` nor is occluded by a side limb.
+    let aim_z = curve
+        .points
+        .iter()
+        .filter(|p| p.centre.x.hypot(p.centre.z) < 0.35)
+        .min_by(|a, b| {
+            (a.centre.y - aim)
+                .abs()
+                .total_cmp(&(b.centre.y - aim).abs())
+        })
+        .map_or(0.0, |p| p.centre.z);
+    let hit = tree.pick_wood([6.0, aim, aim_z], [-1.0, 0.0, 0.0], 0.0);
     let hit = hit.unwrap().expect("the trunk stands on the ray");
     // An unscaled, unbent tree is drawn where it is held.
     for k in 0..3 {
@@ -42,7 +55,7 @@ fn a_ray_at_the_trunk_meets_it_where_a_cut_there_severs_it() {
     assert!(hit.axis[1] > 0.7, "a trunk runs up: {:?}", hit.axis);
     assert!(hit.distance > 5.0 && hit.distance < 6.5);
     // The second pick reads the wood the first one converted.
-    let again = tree.pick_wood([6.0, aim, 0.0], [-2.0, 0.0, 0.0], 0.0);
+    let again = tree.pick_wood([6.0, aim, aim_z], [-2.0, 0.0, 0.0], 0.0);
     assert_eq!(again.unwrap(), Some(hit));
     let out = tree
         .cut(&cube(hit.structural, hit.radius.max(0.02)))
@@ -51,7 +64,7 @@ fn a_ray_at_the_trunk_meets_it_where_a_cut_there_severs_it() {
     // Limbs from below the cut still rise past it; the leader is gone.
     assert!(top(&tree) < 0.75 * height, "{} of {height}", top(&tree));
     // The cut changed the wood, and the next pick sees what is left.
-    let above = tree.pick_wood([6.0, 0.8 * height, 0.0], [-1.0, 0.0, 0.0], 0.0);
+    let above = tree.pick_wood([6.0, 0.8 * height, aim_z], [-1.0, 0.0, 0.0], 0.0);
     assert_eq!(above.unwrap(), None);
 }
 

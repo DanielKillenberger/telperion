@@ -391,12 +391,13 @@ fn sag_into(
                     let lean = h_xy.atan2_fixed(h_turned[2]);
                     let response = 1.0
                         - traits.branch_activity()
-                            * (1.0 - traits.whorl_strength)
+                            * (1.0 - 0.55 * traits.whorl_strength)
                             * (0.72 - 0.20 * f64::from(s.drive));
-                    // Primary thickening can sustain an upright axis even when
-                    // its large initial section makes juvenile compliance small.
-                    let active = greenness + (1.0 - greenness) * (1.0 - traits.secondary_growth);
-                    let raw_up = lean * 0.16 * active * response;
+                    // Lignified lower bole wood freezes juvenile sweep faster
+                    // while columnar monocots (`secondary_growth == 0`) still stand upright.
+                    let g_eff = greenness * (0.50 + 0.50 * greenness);
+                    let active = g_eff + (1.0 - g_eff) * (1.0 - traits.secondary_growth);
+                    let raw_up = lean * 0.12 * active * response;
                     let delta_up = raw_up / (1.0 + raw_up / 0.06);
                     if delta_up > 1e-12 {
                         let up_ax = unit_or(cross(h_turned, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);

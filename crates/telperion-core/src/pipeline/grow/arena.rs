@@ -65,7 +65,7 @@ impl Segment {
     }
 
     pub fn child_drive(&self, key: u64, order: u8) -> f32 {
-        let renewal = if order == self.order { 0.035 } else { 0.55 };
+        let renewal = if order == self.order { 0.035 } else { 0.75 };
         let draw = Self::drive_draw(key);
         self.drive + renewal * (draw - self.drive)
     }
@@ -73,7 +73,20 @@ impl Segment {
     pub fn extension(&self, traits: &Traits, mc: &super::ModelConstants) -> f64 {
         let drive = f64::from(self.drive) * traits.branch_activity();
         let v = traits.vigor(self.pa, mc);
-        f64::from(self.recruitment) * (v + 0.40 * drive * v * (1.0 - v))
+        let gain = if self.order == 1 {
+            // Winner-take-all primary scaffold race: vigorous primary boughs visibly
+            // outgrow subordinate neighbors in both reach and pipe-model girth while
+            // staying strictly bounded (`<= 1.351`) for sympodial sister continuity.
+            let race = 0.54 - 0.24 * traits.whorl_strength;
+            1.0 + race * drive * (0.65 + 0.35 * (1.0 - v))
+        } else if self.order > 1 {
+            1.0 + 0.34 * drive * (0.35 + 0.65 * (1.0 - v))
+        } else {
+            // Keep main-stem extension weakly coupled to root `drive` at pa = 0
+            // so height stays driven by orthogonal genotype vigor, not 1D drive.
+            1.0 + 0.40 * drive * (1.0 - v)
+        };
+        f64::from(self.recruitment) * v * gain
     }
 
     #[inline]

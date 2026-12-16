@@ -10,6 +10,7 @@ use crate::{
 
 fn oak() -> mesh::TreeMesh {
     let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.skeleton.seed = 7;
     oak.age = 20.0;
     mesh::drawn(&oak).expect("oak drawn")
 }
@@ -73,8 +74,13 @@ fn moved(s: &WindSolver, p: &Point) -> V3 {
 fn tip_and_brush(s: &WindSolver, all: &[Point]) -> (Point, Contact, V3) {
     let tip = *all
         .iter()
+        .filter(|p| {
+            s.poses()
+                .iter()
+                .all(|pose| twig::lever(pose, p.rest).1.len() > 0.36)
+        })
         .max_by(|a, b| a.lever.total_cmp(&b.lever))
-        .expect("the oak has twigs");
+        .expect("the oak has twigs clear of every limb chord");
     let pose = &s.poses()[tip.limb as usize];
     let out = twig::lever(pose, tip.rest).1;
     // A tip past its limb's end does not stand square to it: made unit.

@@ -1741,6 +1741,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
+    "site": "if val < = lo | | val > = hi | | delta = = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Endpoint dormancy and zero-delta guard for bounded log-odds genotype perturbation inside declared catalogue bounds (across-seed-botanical-diversity)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
+    "site": "if val < = lo | | val > = hi | | delta = = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Endpoint dormancy and zero-delta guard for bounded hyperbolic genotype perturbation inside declared catalogue bounds (across-seed-botanical-diversity)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -1750,6 +1762,18 @@
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative tropism denominator guard for subtle seedling emergence tilt (across-seed-botanical-diversity)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative multi-pass reserve removal guard when reconciling cut reserve loss (across-seed-botanical-diversity)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
@@ -2233,19 +2257,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
     "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
-    "site": ". max ( 0 . 5 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
