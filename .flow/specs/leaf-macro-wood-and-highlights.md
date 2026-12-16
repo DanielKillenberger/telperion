@@ -30,3 +30,10 @@ zero clipped pixels. With transmission enabled 10,418 pixels clipped.
 At 90% input 2,168 clipped, at 80% 38 and at 75% none. Use a continuous
 shoulder on strong red dominance in the engine adapter. Preserve the hue
 and leave neutral, green and weak transmission unchanged.
+
+## Friction
+
+16 Dec 2026. Stock headless Chromium lacked a hardware adapter. Using
+the installed Chromium headless shell explicitly took 15 seconds of
+setup and passed the 12-preset browser harness. Keep this local
+executable override on the QA workstation.
