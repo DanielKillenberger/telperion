@@ -176,25 +176,28 @@ try {
       return tipRect.left >= svgRect.left && tipRect.right <= svgRect.right;
     });
     assert(tipInside, name + " hover tooltip clipped outside SVG");
-    // Also verify a hovered dot near the right half (x >= 0.55) keeps its tooltip inside the SVG.
-    const midRightDot = await page.evaluate(() => {
+    // Deterministically check a wide right-half hover tooltip (x in [0.58, 0.72]) stays inside the SVG.
+    const midRightDots = await page.evaluate(() => {
       const plot = document.querySelector(".space-map .plot").getBoundingClientRect();
-      const dots = [...document.querySelectorAll(".space-map .dot")].map(el => el.getBoundingClientRect());
-      const found = dots.find(b => b.x > plot.left + plot.width * 0.58 && b.x < plot.left + plot.width * 0.72);
-      return found && [found.x + found.width / 2, found.y + found.height / 2];
+      return [...document.querySelectorAll(".space-map .dot")]
+        .map(el => el.getBoundingClientRect())
+        .filter(b => b.x > plot.left + plot.width * 0.58 && b.x < plot.left + plot.width * 0.72)
+        .slice(0, 6)
+        .map(b => [b.x + b.width / 2, b.y + b.height / 2]);
     });
-    if (midRightDot) {
-      await page.mouse.move(...midRightDot);
-      const midTipInside = await page.evaluate(() => {
+    assert(midRightDots.length > 0, name + " no mid-right dots found for tooltip check");
+    for (const pt of midRightDots) {
+      await page.mouse.move(...pt);
+      const ok = await page.evaluate(() => {
         const svgRect = document.querySelector(".space-map").getBoundingClientRect();
         const tipEl = document.querySelector(".space-map .tip");
-        if (!tipEl) return true;
+        if (!tipEl) return false;
         const tipRect = tipEl.getBoundingClientRect();
-        return tipRect.left >= svgRect.left && tipRect.right <= svgRect.right;
+        return tipEl.getComputedTextLength() > 0 && tipRect.left >= svgRect.left && tipRect.right <= svgRect.right;
       });
-      assert(midTipInside, name + " mid-right hover tooltip clipped outside SVG");
-      await page.mouse.move(...dot);
+      assert(ok, name + " mid-right hover tooltip clipped outside SVG");
     }
+    await page.mouse.move(...dot);
     await page.mouse.down(); await page.mouse.up();
     map.snapped = await reading();
     assert.equal(map.snapped, map.hoverName.replace(/…$/, "").length < map.snapped.length ? map.snapped : map.hoverName);

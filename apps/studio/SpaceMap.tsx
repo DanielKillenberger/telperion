@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, type PointerEvent } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { AXES, labels, short, turn, type Spot } from "./tree-space";
 
 /** The colours of a blend's first, second and third species. */
@@ -18,6 +18,16 @@ export interface Dot extends Spot { id: string; name: string; library: boolean }
 
 const px = (dot: Spot) => ({ x: INNER.left + dot.x * INNER.width, y: INNER.top + (1 - dot.y) * INNER.height });
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
+
+/** Anchors a hover tooltip using its measured text width so Latin, CJK and
+ *  shared-spot suffixes never clip past either edge of the plot. */
+export function placeTip(dotX: number, textWidth: number) {
+  const leftEdge = PLOT.left + 4, rightEdge = PLOT.left + PLOT.width - 4;
+  const w = Math.min(textWidth, rightEdge - leftEdge);
+  const end = dotX + 8 + w > rightEdge;
+  const x = end ? Math.min(rightEdge, Math.max(leftEdge + w, dotX - 8)) : Math.max(leftEdge, Math.min(rightEdge - w, dotX + 8));
+  return { x, end };
+}
 
 function closest(dots: Dot[], at: Spot, within: number) {
   let found = -1, best = within * within;
@@ -58,9 +68,16 @@ export function SpaceMap({ dots, spot, ids, weights, place }: {
   const twins = shown ? dots.filter(dot => dot.x === shown.x && dot.y === shown.y).length - 1 : 0;
   const tip = shown && px(shown);
   const tipText = shown ? short(shown.name) + (twins ? ` +${twins} here` : "") : "";
-  const tipW = tipText.length * 7.6;
-  const tipEnd = !!tip && tip.x + 8 + tipW > PLOT.left + PLOT.width - 4;
-  const tipX = tip ? (tipEnd ? Math.max(PLOT.left + 6 + tipW, tip.x - 8) : Math.min(PLOT.left + PLOT.width - 6 - tipW, tip.x + 8)) : 0;
+  const tipRef = useRef<SVGTextElement>(null);
+  const fallback = tip ? placeTip(tip.x, tipText.length * 12) : { x: 0, end: false };
+  useLayoutEffect(() => {
+    const el = tipRef.current;
+    if (!tip || !el) return;
+    const width = typeof el.getComputedTextLength === "function" ? el.getComputedTextLength() : tipText.length * 12;
+    const placed = placeTip(tip.x, width);
+    el.setAttribute("x", String(placed.x));
+    el.setAttribute("text-anchor", placed.end ? "end" : "start");
+  }, [tip?.x, tip?.y, tipText]);
   const library = dots.filter(dot => dot.library).length;
   return <figure className="space">
     <svg className="space-map" viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="application"
@@ -104,8 +121,8 @@ export function SpaceMap({ dots, spot, ids, weights, place }: {
         <circle cx={p.x} cy={p.y} r="5.5" fill="none" stroke={color} strokeWidth="1.6"/>
       </g>; })}
       <circle className="marker" cx={marker.x} cy={marker.y} r="6"/>
-      {tip && <text className="name tip" x={tipX} y={tip.y < 24 ? tip.y + 16 : tip.y - 8}
-        textAnchor={tipEnd ? "end" : "start"}>{tipText}</text>}
+      {tip && <text ref={tipRef} className="name tip" x={fallback.x} y={tip.y < 24 ? tip.y + 16 : tip.y - 8}
+        textAnchor={fallback.end ? "end" : "start"}>{tipText}</text>}
     </svg>
     <figcaption>{dots.length} species on the map{library ? ` · ${library} from the Library` : " · built-ins only until the Library has trees"}</figcaption>
   </figure>;

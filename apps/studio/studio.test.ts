@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PRESETS } from "telperion";
 import { AgeDial, position, years } from "./Dock";
 import { Explorer } from "./Explorer";
+import { placeTip } from "./SpaceMap";
 import { Library } from "./Library";
 import { BUILTINS } from "./library-space";
 import { LIGHTING_RIGS, Lighting, LightingRigSwitcher, matchesLightingRig } from "./Lighting";
@@ -208,5 +209,28 @@ describe("Saved Looks", () => {
     expect(() => fromRecipe("?/missing=4")).toThrow();
     expect(() => fromRecipe("?/surface/flareRadius=99")).toThrow();
     expect(() => fromRecipe("?/supernatural/enabled=3")).toThrow();
+  });
+});
+
+describe("Space Map hover tooltip", () => {
+  it("keeps wide Latin, CJK and shared-spot tooltips strictly inside the plot", () => {
+    // Plot spans [28, 328]; inner dots span [38, 318].
+    const cases = [
+      // "Norway spruce +1 here" (~132 units) at normalized x = 0.60 (dotX = 206)
+      { dotX: 38 + 0.60 * 280, width: 132 },
+      // 12-char full-width CJK name (~144 units) at normalized x = 0.65 (dotX = 220)
+      { dotX: 38 + 0.65 * 280, width: 144 },
+      // Very wide name (~220 units) near center (x = 0.50) and edges
+      { dotX: 38 + 0.50 * 280, width: 220 },
+      { dotX: 38 + 0.05 * 280, width: 180 },
+      { dotX: 38 + 0.98 * 280, width: 180 },
+    ];
+    for (const { dotX, width } of cases) {
+      const { x, end } = placeTip(dotX, width);
+      const left = end ? x - width : x;
+      const right = end ? x : x + width;
+      expect(left).toBeGreaterThanOrEqual(28);
+      expect(right).toBeLessThanOrEqual(328);
+    }
   });
 });
