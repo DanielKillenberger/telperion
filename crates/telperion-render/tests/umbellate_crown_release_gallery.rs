@@ -1,4 +1,4 @@
-//! RTX 3080 1024x1024 visual proof gallery for `umbellate-crown-release` (`/traits/form/crownArrest`, wire 476):
+//! RTX 3080 1024x1024 visual proof gallery for `umbellate-crown-release` (`/traits/form/crownArrest`, wire 401):
 //! 1. Continuous `crownArrest` walk (`0.00, 0.12, 0.25, 0.50, 0.62, 0.75, 1.00`) on African Umbrella Acacia (seed 1):
 //!    whole + bare at shared camera scale.
 //! 2. Multi-seed proof (`seeds 1, 7, 13, 42`) for:

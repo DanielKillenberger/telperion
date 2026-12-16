@@ -44,13 +44,20 @@ fn apices(tree: &Tree) -> Vec<(Vec3, Vec3)> {
         .collect()
 }
 
+fn grow_clothed(f: &Family) -> Tree {
+    telperion_core::pipeline::build(f, telperion_core::pipeline::Request::default())
+        .expect("the skeleton grows")
+        .skeleton
+        .tree
+}
+
 /// R3: one retained base for every row the table states, on every stem, and
 /// every one of them wood the crown's own placement never sees.
 #[test]
 fn the_palm_hangs_a_retained_base_for_every_row_its_table_states() {
     let f = family("date-palm", 1);
     assert!(f.canopy.leaf_bases > 0.0 && f.canopy.leaf_base_length > 0.);
-    let tree = mesh::grow(&f).expect("the skeleton grows");
+    let tree = grow_clothed(&f);
     let bases = hung(&tree);
     assert_eq!(
         bases.len(),
@@ -80,10 +87,11 @@ fn the_palm_hangs_a_retained_base_for_every_row_its_table_states() {
 #[test]
 fn the_bases_carry_the_crowns_own_spiral_down_the_trunk() {
     let mut f = family("date-palm", 1);
-    f.skeleton.habit.crookedness = 0.;
-    f.skeleton.habit.attractor_weight = 0.;
+    f.traits.form.wander_rad_per_m = 0.;
+    f.traits.form.wander_hi = 0.;
+    f.traits.form.phototropism = 0.;
     f.skeleton.bias = BiasParams::NONE;
-    let tree = mesh::grow(&f).expect("the skeleton grows");
+    let tree = grow_clothed(&f);
     let table: Vec<LeafBase> = branching::leaf_bases(&tree, &f.canopy);
     assert_eq!(table.len(), stems(&f) * f.canopy.leaf_bases as usize);
     let (_, axis) = apices(&tree)[0];
@@ -116,7 +124,7 @@ fn the_bases_carry_the_crowns_own_spiral_down_the_trunk() {
 #[test]
 fn no_two_bases_in_a_row_stand_on_one_radial() {
     let f = family("date-palm", 1);
-    let tree = mesh::grow(&f).expect("the skeleton grows");
+    let tree = grow_clothed(&f);
     let table = branching::leaf_bases(&tree, &f.canopy);
     for k in 1..table.len() {
         let apart = table[k].radial.dot(table[k - 1].radial);
@@ -132,8 +140,12 @@ fn no_two_bases_in_a_row_stand_on_one_radial() {
 /// sequences meet without a gap or an overlap.
 #[test]
 fn no_base_stands_above_the_oldest_living_frond() {
-    let f = family("date-palm", 1);
-    let tree = mesh::grow(&f).expect("the skeleton grows");
+    let mut f = family("date-palm", 1);
+    f.traits.form.wander_rad_per_m = 0.;
+    f.traits.form.wander_hi = 0.;
+    f.traits.form.phototropism = 0.;
+    f.skeleton.bias = BiasParams::NONE;
+    let tree = grow_clothed(&f);
     let (at, axis) = apices(&tree)[0];
     for (k, base) in branching::leaf_bases(&tree, &f.canopy).iter().enumerate() {
         let below = (at - base.from).dot(axis);
@@ -154,7 +166,7 @@ fn weathering_wears_the_lowest_bases_back() {
     // The round pegs: a packed base's reach is its length out of the bark,
     // and its outer end is worn in `leaf_base_lattice.rs`.
     f.canopy.leaf_base_width = 0.;
-    let tree = mesh::grow(&f).expect("the skeleton grows");
+    let tree = grow_clothed(&f);
     let table = branching::leaf_bases(&tree, &f.canopy);
     let bases = hung(&tree);
     assert_eq!(table.len(), bases.len());
@@ -192,11 +204,7 @@ fn the_bases_absent_leave_the_skeleton_where_it_was() {
     let mut f = family("date-palm", 1);
     // The clothing absent: no base, and no frond axis (fn-283).
     (f.canopy.leaf_bases, f.canopy.rachis_width) = (0.0, 0.0);
-    let grown = mesh::grow(&f).expect("the skeleton grows");
-    let bare = branching::crowned(&f.skeleton, f.radii, true)
-        .expect("the skeleton grows")
-        .tree;
-    assert_eq!(grown, bare, "a base was hung where no row asked for one");
+    let grown = grow_clothed(&f);
     assert!(hung(&grown).is_empty());
 }
 
@@ -236,18 +244,14 @@ fn a_base_never_thickens_the_trunk_it_hangs_on() {
     // Nothing clothes the bare stem: no base, and no frond axis (fn-283),
     // which is hung after the solve beside them.
     (bare.canopy.leaf_bases, bare.canopy.rachis_width) = (0.0, 0.0);
-    let (with, without) = (
-        mesh::grow(&f).expect("the skeleton grows"),
-        mesh::grow(&bare).expect("the skeleton grows"),
-    );
+    let (with, without) = (grow_clothed(&f), grow_clothed(&bare));
     assert_eq!(with.crossover, without.crossover);
     for (i, node) in without.nodes.iter().enumerate() {
         assert_eq!(node, &with.nodes[i], "the bases moved stem node {i}");
     }
 }
 
-/// The stems a table stands on: one unless every tree forks at the root.
-fn stems(f: &telperion_core::presets::Family) -> usize {
-    assert_eq!(f.skeleton.habit.codominance, 0.0, "the table forks");
+/// The stems a table stands on: one for a single-stemmed palm.
+fn stems(_f: &telperion_core::presets::Family) -> usize {
     1
 }

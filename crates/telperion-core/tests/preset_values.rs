@@ -38,13 +38,12 @@ fn every_shipped_value_file_is_what_the_writer_makes_of_its_family() {
 #[test]
 fn an_overlay_written_as_a_value_file_builds_the_same_family() {
     let overlay = json!({
-        "shellDepth": 0.3,
+        "radii": {"trunkRadius": 0.017},
         "skeleton": {
-            "attractors": 640,
-            "habit": {"lateralPitch": 47.25, "codominance": 1.0, "forkWays": 3.5, "forkLean": 20.0},
             "bias": {"supernatural": {"enabled": true, "writheAmplitude": 1e-5}},
-            "growth": {"maxTurnPerStep": 35.0, "maxNodes": 90000},
+            "twigs": {"twig": {"internodeLength": 0.035, "stationsPerInternode": 3}},
         },
+        "traits": {"form": {"heightScale": 29.5}},
         "material": {"fissureRed": -0.0625},
     });
     for base in [Preset::Ordinary, Preset::DatePalm] {
@@ -66,17 +65,17 @@ fn an_overlay_written_as_a_value_file_builds_the_same_family() {
 
 #[test]
 fn the_writer_sets_moved_rows_in_place_and_adds_new_ones_under_the_note() {
-    let source = "# Head.\n\n# The pitch.\n/skeleton/habit/lateralPitch = 30.0\n\
-                  /skeleton/habit/crookedness = 3.0\n/shellDepth = 0.9\n";
+    let source = "# Head.\n\n# The form.\n/traits/form/heightScale = 30.0\n\
+                  /traits/form/wanderRadPerM = 0.4\n/radii/trunkRadius = 0.015\n";
     let mut family = values::read(source).unwrap();
-    family.skeleton.habit.lateral_pitch = 31.5;
-    family.skeleton.habit.crookedness = Family::default().skeleton.habit.crookedness;
-    family.skeleton.twigs.laterals = 5;
+    family.traits.form.height_scale = 31.5;
+    family.traits.form.wander_rad_per_m = Family::default().traits.form.wander_rad_per_m;
+    family.skeleton.twigs.twig.stations_per_internode = 4;
     let text = values::write(&family, source, "Accepted.").unwrap();
     assert_eq!(
         text,
-        "# Head.\n\n# The pitch.\n/skeleton/habit/lateralPitch = 31.5\n/shellDepth = 0.9\n\n\
-         # Accepted.\n/skeleton/twigs/laterals = 5\n"
+        "# Head.\n\n# The form.\n/traits/form/heightScale = 31.5\n/radii/trunkRadius = 0.015\n\n\
+         # Accepted.\n/skeleton/twigs/twig/stationsPerInternode = 4\n"
     );
 }
 
@@ -84,25 +83,36 @@ fn the_writer_sets_moved_rows_in_place_and_adds_new_ones_under_the_note() {
 fn a_row_the_catalogue_refuses_is_named_by_its_line() {
     for (text, why) in [
         (
-            "/age = 1\n/skeleton/habit/nope = 1.0",
-            "2: /skeleton/habit/nope is not a catalogue row",
+            "/age = 1\n/traits/form/nope = 1.0",
+            "2: /traits/form/nope is not a catalogue row",
         ),
-        ("/shellDepth = 1.5", "1: /shellDepth is off its bounds"),
+        (
+            "/shellDepth = 0.5",
+            "1: /shellDepth is retired: the leaf cull it tuned was removed (fn-212), so the row was read by no stage",
+        ),
+        (
+            "/skeleton/habit/apicalDominance = 0.5",
+            "1: /skeleton/habit is retired: the legacy scaffold habit rows were replaced by the closed-loop grower (/traits/form/*)",
+        ),
+        (
+            "/canopy/forwardLean = 1.5",
+            "1: /canopy/forwardLean is off its bounds",
+        ),
         (
             "/canopy/clumpSystemOrder = 4294967296",
             "1: /canopy/clumpSystemOrder is off its bounds",
         ),
         (
-            "/skeleton/habit/lateralOrders = 2.5",
-            "1: /skeleton/habit/lateralOrders holds another kind of value",
+            "/skeleton/twigs/twig/stationsPerInternode = 2.5",
+            "1: /skeleton/twigs/twig/stationsPerInternode holds another kind of value",
         ),
         (
-            "/skeleton/habit/lateralOrders = true",
-            "1: /skeleton/habit/lateralOrders holds another kind of value",
+            "/skeleton/twigs/twig/stationsPerInternode = true",
+            "1: /skeleton/twigs/twig/stationsPerInternode holds another kind of value",
         ),
         (
-            "\n/shellDepth 1",
-            "2: `/shellDepth 1` is not `<path> = <value>`",
+            "\n/canopy/forwardLean 1",
+            "2: `/canopy/forwardLean 1` is not `<path> = <value>`",
         ),
     ] {
         assert_eq!(values::read(text).unwrap_err(), why, "{text}");

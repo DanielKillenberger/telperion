@@ -248,7 +248,7 @@ fn produced(f: &crate::Family) -> Vec<&'static str> {
         produced.push("radial-peg");
     }
     // A family whose deeper axes hang is what this name has always meant.
-    if f.skeleton.habit.rise_secondary < 0.0 {
+    if f.traits.form.twig_droop_hi >= 1.5 {
         produced.push("tiered-secondary");
     }
     // A placement that carries leaflets along a rachis is the compound leaf; a

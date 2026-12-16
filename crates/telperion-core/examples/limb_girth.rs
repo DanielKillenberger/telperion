@@ -29,11 +29,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     f.skeleton.seed = seed;
     let full = skeleton(&f)?;
-    let mut pipe_only = f.clone();
-    pipe_only.radii.length_taper = 0.0;
-    let pipe = skeleton(&pipe_only)?;
-    // Radius feeds growth, so the pipe part is read only on the same wood.
-    let same = pipe.nodes.len() == full.nodes.len() && pipe.crossover == full.crossover;
+    let top_h = full
+        .nodes
+        .iter()
+        .map(|n| n.position.y)
+        .fold(0.0_f64, f64::max)
+        .max(1e-6);
     let tips = tips(&full);
     let mut axes = axes(&full);
     axes.sort_by(|a, b| full.nodes[b[0]].radius.total_cmp(&full.nodes[a[0]].radius));
@@ -53,25 +54,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
         let (b, t0) = (axis[0], tips[axis[0]] as f64);
         let r0 = full.nodes[b].radius;
-        let p0 = if same { pipe.nodes[b].radius } else { f64::NAN };
         let profile: Vec<_> = (0..STATIONS)
             .map(|k| {
                 let i = at(k as f64 / (STATIONS - 1) as f64);
                 let r = full.nodes[i].radius / r0;
-                let p = if same {
-                    pipe.nodes[i].radius / p0
-                } else {
-                    f64::NAN
-                };
-                json!({"s": k as f64 / (STATIONS - 1) as f64, "radius": r, "pipe": p,
-                    "taper": r / p, "tips": tips[i] as f64 / t0})
+                json!({"s": k as f64 / (STATIONS - 1) as f64, "radius": r,
+                    "tips": tips[i] as f64 / t0})
             })
             .collect();
         println!(
             "{}",
             json!({"preset": preset, "seed": seed, "rank": rank, "first": b,
                 "base_radius_m": r0, "twig_radius_m": twig, "length_m": length,
-                "height_share": full.nodes[b].position.y / f.skeleton.envelope.height,
+                "height_share": full.nodes[b].position.y / top_h,
                 "nodes": axis.len(), "base_tips": t0, "role": role(&full, b),
                 "stem_end": stem_end(&full, axis, &path, r0), "wood_m": wood(&full), "profile": profile})
         );

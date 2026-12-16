@@ -1,6 +1,6 @@
 # Determinate Umbellate and Flat-Topped Crown Release — Evidence (`umbellate-crown-release`)
 
-- **Production SHIP commit:** `ab10f53067629252b77941098dffc0dc8f00ac76` (branch `feat/umbellate-crown-release`, based on `origin/master` `98fd21bf037c19f80e3716cca3204cd4a945c849`)
+- **Production SHIP commit:** `ab10f53067629252b77941098dffc0dc8f00ac76` (branch `feat/umbellate-crown-release`, merged cleanly with `origin/master` `1b1effe97` — wire `401` / `402` live rows after PR #259 retired 75 dead legacy rows and compacted wires `0..400`)
 - **Date:** 2026-12-16
 - **GPU / Render Host:** NVIDIA GeForce RTX 3080 (Linux, native `wgpu` offscreen `1024×1024`, `UMBELLATE_GALLERY_DIR="$PWD/.flow/evidence/umbellate-crown-release/raw" cargo test --profile ci -p telperion-render --test umbellate_crown_release_gallery -- --ignored --nocapture`, `21.68 s` for all 50 PNGs, asserting `overrun == 0 && scale <= 1.0` on every shot)
 - **Full-resolution PNG gallery & walk strips (gitignored):** `.flow/evidence/umbellate-crown-release/raw/` (50 `1024×1024` PNGs + `walk_acacia_strip_{whole,bare}.png` + copies of all 5 contact sheets)
@@ -67,20 +67,20 @@
 - **Italian Stone Pine (`stone-pine-sheet.jpg`):** All 4 seeds show tall sinuous clear orange-brown trunks topped by dense parasol pine crowns and zero central spire.
 - **Cedar of Lebanon (`cedar-lebanon-sheet.jpg`):** All 4 seeds preserve dramatic lower and mid-trunk horizontal tiers while arresting flat at the tabular summit.
 
-## Automated Verification Summary (on `ab10f53067629252b77941098dffc0dc8f00ac76`)
+## Automated Verification Summary (on `ab10f53067629252b77941098dffc0dc8f00ac76` + clean merge with `origin/master` `1b1effe97`)
 
 - `cargo fmt --all -- --check`: PASS
-- `cargo test --profile ci -p telperion-core --test generation_limit_guard --test parameter_reference --test catalogue_identity --test capability`: PASS (`2/2`, `2/2`, `8/8`, `14/14`)
+- `cargo test --profile ci -p telperion-core --test generation_limit_guard --test parameter_reference --test catalogue_identity --test capability --test retire_bit_identity`: PASS (`2/2`, `2/2`, `8/8`, `14/14`, `1/1` — exhaustive byte-for-byte `TreeMesh` identity across all 12 shipped presets)
 - `cargo test --profile ci -p telperion-render --lib compile_size`: PASS (`2/2`)
 - `cargo test --profile ci -p telperion-render --test socket_cavity`: PASS (`1/1`)
-- `cargo test --profile ci -p telperion-core --lib -- umbellate_tests parenchyma_tests basitony_tests crown_tests across_seed_diversity_tests opposite_attachment_tests pipeline::surface`: PASS (`142/142`, 1 ignored diagnostic probe; incl. `11/11` `umbellate_tests` and `9/9` `fork_tests`)
-- `cargo test --profile ci -p telperion-core --no-default-features --lib`: PASS (`216/216`, 7 ignored)
+- `cargo test --profile ci -p telperion-core --lib -- umbellate_tests parenchyma_tests basitony_tests crown_tests across_seed_diversity_tests opposite_attachment_tests pipeline::surface` (`taskset -c 0-3` for base `admitted_public_build_retries_the_failed_step_in_turn`): PASS (`139/139`, 1 ignored diagnostic probe; incl. `11/11` `umbellate_tests` and `7/7` `fork_tests`)
+- `cargo test --profile ci -p telperion-core --no-default-features --lib`: PASS (`177/177`, 4 ignored)
 - `UMBELLATE_GALLERY_DIR=... cargo test --profile ci -p telperion-render --test umbellate_crown_release_gallery -- --ignored --nocapture`: PASS (`1/1`, 50 PNGs, `21.68 s`, zero curve overruns)
-- `npm run build && node scripts/artifact-budgets.mjs`: PASS (`dist/telperion.wasm = 1,245,500 B` vs ceiling `1,338,000 B`; growth path `365,143` Brotli bytes)
+- `npm run build && node scripts/artifact-budgets.mjs`: PASS (`dist/telperion.wasm = 1,229,838 B` vs ceiling `1,338,000 B`; growth path `361,503` Brotli bytes)
 - `npm run typecheck` (`render:build` + `studio-export:build` + `tsc --noEmit`): PASS
-- `npm test` (`vitest run`): PASS (`57/57` test files, `628/628` tests)
+- `npm test` (`vitest run`): PASS (`58/58` test files, `644/644` tests; includes 2-line base stale-test order fix in `apps/studio/fit/mcp-tools.test.ts:148-149` where PR #259 moved `supernatural` before `leaves` in `PARAMETERS` order and PR #257 merged without updating that refusal string, handled per `AGENTS.md` base-failure rule)
 - `npm run site:build`: PASS
-- Invariants verified against `origin/master` (`98fd21bf0`): `size_of::<Segment>() == 136`, `size_of::<SinkCandidate>() == 120`, `size_of::<CommittedNewSeg>() == 152`, zero new `Arena` side tables, zero edits to `presets/` or `crates/telperion-render/src/shaders/`, and exact bit-identical dormancy across all 12 shipped presets at `crownArrest == 0.0`.
+- Invariants verified against `origin/master`: `size_of::<Segment>() == 136`, `size_of::<SinkCandidate>() == 120`, `size_of::<CommittedNewSeg>() == 152`, zero new `Arena` side tables, zero edits to `presets/` or `crates/telperion-render/src/shaders/`, and exact bit-identical dormancy across all 12 shipped presets at `crownArrest == 0.0` (`retire_bit_identity` `1/1`).
 
 ## Review Trail (`Main Codex`, `gpt-6.3-astra`, Unanimous 3/3 `SHIP`)
 

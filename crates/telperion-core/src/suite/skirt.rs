@@ -3,7 +3,6 @@
 //! dead colour. fn-120.
 use telperion_core::{
     foliage::{self, withered, Reference, TwigPlacement},
-    mesh,
     presets::{Family, Preset},
     tree::Tree,
 };
@@ -18,14 +17,19 @@ fn palm() -> Family {
 
 /// The crown one family places on its own grown skeleton, before any cull.
 fn placed(f: &Family) -> (Tree, foliage::Instances) {
-    let tree = mesh::grow(f).expect("the skeleton grows");
+    let x = telperion_core::pipeline::executor::grow(f)
+        .expect("the skeleton grows")
+        .expansion()
+        .expect("expansion");
+    let tree = x.tree().clone();
+    let envelope = telperion_core::pipeline::grown_envelope(&tree);
     let crown = foliage::place(
         &tree,
-        f.skeleton.envelope,
+        envelope,
         f.skeleton.seed,
         f.canopy,
         Some(TwigPlacement::of(f).expect("the twig rows resolve")),
-        Reference::of(f).expect("the reference box"),
+        Reference::grown(&tree, foliage::Reach::of(f).expect("reach")),
     )
     .expect("the crown is placed");
     (tree, crown)
@@ -45,10 +49,6 @@ fn bare(f: &Family) -> Family {
 #[test]
 fn the_skirt_hangs_its_count_of_withered_fronds_after_the_living_crown() {
     let f = palm();
-    assert_eq!(
-        f.skeleton.habit.codominance, 0.0,
-        "one stem, one crown, one skirt"
-    );
     let (_, living) = placed(&bare(&f));
     let (_, crown) = placed(&f);
     let per = f.canopy.leaflet_count as usize;

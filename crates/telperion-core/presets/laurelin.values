@@ -1,35 +1,8 @@
 # Laurelin — the Golden Tree (two-trees-tolkien-redesign).
 
-/skeleton/habit/apicalDominance = 0.8
-/skeleton/habit/whorlStrength = 0.15
-/skeleton/habit/leaderInternode = 2.6
-/skeleton/habit/lateralsPerStation = 2
-/skeleton/habit/lateralPitch = 28.0
-/skeleton/habit/pitchVariation = 6.0
-/skeleton/habit/risePrimary = 0.1
-/skeleton/habit/crookedness = 3.0
-/skeleton/habit/lateralSpacing = 2.0
-/skeleton/habit/lateralLengthRatio = 0.65
-/skeleton/habit/attractorWeight = 0.0
-/skeleton/habit/twigTipTaper = 0.25
-/skeleton/habit/sheddingThreshold = 0.0
-
-/skeleton/bias/gravitropism = 0.0
-/skeleton/bias/lean = 0.0
-
-/skeleton/twigs/generations = 2
-/skeleton/twigs/laterals = 4
-/skeleton/twigs/limbRadius = 0.28
-/skeleton/twigs/lengthRatio = 0.23
-/skeleton/twigs/angle = 40.0
-/skeleton/twigs/divergence = 137.5
-
 /skeleton/twigs/twig/internodeLength = 0.025
-/skeleton/twigs/twig/bearingDiameter = 0.03
 
 /radii/trunkRadius = 0.016
-/radii/lengthTaper = 0.2
-/radii/forkExponent = 2.9
 
 # Flutes turn gently down into the root flare.
 /surface/flareRadius = 2.25
@@ -45,7 +18,6 @@
 /element/tipSharpness = 0.88
 /element/axialSegments = 8
 
-/shellDepth = 1.0
 /age = 80.0
 
 /canopy/forwardLean = 0.1

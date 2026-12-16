@@ -61,7 +61,6 @@
 /canopy/outward = 0.26
 /canopy/upward = 0.24
 /canopy/shootRadius = 0.01
-/shellDepth = 1.0
 
 # Smooth olive grey bark over warm young stems.
 /material/barkRed = 0.126

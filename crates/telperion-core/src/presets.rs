@@ -58,14 +58,9 @@ pub fn by_identity(id: &str) -> Result<Family> {
     if !CATALOGUE.iter().any(|entry| entry.1 == id) {
         return Err(Error::InvalidInput("preset identity"));
     }
-    let mut f = Preset::from_id(id)
+    Ok(Preset::from_id(id)
         .ok_or(Error::InvalidInput("preset identity"))?
-        .parameters();
-    f.skeleton
-        .growth
-        .max_turn_per_step
-        .get_or_insert(crate::colonization::GrowthConfig::default().max_turn_per_step);
-    Ok(f)
+        .parameters())
 }
 
 impl Preset {

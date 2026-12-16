@@ -131,9 +131,9 @@ fn a_family_the_generator_rejects_surfaces_its_own_message() {
     let mut family = Preset::from_id("date-palm")
         .expect("preset identity")
         .parameters();
-    family.shell_depth = 2.0;
+    family.canopy.forward_lean = 2.0;
     assert_eq!(
         mesh::build(&family).err(),
-        Some(Error::InvalidInput("shell depth"))
+        Some(Error::InvalidInput("forward lean"))
     );
 }

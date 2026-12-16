@@ -44,10 +44,7 @@ fn main() {
             f.skeleton.seed = seed;
             let spruce = preset == Preset::NorwaySpruce;
             if spruce {
-                // One station an internode, and a shell that keeps every
-                // leaf: the spruce's placement as it stood before the cull.
                 f.skeleton.twigs.twig.stations_per_internode = 1;
-                f.shell_depth = 1.0;
             }
             let request = if spruce {
                 Request::mesh()

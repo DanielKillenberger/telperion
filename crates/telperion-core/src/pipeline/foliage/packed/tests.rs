@@ -216,7 +216,6 @@ fn every_subnormal_half_decodes_to_its_ieee_value() {
 #[test]
 fn every_preset_placement_round_trips_inside_r2() {
     let _turn = crate::one_tree::turn();
-    use crate::pipeline::branching;
     use crate::presets::Preset;
 
     let column = |m: &[f32; 16], c: usize| {
@@ -242,19 +241,24 @@ fn every_preset_placement_round_trips_inside_r2() {
     ] {
         let mut family = preset.parameters();
         family.skeleton.seed = 1;
-        let grown = branching::generate(&family.skeleton, family.radii).unwrap();
+        let grown = crate::pipeline::executor::grow(&family)
+            .unwrap()
+            .expansion()
+            .unwrap();
+        let tree = grown.tree();
+        let envelope = crate::pipeline::grown_envelope(tree);
         let twig = family.skeleton.twigs.resolved().unwrap().twig;
         super::super::RECORD_UNQUANTISED.with(|r| r.set(true));
         let placed = super::super::place(
-            &grown.tree,
-            family.skeleton.envelope,
+            tree,
+            envelope,
             family.skeleton.seed,
             family.canopy,
             Some(super::super::TwigPlacement {
                 internode_length: twig.internode_length,
                 stations_per_internode: twig.stations_per_internode,
             }),
-            Reference::grown(&grown.tree, super::super::Reach::of(&family).unwrap()),
+            Reference::grown(tree, super::super::Reach::of(&family).unwrap()),
         )
         .unwrap();
         super::super::RECORD_UNQUANTISED.with(|r| r.set(false));

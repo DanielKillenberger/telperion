@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 use telperion_core::{
-    blend, branching, foliage, mesh, params,
+    blend, foliage, mesh, params, pipeline,
     presets::{Family, Preset},
 };
 
@@ -27,10 +27,6 @@ const IDS: &[&str] = &[
 const SEED: u32 = 7;
 /// Ten linear steps, endpoints included, which is what the spec walks.
 const STEPS: usize = 10;
-/// The sweep proves that every step of every walk validates and generates, not
-/// that it does so at full size: every step alike is grown under one node cap,
-/// which keeps the walk inside a test suite.
-const SWEEP_NODES: usize = 8_000;
 
 /// Wire paths every shipped row agrees on, so no pair of presets moves them and
 /// the sweep cannot prove the walk carries them. Every other path in the wire is
@@ -129,41 +125,16 @@ const HELD: &[&str] = &[
     "/canopy/frondEarlyShare",
     "/canopy/clumpNeighbours",
     "/surface/socketContainment",
-    "/skeleton/habit/reachProbeSteps",
-    "/skeleton/habit/pitchByHeight",
-    "/skeleton/habit/raggedReach",
-    "/skeleton/habit/forkHeightSpread",
-    "/skeleton/habit/forkWays",
-    "/radii/lateralShare",
-    "/radii/forkBalance",
-    "/radii/girthHold",
-    "/radii/girthFall",
-    "/skeleton/samplingAttemptsPerAttractor",
-    "/radii/maxTaperExponent",
     "/skeleton/bias/supernatural/enabled",
     "/skeleton/bias/supernatural/maxWritheMagnitude",
-    "/skeleton/twigs/maxInternodes",
-    "/skeleton/twigs/maxDroop",
-    "/skeleton/twigs/curtainStepClearance",
     "/material/leafReflectance",
     "/material/plateFurrowWidth",
     "/canopy/maxInstances",
     "/element/card",
     "/element/cup",
     "/element/curl",
-    "/skeleton/growth/influenceRadius",
-    "/skeleton/growth/killDistance",
-    "/skeleton/growth/maxNodes",
-    "/skeleton/growth/stepDistance",
-    "/skeleton/growth/trunkHeight",
     "/skeleton/seed",
-    "/skeleton/step",
-    "/skeleton/twigs/angleVariation",
-    "/skeleton/twigs/pendulousRadius",
-    "/skeleton/twigs/ratioPower",
-    "/skeleton/twigs/reach",
     "/skeleton/twigs/twig/stationsPerInternode",
-    "/skeleton/twigs/vigourVariation",
     "/surface/flareDepth",
     "/surface/forkSocket",
     "/surface/forkSwell",
@@ -206,12 +177,9 @@ const HELD: &[&str] = &[
     "/supernatural/primary/age13",
     "/supernatural/primary/age14",
     "/canopy/spacing",
-    "/skeleton/attractors",
     "/skeleton/bias/supernatural/spiralRate",
     "/skeleton/bias/supernatural/writheAmplitude",
     "/skeleton/bias/supernatural/writheWavelength",
-    "/skeleton/growth/maxTurnPerStep",
-    "/skeleton/twigs/internodeFactor",
     // fn-384 Rung 2B: closed-loop physiology rows held constant across the 7
     // woody presets (3 monocot-only rows + 9 shared woody physiology baselines).
     "/traits/form/caulineFrac",
@@ -396,12 +364,9 @@ fn every_pair_of_presets_grows_a_tree_at_every_step() {
     }
 }
 
-/// The walk from `a` to `b` at `step` grows a tree, or is refused by name
-/// where it has no engine species.
+/// The walk from `a` to `b` at `step` grows a tree.
 fn grows(a: &str, b: &str, step: usize) {
     let mut family = walk(a, b, step);
-    // Small: the scaffold's node cap, and a young engine tree.
-    family.skeleton.growth.max_nodes = Some(SWEEP_NODES);
     family.age = family.age.min(12.0);
     let at = at(step);
     let mesh = mesh::build(&family).unwrap_or_else(|e| panic!("{a}->{b} at {at}: {e}"));
@@ -425,55 +390,15 @@ fn grows(a: &str, b: &str, step: usize) {
     );
 }
 
-#[ignore = "fn-198: the scaffold's grower on an engine preset's rows, which no build grows now; R0 removes both"]
-#[test]
-fn the_oak_to_birch_walk_ramps_the_curtain_up_from_nothing() {
-    // The oak never hangs and the birch does, so this is the walk that crosses
-    // the curtain. Hang is a row and not a switch: it rises through the walk,
-    // every step grows a tree the step before it did not, and no step is the
-    // frame where the curtain arrives.
-    let (mut hangs, mut skeletons) = (Vec::new(), Vec::new());
-    for step in 0..STEPS {
-        let mut family = walk("oregon-white-oak", "silver-birch", step);
-        family.skeleton.growth.max_nodes = Some(SWEEP_NODES);
-        hangs.push(family.skeleton.twigs.hang);
-        let tree = branching::generate(&family.skeleton, family.radii)
-            .unwrap_or_else(|e| panic!("step {step}: {e}"))
-            .tree;
-        skeletons.push(fnv(tree.nodes.iter().skip(1).flat_map(|n| {
-            [n.position.x, n.position.y, n.position.z]
-                .into_iter()
-                .flat_map(f64::to_le_bytes)
-        })));
-    }
-    assert_eq!(hangs[0], family("oregon-white-oak").skeleton.twigs.hang);
-    assert_eq!(hangs[0], 0.0, "the oak hangs");
-    assert_eq!(
-        hangs[STEPS - 1],
-        family("silver-birch").skeleton.twigs.hang,
-        "the walk did not reach the birch's own row"
-    );
-    for step in 1..STEPS {
-        assert!(
-            hangs[step] > hangs[step - 1],
-            "step {step} did not raise the hang row"
-        );
-        assert_ne!(
-            skeletons[step - 1],
-            skeletons[step],
-            "step {step} grew the tree the step before it did"
-        );
-    }
-}
-
 #[test]
 fn the_oak_to_spruce_walk_has_no_switch_frame() {
     let (mut skeletons, mut elements, mut sections) = (Vec::new(), Vec::new(), Vec::new());
     for step in 0..STEPS {
         let mut family = walk("oregon-white-oak", "norway-spruce", step);
-        family.skeleton.growth.max_nodes = Some(SWEEP_NODES);
-        let tree = branching::generate(&family.skeleton, family.radii)
+        family.age = 12.0;
+        let tree = pipeline::build(&family, pipeline::Request::default())
             .unwrap_or_else(|e| panic!("step {step}: {e}"))
+            .skeleton
             .tree;
         skeletons.push(fnv(tree.nodes.iter().skip(1).flat_map(|n| {
             [n.position.x, n.position.y, n.position.z]

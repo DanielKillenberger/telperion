@@ -85,22 +85,21 @@ fn every_preset_is_the_family_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        // umbellate-crown-release appends /traits/form/crownArrest at wire 476.
-        10_841_541_506_530_090_155,
+        // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401), keeps 5 live /skeleton/bias/supernatural rows, compacts wires 0..400.
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401 (402 total rows).
+        12_494_626_172_031_983_727,
         "{}",
         digest(&text)
     );
 }
 
-/// Families with the growth overrides stated on neither side, one or both.
+/// Families with optional supernatural overrides stated on neither side, one or both.
 fn overridden() -> Vec<Family> {
     let mut stated = Preset::OregonWhiteOak.parameters();
-    let g = &mut stated.skeleton.growth;
-    (g.influence_radius, g.kill_distance, g.step_distance) = (Some(3.0), Some(0.4), Some(0.3));
-    (g.trunk_height, g.max_turn_per_step, g.max_nodes) = (Some(2.5), Some(20.0), Some(90_000));
+    stated.supernatural.canopy.size = Some(1.6);
+    stated.supernatural.bloom.florets = Some(4.0);
     let mut half = Preset::NorwaySpruce.parameters();
-    half.skeleton.growth.kill_distance = Some(0.2);
-    half.skeleton.growth.max_nodes = Some(120_000);
+    half.supernatural.canopy.size = Some(1.2);
     vec![stated, half, Preset::SilverBirch.parameters()]
 }
 
@@ -170,8 +169,9 @@ fn every_walk_is_the_walk_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        // umbellate-crown-release appends /traits/form/crownArrest at wire 476.
-        12_674_478_552_521_764_778,
+        // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
+        77_819_449_776_792_206,
         "{}",
         digest(&text)
     );
@@ -185,14 +185,8 @@ fn every_override_reads_and_writes_as_it_did() {
         text.push_str(&format!("{wire}\n{:?}\n", params::parse(&wire)));
     }
     let mut none = params::metadata(&Preset::DatePalm.parameters());
-    for row in [
-        "influenceRadius",
-        "killDistance",
-        "maxTurnPerStep",
-        "maxNodes",
-    ] {
-        none["skeleton"]["growth"][row] = serde_json::Value::Null;
-    }
+    none["supernatural"]["canopy"]["size"] = serde_json::Value::Null;
+    none["supernatural"]["bloom"]["florets"] = serde_json::Value::Null;
     text.push_str(&format!("{none}\n{:?}\n", params::parse(&none)));
     assert_eq!(
         digest(&text),
@@ -223,8 +217,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        // umbellate-crown-release appends /traits/form/crownArrest at wire 476.
-        3_395_082_772_438_089_473,
+        // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401) and tests supernatural optional overrides.
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
+        2_881_411_051_584_656_225,
         "{}",
         digest(&text)
     );
@@ -303,8 +298,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        // umbellate-crown-release appends /traits/form/crownArrest at wire 476.
-        18_137_896_810_824_194_475,
+        // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
+        17_221_578_798_350_380_699,
         "{}",
         digest(&text)
     );

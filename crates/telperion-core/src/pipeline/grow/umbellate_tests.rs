@@ -1,4 +1,4 @@
-//! Unit tests for `/traits/form/crownArrest` (wire 476, `umbellate-crown-release`):
+//! Unit tests for `/traits/form/crownArrest` (wire 401, `umbellate-crown-release`):
 //! - bit-identical dormancy at `0.0` across all 12 shipped presets and zero struct widening,
 //! - smooth continuity at `0.0+` and monotonic flat-topped umbrella walk `0.00 -> 1.00`,
 //! - Madagascar Baobab (`storageParenchyma > 0` + `crownArrest > 0`) monotonic taper,

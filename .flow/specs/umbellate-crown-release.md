@@ -6,7 +6,7 @@ after: studio-decoupled-growth-fps
 
 ## Goal
 
-Enable authentic determinate umbellate, candelabra, and flat-topped tabular crowns (Hallé & Oldeman *Leeuwenberg / Aubréville* crown arrest) atop tall clear or parenchyma-swollen trunks — unlocking Madagascar & African Baobabs (*Adansonia grandidieri*), African Umbrella Acacias (*Vachellia tortilis*), Italian Stone Pines (*Pinus pinea*), mature Scots Pines (*Pinus sylvestris*), Cedars of Lebanon (*Cedrus libani*), and Royal Poincianas (*Delonix regia*) across Telperion's continuous tree space with zero species branches — through a single continuous, dormant-at-zero developmental trait: **`/traits/form/crownArrest`** (wire `476`).
+Enable authentic determinate umbellate, candelabra, and flat-topped tabular crowns (Hallé & Oldeman *Leeuwenberg / Aubréville* crown arrest) atop tall clear or parenchyma-swollen trunks — unlocking Madagascar & African Baobabs (*Adansonia grandidieri*), African Umbrella Acacias (*Vachellia tortilis*), Italian Stone Pines (*Pinus pinea*), mature Scots Pines (*Pinus sylvestris*), Cedars of Lebanon (*Cedrus libani*), and Royal Poincianas (*Delonix regia*) across Telperion's continuous tree space with zero species branches — through a single continuous, dormant-at-zero developmental trait: **`/traits/form/crownArrest`** (wire `401`).
 
 Observed defect in live Astra 6.3 rehearsal on `master` (`98fd21bf0`):
 - Authoring *Adansonia grandidieri* with `/traits/wood/storageParenchyma` + `/traits/wood/storageFocus` produced a massive swollen bottle column cleanly.
@@ -20,7 +20,7 @@ Observed defect in live Astra 6.3 rehearsal on `master` (`98fd21bf0`):
 
 ## Acceptance Criteria
 
-- **R1 — Single causal row (wire 476, 477 total rows):** Add `/traits/form/crownArrest` (`"share"`, `Bounds::closed(0.0, 1.0)`, default `0.0`, `Blend::Linear`, `Stage::Grow`) on wire `476` in `FormTraits` (`traits_form.rs`, `traits.rs`) with rich botanical `meaning` text covering flat-topped, umbrella, tabular, and candelabra crown arrest at release height (`apicalRelaxHeightM` or `heightScale`). Total catalogue rows become `477` (`0..=476`). No shipped `.values` preset is edited.
+- **R1 — Single causal row (wire 401, 402 total rows):** Add `/traits/form/crownArrest` (`"share"`, `Bounds::closed(0.0, 1.0)`, default `0.0`, `Blend::Linear`, `Stage::Grow`) on wire `401` in `FormTraits` (`traits_form.rs`, `traits.rs`) with rich botanical `meaning` text covering flat-topped, umbrella, tabular, and candelabra crown arrest at release height (`apicalRelaxHeightM` or `heightScale`). Total catalogue rows become `402` (`0..=401`, after `retire-80-dead-legacy-rows` compacted wires to `0..=400`). No shipped `.values` preset is edited.
 - **R2 — 100% dormant at zero & zero struct growth:** When `crownArrest == 0.0` (and `storageParenchyma == 0.0`), all 12 shipped presets and all non-parenchyma trees grow and surface bit-for-bit identically to `origin/master` (`98fd21bf0`, zero digest regressions, zero runtime overhead). `size_of::<Segment>() == 136`, `size_of::<SinkCandidate>() == 120`, and `size_of::<CommittedNewSeg>() == 152` hold (`compile_size` and `generation_limit_guard` green).
 - **R3 — Determinate leader arrest & stout summit candelabra redistribution (`trait_curves.rs`, `sinks.rs`, `propose.rs`, `sag.rs`):** When `crownArrest > 0.0`, smoothly coupled to `release_height_m()` (`apical_relax_height_m` when `> 0`, else `height_scale`, with zero artificial metre floor) via smooth arrest intensity `ca_eff = crownArrest²` (so quarter-walk progression `0.00 -> 0.25 -> 0.50 -> 0.75 -> 1.00` distributes flattening evenly without front-loading Q1 while reaching full `1.0` at `crownArrest == 1.0`):
   - Below the release band (`z < 0.72 * H_r`), the trunk preserves full `apicalControl` (blending any legacy `apicalRelax` smoothly toward the delayed release schedule by `(1 - ca_eff)`) so tall clear or parenchyma-swollen boles ascend cleanly without premature mid-trunk collapse.
@@ -63,11 +63,11 @@ None.
 
 ## Digest
 
-- Thesis: `/traits/form/crownArrest` (wire 476) couples determinate summit leader arrest, acrotonic candelabra bud release, and upper-canopy plagiotropic flattening to `apicalRelaxHeightM` (fallback `heightScale`), strictly dormant at `0.0`.
+- Thesis: `/traits/form/crownArrest` (wire 401) couples determinate summit leader arrest, acrotonic candelabra bud release, and upper-canopy plagiotropic flattening to `apicalRelaxHeightM` (fallback `heightScale`), strictly dormant at `0.0`.
 
 | | Criterion | Proof |
 |---|---|---|
-| R1, R6 | wire 476, 477 rows, full-stack wiring & checks | `catalogue::tests`, `catalogue_identity`, `capability`, `parameter_reference`, `public-library.test.ts`, `npm run build` + `artifact-budgets`, `typecheck`, `npm test`, `site:build` |
+| R1, R6 | wire 401, 402 rows, full-stack wiring & checks | `catalogue::tests`, `catalogue_identity`, `capability`, `parameter_reference`, `public-library.test.ts`, `npm run build` + `artifact-budgets`, `typecheck`, `npm test`, `site:build` |
 | R2 | bit-identical dormancy on 12 presets, struct sizes unchanged | `umbellate_tests`, `crown_tests`, `compile_size`, `generation_limit_guard` |
 | R3, R4 | leader arrest, summit candelabra, tabular/umbrella flattening | `umbellate_tests` (walk `0.0..1.0`, spire absence, flatness, aspect ratio) |
 | R5 | parenchyma monotonic taper, basitony, clearing, seed diversity | `umbellate_tests`, `parenchyma_tests`, `basitony_tests`, `across_seed_diversity_tests` |
