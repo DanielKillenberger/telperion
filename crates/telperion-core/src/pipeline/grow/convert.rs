@@ -11,7 +11,7 @@ use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
 use super::twigs::{append_carried_twigs, SegSpan};
 use super::{ExternalCanopy, Occluder};
-use crate::math::{Transcendental, Vec3};
+use crate::math::{smoothstep, Transcendental, Vec3};
 use crate::pipeline::bias::SupernaturalParams;
 use crate::pipeline::foliage::{establishment, waited, CanopyParams};
 use crate::pipeline::GrowInput;
@@ -390,12 +390,98 @@ fn convert_parts(
     let segs = &arena.segs;
     let n = segs.len();
     let is_main = try_mark_main_stem(segs)?;
+    let has_reiter = !arena.reiter.is_empty();
+    let mut is_basal_birth = if has_reiter {
+        try_vec(n, false, "skeleton")?
+    } else {
+        Vec::new()
+    };
+    let mut basal_child_count = if has_reiter {
+        try_vec(n, 0usize, "skeleton")?
+    } else {
+        Vec::new()
+    };
+    let mut basal_stations: Vec<(u32, f64, f64)> = Vec::new();
+    let mut basal_reiters: Vec<u32> = Vec::new();
+    let mut max_basal_eff_r = 0.0_f64;
+    if has_reiter {
+        let mut total_basal = 0usize;
+        for i in 0..n {
+            let s = &segs[i];
+            if s.alive()
+                && s.parent != u32::MAX
+                && arena.seg_reiter(i) > 0.0
+                && arena.seg_reiter(s.parent as usize) == 0.0
+            {
+                is_basal_birth[i] = true;
+                basal_child_count[s.parent as usize] += 1;
+                total_basal += 1;
+            }
+        }
+        if total_basal > 0 {
+            basal_reiters
+                .try_reserve(total_basal)
+                .map_err(|_| Error::Memory {
+                    store: "skeleton",
+                    needed: (total_basal as u64) * (std::mem::size_of::<u32>() as u64),
+                })?;
+            basal_stations
+                .try_reserve(total_basal)
+                .map_err(|_| Error::Memory {
+                    store: "skeleton",
+                    needed: (total_basal as u64) * (std::mem::size_of::<(u32, f64, f64)>() as u64),
+                })?;
+            for i in 0..n {
+                if !is_basal_birth[i] {
+                    continue;
+                }
+                let pu = segs[i].parent as usize;
+                let par_p0 = to_yup(pose.bases[pu]);
+                let par_p1 = to_yup(pose.tips[pu]);
+                let par_vec = par_p1 - par_p0;
+                let par_len_sq = par_vec.dot(par_vec);
+                let raw_p0 = to_yup(pose.bases[i]);
+                let t_raw = if par_len_sq > 1e-12 {
+                    (raw_p0 - par_p0).dot(par_vec) / par_len_sq
+                } else {
+                    1.0
+                };
+                // Keep interior collar stations strictly above node 0 so surface/paths.rs
+                // does not treat basal stems as duplicate trunk runs.
+                let t_station = if t_raw < 0.01 {
+                    0.01
+                } else if t_raw > 1.0 {
+                    1.0
+                } else {
+                    t_raw
+                };
+                basal_stations.push((pu as u32, t_station, segs[i].section));
+            }
+            basal_stations.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+        }
+    }
 
     let mut cap = 1usize;
+    let mut max_stations = 0usize;
     for (i, s) in segs.iter().enumerate() {
         if s.alive() {
-            cap = cap.saturating_add(seg_steps(s.length, has_rosette_or_bases && is_main[i]));
+            let base = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
+            let extra = if has_reiter { basal_child_count[i] } else { 0 };
+            let seg_cap = base.saturating_add(extra);
+            cap = cap.saturating_add(seg_cap);
+            if extra > 0 && seg_cap > max_stations {
+                max_stations = seg_cap;
+            }
         }
+    }
+    let mut stations: Vec<f64> = Vec::new();
+    if max_stations > 0 {
+        stations
+            .try_reserve(max_stations)
+            .map_err(|_| Error::Memory {
+                store: "skeleton",
+                needed: (max_stations as u64) * (std::mem::size_of::<f64>() as u64),
+            })?;
     }
     let per_node = std::mem::size_of::<Node>()
         + std::mem::size_of::<[f32; 6]>()
@@ -468,11 +554,22 @@ fn convert_parts(
         let mut c = first_child[i];
         while c != u32::MAX {
             let ci = c as usize;
-            if segs[ci].section > best_sec {
+            if !(has_reiter && is_basal_birth[ci]) && segs[ci].section > best_sec {
                 best_sec = segs[ci].section;
                 best_child[i] = c;
             }
             c = next_sibling[ci];
+        }
+        if has_reiter && best_child[i] == u32::MAX {
+            let mut c = first_child[i];
+            while c != u32::MAX {
+                let ci = c as usize;
+                if segs[ci].section > best_sec {
+                    best_sec = segs[ci].section;
+                    best_child[i] = c;
+                }
+                c = next_sibling[ci];
+            }
         }
     }
 
@@ -496,7 +593,7 @@ fn convert_parts(
         if is_new_flush && season.shoot_elong <= 0.01 {
             continue;
         }
-        let (mut par_node, is_lateral) = if s.parent == u32::MAX {
+        let (mut par_node, mut is_lateral) = if s.parent == u32::MAX {
             (0u32, false)
         } else {
             let pu = s.parent as usize;
@@ -513,7 +610,7 @@ fn convert_parts(
         };
         let raw_p0 = to_yup(pose.bases[i]);
         let raw_p1 = to_yup(pose.tips[i]);
-        let (p0, shifted) = if s.parent != u32::MAX && seg_elong[s.parent as usize] < 1.0 {
+        let (mut p0, shifted) = if s.parent != u32::MAX && seg_elong[s.parent as usize] < 1.0 {
             // Keep same-year children attached strictly along their parent's
             // current shortened span; skip lateral buds not yet reached by the
             // elongating parent shoot.
@@ -573,15 +670,17 @@ fn convert_parts(
         } else {
             (raw_p0, false)
         };
-        // During spring unfolding, anchor interior lateral buds to the closest
-        // emitted node along the shortened parent so the rendered curve attaches
-        // directly at the reached interior node instead of jumping to the tip.
-        if is_lateral && shifted && s.parent != u32::MAX {
+        // During spring unfolding or for interior basal collar births, anchor
+        // lateral buds to the closest emitted node along the parent by 3D
+        // distance so the rendered run exits directly from its collar station
+        // regardless of parent lean or sprout length.
+        let basal_anchor = has_reiter && is_basal_birth[i];
+        if (is_lateral && shifted || basal_anchor) && s.parent != u32::MAX {
             let pu = s.parent as usize;
             let first = seg_first_node[pu];
             let last = seg_tip_node[pu];
-            if first != u32::MAX && last != u32::MAX && first < last {
-                let mut best_idx = last;
+            if first != u32::MAX && last != u32::MAX && first <= last {
+                let mut best = last;
                 let mut best_d2 =
                     (nodes[last as usize].position - p0).dot(nodes[last as usize].position - p0);
                 for cand in first..last {
@@ -589,10 +688,16 @@ fn convert_parts(
                     let d2 = diff.dot(diff);
                     if d2 < best_d2 {
                         best_d2 = d2;
-                        best_idx = cand;
+                        best = cand;
                     }
                 }
-                par_node = best_idx;
+                par_node = best;
+                if basal_anchor && !shifted {
+                    p0 = nodes[best as usize].position;
+                    if best != last {
+                        is_lateral = true;
+                    }
+                }
             }
         }
         let r_base = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
@@ -617,11 +722,20 @@ fn convert_parts(
         } else {
             r
         };
-        let p1 = if elong < 1.0 || shifted {
+        let p1 = if shifted {
             Vec3::new(
                 p0.x + (raw_p1.x - raw_p0.x) * elong,
                 p0.y + (raw_p1.y - raw_p0.y) * elong,
                 p0.z + (raw_p1.z - raw_p0.z) * elong,
+            )
+        } else if elong < 1.0 {
+            // Interpolate from the actual anchor `p0` to `raw_p1` so spring
+            // elongation approaches `raw_p1` continuously as `elong -> 1.0`
+            // even when `p0` was anchored to an interior collar station.
+            Vec3::new(
+                p0.x + (raw_p1.x - p0.x) * elong,
+                p0.y + (raw_p1.y - p0.y) * elong,
+                p0.z + (raw_p1.z - p0.z) * elong,
             )
         } else {
             raw_p1
@@ -629,6 +743,47 @@ fn convert_parts(
         let h_y = to_yup(pose.headings[i]);
         let s_y = to_yup(pose.sides[i]);
         let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
+        let has_extra_stations = has_reiter && basal_child_count[i] > 0;
+        let mut basal_range = 0usize..0usize;
+        if has_extra_stations {
+            stations.clear();
+            for st in 1..=steps {
+                stations.push((st as f64) / (steps as f64));
+            }
+            let start = basal_stations.partition_point(|&(pu, _, _)| pu < i as u32);
+            let mut end = start;
+            while end < basal_stations.len() && basal_stations[end].0 == i as u32 {
+                let t_st = basal_stations[end].1;
+                if elong >= 1.0 {
+                    stations.push(t_st);
+                } else if t_st < elong {
+                    let f_scaled = t_st / elong;
+                    if f_scaled > 0.01 && f_scaled < 1.0 {
+                        stations.push(f_scaled);
+                    }
+                }
+                end += 1;
+            }
+            basal_range = start..end;
+            stations.sort_by(f64::total_cmp);
+            // Deduplicate near-coincident fractions while keeping the terminal 1.0 station.
+            let mut w = 0usize;
+            for r_idx in 0..stations.len() {
+                let f = stations[r_idx];
+                if w == 0 || (f - stations[w - 1]).abs() > 1e-4 {
+                    stations[w] = f;
+                    w += 1;
+                } else if (f - 1.0).abs() <= 1e-6 {
+                    stations[w - 1] = 1.0;
+                }
+            }
+            stations.truncate(w);
+        }
+        let n_emit = if has_extra_stations {
+            stations.len()
+        } else {
+            steps
+        };
         let run_branch = if is_lateral || par_node == 0 {
             nodes.len() as u32
         } else {
@@ -647,17 +802,64 @@ fn convert_parts(
             0.5 * (p0.y + p1.y),
             0.5 * (p0.z + p1.z),
         );
-        for st in 1..=steps {
-            let f = (st as f64) / (steps as f64);
+        let mut prev_f = 0.0_f64;
+        let mut prev_r_st = r;
+        let leader_sec = if has_extra_stations && best_child[i] != u32::MAX {
+            segs[best_child[i] as usize].section
+        } else {
+            0.0
+        };
+        let sec_scale = if has_extra_stations && r_base > 0.0 {
+            let ratio = r / r_base;
+            ratio * ratio
+        } else {
+            1.0
+        };
+        for st_idx in 0..n_emit {
+            let st = st_idx + 1;
+            let f = if has_extra_stations {
+                stations[st_idx]
+            } else {
+                (st as f64) / (steps as f64)
+            };
             let pos = Vec3::new(
                 p0.x + f * (p1.x - p0.x),
                 p0.y + f * (p1.y - p0.y),
                 p0.z + f * (p1.z - p0.z),
             );
-            if st * 2 == steps {
+            if !has_extra_stations && st * 2 == steps {
                 mid_pt = pos;
             }
-            let r_st = r + (tip_r - r) * f;
+            let r_st = if has_extra_stations {
+                // Conserve cross-sectional pipe area along the root stool: each
+                // departing basal stem smoothly sheds its cross-section above its
+                // emergence station down to the continuing leader's girth, with a
+                // gentle taper-slope floor so short collar segments never form a shelf.
+                let t_unscaled = f * elong;
+                let mut area = std::f64::consts::PI * r * r;
+                for &(_, t_st, child_sec) in &basal_stations[basal_range.clone()] {
+                    let t_end = (t_st + 0.45).min(1.0);
+                    let w = if t_unscaled <= t_st {
+                        0.0
+                    } else if t_unscaled >= t_end || t_end <= t_st + 1e-9 {
+                        1.0
+                    } else {
+                        let u = (t_unscaled - t_st) / (t_end - t_st);
+                        u * u * (3.0 - 2.0 * u)
+                    };
+                    area -= w * child_sec * sec_scale;
+                }
+                let min_area = (leader_sec * sec_scale).max(std::f64::consts::PI * 0.0015 * 0.0015);
+                let r_pipe = (area.max(min_area) / std::f64::consts::PI).sqrt();
+                let r_lin = r + (tip_r - r) * f;
+                let step_ds = s.length * elong * (f - prev_f).max(0.0);
+                let r_floor = (prev_r_st - 0.30 * step_ds).max(0.0015);
+                let r_clamped = r_pipe.max(r_floor).min(r_lin).min(prev_r_st);
+                prev_r_st = r_clamped;
+                r_clamped
+            } else {
+                r + (tip_r - r) * f
+            };
             let first_of_lateral = is_lateral && st == 1;
             let idx = nodes.len() as u32;
             let mut node = Node::root();
@@ -683,14 +885,20 @@ fn convert_parts(
             };
             node.base_radius = run_base_r;
             node.branch = run_branch;
-            node.stem = is_main[i];
-            node.kind = if is_main[i] || r_st >= 0.05 * root_r {
+            let is_clump_stem = has_reiter && (s.order == 0 || arena.seg_reiter(i) > 0.0);
+            node.stem = is_main[i] || is_clump_stem;
+            node.kind = if is_main[i] || is_clump_stem || r_st >= 0.05 * root_r {
                 NodeKind::Structural
             } else {
                 NodeKind::Branch
             };
             if first_of_lateral {
                 node.codominant = codominance(r, par_r);
+            }
+            if has_reiter && st == 1 && is_basal_birth[i] {
+                basal_reiters.push(idx);
+                let sf = smoothstep(0.01, 0.25, elong);
+                max_basal_eff_r = max_basal_eff_r.max(r_st * sf);
             }
             nodes.push(node);
             if let Some(owners) = owners.as_deref_mut() {
@@ -705,7 +913,13 @@ fn convert_parts(
                 s_y.z as f32,
             ]);
             keys.push((s.key as u32).wrapping_add(st as u32));
-            lengths.push((s.length * elong / (steps as f64)).max(0.002));
+            let step_len = if has_extra_stations {
+                s.length * elong * (f - prev_f)
+            } else {
+                s.length * elong / (steps as f64)
+            };
+            lengths.push(step_len.max(0.002));
+            prev_f = f;
             par_node = idx;
         }
         seg_first_node[i] = first_emitted;
@@ -736,6 +950,7 @@ fn convert_parts(
             elongation: 226.0,
             expansion: 139.0,
         }),
+        basal_reiters,
         ..Tree::default()
     };
 
@@ -827,13 +1042,23 @@ fn convert_parts(
             .fold(0.0_f64, f64::max);
         tree.sky_y_shift = (pre_rosette_max_y - post_rosette_max_y).max(0.0);
     }
+    let collar = super::storage::collar_tissue(arena, traits);
+    if !tree.basal_reiters.is_empty() && !tree.nodes.is_empty() {
+        let r_ref = tree.nodes[0].radius * collar.wood_radius;
+        tree.basal_maturity = Some(smoothstep(0.04, 0.20, max_basal_eff_r / r_ref.max(1e-6)));
+    }
     apply_scale(&mut tree, scale);
     apply_writhe_bias(&mut tree, bias, seed);
+    tree.root_wood_radius = if collar.wood_radius == 1.0 || tree.nodes.is_empty() {
+        0.0
+    } else {
+        tree.nodes[0].radius * collar.wood_radius
+    };
     tree.roots = crate::pipeline::roots::layout_roots(
         &tree,
         &traits.roots,
         traits.coarse_root_ratio,
-        &super::storage::collar_tissue(arena, traits),
+        &collar,
         seed,
     )?;
     Ok(tree)

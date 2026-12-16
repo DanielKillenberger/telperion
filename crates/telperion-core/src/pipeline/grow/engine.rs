@@ -268,6 +268,7 @@ impl GrowthSession {
             }],
             cohorts: init_list,
             storage: Vec::new(),
+            reiter: Vec::new(),
         };
 
         let init_snap = AnnualSnapshot::zero_aging(1);
@@ -663,6 +664,7 @@ impl GrowthSession {
                 let outcome = solve_and_select_proposal(
                     &p2b.snapshot,
                     &self.arena.segs,
+                    &self.arena.reiter,
                     &p2b.rep_leaf,
                     &p2b.rep_fvol,
                     base_full,

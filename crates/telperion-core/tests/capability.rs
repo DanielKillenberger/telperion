@@ -220,3 +220,8 @@ fn cambial_parenchyma_is_expressed() {
         Support::Expressed
     );
 }
+
+#[test]
+fn basal_reiteration_is_expressed() {
+    assert_eq!(capability::support("basal-reiteration"), Support::Expressed);
+}

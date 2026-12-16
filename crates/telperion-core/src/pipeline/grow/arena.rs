@@ -89,6 +89,32 @@ impl Segment {
         f64::from(self.recruitment) * v * gain
     }
 
+    /// Extension factor accounting for basal trunk reiteration `reit in [0, 1]`.
+    /// Bit-identical to `extension` when `reit <= 0.0`; blends the `order == 1`
+    /// primary-scaffold race gain smoothly toward trunk dynamics while preserving
+    /// natural dominant/subordinate stem variety across the clump.
+    pub fn extension_with_reiter(
+        &self,
+        reit: f64,
+        traits: &Traits,
+        mc: &super::ModelConstants,
+    ) -> f64 {
+        if reit <= 0.0 || self.order == 0 {
+            return self.extension(traits, mc);
+        }
+        let drive = f64::from(self.drive) * traits.branch_activity();
+        let v = traits.vigor(self.pa, mc);
+        let gain_lat = if self.order == 1 {
+            let race = 0.54 - 0.24 * traits.whorl_strength;
+            1.0 + race * drive * (0.65 + 0.35 * (1.0 - v))
+        } else {
+            1.0 + 0.34 * drive * (0.35 + 0.65 * (1.0 - v))
+        };
+        let gain_stem = 1.0 + 0.40 * drive * (1.0 - v);
+        let gain = gain_lat + 0.5 * reit * (gain_stem - gain_lat);
+        f64::from(self.recruitment) * v * gain
+    }
+
     #[inline]
     pub fn alive(&self) -> bool {
         self.flags & FLAG_ALIVE != 0
@@ -164,6 +190,10 @@ pub struct Arena {
     /// order of `segs`. A segment past its end holds none, and a tree that
     /// deposits none leaves it empty.
     pub storage: Vec<f64>,
+    /// Basal trunk reiteration identity in `[0, 1]` for each segment, in the
+    /// order of `segs`. A segment past its end holds `0.0`, and a tree with
+    /// `basitony == 0` leaves it empty.
+    pub reiter: Vec<f64>,
 }
 
 impl Arena {
@@ -189,6 +219,27 @@ impl Arena {
     #[inline]
     pub fn seg_storage(&self, idx: usize) -> f64 {
         self.storage.get(idx).copied().unwrap_or(0.0)
+    }
+
+    /// Basal trunk reiteration identity in `[0, 1]` for segment `idx`.
+    #[inline]
+    pub fn seg_reiter(&self, idx: usize) -> f64 {
+        self.reiter.get(idx).copied().unwrap_or(0.0)
+    }
+
+    /// Trunk-reiteration identity for pass-2 reach, clearing, and renewal:
+    /// `0.0` when `reiter` is empty (dormant), `1.0` on the original `order == 0`
+    /// trunk once basal stems exist (so a taller basal sister flipping `is_main`
+    /// never clips or self-prunes the original trunk), else `seg_reiter(idx)`.
+    #[inline]
+    pub fn stem_reiter(&self, idx: usize) -> f64 {
+        if self.reiter.is_empty() {
+            0.0
+        } else if self.segs[idx].order == 0 {
+            1.0
+        } else {
+            self.seg_reiter(idx)
+        }
     }
 
     /// Takes a year's solved parenchyma areas, which lead with one entry for
@@ -268,6 +319,10 @@ impl Arena {
         let mut new_cohorts = Vec::with_capacity(self.cohorts.len());
         let mut live = self.segs.iter().map(Segment::alive);
         self.storage.retain(|_| live.next().unwrap());
+        if !self.reiter.is_empty() {
+            let mut live_r = self.segs.iter().map(Segment::alive);
+            self.reiter.retain(|_| live_r.next().unwrap());
+        }
         for i in 0..n {
             if !self.segs[i].alive() {
                 continue;

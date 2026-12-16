@@ -214,6 +214,21 @@ pub struct Tree {
     /// Rosette stem lowering offset in unscaled growth metres so lowered crowns query `sky_light` coherently.
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) sky_y_shift: f64,
+    /// Sorted first-node indices of basal reiteration births (`basitony > 0`).
+    /// Empty (zero allocation) whenever `basitony == 0.0` so elevated forks on
+    /// single-stem or dormant presets keep their exact surface socket geometry.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) basal_reiters: Vec<u32>,
+    /// Continuous basal-clump maturity `∈ [0, 1]` computed from spring-weighted
+    /// basal stem radii relative to structural collar wood radius prior to
+    /// supernatural scaling (`None` when dormant or on hand-built trees).
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) basal_maturity: Option<f64>,
+    /// Structural wood collar radius `r_wood` (metres) when storage parenchyma
+    /// widens the outer collar (`collar.wood_radius < 1.0`); `0.0` otherwise
+    /// (meaning `nodes[0].radius` is used identically).
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) root_wood_radius: f64,
 }
 
 /// The year a tree is drawn in (fn-270 R5b): its age in years, whole or a
@@ -256,6 +271,14 @@ impl Tree {
             .flat_map(|c| &c.bearers)
             .flat_map(|b| &b.spans)
             .map(|s| s.node as usize)
+    }
+
+    /// Whether `node` is the first node of a basal reiteration birth (`basitony > 0`).
+    /// O(1) `false` on every dormant (`basitony == 0.0`) or hand-built tree.
+    #[inline]
+    pub(crate) fn is_basal_reiter(&self, node: usize) -> bool {
+        !self.basal_reiters.is_empty()
+            && u32::try_from(node).is_ok_and(|id| self.basal_reiters.binary_search(&id).is_ok())
     }
 
     /// Whether node `i` is a short shoot's wood (`clustered`).

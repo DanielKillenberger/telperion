@@ -5,7 +5,7 @@
 //! a fork of stems or anywhere else, the drawn girth eases into it.
 use super::{
     paths::{Paths, Run},
-    Sample, SurfaceParams,
+    stool, Sample, SurfaceParams,
 };
 use crate::{
     math::{smoothstep, Transcendental, Vec3},
@@ -31,13 +31,14 @@ pub(super) fn sample_path(
     let girths = girths(tree, (path_nodes, run.trunk), distance);
     if run.trunk {
         trunk_run(tree, path_nodes, girths, distance, burial, &flare, samples);
+        stool::smooth_thick_centerline(tree, path_nodes, true, &paths.pinned, samples);
     } else {
         let parent = &paths.runs[run.parent];
+        let bearer = &paths.nodes[parent.start..parent.end];
         let offset = if parent.trunk {
             Vec3::ZERO
         } else {
-            let bearer = &paths.nodes[parent.start..parent.end];
-            relief(
+            let mut off = relief(
                 tree,
                 &paths.pinned,
                 bearer,
@@ -45,12 +46,45 @@ pub(super) fn sample_path(
                 params.fork_swell,
                 run.socket - parent.start,
             )
-            .0
+            .0;
+            if !tree.basal_reiters.is_empty() && paths.runs[parent.parent].trunk {
+                let grand = &paths.runs[parent.parent];
+                let trunk_nodes = &paths.nodes[grand.start..grand.end];
+                let b_att = bearer[0];
+                let b_first = bearer[1];
+                let b_away =
+                    (tree.nodes[b_first].position - tree.nodes[b_att].position).normalized();
+                let pw = stool::column_weight(
+                    tree,
+                    trunk_nodes,
+                    true,
+                    b_att,
+                    b_first,
+                    tree.nodes[b_att].position,
+                    b_away,
+                );
+                off = off * (1.0 - pw);
+                if pw > 0.0 {
+                    off += stool::bearer_shift_at(
+                        tree,
+                        height,
+                        params,
+                        bearer,
+                        trunk_nodes,
+                        &flare,
+                        pw,
+                        tree.nodes[path_nodes[0]].position.y,
+                    );
+                }
+            }
+            off
         };
-        branch_run(
+        let stool_w = branch_run(
             tree,
             params,
             path_nodes,
+            parent.trunk,
+            bearer,
             girths,
             distance,
             &flare,
@@ -58,6 +92,12 @@ pub(super) fn sample_path(
             offset,
             &paths.pinned,
         );
+        stool::smooth_thick_centerline(tree, path_nodes, false, &paths.pinned, samples);
+        if stool_w > 0.0 {
+            stool::ground_column(
+                tree, height, params, path_nodes, bearer, &flare, stool_w, samples,
+            );
+        }
     }
     if let Some(section) = super::section::of(tree, paths, run) {
         super::section::reshape(section, samples);
@@ -159,48 +199,85 @@ fn trunk_run(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn branch_run(
     tree: &Tree,
     params: &SurfaceParams,
     path_nodes: &[usize],
+    parent_trunk: bool,
+    parent_nodes: &[usize],
     girths: impl Iterator<Item = f64>,
     distance: &[f64],
     flare: &impl Fn(f64) -> f64,
     samples: &mut Vec<Sample>,
     offset: Vec3,
     pinned: &[bool],
-) {
+) -> f64 {
     let nodes = &tree.nodes;
     let depth = params.lobe_depth;
     let segments = params.radial_segments.max(params.lobes * 4) as usize;
     let swell = params.fork_swell;
     let attach = path_nodes[0];
     let first = path_nodes[1];
+    let is_basal_stem = tree.is_basal_reiter(first);
     let pr = nodes[attach].radius;
     let away = (nodes[first].position - nodes[attach].position).normalized();
     // Allow for the narrow side of a loaded parent at any inclination.
     let narrow = super::section::oval(pr, depth, 0.0, 1.0).0;
     let inscribed =
         pr * narrow * (1.0 - depth) * (std::f64::consts::PI / segments as f64).cos_fixed();
-    let sink = (params.fork_socket * pr).min(params.socket_containment * inscribed);
-    let contained = (inscribed * inscribed - sink * sink).max(0.0).sqrt() / (1.0 + depth);
+    let attach_pos = nodes[attach].position + offset;
+    let stem_swell = 1.0 + 1.8 * (swell - 1.0);
+    let stool_w = stool::column_weight(
+        tree,
+        parent_nodes,
+        parent_trunk,
+        attach,
+        first,
+        attach_pos,
+        away,
+    );
+    let (p0, r0) = if is_basal_stem {
+        let sink_down = (1.25 * pr).min(attach_pos.y.max(0.0));
+        let p_sink = Vec3::new(attach_pos.x, attach_pos.y - sink_down, attach_pos.z);
+        let contained = 0.94 * inscribed / (1.0 + depth);
+        let r_sink = (nodes[first].start_radius * stem_swell).min(contained) * flare(p_sink.y);
+        (p_sink, r_sink)
+    } else {
+        let sink = (params.fork_socket * pr).min(params.socket_containment * inscribed);
+        let contained = (inscribed * inscribed - sink * sink).max(0.0).sqrt() / (1.0 + depth);
+        let p_ord = attach_pos + away * (-sink);
+        let r_ord =
+            (nodes[first].start_radius * swell).min(contained) * flare(nodes[attach].position.y);
+        (p_ord, r_ord)
+    };
     samples.push(Sample {
-        p: nodes[attach].position + offset + away * (-sink),
-        r: (nodes[first].start_radius * swell).min(contained) * flare(nodes[attach].position.y),
+        p: p0,
+        r: r0,
         d: distance[attach],
         sky_vis: tree.node_sky_visibility(attach) as f32,
     });
     for (k, (&i, girth)) in path_nodes.iter().zip(girths).enumerate().skip(1) {
         let swelling =
             1.0 + (swell - 1.0) * (-(distance[i] - distance[attach]) / pr.max(1e-9)).exp_fixed();
-        let (shift, extra) = relief(tree, pinned, path_nodes, distance, swell, k);
+        let (mut shift, mut extra) = relief(tree, pinned, path_nodes, distance, swell, k);
+        if stool_w > 0.0 {
+            let keep = 1.0 - stool_w;
+            shift = shift * keep;
+            extra *= keep;
+        }
+        let mut r_k = (girth * swelling + extra) * flare(nodes[i].position.y);
+        if is_basal_stem && stool_w == 0.0 && k == 1 && r_k > r0 {
+            r_k = r0;
+        }
         samples.push(Sample {
             p: nodes[i].position + shift,
-            r: (girth * swelling + extra) * flare(nodes[i].position.y),
+            r: r_k,
             d: distance[i],
             sky_vis: tree.node_sky_visibility(i) as f32,
         });
     }
+    stool_w
 }
 
 /// A bearer and every child socket read the same displacement at their
@@ -215,6 +292,11 @@ fn relief(
 ) -> (Vec3, f64) {
     let nodes = &tree.nodes;
     let (base, first, i) = (path[0], path[1], path[k]);
+    if tree.is_basal_reiter(first) {
+        // Basal clump stems stand in axial compression like `trunk_run`, without
+        // cantilevered lower-lip collars or lateral elbow warts.
+        return (Vec3::ZERO, 0.0);
+    }
     let r = nodes[i].radius;
     let strength = (swell - 1.0) / (swell - 1.0 + 0.48);
     let weight = strength * smoothstep(0.011, 0.024, r);

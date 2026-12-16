@@ -324,6 +324,7 @@ fn sag_into(
         let r_norm = r_m / 0.018;
         let greenness = 1.0 / (1.0 + r_norm * r_norm);
 
+        let reit = arena.seg_reiter(i);
         let mut d_rot = MAT3_ID;
         let mut has_rot = false;
         let mut target = [0.; 3];
@@ -353,16 +354,38 @@ fn sag_into(
             let axis = unit_or(cross(q_eff, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
             if annual.is_some() {
                 // Finite delayed compliance, including off-axis torsion (G ~ E/14).
-                let compliance = if s.order > 0 { 5.0 } else { 0.5 };
+                let compliance = if s.order > 0 {
+                    if reit > 0.0 {
+                        5.0 + reit * (0.5 - 5.0)
+                    } else {
+                        5.0
+                    }
+                } else {
+                    0.5
+                };
                 let bend = delta_el * (1.0 + compliance * greenness);
                 target = scale(axis, bend / (1.0 + bend / 0.30));
                 if s.order > 0 {
                     let tau = dot(cross(q_eff, [0.0, 0.0, -GRAVITY]), h_turned);
-                    let roll = (7.0 * tau * s.length / (e_pa * inertia)) * (1.0 + 6.0 * greenness);
+                    let roll_raw =
+                        (7.0 * tau * s.length / (e_pa * inertia)) * (1.0 + 6.0 * greenness);
+                    let roll = if reit > 0.0 {
+                        roll_raw * (1.0 - reit)
+                    } else {
+                        roll_raw
+                    };
                     target = add(target, scale(h_turned, roll / (1.0 + roll.abs() / 0.35)));
                 }
             } else if delta_el > 1e-12 {
-                let flex_mult = if s.order > 0 { 3.5 } else { 1.0 };
+                let flex_mult = if s.order > 0 {
+                    if reit > 0.0 {
+                        3.5 + reit * (1.0 - 3.5)
+                    } else {
+                        3.5
+                    }
+                } else {
+                    1.0
+                };
                 let raw = delta_el * (1.0 + flex_mult * greenness * leaf_load);
                 d_rot = rot_axis_angle_fast(axis, raw / (1.0 + raw / 0.30));
                 has_rot = true;
@@ -438,7 +461,13 @@ fn sag_into(
                 } else {
                     (0.0, 0.0)
                 };
-                let delta_open = (0.014 * shade * open_env - lift * l_here - recovery) * greenness;
+                let delta_open_raw =
+                    (0.014 * shade * open_env - lift * l_here - recovery) * greenness;
+                let delta_open = if reit > 0.0 {
+                    delta_open_raw * (1.0 - reit)
+                } else {
+                    delta_open_raw
+                };
                 if delta_open.abs() > 1e-12 {
                     let open_ax = unit_or(cross(h_turned, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
                     let open_rot = rot_axis_angle_fast(open_ax, delta_open);
@@ -448,6 +477,37 @@ fn sag_into(
                         open_rot
                     };
                     has_rot = true;
+                }
+                if reit > 0.0 {
+                    let h_xy = fast_hypot(h_turned[0], h_turned[1]);
+                    if h_xy > 1e-5 {
+                        let lean = h_xy.atan2_fixed(h_turned[2]);
+                        let response = 1.0
+                            - traits.branch_activity()
+                                * (1.0 - 0.55 * traits.whorl_strength)
+                                * (0.72 - 0.20 * f64::from(s.drive));
+                        let g_eff = greenness * (0.50 + 0.50 * greenness);
+                        let active = g_eff + (1.0 - g_eff) * (1.0 - traits.secondary_growth);
+                        // Gentle reaction-wood stabilization on reiterated basal stems,
+                        // faded smoothly near the collar so natural outward clump splay persists.
+                        let collar_fade = super::trait_curves::smoothstep(
+                            0.5 * traits.shoot_max_m,
+                            2.5 * traits.shoot_max_m,
+                            s.path_len,
+                        );
+                        let raw_up = lean * 0.12 * active * response * reit * collar_fade;
+                        let delta_up = raw_up / (1.0 + raw_up / 0.06);
+                        if delta_up > 1e-12 {
+                            let up_ax = unit_or(cross(h_turned, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);
+                            let up_rot = rot_axis_angle_fast(up_ax, delta_up);
+                            d_rot = if has_rot {
+                                mat_mul(&up_rot, &d_rot)
+                            } else {
+                                up_rot
+                            };
+                            has_rot = true;
+                        }
+                    }
                 }
             }
         }
@@ -468,7 +528,14 @@ fn sag_into(
         // Ground contact acts on the lower wood surface and the fine shoot
         // extending beyond the tip. A descending branch must level out over
         // that remaining reach rather than pile its centerline onto the plane.
-        let clearance = 0.25 + (s.section / std::f64::consts::PI).sqrt();
+        // Reiterated basal stems emerge from the root collar near ground level,
+        // so their clearance relaxes smoothly toward the ground plane (`0.0`) with `reit`.
+        let base_clearance = 0.25 + (s.section / std::f64::consts::PI).sqrt();
+        let clearance = if reit > 0.0 {
+            base_clearance * (1.0 - reit)
+        } else {
+            base_clearance
+        };
         if s.order > 0 && s.length > 1e-9 && tip_pos[2] < clearance + traits.fine_shoot_len_m {
             let cur_dir = unit_or(sub(tip_pos, base_pos), mat_vec(&r_here, h_v));
             let room = base_pos[2] - clearance;

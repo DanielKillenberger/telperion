@@ -366,10 +366,20 @@ fn build_with_reach_scale(
 ) -> Result<Vec<RootRun>> {
     let mut runs = Vec::new();
     let mut forks = Vec::new();
-    let zrt_scale = (2.5 * r0).max(1e-6);
+    let r_ref = if (r_wood - r0).abs() == 0.0 {
+        r0
+    } else {
+        r_wood
+    };
+    let zrt_scale = (2.5 * r_ref).max(1e-6);
     let ridge_scale = zrt_scale * (0.20 + 0.80 * roots.exposure);
     let d_collar = 0.90 * r0;
-    let d_in_default = lerp(d_collar - 1e-4, 0.14 * r0, anchor_scale).max(0.0);
+    let d_anchor = if (r_wood - r0).abs() == 0.0 {
+        0.14 * r0
+    } else {
+        (d_collar - 0.76 * r_wood).max(0.14 * r0)
+    };
+    let d_in_default = lerp(d_collar - 1e-4, d_anchor, anchor_scale).max(0.0);
     let q_collar = collar_elevation_ratio(roots);
     let alpha_collar = 1.0 + roots.buttress;
 
@@ -404,7 +414,7 @@ fn build_with_reach_scale(
         // Collect active space-locked fork sites along this primary root.
         // Minimum fork distance is a fixed spatial constant so established forks
         // never disappear as the trunk collar widens with age.
-        let fork_blend = (0.45 * r0).max(0.06);
+        let fork_blend = (0.45 * r_ref).max(0.06);
         let mut site_forks: Vec<(f64, u64, f64, f64)> = Vec::new(); // (d_f, j, p_f, rho_f)
         if roots.forking > 0.0 {
             let max_slots = ((d_end / FORK_SLOT_M).ceil() as u64).saturating_add(1);
@@ -802,7 +812,12 @@ pub(crate) fn layout_roots_on_ground(
         .map(|n| n.position.y - origin.y)
         .fold(0.0_f64, f64::max)
         .max(r0);
-    let sections = collar_sections(r0, roots, seed);
+    let r_section = if collar.wood_radius == 1.0 {
+        r0
+    } else {
+        r_wood
+    };
+    let sections = collar_sections(r_section, roots, seed);
     if sections.is_empty() {
         return Ok(Vec::new());
     }

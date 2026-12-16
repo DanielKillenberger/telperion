@@ -5,7 +5,7 @@ use super::arena::{merge_year_cohort, Arena, Cohort, FlatCohorts, Segment, FLAG_
 use super::mechanics::{
     solve_sections_into_scratch, AnnualSnapshot, SectionScratch, SectionSolve, SectionSummary,
 };
-use super::propose::{build_proposal, plan_proposals, CandPlan, Proposal};
+use super::propose::{build_proposal_with_reiter, plan_proposals_with_reiter, CandPlan, Proposal};
 use super::rng::to_f32;
 use super::sinks::SinkCandidate;
 use super::traits::{ModelConstants, Traits};
@@ -36,6 +36,7 @@ pub struct SolverScratch {
 pub fn solve_and_select_proposal(
     snapshot: &AnnualSnapshot,
     segs: &[Segment],
+    reiter: &[f64],
     base_leaf: &[f64],
     base_fvol: &[f64],
     mut base_sections: SectionSolve,
@@ -59,7 +60,7 @@ pub fn solve_and_select_proposal(
         leaf: leaf_buf,
         fvol: fvol_buf,
     } = scratch;
-    plan_proposals(plan, segs, cands, year, traits, mc);
+    plan_proposals_with_reiter(plan, segs, reiter, cands, year, traits, mc);
     let plan: &[CandPlan] = plan;
 
     let mut best_s = 0.0f64;
@@ -73,8 +74,8 @@ pub fn solve_and_select_proposal(
     let mut best_cost = 0.0f64;
 
     let mut eval_and_consider = |s_val: f64, probes_ref: &mut usize| -> (f64, Option<f64>) {
-        build_proposal(
-            trial, plan, s_val, segs, cands, r_ls, year, traits, mc, false,
+        build_proposal_with_reiter(
+            trial, plan, s_val, segs, reiter, cands, r_ls, year, traits, mc, false,
         );
         leaf_buf.clear();
         leaf_buf.extend_from_slice(base_leaf);
@@ -237,11 +238,12 @@ pub fn solve_and_select_proposal(
     }
 
     let mut proposal = Proposal::default();
-    build_proposal(
+    build_proposal_with_reiter(
         &mut proposal,
         plan,
         best_s,
         segs,
+        reiter,
         cands,
         r_ls,
         year,
@@ -306,11 +308,19 @@ pub fn apply_commit(
     };
     let mut moved_parent = vec![false; if has_rosette { n_base } else { 0 }];
     let new_count = outcome.proposal.meta_segs.len();
+    let meta_reiter = outcome.proposal.meta_reiter;
+    let track_reiter = !arena.reiter.is_empty()
+        || (!meta_reiter.is_empty() && meta_reiter.iter().any(|&r| r > 0.0));
+    if track_reiter {
+        arena.reiter.resize(n_base, 0.0);
+        arena.reiter.reserve(new_count);
+    }
     cohorts.ranges.reserve(new_count);
     add_shoots.reserve(new_count);
     arena.segs.reserve(new_count);
     for (k, m) in outcome.proposal.meta_segs.into_iter().enumerate() {
         let g_idx = n_base + k;
+        let m_reiter = meta_reiter.get(k).copied().unwrap_or(0.0);
         let range = if has_rosette
             && !m.is_epicormic
             && m.parent < n_base
@@ -386,6 +396,9 @@ pub fn apply_commit(
             flags: m.flags,
             wound: 0,
         });
+        if track_reiter {
+            arena.reiter.push(m_reiter);
+        }
     }
 
     arena.commit_flat_cohorts(&cohorts, &add_shoots, year, a_f, v_f);

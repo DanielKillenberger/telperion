@@ -1,7 +1,7 @@
 //! Pass 3 non-compounding sink weights, exact `c_est`, and pre-drawn keyed uniforms
 //! (`BENCH-V2-DESIGN.md` §5.2 plus `BENCH-V2-RESULTS.md` §2 epicormic delta).
 
-use super::arena::Arena;
+use super::arena::{Arena, Segment, FLAG_SEVERED};
 use super::light::{LightField, CELL};
 use super::rng::{key_mix, unit_f64, V3};
 use super::traits::{ModelConstants, Traits};
@@ -37,6 +37,36 @@ pub struct SinkCandidate {
     pub share: f64,
     /// Smooth terminal bud hesitation factor in `(0, 1]` (1.0 on ~95% of flushes).
     pub term_check: f64,
+}
+
+/// Basal trunk reiteration identity in `[0, 1]` for a sink candidate, derived
+/// on demand from `arena.reiter` and `traits.basitony` so `SinkCandidate` adds
+/// zero bytes on the dormant path.
+#[inline]
+pub(crate) fn candidate_reiteration(
+    cand: &SinkCandidate,
+    segs: &[Segment],
+    reiter: &[f64],
+    traits: &Traits,
+) -> f64 {
+    if traits.basitony <= 0.0 && reiter.is_empty() {
+        return 0.0;
+    }
+    match cand.kind {
+        SinkKind::Bearer => 0.0,
+        SinkKind::Apex => reiter.get(cand.seg_idx).copied().unwrap_or(0.0),
+        SinkKind::Epicormic => {
+            let s = &segs[cand.seg_idx];
+            if traits.basitony > 0.0 && s.order == 0 {
+                let base_path = (s.path_len - s.length).max(0.0);
+                traits.basitony * (-base_path / (2.0 * traits.shoot_max_m)).exp_fixed()
+            } else if s.flags & FLAG_SEVERED != 0 {
+                reiter.get(cand.seg_idx).copied().unwrap_or(0.0)
+            } else {
+                0.0
+            }
+        }
+    }
 }
 
 /// What an apex of this order turns to at `tip`: the light gradient, the
@@ -82,12 +112,23 @@ pub fn build_sink_candidates(
     let inv_pipe = 1.0 / (r_ls * 1e4);
     let pa_step_eff = traits.pa_step_eff(mc);
     let root_key = segs[0].key;
-    // Continuous low-bole sympodial onset modulated by clear-bole fraction and seed propensity,
-    // spanning low open-grown forks (~1.0-2.0 m) to tall woodland boles (~4.5-5.5 m).
+    // Continuous low-bole sympodial onset modulated by clear-bole fraction, seed propensity,
+    // and continuous relaxation by `(1 - basitony)` so low-forking crowns are never blocked by
+    // a hardcoded metre floor (bit-identical when `basitony == 0.0`).
     let fork_prop = unit_f64(key_mix(root_key, 0, TAG_ABORT_DRAW, 1));
     let clear_lift = (2.0 + 0.15 * traits.crown_clear_strength) * traits.crown_clear_frac;
-    let z_fork_lo = 0.70 + clear_lift * (0.20 + 0.80 * fork_prop);
-    let z_fork_hi = mc.abort_min_h + clear_lift * (0.35 + 0.65 * fork_prop);
+    let (z_fork_lo, z_fork_hi) = if traits.basitony > 0.0 {
+        let bas_relax = 1.0 - traits.basitony;
+        (
+            (0.70 + clear_lift * (0.20 + 0.80 * fork_prop)) * bas_relax,
+            (mc.abort_min_h + clear_lift * (0.35 + 0.65 * fork_prop)) * bas_relax,
+        )
+    } else {
+        (
+            0.70 + clear_lift * (0.20 + 0.80 * fork_prop),
+            mc.abort_min_h + clear_lift * (0.35 + 0.65 * fork_prop),
+        )
+    };
     let mut cands = Vec::new();
 
     for (i, s) in segs.iter().enumerate() {
@@ -103,15 +144,23 @@ pub fn build_sink_candidates(
 
         // 1. Living terminal apex sink.
         if s.terminal_alive() {
+            let reit = arena.seg_reiter(i);
             let tip = s.tip_v3();
             let l_tip = light.sample(tip);
             let g_tip = summer.tip_g(i, arena, traits, mc);
             let g_lateral = g_tip * f64::from(s.recruitment);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
             let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
-                * summer.clear_mult(tip[2], h_tree, summer.is_main[i], s.drive, traits)
+                * summer.clear_mult_reiter(
+                    tip[2],
+                    h_tree,
+                    summer.is_main[i],
+                    arena.stem_reiter(i),
+                    s.drive,
+                    traits,
+                )
                 - summer.shared_renewal[i];
-            let v_self = s.extension(traits, mc);
+            let v_self = s.extension_with_reiter(reit, traits, mc);
             // Lever 2a directional PAR growth response on lateral shoots facing the
             // brighter microsite sky hemisphere: softly normalized horizontal projection
             // `(h_xy . bias) / (|h_xy| + 0.15)` fades smoothly to 0 at vertical with
@@ -121,7 +170,12 @@ pub fn build_sink_candidates(
                 let hxy = h[0].hypot_fixed(h[1]);
                 let align = (h[0] * site_bias[0] + h[1] * site_bias[1]) / (hxy + 0.15);
                 let excurrent = super::trait_curves::smoothstep(0.51, 0.71, traits.apical_control);
-                let gain = 0.34 + 1.25 * excurrent + 0.35 * traits.whorl_strength;
+                let gain_base = 0.34 + 1.25 * excurrent + 0.35 * traits.whorl_strength;
+                let gain = if reit > 0.0 {
+                    gain_base * (1.0 - reit)
+                } else {
+                    gain_base
+                };
                 (gain * align).exp_fixed()
             } else {
                 1.0
@@ -145,7 +199,11 @@ pub fn build_sink_candidates(
                 let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
                 let u_abort = unit_f64(key_mix(s.key, u64::from(year), TAG_ABORT_DRAW, 0));
                 let h_ramp = super::trait_curves::smoothstep(z_fork_lo, z_fork_hi, tip[2]);
-                let p_relay = traits.relay_prob(h_ramp, s.pa, s.order, mc);
+                let p_relay = if reit > 0.0 {
+                    traits.relay_prob_eff(h_ramp, s.pa, s.order, reit, mc)
+                } else {
+                    traits.relay_prob(h_ramp, s.pa, s.order, mc)
+                };
                 // A more dominant axis yields less to its competitor. Spread
                 // each keyed bud's recruitment over a band of abortion rates.
                 let base_pressure = p_relay * (1.0 - 0.65 * (1.0 - p_relay) * f64::from(s.drive));
@@ -169,7 +227,7 @@ pub fn build_sink_candidates(
                 let pa_lat = s.pa + pa_step_eff;
                 let (m_lat_cap, l_lat_full, _) = traits.lateral_burst(
                     s.pa,
-                    traits.differentiation(s.order, mc),
+                    traits.differentiation_eff(s.order, reit, mc),
                     l_cap,
                     l_cap,
                     g_lateral,
@@ -260,31 +318,81 @@ pub fn build_sink_candidates(
             }
         }
 
-        // 3. Epicormic wake candidate (per-metre subdivision-invariant rate + Barthélémy & Caraglio 2007
-        // peripheral pauperization: pa_epi never rejuvenates below host s.pa).
+        // 3. Epicormic & basitonic proximal collar wake candidate (per-metre
+        // subdivision-invariant rate + Barthélémy & Caraglio 2007 peripheral
+        // pauperization; basitony wakes juvenile proximal collar buds without
+        // wounding and reiterates trunk identity smoothly by degree).
         if s.dormant_buds >= 1.0 && p_mid > c_be_mid && s.peak_distal_leaf > 0.0 {
             let delta_loss =
                 (1.0 - summer.a_above_summer[i] / s.peak_distal_leaf.max(1e-3)).clamp(0.0, 1.0);
+            let light_gate = l_mid / (l_mid + traits.light_half);
             // A wound releases the buds beside it whatever leaf the wood
             // has lost; the term is exactly zero where there is no wound.
-            let p_wake = traits.branch_activity()
+            let p_epi = traits.branch_activity()
                 * mc.r_wake
                 * s.length
                 * (delta_loss * delta_loss)
-                * (l_mid / (l_mid + traits.light_half))
+                * light_gate
                 * g_mid
                 + traits.branch_activity()
                     * mc.r_release
                     * (f64::from(s.wound) / 255.0)
                     * s.length
-                    * (l_mid / (l_mid + traits.light_half))
+                    * light_gate
                     * g_mid;
+            let (p_basal, reit) = if traits.basitony > 0.0 && s.order == 0 {
+                let base_path = (s.path_len - s.length).max(0.0);
+                // Higher basitony concentrates basal release continuously closer to the
+                // root collar (relative to the species' own shoot scale) while keeping
+                // low-basitony multi-stem crowns organically distributed near the base.
+                let prox_scale = (1.25 - 0.55 * traits.basitony) * traits.shoot_max_m;
+                let prox = (-base_path / prox_scale).exp_fixed();
+                let wood_sec = (s.section - arena.seg_storage(i)).max(0.0);
+                let diam_wood = 2.0 * (wood_sec / std::f64::consts::PI).sqrt();
+                let bark_gate = (-diam_wood / (1.5 * mc.d_bark_m)).exp_fixed();
+                let flush_units = s.length / traits.shoot_max_m;
+                let p_b = traits.branch_activity()
+                    * traits.basitony
+                    * flush_units
+                    * prox
+                    * bark_gate
+                    * light_gate
+                    * g_mid;
+                let prox_r = (-base_path / (2.0 * traits.shoot_max_m)).exp_fixed();
+                (p_b, traits.basitony * prox_r)
+            } else if s.flags & FLAG_SEVERED != 0 {
+                (0.0, arena.seg_reiter(i))
+            } else {
+                (0.0, 0.0)
+            };
+            let p_wake = if p_basal > 0.0 {
+                p_epi + p_basal
+            } else {
+                p_epi
+            };
             let u_wake = unit_f64(key_mix(s.key, u64::from(year), TAG_WAKE_DRAW, 0));
             if u_wake < p_wake {
-                let pa_epi =
+                let pa_epi_std =
                     s.pa.max(pa_step_eff.max(mc.epi_pa_floor).min(mc.epi_pa_cap))
                         .min(1.0);
-                let share = super::trait_curves::smoothstep(0.0, mc.r_wake, p_wake - u_wake);
+                let pa_epi = if reit > 0.0 {
+                    let pa_basal = (s.pa + pa_step_eff * (1.0 - reit)).min(1.0);
+                    let basal_share = if p_basal > 0.0 {
+                        p_basal / p_wake.max(mc.eps_div)
+                    } else {
+                        0.0
+                    };
+                    let blend = basal_share.max(reit);
+                    pa_epi_std + blend * (pa_basal - pa_epi_std)
+                } else {
+                    pa_epi_std
+                };
+                let wake_ramp = if reit > 0.0 {
+                    mc.r_wake + reit * (0.20 - mc.r_wake)
+                } else {
+                    mc.r_wake
+                };
+                let share = super::trait_curves::smoothstep(0.0, wake_ramp, p_wake - u_wake);
                 let v_epi = traits.vigor(pa_epi, mc) * share * f64::from(s.recruitment);
                 let l_cap_epi = traits.shoot_max_m
                     * v_epi

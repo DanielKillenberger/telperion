@@ -8,7 +8,7 @@ use super::rng::{
     add, any_perp, cross, dot, key_mix, norm, parallel_transport, rodrigues, scale, sub, unit_f64,
     unit_or, wander_perp, V3,
 };
-use super::sinks::{SinkCandidate, SinkKind};
+use super::sinks::{candidate_reiteration, SinkCandidate, SinkKind};
 use super::traits::{ModelConstants, Traits};
 use crate::math::Transcendental;
 
@@ -42,6 +42,9 @@ pub struct CommittedNewSeg {
 pub struct Proposal {
     pub extras: Vec<TrialSeg>,
     pub meta_segs: Vec<CommittedNewSeg>,
+    /// Optional per-`meta_segs` basal trunk reiteration identity in `[0, 1]`,
+    /// left completely empty when `basitony == 0.0` and `arena.reiter` is empty.
+    pub meta_reiter: Vec<f64>,
     pub bearer_add: Vec<(usize, u32)>,
     pub c_fol_fine_new: f64,
     pub d_b_fol_fine_new: f64,
@@ -53,6 +56,7 @@ impl Proposal {
     fn clear(&mut self) {
         self.extras.clear();
         self.meta_segs.clear();
+        self.meta_reiter.clear();
         self.bearer_add.clear();
         self.cont_parents.clear();
         self.epi_parents.clear();
@@ -66,9 +70,10 @@ impl Proposal {
 #[derive(Debug, Clone, Copy)]
 pub enum CandPlan {
     Bearer,
-    /// The epicormic shoot's seat, frame and key.
+    /// The epicormic or basal-collar shoot's seat, frame and key.
     Epicormic {
         mid: V3,
+        path_back: f64,
         heading: V3,
         side: V3,
         key: u64,
@@ -90,27 +95,85 @@ pub fn plan_proposals(
     traits: &Traits,
     mc: &ModelConstants,
 ) {
+    plan_proposals_with_reiter(plan, segs, &[], cands, year, traits, mc);
+}
+
+/// Fills `plan` with one entry per candidate, reading optional basal
+/// reiteration state from `reiter` (empty when dormant).
+pub fn plan_proposals_with_reiter(
+    plan: &mut Vec<CandPlan>,
+    segs: &[Segment],
+    reiter: &[f64],
+    cands: &[SinkCandidate],
+    year: u32,
+    traits: &Traits,
+    mc: &ModelConstants,
+) {
     plan.clear();
     plan.extend(cands.iter().map(|cand| {
         let s = &segs[cand.seg_idx];
+        let cand_reit = candidate_reiteration(cand, segs, reiter, traits);
         match cand.kind {
             SinkKind::Bearer => CandPlan::Bearer,
             SinkKind::Epicormic => {
                 let h_par = s.heading_v3();
                 let sd_par = s.side_v3();
-                let phi_epi = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 1))
+                let phi_raw = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 1))
                     * 2.0
                     * std::f64::consts::PI;
-                let (h_out, _) = tilt_from_frame(h_par, sd_par, phi_epi, traits.insertion_at(s.pa));
+                let (mid, path_back, phi_epi, up_blend, ins_angle) = if cand_reit > 0.0 {
+                    let r = cand_reit;
+                    let u_t = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 2));
+                    let t_lo = 0.04;
+                    let t_hi = 0.50 - 0.14 * traits.basitony;
+                    let t_att = 0.5 + r * ((t_lo + (t_hi - t_lo) * u_t) - 0.5);
+                    let b = s.base_v3();
+                    let t = s.tip_v3();
+                    let pos = [
+                        b[0] + t_att * (t[0] - b[0]),
+                        b[1] + t_att * (t[1] - b[1]),
+                        b[2] + t_att * (t[2] - b[2]),
+                    ];
+                    let phi0 = unit_f64(key_mix(s.key, 0, TAG_EPI_KEY, 3)) * std::f64::consts::TAU;
+                    let jitter =
+                        (unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 4)) - 0.5) * 0.90;
+                    let phi_spiral = phi0 + f64::from(year) * traits.phyllotaxis_rad + jitter;
+                    let mut d = (phi_spiral - phi_raw).rem_euclid(std::f64::consts::TAU);
+                    if d > std::f64::consts::PI {
+                        d -= std::f64::consts::TAU;
+                    }
+                    // Depart cleanly outward from the root collar before orthotropic steering
+                    // curves the reiterated stem gracefully upright, preventing parallel
+                    // grazing against the parent trunk wall without flattening low shrubs.
+                    let base_ins = traits.insertion_at(s.pa);
+                    let ins = base_ins + r * (base_ins.max(0.68) - base_ins);
+                    (
+                        pos,
+                        (1.0 - t_att) * s.length,
+                        phi_raw + r * d,
+                        mc.epicormic_up_blend * (1.0 - 0.80 * r),
+                        ins,
+                    )
+                } else {
+                    (
+                        s.midpoint_v3(),
+                        0.5 * s.length,
+                        phi_raw,
+                        mc.epicormic_up_blend,
+                        traits.insertion_at(s.pa),
+                    )
+                };
+                let (h_out, _) = tilt_from_frame(h_par, sd_par, phi_epi, ins_angle);
                 let h_epi = unit_or(
                     add(
-                        scale(h_out, 1.0 - mc.epicormic_up_blend),
-                        scale([0.0, 0.0, 1.0], mc.epicormic_up_blend),
+                        scale(h_out, 1.0 - up_blend),
+                        scale([0.0, 0.0, 1.0], up_blend),
                     ),
                     [0.0, 0.0, 1.0],
                 );
                 CandPlan::Epicormic {
-                    mid: s.midpoint_v3(),
+                    mid,
+                    path_back,
                     heading: h_epi,
                     side: parallel_transport(sd_par, h_par, h_epi),
                     key: key_mix(s.key, u64::from(year), TAG_EPI_KEY, 0),
@@ -119,7 +182,7 @@ pub fn plan_proposals(
             SinkKind::Apex => CandPlan::Apex {
                 heading: s.heading_v3(),
                 side: s.side_v3(),
-                steer: steer_dir(s, segs[0].key, cand.grad_light, year, traits, mc),
+                steer: steer_dir(s, segs[0].key, cand.grad_light, cand_reit, year, traits, mc),
             },
         }
     }));
@@ -138,6 +201,7 @@ fn steer_dir(
     s: &Segment,
     root: u64,
     grad_light: V3,
+    reit: f64,
     year: u32,
     traits: &Traits,
     mc: &ModelConstants,
@@ -189,13 +253,21 @@ fn steer_dir(
         } else {
             0.0
         };
-        if ortho_w > 0.0 {
+        let ortho_eff = if reit > 0.0 {
+            1.0 - (1.0 - ortho_w) * (1.0 - reit)
+        } else {
+            ortho_w
+        };
+        if ortho_eff > 0.0 {
             let tau_up = traits.tropism_at(s.pa) * (1.0 - (1.0 - lam_c) * s.pa).max(0.15);
             let u_mix = unit_or(
-                add(scale(u_lat, 1.0 - ortho_w), scale([0.0, 0.0, 1.0], ortho_w)),
+                add(
+                    scale(u_lat, 1.0 - ortho_eff),
+                    scale([0.0, 0.0, 1.0], ortho_eff),
+                ),
                 [0.0, 0.0, 1.0],
             );
-            (u_mix, tau_lat + ortho_w * (tau_up - tau_lat))
+            (u_mix, tau_lat + ortho_eff * (tau_up - tau_lat))
         } else {
             (u_lat, tau_lat)
         }
@@ -265,13 +337,46 @@ pub fn build_proposal(
     mc: &ModelConstants,
     record: bool,
 ) {
+    build_proposal_with_reiter(
+        prop,
+        plan,
+        s_scale,
+        segs,
+        &[],
+        cands,
+        r_ls,
+        year,
+        traits,
+        mc,
+        record,
+    );
+}
+
+/// Proposal builder reading optional basal reiteration state from `reiter`
+/// (empty when dormant; `prop.meta_reiter` stays empty on the dormant path).
+#[allow(clippy::too_many_arguments)]
+pub fn build_proposal_with_reiter(
+    prop: &mut Proposal,
+    plan: &[CandPlan],
+    s_scale: f64,
+    segs: &[Segment],
+    reiter: &[f64],
+    cands: &[SinkCandidate],
+    r_ls: f64,
+    year: u32,
+    traits: &Traits,
+    mc: &ModelConstants,
+    record: bool,
+) {
     prop.clear();
     if s_scale <= 0.0 {
         return;
     }
+    let track_reiter = record && (traits.basitony > 0.0 || !reiter.is_empty());
     let Proposal {
         extras,
         meta_segs,
+        meta_reiter,
         bearer_add,
         cont_parents,
         epi_parents,
@@ -286,6 +391,7 @@ pub fn build_proposal(
 
     for (cand, step) in cands.iter().zip(plan) {
         let s = &segs[cand.seg_idx];
+        let cand_reit = candidate_reiteration(cand, segs, reiter, traits);
         match *step {
             CandPlan::Bearer => {
                 let x = (s_scale * cand.ref_share * f64::from(cand.room))
@@ -300,6 +406,7 @@ pub fn build_proposal(
             }
             CandPlan::Epicormic {
                 mid,
+                path_back,
                 heading: h_epi,
                 side: s_epi,
                 key,
@@ -310,7 +417,7 @@ pub fn build_proposal(
                 }
                 let tip = add(mid, scale(h_epi, l_epi));
                 let init_shoots = traits.birth_n_init(key, l_epi, mc);
-                let path_len = (s.path_len - 0.5 * s.length).max(0.0) + l_epi;
+                let path_len = (s.path_len - path_back).max(0.0) + l_epi;
                 // A sprout on wood a cut ended repeats the axis it lost.
                 let order = if s.flags & FLAG_SEVERED != 0 {
                     s.order
@@ -349,6 +456,9 @@ pub fn build_proposal(
                         init_shoots,
                         is_epicormic: true,
                     });
+                    if track_reiter {
+                        meta_reiter.push(cand_reit);
+                    }
                     epi_parents.push(cand.seg_idx);
                 }
                 total_new_shoots += u64::from(init_shoots);
@@ -440,6 +550,9 @@ pub fn build_proposal(
                         init_shoots: cont_shoots,
                         is_epicormic: false,
                     });
+                    if track_reiter {
+                        meta_reiter.push(cand_reit);
+                    }
                 }
                 total_new_shoots += u64::from(cont_shoots);
 
@@ -482,12 +595,15 @@ pub fn build_proposal(
                             init_shoots,
                             is_epicormic: false,
                         });
+                        if track_reiter {
+                            meta_reiter.push(0.0);
+                        }
                     }
                     total_new_shoots += u64::from(init_shoots);
                 }
 
                 let pa_lat = s.pa + pa_step_eff;
-                let axis = traits.differentiation(s.order, mc);
+                let axis = traits.differentiation_eff(s.order, cand_reit, mc);
                 let (m_exp, l_lat, t_start) =
                     traits.lateral_burst(s.pa, axis, l_new, cand.l_cap, cand.g_val, mc);
                 if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
@@ -644,6 +760,12 @@ pub fn build_proposal(
                             let v_alpha = 0.46 + 1.24 * strength * strength;
                             let v_base = 0.62 + 0.76 * strength;
                             v_base + (1.0 - 0.60 * whorl) * (v_alpha - v_base)
+                        } else if cand_reit > 0.0 && year >= 4 {
+                            let v_std = 0.60 + 0.80 * strength;
+                            let v_alpha = 0.46 + 1.24 * strength * strength;
+                            let v_base = 0.62 + 0.76 * strength;
+                            let v_stem = v_base + (1.0 - 0.60 * whorl) * (v_alpha - v_base);
+                            v_std + cand_reit * (v_stem - v_std)
                         } else {
                             0.60 + 0.80 * strength
                         };
@@ -678,6 +800,9 @@ pub fn build_proposal(
                                 init_shoots: lat_shoots,
                                 is_epicormic: false,
                             });
+                            if track_reiter {
+                                meta_reiter.push(0.0);
+                            }
                         }
                         total_new_shoots += u64::from(lat_shoots);
 
@@ -732,6 +857,9 @@ pub fn build_proposal(
                                         init_shoots: twin_shoots,
                                         is_epicormic: false,
                                     });
+                                    if track_reiter {
+                                        meta_reiter.push(0.0);
+                                    }
                                 }
                                 total_new_shoots += u64::from(twin_shoots);
                             }

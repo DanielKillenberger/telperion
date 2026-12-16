@@ -27,8 +27,9 @@ pub struct Capability {
 /// pinnate grouping and the frond crown fn-109 gave the canopy, the fan
 /// palmate-compound-and-fan-fronds gathers that grouping into, the two
 /// trunk organs fn-110 gave it, the dead fronds fn-120 hangs below it, the
-/// lattice fn-144 packs the retained bases into, and the storage parenchyma
-/// cambial-storage-parenchyma has the cambium deposit.
+/// lattice fn-144 packs the retained bases into, the storage parenchyma
+/// cambial-storage-parenchyma has the cambium deposit, and the basal trunk
+/// reiteration basitony-multistem releases at the collar.
 pub const EXPRESSED: &[Capability] = &[
     Capability {
         name: "woody-axes",
@@ -105,6 +106,10 @@ pub const EXPRESSED: &[Capability] = &[
     Capability {
         name: "cambial-parenchyma",
         meaning: "water-storing parenchyma deposited yearly by the cambium, the swollen stem of a pachycaul",
+    },
+    Capability {
+        name: "basal-reiteration",
+        meaning: "proximal collar buds released by basitony that reiterate trunk identity into multi-stem clumps",
     },
 ];
 
