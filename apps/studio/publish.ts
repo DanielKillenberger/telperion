@@ -2,6 +2,7 @@ import { CORE_VERSION, PARAMETERS_REVISION } from "telperion/internal/parameters
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import { submission } from "../../library/schema";
+import { announce } from "./library-live";
 import { libraryJob } from "./trees";
 
 /** What a publication says about its tree besides the tree itself. */
@@ -50,5 +51,6 @@ async function post(params: GrowerParams, fields: Fields, token: string, signal:
   if (!response.headers.get("content-type")?.includes("application/json")) throw Error("Publishing is offline.");
   const result = await response.json();
   if (!response.ok) throw Error(result.error);
+  announce();
   return { id: String(result.id ?? ""), url: new URL(result.url, location.origin).href };
 }

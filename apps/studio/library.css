@@ -24,3 +24,18 @@
 .gd .source { margin-bottom:14px;padding:10px 12px;border-radius:12px;border:1px solid #c2ee9744;background:#bcf08812;overflow-wrap:anywhere;color:var(--accent) }
 .gd .source p { margin:8px 0 0;font-size:13px }
 .gd .source a { text-decoration:underline }
+.library .find { flex-wrap:nowrap;align-items:center;gap:10px;margin-bottom:14px }
+.library .find input { margin:0;min-width:0;flex:1 }
+.library .count {
+  flex:none;padding:6px 13px;border-radius:999px;border:1px solid #c2ee9744;background:#bcf08812;
+  color:var(--muted);font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.library .count b { color:var(--accent);font-weight:700 }
+.library .empty {
+  display:grid;gap:6px;justify-items:center;text-align:center;
+  padding:clamp(28px,8vh,64px) 16px;border:1px dashed #c2ee9744;border-radius:16px;color:var(--muted);
+}
+.library .empty strong { color:#edf6ed;font-size:18px }
+.shelf button { animation:arrive .18s ease-out both }
+@keyframes arrive { from { opacity:.88;transform:translateY(-4px);border-color:#c2ee97aa;background:#bcf0881f } }
+@media (prefers-reduced-motion:reduce) { .shelf button { animation:none } }

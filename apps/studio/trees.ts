@@ -18,8 +18,9 @@ export function resetTree(params: GrowerParams): GrowerParams {
 // A saved tree and a link carry the same recipe. Keep paths, not catalogue
 // indices, so changing the order of controls cannot change an existing look.
 export function recipe(params: GrowerParams, fallback?: string): string {
-  const species = sourceTree(params)?.id ?? (params.library ? "ordinary" : fallback);
-  if (!species) throw Error("No matching preset for this tree");
+  // A tree whose baseline is no built-in, a Library tree or a blend that
+  // starts from one, is written against Ordinary: every differing row is in the recipe.
+  const species = sourceTree(params)?.id ?? (!params.library && fallback || "ordinary");
   const { family } = presetToParams(presetById(species));
   const query = new URLSearchParams({ species, seed: String(params.seed), age: String(params.family.age) });
   for (const p of PARAMETERS) {
@@ -84,6 +85,31 @@ export function libraryJob(family: GrowerParams["family"], capture: boolean, sig
   });
 }
 
+/** Frozen library entries can predate these rows. Match the Rust wire
+    defaults before validation and editing. Explicit invalid values still fail. */
+export function hydrate<T extends GrowerParams["family"]>(family: T): T {
+  const { form, wood } = family.traits;
+  const { light } = family.supernatural;
+  const { element, canopy } = family;
+  if (form.limbLift === undefined) form.limbLift = 0;
+  if (form.apicalRelax === undefined) form.apicalRelax = 0;
+  if (form.apicalRelaxHeightM === undefined) form.apicalRelaxHeightM = 0;
+  if (form.sympodialOrderDecay === undefined) form.sympodialOrderDecay = 0;
+  if (form.crownClearStrength === undefined) form.crownClearStrength = 0;
+  if (form.oppositeBranching === undefined) form.oppositeBranching = 0;
+  if (wood.storageParenchyma === undefined) wood.storageParenchyma = 0;
+  if (wood.storageFocus === undefined) wood.storageFocus = 0.5;
+  if (canopy.oppositeLeaves === undefined) canopy.oppositeLeaves = 0;
+  if (canopy.leafletFanSpread === undefined) canopy.leafletFanSpread = 0;
+  if (canopy.leafletFanArc === undefined) canopy.leafletFanArc = 180;
+  if (canopy.leafletTaper === undefined) canopy.leafletTaper = 0;
+  if (light.lustre === undefined) light.lustre = 0;
+  if (light.throat === undefined) light.throat = 0;
+  if (element.scaleAppress === undefined) element.scaleAppress = 0;
+  if (canopy.sprayFlatten === undefined) canopy.sprayFlatten = 0;
+  return family;
+}
+
 export async function libraryTree(search: string, signal: AbortSignal, check = libraryJob) {
   const id = new URLSearchParams(search).get("tree");
   if (!id || !/^[\w-]+$/.test(id)) throw Error("Invalid tree link");
@@ -99,27 +125,7 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
   }
   const { family_json: family, seed, age } = entry;
   try {
-    // Frozen library entries can predate these rows. Match the Rust wire
-    // defaults before validation and editing. Explicit invalid values still fail.
-    const { form, wood } = family.traits;
-    const { light } = family.supernatural;
-    const { element, canopy } = family;
-    if (form.limbLift === undefined) form.limbLift = 0;
-    if (form.apicalRelax === undefined) form.apicalRelax = 0;
-    if (form.apicalRelaxHeightM === undefined) form.apicalRelaxHeightM = 0;
-    if (form.sympodialOrderDecay === undefined) form.sympodialOrderDecay = 0;
-    if (form.crownClearStrength === undefined) form.crownClearStrength = 0;
-    if (form.oppositeBranching === undefined) form.oppositeBranching = 0;
-    if (wood.storageParenchyma === undefined) wood.storageParenchyma = 0;
-    if (wood.storageFocus === undefined) wood.storageFocus = 0.5;
-    if (canopy.oppositeLeaves === undefined) canopy.oppositeLeaves = 0;
-    if (canopy.leafletFanSpread === undefined) canopy.leafletFanSpread = 0;
-    if (canopy.leafletFanArc === undefined) canopy.leafletFanArc = 180;
-    if (canopy.leafletTaper === undefined) canopy.leafletTaper = 0;
-    if (light.lustre === undefined) light.lustre = 0;
-    if (light.throat === undefined) light.throat = 0;
-    if (element.scaleAppress === undefined) element.scaleAppress = 0;
-    if (canopy.sprayFlatten === undefined) canopy.sprayFlatten = 0;
+    hydrate(family);
     await check(family, false, signal);
     if (seed !== family.skeleton.seed || age !== family.age) throw Error("Mismatched seed or age");
     if (entry.status === "stale") throw Error(entry.refusal || "This entry was marked stale.");

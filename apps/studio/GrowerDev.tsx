@@ -278,7 +278,8 @@ export function GrowerDev() {
     markNav,
   );
   const exploring = tab === "Blend";
-  const params = exploring ? explorer.params : edited;
+  // A blend with an unresolved corner is no tree: the one last open stays on stage.
+  const params = exploring && explorer.params || edited;
   /* A look's tree onto the dials, its seed into the seed box. */
   const applyLook = useCallback((next: GrowerParams) => {
     const taken = setParams(next);
@@ -751,7 +752,8 @@ export function GrowerDev() {
   const displayTreeName = draftName
     ? (draftName === tree ? draftName : `${draftName} · from ${tree}`)
     : `${count ? "Custom · " : ""}${tree}`;
-  const breadcrumbs = useMemo(() => buildBreadcrumbs({ route, treeName: displayTreeName }), [route, displayTreeName]);
+  const breadcrumbs = useMemo(() => buildBreadcrumbs({ route, treeName: displayTreeName, blendNames: explorer.names }),
+    [route, displayTreeName, explorer.names]);
   const routeTitle = useMemo(() => documentTitleForRoute(route, draftName || tree), [route, draftName, tree]);
 
   useEffect(() => {
@@ -1064,6 +1066,7 @@ export function GrowerDev() {
             if (mobile) setOpen(false);
           }}/>}/>}
         {exploring && <Explorer model={explorer} take={() => {
+          if (!explorer.params) return;
           markNav("push");
           loadedCommunityRef.current = null;
           communityBaselineRef.current = null;
@@ -1074,7 +1077,7 @@ export function GrowerDev() {
           setLookName(null);
           setLookSpecies(null);
           setLookExplicitSeed(null);
-          transfer(explorer, setParams);
+          transfer({ ...explorer, params: explorer.params }, setParams);
           setSeedText(String(params.seed));
           setTab("Sculpt");
         }}/>}
@@ -1096,7 +1099,7 @@ export function GrowerDev() {
       </div>
     </aside>
     {paired ? <LightCycle stage={stage} listen={timeRef} cycle={cycle}/>
-      : exploring ? <Weights weights={explorer.weights}/> : <Dock key={loadAttempt} age={age} setAge={setAge} seed={seedText} setSeed={commitSeed} commitSeed={finalizeSeed} reroll={reroll}
+      : exploring ? explorer.params && <Weights weights={explorer.weights}/> : <Dock key={loadAttempt} age={age} setAge={setAge} seed={seedText} setSeed={commitSeed} commitSeed={finalizeSeed} reroll={reroll}
       view={view} setView={setView} frame={() => stageRef.current?.frame()}
       scene={scene} wind={windStrength => changeScene({windStrength})}
       busy={!ready || pending || refused || env.locked}
