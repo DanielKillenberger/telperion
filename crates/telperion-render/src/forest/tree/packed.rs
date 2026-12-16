@@ -25,7 +25,7 @@ use crate::{
 pub(crate) struct PackedTree {
     pub(crate) bounds: Bounds,
     pub(crate) motion: MotionRig,
-    /// Lobe depth, twist rate, lobes and one over the curve's height.
+    /// Cambial fluting, spiral grain, packed `(seed, furrow_depth)`, and `1 / height`.
     pub(crate) curve_shape: [f32; 4],
     pub(crate) section_roundness: f64,
     pub(crate) leaf_reference: Reference,
@@ -68,13 +68,15 @@ impl PackedTree {
         };
         let volumetric_sky = !mesh.foliage.instances.sky_visibility.is_empty()
             || curve.points.iter().any(|p| p.sky_visibility < 0.999);
+        let furrow_q = (curve.furrow_depth.clamp(0.0, 0.1) * 10_230.0).round() as u32;
+        let packed_z = ((curve.flute_seed & 0x3FFF) << 10) | (furrow_q & 0x3FF);
         Ok(Self {
             bounds: mesh.bounds,
             motion: mesh.motion,
             curve_shape: [
-                curve.lobe_depth as f32,
-                curve.twist_rate as f32,
-                curve.lobes as f32,
+                curve.cambial_fluting as f32,
+                curve.spiral_grain as f32,
+                packed_z as f32,
                 inverse_height as f32,
             ],
             section_roundness: element.section_roundness,

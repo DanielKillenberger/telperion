@@ -28,7 +28,7 @@ pub use walk::{degrees, linear, walk, weighted};
 
 /// Rows the catalogue no longer holds, each refused with what replaced it: a
 /// wire or value file that still names one is refused, never read silently.
-const RETIRED: [(&str, &str); 12] = [
+const RETIRED: [(&str, &str); 15] = [
     (
         "/growth",
         "/growth is retired: the growth path its rows tuned was removed (fn-181), \
@@ -86,6 +86,20 @@ const RETIRED: [(&str, &str); 12] = [
         "/canopy/shortShootSpread",
         "/canopy/shortShootSpread is retired: a short shoot is an engine axis that bears its \
          leaves at its tip, /space/ages/N/clusterLeaves and clusterSpread (fn-223)",
+    ),
+    (
+        "/surface/lobes",
+        "/surface/lobes is retired: rigid periodic trunk lobes were replaced by continuous \
+         organic /surface/cambialFluting (0..=1)",
+    ),
+    (
+        "/surface/lobeDepth",
+        "/surface/lobeDepth is retired: periodic trunk lobe depth was replaced by continuous \
+         organic /surface/cambialFluting (0..=1)",
+    ),
+    (
+        "/surface/twistRate",
+        "/surface/twistRate is retired: use continuous helical /surface/spiralGrain (-1..=1)",
     ),
 ];
 

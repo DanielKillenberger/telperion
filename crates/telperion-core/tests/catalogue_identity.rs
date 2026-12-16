@@ -85,7 +85,9 @@ fn every_preset_is_the_family_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        968_882_942_867_032_145,
+        // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 79-81),
+        // appends /surface/{cambialFluting,spiralGrain} (wires 476-477), and updates Laurelin & Telperion.
+        8_864_321_882_643_284_827,
         "{}",
         digest(&text)
     );
@@ -169,7 +171,9 @@ fn every_walk_is_the_walk_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        10_223_530_837_373_246_803,
+        // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 79-81),
+        // appends /surface/{cambialFluting,spiralGrain} (wires 476-477), and updates Laurelin & Telperion.
+        16_308_445_316_123_416_516,
         "{}",
         digest(&text)
     );
@@ -221,7 +225,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        4_629_385_067_665_671_273,
+        // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 79-81)
+        // and appends /surface/{cambialFluting,spiralGrain} (wires 476-477).
+        12_812_809_384_166_799_765,
         "{}",
         digest(&text)
     );
@@ -300,7 +306,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        11_248_108_695_743_271_987,
+        // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 79-81)
+        // and appends /surface/{cambialFluting,spiralGrain} (wires 476-477).
+        9_299_439_176_816_955_290,
         "{}",
         digest(&text)
     );

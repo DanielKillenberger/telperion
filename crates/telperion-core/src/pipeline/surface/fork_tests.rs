@@ -86,7 +86,16 @@ fn sweep(tree: &Tree, params: &SurfaceParams) -> Vec<(bool, Vec<usize>, Vec<Samp
         .runs
         .iter()
         .map(|run| {
-            sample_path(tree, 18.0, params, &paths, run, &distance, &mut samples);
+            sample_path(
+                tree,
+                18.0,
+                params,
+                super::SurfaceExtra::default(),
+                &paths,
+                run,
+                &distance,
+                &mut samples,
+            );
             let nodes = paths.nodes[run.start..run.end].to_vec();
             (run.trunk, nodes, samples.clone())
         })

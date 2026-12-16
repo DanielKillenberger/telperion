@@ -89,7 +89,7 @@ pub(crate) struct CurveGpu {
     /// What the most any view could ask of this tree rests on.
     demand: Demand,
     shape: [f32; 4],
-    lobes: u32,
+    flute_seed: u32,
     collars: Vec<TrunkCollar>,
     /// The buffers both views write in turn, and each view's own.
     shared: Option<Shared>,
@@ -205,12 +205,12 @@ impl CurveGpu {
             count: clusters.len() as u32,
             demand: curve.demand(),
             shape: [
-                curve.lobe_depth as f32,
-                curve.twist_rate as f32,
+                curve.cambial_fluting as f32,
+                curve.spiral_grain as f32,
                 curve.height as f32,
-                0.0,
+                curve.furrow_depth as f32,
             ],
-            lobes: curve.lobes,
+            flute_seed: curve.flute_seed,
             collars: curve
                 .collars
                 .iter()
@@ -270,12 +270,12 @@ impl CurveGpu {
         self.count = clusters.len() as u32;
         self.demand = curve.demand();
         self.shape = [
-            curve.lobe_depth as f32,
-            curve.twist_rate as f32,
+            curve.cambial_fluting as f32,
+            curve.spiral_grain as f32,
             curve.height as f32,
-            0.0,
+            curve.furrow_depth as f32,
         ];
-        self.lobes = curve.lobes;
+        self.flute_seed = curve.flute_seed;
         self.collars.clear();
         self.collars
             .extend(curve.collars.iter().copied().take(MAX_TRUNK_COLLARS));
@@ -565,9 +565,9 @@ impl CurveGpu {
         }
     }
 
-    fn config(&self, t: &Target, v: &Viewer) -> [u32; 180] {
+    fn config(&self, t: &Target, v: &Viewer) -> [u32; 184] {
         let f = |x: f64| (x as f32).to_bits();
-        let mut c = [0u32; 180];
+        let mut c = [0u32; 184];
         c[..4].copy_from_slice(&[f(v.eye.x), f(v.eye.y), f(v.eye.z), f(v.near)]);
         let d = v.forward;
         c[4..8].copy_from_slice(&[f(d.x), f(d.y), f(d.z), f(v.pixels_per_metre)]);
@@ -579,7 +579,12 @@ impl CurveGpu {
         let s = self.shape;
         c[32..36].copy_from_slice(&[f(ERROR), s[0].to_bits(), s[1].to_bits(), s[2].to_bits()]);
         let culling = u32::from(v.planes.is_some());
-        c[36..40].copy_from_slice(&[self.lobes, u32::from(v.orthographic), culling, self.count]);
+        c[36..40].copy_from_slice(&[
+            self.flute_seed,
+            u32::from(v.orthographic),
+            culling,
+            self.count,
+        ]);
         let b = t.budget;
         c[40..44].copy_from_slice(&[b.vertices, b.tube_indices, b.ribbon_indices, b.rings]);
         let groups = self.count.div_ceil(256).max(1);
@@ -600,6 +605,7 @@ impl CurveGpu {
             c[base + 3] = col.amplitude.to_bits();
             c[116 + 4 * k] = col.rise.to_bits();
         }
+        c[180] = s[3].to_bits();
         c
     }
 }

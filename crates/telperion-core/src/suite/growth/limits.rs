@@ -127,7 +127,10 @@ fn natural_bias_is_independent_of_disabled_effects() {
     assert!(!p.bias.supernatural.enabled);
     let ordinary = Preset::Ordinary.parameters();
     assert_eq!(
-        (ordinary.surface.lobe_depth, ordinary.surface.twist_rate),
+        (
+            ordinary.surface.cambial_fluting,
+            ordinary.surface.spiral_grain
+        ),
         (0.0, 0.0)
     );
     let natural = generate(&p, RadiusParams::default()).unwrap();

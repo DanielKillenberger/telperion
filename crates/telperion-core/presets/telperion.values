@@ -31,11 +31,10 @@
 /radii/lengthTaper = 0.2
 /radii/forkExponent = 2.9
 
-# Flutes turn gently down into the root flare.
+# Organic cambial sinew and gentle helical spiral grain on mature trunk and lower scaffolds.
 /surface/flareRadius = 2.25
-/surface/lobes = 7
-/surface/lobeDepth = 0.1
-/surface/twistRate = 0.12
+/surface/cambialFluting = 0.58
+/surface/spiralGrain = 0.22
 
 /element/width = 0.072
 /element/connectorLength = 0.008

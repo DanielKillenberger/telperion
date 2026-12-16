@@ -349,7 +349,8 @@ fn rachis(p: CanopyParams) -> f64 {
 /// lobes, fork swell and basal flare put that wood's skin.
 pub(crate) fn seating(surface: &SurfaceParams, canopy: CanopyParams) -> f64 {
     if canopy.surface_contact > 0.0 {
-        (surface.fork_swell * (1.0 + surface.lobe_depth) * surface.flare_radius).max(1.0)
+        let depth = crate::pipeline::surface::fluting::skin_depth(surface, 0.0);
+        (surface.fork_swell * (1.0 + depth) * surface.flare_radius).max(1.0)
     } else {
         1.0
     }

@@ -285,7 +285,13 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
         ));
     }
     let c = &mesh.curve;
-    if !c.lobe_depth.is_finite() || !c.twist_rate.is_finite() || !c.height.is_finite() {
+    if !c.cambial_fluting.is_finite()
+        || !(0.0..=1.0).contains(&c.cambial_fluting)
+        || !c.spiral_grain.is_finite()
+        || !(-1.0..=1.0).contains(&c.spiral_grain)
+        || !c.furrow_depth.is_finite()
+        || !c.height.is_finite()
+    {
         return Err(RenderError::InvalidInput(
             "non-finite curve scalars in studio packet".into(),
         ));

@@ -89,8 +89,18 @@ fn a_run_longer_than_a_chunk_splits_with_no_value_changed() {
         edges: true,
         distances: false,
     };
-    let rings =
-        |limit| super::super::rings::rings_mode(&tree, height, &params, sweep, None, false, limit);
+    let rings = |limit| {
+        super::super::rings::rings_mode(
+            &tree,
+            height,
+            &params,
+            SurfaceExtra::default(),
+            sweep,
+            None,
+            false,
+            limit,
+        )
+    };
     let (kept, chunked) = (
         rings(CHUNK_VERTICES).unwrap(),
         rings(CHUNK_VERTICES).unwrap(),
@@ -107,7 +117,7 @@ fn a_run_longer_than_a_chunk_splits_with_no_value_changed() {
     assert!(vertices > 2 * CHUNK_VERTICES);
     let mut normals = vec![0.0; vertices * 3];
     let mut drawn = Vec::new();
-    let resweep = Resweep::new(&tree, height, &params);
+    let resweep = Resweep::new(&tree, height, &params, SurfaceExtra::default());
     let dropped = shade(
         &flat.positions,
         trunk.rings,

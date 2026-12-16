@@ -450,7 +450,7 @@ fn slope_root_retraction_keeps_every_root_within_3cm_of_valley_terrain() {
         let built = pipeline::build(&family, pipeline::Request::drawn()).unwrap();
         let placement = TreePlacement::new(t.position, t.yaw);
         let curve = built.outputs.curve.as_ref().unwrap();
-        let segs = family.surface.radial_segments.max(family.surface.lobes * 4) as usize;
+        let segs = family.surface.grown_segments();
         let (positions, _) = curve.rings(segs).unwrap();
         // A descending root starts inside solid wood. Slice the actual trunk
         // mesh at height `p.y` along each longitudinal edge (handling slight

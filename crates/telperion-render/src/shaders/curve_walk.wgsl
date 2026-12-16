@@ -112,23 +112,71 @@ fn visible(i: u32) -> bool {
     return true;
 }
 
-// How much more a lobed outline bends than its circle (the CPU's `bend`).
-fn bend(d: f32) -> f32 {
-    if (cfg.lobes == 0u || cfg.lobe_depth == 0.0) { return 1.0; }
-    let n = f32(cfg.lobes) + 1.0;
-    return (1.0 + d * n * n) / (1.0 + d);
+const MAX_FLUTE_AMP: f32 = 0.36;
+const MAX_SPIRAL_TURNS: f32 = 2.0;
+const CAMBIAL_R_LO: f32 = 0.06;
+const CAMBIAL_R_HI: f32 = 0.24;
+const FURROW_LOBES: f32 = 5.0;
+const FURROW_R_LO: f32 = 0.028;
+const FURROW_R_HI: f32 = 0.115;
+const MAX_HARMONIC: f32 = 9.0;
+const MUSCLE_WARP: f32 = 0.24;
+const MUSCLE_MEAN_SQ: f32 = 0.14;
+const MAX_WARP_MAG: f32 = 1.21;
+const MAX_AXIAL_DRIFT: f32 = 4.5;
+
+fn cambial_weight_and_deriv(radius: f32, is_root: bool) -> vec2<f32> {
+    if (is_root || radius <= CAMBIAL_R_LO) { return vec2<f32>(0.0, 0.0); }
+    if (radius >= CAMBIAL_R_HI) { return vec2<f32>(1.0, 0.0); }
+    let span = CAMBIAL_R_HI - CAMBIAL_R_LO;
+    let t = (radius - CAMBIAL_R_LO) / span;
+    return vec2<f32>(t * t * (3.0 - 2.0 * t), 6.0 * t * (1.0 - t) / span);
 }
 
-// Twisting lobes' turn in lobe radians a metre along, and their depth.
+fn furrow_weight(radius: f32) -> f32 {
+    return smoothstep(FURROW_R_LO, FURROW_R_HI, radius);
+}
+
+// Ring radial depth bound and angular curvature factor (mirrored from fluting::ring_depth_and_bend).
+fn ring_depth_and_bend(radius: f32, is_root: bool) -> vec2<f32> {
+    if (cfg.cambial_fluting > 0.0) {
+        let depth = MAX_FLUTE_AMP * cfg.cambial_fluting * MAX_WARP_MAG
+            * cambial_weight_and_deriv(radius, is_root).x;
+        if (depth > 0.0) {
+            let n = MAX_HARMONIC + 1.0;
+            return vec2<f32>(depth, (1.0 + depth * 1.48 * n * n) / (1.0 + depth));
+        }
+        return vec2<f32>(0.0, 1.0);
+    }
+    let furrow_depth = cfg.flute_extra.x;
+    if (furrow_depth != 0.0) {
+        let depth = abs(furrow_depth) * furrow_weight(radius);
+        let n = FURROW_LOBES + 1.0;
+        return vec2<f32>(depth, (1.0 + depth * n * n) / (1.0 + depth));
+    }
+    return vec2<f32>(0.0, 1.0);
+}
+
+// Effective axial phase rate (rad/m) and max depth (mirrored from fluting::twisting_bounds).
 fn twisting() -> vec2<f32> {
-    if (cfg.lobes == 0u || cfg.lobe_depth == 0.0) { return vec2(0.0); }
-    let rate = TAU * cfg.twist_rate / cfg.height;
-    return vec2(f32(cfg.lobes) * abs(rate), abs(cfg.lobe_depth));
+    let inv_h = select(0.0, 1.0 / cfg.height, cfg.height > 0.0);
+    if (cfg.cambial_fluting > 0.0) {
+        let depth = MAX_FLUTE_AMP * cfg.cambial_fluting * MAX_WARP_MAG;
+        let spiral_rate = MAX_HARMONIC * TAU * MAX_SPIRAL_TURNS * abs(cfg.spiral_grain) * inv_h;
+        let organic_rate = MAX_AXIAL_DRIFT * inv_h;
+        return vec2<f32>(spiral_rate + organic_rate, depth);
+    }
+    let furrow_depth = cfg.flute_extra.x;
+    if (furrow_depth != 0.0) {
+        let rate = FURROW_LOBES * TAU * MAX_SPIRAL_TURNS * abs(cfg.spiral_grain) * inv_h;
+        return vec2<f32>(rate, abs(furrow_depth));
+    }
+    return vec2<f32>(0.0, 0.0);
 }
 
 fn oval_load(radius: f32) -> f32 {
     return 0.20 * smoothstep(0.014, 0.075, radius)
-        + 0.36 * smoothstep(0.0, 0.04, cfg.lobe_depth) * smoothstep(0.01, 0.04, radius);
+        + 0.36 * smoothstep(0.0, 0.04, cfg.flute_extra.x) * smoothstep(0.01, 0.04, radius);
 }
 
 // Root-flagged ring oval load, mirrored from section::root_oval_load.
@@ -191,7 +239,7 @@ fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
 
 // The CPU's `pieces`: the turn's sag, the cubic's control bound and the
 // twisting lobes', the most of them.
-fn pieces(a: Point, b: Point, error: f32, is_trunk: bool) -> u32 {
+fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool) -> u32 {
     let ta = tangent(a);
     let tb = tangent(b);
     let turn = acos(clamp(dot(ta, tb), -1.0, 1.0));
@@ -202,23 +250,33 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool) -> u32 {
     let end = (ta + tb * 2.0) * (span / 3.0) - chord;
     let bent = max(length(start), length(end));
     let twist = twisting();
-    let phase = twist.x * abs(b.along - a.along) * sqrt(twist.y);
     // Same crest and gravity ellipse curvature bounds as Curve::outline.
     let lo = min(a.radius, b.radius);
     let hi = max(a.radius, b.radius);
+    let depth_eff = select(
+        twist.y * furrow_weight(hi),
+        twist.y * cambial_weight_and_deriv(hi, is_root).x,
+        cfg.cambial_fluting > 0.0,
+    );
+    let phase = twist.x * abs(b.along - a.along) * sqrt(depth_eff);
     let dr = hi - lo;
     var winding = hi * phase * phase;
-    let fade = twist.y * (1.0 - smoothstep(0.075, 0.15, twist.y));
-    if (hi > 0.028 && lo < 0.115) {
-        winding += 6.0 * 0.115 * fade * (dr / 0.087) * (dr / 0.087);
+    let r_lo = select(FURROW_R_LO, CAMBIAL_R_LO, cfg.cambial_fluting > 0.0);
+    let r_hi = select(FURROW_R_HI, CAMBIAL_R_HI, cfg.cambial_fluting > 0.0);
+    let fade_span = r_hi - r_lo;
+    let active_fade =
+        twist.y > 0.0 && !(cfg.cambial_fluting > 0.0 && is_root) && hi > r_lo && lo < r_hi;
+    if (active_fade) {
+        winding += 6.0 * r_hi * twist.y * (dr / fade_span) * (dr / fade_span);
     }
     if (hi > 0.01 && lo < 0.075) {
-        let load = 0.36 * smoothstep(0.0, 0.04, cfg.lobe_depth);
+        let load = 0.36 * smoothstep(0.0, 0.04, cfg.flute_extra.x);
         let slope = 1.5 * (0.20 / 0.061 + load / 0.03);
         let bend = 3.0 * (0.20 * 0.075 / (0.061 * 0.061) + load * 0.04 / (0.03 * 0.03));
         let r = min(hi, 0.075);
-        let oval = (1.0 + twist.y) * (bend + 0.75 * r * slope * slope);
-        winding += (oval + r * slope * 1.5 * fade / 0.087) * dr * dr;
+        let oval = (1.0 + depth_eff) * (bend + 0.75 * r * slope * slope);
+        let cross = select(0.0, r * slope * 1.5 * twist.y / fade_span, active_fade);
+        winding += (oval + cross) * dr * dr;
     }
     if (is_trunk && cfg.collar_count > 0u) {
         winding += cfg_buttress_sag(a.centre.y, b.centre.y);
@@ -390,9 +448,10 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_ro
     var r: Ring;
     r.p = p;
     r.slope = slope;
-    let depth = select(0.0, abs(cfg.lobe_depth) * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth)), cfg.lobes > 0u);
+    let db = ring_depth_and_bend(p.radius, is_root);
+    let depth = db.x;
     var buttress_amp = 0.0;
-    var b_factor = bend(depth);
+    var b_factor = db.y;
     var oval = 0.0;
     if (!shaped) {
         let tilt = p.normal.y * p.normal.y + p.binormal.y * p.binormal.y;
@@ -447,7 +506,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let b = point(c.first + kb);
             let sa = slope(c.first + ka, c.run_first, c.run_count);
             let sb = slope(c.first + kb, c.run_first, c.run_count);
-            let n = pieces(a, b, half, w.trunk);
+            let n = pieces(a, b, half, w.trunk, w.root);
             for (var j = 0u; j < n; j++) {
                 let t = f32(j) / f32(n);
                 push(&w, ring_at(hermite(a, b, t), sa + (sb - sa) * t, error, false, w.trunk, w.root), held, write, base);

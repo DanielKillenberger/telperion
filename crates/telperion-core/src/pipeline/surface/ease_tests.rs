@@ -74,7 +74,16 @@ fn trunk(tree: &Tree) -> Vec<Sample> {
     };
     let run = paths.runs.iter().find(|r| r.trunk).unwrap();
     let mut samples = Vec::new();
-    sample_path(tree, 18.0, &params, &paths, run, &distance, &mut samples);
+    sample_path(
+        tree,
+        18.0,
+        &params,
+        super::SurfaceExtra::default(),
+        &paths,
+        run,
+        &distance,
+        &mut samples,
+    );
     samples.split_off(samples.len() - (run.end - run.start))
 }
 

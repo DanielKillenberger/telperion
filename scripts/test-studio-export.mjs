@@ -381,7 +381,6 @@ try {
 
     // Detail reduction check on reducible oak
     const redOak = structuredClone(compactOak);
-    redOak.surface.lobes = 0;
     redOak.surface.radialSegments = 24;
     const redFull = await runCase('reducible-full', redOak, {
       skin: true,

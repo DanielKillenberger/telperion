@@ -607,12 +607,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/build.rs",
-    "site": ". max ( params . lobes * 4 )",
-    "classification": "algorithm",
-    "reason": "Each surface lobe requires four radial samples to represent its contour; this is a sampling floor, not truncation."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/build.rs",
     "site": ". min ( p [ 0 ] as f64 )",
     "classification": "algorithm",
     "reason": "Bounds, radius floors, or array-index containment computed from existing geometry; numeric tokens are component indices, not population limits."
@@ -748,12 +742,6 @@
     "site": ". max ( 1e - 9 )",
     "classification": "numeric",
     "reason": "Floating-point degeneracy/rounding tolerance for geometric arithmetic; it does not limit generated populations."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
-    "site": ". max ( params . lobes * 4 )",
-    "classification": "algorithm",
-    "reason": "Each surface lobe requires four radial samples to represent its contour; this is a sampling floor, not truncation."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
@@ -4996,5 +4984,119 @@
     "site": "if stool_w < = 0 . 0 | | tree . basal_reiters . is_empty ( ) | | bearer . len ( ) < 2 {",
     "classification": "algorithm",
     "reason": "Exact O(1) dormancy fast-path in `bearer_shift_at` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive height denominator guard preventing division by zero in `eval_profile` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive height factor guard matching normalized axial derivative scaling in `eval_profile` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": ". max ( CAMBIAL_MIN_SIDES )",
+    "classification": "algorithm",
+    "reason": "Minimum circumferential ring resolution floor so multi-scale cambial flutes do not alias in CPU sweep (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": ". max ( GROWN_MIN_SIDES )",
+    "classification": "algorithm",
+    "reason": "Minimum circumferential ring resolution floor matching legacy bark-furrow sweep fidelity (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "const CAMBIAL_MIN_SIDES : u32 = 36 ;",
+    "classification": "algorithm",
+    "reason": "Minimum circumferential ring resolution floor for organic cambial fluting on CPU sweep (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "const GROWN_MIN_SIDES : u32 = 20 ;",
+    "classification": "algorithm",
+    "reason": "Minimum circumferential ring resolution floor for grown wood pipelines (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "const MAX_AXIAL_DRIFT : f64 = 4 . 5 ;",
+    "classification": "numeric",
+    "reason": "Weighted upper bound on organic axial flute drift rate used by curve tessellation error estimation (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "const MAX_FLUTE_AMP : f64 = 0 . 36 ;",
+    "classification": "algorithm",
+    "reason": "Full-scale radial cambial flute amplitude scaling factor for `/surface/cambialFluting = 1.0` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "const MAX_HARMONIC : f64 = 9 . 0 ;",
+    "classification": "numeric",
+    "reason": "Highest angular harmonic index in the 4-mode cambial synthesis, used for exact curvature bounds (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "const MAX_SPIRAL_TURNS : f64 = 2 . 0 ;",
+    "classification": "algorithm",
+    "reason": "Full-scale helical spiral grain turns over tree height for `|/surface/spiralGrain| = 1.0` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "const MAX_WARP_MAG : f64 = 1 . 21 ;",
+    "classification": "numeric",
+    "reason": "Analytical upper bound on `|g(q)|` for the musclewood nonlinear warp used by bounds and ring tessellation (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "for k in 0 . . 4 {",
+    "classification": "algorithm",
+    "reason": "Fixed 4-mode coprime harmonic basis initialization in `CambialBasis::from_seed` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "for k in 0 . . 4 {",
+    "classification": "algorithm",
+    "reason": "Fixed 4-mode coprime harmonic evaluation loop in `eval_profile` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "if cambial_fluting > 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Exact dormancy branch selecting cambial fluting vs bark-furrow depth in `max_flute_depth` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "if cambial_fluting > 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Exact dormancy branch selecting cambial fluting vs bark-furrow curvature in `ring_depth_and_bend` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "if cambial_fluting > 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Exact dormancy branch selecting cambial fluting vs bark-furrow twist rate in `twisting_bounds` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "if depth > 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Zero-amplitude early return when radial cambial attenuation weight is zero in `ring_depth_and_bend` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "if spiral_grain = = 0 . 0 | | height < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Dormancy and zero-height denominator guard in `spiral_phase` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "if spiral_grain = = 0 . 0 | | is_root | | height < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Dormancy, root exemption, and zero-height guard in `grain_angle` (organic-cambial-fluting)."
   }
 ]

@@ -140,12 +140,12 @@ impl Expansion {
     /// from.
     pub fn curve(&self) -> Result<Curve> {
         let s = &self.inputs.surface;
-        surface::curve(&self.tree, s.height, &s.params)
+        surface::curve_with_extra(&self.tree, s.height, &s.params, s.extra)
     }
     /// The wood the CPU builder sweeps.
     pub fn wood(&self) -> Result<SurfaceMesh> {
         let s = &self.inputs.surface;
-        surface::build(&self.tree, s.height, &s.params)
+        surface::build_with_extra(&self.tree, s.height, &s.params, s.extra)
     }
     /// The pipeline's own build of this tree.
     pub fn mesh(&self) -> Result<TreeMesh> {

@@ -99,18 +99,30 @@ pub struct Curve {
     /// Primary root buttress rib descriptors applied to lower trunk rings.
     /// Empty when the tree has no primary surface roots (`plate == 0`).
     pub collars: Vec<TrunkCollar>,
-    /// The section's rows every ring reads: its lobes, their depth and the
-    /// twist over the tree's height.
-    pub lobes: u32,
-    pub lobe_depth: f64,
-    pub twist_rate: f64,
+    /// Organic cambial fluting strength (`0..=1`), helical spiral grain
+    /// (`-1..=1`), internal material bark-furrow depth, specimen flute seed,
+    /// and tree height.
+    pub cambial_fluting: f64,
+    pub spiral_grain: f64,
+    pub furrow_depth: f64,
+    pub flute_seed: u32,
     pub height: f64,
 }
 
 /// The curve of a solved tree: the sweep's samples and frames, run by run in
 /// the order the wood draws them.
+#[allow(dead_code)]
 pub(crate) fn curve(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<Curve> {
-    traced(tree, height, params).map(|t| t.curve)
+    curve_with_extra(tree, height, params, SurfaceExtra::default())
+}
+
+pub(crate) fn curve_with_extra(
+    tree: &Tree,
+    height: f64,
+    params: &SurfaceParams,
+    extra: SurfaceExtra,
+) -> Result<Curve> {
+    traced_with_extra(tree, height, params, extra, false, 0.0).map(|t| t.curve)
 }
 
 /// The curve with the sweep's paths and the path each of its runs follows,
@@ -123,22 +135,18 @@ pub(crate) struct Traced {
     pub(crate) node_to_run: Vec<u32>,
 }
 
-/// A curve with no run yet: the section's rows every ring reads, its
-/// lobes, their depth and the twist over the tree's `height`.
-pub(crate) fn rows(height: f64, params: &SurfaceParams) -> Result<Curve> {
+/// A curve with no run yet: the section's rows every ring reads.
+pub(crate) fn rows(height: f64, params: &SurfaceParams, extra: SurfaceExtra) -> Result<Curve> {
     params.validate()?;
     crate::pipeline::surface::height(height)?;
     Ok(Curve {
-        lobes: params.lobes,
-        lobe_depth: params.lobe_depth,
-        twist_rate: params.twist_rate,
+        cambial_fluting: params.cambial_fluting,
+        spiral_grain: params.spiral_grain,
+        furrow_depth: extra.furrow_depth,
+        flute_seed: extra.seed,
         height: height.max(1e-6),
         ..Curve::default()
     })
-}
-
-pub(crate) fn traced(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<Traced> {
-    traced_with(tree, height, params, false, 0.0)
 }
 
 /// The curve with its paths, tracing only runs whose widest ring reaches
@@ -146,6 +154,7 @@ pub(crate) fn traced(tree: &Tree, height: f64, params: &SurfaceParams) -> Result
 /// every run (generation-time detail, R1). A kept run whose parent run was
 /// left out hangs from its nearest traced ancestor. Bearing shoots and
 /// their ancestors remain connected even below the detail floor.
+#[allow(dead_code)]
 pub(crate) fn traced_with(
     tree: &Tree,
     height: f64,
@@ -153,8 +162,26 @@ pub(crate) fn traced_with(
     track_nodes: bool,
     min_radius: f64,
 ) -> Result<Traced> {
+    traced_with_extra(
+        tree,
+        height,
+        params,
+        SurfaceExtra::default(),
+        track_nodes,
+        min_radius,
+    )
+}
+
+pub(crate) fn traced_with_extra(
+    tree: &Tree,
+    height: f64,
+    params: &SurfaceParams,
+    extra: SurfaceExtra,
+    track_nodes: bool,
+    min_radius: f64,
+) -> Result<Traced> {
     tree.validate()?;
-    let mut out = rows(height, params)?;
+    let mut out = rows(height, params, extra)?;
     let height = out.height;
     let paths = super::paths::paths_with(tree, track_nodes)?;
     if paths.runs.is_empty() {
@@ -166,13 +193,14 @@ pub(crate) fn traced_with(
         });
     }
     tree.validate_solved()?;
-    let rounds = angular::Rounds::new(segments(params), params)?;
+    let rounds = angular::Rounds::new(segments_with_extra(params, extra))?;
     let distance = rings::distances(tree)?;
     let collars = buttress::trunk_collars(tree, height, params);
     let at = rings::Swept {
         tree,
         height,
         params,
+        extra,
         paths: &paths,
         distance: &distance,
         rounds: &rounds,
@@ -372,14 +400,15 @@ fn ring_extent(p: &CurvePoint) -> Vec3 {
 }
 
 impl Curve {
-    /// How fast twisting lobes turn, in lobe radians a metre along, and
-    /// their depth, including the depth of untwisted flutes.
+    /// How fast twisting flutes / organic axial drift turn, in radians per
+    /// metre along, and their maximum radial depth share.
     pub(super) fn twisting(&self) -> (f64, f64) {
-        if self.lobes == 0 || self.lobe_depth == 0.0 {
-            return (0.0, 0.0);
-        }
-        let rate = std::f64::consts::TAU * self.twist_rate / self.height;
-        (f64::from(self.lobes) * rate.abs(), self.lobe_depth.abs())
+        fluting::twisting_bounds(
+            self.cambial_fluting,
+            self.spiral_grain,
+            self.furrow_depth,
+            self.height,
+        )
     }
 }
 
@@ -391,13 +420,19 @@ fn ladder(span: &[CurvePoint], curve: &Curve, trunk: bool, root: bool) -> [f32; 
     let (twist, depth) = curve.twisting();
     // Track the narrow axis independently so taper of the ellipse cannot
     // cancel taper of the flutes. Upright rings have no contraction.
-    let crest = |r: f64| r * depth * super::section::fluting(r, depth);
+    let crest = |r: f64| {
+        if curve.cambial_fluting > 0.0 {
+            r * depth * fluting::cambial_weight(r, root)
+        } else {
+            r * depth * fluting::furrow_weight(r)
+        }
+    };
     let contraction = |p: &CurvePoint| {
         let tilt = (p.normal.y * p.normal.y + p.binormal.y * p.binormal.y).sqrt();
         let load = if root {
             super::section::root_oval_load(p.radius, p.centre.y)
         } else {
-            super::section::oval_load(p.radius, curve.lobe_depth)
+            super::section::oval_load(p.radius, curve.furrow_depth)
         };
         let scale = super::section::oval_with_load(load, 0.0, tilt).0;
         (p.radius + crest(p.radius)) * (1.0 - scale)
@@ -427,9 +462,9 @@ fn ladder(span: &[CurvePoint], curve: &Curve, trunk: bool, root: bool) -> [f32; 
                 let line = pa.centre + (pb.centre - pa.centre) * t;
                 let radius = pa.radius + (pb.radius - pa.radius) * t;
                 // Twisting lobes: the outline interpolated between the kept
-                // rings' phases stands `R·|d|·min(2, (nΔφ)²/8)` off it.
+                // rings' phases stands `R·|d|·w(R)·min(2, (nΔφ)²/8)` off it.
                 let phase = twist * (pb.along - pa.along);
-                let lobes = p.radius * depth * (phase * phase / 8.0).min(2.0);
+                let lobes = crest(p.radius) * (phase * phase / 8.0).min(2.0);
                 let taper = (crest(p.radius) - (ca + (cb - ca) * t)).abs();
                 let oval = (contraction(p) - (oa + (ob - oa) * t)).abs();
                 let buttress = if trunk && !curve.collars.is_empty() {
@@ -491,10 +526,18 @@ impl Curve {
     /// The section's rows a ring reads, with every other row at its default.
     pub fn surface_params(&self) -> SurfaceParams {
         SurfaceParams {
-            lobes: self.lobes,
-            lobe_depth: self.lobe_depth,
-            twist_rate: self.twist_rate,
+            cambial_fluting: self.cambial_fluting,
+            spiral_grain: self.spiral_grain,
             ..SurfaceParams::default()
+        }
+    }
+
+    pub(crate) fn surface_extra(&self) -> SurfaceExtra {
+        SurfaceExtra {
+            furrow_depth: self.furrow_depth,
+            seed: self.flute_seed,
+            min_sides: 0,
+            max_sides: None,
         }
     }
 
@@ -510,7 +553,8 @@ impl Curve {
     /// is that these are the sweep's own.
     pub fn rings(&self, segments: usize) -> Result<(Vec<f32>, Vec<f32>)> {
         let params = self.surface_params();
-        let rounds = angular::Rounds::new(segments, &params)?;
+        let extra = self.surface_extra();
+        let rounds = angular::Rounds::new(segments)?;
         let (mut positions, mut coords) = (Vec::new(), Vec::new());
         let mut samples = Vec::new();
         let mut frame = Vec::new();
@@ -529,6 +573,7 @@ impl Curve {
             let shape = run.section.map(|s| &self.sections[s as usize]);
             let ring = Ring {
                 params: &params,
+                extra,
                 height: self.height,
                 angular: rounds.of(run.sides(segments)),
                 collars: &self.collars,

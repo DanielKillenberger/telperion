@@ -20,7 +20,6 @@ fn straight() -> Tree {
 #[test]
 fn tapered_closed_surface_has_normals_and_bounds() {
     let params = SurfaceParams {
-        lobes: 0,
         radial_segments: 8,
         flare_radius: 1.0,
         flare_depth: 0.0,
@@ -80,7 +79,7 @@ fn empty_degenerate_and_invalid_are_atomic() {
         &straight(),
         24.0,
         &SurfaceParams {
-            lobe_depth: f64::NAN,
+            cambial_fluting: f64::NAN,
             ..p
         }
     )
@@ -106,8 +105,7 @@ fn fork_socket_is_contained_and_thickest_child_continues() {
     let mesh = build(&tree, 24.0, &params).unwrap();
     assert_eq!(mesh.runs, 2);
     let side_start = (4 * 24 + 2) * 3;
-    let limit =
-        tree.nodes[1].radius * (1.0 - params.lobe_depth) * (std::f64::consts::PI / 24.0).cos();
+    let limit = tree.nodes[1].radius * (std::f64::consts::PI / 24.0).cos();
     for p in mesh.chunks[0].positions[side_start..side_start + 24 * 3]
         .as_chunks::<3>()
         .0
@@ -145,14 +143,17 @@ fn root_only_and_float32_limits() {
         n.start_radius = 1e-10;
     }
     let flat = build(&tree, 24.0, &p).unwrap();
-    assert_eq!(flat.dropped, 2 * 3 + 4);
+    assert_eq!(flat.dropped, 2 * 3 + 6);
     assert!(flat.flattened().normals.iter().all(|v| v.is_finite()));
     for params in [
         SurfaceParams {
             radial_segments: 2,
             ..p
         },
-        SurfaceParams { lobes: 17, ..p },
+        SurfaceParams {
+            cambial_fluting: 1.5,
+            ..p
+        },
         SurfaceParams {
             fork_socket: 1.0,
             ..p
@@ -181,7 +182,6 @@ fn reversed_path_keeps_finite_frames() {
 #[test]
 fn every_vertex_carries_how_far_along_and_how_far_around_it_lies() {
     let params = SurfaceParams {
-        lobes: 0,
         radial_segments: 8,
         flare_radius: 1.0,
         flare_depth: 0.0,
@@ -214,12 +214,13 @@ fn every_vertex_carries_how_far_along_and_how_far_around_it_lies() {
     // The same holds with the flare's buried ring and a twisted, lobed
     // profile: the distance never goes backwards up a run and the angle stays
     // inside one turn.
-    let mesh = build(&straight(), 24.0, &SurfaceParams::default())
-        .unwrap()
-        .flattened();
+    let p = SurfaceParams {
+        cambial_fluting: 0.6,
+        ..SurfaceParams::default()
+    };
+    let mesh = build(&straight(), 24.0, &p).unwrap().flattened();
     assert_eq!(mesh.coords.len(), mesh.positions.len() / 3 * 2);
-    let p = SurfaceParams::default();
-    let segments = p.radial_segments.max(p.lobes * 4) as usize;
+    let segments = p.grown_segments();
     let mut previous = 0.0;
     for ring in mesh.coords[..(mesh.coords.len() - 4)].chunks(segments * 2) {
         for (k, c) in ring.as_chunks::<2>().0.iter().enumerate() {

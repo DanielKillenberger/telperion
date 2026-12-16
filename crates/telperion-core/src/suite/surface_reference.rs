@@ -35,14 +35,13 @@ fn final_fn6_geometry_comparison() {
             .collect();
         let params = SurfaceParams {
             radial_segments: c[1] as u32,
-            lobes: c[2] as u32,
-            lobe_depth: c[3],
-            twist_rate: c[4],
-            flare_radius: c[5],
-            flare_falloff: c[6],
-            flare_depth: c[7],
-            fork_socket: c[8],
-            fork_swell: c[9],
+            cambial_fluting: c[2],
+            spiral_grain: c[3],
+            flare_radius: c[4],
+            flare_falloff: c[5],
+            flare_depth: c[6],
+            fork_socket: c[7],
+            fork_swell: c[8],
             ..Default::default()
         };
         let positions = f64s(dir, id, "positions");

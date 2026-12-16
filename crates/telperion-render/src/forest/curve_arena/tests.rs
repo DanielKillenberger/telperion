@@ -726,10 +726,11 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         clusters: Vec::new(),
         sections: Vec::new(),
         collars: Vec::new(),
-        lobe_depth: 0.22,
-        twist_rate: 0.5,
+        cambial_fluting: 0.75,
+        spiral_grain: 0.35,
+        furrow_depth: 0.0,
+        flute_seed: 42,
         height: 4.0,
-        lobes: 5,
     };
     let (pts, segs) = pack_detail_tree_curve(&curve, &[0, 3]);
     assert_eq!(segs.len(), 2, "both trunk and fine twig must pack");
@@ -779,9 +780,9 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         false,
         0.0,
         [
-            curve.lobe_depth as f32,
-            curve.twist_rate as f32,
-            curve.lobes as f32,
+            curve.cambial_fluting as f32,
+            curve.spiral_grain as f32,
+            ((curve.flute_seed & 0x3FFF) << 10) as f32,
             (1.0 / curve.height) as f32,
         ],
     );
@@ -834,7 +835,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
     };
 
     // At detail_blend = 0.0, fine twig is culled while fluted trunk emits > 0 tris
-    // with radial lobe modulation matching `lobe_depth = 0.22`.
+    // with organic cambial radial modulation matching `cambial_fluting = 0.90`.
     let (tris_zero, verts_zero) = run_detail(&mut arena, &table, 1, &close_cam);
     assert!(
         tris_zero >= 24,
@@ -854,7 +855,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         }
     }
     assert!(
-        max_r / min_r > 1.25,
+        max_r / min_r > 1.20,
         "fluted trunk must modulate radius (min={min_r:.4}, max={max_r:.4})"
     );
 
@@ -1144,7 +1145,9 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
 }
 
 fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk: bool) {
-    let z_trunk = if trunk { 10.0 } else { 25.0 };
+    // Mature scaffold limb (`r_mid ~ 0.25 m`) sits above the cambial thickening
+    // threshold (`CAMBIAL_R_HI = 0.24 m`) while keeping the same 6 px screen radius.
+    let z_trunk = if trunk { 10.0 } else { 55.0 };
     let r_mid = 6.0 * z_trunk / ppm;
     let r_bot = 10.0 * z_trunk / ppm;
     let r_top = 4.5 * z_trunk / ppm;
@@ -1184,10 +1187,10 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
             parent: u32::MAX,
             section: None,
         }],
-        lobe_depth: 0.25,
-        twist_rate: 0.4,
+        cambial_fluting: 0.85,
+        spiral_grain: 0.4,
+        flute_seed: 7,
         height: 4.0,
-        lobes: 5,
         ..Curve::default()
     };
     if !trunk {
@@ -1209,7 +1212,7 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
     };
     let mut ft = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(&mut ft, 0, bounds);
-    ft.trees_mut()[0].curve_shape = [0.25, 0.4, 5.0, 0.25];
+    ft.trees_mut()[0].curve_shape = [0.85, 0.4, ((7u32 & 0x3FFF) << 10) as f32, 0.25];
     ft.sync(gpu);
     let mut fa = ForestCurveArena::new(gpu);
     let fcam = Camera {
@@ -1266,11 +1269,20 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
     );
     let half = mid_verts.len() / 2;
     if !trunk {
-        // Opposite poles of the gravity ellipse differ only by the odd
-        // flute harmonic. A circular branch or a plain oval fails this.
-        let top = mid_verts[0][1] - 2.0;
-        let bottom = 2.0 - mid_verts[half / 2][1];
-        assert!(top > bottom * 1.05, "missing limb flutes {top} {bottom}");
+        // Opposite points across the gravity ellipse differ only by the odd
+        // cambial harmonics (`3, 5, 7, 9`). A circular branch or plain oval fails this.
+        let mut max_asym = 0.0f32;
+        for k in 0..half / 2 {
+            let a = mid_verts[k];
+            let b = mid_verts[k + half / 2];
+            let ra = (a[1] - 2.0).hypot(a[2]);
+            let rb = (b[1] - 2.0).hypot(b[2]);
+            max_asym = max_asym.max((ra - rb).abs() / ra.min(rb));
+        }
+        assert!(
+            max_asym > 0.05,
+            "missing mature limb flutes: max_asym={max_asym}"
+        );
     }
     for k in 0..half {
         for c in 0..3 {

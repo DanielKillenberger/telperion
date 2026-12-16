@@ -464,7 +464,7 @@ fn a_lobed_limbs_crests_take_its_pose_alone() {
         largest_radius: 0.3,
     };
     let mut curve = Curve::of_runs((0..13).map(ring).collect(), vec![stem]);
-    (curve.lobes, curve.lobe_depth, curve.height) = (5, 0.3, 6.0);
+    (curve.cambial_fluting, curve.height) = (1.0, 6.0);
     let bounds = curve.bounds().expect("a stem");
     let mut s = WindSolver::default();
     s.set_tree(&curve, oak().motion, bounds, None, None);

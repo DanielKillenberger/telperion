@@ -73,13 +73,12 @@ impl Curve {
         let run = &self.runs[c.run as usize];
         let shaped = run.section.is_some();
         let ring = |point: CurvePoint, slope: f64, shape: Option<(u32, usize, usize)>| {
-            let depth = if self.lobes > 0 {
-                self.lobe_depth.abs()
-                    * super::super::super::section::fluting(point.radius, self.lobe_depth)
-            } else {
-                0.0
-            };
-            let mut bend = self.bend(depth);
+            let (depth, mut bend) = super::super::super::fluting::ring_depth_and_bend(
+                self.cambial_fluting,
+                self.furrow_depth,
+                point.radius,
+                run.root,
+            );
             let mut buttress_amp = 0.0;
             if !shaped {
                 // For projected load L, both angular derivatives of the
@@ -87,7 +86,7 @@ impl Curve {
                 let load = if run.root {
                     super::super::super::section::root_oval_load(point.radius, point.centre.y)
                 } else {
-                    super::super::super::section::oval_load(point.radius, self.lobe_depth)
+                    super::super::super::section::oval_load(point.radius, self.furrow_depth)
                 };
                 let tilt = point.normal.y * point.normal.y + point.binormal.y * point.binormal.y;
                 bend *= 1.0 + load * tilt;
@@ -149,7 +148,7 @@ impl Curve {
                 b,
                 viewer,
                 0.5 * error,
-                self.outline(a, b, run.trunk),
+                self.outline(a, b, run.trunk, run.root),
                 self.twisting().1,
             );
             if tubes && (!exact.is_finite() || exact > MOST_PIECES as f64) {
@@ -206,14 +205,14 @@ impl Curve {
             // its children miss. Bound each possible ladder level once.
             let last = span.len() - 1;
             d.stretches += last as u64;
-            let trunk = self.runs[c.run as usize].trunk;
+            let run = &self.runs[c.run as usize];
             let mut worst = 0.0_f64;
             for k in 0..LEVELS {
                 let step = 1 << k;
                 let mut sum = 0.0;
                 for (i, chunk) in span[..last].chunks(step).enumerate() {
                     let (a, b) = (&chunk[0], &span[i * step + chunk.len()]);
-                    sum += sag(a, b, self.outline(a, b, trunk), 0.0).sqrt();
+                    sum += sag(a, b, self.outline(a, b, run.trunk, run.root), 0.0).sqrt();
                 }
                 worst = worst.max(sum);
                 if step >= last {
@@ -225,42 +224,47 @@ impl Curve {
         d
     }
 
-    /// How much more a lobed ring's outline bends than its circle's: a
-    /// polygon's sag over `Δθ` is at most `Δθ²/8` of its outline's second
-    /// derivative, `R(1 + |d|(n + 1)²)` for `R(1 + d·cos(nθ))`, against the
-    /// circle `R(1 + |d|)` the radius in pixels already holds. 1 unlobed.
-    pub(super) fn bend(&self, depth: f64) -> f64 {
-        if self.lobes > 0 && self.lobe_depth != 0.0 {
-            let n = f64::from(self.lobes) + 1.0;
-            (1.0 + depth * n * n) / (1.0 + depth)
-        } else {
-            1.0
-        }
-    }
-
-    /// Eight times the outline sag from twist and linear taper. Mirrored
-    /// in curve_walk. For a smoothstep S over width w ending at h,
+    /// Eight times the outline sag from twist, organic drift, and linear taper.
+    /// Mirrored in curve_walk. For a smoothstep S over width w ending at h,
     /// |S'| ≤ 1.5/w and |(rS)''| ≤ 6h/w².
-    fn outline(&self, a: &CurvePoint, b: &CurvePoint, trunk: bool) -> f64 {
+    fn outline(&self, a: &CurvePoint, b: &CurvePoint, trunk: bool, root: bool) -> f64 {
+        use super::super::super::fluting;
         use crate::math::smoothstep;
         let (twist, depth) = self.twisting();
         let (lo, hi) = (a.radius.min(b.radius), a.radius.max(b.radius));
-        let phase = twist * (b.along - a.along).abs() * depth.sqrt();
+        let depth_eff = if self.cambial_fluting > 0.0 {
+            depth * fluting::cambial_weight(hi, root)
+        } else {
+            depth * fluting::furrow_weight(hi)
+        };
+        let phase = twist * (b.along - a.along).abs() * depth_eff.sqrt();
         let dr = hi - lo;
         let mut sag = hi * phase * phase;
-        let fade = depth * (1.0 - smoothstep(0.075, 0.15, depth));
-        if hi > 0.028 && lo < 0.115 {
-            sag += 6.0 * 0.115 * fade * (dr / 0.087).powi(2);
+        let (r_lo, r_hi) = if self.cambial_fluting > 0.0 {
+            (fluting::CAMBIAL_R_LO, fluting::CAMBIAL_R_HI)
+        } else {
+            (fluting::FURROW_R_LO, fluting::FURROW_R_HI)
+        };
+        let fade_span = r_hi - r_lo;
+        let active_fade =
+            depth > 0.0 && !(self.cambial_fluting > 0.0 && root) && hi > r_lo && lo < r_hi;
+        if active_fade {
+            sag += 6.0 * r_hi * depth * (dr / fade_span).powi(2);
         }
         if hi > 0.01 && lo < 0.075 {
             // Narrow axis r/sqrt(1+L): bound half of |(rL)''| plus
             // 3r L'²/4, and the cross term with the fading crest.
-            let load = 0.36 * smoothstep(0.0, 0.04, self.lobe_depth);
+            let load = 0.36 * smoothstep(0.0, 0.04, self.furrow_depth);
             let slope = 1.5 * (0.20 / 0.061 + load / 0.03);
             let bend = 3.0 * (0.20 * 0.075 / (0.061 * 0.061) + load * 0.04 / (0.03 * 0.03));
             let r = hi.min(0.075);
-            let oval = (1.0 + depth) * (bend + 0.75 * r * slope * slope);
-            sag += (oval + r * slope * 1.5 * fade / 0.087) * dr * dr;
+            let oval = (1.0 + depth_eff) * (bend + 0.75 * r * slope * slope);
+            let cross = if active_fade {
+                r * slope * 1.5 * depth / fade_span
+            } else {
+                0.0
+            };
+            sag += (oval + cross) * dr * dr;
         }
         if trunk && !self.collars.is_empty() {
             sag += super::super::super::buttress::vertical_sag_8x(
@@ -272,13 +276,9 @@ impl Curve {
         sag
     }
 
-    /// The most a lobed ring stands out past its radius, as a factor of it.
+    /// The most a fluted ring stands out past its radius, as a factor of it.
     pub fn lobe(&self) -> f64 {
-        if self.lobes > 0 {
-            1.0 + self.lobe_depth.abs()
-        } else {
-            1.0
-        }
+        1.0 + super::super::super::fluting::max_flute_depth(self.cambial_fluting, self.furrow_depth)
     }
 
     /// How fast the radius changes along the curve at point `g` of a run of

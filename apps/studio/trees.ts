@@ -90,7 +90,9 @@ export function libraryJob(family: GrowerParams["family"], capture: boolean, sig
 export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   const { form, wood } = family.traits;
   const { light } = family.supernatural;
-  const { element, canopy } = family;
+  const { element, canopy, surface } = family;
+  if (surface.cambialFluting === undefined) surface.cambialFluting = 0;
+  if (surface.spiralGrain === undefined) surface.spiralGrain = 0;
   if (form.limbLift === undefined) form.limbLift = 0;
   if (form.apicalRelax === undefined) form.apicalRelax = 0;
   if (form.apicalRelaxHeightM === undefined) form.apicalRelaxHeightM = 0;

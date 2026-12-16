@@ -57,11 +57,10 @@ fn needle_origins_touch_rendered_facets_across_bends_and_sockets() {
     let box_of = Reference::spanning(Vec3::new(-0.05, 0.95, -0.05), Vec3::new(0.20, 1.25, 0.10));
     let step = box_of.step();
     let slack = step.x.max(step.y).max(step.z) / 2.;
-    for (segments, lobes) in [(3, 0), (7, 0), (20, 0), (20, 5)] {
+    for (segments, cambial_fluting) in [(3, 0.0), (7, 0.0), (20, 0.0), (32, 0.7)] {
         let params = SurfaceParams {
             radial_segments: segments,
-            lobes,
-            lobe_depth: if lobes == 0 { 0.0 } else { 0.16 },
+            cambial_fluting,
             flare_depth: 0.0,
             ..SurfaceParams::default()
         };

@@ -289,17 +289,29 @@ impl Curve {
 
     /// A tube ring's vertices.
     fn polygon(&self, ring: &Ring, trunk: bool, root: bool, out: &mut Tessellation) {
+        let basis = super::super::fluting::CambialBasis::from_seed(self.flute_seed);
         for k in 0..ring.sides {
             let angle = std::f64::consts::TAU * f64::from(k) / f64::from(ring.sides);
             let (position, normal) = match ring.shape {
                 Some(shape) => self.cell_vertex(shape, angle),
-                None => self.vertex(&ring.point, angle, ring.slope, trunk, root),
+                None => self.vertex_with_basis(&ring.point, angle, ring.slope, trunk, root, &basis),
+            };
+            let coord_angle = if ring.shape.is_some() {
+                angle
+            } else {
+                super::super::fluting::grain_angle(
+                    self.spiral_grain,
+                    ring.point.along,
+                    self.height,
+                    angle,
+                    root,
+                )
             };
             push(
                 out,
                 position,
                 normal,
-                [ring.point.along, angle],
+                [ring.point.along, coord_angle],
                 ring.point.radius,
                 ring.point.sky_visibility,
             );
@@ -369,9 +381,8 @@ impl Curve {
         (p, (p - cell.centre(ring)).normalized())
     }
 
-    /// A ring's point at `angle`, with the tube's own normal there: the
-    /// radial direction tilted by the lobes' turn, any root-aligned trunk
-    /// buttress ribs, and the radius's axial slope.
+    /// A ring's point at `angle`, with the tube's own normal there.
+    #[cfg(test)]
     fn vertex(
         &self,
         p: &CurvePoint,
@@ -380,22 +391,38 @@ impl Curve {
         trunk: bool,
         root: bool,
     ) -> (Vec3, Vec3) {
+        let basis = super::super::fluting::CambialBasis::from_seed(self.flute_seed);
+        self.vertex_with_basis(p, angle, slope, trunk, root, &basis)
+    }
+
+    fn vertex_with_basis(
+        &self,
+        p: &CurvePoint,
+        angle: f64,
+        slope: f64,
+        trunk: bool,
+        root: bool,
+        basis: &super::super::fluting::CambialBasis,
+    ) -> (Vec3, Vec3) {
         let (sin, cos) = angle.sin_cos_fixed();
         let radial = p.normal * cos + p.binormal * sin;
         let around = p.binormal * cos - p.normal * sin;
-        let phase = std::f64::consts::TAU * self.twist_rate * (p.along / self.height);
-        let lobes = f64::from(self.lobes);
-        let (profile, flute_turn) = if self.lobes == 0 {
-            (1.0, 0.0)
-        } else {
-            let a = lobes * (angle + phase);
-            let depth = self.lobe_depth * super::super::section::fluting(p.radius, self.lobe_depth);
-            (1.0 + depth * a.cos_fixed(), -depth * lobes * a.sin_fixed())
-        };
+        let (profile, flute_turn, d_flute_ds) = super::super::fluting::eval_profile(
+            self.cambial_fluting,
+            self.spiral_grain,
+            self.furrow_depth,
+            basis,
+            self.height,
+            p.radius,
+            p.along,
+            slope,
+            angle,
+            root,
+        );
         let load = if root {
             super::super::section::root_oval_load(p.radius, p.centre.y)
         } else {
-            super::super::section::oval_load(p.radius, self.lobe_depth)
+            super::super::section::oval_load(p.radius, self.furrow_depth)
         };
         let (scale, derivative) = super::super::section::oval_with_load(load, radial.y, around.y);
         let turn = flute_turn * scale + profile * derivative;
@@ -409,8 +436,7 @@ impl Curve {
         let width = r_eff * profile;
         let d_width_dtheta = b_dtheta * profile + r_eff * turn;
         let tg = tangent(p);
-        let d_phase_ds = std::f64::consts::TAU * self.twist_rate / self.height;
-        let d_prof_ds = flute_turn * scale * d_phase_ds;
+        let d_prof_ds = d_flute_ds * scale;
         let d_width_ds = (slope + b_dy * tg.y) * profile + r_eff * d_prof_ds;
         let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
         let pos = p.centre + radial * width;

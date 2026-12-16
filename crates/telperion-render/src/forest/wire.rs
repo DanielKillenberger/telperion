@@ -41,7 +41,7 @@ mod packed;
 pub(crate) use packed::{decode_packed_tree, encode_packed_tree, PackedWire};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 5;
+const VERSION: u32 = 6;
 
 struct Writer {
     out: Vec<u8>,
@@ -353,9 +353,10 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
     w.f32(m.gust_wavelength);
 
     let c = &mesh.curve;
-    w.u32(c.lobes);
-    w.f64(c.lobe_depth);
-    w.f64(c.twist_rate);
+    w.f64(c.cambial_fluting);
+    w.f64(c.spiral_grain);
+    w.f64(c.furrow_depth);
+    w.u32(c.flute_seed);
     w.f64(c.height);
 
     w.len(c.points.len())?;
@@ -474,9 +475,10 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         gust_wavelength: r.f32()?,
     };
 
-    let lobes = r.u32()?;
-    let lobe_depth = r.f64()?;
-    let twist_rate = r.f64()?;
+    let cambial_fluting = r.f64()?;
+    let spiral_grain = r.f64()?;
+    let furrow_depth = r.f64()?;
+    let flute_seed = r.u32()?;
     let height = r.f64()?;
 
     let n_points = r.count(92)?;
@@ -599,9 +601,10 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         clusters,
         sections,
         collars,
-        lobes,
-        lobe_depth,
-        twist_rate,
+        cambial_fluting,
+        spiral_grain,
+        furrow_depth,
+        flute_seed,
         height,
     };
 

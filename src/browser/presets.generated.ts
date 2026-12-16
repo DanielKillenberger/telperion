@@ -348,16 +348,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.016,
         "flareRadius": 1.76,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -798,16 +797,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.79,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -1248,16 +1246,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.72,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -1698,16 +1695,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.65,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -2148,16 +2144,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.016,
         "flareRadius": 1.58,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -2598,16 +2593,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.95,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -3048,16 +3042,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.72,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -3498,16 +3491,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.86,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -3948,16 +3940,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.28,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -4400,16 +4391,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.016,
         "flareRadius": 1.6,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -4893,16 +4883,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 3
       },
       "surface": {
+        "cambialFluting": 0.58,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 2.25,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0.1,
-        "lobes": 7,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0.12
+        "spiralGrain": 0.22
       },
       "traits": {
         "form": {
@@ -5389,16 +5378,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 2.3
       },
       "surface": {
+        "cambialFluting": 0.62,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 2.25,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0.1,
-        "lobes": 7,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0.12
+        "spiralGrain": 0.18
       },
       "traits": {
         "form": {

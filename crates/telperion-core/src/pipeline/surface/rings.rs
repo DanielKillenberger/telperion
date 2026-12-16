@@ -99,10 +99,11 @@ impl Rings {
 
 /// Sweeps the rings of every solved path: a drawn wood in chunks of at most
 /// `CHUNK_VERTICES` vertices, bare rings in one.
-pub(crate) fn rings(
+pub(crate) fn rings_with_extra(
     tree: &Tree,
     height: f64,
     params: &SurfaceParams,
+    extra: SurfaceExtra,
     sweep: Sweep,
 ) -> Result<Rings> {
     let limit = if sweep.drawn {
@@ -110,17 +111,18 @@ pub(crate) fn rings(
     } else {
         usize::MAX
     };
-    rings_mode(tree, height, params, sweep, None, true, limit)
+    rings_mode(tree, height, params, extra, sweep, None, true, limit)
 }
 
 /// A drawn wood's rings read from `traced`, the curve of the same tree:
 /// its run order, and each run's samples and frames to the bit, never
 /// swept again.
-pub(crate) fn drawn_from(
+pub(crate) fn drawn_from_with_extra(
     traced: &Traced,
     tree: &Tree,
     height: f64,
     params: &SurfaceParams,
+    extra: SurfaceExtra,
     edges: bool,
 ) -> Result<Rings> {
     let sweep = Sweep {
@@ -132,6 +134,7 @@ pub(crate) fn drawn_from(
         tree,
         height,
         params,
+        extra,
         sweep,
         Some(traced),
         true,
@@ -141,10 +144,12 @@ pub(crate) fn drawn_from(
 
 /// The rings, each run swept here or, for a drawn wood, read from the
 /// curve `traced` where one is given.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn rings_mode(
     tree: &Tree,
     height: f64,
     params: &SurfaceParams,
+    extra: SurfaceExtra,
     sweep: Sweep,
     traced: Option<&Traced>,
     parallel_allowed: bool,
@@ -153,7 +158,7 @@ pub(super) fn rings_mode(
     tree.validate()?;
     params.validate()?;
     crate::pipeline::surface::height(height)?;
-    let segments = segments(params);
+    let segments = segments_with_extra(params, extra);
     let edges = if sweep.edges {
         filled(tree.nodes.len(), None)?
     } else {
@@ -182,7 +187,7 @@ pub(super) fn rings_mode(
     }
     tree.validate_solved()?;
     let height = height.max(1e-6);
-    let rounds = angular::Rounds::new(segments, params)?;
+    let rounds = angular::Rounds::new(segments)?;
     let distance = distances(tree)?;
     let owned_collars;
     let collars = match traced {
@@ -197,6 +202,7 @@ pub(super) fn rings_mode(
         tree,
         height,
         params,
+        extra,
         paths,
         distance: &distance,
         rounds: &rounds,
@@ -245,7 +251,7 @@ pub(super) fn rings_mode(
             drop(scratch);
             return match parallel::rings(at, curve, &ordered, &mut out, longest, workers) {
                 Ok(()) => table(ordered, out),
-                Err(_) => rings_mode(tree, height, params, sweep, traced, false, limit),
+                Err(_) => rings_mode(tree, height, params, extra, sweep, traced, false, limit),
             };
         }
     }
@@ -452,6 +458,7 @@ pub(super) struct Swept<'a> {
     pub(super) tree: &'a Tree,
     pub(super) height: f64,
     pub(super) params: &'a SurfaceParams,
+    pub(super) extra: SurfaceExtra,
     pub(super) paths: &'a paths::Paths,
     pub(super) distance: &'a [f64],
     pub(super) rounds: &'a angular::Rounds,
@@ -501,6 +508,7 @@ impl Swept<'_> {
     pub(super) fn ring(&self, sides: usize) -> Ring<'_> {
         Ring {
             params: self.params,
+            extra: self.extra,
             height: self.height,
             angular: self.rounds.of(sides),
             collars: self.collars,
@@ -535,6 +543,7 @@ impl Swept<'_> {
             tree,
             height,
             params,
+            self.extra,
             self.paths,
             path,
             self.distance,
@@ -652,6 +661,7 @@ pub(super) struct Resweep<'t> {
     tree: &'t Tree,
     height: f64,
     params: &'t SurfaceParams,
+    extra: SurfaceExtra,
     ranked: OnceLock<Result<Ranked>>,
 }
 struct Ranked {
@@ -661,11 +671,17 @@ struct Ranked {
     ordered: Vec<(usize, f64)>,
 }
 impl<'t> Resweep<'t> {
-    pub(super) fn new(tree: &'t Tree, height: f64, params: &'t SurfaceParams) -> Self {
+    pub(super) fn new(
+        tree: &'t Tree,
+        height: f64,
+        params: &'t SurfaceParams,
+        extra: SurfaceExtra,
+    ) -> Self {
         Self {
             tree,
             height: height.max(1e-6),
             params,
+            extra,
             ranked: OnceLock::new(),
         }
     }
@@ -675,6 +691,7 @@ impl<'t> Resweep<'t> {
             tree: self.tree,
             height: self.height,
             params: self.params,
+            extra: self.extra,
             paths: &r.paths,
             distance: &r.distance,
             rounds: &r.rounds,
@@ -686,7 +703,7 @@ impl<'t> Resweep<'t> {
         let mut r = Ranked {
             paths: paths(self.tree)?,
             distance: distances(self.tree)?,
-            rounds: angular::Rounds::new(segments(self.params), self.params)?,
+            rounds: angular::Rounds::new(segments_with_extra(self.params, self.extra))?,
             ordered: Vec::new(),
         };
         let at = self.at(&r);

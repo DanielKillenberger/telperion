@@ -6,6 +6,8 @@
 //! stay derived inside their stage, where their inputs exist.
 #[cfg(feature = "geometry")]
 use crate::pipeline::foliage::Reach;
+#[cfg(feature = "geometry")]
+use crate::pipeline::surface::SurfaceExtra;
 use crate::{
     envelope::Envelope,
     math::Vec3,
@@ -125,10 +127,12 @@ pub(crate) struct PlanInput {
 }
 
 /// The rings and the wood swept on them.
+#[cfg(feature = "geometry")]
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SurfaceInput {
     pub(crate) height: f64,
     pub(crate) params: SurfaceParams,
+    pub(crate) extra: SurfaceExtra,
 }
 
 /// Placement: the rows an executor places leaves by.
@@ -146,7 +150,7 @@ impl Inputs {
     /// family's own; read off the family as the supernatural group applies it.
     #[cfg(test)]
     pub(crate) fn of(family: &Family, envelope: Envelope) -> Self {
-        Self::with_surface(family, envelope, family.surface)
+        Self::with_surface(family, envelope, family.surface, 0.0, 0)
     }
 
     /// One ridge depth per tree, using the bark at the base of the stem.
@@ -177,22 +181,37 @@ impl Inputs {
             r_age
         };
         let furrow = m.furrow_strength + mature * (m.mature_furrow_strength - m.furrow_strength);
-        let mut surface = family.surface;
+        let surface = family.surface;
         let wood = family.traits.to_traits().branch_activity();
-        // Keep invalid authored values intact for the surface check, in its
-        // original error order. Match the renderer's ridge enable ramp.
-        if (0.0..=0.9).contains(&surface.lobe_depth) {
-            let ridges = crate::math::smoothstep(0.0, 0.0001, m.ridge_scale);
-            surface.lobe_depth += (0.9 - surface.lobe_depth) * 0.08 * furrow * wood * ridges;
-        }
-        Self::with_surface(family, grown_envelope(tree), surface)
+        // Match the renderer's ridge enable ramp.
+        let ridges = crate::math::smoothstep(0.0, 0.0001, m.ridge_scale);
+        let furrow_depth = 0.9 * 0.08 * furrow * wood * ridges;
+        #[cfg(feature = "geometry")]
+        let min_sides = crate::pipeline::surface::fluting::GROWN_MIN_SIDES;
+        #[cfg(not(feature = "geometry"))]
+        let min_sides = 0;
+        Self::with_surface(
+            family,
+            grown_envelope(tree),
+            surface,
+            furrow_depth,
+            min_sides,
+        )
     }
 
-    fn with_surface(family: &Family, envelope: Envelope, surface: SurfaceParams) -> Self {
+    fn with_surface(
+        family: &Family,
+        envelope: Envelope,
+        surface: SurfaceParams,
+        furrow_depth: f64,
+        min_sides: u32,
+    ) -> Self {
         let applied = family.applied();
         let family = &*applied;
         let skeleton = &family.skeleton;
         let twigs = skeleton.twigs.resolved();
+        #[cfg(not(feature = "geometry"))]
+        let _ = (furrow_depth, min_sides);
         Self {
             plan: PlanInput {
                 element: family.element,
@@ -207,13 +226,26 @@ impl Inputs {
                 #[cfg(feature = "geometry")]
                 reach: twigs.map(|twigs| {
                     let (radii, canopy) = (family.radii, family.canopy);
-                    Reach::from_params(envelope, &twigs, radii, &surface, canopy)
+                    Reach::from_params_with_furrow(
+                        envelope,
+                        &twigs,
+                        radii,
+                        &surface,
+                        furrow_depth,
+                        canopy,
+                    )
                 }),
             },
             #[cfg(feature = "geometry")]
             surface: SurfaceInput {
                 height: envelope.height,
                 params: surface,
+                extra: SurfaceExtra {
+                    furrow_depth,
+                    seed: skeleton.seed,
+                    min_sides,
+                    max_sides: None,
+                },
             },
             #[cfg(feature = "geometry")]
             leaves: LeafInput {

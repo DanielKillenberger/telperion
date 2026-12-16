@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 476);
+    assert_eq!(paths.len(), 475);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -186,7 +186,10 @@ fn the_deprecated_rows_parse_overlay_and_serialise_as_before() {
 fn every_row_has_its_own_rank_on_the_wire() {
     let mut ranks: Vec<u16> = entries().map(|e| e.info().wire).collect();
     ranks.sort_unstable();
-    assert_eq!(ranks, (0..476).collect::<Vec<u16>>());
+    // Retired `/surface/{lobes,lobeDepth,twistRate}` vacated wire ranks 79..=81;
+    // `/surface/{cambialFluting,spiralGrain}` were appended at 476..=477.
+    let expected: Vec<u16> = (0..=477).filter(|r| !(79..=81).contains(r)).collect();
+    assert_eq!(ranks, expected);
 }
 
 /// A row no direct-build stage reads says so: the removed growth path's own
