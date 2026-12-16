@@ -526,3 +526,265 @@ fn original_trunk_stays_tall_even_when_basal_sister_overtakes_is_main() {
         "original order-0 trunk must stay tall (>= 10 m) even when a basal sister overtakes is_main; got {order0_max_z:.2} m"
     );
 }
+
+#[test]
+fn relay_prob_eff_is_continuous_at_sympodial_order_decay_one() {
+    let mc = ModelConstants::default();
+    let mut t = Preset::OregonWhiteOak.parameters().traits.to_traits();
+    t.sympodial_abort = 0.5;
+    t.sympodial_order_decay = 1.0;
+    for order in [1u8, 2, 3] {
+        let p0 = t.relay_prob_eff(1.0, 0.0, order, 0.0, &mc);
+        let p_mid = t.relay_prob_eff(1.0, 0.0, order, 0.5, &mc);
+        let p_near = t.relay_prob_eff(1.0, 0.0, order, 0.999_999, &mc);
+        let p1 = t.relay_prob_eff(1.0, 0.0, order, 1.0, &mc);
+        assert!(p0.abs() < 1e-12, "order={order} r=0 must be 0, got {p0}");
+        assert!(
+            (p_mid - 0.25).abs() < 1e-12,
+            "order={order} r=0.5 must be 0.25, got {p_mid}"
+        );
+        assert!(
+            (p1 - 0.5).abs() < 1e-12,
+            "order={order} r=1.0 must be 0.5, got {p1}"
+        );
+        assert!(
+            (p1 - p_near).abs() < 1e-5,
+            "order={order} relay_prob_eff must be continuous as r->1: p_near={p_near} p1={p1}"
+        );
+    }
+}
+
+#[test]
+fn undamaged_basal_release_avoids_epi_pa_floor_inflation() {
+    let mc = ModelConstants::default();
+    let fam = river_birch_family(1, 1.0);
+    let g = grow_closed_loop(&fam.traits.to_traits(), &mc, 1, 10);
+    assert!(g.alive);
+    let mut checked = 0usize;
+    for (i, s) in g.arena.segs.iter().enumerate() {
+        if s.alive()
+            && s.parent != u32::MAX
+            && g.arena.seg_reiter(i) > 0.85
+            && g.arena.seg_reiter(s.parent as usize) == 0.0
+        {
+            checked += 1;
+            let par_pa = g.arena.segs[s.parent as usize].pa;
+            // With reit near 1.0 on an undamaged collar segment, basal PA should
+            // remain close to juvenile parent PA, not jumped toward epi_pa_floor (0.35).
+            assert!(
+                s.pa < par_pa + 0.15,
+                "basal birth {i} (reit={:.2}) PA={:.3} jumped far above collar PA={:.3}",
+                g.arena.seg_reiter(i),
+                s.pa,
+                par_pa
+            );
+        }
+    }
+    assert!(checked >= 1, "must inspect at least one basal birth");
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn short_collar_sprout_and_leaning_parent_attach_at_exact_station() {
+    use super::arena::{Arena, FLAG_ALIVE};
+    use super::convert::{tree_from_parts, tree_with_owners, SeasonPose};
+    use super::light::LightField;
+    use super::sag::SaggedPose;
+    use crate::math::Vec3;
+    use crate::pipeline::GrowInput;
+
+    let make_seg = |parent: u32,
+                    key: u64,
+                    base: [f32; 3],
+                    tip: [f32; 3],
+                    heading: [f32; 3],
+                    length: f64,
+                    section: f64,
+                    birth_year: u16,
+                    order: u8| {
+        Segment {
+            parent,
+            key,
+            drive: 0.0,
+            recruitment: 1.0,
+            base,
+            tip,
+            heading,
+            side: [0.0, 1.0, 0.0],
+            length,
+            path_len: length,
+            section,
+            sapwood: section,
+            pa: 0.05,
+            peak_distal_leaf: 0.0,
+            dormant_buds: 0.0,
+            cohort_start: 0,
+            cohort_len: 0,
+            birth_year,
+            bare_years: 0,
+            order,
+            flags: FLAG_ALIVE,
+            wound: 0,
+        }
+    };
+
+    let fam = river_birch_family(1, 0.85);
+    let traits = fam.traits.to_traits();
+    let input = GrowInput::of(&fam).expect("grow input");
+    let light = LightField::build(&[], traits.extinction_k);
+
+    // Case A: vertical 1.0 m collar segment with a short 0.02 m basal sprout at t = 0.08.
+    let mut arena = Arena::default();
+    arena.segs.push(make_seg(
+        u32::MAX,
+        1,
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, 1.0],
+        1.0,
+        0.01,
+        0,
+        0,
+    ));
+    arena.segs.push(make_seg(
+        0,
+        2,
+        [0.0, 0.0, 0.08],
+        [0.01, 0.0, 0.10],
+        [0.4472, 0.0, 0.8944],
+        0.0224,
+        0.0004,
+        1,
+        1,
+    ));
+    arena.reiter = vec![0.0, 0.85];
+
+    let pose = SaggedPose {
+        bases: vec![[0.0, 0.0, 0.0], [0.0, 0.0, 0.08]],
+        tips: vec![[0.0, 0.0, 1.0], [0.01, 0.0, 0.10]],
+        headings: vec![[0.0, 0.0, 1.0], [0.4472, 0.0, 0.8944]],
+        sides: vec![[0.0, 1.0, 0.0], [0.0, 1.0, 0.0]],
+    };
+    let (tree, owners) =
+        tree_with_owners(&arena, &light, &pose, 5, &traits, &input).expect("convert vertical");
+    let sprout_idx = owners
+        .iter()
+        .position(|&o| o == 1)
+        .expect("sprout node emitted");
+    let sprout_node = &tree.nodes[sprout_idx];
+    let anchor = &tree.nodes[sprout_node.parent.unwrap() as usize];
+    assert!(
+        (anchor.position.y - 0.08).abs() < 1e-4,
+        "short sprout anchor y={:.5} should match exact station 0.08",
+        anchor.position.y
+    );
+    assert!(
+        sprout_node.position.y > anchor.position.y,
+        "short sprout must rise upward without hook: anchor_y={:.5} node_y={:.5}",
+        anchor.position.y,
+        sprout_node.position.y
+    );
+
+    // Case B: leaning/drooping parent (z decreases along parent) with basal sprout at t = 0.35.
+    let mut arena_b = Arena::default();
+    arena_b.segs.push(make_seg(
+        u32::MAX,
+        1,
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, -0.3],
+        [0.9578, 0.0, -0.2873],
+        (1.0_f64 + 0.09).sqrt(),
+        0.01,
+        0,
+        0,
+    ));
+    let b_pos = [0.35, 0.0, -0.105];
+    arena_b.segs.push(make_seg(
+        0,
+        2,
+        [0.35, 0.0, -0.105],
+        [0.40, 0.0, 0.05],
+        [0.3162, 0.0, 0.9487],
+        0.16,
+        0.0004,
+        1,
+        1,
+    ));
+    arena_b.reiter = vec![0.0, 0.85];
+    let pose_b = SaggedPose {
+        bases: vec![[0.0, 0.0, 0.0], b_pos],
+        tips: vec![[1.0, 0.0, -0.3], [0.40, 0.0, 0.05]],
+        headings: vec![[0.9578, 0.0, -0.2873], [0.3162, 0.0, 0.9487]],
+        sides: vec![[0.0, 1.0, 0.0], [0.0, 1.0, 0.0]],
+    };
+    let (tree_b, owners_b) =
+        tree_with_owners(&arena_b, &light, &pose_b, 5, &traits, &input).expect("convert leaning");
+    let b_idx = owners_b
+        .iter()
+        .position(|&o| o == 1)
+        .expect("leaning sprout node emitted");
+    let b_anchor = &tree_b.nodes[tree_b.nodes[b_idx].parent.unwrap() as usize];
+    // to_yup([0.35, 0.0, -0.105]) = (0.35, -0.105, 0.0)
+    let expected = Vec3::new(0.35, -0.105, 0.0);
+    assert!(
+        b_anchor.position.distance(expected) < 1e-4,
+        "leaning parent anchor {:?} should match exact 3D station {:?}",
+        b_anchor.position,
+        expected
+    );
+
+    // Case C: spring elongation continuity as shoot_elong -> 1.0 on a basal birth year
+    // when t_raw < 0.01 forces clamping to the 0.01 interior collar station.
+    let mut arena_c = Arena::default();
+    arena_c.segs.push(make_seg(
+        u32::MAX,
+        1,
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, 1.0],
+        1.0,
+        0.01,
+        0,
+        0,
+    ));
+    arena_c.segs.push(make_seg(
+        0,
+        2,
+        [0.0, 0.0, 0.0],
+        [0.15, 0.0, 0.45],
+        [0.3162, 0.0, 0.9487],
+        0.4743,
+        0.0004,
+        5, // born in current committed year 5
+        1,
+    ));
+    arena_c.reiter = vec![0.0, 0.85];
+    let pose_c = SaggedPose {
+        bases: vec![[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+        tips: vec![[0.0, 0.0, 1.0], [0.15, 0.0, 0.45]],
+        headings: vec![[0.0, 0.0, 1.0], [0.3162, 0.0, 0.9487]],
+        sides: vec![[0.0, 1.0, 0.0], [0.0, 1.0, 0.0]],
+    };
+    let s_near = SeasonPose {
+        shoot_elong: 0.999,
+        ..SeasonPose::summer()
+    };
+    let t_near =
+        tree_from_parts(&arena_c, &light, &pose_c, 5, &traits, &input, s_near).expect("near full");
+    let t_full = tree_from_parts(
+        &arena_c,
+        &light,
+        &pose_c,
+        5,
+        &traits,
+        &input,
+        SeasonPose::summer(),
+    )
+    .expect("full");
+    let tip_near = t_near.nodes.last().unwrap().position;
+    let tip_full = t_full.nodes.last().unwrap().position;
+    assert!(
+        tip_near.distance(tip_full) < 1e-3,
+        "spring elongation must approach raw_p1 without jump at elong=1.0: near={tip_near:?} full={tip_full:?}"
+    );
+}

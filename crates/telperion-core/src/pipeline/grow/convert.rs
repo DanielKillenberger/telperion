@@ -396,12 +396,14 @@ fn convert_parts(
     } else {
         Vec::new()
     };
-    let mut has_basal_child = if has_reiter {
-        try_vec(n, false, "skeleton")?
+    let mut basal_child_count = if has_reiter {
+        try_vec(n, 0usize, "skeleton")?
     } else {
         Vec::new()
     };
+    let mut basal_stations: Vec<(u32, f64)> = Vec::new();
     if has_reiter {
+        let mut total_basal = 0usize;
         for i in 0..n {
             let s = &segs[i];
             if s.alive()
@@ -410,25 +412,68 @@ fn convert_parts(
                 && arena.seg_reiter(s.parent as usize) == 0.0
             {
                 is_basal_birth[i] = true;
-                has_basal_child[s.parent as usize] = true;
+                basal_child_count[s.parent as usize] += 1;
+                total_basal += 1;
             }
+        }
+        if total_basal > 0 {
+            basal_stations
+                .try_reserve(total_basal)
+                .map_err(|_| Error::Memory {
+                    store: "skeleton",
+                    needed: (total_basal as u64) * (std::mem::size_of::<(u32, f64)>() as u64),
+                })?;
+            for i in 0..n {
+                if !is_basal_birth[i] {
+                    continue;
+                }
+                let pu = segs[i].parent as usize;
+                let par_p0 = to_yup(pose.bases[pu]);
+                let par_p1 = to_yup(pose.tips[pu]);
+                let par_vec = par_p1 - par_p0;
+                let par_len_sq = par_vec.dot(par_vec);
+                let raw_p0 = to_yup(pose.bases[i]);
+                let t_raw = if par_len_sq > 1e-12 {
+                    (raw_p0 - par_p0).dot(par_vec) / par_len_sq
+                } else {
+                    1.0
+                };
+                // Keep interior collar stations strictly above node 0 so surface/paths.rs
+                // does not treat basal stems as duplicate trunk runs.
+                let t_station = if t_raw < 0.01 {
+                    0.01
+                } else if t_raw > 1.0 {
+                    1.0
+                } else {
+                    t_raw
+                };
+                basal_stations.push((pu as u32, t_station));
+            }
+            basal_stations.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
         }
     }
 
-    let seg_substeps = |i: usize, length: f64| -> usize {
-        let base = seg_steps(length, has_rosette_or_bases && is_main[i]);
-        if has_reiter && has_basal_child[i] {
-            base.max(((length / 0.09).ceil() as usize).clamp(4, 14))
-        } else {
-            base
-        }
-    };
-
     let mut cap = 1usize;
+    let mut max_stations = 0usize;
     for (i, s) in segs.iter().enumerate() {
         if s.alive() {
-            cap = cap.saturating_add(seg_substeps(i, s.length));
+            let base = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
+            let extra = if has_reiter { basal_child_count[i] } else { 0 };
+            let seg_cap = base.saturating_add(extra);
+            cap = cap.saturating_add(seg_cap);
+            if extra > 0 && seg_cap > max_stations {
+                max_stations = seg_cap;
+            }
         }
+    }
+    let mut stations: Vec<f64> = Vec::new();
+    if max_stations > 0 {
+        stations
+            .try_reserve(max_stations)
+            .map_err(|_| Error::Memory {
+                store: "skeleton",
+                needed: (max_stations as u64) * (std::mem::size_of::<f64>() as u64),
+            })?;
     }
     let per_node = std::mem::size_of::<Node>()
         + std::mem::size_of::<[f32; 6]>()
@@ -618,45 +663,30 @@ fn convert_parts(
             (raw_p0, false)
         };
         // During spring unfolding or for interior basal collar births, anchor
-        // lateral buds to the closest emitted node along the parent so the
-        // rendered run exits directly from the collar without jumping to the tip.
+        // lateral buds to the closest emitted node along the parent by 3D
+        // distance so the rendered run exits directly from its collar station
+        // regardless of parent lean or sprout length.
         let basal_anchor = has_reiter && is_basal_birth[i];
         if (is_lateral && shifted || basal_anchor) && s.parent != u32::MAX {
             let pu = s.parent as usize;
             let first = seg_first_node[pu];
             let last = seg_tip_node[pu];
             if first != u32::MAX && last != u32::MAX && first <= last {
-                let best_idx = if basal_anchor && !shifted {
-                    // Pick the highest interior node on the collar segment at or
-                    // below the bud's exit height so even short newly-woken
-                    // basal sprouts rise cleanly upward from the collar.
-                    let mut chosen = first;
-                    for cand in first..=last {
-                        if nodes[cand as usize].position.y <= p0.y + 1e-6 {
-                            chosen = cand;
-                        } else {
-                            break;
-                        }
+                let mut best = last;
+                let mut best_d2 =
+                    (nodes[last as usize].position - p0).dot(nodes[last as usize].position - p0);
+                for cand in first..last {
+                    let diff = nodes[cand as usize].position - p0;
+                    let d2 = diff.dot(diff);
+                    if d2 < best_d2 {
+                        best_d2 = d2;
+                        best = cand;
                     }
-                    chosen
-                } else {
-                    let mut best = last;
-                    let mut best_d2 = (nodes[last as usize].position - p0)
-                        .dot(nodes[last as usize].position - p0);
-                    for cand in first..last {
-                        let diff = nodes[cand as usize].position - p0;
-                        let d2 = diff.dot(diff);
-                        if d2 < best_d2 {
-                            best_d2 = d2;
-                            best = cand;
-                        }
-                    }
-                    best
-                };
-                par_node = best_idx;
+                }
+                par_node = best;
                 if basal_anchor && !shifted {
-                    p0 = nodes[best_idx as usize].position;
-                    if best_idx != last {
+                    p0 = nodes[best as usize].position;
+                    if best != last {
                         is_lateral = true;
                     }
                 }
@@ -684,18 +714,66 @@ fn convert_parts(
         } else {
             r
         };
-        let p1 = if elong < 1.0 || shifted {
+        let p1 = if shifted {
             Vec3::new(
                 p0.x + (raw_p1.x - raw_p0.x) * elong,
                 p0.y + (raw_p1.y - raw_p0.y) * elong,
                 p0.z + (raw_p1.z - raw_p0.z) * elong,
+            )
+        } else if elong < 1.0 {
+            // Interpolate from the actual anchor `p0` to `raw_p1` so spring
+            // elongation approaches `raw_p1` continuously as `elong -> 1.0`
+            // even when `p0` was anchored to an interior collar station.
+            Vec3::new(
+                p0.x + (raw_p1.x - p0.x) * elong,
+                p0.y + (raw_p1.y - p0.y) * elong,
+                p0.z + (raw_p1.z - p0.z) * elong,
             )
         } else {
             raw_p1
         };
         let h_y = to_yup(pose.headings[i]);
         let s_y = to_yup(pose.sides[i]);
-        let steps = seg_substeps(i, s.length);
+        let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
+        let has_extra_stations = has_reiter && basal_child_count[i] > 0;
+        if has_extra_stations {
+            stations.clear();
+            for st in 1..=steps {
+                stations.push((st as f64) / (steps as f64));
+            }
+            let start = basal_stations.partition_point(|&(pu, _)| pu < i as u32);
+            for &(pu, t_st) in &basal_stations[start..] {
+                if pu != i as u32 {
+                    break;
+                }
+                if elong >= 1.0 {
+                    stations.push(t_st);
+                } else if t_st < elong {
+                    let f_scaled = t_st / elong;
+                    if f_scaled > 0.01 && f_scaled < 1.0 {
+                        stations.push(f_scaled);
+                    }
+                }
+            }
+            stations.sort_by(f64::total_cmp);
+            // Deduplicate near-coincident fractions while keeping the terminal 1.0 station.
+            let mut w = 0usize;
+            for r_idx in 0..stations.len() {
+                let f = stations[r_idx];
+                if w == 0 || (f - stations[w - 1]).abs() > 1e-4 {
+                    stations[w] = f;
+                    w += 1;
+                } else if (f - 1.0).abs() <= 1e-6 {
+                    stations[w - 1] = 1.0;
+                }
+            }
+            stations.truncate(w);
+        }
+        let n_emit = if has_extra_stations {
+            stations.len()
+        } else {
+            steps
+        };
         let run_branch = if is_lateral || par_node == 0 {
             nodes.len() as u32
         } else {
@@ -714,14 +792,20 @@ fn convert_parts(
             0.5 * (p0.y + p1.y),
             0.5 * (p0.z + p1.z),
         );
-        for st in 1..=steps {
-            let f = (st as f64) / (steps as f64);
+        let mut prev_f = 0.0_f64;
+        for st_idx in 0..n_emit {
+            let st = st_idx + 1;
+            let f = if has_extra_stations {
+                stations[st_idx]
+            } else {
+                (st as f64) / (steps as f64)
+            };
             let pos = Vec3::new(
                 p0.x + f * (p1.x - p0.x),
                 p0.y + f * (p1.y - p0.y),
                 p0.z + f * (p1.z - p0.z),
             );
-            if st * 2 == steps {
+            if !has_extra_stations && st * 2 == steps {
                 mid_pt = pos;
             }
             let r_st = r + (tip_r - r) * f;
@@ -774,7 +858,13 @@ fn convert_parts(
                 s_y.z as f32,
             ]);
             keys.push((s.key as u32).wrapping_add(st as u32));
-            lengths.push((s.length * elong / (steps as f64)).max(0.002));
+            let df = if has_extra_stations {
+                f - prev_f
+            } else {
+                1.0 / (steps as f64)
+            };
+            lengths.push((s.length * elong * df).max(0.002));
+            prev_f = f;
             par_node = idx;
         }
         seg_first_node[i] = first_emitted;

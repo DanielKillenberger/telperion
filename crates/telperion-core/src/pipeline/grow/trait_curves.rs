@@ -203,7 +203,8 @@ impl Traits {
     }
 
     /// Sympodial relay splitting probability accounting for basal reiteration
-    /// (`reit == 0.0` is bit-identical to `relay_prob`).
+    /// (`reit == 0.0` is bit-identical to `relay_prob`; smooth across `reit in [0, 1]`
+    /// even at `sympodial_order_decay == 1.0`).
     #[inline]
     pub(crate) fn relay_prob_eff(
         &self,
@@ -219,11 +220,9 @@ impl Traits {
         if h_ramp > 0.0 && pa < mc.relay_pa_max {
             let base = self.sympodial_abort * h_ramp * (1.0 - pa / mc.relay_pa_max);
             if self.sympodial_order_decay > 0.0 && order > 0 {
-                let o = f64::from(order) * (1.0 - reit);
-                base * crate::math::Transcendental::powf_fixed(
-                    1.0 - self.sympodial_order_decay,
-                    o * o,
-                )
+                let o = i32::from(order);
+                let d_order = (1.0 - self.sympodial_order_decay).powi(o * o);
+                base * (d_order + reit * (1.0 - d_order))
             } else {
                 base
             }

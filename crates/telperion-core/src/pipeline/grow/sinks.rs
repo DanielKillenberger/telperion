@@ -347,7 +347,13 @@ pub fn build_sink_candidates(
                         .min(1.0);
                 let pa_epi = if reit > 0.0 {
                     let pa_basal = (s.pa + pa_step_eff * (1.0 - reit)).min(1.0);
-                    pa_epi_std + reit * (pa_basal - pa_epi_std)
+                    let basal_share = if p_basal > 0.0 {
+                        p_basal / p_wake.max(mc.eps_div)
+                    } else {
+                        0.0
+                    };
+                    let blend = basal_share.max(reit);
+                    pa_epi_std + blend * (pa_basal - pa_epi_std)
                 } else {
                     pa_epi_std
                 };

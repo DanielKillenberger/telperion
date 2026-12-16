@@ -4566,18 +4566,6 @@
     "reason": "Exact dormancy fast-path delegating to `extension` when basal reiteration is inactive or on order-0 trunks; sets no cap (basitony-multistem)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". clamp ( 4 , 14 )",
-    "classification": "algorithm",
-    "reason": "Subdivision step count along a collar segment that bears basal exits so interior attachments stay within ~9 cm of the bud exit height; sets no cap on segment or stem count (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". max ( ( ( length / 0 . 09 ) . ceil ( ) as usize ) . clamp ( 4 , 14 ) )",
-    "classification": "algorithm",
-    "reason": "Refines collar segment subdivision when basal shoots exit along its interior while preserving any finer rosette subdivision; sets no cap on generation (basitony-multistem)."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
