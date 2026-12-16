@@ -569,22 +569,23 @@ pub fn build_proposal_with_reiter(
                 let (phi0, dom_frac) = if traits.crown_arrest > 0.0 && stem_weight > 0.0 {
                     let a = traits.crown_release_at(base[2]) * stem_weight;
                     let ceil_a = traits.crown_ceiling_at(base[2]) * stem_weight;
-                    // Organize summit candelabra forks around 360° via phyllotaxis while keeping
-                    // the lower summit split centered (`dom_frac ~ 0.34`), then flaring into a
-                    // wide symmetric terminal Y-fork (`dom_frac -> 0.82`) at the very summit so
-                    // the leader merges cleanly into an outward candelabra arm with zero blunt pole.
-                    let phi_root =
-                        unit_f64(key_mix(segs[0].key, 0, TAG_RELAY_DOM, 2)) * std::f64::consts::TAU;
-                    let jitter =
-                        (unit_f64(key_mix(s.key, u64::from(year), TAG_RELAY_DOM, 3)) - 0.5) * 0.55;
-                    let phi_cand = phi_root + f64::from(year) * traits.phyllotaxis_rad + jitter;
-                    let mut d = (phi_cand - phi0_raw).rem_euclid(std::f64::consts::TAU);
+                    // Keep shortest-angle winding independent of `phyllotaxis_rad`, then
+                    // add the continuous phyllotactic rotation afterward so walking
+                    // `phyllotaxis_rad` never crosses a ±π branch cut.
+                    let phi_base = unit_f64(key_mix(segs[0].key, 0, TAG_RELAY_DOM, 2))
+                        * std::f64::consts::TAU
+                        + (unit_f64(key_mix(s.key, u64::from(year), TAG_RELAY_DOM, 3)) - 0.5)
+                            * 0.55;
+                    let mut d = (phi_base - phi0_raw).rem_euclid(std::f64::consts::TAU);
                     if d > std::f64::consts::PI {
                         d -= std::f64::consts::TAU;
                     }
                     let dom_f = mc.relay_dom_angle_frac
                         + ceil_a * (0.82 - mc.relay_dom_angle_frac).max(0.0);
-                    (phi0_raw + a * d, dom_f)
+                    (
+                        phi0_raw + a * (d + f64::from(year) * traits.phyllotaxis_rad),
+                        dom_f,
+                    )
                 } else {
                     (phi0_raw, mc.relay_dom_angle_frac)
                 };
@@ -872,8 +873,8 @@ pub fn build_proposal_with_reiter(
                         };
                         let l_lat_j = l_lat * lat_bud * vigor_mult * (1.0 - 0.26 * inter);
                         let (h_lat_raw, s_lat_raw) = tilt_from_frame(leader, frame, phi, ins_j);
-                        let (h_lat, s_lat) = if traits.crown_arrest > 0.0 {
-                            let c_att = traits.crown_ceiling_at(attach_pos[2]);
+                        let (h_lat, s_lat) = if traits.crown_arrest > 0.0 && opp < 1.0 {
+                            let c_att = traits.crown_ceiling_at(attach_pos[2]) * (1.0 - opp);
                             if c_att > 0.0 && h_lat_raw[2] > 0.0 {
                                 let hz_new = h_lat_raw[2] * (1.0 - 0.88 * c_att);
                                 let h_flat =
@@ -942,8 +943,8 @@ pub fn build_proposal_with_reiter(
                                 // and sits at exact `attach_pos` (`Δs = 0`) at `opp = 1.0`.
                                 let twin_t = 1.0 + opp * (t_attach - 1.0);
                                 let twin_base = add(base, scale(leader, twin_t * l_new));
-                                let (h_twin, s_twin) = if traits.crown_arrest > 0.0 {
-                                    let c_att = traits.crown_ceiling_at(twin_base[2]);
+                                let (h_twin, s_twin) = if traits.crown_arrest > 0.0 && opp < 1.0 {
+                                    let c_att = traits.crown_ceiling_at(twin_base[2]) * (1.0 - opp);
                                     if c_att > 0.0 && h_twin_raw[2] > 0.0 {
                                         let hz_new = h_twin_raw[2] * (1.0 - 0.88 * c_att);
                                         let h_flat = unit_or(

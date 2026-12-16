@@ -187,8 +187,7 @@ impl Traits {
     /// Upper crown-ceiling height (m) coupled smoothly to `release_height_m()` and `crown_arrest`.
     #[inline]
     pub fn crown_ceiling_m(&self) -> f64 {
-        let h = self.release_height_m().max(2.0);
-        h * (1.42 - 0.17 * self.crown_arrest)
+        self.release_height_m() * (1.42 - 0.22 * self.crown_arrest)
     }
 
     /// Smooth tree-wide apical-control release progress in `[0, 1]` completing as
@@ -200,7 +199,7 @@ impl Traits {
         if self.crown_arrest <= 0.0 {
             return 0.0;
         }
-        let h = self.release_height_m().max(2.0);
+        let h = self.release_height_m();
         self.crown_arrest * smoothstep(0.72 * h, 0.96 * h, h_tree)
     }
 
@@ -211,7 +210,7 @@ impl Traits {
         if self.crown_arrest <= 0.0 {
             return 0.0;
         }
-        let h = self.release_height_m().max(2.0);
+        let h = self.release_height_m();
         self.crown_arrest * smoothstep(0.78 * h, 1.02 * h, z)
     }
 
@@ -224,7 +223,7 @@ impl Traits {
         if self.crown_arrest <= 0.0 {
             return 0.0;
         }
-        let h = self.release_height_m().max(2.0);
+        let h = self.release_height_m();
         self.crown_arrest * smoothstep(0.98 * h, self.crown_ceiling_m(), z)
     }
 
@@ -269,7 +268,7 @@ impl Traits {
         if self.crown_arrest <= 0.0 {
             return 0.0;
         }
-        let h = self.release_height_m().max(2.0);
+        let h = self.release_height_m();
         self.crown_arrest * smoothstep(0.92 * h, 1.12 * h, h_tree)
     }
 
@@ -333,7 +332,8 @@ impl Traits {
         let relax_apical = self.apical_relax * smoothstep(0.0, h_relax, h_tree);
         let relax = if self.crown_arrest > 0.0 {
             let arrest_relax = self.crown_apical_release_at(h_tree);
-            1.0 - (1.0 - relax_apical) * (1.0 - arrest_relax)
+            let delayed_legacy = relax_apical * (1.0 - self.crown_arrest);
+            1.0 - (1.0 - delayed_legacy) * (1.0 - arrest_relax)
         } else {
             relax_apical
         };

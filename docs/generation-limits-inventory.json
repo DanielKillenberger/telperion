@@ -5016,24 +5016,6 @@
     "reason": "Positive ceiling/stem height excess above crown-arrest threshold."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
-    "site": ". max ( 0 . 4 )",
-    "classification": "numeric",
-    "reason": "Positive damping transition span floor in metres for crown-arrest height attenuation."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
-    "site": ". max ( 0 . 4 )",
-    "classification": "numeric",
-    "reason": "Positive damping transition span floor in metres for crown-arrest height attenuation."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
-    "site": ". max ( 2 . 0 )",
-    "classification": "algorithm",
-    "reason": "Lower height-scale floor matching heightScale minimum (2.0 m) for crown-arrest release height."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
@@ -5074,36 +5056,6 @@
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
     "reason": "Non-negative acrotonic t_start uplift under summit candelabra release."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
-    "site": ". max ( 2 . 0 )",
-    "classification": "algorithm",
-    "reason": "Lower release-height floor matching heightScale minimum (2.0 m) for crown-arrest ramps."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
-    "site": ". max ( 2 . 0 )",
-    "classification": "algorithm",
-    "reason": "Lower release-height floor matching heightScale minimum (2.0 m) for crown-arrest ramps."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
-    "site": ". max ( 2 . 0 )",
-    "classification": "algorithm",
-    "reason": "Lower release-height floor matching heightScale minimum (2.0 m) for crown-arrest ramps."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
-    "site": ". max ( 2 . 0 )",
-    "classification": "algorithm",
-    "reason": "Lower release-height floor matching heightScale minimum (2.0 m) for crown-arrest ramps."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
-    "site": ". max ( 2 . 0 )",
-    "classification": "algorithm",
-    "reason": "Lower release-height floor matching heightScale minimum (2.0 m) for crown-arrest ramps."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
@@ -5152,5 +5104,17 @@
     "site": "if self . crown_arrest < = 0 . 0 | | stem_weight < = 0 . 0 {",
     "classification": "algorithm",
     "reason": "Dormant fast-path when crownArrest is zero or segment is a non-stem lateral."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive denominator guard in crown-arrest height damping span."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive denominator guard in crown-arrest height damping span."
   }
 ]

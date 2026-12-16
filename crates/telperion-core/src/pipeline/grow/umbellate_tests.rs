@@ -10,23 +10,24 @@ use super::arena::{mark_main_stem, Arena, Segment};
 use super::engine::{grow_closed_loop, GrownTree};
 use super::propose::CommittedNewSeg;
 use super::sinks::SinkCandidate;
-use super::traits::ModelConstants;
+use super::traits::{ModelConstants, Traits};
 use crate::presets::{Family, Preset};
 use std::f64::consts::PI;
 
-const ALL_PRESETS: [Preset; 12] = [
-    Preset::Ordinary,
-    Preset::OregonWhiteOak,
-    Preset::NorwaySpruce,
-    Preset::ScotsPine,
-    Preset::JapaneseMaple,
-    Preset::EuropeanBeech,
-    Preset::SilverBirch,
-    Preset::WeepingWillow,
-    Preset::DatePalm,
-    Preset::YoshinoCherry,
-    Preset::Telperion,
-    Preset::Laurelin,
+const ALL_PRESETS: [(Preset, u64); 12] = [
+    // Exact FNV-1a digests measured on origin/master (98fd21bf0) at seed=7, age=15.
+    (Preset::Ordinary, 10_712_184_622_232_634_377),
+    (Preset::OregonWhiteOak, 1_438_326_298_622_939_241),
+    (Preset::NorwaySpruce, 9_751_203_886_564_445_780),
+    (Preset::ScotsPine, 14_960_079_878_800_153_517),
+    (Preset::JapaneseMaple, 16_431_258_830_267_772_580),
+    (Preset::EuropeanBeech, 16_503_371_260_649_763_315),
+    (Preset::SilverBirch, 5_913_746_653_504_994_604),
+    (Preset::WeepingWillow, 15_983_047_595_096_618_410),
+    (Preset::DatePalm, 17_881_670_678_458_836_771),
+    (Preset::YoshinoCherry, 17_369_519_271_257_741_071),
+    (Preset::Telperion, 4_316_068_453_471_492_721),
+    (Preset::Laurelin, 14_947_347_748_303_057_950),
 ];
 
 fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
@@ -279,13 +280,16 @@ fn structs_unchanged_and_all_presets_dormant_at_zero() {
         assert_eq!(std::mem::size_of::<CommittedNewSeg>(), 152);
     }
     let mc = ModelConstants::default();
-    for preset in ALL_PRESETS {
+    for (preset, base_digest) in ALL_PRESETS {
         let fam = preset.parameters();
         assert_eq!(fam.traits.form.crown_arrest, 0.0, "{preset:?}");
         fam.validate().expect("preset validates");
         let g1 = grow_closed_loop(&fam.traits.to_traits(), &mc, 7, 15);
-        let g2 = grow_closed_loop(&fam.traits.to_traits(), &mc, 7, 15);
-        assert_eq!(digest(&g1.arena), digest(&g2.arena), "{preset:?}");
+        assert_eq!(
+            digest(&g1.arena),
+            base_digest,
+            "{preset:?} diverged from origin/master (98fd21bf0)"
+        );
         assert!(g1.max_eps_flow < 1e-9 && g1.max_eps_stock < 1e-9);
     }
 }
@@ -398,6 +402,14 @@ fn baobab_parenchyma_taper_candelabra_and_seed_diversity() {
                 swell(a, w[1])
             );
         }
+        let n = a.segs.len();
+        let mut above = vec![0.0_f64; n];
+        for i in (0..n).rev().filter(|&i| a.segs[i].alive()) {
+            above[i] += a.seg_leaf_area(i);
+            if a.segs[i].parent != u32::MAX {
+                above[a.segs[i].parent as usize] += above[i];
+            }
+        }
         for (i, s) in a.segs.iter().enumerate() {
             if !s.alive() || s.parent == u32::MAX {
                 continue;
@@ -415,6 +427,15 @@ fn baobab_parenchyma_taper_candelabra_and_seed_diversity() {
                 swell(a, i),
                 swell(a, p)
             );
+            // Match parenchyma_tests.rs swelling-retention invariant (zero abrupt necking):
+            // substantial boughs carrying >= 20% of crown leaf area retain > 50% of parent's excess swell.
+            if above[i] >= 0.2 * above[0] && swell(a, p) > 1.5 {
+                let kept = (swell(a, i) - 1.0) / (swell(a, p) - 1.0);
+                assert!(
+                    kept > 0.5,
+                    "seed {seed}: bough {i} lost parenchyma swell abruptly (kept={kept:.3})"
+                );
+            }
         }
 
         let m = measure_crown(&g);
@@ -557,4 +578,352 @@ fn wire_roundtrip_bounds_and_blend() {
         "blend midpoint {}",
         mid.traits.form.crown_arrest
     );
+}
+
+#[test]
+fn apical_relax_and_sub_2m_release_height_follow_spec_contracts() {
+    use super::arena::{Arena, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
+    use super::light::LightField;
+    use super::pass2::run_pass2a_summer;
+
+    let mc = ModelConstants::default();
+    let mut t = Preset::OregonWhiteOak.parameters().traits.to_traits();
+    t.apical_control = 0.90;
+    t.apical_relax = 1.0;
+    t.apical_relax_height_m = 10.0;
+    t.crown_arrest = 1.0;
+    // C-S1/K-S2/I-S1: below 0.72 * H_r (7.2 m), full apical_control must remain intact.
+    assert!(
+        (t.matured(5.0, &mc).apical_control - 0.90).abs() < 1e-12,
+        "got {}",
+        t.matured(5.0, &mc).apical_control
+    );
+    assert!(
+        (t.matured(9.6, &mc).apical_control - mc.lam_clamp_lo).abs() < 1e-12,
+        "got {}",
+        t.matured(9.6, &mc).apical_control
+    );
+
+    // C-S2/K-S1/K-S4/I-S2/I-S5: sub-2m release height is honored without artificial 2 m floor,
+    // ceiling matches H_r * (1.42 - 0.22 * ca), and tip_g damping begins at 0.88 * H_ceil.
+    t.apical_relax_height_m = 1.0;
+    assert!((t.crown_ceiling_m() - 1.20).abs() < 1e-12);
+    assert!((t.crown_release_at(1.02) - 1.0).abs() < 1e-12);
+    t.apical_relax_height_m = 10.0;
+    assert!((t.crown_ceiling_m() - 12.0).abs() < 1e-12);
+
+    let make_seg = |parent: u32, order: u8, base_z: f32, tip_z: f32| Segment {
+        parent,
+        key: u64::from(order) + 1,
+        drive: 0.0,
+        recruitment: 1.0,
+        base: [0.0, 0.0, base_z],
+        tip: [0.0, 0.0, tip_z],
+        heading: [0.0, 0.0, 1.0],
+        side: [1.0, 0.0, 0.0],
+        length: f64::from(tip_z - base_z),
+        path_len: f64::from(tip_z),
+        section: 1e-3,
+        sapwood: 1e-3,
+        pa: 0.2,
+        peak_distal_leaf: 1.0,
+        dormant_buds: 0.0,
+        cohort_start: 0,
+        cohort_len: 0,
+        birth_year: 0,
+        bare_years: 0,
+        order,
+        flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+        wound: 0,
+    };
+    let mut arena = Arena {
+        segs: vec![
+            make_seg(u32::MAX, 0, 0.0, 10.0),
+            make_seg(0, 1, 10.0, 11.0), // 11.0 m > 0.88 * 12.0 = 10.56 m
+        ],
+        cohorts: Vec::new(),
+        storage: Vec::new(),
+        reiter: Vec::new(),
+    };
+    let light = LightField::build(&[], t.extinction_k);
+    let t_off = Traits {
+        crown_arrest: 0.0,
+        ..t
+    };
+    let s_off = run_pass2a_summer(&mut arena, &light, 11.0, 0.3, 20.0, &t_off, &mc);
+    let g_off = s_off.tip_g(1, &arena, &t_off, &mc);
+    let s_on = run_pass2a_summer(&mut arena, &light, 11.0, 0.3, 20.0, &t, &mc);
+    let g_on = s_on.tip_g(1, &arena, &t, &mc);
+    assert!(
+        g_on < g_off * 0.95,
+        "upward lateral at 11.0 m (> 10.56 m) should be damped: off={g_off} on={g_on}"
+    );
+}
+
+#[test]
+fn opposite_branching_preserves_180_pairing_under_ceiling_flattening() {
+    use super::arena::{FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
+    use super::propose::{build_proposal_with_reiter, plan_proposals_with_reiter, Proposal};
+    use super::rng::{dot, scale, sub, unit_or};
+    use super::sinks::{SinkCandidate, SinkKind};
+
+    let mc = ModelConstants::default();
+    let mut t = Preset::Ordinary.parameters().traits.to_traits();
+    t.apical_relax_height_m = 10.0;
+    t.crown_arrest = 1.0;
+    t.opposite_branching = 1.0;
+    t.branch_readiness = 4.0;
+    t.whorl_strength = 0.0;
+    let inv_s2 = std::f64::consts::FRAC_1_SQRT_2 as f32;
+    let segs = vec![
+        Segment {
+            parent: u32::MAX,
+            key: 11,
+            drive: 0.0,
+            recruitment: 1.0,
+            base: [0.0, 0.0, 0.0],
+            tip: [0.0, 0.0, 11.0],
+            heading: [0.0, 0.0, 1.0],
+            side: [1.0, 0.0, 0.0],
+            length: 11.0,
+            path_len: 11.0,
+            section: 1e-2,
+            sapwood: 1e-2,
+            pa: 0.05,
+            peak_distal_leaf: 5.0,
+            dormant_buds: 0.0,
+            cohort_start: 0,
+            cohort_len: 0,
+            birth_year: 0,
+            bare_years: 0,
+            order: 0,
+            flags: FLAG_ALIVE,
+            wound: 0,
+        },
+        // 45°-inclined lateral right inside the crown ceiling zone (z = 11.5..12.2 m).
+        Segment {
+            parent: 0,
+            key: 29,
+            drive: 0.0,
+            recruitment: 1.0,
+            base: [0.0, 0.0, 11.0],
+            tip: [inv_s2, 0.0, 11.0 + inv_s2],
+            heading: [inv_s2, 0.0, inv_s2],
+            side: [0.0, 1.0, 0.0],
+            length: 1.0,
+            path_len: 12.0,
+            section: 2e-3,
+            sapwood: 2e-3,
+            pa: 0.20,
+            peak_distal_leaf: 1.0,
+            dormant_buds: 0.0,
+            cohort_start: 0,
+            cohort_len: 0,
+            birth_year: 1,
+            bare_years: 0,
+            order: 1,
+            flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+            wound: 0,
+        },
+    ];
+    let cands = vec![SinkCandidate {
+        kind: SinkKind::Apex,
+        seg_idx: 1,
+        weight: 1.0,
+        c_est: 1.0,
+        ref_share: 1.0,
+        l_cap: 0.8,
+        g_val: 1.0,
+        room: 0,
+        relay: 0.0,
+        u_draw: 0.1,
+        grad_light: [0.0, 0.0, 1.0],
+        pa_new: 0.2,
+        share: 1.0,
+        term_check: 1.0,
+    }];
+    let mut plan = Vec::new();
+    let mut prop = Proposal::default();
+    plan_proposals_with_reiter(&mut plan, &segs, &[], &cands, 15, &t, &mc);
+    build_proposal_with_reiter(
+        &mut prop,
+        &plan,
+        1.0,
+        &segs,
+        &[],
+        &cands,
+        0.3,
+        15,
+        &t,
+        &mc,
+        true,
+    );
+    let cont = &prop.meta_segs[0];
+    let lats: Vec<_> = prop.meta_segs.iter().skip(1).collect();
+    assert!(
+        lats.len() >= 2 && lats.len() % 2 == 0,
+        "expected opposite pairs, got {}",
+        lats.len()
+    );
+    for pair in lats.chunks_exact(2) {
+        let p0 = unit_or(
+            sub(
+                pair[0].heading,
+                scale(cont.heading, dot(pair[0].heading, cont.heading)),
+            ),
+            [1.0, 0.0, 0.0],
+        );
+        let p1 = unit_or(
+            sub(
+                pair[1].heading,
+                scale(cont.heading, dot(pair[1].heading, cont.heading)),
+            ),
+            [1.0, 0.0, 0.0],
+        );
+        assert!(
+            dot(p0, p1) < -0.999,
+            "opposite pair lost 180° separation in parent normal plane: dot={}",
+            dot(p0, p1)
+        );
+    }
+}
+
+#[test]
+fn basitony_secondary_trunks_retain_summit_crowns_under_strong_clearing() {
+    use super::arena::{Arena, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
+    use super::light::LightField;
+    use super::pass2::run_pass2a_summer;
+
+    let mc = ModelConstants::default();
+    let mut t = Preset::OregonWhiteOak.parameters().traits.to_traits();
+    t.apical_relax_height_m = 8.0;
+    t.crown_arrest = 1.0;
+    t.basitony = 1.0;
+    t.crown_clear_frac = 0.60;
+    t.crown_clear_strength = 12.0;
+
+    let seg = |parent: u32, order: u8, b: [f32; 3], tip: [f32; 3]| Segment {
+        parent,
+        key: u64::from(order) + 100,
+        drive: 0.0,
+        recruitment: 1.0,
+        base: b,
+        tip,
+        heading: [0.0, 0.0, 1.0],
+        side: [1.0, 0.0, 0.0],
+        length: 1.0,
+        path_len: f64::from(tip[2]),
+        section: 1e-2,
+        sapwood: 1e-2,
+        pa: 0.1,
+        peak_distal_leaf: 1.0,
+        dormant_buds: 0.0,
+        cohort_start: 0,
+        cohort_len: 0,
+        birth_year: 0,
+        bare_years: 0,
+        order,
+        flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+        wound: 0,
+    };
+    let mut arena = Arena {
+        segs: vec![
+            seg(u32::MAX, 0, [0.0, 0.0, 0.0], [0.0, 0.0, 9.5]),
+            seg(0, 1, [0.0, 0.0, 0.2], [0.5, 0.0, 8.5]),
+            seg(1, 2, [0.5, 0.0, 8.0], [1.5, 0.0, 8.3]),
+        ],
+        cohorts: Vec::new(),
+        storage: Vec::new(),
+        reiter: vec![0.0, 1.0, 0.0],
+    };
+    let light = LightField::build(&[], t.extinction_k);
+    let summer = run_pass2a_summer(&mut arena, &light, 9.5, 0.3, 20.0, &t, &mc);
+    let mult = summer.clear_mult_reiter_seg(2, 8.3, 9.5, false, 0.0, 0.0, &t);
+    assert!(
+        (mult - 1.0).abs() < 1e-12,
+        "summit lateral on secondary trunk must not inherit collar fork_z: mult={mult}"
+    );
+}
+
+#[test]
+fn summit_fork_azimuth_is_continuous_across_phyllotaxis_wrap() {
+    use super::arena::{FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
+    use super::propose::{build_proposal_with_reiter, plan_proposals_with_reiter, Proposal};
+    use super::rng::dot;
+    use super::sinks::{SinkCandidate, SinkKind};
+
+    let mc = ModelConstants::default();
+    let mut t = Preset::Ordinary.parameters().traits.to_traits();
+    t.apical_relax_height_m = 10.0;
+    t.crown_arrest = 1.0;
+    let segs = vec![Segment {
+        parent: u32::MAX,
+        key: 77,
+        drive: 0.0,
+        recruitment: 1.0,
+        base: [0.0, 0.0, 0.0],
+        tip: [0.0, 0.0, 9.0],
+        heading: [0.0, 0.0, 1.0],
+        side: [1.0, 0.0, 0.0],
+        length: 9.0,
+        path_len: 9.0,
+        section: 1e-2,
+        sapwood: 1e-2,
+        pa: 0.1,
+        peak_distal_leaf: 5.0,
+        dormant_buds: 0.0,
+        cohort_start: 0,
+        cohort_len: 0,
+        birth_year: 0,
+        bare_years: 0,
+        order: 0,
+        flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+        wound: 0,
+    }];
+    let cands = vec![SinkCandidate {
+        kind: SinkKind::Apex,
+        seg_idx: 0,
+        weight: 1.0,
+        c_est: 1.0,
+        ref_share: 1.0,
+        l_cap: 1.0,
+        g_val: 1.0,
+        room: 0,
+        relay: 0.8,
+        u_draw: 0.5,
+        grad_light: [0.0, 0.0, 1.0],
+        pa_new: 0.1,
+        share: 1.0,
+        term_check: 1.0,
+    }];
+    let mut prev_sis: Option<[f64; 3]> = None;
+    for k in 0..=40 {
+        t.phyllotaxis_rad = 1.0 + f64::from(k) * 0.05;
+        let mut plan = Vec::new();
+        let mut prop = Proposal::default();
+        plan_proposals_with_reiter(&mut plan, &segs, &[], &cands, 20, &t, &mc);
+        build_proposal_with_reiter(
+            &mut prop,
+            &plan,
+            1.0,
+            &segs,
+            &[],
+            &cands,
+            0.3,
+            20,
+            &t,
+            &mc,
+            true,
+        );
+        let sis = prop.meta_segs[1].heading;
+        if let Some(p) = prev_sis {
+            assert!(
+                dot(p, sis) > 0.85,
+                "discontinuous fork azimuth jump at phyllotaxis={:.2}: dot={}",
+                t.phyllotaxis_rad,
+                dot(p, sis)
+            );
+        }
+        prev_sis = Some(sis);
+    }
 }

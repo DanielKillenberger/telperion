@@ -161,15 +161,15 @@ impl SummerAssimilate {
         let base = g * self.extension_factor_scaled(i, s.path_len, site_reach, reit, traits);
         if traits.crown_arrest > 0.0 {
             let tip_z = s.tip_v3()[2];
-            let h = traits.release_height_m().max(2.0);
+            let h = traits.release_height_m();
             let h_ceil = traits.crown_ceiling_m();
             let hz = s.heading_v3()[2].clamp(0.0, 1.0);
             let stem_w = if s.order == 0 { 1.0 } else { reit };
-            let span = (0.18 * h).max(0.4);
-            let over_c = ((tip_z - 0.94 * h_ceil) / span).max(0.0);
+            let span = (0.24 * h).max(1e-6);
+            let over_c = ((tip_z - 0.88 * h_ceil) / span).max(0.0);
             let dir_w = 0.10 + 0.90 * hz * hz;
             let over_stem = if stem_w > 0.0 {
-                let os = ((tip_z - 1.04 * h) / (0.20 * h).max(0.4)).max(0.0);
+                let os = ((tip_z - 1.02 * h) / (0.22 * h).max(1e-6)).max(0.0);
                 stem_w * os * os * (0.35 + 0.65 * hz * hz)
             } else {
                 0.0
@@ -428,11 +428,24 @@ pub fn run_pass2a_summer_with_reach(
                 fork_z[i] = f64::from(s.tip[2]);
             } else if s.parent != u32::MAX {
                 let p = s.parent as usize;
-                fork_z[i] = if is_main[p] {
-                    f64::from(s.base[2])
+                let base_z = f64::from(s.base[2]);
+                let tip_z = f64::from(s.tip[2]);
+                if is_main[p] {
+                    fork_z[i] = if r_i > 0.0 {
+                        base_z + r_i * (tip_z - base_z)
+                    } else {
+                        base_z
+                    };
+                } else if has_reiter && arena.stem_reiter(p) > 0.0 {
+                    let r_p = arena.stem_reiter(p);
+                    if r_i > 0.0 {
+                        fork_z[i] = fork_z[p] + r_i * (tip_z - fork_z[p]);
+                    } else {
+                        fork_z[i] = fork_z[p] + r_p * (base_z - fork_z[p]);
+                    }
                 } else {
-                    fork_z[p]
-                };
+                    fork_z[i] = fork_z[p];
+                }
             }
         }
         let mid_path = (s.path_len - 0.5 * s.length).max(0.0);
