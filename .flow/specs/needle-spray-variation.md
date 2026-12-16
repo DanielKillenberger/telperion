@@ -1,0 +1,19 @@
+---
+id: needle-spray-variation
+title: Vary individual needles on closed sprays
+after: [per-leaf-form-color-variation]
+---
+
+## Goal
+
+Resolve visual veto B1 on PR #260. The spruce macro at 8d90f4e8 showed a repeating comb. Opposite faces of a closed shaft cancel its area normal. One shoot seed also made neighbours move together.
+
+## Acceptance criteria
+
+- Keep a local axis for closed shafts. Use one normal-independent sweep and radial growth across every shared edge. Pin the base and rigid sheath, and test the actual four-sided spruce element.
+- Fold the axis into the placement seed for shaft growth and pigment in the shared CPU, WGSL and generated HLSL laws. Keep the existing sheet response and dormant controls. Tune spruce and pine without extra template or placement bytes.
+- Repeat matched stills, timings and live guards. Verify against the same isolated local baseline. Require Main Claude SHIP, draft CI and independent visual reinspection.
+
+## Evidence
+
+Continue the [paired comparison](../evidence/per-leaf-form-color-variation/RESULT.md) on the same unmerged draft.

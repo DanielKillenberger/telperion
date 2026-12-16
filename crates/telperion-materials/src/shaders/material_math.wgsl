@@ -618,13 +618,35 @@ fn leaf_expansion(p: vec2f, s: f32, seed: vec2f, amount: f32) -> vec2f {
     return amount * s * vec2f(width + sweep * s * p.y, 0.145 * growth.y * p.y);
 }
 
+// A shaft shares one axis on all faces. Fold after the forest's seed
+// interpolation. Preserve the old single-sheet and legacy tint streams.
+fn shaft_seed(frame: vec4f, seed: vec2f) -> vec2f {
+    if (frame.w < 1024.0) { return seed; }
+    let phase = vec2f(dot(frame.xyz, vec3f(83.0, 137.0, 41.0)),
+                      dot(frame.xyz, vec3f(151.0, -53.0, 107.0)));
+    return vec2f(leaf_fold(seed.x + phase.x), leaf_fold(seed.y + phase.y));
+}
+
 // Reconstruct a vector in the local frame of this sheet, independent of
 // its translation and rotation on a composite spray.
 fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) -> vec3f {
     if (amount == 0.0 || s <= 0.0) { return vec3f(0.0); }
     let axis = frame.xyz;
-    let side = cross(axis, normal);
     let span = length(axis);
+    if (frame.w >= 1024.0 && span > 1e-7) {
+        let n = axis / span;
+        let reference_axis = select(vec3f(1,0,0), vec3f(0,0,1), abs(n.z) < 0.9);
+        let x = normalize(cross(n, reference_axis));
+        let y = cross(n, x);
+        let pair = frame.w - 1024.0;
+        let hi = floor(pair / 32.0);
+        let radial = ((pair - 32.0 * hi - 16.0) * x + (hi - 16.0) * y) * (span / 128.0);
+        let local = shaft_seed(frame, seed);
+        let d = leaf_expansion(vec2f(0.0, span * s), s, local, amount);
+        let girth = 0.18 * (2.0 * local.x - 1.0) * amount * s * (2.0 - s);
+        return n * d.y + x * d.x + radial * girth;
+    }
+    let side = cross(axis, normal);
     let side_len = length(side);
     if (span < 1e-7 || side_len < 1e-7) { return vec3f(0.0); }
     let d = leaf_expansion(vec2f(frame.w, span * s), s, seed, amount);

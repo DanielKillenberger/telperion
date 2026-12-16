@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 4.1f;
+    constexpr float CurrentPathBMaterialGraphVersion = 4.2f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -1005,7 +1005,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float bright = 1.0 + lerp(LeafVariationParams.z, LeafVariationParams.w, vRnd.y);\n"
         "float leafAge = (vRnd.x - 0.5) * (LeafVariationParams.w - LeafVariationParams.z);\n"
         "float3 pigment = flower ? face : leaf_pigment(front, face, shape.z, leafAge, modulation - 1.0);\n"
-        "if (!flower) pigment = leaf_flush(pigment, UV0, vRnd, saturate(SkyVisibility), LeafOpticalExtra.w * (1.0 - WitheredFlag));\n"
+        "if (!flower) pigment = leaf_flush(pigment, UV0, shaft_seed(float4(FrameXY, FrameZW), vRnd), saturate(SkyVisibility), LeafOpticalExtra.w * (1.0 - WitheredFlag));\n"
         "float3 col = saturate(hue_shift(pigment, hue) * bright * modulation + margin * LeafMarginColor.rgb);\n"
         "if (!flower) {\n"
         "    col = leaf_aces_diffuse(col);\n"
@@ -1035,6 +1035,8 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     );
 
     FoliagePbr->Inputs.Reset();
+    AddCustomIn(FoliagePbr, TEXT("FrameXY"), FrameXY, 0);
+    AddCustomIn(FoliagePbr, TEXT("FrameZW"), FrameZW, 0);
     AddCustomIn(FoliagePbr, TEXT("UV0"), UV0, 0);
     AddCustomIn(FoliagePbr, TEXT("MeshLocalPos"), FoliageMeshLocalPosInterp, 0);
     AddCustomIn(FoliagePbr, TEXT("InstRand"), InstRand, 0);

@@ -392,6 +392,7 @@ impl TelperionMesh {
             &element.positions,
             &element.coords,
             &element.indices,
+            &element.level_indices,
         );
         let leaf_element = OwnedElement::from_element(element);
         let organ_element = built.organ.as_ref().map_or_else(OwnedElement::empty, |o| {

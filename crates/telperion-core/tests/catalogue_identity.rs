@@ -86,7 +86,8 @@ fn every_preset_is_the_family_it_was() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // per-leaf-form-color-variation appends two material rows at wires 476–477.
-        4_712_126_348_606_220_729,
+        // needle-spray-variation calibrates the two conifer material pairs.
+        249_949_323_835_258_307,
         "{}",
         digest(&text)
     );
@@ -171,7 +172,8 @@ fn every_walk_is_the_walk_it_was() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // per-leaf-form-color-variation appends two material rows at wires 476–477.
-        15_398_937_491_062_775_532,
+        // needle-spray-variation calibrates the two conifer material pairs.
+        9_377_082_371_024_612_786,
         "{}",
         digest(&text)
     );
@@ -224,7 +226,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // per-leaf-form-color-variation appends two material rows at wires 476–477.
-        2_285_399_861_973_553_315,
+        // needle-spray-variation calibrates the two conifer material pairs.
+        14_530_842_834_530_540_773,
         "{}",
         digest(&text)
     );

@@ -59,6 +59,12 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         let fixed = leaf_offset(axis, vec3f(0,0,1), 0.0, seed, amount);
         result[24u+i] = vec4f(curl, length(fixed));
         result[27u+i] = vec4f(slopes, shift.xy);
+        let shaft = vec4f(-0.009,0.016,0.002,1556);
+        let local = shaft_seed(shaft, seed);
+        let a = leaf_offset(shaft, vec3f(1,0,0), coord.x, seed, amount);
+        let b = leaf_offset(shaft, vec3f(-1,0,0), coord.x, seed, amount);
+        result[30u+i] = vec4f(a, length(b-a));
+        result[33u+i] = vec4f(leaf_flush(tint,coord,local,0.8,amount),local.y);
     }
 }
 "#;
@@ -80,13 +86,13 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         });
     let output = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("transmission values"),
-        size: 30 * 16,
+        size: 36 * 16,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
     let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("transmission readback"),
-        size: 30 * 16,
+        size: 36 * 16,
         usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -105,7 +111,7 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         pass.set_bind_group(0, &group, &[]);
         pass.dispatch_workgroups(1, 1, 1);
     }
-    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, 30 * 16);
+    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, 36 * 16);
     gpu.submit([encoder.finish()]);
     let (send, recv) = std::sync::mpsc::channel();
     readback
@@ -180,6 +186,17 @@ fn check_blades(rows: &[[f32; 4]]) {
             near(rows[24 + i][k], rows[24][k] * factor);
         }
         near(rows[21 + i][3], factor);
+        use telperion_materials::cpu::variation::{shaft_offset, shaft_seed};
+        let shaft = [-0.009, 0.016, 0.002, 1556.];
+        let k = shaft_seed(shaft, seed);
+        let d = shaft_offset(shaft, 0.75, seed, amount);
+        let tint = pigment(tint, [0.75, 0.25], k, 0.8, amount);
+        assert_eq!(rows[30 + i][3], 0.);
+        near(rows[33 + i][3], k[1]);
+        for j in 0..3 {
+            near(rows[30 + i][j], d[j]);
+            near(rows[33 + i][j], tint[j]);
+        }
     }
     assert_ne!(rows[20], rows[18]);
     assert_ne!(rows[23], rows[21]);

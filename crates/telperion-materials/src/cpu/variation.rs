@@ -1,6 +1,42 @@
 //! Reference for the seed-dependent terms in material_math.wgsl.
 fn fold(t: f32) -> f32 {
-    (2. * t.fract() - 1.).abs()
+    (2. * (t - t.floor()) - 1.).abs()
+}
+
+pub fn shaft_seed([x, y, z, w]: [f32; 4], seed: [f32; 2]) -> [f32; 2] {
+    if w < 1024. {
+        return seed;
+    }
+    [
+        fold(seed[0] + (83. * x + 137. * y + 41. * z)),
+        fold(seed[1] + (151. * x - 53. * y + 107. * z)),
+    ]
+}
+
+/// CPU reference for radial, axial and transverse shaft displacement.
+pub fn shaft_offset(frame: [f32; 4], s: f32, seed: [f32; 2], amount: f32) -> [f32; 3] {
+    use telperion_core::math::Vec3;
+    let [a, b, c, w] = frame;
+    if w < 1024. || amount == 0. || s <= 0. {
+        return [0.; 3];
+    }
+    let axis = Vec3::new(a as f64, b as f64, c as f64);
+    let span = axis.length();
+    if span <= 1e-7 {
+        return [0.; 3];
+    }
+    let n = axis / span;
+    let x = n
+        .cross(if n.z.abs() < 0.9 { Vec3::Z } else { Vec3::X })
+        .normalized();
+    let y = n.cross(x);
+    let code = (w - 1024.) as i32;
+    let radial = (x * ((code % 32 - 16) as f64) + y * ((code / 32 - 16) as f64)) * (span / 128.);
+    let local = shaft_seed(frame, seed);
+    let [sweep, axial] = expansion([0., span as f32 * s], s, local, amount);
+    let girth = 0.18 * (2. * local[0] - 1.) * amount * s * (2. - s);
+    let d = n * axial as f64 + x * sweep as f64 + radial * girth as f64;
+    [d.x as f32, d.y as f32, d.z as f32]
 }
 
 pub fn expansion([x, y]: [f32; 2], s: f32, [a, b]: [f32; 2], amount: f32) -> [f32; 2] {

@@ -38,8 +38,12 @@ pub(crate) fn vertex_layout() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] 
 }
 
 pub(crate) fn coordinates(element: &Element) -> Vec<f32> {
-    let frames =
-        telperion_materials::frame::frames(&element.positions, &element.coords, &element.indices);
+    let frames = telperion_materials::frame::frames(
+        &element.positions,
+        &element.coords,
+        &element.indices,
+        &element.level_indices,
+    );
     let uv = buffer::attributes(&element.coords, element.positions.len() * 2);
     uv.chunks_exact(2)
         .zip(frames)

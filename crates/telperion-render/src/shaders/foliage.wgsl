@@ -37,6 +37,7 @@ struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
     // Only dormant materials retain the historical planar caster.
     @location(8) caster: vec3f,
+    @location(10) @interpolate(flat) flush_seed: vec2f,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     // Colour variation, crown depth and enlargement per placement.
@@ -181,6 +182,7 @@ fn vertex(
     } else {
         crown_depth = depth_in_crown(placement[3].xyz);
     }
+    out.flush_seed = shaft_seed(sheet, offsets);
     out.leaf = vec4<f32>(offsets, crown_depth, leaf_draw_scale);
     out.mass = 0.0;
     out.withered = select(0.0, 1.0, leaf_withered(words) && !rachis);
@@ -327,7 +329,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let brightness = 1.0 + mix(u.leaf_variation.z, u.leaf_variation.w, in.leaf.y);
     let age = (in.leaf.x-0.5)*(u.leaf_variation.w-u.leaf_variation.z);
     var pigment = select(leaf_pigment(front,face,shape.z,age,modulation-1.0),face,flower);
-    pigment = leaf_flush(pigment, in.coord, in.leaf.xy, 1.0 - in.leaf.z,
+    pigment = leaf_flush(pigment, in.coord, in.flush_seed, 1.0 - in.leaf.z,
         u.lichen_detail.w * select(1.0 - in.withered, 0.0, flower || in.stalk > 0.5));
     // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
     // healthy crowns (dormant on flowers, withered/autumn leaves, or zero-variation tests).

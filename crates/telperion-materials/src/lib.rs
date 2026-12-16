@@ -80,6 +80,8 @@ mod tests {
             "bark_ibl_ggx_weights",
             "leaf_alpha_eval",
             "leaf_pigment",
+            "shaft_seed",
+            "leaf_offset",
             "cuticle_glint",
             "leaf_optical_transmittance",
             "leaf_anthocyanin_diffuse_lift",

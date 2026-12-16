@@ -101,6 +101,7 @@ struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
     // Only dormant materials retain the historical planar caster.
     @location(9) caster: vec3f,
+    @location(10) @interpolate(flat) flush_seed: vec2f,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     @location(2) @interpolate(flat) leaf: vec4<f32>,
@@ -418,6 +419,7 @@ fn vertex(
     out.normal = world_nrm;
     out.world = world_pos;
     out.caster = world_pos - world_nrm * select(bend, 0.0, mat.bark_height.z > 0.0);
+    out.flush_seed = shaft_seed(sheet, offsets);
     out.leaf = vec4<f32>(offsets, crown_depth, overhead);
     out.coord = coord;
     out.outward_withered = vec4<f32>(outward_world, own_withered);
@@ -513,7 +515,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.warmth;
     let age = (in.leaf.x-0.5)*(mat.leaf_variation.w-mat.leaf_variation.z);
     var pigment = leaf_pigment(front,face,shape.z,age,modulation-1.0);
-    pigment = leaf_flush(pigment, in.coord, in.leaf.xy, 1.0 - in.leaf.z,
+    pigment = leaf_flush(pigment, in.coord, in.flush_seed, 1.0 - in.leaf.z,
         mat.bark_height.w * (1.0 - in.outward_withered.w));
     // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
     // healthy crowns (dormant on withered/autumn leaves or zero-variation tests).
