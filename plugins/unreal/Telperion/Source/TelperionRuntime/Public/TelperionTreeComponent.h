@@ -220,7 +220,7 @@ private:
     bool RebuildMeshAndSolver(bool bPreserveDamage = true);
     void PopulateVisualComponentsFromMesh();
     void BuildElementStaticMeshes(const TelperionElementView& LeafView, const TelperionElementView& OrganView);
-    UStaticMesh* CreateRuntimeStaticMesh(const TelperionElementView& View, const FName& MeshName);
+    UStaticMesh* CreateRuntimeStaticMesh(const TelperionElementView& View, const FName& MeshName, const float* Frames = nullptr);
     void RebuildLimbCapsules(const TelperionColliderView& Colliders);
 
     void UpdateBodyMotion(float DeltaTime);

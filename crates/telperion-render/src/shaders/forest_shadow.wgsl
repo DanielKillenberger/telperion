@@ -99,7 +99,7 @@ fn wood(
 
 @group(3) @binding(7) var silhouette: texture_2d_array<f32>;
 struct Caster {
-    @builtin(position) clip: vec4f,
+    @builtin(position) @invariant clip: vec4f,
     @location(0) uv: vec2f,
     @location(1) @interpolate(flat) layer: u32,
 }
@@ -118,7 +118,9 @@ fn foliage(
     @builtin(instance_index) instance: u32,
     @builtin(vertex_index) vertex_idx: u32,
     @location(0) position: vec3<f32>,
-    @location(2) coord: vec2f,
+    @location(1) normal: vec3f,
+    @location(2) template_uv: vec2f,
+    @location(3) sheet: vec4f,
 ) -> Caster {
     let pair = packed[instance];
     let placement_id = pair.x & 0x7fffffffu;
@@ -129,12 +131,16 @@ fn foliage(
     let tail_area = count - (ceil(count) - 1.0);
     let weight = select(1.0, tail_area, (pair.x & 0x80000000u) != 0u);
     let expand_scale = min(sqrt(weight * tree.shadow_meta.y / count), light.caster.z);
-    let expanded = light.centre.xyz + (position - light.centre.xyz) * expand_scale;
-    let local = select(position * sqrt(weight), expanded, vertex_idx < u32(light.centre.w));
+
 
     let base = placement_id * LEAF_WORDS;
     let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
     let placement = leaf_transform(words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
+    let m = caster_materials[u32(tree.sin_cos_mat_h.z+0.5)];
+    let coord = sheet_coord(template_uv, sheet, m.rows[21].z);
+    let p = caster_position(position, normal, coord, sheet, forest_leaf_seed(words, tree_id), vec2f(m.rows[9].x, m.rows[21].z));
+    let expanded = light.centre.xyz + (p - light.centre.xyz) * expand_scale;
+    let local = select(p * sqrt(weight), expanded, vertex_idx < u32(light.centre.w));
     let local_seat = placement[3].xyz;
     var local_pos = (placement * vec4<f32>(local, 1.0)).xyz;
     if (fell_cut(tree.fell)) {

@@ -56,7 +56,7 @@ fn wood(
 
 @group(3) @binding(7) var silhouette: texture_2d_array<f32>;
 struct Caster {
-    @builtin(position) clip: vec4f,
+    @builtin(position) @invariant clip: vec4f,
     @location(0) uv: vec2f,
     @location(1) @interpolate(flat) layer: u32,
 }
@@ -75,11 +75,16 @@ fn foliage(
     @builtin(instance_index) instance: u32,
     @builtin(vertex_index) vertex: u32,
     @location(0) position: vec3<f32>,
-    @location(2) coord: vec2f,
+    @location(1) normal: vec3f,
+    @location(2) template_uv: vec2f,
+    @location(3) sheet: vec4f,
 ) -> Caster {
-    let expanded = light.centre.xyz + (position - light.centre.xyz) * light.caster.y;
-    let local = select(position, expanded, vertex < u32(light.centre.w));
+
     let id = instance * u32(light.caster.x);
+    let coord = sheet_coord(template_uv, sheet, light.twig_meta.z);
+    let p = caster_position(position, normal, coord, sheet, id, light.twig_meta.yz);
+    let expanded = light.centre.xyz + (p - light.centre.xyz) * light.caster.y;
+    let local = select(p, expanded, vertex < u32(light.centre.w));
     let base = id * LEAF_WORDS;
     let placement = leaf_transform(
         vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]),

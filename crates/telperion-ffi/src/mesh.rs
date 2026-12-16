@@ -236,6 +236,7 @@ pub struct TelperionMesh {
     wood_indices: Vec<u32>,
     // Foliage & flower meshes + unified per-instance array.
     leaf_element: OwnedElement,
+    leaf_frames: Vec<[f32; 4]>,
     organ_element: OwnedElement,
     foliage_instances: Vec<TelperionFoliageInstance>,
     foliage_sky_visibility: Vec<f32>,
@@ -386,7 +387,13 @@ impl TelperionMesh {
             ]);
         }
 
-        let leaf_element = OwnedElement::from_element(&built.foliage.element);
+        let element = &built.foliage.element;
+        let leaf_frames = telperion_materials::frame::frames(
+            &element.positions,
+            &element.coords,
+            &element.indices,
+        );
+        let leaf_element = OwnedElement::from_element(element);
         let organ_element = built.organ.as_ref().map_or_else(OwnedElement::empty, |o| {
             OwnedElement::from_element(&o.element)
         });
@@ -578,6 +585,7 @@ impl TelperionMesh {
             has_wood_volumetric_sky,
             wood_indices: flat.indices,
             leaf_element,
+            leaf_frames,
             organ_element,
             foliage_instances,
             foliage_sky_visibility,
@@ -1148,4 +1156,16 @@ pub unsafe extern "C" fn telperion_mesh_foliage_attributes(
         }
         Ok(())
     })
+}
+
+/// Borrow the shared leaf template's local frames, one float4 per vertex.
+///
+/// # Safety
+/// `mesh` must be live until the caller finishes reading the returned array.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_leaf_frames(mesh: *const TelperionMesh) -> *const f32 {
+    if mesh.is_null() {
+        return std::ptr::null();
+    }
+    ptr_or_null(unsafe { &(*mesh).leaf_frames }).cast()
 }

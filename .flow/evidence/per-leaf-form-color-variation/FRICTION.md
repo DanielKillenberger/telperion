@@ -3,3 +3,6 @@
 16 Dec 2026 — Chromium refused a socket path nested under the worktree and Vite reloaded during the live test when generated tsconfig files changed. Cost ~30 seconds. Use a short temporary directory outside the worktree.
 16 Dec 2026 — First full gate terminated with SIGTERM at 269/1359 (~3 minutes). Its rank test still expected 476 entries. Update the contiguous range to 478, reap finished command sessions promptly and restart the full gate.
 16 Dec 2026 — The full gate exposed seven unrelated GPU failures in 399 seconds. Reproducing all seven on 98fd21bf required an isolated build and about five minutes. A recorded base GPU gate for the exact adapter and revision would isolate regressions earlier.
+16 Dec 2026 — Isolated baseline and branch Landscape checks both missed growth p95 (about 2 minutes). Record worker count and run the same harness with browser hardware concurrency controlled to distinguish worker contention from shader time.
+16 Dec 2026 — Rebuilding browser Wasm during UE startup led to 19.22 ms synchronized frames against 4.98 ms isolated. About 1 minute for isolation. The GPU lock should cover renderer builds as well during performance runs.
+16 Dec 2026 — The long-lived Vite dev server exited during spruce orbit, costing roughly a minute. Use a fresh harness server for each live suite.

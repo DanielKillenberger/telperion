@@ -31,3 +31,11 @@ The existing blade already curls and has a seeded pair. Reuse both so the contro
 ## QA camera decision
 
 At 98fd21bf the 40° maple macro failed the existing metallic-wash guard. Of 18,373 pixels flagged, 18,367 lay at x ≥ 940 on the cast ground shadow. Raising the view brought blue sky into the predicate and missed the sunlit surface. Keep the exact pose and cluster and use a 24° lens. The verifier, 1.5% threshold, lighting and separate grazing view stay fixed. Re-run the base and change with identical framing.
+
+## Review decisions
+
+The initial law measured distance from the element origin. That overextended the last leaf of a multi-leaf spray. Compute a local axis and transverse distance on each connected sheet once. The shared template adds four floats per vertex in WebGPU and two UV channels in Unreal. Nothing scales with the number of placements. Rigid shoot sheaths keep their attached scales at the same point. Composite sheets share their placement's seed.
+
+Both shadow programs now call the same local offset and curl functions with the same seed as the corresponding depth and colour programs. Keep the old planar caster and receiver mapping at zero form for compatibility. Existing shadow LOD, sampled placement count and limb sway rules still apply. In particular the light uses a coarser mesh and excludes fast flutter. This establishes parity of the new local deformation, without promising identical light and camera tessellation.
+
+The host approved measuring the full gate against the exact base after seven existing GPU failures reproduced there. Keep all seven tests and limits unchanged and require zero new failures. See the table and isolated log paths in [the result](../evidence/per-leaf-form-color-variation/RESULT.md).

@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 4.0f;
+    constexpr float CurrentPathBMaterialGraphVersion = 4.1f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -335,8 +335,9 @@ namespace
                 "    float meshLen = length(MeshLocalPos);\n"
                 "    float instScale = (meshLen > 1e-3) ? (length(bladeOff) / meshLen) : 1.0;\n"
                 "    float3 bladeNrmLocal = normalize(mul(GetLocalToWorld3x3(Parameters), LeafVertNormalWS));\n"
-                "    float2 d = blade_expansion(float2(-MeshLocalPos.y, MeshLocalPos.z), LeafUV0.x, vRnd, LeafExtra.z);\n"
-                "    float3 worldDelta = mul(float3(0, -d.x, d.y), DFToFloat3x3(GetInstanceToWorldDF(Parameters)));\n"
+                "    float3 n = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), LeafVertNormalWS));\n"
+                "    float3 d = leaf_offset(float4(FrameXY, FrameZW), float3(-n.y, n.z, n.x), LeafUV0.x, vRnd, LeafExtra.z);\n"
+                "    float3 worldDelta = mul(float3(d.z, -d.x, d.y) * 100.0, DFToFloat3x3(GetInstanceToWorldDF(Parameters)));\n"
                 "    bladeOff += mul(worldDelta, DFToFloat3x3(GetWorldToLocalDF(Parameters)));\n"
                 "    bladeOff += bladeNrmLocal * (curl.x * instScale * 100.0);\n"
                 "}\n"
@@ -350,6 +351,12 @@ namespace
             AddCustomIn(WpoExpr, TEXT("MeshLocalPos"), MeshLocalPos, 0);
             AddCustomIn(WpoExpr, TEXT("LeafPivot"), LeafPivotExpr, 0);
             AddCustomIn(WpoExpr, TEXT("LeafVertNormalWS"), LeafVertNrmWS, 0);
+            auto* FrameXY = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
+            auto* FrameZW = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
+            FrameXY->CoordinateIndex = 1;
+            FrameZW->CoordinateIndex = 2;
+            AddCustomIn(WpoExpr, TEXT("FrameXY"), FrameXY, 0);
+            AddCustomIn(WpoExpr, TEXT("FrameZW"), FrameZW, 0);
             AddCustomIn(WpoExpr, TEXT("LeafUV0"), LeafUV0Expr, 0);
             AddCustomIn(WpoExpr, TEXT("LeafInstRand"), LeafInstRandExpr, 0);
             AddCustomIn(WpoExpr, TEXT("LeafOpticsParams"), LeafOpticsParamsExpr, 5);
@@ -938,10 +945,18 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     Expanded->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
     Expanded->Code = TEXT(
         "float2 rnd = vary((uint)(saturate(RandValue) * 16777215.0));\n"
-        "float2 d = blade_expansion(float2(-P.y, P.z), Coord.x, rnd, Extra.z);\n"
-        "return P + float3(0, -d.x, d.y);");
+        "float3 n = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), NrmWS));\n"
+        "float3 d = leaf_offset(float4(FrameXY, FrameZW), float3(-n.y, n.z, n.x), Coord.x, rnd, Extra.z);\n"
+        "return P + float3(d.z, -d.x, d.y) * 100.0;");
     Expanded->Inputs.Reset();
     AddCustomIn(Expanded, TEXT("P"), FoliageMeshLocalPos, 0);
+    auto* FrameXY = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
+    auto* FrameZW = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
+    FrameXY->CoordinateIndex = 1;
+    FrameZW->CoordinateIndex = 2;
+    AddCustomIn(Expanded, TEXT("FrameXY"), FrameXY, 0);
+    AddCustomIn(Expanded, TEXT("FrameZW"), FrameZW, 0);
+    AddCustomIn(Expanded, TEXT("NrmWS"), AddExpr<UMaterialExpressionVertexNormalWS>(Mat), 0);
     AddCustomIn(Expanded, TEXT("Coord"), UV0, 0);
     AddCustomIn(Expanded, TEXT("RandValue"), InstRand, 0);
     AddCustomIn(Expanded, TEXT("Extra"), LeafOpticalExtra, 5);
@@ -990,7 +1005,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float bright = 1.0 + lerp(LeafVariationParams.z, LeafVariationParams.w, vRnd.y);\n"
         "float leafAge = (vRnd.x - 0.5) * (LeafVariationParams.w - LeafVariationParams.z);\n"
         "float3 pigment = flower ? face : leaf_pigment(front, face, shape.z, leafAge, modulation - 1.0);\n"
-        "if (!flower) pigment = blade_pigment(pigment, UV0, vRnd, saturate(SkyVisibility), LeafOpticalExtra.w * (1.0 - WitheredFlag));\n"
+        "if (!flower) pigment = leaf_flush(pigment, UV0, vRnd, saturate(SkyVisibility), LeafOpticalExtra.w * (1.0 - WitheredFlag));\n"
         "float3 col = saturate(hue_shift(pigment, hue) * bright * modulation + margin * LeafMarginColor.rgb);\n"
         "if (!flower) {\n"
         "    col = leaf_aces_diffuse(col);\n"

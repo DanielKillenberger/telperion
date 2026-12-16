@@ -170,7 +170,7 @@ impl ForestBatch {
         if instance_count == 0 || bucket.coarsest_range.is_empty() {
             return;
         }
-        let Some((pos, _, uv, idx)) = bucket.buffers() else {
+        let Some((pos, nrm, uv, idx)) = bucket.buffers() else {
             return;
         };
         pass.set_pipeline(&self.shadow_foliage);
@@ -179,7 +179,8 @@ impl ForestBatch {
         pass.set_bind_group(2, batch_group, &[]);
         pass.set_bind_group(3, cutout, &[]);
         pass.set_vertex_buffer(0, pos.slice(..));
-        pass.set_vertex_buffer(1, uv.slice(..));
+        pass.set_vertex_buffer(1, nrm.slice(..));
+        pass.set_vertex_buffer(2, uv.slice(..));
         pass.set_index_buffer(idx.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(bucket.coarsest_range.clone(), 0, 0..instance_count);
     }

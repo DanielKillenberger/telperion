@@ -1,9 +1,13 @@
 //! Reference for the seed-dependent terms in material_math.wgsl.
+fn fold(t: f32) -> f32 {
+    (2. * t.fract() - 1.).abs()
+}
+
 pub fn expansion([x, y]: [f32; 2], s: f32, [a, b]: [f32; 2], amount: f32) -> [f32; 2] {
     if amount == 0. || s <= 0. {
         return [0.; 2];
     }
-    let sweep = 0.055 * (2. * (3.17 * a + 5.43 * b).fract() - 1.);
+    let sweep = 0.055 * (2. * fold(3.17 * a + 5.43 * b) - 1.);
     let width = 0.18 * (2. * a - 1.) * x * (2. - s);
     [
         amount * s * (width + sweep * s * y),
@@ -12,7 +16,7 @@ pub fn expansion([x, y]: [f32; 2], s: f32, [a, b]: [f32; 2], amount: f32) -> [f3
 }
 
 pub fn flex([a, b]: [f32; 2], amount: f32) -> f32 {
-    1. + amount * (0.85 * (5.37 * a + 2.71 * b).fract() - 0.32)
+    1. + amount * (0.85 * fold(5.37 * a + 2.71 * b) - 0.32)
 }
 
 pub fn pigment(
@@ -25,7 +29,7 @@ pub fn pigment(
     if amount == 0. {
         return rgb;
     }
-    let flush = 2. * (4.91 * a + 7.13 * b).fract() - 1.;
+    let flush = 2. * fold(4.91 * a + 7.13 * b) - 1.;
     let warmth = 0.66 * flush + 0.34 * (2. * sky - 1.);
     let distance = (u - a).powi(2) + (v - (2. * b - 1.)).powi(2);
     let mottle = 0.085 * ((1. - 6. * distance).max(0.) - 0.12);
@@ -63,5 +67,13 @@ fn pinned_bounded_and_continuous() {
             assert!((half - (sun[c] + rgb[c]) * 0.5).abs() < 1e-6);
             assert!((0.0..=1.).contains(&sun[c]));
         }
+    }
+}
+
+#[test]
+fn seed_wrap_is_continuous() {
+    for i in 1..=12 {
+        let n = i as f32;
+        assert!((fold(n - 1e-5) - fold(n + 1e-5)).abs() < 0.00001);
     }
 }

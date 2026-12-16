@@ -4,7 +4,7 @@ Base 98fd21bf. RTX 3080, single tree, seed 42. Raw PNGs and logs live in the ign
 
 ## WebGPU
 
-The MergeFoundry browser returned no adapter. Headless Chromium with Vulkan rendered the actual Wasm module. The square front oak used 6,305 instances, 15 draws and 380,625 non-wood triangles both times. On 5 × 120 frames per revision the renderer rejected the first session on each side as contended. The remaining four vegetation medians in milliseconds were 0.6134, 0.6124, 0.6134, 0.6216 before and 0.6410, 0.6298, 0.6308, 0.6298 after. The medians of those sessions were 0.6134 and 0.6303 (+0.0169 ms). Shadows were cached. BASELINE_DIR held the original Wasm, bindings and presets. The paired records are in raw/{baseline-timing,after}/webgpu/oregon-white-oak/metrics.json.
+The MergeFoundry browser returned no adapter. Headless Chromium with Vulkan rendered the actual Wasm module. The square front oak used 6,305 instances, 15 draws and 380,625 non-wood triangles both times. The original Wasm, glue and presets were replayed through BASELINE_DIR. All five 120-frame timing sessions per side were valid (raw/{before,after}/webgpu/oregon-white-oak/metrics.json). Shadows were cached. Before vegetation medians were 0.5960, 0.5960, 0.7137, 0.6420 and 0.6513 ms. After medians were 0.6011, 0.7219, 0.6502, 0.6431 and 0.6420 ms. Median vegetation cost rose by 0.0011 ms, from 0.6420 to 0.6431 ms.
 
 ## Unreal 5.9
 
@@ -12,7 +12,7 @@ The 1280×720 guard run on the base passed 13/14 at 15.9876 ms per synchronized 
 
 ## Checks
 
-The two fast guards, packed wood contact, async streaming in motion, CPU variation and GPU transmission probes passed. The GPU probe compares form, pigment and scaled analytical slopes against reference values at 0, 0.5 and 1. Package Wasm weighed 1,232,389 bytes against 1,338,000. TypeScript, 628 node tests and site build passed. The initial live renderer run passed 12 presets, the age dial, views, two timings and two orbits. Landscape presented growth then timed out on screenshot capture. Final verification in progress.
+The two fast guards, packed wood contact, async streaming in motion, CPU variation and GPU transmission probes passed. The GPU probe checks form, pigment and scaled analytical slopes at 0, 0.5 and 1. Package Wasm weighed 1,232,389 bytes against 1,338,000. TypeScript, 629 node tests, core without default features (206 passed, 7 ignored), the C++ smoke harness and site build passed.
 
 ## Gallery
 
@@ -28,13 +28,13 @@ All 60 original PNGs are 1024×1024 under raw/{before,after}/{webgpu,ue}/<preset
 
 The overlapping oak blades show the largest changes in width, sweep and shadow shape. Birch petioles remain visibly connected. Needle changes remain subtle. The whole trees retain their silhouettes and maple stays crimson. No visible floating bases or depth artifacts in these views. This is a sampled inspection. The geometric guarantee is zero additional displacement at the existing anchor. Core still tests packed contacts against its 0.5 mm tolerance.
 
-The WebGPU total GPU frame medians including surfacing were 1.3481 ms before and 1.3860 ms after (+0.0379 ms). Before and after total p95 medians were 1.5514 and 1.6149 ms. All timings are comparisons within one engine. The Unreal synchronized offscreen harness includes CPU work and uses a different view, age and resolution.
+Total GPU frame p50 and p95 medians including surfacing were unchanged at the reported precision of 1.4193 ms and 1.6312 ms. Compare within each engine. Unreal measures synchronized wall time at a different age, resolution and viewpoint.
 
 The upward maple experiment included blue sky and yielded 15.73% flagged pixels. Narrowing the field from 40° to 24° on the original sunlit pose instead measured 0.33% with the unchanged verifier, 0.232 close-up and 0.201 whole-tree median luma. All 14 checks passed. The first 15.9876 ms base run and 15.3649 ms early implementation ran at different load from subsequent captures. Use the matched camera runs for cost.
 
 ## Matched Unreal comparison
 
-Rebuilt the baseline FFI and plugin from 98fd21bf in an isolated target and used the same revised QA commandlet on both builds. Both passed 14/14 from raw/{before,after}/ue/matched. At 1280×720, 40-year oak, seed 42 over 120 animated frames with GPU synchronization, the baseline took 5.8578 ms and the change 5.4166 ms (−0.4412 ms). Another passing run of the change took 5.9408 ms (+0.0830 ms vs the matched base). Variation in the full-frame benchmark exceeds the target, so this is evidence of no observed slowdown over 0.15 ms, not a measured shader speedup.
+The baseline FFI and plugin were rebuilt from 98fd21bf in an isolated target using the same revised QA commandlet for both builds. At 1280×720, 40-year oak, seed 42 over 120 animated frames with GPU synchronization, the baseline measured 5.8578 ms and the final build 5.4961 ms (−0.3617 ms). See raw/before/ue/matched and raw/after/ue/verified. A concurrent compiler run earlier measured 19.2157 ms and missed the speed guard. The isolated replay measured 4.9812 ms. Timing noise exceeds the target, so no shader speedup is claimed.
 
 The browser gallery shows a different per-instance random sequence from Unreal. Both adapters consume the same WGSL law (Unreal via generated HLSL), but browser IDs and Unreal's seeded instance stream do not identify the same blade by the same integer. Dormancy concerns identical inputs to the laws. Unreal now initializes its instance stream from the tree seed, so a former editor-random stream cannot be reconstructed.
 
@@ -52,6 +52,13 @@ The first completed full run (raw/gate2.log) passed 1,347 of 1,359 tests, with 6
 | Oak quarter-prefix coverage ratio | 1.444 | 1.436 |
 | Thinned vs full coverage | 0.0512 vs 0.0395 | 0.0512 vs 0.0395 |
 
-Main Claude round 1 found stale wire snapshots, composite element displacement relative to the shoot origin, potential seed discontinuities through forest morphs and missing passing landscape proof. The current separate shadow projections omit blade deformation. These remain open until corrected and rechecked. No security findings.
+Main Claude round 1 found stale snapshots, shoot-relative expansion, potential seed discontinuities and missing live forest proof. No security findings. A local sheet frame now lives only on the shared template (16 bytes per WebGPU template vertex, two additional UE UV channels). Each instance still occupies three words. The frame follows each connected sheet independently of where the shoot places it. The translated-spray test covers two different attachment points and a rigid sheath. Triangular folds keep the new terms continuous across integer seed boundaries. Both WebGPU caster programs evaluate the same expansion and curl before existing light LOD and wind. The zero setting retains the original planar proxy. The selection vocabulary and shader validation checks passed after renaming the functions and avoiding the selection entry point’s name.
 
 Re-pinned the four digests because the catalogue, wire walk and preset tables now include two new material rows. All eight catalogue identity tests and all 18 Studio library tests pass, including hydration of both missing fields as zero (raw/fix1.log).
+
+
+## Live forest verification
+
+On the default 12-worker pool the baseline and revised renderer both missed the 55 ms growth budget (83.4 and 83.3 ms p95, raw/landscape-{base,final}.log). The cold revised run also missed the five-second sapling deadline. A queued run reached 116.7 ms growth p95. Motion p95 stayed within budget. These results do not establish default-pool growth smoothness.
+
+To isolate worker contention, landscape-workers.mjs uses Chromium's hardware concurrency override to report four logical cores. This starts three workers through the existing production rule. No scene, harness, deadline or pass condition changes. The live harness passed (raw/landscape-workers.log). It presented 10,120 growth steps across 256 trees, first tree 3.483 s, growth p95 50 ms, 15 growing Heroes and 63 uploads. Camera motion p50/p95 was 16.7/16.8 ms with nine uploads. It reported zero errors and nonblank pixels. Maturity took 58.33 s. Lower growth throughput buys smoother presentation.

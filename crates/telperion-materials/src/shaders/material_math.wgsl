@@ -602,27 +602,46 @@ fn leaf_aces_diffuse(col: vec3f) -> vec3f {
     return saturate(leaf_anthocyanin_diffuse_lift(col) + lift);
 }
 
-// Tangential displacement in the element's X (transverse), Y (axial)
+// A triangular fold keeps the derived coefficients continuous as forest
+// clusters interpolate seeds through an integer boundary.
+fn leaf_fold(t: f32) -> f32 {
+    return abs(2.0 * fract(t) - 1.0);
+}
+
+// Tangential displacement in the sheet's X (transverse), Y (axial)
 // frame. The expansion envelope and quadratic sweep pin the petiole.
-fn blade_expansion(p: vec2f, s: f32, seed: vec2f, amount: f32) -> vec2f {
+fn leaf_expansion(p: vec2f, s: f32, seed: vec2f, amount: f32) -> vec2f {
     if (amount == 0.0 || s <= 0.0) { return vec2f(0.0); }
     let growth = seed * 2.0 - 1.0;
-    let sweep = 0.055 * (2.0 * fract(dot(seed, vec2f(3.17, 5.43))) - 1.0);
+    let sweep = 0.055 * (2.0 * leaf_fold(dot(seed, vec2f(3.17, 5.43))) - 1.0);
     let width = 0.18 * growth.x * p.x * (2.0 - s);
     return amount * s * vec2f(width + sweep * s * p.y, 0.145 * growth.y * p.y);
+}
+
+// Reconstruct a vector in the local frame of this sheet, independent of
+// its translation and rotation on a composite spray.
+fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) -> vec3f {
+    if (amount == 0.0 || s <= 0.0) { return vec3f(0.0); }
+    let axis = frame.xyz;
+    let side = cross(axis, normal);
+    let span = length(axis);
+    let side_len = length(side);
+    if (span < 1e-7 || side_len < 1e-7) { return vec3f(0.0); }
+    let d = leaf_expansion(vec2f(frame.w, span * s), s, seed, amount);
+    return side * (d.x / side_len) + axis * (d.y / span);
 }
 
 // A single per-blade stiffness factor multiplies the existing analytical
 // height and both partials, including tip twist and the margin wave.
 fn blade_flex(seed: vec2f, amount: f32) -> f32 {
-    return 1.0 + amount * (0.85 * fract(dot(seed, vec2f(5.37, 2.71))) - 0.32);
+    return 1.0 + amount * (0.85 * leaf_fold(dot(seed, vec2f(5.37, 2.71))) - 0.32);
 }
 
 // Young flush and sky exposure warm the blade. Vary saturation independently
 // and move a low-frequency patch across the blade in its own coordinates.
-fn blade_pigment(rgb: vec3f, uv: vec2f, seed: vec2f, sky: f32, amount: f32) -> vec3f {
+fn leaf_flush(rgb: vec3f, uv: vec2f, seed: vec2f, sky: f32, amount: f32) -> vec3f {
     if (amount == 0.0) { return rgb; }
-    let flush = 2.0 * fract(dot(seed, vec2f(4.91, 7.13))) - 1.0;
+    let flush = 2.0 * leaf_fold(dot(seed, vec2f(4.91, 7.13))) - 1.0;
     let warmth = 0.66 * flush + 0.34 * (2.0 * sky - 1.0);
     let offset_uv = uv - vec2f(seed.x, seed.y * 2.0 - 1.0);
     let mottle = 0.085 * (max(0.0, 1.0 - 6.0 * dot(offset_uv, offset_uv)) - 0.12);

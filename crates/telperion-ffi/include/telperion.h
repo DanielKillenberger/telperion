@@ -433,6 +433,8 @@ TelperionStatus telperion_session_build_mesh(
 /* ---- Mesh, foliage & collider buffer views ---- */
 void telperion_mesh_free(TelperionMesh* mesh);
 TelperionStatus telperion_mesh_wood(const TelperionMesh* mesh, TelperionWoodView* out_wood);
+/* Four floats per shared template vertex, borrowed for the mesh lifetime. */
+const float* telperion_mesh_leaf_frames(const TelperionMesh* mesh);
 TelperionStatus telperion_mesh_leaf_element(const TelperionMesh* mesh, TelperionElementView* out_elem);
 TelperionStatus telperion_mesh_organ_element(const TelperionMesh* mesh, TelperionElementView* out_elem);
 TelperionStatus telperion_mesh_foliage(const TelperionMesh* mesh, TelperionFoliageView* out_foliage);

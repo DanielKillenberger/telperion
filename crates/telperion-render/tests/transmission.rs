@@ -45,16 +45,20 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
     let coord = vec2f(0.75, 0.25);
     for (var i=0u; i<3u; i++) {
         let amount = f32(i) * 0.5;
-        let d = blade_expansion(vec2f(0.02,0.08), coord.x, seed, amount);
-        let c = blade_pigment(tint, coord, seed, 0.8, amount);
+        let d = leaf_expansion(vec2f(0.02,0.08), coord.x, seed, amount);
+        let c = leaf_flush(tint, coord, seed, 0.8, amount);
         let curl = leaf_surface_curl(coord, seed, 0.55, amount);
-        let pivot = blade_expansion(vec2f(0.02,0.08), 0.0, seed, amount);
+        let pivot = leaf_expansion(vec2f(0.02,0.08), 0.0, seed, amount);
         let slopes = leaf_surface_curl_slopes(coord, seed, 0.55, amount,
             vec3f(0,0.08,0), vec3f(0.02,0,0), vec2f(1,0), vec2f(0,1));
         result[18u+i] = vec4f(d, pivot);
         result[21u+i] = vec4f(c, blade_flex(seed, amount));
-        result[24u+i] = vec4f(curl, 0.0);
-        result[27u+i] = vec4f(slopes, 0.0, 0.0);
+        // A sheet rotated onto X should expand along X and sweep toward -Y.
+        let axis = vec4f(0.08/coord.x, 0, 0, 0.02);
+        let shift = leaf_offset(axis, vec3f(0,0,1), coord.x, seed, amount);
+        let fixed = leaf_offset(axis, vec3f(0,0,1), 0.0, seed, amount);
+        result[24u+i] = vec4f(curl, length(fixed));
+        result[27u+i] = vec4f(slopes, shift.xy);
     }
 }
 "#;
@@ -164,6 +168,9 @@ fn check_blades(rows: &[[f32; 4]]) {
         let factor = flex(seed, amount);
         let near = |a: f32, b: f32| assert!((a - b).abs() < 1e-6, "{a} != {b}");
         assert_eq!(&rows[18 + i][2..], &[0.; 2]);
+        assert_eq!(rows[24 + i][3], 0.);
+        near(rows[27 + i][2], delta[1]);
+        near(rows[27 + i][3], -delta[0]);
         for k in 0..2 {
             near(rows[18 + i][k], delta[k]);
             near(rows[27 + i][k], rows[24 + i][1 + k] / [0.08, 0.02][k]);

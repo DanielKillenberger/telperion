@@ -194,3 +194,16 @@ fn leaf_transform(words: vec3<u32>, box_min: vec3<f32>, box_extent: vec3<f32>) -
         vec4<f32>(at, 1.0),
     );
 }
+
+/// Tree-local shading & wind-phase seed derived from packed leaf/cluster words
+/// (invariant to page offsets across shared `FoliageArena` and `DetailFoliagePage`).
+fn forest_leaf_seed(w: vec3<u32>, tree_id: u32) -> u32 {
+    return w.x ^ (w.y * 1664525u) ^ (w.z * 1013904223u) ^ (tree_id * 2654435761u);
+}
+
+// A shoot sheath has an axial UV but no transverse surface. Keep it
+// rigid with its attached scales. Dormant draws retain the original UV.
+fn sheet_coord(uv: vec2f, sheet: vec4f, amount: f32) -> vec2f {
+    if (amount > 0.0 && uv.x > 0.0 && all(sheet == vec4f(0.0, 0.0, 0.0, 1.0))) { return vec2f(0.0); }
+    return uv;
+}

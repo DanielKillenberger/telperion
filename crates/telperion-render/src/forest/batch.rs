@@ -23,7 +23,8 @@ const WOOD_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
 ];
 const FOLIAGE_POS: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
 const FOLIAGE_NRM: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![1 => Float32x3];
-const FOLIAGE_UV: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![2 => Float32x2];
+const FOLIAGE_UV: [wgpu::VertexAttribute; 2] =
+    wgpu::vertex_attr_array![2 => Float32x2, 3 => Float32x4];
 
 /// Shared batched compute, vegetation, and shadow pipelines compiled once per `ForestRenderer`.
 pub(crate) struct ForestBatch {
@@ -207,7 +208,7 @@ impl ForestBatch {
         let fol_bufs = [
             vtx(&FOLIAGE_POS, 12),
             vtx(&FOLIAGE_NRM, 12),
-            vtx(&FOLIAGE_UV, 8),
+            vtx(&FOLIAGE_UV, 24),
         ];
         let fol_groups = [
             Some(scene_layout),
@@ -254,7 +255,7 @@ impl ForestBatch {
             ],
             &shadow_mod,
             "foliage",
-            &[vtx(&FOLIAGE_POS, 12), vtx(&FOLIAGE_UV, 8)],
+            &fol_bufs,
             "forest foliage shadow",
         );
 

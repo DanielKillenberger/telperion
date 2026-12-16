@@ -35,7 +35,7 @@ struct Varying {
     // Invariant: the depth prepass and the lit pass compute the same position
     // in two pipelines, and the lit pass tests against the prepass's depth.
     @builtin(position) @invariant clip: vec4<f32>,
-    // Map the curved sheet to its uncurled shadow caster before interpolation.
+    // Only dormant materials retain the historical planar caster.
     @location(8) caster: vec3f,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
@@ -71,7 +71,8 @@ fn vertex(
     @builtin(instance_index) instance: u32,
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
-    @location(2) coord: vec2<f32>,
+    @location(2) template_uv: vec2<f32>,
+    @location(3) sheet: vec4f,
 ) -> Varying {
     let id = list[start + instance];
     let base = id * LEAF_WORDS;
@@ -104,6 +105,7 @@ fn vertex(
         organ,
     );
     let offsets = vary(id);
+    let coord = sheet_coord(template_uv, sheet, select(u.lichen_detail.z, 0.0, organ));
     let kind = coord.x;
     let stalk = kind < -0.5;
     var bend = 0.0;
@@ -111,8 +113,8 @@ fn vertex(
     var leaf_pos = position;
     let leaf_nrm = normal;
     if (!is_clay() && !organ && !stalk && coord.x > 0.0) {
-        let delta = blade_expansion(position.xy, coord.x, offsets, u.lichen_detail.z);
-        expanded += vec3f(delta, 0.0);
+        let delta = leaf_offset(sheet, leaf_nrm, coord.x, offsets, u.lichen_detail.z);
+        expanded += delta;
         leaf_pos = expanded;
         let curl = leaf_surface_curl(coord, offsets, u.leaf_detail.w, u.lichen_detail.z);
         bend = curl.x * leaf_draw_scale;
@@ -167,7 +169,7 @@ fn vertex(
     }
     out.normal = facing;
     out.world = world.xyz;
-    out.caster = world.xyz - facing * bend;
+    out.caster = world.xyz - facing * select(bend, 0.0, u.lichen_detail.z > 0.0);
     out.stalk = select(0.0, 1.0, stalk);
     out.mesh_pos = expanded;
     // The signed side travels with the leaf in a rotated spray.
@@ -325,7 +327,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let brightness = 1.0 + mix(u.leaf_variation.z, u.leaf_variation.w, in.leaf.y);
     let age = (in.leaf.x-0.5)*(u.leaf_variation.w-u.leaf_variation.z);
     var pigment = select(leaf_pigment(front,face,shape.z,age,modulation-1.0),face,flower);
-    pigment = blade_pigment(pigment, in.coord, in.leaf.xy, 1.0 - in.leaf.z,
+    pigment = leaf_flush(pigment, in.coord, in.leaf.xy, 1.0 - in.leaf.z,
         u.lichen_detail.w * select(1.0 - in.withered, 0.0, flower || in.stalk > 0.5));
     // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
     // healthy crowns (dormant on flowers, withered/autumn leaves, or zero-variation tests).
