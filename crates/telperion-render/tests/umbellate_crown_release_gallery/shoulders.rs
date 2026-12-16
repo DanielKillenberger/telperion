@@ -195,3 +195,56 @@ fn gallery() {
         capture(&mut r, &dir, &format!("focus_{focus:.1}"), &f);
     }
 }
+
+#[test]
+#[ignore = "Reads the matched RTX 3080 gallery pair"]
+fn knot_continuity() {
+    let dir = PathBuf::from(std::env::var_os("SHOULDERS_DIR").unwrap());
+    let mut worst = 0.0_f64;
+    for (seed, x, lo, hi) in [
+        (13, 612, 452, 494),
+        (13, 360, 775, 815),
+        (13, 830, 730, 865),
+        (1, 490, 886, 926),
+    ] {
+        let rows = |path: &std::path::Path| {
+            let file =
+                std::fs::File::open(path.join(format!("madagascar_{seed:02}_knot.png"))).unwrap();
+            let mut reader = png::Decoder::new(std::io::BufReader::new(file))
+                .read_info()
+                .unwrap();
+            let mut rgba = vec![0; 1024 * 1024 * 4];
+            let info = reader.next_frame(&mut rgba).unwrap();
+            assert_eq!(
+                (info.width, info.height, info.color_type),
+                (1024, 1024, png::ColorType::Rgba)
+            );
+            (lo..=hi)
+                .map(|y: usize| {
+                    let from = 4 * (1024 * y + x - 10);
+                    rgba[from..from + 84]
+                        .chunks_exact(4)
+                        .map(|p| f64::from(p[0]) + f64::from(p[1]) + f64::from(p[2]))
+                        .sum::<f64>()
+                        / 63.
+                })
+                .collect::<Vec<_>>()
+        };
+        let before = rows(&dir.parent().unwrap().join("before"));
+        let after = rows(&dir);
+        let peak = after
+            .windows(2)
+            .map(|p| (p[1] - p[0]).abs())
+            .fold(0., f64::max);
+        let difference = before
+            .iter()
+            .zip(&after)
+            .map(|(a, b)| (a - b).abs())
+            .sum::<f64>()
+            / after.len() as f64;
+        eprintln!("seed {seed} x {x} peak {peak:.2} change {difference:.2}");
+        assert!(difference > 1., "missing relief in the matched close-up");
+        worst = worst.max(peak);
+    }
+    assert!(worst < 5., "horizontal step {worst:.2}");
+}
