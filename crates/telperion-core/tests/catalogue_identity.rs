@@ -85,23 +85,21 @@ fn every_preset_is_the_family_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        // per-leaf-form-color-variation appends two material rows at wires 476–477.
-        // needle-spray-variation calibrates the two conifer material pairs.
-        249_949_323_835_258_307,
+        // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401), keeps 5 live /skeleton/bias/supernatural rows, compacts wires 0..400.
+        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 401–402.
+        5_617_597_530_116_361_051,
         "{}",
         digest(&text)
     );
 }
 
-/// Families with the growth overrides stated on neither side, one or both.
+/// Families with optional supernatural overrides stated on neither side, one or both.
 fn overridden() -> Vec<Family> {
     let mut stated = Preset::OregonWhiteOak.parameters();
-    let g = &mut stated.skeleton.growth;
-    (g.influence_radius, g.kill_distance, g.step_distance) = (Some(3.0), Some(0.4), Some(0.3));
-    (g.trunk_height, g.max_turn_per_step, g.max_nodes) = (Some(2.5), Some(20.0), Some(90_000));
+    stated.supernatural.canopy.size = Some(1.6);
+    stated.supernatural.bloom.florets = Some(4.0);
     let mut half = Preset::NorwaySpruce.parameters();
-    half.skeleton.growth.kill_distance = Some(0.2);
-    half.skeleton.growth.max_nodes = Some(120_000);
+    half.supernatural.canopy.size = Some(1.2);
     vec![stated, half, Preset::SilverBirch.parameters()]
 }
 
@@ -171,9 +169,9 @@ fn every_walk_is_the_walk_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        // per-leaf-form-color-variation appends two material rows at wires 476–477.
-        // needle-spray-variation calibrates the two conifer material pairs.
-        9_377_082_371_024_612_786,
+        // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
+        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 401–402.
+        2_417_149_080_693_037_064,
         "{}",
         digest(&text)
     );
@@ -187,14 +185,8 @@ fn every_override_reads_and_writes_as_it_did() {
         text.push_str(&format!("{wire}\n{:?}\n", params::parse(&wire)));
     }
     let mut none = params::metadata(&Preset::DatePalm.parameters());
-    for row in [
-        "influenceRadius",
-        "killDistance",
-        "maxTurnPerStep",
-        "maxNodes",
-    ] {
-        none["skeleton"]["growth"][row] = serde_json::Value::Null;
-    }
+    none["supernatural"]["canopy"]["size"] = serde_json::Value::Null;
+    none["supernatural"]["bloom"]["florets"] = serde_json::Value::Null;
     text.push_str(&format!("{none}\n{:?}\n", params::parse(&none)));
     assert_eq!(
         digest(&text),
@@ -225,9 +217,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        // per-leaf-form-color-variation appends two material rows at wires 476–477.
-        // needle-spray-variation calibrates the two conifer material pairs.
-        14_530_842_834_530_540_773,
+        // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401) and tests supernatural optional overrides.
+        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 401–402.
+        16_156_175_760_652_801_861,
         "{}",
         digest(&text)
     );
@@ -306,8 +298,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        // per-leaf-form-color-variation appends two material rows at wires 476–477.
-        2_773_428_264_518_099_017,
+        // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
+        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 401–402.
+        15_908_242_840_972_992_155,
         "{}",
         digest(&text)
     );

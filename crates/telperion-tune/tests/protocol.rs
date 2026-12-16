@@ -141,10 +141,7 @@ fn check_refuses_each_bad_change_by_name() {
 
     let retired = check("/skeleton/habit/stemDivergence=10").refused("retired-row");
     let replaced = retired["message"].as_str().unwrap();
-    assert!(
-        replaced.contains("/skeleton/habit/forkDivergence"),
-        "{replaced}"
-    );
+    assert!(replaced.contains("/traits/form/*"), "{replaced}");
 
     let kind = check("/traits/form/shootMaxM=tall").refused("wrong-kind");
     assert_eq!(kind["path"], "/traits/form/shootMaxM");

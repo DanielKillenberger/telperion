@@ -27,7 +27,7 @@ crate::catalogue::rows! {
         /// Metres of petiole or woody peg below the blade, excluded from unit
         /// dimensions. Every element carries one.
         pub connector_length: f64 = "connectorLength" "m" Bounds::closed(1e-6, 1e3) => [Plan] {
-            wire: 22,
+            wire: 1,
             applies: "`card`",
             note: "At most `length` and at least 1e-6, refused by name (`foliage connector \
                 length`) in `build_element`; a card carries none.",
@@ -40,7 +40,7 @@ crate::catalogue::rows! {
         },
         /// Blade/needle longitudinal extent, excluding connector, in metres.
         pub length: f64 = "length" "m" Bounds::closed(1e-4, 1e3) => [Plan] {
-            wire: 128,
+            wire: 62,
             check: input(Site::Leaf, 0, "leaf length"),
             dial: bounded("leaf_length", "the blade's length in metres, excluding its stalk",
                 [0.025, 0.05]).span([0.0001, 0.171]),
@@ -48,7 +48,7 @@ crate::catalogue::rows! {
         /// The blade's greatest width in metres, across the midrib. Raising it
         /// makes every leaf broader.
         pub width: f64 = "width" "m" Bounds::closed(1e-4, 1e3) => [Plan] {
-            wire: 129,
+            wire: 63,
             check: input(Site::Leaf, 1, "leaf width"),
             dial: bounded("leaf_width", "the blade's greatest width in metres",
                 [0.015, 0.03]).span([0.0001, 0.11175]),
@@ -56,7 +56,7 @@ crate::catalogue::rows! {
         /// Where the blade is widest, as a share of the way from its base to
         /// its tip. Raising it carries the widest point toward the tip.
         pub widest_at: f64 = "widestAt" "share of the blade" Bounds::closed(0.05, 0.95) => [Plan, Draw] {
-            wire: 130,
+            wire: 64,
             check: input(Site::Leaf, 2, "leaf widest point"),
             applies: "`card`",
             dial: bounded("leaf_widest_at", "where the blade is widest, from its base at nought \
@@ -65,7 +65,7 @@ crate::catalogue::rows! {
         /// How fast the blade fills out above its stalk. Raising it draws the
         /// base in, so the leaf reads wedge-shaped rather than rounded.
         pub base_fullness: f64 = "baseFullness" "-" Bounds::closed(0.2, 8.0) => [Plan, Draw] {
-            wire: 131,
+            wire: 65,
             check: input(Site::Leaf, 3, "leaf base fullness"),
             applies: "`card`",
             dial: bounded("leaf_base_fullness", "how fast the blade fills out above its stalk; \
@@ -74,7 +74,7 @@ crate::catalogue::rows! {
         /// How fast the blade narrows toward its point. Raising it draws the
         /// tip out into a sharper point.
         pub tip_sharpness: f64 = "tipSharpness" "-" Bounds::closed(0.2, 8.0) => [Plan, Draw] {
-            wire: 132,
+            wire: 66,
             check: input(Site::Leaf, 4, "leaf tip sharpness"),
             applies: "`card`",
             dial: bounded("leaf_tip_sharpness", "how fast the blade narrows to its point",
@@ -84,7 +84,7 @@ crate::catalogue::rows! {
         /// of the half-width there. Raising it dishes the leaf more deeply
         /// along the midrib.
         pub cup: f64 = "cup" "share of the half-width" Bounds::closed(-2.0, 2.0) => [Plan] {
-            wire: 133,
+            wire: 67,
             check: input(Site::Leaf, 5, "leaf cup"),
             applies: "`card`",
             dial: bounded("leaf_cup", "how far the blade's margins lift out of its own plane",
@@ -94,14 +94,14 @@ crate::catalogue::rows! {
         /// at the tip. Raising it curls the tip further out of the plane its
         /// base stands in.
         pub curl: f64 = "curl" "share of the length" Bounds::closed(-2.0, 2.0) => [Plan] {
-            wire: 134,
+            wire: 68,
             check: input(Site::Leaf, 6, "leaf curl"),
             applies: "`card`",
             dial: bounded("leaf_curl", "how far the blade bends along its length", [0.5, 1.0]),
         },
         /// Lobes along each margin; 0 is an entire margin.
         pub lobe_count: u32 = "lobeCount" "lobes" Bounds::closed(0.0, 8.0) => [Plan, Draw] {
-            wire: 137,
+            wire: 71,
             check: input(Site::LeafCounts, 0, "leaf lobe count"),
             applies: "`lobeDepth` zero",
             note: "Refused above zero on a card.",
@@ -113,7 +113,7 @@ crate::catalogue::rows! {
         /// is entire whatever the lobe count says, and any rise starts cutting
         /// the sinuses.
         pub lobe_depth: f64 = "lobeDepth" "share" Bounds::closed(0.0, 1.0) => [Plan, Draw] {
-            wire: 138,
+            wire: 72,
             check: input(Site::Leaf, 7, "leaf lobe depth"),
             applies: "`lobeCount` zero",
             dial: bounded("leaf_lobe_depth", "how far each sinus cuts toward the midrib; at zero \
@@ -122,21 +122,21 @@ crate::catalogue::rows! {
         },
         /// Radiation from an axial blade to seven pointed rays from the petiole.
         pub palmate: f64 = "palmate" "share" Bounds::closed(0.0, 1.0) => [Plan, Draw] {
-            wire: 460,
+            wire: 385,
             check: input(Site::Leaf, 9, "leaf palmate"),
             applies: "`card` or needle",
             dial: bounded("leaf_palmate", "radiation from an axial blade to seven pointed rays from the petiole", [0.1, 0.25]),
         },
         /// Tooth depth as a fraction of the local margin allowance.
         pub serration_depth: f64 = "serrationDepth" "share" Bounds::closed(0.0, 1.0) => [Plan, Draw] {
-            wire: 461,
+            wire: 386,
             check: input(Site::Leaf, 10, "leaf serration depth"),
             applies: "`card`, needle or zero `serrationCount`",
             dial: bounded("leaf_serration_depth", "tooth depth as a fraction of the local margin allowance", [0.1, 0.25]),
         },
         /// Teeth along one margin, dormant at zero.
         pub serration_count: f64 = "serrationCount" "teeth" Bounds::closed(0.0, 96.0) => [Plan, Draw] {
-            wire: 462,
+            wire: 387,
             check: input(Site::Leaf, 11, "leaf serration count"),
             applies: "`card`, needle or zero `serrationDepth`",
             dial: bounded("leaf_serration_count", "teeth along one margin, dormant at zero", [4.0, 12.0]),
@@ -144,7 +144,7 @@ crate::catalogue::rows! {
         /// Flat blade at 0, four-sided shaft at 1.
         pub section_roundness: f64 = "sectionRoundness" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Draw] {
-            wire: 139,
+            wire: 73,
             check: input(Site::Leaf, 8, "leaf section roundness"),
             note: "Refused above zero on a card; 0.5 or more marks the unit a needle; the \
                 renderer shades by it.",
@@ -157,7 +157,7 @@ crate::catalogue::rows! {
         /// petiole gap).
         pub scale_appress: f64 = "scaleAppress" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Draw] {
-            wire: 466,
+            wire: 391,
             check: input(Site::Leaf, 12, "leaf scale appression"),
             applies: "`card`",
             dial: bounded("leaf_scale_appress", "morphs a free blade or needle into a \
@@ -166,7 +166,7 @@ crate::catalogue::rows! {
         /// Sections along the blade. More sections smooth the carrier's
         /// curvature and increase the number of triangles per leaf.
         pub axial_segments: u32 = "axialSegments" "sections" Bounds::closed(2.0, 64.0) => [Plan] {
-            wire: 135,
+            wire: 69,
             check: input(Site::LeafCounts, 1, "leaf segments"),
             applies: "`card`",
             note: "A lobed margin needs `axialSegments + 1 >= 2·lobeCount + 2` (named check in \
@@ -179,7 +179,7 @@ crate::catalogue::rows! {
         /// it draws the section and the margins more smoothly, at more
         /// triangles per leaf.
         pub cross_segments: u32 = "crossSegments" "columns" Bounds::closed(2.0, 64.0) => [Plan] {
-            wire: 136,
+            wire: 70,
             check: input(Site::LeafCounts, 2, "leaf segments"),
             applies: "`card`",
             note: "Rounded up to an even count.",
@@ -190,7 +190,7 @@ crate::catalogue::rows! {
         /// A flat two-triangle card in place of the modelled blade: no outline,
         /// no cup or curl, no sections and no connector.
         pub card: bool = "card" "switch" Bounds::closed(0.0, 1.0) => [Plan] {
-            wire: 140,
+            wire: 74,
             note: "Lobes and roundness are refused on a card. A walk from a card to a leaf is a \
                 leaf.",
             blend: Blend::Coupled,

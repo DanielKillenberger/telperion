@@ -1,8 +1,5 @@
 //! The crown's radius against the `pow` form it replaced (fn-143).
-use telperion_core::{
-    envelope::Envelope,
-    presets::{Preset, CATALOGUE, IN_WORK},
-};
+use telperion_core::envelope::Envelope;
 
 /// The largest departure the new evaluation may make from the `pow` form, as
 /// a share of the envelope's widest radius. Away from the ends the two agree
@@ -43,8 +40,43 @@ fn heights(e: &Envelope) -> impl Iterator<Item = f64> + '_ {
 #[test]
 fn radius_stays_within_its_stated_bound_of_the_pow_form() {
     let mut worst = 0.0_f64;
-    for &(_, id, _, _) in CATALOGUE.iter().chain(IN_WORK) {
-        let e = Preset::from_id(id).unwrap().parameters().skeleton.envelope;
+    let envelopes = [
+        ("default", Envelope::default()),
+        (
+            "conical",
+            Envelope {
+                height: 30.0,
+                crown_base: 0.1,
+                spread: 0.25,
+                fullness: 0.2,
+                shoulder: 1.0,
+                ..Envelope::default()
+            },
+        ),
+        (
+            "broad",
+            Envelope {
+                height: 18.0,
+                crown_base: 0.25,
+                spread: 0.55,
+                fullness: 0.6,
+                shoulder: 3.2,
+                ..Envelope::default()
+            },
+        ),
+        (
+            "pointed",
+            Envelope {
+                height: 22.0,
+                crown_base: 0.15,
+                spread: 0.35,
+                fullness: 0.4,
+                shoulder: 0.6,
+                ..Envelope::default()
+            },
+        ),
+    ];
+    for (id, e) in envelopes {
         for y in heights(&e) {
             let (new, old) = (e.radius_at(y), pow_form(&e, y));
             if e.shoulder == 1.0 {

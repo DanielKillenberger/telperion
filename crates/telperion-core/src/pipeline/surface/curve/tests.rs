@@ -1,5 +1,5 @@
 use super::*;
-use crate::pipeline::{clothe, scaffold, Inputs};
+use crate::pipeline::{executor, grown_envelope, Inputs};
 use crate::presets::{Preset, CATALOGUE, IN_WORK};
 
 /// Every values preset's clothed skeleton, its surface rows and its name.
@@ -8,10 +8,11 @@ fn trees() -> Vec<(&'static str, Tree, f64, SurfaceParams)> {
         .iter()
         .chain(IN_WORK)
         .map(|&(_, id, _, _)| {
-            let family = Preset::from_id(id).unwrap().parameters();
-            let mut tree = scaffold(&family).unwrap();
-            let inputs = Inputs::of(&family, family.skeleton.envelope);
-            clothe(&mut tree, &inputs).unwrap();
+            let mut family = Preset::from_id(id).unwrap().parameters();
+            family.age = family.age.min(20.0);
+            let x = executor::grow(&family).unwrap().expansion().unwrap();
+            let tree = x.tree().clone();
+            let inputs = Inputs::of(&family, grown_envelope(&tree));
             (id, tree, inputs.surface.height, inputs.surface.params)
         })
         .collect()

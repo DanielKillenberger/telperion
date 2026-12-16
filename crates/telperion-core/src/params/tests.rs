@@ -62,19 +62,7 @@ fn catalogue_roundtrips_all_controls_and_identities() {
         assert_eq!(value, metadata(&parse(&value).unwrap()));
         value["skeleton"]["bias"]["supernatural"] = json!({"enabled":false,"writheAmplitude":0.12,"writheWavelength":0.4,"spiralRate":3.0,"maxWritheMagnitude":0.9});
         value["element"]["connectorLength"] = json!(0.002);
-        // Every habit trait is a flat numeric row, set one at a time.
-        for (trait_name, set) in [
-            ("apicalDominance", json!(0.75)),
-            ("whorlStrength", json!(0.4)),
-            ("lateralsPerStation", json!(4)),
-            ("riseSecondary", json!(-0.5)),
-            ("crookedness", json!(13.0)),
-            ("lateralOrders", json!(2)),
-            ("attractorWeight", json!(0.0)),
-        ] {
-            value["skeleton"]["habit"][trait_name] = set;
-            assert_eq!(value, metadata(&parse(&value).unwrap()));
-        }
+        assert_eq!(value, metadata(&parse(&value).unwrap()));
     }
     assert!(preset(999).is_err());
     assert!(parse(&json!("missing")).is_err());
@@ -166,48 +154,7 @@ fn catalogue_roundtrips_all_controls_and_identities() {
         let mut value = metadata(&preset(0).unwrap());
         value["canopy"][trait_name] = bad;
         let f = parse(&value).unwrap();
-        assert_eq!(
-            crate::foliage::place(
-                &crate::branching::generate(&f.skeleton, f.radii)
-                    .unwrap()
-                    .tree,
-                f.skeleton.envelope,
-                f.skeleton.seed,
-                f.canopy,
-                None,
-                crate::foliage::Reference::of(&f).unwrap(),
-            )
-            .err(),
-            Some(Error::InvalidInput(message))
-        );
-    }
-    // A kind tag is a retired shape, not a parameter: the closed schema
-    // refuses it by name, and every trait keeps its range.
-    for bad in [
-        json!({"kind":"spreading"}),
-        json!({"kind":"tiered","tiers":4}),
-        json!({"scaffoldLimbs":6}),
-    ] {
-        assert_eq!(
-            parse(&json!({"skeleton":{"habit":bad}})).err(),
-            Some(Error::InvalidInput("unknown habit trait"))
-        );
-    }
-    for (trait_name, bad, message) in [
-        ("apicalDominance", json!(1.5), "apical dominance"),
-        ("whorlStrength", json!(-0.1), "whorl strength"),
-        ("leaderInternode", json!(0.0), "leader internode"),
-        ("lateralsPerStation", json!(0), "laterals per station"),
-        ("crookedness", json!(90.0), "crookedness"),
-        ("riseSecondary", json!(-2.0), "secondary rise per order"),
-        ("attractorWeight", json!(2.0), "attractor weight"),
-    ] {
-        let mut habit = json!({});
-        habit[trait_name] = bad;
-        assert_eq!(
-            parse(&json!({"skeleton":{"habit":habit}})).and_then(|f| f.skeleton.habit.validate()),
-            Err(Error::InvalidInput(message))
-        );
+        assert_eq!(f.validate().err(), Some(Error::InvalidInput(message)));
     }
     assert!(parse(&json!({"skeleton":{"bias":{"writheAmplitude":0.1}}})).is_err());
     assert!(parse(&json!({"skeleton":{"bias":{"supernatural":{"enabled":1}}}})).is_err());
@@ -265,24 +212,74 @@ fn a_table_in_work_is_reserved_unlisted_and_not_built_by_name() {
     }
 }
 
+/// Retired legacy scaffold, radii, and shellDepth rows are refused by name on
+/// parse and overlay, never silently ignored.
+#[test]
+fn retired_legacy_rows_are_refused_by_name() {
+    let oak = preset(0).unwrap();
+    for (wire, needle) in [
+        (json!({"shellDepth": 0.5}), "/shellDepth is retired"),
+        (
+            json!({"skeleton": {"habit": {"apicalDominance": 0.5}}}),
+            "/skeleton/habit is retired",
+        ),
+        (
+            json!({"skeleton": {"envelope": {"height": 20.0}}}),
+            "/skeleton/envelope is retired",
+        ),
+        (
+            json!({"skeleton": {"growth": {"maxNodes": 1000}}}),
+            "/skeleton/growth is retired",
+        ),
+        (
+            json!({"skeleton": {"attractors": 500}}),
+            "/skeleton/attractors is retired",
+        ),
+        (
+            json!({"skeleton": {"bias": {"gravitropism": 0.5}}}),
+            "/skeleton/bias/gravitropism is retired",
+        ),
+        (
+            json!({"skeleton": {"twigs": {"hang": 1.0}}}),
+            "/skeleton/twigs/hang is retired",
+        ),
+        (
+            json!({"skeleton": {"twigs": {"twig": {"length": 0.25}}}}),
+            "/skeleton/twigs/twig/length is retired",
+        ),
+        (
+            json!({"radii": {"forkExponent": 2.0}}),
+            "/radii/forkExponent is retired",
+        ),
+    ] {
+        let parse_err = parse(&wire).unwrap_err().to_string();
+        assert!(parse_err.contains(needle), "parse {wire}: {parse_err}");
+        let overlay_err = overlay(&oak, &wire).unwrap_err().to_string();
+        assert!(
+            overlay_err.contains(needle),
+            "overlay {wire}: {overlay_err}"
+        );
+    }
+}
+
 #[test]
 fn an_overlay_moves_the_rows_it_names_and_nothing_else() {
     let base = preset(3).unwrap();
     let moved = overlay(
         &base,
-        &json!({"skeleton": {"habit": {"lateralPitch": 51.0}}, "radii": {"forkExponent": 2.5}}),
+        &json!({"traits": {"form": {"heightScale": 31.0}}, "radii": {"trunkRadius": 0.025}}),
     )
     .unwrap();
     let mut expected = metadata(&base);
-    expected["skeleton"]["habit"]["lateralPitch"] = json!(51.0);
-    expected["radii"]["forkExponent"] = json!(2.5);
+    expected["traits"]["form"]["heightScale"] = json!(31.0);
+    expected["radii"]["trunkRadius"] = json!(0.025);
     assert_eq!(metadata(&moved), expected);
     assert_eq!(
         metadata(&overlay(&base, &json!({})).unwrap()),
         metadata(&base)
     );
     assert_eq!(
-        overlay(&base, &json!({"skeleton": {"habit": {"pitch": 1.0}}})).err(),
+        overlay(&base, &json!({"traits": {"form": {"noSuchTrait": 1.0}}})).err(),
         Some(Error::InvalidInput("unknown family parameter"))
     );
     assert_eq!(
@@ -298,15 +295,15 @@ fn an_overlay_moves_the_rows_it_names_and_nothing_else() {
 fn the_first_malformed_row_on_the_wire_names_the_refusal() {
     for (wire, first) in [
         (
-            json!({"skeleton": {"habit": {"apicalDominance": "bad"}}, "shellDepth": "bad"}),
-            "/skeleton/habit/apicalDominance",
+            json!({"skeleton": {"seed": "bad"}, "radii": {"trunkRadius": "bad"}}),
+            "/skeleton/seed",
         ),
         (
-            json!({"skeleton": {"habit": {"reachProbeSteps": "bad", "apicalDominance": "bad"}}}),
-            "/skeleton/habit/apicalDominance",
+            json!({"skeleton": {"bias": {"supernatural": {"spiralRate": "bad", "writheAmplitude": "bad"}}}}),
+            "/skeleton/bias/supernatural/writheAmplitude",
         ),
         (
-            json!({"material": {"barkRed": "bad"}, "shellDepth": "bad"}),
+            json!({"material": {"barkRed": "bad"}, "traits": {"form": {"heightScale": "bad"}}}),
             "/material/barkRed",
         ),
         (

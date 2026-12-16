@@ -33,7 +33,7 @@ impl Reach {
     pub(crate) fn of(family: &crate::presets::Family) -> Result<Self> {
         let twigs = family.skeleton.twigs.resolved()?;
         Ok(Self::from_params(
-            family.skeleton.envelope,
+            Envelope::default(),
             &twigs,
             family.radii,
             &family.surface,
@@ -74,10 +74,9 @@ impl Reach {
 
 impl Reference {
     /// The box a family is validated against before any tree exists: the
-    /// authored shell, from the ground to the height and out to the widest
-    /// lobe of the silhouette, grown by the reach on every side.
+    /// default reference envelope grown by the reach on every side.
     pub(crate) fn of(family: &crate::presets::Family) -> Result<Self> {
-        Ok(Self::authored(family.skeleton.envelope, Reach::of(family)?))
+        Ok(Self::authored(Envelope::default(), Reach::of(family)?))
     }
 
     /// The authored box for an envelope and a reach.

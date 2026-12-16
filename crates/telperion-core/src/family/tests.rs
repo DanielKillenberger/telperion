@@ -2,10 +2,9 @@
 //! every family and refused with no tree grown, and the build refuses the same
 //! value by the same name.
 use crate::{
-    mesh,
     params::{self, decode},
     presets::{Preset, CATALOGUE, IN_WORK},
-    Error, Family,
+    Family,
 };
 use serde_json::{json, Value};
 
@@ -13,11 +12,7 @@ use serde_json::{json, Value};
 /// order, a leaf budget is refused only by the crown that overruns it (a
 /// resource limit, not a rail), any seed is a seed, and the twig divergence
 /// is refused only when it is not finite, which the wire cannot write.
-const UNBOUNDED: &[&str] = &[
-    "/canopy/clumpSystemOrder",
-    "/skeleton/seed",
-    "/skeleton/twigs/divergence",
-];
+const UNBOUNDED: &[&str] = &["/canopy/clumpSystemOrder", "/skeleton/seed"];
 
 /// Values that walk a row past any rail it has, below and above. A value the
 /// row's type cannot hold is the wire's refusal, not the row's, and is skipped.
@@ -100,109 +95,4 @@ fn every_row_is_refused(id: &str, f: &Family) {
         .filter(|row| walked(f, row).iter().all(|(_, g)| g.validate().is_ok()))
         .collect();
     assert_eq!(unbounded, UNBOUNDED, "{id}: rows validate never refuses");
-}
-
-/// A family at a size that grows in moments: few attractors and a small node
-/// budget change how much is grown, never what a row is judged by.
-fn small(mut f: Family) -> Family {
-    f.skeleton.attractors = 64;
-    f.skeleton.growth.max_nodes = Some(256);
-    f
-}
-
-/// What the build says of a family restated on the wire: the wire's own
-/// checks, then the skeleton grown, the wood swept and the leaves placed.
-fn built(f: &Family) -> Result<(), Error> {
-    let f = params::parse(&params::metadata(f))?;
-    mesh::build(&f).map(drop)
-}
-
-/// Values at absurd magnitudes the build refuses from the geometry it grew,
-/// where no row's rail refuses them: float32 overflow of the swept wood,
-/// triangles collapsed in float32, a scaffold too long to step, a leaf
-/// transform past float32. They stay the build's to raise (fn-123, host
-/// design), and are named here with the families they reach, so a new one
-/// fails this test. The palm's packed leaf bases (fn-144) are cells one base
-/// spacing tall wrapped on a trunk four thousand million metres round, and
-/// float32 collapses them where the round pegs they replaced still resolved.
-/// One row is no magnitude: the tuned palm's narrow column, shrunk to the 64
-/// attractors of `small`, grows no geometry from a crown base of zero; at its
-/// own attractor count it builds.
-const BUILD_ONLY: &[(&str, &str, &[&str])] = &[
-    ("/radii/lengthTaper", "10000000.0", SWEPT),
-    ("/radii/lengthTaper", "4294967295", SWEPT),
-    ("/radii/lengthTaper", "18446744073709551615", SWEPT),
-    ("/radii/lengthTaper", "1e+300", SWEPT),
-    ("/radii/trunkRadius", "4294967295", &["date-palm"]),
-    ("/radii/trunkRadius", "18446744073709551615", ALL),
-    ("/radii/trunkRadius", "1e+300", ALL),
-    ("/skeleton/envelope/crownBase", "0", &["date-palm"]),
-    ("/skeleton/envelope/height", "18446744073709551615", TALL),
-    ("/skeleton/growth/trunkHeight", "18446744073709551615", LONG),
-    ("/skeleton/growth/trunkHeight", "1e+300", ALL),
-];
-const ALL: &[&str] = &[
-    "ordinary",
-    "oregon-white-oak",
-    "norway-spruce",
-    "silver-birch",
-    "telperion",
-    "laurelin",
-    "european-beech",
-    "date-palm",
-];
-const SWEPT: &[&str] = &["oregon-white-oak", "norway-spruce", "silver-birch"];
-const TALL: &[&str] = &[
-    "ordinary",
-    "norway-spruce",
-    "telperion",
-    "laurelin",
-    "date-palm",
-];
-const LONG: &[&str] = &[
-    "ordinary",
-    "oregon-white-oak",
-    "norway-spruce",
-    "silver-birch",
-];
-
-/// Refused by both under different names: the build finds nothing to sweep
-/// ("mesh has no geometry"), where `validate` names the zero ceiling.
-const RENAMED: &[(&str, &str)] = &[("/skeleton/growth/maxNodes", "0")];
-
-/// Every ladder value on every row of every family, made small: the build and
-/// `validate` agree on it, error for error, save the values named above.
-#[ignore = "fn-198: the scaffold's grower on an engine preset's rows, which no build grows now; R0 removes both"]
-#[test]
-fn the_build_and_validate_refuse_the_same_values_by_the_same_name() {
-    let mut build_only = Vec::new();
-    for (id, f) in families() {
-        let base = small(f);
-        built(&base).unwrap_or_else(|e| panic!("small {id} is refused: {e}"));
-        for row in every_row(&base) {
-            for (value, f) in walked(&base, &row) {
-                let (build, validate) = (built(&f).err(), f.validate().err());
-                let renamed = RENAMED.contains(&(row.as_str(), &*value.to_string()));
-                if renamed {
-                    assert!(
-                        build.is_some() && validate.is_some(),
-                        "{id}: {row} at {value}"
-                    );
-                } else if build.is_some() && validate.is_none() {
-                    build_only.push((id, row.clone(), value.to_string()));
-                } else {
-                    assert_eq!(build, validate, "{id}: {row} at {value}");
-                }
-            }
-        }
-    }
-    let mut pinned = Vec::new();
-    for &(row, value, ids) in BUILD_ONLY {
-        for &id in ids {
-            pinned.push((id, row.to_string(), value.to_string()));
-        }
-    }
-    build_only.sort();
-    pinned.sort();
-    assert_eq!(build_only, pinned);
 }

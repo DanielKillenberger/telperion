@@ -268,7 +268,7 @@ int main() {
     CHECK(telperion_abi_version() == TELPERION_ABI_VERSION, "ABI version match");
 
     const uint32_t param_count = telperion_param_count();
-    CHECK(param_count >= 460u, "catalogue parameter buffer populated");
+    CHECK(param_count >= 400u, "catalogue parameter buffer populated");
     CHECK(telperion_preset_count() >= 8u, "preset catalogue populated");
 
     // 1. Tree creation & incremental year growth + continuous preset blending check.

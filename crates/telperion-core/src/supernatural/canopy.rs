@@ -16,7 +16,7 @@ crate::catalogue::rows! {
         /// `/canopy/size` while the group is on; unset, the natural row.
         pub size: Option<f64> = "size" "multiple of the element"
             Bounds::closed(0.0, 1000.0) => [Plan, Expand] {
-            wire: 363,
+            wire: 288,
             check: input(Site::Supernatural, 0, "supernatural canopy size"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,

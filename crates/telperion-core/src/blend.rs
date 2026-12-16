@@ -68,45 +68,6 @@ fn mixed(a: &Family, b: &Family, t: f64) -> Result<Family> {
         b.skeleton.bias.supernatural,
         t,
     );
-    let (ga, gb) = (
-        a.skeleton.resolved_growth(a.skeleton.attractors)?,
-        b.skeleton.resolved_growth(b.skeleton.attractors)?,
-    );
-    let (oa, ob) = (a.skeleton.growth, b.skeleton.growth);
-    let g = &mut f.skeleton.growth;
-    let set = |from: Option<f64>, to: Option<f64>, ra, rb| overridden(from, to, ra, rb, t);
-    g.influence_radius = set(
-        oa.influence_radius,
-        ob.influence_radius,
-        ga.influence_radius,
-        gb.influence_radius,
-    );
-    g.kill_distance = set(
-        oa.kill_distance,
-        ob.kill_distance,
-        ga.kill_distance,
-        gb.kill_distance,
-    );
-    g.step_distance = set(
-        oa.step_distance,
-        ob.step_distance,
-        ga.step_distance,
-        gb.step_distance,
-    );
-    g.trunk_height = set(
-        oa.trunk_height,
-        ob.trunk_height,
-        ga.trunk_height,
-        gb.trunk_height,
-    );
-    g.max_turn_per_step = set(
-        oa.max_turn_per_step,
-        ob.max_turn_per_step,
-        ga.max_turn_per_step,
-        gb.max_turn_per_step,
-    );
-    g.max_nodes = (oa.max_nodes.is_some() || ob.max_nodes.is_some())
-        .then(|| linear(ga.max_nodes as f64, gb.max_nodes as f64, t).round() as usize);
     f.space = Space;
     f.supernatural = crate::supernatural::blend(a, b, t);
     f.traits.form.apical_relax_height_m = apical_relax_height(a, b, t);
@@ -212,13 +173,6 @@ fn apical_relax_height_centroid(shares: &[(&Family, f64)]) -> f64 {
     }
 }
 
-/// A growth override neither row states is left to the envelope, as it was on
-/// both; one either row states walks between the two resolved distances, so the
-/// walk is continuous where one row overrides and the other does not.
-fn overridden(from: Option<f64>, to: Option<f64>, a: f64, b: f64, t: f64) -> Option<f64> {
-    (from.is_some() || to.is_some()).then(|| linear(a, b, t))
-}
-
 /// A field that is off has no amplitude — the bias reads a disabled row as the
 /// zero one — so the walk interpolates what each side actually applies, and the
 /// terms rise from nothing rather than arriving at one frame.
@@ -258,17 +212,16 @@ mod tests {
         // rows that carry them.
         let (mut a, mut b) = (Family::default(), Family::default());
         (
-            a.skeleton.habit.laterals_per_station,
-            b.skeleton.habit.laterals_per_station,
+            a.skeleton.twigs.twig.stations_per_internode,
+            b.skeleton.twigs.twig.stations_per_internode,
         ) = (1, 4);
         (a.element.lobe_count, b.element.lobe_count) = (0, 5);
         (a.element.axial_segments, b.element.axial_segments) = (20, 40);
-        (a.skeleton.attractors, b.skeleton.attractors) = (0, 1000);
         let at = |t| families(&a, &b, t).unwrap();
         assert_eq!(
             (
-                at(0.5).skeleton.habit.laterals_per_station,
-                at(0.1).skeleton.habit.laterals_per_station
+                at(0.5).skeleton.twigs.twig.stations_per_internode,
+                at(0.1).skeleton.twigs.twig.stations_per_internode
             ),
             (3, 1)
         );
@@ -276,10 +229,6 @@ mod tests {
             (at(0.99).element.lobe_count, at(0.01).element.axial_segments),
             (4, 21)
         );
-        assert_eq!(at(0.4).skeleton.attractors, 400);
-        // An override neither row states stays the envelope's to answer.
-        assert_eq!(overridden(None, None, 1.0, 2.0, 0.5), None);
-        assert_eq!(overridden(None, Some(2.0), 1.0, 2.0, 0.5), Some(1.5));
     }
 
     #[test]

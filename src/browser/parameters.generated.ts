@@ -6,90 +6,10 @@
 export interface Family {
   /** The specimen's age in years: the engine grows the family's species for this many years, so the tree is the one it is at that age (fn-198). A whole number of years. */
   age: number;
-  /** How deep into the crown leaves were kept, as a share of the crown's widest radius. Checked and read by nothing past the check: the cull it set kept every leaf on every engine preset and was removed (fn-198 R1, fn-212 R2); whether the row goes is the owner's call. */
-  shellDepth: number;
   skeleton: {
     /** The specimen: every stage keys its random stream by it, so another seed draws another tree of the same family. */
     seed: number;
-    /** How many pull points are scattered through the crown for the branches to grow toward. Raising it fills the crown with more and finer branching; at an `attractor_weight` of zero none are scattered and the row does nothing. */
-    attractors: number;
-    /** How many random tries the sampler may spend on each pull point before it gives up. Raising it lets a narrow or deeply lobed crown reach its full count of points instead of settling for fewer. */
-    samplingAttemptsPerAttractor: number;
-    /** How far the crown grows in one step, as a share of the tree's height; the distance at which a pull point is used up is twice it. Raising it grows the crown in longer, coarser strides. */
-    step: number;
-    habit: {
-      /** Samples available to find an axis's room within the crown. */
-      reachProbeSteps: number;
-      /** How far the leader persists into the crown, 0 to 1. */
-      apicalDominance: number;
-      /** Clustering of laterals at a station against scattering along the axis. */
-      whorlStrength: number;
-      /** Spacing between lateral stations on the leader, in metres. */
-      leaderInternode: number;
-      /** Laterals borne by one station of the leader. */
-      lateralsPerStation: number;
-      /** Initial angle of a lateral from its parent axis, in degrees; on the upright leader this is degrees from vertical. */
-      lateralPitch: number;
-      /** Spread of the lateral pitch, in degrees. */
-      pitchVariation: number;
-      /** Degrees the lateral pitch moves from the crown's base to its top: a station's laterals leave at `lateralPitch` plus as much of this as the station stands up the crown, none at its base and all at its top. Negative sets the upper limbs more upright than the lower; zero is one pitch everywhere. */
-      pitchByHeight: number;
-      /** The most a first-order axis may stop short of the shell, as a share of its room; each axis draws its own share from its own stream, and what it bears grows within the shell scaled about its station by the share it kept. Zero reaches the shell. */
-      raggedReach: number;
-      /** Signed bend over the length of a first-order axis; positive rises. */
-      risePrimary: number;
-      /** Signed bend over the length of a deeper axis; negative hangs. */
-      riseSecondary: number;
-      /** Heading change between successive growth units, in degrees. */
-      crookedness: number;
-      /** Spacing between lateral stations away from the leader, in metres. */
-      lateralSpacing: number;
-      /** Length of a lateral against its supporting axis. */
-      lateralLengthRatio: number;
-      /** Depth of rule-built orders below the leader. */
-      lateralOrders: number;
-      /** Weight of the attractor pull beside the axis's own rule heading. At zero no pull points are scattered and every axis holds its own rule heading, and any rise switches the pull on. */
-      attractorWeight: number;
-      /** Distal twig radius against the nominal twig radius. */
-      twigTipTaper: number;
-      /** Monthly vigour threshold; zero disables shedding. The legacy envelope builder interprets it as shell depth. */
-      sheddingThreshold: number;
-      /** The chance, 0 to 1, that a structural axis forks codominantly: each axis draws once from its own stream when it is born. At zero no axis forks and the tree stands on one stem. */
-      codominance: number;
-      /** Where a codominant fork falls, as a share of the tree's height: the centre of the bell each axis draws its fork height from. Zero is a fork at the root, which is a clump. */
-      forkHeight: number;
-      /** Width of the bell a fork height is drawn from, as a share of the tree's height. Zero forks every axis that forks at exactly `forkHeight`. */
-      forkHeightSpread: number;
-      /** The parts a codominant fork divides into, the primary among them, 2 to 4. The whole part is the full parts; the fraction grows one more in from the fork, its length and its wood that share of a whole part's. */
-      forkWays: number;
-      /** Degrees of bearing between neighbouring slots of a fork, slot `k` standing `k` times this round from the primary's, about a bearing the axis's own stream decides. At zero every part leaves on one bearing. */
-      forkDivergence: number;
-      /** Degrees every sibling of a fork leans from the axis it leaves; the primary leans by what `forkLeanSpread` leaves it of this. */
-      forkLean: number;
-      /** How far a fork's primary stands back along its axis, 0 to 1. None of it leans the primary by all of `forkLean`, as every sibling leans; all of it carries the axis straight on through the fork. */
-      forkLeanSpread: number;
-    };
-    envelope: {
-      /** The tree's height in metres. Everything else in the crown is measured against it: the crown base sits at `crown_base` of it and the widest radius is `spread` times it. */
-      height: number;
-      /** Where the crown starts, as a share of the height: below it the crown has no radius at all. Raising it lifts the crown and leaves a longer bare trunk. */
-      crownBase: number;
-      /** The crown's widest radius as a share of the height, so raising it widens the crown without making the tree taller. */
-      spread: number;
-      /** Where the crown is widest, as a share of the way from the crown base to the top. Raising it carries the widest part higher, so the crown reads top-heavy. */
-      fullness: number;
-      /** How square the crown's outline is. Raising it holds the crown near its full width further toward the top and the base, so the profile reads boxier; lowering it tapers the outline to a point. */
-      shoulder: number;
-      /** How far the outline departs from the smooth shell, as a fraction of the radius there. 0 is the axisymmetric superellipse every tree was before, and every shipped table that leaves it there is untouched. */
-      irregularity: number;
-      /** The wavelength of that departure over the shell's own surface, as a fraction of the tree's height: small is many small lumps, 1 is a lobe as long as the tree is tall. */
-      lobeScale: number;
-    };
     bias: {
-      /** How strongly growth is pulled upward, most near the ground. Raising it makes the tree grow more erect. At zero nothing pulls growth upright, and any rise starts that pull. */
-      gravitropism: number;
-      /** How far the whole tree leans off vertical, increasing with height. Raising it tips the trunk further in one direction. At zero the tree stands plumb, and any rise starts the lean. */
-      lean: number;
       supernatural: {
         /** Whether the supernatural field bends the wood. Off, the bias reads the amplitude, wavelength and spiral as zero. */
         enabled: boolean;
@@ -104,95 +24,19 @@ export interface Family {
       };
     };
     twigs: {
-      /** A shoot's length as a share of the one that bore it. Raising it makes each generation of twigs longer relative to its parent. */
-      lengthRatio: number;
-      /** How much thinner a shoot is than its parent for the same drop in length. Raising it leaves side shoots finer. */
-      ratioPower: number;
-      /** The fewest of its own diameters a segment of wood may span. Raising it makes segments longer for the same thickness, so there are fewer joints and the wood reads straighter. */
-      internodeFactor: number;
-      /** The ceiling on segments one length of wood may be cut into. It binds only where the two lengths above would cut more, and there it caps the cost rather than states a look. */
-      maxInternodes: number;
-      /** How many side shoots leave each station along a twig. Raising it crowds more twigs onto the same length of wood. */
-      laterals: number;
-      /** Twig-law generations of branching, 1 to 6. A lateral born at or past this generation is a twig whatever the pipe model left its radius, so the twig layer's depth is a row a table states rather than a consequence of how thick the wood is. */
-      generations: number;
-      /** The share of the trunk's radius at or below which wood starts bearing twigs. Raising it lets twigs start on thicker wood, so they reach further back toward the trunk. */
-      limbRadius: number;
-      /** How deep the outer skin of the crown is that only twigs may fill, as a share of the crown: the scaffold is grown into what is left inside it. Raising it holds the structural wood further in and leaves a deeper twig layer. */
-      reach: number;
-      /** The degrees a side shoot leaves its parent. Raising it swings twigs further out toward square with the branch. */
-      angle: number;
-      /** How many degrees that departure angle varies shoot to shoot. Raising it makes the twig layer less uniform. */
-      angleVariation: number;
-      /** How much shoot length varies shoot to shoot. Raising it gives a more uneven, less combed twig layer. */
-      vigourVariation: number;
-      /** The degrees each successive shoot is turned around the wood that bears it. Raising it swings the next shoot further around, so the twigs spiral differently. */
-      divergence: number;
-      /** How strongly a shoot hangs, 0 to 3. At 0 nothing hangs and the local law is the ordinary one; at 1 a curtain takes its full droop. */
-      hang: number;
-      /** Metres a pendulous shoot grows before it stops, and the length its droop reaches the cap over. */
-      pendulousLength: number;
-      /** Fraction of the root radius at or below which a station's shoots hang. */
-      pendulousRadius: number;
-      /** Degrees between neighbouring shoots in a curtain. */
-      curtainSeparation: number;
-      /** How far toward straight down a hanging shoot's course has turned by the end of its pendulous length, 0 to 1: at 0 the shoot holds the direction it departed with and the curtain is a set of rods, at 1 it hangs vertical, and the turn is spread along the run as an arc steepest at the wood that bears it. */
-      sag: number;
-      /** How much shorter than the pendulous length a hanging shoot may run, 0 to 1: each shoot's own length is the pendulous length times one minus this times a draw in 0 to 1 keyed by the shoot and the seed. At 0 every shoot has the one length the table states. */
-      pendulousVariation: number;
-      /** How far below the shell's lower surface a hanging shoot may fall, 0 to 1, as a share of the way from that surface down to the clearance: at 0 the shell binds a hanging shoot as it binds every other, at 1 the shoot may fall to the clearance. Only a shoot that hangs, only under the crown's footprint. */
-      curtainDrop: number;
-      /** Metres above the ground no hanging shoot falls below, 0 to 5. Never above the crown's own base, whatever the row says. */
-      curtainClearance: number;
-      /** The furthest a hanging shoot may bend toward straight down. Raising it lets curtains hang more heavily. */
-      maxDroop: number;
-      /** How close to the ground a hanging curtain may reach before it stops growing. Raising it lets curtains hang nearer the floor. */
-      curtainStepClearance: number;
       twig: {
         /** The leaf box's reach where foliage sits on twigs, as the thickness of the wood a leaf station is seated on, in metres; the engine sizes the grown wood itself (fn-198). */
         diameter: number;
-        /** The length in metres a twig shoot grows before it stops, and the whole of one internode on leaf-bearing wood. Raising it lengthens every twig, so the crown carries a deeper, shaggier skin. */
-        length: number;
-        /** Metres between the joints on wood thicker than the bearing diameter, and the spacing of the stations a leaf sits on. Raising it gives longer segments, so laterals and leaves sit further apart. */
+        /** Metres between leaf stations along foliage-bearing wood. Raising it spaces leaves further apart. */
         internodeLength: number;
         /** How many leaf stations sit at each joint, each turned its own share of a full turn around the shoot. Raising it crowds more leaves onto the same joints. */
         stationsPerInternode: number;
-        /** The thickness in metres at or below which a shoot bears leaves and side shoots of its own. Raising it lets thicker wood bear, so foliage reaches further back down the branch. */
-        bearingDiameter: number;
       };
-    };
-    growth: {
-      /** Metres a pull point may reach to steer the wood nearest it; unset, the crown's own volume and the point count decide it. Raising it lets distant points draw a branch across the crown. */
-      influenceRadius?: number;
-      /** Metres within which a pull point counts as reached and stops pulling; unset, twice the step distance. Raising it uses the points up sooner, so branches stop shorter and the crown fills coarsely. */
-      killDistance?: number;
-      /** Metres of wood laid down in one growth step; unset, the tree's height times `step`. Raising it lays down longer, coarser segments. */
-      stepDistance?: number;
-      /** Metres of bare trunk before the crown may start; unset, the envelope's own crown base. Raising it lifts the whole crown and leaves a longer clear bole. */
-      trunkHeight?: number;
-      /** The nodes a tree may grow; unset, the shipped default. A tree that would grow more gives up its finest twigs evenly and finishes every branch, so raising it restores fine detail only to a tree that reached it. */
-      maxNodes?: number;
-      /** The most a growing shoot may turn in one step, in degrees; unset, 35. At 180 or more nothing is limited. */
-      maxTurnPerStep?: number;
     };
   };
   radii: {
     /** The leaf box's reach where foliage sits on slender wood, as a trunk radius at the ground that is a share of the tree's height; the engine sizes the grown wood itself (fn-198). */
     trunkRadius: number;
-    /** How wood divides at a fork. The parent's area is the sum of the children's radii raised to this power, so raising it leaves the children thicker for the same parent. */
-    forkExponent: number;
-    /** How fast wood thins along its own length. Raising it makes a branch narrow more sharply from its base to its tip. */
-    lengthTaper: number;
-    /** The ceiling on accumulated taper, so no single long branch can thin away to nothing. Raising it lets long branches taper further. */
-    maxTaperExponent: number;
-    /** The wood a lateral takes at a fork against what its own subtree asks, 0 to 1: the parent carries a lateral's pipe at this share and the lateral's wood thins by its root. At one every fork divides by the pipe model alone. */
-    lateralShare: number;
-    /** The wood a codominant sibling takes at a fork against its own subtree's, 0 to 1, beside the primary that carries the axis on. At one the parts divide by the pipe model alone. */
-    forkBalance: number;
-    /** The share of each structural axis's reach over which it holds the girth it starts with, 0 to 0.9: past it the wood falls to the pipe model's radius by the axis's tip. At zero wood is the pipe model's. */
-    girthHold: number;
-    /** How short the fall after `girthHold` is: the fall lasts the hold's share divided by this, so raising it breaks the wood into twigs over a shorter distance. */
-    girthFall: number;
   };
   surface: {
     /** How many sides each piece of wood is drawn with. Raising it makes the wood rounder and smoother, and costs triangles. */
@@ -1055,91 +899,16 @@ export interface Parameter {
 
 export const PARAMETERS: readonly Parameter[] = [
   { path: "/age", label: "age", kind: "real", optional: false, meaning: "The specimen's age in years: the engine grows the family's species for this many years, so the tree is the one it is at that age (fn-198). A whole number of years.", unit: "years", low: 0, high: 1000000, lowOpen: false, zero: false, applies: "", reach: "mature", group: "size" },
-  { path: "/shellDepth", label: "shell depth", kind: "real", optional: false, meaning: "How deep into the crown leaves were kept, as a share of the crown's widest radius. Checked and read by nothing past the check: the cull it set kept every leaf on every engine preset and was removed (fn-198 R1, fn-212 R2); whether the row goes is the owner's call.", unit: "share of the crown's widest radius", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.15 } },
   { path: "/skeleton/seed", label: "seed", kind: "count", optional: false, meaning: "The specimen: every stage keys its random stream by it, so another seed draws another tree of the same family.", unit: "-", low: 0, high: 4294967295, lowOpen: false, zero: false, applies: "", reach: "mature", group: "advanced" },
-  { path: "/skeleton/attractors", label: "attractors", kind: "count", optional: false, meaning: "How many pull points are scattered through the crown for the branches to grow toward. Raising it fills the crown with more and finer branching; at an `attractor_weight` of zero none are scattered and the row does nothing.", unit: "points", low: 0, high: 1000000, lowOpen: false, zero: false, applies: "`attractorWeight` zero", reach: "deprecated", group: "advanced", dial: { window: [1, 1000000], step: 100 } },
-  { path: "/skeleton/samplingAttemptsPerAttractor", label: "sampling attempts per attractor", kind: "count", optional: false, meaning: "How many random tries the sampler may spend on each pull point before it gives up. Raising it lets a narrow or deeply lobed crown reach its full count of points instead of settling for fewer.", unit: "tries", low: 1, high: 4294967295, lowOpen: false, zero: false, applies: "`attractorWeight` zero", reach: "deprecated", group: "advanced" },
-  { path: "/skeleton/step", label: "step", kind: "real", optional: false, meaning: "How far the crown grows in one step, as a share of the tree's height; the distance at which a pull point is used up is twice it. Raising it grows the crown in longer, coarser strides.", unit: "share of height", low: 0, high: Infinity, lowOpen: true, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0.011, 0.033], step: 0.0025 } },
-  { path: "/skeleton/habit/reachProbeSteps", label: "reach probe steps", kind: "count", optional: false, meaning: "Samples available to find an axis's room within the crown.", unit: "samples", low: 1, high: 4294967295, lowOpen: false, zero: false, applies: "needs `lateralOrders` of one or more: only first-order laterals probe their room", reach: "deprecated", group: "advanced" },
-  { path: "/skeleton/habit/apicalDominance", label: "apical dominance", kind: "real", optional: false, meaning: "How far the leader persists into the crown, 0 to 1.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/habit/whorlStrength", label: "whorl strength", kind: "real", optional: false, meaning: "Clustering of laterals at a station against scattering along the axis.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "needs `lateralOrders` of one or more", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/habit/leaderInternode", label: "leader internode", kind: "real", optional: false, meaning: "Spacing between lateral stations on the leader, in metres.", unit: "m", low: 0, high: Infinity, lowOpen: true, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0.05, 3.45], step: 0.5 } },
-  { path: "/skeleton/habit/lateralsPerStation", label: "laterals per station", kind: "count", optional: false, meaning: "Laterals borne by one station of the leader.", unit: "laterals", low: 1, high: 12, lowOpen: false, zero: false, applies: "needs `lateralOrders` of one or more; leader stations only", reach: "deprecated", group: "advanced", dial: { window: [1, 4], step: 1 } },
-  { path: "/skeleton/habit/lateralPitch", label: "lateral pitch", kind: "real", optional: false, meaning: "Initial angle of a lateral from its parent axis, in degrees; on the upright leader this is degrees from vertical.", unit: "degrees", low: 0, high: 180, lowOpen: false, zero: false, applies: "needs `lateralOrders` of one or more", reach: "deprecated", group: "advanced", dial: { window: [0, 180], step: 20 } },
-  { path: "/skeleton/habit/pitchVariation", label: "pitch variation", kind: "real", optional: false, meaning: "Spread of the lateral pitch, in degrees.", unit: "degrees", low: 0, high: 90, lowOpen: false, zero: false, applies: "needs `lateralOrders` of one or more", reach: "deprecated", group: "advanced", dial: { window: [0, 90], step: 5 } },
-  { path: "/skeleton/habit/pitchByHeight", label: "pitch by height", kind: "real", optional: false, meaning: "Degrees the lateral pitch moves from the crown's base to its top: a station's laterals leave at `lateralPitch` plus as much of this as the station stands up the crown, none at its base and all at its top. Negative sets the upper limbs more upright than the lower; zero is one pitch everywhere.", unit: "degrees", low: -180, high: 180, lowOpen: false, zero: false, applies: "needs `lateralOrders` of one or more", reach: "deprecated", group: "advanced", dial: { window: [-180, 180], step: 5 } },
-  { path: "/skeleton/habit/raggedReach", label: "ragged reach", kind: "real", optional: false, meaning: "The most a first-order axis may stop short of the shell, as a share of its room; each axis draws its own share from its own stream, and what it bears grows within the shell scaled about its station by the share it kept. Zero reaches the shell.", unit: "share of the room", low: 0, high: 1, lowOpen: false, zero: false, applies: "needs `lateralOrders` of one or more: only first-order laterals probe their room", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.05 } },
-  { path: "/skeleton/habit/risePrimary", label: "rise primary", kind: "real", optional: false, meaning: "Signed bend over the length of a first-order axis; positive rises.", unit: "-", low: -1, high: 1, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [-1, 1], step: 0.025 } },
-  { path: "/skeleton/habit/riseSecondary", label: "rise secondary", kind: "real", optional: false, meaning: "Signed bend over the length of a deeper axis; negative hangs.", unit: "-", low: -1, high: 1, lowOpen: false, zero: false, applies: "needs `lateralOrders` of two or more", reach: "deprecated", group: "advanced", dial: { window: [-1, 1], step: 0.25 } },
-  { path: "/skeleton/habit/crookedness", label: "crookedness", kind: "real", optional: false, meaning: "Heading change between successive growth units, in degrees.", unit: "degrees", low: 0, high: 60, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 15], step: 3 } },
-  { path: "/skeleton/habit/lateralSpacing", label: "lateral spacing", kind: "real", optional: false, meaning: "Spacing between lateral stations away from the leader, in metres.", unit: "m", low: 0, high: Infinity, lowOpen: true, zero: false, applies: "needs `lateralOrders` of one or more", reach: "deprecated", group: "advanced", dial: { window: [0.000001, 2.925], step: 0.5 } },
-  { path: "/skeleton/habit/lateralLengthRatio", label: "lateral length ratio", kind: "real", optional: false, meaning: "Length of a lateral against its supporting axis.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "needs `lateralOrders` of two or more: first-order laterals take their reach from the probe", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/habit/lateralOrders", label: "lateral orders", kind: "count", optional: false, meaning: "Depth of rule-built orders below the leader.", unit: "orders", low: 0, high: 8, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 8], step: 1 } },
-  { path: "/skeleton/habit/attractorWeight", label: "attractor weight", kind: "real", optional: false, meaning: "Weight of the attractor pull beside the axis's own rule heading. At zero no pull points are scattered and every axis holds its own rule heading, and any rise switches the pull on.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/habit/twigTipTaper", label: "twig tip taper", kind: "real", optional: false, meaning: "Distal twig radius against the nominal twig radius.", unit: "share", low: 0, high: 1, lowOpen: true, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0.05, 0.6], step: 0.1 } },
-  { path: "/skeleton/habit/sheddingThreshold", label: "shedding threshold", kind: "real", optional: false, meaning: "Monthly vigour threshold; zero disables shedding. The legacy envelope builder interprets it as shell depth.", unit: "share of height·spread", low: 0, high: 1, lowOpen: false, zero: false, applies: "zero sheds nothing", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/habit/codominance", label: "codominance", kind: "real", optional: false, meaning: "The chance, 0 to 1, that a structural axis forks codominantly: each axis draws once from its own stream when it is born. At zero no axis forks and the tree stands on one stem.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.1 } },
-  { path: "/skeleton/habit/forkHeight", label: "fork height", kind: "real", optional: false, meaning: "Where a codominant fork falls, as a share of the tree's height: the centre of the bell each axis draws its fork height from. Zero is a fork at the root, which is a clump.", unit: "share of height", low: 0, high: 1, lowOpen: false, zero: false, applies: "`codominance` zero", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.05 } },
-  { path: "/skeleton/habit/forkHeightSpread", label: "fork height spread", kind: "real", optional: false, meaning: "Width of the bell a fork height is drawn from, as a share of the tree's height. Zero forks every axis that forks at exactly `forkHeight`.", unit: "share of height", low: 0, high: 1, lowOpen: false, zero: false, applies: "`codominance` zero", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.05 } },
-  { path: "/skeleton/habit/forkWays", label: "fork ways", kind: "real", optional: false, meaning: "The parts a codominant fork divides into, the primary among them, 2 to 4. The whole part is the full parts; the fraction grows one more in from the fork, its length and its wood that share of a whole part's.", unit: "parts", low: 2, high: 4, lowOpen: false, zero: false, applies: "`codominance` zero", reach: "deprecated", group: "advanced", dial: { window: [2, 4], step: 0.5 } },
-  { path: "/skeleton/habit/forkDivergence", label: "fork divergence", kind: "real", optional: false, meaning: "Degrees of bearing between neighbouring slots of a fork, slot `k` standing `k` times this round from the primary's, about a bearing the axis's own stream decides. At zero every part leaves on one bearing.", unit: "degrees", low: 0, high: 120, lowOpen: false, zero: false, applies: "`codominance` zero", reach: "deprecated", group: "advanced", dial: { window: [0, 120], step: 5 } },
-  { path: "/skeleton/habit/forkLean", label: "fork lean", kind: "real", optional: false, meaning: "Degrees every sibling of a fork leans from the axis it leaves; the primary leans by what `forkLeanSpread` leaves it of this.", unit: "degrees", low: 0, high: 45, lowOpen: false, zero: false, applies: "`codominance` zero", reach: "deprecated", group: "advanced", dial: { window: [0, 45], step: 5 } },
-  { path: "/skeleton/habit/forkLeanSpread", label: "fork lean spread", kind: "real", optional: false, meaning: "How far a fork's primary stands back along its axis, 0 to 1. None of it leans the primary by all of `forkLean`, as every sibling leans; all of it carries the axis straight on through the fork.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`codominance` zero, or `forkLean` zero", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/envelope/height", label: "height", kind: "real", optional: false, meaning: "The tree's height in metres. Everything else in the crown is measured against it: the crown base sits at `crown_base` of it and the widest radius is `spread` times it.", unit: "m", low: 0, high: Infinity, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [6.5, 40.5], step: 5 } },
-  { path: "/skeleton/envelope/crownBase", label: "crown base", kind: "real", optional: false, meaning: "Where the crown starts, as a share of the height: below it the crown has no radius at all. Raising it lifts the crown and leaves a longer bare trunk.", unit: "share of height", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/envelope/spread", label: "spread", kind: "real", optional: false, meaning: "The crown's widest radius as a share of the height, so raising it widens the crown without making the tree taller.", unit: "share of height", low: 0, high: Infinity, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 0.675], step: 0.1 } },
-  { path: "/skeleton/envelope/fullness", label: "fullness", kind: "real", optional: false, meaning: "Where the crown is widest, as a share of the way from the crown base to the top. Raising it carries the widest part higher, so the crown reads top-heavy.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/envelope/shoulder", label: "shoulder", kind: "real", optional: false, meaning: "How square the crown's outline is. Raising it holds the crown near its full width further toward the top and the base, so the profile reads boxier; lowering it tapers the outline to a point.", unit: "-", low: 0, high: Infinity, lowOpen: true, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0.4, 2.8], step: 0.5 } },
-  { path: "/skeleton/envelope/irregularity", label: "irregularity", kind: "real", optional: false, meaning: "How far the outline departs from the smooth shell, as a fraction of the radius there. 0 is the axisymmetric superellipse every tree was before, and every shipped table that leaves it there is untouched.", unit: "share of radius", low: 0, high: 0.5, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 0.5], step: 0.08 } },
-  { path: "/skeleton/envelope/lobeScale", label: "lobe scale", kind: "real", optional: false, meaning: "The wavelength of that departure over the shell's own surface, as a fraction of the tree's height: small is many small lumps, 1 is a lobe as long as the tree is tall.", unit: "share of height", low: 0.05, high: 1, lowOpen: false, zero: false, applies: "`irregularity` zero, except that the curtain's drop search steps by it", reach: "deprecated", group: "advanced", dial: { window: [0.05, 1], step: 0.15 } },
-  { path: "/skeleton/bias/gravitropism", label: "gravitropism", kind: "real", optional: false, meaning: "How strongly growth is pulled upward, most near the ground. Raising it makes the tree grow more erect. At zero nothing pulls growth upright, and any rise starts that pull.", unit: "-", low: 0, high: Infinity, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 1.05], step: 0.15 } },
-  { path: "/skeleton/bias/lean", label: "lean", kind: "real", optional: false, meaning: "How far the whole tree leans off vertical, increasing with height. Raising it tips the trunk further in one direction. At zero the tree stands plumb, and any rise starts the lean.", unit: "-", low: 0, high: Infinity, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 0.075], step: 0.01 } },
-  { path: "/skeleton/bias/supernatural/enabled", label: "enabled", kind: "switch", optional: false, meaning: "Whether the supernatural field bends the wood. Off, the bias reads the amplitude, wavelength and spiral as zero.", unit: "switch", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced" },
-  { path: "/skeleton/bias/supernatural/writheAmplitude", label: "writhe amplitude", kind: "real", optional: false, meaning: "How far a branch may wander from a straight course, as a share of the tree's height. Raising it makes the wood wind and stray more. At zero the wood holds a straight course and the spiral rate does nothing, and any rise starts the wander.", unit: "share of height", low: 0, high: Infinity, lowOpen: false, zero: false, applies: "`enabled` off", reach: "deprecated", group: "advanced", dial: { window: [0, 0.165], step: 0.025 } },
-  { path: "/skeleton/bias/supernatural/writheWavelength", label: "writhe wavelength", kind: "real", optional: false, meaning: "How long each of those wanders runs, as a share of the height. Raising it gives fewer, lazier bends; lowering it gives tighter kinks.", unit: "share of height", low: 0, high: Infinity, lowOpen: true, zero: false, applies: "`enabled` off, or `writheAmplitude` zero", reach: "deprecated", group: "advanced", dial: { window: [0.225, 0.675], step: 0.05 } },
-  { path: "/skeleton/bias/supernatural/spiralRate", label: "spiral rate", kind: "real", optional: false, meaning: "How many full turns the wander winds around the trunk over the tree's height. Raising it tightens the spiral. At zero the wander winds around nothing, and any rise starts the spiral.", unit: "turns over the height", low: 0, high: Infinity, lowOpen: false, zero: false, applies: "`enabled` off, or `writheAmplitude` zero", reach: "deprecated", group: "advanced", dial: { window: [0, 3.9], step: 0.5 } },
-  { path: "/skeleton/bias/supernatural/maxWritheMagnitude", label: "max writhe magnitude", kind: "real", optional: false, meaning: "The ceiling on how hard the wander may pull in any one step, so the other writhe rows cannot bend the wood arbitrarily.", unit: "-", low: 0, high: 8, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 8], step: 1 } },
+  { path: "/skeleton/bias/supernatural/enabled", label: "enabled", kind: "switch", optional: false, meaning: "Whether the supernatural field bends the wood. Off, the bias reads the amplitude, wavelength and spiral as zero.", unit: "switch", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "supernatural" },
+  { path: "/skeleton/bias/supernatural/writheAmplitude", label: "writhe amplitude", kind: "real", optional: false, meaning: "How far a branch may wander from a straight course, as a share of the tree's height. Raising it makes the wood wind and stray more. At zero the wood holds a straight course and the spiral rate does nothing, and any rise starts the wander.", unit: "share of height", low: 0, high: Infinity, lowOpen: false, zero: false, applies: "`enabled` off", reach: "mature", group: "supernatural", dial: { window: [0, 0.165], step: 0.025 } },
+  { path: "/skeleton/bias/supernatural/writheWavelength", label: "writhe wavelength", kind: "real", optional: false, meaning: "How long each of those wanders runs, as a share of the height. Raising it gives fewer, lazier bends; lowering it gives tighter kinks.", unit: "share of height", low: 0, high: Infinity, lowOpen: true, zero: false, applies: "`enabled` off, or `writheAmplitude` zero", reach: "mature", group: "supernatural", dial: { window: [0.225, 0.675], step: 0.05 } },
+  { path: "/skeleton/bias/supernatural/spiralRate", label: "spiral rate", kind: "real", optional: false, meaning: "How many full turns the wander winds around the trunk over the tree's height. Raising it tightens the spiral. At zero the wander winds around nothing, and any rise starts the spiral.", unit: "turns over the height", low: 0, high: Infinity, lowOpen: false, zero: false, applies: "`enabled` off, or `writheAmplitude` zero", reach: "mature", group: "supernatural", dial: { window: [0, 3.9], step: 0.5 } },
+  { path: "/skeleton/bias/supernatural/maxWritheMagnitude", label: "max writhe magnitude", kind: "real", optional: false, meaning: "The ceiling on how hard the wander may pull in any one step, so the other writhe rows cannot bend the wood arbitrarily.", unit: "-", low: 0, high: 8, lowOpen: false, zero: false, applies: "", reach: "mature", group: "supernatural", dial: { window: [0, 8], step: 1 } },
   { path: "/skeleton/twigs/twig/diameter", label: "leaf box: twig thickness", kind: "real", optional: false, meaning: "The leaf box's reach where foliage sits on twigs, as the thickness of the wood a leaf station is seated on, in metres; the engine sizes the grown wood itself (fn-198).", unit: "m", low: 0.000001, high: 1000000, lowOpen: false, zero: false, applies: "`canopy.shootRadius` above zero", reach: "mature", group: "advanced", dial: { window: [0.000001, 1000000], step: 0.001 } },
-  { path: "/skeleton/twigs/twig/length", label: "length", kind: "real", optional: false, meaning: "The length in metres a twig shoot grows before it stops, and the whole of one internode on leaf-bearing wood. Raising it lengthens every twig, so the crown carries a deeper, shaggier skin.", unit: "m", low: 0.000001, high: 1000000, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0.000001, 1000000], step: 0.05 } },
-  { path: "/skeleton/twigs/twig/internodeLength", label: "internode length", kind: "real", optional: false, meaning: "Metres between the joints on wood thicker than the bearing diameter, and the spacing of the stations a leaf sits on. Raising it gives longer segments, so laterals and leaves sit further apart.", unit: "m", low: 0.000001, high: 1000000, lowOpen: false, zero: false, applies: "a crown of fronds (`rosetteFronds` above zero)", reach: "mature", group: "leaves", dial: { window: [0.000001, 1000000], step: 0.015 } },
+  { path: "/skeleton/twigs/twig/internodeLength", label: "internode length", kind: "real", optional: false, meaning: "Metres between leaf stations along foliage-bearing wood. Raising it spaces leaves further apart.", unit: "m", low: 0.000001, high: 1000000, lowOpen: false, zero: false, applies: "a crown of fronds (`rosetteFronds` above zero)", reach: "mature", group: "leaves", dial: { window: [0.000001, 1000000], step: 0.015 } },
   { path: "/skeleton/twigs/twig/stationsPerInternode", label: "stations per internode", kind: "count", optional: false, meaning: "How many leaf stations sit at each joint, each turned its own share of a full turn around the shoot. Raising it crowds more leaves onto the same joints.", unit: "stations", low: 1, high: 32, lowOpen: false, zero: false, applies: "a crown of fronds (`rosetteFronds` above zero)", reach: "mature", group: "leaves", dial: { window: [1, 32], step: 1 } },
-  { path: "/skeleton/twigs/twig/bearingDiameter", label: "bearing diameter", kind: "real", optional: false, meaning: "The thickness in metres at or below which a shoot bears leaves and side shoots of its own. Raising it lets thicker wood bear, so foliage reaches further back down the branch.", unit: "m", low: 0.000001, high: 1000000, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0.000001, 1000000], step: 0.01 } },
-  { path: "/skeleton/twigs/lengthRatio", label: "length ratio", kind: "real", optional: false, meaning: "A shoot's length as a share of the one that bore it. Raising it makes each generation of twigs longer relative to its parent.", unit: "share", low: 0.05, high: 1, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0.05, 1], step: 0.15 } },
-  { path: "/skeleton/twigs/ratioPower", label: "ratio power", kind: "real", optional: false, meaning: "How much thinner a shoot is than its parent for the same drop in length. Raising it leaves side shoots finer.", unit: "-", low: 0, high: 8, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0, 8], step: 1 } },
-  { path: "/skeleton/twigs/internodeFactor", label: "internode factor", kind: "real", optional: false, meaning: "The fewest of its own diameters a segment of wood may span. Raising it makes segments longer for the same thickness, so there are fewer joints and the wood reads straighter.", unit: "-", low: 0.05, high: 32, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0.05, 32], step: 0.5 } },
-  { path: "/skeleton/twigs/maxInternodes", label: "max internodes", kind: "count", optional: false, meaning: "The ceiling on segments one length of wood may be cut into. It binds only where the two lengths above would cut more, and there it caps the cost rather than states a look.", unit: "internodes", low: 1, high: 4294967295, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves" },
-  { path: "/skeleton/twigs/laterals", label: "laterals", kind: "count", optional: false, meaning: "How many side shoots leave each station along a twig. Raising it crowds more twigs onto the same length of wood.", unit: "laterals", low: 0, high: 7, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0, 7], step: 1 } },
-  { path: "/skeleton/twigs/generations", label: "generations", kind: "count", optional: false, meaning: "Twig-law generations of branching, 1 to 6. A lateral born at or past this generation is a twig whatever the pipe model left its radius, so the twig layer's depth is a row a table states rather than a consequence of how thick the wood is.", unit: "generations", low: 1, high: 6, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [1, 6], step: 1 } },
-  { path: "/skeleton/twigs/limbRadius", label: "limb radius", kind: "real", optional: false, meaning: "The share of the trunk's radius at or below which wood starts bearing twigs. Raising it lets twigs start on thicker wood, so they reach further back toward the trunk.", unit: "share of root radius", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/twigs/reach", label: "reach", kind: "real", optional: false, meaning: "How deep the outer skin of the crown is that only twigs may fill, as a share of the crown: the scaffold is grown into what is left inside it. Raising it holds the structural wood further in and leaves a deeper twig layer.", unit: "share", low: 0, high: 0.9, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0, 0.9], step: 0.15 } },
-  { path: "/skeleton/twigs/angle", label: "angle", kind: "real", optional: false, meaning: "The degrees a side shoot leaves its parent. Raising it swings twigs further out toward square with the branch.", unit: "degrees", low: 0, high: 90, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0, 90], step: 1.5 } },
-  { path: "/skeleton/twigs/angleVariation", label: "angle variation", kind: "real", optional: false, meaning: "How many degrees that departure angle varies shoot to shoot. Raising it makes the twig layer less uniform.", unit: "degrees", low: 0, high: 90, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0, 90], step: 1.5 } },
-  { path: "/skeleton/twigs/vigourVariation", label: "vigour variation", kind: "real", optional: false, meaning: "How much shoot length varies shoot to shoot. Raising it gives a more uneven, less combed twig layer.", unit: "share", low: 0, high: 0.95, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0, 0.95], step: 0.15 } },
-  { path: "/skeleton/twigs/divergence", label: "divergence", kind: "real", optional: false, meaning: "The degrees each successive shoot is turned around the wood that bears it. Raising it swings the next shoot further around, so the twigs spiral differently.", unit: "degrees", low: -Infinity, high: Infinity, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [68.752, 206.256], step: 20 } },
-  { path: "/skeleton/twigs/hang", label: "hang", kind: "real", optional: false, meaning: "How strongly a shoot hangs, 0 to 3. At 0 nothing hangs and the local law is the ordinary one; at 1 a curtain takes its full droop.", unit: "-", low: 0, high: 3, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0, 3], step: 0.5 } },
-  { path: "/skeleton/twigs/pendulousLength", label: "pendulous length", kind: "real", optional: false, meaning: "Metres a pendulous shoot grows before it stops, and the length its droop reaches the cap over.", unit: "m", low: 0.05, high: 5, lowOpen: false, zero: false, applies: "`hang` zero", reach: "deprecated", group: "leaves", dial: { window: [0.05, 5], step: 1 } },
-  { path: "/skeleton/twigs/pendulousRadius", label: "pendulous radius", kind: "real", optional: false, meaning: "Fraction of the root radius at or below which a station's shoots hang.", unit: "share of stem radius", low: 0, high: 1, lowOpen: false, zero: false, applies: "`hang` zero", reach: "deprecated", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/twigs/curtainSeparation", label: "curtain separation", kind: "real", optional: false, meaning: "Degrees between neighbouring shoots in a curtain.", unit: "degrees", low: 1, high: 45, lowOpen: false, zero: false, applies: "`hang` zero", reach: "deprecated", group: "leaves", dial: { window: [1, 45], step: 1.5 } },
-  { path: "/skeleton/twigs/sag", label: "sag", kind: "real", optional: false, meaning: "How far toward straight down a hanging shoot's course has turned by the end of its pendulous length, 0 to 1: at 0 the shoot holds the direction it departed with and the curtain is a set of rods, at 1 it hangs vertical, and the turn is spread along the run as an arc steepest at the wood that bears it.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`hang` zero", reach: "deprecated", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/twigs/pendulousVariation", label: "pendulous variation", kind: "real", optional: false, meaning: "How much shorter than the pendulous length a hanging shoot may run, 0 to 1: each shoot's own length is the pendulous length times one minus this times a draw in 0 to 1 keyed by the shoot and the seed. At 0 every shoot has the one length the table states.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`hang` zero", reach: "deprecated", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/twigs/curtainDrop", label: "curtain drop", kind: "real", optional: false, meaning: "How far below the shell's lower surface a hanging shoot may fall, 0 to 1, as a share of the way from that surface down to the clearance: at 0 the shell binds a hanging shoot as it binds every other, at 1 the shoot may fall to the clearance. Only a shoot that hangs, only under the crown's footprint.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/twigs/curtainClearance", label: "curtain clearance", kind: "real", optional: false, meaning: "Metres above the ground no hanging shoot falls below, 0 to 5. Never above the crown's own base, whatever the row says.", unit: "m", low: 0, high: 5, lowOpen: false, zero: false, applies: "unless `sag` or `curtainDrop` is above zero", reach: "deprecated", group: "leaves", dial: { window: [0, 5], step: 1 } },
-  { path: "/skeleton/twigs/maxDroop", label: "max droop", kind: "real", optional: false, meaning: "The furthest a hanging shoot may bend toward straight down. Raising it lets curtains hang more heavily.", unit: "-", low: 0, high: 10, lowOpen: false, zero: false, applies: "`hang` zero", reach: "deprecated", group: "leaves", dial: { window: [0, 10], step: 1.5 } },
-  { path: "/skeleton/twigs/curtainStepClearance", label: "curtain step clearance", kind: "real", optional: false, meaning: "How close to the ground a hanging curtain may reach before it stops growing. Raising it lets curtains hang nearer the floor.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`hang` zero", reach: "deprecated", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
-  { path: "/skeleton/growth/influenceRadius", label: "influence radius", kind: "real", optional: true, meaning: "Metres a pull point may reach to steer the wood nearest it; unset, the crown's own volume and the point count decide it. Raising it lets distant points draw a branch across the crown.", unit: "m", low: 0, high: Infinity, lowOpen: false, zero: false, applies: "`attractorWeight` zero", reach: "deprecated", group: "advanced" },
-  { path: "/skeleton/growth/killDistance", label: "kill distance", kind: "real", optional: true, meaning: "Metres within which a pull point counts as reached and stops pulling; unset, twice the step distance. Raising it uses the points up sooner, so branches stop shorter and the crown fills coarsely.", unit: "m", low: 0, high: Infinity, lowOpen: false, zero: false, applies: "`attractorWeight` zero", reach: "deprecated", group: "advanced" },
-  { path: "/skeleton/growth/stepDistance", label: "step distance", kind: "real", optional: true, meaning: "Metres of wood laid down in one growth step; unset, the tree's height times `step`. Raising it lays down longer, coarser segments.", unit: "m", low: 0, high: Infinity, lowOpen: true, zero: false, applies: "", reach: "deprecated", group: "advanced" },
-  { path: "/skeleton/growth/trunkHeight", label: "trunk height", kind: "real", optional: true, meaning: "Metres of bare trunk before the crown may start; unset, the envelope's own crown base. Raising it lifts the whole crown and leaves a longer clear bole.", unit: "m", low: 0, high: Infinity, lowOpen: true, zero: false, applies: "", reach: "deprecated", group: "advanced" },
-  { path: "/skeleton/growth/maxNodes", label: "max nodes", kind: "count", optional: true, meaning: "The nodes a tree may grow; unset, the shipped default. A tree that would grow more gives up its finest twigs evenly and finishes every branch, so raising it restores fine detail only to a tree that reached it.", unit: "nodes", low: 1, high: 4294967295, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [100000, 1000000], step: 50000 } },
-  { path: "/skeleton/growth/maxTurnPerStep", label: "max turn per step", kind: "real", optional: true, meaning: "The most a growing shoot may turn in one step, in degrees; unset, 35. At 180 or more nothing is limited.", unit: "degrees", low: 0, high: Infinity, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced" },
   { path: "/radii/trunkRadius", label: "leaf box: wood radius", kind: "real", optional: false, meaning: "The leaf box's reach where foliage sits on slender wood, as a trunk radius at the ground that is a share of the tree's height; the engine sizes the grown wood itself (fn-198).", unit: "share of height", low: 0.000004, high: 179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, lowOpen: false, zero: false, applies: "`canopy.shootRadius` zero", reach: "mature", group: "advanced", dial: { window: [0.000004, 0.023], step: 0.002 } },
-  { path: "/radii/forkExponent", label: "fork exponent", kind: "real", optional: false, meaning: "How wood divides at a fork. The parent's area is the sum of the children's radii raised to this power, so raising it leaves the children thicker for the same parent.", unit: "-", low: 1, high: 8, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [1, 8], step: 1 } },
-  { path: "/radii/lengthTaper", label: "length taper", kind: "real", optional: false, meaning: "How fast wood thins along its own length. Raising it makes a branch narrow more sharply from its base to its tip.", unit: "per height", low: 0, high: 179769313486231570000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 0.8], step: 0.1 } },
-  { path: "/radii/maxTaperExponent", label: "max taper exponent", kind: "real", optional: false, meaning: "The ceiling on accumulated taper, so no single long branch can thin away to nothing. Raising it lets long branches taper further.", unit: "-", low: 0, high: 64, lowOpen: false, zero: false, applies: "`lengthTaper` zero", reach: "deprecated", group: "advanced", dial: { window: [0, 64], step: 2 } },
-  { path: "/radii/lateralShare", label: "lateral share", kind: "real", optional: false, meaning: "The wood a lateral takes at a fork against what its own subtree asks, 0 to 1: the parent carries a lateral's pipe at this share and the lateral's wood thins by its root. At one every fork divides by the pipe model alone.", unit: "share", low: 0.01, high: 1, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0.01, 1], step: 0.1 } },
-  { path: "/radii/forkBalance", label: "fork balance", kind: "real", optional: false, meaning: "The wood a codominant sibling takes at a fork against its own subtree's, 0 to 1, beside the primary that carries the axis on. At one the parts divide by the pipe model alone.", unit: "share", low: 0.01, high: 1, lowOpen: false, zero: false, applies: "`skeleton.habit.codominance` zero", reach: "deprecated", group: "advanced", dial: { window: [0.01, 1], step: 0.1 } },
-  { path: "/radii/girthHold", label: "girth hold", kind: "real", optional: false, meaning: "The share of each structural axis's reach over which it holds the girth it starts with, 0 to 0.9: past it the wood falls to the pipe model's radius by the axis's tip. At zero wood is the pipe model's.", unit: "share of reach", low: 0, high: 0.9, lowOpen: false, zero: false, applies: "", reach: "deprecated", group: "advanced", dial: { window: [0, 0.9], step: 0.05 } },
-  { path: "/radii/girthFall", label: "girth fall", kind: "real", optional: false, meaning: "How short the fall after `girthHold` is: the fall lasts the hold's share divided by this, so raising it breaks the wood into twigs over a shorter distance.", unit: "-", low: 0.5, high: 8, lowOpen: false, zero: false, applies: "`girthHold` zero", reach: "deprecated", group: "advanced", dial: { window: [0.5, 8], step: 0.5 } },
   { path: "/surface/radialSegments", label: "radial segments", kind: "count", optional: false, meaning: "How many sides each piece of wood is drawn with. Raising it makes the wood rounder and smoother, and costs triangles.", unit: "sides", low: 3, high: 64, lowOpen: false, zero: false, applies: "", reach: "mature", group: "advanced", dial: { window: [3, 64], step: 2 } },
   { path: "/surface/lobes", label: "lobes", kind: "count", optional: false, meaning: "How many ridges run up around the trunk. Raising it gives the bark more flutes; zero leaves the section unfluted.", unit: "lobes", low: 0, high: 16, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 16], step: 2 } },
   { path: "/surface/lobeDepth", label: "lobe depth", kind: "real", optional: false, meaning: "How deep the flutes between those ridges cut, as a share of the wood's own radius. Bark furrows add to this authored depth as a function of stem girth, ridge scale and branching activity.", unit: "share of radius", low: 0, high: 0.9, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 0.9], step: 0.15 } },
@@ -1533,5 +1302,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/sinuosity", label: "sinuosity", kind: "real", optional: false, meaning: "Horizontal heading wander amplitude and gentle vertical undulation along surface roots.", unit: "rad", low: 0, high: 1.5, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/forking", label: "forking", kind: "real", optional: false, meaning: "Expected area-conserving fork sites per 1.2 metres of surface root run.", unit: "1/1.2m", low: 0, high: 3, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "0557b7065a978c32";
+export const PARAMETERS_REVISION = "e3b9ef28fbbf1f2c";
 export const CORE_VERSION = "0.1.0";
