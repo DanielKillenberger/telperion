@@ -35,3 +35,7 @@ None.
 ## Digest
 
 [inferred] Use matched camera targets for each pair. Grow scar relief and shoulder flares from local tissue. Check the four views, both walks, geometry, dormant hashes and budgets. Keep the catalogue unchanged and compare both GPU consumers with the shared sweep.
+
+## Verification and friction
+
+See [the measured results and gallery](../evidence/parenchyma-shoulders-and-callus-knots/RESULT.md). The 14 rejection is covered by the approved walk endpoint. The age 100, 50 and 35 African attempts exhausted close-up capacity. The final fixtures use 29 and 17 years. Preserve the fixed camera poses, local Hero site window and full-quality assertions. Headless Vulkan supplied the missing browser adapter. The audit example now imports only path membership. Printing the listing error from the gate and exposing the seven baseline GPU failures in CI are recommendations outside the feature.
