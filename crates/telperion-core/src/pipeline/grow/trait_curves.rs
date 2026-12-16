@@ -333,7 +333,7 @@ impl Traits {
         let relax = if self.crown_arrest > 0.0 {
             let arrest_relax = self.crown_apical_release_at(h_tree);
             let delayed_legacy = relax_apical * (1.0 - self.crown_arrest);
-            1.0 - (1.0 - delayed_legacy) * (1.0 - arrest_relax)
+            delayed_legacy + arrest_relax
         } else {
             relax_apical
         };

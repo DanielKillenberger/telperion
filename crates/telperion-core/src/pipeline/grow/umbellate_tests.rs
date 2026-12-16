@@ -603,6 +603,19 @@ fn apical_relax_and_sub_2m_release_height_follow_spec_contracts() {
         "got {}",
         t.matured(9.6, &mc).apical_control
     );
+    // C-S6: at h_tree == H_r with apicalRelax == 1.0, relaxation stays constant at 1.0
+    // across all crownArrest values (no nonmonotonic leader restoration at intermediate arrest).
+    for ca in [0.0, 0.25, 0.50, 0.75, 1.0] {
+        let tc = Traits {
+            crown_arrest: ca,
+            ..t
+        };
+        assert!(
+            (tc.matured(10.0, &mc).apical_control - mc.lam_clamp_lo).abs() < 1e-12,
+            "ca={ca} restored leader dominance at H_r: {}",
+            tc.matured(10.0, &mc).apical_control
+        );
+    }
 
     // C-S2/K-S1/K-S4/I-S2/I-S5: sub-2m release height is honored without artificial 2 m floor,
     // ceiling matches H_r * (1.42 - 0.22 * ca), and tip_g damping begins at 0.88 * H_ceil.
