@@ -31,6 +31,16 @@ The script reads `.json` files (a submission, a Library row, or a bare family su
 
 An open Library reads `GET /api/trees/summary` (`{ total, latestCreatedAt, revision }`) every 1.5 s while visible and fetches only newer cards with `since=`; the Explorer's Space Map reads families with `families=1`.
 
+## Rehearse and film a live MCP session
+
+```sh
+node scripts/demo/start-rehearsal-studio.mjs --reset-db
+node scripts/demo/render-codex-composite.mjs --rollout ~/.codex/sessions/<date>/rollout-<id>.jsonl \
+  --browser /tmp/telperion-rehearsal/browser.mp4 --session /tmp/telperion-rehearsal/session.json --out ~/Videos/rehearsal.mp4
+```
+
+The first command builds the site for the hosted relay without Turnstile when `dist-site` is missing or stale, applies the migrations to `.demo-rehearsal-db/` (kept between runs; `--reset-db` wipes it), serves it with the batch-publish bindings above, opens Studio in a headless WebGPU Chromium, starts an AI Fit session and prints its code. It records the tab to `browser.mp4` at a wall-clock frame rate until Ctrl-C or `touch /tmp/telperion-rehearsal/stop`, and writes `session.json` beside it. The second replays the AI client's Codex rollout as a terminal beside that recording, both placed by wall clock; `--speed-map 0-120:1x,120-900:8x` runs stretches faster. The species an AI authors from are the dossiers in `docs/demo/rehearsal-dossiers/`, checked by `node scripts/demo/dossiers.mjs`.
+
 ## Provision once
 
 ```sh

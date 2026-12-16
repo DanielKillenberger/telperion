@@ -83,3 +83,6 @@ demos/
 
 .wrangler/
 .dev.vars*
+
+# Wave 3 MCP rehearsal: the local Library a filmed rehearsal publishes into.
+/.demo-rehearsal-db/
