@@ -417,15 +417,22 @@ impl Curve {
 /// the line between its kept neighbours at its share of the distance along,
 /// in centre and radius together.
 fn ladder(span: &[CurvePoint], curve: &Curve, trunk: bool, root: bool) -> [f32; LEVELS] {
-    let (twist, depth) = curve.twisting();
+    let (twist, _) = curve.twisting();
+    let (c_max, f_max) = fluting::component_depths(curve.cambial_fluting, curve.furrow_depth);
     // Track the narrow axis independently so taper of the ellipse cannot
     // cancel taper of the flutes. Upright rings have no contraction.
     let crest = |r: f64| {
-        if curve.cambial_fluting > 0.0 {
-            r * depth * fluting::cambial_weight(r, root)
+        let c = if c_max > 0.0 {
+            c_max * fluting::cambial_weight(r, root)
         } else {
-            r * depth * fluting::furrow_weight(r)
-        }
+            0.0
+        };
+        let f = if f_max > 0.0 {
+            f_max * fluting::furrow_weight(r)
+        } else {
+            0.0
+        };
+        r * (c + f)
     };
     let contraction = |p: &CurvePoint| {
         let tilt = (p.normal.y * p.normal.y + p.binormal.y * p.binormal.y).sqrt();

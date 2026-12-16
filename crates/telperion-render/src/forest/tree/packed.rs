@@ -68,15 +68,19 @@ impl PackedTree {
         };
         let volumetric_sky = !mesh.foliage.instances.sky_visibility.is_empty()
             || curve.points.iter().any(|p| p.sky_visibility < 0.999);
-        let furrow_q = (curve.furrow_depth.clamp(0.0, 0.1) * 10_230.0).round() as u32;
-        let packed_z = ((curve.flute_seed & 0x3FFF) << 10) | (furrow_q & 0x3FF);
+        let shape_z = if curve.cambial_fluting > 0.0 {
+            let furrow_q = (curve.furrow_depth.clamp(0.0, 0.1) * 10_230.0).round() as u32;
+            (((curve.flute_seed & 0x3FFF) << 10) | (furrow_q & 0x3FF)) as f32
+        } else {
+            curve.furrow_depth as f32
+        };
         Ok(Self {
             bounds: mesh.bounds,
             motion: mesh.motion,
             curve_shape: [
                 curve.cambial_fluting as f32,
                 curve.spiral_grain as f32,
-                packed_z as f32,
+                shape_z,
                 inverse_height as f32,
             ],
             section_roundness: element.section_roundness,
@@ -323,5 +327,41 @@ mod tests {
             assert_eq!(a.world_bounds, b.world_bounds);
         }
         assert_eq!(fresh.table.trees(), grown.table.trees());
+    }
+
+    #[test]
+    fn dormant_forest_tree_keeps_exact_f32_furrow_and_active_high_seed_unpacks_exact() {
+        use telperion_core::presets::Preset;
+        let mut oak = Preset::OregonWhiteOak.parameters();
+        oak.age = 15.0;
+        let mesh = telperion_core::mesh::drawn(&oak).unwrap();
+        let blade = crate::material_atlas::Anatomy::from_element(&mesh.foliage.element).unwrap();
+        let packed = PackedTree::of(&mesh, blade, true, 1.0).unwrap();
+        assert_eq!(packed.curve_shape[0], 0.0);
+        assert_eq!(packed.curve_shape[1], 0.0);
+        // Dormant trees store full-precision f32 furrow_depth with zero quantization.
+        assert_eq!(
+            packed.curve_shape[2].to_bits(),
+            (mesh.curve.furrow_depth as f32).to_bits(),
+            "dormant furrow depth must stay bit-exact f32"
+        );
+
+        // Active trees with upper-half seeds (>= 8192) and odd furrow codes unpack
+        // losslessly through direct u32 conversion (no +0.5 rounding past 2^23).
+        for (seed, furrow_q) in [(8192u32, 101u32), (8192, 531), (16383, 1023)] {
+            let mut active = oak.clone();
+            active.skeleton.seed = seed;
+            active.surface.cambial_fluting = 0.65;
+            let mut m = telperion_core::mesh::drawn(&active).unwrap();
+            m.curve.furrow_depth = f64::from(furrow_q) / 10_230.0;
+            let p = PackedTree::of(&m, blade, true, 1.0).unwrap();
+            let decoded = p.curve_shape[2].max(0.0) as u32;
+            assert_eq!(decoded >> 10, seed & 0x3FFF, "seed mismatch for {seed}");
+            assert_eq!(
+                decoded & 0x3FF,
+                furrow_q,
+                "furrow_q mismatch for {furrow_q}"
+            );
+        }
     }
 }

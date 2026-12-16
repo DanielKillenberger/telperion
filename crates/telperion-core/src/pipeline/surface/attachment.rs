@@ -87,28 +87,7 @@ impl<'w> AttachmentSurface<'w> {
 
 impl AttachmentSurface<'static> {
     pub(crate) fn new(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<Self> {
-        Self::new_with_extra(tree, height, params, SurfaceExtra::default())
-    }
-
-    pub(crate) fn new_with_extra(
-        tree: &Tree,
-        height: f64,
-        params: &SurfaceParams,
-        extra: SurfaceExtra,
-    ) -> Result<Self> {
-        Self::selected_with_extra(tree, height, params, extra, None)
-    }
-
-    /// Derive only sweep paths used by the selected shoots. Topology and frames
-    /// are identical to the whole surface, including neighbouring segments.
-    #[allow(dead_code)]
-    pub(crate) fn selected(
-        tree: &Tree,
-        height: f64,
-        params: &SurfaceParams,
-        selected: Option<&std::collections::BTreeSet<crate::tree::NodeIdentity>>,
-    ) -> Result<Self> {
-        Self::selected_with_extra(tree, height, params, SurfaceExtra::default(), selected)
+        Self::selected_with_extra(tree, height, params, SurfaceExtra::default(), None)
     }
 
     pub(crate) fn selected_with_extra(

@@ -186,14 +186,23 @@ pub(crate) fn grain_angle(
     angle + spiral_phase(spiral_grain, along, height).0
 }
 
+/// Effective cambial and faded-furrow depth bounds `(cambial_depth, furrow_depth)`.
+#[inline]
+pub(crate) fn component_depths(cambial_fluting: f64, furrow_depth: f64) -> (f64, f64) {
+    let cambial = if cambial_fluting > 0.0 {
+        MAX_FLUTE_AMP * cambial_fluting * MAX_WARP_MAG
+    } else {
+        0.0
+    };
+    let furrow = furrow_depth.abs() * (1.0 - cambial_fluting).max(0.0);
+    (cambial, furrow)
+}
+
 /// Maximum radial protrusion/trough fraction for bounds, fork sockets, and leaf seating.
 #[inline]
 pub(crate) fn max_flute_depth(cambial_fluting: f64, furrow_depth: f64) -> f64 {
-    if cambial_fluting > 0.0 {
-        (MAX_FLUTE_AMP * cambial_fluting * MAX_WARP_MAG).max(furrow_depth.abs())
-    } else {
-        furrow_depth.abs()
-    }
+    let (cambial, furrow) = component_depths(cambial_fluting, furrow_depth);
+    cambial + furrow
 }
 
 /// Maximum effective depth used for `foliage::plan::seating`, `samples::branch_run`,
@@ -201,6 +210,17 @@ pub(crate) fn max_flute_depth(cambial_fluting: f64, furrow_depth: f64) -> f64 {
 #[inline]
 pub(crate) fn skin_depth(params: &SurfaceParams, furrow_depth: f64) -> f64 {
     max_flute_depth(params.cambial_fluting, furrow_depth)
+}
+
+/// Maximum CPU ring sides used by grown-tree CPU sweeps for `params`.
+#[inline]
+pub(crate) fn grown_segments(params: &SurfaceParams) -> usize {
+    let floor = if params.cambial_fluting > 0.0 {
+        CAMBIAL_MIN_SIDES
+    } else {
+        GROWN_MIN_SIDES
+    };
+    params.radial_segments.max(floor) as usize
 }
 
 /// Maximum CPU ring sides for a sweep.
@@ -225,23 +245,26 @@ pub(crate) fn ring_depth_and_bend(
     radius: f64,
     is_root: bool,
 ) -> (f64, f64) {
-    if cambial_fluting > 0.0 {
-        let depth =
-            MAX_FLUTE_AMP * cambial_fluting * MAX_WARP_MAG * cambial_weight(radius, is_root);
-        if depth > 0.0 {
-            let n = MAX_HARMONIC + 1.0;
-            // Include muscle-warp slope amplification (`|g'(q)| <= 1.48`).
-            let bend = (1.0 + depth * 1.48 * n * n) / (1.0 + depth);
-            return (depth, bend);
-        }
+    let (c_max, f_max) = component_depths(cambial_fluting, furrow_depth);
+    let c = if c_max > 0.0 {
+        c_max * cambial_weight(radius, is_root)
+    } else {
+        0.0
+    };
+    let f = if f_max > 0.0 {
+        f_max * furrow_weight(radius)
+    } else {
+        0.0
+    };
+    let depth = c + f;
+    if depth == 0.0 {
         return (0.0, 1.0);
     }
-    if furrow_depth != 0.0 {
-        let depth = furrow_depth.abs() * furrow_weight(radius);
-        let n = FURROW_LOBES + 1.0;
-        return (depth, (1.0 + depth * n * n) / (1.0 + depth));
-    }
-    (0.0, 1.0)
+    let nc = MAX_HARMONIC + 1.0;
+    let nf = FURROW_LOBES + 1.0;
+    // Include muscle-warp slope amplification (`|g'(q)| <= 1.48`) on the cambial term.
+    let bend = (1.0 + c * 1.48 * nc * nc + f * nf * nf) / (1.0 + depth);
+    (depth, bend)
 }
 
 /// Effective axial phase rate (rad/m) and max depth for `Curve::twisting` and
@@ -254,15 +277,16 @@ pub(crate) fn twisting_bounds(
     height: f64,
 ) -> (f64, f64) {
     let inv_h = if height > 0.0 { 1.0 / height } else { 0.0 };
-    if cambial_fluting > 0.0 {
-        let depth = MAX_FLUTE_AMP * cambial_fluting * MAX_WARP_MAG;
+    let (c_max, f_max) = component_depths(cambial_fluting, furrow_depth);
+    let depth = c_max + f_max;
+    if c_max > 0.0 {
         let spiral_rate = MAX_HARMONIC * TAU * MAX_SPIRAL_TURNS * spiral_grain.abs() * inv_h;
         let organic_rate = MAX_AXIAL_DRIFT * inv_h;
         return (spiral_rate + organic_rate, depth);
     }
-    if furrow_depth != 0.0 {
+    if f_max > 0.0 {
         let rate = FURROW_LOBES * TAU * MAX_SPIRAL_TURNS * spiral_grain.abs() * inv_h;
-        return (rate, furrow_depth.abs());
+        return (rate, depth);
     }
     (0.0, 0.0)
 }
@@ -270,12 +294,10 @@ pub(crate) fn twisting_bounds(
 /// Evaluate cross-section profile multiplier and its exact analytical
 /// derivatives `(profile, d_profile_dtheta, d_profile_ds)`.
 ///
-/// - When `cambial_fluting > 0.0`: organic multi-scale seed-driven musclewood
-///   fluting attenuated smoothly by `cambial_weight(radius, is_root)`.
-/// - When `cambial_fluting == 0.0 && furrow_depth != 0.0`: internal material
-///   bark-furrow undulation, bit-identical to the legacy 5-ridge furrow relief
-///   when `spiral_grain == 0.0`.
-/// - When both are zero: returns `(1.0, 0.0, 0.0)` immediately.
+/// Blends continuously from internal material bark-furrow relief at
+/// `cambial_fluting == 0.0` (bit-identical when `spiral_grain == 0.0`) into
+/// organic multi-scale seed-driven musclewood fluting attenuated by
+/// `cambial_weight(radius, is_root)`.
 #[allow(clippy::too_many_arguments)]
 #[inline]
 pub(crate) fn eval_profile(
@@ -290,59 +312,60 @@ pub(crate) fn eval_profile(
     angle: f64,
     is_root: bool,
 ) -> (f64, f64, f64) {
+    let mut profile = 1.0;
+    let mut d_profile_dtheta = 0.0;
+    let mut d_profile_ds = 0.0;
     if cambial_fluting > 0.0 {
         let (w, dw_dr) = cambial_weight_and_deriv(radius, is_root);
-        if w == 0.0 && dw_dr == 0.0 {
-            return (1.0, 0.0, 0.0);
-        }
-        let inv_h = 1.0 / height.max(1e-6);
-        let u = along * inv_h;
-        let (psi, d_psi_ds) = spiral_phase(spiral_grain, along, height);
-        let d_psi_du = d_psi_ds * height.max(1e-6);
-        let mut q = 0.0;
-        let mut dq_dtheta = 0.0;
-        let mut dq_du = 0.0;
-        for k in 0..4 {
-            let nk = MODES_N[k];
-            let wk = basis.w[k];
-            let om = MODES_OMEGA[k];
-            let (s_om, c_om) = (om * u + basis.alpha[k]).sin_cos_fixed();
-            let ak = wk * (0.78 + 0.22 * c_om);
-            let dak_du = -0.22 * wk * om * s_om;
+        if w != 0.0 || dw_dr != 0.0 {
+            let inv_h = 1.0 / height.max(1e-6);
+            let u = along * inv_h;
+            let (psi, d_psi_ds) = spiral_phase(spiral_grain, along, height);
+            let d_psi_du = d_psi_ds * height.max(1e-6);
+            let mut q = 0.0;
+            let mut dq_dtheta = 0.0;
+            let mut dq_du = 0.0;
+            for k in 0..4 {
+                let nk = MODES_N[k];
+                let wk = basis.w[k];
+                let om = MODES_OMEGA[k];
+                let (s_om, c_om) = (om * u + basis.alpha[k]).sin_cos_fixed();
+                let ak = wk * (0.78 + 0.22 * c_om);
+                let dak_du = -0.22 * wk * om * s_om;
 
-            let nu = MODES_NU[k];
-            let beta = MODES_BETA[k];
-            let (s_nu, c_nu) = (nu * u + basis.gamma[k]).sin_cos_fixed();
-            let theta_k = nk * (angle + psi) + basis.phi[k] + beta * s_nu;
-            let dtheta_du = nk * d_psi_du + beta * nu * c_nu;
+                let nu = MODES_NU[k];
+                let beta = MODES_BETA[k];
+                let (s_nu, c_nu) = (nu * u + basis.gamma[k]).sin_cos_fixed();
+                let theta_k = nk * (angle + psi) + basis.phi[k] + beta * s_nu;
+                let dtheta_du = nk * d_psi_du + beta * nu * c_nu;
 
-            let (s_th, c_th) = theta_k.sin_cos_fixed();
-            q += ak * c_th;
-            dq_dtheta -= ak * nk * s_th;
-            dq_du += dak_du * c_th - ak * s_th * dtheta_du;
+                let (s_th, c_th) = theta_k.sin_cos_fixed();
+                q += ak * c_th;
+                dq_dtheta -= ak * nk * s_th;
+                dq_du += dak_du * c_th - ak * s_th * dtheta_du;
+            }
+            let g = q - MUSCLE_WARP * (q * q - MUSCLE_MEAN_SQ);
+            let gp = 1.0 - 2.0 * MUSCLE_WARP * q;
+            let amp = MAX_FLUTE_AMP * cambial_fluting;
+            let d = amp * w;
+            let dd_ds = amp * dw_dr * slope;
+            profile += d * g;
+            d_profile_dtheta += d * gp * dq_dtheta;
+            d_profile_ds += dd_ds * g + d * gp * (dq_du * inv_h);
         }
-        let g = q - MUSCLE_WARP * (q * q - MUSCLE_MEAN_SQ);
-        let gp = 1.0 - 2.0 * MUSCLE_WARP * q;
-        let amp = MAX_FLUTE_AMP * cambial_fluting;
-        let d = amp * w;
-        let dd_ds = amp * dw_dr * slope;
-        let profile = 1.0 + d * g;
-        let d_profile_dtheta = d * gp * dq_dtheta;
-        let d_profile_ds = dd_ds * g + d * gp * (dq_du * inv_h);
-        return (profile, d_profile_dtheta, d_profile_ds);
     }
-    if furrow_depth != 0.0 {
-        let depth = furrow_depth * furrow_weight(radius);
-        if depth == 0.0 {
-            return (1.0, 0.0, 0.0);
+    if furrow_depth != 0.0 && cambial_fluting < 1.0 {
+        let f_scale = (1.0 - cambial_fluting).max(0.0);
+        let depth = furrow_depth * f_scale * furrow_weight(radius);
+        if depth != 0.0 {
+            let (psi, d_psi_ds) = spiral_phase(spiral_grain, along, height);
+            let a = FURROW_LOBES * (angle + psi);
+            let (s_a, c_a) = a.sin_cos_fixed();
+            let d_th = -depth * FURROW_LOBES * s_a;
+            profile += depth * c_a;
+            d_profile_dtheta += d_th;
+            d_profile_ds += d_th * d_psi_ds;
         }
-        let (psi, d_psi_ds) = spiral_phase(spiral_grain, along, height);
-        let a = FURROW_LOBES * (angle + psi);
-        let (s_a, c_a) = a.sin_cos_fixed();
-        let profile = 1.0 + depth * c_a;
-        let d_profile_dtheta = -depth * FURROW_LOBES * s_a;
-        let d_profile_ds = d_profile_dtheta * d_psi_ds;
-        return (profile, d_profile_dtheta, d_profile_ds);
     }
-    (1.0, 0.0, 0.0)
+    (profile, d_profile_dtheta, d_profile_ds)
 }

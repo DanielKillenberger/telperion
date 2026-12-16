@@ -230,40 +230,49 @@ impl Curve {
     fn outline(&self, a: &CurvePoint, b: &CurvePoint, trunk: bool, root: bool) -> f64 {
         use super::super::super::fluting;
         use crate::math::smoothstep;
-        let (twist, depth) = self.twisting();
+        let (twist, _) = self.twisting();
+        let (c_max, f_max) = fluting::component_depths(self.cambial_fluting, self.furrow_depth);
         let (lo, hi) = (a.radius.min(b.radius), a.radius.max(b.radius));
-        let depth_eff = if self.cambial_fluting > 0.0 {
-            depth * fluting::cambial_weight(hi, root)
+        let c_eff = if c_max > 0.0 {
+            c_max * fluting::cambial_weight(hi, root)
         } else {
-            depth * fluting::furrow_weight(hi)
+            0.0
         };
+        let f_eff = if f_max > 0.0 {
+            f_max * fluting::furrow_weight(hi)
+        } else {
+            0.0
+        };
+        let depth_eff = c_eff + f_eff;
         let phase = twist * (b.along - a.along).abs() * depth_eff.sqrt();
         let dr = hi - lo;
         let mut sag = hi * phase * phase;
-        let (r_lo, r_hi) = if self.cambial_fluting > 0.0 {
-            (fluting::CAMBIAL_R_LO, fluting::CAMBIAL_R_HI)
-        } else {
-            (fluting::FURROW_R_LO, fluting::FURROW_R_HI)
-        };
-        let fade_span = r_hi - r_lo;
-        let active_fade =
-            depth > 0.0 && !(self.cambial_fluting > 0.0 && root) && hi > r_lo && lo < r_hi;
-        if active_fade {
-            sag += 6.0 * r_hi * depth * (dr / fade_span).powi(2);
+        let c_span = fluting::CAMBIAL_R_HI - fluting::CAMBIAL_R_LO;
+        let f_span = fluting::FURROW_R_HI - fluting::FURROW_R_LO;
+        let c_fade =
+            c_max > 0.0 && !root && hi > fluting::CAMBIAL_R_LO && lo < fluting::CAMBIAL_R_HI;
+        let f_fade = f_max > 0.0 && hi > fluting::FURROW_R_LO && lo < fluting::FURROW_R_HI;
+        if c_fade {
+            sag += 6.0 * fluting::CAMBIAL_R_HI * c_max * (dr / c_span).powi(2);
+        }
+        if f_fade {
+            sag += 6.0 * fluting::FURROW_R_HI * f_max * (dr / f_span).powi(2);
         }
         if hi > 0.01 && lo < 0.075 {
             // Narrow axis r/sqrt(1+L): bound half of |(rL)''| plus
-            // 3r L'²/4, and the cross term with the fading crest.
+            // 3r L'²/4, and the cross term with any active fading crest.
             let load = 0.36 * smoothstep(0.0, 0.04, self.furrow_depth);
             let slope = 1.5 * (0.20 / 0.061 + load / 0.03);
             let bend = 3.0 * (0.20 * 0.075 / (0.061 * 0.061) + load * 0.04 / (0.03 * 0.03));
             let r = hi.min(0.075);
             let oval = (1.0 + depth_eff) * (bend + 0.75 * r * slope * slope);
-            let cross = if active_fade {
-                r * slope * 1.5 * depth / fade_span
-            } else {
-                0.0
-            };
+            let mut cross = 0.0;
+            if c_fade {
+                cross += r * slope * 1.5 * c_max / c_span;
+            }
+            if f_fade {
+                cross += r * slope * 1.5 * f_max / f_span;
+            }
             sag += (oval + cross) * dr * dr;
         }
         if trunk && !self.collars.is_empty() {

@@ -158,73 +158,83 @@ fn eval_forest_profile(
     is_root: bool,
 ) -> vec3<f32> {
     if (px_scale <= 0.0) { return vec3<f32>(1.0, 0.0, 0.0); }
+    var profile = 1.0;
+    var d_theta = 0.0;
+    var d_s = 0.0;
     if (cambial_fluting > 0.0) {
         let wd = forest_cambial_weight_and_deriv(radius, is_root);
         let w = wd.x;
         let dw_dr = wd.y;
-        if (w == 0.0 && dw_dr == 0.0) { return vec3<f32>(1.0, 0.0, 0.0); }
-        let seed = flute_seed & 0x3FFFu;
-        let u = along * inv_h;
-        let d_psi_du = TAU * MAX_SPIRAL_TURNS * spiral_grain;
-        let psi = d_psi_du * u;
+        if (w != 0.0 || dw_dr != 0.0) {
+            let seed = flute_seed & 0x3FFFu;
+            let u = along * inv_h;
+            let d_psi_du = TAU * MAX_SPIRAL_TURNS * spiral_grain;
+            let psi = d_psi_du * u;
 
-        let modes_n = array<f32, 4>(3.0, 5.0, 7.0, 9.0);
-        let modes_w0 = array<f32, 4>(0.28, 0.32, 0.26, 0.14);
-        let modes_om = array<f32, 4>(3.7, 5.1, 6.8, 8.9);
-        let modes_beta = array<f32, 4>(0.35, 0.42, 0.50, 0.55);
-        let modes_nu = array<f32, 4>(2.9, 4.3, 5.7, 7.1);
+            let modes_n = array<f32, 4>(3.0, 5.0, 7.0, 9.0);
+            let modes_w0 = array<f32, 4>(0.28, 0.32, 0.26, 0.14);
+            let modes_om = array<f32, 4>(3.7, 5.1, 6.8, 8.9);
+            let modes_beta = array<f32, 4>(0.35, 0.42, 0.50, 0.55);
+            let modes_nu = array<f32, 4>(2.9, 4.3, 5.7, 7.1);
 
-        var mw: array<f32, 4>;
-        var w_sum = 0.0;
-        for (var k = 0u; k < 4u; k++) {
-            mw[k] = modes_w0[k] * (0.78 + 0.44 * flute_hash_unit(seed, k));
-            w_sum += mw[k];
+            var mw: array<f32, 4>;
+            var w_sum = 0.0;
+            for (var k = 0u; k < 4u; k++) {
+                mw[k] = modes_w0[k] * (0.78 + 0.44 * flute_hash_unit(seed, k));
+                w_sum += mw[k];
+            }
+            let inv_w = 1.0 / w_sum;
+
+            var q = 0.0;
+            var dq_dtheta = 0.0;
+            var dq_du = 0.0;
+            for (var k = 0u; k < 4u; k++) {
+                let nk = modes_n[k];
+                let wk = mw[k] * inv_w;
+                let phi_k = TAU * flute_hash_unit(seed, 4u + k);
+                let alpha_k = TAU * flute_hash_unit(seed, 8u + k);
+                let gamma_k = TAU * flute_hash_unit(seed, 12u + k);
+                let om = modes_om[k];
+                let ang_om = om * u + alpha_k;
+                let ak = wk * (0.78 + 0.22 * cos(ang_om));
+                let dak_du = -0.22 * wk * om * sin(ang_om);
+
+                let nu = modes_nu[k];
+                let beta = modes_beta[k];
+                let ang_nu = nu * u + gamma_k;
+                let theta_k = nk * (angle + psi) + phi_k + beta * sin(ang_nu);
+                let dtheta_du = nk * d_psi_du + beta * nu * cos(ang_nu);
+
+                let c_th = cos(theta_k);
+                let s_th = sin(theta_k);
+                q += ak * c_th;
+                dq_dtheta -= ak * nk * s_th;
+                dq_du += dak_du * c_th - ak * s_th * dtheta_du;
+            }
+            let g = q - MUSCLE_WARP * (q * q - MUSCLE_MEAN_SQ);
+            let gp = 1.0 - 2.0 * MUSCLE_WARP * q;
+            let amp = MAX_FLUTE_AMP * cambial_fluting * px_scale;
+            let d = amp * w;
+            let dd_ds = amp * dw_dr * slope;
+            profile += d * g;
+            d_theta += d * gp * dq_dtheta;
+            d_s += dd_ds * g + d * gp * (dq_du * inv_h);
         }
-        let inv_w = 1.0 / w_sum;
-
-        var q = 0.0;
-        var dq_dtheta = 0.0;
-        var dq_du = 0.0;
-        for (var k = 0u; k < 4u; k++) {
-            let nk = modes_n[k];
-            let wk = mw[k] * inv_w;
-            let phi_k = TAU * flute_hash_unit(seed, 4u + k);
-            let alpha_k = TAU * flute_hash_unit(seed, 8u + k);
-            let gamma_k = TAU * flute_hash_unit(seed, 12u + k);
-            let om = modes_om[k];
-            let ang_om = om * u + alpha_k;
-            let ak = wk * (0.78 + 0.22 * cos(ang_om));
-            let dak_du = -0.22 * wk * om * sin(ang_om);
-
-            let nu = modes_nu[k];
-            let beta = modes_beta[k];
-            let ang_nu = nu * u + gamma_k;
-            let theta_k = nk * (angle + psi) + phi_k + beta * sin(ang_nu);
-            let dtheta_du = nk * d_psi_du + beta * nu * cos(ang_nu);
-
-            let c_th = cos(theta_k);
-            let s_th = sin(theta_k);
-            q += ak * c_th;
-            dq_dtheta -= ak * nk * s_th;
-            dq_du += dak_du * c_th - ak * s_th * dtheta_du;
+    }
+    if (furrow_depth > 0.0 && cambial_fluting < 1.0) {
+        let f_scale = max(1.0 - cambial_fluting, 0.0);
+        let depth = furrow_depth * f_scale * smoothstep(FURROW_R_LO, FURROW_R_HI, radius) * px_scale;
+        if (depth > 0.0) {
+            let d_psi_ds = TAU * MAX_SPIRAL_TURNS * spiral_grain * inv_h;
+            let psi = d_psi_ds * along;
+            let a = FURROW_LOBES * (angle + psi);
+            let d_th = -depth * FURROW_LOBES * sin(a);
+            profile += depth * cos(a);
+            d_theta += d_th;
+            d_s += d_th * d_psi_ds;
         }
-        let g = q - MUSCLE_WARP * (q * q - MUSCLE_MEAN_SQ);
-        let gp = 1.0 - 2.0 * MUSCLE_WARP * q;
-        let amp = MAX_FLUTE_AMP * cambial_fluting * px_scale;
-        let d = amp * w;
-        let dd_ds = amp * dw_dr * slope;
-        return vec3<f32>(1.0 + d * g, d * gp * dq_dtheta, dd_ds * g + d * gp * (dq_du * inv_h));
     }
-    if (furrow_depth > 0.0) {
-        let depth = furrow_depth * smoothstep(FURROW_R_LO, FURROW_R_HI, radius) * px_scale;
-        if (depth == 0.0) { return vec3<f32>(1.0, 0.0, 0.0); }
-        let d_psi_ds = TAU * MAX_SPIRAL_TURNS * spiral_grain * inv_h;
-        let psi = d_psi_ds * along;
-        let a = FURROW_LOBES * (angle + psi);
-        let d_th = -depth * FURROW_LOBES * sin(a);
-        return vec3<f32>(1.0 + depth * cos(a), d_th, d_th * d_psi_ds);
-    }
-    return vec3<f32>(1.0, 0.0, 0.0);
+    return vec3<f32>(profile, d_theta, d_s);
 }
 
 fn index_of(group: vec3<u32>, local: u32) -> u32 {
@@ -1000,9 +1010,17 @@ fn emit_segments(
 
     let cambial_fluting = tree.curve_shape.x;
     let spiral_grain = tree.curve_shape.y;
-    let packed_z = u32(max(tree.curve_shape.z, 0.0) + 0.5);
-    let furrow_depth = f32(packed_z & 0x3FFu) * (1.0 / 10230.0);
-    let flute_seed = packed_z >> 10u;
+    var furrow_depth = 0.0;
+    var flute_seed = 0u;
+    if (cambial_fluting > 0.0) {
+        // Already an exact 24-bit integer in f32 mantissa (`<= 16_777_215`); do
+        // not add 0.5, which rounds odd integers above 2^23 to the next even.
+        let packed_z = u32(max(tree.curve_shape.z, 0.0));
+        furrow_depth = f32(packed_z & 0x3FFu) * (1.0 / 10230.0);
+        flute_seed = packed_z >> 10u;
+    } else {
+        furrow_depth = tree.curve_shape.z;
+    }
     let inv_h = tree.curve_shape.w;
     let flute_active = (cambial_fluting > 0.0 || furrow_depth > 0.0) && inv_h > 0.0;
     let px_scale0 = endpoint_flute_scale(r_px0, flute_active);

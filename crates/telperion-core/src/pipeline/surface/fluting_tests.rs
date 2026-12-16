@@ -9,7 +9,7 @@ use crate::{
     blend,
     math::Vec3,
     mesh,
-    presets::{Family, Preset},
+    presets::Preset,
     tree::{Node, Tree},
 };
 use std::f64::consts::TAU;
@@ -23,7 +23,7 @@ fn straight_tapered_tree() -> Tree {
             let r = 0.40 * (1.0 - t) + 0.02 * t;
             Node {
                 position: Vec3::new(0.0, 12.0 * t, 0.0),
-                parent: (i > 0).then_some((i - 1) as u32),
+                parent: i.checked_sub(1).map(|p| p as u32),
                 radius: r,
                 start_radius: r,
                 base_radius: r,
@@ -34,111 +34,6 @@ fn straight_tapered_tree() -> Tree {
     Tree {
         nodes,
         ..Tree::default()
-    }
-}
-
-fn fnv_mesh(f: &Family) -> u64 {
-    let m = mesh::drawn(f).unwrap();
-    let mut h = 14695981039346656037_u64;
-    let mut take = |b: &[u8]| {
-        for &x in b {
-            h = (h ^ u64::from(x)).wrapping_mul(1099511628211);
-        }
-    };
-    for p in &m.curve.points {
-        for v in [
-            p.centre.x,
-            p.centre.y,
-            p.centre.z,
-            p.radius,
-            p.along,
-            p.normal.x,
-            p.normal.y,
-            p.normal.z,
-            p.binormal.x,
-            p.binormal.y,
-            p.binormal.z,
-        ] {
-            take(&v.to_le_bytes());
-        }
-    }
-    for c in &m.curve.clusters {
-        for v in [c.reach, c.largest_radius, c.smallest_radius] {
-            take(&v.to_le_bytes());
-        }
-        for e in c.errors {
-            take(&e.to_le_bytes());
-        }
-    }
-    for leaf in &m.foliage.instances.leaves {
-        for w in leaf {
-            take(&w.to_le_bytes());
-        }
-    }
-    h
-}
-
-/// R1: Retired periodic fluting rows are refused by name with helpful replacement messages.
-#[cfg(feature = "json")]
-#[test]
-fn retired_fluting_rows_are_refused_by_name() {
-    use crate::params;
-    use serde_json::json;
-
-    let base = Preset::Ordinary.parameters();
-    for (key, expect_replacement) in [
-        ("lobes", "/surface/cambialFluting"),
-        ("lobeDepth", "/surface/cambialFluting"),
-        ("twistRate", "/surface/spiralGrain"),
-    ] {
-        let mut wire = params::metadata(&base);
-        wire["surface"][key] = json!(1.0);
-        let err = params::parse(&wire)
-            .expect_err(&format!("/surface/{key} must be refused by params::parse"))
-            .to_string();
-        assert!(
-            err.contains(&format!("/surface/{key}")) && err.contains(expect_replacement),
-            "/surface/{key} parse refusal lacked replacement: {err}"
-        );
-
-        let over = json!({ "surface": { key: 1.0 } });
-        let err_ov = params::overlay(&base, &over)
-            .expect_err(&format!(
-                "/surface/{key} must be refused by params::overlay"
-            ))
-            .to_string();
-        assert!(
-            err_ov.contains(&format!("/surface/{key}")) && err_ov.contains(expect_replacement),
-            "/surface/{key} overlay refusal lacked replacement: {err_ov}"
-        );
-    }
-}
-
-/// R3: All 10 non-fluted presets remain 100% bit-identical to `origin/master` (98fd21bf0).
-#[test]
-fn all_ten_non_fluted_presets_stay_bit_identical_to_master() {
-    let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0x1f1aafbf4261fbf6),
-        (Preset::OregonWhiteOak, 0x7720c37644b6b33e),
-        (Preset::NorwaySpruce, 0x5fc384ae7c22d665),
-        (Preset::ScotsPine, 0x2447755c780c13f3),
-        (Preset::JapaneseMaple, 0xfb0b8047c308bc01),
-        (Preset::EuropeanBeech, 0x4aec5c1a9e4f225b),
-        (Preset::SilverBirch, 0xe27697b8627875c3),
-        (Preset::WeepingWillow, 0x14d9ea0f8cf07f32),
-        (Preset::DatePalm, 0xafb93d03d5bbeb26),
-        (Preset::YoshinoCherry, 0x55800b95baf8fd34),
-    ];
-    for (preset, master_digest) in expected {
-        let mut f = preset.parameters();
-        assert_eq!(f.surface.cambial_fluting, 0.0, "{preset:?} cambial_fluting");
-        assert_eq!(f.surface.spiral_grain, 0.0, "{preset:?} spiral_grain");
-        f.age = 20.0;
-        let actual = fnv_mesh(&f);
-        assert_eq!(
-            actual, master_digest,
-            "{preset:?} drifted from origin/master (98fd21bf0): got {actual:#018x}, want {master_digest:#018x}"
-        );
     }
 }
 

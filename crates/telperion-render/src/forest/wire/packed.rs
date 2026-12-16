@@ -27,7 +27,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
 const HAS_VOLUMETRIC_SKY: u8 = 4;
@@ -593,6 +593,11 @@ mod tests {
         forged[pos] ^= 0xff;
         let forged_wire = decode_packed_tree(&forged).unwrap();
         assert!(forged_wire.element().is_err());
+        // Previous packed version (v3, retired lobe layout) is rejected by name.
+        let mut v3 = bytes.clone();
+        v3[4..8].copy_from_slice(&3u32.to_le_bytes());
+        assert!(decode_packed_tree(&v3).is_err());
+
         // A mesh on the mesh wire is not a packed tree, nor the reverse.
         assert!(crate::forest::wire::decode_tree_mesh(&bytes).is_err());
         // A count past the payload is refused before anything is allocated.

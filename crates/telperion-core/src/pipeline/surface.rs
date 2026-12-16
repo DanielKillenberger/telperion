@@ -17,23 +17,7 @@ mod chunks;
 #[cfg(feature = "geometry")]
 mod curve;
 pub mod encode;
-#[cfg(feature = "geometry")]
 pub(crate) mod fluting;
-#[cfg(not(feature = "geometry"))]
-pub(crate) mod fluting_stub {
-    use super::SurfaceParams;
-    /// Maximum radial protrusion/trough fraction for leaf seating bounds in plan-only builds.
-    #[inline]
-    pub(crate) fn skin_depth(params: &SurfaceParams, furrow_depth: f64) -> f64 {
-        if params.cambial_fluting > 0.0 {
-            (0.24 * params.cambial_fluting * 1.16).max(furrow_depth.abs())
-        } else {
-            furrow_depth.abs()
-        }
-    }
-}
-#[cfg(not(feature = "geometry"))]
-pub(crate) use fluting_stub as fluting;
 #[cfg(feature = "geometry")]
 mod frames;
 #[cfg(feature = "geometry")]
@@ -291,8 +275,7 @@ impl SurfaceParams {
 
     /// Maximum ring sides used by grown-tree CPU sweeps for these parameters.
     pub fn grown_segments(&self) -> usize {
-        let floor = if self.cambial_fluting > 0.0 { 32 } else { 20 };
-        self.radial_segments.max(floor) as usize
+        fluting::grown_segments(self)
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -380,6 +363,8 @@ pub struct FlatWood {
 }
 #[cfg(all(test, feature = "geometry"))]
 mod ease_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod fluting_dormancy_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod fluting_tests;
 #[cfg(all(test, feature = "geometry"))]

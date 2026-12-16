@@ -117,6 +117,7 @@ pub(crate) struct PlanInput {
     pub(crate) envelope: Envelope,
     pub(crate) canopy: CanopyParams,
     pub(crate) surface: SurfaceParams,
+    pub(crate) furrow_depth: f64,
     pub(crate) seed: u32,
     /// Where the family's twig rows put a leaf's stations.
     pub(crate) twig: Result<TwigPlacement>,
@@ -211,13 +212,14 @@ impl Inputs {
         let skeleton = &family.skeleton;
         let twigs = skeleton.twigs.resolved();
         #[cfg(not(feature = "geometry"))]
-        let _ = (furrow_depth, min_sides);
+        let _ = min_sides;
         Self {
             plan: PlanInput {
                 element: family.element,
                 envelope,
                 canopy: family.canopy,
                 surface,
+                furrow_depth,
                 seed: skeleton.seed,
                 #[cfg(feature = "geometry")]
                 twig: twigs.as_ref().map(placement).map_err(Clone::clone),

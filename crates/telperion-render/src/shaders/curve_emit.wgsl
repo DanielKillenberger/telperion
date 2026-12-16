@@ -99,76 +99,86 @@ fn flute_hash_unit(seed: u32, salt: u32) -> f32 {
 // mirrored line-for-line from telperion-core `fluting::eval_profile`.
 // Returns (profile, d_profile_dtheta, d_profile_ds).
 fn eval_cambial_profile(radius: f32, along: f32, slope: f32, angle: f32, is_root: bool) -> vec3<f32> {
+    var profile = 1.0;
+    var d_theta = 0.0;
+    var d_s = 0.0;
     if (cfg.cambial_fluting > 0.0) {
         let wd = cambial_weight_and_deriv(radius, is_root);
         let w = wd.x;
         let dw_dr = wd.y;
-        if (w == 0.0 && dw_dr == 0.0) { return vec3<f32>(1.0, 0.0, 0.0); }
-        let seed = cfg.flute_seed & 0x3FFFu;
-        let h_eff = max(cfg.height, 1e-6);
-        let inv_h = 1.0 / h_eff;
-        let u = along * inv_h;
-        let d_psi_du = TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain;
-        let psi = d_psi_du * u;
+        if (w != 0.0 || dw_dr != 0.0) {
+            let seed = cfg.flute_seed & 0x3FFFu;
+            let h_eff = max(cfg.height, 1e-6);
+            let inv_h = 1.0 / h_eff;
+            let u = along * inv_h;
+            let d_psi_du = TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain;
+            let psi = d_psi_du * u;
 
-        let modes_n = array<f32, 4>(3.0, 5.0, 7.0, 9.0);
-        let modes_w0 = array<f32, 4>(0.28, 0.32, 0.26, 0.14);
-        let modes_om = array<f32, 4>(3.7, 5.1, 6.8, 8.9);
-        let modes_beta = array<f32, 4>(0.35, 0.42, 0.50, 0.55);
-        let modes_nu = array<f32, 4>(2.9, 4.3, 5.7, 7.1);
+            let modes_n = array<f32, 4>(3.0, 5.0, 7.0, 9.0);
+            let modes_w0 = array<f32, 4>(0.28, 0.32, 0.26, 0.14);
+            let modes_om = array<f32, 4>(3.7, 5.1, 6.8, 8.9);
+            let modes_beta = array<f32, 4>(0.35, 0.42, 0.50, 0.55);
+            let modes_nu = array<f32, 4>(2.9, 4.3, 5.7, 7.1);
 
-        var mw: array<f32, 4>;
-        var w_sum = 0.0;
-        for (var k = 0u; k < 4u; k++) {
-            mw[k] = modes_w0[k] * (0.78 + 0.44 * flute_hash_unit(seed, k));
-            w_sum += mw[k];
+            var mw: array<f32, 4>;
+            var w_sum = 0.0;
+            for (var k = 0u; k < 4u; k++) {
+                mw[k] = modes_w0[k] * (0.78 + 0.44 * flute_hash_unit(seed, k));
+                w_sum += mw[k];
+            }
+            let inv_w = 1.0 / w_sum;
+
+            var q = 0.0;
+            var dq_dtheta = 0.0;
+            var dq_du = 0.0;
+            for (var k = 0u; k < 4u; k++) {
+                let nk = modes_n[k];
+                let wk = mw[k] * inv_w;
+                let phi_k = TAU * flute_hash_unit(seed, 4u + k);
+                let alpha_k = TAU * flute_hash_unit(seed, 8u + k);
+                let gamma_k = TAU * flute_hash_unit(seed, 12u + k);
+                let om = modes_om[k];
+                let ang_om = om * u + alpha_k;
+                let ak = wk * (0.78 + 0.22 * cos(ang_om));
+                let dak_du = -0.22 * wk * om * sin(ang_om);
+
+                let nu = modes_nu[k];
+                let beta = modes_beta[k];
+                let ang_nu = nu * u + gamma_k;
+                let theta_k = nk * (angle + psi) + phi_k + beta * sin(ang_nu);
+                let dtheta_du = nk * d_psi_du + beta * nu * cos(ang_nu);
+
+                let c_th = cos(theta_k);
+                let s_th = sin(theta_k);
+                q += ak * c_th;
+                dq_dtheta -= ak * nk * s_th;
+                dq_du += dak_du * c_th - ak * s_th * dtheta_du;
+            }
+            let g = q - MUSCLE_WARP * (q * q - MUSCLE_MEAN_SQ);
+            let gp = 1.0 - 2.0 * MUSCLE_WARP * q;
+            let amp = MAX_FLUTE_AMP * cfg.cambial_fluting;
+            let d = amp * w;
+            let dd_ds = amp * dw_dr * slope;
+            profile += d * g;
+            d_theta += d * gp * dq_dtheta;
+            d_s += dd_ds * g + d * gp * (dq_du * inv_h);
         }
-        let inv_w = 1.0 / w_sum;
-
-        var q = 0.0;
-        var dq_dtheta = 0.0;
-        var dq_du = 0.0;
-        for (var k = 0u; k < 4u; k++) {
-            let nk = modes_n[k];
-            let wk = mw[k] * inv_w;
-            let phi_k = TAU * flute_hash_unit(seed, 4u + k);
-            let alpha_k = TAU * flute_hash_unit(seed, 8u + k);
-            let gamma_k = TAU * flute_hash_unit(seed, 12u + k);
-            let om = modes_om[k];
-            let ang_om = om * u + alpha_k;
-            let ak = wk * (0.78 + 0.22 * cos(ang_om));
-            let dak_du = -0.22 * wk * om * sin(ang_om);
-
-            let nu = modes_nu[k];
-            let beta = modes_beta[k];
-            let ang_nu = nu * u + gamma_k;
-            let theta_k = nk * (angle + psi) + phi_k + beta * sin(ang_nu);
-            let dtheta_du = nk * d_psi_du + beta * nu * cos(ang_nu);
-
-            let c_th = cos(theta_k);
-            let s_th = sin(theta_k);
-            q += ak * c_th;
-            dq_dtheta -= ak * nk * s_th;
-            dq_du += dak_du * c_th - ak * s_th * dtheta_du;
-        }
-        let g = q - MUSCLE_WARP * (q * q - MUSCLE_MEAN_SQ);
-        let gp = 1.0 - 2.0 * MUSCLE_WARP * q;
-        let amp = MAX_FLUTE_AMP * cfg.cambial_fluting;
-        let d = amp * w;
-        let dd_ds = amp * dw_dr * slope;
-        return vec3<f32>(1.0 + d * g, d * gp * dq_dtheta, dd_ds * g + d * gp * (dq_du * inv_h));
     }
     let furrow_depth = cfg.flute_extra.x;
-    if (furrow_depth != 0.0) {
-        let depth = furrow_depth * furrow_weight(radius);
-        if (depth == 0.0) { return vec3<f32>(1.0, 0.0, 0.0); }
-        let d_psi_ds = select(0.0, TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain / cfg.height, cfg.height > 0.0);
-        let psi = d_psi_ds * along;
-        let a = FURROW_LOBES * (angle + psi);
-        let d_th = -depth * FURROW_LOBES * sin(a);
-        return vec3<f32>(1.0 + depth * cos(a), d_th, d_th * d_psi_ds);
+    if (furrow_depth != 0.0 && cfg.cambial_fluting < 1.0) {
+        let f_scale = max(1.0 - cfg.cambial_fluting, 0.0);
+        let depth = furrow_depth * f_scale * furrow_weight(radius);
+        if (depth != 0.0) {
+            let d_psi_ds = select(0.0, TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain / cfg.height, cfg.height > 0.0);
+            let psi = d_psi_ds * along;
+            let a = FURROW_LOBES * (angle + psi);
+            let d_th = -depth * FURROW_LOBES * sin(a);
+            profile += depth * cos(a);
+            d_theta += d_th;
+            d_s += d_th * d_psi_ds;
+        }
     }
-    return vec3<f32>(1.0, 0.0, 0.0);
+    return vec3<f32>(profile, d_theta, d_s);
 }
 
 fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool) -> array<vec3<f32>, 2> {

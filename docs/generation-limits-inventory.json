@@ -5065,27 +5065,27 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
-    "site": "if cambial_fluting > 0 . 0 {",
-    "classification": "algorithm",
-    "reason": "Exact dormancy branch selecting cambial fluting vs bark-furrow depth in `max_flute_depth` (organic-cambial-fluting)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
-    "site": "if cambial_fluting > 0 . 0 {",
-    "classification": "algorithm",
-    "reason": "Exact dormancy branch selecting cambial fluting vs bark-furrow curvature in `ring_depth_and_bend` (organic-cambial-fluting)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
-    "site": "if cambial_fluting > 0 . 0 {",
-    "classification": "algorithm",
-    "reason": "Exact dormancy branch selecting cambial fluting vs bark-furrow twist rate in `twisting_bounds` (organic-cambial-fluting)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
-    "site": "if depth > 0 . 0 {",
+    "site": ". max ( 0 . 0 )",
     "classification": "numeric",
-    "reason": "Zero-amplitude early return when radial cambial attenuation weight is zero in `ring_depth_and_bend` (organic-cambial-fluting)."
+    "reason": "Non-negative complement `(1.0 - cambial_fluting).max(0.0)` fading internal bark-furrow relief cleanly to zero at `cambialFluting = 1.0` in `component_depths` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative complement `(1.0 - cambial_fluting).max(0.0)` fading internal bark-furrow relief cleanly to zero at `cambialFluting = 1.0` in `eval_profile` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "if c_max > 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Exact dormancy branch selecting cambial axial phase rate in `twisting_bounds` (organic-cambial-fluting)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
+    "site": "if f_max > 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Exact dormancy branch selecting material furrow axial phase rate in `twisting_bounds` (organic-cambial-fluting)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",

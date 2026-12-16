@@ -347,9 +347,18 @@ fn rachis(p: CanopyParams) -> f64 {
 /// radius: on the shoot axis it is the radius itself; seated on the swept
 /// surface it walks out along the same radial to wherever the sweep's own
 /// lobes, fork swell and basal flare put that wood's skin.
+#[cfg(test)]
 pub(crate) fn seating(surface: &SurfaceParams, canopy: CanopyParams) -> f64 {
+    seating_with_furrow(surface, 0.0, canopy)
+}
+
+pub(crate) fn seating_with_furrow(
+    surface: &SurfaceParams,
+    furrow_depth: f64,
+    canopy: CanopyParams,
+) -> f64 {
     if canopy.surface_contact > 0.0 {
-        let depth = crate::pipeline::surface::fluting::skin_depth(surface, 0.0);
+        let depth = crate::pipeline::surface::fluting::skin_depth(surface, furrow_depth);
         (surface.fork_swell * (1.0 + depth) * surface.flare_radius).max(1.0)
     } else {
         1.0
@@ -363,6 +372,7 @@ pub(crate) fn seating(surface: &SurfaceParams, canopy: CanopyParams) -> f64 {
 /// crown is bounded leaflet by leaflet on the streams placement draws from.
 // Each argument is a table the plan reads; bundling them would only rename
 // the family.
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub fn plan(
     tree: &Tree,
@@ -370,6 +380,23 @@ pub fn plan(
     p: CanopyParams,
     twig: Option<TwigPlacement>,
     surface: &SurfaceParams,
+    element: &Element,
+    limb_order: Option<u32>,
+    seed: u32,
+) -> Result<Option<Plan>> {
+    plan_with_furrow(
+        tree, envelope, p, twig, surface, 0.0, element, limb_order, seed,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn plan_with_furrow(
+    tree: &Tree,
+    envelope: Envelope,
+    p: CanopyParams,
+    twig: Option<TwigPlacement>,
+    surface: &SurfaceParams,
+    furrow_depth: f64,
     element: &Element,
     limb_order: Option<u32>,
     seed: u32,
@@ -436,7 +463,7 @@ pub fn plan(
             rachis: 0.0,
         }));
     }
-    let [seat, rachis, blade] = leaf_reach(surface, p, element);
+    let [seat, rachis, blade] = leaf_reach_with_furrow(surface, furrow_depth, p, element);
     Ok(Some(Plan {
         descriptors,
         total,
@@ -448,14 +475,19 @@ pub fn plan(
 
 /// The terms of a leaf's reach from wood it is planned on (`Plan::reach`):
 /// `[seat, rachis, blade]`, the seat a multiple of the wood's radius.
-pub(crate) fn leaf_reach(surface: &SurfaceParams, p: CanopyParams, element: &Element) -> [f64; 3] {
+pub(crate) fn leaf_reach_with_furrow(
+    surface: &SurfaceParams,
+    furrow_depth: f64,
+    p: CanopyParams,
+    element: &Element,
+) -> [f64; 3] {
     let extent = element
         .positions
         .iter()
         .map(|v| v.length())
         .fold(0.0, f64::max);
     [
-        seating(surface, p),
+        seating_with_furrow(surface, furrow_depth, p),
         rachis(p),
         extent * p.size * (1.0 + p.size_variation),
     ]
