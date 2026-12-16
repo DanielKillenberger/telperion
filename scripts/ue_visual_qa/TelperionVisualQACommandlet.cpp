@@ -20,6 +20,7 @@
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Misc/FileHelper.h"
@@ -28,6 +29,7 @@
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 #include "RHICommandList.h"
+#include "RenderUtils.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "TelperionDefaultMaterials.h"
@@ -785,6 +787,127 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     }
     const FVector Shot4Dir = (SunSideXY * 0.68 + SidePerpXY * 0.73).GetSafeNormal();
     const FVector Shot4Loc = BestClusterTarget + Shot4Dir * 82.0 + FVector(0.0, 0.0, 10.0);
+
+    // Export the actual cameras for the WebGPU Studio pass. Keep the standard
+    // shadow and performance tests separate from these destructive controls.
+    if (FParse::Param(FCommandLine::Get(), TEXT("LeafOptics")))
+    {
+        if (!SunComp || !SkyActor || !LeafCount)
+        {
+            TeardownWorld();
+            return 3;
+        }
+        UE_LOG(LogTelperionVisualQA, Display, TEXT("Leaf optics Substrate=%d"), Substrate::IsSubstrateEnabled());
+        FString Cameras;
+        bool bSaved = true;
+        auto PairShot = [&](const TCHAR* Name, FVector Eye, FVector Aim, float Horizontal)
+        {
+            bSaved &= CaptureShot(Eye, Aim, Horizontal, FString(Name) + TEXT(".png"), false);
+            Cameras += FString::Printf(TEXT("%s %.6f %.6f %.6f %.6f %.6f %.6f %.4f\n"),
+                Name, Eye.X, Eye.Y, Eye.Z, Aim.X, Aim.Y, Aim.Z, Horizontal);
+        };
+        const FVector Center = TreeCenterXY + FVector(0, 0, 0.50 * TreeHeight);
+        const double Distance = FMath::Max(2.1 * TreeHeight, 2.6 * CrownRadius);
+        PairShot(TEXT("front"), Center + SunSideXY * Distance, Center, 52);
+        PairShot(TEXT("back"), Center - SunSideXY * Distance, Center, 52);
+        if (FParse::Param(FCommandLine::Get(), TEXT("LeafDetail")))
+        {
+            // Frame an actual leaf seen against the key on the outer side of the crown.
+            FVector Outer = BestClusterTarget;
+            double Best = -1.e20;
+            for (int32 i = 0; i < LeafCount; ++i)
+            {
+                FTransform Leaf;
+                if (!LeafComp->GetInstanceTransform(i, Leaf, true)) continue;
+                const FVector Rel = Leaf.GetLocation() - LeafBox.GetCenter();
+                const double Face = FMath::Abs(Leaf.GetUnitAxis(EAxis::X) | SunRayDir);
+                const double Score = (Rel | SidePerpXY) + 0.35 * (Rel | SunSideXY)
+                    - 0.35 * FMath::Abs(Rel.Z) + 0.30 * CrownRadius * Face;
+                if (Score > Best)
+                {
+                    Best = Score;
+                    Outer = Leaf.TransformPosition(LeafComp->GetStaticMesh()->GetBounds().Origin);
+                }
+            }
+            const FVector Interior = LeafBox.GetCenter() + SidePerpXY * 35;
+            const FVector Eye = Interior + SunRayDir * 130;
+            PairShot(TEXT("cluster"), Outer + SunRayDir * 42, Outer, 44);
+            PairShot(TEXT("interior"), Eye, Interior, 64);
+            auto& Post = CapComp->PostProcessSettings;
+            Post.bOverride_DynamicGlobalIlluminationMethod = true;
+            Post.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::Lumen;
+            for (int32 i = 0; i < 24; ++i)
+            {
+                AdvanceWorldTick(1.0f / 60.0f);
+                CapComp->CaptureScene();
+                FlushRenderingCommands();
+            }
+            bSaved &= CaptureShot(Eye, Interior, 64, TEXT("interior-lumen.png"), false);
+            Post.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::None;
+
+            // One unscaled element in its native basis at one metre height.
+            WoodComp->SetVisibility(false);
+            LeafComp->ClearInstances();
+            LeafComp->AddInstance(FTransform(FVector(0, 0, 100)), true);
+            LeafComp->SetCustomDataValue(0, 4, 1.0f, true);
+            LeafComp->SetEvaluateWorldPositionOffset(false);
+            CapComp->bOverride_CustomNearClippingPlane = true;
+            CapComp->CustomNearClippingPlane = 0.1f;
+            // Tight framing for a terminal blade on a compound shoot.
+            const bool bTip = FParse::Param(FCommandLine::Get(), TEXT("LeafTip"));
+            const FVector Blade(0, 0, bTip ? 110.1 : 106.0);
+            const float BladeFov = bTip ? 62.f : 99.f;
+            const FVector Offset(10, 0, 0);
+            PairShot(TEXT("upper"), Blade + Offset, Blade, BladeFov);
+            // The key sits just off the viewing axis. Only strength changes in the A/B pair.
+            SunComp->SetWorldRotation(FRotator(-12, 168, 0));
+            auto* Mid = Cast<UMaterialInstanceDynamic>(LeafComp->GetMaterial(0));
+            FLinearColor Transmission;
+            if (!Mid || !Mid->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeafTransColor")), Transmission))
+            {
+                TeardownWorld();
+                return 3;
+            }
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("Linear leaf transmission %s"), *Transmission.ToString());
+            PairShot(TEXT("backlit"), Blade - Offset, Blade, BladeFov);
+            FLinearColor Opaque = Transmission;
+            Opaque.A = 0;
+            Mid->SetVectorParameterValue(TEXT("LeafTransColor"), Opaque);
+            PairShot(TEXT("backlit-opaque"), Blade - Offset, Blade, BladeFov);
+            Mid->SetVectorParameterValue(TEXT("LeafTransColor"), Transmission);
+            const float SunIntensity = SunComp->Intensity;
+            SunComp->SetIntensity(0);
+            PairShot(TEXT("sky-only"), Blade - Offset, Blade, BladeFov);
+            SunComp->SetIntensity(SunIntensity);
+            // Turn the key with the camera to keep incidence fixed on each face.
+            SunComp->SetWorldRotation(FRotator(SunRot.Pitch, SunRot.Yaw - 180.0, 0.0));
+            PairShot(TEXT("lower"), Blade - Offset, Blade, BladeFov);
+            const float Key = SunComp->Intensity;
+            const float Sky = SkyActor->GetLightComponent()->Intensity;
+            SunComp->SetIntensity(0);
+            SkyActor->GetLightComponent()->SetIntensity(0);
+            CapComp->ShowFlags.SetAtmosphere(false);
+            PairShot(TEXT("dark"), Blade - Offset, Blade, BladeFov);
+
+            // Independent winding proof. Override only the two pigment rows.
+            CapComp->ShowFlags.SetAtmosphere(true);
+            SunComp->SetIntensity(Key);
+            SkyActor->GetLightComponent()->SetIntensity(Sky);
+            if (auto* Mark = LeafComp->CreateDynamicMaterialInstance(0))
+            {
+                Mark->SetVectorParameterValue(TEXT("LeafFrontColor"), FLinearColor::Red);
+                Mark->SetVectorParameterValue(TEXT("LeafBackColor"), FLinearColor::Blue);
+                PairShot(TEXT("check-lower"), Blade - Offset, Blade, BladeFov);
+                SunComp->SetWorldRotation(SunRot);
+                PairShot(TEXT("check-upper"), Blade + Offset, Blade, BladeFov);
+            }
+            else { bSaved = false; }
+        }
+        bSaved &= FFileHelper::SaveStringToFile(Cameras, *FPaths::Combine(OutDir, TEXT("cameras.txt")),
+            FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        TeardownWorld();
+        return bSaved ? 0 : 4;
+    }
 
     // Project the unobstructed lower Oak trunk core (radius shrunk to 60% so every pixel inside the
     // projected box lies strictly on trunk bark, zero ground background leakage) into Shot 1 screen space.

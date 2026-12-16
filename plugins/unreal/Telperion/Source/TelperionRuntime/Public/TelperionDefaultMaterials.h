@@ -15,7 +15,7 @@ struct FTelperionAtlasTexturePair
 /**
  * Provides built-in GPU-WPO Path B materials (canonical 4-pass fracture bark with POM,
  * directional horizon self-shadowing, close-up micro-fibre, and girth-gated trunk displacement
- * + 1024^2 SDF BLEND_Masked two-sided foliage with dual-lobe cuticle & slab-refraction SSS),
+ * + 1024^2 SDF BLEND_Masked two-sided foliage with dual-lobe cuticle & shared leaf transmittance),
  * a 1x5 float32 identity limb-pose kinematics LUT, and a weak-referenced hash-keyed runtime
  * CPU-synthesized linear RGBA8 mip-chain atlas cache backed by libtelperion_ffi (zero static
  * bitmap textures on disk).

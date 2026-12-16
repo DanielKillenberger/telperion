@@ -130,6 +130,19 @@ pub(crate) fn sections(gpu: &Gpu, curve: &Curve) -> Owned {
 }
 
 impl CurveGpu {
+    /// Consume the camera's completed demand before an idle canvas or still
+    /// settles. Only a larger learned capacity can recover a missing cluster.
+    pub(crate) fn camera_grew(&mut self) -> bool {
+        let feedback = &mut self.feedback[0];
+        let previous = feedback.capacity();
+        feedback.read();
+        feedback
+            .capacity()
+            .iter()
+            .zip(previous)
+            .any(|(&new, old)| new > old)
+    }
+
     /// Uploads `curve` and builds its passes; each view's budget is made at
     /// its first frame, from its pixels.
     pub(crate) fn new(gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) -> Self {

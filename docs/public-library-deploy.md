@@ -16,6 +16,21 @@ npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
 Open the localhost address printed by Wrangler. In Trees choose Browse Library or Publish to Library. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
 Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` with the local port and Playwright Chromium installed to exercise the form, sharing, browsing and stale notice. This creates one local entry and holds GPU startup pending.
 
+## Rehearse and film a batch
+
+Publishing is held to 5 an hour, so a batch needs one of two things the server checks itself. On a loopback host, add `--binding TELPERION_LOCAL_BATCH_PUBLISH=1` beside `LOCAL_DEV=true`: every publish from that machine, the Studio tab's and an MCP client's `publish_to_library` included, then skips Turnstile and the rate ledger. Anywhere else, send `Authorization: Bearer` with the admin token. Both still pass every validation, both size bounds and the storage caps. The flag does nothing on a host that is not loopback or without `LOCAL_DEV=true`, and a bearer that is not the token is refused 401.
+
+```sh
+npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true --binding TELPERION_LOCAL_BATCH_PUBLISH=1
+npm run build
+node scripts/mcp-seed-library.mjs rehearsal/ --delay-ms 120
+node scripts/mcp-seed-library.mjs --reset-local
+```
+
+The script reads `.json` files (a submission, a Library row, or a bare family such as a tune iteration's `family.json`) and `.values` files, whose rows it applies over `--base` (`ordinary` unless given) because core's default family is not readable from JavaScript. It draws a missing portrait once and saves it as `<name>.webp` beside the file, so the filmed run only posts. `--synthetic 500` adds a seeded stress set of blends. `--reset-local` empties the community trees (`--include-official` the seeded ones too) through `DELETE /api/admin/trees`, which answers only on a loopback `LOCAL_DEV` host. Set `TELPERION_ADMIN_TOKEN` to send the token instead of relying on the flag. Skip the seed step above to start from `0 species`.
+
+An open Library reads `GET /api/trees/summary` (`{ total, latestCreatedAt, revision }`) every 1.5 s while visible and fetches only newer cards with `since=`; the Explorer's Space Map reads families with `families=1`.
+
 ## Provision once
 
 ```sh

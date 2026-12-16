@@ -502,10 +502,10 @@ fn leaf_margin_eval(field: f32, field_fw: f32, width: f32) -> f32 {
     return (1.0 - smoothstep(edge - aa, edge + aa, field)) * min(1.0, 1024.0 * width);
 }
 
-fn leaf_pigment(face: vec3f, relief: f32, age: f32, mottle: f32) -> vec3f {
+fn leaf_pigment(front: bool, face: vec3f, relief: f32, age: f32, mottle: f32) -> vec3f {
     let warm = vec3f(1.0, 0.78, 0.32);
     let pigment = face * (1.0 + vec3f(0.75, 0.12, -0.36) * (age + 0.45 * mottle));
-    return mix(pigment, warm * (0.08 + max(face.g, face.r)), 0.52 * relief);
+    return mix(pigment, warm * (0.08 + max(face.g, face.r)), select(0.65, 0.52, front) * relief);
 }
 
 fn leaf_roughness(gloss: f32, relief: f32, grain: f32, variance: f32, subpixel: f32) -> f32 {
@@ -551,62 +551,33 @@ fn cuticle_glint(n: vec3f, sun: vec3f, eye: vec3f, f0: f32, rough: f32, blur: f3
     return mix(mix(cells, coat, 0.85 * (1.0 - rough * rough)), mean, blur);
 }
 
-// Slab refraction (index 1.44) + Henyey-Greenstein forward phase (g = 0.45).
-fn transmitted(
-    normal: vec3f,
-    to_eye: vec3f,
-    to_sun: vec3f,
-    tint: vec3f,
-    strength: f32,
-    thickness: f32,
-    visibility: f32,
-) -> vec3f {
-    let back = max(dot(-normal, to_sun), 0.0);
-    let exit = saturate(abs(dot(normal, to_eye)));
-    let path = inverseSqrt(1.0 - (1.0 - back * back) / 2.0736);
-    let out_path = inverseSqrt(1.0 - (1.0 - exit * exit) / 2.0736);
-    let forward = normalize(-to_sun + normal * (0.44 * (1.0 - back)));
-    let ratio = 0.3025 / (1.2025 - 0.9 * dot(to_eye, forward));
-    let edge = 1.0 - exit;
-    let escape = 1.0 - edge * edge * edge * edge * edge;
-    let beam = strength * exp(-0.5 * thickness * (path + out_path)) * visibility * back;
-    return tint * (beam * escape * ratio * sqrt(ratio));
+// A passive sheet has the same transmission in either direction. The
+// authored RGB is the pigment weight. Veins already lengthen the optical
+// path in the bake. The first 2% of a blade tapers into the opaque peg.
+fn leaf_optical_transmittance(row: vec4f, alpha: f32, along: f32, flower: bool, withered: f32) -> vec3f {
+    let depth = alpha / max(1.0 - alpha, 0.001);
+    let blade = select(smoothstep(0.0, 0.02, along), 1.0, flower);
+    // Strength owns the amplitude. Normalize the linear pigment ratios,
+    // tapering smoothly to zero for near-black tints.
+    let peak = max(row.r,max(row.g,row.b));
+    let shoulder = 0.12 * (1.0 - peak);
+    let pigment = row.rgb * inverseSqrt(peak*peak + shoulder*shoulder);
+    // Red-dominant tissue absorbs more green. Fade the correction out
+    // for neutral colours and near-black tints.
+    let red = saturate((row.r - max(row.g,row.b)) / max(0.06,row.r));
+    let tint = pigment * vec3f(1.0,1.0 - 0.80*red,1.0);
+    return tint * (row.w * exp(-depth) * blade * (1.0 - 0.75 * saturate(withered)));
 }
 
-fn leaf_thickness_depth(relief_depth: vec2f) -> f32 {
-    return relief_depth.y / max(1.0 - relief_depth.y, 0.001) * (1.0 + relief_depth.x);
+fn leaf_face(upper: vec3f, lower: vec3f, dead: vec4f, front: bool, withered: f32) -> vec3f {
+    let progress = saturate(withered * dead.w);
+    return select(mix(select(lower,upper,front), dead.rgb, progress), dead.rgb, progress >= 1.0);
 }
 
-fn leaf_transmission_tint(row: vec4f, relief_depth: vec2f, depth: f32) -> vec3f {
-    let green = saturate(row.g - 0.5 * (row.r + row.b));
-    let absorption = green * saturate(depth) * (0.4 + 0.6 * relief_depth.x);
-    return row.rgb * (1.0 - absorption * vec3f(0.58, 0.0, 0.84));
-}
-
-// Physical leaf transmittance albedo for deferred PBR two-sided foliage (e.g. UE5
-// MSM_TwoSidedFoliage SubsurfaceColor), sharing the canonical thickness, chlorophyll &
-// anthocyanin absorption/scatter, diffuse transmission, and shell warmth law.
-fn leaf_transmittance_albedo(
-    row: vec4f,
-    relief_depth: vec2f,
-    diffuse: f32,
-    shell: f32,
-) -> vec3f {
-    let depth = leaf_thickness_depth(relief_depth);
-    let tint = leaf_transmission_tint(row, relief_depth, depth);
-    let green = saturate(row.g - 0.5 * (row.r + row.b));
-    // Strict red dominance: vanishes cleanly to exact 0.0 whenever green (or blue)
-    // dominates so green foliage is 100% unchanged while anthocyanin-red leaves gain scatter.
-    let red_antho = saturate(row.r - max(row.g, row.b));
-    let chl_scatter = saturate(3.0 * green) * shell * (1.0 - 0.75 * relief_depth.x);
-    let antho_scatter = saturate(2.6 * red_antho) * shell * (1.0 - 0.65 * relief_depth.x);
-    let warm = 1.0
-        + vec3f(0.32, 0.09, -0.15) * shell
-        + chl_scatter * vec3f(0.65, 0.36, 0.04)
-        + antho_scatter * vec3f(0.28, 0.12, 0.06);
-    let atten = exp(-0.24 * depth) * (0.85 + 0.35 * diffuse);
-    let coral_lift = vec3f(0.048, 0.020, 0.012) * (antho_scatter * row.w * atten);
-    return saturate(tint * row.w * atten * warm + coral_lift);
+// Dielectric F0, roughness and sheen on each face.
+fn leaf_cuticle(front: bool, f0: f32, rough: f32, sheen_amount: f32) -> vec3f {
+    return select(vec3f(0.48*f0, mix(rough,1.0,0.54), 0.35*sheen_amount),
+                  vec3f(f0,rough,sheen_amount), front);
 }
 
 // Filmic front-lit anthocyanin luminance parity calibration for ACES-tonemapped
@@ -620,6 +591,15 @@ fn leaf_anthocyanin_diffuse_lift(col: vec3f) -> vec3f {
     }
     let k = smoothstep(0.015, 0.26, red_antho);
     return saturate(col * (1.0 + 0.44 * k) + vec3f(0.088, 0.046, 0.036) * k);
+}
+
+// Match ACES daylight on dark green tissue. Relative chroma avoids a
+// narrow hue transition on bright veins. The denominator floor fades
+// the correction to zero on near-black pigment.
+fn leaf_aces_diffuse(col: vec3f) -> vec3f {
+    let chroma = (col.g - max(col.r, col.b)) / max(0.06, col.g);
+    let lift = smoothstep(0.0, 0.30, chroma) * vec3f(0.026, 0.040, 0.015);
+    return saturate(leaf_anthocyanin_diffuse_lift(col) + lift);
 }
 
 // Analytic per-blade 3D physical leaf surface deformation z(s, v) and exact
@@ -771,32 +751,6 @@ fn canopy_interior_bounce(
     let pocket = 0.05 + 0.62 * sv * sqrt(sv);
     let filtered = mix(leaf_tint, max(trans_tint, leaf_tint), 0.68);
     return shade * pocket * (vec3f(0.010) + 0.36 * filtered);
-}
-
-fn leaf_scatter(
-    n: vec3f,
-    eye: vec3f,
-    sun: vec3f,
-    incident: vec3f,
-    behind: vec3f,
-    row: vec4f,
-    relief_depth: vec2f,
-    diffuse: f32,
-    shell: f32,
-) -> vec3f {
-    let depth = leaf_thickness_depth(relief_depth);
-    let green = saturate(row.g - 0.5 * (row.r + row.b));
-    let tint = leaf_transmission_tint(row, relief_depth, depth);
-    var beam = vec3f(0.0);
-    if (dot(n, sun) < 0.0 && diffuse < 1.0) {
-        beam = transmitted(n, eye, sun, tint, row.w, depth, 1.0);
-    }
-    let broad = tint * (row.w * diffuse * exp(-depth));
-    let leaf = saturate(3.0 * green) * shell;
-    let scatter = leaf * (1.0 - 0.75 * relief_depth.x);
-    let warm = 1.0 + vec3f(0.35, 0.08, -0.18) * shell + scatter * vec3f(1.65, 0.87, 0.08);
-    return incident * warm * (beam * (1.0 - diffuse) + broad * max(dot(-n, sun), 0.0))
-        + behind * broad * (1.0 + scatter * vec3f(0.85, 0.68, 0.04));
 }
 
 // Volumetric 3D canopy sky-visibility attenuation (PR #235).

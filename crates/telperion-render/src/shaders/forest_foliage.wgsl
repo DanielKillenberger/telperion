@@ -99,6 +99,8 @@ override single_sample: bool = false;
 
 struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
+    // Map the curved sheet to its uncurled shadow caster before interpolation.
+    @location(9) caster: vec3f,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     @location(2) @interpolate(flat) leaf: vec4<f32>,
@@ -324,11 +326,13 @@ fn vertex(
     let cos_y = tree.sin_cos_mat_h.y;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
 
+    var bend = 0.0;
     var curl_pos = mesh_pos;
     let curl_nrm = mesh_nrm;
     let lod_keep = 1.0 - lod_morph;
     if (!is_clay() && coord.x > 0.0 && lod_keep > 0.001) {
         let curl = leaf_surface_curl(coord, offsets, mat.leaf_detail.x);
+        bend = curl.x * lod_keep * eff_scale;
         curl_pos += normalize(curl_nrm) * (curl.x * lod_keep);
     }
 
@@ -413,6 +417,7 @@ fn vertex(
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
     out.normal = world_nrm;
     out.world = world_pos;
+    out.caster = world_pos - world_nrm * bend;
     out.leaf = vec4<f32>(offsets, crown_depth, overhead);
     out.coord = coord;
     out.outward_withered = vec4<f32>(outward_world, own_withered);
@@ -448,15 +453,14 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let ss = screen_occlusion(in.clip.xy, in.world);
     let sun_dot = dot(geometric, sun);
     let receiver = select(-geometric, geometric, sun_dot >= 0.0) * max(abs(sun_dot), 0.35);
-    let incident = u.sun.rgb * min(forest_sunlight(in.world, receiver, in.clip.xy), ss.y);
+    let incident = u.sun.rgb * min(forest_sunlight(in.caster, receiver, in.clip.xy), ss.y);
     let pixel = fwidth(in.coord);
     let mat_id = in.mat_id & 0x7FFFFFFFu;
     let has_volumetric = (in.mat_id & 0x80000000u) != 0u;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
 
     // The anchor inherits the parent's colour continuously during a split.
-    let living = select(mat.leaf_back.rgb, mat.leaf_front.rgb, front);
-    let face = mix(living, mat.leaf_dead.rgb, in.outward_withered.w * mat.leaf_dead.w);
+    let face = leaf_face(mat.leaf_front.rgb, mat.leaf_back.rgb, mat.leaf_dead, front, in.outward_withered.w);
     let uv = vec2f(in.coord.x, 0.5 + 0.5*in.coord.y);
     let layer = i32(mat.atlas_layers.y);
     let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
@@ -507,7 +511,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let brightness = 1.0 + mix(mat.leaf_variation.z, mat.leaf_variation.w, in.leaf.y);
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.warmth;
     let age = (in.leaf.x-0.5)*(mat.leaf_variation.w-mat.leaf_variation.z);
-    var pigment = leaf_pigment(face,shape.z,age,modulation-1.0);
+    var pigment = leaf_pigment(front,face,shape.z,age,modulation-1.0);
     // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
     // healthy crowns (dormant on withered/autumn leaves or zero-variation tests).
     let var_active = smoothstep(0.0, 0.02, abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z));
@@ -533,16 +537,15 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let sky_vis = 1.0 - in.leaf.z;
     let vol_strength = select(0.0, clamp(mat.crown_shade.x * 2.4, 0.0, 1.0), has_volumetric);
     let vol_t = smoothstep(0.04, 0.86, sky_vis);
-    let vol_direct = mix(1.0, mix(0.62, 1.08, vol_t), vol_strength);
-    let vol_ambient = mix(1.0, mix(0.64, 1.06, vol_t), vol_strength);
-    let direct = incident * (wrapped(dot(lit,sun), mat.canopy.y) * vol_direct);
+    let vol_ambient = mix(1.0, mix(0.48, 1.0, vol_t), vol_strength);
+    let direct = incident * wrapped(dot(lit,sun), mat.canopy.y);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);
     let bounce_tint = leaf_bounce(mat.leaf_front.rgb, mat.canopy.y);
-    let light = leaf_light(sky_mean, u.ground_colour.rgb,
+    let light = leaf_light(sky_mean * vol_ambient, u.ground_colour.rgb,
         bounce_tint, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
     let sky_ibl = ibl_diffuse(lit);
     let deep_core = (1.0 - sky_vis) * (1.0 - sky_vis);
-    let leaf_indirect = sky_mean * (
+    let leaf_indirect = sky_mean * vol_ambient * (
         canopy_interior_bounce(sky_vis, exposed, bounce_tint, mat.transmission.rgb)
         + (1.0 - exposed) * deep_core * (0.066 + 0.68 * bounce_tint)
     );
@@ -551,14 +554,15 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let shaded = ((sky_ibl * exposed + wrap_fill) * vol_ambient + shade_floor) * ss.x
         + leaf_indirect * mix(0.55, 1.0, ss.x);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
-    let shell = (1.0-in.leaf.z)*(1.0-in.outward_withered.w);
-    let through = leaf_scatter(n,eye,sun,incident*((1.0-0.24*subpixel)*vol_direct),behind,mat.transmission,
-        shape.zw,mat.canopy.z,shell)*vitality;
+    let transmittance = leaf_optical_transmittance(mat.transmission, shape.w, in.coord.x, false, in.outward_withered.w);
+    let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,mat.canopy.z);
 
-    let rough = leaf_roughness(mat.leaf_detail.y,shape.z,fields.x,surface.w,subpixel);
+    let tissue_rough = leaf_roughness(mat.leaf_detail.y,shape.z,fields.x,surface.w,subpixel);
+    let coat = leaf_cuticle(front, mat.leaf_detail.z, tissue_rough, mat.canopy.w);
+    let rough = coat.y;
     let polish = mat.leaf_colour_detail.w;
-    let mirrors = LeafMirrors(mat.leaf_reflection, mat.leaf_detail.z, mat.leaf_colour_detail.z,
-        sqrt(mix(polish*polish,1.0,subpixel)), mat.canopy.w);
+    let mirrors = LeafMirrors(mat.leaf_reflection, coat.x, mat.leaf_colour_detail.z,
+        sqrt(mix(polish*polish,1.0,subpixel)), coat.z);
     let mirror = reflect(-eye,n);
     // Waxy leaf cuticles reflect the real directional physical Sky IBL cubemap,
     // attenuated cleanly at grazing angles on rough surfaces to prevent blue sky striping.
@@ -571,12 +575,10 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
+    let diffuse = leaf_fill(sky_mean * vol_ambient, u.sun.rgb * max(sun.y, 0.0),
+        u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
-        environment,underside,mirrors,front,margin,rough,refl_filter);
-    if (!front && mirrors.cuticle > 0.0 && dot(n,sun) > 0.0) {
-        let matte = cuticle_glint(n,sun,eye,0.45*mirrors.cuticle,mix(rough,1.0,0.54),subpixel);
-        radiance += incident * (matte.y*dot(n,sun));
-    }
+        environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
     return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), alpha);
 }
 

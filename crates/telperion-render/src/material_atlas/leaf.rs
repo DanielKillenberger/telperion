@@ -53,7 +53,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let angle = f32(i)*0.15;
         let eye = vec3f(sin(angle),0,cos(angle));
         let diffuse = select(0.5,1.0,id.y == 1u);
-        light[i] = leaf_scatter(n,eye,-n,vec3f(1),vec3f(0),vec4f(1),shape.zw,diffuse,1.0).g;
+        light[i] = leaf_scatter(n,eye,-n,vec3f(1),vec3f(0),leaf_optical_transmittance(vec4f(1),shape.w,0.5,false,0.0),diffuse).g;
     }
     // At level eight reserve the diagnostic light channels for a sweep
     // across all seven rays and down a line crossing the oak's sinuses.
@@ -197,11 +197,16 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             return;
         };
         let cache = Cache::<20>::new(&gpu, shaders::leaf_bake(), wgpu::AddressMode::ClampToEdge);
-        let pair = Pair::new(&gpu, 3);
+        let pair = Pair::new(&gpu, 4);
         assert_eq!(pair.layer_bytes(), 11_184_808);
-        for (layer, id) in ["japanese-maple", "oregon-white-oak", "norway-spruce"]
-            .iter()
-            .enumerate()
+        for (layer, id) in [
+            "japanese-maple",
+            "oregon-white-oak",
+            "norway-spruce",
+            "silver-birch",
+        ]
+        .iter()
+        .enumerate()
         {
             let f = Preset::from_id(id).unwrap().parameters();
             let e = executor::element(f.element).unwrap();
@@ -223,10 +228,15 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         assert_eq!(islands(sweep(1, 9)), 5);
         assert!(sweep(2, 8).into_iter().all(|inside| inside));
 
-        // Verify CPU 1024^2 leaf synthesis matches GPU leaf atlas across oak, maple, spruce.
-        for (layer, id) in ["japanese-maple", "oregon-white-oak", "norway-spruce"]
-            .iter()
-            .enumerate()
+        // Compare both packed maps at the same texel centres at every level.
+        for (layer, id) in [
+            "japanese-maple",
+            "oregon-white-oak",
+            "norway-spruce",
+            "silver-birch",
+        ]
+        .iter()
+        .enumerate()
         {
             let f = Preset::from_id(id).unwrap().parameters();
             let e = executor::element(f.element).unwrap();
@@ -234,28 +244,50 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
                 telperion_materials::LeafBakeInputs::from_material_and_element(&f.material, &e)
                     .unwrap();
             let cpu = telperion_materials::cpu::bake_leaf_maps(&cpu_in, 1024, true);
-            let cpu_a0 = cpu.mip_a(0).unwrap();
-            let cpu_b0 = cpu.mip_b(0).unwrap();
-            let base = (11 * layer) * 32;
-            let mut sum = 0.0f32;
-            for i in 0..32usize {
-                let row = &rows[base + i];
-                let x = 394usize;
-                let y = 512 + 16 * i;
-                let off = (y * 1024 + x) * 4;
-                for c in 0..4 {
-                    let ga = (row[c] * 255.0).round();
-                    let gb = (row[4 + c] * 255.0).round();
-                    sum += (ga - f32::from(cpu_a0[off + c])).abs();
-                    sum += (gb - f32::from(cpu_b0[off + c])).abs();
+            let m = &f.material;
+            let peak = m
+                .transmission_red
+                .max(m.transmission_green)
+                .max(m.transmission_blue);
+            let peak = m.transmission_strength * peak / peak.hypot(0.12 * (1.0 - peak));
+            let mut reference = 0.0;
+            for mip in 0..11 {
+                let a = cpu.mip_a(mip).unwrap();
+                let b = cpu.mip_b(mip).unwrap();
+                let mean = a
+                    .chunks_exact(4)
+                    .map(|pixel| {
+                        let alpha = f64::from(pixel[3]);
+                        peak * (-alpha / (255.0 - alpha)).exp()
+                    })
+                    .sum::<f64>()
+                    / (a.len() / 4) as f64;
+                if mip == 0 {
+                    reference = mean;
                 }
+                let base = (11 * layer + mip as usize) * 32;
+                let mut sum = 0.0;
+                for i in 0..32usize {
+                    let row = &rows[base + i];
+                    let x = 394usize >> mip;
+                    let y = (512 + 16 * i) >> mip;
+                    let off = (y * (1024 >> mip) + x) * 4;
+                    for c in 0..4 {
+                        sum += ((row[c] * 255.0).round() - f32::from(a[off + c])).abs();
+                        sum += ((row[c + 4] * 255.0).round() - f32::from(b[off + c])).abs();
+                    }
+                }
+                let mad = sum / (32.0 * 8.0);
+                eprintln!(
+                    "{id} mip{mip} MAD {mad:.4}/255 bias {:.4}/255",
+                    255.0 * (mean - reference)
+                );
+                assert!(mad < 1.5, "{id} mip {mip} atlas error {mad}/255");
+                assert!(
+                    (mean - reference).abs() < 1.5 / 255.0,
+                    "{id} mip {mip} transmission bias"
+                );
             }
-            let mad = sum / (32.0 * 8.0);
-            eprintln!("CPU vs GPU leaf atlas ({id}) mip0 MAD: {mad:.4}/255");
-            assert!(
-                mad < 1.5,
-                "CPU vs GPU leaf atlas ({id}) diverged: {mad:.3}/255"
-            );
         }
     }
 
@@ -347,7 +379,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let mut family = Family::default();
         let m = &mut family.material;
         m.vein_contrast = 0.6;
-        m.transmission_strength = 0.45;
+        // Strong transmission gives the front/back comparison a distinct signal.
+        m.transmission_strength = 0.85;
         m.diffuse_transmission = 0.5;
         m.blade_grain_scale = 64.;
         m.blade_grain_strength = 0.2;

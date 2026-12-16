@@ -120,6 +120,12 @@ impl Wood {
         self.curve.as_ref()
     }
 
+    pub(crate) fn camera_grew(&mut self) -> bool {
+        self.curve
+            .as_mut()
+            .is_some_and(crate::curve::CurveGpu::camera_grew)
+    }
+
     /// The curve's view targets let go, to be made again at the next frame.
     pub(crate) fn forget_targets(&mut self) {
         if let Some(curve) = &mut self.curve {

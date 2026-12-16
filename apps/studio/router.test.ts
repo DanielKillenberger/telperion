@@ -191,6 +191,24 @@ describe("Studio URL router encode/decode round-trips", () => {
     }
   });
 
+  it("carries a Library tree at a blend's corner through the link, and refuses anything else", () => {
+    const elm = "3f2b9c1e-7a4d-4e8b-9c0f-5d6a7b8c9d0e";
+    const route: BlendRoute = { mode: "blend", ids: [elm, "scots-pine", elm], weights: [0.5, 0.3, 0.2],
+      seed: DEFAULT_STUDIO_SEED, wind: 0, colliders: false, panelHidden: false };
+    const decoded = parseEncoded(encodeRoute(route));
+    expect(decoded.warning).toBeNull();
+    expect(decoded.route).toEqual(route);
+    const trail = buildBreadcrumbs({ route, treeName: "Tree-Space Blend" });
+    expect(trail.at(-1)).toMatchObject({ label: "Library tree · Pine · Library tree", current: true });
+    // A token opens a preset, so a blend holding a Library tree offers none.
+    expect(trail.at(-1)).not.toHaveProperty("speciesTokens");
+    for (const bad of ["not-a-tree", "3F2B9C1E-7A4D-4E8B-9C0F-5D6A7B8C9D0E", elm + "x", "../" + elm, "<script>"]) {
+      const refused = decodeRoute("/blend", "?" + new URLSearchParams({ a: bad }));
+      expect(refused.warning, bad).toBe("Unknown tree preset: " + bad);
+      expect(refused.route).toMatchObject({ ids: ["oregon-white-oak", "norway-spruce", "silver-birch"] });
+    }
+  });
+
   it("accepts /tree/<preset-id>/blend as Blend mode seeded with corner A", () => {
     const decoded = decodeRoute("/tree/scots-pine/blend", "?b=japanese-maple&w=0.6,0.4");
     expect(decoded.warning).toBeNull();

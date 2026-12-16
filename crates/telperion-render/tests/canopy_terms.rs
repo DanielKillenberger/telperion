@@ -151,13 +151,13 @@ fn diffuse_transmission_reaches_a_leaf_lit_from_behind_at_any_angle() {
          let leaf = vec4f(0.1, 0.2, 0.05, 1.0);\n\
          let away = normalize(vec3<f32>(-0.6, 0.0, 0.8));\n\
          result[0] = vec4(leaf_scatter(away, away, to_sun, sun, sky, \
-             leaf, vec2f(0.0), 1.0, 0.0), 0.0);\n\
+             leaf.rgb, 1.0), 0.0);\n\
          result[1] = vec4(leaf_scatter(-away, away, to_sun, sun, sky, \
-             leaf, vec2f(0.0), 1.0, 0.0), 0.0);\n\
+             leaf.rgb, 1.0), 0.0);\n\
          result[2] = vec4(leaf_scatter(away, away, to_sun, vec3f(0.0), sky, \
-             leaf, vec2f(0.0), 1.0, 0.0), 0.0);\n\
+             leaf.rgb, 1.0), 0.0);\n\
          result[3] = vec4(leaf_scatter(away, away, to_sun, sun, vec3f(0.0), \
-             leaf, vec2f(0.0), 1.0, 0.0), 0.0);",
+             leaf.rgb, 1.0), 0.0);",
     );
     for (channel, t) in [0.1_f32, 0.2, 0.05].into_iter().enumerate() {
         // Facing away from the sun: the sun through the far face at its
@@ -302,4 +302,82 @@ fn a_sunlit_floor_returns_light_to_the_leaf_underside() {
          result[0] = vec4f(open.below,closed.below.g + open.above.g);",
     );
     assert_eq!(rows[0], [0.5, 1.0, 0.25, 0.0]);
+}
+
+#[test]
+fn aces_green_lift_tracks_relative_chroma_and_fades_to_black() {
+    let Some(gpu) = common::gpu() else { return };
+    let rows = evaluate(
+        &gpu,
+        5,
+        r#"
+        let samples = array<vec3f,5>(vec3f(0),vec3f(0.4),vec3f(0.34,0.4,0.1),
+                                     vec3f(0.085,0.1,0.025),vec3f(0.032,0.058,0.016));
+        for (var i=0u; i<5u; i++) {
+            result[i] = vec4f(leaf_aces_diffuse(samples[i])-samples[i],0);
+        }
+    "#,
+    );
+    assert_eq!(rows[0], [0.; 4]);
+    assert_eq!(rows[1], [0.; 4]);
+    assert!(close(rows[2][1], 0.02));
+    assert!(close(rows[3][1], 0.02));
+    assert!(close(rows[4][1], 0.04));
+}
+
+#[test]
+fn diffuse_return_needs_an_incident_field_and_preserves_sky_exposure() {
+    let Some(gpu) = common::gpu() else { return };
+    let rows = evaluate(
+        &gpu,
+        5,
+        r#"
+        let z = vec3f(0);
+        let sky = vec3f(0.35,0.46,0.7);
+        let sun = vec3f(1.5,1.44,1.35);
+        let floor = vec3f(0.10,0.12,0.065);
+        let scatter = leaf_bounce(vec3f(0.024,0.055,0.014),0.28);
+        let c = vec3f(0.024,0.055,0.014);
+        result[0] = vec4f(leaf_fill(z,z,floor,scatter,0.3,c,0.04),0);
+        result[1] = vec4f(leaf_fill(sky,z,floor,scatter,1.0,c,0.04),0);
+        result[2] = vec4f(leaf_fill(sky,z,floor,scatter,0.0,c,0.04),0);
+        result[3] = vec4f(leaf_fill(z,sun,floor,scatter,0.0,c,0.04),0);
+        result[4] = vec4f(leaf_fill(sky,sun,floor,scatter,1.0,z,0.0),0);
+    "#,
+    );
+    assert_eq!(rows[0], [0.; 4]);
+    assert_eq!(rows[4], [0.; 4]);
+    for i in 0..3 {
+        assert!(rows[1][i] > rows[2][i]);
+        assert!(rows[3][i] > 0.);
+    }
+    assert!(rows[3][1] > rows[3][0].max(rows[3][2]));
+}
+
+#[test]
+fn backlit_lamina_uses_tint_as_colour_and_strength_as_peak() {
+    let Some(gpu) = common::gpu() else { return };
+    let rows = evaluate(
+        &gpu,
+        5,
+        r#"
+        let tints = array<vec4f,5>(vec4f(0.24,0.52,0.07,0.55),
+            vec4f(0.54,0.064,0.023,0.61), vec4f(0.16,0.34,0.06,0.60),
+            vec4f(0.08,0.20,0.05,0.04), vec4f(0,0,0,1));
+        let depths = array<f32,5>(0.65,0.48,0.45,3.0,0.0);
+        for (var i=0u; i<5u; i++) {
+            let d = depths[i];
+            let colour = leaf_optical_transmittance(tints[i],d/(1.0+d),0.5,false,0.0);
+            result[i] = vec4f(colour,0);
+        }
+    "#,
+    );
+    for i in 0..3 {
+        let peak = rows[i][..3].iter().copied().fold(0.0, f32::max);
+        assert!((0.25..0.45).contains(&peak), "lamina {i}: {peak}");
+    }
+    assert!(rows[0][1] > rows[0][0] && rows[1][0] > rows[1][1]);
+    assert!(rows[1][1] < rows[1][2], "red tissue must suppress green");
+    assert!(rows[3][1] > 0. && rows[3][1] < 0.003);
+    assert_eq!(rows[4], [0.; 4]);
 }
