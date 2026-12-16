@@ -39,3 +39,14 @@ The initial law measured distance from the element origin. That overextended the
 Both shadow programs now call the same local offset and curl functions with the same seed as the corresponding depth and colour programs. Keep the old planar caster and receiver mapping at zero form for compatibility. Existing shadow LOD, sampled placement count and limb sway rules still apply. In particular the light uses a coarser mesh and excludes fast flutter. This establishes parity of the new local deformation, without promising identical light and camera tessellation.
 
 The host approved measuring the full gate against the exact base after seven existing GPU failures reproduced there. Keep all seven tests and limits unchanged and require zero new failures. See the table and isolated log paths in [the result](../evidence/per-leaf-form-color-variation/RESULT.md).
+
+## Friction
+
+All nine entries from 16 December 2026 are closed for this change.
+
+- A minute lost to the baseline blue guard led to the camera correction above and independent gallery capture.
+- A temporary disk quota cost one minute. Reusing the staged Unreal binary avoided redundant builds. A short temporary path outside the worktree fixed Chromium socket length and Vite reloads after 30 seconds. These were local setup issues.
+- Shell cleanup interrupted two gates after roughly three minutes each. A user service kept the queued command alive. The first run also caught the stale rank count, now covered at 478.
+- Seven base failures cost 399 seconds plus roughly five minutes to reproduce. Retaining a baseline by adapter and revision would shorten future diagnosis.
+- Two minutes of Landscape deadline misses led to recording worker counts and isolating the three-worker case. Another minute lost to Unreal timing contention suggests keeping renderer builds out of GPU timing windows.
+- A dev server exit during the spruce orbit cost one minute. A fresh server for each suite avoids reusing a stale session.

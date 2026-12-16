@@ -42,14 +42,14 @@ The browser gallery shows a different per-instance random sequence from Unreal. 
 
 The first completed full run (raw/gate2.log) passed 1,347 of 1,359 tests, with 68 skipped. Four stale catalogue digests and a selection vocabulary check failed on the branch. A separate build from 98fd21bf reproduced all seven other failures (raw/base-{bark,render,render2,render3}.log). No test limits were changed.
 
-| Check | 98fd21bf | 22e443c0 |
+| Check | 98fd21bf | d70980b0 |
 |---|---:|---:|
 | Grazing oak p95 out of 255 | 12.50 | 12.50 |
 | Fallen log pixels on right | 357 | 351 |
 | Fresh close view demand | 62,438 | 62,438 |
 | Batched Mid draws | 15 | 15 |
 | Lower lobe light retained | 0.82 | 0.82 |
-| Oak quarter-prefix coverage ratio | 1.444 | 1.436 |
+| Oak quarter-prefix coverage ratio | 1.444 | 1.435 |
 | Thinned vs full coverage | 0.0512 vs 0.0395 | 0.0512 vs 0.0395 |
 
 Main Claude round 1 found stale snapshots, shoot-relative expansion, potential seed discontinuities and missing live forest proof. No security findings. A local sheet frame now lives only on the shared template (16 bytes per WebGPU template vertex, two additional UE UV channels). Each instance still occupies three words. The frame follows each connected sheet independently of where the shoot places it. The translated-spray test covers two different attachment points and a rigid sheath. Triangular folds keep the new terms continuous across integer seed boundaries. Both WebGPU caster programs evaluate the same expansion and curl before existing light LOD and wind. The zero setting retains the original planar proxy. The selection vocabulary and shader validation checks passed after renaming the functions and avoiding the selection entry point’s name.
@@ -68,3 +68,13 @@ To isolate worker contention, landscape-workers.mjs uses Chromium's hardware con
 The corrected template and shader passed the live UE 5.9 script with 14/14 checks (raw/after/ue/verified.log). Maple measured 0.30% blue, median 0.230 in the close-up and 0.202 in the whole tree. The guard pose still points to the original leaf cluster. The WebGPU live harness passed 12 presets, age and views plus two timed sessions and both 601-frame orbits (raw/render-verified.log). Both wall-clock orbit p95s were 16.8 ms. Checked all 60 gallery images again for dimensions, matched framing, attachments, colour and depth.
 
 Main Claude round 2 identified an obsolete eight-byte coordinate stride for the forest reflection. The mirror, normal, depth and shadow draws now get their vertex layout from one function. The focused GPU test activates the creek reflection and checks that removing the terrain restores the original frame. Both that test and the updated GPU reference test with a rotated sheet passed (raw/mirror.log). The light uniform and forest row comments now identify the inputs.
+
+## Reviewed build
+
+Main Claude (claude-fable-5-2) reviewed code and security across three rounds. Round 3 returned SHIP at d70980b0362c5937818f85092f701f86e8a253af with no remaining or declined findings. The final commit records evidence and closes the spec only, so it needs no new code review.
+
+The four-core live replay after the reflection fix passed with 256 trees, 10,120 growth steps, 3.027 seconds to first tree and 56.129 seconds to maturity. The p95 frame times were 33.4 ms for growth and 16.8 ms for camera motion. The page reported ten uploads in motion, a nonblank frame and zero errors (raw/landscape-mirror.log).
+
+The intermediate run (raw/gate4.log) compiled the old reflection layout before d70980b0. Four GPU tests hit mirror validation. The shader inventory saw two on-disk files whose comments had changed after compilation. The final run used a clean checkout with no concurrent edits and ran all suites from the beginning.
+
+The full gate on d70980b0 (raw/gate5.log) finished the nextest run in 289.076 seconds. Of 1,361 tests run, 1,354 passed and seven failed, with another 68 skipped. The table above compares the seven failures with the isolated base. The host accepted zero additional failures as the local criterion. The gate remains red. We kept the original assertions and thresholds. Both rapid guards, formatting and the 1,232,389-byte Wasm budget passed on this build.
