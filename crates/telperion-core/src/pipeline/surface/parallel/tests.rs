@@ -17,11 +17,20 @@ const DRAWN: Sweep = Sweep {
 fn candidate(tree: &Tree, params: &SurfaceParams, limit: usize) -> Result<SurfaceMesh> {
     use super::super::rings::{distances, rank, table, Scratch};
     let height = 24.0;
-    let paths = paths(tree)?;
+    let mut paths = paths(tree)?;
     let segments = segments(params);
     let distance = distances(tree)?;
     let rounds = angular::Rounds::new(segments)?;
     let collars = buttress::trunk_collars(tree, height, params);
+    super::super::vascular::prepare(
+        tree,
+        &mut paths,
+        params,
+        SurfaceExtra::default(),
+        height,
+        &distance,
+        &collars,
+    );
     let at = Swept {
         tree,
         height,

@@ -4975,12 +4975,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
-    "site": "const MAX_AXIAL_DRIFT : f64 = 4 . 5 ;",
-    "classification": "numeric",
-    "reason": "Weighted upper bound on organic axial flute drift rate used by curve tessellation error estimation (organic-cambial-fluting)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
     "site": "const MAX_FLUTE_AMP : f64 = 0 . 36 ;",
     "classification": "algorithm",
     "reason": "Full-scale radial cambial flute amplitude scaling factor for `/surface/cambialFluting = 1.0` (organic-cambial-fluting)."

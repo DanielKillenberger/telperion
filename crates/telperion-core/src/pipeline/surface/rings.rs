@@ -174,6 +174,16 @@ pub(super) fn rings_mode(
         #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
         workers: None,
     };
+    let mut owned = traced.is_none().then(|| paths(tree)).transpose()?;
+    if traced
+        .map(|t| &t.paths)
+        .or(owned.as_ref())
+        .unwrap()
+        .runs
+        .is_empty()
+    {
+        return Ok(out);
+    }
     tree.validate_solved()?;
     let height = height.max(1e-6);
     let rounds = angular::Rounds::new(segments)?;
@@ -186,17 +196,13 @@ pub(super) fn rings_mode(
             &owned_collars[..]
         }
     };
-    let mut owned;
     let paths = if let Some(t) = traced {
         &t.paths
     } else {
-        owned = paths(tree)?;
-        super::vascular::prepare(tree, &mut owned, params, extra, height, &distance, collars);
-        &owned
+        let paths = owned.as_mut().unwrap();
+        super::vascular::prepare(tree, paths, params, extra, height, &distance, collars);
+        paths
     };
-    if paths.runs.is_empty() {
-        return Ok(out);
-    }
     out.along = distance.iter().copied().fold(0.0, f64::max);
     let at = Swept {
         tree,

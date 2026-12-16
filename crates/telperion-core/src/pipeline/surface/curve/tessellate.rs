@@ -397,7 +397,14 @@ impl Curve {
         trunk: bool,
         root: bool,
     ) -> (Vec3, Vec3) {
-        self.vertex_with_sites(p, angle, slope, trunk, root, &self.sites)
+        self.vertex_with_sites(
+            p,
+            angle,
+            slope,
+            trunk,
+            root,
+            super::CambialSite::on(&self.sites, 0),
+        )
     }
 
     fn vertex_with_sites(

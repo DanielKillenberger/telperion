@@ -717,7 +717,7 @@ fn emit_ring_vertices(
         let around = frame[1] * ca - frame[0] * sa;
         let rate = TAU * MAX_SPIRAL_TURNS * spiral_grain * inv_h;
         let wd = forest_cambial_weight_and_deriv(base_r, is_surface_root);
-        var q = vec3(0.0);
+        var q = mat2x3<f32>();
         var relief = vec3(0.0);
         for (var j = 0u; j < sites.y; j++) {
             let b = (sites.x+j)*POINT_WORDS;

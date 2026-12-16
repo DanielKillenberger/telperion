@@ -30,16 +30,13 @@ pub(crate) const FURROW_LOBES: f64 = 5.0;
 pub(crate) const FURROW_R_LO: f64 = 0.028;
 pub(crate) const FURROW_R_HI: f64 = 0.115;
 
-/// Kernel i contributes q_i = a_i exp(-k(1-cos θ)), k <= 22.
-/// Its squared log slope is <= 44 ln(a_i/q_i). Jensen bounds the
-/// q-weighted mean by 44 ln(24/q). Differentiating q/(1+q) subtracts
-/// at most twice that second moment, so |g''| is bounded by
-/// q(22+44 ln(24/q))/(1+q)^2 < 45. Include |g| + 2|g'| <= 12.
+/// Angular sampling weight for a narrow crest (concentration through 40)
+/// and its broader bed. Both terms share a denominator across all outlets.
 const STRAND_CURVATURE: f64 = 60.0;
 const SPIRAL_SAMPLING: f64 = 9.0;
 
-/// Weighted upper bound on the organic axial drift/swelling frequency (rad / height).
-pub(crate) const MAX_AXIAL_DRIFT: f64 = 4.5;
+/// Base sampling rate for axial variation between the two strand anchors.
+pub(crate) const AXIAL_SAMPLING: f64 = 4.5;
 
 /// Minimum CPU ring sides when organic cambial fluting is active.
 pub(crate) const CAMBIAL_MIN_SIDES: u32 = 36;
@@ -54,7 +51,7 @@ pub(crate) struct SurfaceExtra {
     /// Material-driven bark-furrow cross-section depth (`0.0..=0.072`),
     /// computed in `Inputs::grown` from `family.material`.
     pub(crate) furrow_depth: f64,
-    /// Specimen seed retained for the curve wire contract.
+    /// Seed metadata included in the bit identity of dormant meshes.
     pub(crate) seed: u32,
     /// Minimum CPU ring side floor (`GROWN_MIN_SIDES` for grown pipelines, `0` for direct `build`).
     pub(crate) min_sides: u32,
@@ -228,7 +225,7 @@ pub(crate) fn twisting_bounds(
     let depth = c_max + f_max;
     if c_max > 0.0 {
         let spiral_rate = SPIRAL_SAMPLING * TAU * MAX_SPIRAL_TURNS * spiral_grain.abs() * inv_h;
-        let organic_rate = MAX_AXIAL_DRIFT * inv_h;
+        let organic_rate = AXIAL_SAMPLING * inv_h;
         return (spiral_rate + organic_rate, depth);
     }
     if f_max > 0.0 {

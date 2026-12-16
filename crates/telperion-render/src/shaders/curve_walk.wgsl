@@ -121,7 +121,7 @@ const FURROW_R_LO: f32 = 0.028;
 const FURROW_R_HI: f32 = 0.115;
 const STRAND_CURVATURE: f32 = 60.0;
 const SPIRAL_SAMPLING: f32 = 9.0;
-const MAX_AXIAL_DRIFT: f32 = 4.5;
+const AXIAL_SAMPLING: f32 = 4.5;
 
 fn cambial_weight_and_deriv(radius: f32, is_root: bool) -> vec2<f32> {
     if (is_root || radius <= CAMBIAL_R_LO) { return vec2<f32>(0.0, 0.0); }
@@ -169,7 +169,7 @@ fn twisting() -> vec2<f32> {
     let depth = comps.x + comps.y;
     if (comps.x > 0.0) {
         let spiral_rate = SPIRAL_SAMPLING * TAU * MAX_SPIRAL_TURNS * abs(cfg.spiral_grain) * inv_h;
-        let organic_rate = MAX_AXIAL_DRIFT * inv_h;
+        let organic_rate = AXIAL_SAMPLING * inv_h;
         return vec2<f32>(spiral_rate + organic_rate, depth);
     }
     if (comps.y > 0.0) {

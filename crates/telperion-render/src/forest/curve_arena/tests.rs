@@ -676,7 +676,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
             along: 2.,
             span: 0.8,
             amplitude: 4.,
-            sharpness: -16.,
+            sharpness: -32.,
             fold: 2.,
         }],
         points: vec![
@@ -1179,6 +1179,17 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
     let r_bot = 10.0 * z_trunk / ppm;
     let r_top = 4.5 * z_trunk / ppm;
     let mut fluted_two_seg = Curve {
+        sites: [1., -1.7]
+            .map(|angle| telperion_core::surface::CambialSite {
+                first: 0,
+                direction: [angle, 0., 0.],
+                along: 4.,
+                span: 0.8,
+                amplitude: 2.,
+                sharpness: -32.,
+                fold: 4.,
+            })
+            .to_vec(),
         points: vec![
             CurvePoint {
                 centre: Vec3::new(0.0, 0.0, 0.0),
@@ -1296,8 +1307,8 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
     );
     let half = mid_verts.len() / 2;
     if !trunk {
-        // Opposite points across the gravity ellipse differ only by the odd
-        // cambial harmonics (`3, 5, 7, 9`). A circular branch or plain oval fails this.
+        // Opposite points on an ellipse have the same radius. The two
+        // unevenly spaced outlets must break that symmetry.
         let mut max_asym = 0.0f32;
         for k in 0..half / 2 {
             let a = mid_verts[k];

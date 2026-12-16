@@ -19,7 +19,7 @@ impl CambialSite {
             && v[4] > 0.
             && v[5] >= 0.
             && (v[6] > 0.
-                || ((-22. ..=-10.).contains(&v[6])
+                || ((-40. ..=-20.).contains(&v[6])
                     && v[7] >= 0.05
                     && v[5] <= 4.
                     && v[0].abs() <= 5.
@@ -32,7 +32,7 @@ impl CambialSite {
     /// Include the buried foot, whose along coordinate can be negative.
     pub fn lower(self) -> f32 {
         if self.strand() {
-            f32::NEG_INFINITY
+            f32::MIN
         } else {
             self.along - self.span
         }
@@ -141,7 +141,7 @@ pub(super) fn prepare(
             // corridor. The bow vanishes at both anatomical anchors.
             let next = paths.nodes[(child.start + 3).min(child.end - 1)];
             let turn = (tree.nodes[next].position - tree.nodes[node].position).normalized();
-            let bow = 0.8 * (x * turn.dot(b) - y * turn.dot(n)) - 0.65 * pull;
+            let bow = 1.5 * (x * turn.dot(b) - y * turn.dot(n)) - 1.1 * pull;
             strands.push(CambialSite {
                 first: id as u32,
                 direction: [
@@ -152,7 +152,7 @@ pub(super) fn prepare(
                 along: distance[node] as f32,
                 span: (2.8 * radius + 1.4 * tree.nodes[node].radius).max(0.12) as f32,
                 amplitude: flux as f32,
-                sharpness: -(22. - 12. * share) as f32,
+                sharpness: -(40. - 18. * share) as f32,
                 fold: length as f32,
             });
         }
@@ -170,7 +170,7 @@ pub(super) fn prepare(
 
 /// Sum an asymmetric, periodic von Mises ridge and its two partials.
 pub(super) fn profile(sites: &[CambialSite], along: f64, angle: f64, rate: f64) -> Vec3 {
-    let mut q = Vec3::ZERO;
+    let (mut crest, mut bed) = (Vec3::ZERO, Vec3::ZERO);
     for site in sites.iter().filter(|s| s.strand()) {
         let [start, travel, bow, fork, span, flux, neg_k, len] = site.packed().map(f64::from);
         let h = along - fork;
@@ -186,10 +186,20 @@ pub(super) fn profile(sites: &[CambialSite], along: f64, angle: f64, rate: f64) 
         let phase = start + travel * t * t * (3. - 2. * t) + 16. * arc * z * z;
         let speed = z * (6. * travel + 32. * arc * (1. - 2. * t)) / len;
         let (s, c) = (angle - phase).sin_cos_fixed();
-        let a = flux * (neg_k * (1. - c)).exp_fixed();
-        let da = a * neg_k * s * fade;
-        q += Vec3::new(a * fade, da, a * df - da * speed);
+        // A narrow cord draws from its wider bed of cambium. Reuse a
+        // single exponential for both angular kernels and their partials.
+        let b = (0.25 * neg_k * (1. - c)).exp_fixed();
+        let lobe = |a: f64, k: f64| {
+            let da = a * k * s * fade;
+            Vec3::new(a * fade, da, a * df - da * speed)
+        };
+        bed += lobe(flux * b, 0.25 * neg_k);
+        crest += lobe(flux * b * b * b * b, neg_k);
     }
-    let inv = 1. / (1. + q.x);
-    Vec3::new(q.x * inv, q.y * inv * inv, q.z * inv * inv)
+    // 0 <= crest <= bed, so the signed radius change stays inside
+    // [-0.626, 0.735] even where many routes share one sector.
+    let inv = 1. / (0.32 + bed.x);
+    let n = (crest - bed * 0.46) * 1.36;
+    let g = n.x * inv;
+    Vec3::new(g, (n.y - g * bed.y) * inv, (n.z - g * bed.z) * inv)
 }

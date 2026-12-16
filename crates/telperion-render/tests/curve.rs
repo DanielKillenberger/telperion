@@ -407,7 +407,10 @@ fn trunk_buttress_rings_match_cpu_reference_on_device() {
         render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
         render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
         let report = renderer.curve_report().unwrap();
-        assert_eq!(report.overrun, 0, "{id} collar view: over budget {report:?}");
+        assert_eq!(
+            report.overrun, 0,
+            "{id} collar view: over budget {report:?}"
+        );
         let summary = compare(&renderer, &curve, &camera, SIZE, report.scale);
         println!("{id} buttress collar parity: {summary}");
     }

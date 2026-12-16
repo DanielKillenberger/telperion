@@ -132,7 +132,7 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
     let around = p.binormal * c - p.normal * s;
     let rate = TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain / max(cfg.height, 1e-6);
     let wd = cambial_weight_and_deriv(p.radius, is_root);
-    var q = vec3(0.0);
+    var q = mat2x3<f32>();
     var relief = vec3(0.0);
     if (CAMBIAL_SITES && site.y != 0u) {
         let base = site.x;

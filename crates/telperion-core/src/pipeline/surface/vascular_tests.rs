@@ -101,7 +101,7 @@ fn vascular_overlap_is_bounded_periodic_and_differentiable_through_fork_fade() {
     let c = curve(&scaffold(), 6., &params).unwrap();
     let site = CambialSite {
         amplitude: 1.,
-        sharpness: -22.,
+        sharpness: -40.,
         ..c.sites[0]
     };
     let sites = [site; 24];
@@ -114,7 +114,7 @@ fn vascular_overlap_is_bounded_periodic_and_differentiable_through_fork_fade() {
         for i in 0..128 {
             let theta = TAU * f64::from(i) / 128.;
             let (r, da, ds) = at(s, theta);
-            assert!((1.0..=1.36).contains(&r));
+            assert!((0.77..=1.27).contains(&r));
             let dtheta = (at(s, theta + eps).0 - at(s, theta - eps).0) / (2. * eps);
             let along = (at(s + eps, theta).0 - at(s - eps, theta).0) / (2. * eps);
             assert!((da - dtheta).abs() < 1e-5);
@@ -198,4 +198,22 @@ fn vascular_bough_starts_at_its_socket_and_feeds_its_own_lateral() {
     assert!((f64::from(site.along - site.fold) - c.run_points(branch)[0].along).abs() < 1e-5);
     assert_eq!(site.direction[1], 0.);
     assert!(profile(sites, 3., site.direction[0].into(), 0.).0 > 1.1);
+}
+
+#[test]
+fn vascular_musclewood_has_signed_relief_between_unequal_crests() {
+    let sites = super::fluting_tests::specimen(13);
+    for s in [0., 0.75, 1.5, 2.25] {
+        let samples: Vec<_> = (0..512)
+            .map(|i| profile(&sites, s, TAU * f64::from(i) / 512., 0.).0)
+            .collect();
+        let lo = samples.iter().copied().fold(f64::INFINITY, f64::min);
+        let hi = samples.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        eprintln!(
+            "musclewood at {s} m: {lo:.4} to {hi:.4}, span {:.4}",
+            hi - lo
+        );
+        assert!(lo < 0.96 && hi > 1.10);
+        assert!((0.24..0.39).contains(&(hi - lo)));
+    }
 }

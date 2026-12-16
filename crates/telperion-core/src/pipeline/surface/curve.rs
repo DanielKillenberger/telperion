@@ -102,7 +102,7 @@ pub struct Curve {
     /// Angular cambial relief sorted by run first point.
     pub sites: Vec<CambialSite>,
     /// Organic cambial fluting strength (`0..=1`), helical spiral grain
-    /// (`-1..=1`), internal material bark-furrow depth, specimen flute seed,
+    /// (`-1..=1`), internal material bark-furrow depth, seed metadata,
     /// and tree height.
     pub cambial_fluting: f64,
     pub spiral_grain: f64,
