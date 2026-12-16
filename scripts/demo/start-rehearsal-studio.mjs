@@ -95,7 +95,9 @@ function site({ build, mcpUrl }) {
   if (!build && !edited && JSON.stringify(have) === JSON.stringify(want)) return log("dist-site is current");
   log(edited ? "the working tree has uncommitted edits; building dist-site" : have ? "dist-site is stale; building" : "building dist-site");
   run("npm", ["run", "site:build"], { VITE_TELPERION_MCP_URL: mcpUrl, VITE_TURNSTILE_SITE_KEY: "" });
-  writeFileSync(stampPath, JSON.stringify(want));
+  // A build of uncommitted edits is nobody's commit: it gets no stamp, so the next run builds again.
+  if (edited) rmSync(stampPath, { force: true });
+  else writeFileSync(stampPath, JSON.stringify(want));
 }
 
 async function waitFor(what, attempt, ms = 90_000) {

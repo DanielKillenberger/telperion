@@ -12,6 +12,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { PARAMETERS } from "../../src/browser/parameters.generated.ts";
 
 export const FOLDER = resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/demo/rehearsal-dossiers");
+/** The species the rehearsal authors (spec R1). */
+const SPECIES = 15;
 const SECTIONS = ["Identity", "Architecture and development", "Trunk, base and bark", "Crown and branching",
   "Leaves and seasonal display", "Wood", "Size at showcase age", "References"];
 const groups = [...new Set(PARAMETERS.map(row => "/" + row.path.split("/")[1] + "/"))];
@@ -56,6 +58,7 @@ export function check(folder = FOLDER) {
   const files = readdirSync(folder).filter(name => name.endsWith(".md")).sort();
   const listed = index.species.map(entry => entry.slug + ".md").sort();
   if (JSON.stringify(files) !== JSON.stringify(listed)) found.push("index.json and the folder disagree on the dossiers");
+  if (listed.length !== SPECIES) found.push(`index.json lists ${listed.length} species, not the rehearsal's ${SPECIES}`);
   for (const entry of index.species) {
     for (const key of ["slug", "common_name", "scientific_name", "family", "showcase_age_years"])
       if (entry[key] === undefined) found.push(`index.json: ${entry.slug ?? "an entry"} lacks ${key}`);
