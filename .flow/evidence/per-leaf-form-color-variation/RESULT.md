@@ -125,7 +125,7 @@ The 45-window median for oak was **7.52163 → 7.53215 ms** (+0.01052 ms). Media
 
 ## Catalogue integration after B1
 
-While the draft was open, master advanced to 1b1effe9. Removal of 75 retired wire rows in #259 conflicted with the new traits. The integration commit de9ba74c retains master’s 401 rows and adds the two traits at 401 and 402. Studio hydrates them on the cloned family after removing retired fields. The four digests and generated reference reflect the combined catalogue. The full feature diff against that master passed Main Claude round 5 (SHIP, no security or blocking findings). Later evidence-only changes require no further code review.
+While the draft was open, master advanced to 1b1effe9. Removal of 75 retired wire rows in #259 conflicted with the new traits. The integration commit de9ba74c retains master’s 401 rows and adds the two traits at 401 and 402 (before #258). Studio hydrates them on the cloned family after removing retired fields. The four digests and generated reference reflect the combined catalogue. The full feature diff against that master passed Main Claude round 5 (SHIP, no security or blocking findings). Later evidence-only changes require no further code review.
 
 All ten catalogue checks, eight identity checks, two reference checks, 18 Studio library tests, both fast guards, formatting, type checking, package and site builds passed. The final Wasm is 1,216,804 bytes. See raw/fresh-{base,check,artifacts}.log for the initial stale digest failure and corrected rerun. The full local rerun is recorded in raw/gate7.log.
 
@@ -142,3 +142,13 @@ The first integrated Actions run rejected three stale parameter search expectati
 ## Crown release integration
 
 PR #258 landed during the final verification cycle and added crownArrest at wire 401. The two leaf rows now follow at 402 and 403. The integrated catalogue contains 404 rows. Rebuilt the references and four digest pins on e0d4368b. Identity, reference and generation limit tests passed. Wasm measured 1,230,606 bytes (raw/crown-{check,verify,artifacts}.log). The isolated surface retry fixture passed in 0.281 s in the full suite before #258 (raw/gate8.log). The new master includes the same supernatural order correction for MCP.
+
+### Verification on the final software revision
+
+Main Claude (claude-fable-5-2) returned SHIP in round 7 for 8bfe90907 with no open blockers. Actions passed all 14 checks (raw/ci-crown.json). The closing update changes only evidence, so the repository's evidence-only exception applies to code review.
+
+Both renderers recaptured every AFTER view on this revision. The 30 images under raw/after match raw/crown pixel for pixel. Compared with the earlier B1 capture, 29 views matched exactly, including both spruce macros. Five pixels changed in the Unreal beech front view, with a maximum channel difference of 14/255. The paired sheet now uses that recapture. All 14 live UE 5.9 guards passed (raw/crown-guards.log). The single 120-frame guard measured 6.5472 ms. Use the paired sustained comparison above for the UE delta.
+
+WebGPU oak measured 1.2954 ms total p50 and 1.6998 ms p95 in the median of five 120-frame sessions (raw/crown/webgpu/oregon-white-oak/metrics.json). Relative to 98fd21bf these moved by −0.1239 and +0.0686 ms respectively. The same 15 calls drew 6,305 instances and 380,625 non-wood triangles with a cached shadow.
+
+The final full local gate (raw/gate9.log) remains red only on rust-render. Nextest ran 1,250 tests in 312.597 seconds. Of these, 1,243 passed and seven reproduced the same failures and values in the isolated base comparison above. Another 43 were skipped. Formatting, both fast guards, the package budget, 177 tests without default features (four ignored), all 645 Vitest tests and type checking passed.
