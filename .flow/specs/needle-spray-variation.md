@@ -17,3 +17,7 @@ Resolve visual veto B1 on PR #260. The spruce macro at 8d90f4e8 showed a repeati
 ## Evidence
 
 Continue the [paired comparison](../evidence/per-leaf-form-color-variation/RESULT.md) on the same unmerged draft.
+
+## Friction
+
+The short wall-time comparison overlapped a site build on its first run. Three further launches per build cost about four minutes and differed by up to 3.95 ms on the same revision. The isolated comparison added 15 synchronized timing windows per launch after warmup, starting after the full gate and a drop in host load. Keep both series and their limitations in the evidence.
