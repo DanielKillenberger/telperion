@@ -600,7 +600,12 @@ float3 leaf_optical_transmittance(float4 row, float alpha, float along_2, bool f
 {
     float depth = (alpha / max((1.0 - alpha), 0.001));
     float blade = (flower ? 1.0 : smoothstep(0.0, 0.02, along_2));
-    return (row.xyz * (((row.w * exp(-(depth))) * blade) * (1.0 - (0.75 * saturate(withered)))));
+    float peak = max(row.x, max(row.y, row.z));
+    float shoulder = (0.12 * (1.0 - peak));
+    float3 pigment_2 = (row.xyz * rsqrt(((peak * peak) + (shoulder * shoulder))));
+    float red = saturate(((row.x - max(row.y, row.z)) / max(0.06, row.x)));
+    float3 tint = (pigment_2 * float3(1.0, (1.0 - (0.8 * red)), 1.0));
+    return (tint * (((row.w * exp(-(depth))) * blade) * (1.0 - (0.75 * saturate(withered)))));
 }
 
 float3 leaf_face(float3 upper, float3 lower, float4 dead, bool front_1, float withered_1)
@@ -627,7 +632,7 @@ float3 leaf_anthocyanin_diffuse_lift(float3 col_1)
 float3 leaf_aces_diffuse(float3 col_2)
 {
     float chroma = ((col_2.y - max(col_2.x, col_2.z)) / max(0.06, col_2.y));
-    float3 lift = (smoothstep(0.0, 0.3, chroma) * float3(0.052, 0.08, 0.03));
+    float3 lift = (smoothstep(0.0, 0.3, chroma) * float3(0.026, 0.04, 0.015));
     const float3 _e18 = leaf_anthocyanin_diffuse_lift(col_2);
     return saturate((_e18 + lift));
 }
