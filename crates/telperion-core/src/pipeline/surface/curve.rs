@@ -185,7 +185,7 @@ pub(crate) fn traced_with_extra(
     tree.validate()?;
     let mut out = rows(height, params, extra)?;
     let height = out.height;
-    let paths = super::paths::paths_with(tree, track_nodes)?;
+    let paths = super::shoulders::paths_with(tree, track_nodes)?;
     if paths.runs.is_empty() {
         return Ok(Traced {
             curve: out,

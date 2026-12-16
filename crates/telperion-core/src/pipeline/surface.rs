@@ -81,8 +81,8 @@ pub(crate) use section::root_oval_load;
 use {
     crate::{math::Transcendental, tree::Tree},
     frames::{frames, seed},
-    paths::paths,
     samples::sample_path,
+    shoulders::paths,
 };
 /// A wood buffer of exactly `n` elements, laid out before it fills: the
 /// machine's refusal is the wood's, named with the bytes it asked for.

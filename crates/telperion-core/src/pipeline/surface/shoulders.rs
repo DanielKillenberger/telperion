@@ -81,7 +81,19 @@ fn weight(tree: &Tree, node: usize) -> f64 {
         * smoothstep(0.035, 0.105, tree.nodes[node].radius)
 }
 
-pub(super) fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
+pub(super) fn paths(tree: &Tree) -> crate::Result<Paths> {
+    paths_with(tree, false)
+}
+
+pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> crate::Result<Paths> {
+    let mut paths = super::paths::paths_with(tree, track_nodes)?;
+    if !tree.tissue.is_empty() {
+        paths.relief = prepare(tree, &paths)?;
+    }
+    Ok(paths)
+}
+
+fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
     let d = super::rings::distances(tree)?;
     let mut out = Vec::new();
     let mut add = |id: usize, i: usize, dir: Vec3, height: f64, span: f64, k: f64, fold: f64| {
@@ -183,7 +195,7 @@ pub(super) fn shape(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample
             let lift = CambialSite::eval(sites, origin, radial, Vec3::ZERO).x;
             // Carry the socket displacement out along the bough, letting
             // the first stations leave the bearer closer to its tangent.
-            for (i, s) in rings.iter_mut().enumerate() {
+            for (i, s) in rings.iter_mut().enumerate().skip(1) {
                 if paths.pinned.get(path[i]) == Some(&true) {
                     continue;
                 }
@@ -258,11 +270,16 @@ fn flare(rings: &mut [Sample], w: f64, parent: f64) {
     }
     let base = rings[1].r;
     let strength = w * smoothstep(0.015, 0.08, base / parent);
+    // The buried cap sits inside the bearer. Share its remaining
+    // clearance with all proximal rings, so a codominant limb cannot
+    // expose a flat disk underneath its exit.
+    let clearance = (0.80 * parent - rings[0].r).max(0.);
+    let expansion = (strength * base * 0.82).min(clearance);
     let span = parent + 2. * base;
     let initial = rings[0].d;
     for s in rings.iter_mut() {
         let x = (s.d - initial) / span;
-        s.r += strength * base * 0.82 * (-x * 1.65).exp_fixed();
+        s.r += expansion * (-x * 1.65).exp_fixed();
     }
 
     if strength > 0. {

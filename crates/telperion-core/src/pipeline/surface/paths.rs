@@ -42,10 +42,6 @@ impl Paths {
 }
 /// The tree's runs: each carries on into the widest child that is not a
 /// codominant sibling.
-pub(super) fn paths(tree: &Tree) -> Result<Paths> {
-    paths_with(tree, false)
-}
-
 pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     let nodes = &tree.nodes;
     let n = nodes.len();
@@ -196,10 +192,6 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
                 result.node_to_path[i] = result.node_to_path[stands[i]];
             }
         }
-    }
-    #[cfg(feature = "geometry")]
-    if !tree.tissue.is_empty() {
-        result.relief = super::shoulders::prepare(tree, &result)?;
     }
     Ok(result)
 }

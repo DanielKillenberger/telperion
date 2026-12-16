@@ -5209,6 +5209,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "The added collar flare can use only the clearance inside the parent."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
     "site": ". max ( rings [ 1 ] . r * ( 1 . + 0 . 02 * weight ( tree , path [ 1 ] ) ) )",
     "classification": "algorithm",
     "reason": "Continue grounded column taper across the first free station."

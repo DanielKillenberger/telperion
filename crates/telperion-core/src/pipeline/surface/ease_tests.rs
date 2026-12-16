@@ -4,7 +4,7 @@
 //! every growth unit draws no ring, and a stem that thins steadily is drawn
 //! wider than its radius by about half its thinning over that reach. Each
 //! girth reads only the run's radii and distances up to it.
-use super::{paths::paths, samples::sample_path, Sample, SurfaceParams};
+use super::{samples::sample_path, shoulders::paths, Sample, SurfaceParams};
 use crate::{
     math::Vec3,
     tree::{Node, Tree},
