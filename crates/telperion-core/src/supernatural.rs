@@ -42,7 +42,7 @@ crate::catalogue::rows! {
         /// leaves its natural row as it is.
         pub enabled: bool = "enabled" "switch" Bounds::closed(0.0, 1.0)
             => [Grow, Plan, Expand, Draw] {
-            wire: 273,
+            wire: 198,
             applies: "every other `/supernatural` row unset or at its natural value",
             note: "A walk interpolates what each side applies, so a family that switches the \
                 group on ramps up from its natural rows.",
@@ -55,7 +55,7 @@ crate::catalogue::rows! {
         /// flowers keep their own size; the leaves keep their spacing along
         /// the wood. One is the natural tree.
         pub scale: f64 = "scale" "times the natural size" Bounds::closed(0.1, 100.0) => [Grow] {
-            wire: 274,
+            wire: 199,
             check: value(Site::Supernatural, 0, "scale"),
             applies: "`enabled` off",
             note: "Checked while dormant too. Applied once, to the converted tree, before \
@@ -69,7 +69,7 @@ crate::catalogue::rows! {
         /// Zero mirrors nothing and leaves the back as the natural leaf's.
         pub back_reflectance: f64 = "backReflectance" "reflectance"
             Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 275,
+            wire: 200,
             check: input(Site::Supernatural, 1, "back reflectance"),
             applies: "`enabled` off",
             blend: Blend::Coupled,
@@ -78,7 +78,7 @@ crate::catalogue::rows! {
         /// The colour the underside mirrors in, a linear reflectance per
         /// channel: a metal's reflection is its colour. Silver is near white.
         pub back_red: f64 = "backRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 276,
+            wire: 201,
             check: input(Site::Supernatural, 2, "back tint red"),
             applies: "`enabled` off, or `backReflectance` zero",
             blend: Blend::Coupled,
@@ -86,7 +86,7 @@ crate::catalogue::rows! {
         },
         /// The green channel of `back_red`.
         pub back_green: f64 = "backGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 277,
+            wire: 202,
             check: input(Site::Supernatural, 3, "back tint green"),
             applies: "`enabled` off, or `backReflectance` zero",
             blend: Blend::Coupled,
@@ -94,7 +94,7 @@ crate::catalogue::rows! {
         },
         /// The blue channel of `back_red`.
         pub back_blue: f64 = "backBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 278,
+            wire: 203,
             check: input(Site::Supernatural, 4, "back tint blue"),
             applies: "`enabled` off, or `backReflectance` zero",
             blend: Blend::Coupled,
@@ -105,7 +105,7 @@ crate::catalogue::rows! {
         /// the band's diffuse. Zero mirrors nothing.
         pub margin_reflectance: f64 = "marginReflectance" "reflectance"
             Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 279,
+            wire: 204,
             check: input(Site::Supernatural, 5, "margin reflectance"),
             applies: "`enabled` off, or `/material/marginWidth` zero",
             blend: Blend::Coupled,
@@ -114,7 +114,7 @@ crate::catalogue::rows! {
         /// How rough the back and the margin are as mirrors: low is a sharp
         /// glint, high a broad sheen.
         pub roughness: f64 = "roughness" "-" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 280,
+            wire: 205,
             check: input(Site::Supernatural, 6, "reflection roughness"),
             applies: "`enabled` off, or both reflectances zero",
             blend: Blend::Coupled,

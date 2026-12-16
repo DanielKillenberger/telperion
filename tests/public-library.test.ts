@@ -283,6 +283,18 @@ it("opens and round-trips trees published before the limb, relaxation, light and
   for (const path of ["leafletFanSpread", "leafletFanArc", "leafletTaper"]) Reflect.deleteProperty(old.canopy, path);
   Reflect.deleteProperty(old.element, "scaleAppress");
   Reflect.deleteProperty(old.canopy, "sprayFlatten");
+  // Simulate a frozen pre-retirement entry still carrying retired legacy rows.
+  const legacy = old as unknown as Record<string, unknown>;
+  legacy.shellDepth = 1;
+  (legacy.radii as Record<string, unknown>).forkExponent = 2.0;
+  const sk = legacy.skeleton as Record<string, unknown>;
+  sk.habit = { apicalDominance: 0.5 };
+  sk.envelope = { height: 24 };
+  sk.growth = { maxNodes: 250000 };
+  sk.attractors = 500;
+  (sk.bias as Record<string, unknown>).gravitropism = 0.7;
+  (sk.twigs as Record<string, unknown>).hang = 0;
+  ((sk.twigs as Record<string, unknown>).twig as Record<string, unknown>).length = 0.25;
   vi.stubGlobal("fetch", async () => Response.json({ ...data, family_json: old }));
   const check = vi.fn(async value => { validateFamily(value); return { blob: new Blob(), buildMs: 0 }; });
   const { params } = await libraryTree("?tree=legacy", new AbortController().signal, check);

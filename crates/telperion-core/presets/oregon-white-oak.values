@@ -3,24 +3,6 @@
 
 # Mature, open-grown Quercus garryana. Metre dimensions are
 # calibrated against the frozen profile, not inferred from seed.
-/skeleton/habit/apicalDominance = 0.1
-/skeleton/habit/whorlStrength = 0.1
-/skeleton/habit/leaderInternode = 2.0
-/skeleton/habit/lateralsPerStation = 5
-/skeleton/habit/lateralPitch = 55.0
-/skeleton/habit/pitchVariation = 20.0
-/skeleton/habit/risePrimary = 0.12
-/skeleton/habit/crookedness = 24.0
-/skeleton/habit/lateralSpacing = 1.6
-/skeleton/habit/lateralLengthRatio = 0.45
-/skeleton/habit/attractorWeight = 0.0
-/skeleton/habit/twigTipTaper = 0.25
-/skeleton/habit/sheddingThreshold = 0.0
-/skeleton/bias/gravitropism = 0.0
-/skeleton/bias/lean = 0.0
-/skeleton/twigs/laterals = 4
-/skeleton/twigs/lengthRatio = 0.45
-/skeleton/twigs/twig/bearingDiameter = 0.03
 /radii/trunkRadius = 0.018
 
 # Five lobes on an envelope whose crests sit where the retired
@@ -39,7 +21,6 @@
 /element/axialSegments = 12
 
 # Retain interior leaf-bearing shoots in the healthy open-grown crown.
-/shellDepth = 1.0
 
 # Blades alternate along the shoot and lean a quarter of the
 # radial toward its tip; nothing pulls them outward or up.

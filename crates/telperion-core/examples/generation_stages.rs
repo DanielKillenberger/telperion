@@ -82,7 +82,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!(
             "{}",
             json!({"event":"sample","output_fnv1a64":format!("{hash:016x}"),"sample":sample,"cold_process_first_build":sample==0,
-            "preset":preset,"seed":seed,"height_m":f.skeleton.envelope.height,
+            "preset":preset,"seed":seed,"height_m":tree.nodes.iter().map(|n| n.position.y).fold(0.0_f64, f64::max),
             "complete":tree.diagnostics.complete(),"nodes":tree.nodes.len(),"structural":tree.crossover,
             "node_capped":tree.diagnostics.node_capped,
             "placed":leaves.placed,"retained":instances.len(),"wood_vertices":wood.vertices(),

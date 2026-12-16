@@ -13,18 +13,9 @@ fn cases() -> Vec<(&'static str, Family)> {
     base.age = 15.0;
     let mut free = base.clone();
     free.canopy.surface_contact = 0.0;
-    let mut seated = base.clone();
+    let mut seated = base;
     seated.canopy.surface_contact = 1.0;
-    let mut stated = base.clone();
-    stated.skeleton.growth.max_turn_per_step = Some(20.0);
-    let mut unset = base;
-    unset.skeleton.growth.max_turn_per_step = None;
-    vec![
-        ("free", free),
-        ("seated", seated),
-        ("stated", stated),
-        ("unset", unset),
-    ]
+    vec![("free", free), ("seated", seated)]
 }
 
 /// A field at 24 cells a side, at the family's limb order.

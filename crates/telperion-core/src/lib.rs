@@ -32,9 +32,7 @@ pub use pipeline::Detail;
 // The stages' data contracts, at the paths consumers name them by.
 #[cfg(all(test, feature = "geometry"))]
 pub use pipeline::contract::footprint;
-pub use pipeline::contract::{
-    bias, branching, colonization, field, foliage, radius, surface, twigs,
-};
+pub use pipeline::contract::{bias, branching, field, foliage, radius, surface, twigs};
 // The crate's own tests name it as its consumers do.
 #[cfg(test)]
 extern crate self as telperion_core;

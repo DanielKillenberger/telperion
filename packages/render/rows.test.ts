@@ -54,21 +54,22 @@ describe("shownRows", () => {
 });
 
 describe("the control's arithmetic", () => {
-  const orders = row("/skeleton/habit/lateralOrders");
-  const shell = row("/shellDepth");
+  const stations = row("/skeleton/twigs/twig/stationsPerInternode");
+  const contact = row("/canopy/surfaceContact");
 
   it("groups and labels a row as the catalogue states it", () => {
-    expect([shell.group, shell.label]).toEqual(["advanced", "shell depth"]);
+    expect([contact.group, contact.label]).toEqual(["leaves", "surface contact"]);
     expect([row("/canopy/rosetteFronds").group, row("/canopy/rosetteFronds").label]).toEqual(["leaves", "rosette fronds"]);
     expect(row("/radii/trunkRadius").label).toBe("leaf box: wood radius");
+    expect(row("/skeleton/bias/supernatural/writheAmplitude").group).toBe("supernatural");
   });
 
   it("slides over the tuning window, widened to the value, at a notch that resolves it", () => {
-    expect(slider(shell, 0.4)).toEqual({ ends: [0, 1], notch: 0.001 });
-    expect(slider(row("/skeleton/habit/lateralsPerStation"), 6)).toEqual({ ends: [1, 6], notch: 1 });
-    expect(slider(orders, 1)?.notch).toBe(1);
-    const unbounded = PARAMETERS.find(p => !p.dial && p.high === Infinity);
-    expect(unbounded && slider(unbounded, 1)).toBeNull();
+    expect(slider(contact, 0.4)).toEqual({ ends: [0, 1], notch: 0.001 });
+    expect(slider(row("/element/lobeCount"), 6)).toEqual({ ends: [0, 8], notch: 1 });
+    expect(slider(stations, 1)?.notch).toBe(1);
+    const unbounded = { ...PARAMETERS.find(p => p.high === Infinity)!, dial: undefined };
+    expect(slider(unbounded, 1)).toBeNull();
     /* Windows as wide as the validation bounds: a notch of metres or of
        millions of degrees cannot move a 5 mm twig or a 137.508 degree
        divergence, so the exact number box serves them alone. */
@@ -77,62 +78,37 @@ describe("the control's arithmetic", () => {
   });
 
   it("admits a number as the row does", () => {
-    expect(admit(orders, 2.6)).toBe(3);
-    expect(admit(orders, 99)).toBe(orders.high);
-    expect(admit(shell, -1)).toBe(0);
-    expect(admit(shell, Number.NaN)).toBeNull();
+    expect(admit(stations, 2.6)).toBe(3);
+    expect(admit(stations, 99)).toBe(stations.high);
+    expect(admit(contact, -1)).toBe(0);
+    expect(admit(contact, Number.NaN)).toBeNull();
     const open = PARAMETERS.find(p => p.lowOpen && !p.zero)!;
     expect(admit(open, open.low)).toBeNull();
   });
 });
 
-describe("Troll's rows", () => {
-  it.each([
-    ["/skeleton/habit/pitchByHeight", -180, 180],
-    ["/skeleton/habit/raggedReach", 0, 1],
-  ] as const)("%s slides over its rail and is held to it", (path, low, high) => {
-    const p = row(path);
-    expect([p.low, p.high]).toEqual([low, high]);
-    expect(slider(p, 0)?.ends).toEqual([low, high]);
-    expect(admit(p, high + 1)).toBe(high);
-    expect(admit(p, low - 1)).toBe(low);
-    expect(admit(p, Number.NaN)).toBeNull();
-  });
-});
-
-describe("the fork rows", () => {
-  it.each([
-    ["/skeleton/habit/codominance", 0, 1],
-    ["/skeleton/habit/forkHeight", 0, 1],
-    ["/skeleton/habit/forkHeightSpread", 0, 1],
-    ["/skeleton/habit/forkWays", 2, 4],
-    ["/skeleton/habit/forkDivergence", 0, 120],
-    ["/skeleton/habit/forkLean", 0, 45],
-    ["/skeleton/habit/forkLeanSpread", 0, 1],
-    ["/radii/lateralShare", 0.01, 1],
-    ["/radii/forkBalance", 0.01, 1],
-  ] as const)("%s slides over its rail and is held to it", (path, low, high) => {
-    const p = row(path);
-    expect([p.low, p.high]).toEqual([low, high]);
-    expect(admit(p, high + 1)).toBe(high);
-    expect(admit(p, low - 1)).toBe(low);
-    expect(admit(p, Number.NaN)).toBeNull();
-  });
-
-  it.each([
-    ["/radii/girthHold", 0, 0.9],
-    ["/radii/girthFall", 0.5, 8],
-  ] as const)("%s, fn-177's limb profile, slides over its rail and is held to it", (path, low, high) => {
-    const p = row(path);
-    expect([p.low, p.high]).toEqual([low, high]);
-    expect(admit(p, high + 1)).toBe(high);
-    expect(admit(p, low - 1)).toBe(low);
-    expect(admit(p, Number.NaN)).toBeNull();
-  });
-
-  it("carries no retired stems row", () => {
-    for (const retired of ["stems", "stemDivergence", "stemLean", "stemLeanSpread", "stemForkHeight"]) {
-      expect(PARAMETERS.find(p => p.path === `/skeleton/habit/${retired}`)).toBeUndefined();
+describe("retired legacy rows", () => {
+  it("carries none of the 75 retired scaffold, radii, or shellDepth rows", () => {
+    for (const retired of [
+      "/shellDepth",
+      "/skeleton/attractors",
+      "/skeleton/samplingAttemptsPerAttractor",
+      "/skeleton/step",
+      "/skeleton/habit/apicalDominance",
+      "/skeleton/habit/codominance",
+      "/skeleton/habit/stemDivergence",
+      "/skeleton/envelope/height",
+      "/skeleton/growth/maxNodes",
+      "/skeleton/bias/gravitropism",
+      "/skeleton/bias/lean",
+      "/skeleton/twigs/hang",
+      "/skeleton/twigs/twig/length",
+      "/skeleton/twigs/twig/bearingDiameter",
+      "/radii/forkExponent",
+      "/radii/lengthTaper",
+      "/radii/girthHold",
+    ]) {
+      expect(PARAMETERS.find(p => p.path === retired), retired).toBeUndefined();
     }
   });
 });

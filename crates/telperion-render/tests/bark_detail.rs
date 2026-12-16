@@ -24,7 +24,6 @@ fn hash(mesh: &SurfaceMesh) -> u64 {
 fn relief_moves_the_light_while_every_wood_mesh_byte_holds() {
     let Some(gpu) = common::gpu() else { return };
     let mut family = common::ordinary();
-    family.skeleton.growth.max_nodes = Some(400);
     // Ridge scale also enables the stem's geometric furrows. Hold those
     // at zero so this pair isolates the baked relief and roughness.
     family.material.furrow_strength = 0.0;
@@ -73,8 +72,7 @@ fn relief_moves_the_light_while_every_wood_mesh_byte_holds() {
 
 #[test]
 fn curve_points_are_refused_before_upload_when_only_their_binding_limit_is_exceeded() {
-    let mut family = common::ordinary();
-    family.skeleton.growth.max_nodes = Some(20);
+    let family = common::ordinary();
     let mut tree = mesh::build(&family).unwrap();
     tree.foliage.instances.leaves.clear();
     // The points are bound in two slices: a binding under half their bytes

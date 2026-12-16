@@ -45,7 +45,6 @@ fn ramp_renderer() -> Option<Renderer> {
 fn a_row_with_no_mature_radius_draws_the_bark_whatever_old_bark_it_states() {
     let Some(gpu) = common::gpu() else { return };
     let mut family = common::ordinary();
-    family.skeleton.growth.max_nodes = Some(400);
     family.material.ridge_scale = 0.02;
     family.material.furrow_strength = 0.5;
     let tree = mesh::build(&family).unwrap();

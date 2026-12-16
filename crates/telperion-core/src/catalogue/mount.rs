@@ -5,9 +5,8 @@
 //! prose.
 use super::{Blend, Bounds, Check, Checked, Info, Kind, Row, Scalar};
 use crate::{
-    bias::{BiasParams, SupernaturalParams},
-    branching::{GrowthOverrides, HabitParams, SkeletonParams},
-    envelope::Envelope,
+    bias::SupernaturalParams,
+    branching::SkeletonParams,
     foliage::{BloomParams, CanopyParams, ElementParams},
     material::MaterialParams,
     pipeline::grow::{FormTraits, RootTraits, WoodTraits},
@@ -17,7 +16,7 @@ use crate::{
         SupernaturalInternode, SupernaturalMaterial, SupernaturalPrimary,
     },
     surface::SurfaceParams,
-    twigs::{TwigAnatomy, TwigParams},
+    twigs::TwigAnatomy,
     Family,
 };
 
@@ -123,13 +122,8 @@ macro_rules! groups {
 groups! {
     Family:;
     SkeletonParams: skeleton;
-    HabitParams: skeleton.habit;
-    Envelope: skeleton.envelope;
-    BiasParams: skeleton.bias;
     SupernaturalParams: skeleton.bias.supernatural;
     TwigAnatomy: skeleton.twigs.twig;
-    TwigParams: skeleton.twigs;
-    GrowthOverrides: skeleton.growth;
     RadiusParams: radii;
     SurfaceParams: surface;
     CanopyParams: canopy;

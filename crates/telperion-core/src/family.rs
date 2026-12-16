@@ -1,13 +1,13 @@
 //! Engine-neutral generator parameters. Named preset tables construct this
 //! value; generators and accelerated consumers operate on the value itself.
-use crate::catalogue::{bounded, input, value, Blend, Bounds, Dial, Growth, Site};
+use crate::catalogue::{value, Blend, Bounds, Dial, Growth, Site};
 use crate::{
     branching::SkeletonParams,
     foliage::{BloomParams, CanopyParams, ElementParams},
     material::MaterialParams,
     radius::RadiusParams,
     surface::SurfaceParams,
-    Error, Result,
+    Result,
 };
 
 crate::catalogue::rows! {
@@ -43,20 +43,6 @@ crate::catalogue::rows! {
         pub supernatural: crate::supernatural::Supernatural,
         /// Continuous closed-loop physiology, allometry, and architecture traits (`fn-384`).
         pub traits: crate::pipeline::grow::GrowthTraits,
-        /// How deep into the crown leaves were kept, as a share of the crown's
-        /// widest radius. Checked and read by nothing past the check: the
-        /// cull it set kept every leaf on every engine preset and was removed
-        /// (fn-198 R1, fn-212 R2); whether the row goes is the owner's call.
-        pub shell_depth: f64 = "shellDepth" "share of the crown's widest radius"
-            Bounds::closed(0.0, 1.0) => [] {
-            wire: 236,
-            check: input(Site::Shell, 0, "shell depth"),
-            growth: Growth::Differs("measured against the envelope at the specimen's age"),
-            note: "The leaves stage checks it again; no cull reads it since fn-212 R2, and \
-                the planned field does not read it.",
-            dial: bounded("shell_depth", "how deep into the crown leaves are kept, as a share of \
-                its widest radius", [0.15, 0.3]),
-        },
     }
 }
 
@@ -78,7 +64,6 @@ impl Default for Family {
             space: Default::default(),
             supernatural: Default::default(),
             traits: Default::default(),
-            shell_depth: 0.45,
         }
     }
 }
@@ -107,23 +92,16 @@ impl Family {
     /// family the build reads.
     fn judged(&self) -> Result<()> {
         use crate::foliage::{Instances, Reference, TwigPlacement};
-        use crate::pipeline::{build_element, canopy_rows, height, validate_skeleton};
+        use crate::pipeline::{build_element, canopy_rows, validate_skeleton};
         self.material.validate()?;
         self.traits.validate()?;
         crate::catalogue::check(Self::CHECKS, self, Site::Age)?;
         validate_skeleton(&self.skeleton, self.radii)?;
-        // A zero ceiling grows nothing; the build has nothing to sweep, so a
-        // family refuses it here.
-        if self.skeleton.growth.max_nodes == Some(0) {
-            return Err(Error::InvalidInput("maxNodes"));
-        }
         self.surface.validate()?;
-        height(self.skeleton.envelope.height)?;
         build_element(self.element)?;
         crate::catalogue::check(BloomParams::CHECKS, &self.bloom, Site::Bloom)?;
         canopy_rows(self.canopy, Some(TwigPlacement::of(self)?))?;
-        Instances::new(Reference::of(self)?).validate()?;
-        crate::catalogue::check(Self::CHECKS, self, Site::Shell)
+        Instances::new(Reference::of(self)?).validate()
     }
 }
 

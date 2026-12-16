@@ -4,9 +4,6 @@
 # Mature open-grown Betula pendula, grown by the engine (fn-213); the
 # habit, envelope and twig-layer rows below are today's generator's and
 # the engine reads none of them.
-/skeleton/habit/apicalDominance = 0.45
-/skeleton/habit/whorlStrength = 0.2
-/skeleton/habit/leaderInternode = 1.6
 
 # From inside the lower crown the four limbs a station threw at 62
 # degrees read as rings of near-horizontal spokes, one ring every
@@ -16,16 +13,6 @@
 # the owner sees in them is `rise_secondary` on the shoots they
 # carry, not the angle they leave at. At seed 1 the lower crown's
 # primaries fall from 27 to 13 and the tree from 174 to 82.
-/skeleton/habit/lateralsPerStation = 2
-/skeleton/habit/lateralPitch = 45.0
-/skeleton/habit/pitchVariation = 14.0
-/skeleton/habit/risePrimary = 0.02
-/skeleton/habit/riseSecondary = -0.85
-/skeleton/habit/crookedness = 10.0
-/skeleton/habit/lateralSpacing = 1.2
-/skeleton/habit/attractorWeight = 0.0
-/skeleton/habit/twigTipTaper = 0.35
-/skeleton/habit/sheddingThreshold = 0.0
 
 # The photograph's birch stands on two stems that part at the ground:
 # one near vertical, the other leaning well out before it rises into
@@ -51,21 +38,11 @@
 # the retired stems rows put it), into two parts. No other axis
 # forks: the bell has no width, and every other axis is born above
 # that height.
-/skeleton/habit/codominance = 1.0
-/skeleton/habit/forkHeight = 0.05
-/skeleton/habit/forkDivergence = 0.0
-/skeleton/habit/forkLean = 28.0
-/skeleton/habit/forkLeanSpread = 1.0
 
 # A narrower crown carrying its mass up top, with squarer shoulders than
 # the round-3 oval. The crown's base is also the curtain's floor: a shoot
 # that hangs by its own weight falls to it, and in both photographs the
 # two stems stand clear under the curtain for their first two metres.
-/skeleton/envelope/height = 18.0
-/skeleton/envelope/crownBase = 0.1
-/skeleton/envelope/spread = 0.36
-/skeleton/envelope/fullness = 0.6
-/skeleton/envelope/shoulder = 1.6
 
 # The birch's own lumps are finer than the beech's: a narrow crown of
 # hanging shoots, with the shell they hang from ragged rather than
@@ -73,10 +50,6 @@
 # radius deep. The curtain falls past the shell's lower surface
 # (the drop below), so the lumps shape the crown the strands hang
 # from rather than the hem they end in.
-/skeleton/envelope/irregularity = 0.35
-/skeleton/envelope/lobeScale = 0.25
-/skeleton/bias/gravitropism = 0.0
-/skeleton/bias/lean = 0.0
 
 # Eight laterals a station at 0.6 of the parent's length filled the
 # interior with twigs no view from outside showed: 54,500 branches at
@@ -84,10 +57,7 @@
 # pair reads 12 grey levels darker in the middle than the photograph.
 # Seven at 0.55 leave 33,500 and put that centre on the photograph's own
 # 83, which is where the leaf spacing below was re-read and left alone.
-/skeleton/twigs/laterals = 7
-/skeleton/twigs/lengthRatio = 0.55
 /skeleton/twigs/twig/diameter = 0.003
-/skeleton/twigs/twig/length = 0.45
 
 # The engine tree's grown shoots carry a leaf station every 20 mm, the
 # family's default, so short shoots carry leaves and the crown stays
@@ -98,15 +68,12 @@
 # 7 leaves a long shoot bears (SU03). Round 12: a short shoot bears no leaf
 # along its length but a cluster of three at its tip (/space/ages/14).
 /skeleton/twigs/twig/internodeLength = 0.06
-/skeleton/twigs/twig/bearingDiameter = 0.02
 
 # The weeping birch's own curtain: a full hang, shoots running metres
 # unbranched instead of the twig's own quarter (their length is stated
 # with its variation below), every shoot under a descending limb hanging, and nine degrees between neighbours
 # where the spruce stands them four apart - a birch's curtain is long and
 # open, not the spruce's dense fringe.
-/skeleton/twigs/hang = 2.4
-/skeleton/twigs/curtainSeparation = 9.0
 
 # And the curtain hangs: in S-WHOLE and S-BARE the shoots arch out of the
 # crown and fall nearly vertical over most of their length, so the row
@@ -114,15 +81,12 @@
 # its pendulous length before the branch law stops it, and a shoot that
 # runs less has turned less, so anything short of the row's own end
 # leaves the curtain standing out of the crown rather than falling from it.
-/skeleton/twigs/sag = 1.0
 
 # And no two strands alike: in S-WHOLE and S-BARE they run anything from
 # a hand's width to about three metres, so the curtain ends in a ragged
 # hem, lower under the heavier limbs, and not at one height all round.
 # Each shoot runs its own share of a three-metre pendulous length, down
 # to a twentieth of it.
-/skeleton/twigs/pendulousLength = 3.0
-/skeleton/twigs/pendulousVariation = 0.95
 
 # And the curtain hangs below the crown: in S-WHOLE and S-BARE the limbs
 # make the crown's shape and the strands fall past it, so the shell no
@@ -136,8 +100,6 @@
 # 13). Short of the whole, a column's foot is the shell's lower surface
 # lowered by the share, so the hem rises away from the stems with the
 # shell's lumps and the strands end at their own lengths.
-/skeleton/twigs/curtainDrop = 0.6
-/skeleton/twigs/curtainClearance = 1.8
 
 # Two stems share one root through the pipe model, so each is thinner than
 # a single birch's trunk (owner, round 13: "the trunk being too thin"). In
@@ -351,7 +313,6 @@
 
 # Every leaf the grown shoots carry is kept, as on the other engine
 # trees: the cull's shell is the whole crown.
-/shellDepth = 1.0
 
 # The age the harness opens the tree at (fn-198 host decision 5); the
 # engine grows the tree to it.

@@ -39,7 +39,7 @@ describe("the grid a field is read to", () => {
   it("is the core's grid for the same box: its side, cell, origin and cell order", async () => {
     const engine = await TreeEngine.create();
     const family = structuredClone(ORDINARY);
-    family.skeleton.seed = 42; family.skeleton.attractors = 500;
+    family.skeleton.seed = 42;
     const read = (n: number) => engine.build(family, { structure: true, field: { n } });
     const coarse = read(8).field!;
     // The box the core read over, as much of it as its grid depends on: the

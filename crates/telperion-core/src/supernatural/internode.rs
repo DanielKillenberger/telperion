@@ -16,7 +16,7 @@ crate::catalogue::rows! {
         /// `/space/ages/0/internode` while the group is on; unset, the natural
         /// internode length.
         pub age0: Option<f64> = "age0" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 333,
+            wire: 258,
             check: input(Site::Supernatural, 0, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -25,7 +25,7 @@ crate::catalogue::rows! {
         /// `/space/ages/1/internode` while the group is on; unset, the natural
         /// internode length.
         pub age1: Option<f64> = "age1" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 334,
+            wire: 259,
             check: input(Site::Supernatural, 1, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -34,7 +34,7 @@ crate::catalogue::rows! {
         /// `/space/ages/2/internode` while the group is on; unset, the natural
         /// internode length.
         pub age2: Option<f64> = "age2" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 335,
+            wire: 260,
             check: input(Site::Supernatural, 2, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -43,7 +43,7 @@ crate::catalogue::rows! {
         /// `/space/ages/3/internode` while the group is on; unset, the natural
         /// internode length.
         pub age3: Option<f64> = "age3" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 336,
+            wire: 261,
             check: input(Site::Supernatural, 3, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -52,7 +52,7 @@ crate::catalogue::rows! {
         /// `/space/ages/4/internode` while the group is on; unset, the natural
         /// internode length.
         pub age4: Option<f64> = "age4" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 337,
+            wire: 262,
             check: input(Site::Supernatural, 4, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -61,7 +61,7 @@ crate::catalogue::rows! {
         /// `/space/ages/5/internode` while the group is on; unset, the natural
         /// internode length.
         pub age5: Option<f64> = "age5" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 338,
+            wire: 263,
             check: input(Site::Supernatural, 5, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -70,7 +70,7 @@ crate::catalogue::rows! {
         /// `/space/ages/6/internode` while the group is on; unset, the natural
         /// internode length.
         pub age6: Option<f64> = "age6" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 339,
+            wire: 264,
             check: input(Site::Supernatural, 6, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -79,7 +79,7 @@ crate::catalogue::rows! {
         /// `/space/ages/7/internode` while the group is on; unset, the natural
         /// internode length.
         pub age7: Option<f64> = "age7" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 340,
+            wire: 265,
             check: input(Site::Supernatural, 7, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -88,7 +88,7 @@ crate::catalogue::rows! {
         /// `/space/ages/8/internode` while the group is on; unset, the natural
         /// internode length.
         pub age8: Option<f64> = "age8" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 341,
+            wire: 266,
             check: input(Site::Supernatural, 8, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -97,7 +97,7 @@ crate::catalogue::rows! {
         /// `/space/ages/9/internode` while the group is on; unset, the natural
         /// internode length.
         pub age9: Option<f64> = "age9" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 342,
+            wire: 267,
             check: input(Site::Supernatural, 9, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -106,7 +106,7 @@ crate::catalogue::rows! {
         /// `/space/ages/10/internode` while the group is on; unset, the natural
         /// internode length.
         pub age10: Option<f64> = "age10" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 343,
+            wire: 268,
             check: input(Site::Supernatural, 10, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -115,7 +115,7 @@ crate::catalogue::rows! {
         /// `/space/ages/11/internode` while the group is on; unset, the natural
         /// internode length.
         pub age11: Option<f64> = "age11" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 344,
+            wire: 269,
             check: input(Site::Supernatural, 11, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -124,7 +124,7 @@ crate::catalogue::rows! {
         /// `/space/ages/12/internode` while the group is on; unset, the natural
         /// internode length.
         pub age12: Option<f64> = "age12" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 345,
+            wire: 270,
             check: input(Site::Supernatural, 12, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -133,7 +133,7 @@ crate::catalogue::rows! {
         /// `/space/ages/13/internode` while the group is on; unset, the natural
         /// internode length.
         pub age13: Option<f64> = "age13" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 346,
+            wire: 271,
             check: input(Site::Supernatural, 13, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,
@@ -142,7 +142,7 @@ crate::catalogue::rows! {
         /// `/space/ages/14/internode` while the group is on; unset, the natural
         /// internode length.
         pub age14: Option<f64> = "age14" "m" Bounds::closed(1e-6, 100.0) => [Grow] {
-            wire: 347,
+            wire: 272,
             check: input(Site::Supernatural, 14, "supernatural internode"),
             applies: "`/supernatural/enabled` off",
             blend: crate::catalogue::Blend::Coupled,

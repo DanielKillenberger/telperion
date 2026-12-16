@@ -1,9 +1,9 @@
-error[E0080]: evaluation panicked: presets/oak.values:7: /shellDepth is off its bounds
+error[E0080]: evaluation panicked: presets/oak.values:7: /canopy/forwardLean is off its bounds
  --> tests/preset_values/bounds.rs:2:1
   |
 2 | / telperion_core::preset_values!(OAK, "oak.values", [
-3 | |     (3, "/skeleton/habit/apicalDominance", Real, 0.1),
-4 | |     (7, "/shellDepth", Real, 1.5),
+3 | |     (3, "/traits/form/apicalControl", Real, 0.5),
+4 | |     (7, "/canopy/forwardLean", Real, 1.5),
 5 | | ]);
   | |__^ evaluation of `OAK` failed here
   |

@@ -85,9 +85,44 @@ export function libraryJob(family: GrowerParams["family"], capture: boolean, sig
   });
 }
 
-/** Frozen library entries can predate these rows. Match the Rust wire
-    defaults before validation and editing. Explicit invalid values still fail. */
+const RETIRED_TWIG_KEYS = [
+  "lengthRatio", "ratioPower", "internodeFactor", "maxInternodes", "laterals", "generations",
+  "limbRadius", "reach", "angle", "angleVariation", "vigourVariation", "divergence", "hang",
+  "pendulousLength", "pendulousRadius", "curtainSeparation", "sag", "pendulousVariation",
+  "curtainDrop", "curtainClearance", "maxDroop", "curtainStepClearance",
+] as const;
+const RETIRED_RADII_KEYS = [
+  "forkExponent", "lengthTaper", "maxTaperExponent", "lateralShare", "forkBalance", "girthHold", "girthFall",
+] as const;
+
+/** Frozen library entries can predate added rows or still carry the 75
+    retired legacy scaffold/radii/shellDepth rows. Match the current Rust wire
+    schema before validation and editing. Explicit invalid values still fail. */
 export function hydrate<T extends GrowerParams["family"]>(family: T): T {
+  const raw = family as unknown as Record<string, unknown>;
+  delete raw.shellDepth;
+  const sk = raw.skeleton as Record<string, unknown> | undefined;
+  if (sk && typeof sk === "object") {
+    for (const k of ["habit", "envelope", "growth", "attractors", "samplingAttemptsPerAttractor", "step"]) delete sk[k];
+    const bias = sk.bias as Record<string, unknown> | undefined;
+    if (bias && typeof bias === "object") {
+      delete bias.gravitropism;
+      delete bias.lean;
+    }
+    const twigs = sk.twigs as Record<string, unknown> | undefined;
+    if (twigs && typeof twigs === "object") {
+      for (const k of RETIRED_TWIG_KEYS) delete twigs[k];
+      const twig = twigs.twig as Record<string, unknown> | undefined;
+      if (twig && typeof twig === "object") {
+        delete twig.length;
+        delete twig.bearingDiameter;
+      }
+    }
+  }
+  const radii = raw.radii as Record<string, unknown> | undefined;
+  if (radii && typeof radii === "object") {
+    for (const k of RETIRED_RADII_KEYS) delete radii[k];
+  }
   const { form, wood } = family.traits;
   const { light } = family.supernatural;
   const { element, canopy } = family;
