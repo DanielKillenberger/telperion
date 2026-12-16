@@ -4879,18 +4879,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": ". take ( 4 )",
-    "classification": "algorithm",
-    "reason": "Scans up to four lower stations to recover a non-degenerate horizontal emergence direction (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": ". take ( 4 )",
-    "classification": "algorithm",
-    "reason": "Scans up to four lower stations to recover a non-degenerate horizontal emergence direction (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "const SECTOR : [ ( f64 , f64 ) ;",
     "classification": "algorithm",
     "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0\u00b0, \u00b118\u00b0, \u00b134\u00b0`) for buttress rib clearance (basitony-multistem)."
@@ -4927,24 +4915,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": "if stool_w < = 0 . 0 {",
-    "classification": "algorithm",
-    "reason": "Exact O(1) fast-path when a bearer is not a grounded stool column (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": "if stool_w < = 0 . 0 | | samples . len ( ) < 2 {",
-    "classification": "algorithm",
-    "reason": "Exact O(1) fast-path when a stem has zero stool weight or fewer than two stations (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": "if tree . basal_reiters . is_empty ( ) | | bearer . len ( ) < 2 {",
-    "classification": "algorithm",
-    "reason": "Exact O(1) dormancy fast-path when `basal_reiters` is empty (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "if tree . basal_reiters . is_empty ( ) | | samples . len ( ) < 4 {",
     "classification": "algorithm",
     "reason": "Exact O(1) dormancy fast-path when `basal_reiters` is empty and minimum-interior-point guard for centerline filtering; sets no cap (basitony-multistem)."
@@ -4966,5 +4936,53 @@
     "site": ". max ( 1e - 9 )",
     "classification": "numeric",
     "reason": "Positive parent-radius denominator guard in `bearer_shift_at` swelling calculation (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative geometric height/offset/margin domain in compound-stool column math (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative geometric height/offset/margin domain in compound-stool column math (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive denominator guard preventing division by zero in relative basal maturity ratio (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". min ( h1_actual . max ( 0 . 0 ) )",
+    "classification": "algorithm",
+    "reason": "Clamps ground foot offset against actual smoothed `samples[1]` offset so `h0 <= h1` holds after smoothing (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": ". take ( 4 )",
+    "classification": "algorithm",
+    "reason": "Scans up to four lower stations in `column_shift_for_bearer` to recover a non-degenerate horizontal emergence direction (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if basal_maturity < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Early return when emerging spring basal sprouts are below maturity onset so existing low forks stay unaffected (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if stool_w < = 0 . 0 | | samples . len ( ) < 2 | | path_nodes . len ( ) ! = samples . len ( ) {",
+    "classification": "algorithm",
+    "reason": "Exact O(1) fast-path and slice-length precondition in `ground_column` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if stool_w < = 0 . 0 | | tree . basal_reiters . is_empty ( ) | | bearer . len ( ) < 2 {",
+    "classification": "algorithm",
+    "reason": "Exact O(1) dormancy fast-path in `bearer_shift_at` (basitony-multistem)."
   }
 ]

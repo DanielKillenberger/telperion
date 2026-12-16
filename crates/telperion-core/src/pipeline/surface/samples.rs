@@ -64,15 +64,18 @@ pub(super) fn sample_path(
                     b_away,
                 );
                 off = off * (1.0 - pw);
-                off += stool::bearer_shift_at(
-                    tree,
-                    height,
-                    params,
-                    bearer,
-                    trunk_nodes,
-                    &flare,
-                    tree.nodes[path_nodes[0]].position.y,
-                );
+                if pw > 0.0 {
+                    off += stool::bearer_shift_at(
+                        tree,
+                        height,
+                        params,
+                        bearer,
+                        trunk_nodes,
+                        &flare,
+                        pw,
+                        tree.nodes[path_nodes[0]].position.y,
+                    );
+                }
             }
             off
         };
@@ -91,7 +94,9 @@ pub(super) fn sample_path(
         );
         stool::smooth_thick_centerline(tree, path_nodes, false, &paths.pinned, samples);
         if stool_w > 0.0 {
-            stool::ground_column(tree, height, params, bearer, &flare, stool_w, samples);
+            stool::ground_column(
+                tree, height, params, path_nodes, bearer, &flare, stool_w, samples,
+            );
         }
     }
     if let Some(section) = super::section::of(tree, paths, run) {

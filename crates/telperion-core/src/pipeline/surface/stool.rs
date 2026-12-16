@@ -41,13 +41,25 @@ pub(super) fn column_weight(
         if trunk_h <= 1e-4 {
             return 0.0;
         }
+        // Fade non-basal low-fork grounding smoothly in with actual basal stem
+        // development so the first emerging spring sprout causes zero step jump.
+        let max_basal_r = tree
+            .basal_reiters
+            .iter()
+            .filter_map(|&idx| tree.nodes.get(idx as usize))
+            .map(|n| n.radius)
+            .fold(0.0_f64, f64::max);
+        let basal_maturity = smoothstep(0.04, 0.20, max_basal_r / r_ref.max(1e-6));
+        if basal_maturity <= 0.0 {
+            return 0.0;
+        }
         let pr = tree.nodes[attach].radius;
         let rel_h = (attach_pos.y - root.position.y).max(0.0) / trunk_h;
         let low = 1.0 - smoothstep(0.24, 0.34, rel_h);
         let thick = smoothstep(0.30, 0.44, tree.nodes[first].radius / r_ref.max(1e-6));
         let codom = smoothstep(0.38, 0.54, tree.nodes[first].radius / pr.max(1e-6));
         let steep = smoothstep(0.55, 0.72, away.y);
-        low * thick * codom * steep
+        low * thick * codom * steep * basal_maturity
     }
 }
 
@@ -129,7 +141,8 @@ pub(super) fn smooth_thick_centerline(
 }
 
 /// Smooth exponential centerline shift and basal flare parameters for a
-/// grounded compound-stool column.
+/// grounded compound-stool column. Computed solely from immutable tree nodes
+/// so a bearer and every child run attached to it read the bit-identical shift.
 struct ColumnShift {
     u_h: Vec3,
     y1: f64,
@@ -152,21 +165,36 @@ impl ColumnShift {
     }
 }
 
+/// Single canonical `ColumnShift` derivation shared by both `ground_column`
+/// and `bearer_shift_at` so parent stations and child sockets always match
+/// identically, even when centerline smoothing moves interior stations.
 #[allow(clippy::too_many_arguments)]
-fn compute_column_shift(
+fn column_shift_for_bearer(
     tree: &Tree,
     params: &SurfaceParams,
     collars: &[buttress::TrunkCollar],
-    parent_nodes: &[usize],
+    bearer: &[usize],
+    trunk_nodes: &[usize],
     flare: &impl Fn(f64) -> f64,
     stool_w: f64,
-    u_h: Vec3,
-    p1: Vec3,
-    r1: f64,
-    p2: Option<Vec3>,
 ) -> ColumnShift {
     let nodes = &tree.nodes;
     let root = &nodes[0];
+    let b_att = bearer[0];
+    let b_first = bearer[1];
+    let p1 = nodes[b_first].position;
+    let pr = nodes[b_att].radius;
+    let swelling = 1.0
+        + (params.fork_swell - 1.0)
+            * (-p1.distance(nodes[b_att].position) / pr.max(1e-9)).exp_fixed();
+    let r1 = nodes[b_first].radius * swelling * flare(p1.y);
+    let p2 = bearer.get(2).map(|&i| nodes[i].position);
+    let u_h = horizontal_dir(
+        nodes,
+        trunk_nodes,
+        bearer.iter().skip(1).take(4).map(|&i| nodes[i].position),
+    );
+
     let depth = params.lobe_depth;
     let trough = (1.0 - depth).max(0.25);
     let r_core_0 = root.radius * flare(root.position.y);
@@ -186,15 +214,14 @@ fn compute_column_shift(
     let r_nat_0 = (r1 * (flare(root.position.y) / flare(p1.y).max(1e-6)))
         .max(r1)
         .min(0.92 * r_core_0);
-    let (_, trunk_core_1) = trunk_section_at_y(nodes, parent_nodes, p1.y, flare);
+    let (_, trunk_core_1) = trunk_section_at_y(nodes, trunk_nodes, p1.y, flare);
     let h1_need = (trunk_outer_0 + 0.05 * r_nat_0 - r_nat_0 * cos_tilt * trough)
         .clamp(0.0, 0.86 * trunk_core_1);
     let stool_h = (3.2 * root.radius).max(0.45);
-    let push_1 = if y1_rel <= stool_h && h1_nat < h1_need {
-        stool_w * (h1_need - h1_nat)
-    } else {
-        0.0
-    };
+    // C¹ smooth attenuation across `stool_h` so elongation or parameter walks
+    // never jump when `y1_rel` crosses the stool-zone transition.
+    let in_stool = 1.0 - smoothstep(0.75 * stool_h, 1.25 * stool_h, y1_rel);
+    let push_1 = stool_w * in_stool * (h1_need - h1_nat).max(0.0);
     let h1_after = h1_nat + push_1;
     // Place `p0` along the backward ray of `p1 -> p2` so `h0 <= h1`, clamped
     // inside `[0, 0.86 * r_core_0]`, keeping `h_front(0) <= h_front(1)`.
@@ -220,6 +247,7 @@ fn compute_column_shift(
 /// Evaluate the horizontal centerline shift applied to a trunk-attached
 /// compound-stool bearer at height `y`, so child runs attached to that bearer
 /// remain centered on its swept wood. Returns `Vec3::ZERO` when dormant.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn bearer_shift_at(
     tree: &Tree,
     height: f64,
@@ -227,55 +255,14 @@ pub(super) fn bearer_shift_at(
     bearer: &[usize],
     trunk_nodes: &[usize],
     flare: &impl Fn(f64) -> f64,
+    stool_w: f64,
     y: f64,
 ) -> Vec3 {
-    if tree.basal_reiters.is_empty() || bearer.len() < 2 {
-        return Vec3::ZERO;
-    }
-    let b_att = bearer[0];
-    let b_first = bearer[1];
-    let b_away = (tree.nodes[b_first].position - tree.nodes[b_att].position).normalized();
-    let stool_w = column_weight(
-        tree,
-        trunk_nodes,
-        true,
-        b_att,
-        b_first,
-        tree.nodes[b_att].position,
-        b_away,
-    );
-    if stool_w <= 0.0 {
+    if stool_w <= 0.0 || tree.basal_reiters.is_empty() || bearer.len() < 2 {
         return Vec3::ZERO;
     }
     let collars = buttress::trunk_collars(tree, height, params);
-    let u_h = horizontal_dir(
-        &tree.nodes,
-        trunk_nodes,
-        bearer
-            .iter()
-            .skip(1)
-            .take(4)
-            .map(|&i| tree.nodes[i].position),
-    );
-    let p1 = tree.nodes[b_first].position;
-    let pr = tree.nodes[b_att].radius;
-    let swelling = 1.0
-        + (params.fork_swell - 1.0)
-            * (-p1.distance(tree.nodes[b_att].position) / pr.max(1e-9)).exp_fixed();
-    let r1 = tree.nodes[b_first].radius * swelling * flare(p1.y);
-    let p2 = bearer.get(2).map(|&i| tree.nodes[i].position);
-    let cs = compute_column_shift(
-        tree,
-        params,
-        &collars,
-        trunk_nodes,
-        flare,
-        stool_w,
-        u_h,
-        p1,
-        r1,
-        p2,
-    );
+    let cs = column_shift_for_bearer(tree, params, &collars, bearer, trunk_nodes, flare, stool_w);
     cs.offset_at(y)
 }
 
@@ -292,75 +279,74 @@ pub(super) fn ground_column(
     tree: &Tree,
     height: f64,
     params: &SurfaceParams,
+    path_nodes: &[usize],
     parent_nodes: &[usize],
     flare: &impl Fn(f64) -> f64,
     stool_w: f64,
     samples: &mut [Sample],
 ) {
-    if stool_w <= 0.0 || samples.len() < 2 {
+    if stool_w <= 0.0 || samples.len() < 2 || path_nodes.len() != samples.len() {
         return;
     }
     let nodes = &tree.nodes;
     let root = &nodes[0];
     let collars = buttress::trunk_collars(tree, height, params);
-    let u_h = horizontal_dir(
-        nodes,
-        parent_nodes,
-        samples.iter().skip(1).take(4).map(|s| s.p),
-    );
-    let p2 = samples.get(2).map(|s| s.p);
-    let mut cs = compute_column_shift(
+    let mut cs = column_shift_for_bearer(
         tree,
         params,
         &collars,
+        path_nodes,
         parent_nodes,
         flare,
         stool_w,
-        u_h,
-        samples[1].p,
-        samples[1].r,
-        p2,
     );
 
     // Ensure intermediate stations in the lower buttress zone also clear the
-    // trunk skirt smoothly by raising `extra_r_0` if needed (never a single-ring bump).
+    // trunk skirt smoothly by raising `extra_r_0` with C¹ zone attenuation.
     let depth = params.lobe_depth;
     let trough = (1.0 - depth).max(0.25);
     let stool_h = (3.2 * root.radius).max(0.45);
+    let stool_hi = 1.25 * stool_h;
     let r_core_0 = root.radius * flare(root.position.y);
-    for s in samples.iter().skip(1) {
+    for (&node_idx, s) in path_nodes.iter().zip(samples.iter()).skip(1) {
         let dy = (s.p.y - root.position.y).max(0.0);
-        if dy > stool_h {
+        if dy >= stool_hi {
             break;
         }
-        let p_shifted = s.p + cs.offset_at(s.p.y);
+        let in_zone = 1.0 - smoothstep(0.75 * stool_h, stool_hi, dy);
+        let p_shifted = s.p + cs.offset_at(nodes[node_idx].position.y);
         let (trunk_c, trunk_core_r) = trunk_section_at_y(nodes, parent_nodes, p_shifted.y, flare);
-        let trunk_outer = trunk_outer_radius(&collars, trunk_core_r, p_shifted.y, u_h, depth);
-        let h_k = (p_shifted.x - trunk_c.x) * u_h.x + (p_shifted.z - trunk_c.z) * u_h.z;
+        let trunk_outer = trunk_outer_radius(&collars, trunk_core_r, p_shifted.y, cs.u_h, depth);
+        let h_k = (p_shifted.x - trunk_c.x) * cs.u_h.x + (p_shifted.z - trunk_c.z) * cs.u_h.z;
         let decay = (-dy / cs.l_flare).exp_fixed();
+        let w_st = in_zone * smoothstep(0.10, 0.25, decay);
         let r_curr = s.r + stool_w * cs.extra_r_0 * decay;
         let deficit = (trunk_outer + 0.03 * r_curr) - (h_k + r_curr * trough);
-        if deficit > 0.0 && decay > 0.15 {
-            let add_0 = deficit / (trough * decay * stool_w);
+        if deficit > 0.0 && w_st > 0.0 {
+            let add_0 = w_st * deficit / (trough * decay * stool_w);
             let max_extra = (0.98 * r_core_0 - (cs.r_col_0 - cs.extra_r_0)).max(0.0);
             cs.extra_r_0 = (cs.extra_r_0 + add_0).min(max_extra);
             cs.r_col_0 = (cs.r_col_0 + add_0).min(0.98 * r_core_0);
         }
     }
 
-    // Apply smooth exponential horizontal shift and smooth basal flare to `k >= 1`.
-    for s in samples.iter_mut().skip(1) {
+    // Apply smooth exponential horizontal shift (keyed on canonical node height
+    // to match `bearer_shift_at` bit-for-bit) and smooth basal flare to `k >= 1`.
+    for (&node_idx, s) in path_nodes.iter().zip(samples.iter_mut()).skip(1) {
         let dy = (s.p.y - root.position.y).max(0.0);
-        s.p += cs.offset_at(s.p.y);
+        s.p += cs.offset_at(nodes[node_idx].position.y);
         if cs.extra_r_0 > 0.0 {
             s.r += stool_w * cs.extra_r_0 * (-dy / cs.l_flare).exp_fixed();
         }
     }
 
+    let h1_actual = (samples[1].p.x - root.position.x) * cs.u_h.x
+        + (samples[1].p.z - root.position.z) * cs.u_h.z;
+    let d_foot = cs.d_foot.min(h1_actual.max(0.0));
     let p_ground = Vec3::new(
-        root.position.x + u_h.x * cs.d_foot,
+        root.position.x + cs.u_h.x * d_foot,
         root.position.y,
-        root.position.z + u_h.z * cs.d_foot,
+        root.position.z + cs.u_h.z * d_foot,
     );
     // Keep `r_col_0` flush with `samples[1].r` so ring `0` never overhangs
     // ring `1` into a horizontal skirt rim when `samples[1]` approaches grade.

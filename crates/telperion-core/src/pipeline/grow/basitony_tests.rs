@@ -1186,3 +1186,269 @@ fn parenchyma_swollen_olive_retains_root_reach_and_buttress_ribs() {
         );
     }
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn stool_grounding_is_continuous_across_stool_height_boundary() {
+    use crate::{
+        math::Vec3,
+        pipeline::surface::{self, SurfaceParams},
+        tree::{Node, Tree},
+    };
+    let params = SurfaceParams {
+        flare_radius: 1.0,
+        lobe_depth: 0.0,
+        fork_swell: 1.0,
+        ..SurfaceParams::default()
+    };
+    let build = |r_root: f64, r_trunk: f64, r_stem: f64, x1: f64, y1: f64| -> (Vec3, f64) {
+        let mut nodes = vec![Node {
+            radius: r_root,
+            start_radius: r_root,
+            base_radius: r_root,
+            stem: true,
+            ..Node::root()
+        }];
+        for step in 1..=8 {
+            let y = 0.30 * step as f64;
+            let idx = nodes.len();
+            nodes.push(Node {
+                position: Vec3::new(0.0, y, 0.0),
+                parent: Some((idx - 1) as u32),
+                radius: r_trunk,
+                start_radius: r_trunk,
+                base_radius: r_trunk,
+                stem: true,
+                ..Node::root()
+            });
+        }
+        // Basal reiteration attached at node 1 (`y = 0.30`), first station at `(x1, y1)`.
+        let basal_first = nodes.len();
+        for (k, (x, y)) in [(x1, y1), (x1 + 0.02, y1 + 0.20), (x1 + 0.04, y1 + 0.40)]
+            .into_iter()
+            .enumerate()
+        {
+            let parent = if k == 0 { 1 } else { nodes.len() - 1 };
+            nodes.push(Node {
+                position: Vec3::new(x, y, 0.0),
+                parent: Some(parent as u32),
+                radius: r_stem,
+                start_radius: r_stem,
+                base_radius: r_stem,
+                branch: basal_first as u32,
+                stem: true,
+                ..Node::root()
+            });
+        }
+        let tree = Tree {
+            crossover: nodes.len(),
+            basal_reiters: vec![basal_first as u32],
+            nodes,
+            ..Tree::default()
+        };
+        let traced = surface::traced_with(&tree, 10.0, &params, true, 0.0).expect("curve");
+        let ri = traced.node_to_run[basal_first] as usize;
+        let run = &traced.curve.runs[ri];
+        let p1 = traced.curve.points[(run.first + 1) as usize];
+        (p1.centre, p1.radius)
+    };
+    // C-S9 boundary (`r_root = 0.10`, `stool_h = 0.45`) and K-S11/I-S13 (`r_root = 0.20`, `stool_h = 0.64`).
+    for (r_root, r_trunk, r_stem, x1, y_lo, y_hi) in [
+        (0.10, 0.09, 0.04, 0.02, 0.449_999, 0.450_001),
+        (0.20, 0.20, 0.09, 0.05, 0.639_99, 0.640_01),
+    ] {
+        let (p_lo, r_lo) = build(r_root, r_trunk, r_stem, x1, y_lo);
+        let (p_hi, r_hi) = build(r_root, r_trunk, r_stem, x1, y_hi);
+        let dp = p_lo.distance(p_hi);
+        let dr = (r_lo - r_hi).abs();
+        assert!(
+            dp < 1e-3 && dr < 1e-3,
+            "stool grounding jumped across boundary y={y_lo}..{y_hi}: dp={dp:.6}, dr={dr:.6}"
+        );
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
+    use crate::{
+        math::Vec3,
+        pipeline::surface::{self, SurfaceParams},
+        tree::{Node, Tree},
+    };
+    let params = SurfaceParams::default();
+    let fork_socket_for_sprout = |sprout_r: Option<f64>| -> Vec3 {
+        let mut nodes = vec![Node {
+            radius: 0.14,
+            start_radius: 0.14,
+            base_radius: 0.14,
+            stem: true,
+            ..Node::root()
+        }];
+        for step in 1..=16 {
+            let idx = nodes.len();
+            nodes.push(Node {
+                position: Vec3::new(0.0, 0.25 * step as f64, 0.0),
+                parent: Some((idx - 1) as u32),
+                radius: 0.12,
+                start_radius: 0.12,
+                base_radius: 0.12,
+                stem: true,
+                ..Node::root()
+            });
+        }
+        // Established low steep thick non-basal fork off node 2 (`y = 0.50 m`).
+        let fork_first = nodes.len();
+        for k in 0..8 {
+            let parent = if k == 0 { 2 } else { nodes.len() - 1 };
+            let t = (k + 1) as f64;
+            nodes.push(Node {
+                position: Vec3::new(0.09 * t, 0.50 + 0.16 * t, 0.0),
+                parent: Some(parent as u32),
+                radius: 0.085,
+                start_radius: 0.085,
+                base_radius: 0.085,
+                branch: fork_first as u32,
+                ..Node::root()
+            });
+        }
+        let mut basal_reiters = Vec::new();
+        if let Some(sr) = sprout_r {
+            let sprout_first = nodes.len();
+            nodes.push(Node {
+                position: Vec3::new(-0.02, 0.06, 0.01),
+                parent: Some(0),
+                radius: sr,
+                start_radius: sr,
+                base_radius: sr,
+                branch: sprout_first as u32,
+                stem: true,
+                ..Node::root()
+            });
+            basal_reiters.push(sprout_first as u32);
+        }
+        let tree = Tree {
+            crossover: nodes.len(),
+            basal_reiters,
+            nodes,
+            ..Tree::default()
+        };
+        let traced = surface::traced_with(&tree, 5.0, &params, true, 0.0).expect("curve");
+        let ri = traced.node_to_run[fork_first] as usize;
+        traced.curve.points[traced.curve.runs[ri].first as usize].centre
+    };
+    let p_none = fork_socket_for_sprout(None);
+    let p_tiny = fork_socket_for_sprout(Some(0.003));
+    assert_eq!(
+        p_none, p_tiny,
+        "first tiny spring basal sprout must not jump an existing low fork socket"
+    );
+    // As the basal sprout thickens past the maturity onset (`0.04..0.20 r_ref`),
+    // the fork's socket transitions smoothly down toward the stool.
+    let mut prev = p_tiny;
+    for r in [0.006, 0.010, 0.016, 0.024, 0.032] {
+        let cur = fork_socket_for_sprout(Some(r));
+        assert!(
+            cur.y <= prev.y + 1e-6,
+            "fork socket must move monotonically downward as basal clump matures: r={r}, prev={prev:?}, cur={cur:?}"
+        );
+        prev = cur;
+    }
+    assert!(
+        prev.y.abs() < 1e-6,
+        "mature basal clump must ground the low codominant fork cleanly to y=0: {prev:?}"
+    );
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn child_socket_matches_smoothed_grounded_stool_bearer() {
+    use crate::{
+        math::Vec3,
+        pipeline::surface::{self, SurfaceParams},
+        tree::{Node, Tree},
+    };
+    let params = SurfaceParams {
+        flare_radius: 1.0,
+        lobe_depth: 0.0,
+        fork_swell: 1.0,
+        ..SurfaceParams::default()
+    };
+    let mut nodes = vec![Node {
+        radius: 0.20,
+        start_radius: 0.20,
+        base_radius: 0.20,
+        stem: true,
+        ..Node::root()
+    }];
+    for step in 1..=8 {
+        let idx = nodes.len();
+        nodes.push(Node {
+            position: Vec3::new(0.0, 0.30 * step as f64, 0.0),
+            parent: Some((idx - 1) as u32),
+            radius: 0.20,
+            start_radius: 0.20,
+            base_radius: 0.20,
+            stem: true,
+            ..Node::root()
+        });
+    }
+    // Bent grounded basal bearer (I-S12 / K-S12 scenario): first station near
+    // `stool_h` smoothed by centerline filter, with a thin child attached at k=2.
+    let bearer_first = nodes.len();
+    let bearer_pts = [
+        (Vec3::new(0.05, 0.645, 0.0), 0.09),
+        (Vec3::new(0.05, 0.845, 0.0), 0.02),
+        (Vec3::new(0.08, 1.045, 0.0), 0.02),
+        (Vec3::new(0.11, 1.245, 0.0), 0.02),
+    ];
+    for (k, (pos, r)) in bearer_pts.into_iter().enumerate() {
+        let parent = if k == 0 { 1 } else { nodes.len() - 1 };
+        nodes.push(Node {
+            position: pos,
+            parent: Some(parent as u32),
+            radius: r,
+            start_radius: r,
+            base_radius: r,
+            branch: bearer_first as u32,
+            stem: true,
+            ..Node::root()
+        });
+    }
+    let attach_node = bearer_first + 1; // k=2 (`y = 0.845`, `r = 0.02`)
+    let child_first = nodes.len();
+    for k in 0..4 {
+        let parent = if k == 0 { attach_node } else { nodes.len() - 1 };
+        let t = (k + 1) as f64;
+        nodes.push(Node {
+            position: Vec3::new(0.05 + 0.12 * t, 0.845 + 0.05 * t, 0.06 * t),
+            parent: Some(parent as u32),
+            radius: 0.012,
+            start_radius: 0.012,
+            base_radius: 0.012,
+            branch: child_first as u32,
+            ..Node::root()
+        });
+    }
+    let tree = Tree {
+        crossover: nodes.len(),
+        basal_reiters: vec![bearer_first as u32],
+        nodes,
+        ..Tree::default()
+    };
+    let traced = surface::traced_with(&tree, 10.0, &params, true, 0.0).expect("curve");
+    let b_ri = traced.node_to_run[bearer_first] as usize;
+    let c_ri = traced.node_to_run[child_first] as usize;
+    let b_run = &traced.curve.runs[b_ri];
+    let c_run = &traced.curve.runs[c_ri];
+    let bearer_station = traced.curve.points[(b_run.first + 2) as usize];
+    let child_socket = traced.curve.points[c_run.first as usize];
+    let gap = child_socket.centre.distance(bearer_station.centre);
+    assert!(
+        gap < bearer_station.radius,
+        "child socket detached from smoothed grounded bearer: gap={gap:.5}, bearer_r={:.5}, bearer={:?}, child={:?}",
+        bearer_station.radius,
+        bearer_station.centre,
+        child_socket.centre
+    );
+}
