@@ -297,7 +297,7 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: 
         let ds = b.along - a.along;
         let detail = smoothstep(64.0, 420.0, hi * pixels);
         let local = (flags & 64u) != 0u;
-        let curvature = select(0.3 + 0.6 * detail, 0.18 + 24.0 * hi * hi * detail, local);
+        let curvature = select(c_eff / MAX_FLUTE_AMP * (0.04 + 0.45 * detail), 0.18 + 24.0 * hi * hi * detail, local);
         winding += curvature * ds * ds / hi;
     }
     let sag = max(span * turn, 6.0 * bent) + winding;

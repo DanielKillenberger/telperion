@@ -250,7 +250,9 @@ impl Curve {
             let curvature = if local {
                 0.18 + 24. * r * r * detail
             } else {
-                0.3 + 0.6 * detail
+                self.cambial_fluting
+                    * super::super::super::fluting::cambial_weight_and_deriv(r, run.root).0
+                    * (0.04 + 0.45 * detail)
             };
             sag += curvature * (b.along - a.along).powi(2) / r;
         }
