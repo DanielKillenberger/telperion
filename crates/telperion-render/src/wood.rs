@@ -51,10 +51,16 @@ impl Wood {
         }
     }
 
-    /// Uploads a tree's wood as its curve; no wood leaves nothing drawn.
+    /// Uploads a tree's wood as its curve, reusing existing GPU curve buffers
+    /// when capacity allows; no wood leaves nothing drawn.
     pub fn submit(&mut self, gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) {
-        self.curve = (!curve.clusters.is_empty())
-            .then(|| crate::curve::CurveGpu::new(gpu, curve, run_to_limb));
+        if curve.clusters.is_empty() {
+            self.curve = None;
+        } else if let Some(existing) = &mut self.curve {
+            existing.update(gpu, curve, run_to_limb);
+        } else {
+            self.curve = Some(crate::curve::CurveGpu::new(gpu, curve, run_to_limb));
+        }
     }
 
     /// Surfaces the wood for `viewport` whatever the frame's size, or for the

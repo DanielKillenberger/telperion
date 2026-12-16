@@ -1,0 +1,211 @@
+import type { CutOutcome, CutRegion, Obstacle } from "@telperion/render/environment";
+import {
+  validateGrowthResponse,
+  type GrowthWorkerRequest,
+  type GrowthWorkerResponse,
+} from "./growth-protocol";
+
+/* ------------------------------------------------------------------ *
+ * STUDIO GROWTH WORKER CLIENT
+ *
+ * Owns one dedicated Studio growth Web Worker, tracks in-flight RPCs
+ * by monotonic requestId, validates every worker response at the
+ * postMessage boundary, and cancels superseded work cleanly without
+ * piling up a backlog.
+ * ------------------------------------------------------------------ */
+
+export interface WorkerLike {
+  postMessage(message: GrowthWorkerRequest): void;
+  terminate(): void;
+  onmessage: ((event: MessageEvent<unknown>) => void) | null;
+  onerror: ((event: ErrorEvent) => void) | null;
+}
+
+export interface StepPacket {
+  readonly buffer: ArrayBuffer;
+  readonly committed: number;
+  readonly horizon: number;
+  readonly pickBuffer?: ArrayBuffer;
+}
+
+export interface GrowthClient {
+  build(familyWire: string, includeWindMaps: boolean): Promise<ArrayBuffer>;
+  beginGrowth(familyWire: string): Promise<number>;
+  setObstacles(obstacles: readonly Obstacle[]): Promise<void>;
+  growTo(age: number): Promise<number>;
+  cut(region: CutRegion): Promise<CutOutcome>;
+  step(
+    at: number,
+    unfolding: boolean,
+    includeWindMaps: boolean,
+    includePickWood: boolean,
+  ): Promise<StepPacket>;
+  release(): void;
+  dispose(): void;
+}
+
+interface Pending {
+  resolve: (response: GrowthWorkerResponse) => void;
+  reject: (error: Error) => void;
+}
+
+function defaultWorkerFactory(): WorkerLike {
+  return new Worker(new URL("./growth-worker.ts", import.meta.url), { type: "module" });
+}
+
+export class GrowthWorkerClient implements GrowthClient {
+  private worker: WorkerLike | null = null;
+  private disposed = false;
+  private nextId = 1;
+  private pending = new Map<number, Pending>();
+  private readonly factory: () => WorkerLike;
+
+  constructor(factory: () => WorkerLike = defaultWorkerFactory) {
+    this.factory = factory;
+  }
+
+  private ensureWorker(): WorkerLike {
+    if (this.disposed) {
+      throw new Error("Studio growth worker has been disposed.");
+    }
+    if (this.worker !== null) return this.worker;
+    const worker = this.factory();
+    worker.onmessage = (event: MessageEvent<unknown>) => {
+      const response = validateGrowthResponse(event.data);
+      if (response === null) return;
+      const entry = this.pending.get(response.requestId);
+      if (!entry) return;
+      this.pending.delete(response.requestId);
+      if (response.type === "error") {
+        entry.reject(new Error(response.message));
+      } else {
+        entry.resolve(response);
+      }
+    };
+    worker.onerror = (event: ErrorEvent) => {
+      const message = event.message || "Studio growth worker failed unexpectedly.";
+      this.failAll(new Error(message));
+      this.worker?.terminate();
+      this.worker = null;
+    };
+    this.worker = worker;
+    return worker;
+  }
+
+  private failAll(error: Error): void {
+    const entries = [...this.pending.values()];
+    this.pending.clear();
+    for (const entry of entries) entry.reject(error);
+  }
+
+  private send<T extends GrowthWorkerResponse["type"]>(
+    buildRequest: (requestId: number) => GrowthWorkerRequest,
+    expectedType: T,
+  ): Promise<Extract<GrowthWorkerResponse, { type: T }>> {
+    const worker = this.ensureWorker();
+    const requestId = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.pending.set(requestId, {
+        resolve: (response) => {
+          if (response.type !== expectedType) {
+            reject(new Error(`Unexpected worker response "${response.type}" (expected "${expectedType}").`));
+            return;
+          }
+          resolve(response as Extract<GrowthWorkerResponse, { type: T }>);
+        },
+        reject,
+      });
+      try {
+        worker.postMessage(buildRequest(requestId));
+      } catch (error) {
+        this.pending.delete(requestId);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    });
+  }
+
+  async build(familyWire: string, includeWindMaps: boolean): Promise<ArrayBuffer> {
+    const res = await this.send(
+      (requestId) => ({ type: "build", requestId, familyWire, includeWindMaps }),
+      "packet",
+    );
+    return res.buffer;
+  }
+
+  async beginGrowth(familyWire: string): Promise<number> {
+    const res = await this.send(
+      (requestId) => ({ type: "beginGrowth", requestId, familyWire }),
+      "begun",
+    );
+    return res.horizon;
+  }
+
+  async setObstacles(obstacles: readonly Obstacle[]): Promise<void> {
+    const obstaclesJson = JSON.stringify(obstacles);
+    await this.send(
+      (requestId) => ({ type: "setObstacles", requestId, obstaclesJson }),
+      "ok",
+    );
+  }
+
+  async growTo(age: number): Promise<number> {
+    const res = await this.send(
+      (requestId) => ({ type: "growTo", requestId, age }),
+      "ok",
+    );
+    return res.committed ?? 0;
+  }
+
+  async cut(region: CutRegion): Promise<CutOutcome> {
+    const regionJson = JSON.stringify(region);
+    const res = await this.send(
+      (requestId) => ({ type: "cut", requestId, regionJson }),
+      "cut",
+    );
+    return res.outcome;
+  }
+
+  async step(
+    at: number,
+    unfolding: boolean,
+    includeWindMaps: boolean,
+    includePickWood: boolean,
+  ): Promise<StepPacket> {
+    const res = await this.send(
+      (requestId) => ({
+        type: "step",
+        requestId,
+        at,
+        unfolding,
+        includeWindMaps,
+        includePickWood,
+      }),
+      "packet",
+    );
+    return {
+      buffer: res.buffer,
+      committed: res.committed ?? 0,
+      horizon: res.horizon ?? 0,
+      pickBuffer: res.pickBuffer,
+    };
+  }
+
+  release(): void {
+    if (this.worker === null || this.disposed) return;
+    try {
+      this.worker.postMessage({ type: "release" });
+    } catch {
+      // Worker may already be terminating.
+    }
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.failAll(new Error("Studio growth worker disposed."));
+    if (this.worker !== null) {
+      this.worker.terminate();
+      this.worker = null;
+    }
+  }
+}

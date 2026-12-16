@@ -130,7 +130,9 @@ pub struct Select {
     /// Dummy `[0xFFFF_FFFFu32]` sky-visibility buffer bound when no volumetric sky_visibility is present.
     dummy_sky_vis: crate::buffer::Owned,
     limbs: Option<Held>,
+    has_limbs: bool,
     sky_vis: Option<Held>,
+    has_sky_vis: bool,
     placements: Option<Held>,
     masses: Option<Held>,
     deviations: Option<Held>,
@@ -213,7 +215,9 @@ impl Select {
             dummy_limbs,
             dummy_sky_vis,
             limbs: None,
+            has_limbs: false,
             sky_vis: None,
+            has_sky_vis: false,
             compute_layout: shared.compute_layout.clone(),
             draw_layout: shared.draw_layout.clone(),
             placements: None,
@@ -276,6 +280,8 @@ impl Select {
         ] {
             *held = None;
         }
+        self.has_limbs = false;
+        self.has_sky_vis = false;
         (self.compute, self.draw) = (None, None);
         (self.reset, self.levels, self.instances) = (Vec::new(), Vec::new(), 0);
         self.prefix.release();
@@ -287,6 +293,7 @@ impl Select {
     /// takes nothing at all and selects nothing.
     /// `element` is the one drawn, which is the foliage's own or the floret
     /// with its card in front (`card.rs`).
+    #[cfg(test)]
     pub fn submit(
         &mut self,
         gpu: &Gpu,
@@ -294,9 +301,21 @@ impl Select {
         element: &telperion_core::foliage::Element,
         level: Level,
     ) -> Option<telperion_core::surface::Bounds> {
+        self.submit_with_prepared(gpu, foliage, element, level, None, None)
+    }
+
+    pub(crate) fn submit_with_prepared(
+        &mut self,
+        gpu: &Gpu,
+        foliage: &mesh::Foliage,
+        element: &telperion_core::foliage::Element,
+        level: Level,
+        precomputed_masses: Option<&[f32]>,
+        precomputed_limbs: Option<&[u32]>,
+    ) -> Option<telperion_core::surface::Bounds> {
         let crown = crate::submit::crown_of(foliage);
-        self.limbs = None;
-        self.sky_vis = None;
+        self.has_limbs = false;
+        self.has_sky_vis = false;
         self.prefix.submit(&foliage.instances);
         if !foliage.instances.is_empty() && !element.levels.is_empty() {
             buffer::write(
@@ -319,14 +338,32 @@ impl Select {
                     wgpu::BufferUsages::STORAGE,
                     &padded,
                 );
+                self.has_sky_vis = true;
             }
-            let masses = crate::mass::grid(&foliage.instances, crown);
+            if let Some(limbs) = precomputed_limbs.filter(|l| !l.is_empty()) {
+                buffer::write(
+                    gpu,
+                    &mut self.limbs,
+                    "foliage limbs",
+                    wgpu::BufferUsages::STORAGE,
+                    bytemuck::cast_slice(limbs),
+                );
+                self.has_limbs = true;
+            }
+            let computed;
+            let masses = match precomputed_masses {
+                Some(m) => m,
+                None => {
+                    computed = crate::mass::grid(&foliage.instances, crown);
+                    &computed
+                }
+            };
             buffer::write(
                 gpu,
                 &mut self.masses,
                 "foliage masses",
                 wgpu::BufferUsages::STORAGE,
-                bytemuck::cast_slice(&masses),
+                bytemuck::cast_slice(masses),
             );
         }
         self.setup(
@@ -362,7 +399,9 @@ impl Select {
         );
         self.slot = sizes.slot as u32;
         if self.instances == 0 || self.levels.is_empty() {
-            (self.compute, self.draw) = (None, None);
+            self.has_limbs = false;
+        self.has_sky_vis = false;
+        (self.compute, self.draw) = (None, None);
             return;
         }
         self.reset = self
@@ -429,6 +468,7 @@ impl Select {
             wgpu::BufferUsages::STORAGE,
             bytemuck::cast_slice(limbs),
         );
+        self.has_limbs = true;
         self.rebind(gpu);
     }
 
@@ -456,7 +496,9 @@ impl Select {
             &self.scratch,
         )
         else {
-            (self.compute, self.draw) = (None, None);
+            self.has_limbs = false;
+        self.has_sky_vis = false;
+        (self.compute, self.draw) = (None, None);
             return;
         };
         self.compute = Some(bind::compute_group(
@@ -467,13 +509,13 @@ impl Select {
                 placements, deviations, lists, counts, arguments, scratch, starts,
             ],
         ));
-        let limbs_buf: &wgpu::Buffer = match &self.limbs {
-            Some(held) => held.buffer(),
-            None => &self.dummy_limbs,
+        let limbs_buf: &wgpu::Buffer = match (&self.limbs, self.has_limbs) {
+            (Some(held), true) => held.buffer(),
+            _ => &self.dummy_limbs,
         };
-        let sky_vis_buf: &wgpu::Buffer = match &self.sky_vis {
-            Some(held) => held.buffer(),
-            None => &self.dummy_sky_vis,
+        let sky_vis_buf: &wgpu::Buffer = match (&self.sky_vis, self.has_sky_vis) {
+            (Some(held), true) => held.buffer(),
+            _ => &self.dummy_sky_vis,
         };
         self.draw = Some(bind::draw_group(
             gpu,

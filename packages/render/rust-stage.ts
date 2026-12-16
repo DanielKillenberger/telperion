@@ -91,6 +91,8 @@ export interface Stage {
    *  light's clock is the page's again, and the camera returns to where it
    *  stood before the pair. */
   setTree(family: Family): Submitted;
+  /** Uploads a pre-packed `STP1` Studio worker packet onto the GPU. */
+  submitStudio?(family: Family, packet: Uint8Array): Submitted;
   /** Stands two trees side by side on the canvas, the first on the left
    *  (`Renderer.setPair`), and frames both. Throws for a family either
    *  refuses, leaving the canvas and the camera as they were. */
@@ -505,6 +507,9 @@ export async function createStage(
       side = next;
     },
     setTree: (family) => single(replace(renderer.setTree(family))),
+    submitStudio: renderer.submitStudio
+      ? (family, packet) => single(replace(renderer.submitStudio!(family, packet)))
+      : undefined,
     setPair: (first, second) => {
       // A session in flight draws one tree with its own camera between its awaits.
       if (measuring) throw new Error("a timing session is measuring the tree on the canvas: a pair waits for it");

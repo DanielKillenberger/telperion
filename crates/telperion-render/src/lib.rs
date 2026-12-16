@@ -42,6 +42,8 @@ mod shot;
 mod ssao;
 #[cfg(not(target_arch = "wasm32"))]
 mod structure;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod studio_wire;
 mod submit;
 mod sun;
 mod timing;
@@ -307,22 +309,79 @@ impl Renderer {
     /// measurement asks what the leaves cost. The level travels with the tree
     /// rather than sitting on the renderer, so no later frame inherits it.
     pub fn submit_at(&mut self, mesh: &TreeMesh, level: Level) -> Result<Submitted> {
-        fits(&self.gpu.device.limits(), mesh)?;
         let blade = material_atlas::anatomy(&mesh.foliage.element)?;
+        self.submit_inner(mesh, level, blade, None, None, None, None)
+    }
+
+    /// Uploads a pre-packed Studio worker packet, skipping main-thread mass
+    /// grid construction and (when supplied) spatial leaf-to-limb resolution.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn submit_studio(
+        &mut self,
+        packet: &studio_wire::StudioPacket,
+    ) -> Result<Submitted> {
+        self.submit_inner(
+            &packet.mesh,
+            Level::default(),
+            packet.blade,
+            packet.foliage_masses.as_deref(),
+            packet.organ_masses.as_deref(),
+            packet.foliage_limbs.as_deref(),
+            packet.organ_limbs.as_deref(),
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn submit_inner(
+        &mut self,
+        mesh: &TreeMesh,
+        level: Level,
+        blade: material_atlas::Anatomy,
+        foliage_masses: Option<&[f32]>,
+        organ_masses: Option<&[f32]>,
+        foliage_limbs: Option<&[u32]>,
+        organ_limbs: Option<&[u32]>,
+    ) -> Result<Submitted> {
+        fits(&self.gpu.device.limits(), mesh)?;
+        let lazy_foliage = foliage_limbs.is_none().then_some(&mesh.foliage.instances);
+        let lazy_organ = organ_limbs
+            .is_none()
+            .then(|| mesh.organ.as_ref().map(|o| &o.instances))
+            .flatten();
+        if foliage_limbs.is_some() || organ_limbs.is_some() {
+            let mut next_wind = wind::WindSolver::default();
+            next_wind.set_tree(&mesh.curve, mesh.motion, mesh.bounds, lazy_foliage, lazy_organ);
+            let limb_cap = next_wind.limb_count().max(1) as u32;
+            for limbs in [foliage_limbs, organ_limbs].into_iter().flatten() {
+                if limbs.iter().any(|&id| id >= limb_cap) {
+                    return Err(RenderError::InvalidInput(
+                        "studio packet limb index out of range".into(),
+                    ));
+                }
+            }
+            self.wind = next_wind;
+        } else {
+            self.wind.set_tree(
+                &mesh.curve,
+                mesh.motion,
+                mesh.bounds,
+                lazy_foliage,
+                lazy_organ,
+            );
+        }
         self.sun.forget();
         self.last_selection = None;
         self.colliders.clear();
-        self.wind.set_tree(
-            &mesh.curve,
-            mesh.motion,
-            mesh.bounds,
-            Some(&mesh.foliage.instances),
-            mesh.organ.as_ref().map(|o| &o.instances),
-        );
         self.wood
             .submit(&self.gpu, &mesh.curve, self.wind.run_to_limb());
-        let crown = self.foliage.submit(&self.gpu, &mesh.foliage, level);
-        self.submit_organ(mesh.organ.as_ref(), level);
+        let crown = self.foliage.submit_with_prepared(
+            &self.gpu,
+            &mesh.foliage,
+            level,
+            foliage_masses,
+            foliage_limbs,
+        );
+        self.submit_organ_with_prepared(mesh.organ.as_ref(), level, organ_masses, organ_limbs);
         let sun = self.scene.row().sun_azimuth;
         self.scene
             .place_figure(&self.gpu, scene::figure_placement(mesh.bounds, sun).0);
@@ -355,10 +414,18 @@ impl Renderer {
 
     /// Uploads the flowers, or lets the last tree's go where there are
     /// none, so no later tree inherits or is charged for them.
-    fn submit_organ(&mut self, organ: Option<&telperion_core::mesh::Foliage>, level: Level) {
+    fn submit_organ_with_prepared(
+        &mut self,
+        organ: Option<&telperion_core::mesh::Foliage>,
+        level: Level,
+        masses: Option<&[f32]>,
+        limbs: Option<&[u32]>,
+    ) {
         self.bloom.count = organ.map_or(0, |o| o.instances.len() as u32);
         self.bloom.bounds = match organ {
-            Some(o) => self.organ.submit(&self.gpu, o, level),
+            Some(o) => self
+                .organ
+                .submit_with_prepared(&self.gpu, o, level, masses, limbs),
             None => {
                 self.organ.release();
                 None

@@ -132,8 +132,8 @@ pub(crate) struct Shared {
 impl Shared {
     pub(super) fn new(gpu: &Gpu, curve: &CurveGpu, budgets: [Budget; 2]) -> Self {
         use wgpu::BufferUsages as U;
-        let per = u64::from(curve.count.max(1)) * 16;
-        let blocks = u64::from(curve.count.div_ceil(256).max(1)) * 16;
+        let per = ((u64::from(curve.count.max(1)) * 16) as f64 * 1.25).ceil() as u64;
+        let blocks = ((u64::from(curve.count.div_ceil(256).max(1)) * 16) as f64 * 1.25).ceil() as u64;
         let bytes = Self::wanted(budgets);
         let output = U::STORAGE | U::COPY_SRC;
         Self {
@@ -160,9 +160,18 @@ impl Shared {
         std::array::from_fn(|k| a[k].max(b[k]).max(base[k]))
     }
 
-    /// Whether these are the buffers `budgets` ask for.
-    pub(super) fn fits(&self, budgets: [Budget; 2]) -> bool {
-        self.bytes == Self::wanted(budgets)
+    /// Whether these buffers already satisfy `count` clusters and `budgets`
+    /// without excessive over-allocation.
+    pub(super) fn fits(&self, count: u32, budgets: [Budget; 2]) -> bool {
+        let per = u64::from(count.max(1)) * 16;
+        let blocks = u64::from(count.div_ceil(256).max(1)) * 16;
+        if self.counts.size() < per || self.offsets.size() < per || self.block.size() < blocks {
+            return false;
+        }
+        let wanted = Self::wanted(budgets);
+        (0..3).all(|k| {
+            self.bytes[k] >= wanted[k] && self.bytes[k] <= wanted[k].saturating_mul(2).max(65536)
+        })
     }
 
     pub(super) fn bytes(&self) -> u64 {

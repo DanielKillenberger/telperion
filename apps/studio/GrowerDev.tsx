@@ -41,6 +41,7 @@ import { ExportDialog } from "./ExportDialog";
 import { ExportWorkerClient, type SpecimenSnapshot } from "./export-client";
 import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, type Scene, release, stageRun } from "./grow-in";
+import { GrowthWorkerClient } from "./growth-client";
 import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, LightingRigSwitcher, Telemetry } from "./Lighting";
 import { LightCycle, PairBar, useTwoTrees } from "./TwoTrees";
@@ -206,6 +207,7 @@ export function GrowerDev() {
     const canvas = canvasRef.current;
     if (canvas === null) return;
     let cancelled = false;
+    let growthWorker: GrowthWorkerClient | null = null;
     createStage(canvas, {
       poke: poke.events,
       onError: (message) => { if (!cancelled) setBuildError(message); },
@@ -216,11 +218,15 @@ export function GrowerDev() {
         stageRef.current = stage;
         const held: Held = { growth: null, family: null, scene: null };
         heldRef.current = held;
+        growthWorker = typeof Worker !== "undefined" ? new GrowthWorkerClient() : null;
         buildsRef.current = latestBuild(stageRun(stage, held, toFamily, {
           growing: setGrowing,
           built: (ms) => { lastBuildMs.current = ms; },
           cut: (event, outcome) => envRef.current?.cutMade(event, outcome),
-        }));
+        }, growthWorker ? {
+          worker: growthWorker,
+          windActive: () => (stage.scene().windStrength ?? 0) > 0,
+        } : undefined));
         setReady(true);
         setBuildError(null);
       },
@@ -231,6 +237,8 @@ export function GrowerDev() {
       buildsRef.current?.dispose();
       buildsRef.current = null;
       if (heldRef.current !== null) release(heldRef.current);
+      growthWorker?.dispose();
+      growthWorker = null;
       stageRef.current?.dispose();
       stageRef.current = null;
       setReady(false);

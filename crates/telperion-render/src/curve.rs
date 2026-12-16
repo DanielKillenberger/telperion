@@ -120,12 +120,35 @@ fn filled(gpu: &Gpu, label: &str, data: &[u8]) -> Owned {
     b
 }
 
-/// `curve`'s sections packed on the device, one of none where it has none.
-pub(crate) fn sections(gpu: &Gpu, curve: &Curve) -> Owned {
+fn write_reused(gpu: &Gpu, slot: &mut Owned, label: &str, data: &[u8]) {
+    let needed = (data.len() as u64).max(256).div_ceil(256) * 256;
+    let cur = slot.size();
+    if cur < needed || cur > needed.saturating_mul(4).max(1 << 20) {
+        let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC;
+        let limit = (gpu.device.limits().max_buffer_size / 256) * 256;
+        let grown = (((needed as f64) * 1.25).ceil() as u64)
+            .div_ceil(256)
+            .saturating_mul(256)
+            .min(limit)
+            .max(needed);
+        *slot = target::buffer(gpu, label, grown, usage);
+    }
+    if !data.is_empty() {
+        gpu.queue.write_buffer(slot, 0, data);
+    }
+}
+
+fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
     let mut sections: Vec<[f32; SECTION_FLOATS]> = curve.packed_sections();
     if sections.is_empty() {
         sections.push([0.0; SECTION_FLOATS]);
     }
+    sections
+}
+
+/// `curve`'s sections packed on the device, one of none where it has none.
+pub(crate) fn sections(gpu: &Gpu, curve: &Curve) -> Owned {
+    let sections = pack_sections(curve);
     filled(gpu, "curve sections", bytemuck::cast_slice(&sections))
 }
 
@@ -193,6 +216,50 @@ impl CurveGpu {
             surfaced_camera: None,
             feedback: [Feedback::new(gpu), Feedback::new(gpu)],
         }
+    }
+
+    /// Replaces the uploaded curve in place, reusing GPU storage buffers
+    /// (`points`, `clusters`, `sections`, and `Shared`) whenever capacity allows.
+    pub(crate) fn update(&mut self, gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) {
+        let points: Vec<[u32; POINT_WORDS]> = curve.packed();
+        let clusters: Vec<[u32; GPU_CLUSTER_WORDS]> = curve
+            .packed_clusters()
+            .into_iter()
+            .zip(curve.clusters.iter())
+            .map(|(core, c)| {
+                let mut words = [0u32; GPU_CLUSTER_WORDS];
+                words[..CLUSTER_WORDS].copy_from_slice(&core);
+                words[CLUSTER_WORDS] = run_to_limb.get(c.run as usize).copied().unwrap_or(0);
+                words
+            })
+            .collect();
+        let sections = pack_sections(curve);
+        write_reused(gpu, &mut self.points, "curve points", bytemuck::cast_slice(&points));
+        write_reused(gpu, &mut self.clusters, "curve clusters", bytemuck::cast_slice(&clusters));
+        write_reused(gpu, &mut self.sections, "curve sections", bytemuck::cast_slice(&sections));
+        let per_slice = (BINDING / 256) * 256 / 4;
+        let words = points.len() as u64 * POINT_WORDS as u64;
+        self.point_slice = per_slice.min(words);
+        self.point_bytes = words * 4;
+        self.count = clusters.len() as u32;
+        self.demand = curve.demand();
+        self.shape = [
+            curve.lobe_depth as f32,
+            curve.twist_rate as f32,
+            curve.height as f32,
+            0.0,
+        ];
+        self.lobes = curve.lobes;
+        self.collars.clear();
+        self.collars
+            .extend(curve.collars.iter().copied().take(MAX_TRUNK_COLLARS));
+        // Rebuild lightweight target bind groups for the updated curve slices
+        // while retaining `self.shared` whenever its capacity still fits.
+        self.camera = None;
+        self.sun = None;
+        self.views = None;
+        self.surfaced_camera = None;
+        self.feedback = [Feedback::new(gpu), Feedback::new(gpu)];
     }
 
     /// Bytes on the device: the curve, the views' shared buffers, each
@@ -323,7 +390,7 @@ impl CurveGpu {
                 Budget::ZERO
             },
         ];
-        if self.shared.as_ref().is_none_or(|s| !s.fits(wanted)) {
+        if self.shared.as_ref().is_none_or(|s| !s.fits(self.count, wanted)) {
             self.forget();
             self.shared = Some(Shared::new(gpu, self, wanted));
         }
