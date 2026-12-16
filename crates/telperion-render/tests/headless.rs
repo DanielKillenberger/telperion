@@ -32,3 +32,31 @@ fn a_tree_reaches_the_pixels() {
     assert!(report.tube_triangles > 0, "no wood was surfaced");
     assert_eq!(report.overrun, 0);
 }
+
+#[test]
+fn a_still_after_moving_into_the_crown_keeps_the_supporting_twig() {
+    use telperion_core::{math::Vec3, presets::Preset};
+    use telperion_render::Camera;
+    let Some(gpu) = gpu() else { return };
+    let mut family = Preset::from_id("oregon-white-oak").unwrap().parameters();
+    family.skeleton.seed = 42;
+    family.age = 40.;
+    let tree = mesh::build(&family).unwrap();
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    renderer.submit(&tree).unwrap();
+    renderer.set_family(&family);
+    let hero = hero_pose(tree.bounds, 16. / 9., GROUND_REACH);
+    render(&mut renderer, &hero, 1280, 720).unwrap();
+    // The paired QA camera is 42 cm from an outer leaf.
+    let close = Camera {
+        position: Vec3::new(4.17140563, 5.98103691, -0.34399849),
+        target: Vec3::new(4.4052072, 6.19103691, -0.06536463),
+        field_of_view: 2. * (22_f64.to_radians().tan() * 9. / 16.).atan().to_degrees(),
+        near: 0.001,
+        far: 500.,
+    };
+    render(&mut renderer, &close, 1280, 720).unwrap();
+    let report = renderer.curve_report().unwrap();
+    assert_eq!(report.overrun, 0, "{report:?}");
+    assert!(report.tube_triangles > 0);
+}

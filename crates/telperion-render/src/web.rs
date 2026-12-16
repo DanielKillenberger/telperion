@@ -479,6 +479,11 @@ impl WebRenderer {
         let order = std::sync::atomic::Ordering::Relaxed;
         let failed = live.trees().any(|tree| tree.frame_error().is_some());
         let in_flight = live.drawing.load(order);
+        // A jump into the crown can exhaust the previous view's wood
+        // capacity. Apply completed feedback even when the camera stopped.
+        if !in_flight && live.trees().any(|tree| tree.wood.camera_grew()) {
+            live.redraw.ask();
+        }
         let wind_active = (live.renderer.scene().wind_strength > 0.0
             || live.renderer.wind_touched())
             && live.renderer.view() != View::Leaf;

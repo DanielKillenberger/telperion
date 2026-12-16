@@ -54,7 +54,7 @@ All 12 shots are rendered at `1280x720` into a 16-bit float render target (`RTF_
 | `02b_ground_shadow_trunk_only.png` | Exact same camera, light, locked exposure, frozen pose, and visible leaves as `02`, toggling **only** `LeafInstances` shadow casting (`SetCastShadow(false)` / `bCastDynamicShadow = false`), strictly isolating the cast leaf shadow delta. |
 | `03_bark_macro_closeup.png` | Tight macro close-up of the sunlit lower oak trunk and root flare under 30° raking sunlight, verifying 4-pass fracture bark plates, POM, directional horizon self-shadowing, close-up micro-fibre, lichen rosettes, and girth-gated 3D trunk silhouette displacement. |
 | `03b_bark_rotated_sun.png` | Exact same camera as `03` with the sun azimuth rotated by +95° (at constant `-30°` pitch) to verify directional sunlight/normal lighting response (combined direct N·L + POM horizon response, not isolated POM-only proof). |
-| `04_canopy_leaf_closeup.png` | Close-up of an outer sunlit/side-lit oak foliage cluster and twigs, verifying 1024² SDF `BLEND_Masked` lobed silhouettes, bullation/venation normals, per-instance color variation, physical dielectric cuticle reflectance (`leaf_sheen` bounded non-metallic), unboosted canonical `leaf_transmittance_albedo` backlit SSS, and twig attachment. |
+| `04_canopy_leaf_closeup.png` | Close-up of an outer sunlit/side-lit oak foliage cluster and twigs, verifying 1024² SDF `BLEND_Masked` lobed silhouettes, bullation/venation normals, per-instance color variation, physical dielectric cuticle reflectance (`leaf_sheen` bounded non-metallic), unboosted canonical `leaf_optical_transmittance` backlit SSS, and twig attachment. |
 | `05_maple_full_tree.png` | 3/4 establishing view of Age-20 Japanese Maple showing crimson crown silhouette, smooth fine grey-brown bark, and ground shadow. |
 | `06_maple_leaf_closeup.png` | Close-up of sunlit outer Japanese Maple 7-ray serrated palmate leaves verifying crisp `BLEND_Masked` SDF cutouts, palmate venation, cuticle sheen, and unboosted backlit SSS. |
 | `06b_maple_leaf_grazing.png` | Grazing-angle close-up of the same outer Japanese Maple leaf cluster to permanently regression-test against double-Fresnel blue-cyan / purple metallic foil at shallow viewing angles. |
@@ -86,3 +86,39 @@ Passing `scripts/check-ue-visual-qa.py` is **necessary but never sufficient**. E
 - Unmistakable, crisp 3D fissured procedural oak bark relief, directional light/horizon response, and smooth grey-brown maple bark (`03`, `03b`, `08`).
 - Natural leaf venation, crisp 1024² SDF lobed & 7-ray palmate cutouts, per-leaf color variation, dual-lobe cuticle sheen, backlit subsurface scattering, and solid branch attachment (`04`, `06`).
 - Zero visual defects (inverted faces, washed-out lighting, UV seams, or floating geometry).
+
+## Matched leaf optics gallery
+
+After the normal QA run, capture the same seed and cameras on both engines.
+The commandlet exports centimetres and horizontal field of view. The Studio
+example converts these to metres, Y up and vertical field of view. It uses
+the native wgpu backend of the Studio renderer. Check the browser separately
+as described in [GPU tests](gpu-tests.md).
+
+```bash
+gallery=/tmp/telperion-gallery/engine-agnostic-leaf-translucency
+for id in oregon-white-oak japanese-maple silver-birch norway-spruce; do
+  age=40
+  mode=--leaf-optics
+  if [[ $id != norway-spruce ]]; then mode=--leaf-detail; fi
+  if [[ $id == japanese-maple ]]; then age=20; mode=--leaf-tip; fi
+  scripts/ue-visual-qa.sh --skip-cargo "$mode" --preset="$id" --age="$age" --out="$gallery/ue/$id" || break
+done
+flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~ \
+  cargo run --profile ci -p telperion-render --example leaf_optics -- "$gallery"
+```
+
+Compare the oak faces at 10 cm. The key turns with the camera for `lower`,
+while the backlight is offset 12° horizontally and vertically from the
+view axis. Compare `backlit` to `backlit-opaque` (only strength changes)
+and `sky-only` (only the sun is disabled). The check images mark upper tissue
+red and lower tissue blue. With the browser tree captures in `browser/<id>/`,
+run `python3 scripts/check-leaf-optics.py "$gallery"` for winding, tip,
+spruce, front-lit ordering, twig continuity, maple red clipping and
+zero-light checks. For static browser shots, call `frame()` on animation
+frames until it returns false so that wood demand has settled.
+Inspect the outer and interior branches and compare the interior with Lumen
+enabled in the same view. Read the Substrate state from the commandlet log.
+The forest pass prints mean red- and green-pixel luminance and tier counts for every
+metre from 50 to 10, keeping three stills. Inspect them together with the
+mip error test since a moving view also changes the visible leaves.
