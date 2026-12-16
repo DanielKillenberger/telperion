@@ -126,7 +126,7 @@ impl ElementBucket {
                 let staging = BucketStaging {
                     positions,
                     normals,
-                    coords,
+                    coords: foliage::coordinates(element),
                     indices: bundle.indices,
                     morph_targets: bundle.targets,
                 };

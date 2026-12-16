@@ -15,17 +15,17 @@ use telperion_core::Error;
 
 pub use materials::{
     telperion_bake_bark_maps, telperion_bake_leaf_maps, telperion_baked_maps_free,
-    telperion_baked_maps_view, telperion_mesh_material_params_v2, TelperionBakedMaps,
-    TelperionBakedMapsView, TelperionUnifiedMaterialParams,
+    telperion_baked_maps_view, telperion_mesh_blade_variation, telperion_mesh_material_params_v2,
+    TelperionBakedMaps, TelperionBakedMapsView, TelperionUnifiedMaterialParams,
 };
 pub use mesh::{
     telperion_mesh_colliders, telperion_mesh_foliage, telperion_mesh_foliage_attributes,
-    telperion_mesh_free, telperion_mesh_leaf_element, telperion_mesh_material,
-    telperion_mesh_organ_element, telperion_mesh_procedural_pbr, telperion_mesh_wood,
-    telperion_mesh_wood_attributes, TelperionCapsule, TelperionColliderView, TelperionElementView,
-    TelperionFoliageAttributesView, TelperionFoliageInstance, TelperionFoliageView,
-    TelperionMaterialInfo, TelperionMesh, TelperionProceduralPbrInfo, TelperionWoodAttributesView,
-    TelperionWoodView,
+    telperion_mesh_free, telperion_mesh_leaf_element, telperion_mesh_leaf_frames,
+    telperion_mesh_material, telperion_mesh_organ_element, telperion_mesh_procedural_pbr,
+    telperion_mesh_wood, telperion_mesh_wood_attributes, TelperionCapsule, TelperionColliderView,
+    TelperionElementView, TelperionFoliageAttributesView, TelperionFoliageInstance,
+    TelperionFoliageView, TelperionMaterialInfo, TelperionMesh, TelperionProceduralPbrInfo,
+    TelperionWoodAttributesView, TelperionWoodView,
 };
 pub use params::{
     telperion_param_count, telperion_params_blend, telperion_params_default,

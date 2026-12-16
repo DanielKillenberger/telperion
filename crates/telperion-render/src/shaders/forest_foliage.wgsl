@@ -39,7 +39,7 @@ struct ForestMaterialGpu {
     lichen: vec4<f32>,
     blade_surface: vec4<f32>,
     bark_tint: vec4<f32>,
-    bark_height: vec4<f32>,
+    bark_height: vec4<f32>, // height, span, blade expansion and chroma variation
     atlas_layers: vec4<u32>, // bark, leaf, reserved, reserved
 };
 
@@ -99,8 +99,9 @@ override single_sample: bool = false;
 
 struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
-    // Map the curved sheet to its uncurled shadow caster before interpolation.
+    // Only dormant materials retain the historical planar caster.
     @location(9) caster: vec3f,
+    @location(10) @interpolate(flat) flush_seed: vec2f,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     @location(2) @interpolate(flat) leaf: vec4<f32>,
@@ -115,12 +116,6 @@ struct Varying {
 
 fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
     return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
-}
-
-/// Tree-local shading & wind-phase seed derived from packed leaf/cluster words
-/// (invariant to page offsets across shared `FoliageArena` and `DetailFoliagePage`).
-fn forest_leaf_seed(w: vec3<u32>, tree_id: u32) -> u32 {
-    return w.x ^ (w.y * 1664525u) ^ (w.z * 1013904223u) ^ (tree_id * 2654435761u);
 }
 
 fn forest_shadow_tap(uv: vec2<f32>, z: f32) -> f32 {
@@ -225,7 +220,8 @@ fn vertex(
     @builtin(vertex_index) vertex_idx: u32,
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
-    @location(2) coord: vec2<f32>,
+    @location(2) template_uv: vec2<f32>,
+    @location(3) sheet: vec4f,
 ) -> Varying {
     let item = packed[draw_slot.x + instance];
     let tree_id = item.tree_id;
@@ -326,12 +322,17 @@ fn vertex(
     let cos_y = tree.sin_cos_mat_h.y;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
 
+    let coord = sheet_coord(template_uv, sheet, mat.bark_height.z);
     var bend = 0.0;
+    var expanded = mesh_pos;
     var curl_pos = mesh_pos;
     let curl_nrm = mesh_nrm;
     let lod_keep = 1.0 - lod_morph;
     if (!is_clay() && coord.x > 0.0 && lod_keep > 0.001) {
-        let curl = leaf_surface_curl(coord, offsets, mat.leaf_detail.x);
+        let delta = leaf_offset(sheet, curl_nrm, coord.x, offsets, mat.bark_height.z) * lod_keep;
+        expanded += delta;
+        curl_pos = expanded;
+        let curl = leaf_surface_curl(coord, offsets, mat.leaf_detail.x, mat.bark_height.z);
         bend = curl.x * lod_keep * eff_scale;
         curl_pos += normalize(curl_nrm) * (curl.x * lod_keep);
     }
@@ -417,7 +418,8 @@ fn vertex(
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
     out.normal = world_nrm;
     out.world = world_pos;
-    out.caster = world_pos - world_nrm * bend;
+    out.caster = world_pos - world_nrm * select(bend, 0.0, mat.bark_height.z > 0.0);
+    out.flush_seed = shaft_seed(sheet, offsets);
     out.leaf = vec4<f32>(offsets, crown_depth, overhead);
     out.coord = coord;
     out.outward_withered = vec4<f32>(outward_world, own_withered);
@@ -430,7 +432,7 @@ fn vertex(
         * sin(dot(local_seat, vec3<f32>(-1.4, 0.8, 2.1)));
     out.warmth = (phase - 0.5 + 0.55 * sector)
         * min(0.32, mat.leaf_variation.w - mat.leaf_variation.z) * (1.0 - own_withered);
-    out.mesh_pos = vec4<f32>(mesh_pos, lod_keep);
+    out.mesh_pos = vec4<f32>(expanded, lod_keep);
     return out;
 }
 
@@ -487,6 +489,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
             in.coord,
             in.leaf.xy,
             mat.leaf_detail.x,
+            mat.bark_height.z,
             dpdx_m,
             dpdy_m,
             dpdx_c,
@@ -512,6 +515,8 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.warmth;
     let age = (in.leaf.x-0.5)*(mat.leaf_variation.w-mat.leaf_variation.z);
     var pigment = leaf_pigment(front,face,shape.z,age,modulation-1.0);
+    pigment = leaf_flush(pigment, in.coord, in.flush_seed, 1.0 - in.leaf.z,
+        mat.bark_height.w * (1.0 - in.outward_withered.w));
     // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
     // healthy crowns (dormant on withered/autumn leaves or zero-variation tests).
     let var_active = smoothstep(0.0, 0.02, abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z));

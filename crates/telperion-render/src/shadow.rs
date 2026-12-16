@@ -197,6 +197,7 @@ impl Shadow {
         wind: [[f32; 4]; 4],
         contact_posed: bool,
         twig_slots: &crate::wind::TwigSlots,
+        form: [f32; 2],
     ) {
         write_light(
             gpu,
@@ -210,6 +211,7 @@ impl Shadow {
             1.0,
             contact_posed,
             twig_slots,
+            form,
         );
     }
 
@@ -344,6 +346,7 @@ pub(crate) fn light_uniform(
     wind_blend: f32,
     contact_posed: bool,
     twig_slots: &crate::wind::TwigSlots,
+    form: [f32; 2],
 ) -> [f32; LIGHT_FLOATS] {
     let mut uniform = [0.0f32; LIGHT_FLOATS];
     uniform[..16].copy_from_slice(&light.view_projection);
@@ -361,6 +364,7 @@ pub(crate) fn light_uniform(
     uniform[40..44].copy_from_slice(&wind[2]);
     uniform[44..48].copy_from_slice(&wind[3]);
     uniform[48] = twig_slots.count as f32;
+    uniform[49..51].copy_from_slice(&form);
     uniform[52..].copy_from_slice(bytemuck::cast_slice(&twig_slots.slots));
     uniform
 }
@@ -379,6 +383,7 @@ pub(crate) fn write_light(
     wind_blend: f32,
     contact_posed: bool,
     twig_slots: &crate::wind::TwigSlots,
+    form: [f32; 2],
 ) {
     let uniform = light_uniform(
         light,
@@ -390,6 +395,7 @@ pub(crate) fn write_light(
         wind_blend,
         contact_posed,
         twig_slots,
+        form,
     );
     gpu.queue
         .write_buffer(buffer, 0, bytemuck::cast_slice(&uniform));

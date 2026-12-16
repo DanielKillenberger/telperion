@@ -33,3 +33,13 @@ Every raw BEFORE PNG (10 files in gitignored `raw/before/`, captured on `98fd21b
   - Round 2 (`ab00e8db9`): `NEEDS_WORK` (fixed `S10/C10/I8`, `S11/C9/I9`, `C8`, `I7`, `C11`; escalated `S12/I2` to parent host -> Option A approved in `bc0c3b11`).
   - Round 3 (`f2035e48e`): `NEEDS_WORK` (fixed `S10/I8` spiral-only derivative & `S13/C12/I10` Studio named refusal; declined `S12/I2` per Option A).
   - Round 4 (`3e95f1022`): **Contracts `SHIP`**, **Integration `SHIP`**, **Correctness 0 technical/security findings** (verified Option A works as described; only held `S12` procedurally pending human-signed scope amendment, already explicitly ruled declined by parent host `bc0c3b11`).
+
+## Integration with PR #260 on 16 Dec 2026
+
+Master at `4787486a1` reserves wires 402 and 403 for leaf form and chroma variation.
+For the combined catalogue these ranks supersede the original assignments above and
+in the design. Cambial fluting and spiral grain occupy 404 and 405 respectively.
+The catalogue has 403 rows with 13 through 15 retired. Comparing all 12 generated
+families against both parents showed each matches master's material and PR #261's
+surface, with all other fields identical. The visual evidence above is from the
+original build.

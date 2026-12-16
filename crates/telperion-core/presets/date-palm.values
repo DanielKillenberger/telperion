@@ -215,3 +215,6 @@
 /traits/form/twigPlagiotropy = 0.0
 /traits/form/twigLightSeek = 0.0
 /traits/form/twigForkProb = 0.0
+
+/material/leafFormVariation = 0.25
+/material/leafChromaVariation = 0.34

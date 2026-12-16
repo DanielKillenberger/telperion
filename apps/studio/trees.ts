@@ -168,9 +168,11 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   }
   const { form, wood } = copy.traits;
   const { light } = copy.supernatural;
-  const { element, canopy, surface } = copy;
+  const { element, canopy, surface, material } = copy;
   if (surface.cambialFluting === undefined) surface.cambialFluting = 0;
   if (surface.spiralGrain === undefined) surface.spiralGrain = 0;
+  if (material.leafFormVariation === undefined) material.leafFormVariation = 0;
+  if (material.leafChromaVariation === undefined) material.leafChromaVariation = 0;
   if (form.limbLift === undefined) form.limbLift = 0;
   if (form.apicalRelax === undefined) form.apicalRelax = 0;
   if (form.apicalRelaxHeightM === undefined) form.apicalRelaxHeightM = 0;

@@ -166,7 +166,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub cambial_fluting: f64 = "cambialFluting" "share"
             Rail::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 402,
+            wire: 404,
             check: value(Site::Surface, 2, "cambialFluting"),
             note: "Attenuates smoothly to zero on slender branches and twigs so fluting expresses \
                 only on thickened trunks and major scaffolds; varies organically across specimen seeds.",
@@ -180,7 +180,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub spiral_grain: f64 = "spiralGrain" "turns / 2"
             Rail::closed(-1.0, 1.0) => [Expand] {
-            wire: 403,
+            wire: 405,
             check: value(Site::Surface, 3, "spiralGrain"),
             dial: bounded("spiral_grain", "helical spiral grain and twisted trunk vascular flow",
                 [0.15, 0.35]),

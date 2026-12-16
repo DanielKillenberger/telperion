@@ -269,6 +269,10 @@ export interface Family {
     bloomEyeBlue: number;
     /** How far up each petal from its base the eye reaches, as a share of the petal's length. Zero is no eye: the petal and its stamens are the petal's colour. */
     bloomEyeShare: number;
+    /** Individual differences in blade expansion and folding during growth. */
+    leafFormVariation: number;
+    /** Pigment variation with leaf maturation and exposure to open sky. */
+    leafChromaVariation: number;
     /** The hue offsets one leaf may take, as a fraction of the colour circle. */
     hueRangeLow: number;
     /** The upper end of the hue offsets `hue_range_low` opens. */
@@ -1017,6 +1021,8 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/material/bloomEyeGreen", label: "bloom eye green", kind: "real", optional: false, meaning: "The green channel of `bloom_eye_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no age flowering, or `bloomEyeShare` zero", reach: "mature", group: "flowers" },
   { path: "/material/bloomEyeBlue", label: "bloom eye blue", kind: "real", optional: false, meaning: "The blue channel of `bloom_eye_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no age flowering, or `bloomEyeShare` zero", reach: "mature", group: "flowers" },
   { path: "/material/bloomEyeShare", label: "bloom eye share", kind: "real", optional: false, meaning: "How far up each petal from its base the eye reaches, as a share of the petal's length. Zero is no eye: the petal and its stamens are the petal's colour.", unit: "share of the petal", low: 0, high: 1, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
+  { path: "/material/leafFormVariation", label: "leaf form variation", kind: "real", optional: false, meaning: "Individual differences in blade expansion and folding during growth.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
+  { path: "/material/leafChromaVariation", label: "leaf chroma variation", kind: "real", optional: false, meaning: "Pigment variation with leaf maturation and exposure to open sky.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
   { path: "/material/hueRangeLow", label: "hue range low", kind: "real", optional: false, meaning: "The hue offsets one leaf may take, as a fraction of the colour circle.", unit: "-", low: -0.5, high: 0.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [-0.5, 0], step: 0.0025 } },
   { path: "/material/hueRangeHigh", label: "hue range high", kind: "real", optional: false, meaning: "The upper end of the hue offsets `hue_range_low` opens.", unit: "-", low: -0.5, high: 0.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 0.5], step: 0.0025 } },
   { path: "/material/brightnessRangeLow", label: "brightness range low", kind: "real", optional: false, meaning: "The brightness offsets one leaf may take, about no change at all.", unit: "-", low: -1, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [-1, 0], step: 0.015 } },
@@ -1296,5 +1302,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/sinuosity", label: "sinuosity", kind: "real", optional: false, meaning: "Horizontal heading wander amplitude and gentle vertical undulation along surface roots.", unit: "rad", low: 0, high: 1.5, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/forking", label: "forking", kind: "real", optional: false, meaning: "Expected area-conserving fork sites per 1.2 metres of surface root run.", unit: "1/1.2m", low: 0, high: 3, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "7e808312428506a9";
+export const PARAMETERS_REVISION = "a5361b26fafa34b5";
 export const CORE_VERSION = "0.1.0";
