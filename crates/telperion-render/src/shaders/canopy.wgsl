@@ -54,16 +54,17 @@ fn through_crown(chord: f32, shade: f32) -> f32 {
     return max(1.0 - shade * chord, 0.0);
 }
 
-// Peak-normalized Henyey-Greenstein phase (g = 0.45). The directional
+// UE TwoSidedBxDF wrap times GGX. Incident already includes 1/pi,
+// so the distribution here omits that factor. The directional
 // and diffuse terms share one coefficient and the same sun visibility.
 fn leaf_scatter(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f,
     behind: vec3f, transmittance: vec3f, diffuse: f32) -> vec3f {
-    let back = saturate(dot(-n,sun));
-    let forward = normalize(-sun + n * (0.44 * (1.0 - back)));
-    let ratio = 0.3025 / (1.2025 - 0.9 * dot(eye,forward));
-    let edge = 1.0 - saturate(abs(dot(n,eye)));
-    let beam = ratio * sqrt(ratio) * (1.0 - edge*edge*edge*edge*edge);
-    return transmittance * (incident * (back * mix(beam,1.0,diffuse)) + behind * diffuse);
+    let back = dot(-n,sun);
+    let wrap = saturate((back + 0.5) / 2.25);
+    let forward = saturate(-dot(eye,sun));
+    let d = 1.0 - 0.64 * forward * forward;
+    let beam = wrap * 0.36 / (d*d);
+    return transmittance * (incident * mix(beam,saturate(back),diffuse) + behind * diffuse);
 }
 
 // Same filtered cuticle, sky and ground exchange for either draw path.

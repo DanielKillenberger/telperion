@@ -100,8 +100,8 @@ gallery=/tmp/telperion-gallery/engine-agnostic-leaf-translucency
 for id in oregon-white-oak japanese-maple silver-birch norway-spruce; do
   age=40
   mode=--leaf-optics
-  if [[ $id == japanese-maple ]]; then age=20; fi
-  if [[ $id == oregon-white-oak ]]; then mode=--leaf-detail; fi
+  if [[ $id != norway-spruce ]]; then mode=--leaf-detail; fi
+  if [[ $id == japanese-maple ]]; then age=20; mode=--leaf-tip; fi
   scripts/ue-visual-qa.sh --skip-cargo "$mode" --preset="$id" --age="$age" --out="$gallery/ue/$id" || break
 done
 flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~ \
@@ -109,7 +109,9 @@ flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~ \
 ```
 
 Compare the oak faces at 10 cm. The key turns with the camera for `lower`,
-while `backlit` keeps the original key. The check images mark upper tissue
+while the backlight is offset 12° horizontally and vertically from the
+view axis. Compare `backlit` to `backlit-opaque` (only strength changes)
+and `sky-only` (only the sun is disabled). The check images mark upper tissue
 red and lower tissue blue. With the browser tree captures in `browser/<id>/`,
 run `python3 scripts/check-leaf-optics.py "$gallery"` for winding, tip,
 spruce, front-lit ordering and zero-light checks.

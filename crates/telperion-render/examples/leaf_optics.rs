@@ -2,13 +2,11 @@
 //! trees on the same device. See docs/unreal-qa.md for the capture order.
 use std::{path::Path, sync::Arc};
 use telperion_core::{
-    foliage::{Instances, Reference},
+    foliage::{Element, Instances, Reference},
     math::Vec3,
     mesh::{self, Foliage, TreeMesh},
-    pipeline::executor,
     presets::Preset,
     surface::Bounds,
-    Family,
 };
 use telperion_render::{
     render, write_png, Camera, ForestRenderer, Gpu, Renderer, SceneRow, TreePlacement, View,
@@ -39,7 +37,7 @@ fn main() {
     grove(Path::new(&root), gpu, scene);
 }
 
-fn blade(family: &Family) -> TreeMesh {
+fn blade(element: Element) -> TreeMesh {
     let min = Vec3::new(-0.1, 1., -0.1);
     let max = Vec3::new(0.1, 1.2, 0.1);
     let mut instances = Instances::new(Reference::spanning(min, max));
@@ -49,10 +47,7 @@ fn blade(family: &Family) -> TreeMesh {
     TreeMesh {
         wood: None,
         curve: Default::default(),
-        foliage: Foliage {
-            element: executor::element(family.element).unwrap(),
-            instances,
-        },
+        foliage: Foliage { element, instances },
         organ: None,
         bounds: Bounds { min, max },
         motion: Default::default(),
@@ -69,7 +64,10 @@ fn studio(root: &Path, gpu: Gpu, scene: SceneRow) {
         family.skeleton.seed = 42;
         family.age = f64::from(age);
         renderer.set_scene(scene);
-        renderer.submit(&mesh::build(&family).unwrap()).unwrap();
+        let tree = mesh::build(&family).unwrap();
+        renderer.submit(&tree).unwrap();
+        // Match the UE instance, including any leaves carried on the same shoot.
+        let element = tree.foliage.element;
         renderer.set_family(&family);
         for line in poses.lines() {
             let (name, values) = line.split_once(' ').unwrap();
@@ -89,7 +87,7 @@ fn studio(root: &Path, gpu: Gpu, scene: SceneRow) {
                 far: 500.,
             };
             if name == "upper" {
-                renderer.submit(&blade(&family)).unwrap();
+                renderer.submit(&blade(element.clone())).unwrap();
                 renderer.set_family(&family);
             }
             if matches!(name, "backlit" | "backlit-opaque" | "sky-only") {

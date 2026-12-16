@@ -33,3 +33,17 @@ The request for stronger transmission supersedes the initial raw RGB
 weighting. There is no sRGB decode in either material adapter. The
 directional comparison is in incident irradiance units and cannot imply
 equal display values between different lighting systems.
+
+The new contrast crossed the mip threshold on maple (−1.5267/255 at
+level 6), superseding the linear-depth decision. Both bakers now average
+transmission, then pack effective depth. The original HG comparison
+also gives way to matching the UE directional term in Lambert units.
+A separate broad term retains the existing diffuse share in WebGPU.
+
+In the first live trial, red-dominant tissue turned orange and 2.72%
+of the oak close-up exceeded green 175. Suppress green continuously
+with red dominance and halve the earlier UE diffuse lift. The atlas
+fixture at strength 0.45 gave near-equal front/back green (181/177).
+Use 0.85 to exercise strong backlighting with the same >10 separation
+and <2 Studio/Forest error. The live on/off comparison checks the
+unmodified reference preset.

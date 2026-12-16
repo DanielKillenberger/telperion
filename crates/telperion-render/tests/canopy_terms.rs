@@ -320,9 +320,9 @@ fn aces_green_lift_tracks_relative_chroma_and_fades_to_black() {
     );
     assert_eq!(rows[0], [0.; 4]);
     assert_eq!(rows[1], [0.; 4]);
-    assert!(close(rows[2][1], 0.04));
-    assert!(close(rows[3][1], 0.04));
-    assert!(close(rows[4][1], 0.08));
+    assert!(close(rows[2][1], 0.02));
+    assert!(close(rows[3][1], 0.02));
+    assert!(close(rows[4][1], 0.04));
 }
 
 #[test]
@@ -377,6 +377,7 @@ fn backlit_lamina_uses_tint_as_colour_and_strength_as_peak() {
         assert!((0.25..0.45).contains(&peak), "lamina {i}: {peak}");
     }
     assert!(rows[0][1] > rows[0][0] && rows[1][0] > rows[1][1]);
+    assert!(rows[1][1] < rows[1][2], "red tissue must suppress green");
     assert!(rows[3][1] > 0. && rows[3][1] < 0.003);
     assert_eq!(rows[4], [0.; 4]);
 }

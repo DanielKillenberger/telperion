@@ -853,9 +853,12 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             LeafComp->SetEvaluateWorldPositionOffset(false);
             CapComp->bOverride_CustomNearClippingPlane = true;
             CapComp->CustomNearClippingPlane = 0.1f;
-            const FVector Blade(0, 0, 106);
+            // Tight framing for a terminal blade on a compound shoot.
+            const bool bTip = FParse::Param(FCommandLine::Get(), TEXT("LeafTip"));
+            const FVector Blade(0, 0, bTip ? 110.1 : 106.0);
+            const float BladeFov = bTip ? 62.f : 99.f;
             const FVector Offset(10, 0, 0);
-            PairShot(TEXT("upper"), Blade + Offset, Blade, 99);
+            PairShot(TEXT("upper"), Blade + Offset, Blade, BladeFov);
             // The key sits just off the viewing axis. Only strength changes in the A/B pair.
             SunComp->SetWorldRotation(FRotator(-12, 168, 0));
             auto* Mid = Cast<UMaterialInstanceDynamic>(LeafComp->GetMaterial(0));
@@ -866,25 +869,25 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
                 return 3;
             }
             UE_LOG(LogTelperionVisualQA, Display, TEXT("Linear leaf transmission %s"), *Transmission.ToString());
-            PairShot(TEXT("backlit"), Blade - Offset, Blade, 99);
+            PairShot(TEXT("backlit"), Blade - Offset, Blade, BladeFov);
             FLinearColor Opaque = Transmission;
             Opaque.A = 0;
             Mid->SetVectorParameterValue(TEXT("LeafTransColor"), Opaque);
-            PairShot(TEXT("backlit-opaque"), Blade - Offset, Blade, 99);
+            PairShot(TEXT("backlit-opaque"), Blade - Offset, Blade, BladeFov);
             Mid->SetVectorParameterValue(TEXT("LeafTransColor"), Transmission);
             const float SunIntensity = SunComp->Intensity;
             SunComp->SetIntensity(0);
-            PairShot(TEXT("sky-only"), Blade - Offset, Blade, 99);
+            PairShot(TEXT("sky-only"), Blade - Offset, Blade, BladeFov);
             SunComp->SetIntensity(SunIntensity);
             // Turn the key with the camera to keep incidence fixed on each face.
             SunComp->SetWorldRotation(FRotator(SunRot.Pitch, SunRot.Yaw - 180.0, 0.0));
-            PairShot(TEXT("lower"), Blade - Offset, Blade, 99);
+            PairShot(TEXT("lower"), Blade - Offset, Blade, BladeFov);
             const float Key = SunComp->Intensity;
             const float Sky = SkyActor->GetLightComponent()->Intensity;
             SunComp->SetIntensity(0);
             SkyActor->GetLightComponent()->SetIntensity(0);
             CapComp->ShowFlags.SetAtmosphere(false);
-            PairShot(TEXT("dark"), Blade - Offset, Blade, 99);
+            PairShot(TEXT("dark"), Blade - Offset, Blade, BladeFov);
 
             // Independent winding proof. Override only the two pigment rows.
             CapComp->ShowFlags.SetAtmosphere(true);
@@ -894,9 +897,9 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             {
                 Mark->SetVectorParameterValue(TEXT("LeafFrontColor"), FLinearColor::Red);
                 Mark->SetVectorParameterValue(TEXT("LeafBackColor"), FLinearColor::Blue);
-                PairShot(TEXT("check-lower"), Blade - Offset, Blade, 99);
+                PairShot(TEXT("check-lower"), Blade - Offset, Blade, BladeFov);
                 SunComp->SetWorldRotation(SunRot);
-                PairShot(TEXT("check-upper"), Blade + Offset, Blade, 99);
+                PairShot(TEXT("check-upper"), Blade + Offset, Blade, BladeFov);
             }
             else { bSaved = false; }
         }

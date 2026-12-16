@@ -32,6 +32,7 @@ for arg in "$@"; do
   case "$arg" in
     --recook-defaults) RECOOK_DEFAULTS=1 ;;
     --leaf-optics) OPTICS=(-LeafOptics) ;;
+    --leaf-tip) OPTICS=(-LeafOptics -LeafDetail -LeafTip) ;;
     --leaf-detail) OPTICS=(-LeafOptics -LeafDetail) ;;
     --skip-cargo) SKIP_CARGO=1 ;;
     --out=*) OUT_DIR="${arg#*=}" ;;
@@ -39,7 +40,7 @@ for arg in "$@"; do
     --age=*) AGE_YEARS="${arg#*=}" ;;
     --seed=*) SEED="${arg#*=}" ;;
     -h|--help)
-      echo "Usage: $0 [--recook-defaults] [--skip-cargo] [--leaf-optics|--leaf-detail] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
+      echo "Usage: $0 [--recook-defaults] [--skip-cargo] [--leaf-optics|--leaf-detail|--leaf-tip] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
       exit 0
       ;;
     *)

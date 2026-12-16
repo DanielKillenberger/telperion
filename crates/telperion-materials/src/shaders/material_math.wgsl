@@ -557,7 +557,16 @@ fn cuticle_glint(n: vec3f, sun: vec3f, eye: vec3f, f0: f32, rough: f32, blur: f3
 fn leaf_optical_transmittance(row: vec4f, alpha: f32, along: f32, flower: bool, withered: f32) -> vec3f {
     let depth = alpha / max(1.0 - alpha, 0.001);
     let blade = select(smoothstep(0.0, 0.02, along), 1.0, flower);
-    return row.rgb * (row.w * exp(-depth) * blade * (1.0 - 0.75 * saturate(withered)));
+    // Strength owns the amplitude. Normalize the linear pigment ratios,
+    // tapering smoothly to zero for near-black tints.
+    let peak = max(row.r,max(row.g,row.b));
+    let shoulder = 0.12 * (1.0 - peak);
+    let pigment = row.rgb * inverseSqrt(peak*peak + shoulder*shoulder);
+    // Red-dominant tissue absorbs more green. Fade the correction out
+    // for neutral colours and near-black tints.
+    let red = saturate((row.r - max(row.g,row.b)) / max(0.06,row.r));
+    let tint = pigment * vec3f(1.0,1.0 - 0.80*red,1.0);
+    return tint * (row.w * exp(-depth) * blade * (1.0 - 0.75 * saturate(withered)));
 }
 
 fn leaf_face(upper: vec3f, lower: vec3f, dead: vec4f, front: bool, withered: f32) -> vec3f {
@@ -589,7 +598,7 @@ fn leaf_anthocyanin_diffuse_lift(col: vec3f) -> vec3f {
 // the correction to zero on near-black pigment.
 fn leaf_aces_diffuse(col: vec3f) -> vec3f {
     let chroma = (col.g - max(col.r, col.b)) / max(0.06, col.g);
-    let lift = smoothstep(0.0, 0.30, chroma) * vec3f(0.052, 0.080, 0.030);
+    let lift = smoothstep(0.0, 0.30, chroma) * vec3f(0.026, 0.040, 0.015);
     return saturate(leaf_anthocyanin_diffuse_lift(col) + lift);
 }
 

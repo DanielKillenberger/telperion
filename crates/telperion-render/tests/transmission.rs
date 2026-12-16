@@ -103,19 +103,22 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
     for i in [6, 7, 11] {
         assert_eq!(rows[i], [0.; 4], "disabled, connector or dark {i}");
     }
-    // UE 5.9 TwoSidedBxDF: wrap times D_GGX(0.36, -VoL), divided by
-    // its on-axis peak. WebGPU is broader near normal and loses more
-    // energy at grazing. Record the signed residuals of the retained lobe.
-    let residuals = [0.0667, 0.1253, 0.1095, 0.0924, -0.0309, -0.3359];
-    for (&[web, back, forward, _], delta) in rows[12..].iter().zip(residuals) {
-        let ue = (back + 0.5) / 1.5 * (0.36 / (1.0 - 0.64 * forward.powi(2))).powi(2);
-        assert!((web - ue - delta).abs() < 0.001, "WebGPU {web} vs UE {ue}");
+    // Compare per unit irradiance against UE 5.9 TwoSidedBxDF.
+    let pi = std::f32::consts::PI;
+    for &[web, back, forward, _] in &rows[12..] {
+        let ue = (back + 0.5) / 2.25 * 0.36 / (pi * (1.0 - 0.64 * forward.powi(2)).powi(2));
+        assert!(
+            (web / pi - ue).abs() < 1e-5,
+            "WebGPU {} vs UE {ue}",
+            web / pi
+        );
     }
+    let gain = 1.5 / 2.25 / 0.36;
     for (channel, tint) in [0.2, 0.6, 0.1].into_iter().enumerate() {
-        assert!((rows[8][channel] - rows[3][channel]).abs() < 1e-6);
-        assert!((rows[9][channel] - 0.5 * rows[3][channel]).abs() < 1e-6);
-        assert!((rows[10][channel] - 0.25 * rows[3][channel]).abs() < 1e-6);
-        let expected = tint * 0.8 * (-0.5_f32).exp();
+        assert!((rows[8][channel] - rows[3][channel] / gain).abs() < 1e-6);
+        assert!((rows[9][channel] - 0.5 * rows[3][channel] / gain).abs() < 1e-6);
+        assert!((rows[10][channel] - 0.25 * rows[3][channel] / gain).abs() < 1e-6);
+        let expected = gain * tint / 0.6_f32.hypot(0.048) * 0.8 * (-0.5_f32).exp();
         assert!(
             (rows[1][channel] - expected).abs() < 1e-6,
             "lit backface tint {channel}"

@@ -107,8 +107,7 @@ struct BaseLeafSample {
     /// Cellular micro-grain value & derivatives (modulated by `resolve` per mip).
     cells: [f32; 3],
     relief: f32,
-    depth_base: f32,
-    depth_grain_coeff: f32,
+    transmittance: f32,
     mottle: f32,
     margin: f32,
     covered: f32,
@@ -198,15 +197,14 @@ fn eval_base_sample(ux: f32, uy: f32, v: &[f32; 20]) -> BaseLeafSample {
     let margin = 0.5 + 0.5 * distance / (distance.abs() + 0.025);
     let covered = smoothstep(0.48, 0.52, margin);
     let thin = smoothstep(0.96 - 0.35 * v[6], 1.0, edge_d) * (1.0 - roundness);
-    let depth_base = v[2] * (1.0 - 0.24 * thin + 2.6 * relief + 0.23 * warp);
-    let depth_grain_coeff = v[2] * 0.06 * cells_raw[0];
+    let depth_base = v[2] * (1.0 - 0.24 * thin + 6.0 * relief + 0.23 * warp);
+    let transmittance = (-(depth_base + v[2] * 0.06 * cells_raw[0])).exp();
 
     BaseLeafSample {
         base_slope: [bx, by],
         cells: cells_raw,
         relief,
-        depth_base,
-        depth_grain_coeff,
+        transmittance,
         mottle,
         margin,
         covered,
@@ -236,8 +234,7 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
             base_slope: [0.0; 2],
             cells: [0.0; 3],
             relief: 0.0,
-            depth_base: 0.0,
-            depth_grain_coeff: 0.0,
+            transmittance: 0.0,
             mottle: 0.0,
             margin: 0.0,
             covered: 0.0,
@@ -264,8 +261,7 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
         base_n_xy: [f32; 2],
         grain_n_xy: [f32; 2],
         relief: f32,
-        depth_base: f32,
-        depth_grain: f32,
+        transmittance: f32,
         grain_x: f32,
         mottle: f32,
         margin: f32,
@@ -287,8 +283,7 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
                 base_n_xy: base_n,
                 grain_n_xy: grain_n,
                 relief: s.relief,
-                depth_base: s.depth_base,
-                depth_grain: s.depth_grain_coeff,
+                transmittance: s.transmittance,
                 grain_x: s.cells[0],
                 mottle: s.mottle,
                 margin: s.margin,
@@ -322,7 +317,8 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
                     let s = &cur_accum[y * ce + x];
                     let rnx = s.base_n_xy[0] + resolve * s.grain_n_xy[0];
                     let rny = s.base_n_xy[1] + resolve * s.grain_n_xy[1];
-                    let depth = s.depth_base + resolve * s.depth_grain;
+                    // Preserve mean transmitted energy even across a thick rib.
+                    let depth = -s.transmittance.max(f32::MIN_POSITIVE).ln();
                     let grain = resolve * s.grain_x;
                     let margin_out = mix(s.margin, s.covered, cov_mix);
                     let mlen2 = s.mean_n[0] * s.mean_n[0]
@@ -357,8 +353,7 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
                     base_n_xy: [0.0; 2],
                     grain_n_xy: [0.0; 2],
                     relief: 0.0,
-                    depth_base: 0.0,
-                    depth_grain: 0.0,
+                    transmittance: 0.0,
                     grain_x: 0.0,
                     mottle: 0.0,
                     margin: 0.0,
@@ -400,16 +395,11 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
                                     + s11.grain_n_xy[1]),
                             ],
                             relief: 0.25 * (s00.relief + s10.relief + s01.relief + s11.relief),
-                            depth_base: 0.25
-                                * (s00.depth_base
-                                    + s10.depth_base
-                                    + s01.depth_base
-                                    + s11.depth_base),
-                            depth_grain: 0.25
-                                * (s00.depth_grain
-                                    + s10.depth_grain
-                                    + s01.depth_grain
-                                    + s11.depth_grain),
+                            transmittance: 0.25
+                                * (s00.transmittance
+                                    + s10.transmittance
+                                    + s01.transmittance
+                                    + s11.transmittance),
                             grain_x: 0.25 * (s00.grain_x + s10.grain_x + s01.grain_x + s11.grain_x),
                             mottle: 0.25 * (s00.mottle + s10.mottle + s01.mottle + s11.mottle),
                             margin: 0.25 * (s00.margin + s10.margin + s01.margin + s11.margin),

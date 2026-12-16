@@ -40,6 +40,18 @@ def check(root):
             continue  # Single-element fixtures use the native Studio renderer.
         oak = root / engine / "oregon-white-oak"
         require(max(pixels(oak / "dark.png")) == 0, f"{engine} dark control")
+        def luma(frame, x, width):
+            return median(0.2126*r + 0.7152*g + 0.0722*b
+                          for r, g, b in box(frame, x, 305, width, 56))
+
+        backlit = pixels(oak / "backlit.png")
+        lamina = luma(backlit, 675, 34)
+        rib = luma(backlit, 637, 6)
+        opaque = luma(pixels(oak / "backlit-opaque.png"), 675, 34)
+        sky = luma(pixels(oak / "sky-only.png"), 675, 34)
+        print(engine, "oak tissue, rib, opaque, sky", lamina, rib, opaque, sky)
+        require(lamina > rib + 35, f"{engine} backlit vein contrast")
+        require(lamina > max(opaque, sky) + 50, f"{engine} weak transmission")
         green = {}
         for side in ("upper", "lower"):
             blade = pixels(oak / f"{side}.png")

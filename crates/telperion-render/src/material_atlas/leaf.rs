@@ -248,8 +248,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             let peak = m
                 .transmission_red
                 .max(m.transmission_green)
-                .max(m.transmission_blue)
-                * m.transmission_strength;
+                .max(m.transmission_blue);
+            let peak = m.transmission_strength * peak / peak.hypot(0.12 * (1.0 - peak));
             let mut reference = 0.0;
             for mip in 0..11 {
                 let a = cpu.mip_a(mip).unwrap();
@@ -379,7 +379,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let mut family = Family::default();
         let m = &mut family.material;
         m.vein_contrast = 0.6;
-        m.transmission_strength = 0.45;
+        // Strong transmission gives the front/back comparison a distinct signal.
+        m.transmission_strength = 0.85;
         m.diffuse_transmission = 0.5;
         m.blade_grain_scale = 64.;
         m.blade_grain_strength = 0.2;

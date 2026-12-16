@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 3.7f;
+    constexpr float CurrentPathBMaterialGraphVersion = 3.8f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
