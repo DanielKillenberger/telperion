@@ -1,8 +1,10 @@
 //! Cambial water-storage parenchyma (`cambial-storage-parenchyma`): dormant
 //! at zero, laid down year by year, smooth along the stem and across both
 //! rows, and sound through wood, roots, wind and blends.
-use super::arena::{mark_main_stem, Arena};
+use super::arena::{mark_main_stem, Arena, Segment, FLAG_ALIVE};
+use super::mechanics::{solve_sections, stress_of_section, AnnualSnapshot};
 use super::storage::collar_tissue;
+use super::traits::GRAVITY;
 use super::{GrowthSession, ModelConstants};
 use crate::pipeline::roots::Collar;
 use crate::presets::{Family, Preset};
@@ -353,6 +355,135 @@ fn every_habit_builds_through_wood_roots_wind_and_blend() {
     let plain = grown(&Preset::DatePalm.parameters(), 30);
     assert!(palm.arena().storage.iter().all(|st| *st == 0.0));
     assert_eq!(digest(palm.arena()), digest(plain.arena()));
+}
+
+/// S1 regression (`monotonic-parenchyma-taper`): when capping a distal
+/// branch's parenchyma reduces its counterbalance against an opposing limb,
+/// the parent re-solves its mechanical load with the post-cap masses so final
+/// working stress, taper monotonicity, and carbon accounting all hold.
+#[test]
+fn capped_storage_preserves_working_stress_under_opposing_branches() {
+    let traits = pachycaul(12.0, 1.0).traits.to_traits();
+    let sigma_pa = traits.sigma_work_pa();
+    let seg = |parent: u32,
+               key: u64,
+               base: [f32; 3],
+               tip: [f32; 3],
+               len: f64,
+               path: f64,
+               sec: f64,
+               order: u8| {
+        let inv = 1.0 / len as f32;
+        Segment {
+            parent,
+            key,
+            drive: 0.0,
+            recruitment: 1.0,
+            base,
+            tip,
+            heading: [
+                (tip[0] - base[0]) * inv,
+                (tip[1] - base[1]) * inv,
+                (tip[2] - base[2]) * inv,
+            ],
+            side: [0.0, 1.0, 0.0],
+            length: len,
+            path_len: path,
+            section: sec,
+            sapwood: sec,
+            pa: 1.0,
+            peak_distal_leaf: 0.0,
+            dormant_buds: 0.0,
+            cohort_start: 0,
+            cohort_len: 0,
+            birth_year: 1,
+            bare_years: 0,
+            order,
+            flags: FLAG_ALIVE,
+            wound: 0,
+        }
+    };
+    for parent_st_prev in [0.0, 2.0e-4] {
+        let segs = vec![
+            seg(
+                u32::MAX,
+                1,
+                [0.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0],
+                1.0,
+                1.0,
+                1.2e-3,
+                0,
+            ),
+            seg(0, 2, [0.0, 0.0, 1.0], [1.5, 0.0, 1.0], 1.5, 2.5, 1.0e-5, 1),
+            seg(0, 3, [0.0, 0.0, 1.0], [-2.0, 0.0, 1.0], 2.0, 3.0, 1.2e-3, 1),
+        ];
+        let st_prev = vec![parent_st_prev, 0.0, 0.0];
+        let snapshot = AnnualSnapshot::from_segments(&segs, &st_prev, 10.0);
+        let leaf = [0.0, 0.5, 2.0];
+        let fvol = [0.0, 0.001, 0.011];
+        let sol = solve_sections(&snapshot, &segs, &leaf, &fvol, &[], 5000.0, 0.0, &traits);
+        assert!(sol.t_final[0] > segs[0].section);
+        if parent_st_prev > 0.0 {
+            assert!(sol.st_final[1] > 0.0);
+        }
+
+        // Recompute exact gravity moments from the final deposited cross-sections.
+        let mut w_sub = [0.0; 3];
+        let mut q_sub = [[0.0; 2]; 3];
+        for i in (0..3).rev() {
+            let s = &segs[i];
+            let b = s.base_v3();
+            let t = s.tip_v3();
+            let mid = [0.5 * (t[0] - b[0]), 0.5 * (t[1] - b[1])];
+            let w_org = leaf[i] * traits.leaf_wet_kg_m2 + fvol[i] * traits.rho_green;
+            let w_own = traits.rho_green * sol.t_final[i] * s.length;
+            let qx = q_sub[i][0] + (w_org + w_own) * mid[0];
+            let qy = q_sub[i][1] + (w_org + w_own) * mid[1];
+            let m_nm = GRAVITY * qx.hypot(qy);
+            let ts = sol.t_final[i] - sol.st_final[i];
+            let stress = stress_of_section(m_nm, ts);
+            assert!(
+                stress <= 1.001 * sigma_pa + 1e-3,
+                "parent_st_prev {parent_st_prev} seg {i}: post-cap stress {:.3} MPa > working {:.3} MPa (t={:.6e}, st={:.6e})",
+                stress * 1e-6,
+                sigma_pa * 1e-6,
+                sol.t_final[i],
+                sol.st_final[i]
+            );
+            if s.parent != u32::MAX {
+                let p = s.parent as usize;
+                let pb = segs[p].base_v3();
+                let w_here = w_sub[i] + w_org + w_own;
+                w_sub[p] += w_here;
+                q_sub[p][0] += qx + w_here * (b[0] - pb[0]);
+                q_sub[p][1] += qy + w_here * (b[1] - pb[1]);
+            }
+        }
+        let ts_0 = sol.t_final[0] - sol.st_final[0];
+        let q_0 = sol.st_final[0] / ts_0;
+        for c in [1usize, 2] {
+            let ts_c = sol.t_final[c] - sol.st_final[c];
+            assert!(sol.t_final[c] <= sol.t_final[0] * (1.0 + 1e-9));
+            assert!(sol.st_final[c] / ts_c <= q_0 * (1.0 + 1e-9));
+            assert!(sol.st_final[c] >= st_prev[c]);
+        }
+        let want_db: f64 = (0..3)
+            .map(|i| {
+                let ts_prev_i = snapshot.t_prev[i] - st_prev[i];
+                let ts_i = sol.t_final[i] - sol.st_final[i];
+                let d_t = ts_i - ts_prev_i;
+                let d_st = sol.st_final[i] - st_prev[i];
+                (d_t * traits.rho_c() + d_st * traits.rho_storage_c()) * segs[i].length
+            })
+            .sum();
+        assert!(
+            (sol.d_b_wood - want_db).abs() <= 1e-12 * want_db.max(1.0),
+            "d_b_wood {} != expected {}",
+            sol.d_b_wood,
+            want_db
+        );
+    }
 }
 
 /// R9: the roots are of the collar's tissue: they reach with its structural wood

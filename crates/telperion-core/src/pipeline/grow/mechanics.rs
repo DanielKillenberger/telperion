@@ -255,6 +255,7 @@ pub struct SectionScratch {
     pub(crate) best_s: Vec<f64>,
     pub(crate) st_final: Vec<f64>,
     pub(crate) best_st: Vec<f64>,
+    st_bound: Vec<f64>,
 }
 
 /// Pure bottom-up pipe + safeguarded self-weight & wind-drag mechanical solve against frozen `snapshot`.
@@ -333,25 +334,6 @@ pub fn solve_sections_into_scratch(
 ) -> SectionSummary {
     let n_base = segs.len();
     let n_tot = n_base + extras.len();
-    scratch.a_above.clear();
-    scratch.a_above.resize(n_tot, 0.0);
-    scratch.w_sub.clear();
-    scratch.w_sub.resize(n_tot, 0.0);
-    scratch.q_sub.clear();
-    scratch.q_sub.resize(n_tot, [0.0; 2]);
-    scratch.qa_sub.clear();
-    scratch.qa_sub.resize(n_tot, [0.0; 3]);
-    scratch.t_final.clear();
-    scratch.t_final.resize(n_tot, 0.0);
-    scratch.s_final.clear();
-    scratch.s_final.resize(n_tot, 0.0);
-    let a_above = &mut scratch.a_above;
-    let w_sub = &mut scratch.w_sub;
-    let q_sub = &mut scratch.q_sub;
-    let qa_sub = &mut scratch.qa_sub;
-    let t_final = &mut scratch.t_final;
-    let s_final = &mut scratch.s_final;
-
     let sigma_pa = traits.sigma_work_pa();
     let inv_pipe = 1.0 / (r_ls * 1e4);
     let rho_c = traits.rho_c();
@@ -363,216 +345,294 @@ pub fn solve_sections_into_scratch(
     let rho_st = traits.rho_storage_c();
     let deposit = Deposit::read(traits, sec_g, segs, leaf_by_seg, extras);
     let stored = deposit.awake() || !snapshot.st_prev.is_empty();
-    scratch.st_final.clear();
-    if stored {
-        scratch.st_final.resize(n_tot, 0.0);
-    }
-    let st_final = &mut scratch.st_final;
+    let has_geom = snapshot.geom.len() == n_base;
+
+    scratch.st_bound.clear();
     let mut d_b_wood = 0.0f64;
     let mut mech_bound_count = 0usize;
     let mut total_evaluated = 0usize;
 
-    // 1. Evaluate tentative new trial segments (`extras`) in reverse topological order.
-    for j in (0..extras.len()).rev() {
-        let i = n_base + j;
-        let e = &extras[j];
-        total_evaluated += 1;
-        a_above[i] += e.leaf_area;
-        let t_pipe = (a_above[i] * inv_pipe).max(if e.is_stem { prim_floor } else { 0.0 });
-
-        let mid_dx = 0.5 * (e.tip[0] - e.base[0]);
-        let mid_dy = 0.5 * (e.tip[1] - e.base[1]);
-        let mid_dz = 0.5 * (e.tip[2] - e.base[2]);
-        let w_org = e.leaf_area * leaf_wet + e.fine_vol * rho_green;
-        let q_ext = [q_sub[i][0] + w_org * mid_dx, q_sub[i][1] + w_org * mid_dy];
-        let own_coeff = [rho_green * e.length * mid_dx, rho_green * e.length * mid_dy];
-        let qa_here = [
-            qa_sub[i][0] + e.leaf_area * mid_dx,
-            qa_sub[i][1] + e.leaf_area * mid_dy,
-            qa_sub[i][2] + e.leaf_area * mid_dz,
-        ];
-        let m_wind_sq = wind_drag_sq
-            * (qa_here[0] * qa_here[0] + qa_here[1] * qa_here[1] + qa_here[2] * qa_here[2]);
-
-        let (t_new, mech_bound) =
-            solve_mechanical_section(t_pipe, q_ext, own_coeff, m_wind_sq, sigma_pa);
-        if mech_bound {
-            mech_bound_count += 1;
-        }
-        let d_t = t_new.max(0.0);
-        t_final[i] = d_t;
-        s_final[i] = d_t;
-        d_b_wood += d_t * e.length * rho_c;
-
-        let w_here = w_sub[i] + w_org + rho_green * d_t * e.length;
-        let q_here = [q_ext[0] + own_coeff[0] * d_t, q_ext[1] + own_coeff[1] * d_t];
-        let parent = e.parent;
-        if parent != usize::MAX {
-            let p_base = if parent < n_base {
-                segs[parent].base_v3()
-            } else {
-                extras[parent - n_base].base
-            };
-            let off_x = e.base[0] - p_base[0];
-            let off_y = e.base[1] - p_base[1];
-            let off_z = e.base[2] - p_base[2];
-            a_above[parent] += a_above[i];
-            w_sub[parent] += w_here;
-            q_sub[parent][0] += q_here[0] + w_here * off_x;
-            q_sub[parent][1] += q_here[1] + w_here * off_y;
-            qa_sub[parent][0] += qa_here[0] + a_above[i] * off_x;
-            qa_sub[parent][1] += qa_here[1] + a_above[i] * off_y;
-            qa_sub[parent][2] += qa_here[2] + a_above[i] * off_z;
-        }
-    }
-
-    // 2. Evaluate existing arena segments sequentially using pre-packed `snapshot.geom`.
-    let has_geom = snapshot.geom.len() == n_base;
-    for i in (0..n_base).rev() {
-        let s = &segs[i];
-        let t_prev = snapshot.t_prev[i];
-        let s_kept = snapshot.s_kept[i];
-        let st_prev = snapshot.st_prev.get(i).copied().unwrap_or(0.0);
-        if !s.alive() {
-            t_final[i] = t_prev;
-            s_final[i] = s_kept;
-            if stored {
-                st_final[i] = st_prev;
-            }
-            continue;
-        }
-        total_evaluated += 1;
-
-        let (parent, is_stem, len, mid, off) = if has_geom {
-            let g = snapshot.geom[i];
-            (g.parent, g.is_stem, g.len, g.mid, g.off)
-        } else {
-            let b = s.base_v3();
-            let t = s.tip_v3();
-            let off = if s.parent == u32::MAX {
-                [0.0; 3]
-            } else {
-                let pb = segs[s.parent as usize].base_v3();
-                [b[0] - pb[0], b[1] - pb[1], b[2] - pb[2]]
-            };
-            (
-                s.parent,
-                s.order == 0,
-                s.length,
-                [
-                    0.5 * (t[0] - b[0]),
-                    0.5 * (t[1] - b[1]),
-                    0.5 * (t[2] - b[2]),
-                ],
-                off,
-            )
-        };
-
-        let leaf_i = leaf_by_seg[i];
-        let fvol_i = fine_vol_by_seg[i];
-        a_above[i] += leaf_i;
-        let s_need = a_above[i] * inv_pipe;
-        let d_t_pipe = (s_need - s_kept).max(0.0);
-        // The structural wood, which alone conducts and bears load; a shoot
-        // in its first solve has no cambium yet and deposits no parenchyma.
-        let ts_prev = t_prev - st_prev;
-        let gain = if ts_prev > 0.0 {
-            deposit.gain(s, a_above[i])
-        } else {
-            0.0
-        };
-        let t_prim = if ts_prev <= 0.0 && is_stem {
-            prim_floor
-        } else {
-            0.0
-        };
-        let t_pipe = (ts_prev + d_t_pipe).max(t_prim);
-
-        let w_org = leaf_i * leaf_wet + fvol_i * rho_green;
-        let q_ext = [q_sub[i][0] + w_org * mid[0], q_sub[i][1] + w_org * mid[1]];
-        let own_coeff = [rho_green * len * mid[0], rho_green * len * mid[1]];
-        let qa_here = [
-            qa_sub[i][0] + leaf_i * mid[0],
-            qa_sub[i][1] + leaf_i * mid[1],
-            qa_sub[i][2] + leaf_i * mid[2],
-        ];
-        let m_wind_sq = wind_drag_sq
-            * (qa_here[0] * qa_here[0] + qa_here[1] * qa_here[1] + qa_here[2] * qa_here[2]);
-
-        // Parenchyma weighs as green wood: what the section holds already,
-        // and the year's deposit riding on each unit of new structural wood.
-        let (q_load, own_load) = if gain > 0.0 || st_prev > 0.0 {
-            let held = st_prev - gain * ts_prev;
-            (
-                [
-                    q_ext[0] + own_coeff[0] * held,
-                    q_ext[1] + own_coeff[1] * held,
-                ],
-                [own_coeff[0] * (1.0 + gain), own_coeff[1] * (1.0 + gain)],
-            )
-        } else {
-            (q_ext, own_coeff)
-        };
-        let (t_new, mech_bound) =
-            solve_mechanical_section(t_pipe, q_load, own_load, m_wind_sq, sigma_pa);
-        if mech_bound {
-            mech_bound_count += 1;
-        }
-        let d_t = if ts_prev <= 0.0 || sec_g >= 1.0 {
-            (t_new - ts_prev).max(0.0)
-        } else {
-            sec_g * (t_new - ts_prev).max(0.0)
-        };
-        let d_st = gain * d_t;
-        let tf = t_prev + d_t + d_st;
-        t_final[i] = tf;
-        s_final[i] = s_kept + d_t;
-        d_b_wood += d_t * len * rho_c;
+    // Converge mechanical loads and parent-monotonic parenchyma caps together:
+    // dormant trees (`!stored`) and uncapped solves exit after the first pass.
+    for _ in 0..8 {
+        scratch.a_above.clear();
+        scratch.a_above.resize(n_tot, 0.0);
+        scratch.w_sub.clear();
+        scratch.w_sub.resize(n_tot, 0.0);
+        scratch.q_sub.clear();
+        scratch.q_sub.resize(n_tot, [0.0; 2]);
+        scratch.qa_sub.clear();
+        scratch.qa_sub.resize(n_tot, [0.0; 3]);
+        scratch.t_final.clear();
+        scratch.t_final.resize(n_tot, 0.0);
+        scratch.s_final.clear();
+        scratch.s_final.resize(n_tot, 0.0);
+        scratch.st_final.clear();
         if stored {
-            st_final[i] = st_prev + d_st;
+            scratch.st_final.resize(n_tot, 0.0);
+        }
+        let a_above = &mut scratch.a_above;
+        let w_sub = &mut scratch.w_sub;
+        let q_sub = &mut scratch.q_sub;
+        let qa_sub = &mut scratch.qa_sub;
+        let t_final = &mut scratch.t_final;
+        let s_final = &mut scratch.s_final;
+        let st_final = &mut scratch.st_final;
+        let st_bound = &mut scratch.st_bound;
+        d_b_wood = 0.0;
+        mech_bound_count = 0;
+        total_evaluated = 0;
+
+        // 1. Evaluate tentative new trial segments (`extras`) in reverse topological order.
+        for j in (0..extras.len()).rev() {
+            let i = n_base + j;
+            let e = &extras[j];
+            total_evaluated += 1;
+            a_above[i] += e.leaf_area;
+            let t_pipe = (a_above[i] * inv_pipe).max(if e.is_stem { prim_floor } else { 0.0 });
+
+            let mid_dx = 0.5 * (e.tip[0] - e.base[0]);
+            let mid_dy = 0.5 * (e.tip[1] - e.base[1]);
+            let mid_dz = 0.5 * (e.tip[2] - e.base[2]);
+            let w_org = e.leaf_area * leaf_wet + e.fine_vol * rho_green;
+            let q_ext = [q_sub[i][0] + w_org * mid_dx, q_sub[i][1] + w_org * mid_dy];
+            let own_coeff = [rho_green * e.length * mid_dx, rho_green * e.length * mid_dy];
+            let qa_here = [
+                qa_sub[i][0] + e.leaf_area * mid_dx,
+                qa_sub[i][1] + e.leaf_area * mid_dy,
+                qa_sub[i][2] + e.leaf_area * mid_dz,
+            ];
+            let m_wind_sq = wind_drag_sq
+                * (qa_here[0] * qa_here[0] + qa_here[1] * qa_here[1] + qa_here[2] * qa_here[2]);
+
+            let (t_new, mech_bound) =
+                solve_mechanical_section(t_pipe, q_ext, own_coeff, m_wind_sq, sigma_pa);
+            if mech_bound {
+                mech_bound_count += 1;
+            }
+            let d_t = t_new.max(0.0);
+            t_final[i] = d_t;
+            s_final[i] = d_t;
+            d_b_wood += d_t * e.length * rho_c;
+
+            let w_here = w_sub[i] + w_org + rho_green * d_t * e.length;
+            let q_here = [q_ext[0] + own_coeff[0] * d_t, q_ext[1] + own_coeff[1] * d_t];
+            let parent = e.parent;
+            if parent != usize::MAX {
+                let p_base = if parent < n_base {
+                    segs[parent].base_v3()
+                } else {
+                    extras[parent - n_base].base
+                };
+                let off_x = e.base[0] - p_base[0];
+                let off_y = e.base[1] - p_base[1];
+                let off_z = e.base[2] - p_base[2];
+                a_above[parent] += a_above[i];
+                w_sub[parent] += w_here;
+                q_sub[parent][0] += q_here[0] + w_here * off_x;
+                q_sub[parent][1] += q_here[1] + w_here * off_y;
+                qa_sub[parent][0] += qa_here[0] + a_above[i] * off_x;
+                qa_sub[parent][1] += qa_here[1] + a_above[i] * off_y;
+                qa_sub[parent][2] += qa_here[2] + a_above[i] * off_z;
+            }
         }
 
-        let w_here = w_sub[i] + w_org + rho_green * tf * len;
-        let q_here = [q_ext[0] + own_coeff[0] * tf, q_ext[1] + own_coeff[1] * tf];
-        if parent != u32::MAX {
-            let p = parent as usize;
-            a_above[p] += a_above[i];
-            w_sub[p] += w_here;
-            q_sub[p][0] += q_here[0] + w_here * off[0];
-            q_sub[p][1] += q_here[1] + w_here * off[1];
-            qa_sub[p][0] += qa_here[0] + a_above[i] * off[0];
-            qa_sub[p][1] += qa_here[1] + a_above[i] * off[1];
-            qa_sub[p][2] += qa_here[2] + a_above[i] * off[2];
-        }
-    }
+        // 2. Evaluate existing arena segments sequentially using pre-packed `snapshot.geom`.
+        for i in (0..n_base).rev() {
+            let s = &segs[i];
+            let t_prev = snapshot.t_prev[i];
+            let s_kept = snapshot.s_kept[i];
+            let st_prev = snapshot.st_prev.get(i).copied().unwrap_or(0.0);
+            if !s.alive() {
+                t_final[i] = t_prev;
+                s_final[i] = s_kept;
+                if stored {
+                    st_final[i] = st_prev;
+                }
+                continue;
+            }
+            total_evaluated += 1;
 
-    // 3. Enforce monotonic parenchyma taper top-down: a distal segment laid down
-    //    over later/taller years cannot accumulate a higher storage-to-wood ratio
-    //    or wider total section than its parent, without shrinking prior storage.
-    if stored {
+            let (parent, is_stem, len, mid, off) = if has_geom {
+                let g = snapshot.geom[i];
+                (g.parent, g.is_stem, g.len, g.mid, g.off)
+            } else {
+                let b = s.base_v3();
+                let t = s.tip_v3();
+                let off = if s.parent == u32::MAX {
+                    [0.0; 3]
+                } else {
+                    let pb = segs[s.parent as usize].base_v3();
+                    [b[0] - pb[0], b[1] - pb[1], b[2] - pb[2]]
+                };
+                (
+                    s.parent,
+                    s.order == 0,
+                    s.length,
+                    [
+                        0.5 * (t[0] - b[0]),
+                        0.5 * (t[1] - b[1]),
+                        0.5 * (t[2] - b[2]),
+                    ],
+                    off,
+                )
+            };
+
+            let leaf_i = leaf_by_seg[i];
+            let fvol_i = fine_vol_by_seg[i];
+            a_above[i] += leaf_i;
+            let s_need = a_above[i] * inv_pipe;
+            let d_t_pipe = (s_need - s_kept).max(0.0);
+            // The structural wood, which alone conducts and bears load; a shoot
+            // in its first solve has no cambium yet and deposits no parenchyma.
+            let ts_prev = t_prev - st_prev;
+            let gain = if ts_prev > 0.0 {
+                deposit.gain(s, a_above[i])
+            } else {
+                0.0
+            };
+            let t_prim = if ts_prev <= 0.0 && is_stem {
+                prim_floor
+            } else {
+                0.0
+            };
+            let t_pipe = (ts_prev + d_t_pipe).max(t_prim);
+
+            let w_org = leaf_i * leaf_wet + fvol_i * rho_green;
+            let q_ext = [q_sub[i][0] + w_org * mid[0], q_sub[i][1] + w_org * mid[1]];
+            let own_coeff = [rho_green * len * mid[0], rho_green * len * mid[1]];
+            let qa_here = [
+                qa_sub[i][0] + leaf_i * mid[0],
+                qa_sub[i][1] + leaf_i * mid[1],
+                qa_sub[i][2] + leaf_i * mid[2],
+            ];
+            let m_wind_sq = wind_drag_sq
+                * (qa_here[0] * qa_here[0] + qa_here[1] * qa_here[1] + qa_here[2] * qa_here[2]);
+
+            // Parenchyma weighs as green wood: what the section holds already,
+            // and the year's deposit riding on each unit of new structural wood.
+            let (q_load, own_load) = if gain > 0.0 || st_prev > 0.0 {
+                let held = st_prev - gain * ts_prev;
+                (
+                    [
+                        q_ext[0] + own_coeff[0] * held,
+                        q_ext[1] + own_coeff[1] * held,
+                    ],
+                    [own_coeff[0] * (1.0 + gain), own_coeff[1] * (1.0 + gain)],
+                )
+            } else {
+                (q_ext, own_coeff)
+            };
+            let (mut t_new, mut mech_bound) =
+                solve_mechanical_section(t_pipe, q_load, own_load, m_wind_sq, sigma_pa);
+            let mut d_t = if ts_prev <= 0.0 || sec_g >= 1.0 {
+                (t_new - ts_prev).max(0.0)
+            } else {
+                sec_g * (t_new - ts_prev).max(0.0)
+            };
+            let mut d_st = gain * d_t;
+            let mut st_next = st_prev + d_st;
+            if let Some(&st_lim) = st_bound.get(i) {
+                if st_next > st_lim {
+                    let eff_gain = if ts_prev <= 0.0 || sec_g >= 1.0 {
+                        gain
+                    } else {
+                        gain * sec_g
+                    };
+                    let t_kink = ts_prev + (st_lim - st_prev).max(0.0) / eff_gain;
+                    let q_cap = [
+                        q_ext[0] + own_coeff[0] * st_lim,
+                        q_ext[1] + own_coeff[1] * st_lim,
+                    ];
+                    let (t_cap, cap_bound) = solve_mechanical_section(
+                        t_pipe.max(t_kink),
+                        q_cap,
+                        own_coeff,
+                        m_wind_sq,
+                        sigma_pa,
+                    );
+                    t_new = t_cap;
+                    mech_bound = cap_bound || t_new > t_pipe;
+                    d_t = if ts_prev <= 0.0 || sec_g >= 1.0 {
+                        (t_new - ts_prev).max(0.0)
+                    } else {
+                        sec_g * (t_new - ts_prev).max(0.0)
+                    };
+                    st_next = (st_prev + gain * d_t).min(st_lim).max(st_prev);
+                    d_st = st_next - st_prev;
+                }
+            }
+            if mech_bound {
+                mech_bound_count += 1;
+            }
+            let tf = t_prev + d_t + d_st;
+            t_final[i] = tf;
+            s_final[i] = s_kept + d_t;
+            d_b_wood += d_t * len * rho_c;
+            if stored {
+                st_final[i] = st_next;
+            }
+
+            let w_here = w_sub[i] + w_org + rho_green * tf * len;
+            let q_here = [q_ext[0] + own_coeff[0] * tf, q_ext[1] + own_coeff[1] * tf];
+            if parent != u32::MAX {
+                let p = parent as usize;
+                a_above[p] += a_above[i];
+                w_sub[p] += w_here;
+                q_sub[p][0] += q_here[0] + w_here * off[0];
+                q_sub[p][1] += q_here[1] + w_here * off[1];
+                qa_sub[p][0] += qa_here[0] + a_above[i] * off[0];
+                qa_sub[p][1] += qa_here[1] + a_above[i] * off[1];
+                qa_sub[p][2] += qa_here[2] + a_above[i] * off[2];
+            }
+        }
+
+        if !stored {
+            break;
+        }
+
+        // 3. Enforce monotonic parenchyma taper top-down; if any segment is
+        //    capped, record its tighter bound and re-solve so ancestor loads
+        //    reflect the final deposited mass.
+        let mut any_capped = false;
         for i in 0..n_base {
             let s = &segs[i];
+            if !s.alive() || s.parent == u32::MAX {
+                continue;
+            }
+            let p = s.parent as usize;
+            let st_prev = snapshot.st_prev.get(i).copied().unwrap_or(0.0);
+            let ts_p = t_final[p] - st_final[p];
+            let ts_i = t_final[i] - st_final[i];
+            let st_cap = if ts_p > 0.0 {
+                (ts_i * (st_final[p] / ts_p)).min((t_final[p] - ts_i).max(0.0))
+            } else {
+                0.0
+            };
+            let st_max = st_cap.max(st_prev);
+            if st_final[i] > st_max {
+                if st_bound.is_empty() {
+                    st_bound.resize(n_base, f64::INFINITY);
+                }
+                st_bound[i] = st_bound[i].min(st_max);
+                let cut = st_final[i] - st_max;
+                st_final[i] = st_max;
+                t_final[i] = (t_final[i] - cut).max(snapshot.t_prev[i] + (st_max - st_prev));
+                any_capped = true;
+            }
+        }
+        if !any_capped {
+            break;
+        }
+    }
+
+    if stored {
+        for (i, s) in segs.iter().enumerate() {
             if !s.alive() {
                 continue;
             }
             let st_prev = snapshot.st_prev.get(i).copied().unwrap_or(0.0);
-            if s.parent != u32::MAX {
-                let p = s.parent as usize;
-                let ts_p = t_final[p] - st_final[p];
-                let ts_i = t_final[i] - st_final[i];
-                let st_cap = if ts_p > 0.0 {
-                    (ts_i * (st_final[p] / ts_p)).min((t_final[p] - ts_i).max(0.0))
-                } else {
-                    0.0
-                };
-                let st_max = st_cap.max(st_prev);
-                if st_final[i] > st_max {
-                    let cut = st_final[i] - st_max;
-                    st_final[i] = st_max;
-                    t_final[i] = (t_final[i] - cut).max(snapshot.t_prev[i] + (st_max - st_prev));
-                }
-            }
-            d_b_wood += (st_final[i] - st_prev) * s.length * rho_st;
+            d_b_wood += (scratch.st_final[i] - st_prev) * s.length * rho_st;
         }
     }
 
