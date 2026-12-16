@@ -222,3 +222,39 @@ fn vascular_musclewood_has_signed_relief_between_unequal_crests() {
         assert!((0.24..0.39).contains(&(hi - lo)));
     }
 }
+
+#[test]
+fn vascular_zero_grain_scaffolds_meander_between_collar_and_fork() {
+    // Same grown beech as the 300° and full-strength collar views.
+    let sites = super::fluting_tests::specimen(13);
+    let mut checked = 0;
+    for site in sites.iter().filter(|s| s.strand() && s.amplitude > 0.9) {
+        let exit = f64::from(site.direction[0] + site.direction[1]);
+        let mut low = f64::INFINITY;
+        let mut high = f64::NEG_INFINITY;
+        for j in 0..=16 {
+            let s = f64::from(site.along) - f64::from(site.fold) * (1. - j as f64 / 16.);
+            let peak = (-256..256)
+                .map(|i| {
+                    let delta = TAU * f64::from(i) / 512.;
+                    (
+                        profile(std::slice::from_ref(site), s, exit + delta, 0.).0,
+                        delta,
+                    )
+                })
+                .max_by(|a, b| a.0.total_cmp(&b.0))
+                .unwrap()
+                .1;
+            low = low.min(peak);
+            high = high.max(peak);
+        }
+        eprintln!("fork {:.2} m, excursion {:.3} rad", site.along, high - low);
+        assert!(
+            high - low > 0.28,
+            "straight corridor at {:.2} m",
+            site.along
+        );
+        checked += 1;
+    }
+    assert!(checked >= 3);
+}
