@@ -36,6 +36,21 @@ def check(root):
         dark = sum(max(p) <= 10 for p in crop) / len(crop)
         print(engine, "spruce", (r, g, b), f"{dark:.1%} dark")
         require(g > max(r, b, 30) and dark < 0.15, f"{engine} spruce crush")
+        # In these seed-42 windows a dark branch crosses the sky. Before
+        # camera feedback settled, the missing wood left zero dark pixels.
+        for path, region in (
+            ("oregon-white-oak/cluster.png", (300, 255, 240, 220)),
+            ("japanese-maple/cluster.png", (650, 330, 180, 175)),
+            ("silver-birch/interior.png", (130, 240, 300, 270)),
+        ):
+            frame = pixels(root / engine / path)
+            wood = sum(max(p) < 60 for p in box(frame, *region))
+            print(engine, path, "support pixels", wood)
+            require(wood > 300, f"{engine} missing support in {path}")
+            if path == "japanese-maple/cluster.png":
+                reds = [r for r, g, b in box(frame, 0, 0, 1280, 720) if r > 1.25 * max(g, b)]
+                print(engine, "clipped maple reds", reds.count(255), "of", len(reds))
+                require(reds.count(255) < 0.01 * len(reds), f"{engine} maple highlights")
         if engine == "browser":
             continue  # Single-element fixtures use the native Studio renderer.
         oak = root / engine / "oregon-white-oak"

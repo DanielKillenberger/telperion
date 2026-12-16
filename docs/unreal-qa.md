@@ -114,7 +114,9 @@ view axis. Compare `backlit` to `backlit-opaque` (only strength changes)
 and `sky-only` (only the sun is disabled). The check images mark upper tissue
 red and lower tissue blue. With the browser tree captures in `browser/<id>/`,
 run `python3 scripts/check-leaf-optics.py "$gallery"` for winding, tip,
-spruce, front-lit ordering and zero-light checks.
+spruce, front-lit ordering, twig continuity, maple red clipping and
+zero-light checks. For static browser shots, call `frame()` on animation
+frames until it returns false so that wood demand has settled.
 Inspect the outer and interior branches and compare the interior with Lumen
 enabled in the same view. Read the Substrate state from the commandlet log.
 The forest pass prints mean red- and green-pixel luminance and tier counts for every

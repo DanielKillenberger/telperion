@@ -99,27 +99,36 @@ impl Frame {
     }
 }
 
-/// Renders one frame at this size and brings it back to the host.
+/// Bring back a settled still, allowing the camera's wood to grow after
+/// a jump in demand. Reuse the same target and keep the final draw's stats.
 pub fn render(renderer: &mut Renderer, camera: &Camera, width: u32, height: u32) -> Result<Still> {
     let frame = Frame::new(renderer, "still", (width, height));
-    let mut stats = renderer.draw(camera, (width, height), frame.target());
-    // A frame's device error is the still's: it is reported, never drawn,
-    // and a lost device is named as the cause of what it failed (fn-235).
-    if let Some(detail) = renderer.frame_error() {
-        let requirement = "the frame".into();
-        return Err(renderer.gpu().lost().unwrap_or(RenderError::DeviceRefused {
-            requirement,
-            detail,
-        }));
-    }
-    // The wood's triangles are the device's own count: a still reads them
-    // back, where a frame never waits for them (fn-208).
-    if renderer.view() != crate::View::Leaf {
-        if let Some(wood) = renderer.curve_report() {
-            stats.triangles += wood.tube_triangles + wood.ribbon_triangles;
+    let mut draw = || {
+        let mut stats = renderer.draw(camera, (width, height), frame.target());
+        // A frame's device error is the still's: it is reported, never drawn,
+        // and a lost device is named as the cause of what it failed (fn-235).
+        if let Some(detail) = renderer.frame_error() {
+            let requirement = "the frame".into();
+            return Err(renderer.gpu().lost().unwrap_or(RenderError::DeviceRefused {
+                requirement,
+                detail,
+            }));
         }
+        // The wood's triangles are the device's own count: a still reads them
+        // back, where a frame never waits for them (fn-208).
+        let mut grew = false;
+        if renderer.view() != crate::View::Leaf {
+            if let Some(wood) = renderer.curve_report() {
+                stats.triangles += wood.tube_triangles + wood.ribbon_triangles;
+                grew = wood.overrun != 0 && renderer.wood.camera_grew();
+            }
+        }
+        Ok((stats, grew))
+    };
+    let (mut stats, grew) = draw()?;
+    if grew {
+        stats = draw()?.0;
     }
-
     readback(renderer.gpu(), &frame, width, height, stats)
 }
 

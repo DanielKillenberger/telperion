@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 3.8f;
+    constexpr float CurrentPathBMaterialGraphVersion = 3.9f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -992,7 +992,11 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float leafSheen = coat.z * (1.0 - subpixel);\n"
         "OutRoughness = clamp(coat.y - 0.14 * leafSheen, 0.48, 0.94);\n"
         "OutSpecular = min(saturate(((coat.x + 0.012 * leafSheen) / 0.08) * (1.0 - 0.35 * subpixel)), 0.50);\n"
-        "OutSSS = leaf_optical_transmittance(LeafTransColor, shape.w, UV0.x, flower, WitheredFlag);\n"
+        // ACES clips the red peak under aligned GGX backlight. Reserve
+        // headroom at strong red dominance without shifting hue.
+        "float3 transmittedRGB = leaf_optical_transmittance(LeafTransColor, shape.w, UV0.x, flower, WitheredFlag);\n"
+        "float redExcess = transmittedRGB.r - max(transmittedRGB.g, transmittedRGB.b);\n"
+        "OutSSS = transmittedRGB * (1.0 - 0.22 * smoothstep(0.05, 0.32, redExcess));\n"
         "return saturate(col + 0.0 * GraphVersion);"
     );
 
