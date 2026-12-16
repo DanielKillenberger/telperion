@@ -57,15 +57,19 @@ No call was made against a `wrangler dev` relay with a real Studio tab: wrangler
 
 ## Review
 
-Three rounds on Main Codex, gpt-6.3-astra (another family than the builder, claude-fable-5-2).
+Five rounds on Main Codex, gpt-6.3-astra (another family than the builder, claude-fable-5-2).
 
 - Round 1 (three lenses, 59a72487d): NEEDS_WORK, eight findings, all fixed in c10d373da: F1 several-word `get_parameters` filters skipped meaning matches; F2 `changed_only` missed a seed edit; F3 a partial match could outrank a full one; F4 a dotted dormancy reference was not resolved; F5 the 12-word limit counted distinct words and flags were checked after rows were read; F6 one-letter words and wordless queries; F7 the schema's lowercase group enum and open fields; F8 the unknown-row hint named `get_parameters`.
 - Round 2 (c10d373da): NEEDS_WORK, F6 open for a blank query; fixed in 615e9abe2.
-- Round 3 (615e9abe2): SHIP. Declined: none.
+- Round 3 (615e9abe2): SHIP.
+- Round 4 (0b20bb65a, the rename): NEEDS_WORK. F9 the `draft_engine_gap_issue` description and the engine-gap prompt still said dials; F10 so did prose in two docs, two skills and a test fixture. Fixed in ae095f53d.
+- Round 5 (ae095f53d): SHIP. Declined: none.
 
 ## Rename
 
 Owner, 16 Dec 2026, before merge: parameters, never dials. `search_dials` became `search_parameters`, `get_dials` became `get_parameters`, `dial-search.ts` became `parameter-search.ts`; this file names them as they now are. The measurements above were taken under the old names and the rename moves no behaviour. `dials_checked` on `draft_engine_gap_issue`, its "Dials Audited" heading and the `tune dials` command keep their names.
+
+After the rename, one run on ae095f53d inside `telperion-heavy 8 --threads 4`: `npm run typecheck` clean; `npm test` 56 files, 646 tests passed; `npm run build` and `node scripts/artifact-budgets.mjs` with every ceiling held (`telperion.wasm` 1,231,685 of 1,338,000 bytes); `npm run site:build` built. The local gate was not run again.
 
 
 ## Friction
