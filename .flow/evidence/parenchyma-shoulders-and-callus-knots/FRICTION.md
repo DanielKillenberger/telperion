@@ -11,3 +11,5 @@
 16 Dec 2026 — The full gate's workspace listing hid the occupancy_audit example compiler diagnostics. Repeating only nextest list exposed the path-only import, now fixed. Around two minutes. Print the subprocess stderr on listing failure. Seven unrelated RTX tests also failed on the original generator. Reproducing them in the baseline checkout took about one minute. Keep baseline GPU checks visible to builders in CI.
 
 16 Dec 2026 — The projected-radius-only refinement treated thin branches next to the camera as massive boles. African 01 knot failed the scale check (4) after 15 s. Weight by physical radius too and keep the existing full-quality check.
+
+16 Dec 2026 — The Studio harness skipped hardware WebGPU with the default Chromium executable even though the direct Ampere probe succeeded. About a minute to isolate. Use the installed Playwright headless shell explicitly with RENDER_HEADLESS=1. Keep the active switching check separate from the preset suite.

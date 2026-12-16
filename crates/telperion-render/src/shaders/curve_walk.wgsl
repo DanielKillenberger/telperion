@@ -296,7 +296,7 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, relief:
     if (is_trunk && cfg.collar_count > 0u) {
         winding += cfg_buttress_sag(a.centre.y, b.centre.y);
     }
-    if (relief && hi > 0.035) {
+    if (CAMBIAL_SITES && relief && hi > 0.035) {
         let ds = b.along - a.along;
         let detail = smoothstep(64.0, 420.0, hi * pixels);
         winding += (0.18 + 24.0 * hi * hi * detail) * ds * ds / hi;
@@ -412,7 +412,7 @@ fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3
 // ring, vertex, tube index and ribbon index.
 fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base: vec4<u32>) {
     var ring = (*w).pending;
-    if ((*w).site != 0u) { ring.section = (*w).site; }
+    if (CAMBIAL_SITES && (*w).site != 0u) { ring.section = (*w).site; }
     let first = (*w).counts.x == 0u;
     let before = (*w).before;
     let polygon = before || after;
@@ -500,7 +500,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     w.trunk = (c.flags & 8u) != 0u;
     w.root = (c.flags & 16u) != 0u;
     w.run = c.run;
-    if ((c.flags & 32u) != 0u) { w.site = 0x80000000u | (c.flags >> 8u); }
+    if (CAMBIAL_SITES && (c.flags & 32u) != 0u) { w.site = 0x80000000u | (c.flags >> 8u); }
     let half = 0.5 * error;
     var held = false;
     if ((c.flags & 4u) != 0u) {

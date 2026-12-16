@@ -46,6 +46,9 @@ async fn collect(
 ) -> Result<String, JsError> {
     // The session times one tree's passes; half a pair is not a measurement.
     borrow(live)?.single("a timing session")?;
+    while !borrow(live)?.wood_ready()? {
+        animation_frame().await?;
+    }
     let mut hardware = Hardware::from(&borrow(live)?.renderer.gpu().adapter);
     hardware.adapter.push_str(&format!(
         "; comparison filtering: {:?}",

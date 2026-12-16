@@ -229,7 +229,7 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
         buttress = eval_cfg_buttress(p.centre.y, radial, around);
     }
     var relief = vec3(0.0);
-    if (site.y != 0u) {
+    if (CAMBIAL_SITES && site.y != 0u) {
         let base = site.x;
         let count = site.y;
         for (var i=0u; i<count; i++) {
@@ -317,7 +317,8 @@ fn emit_ring(r: u32) {
             TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain * (p.along / cfg.height),
             section == 0xFFFFFFFFu && !is_root && cfg.spiral_grain != 0.0 && cfg.height > 0.0,
         );
-        let sites = site_window(tag, p.along);
+        var sites = vec2(0u);
+        if (CAMBIAL_SITES) { sites = site_window(tag, p.along); }
         for (var k = 0u; k < sides; k++) {
             let angle = TAU * f32(k) / f32(sides);
             var at: array<vec3<f32>, 2>;

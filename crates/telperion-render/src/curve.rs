@@ -53,12 +53,12 @@ const PASSES: [(&str, &[u32]); 11] = [
     ("draws", &[0, 8, 15]),
 ];
 
-/// The passes' programs: made once a device, on its first curve or when
+/// The passes' programs: made once per variant per device, on its first curve or when
 /// the page's renderer is created, and shared by every tree's curve
 /// (fn-243). In a browser they compile in the background.
-pub(crate) fn passes(gpu: &Gpu) -> &[Program] {
-    gpu.curve.get_or_init(|| {
-        let module = crate::shaders::module(gpu, "curve", crate::shaders::curve());
+pub(crate) fn passes(gpu: &Gpu, sites: bool) -> &[Program] {
+    gpu.curve[usize::from(sites)].get_or_init(|| {
+        let module = crate::shaders::module(gpu, "curve", crate::shaders::curve(sites));
         PASSES
             .iter()
             .map(|(entry, _)| {
@@ -85,6 +85,7 @@ pub(crate) struct CurveGpu {
     point_bytes: u64,
     clusters: Owned,
     sections: Owned,
+    pub(crate) sites: bool,
     count: u32,
     /// What the most any view could ask of this tree rests on.
     demand: Demand,
@@ -218,6 +219,7 @@ impl CurveGpu {
             point_bytes: words * 4,
             clusters: blocks.1,
             sections: sections(gpu, curve),
+            sites: !curve.sites.is_empty(),
             count: clusters.len() as u32,
             demand: curve.demand(),
             shape: [
@@ -284,6 +286,7 @@ impl CurveGpu {
         self.point_slice = per_slice.min(words);
         self.point_bytes = words * 4;
         self.count = clusters.len() as u32;
+        self.sites = !curve.sites.is_empty();
         self.demand = curve.demand();
         self.shape = [
             curve.cambial_fluting as f32,
@@ -399,7 +402,7 @@ impl CurveGpu {
         light: &crate::shadow::Light,
         need_sun: bool,
     ) -> Option<bool> {
-        let Some(pipelines) = compiled(gpu) else {
+        let Some(pipelines) = compiled(gpu, self.sites) else {
             self.views = None;
             return None;
         };
@@ -480,7 +483,7 @@ impl CurveGpu {
         encoder: &mut wgpu::CommandEncoder,
         side: Side,
     ) -> bool {
-        let (Some(_), Some(views)) = (compiled(gpu), &self.views) else {
+        let (Some(_), Some(views)) = (compiled(gpu, self.sites), &self.views) else {
             return false;
         };
         let (target, view) = match side {
@@ -503,7 +506,7 @@ impl CurveGpu {
         pass: &mut wgpu::ComputePass<'_>,
         side: Side,
     ) {
-        let (Some(pipelines), Some(_)) = (compiled(gpu), &self.views) else {
+        let (Some(pipelines), Some(_)) = (compiled(gpu, self.sites), &self.views) else {
             return;
         };
         let target = match side {
@@ -627,8 +630,8 @@ impl CurveGpu {
 }
 
 /// The passes' pipelines, where every one has compiled.
-fn compiled(gpu: &Gpu) -> Option<Vec<&wgpu::ComputePipeline>> {
-    passes(gpu).iter().map(Program::compiled).collect()
+fn compiled(gpu: &Gpu, sites: bool) -> Option<Vec<&wgpu::ComputePipeline>> {
+    passes(gpu, sites).iter().map(Program::compiled).collect()
 }
 
 /// The camera's view as the passes and the CPU reference both read it: its

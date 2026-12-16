@@ -96,9 +96,9 @@ pub(crate) fn select() -> String {
     format!("{LEAF}\n{UNIT}\n{}", include_str!("shaders/select.wgsl"))
 }
 
-pub(crate) fn curve() -> String {
+pub(crate) fn curve(sites: bool) -> String {
     format!(
-        "{}\n{}\n{}\n{}\n{}",
+        "const CAMBIAL_SITES: bool = {sites};\n{}\n{}\n{}\n{}\n{}",
         include_str!("shaders/collar.wgsl"),
         include_str!("shaders/ribbon.wgsl"),
         include_str!("shaders/curve.wgsl"),
@@ -216,7 +216,8 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("smooth wood", wood(true)),
         ("shadow", shadow()),
         ("select", select()),
-        ("curve", curve()),
+        ("curve", curve(false)),
+        ("curve with sites", curve(true)),
         ("collider overlay", collider_overlay()),
         ("forest pack", forest_pack()),
         ("forest curve", forest_curve()),

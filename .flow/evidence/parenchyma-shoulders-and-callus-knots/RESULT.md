@@ -17,7 +17,7 @@ Deposit is 11.5 and focus 0.90 except where varied. African basitony is 0.65 and
 
 ## Reproduce
 
-Use the current gallery test in separate checkouts of 1fb7632a1 (0284b36f0 plus spec and tests) and the reviewed c9b675e71. Copy the final gallery test module to the first checkout. Use separate Cargo targets and a shared absolute evidence directory. Set SHOULDERS_DIR to that directory's raw/before, then raw/after, and run in each checkout in order.
+Use the current gallery test in separate checkouts of 1fb7632a1 (0284b36f0 plus spec and tests) and the reviewed 8efacdc41. Copy the final gallery test module to the first checkout. Use separate Cargo targets and a shared absolute evidence directory. Set SHOULDERS_DIR to that directory's raw/before, then raw/after, and run in each checkout in order.
 
 ```sh
 telperion-heavy 8 --threads 4 -- cargo test --profile ci -p telperion-render --test umbellate_crown_release_gallery shoulders::gallery -- --ignored --nocapture
@@ -31,17 +31,34 @@ raw/{before,after}/deposit_{0.0,2.0,5.0,10.0,12.0}_{whole,bare,shoulder,knot}.pn
 raw/{before,after}/focus_{0.2,0.5,0.9}_{whole,bare,shoulder,knot}.png
 ```
 
+## Continuous lighting on healed callus folds
+
+Visual QA vetoed da7172c34 for steps on Madagascar 13 and 01. On the same RTX cameras, setting only socket contact to zero reduced the 21-pixel peak within 12 rows of the three reported edges to 1.71, 2.68 and 1.52 levels. A separate diagnostic encoded contact, vertical normal and a flat marker derived from the ring station. At seed 13 x=360, the three rows around y=795 gave red 193/156/136, green 165/165/165 and blue 124/132/135. A ring transition changed the curvature estimate despite smooth normals. No corresponding step persisted with the socket contribution removed.
+
+The fix retains the socket shader. The positive callus uses a fifth power of the axial envelope, with the same peak and a longer support. A broader, shallower recessed crescent now reaches zero smoothly at the lower edge. Shoulder sites retain their original cubic envelope. CPU and Hero increase axial sampling on site-bearing runs as the projected radius grows. Forest inserts stations using the second-derivative bound of the combined profile.
+
+Run the gallery command above with `shoulders::knot_continuity` in place of `shoulders::gallery` and SHOULDERS_DIR set to raw/after. These are the maximum absolute changes in adjacent rows averaged over 21 pixels and three colour channels on a 0–255 scale. The last column measures mean absolute row change against the original matched BEFORE. The test requires a peak below 5 and a difference above 1.
+
+| Seed | Strip centre x | Rows | Vetoed peak | Revised peak | Difference from BEFORE |
+| --- | --- | --- | --- | --- | --- |
+| 13 | 612 | 452–494 | 8.22 | 1.70 | 5.63 |
+| 13 | 360 | 775–815 | 13.71 | 2.17 | 12.37 |
+| 13 | 830 | 730–865 | 2.46 | 2.03 | 7.99 |
+| 01 | 490 | 886–926 | 13.78 | 1.76 | 16.77 |
+
+The four Madagascar knot views also passed a wider visual cross-check. Over 81-pixel windows within the bole (x=305–699, extended to 200–860 on 13), peak row changes went from 4.98, 7.66, 7.03 and 6.16 on BEFORE to 3.95, 7.54, 6.80 and 5.37 on AFTER. Shorter texture features can still have high contrast. Inspection of both sets of macros and the parameter walks found no comparable broad step across uninterrupted bark. Long sharp edges elsewhere included crossing twigs in African 01, deposit 10 and focus 0.5. The narrower regression test is specific to these four regions and cameras.
+
 ## Measured GPU time
 
-Whole view, seed 1, 120 measured frames. Total includes selection, shadows and surfacing. The last African baseline timing was marked contended, so the table uses the preceding valid session at the same whole camera. No claim of a speedup from individual sessions.
+Whole view on the RTX 3080, seed 1, 120 measured frames per session. The gallery and two additional alternating comparisons gave the following total GPU times on Madagascar. The median of the session p50 values increased by 0.228 ms. The median p95 fell by 0.042 ms.
 
-| Fixture | Total median before → after, ms | Vegetation median before → after, ms |
+| Session | Total p50 before → after, ms | Total p95 before → after, ms |
 | --- | --- | --- |
-| Dormant deposit 0 | 2.907 → 2.845 | 1.648 → 1.530 |
-| Madagascar | 1.878 → 2.084 | 0.700 → 0.701 |
-| African | 2.408 → 2.430 | 1.042 → 0.974 |
+| Gallery | 1.876 → 2.133 | 2.773 → 2.406 |
+| Revised first | 1.719 → 1.945 | 1.997 → 2.244 |
+| Original first | 1.878 → 2.104 | 2.286 → 2.133 |
 
-The active Madagascar cost increased by 0.206 ms. Narrowing the Hero site search to overlapping stations brought it down from an intermediate 5.027 ms. The dormant measurement showed no increase.
+African total p50/p95 in the gallery went from 2.395/2.419 to 2.407/2.637 ms. Both African repeats and the dormant AFTER gallery timing were marked contended. On two valid dormant comparisons vegetation stayed near 1.53 ms but Hero surfacing increased from 1.145 to 1.276 and 1.147 to 1.326 ms. The unchanged dormant geometry does not establish equal frame cost.
 
 ## Angular sweep
 
@@ -73,3 +90,12 @@ The generator change leaves these unrelated dormant tree targets intact. The sha
 Main Claude claude-fable-5-2 found two actionable issues in the first round. Both Forest packers now insert stations at relief features and preserve them during simplification. A test exercises the GPU with the boss between two sparse stations. The buried and basal radii and alignment ease continuously as storage approaches zero. A second round on c9b675e71 returned SHIP with no outstanding blocking findings. A short secondary bearer can still have a small offset at a lateral socket. Broader socket resampling is outside this change.
 
 The exhaustive hash test passed on separate targets at 1fb7632a1 and c9b675e71. The former changed only the spec and tests relative to 0284b36f0. It freezes the previously omitted flute seed and the two previously skipped fluted trees.
+
+
+Main Claude claude-fable-5-2 returned SHIP on 8efacdc41 in round 3. The continuity section and updated reproduction commit address S8. The regression lives in the shoulders gallery module as knot_continuity. Both guards, the 12-preset hash suite, 21 parenchyma tests, 12 without default features, 25 tessellation checks, 30 renderer checks, socket cavity, eight curve comparisons and the asynchronous Forest upload test passed. The module measured 1,264,318 bytes. The full gate revisited its failed set and reported seven known local baseline failures. The shader inventory passed.
+
+## Hero shader specialization
+
+The revised shader uses one source with a compile-time constant derived from the presence of sites. The WebGPU renderer starts only the ordinary variant at creation. The first site-bearing view triggers the other variant asynchronously. Initial compilation on the headless NVIDIA Ampere adapter took 35 animation ticks in the switching probe. Subsequent switches took one tick each. All four submissions (0, 11.5, 0, 11.5 on a 30-year Oregon white oak) returned a whole frame, scale 1, valid timing and no browser errors. The native test compares CPU and GPU vertices on all four submissions, including reuse of the same curve buffers.
+
+All 64 specialized gallery PNGs matched the 8efacdc41 AFTER SHA-256 checksums, including all four dormant views. The specialized zero-deposit gallery recorded 1.156 ms surfacing and 2.704 ms total median. Active Madagascar recorded 1.967 ms total median and 2.269 ms p95.
