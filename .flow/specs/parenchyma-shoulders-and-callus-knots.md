@@ -18,11 +18,13 @@ At three metres a branch should emerge from a swollen shoulder. The bole should 
 
 ## Boundaries
 
-No new parameters, species paths, growth limits, preset edits or renderer changes.
+No new parameters, species paths, growth limits, preset edits or topology rewrite. Match the CPU, Hero and Forest sweeps. Empty site lists require no site buffers or allocations.
 
 ## Decision Context
 
-On 0284b36f0 seed 1 the 3 m Madagascar macro shows a circular intersection despite radii 0.2623, 0.2176 and 0.2131 m. The buried socket taper alone leaves an abrupt exit. The grower's pass2 removes bare axes and compact_dead discards their segments. Retain their sites on surviving wood. The host approved localized centre and radius offsets before shared sweep expansion. Existing storage deposition drives the response, existing buds and shed laterals supply the sites and lineage supplies variation.
+On 0284b36f0 seed 1 the 3 m Madagascar macro shows a circular intersection despite radii 0.2623, 0.2176 and 0.2131 m. The buried socket taper alone leaves an abrupt exit. The grower's pass2 removes bare axes and compact_dead discards their segments. Retain their sites on surviving wood. The host approved an uncapped per-run site list after whole-ring inflation produced stripes. Each site multiplies a compact axial profile by a periodic von Mises angular weight. CPU and GPU use the same analytic derivatives. Existing frames carry the tangent adjustment and proximal flare. Cambial rows reuse the Hero section binding and travel with Forest packed points. Worker formats move together to TMW1 v7 and TPK1 v5 with old versions refused.
+
+The host set visual acceptance at a softer shoulder and tangent-blended collar on the existing shells. An exact pixel-continuous intersection would require new topology and material mapping. The numerical checks cover the structural bole and swollen boughs. The renderer may spend additional work on active sites only. Check actual RTX timings on dormant and active specimens and run the live WebGPU harnesses. Existing storage deposition drives the response, existing buds and shed laterals supply the sites and lineage supplies variation.
 
 The base rejected 14 with InvalidValue for storageParenchyma. The host selected the existing maximum 12 for the walk and 11.5 for the African example. Fluting left 401 catalogue rows.
 
@@ -32,4 +34,4 @@ None.
 
 ## Digest
 
-[inferred] Use matched camera targets for each pair. Grow scar relief and shoulder flares from local tissue. Check the four views, both walks, geometry, dormant hashes and budgets. Keep the renderer and catalogue unchanged.
+[inferred] Use matched camera targets for each pair. Grow scar relief and shoulder flares from local tissue. Check the four views, both walks, geometry, dormant hashes and budgets. Keep the catalogue unchanged and compare both GPU consumers with the shared sweep.

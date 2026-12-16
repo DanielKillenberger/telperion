@@ -5,3 +5,5 @@
 16 Dec 2026 — At age 100 the synthetic African tree had 173,483 runs and failed the settled 3 m capture (scale 2, 63 s). Use age 50 for that specimen and keep the full-quality check.
 
 16 Dec 2026 — Age 50 and 35 still exceeded the renderer's finest curve capacity in some close-ups. African age 29 and walk age 17 settled without changing the quality check. Several repeated captures and a separate baseline build cost about three minutes. Keep the final gallery fixtures for repeatability.
+
+16 Dec 2026 — Dense angular-site refinement exhausted the 3 m shoulder view on African seed 7 and rotating the walk camera exhausted the deposit 2 close-up. Two 15 s captures and about two minutes tuning. Retain the fixed walk camera, the per-ring site window and the settled quality check. A hardware WebGPU adapter was unavailable in the cockpit browser, so the scripted headless Vulkan checks ran instead.

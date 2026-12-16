@@ -374,6 +374,7 @@ pub(super) struct Ring<'a> {
     pub(super) height: f64,
     pub(super) angular: &'a [angular::Angular],
     pub(super) collars: &'a [TrunkCollar],
+    pub(super) sites: &'a [CambialSite],
 }
 
 /// A run's vertices, ring by ring, then its two caps where `caps` asks. A
@@ -394,6 +395,7 @@ pub(super) fn emit_run(
         height,
         angular,
         collars,
+        sites,
     } = ring;
     let basis = fluting::CambialBasis::from_seed(extra.seed);
     let mut vertex = |p: Vec3, coord: [f32; 2], sky_vis: f32| {
@@ -443,7 +445,8 @@ pub(super) fn emit_run(
                 sample.angle,
                 root,
             );
-            let width = (s.r + b_m) * (profile * oval);
+            let relief = CambialSite::eval(sites, s.d, radial, around);
+            let width = (s.r + b_m + relief.x) * (profile * oval);
             let coord_angle = if params.spiral_grain == 0.0 || root {
                 sample.angle
             } else {

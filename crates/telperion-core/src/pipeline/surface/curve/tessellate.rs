@@ -260,7 +260,7 @@ impl Curve {
             let mut tube_start = 0;
             if before || after {
                 tube_start = vertices(out);
-                self.polygon(ring, plan.trunk, plan.root, out);
+                self.polygon(ring, plan.trunk, plan.root, plan.first, out);
                 if before {
                     zipper(out, previous.0, rings[i - 1].sides, tube_start, ring.sides);
                 }
@@ -288,13 +288,21 @@ impl Curve {
     }
 
     /// A tube ring's vertices.
-    fn polygon(&self, ring: &Ring, trunk: bool, root: bool, out: &mut Tessellation) {
+    fn polygon(&self, ring: &Ring, trunk: bool, root: bool, first: u32, out: &mut Tessellation) {
         let basis = super::super::fluting::CambialBasis::from_seed(self.flute_seed);
         for k in 0..ring.sides {
             let angle = std::f64::consts::TAU * f64::from(k) / f64::from(ring.sides);
             let (position, normal) = match ring.shape {
                 Some(shape) => self.cell_vertex(shape, angle),
-                None => self.vertex_with_basis(&ring.point, angle, ring.slope, trunk, root, &basis),
+                None => self.vertex_with_basis(
+                    &ring.point,
+                    angle,
+                    ring.slope,
+                    trunk,
+                    root,
+                    &basis,
+                    super::CambialSite::on(&self.sites, first),
+                ),
             };
             let coord_angle = if ring.shape.is_some() {
                 angle
@@ -392,7 +400,7 @@ impl Curve {
         root: bool,
     ) -> (Vec3, Vec3) {
         let basis = super::super::fluting::CambialBasis::from_seed(self.flute_seed);
-        self.vertex_with_basis(p, angle, slope, trunk, root, &basis)
+        self.vertex_with_basis(p, angle, slope, trunk, root, &basis, &[])
     }
 
     fn vertex_with_basis(
@@ -403,6 +411,7 @@ impl Curve {
         trunk: bool,
         root: bool,
         basis: &super::super::fluting::CambialBasis,
+        sites: &[super::CambialSite],
     ) -> (Vec3, Vec3) {
         let (sin, cos) = angle.sin_cos_fixed();
         let radial = p.normal * cos + p.binormal * sin;
@@ -432,12 +441,13 @@ impl Curve {
         } else {
             (0.0, 0.0, 0.0)
         };
-        let r_eff = p.radius + b_m;
+        let site = super::CambialSite::eval(sites, p.along, radial, around);
+        let r_eff = p.radius + b_m + site.x;
         let width = r_eff * profile;
-        let d_width_dtheta = b_dtheta * profile + r_eff * turn;
+        let d_width_dtheta = (b_dtheta + site.y) * profile + r_eff * turn;
         let tg = tangent(p);
         let d_prof_ds = d_flute_ds * scale;
-        let d_width_ds = (slope + b_dy * tg.y) * profile + r_eff * d_prof_ds;
+        let d_width_ds = (slope + b_dy * tg.y + site.z) * profile + r_eff * d_prof_ds;
         let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
         let pos = p.centre + radial * width;
         (pos, normal.normalized())

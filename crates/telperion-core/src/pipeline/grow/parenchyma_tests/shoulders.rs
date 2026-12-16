@@ -1,0 +1,99 @@
+use crate::surface::CambialSite;
+
+#[test]
+fn high_focus_swollen_scaffold_tapers_without_folding_including_relief() {
+    for seed in [1, 7, 13, 42] {
+        let mut f = super::super::umbellate_tests::baobab_family(seed, 0.92);
+        f.age = 29.;
+        let form = &mut f.traits.form;
+        form.branch_readiness = 0.95;
+        form.height_scale = 18.;
+        form.basitony = 0.65;
+        form.apical_relax_height_m = 4.5;
+        form.crown_clear_frac = 0.30;
+        form.lateral_angle_target = 0.85;
+        form.apical_control = 0.49;
+        form.shoot_max_m = 0.85;
+        let c = crate::mesh::drawn(&f).unwrap().curve;
+        let mut shoulders = 0;
+        for run in &c.runs {
+            if run.root || run.count < 3 {
+                continue;
+            }
+            let pts = &c.points[run.first as usize..][..run.count as usize];
+            let sites = CambialSite::on(&c.sites, run.first);
+            if !run.trunk && pts[1].radius > 0.08 {
+                assert!(pts[0].radius > pts[1].radius && pts[1].radius >= pts[2].radius);
+                shoulders += 1;
+            }
+            for pair in pts.windows(2) {
+                let [a, b] = [pair[0], pair[1]];
+                if a.radius.max(b.radius) <= 0.08 {
+                    continue;
+                }
+                let angle = a
+                    .normal
+                    .cross(a.binormal)
+                    .dot(b.normal.cross(b.binormal))
+                    .clamp(-1., 1.)
+                    .acos();
+                let r = reach(sites, a).max(reach(sites, b));
+                let ds = a.centre.distance(b.centre);
+                assert!(
+                    angle * r < ds,
+                    "seed {seed}, run {}, along {}, radius {r}, angle {angle}, length {ds}",
+                    run.first,
+                    a.along
+                );
+            }
+        }
+        assert!(shoulders > 0 && !c.sites.is_empty());
+        if seed == 1 {
+            closed_scaffold(&c);
+        }
+    }
+}
+
+fn closed_scaffold(curve: &crate::surface::Curve) {
+    let mesh = curve.coarse_prefix(0.08, 0.01).unwrap().mesh;
+    assert!(mesh
+        .positions
+        .iter()
+        .chain(&mesh.normals)
+        .all(|v| v.is_finite()));
+    let mut edges = std::collections::HashMap::new();
+    for t in mesh.indices.chunks_exact(3) {
+        for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            assert_ne!(a, b);
+            *edges.entry((a.min(b), a.max(b))).or_insert(0usize) += 1;
+        }
+    }
+    assert!(!edges.is_empty() && edges.values().all(|&n| n == 2));
+}
+
+// For each angular sector bound each lobe by its greatest possible
+// facing dot product there. The sum of unrelated peaks assumes arms
+// on opposite sides can swell the same point.
+fn reach(sites: &[CambialSite], pt: crate::surface::CurvePoint) -> f64 {
+    use crate::math::Vec3;
+    let mut max = 0f64;
+    let half = std::f64::consts::PI / 64.;
+    for i in 0..64 {
+        let t = i as f64 * 2. * half;
+        let radial = pt.normal * t.cos() + pt.binormal * t.sin();
+        let mut sum = 0.;
+        for s in sites {
+            let (a, _) = s.axial(pt.along);
+            if a <= 0. {
+                continue;
+            }
+            let [x, y, z] = s.direction.map(f64::from);
+            let d = Vec3::new(x, y, z);
+            let angle = (radial.dot(d.normalized()).clamp(-1., 1.).acos() - half).max(0.);
+            let dot = d.length() * angle.cos();
+            sum += a * f64::from(s.amplitude) * (f64::from(s.sharpness) * (dot - 1.)).exp();
+        }
+        max = max.max(sum);
+    }
+    pt.radius + max
+}

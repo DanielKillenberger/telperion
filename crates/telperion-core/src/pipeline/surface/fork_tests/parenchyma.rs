@@ -1,3 +1,4 @@
+use super::super::CambialSite;
 use super::*;
 use crate::tree::Callus;
 
@@ -28,7 +29,11 @@ fn shoulder_lifts_the_exit_and_child_flare_eases_without_a_lip() {
     let i = fork + after[0].2.len() - after[0].1.len();
     let parent = after[0].2[i];
     let old = before[0].2[i];
-    assert!(parent.p.x > old.p.x && parent.r > old.r);
+    let paths = paths(&tree).unwrap();
+    let sites = CambialSite::on(&paths.relief, 0);
+    let wall = CambialSite::eval(sites, parent.d, Vec3::X, Vec3::Z).x;
+    assert!(parent.r + wall > old.r);
+    assert!(CambialSite::eval(sites, parent.d, -Vec3::X, Vec3::Z).x < 0.01 * wall);
     let b = &after[1].2;
     assert!(b[0].r > b[1].r && b[1].r >= b[2].r && b[1].r > before[1].2[1].r);
     assert!(b[0].r - b[1].r > b[1].r - b[2].r);
@@ -54,12 +59,33 @@ fn scar_boss_and_transverse_folds_follow_local_storage() {
         let runs = sweep(&tree, &plain());
         let s = &runs[0].2;
         let i = s.len() - tree.nodes.len() + 10;
-        let height = s[i].p.x + s[i].r - 0.3;
+        let paths = paths(&tree).unwrap();
+        let eval = |d, radial| CambialSite::eval(&paths.relief, d, radial, Vec3::Z);
+        let height = eval(s[i].d, Vec3::X).x;
         if deposit == 0. {
             assert_eq!(height, 0.)
         } else {
             assert!(height > last);
-            assert!(s[i + 9].r < 0.3);
+            assert!(eval(s[i].d, -Vec3::X).x < 1e-6 * height);
+            let crease = eval(s[i].d - 0.80 * f64::from(paths.relief[0].span), Vec3::X).x;
+            assert!(crease < 0.);
+            let d = s[i].d - 0.12;
+            let sample = |d: f64, t: f64| {
+                CambialSite::eval(
+                    &paths.relief,
+                    d,
+                    Vec3::new(t.cos(), 0., t.sin()),
+                    Vec3::new(-t.sin(), 0., t.cos()),
+                )
+            };
+            let h = 1e-6;
+            let v = sample(d, 0.17);
+            assert!(
+                (v.y - (sample(d, 0.17 + h).x - sample(d, 0.17 - h).x) / (2. * h)).abs() < 1e-7
+            );
+            assert!(
+                (v.z - (sample(d + h, 0.17).x - sample(d - h, 0.17).x) / (2. * h)).abs() < 1e-7
+            );
         }
         last = height;
         check_frames(s);

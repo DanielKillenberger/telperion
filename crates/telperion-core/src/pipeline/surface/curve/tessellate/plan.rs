@@ -30,6 +30,7 @@ pub const RIBBON: f64 = 1.0;
 #[derive(Debug, Clone)]
 pub(super) struct Plan {
     pub(super) rings: Vec<Ring>,
+    pub(super) first: u32,
     /// Whether it is a trunk's run, whose buried foot stands below the
     /// ground (`emit`).
     pub(super) trunk: bool,
@@ -131,6 +132,7 @@ impl Curve {
             }
             return Ok(Some(Plan {
                 rings,
+                first: run.first,
                 trunk: run.trunk,
                 root: run.root,
             }));
@@ -148,7 +150,7 @@ impl Curve {
                 b,
                 viewer,
                 0.5 * error,
-                self.outline(a, b, run.trunk, run.root),
+                self.run_outline(a, b, run),
                 self.twisting().1,
             );
             if tubes && (!exact.is_finite() || exact > MOST_PIECES as f64) {
@@ -185,6 +187,7 @@ impl Curve {
         )?);
         Ok(Some(Plan {
             rings,
+            first: run.first,
             trunk: run.trunk,
             root: run.root,
         }))
@@ -212,7 +215,7 @@ impl Curve {
                 let mut sum = 0.0;
                 for (i, chunk) in span[..last].chunks(step).enumerate() {
                     let (a, b) = (&chunk[0], &span[i * step + chunk.len()]);
-                    sum += sag(a, b, self.outline(a, b, run.trunk, run.root), 0.0).sqrt();
+                    sum += sag(a, b, self.run_outline(a, b, run), 0.0).sqrt();
                 }
                 worst = worst.max(sum);
                 if step >= last {
@@ -222,6 +225,17 @@ impl Curve {
             d.root_sag += worst;
         }
         d
+    }
+
+    // A local boss changes over roughly a radius. Resolve its curvature
+    // at the same view error as the rest of the sweep (curve_walk).
+    fn run_outline(&self, a: &CurvePoint, b: &CurvePoint, run: &super::super::CurveRun) -> f64 {
+        let mut sag = self.outline(a, b, run.trunk, run.root);
+        let r = a.radius.max(b.radius);
+        if r > 0.035 && !super::super::CambialSite::on(&self.sites, run.first).is_empty() {
+            sag += 0.18 * (b.along - a.along).powi(2) / r;
+        }
+        sag
     }
 
     /// Eight times the outline sag from twist, organic drift, and linear taper.

@@ -167,9 +167,14 @@ pub(super) fn tissue(
         let r = tree.nodes[node as usize].radius;
         if s.dormant_buds > 0. && r > 0.035 && fraction > 0. {
             let vigour = s.dormant_buds / (1. + s.dormant_buds);
+            // Dormant buds are a count. Resolve one azimuth from their lineage
+            // in the segment frame, independent of the growth RNG.
+            let side = yup(s.side_v3());
+            let around = yup(s.heading_v3()).cross(side);
+            let angle = std::f64::consts::TAU * unit_f64(s.key.rotate_left(31));
             tree.callus.push(Callus {
                 node,
-                direction: yup(s.side_v3()),
+                direction: side * angle.cos_fixed() + around * angle.sin_fixed(),
                 radius: r * 0.09,
                 healing: vigour * unit_f64(s.key).powi(3),
             });

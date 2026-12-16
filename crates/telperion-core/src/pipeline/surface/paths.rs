@@ -14,7 +14,7 @@ pub(super) struct Run {
 }
 pub(super) struct Paths {
     #[cfg(feature = "geometry")]
-    pub relief: Vec<super::shoulders::Relief>,
+    pub relief: Vec<super::CambialSite>,
     pub nodes: Vec<usize>,
     /// Endpoints of bearing edges. Bark relief may add girth at these
     /// joints but must not move their axes away from the packed leaves.
@@ -199,7 +199,7 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     }
     #[cfg(feature = "geometry")]
     if !tree.tissue.is_empty() {
-        result.relief = super::shoulders::prepare(tree, &result);
+        result.relief = super::shoulders::prepare(tree, &result)?;
     }
     Ok(result)
 }

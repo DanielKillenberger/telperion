@@ -100,7 +100,14 @@ fn capture(r: &mut Renderer, dir: &Path, name: &str, f: &Family) {
         p[1].centre,
         radial + Vec3::new(-radial.z, 0.1, radial.x) * 1.6,
     );
-    let knot = close(mid.centre, Vec3::new(0.7, 0.0, 0.7));
+    let knot = close(
+        mid.centre,
+        if name.starts_with("deposit") || name.starts_with("focus") {
+            Vec3::new(0.7, 0., 0.7)
+        } else {
+            Vec3::new(0.72, 0.0, -0.69)
+        },
+    );
     eprintln!(
         "{name} shoulder {:?} radii {:?} mid {:?}",
         p[1].centre,
@@ -136,11 +143,17 @@ fn capture(r: &mut Renderer, dir: &Path, name: &str, f: &Family) {
             camera.target = Vec3::new(v[3], v[4], v[5]);
         }
         still(r, dir, &format!("{name}_{shot}"), view, figure, &camera);
-        if shot == "whole" && name.ends_with("_01") {
+        if shot == "whole" && (name.ends_with("_01") || name == "deposit_0.0") {
             let size = (1024, 1024);
             let target = telperion_render::Frame::new(r, "shoulder proof", size);
             let report = telperion_render::measure(r, &camera, size, target.target()).unwrap();
-            eprintln!("{name} GPU {:?} {:?}", report.p50_ms(), report.p95_ms());
+            eprintln!(
+                "{name} GPU {:?} {:?} total {:?} {:?}",
+                report.p50_ms(),
+                report.p95_ms(),
+                report.total_p50_ms(),
+                report.verdict()
+            );
         }
     }
 }

@@ -708,3 +708,6 @@ fn shedding_keeps_scars_only_on_living_storage_bearers() {
     let dormant = grown(&pachycaul(0., 0.9), 40);
     assert_eq!(dormant.arena().scars.capacity(), 0);
 }
+
+#[cfg(feature = "geometry")]
+mod shoulders;

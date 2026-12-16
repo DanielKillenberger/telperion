@@ -771,6 +771,7 @@ fn emit_ring_vertices(
     is_surface_root: bool,
     collar_base_pt: u32,
     collar_count: u32,
+    sites: vec2<u32>,
     tree_id: u32,
     local_limb: u32,
 ) {
@@ -823,12 +824,19 @@ fn emit_ring_vertices(
         if (collar_count > 0u) {
             buttress = eval_forest_buttress(collar_base_pt, collar_count, p.centre.y, rad, around);
         }
-        let r_eff = r + buttress.x * r_match;
+        var relief = vec3(0.0);
+        for (var j = 0u; j < sites.y; j++) {
+            let b = (sites.x+j)*POINT_WORDS;
+            let axis = bitcast<vec4<f32>>(vec4(points[b], points[b+1u], points[b+2u], points[b+3u]));
+            let shape = bitcast<vec4<f32>>(vec4(points[b+4u], points[b+5u], points[b+6u], points[b+7u]));
+            relief += cambial_site(axis,shape,p.along,rad,around);
+        }
+        let r_eff = r + (buttress.x + relief.x) * r_match;
         let nr_eff = max(r_eff, 1e-5);
         let w = r_eff * prof;
         let nw = nr_eff * prof;
-        let d_width_dtheta = (buttress.y * r_match) * prof + nr_eff * turn;
-        let d_r_ds = slope + buttress.z * r_match * frame[2].y;
+        let d_width_dtheta = ((buttress.y + relief.y) * r_match) * prof + nr_eff * turn;
+        let d_r_ds = slope + (buttress.z * frame[2].y + relief.z) * r_match;
         let d_prof_ds = d_flute_ds * oval_scale;
         let d_width_ds = d_r_ds * prof + nr_eff * d_prof_ds;
         let nrm = normalize(rad * nw - around * d_width_dtheta - frame[2] * (nw * d_width_ds));
@@ -955,6 +963,23 @@ fn emit_segments(
         return;
     }
 
+    var sites = vec2(0u);
+    if ((seg.flags & 32u) != 0u) {
+        let tail = segments[job.first_seg + job.seg_count - 1u].p0 + 2u;
+        let key = tid - job.out_offset;
+        var lo = 0u;
+        var hi = points[tail*POINT_WORDS + 1u];
+        while (lo < hi) {
+            let mid = (lo + hi) >> 1u;
+            let at = (tail + 1u + mid)*POINT_WORDS;
+            if (key < points[at]) { hi = mid; }
+            else if (key >= points[at+1u]) { lo = mid + 1u; }
+            else {
+                sites = vec2(tail + points[at+2u], points[at+3u]);
+                break;
+            }
+        }
+    }
     var collar_base_pt = 0u;
     var collar_count = 0u;
     var br0 = 0.0;
@@ -1003,7 +1028,7 @@ fn emit_segments(
     let cap_p1 = faced && !face_p0;
     if (!cap_p0 && local_seg > 0u) {
         let prev_seg = segments[seg_idx - 1u];
-        if (prev_seg.p0 + 1u == seg.p0 && (prev_seg.flags & 0xFFu) == (seg.flags & 0xFFu)) {
+        if (prev_seg.p0 + 1u == seg.p0 && (prev_seg.flags & 0xBFu) == (seg.flags & 0xBFu)) {
             let prev_fs = fell_segment(prev_seg, tree.fell);
             if ((prev_fs.kind & FELL_CAP_P1) == 0u && (prev_fs.kind & FELL_UPPER) == (fs.kind & FELL_UPPER)) {
                 let prev_r0 = prev_fs.p0.radius * detail_scale;
@@ -1013,7 +1038,7 @@ fn emit_segments(
     }
     if (!cap_p1 && local_seg + 1u < job.seg_count) {
         let next_seg = segments[seg_idx + 1u];
-        if (next_seg.p0 == seg.p0 + 1u && (next_seg.flags & 0xFFu) == (seg.flags & 0xFFu)) {
+        if (next_seg.p0 == seg.p0 + 1u && (next_seg.flags & 0xBFu) == (seg.flags & 0xBFu)) {
             let next_fs = fell_segment(next_seg, tree.fell);
             if ((next_fs.kind & FELL_CAP_P0) == 0u && (next_fs.kind & FELL_UPPER) == (fs.kind & FELL_UPPER)) {
                 let next_r1 = next_fs.p1.radius * detail_scale;
@@ -1046,9 +1071,9 @@ fn emit_segments(
     // so the two faces are the same ring where the trunk bends over it.
     let slide = fell_slide_along(fs.across);
     fell_slide = select(vec3<f32>(0.0), slide, faced && face_p0);
-    emit_ring_vertices(p0, r0, f0, slope0, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, flute_seed, inv_h, v_dst, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+    emit_ring_vertices(p0, r0, f0, slope0, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, flute_seed, inv_h, v_dst, clear, is_surface_root, collar_base_pt, collar_count, sites, job.tree_id, local_limb);
     fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);
-    emit_ring_vertices(p1, r1, f1, slope1, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, flute_seed, inv_h, ring1, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+    emit_ring_vertices(p1, r1, f1, slope1, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, flute_seed, inv_h, ring1, clear, is_surface_root, collar_base_pt, collar_count, sites, job.tree_id, local_limb);
     emit_zipper(i_dst, v_dst, s0, ring1, s1);
     if (!faced) {
         return;
@@ -1061,9 +1086,9 @@ fn emit_segments(
     var sides = s1;
     if (face_p0) {
         sides = s0;
-        emit_ring_vertices(p0, r0, f0, slope, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, flute_seed, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+        emit_ring_vertices(p0, r0, f0, slope, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, flute_seed, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, sites, job.tree_id, local_limb);
     } else {
-        emit_ring_vertices(p1, r1, f1, slope, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, flute_seed, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, job.tree_id, local_limb);
+        emit_ring_vertices(p1, r1, f1, slope, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, flute_seed, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, sites, job.tree_id, local_limb);
     }
     let fan = i_dst + 3u * (s0 + s1);
     for (var k = 1u; k + 1u < sides; k++) {

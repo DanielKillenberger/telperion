@@ -1,6 +1,5 @@
-//! A local outward shift plus the same gain in radius raises one side
-//! of a section while leaving the opposite wall in place. Both sweep
-//! executors receive ordinary rings, with the original bark distances.
+//! Compact axial profile and periodic angular relief on a woody run.
+//! The geometry and both derivatives are mirrored in cambium.wgsl.
 use super::{
     paths::{Paths, Run},
     Sample,
@@ -10,10 +9,71 @@ use crate::{
     tree::Tree,
 };
 
-#[derive(Default, Clone, Copy)]
-pub(super) struct Relief {
-    shift: Vec3,
-    gain: f64,
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CambialSite {
+    /// Path id during preparation, then first point of the Curve run.
+    pub first: u32,
+    pub direction: [f32; 3],
+    pub along: f32,
+    pub span: f32,
+    pub amplitude: f32,
+    pub sharpness: f32,
+    pub fold: f32,
+}
+impl CambialSite {
+    pub fn on(sites: &[Self], first: u32) -> &[Self] {
+        let tail = &sites[sites.partition_point(|s| s.first < first)..];
+        &tail[..tail.partition_point(|s| s.first == first)]
+    }
+    pub fn packed(self) -> [f32; 8] {
+        let [x, y, z] = self.direction;
+        [
+            x,
+            y,
+            z,
+            self.along,
+            self.span,
+            self.amplitude,
+            self.sharpness,
+            self.fold,
+        ]
+    }
+    pub(crate) fn axial(self, along: f64) -> (f64, f64) {
+        let x = (along - f64::from(self.along)) / f64::from(self.span);
+        if x.abs() >= 1. {
+            return (0., 0.);
+        }
+        let q = 1. - x * x;
+        let u = (x + 0.78) * 4.6;
+        let f = (1. - u * u).max(0.);
+        let fold = f64::from(self.fold);
+        (
+            q * q * q - fold * f * f * f,
+            (-6. * x * q * q + 27.6 * fold * u * f * f) / f64::from(self.span),
+        )
+    }
+    pub(crate) fn bound(sites: &[Self], along: f64) -> f64 {
+        sites
+            .iter()
+            .map(|s| f64::from(s.amplitude) * s.axial(along).0.abs())
+            .sum()
+    }
+    /// Displacement, azimuth derivative and along derivative.
+    pub(super) fn eval(sites: &[Self], along: f64, radial: Vec3, around: Vec3) -> Vec3 {
+        let mut sum = Vec3::ZERO;
+        for s in sites {
+            let (a, da) = s.axial(along);
+            if a == 0. && da == 0. {
+                continue;
+            }
+            let [x, y, z] = s.direction.map(f64::from);
+            let dir = Vec3::new(x, y, z);
+            let k = f64::from(s.sharpness);
+            let w = f64::from(s.amplitude) * (k * (dir.dot(radial) - 1.)).exp_fixed();
+            sum += Vec3::new(a, a * k * dir.dot(around), da) * w;
+        }
+        sum
+    }
 }
 
 fn weight(tree: &Tree, node: usize) -> f64 {
@@ -21,58 +81,33 @@ fn weight(tree: &Tree, node: usize) -> f64 {
         * smoothstep(0.035, 0.105, tree.nodes[node].radius)
 }
 
-/// Compact C² bump. Two shallower satellite depressions crease the
-/// skin where the callus meets the surrounding bark.
-fn bump(x: f64) -> f64 {
-    let q = (1. - x * x).max(0.);
-    q * q * q
-}
-
-struct Site {
-    at: usize,
-    direction: Vec3,
-    height: f64,
-    span: f64,
-    fold: f64,
-}
-
-impl Site {
-    fn spread(&self, tree: &Tree, path: &[usize], out: &mut [Relief]) {
-        let i = self.at;
-        let pos = |k: usize| tree.nodes[path[k]].position;
+pub(super) fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
+    let d = super::rings::distances(tree)?;
+    let mut out = Vec::new();
+    let mut add = |id: usize, i: usize, dir: Vec3, height: f64, span: f64, k: f64, fold: f64| {
+        let run = &paths.runs[id];
+        let path = &paths.nodes[run.start..run.end];
+        let node = path[i];
+        let pos = |j: usize| tree.nodes[path[j]].position;
         let axis = (pos((i + 1).min(path.len() - 1)) - pos(i - 1)).normalized();
-        let outward = self.direction - axis * self.direction.dot(axis);
-        let radial = outward.normalized();
-        let mut add = |k: usize, x: f64| {
-            let amount = self.height * (bump(x) - self.fold * bump((x.abs() - 0.79) * 3.0));
-            let delta = &mut out[path[k]];
-            delta.gain += amount;
-            delta.shift += radial * amount;
-        };
-        add(i, 0.);
-        let mut d = 0.;
-        for j in (1..i).rev() {
-            d += pos(j).distance(pos(j + 1));
-            if d >= 1.1 * self.span {
-                break;
-            }
-            add(j, d / self.span);
+        let v = (dir - axis * axis.dot(dir)).normalized();
+        let r = tree.nodes[node].radius;
+        let above = (pos(i).y - tree.nodes[0].position.y) / r;
+        let amplitude = height * smoothstep(0.85, 2.15, above);
+        if amplitude > 0. && v.length_squared() > 0. {
+            out.push(CambialSite {
+                first: id as u32,
+                // The exit is higher than the socket on rising branches.
+                along: (d[node] + if fold == 0. { r * dir.dot(axis) } else { 0. }) as f32,
+                direction: [v.x as f32, v.y as f32, v.z as f32],
+                span: span as f32,
+                amplitude: amplitude as f32,
+                sharpness: k as f32,
+                fold: fold as f32,
+            });
         }
-        d = 0.;
-        for j in i + 1..path.len() {
-            d += pos(j).distance(pos(j - 1));
-            if d >= 1.1 * self.span {
-                break;
-            }
-            add(j, d / self.span);
-        }
-    }
-}
-
-/// Accumulate once per tree so every child reads the same parent offset.
-pub(super) fn prepare(tree: &Tree, paths: &Paths) -> Vec<Relief> {
-    let mut out = vec![Relief::default(); tree.nodes.len()];
-    for run in &paths.runs {
+    };
+    for (id, run) in paths.runs.iter().enumerate() {
         let path = &paths.nodes[run.start..run.end];
         if !run.trunk {
             let node = path[0];
@@ -80,16 +115,19 @@ pub(super) fn prepare(tree: &Tree, paths: &Paths) -> Vec<Relief> {
             let first = &tree.nodes[path[1]];
             let r = tree.nodes[node].radius;
             let b = first.start_radius;
-            if w > 0. && b > 0. && run.socket > paths.runs[run.parent].start {
-                let parent = &paths.runs[run.parent];
-                let branch = Site {
-                    at: run.socket - parent.start,
-                    direction: first.position - tree.nodes[node].position,
-                    height: 0.48 * w * b * smoothstep(0.02, 0.11, b / r),
-                    span: 1.35 * r + 2.2 * b,
-                    fold: 0.,
-                };
-                branch.spread(tree, &paths.nodes[parent.start..parent.end], &mut out);
+            let i = run.socket - paths.runs[run.parent].start;
+            if w > 0. && b > 0. && i > 0 {
+                let ratio = b / r;
+                let dir = (first.position - tree.nodes[node].position).normalized();
+                add(
+                    run.parent,
+                    i,
+                    dir,
+                    1.33 * w * b * smoothstep(0.02, 0.11, ratio),
+                    1.5 * r + 2.4 * b,
+                    2.5 / (ratio + 0.27),
+                    0.,
+                );
             }
         }
         for (i, &node) in path.iter().enumerate().skip(1) {
@@ -104,46 +142,25 @@ pub(super) fn prepare(tree: &Tree, paths: &Paths) -> Vec<Relief> {
                 .take_while(|s| s.node as usize == node)
             {
                 let size = (c.radius / r).sqrt();
-                Site {
-                    at: i,
-                    direction: c.direction,
-                    height: 0.16 * w * c.healing * r * size,
-                    span: r * (1.25 + size),
-                    fold: 0.065,
-                }
-                .spread(tree, path, &mut out);
+                add(
+                    id,
+                    i,
+                    c.direction,
+                    0.36 * w * c.healing * r * size,
+                    r * (0.88 + size),
+                    31. / (0.7 + size),
+                    0.077,
+                );
             }
         }
     }
-    for (i, d) in out.iter_mut().enumerate() {
-        let r = tree.nodes[i].radius;
-        if r <= 0. || paths.pinned.get(i) == Some(&true) {
-            *d = Relief::default();
-        } else {
-            // The ground stool already carries the merged bases of
-            // reiterations. Fade the added tissue out inside the stool.
-            let above = (tree.nodes[i].position.y - tree.nodes[0].position.y) / r;
-            let factor =
-                smoothstep(0.85, 2.15, above) / (1. + (d.gain / (0.30 * r)).powi(2)).sqrt();
-            d.gain *= factor;
-            d.shift = d.shift * factor;
-        }
-    }
-    out
+    out.sort_unstable_by_key(|s| s.first);
+    Ok(out)
 }
-
 pub(super) fn shape(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample]) {
     let path = &paths.nodes[run.start..run.end];
     let offset = samples.len() - path.len();
     let rings = &mut samples[offset..];
-    for (i, (&node, s)) in path.iter().zip(rings.iter_mut()).enumerate() {
-        if let Some(delta) = paths.relief.get(node) {
-            if i > 0 {
-                s.p += delta.shift;
-                s.r += delta.gain;
-            }
-        }
-    }
     if !run.trunk && tree.is_basal_reiter(path[1]) {
         // Grounded columns already have a continuous stool flare. Its
         // foot must track any additional callus on the first free ring.
@@ -151,9 +168,34 @@ pub(super) fn shape(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample
             .r
             .max(rings[1].r * (1. + 0.02 * weight(tree, path[1])));
     } else if !run.trunk {
-        flare(rings, weight(tree, path[0]), tree.nodes[path[0]].radius);
+        let w = weight(tree, path[0]);
+        let r = tree.nodes[path[0]].radius;
+        if w > 0. {
+            let parent = &paths.runs[run.parent];
+            let p = tree.nodes[path[0]].position;
+            let prev =
+                tree.nodes[paths.nodes[run.socket.saturating_sub(1).max(parent.start)]].position;
+            let axis = (p - prev).normalized();
+            let dir = (tree.nodes[path[1]].position - p).normalized();
+            let radial = (dir - axis * dir.dot(axis)).normalized();
+            let origin = rings[0].d;
+            let sites = CambialSite::on(&paths.relief, run.parent as u32);
+            let lift = CambialSite::eval(sites, origin, radial, Vec3::ZERO).x;
+            // Carry the socket displacement out along the bough, letting
+            // the first stations leave the bearer closer to its tangent.
+            for (i, s) in rings.iter_mut().enumerate() {
+                if paths.pinned.get(path[i]) == Some(&true) {
+                    continue;
+                }
+                let x = (s.d - origin) / r;
+                s.p += radial * ((0.45 * lift - 0.24 * w * r * x) * (-0.85 * x).exp_fixed());
+            }
+        }
+        flare(rings, w, r);
     }
-    relax(paths, path, rings, run.trunk);
+    let id = paths.runs.partition_point(|r| r.start < run.start);
+    let relief = CambialSite::on(&paths.relief, id as u32);
+    relax(tree, paths, path, rings, run.trunk, relief);
     if offset == 1 && rings.len() > 1 {
         // Continue the first segment below grade. A vertical stub at
         // the foot of a leaning column would reverse its inner rings.
@@ -172,7 +214,14 @@ pub(super) fn shape(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample
 
 // Distribute an abrupt bend over neighbouring free stations. Allow less
 // curvature on the main column where the skin spans many short flushes.
-fn relax(paths: &Paths, path: &[usize], rings: &mut [Sample], trunk: bool) {
+fn relax(
+    tree: &Tree,
+    paths: &Paths,
+    path: &[usize],
+    rings: &mut [Sample],
+    trunk: bool,
+    relief: &[CambialSite],
+) {
     let target = if trunk { 0.35 } else { 0.78 };
     for _ in 0..12 {
         let mut changed = false;
@@ -187,9 +236,12 @@ fn relax(paths: &Paths, path: &[usize], rings: &mut [Sample], trunk: bool) {
             if da.min(db) < 1e-9 {
                 continue;
             }
-            let bend = (a / da - b / db).length() * s.r / da.min(db);
+            let reach = s.r + CambialSite::bound(relief, s.d);
+            let bend = (a / da - b / db).length() * reach / da.min(db);
             if bend > target {
-                let alpha = (1. - target / bend) * smoothstep(0.035, 0.055, s.r);
+                let alpha = (1. - target / bend)
+                    * smoothstep(0.035, 0.055, s.r)
+                    * smoothstep(0., 0.05, weight(tree, path[i]));
                 rings[i].p += (b * da - a * db) * (alpha / (da + db));
                 changed = true;
             }

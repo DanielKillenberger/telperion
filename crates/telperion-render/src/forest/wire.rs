@@ -41,7 +41,7 @@ mod packed;
 pub(crate) use packed::{decode_packed_tree, encode_packed_tree, PackedWire};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 6;
+const VERSION: u32 = 7;
 
 struct Writer {
     out: Vec<u8>,
@@ -422,6 +422,13 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
         w.f32(col.rise);
     }
 
+    w.len(c.sites.len())?;
+    for s in &c.sites {
+        w.u32(s.first);
+        for x in s.packed() {
+            w.f32(x);
+        }
+    }
     write_foliage(&mut w, &mesh.foliage)?;
     match &mesh.organ {
         Some(organ) => {
@@ -595,7 +602,34 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         });
     }
 
+    let n = r.count(36)?;
+    let mut sites = Vec::with_capacity(n);
+    let mut previous = 0;
+    for _ in 0..n {
+        let first = r.u32()?;
+        let s = telperion_core::surface::CambialSite {
+            first,
+            direction: [r.f32()?, r.f32()?, r.f32()?],
+            along: r.f32()?,
+            span: r.f32()?,
+            amplitude: r.f32()?,
+            sharpness: r.f32()?,
+            fold: r.f32()?,
+        };
+        if first < previous
+            || runs.binary_search_by_key(&first, |run| run.first).is_err()
+            || !s.packed().iter().all(|x| x.is_finite())
+            || s.span <= 0.
+            || s.amplitude < 0.
+            || s.sharpness < 0.
+        {
+            return Err(RenderError::InvalidInput("invalid cambial site".into()));
+        }
+        previous = first;
+        sites.push(s);
+    }
     let curve = Curve {
+        sites,
         points,
         runs,
         clusters,
@@ -721,6 +755,18 @@ mod tests {
         let mut extra = bytes.clone();
         extra.push(0);
         assert!(decode_tree_mesh(&extra).is_err());
+    }
+
+    #[test]
+    fn tree_mesh_wire_preserves_localized_bough_sites() {
+        let mut f = telperion_core::presets::Preset::OregonWhiteOak.parameters();
+        f.age = 30.;
+        f.traits.wood.storage_focus = 0.9;
+        f.traits.wood.storage_parenchyma = 11.5;
+        let built = mesh::drawn(&f).unwrap();
+        assert!(!built.curve.sites.is_empty());
+        let (decoded, _) = decode_tree_mesh(&encode_tree_mesh(&built).unwrap()).unwrap();
+        assert_eq!(decoded.curve.sites, built.curve.sites);
     }
 
     #[test]

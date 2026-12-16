@@ -66,6 +66,7 @@ fn hash_curve(c: &Curve) -> u64 {
         clusters,
         sections,
         collars,
+        sites,
         cambial_fluting,
         spiral_grain,
         furrow_depth,
@@ -75,6 +76,7 @@ fn hash_curve(c: &Curve) -> u64 {
     // Dormant curves (`cambial_fluting == 0.0 && spiral_grain == 0.0`) correspond
     // bit-for-bit to legacy `(lobes = 5, lobe_depth = furrow_depth, twist_rate = 0.0)`.
     let mut h = Hasher::new();
+    assert!(sites.is_empty());
     h.u32(*flute_seed);
     if *cambial_fluting == 0.0 && *spiral_grain == 0.0 {
         h.u32(5);

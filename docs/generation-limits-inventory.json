@@ -5245,15 +5245,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
-    "site": "if d > = 1 . 1 * self . span {",
+    "site": "if x . abs ( ) > = 1 . {",
     "classification": "algorithm",
-    "reason": "The downward scan stops outside the support of the relief and skin folds."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
-    "site": "if d > = 1 . 1 * self . span {",
-    "classification": "algorithm",
-    "reason": "The upward scan stops outside the support of the relief and skin folds."
+    "reason": "Outside the compact axial support the profile and both derivatives vanish."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",

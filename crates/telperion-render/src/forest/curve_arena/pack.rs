@@ -274,6 +274,7 @@ pub(crate) fn pack_tree_curve(
         .filter(|r| r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS));
     let mut points = Vec::new();
     let mut segments = Vec::new();
+    let mut directory = super::sites::Directory::default();
     let keep_first = curve
         .runs
         .first()
@@ -311,6 +312,8 @@ pub(crate) fn pack_tree_curve(
         if run.root {
             flags |= FLAG_SURFACE_ROOT;
         }
+        let sites = telperion_core::surface::CambialSite::on(&curve.sites, run.first);
+        flags |= directory.add(segments.len(), kept.len() - 1, sites);
         for k in 0..(kept.len() - 1) as u32 {
             segments.push(CurveSegmentGpu {
                 p0: base + k,
@@ -318,6 +321,7 @@ pub(crate) fn pack_tree_curve(
             });
         }
     }
+    directory.append(&mut points, &mut segments);
     (points, segments)
 }
 
@@ -329,6 +333,7 @@ pub(crate) fn pack_detail_tree_curve(
 ) -> (Vec<CurvePointGpu>, Vec<CurveSegmentGpu>) {
     let mut points = Vec::new();
     let mut segments = Vec::new();
+    let mut directory = super::sites::Directory::default();
     let collar_rise = pack_collars(curve, &mut points, true);
     let has_coarse = curve
         .runs
@@ -389,6 +394,8 @@ pub(crate) fn pack_detail_tree_curve(
         if is_fine {
             flags |= FLAG_FINE_TWIG;
         }
+        let sites = telperion_core::surface::CambialSite::on(&curve.sites, run.first);
+        flags |= directory.add(segments.len(), kept.len() - 1, sites);
         for k in 0..(kept.len() - 1) as u32 {
             segments.push(CurveSegmentGpu {
                 p0: base + k,
@@ -396,6 +403,7 @@ pub(crate) fn pack_detail_tree_curve(
             });
         }
     }
+    directory.append(&mut points, &mut segments);
     (points, segments)
 }
 

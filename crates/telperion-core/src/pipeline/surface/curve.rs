@@ -99,6 +99,8 @@ pub struct Curve {
     /// Primary root buttress rib descriptors applied to lower trunk rings.
     /// Empty when the tree has no primary surface roots (`plate == 0`).
     pub collars: Vec<TrunkCollar>,
+    /// Angular cambial relief sorted by run first point.
+    pub sites: Vec<CambialSite>,
     /// Organic cambial fluting strength (`0..=1`), helical spiral grain
     /// (`-1..=1`), internal material bark-furrow depth, specimen flute seed,
     /// and tree height.
@@ -261,6 +263,9 @@ pub(crate) fn traced_with_extra(
                 sky_visibility: s.sky_vis,
             });
         }
+        for site in CambialSite::on(&paths.relief, path_id as u32) {
+            out.sites.push(CambialSite { first, ..*site });
+        }
         let is_root = at.is_root(path_id);
         let parent = if is_root {
             let root_idx = path_id - paths.runs.len();
@@ -322,6 +327,7 @@ pub(crate) fn traced_with_extra(
 fn clusters(curve: &Curve, index: u32, run: &CurveRun, out: &mut Vec<CurveCluster>) {
     let points = &curve.points[run.first as usize..(run.first + run.count) as usize];
     let lobe = curve.lobe();
+    let sites = CambialSite::on(&curve.sites, run.first);
     let mut start = 0;
     loop {
         let end = (start + CLUSTER - 1).min(points.len() - 1);
@@ -344,7 +350,8 @@ fn clusters(curve: &Curve, index: u32, run: &CurveRun, out: &mut Vec<CurveCluste
             } else {
                 0.0
             };
-            let e = ring_extent(p) * ((p.radius + buttress) * lobe);
+            let e = ring_extent(p)
+                * ((p.radius + buttress + CambialSite::bound(sites, p.along)) * lobe);
             bounds = Bounds {
                 min: Vec3::new(
                     bounds.min.x.min(p.centre.x - e.x),
@@ -369,7 +376,8 @@ fn clusters(curve: &Curve, index: u32, run: &CurveRun, out: &mut Vec<CurveCluste
                 } else {
                     0.0
                 };
-                p.centre.distance(centre) + (p.radius + buttress) * lobe
+                p.centre.distance(centre)
+                    + (p.radius + buttress + CambialSite::bound(sites, p.along)) * lobe
             })
             .fold(0.0, f64::max);
         out.push(CurveCluster {
@@ -381,7 +389,15 @@ fn clusters(curve: &Curve, index: u32, run: &CurveRun, out: &mut Vec<CurveCluste
             bounds,
             largest_radius: largest,
             smallest_radius: smallest,
-            errors: ladder(span, curve, run.trunk, run.root),
+            errors: {
+                let mut e = ladder(span, curve, run.trunk, run.root);
+                if !sites.is_empty() {
+                    for error in &mut e[1..] {
+                        *error += sites.iter().map(|s| s.amplitude).sum::<f32>();
+                    }
+                }
+                e
+            },
         });
         if end + 1 >= points.len() {
             break;
@@ -584,6 +600,7 @@ impl Curve {
                 height: self.height,
                 angular: rounds.of(run.sides(segments)),
                 collars: &self.collars,
+                sites: CambialSite::on(&self.sites, run.first),
             };
             emit_run(
                 &samples,

@@ -36,6 +36,8 @@ mod section;
 #[cfg(feature = "geometry")]
 mod shoulders;
 #[cfg(feature = "geometry")]
+pub use shoulders::CambialSite;
+#[cfg(feature = "geometry")]
 mod stool;
 use crate::catalogue::{bounded, input, value, Blend, Bounds as Rail, Site};
 #[cfg(feature = "geometry")]
