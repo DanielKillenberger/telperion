@@ -88,10 +88,10 @@ export function encode(canvas: HTMLCanvasElement) {
 }
 
 const HINTS: Record<string, string> = {
-  "unknown-row": "Find valid paths with get_dials.",
+  "unknown-row": "Find valid paths with search_parameters.",
   "brief-row": "Change age and seed with set_tree_basics.",
   "wrong-kind": "Switch rows take true or false, count rows whole numbers, real rows numbers.",
-  "out-of-bounds": "Keep the value inside the bounds get_dials gives.",
+  "out-of-bounds": "Keep the value inside the bounds get_parameters gives.",
   "unsourced": "Pass source or citations: {\"<path>\": \"<source the user gave>\"}. Never invent one; ask the user for a source.",
   "empty-patch": "Give at least one path in set.",
   "no-iteration": "Pick a step from get_timeline.",

@@ -65,7 +65,7 @@ describe("Camera", () => {
 });
 
 describe("MCP tools", () => {
-  it("reads state, presets, dials in pages and the timeline", async () => {
+  it("reads state, presets, parameters in pages and the timeline", async () => {
     const { host } = fakeStudio();
     const state = await go(host, "get_studio_state");
     expect(state).toMatchObject({
@@ -80,14 +80,78 @@ describe("MCP tools", () => {
     expect(presets.presets.map((p: { id: string }) => p.id)).toEqual(["silver-birch"]);
     expect(presets.community).toEqual([{ id: "hedge-oak-1", name: "Hedge oak", author: "ada", tier: "community", query: "birch" }]);
     expect((await go(fakeStudio({ offline: true }).host, "list_presets", { include_community: true })).community.status).toBe("offline");
-    const first = await go(host, "get_dials");
+    const first = await go(host, "get_parameters");
     expect(first).toMatchObject({ offset: 0, next_offset: 60 });
     expect(first.rows).toHaveLength(60);
-    const woodRows = await go(host, "get_dials", { filter: "/traits/wood/" });
+    const woodRows = await go(host, "get_parameters", { filter: "/traits/wood/" });
     expect(woodRows.rows.every((r: { citation_required?: boolean }) => r.citation_required)).toBe(true);
     expect(woodRows.next_offset).toBeNull();
-    expect(await refusal(host, "get_dials", { offset: -1 })).toBe("bad-argument · offset");
+    expect(await refusal(host, "get_parameters", { offset: -1 })).toBe("bad-argument · offset");
+    expect(first.groups.map((g: { name: string }) => g.name).sort())
+      .toEqual(["advanced", "bark", "branching", "flowers", "form", "leaves", "size", "supernatural"]);
+    expect(first.groups.reduce((sum: number, g: { count: number }) => sum + g.count, 0)).toBe(first.total);
+    expect((await go(host, "get_parameters", { offset: 60 })).groups).toBeUndefined();
+    expect(woodRows.groups).toBeUndefined();
+    expect(await refusal(host, "get_parameters", { filter: "x".repeat(201) })).toBe("bad-argument · filter");
     expect((await go(host, "get_timeline")).steps).toEqual([{ step: 0, parent: null, note: "Starting tree", changed: {}, citations: {} }]);
+  });
+
+  it("searches parameters by words, group, edits and dormancy in one call", async () => {
+    const { host } = fakeStudio();
+    const found = await go(host, "search_parameters", { query: "wood density" });
+    expect(Object.keys(found)).toEqual(["total_matches", "returned", "groups", "rows"]);
+    expect(found.returned).toBe(Math.min(25, found.total_matches));
+    expect(found.groups.reduce((sum: number, g: { count: number }) => sum + g.count, 0)).toBe(found.total_matches);
+    const [listed] = (await go(host, "get_parameters", { filter: wood })).rows;
+    const { score, ...row } = found.rows.find((r: { path: string }) => r.path === wood);
+    expect(row).toEqual(listed);
+    expect(row.citation_required).toBe(true);
+    expect(score).toBeGreaterThan(0);
+
+    // The opening tree is the beech at seed 1, not the preset's own seed.
+    const paths = async (args: object) => (await go(host, "search_parameters", args)).rows.map((r: { path: string }) => r.path);
+    expect(await paths({ changed_only: true })).toEqual(["/skeleton/seed"]);
+    await go(host, "select_preset", { id: "european-beech" });
+    expect(await paths({ changed_only: true })).toEqual([]);
+    await go(host, "set_tree_basics", { seed: 7 });
+    expect(await paths({ changed_only: true })).toEqual(["/skeleton/seed"]);
+    await go(host, "set_tree_basics", { age: 31 });
+    expect(await paths({ changed_only: true })).toEqual(["/age", "/skeleton/seed"]);
+    await go(host, "select_preset", { id: "european-beech" });
+    await go(host, "apply_patch", { set: { "/traits/form/twigDroopHi": 0.5, [wood]: 600 }, source: "Wood Handbook" });
+    const edited = await go(host, "search_parameters", { changed_only: true });
+    expect(edited.rows.map((r: { path: string }) => r.path).sort()).toEqual(["/traits/form/twigDroopHi", wood]);
+    expect(edited.rows[0].score).toBeUndefined();
+    expect((await go(host, "search_parameters", { query: "droop", changed_only: true, group: "Branching" })).rows)
+      .toMatchObject([{ path: "/traits/form/twigDroopHi", value: 0.5 }]);
+
+    const all = await go(host, "search_parameters", { group: "supernatural", limit: 60 });
+    const awake = await go(host, "search_parameters", { group: "supernatural", limit: 60, active_only: true });
+    expect(all.returned).toBe(60);
+    expect(awake.total_matches).toBeLessThan(all.total_matches);
+    expect(awake.rows.map((r: { path: string }) => r.path)).toContain("/supernatural/enabled");
+    await go(host, "apply_patch", { set: { "/supernatural/enabled": true } });
+    expect((await go(host, "search_parameters", { group: "supernatural", active_only: true })).total_matches).toBeGreaterThan(awake.total_matches);
+
+    for (const [args, said] of [
+      [{ query: 7 }, "bad-argument · query is text of at most 200 characters"],
+      [{ query: "x".repeat(201) }, "bad-argument · query is text of at most 200 characters"],
+      [{ query: Array.from({ length: 13 }, (_, i) => "word" + i).join(" ") }, "bad-argument · query has at most 12 words"],
+      [{ query: Array.from({ length: 13 }, () => "bark").join(" ") }, "bad-argument · query has at most 12 words"],
+      [{ query: "?!…" }, "bad-argument · query has no letters or digits"],
+      [{ query: "  " }, "bad-argument · query has no letters or digits"],
+      [{ query: "" }, "bad-argument · query has no letters or digits"],
+      [{ changed_only: true, active_only: 1 }, "bad-argument · active_only is true or false"],
+      [{ limit: 0 }, "bad-argument · limit is a whole number from 1 to 60"],
+      [{ limit: 61 }, "bad-argument · limit is a whole number from 1 to 60"],
+      [{ limit: 2.5 }, "bad-argument · limit is a whole number from 1 to 60"],
+      [{ group: "roots" }, "bad-argument · group is one of size, advanced, leaves, bark, form, flowers, supernatural, branching"],
+      [{ group: 3 }, "bad-argument · group is one of size, advanced, leaves, bark, form, flowers, supernatural, branching"],
+      [{ changed_only: "yes" }, "bad-argument · changed_only is true or false"],
+      [{ active_only: 1 }, "bad-argument · active_only is true or false"],
+      [{ filter: "bark" }, "bad-argument · unknown field filter; use query, group, changed_only, active_only, limit"],
+      [{ __proto__: null, constructor: "x" }, "bad-argument · unknown field constructor; use query, group, changed_only, active_only, limit"],
+    ] as const) expect(await refusal(host, "search_parameters", args)).toBe(said);
   });
 
   it("selects trees, sets basics and patches with shared or per-row citations", async () => {
