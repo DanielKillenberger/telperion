@@ -17,3 +17,15 @@ The CPU, Hero and Forest executors now use the periodic angular profile. The fou
 All 20 focused parenchyma tests passed, including the African scaffold test. This checks RΔθ < Δs using conservative angular sector bounds on relief at both ends of each station pair exceeding 8 cm in base radius. It checks taper on boughs over 8 cm at the first free station and closed indexed edges and finite output on the seed 1 coarse scaffold. All twelve dormant preset hashes matched. Forest vertex readback and both wire round trips passed.
 
 The cockpit browser offered no WebGPU adapter. The headless Vulkan runs against the served pages passed. Studio exercised 12 presets, three views and two timing and orbit sessions. Valley grew 256 trees with 17 uploads during growth, 8 in motion, 16.7 ms moving p95 and no errors. These harnesses exercise shipped trees, not active parenchyma.
+
+## Local gate
+
+The first listing found that occupancy_audit imports the raw path builder directly. Separating geometry preparation from membership repaired that build. The full gate on e331528b2 passed package budgets with dist/telperion.wasm at 1,263,984 of 1,338,000 bytes. Three local RTX failures reproduced at identical values in a separate target using the original 0284b36f0 generator.
+
+| Test | Branch and base | Requirement |
+| --- | --- | --- |
+| bark_resolution grazing Oregon white oak | p95 12.5, mean 2.9454 | p95 ≤ 12 |
+| the_log_is_drawn_lying_where_the_fall_put_it | 0 left, 351 right | right > 400 |
+| fresh_close_view_sizes_output_without_frame_zero_clipping | 62,438 placements | > 65,536 |
+
+The generator change leaves these unrelated dormant tree targets intact. The shader inventory check also observed an edit to forest_curve.wgsl after the gate binary had compiled. Check it on the rebuilt binary.

@@ -4017,7 +4017,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "const SECTOR : [ ( f64 , f64 ) ;",
     "classification": "algorithm",
-    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0°, ±18°, ±34°`) for buttress rib clearance (basitony-multistem)."
+    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0\u00b0, \u00b118\u00b0, \u00b134\u00b0`) for buttress rib clearance (basitony-multistem)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
@@ -5215,7 +5215,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
-    "site": ". max ( rings [ 1 ] . r * ( 1 . + 0 . 02 * weight ( tree , path [ 1 ] ) ) )",
+    "site": ". max ( rings [ 1 ] . r * ( 1 . + 0 . 02 * w ) )",
     "classification": "algorithm",
     "reason": "Continue grounded column taper across the first free station."
   },

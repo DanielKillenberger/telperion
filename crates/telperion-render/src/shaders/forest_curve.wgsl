@@ -836,7 +836,7 @@ fn emit_ring_vertices(
         let w = r_eff * prof;
         let nw = nr_eff * prof;
         let d_width_dtheta = ((buttress.y + relief.y) * r_match) * prof + nr_eff * turn;
-        let d_r_ds = slope + (buttress.z * frame[2].y + relief.z) * r_match;
+        let d_r_ds = slope + buttress.z * r_match * frame[2].y + relief.z * r_match;
         let d_prof_ds = d_flute_ds * oval_scale;
         let d_width_ds = d_r_ds * prof + nr_eff * d_prof_ds;
         let nrm = normalize(rad * nw - around * d_width_dtheta - frame[2] * (nw * d_width_ds));

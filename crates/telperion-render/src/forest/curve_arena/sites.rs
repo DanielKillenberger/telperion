@@ -77,3 +77,46 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
             v.iter().all(|x| x.is_finite()) && v[4] > 0. && v[5] >= 0. && v[6] >= 0.
         })
 }
+
+// Forest emits endpoint rings. Merge the smooth profile's landmarks
+// into sparse source spans before the chord simplifier runs. Include
+// the lower crease even when no original station falls inside it.
+pub(super) fn refine(
+    points: &[telperion_core::surface::CurvePoint],
+    sites: &[CambialSite],
+) -> Option<Vec<telperion_core::surface::CurvePoint>> {
+    if sites.is_empty() || points.len() < 2 {
+        return None;
+    }
+    let mut marks = Vec::new();
+    for site in sites {
+        let at = |t: f64| f64::from(site.along) + t * f64::from(site.span);
+        marks.extend((-4..=4).map(|i| at(f64::from(i) * 0.25)));
+        if site.fold > 0. {
+            marks.extend([-0.9, -0.8, -0.65].map(at));
+        }
+    }
+    marks.sort_unstable_by(f64::total_cmp);
+    let mut next = marks.into_iter().peekable();
+    let mut out = Vec::with_capacity(points.len());
+    for pair in points.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        out.push(a);
+        while let Some(x) = next.next_if(|x| *x < b.along) {
+            // Avoid coincident rings after the point encoding rounds to f32.
+            if (x as f32) > out.last().unwrap().along as f32 && (x as f32) < (b.along as f32) {
+                // A knot can sit arbitrarily near a source ring. Approach
+                // its transported frame continuously as well as its centre.
+                let t = (x - a.along) / (b.along - a.along);
+                let tg = a
+                    .normal
+                    .cross(a.binormal)
+                    .lerp(b.normal.cross(b.binormal), t)
+                    .normalized();
+                out.push(super::pack::interpolate(a, b, t, tg));
+            }
+        }
+    }
+    out.push(*points.last().unwrap());
+    Some(out)
+}

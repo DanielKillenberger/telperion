@@ -91,3 +91,22 @@ fn scar_boss_and_transverse_folds_follow_local_storage() {
         check_frames(s);
     }
 }
+
+#[test]
+fn trace_storage_does_not_snap_the_buried_foot_or_grounded_column() {
+    let (mut tree, fork) = clump(true);
+    tree.basal_reiters.push((fork + 25) as u32);
+    for node in tree.nodes.iter_mut().skip(1) {
+        node.position.x += node.position.y * 0.22;
+    }
+    let plain = sweep(&tree, &plain());
+    tree.tissue = vec![1e-9; tree.nodes.len()];
+    let trace = sweep(&tree, &super::plain());
+    for (a, b) in plain.iter().zip(&trace) {
+        assert_eq!(a.2.len(), b.2.len());
+        for (x, y) in a.2.iter().zip(&b.2) {
+            assert!((x.r - y.r).abs() < 1e-8);
+            assert!(x.p.distance(y.p) < 1e-8);
+        }
+    }
+}

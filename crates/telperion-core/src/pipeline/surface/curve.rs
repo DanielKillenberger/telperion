@@ -392,8 +392,12 @@ fn clusters(curve: &Curve, index: u32, run: &CurveRun, out: &mut Vec<CurveCluste
             errors: {
                 let mut e = ladder(span, curve, run.trunk, run.root);
                 if !sites.is_empty() {
+                    let height = span
+                        .iter()
+                        .map(|p| CambialSite::bound(sites, p.along))
+                        .fold(0., f64::max);
                     for error in &mut e[1..] {
-                        *error += sites.iter().map(|s| s.amplitude).sum::<f32>();
+                        *error += height as f32;
                     }
                 }
                 e

@@ -14,12 +14,19 @@ fn parenchyma_gpu_raises_only_the_scar_face() {
     curve.sites.push(CambialSite {
         first: 0,
         direction: [1., 0., 0.],
-        along: 0.,
-        span: 1.,
+        along: 2.5,
+        span: 0.3,
         amplitude: 0.2,
         sharpness: 8.,
         fold: 0.2,
     });
+    for full in [false, true] {
+        let (pts, segs) = super::super::pack::pack_tree_curve(&curve, full);
+        let end = segs.last().unwrap().p0 as usize + 2;
+        assert!(pts[..end]
+            .iter()
+            .any(|pt| (CurvePoint::unpack(pt).along - 2.5).abs() < 1e-6));
+    }
     let mut arena = ForestCurveArena::new(&gpu);
     let mut table = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(

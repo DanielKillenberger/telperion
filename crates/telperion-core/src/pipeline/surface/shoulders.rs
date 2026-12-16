@@ -102,10 +102,12 @@ fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
         let node = path[i];
         let pos = |j: usize| tree.nodes[path[j]].position;
         let axis = (pos((i + 1).min(path.len() - 1)) - pos(i - 1)).normalized();
-        let v = (dir - axis * axis.dot(dir)).normalized();
+        let projection = dir - axis * axis.dot(dir);
+        let v = projection.normalized();
         let r = tree.nodes[node].radius;
         let above = (pos(i).y - tree.nodes[0].position.y) / r;
-        let amplitude = height * smoothstep(0.85, 2.15, above);
+        let amplitude =
+            height * smoothstep(0.85, 2.15, above) * smoothstep(0., 0.08, projection.length());
         if amplitude > 0. && v.length_squared() > 0. {
             out.push(CambialSite {
                 first: id as u32,
@@ -176,9 +178,10 @@ pub(super) fn shape(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample
     if !run.trunk && tree.is_basal_reiter(path[1]) {
         // Grounded columns already have a continuous stool flare. Its
         // foot must track any additional callus on the first free ring.
-        rings[0].r = rings[0]
-            .r
-            .max(rings[1].r * (1. + 0.02 * weight(tree, path[1])));
+        let w = weight(tree, path[1]);
+        let foot = rings[0].r;
+        let target = foot.max(rings[1].r * (1. + 0.02 * w));
+        rings[0].r = foot + (target - foot) * smoothstep(0., 0.05, w);
     } else if !run.trunk {
         let w = weight(tree, path[0]);
         let r = tree.nodes[path[0]].radius;
@@ -217,9 +220,11 @@ pub(super) fn shape(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample
             let buried = &mut samples[0];
             let d = (foot.y - buried.p.y) / axis.y;
             let aligned = foot - axis * d;
-            buried.p = buried
-                .p
-                .lerp(aligned, smoothstep(0.5, 0.9, axis.normalized().y));
+            buried.p = buried.p.lerp(
+                aligned,
+                smoothstep(0.5, 0.9, axis.normalized().y)
+                    * smoothstep(0., 0.05, weight(tree, path[1])),
+            );
         }
     }
 }
@@ -283,9 +288,10 @@ fn flare(rings: &mut [Sample], w: f64, parent: f64) {
     }
 
     if strength > 0. {
+        let blend = smoothstep(0., 0.05, strength);
         if rings.len() > 2 {
-            rings[1].r = rings[1].r.max(rings[2].r);
+            rings[1].r += blend * (rings[1].r.max(rings[2].r) - rings[1].r);
         }
-        rings[0].r = rings[0].r.max(rings[1].r + strength * base * 0.04);
+        rings[0].r += blend * (rings[0].r.max(rings[1].r + strength * base * 0.04) - rings[0].r);
     }
 }
