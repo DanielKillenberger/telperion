@@ -47,8 +47,9 @@ The empirical Multi-Stem Emergence Probe (`s-1148`, measured on `master` at `be7
 ## Decision Context
 
 - **Owner approval (2026-12-16):** Daniel approved adding `/traits/form/basitony` (`Bounds::closed(0.0, 1.0)`, default `0.0`, wire `475`, 476 rows) following the empirical Multi-Stem Emergence Probe (`s-1148`) on `be789d4d5`.
-- **Side table `Arena::reiter`:** Mirrors `Arena::storage` (`cambial-storage-parenchyma`) so `size_of::<Segment>()` stays 136 bytes and `basitony == 0.0` leaves `Arena::reiter` completely empty with zero overhead.
+- **Side table `Arena::reiter` & zero dormant payload:** Mirrors `Arena::storage` (`cambial-storage-parenchyma`) so `size_of::<Segment>()` stays 136 bytes, `SinkCandidate` stays 120 bytes (`candidate_reiteration()` computes reiteration on demand with an O(1) dormant fast-path), `CommittedNewSeg` stays 152 bytes, and `Arena::reiter` + `Proposal::meta_reiter` remain empty with zero allocation when `basitony == 0.0`.
 - **Collar geometry:** Emitting exact projected basal birth stations (`basal_stations`, fallible `try_reserve`, `partition_point` lookup, clamped to `>= 0.01` above `node 0`) along parent collar segments and anchoring each basal birth by 3D nearest-node distance (with continuous spring elongation `p1 = p0 + (raw_p1 - p0) * elong`) keeps a single `trunk_run` with root buttresses at `node 0` while sweeping each basal stem via `branch_run` from its exact collar socket without duplicate overlapping trunk cylinders, downward hooks on short sprouts, orientation-dependent snaps, or spring-completion jumps.
+- **Evidence:** Recorded in [`.flow/evidence/basitony-multistem/RESULT.md`](../evidence/basitony-multistem/RESULT.md) with compact RTX 3080 JPEG contact sheets (`walk-sheet.jpg`, `river-birch-sheet.jpg`, `common-hazel-sheet.jpg`, `med-olive-sheet.jpg`) captured after the final `SHIP` commit `dfaaae4cd97c1ace96ede302f8146f067a2e5b70`.
 
 ## Open Questions
 
