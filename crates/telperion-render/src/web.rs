@@ -209,8 +209,11 @@ fn frame_of(acquired: wgpu::CurrentSurfaceTexture) -> Result<wgpu::SurfaceTextur
 async fn compile_programs(gpu: &Gpu, sites: bool) -> Result<()> {
     let [validation, memory] = gpu.scopes();
     crate::curve::passes(gpu, sites);
+    // An active curve can start compilation while the page is accepting
+    // other uploads. Only capture errors from these pipeline requests.
+    let (memory, validation) = (memory.pop(), validation.pop());
     let ready = crate::programs::ready(gpu).await;
-    let (memory, validation) = (memory.pop().await, validation.pop().await);
+    let (memory, validation) = (memory.await, validation.await);
     let scoped = match memory.or(validation) {
         Some(error) => Err(RenderError::DeviceRefused {
             requirement: "the wood's programs".into(),

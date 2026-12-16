@@ -18,3 +18,5 @@ Independent visual QA found horizontal shading steps on Madagascar stems. The ma
 ## Decision context
 
 The matched native comparison exposed an extra 0.13–0.18 ms of dormant surfacing on 8efacdc41 despite zero sites being evaluated. The parent approved per-device specialization using the same WGSL source. The compile-time value reflects the curve contents and adds no parameter. During the first attempt a screen-size-only sampling weight over-refined close thin branches. Physical stem radius now weights the revision too, and the unchanged full-quality check passes.
+
+Browser error scopes cover pipeline requests only. The asynchronous wait happens after those scopes close so later tree uploads cannot be misreported as a cached shader failure.
