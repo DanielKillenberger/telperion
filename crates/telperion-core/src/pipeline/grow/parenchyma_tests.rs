@@ -2,7 +2,8 @@
 //! at zero, laid down year by year, smooth along the stem and across both
 //! rows, and sound through wood, roots, wind and blends.
 use super::arena::{mark_main_stem, Arena};
-use super::storage::collar_tissue;
+use super::mechanics::{solve_sections, AnnualSnapshot};
+use super::storage::{collar_tissue, Deposit};
 use super::{GrowthSession, ModelConstants};
 use crate::pipeline::roots::Collar;
 use crate::presets::{Family, Preset};
@@ -283,6 +284,58 @@ fn no_twig_of_any_seed_stands_wider_than_the_segment_that_bears_it() {
             assert!(grown.max_eps_flow < 1e-9 && grown.max_eps_stock < 1e-9);
         }
     }
+}
+
+/// `parenchyma-taper-after-diversity` R1, on one year's solve: a fork given
+/// more parenchyma than the segment that bears it is met by that segment in
+/// parenchyma alone. The parent's wood and sapwood grow by the same
+/// increment, the law's deposit on that wood falls short of what it lays,
+/// and the year's bill is every segment's wood and parenchyma, each at its
+/// own carbon.
+#[test]
+fn a_wider_fork_is_met_in_parenchyma_at_parenchyma_s_carbon() {
+    let g = grown(&pachycaul(12.0, 0.5), 30);
+    let (a, traits, mc) = (g.arena(), g.traits(), ModelConstants::default());
+    let n = a.segs.len();
+    let leaf: Vec<f64> = (0..n).map(|i| a.seg_leaf_area(i)).collect();
+    let fine: Vec<f64> = (0..n).map(|i| a.seg_fine_vol(i)).collect();
+    let mut above = leaf.clone();
+    for i in (1..n).rev().filter(|&i| a.segs[i].alive()) {
+        above[a.segs[i].parent as usize] += above[i];
+    }
+    let (i, p) = (1..n)
+        .map(|i| (i, a.segs[i].parent as usize))
+        .find(|&(i, p)| a.segs[i].alive() && p > 0 && a.seg_storage(i) > 0.0)
+        .expect("a fork above the collar holds parenchyma");
+    let held: Vec<f64> = (0..n).map(|i| a.seg_storage(i)).collect();
+    let mut snap = AnnualSnapshot::from_segments(&a.segs, &held, traits.n_sap(30, &mc));
+    let more = 2.0 * snap.t_prev[p];
+    snap.t_prev[i] += more;
+    snap.st_prev[i] += more;
+    let r_ls = traits.r_ls(f64::from(a.segs[0].tip[2]), &mc);
+    let sol = solve_sections(
+        &snap,
+        &a.segs,
+        &leaf,
+        &fine,
+        &[],
+        r_ls,
+        mc.wind_drag_pa,
+        traits,
+    );
+    let wood = |k: usize| sol.s_final[k] - snap.s_kept[k];
+    let laid = |k: usize| sol.st_final[k] - snap.st_prev[k];
+    let near = |x: f64, y: f64| (x - y).abs() <= 1e-12 * y.abs();
+    assert!(near(sol.t_final[p], sol.t_final[i]), "the parent meets it");
+    assert!(near(sol.t_final[p], snap.t_prev[p] + wood(p) + laid(p)));
+    let law = Deposit::read(traits, traits.secondary_growth, &a.segs, &leaf, &[]);
+    let by_law = law.gain(&a.segs[p], above[p]) * wood(p);
+    assert!(laid(p) > by_law + snap.t_prev[p], "{} to {by_law}", laid(p));
+    let bill: f64 = (0..n)
+        .filter(|&k| a.segs[k].alive())
+        .map(|k| (wood(k) * traits.rho_c() + laid(k) * traits.rho_storage_c()) * a.segs[k].length)
+        .sum();
+    assert!(near(sol.d_b_wood, bill), "{} against {bill}", sol.d_b_wood);
 }
 
 /// R4: parenchyma costs carbon and weighs on the wood, so the tree

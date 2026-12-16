@@ -30,6 +30,7 @@ The cause is in the deposit, not in #249. `solve_sections` lays parenchyma in pr
 - **Measured after.** No child wider than its parent on any of the sixteen. Collar radius is unchanged to six digits on all of them and the tree's parenchyma volume moves by at most 1e-6 of itself.
 - **Why the parent fills and the child is not cut.** The solve runs tips first, so a parent knows its children's sections when it is solved and the carbon lands in the same `d_b_wood` sum. Cutting the child needs the parent's final section, which the child's solve does not have, and a second pass would leave the weights already handed down stale.
 - **What the floor does not weigh.** The extra parenchyma is not in its own segment's mechanical solve (it is known only after it); it is in the weight handed to every segment below. At 1e-6 of the tree's parenchyma this is below the solver's own 1e-4 bracket.
+- **Review round 1 (`codex:codex_main`, NEEDS_WORK, one major).** The four-seed test read radii and the carbon residual, which a floor laid as structural wood would also pass. Fixed with a one-solve test that reads `t_final`, `s_final`, `st_final` and `d_b_wood` on a fork given more parenchyma than its parent.
 - **Review queue.** `telperion-heavy` is not installed on the macbook this ran on; the review ran as a read-only MergeFoundry child session on `codex:codex_main`.
 
 ## Base failures found by this run
@@ -44,7 +45,9 @@ None.
 
 | | Criterion | Proof |
 |---|---|---|
-| R1, R2 | sheath floor; no twig wider on four seeds; carbon closes | `parenchyma_tests::no_twig_of_any_seed_stands_wider_than_the_segment_that_bears_it`, red on `be789d4d5` |
+| R1 | on one solve the parent meets a wider fork in parenchyma alone: wood and sapwood grow by one increment, the law's deposit falls short of what is laid, and the bill is wood and parenchyma each at its own carbon | `parenchyma_tests::a_wider_fork_is_met_in_parenchyma_at_parenchyma_s_carbon`, red on `be789d4d5` |
+| R1 | the extra weighs on the segments below | not tested by itself: the lines that hand weight down read the whole section, as they did, and this change does not touch them |
+| R2 | no twig wider on four seeds; alive; carbon closes | `parenchyma_tests::no_twig_of_any_seed_stands_wider_than_the_segment_that_bears_it`, red on `be789d4d5` |
 | R2 | R7's assertion without the hair | `parenchyma_tests::the_stem_tapers_into_its_boughs_without_a_neck` |
 | R3, R4 | dormant bit for bit; nothing else moves | `parenchyma_tests`, `crown_tests`, core lib with and without `geometry` |
 
