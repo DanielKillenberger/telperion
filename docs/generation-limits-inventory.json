@@ -5140,5 +5140,11 @@
     "site": "if tree . root_wood_radius < = 0 . 0 | | tree . nodes . is_empty ( ) {",
     "classification": "algorithm",
     "reason": "Exact O(1) dormancy fast-path when a tree has no cambial storage parenchyma swell."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Conservative upper-bound factor on fork_swell radius expansion for parent-smoothing eligibility."
   }
 ]

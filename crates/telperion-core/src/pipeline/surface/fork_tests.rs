@@ -229,12 +229,115 @@ fn unpinned_bent_parenchyma_fork_keeps_child_socket_aligned_to_smoothed_parent()
         short_br[0].p,
         short_parent_p
     );
+
+    // C-S9 regression (fork_swell expansion): a 24 mm branch on a 34 mm trunk with
+    // `fork_swell = 4.0` expands above 35 mm during `branch_run` even though every raw
+    // node radius is < 35 mm; a child attached at its bent middle station must still
+    // track the parent's smoothed centerline identically.
+    let swell_nodes = vec![
+        Node {
+            position: Vec3::ZERO,
+            radius: 0.034,
+            start_radius: 0.034,
+            ..Node::root()
+        },
+        Node {
+            position: Vec3::new(0.0, 0.05, 0.0),
+            parent: Some(0),
+            radius: 0.034,
+            start_radius: 0.034,
+            base_radius: 0.034,
+            branch: 1,
+            stem: true,
+            ..Node::root()
+        },
+        Node {
+            position: Vec3::new(0.0, 0.10, 0.0),
+            parent: Some(1),
+            radius: 0.034,
+            start_radius: 0.034,
+            base_radius: 0.034,
+            branch: 1,
+            stem: true,
+            ..Node::root()
+        },
+        // Bent 24 mm side branch (4 nodes including attach node 1)
+        Node {
+            position: Vec3::new(0.010, 0.050, 0.0),
+            parent: Some(1),
+            radius: 0.024,
+            start_radius: 0.024,
+            base_radius: 0.024,
+            branch: 3,
+            ..Node::root()
+        },
+        Node {
+            position: Vec3::new(0.020, 0.050, 0.0),
+            parent: Some(3),
+            radius: 0.024,
+            start_radius: 0.024,
+            base_radius: 0.024,
+            branch: 3,
+            ..Node::root()
+        },
+        Node {
+            position: Vec3::new(0.026, 0.058, 0.0),
+            parent: Some(4),
+            radius: 0.024,
+            start_radius: 0.024,
+            base_radius: 0.024,
+            branch: 3,
+            ..Node::root()
+        },
+        // Child attached at the bent middle station (node 4) of the 24 mm branch
+        Node {
+            position: Vec3::new(0.020, 0.062, 0.0),
+            parent: Some(4),
+            radius: 0.010,
+            start_radius: 0.010,
+            base_radius: 0.010,
+            branch: 6,
+            ..Node::root()
+        },
+    ];
+    let swell_tree = Tree {
+        crossover: swell_nodes.len(),
+        nodes: swell_nodes,
+        root_wood_radius: 0.015, // r0 / r_wood = 2.27 => pw = 1.0
+        ..Tree::default()
+    };
+    let swell_params = SurfaceParams {
+        fork_swell: 4.0,
+        fork_socket: 0.0,
+        ..plain()
+    };
+    let swell_runs = sweep(&swell_tree, &swell_params);
+    let (_, par_nodes, par_samples) = swell_runs
+        .iter()
+        .find(|(trunk, nodes, _)| !*trunk && nodes[0] == 1)
+        .expect("24 mm parent branch");
+    let mid_k = par_nodes.iter().position(|&n| n == 4).unwrap();
+    let par_smoothed_p = par_samples[mid_k].p;
+    assert!(
+        par_smoothed_p.distance(swell_tree.nodes[4].position) > 1e-5,
+        "swollen 24 mm branch should smooth when fork_swell=4 expands r > 0.035"
+    );
+    let (_, _, child_samples) = swell_runs
+        .iter()
+        .find(|(trunk, nodes, _)| !*trunk && nodes[0] == 4)
+        .expect("child attached at bent middle of 24 mm branch");
+    assert!(
+        child_samples[0].p.distance(par_smoothed_p) < 1e-12,
+        "child socket {:?} drifted from swollen parent {:?}",
+        child_samples[0].p,
+        par_smoothed_p
+    );
 }
 
 #[test]
 fn partial_swelling_branch_exit_is_continuous_across_smoothing_threshold() {
-    // C-S11 regression: at partial parenchyma weight (`pw = 0.5`), walking a branch's
-    // exit radius across the 0.035 m centerline-smoothing threshold must not jump.
+    // C-S11 / K-S9 / I-S11 regression: at partial parenchyma weight (`pw = 0.5`), walking a
+    // branch's exit radius strictly across the 0.035 m centerline-smoothing threshold must not jump.
     let make_tree = |br_r: f64| {
         let mut nodes = vec![Node {
             radius: 0.10,
@@ -284,8 +387,12 @@ fn partial_swelling_branch_exit_is_continuous_across_smoothing_threshold() {
         let runs = sweep(&make_tree(br_r), &p);
         runs.iter().find(|(trunk, ..)| !*trunk).unwrap().2[1].r
     };
-    let below = r_exit(0.0250);
-    let above = r_exit(0.0252);
+    let below = r_exit(0.0277);
+    let above = r_exit(0.0281);
+    assert!(
+        below < 0.035 && above > 0.035,
+        "fixture must straddle the 35 mm threshold: below={below:.6}, above={above:.6}"
+    );
     assert!(
         (above - below).abs() < 1e-3,
         "partial-swelling exit radius jumped across 35 mm threshold: below={below:.6}, above={above:.6}"

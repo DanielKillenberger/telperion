@@ -53,13 +53,21 @@ fn sample_unshaped(
         let socket_k = run.socket - parent.start;
         let pw = stool::parenchyma_swell_weight(tree);
         let parent_samples_len = bearer.len() + usize::from(parent.trunk && burial > 0.0);
+        // Conservative upper bound on any sample radius along `bearer` (`girth * swelling + relief`
+        // or compound-stool flare) so parent resampling never skips a swollen run that smooths.
+        let r_bound_scale = if parent.trunk {
+            1.0
+        } else {
+            params.fork_swell.max(1.0) + 2.0 * (1.0 - pw)
+        };
         let parent_smoothed = pw > 0.0
             && parent_samples_len >= 4
             && socket_k > 0
             && socket_k + 1 < bearer.len()
-            && bearer
-                .iter()
-                .any(|&n| tree.nodes[n].radius * flare(tree.nodes[n].position.y) > 0.035);
+            && (!tree.basal_reiters.is_empty()
+                || bearer.iter().any(|&n| {
+                    tree.nodes[n].radius * flare(tree.nodes[n].position.y) * r_bound_scale > 0.035
+                }));
         let offset = if parent_smoothed {
             let mut parent_samples = Vec::new();
             sample_unshaped(
