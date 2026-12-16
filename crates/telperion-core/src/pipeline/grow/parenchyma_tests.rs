@@ -486,10 +486,11 @@ fn capped_storage_preserves_working_stress_under_opposing_branches() {
     }
 }
 
-/// S1 Round-2 regression (`monotonic-parenchyma-taper`): even on a slow-converging
-/// multi-level opposing-branch chain that does not settle within the fixed-point
-/// passes, the conservative completion pass guarantees final deposited masses
-/// satisfy working stress, parent-monotonic storage, and exact carbon balance.
+/// S1 & S2 Round-2/3 regression (`monotonic-parenchyma-taper`): even when one
+/// slow-converging opposing-branch chain needs conservative completion, only
+/// the non-converged subtree freezes at `st_prev`; unrelated branches keep
+/// normal parenchyma deposition so working stress, taper/swell monotonicity,
+/// bough swell retention, and carbon balance all hold across the whole tree.
 #[test]
 fn slow_converging_opposing_chain_meets_working_stress_on_final_masses() {
     let mut traits = pachycaul(4.0, 1.0).traits.to_traits();
@@ -506,6 +507,7 @@ fn slow_converging_opposing_chain_meets_working_stress_on_final_masses() {
                len: f64,
                path: f64,
                sec: f64,
+               sap: f64,
                order: u8| {
         let inv = 1.0 / len as f32;
         Segment {
@@ -524,7 +526,7 @@ fn slow_converging_opposing_chain_meets_working_stress_on_final_masses() {
             length: len,
             path_len: path,
             section: sec,
-            sapwood: sec,
+            sapwood: sap,
             pa: 1.0,
             peak_distal_leaf: 0.0,
             dormant_buds: 0.0,
@@ -546,10 +548,21 @@ fn slow_converging_opposing_chain_meets_working_stress_on_final_masses() {
             1.0,
             1.0,
             130.0 * k,
+            130.0 * k,
             0,
         ),
-        seg(0, 2, [0.0, 0.0, 1.0], [0.0, 0.0, 2.0], 1.0, 2.0, 6.0 * k, 0),
-        seg(1, 3, [0.0, 0.0, 2.0], [2.0, 0.0, 2.0], 2.0, 4.0, k, 1),
+        seg(
+            0,
+            2,
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, 2.0],
+            1.0,
+            2.0,
+            6.0 * k,
+            6.0 * k,
+            0,
+        ),
+        seg(1, 3, [0.0, 0.0, 2.0], [2.0, 0.0, 2.0], 2.0, 4.0, k, k, 1),
         seg(
             0,
             4,
@@ -558,23 +571,49 @@ fn slow_converging_opposing_chain_meets_working_stress_on_final_masses() {
             2.0,
             3.0,
             30.0 * k,
+            30.0 * k,
             1,
         ),
+        // Unrelated nearly-vertical branch + child attached to root (S2).
+        seg(
+            0,
+            5,
+            [0.0, 0.0, 1.0],
+            [0.0, 0.01, 2.0],
+            1.000_05,
+            2.000_05,
+            3.0e-6,
+            1.0e-6,
+            1,
+        ),
+        seg(
+            4,
+            6,
+            [0.0, 0.01, 2.0],
+            [0.0, 0.02, 3.0],
+            1.000_05,
+            3.000_1,
+            2.7e-6,
+            0.9e-6,
+            2,
+        ),
     ];
-    let st_prev = vec![100.0 * k, 0.0, 0.0, 0.0];
+    let st_prev = vec![100.0 * k, 0.0, 0.0, 0.0, 2.0e-6, 1.8e-6];
     let snapshot = AnnualSnapshot::from_segments(&segs, &st_prev, 10.0);
-    let leaf = [0.0, 0.0, 0.1, 0.0];
+    let leaf = [0.0, 0.0, 0.1, 0.0, 0.03, 0.0];
     let fvol = [
         0.0,
         0.0,
         0.001_791_897_371_388_259_3,
         0.068_772_995_075_095_96,
+        0.0,
+        0.0,
     ];
     let sol = solve_sections(&snapshot, &segs, &leaf, &fvol, &[], 1.0, 0.0, &traits);
 
-    let mut w_sub = [0.0; 4];
-    let mut q_sub = [[0.0; 2]; 4];
-    for i in (0..4).rev() {
+    let mut w_sub = [0.0; 6];
+    let mut q_sub = [[0.0; 2]; 6];
+    for i in (0..6).rev() {
         let s = &segs[i];
         let b = s.base_v3();
         let t = s.tip_v3();
@@ -603,15 +642,28 @@ fn slow_converging_opposing_chain_meets_working_stress_on_final_masses() {
             q_sub[p][1] += qy + w_here * (b[1] - pb[1]);
         }
     }
-    for i in 1..4 {
+    for i in 1..6 {
         let p = segs[i].parent as usize;
         let ts_p = sol.t_final[p] - sol.st_final[p];
         let ts_i = sol.t_final[i] - sol.st_final[i];
         assert!(sol.st_final[i] >= st_prev[i]);
-        assert!(sol.st_final[i] / ts_i <= (sol.st_final[p] / ts_p) * (1.0 + 1e-9));
+        assert!(
+            sol.st_final[i] / ts_i <= (sol.st_final[p] / ts_p) * (1.0 + 1e-9),
+            "seg {i} swell {:.4} > parent {p} swell {:.4}",
+            (sol.t_final[i] / ts_i).sqrt(),
+            (sol.t_final[p] / ts_p).sqrt()
+        );
         assert!(sol.t_final[i] <= sol.t_final[p] * (1.0 + 1e-9));
     }
-    let want_db: f64 = (0..4)
+    // The unrelated branch keeps depositing parenchyma and retains >50% of root swell.
+    assert!(sol.st_final[4] > st_prev[4]);
+    let sw_root = (sol.t_final[0] / (sol.t_final[0] - sol.st_final[0])).sqrt();
+    let sw_bough = (sol.t_final[4] / (sol.t_final[4] - sol.st_final[4])).sqrt();
+    assert!(
+        (sw_bough - 1.0) / (sw_root - 1.0) > 0.5,
+        "unrelated bough swell {sw_bough:.4} vs root {sw_root:.4}"
+    );
+    let want_db: f64 = (0..6)
         .map(|i| {
             let ts_prev_i = snapshot.t_prev[i] - st_prev[i];
             let ts_i = sol.t_final[i] - sol.st_final[i];

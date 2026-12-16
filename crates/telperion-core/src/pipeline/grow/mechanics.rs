@@ -348,16 +348,15 @@ pub fn solve_sections_into_scratch(
     let has_geom = snapshot.geom.len() == n_base;
 
     scratch.st_bound.clear();
-    let mut d_b_wood = 0.0f64;
-    let mut mech_bound_count = 0usize;
-    let mut total_evaluated = 0usize;
 
     // Converge mechanical loads and parent-monotonic parenchyma caps together:
     // dormant trees (`!stored`) and uncapped solves exit after the first pass.
-    // If 8 fixed-point passes still tighten any bound, pass 8 completes with
-    // non-root storage frozen at `st_prev`, guaranteeing both the taper bound
-    // and working-stress equilibrium against the final deposited masses.
-    for pass in 0..=8 {
+    // After 8 gentle fixed-point passes, any segment still tightening a cap is
+    // frozen at `st_prev`, guaranteeing termination with `!any_capped` (exact
+    // working-stress equilibrium on final masses) while leaving unrelated
+    // branches untouched.
+    let mut pass = 0usize;
+    let (mut d_b_wood, mech_bound_count, total_evaluated) = loop {
         scratch.a_above.clear();
         scratch.a_above.resize(n_tot, 0.0);
         scratch.w_sub.clear();
@@ -382,9 +381,9 @@ pub fn solve_sections_into_scratch(
         let s_final = &mut scratch.s_final;
         let st_final = &mut scratch.st_final;
         let st_bound = &mut scratch.st_bound;
-        d_b_wood = 0.0;
-        mech_bound_count = 0;
-        total_evaluated = 0;
+        let mut d_b_wood = 0.0f64;
+        let mut mech_bound_count = 0usize;
+        let mut total_evaluated = 0usize;
 
         // 1. Evaluate tentative new trial segments (`extras`) in reverse topological order.
         for j in (0..extras.len()).rev() {
@@ -590,8 +589,8 @@ pub fn solve_sections_into_scratch(
             }
         }
 
-        if !stored || pass == 8 {
-            break;
+        if !stored {
+            break (d_b_wood, mech_bound_count, total_evaluated);
         }
 
         // 3. Enforce monotonic parenchyma taper top-down; if any segment is
@@ -617,7 +616,8 @@ pub fn solve_sections_into_scratch(
                 if st_bound.is_empty() {
                     st_bound.resize(n_base, f64::INFINITY);
                 }
-                st_bound[i] = st_bound[i].min(st_max);
+                let next_bound = if pass >= 7 { st_prev } else { st_max };
+                st_bound[i] = st_bound[i].min(next_bound);
                 let cut = st_final[i] - st_max;
                 st_final[i] = st_max;
                 t_final[i] = (t_final[i] - cut).max(snapshot.t_prev[i] + (st_max - st_prev));
@@ -625,16 +625,10 @@ pub fn solve_sections_into_scratch(
             }
         }
         if !any_capped {
-            break;
+            break (d_b_wood, mech_bound_count, total_evaluated);
         }
-        if pass == 7 {
-            for (i, s) in segs.iter().enumerate() {
-                if s.parent != u32::MAX {
-                    st_bound[i] = snapshot.st_prev.get(i).copied().unwrap_or(0.0);
-                }
-            }
-        }
-    }
+        pass += 1;
+    };
 
     if stored {
         for (i, s) in segs.iter().enumerate() {
