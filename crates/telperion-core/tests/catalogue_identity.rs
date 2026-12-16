@@ -85,7 +85,8 @@ fn every_preset_is_the_family_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        968_882_942_867_032_145,
+        // per-leaf-form-color-variation appends two material rows at wires 476–477.
+        4_712_126_348_606_220_729,
         "{}",
         digest(&text)
     );
@@ -169,7 +170,8 @@ fn every_walk_is_the_walk_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        10_223_530_837_373_246_803,
+        // per-leaf-form-color-variation appends two material rows at wires 476–477.
+        15_398_937_491_062_775_532,
         "{}",
         digest(&text)
     );
@@ -221,7 +223,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        4_629_385_067_665_671_273,
+        // per-leaf-form-color-variation appends two material rows at wires 476–477.
+        2_285_399_861_973_553_315,
         "{}",
         digest(&text)
     );
@@ -300,7 +303,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        11_248_108_695_743_271_987,
+        // per-leaf-form-color-variation appends two material rows at wires 476–477.
+        2_773_428_264_518_099_017,
         "{}",
         digest(&text)
     );

@@ -136,7 +136,7 @@ pub(crate) struct ForestMaterialGpu {
     pub lichen: [f32; 4],
     pub blade_surface: [f32; 4],
     pub bark_tint: [f32; 4],
-    /// Height-graded bark maturation: `(upper_bark_height, upper_bark_span, 0, 0)`.
+    /// Height-graded bark maturation: `(upper_bark_height, upper_bark_span, form variation, chroma variation)`.
     pub bark_height: [f32; 4],
     /// Zero-based bark_atlas_layer, leaf_atlas_layer and two reserved words.
     pub atlas_layers: [u32; 4],

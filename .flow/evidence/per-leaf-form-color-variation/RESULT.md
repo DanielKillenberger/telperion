@@ -37,3 +37,21 @@ The upward maple experiment included blue sky and yielded 15.73% flagged pixels.
 Rebuilt the baseline FFI and plugin from 98fd21bf in an isolated target and used the same revised QA commandlet on both builds. Both passed 14/14 from raw/{before,after}/ue/matched. At 1280×720, 40-year oak, seed 42 over 120 animated frames with GPU synchronization, the baseline took 5.8578 ms and the change 5.4166 ms (−0.4412 ms). Another passing run of the change took 5.9408 ms (+0.0830 ms vs the matched base). Variation in the full-frame benchmark exceeds the target, so this is evidence of no observed slowdown over 0.15 ms, not a measured shader speedup.
 
 The browser gallery shows a different per-instance random sequence from Unreal. Both adapters consume the same WGSL law (Unreal via generated HLSL), but browser IDs and Unreal's seeded instance stream do not identify the same blade by the same integer. Dormancy concerns identical inputs to the laws. Unreal now initializes its instance stream from the tree seed, so a former editor-random stream cannot be reconstructed.
+
+## Full gate and isolated baseline
+
+The first completed full run (raw/gate2.log) passed 1,347 of 1,359 tests, with 68 skipped. Four stale catalogue digests and a selection vocabulary check failed on the branch. A separate build from 98fd21bf reproduced all seven other failures (raw/base-{bark,render,render2,render3}.log). No test limits were changed.
+
+| Check | 98fd21bf | 22e443c0 |
+|---|---:|---:|
+| Grazing oak p95 out of 255 | 12.50 | 12.50 |
+| Fallen log pixels on right | 357 | 351 |
+| Fresh close view demand | 62,438 | 62,438 |
+| Batched Mid draws | 15 | 15 |
+| Lower lobe light retained | 0.82 | 0.82 |
+| Oak quarter-prefix coverage ratio | 1.444 | 1.436 |
+| Thinned vs full coverage | 0.0512 vs 0.0395 | 0.0512 vs 0.0395 |
+
+Main Claude round 1 found stale wire snapshots, composite element displacement relative to the shoot origin, potential seed discontinuities through forest morphs and missing passing landscape proof. The current separate shadow projections omit blade deformation. These remain open until corrected and rechecked. No security findings.
+
+Re-pinned the four digests because the catalogue, wire walk and preset tables now include two new material rows. All eight catalogue identity tests and all 18 Studio library tests pass, including hydration of both missing fields as zero (raw/fix1.log).

@@ -253,6 +253,14 @@ describe("live refresh against the Library", () => {
 });
 
 describe("the species store", () => {
+  it("keeps both variation traits dormant on saved trees that predate them", () => {
+    const old = structuredClone(family);
+    Reflect.deleteProperty(old.material, "leafFormVariation");
+    Reflect.deleteProperty(old.material, "leafChromaVariation");
+    expect(admit({ ...card("legacy"), family_json: old })?.family.material)
+      .toEqual({ ...family.material, leafFormVariation: 0, leafChromaVariation: 0 });
+  });
+
   it("admits a Library family as this build reads it and leaves a refused one out", () => {
     const old = structuredClone(family) as unknown as { traits: { form: Record<string, unknown> } };
     delete old.traits.form.oppositeBranching;

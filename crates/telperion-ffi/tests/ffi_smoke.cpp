@@ -828,6 +828,11 @@ int main() {
     CHECK(telperion_mesh_foliage_attributes(oak40_mesh, &oak40_foliage_attrs) == TELPERION_OK,
           "oak40 foliage attributes");
     CHECK(telperion_mesh_material_params_v2(oak40_mesh, &oak40_mat_v2) == TELPERION_OK, "oak40 material params v2");
+    float variation[2]{};
+    CHECK(telperion_mesh_blade_variation(oak40_mesh, nullptr) == TELPERION_ERR_NULL_PTR, "null variation");
+    CHECK(telperion_mesh_blade_variation(oak40_mesh, variation) == TELPERION_OK &&
+              variation[0] == 0.83f && variation[1] == 0.64f,
+          "oak40 form and chroma variation");
     CHECK(oak40_wood_attrs.vertex_count == oak40_wood.vertex_count && oak40_wood_attrs.radii != nullptr &&
               oak40_wood_attrs.sky_visibility != nullptr,
           "wood attributes align 1:1 with seam-split wood vertices");

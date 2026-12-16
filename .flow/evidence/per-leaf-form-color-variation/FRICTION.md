@@ -2,3 +2,4 @@
 16 Dec 2026 — The third redundant UE build hit a temporary disk quota on a compiler output after ~1 min. Reuse the staged QA binary for all five captures under both locks, building only once per revision.
 16 Dec 2026 — Chromium refused a socket path nested under the worktree and Vite reloaded during the live test when generated tsconfig files changed. Cost ~30 seconds. Use a short temporary directory outside the worktree.
 16 Dec 2026 — First full gate terminated with SIGTERM at 269/1359 (~3 minutes). Its rank test still expected 476 entries. Update the contiguous range to 478, reap finished command sessions promptly and restart the full gate.
+16 Dec 2026 — The full gate exposed seven unrelated GPU failures in 399 seconds. Reproducing all seven on 98fd21bf required an isolated build and about five minutes. A recorded base GPU gate for the exact adapter and revision would isolate regressions earlier.

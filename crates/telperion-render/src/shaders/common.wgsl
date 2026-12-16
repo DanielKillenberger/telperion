@@ -86,7 +86,7 @@ struct Uniforms {
     /// its tint, and the inner bark a peeled strip shows with how far strips
     /// curl away.
     lichen: vec4<f32>, // RGB, strength
-    lichen_detail: vec4<f32>, // cell size, coverage, blade expansion and chroma variation
+    lichen_detail: vec4<f32>, // cell size, coverage, form and chroma variation
     lenticel: vec4<f32>, // rows per metre, length, strength, tint
     peel: vec4<f32>, // RGB, curl
     /// What the bark and the cuticle mirror of the sun at normal incidence,
