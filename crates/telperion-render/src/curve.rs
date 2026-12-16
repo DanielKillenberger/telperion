@@ -120,12 +120,20 @@ fn filled(gpu: &Gpu, label: &str, data: &[u8]) -> Owned {
     b
 }
 
-fn write_reused(gpu: &Gpu, slot: &mut Owned, label: &str, data: &[u8]) {
+fn write_reused(gpu: &Gpu, slot: &mut Owned, label: &str, data: &[u8], whole_binding: bool) {
     let needed = (data.len() as u64).max(256).div_ceil(256) * 256;
+    let limits = gpu.device.limits();
+    let max_bytes = if whole_binding {
+        limits
+            .max_buffer_size
+            .min(u64::from(limits.max_storage_buffer_binding_size))
+    } else {
+        limits.max_buffer_size
+    };
+    let limit = (max_bytes / 256) * 256;
     let cur = slot.size();
-    if cur < needed || cur > needed.saturating_mul(4).max(1 << 20) {
+    if cur < needed || cur > limit || cur > needed.saturating_mul(4).max(1 << 20) {
         let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC;
-        let limit = (gpu.device.limits().max_buffer_size / 256) * 256;
         let grown = (((needed as f64) * 1.25).ceil() as u64)
             .div_ceil(256)
             .saturating_mul(256)
@@ -234,9 +242,9 @@ impl CurveGpu {
             })
             .collect();
         let sections = pack_sections(curve);
-        write_reused(gpu, &mut self.points, "curve points", bytemuck::cast_slice(&points));
-        write_reused(gpu, &mut self.clusters, "curve clusters", bytemuck::cast_slice(&clusters));
-        write_reused(gpu, &mut self.sections, "curve sections", bytemuck::cast_slice(&sections));
+        write_reused(gpu, &mut self.points, "curve points", bytemuck::cast_slice(&points), false);
+        write_reused(gpu, &mut self.clusters, "curve clusters", bytemuck::cast_slice(&clusters), true);
+        write_reused(gpu, &mut self.sections, "curve sections", bytemuck::cast_slice(&sections), true);
         let per_slice = (BINDING / 256) * 256 / 4;
         let words = points.len() as u64 * POINT_WORDS as u64;
         self.point_slice = per_slice.min(words);

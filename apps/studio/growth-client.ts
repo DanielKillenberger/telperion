@@ -72,7 +72,22 @@ export class GrowthWorkerClient implements GrowthClient {
     const worker = this.factory();
     worker.onmessage = (event: MessageEvent<unknown>) => {
       const response = validateGrowthResponse(event.data);
-      if (response === null) return;
+      if (response === null) {
+        const raw = event.data as { requestId?: unknown } | null;
+        if (
+          typeof raw === "object" &&
+          raw !== null &&
+          typeof raw.requestId === "number" &&
+          Number.isSafeInteger(raw.requestId)
+        ) {
+          const entry = this.pending.get(raw.requestId);
+          if (entry) {
+            this.pending.delete(raw.requestId);
+            entry.reject(new Error("Malformed studio growth worker response."));
+          }
+        }
+        return;
+      }
       const entry = this.pending.get(response.requestId);
       if (!entry) return;
       this.pending.delete(response.requestId);
@@ -153,7 +168,10 @@ export class GrowthWorkerClient implements GrowthClient {
       (requestId) => ({ type: "growTo", requestId, age }),
       "ok",
     );
-    return res.committed ?? 0;
+    if (res.committed === undefined) {
+      throw new Error("Studio growth worker omitted committed year for growTo.");
+    }
+    return res.committed;
   }
 
   async cut(region: CutRegion): Promise<CutOutcome> {
@@ -182,10 +200,16 @@ export class GrowthWorkerClient implements GrowthClient {
       }),
       "packet",
     );
+    if (res.committed === undefined || res.horizon === undefined) {
+      throw new Error("Studio growth worker omitted growth metadata for step.");
+    }
+    if (includePickWood && res.pickBuffer === undefined) {
+      throw new Error("Studio growth worker omitted requested wood-pick snapshot.");
+    }
     return {
       buffer: res.buffer,
-      committed: res.committed ?? 0,
-      horizon: res.horizon ?? 0,
+      committed: res.committed,
+      horizon: res.horizon,
       pickBuffer: res.pickBuffer,
     };
   }

@@ -10,11 +10,13 @@ import {
   GROW_STEP_MS,
   WOUND_MS,
   release,
+  stageRun,
   type Held,
   type Pace,
   type Scene,
+  type Stage,
 } from "./grow-in";
-import { drawWithWorker, type WorkerRunner, type WorkerSubmitStage } from "./grow-worker-run";
+import { createMorphCoalescer, drawWithWorker, type WorkerRunner, type WorkerSubmitStage } from "./grow-worker-run";
 import { GrowthWorkerClient, type WorkerLike } from "./growth-client";
 import {
   validateGrowthRequest,
@@ -126,7 +128,7 @@ describe("growth-protocol validation", () => {
 });
 
 describe("GrowthWorkerClient", () => {
-  it("ignores malformed worker messages and recovers after a worker error", async () => {
+  it("rejects malformed replies matching a pending requestId, enforces per-op fields, and recovers after worker error", async () => {
     const workers: FakeWorker[] = [];
     const client = new GrowthWorkerClient(() => {
       const w = new FakeWorker();
@@ -135,14 +137,27 @@ describe("GrowthWorkerClient", () => {
     });
 
     const p1 = client.build("{}", false);
-    // Malformed messages must not settle or throw uncaught.
+    // Unrelated malformed messages must be ignored without rejecting p1.
     workers[0].emitRaw(null);
-    workers[0].emitRaw({ type: "packet", requestId: 1, buffer: "not-an-arraybuffer" });
     workers[0].emitRaw({ type: "error", requestId: 999, message: "wrong id" });
 
+    // Malformed reply carrying p1's requestId must reject p1 rather than hanging forever.
+    workers[0].emitRaw({ type: "packet", requestId: 1, buffer: "not-an-arraybuffer" });
+    await expect(p1).rejects.toThrow("Malformed studio growth worker response.");
+
+    // Missing required operation fields must reject instead of substituting 0.
+    const pGrow = client.growTo(5);
+    workers[0].emitRaw({ type: "ok", requestId: 2 });
+    await expect(pGrow).rejects.toThrow("omitted committed year");
+
+    const pStep = client.step(5, false, false, true);
+    workers[0].emitRaw({ type: "packet", requestId: 3, buffer: new ArrayBuffer(4), committed: 5, horizon: 10 });
+    await expect(pStep).rejects.toThrow("omitted requested wood-pick snapshot");
+
     // Worker crash rejects in-flight request and resets worker for recovery.
+    const pCrash = client.build("{}", false);
     workers[0].fail("wasm trapped");
-    await expect(p1).rejects.toThrow("wasm trapped");
+    await expect(pCrash).rejects.toThrow("wasm trapped");
     expect(workers[0].terminated).toBe(true);
 
     // Next request spawns a fresh worker and succeeds.
@@ -390,5 +405,119 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
     release(held);
     expect(held.growth).toBeNull();
     expect(wire(aged(4))).toBeTruthy();
+  });
+
+  it("handles a prefetched step rejecting during pacing wait without unhandledRejection", async () => {
+    const fake = new FakeWorker();
+    let steps = 0;
+    fake.handler = (msg, emit) => {
+      if (msg.type === "beginGrowth") {
+        queueMicrotask(() => emit({ type: "begun", requestId: msg.requestId, horizon: 2 } satisfies GrowthWorkerResponse));
+      } else if (msg.type === "step") {
+        steps += 1;
+        if (steps === 1) {
+          queueMicrotask(() => emit({
+            type: "packet",
+            requestId: msg.requestId,
+            buffer: new ArrayBuffer(8),
+            committed: 1,
+            horizon: 2,
+          } satisfies GrowthWorkerResponse));
+        } else {
+          // Rejects immediately while step 0 is still inside pace.wait!
+          queueMicrotask(() => emit({
+            type: "error",
+            requestId: msg.requestId,
+            message: "worker step failed mid-wait",
+          } satisfies GrowthWorkerResponse));
+        }
+      }
+    };
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => { unhandled.push(reason); };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const client = new GrowthWorkerClient(() => fake);
+      const held: Held = { growth: null, family: null, scene: null };
+      const stage: WorkerSubmitStage = {
+        submitStudio: () => ({ foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
+      };
+      await expect(drawWithWorker(stage, held, "grow", aged(2), {
+        current: () => true,
+        drawn: () => {},
+        wait: () => new Promise((resolve) => setTimeout(resolve, 20)),
+      }, { worker: client, windActive: () => false })).rejects.toThrow("worker step failed mid-wait");
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("marks playback busy synchronously in stageRun before the first worker frame arrives", async () => {
+    let resolveStep!: () => void;
+    const fake = new FakeWorker();
+    fake.handler = (msg, emit) => {
+      if (msg.type === "beginGrowth") {
+        queueMicrotask(() => emit({ type: "begun", requestId: msg.requestId, horizon: 1 } satisfies GrowthWorkerResponse));
+      } else if (msg.type === "step") {
+        resolveStep = () => emit({
+          type: "packet",
+          requestId: msg.requestId,
+          buffer: new ArrayBuffer(8),
+          committed: 1,
+          horizon: 1,
+        } satisfies GrowthWorkerResponse);
+      }
+    };
+    const client = new GrowthWorkerClient(() => fake);
+    const held: Held = { growth: null, family: null, scene: null };
+    const growingStates: (string | null)[] = [];
+    const stage: Stage = {
+      setTree: () => { throw new Error("unused"); },
+      beginGrowth: () => { throw new Error("unused"); },
+      submitStudio: () => ({ foliageInstances: 10, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
+      waiting: () => false,
+      frame: () => {},
+    };
+    const run = stageRun(stage, held, (p) => ({ ...OAK, age: p.family.age }), {
+      growing: (label) => growingStates.push(label),
+      built: () => {},
+    }, { worker: client, windActive: () => false });
+
+    const done = run({ params: { family: { age: 1 } }, kind: "year" }, () => true);
+    // Synchronously busy before any worker reply!
+    expect(growingStates[0]).toBe("Playing year…");
+    await new Promise((r) => setTimeout(r, 10));
+    resolveStep();
+    await done;
+    expect(growingStates.at(-1)).toBeNull();
+  });
+
+  it("coalesces sustained rapid Space Map drags without starving intermediate previews", async () => {
+    const painted: number[] = [];
+    const coalescer = createMorphCoalescer<number>((value, done) => {
+      let cancelled = false;
+      const timer = setTimeout(() => {
+        if (cancelled) return;
+        painted.push(value);
+        done();
+      }, 40);
+      return () => {
+        cancelled = true;
+        clearTimeout(timer);
+      };
+    });
+
+    // Simulate pointer updates every 25 ms while worker builds take 40 ms.
+    for (let i = 1; i <= 6; i += 1) {
+      coalescer.schedule(i);
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    await new Promise((r) => setTimeout(r, 100));
+
+    // Must paint multiple intermediate previews during the drag AND finish on final position 6!
+    expect(painted.length).toBeGreaterThanOrEqual(3);
+    expect(painted[0]).toBe(1);
+    expect(painted.at(-1)).toBe(6);
   });
 });

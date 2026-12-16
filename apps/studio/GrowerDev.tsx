@@ -41,6 +41,7 @@ import { ExportDialog } from "./ExportDialog";
 import { ExportWorkerClient, type SpecimenSnapshot } from "./export-client";
 import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, type Scene, release, stageRun } from "./grow-in";
+import { createMorphCoalescer } from "./grow-worker-run";
 import { GrowthWorkerClient } from "./growth-client";
 import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, LightingRigSwitcher, Telemetry } from "./Lighting";
@@ -96,6 +97,7 @@ export function GrowerDev() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<Stage | null>(null);
   const envRef = useRef<EnvironmentSession | null>(null);
+  const pokeEnabledRef = useRef(false);
   const buildsRef = useRef<ReturnType<typeof latestBuild<Job<GrowerParams>, Submitted & { buildMs: number }>> | null>(null);
   /* The year a grow-in or a played year has drawn, while it runs. */
   const [growing, setGrowing] = useState<string | null>(null);
@@ -225,7 +227,7 @@ export function GrowerDev() {
           cut: (event, outcome) => envRef.current?.cutMade(event, outcome),
         }, growthWorker ? {
           worker: growthWorker,
-          windActive: () => (stage.scene().windStrength ?? 0) > 0,
+          windActive: () => (stage.scene().windStrength ?? 0) > 0 || pokeEnabledRef.current,
         } : undefined));
         setReady(true);
         setBuildError(null);
@@ -234,6 +236,7 @@ export function GrowerDev() {
     );
     return () => {
       cancelled = true;
+      morphRef.current?.cancel();
       buildsRef.current?.dispose();
       buildsRef.current = null;
       if (heldRef.current !== null) release(heldRef.current);
@@ -445,7 +448,7 @@ export function GrowerDev() {
      played. A newer one abandons it between its draws. */
   const { restored } = two;
   const metaRef = useRef({ exploring: false, draftName: "", lookName: "", custom: false });
-  const submit = useCallback((next: GrowerParams, kind: Kind, grown?: Scene) => {
+  const submit = useCallback((next: GrowerParams, kind: Kind, grown?: Scene, onSettled?: () => void) => {
     if (kind !== "build") {
       stageRef.current?.setColliders?.(null);
     }
@@ -474,26 +477,49 @@ export function GrowerDev() {
       restored();
       envRef.current?.succeeded();
       stageRef.current?.frameIfWaiting();
+      onSettled?.();
     }, (error) => {
       /* A scene edit the grower refused is taken back by the editor, which
          says why: the tree and the scene that stood are grown again. */
-      if (grown && envRef.current?.failed(error)) return;
+      if (grown && envRef.current?.failed(error)) { onSettled?.(); return; }
       setBuildError(String(error));
       setRefused(true);
+      onSettled?.();
     });
   }, [restored]);
 
+  const morphRef = useRef<ReturnType<typeof createMorphCoalescer<GrowerParams>> | null>(null);
+  if (morphRef.current === null) {
+    morphRef.current = createMorphCoalescer<GrowerParams>((next, done) => {
+      if (!pairUp.current) stageRef.current?.frameNext();
+      const cancel = submit(next, "build", undefined, done);
+      return () => { cancel?.(); };
+    });
+  }
+  useEffect(() => () => { morphRef.current?.cancel(); }, []);
+
   useEffect(() => {
-    if (!ready) return;
+    if (!ready) {
+      morphRef.current?.cancel();
+      return;
+    }
     setGrowing(null);
     /* The pair has the canvas: whatever was building or growing in stops
        between its draws, its held growth is let go, and nothing is
        submitted until the way back, which builds these params again. */
     if (two.holding) {
+      morphRef.current?.cancel();
       cancelRef.current?.();
       if (heldRef.current !== null) release(heldRef.current);
       return;
     }
+    if (exploring) {
+      // Non-starving coalesced morphing: keeps intermediate drag previews
+      // updating while always converging on the final dragged coordinates.
+      morphRef.current?.schedule(params);
+      return;
+    }
+    morphRef.current?.cancel();
     let cancelBuild: (() => void) | undefined;
     const build = (): void => {
       try {
@@ -512,16 +538,15 @@ export function GrowerDev() {
        is the one number that says whether rebuilding per notch would
        hold the slider still. A tree at depth is still built at depth -
        this defers, it does not coarsen. */
-    if (!exploring && lastBuildMs.current <= BUILD_LIVE_MS) {
+    if (lastBuildMs.current <= BUILD_LIVE_MS) {
       build();
       return () => { cancelBuild?.(); };
     }
     /* The way back from a pair builds the tree that was up, and the stage
        hands back the camera it was looked at with: nothing is framed. */
     const handle = window.setTimeout(() => {
-      if (exploring && !pairUp.current) stageRef.current?.frameNext();
       build();
-    }, exploring && lastBuildMs.current <= 50 ? 16 : BUILD_SETTLE_MS);
+    }, BUILD_SETTLE_MS);
     return () => { window.clearTimeout(handle); cancelBuild?.(); };
 
     /* Outside Blend, frame once off the first real tree. Avoid moving the
@@ -538,12 +563,18 @@ export function GrowerDev() {
   /* A pair is drawn whole, and the renderer puts the single tree's view
      back itself, so this follows the editor's view and never the pair. */
   useEffect(() => {
-    if (!ready) return;
+    if (!ready) {
+      morphRef.current?.cancel();
+      return;
+    }
     stageRef.current?.setView(exploring ? "whole" : view);
   }, [view, ready, exploring]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready) {
+      morphRef.current?.cancel();
+      return;
+    }
     const stage = stageRef.current;
     if (!stage) return;
     const base = stage.scene();
@@ -927,6 +958,7 @@ export function GrowerDev() {
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
     built: ready && !refused && !!stats });
   const poke = useLimbPoke(stageRef, pushing.unavailable, mobile && open, pushing.resting);
+  pokeEnabledRef.current = poke.enabled;
   useEffect(() => {
     const media = matchMedia("(max-width: 960px)");
     const resize = () => { setMobile(media.matches); setOpen(!media.matches || !!document.querySelector("dialog[open]")); };

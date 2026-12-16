@@ -83,6 +83,60 @@ function swallow(promise: Promise<unknown> | null): void {
   promise?.catch(() => {});
 }
 
+/** Marks a prefetched worker promise as observed immediately so a rejection
+ *  during a pacing wait or unmount never emits an unhandledrejection, while
+ *  still propagating the original error when awaited by the next iteration. */
+function prefetch<T>(promise: Promise<T>): Promise<T> {
+  promise.catch(() => {});
+  return promise;
+}
+
+/** Non-starving latest-wins coalescer for continuous Space Map / blend drags:
+ *  lets the currently running preview build finish and paint on screen, while
+ *  collapsing all intermediate drag points into one trailing build so the final
+ *  pointer position always wins without starving live morph previews. */
+export function createMorphCoalescer<T>(
+  run: (value: T, done: () => void) => () => void,
+) {
+  let activeCancel: (() => void) | null = null;
+  let queued: T | null = null;
+  let hasQueued = false;
+
+  const start = (value: T): void => {
+    let settled = false;
+    const finish = (): void => {
+      if (settled) return;
+      settled = true;
+      activeCancel = null;
+      if (hasQueued) {
+        const next = queued as T;
+        queued = null;
+        hasQueued = false;
+        start(next);
+      }
+    };
+    activeCancel = run(value, finish);
+  };
+
+  return {
+    schedule(value: T): void {
+      if (activeCancel !== null) {
+        queued = value;
+        hasQueued = true;
+        return;
+      }
+      start(value);
+    },
+    cancel(): void {
+      queued = null;
+      hasQueued = false;
+      const stop = activeCancel;
+      activeCancel = null;
+      stop?.();
+    },
+  };
+}
+
 function hasCutDue(cuts: readonly CutEvent[], madeCount: number, at: number, before: boolean): boolean {
   const next = cuts[madeCount];
   if (!next) return false;
@@ -103,12 +157,12 @@ async function runPipelined(
   runner: WorkerRunner,
 ): Promise<Submitted | null> {
   if (ages.length === 0) return null;
-  let inFlight: Promise<StepPacket> | null = runner.worker.step(
+  let inFlight: Promise<StepPacket> | null = prefetch(runner.worker.step(
     ages[0],
     unfolding,
     runner.windActive(),
     false,
-  );
+  ));
   let last: Submitted | null = null;
   try {
     for (let i = 0; i < ages.length; i += 1) {
@@ -122,12 +176,12 @@ async function runPipelined(
       // Start computing step i+1 in the worker BEFORE uploading step i and
       // waiting out its floor so CPU growth overlaps GPU rendering.
       if (i + 1 < ages.length) {
-        inFlight = runner.worker.step(
+        inFlight = prefetch(runner.worker.step(
           ages[i + 1],
           unfolding,
           runner.windActive(),
           false,
-        );
+        ));
       }
       last = stage.submitStudio(family, new Uint8Array(packet.buffer));
       handle.setCommitted(packet.committed);
@@ -296,7 +350,7 @@ async function drawSceneWithWorker(
         (hasCutDue(cuts, made.length, nextAt, before) ||
           (kind === "grow" && cuts.slice(made.length).some((cut) => cut.year === nextAt)));
       if (nextAt !== undefined && !nextHasCut) {
-        inFlight = runner.worker.step(nextAt, unfolding, runner.windActive(), false);
+        inFlight = prefetch(runner.worker.step(nextAt, unfolding, runner.windActive(), false));
       }
 
       last = stage.submitStudio(family, new Uint8Array(packet.buffer));

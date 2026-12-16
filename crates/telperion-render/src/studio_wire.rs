@@ -151,14 +151,16 @@ fn write_opt_u32s(out: &mut Vec<u8>, data: Option<&[u32]>) -> Result<()> {
     Ok(())
 }
 
+const MAX_MASS_LEN: usize = mass::HEADER + mass::CELLS * mass::CELLS * mass::CELLS;
+
 fn read_opt_masses(r: &mut Reader<'_>) -> Result<Option<Vec<f32>>> {
     match r.u8()? {
         0 => Ok(None),
         1 => {
             let n = r.count(4)?;
-            if n < mass::HEADER {
+            if n < mass::HEADER || n > MAX_MASS_LEN {
                 return Err(RenderError::InvalidInput(
-                    "studio wire mass grid shorter than header".into(),
+                    "studio wire mass grid length out of range".into(),
                 ));
             }
             let bytes = r.take(n * 4)?;
@@ -173,6 +175,7 @@ fn read_opt_masses(r: &mut Reader<'_>) -> Result<Option<Vec<f32>>> {
                 vals.push(v);
             }
             let cells = n - mass::HEADER;
+            let edge = vals[3];
             let nx = vals[4];
             let ny = vals[5];
             let nz = vals[6];
@@ -183,6 +186,11 @@ fn read_opt_masses(r: &mut Reader<'_>) -> Result<Option<Vec<f32>>> {
                     ));
                 }
             } else {
+                if edge <= 0.0 {
+                    return Err(RenderError::InvalidInput(
+                        "studio wire non-empty mass grid requires positive cell edge".into(),
+                    ));
+                }
                 let valid_dim = |d: f32| {
                     d >= 1.0 && d <= mass::CELLS as f32 && d.fract() == 0.0
                 };
@@ -206,6 +214,131 @@ fn read_opt_masses(r: &mut Reader<'_>) -> Result<Option<Vec<f32>>> {
             "invalid studio wire mass flag {flag}"
         ))),
     }
+}
+
+fn vec3_finite(v: telperion_core::math::Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
+fn bounds_valid(b: telperion_core::surface::Bounds) -> bool {
+    vec3_finite(b.min)
+        && vec3_finite(b.max)
+        && b.min.x <= b.max.x
+        && b.min.y <= b.max.y
+        && b.min.z <= b.max.z
+}
+
+fn validate_foliage(f: &telperion_core::mesh::Foliage) -> Result<()> {
+    let e = &f.element;
+    if !e.section_roundness.is_finite() || !e.stalk.is_finite() || e.stalk < 0.0 {
+        return Err(RenderError::InvalidInput("invalid element scalars in studio packet".into()));
+    }
+    if !e.positions.iter().all(|&p| vec3_finite(p)) || !e.coords.iter().all(|c| c.is_finite()) {
+        return Err(RenderError::InvalidInput("non-finite element geometry in studio packet".into()));
+    }
+    let inst = &f.instances;
+    if !vec3_finite(inst.reference.min)
+        || !vec3_finite(inst.reference.extent)
+        || !inst.source_prefix.is_finite()
+    {
+        return Err(RenderError::InvalidInput("non-finite foliage reference in studio packet".into()));
+    }
+    Ok(())
+}
+
+fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
+    if !blade.span.iter().all(|v| v.is_finite()) || !blade.outline.iter().all(|v| v.is_finite()) {
+        return Err(RenderError::InvalidInput("non-finite leaf anatomy in studio packet".into()));
+    }
+    if !bounds_valid(mesh.bounds) {
+        return Err(RenderError::InvalidInput("invalid tree bounds in studio packet".into()));
+    }
+    let m = mesh.motion;
+    if ![
+        m.height,
+        m.trunk_compliance,
+        m.trunk_freq,
+        m.branch_compliance,
+        m.branch_freq,
+        m.flutter_amp,
+        m.flex_radius,
+        m.gust_wavelength,
+    ]
+    .iter()
+    .all(|v| v.is_finite())
+    {
+        return Err(RenderError::InvalidInput("non-finite motion rig in studio packet".into()));
+    }
+    let c = &mesh.curve;
+    if !c.lobe_depth.is_finite() || !c.twist_rate.is_finite() || !c.height.is_finite() {
+        return Err(RenderError::InvalidInput("non-finite curve scalars in studio packet".into()));
+    }
+    for p in &c.points {
+        if !vec3_finite(p.centre)
+            || !p.radius.is_finite()
+            || p.radius < 0.0
+            || !p.along.is_finite()
+            || !vec3_finite(p.normal)
+            || !vec3_finite(p.binormal)
+            || !p.sky_visibility.is_finite()
+        {
+            return Err(RenderError::InvalidInput("invalid curve point in studio packet".into()));
+        }
+    }
+    let n_points = c.points.len();
+    let n_runs = c.runs.len();
+    let n_sections = c.sections.len();
+    for run in &c.runs {
+        let end = (run.first as usize).checked_add(run.count as usize);
+        if end.is_none_or(|e| e > n_points) || !run.largest_radius.is_finite() || run.largest_radius < 0.0 {
+            return Err(RenderError::InvalidInput("curve run out of bounds in studio packet".into()));
+        }
+        if let Some(sec) = run.section {
+            if (sec as usize) >= n_sections {
+                return Err(RenderError::InvalidInput("curve run section index out of bounds".into()));
+            }
+        }
+    }
+    for cl in &c.clusters {
+        let end = (cl.first as usize).checked_add(cl.count as usize);
+        if (cl.run as usize) >= n_runs
+            || end.is_none_or(|e| e > n_points)
+            || !vec3_finite(cl.centre)
+            || !cl.reach.is_finite()
+            || cl.reach < 0.0
+            || !bounds_valid(cl.bounds)
+            || !cl.largest_radius.is_finite()
+            || !cl.smallest_radius.is_finite()
+            || !cl.errors.iter().all(|e| e.is_finite())
+        {
+            return Err(RenderError::InvalidInput("invalid curve cluster in studio packet".into()));
+        }
+    }
+    for sec in &c.sections {
+        if !vec3_finite(sec.origin)
+            || !vec3_finite(sec.axis)
+            || !vec3_finite(sec.radial)
+            || !vec3_finite(sec.across)
+            || !sec.flatness.is_finite()
+            || !sec.corners.iter().flatten().all(|v| v.is_finite())
+            || !sec.rings.iter().all(|r| r.reach.is_finite() && r.rise.is_finite() && r.scale.is_finite())
+        {
+            return Err(RenderError::InvalidInput("non-finite curve section in studio packet".into()));
+        }
+    }
+    for col in &c.collars {
+        if ![col.dir_x, col.dir_z, col.sharpness, col.amplitude, col.rise]
+            .iter()
+            .all(|v| v.is_finite())
+        {
+            return Err(RenderError::InvalidInput("non-finite trunk collar in studio packet".into()));
+        }
+    }
+    validate_foliage(&mesh.foliage)?;
+    if let Some(organ) = &mesh.organ {
+        validate_foliage(organ)?;
+    }
+    Ok(())
 }
 
 fn read_opt_limbs(r: &mut Reader<'_>, expected_len: usize) -> Result<Option<Vec<u32>>> {
@@ -304,6 +437,7 @@ pub(crate) fn decode_studio_packet(bytes: &[u8]) -> Result<StudioPacket> {
     let mesh_len = r.count(1)?;
     let mesh_slice = r.take(mesh_len)?;
     let (mesh, blade) = decode_tree_mesh(mesh_slice)?;
+    validate_decoded_mesh(&mesh, &blade)?;
 
     let foliage_masses = read_opt_masses(&mut r)?;
     let organ_masses = read_opt_masses(&mut r)?;
@@ -464,6 +598,40 @@ mod tests {
         let mut bad_col = valid.clone();
         bad_col[8..16].copy_from_slice(&f64::NAN.to_le_bytes());
         assert!(decode_studio_packet(&bad_col).is_err());
+
+        // Non-finite anatomy float inside nested TMW1 payload must be rejected.
+        // Header: 4 (magic) + 4 (ver) + 8 (colouring) + 4 (mesh_len) + 4 (TMW1) + 4 (ver) = 28.
+        let mut bad_anatomy = valid.clone();
+        bad_anatomy[28..32].copy_from_slice(&f32::NAN.to_le_bytes());
+        assert!(decode_studio_packet(&bad_anatomy).is_err());
+
+        // Invalid cluster run index inside nested TMW1 must be rejected before GPU packing.
+        let mut bad_cluster_mesh = built.clone();
+        bad_cluster_mesh.curve.clusters[0].run = u32::MAX;
+        let bad_cluster_pkt = encode_studio_packet(&bad_cluster_mesh, 1.0, false).expect("encode");
+        assert!(decode_studio_packet(&bad_cluster_pkt).is_err());
+
+        // Invalid run point range inside nested TMW1 must be rejected.
+        let mut bad_run_mesh = built.clone();
+        bad_run_mesh.curve.runs[0].count = u32::MAX;
+        let bad_run_pkt = encode_studio_packet(&bad_run_mesh, 1.0, false).expect("encode");
+        assert!(decode_studio_packet(&bad_run_pkt).is_err());
+
+        // Non-empty mass grid with zero cell edge must be rejected.
+        let mesh_len = u32::from_le_bytes(valid[16..20].try_into().unwrap()) as usize;
+        let mass_flag_pos = 20 + mesh_len;
+        assert_eq!(valid[mass_flag_pos], 1);
+        let mut zero_edge = valid.clone();
+        let edge_pos = mass_flag_pos + 1 + 4 + 3 * 4;
+        zero_edge[edge_pos..edge_pos + 4].copy_from_slice(&0.0f32.to_le_bytes());
+        assert!(decode_studio_packet(&zero_edge).is_err());
+
+        // Mass grid claiming more than HEADER + CELLS^3 entries must be rejected before allocation.
+        let mut huge_mass = valid[..mass_flag_pos + 1].to_vec();
+        let bad_count = (MAX_MASS_LEN + 1) as u32;
+        huge_mass.extend_from_slice(&bad_count.to_le_bytes());
+        huge_mass.resize(huge_mass.len() + (bad_count as usize) * 4, 0);
+        assert!(decode_studio_packet(&huge_mass).is_err());
     }
 
     #[test]

@@ -307,8 +307,8 @@ try {
     '/tree/european-beech?wind=0.35', 'Grow In', 'beech-grown.png',
   ));
   record(await runGrowOrYear(
-    page, baseUrl, 'grow-in-river-birch-basitony',
-    '/tree/silver-birch?wind=0.35&/traits/form/basitony=0.75', 'Grow In', 'river-birch-grown.png',
+    page, baseUrl, 'grow-in-silver-birch-basitony',
+    '/tree/silver-birch?wind=0.35&/traits/form/basitony=0.75', 'Grow In', 'silver-birch-basitony-grown.png',
   ));
   record(await runGrowOrYear(
     page, baseUrl, 'play-year-oak-80y',

@@ -307,6 +307,9 @@ export function stageRun<P>(
     const follow = stage.waiting();
     try {
       const started = performance.now();
+      if (kind !== "build" && current()) {
+        hooks.growing(kind === "year" ? "Playing year…" : "Growing…");
+      }
       const pace: Pace = {
         current,
         wait: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
