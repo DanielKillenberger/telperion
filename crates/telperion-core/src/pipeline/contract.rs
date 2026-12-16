@@ -60,9 +60,9 @@ pub mod surface {
     };
     #[cfg(feature = "geometry")]
     pub use crate::pipeline::surface::{
-        Budget, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, Demand, PackedPoint,
-        Tessellation, TrunkCollar, Viewer, CLUSTER, CLUSTER_WORDS, LEVELS, MAX_TRUNK_COLLARS,
-        POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
+        Budget, CambialSite, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, Demand,
+        PackedPoint, Tessellation, TrunkCollar, Viewer, CLUSTER, CLUSTER_WORDS, LEVELS,
+        MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
     };
     #[cfg(feature = "geometry")]
     pub mod prepared {

@@ -1,7 +1,7 @@
 //! Exhaustive bit-identical output proof across all 12 shipped presets:
 //! every field of `TreeMesh` (`curve`, `wood`, `foliage`, `organ`, `bounds`,
 //! and `motion`) hashed byte-for-byte via exhaustive struct destructuring
-//! against the untouched pre-retirement baseline (`origin/master` 98fd21bf).
+//! against the untouched pre-shoulder baseline (0284b36f0).
 use telperion_core::{
     foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, Level, Reference},
     math::Vec3,
@@ -66,15 +66,18 @@ fn hash_curve(c: &Curve) -> u64 {
         clusters,
         sections,
         collars,
+        sites,
         cambial_fluting,
         spiral_grain,
         furrow_depth,
-        flute_seed: _,
+        flute_seed,
         height,
     } = c;
     // Dormant curves (`cambial_fluting == 0.0 && spiral_grain == 0.0`) correspond
     // bit-for-bit to legacy `(lobes = 5, lobe_depth = furrow_depth, twist_rate = 0.0)`.
     let mut h = Hasher::new();
+    assert!(sites.is_empty());
+    h.u32(*flute_seed);
     if *cambial_fluting == 0.0 && *spiral_grain == 0.0 {
         h.u32(5);
         h.f64(*furrow_depth);
@@ -391,12 +394,12 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
     h.finish()
 }
 
-/// Pre-retirement (`origin/master` 98fd21bf) exhaustive output hashes for every
+/// Pre-shoulder (0284b36f0) exhaustive output hashes for every
 /// shipped preset: `(id, curve, wood, foliage, organ, bounds+motion)`.
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
-        0x5a2613bb53084b47,
+        0x2e65bafbd1c4eec5,
         0xc4fb1e8536fed4df,
         0x0c234ab78d8e8b35,
         0x0000000000000000,
@@ -404,7 +407,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "oregon-white-oak",
-        0x518c4929c8a11cdc,
+        0x029f84df4e8a1fc2,
         0xbcf2671a878fe49f,
         0x2cc8c86d9a3fb504,
         0x0000000000000000,
@@ -412,7 +415,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "norway-spruce",
-        0x90b145e4f97e23e2,
+        0xc5b974aa9f1904e4,
         0x9d9baa2d7da0a6dd,
         0xe5e26f08a417e647,
         0x0000000000000000,
@@ -420,7 +423,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "scots-pine",
-        0x3a0dadedfc29dd5e,
+        0x89681e7398a51fc8,
         0x2db6bbc976a86748,
         0x98f02ba1e1576009,
         0x0000000000000000,
@@ -428,7 +431,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "japanese-maple",
-        0x1aaf14ddaa8ac9a7,
+        0xc4ac05a96f11c2f9,
         0x8dcd280e5f3a314d,
         0xd6427d38a5ac3053,
         0x0000000000000000,
@@ -436,7 +439,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "european-beech",
-        0xc4cbad5bee353faf,
+        0x35c2a5a98c2e2db9,
         0x8a98fda39cfceeb9,
         0x7abb49b1c5932540,
         0x0000000000000000,
@@ -444,7 +447,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "silver-birch",
-        0xdfb81f949dd68314,
+        0x628007a992d16c16,
         0x0a5490cd26f09be7,
         0x6a5a63c3bab80675,
         0x0000000000000000,
@@ -452,7 +455,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "weeping-willow",
-        0x576b98e24ffb8d63,
+        0x68199988465d875d,
         0xec811ef674def7fe,
         0xf940e17e13209118,
         0x0000000000000000,
@@ -460,7 +463,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "date-palm",
-        0xf7e2b95938d18851,
+        0xaeac0d02437b2b17,
         0xa47571682ffd4a68,
         0x893bdbc977fdd597,
         0x0000000000000000,
@@ -468,7 +471,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "yoshino-cherry",
-        0x9e4d1d5c84a01d83,
+        0x44ea7fc98b485c11,
         0x54a7b94933555a38,
         0xe23020bd08f7d300,
         0x68ac334e37f73297,
@@ -476,19 +479,19 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "telperion",
-        0x7366aa137eeda0ba,
-        0x858800773c44801b,
+        0xec91f1bde7675b0b,
+        0xc463a5df403236a4,
         0x6656afc094c9478a,
         0xc735e51dc0c53a40,
-        0xe58b7386b3d970f3,
+        0xb6f3ab0f38ef07c2,
     ),
     (
         "laurelin",
-        0x2fcf5f58041682f4,
-        0x0b628a8eb60839e3,
+        0x8aeeb9fc11802efc,
+        0x675473f3dc12754e,
         0x40c74824efaea57b,
         0x70666ce9ce75b6dd,
-        0xcd1739ec486ca082,
+        0xe811c0bcece1f4a1,
     ),
 ];
 
@@ -497,7 +500,9 @@ fn all_12_presets_are_bit_identical_after_retiring_dead_rows() {
     assert_eq!(telperion_core::presets::CATALOGUE.len(), BASELINES.len());
     for &(id, exp_curve, exp_wood, exp_foliage, exp_organ, exp_meta) in BASELINES {
         let preset = Preset::from_id(id).expect(id);
-        let built = mesh::build(&preset.parameters()).expect(id);
+        let family = preset.parameters();
+        assert_eq!(family.traits.wood.storage_parenchyma, 0.0);
+        let built = mesh::build(&family).expect(id);
         let TreeMesh {
             wood,
             curve,
@@ -511,17 +516,6 @@ fn all_12_presets_are_bit_identical_after_retiring_dead_rows() {
         let foliage_h = hash_foliage(foliage);
         let organ_h = organ.as_ref().map_or(0, hash_foliage);
         let meta_h = hash_meta(*bounds, *motion);
-        if id == "telperion" || id == "laurelin" {
-            // Laurelin & Telperion intentionally migrated to organic cambial fluting + spiral grain.
-            assert!(curve.cambial_fluting > 0.0 && curve.spiral_grain != 0.0);
-            assert_ne!(
-                wood_h, exp_wood,
-                "{id}: expected fluted wood to differ from master"
-            );
-            continue;
-        }
-        // All 10 non-fluted presets MUST stay 100% bit-identical in curve, wood, foliage,
-        // organ, and bounds/motion against untouched `origin/master` (98fd21bf).
         assert_eq!(curve_h, exp_curve, "{id}: curve hash diverged");
         assert_eq!(wood_h, exp_wood, "{id}: wood hash diverged");
         assert_eq!(foliage_h, exp_foliage, "{id}: foliage hash diverged");

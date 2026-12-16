@@ -1,5 +1,7 @@
 //! Local descendant diagnostics. No botanical thresholds or visual acceptance.
 use serde_json::json;
+#[cfg(feature = "geometry")]
+use telperion_core::surface::CambialSite;
 use telperion_core::{
     math::Vec3,
     pipeline::{self, Request},
@@ -146,7 +148,7 @@ fn main() {
                     directory
                 });
                 let mesh = outputs.wood.take().unwrap();
-                let paths = wood_paths::paths(&tree).unwrap();
+                let paths = wood_paths::paths_with(&tree, false).unwrap();
                 let segments = f.surface.grown_segments();
                 let key = |p: Vec3| [p.x as f32, p.y as f32, p.z as f32].map(f32::to_bits);
                 let mut by_tip = std::collections::HashMap::new();

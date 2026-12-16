@@ -212,33 +212,40 @@ fn prepare_trunk_points(slice: &[CurvePoint], max_rise: f64) -> Vec<CurvePoint> 
             let sub = ((span_y / step).ceil() as usize).clamp(1, 8);
             for j in 1..sub {
                 let t = j as f64 / sub as f64;
-                let centre = a.centre + (b.centre - a.centre) * t;
-                let radius = a.radius + (b.radius - a.radius) * t;
-                let along = a.along + (b.along - a.along) * t;
-                let tg = (b.centre - a.centre).normalized();
-                let mixed = a.normal.lerp(b.normal, t);
-                let proj = mixed - tg * mixed.dot(tg);
-                let normal = if proj.length_squared() > 1e-12 {
-                    proj.normalized()
-                } else {
-                    a.normal
-                };
-                let binormal = tg.cross(normal).normalized();
-                let sky_visibility =
-                    a.sky_visibility + (b.sky_visibility - a.sky_visibility) * t as f32;
-                out.push(CurvePoint {
-                    centre,
-                    radius,
-                    along,
-                    normal,
-                    binormal,
-                    sky_visibility,
-                });
+                out.push(interpolate(a, b, t, (b.centre - a.centre).normalized()));
             }
         }
     }
     out.push(*slice.last().unwrap());
     out
+}
+
+pub(super) fn interpolate(
+    a: CurvePoint,
+    b: CurvePoint,
+    t: f64,
+    tg: telperion_core::math::Vec3,
+) -> CurvePoint {
+    let centre = a.centre + (b.centre - a.centre) * t;
+    let radius = a.radius + (b.radius - a.radius) * t;
+    let along = a.along + (b.along - a.along) * t;
+    let mixed = a.normal.lerp(b.normal, t);
+    let proj = mixed - tg * mixed.dot(tg);
+    let normal = if proj.length_squared() > 1e-12 {
+        proj.normalized()
+    } else {
+        a.normal
+    };
+    let binormal = tg.cross(normal).normalized();
+    let sky_visibility = a.sky_visibility + (b.sky_visibility - a.sky_visibility) * t as f32;
+    CurvePoint {
+        centre,
+        radius,
+        along,
+        normal,
+        binormal,
+        sky_visibility,
+    }
 }
 
 /// The heights a packed trunk's last span runs between, low then high.
@@ -274,6 +281,7 @@ pub(crate) fn pack_tree_curve(
         .filter(|r| r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS));
     let mut points = Vec::new();
     let mut segments = Vec::new();
+    let mut directory = super::sites::Directory::default();
     let keep_first = curve
         .runs
         .first()
@@ -296,7 +304,10 @@ pub(crate) fn pack_tree_curve(
         } else {
             (slice, 0.0)
         };
-        let kept = simplify_run(src, SIMPLIFY_ERROR_M, lock_y);
+        let sites = telperion_core::surface::CambialSite::on(&curve.sites, run.first);
+        let local = super::sites::refine(src, sites);
+        let src = local.as_deref().unwrap_or(src);
+        let kept = simplify_run(src, SIMPLIFY_ERROR_M, lock_y, sites);
         if kept.len() < 2 {
             continue;
         }
@@ -311,6 +322,7 @@ pub(crate) fn pack_tree_curve(
         if run.root {
             flags |= FLAG_SURFACE_ROOT;
         }
+        flags |= directory.add(segments.len(), kept.len() - 1, sites);
         for k in 0..(kept.len() - 1) as u32 {
             segments.push(CurveSegmentGpu {
                 p0: base + k,
@@ -318,6 +330,7 @@ pub(crate) fn pack_tree_curve(
             });
         }
     }
+    directory.append(&mut points, &mut segments);
     (points, segments)
 }
 
@@ -329,6 +342,7 @@ pub(crate) fn pack_detail_tree_curve(
 ) -> (Vec<CurvePointGpu>, Vec<CurveSegmentGpu>) {
     let mut points = Vec::new();
     let mut segments = Vec::new();
+    let mut directory = super::sites::Directory::default();
     let collar_rise = pack_collars(curve, &mut points, true);
     let has_coarse = curve
         .runs
@@ -363,7 +377,10 @@ pub(crate) fn pack_detail_tree_curve(
         } else {
             (slice, 0.0)
         };
-        let kept = simplify_run(src, tol, lock_y);
+        let sites = telperion_core::surface::CambialSite::on(&curve.sites, run.first);
+        let local = super::sites::refine(src, sites);
+        let src = local.as_deref().unwrap_or(src);
+        let kept = simplify_run(src, tol, lock_y, sites);
         if kept.len() < 2 {
             continue;
         }
@@ -389,6 +406,7 @@ pub(crate) fn pack_detail_tree_curve(
         if is_fine {
             flags |= FLAG_FINE_TWIG;
         }
+        flags |= directory.add(segments.len(), kept.len() - 1, sites);
         for k in 0..(kept.len() - 1) as u32 {
             segments.push(CurveSegmentGpu {
                 p0: base + k,
@@ -396,10 +414,16 @@ pub(crate) fn pack_detail_tree_curve(
             });
         }
     }
+    directory.append(&mut points, &mut segments);
     (points, segments)
 }
 
-fn simplify_run(pts: &[CurvePoint], err_limit: f64, lock_y: f64) -> Vec<usize> {
+fn simplify_run(
+    pts: &[CurvePoint],
+    err_limit: f64,
+    lock_y: f64,
+    sites: &[telperion_core::surface::CambialSite],
+) -> Vec<usize> {
     let mut kept = Vec::with_capacity(pts.len());
     kept.push(0);
     let max_len_sq = MAX_SPAN_M * MAX_SPAN_M;
@@ -414,7 +438,13 @@ fn simplify_run(pts: &[CurvePoint], err_limit: f64, lock_y: f64) -> Vec<usize> {
         }
         for cand in (start + 2)..pts.len() {
             let p1 = &pts[cand];
-            if lock_y > 0.0 && p1.centre.y <= lock_y {
+            // Retain stations across each supported patch and its two edges.
+            if (lock_y > 0.0 && p1.centre.y <= lock_y)
+                || sites.iter().any(|s| {
+                    let (d, h) = (f64::from(s.along), f64::from(s.span));
+                    d + h > p0.along && d - h < p1.along
+                })
+            {
                 break;
             }
             let span = p1.centre - p0.centre;

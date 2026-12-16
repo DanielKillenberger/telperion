@@ -276,6 +276,7 @@ impl GrowthSession {
             }],
             cohorts: init_list,
             storage: Vec::new(),
+            scars: Vec::new(),
             reiter: Vec::new(),
         };
 

@@ -660,6 +660,9 @@ pub fn run_pass2b_turnover(
         } else if !is_main[i] && summer.a_above_summer[i] <= 0.0 && !has_live_apex[i] {
             arena.segs[i].bare_years = arena.segs[i].bare_years.saturating_add(1);
             if arena.segs[i].bare_years >= mc.bare_shed_years {
+                if traits.storage_parenchyma > 0.0 {
+                    super::storage::shed(arena, i, year);
+                }
                 arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
             }
         } else {

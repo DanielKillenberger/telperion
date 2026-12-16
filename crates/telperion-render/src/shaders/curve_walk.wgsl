@@ -247,7 +247,7 @@ fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
 
 // The CPU's `pieces`: the turn's sag, the cubic's control bound and the
 // twisting lobes', the most of them.
-fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool) -> u32 {
+fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, relief: bool) -> u32 {
     let ta = tangent(a);
     let tb = tangent(b);
     let turn = acos(clamp(dot(ta, tb), -1.0, 1.0));
@@ -295,6 +295,11 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool) -> u32 
     }
     if (is_trunk && cfg.collar_count > 0u) {
         winding += cfg_buttress_sag(a.centre.y, b.centre.y);
+    }
+    if (CAMBIAL_SITES && relief && hi > 0.035) {
+        let ds = b.along - a.along;
+        let detail = smoothstep(64.0, 420.0, hi * pixels);
+        winding += (0.18 + 24.0 * hi * hi * detail) * ds * ds / hi;
     }
     let sag = max(span * turn, 6.0 * bent) + winding;
     var m = ceil(sqrt(sag * pixels / (8.0 * error)));
@@ -355,6 +360,7 @@ struct Ring {
 // and the ring it holds back until it knows whether the stretch after it is
 // a tube's.
 struct Walk {
+    site: u32,
     counts: vec4<u32>,
     pending: Ring,
     before: bool,        // the stretch before the pending ring is a tube's
@@ -405,7 +411,8 @@ fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3
 // counted here and written by `emit_ring`. `base`: the cluster's first
 // ring, vertex, tube index and ribbon index.
 fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base: vec4<u32>) {
-    let ring = (*w).pending;
+    var ring = (*w).pending;
+    if (CAMBIAL_SITES && (*w).site != 0u) { ring.section = (*w).site; }
     let first = (*w).counts.x == 0u;
     let before = (*w).before;
     let polygon = before || after;
@@ -493,6 +500,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     w.trunk = (c.flags & 8u) != 0u;
     w.root = (c.flags & 16u) != 0u;
     w.run = c.run;
+    if (CAMBIAL_SITES && (c.flags & 32u) != 0u) { w.site = 0x80000000u | (c.flags >> 8u); }
     let half = 0.5 * error;
     var held = false;
     if ((c.flags & 4u) != 0u) {
@@ -521,7 +529,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let b = point(c.first + kb);
             let sa = slope(c.first + ka, c.run_first, c.run_count);
             let sb = slope(c.first + kb, c.run_first, c.run_count);
-            let n = pieces(a, b, half, w.trunk, w.root);
+            let n = pieces(a, b, half, w.trunk, w.root, w.site != 0u);
             for (var j = 0u; j < n; j++) {
                 let t = f32(j) / f32(n);
                 push(&w, ring_at(hermite(a, b, t), sa + (sb - sa) * t, error, false, w.trunk, w.root), held, write, base);

@@ -331,7 +331,7 @@ pub(super) fn written(
         emit_run(
             samples,
             frame,
-            at.ring(sides),
+            at.ring(sides, path_id),
             shape,
             drawn,
             |xyz, coord, sky_vis| {
@@ -505,13 +505,14 @@ impl Swept<'_> {
     }
 
     /// What every ring of `sides` sides of this sweep is drawn with.
-    pub(super) fn ring(&self, sides: usize) -> Ring<'_> {
+    pub(super) fn ring(&self, sides: usize, path_id: usize) -> Ring<'_> {
         Ring {
             params: self.params,
             extra: self.extra,
             height: self.height,
             angular: self.rounds.of(sides),
             collars: self.collars,
+            sites: super::CambialSite::on(&self.paths.relief, path_id as u32),
         }
     }
 

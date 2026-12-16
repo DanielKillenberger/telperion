@@ -22,6 +22,7 @@ use crate::{
 };
 
 mod cut;
+mod relief;
 
 fn synthetic_curve(run_points: usize, radius: f64, trunk: bool) -> Curve {
     let mut points = Vec::with_capacity(run_points);
@@ -669,6 +670,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
     // Build a synthetic curve with one fluted trunk run (r=0.35 m) and one
     // fine twig run (r=0.005 m < WOOD_CURVE_MIN_RADIUS) on limb 3.
     let mut curve = Curve {
+        sites: vec![],
         points: vec![
             CurvePoint {
                 centre: Vec3::new(0.0, 0.0, 0.0),

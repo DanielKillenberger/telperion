@@ -166,6 +166,7 @@ impl AttachmentSurface<'static> {
                     height,
                     angular,
                     collars: &collars,
+                    sites: super::CambialSite::on(&paths.relief, id as u32),
                 },
                 (shape, path.trunk, false),
                 false,

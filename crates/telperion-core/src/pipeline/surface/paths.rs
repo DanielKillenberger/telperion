@@ -13,6 +13,8 @@ pub(super) struct Run {
     pub socket: usize,
 }
 pub(super) struct Paths {
+    #[cfg(feature = "geometry")]
+    pub relief: Vec<super::CambialSite>,
     pub nodes: Vec<usize>,
     /// Endpoints of bearing edges. Bark relief may add girth at these
     /// joints but must not move their axes away from the packed leaves.
@@ -40,14 +42,12 @@ impl Paths {
 }
 /// The tree's runs: each carries on into the widest child that is not a
 /// codominant sibling.
-pub(super) fn paths(tree: &Tree) -> Result<Paths> {
-    paths_with(tree, false)
-}
-
 pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     let nodes = &tree.nodes;
     let n = nodes.len();
     let mut result = Paths {
+        #[cfg(feature = "geometry")]
+        relief: Vec::new(),
         nodes: reserved(
             n.checked_mul(2)
                 .ok_or(Error::ResourceLimit("surface paths"))?,

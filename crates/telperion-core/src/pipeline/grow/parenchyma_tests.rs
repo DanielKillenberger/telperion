@@ -695,3 +695,19 @@ fn a_swollen_collar_reads_lighter_and_narrower_to_its_roots() {
     );
     assert!(collar.volume.is_finite());
 }
+
+#[test]
+fn shedding_keeps_scars_only_on_living_storage_bearers() {
+    let active = grown(&super::umbellate_tests::baobab_family(42, 0.92), 100);
+    let mut arena = active.arena().clone();
+    assert!(!arena.scars.is_empty());
+    arena.compact_dead();
+    for scar in &arena.scars {
+        assert!(arena.segs[scar.parent as usize].alive());
+    }
+    let dormant = grown(&pachycaul(0., 0.9), 40);
+    assert_eq!(dormant.arena().scars.capacity(), 0);
+}
+
+#[cfg(feature = "geometry")]
+mod shoulders;

@@ -4,7 +4,7 @@
 //! a lateral that takes over a bearer that ends, the drawn girth falls no
 //! faster than 1 in 1; a lateral that starts its own run is drawn at its own
 //! base.
-use super::{paths::paths, samples::sample_path, Sample, SurfaceParams};
+use super::{samples::sample_path, shoulders::paths, Sample, SurfaceParams};
 use crate::{
     math::Vec3,
     tree::{Node, Tree},

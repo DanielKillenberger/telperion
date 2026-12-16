@@ -443,3 +443,6 @@ fn organic_cambial_fluting_and_spiral_grain_match_cpu_reference() {
     let summary = compare(&renderer, &curve, &hero, SIZE, report.scale);
     println!("organic cambial fluting + spiral grain parity: {summary}");
 }
+
+#[path = "curve/specialization.rs"]
+mod specialization;

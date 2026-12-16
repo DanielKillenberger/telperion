@@ -2,7 +2,7 @@
 //! the fork carries on into its primary and eases the trunk's girth into it
 //! over the fork's diameter; the other stem leaves from a socket in its side.
 //! A clump that parts at the ground, and a limb anywhere, are left alone.
-use super::{paths::paths, samples::sample_path, Sample, SurfaceParams};
+use super::{samples::sample_path, shoulders::paths, Sample, SurfaceParams};
 use crate::{
     math::Vec3,
     tree::{Node, Tree},
@@ -480,3 +480,6 @@ fn the_trunks_girth_eases_into_the_stem_over_the_forks_diameter() {
         assert_eq!(s.r, own, "the stem is not its own girth past the ease");
     }
 }
+
+#[cfg(test)]
+mod parenchyma;

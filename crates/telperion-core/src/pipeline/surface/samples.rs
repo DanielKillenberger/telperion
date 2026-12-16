@@ -153,6 +153,9 @@ fn sample_unshaped(
             );
         }
     }
+    if !tree.tissue.is_empty() {
+        super::shoulders::shape(tree, paths, run, samples);
+    }
 }
 
 /// Each node's girth along a run, from its first node (fn-360, host): every
