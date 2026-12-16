@@ -74,10 +74,27 @@ pub(super) fn column_weight(
     }
 }
 
-/// Smooth sub-diameter juvenile centerline jogs on thick stems (`basitony > 0`)
-/// over a symmetric arc-length window `±1.8 r` so cambial thickening never folds
-/// the outer wood surface back across short collar flushes (`R · Δθ < Δs`).
-/// Strictly dormant (zero work, zero allocation) when `tree.basal_reiters.is_empty()`.
+/// Continuous parenchyma-swell weight `∈ [0, 1]` derived from `tree.root_wood_radius`.
+/// Strictly `0.0` (zero work, bit-identical surface) whenever `storage_parenchyma == 0.0`
+/// (`root_wood_radius == 0.0` or `nodes[0].radius <= root_wood_radius`). Scale-invariant
+/// because it depends only on the dimensionless ratio `r0 / r_wood`.
+pub(super) fn parenchyma_swell_weight(tree: &Tree) -> f64 {
+    if tree.root_wood_radius <= 0.0 || tree.nodes.is_empty() {
+        return 0.0;
+    }
+    let r0 = tree.nodes[0].radius;
+    if r0 <= tree.root_wood_radius {
+        return 0.0;
+    }
+    smoothstep(1.02, 1.50, r0 / tree.root_wood_radius)
+}
+
+/// Smooth sub-diameter juvenile centerline jogs on thick stems (`basitony > 0` or
+/// cambial parenchyma-swollen stems with `root_wood_radius > 0`) over a symmetric
+/// arc-length window so cambial thickening never folds the outer wood surface back
+/// across short flushes (`R · Δθ < Δs`) or creases thick swollen trunks into dark
+/// circumferential bands. Strictly dormant (zero work, zero allocation) when both
+/// `tree.basal_reiters.is_empty()` and `parenchyma_swell_weight(tree) == 0.0`.
 pub(super) fn smooth_thick_centerline(
     tree: &Tree,
     path_nodes: &[usize],
@@ -85,10 +102,16 @@ pub(super) fn smooth_thick_centerline(
     pinned: &[bool],
     samples: &mut [Sample],
 ) {
-    if tree.basal_reiters.is_empty() || tree.nodes.is_empty() || samples.len() < 4 {
+    if tree.nodes.is_empty() || samples.len() < 4 {
         return;
     }
-    let maturity = basal_maturity(tree, wood_ref_radius(tree));
+    let pw = parenchyma_swell_weight(tree);
+    let basal_m = if tree.basal_reiters.is_empty() {
+        0.0
+    } else {
+        basal_maturity(tree, wood_ref_radius(tree))
+    };
+    let maturity = basal_m.max(pw);
     if maturity <= 0.0 {
         return;
     }
@@ -107,50 +130,70 @@ pub(super) fn smooth_thick_centerline(
         return;
     }
     let node_offset = samples.len() - path_nodes.len();
-    let mut orig: Vec<(f64, Vec3)> = Vec::with_capacity(samples.len() - (start - 1));
-    for _ in 0..2 {
+    let mut orig: Vec<(f64, Vec3, f64)> = Vec::with_capacity(samples.len() - (start - 1));
+    // Keep 2 passes when only basal_maturity is active (bit-identical to prior basitony);
+    // add 2 extra passes smoothly weighted by `pw` on massively swollen parenchyma columns
+    // where `R = 0.5–0.75 m` spans 8–15 short annual flushes.
+    let passes = if pw > 0.0 { 4 } else { 2 };
+    let win_scale = 1.8 + 0.4 * pw;
+    for pass in 0..passes {
         orig.clear();
-        orig.extend(samples[start - 1..].iter().map(|s| (s.d, s.p)));
-        let sample_at = |s_q: f64| -> Vec3 {
-            let j = orig.partition_point(|&(d, _)| d < s_q);
+        orig.extend(samples[start - 1..].iter().map(|s| (s.d, s.p, s.r)));
+        let sample_at = |s_q: f64| -> (Vec3, f64) {
+            let j = orig.partition_point(|&(d, _, _)| d < s_q);
             if j == 0 {
-                return orig[0].1;
+                return (orig[0].1, orig[0].2);
             }
             if j >= orig.len() {
-                return orig[orig.len() - 1].1;
+                return (orig[orig.len() - 1].1, orig[orig.len() - 1].2);
             }
-            let (d0, p0) = orig[j - 1];
-            let (d1, p1) = orig[j];
+            let (d0, p0, r0) = orig[j - 1];
+            let (d1, p1, r1) = orig[j];
             let span = d1 - d0;
             if span <= 1e-9 {
-                p1
+                (p1, r1)
             } else {
                 let t = (s_q - d0) / span;
-                p0 + (p1 - p0) * t
+                (p0 + (p1 - p0) * t, r0 + (r1 - r0) * t)
             }
         };
+        let pass_w = if pass < 2 { maturity } else { pw };
         for i in start..end {
             let node = path_nodes[i - node_offset];
-            if pinned.get(node).copied().unwrap_or(false) {
-                continue;
-            }
-            let alpha = smoothstep(0.035, 0.085, samples[i].r) * maturity;
-            if alpha <= 0.0 {
-                continue;
-            }
+            let is_pinned = pinned.get(node).copied().unwrap_or(false);
             let s_i = orig[i - (start - 1)].0;
-            let avail = (s_i - s_lo).min(s_hi - s_i);
-            let h = (1.8 * samples[i].r).min(avail);
-            if h <= 1e-5 {
-                continue;
-            }
-            let p_m2 = sample_at(s_i - h);
-            let p_m1 = sample_at(s_i - 0.5 * h);
             let p_0 = orig[i - (start - 1)].1;
-            let p_p1 = sample_at(s_i + 0.5 * h);
-            let p_p2 = sample_at(s_i + h);
-            let avg = (p_m2 + p_m1 * 2.0 + p_0 * 4.0 + p_p1 * 2.0 + p_p2) * 0.1;
-            samples[i].p = p_0 + (avg - p_0) * alpha;
+            let r_0 = orig[i - (start - 1)].2;
+            let avail = (s_i - s_lo).min(s_hi - s_i);
+            let alpha_p = smoothstep(0.035, 0.085, r_0) * pass_w;
+            if !is_pinned && alpha_p > 0.0 {
+                let h = (win_scale * r_0).min(avail);
+                if h > 1e-5 {
+                    let p_m2 = sample_at(s_i - h).0;
+                    let p_m1 = sample_at(s_i - 0.5 * h).0;
+                    let p_p1 = sample_at(s_i + 0.5 * h).0;
+                    let p_p2 = sample_at(s_i + h).0;
+                    let avg = (p_m2 + p_m1 * 2.0 + p_0 * 4.0 + p_p1 * 2.0 + p_p2) * 0.1;
+                    samples[i].p = p_0 + (avg - p_0) * alpha_p;
+                }
+            }
+            // Smooth axial radius-slope corners (`d²R/ds²`) on thick parenchyma-swollen
+            // stems so `socket_contact` never paints dark circumferential rings along
+            // smooth swollen boles or primary boughs. Dormant (`pw == 0`) otherwise.
+            if pw > 0.0 {
+                let alpha_r = smoothstep(0.045, 0.12, r_0) * pw;
+                if alpha_r > 0.0 {
+                    let h_r = (1.6 * r_0).min(avail);
+                    if h_r > 1e-5 {
+                        let r_m2 = sample_at(s_i - h_r).1;
+                        let r_m1 = sample_at(s_i - 0.5 * h_r).1;
+                        let r_p1 = sample_at(s_i + 0.5 * h_r).1;
+                        let r_p2 = sample_at(s_i + h_r).1;
+                        let avg_r = (r_m2 + r_m1 * 2.0 + r_0 * 4.0 + r_p1 * 2.0 + r_p2) * 0.1;
+                        samples[i].r = r_0 + (avg_r - r_0) * alpha_r;
+                    }
+                }
+            }
         }
     }
 }

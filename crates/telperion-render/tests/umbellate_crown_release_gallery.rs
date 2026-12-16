@@ -1,5 +1,5 @@
 //! RTX 3080 1024x1024 visual proof gallery for `umbellate-crown-release` (`/traits/form/crownArrest`, wire 476):
-//! 1. Continuous `crownArrest` walk (`0.00, 0.25, 0.50, 0.75, 1.00`) on African Umbrella Acacia (seed 1):
+//! 1. Continuous `crownArrest` walk (`0.00, 0.12, 0.25, 0.50, 0.62, 0.75, 1.00`) on African Umbrella Acacia (seed 1):
 //!    whole + bare at shared camera scale.
 //! 2. Multi-seed proof (`seeds 1, 7, 13, 42`) for:
 //!    - Madagascar Baobab (*Adansonia grandidieri*): whole + bare + summit-junction close-up
@@ -178,10 +178,10 @@ fn hero(meshes: &[&TreeMesh]) -> Camera {
     let h = (max.y - min.y).max(2.0);
     let r = (0.5 * (max.x - min.x)).max(0.5 * (max.z - min.z)).max(1.2);
     let (cx, cz) = (0.5 * (min.x + max.x), 0.5 * (min.z + max.z));
-    let dist = (h * 1.48).max(r * 3.15);
+    let dist = (h * 1.64).max(r * 3.35);
     Camera {
-        position: Vec3::new(cx + dist * 0.72, min.y + h * 0.50, cz + dist * 0.72),
-        target: Vec3::new(cx, min.y + h * 0.50, cz),
+        position: Vec3::new(cx + dist * 0.72, min.y + h * 0.51, cz + dist * 0.72),
+        target: Vec3::new(cx, min.y + h * 0.51, cz),
         field_of_view: 44.0,
         near: 0.05,
         far: 240.0,
@@ -264,7 +264,7 @@ fn capture_umbellate_crown_release_gallery() {
     };
 
     // 1. Continuous crownArrest walk on African Umbrella Acacia (seed 1).
-    let walk_vals = [0.00, 0.25, 0.50, 0.75, 1.00];
+    let walk_vals = [0.00, 0.12, 0.25, 0.50, 0.62, 0.75, 1.00];
     let walk_fams: Vec<Family> = walk_vals.iter().map(|&c| umbrella_acacia(1, c)).collect();
     let walk_meshes: Vec<TreeMesh> = walk_vals
         .iter()

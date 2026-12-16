@@ -346,7 +346,14 @@ fn crown_arrest_walk_is_continuous_and_flattens_crown_monotonically() {
         );
     }
     let first = &metrics[0];
+    let q1 = &metrics[1];
     let last = metrics.last().unwrap();
+    let total_drop = first.height_m - last.height_m;
+    let q1_share = (first.height_m - q1.height_m) / total_drop.max(1e-6);
+    assert!(
+        q1_share < 0.45,
+        "first quarter (0.00 -> 0.25) should not front-load height arrest: q1_share={q1_share:.3}"
+    );
     assert!(
         last.aspect > first.aspect,
         "crownArrest=1.0 should broaden aspect ratio: {:.2} -> {:.2}",
@@ -938,5 +945,55 @@ fn summit_fork_azimuth_is_continuous_across_phyllotaxis_wrap() {
             );
         }
         prev_sis = Some(sis);
+    }
+}
+
+/// B1/B2 regression: parenchyma-swollen Baobab trunks (`R = 0.5-0.75 m`) must
+/// smooth sub-diameter juvenile centerline jogs and radius corners so no ring
+/// pair self-folds (`R * dtheta / ds < 0.45`), and thick branch exits must never
+/// balloon wider than their buried collar (`r1 <= r0`, zero protruding cap lips).
+#[cfg(feature = "geometry")]
+#[test]
+fn parenchyma_swollen_baobab_surface_has_no_trunk_folds_or_bulbous_sockets() {
+    for seed in [1u32, 7, 13, 42] {
+        let f = baobab_family(seed, 0.92);
+        let mesh = crate::mesh::drawn(&f).expect("baobab mesh builds");
+        let curve = &mesh.curve;
+        let trunk = &curve.runs[0];
+        let pts = &curve.points[trunk.first as usize..(trunk.first + trunk.count) as usize];
+        for i in 1..pts.len() {
+            let p0 = &pts[i - 1];
+            let p1 = &pts[i];
+            if p0.radius.max(p1.radius) <= 0.06 {
+                continue;
+            }
+            let t0 = p0.normal.cross(p0.binormal).normalized();
+            let t1 = p1.normal.cross(p1.binormal).normalized();
+            let ds = p1.centre.distance(p0.centre);
+            let dtheta = t0.dot(t1).clamp(-1.0, 1.0).acos();
+            let fold = if ds > 1e-6 {
+                p0.radius.max(p1.radius) * dtheta / ds
+            } else {
+                0.0
+            };
+            assert!(
+                fold < 0.45,
+                "seed {seed} trunk pt[{i}] y={:.2}m r={:.3}m fold={fold:.3} >= 0.45",
+                p1.centre.y,
+                p1.radius
+            );
+        }
+        for (ri, run) in curve.runs.iter().enumerate().skip(1) {
+            if run.root || run.largest_radius < 0.05 || run.count < 2 {
+                continue;
+            }
+            let rpts = &curve.points[run.first as usize..(run.first + run.count) as usize];
+            assert!(
+                rpts[1].radius <= rpts[0].radius + 1e-6,
+                "seed {seed} run[{ri}] bulbous exit socket: r0={:.4} < r1={:.4}",
+                rpts[0].radius,
+                rpts[1].radius
+            );
+        }
     }
 }

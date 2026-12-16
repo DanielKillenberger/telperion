@@ -4891,12 +4891,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": "for _ in 0 . . 2 {",
-    "classification": "algorithm",
-    "reason": "Two-pass symmetric B-spline centerline filter in `smooth_thick_centerline`; fixed filter order, sets no cap (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "if h > 1e - 4 {",
     "classification": "numeric",
     "reason": "Non-degenerate horizontal direction threshold in `horizontal_dir_*` (basitony-multistem)."
@@ -4921,9 +4915,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": "if tree . basal_reiters . is_empty ( ) | | tree . nodes . is_empty ( ) | | samples . len ( ) < 4 {",
+    "site": "if tree . nodes . is_empty ( ) | | samples . len ( ) < 4 {",
     "classification": "algorithm",
-    "reason": "Exact O(1) dormancy fast-path when `basal_reiters` is empty and minimum-interior-point guard for centerline filtering; sets no cap (basitony-multistem)."
+    "reason": "Minimum-interior-point guard for thick-stem centerline filtering; sets no cap."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
@@ -5116,5 +5110,41 @@
     "site": ". max ( 1e - 6 )",
     "classification": "numeric",
     "reason": "Positive denominator guard in crown-arrest height damping span."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative complement `(1 - crown_arrest)` in crown-arrest stem damping threshold."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative `crown_arrest` input clamp in `crown_arrest_eff`."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative complement `(1 - crown_arrest)` in `crown_ceiling_m`."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative complement `(1 - crown_arrest)` in `crown_ceiling_at`."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": ". min ( 0 . 84 * inscribed )",
+    "classification": "algorithm",
+    "reason": "Keeps parenchyma-swollen branch socket depth contained inside the parent ring inscribed circle."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if tree . root_wood_radius < = 0 . 0 | | tree . nodes . is_empty ( ) {",
+    "classification": "algorithm",
+    "reason": "Exact O(1) dormancy fast-path when a tree has no cambial storage parenchyma swell."
   }
 ]

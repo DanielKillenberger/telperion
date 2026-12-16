@@ -160,6 +160,9 @@ impl SummerAssimilate {
         };
         let base = g * self.extension_factor_scaled(i, s.path_len, site_reach, reit, traits);
         if traits.crown_arrest > 0.0 {
+            let ca = traits.crown_arrest;
+            let rem = (1.0 - ca).max(0.0);
+            let ca_damp = traits.crown_arrest_eff();
             let tip_z = s.tip_v3()[2];
             let h = traits.release_height_m();
             let h_ceil = traits.crown_ceiling_m();
@@ -168,14 +171,14 @@ impl SummerAssimilate {
             let span = (0.24 * h).max(1e-6);
             let over_c = ((tip_z - 0.88 * h_ceil) / span).max(0.0);
             let dir_w = 0.10 + 0.90 * hz * hz;
+            let stem_z0 = (1.02 + 0.85 * rem * rem) * h;
             let over_stem = if stem_w > 0.0 {
-                let os = ((tip_z - 1.02 * h) / (0.22 * h).max(1e-6)).max(0.0);
+                let os = ((tip_z - stem_z0) / (0.22 * h).max(1e-6)).max(0.0);
                 stem_w * os * os * (0.35 + 0.65 * hz * hz)
             } else {
                 0.0
             };
-            base * (-traits.crown_arrest * (3.6 * over_c * over_c * dir_w + 2.2 * over_stem))
-                .exp_fixed()
+            base * (-ca_damp * (3.6 * over_c * over_c * dir_w + 2.2 * over_stem)).exp_fixed()
         } else {
             base
         }

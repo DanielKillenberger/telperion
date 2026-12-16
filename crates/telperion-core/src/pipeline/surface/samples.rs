@@ -237,6 +237,7 @@ fn branch_run(
         attach_pos,
         away,
     );
+    let pw = stool::parenchyma_swell_weight(tree);
     let (p0, r0) = if is_basal_stem {
         let sink_down = (1.25 * pr).min(attach_pos.y.max(0.0));
         let p_sink = Vec3::new(attach_pos.x, attach_pos.y - sink_down, attach_pos.z);
@@ -244,11 +245,18 @@ fn branch_run(
         let r_sink = (nodes[first].start_radius * stem_swell).min(contained) * flare(p_sink.y);
         (p_sink, r_sink)
     } else {
-        let sink = (params.fork_socket * pr).min(params.socket_containment * inscribed);
+        let sink_base = (params.fork_socket * pr).min(params.socket_containment * inscribed);
+        let sink = if pw > 0.0 {
+            let sink_swollen = (0.48 * pr).min(0.84 * inscribed);
+            sink_base + pw * (sink_swollen - sink_base)
+        } else {
+            sink_base
+        };
         let contained = (inscribed * inscribed - sink * sink).max(0.0).sqrt() / (1.0 + depth);
         let p_ord = attach_pos + away * (-sink);
-        let r_ord =
-            (nodes[first].start_radius * swell).min(contained) * flare(nodes[attach].position.y);
+        let swell_eff = if pw > 0.0 { swell + 0.16 * pw } else { swell };
+        let r_ord = (nodes[first].start_radius * swell_eff).min(contained)
+            * flare(nodes[attach].position.y);
         (p_ord, r_ord)
     };
     samples.push(Sample {
@@ -269,6 +277,10 @@ fn branch_run(
         let mut r_k = (girth * swelling + extra) * flare(nodes[i].position.y);
         if is_basal_stem && stool_w == 0.0 && k == 1 && r_k > r0 {
             r_k = r0;
+        } else if !is_basal_stem && pw > 0.0 && k == 1 && r_k > r0 {
+            // Prevent a parenchyma-swollen branch exit from ballooning wider than its
+            // buried collar ring (which reads as a protruding cylindrical cap lip).
+            r_k += pw * (r0 - r_k);
         }
         samples.push(Sample {
             p: nodes[i].position + shift,
@@ -299,7 +311,12 @@ fn relief(
     }
     let r = nodes[i].radius;
     let strength = (swell - 1.0) / (swell - 1.0 + 0.48);
-    let weight = strength * smoothstep(0.011, 0.024, r);
+    let pw = stool::parenchyma_swell_weight(tree);
+    let weight = if pw > 0.0 {
+        strength * smoothstep(0.011, 0.024, r) * (1.0 - pw)
+    } else {
+        strength * smoothstep(0.011, 0.024, r)
+    };
     if weight == 0.0 || tree.in_clothing(first) {
         return (Vec3::ZERO, 0.0);
     }

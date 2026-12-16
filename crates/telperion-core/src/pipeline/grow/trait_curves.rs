@@ -184,10 +184,22 @@ impl Traits {
         }
     }
 
+    /// Smooth arrest intensity curve `ca²` in `[0, 1]`: eases early walk steps
+    /// (`0.00 -> 0.12 -> 0.25 -> 0.50`) gradually without front-loading height arrest
+    /// while preserving full `1.0` arrest at `crown_arrest == 1.0`.
+    #[inline]
+    pub fn crown_arrest_eff(&self) -> f64 {
+        let ca = self.crown_arrest.max(0.0);
+        ca * ca
+    }
+
     /// Upper crown-ceiling height (m) coupled smoothly to `release_height_m()` and `crown_arrest`.
+    /// Descends smoothly from high above as `crown_arrest` increases from `0 -> 1` so early
+    /// walk steps (`0.00 -> 0.25 -> 0.50`) arrest gradually instead of front-loading flattening.
     #[inline]
     pub fn crown_ceiling_m(&self) -> f64 {
-        self.release_height_m() * (1.42 - 0.22 * self.crown_arrest)
+        let rem = (1.0 - self.crown_arrest).max(0.0);
+        self.release_height_m() * (1.20 + 1.15 * rem * rem)
     }
 
     /// Smooth tree-wide apical-control release progress in `[0, 1]` completing as
@@ -200,7 +212,7 @@ impl Traits {
             return 0.0;
         }
         let h = self.release_height_m();
-        self.crown_arrest * smoothstep(0.72 * h, 0.96 * h, h_tree)
+        self.crown_arrest_eff() * smoothstep(0.72 * h, 0.96 * h, h_tree)
     }
 
     /// Smooth summit crown-release progress in `[0, 1]` around `release_height_m()`.
@@ -211,12 +223,13 @@ impl Traits {
             return 0.0;
         }
         let h = self.release_height_m();
-        self.crown_arrest * smoothstep(0.78 * h, 1.02 * h, z)
+        self.crown_arrest_eff() * smoothstep(0.78 * h, 1.02 * h, z)
     }
 
     /// Smooth upper crown-ceiling flattening strength in `[0, 1]`.
-    /// Starts above the summit candelabra fork (`0.98 * H_r -> H_ceil`) so primary
-    /// summit limbs flare upward out of the trunk before flattening into a crisp table.
+    /// Starts above the summit candelabra fork (`0.98 * H_r -> H_ceil` at full arrest,
+    /// lifting smoothly with `(1 - crown_arrest)^2` at partial arrest) so primary summit
+    /// limbs flare upward out of the trunk before flattening into a crisp table.
     /// Dormant (`0.0`) when `crown_arrest <= 0.0`.
     #[inline]
     pub fn crown_ceiling_at(&self, z: f64) -> f64 {
@@ -224,7 +237,9 @@ impl Traits {
             return 0.0;
         }
         let h = self.release_height_m();
-        self.crown_arrest * smoothstep(0.98 * h, self.crown_ceiling_m(), z)
+        let rem = (1.0 - self.crown_arrest).max(0.0);
+        let z0 = (0.98 + 0.35 * rem * rem) * h;
+        self.crown_arrest_eff() * smoothstep(z0, self.crown_ceiling_m(), z)
     }
 
     /// Smooth ceiling-overshoot bow-back factor in `[0, 1]` above `crown_ceiling_m()`.
@@ -235,7 +250,7 @@ impl Traits {
             return 0.0;
         }
         let hc = self.crown_ceiling_m();
-        self.crown_arrest * smoothstep(0.96 * hc, 1.12 * hc, z)
+        self.crown_arrest_eff() * smoothstep(0.96 * hc, 1.12 * hc, z)
     }
 
     /// Physiological age of a lateral bud born at height `tip_z` on a stem with
@@ -269,7 +284,7 @@ impl Traits {
             return 0.0;
         }
         let h = self.release_height_m();
-        self.crown_arrest * smoothstep(0.92 * h, 1.12 * h, h_tree)
+        self.crown_arrest_eff() * smoothstep(0.92 * h, 1.12 * h, h_tree)
     }
 
     /// Fraction of lateral buds retained alongside a sympodial relay `share`:
@@ -332,7 +347,7 @@ impl Traits {
         let relax_apical = self.apical_relax * smoothstep(0.0, h_relax, h_tree);
         let relax = if self.crown_arrest > 0.0 {
             let arrest_relax = self.crown_apical_release_at(h_tree);
-            let delayed_legacy = relax_apical * (1.0 - self.crown_arrest);
+            let delayed_legacy = relax_apical * (1.0 - self.crown_arrest_eff());
             delayed_legacy + arrest_relax
         } else {
             relax_apical
