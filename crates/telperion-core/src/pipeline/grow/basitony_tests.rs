@@ -58,9 +58,9 @@ fn mediterranean_olive_family(seed: u32, basitony: f64) -> Family {
     f.traits.form.sympodial_order_decay = 0.45;
     f.traits.form.crown_clear_frac = 0.05;
     f.traits.form.crown_clear_strength = 0.0;
-    f.traits.form.wander_rad_per_m = 0.85;
-    f.traits.form.wander_hi = 1.15;
-    f.traits.wood.storage_parenchyma = 2.2;
+    f.traits.form.wander_rad_per_m = 0.42;
+    f.traits.form.wander_hi = 1.05;
+    f.traits.wood.storage_parenchyma = 1.2;
     f.traits.wood.storage_focus = 0.35;
     f.traits.form.basitony = basitony;
     f
@@ -265,7 +265,8 @@ fn across_seed_diversity_for_birch_hazel_and_olive() {
         ),
     ] {
         let mut counts = Vec::new();
-        let mut first_heights = Vec::new();
+        let mut mean_heights = Vec::new();
+        let mut all_heights = Vec::new();
         let mut first_az = Vec::new();
         for &seed in &seeds {
             let fam = builder(seed);
@@ -293,18 +294,29 @@ fn across_seed_diversity_for_birch_hazel_and_olive() {
                 "{label} seed {seed} must grow at least 1 basal stem"
             );
             counts.push(m.basal_stems);
-            first_heights.push(m.basal_heights[0]);
+            let mean_h = m.basal_heights.iter().sum::<f64>() / (m.basal_heights.len() as f64);
+            mean_heights.push(mean_h);
+            all_heights.extend_from_slice(&m.basal_heights);
             first_az.push(m.basal_azimuths[0]);
         }
         // Across 4 seeds, emergence heights and azimuths must diverge organically (never clones).
-        let h_span = first_heights
+        let h_span = mean_heights
             .iter()
             .copied()
             .fold(f64::NEG_INFINITY, f64::max)
-            - first_heights.iter().copied().fold(f64::INFINITY, f64::min);
+            - mean_heights.iter().copied().fold(f64::INFINITY, f64::min);
         assert!(
             h_span > 0.03,
-            "{label}: emergence heights across seeds must diverge (got {first_heights:?})"
+            "{label}: mean emergence heights across seeds must diverge (got {mean_heights:?})"
+        );
+        let all_h_span = all_heights
+            .iter()
+            .copied()
+            .fold(f64::NEG_INFINITY, f64::max)
+            - all_heights.iter().copied().fold(f64::INFINITY, f64::min);
+        assert!(
+            all_h_span > 0.06,
+            "{label}: emergence heights across stems/seeds must span collar zone (got {all_heights:?})"
         );
         let az_span = first_az.iter().copied().fold(f64::NEG_INFINITY, f64::max)
             - first_az.iter().copied().fold(f64::INFINITY, f64::min);
@@ -834,6 +846,93 @@ fn short_collar_sprout_and_leaning_parent_attach_at_exact_station() {
             palm_tree.grown[idx].to_bits(),
             expected_step_bits,
             "Date Palm dormant Tree::grown[{idx}] must preserve exact IEEE-754 division"
+        );
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn clump_stem_collars_stay_grounded_without_hanging_bulbs() {
+    for (label, fam) in [
+        ("river_birch_s7", river_birch_family(7, 0.80)),
+        ("river_birch_s42", river_birch_family(42, 0.80)),
+        ("common_hazel_s1", common_hazel_family(1, 0.95)),
+        ("common_hazel_s13", common_hazel_family(13, 0.95)),
+        ("med_olive_s1", mediterranean_olive_family(1, 0.70)),
+        ("med_olive_s7", mediterranean_olive_family(7, 0.70)),
+    ] {
+        let drawn = crate::mesh::drawn(&fam).expect("specimen builds");
+        let trunk_r0 = drawn.curve.points[drawn.curve.runs[0].first as usize].radius;
+        let mut checked = 0usize;
+        for run in drawn.curve.runs.iter().skip(1) {
+            if run.root || run.parent != 0 || run.count < 2 {
+                continue;
+            }
+            let pts = &drawn.curve.points[run.first as usize..(run.first + run.count) as usize];
+            // Inspect thick basal collar stems (emerging near the ground stool).
+            if pts[0].centre.y > 0.45 || pts[1].radius < 0.04 {
+                continue;
+            }
+            checked += 1;
+            assert!(
+                pts[0].centre.y >= -1e-6,
+                "{label}: basal stem socket sank below ground: p0={:?}",
+                pts[0].centre
+            );
+            assert!(
+                pts[1].radius <= pts[0].radius + 1e-6,
+                "{label}: basal stem must not balloon at k=1 (r0={:.4}, r1={:.4})",
+                pts[0].radius,
+                pts[1].radius
+            );
+            assert!(
+                pts[0].radius < trunk_r0,
+                "{label}: basal stem socket must remain contained inside trunk (r0={:.4}, trunk={:.4})",
+                pts[0].radius,
+                trunk_r0
+            );
+        }
+        assert!(
+            checked >= 1,
+            "{label}: expected at least 1 thick basal stem run"
+        );
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn parenchyma_swollen_olive_retains_root_reach_and_buttress_ribs() {
+    for paren in [1.2_f64, 2.2_f64] {
+        let mut fam = mediterranean_olive_family(1, 0.70);
+        fam.traits.wood.storage_parenchyma = paren;
+        let drawn = crate::mesh::drawn(&fam).expect("olive builds");
+        let r0 = drawn.curve.points[drawn.curve.runs[0].first as usize].radius;
+        let root_runs: Vec<_> = drawn.curve.runs.iter().filter(|r| r.root).collect();
+        assert!(
+            root_runs.len() >= 5,
+            "paren={paren}: expected primary surface roots, got {}",
+            root_runs.len()
+        );
+        let max_reach = root_runs
+            .iter()
+            .map(|rr| {
+                let pe = drawn.curve.points[(rr.first + rr.count - 1) as usize].centre;
+                pe.x.hypot(pe.z)
+            })
+            .fold(0.0_f64, f64::max);
+        assert!(
+            max_reach > 1.8 * r0,
+            "paren={paren}: surface roots must reach past trunk flare (max_reach={max_reach:.3}, r0={r0:.3})"
+        );
+        let max_amp = drawn
+            .curve
+            .collars
+            .iter()
+            .map(|c| f64::from(c.amplitude))
+            .fold(0.0_f64, f64::max);
+        assert!(
+            max_amp > 0.10 * r0,
+            "paren={paren}: buttress ribs must stay active (max_amp={max_amp:.3}, r0={r0:.3})"
         );
     }
 }

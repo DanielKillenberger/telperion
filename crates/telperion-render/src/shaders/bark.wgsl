@@ -247,6 +247,8 @@ fn bark_vertex_displacement(
 
 // Minimum principal curvature of the smooth wood surface. A convex tube
 // has no contact cavity; the concave direction at a joined branch neck does.
+// Deadzone and soft saturation keep genuine concave fork throats shaded
+// without painting hard circumferential bands on crooked bends or C1 knot steps.
 fn socket_contact(n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
     nx: vec3<f32>, ny: vec3<f32>, radius: f32) -> f32 {
     let rx = cross(dy, n);
@@ -256,7 +258,8 @@ fn socket_contact(n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
     let trace = (dot(nx, rx) + dot(ny, ry)) * inverse;
     let gaussian = dot(cross(nx, ny), n) * inverse;
     let minimum = 0.5 * (trace - sqrt(max(trace * trace - 4.0 * gaussian, 0.0)));
-    return clamp(-radius * minimum, 0.0, 1.0);
+    let concave = max(-radius * minimum, 0.0);
+    return 0.35 * concave / (concave + 0.55);
 }
 
 // Shared geometry-driven biological weathering (Studio & Forest, zero species branches):
@@ -303,7 +306,7 @@ fn bark_weathering(
     // Subtle vertical dark tannin & rainwater streaks below branch forks and shaded crevices.
     let fork_streak = smoothstep(0.26, 0.84, streak_n) * smoothstep(0.02, 0.14, radius);
     let runoff = clamp(
-        0.62 * socket * (0.50 + 0.50 * streak_n)
+        0.22 * socket * (0.50 + 0.50 * streak_n)
         + low_zone * (1.0 - cavity) * 0.28 * fork_streak * (0.55 + 0.45 * shade)
         + mature_girth * shade * 0.14 * fork_streak * (1.0 - smoothstep(1.2, 6.0, above)),
         0.0,

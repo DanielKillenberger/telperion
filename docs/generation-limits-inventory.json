@@ -4606,5 +4606,77 @@
     "site": "if reit < = 0 . 0 {",
     "classification": "algorithm",
     "reason": "Exact dormancy fast-path delegating to `relay_prob` when basal reiteration is inactive; sets no cap (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative arc-length step `(f - prev_f).max(0.0)` when computing smooth stool taper floor across basal stations (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . 0015 )",
+    "classification": "numeric",
+    "reason": "Matches existing structural minimum radius floor `0.0015` when capping stool pipe-area taper slope (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( std : : f64 : : consts : : PI * 0 . 0015 * 0 . 0015 )",
+    "classification": "numeric",
+    "reason": "Matches existing structural minimum cross-section area floor before square root in stool pipe-area conservation (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Upper endpoint of smoothstep window `(t_st + 0.45).min(1.0)` along normalized [0, 1] segment span (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": "while end < basal_stations . len ( ) & & basal_stations [ end ] . 0 = = i as u32 {",
+    "classification": "algorithm",
+    "reason": "Bounded slice scan over sorted `basal_stations` entries belonging to parent segment `i`; sets no cap (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( 0 . 68 )",
+    "classification": "numeric",
+    "reason": "Minimum outward departure angle (~39 deg) blended by basal reiteration so collar stems clear the parent trunk without grazing (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
+    "site": ". min ( 1 . 5 * traits . shoot_max_m )",
+    "classification": "numeric",
+    "reason": "Height-free shoot-scale target (`1.5 * shoot_max_m`) for continuous `basitony` relaxation of the lower sympodial onset so year-1 collar segments never kink inside the root buttress (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
+    "site": ". min ( 2 . 5 * traits . shoot_max_m )",
+    "classification": "numeric",
+    "reason": "Height-free shoot-scale target (`2.5 * shoot_max_m`) for continuous `basitony` relaxation of the upper sympodial ramp (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 0 . 14 * r0 )",
+    "classification": "numeric",
+    "reason": "Keeps parenchyma-swollen root anchors strictly inside the trunk collar at or beyond the woody anchor radius `0.14 * r0` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if r_ref < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Division-by-zero guard for structural wood reference radius `r_ref` in `plate_eff` and `trunk_collars` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative height clamp `attach_pos.y.max(0.0)` when anchoring clump stem sockets vertically above ground (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": ". min ( attach_pos . y . max ( 0 . 0 ) )",
+    "classification": "numeric",
+    "reason": "Prevents clump stem vertical stool sink from pushing socket below ground `y = 0` (basitony-multistem)."
   }
 ]

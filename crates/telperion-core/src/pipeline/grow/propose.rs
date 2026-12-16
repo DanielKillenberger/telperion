@@ -121,10 +121,12 @@ pub fn plan_proposals_with_reiter(
                 let phi_raw = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 1))
                     * 2.0
                     * std::f64::consts::PI;
-                let (mid, path_back, phi_epi, up_blend) = if cand_reit > 0.0 {
+                let (mid, path_back, phi_epi, up_blend, ins_angle) = if cand_reit > 0.0 {
                     let r = cand_reit;
                     let u_t = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 2));
-                    let t_att = 0.5 + r * ((0.08 + 0.62 * u_t) - 0.5);
+                    let t_lo = 0.04;
+                    let t_hi = 0.50 - 0.14 * traits.basitony;
+                    let t_att = 0.5 + r * ((t_lo + (t_hi - t_lo) * u_t) - 0.5);
                     let b = s.base_v3();
                     let t = s.tip_v3();
                     let pos = [
@@ -140,11 +142,17 @@ pub fn plan_proposals_with_reiter(
                     if d > std::f64::consts::PI {
                         d -= std::f64::consts::TAU;
                     }
+                    // Depart cleanly outward from the root collar before orthotropic steering
+                    // curves the reiterated stem gracefully upright, preventing parallel
+                    // grazing against the parent trunk wall without flattening low shrubs.
+                    let base_ins = traits.insertion_at(s.pa);
+                    let ins = base_ins + r * (base_ins.max(0.68) - base_ins);
                     (
                         pos,
                         (1.0 - t_att) * s.length,
                         phi_raw + r * d,
-                        mc.epicormic_up_blend + r * (0.20 - mc.epicormic_up_blend),
+                        mc.epicormic_up_blend * (1.0 - 0.80 * r),
+                        ins,
                     )
                 } else {
                     (
@@ -152,9 +160,10 @@ pub fn plan_proposals_with_reiter(
                         0.5 * s.length,
                         phi_raw,
                         mc.epicormic_up_blend,
+                        traits.insertion_at(s.pa),
                     )
                 };
-                let (h_out, _) = tilt_from_frame(h_par, sd_par, phi_epi, traits.insertion_at(s.pa));
+                let (h_out, _) = tilt_from_frame(h_par, sd_par, phi_epi, ins_angle);
                 let h_epi = unit_or(
                     add(
                         scale(h_out, 1.0 - up_blend),

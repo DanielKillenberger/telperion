@@ -401,7 +401,7 @@ fn convert_parts(
     } else {
         Vec::new()
     };
-    let mut basal_stations: Vec<(u32, f64)> = Vec::new();
+    let mut basal_stations: Vec<(u32, f64, f64)> = Vec::new();
     if has_reiter {
         let mut total_basal = 0usize;
         for i in 0..n {
@@ -421,7 +421,7 @@ fn convert_parts(
                 .try_reserve(total_basal)
                 .map_err(|_| Error::Memory {
                     store: "skeleton",
-                    needed: (total_basal as u64) * (std::mem::size_of::<(u32, f64)>() as u64),
+                    needed: (total_basal as u64) * (std::mem::size_of::<(u32, f64, f64)>() as u64),
                 })?;
             for i in 0..n {
                 if !is_basal_birth[i] {
@@ -447,7 +447,7 @@ fn convert_parts(
                 } else {
                     t_raw
                 };
-                basal_stations.push((pu as u32, t_station));
+                basal_stations.push((pu as u32, t_station, segs[i].section));
             }
             basal_stations.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
         }
@@ -736,16 +736,16 @@ fn convert_parts(
         let s_y = to_yup(pose.sides[i]);
         let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
         let has_extra_stations = has_reiter && basal_child_count[i] > 0;
+        let mut basal_range = 0usize..0usize;
         if has_extra_stations {
             stations.clear();
             for st in 1..=steps {
                 stations.push((st as f64) / (steps as f64));
             }
-            let start = basal_stations.partition_point(|&(pu, _)| pu < i as u32);
-            for &(pu, t_st) in &basal_stations[start..] {
-                if pu != i as u32 {
-                    break;
-                }
+            let start = basal_stations.partition_point(|&(pu, _, _)| pu < i as u32);
+            let mut end = start;
+            while end < basal_stations.len() && basal_stations[end].0 == i as u32 {
+                let t_st = basal_stations[end].1;
                 if elong >= 1.0 {
                     stations.push(t_st);
                 } else if t_st < elong {
@@ -754,7 +754,9 @@ fn convert_parts(
                         stations.push(f_scaled);
                     }
                 }
+                end += 1;
             }
+            basal_range = start..end;
             stations.sort_by(f64::total_cmp);
             // Deduplicate near-coincident fractions while keeping the terminal 1.0 station.
             let mut w = 0usize;
@@ -793,6 +795,18 @@ fn convert_parts(
             0.5 * (p0.z + p1.z),
         );
         let mut prev_f = 0.0_f64;
+        let mut prev_r_st = r;
+        let leader_sec = if has_extra_stations && best_child[i] != u32::MAX {
+            segs[best_child[i] as usize].section
+        } else {
+            0.0
+        };
+        let sec_scale = if has_extra_stations && r_base > 0.0 {
+            let ratio = r / r_base;
+            ratio * ratio
+        } else {
+            1.0
+        };
         for st_idx in 0..n_emit {
             let st = st_idx + 1;
             let f = if has_extra_stations {
@@ -808,7 +822,36 @@ fn convert_parts(
             if !has_extra_stations && st * 2 == steps {
                 mid_pt = pos;
             }
-            let r_st = r + (tip_r - r) * f;
+            let r_st = if has_extra_stations {
+                // Conserve cross-sectional pipe area along the root stool: each
+                // departing basal stem smoothly sheds its cross-section above its
+                // emergence station down to the continuing leader's girth, with a
+                // gentle taper-slope floor so short collar segments never form a shelf.
+                let t_unscaled = f * elong;
+                let mut area = std::f64::consts::PI * r * r;
+                for &(_, t_st, child_sec) in &basal_stations[basal_range.clone()] {
+                    let t_end = (t_st + 0.45).min(1.0);
+                    let w = if t_unscaled <= t_st {
+                        0.0
+                    } else if t_unscaled >= t_end || t_end <= t_st + 1e-9 {
+                        1.0
+                    } else {
+                        let u = (t_unscaled - t_st) / (t_end - t_st);
+                        u * u * (3.0 - 2.0 * u)
+                    };
+                    area -= w * child_sec * sec_scale;
+                }
+                let min_area = (leader_sec * sec_scale).max(std::f64::consts::PI * 0.0015 * 0.0015);
+                let r_pipe = (area.max(min_area) / std::f64::consts::PI).sqrt();
+                let r_lin = r + (tip_r - r) * f;
+                let step_ds = s.length * elong * (f - prev_f).max(0.0);
+                let r_floor = (prev_r_st - 0.30 * step_ds).max(0.0015);
+                let r_clamped = r_pipe.max(r_floor).min(r_lin).min(prev_r_st);
+                prev_r_st = r_clamped;
+                r_clamped
+            } else {
+                r + (tip_r - r) * f
+            };
             let first_of_lateral = is_lateral && st == 1;
             let idx = nodes.len() as u32;
             let mut node = Node::root();
@@ -834,7 +877,7 @@ fn convert_parts(
             };
             node.base_radius = run_base_r;
             node.branch = run_branch;
-            node.stem = is_main[i];
+            node.stem = is_main[i] || (has_reiter && arena.seg_reiter(i) > 0.0);
             node.kind =
                 if is_main[i] || (has_reiter && arena.seg_reiter(i) > 0.0) || r_st >= 0.05 * root_r
                 {

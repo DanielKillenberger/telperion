@@ -46,14 +46,24 @@ fn plate_eff(tree: &Tree, r0: f64) -> f64 {
     if r0 <= 0.0 || tree.roots.is_empty() {
         return 0.0;
     }
-    let inv_r0_3 = 1.0 / (r0 * r0 * r0);
+    let r_ref = tree
+        .roots
+        .iter()
+        .filter_map(|r| r.collar)
+        .map(|c| c.wood_radius)
+        .next()
+        .unwrap_or(r0);
+    if r_ref <= 0.0 {
+        return 0.0;
+    }
+    let inv_r_ref_3 = 1.0 / (r_ref * r_ref * r_ref);
     let sum: f64 = tree
         .roots
         .iter()
         .filter_map(|r| r.collar)
-        .map(|c| c.width_a * c.height_b * c.height_b * reach_fade(c.reach, r0))
+        .map(|c| c.width_a * c.height_b * c.height_b * reach_fade(c.reach, r_ref))
         .sum();
-    (sum * inv_r0_3).clamp(0.0, 1.0)
+    (sum * inv_r_ref_3).clamp(0.0, 1.0)
 }
 
 /// Reduced uniform base flare radius in the valleys between roots.
@@ -109,7 +119,11 @@ pub(crate) fn trunk_collars(tree: &Tree, height: f64, params: &SurfaceParams) ->
         if a <= 0.0 || b <= 0.0 {
             continue;
         }
-        let fade = reach_fade(c.reach, r0);
+        let r_ref = c.wood_radius;
+        if r_ref <= 0.0 {
+            continue;
+        }
+        let fade = reach_fade(c.reach, r_ref);
         if fade <= 0.0 {
             continue;
         }
@@ -117,7 +131,7 @@ pub(crate) fn trunk_collars(tree: &Tree, height: f64, params: &SurfaceParams) ->
         let y_crest = b * (2.0 - 0.6 / alpha);
         // Cube root of bending share: linear in fractional presence `p_k` at integer crossings
         // and independent of `buttress` aspect ratio.
-        let rel_size = libm::cbrt(a * b * b) / r0;
+        let rel_size = libm::cbrt(a * b * b) / r_ref;
         let size_norm = (rel_size / 0.48).min(1.35);
         let buttress_boost = 1.0 + 0.18 * (alpha - 1.0) / (alpha + 1.0);
         let amp = r0 * fade * size_norm * (0.68 * reclaimed + 0.18 * rel_size * buttress_boost);

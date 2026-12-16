@@ -51,9 +51,9 @@ fn mediterranean_olive(seed: u32, basitony: f64) -> Family {
     f.traits.form.sympodial_order_decay = 0.45;
     f.traits.form.crown_clear_frac = 0.05;
     f.traits.form.crown_clear_strength = 0.0;
-    f.traits.form.wander_rad_per_m = 0.85;
-    f.traits.form.wander_hi = 1.15;
-    f.traits.wood.storage_parenchyma = 2.2;
+    f.traits.form.wander_rad_per_m = 0.42;
+    f.traits.form.wander_hi = 1.05;
+    f.traits.wood.storage_parenchyma = 1.2;
     f.traits.wood.storage_focus = 0.35;
     f.traits.form.basitony = basitony;
     // Small lanceolate sage-olive foliage for clear visual differentiation (in-memory only).
@@ -115,7 +115,25 @@ fn collar_macro(span_m: f64, target_y: f64) -> Camera {
 fn still(r: &mut Renderer, dir: &Path, name: &str, view: View, figure: bool, cam: &Camera) {
     r.set_figure(figure);
     r.set_view(view);
-    let img = render(r, cam, 1024, 1024).unwrap();
+    // Settle adaptive GPU curve feedback across camera jumps (hero -> collar macro)
+    // so late curve runs (surface roots) are never dropped by first-frame overrun.
+    let mut img = render(r, cam, 1024, 1024).unwrap();
+    for _ in 0..3 {
+        let settled = r
+            .curve_report()
+            .is_none_or(|rep| rep.overrun == 0 && rep.scale <= 1.0);
+        if settled {
+            break;
+        }
+        img = render(r, cam, 1024, 1024).unwrap();
+    }
+    if let Some(rep) = r.curve_report() {
+        assert_eq!(
+            rep.overrun, 0,
+            "{name}: curve feedback overrun={} after settle (scale={})",
+            rep.overrun, rep.scale
+        );
+    }
     write_png(&dir.join(format!("{name}.png")), &img).unwrap();
 }
 

@@ -176,17 +176,37 @@ fn branch_run(
     let swell = params.fork_swell;
     let attach = path_nodes[0];
     let first = path_nodes[1];
+    let is_stem = nodes[first].stem;
     let pr = nodes[attach].radius;
     let away = (nodes[first].position - nodes[attach].position).normalized();
     // Allow for the narrow side of a loaded parent at any inclination.
     let narrow = super::section::oval(pr, depth, 0.0, 1.0).0;
     let inscribed =
         pr * narrow * (1.0 - depth) * (std::f64::consts::PI / segments as f64).cos_fixed();
-    let sink = (params.fork_socket * pr).min(params.socket_containment * inscribed);
-    let contained = (inscribed * inscribed - sink * sink).max(0.0).sqrt() / (1.0 + depth);
+    let attach_pos = nodes[attach].position + offset;
+    let (p0, r0) = if is_stem {
+        // Upright clump stems rise vertically out of the shared root stool and
+        // peel tangentially away from the narrowing bole: anchor the socket
+        // straight down along the stool axis (never below ground) and flare
+        // smoothly within the inscribed trunk core so the front face merges
+        // continuously with zero hanging lower lip or overhang shadow.
+        let sink_down = (1.25 * pr).min(attach_pos.y.max(0.0));
+        let p0 = Vec3::new(attach_pos.x, attach_pos.y - sink_down, attach_pos.z);
+        let contained = 0.94 * inscribed / (1.0 + depth);
+        let stem_swell = 1.0 + 1.8 * (swell - 1.0);
+        let r0 = (nodes[first].start_radius * stem_swell).min(contained) * flare(p0.y);
+        (p0, r0)
+    } else {
+        let sink = (params.fork_socket * pr).min(params.socket_containment * inscribed);
+        let contained = (inscribed * inscribed - sink * sink).max(0.0).sqrt() / (1.0 + depth);
+        (
+            attach_pos + away * (-sink),
+            (nodes[first].start_radius * swell).min(contained) * flare(nodes[attach].position.y),
+        )
+    };
     samples.push(Sample {
-        p: nodes[attach].position + offset + away * (-sink),
-        r: (nodes[first].start_radius * swell).min(contained) * flare(nodes[attach].position.y),
+        p: p0,
+        r: r0,
         d: distance[attach],
         sky_vis: tree.node_sky_visibility(attach) as f32,
     });
@@ -194,9 +214,13 @@ fn branch_run(
         let swelling =
             1.0 + (swell - 1.0) * (-(distance[i] - distance[attach]) / pr.max(1e-9)).exp_fixed();
         let (shift, extra) = relief(tree, pinned, path_nodes, distance, swell, k);
+        let mut r_k = (girth * swelling + extra) * flare(nodes[i].position.y);
+        if is_stem && k == 1 && r_k > r0 {
+            r_k = r0;
+        }
         samples.push(Sample {
             p: nodes[i].position + shift,
-            r: (girth * swelling + extra) * flare(nodes[i].position.y),
+            r: r_k,
             d: distance[i],
             sky_vis: tree.node_sky_visibility(i) as f32,
         });
@@ -215,6 +239,11 @@ fn relief(
 ) -> (Vec3, f64) {
     let nodes = &tree.nodes;
     let (base, first, i) = (path[0], path[1], path[k]);
+    if nodes[first].stem {
+        // Clump stems stand in axial compression like `trunk_run`, without
+        // cantilevered lower-lip collars or lateral elbow warts.
+        return (Vec3::ZERO, 0.0);
+    }
     let r = nodes[i].radius;
     let strength = (swell - 1.0) / (swell - 1.0 + 0.48);
     let weight = strength * smoothstep(0.011, 0.024, r);

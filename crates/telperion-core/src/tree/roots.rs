@@ -37,6 +37,9 @@ pub struct RootCollar {
     pub height_b: f64,
     /// Grown primary lateral reach beyond the collar, in metres.
     pub reach: f64,
+    /// Structural wood collar radius `r_wood` (metres) used to size `width_a` and `height_b`
+    /// (`== r0` when `storage_parenchyma == 0.0`).
+    pub wood_radius: f64,
 }
 
 impl RootCollar {
@@ -50,6 +53,8 @@ impl RootCollar {
             && self.height_b > 0.0
             && self.reach.is_finite()
             && self.reach >= 0.0
+            && self.wood_radius.is_finite()
+            && self.wood_radius > 0.0
     }
 }
 
