@@ -68,7 +68,15 @@ impl PackedTree {
         };
         let volumetric_sky = !mesh.foliage.instances.sky_visibility.is_empty()
             || curve.points.iter().any(|p| p.sky_visibility < 0.999);
-        let shape_z = if curve.cambial_fluting > 0.0 {
+        // Flush subnormal f32 values to 0.0 so CPU packing and WGSL (which may
+        // flush subnormals to zero on GPUs) agree on the `cambial_f32 > 0.0` discriminator.
+        let raw_cambial = curve.cambial_fluting as f32;
+        let cambial_f32 = if raw_cambial >= f32::MIN_POSITIVE {
+            raw_cambial
+        } else {
+            0.0
+        };
+        let shape_z = if cambial_f32 > 0.0 {
             let furrow_q = (curve.furrow_depth.clamp(0.0, 0.1) * 10_230.0).round() as u32;
             (((curve.flute_seed & 0x3FFF) << 10) | (furrow_q & 0x3FF)) as f32
         } else {
@@ -78,7 +86,7 @@ impl PackedTree {
             bounds: mesh.bounds,
             motion: mesh.motion,
             curve_shape: [
-                curve.cambial_fluting as f32,
+                cambial_f32,
                 curve.spiral_grain as f32,
                 shape_z,
                 inverse_height as f32,
@@ -361,6 +369,21 @@ mod tests {
                 decoded & 0x3FF,
                 furrow_q,
                 "furrow_q mismatch for {furrow_q}"
+            );
+        }
+
+        // Subnormal or underflowing f64 cambial_fluting flushes cleanly to dormant layout.
+        for tiny in [1e-50_f64, f64::from(f32::MIN_POSITIVE) * 0.5] {
+            let mut sub = oak.clone();
+            sub.skeleton.seed = 8192;
+            sub.surface.cambial_fluting = tiny;
+            let m = telperion_core::mesh::drawn(&sub).unwrap();
+            let p = PackedTree::of(&m, blade, true, 1.0).unwrap();
+            assert_eq!(p.curve_shape[0], 0.0, "tiny={tiny} must flush to 0.0");
+            assert_eq!(
+                p.curve_shape[2].to_bits(),
+                (m.curve.furrow_depth as f32).to_bits(),
+                "tiny={tiny} must store raw f32 furrow_depth, never packed seed"
             );
         }
     }

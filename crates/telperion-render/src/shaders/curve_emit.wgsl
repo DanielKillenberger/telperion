@@ -167,15 +167,22 @@ fn eval_cambial_profile(radius: f32, along: f32, slope: f32, angle: f32, is_root
     let furrow_depth = cfg.flute_extra.x;
     if (furrow_depth != 0.0 && cfg.cambial_fluting < 1.0) {
         let f_scale = max(1.0 - cfg.cambial_fluting, 0.0);
-        let depth = furrow_depth * f_scale * furrow_weight(radius);
-        if (depth != 0.0) {
+        let fwd = select(
+            vec2<f32>(furrow_weight(radius), 0.0),
+            furrow_weight_and_deriv(radius),
+            cfg.cambial_fluting > 0.0,
+        );
+        let depth = furrow_depth * f_scale * fwd.x;
+        let dd_ds = furrow_depth * f_scale * fwd.y * slope;
+        if (depth != 0.0 || dd_ds != 0.0) {
             let d_psi_ds = select(0.0, TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain / cfg.height, cfg.height > 0.0);
             let psi = d_psi_ds * along;
             let a = FURROW_LOBES * (angle + psi);
+            let c_a = cos(a);
             let d_th = -depth * FURROW_LOBES * sin(a);
-            profile += depth * cos(a);
+            profile += depth * c_a;
             d_theta += d_th;
-            d_s += d_th * d_psi_ds;
+            d_s += dd_ds * c_a + d_th * d_psi_ds;
         }
     }
     return vec3<f32>(profile, d_theta, d_s);

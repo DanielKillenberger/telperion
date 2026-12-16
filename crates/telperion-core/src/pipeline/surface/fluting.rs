@@ -154,6 +154,23 @@ pub(crate) fn cambial_weight(radius: f64, is_root: bool) -> f64 {
     cambial_weight_and_deriv(radius, is_root).0
 }
 
+/// Internal bark-furrow radial attenuation (`r ∈ [0.028, 0.115] m`) and its
+/// radial derivative `dw/dr` (`1/m`).
+#[inline]
+pub(crate) fn furrow_weight_and_deriv(radius: f64) -> (f64, f64) {
+    if radius <= FURROW_R_LO {
+        return (0.0, 0.0);
+    }
+    if radius >= FURROW_R_HI {
+        return (1.0, 0.0);
+    }
+    let span = FURROW_R_HI - FURROW_R_LO;
+    let t = (radius - FURROW_R_LO) / span;
+    let w = t * t * (3.0 - 2.0 * t);
+    let dw_dr = 6.0 * t * (1.0 - t) / span;
+    (w, dw_dr)
+}
+
 /// Internal bark-furrow radial attenuation (`r ∈ [0.028, 0.115] m`).
 #[inline]
 pub(crate) fn furrow_weight(radius: f64) -> f64 {
@@ -356,15 +373,21 @@ pub(crate) fn eval_profile(
     }
     if furrow_depth != 0.0 && cambial_fluting < 1.0 {
         let f_scale = (1.0 - cambial_fluting).max(0.0);
-        let depth = furrow_depth * f_scale * furrow_weight(radius);
-        if depth != 0.0 {
+        let (fw, dfw_dr) = if cambial_fluting > 0.0 {
+            furrow_weight_and_deriv(radius)
+        } else {
+            (furrow_weight(radius), 0.0)
+        };
+        let depth = furrow_depth * f_scale * fw;
+        let dd_ds = furrow_depth * f_scale * dfw_dr * slope;
+        if depth != 0.0 || dd_ds != 0.0 {
             let (psi, d_psi_ds) = spiral_phase(spiral_grain, along, height);
             let a = FURROW_LOBES * (angle + psi);
             let (s_a, c_a) = a.sin_cos_fixed();
             let d_th = -depth * FURROW_LOBES * s_a;
             profile += depth * c_a;
             d_profile_dtheta += d_th;
-            d_profile_ds += d_th * d_psi_ds;
+            d_profile_ds += dd_ds * c_a + d_th * d_psi_ds;
         }
     }
     (profile, d_profile_dtheta, d_profile_ds)

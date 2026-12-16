@@ -133,6 +133,14 @@ fn cambial_weight_and_deriv(radius: f32, is_root: bool) -> vec2<f32> {
     return vec2<f32>(t * t * (3.0 - 2.0 * t), 6.0 * t * (1.0 - t) / span);
 }
 
+fn furrow_weight_and_deriv(radius: f32) -> vec2<f32> {
+    if (radius <= FURROW_R_LO) { return vec2<f32>(0.0, 0.0); }
+    if (radius >= FURROW_R_HI) { return vec2<f32>(1.0, 0.0); }
+    let span = FURROW_R_HI - FURROW_R_LO;
+    let t = (radius - FURROW_R_LO) / span;
+    return vec2<f32>(t * t * (3.0 - 2.0 * t), 6.0 * t * (1.0 - t) / span);
+}
+
 fn furrow_weight(radius: f32) -> f32 {
     return smoothstep(FURROW_R_LO, FURROW_R_HI, radius);
 }

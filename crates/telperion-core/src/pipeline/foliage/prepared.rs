@@ -68,6 +68,7 @@ pub fn supports_stations(p: CanopyParams, twig: Option<TwigPlacement>) -> bool {
 
 /// `None` is an explicit capability fallback, after parameter validation.
 /// A supported but over-budget request remains an error.
+#[cfg(test)]
 pub fn prepare_stations(
     tree: &Tree,
     envelope: Envelope,
@@ -75,13 +76,31 @@ pub fn prepare_stations(
     twig: Option<TwigPlacement>,
     surface: &SurfaceParams,
 ) -> Result<Option<PreparedStations>> {
+    prepare_stations_with_extra(
+        tree,
+        envelope,
+        p,
+        twig,
+        surface,
+        crate::pipeline::surface::SurfaceExtra::default(),
+    )
+}
+
+pub(crate) fn prepare_stations_with_extra(
+    tree: &Tree,
+    envelope: Envelope,
+    p: CanopyParams,
+    twig: Option<TwigPlacement>,
+    surface: &SurfaceParams,
+    extra: crate::pipeline::surface::SurfaceExtra,
+) -> Result<Option<PreparedStations>> {
     let result = prepare_inner(
         tree,
         envelope,
         p,
         twig,
         surface,
-        || AttachmentSurface::new(tree, envelope.height, surface),
+        || AttachmentSurface::selected_with_extra(tree, envelope.height, surface, extra, None),
         |c, node| {
             let edge = c.edges.get(node).copied().flatten();
             edge.map(|[lo, hi, start, end, _]| [lo, hi, start, end])

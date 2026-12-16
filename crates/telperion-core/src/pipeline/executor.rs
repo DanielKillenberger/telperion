@@ -132,8 +132,15 @@ impl Expansion {
     /// no regular stations.
     pub fn stations(&self) -> Result<Option<PreparedStations>> {
         let (envelope, canopy) = (self.envelope(), self.canopy());
-        let params = &self.inputs.surface.params;
-        prepared::prepare_stations(&self.tree, envelope, canopy, Some(self.twig), params)
+        let s = &self.inputs.surface;
+        prepared::prepare_stations_with_extra(
+            &self.tree,
+            envelope,
+            canopy,
+            Some(self.twig),
+            &s.params,
+            s.extra,
+        )
     }
     /// The wood as curves (fn-208): every run's ring points and frames, the
     /// run table and the clusters a view culls by, which the wood is surfaced

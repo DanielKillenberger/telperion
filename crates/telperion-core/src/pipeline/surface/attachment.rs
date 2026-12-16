@@ -86,6 +86,7 @@ impl<'w> AttachmentSurface<'w> {
 }
 
 impl AttachmentSurface<'static> {
+    #[cfg(test)]
     pub(crate) fn new(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<Self> {
         Self::selected_with_extra(tree, height, params, SurfaceExtra::default(), None)
     }

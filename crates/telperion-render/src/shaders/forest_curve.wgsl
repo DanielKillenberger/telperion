@@ -140,6 +140,14 @@ fn forest_cambial_weight_and_deriv(radius: f32, is_root: bool) -> vec2<f32> {
     return vec2<f32>(t * t * (3.0 - 2.0 * t), 6.0 * t * (1.0 - t) / span);
 }
 
+fn forest_furrow_weight_and_deriv(radius: f32) -> vec2<f32> {
+    if (radius <= FURROW_R_LO) { return vec2<f32>(0.0, 0.0); }
+    if (radius >= FURROW_R_HI) { return vec2<f32>(1.0, 0.0); }
+    let span = FURROW_R_HI - FURROW_R_LO;
+    let t = (radius - FURROW_R_LO) / span;
+    return vec2<f32>(t * t * (3.0 - 2.0 * t), 6.0 * t * (1.0 - t) / span);
+}
+
 fn endpoint_flute_scale(r_px: f32, enabled: bool) -> f32 {
     return select(0.0, smoothstep(4.0, 10.0, r_px), enabled);
 }
@@ -223,15 +231,22 @@ fn eval_forest_profile(
     }
     if (furrow_depth > 0.0 && cambial_fluting < 1.0) {
         let f_scale = max(1.0 - cambial_fluting, 0.0);
-        let depth = furrow_depth * f_scale * smoothstep(FURROW_R_LO, FURROW_R_HI, radius) * px_scale;
-        if (depth > 0.0) {
+        let fwd = select(
+            vec2<f32>(smoothstep(FURROW_R_LO, FURROW_R_HI, radius), 0.0),
+            forest_furrow_weight_and_deriv(radius),
+            cambial_fluting > 0.0,
+        );
+        let depth = furrow_depth * f_scale * fwd.x * px_scale;
+        let dd_ds = furrow_depth * f_scale * fwd.y * slope * px_scale;
+        if (depth > 0.0 || dd_ds != 0.0) {
             let d_psi_ds = TAU * MAX_SPIRAL_TURNS * spiral_grain * inv_h;
             let psi = d_psi_ds * along;
             let a = FURROW_LOBES * (angle + psi);
+            let c_a = cos(a);
             let d_th = -depth * FURROW_LOBES * sin(a);
-            profile += depth * cos(a);
+            profile += depth * c_a;
             d_theta += d_th;
-            d_s += d_th * d_psi_ds;
+            d_s += dd_ds * c_a + d_th * d_psi_ds;
         }
     }
     return vec3<f32>(profile, d_theta, d_s);

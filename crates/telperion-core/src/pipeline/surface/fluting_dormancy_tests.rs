@@ -178,10 +178,16 @@ fn cambial_fluting_blends_continuously_from_material_furrows_at_zero() {
                 (dth1 - dth0).abs() < 2e-3,
                 "dth jump at r={r} theta={theta}: dth0={dth0} vs dth1={dth1}"
             );
-            assert!(
-                (ds1 - ds0).abs() < 2e-3,
-                "ds jump at r={r} theta={theta}: ds0={ds0} vs ds1={ds1}"
-            );
+            // Outside the furrow fade band (`r >= FURROW_R_HI`), `dfw_dr == 0` so
+            // `ds` is also continuous right at 0 -> 0+; inside the fade band, active
+            // blends include the exact `dfw_dr * slope` term (tested below via FD)
+            // while `cambial_fluting == 0` preserves bit-identical legacy normals.
+            if r >= fluting::FURROW_R_HI {
+                assert!(
+                    (ds1 - ds0).abs() < 2e-3,
+                    "ds jump at r={r} theta={theta}: ds0={ds0} vs ds1={ds1}"
+                );
+            }
         }
     }
 
@@ -199,5 +205,57 @@ fn cambial_fluting_blends_continuously_from_material_furrows_at_zero() {
             seat_furrow > seat_zero,
             "surface-contact seating must include derived furrow depth ({seat_furrow} > {seat_zero})"
         );
+    }
+
+    // C8: `Expansion::stations()` uses the expansion's real `SurfaceExtra` (grown
+    // ring sides, material furrow depth, and specimen seed), matching `Expansion::wood()`.
+    let mut sp = Preset::NorwaySpruce.parameters();
+    sp.age = 15.0;
+    let exp = crate::pipeline::executor::grow(&sp)
+        .unwrap()
+        .expansion()
+        .unwrap();
+    if let Some(stations) = exp.stations().unwrap() {
+        assert_eq!(
+            stations.ring_size as usize,
+            sp.surface.grown_segments(),
+            "spruce stations ring_size must match grown_segments()"
+        );
+    }
+    let mut fluted_sp = sp.clone();
+    fluted_sp.surface.cambial_fluting = 0.6;
+    let fexp = crate::pipeline::executor::grow(&fluted_sp)
+        .unwrap()
+        .expansion()
+        .unwrap();
+    if let Some(stations) = fexp.stations().unwrap() {
+        assert_eq!(
+            stations.ring_size as usize,
+            fluting::CAMBIAL_MIN_SIDES as usize,
+            "fluted stations ring_size must match CAMBIAL_MIN_SIDES"
+        );
+    }
+
+    // S10/C10/I8: Active blend with nonzero material furrow relief matches finite differences
+    // across the furrow fade transition (`0.028..0.115 m`).
+    let (eps, height, along) = (1e-6, 18.0, 3.0);
+    for &(r, slope, furrow) in &[(0.05, -0.02, 0.0684), (0.0715, -0.02, 0.05184)] {
+        for k in 0..8 {
+            let theta = std::f64::consts::TAU * k as f64 / 8.0;
+            let eval = |rr: f64, s: f64, th: f64| {
+                fluting::eval_profile(0.5, 0.0, furrow, &basis, height, rr, s, slope, th, false)
+            };
+            let (p0, dth, ds) = eval(r, along, theta);
+            let fd_th =
+                (eval(r, along, theta + eps).0 - eval(r, along, theta - eps).0) / (2.0 * eps);
+            let fd_s = (eval(r + slope * eps, along + eps, theta).0
+                - eval(r - slope * eps, along - eps, theta).0)
+                / (2.0 * eps);
+            assert!((dth - fd_th).abs() < 1e-5, "blend dth={dth} vs fd={fd_th}");
+            assert!(
+                (ds - fd_s).abs() < 1e-5,
+                "blend r={r} theta={theta}: ds={ds} vs fd={fd_s} (p0={p0})"
+            );
+        }
     }
 }
