@@ -73,7 +73,11 @@ fn radius(a: &Arena, i: usize) -> f64 {
 
 /// A segment's radius over the radius of its structural wood alone.
 fn swell(a: &Arena, i: usize) -> f64 {
-    (a.segs[i].section / (a.segs[i].section - a.seg_storage(i))).sqrt()
+    let st = a.seg_storage(i);
+    if st == 0.0 {
+        return 1.0;
+    }
+    (a.segs[i].section / (a.segs[i].section - st)).sqrt()
 }
 
 /// The living main stem from the collar up, as arena indices.
@@ -212,26 +216,38 @@ fn the_focus_walks_from_a_caudex_to_a_column_without_a_step() {
     assert!(mid_was > 1.8, "a column swells its middle {mid_was}");
 }
 
-/// R7: no neck. Up the main stem neither the radius nor the swelling ever
-/// rises, and no fork bears wood wider than the stem under it. A twig
-/// under 2 cm lays its wood down over other years than its parent, and may
-/// stand a hair wider (0.2 % measured at the row's bound). Where the
-/// deposit reaches the crown (a caudex keeps it at the collar, by its own
-/// law) a bough that carries a fifth of the crown keeps most of the swell
-/// of the stem it leaves.
-#[test]
-fn the_stem_tapers_into_its_boughs_without_a_neck() {
+/// R7 & `monotonic-parenchyma-taper`: no neck. Up the main stem and across
+/// every living fork, neither the radius nor the swelling rises above the
+/// parent. Where the deposit reaches the crown (a caudex keeps it at the
+/// collar, by its own law) a bough that carries a fifth of the crown keeps
+/// most of the swell of the stem it leaves.
+fn assert_tapers_without_a_neck(seed: u64) {
     const ROUNDING: f64 = 1.0 + 1e-9;
     for (deposit, focus) in [(8.0, 0.0), (8.0, 0.5), (8.0, 1.0), (12.0, 0.5)] {
-        let g = grown(&pachycaul(deposit, focus), 50);
+        let f = pachycaul(deposit, focus);
+        let mut g = GrowthSession::begin(f.traits.to_traits(), ModelConstants::default(), seed);
+        g.grow_to(50);
+        let snap = g.snapshot();
+        assert!(
+            snap.max_eps_flow < 1e-9 && snap.max_eps_stock < 1e-9,
+            "seed {seed} deposit {deposit} focus {focus}: flow={} stock={}",
+            snap.max_eps_flow,
+            snap.max_eps_stock
+        );
         let a = g.arena();
+        sound(a);
         for w in bole(a).windows(2) {
             let (below, above) = (radius(a, w[0]), radius(a, w[1]));
             assert!(
                 above <= below * ROUNDING,
-                "focus {focus}: {below} to {above}"
+                "seed {seed} deposit {deposit} focus {focus}: {below} to {above}"
             );
-            assert!(swell(a, w[1]) <= swell(a, w[0]) * ROUNDING, "focus {focus}");
+            assert!(
+                swell(a, w[1]) <= swell(a, w[0]) * ROUNDING,
+                "seed {seed} deposit {deposit} focus {focus}: bole swell {} to {}",
+                swell(a, w[0]),
+                swell(a, w[1])
+            );
         }
         let n = a.segs.len();
         let mut above = vec![0.0; n];
@@ -244,13 +260,36 @@ fn the_stem_tapers_into_its_boughs_without_a_neck() {
         for i in (1..n).filter(|&i| a.segs[i].alive()) {
             let p = a.segs[i].parent as usize;
             let (child, parent) = (radius(a, i), radius(a, p));
-            let hair = if child > 0.02 { ROUNDING } else { 1.005 };
-            assert!(child <= parent * hair, "focus {focus}: {i} at {child}");
+            assert!(
+                child <= parent * ROUNDING,
+                "seed {seed} deposit {deposit} focus {focus}: {i} at {child} > parent {p} at {parent}"
+            );
+            assert!(
+                swell(a, i) <= swell(a, p) * ROUNDING,
+                "seed {seed} deposit {deposit} focus {focus}: {i} swell {} > parent {p} swell {}",
+                swell(a, i),
+                swell(a, p)
+            );
             if focus >= 0.5 && above[i] >= 0.2 * above[0] && swell(a, p) > 1.5 {
                 let kept = (swell(a, i) - 1.0) / (swell(a, p) - 1.0);
-                assert!(kept > 0.5, "focus {focus}: bough {i} keeps {kept}");
+                assert!(
+                    kept > 0.5,
+                    "seed {seed} deposit {deposit} focus {focus}: bough {i} keeps {kept}"
+                );
             }
         }
+    }
+}
+
+#[test]
+fn the_stem_tapers_into_its_boughs_without_a_neck() {
+    assert_tapers_without_a_neck(42);
+}
+
+#[test]
+fn the_stem_tapers_without_a_neck_across_seeds() {
+    for seed in [1, 7, 13, 42] {
+        assert_tapers_without_a_neck(seed);
     }
 }
 
