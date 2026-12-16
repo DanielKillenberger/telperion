@@ -29,6 +29,8 @@ Retain wires 398 and 399 and ranges [0,12] and [0,1]. [Chapotin et al. 2006](htt
 
 The host approved the monotonic interpretation, retention of both bounds, and the 0.9375 allocation factor after the unscaled response gave 3.562626 collar swelling in the existing strength walk. At unit activity the maximum annual storage ratio is (3.5² − 1) = 11.25. Measure lower and upper radii at the trunk rings nearest 20% and 55% of the trunk top height. These sampling positions affect only the gallery.
 
+The host approved single-bole African controls (basitony 0) for the new gallery and relief test, matching the reference. Keep the prior 0.65 high-focus regression unchanged. The secondary-axis findings in RESULT.md remain open for the surface follow-up.
+
 ## Friction
 
 A full-weight check before capture would have caught the excess collar swelling. The gallery now places the shoulder camera farther back and reuses its base transform for the candidate. The generation-limit inventory keys its endpoint check by tokens, so retain that check verbatim. These fixes require no new guard or workflow change.

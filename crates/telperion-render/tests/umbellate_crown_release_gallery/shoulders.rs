@@ -298,12 +298,16 @@ fn amphora_gallery() {
     for (name, african) in [("african", true), ("madagascar", false)] {
         for seed in [1, 7, 13, 42] {
             let mut f = baobab(seed, african);
+            if african {
+                f.traits.form.basitony = 0.;
+            }
             f.traits.wood.storage_focus = if african { 0.50 } else { 0.92 };
             f.traits.wood.storage_parenchyma = 12.;
             capture(&mut r, &dir, &format!("amphora_{name}_{seed:02}"), &f);
         }
     }
     let mut f = baobab(42, true);
+    f.traits.form.basitony = 0.;
     f.age = 12.;
     f.traits.wood.storage_focus = 0.5;
     for value in [0., 2.5, 6., 8., 12.] {
