@@ -83,7 +83,8 @@ fn every_preset_is_the_family_it_was() {
         // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
         // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
-        10_539_937_151_216_041_321,
+        // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
+        9_926_522_583_671_123_023,
         "{}",
         digest(&text)
     );
@@ -165,7 +166,8 @@ fn every_walk_is_the_walk_it_was() {
         // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
         // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
-        16_242_717_686_624_376_991,
+        // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
+        4_074_952_985_331_066_320,
         "{}",
         digest(&text)
     );
@@ -215,7 +217,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
         // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
-        4_394_126_003_709_603_707,
+        // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
+        8_348_873_997_893_301_515,
         "{}",
         digest(&text)
     );
@@ -292,7 +295,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // scale-conifer-sprays appends /element/scaleAppress (466) and /canopy/sprayFlatten (467).
         // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
-        4_700_999_900_602_352_993,
+        // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
+        15_960_510_906_278_232_356,
         "{}",
         digest(&text)
     );

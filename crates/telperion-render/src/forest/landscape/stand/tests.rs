@@ -452,9 +452,11 @@ fn slope_root_retraction_keeps_every_root_within_3cm_of_valley_terrain() {
         let curve = built.outputs.curve.as_ref().unwrap();
         let segs = family.surface.radial_segments.max(family.surface.lobes * 4) as usize;
         let (positions, _) = curve.rings(segs).unwrap();
-        // A descending root starts inside solid wood. Certify a cylinder
-        // inside the actual trunk mesh: every vertex of a side strip must
-        // project beyond the cylinder along that strip's radial direction.
+        // A descending root starts inside solid wood. Slice the actual trunk
+        // mesh at height `p.y` along each longitudinal edge (handling slight
+        // natural trunk tilt without assuming horizontal rings or `(0, 0)`
+        // centering) and verify `p` lies strictly inside every facet of that
+        // cross-section.
         let trunk = &curve.runs[0];
         assert!(trunk.trunk);
         let n = trunk.sides(segs);
@@ -465,20 +467,32 @@ fn slope_root_retraction_keeps_every_root_within_3cm_of_valley_terrain() {
             .collect();
         let rings: Vec<_> = stem.chunks_exact(n).collect();
         let inside_stem = |p: Vec3| {
-            let radius = p.x.hypot(p.z);
-            for pair in rings.windows(2) {
-                if pair[0].iter().any(|v| v.y >= p.y) || pair[1].iter().any(|v| v.y <= p.y) {
-                    continue;
-                }
-                return (0..n).all(|i| {
-                    let j = (i + 1) % n;
-                    let mid = pair[0][i] + pair[0][j];
-                    let dir = Vec3::new(mid.x, 0.0, mid.z).normalized();
-                    pair.iter()
-                        .all(|ring| ring[i].dot(dir) > radius && ring[j].dot(dir) > radius)
-                });
+            let mut slice = Vec::with_capacity(n);
+            for i in 0..n {
+                let Some(pair) = rings
+                    .windows(2)
+                    .find(|pair| pair[0][i].y <= p.y && p.y <= pair[1][i].y)
+                else {
+                    return false;
+                };
+                let dy = pair[1][i].y - pair[0][i].y;
+                let t = if dy > 1e-9 {
+                    (p.y - pair[0][i].y) / dy
+                } else {
+                    0.0
+                };
+                slice.push(pair[0][i] + (pair[1][i] - pair[0][i]) * t);
             }
-            false
+            let cx = slice.iter().map(|v| v.x).sum::<f64>() / n as f64;
+            let cz = slice.iter().map(|v| v.z).sum::<f64>() / n as f64;
+            let pr = Vec3::new(p.x - cx, 0.0, p.z - cz);
+            (0..n).all(|i| {
+                let j = (i + 1) % n;
+                let qi = Vec3::new(slice[i].x - cx, 0.0, slice[i].z - cz);
+                let qj = Vec3::new(slice[j].x - cx, 0.0, slice[j].z - cz);
+                let dir = (qi + qj).normalized();
+                pr.dot(dir) < qi.dot(dir).min(qj.dot(dir))
+            })
         };
         let mut v_at = 0usize;
         for run in &curve.runs {

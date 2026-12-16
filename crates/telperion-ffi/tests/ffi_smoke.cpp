@@ -473,14 +473,20 @@ int main() {
     }
     uint32_t whip_bough = TELPERION_LIMB_NONE;
     TelperionLimbInfo whip_info{};
-    float highest_y = -1e9f;
+    float best_whip_leverage = -1e9f;
     for (uint32_t i = 1; i < felled_limb_count; ++i) {
         if (i == underside_bough) continue;
         TelperionLimbInfo info{};
         CHECK(telperion_wind_limb_info(ground_only, i, &info) == TELPERION_OK, "limb info for upper whip");
         if (info.order != 2u || info.length < 0.8f) continue;
-        if (info.pivot[1] > highest_y) {
-            highest_y = info.pivot[1];
+        // Impact acceleration acts along local -X; weight by transverse component
+        // |dir x e_x| and slenderness (L / r) so the test selects the slender upper
+        // whip branch rather than a thick dominant scaffold or axial branch.
+        const float perp_x = std::sqrt(std::fmax(0.0f, 1.0f - info.dir[0] * info.dir[0]));
+        const float leverage =
+            info.pivot[1] * (info.length / std::fmax(info.radius, 0.005f)) * perp_x;
+        if (leverage > best_whip_leverage) {
+            best_whip_leverage = leverage;
             whip_bough = i;
             whip_info = info;
         }

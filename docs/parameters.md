@@ -4252,6 +4252,24 @@ Coarse-root carbon overhead per unit stem wood carbon.
 - checked: Traits site, rank 25, as invalid value `coarseRootRatio`
 - blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
 
+### `/traits/wood/storageParenchyma`
+
+Water-storing parenchyma the cambium deposits each year, as cross-section per unit of the structural wood it lays down that year; dormant at zero.
+
+- real, m2/m2, [0, 12], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 26, as invalid value `storageParenchyma`
+- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/storageFocus`
+
+How far along the water column the parenchyma deposit reaches: 0 holds it at the collar, 1 carries it up the stem and out along the scaffolds; dormant while storageParenchyma is zero.
+
+- real, share, [0, 1], default 0.5
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 27, as invalid value `storageFocus`
+- blend: with the rows it is coupled to; dial: none: Physiological species trait calibrated from botanical sources.
+
 ## `/traits/form`
 
 ### `/traits/form/heightScale`
@@ -4693,7 +4711,7 @@ Surface root exposure along the lateral outside the collar (0 buried past collar
 
 ### `/traits/roots/reach`
 
-Nominal lateral length from the collar in collar radii. Each root enters the soil before its tip.
+Nominal lateral length from the collar in radii of the collar's structural wood, which is the whole collar where it holds no storage parenchyma. Each root enters the soil before its tip.
 
 - real, collar radii, [0, 40], default 7
 - read by grow; removed growth path: as the direct build

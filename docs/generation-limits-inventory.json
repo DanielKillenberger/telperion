@@ -1741,6 +1741,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
+    "site": "if val < = lo | | val > = hi | | delta = = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Endpoint dormancy and zero-delta guard for bounded log-odds genotype perturbation inside declared catalogue bounds (across-seed-botanical-diversity)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
+    "site": "if val < = lo | | val > = hi | | delta = = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Endpoint dormancy and zero-delta guard for bounded hyperbolic genotype perturbation inside declared catalogue bounds (across-seed-botanical-diversity)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -1750,6 +1762,18 @@
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative tropism denominator guard for subtle seedling emergence tilt (across-seed-botanical-diversity)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/engine.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative multi-pass reserve removal guard when reconciling cut reserve loss (across-seed-botanical-diversity)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
@@ -2233,19 +2257,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
     "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
-    "site": ". max ( 0 . 5 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
@@ -4516,5 +4528,35 @@
     "site": "while len - along > 1e - 9 {",
     "classification": "numeric",
     "reason": "A shoot is laid until its length is, to a nanometre of rounding; every internode has positive length, so the loop ends, and it sets no cap on a shoot's internodes (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A segment's share of the tree's leaf area, and its place along the longest water path, are shares in [0, 1]; the clamp holds rounding, and a cut tip past the longest path, to that range (cambial-storage-parenchyma)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A segment's share of the tree's leaf area, and its place along the longest water path, are shares in [0, 1]; the clamp holds rounding, and a cut tip past the longest path, to that range (cambial-storage-parenchyma)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
+    "site": "if flux < = 0 . 0 | | near < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "A segment that carries no leaf, or sits at the far end of the water column, is weighed at zero before a power of zero is taken; it caps no deposit (cambial-storage-parenchyma)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
+    "site": "if self . rate < = 0 . 0 | | self . leaf_area < = 0 . 0 | | self . path_len < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Positive-denominator guard: a dormant row, a leafless tree or a tree of no length deposits no parenchyma (cambial-storage-parenchyma)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
+    "site": "if st < = 0 . 0 | | ! collar . alive ( ) {",
+    "classification": "numeric",
+    "reason": "A collar that holds no parenchyma, or has died, is read as plain wood, which is the value the tissue shares take there; it caps nothing (cambial-storage-parenchyma)."
   }
 ]

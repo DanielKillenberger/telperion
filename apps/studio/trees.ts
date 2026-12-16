@@ -88,7 +88,7 @@ export function libraryJob(family: GrowerParams["family"], capture: boolean, sig
 /** Frozen library entries can predate these rows. Match the Rust wire
     defaults before validation and editing. Explicit invalid values still fail. */
 export function hydrate<T extends GrowerParams["family"]>(family: T): T {
-  const { form } = family.traits;
+  const { form, wood } = family.traits;
   const { light } = family.supernatural;
   const { element, canopy } = family;
   if (form.limbLift === undefined) form.limbLift = 0;
@@ -97,6 +97,8 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   if (form.sympodialOrderDecay === undefined) form.sympodialOrderDecay = 0;
   if (form.crownClearStrength === undefined) form.crownClearStrength = 0;
   if (form.oppositeBranching === undefined) form.oppositeBranching = 0;
+  if (wood.storageParenchyma === undefined) wood.storageParenchyma = 0;
+  if (wood.storageFocus === undefined) wood.storageFocus = 0.5;
   if (canopy.oppositeLeaves === undefined) canopy.oppositeLeaves = 0;
   if (canopy.leafletFanSpread === undefined) canopy.leafletFanSpread = 0;
   if (canopy.leafletFanArc === undefined) canopy.leafletFanArc = 180;

@@ -204,24 +204,38 @@ fn steer_dir(
     let trop_perp = sub(u_trop, scale(h, dot(u_trop, h)));
     let eta = wander_perp(key_mix(s.key, u64::from(year), TAG_WANDER, 0), h, sd);
     let activity = traits.branch_activity();
-    let drift = if s.order == 0 {
-        // Transport the seed's preferred bend with the stem. The slow
-        // oscillation changes curvature without consulting the final age.
+    let w_at = traits.wander_at(s.pa);
+    let drift_term = if s.order == 0 {
+        // Multi-meter 3D coherent trunk sweep / gentle S-curve scaled by seed
+        // amplitude, `(1 - 0.85 * whorl_strength)`, and tropism balance so conifers
+        // remain stately upright while medium-apical broadleaves (birch, beech, oak)
+        // express graceful individual white/grey-bark S-curves without extreme lean.
+        let non_whorl = 1.0 - 0.85 * traits.whorl_strength;
+        let u_amp = unit_f64(key_mix(root, 0, TAG_WANDER, 1));
+        let u_freq = unit_f64(key_mix(root, 0, TAG_WANDER, 2));
         let phase = unit_f64(root) * std::f64::consts::TAU;
-        let bend = 0.28 + 0.80 * (phase + 0.55 * s.path_len).sin_fixed();
-        let sweep = wander_perp(root ^ TAG_WANDER, h, sd);
+        let freq = 0.18 + 0.18 * u_freq;
+        let bend1 = 0.20 + 0.80 * (phase + freq * s.path_len).sin_fixed();
+        let sweep1 = wander_perp(root ^ TAG_WANDER, h, sd);
+        let sweep2 = unit_or(cross(h, sweep1), any_perp(h));
+        let bend2 = 0.45 * (phase * 1.7 + 0.65 * freq * s.path_len).cos_fixed();
+        let sweep_vec = add(scale(sweep1, bend1), scale(sweep2, bend2));
+        let amp = (0.35 + 1.05 * u_amp) * non_whorl;
+        // Peaks on moderate-wander woody trunks (birch, beech, oak) and scales with
+        // leader tropism so high-tropism non-whorl poles (birch) still curve organically
+        // while high-wander shrubs (maple) stay safely < 15% lean.
+        let w_shape = (w_at / (w_at + 0.08)) / (1.0 + 1.05 * w_at);
+        let tau_comp = 0.25 + 1.55 * (tau / (1.0 + 0.40 * tau));
+        let sweep_rate = 0.19 * activity * amp * w_shape * tau_comp;
         add(
-            scale(eta, 1.0 - 0.30 * activity),
-            scale(sweep, bend * activity),
+            scale(eta, w_at * (1.0 - 0.25 * activity)),
+            scale(sweep_vec, sweep_rate),
         )
     } else {
-        eta
+        scale(eta, w_at)
     };
     let seek = traits.light_seek(s.order);
-    add(
-        add(scale(trop_perp, tau), scale(g_perp, seek)),
-        scale(drift, traits.wander_at(s.pa)),
-    )
+    add(add(scale(trop_perp, tau), scale(g_perp, seek)), drift_term)
 }
 
 fn tilt_from_frame(h: V3, sd: V3, phi: f64, angle: f64) -> (V3, V3) {
@@ -311,6 +325,7 @@ pub fn build_proposal(
                     leaf_area: f64::from(init_shoots) * a_f,
                     fine_vol: f64::from(init_shoots) * v_f,
                     is_stem: order == 0,
+                    path_len,
                 });
                 if record {
                     meta_segs.push(CommittedNewSeg {
@@ -348,7 +363,18 @@ pub fn build_proposal(
                     continue;
                 }
                 let base = s.tip_v3();
-                let (h_prime, s_prime) = steered(heading, side, steer, l_new);
+                let (h_steered, s_steered) = steered(heading, side, steer, l_new);
+                // Smooth bayonet-crook deflection when a terminal bud hesitates (`term_check < 1.0`).
+                let (h_prime, s_prime) = if cand.term_check < 1.0 {
+                    let phi_crook =
+                        unit_f64(key_mix(segs[0].key, u64::from(year), TAG_CONT_KEY, 7))
+                            * std::f64::consts::TAU;
+                    let crook_scale = 0.85 - 0.45 * traits.whorl_strength;
+                    let crook_ang = crook_scale * (1.0 - cand.term_check);
+                    tilt_from_frame(h_steered, s_steered, phi_crook, crook_ang)
+                } else {
+                    (h_steered, s_steered)
+                };
                 if record {
                     cont_parents.push(cand.seg_idx);
                 }
@@ -383,6 +409,7 @@ pub fn build_proposal(
                     leaf_area: f64::from(cont_shoots) * a_f,
                     fine_vol: f64::from(cont_shoots) * v_f,
                     is_stem: s.order == 0,
+                    path_len: s.path_len + l_new,
                 });
                 let cont_meta_idx = meta_segs.len();
                 if record {
@@ -435,6 +462,7 @@ pub fn build_proposal(
                         leaf_area: f64::from(init_shoots) * a_f,
                         fine_vol: f64::from(init_shoots) * v_f,
                         is_stem: false,
+                        path_len: s.path_len + length,
                     });
                     if record {
                         let pa = (s.pa + mc.relay_pa_frac * pa_step_eff).min(1.0);
@@ -478,6 +506,29 @@ pub fn build_proposal(
                     } else {
                         traits.opposite_branching
                     };
+                    // Per-year main-stem tier rhythm & whorl spoke variation:
+                    // past juvenile sapling establishment (`year >= 3`), broadleaves alternate
+                    // quiet open-trunk internodes with bold scaffold bursts (breaking uniform
+                    // ladder-rungs/bottle-brush), while conifers vary whorl spoke counts naturally.
+                    // Independent of `opp` so walking `oppositeBranching` from 0 stays strictly continuous.
+                    let u_whorl_n = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999));
+                    let whorl_n_mod = 1.0 + 0.28 * whorl * (2.0 * u_whorl_n - 1.0);
+                    // Per-year main-stem tier rhythm (`year >= 5`, smooth in `whorl` and
+                    // completely independent of `opposite_branching` so walking `opp` never
+                    // alters recruited bud counts or continuation decussate phase): alternates
+                    // quiet trunk internodes (`0.36x`) with bold scaffold clusters (`2.28x`)
+                    // without ever hard-zeroing buds or starving lower-bole cut survival (`year <= 4`).
+                    let tier_mod = if s.order == 0 && year >= 5 {
+                        let u_tier =
+                            unit_f64(key_mix(segs[0].key, u64::from(year), TAG_LAT_KEY, 777));
+                        let tier_w = 1.0 - whorl;
+                        // Mean == 1.0 (`0.36 + 1.92 / 3 = 1.0`): creates genuine open-bark
+                        // trunk windows alternating with bold primary scaffold bursts past year 4.
+                        1.0 + tier_w * ((0.36 + 1.92 * u_tier * u_tier) - 1.0)
+                    } else {
+                        1.0
+                    };
+                    let expected = expected * whorl_n_mod * tier_mod * (1.0 + 0.22 * whorl);
                     let p_eff = if opp > 0.0 {
                         traits.planarity_at(axis) * (1.0 - opp)
                     } else {
@@ -486,11 +537,33 @@ pub fn build_proposal(
                     let mut dec_phase = s.decussate_phase();
                     for j in 0..expected.ceil() as u32 {
                         let lat_key = key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
-                        let bud = super::trait_curves::smoothstep(
+                        let bud_raw = super::trait_curves::smoothstep(
                             0.0,
                             0.22,
                             expected - f64::from(j) - 0.78 * cand.u_draw,
                         );
+                        if bud_raw == 0.0 {
+                            continue;
+                        }
+                        // Advance decussate phase for every recruited node (`bud_raw > 0`)
+                        // independently of `dorm_gate`: since `expected` is independent of `opp`,
+                        // both inter-year 90° decussate parity and `opp`-walk continuity hold.
+                        let node_dec_phase = dec_phase;
+                        if opp > 0.0 {
+                            dec_phase = dec_phase.wrapping_add(1) & 0b11;
+                        }
+                        let inter = if j % 3 == 2 { whorl } else { 0.0 };
+                        // Smooth per-bud keyed dormancy attenuation on conifer whorls (`whorl > 0`):
+                        // dormant (`1.0`) at `whorl == 0` so broadleaf buds never suffer discrete
+                        // birth/death pops on trait walks; broadleaf negative space instead emerges
+                        // organically from skewed primary vigor + Beer-Lambert self-pruning.
+                        let u_dorm = unit_f64(key_mix(lat_key, 13, 14, 15));
+                        let gap_cut = 0.08 * whorl * (1.0 - 0.55 * inter);
+                        let dorm_gate = 1.0
+                            - whorl
+                                * (1.0
+                                    - super::trait_curves::smoothstep(0.0, 0.06, u_dorm - gap_cut));
+                        let bud = bud_raw * dorm_gate;
                         if bud == 0.0 {
                             continue;
                         }
@@ -498,15 +571,22 @@ pub fn build_proposal(
                         let rank =
                             (f64::from(j) + 0.5 + unit_f64(lat_key) * 0.5) / (expected + 1.0);
                         let t_base = t_start + (1.0 - t_start) * rank;
-                        let inter = if j % 3 == 2 { whorl } else { 0.0 };
                         let t_attach = t_base + whorl * (0.83 + 0.16 * rank - t_base)
                             - inter * (0.55 - 0.34 * rank);
                         let attach_pos = add(base, scale(leader, t_attach * l_new));
-                        let phi_jitter = (unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5) * 0.65;
-                        let phi_alt = phi0 + f64::from(j) * traits.phyllotaxis_rad + phi_jitter;
+                        let u_phi = unit_f64(key_mix(lat_key, 4, 5, 6)) - 0.5;
+                        let (base_spread, whorl_spread) = if s.order == 0 && year >= 2 {
+                            (0.95, 0.25)
+                        } else {
+                            (0.65, 0.30)
+                        };
+                        // Keep shortest-angle interpolation winding independent of `whorl`,
+                        // then apply the whorl-dependent scatter smoothly afterward so
+                        // walking `whorl_strength` never crosses a ±π branch cut.
+                        let phi_alt =
+                            phi0 + f64::from(j) * traits.phyllotaxis_rad + u_phi * base_spread;
                         let phi_sp = if opp > 0.0 {
-                            let phi_dec = f64::from(dec_phase) * std::f64::consts::FRAC_PI_2;
-                            dec_phase = dec_phase.wrapping_add(1) & 0b11;
+                            let phi_dec = f64::from(node_dec_phase) * std::f64::consts::FRAC_PI_2;
                             let mut d = (phi_dec - phi_alt).rem_euclid(std::f64::consts::TAU);
                             if d > std::f64::consts::PI {
                                 d -= std::f64::consts::TAU;
@@ -515,7 +595,7 @@ pub fn build_proposal(
                         } else {
                             phi_alt
                         };
-                        let phi = if p_eff > 0.0 {
+                        let phi_base = if p_eff > 0.0 {
                             let target = phi_f + std::f64::consts::PI * f64::from(j & 1);
                             let mut d = (target - phi_sp).rem_euclid(std::f64::consts::TAU);
                             if d > std::f64::consts::PI {
@@ -525,6 +605,8 @@ pub fn build_proposal(
                         } else {
                             phi_sp
                         };
+                        let phi =
+                            phi_base + (1.0 - opp) * (1.0 - p_eff) * u_phi * whorl_spread * whorl;
                         let twin_key = key_mix(s.key, u64::from(year), TAG_LAT_TWIN, u64::from(j));
                         // Unbiased lineage-keyed vigor asymmetry between opposite buds:
                         // both buds are born 180° opposite at the same node, but one side
@@ -547,11 +629,25 @@ pub fn build_proposal(
                             (1.0, 1.0)
                         };
                         let pitch = unit_f64(key_mix(lat_key, 7, 8, 9)) - 0.5;
-                        let ins_j = ins_lat * (1.0 + 0.40 * pitch + 0.08 * inter);
+                        let pitch_spread = if s.order == 0 && year >= 2 {
+                            0.52
+                        } else {
+                            0.40
+                        };
+                        let ins_j = ins_lat * (1.0 + pitch_spread * pitch + 0.08 * inter);
                         let strength = unit_f64(key_mix(lat_key, 10, 11, 12));
                         let lat_bud = if opp > 0.0 { bud * lat_vigor } else { bud };
-                        let l_lat_j =
-                            l_lat * lat_bud * (0.76 + 0.48 * strength) * (1.0 - 0.26 * inter);
+                        let vigor_mult = if s.order == 0 && year >= 4 {
+                            // Skewed positive primary vigor (`0.46..1.70`, 3.7x contrast past
+                            // juvenile establishment): subordinate buds stay fine twigs and
+                            // self-prune naturally in shade while alpha boughs dominate girth.
+                            let v_alpha = 0.46 + 1.24 * strength * strength;
+                            let v_base = 0.62 + 0.76 * strength;
+                            v_base + (1.0 - 0.60 * whorl) * (v_alpha - v_base)
+                        } else {
+                            0.60 + 0.80 * strength
+                        };
+                        let l_lat_j = l_lat * lat_bud * vigor_mult * (1.0 - 0.26 * inter);
                         let (h_lat, s_lat) = tilt_from_frame(leader, frame, phi, ins_j);
                         let lat_tip = add(attach_pos, scale(h_lat, l_lat_j));
                         let lat_shoots = traits.birth_n_init(lat_key, l_lat_j, mc);
@@ -563,6 +659,7 @@ pub fn build_proposal(
                             leaf_area: f64::from(lat_shoots) * a_f,
                             fine_vol: f64::from(lat_shoots) * v_f,
                             is_stem: false,
+                            path_len: s.path_len + t_attach * l_new + l_lat_j,
                         });
                         if record {
                             meta_segs.push(CommittedNewSeg {
@@ -594,7 +691,7 @@ pub fn build_proposal(
                             let strength_twin = unit_f64(key_mix(twin_key, 10, 11, 12));
                             let l_twin = l_lat
                                 * twin_bud
-                                * (0.76 + 0.48 * strength_twin)
+                                * (0.64 + 0.72 * strength_twin)
                                 * (1.0 - 0.26 * inter);
                             if l_twin > 0.0 {
                                 let phi_twin = phi + std::f64::consts::PI;
@@ -616,6 +713,7 @@ pub fn build_proposal(
                                     leaf_area: f64::from(twin_shoots) * a_f,
                                     fine_vol: f64::from(twin_shoots) * v_f,
                                     is_stem: false,
+                                    path_len: s.path_len + twin_t * l_new + l_twin,
                                 });
                                 if record {
                                     meta_segs.push(CommittedNewSeg {

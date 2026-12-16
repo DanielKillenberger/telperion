@@ -278,6 +278,7 @@ it("opens and round-trips trees published before the limb, relaxation, light and
     "oppositeBranching",
   ]) Reflect.deleteProperty(old.traits.form, path);
   Reflect.deleteProperty(old.canopy, "oppositeLeaves");
+  for (const path of ["storageParenchyma", "storageFocus"]) Reflect.deleteProperty(old.traits.wood, path);
   for (const path of ["leafletFanSpread", "leafletFanArc", "leafletTaper"]) Reflect.deleteProperty(old.canopy, path);
   Reflect.deleteProperty(old.element, "scaleAppress");
   Reflect.deleteProperty(old.canopy, "sprayFlatten");

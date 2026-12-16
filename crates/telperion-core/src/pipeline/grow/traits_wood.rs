@@ -138,6 +138,21 @@ crate::catalogue::rows! {
             wire: 394, check: value(Site::Traits, 25, "coarseRootRatio"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Water-storing parenchyma the cambium deposits each year, as cross-section
+        /// per unit of the structural wood it lays down that year; dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub storage_parenchyma: f64 = "storageParenchyma" "m2/m2" Bounds::closed(0.0, 12.0) => [Grow] {
+            wire: 473, check: value(Site::Traits, 26, "storageParenchyma"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How far along the water column the parenchyma deposit reaches: 0 holds it
+        /// at the collar, 1 carries it up the stem and out along the scaffolds;
+        /// dormant while storageParenchyma is zero.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_storage_focus"))]
+        pub storage_focus: f64 = "storageFocus" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 474, check: value(Site::Traits, 27, "storageFocus"), growth: Growth::Same,
+            blend: Blend::Coupled, dial: TRAIT,
+        },
     }
 }
 
@@ -171,6 +186,8 @@ impl Default for WoodTraits {
             extinction_k: 0.505,
             fine_root_ratio: 1.0,
             coarse_root_ratio: 0.30,
+            storage_parenchyma: 0.0,
+            storage_focus: crate::ranges::default_storage_focus(),
         }
     }
 }

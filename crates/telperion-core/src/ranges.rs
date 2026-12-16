@@ -17,6 +17,10 @@ pub const fn default_sampling_attempts_per_attractor() -> u32 {
 pub const fn default_reach_probe_steps() -> u32 {
     96
 }
+/// The parenchyma deposit reaches through the bole into the primary boughs.
+pub const fn default_storage_focus() -> f64 {
+    0.5
+}
 /// Two parts: a fork's primary and one sibling.
 pub const fn default_fork_ways() -> f64 {
     2.0

@@ -55,6 +55,8 @@ impl GrowthTraits {
             extinction_k: w.extinction_k,
             fine_root_ratio: w.fine_root_ratio,
             coarse_root_ratio: w.coarse_root_ratio,
+            storage_parenchyma: w.storage_parenchyma,
+            storage_focus: w.storage_focus,
             height_scale: f.height_scale,
             shoot_max_m: f.shoot_max_m,
             apical_control: f.apical_control,
@@ -225,6 +227,8 @@ pub struct Traits {
     pub extinction_k: f64,
     pub fine_root_ratio: f64,
     pub coarse_root_ratio: f64,
+    pub storage_parenchyma: f64,
+    pub storage_focus: f64,
     pub height_scale: f64,
     pub shoot_max_m: f64,
     pub apical_control: f64,
@@ -276,6 +280,11 @@ impl Traits {
     #[inline]
     pub fn rho_c(&self) -> f64 {
         self.rho_dry * self.carbon_fraction
+    }
+    /// Carbon in a cubic metre of storage parenchyma.
+    #[inline]
+    pub fn rho_storage_c(&self) -> f64 {
+        super::storage::PARENCHYMA_DRY_KG_M3 * self.carbon_fraction
     }
     #[inline]
     pub fn c_wood(&self) -> f64 {

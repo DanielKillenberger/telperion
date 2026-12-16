@@ -24,6 +24,7 @@ mod solver;
 pub(crate) mod spray;
 #[cfg(feature = "geometry")]
 mod spray_lod;
+mod storage;
 mod trait_curves;
 mod traits;
 mod traits_form;
@@ -63,9 +64,13 @@ mod attachment_tests;
 mod twig_shape_tests;
 
 #[cfg(test)]
+mod across_seed_diversity_tests;
+#[cfg(test)]
 mod crown_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod opposite_attachment_tests;
+#[cfg(test)]
+mod parenchyma_tests;
 #[cfg(test)]
 mod side_light_tests;
 #[cfg(all(test, feature = "geometry"))]

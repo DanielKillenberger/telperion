@@ -31,7 +31,7 @@ crate::catalogue::rows! {
             applies: "`plate` above zero",
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Nominal lateral length from the collar in collar radii. Each root enters the soil before its tip.
+        /// Nominal lateral length from the collar in radii of the collar's structural wood, which is the whole collar where it holds no storage parenchyma. Each root enters the soil before its tip.
         pub reach: f64 = "reach" "collar radii" Bounds::closed(0.0, 40.0) => [Grow] {
             wire: 453, check: value(Site::Traits, 4, "reach"), growth: Growth::Same,
             applies: "`plate` above zero",

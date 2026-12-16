@@ -44,6 +44,7 @@ pub fn centroid(points: &[(&Family, f64)]) -> Result<Family> {
         }
     }
     mean.traits.form.apical_relax_height_m = apical_relax_height_centroid(&shares);
+    mean.traits.wood.storage_focus = led(&shares, storage_focus);
     Ok(mean)
 }
 
@@ -109,7 +110,48 @@ fn mixed(a: &Family, b: &Family, t: f64) -> Result<Family> {
     f.space = Space;
     f.supernatural = crate::supernatural::blend(a, b, t);
     f.traits.form.apical_relax_height_m = apical_relax_height(a, b, t);
+    f.traits.wood.storage_focus = led(&[(a, 1.0 - t), (b, t)], storage_focus);
     Ok(f)
+}
+
+/// How far a stem's parenchyma deposit reaches, and how much is deposited.
+fn storage_focus(f: &Family) -> (f64, f64) {
+    let wood = &f.traits.wood;
+    (wood.storage_focus, wood.storage_parenchyma)
+}
+
+/// A row that lies dormant until another wakes it, between `points` at
+/// their shares: each point's value counts by how far its waking row is on,
+/// so a dormant point's value, which draws nothing, pulls nothing. Where no
+/// point is awake the values mix by their shares alone, and stay dormant.
+/// `row` reads a point's value and how far it is awake.
+fn led(points: &[(&Family, f64)], row: impl Fn(&Family) -> (f64, f64)) -> f64 {
+    // How far the points are awake counts against the most awake of them,
+    // so the faintest waking still weighs.
+    let sharing = points.iter().filter(|(_, share)| *share > 0.0);
+    let most = sharing.map(|&(p, _)| row(p).1).fold(0.0, f64::max);
+    // A mean lies between the values it weighs, and so inside the row's
+    // range: its rounding is held to them.
+    let mix = |weigh: &dyn Fn(f64, f64) -> f64| -> Option<f64> {
+        let (mut sum, mut total) = (0.0, 0.0);
+        let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
+        for &(p, share) in points {
+            let (value, awake) = row(p);
+            let w = weigh(share, awake);
+            if w > 0.0 {
+                (sum, total) = (sum + w * value, total + w);
+                (low, high) = (low.min(value), high.max(value));
+            }
+        }
+        // Compared, not clamped: a value that is no number stays none, for
+        // validation to refuse, where `clamp` would panic on its bounds.
+        let mean = sum / total;
+        let held = if mean < low { low } else { mean };
+        (total > 0.0).then_some(if held > high { high } else { held })
+    };
+    mix(&|share, awake| share * (awake / most))
+        .or_else(|| mix(&|share, _| share))
+        .unwrap_or(f64::NAN)
 }
 
 fn apical_relax_height_hi() -> f64 {
@@ -289,6 +331,79 @@ mod tests {
         assert_eq!(half.writhe_amplitude, 0.05);
         assert_eq!(half.spiral_rate, 1.0);
         assert_eq!(supernatural(off, off, 0.5), SupernaturalParams::NONE);
+    }
+
+    /// A walk from a plain stem to a swollen one holds the awake end's focus
+    /// from its first step, and a centroid reads the same whatever order
+    /// its points come in.
+    #[test]
+    fn rows_a_dormant_end_cannot_draw_follow_the_end_that_is_awake() {
+        let make = |deposit: f64, focus: f64| {
+            let mut f = crate::presets::Preset::SilverBirch.parameters();
+            f.traits.wood.storage_parenchyma = deposit;
+            f.traits.wood.storage_focus = focus;
+            f
+        };
+        let plain = make(0.0, 0.5);
+        let bottle = make(8.0, 0.25);
+        for t in [1e-9, 0.25, 0.5, 0.999] {
+            let f = families(&plain, &bottle, t).unwrap();
+            f.validate().unwrap();
+            let wood = f.traits.wood;
+            assert!(f64::abs(wood.storage_parenchyma - 8.0 * t) < 1e-12);
+            assert!(f64::abs(wood.storage_focus - 0.25) < 1e-12, "{t}");
+        }
+        for (t, end) in [(0.0, &plain), (1.0, &bottle)] {
+            let f = families(&plain, &bottle, t).unwrap();
+            assert_eq!(f.traits.wood, end.traits.wood);
+        }
+        // Two awake ends weigh by how far each is awake: deposits 1 and 3
+        // at 0.2 and 0.6.
+        let (a, b) = (make(1.0, 0.2), make(3.0, 0.6));
+        let f = families(&a, &b, 0.5).unwrap().traits.wood;
+        assert!(f64::abs(f.storage_focus - 0.5) < 1e-12);
+        // Two dormant ends mix by their shares and stay dormant.
+        let (a, b) = (make(0.0, 0.2), make(0.0, 0.6));
+        let f = families(&a, &b, 0.25).unwrap().traits.wood;
+        assert!(f64::abs(f.storage_focus - 0.3) < 1e-12);
+        assert_eq!(f.storage_parenchyma, 0.0);
+        // A lone awake end at its row's bound stays on it, and in range.
+        for (focus, t) in [(1.0, 0.01), (0.0, 0.09)] {
+            let f = families(&plain, &make(1.0, focus), t).unwrap();
+            assert_eq!(f.traits.wood.storage_focus, focus);
+            f.validate().unwrap();
+        }
+        // The faintest waking still leads: a subnormal deposit's weight
+        // does not round away beside a dormant end.
+        let faint = make(f64::from_bits(1), 1.0);
+        let f = families(&faint, &make(0.0, 0.0), 0.5).unwrap();
+        assert_eq!(f.traits.wood.storage_focus, 1.0);
+        let lead = centroid(&[(&faint, 1.0), (&plain, 1.0), (&bottle, 0.0)]).unwrap();
+        assert_eq!(lead.traits.wood.storage_focus, 1.0);
+        // A focus that is no number is refused by validation, never a panic
+        // here, alone or beside a sound point.
+        let broken = make(1.0, f64::NAN);
+        for points in [vec![(&broken, 1.0)], vec![(&broken, 1.0), (&bottle, 1.0)]] {
+            let out = centroid(&points).unwrap();
+            assert!(out.validate().is_err());
+        }
+        let c = make(0.5, 0.8);
+        let perms = [
+            [&plain, &bottle, &c],
+            [&plain, &c, &bottle],
+            [&bottle, &plain, &c],
+            [&bottle, &c, &plain],
+            [&c, &plain, &bottle],
+            [&c, &bottle, &plain],
+        ];
+        for perm in perms {
+            let out = centroid(&[(perm[0], 1.0), (perm[1], 2.0), (perm[2], 1.0)]).unwrap();
+            assert!(out.validate().is_ok());
+            let weight = |p: &Family| if std::ptr::eq(p, perm[1]) { 2.0 } else { 1.0 };
+            let (wb, wc) = (weight(&bottle), weight(&c));
+            let focus = (wb * 8.0 * 0.25 + wc * 0.5 * 0.8) / (wb * 8.0 + wc * 0.5);
+            assert!(f64::abs(out.traits.wood.storage_focus - focus) < 1e-12);
+        }
     }
 
     #[test]

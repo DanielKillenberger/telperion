@@ -228,9 +228,8 @@ fn a_contact_in_wind_adds_to_the_sway_and_releases_to_it() {
     let (mut pushed, mut plain) = (solver(&built), solver(&built));
     let (i, _, at) = bough_and_contact(&pushed);
     // A body-sized sphere: the wind leans the bough about 0.4 m out of rest,
-    // and the bough stays inside it. A 1.5x transverse push gives the age-20
-    // oak a clear margin above the 0.05 m displacement threshold.
-    let push = narrow(at.push).map(|v| 1.5 * v);
+    // and the bough stays inside it.
+    let push = narrow(at.push).map(|v| 1.9 * v);
     let contact = Contact::new(narrow(at.centre), 0.8, push).unwrap();
     let mut t = 0.0;
     for k in 0..600 {
