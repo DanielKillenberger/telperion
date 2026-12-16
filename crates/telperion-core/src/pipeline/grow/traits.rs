@@ -101,6 +101,7 @@ impl GrowthTraits {
             sympodial_order_decay: f.sympodial_order_decay,
             crown_clear_strength: f.crown_clear_strength,
             opposite_branching: f.opposite_branching,
+            basitony: f.basitony,
             roots: self.roots,
         }
     }
@@ -273,6 +274,7 @@ pub struct Traits {
     pub sympodial_order_decay: f64,
     pub crown_clear_strength: f64,
     pub opposite_branching: f64,
+    pub basitony: f64,
     pub roots: RootTraits,
 }
 

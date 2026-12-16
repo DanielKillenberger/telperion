@@ -268,6 +268,7 @@ impl GrowthSession {
             }],
             cohorts: init_list,
             storage: Vec::new(),
+            reiter: Vec::new(),
         };
 
         let init_snap = AnnualSnapshot::zero_aging(1);

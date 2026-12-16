@@ -236,6 +236,8 @@ const HELD: &[&str] = &[
     // both rows are dormant.
     "/traits/wood/storageFocus",
     "/traits/wood/storageParenchyma",
+    // basitony-multistem: dormant at 0 across all 12 shipped presets.
+    "/traits/form/basitony",
 ];
 
 fn family(id: &str) -> Family {

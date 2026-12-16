@@ -4558,5 +4558,53 @@
     "site": "if st < = 0 . 0 | | ! collar . alive ( ) {",
     "classification": "numeric",
     "reason": "A collar that holds no parenchyma, or has died, is read as plain wood, which is the value the tissue shares take there; it caps nothing (cambial-storage-parenchyma)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/arena.rs",
+    "site": "if reit < = 0 . 0 | | self . order = = 0 {",
+    "classification": "algorithm",
+    "reason": "Exact dormancy fast-path delegating to `extension` when basal reiteration is inactive or on order-0 trunks; sets no cap (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 4 , 14 )",
+    "classification": "algorithm",
+    "reason": "Subdivision step count along a collar segment that bears basal exits so interior attachments stay within ~9 cm of the bud exit height; sets no cap on segment or stem count (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( ( ( length / 0 . 09 ) . ceil ( ) as usize ) . clamp ( 4 , 14 ) )",
+    "classification": "algorithm",
+    "reason": "Refines collar segment subdivision when basal shoots exit along its interior while preserving any finer rosette subdivision; sets no cap on generation (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Normalized traversed fraction along a reiterated parent segment up to a daughter fork stays in [0, 1] under float rounding (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative base path length `(s.path_len - s.length).max(0.0)` guards against float rounding below zero at the collar (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative structural wood area `(s.section - storage).max(0.0)` before square root for bark-permeability diameter (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Physiological age of a reiterated basal bud stays bounded in its biological domain [0, 1] (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if reit < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Exact dormancy fast-path delegating to `relay_prob` when basal reiteration is inactive; sets no cap (basitony-multistem)."
   }
 ]

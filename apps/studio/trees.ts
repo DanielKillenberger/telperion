@@ -110,6 +110,7 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     if (form.sympodialOrderDecay === undefined) form.sympodialOrderDecay = 0;
     if (form.crownClearStrength === undefined) form.crownClearStrength = 0;
     if (form.oppositeBranching === undefined) form.oppositeBranching = 0;
+    if (form.basitony === undefined) form.basitony = 0;
     if (wood.storageParenchyma === undefined) wood.storageParenchyma = 0;
     if (wood.storageFocus === undefined) wood.storageFocus = 0.5;
     if (canopy.oppositeLeaves === undefined) canopy.oppositeLeaves = 0;

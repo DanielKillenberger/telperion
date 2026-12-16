@@ -36,6 +36,7 @@ pub struct CommittedNewSeg {
     pub flags: u8,
     pub init_shoots: u32,
     pub is_epicormic: bool,
+    pub reiteration: f64,
 }
 
 #[derive(Default)]
@@ -66,9 +67,10 @@ impl Proposal {
 #[derive(Debug, Clone, Copy)]
 pub enum CandPlan {
     Bearer,
-    /// The epicormic shoot's seat, frame and key.
+    /// The epicormic or basal-collar shoot's seat, frame and key.
     Epicormic {
         mid: V3,
+        path_back: f64,
         heading: V3,
         side: V3,
         key: u64,
@@ -98,19 +100,53 @@ pub fn plan_proposals(
             SinkKind::Epicormic => {
                 let h_par = s.heading_v3();
                 let sd_par = s.side_v3();
-                let phi_epi = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 1))
+                let phi_raw = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 1))
                     * 2.0
                     * std::f64::consts::PI;
+                let (mid, path_back, phi_epi, up_blend) = if cand.reiteration > 0.0 {
+                    let r = cand.reiteration;
+                    let u_t = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 2));
+                    let t_att = 0.5 + r * ((0.08 + 0.62 * u_t) - 0.5);
+                    let b = s.base_v3();
+                    let t = s.tip_v3();
+                    let pos = [
+                        b[0] + t_att * (t[0] - b[0]),
+                        b[1] + t_att * (t[1] - b[1]),
+                        b[2] + t_att * (t[2] - b[2]),
+                    ];
+                    let phi0 = unit_f64(key_mix(s.key, 0, TAG_EPI_KEY, 3)) * std::f64::consts::TAU;
+                    let jitter =
+                        (unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 4)) - 0.5) * 0.90;
+                    let phi_spiral = phi0 + f64::from(year) * traits.phyllotaxis_rad + jitter;
+                    let mut d = (phi_spiral - phi_raw).rem_euclid(std::f64::consts::TAU);
+                    if d > std::f64::consts::PI {
+                        d -= std::f64::consts::TAU;
+                    }
+                    (
+                        pos,
+                        (1.0 - t_att) * s.length,
+                        phi_raw + r * d,
+                        mc.epicormic_up_blend + r * (0.20 - mc.epicormic_up_blend),
+                    )
+                } else {
+                    (
+                        s.midpoint_v3(),
+                        0.5 * s.length,
+                        phi_raw,
+                        mc.epicormic_up_blend,
+                    )
+                };
                 let (h_out, _) = tilt_from_frame(h_par, sd_par, phi_epi, traits.insertion_at(s.pa));
                 let h_epi = unit_or(
                     add(
-                        scale(h_out, 1.0 - mc.epicormic_up_blend),
-                        scale([0.0, 0.0, 1.0], mc.epicormic_up_blend),
+                        scale(h_out, 1.0 - up_blend),
+                        scale([0.0, 0.0, 1.0], up_blend),
                     ),
                     [0.0, 0.0, 1.0],
                 );
                 CandPlan::Epicormic {
-                    mid: s.midpoint_v3(),
+                    mid,
+                    path_back,
                     heading: h_epi,
                     side: parallel_transport(sd_par, h_par, h_epi),
                     key: key_mix(s.key, u64::from(year), TAG_EPI_KEY, 0),
@@ -119,7 +155,15 @@ pub fn plan_proposals(
             SinkKind::Apex => CandPlan::Apex {
                 heading: s.heading_v3(),
                 side: s.side_v3(),
-                steer: steer_dir(s, segs[0].key, cand.grad_light, year, traits, mc),
+                steer: steer_dir(
+                    s,
+                    segs[0].key,
+                    cand.grad_light,
+                    cand.reiteration,
+                    year,
+                    traits,
+                    mc,
+                ),
             },
         }
     }));
@@ -138,6 +182,7 @@ fn steer_dir(
     s: &Segment,
     root: u64,
     grad_light: V3,
+    reit: f64,
     year: u32,
     traits: &Traits,
     mc: &ModelConstants,
@@ -189,13 +234,21 @@ fn steer_dir(
         } else {
             0.0
         };
-        if ortho_w > 0.0 {
+        let ortho_eff = if reit > 0.0 {
+            1.0 - (1.0 - ortho_w) * (1.0 - reit)
+        } else {
+            ortho_w
+        };
+        if ortho_eff > 0.0 {
             let tau_up = traits.tropism_at(s.pa) * (1.0 - (1.0 - lam_c) * s.pa).max(0.15);
             let u_mix = unit_or(
-                add(scale(u_lat, 1.0 - ortho_w), scale([0.0, 0.0, 1.0], ortho_w)),
+                add(
+                    scale(u_lat, 1.0 - ortho_eff),
+                    scale([0.0, 0.0, 1.0], ortho_eff),
+                ),
                 [0.0, 0.0, 1.0],
             );
-            (u_mix, tau_lat + ortho_w * (tau_up - tau_lat))
+            (u_mix, tau_lat + ortho_eff * (tau_up - tau_lat))
         } else {
             (u_lat, tau_lat)
         }
@@ -300,6 +353,7 @@ pub fn build_proposal(
             }
             CandPlan::Epicormic {
                 mid,
+                path_back,
                 heading: h_epi,
                 side: s_epi,
                 key,
@@ -310,7 +364,7 @@ pub fn build_proposal(
                 }
                 let tip = add(mid, scale(h_epi, l_epi));
                 let init_shoots = traits.birth_n_init(key, l_epi, mc);
-                let path_len = (s.path_len - 0.5 * s.length).max(0.0) + l_epi;
+                let path_len = (s.path_len - path_back).max(0.0) + l_epi;
                 // A sprout on wood a cut ended repeats the axis it lost.
                 let order = if s.flags & FLAG_SEVERED != 0 {
                     s.order
@@ -348,6 +402,7 @@ pub fn build_proposal(
                             },
                         init_shoots,
                         is_epicormic: true,
+                        reiteration: cand.reiteration,
                     });
                     epi_parents.push(cand.seg_idx);
                 }
@@ -439,6 +494,7 @@ pub fn build_proposal(
                             | carry_dec,
                         init_shoots: cont_shoots,
                         is_epicormic: false,
+                        reiteration: cand.reiteration,
                     });
                 }
                 total_new_shoots += u64::from(cont_shoots);
@@ -481,13 +537,14 @@ pub fn build_proposal(
                             flags: FLAG_ALIVE | if pa < 1.0 { FLAG_TERMINAL_ALIVE } else { 0 },
                             init_shoots,
                             is_epicormic: false,
+                            reiteration: 0.0,
                         });
                     }
                     total_new_shoots += u64::from(init_shoots);
                 }
 
                 let pa_lat = s.pa + pa_step_eff;
-                let axis = traits.differentiation(s.order, mc);
+                let axis = traits.differentiation_eff(s.order, cand.reiteration, mc);
                 let (m_exp, l_lat, t_start) =
                     traits.lateral_burst(s.pa, axis, l_new, cand.l_cap, cand.g_val, mc);
                 if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
@@ -644,6 +701,12 @@ pub fn build_proposal(
                             let v_alpha = 0.46 + 1.24 * strength * strength;
                             let v_base = 0.62 + 0.76 * strength;
                             v_base + (1.0 - 0.60 * whorl) * (v_alpha - v_base)
+                        } else if cand.reiteration > 0.0 && year >= 4 {
+                            let v_std = 0.60 + 0.80 * strength;
+                            let v_alpha = 0.46 + 1.24 * strength * strength;
+                            let v_base = 0.62 + 0.76 * strength;
+                            let v_stem = v_base + (1.0 - 0.60 * whorl) * (v_alpha - v_base);
+                            v_std + cand.reiteration * (v_stem - v_std)
                         } else {
                             0.60 + 0.80 * strength
                         };
@@ -677,6 +740,7 @@ pub fn build_proposal(
                                 flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
                                 init_shoots: lat_shoots,
                                 is_epicormic: false,
+                                reiteration: 0.0,
                             });
                         }
                         total_new_shoots += u64::from(lat_shoots);
@@ -731,6 +795,7 @@ pub fn build_proposal(
                                         flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
                                         init_shoots: twin_shoots,
                                         is_epicormic: false,
+                                        reiteration: 0.0,
                                     });
                                 }
                                 total_new_shoots += u64::from(twin_shoots);

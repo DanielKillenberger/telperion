@@ -306,11 +306,22 @@ pub fn apply_commit(
     };
     let mut moved_parent = vec![false; if has_rosette { n_base } else { 0 }];
     let new_count = outcome.proposal.meta_segs.len();
+    let track_reiter = !arena.reiter.is_empty()
+        || outcome
+            .proposal
+            .meta_segs
+            .iter()
+            .any(|m| m.reiteration > 0.0);
+    if track_reiter {
+        arena.reiter.resize(n_base, 0.0);
+        arena.reiter.reserve(new_count);
+    }
     cohorts.ranges.reserve(new_count);
     add_shoots.reserve(new_count);
     arena.segs.reserve(new_count);
     for (k, m) in outcome.proposal.meta_segs.into_iter().enumerate() {
         let g_idx = n_base + k;
+        let m_reiter = m.reiteration;
         let range = if has_rosette
             && !m.is_epicormic
             && m.parent < n_base
@@ -386,6 +397,9 @@ pub fn apply_commit(
             flags: m.flags,
             wound: 0,
         });
+        if track_reiter {
+            arena.reiter.push(m_reiter);
+        }
     }
 
     arena.commit_flat_cohorts(&cohorts, &add_shoots, year, a_f, v_f);

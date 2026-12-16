@@ -66,6 +66,8 @@ mod twig_shape_tests;
 #[cfg(test)]
 mod across_seed_diversity_tests;
 #[cfg(test)]
+mod basitony_tests;
+#[cfg(test)]
 mod crown_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod opposite_attachment_tests;

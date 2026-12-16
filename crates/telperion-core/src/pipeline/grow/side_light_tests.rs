@@ -141,6 +141,7 @@ fn a_stem_that_does_not_seek_light_ignores_its_side() {
             pa_new: 0.,
             share: 1.,
             term_check: 1.,
+            reiteration: 0.,
         };
         let mut plan = Vec::new();
         plan_proposals(

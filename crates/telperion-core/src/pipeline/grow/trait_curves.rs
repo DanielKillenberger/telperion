@@ -106,6 +106,17 @@ impl Traits {
         f64::from(order) * self.pa_step_eff(mc)
     }
 
+    /// Continuous axis differentiation accounting for basal trunk reiteration
+    /// (`reit == 0.0` is bit-identical to `differentiation`).
+    #[inline]
+    pub fn differentiation_eff(&self, order: u8, reit: f64, mc: &ModelConstants) -> f64 {
+        if reit > 0.0 {
+            f64::from(order) * (1.0 - reit) * self.pa_step_eff(mc)
+        } else {
+            self.differentiation(order, mc)
+        }
+    }
+
     pub fn whorl_at(&self, pa: f64) -> f64 {
         let pa_band = self.pa_step_branch.max(0.10);
         let u = (pa / pa_band).clamp(0.0, 1.0);
@@ -183,6 +194,36 @@ impl Traits {
             if self.sympodial_order_decay > 0.0 && order > 0 {
                 let o = i32::from(order);
                 base * (1.0 - self.sympodial_order_decay).powi(o * o)
+            } else {
+                base
+            }
+        } else {
+            0.0
+        }
+    }
+
+    /// Sympodial relay splitting probability accounting for basal reiteration
+    /// (`reit == 0.0` is bit-identical to `relay_prob`).
+    #[inline]
+    pub(crate) fn relay_prob_eff(
+        &self,
+        h_ramp: f64,
+        pa: f64,
+        order: u8,
+        reit: f64,
+        mc: &ModelConstants,
+    ) -> f64 {
+        if reit <= 0.0 {
+            return self.relay_prob(h_ramp, pa, order, mc);
+        }
+        if h_ramp > 0.0 && pa < mc.relay_pa_max {
+            let base = self.sympodial_abort * h_ramp * (1.0 - pa / mc.relay_pa_max);
+            if self.sympodial_order_decay > 0.0 && order > 0 {
+                let o = f64::from(order) * (1.0 - reit);
+                base * crate::math::Transcendental::powf_fixed(
+                    1.0 - self.sympodial_order_decay,
+                    o * o,
+                )
             } else {
                 base
             }

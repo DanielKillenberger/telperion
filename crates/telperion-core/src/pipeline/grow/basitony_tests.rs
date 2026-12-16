@@ -1,0 +1,528 @@
+//! Unit tests for `/traits/form/basitony` (wire 475, `basitony-multistem`):
+//! - 100% dormancy at `0.0` across all 12 shipped presets and unbranched palms,
+//! - continuous `0.00 -> 1.00` parameter walk on fixed seed without collapse,
+//! - across-seed structural diversity on River Birch, Common Hazel, and Mediterranean Olive,
+//! - exact carbon/stock conservation (`< 1e-9`), structural sag stability, and grounded collar geometry.
+
+use super::arena::Segment;
+use super::engine::{grow_closed_loop, GrownTree};
+use super::traits::ModelConstants;
+use crate::presets::{Family, Preset};
+
+const ALL_PRESETS: [Preset; 12] = [
+    Preset::Ordinary,
+    Preset::OregonWhiteOak,
+    Preset::NorwaySpruce,
+    Preset::ScotsPine,
+    Preset::JapaneseMaple,
+    Preset::EuropeanBeech,
+    Preset::SilverBirch,
+    Preset::WeepingWillow,
+    Preset::DatePalm,
+    Preset::YoshinoCherry,
+    Preset::Telperion,
+    Preset::Laurelin,
+];
+
+fn river_birch_family(seed: u32, basitony: f64) -> Family {
+    let mut f = Preset::SilverBirch.parameters();
+    f.skeleton.seed = seed;
+    f.age = 40.0;
+    f.traits.form.basitony = basitony;
+    f
+}
+
+fn common_hazel_family(seed: u32, basitony: f64) -> Family {
+    let mut f = Preset::EuropeanBeech.parameters();
+    f.skeleton.seed = seed;
+    f.age = 25.0;
+    f.traits.form.height_scale = 9.0;
+    f.traits.form.shoot_max_m = 0.55;
+    f.traits.form.apical_control = 0.34;
+    f.traits.form.branch_readiness = 3.2;
+    f.traits.form.sympodial_abort = 0.25;
+    f.traits.form.crown_clear_frac = 0.0;
+    f.traits.form.lateral_planarity = 0.15;
+    f.traits.form.basitony = basitony;
+    f
+}
+
+fn mediterranean_olive_family(seed: u32, basitony: f64) -> Family {
+    let mut f = Preset::OregonWhiteOak.parameters();
+    f.skeleton.seed = seed;
+    f.age = 45.0;
+    f.traits.form.height_scale = 10.0;
+    f.traits.form.shoot_max_m = 0.45;
+    f.traits.form.apical_control = 0.32;
+    f.traits.form.sympodial_abort = 0.42;
+    f.traits.form.sympodial_order_decay = 0.45;
+    f.traits.form.crown_clear_frac = 0.05;
+    f.traits.form.crown_clear_strength = 0.0;
+    f.traits.form.wander_rad_per_m = 0.85;
+    f.traits.form.wander_hi = 1.15;
+    f.traits.wood.storage_parenchyma = 2.2;
+    f.traits.wood.storage_focus = 0.35;
+    f.traits.form.basitony = basitony;
+    f
+}
+
+#[derive(Debug, Clone)]
+struct StemMetrics {
+    height_m: f64,
+    collar_r_m: f64,
+    basal_stems: usize,
+    basal_heights: Vec<f64>,
+    basal_azimuths: Vec<f64>,
+    basal_radii: Vec<f64>,
+    basal_tip_heights: Vec<f64>,
+    max_reiter: f64,
+}
+
+fn measure_stems(g: &GrownTree) -> StemMetrics {
+    let segs = &g.arena.segs;
+    let mut height_m = 0.0_f64;
+    for (i, s) in segs.iter().enumerate() {
+        if s.alive() {
+            height_m = height_m.max(g.sagged.tips[i][2]);
+        }
+    }
+    let collar_r_m = (segs[0].section / std::f64::consts::PI).sqrt();
+
+    // Find every living basal reiteration birth segment (reiter > 0 whose parent has reiter == 0).
+    let mut birth_indices = Vec::new();
+    let mut max_reiter = 0.0_f64;
+    for (i, s) in segs.iter().enumerate() {
+        if !s.alive() {
+            continue;
+        }
+        let r = g.arena.seg_reiter(i);
+        max_reiter = max_reiter.max(r);
+        if r > 0.0 && s.parent != u32::MAX && g.arena.seg_reiter(s.parent as usize) == 0.0 {
+            birth_indices.push(i);
+        }
+    }
+
+    // For each basal birth segment, compute the max sagged tip height of its reiterated stem lineage.
+    let mut owner = vec![usize::MAX; segs.len()];
+    for (k, &bi) in birth_indices.iter().enumerate() {
+        owner[bi] = k;
+    }
+    let mut basal_tip_heights = vec![0.0_f64; birth_indices.len()];
+    for (i, s) in segs.iter().enumerate() {
+        if !s.alive() {
+            continue;
+        }
+        if owner[i] == usize::MAX && s.parent != u32::MAX {
+            let po = owner[s.parent as usize];
+            if po != usize::MAX {
+                owner[i] = po;
+            }
+        }
+        if owner[i] != usize::MAX {
+            let k = owner[i];
+            basal_tip_heights[k] = basal_tip_heights[k].max(g.sagged.tips[i][2]);
+        }
+    }
+
+    let mut basal_heights = Vec::new();
+    let mut basal_azimuths = Vec::new();
+    let mut basal_radii = Vec::new();
+    for &bi in &birth_indices {
+        let b = g.sagged.bases[bi];
+        let h = g.sagged.headings[bi];
+        basal_heights.push(b[2]);
+        basal_azimuths.push(h[1].atan2(h[0]));
+        basal_radii.push((segs[bi].section / std::f64::consts::PI).sqrt());
+    }
+
+    StemMetrics {
+        height_m,
+        collar_r_m,
+        basal_stems: birth_indices.len(),
+        basal_heights,
+        basal_azimuths,
+        basal_radii,
+        basal_tip_heights,
+        max_reiter,
+    }
+}
+
+#[test]
+fn segment_remains_136_bytes_and_all_presets_are_dormant() {
+    assert_eq!(std::mem::size_of::<Segment>(), 136);
+    let mc = ModelConstants::default();
+    for preset in ALL_PRESETS {
+        let fam = preset.parameters();
+        assert_eq!(
+            fam.traits.form.basitony, 0.0,
+            "{preset:?} must default basitony to 0.0"
+        );
+        fam.validate().expect("shipped preset validates");
+        let g = grow_closed_loop(&fam.traits.to_traits(), &mc, 7, 15);
+        assert!(
+            g.arena.reiter.is_empty(),
+            "{preset:?} must leave Arena::reiter empty when basitony == 0.0"
+        );
+        assert!(g.max_eps_flow < 1e-9);
+        assert!(g.max_eps_stock < 1e-9);
+    }
+}
+
+#[test]
+fn unbranched_palm_remains_dormant_under_basitony() {
+    let mc = ModelConstants::default();
+    let base = Preset::DatePalm.parameters().traits.to_traits();
+    let mut high = base;
+    high.basitony = 1.0;
+    let a = grow_closed_loop(&base, &mc, 7, 30);
+    let b = grow_closed_loop(&high, &mc, 7, 30);
+    assert!(a.alive && b.alive);
+    assert!(b.arena.reiter.is_empty());
+    assert_eq!(a.arena.segs.len(), b.arena.segs.len());
+    assert_eq!(a.sagged.tips, b.sagged.tips);
+}
+
+#[test]
+fn basitony_walk_on_river_birch_is_continuous_and_tall() {
+    let mc = ModelConstants::default();
+    let steps = [0.00, 0.25, 0.50, 0.75, 1.00];
+    let mut metrics = Vec::new();
+    for &b in &steps {
+        let fam = river_birch_family(1, b);
+        fam.validate().unwrap();
+        let g = grow_closed_loop(&fam.traits.to_traits(), &mc, 1, 40);
+        assert!(g.alive, "birch at basitony={b} must stay alive");
+        assert!(
+            g.max_eps_flow < 1e-9 && g.max_eps_stock < 1e-9,
+            "birch at basitony={b}: flow={:.3e} stock={:.3e}",
+            g.max_eps_flow,
+            g.max_eps_stock
+        );
+        let m = measure_stems(&g);
+        eprintln!(
+            "[birch walk b={b:.2}] H={:.2}m collar_r={:.3}m stems=1+{} max_reiter={:.2} heights={:?} tip_H={:?}",
+            m.height_m, m.collar_r_m, m.basal_stems, m.max_reiter, m.basal_heights, m.basal_tip_heights
+        );
+        metrics.push(m);
+    }
+    // At 0.00: strictly single stem.
+    assert_eq!(metrics[0].basal_stems, 0);
+    // At 0.75 and 1.00: tall birch stature preserved (NOT collapsed into a 4 m bush!) and multi-stem.
+    for &idx in &[3, 4] {
+        assert!(
+            metrics[idx].height_m >= 12.0,
+            "River Birch at b={} must stay tall (>= 12 m), got {:.2} m",
+            steps[idx],
+            metrics[idx].height_m
+        );
+        assert!(
+            metrics[idx].basal_stems >= 1,
+            "River Birch at b={} should emerge basal stems",
+            steps[idx]
+        );
+        let tallest_basal = metrics[idx]
+            .basal_tip_heights
+            .iter()
+            .copied()
+            .fold(0.0_f64, f64::max);
+        assert!(
+            tallest_basal >= 0.45 * metrics[idx].height_m,
+            "River Birch reiterated basal stem should grow tall, got {tallest_basal:.2} m vs {:.2} m",
+            metrics[idx].height_m
+        );
+    }
+    // Reiteration strength increases monotonically across the walk.
+    assert!(metrics[4].max_reiter >= metrics[2].max_reiter);
+    assert!(metrics[2].max_reiter >= metrics[0].max_reiter);
+}
+
+#[test]
+fn across_seed_diversity_for_birch_hazel_and_olive() {
+    let mc = ModelConstants::default();
+    let seeds = [1u32, 7, 13, 42];
+
+    for (label, builder) in [
+        (
+            "river_birch",
+            (|s| river_birch_family(s, 0.80)) as fn(u32) -> Family,
+        ),
+        (
+            "common_hazel",
+            (|s| common_hazel_family(s, 0.95)) as fn(u32) -> Family,
+        ),
+        (
+            "med_olive",
+            (|s| mediterranean_olive_family(s, 0.70)) as fn(u32) -> Family,
+        ),
+    ] {
+        let mut counts = Vec::new();
+        let mut first_heights = Vec::new();
+        let mut first_az = Vec::new();
+        for &seed in &seeds {
+            let fam = builder(seed);
+            fam.validate().unwrap();
+            let g = grow_closed_loop(
+                &fam.traits.to_traits(),
+                &mc,
+                u64::from(seed),
+                fam.age as u32,
+            );
+            assert!(g.alive, "{label} seed {seed} must stay alive");
+            assert!(
+                g.max_eps_flow < 1e-9 && g.max_eps_stock < 1e-9,
+                "{label} seed {seed}: flow={:.3e} stock={:.3e}",
+                g.max_eps_flow,
+                g.max_eps_stock
+            );
+            let m = measure_stems(&g);
+            eprintln!(
+                "[{label} seed={seed:2}] H={:.2}m collar_r={:.3}m stems=1+{} heights={:?} radii={:?} tip_H={:?}",
+                m.height_m, m.collar_r_m, m.basal_stems, m.basal_heights, m.basal_radii, m.basal_tip_heights
+            );
+            assert!(
+                m.basal_stems >= 1,
+                "{label} seed {seed} must grow at least 1 basal stem"
+            );
+            counts.push(m.basal_stems);
+            first_heights.push(m.basal_heights[0]);
+            first_az.push(m.basal_azimuths[0]);
+        }
+        // Across 4 seeds, emergence heights and azimuths must diverge organically (never clones).
+        let h_span = first_heights
+            .iter()
+            .copied()
+            .fold(f64::NEG_INFINITY, f64::max)
+            - first_heights.iter().copied().fold(f64::INFINITY, f64::min);
+        assert!(
+            h_span > 0.03,
+            "{label}: emergence heights across seeds must diverge (got {first_heights:?})"
+        );
+        let az_span = first_az.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+            - first_az.iter().copied().fold(f64::INFINITY, f64::min);
+        assert!(
+            az_span > 0.4,
+            "{label}: emergence azimuths across seeds must diverge (got {first_az:?})"
+        );
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn grounded_collar_geometry_has_no_floating_stems_or_downward_kinks() {
+    use super::convert::tree_with_owners;
+    use crate::mesh;
+    use crate::pipeline::GrowInput;
+    let mc = ModelConstants::default();
+    for (label, fam) in [
+        ("birch", river_birch_family(1, 0.80)),
+        ("hazel", common_hazel_family(7, 0.95)),
+        ("olive", mediterranean_olive_family(13, 0.70)),
+    ] {
+        let built = mesh::drawn(&fam).expect("multi-stem family builds complete mesh");
+        assert!(!built.curve.runs.is_empty(), "{label} curve runs");
+        assert!(
+            !built.foliage.instances.is_empty(),
+            "{label} foliage instances"
+        );
+        let mut req = crate::pipeline::Request::default();
+        req.wood = true;
+        let out = crate::pipeline::build(&fam, req).expect("pipeline build");
+        let surface = out.outputs.wood.expect("wood surface built");
+        assert!(!surface.chunks.is_empty(), "{label} surface chunks");
+        for chunk in &surface.chunks {
+            assert!(
+                chunk.positions.iter().all(|v| v.is_finite()),
+                "{label} finite wood positions"
+            );
+        }
+
+        // Verify exact basal collar exits through `tree_with_owners`: every reiterated
+        // basal birth node exits cleanly upward/outward from its collar parent node with
+        // no floating stems and no downward kink.
+        let mut session = super::engine::GrowthSession::begin(
+            fam.traits.to_traits(),
+            mc,
+            u64::from(fam.skeleton.seed),
+        );
+        session.try_grow_to(fam.age as u32).expect("grow");
+        let sagged = session.try_sag().expect("try_sag");
+        let input = GrowInput::of(&fam).expect("grow input");
+        let (tree, owners) = tree_with_owners(
+            session.arena(),
+            session.last_light(),
+            &sagged,
+            session.committed(),
+            session.traits(),
+            &input,
+        )
+        .expect("tree_with_owners");
+
+        let arena = session.arena();
+        let mut checked_exits = 0usize;
+        for (idx, node) in tree.nodes.iter().enumerate().skip(1) {
+            let p = node.parent.unwrap() as usize;
+            let parent = &tree.nodes[p];
+            assert!(
+                node.position.x.is_finite()
+                    && node.position.y.is_finite()
+                    && node.position.z.is_finite()
+                    && node.radius > 0.0
+                    && node.radius.is_finite(),
+                "{label} node {idx} must be finite with positive radius"
+            );
+            let seg_idx = owners.get(idx).copied().unwrap_or(u32::MAX);
+            if seg_idx != u32::MAX && node.shoot.bud_fate == crate::tree::BudFate::Lateral {
+                let si = seg_idx as usize;
+                let s = &arena.segs[si];
+                if arena.seg_reiter(si) > 0.0
+                    && s.parent != u32::MAX
+                    && arena.seg_reiter(s.parent as usize) == 0.0
+                {
+                    checked_exits += 1;
+                    assert_ne!(
+                        p, 0,
+                        "{label} basal exit should attach on collar segment, not duplicate root 0"
+                    );
+                    assert!(
+                        node.position.y >= parent.position.y - 1e-4,
+                        "{label} basal exit node {idx} hooked downward: parent_y={:.4} node_y={:.4}",
+                        parent.position.y,
+                        node.position.y
+                    );
+                    let dist = parent.position.distance(node.position);
+                    assert!(
+                        dist <= s.length + 0.15,
+                        "{label} basal exit node {idx} detached from collar: dist={dist:.3} len={:.3}",
+                        s.length
+                    );
+                }
+            }
+        }
+        assert!(
+            checked_exits >= 1,
+            "{label} must inspect at least one basal collar exit"
+        );
+    }
+}
+
+#[test]
+fn basitony_bounds_and_blend_validate_cleanly() {
+    let base = Preset::SilverBirch.parameters();
+    for good in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        let mut f = base.clone();
+        f.traits.form.basitony = good;
+        f.validate().expect("valid basitony in [0, 1]");
+    }
+    for bad in [-0.001, 1.001, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let mut f = base.clone();
+        f.traits.form.basitony = bad;
+        assert!(f.validate().is_err(), "bad basitony {bad} must be refused");
+    }
+    let multi = river_birch_family(7, 0.80);
+    for t in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        let mid = crate::blend::families(&base, &multi, t).expect("blend succeeds");
+        mid.validate().expect("blended family validates");
+        assert!(
+            (mid.traits.form.basitony - 0.80 * t).abs() < 1e-12,
+            "linear basitony blend at t={t}"
+        );
+    }
+}
+
+#[test]
+fn sympodial_floor_relaxes_continuously_with_basitony() {
+    let mc = ModelConstants::default();
+    let mut base = Preset::JapaneseMaple.parameters().traits.to_traits();
+    base.crown_clear_frac = 0.20;
+    base.sympodial_abort = 0.85;
+    base.basitony = 0.0;
+    let mut low = base;
+    low.basitony = 1.0;
+
+    let g0 = grow_closed_loop(&base, &mc, 1, 12);
+    let g1 = grow_closed_loop(&low, &mc, 1, 12);
+    assert!(g0.alive && g1.alive);
+    // Find lowest non-epicormic fork height (order > 0 with reiteration == 0) along the trunk.
+    let lowest_fork = |g: &GrownTree| -> f64 {
+        g.arena
+            .segs
+            .iter()
+            .enumerate()
+            .filter(|&(i, s)| {
+                s.alive()
+                    && s.order > 0
+                    && s.parent != u32::MAX
+                    && g.arena.segs[s.parent as usize].order == 0
+                    && g.arena.seg_reiter(i) == 0.0
+            })
+            .map(|(i, _)| g.sagged.bases[i][2])
+            .fold(f64::INFINITY, f64::min)
+    };
+    let f0 = lowest_fork(&g0);
+    let f1 = lowest_fork(&g1);
+    assert!(
+        f1 <= f0 + 0.05,
+        "sympodial relaxation should allow lower forks: f0={f0:.3} f1={f1:.3}"
+    );
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn spring_unfolding_on_basitonic_clump_is_finite_and_grounded() {
+    use super::convert::{tree_from_parts, SeasonPose};
+    use crate::pipeline::GrowInput;
+    let mc = ModelConstants::default();
+    let fam = river_birch_family(7, 0.80);
+    let mut session = super::engine::GrowthSession::begin(
+        fam.traits.to_traits(),
+        mc,
+        u64::from(fam.skeleton.seed),
+    );
+    session.try_grow_to(12).expect("grow");
+    let sagged = session.try_sag().expect("try_sag");
+    let input = GrowInput::of(&fam).expect("grow input");
+    for frac in [0.1, 0.5, 0.82, 0.95, 1.0] {
+        let season = SeasonPose::at_age(11.0 + frac, 12, fam.traits.wood.leaf_years);
+        let tree = tree_from_parts(
+            session.arena(),
+            session.last_light(),
+            &sagged,
+            12,
+            session.traits(),
+            &input,
+            season,
+        )
+        .expect("spring tree converts");
+        assert!(tree.nodes.len() > 2);
+        for n in &tree.nodes {
+            assert!(
+                n.position.x.is_finite()
+                    && n.position.y.is_finite()
+                    && n.position.z.is_finite()
+                    && n.radius.is_finite()
+                    && n.radius > 0.0
+            );
+        }
+    }
+}
+
+#[test]
+fn original_trunk_stays_tall_even_when_basal_sister_overtakes_is_main() {
+    let mc = ModelConstants::default();
+    let fam = river_birch_family(1, 1.0);
+    let g = grow_closed_loop(&fam.traits.to_traits(), &mc, 1, 40);
+    assert!(g.alive);
+    assert!(g.max_eps_flow < 1e-9 && g.max_eps_stock < 1e-9);
+    let order0_max_z = g
+        .arena
+        .segs
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.alive() && s.order == 0)
+        .map(|(i, _)| g.sagged.tips[i][2])
+        .fold(0.0_f64, f64::max);
+    assert!(
+        order0_max_z >= 10.0,
+        "original order-0 trunk must stay tall (>= 10 m) even when a basal sister overtakes is_main; got {order0_max_z:.2} m"
+    );
+}

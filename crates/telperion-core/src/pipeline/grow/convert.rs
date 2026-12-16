@@ -390,11 +390,44 @@ fn convert_parts(
     let segs = &arena.segs;
     let n = segs.len();
     let is_main = try_mark_main_stem(segs)?;
+    let has_reiter = !arena.reiter.is_empty();
+    let mut is_basal_birth = if has_reiter {
+        try_vec(n, false, "skeleton")?
+    } else {
+        Vec::new()
+    };
+    let mut has_basal_child = if has_reiter {
+        try_vec(n, false, "skeleton")?
+    } else {
+        Vec::new()
+    };
+    if has_reiter {
+        for i in 0..n {
+            let s = &segs[i];
+            if s.alive()
+                && s.parent != u32::MAX
+                && arena.seg_reiter(i) > 0.0
+                && arena.seg_reiter(s.parent as usize) == 0.0
+            {
+                is_basal_birth[i] = true;
+                has_basal_child[s.parent as usize] = true;
+            }
+        }
+    }
+
+    let seg_substeps = |i: usize, length: f64| -> usize {
+        let base = seg_steps(length, has_rosette_or_bases && is_main[i]);
+        if has_reiter && has_basal_child[i] {
+            base.max(((length / 0.09).ceil() as usize).clamp(4, 14))
+        } else {
+            base
+        }
+    };
 
     let mut cap = 1usize;
     for (i, s) in segs.iter().enumerate() {
         if s.alive() {
-            cap = cap.saturating_add(seg_steps(s.length, has_rosette_or_bases && is_main[i]));
+            cap = cap.saturating_add(seg_substeps(i, s.length));
         }
     }
     let per_node = std::mem::size_of::<Node>()
@@ -468,11 +501,22 @@ fn convert_parts(
         let mut c = first_child[i];
         while c != u32::MAX {
             let ci = c as usize;
-            if segs[ci].section > best_sec {
+            if !(has_reiter && is_basal_birth[ci]) && segs[ci].section > best_sec {
                 best_sec = segs[ci].section;
                 best_child[i] = c;
             }
             c = next_sibling[ci];
+        }
+        if has_reiter && best_child[i] == u32::MAX {
+            let mut c = first_child[i];
+            while c != u32::MAX {
+                let ci = c as usize;
+                if segs[ci].section > best_sec {
+                    best_sec = segs[ci].section;
+                    best_child[i] = c;
+                }
+                c = next_sibling[ci];
+            }
         }
     }
 
@@ -496,7 +540,7 @@ fn convert_parts(
         if is_new_flush && season.shoot_elong <= 0.01 {
             continue;
         }
-        let (mut par_node, is_lateral) = if s.parent == u32::MAX {
+        let (mut par_node, mut is_lateral) = if s.parent == u32::MAX {
             (0u32, false)
         } else {
             let pu = s.parent as usize;
@@ -513,7 +557,7 @@ fn convert_parts(
         };
         let raw_p0 = to_yup(pose.bases[i]);
         let raw_p1 = to_yup(pose.tips[i]);
-        let (p0, shifted) = if s.parent != u32::MAX && seg_elong[s.parent as usize] < 1.0 {
+        let (mut p0, shifted) = if s.parent != u32::MAX && seg_elong[s.parent as usize] < 1.0 {
             // Keep same-year children attached strictly along their parent's
             // current shortened span; skip lateral buds not yet reached by the
             // elongating parent shoot.
@@ -573,26 +617,49 @@ fn convert_parts(
         } else {
             (raw_p0, false)
         };
-        // During spring unfolding, anchor interior lateral buds to the closest
-        // emitted node along the shortened parent so the rendered curve attaches
-        // directly at the reached interior node instead of jumping to the tip.
-        if is_lateral && shifted && s.parent != u32::MAX {
+        // During spring unfolding or for interior basal collar births, anchor
+        // lateral buds to the closest emitted node along the parent so the
+        // rendered run exits directly from the collar without jumping to the tip.
+        let basal_anchor = has_reiter && is_basal_birth[i];
+        if (is_lateral && shifted || basal_anchor) && s.parent != u32::MAX {
             let pu = s.parent as usize;
             let first = seg_first_node[pu];
             let last = seg_tip_node[pu];
-            if first != u32::MAX && last != u32::MAX && first < last {
-                let mut best_idx = last;
-                let mut best_d2 =
-                    (nodes[last as usize].position - p0).dot(nodes[last as usize].position - p0);
-                for cand in first..last {
-                    let diff = nodes[cand as usize].position - p0;
-                    let d2 = diff.dot(diff);
-                    if d2 < best_d2 {
-                        best_d2 = d2;
-                        best_idx = cand;
+            if first != u32::MAX && last != u32::MAX && first <= last {
+                let best_idx = if basal_anchor && !shifted {
+                    // Pick the highest interior node on the collar segment at or
+                    // below the bud's exit height so even short newly-woken
+                    // basal sprouts rise cleanly upward from the collar.
+                    let mut chosen = first;
+                    for cand in first..=last {
+                        if nodes[cand as usize].position.y <= p0.y + 1e-6 {
+                            chosen = cand;
+                        } else {
+                            break;
+                        }
+                    }
+                    chosen
+                } else {
+                    let mut best = last;
+                    let mut best_d2 = (nodes[last as usize].position - p0)
+                        .dot(nodes[last as usize].position - p0);
+                    for cand in first..last {
+                        let diff = nodes[cand as usize].position - p0;
+                        let d2 = diff.dot(diff);
+                        if d2 < best_d2 {
+                            best_d2 = d2;
+                            best = cand;
+                        }
+                    }
+                    best
+                };
+                par_node = best_idx;
+                if basal_anchor && !shifted {
+                    p0 = nodes[best_idx as usize].position;
+                    if best_idx != last {
+                        is_lateral = true;
                     }
                 }
-                par_node = best_idx;
             }
         }
         let r_base = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
@@ -628,7 +695,7 @@ fn convert_parts(
         };
         let h_y = to_yup(pose.headings[i]);
         let s_y = to_yup(pose.sides[i]);
-        let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
+        let steps = seg_substeps(i, s.length);
         let run_branch = if is_lateral || par_node == 0 {
             nodes.len() as u32
         } else {
@@ -684,11 +751,13 @@ fn convert_parts(
             node.base_radius = run_base_r;
             node.branch = run_branch;
             node.stem = is_main[i];
-            node.kind = if is_main[i] || r_st >= 0.05 * root_r {
-                NodeKind::Structural
-            } else {
-                NodeKind::Branch
-            };
+            node.kind =
+                if is_main[i] || (has_reiter && arena.seg_reiter(i) > 0.0) || r_st >= 0.05 * root_r
+                {
+                    NodeKind::Structural
+                } else {
+                    NodeKind::Branch
+                };
             if first_of_lateral {
                 node.codominant = codominance(r, par_r);
             }

@@ -84,7 +84,8 @@ fn every_preset_is_the_family_it_was() {
         // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
-        9_926_522_583_671_123_023,
+        // basitony-multistem appends /traits/form/basitony at wire 475.
+        968_882_942_867_032_145,
         "{}",
         digest(&text)
     );
@@ -167,7 +168,8 @@ fn every_walk_is_the_walk_it_was() {
         // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
-        4_074_952_985_331_066_320,
+        // basitony-multistem appends /traits/form/basitony at wire 475.
+        10_223_530_837_373_246_803,
         "{}",
         digest(&text)
     );
@@ -218,7 +220,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
-        8_348_873_997_893_301_515,
+        // basitony-multistem appends /traits/form/basitony at wire 475.
+        4_629_385_067_665_671_273,
         "{}",
         digest(&text)
     );
@@ -296,7 +299,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // palmate-compound-and-fan-fronds appends /canopy/{leafletFanSpread,leafletFanArc,leafletTaper} at wires 468-470.
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
-        15_960_510_906_278_232_356,
+        // basitony-multistem appends /traits/form/basitony at wire 475.
+        11_248_108_695_743_271_987,
         "{}",
         digest(&text)
     );

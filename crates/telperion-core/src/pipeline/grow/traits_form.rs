@@ -236,6 +236,12 @@ crate::catalogue::rows! {
             wire: 471, check: value(Site::Traits, 43, "oppositeBranching"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Proximal collar bud release and reiterative basal multi-stem propensity (0 single-stem acrotonic trunk, 1 strong basal/coppice reiteration); dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub basitony: f64 = "basitony" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 475, check: value(Site::Traits, 44, "basitony"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -287,6 +293,7 @@ impl Default for FormTraits {
             sympodial_order_decay: 0.0,
             crown_clear_strength: 0.0,
             opposite_branching: 0.0,
+            basitony: 0.0,
         }
     }
 }

@@ -143,11 +143,7 @@ impl SummerAssimilate {
     pub fn tip_g(&self, i: usize, arena: &Arena, traits: &Traits, mc: &ModelConstants) -> f64 {
         let s = &arena.segs[i];
         let g = traits.hydraulic_g(s.tip_v3()[2], s.path_len, mc);
-        // Softly normalized horizontal projection `(h_xy . bias) / (|h_xy| + 0.15)`:
-        // continuously differentiable (`C^1`), fades smoothly to 0 at vertical with zero jump.
-        // Coupled with each limb's inherited `drive` so dominant primary scaffolds break
-        // out of uniform cylindrical crowns (e.g. birch bottle-brush) into sweeping alpha
-        // boughs while subordinate twigs stay compact and conifers keep natural ragged whorls.
+        let reit = arena.stem_reiter(i);
         let site_reach = if s.order > 0 {
             let h = s.heading_v3();
             let hxy = h[0].hypot_fixed(h[1]);
@@ -161,7 +157,7 @@ impl SummerAssimilate {
         } else {
             1.0
         };
-        g * self.extension_factor_scaled(i, s.path_len, site_reach, traits)
+        g * self.extension_factor_scaled(i, s.path_len, site_reach, reit, traits)
     }
 
     /// Lower-bole self-pruning multiplier incorporating the seed's stand-clearing
@@ -178,8 +174,28 @@ impl SummerAssimilate {
         clear_be_with_extra(z, h_tree, is_main, drive, self.clear_extra, traits)
     }
 
+    /// Lower-bole self-pruning multiplier relaxed continuously by basal
+    /// reiteration `reit in [0, 1]` (`reit == 0.0` is bit-identical to `clear_mult`).
+    #[inline]
+    pub fn clear_mult_reiter(
+        &self,
+        z: f64,
+        h_tree: f64,
+        is_main: bool,
+        reit: f64,
+        drive: f32,
+        traits: &Traits,
+    ) -> f64 {
+        let base = self.clear_mult(z, h_tree, is_main, drive, traits);
+        if reit > 0.0 && base > 1.0 {
+            1.0 + (base - 1.0) * (1.0 - reit)
+        } else {
+            base
+        }
+    }
+
     pub fn extension_factor(&self, i: usize, path: f64, traits: &Traits) -> f64 {
-        self.extension_factor_scaled(i, path, 1.0, traits)
+        self.extension_factor_scaled(i, path, 1.0, 0.0, traits)
     }
 
     fn extension_factor_scaled(
@@ -187,13 +203,19 @@ impl SummerAssimilate {
         i: usize,
         path: f64,
         site_reach: f64,
+        reit: f64,
         traits: &Traits,
     ) -> f64 {
         let reach = (path - self.junction[i]).max(0.);
 
         let head = 1.0 + 4.0 * (self.junction[i] / traits.height_scale).powi(2);
-        let q =
-            self.dominance * self.reach_scale * reach * head / (traits.shoot_max_m * site_reach);
+        let dom = if reit > 0.0 {
+            let one_minus = 1.0 - reit;
+            self.dominance * one_minus * one_minus
+        } else {
+            self.dominance
+        };
+        let q = dom * self.reach_scale * reach * head / (traits.shoot_max_m * site_reach);
         1.0 / (1.0 + q.powi(8))
     }
 }
@@ -278,6 +300,8 @@ pub fn run_pass2a_summer_with_reach(
     // While walking the leader this stores its traversed renewal cost
     // at each section base. Lateral descendants inherit only their credit.
     let mut shared_renewal = vec![0.0; n];
+    let has_reiter = !arena.reiter.is_empty();
+    let mut reit_renewal = if has_reiter { vec![0.0; n] } else { Vec::new() };
     let dominance = 0.3 * super::trait_curves::smoothstep(0.55, 0.72, traits.apical_control);
     let mut c_gross = 0.0f64;
     let mut r_maint_due = 0.0f64;
@@ -290,6 +314,11 @@ pub fn run_pass2a_summer_with_reach(
             arena.segs[i].peak_distal_leaf = a_above_summer[i];
         }
         let s = &arena.segs[i];
+        let r_i = if has_reiter {
+            arena.stem_reiter(i)
+        } else {
+            0.0
+        };
         let s_eff = if s.peak_distal_leaf <= 0.0 {
             inv_pipe
         } else {
@@ -305,10 +334,34 @@ pub fn run_pass2a_summer_with_reach(
                 let beyond = ((p.path_len - fork) / p.length.max(mc.eps_div)).clamp(0., 1.);
                 let segment = 2. * (base_ps - path_sap_mid[parent]);
                 let traversed = segment * (1. - beyond);
-                shared_renewal[i] = shared_renewal[parent]
+                let ren = shared_renewal[parent]
                     + traits.apical_control.powi(2) * traversed * traits.c_wood_cr() / n_sap;
+                if has_reiter && !is_main[i] && r_i > 0.0 {
+                    reit_renewal[i] = ren;
+                    shared_renewal[i] = ren * (1.0 - r_i);
+                } else {
+                    shared_renewal[i] = ren;
+                }
                 if !is_main[i] {
                     junction[i] = fork;
+                }
+            } else if has_reiter && arena.stem_reiter(parent) > 0.0 {
+                let r_p = arena.stem_reiter(parent);
+                let p = &arena.segs[parent];
+                let fork = (s.path_len - s.length).min(p.path_len);
+                let beyond = ((p.path_len - fork) / p.length.max(mc.eps_div)).clamp(0., 1.);
+                let segment = 2. * (base_ps - path_sap_mid[parent]);
+                let traversed = segment * (1. - beyond);
+                let r_ren_fork = reit_renewal[parent]
+                    + traits.apical_control.powi(2) * traversed * traits.c_wood_cr() / n_sap;
+                if r_i > 0.0 {
+                    junction[i] = junction[parent];
+                    reit_renewal[i] = r_ren_fork;
+                    shared_renewal[i] = shared_renewal[parent];
+                } else {
+                    junction[i] = junction[parent] + r_p * (fork - junction[parent]);
+                    shared_renewal[i] =
+                        shared_renewal[parent] + r_p * (r_ren_fork - shared_renewal[parent]);
                 }
             } else {
                 junction[i] = junction[parent];
@@ -322,7 +375,13 @@ pub fn run_pass2a_summer_with_reach(
         let mid_path = (s.path_len - 0.5 * s.length).max(0.0);
         let l_mid = light.sample(mid);
         let p_mid_i = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
-        let clear_m = clear_be_with_extra(mid[2], h_tree, is_main[i], s.drive, clear_extra, traits);
+        let base_clear =
+            clear_be_with_extra(mid[2], h_tree, is_main[i], s.drive, clear_extra, traits);
+        let clear_m = if r_i > 0.0 && base_clear > 1.0 {
+            1.0 + (base_clear - 1.0) * (1.0 - r_i)
+        } else {
+            base_clear
+        };
         let c_be_i = traits.break_even_c(path_sap_mid[i], r_ls, n_sap) * clear_m
             - if is_main[i] { 0. } else { shared_renewal[i] };
         c_be_mid[i] = c_be_i;
@@ -421,19 +480,23 @@ pub fn run_pass2b_turnover(
         arena.segs[i].dormant_buds *= (1.0 - traits.bud_decay_rate).max(0.0);
 
         if arena.segs[i].terminal_alive() {
+            let reit = arena.seg_reiter(i);
+            let stem_reit = arena.stem_reiter(i);
             let tip = arena.segs[i].tip_v3();
             let l_tip = light.sample(tip);
             let g_tip = summer.tip_g(i, arena, traits, mc);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], arena.segs[i].path_len, mc);
             let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
-                * summer.clear_mult(
+                * summer.clear_mult_reiter(
                     tip[2],
                     h_tree,
                     summer.is_main[i],
+                    stem_reit,
                     arena.segs[i].drive,
                     traits,
                 );
-            let l_cap = traits.shoot_max_m * arena.segs[i].extension(traits, mc) * g_tip;
+            let l_cap =
+                traits.shoot_max_m * arena.segs[i].extension_with_reiter(reit, traits, mc) * g_tip;
             if p_tip <= c_be_tip - summer.shared_renewal[i] || l_cap < mc.min_flush_m {
                 arena.segs[i].flags &= !FLAG_TERMINAL_ALIVE;
             }
