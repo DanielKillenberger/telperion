@@ -400,8 +400,8 @@ impl Select {
         self.slot = sizes.slot as u32;
         if self.instances == 0 || self.levels.is_empty() {
             self.has_limbs = false;
-        self.has_sky_vis = false;
-        (self.compute, self.draw) = (None, None);
+            self.has_sky_vis = false;
+            (self.compute, self.draw) = (None, None);
             return;
         }
         self.reset = self
@@ -497,8 +497,8 @@ impl Select {
         )
         else {
             self.has_limbs = false;
-        self.has_sky_vis = false;
-        (self.compute, self.draw) = (None, None);
+            self.has_sky_vis = false;
+            (self.compute, self.draw) = (None, None);
             return;
         };
         self.compute = Some(bind::compute_group(

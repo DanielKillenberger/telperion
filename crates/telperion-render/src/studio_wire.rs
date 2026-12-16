@@ -191,9 +191,7 @@ fn read_opt_masses(r: &mut Reader<'_>) -> Result<Option<Vec<f32>>> {
                         "studio wire non-empty mass grid requires positive cell edge".into(),
                     ));
                 }
-                let valid_dim = |d: f32| {
-                    d >= 1.0 && d <= mass::CELLS as f32 && d.fract() == 0.0
-                };
+                let valid_dim = |d: f32| d >= 1.0 && d <= mass::CELLS as f32 && d.fract() == 0.0;
                 if !valid_dim(nx) || !valid_dim(ny) || !valid_dim(nz) {
                     return Err(RenderError::InvalidInput(
                         "studio wire mass grid dimensions out of range".into(),
@@ -231,30 +229,42 @@ fn bounds_valid(b: telperion_core::surface::Bounds) -> bool {
 fn validate_foliage(f: &telperion_core::mesh::Foliage) -> Result<()> {
     let e = &f.element;
     if !e.section_roundness.is_finite() || !e.stalk.is_finite() || e.stalk < 0.0 {
-        return Err(RenderError::InvalidInput("invalid element scalars in studio packet".into()));
+        return Err(RenderError::InvalidInput(
+            "invalid element scalars in studio packet".into(),
+        ));
     }
     if !e.coords.is_empty() && e.coords.len() != e.positions.len() * 2 {
-        return Err(RenderError::InvalidInput("element coords length mismatch in studio packet".into()));
+        return Err(RenderError::InvalidInput(
+            "element coords length mismatch in studio packet".into(),
+        ));
     }
     if !e.positions.iter().all(|&p| vec3_finite(p)) || !e.coords.iter().all(|c| c.is_finite()) {
-        return Err(RenderError::InvalidInput("non-finite element geometry in studio packet".into()));
+        return Err(RenderError::InvalidInput(
+            "non-finite element geometry in studio packet".into(),
+        ));
     }
     let inst = &f.instances;
     if !vec3_finite(inst.reference.min)
         || !vec3_finite(inst.reference.extent)
         || !inst.source_prefix.is_finite()
     {
-        return Err(RenderError::InvalidInput("non-finite foliage reference in studio packet".into()));
+        return Err(RenderError::InvalidInput(
+            "non-finite foliage reference in studio packet".into(),
+        ));
     }
     Ok(())
 }
 
 fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
     if !blade.span.iter().all(|v| v.is_finite()) || !blade.outline.iter().all(|v| v.is_finite()) {
-        return Err(RenderError::InvalidInput("non-finite leaf anatomy in studio packet".into()));
+        return Err(RenderError::InvalidInput(
+            "non-finite leaf anatomy in studio packet".into(),
+        ));
     }
     if !bounds_valid(mesh.bounds) {
-        return Err(RenderError::InvalidInput("invalid tree bounds in studio packet".into()));
+        return Err(RenderError::InvalidInput(
+            "invalid tree bounds in studio packet".into(),
+        ));
     }
     let m = mesh.motion;
     if ![
@@ -270,11 +280,15 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
     .iter()
     .all(|v| v.is_finite())
     {
-        return Err(RenderError::InvalidInput("non-finite motion rig in studio packet".into()));
+        return Err(RenderError::InvalidInput(
+            "non-finite motion rig in studio packet".into(),
+        ));
     }
     let c = &mesh.curve;
     if !c.lobe_depth.is_finite() || !c.twist_rate.is_finite() || !c.height.is_finite() {
-        return Err(RenderError::InvalidInput("non-finite curve scalars in studio packet".into()));
+        return Err(RenderError::InvalidInput(
+            "non-finite curve scalars in studio packet".into(),
+        ));
     }
     for p in &c.points {
         if !vec3_finite(p.centre)
@@ -285,7 +299,9 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
             || !vec3_finite(p.binormal)
             || !p.sky_visibility.is_finite()
         {
-            return Err(RenderError::InvalidInput("invalid curve point in studio packet".into()));
+            return Err(RenderError::InvalidInput(
+                "invalid curve point in studio packet".into(),
+            ));
         }
     }
     let n_points = c.points.len();
@@ -293,12 +309,19 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
     let n_sections = c.sections.len();
     for run in &c.runs {
         let end = (run.first as usize).checked_add(run.count as usize);
-        if end.is_none_or(|e| e > n_points) || !run.largest_radius.is_finite() || run.largest_radius < 0.0 {
-            return Err(RenderError::InvalidInput("curve run out of bounds in studio packet".into()));
+        if end.is_none_or(|e| e > n_points)
+            || !run.largest_radius.is_finite()
+            || run.largest_radius < 0.0
+        {
+            return Err(RenderError::InvalidInput(
+                "curve run out of bounds in studio packet".into(),
+            ));
         }
         if let Some(sec) = run.section {
             if (sec as usize) >= n_sections {
-                return Err(RenderError::InvalidInput("curve run section index out of bounds".into()));
+                return Err(RenderError::InvalidInput(
+                    "curve run section index out of bounds".into(),
+                ));
             }
         }
     }
@@ -315,7 +338,9 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
             || !cl.smallest_radius.is_finite()
             || !cl.errors.iter().all(|e| e.is_finite())
         {
-            return Err(RenderError::InvalidInput("invalid curve cluster in studio packet".into()));
+            return Err(RenderError::InvalidInput(
+                "invalid curve cluster in studio packet".into(),
+            ));
         }
     }
     for sec in &c.sections {
@@ -325,9 +350,14 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
             || !vec3_finite(sec.across)
             || !sec.flatness.is_finite()
             || !sec.corners.iter().flatten().all(|v| v.is_finite())
-            || !sec.rings.iter().all(|r| r.reach.is_finite() && r.rise.is_finite() && r.scale.is_finite())
+            || !sec
+                .rings
+                .iter()
+                .all(|r| r.reach.is_finite() && r.rise.is_finite() && r.scale.is_finite())
         {
-            return Err(RenderError::InvalidInput("non-finite curve section in studio packet".into()));
+            return Err(RenderError::InvalidInput(
+                "non-finite curve section in studio packet".into(),
+            ));
         }
     }
     for col in &c.collars {
@@ -335,7 +365,9 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
             .iter()
             .all(|v| v.is_finite())
         {
-            return Err(RenderError::InvalidInput("non-finite trunk collar in studio packet".into()));
+            return Err(RenderError::InvalidInput(
+                "non-finite trunk collar in studio packet".into(),
+            ));
         }
     }
     validate_foliage(&mesh.foliage)?;
@@ -381,8 +413,9 @@ pub(crate) fn encode_studio_packet(
         ));
     }
     let mesh_bytes = encode_tree_mesh(mesh)?;
-    let foliage_masses = (!mesh.foliage.instances.is_empty() && !mesh.foliage.element.levels.is_empty())
-        .then(|| mass::grid(&mesh.foliage.instances, crown_of(&mesh.foliage)));
+    let foliage_masses = (!mesh.foliage.instances.is_empty()
+        && !mesh.foliage.element.levels.is_empty())
+    .then(|| mass::grid(&mesh.foliage.instances, crown_of(&mesh.foliage)));
     let organ_masses = mesh.organ.as_ref().and_then(|o| {
         (!o.instances.is_empty() && !o.element.levels.is_empty())
             .then(|| mass::grid(&o.instances, crown_of(o)))
@@ -552,19 +585,24 @@ pub(crate) fn decode_wood_pick(bytes: &[u8]) -> Result<WoodPickSnapshot> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use telperion_core::{mesh, mesh::GrowthSession, presets::Preset};
+    use telperion_core::{mesh, mesh::GrowthSession, Family};
 
     #[test]
     fn studio_packet_round_trips_with_and_without_wind_maps() {
-        let mut oak = Preset::OregonWhiteOak.parameters();
-        oak.age = 12.0;
-        let built = mesh::drawn(&oak).expect("oak drawn");
+        let mut family = Family::default();
+        family.age = 12.0;
+        let built = mesh::drawn(&family).expect("tree drawn");
 
         for wind_maps in [false, true] {
             let bytes = encode_studio_packet(&built, 0.75, wind_maps).expect("encode");
             let decoded = decode_studio_packet(&bytes).expect("decode");
             assert_eq!(decoded.colouring, 0.75);
-            assert_eq!(decoded.blade.geometry, crate::material_atlas::anatomy(&built.foliage.element).unwrap().geometry);
+            assert_eq!(
+                decoded.blade.geometry,
+                crate::material_atlas::anatomy(&built.foliage.element)
+                    .unwrap()
+                    .geometry
+            );
             assert_eq!(decoded.mesh.bounds, built.bounds);
             assert_eq!(decoded.mesh.curve.points.len(), built.curve.points.len());
             assert_eq!(
@@ -583,9 +621,9 @@ mod tests {
 
     #[test]
     fn studio_packet_rejects_malformed_inputs() {
-        let mut oak = Preset::OregonWhiteOak.parameters();
-        oak.age = 8.0;
-        let built = mesh::drawn(&oak).expect("oak drawn");
+        let mut family = Family::default();
+        family.age = 8.0;
+        let built = mesh::drawn(&family).expect("tree drawn");
         let valid = encode_studio_packet(&built, 1.0, true).expect("encode");
 
         assert!(decode_studio_packet(b"BAD!").is_err());
@@ -655,9 +693,9 @@ mod tests {
 
     #[test]
     fn wood_pick_snapshot_matches_live_session_pick() {
-        let mut oak = Preset::OregonWhiteOak.parameters();
-        oak.age = 10.0;
-        let mut session = GrowthSession::begin(oak).expect("begin");
+        let mut family = Family::default();
+        family.age = 10.0;
+        let mut session = GrowthSession::begin(family).expect("begin");
         session.grow_to(10.0).expect("grow");
         let snap = session.pick_snapshot().expect("snapshot");
         let bytes = encode_wood_pick(&snap).expect("encode pick");

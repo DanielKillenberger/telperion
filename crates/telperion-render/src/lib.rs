@@ -350,7 +350,13 @@ impl Renderer {
             .flatten();
         if foliage_limbs.is_some() || organ_limbs.is_some() {
             let mut next_wind = wind::WindSolver::default();
-            next_wind.set_tree(&mesh.curve, mesh.motion, mesh.bounds, lazy_foliage, lazy_organ);
+            next_wind.set_tree(
+                &mesh.curve,
+                mesh.motion,
+                mesh.bounds,
+                lazy_foliage,
+                lazy_organ,
+            );
             let limb_cap = next_wind.limb_count().max(1) as u32;
             for limbs in [foliage_limbs, organ_limbs].into_iter().flatten() {
                 if limbs.iter().any(|&id| id >= limb_cap) {

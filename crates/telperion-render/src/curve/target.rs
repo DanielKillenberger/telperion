@@ -140,8 +140,12 @@ impl Shared {
             * 256;
         let per_min = u64::from(curve.count.max(1)) * 16;
         let blocks_min = u64::from(curve.count.div_ceil(256).max(1)) * 16;
-        let per = ((per_min as f64 * 1.25).ceil() as u64).min(max_binding).max(per_min);
-        let blocks = ((blocks_min as f64 * 1.25).ceil() as u64).min(max_binding).max(blocks_min);
+        let per = ((per_min as f64 * 1.25).ceil() as u64)
+            .min(max_binding)
+            .max(per_min);
+        let blocks = ((blocks_min as f64 * 1.25).ceil() as u64)
+            .min(max_binding)
+            .max(blocks_min);
         let bytes = Self::wanted(budgets);
         let output = U::STORAGE | U::COPY_SRC;
         Self {

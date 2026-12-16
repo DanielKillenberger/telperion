@@ -242,9 +242,27 @@ impl CurveGpu {
             })
             .collect();
         let sections = pack_sections(curve);
-        write_reused(gpu, &mut self.points, "curve points", bytemuck::cast_slice(&points), false);
-        write_reused(gpu, &mut self.clusters, "curve clusters", bytemuck::cast_slice(&clusters), true);
-        write_reused(gpu, &mut self.sections, "curve sections", bytemuck::cast_slice(&sections), true);
+        write_reused(
+            gpu,
+            &mut self.points,
+            "curve points",
+            bytemuck::cast_slice(&points),
+            false,
+        );
+        write_reused(
+            gpu,
+            &mut self.clusters,
+            "curve clusters",
+            bytemuck::cast_slice(&clusters),
+            true,
+        );
+        write_reused(
+            gpu,
+            &mut self.sections,
+            "curve sections",
+            bytemuck::cast_slice(&sections),
+            true,
+        );
         let per_slice = (BINDING / 256) * 256 / 4;
         let words = points.len() as u64 * POINT_WORDS as u64;
         self.point_slice = per_slice.min(words);
@@ -398,7 +416,11 @@ impl CurveGpu {
                 Budget::ZERO
             },
         ];
-        if self.shared.as_ref().is_none_or(|s| !s.fits(self.count, wanted)) {
+        if self
+            .shared
+            .as_ref()
+            .is_none_or(|s| !s.fits(self.count, wanted))
+        {
             self.forget();
             self.shared = Some(Shared::new(gpu, self, wanted));
         }
