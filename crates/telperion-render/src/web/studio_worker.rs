@@ -1,0 +1,205 @@
+//! Studio Web Worker bindings (`WebStudioWorker`) and synchronous pruning
+//! picker (`WebWoodPicker`): runs all CPU botanical growth, environment cuts,
+//! and pre-upload buffer packing off the main WebGPU render thread.
+use serde_json::json;
+use telperion_core::mesh::{self, GrowthSession, WoodPickSnapshot};
+use wasm_bindgen::prelude::*;
+
+use super::{
+    growing::{core_error, parsed},
+    js_error,
+};
+use crate::{
+    environment,
+    studio_wire::{decode_wood_pick, encode_studio_packet, encode_wood_pick},
+};
+
+/// Single-tree Studio growth worker state held inside a dedicated Web Worker.
+#[wasm_bindgen]
+pub struct WebStudioWorker {
+    session: Option<GrowthSession>,
+    last_pick: Option<Vec<u8>>,
+}
+
+impl Default for WebStudioWorker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[wasm_bindgen]
+impl WebStudioWorker {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        Self {
+            session: None,
+            last_pick: None,
+        }
+    }
+
+    /// Releases any retained `GrowthSession` and cached pick snapshot.
+    pub fn release(&mut self) {
+        self.session = None;
+        self.last_pick = None;
+    }
+
+    /// Whole years grown in the retained session, or 0 when none is held.
+    pub fn committed(&self) -> u32 {
+        self.session.as_ref().map_or(0, GrowthSession::committed)
+    }
+
+    /// Horizon of the retained session, or 0 when none is held.
+    pub fn horizon(&self) -> u32 {
+        self.session.as_ref().map_or(0, GrowthSession::horizon)
+    }
+
+    /// Builds a complete tree at its requested age (releasing any held session)
+    /// and returns a packed `STP1` buffer ready for zero-copy transfer.
+    pub fn build(
+        &mut self,
+        family: &str,
+        include_wind_maps: bool,
+    ) -> std::result::Result<Box<[u8]>, JsError> {
+        self.release();
+        let family = parsed(family)?;
+        let built = mesh::drawn(&family).map_err(core_error)?;
+        let bytes = encode_studio_packet(&built, 1.0, include_wind_maps).map_err(js_error)?;
+        Ok(bytes.into_boxed_slice())
+    }
+
+    /// Starts a retained `GrowthSession` for `family`, returning its horizon.
+    #[wasm_bindgen(js_name = beginGrowth)]
+    pub fn begin_growth(&mut self, family: &str) -> std::result::Result<u32, JsError> {
+        self.release();
+        let family = parsed(family)?;
+        let session = GrowthSession::begin(family).map_err(core_error)?;
+        let horizon = session.horizon();
+        self.session = Some(session);
+        Ok(horizon)
+    }
+
+    /// Replaces the light obstacles on the retained session.
+    #[wasm_bindgen(js_name = setObstacles)]
+    pub fn set_obstacles(&mut self, obstacles: &str) -> std::result::Result<(), JsError> {
+        let session = self
+            .session
+            .as_mut()
+            .ok_or_else(|| JsError::new("no growth session is active in the worker"))?;
+        let parsed = environment::obstacles(obstacles).map_err(js_error)?;
+        session.set_occluders(environment::occluders(&parsed));
+        Ok(())
+    }
+
+    /// Grows the retained session to `age` without packing a mesh (used before
+    /// applying a scheduled cut at an intermediate year).
+    #[wasm_bindgen(js_name = growTo)]
+    pub fn grow_to(&mut self, age: f64) -> std::result::Result<u32, JsError> {
+        let session = self
+            .session
+            .as_mut()
+            .ok_or_else(|| JsError::new("no growth session is active in the worker"))?;
+        session.grow_to(age).map_err(core_error)
+    }
+
+    /// Applies a pruning cut region to the retained session at its committed year.
+    pub fn cut(&mut self, region: &str) -> std::result::Result<String, JsError> {
+        let session = self
+            .session
+            .as_mut()
+            .ok_or_else(|| JsError::new("no growth session is active in the worker"))?;
+        let parsed = environment::region(region).map_err(js_error)?;
+        let out = session.cut(&parsed.solid()).map_err(core_error)?;
+        self.last_pick = None;
+        Ok(json!({
+            "severed": out.severed,
+            "removedSegments": out.removed_segments,
+            "removedCarbon": out.removed_carbon,
+            "removedReserve": out.removed_reserve,
+        })
+        .to_string())
+    }
+
+    /// Grows the retained session to `at`, draws it (`drawn_growth` when
+    /// `unfolding`, else seasonal `drawn` with `colouring`), and returns the
+    /// packed `STP1` packet. When `include_pick_wood` is true, also stages a
+    /// `WPK1` snapshot readable via `takePickWood`.
+    pub fn step(
+        &mut self,
+        at: f64,
+        unfolding: bool,
+        include_wind_maps: bool,
+        include_pick_wood: bool,
+    ) -> std::result::Result<Box<[u8]>, JsError> {
+        let session = self
+            .session
+            .as_mut()
+            .ok_or_else(|| JsError::new("no growth session is active in the worker"))?;
+        session.grow_to(at).map_err(core_error)?;
+        let (built, colouring) = if unfolding {
+            (session.drawn_growth(at).map_err(core_error)?, 0.0)
+        } else {
+            let c = session.colouring(at).map_err(core_error)?;
+            (session.drawn(at).map_err(core_error)?, c)
+        };
+        let bytes = encode_studio_packet(&built, colouring, include_wind_maps).map_err(js_error)?;
+        self.last_pick = if include_pick_wood {
+            let snap = session.pick_snapshot().map_err(core_error)?;
+            Some(encode_wood_pick(&snap).map_err(js_error)?)
+        } else {
+            None
+        };
+        Ok(bytes.into_boxed_slice())
+    }
+
+    /// Takes the `WPK1` wood-pick snapshot staged by the preceding `step`.
+    #[wasm_bindgen(js_name = takePickWood)]
+    pub fn take_pick_wood(&mut self) -> Option<Box<[u8]>> {
+        self.last_pick.take().map(Vec::into_boxed_slice)
+    }
+}
+
+/// Main-thread synchronous pruning ray-picker hydrated from `WPK1` bytes.
+#[wasm_bindgen]
+pub struct WebWoodPicker {
+    snapshot: WoodPickSnapshot,
+}
+
+#[wasm_bindgen]
+impl WebWoodPicker {
+    #[wasm_bindgen(js_name = fromBytes)]
+    pub fn from_bytes(bytes: &[u8]) -> std::result::Result<WebWoodPicker, JsError> {
+        let snapshot = decode_wood_pick(bytes).map_err(js_error)?;
+        Ok(Self { snapshot })
+    }
+
+    #[wasm_bindgen(js_name = pickWood)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn pick_wood(
+        &self,
+        x: f64,
+        y: f64,
+        z: f64,
+        ray_x: f64,
+        ray_y: f64,
+        ray_z: f64,
+        tolerance: f64,
+    ) -> std::result::Result<String, JsError> {
+        let hit = self
+            .snapshot
+            .pick_wood([x, y, z], [ray_x, ray_y, ray_z], tolerance)
+            .map_err(core_error)?;
+        Ok(match hit {
+            None => "null".into(),
+            Some(hit) => json!({
+                "segment": hit.segment,
+                "fraction": hit.fraction,
+                "drawn": hit.drawn,
+                "structural": hit.structural,
+                "axis": hit.axis,
+                "radius": hit.radius,
+                "distance": hit.distance,
+            })
+            .to_string(),
+        })
+    }
+}

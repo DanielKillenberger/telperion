@@ -41,6 +41,8 @@ import { ExportDialog } from "./ExportDialog";
 import { ExportWorkerClient, type SpecimenSnapshot } from "./export-client";
 import { createStage, type Stage } from "@telperion/render/rust-stage";
 import { type Held, type Job, type Kind, type Scene, release, stageRun } from "./grow-in";
+import { createMorphCoalescer } from "./grow-worker-run";
+import { GrowthWorkerClient } from "./growth-client";
 import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, LightingRigSwitcher, Telemetry } from "./Lighting";
 import { LightCycle, PairBar, useTwoTrees } from "./TwoTrees";
@@ -206,6 +208,7 @@ export function GrowerDev() {
     const canvas = canvasRef.current;
     if (canvas === null) return;
     let cancelled = false;
+    let growthWorker: GrowthWorkerClient | null = null;
     createStage(canvas, {
       poke: poke.events,
       onError: (message) => { if (!cancelled) setBuildError(message); },
@@ -216,11 +219,17 @@ export function GrowerDev() {
         stageRef.current = stage;
         const held: Held = { growth: null, family: null, scene: null };
         heldRef.current = held;
+        growthWorker = typeof Worker !== "undefined" ? new GrowthWorkerClient() : null;
         buildsRef.current = latestBuild(stageRun(stage, held, toFamily, {
           growing: setGrowing,
           built: (ms) => { lastBuildMs.current = ms; },
           cut: (event, outcome) => envRef.current?.cutMade(event, outcome),
-        }));
+        }, growthWorker ? {
+          worker: growthWorker,
+          // Always precompute leaf-to-limb maps off-thread in the worker so
+          // turning Wind or Push Branches on after a calm build never stalls the UI thread.
+          windActive: () => true,
+        } : undefined));
         setReady(true);
         setBuildError(null);
       },
@@ -228,9 +237,12 @@ export function GrowerDev() {
     );
     return () => {
       cancelled = true;
+      morphRef.current?.cancel();
       buildsRef.current?.dispose();
       buildsRef.current = null;
       if (heldRef.current !== null) release(heldRef.current);
+      growthWorker?.dispose();
+      growthWorker = null;
       stageRef.current?.dispose();
       stageRef.current = null;
       setReady(false);
@@ -437,7 +449,7 @@ export function GrowerDev() {
      played. A newer one abandons it between its draws. */
   const { restored } = two;
   const metaRef = useRef({ exploring: false, draftName: "", lookName: "", custom: false });
-  const submit = useCallback((next: GrowerParams, kind: Kind, grown?: Scene) => {
+  const submit = useCallback((next: GrowerParams, kind: Kind, grown?: Scene, onSettled?: () => void) => {
     if (kind !== "build") {
       stageRef.current?.setColliders?.(null);
     }
@@ -466,26 +478,49 @@ export function GrowerDev() {
       restored();
       envRef.current?.succeeded();
       stageRef.current?.frameIfWaiting();
+      onSettled?.();
     }, (error) => {
       /* A scene edit the grower refused is taken back by the editor, which
          says why: the tree and the scene that stood are grown again. */
-      if (grown && envRef.current?.failed(error)) return;
+      if (grown && envRef.current?.failed(error)) { onSettled?.(); return; }
       setBuildError(String(error));
       setRefused(true);
+      onSettled?.();
     });
   }, [restored]);
 
+  const morphRef = useRef<ReturnType<typeof createMorphCoalescer<GrowerParams>> | null>(null);
+  if (morphRef.current === null) {
+    morphRef.current = createMorphCoalescer<GrowerParams>((next, done) => {
+      if (!pairUp.current) stageRef.current?.frameNext();
+      const cancel = submit(next, "build", undefined, done);
+      return () => { cancel?.(); };
+    });
+  }
+  useEffect(() => () => { morphRef.current?.cancel(); }, []);
+
   useEffect(() => {
-    if (!ready) return;
+    if (!ready) {
+      morphRef.current?.cancel();
+      return;
+    }
     setGrowing(null);
     /* The pair has the canvas: whatever was building or growing in stops
        between its draws, its held growth is let go, and nothing is
        submitted until the way back, which builds these params again. */
     if (two.holding) {
+      morphRef.current?.cancel();
       cancelRef.current?.();
       if (heldRef.current !== null) release(heldRef.current);
       return;
     }
+    if (exploring) {
+      // Non-starving coalesced morphing: keeps intermediate drag previews
+      // updating while always converging on the final dragged coordinates.
+      morphRef.current?.schedule(params);
+      return;
+    }
+    morphRef.current?.cancel();
     let cancelBuild: (() => void) | undefined;
     const build = (): void => {
       try {
@@ -504,16 +539,15 @@ export function GrowerDev() {
        is the one number that says whether rebuilding per notch would
        hold the slider still. A tree at depth is still built at depth -
        this defers, it does not coarsen. */
-    if (!exploring && lastBuildMs.current <= BUILD_LIVE_MS) {
+    if (lastBuildMs.current <= BUILD_LIVE_MS) {
       build();
       return () => { cancelBuild?.(); };
     }
     /* The way back from a pair builds the tree that was up, and the stage
        hands back the camera it was looked at with: nothing is framed. */
     const handle = window.setTimeout(() => {
-      if (exploring && !pairUp.current) stageRef.current?.frameNext();
       build();
-    }, exploring && lastBuildMs.current <= 50 ? 16 : BUILD_SETTLE_MS);
+    }, BUILD_SETTLE_MS);
     return () => { window.clearTimeout(handle); cancelBuild?.(); };
 
     /* Outside Blend, frame once off the first real tree. Avoid moving the
@@ -530,12 +564,18 @@ export function GrowerDev() {
   /* A pair is drawn whole, and the renderer puts the single tree's view
      back itself, so this follows the editor's view and never the pair. */
   useEffect(() => {
-    if (!ready) return;
+    if (!ready) {
+      morphRef.current?.cancel();
+      return;
+    }
     stageRef.current?.setView(exploring ? "whole" : view);
   }, [view, ready, exploring]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready) {
+      morphRef.current?.cancel();
+      return;
+    }
     const stage = stageRef.current;
     if (!stage) return;
     const base = stage.scene();

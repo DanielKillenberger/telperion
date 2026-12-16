@@ -26,6 +26,105 @@ pub struct WoodHit {
     pub distance: f64,
 }
 
+/// One drawn piece of a segment paired with its structural segment pose,
+/// for synchronous ray-picking off the worker thread.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WoodPickPiece {
+    pub a: [f64; 3],
+    pub b: [f64; 3],
+    pub radius: f64,
+    pub segment: u32,
+    pub from: f64,
+    pub to: f64,
+    pub pose_base: [f64; 3],
+    pub pose_tip: [f64; 3],
+    pub rest_axis: [f64; 3],
+    pub structural_radius: f64,
+}
+
+/// Self-contained snapshot of a committed tree's summer wood pieces and
+/// structural segment poses so pruning picks run synchronously on the UI
+/// thread while the `GrowthSession` lives in a Web Worker.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WoodPickSnapshot {
+    pieces: Vec<WoodPickPiece>,
+}
+
+fn validate_ray(origin: [f64; 3], ray: [f64; 3], tolerance: f64) -> Result<(Vec3, Vec3)> {
+    let (o, d) = (
+        Vec3::new(origin[0], origin[1], origin[2]),
+        Vec3::new(ray[0], ray[1], ray[2]),
+    );
+    let sound = o.is_finite() && d.is_finite() && d.length() > 0.0;
+    if !sound || !tolerance.is_finite() || tolerance < 0.0 {
+        return Err(Error::InvalidInput("wood pick ray"));
+    }
+    Ok((o, d.normalized()))
+}
+
+fn rest_axis(base: [f64; 3], tip: [f64; 3]) -> [f64; 3] {
+    let rest: [f64; 3] = std::array::from_fn(|k| tip[k] - base[k]);
+    let length = rest.iter().map(|c| c * c).sum::<f64>().sqrt().max(1e-300);
+    rest.map(|c| c / length)
+}
+
+impl WoodPickSnapshot {
+    pub fn from_pieces(pieces: Vec<WoodPickPiece>) -> Self {
+        Self { pieces }
+    }
+
+    pub fn pieces(&self) -> &[WoodPickPiece] {
+        &self.pieces
+    }
+
+    pub fn pick_wood(
+        &self,
+        origin: [f64; 3],
+        ray: [f64; 3],
+        tolerance: f64,
+    ) -> Result<Option<WoodHit>> {
+        let (o, d) = validate_ray(origin, ray, tolerance)?;
+        if self.pieces.is_empty() {
+            return Ok(None);
+        }
+        let mut best: Option<(f64, f64, &WoodPickPiece)> = None;
+        for piece in &self.pieces {
+            let a = Vec3::new(piece.a[0], piece.a[1], piece.a[2]);
+            let b = Vec3::new(piece.b[0], piece.b[1], piece.b[2]);
+            let (t, s, gap) = nearest(o, d, a, b);
+            let met = gap <= piece.radius + tolerance * t;
+            if met && best.is_none_or(|(least, ..)| t < least) {
+                best = Some((t, s, piece));
+            }
+        }
+        let Some((distance, s, piece)) = best else {
+            return Ok(None);
+        };
+        let fraction = piece.from + (piece.to - piece.from) * s;
+        let (from, to) = (piece.pose_base, piece.pose_tip);
+        let at: [f64; 3] = std::array::from_fn(|k| from[k] + (to[k] - from[k]) * fraction);
+        let run: [f64; 3] = std::array::from_fn(|k| to[k] - from[k]);
+        let length = run.iter().map(|c| c * c).sum::<f64>().sqrt();
+        let run = if length > 0.0 {
+            run.map(|c| c / length)
+        } else {
+            piece.rest_axis
+        };
+        let a = Vec3::new(piece.a[0], piece.a[1], piece.a[2]);
+        let b = Vec3::new(piece.b[0], piece.b[1], piece.b[2]);
+        let drawn = a + (b - a) * s;
+        Ok(Some(WoodHit {
+            segment: piece.segment,
+            fraction,
+            drawn: [drawn.x, drawn.y, drawn.z],
+            structural: world(at),
+            axis: world(run),
+            radius: piece.structural_radius,
+            distance,
+        }))
+    }
+}
+
 /// One drawn piece of a segment: its ends, its drawn radius, and the shares
 /// of its segment it spans.
 struct Piece {
@@ -109,6 +208,45 @@ fn nearest(o: Vec3, d: Vec3, a: Vec3, b: Vec3) -> (f64, f64, f64) {
 }
 
 impl GrowthSession {
+    /// Captures a self-contained snapshot of the committed summer wood pieces
+    /// and structural poses so a UI thread can run `pick_wood` synchronously
+    /// without holding the `GrowthSession`.
+    pub fn pick_snapshot(&mut self) -> Result<WoodPickSnapshot> {
+        if self.inner.committed() == 0 {
+            return Ok(WoodPickSnapshot::default());
+        }
+        if self.wood.is_none() {
+            self.wood = Some(Wood::of(self)?);
+        }
+        let pose = self.inner.try_sag()?;
+        let segs = &self.inner.arena().segs;
+        let pieces = self
+            .wood
+            .as_ref()
+            .expect("made above")
+            .pieces
+            .iter()
+            .map(|piece| {
+                let idx = piece.segment as usize;
+                let held = &segs[idx];
+                let (base, tip) = (held.base_v3(), held.tip_v3());
+                WoodPickPiece {
+                    a: [piece.a.x, piece.a.y, piece.a.z],
+                    b: [piece.b.x, piece.b.y, piece.b.z],
+                    radius: piece.radius,
+                    segment: piece.segment,
+                    from: piece.from,
+                    to: piece.to,
+                    pose_base: pose.bases[idx],
+                    pose_tip: pose.tips[idx],
+                    rest_axis: rest_axis(base, tip),
+                    structural_radius: (held.section / std::f64::consts::PI).sqrt(),
+                }
+            })
+            .collect();
+        Ok(WoodPickSnapshot::from_pieces(pieces))
+    }
+
     /// The living wood a ray meets first, as the committed year draws it in
     /// summer: the pose `cut` tests. `ray` need not be a unit vector. The
     /// ray meets wood it passes within the wood's drawn radius of, widened by
@@ -122,21 +260,13 @@ impl GrowthSession {
         ray: [f64; 3],
         tolerance: f64,
     ) -> Result<Option<WoodHit>> {
-        let (o, d) = (
-            Vec3::new(origin[0], origin[1], origin[2]),
-            Vec3::new(ray[0], ray[1], ray[2]),
-        );
-        let sound = o.is_finite() && d.is_finite() && d.length() > 0.0;
-        if !sound || !tolerance.is_finite() || tolerance < 0.0 {
-            return Err(Error::InvalidInput("wood pick ray"));
-        }
+        let (o, d) = validate_ray(origin, ray, tolerance)?;
         if self.inner.committed() == 0 {
             return Ok(None);
         }
         if self.wood.is_none() {
             self.wood = Some(Wood::of(self)?);
         }
-        let d = d.normalized();
         let pieces = &self.wood.as_ref().expect("made above").pieces;
         let mut best: Option<(f64, f64, &Piece)> = None;
         for piece in pieces {
@@ -164,9 +294,7 @@ impl GrowthSession {
         let run = if length > 0.0 {
             run.map(|c| c / length)
         } else {
-            let rest: [f64; 3] = std::array::from_fn(|k| tip[k] - base[k]);
-            let length = rest.iter().map(|c| c * c).sum::<f64>().sqrt().max(1e-300);
-            rest.map(|c| c / length)
+            rest_axis(base, tip)
         };
         let drawn = piece.a + (piece.b - piece.a) * s;
         Ok(Some(WoodHit {

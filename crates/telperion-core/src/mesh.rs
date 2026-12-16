@@ -398,7 +398,7 @@ impl GrowthSession {
 
 #[path = "mesh_pick.rs"]
 mod pick;
-pub use pick::WoodHit;
+pub use pick::{WoodHit, WoodPickPiece, WoodPickSnapshot};
 
 #[cfg(test)]
 #[path = "mesh_detail_tests.rs"]

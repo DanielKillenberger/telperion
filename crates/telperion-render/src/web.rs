@@ -32,6 +32,8 @@ mod pair;
 /// The timing protocol as a page runs it, kept beside this file rather than in
 /// it so neither outgrows the project's line rule.
 mod session;
+/// Studio off-thread growth worker and synchronous wood-pick snapshot.
+mod studio_worker;
 
 #[cfg(target_arch = "wasm32")]
 pub use forest::WebForestRenderer;

@@ -408,8 +408,21 @@ impl Foliage {
     }
 
     pub fn submit(&mut self, gpu: &Gpu, foliage: &mesh::Foliage, level: Level) -> Option<Bounds> {
+        self.submit_with_prepared(gpu, foliage, level, None, None)
+    }
+
+    pub(crate) fn submit_with_prepared(
+        &mut self,
+        gpu: &Gpu,
+        foliage: &mesh::Foliage,
+        level: Level,
+        masses: Option<&[f32]>,
+        limbs: Option<&[u32]>,
+    ) -> Option<Bounds> {
         let element = self.drawn(&foliage.element);
-        let crown = self.select.submit(gpu, foliage, &element, level);
+        let crown = self
+            .select
+            .submit_with_prepared(gpu, foliage, &element, level, masses, limbs);
         self.submit_element(gpu, &element);
         crown
     }

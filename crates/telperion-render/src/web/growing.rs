@@ -86,6 +86,25 @@ impl WebRenderer {
         live.redraw.ask();
         Ok(submitted_json(&submitted))
     }
+    /// Uploads a pre-packed `STP1` Studio worker packet onto the GPU without
+    /// running CPU growth, mass grid binning, or wind spatial mapping on the
+    /// render thread.
+    #[wasm_bindgen(js_name = submitStudio)]
+    pub fn submit_studio(
+        &self,
+        family: &str,
+        packet: &[u8],
+    ) -> std::result::Result<String, JsError> {
+        let family = parsed(family)?;
+        let decoded = crate::studio_wire::decode_studio_packet(packet).map_err(js_error)?;
+        let mut live = self.borrow()?;
+        let submitted = live.renderer.submit_studio(&decoded).map_err(js_error)?;
+        live.release_peer();
+        live.renderer.set_family(&family);
+        live.renderer.set_colouring(decoded.colouring);
+        live.redraw.ask();
+        Ok(submitted_json(&submitted))
+    }
 }
 
 /// The parameters as the page sent them, parsed.
