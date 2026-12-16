@@ -71,19 +71,19 @@ They remain live, their `rows!` declaration in `crates/telperion-core/src/pipeli
 
 ## 100% Bit-Identical Output Verification (All 12 Shipped Presets)
 
-Proven by `crates/telperion-core/tests/retire_bit_identity.rs` comparing exact FNV-1a hashes of `curve`, `wood`, `foliage`, and flower `organ` outputs recorded BEFORE edits (`origin/master` `98fd21bf`) against AFTER edits:
+Proven by `crates/telperion-core/tests/retire_bit_identity.rs` using exhaustive struct destructuring across every field of `TreeMesh` (`curve` including `sections` and `collars`, `wood` including `bounds` and chunk `sky_visibility`, `foliage` and flower `organ` including `reference`, `anatomy`, `levels`, `level_indices`, `sky_visibility`, plus `bounds` and `motion`) compared against untouched `origin/master` (`98fd21bf`):
 
-| Preset | Curve Hash | Wood Hash | Foliage Hash | Flower Organ Hash | Match |
-|---|---|---|---|---|---|
-| `ordinary` | `0x133ea05fe13e5e13` | `0xdcc02d549be3f390` | `0xa62ffef0e093938a` | `0x0000000000000000` | ✅ 100% |
-| `oregon-white-oak` | `0x5e54479fb0a25d56` | `0x3ebffcea384a4805` | `0xfbd195dcfd11d457` | `0x0000000000000000` | ✅ 100% |
-| `norway-spruce` | `0x38dade6aa4241d9d` | `0x81a0c125d96a6993` | `0xb0cbe5a3ef579ab4` | `0x0000000000000000` | ✅ 100% |
-| `scots-pine` | `0x9f4e7b8267683178` | `0xc2806e2012740c0f` | `0x8c2e58e72bd27686` | `0x0000000000000000` | ✅ 100% |
-| `japanese-maple` | `0x6544a099b57c66aa` | `0x22db9a0505d68483` | `0x79c1c887736fcecc` | `0x0000000000000000` | ✅ 100% |
-| `european-beech` | `0xc95593ace1d39ff3` | `0x71707948b43f0e09` | `0x856e15a60935a11e` | `0x0000000000000000` | ✅ 100% |
-| `silver-birch` | `0x8054321490832515` | `0x619f58f5688845a6` | `0x4a892eee561b72aa` | `0x0000000000000000` | ✅ 100% |
-| `weeping-willow` | `0x77877a52c65acc8a` | `0x8f29c7353fd34470` | `0x9ed0c7a05af4158a` | `0x0000000000000000` | ✅ 100% |
-| `date-palm` | `0xa5f5104d436a3f0e` | `0x013257a4ed6039b9` | `0xa52d5d7cf4f296e9` | `0x0000000000000000` | ✅ 100% |
-| `yoshino-cherry` | `0x23053c7244b46c2d` | `0x8d07a469f6f339a3` | `0x2577175ee49edd75` | `0x8b1d1985f724d826` | ✅ 100% |
-| `telperion` | `0x7a82b6ae239882db` | `0xe2aac8d2de72a55c` | `0x1d01517174edce32` | `0x9a1e4607b5e6af85` | ✅ 100% |
-| `laurelin` | `0x68416cbaed510636` | `0xd901c132f92c4db2` | `0x0ac294135f83c83e` | `0x2f58b38ee596c970` | ✅ 100% |
+| Preset | Curve Hash | Wood Hash | Foliage Hash | Flower Organ Hash | Bounds+Motion Hash | Match |
+|---|---|---|---|---|---|---|
+| `ordinary` | `0x5a2613bb53084b47` | `0xc4fb1e8536fed4df` | `0x0c234ab78d8e8b35` | `0x0000000000000000` | `0x75d73bf61c21c628` | ✅ 100% |
+| `oregon-white-oak` | `0x518c4929c8a11cdc` | `0xbcf2671a878fe49f` | `0x2cc8c86d9a3fb504` | `0x0000000000000000` | `0xd1b5055bdcfd27c4` | ✅ 100% |
+| `norway-spruce` | `0x90b145e4f97e23e2` | `0x9d9baa2d7da0a6dd` | `0xe5e26f08a417e647` | `0x0000000000000000` | `0x88f920d69d15d40b` | ✅ 100% |
+| `scots-pine` | `0x3a0dadedfc29dd5e` | `0x2db6bbc976a86748` | `0x98f02ba1e1576009` | `0x0000000000000000` | `0x203fdbae30b86d44` | ✅ 100% |
+| `japanese-maple` | `0x1aaf14ddaa8ac9a7` | `0x8dcd280e5f3a314d` | `0xd6427d38a5ac3053` | `0x0000000000000000` | `0x89fb9ee9404e1415` | ✅ 100% |
+| `european-beech` | `0xc4cbad5bee353faf` | `0x8a98fda39cfceeb9` | `0x7abb49b1c5932540` | `0x0000000000000000` | `0xe608cde03cf6bad5` | ✅ 100% |
+| `silver-birch` | `0xdfb81f949dd68314` | `0x0a5490cd26f09be7` | `0x6a5a63c3bab80675` | `0x0000000000000000` | `0xd13fe6ab1ce3ec94` | ✅ 100% |
+| `weeping-willow` | `0x576b98e24ffb8d63` | `0xec811ef674def7fe` | `0xf940e17e13209118` | `0x0000000000000000` | `0xd28d801439943b54` | ✅ 100% |
+| `date-palm` | `0xf7e2b95938d18851` | `0xa47571682ffd4a68` | `0x893bdbc977fdd597` | `0x0000000000000000` | `0xdbb65601ed587612` | ✅ 100% |
+| `yoshino-cherry` | `0x9e4d1d5c84a01d83` | `0x54a7b94933555a38` | `0xe23020bd08f7d300` | `0x68ac334e37f73297` | `0xb5fbe6494bc22d3c` | ✅ 100% |
+| `telperion` | `0x7366aa137eeda0ba` | `0x858800773c44801b` | `0x6656afc094c9478a` | `0xc735e51dc0c53a40` | `0xe58b7386b3d970f3` | ✅ 100% |
+| `laurelin` | `0x2fcf5f58041682f4` | `0x0b628a8eb60839e3` | `0x40c74824efaea57b` | `0x70666ce9ce75b6dd` | `0xcd1739ec486ca082` | ✅ 100% |
