@@ -3904,6 +3904,15 @@ Proximal collar bud release and reiterative basal multi-stem propensity (0 singl
 - checked: Traits site, rank 44, as invalid value `basitony`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
 
+### `/traits/form/crownArrest`
+
+Determinate flat-topped, umbrella, tabular, and candelabra crown arrest at release height (`apicalRelaxHeightM`, or `heightScale` when zero): arrests vertical central-leader elongation, releases stout radiating summit boughs, and flattens upper shoots into a horizontal umbrella canopy; dormant at zero.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 45, as invalid value `crownArrest`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
 ## `/traits/roots`
 
 ### `/traits/roots/plate`

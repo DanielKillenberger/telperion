@@ -24,6 +24,23 @@ pub(super) fn sample_path(
     distance: &[f64],
     samples: &mut Vec<Sample>,
 ) {
+    sample_unshaped(tree, height, params, extra, paths, run, distance, samples);
+    if let Some(section) = super::section::of(tree, paths, run) {
+        super::section::reshape(section, samples);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sample_unshaped(
+    tree: &Tree,
+    height: f64,
+    params: &SurfaceParams,
+    extra: SurfaceExtra,
+    paths: &Paths,
+    run: &Run,
+    distance: &[f64],
+    samples: &mut Vec<Sample>,
+) {
     samples.clear();
     let path_nodes = &paths.nodes[run.start..run.end];
     let burial = params.flare_depth * height;
@@ -38,7 +55,39 @@ pub(super) fn sample_path(
     } else {
         let parent = &paths.runs[run.parent];
         let bearer = &paths.nodes[parent.start..parent.end];
-        let offset = if parent.trunk {
+        let socket_k = run.socket - parent.start;
+        let pw = stool::parenchyma_swell_weight(tree);
+        let parent_samples_len = bearer.len() + usize::from(parent.trunk && burial > 0.0);
+        // Conservative upper bound on any sample radius along `bearer` (`girth * swelling + relief`
+        // or compound-stool flare) so parent resampling never skips a swollen run that smooths.
+        let r_bound_scale = if parent.trunk {
+            1.0
+        } else {
+            params.fork_swell.max(1.0) + 2.0 * (1.0 - pw)
+        };
+        let parent_smoothed = pw > 0.0
+            && parent_samples_len >= 4
+            && socket_k > 0
+            && socket_k + 1 < bearer.len()
+            && (!tree.basal_reiters.is_empty()
+                || bearer.iter().any(|&n| {
+                    tree.nodes[n].radius * flare(tree.nodes[n].position.y) * r_bound_scale > 0.035
+                }));
+        let offset = if parent_smoothed {
+            let mut parent_samples = Vec::new();
+            sample_unshaped(
+                tree,
+                height,
+                params,
+                extra,
+                paths,
+                parent,
+                distance,
+                &mut parent_samples,
+            );
+            let node_offset = parent_samples.len() - bearer.len();
+            parent_samples[socket_k + node_offset].p - tree.nodes[bearer[socket_k]].position
+        } else if parent.trunk {
             Vec3::ZERO
         } else {
             let mut off = relief(
@@ -47,7 +96,7 @@ pub(super) fn sample_path(
                 bearer,
                 distance,
                 params.fork_swell,
-                run.socket - parent.start,
+                socket_k,
             )
             .0;
             if !tree.basal_reiters.is_empty() && paths.runs[parent.parent].trunk {
@@ -57,7 +106,7 @@ pub(super) fn sample_path(
                 let b_first = bearer[1];
                 let b_away =
                     (tree.nodes[b_first].position - tree.nodes[b_att].position).normalized();
-                let pw = stool::column_weight(
+                let col_w = stool::column_weight(
                     tree,
                     trunk_nodes,
                     true,
@@ -66,8 +115,8 @@ pub(super) fn sample_path(
                     tree.nodes[b_att].position,
                     b_away,
                 );
-                off = off * (1.0 - pw);
-                if pw > 0.0 {
+                off = off * (1.0 - col_w);
+                if col_w > 0.0 {
                     off += stool::bearer_shift_at(
                         tree,
                         height,
@@ -76,7 +125,7 @@ pub(super) fn sample_path(
                         bearer,
                         trunk_nodes,
                         &flare,
-                        pw,
+                        col_w,
                         tree.nodes[path_nodes[0]].position.y,
                     );
                 }
@@ -103,9 +152,6 @@ pub(super) fn sample_path(
                 tree, height, params, extra, path_nodes, bearer, &flare, stool_w, samples,
             );
         }
-    }
-    if let Some(section) = super::section::of(tree, paths, run) {
-        super::section::reshape(section, samples);
     }
 }
 
@@ -243,6 +289,7 @@ fn branch_run(
         attach_pos,
         away,
     );
+    let pw = stool::parenchyma_swell_weight(tree);
     let (p0, r0) = if is_basal_stem {
         let sink_down = (1.25 * pr).min(attach_pos.y.max(0.0));
         let p_sink = Vec3::new(attach_pos.x, attach_pos.y - sink_down, attach_pos.z);
@@ -253,8 +300,9 @@ fn branch_run(
         let sink = (params.fork_socket * pr).min(params.socket_containment * inscribed);
         let contained = (inscribed * inscribed - sink * sink).max(0.0).sqrt() / (1.0 + depth);
         let p_ord = attach_pos + away * (-sink);
-        let r_ord =
-            (nodes[first].start_radius * swell).min(contained) * flare(nodes[attach].position.y);
+        let swell_eff = if pw > 0.0 { swell + 0.16 * pw } else { swell };
+        let r_ord = (nodes[first].start_radius * swell_eff).min(contained)
+            * flare(nodes[attach].position.y);
         (p_ord, r_ord)
     };
     samples.push(Sample {
@@ -275,6 +323,10 @@ fn branch_run(
         let mut r_k = (girth * swelling + extra) * flare(nodes[i].position.y);
         if is_basal_stem && stool_w == 0.0 && k == 1 && r_k > r0 {
             r_k = r0;
+        } else if !is_basal_stem && pw > 0.0 && k == 1 && r_k > r0 {
+            // Prevent a parenchyma-swollen branch exit from ballooning wider than its
+            // buried collar ring (which reads as a protruding cylindrical cap lip).
+            r_k += pw * (r0 - r_k);
         }
         samples.push(Sample {
             p: nodes[i].position + shift,
@@ -305,7 +357,12 @@ fn relief(
     }
     let r = nodes[i].radius;
     let strength = (swell - 1.0) / (swell - 1.0 + 0.48);
-    let weight = strength * smoothstep(0.011, 0.024, r);
+    let pw = stool::parenchyma_swell_weight(tree);
+    let weight = if pw > 0.0 {
+        strength * smoothstep(0.011, 0.024, r) * (1.0 - pw)
+    } else {
+        strength * smoothstep(0.011, 0.024, r)
+    };
     if weight == 0.0 || tree.in_clothing(first) {
         return (Vec3::ZERO, 0.0);
     }

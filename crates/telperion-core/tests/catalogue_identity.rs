@@ -86,9 +86,10 @@ fn every_preset_is_the_family_it_was() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401), keeps 5 live /skeleton/bias/supernatural rows, compacts wires 0..400.
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401 (402 total rows).
         // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15),
-        // appends /surface/{cambialFluting,spiralGrain} (wires 401-402), and updates Laurelin & Telperion.
-        12_661_818_593_126_697_089,
+        // appends /surface/{cambialFluting,spiralGrain} (wires 402-403), and updates Laurelin & Telperion.
+        14_000_869_106_425_480_851,
         "{}",
         digest(&text)
     );
@@ -171,9 +172,10 @@ fn every_walk_is_the_walk_it_was() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
         // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15),
-        // appends /surface/{cambialFluting,spiralGrain} (wires 401-402), and updates Laurelin & Telperion.
-        8_570_897_871_535_805_870,
+        // appends /surface/{cambialFluting,spiralGrain} (wires 402-403), and updates Laurelin & Telperion.
+        942_036_424_462_926_797,
         "{}",
         digest(&text)
     );
@@ -220,9 +222,10 @@ fn every_override_reads_and_writes_as_it_did() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401) and tests supernatural optional overrides.
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
         // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15)
-        // and appends /surface/{cambialFluting,spiralGrain} (wires 401-402).
-        11_341_035_792_791_369_635,
+        // and appends /surface/{cambialFluting,spiralGrain} (wires 402-403).
+        9_015_466_486_209_644_941,
         "{}",
         digest(&text)
     );
@@ -302,9 +305,10 @@ fn every_refusal_is_the_refusal_it_was() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
         // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15)
-        // and appends /surface/{cambialFluting,spiralGrain} (wires 401-402).
-        6_583_113_208_988_644_335,
+        // and appends /surface/{cambialFluting,spiralGrain} (wires 402-403).
+        9_723_024_423_441_048_633,
         "{}",
         digest(&text)
     );

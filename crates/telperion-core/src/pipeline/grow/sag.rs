@@ -420,7 +420,12 @@ fn sag_into(
                     // while columnar monocots (`secondary_growth == 0`) still stand upright.
                     let g_eff = greenness * (0.50 + 0.50 * greenness);
                     let active = g_eff + (1.0 - g_eff) * (1.0 - traits.secondary_growth);
-                    let raw_up = lean * 0.12 * active * response;
+                    let arrest_keep = if traits.crown_arrest > 0.0 {
+                        1.0 - traits.crown_release_at(base_pos[2])
+                    } else {
+                        1.0
+                    };
+                    let raw_up = lean * 0.12 * active * response * arrest_keep;
                     let delta_up = raw_up / (1.0 + raw_up / 0.06);
                     if delta_up > 1e-12 {
                         let up_ax = unit_or(cross(h_turned, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);
@@ -449,7 +454,12 @@ fn sag_into(
                 // Lateral posture responds to inclination independently of
                 // how buds are arranged around the parent.
                 let reach = fast_hypot(mid_p[0], mid_p[1]);
-                let goal = traits.bough_pitch_at(s.pa, reach).sin_fixed();
+                let goal_raw = traits.bough_pitch_at(s.pa, reach).sin_fixed();
+                let goal = if traits.crown_arrest > 0.0 && goal_raw > 0.0 {
+                    goal_raw * (1.0 - traits.crown_ceiling_at(mid_p[2]))
+                } else {
+                    goal_raw
+                };
                 let (lift, recovery) = if h_turned[2] < goal {
                     let deficit = goal - h_turned[2];
                     let lift = traits.branch_activity()
@@ -495,7 +505,13 @@ fn sag_into(
                             2.5 * traits.shoot_max_m,
                             s.path_len,
                         );
-                        let raw_up = lean * 0.12 * active * response * reit * collar_fade;
+                        let arrest_keep = if traits.crown_arrest > 0.0 {
+                            1.0 - traits.crown_release_at(base_pos[2])
+                        } else {
+                            1.0
+                        };
+                        let raw_up =
+                            lean * 0.12 * active * response * reit * collar_fade * arrest_keep;
                         let delta_up = raw_up / (1.0 + raw_up / 0.06);
                         if delta_up > 1e-12 {
                             let up_ax = unit_or(cross(h_turned, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);

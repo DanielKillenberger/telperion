@@ -6,7 +6,7 @@ after: studio-decoupled-growth-fps
 
 ## Goal
 
-Retire the rigid pre-botanical periodic cylinder-fluting rows (`/surface/lobes`, `/surface/lobeDepth`, `/surface/twistRate`) that stamped `1 + lobe_depth * cos(lobes * (angle + phase))` uniformly onto every wood ring—including thin upper branches and surface roots, turning Laurelin and Telperion limbs into extruded fluted churro tubes—and replace them with continuous, developmental, seed-driven **organic cambial fluting** (`/surface/cambialFluting`, wire `401`) and **natural helical spiral grain** (`/surface/spiralGrain`, wire `402`).
+Retire the rigid pre-botanical periodic cylinder-fluting rows (`/surface/lobes`, `/surface/lobeDepth`, `/surface/twistRate`) that stamped `1 + lobe_depth * cos(lobes * (angle + phase))` uniformly onto every wood ring—including thin upper branches and surface roots, turning Laurelin and Telperion limbs into extruded fluted churro tubes—and replace them with continuous, developmental, seed-driven **organic cambial fluting** (`/surface/cambialFluting`, wire `402`) and **natural helical spiral grain** (`/surface/spiralGrain`, wire `403`).
 
 Baseline RTX 3080 BEFORE captures on `origin/master` (`98fd21bf037c19f80e3716cca3204cd4a945c849`) confirmed the defect directly:
 - `before_laurelin_limb_bare.png`, `before_laurelin_limb_clay.png`, `before_telperion_limb_bare.png`, `before_telperion_limb_clay.png`: Laurelin (`H = 28.46 m`, `trunk_r = 0.936 m`) and Telperion (`H = 35.99 m`, `trunk_r = 1.185 m`) both stamp 7 rigid gear-like churro ribs onto every medium and slender crown limb because `section::fluting` forced `mix(smoothstep(0.028, 0.115, r), 1.0, smoothstep(0.075, 0.15, lobe_depth))` toward `1.0` when `lobeDepth = 0.1` + material furrow boost.
@@ -20,9 +20,9 @@ Baseline RTX 3080 BEFORE captures on `origin/master` (`98fd21bf037c19f80e3716cca
 
 ## Acceptance Criteria
 
-- **R1 — Retire cookie-cutter rows cleanly (`catalogue.rs::RETIRED`):** Remove `/surface/lobes`, `/surface/lobeDepth`, and `/surface/twistRate` from `SurfaceParams` and add all three to `catalogue.rs::RETIRED` with replacement messages pointing to `/surface/cambialFluting` and `/surface/spiralGrain`. Any wire JSON or `.values` overlay naming a retired row is refused by name, never silently ignored. Total catalogue rows move from `401` (after `retire-80-dead-legacy-rows` on `origin/master` `1b1effe97`) to `400` (`Site::Surface` ranks contiguous `0..=8`, wires `0..=402` minus retired `13..=15`).
+- **R1 — Retire cookie-cutter rows cleanly (`catalogue.rs::RETIRED`):** Remove `/surface/lobes`, `/surface/lobeDepth`, and `/surface/twistRate` from `SurfaceParams` and add all three to `catalogue.rs::RETIRED` with replacement messages pointing to `/surface/cambialFluting` and `/surface/spiralGrain`. Any wire JSON or `.values` overlay naming a retired row is refused by name, never silently ignored. Total catalogue rows move from `402` (after `umbellate-crown-release` on `origin/master` `e0d4368b9`) to `401` (`Site::Surface` ranks contiguous `0..=8`, wires `0..=403` minus retired `13..=15`).
 - **R2 — Continuous dormant-at-zero botanical traits (`surface.rs`, `section.rs`):**
-  - Add `/surface/cambialFluting` (`0.0..=1.0`, default `0.0`, wire `401`, `reads: [Plan, Expand]`, `group: Bark`, `Dial::Tuned`) and `/surface/spiralGrain` (`-1.0..=1.0`, default `0.0`, wire `402`, `reads: [Expand]`, `group: Bark`, `Dial::Tuned`), with rich botanical `meaning` strings containing `"fluting"`, `"musclewood"`, `"sinew"`, `"spiral grain"`, and `"twisted trunk"` for immediate MCP/Studio dial discovery.
+  - Add `/surface/cambialFluting` (`0.0..=1.0`, default `0.0`, wire `402`, `reads: [Plan, Expand]`, `group: Bark`, `Dial::Tuned`) and `/surface/spiralGrain` (`-1.0..=1.0`, default `0.0`, wire `403`, `reads: [Expand]`, `group: Bark`, `Dial::Tuned`), with rich botanical `meaning` strings containing `"fluting"`, `"musclewood"`, `"sinew"`, `"spiral grain"`, and `"twisted trunk"` for immediate MCP/Studio dial discovery.
   - **Organic multi-scale fluting:** Synthesize irregular $C^\infty$ vascular sinew from 4 odd angular harmonics ($n \in \{3, 5, 7, 9\}$) with seed-varied phases/weights, incommensurate longitudinal amplitude waxing/waning, gentle sinuous angular meander along `along / height`, and a mean-preserving nonlinear muscle warp (`g(q) = q - 0.24 (q² - 0.14)`, `MAX_FLUTE_AMP = 0.36`) producing broad rounded muscle crests and crisp recessed hollows (never periodic `cos(N·θ)`).
   - **Developmental radius attenuation:** Weight cambial fluting by `cambial_weight(r) = smoothstep(0.06, 0.24, r)` on non-root wood (`0.0` on slender branches and twigs `r <= 6 cm`, smoothly emerging across thickening scaffold boughs, full expression on mature trunks `r >= 24 cm`, and `0.0` on surface root runs).
   - **Natural helical spiral grain:** `phase(along) = 2π · (2.0 · spiral_grain) · (along / height)` turns both cambial flute ridges and bark grain coordinates coherently without seams or backward unwinding on tapered branches.
@@ -51,7 +51,7 @@ None.
 
 ## Digest
 
-- Thesis: Replace rigid periodic `/surface/{lobes,lobeDepth,twistRate}` with continuous, seed-driven, radius-attenuated `/surface/cambialFluting` (wire `401`) and `/surface/spiralGrain` (wire `402`) across CPU and GPU wood pipelines, preserving bit-identical dormancy on all 10 non-fluted presets and eliminating fluted churro tubes on Laurelin and Telperion limbs.
+- Thesis: Replace rigid periodic `/surface/{lobes,lobeDepth,twistRate}` with continuous, seed-driven, radius-attenuated `/surface/cambialFluting` (wire `402`) and `/surface/spiralGrain` (wire `403`) across CPU and GPU wood pipelines, preserving bit-identical dormancy on all 10 non-fluted presets and eliminating fluted churro tubes on Laurelin and Telperion limbs.
 
 | | Criterion | Proof |
 |---|---|---|

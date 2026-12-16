@@ -2,7 +2,7 @@
 
 - **Spec:** `.flow/specs/organic-cambial-fluting.md` (`after: studio-decoupled-growth-fps`)
 - **Branch:** `feat/organic-cambial-fluting`
-- **Base:** `origin/master` (`1b1effe97`, incorporating PR #259 & PR #257; BEFORE baseline stills captured on `98fd21bf0`)
+- **Base:** `origin/master` (`e0d4368b9`, incorporating PR #259, PR #257 & PR #258; BEFORE baseline stills captured on `98fd21bf0`)
 - **Reviewed code commit:** `3e95f1022fdd55d833a6feae346bb8f748fbe5f8`
 
 ## 1. Visual Proof (RTX 3080, 1024×1024)
@@ -18,7 +18,7 @@ Every raw BEFORE PNG (10 files in gitignored `raw/before/`, captured on `98fd21b
 
 ## 2. Architecture, Bit-Identity & Budgets
 
-- **Retired rows refused by name:** `/surface/lobes`, `/surface/lobeDepth`, `/surface/twistRate` removed from `SurfaceParams`, registered in `catalogue.rs::RETIRED` (Rust), `library/schema.ts` (`validateFamily`), and `apps/studio/trees.ts` (`hydrate`) with explicit replacement messages pointing to `/surface/cambialFluting` (`0..=1`, wire `401`) and `/surface/spiralGrain` (`-1..=1`, wire `402`). Total catalogue rows: `400` (down from `401` on `1b1effe97`).
+- **Retired rows refused by name:** `/surface/lobes`, `/surface/lobeDepth`, `/surface/twistRate` removed from `SurfaceParams`, registered in `catalogue.rs::RETIRED` (Rust), `library/schema.ts` (`validateFamily`), and `apps/studio/trees.ts` (`hydrate`) with explicit replacement messages pointing to `/surface/cambialFluting` (`0..=1`, wire `402`) and `/surface/spiralGrain` (`-1..=1`, wire `403`). Total catalogue rows: `401` (down from `402` on `e0d4368b9`).
 - **10-preset exact dormancy:** `retire_bit_identity` passes byte-for-byte against `98fd21bf` across all 10 non-fluted presets (`curve`, `wood` positions/normals/coords/sky_visibility/indices/run_table, `foliage`, `organ`, `bounds+motion`).
 - **Zero hot-struct growth:** `size_of::<Segment>() = 136 B`, `SinkCandidate`, `CommittedNewSeg`, and `ForestTreeGpu = 176 B` unchanged. Forest codecs bumped (`TMW1` v6, `TPK1` v4).
 - **WASM artifact budget:** `dist/telperion.wasm = 1,222,094 B` (ceiling `1,338,000 B`, `115.9 KB` headroom); growth path `359,857` Brotli bytes.

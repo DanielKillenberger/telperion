@@ -212,23 +212,82 @@ fn steer_dir(
 
     let g_perp_raw = sub(grad_light, scale(h, dot(grad_light, h)));
     let g_mag = norm(g_perp_raw);
+    let tip = s.tip_v3();
+    let (crown_rel, crown_ceil, crown_over) = if traits.crown_arrest > 0.0 {
+        (
+            traits.crown_release_at(tip[2]),
+            traits.crown_ceiling_at(tip[2]),
+            traits.crown_overshoot_at(tip[2]),
+        )
+    } else {
+        (0.0, 0.0, 0.0)
+    };
     let g_perp = if g_mag > mc.eps_div {
-        scale(g_perp_raw, 1.0 / (g_mag + mc.g_light_half))
+        let gp = scale(g_perp_raw, 1.0 / (g_mag + mc.g_light_half));
+        if crown_ceil > 0.0 && gp[2] > 0.0 {
+            [gp[0], gp[1], gp[2] * (1.0 - crown_ceil)]
+        } else {
+            gp
+        }
     } else {
         [0.0; 3]
     };
 
     let (u_trop, tau) = if s.order == 0 {
         let crown_relax = (1.0 - (1.0 - lam_c) * s.pa).max(0.15);
-        ([0.0, 0.0, 1.0], traits.tropism_at(s.pa) * crown_relax)
+        let tau_base = traits.tropism_at(s.pa) * crown_relax;
+        if crown_rel > 0.0 {
+            let hxy = h[0].hypot_fixed(h[1]);
+            let tip_r = tip[0].hypot_fixed(tip[1]);
+            let (ux, uy) = if hxy > mc.eps_vec {
+                (h[0] / hxy, h[1] / hxy)
+            } else if tip_r > mc.eps_vec {
+                (tip[0] / tip_r, tip[1] / tip_r)
+            } else {
+                let sxy = sd[0].hypot_fixed(sd[1]);
+                if sxy > mc.eps_vec {
+                    (sd[0] / sxy, sd[1] / sxy)
+                } else {
+                    (1.0, 0.0)
+                }
+            };
+            let base_theta = traits.bough_pitch_at(s.pa, tip_r).max(0.45);
+            let theta_flat = if base_theta > 0.0 {
+                base_theta * (1.0 - crown_ceil)
+            } else {
+                base_theta
+            } - 0.28 * crown_over;
+            let (st, ct) = theta_flat.sin_cos_fixed();
+            let u_flat = [ct * ux, ct * uy, st];
+            let u_mix = unit_or(
+                add(
+                    scale([0.0, 0.0, 1.0], 1.0 - crown_rel),
+                    scale(u_flat, crown_rel),
+                ),
+                u_flat,
+            );
+            let tau_flat = tau_base + crown_ceil * (2.4 - tau_base).max(0.0);
+            (u_mix, tau_flat)
+        } else {
+            ([0.0, 0.0, 1.0], tau_base)
+        }
     } else {
-        let tip = s.tip_v3();
         let r_h = tip[0].hypot_fixed(tip[1]);
-        let theta = traits.bough_pitch_at(s.pa, r_h)
+        let theta_raw = traits.bough_pitch_at(s.pa, r_h)
             + (1.0 - s.pa)
                 * traits.branch_activity()
                 * (1.0 - traits.whorl_strength)
                 * (0.26 + 0.35 * f64::from(s.drive));
+        let theta = if crown_ceil > 0.0 {
+            let t_flat = if theta_raw > 0.0 {
+                theta_raw * (1.0 - crown_ceil)
+            } else {
+                theta_raw
+            };
+            t_flat - 0.28 * crown_over
+        } else {
+            theta_raw
+        };
         let hxy = h[0].hypot_fixed(h[1]);
         let (ux, uy) = if hxy > mc.eps_vec {
             (h[0] / hxy, h[1] / hxy)
@@ -242,7 +301,12 @@ fn steer_dir(
         };
         let (st, ct) = theta.sin_cos_fixed();
         let u_lat = [ct * ux, ct * uy, st];
-        let tau_lat = traits.tropism_at(s.pa) * (1.0 - 0.5 * lam_c);
+        let tau_lat_base = traits.tropism_at(s.pa) * (1.0 - 0.5 * lam_c);
+        let tau_lat = if crown_ceil > 0.0 {
+            tau_lat_base + crown_ceil * (2.4 - tau_lat_base).max(0.0)
+        } else {
+            tau_lat_base
+        };
         // Smooth orthotropic retention for low-PA relay forks on excurrent/monocot trees (`0.0` on all 5 endpoints).
         let mono = traits
             .whorl_strength
@@ -253,10 +317,15 @@ fn steer_dir(
         } else {
             0.0
         };
-        let ortho_eff = if reit > 0.0 {
+        let ortho_raw = if reit > 0.0 {
             1.0 - (1.0 - ortho_w) * (1.0 - reit)
         } else {
             ortho_w
+        };
+        let ortho_eff = if crown_rel > 0.0 {
+            ortho_raw * (1.0 - crown_rel)
+        } else {
+            ortho_raw
         };
         if ortho_eff > 0.0 {
             let tau_up = traits.tropism_at(s.pa) * (1.0 - (1.0 - lam_c) * s.pa).max(0.15);
@@ -492,17 +561,36 @@ pub fn build_proposal_with_reiter(
                 // The leader keeps its key as the sister acquires a share.
                 // Recruitment persists in the descendant sinks, so a
                 // tiny first flush cannot resume as a full leader next year.
+                let stem_weight = if s.order == 0 { 1.0 } else { cand_reit };
                 let share = cand.relay;
-                let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_RELAY_DOM, 1))
+                let phi0_raw = unit_f64(key_mix(s.key, u64::from(year), TAG_RELAY_DOM, 1))
                     * std::f64::consts::TAU;
                 let ins = traits.insertion_at(s.pa);
-                let (leader, frame) = if share > 0.0 {
-                    tilt_from_frame(
-                        h_prime,
-                        s_prime,
-                        phi0,
-                        share * mc.relay_dom_angle_frac * ins,
+                let (phi0, dom_frac) = if traits.crown_arrest > 0.0 && stem_weight > 0.0 {
+                    let a = traits.crown_release_at(base[2]) * stem_weight;
+                    let ceil_a = traits.crown_ceiling_at(base[2]) * stem_weight;
+                    // Keep shortest-angle winding independent of `phyllotaxis_rad`, then
+                    // add the continuous phyllotactic rotation afterward so walking
+                    // `phyllotaxis_rad` never crosses a ±π branch cut.
+                    let phi_base = unit_f64(key_mix(segs[0].key, 0, TAG_RELAY_DOM, 2))
+                        * std::f64::consts::TAU
+                        + (unit_f64(key_mix(s.key, u64::from(year), TAG_RELAY_DOM, 3)) - 0.5)
+                            * 0.55;
+                    let mut d = (phi_base - phi0_raw).rem_euclid(std::f64::consts::TAU);
+                    if d > std::f64::consts::PI {
+                        d -= std::f64::consts::TAU;
+                    }
+                    let dom_f = mc.relay_dom_angle_frac
+                        + ceil_a * (0.82 - mc.relay_dom_angle_frac).max(0.0);
+                    (
+                        phi0_raw + a * (d + f64::from(year) * traits.phyllotaxis_rad),
+                        dom_f,
                     )
+                } else {
+                    (phi0_raw, mc.relay_dom_angle_frac)
+                };
+                let (leader, frame) = if share > 0.0 {
+                    tilt_from_frame(h_prime, s_prime, phi0, share * dom_frac * ins)
                 } else {
                     (h_prime, s_prime)
                 };
@@ -602,12 +690,20 @@ pub fn build_proposal_with_reiter(
                     total_new_shoots += u64::from(init_shoots);
                 }
 
-                let pa_lat = s.pa + pa_step_eff;
+                let pa_lat = traits.crown_lateral_pa(s.pa, stem_weight, base[2], mc);
                 let axis = traits.differentiation_eff(s.order, cand_reit, mc);
-                let (m_exp, l_lat, t_start) =
-                    traits.lateral_burst(s.pa, axis, l_new, cand.l_cap, cand.g_val, mc);
+                let (m_exp, l_lat, t_start) = traits.lateral_burst_crown(
+                    s.pa,
+                    axis,
+                    stem_weight,
+                    base[2],
+                    l_new,
+                    cand.l_cap,
+                    cand.g_val,
+                    mc,
+                );
                 if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
-                    let expected = m_exp * (1.0 - share);
+                    let expected = m_exp * traits.crown_lateral_keep(share, stem_weight, base[2]);
                     let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999))
                         * std::f64::consts::TAU;
                     let ins_lat = traits.insertion_at(s.pa);
@@ -645,10 +741,16 @@ pub fn build_proposal_with_reiter(
                         1.0
                     };
                     let expected = expected * whorl_n_mod * tier_mod * (1.0 + 0.22 * whorl);
-                    let p_eff = if opp > 0.0 {
+                    let p_eff_base = if opp > 0.0 {
                         traits.planarity_at(axis) * (1.0 - opp)
                     } else {
                         traits.planarity_at(axis)
+                    };
+                    let p_eff = if traits.crown_arrest > 0.0 && s.order > 0 {
+                        let ceil_b = traits.crown_ceiling_at(base[2]);
+                        p_eff_base + ceil_b * (0.85 * (1.0 - opp) - p_eff_base).max(0.0)
+                    } else {
+                        p_eff_base
                     };
                     let mut dec_phase = s.decussate_phase();
                     for j in 0..expected.ceil() as u32 {
@@ -770,7 +872,20 @@ pub fn build_proposal_with_reiter(
                             0.60 + 0.80 * strength
                         };
                         let l_lat_j = l_lat * lat_bud * vigor_mult * (1.0 - 0.26 * inter);
-                        let (h_lat, s_lat) = tilt_from_frame(leader, frame, phi, ins_j);
+                        let (h_lat_raw, s_lat_raw) = tilt_from_frame(leader, frame, phi, ins_j);
+                        let (h_lat, s_lat) = if traits.crown_arrest > 0.0 && opp < 1.0 {
+                            let c_att = traits.crown_ceiling_at(attach_pos[2]) * (1.0 - opp);
+                            if c_att > 0.0 && h_lat_raw[2] > 0.0 {
+                                let hz_new = h_lat_raw[2] * (1.0 - 0.88 * c_att);
+                                let h_flat =
+                                    unit_or([h_lat_raw[0], h_lat_raw[1], hz_new], h_lat_raw);
+                                (h_flat, parallel_transport(s_lat_raw, h_lat_raw, h_flat))
+                            } else {
+                                (h_lat_raw, s_lat_raw)
+                            }
+                        } else {
+                            (h_lat_raw, s_lat_raw)
+                        };
                         let lat_tip = add(attach_pos, scale(h_lat, l_lat_j));
                         let lat_shoots = traits.birth_n_init(lat_key, l_lat_j, mc);
                         extras.push(TrialSeg {
@@ -820,7 +935,7 @@ pub fn build_proposal_with_reiter(
                                 * (1.0 - 0.26 * inter);
                             if l_twin > 0.0 {
                                 let phi_twin = phi + std::f64::consts::PI;
-                                let (h_twin, s_twin) =
+                                let (h_twin_raw, s_twin_raw) =
                                     tilt_from_frame(leader, frame, phi_twin, ins_twin);
                                 // Slide the emerging twin's base smoothly from the parent tip
                                 // (`t = 1.0`, matching `convert.rs`'s parent anchor) to `t_attach`
@@ -828,6 +943,21 @@ pub fn build_proposal_with_reiter(
                                 // and sits at exact `attach_pos` (`Δs = 0`) at `opp = 1.0`.
                                 let twin_t = 1.0 + opp * (t_attach - 1.0);
                                 let twin_base = add(base, scale(leader, twin_t * l_new));
+                                let (h_twin, s_twin) = if traits.crown_arrest > 0.0 && opp < 1.0 {
+                                    let c_att = traits.crown_ceiling_at(twin_base[2]) * (1.0 - opp);
+                                    if c_att > 0.0 && h_twin_raw[2] > 0.0 {
+                                        let hz_new = h_twin_raw[2] * (1.0 - 0.88 * c_att);
+                                        let h_flat = unit_or(
+                                            [h_twin_raw[0], h_twin_raw[1], hz_new],
+                                            h_twin_raw,
+                                        );
+                                        (h_flat, parallel_transport(s_twin_raw, h_twin_raw, h_flat))
+                                    } else {
+                                        (h_twin_raw, s_twin_raw)
+                                    }
+                                } else {
+                                    (h_twin_raw, s_twin_raw)
+                                };
                                 let twin_tip = add(twin_base, scale(h_twin, l_twin));
                                 let twin_shoots = traits.birth_n_init(twin_key, l_twin, mc);
                                 extras.push(TrialSeg {
