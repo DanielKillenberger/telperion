@@ -137,7 +137,19 @@ impl Traits {
         g_val: f64,
         mc: &ModelConstants,
     ) -> (f64, f64, f64) {
-        let pa_lat = pa + self.pa_step_eff(mc);
+        self.lateral_burst_for_pa(pa + self.pa_step_eff(mc), axis, l_new, l_cap, g_val, mc)
+    }
+
+    #[inline]
+    fn lateral_burst_for_pa(
+        &self,
+        pa_lat: f64,
+        axis: f64,
+        l_new: f64,
+        l_cap: f64,
+        g_val: f64,
+        mc: &ModelConstants,
+    ) -> (f64, f64, f64) {
         if pa_lat >= 1.0 {
             return (0.0, 0.0, self.acrotony_start);
         }
@@ -162,18 +174,184 @@ impl Traits {
         (m_exp, l_lat, t_start)
     }
 
-    /// The traits a tree of height `h_tree` grows by this year: `apical_relax` of the
-    /// way from its apical control to lateral parity (`lam_clamp_lo`), eased in as
-    /// the height nears `apical_relax_height_m` (or `height_scale` when zero).
-    /// Dormant (`*self`) at `apical_relax == 0`.
+    /// Effective crown-release height (m): `apical_relax_height_m` when positive, else `height_scale`.
     #[inline]
-    pub fn matured(&self, h_tree: f64, mc: &ModelConstants) -> Traits {
-        let h_relax = if self.apical_relax_height_m > 0.0 {
+    pub fn release_height_m(&self) -> f64 {
+        if self.apical_relax_height_m > 0.0 {
             self.apical_relax_height_m
         } else {
             self.height_scale
+        }
+    }
+
+    /// Smooth arrest intensity curve `ca²` in `[0, 1]`: eases early walk steps
+    /// (`0.00 -> 0.12 -> 0.25 -> 0.50`) gradually without front-loading height arrest
+    /// while preserving full `1.0` arrest at `crown_arrest == 1.0`.
+    #[inline]
+    pub fn crown_arrest_eff(&self) -> f64 {
+        let ca = self.crown_arrest.max(0.0);
+        ca * ca
+    }
+
+    /// Upper crown-ceiling height (m) coupled smoothly to `release_height_m()` and `crown_arrest`.
+    /// Descends smoothly from high above as `crown_arrest` increases from `0 -> 1` so early
+    /// walk steps (`0.00 -> 0.25 -> 0.50`) arrest gradually instead of front-loading flattening.
+    #[inline]
+    pub fn crown_ceiling_m(&self) -> f64 {
+        let rem = (1.0 - self.crown_arrest).max(0.0);
+        self.release_height_m() * (1.20 + 1.15 * rem * rem)
+    }
+
+    /// Smooth tree-wide apical-control release progress in `[0, 1]` completing as
+    /// `h_tree` approaches `release_height_m()`, keeping the lower bole excurrent
+    /// while unlocking lateral vigor before terminal leader arrest locks in.
+    /// Dormant (`0.0`) when `crown_arrest <= 0.0`.
+    #[inline]
+    pub fn crown_apical_release_at(&self, h_tree: f64) -> f64 {
+        if self.crown_arrest <= 0.0 {
+            return 0.0;
+        }
+        let h = self.release_height_m();
+        self.crown_arrest_eff() * smoothstep(0.72 * h, 0.96 * h, h_tree)
+    }
+
+    /// Smooth summit crown-release progress in `[0, 1]` around `release_height_m()`.
+    /// Dormant (`0.0`) when `crown_arrest <= 0.0`.
+    #[inline]
+    pub fn crown_release_at(&self, z: f64) -> f64 {
+        if self.crown_arrest <= 0.0 {
+            return 0.0;
+        }
+        let h = self.release_height_m();
+        self.crown_arrest_eff() * smoothstep(0.78 * h, 1.02 * h, z)
+    }
+
+    /// Smooth upper crown-ceiling flattening strength in `[0, 1]`.
+    /// Starts above the summit candelabra fork (`0.98 * H_r -> H_ceil` at full arrest,
+    /// lifting smoothly with `(1 - crown_arrest)^2` at partial arrest) so primary summit
+    /// limbs flare upward out of the trunk before flattening into a crisp table.
+    /// Dormant (`0.0`) when `crown_arrest <= 0.0`.
+    #[inline]
+    pub fn crown_ceiling_at(&self, z: f64) -> f64 {
+        if self.crown_arrest <= 0.0 {
+            return 0.0;
+        }
+        let h = self.release_height_m();
+        let rem = (1.0 - self.crown_arrest).max(0.0);
+        let z0 = (0.98 + 0.35 * rem * rem) * h;
+        self.crown_arrest_eff() * smoothstep(z0, self.crown_ceiling_m(), z)
+    }
+
+    /// Smooth ceiling-overshoot bow-back factor in `[0, 1]` above `crown_ceiling_m()`.
+    /// Dormant (`0.0`) when `crown_arrest <= 0.0`.
+    #[inline]
+    pub fn crown_overshoot_at(&self, z: f64) -> f64 {
+        if self.crown_arrest <= 0.0 {
+            return 0.0;
+        }
+        let hc = self.crown_ceiling_m();
+        self.crown_arrest_eff() * smoothstep(0.96 * hc, 1.12 * hc, z)
+    }
+
+    /// Physiological age of a lateral bud born at height `tip_z` on a stem with
+    /// `stem_weight in [0, 1]` (`1.0` on `order == 0`, `reit` on basal stems).
+    /// Blends smoothly toward codominant primary-bough PA (`relay_pa_frac * pa_step_eff`)
+    /// inside the crown-release band; bit-identical to `pa + pa_step_eff` at `crown_arrest == 0.0`.
+    #[inline]
+    pub fn crown_lateral_pa(
+        &self,
+        pa: f64,
+        stem_weight: f64,
+        tip_z: f64,
+        mc: &ModelConstants,
+    ) -> f64 {
+        let pa_step = self.pa_step_eff(mc);
+        if self.crown_arrest > 0.0 && stem_weight > 0.0 {
+            let rel = self.crown_release_at(tip_z) * stem_weight;
+            pa + pa_step * (1.0 - rel * (1.0 - mc.relay_pa_frac))
+        } else {
+            pa + pa_step
+        }
+    }
+
+    /// Smooth post-establishment lower-bole clearing sharpening factor in `[0, 1]`.
+    /// Activates only once the summit umbrella crown has established (`0.92..1.12 H_r`),
+    /// preserving juvenile photosynthetic foliage while climbing and then cleanly shedding
+    /// sub-crown bole branches below `crown_clear_frac * h_tree`. Dormant at `0.0`.
+    #[inline]
+    pub fn crown_clear_sharp_at(&self, h_tree: f64) -> f64 {
+        if self.crown_arrest <= 0.0 {
+            return 0.0;
+        }
+        let h = self.release_height_m();
+        self.crown_arrest_eff() * smoothstep(0.92 * h, 1.12 * h, h_tree)
+    }
+
+    /// Fraction of lateral buds retained alongside a sympodial relay `share`:
+    /// normally `1 - share`; inside a crown-arrested summit release zone, keeps
+    /// a balanced share of acrotonic buds so the summit radiates 360 degrees into
+    /// stout candelabra limbs.
+    #[inline]
+    pub fn crown_lateral_keep(&self, share: f64, stem_weight: f64, tip_z: f64) -> f64 {
+        if self.crown_arrest > 0.0 && stem_weight > 0.0 {
+            let rel = self.crown_release_at(tip_z) * stem_weight;
+            (1.0 - share) + rel * share * 0.55
+        } else {
+            1.0 - share
+        }
+    }
+
+    /// Continuous lateral burst accounting for summit crown-arrest release.
+    /// Bit-identical to `lateral_burst` whenever `crown_arrest <= 0.0` or `stem_weight <= 0.0`.
+    #[allow(clippy::too_many_arguments)]
+    #[inline]
+    pub fn lateral_burst_crown(
+        &self,
+        pa: f64,
+        axis: f64,
+        stem_weight: f64,
+        tip_z: f64,
+        l_new: f64,
+        l_cap: f64,
+        g_val: f64,
+        mc: &ModelConstants,
+    ) -> (f64, f64, f64) {
+        if self.crown_arrest <= 0.0 || stem_weight <= 0.0 {
+            return self.lateral_burst(pa, axis, l_new, l_cap, g_val, mc);
+        }
+        let rel = self.crown_release_at(tip_z) * stem_weight;
+        if rel <= 0.0 {
+            return self.lateral_burst(pa, axis, l_new, l_cap, g_val, mc);
+        }
+        let pa_lat = self.crown_lateral_pa(pa, stem_weight, tip_z, mc);
+        let (m_exp, mut l_lat, mut t_start) =
+            self.lateral_burst_for_pa(pa_lat, axis, l_new, l_cap, g_val, mc);
+        if m_exp <= 0.0 && l_lat <= 0.0 {
+            return (m_exp, l_lat, t_start);
+        }
+        // Concentrating vigor into fewer, stouter primary candelabra limbs at the summit.
+        let l_cand = (0.88 * l_new).max(l_lat);
+        l_lat += rel * (l_cand - l_lat);
+        t_start += rel * (0.76 - t_start).max(0.0);
+        (m_exp, l_lat, t_start)
+    }
+
+    /// The traits a tree of height `h_tree` grows by this year: `apical_relax` of the
+    /// way from its apical control to lateral parity (`lam_clamp_lo`), eased in as
+    /// the height nears `apical_relax_height_m` (or `height_scale` when zero), and
+    /// additionally relaxed in the summit release band when `crown_arrest > 0`.
+    /// Dormant (`*self`) at `apical_relax == 0` and `crown_arrest == 0`.
+    #[inline]
+    pub fn matured(&self, h_tree: f64, mc: &ModelConstants) -> Traits {
+        let h_relax = self.release_height_m();
+        let relax_apical = self.apical_relax * smoothstep(0.0, h_relax, h_tree);
+        let relax = if self.crown_arrest > 0.0 {
+            let arrest_relax = self.crown_apical_release_at(h_tree);
+            let delayed_legacy = relax_apical * (1.0 - self.crown_arrest_eff());
+            delayed_legacy + arrest_relax
+        } else {
+            relax_apical
         };
-        let relax = self.apical_relax * smoothstep(0.0, h_relax, h_tree);
         let lam = self.apical_control;
         Traits {
             apical_control: lam - relax * (lam - mc.lam_clamp_lo),
@@ -233,6 +411,9 @@ impl Traits {
 
     /// Continuous lower-bole self-pruning multiplier on break-even cost for non-main-stem
     /// branches below `crown_clear_frac * h_tree`. Dormant (`1.0`) when `crown_clear_frac <= 0`.
+    /// When `crown_arrest > 0` and the summit crown has released, sharpens the clearing
+    /// transition below `z_clear` so open-grown clear trunks shed lower twigs cleanly while
+    /// preserving lower tiers whenever `crown_clear_frac` is small (e.g. Cedar of Lebanon).
     #[inline]
     pub fn clear_be_mult(&self, z: f64, h_tree: f64, is_main: bool, drive: f32) -> f64 {
         if is_main || self.crown_clear_frac <= 0.0 {
@@ -244,6 +425,13 @@ impl Traits {
         }
         let u = (1.0 - (z.max(0.0) / z_clear)).clamp(0.0, 1.0);
         let gain = 3.0 + self.crown_clear_strength;
-        1.0 + (gain - 1.2 * f64::from(drive) * self.branch_activity()) * u * u
+        if self.crown_arrest > 0.0 {
+            let sharp = self.crown_clear_sharp_at(h_tree);
+            let u2 = u * u;
+            let shape = u2 + sharp * (u.sqrt() - u2);
+            1.0 + (gain - 1.2 * f64::from(drive) * self.branch_activity()) * shape
+        } else {
+            1.0 + (gain - 1.2 * f64::from(drive) * self.branch_activity()) * u * u
+        }
     }
 }

@@ -4033,12 +4033,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": "for _ in 0 . . 2 {",
-    "classification": "algorithm",
-    "reason": "Two-pass symmetric B-spline centerline filter in `smooth_thick_centerline`; fixed filter order, sets no cap (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "if h > 1e - 4 {",
     "classification": "numeric",
     "reason": "Non-degenerate horizontal direction threshold in `horizontal_dir_*` (basitony-multistem)."
@@ -4084,12 +4078,6 @@
     "site": "if stool_w < = 0 . 0 | | tree . basal_reiters . is_empty ( ) | | bearer . len ( ) < 2 {",
     "classification": "algorithm",
     "reason": "Exact O(1) dormancy fast-path in `bearer_shift_at` (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": "if tree . basal_reiters . is_empty ( ) | | tree . nodes . is_empty ( ) | | samples . len ( ) < 4 {",
-    "classification": "algorithm",
-    "reason": "Exact O(1) dormancy fast-path when `basal_reiters` is empty and minimum-interior-point guard for centerline filtering; sets no cap (basitony-multistem)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
@@ -4924,5 +4912,167 @@
     "site": ". min ( EVENTS )",
     "classification": "algorithm",
     "reason": "The ceiling's measurement build (`measure-ceiling`, never shipped) reads at most its fixed record of large allocations; it counts every one and limits no tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if tree . nodes . is_empty ( ) | | samples . len ( ) < 4 {",
+    "classification": "algorithm",
+    "reason": "Minimum-interior-point guard for thick-stem centerline filtering; sets no cap."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative upward heading component for crown-arrest vertical elongation damping."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Positive ceiling/stem height excess above crown-arrest threshold."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Positive ceiling/stem height excess above crown-arrest threshold."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative tropism/planarity/fork-deflection delta under crown-arrest ceiling flattening."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative tropism/planarity/fork-deflection delta under crown-arrest ceiling flattening."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative tropism/planarity/fork-deflection delta under crown-arrest ceiling flattening."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative tropism/planarity/fork-deflection delta under crown-arrest ceiling flattening."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( 0 . 45 )",
+    "classification": "algorithm",
+    "reason": "Ascending candelabra arm floor angle when order-0 leader flares outward at summit release."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Bounded PA decay factor for crown-arrest sympodial summit relay pressure."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative acrotonic t_start uplift under summit candelabra release."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if m_exp < = 0 . 0 & & l_lat < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Early return when lateral burst is inactive at pa_lat >= 1.0."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if rel < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path below the crown-arrest release band."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . crown_arrest < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/crownArrest is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . crown_arrest < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/crownArrest is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . crown_arrest < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/crownArrest is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . crown_arrest < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/crownArrest is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . crown_arrest < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/crownArrest is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . crown_arrest < = 0 . 0 | | stem_weight < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when crownArrest is zero or segment is a non-stem lateral."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive denominator guard in crown-arrest height damping span."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive denominator guard in crown-arrest height damping span."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative complement `(1 - crown_arrest)` in crown-arrest stem damping threshold."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative `crown_arrest` input clamp in `crown_arrest_eff`."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative complement `(1 - crown_arrest)` in `crown_ceiling_m`."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative complement `(1 - crown_arrest)` in `crown_ceiling_at`."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if tree . root_wood_radius < = 0 . 0 | | tree . nodes . is_empty ( ) {",
+    "classification": "algorithm",
+    "reason": "Exact O(1) dormancy fast-path when a tree has no cambial storage parenchyma swell."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Conservative upper-bound factor on fork_swell radius expansion for parent-smoothing eligibility."
   }
 ]

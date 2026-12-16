@@ -86,8 +86,9 @@ fn every_preset_is_the_family_it_was() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401), keeps 5 live /skeleton/bias/supernatural rows, compacts wires 0..400.
-        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 401–402.
-        5_617_597_530_116_361_051,
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401 (402 total rows).
+        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 402–403.
+        4_334_042_160_808_149_345,
         "{}",
         digest(&text)
     );
@@ -170,8 +171,9 @@ fn every_walk_is_the_walk_it_was() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
-        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 401–402.
-        2_417_149_080_693_037_064,
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
+        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 402–403.
+        13_866_887_827_884_748_969,
         "{}",
         digest(&text)
     );
@@ -218,8 +220,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401) and tests supernatural optional overrides.
-        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 401–402.
-        16_156_175_760_652_801_861,
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
+        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 402–403.
+        15_604_327_880_577_436_431,
         "{}",
         digest(&text)
     );
@@ -299,8 +302,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
-        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 401–402.
-        15_908_242_840_972_992_155,
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
+        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 402–403.
+        9_164_815_827_720_636_031,
         "{}",
         digest(&text)
     );

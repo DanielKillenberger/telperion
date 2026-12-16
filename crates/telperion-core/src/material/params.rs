@@ -315,13 +315,13 @@ crate::catalogue::rows! {
         },
         /// Individual differences in blade expansion and folding during growth.
         pub leaf_form_variation: f64 = "leafFormVariation" "-" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 401,
+            wire: 402,
             check: input(Site::Material, 113, "leaf form variation"),
             dial: bounded("material_leaf_form_variation", "how unevenly neighbouring blades expand, curve and fold as they grow", [0.1, 0.2]),
         },
         /// Pigment variation with leaf maturation and exposure to open sky.
         pub leaf_chroma_variation: f64 = "leafChromaVariation" "-" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 402,
+            wire: 403,
             check: input(Site::Material, 114, "leaf chroma variation"),
             dial: bounded("material_leaf_chroma_variation", "how strongly leaf age and exposure alter chlorophyll density and warmth", [0.1, 0.2]),
         },

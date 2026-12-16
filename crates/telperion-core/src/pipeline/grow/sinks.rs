@@ -151,7 +151,8 @@ pub fn build_sink_candidates(
             let g_lateral = g_tip * f64::from(s.recruitment);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
             let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
-                * summer.clear_mult_reiter(
+                * summer.clear_mult_reiter_seg(
+                    i,
                     tip[2],
                     h_tree,
                     summer.is_main[i],
@@ -212,6 +213,14 @@ pub fn build_sink_candidates(
                 let symp_gate = super::trait_curves::smoothstep(0.0, 0.012, traits.sympodial_abort);
                 let hes_relay = 0.85 * symp_gate * (1.0 - traits.whorl_strength) * hes_dip;
                 let pressure = base_pressure + hes_relay * (1.0 - base_pressure);
+                let stem_weight = if s.order == 0 { 1.0 } else { reit };
+                let pressure = if traits.crown_arrest > 0.0 && stem_weight > 0.0 {
+                    let rel = traits.crown_release_at(tip[2]) * stem_weight;
+                    let arrest_relay = rel * (1.0 - s.pa / mc.relay_pa_max).clamp(0.0, 1.0) * 0.85;
+                    pressure + arrest_relay * (1.0 - pressure)
+                } else {
+                    pressure
+                };
                 let relay = traits.branch_activity()
                     * super::trait_curves::smoothstep(
                         0.64 * u_abort,
@@ -224,10 +233,12 @@ pub fn build_sink_candidates(
                     * mc.spray_pack
                     * (l_cap / traits.fine_shoot_len_m);
 
-                let pa_lat = s.pa + pa_step_eff;
-                let (m_lat_cap, l_lat_full, _) = traits.lateral_burst(
+                let pa_lat = traits.crown_lateral_pa(s.pa, stem_weight, tip[2], mc);
+                let (m_lat_cap, l_lat_full, _) = traits.lateral_burst_crown(
                     s.pa,
                     traits.differentiation_eff(s.order, reit, mc),
+                    stem_weight,
+                    tip[2],
                     l_cap,
                     l_cap,
                     g_lateral,
@@ -241,7 +252,7 @@ pub fn build_sink_candidates(
                     traits.opposite_branching
                 };
                 let (m_full, n_bl) = if pa_lat < 1.0 && l_lat_full >= mc.min_flush_m {
-                    let m_base = m_lat_cap * (1.0 - relay);
+                    let m_base = m_lat_cap * traits.crown_lateral_keep(relay, stem_weight, tip[2]);
                     let m_eff = if opp > 0.0 {
                         m_base * (1.0 + opp)
                     } else {
