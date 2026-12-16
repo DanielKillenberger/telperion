@@ -41,15 +41,17 @@ pub(super) fn column_weight(
         if trunk_h <= 1e-4 {
             return 0.0;
         }
-        // Fade non-basal low-fork grounding smoothly in with actual basal stem
-        // development so the first emerging spring sprout causes zero step jump.
+        // Fade non-basal low-fork grounding smoothly in with actual mature basal
+        // stem development (both relative and absolute wood girth above primary
+        // spring-shoot scale) so first-year spring sprouts cause zero step jump.
         let max_basal_r = tree
             .basal_reiters
             .iter()
             .filter_map(|&idx| tree.nodes.get(idx as usize))
             .map(|n| n.radius)
             .fold(0.0_f64, f64::max);
-        let basal_maturity = smoothstep(0.04, 0.20, max_basal_r / r_ref.max(1e-6));
+        let basal_maturity = smoothstep(0.04, 0.20, max_basal_r / r_ref.max(1e-6))
+            * smoothstep(0.012, 0.030, max_basal_r);
         if basal_maturity <= 0.0 {
             return 0.0;
         }
@@ -356,7 +358,11 @@ pub(super) fn ground_column(
     s0.r = s0.r + (r_foot - s0.r) * stool_w;
     s0.d *= 1.0 - stool_w;
     if samples[1].r > samples[0].r {
-        samples[1].r = samples[0].r;
+        if tree.is_basal_reiter(path_nodes[1]) {
+            samples[1].r = samples[0].r;
+        } else {
+            samples[1].r += (samples[0].r - samples[1].r) * stool_w;
+        }
     }
 }
 

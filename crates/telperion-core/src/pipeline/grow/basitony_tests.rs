@@ -1273,81 +1273,100 @@ fn stool_grounding_is_continuous_across_stool_height_boundary() {
 fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
     use crate::{
         math::Vec3,
-        pipeline::surface::{self, SurfaceParams},
+        pipeline::{
+            surface::{self, SurfaceParams},
+            GrowInput,
+        },
         tree::{Node, Tree},
     };
     let params = SurfaceParams::default();
-    let fork_socket_for_sprout = |sprout_r: Option<f64>| -> Vec3 {
-        let mut nodes = vec![Node {
-            radius: 0.14,
-            start_radius: 0.14,
-            base_radius: 0.14,
-            stem: true,
-            ..Node::root()
-        }];
-        for step in 1..=16 {
-            let idx = nodes.len();
-            nodes.push(Node {
-                position: Vec3::new(0.0, 0.25 * step as f64, 0.0),
-                parent: Some((idx - 1) as u32),
-                radius: 0.12,
-                start_radius: 0.12,
-                base_radius: 0.12,
+    let fork_samples =
+        |root_r: f64, trunk_r: f64, fork_r: f64, sprout_r: Option<f64>| -> (Vec3, f64) {
+            let mut nodes = vec![Node {
+                radius: root_r,
+                start_radius: root_r,
+                base_radius: root_r,
                 stem: true,
                 ..Node::root()
-            });
-        }
-        // Established low steep thick non-basal fork off node 2 (`y = 0.50 m`).
-        let fork_first = nodes.len();
-        for k in 0..8 {
-            let parent = if k == 0 { 2 } else { nodes.len() - 1 };
-            let t = (k + 1) as f64;
-            nodes.push(Node {
-                position: Vec3::new(0.09 * t, 0.50 + 0.16 * t, 0.0),
-                parent: Some(parent as u32),
-                radius: 0.085,
-                start_radius: 0.085,
-                base_radius: 0.085,
-                branch: fork_first as u32,
-                ..Node::root()
-            });
-        }
-        let mut basal_reiters = Vec::new();
-        if let Some(sr) = sprout_r {
-            let sprout_first = nodes.len();
-            nodes.push(Node {
-                position: Vec3::new(-0.02, 0.06, 0.01),
-                parent: Some(0),
-                radius: sr,
-                start_radius: sr,
-                base_radius: sr,
-                branch: sprout_first as u32,
-                stem: true,
-                ..Node::root()
-            });
-            basal_reiters.push(sprout_first as u32);
-        }
-        let tree = Tree {
-            crossover: nodes.len(),
-            basal_reiters,
-            nodes,
-            ..Tree::default()
+            }];
+            for step in 1..=16 {
+                let idx = nodes.len();
+                nodes.push(Node {
+                    position: Vec3::new(0.0, 0.25 * step as f64, 0.0),
+                    parent: Some((idx - 1) as u32),
+                    radius: trunk_r,
+                    start_radius: trunk_r,
+                    base_radius: trunk_r,
+                    stem: true,
+                    ..Node::root()
+                });
+            }
+            // Established low steep thick non-basal fork off node 2 (`y = 0.50 m`).
+            let fork_first = nodes.len();
+            for k in 0..8 {
+                let parent = if k == 0 { 2 } else { nodes.len() - 1 };
+                let t = (k + 1) as f64;
+                nodes.push(Node {
+                    position: Vec3::new(0.09 * t, 0.50 + 0.16 * t, 0.0),
+                    parent: Some(parent as u32),
+                    radius: fork_r,
+                    start_radius: fork_r,
+                    base_radius: fork_r,
+                    branch: fork_first as u32,
+                    ..Node::root()
+                });
+            }
+            let mut basal_reiters = Vec::new();
+            if let Some(sr) = sprout_r {
+                let sprout_first = nodes.len();
+                nodes.push(Node {
+                    position: Vec3::new(-0.02, 0.06, 0.01),
+                    parent: Some(0),
+                    radius: sr,
+                    start_radius: sr,
+                    base_radius: sr,
+                    branch: sprout_first as u32,
+                    stem: true,
+                    ..Node::root()
+                });
+                basal_reiters.push(sprout_first as u32);
+            }
+            let tree = Tree {
+                crossover: nodes.len(),
+                basal_reiters,
+                nodes,
+                ..Tree::default()
+            };
+            let traced = surface::traced_with(&tree, 5.0, &params, true, 0.0).expect("curve");
+            let ri = traced.node_to_run[fork_first] as usize;
+            let first = traced.curve.runs[ri].first as usize;
+            (
+                traced.curve.points[first].centre,
+                traced.curve.points[first + 1].radius,
+            )
         };
-        let traced = surface::traced_with(&tree, 5.0, &params, true, 0.0).expect("curve");
-        let ri = traced.node_to_run[fork_first] as usize;
-        traced.curve.points[traced.curve.runs[ri].first as usize].centre
-    };
-    let p_none = fork_socket_for_sprout(None);
-    let p_tiny = fork_socket_for_sprout(Some(0.003));
-    assert_eq!(
-        p_none, p_tiny,
-        "first tiny spring basal sprout must not jump an existing low fork socket"
+    // 1. C-S10 sapling case: 20 mm collar + 1.968 mm emerging spring sprout stays strictly unaffected.
+    let (sap_none_p, sap_none_r1) = fork_samples(0.020, 0.018, 0.014, None);
+    let (sap_spr_p, sap_spr_r1) = fork_samples(0.020, 0.018, 0.014, Some(0.001_968));
+    assert_eq!(sap_none_p, sap_spr_p);
+    assert_eq!(sap_none_r1, sap_spr_r1);
+
+    // 2. C-S11 / K-S13 / I-S14: both socket position and first-ring radius remain continuous
+    //    across the maturity activation onset (`0.012 m` on 0.14 m collar, where `r / r_ref > 0.04`).
+    let (p_none, r1_none) = fork_samples(0.14, 0.12, 0.085, None);
+    let (p_below, r1_below) = fork_samples(0.14, 0.12, 0.085, Some(0.011_999));
+    let (p_above, r1_above) = fork_samples(0.14, 0.12, 0.085, Some(0.012_001));
+    assert_eq!(p_none, p_below);
+    assert_eq!(r1_none, r1_below);
+    assert!(
+        p_below.distance(p_above) < 1e-4 && (r1_below - r1_above).abs() < 1e-4,
+        "maturity onset must not jump fork socket or first-ring radius: p=({p_below:?} -> {p_above:?}), r1=({r1_below:.6} -> {r1_above:.6})"
     );
-    // As the basal sprout thickens past the maturity onset (`0.04..0.20 r_ref`),
-    // the fork's socket transitions smoothly down toward the stool.
-    let mut prev = p_tiny;
-    for r in [0.006, 0.010, 0.016, 0.024, 0.032] {
-        let cur = fork_socket_for_sprout(Some(r));
+
+    // 3. Monotone progression from maturity onset (`0.012 m`) to full mature stool (`0.035 m`).
+    let mut prev = p_above;
+    for r in [0.015, 0.020, 0.026, 0.032, 0.035] {
+        let (cur, _) = fork_samples(0.14, 0.12, 0.085, Some(r));
         assert!(
             cur.y <= prev.y + 1e-6,
             "fork socket must move monotonically downward as basal clump matures: r={r}, prev={prev:?}, cur={cur:?}"
@@ -1357,6 +1376,79 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
     assert!(
         prev.y.abs() < 1e-6,
         "mature basal clump must ground the low codominant fork cleanly to y=0: {prev:?}"
+    );
+
+    // 4. Real spring conversion across `shoot_elong = 0.009 -> 0.011` at the first basal birth year
+    //    on a grown multi-stem specimen: pre-existing runs remain identical across sprout appearance.
+    let mc = ModelConstants::default();
+    let fam = common_hazel_family(13, 0.95);
+    let traits = fam.traits.to_traits();
+    let input = GrowInput::of(&fam).expect("grow input");
+    let mut found_emergence = false;
+    for yr in 1..=6u32 {
+        let g = grow_closed_loop(&traits, &mc, 13, yr);
+        let t_lo = super::convert::tree_from_parts(
+            &g.arena,
+            &g.light,
+            &g.sagged,
+            yr,
+            &traits,
+            &input,
+            super::convert::SeasonPose {
+                shoot_elong: 0.009,
+                ..super::convert::SeasonPose::summer()
+            },
+        )
+        .expect("spring 0.009");
+        let t_hi = super::convert::tree_from_parts(
+            &g.arena,
+            &g.light,
+            &g.sagged,
+            yr,
+            &traits,
+            &input,
+            super::convert::SeasonPose {
+                shoot_elong: 0.011,
+                ..super::convert::SeasonPose::summer()
+            },
+        )
+        .expect("spring 0.011");
+        if t_lo.basal_reiters.is_empty() && !t_hi.basal_reiters.is_empty() {
+            found_emergence = true;
+            let tr_lo =
+                surface::traced_with(&t_lo, fam.skeleton.envelope.height, &fam.surface, true, 0.0)
+                    .expect("lo curve");
+            let tr_hi =
+                surface::traced_with(&t_hi, fam.skeleton.envelope.height, &fam.surface, true, 0.0)
+                    .expect("hi curve");
+            // Every trunk-attached non-basal run present before emergence keeps continuous socket & r1.
+            for run_lo in tr_lo.curve.runs.iter().skip(1) {
+                if run_lo.root || run_lo.parent != 0 || run_lo.count < 2 {
+                    continue;
+                }
+                let p0_lo = tr_lo.curve.points[run_lo.first as usize];
+                let p1_lo = tr_lo.curve.points[run_lo.first as usize + 1];
+                let matched = tr_hi.curve.runs.iter().skip(1).any(|run_hi| {
+                    if run_hi.root || run_hi.parent != 0 || run_hi.count < 2 {
+                        return false;
+                    }
+                    let p0_hi = tr_hi.curve.points[run_hi.first as usize];
+                    let p1_hi = tr_hi.curve.points[run_hi.first as usize + 1];
+                    p0_lo.centre.distance(p0_hi.centre) < 1e-3
+                        && (p1_lo.radius - p1_hi.radius).abs() < 1e-3
+                });
+                assert!(
+                    matched,
+                    "year {yr} spring emergence (0.009->0.011) jumped existing trunk fork at {:?}",
+                    p0_lo.centre
+                );
+            }
+            break;
+        }
+    }
+    assert!(
+        found_emergence,
+        "expected first basal emergence year within years 1..=6 on Common Hazel seed 13"
     );
 }
 
