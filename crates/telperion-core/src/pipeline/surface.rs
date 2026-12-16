@@ -166,7 +166,8 @@ crate::catalogue::rows! {
             dial: bounded("radial_segments", "how many sides each piece of wood is drawn with",
                 [2.0, 4.0]).span([6.0, 18.0]),
         },
-        /// Organic cambial fluting along mature trunks and major boughs.
+        /// Organic cambial fluting forms musclewood ridges like sinew along
+        /// mature trunks and major boughs.
         /// Thickened ridges follow vascular strands from root sectors toward
         /// the scaffold branches they feed and fade above each fork. Zero
         /// leaves stems unfluted. Slender wood and surface roots stay smooth.

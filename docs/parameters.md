@@ -161,7 +161,7 @@ How many sides each piece of wood is drawn with. Raising it makes the wood round
 
 ### `/surface/cambialFluting`
 
-Organic cambial fluting along mature trunks and major boughs. Thickened ridges follow vascular strands from root sectors toward the scaffold branches they feed and fade above each fork. Zero leaves stems unfluted. Slender wood and surface roots stay smooth.
+Organic cambial fluting forms musclewood ridges like sinew along mature trunks and major boughs. Thickened ridges follow vascular strands from root sectors toward the scaffold branches they feed and fade above each fork. Zero leaves stems unfluted. Slender wood and surface roots stay smooth.
 
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build

@@ -118,6 +118,11 @@ fn vascular_overlap_is_bounded_periodic_and_differentiable_through_fork_fade() {
             let dtheta = (at(s, theta + eps).0 - at(s, theta - eps).0) / (2. * eps);
             let along = (at(s + eps, theta).0 - at(s - eps, theta).0) / (2. * eps);
             assert!((da - dtheta).abs() < 1e-5);
+            // A polar outline has second derivative (r'' − r, 2r')
+            // in its own frame. Check the planner at maximum concentration.
+            let second = (at(s, theta + eps).1 - at(s, theta - eps).1) / (2. * eps);
+            let (depth, bend) = super::fluting::ring_depth_and_bend(1., 0., 0.35, false);
+            assert!((second - r).hypot(2. * dtheta) <= (1. + depth) * bend);
             assert!((ds - along).abs() < 1e-5, "{s} {ds} {along}");
         }
     }

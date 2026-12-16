@@ -34,3 +34,13 @@ Measure azimuth in parallel-transported frames. Pull the basal angle toward near
 ## Digest
 
 [inferred] Match the previous gallery's European beech musclewood study at age 55. Use the tree's actual forks and collar sectors to replace the global harmonic sum. Verify geometry, dormant bytes, both shaders and the paired gallery. Parameter scope stays fixed. No open product questions.
+
+## Outcome
+
+The host accepted a 37.35% span at the root collar and 32.76–33.89% immediately above. [RESULT.md](../evidence/vascular-strand-cambial-fluting/RESULT.md) records measurements, the independent base comparison, raw file naming and local gate exceptions. The local raw/PNG-PATHS.txt indexes all frames and sheets. External CI status belongs to the draft PR.
+
+## Friction
+
+- A shell guard refused a computed output path. Literal paths resolved it in about half a minute. This is local setup.
+- Competing builds twice ended queued wrappers and delayed admission by several minutes. Smaller reservations for narrow tests and collecting finished sessions kept the full queue for the local gate. The over-budget seed 7 close-up was fixed by scaling axial subdivision with real cambial development.
+- Under contention the first sapling took 6.53 s. The unchanged live check then passed twice, most recently at 3.53 s. Schedule the browser proof separately from GPU captures. No timing threshold changed.
