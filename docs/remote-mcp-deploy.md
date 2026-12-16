@@ -14,7 +14,7 @@ Studio tab ──POST /api/mcp/sessions, then GET …/ws──┘
 ```
 
 - `POST /mcp`: MCP Streamable HTTP, JSON responses, no `Mcp-Session-Id`.
-  Seventeen tools (below) and one MCP prompt (`report-engine-gap`, served via
+  Eighteen tools (below) and one MCP prompt (`report-engine-gap`, served via
   `prompts/list` and `prompts/get`). `list_presets` without a `session_code`
   and `draft_engine_gap_issue` answer in the Worker (the latter optionally
   reads live `get_studio_state` when `session_code` is passed); every other
@@ -37,7 +37,7 @@ session, row table and library validation as the page's own controls.
 
 | Group | Tools |
 |---|---|
-| Inspect | `get_studio_state`, `list_presets(query?, include_community?)`, `get_dials(filter?, offset?)`, `get_timeline` |
+| Inspect | `get_studio_state`, `list_presets(query?, include_community?)`, `search_dials(query?, group?, changed_only?, active_only?, limit?)`, `get_dials(filter?, offset?)`, `get_timeline` |
 | Fit | `select_preset(id)`, `set_tree_basics(age?, seed?)`, `apply_patch(set, note?, source?, citations?)`, `revert_to_step(step)`, `add_research(notes?, sources?, citations?, replace?)`, `remove_research(url?, citation_path?, clear_notes?)` |
 | View | `set_view(view?, camera?)`, `set_scene(wind?, sun_elevation?, sun_azimuth?, sun_color?, sky_zenith?, sky_horizon?, ground_color?)`, `capture_view(view?, camera?)` |
 | Publish | `set_tree_metadata`, `get_publish_payload`, `publish_to_library(confirm?)` |

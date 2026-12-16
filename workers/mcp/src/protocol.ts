@@ -15,7 +15,7 @@ export const SESSION_TTL_MS = 30 * 60_000;
 export const KEEPALIVE_MS = 30_000;
 
 export const LIVE_TOOLS = [
-  "get_studio_state", "list_presets", "get_dials", "get_timeline",
+  "get_studio_state", "list_presets", "get_dials", "search_dials", "get_timeline",
   "select_preset", "set_tree_basics", "apply_patch", "revert_to_step", "add_research", "remove_research",
   "set_view", "set_scene", "capture_view", "set_tree_metadata", "get_publish_payload", "publish_to_library",
 ] as const;

@@ -87,7 +87,57 @@ describe("MCP tools", () => {
     expect(woodRows.rows.every((r: { citation_required?: boolean }) => r.citation_required)).toBe(true);
     expect(woodRows.next_offset).toBeNull();
     expect(await refusal(host, "get_dials", { offset: -1 })).toBe("bad-argument · offset");
+    expect(first.groups.map((g: { name: string }) => g.name).sort())
+      .toEqual(["advanced", "bark", "branching", "flowers", "form", "leaves", "size", "supernatural"]);
+    expect(first.groups.reduce((sum: number, g: { count: number }) => sum + g.count, 0)).toBe(first.total);
+    expect((await go(host, "get_dials", { offset: 60 })).groups).toBeUndefined();
+    expect(woodRows.groups).toBeUndefined();
+    expect(await refusal(host, "get_dials", { filter: "x".repeat(201) })).toBe("bad-argument · filter");
     expect((await go(host, "get_timeline")).steps).toEqual([{ step: 0, parent: null, note: "Starting tree", changed: {}, citations: {} }]);
+  });
+
+  it("searches dials by words, group, edits and dormancy in one call", async () => {
+    const { host } = fakeStudio();
+    const found = await go(host, "search_dials", { query: "wood density" });
+    expect(Object.keys(found)).toEqual(["total_matches", "returned", "groups", "rows"]);
+    expect(found.returned).toBe(Math.min(25, found.total_matches));
+    expect(found.groups.reduce((sum: number, g: { count: number }) => sum + g.count, 0)).toBe(found.total_matches);
+    const [listed] = (await go(host, "get_dials", { filter: wood })).rows;
+    const { score, ...row } = found.rows.find((r: { path: string }) => r.path === wood);
+    expect(row).toEqual(listed);
+    expect(row.citation_required).toBe(true);
+    expect(score).toBeGreaterThan(0);
+
+    expect((await go(host, "search_dials", { changed_only: true })).total_matches).toBe(0);
+    await go(host, "apply_patch", { set: { "/traits/form/twigDroopHi": 0.5, [wood]: 600 }, source: "Wood Handbook" });
+    const edited = await go(host, "search_dials", { changed_only: true });
+    expect(edited.rows.map((r: { path: string }) => r.path).sort()).toEqual(["/traits/form/twigDroopHi", wood]);
+    expect(edited.rows[0].score).toBeUndefined();
+    expect((await go(host, "search_dials", { query: "droop", changed_only: true, group: "Branching" })).rows)
+      .toMatchObject([{ path: "/traits/form/twigDroopHi", value: 0.5 }]);
+
+    const all = await go(host, "search_dials", { group: "supernatural", limit: 60 });
+    const awake = await go(host, "search_dials", { group: "supernatural", limit: 60, active_only: true });
+    expect(all.returned).toBe(60);
+    expect(awake.total_matches).toBeLessThan(all.total_matches);
+    expect(awake.rows.map((r: { path: string }) => r.path)).toContain("/supernatural/enabled");
+    await go(host, "apply_patch", { set: { "/supernatural/enabled": true } });
+    expect((await go(host, "search_dials", { group: "supernatural", active_only: true })).total_matches).toBeGreaterThan(awake.total_matches);
+
+    for (const [args, said] of [
+      [{ query: 7 }, "bad-argument · query is text of at most 200 characters"],
+      [{ query: "x".repeat(201) }, "bad-argument · query is text of at most 200 characters"],
+      [{ query: Array.from({ length: 13 }, (_, i) => "word" + i).join(" ") }, "bad-argument · query has at most 12 words"],
+      [{ limit: 0 }, "bad-argument · limit is a whole number from 1 to 60"],
+      [{ limit: 61 }, "bad-argument · limit is a whole number from 1 to 60"],
+      [{ limit: 2.5 }, "bad-argument · limit is a whole number from 1 to 60"],
+      [{ group: "roots" }, "bad-argument · group is one of size, advanced, leaves, bark, form, flowers, supernatural, branching"],
+      [{ group: 3 }, "bad-argument · group is one of size, advanced, leaves, bark, form, flowers, supernatural, branching"],
+      [{ changed_only: "yes" }, "bad-argument · changed_only is true or false"],
+      [{ active_only: 1 }, "bad-argument · active_only is true or false"],
+      [{ filter: "bark" }, "bad-argument · unknown field filter; use query, group, changed_only, active_only, limit"],
+      [{ __proto__: null, constructor: "x" }, "bad-argument · unknown field constructor; use query, group, changed_only, active_only, limit"],
+    ] as const) expect(await refusal(host, "search_dials", args)).toBe(said);
   });
 
   it("selects trees, sets basics and patches with shared or per-row citations", async () => {

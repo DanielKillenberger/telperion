@@ -29,11 +29,24 @@ export interface Step extends Entry {
 }
 
 const live = shownRows();
+export const FILTER_MAX = 200;
+/** Rows whose path or group holds every word of `filter`, whatever the case; where none does, rows whose meaning may hold them too. */
 export function getDials(params: GrowerParams, filter = "") {
   const family = toFamily(params);
-  return live.filter(p => p.path.includes(filter) || p.group === filter)
-    .map(({path,kind,optional,unit,low,high,lowOpen,zero,applies,meaning,group}) =>
-      ({path,kind,optional,unit,low,high,lowOpen,zero,dormant:applies,meaning,group,value:readRow(family,path) ?? null}));
+  const tokens = filter.toLowerCase().split(/\s+/).filter(Boolean);
+  const named = (p: typeof live[number], t: string) => p.path.toLowerCase().includes(t) || p.group === t;
+  const strict = live.filter(p => tokens.every(t => named(p,t)));
+  const found = strict.length ? strict : live.filter(p => tokens.every(t => named(p,t) || p.meaning.toLowerCase().includes(t)));
+  return found
+    .map(({path,kind,optional,unit,low,high,lowOpen,zero,applies,meaning,group}) => ({path,kind,optional,unit,low,high,lowOpen,zero,
+      dormant:applies,meaning,group,value:readRow(family,path) ?? null,...(path.startsWith("/traits/wood/") && {citation_required:true})}));
+}
+
+/** How many rows each group holds, in the catalogue's order. */
+export function groupCounts(rows: readonly {group: string}[]) {
+  const counts = new Map<string,number>();
+  for (const {group} of rows) counts.set(group,(counts.get(group) ?? 0) + 1);
+  return [...counts].map(([name,count]) => ({name,count}));
 }
 
 export function changes(before: GrowerParams, after: GrowerParams) {

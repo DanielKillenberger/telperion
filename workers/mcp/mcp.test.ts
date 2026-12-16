@@ -114,6 +114,8 @@ describe("MCP endpoint", () => {
     expect(init.result.instructions).toContain("wait for the user's next message");
     expect(init.result.instructions).toContain("/supernatural/enabled");
     expect(init.result.instructions).toContain("floret_instances");
+    expect(init.result.instructions).toMatch(/Find rows with search_dials[^]*do not page through get_dials/);
+    expect(init.result.instructions).toMatch(/select_preset keeps the draft names and research[^]*call set_tree_metadata straight away/);
     expect(init.result.instructions).toContain("report-engine-gap");
     expect(init.result.instructions).toContain("draft_engine_gap_issue");
     expect((await w.rpc("initialize", { protocolVersion: "1999-01-01" })).result.protocolVersion).toBe("2025-11-25");
@@ -121,10 +123,16 @@ describe("MCP endpoint", () => {
     expect(note.status).toBe(202);
     expect((await w.rpc("ping")).result).toEqual({});
     const { tools } = (await w.rpc("tools/list")).result;
-    expect(tools.map((t: { name: string }) => t.name)).toEqual(["get_studio_state", "list_presets", "get_dials", "get_timeline",
+    expect(tools.map((t: { name: string }) => t.name)).toEqual(["get_studio_state", "list_presets", "get_dials", "search_dials", "get_timeline",
       "select_preset", "set_tree_basics", "apply_patch", "revert_to_step", "add_research", "remove_research",
       "set_view", "set_scene", "capture_view", "set_tree_metadata", "get_publish_payload", "publish_to_library",
       "draft_engine_gap_issue"]);
+    expect(tools).toHaveLength(18);
+    const search = tools.find((t: { name: string }) => t.name === "search_dials");
+    expect(search.annotations).toEqual({ readOnlyHint: true, openWorldHint: false });
+    expect(search.inputSchema.required).toEqual(["session_code"]);
+    expect(search.inputSchema.properties).toMatchObject({ query: { type: "string", maxLength: 200 },
+      changed_only: { type: "boolean" }, active_only: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 60 } });
     expect(tools.filter((t: { inputSchema: { required?: string[] } }) => !t.inputSchema.required?.includes("session_code"))
       .map((t: { name: string }) => t.name)).toEqual(["list_presets", "draft_engine_gap_issue"]);
 
@@ -194,6 +202,11 @@ describe("Live round trip", () => {
     expect(statuses.at(-1)).toEqual({ kind: "connected" });
     expect((await read("list_presets", { include_community: true })).community[0].id).toBe("hedge-oak-1");
     expect((await read("get_dials", { filter: "/traits/form/" })).total).toBeGreaterThan(5);
+    const found = await read("search_dials", { query: "Peeling BARK", limit: 3 });
+    expect(found).toMatchObject({ session_code: created.sessionCode, returned: 3 });
+    expect(found.rows[0]).toMatchObject({ path: "/material/peelCurl", group: "bark" });
+    expect(statuses).toContainEqual({ kind: "working", tool: "search_dials" });
+    expect(text(await w.call("search_dials", { session_code: code, query: "x".repeat(201) }))).toMatch(/^bad-argument · query/);
 
     // Select, regrow, patch with a citation, revert.
     expect(await read("select_preset", { id: "norway-spruce" })).toMatchObject({ step: 1, tree: { preset: "norway-spruce" } });

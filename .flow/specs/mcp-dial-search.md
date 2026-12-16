@@ -1,0 +1,45 @@
+---
+id: mcp-dial-search
+title: MCP dial search
+after: [live-library-and-tree-space-map]
+---
+
+## Goal
+
+Let an AI client find the right parameter rows in one call. In the live Astra 6.3 MCP rehearsal (owner, 16 Dec 2026) the client called `get_dials` seven times in a row (`offset` 0, 60, … 360) on every species, because `filter` matched only a case-sensitive path fragment or an exact group name and could not answer "peeling bark" or "multi stem basal". Reading the table that way costs seven calls and 121 KB (measured below) before the first edit.
+
+## Acceptance Criteria
+
+- **R1 `search_dials`.** A read-only MCP tool (`readOnlyHint: true`, `openWorldHint: false`) takes `session_code` and optional `query`, `group`, `changed_only`, `active_only` and `limit` (25 by default, 60 at most), and returns `{ total_matches, returned, groups: [{ name, count }], rows }`. Each row carries the `get_dials` row's fields, `citation_required: true` under `/traits/wood/`, and a `score` when a query was given. `groups` counts every match, not only the rows returned.
+- **R2 Matching.** Query words match, whatever their case, against the words of a row's path (split on `/` and camelCase, so `storageParenchyma` answers to `storage` and `parenchyma`), its group, meaning, unit and dormancy condition. Plural and participle endings and a shared beginning of four letters or more also match (`buttresses`, `peeling`). A word few rows answer to weighs more than one many do, and a row answering to every word that matches anything comes before a row answering to some. The search names no species and no row: it reads the catalogue's metadata, plus a three-entry table of growth-habit words the catalogue words otherwise (`weep…`, `pendul…` to droop and hang; `transluc…` to transmission), each of whose targets a test holds to be a catalogue word.
+- **R3 Filters.** `group` restricts to one dial group, whatever its case. `changed_only` keeps rows whose value differs from the starting preset. `active_only` drops a row when its catalogue dormancy condition holds on the current tree and the row values can settle it (`` `a` zero``, `` `a` off``, `` `a` or `b` zero``, `` `a` and `b` both zero``, alone or joined by ", or"); a condition in any other wording keeps its row.
+- **R4 Refusals.** A query over 200 characters or 12 words, a `limit` outside 1 to 60, an unknown `group`, a non-boolean flag and any unknown field are each refused `bad-argument` by name before any row is read. No pattern is built from caller text.
+- **R5 `get_dials` stays compatible.** `get_dials(session_code, filter?, offset?)` keeps its reply shape and paging. `filter` is now case-insensitive and may hold several words, all of which must match a row's path or group; only when no row matches that way are meanings read too, so a filter that found rows before finds the same rows now, plus those differing only in case. The first unfiltered page also lists `groups` with their row counts. A filter over 200 characters is refused.
+- **R6 Instructions and docs.** The MCP `INSTRUCTIONS` send a client to `search_dials` first and tell it not to page `get_dials` to find rows; they say that `select_preset` carries the earlier draft's names and research over and to call `set_tree_metadata` straight away on a new species. `docs/remote-mcp-deploy.md` lists eighteen tools.
+- **R7 Proof.** Vitest covers at least ten real botanical queries by the row they must rank first or near first, the filters, every refusal, the `get_dials` cases and the Worker round trip. `npm run typecheck`, `npm test`, `npm run build` with `node scripts/artifact-budgets.mjs`, and the site build pass. Cross-family review reaches SHIP.
+
+## Boundaries
+
+`apps/studio/fit/`, `workers/mcp/` and `docs/remote-mcp-deploy.md` only. No change to the catalogue, the generator, the renderer or a preset; no Worker deploy and no merge. The in-page Fit loop keeps its four tools and gains only the `get_dials` filter change and the `citation_required` mark its rows now carry.
+
+## Decision Context
+
+Checked against origin/master a7928f30. The catalogue's mature rows number 393 in eight groups; a page is 60, so the whole table is seven calls.
+
+[inferred] Ranking is by score alone: the sum over query words of the best place the word stands in the row (key or label 8, the rest of the path 5, group 4, meaning 2, unit or dormancy 1), times 1 for the same word or stem, 0.6 for a shared beginning and 0.8 through the alias table, times the word's rarity `ln(1 + rows / rows answering)`, the sum then scaled by the share of answerable words the row matched. Without rarity "leaf translucency" ranked the six `leafBack*` colour rows above the transmission rows, since 134 rows answer to "leaf".
+
+[inferred] The alias table exists because "weeping" and "translucency" appear nowhere in the catalogue (measured: no mature row's path or meaning holds `weep`, `pendul` or `transluc`); every other query the owner named ranks from catalogue words alone. It is a list of synonyms for catalogue words, not of rows, so a row the catalogue adds is found without touching it.
+
+[inferred] `active_only` judges only the dormancy wordings a value can settle. The catalogue's `applies` is prose; "no age flowering" (26 rows) and "group off, no flowers or emission zero" name no single row and are left awake rather than guessed. On the opening tree it drops 129 of 393 rows.
+
+[inferred] `get_dials` reads meanings only as a fallback. Reading them always grew a one-word group filter (`size` from 4 rows to 25, `leaf` from 34 to 83), which is more pages for the callers the change must not disturb.
+
+`README.md` and the landing page name no MCP tool, so neither changes.
+
+## Evidence
+
+`.flow/evidence/mcp-dial-search/RESULT.md`.
+
+## Open Questions
+
+None.
