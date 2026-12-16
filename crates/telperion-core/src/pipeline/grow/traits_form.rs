@@ -242,6 +242,12 @@ crate::catalogue::rows! {
             wire: 475, check: value(Site::Traits, 44, "basitony"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Determinate flat-topped, umbrella, tabular, and candelabra crown arrest at release height (`apicalRelaxHeightM`, or `heightScale` when zero): arrests vertical central-leader elongation, releases stout radiating summit boughs, and flattens upper shoots into a horizontal umbrella canopy; dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub crown_arrest: f64 = "crownArrest" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 476, check: value(Site::Traits, 45, "crownArrest"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -294,6 +300,7 @@ impl Default for FormTraits {
             crown_clear_strength: 0.0,
             opposite_branching: 0.0,
             basitony: 0.0,
+            crown_arrest: 0.0,
         }
     }
 }

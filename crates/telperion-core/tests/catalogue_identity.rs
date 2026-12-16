@@ -85,7 +85,8 @@ fn every_preset_is_the_family_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        968_882_942_867_032_145,
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 476.
+        10_841_541_506_530_090_155,
         "{}",
         digest(&text)
     );
@@ -169,7 +170,8 @@ fn every_walk_is_the_walk_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        10_223_530_837_373_246_803,
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 476.
+        12_674_478_552_521_764_778,
         "{}",
         digest(&text)
     );
@@ -221,7 +223,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        4_629_385_067_665_671_273,
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 476.
+        3_395_082_772_438_089_473,
         "{}",
         digest(&text)
     );
@@ -300,7 +303,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // opposite-attachment appends /traits/form/oppositeBranching (wire 471) and /canopy/oppositeLeaves (wire 472).
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
-        11_248_108_695_743_271_987,
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 476.
+        18_137_896_810_824_194_475,
         "{}",
         digest(&text)
     );

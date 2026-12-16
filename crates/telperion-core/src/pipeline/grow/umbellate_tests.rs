@@ -1,0 +1,560 @@
+//! Unit tests for `/traits/form/crownArrest` (wire 476, `umbellate-crown-release`):
+//! - bit-identical dormancy at `0.0` across all 12 shipped presets and zero struct widening,
+//! - smooth continuity at `0.0+` and monotonic flat-topped umbrella walk `0.00 -> 1.00`,
+//! - Madagascar Baobab (`storageParenchyma > 0` + `crownArrest > 0`) monotonic taper,
+//!   zero central spire, stout summit candelabra, and across-seed diversity (`N >= 4`),
+//! - compatibility with `basitony > 0` (multi-stem umbrella acacia),
+//! - wire round-trip, bounds refusal, and linear blend interpolation.
+
+use super::arena::{mark_main_stem, Arena, Segment};
+use super::engine::{grow_closed_loop, GrownTree};
+use super::propose::CommittedNewSeg;
+use super::sinks::SinkCandidate;
+use super::traits::ModelConstants;
+use crate::presets::{Family, Preset};
+use std::f64::consts::PI;
+
+const ALL_PRESETS: [Preset; 12] = [
+    Preset::Ordinary,
+    Preset::OregonWhiteOak,
+    Preset::NorwaySpruce,
+    Preset::ScotsPine,
+    Preset::JapaneseMaple,
+    Preset::EuropeanBeech,
+    Preset::SilverBirch,
+    Preset::WeepingWillow,
+    Preset::DatePalm,
+    Preset::YoshinoCherry,
+    Preset::Telperion,
+    Preset::Laurelin,
+];
+
+fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
+    // Madagascar Baobab (Adansonia grandidieri): low-density pachycaul wood with
+    // massive columnar water-storage parenchyma (Chapotin et al. 2006), tall clear
+    // straight bottle bole, and determinate flat-topped summit candelabra arrest.
+    let mut f = Preset::EuropeanBeech.parameters();
+    f.traits.form = Preset::OregonWhiteOak.parameters().traits.form;
+    f.skeleton.seed = seed;
+    f.age = 100.0;
+    f.traits.wood.rho_dry = 350.0;
+    f.traits.wood.rho_green = 720.0;
+    f.traits.wood.sapwood_rings_lo = 18.0;
+    f.traits.wood.sapwood_rings_hi = 26.0;
+    f.traits.wood.p_max = 0.62;
+    f.traits.wood.storage_parenchyma = 11.5;
+    f.traits.wood.storage_focus = 0.90;
+    f.traits.form.height_scale = 80.0;
+    f.traits.form.shoot_max_m = 1.15;
+    f.traits.form.apical_control = 0.62;
+    f.traits.form.apical_relax = 0.0;
+    f.traits.form.apical_relax_height_m = 13.5;
+    f.traits.form.crown_arrest = crown_arrest;
+    f.traits.form.branch_readiness = 2.4;
+    f.traits.form.pa_step_branch = 0.18;
+    f.traits.form.phyllotaxis_rad = 2.399_963_23;
+    f.traits.form.insertion_rad = 0.72;
+    f.traits.form.lateral_angle_target = 0.55;
+    f.traits.form.lateral_pitch_hi = 0.06;
+    f.traits.form.tropism = 0.85;
+    f.traits.form.tropism_hi = 0.30;
+    f.traits.form.sympodial_abort = 0.05;
+    f.traits.form.sympodial_order_decay = 0.55;
+    f.traits.form.whorl_strength = 0.0;
+    f.traits.form.lateral_planarity = 0.25;
+    f.traits.form.crown_clear_frac = 0.68;
+    f.traits.form.crown_clear_strength = 12.0;
+    f
+}
+
+fn stone_pine_family(seed: u32, crown_arrest: f64) -> Family {
+    let mut f = Preset::ScotsPine.parameters();
+    f.skeleton.seed = seed;
+    f.age = 75.0;
+    f.traits.form.height_scale = 45.0;
+    f.traits.form.shoot_max_m = 0.92;
+    f.traits.form.apical_control = 0.68;
+    f.traits.form.apical_relax = 0.0;
+    f.traits.form.apical_relax_height_m = 9.0;
+    f.traits.form.crown_arrest = crown_arrest;
+    f.traits.form.branch_readiness = 2.6;
+    f.traits.form.pa_step_branch = 0.18;
+    f.traits.form.insertion_rad = 0.68;
+    f.traits.form.lateral_angle_target = 0.72;
+    f.traits.form.lateral_pitch_hi = 0.08;
+    f.traits.form.tropism = 0.55;
+    f.traits.form.tropism_hi = 0.30;
+    f.traits.form.sympodial_abort = 0.18;
+    f.traits.form.sympodial_order_decay = 0.45;
+    f.traits.form.whorl_strength = 0.35;
+    f.traits.form.lateral_planarity = 0.50;
+    f.traits.form.crown_clear_frac = 0.68;
+    f.traits.form.crown_clear_strength = 12.0;
+    f
+}
+
+fn cedar_of_lebanon_family(seed: u32, crown_arrest: f64) -> Family {
+    let mut f = Preset::ScotsPine.parameters();
+    f.skeleton.seed = seed;
+    f.age = 70.0;
+    f.traits.form.height_scale = 50.0;
+    f.traits.form.shoot_max_m = 0.95;
+    f.traits.form.apical_control = 0.74;
+    f.traits.form.apical_relax = 0.0;
+    f.traits.form.apical_relax_height_m = 10.5;
+    f.traits.form.crown_arrest = crown_arrest;
+    f.traits.form.branch_readiness = 2.5;
+    f.traits.form.pa_step_branch = 0.17;
+    f.traits.form.insertion_rad = 1.25;
+    f.traits.form.lateral_angle_target = 0.04;
+    f.traits.form.lateral_pitch_hi = -0.04;
+    f.traits.form.tropism = 0.85;
+    f.traits.form.tropism_hi = 0.35;
+    f.traits.form.sympodial_abort = 0.06;
+    f.traits.form.sympodial_order_decay = 0.50;
+    f.traits.form.whorl_strength = 0.55;
+    f.traits.form.lateral_planarity = 0.85;
+    f.traits.form.crown_clear_frac = 0.16;
+    f.traits.form.crown_clear_strength = 2.0;
+    f
+}
+
+fn umbrella_acacia_family(seed: u32, crown_arrest: f64) -> Family {
+    let mut f = Preset::OregonWhiteOak.parameters();
+    f.skeleton.seed = seed;
+    f.age = 55.0;
+    f.traits.form.height_scale = 20.0;
+    f.traits.form.shoot_max_m = 0.72;
+    f.traits.form.apical_control = 0.66;
+    f.traits.form.apical_relax = 0.0;
+    f.traits.form.apical_relax_height_m = 5.5;
+    f.traits.form.crown_arrest = crown_arrest;
+    f.traits.form.branch_readiness = 2.5;
+    f.traits.form.pa_step_branch = 0.18;
+    f.traits.form.insertion_rad = 0.65;
+    f.traits.form.lateral_angle_target = 0.78;
+    f.traits.form.lateral_pitch_hi = 0.02;
+    f.traits.form.tropism = 0.58;
+    f.traits.form.tropism_hi = 0.25;
+    f.traits.form.sympodial_abort = 0.28;
+    f.traits.form.sympodial_order_decay = 0.45;
+    f.traits.form.whorl_strength = 0.0;
+    f.traits.form.lateral_planarity = 0.60;
+    f.traits.form.crown_clear_frac = 0.52;
+    f.traits.form.crown_clear_strength = 12.0;
+    f
+}
+
+#[derive(Debug, Clone)]
+struct CrownMetrics {
+    height_m: f64,
+    width_m: f64,
+    aspect: f64,
+    top_flatness: f64,
+    leader_spire_excess_m: f64,
+    stout_summit_arms: usize,
+    summit_arm_radii: Vec<f64>,
+    summit_arm_heights: Vec<f64>,
+    low_bole_branches: usize,
+}
+
+fn measure_crown(g: &GrownTree) -> CrownMetrics {
+    let segs = &g.arena.segs;
+    let (mut min_x, mut max_x) = (f64::INFINITY, f64::NEG_INFINITY);
+    let (mut min_y, mut max_y) = (f64::INFINITY, f64::NEG_INFINITY);
+    let mut height_m = 0.0_f64;
+    let mut max_order0_z = 0.0_f64;
+    let mut max_lat_z = 0.0_f64;
+    let mut leaf_zs = Vec::new();
+    for (i, s) in segs.iter().enumerate() {
+        if !s.alive() {
+            continue;
+        }
+        let tip = g.sagged.tips[i];
+        min_x = min_x.min(tip[0]);
+        max_x = max_x.max(tip[0]);
+        min_y = min_y.min(tip[1]);
+        max_y = max_y.max(tip[1]);
+        height_m = height_m.max(tip[2]);
+        if s.order == 0 {
+            max_order0_z = max_order0_z.max(tip[2]);
+        } else {
+            max_lat_z = max_lat_z.max(tip[2]);
+        }
+        if g.arena.seg_leaf_area(i) > 0.0 {
+            leaf_zs.push(tip[2]);
+        }
+    }
+    leaf_zs.sort_by(|a, b| a.total_cmp(b));
+    let width_m = (max_x - min_x).max(max_y - min_y).max(0.0);
+    let aspect = if height_m > 0.0 {
+        width_m / height_m
+    } else {
+        0.0
+    };
+    let z_p90 = leaf_zs
+        .get((leaf_zs.len() * 9) / 10)
+        .copied()
+        .unwrap_or(height_m);
+    let top_band = leaf_zs.iter().filter(|&&z| z >= 0.85 * height_m).count() as f64
+        / (leaf_zs.len().max(1) as f64);
+    let top_flatness = if height_m > 0.0 {
+        0.5 * (z_p90 / height_m) + 0.5 * top_band
+    } else {
+        0.0
+    };
+    let leader_spire_excess_m = (max_order0_z - max_lat_z).max(0.0);
+
+    let collar_r = (segs[0].section / PI).sqrt();
+    let mut summit_arm_radii = Vec::new();
+    let mut summit_arm_heights = Vec::new();
+    let mut low_bole_branches = 0usize;
+    for (i, s) in segs.iter().enumerate() {
+        if !s.alive() || s.order != 1 || s.parent == u32::MAX {
+            continue;
+        }
+        if segs[s.parent as usize].order != 0 {
+            continue;
+        }
+        let bz = g.sagged.bases[i][2];
+        let r = (s.section / PI).sqrt();
+        if bz < 0.55 * height_m {
+            low_bole_branches += 1;
+        }
+        if bz >= 0.55 * height_m && r >= 0.08 * collar_r {
+            summit_arm_radii.push(r);
+            summit_arm_heights.push(bz);
+        }
+    }
+    CrownMetrics {
+        height_m,
+        width_m,
+        aspect,
+        top_flatness,
+        leader_spire_excess_m,
+        stout_summit_arms: summit_arm_radii.len(),
+        summit_arm_radii,
+        summit_arm_heights,
+        low_bole_branches,
+    }
+}
+
+fn radius(a: &Arena, i: usize) -> f64 {
+    (a.segs[i].section / PI).sqrt()
+}
+
+fn swell(a: &Arena, i: usize) -> f64 {
+    let st = a.seg_storage(i);
+    if st == 0.0 {
+        return 1.0;
+    }
+    (a.segs[i].section / (a.segs[i].section - st)).sqrt()
+}
+
+fn digest(a: &Arena) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    let mut eat = |bits: u64| {
+        for b in bits.to_le_bytes() {
+            h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    for (i, s) in a.segs.iter().enumerate() {
+        for v in s.base.iter().chain(&s.tip) {
+            eat(u64::from(v.to_bits()));
+        }
+        for v in [s.section, s.sapwood, s.pa, a.seg_leaf_area(i)] {
+            eat(v.to_bits());
+        }
+        eat(u64::from(s.parent) << 8 | u64::from(s.flags));
+    }
+    h
+}
+
+#[test]
+fn structs_unchanged_and_all_presets_dormant_at_zero() {
+    assert_eq!(std::mem::size_of::<Segment>(), 136);
+    #[cfg(target_pointer_width = "64")]
+    {
+        assert_eq!(std::mem::size_of::<SinkCandidate>(), 120);
+        assert_eq!(std::mem::size_of::<CommittedNewSeg>(), 152);
+    }
+    let mc = ModelConstants::default();
+    for preset in ALL_PRESETS {
+        let fam = preset.parameters();
+        assert_eq!(fam.traits.form.crown_arrest, 0.0, "{preset:?}");
+        fam.validate().expect("preset validates");
+        let g1 = grow_closed_loop(&fam.traits.to_traits(), &mc, 7, 15);
+        let g2 = grow_closed_loop(&fam.traits.to_traits(), &mc, 7, 15);
+        assert_eq!(digest(&g1.arena), digest(&g2.arena), "{preset:?}");
+        assert!(g1.max_eps_flow < 1e-9 && g1.max_eps_stock < 1e-9);
+    }
+}
+
+#[test]
+fn crown_arrest_walk_is_continuous_and_flattens_crown_monotonically() {
+    let mc = ModelConstants::default();
+    let f0 = umbrella_acacia_family(1, 0.0);
+    let g0 = grow_closed_loop(&f0.traits.to_traits(), &mc, 1, 55);
+    let m0 = measure_crown(&g0);
+
+    // Continuity at 0+: infinitesimal crownArrest must not jump height or width.
+    let feps = umbrella_acacia_family(1, 1e-6);
+    let geps = grow_closed_loop(&feps.traits.to_traits(), &mc, 1, 55);
+    let meps = measure_crown(&geps);
+    assert!(
+        (meps.height_m - m0.height_m).abs() < 0.01 * m0.height_m.max(1.0),
+        "step at 0+: {} -> {}",
+        m0.height_m,
+        meps.height_m
+    );
+
+    let steps = [0.00, 0.25, 0.50, 0.75, 1.00];
+    let mut metrics = Vec::new();
+    for &ca in &steps {
+        let f = umbrella_acacia_family(1, ca);
+        let g = grow_closed_loop(&f.traits.to_traits(), &mc, 1, 55);
+        assert!(g.alive, "ca={ca} died");
+        assert!(
+            g.max_eps_flow < 1e-9 && g.max_eps_stock < 1e-9,
+            "ca={ca} conservation flow={} stock={}",
+            g.max_eps_flow,
+            g.max_eps_stock
+        );
+        let m = measure_crown(&g);
+        eprintln!(
+            "[acacia walk ca={ca:.2}] H={:.2}m W={:.2}m aspect={:.2} flat={:.3} spire={:.2}m arms={}",
+            m.height_m, m.width_m, m.aspect, m.top_flatness, m.leader_spire_excess_m, m.stout_summit_arms
+        );
+        metrics.push(m);
+    }
+    for w in metrics.windows(2) {
+        assert!(
+            w[1].height_m < w[0].height_m,
+            "height should arrest monotonically: {:.2} -> {:.2}",
+            w[0].height_m,
+            w[1].height_m
+        );
+        assert!(
+            w[1].top_flatness > w[0].top_flatness,
+            "crown top should flatten monotonically: {:.3} -> {:.3}",
+            w[0].top_flatness,
+            w[1].top_flatness
+        );
+    }
+    let first = &metrics[0];
+    let last = metrics.last().unwrap();
+    assert!(
+        last.aspect > first.aspect,
+        "crownArrest=1.0 should broaden aspect ratio: {:.2} -> {:.2}",
+        first.aspect,
+        last.aspect
+    );
+    assert!(
+        last.top_flatness > first.top_flatness + 0.25,
+        "crownArrest=1.0 should strongly flatten crown top: {:.3} -> {:.3}",
+        first.top_flatness,
+        last.top_flatness
+    );
+    assert!(
+        last.leader_spire_excess_m <= 1.0,
+        "crownArrest=1.0 should eliminate central spire: excess={:.2}m",
+        last.leader_spire_excess_m
+    );
+}
+
+#[test]
+fn baobab_parenchyma_taper_candelabra_and_seed_diversity() {
+    const ROUNDING: f64 = 1.0 + 1e-9;
+    let mc = ModelConstants::default();
+    let seeds = [1u32, 7, 13, 42];
+    let mut summaries = Vec::new();
+    for &seed in &seeds {
+        let f = baobab_family(seed, 0.92);
+        let g = grow_closed_loop(&f.traits.to_traits(), &mc, u64::from(seed), 100);
+        assert!(g.alive, "baobab seed {seed} died");
+        assert!(
+            g.max_eps_flow < 1e-9 && g.max_eps_stock < 1e-9,
+            "baobab seed {seed}: flow={} stock={}",
+            g.max_eps_flow,
+            g.max_eps_stock
+        );
+        let a = &g.arena;
+        // Monotonic parenchyma & radius taper up the bole and across every living fork.
+        let main = mark_main_stem(&a.segs);
+        let bole: Vec<usize> = (0..a.segs.len())
+            .filter(|&i| main[i] && a.segs[i].alive())
+            .collect();
+        for w in bole.windows(2) {
+            assert!(
+                radius(a, w[1]) <= radius(a, w[0]) * ROUNDING,
+                "seed {seed}: bole radius neck {:.4} -> {:.4}",
+                radius(a, w[0]),
+                radius(a, w[1])
+            );
+            assert!(
+                swell(a, w[1]) <= swell(a, w[0]) * ROUNDING,
+                "seed {seed}: bole swell neck {:.4} -> {:.4}",
+                swell(a, w[0]),
+                swell(a, w[1])
+            );
+        }
+        for (i, s) in a.segs.iter().enumerate() {
+            if !s.alive() || s.parent == u32::MAX {
+                continue;
+            }
+            let p = s.parent as usize;
+            assert!(
+                radius(a, i) <= radius(a, p) * ROUNDING,
+                "seed {seed}: seg {i} radius {:.4} > parent {p} {:.4}",
+                radius(a, i),
+                radius(a, p)
+            );
+            assert!(
+                swell(a, i) <= swell(a, p) * ROUNDING,
+                "seed {seed}: seg {i} swell {:.4} > parent {p} {:.4}",
+                swell(a, i),
+                swell(a, p)
+            );
+        }
+
+        let m = measure_crown(&g);
+        eprintln!(
+            "[baobab seed={seed:02}] H={:.2}m W={:.2}m R0={:.2}m arms={} low_br={} spire={:.2}m flat={:.3}",
+            m.height_m,
+            m.width_m,
+            radius(a, 0),
+            m.stout_summit_arms,
+            m.low_bole_branches,
+            m.leader_spire_excess_m,
+            m.top_flatness,
+        );
+        assert!(radius(a, 0) > 0.50, "seed {seed}: bottle collar too thin");
+        assert!(
+            m.low_bole_branches == 0,
+            "seed {seed}: expected zero lower-bole branches on clear bottle trunk, got {}",
+            m.low_bole_branches
+        );
+        assert!(
+            m.stout_summit_arms >= 3,
+            "seed {seed}: expected >=3 stout summit candelabra arms, got {}",
+            m.stout_summit_arms
+        );
+        assert!(
+            m.leader_spire_excess_m <= 1.5,
+            "seed {seed}: central spire excess {:.2}m",
+            m.leader_spire_excess_m
+        );
+        summaries.push((
+            m.height_m,
+            m.width_m,
+            m.stout_summit_arms,
+            m.summit_arm_heights,
+        ));
+    }
+    // Across-seed diversity: distinct heights and widths across seeds.
+    let h_min = summaries.iter().map(|s| s.0).fold(f64::INFINITY, f64::min);
+    let h_max = summaries
+        .iter()
+        .map(|s| s.0)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let w_min = summaries.iter().map(|s| s.1).fold(f64::INFINITY, f64::min);
+    let w_max = summaries
+        .iter()
+        .map(|s| s.1)
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!(
+        h_max - h_min > 0.4 && w_max - w_min > 0.5,
+        "seeds too uniform: H=[{h_min:.2}, {h_max:.2}] W=[{w_min:.2}, {w_max:.2}]"
+    );
+}
+
+#[test]
+fn stone_pine_and_cedar_of_lebanon_archetypes() {
+    let mc = ModelConstants::default();
+    for (label, fam, age) in [
+        ("stone_pine", stone_pine_family(1, 0.85), 75),
+        ("cedar_lebanon", cedar_of_lebanon_family(1, 0.90), 70),
+    ] {
+        let g = grow_closed_loop(&fam.traits.to_traits(), &mc, 1, age);
+        assert!(g.alive, "{label} died");
+        assert!(g.max_eps_flow < 1e-9 && g.max_eps_stock < 1e-9);
+        let m = measure_crown(&g);
+        eprintln!(
+            "[{label}] H={:.2}m W={:.2}m R0={:.2}m aspect={:.2} arms={} low_br={} spire={:.2}m flat={:.3}",
+            m.height_m,
+            m.width_m,
+            radius(&g.arena, 0),
+            m.aspect,
+            m.stout_summit_arms,
+            m.low_bole_branches,
+            m.leader_spire_excess_m,
+            m.top_flatness,
+        );
+        assert!(
+            m.leader_spire_excess_m <= 1.5,
+            "{label}: spire excess {:.2}m",
+            m.leader_spire_excess_m
+        );
+    }
+}
+
+#[test]
+fn basitony_and_crown_arrest_compose_cleanly() {
+    let mc = ModelConstants::default();
+    let mut f0 = umbrella_acacia_family(7, 0.0);
+    f0.traits.form.basitony = 0.65;
+    f0.traits.form.crown_clear_frac = 0.20;
+    let g0 = grow_closed_loop(&f0.traits.to_traits(), &mc, 7, 45);
+    let m0 = measure_crown(&g0);
+
+    let mut f = umbrella_acacia_family(7, 0.85);
+    f.traits.form.basitony = 0.65;
+    f.traits.form.crown_clear_frac = 0.20;
+    let g = grow_closed_loop(&f.traits.to_traits(), &mc, 7, 45);
+    assert!(g.alive);
+    assert!(g.max_eps_flow < 1e-9 && g.max_eps_stock < 1e-9);
+    assert!(!g.arena.reiter.is_empty());
+    let m = measure_crown(&g);
+    assert!(
+        m.height_m < m0.height_m && m.aspect > m0.aspect && m.leader_spire_excess_m <= 1.0,
+        "multi-stem umbrella: H {:.2}->{:.2} aspect {:.2}->{:.2} spire={:.2}",
+        m0.height_m,
+        m.height_m,
+        m0.aspect,
+        m.aspect,
+        m.leader_spire_excess_m
+    );
+}
+
+#[cfg(feature = "json")]
+#[test]
+fn wire_roundtrip_bounds_and_blend() {
+    use crate::params;
+    let base = Preset::ScotsPine.parameters();
+    let over = serde_json::json!({ "traits": { "form": { "crownArrest": 0.75 } } });
+    let f = params::overlay(&base, &over).unwrap();
+    f.validate().unwrap();
+    assert!((f.traits.form.crown_arrest - 0.75).abs() < 1e-12);
+    let wire = params::metadata(&f);
+    assert_eq!(wire["traits"]["form"]["crownArrest"].as_f64(), Some(0.75));
+    let parsed = params::parse(&wire).unwrap();
+    assert!((parsed.traits.form.crown_arrest - 0.75).abs() < 1e-12);
+
+    // Out-of-bounds values refused at overlay or validate.
+    for bad in [-0.01, 1.01] {
+        let bad_over = serde_json::json!({ "traits": { "form": { "crownArrest": bad } } });
+        let res = params::overlay(&base, &bad_over).and_then(|f_bad| {
+            f_bad.validate()?;
+            Ok(f_bad)
+        });
+        assert!(res.is_err(), "expected refusal for {bad}");
+    }
+
+    // Linear blend midpoint.
+    let mid = crate::blend::families(&base, &f, 0.5).unwrap();
+    assert!(
+        (mid.traits.form.crown_arrest - 0.375).abs() < 1e-12,
+        "blend midpoint {}",
+        mid.traits.form.crown_arrest
+    );
+}

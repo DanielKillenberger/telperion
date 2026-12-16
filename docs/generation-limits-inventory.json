@@ -4996,5 +4996,161 @@
     "site": "if stool_w < = 0 . 0 | | tree . basal_reiters . is_empty ( ) | | bearer . len ( ) < 2 {",
     "classification": "algorithm",
     "reason": "Exact O(1) dormancy fast-path in `bearer_shift_at` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative upward heading component for crown-arrest vertical elongation damping."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Positive ceiling/stem height excess above crown-arrest threshold."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Positive ceiling/stem height excess above crown-arrest threshold."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 0 . 4 )",
+    "classification": "numeric",
+    "reason": "Positive damping transition span floor in metres for crown-arrest height attenuation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 0 . 4 )",
+    "classification": "numeric",
+    "reason": "Positive damping transition span floor in metres for crown-arrest height attenuation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
+    "site": ". max ( 2 . 0 )",
+    "classification": "algorithm",
+    "reason": "Lower height-scale floor matching heightScale minimum (2.0 m) for crown-arrest release height."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative tropism/planarity/fork-deflection delta under crown-arrest ceiling flattening."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative tropism/planarity/fork-deflection delta under crown-arrest ceiling flattening."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative tropism/planarity/fork-deflection delta under crown-arrest ceiling flattening."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative tropism/planarity/fork-deflection delta under crown-arrest ceiling flattening."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( 0 . 45 )",
+    "classification": "algorithm",
+    "reason": "Ascending candelabra arm floor angle when order-0 leader flares outward at summit release."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Bounded PA decay factor for crown-arrest sympodial summit relay pressure."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative acrotonic t_start uplift under summit candelabra release."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 2 . 0 )",
+    "classification": "algorithm",
+    "reason": "Lower release-height floor matching heightScale minimum (2.0 m) for crown-arrest ramps."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 2 . 0 )",
+    "classification": "algorithm",
+    "reason": "Lower release-height floor matching heightScale minimum (2.0 m) for crown-arrest ramps."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 2 . 0 )",
+    "classification": "algorithm",
+    "reason": "Lower release-height floor matching heightScale minimum (2.0 m) for crown-arrest ramps."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 2 . 0 )",
+    "classification": "algorithm",
+    "reason": "Lower release-height floor matching heightScale minimum (2.0 m) for crown-arrest ramps."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": ". max ( 2 . 0 )",
+    "classification": "algorithm",
+    "reason": "Lower release-height floor matching heightScale minimum (2.0 m) for crown-arrest ramps."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if m_exp < = 0 . 0 & & l_lat < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Early return when lateral burst is inactive at pa_lat >= 1.0."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if rel < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path below the crown-arrest release band."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . crown_arrest < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/crownArrest is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . crown_arrest < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/crownArrest is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . crown_arrest < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/crownArrest is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . crown_arrest < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/crownArrest is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . crown_arrest < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when /traits/form/crownArrest is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . crown_arrest < = 0 . 0 | | stem_weight < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant fast-path when crownArrest is zero or segment is a non-stem lateral."
   }
 ]
