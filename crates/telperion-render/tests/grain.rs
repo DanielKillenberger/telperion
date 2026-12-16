@@ -102,8 +102,7 @@ fn bark_grain_shows_near_and_is_its_mean_far() {
 #[test]
 fn blade_grain_shows_near_and_is_its_mean_far() {
     let Some(gpu) = common::gpu() else { return };
-    let mut family = common::ordinary();
-    family.skeleton.growth.max_nodes = Some(20);
+    let family = common::ordinary();
     let tree = mesh::build(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit_at(&tree, Level::Forced(0)).unwrap();

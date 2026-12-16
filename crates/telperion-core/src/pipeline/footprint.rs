@@ -179,7 +179,7 @@ mod tests {
             &Tree::default(),
             &Inputs::of(
                 &crate::Family::default(),
-                crate::Family::default().skeleton.envelope,
+                crate::envelope::Envelope::default(),
             ),
         )
         .unwrap();

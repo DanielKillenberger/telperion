@@ -50,6 +50,7 @@ use Group::{Advanced, Bark, Branching, Flowers, Form, Leaves, Size, Supernatural
 const ROWS: &[(&str, Group)] = &[
     ("/age", Size),
     ("/skeleton/seed", Advanced),
+    ("/skeleton/bias/supernatural/", Supernatural),
     ("/radii/trunkRadius", Advanced),
     ("/skeleton/twigs/twig/diameter", Advanced),
     ("/skeleton/twigs/", Leaves),

@@ -148,7 +148,7 @@ crate::catalogue::rows! {
         /// How many sides each piece of wood is drawn with. Raising it makes
         /// the wood rounder and smoother, and costs triangles.
         pub radial_segments: u32 = "radialSegments" "sides" Rail::closed(3.0, 64.0) => [Expand] {
-            wire: 78,
+            wire: 12,
             check: input(Site::Surface, 1, "surface parameters"),
             note: "Wood is drawn with at most `radialSegments` sides (grown pipelines raise the \
                 floor to 20 sides, or 36 when `/surface/cambialFluting > 0`, unless capped by \
@@ -166,7 +166,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub cambial_fluting: f64 = "cambialFluting" "share"
             Rail::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 476,
+            wire: 401,
             check: value(Site::Surface, 2, "cambialFluting"),
             note: "Attenuates smoothly to zero on slender branches and twigs so fluting expresses \
                 only on thickened trunks and major scaffolds; varies organically across specimen seeds.",
@@ -180,7 +180,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub spiral_grain: f64 = "spiralGrain" "turns / 2"
             Rail::closed(-1.0, 1.0) => [Expand] {
-            wire: 477,
+            wire: 402,
             check: value(Site::Surface, 3, "spiralGrain"),
             dial: bounded("spiral_grain", "helical spiral grain and twisted trunk vascular flow",
                 [0.15, 0.35]),
@@ -189,7 +189,7 @@ crate::catalogue::rows! {
         /// multiple of its own radius. Raising it gives a broader buttress.
         pub flare_radius: f64 = "flareRadius" "multiple of radius"
             Rail::closed(1.0, 8.0) => [Plan, Expand] {
-            wire: 82,
+            wire: 16,
             check: input(Site::Surface, 4, "surface parameters"),
             note: "Applies by height, to branches near the ground too; seats leaves where \
                 surface contact is on.",
@@ -200,7 +200,7 @@ crate::catalogue::rows! {
         /// height. Raising it carries the swelling further up the bole.
         pub flare_falloff: f64 = "flareFalloff" "share of height"
             Rail::closed(1e-4, 1.0) => [Expand] {
-            wire: 83,
+            wire: 17,
             check: input(Site::Surface, 5, "surface parameters"),
             applies: "`flareRadius` one",
             dial: bounded("flare_falloff", "how far up the bole that flare reaches, as a share \
@@ -209,7 +209,7 @@ crate::catalogue::rows! {
         /// How deep the trunk's base is sunk below the ground, as a share
         /// of the height. Raising it buries more of the flare.
         pub flare_depth: f64 = "flareDepth" "share of height" Rail::closed(0.0, 1.0) => [Expand] {
-            wire: 84,
+            wire: 18,
             check: input(Site::Surface, 6, "surface parameters"),
             note: "Buries one ring per trunk run even with no flare.",
             dial: bounded("flare_depth", "how deep the trunk's base is sunk below the ground, as \
@@ -219,7 +219,7 @@ crate::catalogue::rows! {
         /// Raising it sinks the junction further in, so the two read as one
         /// piece of wood rather than two tubes meeting.
         pub fork_socket: f64 = "forkSocket" "share" Rail::closed(0.0, 0.9) => [Expand] {
-            wire: 85,
+            wire: 19,
             check: input(Site::Surface, 7, "surface parameters"),
             applies: "a stem that never forks",
             dial: bounded("fork_socket", "how deeply a child branch is set into its parent at a \
@@ -229,7 +229,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_socket_containment"))]
         pub socket_containment: f64 = "socketContainment" "share"
             Rail::closed(0.0, 1.0) => [Expand] {
-            wire: 86,
+            wire: 20,
             check: value(Site::Surface, 0, "socketContainment"),
             applies: "`forkSocket` zero",
             dial: bounded("socket_containment", "the share of the parent's inscribed radius a \
@@ -239,7 +239,7 @@ crate::catalogue::rows! {
         /// pronounced collar where a branch leaves its parent.
         pub fork_swell: f64 = "forkSwell" "multiple of radius"
             Rail::closed(1.0, 4.0) => [Plan, Expand] {
-            wire: 87,
+            wire: 21,
             check: input(Site::Surface, 8, "surface parameters"),
             applies: "a stem that never forks",
             note: "Seats leaves and sizes the leaf box where surface contact is on.",

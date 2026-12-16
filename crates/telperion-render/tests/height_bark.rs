@@ -128,7 +128,6 @@ fn pinelike() -> MaterialParams {
 fn a_row_with_no_upper_bark_height_is_byte_identical_even_with_span_set() {
     let Some(gpu) = common::gpu() else { return };
     let mut family = common::ordinary();
-    family.skeleton.growth.max_nodes = Some(400);
     family.material.ridge_scale = 0.02;
     family.material.furrow_strength = 0.5;
     let tree = mesh::build(&family).unwrap();

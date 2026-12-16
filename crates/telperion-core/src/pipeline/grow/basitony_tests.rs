@@ -945,7 +945,7 @@ fn clump_stem_collars_stay_grounded_without_hanging_bulbs() {
         );
         let traced = crate::pipeline::surface::traced_with(
             &tree,
-            fam.skeleton.envelope.height,
+            crate::pipeline::grown_envelope(&tree).height,
             &fam.surface,
             true,
             0.0,
@@ -1421,7 +1421,7 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
                 );
                 let tr_lo = surface::traced_with(
                     &t_lo,
-                    fam.skeleton.envelope.height,
+                    crate::pipeline::grown_envelope(&t_lo).height,
                     &fam.surface,
                     true,
                     0.0,
@@ -1429,7 +1429,7 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
                 .expect("lo curve");
                 let tr_hi = surface::traced_with(
                     &t_hi,
-                    fam.skeleton.envelope.height,
+                    crate::pipeline::grown_envelope(&t_hi).height,
                     &fam.surface,
                     true,
                     0.0,

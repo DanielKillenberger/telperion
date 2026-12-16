@@ -264,16 +264,6 @@ pub(crate) fn skeleton(input: GrowInput) -> Result<Skeleton> {
     })
 }
 
-/// The scaffold's grower, today's stage 2 before the engine, which no
-/// production path reaches: the suite's tests of its stages grow their
-/// trees with it until it is removed (fn-198 R0). An apex that bears a
-/// rosette bears no twig under a frond crown.
-#[cfg(test)]
-pub(crate) fn scaffold(family: &Family) -> Result<Tree> {
-    let crowned = family.canopy.rosette_fronds > 0.0;
-    Ok(branching::crowned(&family.skeleton, family.radii, crowned)?.tree)
-}
-
 /// The first step of expansion, which every solved tree passes, grown here
 /// or handed in: where the canopy keeps the bases of its shed fronds, they
 /// are hung on every stem as wood of their own, and where its fronds draw a
@@ -354,14 +344,8 @@ pub(crate) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
     planned::outputs(tree, inputs, request)
 }
 
-// The scaffold's parameter groups, its leaf bases and the skeleton's
-// validation. Its grower (the scaffold, its twig layer and radius solve)
-// compiles only into tests: no production path reaches it since the engine
-// is stage 2 (fn-198), and the suite grows its tests' trees with it until
-// fn-288 removes it.
 mod bias;
 mod branching;
-mod colonization;
 pub mod contract;
 mod field;
 mod foliage;
@@ -380,7 +364,6 @@ mod twigs;
 pub(crate) use {
     branching::validate_skeleton,
     foliage::{build_element, canopy_rows},
-    surface::height,
 };
 
 #[cfg(feature = "geometry")]

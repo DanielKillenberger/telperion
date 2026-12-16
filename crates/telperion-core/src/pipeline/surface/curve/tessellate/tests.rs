@@ -179,15 +179,16 @@ fn a_budget_coarsens_the_error_and_names_it_or_refuses() {
 /// index in range and every vertex finite, its shaped cells included.
 #[test]
 fn every_presets_wood_surfaces_at_a_hero_view() {
-    use crate::pipeline::{clothe, scaffold, Inputs};
+    use crate::pipeline::{executor, grown_envelope, Inputs};
     use crate::presets::{Preset, CATALOGUE, IN_WORK};
     for &(_, id, _, _) in CATALOGUE.iter().chain(IN_WORK) {
-        let family = Preset::from_id(id).unwrap().parameters();
-        let mut tree = scaffold(&family).unwrap();
-        let inputs = Inputs::of(&family, family.skeleton.envelope);
-        clothe(&mut tree, &inputs).unwrap();
+        let mut family = Preset::from_id(id).unwrap().parameters();
+        family.age = family.age.min(20.0);
+        let x = executor::grow(&family).unwrap().expansion().unwrap();
+        let tree = x.tree();
+        let inputs = Inputs::of(&family, grown_envelope(tree));
         let s = inputs.surface;
-        let curve = crate::pipeline::surface::curve(&tree, s.height, &s.params).unwrap();
+        let curve = crate::pipeline::surface::curve(tree, s.height, &s.params).unwrap();
         let top = curve.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
         let middle = Vec3::new(0.0, 0.5 * top, 0.0);
         // The whole height in 720 rows with the stills' margin of 1.15.

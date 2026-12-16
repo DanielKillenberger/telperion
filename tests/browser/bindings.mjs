@@ -59,7 +59,7 @@ try {
     await rejects(() => TreeEngine.create(new Uint8Array([0, 1, 2])), 'malformed module');
     const engine = await TreeEngine.create();
     const family = structuredClone(ORDINARY);
-    family.skeleton.seed = 42; family.skeleton.attractors = 500; family.skeleton.step = 0.02;
+    family.skeleton.seed = 42;
     const meshFree = engine.build(family, { structure: true, field: { n: 24 } });
     check(!meshFree.surface && !meshFree.foliage && !meshFree.diagnostics.stages.surface && meshFree.diagnostics.timings.surfaceMs === 0, 'mesh-free must not invoke surface');
     // The engine grows every node as structure: no crossover splits off local
@@ -102,8 +102,8 @@ try {
     engine.build(family, {});
     check(before.every((v, i) => v === field.answer.flags[i]), 'a rebuild leaves an earlier field as it was');
     for (const bad of [NaN, Infinity]) {
-      const p = structuredClone(family); p.skeleton.envelope.height = bad;
-      await rejects(() => engine.build(p, { surface: true }), 'bad height');
+      const p = structuredClone(family); p.traits.form.shootMaxM = bad;
+      await rejects(() => engine.build(p, { surface: true }), 'bad shoot length');
     }
     // No tree is empty: the engine grows at least one cycle, and a tree of
     // none is refused by name.
@@ -193,7 +193,7 @@ try {
       for (const [named, mutate] of [
         ['unknown element trait', p => p.element.anatomy = 'missing'],
         ['unknown canopy trait', p => p.canopy.attachment = 'missing'],
-        ['unknown habit trait', p => p.skeleton.habit = { kind: 'missing' }],
+        ['/skeleton/habit is retired', p => p.skeleton.habit = { kind: 'missing' }],
         ['foliage connector length', p => p.element.connectorLength = -1],
         ['leaf card carries no lobes and no section roundness', p => { p.element.card = true; p.element.lobeCount = 1; }],
         ['/skeleton/bias/supernatural/enabled', p => p.skeleton.bias.supernatural.enabled = 1],

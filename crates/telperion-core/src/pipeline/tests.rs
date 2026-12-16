@@ -29,12 +29,20 @@ pub(super) fn count(f: impl FnOnce(&mut Tally)) {
 /// `outputs`, and what it tallied.
 fn tallied(tree: &Tree, family: &Family, request: Request) -> (Outputs, Tally) {
     TALLY.take();
-    let outputs = outputs(tree, &Inputs::of(family, family.skeleton.envelope), request).unwrap();
+    let outputs = outputs(tree, &Inputs::of(family, grown_envelope(tree)), request).unwrap();
     (outputs, TALLY.take())
 }
 
 fn ordinary() -> Family {
-    Preset::from_id("ordinary").unwrap().parameters()
+    let mut f = Preset::from_id("ordinary").unwrap().parameters();
+    f.age = 15.0;
+    f
+}
+
+fn grow_tree(family: &Family) -> Tree {
+    let mut tree = skeleton(GrowInput::of(family).unwrap()).unwrap().tree;
+    tree.carried = None;
+    tree
 }
 
 fn request(wood: bool, leaves: bool, field: bool) -> Request {
@@ -59,8 +67,8 @@ fn request(wood: bool, leaves: bool, field: bool) -> Request {
 fn one_sweep_and_one_element_serve_a_request() {
     let mut family = ordinary();
     family.canopy.surface_contact = 1.0;
-    let tree = &scaffold(&family).unwrap();
-    let height = family.skeleton.envelope.height;
+    let tree = &grow_tree(&family);
+    let height = grown_envelope(tree).height;
     let own = surface::build(tree, height, &family.surface).unwrap();
     let curve = surface::curve(tree, height, &family.surface).unwrap();
     for schedule in [Schedule::Serial, Schedule::Concurrent] {
@@ -105,7 +113,7 @@ fn every_family_builds_the_same_bytes_under_either_schedule() {
     seated.canopy.surface_contact = 1.0;
     let families = [("ordinary, seated", seated)];
     for (id, family) in families {
-        let tree = scaffold(&family).unwrap();
+        let tree = grow_tree(&family);
         let run = |schedule| {
             let request = Request {
                 schedule,
@@ -133,29 +141,24 @@ fn every_family_builds_the_same_bytes_under_either_schedule() {
 #[test]
 fn the_earliest_failing_stage_answers() {
     let mut family = ordinary();
+    let tree = grow_tree(&family);
     family.surface.radial_segments = 0;
-    family.shell_depth = 2.0;
-    let tree = scaffold(&family).unwrap();
+    family.canopy.forward_lean = 2.0;
     for schedule in [Schedule::Serial, Schedule::Concurrent] {
         let request = Request {
             schedule,
             ..Request::mesh()
         };
-        let error = outputs(
-            &tree,
-            &Inputs::of(&family, family.skeleton.envelope),
-            request,
-        )
-        .err();
+        let error = outputs(&tree, &Inputs::of(&family, grown_envelope(&tree)), request).err();
         assert_eq!(error, Some(Error::InvalidInput("surface parameters")));
     }
     let error = outputs(
         &tree,
-        &Inputs::of(&family, family.skeleton.envelope),
+        &Inputs::of(&family, grown_envelope(&tree)),
         request(false, true, false),
     )
     .err();
-    assert_eq!(error, Some(Error::InvalidInput("shell depth")));
+    assert_eq!(error, Some(Error::InvalidInput("forward lean")));
 }
 
 /// The wood fails before any of the Plan stage, the twig rows and the
@@ -163,7 +166,7 @@ fn the_earliest_failing_stage_answers() {
 #[test]
 fn the_wood_fails_before_the_plan() {
     let mut family = ordinary();
-    let tree = scaffold(&family).unwrap();
+    let tree = grow_tree(&family);
     family.skeleton.twigs.twig.diameter = -1.0;
     family.element.axial_segments = 0;
     family.surface.radial_segments = 0;
@@ -174,12 +177,7 @@ fn the_wood_fails_before_the_plan() {
                 schedule,
                 ..Request::mesh()
             };
-            let error = outputs(
-                &tree,
-                &Inputs::of(&family, family.skeleton.envelope),
-                request,
-            )
-            .err();
+            let error = outputs(&tree, &Inputs::of(&family, grown_envelope(&tree)), request).err();
             let surface = Some(Error::InvalidInput("surface parameters"));
             assert_eq!(error, surface, "{contact} {schedule:?}");
         }
@@ -190,12 +188,12 @@ fn the_wood_fails_before_the_plan() {
 #[test]
 fn the_element_fails_before_the_twig_rows() {
     let mut family = ordinary();
-    let tree = scaffold(&family).unwrap();
+    let tree = grow_tree(&family);
     family.skeleton.twigs.twig.diameter = -1.0;
     family.element.axial_segments = 0;
     let error = outputs(
         &tree,
-        &Inputs::of(&family, family.skeleton.envelope),
+        &Inputs::of(&family, grown_envelope(&tree)),
         request(false, true, false),
     )
     .err();
@@ -207,29 +205,19 @@ fn the_element_fails_before_the_twig_rows() {
 #[test]
 fn the_leaves_own_rings_fail_after_the_plan() {
     let mut family = ordinary();
-    let tree = scaffold(&family).unwrap();
+    let tree = grow_tree(&family);
     family.canopy.surface_contact = 1.0;
     family.surface.radial_segments = 0;
     let leaves = request(false, true, false);
     let surface = Some(Error::InvalidInput("surface parameters"));
     assert_eq!(
-        outputs(
-            &tree,
-            &Inputs::of(&family, family.skeleton.envelope),
-            leaves
-        )
-        .err(),
+        outputs(&tree, &Inputs::of(&family, grown_envelope(&tree)), leaves).err(),
         surface
     );
     family.element.axial_segments = 0;
     let element = Some(Error::InvalidInput("leaf segments"));
     assert_eq!(
-        outputs(
-            &tree,
-            &Inputs::of(&family, family.skeleton.envelope),
-            leaves
-        )
-        .err(),
+        outputs(&tree, &Inputs::of(&family, grown_envelope(&tree)), leaves).err(),
         element
     );
 }

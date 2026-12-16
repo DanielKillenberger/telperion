@@ -176,13 +176,14 @@ fn admitted_public_build_retries_the_failed_step_in_turn() {
     let p = crate::presets::Preset::from_id("oregon-white-oak")
         .unwrap()
         .parameters();
-    let t = crate::pipeline::branching::generate(&p.skeleton, p.radii).unwrap();
-    let height = p.skeleton.envelope.height;
-    let expected = serial(&t.tree, height, &p.surface, CHUNK_VERTICES).unwrap();
+    let built = crate::pipeline::build(&p, crate::pipeline::Request::default()).unwrap();
+    let t = built.skeleton.tree;
+    let height = t.nodes.iter().map(|n| n.position.y).fold(0.0_f64, f64::max);
+    let expected = serial(&t, height, &p.surface, CHUNK_VERTICES).unwrap();
     for (after, calls) in [(1, 2), (workers() + 1, workers() + 2)] {
         SPAWN_CALLS.with(|c| c.set(0));
         SPAWN_FAILURE.with(|f| f.set(Some(after)));
-        let actual = super::super::build(&t.tree, height, &p.surface);
+        let actual = super::super::build(&t, height, &p.surface);
         SPAWN_FAILURE.with(|f| f.set(None));
         assert_eq!(SPAWN_CALLS.with(|c| c.get()), calls, "{after}");
         assert_eq!(actual.unwrap(), expected, "{after}");

@@ -10,139 +10,139 @@ crate::catalogue::rows! {
     pub struct WoodTraits in "/traits/wood" {
         /// Oven-dry wood density.
         pub rho_dry: f64 = "rhoDry" "kg/m3" Bounds::closed(50.0, 1500.0) => [Grow] {
-            wire: 369, check: value(Site::Traits, 0, "rhoDry"), growth: Growth::Same,
+            wire: 294, check: value(Site::Traits, 0, "rhoDry"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Green living wood density used for gravity sag.
         pub rho_green: f64 = "rhoGreen" "kg/m3" Bounds::closed(100.0, 2000.0) => [Grow] {
-            wire: 370, check: value(Site::Traits, 1, "rhoGreen"), growth: Growth::Same,
+            wire: 295, check: value(Site::Traits, 1, "rhoGreen"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Green wood modulus of elasticity.
         pub moe_gpa: f64 = "moeGpa" "GPa" Bounds::closed(0.5, 40.0) => [Grow] {
-            wire: 371, check: value(Site::Traits, 2, "moeGpa"), growth: Growth::Same,
+            wire: 296, check: value(Site::Traits, 2, "moeGpa"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Working bending stress limit driving mechanical girth reinforcement.
         pub working_stress_mpa: f64 = "workingStressMpa" "MPa" Bounds::closed(1.0, 100.0) => [Grow] {
-            wire: 372, check: value(Site::Traits, 3, "workingStressMpa"), growth: Growth::Same,
+            wire: 297, check: value(Site::Traits, 3, "workingStressMpa"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Dry-mass carbon fraction of wood.
         pub carbon_fraction: f64 = "carbonFraction" "-" Bounds::closed(0.2, 0.7) => [Grow] {
-            wire: 373, check: value(Site::Traits, 4, "carbonFraction"), growth: Growth::Same,
+            wire: 298, check: value(Site::Traits, 4, "carbonFraction"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Construction respiration overhead fraction per unit tissue carbon.
         pub growth_resp: f64 = "growthResp" "-" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 374, check: value(Site::Traits, 5, "growthResp"), growth: Growth::Same,
+            wire: 299, check: value(Site::Traits, 5, "growthResp"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Annual sapwood maintenance respiration rate.
         pub sapwood_resp: f64 = "sapwoodResp" "1/yr" Bounds::closed(0.0, 0.2) => [Grow] {
-            wire: 375, check: value(Site::Traits, 6, "sapwoodResp"), growth: Growth::Same,
+            wire: 300, check: value(Site::Traits, 6, "sapwoodResp"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Non-structural carbon reserve capacity as a share of sapwood carbon.
         pub nsc_cap_frac: f64 = "nscCapFrac" "-" Bounds::closed(0.01, 0.5) => [Grow] {
-            wire: 376, check: value(Site::Traits, 7, "nscCapFrac"), growth: Growth::Same,
+            wire: 301, check: value(Site::Traits, 7, "nscCapFrac"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Leaf-to-sapwood ratio at the lower height anchor.
         pub leaf_per_sapwood_lo: f64 = "leafPerSapwoodLo" "m2/cm2" Bounds::closed(0.05, 2.0) => [Grow] {
-            wire: 377, check: value(Site::Traits, 8, "leafPerSapwoodLo"), growth: Growth::Same,
+            wire: 302, check: value(Site::Traits, 8, "leafPerSapwoodLo"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Leaf-to-sapwood ratio at the upper height anchor.
         pub leaf_per_sapwood_hi: f64 = "leafPerSapwoodHi" "m2/cm2" Bounds::closed(0.05, 2.0) => [Grow] {
-            wire: 378, check: value(Site::Traits, 9, "leafPerSapwoodHi"), growth: Growth::Same,
+            wire: 303, check: value(Site::Traits, 9, "leafPerSapwoodHi"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Lower height anchor for leaf-to-sapwood interpolation.
         pub r_ls_h_lo: f64 = "rLsHLo" "m" Bounds::closed(0.0, 100.0) => [Grow] {
-            wire: 379, check: value(Site::Traits, 10, "rLsHLo"), growth: Growth::Same,
+            wire: 304, check: value(Site::Traits, 10, "rLsHLo"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Upper height anchor for leaf-to-sapwood interpolation.
         pub r_ls_h_hi: f64 = "rLsHHi" "m" Bounds::closed(1.0, 200.0) => [Grow] {
-            wire: 380, check: value(Site::Traits, 11, "rLsHHi"), growth: Growth::Same,
+            wire: 305, check: value(Site::Traits, 11, "rLsHHi"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Conducting sapwood ring lifespan at the young age anchor.
         pub sapwood_rings_lo: f64 = "sapwoodRingsLo" "yr" Bounds::closed(1.0, 500.0) => [Grow] {
-            wire: 381, check: value(Site::Traits, 12, "sapwoodRingsLo"), growth: Growth::Same,
+            wire: 306, check: value(Site::Traits, 12, "sapwoodRingsLo"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Conducting sapwood ring lifespan at the old age anchor.
         pub sapwood_rings_hi: f64 = "sapwoodRingsHi" "yr" Bounds::closed(1.0, 500.0) => [Grow] {
-            wire: 382, check: value(Site::Traits, 13, "sapwoodRingsHi"), growth: Growth::Same,
+            wire: 307, check: value(Site::Traits, 13, "sapwoodRingsHi"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Young age anchor for sapwood ring lifespan interpolation.
         pub n_sap_y_lo: f64 = "nSapYLo" "yr" Bounds::closed(0.0, 500.0) => [Grow] {
-            wire: 383, check: value(Site::Traits, 14, "nSapYLo"), growth: Growth::Same,
+            wire: 308, check: value(Site::Traits, 14, "nSapYLo"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Old age anchor for sapwood ring lifespan interpolation.
         pub n_sap_y_hi: f64 = "nSapYHi" "yr" Bounds::closed(1.0, 1000.0) => [Grow] {
-            wire: 384, check: value(Site::Traits, 15, "nSapYHi"), growth: Growth::Same,
+            wire: 309, check: value(Site::Traits, 15, "nSapYHi"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Leaf carbon mass per unit leaf area.
         pub lma_c: f64 = "lmaC" "kgC/m2" Bounds::closed(0.005, 0.5) => [Grow] {
-            wire: 385, check: value(Site::Traits, 16, "lmaC"), growth: Growth::Same,
+            wire: 310, check: value(Site::Traits, 16, "lmaC"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Wet leaf mass per unit leaf area used in gravity sag.
         pub leaf_wet_kg_m2: f64 = "leafWetKgM2" "kg/m2" Bounds::closed(0.01, 2.0) => [Grow] {
-            wire: 386, check: value(Site::Traits, 17, "leafWetKgM2"), growth: Growth::Same,
+            wire: 311, check: value(Site::Traits, 17, "leafWetKgM2"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Annual leaf dark respiration rate per unit leaf carbon.
         pub leaf_dark_resp_rate: f64 = "leafDarkRespRate" "1/yr" Bounds::closed(0.0, 5.0) => [Grow] {
-            wire: 387, check: value(Site::Traits, 18, "leafDarkRespRate"), growth: Growth::Same,
+            wire: 312, check: value(Site::Traits, 18, "leafDarkRespRate"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Annual fine-root maintenance respiration rate.
         pub froot_maint_rate: f64 = "frootMaintRate" "1/yr" Bounds::closed(0.0, 5.0) => [Grow] {
-            wire: 388, check: value(Site::Traits, 19, "frootMaintRate"), growth: Growth::Same,
+            wire: 313, check: value(Site::Traits, 19, "frootMaintRate"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Mean leaf/needle/frond lifespan in years (1 for deciduous, >1 evergreen).
         pub leaf_years: f64 = "leafYears" "yr" Bounds::closed(0.5, 30.0) => [Grow] {
-            wire: 389, check: value(Site::Traits, 20, "leafYears"), growth: Growth::Same,
+            wire: 314, check: value(Site::Traits, 20, "leafYears"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Maximum sunlit gross carbon assimilation per unit leaf area per year.
         pub p_max: f64 = "pMax" "kgC/m2/yr" Bounds::closed(0.05, 5.0) => [Grow] {
-            wire: 390, check: value(Site::Traits, 21, "pMax"), growth: Growth::Same,
+            wire: 315, check: value(Site::Traits, 21, "pMax"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Michaelis-Menten half-saturation light level (shade tolerance).
         pub light_half: f64 = "lightHalf" "-" Bounds::closed(0.01, 1.0) => [Grow] {
-            wire: 391, check: value(Site::Traits, 22, "lightHalf"), growth: Growth::Same,
+            wire: 316, check: value(Site::Traits, 22, "lightHalf"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Beer-Lambert canopy light extinction coefficient.
         pub extinction_k: f64 = "extinctionK" "-" Bounds::closed(0.05, 2.0) => [Grow] {
-            wire: 392, check: value(Site::Traits, 23, "extinctionK"), growth: Growth::Same,
+            wire: 317, check: value(Site::Traits, 23, "extinctionK"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Fine-root carbon mass per unit leaf carbon mass.
         pub fine_root_ratio: f64 = "fineRootRatio" "-" Bounds::closed(0.0, 5.0) => [Grow] {
-            wire: 393, check: value(Site::Traits, 24, "fineRootRatio"), growth: Growth::Same,
+            wire: 318, check: value(Site::Traits, 24, "fineRootRatio"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Coarse-root carbon overhead per unit stem wood carbon.
         pub coarse_root_ratio: f64 = "coarseRootRatio" "-" Bounds::closed(0.0, 2.0) => [Grow] {
-            wire: 394, check: value(Site::Traits, 25, "coarseRootRatio"), growth: Growth::Same,
+            wire: 319, check: value(Site::Traits, 25, "coarseRootRatio"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Water-storing parenchyma the cambium deposits each year, as cross-section
         /// per unit of the structural wood it lays down that year; dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub storage_parenchyma: f64 = "storageParenchyma" "m2/m2" Bounds::closed(0.0, 12.0) => [Grow] {
-            wire: 473, check: value(Site::Traits, 26, "storageParenchyma"), growth: Growth::Same,
+            wire: 398, check: value(Site::Traits, 26, "storageParenchyma"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// How far along the water column the parenchyma deposit reaches: 0 holds it
@@ -150,7 +150,7 @@ crate::catalogue::rows! {
         /// dormant while storageParenchyma is zero.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_storage_focus"))]
         pub storage_focus: f64 = "storageFocus" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 474, check: value(Site::Traits, 27, "storageFocus"), growth: Growth::Same,
+            wire: 399, check: value(Site::Traits, 27, "storageFocus"), growth: Growth::Same,
             blend: Blend::Coupled, dial: TRAIT,
         },
     }

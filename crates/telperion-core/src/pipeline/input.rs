@@ -142,7 +142,6 @@ pub struct LeafInput {
     pub envelope: Envelope,
     pub canopy: CanopyParams,
     pub seed: u32,
-    pub shell_depth: f64,
 }
 
 impl Inputs {
@@ -254,7 +253,6 @@ impl Inputs {
                 envelope,
                 canopy: family.canopy,
                 seed: skeleton.seed,
-                shell_depth: family.shell_depth,
             },
             #[cfg(feature = "geometry")]
             bloom: family.bloom,

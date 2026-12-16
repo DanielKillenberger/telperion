@@ -31,25 +31,14 @@ pub fn grow(family: &Family) -> Result<Grown> {
 }
 
 /// Stage 3's tree-free checks, in the order their errors answer: the
-/// element and its own check, the twig placement, the shell depth and the
-/// canopy's rows.
+/// element and its own check, the twig placement, and the canopy's rows.
 fn planned(inputs: &Inputs) -> Result<(Element, TwigPlacement)> {
     let plan = &inputs.plan;
     let element = foliage::build_element(plan.element)?;
     element.validate()?;
     let twig = plan.twig.clone()?;
-    check_shell(inputs)?;
     foliage::canopy_rows(plan.canopy, Some(twig))?;
     Ok((element, twig))
-}
-
-/// The shell depth, refused unless a share.
-fn check_shell(inputs: &Inputs) -> Result<()> {
-    let shell = inputs.leaves.shell_depth;
-    if !shell.is_finite() || !(0.0..=1.0).contains(&shell) {
-        return Err(Error::InvalidInput("shell depth"));
-    }
-    Ok(())
 }
 
 /// A solved tree the caller already holds, read with this family's inputs

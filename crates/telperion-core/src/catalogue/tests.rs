@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 475);
+    assert_eq!(paths.len(), 400);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -186,35 +186,89 @@ fn the_deprecated_rows_parse_overlay_and_serialise_as_before() {
 fn every_row_has_its_own_rank_on_the_wire() {
     let mut ranks: Vec<u16> = entries().map(|e| e.info().wire).collect();
     ranks.sort_unstable();
-    // Retired `/surface/{lobes,lobeDepth,twistRate}` vacated wire ranks 79..=81;
-    // `/surface/{cambialFluting,spiralGrain}` were appended at 476..=477.
-    let expected: Vec<u16> = (0..=477).filter(|r| !(79..=81).contains(r)).collect();
+    // Retired `/surface/{lobes,lobeDepth,twistRate}` vacated wire ranks 13..=15;
+    // `/surface/{cambialFluting,spiralGrain}` were appended at 401..=402.
+    let expected: Vec<u16> = (0..=402).filter(|r| !(13..=15).contains(r)).collect();
     assert_eq!(ranks, expected);
 }
 
-/// A row no direct-build stage reads says so: the removed growth path's own
-/// rows and the deprecated ones name no stage, and neither do the scaffold's
-/// rows the engine replaced (fn-284): only the grown tree's envelope is
-/// read, and the engine reads none of the skeleton's rows but the seed.
+/// Every live catalogue row names at least one stage that reads it; only the
+/// three deprecated canopy rows have empty `reads`. All 75 retired legacy
+/// scaffold/radius/shellDepth rows are refused by `catalogue::retired`.
 #[test]
 fn every_row_names_the_stages_that_read_it() {
     for e in entries() {
         let info = e.info();
         if info.deprecated || info.growth == Growth::Only {
             assert!(info.reads.is_empty(), "{}", e.path());
+        } else {
+            assert!(
+                !info.reads.is_empty(),
+                "{} has empty reads without being deprecated",
+                e.path()
+            );
         }
         let scaffold = ["/skeleton/", "/radii/"]
             .iter()
             .any(|g| e.path().starts_with(g));
         if scaffold && info.reads.contains(&Stage::Grow) {
-            assert_eq!(e.path(), "/skeleton/seed", "the engine reads no such row");
+            assert!(
+                e.path() == "/skeleton/seed"
+                    || e.path().starts_with("/skeleton/bias/supernatural/"),
+                "{}: unexpected Grow read under /skeleton or /radii",
+                e.path()
+            );
         }
     }
-    for path in [
+    for retired in [
         "/shellDepth",
-        "/skeleton/envelope/height",
+        "/skeleton/attractors",
+        "/skeleton/samplingAttemptsPerAttractor",
+        "/skeleton/step",
+        "/skeleton/habit",
+        "/skeleton/habit/apicalDominance",
         "/skeleton/habit/codominance",
+        "/skeleton/habit/stemDivergence",
+        "/skeleton/envelope",
+        "/skeleton/envelope/height",
+        "/skeleton/growth",
+        "/skeleton/growth/maxNodes",
+        "/skeleton/bias/gravitropism",
+        "/skeleton/bias/lean",
+        "/skeleton/twigs/twig/length",
+        "/skeleton/twigs/twig/bearingDiameter",
+        "/skeleton/twigs/hang",
+        "/skeleton/twigs/generations",
+        "/radii/forkExponent",
+        "/radii/lengthTaper",
+        "/radii/maxTaperExponent",
+        "/radii/lateralShare",
+        "/radii/forkBalance",
+        "/radii/girthHold",
+        "/radii/girthFall",
     ] {
-        assert!(entry(path).unwrap().info().reads.is_empty(), "{path}");
+        assert!(entry(retired).is_none(), "{retired} must not be live");
+        assert!(
+            super::retired(retired).is_some(),
+            "{retired} must have a named retirement refusal"
+        );
+    }
+    for live in [
+        "/skeleton/seed",
+        "/skeleton/bias/supernatural/enabled",
+        "/skeleton/bias/supernatural/writheAmplitude",
+        "/skeleton/bias/supernatural/writheWavelength",
+        "/skeleton/bias/supernatural/spiralRate",
+        "/skeleton/bias/supernatural/maxWritheMagnitude",
+        "/skeleton/twigs/twig/diameter",
+        "/skeleton/twigs/twig/internodeLength",
+        "/skeleton/twigs/twig/stationsPerInternode",
+        "/radii/trunkRadius",
+    ] {
+        assert!(entry(live).is_some(), "{live} must remain live");
+        assert!(
+            super::retired(live).is_none(),
+            "{live} must not be marked retired"
+        );
     }
 }

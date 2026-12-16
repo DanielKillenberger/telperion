@@ -15,10 +15,17 @@ fn contacts_read_from_the_wood_are_the_swept_ones() {
         let mut family =
             by_identity(id).unwrap_or_else(|_| Preset::from_id(id).unwrap().parameters());
         family.canopy.surface_contact = 1.0;
-        let tree = crate::mesh::grow(&family).unwrap();
-        let (height, params) = (family.skeleton.envelope.height, &family.surface);
-        let swept = AttachmentSurface::new(&tree, height, params).unwrap();
-        let plain = build(&tree, height, params).unwrap();
+        let x = crate::pipeline::executor::grow(&family)
+            .unwrap()
+            .expansion()
+            .unwrap();
+        let tree = x.tree();
+        let (height, params) = (
+            crate::pipeline::grown_envelope(tree).height,
+            &family.surface,
+        );
+        let swept = AttachmentSurface::new(tree, height, params).unwrap();
+        let plain = build(tree, height, params).unwrap();
         for drawn in [true, false] {
             let sweep = Sweep {
                 drawn,
@@ -28,7 +35,7 @@ fn contacts_read_from_the_wood_are_the_swept_ones() {
             // Drawn rings as the parallel step sweeps them, bare ones in turn.
             let limit = if drawn { CHUNK_VERTICES } else { usize::MAX };
             let rings = super::rings::rings_mode(
-                &tree,
+                tree,
                 height,
                 params,
                 SurfaceExtra::default(),
@@ -52,7 +59,7 @@ fn contacts_read_from_the_wood_are_the_swept_ones() {
             }
             drop(read);
             if drawn {
-                let faces = faces(&rings, &tree, height, params).unwrap();
+                let faces = faces(&rings, tree, height, params).unwrap();
                 assert_eq!(rings.into_mesh(faces), plain, "{id}: wood");
             }
         }
@@ -92,7 +99,10 @@ fn a_seat_on_resting_wood_stands_on_the_drawn_bark() {
         tree.grown.push(0.7);
     }
     let tree = &tree;
-    let (height, params) = (family.skeleton.envelope.height, &family.surface);
+    let (height, params) = (
+        crate::pipeline::grown_envelope(tree).height,
+        &family.surface,
+    );
     let swept = AttachmentSurface::new(tree, height, params).unwrap();
     let sweep = Sweep {
         drawn: true,

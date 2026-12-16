@@ -1,25 +1,32 @@
 //! Limb systems clump their leaves: the row thins every source of leaves
 //! toward the walls between limb systems, keeps what it keeps where the
-//! stations put it, refuses a value off its rail by
-//! name, and reaches the growth view as it reaches a one-shot build.
+//! stations put it, and refuses a value off its rail by name.
 use telperion_core::{
-    branching,
     foliage::{self, CanopyParams, Instances, TwigPlacement},
+    pipeline::{self, executor},
     presets::{Family, Preset},
     tree::Tree,
     Error,
 };
 
-/// An ordinary tree under a node cap, with no clumping of its own.
 fn family(seed: u32) -> Family {
     let mut f = Preset::Ordinary.parameters();
+    f.age = 20.0;
     f.skeleton.seed = seed;
-    f.skeleton.growth.max_nodes = Some(12_000);
     f.canopy = CanopyParams {
         limb_clumping: 0.0,
         ..f.canopy
     };
     f
+}
+
+fn grow_tree(f: &Family) -> Tree {
+    executor::grow(f)
+        .unwrap()
+        .expansion()
+        .unwrap()
+        .tree()
+        .clone()
 }
 
 fn placed(f: &Family, tree: &Tree, clumping: f64) -> Result<Instances, Error> {
@@ -32,13 +39,14 @@ fn placed(f: &Family, tree: &Tree, clumping: f64) -> Result<Instances, Error> {
         limb_clumping: clumping,
         ..f.canopy
     };
+    let envelope = pipeline::grown_envelope(tree);
     foliage::place(
         tree,
-        f.skeleton.envelope,
+        envelope,
         f.skeleton.seed,
         canopy,
         twig,
-        foliage::Reference::of(f).unwrap(),
+        foliage::Reference::grown(tree, foliage::Reach::of(f).unwrap()),
     )
 }
 
@@ -46,19 +54,17 @@ fn placed(f: &Family, tree: &Tree, clumping: f64) -> Result<Instances, Error> {
 fn a_clumped_crown_is_the_whole_crown_thinned_in_order() {
     for seed in [1, 2] {
         let f = family(seed);
-        let tree = branching::generate(&f.skeleton, f.radii).unwrap().tree;
+        let tree = grow_tree(&f);
         let whole = placed(&f, &tree, 0.0).unwrap();
         let clumped = placed(&f, &tree, 0.5).unwrap();
         assert_eq!(clumped, placed(&f, &tree, 0.5).unwrap(), "seed {seed}");
         let (n, m) = (whole.len(), clumped.len());
         assert!(m < n * 9 / 10, "seed {seed}: {m} of {n} leaves stayed");
         assert!(m > n / 4, "seed {seed}: only {m} of {n} leaves stayed");
-        // Every leaf that stays is one the whole crown placed, in its order.
         let mut rest = whole.leaves.iter();
         for leaf in &clumped.leaves {
             assert!(rest.any(|w| w == leaf), "seed {seed}: a leaf moved");
         }
-        // A deeper gap keeps fewer.
         assert!(placed(&f, &tree, 1.0).unwrap().len() < m);
     }
 }
@@ -66,7 +72,7 @@ fn a_clumped_crown_is_the_whole_crown_thinned_in_order() {
 #[test]
 fn a_value_off_the_rail_is_refused_by_name() {
     let f = family(1);
-    let tree = branching::generate(&f.skeleton, f.radii).unwrap().tree;
+    let tree = grow_tree(&f);
     for bad in [-0.1, 1.5, f64::NAN, f64::INFINITY] {
         assert_eq!(
             placed(&f, &tree, bad).err(),

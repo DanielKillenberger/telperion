@@ -12,7 +12,8 @@ import { payload, type Fields } from "../publish";
 import { sourceTree } from "../trees";
 import { aim, pose } from "./camera";
 import { addResearch, checkCitations, fields, missing, removeResearch, setMetadata, type Draft } from "./draft";
-import { applyPatch, changes, execute, getDials, type Patch, type Step, type Tools } from "./tools";
+import { searchParameters } from "./parameter-search";
+import { applyPatch, changes, execute, FILTER_MAX, getParameters, groupCounts, type Patch, type Step, type Tools } from "./tools";
 
 export interface Host {
   tools: Tools;
@@ -52,7 +53,7 @@ export interface Host {
 /** The tools that add a timeline step. */
 export const STEPS: readonly LiveTool[] = ["select_preset", "set_tree_basics", "apply_patch", "revert_to_step"];
 /** The tools that only read. */
-export const READS: readonly LiveTool[] = ["get_studio_state", "list_presets", "get_dials", "get_timeline", "capture_view", "get_publish_payload"];
+export const READS: readonly LiveTool[] = ["get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline", "capture_view", "get_publish_payload"];
 /** The tools that need the page drawing. */
 const DRAWS: readonly LiveTool[] = [...STEPS, "set_view", "capture_view"];
 
@@ -294,16 +295,16 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
       try { return { result: { ...official, community: await host.community(String(args.query ?? "")) } }; }
       catch { return { result: { ...official, community: { status: "offline", error: "The Public Tree Library is not reachable from this Studio." } } }; }
     }
-    case "get_dials": {
+    case "get_parameters": {
       const { filter = "", offset = 0 } = args;
-      if (typeof filter !== "string") throw Error("bad-argument · filter");
+      if (typeof filter !== "string" || filter.length > FILTER_MAX) throw Error("bad-argument · filter");
       if (!Number.isInteger(offset) || (offset as number) < 0) throw Error("bad-argument · offset");
-      const rows = getDials(tools.params(), filter);
+      const rows = getParameters(tools.params(), filter);
       const start = offset as number;
-      const page = rows.slice(start, start + PAGE).map(row => ({ ...row,
-        ...(row.path.startsWith("/traits/wood/") && { citation_required: true }) }));
-      return { result: { total: rows.length, offset: start, next_offset: start + PAGE < rows.length ? start + PAGE : null, rows: page } };
+      return { result: { total: rows.length, offset: start, next_offset: start + PAGE < rows.length ? start + PAGE : null,
+        ...(start === 0 && !filter.trim() && { groups: groupCounts(rows) }), rows: rows.slice(start, start + PAGE) } };
     }
+    case "search_parameters": return { result: searchParameters(tools.params(), args) };
     case "get_timeline": {
       const { steps, head } = host.live();
       return { result: { head, steps: timeline(steps) } };

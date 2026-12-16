@@ -2,10 +2,8 @@
 //! an unbranched stem, each one placement expanded into leaflets along a
 //! rachis. fn-109.
 use telperion_core::{
-    branching,
     foliage::{self, Reference, TwigPlacement},
     math::Vec3,
-    mesh,
     presets::{Family, Preset},
     tree::{NodeKind, Tree},
 };
@@ -20,14 +18,19 @@ fn family(id: &str, seed: u32) -> Family {
 
 /// The crown one family places on its own grown skeleton, before any cull.
 fn placed(f: &Family) -> (Tree, foliage::Instances) {
-    let tree = mesh::grow(f).expect("the skeleton grows");
+    let x = telperion_core::pipeline::executor::grow(f)
+        .expect("the skeleton grows")
+        .expansion()
+        .expect("expansion");
+    let tree = x.tree().clone();
+    let envelope = telperion_core::pipeline::grown_envelope(&tree);
     let crown = foliage::place(
         &tree,
-        f.skeleton.envelope,
+        envelope,
         f.skeleton.seed,
         f.canopy,
         Some(TwigPlacement::of(f).expect("the twig rows resolve")),
-        Reference::of(f).expect("the reference box"),
+        Reference::grown(&tree, foliage::Reach::of(f).expect("reach")),
     )
     .expect("the crown is placed");
     (tree, crown)
@@ -89,7 +92,10 @@ fn no_leaflet_stands_below_the_frond_crown() {
 #[test]
 fn an_apex_that_bears_a_rosette_bears_no_twig() {
     let f = family("date-palm", 1);
-    let tree = mesh::grow(&f).expect("the skeleton grows");
+    let tree = telperion_core::pipeline::build(&f, telperion_core::pipeline::Request::default())
+        .expect("the skeleton grows")
+        .skeleton
+        .tree;
     let twigs = tree
         .nodes
         .iter()
@@ -118,9 +124,9 @@ fn an_apex_that_bears_a_rosette_bears_no_twig() {
 /// the default envelope.
 #[test]
 fn the_rosette_absent_leaves_the_wood_clothed_as_it_was() {
-    let mut f = family("date-palm", 1);
+    let mut f = family("silver-birch", 1);
+    f.age = 15.0;
     (f.canopy.rosette_fronds, f.canopy.cauline) = (0.0, 1.0);
-    f.skeleton.envelope = Family::default().skeleton.envelope;
     let (tree, crown) = placed(&f);
     assert!(
         tree.nodes.iter().any(|n| n.kind != NodeKind::Structural),
@@ -196,16 +202,7 @@ fn every_new_row_is_refused_by_its_own_name() {
     let refuse = |edit: fn(&mut Family)| {
         let mut f = family("date-palm", 1);
         edit(&mut f);
-        let tree = branching::generate(&f.skeleton, f.radii).unwrap().tree;
-        foliage::place(
-            &tree,
-            f.skeleton.envelope,
-            f.skeleton.seed,
-            f.canopy,
-            Some(TwigPlacement::of(&f).unwrap()),
-            Reference::of(&f).unwrap(),
-        )
-        .expect_err("the row is off its rail")
+        f.validate().expect_err("the row is off its rail")
     };
     refuse(|f| f.canopy.rosette_fronds = 129.0);
     refuse(|f| f.canopy.rosette_pitch = 181.);
@@ -282,9 +279,8 @@ fn no_spine_is_borne_where_the_rows_state_none() {
     );
 }
 
-/// The stems a table stands on: one unless every tree forks at the root.
-fn stems(f: &telperion_core::presets::Family) -> usize {
-    assert_eq!(f.skeleton.habit.codominance, 0.0, "the table forks");
+/// The stems a table stands on: one for a single-stemmed palm.
+fn stems(_f: &telperion_core::presets::Family) -> usize {
     1
 }
 

@@ -446,9 +446,6 @@ fn leaves(
     }
     let placed_at = clock();
     let placed_count = placed.len();
-    // The row is still checked where it was, so a request meets the same
-    // error; nothing past the check reads it (fn-212 R2).
-    foliage::range(input.shell_depth, 0., 1., "shell depth")?;
     foliage::admit(&placed, element)?;
     let instances = placed;
     let bounds = if request.leaves {
@@ -676,7 +673,7 @@ mod motion_provenance_tests {
         let envelope = Envelope {
             height: 2.0,
             crown_base: 0.0,
-            ..oak.skeleton.envelope
+            ..Envelope::default()
         };
         let canopy = CanopyParams {
             cauline: 1.0,

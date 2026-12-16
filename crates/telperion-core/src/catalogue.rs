@@ -28,7 +28,7 @@ pub use walk::{degrees, linear, walk, weighted};
 
 /// Rows the catalogue no longer holds, each refused with what replaced it: a
 /// wire or value file that still names one is refused, never read silently.
-const RETIRED: [(&str, &str); 15] = [
+const RETIRED: &[(&str, &str)] = &[
     (
         "/growth",
         "/growth is retired: the growth path its rows tuned was removed (fn-181), \
@@ -40,27 +40,202 @@ const RETIRED: [(&str, &str); 15] = [
          (fn-367), and every tree grows the full cycle",
     ),
     (
-        "/skeleton/habit/stems",
-        "/skeleton/habit/stems is retired: a clump is a fork at the root, \
-         /skeleton/habit/codominance 1 with /skeleton/habit/forkWays stems and \
-         /skeleton/habit/forkHeight 0",
+        "/shellDepth",
+        "/shellDepth is retired: the leaf cull it tuned was removed (fn-212), \
+         so the row was read by no stage",
     ),
     (
-        "/skeleton/habit/stemDivergence",
-        "/skeleton/habit/stemDivergence is retired: use /skeleton/habit/forkDivergence",
+        "/skeleton/attractors",
+        "/skeleton/attractors is retired: the legacy space-colonization scaffold was replaced \
+         by the closed-loop grower (/traits/*)",
     ),
     (
-        "/skeleton/habit/stemLean",
-        "/skeleton/habit/stemLean is retired: use /skeleton/habit/forkLean",
+        "/skeleton/samplingAttemptsPerAttractor",
+        "/skeleton/samplingAttemptsPerAttractor is retired: the legacy space-colonization \
+         scaffold was replaced by the closed-loop grower (/traits/*)",
     ),
     (
-        "/skeleton/habit/stemLeanSpread",
-        "/skeleton/habit/stemLeanSpread is retired: use /skeleton/habit/forkLeanSpread",
+        "/skeleton/step",
+        "/skeleton/step is retired: the legacy space-colonization scaffold was replaced \
+         by the closed-loop grower (/traits/form/shootMaxM)",
     ),
     (
-        "/skeleton/habit/stemForkHeight",
-        "/skeleton/habit/stemForkHeight is retired: use /skeleton/habit/forkHeight, a share \
-         of the tree's height",
+        "/skeleton/habit",
+        "/skeleton/habit is retired: the legacy scaffold habit rows were replaced \
+         by the closed-loop grower (/traits/form/*)",
+    ),
+    (
+        "/skeleton/envelope",
+        "/skeleton/envelope is retired: crown shape now emerges from the closed-loop grower \
+         (/traits/form/*)",
+    ),
+    (
+        "/skeleton/growth",
+        "/skeleton/growth is retired: legacy space-colonization overrides were replaced \
+         by the closed-loop grower (/traits/*)",
+    ),
+    (
+        "/skeleton/bias/gravitropism",
+        "/skeleton/bias/gravitropism is retired: use /traits/form/tropism and \
+         /traits/form/tropismHi",
+    ),
+    (
+        "/skeleton/bias/lean",
+        "/skeleton/bias/lean is retired: the legacy scaffold bias lean was replaced \
+         by the closed-loop grower (/traits/form/*)",
+    ),
+    (
+        "/skeleton/twigs/twig/length",
+        "/skeleton/twigs/twig/length is retired: shoot length now comes from \
+         /traits/form/fineShootLenM and /traits/form/twigReachM",
+    ),
+    (
+        "/skeleton/twigs/twig/bearingDiameter",
+        "/skeleton/twigs/twig/bearingDiameter is retired: leaf-bearing shoots are determined \
+         by the closed-loop grower and /canopy/shootRadius",
+    ),
+    (
+        "/skeleton/twigs/lengthRatio",
+        "/skeleton/twigs/lengthRatio is retired: the legacy twig layer was replaced \
+         by the closed-loop grower (/traits/form/*)",
+    ),
+    (
+        "/skeleton/twigs/ratioPower",
+        "/skeleton/twigs/ratioPower is retired: the legacy twig layer was replaced \
+         by the closed-loop grower (/traits/wood/*)",
+    ),
+    (
+        "/skeleton/twigs/internodeFactor",
+        "/skeleton/twigs/internodeFactor is retired: the legacy twig layer was replaced \
+         by the closed-loop grower (/traits/form/*)",
+    ),
+    (
+        "/skeleton/twigs/maxInternodes",
+        "/skeleton/twigs/maxInternodes is retired: the legacy twig layer was replaced \
+         by the closed-loop grower",
+    ),
+    (
+        "/skeleton/twigs/laterals",
+        "/skeleton/twigs/laterals is retired: the legacy twig layer was replaced \
+         by the closed-loop grower (/traits/form/budStockPerM)",
+    ),
+    (
+        "/skeleton/twigs/generations",
+        "/skeleton/twigs/generations is retired: the legacy twig layer was replaced \
+         by the closed-loop grower (/traits/form/*)",
+    ),
+    (
+        "/skeleton/twigs/limbRadius",
+        "/skeleton/twigs/limbRadius is retired: the legacy twig layer was replaced \
+         by the closed-loop grower (/traits/form/*)",
+    ),
+    (
+        "/skeleton/twigs/reach",
+        "/skeleton/twigs/reach is retired: the legacy twig layer was replaced \
+         by /traits/form/twigReachM",
+    ),
+    (
+        "/skeleton/twigs/angle",
+        "/skeleton/twigs/angle is retired: the legacy twig layer was replaced \
+         by /traits/form/insertionRad",
+    ),
+    (
+        "/skeleton/twigs/angleVariation",
+        "/skeleton/twigs/angleVariation is retired: the legacy twig layer was replaced \
+         by /traits/form/wanderRadPerM",
+    ),
+    (
+        "/skeleton/twigs/vigourVariation",
+        "/skeleton/twigs/vigourVariation is retired: the legacy twig layer was replaced \
+         by the closed-loop grower (/traits/form/*)",
+    ),
+    (
+        "/skeleton/twigs/divergence",
+        "/skeleton/twigs/divergence is retired: use /traits/form/phyllotaxisRad",
+    ),
+    (
+        "/skeleton/twigs/hang",
+        "/skeleton/twigs/hang is retired: use /traits/form/twigDroopLo and \
+         /traits/form/twigDroopHi",
+    ),
+    (
+        "/skeleton/twigs/pendulousLength",
+        "/skeleton/twigs/pendulousLength is retired: use /traits/form/twigReachM and \
+         /traits/form/twigDroopHi",
+    ),
+    (
+        "/skeleton/twigs/pendulousRadius",
+        "/skeleton/twigs/pendulousRadius is retired: the legacy twig curtain was replaced \
+         by /traits/form/twigDroopLo and /traits/form/twigDroopHi",
+    ),
+    (
+        "/skeleton/twigs/curtainSeparation",
+        "/skeleton/twigs/curtainSeparation is retired: the legacy twig curtain was replaced \
+         by the closed-loop grower (/traits/form/*)",
+    ),
+    (
+        "/skeleton/twigs/sag",
+        "/skeleton/twigs/sag is retired: wood sag is computed biomechanically from \
+         /traits/wood/moeGpa and /traits/wood/rhoGreen",
+    ),
+    (
+        "/skeleton/twigs/pendulousVariation",
+        "/skeleton/twigs/pendulousVariation is retired: the legacy twig curtain was replaced \
+         by the closed-loop grower (/traits/form/*)",
+    ),
+    (
+        "/skeleton/twigs/curtainDrop",
+        "/skeleton/twigs/curtainDrop is retired: the legacy twig curtain was replaced \
+         by /traits/form/twigDroopHi",
+    ),
+    (
+        "/skeleton/twigs/curtainClearance",
+        "/skeleton/twigs/curtainClearance is retired: the legacy twig curtain was replaced \
+         by the closed-loop grower (/traits/form/*)",
+    ),
+    (
+        "/skeleton/twigs/maxDroop",
+        "/skeleton/twigs/maxDroop is retired: use /traits/form/twigDroopHi",
+    ),
+    (
+        "/skeleton/twigs/curtainStepClearance",
+        "/skeleton/twigs/curtainStepClearance is retired: the legacy twig curtain was replaced \
+         by the closed-loop grower (/traits/form/*)",
+    ),
+    (
+        "/radii/forkExponent",
+        "/radii/forkExponent is retired: wood thickening is solved by the closed-loop \
+         cambial pipe model (/traits/wood/*)",
+    ),
+    (
+        "/radii/lengthTaper",
+        "/radii/lengthTaper is retired: wood taper is solved by the closed-loop \
+         cambial pipe model (/traits/wood/*)",
+    ),
+    (
+        "/radii/maxTaperExponent",
+        "/radii/maxTaperExponent is retired: wood taper is solved by the closed-loop \
+         cambial pipe model (/traits/wood/*)",
+    ),
+    (
+        "/radii/lateralShare",
+        "/radii/lateralShare is retired: wood allocation is solved by the closed-loop \
+         cambial pipe model (/traits/wood/*)",
+    ),
+    (
+        "/radii/forkBalance",
+        "/radii/forkBalance is retired: wood allocation is solved by the closed-loop \
+         cambial pipe model (/traits/wood/*)",
+    ),
+    (
+        "/radii/girthHold",
+        "/radii/girthHold is retired: wood girth is solved by the closed-loop \
+         cambial pipe model (/traits/wood/*)",
+    ),
+    (
+        "/radii/girthFall",
+        "/radii/girthFall is retired: wood girth is solved by the closed-loop \
+         cambial pipe model (/traits/wood/*)",
     ),
     (
         "/canopy/shortShootSpacing",
@@ -103,11 +278,18 @@ const RETIRED: [(&str, &str); 15] = [
     ),
 ];
 
-/// Why the row at `path` is refused if the catalogue retired it.
+/// Why the row at `path` is refused if the catalogue retired it (exact path or
+/// retired group prefix at a `/` boundary).
 pub fn retired(path: &str) -> Option<&'static str> {
     RETIRED
         .iter()
         .find(|(retired, _)| *retired == path)
+        .or_else(|| {
+            RETIRED.iter().find(|(retired, _)| {
+                path.strip_prefix(retired)
+                    .is_some_and(|rest| rest.starts_with('/'))
+            })
+        })
         .map(|(_, why)| *why)
 }
 
@@ -198,11 +380,6 @@ pub enum Refusal {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Site {
     Age,
-    Habit,
-    Sampling,
-    Step,
-    Envelope,
-    Outline,
     Writhe,
     Bias,
     Radius,
@@ -214,7 +391,6 @@ pub enum Site {
     Rosette,
     Leaf,
     LeafCounts,
-    Shell,
     Bloom,
     Supernatural,
     Traits,

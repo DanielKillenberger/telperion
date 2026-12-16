@@ -10,7 +10,7 @@ crate::catalogue::rows! {
         /// with it; without a twig layer it is what selects the terminal shoots.
         pub shoot_radius: f64 = "shootRadius" "share of root radius"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 88,
+            wire: 22,
             check: input(Site::Canopy, 0, "shoot radius"),
             applies: "a crown of fronds (`rosetteFronds` above zero)",
             growth: Growth::Differs("measured against the root node, and capped by \
@@ -25,7 +25,7 @@ crate::catalogue::rows! {
         /// height. Raising it spreads the leaves further apart, so the crown
         /// carries fewer of them.
         pub spacing: f64 = "spacing" "share of height" Bounds::closed(0.001, 1e6) => [] {
-            wire: 89,
+            wire: 23,
             check: input(Site::Canopy, 1, "foliage spacing"),
             applies: "only a placement with no twig table reads it, which no production caller \
                 passes",
@@ -35,7 +35,7 @@ crate::catalogue::rows! {
         /// Raising it turns the next leaf further round, so the leaves spiral
         /// differently.
         pub divergence: f64 = "divergence" "degrees" Bounds::closed(-1e9, 1e9) => [Expand] {
-            wire: 90,
+            wire: 24,
             check: input(Site::Canopy, 2, "divergence"),
             applies: "a crown of fronds (`rosetteFronds` above zero)",
             note: "Past a phase-error bound, station preparation leaves the GPU for the CPU.",
@@ -46,7 +46,7 @@ crate::catalogue::rows! {
         /// How many extra leaves are gathered at the end of a shoot that has
         /// no twig layer. Raising it packs a denser tuft at the tip.
         pub clump: u32 = "clump" "leaves" Bounds::closed(0.0, 64.0) => [] {
-            wire: 91,
+            wire: 25,
             check: input(Site::Canopy, 14, "foliage clump"),
             applies: "only a placement with no twig table reads it, which no production caller \
                 passes",
@@ -57,7 +57,7 @@ crate::catalogue::rows! {
         /// shoot's length. Raising it spreads the tuft further down the shoot.
         pub clump_span: f64 = "clumpSpan" "share of the shoot"
             Bounds::closed(0.0, 1.0) => [] {
-            wire: 92,
+            wire: 26,
             check: input(Site::Canopy, 3, "clump span"),
             applies: "only a placement with no twig table reads it, which no production caller \
                 passes",
@@ -66,7 +66,7 @@ crate::catalogue::rows! {
         /// How far a leaf turns away from the trunk. Raising it points the
         /// leaves outward, away from the tree's axis.
         pub outward: f64 = "outward" "-" Bounds::closed(-1.0, 1.0) => [Expand] {
-            wire: 93,
+            wire: 27,
             check: input(Site::Canopy, 4, "outward"),
             applies: "a crown of fronds (`rosetteFronds` above zero)",
             note: "Rosette fronds ignore it.",
@@ -74,7 +74,7 @@ crate::catalogue::rows! {
         },
         /// How far a leaf turns toward the sky. Raising it tips the leaves up.
         pub upward: f64 = "upward" "-" Bounds::closed(-1.0, 1.0) => [Expand] {
-            wire: 94,
+            wire: 28,
             check: input(Site::Canopy, 5, "upward"),
             applies: "a crown of fronds (`rosetteFronds` above zero)",
             note: "Rosette fronds ignore it.",
@@ -83,7 +83,7 @@ crate::catalogue::rows! {
         /// Lean along the shoot, as a fraction of the radial off the wood.
         pub forward_lean: f64 = "forwardLean" "share of the radial"
             Bounds::closed(-1.0, 1.0) => [Expand] {
-            wire: 95,
+            wire: 29,
             check: input(Site::Canopy, 6, "forward lean"),
             applies: "a crown of fronds (`rosetteFronds` above zero)",
             dial: bounded("leaf_forward_lean", "how far a leaf leans along its shoot", [0.25, 0.5]),
@@ -91,7 +91,7 @@ crate::catalogue::rows! {
         /// Further lean along the shoot on radials that face upward.
         pub lean_rise: f64 = "leanRise" "share of the radial"
             Bounds::closed(-2.0, 2.0) => [Expand] {
-            wire: 96,
+            wire: 30,
             check: input(Site::Canopy, 7, "lean rise"),
             applies: "a crown of fronds (`rosetteFronds` above zero)",
             dial: bounded("leaf_lean_rise", "further lean along the shoot for leaves whose \
@@ -101,7 +101,7 @@ crate::catalogue::rows! {
         /// surface at 1; the surface is built whenever it is positive.
         pub surface_contact: f64 = "surfaceContact" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 97,
+            wire: 31,
             check: input(Site::Canopy, 8, "surface contact"),
             note: "Above zero leaves sit on the wood's rings, swept once for the wood and the \
                 leaves or by the leaves alone.",
@@ -111,7 +111,7 @@ crate::catalogue::rows! {
         /// The degrees a leaf may be turned at random from where it was
         /// placed. Raising it leaves the crown less combed.
         pub scatter: f64 = "scatter" "degrees" Bounds::closed(0.0, 90.0) => [Plan, Expand] {
-            wire: 98,
+            wire: 32,
             check: input(Site::Canopy, 9, "scatter"),
             note: "Above zero a leaf draws four numbers instead of one, which moves every later \
                 leaf on the stream.",
@@ -123,7 +123,7 @@ crate::catalogue::rows! {
         /// dimensions. Raising it enlarges every leaf.
         pub size: f64 = "size" "multiple of the element"
             Bounds::closed(0.0, 1000.0) => [Plan, Expand] {
-            wire: 99,
+            wire: 33,
             check: input(Site::Canopy, 10, "foliage size"),
             note: "At zero no leaf is placed.",
             dial: bounded("leaf_size", "the size every leaf is drawn at, as a multiple of the \
@@ -133,7 +133,7 @@ crate::catalogue::rows! {
         /// Raising it mixes larger and smaller leaves more widely.
         pub size_variation: f64 = "sizeVariation" "share"
             Bounds::closed(0.0, 0.9) => [Plan, Expand] {
-            wire: 100,
+            wire: 34,
             check: input(Site::Canopy, 11, "size variation"),
             dial: bounded("leaf_size_variation", "how far leaf size varies leaf to leaf",
                 [0.15, 0.3]),
@@ -143,7 +143,7 @@ crate::catalogue::rows! {
         /// system's centre: each limb system then keeps a rounded leaf mass of its
         /// own. Zero, the neutral, thins nothing.
         pub limb_clumping: f64 = "limbClumping" "share" Bounds::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 101,
+            wire: 35,
             check: input(Site::Canopy, 12, "limb clumping"),
             note: "Above zero there is no leaf plan and leaves are thinned per limb system.",
             dial: bounded("limb_clumping", "how far the gap between neighbouring limb systems \
@@ -155,7 +155,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_clump_system_order"))]
         pub clump_system_order: u32 = "clumpSystemOrder" "order"
             Bounds::at_least(0.0) => [Plan, Expand] {
-            wire: 102,
+            wire: 36,
             applies: "`limbClumping` zero, but for the limb tally of a requested leaf field",
             note: "No upper bound is checked. The planned field assigns limb systems by it even \
                 at `limbClumping` zero.",
@@ -171,7 +171,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_clump_neighbours"))]
         pub clump_neighbours: u32 = "clumpNeighbours" "neighbours"
             crate::ranges::POSITIVE_COUNT.bounds() => [Expand] {
-            wire: 103,
+            wire: 37,
             check: value(Site::Clumping, 0, "clumpNeighbours"),
             applies: "`limbClumping` zero",
             blend: Blend::Count,
@@ -184,7 +184,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub rosette_fronds: f64 = "rosetteFronds" "fronds"
             Bounds::closed(0.0, crate::pipeline::foliage::MAX_FRONDS as f64) => [Grow, Plan, Expand] {
-            wire: 104,
+            wire: 38,
             check: input(Site::Rosette, 18, "rosette fronds"),
             note: "Above zero the apical twigs are cleared and fronds are planned and placed \
                 beside whatever wood `cauline` clothes.",
@@ -199,7 +199,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_cauline"))]
         pub cauline: f64 = "cauline" "share of leaf-bearing wood"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 367,
+            wire: 292,
             check: input(Site::Canopy, 15, "cauline share"),
             applies: "a crown of fronds (`rosetteFronds` above zero)",
             dial: bounded("cauline", "the share of leaf-bearing wood that bears its leaves \
@@ -209,7 +209,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_rosette_divergence"))]
         pub rosette_divergence: f64 = "rosetteDivergence" "degrees"
             Bounds::closed(-360.0, 360.0) => [Grow, Plan, Expand] {
-            wire: 105,
+            wire: 39,
             check: input(Site::Rosette, 0, "rosette divergence"),
             applies: "no rosette and no leaf bases (`rosetteFronds` and `leafBases` zero)",
             note: "Also the leaf bases' spiral, rosette or none.",
@@ -222,7 +222,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_rosette_pitch"))]
         pub rosette_pitch: f64 = "rosettePitch" "degrees"
             Bounds::closed(0.0, 180.0) => [Plan, Expand] {
-            wire: 106,
+            wire: 40,
             check: input(Site::Rosette, 1, "rosette pitch"),
             applies: "`rosetteFronds` zero",
             dial: bounded("rosette_pitch", "degrees off the axis the youngest frond stands",
@@ -236,7 +236,7 @@ crate::catalogue::rows! {
         )]
         pub rosette_pitch_spread: f64 = "rosettePitchSpread" "degrees"
             Bounds::closed(0.0, 180.0) => [Plan, Expand] {
-            wire: 107,
+            wire: 41,
             check: input(Site::Rosette, 2, "rosette pitch spread"),
             applies: "`rosetteFronds` zero",
             dial: bounded("rosette_pitch_spread", "degrees further than that the oldest frond \
@@ -247,7 +247,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub rosette_depth: f64 = "rosetteDepth" "m"
             Bounds::closed(0.0, 100.0) => [Grow, Plan, Expand] {
-            wire: 108,
+            wire: 42,
             check: input(Site::Rosette, 3, "rosette depth"),
             applies: "no rosette and no leaf bases (`rosetteFronds` and `leafBases` zero)",
             note: "Leaf bases start below it, rosette or none; the deepest frond sets the leaf \
@@ -262,7 +262,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaflet_count"))]
         pub leaflet_count: f64 = "leafletCount" "leaflets"
             Bounds::closed(1.0, crate::pipeline::foliage::MAX_LEAFLETS as f64) => [Plan, Expand] {
-            wire: 109,
+            wire: 43,
             check: input(Site::Rosette, 20, "leaflet count"),
             applies: "`rachisLength` zero",
             note: "Leaflets group only above one and with `rachisLength` above zero. A grown \
@@ -277,7 +277,7 @@ crate::catalogue::rows! {
         /// petiole's end (palmate-compound-and-fan-fronds R13).
         #[cfg_attr(feature = "json", serde(default))]
         pub rachis_length: f64 = "rachisLength" "m" Bounds::closed(0.0, 1e3) => [Plan, Expand] {
-            wire: 110,
+            wire: 44,
             check: input(Site::Rosette, 4, "rachis length"),
             applies: "`leafletCount` one",
             dial: tuned("rachis_length", "metres of rachis the leaflets are strung along; at \
@@ -287,7 +287,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaflet_pitch"))]
         pub leaflet_pitch: f64 = "leafletPitch" "degrees"
             Bounds::closed(0.0, 90.0) => [Plan, Expand] {
-            wire: 111,
+            wire: 45,
             check: input(Site::Rosette, 5, "leaflet pitch"),
             applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
             dial: bounded("leaflet_pitch", "the degrees a leaflet leaves its rachis", [3.0, 10.0]),
@@ -297,7 +297,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub rachis_arch: f64 = "rachisArch" "share of the rachis"
             Bounds::closed(-1.0, 1.0) => [Plan, Expand] {
-            wire: 112,
+            wire: 46,
             check: input(Site::Rosette, 6, "rachis arch"),
             applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
             dial: bounded("rachis_arch", "how far the rachis bends out of its straight line",
@@ -308,7 +308,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub terminal_leaflet: f64 = "terminalLeaflet" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 113,
+            wire: 47,
             check: input(Site::Rosette, 7, "terminal leaflet"),
             applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
             dial: bounded("terminal_leaflet", "how far a leaflet closes the rachis's end",
@@ -324,7 +324,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub leaflet_fan_spread: f64 = "leafletFanSpread" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 468,
+            wire: 393,
             check: input(Site::Rosette, 27, "leaflet fan spread"),
             applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
             dial: bounded("leaflet_fan_spread", "how far the leaflets are gathered from along \
@@ -337,7 +337,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaflet_fan_arc"))]
         pub leaflet_fan_arc: f64 = "leafletFanArc" "degrees"
             Bounds::closed(0.0, 360.0) => [Plan, Expand] {
-            wire: 469,
+            wire: 394,
             check: input(Site::Rosette, 28, "leaflet fan arc"),
             applies: "`leafletFanSpread` zero, or no leaflet grouping (`leafletCount` one or \
                 `rachisLength` zero)",
@@ -353,7 +353,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub leaflet_taper: f64 = "leafletTaper" "share"
             Bounds::closed(0.0, 0.9) => [Plan, Expand] {
-            wire: 470,
+            wire: 395,
             check: input(Site::Rosette, 29, "leaflet taper"),
             applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
             dial: bounded("leaflet_taper", "how much smaller the basal leaflets are than \
@@ -365,7 +365,7 @@ crate::catalogue::rows! {
         /// size and tapering to its tip. At zero no rachis is drawn.
         #[cfg_attr(feature = "json", serde(default))]
         pub rachis_width: f64 = "rachisWidth" "m" Bounds::closed(0.0, 10.0) => [Grow] {
-            wire: 368,
+            wire: 293,
             check: input(Site::Rosette, 26, "rachis width"),
             growth: Growth::Ignored,
             applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
@@ -378,7 +378,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub leaf_bases: f64 = "leafBases" "bases"
             Bounds::closed(0.0, crate::pipeline::branching::MAX_LEAF_BASES as f64) => [Grow] {
-            wire: 114,
+            wire: 48,
             check: input(Site::Rosette, 21, "leaf bases"),
             growth: Growth::Ignored,
             applies: "`leafBaseLength` zero",
@@ -391,7 +391,7 @@ crate::catalogue::rows! {
         /// drawn whatever the count says.
         #[cfg_attr(feature = "json", serde(default))]
         pub leaf_base_length: f64 = "leafBaseLength" "m" Bounds::closed(0.0, 10.0) => [Grow] {
-            wire: 115,
+            wire: 49,
             check: input(Site::Rosette, 8, "leaf base length"),
             growth: Growth::Ignored,
             applies: "`leafBases` zero",
@@ -403,7 +403,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaf_base_radius"))]
         pub leaf_base_radius: f64 = "leafBaseRadius" "share of stem radius"
             Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 116,
+            wire: 50,
             check: input(Site::Rosette, 9, "leaf base radius"),
             growth: Growth::Ignored,
             applies: "no leaf base",
@@ -414,7 +414,7 @@ crate::catalogue::rows! {
         /// 90 square out of it, 180 turned back down.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaf_base_pitch"))]
         pub leaf_base_pitch: f64 = "leafBasePitch" "degrees" Bounds::closed(0.0, 180.0) => [Grow] {
-            wire: 117,
+            wire: 51,
             check: input(Site::Rosette, 10, "leaf base pitch"),
             growth: Growth::Ignored,
             applies: "no leaf base",
@@ -429,7 +429,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub leaf_base_weathering: f64 = "leafBaseWeathering" "share"
             Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 118,
+            wire: 52,
             check: input(Site::Rosette, 11, "leaf base weathering"),
             growth: Growth::Ignored,
             applies: "no leaf base",
@@ -445,7 +445,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub leaf_base_width: f64 = "leafBaseWidth" "share of the lattice cell"
             Bounds::closed(0.0, 2.0) => [Grow] {
-            wire: 119,
+            wire: 53,
             check: input(Site::Rosette, 12, "leaf base width"),
             growth: Growth::Ignored,
             applies: "no leaf base",
@@ -462,7 +462,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub leaf_base_flatness: f64 = "leafBaseFlatness" "share"
             Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 120,
+            wire: 54,
             check: input(Site::Rosette, 13, "leaf base flatness"),
             growth: Growth::Ignored,
             applies: "no leaf base, or `leafBaseWidth` zero",
@@ -476,7 +476,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub acanthophylls: f64 = "acanthophylls" "leaflets"
             Bounds::closed(0.0, crate::pipeline::foliage::MAX_LEAFLETS as f64) => [Plan, Expand] {
-            wire: 121,
+            wire: 55,
             check: input(Site::Rosette, 22, "acanthophylls"),
             applies: "`acanthophyllLength` zero, or no leaflet grouping (`leafletCount` one or \
                 `rachisLength` zero)",
@@ -489,7 +489,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_acanthophyll_length"))]
         pub acanthophyll_length: f64 = "acanthophyllLength" "share of a leaflet"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 122,
+            wire: 56,
             check: input(Site::Rosette, 14, "acanthophyll length"),
             applies: "`acanthophylls` zero, or no leaflet grouping (`leafletCount` one or \
                 `rachisLength` zero)",
@@ -501,7 +501,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_acanthophyll_pitch"))]
         pub acanthophyll_pitch: f64 = "acanthophyllPitch" "degrees"
             Bounds::closed(0.0, 90.0) => [Plan, Expand] {
-            wire: 123,
+            wire: 57,
             check: input(Site::Rosette, 15, "acanthophyll pitch"),
             applies: "no spine",
             blend: Blend::Degrees,
@@ -514,7 +514,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub skirt_fronds: f64 = "skirtFronds" "fronds"
             Bounds::closed(0.0, crate::pipeline::foliage::MAX_FRONDS as f64) => [Plan, Expand] {
-            wire: 124,
+            wire: 58,
             check: input(Site::Rosette, 19, "skirt fronds"),
             applies: "`skirtLength` zero, or `rosetteFronds` zero",
             note: "A fraction is split by a keyed draw at each apex (fn-277).",
@@ -525,7 +525,7 @@ crate::catalogue::rows! {
         /// collapsed straight down against the stem.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_skirt_pitch"))]
         pub skirt_pitch: f64 = "skirtPitch" "degrees" Bounds::closed(0.0, 180.0) => [Plan, Expand] {
-            wire: 125,
+            wire: 59,
             check: input(Site::Rosette, 16, "skirt pitch"),
             applies: "no dead frond",
             dial: bounded("skirt_pitch", "degrees from the axis a dead frond hangs: 90 level, \
@@ -536,7 +536,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_skirt_length"))]
         pub skirt_length: f64 = "skirtLength" "share of a living frond"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 126,
+            wire: 60,
             check: input(Site::Rosette, 17, "skirt length"),
             applies: "`skirtFronds` zero, or `rosetteFronds` zero",
             dial: bounded("skirt_length", "a dead frond's length as a share of a living one's; \
@@ -551,7 +551,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub frond_life: f64 = "frondLife" "years"
             Bounds::closed(0.0, 100.0) => [Plan, Expand] {
-            wire: 364,
+            wire: 289,
             check: input(Site::Rosette, 23, "frond life"),
             applies: "`rosetteFronds` zero",
             dial: bounded("frond_life", "the years a living frond lives; at zero the crown stands \
@@ -567,7 +567,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub frond_establishment: f64 = "frondEstablishment" "years"
             Bounds::closed(0.0, 100.0) => [Grow, Plan, Expand] {
-            wire: 365,
+            wire: 290,
             check: input(Site::Rosette, 24, "frond establishment"),
             applies: "`rosetteFronds` zero",
             dial: bounded("frond_establishment", "the years a crown takes to make a mature \
@@ -580,7 +580,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub frond_early_share: f64 = "frondEarlyShare" "share of a mature frond"
             Bounds::closed(0.0, 1.0) => [Grow, Plan, Expand] {
-            wire: 366,
+            wire: 291,
             check: input(Site::Rosette, 25, "frond early share"),
             applies: "`frondEstablishment` zero",
             dial: bounded("frond_early_share", "the share of a mature frond's size a crown's \
@@ -592,7 +592,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub spray_flatten: f64 = "sprayFlatten" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 467,
+            wire: 392,
             check: input(Site::Canopy, 16, "spray flatten"),
             applies: "a crown of fronds (`rosetteFronds` above zero)",
             dial: bounded("canopy_spray_flatten", "flattens shoot foliage from 3D radial \
@@ -605,7 +605,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub opposite_leaves: f64 = "oppositeLeaves" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 472,
+            wire: 397,
             check: input(Site::Canopy, 17, "opposite leaves"),
             dial: bounded("opposite_leaves", "how far leaves pair opposite at each station with a \
                 quarter-turn decussate twist between stations; dormant at zero", [0.15, 0.3]),
@@ -614,7 +614,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(with = "crate::ranges::portable_index"))]
         pub max_instances: usize = "maxInstances" "leaves"
             Bounds::closed(1.0, usize::MAX as f64) => [Plan, Expand] {
-            wire: 127,
+            wire: 61,
             check: input(Site::Canopy, 13, "foliage instance budget"),
             growth: Growth::Differs("`usize::MAX` turns on the sparse validation interval"),
             note: "Exceeding it is an error, never fewer leaves.",

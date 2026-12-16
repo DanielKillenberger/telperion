@@ -9,8 +9,8 @@ Use this skill when fitting a requested species or tree form in Tree Studio (via
 
 ## 5-Step Proof-of-Unreachability Protocol
 
-1. **Audit `get_dials` before claiming a gap**
-   - Inspect every relevant parameter path, bounds, unit, meaning, and dormancy condition (`get_dials` over MCP, or `tune dials --session S` locally) across `size`, `form`, `branching`, `leaves`, `flowers`, `bark`, `supernatural`, and `advanced`.
+1. **Audit `get_parameters` before claiming a gap**
+   - Inspect every relevant parameter path, bounds, unit, meaning, and dormancy condition (`get_parameters` over MCP, or `tune dials --session S` locally) across `size`, `form`, `branching`, `leaves`, `flowers`, `bark`, `supernatural`, and `advanced`.
    - Verify dormant prerequisites are not simply turned off (for example, `/bloom/*` and `/material/bloom*` remain dormant with `floret_instances: 0` until `/supernatural/enabled` is `true` and at least one `/supernatural/flowering/age0..age14` share is `> 0`).
    - Record each relevant path, its bounds or dormancy behaviour, and why it cannot reach the target.
 
@@ -20,8 +20,8 @@ Use this skill when fitting a requested species or tree form in Tree Studio (via
    - Record for every attempt: starting `preset`, `age`, `seed`, exact patched values (`patch`), measured structural/foliage/organ metrics (`height_m`, `bounds`, `foliage_instances`, `floret_instances`, `flowering`), and visual observations from the capture.
 
 3. **Prove structural or geometric unreachability**
-   - State the exact structural, geometric, or botanical mechanism missing from the generator or renderer that makes the target unreachable under *any* valid dial combination.
-   - Distinguish a real engine gap (an unsupported architectural law, organ geometry, attachment rule, or tropism) from untuned dials, wrong age/preset, or dormant prerequisites.
+   - State the exact structural, geometric, or botanical mechanism missing from the generator or renderer that makes the target unreachable under *any* valid parameter combination.
+   - Distinguish a real engine gap (an unsupported architectural law, organ geometry, attachment rule, or tropism) from untuned parameters, wrong age/preset, or dormant prerequisites.
 
 4. **Propose a continuous tree-space capability (`STRATEGY.md` & `docs/principles.md`)**
    - Keep every tree inside Telperion's one continuous tree space and one pipeline (`grow -> plan -> expand -> cull -> draw`).
