@@ -97,7 +97,6 @@ export function GrowerDev() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<Stage | null>(null);
   const envRef = useRef<EnvironmentSession | null>(null);
-  const pokeEnabledRef = useRef(false);
   const buildsRef = useRef<ReturnType<typeof latestBuild<Job<GrowerParams>, Submitted & { buildMs: number }>> | null>(null);
   /* The year a grow-in or a played year has drawn, while it runs. */
   const [growing, setGrowing] = useState<string | null>(null);
@@ -227,7 +226,9 @@ export function GrowerDev() {
           cut: (event, outcome) => envRef.current?.cutMade(event, outcome),
         }, growthWorker ? {
           worker: growthWorker,
-          windActive: () => (stage.scene().windStrength ?? 0) > 0 || pokeEnabledRef.current,
+          // Always precompute leaf-to-limb maps off-thread in the worker so
+          // turning Wind or Push Branches on after a calm build never stalls the UI thread.
+          windActive: () => true,
         } : undefined));
         setReady(true);
         setBuildError(null);
@@ -958,7 +959,6 @@ export function GrowerDev() {
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
     built: ready && !refused && !!stats });
   const poke = useLimbPoke(stageRef, pushing.unavailable, mobile && open, pushing.resting);
-  pokeEnabledRef.current = poke.enabled;
   useEffect(() => {
     const media = matchMedia("(max-width: 960px)");
     const resize = () => { setMobile(media.matches); setOpen(!media.matches || !!document.querySelector("dialog[open]")); };

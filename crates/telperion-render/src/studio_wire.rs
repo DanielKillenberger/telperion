@@ -233,6 +233,9 @@ fn validate_foliage(f: &telperion_core::mesh::Foliage) -> Result<()> {
     if !e.section_roundness.is_finite() || !e.stalk.is_finite() || e.stalk < 0.0 {
         return Err(RenderError::InvalidInput("invalid element scalars in studio packet".into()));
     }
+    if !e.coords.is_empty() && e.coords.len() != e.positions.len() * 2 {
+        return Err(RenderError::InvalidInput("element coords length mismatch in studio packet".into()));
+    }
     if !e.positions.iter().all(|&p| vec3_finite(p)) || !e.coords.iter().all(|c| c.is_finite()) {
         return Err(RenderError::InvalidInput("non-finite element geometry in studio packet".into()));
     }
@@ -301,7 +304,8 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
     }
     for cl in &c.clusters {
         let end = (cl.first as usize).checked_add(cl.count as usize);
-        if (cl.run as usize) >= n_runs
+        if cl.count == 0
+            || (cl.run as usize) >= n_runs
             || end.is_none_or(|e| e > n_points)
             || !vec3_finite(cl.centre)
             || !cl.reach.is_finite()
@@ -610,6 +614,21 @@ mod tests {
         bad_cluster_mesh.curve.clusters[0].run = u32::MAX;
         let bad_cluster_pkt = encode_studio_packet(&bad_cluster_mesh, 1.0, false).expect("encode");
         assert!(decode_studio_packet(&bad_cluster_pkt).is_err());
+
+        // Empty cluster span (count = 0) must be rejected before Curve::demand underflows.
+        let mut empty_cluster_mesh = built.clone();
+        empty_cluster_mesh.curve.clusters[0].count = 0;
+        let empty_cluster_pkt =
+            encode_studio_packet(&empty_cluster_mesh, 1.0, false).expect("encode");
+        assert!(decode_studio_packet(&empty_cluster_pkt).is_err());
+
+        // Short element coords array must be rejected before BandShares::of indexes out of bounds.
+        let mut short_coords_mesh = built.clone();
+        let blade = crate::material_atlas::anatomy(&built.foliage.element).expect("anatomy");
+        if short_coords_mesh.foliage.element.coords.len() > 2 {
+            short_coords_mesh.foliage.element.coords.truncate(2);
+            assert!(validate_decoded_mesh(&short_coords_mesh, &blade).is_err());
+        }
 
         // Invalid run point range inside nested TMW1 must be rejected.
         let mut bad_run_mesh = built.clone();

@@ -213,6 +213,20 @@ async function runSpaceMapDrag(page, baseUrl) {
   if (!box) throw new Error('SpaceMap SVG not visible');
 
   await startRafMonitor(page);
+  await page.evaluate(() => {
+    const noteEl = document.querySelector('.gd-note');
+    window.__morphUpdates = 0;
+    let lastText = noteEl?.textContent ?? '';
+    const obs = new MutationObserver(() => {
+      const txt = noteEl?.textContent ?? '';
+      if (txt !== lastText && /foliage/.test(txt)) {
+        window.__morphUpdates += 1;
+        lastText = txt;
+      }
+    });
+    if (noteEl) obs.observe(noteEl, { subtree: true, childList: true, characterData: true });
+    window.__morphObserver = obs;
+  });
   const pts = [
     [0.25, 0.3],
     [0.45, 0.35],
@@ -228,6 +242,7 @@ async function runSpaceMapDrag(page, baseUrl) {
     await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy, { steps: 4 });
     await page.waitForTimeout(220);
   }
+  const midDragUpdates = await page.evaluate(() => window.__morphUpdates ?? 0);
   await page.mouse.up();
   await page.waitForFunction(
     () => /foliage/.test(document.querySelector('.gd-note')?.textContent ?? ''),
@@ -235,10 +250,19 @@ async function runSpaceMapDrag(page, baseUrl) {
     { timeout: 60_000, polling: 50 },
   );
   await page.waitForTimeout(300);
+  const totalMorphUpdates = await page.evaluate(() => {
+    window.__morphObserver?.disconnect();
+    return window.__morphUpdates ?? 0;
+  });
   const { deltas, wallMs } = await stopRafMonitor(page);
   await page.screenshot({ path: join(OUT_DIR, 'space-map-blend.png') });
   const note = (await page.locator('.gd-note').first().textContent())?.trim() ?? '';
-  return summarize(deltas, wallMs, { label: 'space-map-drag', note });
+  return summarize(deltas, wallMs, {
+    label: 'space-map-drag',
+    midDragUpdates,
+    totalMorphUpdates,
+    note,
+  });
 }
 
 await mkdir(OUT_DIR, { recursive: true });
@@ -292,7 +316,8 @@ try {
   const record = (res) => {
     results.push(res);
     const steps = res.stepsSeen !== undefined ? ` steps=${res.stepsSeen} (${res.firstStep}..${res.lastStep})` : '';
-    console.log(`[${PHASE}] ${res.label}: fps=${res.fps} p50=${res.p50}ms p95=${res.p95}ms p99=${res.p99}ms max=${res.maxFrameMs}ms >20ms=${res.gt20} >33ms=${res.gt33} >50ms=${res.gt50} wall=${res.wallMs}ms${steps} | ${res.note}`);
+    const morph = res.midDragUpdates !== undefined ? ` midDrag=${res.midDragUpdates} totalMorph=${res.totalMorphUpdates}` : '';
+    console.log(`[${PHASE}] ${res.label}: fps=${res.fps} p50=${res.p50}ms p95=${res.p95}ms p99=${res.p99}ms max=${res.maxFrameMs}ms >20ms=${res.gt20} >33ms=${res.gt33} >50ms=${res.gt50} wall=${res.wallMs}ms${steps}${morph} | ${res.note}`);
   };
   record(await runGrowOrYear(
     page, baseUrl, 'grow-in-oak-80y',
