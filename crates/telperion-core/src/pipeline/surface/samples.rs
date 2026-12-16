@@ -52,8 +52,9 @@ fn sample_unshaped(
         let bearer = &paths.nodes[parent.start..parent.end];
         let socket_k = run.socket - parent.start;
         let pw = stool::parenchyma_swell_weight(tree);
+        let parent_samples_len = bearer.len() + usize::from(parent.trunk && burial > 0.0);
         let parent_smoothed = pw > 0.0
-            && bearer.len() >= 4
+            && parent_samples_len >= 4
             && socket_k > 0
             && socket_k + 1 < bearer.len()
             && bearer

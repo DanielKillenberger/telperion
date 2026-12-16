@@ -163,6 +163,133 @@ fn unpinned_bent_parenchyma_fork_keeps_child_socket_aligned_to_smoothed_parent()
         branch_samples[0].p,
         parent_smoothed_p
     );
+
+    // C-S9 / K-S8 / I-S10 regression: a 3-node bent trunk with positive `flare_depth`
+    // produces 4 samples (buried foot + 3 nodes), so its middle fork moves during smoothing
+    // and its attached child must also track the smoothed parent centerline identically.
+    let short_nodes = vec![
+        Node {
+            position: Vec3::ZERO,
+            radius: 0.30,
+            start_radius: 0.30,
+            ..Node::root()
+        },
+        Node {
+            position: Vec3::new(0.0, 0.25, 0.0),
+            parent: Some(0),
+            radius: 0.28,
+            start_radius: 0.28,
+            base_radius: 0.28,
+            branch: 1,
+            stem: true,
+            ..Node::root()
+        },
+        Node {
+            position: Vec3::new(0.25, 0.50, 0.0),
+            parent: Some(1),
+            radius: 0.24,
+            start_radius: 0.24,
+            base_radius: 0.24,
+            branch: 1,
+            stem: true,
+            ..Node::root()
+        },
+        Node {
+            position: Vec3::new(-0.20, 0.45, 0.0),
+            parent: Some(1),
+            radius: 0.12,
+            start_radius: 0.12,
+            base_radius: 0.12,
+            branch: 3,
+            ..Node::root()
+        },
+    ];
+    let short_tree = Tree {
+        crossover: short_nodes.len(),
+        nodes: short_nodes,
+        root_wood_radius: 0.15,
+        ..Tree::default()
+    };
+    let short_runs = sweep(&short_tree, &zero_sink);
+    let (_, st_nodes, st_samples) = short_runs.iter().find(|(trunk, ..)| *trunk).unwrap();
+    assert_eq!(st_nodes.len(), 3);
+    assert_eq!(st_samples.len(), 4, "buried foot makes 4 trunk samples");
+    let short_parent_p = st_samples[1 + (st_samples.len() - st_nodes.len())].p;
+    assert!(
+        short_parent_p.distance(short_tree.nodes[1].position) > 1e-4,
+        "3-node bent buried trunk must exercise smoothing at middle node"
+    );
+    let (_, _, short_br) = short_runs
+        .iter()
+        .find(|(trunk, nodes, _)| !*trunk && nodes[0] == 1)
+        .expect("child on 3-node bent trunk");
+    assert!(
+        short_br[0].p.distance(short_parent_p) < 1e-12,
+        "3-node bent trunk child socket {:?} drifted from smoothed parent {:?}",
+        short_br[0].p,
+        short_parent_p
+    );
+}
+
+#[test]
+fn partial_swelling_branch_exit_is_continuous_across_smoothing_threshold() {
+    // C-S11 regression: at partial parenchyma weight (`pw = 0.5`), walking a branch's
+    // exit radius across the 0.035 m centerline-smoothing threshold must not jump.
+    let make_tree = |br_r: f64| {
+        let mut nodes = vec![Node {
+            radius: 0.10,
+            start_radius: 0.10,
+            ..Node::root()
+        }];
+        let mut at = 0usize;
+        for _ in 0..8 {
+            let i = nodes.len();
+            nodes.push(Node {
+                position: nodes[at].position + Vec3::new(0.0, 0.12, 0.0),
+                parent: Some(at as u32),
+                radius: 0.10,
+                start_radius: 0.10,
+                base_radius: 0.10,
+                branch: 1,
+                stem: true,
+                ..Node::root()
+            });
+            at = i;
+        }
+        let fork = 4usize;
+        let mut bat = fork;
+        for _ in 0..8 {
+            let i = nodes.len();
+            nodes.push(Node {
+                position: nodes[bat].position + Vec3::new(0.10, 0.06, 0.0),
+                parent: Some(bat as u32),
+                radius: br_r,
+                start_radius: br_r,
+                base_radius: br_r,
+                branch: 9,
+                ..Node::root()
+            });
+            bat = i;
+        }
+        // r0 = 0.10, r_wood = 0.10 / 1.26 => swell_ratio = 1.26 => pw = smoothstep(1.02, 1.50, 1.26) = 0.5.
+        Tree {
+            crossover: nodes.len(),
+            nodes,
+            root_wood_radius: 0.10 / 1.26,
+            ..Tree::default()
+        }
+    };
+    let p = plain();
+    let r_exit = |br_r: f64| {
+        let runs = sweep(&make_tree(br_r), &p);
+        runs.iter().find(|(trunk, ..)| !*trunk).unwrap().2[1].r
+    };
+    let below = r_exit(0.0250);
+    let above = r_exit(0.0252);
+    assert!(
+        (above - below).abs() < 1e-3,
+        "partial-swelling exit radius jumped across 35 mm threshold: below={below:.6}, above={above:.6}"
+    );
 }
 
 /// The samples of every run: whether it is the trunk, its nodes and rings.

@@ -130,6 +130,11 @@ pub(super) fn smooth_thick_centerline(
         return;
     }
     let node_offset = samples.len() - path_nodes.len();
+    let exit_cap = if !trunk && pw > 0.0 && !tree.is_basal_reiter(path_nodes[1]) {
+        Some(samples[1].r)
+    } else {
+        None
+    };
     let mut orig: Vec<(f64, Vec3, f64)> = Vec::with_capacity(samples.len() - (start - 1));
     // Keep 2 passes when only basal_maturity is active (bit-identical to prior basitony);
     // add 2 extra passes smoothly weighted by `pw` on massively swollen parenchyma columns
@@ -195,16 +200,13 @@ pub(super) fn smooth_thick_centerline(
                 }
             }
         }
-        // Preserve the non-bulbous branch exit constraint (`samples[1].r <= samples[0].r`,
-        // blended continuously by `pw`) through every smoothing pass so radius filtering
-        // never re-inflates the exit ring above its buried socket collar.
-        if !trunk
-            && pw > 0.0
-            && samples.len() >= 2
-            && !tree.is_basal_reiter(path_nodes[1])
-            && samples[1].r > samples[0].r
-        {
-            samples[1].r += pw * (samples[0].r - samples[1].r);
+        // Preserve the pre-smoothing branch-exit ceiling through every radius-smoothing
+        // pass so filtering never re-inflates `samples[1].r` above what `branch_run`
+        // blended, while staying strictly continuous across the 0.035 m smoothing onset.
+        if let Some(cap) = exit_cap {
+            if samples[1].r > cap {
+                samples[1].r = cap;
+            }
         }
     }
 }
