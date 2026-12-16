@@ -353,3 +353,30 @@ fn diffuse_return_needs_an_incident_field_and_preserves_sky_exposure() {
     }
     assert!(rows[3][1] > rows[3][0].max(rows[3][2]));
 }
+
+#[test]
+fn backlit_lamina_uses_tint_as_colour_and_strength_as_peak() {
+    let Some(gpu) = common::gpu() else { return };
+    let rows = evaluate(
+        &gpu,
+        5,
+        r#"
+        let tints = array<vec4f,5>(vec4f(0.24,0.52,0.07,0.55),
+            vec4f(0.54,0.064,0.023,0.61), vec4f(0.16,0.34,0.06,0.60),
+            vec4f(0.08,0.20,0.05,0.04), vec4f(0,0,0,1));
+        let depths = array<f32,5>(0.65,0.48,0.45,3.0,0.0);
+        for (var i=0u; i<5u; i++) {
+            let d = depths[i];
+            let colour = leaf_optical_transmittance(tints[i],d/(1.0+d),0.5,false,0.0);
+            result[i] = vec4f(colour,0);
+        }
+    "#,
+    );
+    for i in 0..3 {
+        let peak = rows[i][..3].iter().copied().fold(0.0, f32::max);
+        assert!((0.25..0.45).contains(&peak), "lamina {i}: {peak}");
+    }
+    assert!(rows[0][1] > rows[0][0] && rows[1][0] > rows[1][1]);
+    assert!(rows[3][1] > 0. && rows[3][1] < 0.003);
+    assert_eq!(rows[4], [0.; 4]);
+}

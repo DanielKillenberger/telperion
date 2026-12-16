@@ -92,6 +92,29 @@ fn studio(root: &Path, gpu: Gpu, scene: SceneRow) {
                 renderer.submit(&blade(&family)).unwrap();
                 renderer.set_family(&family);
             }
+            if matches!(name, "backlit" | "backlit-opaque" | "sky-only") {
+                let mut tissue = family.drawn_material();
+                println!(
+                    "{id} linear tint {} {} {} strength {}",
+                    tissue.transmission_red,
+                    tissue.transmission_green,
+                    tissue.transmission_blue,
+                    tissue.transmission_strength
+                );
+                if name == "backlit-opaque" {
+                    tissue.transmission_strength = 0.;
+                }
+                renderer.set_material(tissue);
+                let key = if name == "sky-only" { 0. } else { 1. };
+                renderer.set_scene(SceneRow {
+                    sun_azimuth: 12.,
+                    sun_elevation: 12.,
+                    sun_red: key * scene.sun_red,
+                    sun_green: key * scene.sun_green,
+                    sun_blue: key * scene.sun_blue,
+                    ..scene
+                });
+            }
             if name.starts_with("check-") {
                 let mut marker = family.drawn_material();
                 marker.leaf_front_red = 1.;
@@ -104,6 +127,9 @@ fn studio(root: &Path, gpu: Gpu, scene: SceneRow) {
                 renderer.set_scene(scene);
             }
             if matches!(name, "lower" | "check-lower") {
+                if name == "lower" {
+                    renderer.set_family(&family);
+                }
                 renderer.set_scene(SceneRow {
                     sun_azimuth: scene.sun_azimuth + 180.0,
                     ..scene

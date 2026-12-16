@@ -812,10 +812,26 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         PairShot(TEXT("back"), Center - SunSideXY * Distance, Center, 52);
         if (FParse::Param(FCommandLine::Get(), TEXT("LeafDetail")))
         {
-            const FVector Outer = BestClusterTarget + SunSideXY * 35 + SidePerpXY * 10 + FVector(0, 0, 12);
+            // Frame an actual leaf seen against the key on the outer side of the crown.
+            FVector Outer = BestClusterTarget;
+            double Best = -1.e20;
+            for (int32 i = 0; i < LeafCount; ++i)
+            {
+                FTransform Leaf;
+                if (!LeafComp->GetInstanceTransform(i, Leaf, true)) continue;
+                const FVector Rel = Leaf.GetLocation() - LeafBox.GetCenter();
+                const double Face = FMath::Abs(Leaf.GetUnitAxis(EAxis::X) | SunRayDir);
+                const double Score = (Rel | SidePerpXY) + 0.35 * (Rel | SunSideXY)
+                    - 0.35 * FMath::Abs(Rel.Z) + 0.30 * CrownRadius * Face;
+                if (Score > Best)
+                {
+                    Best = Score;
+                    Outer = Leaf.TransformPosition(LeafComp->GetStaticMesh()->GetBounds().Origin);
+                }
+            }
             const FVector Interior = LeafBox.GetCenter() + SidePerpXY * 35;
             const FVector Eye = Interior + SunRayDir * 130;
-            PairShot(TEXT("cluster"), Outer + SunRayDir * 55, Outer, 46);
+            PairShot(TEXT("cluster"), Outer + SunRayDir * 42, Outer, 44);
             PairShot(TEXT("interior"), Eye, Interior, 64);
             auto& Post = CapComp->PostProcessSettings;
             Post.bOverride_DynamicGlobalIlluminationMethod = true;
@@ -840,7 +856,26 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             const FVector Blade(0, 0, 106);
             const FVector Offset(10, 0, 0);
             PairShot(TEXT("upper"), Blade + Offset, Blade, 99);
+            // The key sits just off the viewing axis. Only strength changes in the A/B pair.
+            SunComp->SetWorldRotation(FRotator(-12, 168, 0));
+            auto* Mid = Cast<UMaterialInstanceDynamic>(LeafComp->GetMaterial(0));
+            FLinearColor Transmission;
+            if (!Mid || !Mid->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeafTransColor")), Transmission))
+            {
+                TeardownWorld();
+                return 3;
+            }
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("Linear leaf transmission %s"), *Transmission.ToString());
             PairShot(TEXT("backlit"), Blade - Offset, Blade, 99);
+            FLinearColor Opaque = Transmission;
+            Opaque.A = 0;
+            Mid->SetVectorParameterValue(TEXT("LeafTransColor"), Opaque);
+            PairShot(TEXT("backlit-opaque"), Blade - Offset, Blade, 99);
+            Mid->SetVectorParameterValue(TEXT("LeafTransColor"), Transmission);
+            const float SunIntensity = SunComp->Intensity;
+            SunComp->SetIntensity(0);
+            PairShot(TEXT("sky-only"), Blade - Offset, Blade, 99);
+            SunComp->SetIntensity(SunIntensity);
             // Turn the key with the camera to keep incidence fixed on each face.
             SunComp->SetWorldRotation(FRotator(SunRot.Pitch, SunRot.Yaw - 180.0, 0.0));
             PairShot(TEXT("lower"), Blade - Offset, Blade, 99);
