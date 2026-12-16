@@ -88,7 +88,7 @@ export function encode(canvas: HTMLCanvasElement) {
 }
 
 const HINTS: Record<string, string> = {
-  "unknown-row": "Find valid paths with get_dials.",
+  "unknown-row": "Find valid paths with search_dials.",
   "brief-row": "Change age and seed with set_tree_basics.",
   "wrong-kind": "Switch rows take true or false, count rows whole numbers, real rows numbers.",
   "out-of-bounds": "Keep the value inside the bounds get_dials gives.",

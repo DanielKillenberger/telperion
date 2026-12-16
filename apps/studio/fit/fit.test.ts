@@ -113,7 +113,7 @@ describe("Dial search",()=>{
   const top=(query:string,n=5)=>searchDials(base,{query,limit:n}).rows.map(r=>r.path);
   it("splits paths and sentences into words and drops plural and participle endings",()=>{
     expect(words("/traits/wood/storageParenchyma")).toEqual(["traits","wood","storage","parenchyma"]);
-    expect(words("Multi-stem, BASAL  reiteration (0…1)")).toEqual(["multi","stem","basal","reiteration"]);
+    expect(words("Multi-stem, BASAL  reiteration (0…1), in m")).toEqual(["multi","stem","basal","reiteration","0","1","in","m"]);
     expect(["buttresses","peeling","leaves","roots","densities","weeping","buttress","moss"].map(stem))
       .toEqual(["buttress","peel","leaf","root","density","weep","buttress","moss"]);
   });
@@ -149,7 +149,22 @@ describe("Dial search",()=>{
     expect(found.rows.slice(0,4).map(r=>r.path)).toEqual(["/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue"]);
     expect(found.groups).toEqual(expect.arrayContaining([{name:"bark",count:106}]));
     expect(searchDials(base,{query:"zzzz qqqq"})).toEqual({total_matches:0,returned:0,groups:[],rows:[]});
+    expect(searchDials(base,{query:"  "}).total_matches).toBe(getDials(base).length);
+    const metres=searchDials(base,{query:"m",limit:60});
+    expect(metres.total_matches).toBeLessThan(getDials(base).length);
+    expect(metres.rows.filter(r=>r.unit==="m").length).toBeGreaterThan(30);
     expect(searchDials(base,{}).total_matches).toBe(getDials(base).length);
+  });
+  it("puts a row answering to every word before one answering to some, whatever their scores",()=>{
+    // Each pair: a row holding both words, if only in its meaning, group or dormancy, and a row whose key holds one.
+    for (const [query,both,one] of [["curl blade","/element/card","/bloom/petalCurl"],
+      ["curl bark","/material/peelGreen","/element/curl"],["peel lichen","/material/plateEdgeShape","/material/peelCurl"]]) {
+      const found=top(query,60);
+      expect(found).toContain(one);
+      expect(found.indexOf(both)).toBeGreaterThanOrEqual(0);
+      expect(found.indexOf(both)).toBeLessThan(found.indexOf(one));
+    }
+    expect(top("peel lichen",1)).toEqual(["/material/plateEdgeShape"]);
   });
   it("reads no row or species from itself: every alias is a word the catalogue uses",()=>{
     const used=new Set(shownRows().flatMap(p=>words(p.path+" "+p.meaning)).map(stem));
@@ -166,6 +181,9 @@ describe("Dial search",()=>{
     expect(dormantNow(glow,"/material/transmissionRed")).toBe(true);
     expect(dormantNow(applyPatch(base,{"/material/transmissionStrength":0.5}).params.family,"/material/transmissionRed")).toBe(false);
     expect(dormantNow(family,"/traits/form/twigDroopHi")).toBe(false);
+    // A condition may name its row with dots: `canopy.shootRadius` zero.
+    expect(dormantNow(applyPatch(base,{"/canopy/shootRadius":0}).params.family,"/radii/trunkRadius")).toBe(true);
+    expect(dormantNow(applyPatch(base,{"/canopy/shootRadius":0.01}).params.family,"/radii/trunkRadius")).toBe(false);
     // "no age flowering" names no row, so it is not judged.
     expect(dormantNow(family,"/bloom/open")).toBe(false);
     const judged=shownRows().filter(p=>p.applies).filter(p=>
@@ -178,8 +196,11 @@ describe("Dial search",()=>{
     expect(paths("bark")).toHaveLength(106);
     expect(paths("BARK")).toEqual(paths("bark"));
     expect(paths("peel curl")).toEqual(["/material/peelCurl"]);
-    expect(paths("bark PEEL")).toEqual(["/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue"]);
+    // Several words read meanings too: the plate edge's meaning speaks of peel, and its group is bark.
+    expect(paths("bark PEEL")).toEqual(["/material/plateEdgeShape","/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue"]);
+    expect(paths("leaf length")).toEqual(expect.arrayContaining(["/canopy/leafBaseLength","/canopy/rachisLength"]));
     expect(paths("multi-stem coppice")).toEqual(["/traits/form/basitony"]);
+    expect(paths("coppice")).toEqual(["/traits/form/basitony"]);
     expect(paths("no-such-row")).toEqual([]);
   });
 });

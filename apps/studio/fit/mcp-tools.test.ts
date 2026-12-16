@@ -108,7 +108,16 @@ describe("MCP tools", () => {
     expect(row.citation_required).toBe(true);
     expect(score).toBeGreaterThan(0);
 
-    expect((await go(host, "search_dials", { changed_only: true })).total_matches).toBe(0);
+    // The opening tree is the beech at seed 1, not the preset's own seed.
+    const paths = async (args: object) => (await go(host, "search_dials", args)).rows.map((r: { path: string }) => r.path);
+    expect(await paths({ changed_only: true })).toEqual(["/skeleton/seed"]);
+    await go(host, "select_preset", { id: "european-beech" });
+    expect(await paths({ changed_only: true })).toEqual([]);
+    await go(host, "set_tree_basics", { seed: 7 });
+    expect(await paths({ changed_only: true })).toEqual(["/skeleton/seed"]);
+    await go(host, "set_tree_basics", { age: 31 });
+    expect(await paths({ changed_only: true })).toEqual(["/age", "/skeleton/seed"]);
+    await go(host, "select_preset", { id: "european-beech" });
     await go(host, "apply_patch", { set: { "/traits/form/twigDroopHi": 0.5, [wood]: 600 }, source: "Wood Handbook" });
     const edited = await go(host, "search_dials", { changed_only: true });
     expect(edited.rows.map((r: { path: string }) => r.path).sort()).toEqual(["/traits/form/twigDroopHi", wood]);
@@ -128,6 +137,9 @@ describe("MCP tools", () => {
       [{ query: 7 }, "bad-argument · query is text of at most 200 characters"],
       [{ query: "x".repeat(201) }, "bad-argument · query is text of at most 200 characters"],
       [{ query: Array.from({ length: 13 }, (_, i) => "word" + i).join(" ") }, "bad-argument · query has at most 12 words"],
+      [{ query: Array.from({ length: 13 }, () => "bark").join(" ") }, "bad-argument · query has at most 12 words"],
+      [{ query: "?!…" }, "bad-argument · query has no letters or digits"],
+      [{ changed_only: true, active_only: 1 }, "bad-argument · active_only is true or false"],
       [{ limit: 0 }, "bad-argument · limit is a whole number from 1 to 60"],
       [{ limit: 61 }, "bad-argument · limit is a whole number from 1 to 60"],
       [{ limit: 2.5 }, "bad-argument · limit is a whole number from 1 to 60"],

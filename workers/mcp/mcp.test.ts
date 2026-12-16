@@ -131,6 +131,8 @@ describe("MCP endpoint", () => {
     const search = tools.find((t: { name: string }) => t.name === "search_dials");
     expect(search.annotations).toEqual({ readOnlyHint: true, openWorldHint: false });
     expect(search.inputSchema.required).toEqual(["session_code"]);
+    expect(search.inputSchema.additionalProperties).toBe(false);
+    expect(search.inputSchema.properties.group.enum).toBeUndefined();
     expect(search.inputSchema.properties).toMatchObject({ query: { type: "string", maxLength: 200 },
       changed_only: { type: "boolean" }, active_only: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 60 } });
     expect(tools.filter((t: { inputSchema: { required?: string[] } }) => !t.inputSchema.required?.includes("session_code"))
@@ -215,7 +217,7 @@ describe("Live round trip", () => {
     expect(await read("apply_patch", { set: { [shoot]: 1 }, note: "longer shoots" })).toMatchObject({ step: 3 });
     expect(statuses.at(-1)).toEqual({ kind: "applied", step: 3 });
     const unknown = await w.call("apply_patch", { session_code: code, set: { "/traits/form/nope": 1 } });
-    expect(text(unknown)).toBe("unknown-row · /traits/form/nope. Find valid paths with get_dials.");
+    expect(text(unknown)).toBe("unknown-row · /traits/form/nope. Find valid paths with search_dials.");
     const uncited = await w.call("apply_patch", { session_code: code, set: { [wood]: 600 } });
     expect(text(uncited)).toMatch(/^unsourced · \/traits\/wood\/rhoDry\. Pass source or citations/);
     await use("apply_patch", { set: { [wood]: 600 }, citations: { [wood]: "Wood Handbook, table 5-3a" }, note: "denser" });

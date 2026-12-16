@@ -19,7 +19,7 @@ interface Word { raw: string; stem: string }
 
 /** Lower-case words of a path, a key or a sentence: `storageParenchyma` is `storage`, `parenchyma`. */
 export function words(text: string): string[] {
-  return text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 1);
+  return text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 }
 
 /** A word without its plural or participle ending: `buttresses` is `buttress`, `peeling` is `peel`. */
@@ -80,9 +80,10 @@ for (const { path } of PARAMETERS) {
   BY_KEY.set(key, [...BY_KEY.get(key) ?? [], path]);
 }
 
-/** The row a dormancy clause names: a full pointer, the nearest row of that key above, or the only one. */
+/** The row a dormancy clause names: a pointer, written with slashes or dots, the nearest row of that key above, or the only one. */
 function named(from: string, key: string): string | null {
   if (key.startsWith("/")) return ALL.has(key) ? key : null;
+  if (key.includes(".")) return named(from, "/" + key.replaceAll(".", "/"));
   for (let dir = from; dir; ) {
     dir = dir.slice(0, dir.lastIndexOf("/"));
     if (ALL.has(dir + "/" + key)) return dir + "/" + key;
@@ -116,9 +117,10 @@ export function dormantNow(family: Family, path: string): boolean {
 function terms(query: unknown): Word[] {
   if (query === undefined) return [];
   if (typeof query !== "string" || query.length > QUERY_MAX) throw Error(`bad-argument · query is text of at most ${QUERY_MAX} characters`);
-  const found = [...new Set(words(query))];
+  const found = words(query);
   if (found.length > TERMS_MAX) throw Error(`bad-argument · query has at most ${TERMS_MAX} words`);
-  return found.map(word);
+  if (!found.length && query.trim()) throw Error("bad-argument · query has no letters or digits");
+  return [...new Set(found)].map(word);
 }
 
 /** A term's best weight in a row, through the word itself or an alias of it. */
@@ -151,15 +153,15 @@ export function searchDials(params: GrowerParams, args: Record<string, unknown>)
     throw Error(`bad-argument · limit is a whole number from 1 to ${LIMIT_MAX}`);
   const group = args.group === undefined ? null : typeof args.group === "string" ? args.group.trim().toLowerCase() : "";
   if (group !== null && !GROUPS.includes(group as Parameter["group"])) throw Error("bad-argument · group is one of " + GROUPS.join(", "));
-  const changed = flag(args, "changed_only") ? changes({ ...params, family: params.preset }, params) : null;
-  const family = flag(args, "active_only") ? toFamily(params) : null;
+  const [edited, awake] = [flag(args, "changed_only"), flag(args, "active_only")];
+  const start = { ...params, family: params.preset, seed: params.preset.skeleton.seed };
+  const changed = edited ? changes(start, params) : null;
+  const family = awake ? toFamily(params) : null;
 
-  // A word few rows answer to says more than one many do, and a row answering
-  // to every word that any row answers to comes before one answering to some.
+  // A word few rows answer to says more than one many do.
   const live = getDials(params);
   const weights = live.map(row => asked.map(term => weigh(term, INDEX.get(row.path)!.vocabulary)));
   const rarity = asked.map((_, t) => Math.log(1 + live.length / (weights.filter(w => w[t] > 0).length || 1)));
-  const answerable = asked.filter((_, t) => weights.some(w => w[t] > 0)).length;
 
   const hits = [];
   for (const [i, row] of live.entries()) {
@@ -168,11 +170,10 @@ export function searchDials(params: GrowerParams, args: Record<string, unknown>)
     if (family && dormantNow(family, row.path)) continue;
     const matched = weights[i].filter(Boolean).length;
     if (asked.length && !matched) continue;
-    const sum = weights[i].reduce((total, weight, t) => total + weight * rarity[t], 0);
-    hits.push({ row, score: asked.length ? Math.round(sum * matched / answerable * 10) / 10 : 0 });
+    hits.push({ row, matched, score: Math.round(weights[i].reduce((sum, weight, t) => sum + weight * rarity[t], 0) * 10) / 10 });
   }
-  // Array.sort is stable, so equal rows keep the catalogue's order.
-  hits.sort((a, b) => b.score - a.score);
+  // Rows answering to more of the words come first, then the higher score; the sort is stable, so equal rows keep the catalogue's order.
+  hits.sort((a, b) => b.matched - a.matched || b.score - a.score);
   const rows = hits.slice(0, limit as number).map(({ row, score }) => ({ ...row, ...(asked.length > 0 && { score }) }));
   return { total_matches: hits.length, returned: rows.length, groups: groupCounts(hits.map(hit => hit.row)), rows };
 }

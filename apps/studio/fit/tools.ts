@@ -30,13 +30,15 @@ export interface Step extends Entry {
 
 const live = shownRows();
 export const FILTER_MAX = 200;
-/** Rows whose path or group holds every word of `filter`, whatever the case; where none does, rows whose meaning may hold them too. */
+/** Rows matching every word of `filter`, whatever the case: one word in a path or as a group's name, several words
+ *  in a path, a group's name or a meaning. A word no path or group holds is looked for in the meanings too. */
 export function getDials(params: GrowerParams, filter = "") {
   const family = toFamily(params);
   const tokens = filter.toLowerCase().split(/\s+/).filter(Boolean);
   const named = (p: typeof live[number], t: string) => p.path.toLowerCase().includes(t) || p.group === t;
   const strict = live.filter(p => tokens.every(t => named(p,t)));
-  const found = strict.length ? strict : live.filter(p => tokens.every(t => named(p,t) || p.meaning.toLowerCase().includes(t)));
+  const found = tokens.length < 2 && strict.length ? strict
+    : live.filter(p => tokens.every(t => named(p,t) || p.meaning.toLowerCase().includes(t)));
   return found
     .map(({path,kind,optional,unit,low,high,lowOpen,zero,applies,meaning,group}) => ({path,kind,optional,unit,low,high,lowOpen,zero,
       dormant:applies,meaning,group,value:readRow(family,path) ?? null,...(path.startsWith("/traits/wood/") && {citation_required:true})}));
