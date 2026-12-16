@@ -313,6 +313,18 @@ crate::catalogue::rows! {
             applies: "no age flowering",
             dial: crate::catalogue::FLOWERS,
         },
+        /// Individual differences in blade expansion and folding during growth.
+        pub leaf_form_variation: f64 = "leafFormVariation" "-" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 476,
+            check: input(Site::Material, 113, "leaf form variation"),
+            dial: bounded("material_leaf_form_variation", "how unevenly neighbouring blades expand, curve and fold as they grow", [0.1, 0.2]),
+        },
+        /// Pigment variation with leaf maturation and exposure to open sky.
+        pub leaf_chroma_variation: f64 = "leafChromaVariation" "-" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 477,
+            check: input(Site::Material, 114, "leaf chroma variation"),
+            dial: bounded("material_leaf_chroma_variation", "how strongly leaf age and exposure alter chlorophyll density and warmth", [0.1, 0.2]),
+        },
         /// The hue offsets one leaf may take, as a fraction of the colour circle.
         pub hue_range_low: f64 = "hueRangeLow" "-" Bounds::closed(-0.5, 0.5) => [Draw] {
             wire: 158,
@@ -1046,6 +1058,8 @@ impl Default for MaterialParams {
             bloom_eye_green: 0.1,
             bloom_eye_blue: 0.02,
             bloom_eye_share: 0.0,
+            leaf_form_variation: 0.0,
+            leaf_chroma_variation: 0.0,
             hue_range_low: -0.03,
             hue_range_high: 0.03,
             brightness_range_low: -0.12,

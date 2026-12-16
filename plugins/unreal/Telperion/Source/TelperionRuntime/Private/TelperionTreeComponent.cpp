@@ -537,6 +537,11 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     TelperionUnifiedMaterialParams UnifiedMat{};
     if (telperion_mesh_material_params_v2(Mesh.Get(), &UnifiedMat) == TELPERION_OK)
     {
+        if (telperion_mesh_blade_variation(Mesh.Get(), BladeVariation) != TELPERION_OK)
+        {
+            UE_LOG(LogTelperion, Error, TEXT("Could not read leaf variation"));
+            return;
+        }
         CachedUnifiedMaterial = UnifiedMat;
         bHasCachedUnifiedMaterial = true;
         const FTelperionAtlasTexturePair BarkAtlases = FTelperionDefaultMaterials::GetOrBakeBarkAtlases(
@@ -765,6 +770,8 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     {
         LeafInstances->ClearInstances();
         LeafInstances->SetNumCustomDataFloats(6);
+        // Zero asks UE for a random seed. Keep rebuilds of a tree reproducible.
+        LeafInstances->InstancingRandomSeed = Seed == 0 ? 1 : Seed;
         if (LeafTransforms.Num() > 0)
         {
             LeafInstances->AddInstances(LeafTransforms, false, false);
@@ -1732,7 +1739,8 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
             MID->SetVectorParameterValue(TEXT("LeafOpticsParams"),
                 FLinearColor(U.leaf_thickness, bIsFlower ? 0.25f : U.leaf_cuticle_gloss, U.leaf_reflectance, bIsFlower ? 0.0f : U.leaf_mottle_strength));
             MID->SetVectorParameterValue(TEXT("LeafOpticalExtra"),
-                FLinearColor(U.leaf_diffuse_transmission, bIsFlower ? 0.0f : U.leaf_sheen, 0.0f, 0.0f));
+                FLinearColor(U.leaf_diffuse_transmission, bIsFlower ? 0.0f : U.leaf_sheen,
+                    bIsFlower ? 0.0f : BladeVariation[0], bIsFlower ? 0.0f : BladeVariation[1]));
             MID->SetVectorParameterValue(TEXT("LeafVariationParams"),
                 FLinearColor(
                     bIsFlower ? -0.01f : U.leaf_hue_low,

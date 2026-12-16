@@ -255,7 +255,12 @@ impl ForestMaterialGpu {
                 m.crest_blue * m.crest_strength - m.fissure_blue * m.fissure_strength,
                 m.directional_occlusion,
             ),
-            bark_height: v4(m.upper_bark_height, m.upper_bark_span, 0.0, 0.0),
+            bark_height: v4(
+                m.upper_bark_height,
+                m.upper_bark_span,
+                m.leaf_form_variation,
+                m.leaf_chroma_variation,
+            ),
         }
     }
 }

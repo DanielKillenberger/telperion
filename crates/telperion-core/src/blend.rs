@@ -296,6 +296,20 @@ mod tests {
         for step in 0..=10 {
             let t = f64::from(step) / 10.0;
             let walked = families(&from, &to, t).unwrap().material;
+            for (actual, a, b) in [
+                (
+                    walked.leaf_form_variation,
+                    from.material.leaf_form_variation,
+                    to.material.leaf_form_variation,
+                ),
+                (
+                    walked.leaf_chroma_variation,
+                    from.material.leaf_chroma_variation,
+                    to.material.leaf_chroma_variation,
+                ),
+            ] {
+                assert!((actual - (a + t * (b - a))).abs() < 1e-12);
+            }
             assert_eq!(walked.validate(), Ok(()), "the row at {t} is not a row");
         }
         let half = families(&from, &to, 0.5).unwrap().material;

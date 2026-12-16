@@ -15,8 +15,8 @@ use telperion_core::Error;
 
 pub use materials::{
     telperion_bake_bark_maps, telperion_bake_leaf_maps, telperion_baked_maps_free,
-    telperion_baked_maps_view, telperion_mesh_material_params_v2, TelperionBakedMaps,
-    TelperionBakedMapsView, TelperionUnifiedMaterialParams,
+    telperion_baked_maps_view, telperion_mesh_blade_variation, telperion_mesh_material_params_v2,
+    TelperionBakedMaps, TelperionBakedMapsView, TelperionUnifiedMaterialParams,
 };
 pub use mesh::{
     telperion_mesh_colliders, telperion_mesh_foliage, telperion_mesh_foliage_attributes,

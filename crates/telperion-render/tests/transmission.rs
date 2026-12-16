@@ -41,6 +41,21 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         result[12u+i] = vec4f(t.x, -dot(n,l), -dot(v,l), 0.0);
     }
 
+    let seed = vec2f(0.25, 0.625);
+    let coord = vec2f(0.75, 0.25);
+    for (var i=0u; i<3u; i++) {
+        let amount = f32(i) * 0.5;
+        let d = blade_expansion(vec2f(0.02,0.08), coord.x, seed, amount);
+        let c = blade_pigment(tint, coord, seed, 0.8, amount);
+        let curl = leaf_surface_curl(coord, seed, 0.55, amount);
+        let pivot = blade_expansion(vec2f(0.02,0.08), 0.0, seed, amount);
+        let slopes = leaf_surface_curl_slopes(coord, seed, 0.55, amount,
+            vec3f(0,0.08,0), vec3f(0.02,0,0), vec2f(1,0), vec2f(0,1));
+        result[18u+i] = vec4f(d, pivot);
+        result[21u+i] = vec4f(c, blade_flex(seed, amount));
+        result[24u+i] = vec4f(curl, 0.0);
+        result[27u+i] = vec4f(slopes, 0.0, 0.0);
+    }
 }
 "#;
     let shader = gpu
@@ -61,13 +76,13 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         });
     let output = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("transmission values"),
-        size: 18 * 16,
+        size: 30 * 16,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
     let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("transmission readback"),
-        size: 18 * 16,
+        size: 30 * 16,
         usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -86,7 +101,7 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         pass.set_bind_group(0, &group, &[]);
         pass.dispatch_workgroups(1, 1, 1);
     }
-    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, 18 * 16);
+    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, 30 * 16);
     gpu.submit([encoder.finish()]);
     let (send, recv) = std::sync::mpsc::channel();
     readback
@@ -103,9 +118,10 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
     for i in [6, 7, 11] {
         assert_eq!(rows[i], [0.; 4], "disabled, connector or dark {i}");
     }
+    check_blades(rows);
     // Compare per unit irradiance against UE 5.9 TwoSidedBxDF.
     let pi = std::f32::consts::PI;
-    for &[web, back, forward, _] in &rows[12..] {
+    for &[web, back, forward, _] in &rows[12..18] {
         let ue = (back + 0.5) / 2.25 * 0.36 / (pi * (1.0 - 0.64 * forward.powi(2)).powi(2));
         assert!(
             (web / pi - ue).abs() < 1e-5,
@@ -133,4 +149,31 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
             "filtered shadow"
         );
     }
+}
+
+fn check_blades(rows: &[[f32; 4]]) {
+    use telperion_materials::cpu::variation::{expansion, flex, pigment};
+    let seed = [0.25, 0.625];
+    let tint = [0.2, 0.6, 0.1];
+    assert_eq!(rows[18], [0.; 4]);
+    assert_eq!(&rows[21][..3], &tint);
+    assert_eq!(rows[21][3], 1.);
+    for (i, amount) in [0., 0.5, 1.].into_iter().enumerate() {
+        let delta = expansion([0.02, 0.08], 0.75, seed, amount);
+        let color = pigment(tint, [0.75, 0.25], seed, 0.8, amount);
+        let factor = flex(seed, amount);
+        let near = |a: f32, b: f32| assert!((a - b).abs() < 1e-6, "{a} != {b}");
+        assert_eq!(&rows[18 + i][2..], &[0.; 2]);
+        for k in 0..2 {
+            near(rows[18 + i][k], delta[k]);
+            near(rows[27 + i][k], rows[24 + i][1 + k] / [0.08, 0.02][k]);
+        }
+        for k in 0..3 {
+            near(rows[21 + i][k], color[k]);
+            near(rows[24 + i][k], rows[24][k] * factor);
+        }
+        near(rows[21 + i][3], factor);
+    }
+    assert_ne!(rows[20], rows[18]);
+    assert_ne!(rows[23], rows[21]);
 }

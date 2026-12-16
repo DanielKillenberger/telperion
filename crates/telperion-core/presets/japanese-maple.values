@@ -120,3 +120,6 @@
 /material/leafDeadRed = 0.41
 /material/leafDeadGreen = 0.035
 /material/leafDeadBlue = 0.012
+
+/material/leafFormVariation = 0.72
+/material/leafChromaVariation = 0.46

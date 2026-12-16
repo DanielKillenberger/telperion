@@ -107,10 +107,14 @@ fn vertex(
     let kind = coord.x;
     let stalk = kind < -0.5;
     var bend = 0.0;
+    var expanded = position;
     var leaf_pos = position;
     let leaf_nrm = normal;
     if (!is_clay() && !organ && !stalk && coord.x > 0.0) {
-        let curl = leaf_surface_curl(coord, offsets, u.leaf_detail.w);
+        let delta = blade_expansion(position.xy, coord.x, offsets, u.lichen_detail.z);
+        expanded += vec3f(delta, 0.0);
+        leaf_pos = expanded;
+        let curl = leaf_surface_curl(coord, offsets, u.leaf_detail.w, u.lichen_detail.z);
         bend = curl.x * leaf_draw_scale;
         leaf_pos += normalize(leaf_nrm) * curl.x;
     }
@@ -165,7 +169,7 @@ fn vertex(
     out.world = world.xyz;
     out.caster = world.xyz - facing * bend;
     out.stalk = select(0.0, 1.0, stalk);
-    out.mesh_pos = position;
+    out.mesh_pos = expanded;
     // The signed side travels with the leaf in a rotated spray.
     // Shared coarse triangles can cross the midrib without erasing it.
     out.coord = coord;
@@ -296,6 +300,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
             in.coord,
             in.leaf.xy,
             u.leaf_detail.w,
+            u.lichen_detail.z,
             dpdx_m,
             dpdy_m,
             dpdx_c,
@@ -320,6 +325,8 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let brightness = 1.0 + mix(u.leaf_variation.z, u.leaf_variation.w, in.leaf.y);
     let age = (in.leaf.x-0.5)*(u.leaf_variation.w-u.leaf_variation.z);
     var pigment = select(leaf_pigment(front,face,shape.z,age,modulation-1.0),face,flower);
+    pigment = blade_pigment(pigment, in.coord, in.leaf.xy, 1.0 - in.leaf.z,
+        u.lichen_detail.w * select(1.0 - in.withered, 0.0, flower || in.stalk > 0.5));
     // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
     // healthy crowns (dormant on flowers, withered/autumn leaves, or zero-variation tests).
     let var_active = smoothstep(0.0, 0.02, abs(u.leaf_variation.y - u.leaf_variation.x) + abs(u.leaf_variation.w - u.leaf_variation.z));

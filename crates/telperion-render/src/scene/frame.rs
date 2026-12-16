@@ -404,7 +404,12 @@ fn build_uniforms(
             m.lichen_blue,
             m.lichen_strength,
         ),
-        lichen_detail: colour(m.lichen_scale, m.lichen_coverage, 0.0, 0.0),
+        lichen_detail: colour(
+            m.lichen_scale,
+            m.lichen_coverage,
+            m.leaf_form_variation,
+            m.leaf_chroma_variation,
+        ),
         lenticel: colour(
             m.lenticel_density,
             m.lenticel_length,

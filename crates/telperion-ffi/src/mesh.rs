@@ -248,6 +248,7 @@ pub struct TelperionMesh {
     procedural_pbr: TelperionProceduralPbrInfo,
     pub(crate) bark_bake_inputs: BarkBakeInputs,
     pub(crate) leaf_bake_inputs: LeafBakeInputs,
+    pub(crate) blade_variation: [f32; 2],
     pub(crate) unified_material: TelperionUnifiedMaterialParams,
 }
 
@@ -614,6 +615,10 @@ impl TelperionMesh {
             },
             bark_bake_inputs,
             leaf_bake_inputs,
+            blade_variation: [
+                mat.leaf_form_variation as f32,
+                mat.leaf_chroma_variation as f32,
+            ],
             unified_material,
         })
     }

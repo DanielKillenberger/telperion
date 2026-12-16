@@ -236,3 +236,6 @@
 /traits/form/apicalRelaxHeightM = 14.5
 /traits/form/sympodialOrderDecay = 0.95
 /traits/form/crownClearStrength = 12.0
+
+/material/leafFormVariation = 0.83
+/material/leafChromaVariation = 0.64

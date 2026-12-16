@@ -287,6 +287,7 @@ private:
     TelperionProceduralPbrInfo CachedPbrInfo{};
     bool bHasCachedPbrInfo = false;
     TelperionUnifiedMaterialParams CachedUnifiedMaterial{};
+    float BladeVariation[2]{};
     bool bHasCachedUnifiedMaterial = false;
 
     UPROPERTY(Transient)

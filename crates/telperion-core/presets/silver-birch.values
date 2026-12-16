@@ -413,3 +413,6 @@
 /traits/roots/reach = 6.5
 /traits/roots/sinuosity = 0.9
 /traits/roots/forking = 0.36
+
+/material/leafFormVariation = 0.78
+/material/leafChromaVariation = 0.63

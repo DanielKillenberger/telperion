@@ -450,6 +450,9 @@ TelperionStatus telperion_mesh_foliage_attributes(
     const TelperionMesh* mesh,
     TelperionFoliageAttributesView* out_attrs
 );
+/* Two floats per material, blade expansion then pigment variation. */
+TelperionStatus telperion_mesh_blade_variation(const TelperionMesh* mesh, float out[2]);
+
 TelperionStatus telperion_mesh_material_params_v2(
     const TelperionMesh* mesh,
     TelperionUnifiedMaterialParams* out_params
