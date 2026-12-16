@@ -121,7 +121,7 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
   const waiting = !offline && total === 0 && !q && !tag && !tier;
   return <>
     <div className="line find">
-      <input type="search" aria-label="Search trees" placeholder="Search by name or author" value={q}
+      <input type="search" aria-label="Search trees" placeholder="Search species…" value={q}
         onChange={e => { search(e.target.value); next(""); }}/>
       {total !== null && !offline && <span className="count" role="status" aria-label="Species in the Library">
         <b>{total}</b> species</span>}

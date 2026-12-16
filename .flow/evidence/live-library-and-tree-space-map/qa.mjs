@@ -16,7 +16,10 @@ const shot = (page, name) => page.screenshot({ path: new URL(name + ".jpg", out)
 const sizes = { desktop: { width: 1280, height: 900 }, phone: { width: 390, height: 844 } };
 const report = { url, species: count, sizes: {} };
 
-const browser = await chromium.launch({ headless: true, args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=metal"] });
+const gpuArgs = process.platform === "darwin"
+  ? ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=metal"]
+  : ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=vulkan", "--disable-vulkan-surface", "--ignore-gpu-blocklist"];
+const browser = await chromium.launch({ headless: true, args: gpuArgs });
 const pages = {};
 for (const [name, viewport] of Object.entries(sizes)) {
   const page = pages[name] = await browser.newPage({ viewport, hasTouch: name === "phone" });
@@ -68,11 +71,23 @@ try {
     assert(live.keptFirstCard && live.scrollTop === 0);
     assert.equal(await overflow(page), false, name + " live Library overflows");
     await page.waitForFunction(() => [...document.querySelectorAll(".shelf img")].slice(0, 8).every(img => img.complete && img.naturalWidth));
+    live.minCardOpacity = await page.evaluate(() => Math.round(Math.min(...[...document.querySelectorAll(".shelf button")].slice(0, 8).map(b => parseFloat(getComputedStyle(b).opacity))) * 100) / 100);
+    live.searchPlaceholderFits = await page.evaluate(() => {
+      const input = document.querySelector(".library .find input");
+      const style = getComputedStyle(input);
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      return ctx.measureText(input.placeholder).width <= input.clientWidth - pad;
+    });
+    assert(live.minCardOpacity >= 0.85, name + " incoming cards dimmed: " + live.minCardOpacity);
+    assert(live.searchPlaceholderFits, name + " search placeholder clipped");
     await shot(page, `library-live-${name}`);
   }
   assert.equal(await done, 0, "the seed script failed");
   for (const [name, page] of fresh ? Object.entries(pages) : []) {
-    await page.waitForFunction(n => document.querySelector(".library .count")?.innerText === n + " species", count, { timeout: 30_000 });
+    await page.waitForFunction(n => document.querySelector(".library .count")?.innerText === n + " species" &&
+      document.querySelectorAll(".shelf button").length === n, count, { timeout: 30_000 });
     report.sizes[name].live.finalCounter = await page.locator(".library .count").innerText();
     report.sizes[name].live.finalCards = await page.locator(".shelf button").count();
     assert.equal(report.sizes[name].live.finalCards, count);
@@ -98,15 +113,33 @@ try {
     await page.waitForFunction(n => document.querySelectorAll(".space-map .dot").length === n, count + 12);
     await page.waitForTimeout(700);
     map.dots = count + 12;
-    // Names as drawn, by their real boxes: none may cross another.
-    const boxes = await page.evaluate(() => [...document.querySelectorAll(".space-map g > .name")].map(text => {
-      const b = text.getBoundingClientRect();
-      return { name: text.textContent, left: b.left, right: b.right, top: b.top, bottom: b.bottom, size: parseFloat(getComputedStyle(text).fontSize) * b.height / text.getBBox().height };
-    }));
-    map.labels = boxes.length;
-    map.labelPx = Math.round(Math.min(...boxes.map(b => b.size)) * 10) / 10;
-    map.overlaps = boxes.flatMap((a, i) => boxes.slice(i + 1).filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map(b => a.name + " / " + b.name));
+    // Names as drawn, by their real boxes: none may cross another or any axis caption, and all stay inside the plot.
+    const boxes = await page.evaluate(() => {
+      const svgEl = document.querySelector(".space-map");
+      const scale = svgEl.getBoundingClientRect().width / svgEl.viewBox.baseVal.width;
+      const rect = el => { const b = el.getBoundingClientRect(); return { name: el.textContent, left: b.left, right: b.right, top: b.top, bottom: b.bottom, size: parseFloat(getComputedStyle(el).fontSize) * scale }; };
+      const plot = document.querySelector(".space-map .plot").getBoundingClientRect();
+      return {
+        names: [...document.querySelectorAll(".space-map g > .name")].map(rect),
+        axes: [...document.querySelectorAll(".space-map .axis")].map(rect),
+        plot: { left: plot.left, right: plot.right, top: plot.top, bottom: plot.bottom },
+      };
+    });
+    const crosses = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    map.labels = boxes.names.length;
+    map.labelPx = Math.round(Math.min(...boxes.names.map(b => b.size)) * 10) / 10;
+    map.axisPx = Math.round(Math.min(...boxes.axes.map(b => b.size)) * 10) / 10;
+    map.overlaps = boxes.names.flatMap((a, i) => boxes.names.slice(i + 1).filter(b => crosses(a, b)).map(b => a.name + " / " + b.name));
+    map.axisOverlaps = [
+      ...boxes.names.flatMap(a => boxes.axes.filter(b => crosses(a, b)).map(b => a.name + " / " + b.name)),
+      ...boxes.axes.flatMap((a, i) => boxes.axes.slice(i + 1).filter(b => crosses(a, b)).map(b => a.name + " / " + b.name)),
+    ];
+    map.outsidePlot = boxes.names.filter(a => a.left < boxes.plot.left - 1 || a.right > boxes.plot.right + 1 || a.top < boxes.plot.top - 1 || a.bottom > boxes.plot.bottom + 1).map(a => a.name);
     assert.deepEqual(map.overlaps, []);
+    assert.deepEqual(map.axisOverlaps, []);
+    assert.deepEqual(map.outsidePlot, []);
+    assert(map.labelPx >= 11, name + " labelPx too small: " + map.labelPx);
+    assert(map.axisPx >= 11, name + " axisPx too small: " + map.axisPx);
     const frame = await svg.boundingBox();
     const at = (x, y) => [frame.x + frame.width * x, frame.y + frame.height * y];
     const reading = () => page.locator(".reading-line p").first().innerText();
@@ -151,6 +184,12 @@ try {
     map.renderer = await page.evaluate(() => document.querySelector(".gd header")?.innerText.match(/[\d,]+ foliage[^\n]*|Starting renderer…|Growing…/)?.[0] ?? "unknown");
     assert.equal(await overflow(page), false, name + " map overflows");
     map.mapWidthPx = Math.round(frame.width);
+    map.mapBottomGapPx = await page.evaluate(() => {
+      const capRect = document.querySelector(".space figcaption").getBoundingClientRect();
+      const asideRect = document.querySelector("aside").getBoundingClientRect();
+      return Math.round(asideRect.bottom - capRect.bottom);
+    });
+    assert(map.mapBottomGapPx >= 6, name + " map caption clipped at bottom: " + map.mapBottomGapPx);
     await shot(page, `space-map-${name}`);
     // Edit in Studio carries the point into the dials and the link.
     map.blend = await reading();
