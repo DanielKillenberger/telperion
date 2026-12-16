@@ -5,9 +5,9 @@
     "desktop": {
       "errors": [],
       "live": {
-        "cardsBefore": 18,
-        "cardsAfter": 31,
-        "counter": "31 species",
+        "cardsBefore": 16,
+        "cardsAfter": 29,
+        "counter": "29 species",
         "keptFirstCard": true,
         "scrollTop": 0,
         "finalCounter": "500 species",
@@ -22,7 +22,7 @@
         "overlaps": [],
         "pressed": "Date palm 83.5%\npine × Ordinary 343 14%\nOrdinary × palm 218 2.5%",
         "dragReadings": 41,
-        "slowestMoveMs": 53,
+        "slowestMoveMs": 61,
         "hoverName": "Weeping willow",
         "snapped": "Weeping willow",
         "axes": "Crown habit 73%\nApical control 35%",
@@ -36,9 +36,9 @@
     "phone": {
       "errors": [],
       "live": {
-        "cardsBefore": 28,
-        "cardsAfter": 40,
-        "counter": "40 species",
+        "cardsBefore": 25,
+        "cardsAfter": 38,
+        "counter": "38 species",
         "keptFirstCard": true,
         "scrollTop": 0,
         "finalCounter": "500 species",
@@ -53,7 +53,7 @@
         "overlaps": [],
         "pressed": "Date palm 83.6%\npine × Ordinary 343 13.9%\nOrdinary × palm 218 2.5%",
         "dragReadings": 41,
-        "slowestMoveMs": 63,
+        "slowestMoveMs": 56,
         "hoverName": "Weeping willow",
         "snapped": "Weeping willow",
         "axes": "Crown habit 73%\nApical control 35%",

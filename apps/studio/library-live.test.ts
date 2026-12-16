@@ -193,15 +193,20 @@ describe("live refresh against the Library", () => {
     const stopWatch = watch(changes, get, page, () => () => {});
     await vi.advanceTimersByTimeAsync(0);
     expect(changes).toHaveBeenCalledTimes(1);
-    let down = true;
+    let down = true, busy = false;
     const read = vi.fn(async () => {
       if (down) throw Error("offline");
+      // Back, but slower to answer than the retry's own pace.
+      await new Promise(done => setTimeout(done, RETRY_MS * 1.5));
       return (await newer({}, 0, new AbortController().signal, get)).map(c => c.common_name);
     });
     let shown: string[] | null = null;
     let stopRetry = () => {};
-    const attempt = () => read().then(cards => { shown = cards; stopRetry(); }, () => {});
-    stopRetry = retry(() => void attempt(), page);
+    const attempt = () => {
+      busy = true;
+      return read().then(cards => { shown = cards; stopRetry(); }, () => {}).finally(() => { busy = false; });
+    };
+    stopRetry = retry(() => void attempt(), () => busy, page);
     // The summary never moves, so the watcher has nothing more to say.
     await vi.advanceTimersByTimeAsync(RETRY_MS * 2);
     expect(changes).toHaveBeenCalledTimes(1);
@@ -213,6 +218,12 @@ describe("live refresh against the Library", () => {
     expect(read).toHaveBeenCalledTimes(2);
     page.show(true);
     down = false;
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(read).toHaveBeenCalledTimes(3);
+    // The next tick finds that read still under way and leaves it alone; it then arrives.
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(shown).toBeNull();
     await vi.advanceTimersByTimeAsync(RETRY_MS);
     expect(shown).toEqual(["Elm"]);
     await vi.advanceTimersByTimeAsync(RETRY_MS * 3);

@@ -79,7 +79,7 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
   // A page that could not be read is asked for again from the first, whether
   // or not the Library changes meanwhile, until one arrives.
   useEffect(() => {
-    if (offline) return retry(() => { next(""); reload(n => n + 1); });
+    if (offline) return retry(() => { next(""); reload(n => n + 1); }, () => view.current.fetching);
   }, [offline]);
   useEffect(() => {
     wait(true);

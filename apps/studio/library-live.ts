@@ -80,10 +80,11 @@ interface Page {
 
 /** Calls `again` every RETRY_MS while the page is visible, until stopped: how
  *  a page read that failed is asked for again when the Library itself has not
- *  changed, so no new revision would bring it back. */
+ *  changed, so no new revision would bring it back. A tick that finds the last
+ *  attempt still `busy` leaves it to finish, however slow the answer. */
 export const RETRY_MS = 2 * POLL_MS;
-export function retry(again: () => void, page: Pick<Page, "hidden"> = document) {
-  const timer = setInterval(() => { if (!page.hidden) again(); }, RETRY_MS);
+export function retry(again: () => void, busy: () => boolean, page: Pick<Page, "hidden"> = document) {
+  const timer = setInterval(() => { if (!page.hidden && !busy()) again(); }, RETRY_MS);
   return () => clearInterval(timer);
 }
 
