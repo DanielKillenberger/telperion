@@ -57,6 +57,10 @@ export function SpaceMap({ dots, spot, ids, weights, place }: {
   const shown = hover >= 0 ? dots[hover] : undefined;
   const twins = shown ? dots.filter(dot => dot.x === shown.x && dot.y === shown.y).length - 1 : 0;
   const tip = shown && px(shown);
+  const tipText = shown ? short(shown.name) + (twins ? ` +${twins} here` : "") : "";
+  const tipW = tipText.length * 7.6;
+  const tipEnd = !!tip && tip.x + 8 + tipW > PLOT.left + PLOT.width - 4;
+  const tipX = tip ? (tipEnd ? Math.max(PLOT.left + 6 + tipW, tip.x - 8) : Math.min(PLOT.left + PLOT.width - 6 - tipW, tip.x + 8)) : 0;
   const library = dots.filter(dot => dot.library).length;
   return <figure className="space">
     <svg className="space-map" viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="application"
@@ -100,8 +104,8 @@ export function SpaceMap({ dots, spot, ids, weights, place }: {
         <circle cx={p.x} cy={p.y} r="5.5" fill="none" stroke={color} strokeWidth="1.6"/>
       </g>; })}
       <circle className="marker" cx={marker.x} cy={marker.y} r="6"/>
-      {tip && <text className="name tip" x={tip.x > W - 130 ? tip.x - 8 : tip.x + 8} y={tip.y < 24 ? tip.y + 16 : tip.y - 8}
-        textAnchor={tip.x > W - 130 ? "end" : "start"}>{short(shown.name)}{twins ? ` +${twins} here` : ""}</text>}
+      {tip && <text className="name tip" x={tipX} y={tip.y < 24 ? tip.y + 16 : tip.y - 8}
+        textAnchor={tipEnd ? "end" : "start"}>{tipText}</text>}
     </svg>
     <figcaption>{dots.length} species on the map{library ? ` · ${library} from the Library` : " · built-ins only until the Library has trees"}</figcaption>
   </figure>;
