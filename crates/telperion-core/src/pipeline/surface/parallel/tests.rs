@@ -95,7 +95,7 @@ fn independent_slices_match_serial_with_modulation_and_caps() {
     for (flute, spiral, limit) in [
         (0.0, 0.0, CHUNK_VERTICES),
         (0.65, 0.37, CHUNK_VERTICES),
-        (0.65, 0.37, 120),
+        (0.65, 0.37, 200),
     ] {
         let p = SurfaceParams {
             cambial_fluting: flute,

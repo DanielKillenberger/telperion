@@ -154,6 +154,11 @@ fn frozen_parameters_resolve_without_default_substitution() {
         if let Some(radii) = given.get_mut("radii").and_then(Value::as_object_mut) {
             radii.retain(|k, _| k == "trunkRadius");
         }
+        if let Some(surface) = given.get_mut("surface").and_then(Value::as_object_mut) {
+            for k in ["lobes", "lobeDepth", "twistRate"] {
+                surface.remove(k);
+            }
+        }
         given["element"]
             .as_object_mut()
             .unwrap()
@@ -193,6 +198,14 @@ fn frozen_parameters_resolve_without_default_substitution() {
             .expect("the family publishes its supernatural group");
         // The frozen protocol predates palmate radiation, serration, and scale appression.
         // Verify their neutral values before comparing its original rows.
+        for name in ["cambialFluting", "spiralGrain"] {
+            let value = emitted["surface"]
+                .as_object_mut()
+                .unwrap()
+                .remove(name)
+                .unwrap();
+            assert_eq!(value.as_f64(), Some(0.0), "{name}");
+        }
         for name in [
             "palmate",
             "serrationDepth",

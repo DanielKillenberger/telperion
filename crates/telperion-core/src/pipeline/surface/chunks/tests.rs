@@ -83,7 +83,11 @@ fn corner(positions: &[f32], normal: [i16; 2], coords: &[u16], i: usize) -> Corn
 #[test]
 fn a_run_longer_than_a_chunk_splits_with_no_value_changed() {
     let tree = trunk(7_000);
-    let (height, params) = (70.0, SurfaceParams::default());
+    let height = 70.0;
+    let params = SurfaceParams {
+        radial_segments: 20,
+        ..SurfaceParams::default()
+    };
     let sweep = Sweep {
         drawn: true,
         edges: true,

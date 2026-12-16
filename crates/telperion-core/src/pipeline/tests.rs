@@ -70,7 +70,11 @@ fn one_sweep_and_one_element_serve_a_request() {
     let tree = &grow_tree(&family);
     let height = grown_envelope(tree).height;
     let own = surface::build(tree, height, &family.surface).unwrap();
-    let curve = surface::curve(tree, height, &family.surface).unwrap();
+    let extra = surface::SurfaceExtra {
+        seed: family.skeleton.seed,
+        ..surface::SurfaceExtra::default()
+    };
+    let curve = surface::curve_with_extra(tree, height, &family.surface, extra).unwrap();
     for schedule in [Schedule::Serial, Schedule::Concurrent] {
         let count = |r: Request| {
             let t = tallied(tree, &family, Request { schedule, ..r }).1;
