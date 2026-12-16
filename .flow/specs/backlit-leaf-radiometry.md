@@ -47,3 +47,12 @@ fixture at strength 0.45 gave near-equal front/back green (181/177).
 Use 0.85 to exercise strong backlighting with the same >10 separation
 and <2 Studio/Forest error. The live on/off comparison checks the
 unmodified reference preset.
+
+## Friction
+
+16 Dec 2026. The chained diagnostic recook and guard check stopped
+with exit 143 after rendering. Checking the saved images separately
+cost 20 seconds. A paired run also stopped during maple after a minute.
+Resuming only maple and replaying Studio after all four camera files
+were present completed the set. Use one command per preset and run
+the checker separately. No permanent harness change is needed.
