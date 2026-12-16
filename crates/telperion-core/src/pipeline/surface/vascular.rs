@@ -1,0 +1,195 @@
+//! One corridor per contributing scaffold. Negative concentration distinguishes
+//! these dimensionless profile terms from the local relief measured in metres.
+use super::{
+    frames, paths::Paths, sample_path, seed, CambialSite, SurfaceExtra, SurfaceParams, TrunkCollar,
+};
+use crate::{
+    math::{smoothstep, Transcendental, Vec3},
+    tree::Tree,
+};
+
+impl CambialSite {
+    pub fn strand(self) -> bool {
+        self.sharpness < 0.
+    }
+
+    /// Both worker formats carry these same eight floats.
+    pub fn valid_record(v: [f32; 8]) -> bool {
+        v.iter().all(|x| x.is_finite())
+            && v[4] > 0.
+            && v[5] >= 0.
+            && (v[6] > 0.
+                || ((-22. ..=-10.).contains(&v[6])
+                    && v[7] >= 0.05
+                    && v[5] <= 4.
+                    && v[0].abs() <= 5.
+                    && v[1].abs() <= 2.
+                    && v[2].abs() <= 0.5
+                    && v[4] >= 0.12
+                    && v[3] >= v[7]))
+    }
+
+    /// Include the buried foot, whose along coordinate can be negative.
+    pub fn lower(self) -> f32 {
+        if self.strand() {
+            f32::NEG_INFINITY
+        } else {
+            self.along - self.span
+        }
+    }
+}
+
+// Project the collar fan onto the transported cross-section. Soft assignment
+// avoids a sector jump when a branch rotates across a root bisector.
+fn attraction(collars: &[TrunkCollar], frame: (Vec3, Vec3), exit: f64) -> f64 {
+    let (s, c) = exit.sin_cos_fixed();
+    let radial = frame.0 * c + frame.1 * s;
+    let around = frame.1 * c - frame.0 * s;
+    let (mut x, mut y) = (0.002, 0.);
+    for collar in collars {
+        let dir = Vec3::new(collar.dir_x.into(), 0., collar.dir_z.into());
+        let a = dir.dot(radial);
+        let w = (20. * (a - 1.)).exp_fixed() * smoothstep(0., 0.015, collar.amplitude.into());
+        x += w * a;
+        y += w * dir.dot(around);
+    }
+    y.atan2_fixed(x)
+}
+
+pub(super) fn prepare(
+    tree: &Tree,
+    paths: &mut Paths,
+    params: &SurfaceParams,
+    extra: SurfaceExtra,
+    height: f64,
+    distance: &[f64],
+    collars: &[TrunkCollar],
+) {
+    if params.cambial_fluting == 0. {
+        return;
+    }
+    let mut children = Vec::new();
+    for child in &paths.runs {
+        if child.trunk {
+            continue;
+        }
+        let parent = &paths.runs[child.parent];
+        let base = paths.nodes[parent.start];
+        let node = paths.nodes[child.start];
+        let b = tree.nodes[paths.nodes[child.start + 1]].start_radius;
+        if b > 0.025 && distance[node] - distance[base] > 0.05 {
+            children.push(child);
+        }
+    }
+    children.sort_by_key(|child| child.parent);
+    let (mut samples, mut segments, mut frame) = (vec![], vec![], vec![]);
+    let mut strands = vec![];
+    for group in children.chunk_by(|a, b| a.parent == b.parent) {
+        let id = group[0].parent;
+        let parent = &paths.runs[id];
+        if super::section::of(tree, paths, parent).is_some() {
+            continue;
+        }
+        sample_path(
+            tree,
+            height,
+            params,
+            extra,
+            paths,
+            parent,
+            distance,
+            &mut samples,
+        );
+        if !samples.iter().any(|s| s.r > 0.06) {
+            continue;
+        }
+        frames(
+            &samples,
+            &mut segments,
+            &mut frame,
+            seed(tree, paths, parent),
+            |i| paths.straight_into(id, i),
+        );
+        let offset = samples.len() - (parent.end - parent.start);
+        let base = paths.nodes[parent.start];
+        let r0 = samples[offset].r.max(0.06);
+        let start = strands.len();
+        for child in group {
+            let node = paths.nodes[child.start];
+            let tip = &tree.nodes[paths.nodes[child.start + 1]];
+            let dir = (tip.position - tree.nodes[node].position).normalized();
+            let (n, b) = frame[child.socket - parent.start + offset];
+            let (x, y) = (dir.dot(n), dir.dot(b));
+            let exit = y.atan2_fixed(x);
+            let pull = if parent.trunk {
+                attraction(collars, frame[offset], exit)
+            } else {
+                0.
+            };
+            let length = distance[node] - distance[base];
+            let radius = tip.start_radius;
+            let share = (radius / r0).min(1.);
+            let flux = (18. * share * share).min(4.)
+                * smoothstep(0.09, 0.25, share)
+                * smoothstep(0.025, 0.065, radius)
+                * smoothstep(0.05, 0.65, length)
+                * smoothstep(0., 0.25, (x * x + y * y).sqrt());
+            if flux <= 0. {
+                continue;
+            }
+            // A lateral's turn in its first internodes deflects the incoming
+            // corridor. The bow vanishes at both anatomical anchors.
+            let next = paths.nodes[(child.start + 3).min(child.end - 1)];
+            let turn = (tree.nodes[next].position - tree.nodes[node].position).normalized();
+            let bow = 0.8 * (x * turn.dot(b) - y * turn.dot(n)) - 0.65 * pull;
+            strands.push(CambialSite {
+                first: id as u32,
+                direction: [
+                    (exit + pull) as f32,
+                    -pull as f32,
+                    bow.clamp(-0.5, 0.5) as f32,
+                ],
+                along: distance[node] as f32,
+                span: (2.8 * radius + 1.4 * tree.nodes[node].radius).max(0.12) as f32,
+                amplitude: flux as f32,
+                sharpness: -(22. - 12. * share) as f32,
+                fold: length as f32,
+            });
+        }
+        // Divide a common supply among outlets. Even a dense whorl
+        // contributes less than 24 units in total, without dropping a route.
+        let outlets = &mut strands[start..];
+        let demand: f64 = outlets.iter().map(|s| f64::from(s.amplitude)).sum();
+        for s in outlets {
+            s.amplitude *= (24. / (24. + demand)) as f32;
+        }
+    }
+    paths.relief.extend(strands);
+    paths.relief.sort_by_key(|s| s.first);
+}
+
+/// Sum an asymmetric, periodic von Mises ridge and its two partials.
+pub(super) fn profile(sites: &[CambialSite], along: f64, angle: f64, rate: f64) -> Vec3 {
+    let mut q = Vec3::ZERO;
+    for site in sites.iter().filter(|s| s.strand()) {
+        let [start, travel, bow, fork, span, flux, neg_k, len] = site.packed().map(f64::from);
+        let h = along - fork;
+        if h >= span {
+            continue;
+        }
+        let v = (h / span).max(0.);
+        let fade = 1. - v * v * (3. - 2. * v);
+        let df = -6. * v * (1. - v) / span;
+        let t = (1. + h / len).clamp(0., 1.);
+        let z = t * (1. - t);
+        let arc = bow - 0.2 * len * rate;
+        let phase = start + travel * t * t * (3. - 2. * t) + 16. * arc * z * z;
+        let speed = z * (6. * travel + 32. * arc * (1. - 2. * t)) / len;
+        let (s, c) = (angle - phase).sin_cos_fixed();
+        let a = flux * (neg_k * (1. - c)).exp_fixed();
+        let da = a * neg_k * s * fade;
+        q += Vec3::new(a * fade, da, a * df - da * speed);
+    }
+    let inv = 1. / (1. + q.x);
+    Vec3::new(q.x * inv, q.y * inv * inv, q.z * inv * inv)
+}

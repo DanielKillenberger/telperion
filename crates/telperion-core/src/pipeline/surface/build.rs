@@ -397,7 +397,6 @@ pub(super) fn emit_run(
         collars,
         sites,
     } = ring;
-    let basis = fluting::CambialBasis::from_seed(extra.seed);
     let mut vertex = |p: Vec3, coord: [f32; 2], sky_vis: f32| {
         let mut xyz = [p.x as f32, p.y as f32, p.z as f32];
         if !xyz.iter().all(|v| v.is_finite()) {
@@ -437,7 +436,7 @@ pub(super) fn emit_run(
                 params.cambial_fluting,
                 params.spiral_grain,
                 extra.furrow_depth,
-                &basis,
+                sites,
                 height,
                 s.r,
                 s.d,

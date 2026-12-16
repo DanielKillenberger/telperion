@@ -442,7 +442,7 @@ fn simplify_run(
             if (lock_y > 0.0 && p1.centre.y <= lock_y)
                 || sites.iter().any(|s| {
                     let (d, h) = (f64::from(s.along), f64::from(s.span));
-                    d + h > p0.along && d - h < p1.along
+                    d + h > p0.along && (s.strand() || d - h < p1.along)
                 })
             {
                 break;

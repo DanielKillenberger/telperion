@@ -79,7 +79,7 @@ impl Curve {
 /// Words in one packed cluster, as the GPU passes read it: its first point
 /// and count, its run's first point and count, its flags (1 the run's first
 /// cluster, 2 its last, 4 a shaped run, 8 a trunk's run, 16 a surface root
-/// run, 32 a run with relief, section or relief row index from bit 8), its
+/// run, 32 a run with sites, 64 local shoulder or callus relief, section or relief row index from bit 8), its
 /// sphere's centre and reach, its largest radius and its six ring-level
 /// errors (fn-208).
 pub const CLUSTER_WORDS: usize = 16;
@@ -105,6 +105,14 @@ impl Curve {
                 if self.sites.get(offset).is_some_and(|s| s.first == run.first) {
                     // A 28-float row per site fits the section binding before
                     // its index can reach the 24-bit cluster field.
+                    // Only localized
+                    // deposits need the short crease subdivision interval.
+                    if super::CambialSite::on(&self.sites, run.first)
+                        .iter()
+                        .any(|s| !s.strand())
+                    {
+                        flags |= 64;
+                    }
                     flags |= 32 | (((self.sections.len() + offset) as u32) << 8);
                 }
             }

@@ -238,14 +238,21 @@ impl Curve {
     ) -> f64 {
         let mut sag = self.outline(a, b, run.trunk, run.root);
         let r = a.radius.max(b.radius);
-        if r > 0.035 && !super::super::CambialSite::on(&self.sites, run.first).is_empty() {
+        let sites = super::super::CambialSite::on(&self.sites, run.first);
+        if r > 0.035 && !sites.is_empty() {
             // Socket weathering measures normal differences. Increase sampling
             // on resolved folds, reserving the full weight for viewless demand.
             let detail = viewer.map_or(1., |v| {
                 let pixels = v.pixels_at(a.centre).max(v.pixels_at(b.centre));
                 crate::math::smoothstep(64., 420., r * pixels)
             });
-            sag += (0.18 + 24. * r * r * detail) * (b.along - a.along).powi(2) / r;
+            let local = sites.iter().any(|s| !s.strand());
+            let curvature = if local {
+                0.18 + 24. * r * r * detail
+            } else {
+                0.3 + 0.6 * detail
+            };
+            sag += curvature * (b.along - a.along).powi(2) / r;
         }
         sag
     }

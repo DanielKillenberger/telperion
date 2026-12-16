@@ -141,7 +141,7 @@ fn all_ten_non_fluted_presets_stay_bit_identical_to_master() {
 /// preset blends continuously out of material furrow relief with zero sudden jump.
 #[test]
 fn cambial_fluting_blends_continuously_from_material_furrows_at_zero() {
-    let basis = fluting::CambialBasis::from_seed(7);
+    let basis = super::fluting_tests::specimen(7);
     let furrow_depth = 0.0684; // Weeping Willow mature bark furrow
     for &r in &[0.04, 0.09, 0.16, 0.35] {
         for k in 0..16 {

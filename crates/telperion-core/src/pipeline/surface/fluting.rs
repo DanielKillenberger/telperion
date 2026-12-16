@@ -30,16 +30,13 @@ pub(crate) const FURROW_LOBES: f64 = 5.0;
 pub(crate) const FURROW_R_LO: f64 = 0.028;
 pub(crate) const FURROW_R_HI: f64 = 0.115;
 
-/// Highest angular wavenumber in the organic cambial synthesis.
-pub(crate) const MAX_HARMONIC: f64 = 9.0;
-
-/// Musclewood nonlinear profile warp: broad rounded crests, crisply recessed valleys.
-/// `g(q) = q - MUSCLE_WARP * (q^2 - MUSCLE_MEAN_SQ)` keeps the ring mean near 0.
-const MUSCLE_WARP: f64 = 0.24;
-const MUSCLE_MEAN_SQ: f64 = 0.14;
-
-/// Conservative upper bound on `|g(q)|` for `q in [-1, 1]` (`1 + 0.24 * (1 - 0.14) < 1.21`).
-pub(crate) const MAX_WARP_MAG: f64 = 1.21;
+/// Kernel i contributes q_i = a_i exp(-k(1-cos θ)), k <= 22.
+/// Its squared log slope is <= 44 ln(a_i/q_i). Jensen bounds the
+/// q-weighted mean by 44 ln(24/q). Differentiating q/(1+q) subtracts
+/// at most twice that second moment, so |g''| is bounded by
+/// q(22+44 ln(24/q))/(1+q)^2 < 45. Include |g| + 2|g'| <= 12.
+const STRAND_CURVATURE: f64 = 60.0;
+const SPIRAL_SAMPLING: f64 = 9.0;
 
 /// Weighted upper bound on the organic axial drift/swelling frequency (rad / height).
 pub(crate) const MAX_AXIAL_DRIFT: f64 = 4.5;
@@ -50,12 +47,6 @@ pub(crate) const CAMBIAL_MIN_SIDES: u32 = 36;
 /// Minimum CPU ring sides for grown trees (matches the legacy 5-ridge bark-furrow floor).
 pub(crate) const GROWN_MIN_SIDES: u32 = 20;
 
-const MODES_N: [f64; 4] = [3.0, 5.0, 7.0, 9.0];
-const MODES_W0: [f64; 4] = [0.28, 0.32, 0.26, 0.14];
-const MODES_OMEGA: [f64; 4] = [3.7, 5.1, 6.8, 8.9];
-const MODES_BETA: [f64; 4] = [0.35, 0.42, 0.50, 0.55];
-const MODES_NU: [f64; 4] = [2.9, 4.3, 5.7, 7.1];
-
 /// Internal non-wire surface state carried from `Inputs::grown` into the sweep
 /// and curve without polluting `SurfaceParams`.
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -63,71 +54,12 @@ pub(crate) struct SurfaceExtra {
     /// Material-driven bark-furrow cross-section depth (`0.0..=0.072`),
     /// computed in `Inputs::grown` from `family.material`.
     pub(crate) furrow_depth: f64,
-    /// Specimen seed driving deterministic organic cambial ridge patterns.
+    /// Specimen seed retained for the curve wire contract.
     pub(crate) seed: u32,
     /// Minimum CPU ring side floor (`GROWN_MIN_SIDES` for grown pipelines, `0` for direct `build`).
     pub(crate) min_sides: u32,
     /// Optional upper bound on CPU wood ring sides (from `Request::wood_radial_cap`).
     pub(crate) max_sides: Option<u32>,
-}
-
-/// Deterministic 32-bit mix identical in Rust and WGSL.
-#[inline]
-pub(crate) fn hash_u32(mut x: u32) -> u32 {
-    x ^= x >> 16;
-    x = x.wrapping_mul(0x7feb_352d);
-    x ^= x >> 15;
-    x = x.wrapping_mul(0x846c_a68b);
-    x ^= x >> 16;
-    x
-}
-
-/// Uniform `[0, 1)` value with exact 24-bit IEEE-754 mantissa so `f32` (WGSL)
-/// and `f64` (CPU) hash identically.
-#[inline]
-pub(crate) fn hash_unit(seed: u32, salt: u32) -> f64 {
-    let h = hash_u32(seed.wrapping_add(salt.wrapping_mul(0x9e37_79b9)));
-    f64::from(h >> 8) * (1.0 / 16_777_216.0)
-}
-
-/// Seed-derived harmonic parameters for organic cambial fluting, computed once
-/// per ring or sweep.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct CambialBasis {
-    pub(crate) w: [f64; 4],
-    pub(crate) phi: [f64; 4],
-    pub(crate) alpha: [f64; 4],
-    pub(crate) gamma: [f64; 4],
-}
-
-impl CambialBasis {
-    #[inline]
-    pub(crate) fn from_seed(seed: u32) -> Self {
-        let seed = seed & 0x3FFF;
-        let mut w = [0.0; 4];
-        let mut w_sum = 0.0;
-        let mut phi = [0.0; 4];
-        let mut alpha = [0.0; 4];
-        let mut gamma = [0.0; 4];
-        for k in 0..4 {
-            let ku = k as u32;
-            w[k] = MODES_W0[k] * (0.78 + 0.44 * hash_unit(seed, ku));
-            w_sum += w[k];
-            phi[k] = TAU * hash_unit(seed, 4 + ku);
-            alpha[k] = TAU * hash_unit(seed, 8 + ku);
-            gamma[k] = TAU * hash_unit(seed, 12 + ku);
-        }
-        let inv = 1.0 / w_sum;
-        for wk in &mut w {
-            *wk *= inv;
-        }
-        Self {
-            w,
-            phi,
-            alpha,
-            gamma,
-        }
-    }
 }
 
 /// Developmental radial attenuation weight `w ∈ [0, 1]` and its radial
@@ -207,7 +139,7 @@ pub(crate) fn grain_angle(
 #[inline]
 pub(crate) fn component_depths(cambial_fluting: f64, furrow_depth: f64) -> (f64, f64) {
     let cambial = if cambial_fluting > 0.0 {
-        MAX_FLUTE_AMP * cambial_fluting * MAX_WARP_MAG
+        MAX_FLUTE_AMP * cambial_fluting
     } else {
         0.0
     };
@@ -277,10 +209,8 @@ pub(crate) fn ring_depth_and_bend(
     if depth == 0.0 {
         return (0.0, 1.0);
     }
-    let nc = MAX_HARMONIC + 1.0;
     let nf = FURROW_LOBES + 1.0;
-    // Include muscle-warp slope amplification (`|g'(q)| <= 1.48`) on the cambial term.
-    let bend = (1.0 + c * 1.48 * nc * nc + f * nf * nf) / (1.0 + depth);
+    let bend = (1.0 + c * STRAND_CURVATURE + f * nf * nf) / (1.0 + depth);
     (depth, bend)
 }
 
@@ -297,7 +227,7 @@ pub(crate) fn twisting_bounds(
     let (c_max, f_max) = component_depths(cambial_fluting, furrow_depth);
     let depth = c_max + f_max;
     if c_max > 0.0 {
-        let spiral_rate = MAX_HARMONIC * TAU * MAX_SPIRAL_TURNS * spiral_grain.abs() * inv_h;
+        let spiral_rate = SPIRAL_SAMPLING * TAU * MAX_SPIRAL_TURNS * spiral_grain.abs() * inv_h;
         let organic_rate = MAX_AXIAL_DRIFT * inv_h;
         return (spiral_rate + organic_rate, depth);
     }
@@ -313,15 +243,16 @@ pub(crate) fn twisting_bounds(
 ///
 /// Blends continuously from internal material bark-furrow relief at
 /// `cambial_fluting == 0.0` (bit-identical when `spiral_grain == 0.0`) into
-/// organic multi-scale seed-driven musclewood fluting attenuated by
+/// anatomical musclewood fluting attenuated by
 /// `cambial_weight(radius, is_root)`.
+#[cfg(feature = "geometry")]
 #[allow(clippy::too_many_arguments)]
 #[inline]
 pub(crate) fn eval_profile(
     cambial_fluting: f64,
     spiral_grain: f64,
     furrow_depth: f64,
-    basis: &CambialBasis,
+    sites: &[super::CambialSite],
     height: f64,
     radius: f64,
     along: f64,
@@ -335,40 +266,12 @@ pub(crate) fn eval_profile(
     if cambial_fluting > 0.0 {
         let (w, dw_dr) = cambial_weight_and_deriv(radius, is_root);
         if w != 0.0 || dw_dr != 0.0 {
-            let inv_h = 1.0 / height.max(1e-6);
-            let u = along * inv_h;
-            let (psi, d_psi_ds) = spiral_phase(spiral_grain, along, height);
-            let d_psi_du = d_psi_ds * height.max(1e-6);
-            let mut q = 0.0;
-            let mut dq_dtheta = 0.0;
-            let mut dq_du = 0.0;
-            for k in 0..4 {
-                let nk = MODES_N[k];
-                let wk = basis.w[k];
-                let om = MODES_OMEGA[k];
-                let (s_om, c_om) = (om * u + basis.alpha[k]).sin_cos_fixed();
-                let ak = wk * (0.78 + 0.22 * c_om);
-                let dak_du = -0.22 * wk * om * s_om;
-
-                let nu = MODES_NU[k];
-                let beta = MODES_BETA[k];
-                let (s_nu, c_nu) = (nu * u + basis.gamma[k]).sin_cos_fixed();
-                let theta_k = nk * (angle + psi) + basis.phi[k] + beta * s_nu;
-                let dtheta_du = nk * d_psi_du + beta * nu * c_nu;
-
-                let (s_th, c_th) = theta_k.sin_cos_fixed();
-                q += ak * c_th;
-                dq_dtheta -= ak * nk * s_th;
-                dq_du += dak_du * c_th - ak * s_th * dtheta_du;
-            }
-            let g = q - MUSCLE_WARP * (q * q - MUSCLE_MEAN_SQ);
-            let gp = 1.0 - 2.0 * MUSCLE_WARP * q;
+            let rate = spiral_phase(spiral_grain, along, height).1;
+            let g = super::vascular::profile(sites, along, angle, rate);
             let amp = MAX_FLUTE_AMP * cambial_fluting;
-            let d = amp * w;
-            let dd_ds = amp * dw_dr * slope;
-            profile += d * g;
-            d_profile_dtheta += d * gp * dq_dtheta;
-            d_profile_ds += dd_ds * g + d * gp * (dq_du * inv_h);
+            profile += amp * w * g.x;
+            d_profile_dtheta += amp * w * g.y;
+            d_profile_ds += amp * (dw_dr * slope * g.x + w * g.z);
         }
     }
     if furrow_depth != 0.0 && cambial_fluting < 1.0 {

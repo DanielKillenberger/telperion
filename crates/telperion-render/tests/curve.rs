@@ -407,7 +407,7 @@ fn trunk_buttress_rings_match_cpu_reference_on_device() {
         render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
         render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
         let report = renderer.curve_report().unwrap();
-        assert_eq!(report.overrun, 0, "{id} collar view: over budget");
+        assert_eq!(report.overrun, 0, "{id} collar view: over budget {report:?}");
         let summary = compare(&renderer, &curve, &camera, SIZE, report.scale);
         println!("{id} buttress collar parity: {summary}");
     }
@@ -431,6 +431,7 @@ fn organic_cambial_fluting_and_spiral_grain_match_cpu_reference() {
         .mesh()
         .unwrap();
     let curve = mesh.curve.clone();
+    assert!(curve.sites.iter().any(|site| site.strand()));
     assert!((curve.cambial_fluting - 0.75).abs() < 1e-12);
     assert!((curve.spiral_grain - (-0.45)).abs() < 1e-12);
     renderer.submit(&mesh).unwrap();

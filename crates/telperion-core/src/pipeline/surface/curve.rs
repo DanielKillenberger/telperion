@@ -185,7 +185,7 @@ pub(crate) fn traced_with_extra(
     tree.validate()?;
     let mut out = rows(height, params, extra)?;
     let height = out.height;
-    let paths = super::shoulders::paths_with(tree, track_nodes)?;
+    let mut paths = super::shoulders::paths_with(tree, track_nodes)?;
     if paths.runs.is_empty() {
         return Ok(Traced {
             curve: out,
@@ -198,6 +198,7 @@ pub(crate) fn traced_with_extra(
     let rounds = angular::Rounds::new(segments_with_extra(params, extra))?;
     let distance = rings::distances(tree)?;
     let collars = buttress::trunk_collars(tree, height, params);
+    super::vascular::prepare(tree, &mut paths, params, extra, height, &distance, &collars);
     let at = rings::Swept {
         tree,
         height,

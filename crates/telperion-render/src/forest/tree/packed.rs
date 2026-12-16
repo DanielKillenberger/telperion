@@ -25,7 +25,7 @@ use crate::{
 pub(crate) struct PackedTree {
     pub(crate) bounds: Bounds,
     pub(crate) motion: MotionRig,
-    /// Cambial fluting, spiral grain, packed `(seed, furrow_depth)`, and `1 / height`.
+    /// Cambial fluting, spiral grain, furrow depth, and `1 / height`.
     pub(crate) curve_shape: [f32; 4],
     pub(crate) section_roundness: f64,
     pub(crate) leaf_reference: Reference,
@@ -76,19 +76,13 @@ impl PackedTree {
         } else {
             0.0
         };
-        let shape_z = if cambial_f32 > 0.0 {
-            let furrow_q = (curve.furrow_depth.clamp(0.0, 0.1) * 10_230.0).round() as u32;
-            (((curve.flute_seed & 0x3FFF) << 10) | (furrow_q & 0x3FF)) as f32
-        } else {
-            curve.furrow_depth as f32
-        };
         Ok(Self {
             bounds: mesh.bounds,
             motion: mesh.motion,
             curve_shape: [
                 cambial_f32,
                 curve.spiral_grain as f32,
-                shape_z,
+                curve.furrow_depth as f32,
                 inverse_height as f32,
             ],
             section_roundness: element.section_roundness,
@@ -338,7 +332,7 @@ mod tests {
     }
 
     #[test]
-    fn dormant_forest_tree_keeps_exact_f32_furrow_and_active_high_seed_unpacks_exact() {
+    fn forest_tree_keeps_exact_f32_furrow_across_fluting_and_seed() {
         use telperion_core::presets::Preset;
         let mut oak = Preset::OregonWhiteOak.parameters();
         oak.age = 15.0;
@@ -354,21 +348,16 @@ mod tests {
             "dormant furrow depth must stay bit-exact f32"
         );
 
-        // Active trees with upper-half seeds (>= 8192) and odd furrow codes unpack
-        // losslessly through direct u32 conversion (no +0.5 rounding past 2^23).
-        for (seed, furrow_q) in [(8192u32, 101u32), (8192, 531), (16383, 1023)] {
+        // The seed no longer displaces any precision from the depth.
+        for seed in [8192, 16383] {
             let mut active = oak.clone();
             active.skeleton.seed = seed;
             active.surface.cambial_fluting = 0.65;
-            let mut m = telperion_core::mesh::drawn(&active).unwrap();
-            m.curve.furrow_depth = f64::from(furrow_q) / 10_230.0;
-            let p = PackedTree::of(&m, blade, true, 1.0).unwrap();
-            let decoded = p.curve_shape[2].max(0.0) as u32;
-            assert_eq!(decoded >> 10, seed & 0x3FFF, "seed mismatch for {seed}");
+            let m = telperion_core::mesh::drawn(&active).unwrap();
+            let p = PackedTree::of(&m, blade, true, 1.).unwrap();
             assert_eq!(
-                decoded & 0x3FF,
-                furrow_q,
-                "furrow_q mismatch for {furrow_q}"
+                p.curve_shape[2].to_bits(),
+                (m.curve.furrow_depth as f32).to_bits()
             );
         }
 

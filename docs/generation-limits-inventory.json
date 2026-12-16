@@ -4017,7 +4017,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "const SECTOR : [ ( f64 , f64 ) ;",
     "classification": "algorithm",
-    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0\u00b0, \u00b118\u00b0, \u00b134\u00b0`) for buttress rib clearance (basitony-multistem)."
+    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0°, ±18°, ±34°`) for buttress rib clearance (basitony-multistem)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
@@ -4078,6 +4078,54 @@
     "site": "if y < = first . position . y | | trunk_nodes . len ( ) = = 1 {",
     "classification": "algorithm",
     "reason": "Lower-endpoint boundary condition in `trunk_section_at_y` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
+    "site": ". clamp ( - 0 . 5 , 0 . 5 )",
+    "classification": "algorithm",
+    "reason": "Angular bow between fixed anatomical anchors, in radians."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Position within a strand from collar to fork."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "The fade begins only above the fork."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
+    "site": ". max ( 0 . 06 )",
+    "classification": "algorithm",
+    "reason": "Reference radius for the feeder area ratio, at least the onset radius."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
+    "site": ". max ( 0 . 12 )",
+    "classification": "algorithm",
+    "reason": "Minimum axial extent of the fade, in metres."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A child carries at most its bearer’s share."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
+    "site": ". min ( 4 . )",
+    "classification": "algorithm",
+    "reason": "Saturate the response to a dominant scaffold. All contributing strands are retained."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
+    "site": ". min ( child . end - 1 )",
+    "classification": "algorithm",
+    "reason": "Look ahead along the child only within its own run."
   },
   {
     "path": "crates/telperion-core/src/ranges.rs",
@@ -4903,18 +4951,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
-    "site": ". max ( 1e - 6 )",
-    "classification": "numeric",
-    "reason": "Positive height denominator guard preventing division by zero in `eval_profile` (organic-cambial-fluting)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
-    "site": ". max ( 1e - 6 )",
-    "classification": "numeric",
-    "reason": "Positive height factor guard matching normalized axial derivative scaling in `eval_profile` (organic-cambial-fluting)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
     "site": ". max ( CAMBIAL_MIN_SIDES )",
     "classification": "algorithm",
     "reason": "Minimum circumferential ring resolution floor so multi-scale cambial flutes do not alias in CPU sweep (organic-cambial-fluting)."
@@ -4951,33 +4987,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
-    "site": "const MAX_HARMONIC : f64 = 9 . 0 ;",
-    "classification": "numeric",
-    "reason": "Highest angular harmonic index in the 4-mode cambial synthesis, used for exact curvature bounds (organic-cambial-fluting)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
     "site": "const MAX_SPIRAL_TURNS : f64 = 2 . 0 ;",
     "classification": "algorithm",
     "reason": "Full-scale helical spiral grain turns over tree height for `|/surface/spiralGrain| = 1.0` (organic-cambial-fluting)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
-    "site": "const MAX_WARP_MAG : f64 = 1 . 21 ;",
-    "classification": "numeric",
-    "reason": "Analytical upper bound on `|g(q)|` for the musclewood nonlinear warp used by bounds and ring tessellation (organic-cambial-fluting)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
-    "site": "for k in 0 . . 4 {",
-    "classification": "algorithm",
-    "reason": "Fixed 4-mode coprime harmonic basis initialization in `CambialBasis::from_seed` (organic-cambial-fluting)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",
-    "site": "for k in 0 . . 4 {",
-    "classification": "algorithm",
-    "reason": "Fixed 4-mode coprime harmonic evaluation loop in `eval_profile` (organic-cambial-fluting)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/fluting.rs",

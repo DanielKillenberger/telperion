@@ -7,7 +7,7 @@ use crate::pipeline::surface::curve::{CurveRun, CLUSTER};
 /// `ρ(1 + d·cos(kθ))` stands off it, in the outline's own units: each
 /// outline point's distance from the chord of its side.
 fn polygon_error(rho: f64, cambial_fluting: f64, seed: u32, n: u32) -> f64 {
-    let basis = crate::pipeline::surface::fluting::CambialBasis::from_seed(seed);
+    let basis = crate::pipeline::surface::fluting_tests::specimen(seed);
     let at = |t: f64| {
         let p = crate::pipeline::surface::fluting::eval_profile(
             cambial_fluting,

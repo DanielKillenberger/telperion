@@ -465,7 +465,15 @@ fn trunk_buttress_swells_at_root_azimuth_recesses_in_valleys_and_has_exact_norma
     curve.height = 12.0;
     curve.cambial_fluting = 0.7;
     curve.spiral_grain = 0.6;
-    curve.flute_seed = 42;
+    curve.sites.push(crate::surface::CambialSite {
+        first: 0,
+        direction: [0., 0.4, -0.15],
+        along: 2.,
+        span: 0.75,
+        amplitude: 2.,
+        sharpness: -22.,
+        fold: 2.,
+    });
     for theta_t in [0.0, 0.22] {
         let y = 0.25;
         let p_mid = make_pt(y);

@@ -153,7 +153,7 @@ fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
         // A ring searches once for its overlapping interval. Prefix maxima
         // cover earlier long shoulders underneath later narrow creases.
         let mut sorted = run.to_vec();
-        sorted.sort_unstable_by(|a, b| (a.along - a.span).total_cmp(&(b.along - b.span)));
+        sorted.sort_unstable_by(|a, b| a.lower().total_cmp(&b.lower()));
         let mut end = f32::NEG_INFINITY;
         for s in sorted {
             let mut row = [0.; SECTION_FLOATS];
@@ -161,7 +161,7 @@ fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
             row[8] = f32::from_bits(run.len() as u32);
             end = end.max(s.along + s.span);
             row[9] = end;
-            row[10] = s.along - s.span;
+            row[10] = s.lower();
             sections.push(row);
         }
     }

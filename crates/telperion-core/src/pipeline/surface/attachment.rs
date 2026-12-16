@@ -102,7 +102,7 @@ impl AttachmentSurface<'static> {
         params.validate()?;
         crate::pipeline::surface::height(height)?;
         let height = height.max(1e-6);
-        let paths = paths(tree)?;
+        let mut paths = paths(tree)?;
         let segments = segments_with_extra(params, extra);
         let rounds = angular::Rounds::new(segments)?;
         let collars = buttress::trunk_collars(tree, height, params);
@@ -120,6 +120,7 @@ impl AttachmentSurface<'static> {
             let p = tree.nodes[i].parent.unwrap() as usize;
             distance[i] = distance[p] + tree.nodes[p].position.distance(tree.nodes[i].position);
         }
+        super::vascular::prepare(tree, &mut paths, params, extra, height, &distance, &collars);
         let mut samples = Vec::new();
         let mut frame = Vec::new();
         let mut scratch = Vec::new();
