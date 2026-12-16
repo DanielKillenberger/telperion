@@ -2048,6 +2048,24 @@ How far up each petal from its base the eye reaches, as a share of the petal's l
 - dormant: no age flowering
 - blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
+### `/material/leafFormVariation`
+
+Individual differences in blade expansion and folding during growth.
+
+- real, -, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 113, as invalid input `leaf form variation`
+- blend: linear; dial: `material_leaf_form_variation` (how unevenly neighbouring blades expand, curve and fold as they grow), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/leafChromaVariation`
+
+Pigment variation with leaf maturation and exposure to open sky.
+
+- real, -, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 114, as invalid input `leaf chroma variation`
+- blend: linear; dial: `material_leaf_chroma_variation` (how strongly leaf age and exposure alter chlorophyll density and warmth), window its bounds (validated bound), steps 0.1 and 0.2
+
 ### `/material/hueRangeLow`
 
 The hue offsets one leaf may take, as a fraction of the colour circle.
