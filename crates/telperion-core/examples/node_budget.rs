@@ -24,12 +24,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let rows: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path)?)?;
         f = params::overlay(&f, &rows).map_err(|e| format!("{e:?}"))?;
     }
-    if let Ok(v) = std::env::var("BUDGET_MAX_NODES") {
-        f.skeleton.growth.max_nodes = Some(v.parse()?);
-    }
-    if let Ok(v) = std::env::var("BUDGET_GENERATIONS") {
-        f.skeleton.twigs.generations = v.parse()?;
-    }
     f.skeleton.seed = seed;
     let start = std::time::Instant::now();
     let request = if std::env::var_os("BUDGET_MESH").is_some() {
@@ -56,7 +50,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         json!({"preset": preset, "seed": seed, "nodes": tree.nodes.len(),
             "crossover": tree.crossover, "branch": count(NodeKind::Branch),
             "twig": count(NodeKind::Twig), "structural_stubs": stubs(NodeKind::Structural),
-            "branch_stubs": stubs(NodeKind::Branch), "generations": f.skeleton.twigs.generations,
+            "branch_stubs": stubs(NodeKind::Branch),
             "node_capped": tree.diagnostics.node_capped,
             "twig_detail": tree.diagnostics.twig_detail, "ms": ms, "skeleton_ms": skeleton_ms, "peak_mb": peak_mb()})
     );

@@ -14,8 +14,6 @@ use crate::{math::Vec3, Error, Result};
 pub use bloom::Bloom;
 pub use cluster::{cluster_key, Cluster};
 pub use identity::NodeIdentity;
-#[cfg(test)]
-pub(crate) use identity::NodeKey;
 pub use leafing::{keeps, kept_share, retention, Leafing, Unfolded, FALL, KEEP, LIFE};
 pub use roots::{RootCollar, RootRun, RootSample};
 pub use section::{Section, SectionRing};

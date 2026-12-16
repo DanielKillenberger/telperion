@@ -2,32 +2,13 @@
 # Rows off the default family, checked against the catalogue as core compiles.
 
 # Open-grown landscape Picea abies; one needle per local station.
-/skeleton/habit/apicalDominance = 1.0
-/skeleton/habit/whorlStrength = 1.0
-/skeleton/habit/leaderInternode = 0.9
-/skeleton/habit/lateralsPerStation = 5
-/skeleton/habit/lateralPitch = 88.0
-/skeleton/habit/pitchVariation = 4.0
-/skeleton/habit/risePrimary = 0.12
-/skeleton/habit/riseSecondary = -0.8
-/skeleton/habit/crookedness = 0.0
-/skeleton/habit/lateralSpacing = 0.15
-/skeleton/habit/lateralLengthRatio = 0.3
-/skeleton/habit/lateralOrders = 4
-/skeleton/habit/attractorWeight = 0.0
-/skeleton/habit/twigTipTaper = 0.25
-/skeleton/habit/sheddingThreshold = 0.0
-/skeleton/bias/gravitropism = 0.0
-/skeleton/bias/lean = 0.0
 /skeleton/twigs/twig/diameter = 0.002
 /skeleton/twigs/twig/internodeLength = 0.0032
-/skeleton/twigs/twig/bearingDiameter = 0.02
 
 # The spruce's curtain, as rows. These four are the values the
 # twig layer used while the curtain was a hidden mode: full hang,
 # every shoot under a descending limb, the default twig length as
 # the pendulous run, four degrees between neighbours.
-/skeleton/twigs/hang = 1.0
 /radii/trunkRadius = 0.015
 
 # A shaft that holds its width to the distal point, rolled all
@@ -41,7 +22,6 @@
 /element/tipSharpness = 0.2
 /element/sectionRoundness = 1.0
 /element/crossSegments = 4
-/shellDepth = 1.0
 
 # Evergreen foliage also persists on slender supporting branchlets,
 # seated on the wood itself, upper needles leaning toward the tip.

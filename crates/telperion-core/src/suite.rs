@@ -4,18 +4,6 @@
 //! Helpers the tests share are one module each.
 #[path = "suite/catalogue/pins.rs"]
 mod catalogue;
-#[path = "suite/clump.rs"]
-mod clump;
-#[path = "suite/codominance.rs"]
-mod codominance;
-#[path = "suite/colonization.rs"]
-mod colonization;
-#[path = "suite/crown_reference.rs"]
-mod crown_reference;
-#[path = "suite/crown_retention.rs"]
-mod crown_retention;
-#[path = "suite/drop.rs"]
-mod drop;
 #[path = "suite/establish.rs"]
 mod establish;
 #[path = "suite/field.rs"]
@@ -32,14 +20,12 @@ mod flowers;
 mod foliage;
 #[path = "suite/foliage_reference.rs"]
 mod foliage_reference;
+#[path = "suite/frond_contact.rs"]
+mod frond_contact;
 #[path = "suite/generation_limits.rs"]
 mod generation_limits;
 #[path = "suite/geometry_benchmark.rs"]
 mod geometry_benchmark;
-#[path = "suite/growth.rs"]
-mod growth;
-#[path = "suite/growth_reference.rs"]
-mod growth_reference;
 #[path = "suite/leaf_base_lattice.rs"]
 mod leaf_base_lattice;
 #[path = "suite/leaf_bases.rs"]
@@ -48,36 +34,22 @@ mod leaf_bases;
 mod limb_clumping;
 #[path = "suite/mesh.rs"]
 mod mesh;
-#[path = "suite/node_budget.rs"]
-mod node_budget;
 #[path = "suite/organs.rs"]
 mod organs;
-#[path = "suite/outline.rs"]
-mod outline;
 #[path = "suite/packed_leaf.rs"]
 mod packed_leaf;
 #[path = "suite/palmate_frond_tests.rs"]
 mod palmate_frond_tests;
-#[path = "suite/pendulous.rs"]
-mod pendulous;
 #[path = "suite/rachis.rs"]
 mod rachis;
 #[path = "suite/rosette.rs"]
 mod rosette;
-#[path = "suite/sag.rs"]
-mod sag;
 #[path = "suite/skirt.rs"]
 mod skirt;
 #[path = "suite/species.rs"]
 mod species;
 #[path = "suite/species_metrics.rs"]
 mod species_metrics;
-#[path = "suite/specimen_cache.rs"]
-mod specimen_cache;
-#[path = "suite/specimens/mod.rs"]
-mod specimens;
-#[path = "suite/strands.rs"]
-mod strands;
 #[path = "suite/surface.rs"]
 mod surface;
 #[path = "suite/surface_attachments.rs"]
@@ -88,11 +60,5 @@ mod surface_collapse;
 mod surface_reference;
 #[path = "suite/sweep.rs"]
 mod sweep;
-#[path = "suite/terminal_taper.rs"]
-mod terminal_taper;
-#[path = "suite/troll_limbs.rs"]
-mod troll_limbs;
 #[path = "suite/twig_extent.rs"]
 mod twig_extent;
-#[path = "suite/twig_generations.rs"]
-mod twig_generations;

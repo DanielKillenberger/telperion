@@ -10,8 +10,7 @@ use telperion_render::{
 #[test]
 fn a_shot_poses_the_frame_and_the_figure_leaves_when_asked() {
     let Some(gpu) = common::gpu() else { return };
-    let mut family = common::ordinary();
-    family.skeleton.growth.max_nodes = Some(400);
+    let family = common::ordinary();
     let tree = mesh::build(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
