@@ -218,6 +218,32 @@ fn the_focus_walks_from_a_caudex_to_a_column_without_a_step() {
     assert!(mid_was > 1.8, "a column swells its middle {mid_was}");
 }
 
+/// Hold flux and cambial activity constant to isolate the annual allocation
+/// response. The middle focus keeps a broad lower column and constricts
+/// above it. Higher focus carries the deposit into the arms.
+#[test]
+fn amphora_allocation_falls_most_steeply_above_the_lower_bole() {
+    use super::storage::Deposit;
+
+    let mut sample = grown(&pachycaul(12., 0.5), 2).arena().segs[0];
+    sample.length = 0.02;
+    sample.path_len = 1.;
+    let profile = |focus| {
+        let traits = pachycaul(12., focus).traits.to_traits();
+        let deposit = Deposit::read(&traits, 1., &[sample], &[1.], &[]);
+        [0.2, 0.55, 0.8].map(|x| {
+            let mut segment = sample;
+            segment.path_len = x + 0.5 * segment.length;
+            deposit.gain(&segment, 1.)
+        })
+    };
+    let [lower, upper, arm] = profile(0.5);
+    assert!(lower > 10. && lower <= 11.25);
+    assert!(upper < lower / 3. && arm < upper && arm > 0.);
+    assert!(profile(0.)[0] < 1.);
+    assert!(profile(0.92)[2] > 8.);
+}
+
 /// R7 & `monotonic-parenchyma-taper`: no neck. Up the main stem and across
 /// every living fork, neither the radius nor the swelling rises above the
 /// parent. Where the deposit reaches the crown (a caudex keeps it at the

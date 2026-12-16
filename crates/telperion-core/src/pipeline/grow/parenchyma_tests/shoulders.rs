@@ -2,9 +2,20 @@ use crate::surface::CambialSite;
 
 #[test]
 fn high_focus_swollen_scaffold_tapers_without_folding_including_relief() {
+    check_scaffolds(11.5, 0.90);
+}
+
+#[test]
+fn amphora_scaffolds_taper_without_folding_including_relief() {
+    check_scaffolds(12., 0.5);
+}
+
+fn check_scaffolds(strength: f64, focus: f64) {
     for seed in [1, 7, 13, 42] {
         let mut f = super::super::umbellate_tests::baobab_family(seed, 0.92);
         f.age = 29.;
+        f.traits.wood.storage_parenchyma = strength;
+        f.traits.wood.storage_focus = focus;
         let form = &mut f.traits.form;
         form.branch_readiness = 0.95;
         form.height_scale = 18.;

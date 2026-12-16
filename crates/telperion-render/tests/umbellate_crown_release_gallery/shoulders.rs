@@ -76,6 +76,23 @@ fn capture(r: &mut Renderer, dir: &Path, name: &str, f: &Family) {
     let trunk = m.curve.runs.iter().find(|x| x.trunk).unwrap();
     let stem = &points[trunk.first as usize..(trunk.first + trunk.count) as usize];
     let top = stem.last().unwrap().centre.y;
+    if name.starts_with("amphora_") {
+        let radius = |fraction: f64| {
+            stem.iter()
+                .min_by(|a, b| {
+                    (a.centre.y - top * fraction)
+                        .abs()
+                        .total_cmp(&(b.centre.y - top * fraction).abs())
+                })
+                .unwrap()
+                .radius
+        };
+        let (lo, hi) = (radius(0.20), radius(0.55));
+        eprintln!("{name} lower={lo:.5} upper={hi:.5} ratio={:.5}", lo / hi);
+        if dir.ends_with("after") {
+            assert_eq!((bends, lips), (0, 0), "{name}");
+        }
+    }
     let mid = stem
         .iter()
         .min_by(|a, b| {
@@ -122,14 +139,25 @@ fn capture(r: &mut Renderer, dir: &Path, name: &str, f: &Family) {
         ("shoulder", View::Bare, false, &summit),
         ("knot", View::Bare, false, &knot),
     ] {
+        if name.starts_with("amphora_") && shot == "knot" {
+            continue;
+        }
         let file = dir.parent().unwrap().join(format!("{name}_{shot}.camera"));
         let mut camera = *c;
+        if name.starts_with("amphora_") && shot == "shoulder" {
+            camera.position = camera.target + (camera.position - camera.target) * 1.8;
+        }
         if dir.ends_with("before") {
             std::fs::write(
                 &file,
                 format!(
                     "{} {} {} {} {} {}",
-                    c.position.x, c.position.y, c.position.z, c.target.x, c.target.y, c.target.z
+                    camera.position.x,
+                    camera.position.y,
+                    camera.position.z,
+                    camera.target.x,
+                    camera.target.y,
+                    camera.target.z
                 ),
             )
             .unwrap();
@@ -143,7 +171,10 @@ fn capture(r: &mut Renderer, dir: &Path, name: &str, f: &Family) {
             camera.target = Vec3::new(v[3], v[4], v[5]);
         }
         still(r, dir, &format!("{name}_{shot}"), view, figure, &camera);
-        if shot == "whole" && (name.ends_with("_01") || name == "deposit_0.0") {
+        if !name.starts_with("amphora_")
+            && shot == "whole"
+            && (name.ends_with("_01") || name == "deposit_0.0")
+        {
             let size = (1024, 1024);
             let target = telperion_render::Frame::new(r, "shoulder proof", size);
             let report = telperion_render::measure(r, &camera, size, target.target()).unwrap();
@@ -248,4 +279,39 @@ fn knot_continuity() {
         worst = worst.max(peak);
     }
     assert!(worst < 5., "horizontal step {worst:.2}");
+}
+
+#[test]
+#[ignore = "RTX 3080 parenchyma close-ups"]
+fn amphora_gallery() {
+    let dir = PathBuf::from(std::env::var_os("AMPHORA_DIR").unwrap());
+    std::fs::create_dir_all(&dir).unwrap();
+    let gpu = pollster::block_on(Gpu::request(None)).unwrap();
+    eprintln!("{}", gpu.adapter.name);
+    assert!(gpu.adapter.name.contains("RTX 3080"));
+    let mut r = Renderer::new(gpu, STILL_FORMAT);
+    r.set_scene(SceneRow {
+        sun_azimuth: 42.,
+        sun_elevation: 32.,
+        ..SceneRow::default()
+    });
+    for (name, african) in [("african", true), ("madagascar", false)] {
+        for seed in [1, 7, 13, 42] {
+            let mut f = baobab(seed, african);
+            f.traits.wood.storage_focus = if african { 0.50 } else { 0.92 };
+            f.traits.wood.storage_parenchyma = 12.;
+            capture(&mut r, &dir, &format!("amphora_{name}_{seed:02}"), &f);
+        }
+    }
+    let mut f = baobab(42, true);
+    f.age = 12.;
+    f.traits.wood.storage_focus = 0.5;
+    for value in [0., 2.5, 6., 8., 12.] {
+        f.traits.wood.storage_parenchyma = value;
+        capture(&mut r, &dir, &format!("amphora_deposit_{value:.1}"), &f);
+    }
+    for focus in [0., 0.25, 0.5, 0.75, 0.95] {
+        f.traits.wood.storage_focus = focus;
+        capture(&mut r, &dir, &format!("amphora_focus_{focus:.2}"), &f);
+    }
 }

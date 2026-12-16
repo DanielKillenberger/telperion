@@ -17,11 +17,6 @@ pub(crate) const PARENCHYMA_DRY_KG_M3: f64 = 60.0;
 /// power a bough that takes a quarter of the flux keeps seven tenths of its
 /// trunk's deposit where it leaves it, and a twig keeps a fifth.
 const FLUX_EXP: f64 = 0.25;
-/// Exponent on a segment's distance from the far end of the water column, at
-/// `storageFocus` 0 and 1, met geometrically between: 12 holds the deposit
-/// to the collar's tenth of the column, 0.7 at the middle carries it through
-/// the bole, and a twenty-fourth leaves the whole column its share.
-const PATH_EXP: [f64; 2] = [12.0, 1.0 / 24.0];
 
 /// The year's deposit law for one tree: parenchyma area laid down per unit of
 /// structural wood, as each living segment's place in the tree weighs it.
@@ -29,7 +24,7 @@ pub(crate) struct Deposit {
     rate: f64,
     leaf_area: f64,
     path_len: f64,
-    path_exp: f64,
+    half_reach: f64,
 }
 
 impl Deposit {
@@ -44,7 +39,7 @@ impl Deposit {
         extras: &[TrialSeg],
     ) -> Self {
         let rate = traits.storage_parenchyma * sec_g;
-        let (mut leaf_area, mut path_len, mut path_exp) = (0.0f64, 0.0f64, 0.0);
+        let (mut leaf_area, mut path_len, mut half_reach) = (0.0f64, 0.0f64, 0.0);
         if rate > 0.0 {
             for (s, leaf) in segs.iter().zip(leaf_by_seg) {
                 if s.alive() {
@@ -56,14 +51,17 @@ impl Deposit {
                 leaf_area += e.leaf_area;
                 path_len = path_len.max(e.path_len);
             }
-            let span = PATH_EXP[1] / PATH_EXP[0];
-            path_exp = PATH_EXP[0] * span.powf_fixed(traits.storage_focus);
+            // Relative transport distance at half allocation. Focus moves
+            // it from the basal caudex through the bole, then beyond the
+            // longest path so even the primary arms retain storage tissue.
+            let focus = traits.storage_focus;
+            half_reach = 0.075 + 0.68 * focus + 0.65 * focus.powi(6);
         }
         Self {
             rate,
             leaf_area,
             path_len,
-            path_exp,
+            half_reach,
         }
     }
 
@@ -81,11 +79,16 @@ impl Deposit {
         }
         let flux = (a_above / self.leaf_area).clamp(0.0, 1.0);
         let along = (seg.path_len - 0.5 * seg.length) / self.path_len;
-        let near = 1.0 - along.clamp(0.0, 1.0);
+        let x = along.clamp(0.0, 1.0);
+        let near = 1.0 - x;
         if flux <= 0.0 || near <= 0.0 {
             return 0.0;
         }
-        self.rate * flux.powf_fixed(FLUX_EXP) * near.powf_fixed(self.path_exp)
+        // A saturating response keeps allocation near full along the
+        // lower column before it falls away smoothly with transport distance.
+        // At unit cambial activity, full allocation at strength 12 gives
+        // (3.5² - 1) / 12 = 0.9375 of the rate to meet the collar contract.
+        self.rate * 0.9375 * flux.powf_fixed(FLUX_EXP) / (1.0 + (x / self.half_reach).powi(4))
     }
 }
 
