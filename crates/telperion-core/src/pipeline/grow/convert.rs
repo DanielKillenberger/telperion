@@ -858,12 +858,12 @@ fn convert_parts(
                 s_y.z as f32,
             ]);
             keys.push((s.key as u32).wrapping_add(st as u32));
-            let df = if has_extra_stations {
-                f - prev_f
+            let step_len = if has_extra_stations {
+                s.length * elong * (f - prev_f)
             } else {
-                1.0 / (steps as f64)
+                s.length * elong / (steps as f64)
             };
-            lengths.push((s.length * elong * df).max(0.002));
+            lengths.push(step_len.max(0.002));
             prev_f = f;
             par_node = idx;
         }

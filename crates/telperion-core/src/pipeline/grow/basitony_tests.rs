@@ -787,4 +787,44 @@ fn short_collar_sprout_and_leaning_parent_attach_at_exact_station() {
         tip_near.distance(tip_full) < 1e-3,
         "spring elongation must approach raw_p1 without jump at elong=1.0: near={tip_near:?} full={tip_full:?}"
     );
+
+    // Case D: Date Palm dormant path preserves exact IEEE-754 division in `Tree::grown`
+    // (0.44 / 5.0 == 0.088_f64, not 0.44 * (1.0 / 5.0) == 0.08800000000000001).
+    let palm_fam = Preset::DatePalm.parameters();
+    let palm_traits = palm_fam.traits.to_traits();
+    let palm_input = GrowInput::of(&palm_fam).expect("palm input");
+    let mut palm_session = super::engine::GrowthSession::begin(
+        palm_traits,
+        ModelConstants::default(),
+        u64::from(palm_fam.skeleton.seed),
+    );
+    palm_session.try_grow_to(5).expect("palm grow");
+    let palm_sag = palm_session.try_sag().expect("palm sag");
+    let (palm_tree, palm_owners) = tree_with_owners(
+        palm_session.arena(),
+        palm_session.last_light(),
+        &palm_sag,
+        palm_session.committed(),
+        palm_session.traits(),
+        &palm_input,
+    )
+    .expect("palm tree");
+    let seg0_len = palm_session.arena().segs[0].length;
+    let seg0_nodes: Vec<usize> = palm_owners
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, &o)| (o == 0).then_some(idx))
+        .collect();
+    assert!(
+        seg0_nodes.len() >= 2,
+        "Date Palm collar has rosette substeps"
+    );
+    let expected_step_bits = (seg0_len / (seg0_nodes.len() as f64)).max(0.002).to_bits();
+    for &idx in &seg0_nodes {
+        assert_eq!(
+            palm_tree.grown[idx].to_bits(),
+            expected_step_bits,
+            "Date Palm dormant Tree::grown[{idx}] must preserve exact IEEE-754 division"
+        );
+    }
 }
