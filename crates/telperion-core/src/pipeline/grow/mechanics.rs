@@ -3,6 +3,7 @@
 
 use super::arena::Segment;
 use super::rng::V3;
+use super::storage::Deposit;
 use super::traits::{Traits, GRAVITY};
 use crate::math::Transcendental;
 
@@ -21,6 +22,8 @@ pub(crate) struct BaseGeom {
 pub struct AnnualSnapshot {
     pub t_prev: Vec<f64>,
     pub s_kept: Vec<f64>,
+    /// Parenchyma area each section held, as `Arena::storage` keeps it.
+    pub st_prev: Vec<f64>,
     pub(crate) geom: Vec<BaseGeom>,
 }
 
@@ -29,11 +32,12 @@ impl AnnualSnapshot {
         Self {
             t_prev: vec![0.0; n],
             s_kept: vec![0.0; n],
+            st_prev: Vec::new(),
             geom: Vec::new(),
         }
     }
 
-    pub fn from_segments(segs: &[Segment], n_sap: f64) -> Self {
+    pub fn from_segments(segs: &[Segment], storage: &[f64], n_sap: f64) -> Self {
         let keep = (1.0 - 1.0 / n_sap).clamp(0.0, 1.0);
         let n = segs.len();
         let mut t_prev = Vec::with_capacity(n);
@@ -65,6 +69,7 @@ impl AnnualSnapshot {
         Self {
             t_prev,
             s_kept,
+            st_prev: storage.to_vec(),
             geom,
         }
     }
@@ -80,12 +85,17 @@ pub struct TrialSeg {
     pub leaf_area: f64,
     pub fine_vol: f64,
     pub is_stem: bool,
+    /// Water path from the collar to this shoot's tip, as the arena will
+    /// hold it once the shoot is committed.
+    pub path_len: f64,
 }
 
 #[derive(Debug, Clone)]
 pub struct SectionSolve {
     pub t_final: Vec<f64>,
     pub s_final: Vec<f64>,
+    /// Parenchyma area within each `t_final`; empty where the tree holds none.
+    pub st_final: Vec<f64>,
     pub d_b_wood: f64,
     pub c_wood: f64,
     pub mech_bound_count: usize,
@@ -243,6 +253,8 @@ pub struct SectionScratch {
     pub(crate) s_final: Vec<f64>,
     pub(crate) best_t: Vec<f64>,
     pub(crate) best_s: Vec<f64>,
+    pub(crate) st_final: Vec<f64>,
+    pub(crate) best_st: Vec<f64>,
 }
 
 /// Pure bottom-up pipe + safeguarded self-weight & wind-drag mechanical solve against frozen `snapshot`.
@@ -297,6 +309,7 @@ pub fn solve_sections_with_scratch(
     SectionSolve {
         t_final: scratch.t_final.clone(),
         s_final: scratch.s_final.clone(),
+        st_final: scratch.st_final.clone(),
         d_b_wood: summary.d_b_wood,
         c_wood: summary.c_wood,
         mech_bound_count: summary.mech_bound_count,
@@ -347,6 +360,14 @@ pub fn solve_sections_into_scratch(
     let wind_drag_sq = wind_drag_pa * wind_drag_pa;
     let sec_g = traits.secondary_growth.clamp(0.0, 1.0);
     let prim_floor = traits.primary_section_floor();
+    let rho_st = traits.rho_storage_c();
+    let deposit = Deposit::read(traits, sec_g, segs, leaf_by_seg, extras);
+    let stored = deposit.awake() || !snapshot.st_prev.is_empty();
+    scratch.st_final.clear();
+    if stored {
+        scratch.st_final.resize(n_tot, 0.0);
+    }
+    let st_final = &mut scratch.st_final;
     let mut d_b_wood = 0.0f64;
     let mut mech_bound_count = 0usize;
     let mut total_evaluated = 0usize;
@@ -411,9 +432,13 @@ pub fn solve_sections_into_scratch(
         let s = &segs[i];
         let t_prev = snapshot.t_prev[i];
         let s_kept = snapshot.s_kept[i];
+        let st_prev = snapshot.st_prev.get(i).copied().unwrap_or(0.0);
         if !s.alive() {
             t_final[i] = t_prev;
             s_final[i] = s_kept;
+            if stored {
+                st_final[i] = st_prev;
+            }
             continue;
         }
         total_evaluated += 1;
@@ -448,12 +473,20 @@ pub fn solve_sections_into_scratch(
         a_above[i] += leaf_i;
         let s_need = a_above[i] * inv_pipe;
         let d_t_pipe = (s_need - s_kept).max(0.0);
-        let t_prim = if t_prev <= 0.0 && is_stem {
+        // The structural wood, which alone conducts and bears load; a shoot
+        // in its first solve has no cambium yet and deposits no parenchyma.
+        let ts_prev = t_prev - st_prev;
+        let gain = if ts_prev > 0.0 {
+            deposit.gain(s, a_above[i])
+        } else {
+            0.0
+        };
+        let t_prim = if ts_prev <= 0.0 && is_stem {
             prim_floor
         } else {
             0.0
         };
-        let t_pipe = (t_prev + d_t_pipe).max(t_prim);
+        let t_pipe = (ts_prev + d_t_pipe).max(t_prim);
 
         let w_org = leaf_i * leaf_wet + fvol_i * rho_green;
         let q_ext = [q_sub[i][0] + w_org * mid[0], q_sub[i][1] + w_org * mid[1]];
@@ -466,20 +499,39 @@ pub fn solve_sections_into_scratch(
         let m_wind_sq = wind_drag_sq
             * (qa_here[0] * qa_here[0] + qa_here[1] * qa_here[1] + qa_here[2] * qa_here[2]);
 
+        // Parenchyma weighs as green wood: what the section holds already,
+        // and the year's deposit riding on each unit of new structural wood.
+        let (q_load, own_load) = if gain > 0.0 || st_prev > 0.0 {
+            let held = st_prev - gain * ts_prev;
+            (
+                [
+                    q_ext[0] + own_coeff[0] * held,
+                    q_ext[1] + own_coeff[1] * held,
+                ],
+                [own_coeff[0] * (1.0 + gain), own_coeff[1] * (1.0 + gain)],
+            )
+        } else {
+            (q_ext, own_coeff)
+        };
         let (t_new, mech_bound) =
-            solve_mechanical_section(t_pipe, q_ext, own_coeff, m_wind_sq, sigma_pa);
+            solve_mechanical_section(t_pipe, q_load, own_load, m_wind_sq, sigma_pa);
         if mech_bound {
             mech_bound_count += 1;
         }
-        let d_t = if t_prev <= 0.0 || sec_g >= 1.0 {
-            (t_new - t_prev).max(0.0)
+        let d_t = if ts_prev <= 0.0 || sec_g >= 1.0 {
+            (t_new - ts_prev).max(0.0)
         } else {
-            sec_g * (t_new - t_prev).max(0.0)
+            sec_g * (t_new - ts_prev).max(0.0)
         };
-        let tf = t_prev + d_t;
+        let d_st = gain * d_t;
+        let tf = t_prev + d_t + d_st;
         t_final[i] = tf;
         s_final[i] = s_kept + d_t;
         d_b_wood += d_t * len * rho_c;
+        if stored {
+            st_final[i] = st_prev + d_st;
+            d_b_wood += d_st * len * rho_st;
+        }
 
         let w_here = w_sub[i] + w_org + rho_green * tf * len;
         let q_here = [q_ext[0] + own_coeff[0] * tf, q_ext[1] + own_coeff[1] * tf];

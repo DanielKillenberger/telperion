@@ -115,8 +115,8 @@ it is recorded as an iteration with `status: "refused"`, the command exits
 was. A refused iteration cannot be checked out or stepped from. Two
 patches run at once take two numbers; HEAD is the one that finished last.
 
-**Physiology rows need a source.** The 26 `/traits/wood` rows (density,
-stiffness, respiration, leaf mass and the like) are measured facts about a
+**Physiology rows need a source.** The 28 `/traits/wood` rows (density,
+stiffness, respiration, leaf mass, storage parenchyma and the like) are measured facts about a
 species, never fitted by eye. A patch moves one only with `--source
 "<citation>"` or when the brief's `sourced` lists it; the citation is kept
 in the iteration's `patch.json`. The same holds wherever a tree is grown at

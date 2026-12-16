@@ -48,6 +48,7 @@ pub fn run_deficit_branch(
 ) -> DeficitCommit {
     let n = arena.segs.len();
     let rho_c = traits.rho_c();
+    let rho_st = traits.rho_storage_c();
     let a_f = traits.fine_shoot_leaf_m2;
     let v_f = traits.fine_shoot_wood_vol(r_ls);
     let c_shoot = traits.fine_shoot_build_cost(r_ls);
@@ -67,16 +68,28 @@ pub fn run_deficit_branch(
 
     if c_pool < min_sol.c_wood {
         let beta = (c_pool / min_sol.c_wood.max(mc.eps_div)).clamp(0.0, 1.0);
+        let mut scaled = min_sol.st_final.clone();
         let mut d_b_w = 0.0f64;
         for i in 0..n {
             if !arena.segs[i].alive() {
                 continue;
             }
             let dt = (min_sol.t_final[i] - snapshot.t_prev[i]).max(0.0) * beta;
+            // The parenchyma's share of the scaled increment, and the wood's.
+            let st_prev = snapshot.st_prev.get(i).copied().unwrap_or(0.0);
+            let d_st = min_sol
+                .st_final
+                .get(i)
+                .map_or(0.0, |st| (st - st_prev) * beta);
+            let d_wood = dt - d_st;
             arena.segs[i].section = snapshot.t_prev[i] + dt;
-            arena.segs[i].sapwood = snapshot.s_kept[i] + dt;
-            d_b_w += dt * arena.segs[i].length * rho_c;
+            arena.segs[i].sapwood = snapshot.s_kept[i] + d_wood;
+            d_b_w += d_wood * arena.segs[i].length * rho_c + d_st * arena.segs[i].length * rho_st;
+            if let Some(st) = scaled.get_mut(i) {
+                *st = st_prev + d_st;
+            }
         }
+        arena.commit_storage(&scaled);
         arena.commit_flat_cohorts(cohorts, &[], year_u16, a_f, v_f);
         let d_b = d_b_w * (1.0 + traits.coarse_root_ratio);
         let r_g = d_b * traits.growth_resp;
@@ -164,6 +177,7 @@ pub fn run_deficit_branch(
             arena.segs[i].sapwood = best_sol.s_final[i];
         }
     }
+    arena.commit_storage(&best_sol.st_final);
     let mut add_shoots = vec![0u32; n];
     for (idx, take) in best_picks {
         add_shoots[idx] = add_shoots[idx].saturating_add(take);

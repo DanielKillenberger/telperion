@@ -441,6 +441,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "sapwoodResp": 0.022,
           "sapwoodRingsHi": 36.5,
           "sapwoodRingsLo": 34,
+          "storageFocus": 0.5,
+          "storageParenchyma": 0,
           "workingStressMpa": 12.175
         }
       }
@@ -888,6 +890,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "sapwoodResp": 0.022,
           "sapwoodRingsHi": 26,
           "sapwoodRingsLo": 16,
+          "storageFocus": 0.5,
+          "storageParenchyma": 0,
           "workingStressMpa": 12.7
         }
       }
@@ -1335,6 +1339,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "sapwoodResp": 0.022,
           "sapwoodRingsHi": 30,
           "sapwoodRingsLo": 30,
+          "storageFocus": 0.5,
+          "storageParenchyma": 0,
           "workingStressMpa": 9
         }
       }
@@ -1782,6 +1788,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "sapwoodResp": 0.022,
           "sapwoodRingsHi": 36.5,
           "sapwoodRingsLo": 34,
+          "storageFocus": 0.5,
+          "storageParenchyma": 0,
           "workingStressMpa": 12.175
         }
       }
@@ -2229,6 +2237,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "sapwoodResp": 0.022,
           "sapwoodRingsHi": 36.5,
           "sapwoodRingsLo": 34,
+          "storageFocus": 0.5,
+          "storageParenchyma": 0,
           "workingStressMpa": 12.175
         }
       }
@@ -2676,6 +2686,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "sapwoodResp": 0.022,
           "sapwoodRingsHi": 50,
           "sapwoodRingsLo": 50,
+          "storageFocus": 0.5,
+          "storageParenchyma": 0,
           "workingStressMpa": 13
         }
       }
@@ -3123,6 +3135,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "sapwoodResp": 0.022,
           "sapwoodRingsHi": 40,
           "sapwoodRingsLo": 40,
+          "storageFocus": 0.5,
+          "storageParenchyma": 0,
           "workingStressMpa": 14
         }
       }
@@ -3570,6 +3584,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "sapwoodResp": 0.022,
           "sapwoodRingsHi": 36.5,
           "sapwoodRingsLo": 34,
+          "storageFocus": 0.5,
+          "storageParenchyma": 0,
           "workingStressMpa": 12.175
         }
       }
@@ -4017,6 +4033,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "sapwoodResp": 0.012,
           "sapwoodRingsHi": 200,
           "sapwoodRingsLo": 200,
+          "storageFocus": 0.5,
+          "storageParenchyma": 0,
           "workingStressMpa": 12
         }
       }
@@ -4466,6 +4484,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "sapwoodResp": 0.022,
           "sapwoodRingsHi": 10,
           "sapwoodRingsLo": 10,
+          "storageFocus": 0.5,
+          "storageParenchyma": 0,
           "workingStressMpa": 12.175
         }
       }
@@ -4956,6 +4976,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "sapwoodResp": 0.022,
           "sapwoodRingsHi": 50,
           "sapwoodRingsLo": 50,
+          "storageFocus": 0.5,
+          "storageParenchyma": 0,
           "workingStressMpa": 13
         }
       }
@@ -5449,6 +5471,8 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "sapwoodResp": 0.022,
           "sapwoodRingsHi": 50,
           "sapwoodRingsLo": 50,
+          "storageFocus": 0.5,
+          "storageParenchyma": 0,
           "workingStressMpa": 13
         }
       }

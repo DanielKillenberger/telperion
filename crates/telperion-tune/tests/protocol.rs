@@ -113,7 +113,7 @@ fn dials_narrows_to_a_group_and_refuses_one_that_holds_no_row() {
     let root = Root::new("dials-group");
     let wood = root.tune(&["dials", "--group", "/traits/wood"]).ok();
     let rows = wood["rows"].as_array().expect("the rows");
-    assert_eq!(rows.len(), 26);
+    assert_eq!(rows.len(), 28);
     for row in rows {
         assert!(row["path"].as_str().unwrap().starts_with("/traits/wood/"));
         assert_eq!(row["guarded"], true);

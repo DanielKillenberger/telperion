@@ -104,6 +104,7 @@ pub fn solve_and_select_proposal(
             best_from_probe = true;
             std::mem::swap(&mut sections.t_final, &mut sections.best_t);
             std::mem::swap(&mut sections.s_final, &mut sections.best_s);
+            std::mem::swap(&mut sections.st_final, &mut sections.best_st);
             (cost, Some(best_cost))
         } else {
             (cost, None)
@@ -228,6 +229,7 @@ pub fn solve_and_select_proposal(
     if best_from_probe {
         std::mem::swap(&mut base_sections.t_final, &mut sections.best_t);
         std::mem::swap(&mut base_sections.s_final, &mut sections.best_s);
+        std::mem::swap(&mut base_sections.st_final, &mut sections.best_st);
         base_sections.d_b_wood = best_summary.d_b_wood;
         base_sections.c_wood = best_summary.c_wood;
         base_sections.mech_bound_count = best_summary.mech_bound_count;
@@ -284,6 +286,7 @@ pub fn apply_commit(
             arena.segs[i].sapwood = outcome.sections.s_final[i];
         }
     }
+    arena.commit_storage(&outcome.sections.st_final);
     for &p in &outcome.proposal.cont_parents {
         arena.segs[p].flags &= !FLAG_TERMINAL_ALIVE;
     }

@@ -894,6 +894,10 @@ export interface Family {
       fineRootRatio: number;
       /** Coarse-root carbon overhead per unit stem wood carbon. */
       coarseRootRatio: number;
+      /** Water-storing parenchyma the cambium deposits each year, as cross-section per unit of the structural wood it lays down that year; dormant at zero. */
+      storageParenchyma: number;
+      /** How far along the water column the parenchyma deposit reaches: 0 holds it at the collar, 1 carries it up the stem and out along the scaffolds; dormant while storageParenchyma is zero. */
+      storageFocus: number;
     };
     form: {
       /** Hydraulic potential height scale. */
@@ -994,7 +998,7 @@ export interface Family {
       buttress: number;
       /** Surface root exposure along the lateral outside the collar (0 buried past collar, 1 high riding); collar buttress stays anchored 0.6a below ground per the emitter rule. */
       exposure: number;
-      /** Nominal lateral length from the collar in collar radii. Each root enters the soil before its tip. */
+      /** Nominal lateral length from the collar in radii of the collar's structural wood, which is the whole collar where it holds no storage parenchyma. Each root enters the soil before its tip. */
       reach: number;
       /** Horizontal heading wander amplitude and gentle vertical undulation along surface roots. */
       sinuosity: number;
@@ -1466,6 +1470,8 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/wood/extinctionK", label: "extinction k", kind: "real", optional: false, meaning: "Beer-Lambert canopy light extinction coefficient.", unit: "-", low: 0.05, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/wood/fineRootRatio", label: "fine root ratio", kind: "real", optional: false, meaning: "Fine-root carbon mass per unit leaf carbon mass.", unit: "-", low: 0, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/wood/coarseRootRatio", label: "coarse root ratio", kind: "real", optional: false, meaning: "Coarse-root carbon overhead per unit stem wood carbon.", unit: "-", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/storageParenchyma", label: "storage parenchyma", kind: "real", optional: false, meaning: "Water-storing parenchyma the cambium deposits each year, as cross-section per unit of the structural wood it lays down that year; dormant at zero.", unit: "m2/m2", low: 0, high: 12, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/storageFocus", label: "storage focus", kind: "real", optional: false, meaning: "How far along the water column the parenchyma deposit reaches: 0 holds it at the collar, 1 carries it up the stem and out along the scaffolds; dormant while storageParenchyma is zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/form/heightScale", label: "height scale", kind: "real", optional: false, meaning: "Hydraulic potential height scale.", unit: "m", low: 2, high: 200, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/shootMaxM", label: "shoot max m", kind: "real", optional: false, meaning: "Maximum annual structural shoot elongation length.", unit: "m", low: 0.05, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/apicalControl", label: "apical control", kind: "real", optional: false, meaning: "Apical control suppressing lateral vigor relative to leaders.", unit: "-", low: 0.05, high: 0.99, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
@@ -1514,9 +1520,9 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/count", label: "count", kind: "real", optional: false, meaning: "Real-valued count of major surface lateral roots leaving the collar.", unit: "-", low: 0, high: 16, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/buttress", label: "buttress", kind: "real", optional: false, meaning: "Section height-over-width ratio at the trunk collar minus one (0 round, >0 fluted buttress).", unit: "-", low: 0, high: 30, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/exposure", label: "exposure", kind: "real", optional: false, meaning: "Surface root exposure along the lateral outside the collar (0 buried past collar, 1 high riding); collar buttress stays anchored 0.6a below ground per the emitter rule.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
-  { path: "/traits/roots/reach", label: "reach", kind: "real", optional: false, meaning: "Nominal lateral length from the collar in collar radii. Each root enters the soil before its tip.", unit: "collar radii", low: 0, high: 40, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
+  { path: "/traits/roots/reach", label: "reach", kind: "real", optional: false, meaning: "Nominal lateral length from the collar in radii of the collar's structural wood, which is the whole collar where it holds no storage parenchyma. Each root enters the soil before its tip.", unit: "collar radii", low: 0, high: 40, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/sinuosity", label: "sinuosity", kind: "real", optional: false, meaning: "Horizontal heading wander amplitude and gentle vertical undulation along surface roots.", unit: "rad", low: 0, high: 1.5, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/forking", label: "forking", kind: "real", optional: false, meaning: "Expected area-conserving fork sites per 1.2 metres of surface root run.", unit: "1/1.2m", low: 0, high: 3, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "de05a4f1352802cc";
+export const PARAMETERS_REVISION = "1a06f3aa0690b39a";
 export const CORE_VERSION = "0.1.0";

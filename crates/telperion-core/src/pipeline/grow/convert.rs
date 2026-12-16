@@ -829,8 +829,13 @@ fn convert_parts(
     }
     apply_scale(&mut tree, scale);
     apply_writhe_bias(&mut tree, bias, seed);
-    tree.roots =
-        crate::pipeline::roots::layout_roots(&tree, &traits.roots, traits.coarse_root_ratio, seed)?;
+    tree.roots = crate::pipeline::roots::layout_roots(
+        &tree,
+        &traits.roots,
+        traits.coarse_root_ratio,
+        &super::storage::collar_tissue(arena, traits),
+        seed,
+    )?;
     Ok(tree)
 }
 

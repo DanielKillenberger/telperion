@@ -34,9 +34,11 @@ pub struct CutOutcome {
 /// `compute_arena_stocks` counts it.
 fn carbon(arena: &Arena, i: usize, traits: &Traits) -> f64 {
     let s = &arena.segs[i];
-    (s.section * s.length + arena.seg_fine_vol(i))
+    let st = arena.seg_storage(i);
+    ((s.section - st) * s.length + arena.seg_fine_vol(i))
         * traits.rho_c()
         * (1.0 + traits.coarse_root_ratio)
+        + st * s.length * traits.rho_storage_c() * (1.0 + traits.coarse_root_ratio)
         + arena.seg_leaf_area(i) * traits.lma_c * (1.0 + traits.fine_root_ratio)
 }
 

@@ -133,15 +133,15 @@ fn probe_steps_each_row_both_ways_and_makes_no_iteration() {
     let all = root.tune(&["probe", "s"]).ok();
     let live = root.tune(&["dials"]).ok()["live"].as_u64().unwrap();
     let count = |kind: &str| all[kind].as_array().unwrap().len() as u64;
-    assert_eq!(count("guarded"), 26);
+    assert_eq!(count("guarded"), 28);
     assert!((all["guarded"].as_array().unwrap().iter())
         .all(|path| path.as_str().unwrap().starts_with("/traits/wood/")));
-    assert_eq!(all["probed"].as_u64().unwrap(), live - 2 - 26);
+    assert_eq!(all["probed"].as_u64().unwrap(), live - 2 - 28);
     let sorted: u64 = ["rows", "dormant", "drawn", "unset"]
         .iter()
         .map(|kind| count(kind))
         .sum();
-    assert_eq!(sorted, live - 2 - 26);
+    assert_eq!(sorted, live - 2 - 28);
     // Every step names every target, moved or not.
     let steps: Vec<&Value> = (all["rows"].as_array().unwrap().iter())
         .flat_map(|row| [&row["down"], &row["up"]])
@@ -170,7 +170,7 @@ fn probe_steps_each_row_both_ways_and_makes_no_iteration() {
     let wood = root.tune(&["probe", "cited", "--rows", "/traits/wood/*"]);
     let wood = wood.ok();
     assert_eq!(wood["probed"], 1);
-    assert_eq!(wood["guarded"].as_array().unwrap().len(), 25);
+    assert_eq!(wood["guarded"].as_array().unwrap().len(), 27);
 
     root.tune(&["probe", "s", "--rows", "/no/such/*"])
         .refused("unknown-row");

@@ -311,6 +311,7 @@ pub fn build_proposal(
                     leaf_area: f64::from(init_shoots) * a_f,
                     fine_vol: f64::from(init_shoots) * v_f,
                     is_stem: order == 0,
+                    path_len,
                 });
                 if record {
                     meta_segs.push(CommittedNewSeg {
@@ -383,6 +384,7 @@ pub fn build_proposal(
                     leaf_area: f64::from(cont_shoots) * a_f,
                     fine_vol: f64::from(cont_shoots) * v_f,
                     is_stem: s.order == 0,
+                    path_len: s.path_len + l_new,
                 });
                 let cont_meta_idx = meta_segs.len();
                 if record {
@@ -435,6 +437,7 @@ pub fn build_proposal(
                         leaf_area: f64::from(init_shoots) * a_f,
                         fine_vol: f64::from(init_shoots) * v_f,
                         is_stem: false,
+                        path_len: s.path_len + length,
                     });
                     if record {
                         let pa = (s.pa + mc.relay_pa_frac * pa_step_eff).min(1.0);
@@ -563,6 +566,7 @@ pub fn build_proposal(
                             leaf_area: f64::from(lat_shoots) * a_f,
                             fine_vol: f64::from(lat_shoots) * v_f,
                             is_stem: false,
+                            path_len: s.path_len + t_attach * l_new + l_lat_j,
                         });
                         if record {
                             meta_segs.push(CommittedNewSeg {
@@ -616,6 +620,7 @@ pub fn build_proposal(
                                     leaf_area: f64::from(twin_shoots) * a_f,
                                     fine_vol: f64::from(twin_shoots) * v_f,
                                     is_stem: false,
+                                    path_len: s.path_len + twin_t * l_new + l_twin,
                                 });
                                 if record {
                                     meta_segs.push(CommittedNewSeg {

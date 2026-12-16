@@ -166,6 +166,7 @@ pub fn run_pass2a_summer(
     let n = arena.segs.len();
     let inv_pipe = 1.0 / (r_ls * 1e4);
     let rho_c = traits.rho_c();
+    let rho_st = traits.rho_storage_c();
     let is_main = mark_main_stem(&arena.segs);
 
     // The highest shoot can leave a section before its end. Record where
@@ -248,6 +249,8 @@ pub fn run_pass2a_summer(
         c_gross += a_i * p_mid_i;
         r_maint_due += (s.sapwood * s.length + fv_i) * rho_c * traits.sapwood_resp
             + a_i * traits.leaf_maint_m2();
+        // Storage parenchyma is living tissue and respires as sapwood does.
+        r_maint_due += arena.seg_storage(i) * s.length * rho_st * traits.sapwood_resp;
     }
 
     // Leaders pay full renewal, including where a side shoot takes over.
@@ -306,7 +309,7 @@ pub fn run_pass2b_turnover(
     let a_f = traits.fine_shoot_leaf_m2;
     let v_f = traits.fine_shoot_wood_vol(r_ls);
 
-    let snapshot = AnnualSnapshot::from_segments(&arena.segs, n_sap);
+    let snapshot = AnnualSnapshot::from_segments(&arena.segs, &arena.storage, n_sap);
     let mut n_cap_by_seg = vec![0u32; n];
     let mut cohorts = FlatCohorts {
         items: Vec::with_capacity(arena.cohorts.len()),
@@ -419,7 +422,10 @@ pub fn run_pass2b_turnover(
             let slice = cohorts.slice(i);
             let fv: f64 = slice.iter().map(|c| c.wood_vol).sum();
             let la: f64 = slice.iter().map(|c| c.leaf_area).sum();
-            l_litter += (s.section * s.length + fv) * rho_c * (1.0 + traits.coarse_root_ratio);
+            let st = arena.seg_storage(i);
+            l_litter +=
+                ((s.section - st) * s.length + fv) * rho_c * (1.0 + traits.coarse_root_ratio);
+            l_litter += st * s.length * traits.rho_storage_c() * (1.0 + traits.coarse_root_ratio);
             l_litter += la * traits.lma_c * (1.0 + traits.fine_root_ratio);
             cohorts.clear_seg(i);
         }

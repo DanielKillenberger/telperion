@@ -78,7 +78,7 @@ A dispatched agent that reaches a review's round cap returns to the session that
 
 ## Tuning harness
 
-`tune` (`crates/telperion-tune`) moves a species by hand: it checks a row change before anything grows, grows the tree, measures it, draws it and keeps the step in a session. It decides nothing and calls no model; the caller reads the reply and chooses. The runbook is `docs/tuning-harness.md`. The 26 `/traits/wood` physiology rows move only with a cited source; form, canopy, leaf, material and surface rows are fitted by eye (owner, 13 Dec 2026).
+`tune` (`crates/telperion-tune`) moves a species by hand: it checks a row change before anything grows, grows the tree, measures it, draws it and keeps the step in a session. It decides nothing and calls no model; the caller reads the reply and chooses. The runbook is `docs/tuning-harness.md`. The 28 `/traits/wood` physiology rows move only with a cited source; form, canopy, leaf, material and surface rows are fitted by eye (owner, 13 Dec 2026).
 
 ## Evidence retention
 
