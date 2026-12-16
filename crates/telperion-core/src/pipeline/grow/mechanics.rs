@@ -530,7 +530,6 @@ pub fn solve_sections_into_scratch(
         d_b_wood += d_t * len * rho_c;
         if stored {
             st_final[i] = st_prev + d_st;
-            d_b_wood += d_st * len * rho_st;
         }
 
         let w_here = w_sub[i] + w_org + rho_green * tf * len;
@@ -544,6 +543,36 @@ pub fn solve_sections_into_scratch(
             qa_sub[p][0] += qa_here[0] + a_above[i] * off[0];
             qa_sub[p][1] += qa_here[1] + a_above[i] * off[1];
             qa_sub[p][2] += qa_here[2] + a_above[i] * off[2];
+        }
+    }
+
+    // 3. Enforce monotonic parenchyma taper top-down: a distal segment laid down
+    //    over later/taller years cannot accumulate a higher storage-to-wood ratio
+    //    or wider total section than its parent, without shrinking prior storage.
+    if stored {
+        for i in 0..n_base {
+            let s = &segs[i];
+            if !s.alive() {
+                continue;
+            }
+            let st_prev = snapshot.st_prev.get(i).copied().unwrap_or(0.0);
+            if s.parent != u32::MAX {
+                let p = s.parent as usize;
+                let ts_p = t_final[p] - st_final[p];
+                let ts_i = t_final[i] - st_final[i];
+                let st_cap = if ts_p > 0.0 {
+                    (ts_i * (st_final[p] / ts_p)).min((t_final[p] - ts_i).max(0.0))
+                } else {
+                    0.0
+                };
+                let st_max = st_cap.max(st_prev);
+                if st_final[i] > st_max {
+                    let cut = st_final[i] - st_max;
+                    st_final[i] = st_max;
+                    t_final[i] = (t_final[i] - cut).max(snapshot.t_prev[i] + (st_max - st_prev));
+                }
+            }
+            d_b_wood += (st_final[i] - st_prev) * s.length * rho_st;
         }
     }
 

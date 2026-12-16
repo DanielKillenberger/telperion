@@ -1939,6 +1939,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative parenchyma headroom above structural wood when enforcing parent-monotonic taper in solve_sections_into_scratch (monotonic-parenchyma-taper)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
+    "site": ". min ( ( t_final [ p ] - ts_i ) . max ( 0 . 0 ) )",
+    "classification": "numeric",
+    "reason": "Parent-monotonic parenchyma section bound in solve_sections_into_scratch so distal segments do not exceed their parent's section or swelling (monotonic-parenchyma-taper)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
     "site": ". max ( if e . is_stem { prim_floor } else { 0 . 0 } )",
     "classification": "numeric",
     "reason": "Primary stem section floor in split trial-segment pass of solve_sections_into_scratch."
