@@ -255,6 +255,8 @@ pub struct SectionScratch {
     pub(crate) best_s: Vec<f64>,
     pub(crate) st_final: Vec<f64>,
     pub(crate) best_st: Vec<f64>,
+    /// The widest living section each segment bears, where the deposit is awake.
+    borne: Vec<f64>,
 }
 
 /// Pure bottom-up pipe + safeguarded self-weight & wind-drag mechanical solve against frozen `snapshot`.
@@ -368,6 +370,14 @@ pub fn solve_sections_into_scratch(
         scratch.st_final.resize(n_tot, 0.0);
     }
     let st_final = &mut scratch.st_final;
+    // The cambium is one sheath over a fork: a segment's parenchyma fills at
+    // least to the widest section it bears, whichever year laid that wood.
+    let sheathed = deposit.awake();
+    scratch.borne.clear();
+    if sheathed {
+        scratch.borne.resize(n_tot, 0.0);
+    }
+    let borne = &mut scratch.borne;
     let mut d_b_wood = 0.0f64;
     let mut mech_bound_count = 0usize;
     let mut total_evaluated = 0usize;
@@ -417,6 +427,9 @@ pub fn solve_sections_into_scratch(
             let off_y = e.base[1] - p_base[1];
             let off_z = e.base[2] - p_base[2];
             a_above[parent] += a_above[i];
+            if sheathed {
+                borne[parent] = borne[parent].max(d_t);
+            }
             w_sub[parent] += w_here;
             q_sub[parent][0] += q_here[0] + w_here * off_x;
             q_sub[parent][1] += q_here[1] + w_here * off_y;
@@ -523,7 +536,11 @@ pub fn solve_sections_into_scratch(
         } else {
             sec_g * (t_new - ts_prev).max(0.0)
         };
-        let d_st = gain * d_t;
+        let d_st = if sheathed && ts_prev > 0.0 {
+            (gain * d_t).max(borne[i] - t_prev - d_t)
+        } else {
+            gain * d_t
+        };
         let tf = t_prev + d_t + d_st;
         t_final[i] = tf;
         s_final[i] = s_kept + d_t;
@@ -538,6 +555,9 @@ pub fn solve_sections_into_scratch(
         if parent != u32::MAX {
             let p = parent as usize;
             a_above[p] += a_above[i];
+            if sheathed {
+                borne[p] = borne[p].max(tf);
+            }
             w_sub[p] += w_here;
             q_sub[p][0] += q_here[0] + w_here * off[0];
             q_sub[p][1] += q_here[1] + w_here * off[1];

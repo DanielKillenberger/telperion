@@ -38,7 +38,11 @@ fn pachycaul(deposit: f64, focus: f64) -> Family {
 }
 
 fn begun(f: &Family) -> GrowthSession {
-    GrowthSession::begin(f.traits.to_traits(), ModelConstants::default(), 42)
+    seeded(f, 42)
+}
+
+fn seeded(f: &Family, seed: u64) -> GrowthSession {
+    GrowthSession::begin(f.traits.to_traits(), ModelConstants::default(), seed)
 }
 
 fn grown(f: &Family, age: u32) -> GrowthSession {
@@ -213,10 +217,8 @@ fn the_focus_walks_from_a_caudex_to_a_column_without_a_step() {
 }
 
 /// R7: no neck. Up the main stem neither the radius nor the swelling ever
-/// rises, and no fork bears wood wider than the stem under it. A twig
-/// under 2 cm lays its wood down over other years than its parent, and may
-/// stand a hair wider (0.2 % measured at the row's bound). Where the
-/// deposit reaches the crown (a caudex keeps it at the collar, by its own
+/// rises, and no fork of any width bears wood wider than the stem under
+/// it. Where the deposit reaches the crown (a caudex keeps it at the collar, by its own
 /// law) a bough that carries a fifth of the crown keeps most of the swell
 /// of the stem it leaves.
 #[test]
@@ -244,12 +246,41 @@ fn the_stem_tapers_into_its_boughs_without_a_neck() {
         for i in (1..n).filter(|&i| a.segs[i].alive()) {
             let p = a.segs[i].parent as usize;
             let (child, parent) = (radius(a, i), radius(a, p));
-            let hair = if child > 0.02 { ROUNDING } else { 1.005 };
-            assert!(child <= parent * hair, "focus {focus}: {i} at {child}");
+            assert!(child <= parent * ROUNDING, "focus {focus}: {i} at {child}");
             if focus >= 0.5 && above[i] >= 0.2 * above[0] && swell(a, p) > 1.5 {
                 let kept = (swell(a, i) - 1.0) / (swell(a, p) - 1.0);
                 assert!(kept > 0.5, "focus {focus}: bough {i} keeps {kept}");
             }
+        }
+    }
+}
+
+/// `parenchyma-taper-after-diversity`: a twig lays its wood down over other
+/// years than the segment that bears it, and the deposit grows richer as the
+/// water column lengthens past it, so by the year's law alone the later wood
+/// of the twig held more than its parent's (seed 42 at the row's bound stood
+/// 0.51 % wider at 6.8 mm, seed 13 at 8 stood 0.36 %). The sheath is one over
+/// the fork: on every seed no living segment is wider than its parent, and
+/// the carbon books close.
+#[test]
+fn no_twig_of_any_seed_stands_wider_than_the_segment_that_bears_it() {
+    const ROUNDING: f64 = 1.0 + 1e-9;
+    for seed in [1, 7, 13, 42] {
+        for (deposit, focus) in [(8.0, 0.0), (8.0, 0.5), (8.0, 1.0), (12.0, 0.5)] {
+            let mut g = seeded(&pachycaul(deposit, focus), seed);
+            g.grow_to(50);
+            let a = g.arena();
+            sound(a);
+            for i in (1..a.segs.len()).filter(|&i| a.segs[i].alive()) {
+                let (child, parent) = (radius(a, i), radius(a, a.segs[i].parent as usize));
+                assert!(
+                    child <= parent * ROUNDING,
+                    "seed {seed}, {deposit} at {focus}: {i} at {child} on {parent}"
+                );
+            }
+            let grown = g.snapshot();
+            assert!(grown.alive, "seed {seed}, {deposit} at {focus}");
+            assert!(grown.max_eps_flow < 1e-9 && grown.max_eps_stock < 1e-9);
         }
     }
 }
