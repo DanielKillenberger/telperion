@@ -49,7 +49,9 @@ fn attraction(collars: &[TrunkCollar], frame: (Vec3, Vec3), exit: f64) -> f64 {
     for collar in collars {
         let dir = Vec3::new(collar.dir_x.into(), 0., collar.dir_z.into());
         let a = dir.dot(radial);
-        let w = (20. * (a - 1.)).exp_fixed() * smoothstep(0., 0.015, collar.amplitude.into());
+        let w = (5. * (a - 1.)).exp_fixed()
+            * smoothstep(0., 0.3, a)
+            * smoothstep(0., 0.015, collar.amplitude.into());
         x += w * a;
         y += w * dir.dot(around);
     }
@@ -141,14 +143,14 @@ pub(super) fn prepare(
             // corridor. The bow vanishes at both anatomical anchors.
             let next = paths.nodes[(child.start + 3).min(child.end - 1)];
             let turn = (tree.nodes[next].position - tree.nodes[node].position).normalized();
-            let bow = 1.5 * (x * turn.dot(b) - y * turn.dot(n)) - 1.1 * pull;
+            // Root bearing and path length select complementary bends.
+            // A straight lateral still has a route around its neighbours.
+            let bearing = exit + pull;
+            let bend = (2. * bearing + 1.35 * length).cos_fixed();
+            let bow = 0.36 * bend + (x * turn.dot(b) - y * turn.dot(n)) - 0.55 * pull;
             strands.push(CambialSite {
                 first: id as u32,
-                direction: [
-                    (exit + pull) as f32,
-                    -pull as f32,
-                    bow.clamp(-0.5, 0.5) as f32,
-                ],
+                direction: [bearing as f32, -pull as f32, bow.clamp(-0.5, 0.5) as f32],
                 along: distance[node] as f32,
                 span: (2.8 * radius + 1.4 * tree.nodes[node].radius).max(0.12) as f32,
                 amplitude: flux as f32,
@@ -182,9 +184,11 @@ pub(super) fn profile(sites: &[CambialSite], along: f64, angle: f64, rate: f64) 
         let df = -6. * v * (1. - v) / span;
         let t = (1. + h / len).clamp(0., 1.);
         let z = t * (1. - t);
-        let arc = bow - 0.2 * len * rate;
+        // z² pins both displacement and angular velocity at each end.
+        let weave = 0.88 * (2. * start + 1.35 * len).sin_fixed();
+        let arc = bow - 0.2 * len * rate + weave * (1. - 2. * t);
         let phase = start + travel * t * t * (3. - 2. * t) + 16. * arc * z * z;
-        let speed = z * (6. * travel + 32. * arc * (1. - 2. * t)) / len;
+        let speed = z * (6. * travel + 32. * (arc * (1. - 2. * t) - weave * z)) / len;
         let (s, c) = (angle - phase).sin_cos_fixed();
         // A narrow cord draws from its wider bed of cambium. Reuse a
         // single exponential for both angular kernels and their partials.

@@ -22,9 +22,10 @@ fn strand_term(axis: vec4<f32>, shape: vec4<f32>, along: f32, angle: f32, rate: 
     let df = -6.0*v*(1.0-v)/shape.x;
     let t = clamp(1.0 + h/shape.w, 0.0, 1.0);
     let z = t*(1.0-t);
-    let arc = axis.z - 0.2*shape.w*rate;
+    let weave = 0.88*sin(2.0*axis.x + 1.35*shape.w);
+    let arc = axis.z - 0.2*shape.w*rate + weave*(1.0-2.0*t);
     let phase = axis.x + axis.y*t*t*(3.0-2.0*t) + 16.0*arc*z*z;
-    let speed = z*(6.0*axis.y + 32.0*arc*(1.0-2.0*t))/shape.w;
+    let speed = z*(6.0*axis.y + 32.0*(arc*(1.0-2.0*t)-weave*z))/shape.w;
     let b = exp(0.25*shape.z*(1.0-cos(angle-phase)));
     let d = shape.z*sin(angle-phase)*fade;
     let bed = shape.y*b*vec3(fade, 0.25*d, df-0.25*d*speed);

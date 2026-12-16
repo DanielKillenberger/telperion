@@ -70,8 +70,6 @@ fn trunk_cam(mesh: &TreeMesh) -> Camera {
     }
 }
 
-/// Close-up camera aimed directly at a mid-crown limb/fork junction where
-/// medium scaffold wood meets slender branches (r ~ 0.045..0.14 m).
 fn limb_fork_cam(mesh: &TreeMesh) -> Camera {
     let h = (mesh.bounds.max.y - mesh.bounds.min.y).max(2.0);
     let mut best: Option<(Vec3, f64)> = None;
@@ -114,8 +112,6 @@ fn limb_fork_cam(mesh: &TreeMesh) -> Camera {
     }
 }
 
-/// Smooth-barked hornbeam / musclewood specimen (in-memory only): smooth grey
-/// European Beech bark makes organic cambial sinew maximally legible.
 fn musclewood(seed: u32, cambial_fluting: f64, spiral_grain: f64) -> Family {
     let mut f = Preset::EuropeanBeech.parameters();
     f.skeleton.seed = seed;
@@ -144,7 +140,6 @@ fn capture_after_fluting_gallery() {
         ..SceneRow::default()
     });
 
-    // 1. Laurelin & Telperion matched captures.
     for (tag, preset) in [
         ("laurelin", Preset::Laurelin),
         ("telperion", Preset::Telperion),
@@ -278,7 +273,14 @@ fn capture_after_fluting_gallery() {
         }
     }
 
-    for (tag, spiral) in [("neg60", -0.60), ("000", 0.0), ("pos60", 0.60)] {
+    let turns = [
+        ("neg80", -0.8),
+        ("neg60", -0.6),
+        ("000", 0.),
+        ("pos60", 0.6),
+        ("pos80", 0.8),
+    ];
+    for (tag, spiral) in turns {
         let f = musclewood(13, 0.80, spiral);
         let m = mesh::drawn(&f).unwrap();
         r.submit_at(&m, Level::Chosen).unwrap();
