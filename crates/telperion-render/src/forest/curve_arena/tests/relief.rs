@@ -23,6 +23,15 @@ fn parenchyma_gpu_raises_only_the_scar_face() {
     for full in [false, true] {
         let (pts, segs) = super::super::pack::pack_tree_curve(&curve, full);
         let end = segs.last().unwrap().p0 as usize + 2;
+        // The old landmark list left 75 mm gaps. Across this 0.6 m
+        // scar the revised chord budget calls for steps below 15 mm.
+        for pair in pts[..end].windows(2) {
+            let a = CurvePoint::unpack(&pair[0]).along;
+            let b = CurvePoint::unpack(&pair[1]).along;
+            if a < 2.7999 && b > 2.2001 {
+                assert!(b > a && b - a < 0.015, "{a}..{b}");
+            }
+        }
         assert!(pts[..end]
             .iter()
             .any(|pt| (CurvePoint::unpack(pt).along - 2.5).abs() < 1e-6));

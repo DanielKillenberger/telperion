@@ -91,10 +91,18 @@ pub(super) fn refine(
     let mut marks = Vec::new();
     for site in sites {
         let at = |t: f64| f64::from(site.along) + t * f64::from(site.span);
-        marks.extend((-4..=4).map(|i| at(f64::from(i) * 0.25)));
-        if site.fold > 0. {
-            marks.extend([-0.9, -0.8, -0.65].map(at));
-        }
+        // Chord error <= max |profile second derivative| * step² / 8.
+        // In normalized coordinates q³ bounds it by 6, q⁵ by 10, and
+        // the crease adds 6 * fold / 0.32². Target 1 mm or 0.5% of relief.
+        let curvature = if site.fold > 0. {
+            10. + 6. * f64::from(site.fold) / 0.32_f64.powi(2)
+        } else {
+            6.
+        };
+        let height = f64::from(site.amplitude);
+        let tolerance = (0.005 * height * (1. + f64::from(site.fold).abs())).max(0.001);
+        let n = ((curvature * height / (8. * tolerance)).sqrt().ceil() as i32).max(4);
+        marks.extend((-n..=n).map(|i| at(f64::from(i) / f64::from(n))));
     }
     marks.sort_unstable_by(f64::total_cmp);
     let mut next = marks.into_iter().peekable();

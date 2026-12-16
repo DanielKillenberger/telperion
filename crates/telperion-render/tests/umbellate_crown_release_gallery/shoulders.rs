@@ -154,6 +154,7 @@ fn capture(r: &mut Renderer, dir: &Path, name: &str, f: &Family) {
                 report.total_p50_ms(),
                 report.verdict()
             );
+            eprintln!("{}", report.to_json());
         }
     }
 }

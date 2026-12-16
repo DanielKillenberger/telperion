@@ -44,12 +44,17 @@ impl CambialSite {
             return (0., 0.);
         }
         let q = 1. - x * x;
-        let u = (x + 0.78) * 4.6;
+        let u = (x + 0.68) * 3.125;
         let f = (1. - u * u).max(0.);
         let fold = f64::from(self.fold);
+        let (body, slope) = if fold > 0. {
+            (q.powi(5), -10. * x * q.powi(4))
+        } else {
+            (q * q * q, -6. * x * q * q)
+        };
         (
-            q * q * q - fold * f * f * f,
-            (-6. * x * q * q + 27.6 * fold * u * f * f) / f64::from(self.span),
+            body - fold * f * f * f,
+            (slope + 18.75 * fold * u * f * f) / f64::from(self.span),
         )
     }
     pub(crate) fn bound(sites: &[Self], along: f64) -> f64 {
@@ -161,9 +166,9 @@ fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
                     i,
                     c.direction,
                     0.36 * w * c.healing * r * size,
-                    r * (0.88 + size),
+                    r * (1.5 + size),
                     31. / (0.7 + size),
-                    0.077,
+                    0.04,
                 );
             }
         }

@@ -298,7 +298,8 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, relief:
     }
     if (relief && hi > 0.035) {
         let ds = b.along - a.along;
-        winding += 0.18 * ds * ds / hi;
+        let detail = smoothstep(64.0, 420.0, hi * pixels);
+        winding += (0.18 + 24.0 * hi * hi * detail) * ds * ds / hi;
     }
     let sag = max(span * turn, 6.0 * bent) + winding;
     var m = ceil(sqrt(sag * pixels / (8.0 * error)));

@@ -150,7 +150,7 @@ impl Curve {
                 b,
                 viewer,
                 0.5 * error,
-                self.run_outline(a, b, run),
+                self.run_outline(a, b, run, Some(viewer)),
                 self.twisting().1,
             );
             if tubes && (!exact.is_finite() || exact > MOST_PIECES as f64) {
@@ -215,7 +215,7 @@ impl Curve {
                 let mut sum = 0.0;
                 for (i, chunk) in span[..last].chunks(step).enumerate() {
                     let (a, b) = (&chunk[0], &span[i * step + chunk.len()]);
-                    sum += sag(a, b, self.run_outline(a, b, run), 0.0).sqrt();
+                    sum += sag(a, b, self.run_outline(a, b, run, None), 0.0).sqrt();
                 }
                 worst = worst.max(sum);
                 if step >= last {
@@ -229,11 +229,23 @@ impl Curve {
 
     // A local boss changes over roughly a radius. Resolve its curvature
     // at the same view error as the rest of the sweep (curve_walk).
-    fn run_outline(&self, a: &CurvePoint, b: &CurvePoint, run: &super::super::CurveRun) -> f64 {
+    fn run_outline(
+        &self,
+        a: &CurvePoint,
+        b: &CurvePoint,
+        run: &super::super::CurveRun,
+        viewer: Option<&Viewer>,
+    ) -> f64 {
         let mut sag = self.outline(a, b, run.trunk, run.root);
         let r = a.radius.max(b.radius);
         if r > 0.035 && !super::super::CambialSite::on(&self.sites, run.first).is_empty() {
-            sag += 0.18 * (b.along - a.along).powi(2) / r;
+            // Socket weathering measures normal differences. Increase sampling
+            // on resolved folds, reserving the full weight for viewless demand.
+            let detail = viewer.map_or(1., |v| {
+                let pixels = v.pixels_at(a.centre).max(v.pixels_at(b.centre));
+                crate::math::smoothstep(64., 420., r * pixels)
+            });
+            sag += (0.18 + 24. * r * r * detail) * (b.along - a.along).powi(2) / r;
         }
         sag
     }
