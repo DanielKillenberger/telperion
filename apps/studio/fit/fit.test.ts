@@ -149,7 +149,6 @@ describe("Dial search",()=>{
     expect(found.rows.slice(0,4).map(r=>r.path)).toEqual(["/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue"]);
     expect(found.groups).toEqual(expect.arrayContaining([{name:"bark",count:106}]));
     expect(searchDials(base,{query:"zzzz qqqq"})).toEqual({total_matches:0,returned:0,groups:[],rows:[]});
-    expect(searchDials(base,{query:"  "}).total_matches).toBe(getDials(base).length);
     const metres=searchDials(base,{query:"m",limit:60});
     expect(metres.total_matches).toBeLessThan(getDials(base).length);
     expect(metres.rows.filter(r=>r.unit==="m").length).toBeGreaterThan(30);

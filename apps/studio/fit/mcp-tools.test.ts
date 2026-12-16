@@ -139,6 +139,8 @@ describe("MCP tools", () => {
       [{ query: Array.from({ length: 13 }, (_, i) => "word" + i).join(" ") }, "bad-argument · query has at most 12 words"],
       [{ query: Array.from({ length: 13 }, () => "bark").join(" ") }, "bad-argument · query has at most 12 words"],
       [{ query: "?!…" }, "bad-argument · query has no letters or digits"],
+      [{ query: "  " }, "bad-argument · query has no letters or digits"],
+      [{ query: "" }, "bad-argument · query has no letters or digits"],
       [{ changed_only: true, active_only: 1 }, "bad-argument · active_only is true or false"],
       [{ limit: 0 }, "bad-argument · limit is a whole number from 1 to 60"],
       [{ limit: 61 }, "bad-argument · limit is a whole number from 1 to 60"],

@@ -119,7 +119,7 @@ function terms(query: unknown): Word[] {
   if (typeof query !== "string" || query.length > QUERY_MAX) throw Error(`bad-argument · query is text of at most ${QUERY_MAX} characters`);
   const found = words(query);
   if (found.length > TERMS_MAX) throw Error(`bad-argument · query has at most ${TERMS_MAX} words`);
-  if (!found.length && query.trim()) throw Error("bad-argument · query has no letters or digits");
+  if (!found.length) throw Error("bad-argument · query has no letters or digits");
   return [...new Set(found)].map(word);
 }
 
