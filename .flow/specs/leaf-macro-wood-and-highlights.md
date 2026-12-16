@@ -37,3 +37,12 @@ and leave neutral, green and weak transmission unchanged.
 the installed Chromium headless shell explicitly took 15 seconds of
 setup and passed the 12-preset browser harness. Keep this local
 executable override on the QA workstation.
+
+16 Dec 2026. About four minutes into PR #251 verification, Actions
+[49691066412](https://github.com/DanielKillenberger/telperion/actions/runs/49691066412)
+failed core 2/4 and core without geometry. Both reproduce
+[master 49688320074](https://github.com/DanielKillenberger/telperion/actions/runs/49688320074)
+at parenchyma_tests.rs:248 with focus 0.5, segment 137, radius
+0.006809805496487452. Master be789d4d5 and merge 6273e6b5d have identical
+core trees (5d0c4dc40). Fix taper separately on master and refresh the
+merge checks. No fixture or generator changes here.
