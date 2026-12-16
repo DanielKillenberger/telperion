@@ -17,7 +17,8 @@ const SECTIONS = ["Identity", "Architecture and development", "Trunk, base and b
 const groups = [...new Set(PARAMETERS.map(row => "/" + row.path.split("/")[1] + "/"))];
 /** Row names no botanist writes: the camel-cased last part of a row's path. */
 const leaves = [...new Set(PARAMETERS.map(row => row.path.split("/").at(-1)).filter(name => /[a-z][A-Z]/.test(name)))];
-const TOOLING = /\b(telperion|preset|apply_patch|get_dials|capture_view|add_research|publish_to_library|wire index)\b/i;
+/** The product's own words, and any snake_case name: every tool is one. */
+const TOOLING = /\b(telperion|preset|wire index|[a-z]+(?:_[a-z]+)+)\b/i;
 
 /** What stops one dossier being botany an author can cite, as sentences.
  *  @param {string} text the Markdown @returns {string[]} */
@@ -26,7 +27,7 @@ export function problems(text) {
   if (!/^# .+\(\*.+\*[^)\n]*\)/.test(text)) found.push("the title is not `# Common name (*Scientific name*)`");
   for (const group of groups) if (text.includes(group)) found.push("names a generator row path under " + group);
   for (const leaf of leaves) if (new RegExp(`\\b${leaf}\\b`).test(text)) found.push("names the generator row " + leaf);
-  const tool = TOOLING.exec(text);
+  const tool = TOOLING.exec(text.replace(/https?:\/\/\S+/g, ""));
   if (tool) found.push(`mentions "${tool[0]}": a dossier is botany, not instructions for the tool`);
   const section = name => new RegExp(`^## ${name}\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, "m").exec(text)?.[1] ?? null;
   for (const name of SECTIONS) if (section(name) === null) found.push(`has no "## ${name}" section`);

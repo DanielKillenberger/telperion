@@ -21,6 +21,8 @@ it("names what is wrong with a dossier", () => {
   broken(text => text + "\nSet /traits/form/apicalControl low.", "generator row path under /traits/");
   broken(text => text.replace("Fast-growing", "Raise storageParenchyma; fast-growing"), "generator row storageParenchyma");
   broken(text => text.replace("Fast-growing", "Start from the birch preset; fast-growing"), 'mentions "preset"');
+  for (const tool of ["get_studio_state", "select_preset", "set_tree_basics", "publish_to_library"])
+    broken(text => text.replace("Fast-growing", `Call ${tool}; fast-growing`), "a dossier is botany");
   broken(text => text.replace(/490 kg\/m³/, "light").replace(/590 kg\/m³/, "heavy"), "no wood density in kg/m³");
   broken(text => text.replace("## Crown and branching", "## Crown"), 'no "## Crown and branching" section');
   broken(text => text.replace(/- Crown width:[^\n]*\n/, ""), "lacks a crown width in metres");

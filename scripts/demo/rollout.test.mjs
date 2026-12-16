@@ -38,6 +38,15 @@ it("never films instructions, a home directory or a credential", () => {
     .toBe("cat ~/notes; curl -H 'Authorization: Bearer ‹redacted›' x");
   expect(redact("OPENAI_API_KEY=sk-proj-abcdefghijklmnop1234 and ghp_abcdefghijklmnopqrstuv0123")).not.toMatch(/abcdefghij/);
   expect(redact('{"password": "hunter2hunter2"}')).toBe('{"password": "‹redacted›"}');
+  // A parsed argument or result keeps no field name beside its value, so the name decides.
+  const call = { type: "McpToolCall", server: "telperion", tool: "add_research", status: "completed",
+    arguments: { session_code: "K7M4-Q2P9", auth: { password: "hunter2", api_key: "short" }, note: "plain" },
+    result: { content: [{ type: "text", text: JSON.stringify({ ok: true, access_token: "opaque", list: [{ secret: "s3" }] }) }] } };
+  const line = JSON.stringify({ timestamp: new Date(base).toISOString(), type: "event_msg",
+    payload: { type: "item_completed", started_at_ms: base, item: call } });
+  const shown = JSON.stringify(toBlocks(parseRollout(line).events));
+  expect(shown).not.toMatch(/hunter2|short|opaque|s3/);
+  expect(shown).toContain("plain");
   // Figures a viewer should read stay as they are.
   expect(redact("total_tokens=402600, density 490 kg/m3")).toBe("total_tokens=402600, density 490 kg/m3");
 });
@@ -93,6 +102,11 @@ it("finds the wall clock both recordings share, or says they share none", () => 
   expect(span(rollout, session, { align: "start", start: 0, duration: Infinity })).toEqual({ from: 4_000, to: 50_000, shift: -6_000 });
   expect(span(rollout, { start_epoch_ms: 4_000, frames: 300, fps: 30 }, { align: "wall", start: 0, duration: Infinity }).to).toBe(14_000);
   expect(() => span(rollout, { start_epoch_ms: 90_000, stop_epoch_ms: 99_000 }, { align: "wall", start: 0, duration: Infinity })).toThrow("share no time");
+  // A recording that starts inside the three seconds the last block is held shares nothing with the session.
+  expect(() => span(rollout, { start_epoch_ms: rollout.endMs + 1_000, stop_epoch_ms: rollout.endMs + 9_000 },
+    { align: "wall", start: 0, duration: Infinity })).toThrow("share no time");
+  // The encoded frames bound the recording, not the moment ffmpeg finished.
+  expect(span(rollout, { start_epoch_ms: 4_000, frames: 300, fps: 30, stop_epoch_ms: 40_000 }, { align: "wall", start: 0, duration: Infinity }).to).toBe(14_000);
 });
 
 it("cuts the recording to each stretch's seconds and speed", () => {
@@ -124,4 +138,9 @@ it("owes the encoder one frame per tick of the wall clock", () => {
   // A stall is made up in full, so frame n stays at start + n / fps.
   expect(framesDue(1000, 11_000, 30, 31)).toBe(270);
   expect(framesDue(1000, 1010, 30, 1)).toBe(0);
+});
+
+it("refuses a state directory that is the repository or holds it", () => {
+  for (const dir of ["", ".", "..", "/"]) expect(() => studioOptions(["--db-dir", dir]), dir).toThrow("--db-dir");
+  expect(studioOptions(["--db-dir", "state/rehearsal"]).dbDir).toMatch(/\/state\/rehearsal$/);
 });

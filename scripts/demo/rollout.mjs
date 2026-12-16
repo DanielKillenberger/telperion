@@ -39,9 +39,13 @@ export function redact(text) {
   return safe.replace(BEARER, "$1‹redacted›").replace(ASSIGNED, "$1‹redacted›");
 }
 
-const clean = value => typeof value === "string" ? redact(value)
-  : Array.isArray(value) ? value.map(clean)
-  : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, clean(v)]))
+const SENSITIVE = /api[_-]?key|access[_-]?key|token|secret|passw|authorization|credential/i;
+/** A parsed value safe to film: a string under a credential's field name is
+ *  redacted whole, since its own shape gives nothing away. */
+const clean = (value, hidden = false) => typeof value === "string" ? (hidden ? "‹redacted›" : redact(value))
+  : Array.isArray(value) ? value.map(part => clean(part, hidden))
+  : value && typeof value === "object"
+    ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, clean(v, hidden || SENSITIVE.test(k))]))
   : value;
 
 const texts = parts => (Array.isArray(parts) ? parts : [])

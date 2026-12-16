@@ -10,8 +10,8 @@
 //
 // Stop with Ctrl-C, SIGTERM or `touch <dir>/stop`: the MP4 is finalised first.
 import { spawn, spawnSync } from "node:child_process";
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -61,7 +61,9 @@ export function parse(argv) {
   }
   if (options.width % 2 || options.height % 2) throw Error("--width and --height must be even: H.264 4:2:0 has no odd sizes");
   if (!URL.canParse(options.mcpUrl) || !options.mcpUrl.endsWith("/mcp")) throw Error("--mcp-url takes the relay's /mcp URL");
+  if (!options.dbDir.trim()) throw Error("--db-dir needs a folder name");
   options.dbDir = resolve(ROOT, options.dbDir);
+  if (!relative(options.dbDir, ROOT).startsWith("..")) throw Error("--db-dir must be a folder of its own, not the repository or one above it");
   options.dir = resolve(options.dir);
   options.out = resolve(options.out || join(options.dir, "browser.mp4"));
   return options;
@@ -87,10 +89,11 @@ function run(command, args, env = {}) {
 function site({ build, mcpUrl }) {
   const stampPath = join(ROOT, "dist-site/rehearsal-build.json");
   const commit = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+  const edited = spawnSync("git", ["status", "--porcelain", "--untracked-files=no"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
   const want = { mcpUrl, turnstile: false, commit };
-  const have = existsSync(stampPath) ? JSON.parse(readFileSync(stampPath, "utf8")) : null;
-  if (!build && JSON.stringify(have) === JSON.stringify(want)) return log("dist-site is current");
-  log(have ? "dist-site is stale; building" : "building dist-site");
+  const have = existsSync(stampPath) && existsSync(join(ROOT, "dist-site/index.html")) ? JSON.parse(readFileSync(stampPath, "utf8")) : null;
+  if (!build && !edited && JSON.stringify(have) === JSON.stringify(want)) return log("dist-site is current");
+  log(edited ? "the working tree has uncommitted edits; building dist-site" : have ? "dist-site is stale; building" : "building dist-site");
   run("npm", ["run", "site:build"], { VITE_TELPERION_MCP_URL: mcpUrl, VITE_TURNSTILE_SITE_KEY: "" });
   writeFileSync(stampPath, JSON.stringify(want));
 }
@@ -108,7 +111,12 @@ async function waitFor(what, attempt, ms = 90_000) {
 /** Applies the migrations and serves dist-site with the batch-publish
  *  bindings, so every local publish skips Turnstile and the rate ledger. */
 async function serve({ port, dbDir, reset, dir }) {
-  if (reset) { rmSync(dbDir, { recursive: true, force: true }); log("wiped " + dbDir); }
+  if (reset && existsSync(dbDir)) {
+    const foreign = readdirSync(dbDir).filter(name => name !== "v3");
+    if (foreign.length) throw Error(`--reset-db will not wipe ${dbDir}: it holds ${foreign.slice(0, 3).join(", ")}, not only Wrangler's state`);
+    rmSync(dbDir, { recursive: true, force: true });
+    log("wiped " + dbDir);
+  }
   run("npx", ["--yes", "wrangler@4", "d1", "migrations", "apply", "telperion-library", "--local", "--persist-to", dbDir],
     { CI: "1", WRANGLER_SEND_METRICS: "false" });
   const wrangler = spawn("npx", ["--yes", "wrangler@4", "pages", "dev", "dist-site", "--ip", "127.0.0.1", "--port", String(port),
@@ -168,7 +176,7 @@ async function record(page, { fps, out, dir }) {
   const ffmpeg = spawn("ffmpeg", ["-loglevel", "error", "-y", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", String(fps),
     "-i", "pipe:0", "-vf", "scale=in_range=pc:out_range=tv,format=yuv420p", "-color_range", "tv",
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(fps),
-    "-movflags", "+faststart", out], { stdio: ["pipe", "inherit", "inherit"] });
+    "-movflags", "+faststart", out], { stdio: ["pipe", "inherit", "inherit"], detached: true });
   const closed = new Promise(done => ffmpeg.once("exit", done));
   ffmpeg.stdin.on("error", () => {});
   const framesLog = join(dir, "browser.frames.jsonl");
@@ -183,10 +191,8 @@ async function record(page, { fps, out, dir }) {
     cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
   });
   await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, everyNthFrame: 1 });
-  const pace = setInterval(() => {
-    if (!latest) return;
-    for (let due = framesDue(startMs, Date.now(), fps, written); due > 0; due--, written++) ffmpeg.stdin.write(latest);
-  }, Math.floor(500 / fps));
+  const owed = nowMs => { for (let due = framesDue(startMs, nowMs, fps, written); due > 0; due--, written++) ffmpeg.stdin.write(latest); };
+  const pace = setInterval(() => { if (latest) owed(Date.now()); }, Math.floor(500 / fps));
   await waitFor("The first screencast frame", async () => { if (!startMs) throw Error("no frame yet"); }, 30_000);
   return {
     framesLog,
@@ -194,12 +200,14 @@ async function record(page, { fps, out, dir }) {
     /** Ends the stream and waits for ffmpeg to write the moov atom. */
     async stop() {
       clearInterval(pace);
+      const stopMs = Date.now();
+      owed(stopMs);
       await cdp.send("Page.stopScreencast").catch(() => {});
       stamps.end();
       ffmpeg.stdin.end();
       const code = await closed;
       if (code !== 0) throw Error("ffmpeg exited " + code + "; the recording may be unreadable");
-      return { frames: written, sourceFrames: source, stopMs: Date.now() };
+      return { frames: written, sourceFrames: source, stopMs };
     },
   };
 }
@@ -214,7 +222,9 @@ async function main() {
   const { wrangler, origin, summary } = await serve(options);
   log(`Library answers at ${origin}/api/trees/summary: ${summary.total} species held`);
   const { chromium } = await import("playwright");
-  const browser = await chromium.launch({ headless: true, args: GPU_FLAGS });
+  // Signals are this script's to handle: Playwright's own handlers would close
+  // the browser and exit before the recording is finalised.
+  const browser = await chromium.launch({ headless: true, args: GPU_FLAGS, handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
   let recorder, failed = false;
   const sessionPath = join(options.dir, "session.json");
   const session = { state: "recording", session_code: "", studio_url: origin + "/", mcp_url: options.mcpUrl, pid: process.pid,

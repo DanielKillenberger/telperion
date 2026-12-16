@@ -61,12 +61,15 @@ export function parse(argv) {
  *  @param {{ start_epoch_ms: number, stop_epoch_ms?: number, frames?: number, fps?: number }} session
  *  @param {{ align: string, start: number, duration: number }} options */
 export function span(rollout, session, { align, start, duration }) {
-  const recordedEnd = session.stop_epoch_ms ?? session.start_epoch_ms + (session.frames ?? 0) / (session.fps ?? FPS) * 1000;
+  const recordedEnd = session.frames ? session.start_epoch_ms + session.frames / (session.fps ?? FPS) * 1000
+    : session.stop_epoch_ms ?? session.start_epoch_ms;
   const shift = align === "start" ? session.start_epoch_ms - rollout.startMs : 0;
-  const from = Math.max(rollout.startMs + shift, session.start_epoch_ms) + start * 1000;
+  const shared = Math.max(rollout.startMs + shift, session.start_epoch_ms);
+  const from = shared + start * 1000;
+  // The last block stays up for three seconds, where the recording has them.
   const to = Math.min(rollout.endMs + shift + 3000, recordedEnd, from + duration * 1000);
   const iso = ms => new Date(ms).toISOString();
-  if (!(to > from)) throw Error(`The rollout (${iso(rollout.startMs)} to ${iso(rollout.endMs)}) and the recording ` +
+  if (!(Math.min(rollout.endMs + shift, recordedEnd) > shared) || !(to > from)) throw Error(`The rollout (${iso(rollout.startMs)} to ${iso(rollout.endMs)}) and the recording ` +
     `(${iso(session.start_epoch_ms)} to ${iso(recordedEnd)}) share no time${start ? " after --start" : ""}; ` +
     "check the pair, or line their starts up with --align start");
   return { from, to, shift };
