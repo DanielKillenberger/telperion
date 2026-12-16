@@ -4668,6 +4668,15 @@ Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 18
 - checked: Traits site, rank 43, as invalid value `oppositeBranching`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
 
+### `/traits/form/basitony`
+
+Proximal collar bud release and reiterative basal multi-stem propensity (0 single-stem acrotonic trunk, 1 strong basal/coppice reiteration); dormant at zero.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 44, as invalid value `basitony`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
 ## `/traits/roots`
 
 ### `/traits/roots/plate`
