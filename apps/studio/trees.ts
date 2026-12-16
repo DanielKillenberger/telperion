@@ -107,7 +107,11 @@ const RETIRED_TWIG_KEYS = [
 const RETIRED_RADII_KEYS = [
   "forkExponent", "lengthTaper", "maxTaperExponent", "lateralShare", "forkBalance", "girthHold", "girthFall",
 ] as const;
-const RETIRED_SURFACE_KEYS = ["lobes", "lobeDepth", "twistRate"] as const;
+const RETIRED_SURFACE_MESSAGES = new Map<string, string>([
+  ["lobes", "/surface/lobes is retired: rigid periodic trunk lobes were replaced by continuous organic /surface/cambialFluting (0..=1)"],
+  ["lobeDepth", "/surface/lobeDepth is retired: periodic trunk lobe depth was replaced by continuous organic /surface/cambialFluting (0..=1)"],
+  ["twistRate", "/surface/twistRate is retired: use continuous helical /surface/spiralGrain (-1..=1)"],
+]);
 
 function stripRetiredGroup(parent: Record<string, unknown>, group: string, keys: readonly string[]) {
   const child = parent[group];
@@ -118,9 +122,10 @@ function stripRetiredGroup(parent: Record<string, unknown>, group: string, keys:
 }
 
 /** Frozen library entries can predate added rows or still carry retired legacy
-    scaffold/radii/shellDepth/surface-fluting rows. Clone and strip only those
-    exact known retired keys before validation and editing. Unknown keys
-    (including inside retired groups) and invalid values still fail. */
+    scaffold/radii/shellDepth rows. Clone and strip only those exact known
+    no-op retired keys before validation and editing. Visually active retired
+    surface fluting rows are refused by name with their replacements; unknown
+    keys (including inside retired groups) and invalid values still fail. */
 export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   const copy = structuredClone(family);
   const raw = copy as unknown as Record<string, unknown>;
@@ -158,7 +163,8 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   const surf = raw.surface;
   if (surf && typeof surf === "object" && !Array.isArray(surf)) {
     const s = surf as Record<string, unknown>;
-    for (const k of RETIRED_SURFACE_KEYS) delete s[k];
+    for (const [k, message] of RETIRED_SURFACE_MESSAGES)
+      if (Object.hasOwn(s, k)) throw Error(message);
   }
   const { form, wood } = copy.traits;
   const { light } = copy.supernatural;

@@ -170,7 +170,7 @@ fn eval_cambial_profile(radius: f32, along: f32, slope: f32, angle: f32, is_root
         let fwd = select(
             vec2<f32>(furrow_weight(radius), 0.0),
             furrow_weight_and_deriv(radius),
-            cfg.cambial_fluting > 0.0,
+            cfg.cambial_fluting > 0.0 || cfg.spiral_grain != 0.0,
         );
         let depth = furrow_depth * f_scale * fwd.x;
         let dd_ds = furrow_depth * f_scale * fwd.y * slope;

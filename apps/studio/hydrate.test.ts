@@ -4,7 +4,7 @@ import { family } from "../../tests/fixtures/library-env";
 import { hydrate } from "./trees";
 
 describe("hydrate", () => {
-  it("clones and strips all 78 known retired keys without mutating the input", () => {
+  it("clones and strips all 75 known retired keys without mutating the input", () => {
     const legacy = structuredClone(family) as unknown as Record<string, unknown>;
     legacy.shellDepth = 0.2;
     const sk = legacy.skeleton as Record<string, unknown>;
@@ -46,9 +46,6 @@ describe("hydrate", () => {
       "girthHold", "girthFall",
     ]) radii[k] = 1;
     const surface = legacy.surface as Record<string, unknown>;
-    surface.lobes = 7;
-    surface.lobeDepth = 0.1;
-    surface.twistRate = 0.25;
     delete surface.cambialFluting;
     delete surface.spiralGrain;
 
@@ -81,6 +78,21 @@ describe("hydrate", () => {
       (bad.skeleton as Record<string, unknown>)[group] = structuredClone(value);
       const hydrated = hydrate(bad as unknown as typeof family);
       expect(() => validateFamily(hydrated), `skeleton.${group}`).toThrow();
+    }
+  });
+
+  it("refuses retired surface fluting rows by name with replacement paths", () => {
+    for (const [key, value, replacement] of [
+      ["lobes", 7, "/surface/cambialFluting"],
+      ["lobeDepth", 0.1, "/surface/cambialFluting"],
+      ["twistRate", 0.25, "/surface/spiralGrain"],
+    ] as const) {
+      const bad = structuredClone(family) as unknown as Record<string, unknown>;
+      (bad.surface as Record<string, unknown>)[key] = value;
+      expect(() => hydrate(bad as unknown as typeof family), `hydrate surface.${key}`)
+        .toThrow(new RegExp(`/surface/${key}.*${replacement.replace("/", "\\/")}`));
+      expect(() => validateFamily(bad), `validateFamily surface.${key}`)
+        .toThrow(new RegExp(`/surface/${key}.*${replacement.replace("/", "\\/")}`));
     }
   });
 });

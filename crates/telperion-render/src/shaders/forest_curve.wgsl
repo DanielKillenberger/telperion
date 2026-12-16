@@ -234,7 +234,7 @@ fn eval_forest_profile(
         let fwd = select(
             vec2<f32>(smoothstep(FURROW_R_LO, FURROW_R_HI, radius), 0.0),
             forest_furrow_weight_and_deriv(radius),
-            cambial_fluting > 0.0,
+            cambial_fluting > 0.0 || spiral_grain != 0.0,
         );
         let depth = furrow_depth * f_scale * fwd.x * px_scale;
         let dd_ds = furrow_depth * f_scale * fwd.y * slope * px_scale;

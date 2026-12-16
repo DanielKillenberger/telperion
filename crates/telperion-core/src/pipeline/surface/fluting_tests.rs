@@ -335,3 +335,22 @@ fn spiral_grain_validation_blend_and_organ_coexistence() {
     let (pos, coords) = c.rings(32).unwrap();
     assert!(!pos.is_empty() && coords.iter().all(|v| v.is_finite()));
 }
+
+#[test]
+fn spiral_only_axial_normal_matches_finite_difference_across_furrow_transition() {
+    let basis = CambialBasis::from_seed(13);
+    let (h, r, slope, along, theta, eps) =
+        (18.0, 0.05, -0.02, 3.0, std::f64::consts::PI / 15.0, 1e-6);
+    let eval =
+        |rad, s, ang| fluting::eval_profile(0.0, 0.5, 0.0684, &basis, h, rad, s, slope, ang, false);
+    let (_, dth, ds) = eval(r, along, theta);
+    let fd_s = (eval(r + slope * eps, along + eps, theta).0
+        - eval(r - slope * eps, along - eps, theta).0)
+        / (2.0 * eps);
+    let fd_th = (eval(r, along, theta + eps).0 - eval(r, along, theta - eps).0) / (2.0 * eps);
+    assert!((ds - fd_s).abs() < 1e-6, "axial: {ds:.9} vs fd {fd_s:.9}");
+    assert!(
+        (dth - fd_th).abs() < 1e-6,
+        "angular: {dth:.9} vs fd {fd_th:.9}"
+    );
+}

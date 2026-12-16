@@ -373,7 +373,7 @@ pub(crate) fn eval_profile(
     }
     if furrow_depth != 0.0 && cambial_fluting < 1.0 {
         let f_scale = (1.0 - cambial_fluting).max(0.0);
-        let (fw, dfw_dr) = if cambial_fluting > 0.0 {
+        let (fw, dfw_dr) = if cambial_fluting > 0.0 || spiral_grain != 0.0 {
             furrow_weight_and_deriv(radius)
         } else {
             (furrow_weight(radius), 0.0)

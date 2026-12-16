@@ -288,10 +288,6 @@ it("opens and round-trips trees published before the limb, relaxation, light and
   const legacy = old as unknown as Record<string, unknown>;
   legacy.shellDepth = 1;
   (legacy.radii as Record<string, unknown>).forkExponent = 2.0;
-  const surf = legacy.surface as Record<string, unknown>;
-  surf.lobes = 5;
-  surf.lobeDepth = 0;
-  surf.twistRate = 0;
   const sk = legacy.skeleton as Record<string, unknown>;
   sk.habit = { apicalDominance: 0.5 };
   sk.envelope = { height: 24 };
