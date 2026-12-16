@@ -610,8 +610,8 @@ fn apical_relax_and_sub_2m_release_height_follow_spec_contracts() {
         "got {}",
         t.matured(9.6, &mc).apical_control
     );
-    // C-S6: at h_tree == H_r with apicalRelax == 1.0, relaxation stays constant at 1.0
-    // across all crownArrest values (no nonmonotonic leader restoration at intermediate arrest).
+    // C-S6 / K-S2 / I-S1: at h_tree == H_r with apicalRelax == 1.0, relaxation stays constant at 1.0
+    // across all crownArrest values, and below 0.72 * H_r legacy relaxation scales by (1 - ca^2).
     for ca in [0.0, 0.25, 0.50, 0.75, 1.0] {
         let tc = Traits {
             crown_arrest: ca,
@@ -622,10 +622,36 @@ fn apical_relax_and_sub_2m_release_height_follow_spec_contracts() {
             "ca={ca} restored leader dominance at H_r: {}",
             tc.matured(10.0, &mc).apical_control
         );
+        // At h_tree = 5.0 (half of H_r = 10.0), smoothstep(0, 10, 5) == 0.5, arrest_relax == 0.0.
+        let expected_relax_mid = 0.5 * (1.0 - ca * ca);
+        let expected_apical_mid = 0.90 - expected_relax_mid * (0.90 - mc.lam_clamp_lo);
+        assert!(
+            (tc.matured(5.0, &mc).apical_control - expected_apical_mid).abs() < 1e-12,
+            "ca={ca} mid-bole matured apical_control: got {}, expected {expected_apical_mid}",
+            tc.matured(5.0, &mc).apical_control
+        );
+        // R4 reconciled ceiling formula H_r * (1.20 + 1.15 * (1 - ca)^2) and flattening onset.
+        let rem = 1.0 - ca;
+        let expected_ceil = 10.0 * (1.20 + 1.15 * rem * rem);
+        assert!(
+            (tc.crown_ceiling_m() - expected_ceil).abs() < 1e-12,
+            "ca={ca} ceiling: got {}, expected {expected_ceil}",
+            tc.crown_ceiling_m()
+        );
+        let z0 = (0.98 + 0.35 * rem * rem) * 10.0;
+        assert!(
+            tc.crown_ceiling_at(z0).abs() < 1e-12,
+            "ca={ca} ceiling flattening should start at z0={z0}, got {}",
+            tc.crown_ceiling_at(z0)
+        );
+        assert!(
+            (tc.crown_ceiling_at(expected_ceil) - ca * ca).abs() < 1e-12,
+            "ca={ca} ceiling flattening at H_ceil should equal ca^2"
+        );
     }
 
     // C-S2/K-S1/K-S4/I-S2/I-S5: sub-2m release height is honored without artificial 2 m floor,
-    // ceiling matches H_r * (1.42 - 0.22 * ca), and tip_g damping begins at 0.88 * H_ceil.
+    // ceiling matches H_r * (1.20 + 1.15 * (1 - ca)^2), and tip_g damping begins at 0.88 * H_ceil.
     t.apical_relax_height_m = 1.0;
     assert!((t.crown_ceiling_m() - 1.20).abs() < 1e-12);
     assert!((t.crown_release_at(1.02) - 1.0).abs() < 1e-12);

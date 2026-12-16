@@ -5136,12 +5136,6 @@
     "reason": "Non-negative complement `(1 - crown_arrest)` in `crown_ceiling_at`."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
-    "site": ". min ( 0 . 84 * inscribed )",
-    "classification": "algorithm",
-    "reason": "Keeps parenchyma-swollen branch socket depth contained inside the parent ring inscribed circle."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "if tree . root_wood_radius < = 0 . 0 | | tree . nodes . is_empty ( ) {",
     "classification": "algorithm",

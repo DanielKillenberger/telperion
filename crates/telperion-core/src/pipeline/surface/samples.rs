@@ -21,6 +21,21 @@ pub(super) fn sample_path(
     distance: &[f64],
     samples: &mut Vec<Sample>,
 ) {
+    sample_unshaped(tree, height, params, paths, run, distance, samples);
+    if let Some(section) = super::section::of(tree, paths, run) {
+        super::section::reshape(section, samples);
+    }
+}
+
+fn sample_unshaped(
+    tree: &Tree,
+    height: f64,
+    params: &SurfaceParams,
+    paths: &Paths,
+    run: &Run,
+    distance: &[f64],
+    samples: &mut Vec<Sample>,
+) {
     samples.clear();
     let path_nodes = &paths.nodes[run.start..run.end];
     let burial = params.flare_depth * height;
@@ -35,7 +50,29 @@ pub(super) fn sample_path(
     } else {
         let parent = &paths.runs[run.parent];
         let bearer = &paths.nodes[parent.start..parent.end];
-        let offset = if parent.trunk {
+        let socket_k = run.socket - parent.start;
+        let pw = stool::parenchyma_swell_weight(tree);
+        let parent_smoothed = pw > 0.0
+            && bearer.len() >= 4
+            && socket_k > 0
+            && socket_k + 1 < bearer.len()
+            && bearer
+                .iter()
+                .any(|&n| tree.nodes[n].radius * flare(tree.nodes[n].position.y) > 0.035);
+        let offset = if parent_smoothed {
+            let mut parent_samples = Vec::new();
+            sample_unshaped(
+                tree,
+                height,
+                params,
+                paths,
+                parent,
+                distance,
+                &mut parent_samples,
+            );
+            let node_offset = parent_samples.len() - bearer.len();
+            parent_samples[socket_k + node_offset].p - tree.nodes[bearer[socket_k]].position
+        } else if parent.trunk {
             Vec3::ZERO
         } else {
             let mut off = relief(
@@ -44,7 +81,7 @@ pub(super) fn sample_path(
                 bearer,
                 distance,
                 params.fork_swell,
-                run.socket - parent.start,
+                socket_k,
             )
             .0;
             if !tree.basal_reiters.is_empty() && paths.runs[parent.parent].trunk {
@@ -54,7 +91,7 @@ pub(super) fn sample_path(
                 let b_first = bearer[1];
                 let b_away =
                     (tree.nodes[b_first].position - tree.nodes[b_att].position).normalized();
-                let pw = stool::column_weight(
+                let col_w = stool::column_weight(
                     tree,
                     trunk_nodes,
                     true,
@@ -63,8 +100,8 @@ pub(super) fn sample_path(
                     tree.nodes[b_att].position,
                     b_away,
                 );
-                off = off * (1.0 - pw);
-                if pw > 0.0 {
+                off = off * (1.0 - col_w);
+                if col_w > 0.0 {
                     off += stool::bearer_shift_at(
                         tree,
                         height,
@@ -72,7 +109,7 @@ pub(super) fn sample_path(
                         bearer,
                         trunk_nodes,
                         &flare,
-                        pw,
+                        col_w,
                         tree.nodes[path_nodes[0]].position.y,
                     );
                 }
@@ -98,9 +135,6 @@ pub(super) fn sample_path(
                 tree, height, params, path_nodes, bearer, &flare, stool_w, samples,
             );
         }
-    }
-    if let Some(section) = super::section::of(tree, paths, run) {
-        super::section::reshape(section, samples);
     }
 }
 
@@ -245,13 +279,7 @@ fn branch_run(
         let r_sink = (nodes[first].start_radius * stem_swell).min(contained) * flare(p_sink.y);
         (p_sink, r_sink)
     } else {
-        let sink_base = (params.fork_socket * pr).min(params.socket_containment * inscribed);
-        let sink = if pw > 0.0 {
-            let sink_swollen = (0.48 * pr).min(0.84 * inscribed);
-            sink_base + pw * (sink_swollen - sink_base)
-        } else {
-            sink_base
-        };
+        let sink = (params.fork_socket * pr).min(params.socket_containment * inscribed);
         let contained = (inscribed * inscribed - sink * sink).max(0.0).sqrt() / (1.0 + depth);
         let p_ord = attach_pos + away * (-sink);
         let swell_eff = if pw > 0.0 { swell + 0.16 * pw } else { swell };

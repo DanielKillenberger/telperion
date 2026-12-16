@@ -195,6 +195,17 @@ pub(super) fn smooth_thick_centerline(
                 }
             }
         }
+        // Preserve the non-bulbous branch exit constraint (`samples[1].r <= samples[0].r`,
+        // blended continuously by `pw`) through every smoothing pass so radius filtering
+        // never re-inflates the exit ring above its buried socket collar.
+        if !trunk
+            && pw > 0.0
+            && samples.len() >= 2
+            && !tree.is_basal_reiter(path_nodes[1])
+            && samples[1].r > samples[0].r
+        {
+            samples[1].r += pw * (samples[0].r - samples[1].r);
+        }
     }
 }
 

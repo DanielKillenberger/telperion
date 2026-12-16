@@ -71,6 +71,98 @@ fn socket_containment_changes_the_authored_junction_depth() {
     let first = sweep(&tree, &a);
     let second = sweep(&tree, &b);
     assert!(first.iter().zip(&second).any(|(a, b)| a.2[0].p != b.2[0].p));
+
+    // C-S8/K-S7/I-S8: parenchyma-swollen wood must still honor authored
+    // `socket_containment == 0` and `fork_socket == 0` with zero sink depth.
+    let mut swollen = tree;
+    swollen.root_wood_radius = 0.15;
+    let sw_default = sweep(&swollen, &a);
+    let sw_zero_contain = sweep(&swollen, &b);
+    let sw_zero_socket = sweep(
+        &swollen,
+        &SurfaceParams {
+            fork_socket: 0.0,
+            ..a
+        },
+    );
+    fn find_branch(runs: &[(bool, Vec<usize>, Vec<Sample>)]) -> &(bool, Vec<usize>, Vec<Sample>) {
+        runs.iter().find(|(trunk, ..)| !*trunk).unwrap()
+    }
+    let br_def = find_branch(&sw_default);
+    let br_zc = find_branch(&sw_zero_contain);
+    let br_zs = find_branch(&sw_zero_socket);
+    assert_ne!(
+        br_def.2[0].p, br_zc.2[0].p,
+        "socket_containment=0 must change swollen socket depth"
+    );
+    assert_ne!(
+        br_def.2[0].p, br_zs.2[0].p,
+        "fork_socket=0 must change swollen socket depth"
+    );
+    // With zero sink, p0 equals the smoothed parent attachment point identically for both zero endpoints.
+    assert!(
+        br_zc.2[0].p.distance(br_zs.2[0].p) < 1e-12,
+        "fork_socket=0 and socket_containment=0 must both produce zero sink on swollen wood"
+    );
+}
+
+#[test]
+fn parenchyma_swollen_codominant_fork_keeps_non_bulbous_exit_through_smoothing() {
+    // C-S7 regression: thick codominant fork (`clump(true)`, `root_wood_radius = 0.15`)
+    // must keep `samples[1].r <= samples[0].r` even after all 4 radius-smoothing passes.
+    let (mut tree, fork) = clump(true);
+    tree.root_wood_radius = 0.15;
+    let runs = sweep(&tree, &plain());
+    let (_, _, samples) = runs
+        .iter()
+        .find(|(trunk, nodes, _)| !*trunk && nodes[0] == fork)
+        .expect("codominant branch run present");
+    assert!(
+        samples[1].r <= samples[0].r + 1e-12,
+        "smoothing re-inflated exit radius above socket: r0={:.6}, r1={:.6}",
+        samples[0].r,
+        samples[1].r
+    );
+}
+
+#[test]
+fn unpinned_bent_parenchyma_fork_keeps_child_socket_aligned_to_smoothed_parent() {
+    // C-S9 regression: when a thick unpinned bent parenchyma trunk smooths its centerline,
+    // a child branch attached at the bend must seat onto the parent's smoothed centerline.
+    let (mut tree, fork) = clump(false);
+    tree.root_wood_radius = 0.15;
+    // Introduce a pronounced bend right at `fork` (unpinned: no bearing edges).
+    let fork_y = tree.nodes[fork].position.y;
+    for n in tree.nodes.iter_mut().skip(1) {
+        let dy = n.position.y - fork_y;
+        if dy > 0.0 {
+            n.position.x += 0.35 * dy;
+        }
+    }
+    let zero_sink = SurfaceParams {
+        fork_socket: 0.0,
+        ..plain()
+    };
+    let runs = sweep(&tree, &zero_sink);
+    let (_, trunk_nodes, trunk_samples) = runs.iter().find(|(trunk, ..)| *trunk).unwrap();
+    let fork_k = trunk_nodes.iter().position(|&n| n == fork).unwrap();
+    let trunk_offset = trunk_samples.len() - trunk_nodes.len();
+    let parent_smoothed_p = trunk_samples[fork_k + trunk_offset].p;
+    // Confirm the unpinned bend actually moved during smoothing.
+    assert!(
+        parent_smoothed_p.distance(tree.nodes[fork].position) > 1e-3,
+        "test fixture should exercise nonzero centerline smoothing displacement"
+    );
+    let (_, _, branch_samples) = runs
+        .iter()
+        .find(|(trunk, nodes, _)| !*trunk && nodes[0] == fork)
+        .expect("side branch at bent fork");
+    assert!(
+        branch_samples[0].p.distance(parent_smoothed_p) < 1e-12,
+        "child socket {:?} drifted from smoothed parent centerline {:?}",
+        branch_samples[0].p,
+        parent_smoothed_p
+    );
 }
 
 /// The samples of every run: whether it is the trunk, its nodes and rings.
