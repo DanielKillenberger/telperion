@@ -117,3 +117,6 @@
 /material/leafSheen = 0.005
 /material/crownShade = 0.4
 /material/lobeShade = 0.72
+
+/material/leafFormVariation = 0.61
+/material/leafChromaVariation = 0.48

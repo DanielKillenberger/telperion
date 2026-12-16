@@ -96,3 +96,4 @@ pub(crate) fn pack_rgba8(v: [f32; 4]) -> [u8; 4] {
         quantize_unorm8(v[3]),
     ]
 }
+pub mod variation;

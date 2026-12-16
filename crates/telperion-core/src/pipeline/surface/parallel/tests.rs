@@ -54,10 +54,10 @@ fn serial(tree: &Tree, height: f64, params: &SurfaceParams, limit: usize) -> Res
     let faces = super::super::faces(&rings, tree, height, params)?;
     Ok(rings.into_mesh(faces))
 }
-fn tree() -> Tree {
+fn tree(nodes: u32) -> Tree {
     use crate::tree::Node;
     Tree {
-        nodes: (0..25)
+        nodes: (0..nodes)
             .map(|i| Node {
                 position: Vec3::new((i % 5) as f64, i as f64 * 2.0, (i % 3) as f64),
                 parent: if i == 0 { None } else { Some((i - 1) / 2) },
@@ -77,7 +77,7 @@ fn independent_slices_match_serial_with_modulation_and_caps() {
     if workers() < 2 {
         return;
     }
-    let tree = tree();
+    let tree = tree(25);
     for (twist, limit) in [(0.0, CHUNK_VERTICES), (0.37, CHUNK_VERTICES), (0.37, 120)] {
         let p = SurfaceParams {
             twist_rate: twist,
@@ -100,7 +100,7 @@ fn collapsed_candidate_is_discarded_and_serial_keeps_its_error() {
     if workers() < 2 {
         return;
     }
-    let mut tree = tree();
+    let mut tree = tree(25);
     for node in &mut tree.nodes {
         node.radius = 1e-300;
         node.start_radius = 1e-300;
@@ -136,7 +136,7 @@ fn spawn_failure_in_either_phase_returns_to_serial_after_join() {
     if workers() < 2 {
         return;
     }
-    let t = tree();
+    let t = tree(25);
     let p = SurfaceParams::default();
     let expected = serial(&t, 24.0, &p, CHUNK_VERTICES).unwrap();
     for after in [0, 1, workers(), workers() + 1] {
@@ -154,17 +154,17 @@ fn admitted_public_build_retries_the_failed_step_in_turn() {
     if workers() < 2 {
         return;
     }
-    let p = crate::presets::Preset::from_id("oregon-white-oak")
-        .unwrap()
-        .parameters();
-    let built = crate::pipeline::build(&p, crate::pipeline::Request::default()).unwrap();
-    let t = built.skeleton.tree;
+    // The public path admits parallel workers only when the serial scratch
+    // budget can also cover their stacks. Give even eight workers enough
+    // independent short runs, regardless of changes to growth or presets.
+    let t = tree(65_535);
+    let surface = SurfaceParams::default();
     let height = t.nodes.iter().map(|n| n.position.y).fold(0.0_f64, f64::max);
-    let expected = serial(&t, height, &p.surface, CHUNK_VERTICES).unwrap();
+    let expected = serial(&t, height, &surface, CHUNK_VERTICES).unwrap();
     for (after, calls) in [(1, 2), (workers() + 1, workers() + 2)] {
         SPAWN_CALLS.with(|c| c.set(0));
         SPAWN_FAILURE.with(|f| f.set(Some(after)));
-        let actual = super::super::build(&t, height, &p.surface);
+        let actual = super::super::build(&t, height, &surface);
         SPAWN_FAILURE.with(|f| f.set(None));
         assert_eq!(SPAWN_CALLS.with(|c| c.get()), calls, "{after}");
         assert_eq!(actual.unwrap(), expected, "{after}");

@@ -12,7 +12,7 @@ struct Light {
     motion_trunk: vec4<f32>,
     motion_branch: vec4<f32>,
     motion_gust: vec4<f32>,
-    twig_meta: vec4<f32>, // twig slots that can hold an impulse, reserved
+    twig_meta: vec4<f32>, // twig slot count, thickness, form variation, reserved
     twig: array<mat3x4<f32>, 8>, // the frame's twig contact impulses (`wind.wgsl`)
 };
 @group(0) @binding(0) var<uniform> light: Light;
@@ -56,7 +56,7 @@ fn wood(
 
 @group(3) @binding(7) var silhouette: texture_2d_array<f32>;
 struct Caster {
-    @builtin(position) clip: vec4f,
+    @builtin(position) @invariant clip: vec4f,
     @location(0) uv: vec2f,
     @location(1) @interpolate(flat) layer: u32,
 }
@@ -75,11 +75,16 @@ fn foliage(
     @builtin(instance_index) instance: u32,
     @builtin(vertex_index) vertex: u32,
     @location(0) position: vec3<f32>,
-    @location(2) coord: vec2f,
+    @location(1) normal: vec3f,
+    @location(2) template_uv: vec2f,
+    @location(3) sheet: vec4f,
 ) -> Caster {
-    let expanded = light.centre.xyz + (position - light.centre.xyz) * light.caster.y;
-    let local = select(position, expanded, vertex < u32(light.centre.w));
+
     let id = instance * u32(light.caster.x);
+    let coord = sheet_coord(template_uv, sheet, light.twig_meta.z);
+    let p = caster_position(position, normal, coord, sheet, id, light.twig_meta.yz);
+    let expanded = light.centre.xyz + (p - light.centre.xyz) * light.caster.y;
+    let local = select(p, expanded, vertex < u32(light.centre.w));
     let base = id * LEAF_WORDS;
     let placement = leaf_transform(
         vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]),

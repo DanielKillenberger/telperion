@@ -602,6 +602,79 @@ fn leaf_aces_diffuse(col: vec3f) -> vec3f {
     return saturate(leaf_anthocyanin_diffuse_lift(col) + lift);
 }
 
+// A triangular fold keeps the derived coefficients continuous as forest
+// clusters interpolate seeds through an integer boundary.
+fn leaf_fold(t: f32) -> f32 {
+    return abs(2.0 * fract(t) - 1.0);
+}
+
+// Tangential displacement in the sheet's X (transverse), Y (axial)
+// frame. The expansion envelope and quadratic sweep pin the petiole.
+fn leaf_expansion(p: vec2f, s: f32, seed: vec2f, amount: f32) -> vec2f {
+    if (amount == 0.0 || s <= 0.0) { return vec2f(0.0); }
+    let growth = seed * 2.0 - 1.0;
+    let sweep = 0.055 * (2.0 * leaf_fold(dot(seed, vec2f(3.17, 5.43))) - 1.0);
+    let width = 0.18 * growth.x * p.x * (2.0 - s);
+    return amount * s * vec2f(width + sweep * s * p.y, 0.145 * growth.y * p.y);
+}
+
+// A shaft shares one axis on all faces. Fold after the forest's seed
+// interpolation. Preserve the old single-sheet and legacy tint streams.
+fn shaft_seed(frame: vec4f, seed: vec2f) -> vec2f {
+    if (frame.w < 1024.0) { return seed; }
+    let phase = vec2f(dot(frame.xyz, vec3f(83.0, 137.0, 41.0)),
+                      dot(frame.xyz, vec3f(151.0, -53.0, 107.0)));
+    return vec2f(leaf_fold(seed.x + phase.x), leaf_fold(seed.y + phase.y));
+}
+
+// Reconstruct a vector in the local frame of this sheet, independent of
+// its translation and rotation on a composite spray.
+fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) -> vec3f {
+    if (amount == 0.0 || s <= 0.0) { return vec3f(0.0); }
+    let axis = frame.xyz;
+    let span = length(axis);
+    if (frame.w >= 1024.0 && span > 1e-7) {
+        let n = axis / span;
+        let reference_axis = select(vec3f(1,0,0), vec3f(0,0,1), abs(n.z) < 0.9);
+        let x = normalize(cross(n, reference_axis));
+        let y = cross(n, x);
+        let pair = frame.w - 1024.0;
+        let hi = floor(pair / 32.0);
+        let radial = ((pair - 32.0 * hi - 16.0) * x + (hi - 16.0) * y) * (span / 128.0);
+        let local = shaft_seed(frame, seed);
+        let d = leaf_expansion(vec2f(0.0, span * s), s, local, amount);
+        let girth = 0.18 * (2.0 * local.x - 1.0) * amount * s * (2.0 - s);
+        return n * d.y + x * d.x + radial * girth;
+    }
+    let side = cross(axis, normal);
+    let side_len = length(side);
+    if (span < 1e-7 || side_len < 1e-7) { return vec3f(0.0); }
+    let d = leaf_expansion(vec2f(frame.w, span * s), s, seed, amount);
+    return side * (d.x / side_len) + axis * (d.y / span);
+}
+
+// A single per-blade stiffness factor multiplies the existing analytical
+// height and both partials, including tip twist and the margin wave.
+fn blade_flex(seed: vec2f, amount: f32) -> f32 {
+    return 1.0 + amount * (0.85 * leaf_fold(dot(seed, vec2f(5.37, 2.71))) - 0.32);
+}
+
+// Young flush and sky exposure warm the blade. Vary saturation independently
+// and move a low-frequency patch across the blade in its own coordinates.
+fn leaf_flush(rgb: vec3f, uv: vec2f, seed: vec2f, sky: f32, amount: f32) -> vec3f {
+    if (amount == 0.0) { return rgb; }
+    let flush = 2.0 * leaf_fold(dot(seed, vec2f(4.91, 7.13))) - 1.0;
+    let warmth = 0.66 * flush + 0.34 * (2.0 * sky - 1.0);
+    let offset_uv = uv - vec2f(seed.x, seed.y * 2.0 - 1.0);
+    let mottle = 0.085 * (max(0.0, 1.0 - 6.0 * dot(offset_uv, offset_uv)) - 0.12);
+    let luma = dot(rgb, vec3f(0.213, 0.715, 0.072));
+    let saturation = (rgb - vec3f(luma)) * (0.13 * (seed.y * 2.0 - 1.0) + 0.05 * flush);
+    // Less chlorophyll in the newest tissue raises reflectance in all bands.
+    let lightness = mottle + 0.24 * max(flush, 0.0) + 0.06 * sky;
+    let gain = vec3f(0.52, 0.21, -0.15) * warmth + vec3f(lightness);
+    return saturate(rgb + amount * (rgb * gain + saturation));
+}
+
 // Analytic per-blade 3D physical leaf surface deformation z(s, v) and exact
 // parametric partial derivatives (dz/ds, dz/dv), all in metres on the unscaled
 // leaf element mesh. Combines midrib longitudinal arch/droop, smooth transverse
@@ -612,7 +685,7 @@ fn leaf_aces_diffuse(col: vec3f) -> vec3f {
 // detachment can ever occur, and vanishes continuously on thick rigid needles.
 // Returns vec3f(z_m, dz_ds, dz_dv). Pair with `leaf_surface_curl_slopes` to divide
 // `(dz_ds, dz_dv)` by each element's actual physical length & half-width `(L, W)`.
-fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32) -> vec3f {
+fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32, amount: f32) -> vec3f {
     let flex = 1.0 - smoothstep(1.15, 2.20, thickness);
     if (coord.x <= 0.0 || flex <= 0.001) {
         return vec3f(0.0);
@@ -666,7 +739,7 @@ fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32) -> vec3f {
     let z_m = z_long + z_cup + z_twist + z_wave;
     let dz_ds = dz_long_ds + dz_cup_ds + dz_twist_ds + dz_wave_ds;
     let dz_dv = dz_cup_dv + dz_twist_dv + dz_wave_dv;
-    return vec3f(z_m, dz_ds, dz_dv);
+    return vec3f(z_m, dz_ds, dz_dv) * blade_flex(seed, amount);
 }
 
 // Convert canonical parametric blade-curl derivatives `(dz/ds, dz/dv)` (metres)
@@ -679,12 +752,13 @@ fn leaf_surface_curl_slopes(
     coord: vec2f,
     seed: vec2f,
     thickness: f32,
+    amount: f32,
     dpdx_p: vec3f,
     dpdy_p: vec3f,
     dpdx_uv: vec2f,
     dpdy_uv: vec2f,
 ) -> vec2f {
-    let curl = leaf_surface_curl(coord, seed, thickness);
+    let curl = leaf_surface_curl(coord, seed, thickness, amount);
     if (abs(curl.y) + abs(curl.z) <= 1e-9) {
         return vec2f(0.0);
     }

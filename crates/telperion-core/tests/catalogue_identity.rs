@@ -87,7 +87,8 @@ fn every_preset_is_the_family_it_was() {
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401), keeps 5 live /skeleton/bias/supernatural rows, compacts wires 0..400.
         // umbellate-crown-release appends /traits/form/crownArrest at wire 401 (402 total rows).
-        12_494_626_172_031_983_727,
+        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 402–403.
+        4_334_042_160_808_149_345,
         "{}",
         digest(&text)
     );
@@ -171,7 +172,8 @@ fn every_walk_is_the_walk_it_was() {
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
         // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
-        77_819_449_776_792_206,
+        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 402–403.
+        13_866_887_827_884_748_969,
         "{}",
         digest(&text)
     );
@@ -219,7 +221,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401) and tests supernatural optional overrides.
         // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
-        2_881_411_051_584_656_225,
+        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 402–403.
+        15_604_327_880_577_436_431,
         "{}",
         digest(&text)
     );
@@ -300,7 +303,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
         // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
-        17_221_578_798_350_380_699,
+        // per-leaf-form-color-variation adds the conifer-calibrated material rows at wires 402–403.
+        9_164_815_827_720_636_031,
         "{}",
         digest(&text)
     );

@@ -552,6 +552,12 @@ impl Renderer {
     pub fn set_material(&mut self, material: MaterialParams) {
         self.wood.set_material(&material);
         self.atlas.hero(&self.gpu, &material, self.blade);
+        let old = &self.scene.material;
+        if old.leaf_form_variation != material.leaf_form_variation
+            || old.thickness != material.thickness
+        {
+            self.sun.forget();
+        }
         self.scene.set_material(material);
     }
 
@@ -928,6 +934,14 @@ impl Renderer {
             wind,
             self.scene.contact_posed,
             &self.scene.twig_slots,
+            [
+                self.scene.material.thickness as f32,
+                if self.view == View::Clay {
+                    0.
+                } else {
+                    self.scene.material.leaf_form_variation as f32
+                },
+            ],
         );
         // The sun's side is drawn again only when what it sees changed
         // (fn-246), its wood surfaced into the buffers the camera's is

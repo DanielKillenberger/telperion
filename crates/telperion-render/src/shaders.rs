@@ -8,6 +8,7 @@ const MATERIAL_MATH: &str = telperion_materials::wgsl::MATERIAL_MATH;
 const PRELUDE: &str = include_str!("shaders/common.wgsl");
 const WIND: &str = include_str!("shaders/wind.wgsl");
 const CANOPY: &str = include_str!("shaders/canopy.wgsl");
+const CASTER: &str = include_str!("shaders/caster.wgsl");
 const LEAF: &str = include_str!("shaders/leaf.wgsl");
 /// An organ's inflorescence as one unit and its rachis's axis (fn-253),
 /// which selection and the organ's draw both read.
@@ -85,7 +86,10 @@ pub(crate) fn wood(smooth: bool) -> String {
 }
 
 pub(crate) fn shadow() -> String {
-    format!("{LEAF}\n{WIND}\n{}", include_str!("shaders/shadow.wgsl"))
+    format!(
+        "{MATERIAL_MATH}\n{CASTER}\n{LEAF}\n{WIND}\n{}",
+        include_str!("shaders/shadow.wgsl")
+    )
 }
 
 pub(crate) fn select() -> String {
@@ -156,7 +160,7 @@ pub(crate) fn forest_sky() -> String {
 
 pub(crate) fn forest_shadow() -> String {
     format!(
-        "{LEAF}\n{WIND}\n{FELL}\n{}",
+        "{MATERIAL_MATH}\n{CASTER}\n{LEAF}\n{WIND}\n{FELL}\n{}",
         include_str!("shaders/forest_shadow.wgsl")
     )
 }
