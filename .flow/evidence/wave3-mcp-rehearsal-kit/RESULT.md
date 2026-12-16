@@ -22,6 +22,8 @@ All runs on the owner's desktop (RTX 3080), strictly headless, outputs in `/tmp/
 | Recording | H.264, 1056×1080, `yuv420p` tv range, 30 fps, 313 frames, 10.43 s for 10.495 s of wall clock; decodes with no error |
 | Exit | 0; no Wrangler process left |
 
+After review round 1 (67acfeb7c), a run in its own session was stopped by SIGINT to its whole process group, as a terminal's Ctrl-C sends it: `finalised`, exit 0, `state: stopped`, 779 frames for 25.941 s between `start_epoch_ms` and `stop_epoch_ms` (floor(25.941 × 30) + 1 = 779), the file reading back as 779 H.264 frames, and no ffmpeg, Chromium or Wrangler left.
+
 An earlier 107.5 s run gave 3,225 frames (107.5 s). The published smoke-test tree was removed with the state directory afterwards.
 
 ## Composite
@@ -37,4 +39,5 @@ A real rollout with Telperion calls (13 Dec 2026, 40 MB, 530 events: 182 MCP cal
 
 - A full-length rehearsal: the longest recording made is 107.5 s, the longest composite 12 s.
 - Reasoning text from a real Astra session: none of the rollouts read records any.
+- `--reset-db`'s refusal of a foreign folder was read, not run; the `--db-dir` refusals are under test.
 - Codex itself driving this local Studio: the relay calls above were sent with curl.
