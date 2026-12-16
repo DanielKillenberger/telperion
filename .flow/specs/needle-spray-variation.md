@@ -21,3 +21,5 @@ Continue the [paired comparison](../evidence/per-leaf-form-color-variation/RESUL
 ## Friction
 
 The short wall-time comparison overlapped a site build on its first run. Three further launches per build cost about four minutes and differed by up to 3.95 ms on the same revision. The isolated comparison added 15 synchronized timing windows per launch after warmup, starting after the full gate and a drop in host load. Keep both series and their limitations in the evidence.
+
+The target branch retired 75 rows during verification. Resolving four conflicts cost another check and capture cycle. Check the target just before publishing results. The final catalogue has 403 rows.

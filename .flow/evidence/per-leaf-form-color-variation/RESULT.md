@@ -122,3 +122,13 @@ To measure sustained rendering, use the same QA camera and commandlet on each pl
 The full gate ran on 061c57ac, containing only new contact sheets above the reviewed 67b2235e. The Rust run took 528.184 seconds. Of 1,362 tests, 1,355 passed and the same seven failed with the same measurements shown above. Another 68 were skipped. Both guards, formatting, the package, 206 core tests without default features, 629 Node tests and type checking passed (raw/gate6.log). The local gate remains red with zero new failures. The site build passed separately.
 
 The 45-window median for oak was **7.52163 → 7.53215 ms** (+0.01052 ms). Median CPU ticks were 1.39336 → 1.39843 ms. The three individual launch medians were 6.70983, 7.70514 and 8.50072 ms before, and 7.36564, 8.96565 and 7.06062 ms after. Deduplicate the two identical log emissions by window index within each launch. See raw/needle-steady-summary.log. The measured steady median change was within target. Launch variation and the conflicting short results prevent a claim that the shader has zero cost.
+
+## Catalogue integration after B1
+
+While the draft was open, master advanced to 1b1effe9. Removal of 75 retired wire rows in #259 conflicted with the new traits. The integration commit de9ba74c retains master’s 401 rows and adds the two traits at 401 and 402. Studio hydrates them on the cloned family after removing retired fields. The four digests and generated reference reflect the combined catalogue. The full feature diff against that master passed Main Claude round 5 (SHIP, no security or blocking findings). Later evidence-only changes require no further code review.
+
+All ten catalogue checks, eight identity checks, two reference checks, 18 Studio library tests, both fast guards, formatting, type checking, package and site builds passed. The final Wasm is 1,216,804 bytes. See raw/fresh-{base,check,artifacts}.log for the initial stale digest failure and corrected rerun. The full local rerun is recorded in raw/gate7.log.
+
+The integration changes no renderer, material math or plugin code. Rebuilt the Wasm renderer and UE FFI and recaptured all five species in both engines. All 30 new 1024² captures in raw/integrated/{ue,webgpu} are byte-identical to raw/after. All 14 live UE guards passed again (raw/integrated-guards.log). The short oak guard window took 5.5577 ms. The matched timing series above remains the controlled comparison.
+
+The integrated WebGPU oak replay returned five valid sessions with total p50 1.4326 ms (+0.0133 ms from baseline), 15 draws, 6,305 instances and 380,625 non-wood triangles.
