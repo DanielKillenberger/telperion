@@ -78,6 +78,15 @@ interface Page {
   removeEventListener(type: "visibilitychange", listener: () => void): void;
 }
 
+/** Calls `again` every RETRY_MS while the page is visible, until stopped: how
+ *  a page read that failed is asked for again when the Library itself has not
+ *  changed, so no new revision would bring it back. */
+export const RETRY_MS = 2 * POLL_MS;
+export function retry(again: () => void, page: Pick<Page, "hidden"> = document) {
+  const timer = setInterval(() => { if (!page.hidden) again(); }, RETRY_MS);
+  return () => clearInterval(timer);
+}
+
 /** Reads the summary every POLL_MS while the page is visible, at once when it
  *  becomes visible or a publish is announced, and calls `changed` each time
  *  the revision moves. A revision counts as seen only once `changed` has

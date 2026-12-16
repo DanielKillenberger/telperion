@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PRESETS } from "telperion";
 import { data, family, local } from "../../tests/fixtures/library-env";
-import { append, merge, newer, newest, OVERLAP_MS, POLL_MS, watch, type Card, type Summary } from "./library-live";
+import { append, merge, newer, newest, OVERLAP_MS, POLL_MS, retry, RETRY_MS, watch, type Card, type Summary } from "./library-live";
 import { admit, BUILTINS, librarySpace } from "./library-space";
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -182,6 +182,43 @@ describe("live refresh against the Library", () => {
     // Even with no margin at all, the reader that holds the first is handed the second.
     const fresh = await newer({}, newest(held) + 1, signal, get);
     expect(fresh.map(c => c.common_name)).toEqual(["Slow write"]);
+  });
+
+  it("asks again for a page that failed while the Library's revision stands still", async () => {
+    const { get, publish } = origin();
+    await publish("Elm");
+    // The revision is seen and applied; then one page read fails and the Library says offline.
+    const changes = vi.fn();
+    const page = tab();
+    const stopWatch = watch(changes, get, page, () => () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(changes).toHaveBeenCalledTimes(1);
+    let down = true;
+    const read = vi.fn(async () => {
+      if (down) throw Error("offline");
+      return (await newer({}, 0, new AbortController().signal, get)).map(c => c.common_name);
+    });
+    let shown: string[] | null = null;
+    let stopRetry = () => {};
+    const attempt = () => read().then(cards => { shown = cards; stopRetry(); }, () => {});
+    stopRetry = retry(() => void attempt(), page);
+    // The summary never moves, so the watcher has nothing more to say.
+    await vi.advanceTimersByTimeAsync(RETRY_MS * 2);
+    expect(changes).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(shown).toBeNull();
+    // A hidden page asks nothing; shown again and reachable again, the page arrives and the asking stops.
+    page.show(false);
+    await vi.advanceTimersByTimeAsync(RETRY_MS * 2);
+    expect(read).toHaveBeenCalledTimes(2);
+    page.show(true);
+    down = false;
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(shown).toEqual(["Elm"]);
+    await vi.advanceTimersByTimeAsync(RETRY_MS * 3);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(changes).toHaveBeenCalledTimes(1);
+    stopWatch();
   });
 
   it("offers a revision again until its change has been applied", async () => {

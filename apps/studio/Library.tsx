@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } fr
 import { PRESETS, type TreePreset } from "telperion";
 import type { GrowerParams } from "@telperion/render/params";
 import { fields, type DraftState } from "./fit/draft";
-import { append, merge, newer, newest, OVERLAP_MS, watch, type Card } from "./library-live";
+import { append, merge, newer, newest, OVERLAP_MS, retry, watch, type Card } from "./library-live";
 import { publish } from "./publish";
 import { libraryTree } from "./trees";
 import { Portrait } from "./Portrait";
@@ -57,12 +57,13 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
       count(now.total);
       const { q, tag, tier, cards, offline, fetching, more } = view.current;
       if (fetching) throw Error("A page is being read");
+      // An unreachable Library is asked again on its own timer, below.
+      if (offline) throw Error("The Library is offline");
       // The page read again for this revision arrived: it is at least as new as the summary.
-      if (reloading === now.revision && !offline) { reloading = ""; return; }
-      // The Library is unreachable, or trees were removed: read the first page
-      // again, on every tick until it arrives.
+      if (reloading === now.revision) { reloading = ""; return; }
+      // Trees were removed: read the first page again.
       const fewer = before ? now.total < before.total : !q && !tag && !tier && !more && now.total < cards.length;
-      if (offline || fewer) {
+      if (fewer) {
         reloading = now.revision;
         next("");
         reload(n => n + 1);
@@ -75,6 +76,11 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
     });
     return () => { task.abort(); stop(); };
   }, []);
+  // A page that could not be read is asked for again from the first, whether
+  // or not the Library changes meanwhile, until one arrives.
+  useEffect(() => {
+    if (offline) return retry(() => { next(""); reload(n => n + 1); });
+  }, [offline]);
   useEffect(() => {
     wait(true);
     const controller = new AbortController();

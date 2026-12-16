@@ -116,17 +116,20 @@ export function locate(family: Family): Spot {
 }
 
 /** The three dots nearest a point and each one's share of the blend there,
- *  strongest first. Shares fall with squared distance and taper to nothing at
- *  the fourth dot's distance, so a dot joins or leaves the three with no share
- *  and the blend never jumps. Dots standing exactly on the point share it
- *  equally, which is the limit of approaching them. Where the three and the
- *  fourth are all equally far no limit exists, and the three share equally. */
+ *  strongest first. Shares fall with squared distance, reach exactly one on a
+ *  dot and taper to nothing at the fourth dot's distance, so a dot joins or
+ *  leaves the three with no share and the blend never jumps. Dots sharing a
+ *  spot count as one place, read as the first of them, so a shared spot adds
+ *  no line of ties; the others are chosen by name (`turn`). Only at an
+ *  isolated point equally far from the three and the fourth does no limit
+ *  exist, and there the three share equally. */
 export function nearest(dots: readonly Spot[], x: number, y: number): { index: number; weight: number }[] {
-  const ranked = dots.map((dot, index) => ({ index, d2: (dot.x - x) ** 2 + (dot.y - y) ** 2 }))
+  const places = new Set<string>();
+  const ranked = dots.map((dot, index) => ({ index, at: dot.x + "," + dot.y, d2: (dot.x - x) ** 2 + (dot.y - y) ** 2 }))
+    .filter(dot => !places.has(dot.at) && places.add(dot.at))
     .sort((a, b) => a.d2 - b.d2 || a.index - b.index);
   const near = ranked.slice(0, 3);
-  const on = near.filter(dot => dot.d2 === 0).length;
-  if (on) return near.map(({ index }, i) => ({ index, weight: i < on ? 1 / on : 0 }));
+  if (near[0].d2 === 0) return near.map(({ index }, i) => ({ index, weight: Number(i === 0) }));
   const reach = ranked[3] ? Math.sqrt(ranked[3].d2) : Infinity;
   const raw = near.map(({ d2 }) => {
     const taper = reach === Infinity ? 1 : Math.max(0, 1 - Math.sqrt(d2) / reach);
@@ -137,8 +140,8 @@ export function nearest(dots: readonly Spot[], x: number, y: number): { index: n
 }
 
 /** The species and weights a point on the map stands for. With `id`, the
- *  point is that species itself, whatever else stands on the same spot, and
- *  its neighbours ride along at zero so the blend's corners stay filled. */
+ *  point is that species itself, whichever of a shared spot it is, and its
+ *  neighbours ride along at zero so the blend's corners stay filled. */
 export function choose(dots: readonly (Spot & { id: string })[], at: Spot, id?: string) {
   const near = nearest(dots, at.x, at.y).map(({ index, weight }) => ({ id: dots[index].id, weight }));
   if (id === undefined || !dots.some(dot => dot.id === id)) return { ids: near.map(n => n.id), weights: near.map(n => n.weight) };

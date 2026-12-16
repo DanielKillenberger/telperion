@@ -159,22 +159,41 @@ describe("blending anywhere on the map", () => {
     }
   });
 
-  it("shares a spot equally between the species standing on it, as approaching it does", () => {
+  it("reads a shared spot as one place, so species standing together add no line of ties", () => {
     const dots = [{ x: .2, y: .2 }, { x: .5, y: .5 }, { x: .5, y: .5 }, { x: .9, y: .1 }, { x: .1, y: .9 }];
-    expect(nearest(dots, .5, .5)).toEqual([{ index: 1, weight: .5 }, { index: 2, weight: .5 }, { index: 0, weight: 0 }]);
-    // A hair away the two still hold half each: the point itself is no jump.
+    // On the spot and a hair beside it the first species there has it: no jump, and three places in the blend.
+    expect(nearest(dots, .5, .5)).toEqual([{ index: 1, weight: 1 }, { index: 0, weight: 0 }, { index: 3, weight: 0 }]);
     const beside = nearest(dots, .5 + 1e-7, .5);
-    expect(beside.map(n => n.index).slice(0, 2)).toEqual([1, 2]);
-    expect(beside[0].weight).toBeCloseTo(.5, 6);
-    expect(beside[1].weight).toBeCloseTo(.5, 6);
-    // Three on one spot share it in thirds.
-    expect(nearest([...dots, { x: .5, y: .5 }], .5, .5).map(n => n.weight)).toEqual([1 / 3, 1 / 3, 1 / 3]);
-    // A free point between them is the nearest three; a press on one of them is that one alone.
+    expect(beside[0].index).toBe(1);
+    expect(beside[0].weight).toBeCloseTo(1, 6);
+    expect(beside.map(n => n.index)).not.toContain(2);
+    // A free point is the nearest three places; a press on a species there is that one alone.
     const named = dots.map((dot, i) => ({ ...dot, id: "s" + i }));
-    expect(choose(named, { x: .5, y: .5 })).toEqual({ ids: ["s1", "s2", "s0"], weights: [.5, .5, 0] });
+    expect(choose(named, { x: .5, y: .5 })).toEqual({ ids: ["s1", "s0", "s3"], weights: [1, 0, 0] });
     expect(choose(named, { x: .5, y: .5 }, "s2")).toEqual({ ids: ["s2", "s1", "s0"], weights: [1, 0, 0] });
     // A species that has left the Library is not chosen by its old name.
     expect(choose(named, { x: .5, y: .5 }, "gone")).toEqual(choose(named, { x: .5, y: .5 }));
+  });
+
+  it("stays continuous across the bisector of two shared spots", () => {
+    // A and B stand together on the left, C and D together on the right, the rest farther off.
+    const dots = [{ x: .4, y: .5 }, { x: .4, y: .5 }, { x: .6, y: .5 }, { x: .6, y: .5 }, { x: .5, y: .95 }, { x: .5, y: .02 }];
+    const share = (x: number, y: number) => {
+      const row = Array(dots.length).fill(0);
+      for (const { index, weight } of nearest(dots, x, y)) row[index] = weight;
+      return row;
+    };
+    for (const y of [.3, .45, .5, .55, .7]) {
+      const left = share(.5 - 1e-6, y), on = share(.5, y), right = share(.5 + 1e-6, y);
+      for (const i of dots.keys()) {
+        expect(Math.abs(left[i] - on[i])).toBeLessThan(1e-4);
+        expect(Math.abs(right[i] - on[i])).toBeLessThan(1e-4);
+      }
+      // The two places hold the same share on the line between them, each through its first species.
+      expect(on[0]).toBeCloseTo(on[2], 9);
+      expect(on[1]).toBe(0);
+      expect(on[3]).toBe(0);
+    }
   });
 
   it("lets every species on a shared spot be chosen by pressing it again", () => {
