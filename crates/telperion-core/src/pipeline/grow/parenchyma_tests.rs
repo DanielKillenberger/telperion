@@ -1,8 +1,10 @@
 //! Cambial water-storage parenchyma (`cambial-storage-parenchyma`): dormant
 //! at zero, laid down year by year, smooth along the stem and across both
 //! rows, and sound through wood, roots, wind and blends.
-use super::arena::{mark_main_stem, Arena};
+use super::arena::{mark_main_stem, Arena, Segment, FLAG_ALIVE};
+use super::mechanics::{solve_sections, stress_of_section, AnnualSnapshot};
 use super::storage::collar_tissue;
+use super::traits::GRAVITY;
 use super::{GrowthSession, ModelConstants};
 use crate::pipeline::roots::Collar;
 use crate::presets::{Family, Preset};
@@ -73,7 +75,11 @@ fn radius(a: &Arena, i: usize) -> f64 {
 
 /// A segment's radius over the radius of its structural wood alone.
 fn swell(a: &Arena, i: usize) -> f64 {
-    (a.segs[i].section / (a.segs[i].section - a.seg_storage(i))).sqrt()
+    let st = a.seg_storage(i);
+    if st == 0.0 {
+        return 1.0;
+    }
+    (a.segs[i].section / (a.segs[i].section - st)).sqrt()
 }
 
 /// The living main stem from the collar up, as arena indices.
@@ -212,26 +218,38 @@ fn the_focus_walks_from_a_caudex_to_a_column_without_a_step() {
     assert!(mid_was > 1.8, "a column swells its middle {mid_was}");
 }
 
-/// R7: no neck. Up the main stem neither the radius nor the swelling ever
-/// rises, and no fork bears wood wider than the stem under it. A twig
-/// under 2 cm lays its wood down over other years than its parent, and may
-/// stand a hair wider (0.2 % measured at the row's bound). Where the
-/// deposit reaches the crown (a caudex keeps it at the collar, by its own
-/// law) a bough that carries a fifth of the crown keeps most of the swell
-/// of the stem it leaves.
-#[test]
-fn the_stem_tapers_into_its_boughs_without_a_neck() {
+/// R7 & `monotonic-parenchyma-taper`: no neck. Up the main stem and across
+/// every living fork, neither the radius nor the swelling rises above the
+/// parent. Where the deposit reaches the crown (a caudex keeps it at the
+/// collar, by its own law) a bough that carries a fifth of the crown keeps
+/// most of the swell of the stem it leaves.
+fn assert_tapers_without_a_neck(seed: u64) {
     const ROUNDING: f64 = 1.0 + 1e-9;
     for (deposit, focus) in [(8.0, 0.0), (8.0, 0.5), (8.0, 1.0), (12.0, 0.5)] {
-        let g = grown(&pachycaul(deposit, focus), 50);
+        let f = pachycaul(deposit, focus);
+        let mut g = GrowthSession::begin(f.traits.to_traits(), ModelConstants::default(), seed);
+        g.grow_to(50);
+        let snap = g.snapshot();
+        assert!(
+            snap.max_eps_flow < 1e-9 && snap.max_eps_stock < 1e-9,
+            "seed {seed} deposit {deposit} focus {focus}: flow={} stock={}",
+            snap.max_eps_flow,
+            snap.max_eps_stock
+        );
         let a = g.arena();
+        sound(a);
         for w in bole(a).windows(2) {
             let (below, above) = (radius(a, w[0]), radius(a, w[1]));
             assert!(
                 above <= below * ROUNDING,
-                "focus {focus}: {below} to {above}"
+                "seed {seed} deposit {deposit} focus {focus}: {below} to {above}"
             );
-            assert!(swell(a, w[1]) <= swell(a, w[0]) * ROUNDING, "focus {focus}");
+            assert!(
+                swell(a, w[1]) <= swell(a, w[0]) * ROUNDING,
+                "seed {seed} deposit {deposit} focus {focus}: bole swell {} to {}",
+                swell(a, w[0]),
+                swell(a, w[1])
+            );
         }
         let n = a.segs.len();
         let mut above = vec![0.0; n];
@@ -244,13 +262,36 @@ fn the_stem_tapers_into_its_boughs_without_a_neck() {
         for i in (1..n).filter(|&i| a.segs[i].alive()) {
             let p = a.segs[i].parent as usize;
             let (child, parent) = (radius(a, i), radius(a, p));
-            let hair = if child > 0.02 { ROUNDING } else { 1.005 };
-            assert!(child <= parent * hair, "focus {focus}: {i} at {child}");
+            assert!(
+                child <= parent * ROUNDING,
+                "seed {seed} deposit {deposit} focus {focus}: {i} at {child} > parent {p} at {parent}"
+            );
+            assert!(
+                swell(a, i) <= swell(a, p) * ROUNDING,
+                "seed {seed} deposit {deposit} focus {focus}: {i} swell {} > parent {p} swell {}",
+                swell(a, i),
+                swell(a, p)
+            );
             if focus >= 0.5 && above[i] >= 0.2 * above[0] && swell(a, p) > 1.5 {
                 let kept = (swell(a, i) - 1.0) / (swell(a, p) - 1.0);
-                assert!(kept > 0.5, "focus {focus}: bough {i} keeps {kept}");
+                assert!(
+                    kept > 0.5,
+                    "seed {seed} deposit {deposit} focus {focus}: bough {i} keeps {kept}"
+                );
             }
         }
+    }
+}
+
+#[test]
+fn the_stem_tapers_into_its_boughs_without_a_neck() {
+    assert_tapers_without_a_neck(42);
+}
+
+#[test]
+fn the_stem_tapers_without_a_neck_across_seeds() {
+    for seed in [1, 7, 13, 42] {
+        assert_tapers_without_a_neck(seed);
     }
 }
 
@@ -314,6 +355,329 @@ fn every_habit_builds_through_wood_roots_wind_and_blend() {
     let plain = grown(&Preset::DatePalm.parameters(), 30);
     assert!(palm.arena().storage.iter().all(|st| *st == 0.0));
     assert_eq!(digest(palm.arena()), digest(plain.arena()));
+}
+
+/// S1 regression (`monotonic-parenchyma-taper`): when capping a distal
+/// branch's parenchyma reduces its counterbalance against an opposing limb,
+/// the parent re-solves its mechanical load with the post-cap masses so final
+/// working stress, taper monotonicity, and carbon accounting all hold.
+#[test]
+fn capped_storage_preserves_working_stress_under_opposing_branches() {
+    let traits = pachycaul(12.0, 1.0).traits.to_traits();
+    let sigma_pa = traits.sigma_work_pa();
+    let seg = |parent: u32,
+               key: u64,
+               base: [f32; 3],
+               tip: [f32; 3],
+               len: f64,
+               path: f64,
+               sec: f64,
+               order: u8| {
+        let inv = 1.0 / len as f32;
+        Segment {
+            parent,
+            key,
+            drive: 0.0,
+            recruitment: 1.0,
+            base,
+            tip,
+            heading: [
+                (tip[0] - base[0]) * inv,
+                (tip[1] - base[1]) * inv,
+                (tip[2] - base[2]) * inv,
+            ],
+            side: [0.0, 1.0, 0.0],
+            length: len,
+            path_len: path,
+            section: sec,
+            sapwood: sec,
+            pa: 1.0,
+            peak_distal_leaf: 0.0,
+            dormant_buds: 0.0,
+            cohort_start: 0,
+            cohort_len: 0,
+            birth_year: 1,
+            bare_years: 0,
+            order,
+            flags: FLAG_ALIVE,
+            wound: 0,
+        }
+    };
+    for parent_st_prev in [0.0, 2.0e-4] {
+        let segs = vec![
+            seg(
+                u32::MAX,
+                1,
+                [0.0, 0.0, 0.0],
+                [0.0, 0.0, 1.0],
+                1.0,
+                1.0,
+                1.2e-3,
+                0,
+            ),
+            seg(0, 2, [0.0, 0.0, 1.0], [1.5, 0.0, 1.0], 1.5, 2.5, 1.0e-5, 1),
+            seg(0, 3, [0.0, 0.0, 1.0], [-2.0, 0.0, 1.0], 2.0, 3.0, 1.2e-3, 1),
+        ];
+        let st_prev = vec![parent_st_prev, 0.0, 0.0];
+        let snapshot = AnnualSnapshot::from_segments(&segs, &st_prev, 10.0);
+        let leaf = [0.0, 0.5, 2.0];
+        let fvol = [0.0, 0.001, 0.011];
+        let sol = solve_sections(&snapshot, &segs, &leaf, &fvol, &[], 5000.0, 0.0, &traits);
+        assert!(sol.t_final[0] > segs[0].section);
+        if parent_st_prev > 0.0 {
+            assert!(sol.st_final[1] > 0.0);
+        }
+
+        // Recompute exact gravity moments from the final deposited cross-sections.
+        let mut w_sub = [0.0; 3];
+        let mut q_sub = [[0.0; 2]; 3];
+        for i in (0..3).rev() {
+            let s = &segs[i];
+            let b = s.base_v3();
+            let t = s.tip_v3();
+            let mid = [0.5 * (t[0] - b[0]), 0.5 * (t[1] - b[1])];
+            let w_org = leaf[i] * traits.leaf_wet_kg_m2 + fvol[i] * traits.rho_green;
+            let w_own = traits.rho_green * sol.t_final[i] * s.length;
+            let qx = q_sub[i][0] + (w_org + w_own) * mid[0];
+            let qy = q_sub[i][1] + (w_org + w_own) * mid[1];
+            let m_nm = GRAVITY * qx.hypot(qy);
+            let ts = sol.t_final[i] - sol.st_final[i];
+            let stress = stress_of_section(m_nm, ts);
+            assert!(
+                stress <= 1.001 * sigma_pa + 1e-3,
+                "parent_st_prev {parent_st_prev} seg {i}: post-cap stress {:.3} MPa > working {:.3} MPa (t={:.6e}, st={:.6e})",
+                stress * 1e-6,
+                sigma_pa * 1e-6,
+                sol.t_final[i],
+                sol.st_final[i]
+            );
+            if s.parent != u32::MAX {
+                let p = s.parent as usize;
+                let pb = segs[p].base_v3();
+                let w_here = w_sub[i] + w_org + w_own;
+                w_sub[p] += w_here;
+                q_sub[p][0] += qx + w_here * (b[0] - pb[0]);
+                q_sub[p][1] += qy + w_here * (b[1] - pb[1]);
+            }
+        }
+        let ts_0 = sol.t_final[0] - sol.st_final[0];
+        let q_0 = sol.st_final[0] / ts_0;
+        for c in [1usize, 2] {
+            let ts_c = sol.t_final[c] - sol.st_final[c];
+            assert!(sol.t_final[c] <= sol.t_final[0] * (1.0 + 1e-9));
+            assert!(sol.st_final[c] / ts_c <= q_0 * (1.0 + 1e-9));
+            assert!(sol.st_final[c] >= st_prev[c]);
+        }
+        let want_db: f64 = (0..3)
+            .map(|i| {
+                let ts_prev_i = snapshot.t_prev[i] - st_prev[i];
+                let ts_i = sol.t_final[i] - sol.st_final[i];
+                let d_t = ts_i - ts_prev_i;
+                let d_st = sol.st_final[i] - st_prev[i];
+                (d_t * traits.rho_c() + d_st * traits.rho_storage_c()) * segs[i].length
+            })
+            .sum();
+        assert!(
+            (sol.d_b_wood - want_db).abs() <= 1e-12 * want_db.max(1.0),
+            "d_b_wood {} != expected {}",
+            sol.d_b_wood,
+            want_db
+        );
+    }
+}
+
+/// S1 & S2 Round-2/3 regression (`monotonic-parenchyma-taper`): even when one
+/// slow-converging opposing-branch chain needs conservative completion, only
+/// the non-converged subtree freezes at `st_prev`; unrelated branches keep
+/// normal parenchyma deposition so working stress, taper/swell monotonicity,
+/// bough swell retention, and carbon balance all hold across the whole tree.
+#[test]
+fn slow_converging_opposing_chain_meets_working_stress_on_final_masses() {
+    let mut traits = pachycaul(4.0, 1.0).traits.to_traits();
+    traits.secondary_growth = 1.0;
+    traits.rho_green = 1000.0;
+    traits.leaf_wet_kg_m2 = 0.4;
+    traits.working_stress_mpa = 13.0;
+    let sigma_pa = traits.sigma_work_pa();
+    let k = 0.000_114_493_585_711_766_21_f64;
+    let seg = |parent: u32,
+               key: u64,
+               base: [f32; 3],
+               tip: [f32; 3],
+               len: f64,
+               path: f64,
+               sec: f64,
+               sap: f64,
+               order: u8| {
+        let inv = 1.0 / len as f32;
+        Segment {
+            parent,
+            key,
+            drive: 0.0,
+            recruitment: 1.0,
+            base,
+            tip,
+            heading: [
+                (tip[0] - base[0]) * inv,
+                (tip[1] - base[1]) * inv,
+                (tip[2] - base[2]) * inv,
+            ],
+            side: [0.0, 1.0, 0.0],
+            length: len,
+            path_len: path,
+            section: sec,
+            sapwood: sap,
+            pa: 1.0,
+            peak_distal_leaf: 0.0,
+            dormant_buds: 0.0,
+            cohort_start: 0,
+            cohort_len: 0,
+            birth_year: 1,
+            bare_years: 0,
+            order,
+            flags: FLAG_ALIVE,
+            wound: 0,
+        }
+    };
+    let segs = vec![
+        seg(
+            u32::MAX,
+            1,
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0],
+            1.0,
+            1.0,
+            130.0 * k,
+            130.0 * k,
+            0,
+        ),
+        seg(
+            0,
+            2,
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, 2.0],
+            1.0,
+            2.0,
+            6.0 * k,
+            6.0 * k,
+            0,
+        ),
+        seg(1, 3, [0.0, 0.0, 2.0], [2.0, 0.0, 2.0], 2.0, 4.0, k, k, 1),
+        seg(
+            0,
+            4,
+            [0.0, 0.0, 1.0],
+            [-2.0, 0.0, 1.0],
+            2.0,
+            3.0,
+            30.0 * k,
+            30.0 * k,
+            1,
+        ),
+        // Unrelated nearly-vertical branch + child attached to root (S2).
+        seg(
+            0,
+            5,
+            [0.0, 0.0, 1.0],
+            [0.0, 0.01, 2.0],
+            1.000_05,
+            2.000_05,
+            3.0e-6,
+            1.0e-6,
+            1,
+        ),
+        seg(
+            4,
+            6,
+            [0.0, 0.01, 2.0],
+            [0.0, 0.02, 3.0],
+            1.000_05,
+            3.000_1,
+            2.7e-6,
+            0.9e-6,
+            2,
+        ),
+    ];
+    let st_prev = vec![100.0 * k, 0.0, 0.0, 0.0, 2.0e-6, 1.8e-6];
+    let snapshot = AnnualSnapshot::from_segments(&segs, &st_prev, 10.0);
+    let leaf = [0.0, 0.0, 0.1, 0.0, 0.03, 0.0];
+    let fvol = [
+        0.0,
+        0.0,
+        0.001_791_897_371_388_259_3,
+        0.068_772_995_075_095_96,
+        0.0,
+        0.0,
+    ];
+    let sol = solve_sections(&snapshot, &segs, &leaf, &fvol, &[], 1.0, 0.0, &traits);
+
+    let mut w_sub = [0.0; 6];
+    let mut q_sub = [[0.0; 2]; 6];
+    for i in (0..6).rev() {
+        let s = &segs[i];
+        let b = s.base_v3();
+        let t = s.tip_v3();
+        let mid = [0.5 * (t[0] - b[0]), 0.5 * (t[1] - b[1])];
+        let w_org = leaf[i] * traits.leaf_wet_kg_m2 + fvol[i] * traits.rho_green;
+        let w_own = traits.rho_green * sol.t_final[i] * s.length;
+        let qx = q_sub[i][0] + (w_org + w_own) * mid[0];
+        let qy = q_sub[i][1] + (w_org + w_own) * mid[1];
+        let m_nm = GRAVITY * qx.hypot(qy);
+        let ts = sol.t_final[i] - sol.st_final[i];
+        let stress = stress_of_section(m_nm, ts);
+        assert!(
+            stress <= 1.001 * sigma_pa + 1e-3,
+            "seg {i}: post-cap stress {:.4} MPa > working {:.3} MPa (t={:.6e}, st={:.6e})",
+            stress * 1e-6,
+            sigma_pa * 1e-6,
+            sol.t_final[i],
+            sol.st_final[i]
+        );
+        if s.parent != u32::MAX {
+            let p = s.parent as usize;
+            let pb = segs[p].base_v3();
+            let w_here = w_sub[i] + w_org + w_own;
+            w_sub[p] += w_here;
+            q_sub[p][0] += qx + w_here * (b[0] - pb[0]);
+            q_sub[p][1] += qy + w_here * (b[1] - pb[1]);
+        }
+    }
+    for i in 1..6 {
+        let p = segs[i].parent as usize;
+        let ts_p = sol.t_final[p] - sol.st_final[p];
+        let ts_i = sol.t_final[i] - sol.st_final[i];
+        assert!(sol.st_final[i] >= st_prev[i]);
+        assert!(
+            sol.st_final[i] / ts_i <= (sol.st_final[p] / ts_p) * (1.0 + 1e-9),
+            "seg {i} swell {:.4} > parent {p} swell {:.4}",
+            (sol.t_final[i] / ts_i).sqrt(),
+            (sol.t_final[p] / ts_p).sqrt()
+        );
+        assert!(sol.t_final[i] <= sol.t_final[p] * (1.0 + 1e-9));
+    }
+    // The unrelated branch keeps depositing parenchyma and retains >50% of root swell.
+    assert!(sol.st_final[4] > st_prev[4]);
+    let sw_root = (sol.t_final[0] / (sol.t_final[0] - sol.st_final[0])).sqrt();
+    let sw_bough = (sol.t_final[4] / (sol.t_final[4] - sol.st_final[4])).sqrt();
+    assert!(
+        (sw_bough - 1.0) / (sw_root - 1.0) > 0.5,
+        "unrelated bough swell {sw_bough:.4} vs root {sw_root:.4}"
+    );
+    let want_db: f64 = (0..6)
+        .map(|i| {
+            let ts_prev_i = snapshot.t_prev[i] - st_prev[i];
+            let ts_i = sol.t_final[i] - sol.st_final[i];
+            let d_t = ts_i - ts_prev_i;
+            let d_st = sol.st_final[i] - st_prev[i];
+            (d_t * traits.rho_c() + d_st * traits.rho_storage_c()) * segs[i].length
+        })
+        .sum();
+    assert!(
+        (sol.d_b_wood - want_db).abs() <= 1e-12 * want_db.max(1.0),
+        "d_b_wood {} != expected {}",
+        sol.d_b_wood,
+        want_db
+    );
 }
 
 /// R9: the roots are of the collar's tissue: they reach with its structural wood
