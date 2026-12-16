@@ -26,12 +26,14 @@ const USAGE = `Usage: node scripts/demo/render-codex-composite.mjs --rollout <js
   --align <how>      wall (default): both on their recorded clocks;
                      start: the rollout's first event on the recording's first frame
   --start <s>        skip this many session seconds first (default 0)
-  --duration <s>     stop after this many session seconds (default: to the end)`;
+  --duration <s>     stop after this many session seconds (default: to the end)
+  --show-full-prompt show each prompt whole, harness instructions included
+                     (default: its heading and first paragraph, without them)`;
 
 /** The command line as options; throws the sentence to print on a bad one.
  *  @param {string[]} argv */
 export function parse(argv) {
-  const options = { rollout: "", browser: "", session: "", out: "", speedMap: [], align: "wall", start: 0, duration: Infinity };
+  const options = { rollout: "", browser: "", session: "", out: "", speedMap: [], align: "wall", start: 0, duration: Infinity, fullPrompt: false };
   const seconds = (flag, raw) => {
     if (!/^\d+(\.\d+)?$/.test(raw)) throw Error(flag + " takes seconds");
     return Number(raw);
@@ -45,6 +47,7 @@ export function parse(argv) {
     else if (arg === "--out") options.out = resolve(value());
     else if (arg === "--speed-map") options.speedMap = parseSpeedMap(value());
     else if (arg === "--align") options.align = value();
+    else if (arg === "--show-full-prompt") options.fullPrompt = true;
     else if (arg === "--start") options.start = seconds(arg, value());
     else if (arg === "--duration") options.duration = seconds(arg, value());
     else throw Error("Unknown option " + arg);
@@ -92,7 +95,7 @@ export function ffmpegArgs({ browser, out }, pieces, videoOffset) {
 
 async function main() {
   const options = parse(process.argv.slice(2));
-  const rollout = parseRollout(readFileSync(options.rollout, "utf8"));
+  const rollout = parseRollout(readFileSync(options.rollout, "utf8"), options);
   if (!rollout.events.length) throw Error("No events in " + options.rollout + ": is it a Codex rollout?");
   const session = JSON.parse(readFileSync(options.session, "utf8"));
   if (!Number.isFinite(session.start_epoch_ms)) throw Error(options.session + " has no start_epoch_ms");

@@ -8,7 +8,7 @@
 // are read where they exist; a rollout without them is read from its
 // `response_item` records.
 
-/** @typedef {{ kind: "user", t: number, text: string }
+/** @typedef {{ kind: "user", t: number, text: string, whole: boolean }
  *   | { kind: "thinking" | "say", t: number, end: number, text: string }
  *   | { kind: "shell", t: number, end: number, command: string, read: string | null, output: string, ok: boolean }
  *   | { kind: "mcp", t: number, end: number, server: string, tool: string, args: Record<string, unknown>,
@@ -90,11 +90,11 @@ function diffStat(change) {
 }
 
 /** One `item_completed` as events. */
-function fromItem(payload, names) {
+function fromItem(payload, names, full) {
   const { item } = payload;
   const end = payload.completed_at_ms, t = payload.started_at_ms ?? end;
   switch (item.type) {
-    case "UserMessage": return [{ kind: "user", t: end, text: redact(texts(item.content)) }];
+    case "UserMessage": return [prompt(texts(item.content), end, full)];
     case "AgentMessage": return [{ kind: "say", t, end, text: redact(texts(item.content)) }];
     case "Reasoning": return [{ kind: "thinking", t, end, text: redact(texts([...(item.summary_text ?? []), ...(item.raw_content ?? [])])) }];
     case "CommandExecution": return [shell(item, t, end)];
@@ -108,6 +108,21 @@ function fromItem(payload, names) {
     default: return [];
   }
 }
+
+const HARNESS = [
+  /\[MergeFoundry[^\]\n]*\][\s\S]*?(?:\[\/MergeFoundry[^\]\n]*\]|$)/g,
+  /^(?:Set by the operator's request|Keep using the selected provider)[^\n]*(?:\n(?!\n)[^\n]*)*/gm,
+  /^#{1,6} How to Work[^\n]*\n[\s\S]*?(?=^#{1,6} |$(?![\s\S]))/gm,
+];
+/** A prompt without what the harness wrapped round it: its routing lines, its
+ *  bracketed sections and the working rules it hands the agent.
+ *  @param {string} text */
+export function withoutHarness(text) {
+  let own = text;
+  for (const pattern of HARNESS) own = own.replace(pattern, "");
+  return own.replace(/\n{3,}/g, "\n\n").trim();
+}
+const prompt = (said, t, full) => ({ kind: "user", t, text: redact(full ? said : withoutHarness(said)), whole: full });
 
 /** A harness note the model was handed as a user turn, not a person's prompt. */
 const injected = text => /^\s*<(?:user_instructions|environment_context|system-reminder|turn_aborted|multi_agent)/.test(text);
@@ -127,8 +142,9 @@ function fromCall(payload, t, output, end) {
 
 /** The rollout as events in time order, with its model, the MCP server it
  *  called most and the running token total.
- *  @param {string} text the JSONL file */
-export function parseRollout(text) {
+ *  @param {string} text the JSONL file
+ *  @param {{ fullPrompt?: boolean }} [options] fullPrompt keeps each prompt as the harness sent it */
+export function parseRollout(text, { fullPrompt = false } = {}) {
   const records = [];
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
@@ -139,7 +155,7 @@ export function parseRollout(text) {
   /** @type {Event[]} */
   const events = [];
   const names = { last: null };
-  for (const record of items) events.push(...fromItem({ completed_at_ms: stamp(record), ...record.payload }, names));
+  for (const record of items) events.push(...fromItem({ completed_at_ms: stamp(record), ...record.payload }, names, fullPrompt));
 
   const calls = new Map(), outputs = new Map();
   for (const record of records) {
@@ -161,7 +177,7 @@ export function parseRollout(text) {
     if (payload.type !== "message") continue;
     const said = texts(payload.content);
     if (payload.role === "assistant") events.push({ kind: "say", t, end: t, text: redact(said) });
-    if (payload.role === "user" && !injected(said)) events.push({ kind: "user", t, text: redact(said) });
+    if (payload.role === "user" && !injected(said)) events.push(prompt(said, t, fullPrompt));
   }
   events.sort((a, b) => a.t - b.t);
 

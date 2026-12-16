@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { ffmpegArgs, parse as compositeOptions, span } from "./render-codex-composite.mjs";
-import { parseRollout, parseSpeedMap, redact, timeline } from "./rollout.mjs";
+import { parseRollout, parseSpeedMap, redact, timeline, withoutHarness } from "./rollout.mjs";
 import { framesDue, parse as studioOptions } from "./start-rehearsal-studio.mjs";
 import { toBlocks } from "./terminal-view.mjs";
 
@@ -143,4 +143,42 @@ it("owes the encoder one frame per tick of the wall clock", () => {
 it("refuses a state directory that is the repository or holds it", () => {
   for (const dir of ["", ".", "..", "/"]) expect(() => studioOptions(["--db-dir", dir]), dir).toThrow("--db-dir");
   expect(studioOptions(["--db-dir", "state/rehearsal"]).dbDir).toMatch(/\/state\/rehearsal$/);
+});
+
+it("opens on the prompt's own words, not the harness's, and leaves the rest of the session verbatim", () => {
+  const asked = "Author a river birch from docs/demo/rehearsal-dossiers/river-birch.md. My live session code is K7M4-Q2P9.";
+  const wrapped = [
+    "Set by the operator's request, which comes before the repository's instruction files: this runs on Main Codex.",
+    "Keep using the selected provider account for inference.\nDo not print managed credentials.",
+    "## Mission: Live Botanical Authoring Rehearsal",
+    "You are connected to a **live** Studio through the `telperion` MCP server.",
+    "Author three species from their dossiers.",
+    "## How to Work (Important)\nViewers will watch.\n- Connect first.\n  1. Start from a neutral base.",
+    "## Final Report\nReturn a concise report.",
+    "[MergeFoundry Flow-Next One]\nRead the Flow skill.\n[/MergeFoundry Flow-Next One]",
+    "[MergeFoundry visual replies]\nThe operator reads this session.\n\n- `--chart-1`: series 1\n[/MergeFoundry visual replies]",
+  ].join("\n\n");
+  expect(sample).toContain(asked);
+  const harnessed = sample.replace(asked, JSON.stringify(wrapped).slice(1, -1));
+  const plain = parseRollout(sample), shown = parseRollout(harnessed), whole = parseRollout(harnessed, { fullPrompt: true });
+
+  expect(withoutHarness(wrapped)).toBe("## Mission: Live Botanical Authoring Rehearsal\n\nYou are connected to a **live** Studio through the `telperion` MCP server.\n\n" +
+    "Author three species from their dossiers.\n\n## Final Report\nReturn a concise report.");
+  expect(withoutHarness(asked)).toBe(asked);
+  const opening = toBlocks(shown.events).find(block => block.cls === "b user").html;
+  expect(opening).toContain("Mission: Live Botanical Authoring Rehearsal\nYou are connected to a live Studio through the telperion MCP server.\n… +3 lines");
+  expect(opening).not.toMatch(/operator|selected provider|MergeFoundry|How to Work|Viewers|chart-1|##/);
+  expect(toBlocks(whole.events).find(block => block.cls === "b user").html).toMatch(/Set by the operator[\s\S]*How to Work[\s\S]*\[\/MergeFoundry visual replies\]/);
+  // A prompt with nothing wrapped round it is shown as it was.
+  expect(toBlocks(plain.events).find(block => block.cls === "b user").html).toContain(asked);
+
+  // Thinking, dossier reads, MCP calls, critiques and the publish banner are untouched either way.
+  const rest = rollout => rollout.events.filter(event => event.kind !== "user");
+  expect(rest(shown)).toEqual(rest(plain));
+  expect(rest(whole)).toEqual(rest(plain));
+  const drawn = rollout => toBlocks(rollout.events).filter(block => block.cls !== "b user");
+  expect(drawn(shown)).toEqual(drawn(plain));
+  expect(rest(plain).map(event => event.kind)).toEqual(["thinking", "shell", "mcp", "say", "mcp", "mcp", "say", "mcp", "mcp", "mcp", "say"]);
+  expect(JSON.stringify(drawn(shown))).toMatch(/dossier comes first[\s\S]*river-birch\.md[\s\S]*River birch/);
+  expect(compositeOptions(["--rollout", "r", "--browser", "b", "--session", "s", "--out", "o", "--show-full-prompt"]).fullPrompt).toBe(true);
 });

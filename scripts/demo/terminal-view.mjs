@@ -89,6 +89,14 @@ function resultHtml({ tool, result, error, image, published }) {
   return facts.length ? `<div class="out"><div class="l">${tool === "capture_view" ? "" : "✓ "}${esc(facts.join(" · "))}</div></div>` : "";
 }
 
+/** A prompt's opening: its heading and first paragraph, as plain lines. */
+function opening(text) {
+  const all = text.split("\n").filter(line => line.trim());
+  const body = all.findIndex(line => !/^#{1,6} /.test(line));
+  const kept = all.slice(0, Math.max(body, 0) + 1).slice(-2).map(line => line.replace(/^#{1,6} /, "").replace(/\*\*|`/g, ""));
+  return { kept, more: all.length - Math.max(body, 0) - 1 };
+}
+
 /** The events as blocks: a call when it starts, its result when it returns.
  *  @param {Event[]} events @returns {Block[]} */
 export function toBlocks(events) {
@@ -98,7 +106,7 @@ export function toBlocks(events) {
   for (const event of events) {
     const { t } = event;
     if (event.kind === "user") {
-      const { kept, more } = lines(event.text, 14);
+      const { kept, more } = event.whole ? { kept: event.text.split("\n"), more: 0 } : opening(event.text);
       blocks.push({ t, cls: "b user", html: `<span class="m">›</span><div class="x">${esc(kept.join("\n"))}${more > 0 ? `\n… +${more} lines` : ""}</div>` });
     } else if (event.kind === "say") {
       blocks.push({ t, end: event.end, cls: "b say", html: `<span class="m">●</span><div class="x"></div>`, stream: event.text });
