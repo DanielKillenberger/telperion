@@ -206,6 +206,8 @@ const HELD: &[&str] = &[
     "/traits/wood/storageParenchyma",
     // basitony-multistem: dormant at 0 across all 12 shipped presets.
     "/traits/form/basitony",
+    // umbellate-crown-release: dormant at 0 across all 12 shipped presets.
+    "/traits/form/crownArrest",
 ];
 
 fn family(id: &str) -> Family {

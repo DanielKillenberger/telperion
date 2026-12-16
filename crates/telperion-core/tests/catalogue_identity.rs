@@ -86,7 +86,8 @@ fn every_preset_is_the_family_it_was() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401), keeps 5 live /skeleton/bias/supernatural rows, compacts wires 0..400.
-        3_657_717_037_434_084_661,
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401 (402 total rows).
+        12_494_626_172_031_983_727,
         "{}",
         digest(&text)
     );
@@ -169,7 +170,8 @@ fn every_walk_is_the_walk_it_was() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
-        13_243_479_543_869_285_533,
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
+        77_819_449_776_792_206,
         "{}",
         digest(&text)
     );
@@ -216,7 +218,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401) and tests supernatural optional overrides.
-        6_490_389_425_009_074_191,
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
+        2_881_411_051_584_656_225,
         "{}",
         digest(&text)
     );
@@ -296,7 +299,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // cambial-storage-parenchyma appends /traits/wood/{storageParenchyma,storageFocus} at wires 473-474.
         // basitony-multistem appends /traits/form/basitony at wire 475.
         // retire-80-dead-legacy-rows retires 75 dead legacy rows (476 -> 401).
-        9_929_623_533_602_661_149,
+        // umbellate-crown-release appends /traits/form/crownArrest at wire 401.
+        17_221_578_798_350_380_699,
         "{}",
         digest(&text)
     );
