@@ -1345,17 +1345,11 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
                 traced.curve.points[first + 1].radius,
             )
         };
-    // 1. C-S10 sapling case: 20 mm collar + 1.968 mm emerging spring sprout stays strictly unaffected.
-    let (sap_none_p, sap_none_r1) = fork_samples(0.020, 0.018, 0.014, None);
-    let (sap_spr_p, sap_spr_r1) = fork_samples(0.020, 0.018, 0.014, Some(0.001_968));
-    assert_eq!(sap_none_p, sap_spr_p);
-    assert_eq!(sap_none_r1, sap_spr_r1);
-
-    // 2. C-S11 / K-S13 / I-S14: both socket position and first-ring radius remain continuous
-    //    across the maturity activation onset (`0.012 m` on 0.14 m collar, where `r / r_ref > 0.04`).
+    // 1. C-S11 / K-S13 / I-S14: both socket position and first-ring radius remain continuous
+    //    across the `0.04 * r_ref` maturity onset (`0.0056 m` on 0.14 m collar) with zero pinch.
     let (p_none, r1_none) = fork_samples(0.14, 0.12, 0.085, None);
-    let (p_below, r1_below) = fork_samples(0.14, 0.12, 0.085, Some(0.011_999));
-    let (p_above, r1_above) = fork_samples(0.14, 0.12, 0.085, Some(0.012_001));
+    let (p_below, r1_below) = fork_samples(0.14, 0.12, 0.085, Some(0.005_599_9));
+    let (p_above, r1_above) = fork_samples(0.14, 0.12, 0.085, Some(0.005_600_1));
     assert_eq!(p_none, p_below);
     assert_eq!(r1_none, r1_below);
     assert!(
@@ -1363,9 +1357,9 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
         "maturity onset must not jump fork socket or first-ring radius: p=({p_below:?} -> {p_above:?}), r1=({r1_below:.6} -> {r1_above:.6})"
     );
 
-    // 3. Monotone progression from maturity onset (`0.012 m`) to full mature stool (`0.035 m`).
+    // 2. Monotone progression from maturity onset (`0.0056 m`) to full mature stool (`0.032 m`).
     let mut prev = p_above;
-    for r in [0.015, 0.020, 0.026, 0.032, 0.035] {
+    for r in [0.008, 0.012, 0.018, 0.024, 0.032] {
         let (cur, _) = fork_samples(0.14, 0.12, 0.085, Some(r));
         assert!(
             cur.y <= prev.y + 1e-6,
@@ -1378,78 +1372,113 @@ fn spring_first_basal_sprout_does_not_jump_existing_low_fork() {
         "mature basal clump must ground the low codominant fork cleanly to y=0: {prev:?}"
     );
 
-    // 4. Real spring conversion across `shoot_elong = 0.009 -> 0.011` at the first basal birth year
-    //    on a grown multi-stem specimen: pre-existing runs remain identical across sprout appearance.
+    // 3. C-S10: real spring conversion across `shoot_elong = 0.009 -> 0.011` at the first basal
+    //    birth year on both 1x and 20x supernatural scaling: `basal_maturity` stays strictly 0.0
+    //    across the 0.01 spring visibility threshold and pre-existing trunk runs do not jump.
     let mc = ModelConstants::default();
-    let fam = common_hazel_family(13, 0.95);
-    let traits = fam.traits.to_traits();
-    let input = GrowInput::of(&fam).expect("grow input");
-    let mut found_emergence = false;
-    for yr in 1..=6u32 {
-        let g = grow_closed_loop(&traits, &mc, 13, yr);
-        let t_lo = super::convert::tree_from_parts(
-            &g.arena,
-            &g.light,
-            &g.sagged,
-            yr,
-            &traits,
-            &input,
-            super::convert::SeasonPose {
-                shoot_elong: 0.009,
-                ..super::convert::SeasonPose::summer()
-            },
-        )
-        .expect("spring 0.009");
-        let t_hi = super::convert::tree_from_parts(
-            &g.arena,
-            &g.light,
-            &g.sagged,
-            yr,
-            &traits,
-            &input,
-            super::convert::SeasonPose {
-                shoot_elong: 0.011,
-                ..super::convert::SeasonPose::summer()
-            },
-        )
-        .expect("spring 0.011");
-        if t_lo.basal_reiters.is_empty() && !t_hi.basal_reiters.is_empty() {
-            found_emergence = true;
-            let tr_lo =
-                surface::traced_with(&t_lo, fam.skeleton.envelope.height, &fam.surface, true, 0.0)
-                    .expect("lo curve");
-            let tr_hi =
-                surface::traced_with(&t_hi, fam.skeleton.envelope.height, &fam.surface, true, 0.0)
-                    .expect("hi curve");
-            // Every trunk-attached non-basal run present before emergence keeps continuous socket & r1.
-            for run_lo in tr_lo.curve.runs.iter().skip(1) {
-                if run_lo.root || run_lo.parent != 0 || run_lo.count < 2 {
-                    continue;
-                }
-                let p0_lo = tr_lo.curve.points[run_lo.first as usize];
-                let p1_lo = tr_lo.curve.points[run_lo.first as usize + 1];
-                let matched = tr_hi.curve.runs.iter().skip(1).any(|run_hi| {
-                    if run_hi.root || run_hi.parent != 0 || run_hi.count < 2 {
-                        return false;
-                    }
-                    let p0_hi = tr_hi.curve.points[run_hi.first as usize];
-                    let p1_hi = tr_hi.curve.points[run_hi.first as usize + 1];
-                    p0_lo.centre.distance(p0_hi.centre) < 1e-3
-                        && (p1_lo.radius - p1_hi.radius).abs() < 1e-3
-                });
-                assert!(
-                    matched,
-                    "year {yr} spring emergence (0.009->0.011) jumped existing trunk fork at {:?}",
-                    p0_lo.centre
-                );
-            }
-            break;
+    for sup_scale in [1.0_f64, 20.0_f64] {
+        let mut fam = common_hazel_family(13, 0.95);
+        if sup_scale > 1.0 {
+            fam.supernatural.enabled = true;
+            fam.supernatural.scale = sup_scale;
         }
+        let traits = fam.traits.to_traits();
+        let input = GrowInput::of(&fam).expect("grow input");
+        let mut found_emergence = false;
+        for yr in 1..=6u32 {
+            let g = grow_closed_loop(&traits, &mc, 13, yr);
+            let t_lo = super::convert::tree_from_parts(
+                &g.arena,
+                &g.light,
+                &g.sagged,
+                yr,
+                &traits,
+                &input,
+                super::convert::SeasonPose {
+                    shoot_elong: 0.009,
+                    ..super::convert::SeasonPose::summer()
+                },
+            )
+            .expect("spring 0.009");
+            let t_hi = super::convert::tree_from_parts(
+                &g.arena,
+                &g.light,
+                &g.sagged,
+                yr,
+                &traits,
+                &input,
+                super::convert::SeasonPose {
+                    shoot_elong: 0.011,
+                    ..super::convert::SeasonPose::summer()
+                },
+            )
+            .expect("spring 0.011");
+            if t_lo.basal_reiters.is_empty() && !t_hi.basal_reiters.is_empty() {
+                found_emergence = true;
+                assert_eq!(
+                    t_hi.basal_maturity,
+                    Some(0.0),
+                    "scale={sup_scale} yr={yr}: spring sprout at shoot_elong=0.011 must have zero basal_maturity"
+                );
+                let tr_lo = surface::traced_with(
+                    &t_lo,
+                    fam.skeleton.envelope.height,
+                    &fam.surface,
+                    true,
+                    0.0,
+                )
+                .expect("lo curve");
+                let tr_hi = surface::traced_with(
+                    &t_hi,
+                    fam.skeleton.envelope.height,
+                    &fam.surface,
+                    true,
+                    0.0,
+                )
+                .expect("hi curve");
+                // Trunk centerline itself stays continuous (no smooth_thick_centerline step jump).
+                let trunk_lo = &tr_lo.curve.runs[0];
+                let trunk_hi = &tr_hi.curve.runs[0];
+                let n_trunk = trunk_lo.count.min(trunk_hi.count) as usize;
+                for k in 0..n_trunk {
+                    let pt_lo = tr_lo.curve.points[trunk_lo.first as usize + k];
+                    let pt_hi = tr_hi.curve.points[trunk_hi.first as usize + k];
+                    assert!(
+                        pt_lo.centre.distance(pt_hi.centre) < 1e-3 * sup_scale,
+                        "scale={sup_scale} year {yr} spring emergence jumped trunk sample {k}: {:?} -> {:?}",
+                        pt_lo.centre,
+                        pt_hi.centre
+                    );
+                }
+                for run_lo in tr_lo.curve.runs.iter().skip(1) {
+                    if run_lo.root || run_lo.parent != 0 || run_lo.count < 2 {
+                        continue;
+                    }
+                    let p0_lo = tr_lo.curve.points[run_lo.first as usize];
+                    let p1_lo = tr_lo.curve.points[run_lo.first as usize + 1];
+                    let matched = tr_hi.curve.runs.iter().skip(1).any(|run_hi| {
+                        if run_hi.root || run_hi.parent != 0 || run_hi.count < 2 {
+                            return false;
+                        }
+                        let p0_hi = tr_hi.curve.points[run_hi.first as usize];
+                        let p1_hi = tr_hi.curve.points[run_hi.first as usize + 1];
+                        p0_lo.centre.distance(p0_hi.centre) < 1e-3 * sup_scale
+                            && (p1_lo.radius - p1_hi.radius).abs() < 1e-3 * sup_scale
+                    });
+                    assert!(
+                        matched,
+                        "scale={sup_scale} year {yr} spring emergence (0.009->0.011) jumped existing trunk fork at {:?}",
+                        p0_lo.centre
+                    );
+                }
+                break;
+            }
+        }
+        assert!(
+            found_emergence,
+            "scale={sup_scale}: expected first basal emergence year within years 1..=6"
+        );
     }
-    assert!(
-        found_emergence,
-        "expected first basal emergence year within years 1..=6 on Common Hazel seed 13"
-    );
 }
 
 #[cfg(feature = "geometry")]

@@ -219,6 +219,11 @@ pub struct Tree {
     /// single-stem or dormant presets keep their exact surface socket geometry.
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) basal_reiters: Vec<u32>,
+    /// Continuous basal-clump maturity `∈ [0, 1]` computed from spring-weighted
+    /// basal stem radii relative to structural collar wood radius prior to
+    /// supernatural scaling (`None` when dormant or on hand-built trees).
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) basal_maturity: Option<f64>,
     /// Structural wood collar radius `r_wood` (metres) when storage parenchyma
     /// widens the outer collar (`collar.wood_radius < 1.0`); `0.0` otherwise
     /// (meaning `nodes[0].radius` is used identically).

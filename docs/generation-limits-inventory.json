@@ -1561,6 +1561,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive-denominator guard when normalising spring-weighted basal stem radius against structural collar wood radius for `Tree::basal_maturity` (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -4915,7 +4921,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": "if tree . basal_reiters . is_empty ( ) | | samples . len ( ) < 4 {",
+    "site": "if tree . basal_reiters . is_empty ( ) | | tree . nodes . is_empty ( ) | | samples . len ( ) < 4 {",
     "classification": "algorithm",
     "reason": "Exact O(1) dormancy fast-path when `basal_reiters` is empty and minimum-interior-point guard for centerline filtering; sets no cap (basitony-multistem)."
   },
@@ -4969,9 +4975,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": "if basal_maturity < = 0 . 0 {",
+    "site": "if maturity < = 0 . 0 {",
     "classification": "algorithm",
     "reason": "Early return when emerging spring basal sprouts are below maturity onset so existing low forks stay unaffected (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if maturity < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Early return in `smooth_thick_centerline` when emerging spring basal sprouts are below maturity onset so trunk centerlines stay continuous across spring budbreak (basitony-multistem)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",

@@ -11,7 +11,7 @@ use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
 use super::twigs::{append_carried_twigs, SegSpan};
 use super::{ExternalCanopy, Occluder};
-use crate::math::{Transcendental, Vec3};
+use crate::math::{smoothstep, Transcendental, Vec3};
 use crate::pipeline::bias::SupernaturalParams;
 use crate::pipeline::foliage::{establishment, waited, CanopyParams};
 use crate::pipeline::GrowInput;
@@ -403,6 +403,7 @@ fn convert_parts(
     };
     let mut basal_stations: Vec<(u32, f64, f64)> = Vec::new();
     let mut basal_reiters: Vec<u32> = Vec::new();
+    let mut max_basal_eff_r = 0.0_f64;
     if has_reiter {
         let mut total_basal = 0usize;
         for i in 0..n {
@@ -896,6 +897,8 @@ fn convert_parts(
             }
             if has_reiter && st == 1 && is_basal_birth[i] {
                 basal_reiters.push(idx);
+                let sf = smoothstep(0.01, 0.25, elong);
+                max_basal_eff_r = max_basal_eff_r.max(r_st * sf);
             }
             nodes.push(node);
             if let Some(owners) = owners.as_deref_mut() {
@@ -1039,9 +1042,13 @@ fn convert_parts(
             .fold(0.0_f64, f64::max);
         tree.sky_y_shift = (pre_rosette_max_y - post_rosette_max_y).max(0.0);
     }
+    let collar = super::storage::collar_tissue(arena, traits);
+    if !tree.basal_reiters.is_empty() && !tree.nodes.is_empty() {
+        let r_ref = tree.nodes[0].radius * collar.wood_radius;
+        tree.basal_maturity = Some(smoothstep(0.04, 0.20, max_basal_eff_r / r_ref.max(1e-6)));
+    }
     apply_scale(&mut tree, scale);
     apply_writhe_bias(&mut tree, bias, seed);
-    let collar = super::storage::collar_tissue(arena, traits);
     tree.root_wood_radius = if collar.wood_radius == 1.0 || tree.nodes.is_empty() {
         0.0
     } else {

@@ -11,6 +11,29 @@ use crate::{
     tree::{Node, Tree},
 };
 
+fn wood_ref_radius(tree: &Tree) -> f64 {
+    if tree.root_wood_radius > 0.0 {
+        tree.root_wood_radius
+    } else {
+        tree.nodes[0].radius
+    }
+}
+
+/// Fade clump-level stool smoothing and non-basal low-fork grounding smoothly
+/// in with actual basal stem development (spring-weighted and scale-invariant
+/// when set by `convert.rs`).
+fn basal_maturity(tree: &Tree, r_ref: f64) -> f64 {
+    tree.basal_maturity.unwrap_or_else(|| {
+        let max_basal_r = tree
+            .basal_reiters
+            .iter()
+            .filter_map(|&idx| tree.nodes.get(idx as usize))
+            .map(|n| n.radius)
+            .fold(0.0_f64, f64::max);
+        smoothstep(0.04, 0.20, max_basal_r / r_ref.max(1e-6))
+    })
+}
+
 /// Continuous weight `∈ [0, 1]` for grounding a trunk-attached stem as a
 /// coalesced compound-stool column down to `root.position.y`.
 /// Always `0.0` when `tree.basal_reiters.is_empty()` or `!parent_trunk`.
@@ -27,11 +50,7 @@ pub(super) fn column_weight(
         return 0.0;
     }
     let root = &tree.nodes[0];
-    let r_ref = if tree.root_wood_radius > 0.0 {
-        tree.root_wood_radius
-    } else {
-        root.radius
-    };
+    let r_ref = wood_ref_radius(tree);
     if tree.is_basal_reiter(first) {
         smoothstep(0.14, 0.28, tree.nodes[first].start_radius / r_ref.max(1e-6))
     } else {
@@ -41,18 +60,8 @@ pub(super) fn column_weight(
         if trunk_h <= 1e-4 {
             return 0.0;
         }
-        // Fade non-basal low-fork grounding smoothly in with actual mature basal
-        // stem development (both relative and absolute wood girth above primary
-        // spring-shoot scale) so first-year spring sprouts cause zero step jump.
-        let max_basal_r = tree
-            .basal_reiters
-            .iter()
-            .filter_map(|&idx| tree.nodes.get(idx as usize))
-            .map(|n| n.radius)
-            .fold(0.0_f64, f64::max);
-        let basal_maturity = smoothstep(0.04, 0.20, max_basal_r / r_ref.max(1e-6))
-            * smoothstep(0.012, 0.030, max_basal_r);
-        if basal_maturity <= 0.0 {
+        let maturity = basal_maturity(tree, r_ref);
+        if maturity <= 0.0 {
             return 0.0;
         }
         let pr = tree.nodes[attach].radius;
@@ -61,7 +70,7 @@ pub(super) fn column_weight(
         let thick = smoothstep(0.30, 0.44, tree.nodes[first].radius / r_ref.max(1e-6));
         let codom = smoothstep(0.38, 0.54, tree.nodes[first].radius / pr.max(1e-6));
         let steep = smoothstep(0.55, 0.72, away.y);
-        low * thick * codom * steep * basal_maturity
+        low * thick * codom * steep * maturity
     }
 }
 
@@ -76,7 +85,11 @@ pub(super) fn smooth_thick_centerline(
     pinned: &[bool],
     samples: &mut [Sample],
 ) {
-    if tree.basal_reiters.is_empty() || samples.len() < 4 {
+    if tree.basal_reiters.is_empty() || tree.nodes.is_empty() || samples.len() < 4 {
+        return;
+    }
+    let maturity = basal_maturity(tree, wood_ref_radius(tree));
+    if maturity <= 0.0 {
         return;
     }
     let start = if trunk && samples.len() > path_nodes.len() {
@@ -121,7 +134,7 @@ pub(super) fn smooth_thick_centerline(
             if pinned.get(node).copied().unwrap_or(false) {
                 continue;
             }
-            let alpha = smoothstep(0.035, 0.085, samples[i].r);
+            let alpha = smoothstep(0.035, 0.085, samples[i].r) * maturity;
             if alpha <= 0.0 {
                 continue;
             }
