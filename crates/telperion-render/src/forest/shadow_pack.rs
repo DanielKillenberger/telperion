@@ -208,11 +208,7 @@ impl ShadowState {
                     } else {
                         tree.detail_blend * r.shadow_meta[0]
                     },
-                    if wind.is_some() {
-                        tree.wind_blend() * r.shadow_meta[0]
-                    } else {
-                        0.0
-                    },
+                    if wind.is_some() { r.wind_meta[2] } else { 0.0 },
                 )
             })
             .collect();
@@ -297,14 +293,12 @@ impl ShadowState {
                 );
             }
         }
-        let limb_pages = plan.wind.is_some();
+        // Keep the same caster seats when a blast starts in calm. Switching
+        // between independently quantized pages would move distant shadows.
+
         let key = PackKey {
             revision: plan.revision,
-            detail_revision: if limb_pages {
-                hero_pool.detail_revision()
-            } else {
-                0
-            },
+            detail_revision: hero_pool.detail_revision(),
             counts: plan
                 .casters
                 .iter()
@@ -331,7 +325,7 @@ impl ShadowState {
             // extra placements. A detail page uses Hero limb IDs with the same ranks.
             let (span, page) = hero_pool
                 .detail_foliage_meta(i)
-                .filter(|d| limb_pages && d.base_count == base.resident_count)
+                .filter(|d| d.base_count == base.resident_count)
                 .map_or((base, base.page), |d| {
                     (d.span, d.span.page | DETAIL_PAGE_FLAG)
                 });
