@@ -74,3 +74,11 @@ Root 31 attaches to non-stem edge 158 at fraction 0.090706, with zero measured s
 ## Performance qualification
 
 The [final stationary comparison](GPU.md#final-stationary-comparison) was nonpositive for Hero and every Forest view. The monitored moving-camera ABBA also passed. Including its reverse block with the [clean replacement](GPU.md#replacement-for-the-reverse-block) gives +0.3648% for forced all-Hero, +0.0927% for tiered Forest and −0.5458% for tiered with wind. The wider moving-camera series therefore leaves the strict zero-regression claim unresolved.
+
+## Round 3 review and owner decision
+
+On 17 Dec 2026 the host ran round 3 on `c955c134a19638ff69971eead466ddeebe0c17e6` with Piniburger (`gemini-4-neon`). The reviewer closed S7 (passive supports settle after a strike) and S8 (Wasm 1,327,646 bytes below the 1,338,000-byte ceiling). The review found no code blockers or should-fix defects across correctness, contracts and integration.
+
+**NEEDS_HUMAN** applies solely to S6. All 11 stationary workloads passed, including Hero −1.07% and tiered Forest −0.48%. Moving ABBA passed at −1.47%, −0.24% and −0.60%. With BAAB included, wind passed at −0.5458%. Tiered Forest increased by 3.5 µs (+0.0927%, surfacing unchanged), and forced all-Hero by 19 µs (+0.3648%, surfacing +0.5 µs). The reviewer judged these differences within run-to-run variation. Daniel must decide before merge whether to accept them under the zero-regression requirement. The host requested a draft with this decision open. No SHIP verdict was issued.
+
+Flow-Review: c955c134a19638ff69971eead466ddeebe0c17e6 NEEDS_HUMAN round=3 by=google/gemini-4-neon family=other lenses=1/1 declined=-
