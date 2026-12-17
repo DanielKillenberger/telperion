@@ -858,6 +858,12 @@ export interface Family {
       sinuosity: number;
       /** Expected area-conserving fork sites per 1.2 metres of surface root run. */
       forking: number;
+      /** Propensity of mature stem and limb tissue to initiate roots above ground, dormant at zero. */
+      adventitiousRooting: number;
+      /** Tolerance of drying that sustains root initiation farther from soil and on higher orders. */
+      aerialPersistence: number;
+      /** Strength of downward turning as an emerging root grows away from its bearer. */
+      rootGravitropism: number;
     };
   };
 }
@@ -1307,6 +1313,9 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/reach", label: "reach", kind: "real", optional: false, meaning: "Nominal lateral length from the collar in radii of the collar's structural wood, which is the whole collar where it holds no storage parenchyma. Each root enters the soil before its tip.", unit: "collar radii", low: 0, high: 40, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/sinuosity", label: "sinuosity", kind: "real", optional: false, meaning: "Horizontal heading wander amplitude and gentle vertical undulation along surface roots.", unit: "rad", low: 0, high: 1.5, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/forking", label: "forking", kind: "real", optional: false, meaning: "Expected area-conserving fork sites per 1.2 metres of surface root run.", unit: "1/1.2m", low: 0, high: 3, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
+  { path: "/traits/roots/adventitiousRooting", label: "adventitious rooting", kind: "real", optional: false, meaning: "Propensity of mature stem and limb tissue to initiate roots above ground, dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
+  { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "b7f1712fbf7be3c1";
+export const PARAMETERS_REVISION = "fd0360b2e934170c";
 export const CORE_VERSION = "0.1.0";

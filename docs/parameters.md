@@ -4022,3 +4022,32 @@ Expected area-conserving fork sites per 1.2 metres of surface root run.
 - checked: Traits site, rank 6, as invalid value `forking`
 - dormant: `plate` above zero
 - blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+
+### `/traits/roots/adventitiousRooting`
+
+Propensity of mature stem and limb tissue to initiate roots above ground, dormant at zero.
+
+- real, -, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 7, as invalid value `adventitiousRooting`
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+
+### `/traits/roots/aerialPersistence`
+
+Tolerance of drying that sustains root initiation farther from soil and on higher orders.
+
+- real, -, [0, 1], default 0.5
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 8, as invalid value `aerialPersistence`
+- dormant: `adventitiousRooting` above zero
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+
+### `/traits/roots/rootGravitropism`
+
+Strength of downward turning as an emerging root grows away from its bearer.
+
+- real, -, [0, 1], default 0.5
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 9, as invalid value `rootGravitropism`
+- dormant: `adventitiousRooting` above zero
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
