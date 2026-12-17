@@ -542,6 +542,11 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
             UE_LOG(LogTelperion, Error, TEXT("Could not read leaf variation"));
             return;
         }
+        if (telperion_mesh_exfoliation(Mesh.Get(), Shedding) != TELPERION_OK)
+        {
+            UE_LOG(LogTelperion, Error, TEXT("Could not read bark exfoliation"));
+            return;
+        }
         CachedUnifiedMaterial = UnifiedMat;
         bHasCachedUnifiedMaterial = true;
         const FTelperionAtlasTexturePair BarkAtlases = FTelperionDefaultMaterials::GetOrBakeBarkAtlases(
@@ -1707,6 +1712,12 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
                 FLinearColor(U.bark_grain_scale, U.bark_grain_strength, U.bark_mottle_scale, U.bark_mottle_strength));
             BarkMID->SetVectorParameterValue(TEXT("BarkFinishParams"),
                 FLinearColor(U.bark_roughness, U.roughness_detail, U.cavity_strength, U.bark_sky_occlusion));
+            static const FName PeelNames[] = { TEXT("PeelFresh"), TEXT("PeelEarly"), TEXT("PeelLate"), TEXT("PeelZones") };
+            for (int32 Row = 0; Row < 4; ++Row)
+            {
+                const float* V = Shedding[Row];
+                BarkMID->SetVectorParameterValue(PeelNames[Row], FLinearColor(V[0], V[1], V[2], V[3]));
+            }
             BarkMID->SetVectorParameterValue(TEXT("BarkSkinParams"),
                 FLinearColor(U.bark_reflectance, U.lenticel_strength, U.peel_curl, U.lichen_strength));
             BarkMID->SetVectorParameterValue(TEXT("BarkLichenColor"),

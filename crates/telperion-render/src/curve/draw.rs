@@ -3,7 +3,7 @@
 //! the same pipelines, and both into the sun's map.
 use super::{CurveGpu, VERTEX_FLOATS};
 use crate::pass::{lit_pipeline, prepass_pipeline, Depth, Stage, Surface};
-use crate::{device::Gpu, FrameStats};
+use crate::{device::Gpu, wood::Finish, FrameStats};
 
 const LAYOUT: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![
     0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Uint32
@@ -32,6 +32,7 @@ struct Lit {
 /// The pipelines the wood is drawn through.
 pub(crate) struct CurveDraw {
     lit: [[Lit; 2]; 2],
+    peeling: [crate::wood::OnDemand<Lit>; 2],
     clay_depth: wgpu::RenderPipeline,
     clay_shaded: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
@@ -64,57 +65,25 @@ impl CurveDraw {
             });
         let groups = [Some(scene), Some(wind), Some(shadow.layout())];
         let buffers = [Some(layout(&LAYOUT))];
-        let lit = |module: &wgpu::ShaderModule| {
-            let stage = |fragment| Stage {
-                vertex: "vertex",
-                fragment,
-            };
-            Lit {
-                depth: prepass_pipeline(
-                    gpu,
-                    &groups,
-                    module,
-                    surface,
-                    &buffers,
-                    stage("depth_only"),
-                    "wood depth",
-                ),
-                shaded: lit_pipeline(
-                    gpu,
-                    &groups,
-                    module,
-                    surface,
-                    &buffers,
-                    Depth::Prepassed,
-                    stage("fragment"),
-                    "wood",
-                ),
-                depth_fade: prepass_pipeline(
-                    gpu,
-                    &groups,
-                    module,
-                    surface,
-                    &buffers,
-                    stage("depth_fade"),
-                    "wood depth fade",
-                ),
-                shaded_fade: lit_pipeline(
-                    gpu,
-                    &groups,
-                    module,
-                    surface,
-                    &buffers,
-                    Depth::Prepassed,
-                    stage("fragment_fade"),
-                    "wood fade",
-                ),
-            }
-        };
+        let lit = |module| Self::lit(gpu, &groups, module, surface);
+        let peeling = [false, true].map(|burls| -> crate::wood::OnDemand<Lit> {
+            let gpu = gpu.clone();
+            let layouts = [scene.clone(), wind.clone(), shadow.layout().clone()];
+            crate::wood::OnDemand::new(Box::new(move || {
+                let shader = crate::shaders::module(
+                    &gpu,
+                    "shedding bark",
+                    crate::shaders::peeling_wood(burls),
+                );
+                Self::lit(&gpu, &layouts.each_ref().map(Some), &shader, surface)
+            }))
+        });
         let clay_stage = |fragment| Stage {
             vertex: "vertex",
             fragment,
         };
         Self {
+            peeling,
             lit: [
                 [lit(modules[0]), lit(modules[1])],
                 [lit(modules[2]), lit(modules[3])],
@@ -154,15 +123,76 @@ impl CurveDraw {
         }
     }
 
+    fn finish(&self, burls: bool, finish: Finish) -> &Lit {
+        match finish {
+            Finish::Plain => &self.lit[burls as usize][0],
+            Finish::Smooth => &self.lit[burls as usize][1],
+            Finish::Peeling => &self.peeling[burls as usize],
+        }
+    }
+
+    fn lit(
+        gpu: &Gpu,
+        groups: &[Option<&wgpu::BindGroupLayout>],
+        module: &wgpu::ShaderModule,
+        surface: Surface,
+    ) -> Lit {
+        let buffers = [Some(layout(&LAYOUT))];
+        let stage = |fragment| Stage {
+            vertex: "vertex",
+            fragment,
+        };
+        Lit {
+            depth: prepass_pipeline(
+                gpu,
+                groups,
+                module,
+                surface,
+                &buffers,
+                stage("depth_only"),
+                "wood depth",
+            ),
+            shaded: lit_pipeline(
+                gpu,
+                groups,
+                module,
+                surface,
+                &buffers,
+                Depth::Prepassed,
+                stage("fragment"),
+                "wood",
+            ),
+            depth_fade: prepass_pipeline(
+                gpu,
+                groups,
+                module,
+                surface,
+                &buffers,
+                stage("depth_fade"),
+                "wood depth fade",
+            ),
+            shaded_fade: lit_pipeline(
+                gpu,
+                groups,
+                module,
+                surface,
+                &buffers,
+                Depth::Prepassed,
+                stage("fragment_fade"),
+                "wood fade",
+            ),
+        }
+    }
+
     /// The camera's wood: depth first, then shading over the nearest surface.
     pub(crate) fn draw(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         curve: &CurveGpu,
-        smooth: bool,
+        finish: Finish,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
-        self.draw_with_fade(pass, curve, smooth, wind, false)
+        self.draw_with_fade(pass, curve, finish, wind, false)
     }
 
     /// Direct-to-output Clay draw, bypassing the float HDR target so Clay
@@ -196,13 +226,13 @@ impl CurveDraw {
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         curve: &CurveGpu,
-        smooth: bool,
+        finish: Finish,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
         let Some(t) = &curve.camera else {
             return FrameStats::default();
         };
-        let lit = &self.lit[curve.burls as usize][smooth as usize];
+        let lit = self.finish(curve.burls, finish);
         pass.set_bind_group(1, wind, &[]);
         pass.set_vertex_buffer(0, t.vertices.slice(..));
         pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -221,13 +251,13 @@ impl CurveDraw {
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         curve: &CurveGpu,
-        smooth: bool,
+        finish: Finish,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
         let Some(t) = &curve.camera else {
             return FrameStats::default();
         };
-        let lit = &self.lit[curve.burls as usize][smooth as usize];
+        let lit = self.finish(curve.burls, finish);
         pass.set_bind_group(1, wind, &[]);
         pass.set_vertex_buffer(0, t.vertices.slice(..));
         pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -247,14 +277,14 @@ impl CurveDraw {
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         curve: &CurveGpu,
-        smooth: bool,
+        finish: Finish,
         wind: &wgpu::BindGroup,
         crossfade: bool,
     ) -> FrameStats {
         let Some(t) = &curve.camera else {
             return FrameStats::default();
         };
-        let lit = &self.lit[curve.burls as usize][smooth as usize];
+        let lit = self.finish(curve.burls, finish);
         let pipelines = if crossfade {
             [&lit.depth_fade, &lit.shaded_fade]
         } else {

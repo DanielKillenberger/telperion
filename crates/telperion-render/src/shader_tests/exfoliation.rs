@@ -1,0 +1,164 @@
+#[test]
+fn exfoliation_filters_age_and_keeps_lift_on_the_older_side() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+fn tissue(azimuth:f32, along:f32, radius:f32, pixel:f32, lift:f32) -> PeelResponse {
+    let arc = radius * vec2f(cos(azimuth),sin(azimuth));
+    return peel_response(arc, along, radius, vec2f(pixel), vec3f(0.0),
+        vec4f(1,0,0,1), vec4f(0,1,0,1), vec4f(0,0,1,0), vec4f(0.05,3,lift,0.02));
+}
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id: vec3u) {
+    let z = f32(id.x)*0.021;
+    let a = tissue(0.0,z,0.23,0.0001,1.0);
+    let b = tissue(6.2831853,z,0.23,0.0001,1.0);
+    let flat = tissue(0.0,z,0.23,0.0001,0.0);
+    let far = tissue(0.0,z,0.23,0.5,1.0);
+    let fine = tissue(0.0,z,0.01,0.0001,1.0);
+    result[id.x] = vec4f(a.fresh, length(a.slope), a.shadow, distance(a.pigment,b.pigment));
+    result[id.x+512u] = vec4f(far.fresh, length(far.slope)+far.shadow,
+        length(flat.slope)+flat.shadow, fine.amount);
+}
+"#;
+    let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
+    let raw = super::compute_probe(&gpu, source, 8, 1024);
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    let (near, far) = rows.split_at(512);
+    assert!(far.iter().all(|v| *v == [0.5, 0., 0., 0.]));
+    assert!(near.iter().any(|v| v[1] > 0.65));
+    assert!(near.iter().any(|v| v[2] > 0.55));
+    for &[fresh, slope, shadow, seam] in near {
+        assert!((0.0..=1.0).contains(&fresh) && seam < 0.002);
+        assert_eq!(slope * shadow, 0.);
+    }
+    for quarter in 0..4 {
+        assert!(near.iter().any(|v| (4. * v[0]).floor() == quarter as f32));
+    }
+}
+
+#[test]
+fn exfoliation_clusters_by_specimen_and_fades_the_outer_skin_on_fresh_tissue() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+fn exposure(z:f32, phase:f32) -> f32 {
+    return peel_response(vec2f(0.23,0), z, 0.23, vec2f(0.0001), vec3f(0.0),
+        vec4f(1,0,0,1), vec4f(0,1,0,1), vec4f(0,0,1,phase), vec4f(0.034,0,1,0.023)).fresh;
+}
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id:vec3u) {
+    let z = f32(id.x)*0.01;
+    let first = exposure(z, 0.61803395);
+    result[id.x] = vec4f(first, exposure(z, 0.3262379), peel_outer(first), 0.0);
+}
+"#;
+    let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
+    let raw = super::compute_probe(&gpu, source.clone(), 8, 1024);
+    assert_eq!(raw, super::compute_probe(&gpu, source, 8, 1024));
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    let samples = &rows[..512];
+    assert!(samples.iter().filter(|v| (v[0] - v[1]).abs() > 0.2).count() > 80);
+    assert!(samples
+        .windows(10)
+        .any(|w| w.iter().all(|v| v[0] == 0.0 && v[2] == 1.0)));
+    assert!(samples.iter().any(|v| v[0] > 0.75 && v[2] < 0.05));
+}
+
+#[test]
+fn exfoliation_keeps_fibres_inside_equal_colour_sheets_and_filters_them_at_distance() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+fn face(arc:vec2f, along:f32, pixel:f32) -> f32 {
+    let grey = vec4f(0.4,0.4,0.4,1.0);
+    let t = peel_response(arc, along, 0.23, vec2f(pixel), grey.rgb,
+        grey, grey, grey, vec4f(0.05,3,0,0.02));
+    return t.pigment.r;
+}
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id:vec3u) {
+    let a = f32(id.x) * 0.009;
+    let arc = 0.23 * vec2f(cos(a),sin(a));
+    result[id.x] = vec4f(face(arc,0.7,0.0001), face(arc,0.702,0.0001),
+        face(arc,0.7,0.5), 0.0);
+}
+"#;
+    let raw = super::compute_probe(
+        &gpu,
+        [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n"),
+        8,
+        1024,
+    );
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    let mut across = 0.;
+    let mut along = 0.;
+    for pair in rows[..512].windows(2) {
+        let [here, above, far, _] = pair[0];
+        assert!((far - 0.4).abs() < 1e-6);
+        across += (here - pair[1][0]).abs();
+        along += (here - above).abs();
+    }
+    assert!(across > 5.0 && across > 1.5 * along, "{across} vs {along}");
+}
+
+#[test]
+fn exfoliation_walks_activation_anisotropy_and_pigment_knots() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id: vec3u) {
+    let x = f32(id.x) / 511.0;
+    let red = vec3f(1,0,0);
+    let green = vec3f(0,1,0);
+    let blue = vec3f(0,0,1);
+    let old = vec3f(0.0);
+    let age = f32(id.x % 4u) / 3.0;
+    let t = peel_response(vec2f(0.25,0), 0.68, 0.25, vec2f(0.0001), old,
+        vec4f(red,1),vec4f(green,x),vec4f(blue,0),vec4f(0.02 + 0.08*x,16*x,1,0.02));
+    result[id.x] = vec4f(peel_pigment(age,red,green,blue,old), t.amount);
+    result[id.x + 512u] = vec4f(t.pigment, t.fresh);
+}
+"#;
+    let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
+    let raw = super::compute_probe(&gpu, source.clone(), 8, 1024);
+    assert_eq!(raw, super::compute_probe(&gpu, source, 8, 1024));
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    for (i, &[r, g, b, amount]) in rows[..512].iter().enumerate() {
+        assert_eq!(
+            [r, g, b],
+            [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.], [0., 0., 0.]][i % 4]
+        );
+        assert!((amount - i as f32 / 511.).abs() < 1e-6);
+        assert!(rows[i + 512].iter().all(|v| (0.0..=1.0).contains(v)));
+        assert!(rows[i + 512][3] <= amount);
+    }
+}
+
+#[test]
+fn dormant_wood_omits_exfoliation_access_and_evaluation() {
+    use crate::shaders;
+    for source in [
+        shaders::wood(true),
+        shaders::wood(false),
+        shaders::wood_variant(true, true),
+        shaders::forest_wood(),
+    ] {
+        assert!(!source.contains("peel = peel_response("));
+        assert!(!source.contains(".shedding["));
+    }
+    assert!(!shaders::forest_wood().contains("fn bark_network("));
+    for source in [shaders::peeling_wood(true), shaders::forest_finish(true)] {
+        assert!(source.contains("peel = peel_response("));
+        assert!(source.contains(".shedding["));
+    }
+}
