@@ -884,30 +884,29 @@ fn fruit_noise(p: vec3f, footprint: f32) -> f32 {
     return (value - 0.5) * keep;
 }
 
-// Compact oil glands. Radius < 0.59 and jitter <= 0.41 ensure both
-// height and slope are zero before a centre leaves the eight neighbours.
-// Differentiate the cubic profile directly, independent of pixel quads.
-fn fruit_glands(p: vec3f, footprint: f32, seed: vec2f) -> vec4f {
-    let keep = bark_pass(footprint * 60.0);
-    if (keep <= 0.0) { return vec4f(0); }
-    let q = p * 60.0 + vec3f(seed * 23.0, seed.y * 11.0);
-    let cell = vec3i(floor(q));
-    var field = vec4f(0);
-    for (var i = 0u; i < 8u; i++) {
-        let corner = vec3u(i & 1u, (i >> 1u) & 1u, i >> 2u);
-        let v = bitcast<vec3u>(cell) + corner;
-        var h = (v.x * 73856093u) ^ (v.y * 19349663u) ^ (v.z * 83492791u);
-        h = (h ^ (h >> 16u)) * 0x7feb352du;
-        h = (h ^ (h >> 15u)) * 0x846ca68bu;
-        let random = unpack4x8unorm(h ^ (h >> 16u));
-        let d = fract(q) - vec3f(corner) - (random.xyz - 0.5) * 0.82;
-        let r2 = 0.19 + 0.15 * random.w;
-        let k = max(1.0 - dot(d,d) / r2, 0.0);
-        field += vec4f((-6.0 / r2) * d, k) * k * k;
-    }
-    return field * keep;
-}
-
+// Compact oil glands. Radius < 0.59 and jitter <= 0.41 ensure both // FRUIT
+// height and slope are zero before a centre leaves the eight neighbours. // FRUIT
+// Differentiate the cubic profile directly, independent of pixel quads. // FRUIT
+fn fruit_glands(p: vec3f, footprint: f32, seed: vec2f) -> vec4f { // FRUIT
+    let keep = bark_pass(footprint * 60.0); // FRUIT
+    if (keep <= 0.0) { return vec4f(0); } // FRUIT
+    let q = p * 60.0 + vec3f(seed * 23.0, seed.y * 11.0); // FRUIT
+    let cell = vec3i(floor(q)); // FRUIT
+    var field = vec4f(0); // FRUIT
+    for (var i = 0u; i < 8u; i++) { // FRUIT
+        let corner = vec3u(i & 1u, (i >> 1u) & 1u, i >> 2u); // FRUIT
+        let v = bitcast<vec3u>(cell) + corner; // FRUIT
+        var h = (v.x * 73856093u) ^ (v.y * 19349663u) ^ (v.z * 83492791u); // FRUIT
+        h = (h ^ (h >> 16u)) * 0x7feb352du; // FRUIT
+        h = (h ^ (h >> 15u)) * 0x846ca68bu; // FRUIT
+        let random = unpack4x8unorm(h ^ (h >> 16u)); // FRUIT
+        let d = fract(q) - vec3f(corner) - (random.xyz - 0.5) * 0.82; // FRUIT
+        let r2 = 0.19 + 0.15 * random.w; // FRUIT
+        let k = max(1.0 - dot(d,d) / r2, 0.0); // FRUIT
+        field += vec4f((-6.0 / r2) * d, k) * k * k; // FRUIT
+    } // FRUIT
+    return field * keep; // FRUIT
+} // FRUIT
 // Project the local slope into the reciprocal world tangent frame.
 // Use relative conditioning, fading at grazing angles and smoothly
 // limiting the tilt even on a highly stretched or nearly singular frame.
