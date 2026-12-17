@@ -247,7 +247,6 @@ impl ShadowState {
         batch: &ForestBatch,
         wood_arena: &WoodArena,
         foliage_arena: &FoliageArena,
-        dummy_leaf_limbs: &wgpu::Buffer,
         trees: &[ForestTree],
         hero_pool: &HeroPool,
         wood_light: &Owned,
@@ -329,7 +328,7 @@ impl ShadowState {
             let tree = &trees[i];
             let Some(base) = tree.foliage else { continue };
             // The selector builds this same resident prefix before sorting the
-            // extra placements. A detail page adds limb IDs, never new ranks.
+            // extra placements. A detail page uses Hero limb IDs with the same ranks.
             let (span, page) = hero_pool
                 .detail_foliage_meta(i)
                 .filter(|d| limb_pages && d.base_count == base.resident_count)
@@ -370,8 +369,8 @@ impl ShadowState {
                     }
                 }
             } else if let Some(page) = foliage_arena.page(raw_page) {
-                if let Some(page_buf) = page.buffer() {
-                    slot.sync_group(gpu, batch, page_buf, page.generation(), dummy_leaf_limbs);
+                if let (Some(pb), Some(lb)) = (page.buffer(), page.limbs.buffer()) {
+                    slot.sync_group(gpu, batch, pb, page.generation(), lb);
                 }
             }
         }

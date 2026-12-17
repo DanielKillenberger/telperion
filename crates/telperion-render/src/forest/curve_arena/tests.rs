@@ -1628,8 +1628,8 @@ fn growing_sapling_keeps_fine_branches_after_trunk_crosses_cutoff() {
     branch.runs[0].first = 2;
     curve.points.extend(branch.points);
     curve.runs.extend(branch.runs);
-    assert_eq!(pack_tree_curve(&curve, false).1.len(), 1);
-    let (mut points, mut segments) = pack_tree_curve(&curve, true);
+    assert_eq!(pack_tree_curve(&curve, false, &[]).1.len(), 1);
+    let (mut points, mut segments) = pack_tree_curve(&curve, true, &[]);
     let (hero_points, hero_segments) = pack_detail_tree_curve(&curve, &[0, 0]);
     assert_eq!(points.len(), 4);
     assert_eq!(segments.len(), 2);
@@ -1655,7 +1655,7 @@ fn forest_pack_encodes_trunk_collars_and_is_dormant_without_roots() {
         .curve
         .unwrap();
     assert!(!oak_curve.collars.is_empty());
-    let (pts, segs) = pack_tree_curve(&oak_curve, false);
+    let (pts, segs) = pack_tree_curve(&oak_curve, false, &[]);
     assert_ne!(
         segs[0].flags & 16,
         0,
@@ -1680,7 +1680,7 @@ fn forest_pack_encodes_trunk_collars_and_is_dormant_without_roots() {
         .curve
         .unwrap();
     assert!(palm_curve.collars.is_empty());
-    let (_, palm_segs) = pack_tree_curve(&palm_curve, false);
+    let (_, palm_segs) = pack_tree_curve(&palm_curve, false, &[]);
     assert_eq!(
         palm_segs[0].flags & 16,
         0,
@@ -1735,7 +1735,7 @@ fn forest_arena_compaction_preserves_trunk_collars_and_packed_bytes() {
     let oak_before = snapshot(&arena, s_oak);
     let beech_before = snapshot(&arena, s_beech);
     // Packed bytes must include the N + 1 collar prefix slots.
-    let (oak_pts, oak_segs) = pack_tree_curve(&oak, false);
+    let (oak_pts, oak_segs) = pack_tree_curve(&oak, false, &[]);
     assert_eq!(
         oak_before.3,
         (oak_pts.len() as u64) * POINT_BYTES + (oak_segs.len() as u64) * SEGMENT_BYTES
@@ -1920,7 +1920,7 @@ fn shoot_links_preserve_bearer_only_on_private_detail_pages() {
     let tail = &pts[5..];
     assert_eq!(tail[1][1], 0x8000_0001);
     assert!(!sites::valid_tail(tail, &segs));
-    let (public, spans) = pack_tree_curve(&curve, true);
+    let (public, spans) = pack_tree_curve(&curve, true, &[]);
     assert_eq!(public.len(), 4);
     assert_eq!(spans.len(), 2);
     assert!(sites::valid_tail(&[], &spans));
@@ -1934,7 +1934,7 @@ fn shoot_links_upload_bytes() {
     f.age = 40.;
     let curve = mesh::drawn(&f).unwrap().curve;
     let (p, s) = pack_detail_tree_curve(&curve, &[]);
-    let (old, prev) = pack_tree_curve(&curve, true);
+    let (old, prev) = pack_tree_curve(&curve, true, &[]);
     let bytes = (p.len() - old.len()) * 32 + (s.len() - prev.len()) * 8;
     println!(
         "points {} -> {}, segments {} -> {}, extra bytes {bytes}",
@@ -1974,7 +1974,7 @@ fn shoot_links_keep_a_short_turn_that_a_chord_would_drop() {
         section: None,
         largest_radius: 0.002,
     });
-    assert_eq!(pack_tree_curve(&tree, true).1.len(), 2);
+    assert_eq!(pack_tree_curve(&tree, true, &[]).1.len(), 2);
     assert_eq!(pack_detail_tree_curve(&tree, &[]).1.len(), 3);
     // A continuing shoot has neither a socket nor a bud. Its resolved
     // segments still use Hermite interpolation, with the same error bound.

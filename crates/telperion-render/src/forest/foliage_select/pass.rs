@@ -368,7 +368,6 @@ impl FoliagePassState {
         batch: &ForestBatch,
         foliage_arena: &FoliageArena,
         hero_pool: &HeroPool,
-        dummy_leaf_limbs: &wgpu::Buffer,
         gpu_table: &ForestGpuTable,
         trees: &[ForestTree],
         visible: &[(usize, f64)],
@@ -931,14 +930,15 @@ impl FoliagePassState {
                 let Some(bpage) = foliage_arena.page(raw_page) else {
                     continue;
                 };
-                let (Some(pb), Some(cb), Some(svb)) = (
+                let (Some(pb), Some(cb), Some(svb), Some(lb)) = (
                     bpage.buffer(),
                     bpage.clusters_buffer(),
                     bpage.sky_vis_buffer(),
+                    bpage.limbs.buffer(),
                 ) else {
                     continue;
                 };
-                (pb, cb, svb, dummy_leaf_limbs, bpage.generation())
+                (pb, cb, svb, lb, bpage.generation())
             };
             let slot_align = self.slot_align;
             let slot = self
@@ -954,7 +954,6 @@ impl FoliagePassState {
                 clusters_buf,
                 sky_vis_buf,
                 limbs_buf,
-                is_detail,
                 page_gen,
                 trees_buf,
                 trees_gen,

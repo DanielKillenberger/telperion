@@ -90,7 +90,10 @@ impl WoodPage {
 /// A tree's compact static Far (`0.085 m / 0.11 m`) wood as arena vertices
 /// and indices, at full radius when no limb reaches `0.085 m`. The tree id
 /// is written when the arena places it.
-pub(crate) fn pack_far_wood(curve: &Curve) -> Result<(Vec<WoodVertex>, Vec<u32>)> {
+pub(crate) fn pack_far_wood(
+    curve: &Curve,
+    run_to_limb: &[u32],
+) -> Result<(Vec<WoodVertex>, Vec<u32>)> {
     if curve.clusters.is_empty() {
         return Ok((Vec::new(), Vec::new()));
     }
@@ -98,10 +101,10 @@ pub(crate) fn pack_far_wood(curve: &Curve) -> Result<(Vec<WoodVertex>, Vec<u32>)
     if coarse.mesh.radii.is_empty() || coarse.mesh.indices.is_empty() {
         coarse = curve.coarse_prefix(0.0, WOOD_FAR_ERROR_M)?;
     }
-    Ok((wood_vertices(&coarse), coarse.mesh.indices))
+    Ok((wood_vertices(&coarse, run_to_limb), coarse.mesh.indices))
 }
 
-fn wood_vertices(coarse: &CoarseWood) -> Vec<WoodVertex> {
+fn wood_vertices(coarse: &CoarseWood, run_to_limb: &[u32]) -> Vec<WoodVertex> {
     let mesh = &coarse.mesh;
     (0..mesh.radii.len())
         .map(|i| {
@@ -120,7 +123,11 @@ fn wood_vertices(coarse: &CoarseWood) -> Vec<WoodVertex> {
                 c[1].to_bits(),
                 mesh.radii[i].to_bits(),
                 0,
-                (sky_u8 & 0xFF) << 16,
+                (sky_u8 << 16)
+                    | run_to_limb
+                        .get(coarse.vertex_runs[i] as usize)
+                        .copied()
+                        .unwrap_or(0),
             ]
         })
         .collect()
@@ -155,7 +162,7 @@ impl WoodArena {
         tree_id: u32,
         coarse: &CoarseWood,
     ) -> Result<Option<WoodSpan>> {
-        self.push_packed(tree_id, &wood_vertices(coarse), &coarse.mesh.indices)
+        self.push_packed(tree_id, &wood_vertices(coarse, &[]), &coarse.mesh.indices)
     }
 
     /// Places packed wood for `tree_id` in the tightest hole a replaced tree
@@ -256,7 +263,7 @@ impl WoodArena {
     /// Generates and packs compact static Far wood spans for `tree_id`.
     #[cfg(test)]
     pub(crate) fn push_tree(&mut self, tree_id: u32, curve: &Curve) -> Result<Option<WoodSpan>> {
-        let (vertices, indices) = pack_far_wood(curve)?;
+        let (vertices, indices) = pack_far_wood(curve, &[])?;
         self.push_packed(tree_id, &vertices, &indices)
     }
 
@@ -368,6 +375,11 @@ mod tests {
         };
         let mut arena = WoodArena::new(&limits);
         let coarse = synthetic_coarse(120, 40);
+        let owners = [0, 2, 1, 2];
+        let vertices = wood_vertices(&coarse, &owners);
+        for (v, run) in vertices.iter().zip(&coarse.vertex_runs) {
+            assert_eq!(v[10], (255 << 16) | owners[*run as usize]);
+        }
         let s0 = arena.push_coarse(5, &coarse).unwrap().unwrap();
         let high_id = (1u32 << 20) + 42;
         let s1 = arena.push_coarse(high_id, &coarse).unwrap().unwrap();

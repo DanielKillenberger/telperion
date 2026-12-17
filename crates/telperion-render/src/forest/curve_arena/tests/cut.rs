@@ -225,7 +225,7 @@ fn no_cut_crosses_a_grown_trunks_last_span() {
                     family.traits.roots.reach = 0.0;
                 }
                 let built = mesh::drawn_with_detail(&family, detail).expect("the tree grew");
-                let (points, segments) = pack_tree_curve(&built.curve, full);
+                let (points, segments) = pack_tree_curve(&built.curve, full, &[]);
                 let y = |p: u32| f32::from_bits(points[p as usize][1]);
                 let trunk: Vec<u32> = segments
                     .iter()

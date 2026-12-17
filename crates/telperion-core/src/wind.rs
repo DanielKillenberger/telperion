@@ -218,6 +218,40 @@ impl WindSolver {
         self.limbs.iter().map(|l| [l.parent, l.order])
     }
 
+    /// Map a resident prefix to its nearest above-ground curve samples,
+    /// using the caller's per-run motion owners independently of Hero physics.
+    pub fn leaf_limb_map(
+        curve: &crate::surface::Curve,
+        bounds: Bounds,
+        foliage: &Instances,
+        resident: usize,
+        run_to_limb: &[u32],
+    ) -> Vec<u32> {
+        let count = resident.min(foliage.len());
+        let mut samples = Vec::with_capacity(curve.points.len());
+        for (run, &limb) in curve.runs.iter().zip(run_to_limb) {
+            if !run.root {
+                samples.extend(curve.run_points(run).iter().map(|point| {
+                    let p = point.centre;
+                    SamplePoint {
+                        pos: [p.x as f32, p.y as f32, p.z as f32],
+                        limb,
+                    }
+                }));
+            }
+        }
+        if samples.is_empty() {
+            return vec![0; count];
+        }
+        let grid = SpatialGrid::build(&samples, bounds);
+        (0..count)
+            .map(|i| {
+                let p = foliage.position(i);
+                grid.nearest([p.x as f32, p.y as f32, p.z as f32])
+            })
+            .collect()
+    }
+
     /// Lazily resolves per-placement limb indices on the first windy frame.
     /// Returns `(foliage_limbs, organ_limbs)` only once per submitted tree.
     pub fn take_lazy_maps(&mut self) -> (Option<Vec<u32>>, Option<Vec<u32>>) {

@@ -266,20 +266,20 @@ pub(crate) fn trunk_top(
 pub(crate) fn pack_tree_curve(
     curve: &Curve,
     full_wood: bool,
+    run_to_limb: &[u32],
 ) -> (Vec<CurvePointGpu>, Vec<CurveSegmentGpu>) {
     if full_wood {
-        // Public v7 packed trees carry the original full-wood layout.
         // The incoming Hero mesh supplies its private detail links.
-        return pack_full_curve(curve, &[], &[]);
+        return pack_full_curve(curve, run_to_limb, &[]);
     }
     let keep_all = !curve
         .runs
         .iter()
         .any(|r| r.count >= 2 && r.largest_radius >= WOOD_CURVE_MIN_RADIUS);
-    let kept_runs = curve
-        .runs
-        .iter()
-        .filter(|r| r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS));
+    let kept_runs =
+        curve.runs.iter().enumerate().filter(|(_, r)| {
+            r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS)
+        });
     let mut points = Vec::new();
     let mut segments = Vec::new();
     let mut directory = super::sites::Directory::default();
@@ -288,7 +288,7 @@ pub(crate) fn pack_tree_curve(
         .first()
         .is_some_and(|r| r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS));
     let collar_rise = pack_collars(curve, &mut points, keep_first);
-    for run in kept_runs {
+    for (run_idx, run) in kept_runs {
         let start = run.first as usize;
         let end = start.saturating_add(run.count as usize);
         let Some(slice) = curve.points.get(start..end) else {
@@ -317,7 +317,10 @@ pub(crate) fn pack_tree_curve(
         for &idx in &kept {
             points.push(src[idx].pack());
         }
-        let mut flags = if run.trunk { FLAG_ROOT | FLAG_TRUNK } else { 0 };
+        let mut flags = run_to_limb.get(run_idx).copied().unwrap_or(0) << 8;
+        if run.trunk {
+            flags |= FLAG_ROOT | FLAG_TRUNK;
+        }
         if run.trunk && collar_rise.is_some() {
             flags |= FLAG_TRUNK_COLLARS;
         }

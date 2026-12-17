@@ -1,6 +1,7 @@
 //! Compact per-tree forest record referencing shared `WoodArena`, `FoliageArena`,
 //! `ForestGpuTable`, and lazy `HeroSource` recipes, plus Hero-slot uniform and
 //! hierarchical wind helpers.
+mod mid;
 mod packed;
 pub(crate) use packed::{Dressing, PackedTree};
 
@@ -75,6 +76,7 @@ pub(crate) struct ForestTree {
     pub(crate) trunk_top: Option<[f32; 2]>,
     pub(crate) leaf_reference: telperion_core::foliage::Reference,
     pub(crate) motion: telperion_core::motion::MotionRig,
+    pub(crate) mid_limbs: Vec<telperion_core::motion::MotionLimb>,
     pub(crate) curve_span: Option<CurveSpan>,
     pub(crate) wood_far: Option<WoodSpan>,
     pub(crate) foliage: Option<FoliageSpan>,
@@ -259,6 +261,7 @@ impl ForestTree {
             trunk_top: trunk_top(&packed.points, &packed.segments),
             leaf_reference: packed.leaf_reference,
             motion: packed.motion,
+            mid_limbs: packed.mid_limbs.clone(),
             curve_span,
             wood_far,
             foliage,

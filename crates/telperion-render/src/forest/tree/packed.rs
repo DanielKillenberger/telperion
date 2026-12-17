@@ -7,8 +7,13 @@
 //! so a worker that grew the tree packs it too and sends this instead of the
 //! mesh; the render thread only copies it into its arenas (`ForestTree::place`).
 use telperion_core::{
-    foliage::Reference, material::MaterialParams, mesh::TreeMesh, motion::MotionRig,
-    supernatural::Reflection, surface::Bounds, Family,
+    foliage::Reference,
+    material::MaterialParams,
+    mesh::TreeMesh,
+    motion::{MotionLimb, MotionRig},
+    supernatural::Reflection,
+    surface::Bounds,
+    Family,
 };
 
 use crate::{
@@ -25,6 +30,7 @@ use crate::{
 pub(crate) struct PackedTree {
     pub(crate) bounds: Bounds,
     pub(crate) motion: MotionRig,
+    pub(crate) mid_limbs: Vec<MotionLimb>,
     /// Cambial fluting, spiral grain, furrow depth, and `1 / height`.
     pub(crate) curve_shape: [f32; 4],
     pub(crate) section_roundness: f64,
@@ -53,13 +59,23 @@ impl PackedTree {
     ) -> Result<Self> {
         let curve = &mesh.curve;
         let element = &mesh.foliage.element;
-        let (points, segments) = pack_tree_curve(curve, full_wood);
-        let (wood_vertices, wood_indices) = pack_far_wood(curve)?;
+        let (mid_limbs, owners) = super::mid::mid_ownership(curve, mesh.motion)?;
+        let (points, segments) = pack_tree_curve(curve, full_wood, &owners);
+        let (wood_vertices, wood_indices) = pack_far_wood(curve, &owners)?;
         let foliage = PackedFoliage::of(
             &mesh.foliage.instances,
             crate::select::frame::sphere(element),
             element_mean_normal(element),
             resident_prefix,
+            |resident| {
+                crate::wind::WindSolver::leaf_limb_map(
+                    curve,
+                    mesh.bounds,
+                    &mesh.foliage.instances,
+                    resident,
+                    &owners,
+                )
+            },
         );
         let inverse_height = if curve.height > 1e-4 {
             1.0 / curve.height
@@ -79,6 +95,7 @@ impl PackedTree {
         Ok(Self {
             bounds: mesh.bounds,
             motion: mesh.motion,
+            mid_limbs,
             curve_shape: [
                 cambial_f32,
                 curve.spiral_grain as f32,
@@ -239,6 +256,7 @@ mod tests {
             }
             for page in self.foliage.pages() {
                 out.push(words(bytemuck::cast_slice(&page.placements.cpu)));
+                out.push(page.limbs.cpu.clone());
                 out.push(words(bytemuck::cast_slice(&page.clusters.cpu)));
             }
             out
