@@ -562,7 +562,7 @@ fn sessile_fruit_meets_the_flare_chord_while_green_and_ripe() {
         .filter(|(_, c)| c[0] == 2.);
     let pole = skin.next().unwrap().0;
     let tip = skin.next_back().unwrap().0;
-    for (advance, ripe) in [(0.25, 0), (0.55, 255)] {
+    for (advance, ripe) in [(0.14, 0), (0.25, 0), (0.55, 255)] {
         p.season_advance = advance;
         let organs = place(&tree, &p, None).unwrap();
         assert_eq!(organs.development[0], [0, 255, ripe, 255]);
