@@ -10,11 +10,37 @@ pub struct Fillet {
     pub first: u32,
     /// radius, start, end, cap, reserved, cap contraction, reserved
     pub header: [f32; 7],
-    /// s0, support, contact position, normal, inward tangent's opposite, strand signal
-    pub meridians: [[f32; 12]; 32],
+    /// s0, support, contact position, normal, inward tangent's opposite, strand signal,
+    /// per-interval slopes of s0, support and signal, reserved
+    pub meridians: [[f32; 16]; 32],
 }
 
 impl Fillet {
+    pub const WORDS: usize = 8 + 32 * 16;
+    pub const SECTIONS: usize = Self::WORDS.div_ceil(super::SECTION_FLOATS);
+
+    // Periodic monotone Hermite derivatives in units of one meridian.
+    // Shared endpoint slopes make the angular derivative continuous.
+    fn slopes(&self, i: usize) -> [f32; 3] {
+        let m = &self.meridians;
+        [0, 1, 11].map(|j| {
+            let left = m[i][j] as f64 - m[(i + 31) % 32][j] as f64;
+            let right = m[(i + 1) % 32][j] as f64 - m[i][j] as f64;
+            if left * right > 0. {
+                (2. * left * right / (left + right)) as f32
+            } else {
+                0.
+            }
+        })
+    }
+
+    fn prepare_slopes(&mut self) {
+        for i in 0..self.meridians.len() {
+            let slopes = self.slopes(i);
+            self.meridians[i][12..15].copy_from_slice(&slopes);
+        }
+    }
+
     pub fn words(&self) -> impl Iterator<Item = u32> + '_ {
         std::iter::once(self.first).chain(
             self.header
@@ -23,11 +49,11 @@ impl Fillet {
                 .map(|x| x.to_bits()),
         )
     }
-    pub fn decode(words: &[u32; 392]) -> Option<Self> {
+    pub fn decode(words: &[u32; Self::WORDS]) -> Option<Self> {
         let mut f = Self {
             first: words[0],
             header: [0.; 7],
-            meridians: [[0.; 12]; 32],
+            meridians: [[0.; 16]; 32],
         };
         for (x, word) in f
             .header
@@ -63,10 +89,12 @@ impl Fillet {
                         .map(|m| (m[0] - 0.45 * r).max(cap))
                         .fold(f32::INFINITY, f32::min)
                 }
-            && self.meridians.iter().all(|m| {
+            && self.meridians.iter().enumerate().all(|(i, m)| {
                 m.iter().all(|x| x.is_finite())
                     && (0. ..=1.).contains(&m[1])
                     && m[11].abs() <= 1.
+                    && m[15] == 0.
+                    && m[12..15] == self.slopes(i)
                     && ((cap..end).contains(&m[0])
                         && [5, 8].iter().all(|&i| {
                             (0.999..1.001).contains(&m[i..i + 3].iter().map(|x| x * x).sum::<f32>())
@@ -82,20 +110,28 @@ impl Fillet {
             return None;
         }
         let k = theta.rem_euclid(TAU) * 32. / TAU;
-        // Choose the same one-sided derivative at exact meridians in f32 and f64.
-        let k = if (k - k.round()).abs() < 1e-5 {
-            k.round()
-        } else {
-            k
-        };
         let i = k as usize % 32;
         let (a, b) = (&self.meridians[i], &self.meridians[(i + 1) % 32]);
         let x = |j: usize| a[j] as f64 + (b[j] as f64 - a[j] as f64) * k.fract();
-        let d = |j: usize| (b[j] as f64 - a[j] as f64) * 32. / TAU;
+        let t = k.fract();
+        let cubic = |j: usize, k: usize| {
+            let start = a[j] as f64;
+            let delta = b[j] as f64 - start;
+            let (l, h) = (a[k] as f64, b[k] as f64);
+            let c = 3. * delta - 2. * l - h;
+            let d = l + h - 2. * delta;
+            (
+                start + t * (l + t * (c + t * d)),
+                (l + t * (2. * c + t * 3. * d)) * 32. / TAU,
+            )
+        };
+        let (s0, ds0) = cubic(0, 12);
+        let (weight, dw) = cubic(1, 13);
+        let (signal, da) = cubic(11, 14);
         let v = |j: usize| Vec3::new(x(j), x(j + 1), x(j + 2));
         let [r, _, _, cap, ..] = self.header.map(f64::from);
-        let ds = along - x(0);
-        if x(1) <= 0. || ds >= 2.25 * r || ds <= -0.45 * r || along <= cap {
+        let ds = along - s0;
+        if weight <= 0. || ds >= 2.25 * r || ds <= -0.45 * r || along <= cap {
             return None;
         }
         let n = v(5).normalized();
@@ -103,15 +139,15 @@ impl Fillet {
         let width = if ds >= 0. {
             0.9 * r
         } else {
-            (x(0) - cap).min(0.45 * r)
+            (s0 - cap).min(0.45 * r)
         };
         Some(Contact {
             q: v(2) - u * (0.6 * ds.max(0.)),
             n,
-            blend: x(1) * (1. - smoothstep(0., width, ds.abs())),
+            blend: weight * (1. - smoothstep(0., width, ds.abs())),
             return_at: ds / r,
-            support: x(1),
-            signal: vascular::handoff(ds, r, x(1), d(1), d(0), x(11), d(11)),
+            support: weight,
+            signal: vascular::handoff(ds, r, weight, dw, ds0, signal, da),
         })
     }
 }
@@ -227,7 +263,7 @@ impl Curve {
                     0.,
                     0.,
                 ],
-                meridians: [[0.; 12]; 32],
+                meridians: [[0.; 16]; 32],
             };
             table.header[5] = exit.contraction(&local);
             if table.header[5] > 0. {
@@ -256,6 +292,7 @@ impl Curve {
                         row[1] = 0.;
                     }
                 }
+                table.prepare_slopes();
                 let index = self.fillets.partition_point(|f| f.first < run.first);
                 self.fillets.insert(index, table);
             }
@@ -374,7 +411,7 @@ impl Surface<'_> {
         w: f64,
         r: f64,
         contraction: f64,
-    ) -> Option<[f32; 12]> {
+    ) -> Option<[f32; 16]> {
         let cap = self.points[0].along;
         let end = self.points.last()?.along;
         for (j, pair) in self.points.windows(2).enumerate() {
@@ -422,7 +459,10 @@ impl Surface<'_> {
             let x = q.pos;
             let a = parent.signal(&q);
             return Some(
-                [s, weight, x.x, x.y, x.z, n.x, n.y, n.z, u.x, u.y, u.z, a].map(|v| v as f32),
+                [
+                    s, weight, x.x, x.y, x.z, n.x, n.y, n.z, u.x, u.y, u.z, a, 0., 0., 0., 0.,
+                ]
+                .map(|v| v as f32),
             );
         }
         None

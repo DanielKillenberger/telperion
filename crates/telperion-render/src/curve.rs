@@ -168,8 +168,8 @@ fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
         let offset = curve.sites.partition_point(|s| s.first < f.first);
         let mut words = f.words().map(f32::from_bits);
         let start = sections.len();
-        for _ in 0..14 {
-            sections.push(std::array::from_fn(|_| words.next().unwrap()));
+        for _ in 0..telperion_core::surface::Fillet::SECTIONS {
+            sections.push(std::array::from_fn(|_| words.next().unwrap_or(0.)));
         }
         if curve.sites.get(offset).is_some_and(|s| s.first == f.first) {
             sections[start][5] =

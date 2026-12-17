@@ -122,3 +122,38 @@ fn oversized_buried_ring_is_contained_by_the_parent() {
         assert!(parent.wall(x).residual < 0.);
     }
 }
+
+#[test]
+fn periodic_handoff_has_shared_slopes_and_no_overshoot() {
+    let mut f = fork(0.12, 90.).fillets.remove(0);
+    for (i, m) in f.meridians.iter_mut().enumerate() {
+        let theta = i as f64 * TAU / 32.;
+        m[11] = (0.5 * (theta * 3. + 0.2).sin()) as f32;
+        m[1] = (0.75 + 0.2 * theta.cos()) as f32;
+    }
+    f.prepare_slopes();
+    assert!(f.valid());
+    assert_eq!(f.words().count() * 4, 2080);
+    let sample = |theta| f.sample(3.62, theta).unwrap().signal;
+    for i in 0..32 {
+        let theta = i as f64 * TAU / 32.;
+        let (left, right) = (sample(theta - 1e-7), sample(theta + 1e-7));
+        for (l, r) in [(left.0, right.0), (left.1, right.1)] {
+            assert!(l.distance(r) < 1e-5, "{i} {l:?} {r:?}");
+        }
+        let a = f.meridians[i][11] as f64;
+        let b = f.meridians[(i + 1) % 32][11] as f64;
+        assert!((sample(theta).0.x - a).abs() < 1e-10);
+        for j in 1..16 {
+            let x = theta + TAU / 32. * j as f64 / 16.;
+            let (g, w) = sample(x);
+            assert!((a.min(b)..=a.max(b)).contains(&g.x));
+            let lo = sample(x - 1e-6);
+            let hi = sample(x + 1e-6);
+            assert!((g.y - (hi.0.x - lo.0.x) / 2e-6).abs() < 1e-6);
+            assert!((w.y - (hi.1.x - lo.1.x) / 2e-6).abs() < 1e-6);
+        }
+    }
+    f.meridians[0][12] += 1.;
+    assert!(!f.valid());
+}

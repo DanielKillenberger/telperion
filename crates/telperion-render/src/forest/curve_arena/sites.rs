@@ -5,6 +5,8 @@ use telperion_core::surface::{CambialSite, Fillet};
 pub(in crate::forest) const FLAG_DIRECTORY: u32 = 64;
 pub(in crate::forest) const FLAG_SITES: u32 = 32;
 
+const FILLET_ROWS: usize = Fillet::WORDS / 8;
+
 #[derive(Default)]
 pub(super) struct Directory<'a>(Vec<(u32, u32, &'a [CambialSite], Option<&'a Fillet>)>);
 impl<'a> Directory<'a> {
@@ -44,9 +46,9 @@ impl<'a> Directory<'a> {
             points.extend(sites.iter().map(|s| s.packed().map(f32::to_bits)));
             if let Some(f) = fillet {
                 points[base + 1 + i][4] = (points.len() - base) as u32;
-                points[base + 1 + i][5] = 49;
+                points[base + 1 + i][5] = FILLET_ROWS as u32;
                 let mut words = f.words();
-                for _ in 0..49 {
+                for _ in 0..FILLET_ROWS {
                     points.push(std::array::from_fn(|_| words.next().unwrap()));
                 }
             }
@@ -91,14 +93,17 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
         }
         next = end_sites;
         if entry[4] != 0 || entry[5] != 0 {
-            if entry[4] as usize != next || entry[5] != 49 || tail.len() - next < 49 {
+            if entry[4] as usize != next
+                || entry[5] as usize != FILLET_ROWS
+                || tail.len() - next < FILLET_ROWS
+            {
                 return false;
             }
             let words = std::array::from_fn(|i| tail[next + i / 8][i % 8]);
             if Fillet::decode(&words).is_none() {
                 return false;
             }
-            next += 49;
+            next += FILLET_ROWS;
         }
         last = end;
     }

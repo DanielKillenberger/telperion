@@ -31,7 +31,7 @@ Thus F starts tangent to the parent, M starts at N, and both return with zero bl
 
 Daniel’s Telperion crop shows longitudinal channels ending against a straight trunk. vascular.rs prepares each branch from its own downstream outlets. Only trunks pull their starts toward root collars. Existing strand_term carries the same phase law on GPU. Carry the parent's actual signed crest and valley field over the weld, including bend, taper and spiral, without changing the anatomical route at the next fork.
 
-At each Q store the dimensionless signed parent vascular::profile value multiplied by the parent's local cambial weight, sampled at Q's parent azimuth and distance. Sample the parent after its own handoff in parent-first order. Use the child transported meridian as the coordinate, so a crest traveling around a bent parent enters the child at the corresponding physical azimuth. Interpolate the inherited field A, contact distance s0 and support w with periodic linear interpolation and piecewise angular slopes. For ordinary child dimensionless strand field B, use
+At each Q store the dimensionless signed parent vascular::profile value multiplied by the parent's local cambial weight, sampled at Q's parent azimuth and distance. Sample the parent after its own handoff in parent-first order. Use the child transported meridian as the coordinate, so a crest traveling around a bent parent enters the child at the corresponding physical azimuth. Interpolate the inherited field A, contact distance s0 and support w with periodic monotone cubic Hermite interpolation. Store slopes per meridian interval as harmonic means of adjacent secants with zero at extrema. Convert the cubic derivative to radians by multiplying by 32/(2π). For ordinary child dimensionless strand field B, use
 
     u = clamp((s−s0−.45r)/(1.8r), 0, 1)
     k = w (1−u²(3−2u))
@@ -44,9 +44,9 @@ socket_contact in bark.wgsl receives screen derivatives of the smooth normal in 
 
 ### Transport and budget
 
-Mesh wire v8 → v9 adds a sorted list keyed by child first point. One header of eight words (first, r, start, end, cap distance, reserved, cap contraction, reserved) followed by 32 × 12 f32 (s0, weight, Q.xyz, N.xyz, U.xyz, A). Validate run membership, ordering, spans, finite fields, directions, weights and lengths before indexing. Hero stores exactly 14 section rows per collar. Cluster flag 128 selects a fillet and header word 5 carries the original site tag. A 31-span coverage mask occupies the redundant level-zero error word. This keeps planning independent of the section binding. Ordinary site and shape tags are unchanged. Forest packed v6 → v7 uses sparse directory words 4 and 5 for tail-relative offset and length in eight-word rows. Permit empty site lists only with valid collar data. Preserve relocation, streaming, felling, existing point and segment strides and 176-byte ForestTreeGpu.
+Mesh wire v8 → v9 adds a sorted list keyed by child first point. One header of eight words (first, r, start, end, cap distance, reserved, cap contraction, reserved) followed by 32 × 16 f32 (s0, weight, Q.xyz, N.xyz, U.xyz, A, slopes for s0, weight and A, zero). Validate run membership, ordering, spans, finite fields, directions, weights and lengths before indexing. Hero stores exactly 19 section rows per collar. Cluster flag 128 selects a fillet and header word 5 carries the original site tag. A 31-span coverage mask occupies the redundant level-zero error word. This keeps planning independent of the section binding. Ordinary site and shape tags are unchanged. Forest packed v6 → v7 uses sparse directory words 4 and 5 for tail-relative offset and length in eight-word rows. Permit empty site lists only with valid collar data. Preserve relocation, streaming, felling, existing point and segment strides and 176-byte ForestTreeGpu.
 
-Use one WGSL helper shared by both emitters with binding-specific loads. No new dispatch, binding, vertex attribute or per-point word. At most 1,568 bytes of data per active run before alignment and directory, two neighboring records per affected vertex, no parent search in shaders. Reuse existing site dispatch so twigs have no table loads, collar arithmetic or subdivision. Keep ordinary specialization when no active records. Refine only overlapping intervals in CPU/Hero error planning and Forest endpoint sampling, targeting at most .15r station spacing at close views. Preserve ribbons, bark coordinates, limb ownership and view budgets.
+Use one WGSL helper shared by both emitters with binding-specific loads. No new dispatch, binding, vertex attribute or per-point word. At most 2,080 bytes of data per active run before alignment and directory, two neighboring records per affected vertex, no parent search in shaders. Reuse existing site dispatch so twigs have no table loads, collar arithmetic or subdivision. Keep ordinary specialization when no active records. Refine only overlapping intervals in CPU/Hero error planning and Forest endpoint sampling, targeting at most .15r station spacing at close views. Preserve ribbons, bark coordinates, limb ownership and view budgets.
 
 ### Base observation
 
@@ -68,7 +68,7 @@ No new parameters, species rules, growth or preset changes, topology union, SDF,
 
 The first active Hero frame exposed a ninth measure binding when planning read the section table. The coverage mask fixed the layout and the matched gallery rendered at scale one. The Telperion buttress device test also found a normal dot of 0.5757835 when rounding chose opposite one-sided derivatives. Snapping within 1e−5 meridian intervals gave 1.000000 on both trees.
 
-The host approved tolerance-based underlying contact, the shared branch, math, strand transfer, sparse transport and timing budget. Use the spare float for the inherited field to honor the approved byte budget. Skirt reach may vary smoothly with exit angle.
+The host approved tolerance-based underlying contact, the shared branch, math, strand transfer, sparse transport and timing budget. The consolidated 17 Dec sign-off on 4ec3a897a supersedes the earlier linear table. Periodic Hermite slopes remove the need to snap to one-sided derivatives. Skirt reach may vary smoothly with exit angle.
 
 ## Digest
 
@@ -80,4 +80,4 @@ The first beech crop exceeded scale one. A near plane tied to target distance ke
 
 ## Review follow-up
 
-Count 14 section rows for each fillet before Hero allocation. Keep the reserved site word zero when a fillet has no sites, avoiding a NaN payload. The wire format and shader lookup are unchanged.
+Count 19 section rows for each fillet before Hero allocation. Keep the reserved site word zero when a fillet has no sites, avoiding a NaN payload. The approved larger table fits the same v9/v7 draft wire versions. Hero zero-pads the last section row, Forest stores exactly 65 rows.

@@ -17,17 +17,21 @@ fn contact_at(base: u32, along: f32, angle: f32) -> Contact {
     let cap = fillet_word(base+3u);
     result.shrink = fillet_word(base+5u)*(1.0-smoothstep(0.0,0.45*r,along-cap));
     if (along <= cap || along < fillet_word(base+1u) || along > fillet_word(base+2u)) { return result; }
-    let index = angle * (32.0 / TAU);
-    let k = select(index, round(index), abs(index - round(index)) < 1e-5);
-    let a = base + 7u + (u32(k) % 32u) * 12u;
-    let b = base + 7u + ((u32(k)+1u) % 32u) * 12u;
+    let k = angle * (32.0 / TAU);
+    let a = base + 7u + (u32(k) % 32u) * 16u;
+    let b = base + 7u + ((u32(k)+1u) % 32u) * 16u;
     let x = fract(k);
     let sa = vec3f(fillet_word(a), fillet_word(a+1u), fillet_word(a+11u));
     let sb = vec3f(fillet_word(b), fillet_word(b+1u), fillet_word(b+11u));
-    let m = mix(sa, sb, x);
+    let l = fillet_vec(a+12u);
+    let h1 = fillet_vec(b+12u);
+    let delta = sb-sa;
+    let c = 3.0*delta-2.0*l-h1;
+    let cubic = l+h1-2.0*delta;
+    let m = sa+x*(l+x*(c+x*cubic));
     let ds = along - m.x;
     if (m.y <= 0.0 || ds >= 2.25*r || ds <= -0.45*r) { return result; }
-    let d = (sb-sa) * (32.0 / TAU);
+    let d = (l+x*(2.0*c+x*3.0*cubic)) * (32.0 / TAU);
     let t = saturate((ds - 0.45*r)/(1.8*r));
     let h = 1.0-t*t*(3.0-2.0*t);
     let slope = -6.0*m.y*t*(1.0-t)/(1.8*r);

@@ -631,11 +631,11 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         previous = first;
         sites.push(s);
     }
-    let n = r.count(1568)?;
+    let n = r.count(telperion_core::surface::Fillet::WORDS * 4)?;
     let mut fillets = Vec::with_capacity(n);
     let invalid = || RenderError::InvalidInput("invalid branch fillet".into());
     for _ in 0..n {
-        let mut words = [0; 392];
+        let mut words = [0; telperion_core::surface::Fillet::WORDS];
         for word in &mut words {
             *word = r.u32()?;
         }

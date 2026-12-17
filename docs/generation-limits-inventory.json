@@ -3703,7 +3703,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
-    "site": "if x ( 1 ) < = 0 . | | ds > = 2 . 25 * r | | ds < = - 0 . 45 * r | | along < = cap {",
+    "site": "if weight < = 0 . | | ds > = 2 . 25 * r | | ds < = - 0 . 45 * r | | along < = cap {",
     "classification": "algorithm",
     "reason": "Evaluate only inside the skirt and strand support."
   },

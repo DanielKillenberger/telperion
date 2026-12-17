@@ -119,7 +119,7 @@ impl Curve {
                 }
             }
             if let Some((k, _)) = self.cluster_fillet(c) {
-                let index = self.sections.len() + self.sites.len() + 14 * k;
+                let index = self.sections.len() + self.sites.len() + super::Fillet::SECTIONS * k;
                 flags = (flags & 255) | 128 | ((index as u32) << 8);
             }
             let f = |v: f64| (v as f32).to_bits();
