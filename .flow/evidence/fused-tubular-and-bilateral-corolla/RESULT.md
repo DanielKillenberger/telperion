@@ -1,12 +1,12 @@
 # Fused and bilateral corollas
 
-Integrated baseline `19192a79b` includes #275, #276 and #277. Main Codex gpt-6.3-astra built the feature on the host's instructions. The three new parameters use wires 417–419 on this base. Older Studio library records fill missing values with zero. No renderer, shader, FFI, UE or budget file changed.
+Integrated baseline `f6c7290aa` includes #275, #276, #277 and #280. Main Codex gpt-6.3-astra built the feature on the host's instructions. The three new parameters use wires 424–426 on this base. Older Studio library records fill missing values with zero. No renderer, shader, FFI, UE or budget file changed.
 
 ## Checks
 
-The integrated run passed 42 bloom tests, including a new case checking a closed fruit skin through four fusion shares, and all 669 Node tests. The 257-step tip walk includes both endpoints. A second sweep checked opposite directed edge uses and consistent inward wall faces at five positive fusion shares, six symmetry settings and seven petal counts, with notches and stamens. That includes filament emergence and near-integer regression cases. The eight catalogue identity checks pass after recording the additional fields in the preset, walk, override and refusal text. Both generated references, all ten catalogue unit checks, the wire sweep, generation-limit guard and shader size guard passed.
+The integrated run passed 45 bloom tests, including a new case checking a closed fruit skin through four fusion shares, and all 669 Node tests. The 257-step tip walk includes both endpoints. A second sweep checked opposite directed edge uses and consistent inward wall faces at five positive fusion shares, six symmetry settings and seven petal counts, with notches and stamens. That includes filament emergence and near-integer regression cases. The eight catalogue identity checks pass after recording the additional fields in the preset, walk, override and refusal text. Both generated references, all ten catalogue unit checks, the wire sweep, generation-limit guard and shader size guard passed.
 
-Wasm measured 1,334,506 bytes on master and 1,346,011 bytes with the three new parameters. Setting only the package build’s Cargo release optimisation to level 2, with the leaf binding still at s, reduced this to 1,298,351 bytes in a 26.72 s build. The ceiling stays 1,338,000. Native profiles are unchanged. [Wasm check](wasm.mjs) takes an esbuild Node bundle of the revision's browser/core.ts and the revision's release Wasm. It hashes surface, foliage, organ and structure output arrays at seed 42. All twelve SHA-256 lines matched between raw/master/wasm.txt and raw/candidate/wasm.txt. The active Yoshino organ changed. The presets themselves gained three zero-valued metadata fields.
+Wasm measured 1,335,646 bytes on f6c7290aa. The earlier corolla build on 19192a79b exceeded the ceiling at 1,346,011 bytes. Setting only the package build’s Cargo release optimisation to level 2, with the leaf binding still at s, produced 1,300,238 bytes in a 26.02 s build after the margin correction. The ceiling stays 1,338,000. Native profiles are unchanged. [Wasm check](wasm.mjs) takes an esbuild Node bundle of the revision's browser/core.ts and the revision's release Wasm. It hashes surface, foliage, organ and structure output arrays at seed 42. All twelve SHA-256 lines matched between raw/bark/wasm.txt and raw/candidate/wasm.txt. The active Yoshino organ changed. The presets themselves gained three zero-valued metadata fields.
 
 ## Capture protocol
 
@@ -36,7 +36,17 @@ The second Rosemary pair showed the filaments in profile but they read as a sing
 
 ## Review and endpoint checks
 
-All three Piniburger reviewers returned NEEDS_WORK on 57ec52ae5. The same correctness reviewer checked the full revised diff and returned SHIP on 5200688d2. Both new tests failed on the previous geometry. At four petals and 0.85 fusion, one fan faced away from the blade. At fusion 1e-9, float packing collapsed the translated arc. Each half blade now retracts onto one rim edge. The arc replaces the overlapping connector, and a packed face needs nonzero area. The emerging filament needs four float spacings of exposed length. The 30 bloom tests now pass, including tests of vanishing area, normal agreement and filament emergence. All eight catalogue checks, the reference, the generation and shader guards and the twelve Wasm digests passed again.
+All three Piniburger reviewers returned NEEDS_WORK on 57ec52ae5. The same correctness reviewer checked the full revised diff and returned SHIP on 5200688d2. Both new tests failed on the previous geometry. At four petals and 0.85 fusion, one fan faced away from the blade. At fusion 1e-9, float packing collapsed the translated arc. At that revision each half blade retracted onto one rim edge. The arc replaces the overlapping connector, and a packed face needs nonzero area. The emerging filament needs four float spacings of exposed length. The 30 bloom tests now pass, including tests of vanishing area, normal agreement and filament emergence. All eight catalogue checks, the reference, the generation and shader guards and the twelve Wasm digests passed again.
+
+## Independent visual veto and correction
+
+The host vetoed dfe263116 after inspecting the trumpet folds, dorsal crossings and angular rim. At 6b190312f the isolated corolla tests gave `test result: FAILED. 8 passed; 2 failed; 0 ignored; 0 measured; 682 filtered out; finished in 0.02s`. Redbud petals 2 and 3 intersected at zero fusion. The trumpet joint had a face dot product of 0.635 at 0.74 fusion. The prior full rim used 20 edges.
+
+The new five-petal rim has 80 edges. Eight curved rows per lip inherit the profile tangent at the weld and turn progressively toward each opening angle. The wall profile rounds each sector and scales that rounding with fractional birth. Opposite dorsal margins roll apart in depth. A shallow raised eye covers the pedicel seat. The free blade supplies the first landmarks as either parameter leaves zero.
+
+The two failures turned green in raw/qa1.log. Additional checks compare the old landmarks with the first active step, check neighbouring faces across every trumpet blade and measure whole-lobe area near closure. On 939e0f322 the bloom suite reported `test result: ok. 45 passed; 0 failed; 0 ignored; 0 measured; 648 filtered out; finished in 0.53s`. Both guards, the wire walk, ten catalogue tests, eight identity checks and both generated references passed in raw/qa2.log. Piniburger returned SHIP on the fourth round for this correction and the #280 integration. The code review is separate from independent visual QA.
+
+The next profile showed a lower petal folding back on itself. The earlier intersection test compared different petals and the direction test only examined the trumpet. Extending that test reproduced the redbud fold on edge (69, 87) in raw/edge-red.log. Shrinking angular width by row number pulled shorter margins across the centre. Taper now follows distance travelled, keeps angular separation at the margins and fades quadratically near full fusion. The redbud and rosemary tests use the Yoshino host’s 0.62 widest point and compare adjacent faces and all petal pairs at ten fusion shares. Raw/last-bloom.log reported `test result: ok. 45 passed; 0 failed; 0 ignored; 0 measured; 648 filtered out; finished in 0.94s`. Both guards, catalogue and references passed again in raw/qa3.log.
 
 ## RTX 3080 studies
 
@@ -67,17 +77,17 @@ mesh telperion-42-0.00 ab27820444ebe873
 mesh laurelin-42-0.00 8e762a2155dc5dc9
 ```
 
-The baseline and revised logs match in full including every draw count. Seed 42 matched all 12 native meshes, 12 Wasm outputs and 24 native PNGs across the Hero and Forest paths. SHA-256 of the twelve newline-terminated native mesh records is `4b51d8aca4c2746effeeb149e8755ca1fbce14e00722e18e96002e520f5c2c0a`. Raw results are in `raw/{master,candidate}/{digest.log,wasm.txt,images}`.
+The baseline and revised logs match in full including every draw count. Seed 42 matched all 12 native meshes, 12 Wasm outputs and 24 native PNGs across the Hero and Forest paths. SHA-256 of the twelve newline-terminated native mesh records is `4b51d8aca4c2746effeeb149e8755ca1fbce14e00722e18e96002e520f5c2c0a`. Raw results are in `raw/{bark,candidate}/{digest.log,wasm.txt,images}`.
 
 ## Integration with fruit maturation and updated shoots
 
-Master now owns wires 408–416 and bloom validation ranks 21–25. The integrated flower uses 417–419 and ranks 26–28. Its placement applies gravity orientation after fruit sag. The shared final assembly preserves the pedicel and fruit detail levels. All 78 PNGs and five inspection sheets were regenerated at 86bd213d9 because the shoot update changed the visible surroundings. The same observations hold on the refreshed sheets.
+At the earlier integration on 19192a79b, master owned wires 408–416 and bloom validation ranks 21–25. That version used 417–419 and ranks 26–28. Its placement applies gravity orientation after fruit sag. The shared final assembly preserves the pedicel and fruit detail levels. All 78 PNGs and five inspection sheets were regenerated at 86bd213d9 because the shoot update changed the visible surroundings. Independent inspection subsequently rejected those sheets.
 
 `cargo fmt --all --check`, the two guards, ten catalogue unit tests, the wire sweep, eight identity checks and both reference tests passed. `npm run build`, `node scripts/artifact-budgets.mjs`, `npm test` (669 passes in 60 files), and `npm run test:dist` passed. All 33 distribution cases passed on Node v26.13.1 at seeds 1, 7 and 42. The seed 42 builds took 0.1–1.9 s each. The distribution also handled refusal and recovery, motion, Three.js and field checks. Logs are in raw/merged.log and raw/package.log.
 
 ## RTX 3080 dormant timing
 
-**R4 remains open.** The median of the twelve per-preset percentage changes was +0.440% for Hero and +0.176% for Forest. Both exceed the requested 0% maximum. Byte-identical output and workload counts do not establish a timing pass.
+**R4 measured above zero.** The host accepted the disclosed deviations on 19192a79b without rerunning ABBA after the geometry revision. The median of the twelve per-preset percentage changes was +0.440% for Hero and +0.176% for Forest. Both exceed the requested 0% maximum. Byte-identical output and workload counts do not establish a timing pass.
 
 Each leg ran the native probe at seed 42, 1024², under `telperion-heavy 8 --threads 2` and the shared GPU lock, in master, candidate, candidate, master order. Initial GPU utilisation was 0%, 3%, 2%, 3%. Each preset contributed three accepted 120-frame vegetation timestamp medians per leg, 288 valid sessions total. The renderer’s contention rule rejected eight sessions, which were repeated and logged in raw/merged-abba.log. Each time below is the median of six accepted session medians. The earlier incomplete run on the old base is excluded.
 

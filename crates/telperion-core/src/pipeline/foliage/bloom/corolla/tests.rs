@@ -235,6 +235,7 @@ fn study(fusion: f64, redbud: bool) -> BloomParams {
         lower_lip_scale: if redbud { -0.43 } else { 0.72 },
         open: if redbud { 78. } else { 63. },
         petal_length: 0.032,
+        petal_widest: 0.62,
         petal_width: if redbud { 0.025 } else { 0.018 },
         petal_cup: if redbud { 0.16 } else { 0.1 },
         petal_curl: 0.12,
@@ -261,7 +262,7 @@ fn cuts(a: Vec3, b: Vec3, [p, q, r]: [Vec3; 3]) -> bool {
 #[test]
 fn neighbouring_lips_never_cut_through_one_another() {
     for redbud in [true, false] {
-        for fusion in [0., 0.05, 0.09, 0.25, 0.49, 0.75] {
+        for fusion in [0., 0.05, 0.09, 0.25, 0.49, 0.5, 0.75, 0.9, 0.95, 0.99] {
             let e = element(&study(fusion, redbud)).unwrap();
             let first = if fusion == 0. {
                 0

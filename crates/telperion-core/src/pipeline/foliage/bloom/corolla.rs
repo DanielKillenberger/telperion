@@ -222,9 +222,13 @@ fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize, petal: &Element
             let shoulder = 0.5 * p.petal_width * free * growth;
             let span = shoulder.atan2_fixed(length * sin_open + base) / arc;
             let width = span.min(0.96 + 0.12 * dorsal);
-            let taper = free / (free + f * 0.42);
-            let reach = smooth(t) * taper;
-            let offset = u + (edge * width - u) * reach;
+            // Taper by distance travelled, so the short margins cannot
+            // overtake the longer centre. Keep angular spacing at the
+            // margins, and let lateral motion vanish faster than length.
+            let taper = free * free / (free * free + f * 0.42);
+            let reach = smooth(t * extent / p.petal_widest) * taper;
+            let across = 0.65 * edge + 0.35 * u;
+            let offset = u + (across * width - u) * reach;
             let pos = polar(centre + arc * offset, r, y);
             let pos = if weight < 1. {
                 let v = blade_sample(petal, row, k, u) * share;
