@@ -3,11 +3,6 @@ id: fused-tubular-and-bilateral-corolla-zygomorphic-flowers
 title: Fused tubular and bilateral corolla (zygomorphic flowers)
 ---
 
----
-id: fused-tubular-and-bilateral-corolla
-title: Fused tubular and bilateral corolla (zygomorphic flowers)
----
-
 ## Goal
 
 Extend Telperion's flower mesh generator so blossoms are no longer limited to radially symmetric, free-petalled flowers. Through continuous developmental parameters (dormant at zero, zero species branches), allow adjacent petal bases to fuse into a continuous corolla tube and open with bilateral two-lipped symmetry (zygomorphy) — unlocking Rosemary (*Salvia rosmarinus*), Sage, Lavender, Jacaranda, Catalpa, Royal Empress (*Paulownia*), Trumpet Trees (*Tabebuia* / *Handroanthus*), Wisteria, Black Locust, Redbud, and Orchid Trees (*Bauhinia*).
