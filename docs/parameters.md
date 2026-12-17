@@ -424,7 +424,7 @@ Fronds the rosette bears at each eligible apex. At zero no rosette stands. A fra
 - read by grow, plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 18, as invalid input `rosette fronds`
 - note: Above zero the apical twigs are cleared and fronds are planned and placed beside whatever wood `cauline` clothes.
-- blend: linear; dial: `rosette_fronds` (fronds in the crown at each stem apex; at zero no rosette stands), window its bounds (validated bound), steps 1 and 4
+- blend: linear; dial: `rosette_fronds` (fronds in the crown at each eligible apex; at zero no rosette stands), window its bounds (validated bound), steps 1 and 4
 
 ### `/canopy/cauline`
 

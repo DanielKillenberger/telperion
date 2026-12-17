@@ -582,6 +582,23 @@ fn convert_parts(
     let mut severed = Vec::new();
     let mut branch_crowns = Vec::new();
     let mc = ModelConstants::default();
+    // Committing a continuation retires its parent's terminal bud before
+    // the new wood is visible. The old tip carries it until budburst.
+    let flush_hidden = season.shoot_elong <= 0.01;
+    let pending = |i: usize| {
+        if !flush_hidden {
+            return false;
+        }
+        let mut child = first_child[i];
+        while child != u32::MAX {
+            let c = &segs[child as usize];
+            if c.birth_year == age as u16 && c.order == segs[i].order {
+                return true;
+            }
+            child = next_sibling[child as usize];
+        }
+        false
+    };
 
     // Emit segments in parent-before-child topological order (arena invariant: parent < child).
     for i in 0..n {
@@ -592,7 +609,7 @@ fn convert_parts(
         // Root segment (parent == u32::MAX, birth_year == 0) always remains; all
         // committed-year flushes (including age == 1) unfold smoothly during spring.
         let is_new_flush = s.parent != u32::MAX && s.birth_year == age as u16;
-        if is_new_flush && season.shoot_elong <= 0.01 {
+        if is_new_flush && flush_hidden {
             continue;
         }
         let (mut par_node, mut is_lateral) = if s.parent == u32::MAX {
@@ -932,7 +949,7 @@ fn convert_parts(
         if canopy.branch_rosette > 0.
             && has_rosette_or_bases
             && !nodes[par_node as usize].stem
-            && s.terminal_alive()
+            && (s.terminal_alive() || pending(i))
             && s.flags & FLAG_SEVERED == 0
             && traits.shoot_max_m > 0.
         {
@@ -941,7 +958,9 @@ fn convert_parts(
             let mut first = i;
             while segs[first].parent != u32::MAX {
                 let parent = segs[first].parent as usize;
-                if next_sibling[first_child[parent] as usize] != u32::MAX
+                if segs[parent].order != s.order
+                    || segs[parent].terminal_alive()
+                    || next_sibling[first_child[parent] as usize] != u32::MAX
                     || nodes[seg_tip_node[parent] as usize].stem
                 {
                     break;
@@ -958,7 +977,12 @@ fn convert_parts(
                 0,
                 0,
             ));
-            let share = smoothstep(0.8 * draw, 0.2 + 0.8 * draw, canopy.branch_rosette * v);
+            let mut share = smoothstep(0.8 * draw, 0.2 + 0.8 * draw, canopy.branch_rosette * v);
+            // A newly born lateral opens with its shoot. A continuation
+            // already has a crown to carry into spring.
+            if is_new_flush && s.order != segs[s.parent as usize].order {
+                share *= elong;
+            }
             if share > 0. {
                 branch_crowns.push((par_node, seg_first_node[first], share));
             }

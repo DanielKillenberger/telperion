@@ -199,7 +199,7 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 18, "rosette fronds"),
             note: "Above zero the apical twigs are cleared and fronds are planned and placed \
                 beside whatever wood `cauline` clothes.",
-            dial: bounded("rosette_fronds", "fronds in the crown at each stem apex; at zero no \
+            dial: bounded("rosette_fronds", "fronds in the crown at each eligible apex; at zero no \
                 rosette stands", [1.0, 4.0]),
         },
         /// The share of leaf-bearing wood that bears its leaves along it, cauline

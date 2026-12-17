@@ -1,4 +1,6 @@
-// Run from this directory after npm run wasm:build.
+// Run from this directory under telperion-heavy before the live replay.
+import {execFileSync} from "node:child_process";
+for(const target of ["wasm:build","render:build"])execFileSync("npm",["run",target],{cwd:"../../..",stdio:"inherit"});
 import assert from "node:assert/strict";
 import {readFileSync,writeFileSync} from "node:fs";
 
@@ -30,8 +32,9 @@ for(const [key,[id,patch]] of Object.entries(inputs)){
   assert.equal(status,0,JSON.stringify(m));
   assert.equal(m.instances,native[key]);
   assert.equal(m.leavesPlanned,m.leavesPlaced);
-  assert.equal(e.buffer_len(31),native[key]);
+  assert.equal(e.buffer_len(31),m.instances);
   const words=new Uint8Array(e.memory.buffer,e.buffer_ptr(5),e.buffer_len(5)*4);
   writeFileSync("raw/wasm-"+key+".words",words);
+  assert.ok(readFileSync("raw/after-"+key+".words").equals(words),key+" packed placements");
   e.release();
 }

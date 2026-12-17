@@ -38,7 +38,7 @@ All inputs retain the original family, seed 1 and age. The base captures use the
 
 **Forest.** [Eight trees](forests.jpg) at 17 and 8 m, driven by [forest.rs](forest.rs). The coarse meshes use 40% foliage and a 12 mm wood detail floor. The moving camera starts with eight Far trees and no Hero, then the first Hero appears at z=17 after on-demand submission. Three Hero trees are visible at z=8, where visible foliage rises from 4,137 to 4,836 instances over the hold.
 
-**Cost.** In the causal pairs the CPU surface SHA and curve run count are identical, including all eight probes and three additional seeds. Extra placement costs three u32 words and one sky byte per blade. For 4z, 5z and 12z this adds 46,592, 3,328 and 39,936 bytes respectively. Single CPU mesh builds took 208 → 240, 45 → 45 and 30 → 33 ms respectively in the capture runs. The desk was shared, so these samples only indicate scale.
+**Cost.** In the causal pairs the CPU surface SHA and curve run count are identical, including all eight probes and three additional seeds. Extra placement costs three u32 words and one sky byte per blade. For 4z, 5z and 12z this adds 46,592, 3,328 and 39,936 bytes respectively. Single CPU mesh builds took 208 → 200, 45 → 45 and 30 → 31 ms respectively in the capture runs. The desk was shared, so these samples only indicate scale.
 
 ## Emergence by vigour
 
@@ -60,6 +60,12 @@ All 28 additional 4z heads and both additional 5z heads stay below one tenth of 
 ## Verification
 
 The base test stopped at ``called `Result::unwrap()` on an `Err` value: InvalidInput("unknown canopy trait")``. On the new wire, `test living_branch_tips_bear_both_green_and_withered_blades ... ok`. A separate bases-only test exposed a run of more than three rings when a terminal branch continued into a packed base. Starting the clothing on its own run fixed that failure. All six branch integration tests and eight catalogue identity tests pass.
+
+The [Wasm replay](wasm.mjs) at field resolution 16 and limb order 2 returned the same planned and placed counts, a motion limb for every blade and identical packed placement words to native CPU and Hero for all eight probes. The comparison uses slot 5 and checks the length of slot 31. The native replay must run first to supply the words. Both generation-limit and compile-size guards passed, as did the short bent-arm insertion test.
+
+**Live browser.** The built-in MergeFoundry browser reported no adapter on both pages, an inconclusive result. The [live replay](live.mjs) then ran on headless Chromium with the landscape harness Vulkan flags and the NVIDIA Ampere adapter (hardware). [Studio](studio.jpg) opened the 12z recipe at 19 years, seed 1, with 3,584 blades. At 1280×900, 390×844 and 375×812 the tips carry distinct green and brown tufts. [Landscape](landscape.jpg) streamed the default forest from four sprouted to all 256 mature trees, with 10,120 growth steps. Moving the camera raised Hero uploads from 46 to 52 and visible Hero trees from 14 to 16. No page or console errors occurred. The native eight-tree run above separately uses the active branch recipes.
+
+**Review corrections.** The first round found that a lone lateral could share its parent’s branch key and that invisible new flushes could leave bare winter tips. The bearing walk now stops at a change in branch order or another live terminal and carries the bud at the preceding tip until its continuation opens. Coarse curves keep a crown’s path to the trunk. A change in surviving fork topology can still change the draw in another year because its lineage starts at the last fork.
 
 ## Zero-strength SHA-256
 
