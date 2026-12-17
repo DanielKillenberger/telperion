@@ -307,3 +307,59 @@ fn pinna_filter_conserves_projected_area_across_spray_grouping() {
         }
     }
 }
+
+#[test]
+fn fern_axis_has_width_from_petiole_through_terminal_pair() {
+    let f = Preset::DatePalm.parameters();
+    for (width, teeth, fullness) in [(0.032, 40., 0.85), (0.056, 96., 0.85), (0.056, 96., 3.)] {
+        let leaf = ElementParams {
+            width,
+            length: 0.36,
+            base_fullness: fullness,
+            serration_count: teeth,
+            serration_depth: 1.,
+            ..f.element
+        };
+        let raw = executor::element(leaf).unwrap();
+        let blade = raw.anatomy.as_ref().unwrap().vertices.end;
+        let radius = raw.positions[blade].x;
+        let base = raw.positions[0].y;
+        let tip = raw.positions[blade - 1].y;
+        for d in [0.001, 0.5, 1.] {
+            let p = CanopyParams {
+                pinna_continuation: d,
+                acanthophylls: 0.,
+                ..f.canopy
+            };
+            let e = divide(raw.clone(), &leaf, &p, 1).unwrap();
+            e.validate().unwrap();
+            // Intersect the actual faces of the axis, excluding pinnules.
+            // Include the two point fans where the old axis disappeared.
+            for step in 0..=512 {
+                let t = step as f64 / 512.;
+                let y = base * (1. - t) + tip * t;
+                let (mut lo, mut hi) = (0_f64, 0_f64);
+                for tri in e.indices.chunks_exact(3) {
+                    if !tri.iter().any(|&i| (i as usize) < blade) {
+                        continue;
+                    }
+                    for k in 0..3 {
+                        let a = e.positions[tri[k] as usize];
+                        let b = e.positions[tri[(k + 1) % 3] as usize];
+                        if a.y == b.y || !(a.y.min(b.y)..=a.y.max(b.y)).contains(&y) {
+                            continue;
+                        }
+                        let x = a.x + (b.x - a.x) * ((y - a.y) / (b.y - a.y));
+                        lo = lo.min(x);
+                        hi = hi.max(x);
+                    }
+                }
+                let half = hi.min(-lo);
+                assert!(
+                    half + 1e-10 >= 0.5 * d * radius,
+                    "fern width={width}, d={d}, t={t}, half-width={half}"
+                );
+            }
+        }
+    }
+}
