@@ -4,6 +4,14 @@
 
 **17 Dec 2026 follow-up.** Independent review identified gaps at both ends of the fern axis and a missing zero-share palmate control. The new comparison sheet includes the corrected 15z. The updated leaf counts are 340 triangles for 15 and 228 for 15z, with 7,424 sites and the same active draw counts as below. All ten active leaf scans have zero blank interior rows. Four dormant palmate pairs and a shipped date-palm pair match the base PNGs byte for byte. The measurements below document the earlier revisions.
 
+## Rebase onto 50534dbc5 · 17 Dec 2026
+
+PR #273 took wire 406 and rosette validation rank 30. The host assigned `pinnaContinuation` wire 407. Its validation rank is 31. Both rows default to zero. There are 405 live rows, with 13–15 retired. The sweep holds both dormant rows. The original wire assignments and captures below refer to the pre-rebase build.
+
+Compared the rebased source patch with the patch up to `42244be48`. Apart from the catalogue test totals, the only core source differences were the two rank assignments. Regenerated the browser and documentation references with `TELPERION_WRITE_REFERENCE=1`. Removing the 12 added zero defaults reproduces the base preset file byte for byte. Re-pinned the four family, walk, override and refusal digests for the added row. No changes to geometry or rendering in this rebase.
+
+Focused checks under `telperion-heavy 8 --threads 2` passed on the rebased source. The catalogue, pinna and parameter filters passed 14, 12 and 5 tests respectively, including the sweep and frozen values. Catalogue identity passed 8/8, parameter reference 2/2 and both guards passed with two tests each. Formatting, TypeScript and all 667 npm tests in 60 files passed. The full local gate and RTX studies below were run before rebase.
+
 ## Phase 1 audit
 
 17 Dec 2026 · Main Codex gpt-6.3-astra high, requested by operator for design and implementation. Base `eaac34859fa7c1b10d593ec9c22a5c5f1f67d63d`. Source inspection and input checks only. No production edits, measurements or visual verdicts in this phase.

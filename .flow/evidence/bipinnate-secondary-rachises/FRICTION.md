@@ -9,3 +9,5 @@
 17 Dec 2026 — The second full gate was terminated with signal 15 while waiting from 17:37:58 to 17:44:28, before any build or test. The cause is unknown. Requeued with visible progress at 17:44:45. A durable FIFO queue with admission and cancellation reporting would prevent an unnoticed loss of place.
 
 17 Dec 2026 — After 498 s of tests, seven RTX assertions needed an independent base comparison (about two minutes). The gate also lost its process with signal 15 at 18:06:04 during the no-geometry tail. The completed nextest summary survived. Running the tail directly costs another build admission. A known-failure comparison at the same revision and a durable local gate process would separate base failures from queue interruptions.
+
+17 Dec 2026 — During rebase the merged branch had taken both wire 406 and rosette validation rank 30. The second parameter reference build queued over one minute alongside the other focused checks. Checking both ranks together before starting generation avoids the second queue admission.
