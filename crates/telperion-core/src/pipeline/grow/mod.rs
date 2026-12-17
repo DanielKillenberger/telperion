@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 pub(crate) mod arena;
+mod bough;
 mod competition;
 pub use competition::{CrownSummary, ExternalCanopy};
 pub(crate) mod convert;

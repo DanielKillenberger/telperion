@@ -85,7 +85,7 @@ fn closed_scaffold(curve: &crate::surface::Curve) {
 // For each angular sector bound each lobe by its greatest possible
 // facing dot product there. The sum of unrelated peaks assumes arms
 // on opposite sides can swell the same point.
-fn reach(sites: &[CambialSite], pt: crate::surface::CurvePoint) -> f64 {
+pub(super) fn reach(sites: &[CambialSite], pt: crate::surface::CurvePoint) -> f64 {
     use crate::math::Vec3;
     let mut max = 0f64;
     let half = std::f64::consts::PI / 64.;

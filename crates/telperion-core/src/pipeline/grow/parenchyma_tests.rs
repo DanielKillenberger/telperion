@@ -737,3 +737,47 @@ fn shedding_keeps_scars_only_on_living_storage_bearers() {
 
 #[cfg(feature = "geometry")]
 mod shoulders;
+
+#[cfg(feature = "geometry")]
+mod boughs;
+
+#[test]
+fn bough_arrest_walk_retains_tissue_and_releases_subterminal_buds() {
+    use super::storage::Deposit;
+    let f = pachycaul(12., 0.5);
+    let mut s = grown(&f, 2).arena().segs[0];
+    s.order = 1;
+    s.pa = 0.4;
+    let mut t = f.traits.to_traits();
+    t.sympodial_abort = 0.45;
+    t.branch_readiness = 1.;
+    s.key = 45; // A fully susceptible bud (keyed draw 0.0115).
+    let mut prev = 0.;
+    for i in 0..=120 {
+        t.storage_parenchyma = i as f64 / 10.;
+        let d = t.bough_arrest(&s);
+        assert!((d - t.storage_parenchyma / (1. + t.storage_parenchyma)).abs() < 1e-12);
+        let (buds, length, start) = super::bough::release(d, 1., 1., 0.4);
+        if i > 0 {
+            assert!(d > prev && d - prev < 0.1);
+            assert!(buds > 1. && length < 1. && start > 0.4);
+            let dep = Deposit::read(&t, 1., &[s], &[1.], &[]);
+            let mut stem = s;
+            stem.order = 0;
+            assert_eq!(t.bough_arrest(&stem), 0.);
+            assert!(dep.gain(&s, 0.1) > dep.gain(&stem, 0.1));
+        } else {
+            assert_eq!((buds, length, start), (1., 1., 0.4));
+        }
+        prev = d;
+    }
+    t.sympodial_abort = 0.;
+    assert_eq!(t.bough_arrest(&s), 0.);
+    t.crown_arrest = 1.;
+    s.tip[2] = (2. * t.release_height_m()) as f32;
+    assert!(t.bough_arrest(&s) > 0.9);
+    for age in [0., 0.8, 1.] {
+        s.pa = age;
+        assert_eq!(t.bough_arrest(&s), 0.);
+    }
+}
