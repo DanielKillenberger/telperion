@@ -39,6 +39,10 @@ impl Limb {
         },
     };
 
+    pub(crate) fn set_caster_owner(&mut self, owner: u32) {
+        self.pose.bend[3] = owner as f32;
+    }
+
     /// Compact static joints share the pose buffer. The sign of the
     /// descriptor blend selects this interpretation in forest_wind.wgsl.
     pub(crate) fn joint(limb: &telperion_core::motion::MotionLimb, count: usize) -> Self {

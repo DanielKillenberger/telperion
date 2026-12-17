@@ -259,6 +259,68 @@ mod tests {
     }
 
     #[test]
+    fn fronts_and_blast_travel_eight_metres_per_second() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let mut grid = Grid::new(&gpu);
+        let mut held = None;
+        let stride = SIZE * 8;
+        crate::buffer::reserve(
+            &gpu,
+            &mut held,
+            "wind readback",
+            BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+            u64::from(stride * SIZE),
+        );
+        let held = held.unwrap();
+        let mut sample = |t: f32, strength: f64, blast: bool| {
+            if blast {
+                grid.pulse(-12., 0., 5., 1., 0.);
+            }
+            let row = SceneRow {
+                wind_direction: 0.,
+                wind_strength: strength,
+                ..Default::default()
+            };
+            let mut encoder = gpu.encoder(&Default::default());
+            assert!(grid.record(&gpu, &mut encoder, &row, t, None));
+            encoder.copy_texture_to_buffer(
+                grid.bindings.view.texture().as_image_copy(),
+                TexelCopyBufferInfo {
+                    buffer: held.buffer(),
+                    layout: TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(stride),
+                        rows_per_image: Some(SIZE),
+                    },
+                },
+                Extent3d {
+                    width: SIZE,
+                    height: SIZE,
+                    depth_or_array_layers: 1,
+                },
+            );
+            gpu.submit([encoder.finish()]);
+            let data = crate::buffer::read(&gpu, &held).unwrap();
+            // Nonnegative binary16 magnitudes retain their order as u16s.
+            data.chunks_exact(8)
+                .map(|p| u16::from_le_bytes([p[4], p[5]]))
+                .collect::<Vec<_>>()
+        };
+        let first = sample(0., 1., false);
+        let second = sample(1., 1., false);
+        assert_ne!(first, second);
+        for (a, b) in first.chunks_exact(128).zip(second.chunks_exact(128)) {
+            assert_eq!(a[..112], b[16..]);
+        }
+        let peak = |v: Vec<u16>| v.iter().enumerate().max_by_key(|(_, n)| *n).unwrap().0 % 128;
+        let a = peak(sample(0.25, 0., true));
+        let b = peak(sample(1.25, 0., false));
+        assert_eq!(b, a + 16);
+    }
+
+    #[test]
     #[ignore = "GPU timestamp measurement"]
     fn grid_cost() {
         let gpu = pollster::block_on(Gpu::request(None)).unwrap();

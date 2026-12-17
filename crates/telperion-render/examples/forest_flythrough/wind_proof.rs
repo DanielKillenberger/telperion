@@ -69,7 +69,7 @@ pub(super) fn run(dir: &Path, valley: bool) -> Result<(), String> {
             [-14.0, 35.0, 60.0],
         )
     } else {
-        ("grove", vec![wide, collar], [-15.0, -2.0, 32.0])
+        ("grove", vec![wide, collar], [-15.0, -2.0, 12.0])
     };
     let mut results = Vec::new();
     let mut failures = Vec::new();
@@ -115,6 +115,7 @@ fn capture(
     path: &Path,
 ) -> Result<(Vec<Value>, bool), String> {
     let (w, h) = SIZE;
+    forest.set_wind_field(false);
     let mut calm = Vec::new();
     for t in TIMES {
         forest.set_wind_time(t);

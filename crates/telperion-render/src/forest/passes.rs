@@ -831,8 +831,15 @@ impl ForestRenderer {
             .filter_map(|slot| {
                 let id = slot.tree_id;
                 let swaying = windy || slot.wind.contact_moved();
-                (id < self.trees.len() && self.trees[id].hero_wind_blend > 0.0 && swaying)
-                    .then(|| (id, slot.wind.poses(), slot.wind.twigs()))
+                (id < self.trees.len() && self.trees[id].hero_wind_blend > 0.0 && swaying).then(
+                    || super::wind_pool::HeroWind {
+                        id,
+                        poses: slot.wind.poses(),
+                        twigs: slot.wind.twigs(),
+                        compact: &self.trees[id].mid_limbs,
+                        runs: slot.wind.run_to_limb(),
+                    },
+                )
             })
             .collect();
         // Ease compact joints in above the distant trunk and out as the

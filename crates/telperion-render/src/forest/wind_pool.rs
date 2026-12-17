@@ -10,6 +10,16 @@ use crate::{
 
 const LIMB_BYTES: u64 = size_of::<Limb>() as u64;
 
+/// The static shadow mesh keeps compact joint IDs even after promotion.
+/// Translate them through the source run to the current Hero pose.
+pub(super) struct HeroWind<'a> {
+    pub id: usize,
+    pub poses: &'a [LimbPose],
+    pub twigs: &'a [TwigPose],
+    pub compact: &'a [telperion_core::motion::MotionLimb],
+    pub runs: &'a [u32],
+}
+
 /// One GPU buffer for animated Hero poses and static Mid joints.
 pub(crate) struct ForestWindPool {
     cpu_limbs: Vec<Limb>,
@@ -40,12 +50,19 @@ impl ForestWindPool {
     pub(crate) fn sync_poses<'a>(
         &mut self,
         gpu: &Gpu,
-        entries: &[(usize, &[LimbPose], &[TwigPose])],
+        entries: &[HeroWind<'_>],
         mid: impl Iterator<Item = (usize, &'a [telperion_core::motion::MotionLimb])>,
     ) -> Result<Vec<(usize, u32, u32)>> {
         self.cpu_limbs.clear();
         let mut ranges = Vec::with_capacity(entries.len());
-        for &(tree_id, poses, twigs) in entries {
+        for &HeroWind {
+            id: tree_id,
+            poses,
+            twigs,
+            compact,
+            runs,
+        } in entries
+        {
             if poses.is_empty() {
                 continue;
             }
@@ -59,7 +76,7 @@ impl ForestWindPool {
                 bytes: (poses.len() as u64).saturating_mul(LIMB_BYTES),
                 limit: self.hard_limit,
             })?;
-            let next_bytes = (self.cpu_limbs.len() as u64 + poses.len() as u64)
+            let next_bytes = (self.cpu_limbs.len() as u64 + poses.len().max(compact.len()) as u64)
                 .checked_mul(LIMB_BYTES)
                 .unwrap_or(u64::MAX);
             if next_bytes > self.hard_limit {
@@ -70,6 +87,13 @@ impl ForestWindPool {
                 });
             }
             self.cpu_limbs.extend(Limb::pair(poses, twigs));
+            self.cpu_limbs.resize(
+                base as usize + poses.len().max(compact.len()),
+                Limb::IDENTITY,
+            );
+            for (row, joint) in self.cpu_limbs[base as usize..].iter_mut().zip(compact) {
+                row.set_caster_owner(runs.get(joint.run as usize).copied().unwrap_or(0));
+            }
             ranges.push((tree_id, base, count));
         }
         for (id, joints) in mid {
@@ -161,7 +185,22 @@ mod tests {
         let p0 = [LimbPose::IDENTITY; 3];
         let p1 = [LimbPose::IDENTITY; 5];
         let twigs = [TwigPose::default(); 5];
-        let entries = [(4, &p0[..], &twigs[..3]), (9, &p1[..], &twigs[..])];
+        let entries = [
+            HeroWind {
+                id: 4,
+                poses: &p0,
+                twigs: &twigs[..3],
+                compact: &[],
+                runs: &[],
+            },
+            HeroWind {
+                id: 9,
+                poses: &p1,
+                twigs: &twigs,
+                compact: &[],
+                runs: &[],
+            },
+        ];
         let ranges = pool.sync_poses(&gpu, &entries, std::iter::empty()).unwrap();
         assert_eq!(ranges, vec![(4, 0, 3), (9, 3, 5)]);
         assert!(pool.bytes() >= 8 * LIMB_BYTES);
