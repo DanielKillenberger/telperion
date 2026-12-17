@@ -278,6 +278,17 @@ fn neighbouring_lips_never_cut_through_one_another() {
                     petals[(i - first) / stride].push(tri.map(|v| e.positions[v as usize]));
                 }
             }
+            let start = if fusion > 0. {
+                (2 * ROWS + 1) * 5 * SIDES
+            } else {
+                0
+            };
+            let count = petals.iter().map(Vec::len).sum::<usize>();
+            check_curvature(
+                &e,
+                &e.indices.as_chunks::<3>().0[start..start + count],
+                fusion,
+            );
             for (j, blade) in petals.iter().enumerate() {
                 assert!(!blade.is_empty());
                 for (k, other) in petals.iter().enumerate().skip(j + 1) {
@@ -304,6 +315,21 @@ fn neighbouring_lips_never_cut_through_one_another() {
     }
 }
 
+fn check_curvature(e: &Element, tris: &[[u32; 3]], fusion: f64) {
+    let mut adjacent = std::collections::HashMap::new();
+    for tri in tris {
+        let [a, b, c] = tri.map(|v| e.positions[v as usize]);
+        let face = (b - a).cross(c - a).normalized();
+        for k in 0..3 {
+            let edge = (tri[k], tri[(k + 1) % 3]);
+            if let Some(&other) = adjacent.get(&(edge.1, edge.0)) {
+                assert!(face.dot(other) > 0., "fold at {fusion} {edge:?}");
+            }
+            adjacent.insert(edge, face);
+        }
+    }
+}
+
 #[test]
 fn trumpet_has_a_smooth_transition_and_a_sampled_rim() {
     for fusion in [0.74, 0.75, 0.90, 0.95, 0.99, 1.] {
@@ -324,18 +350,11 @@ fn trumpet_has_a_smooth_transition_and_a_sampled_rim() {
                 .all(|w| w[0].distance(w[1]) < 0.18 * radius(&p)));
             continue;
         }
-        let mut adjacent = std::collections::HashMap::new();
-        for tri in &tris[n * (2 * ROWS + 1)..][..5 * 2 * SIDES * LENGTHS] {
-            let [a, b, c] = tri.map(|v| e.positions[v as usize]);
-            let face = (b - a).cross(c - a).normalized();
-            for k in 0..3 {
-                let edge = (tri[k], tri[(k + 1) % 3]);
-                if let Some(&other) = adjacent.get(&(edge.1, edge.0)) {
-                    assert!(face.dot(other) > 0., "fold at {fusion} {edge:?}");
-                }
-                adjacent.insert(edge, face);
-            }
-        }
+        check_curvature(
+            &e,
+            &tris[n * (2 * ROWS + 1)..][..5 * 2 * SIDES * LENGTHS],
+            fusion,
+        );
         for i in 0..n {
             let a = (ROWS * n + i) as u32;
             let b = (ROWS * n + (i + 1) % n) as u32;
