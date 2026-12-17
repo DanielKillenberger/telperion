@@ -136,3 +136,69 @@ Surfacing alone, ms
 | establishing-all-hero | 0.84750 (0.838–1.048) | 0.84950 (0.836–4.076) | +0.2360% |
 | establishing-tiered | 0.67750 (0.672–0.691) | 0.67800 (0.672–0.696) | +0.0738% |
 | establishing-tiered-wind | 0.67700 (0.671–0.696) | 0.67750 (0.672–0.696) | +0.0739% |
+
+Next, poll nvidia-smi during each run for other compute + graphics processes at 400 ms intervals. For all eight launches (ABBA and BAAB), total and surfacing times follow.
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 5.29650 (5.223–5.366) | 5.64850 (5.285–6.809) | +6.6459% |
+| establishing-tiered | 3.84150 (3.776–3.852) | 3.83800 (3.825–4.247) | -0.0911% |
+| establishing-tiered-wind | 3.97900 (3.924–3.986) | 3.98000 (3.966–4.349) | +0.0251% |
+
+Surfacing alone, ms
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 0.85500 (0.845–0.887) | 0.84700 (0.835–0.867) | -0.9357% |
+| establishing-tiered | 0.67600 (0.674–0.683) | 0.67850 (0.677–0.68) | +0.3698% |
+| establishing-tiered-wind | 0.67500 (0.673–0.682) | 0.67950 (0.678–0.68) | +0.6667% |
+
+Three launches definitely overlapped other work. Repeat those three once each (B at 2, A at 5 and 6, zero-based) using the same criterion on both sides. No overlapping process detected during any of the three replacements. These results do not meet the target and the scratch variant is discarded. Keep the measured production code.
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 5.28600 (5.255–5.366) | 5.33550 (5.285–6.011) | +0.9364% |
+| establishing-tiered | 3.82500 (3.805–3.844) | 3.83500 (3.825–4.247) | +0.2614% |
+| establishing-tiered-wind | 3.97400 (3.946–3.986) | 3.97600 (3.966–4.349) | +0.0503% |
+
+Surfacing alone, ms
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 0.85500 (0.845–0.887) | 0.85900 (0.835–0.89) | +0.4678% |
+| establishing-tiered | 0.67400 (0.67–0.683) | 0.67750 (0.677–0.68) | +0.5193% |
+| establishing-tiered-wind | 0.67600 (0.668–0.682) | 0.67850 (0.678–0.68) | +0.3698% |
+
+## Branch moving frames with process monitoring
+
+Restore the committed Forest shader and rebuild. Require three ≤10% readings at one second intervals and no other visible compute or rendering workload, then sample the process list at 400 ms intervals during each launch. The first ABBA block had no observed competing renderer. The following table measures total frame GPU time.
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 5.28100 (5.176–5.386) | 5.20350 (5.18–5.227) | -1.4675% |
+| establishing-tiered | 3.77500 (3.749–3.801) | 3.76600 (3.752–3.78) | -0.2384% |
+| establishing-tiered-wind | 3.92750 (3.917–3.938) | 3.90400 (3.889–3.919) | -0.5983% |
+
+Surfacing alone, ms
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 0.86800 (0.84–0.896) | 0.84300 (0.842–0.844) | -2.8802% |
+| establishing-tiered | 0.66750 (0.667–0.668) | 0.66800 (0.668–0.668) | +0.0749% |
+| establishing-tiered-wind | 0.67000 (0.668–0.672) | 0.66700 (0.666–0.668) | -0.4478% |
+
+The subsequent BAAB block had a renderer test overlap its last B. Combined results with all eight retained follow.
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 5.20900 (5.176–5.386) | 5.22800 (5.18–5.248) | +0.3648% |
+| establishing-tiered | 3.77750 (3.749–3.801) | 3.78050 (3.752–3.808) | +0.0794% |
+| establishing-tiered-wind | 3.93950 (3.917–3.942) | 3.92000 (3.889–3.938) | -0.4950% |
+
+Surfacing alone, ms
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 0.84250 (0.84–0.896) | 0.84300 (0.84–0.854) | +0.0593% |
+| establishing-tiered | 0.66800 (0.667–0.669) | 0.66800 (0.666–0.668) | +0.0000% |
+| establishing-tiered-wind | 0.67200 (0.668–0.672) | 0.66700 (0.666–0.668) | -0.7440% |
