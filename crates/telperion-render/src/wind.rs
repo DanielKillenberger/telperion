@@ -39,6 +39,13 @@ impl Limb {
         },
     };
 
+    // Forest-only lanes. The sign selects the visible curve page for
+    // prewarmed Heroes. The other lanes keep their CPU solver semantics.
+    pub(crate) fn set_mid(&mut self, owner: u32, count: f32, weight: f32) {
+        self.twig.reserved = [owner as f32, count];
+        self.pose.bend[3] = weight;
+    }
+
     pub(crate) fn set_caster_owner(&mut self, owner: u32) {
         self.pose.bend[3] = owner as f32;
     }
@@ -169,7 +176,11 @@ impl WindGpu {
     }
 }
 
-fn make_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, buffer: &wgpu::Buffer) -> wgpu::BindGroup {
+pub(crate) fn make_group(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    buffer: &wgpu::Buffer,
+) -> wgpu::BindGroup {
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("wind limbs"),
         layout,

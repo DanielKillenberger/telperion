@@ -229,6 +229,15 @@ fn gust_transform(pose: LimbTransform, velocity: vec2f, height: f32) -> LimbTran
     return LimbTransform(p, qmul(q, pose.rot), max(pose.gust, length(velocity)));
 }
 
+fn local_wind_basis(yaw: vec2f) -> mat2x2f {
+    return mat2x2f(yaw.y, yaw.x, -yaw.x, yaw.y);
+}
+
+fn placed_wind(pose: LimbTransform, height: f32, frame: vec4f) -> LimbTransform {
+    if (wind_domain.z == 0.0) { return pose; }
+    return gust_transform(pose, local_wind_basis(frame.zw) * wind_at(frame.xy).xy, height);
+}
+
 fn studio_wind(pose: LimbTransform, height: f32) -> LimbTransform {
     if (wind_domain.z == 0.0) { return pose; }
     return gust_transform(pose, wind_at(vec2f(0.0)).xy, height);

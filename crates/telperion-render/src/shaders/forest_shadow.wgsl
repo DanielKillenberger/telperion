@@ -47,11 +47,14 @@ fn shadow_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
     return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
 }
 
-fn caster_owner(tree: ForestTreeGpu, owner: u32, detail: bool) -> u32 {
-    if (!detail && tree.wind_meta.y > 0.0 && tree.wind_meta.z > 0.0) {
-        return u32(limbs[u32(tree.wind_meta.x) + owner].bend.w);
-    }
-    return owner;
+fn moving_caster(tree: ForestTreeGpu) -> bool {
+    return wind_domain.z > 0.0 || light.caster.y > 0.0
+        || (light.caster.y < 0.0 && tree.wind_meta.y > 0.0);
+}
+
+fn caster_meta(tree: ForestTreeGpu) -> vec3f {
+    let blend = tree.wind_meta.z;
+    return vec3f(tree.wind_meta.xy, select(blend, blend * tree.shadow_meta.x, blend > 0.0));
 }
 
 @vertex
@@ -80,8 +83,10 @@ fn wood(
     var local_pos = rest;
     if (fell_turns(position.y, local_limb, tree.fell)) {
         local_pos = fell_point(rest, tree.fell);
-    } else if (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0 || light.caster.y > 0.0) {
-        local_pos = forest_wind(rest, tree, caster_owner(tree, local_limb & 0xFFFFu, light.caster.x > 0.0)).pos;
+    } else if (moving_caster(tree)) {
+        local_pos = forest_wind(rest, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
+            tree.sin_cos_mat_h.w, tree.wind_sway.xyw, caster_meta(tree),
+            local_limb & 0xFFFFu, select(BASE_OWNER, CURVE_OWNER, light.caster.x > 0.0)).pos;
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;
@@ -137,9 +142,11 @@ fn foliage(
     if (fell_cut(tree.fell)) {
         // Every leaf of a felled tree turns with it.
         local_pos = fell_point(local_pos, tree.fell);
-    } else if (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0 || light.caster.y > 0.0) {
+    } else if (moving_caster(tree)) {
         let owner = leaf_limbs[min(placement_id, arrayLength(&leaf_limbs) - 1u)];
-        let xform = forest_wind(local_seat, tree, caster_owner(tree, owner, light.caster.w > 0.5));
+        let xform = forest_wind(local_seat, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
+            tree.sin_cos_mat_h.w, tree.wind_sway.xyw, caster_meta(tree),
+            owner, select(BASE_OWNER, DETAIL_OWNER, light.caster.w > 0.5));
         local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)

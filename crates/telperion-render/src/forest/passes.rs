@@ -825,46 +825,52 @@ impl ForestRenderer {
         // A limb range opens a tree's sway in the shaders: in calm, only a
         // tree a contact has moved carries one.
         let windy = self.scene.row().wind_strength > 0.0;
+        let field = self.shadow.grid.running(self.scene.row(), self.wind_time);
+        let influence = |tree: &super::tree::ForestTree| {
+            if !field {
+                return 0.;
+            }
+            super::wind_pool::mid_weight(tree.norm_px, self.policy.horizon_px, self.policy.mid_px)
+        };
         let wind_entries: Vec<_> = self
             .hero_pool
             .slots()
             .filter_map(|slot| {
                 let id = slot.tree_id;
-                let swaying = windy || slot.wind.contact_moved();
-                (id < self.trees.len() && self.trees[id].hero_wind_blend > 0.0 && swaying).then(
-                    || super::wind_pool::HeroWind {
-                        id,
-                        poses: slot.wind.poses(),
-                        twigs: slot.wind.twigs(),
-                        compact: &self.trees[id].mid_limbs,
-                        runs: slot.wind.run_to_limb(),
-                    },
-                )
+                let tree = self.trees.get(id)?;
+                let weight = influence(tree);
+                let swaying =
+                    (windy || field || slot.wind.contact_moved()) && tree.hero_wind_blend > 0.;
+                if !swaying && weight == 0. {
+                    return None;
+                }
+                let compact = &tree.mid_limbs;
+                Some(super::wind_pool::HeroWind {
+                    id,
+                    poses: slot.wind.poses(),
+                    twigs: slot.wind.twigs(),
+                    compact,
+                    map: tree
+                        .joint_map
+                        .get_or_init(|| super::wind_pool::JointMap::new(compact, &slot.wind)),
+                    weight,
+                    base_curve: tree.spawn_blend + 0.08 < 0.999
+                        || (tree.hero_source.is_streaming()
+                            && tiers[id] != ForestTier::Hero
+                            && tree.detail_blend == 0.),
+                })
             })
             .collect();
-        // Ease compact joints in above the distant trunk and out as the
-        // full page takes ownership. Both representations meet at the
-        // same grid-driven trunk pose at the page handoff.
-        let field = self.shadow.grid.running(self.scene.row(), self.wind_time);
-        let mut influence = vec![0.; self.trees.len()];
-        let mid = self.trees.iter().enumerate().filter_map(|(id, t)| {
-            if !field || self.hero_pool.get(id).is_some() || t.mid_limbs.is_empty() {
+        // Base trees keep their compact chain even when the Hero pool
+        // is full. A resident page carries both arrays through the glide.
+        let mut mid_blend = vec![0.; self.trees.len()];
+        let mid = self.trees.iter().enumerate().filter_map(|(id, tree)| {
+            let weight = influence(tree);
+            if weight == 0. || self.hero_pool.get(id).is_some() || tree.mid_limbs.is_empty() {
                 return None;
             }
-            let handoff = self.policy.hero_px
-                * if t.hero_source.is_streaming() {
-                    super::streaming::PREWARM_UPLOAD
-                } else {
-                    1.
-                };
-            let start = self.policy.horizon_px;
-            let x = ((t.norm_px - start) / (handoff - start).max(1.)).clamp(0., 1.) as f32;
-            let weight = (4. * x * (1. - x)).powi(2);
-            if weight == 0. {
-                return None;
-            }
-            influence[id] = weight;
-            Some((id, t.mid_limbs.as_slice()))
+            mid_blend[id] = weight;
+            Some((id, tree.mid_limbs.as_slice()))
         });
         match self.wind_pool.sync_poses(&self.gpu, &wind_entries, mid) {
             Ok(ranges) => {
@@ -957,8 +963,8 @@ impl ForestRenderer {
             let wind_meta = [
                 limb_base as f32,
                 limb_count as f32,
-                if influence[i] > 0. {
-                    -influence[i]
+                if mid_blend[i] > 0. {
+                    -mid_blend[i]
                 } else {
                     tree.hero_wind_blend
                 },

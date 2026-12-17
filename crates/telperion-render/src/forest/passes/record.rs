@@ -151,6 +151,7 @@ impl ForestRenderer {
                     ctx.camera,
                     ctx.viewport,
                     &hero_light,
+                    &self.gpu_table.trees()[i],
                 );
             }
         }
@@ -256,7 +257,7 @@ impl ForestRenderer {
                 } else {
                     self.shadow.bind(&mut pass);
                 }
-                draw_foliage_into(organ, &mut pass, slot.wind_gpu.group(), false, stats);
+                draw_foliage_into(organ, &mut pass, self.wind_pool.organ_group(), false, stats);
             }
         }
 

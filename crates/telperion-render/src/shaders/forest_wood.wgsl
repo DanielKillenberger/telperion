@@ -138,7 +138,9 @@ fn vertex(
         local_pos = fell_point(position, tree.fell);
         local_nrm = fell_direction(normal, tree.fell);
     } else if (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0 || u.wind.z > 0.0) {
-        let xform = forest_wind(position, tree, limb_id);
+        let xform = forest_wind(position, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
+            tree.sin_cos_mat_h.w, tree.wind_sway.xyw, tree.wind_meta.xyz,
+            limb_id, select(CURVE_OWNER, BASE_OWNER, all(u.wind_frame.zw == vec2f(0.0))));
         local_pos = xform.pos;
         local_nrm = qrot(xform.rot, normal);
     }

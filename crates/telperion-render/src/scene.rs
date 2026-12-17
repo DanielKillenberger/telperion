@@ -139,11 +139,12 @@ struct Uniforms {
     atlas_layers: [u32; 4],
     /// A contact holds the limbs off rest with no wind to open their sway,
     /// and how many of `twig`'s slots can hold an impulse:
-    /// `(posed, twig slots, reserved, reserved)`.
+    /// `(posed, twig slots, forest limb base, forest limb count)`.
     contact: [f32; 4],
     /// The contact impulses ringing in the twigs (`wind.wgsl`).
     twig: [crate::wind::TwigImpulseSlot; 8],
     shedding: [[f32; 4]; 4],
+    wind_frame: [f32; 4],
 }
 
 /// The room and the light every pipeline draws under. Owns the one uniform

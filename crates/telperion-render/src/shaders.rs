@@ -84,7 +84,10 @@ pub(crate) fn foliage_variant(developing: bool) -> String {
     let stalk = include_str!("shaders/stalk.wgsl");
     let source = lit(&format!(
         "{LEAF}\n{UNIT}\n{stalk}\n{}",
-        include_str!("shaders/foliage.wgsl")
+        concat!(
+            include_str!("shaders/forest_wind.wgsl"),
+            include_str!("shaders/foliage.wgsl")
+        )
     ));
     if developing {
         // Shorten the hanging stalk before the ground clamp. The ordinary

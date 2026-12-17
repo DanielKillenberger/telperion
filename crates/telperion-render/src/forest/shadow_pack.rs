@@ -208,7 +208,13 @@ impl ShadowState {
                     } else {
                         tree.detail_blend * r.shadow_meta[0]
                     },
-                    if wind.is_some() { r.wind_meta[2] } else { 0.0 },
+                    if wind.is_none() {
+                        0.
+                    } else if r.wind_meta[2] > 0. {
+                        r.wind_meta[2] * r.shadow_meta[0]
+                    } else {
+                        r.wind_meta[2]
+                    },
                 )
             })
             .collect();

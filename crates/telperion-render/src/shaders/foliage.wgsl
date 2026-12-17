@@ -178,7 +178,14 @@ fn vertex(
         let seat = select(placement[3].xyz, centre, organ);
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
-        let xform = studio_wind(blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z), u.motion_trunk.x);
+        var xform: LimbTransform;
+        if (u.contact.w > 0.0) {
+            xform = forest_wind(seat, u.wind_frame, u.motion_trunk.x, u.motion_gust.yzw,
+                vec3f(u.contact.zw, u.plate_profile.z), l_idx, DETAIL_OWNER);
+        } else {
+            xform = studio_wind(blend_far_wind(seat, eval_limb(seat, limbs[l_idx]),
+                u.motion_gust.yzw, u.plate_profile.z), u.motion_trunk.x);
+        }
         if (!organ && !stalk
             && !skin // FRUIT
         ) {

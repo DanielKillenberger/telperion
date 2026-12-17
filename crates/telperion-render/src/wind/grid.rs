@@ -144,6 +144,18 @@ impl Grid {
         }
     }
 
+    pub fn enabled(&self) -> bool {
+        !self.disabled
+    }
+
+    pub fn sleep(&mut self, gpu: &Gpu) -> bool {
+        let changed = std::mem::take(&mut self.active);
+        if changed {
+            gpu.queue.write_buffer(&self.bindings.params, 0, &[0; 16]);
+        }
+        changed
+    }
+
     pub fn enable(&mut self, enabled: bool) {
         self.disabled = !enabled;
         if !enabled {
@@ -164,7 +176,7 @@ impl Grid {
     }
 
     pub fn running(&self, row: &SceneRow, t: f32) -> bool {
-        !self.disabled
+        self.enabled()
             && (row.wind_strength > 0.
                 || self
                     .sources
@@ -183,13 +195,7 @@ impl Grid {
     ) -> bool {
         let mut data = [[0f32; 4]; 10];
         if !self.running(row, t) {
-            if !self.active {
-                return false;
-            }
-            self.active = false;
-            gpu.queue
-                .write_buffer(&self.bindings.params, 0, bytemuck::bytes_of(&data[0]));
-            return true;
+            return self.sleep(gpu);
         }
         self.active = true;
         let (x, z, width) = bounds.map_or((0., 0., 64.), |b| {

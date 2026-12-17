@@ -915,13 +915,17 @@ impl Renderer {
         let mut encoder = self.gpu.encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("frame"),
         });
-        let grid_changed = self.shadow.grid.record(
-            &self.gpu,
-            &mut encoder,
-            self.scene.row(),
-            self.scene.wind_time,
-            self.bounds,
-        );
+        let grid_changed = if self.view == View::Leaf {
+            self.shadow.grid.sleep(&self.gpu)
+        } else {
+            self.shadow.grid.record(
+                &self.gpu,
+                &mut encoder,
+                self.scene.row(),
+                self.scene.wind_time,
+                self.bounds,
+            )
+        };
         if grid_changed && self.scene.row().wind_strength == 0. {
             self.sun.forget();
         }
