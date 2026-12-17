@@ -150,13 +150,18 @@ fn peel_grain(signal: f32, outer: f32, coverage: f32) -> f32 {
 // ridge scale. The fourth component of early is the successive shedding weight.
 fn peel_response(arc: vec2f, along: f32, radius: f32, foot: vec2f, old: vec3f,
     inner: vec4f, early: vec4f, late: vec4f, zones: vec4f) -> PeelResponse {
-    if (early.w <= 0.0 || inner.w <= 0.0 || zones.x <= 0.0 || zones.w <= 0.0 || radius <= zones.w) {
+    if (early.w <= 0.0 || inner.w <= 0.0 || zones.x <= 0.0 || zones.w <= 0.0 || radius <= 0.006) {
         return PeelResponse(old, 0.0, vec2f(0.0), 0.0, 0.0);
     }
     let ratio = radius / zones.w;
-    let size = zones.x * (0.3 + 0.7 * smoothstep(2.5, 20.0, ratio));
-    let amount = early.w * smoothstep(1.0, 2.5, ratio)
+    // Shoot skin matures at 4–15 mm. Sheets start a little later and reach
+    // full coverage on medium wood, independent of the trunk ridge width.
+    let amount = early.w * smoothstep(0.006, 0.022, radius)
         * smoothstep(0.0, 0.002, min(zones.x, zones.w));
+    // Keep trunk sites fixed. Narrow sheets on tapering limbs, with a
+    // finite lower span for the footprint filter as the shoot takes over.
+    let branch = mix(0.5, 1.0, smoothstep(0.006, 0.036, radius));
+    let size = zones.x * (0.3 + 0.7 * smoothstep(2.5, 20.0, ratio)) * branch;
     let axial = smoothstep(4.0, 16.0, zones.y);
     let transverse = 1.0 - smoothstep(0.0, 1.1, zones.y);
     let span = size * vec2f((1.0 + 3.0 * inner.w) * (1.0 - 0.53 * axial), 1.0 + zones.y);
