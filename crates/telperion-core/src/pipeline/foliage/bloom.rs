@@ -474,11 +474,15 @@ fn inflorescence(
     // pole. A longer stalk attenuates this contact. Move the seat of the
     // entire cluster so its joints stay together.
     let seat = bud.map_or(node.position, |b| {
-        let r = p.petal_length * p.ovary_expansion * widest;
+        let mature = p.petal_length * p.ovary_expansion;
+        let r = mature * widest;
         if r == 0. {
             return b.seat;
         }
-        let depth = 0.30 * r * r / (r + p.pedicel + p.rachis);
+        // Facet clearance stays fixed as the fruit grows. A sessile ovary
+        // emerges from a mature-sized seat, at most up to its equator.
+        let socket = 0.40 * mature * smooth(1. - reach(p) / r);
+        let depth = socket.max(0.30 * r * r / (r + p.pedicel + p.rachis));
         b.seat - heading * depth.min(b.radius).min(r * p.axial_expansion)
     });
     // Transport the unloaded radial frame as the axis bends. Choosing
