@@ -238,3 +238,26 @@ fn fruit_that_never_sets_does_not_lift_a_low_flower() {
         }
     }
 }
+
+#[test]
+fn fruit_appears_gradually_even_where_a_flower_cannot_clear_the_ground() {
+    for height in [0., 0.005] {
+        let (mut tree, mut p) = seated(height);
+        tree.nodes[1].radius = 0.008;
+        p.stagger = 0.;
+        p.fruit_set = 1.;
+        let start = p.opens + 0.75 * p.lasts;
+        let mut last = place_in(&tree, &p, Some(start), within()).unwrap();
+        assert!(!last.is_empty());
+        for i in 1..=250 {
+            let now = start + f64::from(i) * 0.00005;
+            let next = place_in(&tree, &p, Some(now), within()).unwrap();
+            assert_eq!(next.len(), last.len(), "height={height} step={i}");
+            for k in 0..next.len() {
+                assert!(next.position(k).distance(last.position(k)) < 0.004);
+            }
+            last = next;
+        }
+        assert!(last.development[0][1] > 0);
+    }
+}

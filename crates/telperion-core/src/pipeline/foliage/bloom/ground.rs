@@ -81,7 +81,22 @@ pub(super) fn rest(seat: Vec3, span: &Span, out: &mut [Matrix], step: f64, weigh
     if weight == 0. {
         return (t / -span.lo.y).clamp(0., 1.);
     }
+    // A seat within the packing margin may have no pose that clears
+    // completely. Carry its existing rest shortfall only in proportion
+    // to the remaining petal pose, so a trace of fruit cannot erase it.
+    let clearance = |direction| {
+        let drop = v.iter().map(|p| -p.dot(direction)).fold(0., f64::max);
+        if t <= 0. {
+            // Even zero drop uses more than the encoding margin.
+            0.
+        } else if drop > 0. {
+            (t / drop).clamp(0., 1.)
+        } else {
+            1.
+        }
+    };
     let mut d = upright(&v, &[t; 8]).unwrap_or_else(|| best(&v));
+    let inherited = weight * (1. - clearance(d));
     if weight < 1. {
         let horizontal = Vec3::new(d.x, 0., d.z);
         let toward = if horizontal.length_squared() < 1e-20 {
@@ -105,12 +120,7 @@ pub(super) fn rest(seat: Vec3, span: &Span, out: &mut [Matrix], step: f64, weigh
     }
     // Measure the actual intermediate pose. The vertical coordinate of
     // a turned offset is its projection on the new up direction.
-    let drop = v.iter().map(|p| -p.dot(d)).fold(0., f64::max);
-    if drop > 0. {
-        (t / drop).clamp(0., 1.)
-    } else {
-        1.
-    }
+    clearance(d) + inherited
 }
 
 #[cfg(test)]

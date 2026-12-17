@@ -218,6 +218,9 @@ it("develops ripe skin in the same Three.js instanced flower and shadow draw", a
   const draw = flowers!.onBeforeRender as unknown as (renderer: object) => void;
   expect(() => draw({ isWebGPURenderer: true })).toThrow("three/tsl");
   expect(() => draw({ isWebGLRenderer: true })).not.toThrow();
+  const clone = tree.clone();
+  expect(parts(clone).flowers!.onBeforeRender).toBe(draw);
+  clone.dispose();
   const webgpu = buildThreeTree(output, family, await import("three/tsl"));
   expect(parts(webgpu).flowers!.material).toHaveProperty("positionNode");
   webgpu.dispose();

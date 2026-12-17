@@ -90,7 +90,12 @@ export class TelperionThreeTree extends Group {
     const had = this.children.length;
     super.copy(source, recursive);
     const copied = this.children.slice(had);
-    copied.forEach((child, k) => shadowed(child, source.children[k]));
+    copied.forEach((child, k) => {
+      const original = source.children[k];
+      shadowed(child, original);
+      if (original instanceof InstancedMesh && original.geometry.hasAttribute("aStage"))
+        child.onBeforeRender = original.onBeforeRender;
+    });
     this.meshes.push(...copied);
     for (const child of copied) if (child instanceof InstancedMesh) this.instanced.push(child);
     return this;

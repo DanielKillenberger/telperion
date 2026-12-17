@@ -192,3 +192,15 @@ The host chose to keep the published adapter's two external imports. WebGL
 uses its usual material hooks. For active fruit in Three.js WebGPU, callers
 pass the optional `three/tsl` module as the third argument to `buildThreeTree`.
 If omitted, drawing the developing mesh there must name the missing module.
+
+## Ground and package checks · 17 Dec 2026
+
+At a tip whose best petal rest already crosses the packing margin, keep
+that existing shortfall in proportion to the remaining petal pose. A trace
+of fruit must never remove the entire cluster. The host approved broadening
+the sessile contact after checking the trunk flare at pixel scale. Move the
+cluster seat into bark by 0.30 R² / (R + pedicel + rachis), where R is
+the largest swollen radius, bounded by supporting radius and axial depth.
+The host also approved removing unused link padding from the package Wasm
+with rust-lld if the measured result fits the unchanged 1,338,000-byte
+ceiling and passes the package, distribution and browser checks.

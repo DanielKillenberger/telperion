@@ -437,7 +437,6 @@ fn inflorescence(
     if grown <= 0.0 {
         return Ok(());
     }
-    let seat = bud.map_or(node.position, |b| b.seat);
     let heading = bud.map_or_else(
         || {
             let from = node
@@ -462,16 +461,26 @@ fn inflorescence(
         (t, key, vigour, fruit)
     };
     let count = p.florets.ceil() as usize;
-    let moment = if fruit::active(p) && p.rachis > 0. {
-        (0..count)
-            .map(|i| {
-                let (t, _, _, fruit) = floret_at(i);
-                fruit.load * t * p.rachis
-            })
-            .sum()
-    } else {
-        0.
-    };
+    let mut moment = 0.;
+    let mut widest = 0.0_f64;
+    if fruit::active(p) && (p.rachis > 0. || bud.is_some()) {
+        for i in 0..count {
+            let (t, _, _, fruit) = floret_at(i);
+            moment += fruit.load * t * p.rachis;
+            widest = widest.max(fruit.scale);
+        }
+    }
+    // A swelling sessile ovary grows into the bark at its proximal
+    // pole. A longer stalk attenuates this contact. Move the seat of the
+    // entire cluster so its joints stay together.
+    let seat = bud.map_or(node.position, |b| {
+        let r = p.petal_length * p.ovary_expansion * widest;
+        if r == 0. {
+            return b.seat;
+        }
+        let depth = 0.30 * r * r / (r + p.pedicel + p.rachis);
+        b.seat - heading * depth.min(b.radius).min(r * p.axial_expansion)
+    });
     // Transport the unloaded radial frame as the axis bends. Choosing
     // another perpendicular from the loaded tangent would flip a cluster
     // when the least aligned coordinate changes.
