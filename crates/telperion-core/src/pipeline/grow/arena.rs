@@ -195,6 +195,9 @@ pub struct Arena {
     /// order of `segs`. A segment past its end holds `0.0`, and a tree with
     /// `basitony == 0` leaves it empty.
     pub reiter: Vec<f64>,
+    /// Endpoints before annual creep. Only trees that can form aerial
+    /// roots need the original wood frame to anchor them through time.
+    pub root_frames: Vec<[[f32; 3]; 2]>,
 }
 
 impl Arena {
@@ -320,6 +323,10 @@ impl Arena {
         let mut new_cohorts = Vec::with_capacity(self.cohorts.len());
         let mut live = self.segs.iter().map(Segment::alive);
         self.storage.retain(|_| live.next().unwrap());
+        if !self.root_frames.is_empty() {
+            let mut live = self.segs.iter().map(Segment::alive);
+            self.root_frames.retain(|_| live.next().unwrap());
+        }
         if !self.reiter.is_empty() {
             let mut live_r = self.segs.iter().map(Segment::alive);
             self.reiter.retain(|_| live_r.next().unwrap());

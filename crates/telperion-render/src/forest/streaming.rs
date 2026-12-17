@@ -407,6 +407,27 @@ mod tests {
     }
 
     #[test]
+    fn aerial_roots_stream_into_eight_tree_grove() {
+        let Some(mut forest) = forest() else { return };
+        let mut f = telperion_core::presets::Preset::DatePalm.parameters();
+        f.age = 11.;
+        let plain = mesh::drawn(&f).unwrap();
+        for i in 0..8 {
+            forest.add_tree_streaming(&plain, &f, place(i)).unwrap();
+        }
+        let before = image(&mut forest);
+        f.traits.roots.adventitious_rooting = 1.;
+        let props = mesh::drawn(&f).unwrap();
+        assert!(props.curve.runs.iter().any(|r| r.aerial));
+        for i in 0..8 {
+            forest
+                .update_tree_streaming(i, &props, &f, place(i))
+                .unwrap();
+        }
+        assert_ne!(before, image(&mut forest));
+    }
+
+    #[test]
     fn streamed_atlas_shares_reuses_and_releases_layers() {
         let Some(mut forest) = forest() else { return };
         let mut family = Family::default();

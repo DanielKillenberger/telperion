@@ -362,6 +362,18 @@ impl WindSolver {
             if pts.is_empty() {
                 continue;
             }
+            // The root uses the bearer’s pose. Pin its foot through the
+            // unused fourth component of the existing bend row. The
+            // lowest socket sets the transition so all joins still move
+            // with the wood on which they arose.
+            if run.aerial && pts.last().unwrap().centre.y <= 0. {
+                let height = (0.65 * pts[0].centre.y) as f32;
+                if self.poses[limb as usize].bend[3] == 0.
+                    || height < self.poses[limb as usize].bend[3]
+                {
+                    self.poses[limb as usize].bend[3] = height;
+                }
+            }
             let (pose, twig) = (
                 &self.poses[limb as usize],
                 &mut self.twig_poses[limb as usize],

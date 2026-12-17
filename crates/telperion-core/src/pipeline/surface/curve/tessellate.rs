@@ -260,7 +260,7 @@ impl Curve {
             let mut tube_start = 0;
             if before || after {
                 tube_start = vertices(out);
-                self.polygon(ring, plan.trunk, plan.root, plan.first, out);
+                self.polygon(ring, plan.trunk, plan.root, plan.aerial, plan.first, out);
                 if before {
                     zipper(out, previous.0, rings[i - 1].sides, tube_start, ring.sides);
                 }
@@ -288,7 +288,15 @@ impl Curve {
     }
 
     /// A tube ring's vertices.
-    fn polygon(&self, ring: &Ring, trunk: bool, root: bool, first: u32, out: &mut Tessellation) {
+    fn polygon(
+        &self,
+        ring: &Ring,
+        trunk: bool,
+        root: bool,
+        aerial: bool,
+        first: u32,
+        out: &mut Tessellation,
+    ) {
         for k in 0..ring.sides {
             let angle = std::f64::consts::TAU * f64::from(k) / f64::from(ring.sides);
             let (position, normal) = match ring.shape {
@@ -299,6 +307,7 @@ impl Curve {
                     ring.slope,
                     trunk,
                     root,
+                    aerial,
                     super::CambialSite::on(&self.sites, first),
                     self.fillet(first),
                 ),
@@ -404,6 +413,7 @@ impl Curve {
             slope,
             trunk,
             root,
+            false,
             super::CambialSite::on(&self.sites, 0),
             None,
         )
@@ -417,6 +427,7 @@ impl Curve {
         slope: f64,
         trunk: bool,
         root: bool,
+        aerial: bool,
         sites: &[super::CambialSite],
         fillet: Option<&super::Fillet>,
     ) -> (Vec3, Vec3) {
@@ -437,7 +448,9 @@ impl Curve {
             angle,
             root,
         );
-        let load = if root {
+        let load = if aerial {
+            0.
+        } else if root {
             super::super::section::root_oval_load(p.radius, p.centre.y)
         } else {
             super::super::section::oval_load(p.radius, self.furrow_depth)

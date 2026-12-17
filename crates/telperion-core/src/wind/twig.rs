@@ -189,6 +189,9 @@ pub fn flex(
     point: [f32; 3],
 ) -> ([f32; 3], [f32; 4]) {
     let (at, rot) = pose.deform(point);
+    if pose.bend[3] > 0. && point[1] < pose.bend[3] {
+        return (at, rot);
+    }
     let (stands, out) = lever(pose, point);
     let far = out.len();
     let lever_len = far - twig.core;

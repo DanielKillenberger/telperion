@@ -142,6 +142,13 @@ fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
     out.pos = limb.base_world.xyz + qrot(limb.base_quat, local_pos);
     out.rot = qmul(limb.base_quat, q_tan);
     out.gust = limb.base_world.w;
+    // Same lowest attachment height as LimbPose::deform.
+    if (limb.bend.w > 0.0 && pos.y < limb.bend.w) {
+        let w = smoothstep(0.0, limb.bend.w, pos.y);
+        out.pos = mix(pos, out.pos, w);
+        out.rot = normalize(mix(vec4f(0.0,0.0,0.0,1.0), out.rot, w));
+        return out;
+    }
     return flex_twig(rel, limb, out);
 }
 

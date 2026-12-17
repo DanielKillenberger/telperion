@@ -15,7 +15,7 @@ pub use bloom::Bloom;
 pub use cluster::{cluster_key, Cluster};
 pub use identity::NodeIdentity;
 pub use leafing::{keeps, kept_share, retention, Leafing, Unfolded, FALL, KEEP, LIFE};
-pub use roots::{RootCollar, RootRun, RootSample};
+pub use roots::{RootBearer, RootCollar, RootRun, RootSample};
 pub use section::{Section, SectionRing};
 pub use shoot::{BudFate, ShootState};
 
@@ -190,7 +190,7 @@ pub struct Tree {
     pub(crate) carried: Option<crate::pipeline::grow::CarriedCrown>,
     /// Collar-driven surface roots, flare ridges, and buttresses laid out in
     /// Stage 2 (`pipeline/roots.rs`). Stored outside `nodes` so clump, stem,
-    /// flare, and foliage readers are unaffected; empty when `/traits/roots/plate == 0`.
+    /// flare, and foliage readers are unaffected; includes elevated roots even at zero plate.
     #[cfg_attr(feature = "json", serde(skip))]
     pub roots: Vec<RootRun>,
     /// Living branch apices, the first node above their last fork and
@@ -483,7 +483,16 @@ impl Tree {
         if !ordered || !held {
             return Err(Error::InvalidInput("run sections"));
         }
-        if !self.roots.iter().enumerate().all(|(i, r)| r.is_valid(i)) {
+        if !self.roots.iter().enumerate().all(|(i, r)| {
+            r.is_valid(i)
+                && r.bearer.is_none_or(|b| {
+                    b.node > 0
+                        && (b.node as usize) < self.nodes.len()
+                        && (0.0..=1.0).contains(&b.fraction)
+                        && r.collar.is_none()
+                        && r.parent.is_none()
+                })
+        }) {
             return Err(Error::InvalidInput("root runs"));
         }
         Ok(())

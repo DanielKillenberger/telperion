@@ -1117,13 +1117,39 @@ fn convert_parts(
     } else {
         tree.nodes[0].radius * collar.wood_radius
     };
-    tree.roots = crate::pipeline::roots::layout_roots(
-        &tree,
-        &traits.roots,
-        traits.coarse_root_ratio,
-        &collar,
-        seed,
-    )?;
+    tree.roots = if traits.roots.adventitious_rooting > 0. && traits.coarse_root_ratio > 0. {
+        use crate::pipeline::roots::aerial;
+        let spans = segs.iter().enumerate().filter_map(|(i, s)| {
+            (seg_first_node[i] != u32::MAX).then(|| aerial::Span {
+                frame: arena
+                    .root_frames
+                    .get(i)
+                    .map(|ends| ends.map(|p| to_yup(p.map(f64::from)) * scale)),
+                first: seg_first_node[i],
+                last: seg_tip_node[i],
+                key: s.key,
+                order: s.order,
+                years: (f64::from(age) - f64::from(s.birth_year) + season.shoot_elong - 1.).max(0.),
+            })
+        });
+        aerial::grow(
+            &tree,
+            &traits.roots,
+            traits.coarse_root_ratio,
+            &collar,
+            seed,
+            spans,
+            |_, _| 0.,
+        )?
+    } else {
+        crate::pipeline::roots::layout_roots(
+            &tree,
+            &traits.roots,
+            traits.coarse_root_ratio,
+            &collar,
+            seed,
+        )?
+    };
     Ok(tree)
 }
 

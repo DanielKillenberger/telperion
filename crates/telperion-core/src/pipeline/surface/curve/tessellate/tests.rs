@@ -33,6 +33,7 @@ fn twig() -> (Curve, impl Fn(Vec3) -> Option<f64>) {
         first: 0,
         count: count as u32,
         trunk: false,
+        aerial: false,
         root: false,
         parent: u32::MAX,
         section: None,
@@ -523,7 +524,7 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
         tube: true,
     };
     let mut mesh = Tessellation::default();
-    curve.polygon(&ring, false, true, 0, &mut mesh);
+    curve.polygon(&ring, false, true, false, 0, &mut mesh);
     assert_eq!(mesh.radii.len(), 16);
     for k in 0..16 {
         let expected_angle = (std::f64::consts::TAU * k as f64 / 16.0) as f32;
@@ -640,6 +641,7 @@ fn a_ribbons_edges_stand_at_the_stroke() {
         first: 0,
         count: 2,
         trunk: false,
+        aerial: false,
         root: false,
         parent: u32::MAX,
         section: None,
@@ -692,6 +694,7 @@ fn structural_exit_meets_parent_with_its_normal() {
         largest_radius,
         parent: if trunk { u32::MAX } else { 0 },
         section: None,
+        aerial: false,
         root: false,
     };
     let mut points = vec![
@@ -712,6 +715,7 @@ fn structural_exit_meets_parent_with_its_normal() {
             shape: None,
             tube: true,
         },
+        false,
         false,
         false,
         2,

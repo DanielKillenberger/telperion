@@ -23,7 +23,7 @@ This covers returning roots in probe 3. Fusion, conducting loops, hollow hosts, 
 
 ## Decision Context
 
-**Proposal for host approval.** Three linear rows in `/traits/roots/`, each 0–1. Reject nonfinite and out-of-range values by name. Preserve old inputs through defaults. No wire indices allocated. The base already uses 405.
+**Host approved, 17 Dec 2026.** Three linear rows in `/traits/roots/`, each 0–1. Reject nonfinite and out-of-range values by name. Preserve old inputs through defaults. Use wires 406–408 in table order on this base. Reconcile contiguous indices after parallel merges.
 
 | Row | Default | Developmental effect |
 |---|---:|---|
@@ -43,13 +43,11 @@ This covers returning roots in probe 3. Fusion, conducting loops, hollow hosts, 
 
 Use paired, interleaved warmed GPU timestamp runs on the same RTX, camera, scene and resolution, comparing median frame GPU times per dormant workload without rounding away increases. Report spread and active cost separately. Exercise eight-tree streaming, wind and near/far transitions live. Missing WebGPU is inconclusive. Retain results and verdict sheets beside the audit.
 
-## Open Questions
-
-- **Host** — Approve the three rows, shared allocation, contact and proof protocol, or specify revisions. Assign three coordinated wire indices before production edits.
+Use idle RTX ABBA measurements, verify pixel hashes and retain full paired 1024 × 1024 PNGs in ignored raw evidence for independent visual review.
 
 ## Digest
 
-**[inferred]** Shared carbon allocation, tolerances and paired GPU protocol await host sign-off. One age-dependent root initial serves hanging curtains and anchored stilts.
+**[inferred]** Shared carbon allocation, tolerances and paired GPU protocol approved by the host. One age-dependent root initial serves hanging curtains and anchored stilts.
 
 | In | Proof | Out |
 |---|---|---|
@@ -57,4 +55,4 @@ Use paired, interleaved warmed GPU timestamp runs on the same RTX, camera, scene
 | Shared wood pipeline | CPU, Hero, Forest, Wasm, live streaming | New renderer and presets |
 | Exact dormancy | 11/11 hashes, ≤0% GPU change | Recalibration |
 
-**Host decision pending** on the design and three wire indices.
+Host approved the design and three wire indices.

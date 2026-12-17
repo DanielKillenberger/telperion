@@ -693,6 +693,7 @@ fn emit_ring_vertices(
     v_start: u32,
     clear: bool,
     is_surface_root: bool,
+    aerial: bool,
     collar_base_pt: u32,
     collar_count: u32,
     sites: vec2<u32>,
@@ -720,7 +721,7 @@ fn emit_ring_vertices(
     let r = base_r * r_match;
     var load_factor = 0.20 * smoothstep(0.014, 0.075, base_r)
         + 0.36 * smoothstep(0.0, 0.04, furrow_depth) * smoothstep(0.01, 0.04, base_r);
-    if (is_surface_root && base_r > 0.0) {
+    if (aerial) { load_factor = 0.0; } else if (is_surface_root && base_r > 0.0) {
         let a = clamp((base_r - p.centre.y) / 0.6, base_r / 32.0, base_r);
         let ratio = base_r / a;
         load_factor = max(ratio * ratio - 1.0, 0.0);
@@ -1024,9 +1025,9 @@ fn emit_segments(
     // so the two faces are the same ring where the trunk bends over it.
     let slide = fell_slide_along(fs.across);
     fell_slide = select(vec3<f32>(0.0), slide, faced && face_p0);
-    emit_ring_vertices(p0, r0, f0, slope0, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, v_dst, clear, is_surface_root, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
+    emit_ring_vertices(p0, r0, f0, slope0, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, v_dst, clear, is_surface_root, (seg.flags & 128u) != 0u, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
     fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);
-    emit_ring_vertices(p1, r1, f1, slope1, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, ring1, clear, is_surface_root, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
+    emit_ring_vertices(p1, r1, f1, slope1, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, ring1, clear, is_surface_root, (seg.flags & 128u) != 0u, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
     emit_zipper(i_dst, v_dst, s0, ring1, s1);
     if (!faced) {
         return;
@@ -1039,9 +1040,9 @@ fn emit_segments(
     var sides = s1;
     if (face_p0) {
         sides = s0;
-        emit_ring_vertices(p0, r0, f0, slope, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
+        emit_ring_vertices(p0, r0, f0, slope, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, (seg.flags & 128u) != 0u, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
     } else {
-        emit_ring_vertices(p1, r1, f1, slope, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
+        emit_ring_vertices(p1, r1, f1, slope, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, (seg.flags & 128u) != 0u, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
     }
     let fan = i_dst + 3u * (s0 + s1);
     for (var k = 1u; k + 1u < sides; k++) {

@@ -7,6 +7,8 @@
 //! keyed only by `(seed, k)` so growth across ages thickens, raises, and extends
 //! the same roots with zero sliding.
 
+pub(crate) mod aerial;
+
 use crate::{
     math::{smoothstep, Transcendental, Vec3},
     pipeline::grow::RootTraits,
@@ -128,6 +130,9 @@ pub(crate) fn roots_volume(runs: &[RootRun], ground_y: &impl Fn(f64, f64) -> f64
                 continue;
             }
             let area = |s: &RootSample| {
+                if run.bearer.is_some() {
+                    return std::f64::consts::PI * s.radius * s.radius;
+                }
                 let y_rel = s.position.y - ground_y(s.position.x, s.position.z);
                 let a = ((s.radius - y_rel) / 0.6).clamp(s.radius / 32.0, s.radius);
                 std::f64::consts::PI * a * s.radius
@@ -678,6 +683,7 @@ fn build_with_reach_scale(
                 sec.azimuth
             };
             runs.push(RootRun {
+                bearer: None,
                 parent: None,
                 collar: Some(RootCollar {
                     azimuth: exit_azimuth,
@@ -758,6 +764,7 @@ fn build_with_reach_scale(
         }
         if samples.len() >= 2 {
             runs.push(RootRun {
+                bearer: None,
                 parent: Some(f.parent_run),
                 collar: None,
                 samples,

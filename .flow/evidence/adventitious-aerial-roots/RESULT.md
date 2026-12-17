@@ -1,6 +1,6 @@
 # Adventitious aerial roots • phase 1 audit
 
-17 Dec 2026, base `eaac34859fa7c1b10d593ec9c22a5c5f1f67d63d`. Main Codex, gpt-6.3-astra high, selected by the operator. Design pending. No new build, render or performance claim.
+17 Dec 2026, base `eaac34859fa7c1b10d593ec9c22a5c5f1f67d63d`. Main Codex, gpt-6.3-astra high, selected by the operator. The host approved the proposed design and wires 406–408 after the source inspection.
 
 ## Previous measurements
 
@@ -24,3 +24,9 @@ Paths relative to `crates/telperion-core/src/` at the base.
 - `roots_volume`, `surface/section.rs`, the curve error ladder and both GPU emitters use the surface-root oval. At y ≥ r its inferred half-width is r/32. A separate section designation is needed for round elevated runs while retaining below-grade emission. `motion.rs` and `wind/rig.rs` use root identity for compliance and trunk attachment. Both endpoints need verification under motion.
 
 Only proposal and evidence changed. Phase 1 skips implementation review under the repository's evidence-only rule. The requested implementation review remains pending.
+
+## Development checks
+
+The branch adds three continuous traits to the existing grower and keeps the roots in the existing side table and wood sweep. The active grower preserves young segment endpoints so annual creep can move a socket without dragging an established foot. The [matched dormant digests](DORMANCY.md) cover native output and Hero stills. Catalogue names, bounds and defaults change as intended. All eight catalogue identity checks passed with the four metadata digests updated.
+
+Initial focused run on the RTX 3080 passed seven tests covering flat and sloped ground, allocation, wind, CPU vs Hero fillets, Forest packing and emission, and streaming eight trees. Maximum vertex difference was 0.00000381 m, minimum normal dot 1.000000 as printed. The Wasm plate-zero and wind test passed. The first shared-machine ABBA compared median total frame times of 2.24925 to 2.20605 ms for Hero and 2.824 to 3.295 ms for Forest. A GPU load spike of 87% between runs and visible contention in the wide views warrant an isolated measurement. This first run fails the Forest limit.

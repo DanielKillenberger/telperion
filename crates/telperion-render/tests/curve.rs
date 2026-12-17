@@ -308,6 +308,7 @@ fn unused_lobe_depth_does_not_change_device_subdivision() {
             first: 0,
             count: 2,
             trunk: true,
+            aerial: false,
             root: false,
             parent: u32::MAX,
             section: None,
@@ -362,6 +363,7 @@ fn nearly_vertical_rings_follow_the_cpu_oval_bound() {
                 first: 0,
                 count: 2,
                 trunk: true,
+                aerial: false,
                 root: false,
                 parent: u32::MAX,
                 section: None,
@@ -450,3 +452,28 @@ fn organic_cambial_fluting_and_spiral_grain_match_cpu_reference() {
 
 #[path = "curve/specialization.rs"]
 mod specialization;
+
+#[test]
+fn aerial_round_wood_and_fillets_match_cpu() {
+    let Some(gpu) = gpu() else { return };
+    let mut f = Preset::DatePalm.parameters();
+    f.age = 11.;
+    f.traits.roots.adventitious_rooting = 1.;
+    f.traits.roots.aerial_persistence = 0.5;
+    let mesh = telperion_core::mesh::drawn(&f).unwrap();
+    assert!(mesh
+        .curve
+        .runs
+        .iter()
+        .any(|r| r.aerial && mesh.curve.fillet(r.first).is_some()));
+    let camera = hero_pose(mesh.bounds, SIZE.0 as f64 / SIZE.1 as f64, GROUND_REACH);
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    renderer.submit(&mesh).unwrap();
+    render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+    let report = renderer.curve_report().unwrap();
+    assert_eq!(report.overrun, 0);
+    println!(
+        "{}",
+        compare(&renderer, &mesh.curve, &camera, SIZE, report.scale)
+    );
+}

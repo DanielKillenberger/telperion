@@ -16,6 +16,7 @@ pub(super) fn fork(r: f64, degrees: f64) -> Curve {
         largest_radius,
         parent: if trunk { u32::MAX } else { 0 },
         section: None,
+        aerial: false,
         root: false,
     };
     let (sin, cos) = degrees.to_radians().sin_cos();

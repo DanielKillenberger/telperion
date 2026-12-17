@@ -418,3 +418,43 @@ fn links_name_each_limb_parent_before_it_and_its_order() {
     }
     assert!(orders[1] > 0 && orders[2] > 0, "boughs and their branches");
 }
+
+#[test]
+fn aerial_wood_rides_its_bearer_and_pins_its_foot() {
+    let mut f = Preset::OregonWhiteOak.parameters();
+    f.age = 28.;
+    f.traits.roots.adventitious_rooting = 1.;
+    f.traits.roots.aerial_persistence = 1.;
+    let built = mesh::drawn(&f).unwrap();
+    let mut solver = WindSolver::default();
+    solver.set_tree(&built.curve, built.motion, built.bounds, None, None);
+    for step in 1..=120 {
+        solver.advance(step as f32 / 30.0, 1., 0.35, 0.8);
+    }
+    let mut moving = false;
+    for (i, run) in built
+        .curve
+        .runs
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.aerial)
+    {
+        let limb = solver.run_to_limb()[i];
+        assert_eq!(limb, solver.run_to_limb()[run.parent as usize]);
+        let points = built.curve.run_points(run);
+        if points.last().unwrap().centre.y > 0. {
+            continue;
+        }
+        for p in points {
+            let v = [p.centre.x as f32, p.centre.y as f32, p.centre.z as f32];
+            let at = solver.deform(limb, v).unwrap().0;
+            if v[1] <= 0. {
+                assert_eq!(at, v);
+            }
+            if p.along == points[0].along && !built.curve.runs[run.parent as usize].trunk {
+                moving |= (at[0] - v[0]).abs() + (at[2] - v[2]).abs() > 0.001;
+            }
+        }
+    }
+    assert!(moving);
+}
