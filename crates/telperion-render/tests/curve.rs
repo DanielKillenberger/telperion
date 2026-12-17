@@ -103,10 +103,24 @@ fn compare(
             // Check the bark's cylinder coordinates in metres, including
             // the wrap triangle where the angles may differ by a turn.
             let (s, t) = cpu.coords[c * 2 + 1].sin_cos();
-            let (u, w) = v[7].sin_cos();
-            let arc = (s * cpu.radii[c] - u * v[8]).hypot(t * cpu.radii[c] - w * v[8]);
+            // A fillet carries both bark charts in three packed words.
+            // Decode its child coordinate as the wood vertex shader does.
+            let [along, turn, radius] = if v[8] >= 8589934592.0 {
+                assert!(curve.runs[(limb_word & 0x00FF_FFFF) as usize].aerial);
+                let bits = v[6].to_bits() - 0x00800000;
+                let r = (v[8].to_bits() - 0x50000000) & 4095;
+                [
+                    f32::from_bits(0x3f800000 + ((bits >> 11) << 8)) - 1.,
+                    (bits & 2047) as f32 * (std::f32::consts::TAU / 2048.),
+                    0.3 * r as f32 / (4095 - r) as f32,
+                ]
+            } else {
+                [v[6], v[7], v[8]]
+            };
+            let (u, w) = turn.sin_cos();
+            let arc = (s * cpu.radii[c] - u * radius).hypot(t * cpu.radii[c] - w * radius);
             assert!(
-                arc < 1e-3 && (v[6] - cpu.coords[c * 2]).abs() < 1e-3,
+                arc < 1e-3 && (along - cpu.coords[c * 2]).abs() < 1e-3,
                 "root bark differs at vertex {g}, arc error {arc} m"
             );
         }

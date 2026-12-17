@@ -111,6 +111,10 @@ fn apply_scale(tree: &mut Tree, scale: f64) {
     }
 }
 
+fn established_height(h: f64, rise: f64, years: f64) -> f64 {
+    (h - rise * waited(years, h / rise)).max(0.)
+}
+
 /// Lower and narrow an establishing apical-rosette stem (dormant when off).
 fn apply_rosette_establishment(
     tree: &mut Tree,
@@ -127,12 +131,11 @@ fn apply_rosette_establishment(
         if tree.nodes[i].stem {
             let h = tree.nodes[i].position.y.max(0.0);
             let t = h / rise;
-            let drop = rise * waited(years, t);
             let f = establishment(early, years, t);
             let (r, sr) = (tree.nodes[i].radius, tree.nodes[i].start_radius);
             tree.nodes[i].radius = (r * f).max(r.min(2e-4));
             tree.nodes[i].start_radius = (sr * f).max(sr.min(2e-4));
-            let y_new = (h - drop).max(0.0);
+            let y_new = established_height(h, rise, years);
             lowering[i] = h - y_new;
             tree.nodes[i].position.y = y_new;
         } else {
@@ -1121,10 +1124,19 @@ fn convert_parts(
         use crate::pipeline::roots::aerial;
         let spans = segs.iter().enumerate().filter_map(|(i, s)| {
             (seg_first_node[i] != u32::MAX).then(|| aerial::Span {
-                frame: arena
-                    .root_frames
-                    .get(i)
-                    .map(|ends| ends.map(|p| to_yup(p.map(f64::from)) * scale)),
+                frame: arena.root_frames.get(i).map(|ends| {
+                    ends.map(|p| {
+                        let mut q = to_yup(p.map(f64::from));
+                        if pre_rosette_max_y > 0. && tree.nodes[seg_first_node[i] as usize].stem {
+                            q.y = established_height(
+                                q.y.max(0.),
+                                traits.shoot_max_m.max(1e-3),
+                                canopy.frond_establishment,
+                            );
+                        }
+                        q * scale
+                    })
+                }),
                 first: seg_first_node[i],
                 last: seg_tip_node[i],
                 key: s.key,

@@ -61,7 +61,7 @@ impl WindSolver {
         }
 
         // First pass: extract rest geometry and sanitized parent links.
-        let has_surface_roots = curve.runs.iter().any(|r| r.root);
+        let has_surface_roots = curve.runs.iter().any(|r| r.root && !r.aerial);
         let mut raw_pivots = Vec::with_capacity(n);
         let mut raw_dirs = Vec::with_capacity(n);
         let mut raw_lens = Vec::with_capacity(n);
@@ -147,7 +147,7 @@ impl WindSolver {
         for &u in full_order.iter().rev() {
             let ui = u as usize;
             let p = parents[ui];
-            if p != u32::MAX {
+            if p != u32::MAX && !curve.runs[ui].aerial {
                 let pi = p as usize;
                 let dist = raw_pivots[ui].sub(raw_pivots[pi]).len() + sub_reach[ui];
                 if dist > sub_reach[pi] {
@@ -187,6 +187,20 @@ impl WindSolver {
         }
         if selected_count == 0 {
             selected[0] = true;
+        }
+
+        // Grounded props are passive copies of their bearers. They need
+        // independent pose rows so pinning them cannot pin shoots or leaves.
+        for (i, run) in curve.runs.iter().enumerate() {
+            if run.aerial
+                && parents[i] != u32::MAX
+                && curve
+                    .run_points(run)
+                    .last()
+                    .is_some_and(|p| p.centre.y <= 0.)
+            {
+                selected[i] = true;
+            }
         }
 
         // Assign compact limb IDs (in topological order!) and map every CurveRun.
@@ -362,17 +376,15 @@ impl WindSolver {
             if pts.is_empty() {
                 continue;
             }
-            // The root uses the bearer’s pose. Pin its foot through the
-            // unused fourth component of the existing bend row. The
-            // lowest socket sets the transition so all joins still move
-            // with the wood on which they arose.
-            if run.aerial && pts.last().unwrap().centre.y <= 0. {
-                let height = (0.65 * pts[0].centre.y) as f32;
-                if self.poses[limb as usize].bend[3] == 0.
-                    || height < self.poses[limb as usize].bend[3]
-                {
-                    self.poses[limb as usize].bend[3] = height;
+            if run.aerial {
+                if selected[ri] {
+                    let i = limb as usize;
+                    let parent = self.limbs[i].parent as usize;
+                    self.poses[i] = self.poses[parent];
+                    self.poses[i].bend[3] = (0.65 * pts[0].centre.y) as f32;
+                    self.twig_poses[i] = self.twig_poses[parent];
                 }
+                continue;
             }
             let (pose, twig) = (
                 &self.poses[limb as usize],

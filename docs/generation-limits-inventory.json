@@ -1261,6 +1261,24 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Height above soil and elapsed tissue age cannot be negative."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Height above soil and elapsed tissue age cannot be negative."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Height above soil and elapsed tissue age cannot be negative."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -1294,12 +1312,6 @@
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
     "reason": "Non-negative apical rosette establishment lowering shift for volumetric sky_visibility queries."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Non-negative arc-length step `(f - prev_f).max(0.0)` when computing smooth stool taper floor across basal stations (basitony-multistem)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
@@ -1342,6 +1354,12 @@
     "site": ". max ( 1e - 3 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 1e - 3 )",
+    "classification": "numeric",
+    "reason": "The initial shoot rise is a denominator in the establishment profile."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
@@ -3348,6 +3366,108 @@
     "reason": "Zero-denominator guard normalizing root bending-capacity weights."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The interpolation along an edge and the funded area fraction lie in the unit interval."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The interpolation along an edge and the funded area fraction lie in the unit interval."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Remaining carbon, height, elapsed time and post-emergence distance are nonnegative quantities."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Remaining carbon, height, elapsed time and post-emergence distance are nonnegative quantities."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Remaining carbon, height, elapsed time and post-emergence distance are nonnegative quantities."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Remaining carbon, height, elapsed time and post-emergence distance are nonnegative quantities."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Remaining carbon, height, elapsed time and post-emergence distance are nonnegative quantities."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": ". max ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Secondary support broadening applies only when the stem is wider than the socket."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": ". min ( 0 . 004 )",
+    "classification": "algorithm",
+    "reason": "The fine suspended tip approaches a 4 mm primary radius before secondary growth starts at contact."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Give the prop only the area it requests even with surplus assimilate."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": ". min ( available * ( demand / ( demand + surface - floor ) ) . clamp ( 0 . , 1 . ) )",
+    "classification": "algorithm",
+    "reason": "Allocate at most the aerial demand from the supply left after collar formation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": "for _ in 0 . . 32 {",
+    "classification": "numeric",
+    "reason": "Bisection refines the first soil crossing within one integration step to well below a micrometre."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": "if contact . is_some_and ( | hit | s > = hit + burial - 1e - 8 ) {",
+    "classification": "numeric",
+    "reason": "Stop axial extension when the terminal cap is buried within integration tolerance."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": "if ds < = 1e - 8 {",
+    "classification": "numeric",
+    "reason": "Ignore a vanishing integration remainder at the tip."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": "if length < = STATION_EPS_M | | first . start_radius < = 0 . 005 | | span . years < = 0 . {",
+    "classification": "algorithm",
+    "reason": "Skip degenerate spans, immature wood in the zero part of the radius fade and segments yet to age."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": "if samples . len ( ) < 2 {",
+    "classification": "algorithm",
+    "reason": "A sweep requires two distinct stations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/roots/aerial.rs",
+    "site": "if socket_height < = 0 . | | height < = 0 . {",
+    "classification": "algorithm",
+    "reason": "An aerial socket and its original path must begin above the local soil surface."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/stage.rs",
     "site": "if let Some ( n ) = count . filter ( | & n | n > 1 & & pinna : : active ( & input . canopy , & input . element ) ) {",
     "classification": "algorithm",
@@ -4615,6 +4735,12 @@
   },
   {
     "path": "crates/telperion-core/src/wind.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "The motion blend reaches rest at and below ground."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
     "reason": "A substep's gust clock does not start before the clock's zero."
@@ -4648,6 +4774,12 @@
     "site": "const MAX_LIMBS : usize = 384 ;",
     "classification": "algorithm",
     "reason": "The limbs the wind solver simulates, chosen top-down by depth and mechanical prominence. Every run past them rides its nearest simulated ancestor (`run_to_limb`) and flexes on it as a twig (`twig`), so the count sets the motion's resolution and the pose buffer's size; the grown tree, its wood and its leaves are untouched by it. Moved with the solver from the render crate (public-wind-and-contact-solver)."
+  },
+  {
+    "path": "crates/telperion-core/src/wind.rs",
+    "site": "if height > 0 . & & point [ 1 ] < height {",
+    "classification": "algorithm",
+    "reason": "Only grounded props blend out their bearer motion below the attachment."
   },
   {
     "path": "crates/telperion-core/src/wind/body.rs",

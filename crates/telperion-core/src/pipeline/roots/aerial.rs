@@ -110,7 +110,7 @@ fn initiate(
         }
         let mut node = span.first;
         let mut prev = start;
-        let mut d = distance;
+        let mut d = distance * (nodes[span.last as usize].position - start).length() / length;
         while node < span.last {
             let p = nodes[node as usize].position;
             let step = p.distance(prev);
@@ -153,7 +153,8 @@ fn initiate(
         let radial = horizontal - t * horizontal.dot(t);
         let underside = t * t.y - Vec3::Y;
         let outward = (radial * (0.14 + t.y * t.y) + underside).normalized();
-        let speed = (0.36 + 0.48 * random(3)) * presence;
+        let elongation = 0.36 + 0.48 * random(3);
+        let speed = elongation * presence;
         let initial = Initial {
             centre,
             origin,
@@ -162,6 +163,9 @@ fn initiate(
             presence,
             speed,
             time: span.years * presence,
+            // The initial, radial fraction of one extension season clears
+            // upright wood. It is independent of later cambial thickening.
+            clearance: elongation * (0.15 + 0.75 * t.y * t.y),
             response: (0.32 + 6. * roots.root_gravitropism.powi(2)) * (0.8 + 0.4 * random(4)),
             strength: 0.29 + 0.34 * random(5),
             phase: random(6) * std::f64::consts::TAU,
@@ -182,6 +186,7 @@ struct Initial {
     presence: f64,
     speed: f64,
     time: f64,
+    clearance: f64,
     response: f64,
     strength: f64,
     phase: f64,
@@ -214,11 +219,15 @@ impl Initial {
         // above the foot. Neither cambial expansion nor annual creep moves
         // the station where the original trajectory entered the soil.
         let height = altitude(self.origin);
+        let socket_height = altitude(self.centre);
+        if socket_height <= 0. || height <= 0. {
+            return Ok(None);
+        }
         let burial = 0.06 + 0.16 * self.strength;
         while s < length {
             let step = grid_step(s);
-            let angle = theta
-                * (-self.response * (s + step * 0.5 - 0.12 * self.strength).max(0.)).exp_fixed();
+            let angle =
+                theta * (-self.response * (s + step * 0.5 - self.clearance).max(0.)).exp_fixed();
             // Small lateral differences in extension turn the growing tip
             // smoothly about the gravity vector. Keep the initial socket straight.
             let wander = 0.055
@@ -239,6 +248,9 @@ impl Initial {
                     }
                 }
                 contact = Some(s + hi);
+                if hi > STATION_EPS_M {
+                    ds = hi;
+                }
             }
             if let Some(hit) = contact {
                 ds = ds.min(hit + burial - s);
@@ -248,9 +260,16 @@ impl Initial {
             }
             p += tangent * ds;
             s += ds;
+            let h = altitude(p);
+            let mut position = p;
+            if h > 0. {
+                position += (self.centre - self.origin) * smoothstep(0., height * 0.75, h);
+                // Scale height above soil monotonically even when a bough
+                // has sagged far below its original heading.
+                position.y = ground(position.x, position.z) + h * socket_height / height;
+            }
             samples.push(RootSample {
-                position: p
-                    + (self.centre - self.origin) * smoothstep(0., height * 0.75, altitude(p)),
+                position,
                 radius: 0.,
                 along: s,
             });
@@ -267,7 +286,7 @@ impl Initial {
         let radius =
             self.presence * lerp(fine * fine, (self.r * self.strength).powi(2), thickening).sqrt();
         for sample in &mut samples {
-            let taper = smoothstep(0., (2. * radius).max(0.03), s - sample.along);
+            let taper = smoothstep(0., burial, s - sample.along);
             // Local girth constrains the socket. Farther down, the new
             // support shares load with the stem and widens toward its foot.
             let butt = (self.support / self.r).max(1.).sqrt();

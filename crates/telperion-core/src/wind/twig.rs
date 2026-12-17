@@ -188,10 +188,16 @@ pub fn flex(
     slots: &[TwigImpulseSlot],
     point: [f32; 3],
 ) -> ([f32; 3], [f32; 4]) {
-    let (at, rot) = pose.deform(point);
-    if pose.bend[3] > 0. && point[1] < pose.bend[3] {
-        return (at, rot);
-    }
+    pose.anchor(point, flex_bearer(pose, twig, slots, point))
+}
+
+fn flex_bearer(
+    pose: &LimbPose,
+    twig: &TwigPose,
+    slots: &[TwigImpulseSlot],
+    point: [f32; 3],
+) -> ([f32; 3], [f32; 4]) {
+    let (at, rot) = pose.bearer_pose(point);
     let (stands, out) = lever(pose, point);
     let far = out.len();
     let lever_len = far - twig.core;

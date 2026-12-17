@@ -293,7 +293,7 @@ typedef struct TelperionLimbPose {
     float base_world[4];           /* Deformed collar pivot (xyz) and gust strength (w) */
     float base_quat[4];            /* Ancestor rotation quaternion (x, y, z, w) */
     float dir[4];                  /* Unit rest axis (xyz) and signed flex weight (w) */
-    float bend[4];                 /* Local cantilever bend rotvec in radians (xyz) */
+    float bend[4];                 /* Bend rotvec in radians (xyz), prop pin blend height in metres (w, 0 off) */
 } TelperionLimbPose;
 
 /*

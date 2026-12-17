@@ -9,6 +9,7 @@ fn root(time: f64, response: f64, slope: f64) -> RootRun {
         presence: 1.,
         speed: 1.,
         time,
+        clearance: 0.09,
         response,
         strength: 0.5,
         phase: 0.,
@@ -35,6 +36,14 @@ fn aerial_ground_contact_thickens_in_place() {
         assert!(tip(&a).position.y > 0.5);
         assert!(tip(&b).position.y + tip(&b).radius < slope * tip(&b).position.x);
         assert_eq!(tip(&b).position, tip(&c).position);
+        let foot = |r: &RootRun| {
+            *r.samples
+                .iter()
+                .find(|p| (p.position.y - slope * p.position.x).abs() < 1e-6)
+                .unwrap()
+        };
+        assert_eq!(foot(&b).position, foot(&c).position);
+        assert!(foot(&c).radius > foot(&b).radius);
         assert!(
             a.samples[0].radius < b.samples[0].radius && b.samples[0].radius < c.samples[0].radius
         );
@@ -199,4 +208,29 @@ fn aerial_parameter_walks_recruit_and_turn_on_the_same_tree() {
     assert!(counts[10] > 0 && counts.windows(2).all(|w| w[0] <= w[1]));
     assert!(heights[10] > heights[0]);
     assert!(reaches[0] > reaches[10]);
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn aerial_stilts_enter_soil_only_once_after_establishment() {
+    use crate::{
+        pipeline::{build, Request},
+        presets::Preset,
+    };
+    let mut f = Preset::DatePalm.parameters();
+    f.age = 11.;
+    f.traits.roots.adventitious_rooting = 1.;
+    f.traits.roots.aerial_persistence = 0.52;
+    f.traits.roots.root_gravitropism = 0.36;
+    let b = build(&f, Request::drawn()).unwrap();
+    let mut anchored = 0;
+    for run in b.skeleton.tree.roots.iter().filter(|r| r.bearer.is_some()) {
+        let mut below = false;
+        for p in &run.samples {
+            assert!(!below || p.position.y <= 0.);
+            below = p.position.y <= 0.;
+        }
+        anchored += usize::from(below);
+    }
+    assert!(anchored > 0);
 }

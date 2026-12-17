@@ -77,6 +77,10 @@ impl LimbPose {
     /// the rigid, length-preserving cantilever every shader draws
     /// (`eval_limb` in `wind.wgsl`) and `substep` composes children with.
     pub fn deform(&self, point: [f32; 3]) -> ([f32; 3], [f32; 4]) {
+        self.anchor(point, self.bearer_pose(point))
+    }
+
+    fn bearer_pose(&self, point: [f32; 3]) -> ([f32; 3], [f32; 4]) {
         let v = |a: [f32; 4]| V3(a[0], a[1], a[2]);
         let [qx, qy, qz, qw] = self.base_quat;
         let (dir, bend, base_quat) = (v(self.dir), v(self.bend), Quat(qx, qy, qz, qw));
@@ -91,16 +95,20 @@ impl LimbPose {
         let local = q_chord.rotate(axial).add(q_tan.rotate(off));
         let world = v(self.base_world).add(base_quat.rotate(local));
         let rot = base_quat.mul(q_tan).normalize();
+        ([world.0, world.1, world.2], rot.arr())
+    }
+
+    fn anchor(&self, point: [f32; 3], (at, rot): ([f32; 3], [f32; 4])) -> ([f32; 3], [f32; 4]) {
         let height = self.bend[3];
         if height > 0. && point[1] < height {
             let t = (point[1] / height).max(0.);
             let w = t * t * (3. - 2. * t);
-            let at = [world.0, world.1, world.2];
+            let rot = Quat(rot[0], rot[1], rot[2], rot[3]);
             let p = std::array::from_fn(|i| point[i] + w * (at[i] - point[i]));
             let q = Quat(w * rot.0, w * rot.1, w * rot.2, 1. + w * (rot.3 - 1.));
             return (p, q.normalize().arr());
         }
-        ([world.0, world.1, world.2], rot.arr())
+        (at, rot)
     }
 }
 
@@ -472,6 +480,21 @@ impl WindSolver {
         }
         for (i, limb) in self.limbs.iter_mut().enumerate() {
             if keep[i] {
+                // A detached prop no longer borrows the bearer's pivot or
+                // ground reference. Its own profile is now an ordinary limb.
+                if self.poses[i].bend[3] > 0. {
+                    self.poses[i] = LimbPose {
+                        base_rest: [limb.pivot.0, limb.pivot.1, limb.pivot.2, limb.inv_len],
+                        base_world: [limb.pivot.0, limb.pivot.1, limb.pivot.2, 0.],
+                        dir: [
+                            limb.dir.0,
+                            limb.dir.1,
+                            limb.dir.2,
+                            self.poses[i].dir[3].abs(),
+                        ],
+                        ..LimbPose::IDENTITY
+                    };
+                }
                 if limb.parent != u32::MAX && !keep[limb.parent as usize] {
                     limb.parent = u32::MAX;
                     limb.ground_anchor = false;
@@ -485,7 +508,8 @@ impl WindSolver {
                 limb.base_world = limb.pivot;
                 limb.base_quat = Quat::IDENTITY;
                 if let Some(pose) = self.poses.get_mut(i) {
-                    pose.base_world = [limb.pivot.0, limb.pivot.1, limb.pivot.2, 0.0];
+                    pose.base_world =
+                        [pose.base_rest[0], pose.base_rest[1], pose.base_rest[2], 0.0];
                     pose.base_quat = [0.0, 0.0, 0.0, 1.0];
                     pose.bend[..3].fill(0.);
                 }
@@ -570,7 +594,7 @@ impl WindSolver {
             limb.vel = V3::ZERO;
             limb.base_world = limb.pivot;
             limb.base_quat = Quat::IDENTITY;
-            pose.base_world = [limb.pivot.0, limb.pivot.1, limb.pivot.2, 0.0];
+            pose.base_world = [pose.base_rest[0], pose.base_rest[1], pose.base_rest[2], 0.0];
             pose.base_quat = Quat::IDENTITY.arr();
             pose.bend[..3].fill(0.);
         }
@@ -723,6 +747,13 @@ impl WindSolver {
         for &idx in &self.order {
             let i = idx as usize;
             let parent = self.limbs[i].parent;
+            let anchor = self.poses[i].bend[3];
+            if anchor > 0. && parent != u32::MAX {
+                self.poses[i] = self.poses[parent as usize];
+                self.poses[i].bend[3] = anchor;
+                self.twig_poses[i] = self.twig_poses[parent as usize];
+                continue;
+            }
             let (base_world, base_quat, base_spin) = if parent == u32::MAX {
                 (self.limbs[i].pivot, Quat::IDENTITY, V3::ZERO)
             } else {

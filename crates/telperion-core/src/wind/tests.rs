@@ -440,14 +440,20 @@ fn aerial_wood_rides_its_bearer_and_pins_its_foot() {
         .filter(|(_, r)| r.aerial)
     {
         let limb = solver.run_to_limb()[i];
-        assert_eq!(limb, solver.run_to_limb()[run.parent as usize]);
+        let parent = solver.run_to_limb()[run.parent as usize];
         let points = built.curve.run_points(run);
         if points.last().unwrap().centre.y > 0. {
             continue;
         }
+        assert_ne!(limb, parent);
+        assert_eq!(solver.poses()[parent as usize].bend[3], 0.);
+        assert!(solver.poses()[limb as usize].bend[3] > 0.);
         for p in points {
             let v = [p.centre.x as f32, p.centre.y as f32, p.centre.z as f32];
             let at = solver.deform(limb, v).unwrap().0;
+            if p.along == points[0].along {
+                assert_eq!(at, solver.deform(parent, v).unwrap().0);
+            }
             if v[1] <= 0. {
                 assert_eq!(at, v);
             }
@@ -456,5 +462,12 @@ fn aerial_wood_rides_its_bearer_and_pins_its_foot() {
             }
         }
     }
+    let foot = solver
+        .poses()
+        .iter()
+        .position(|pose| pose.bend[3] > 0.)
+        .unwrap();
+    solver.isolate_limbs(&[foot as u32], None).unwrap();
+    assert_eq!(solver.poses()[foot].bend[3], 0.);
     assert!(moving);
 }
