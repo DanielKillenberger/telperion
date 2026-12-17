@@ -495,6 +495,10 @@ fn simplify_run(
         }
         for cand in (start + 2)..pts.len() {
             let p1 = &pts[cand];
+            // The fine sweep returns to zero drift at each station.
+            if shoot && pts[cand - 1].radius < 0.018 {
+                break;
+            }
             // Retain stations across each supported patch and its two edges.
             if (lock_y > 0.0 && p1.centre.y <= lock_y)
                 || fillet.is_some_and(|f| f.overlaps(p0.along, p1.along))

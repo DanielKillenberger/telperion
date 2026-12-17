@@ -152,7 +152,11 @@ impl Curve {
                 root: run.root,
             }));
         }
-        let shoot = link != 0 && c.largest_radius <= 0.025;
+        // Standalone calibration curves have no botanical termination.
+        let axis = !tubes && !run.root && (run.first != 0 || run.trunk || link != 0);
+        let fine = axis && !run.trunk && self.cluster_fillet(c).is_none();
+        let distal = self.points[(c.first + c.count - 1) as usize].radius;
+        let shoot = (link != 0 || fine) && (c.largest_radius <= 0.025 || fine && distal < 0.018);
         let resolved = shoot && c.largest_radius * nearest(c, viewer) > 4. * error;
         let kept = kept_indices(c, viewer, 0.5 * error, resolved)?;
         let slope = |g: usize| {
@@ -183,9 +187,6 @@ impl Curve {
         let mut total_rings = 1usize;
         let mut tip_len = 0.;
         let bud = link & shoot::TIP != 0;
-        // Standalone calibration curves have no botanical termination.
-        let axis = !tubes && !run.root && (run.first != 0 || run.trunk || bud);
-        let fine = axis && !run.trunk && self.cluster_fillet(c).is_none();
         for pair in kept.windows(2) {
             let (ga, gb) = (first + pair[0], first + pair[1]);
             let (a, b) = (&self.points[ga], &self.points[gb]);
@@ -199,7 +200,11 @@ impl Curve {
             let rho = (a.radius * viewer.pixels_at(a.centre))
                 .min(b.radius * viewer.pixels_at(b.centre))
                 * (0.5 / error);
-            let form = if fine { shoot::sag(a, b, rho) } else { 0. };
+            let form = if fine && rho * 2. * error >= RIBBON {
+                shoot::sag(a, b, rho)
+            } else {
+                0.
+            };
             let exact = exact_pieces(
                 a,
                 b,
@@ -235,25 +240,26 @@ impl Curve {
             } else {
                 None
             };
-            let start = socket.map_or(0., |s| s.at + 2. * s.step);
+            let start = socket.map_or(0., |s| s.at + 3.2 * s.step);
             let rho1 = b.radius * viewer.pixels_at(b.centre) * (0.5 / error);
             if gb + 1 == (run.first + run.count) as usize
                 && axis
                 && b.radius <= 0.025
                 && rho1 > 2.
+                && b.radius * viewer.pixels_at(b.centre) >= RIBBON
                 && a.radius * viewer.pixels_at(a.centre) >= RIBBON
             {
                 tip_len = shoot::length(a, b, rho1, bud, start);
             }
             let end = 1. - tip_len.max(0.) / a.centre.distance(b.centre).max(1e-9);
-            let amp = if fine {
+            let amp = if fine && rho.min(rho1) * 2. * error >= RIBBON {
                 shoot::strength(a, b, rho.min(rho1))
             } else {
                 0.
             };
             let mut marks = socket
                 .into_iter()
-                .flat_map(|s| (-2..=5).map(move |j| s.at + j as f64 * 0.4 * s.step))
+                .flat_map(|s| (-2..=8).map(move |j| s.at + j as f64 * 0.4 * s.step))
                 .filter(|&t| {
                     let x = t * pieces as f64 / end;
                     t > 0. && t < end && (x - x.round()).abs() > 1e-4
@@ -291,8 +297,14 @@ impl Curve {
         rings.push(ring(self.points[g], slope(g), None)?);
         if tip_len != 0. {
             let p = self.points[g];
+            let ga = first + kept[kept.len() - 2];
             super::shoot::crown(
                 &mut rings,
+                &self.points[ga],
+                slope(ga),
+                shoot
+                    && self.points[ga].radius * viewer.pixels_at(self.points[ga].centre)
+                        > 4. * error,
                 p.radius * viewer.pixels_at(p.centre) * (0.5 / error),
                 tip_len,
             );
@@ -314,10 +326,8 @@ impl Curve {
             d.clusters += 1;
             let link = links[c.run as usize];
             let run = &self.runs[c.run as usize];
-            if link != 0 {
-                if c.first == run.first {
-                    d.shaped += 9;
-                }
+            if link != 0 && c.first == run.first {
+                d.shaped += 12;
             }
             if !run.root
                 && c.first + c.count == run.first + run.count
@@ -340,7 +350,7 @@ impl Curve {
                 let mut sum = 0.0;
                 for (i, chunk) in span[..last].chunks(step).enumerate() {
                     let (a, b) = (&chunk[0], &span[i * step + chunk.len()]);
-                    let taper = if link != 0 {
+                    let taper = if link != 0 || !run.root && !run.trunk {
                         6. * (a.radius - b.radius).abs()
                     } else {
                         0.

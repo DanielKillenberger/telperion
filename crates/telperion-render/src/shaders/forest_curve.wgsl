@@ -494,7 +494,7 @@ fn scan_blocks_pass(@builtin(local_invocation_index) local: u32) {
         if (i < cfg.block_count) {
             scan_blocks[i] = scan[local] - v + carry;
         }
-        // At most (256+6+31)*144+72 indices per segment. One
+        // At most (256+11+31)*144+72 indices per segment. One
         // 256x256 tile fits u32. Saturate beyond the maximum bindable
         // buffer so a refused frame cannot wrap back into a live range.
         carry = min(carry + scan[255],vec2u(0x3fffffffu));

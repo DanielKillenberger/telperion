@@ -69,7 +69,7 @@ fn socket_at(a:Point,b:Point,lo:Point,hi:Point,rho:f32) -> Socket {
     result.parent=parent;
     result.weight=smoothstep(2.0,5.0,rho)*smoothstep(0.16,0.48,sine)
         *(1.0-smoothstep(0.018,0.025,a.radius))*smoothstep(0.0,step_r,x)
-        *smoothstep(step_r,2.0*step_r,len-x);
+        *smoothstep(3.2*step_r,4.2*step_r,len-x);
     result.station=x/len;
     result.step=step_r/len;
     return result;
@@ -78,13 +78,13 @@ fn socket_at(a:Point,b:Point,lo:Point,hi:Point,rho:f32) -> Socket {
 // Merge the support landmarks into the existing chord-error grid.
 fn next_mark(s:Socket, start:u32, n:u32, end:f32) -> vec2f {
     if (s.weight>0.0) {
-        for (var k=start;k<8u;k++) {
+        for (var k=start;k<11u;k++) {
             let t=s.station+(f32(k)-2.0)*0.4*s.step;
             if (t<=0.0 || t>=end || abs(t*f32(n)/end-round(t*f32(n)/end))<=1e-4) {continue;}
             return vec2f(t,f32(k+1u));
         }
     }
-    return vec2f(1.0,8.0);
+    return vec2f(1.0,11.0);
 }
 
 fn socket_weld(s:Socket, p:Point, pos:vec3f, n:vec3f, grain_rate:f32, depth:f32, fluting:f32,
@@ -123,7 +123,7 @@ fn socket_weld(s:Socket, p:Point, pos:vec3f, n:vec3f, grain_rate:f32, depth:f32,
 }
 
 fn contact_end(s:Socket) -> f32 {
-    return select(0.0,s.station+2.0*s.step,s.weight>0.0);
+    return select(0.0,s.station+3.2*s.step,s.weight>0.0);
 }
 
 // Positive lengths reserve a neck inside the span. Negative lengths
@@ -195,4 +195,31 @@ fn shoot_section(r:f32,along:f32,slope:f32,angle:f32,form:vec2f) -> vec3f {
     let width=r+form.x*f;
     return vec3f(width,form.x*(-0.064*sin(a)+0.048*cos(b))/width,
         slope+form.y*f-form.x*(0.544*sin(a)+0.144*cos(b)));
+}
+
+// Follow the actual terminal arc. Only the last fan uses the terminal
+// frame so the encoded pole offset returns exactly to the leaf seat.
+fn tip_point(a:Point,b:Point,sa:f32,sb:f32,tapered:bool,len:f32,k:u32,bands:u32,
+             slope:ptr<function,f32>,pole:ptr<function,f32>) -> Point {
+    let tip=tip_profile(1.0,len,k,bands);
+    var p=b;
+    if(len>0.0 && k+1u<bands) {
+        let span=distance(a.centre,b.centre);
+        let t=1.0-tip.x/span;
+        p=hermite(a,b,t);
+        var dr=sa+(sb-sa)*t;
+        if(tapered) {
+            let m=taper(a,b,sa,sb,t);
+            p.radius=m.x;
+            dr=m.y;
+        }
+        *slope=dr*tip.y+p.radius*tip.z*span/max(b.along-a.along,1e-9);
+    } else {
+        p.centre-=tangent(b)*tip.x;
+        p.along-=tip.x;
+        *slope=b.radius*tip.z;
+    }
+    p.radius*=tip.y;
+    if(k+1u==bands){*pole=tip.x-min(len,0.0);}
+    return p;
 }

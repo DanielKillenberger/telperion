@@ -502,9 +502,12 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
         for (var k = LEVELS; k > 1u; k--) {
             if (ladder(i, k - 1u) * pixels <= half) { level = k - 1u; break; }
         }
-        let word=clusters[i*CLUSTER_WORDS+10u];
-        let link=select(word,word&0x80000000u,(c.flags&128u)!=0u);
-        let shoot=link!=0u && c.largest<=0.025;
+        let link_word=clusters[i*CLUSTER_WORDS+10u];
+        let link=select(link_word,link_word&0x80000000u,(c.flags&128u)!=0u);
+        let axis=!w.root && (c.run_first!=0u || w.trunk || (link&0x80000000u)!=0u);
+        let fine=axis && !w.trunk && (c.flags&128u)==0u;
+        let distal=bitcast<f32>(word((c.first+c.count-1u)*POINT_WORDS+3u)&0x7fffffffu);
+        let shoot=(link!=0u || fine) && (c.largest<=0.025 || (fine && distal<0.018));
         if (shoot && c.largest*pixels>4.0*error) {level=0u;}
         let step = 1u << level;
         let last = c.count - 1u;
@@ -526,9 +529,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             }
             let rho=a.radius*pixels_at(a.centre)*(0.5/error);
             let rho1=b.radius*pixels_at(b.centre)*(0.5/error);
-            let axis=!w.root && (c.run_first!=0u || w.trunk || (link&0x80000000u)!=0u);
-            let fine=axis && !w.trunk && (c.flags&128u)==0u;
-            let amp=select(0.0,shoot_strength(a,b,min(rho,rho1)),fine);
+            let amp=select(0.0,shoot_strength(a,b,min(rho,rho1)),fine && min(rho,rho1)*2.0*error>=cfg.ribbon);
             let n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0,amp);
             var socket:Socket;
             if ((link&0x7fffffffu)!=0u && c.first+ka==c.run_first && rho>2.0) {
@@ -548,7 +549,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             }
             let start=contact_end(socket);
             if(kb==last && (c.flags&2u)!=0u && axis && b.radius<=0.025 && rho1>2.0
-                && a.radius*pixels_at(a.centre)>=cfg.ribbon) {
+                && min(rho,rho1)*2.0*error>=cfg.ribbon) {
                 len=tip_length(a,b,rho1,(link&0x80000000u)!=0u,start);
             }
             let stop=1.0-max(len,0.0)/max(distance(a.centre,b.centre),1e-9);
@@ -572,7 +573,8 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 if (amp>0.0 && t>start) {
                     r.sides=sides(pt.radius*pixels_at(pt.centre),half,1.7,0.0);
                     if (write) {
-                        let form=shoot_shape(a,b,t,start,stop,amp,&r.p,&dr);
+                        let form=shoot_shape(a,b,t,start,stop,amp,&pt,&dr);
+                        r.p=pt;
                         r.slope=dr;
                         // Unshaped interior rings have neither a socket nor a pole.
                         // Positive widths below one leave both high bits clear.
@@ -582,25 +584,25 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 push(&w,r,held,write,base);
                 held=true;
             }
+            if(kb==last){
+                let endpoint=ring_at(b,sb,error,false,w.trunk,w.root);
+                if (abs(len)>=1e-8 && w.pending.tube) {
+                    let bands=tip_bands(rho1,len);
+                    for(var k=0u;k<bands;k++){
+                        var r=endpoint;
+                        if(write){
+                            var dr=0.0;
+                            var pole=0.0;
+                            r.p=tip_point(a,b,sa,sb,shoot && rho>2.0,len,k,bands,&dr,&pole);
+                            r.slope=dr;
+                            r.index=bitcast<u32>(pole);
+                        }
+                        push(&w,r,true,write,base);
+                    }
+                } else {push(&w,endpoint,held,write,base);}
+            }
             ka = kb;
         }
-        let end = c.first + last;
-        let p=point(end);
-        let endpoint=ring_at(p,slope(end,c.run_first,c.run_count,shoot && p.radius*pixels_at(p.centre)>4.0*error),error,false,w.trunk,w.root);
-        let rho=p.radius*pixels_at(p.centre)*(0.5/error);
-        if (abs(len)>=1e-8) {
-            let bands=tip_bands(rho,len);
-            for(var k=0u;k<bands;k++){
-                var r=endpoint;
-                let tip=tip_profile(p.radius,len,k,bands);
-                r.p.centre-=tangent(p)*tip.x;
-                r.p.along-=tip.x;
-                r.p.radius=tip.y;
-                r.slope=tip.z;
-                if(k+1u==bands){r.index=bitcast<u32>(tip.x-min(len,0.0));}
-                push(&w,r,true,write,base);
-            }
-        } else {push(&w,endpoint,held,write,base);}
         held = true;
     }
     if (held) { settle(&w, false, false, write, base); }

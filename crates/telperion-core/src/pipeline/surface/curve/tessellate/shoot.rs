@@ -101,7 +101,7 @@ impl Socket {
             * smoothstep(0.16, 0.48, sin)
             * (1. - smoothstep(0.018, 0.025, a.radius))
             * smoothstep(0., step, x)
-            * smoothstep(step, 2. * step, len - x);
+            * smoothstep(3.2 * step, 4.2 * step, len - x);
         Self {
             parent,
             weight,
@@ -161,7 +161,14 @@ pub(super) fn length(a: &CurvePoint, b: &CurvePoint, rho: f64, bud: bool, start:
     (6. * b.radius).min(0.6 * a.centre.distance(b.centre) * (1. - start).max(0.)) * fade
 }
 
-pub(super) fn crown(rings: &mut Vec<Ring>, rho: f64, len: f64) {
+pub(super) fn crown(
+    rings: &mut Vec<Ring>,
+    a: &CurvePoint,
+    sa: f64,
+    tapered: bool,
+    rho: f64,
+    len: f64,
+) {
     if len.abs() < 1e-8 || rings.len() < 2 || !rings[rings.len() - 2].tube {
         return;
     }
@@ -201,10 +208,25 @@ pub(super) fn crown(rings: &mut Vec<Ring>, rho: f64, len: f64) {
                 -width * s / (height * c),
             )
         };
-        ring.point.centre = p.centre - tangent(&p) * back;
-        ring.point.along -= back;
+        // Keep the neck on the shaft's curve. The fan's last ring
+        // uses the terminal frame so adding back its offset lands
+        // exactly on the leaf seat.
+        if len > 0. && k + 1 < bands {
+            let span = a.centre.distance(p.centre);
+            let t = 1. - back / span;
+            let (base, dr) = if tapered {
+                taper(a, &p, sa, end.slope, t)
+            } else {
+                (hermite(a, &p, t), sa + (end.slope - sa) * t)
+            };
+            ring.point = base;
+            ring.slope = dr * factor + base.radius * slope * span / (p.along - a.along).max(1e-9);
+        } else {
+            ring.point.centre = p.centre - tangent(&p) * back;
+            ring.point.along -= back;
+            ring.slope = p.radius * slope;
+        }
         ring.point.radius *= factor;
-        ring.slope = p.radius * slope;
         if k + 1 == bands {
             ring.pole = back - len.min(0.);
         }

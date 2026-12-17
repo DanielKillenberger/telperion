@@ -126,11 +126,9 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
                 slope*=scale;
             }
         } else if(plan.bands>1u) {
-            let tip=tip_profile(b.radius,plan.len,i-end,plan.bands);
-            p.centre-=tangent(p)*tip.x;
-            p.along-=tip.x;
-            p.radius=tip.y;
-            slope=tip.z*scale;
+            var pole=0.0;
+            p=tip_point(a,b,sa/scale,sb/scale,true,plan.len,i-end,plan.bands,&slope,&pole);
+            slope*=scale;
         }
         p.radius*=scale;
         if (i>0u || a.radius<=0.025) {
