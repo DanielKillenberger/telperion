@@ -171,12 +171,18 @@ fn branch_heads_have_independent_arms_and_keep_their_support_over_winter() {
             let summer = f64::from(year);
             session.grow_to(summer).unwrap();
             let segs = &session.inner.arena().segs;
+            let stations = |key: u64| [key.wrapping_add(1), key.wrapping_add(2)];
+            let live: std::collections::HashSet<_> = segs
+                .iter()
+                .filter(|s| s.alive() && s.terminal_alive())
+                .flat_map(|s| stations(s.key))
+                .collect();
             let mut pending = std::collections::HashSet::new();
             for s in segs.iter().filter(|s| s.alive() && s.birth_year == year) {
                 let parent = &segs[s.parent as usize];
-                if s.order == parent.order {
+                if s.key == crate::pipeline::grow::convert::continuation_key(parent.key, year) {
                     // An ordinary segment emits one or two stations.
-                    pending.extend([parent.key.wrapping_add(1), parent.key.wrapping_add(2)]);
+                    pending.extend(stations(parent.key));
                 }
             }
             for age in [summer - 0.5, summer] {
@@ -186,10 +192,11 @@ fn branch_heads_have_independent_arms_and_keep_their_support_over_winter() {
                 let mut arms = std::collections::HashSet::new();
                 for &(tip, first, _) in &tree.branch_crowns {
                     assert!(arms.insert(first), "two heads share a bearing arm");
-                    if age < summer
-                        && pending.contains(&tree.nodes[tip as usize].identity.birth_order())
-                    {
+                    let key = tree.nodes[tip as usize].identity.birth_order();
+                    if age < summer && pending.contains(&key) {
                         carried += 1;
+                    } else {
+                        assert!(live.contains(&key), "crown on an internal or dead tip");
                     }
                 }
             }

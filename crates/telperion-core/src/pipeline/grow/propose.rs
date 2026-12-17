@@ -20,6 +20,12 @@ const TAG_LAT_KEY: u64 = 0x4C41_544B;
 const TAG_LAT_TWIN: u64 = 0x4C41_5454;
 const TAG_EPI_KEY: u64 = 0x4550_494B;
 
+/// Only the original apical bud has this lineage. A dormant bud can
+/// break at the same order as its parent without continuing its axis.
+pub(crate) fn continuation_key(parent: u64, year: impl Into<u64>) -> u64 {
+    key_mix(parent, year.into(), TAG_CONT_KEY, 0)
+}
+
 #[derive(Debug, Clone)]
 pub struct CommittedNewSeg {
     pub parent: usize,
@@ -600,7 +606,7 @@ pub fn build_proposal_with_reiter(
                 };
                 let cont_idx = n_base + extras.len();
                 let cont_tip = add(base, scale(leader, l_new));
-                let cont_key = key_mix(s.key, u64::from(year), TAG_CONT_KEY, 0);
+                let cont_key = continuation_key(s.key, year);
                 let pa_cont = traits.pa_step_yr(s.pa, mc);
                 let pa_cont = super::bough::advance(pa_cont, 0.68, arrest);
                 let cont_shoots = traits.birth_n_init(cont_key, l_new, mc);

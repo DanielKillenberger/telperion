@@ -6,6 +6,7 @@
 use super::arena::{try_mark_main_stem, Arena, FLAG_SEVERED};
 use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
+pub(crate) use super::propose::continuation_key;
 use super::rng::V3;
 use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
@@ -592,7 +593,7 @@ fn convert_parts(
         let mut child = first_child[i];
         while child != u32::MAX {
             let c = &segs[child as usize];
-            if c.birth_year == age as u16 && c.order == segs[i].order {
+            if c.birth_year == age as u16 && c.key == continuation_key(segs[i].key, c.birth_year) {
                 return true;
             }
             child = next_sibling[child as usize];
@@ -958,7 +959,7 @@ fn convert_parts(
             let mut first = i;
             while segs[first].parent != u32::MAX {
                 let parent = segs[first].parent as usize;
-                if segs[parent].order != s.order
+                if segs[first].key != continuation_key(segs[parent].key, segs[first].birth_year)
                     || segs[parent].terminal_alive()
                     || next_sibling[first_child[parent] as usize] != u32::MAX
                     || nodes[seg_tip_node[parent] as usize].stem
@@ -980,7 +981,8 @@ fn convert_parts(
             let mut share = smoothstep(0.8 * draw, 0.2 + 0.8 * draw, canopy.branch_rosette * v);
             // A newly born lateral opens with its shoot. A continuation
             // already has a crown to carry into spring.
-            if is_new_flush && s.order != segs[s.parent as usize].order {
+            if is_new_flush && s.key != continuation_key(segs[s.parent as usize].key, s.birth_year)
+            {
                 share *= elong;
             }
             if share > 0. {
