@@ -24,6 +24,7 @@ function colors(family: Family) {
     bark: display([m.barkRed, m.barkGreen, m.barkBlue]),
     leaf: display(leaf),
     withered: display([m.leafDeadRed, m.leafDeadGreen, m.leafDeadBlue]),
+    fruit: (t: number) => display([m.fruitRed, m.fruitGreen, m.fruitBlue].map((v, k) => v * t + [0.10, 0.24, 0.028][k] * (1 - t))),
     bloom: display([m.bloomFrontRed, m.bloomFrontGreen, m.bloomFrontBlue]),
   };
 }
@@ -84,7 +85,11 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
     if (!batch?.reference) return;
     // Use the generated prototype's length, including any override.
     let length = 0;
-    for (let i = 1; i < batch.positions.length; i += 3) length = Math.max(length, batch.positions[i]);
+    const state = bloom ? tree.organ?.development : undefined;
+    for (let i = 1; i < batch.positions.length; i += 3) {
+      if (state && tree.organ?.coords?.[(i - 1) / 3 * 2] === 2) continue;
+      length = Math.max(length, batch.positions[i]);
+    }
     for (let i = 0; i < batch.leaves.length / LEAF_WORDS; i++) {
       const words = leafWords(batch.leaves, i);
       // The sign bit marks a stalk in the organ buffer and a dead leaf
@@ -93,10 +98,19 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
       if (bloom && marked) continue;
       const tint = bloom ? palette.bloom : marked ? palette.withered : palette.leaf;
       const [x, y, z] = leafPosition(words, batch.reference);
-      const size = leafScale(words) * length;
-      if (!size) continue;
       const axis: Vector = leafRotation(words)[1];
       const light = 1.05 + 0.83 * (y - bottom) / (top - bottom || 1) + 0.42 * axis[1] - 0.35 * axis[0];
+      if (state) {
+        const radius = family.bloom.petalLength * family.bloom.ovaryExpansion
+          * leafScale(words) * ((state[i] >>> 8) & 255) / 255;
+        if (radius) {
+          const centre = radius * family.bloom.axialExpansion;
+          dab(cx + (x + centre * axis[0]) * scale, cy - (y + centre * axis[1]) * scale,
+            z + centre * axis[2], Math.max(0.65, radius * scale),
+            palette.fruit(((state[i] >>> 16) & 255) / 255), light);
+        }
+      }
+      const size = leafScale(words) * length * (state ? (state[i] & 255) / 255 : 1);
       const steps = Math.ceil(size * scale);
       for (let k = 0; k < steps; k++) {
         const along = size * k / steps;

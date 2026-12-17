@@ -57,12 +57,34 @@ pub(crate) fn sky() -> String {
 
 /// The crown's stage decodes a placement, so the decoder stands in front,
 /// then the organ's unit and its stalks (fn-253).
+#[cfg(test)]
 pub(crate) fn foliage() -> String {
+    foliage_variant(false)
+}
+
+pub(crate) fn foliage_variant(developing: bool) -> String {
     let stalk = include_str!("shaders/stalk.wgsl");
-    lit(&format!(
+    let source = lit(&format!(
         "{LEAF}\n{UNIT}\n{stalk}\n{}",
         include_str!("shaders/foliage.wgsl")
-    ))
+    ));
+    // Sessile fruit has no rachis, but still follows its limb rigidly.
+    // Exclude the two leaf-only displacement blocks from this variant.
+    let mut leaf = false;
+    source
+        .split_inclusive('\n')
+        .filter(|line| {
+            if !developing {
+                return !line.trim_end().ends_with("// FRUIT");
+            }
+            leaf |= line.trim_end().ends_with("// LEAF");
+            let keep = !leaf;
+            if line.trim() == "}" {
+                leaf = false;
+            }
+            keep
+        })
+        .collect()
 }
 
 // Strip the additional varying and every use at source, so even a
@@ -257,6 +279,7 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("scene", scene()),
         ("sky", sky()),
         ("foliage", foliage()),
+        ("developing_organ", foliage_variant(true)),
         ("wood", wood(false)),
         ("smooth wood", wood(true)),
         ("shadow", shadow()),

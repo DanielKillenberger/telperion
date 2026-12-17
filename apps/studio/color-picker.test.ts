@@ -123,10 +123,10 @@ describe("linear <-> sRGB conversion (IEC 61966-2-1)", () => {
 });
 
 describe("catalogue RGB triple discovery", () => {
-  it("groups all 22 RGB triples and never groups /traits/wood/rhoGreen", () => {
+  it("groups all 23 RGB triples and never groups /traits/wood/rhoGreen", () => {
     const items = controls(OPENING_PARAMS.preset).flatMap(g => groupColorControls(g.controls));
     const triples = items.filter((item): item is ColorTriple => item.kind === "color");
-    expect(triples).toHaveLength(22);
+    expect(triples).toHaveLength(23);
 
     const ids = triples.map(t => t.id).sort();
     expect(ids).toEqual([
@@ -136,6 +136,7 @@ describe("catalogue RGB triple discovery", () => {
       "/material/bloomFront",
       "/material/crest",
       "/material/fissure",
+      "/material/fruit",
       "/material/leafBack",
       "/material/leafDead",
       "/material/leafFront",
@@ -370,15 +371,15 @@ describe("rendered DOM guarantees (Studio, Dials, Lighting)", () => {
     expect(html).not.toMatch(RGB_NUMBER_RE);
   });
 
-  it("renders all 22 color pickers in Dials, preserves rhoGreen as number, and renders zero RGB number inputs", () => {
+  it("renders all 23 color pickers in Dials, preserves rhoGreen as number, and renders zero RGB number inputs", () => {
     const html = render(createElement(Dials, { params: OPENING_PARAMS, setParams: () => {} }));
     const numberIds = [...html.matchAll(/<input[^>]*id="gd-([^"]+)"[^>]*type="number"/g)].map(m => m[1]);
     const colorChannelNumberIds = numberIds.filter(
       id => /(?:Red|Green|Blue|\/red|\/green|\/blue)$/.test(id) && id !== "/traits/wood/rhoGreen",
     );
     expect(colorChannelNumberIds).toEqual([]);
-    // 19 set color pickers + 3 unset inherited overrides on european-beech
-    expect(html.match(/class="cp-swatch"/g)).toHaveLength(19);
+    // 20 set color pickers + 3 unset inherited overrides on european-beech
+    expect(html.match(/class="cp-swatch"/g)).toHaveLength(20);
     expect(html.match(/class="cp-tag">Inherited</g)).toHaveLength(3);
     // rhoGreen stays an ordinary numeric dial
     expect(numberIds).toContain("/traits/wood/rhoGreen");
@@ -388,10 +389,10 @@ describe("rendered DOM guarantees (Studio, Dials, Lighting)", () => {
     expect(html).toContain("<code>/material/leafFrontBlue</code>");
     expect(html).toContain("<code>/supernatural/light/red</code>");
 
-    // Laurelin has all 3 supernatural material overrides set -> all 22 color swatches active
+    // Laurelin has all 3 supernatural material overrides set -> all 23 color swatches active
     const laurelin = presetToParams(PRESETS.find(p => p.id === "laurelin")!);
     const laurelinHtml = render(createElement(Dials, { params: laurelin, setParams: () => {} }));
-    expect(laurelinHtml.match(/class="cp-swatch"/g)).toHaveLength(22);
+    expect(laurelinHtml.match(/class="cp-swatch"/g)).toHaveLength(23);
     expect(laurelinHtml).not.toContain("Inherited");
 
     // Editing a color shows one changed indicator and Reset button

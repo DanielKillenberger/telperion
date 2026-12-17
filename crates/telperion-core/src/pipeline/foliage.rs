@@ -41,6 +41,7 @@ pub(crate) use bloom::{
 };
 #[cfg(feature = "geometry")]
 pub use bloom::{packing_box as bloom_box, rachis_low};
+pub(crate) use bloom_params::recruited;
 pub use bloom_params::BloomParams;
 /// Every canopy rail `place` judges, with no tree to place against.
 pub(crate) use canopy::rows as canopy_rows;
@@ -150,6 +151,9 @@ pub struct Instances {
     /// (`0` = deep sheltered interior, `255` = open sky), in lockstep with
     /// `leaves`. Empty when no volumetric light field was built (treated as `255`).
     pub sky_visibility: Vec<u8>,
+    /// UNORM8 petal scale, skin scale, ripeness and emerging stalk share.
+    /// Empty for ordinary foliage and unmodified flowers.
+    pub development: Vec<[u8; 4]>,
     /// Every transform handed to `push`, kept only in test builds and only
     /// while a test records them, so a round trip can be measured against
     /// what the constructor actually produced rather than against a
@@ -184,6 +188,7 @@ impl Instances {
             thinned: 0,
             source_prefix: 1.0,
             sky_visibility: Vec::new(),
+            development: Vec::new(),
             #[cfg(test)]
             unquantised: Vec::new(),
         }
@@ -257,11 +262,24 @@ impl Instances {
         if !self.reference.is_finite() {
             return Err(Error::InvalidInput("foliage reference box"));
         }
+        if !self.development.is_empty() && self.development.len() != self.len() {
+            return Err(Error::InvalidInput("organ development out of step"));
+        }
         if !self.sky_visibility.is_empty() && self.sky_visibility.len() != self.leaves.len() {
             return Err(Error::InvalidInput("foliage sky visibility out of step"));
         }
         Ok(())
     }
+    /// CPU reference for a petal or skin vertex in the organ element.
+    /// Stalks have their own procedural vertex contract.
+    pub fn organ_vertex(&self, element: &Element, instance: usize, vertex: usize) -> Vec3 {
+        let factor = self.development.get(instance).map_or(1., |value| {
+            let skin = element.coords[2 * vertex] == 2.;
+            f64::from(value[usize::from(skin)]) / 255.
+        });
+        transform_point(&self.matrix(instance), element.positions[vertex] * factor)
+    }
+
     /// Exact bounds of transformed leaf vertices, and of the stalks an organ
     /// element lays from each origin (`Element::stalk`); None for empty
     /// foliage.

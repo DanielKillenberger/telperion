@@ -14,7 +14,7 @@ export interface Grid { n: number; cell: number; origin: [number, number, number
  * the cell, in metres, zero without wood. `leaves` estimates the leaf
  * stations in the cell before the crown cull. `limbs` is the owning limb
  * system, `NO_LIMB` (UINT32_MAX) where no foliage reaches. `flowers` counts
- * the florets whose seat lies in the cell, at the flowering window's middle:
+ * the florets whose seat lies in the cell, at the sampled season, including set fruit:
  * over the grid they sum to the tree's florets, zero on a tree that flowers
  * nowhere. */
 export interface FieldAnswer { flags: Uint8Array; woodRadius: Float32Array; leaves: Float32Array; limbs: Uint32Array; flowers: Float32Array }

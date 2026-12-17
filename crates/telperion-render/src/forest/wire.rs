@@ -438,8 +438,15 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
     write_foliage(&mut w, &mesh.foliage)?;
     match &mesh.organ {
         Some(organ) => {
-            w.u8(1);
+            let data = &organ.instances.development;
+            if !data.is_empty() && data.len() != organ.instances.len() {
+                return Err(RenderError::InvalidInput(
+                    "organ development length mismatch".into(),
+                ));
+            }
+            w.u8(if data.is_empty() { 1 } else { 2 });
             write_foliage(&mut w, organ)?;
+            w.out.extend_from_slice(bytemuck::cast_slice(data));
         }
         None => w.u8(0),
     }
@@ -683,6 +690,12 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
     let organ = match r.u8()? {
         0 => None,
         1 => Some(read_foliage(&mut r)?),
+        2 => {
+            let mut organ = read_foliage(&mut r)?;
+            let bytes = r.take(organ.instances.len() * 4)?;
+            organ.instances.development = bytes.as_chunks::<4>().0.to_vec();
+            Some(organ)
+        }
         flag => {
             return Err(RenderError::InvalidInput(format!(
                 "invalid organ flag {flag} in tree mesh wire"

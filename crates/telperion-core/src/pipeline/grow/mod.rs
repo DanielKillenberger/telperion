@@ -33,6 +33,7 @@ mod traits_roots;
 mod traits_wood;
 mod twig_steer;
 pub(crate) mod twigs;
+mod wood_buds;
 
 #[cfg(all(test, feature = "geometry"))]
 mod cut_tests;

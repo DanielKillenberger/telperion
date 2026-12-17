@@ -4,6 +4,34 @@ use crate::catalogue::{bounded, input, tuned, Bounds, Site};
 crate::catalogue::rows! {
     #[derive(Debug, Clone, Copy, PartialEq)]
     pub struct MaterialParams in "/material" {
+        /// Linear red reflectance of ripe skin.
+        pub fruit_red: f64 = "fruitRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 413,
+            check: input(Site::Material, 115, "fruit red"),
+            applies: "no fruit set",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// Linear green reflectance of ripe skin.
+        pub fruit_green: f64 = "fruitGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 414,
+            check: input(Site::Material, 116, "fruit green"),
+            applies: "no fruit set",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// Linear blue reflectance of ripe skin.
+        pub fruit_blue: f64 = "fruitBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 415,
+            check: input(Site::Material, 117, "fruit blue"),
+            applies: "no fruit set",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// Ripe cuticle roughness from glossy to matte.
+        pub fruit_roughness: f64 = "fruitRoughness" "share" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 416,
+            check: input(Site::Material, 118, "fruit roughness"),
+            applies: "no fruit set",
+            dial: crate::catalogue::FLOWERS,
+        },
         /// The bark's own colour, a linear reflectance per channel, not a
         /// display (sRGB) value; every colour row is on this one scale (see
         /// the reference's header). Shipped barks run 0.017 (the beech's
@@ -1057,6 +1085,10 @@ impl Default for MaterialParams {
             bloom_eye_red: 0.12,
             bloom_eye_green: 0.1,
             bloom_eye_blue: 0.02,
+            fruit_red: 0.55,
+            fruit_green: 0.06,
+            fruit_blue: 0.02,
+            fruit_roughness: 0.45,
             bloom_eye_share: 0.0,
             leaf_form_variation: 0.0,
             leaf_chroma_variation: 0.0,

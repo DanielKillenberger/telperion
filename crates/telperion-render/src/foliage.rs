@@ -130,16 +130,7 @@ fn element_bounds(positions: &[Vec3]) -> Option<Bounds> {
 /// for an entire forest.
 #[derive(Clone)]
 pub(crate) struct FoliagePipelines {
-    depth: wgpu::RenderPipeline,
-    pipeline: wgpu::RenderPipeline,
-    dew: Option<wgpu::RenderPipeline>,
-    plain: wgpu::RenderPipeline,
-    clay_depth: wgpu::RenderPipeline,
-    clay_pipeline: wgpu::RenderPipeline,
-    clay_plain: wgpu::RenderPipeline,
-    depth_fade: wgpu::RenderPipeline,
-    pipeline_fade: wgpu::RenderPipeline,
-    plain_fade: wgpu::RenderPipeline,
+    programs: std::sync::Arc<Programs>,
     shadow: wgpu::RenderPipeline,
     select: SelectPipelines,
 }
@@ -153,14 +144,76 @@ impl FoliagePipelines {
         surface: crate::pass::Surface,
         output: crate::pass::Surface,
     ) -> Self {
-        let shader = crate::shaders::module(gpu, "foliage", crate::shaders::foliage());
         let select = SelectPipelines::new(gpu);
-        let groups = [
-            Some(layout),
-            Some(&select.draw_layout),
-            Some(shadow.layout()),
-            Some(wind),
+        let layouts = [
+            layout.clone(),
+            select.draw_layout.clone(),
+            shadow.layout().clone(),
+            wind.clone(),
         ];
+        let programs = std::sync::Arc::new(Programs {
+            ordinary: Draw::compile(gpu, &layouts, surface, output, false),
+            developing: std::sync::OnceLock::new(),
+            layouts,
+            surface,
+            output,
+        });
+        let buffers = vertex_layout();
+        Self {
+            programs,
+            // The sun sees a position and a placement. The placements are bound
+            // through the same layout the frame draws a level through; the list
+            // beside them is not read: the sun uses a fixed placement stride.
+            shadow: crate::depth_pipeline(
+                gpu,
+                &[
+                    Some(shadow.light_layout()),
+                    Some(&select.draw_layout),
+                    Some(wind),
+                    Some(&crate::material_atlas::MaterialAtlas::cutout_layout(gpu)),
+                ],
+                shadow.module(),
+                "foliage",
+                &buffers,
+                "foliage shadow",
+            ),
+            select,
+        }
+    }
+}
+
+struct Programs {
+    ordinary: Draw,
+    developing: std::sync::OnceLock<Draw>,
+    layouts: [wgpu::BindGroupLayout; 4],
+    surface: crate::pass::Surface,
+    output: crate::pass::Surface,
+}
+
+struct Draw {
+    depth: wgpu::RenderPipeline,
+    pipeline: wgpu::RenderPipeline,
+    dew: Option<wgpu::RenderPipeline>,
+    plain: wgpu::RenderPipeline,
+    clay_depth: wgpu::RenderPipeline,
+    clay_pipeline: wgpu::RenderPipeline,
+    clay_plain: wgpu::RenderPipeline,
+    depth_fade: wgpu::RenderPipeline,
+    pipeline_fade: wgpu::RenderPipeline,
+    plain_fade: wgpu::RenderPipeline,
+}
+
+impl Draw {
+    fn compile(
+        gpu: &Gpu,
+        layouts: &[wgpu::BindGroupLayout; 4],
+        surface: crate::pass::Surface,
+        output: crate::pass::Surface,
+        developing: bool,
+    ) -> Self {
+        let groups = layouts.each_ref().map(Some);
+        let shader =
+            crate::shaders::module(gpu, "foliage", crate::shaders::foliage_variant(developing));
         let buffers = vertex_layout();
         let depth = crate::pass::prepass_pipeline(
             gpu,
@@ -292,23 +345,6 @@ impl FoliagePipelines {
             depth_fade,
             pipeline_fade,
             plain_fade,
-            // The sun sees a position and a placement. The placements are bound
-            // through the same layout the frame draws a level through; the list
-            // beside them is not read: the sun uses a fixed placement stride.
-            shadow: crate::depth_pipeline(
-                gpu,
-                &[
-                    Some(shadow.light_layout()),
-                    Some(&select.draw_layout),
-                    Some(wind),
-                    Some(&crate::material_atlas::MaterialAtlas::cutout_layout(gpu)),
-                ],
-                shadow.module(),
-                "foliage",
-                &buffers,
-                "foliage shadow",
-            ),
-            select,
         }
     }
 }
@@ -316,16 +352,8 @@ impl FoliagePipelines {
 /// The foliage pipeline, the buffers one tree's crown lives in, and the pass
 /// that decides which level each of its leaves is drawn at.
 pub struct Foliage {
-    depth: wgpu::RenderPipeline,
-    pipeline: wgpu::RenderPipeline,
-    dew: Option<wgpu::RenderPipeline>,
-    plain: wgpu::RenderPipeline,
-    clay_depth: wgpu::RenderPipeline,
-    clay_pipeline: wgpu::RenderPipeline,
-    clay_plain: wgpu::RenderPipeline,
-    depth_fade: wgpu::RenderPipeline,
-    pipeline_fade: wgpu::RenderPipeline,
-    plain_fade: wgpu::RenderPipeline,
+    programs: std::sync::Arc<Programs>,
+    developing: bool,
     shadow: wgpu::RenderPipeline,
     select: Select,
     positions: Option<Held>,
@@ -357,16 +385,8 @@ impl Foliage {
 
     pub(crate) fn with_pipelines(gpu: &Gpu, pipelines: &FoliagePipelines, card: bool) -> Self {
         Self {
-            depth: pipelines.depth.clone(),
-            pipeline: pipelines.pipeline.clone(),
-            dew: pipelines.dew.clone(),
-            plain: pipelines.plain.clone(),
-            clay_depth: pipelines.clay_depth.clone(),
-            clay_pipeline: pipelines.clay_pipeline.clone(),
-            clay_plain: pipelines.clay_plain.clone(),
-            depth_fade: pipelines.depth_fade.clone(),
-            pipeline_fade: pipelines.pipeline_fade.clone(),
-            plain_fade: pipelines.plain_fade.clone(),
+            programs: pipelines.programs.clone(),
+            developing: false,
             shadow: pipelines.shadow.clone(),
             select: Select::with_shared(gpu, &pipelines.select),
             positions: None,
@@ -377,6 +397,21 @@ impl Foliage {
             caster_shape: [0.0; 4],
             card,
         }
+    }
+
+    fn program(&self) -> &Draw {
+        if self.developing {
+            self.programs
+                .developing
+                .get()
+                .expect("compiled at organ submission")
+        } else {
+            &self.programs.ordinary
+        }
+    }
+
+    pub(crate) fn developing(&self) -> bool {
+        self.developing
     }
 
     /// Lets the crown's buffers go: nothing is drawn until the next submit.
@@ -438,6 +473,12 @@ impl Foliage {
         masses: Option<&[f32]>,
         limbs: Option<&[u32]>,
     ) -> Option<Bounds> {
+        self.developing = !foliage.instances.development.is_empty();
+        if self.developing {
+            let p = &self.programs;
+            p.developing
+                .get_or_init(|| Draw::compile(gpu, &p.layouts, p.surface, p.output, true));
+        }
         let element = self.drawn(&foliage.element);
         let crown = self
             .select
@@ -538,7 +579,7 @@ impl Foliage {
     }
 
     pub fn supports_dew(&self) -> bool {
-        self.dew.is_some()
+        self.program().dew.is_some()
     }
 
     pub fn draw_dew(
@@ -548,7 +589,8 @@ impl Foliage {
         drops: u32,
     ) -> FrameStats {
         pass.set_pipeline(
-            self.dew
+            self.program()
+                .dew
                 .as_ref()
                 .expect("blendable target checked before draw"),
         );
@@ -604,7 +646,7 @@ impl Foliage {
         pass.set_vertex_buffer(1, normals.live());
         pass.set_vertex_buffer(2, coords.live());
         pass.set_index_buffer(indices.live(), wgpu::IndexFormat::Uint32);
-        pass.set_pipeline(&self.depth);
+        pass.set_pipeline(&self.program().depth);
         let mut draws = 0;
         for (level, range) in levels.iter().enumerate() {
             if (range.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS {
@@ -627,7 +669,7 @@ impl Foliage {
     }
 
     /// Lit pass after `draw_depth`: prepassed levels shade with `Depth::Prepassed`,
-    /// while dense foliage levels draw in one pass via `self.plain`.
+    /// while dense foliage levels draw in one pass via `self.program().plain`.
     pub(crate) fn draw_lit(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
@@ -659,7 +701,7 @@ impl Foliage {
             .iter()
             .any(|l| (l.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS);
         if has_plain {
-            pass.set_pipeline(&self.plain);
+            pass.set_pipeline(&self.program().plain);
             for (level, range) in levels.iter().enumerate() {
                 if (range.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS {
                     continue;
@@ -675,7 +717,7 @@ impl Foliage {
             }
         }
         if has_prepass {
-            pass.set_pipeline(&self.pipeline);
+            pass.set_pipeline(&self.program().pipeline);
             for (level, range) in levels.iter().enumerate() {
                 if (range.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS {
                     continue;
@@ -710,8 +752,8 @@ impl Foliage {
             pass,
             view,
             wind,
-            &self.clay_plain,
-            [&self.clay_depth, &self.clay_pipeline],
+            &self.program().clay_plain,
+            [&self.program().clay_depth, &self.program().clay_pipeline],
         )
     }
 
@@ -723,14 +765,14 @@ impl Foliage {
         crossfade: bool,
     ) -> FrameStats {
         let plain_pipe = if crossfade {
-            &self.plain_fade
+            &self.program().plain_fade
         } else {
-            &self.plain
+            &self.program().plain
         };
         let prepass_pipes = if crossfade {
-            [&self.depth_fade, &self.pipeline_fade]
+            [&self.program().depth_fade, &self.program().pipeline_fade]
         } else {
-            [&self.depth, &self.pipeline]
+            [&self.program().depth, &self.program().pipeline]
         };
         self.draw_inner(pass, view, wind, plain_pipe, prepass_pipes)
     }

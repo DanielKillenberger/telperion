@@ -52,6 +52,7 @@ pub(crate) struct GrowInput<'f> {
     pub(crate) traits: GrowthTraits,
     pub(crate) age: f64,
     pub(crate) seed: u32,
+    pub(crate) old_wood_flowering: f64,
     pub(crate) supernatural: Supernatural,
     pub(crate) bias_supernatural: SupernaturalParams,
     pub(crate) natural_internode: Option<f64>,
@@ -65,11 +66,15 @@ pub(crate) struct GrowInput<'f> {
 impl<'f> GrowInput<'f> {
     pub(crate) fn of(family: &'f Family) -> Result<Self> {
         family.drawn_leaf()?;
+        if !(0.0..=1.0).contains(&family.bloom.old_wood_flowering) {
+            return Err(crate::Error::InvalidInput("old wood flowering"));
+        }
         Ok(Self {
             _marker: std::marker::PhantomData,
             traits: family.traits,
             age: family.age,
             seed: family.skeleton.seed,
+            old_wood_flowering: family.bloom.old_wood_flowering,
             supernatural: family.supernatural,
             bias_supernatural: family.skeleton.bias.supernatural,
             natural_internode: None,

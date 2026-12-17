@@ -235,6 +235,9 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
             (poses.as_ptr().cast(), poses.len() * motion::POSE_FLOATS)
         }),
         34 => o.motion.as_ref().map_or(EMPTY, |m| of(&m.links)),
+        // Per-vertex organ kinds and one RGBA8 development word per placement.
+        35 => of(&o.organ_coords),
+        36 => o.organ.as_ref().map_or(EMPTY, |i| of(&i.development)),
         _ => EMPTY,
     }
 }

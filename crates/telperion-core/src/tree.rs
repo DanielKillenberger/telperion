@@ -4,6 +4,15 @@
 //! Timeline nodes retain their birth identity and slot after their death year;
 //! the legacy envelope builder still compacts. Consumer reads exclude dead nodes.
 mod bloom;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WoodBloom {
+    pub bloom: Bloom,
+    pub key: u64,
+    pub seat: crate::math::Vec3,
+    pub outward: crate::math::Vec3,
+    pub radius: f64,
+}
 mod cluster;
 mod identity;
 mod leafing;
@@ -155,6 +164,9 @@ pub struct Tree {
     /// tree whose ages bear none, and never stored, as `sections` is.
     #[cfg_attr(feature = "json", serde(skip))]
     pub blooms: Vec<Bloom>,
+    /// Old-wood seats share their bearing node and have distinct lineage keys.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub wood_blooms: Vec<WoodBloom>,
     /// The short shoots' tips, in node order (fn-223). Empty on every tree
     /// whose ages state no cluster, and never stored, as `sections` is.
     #[cfg_attr(feature = "json", serde(skip))]

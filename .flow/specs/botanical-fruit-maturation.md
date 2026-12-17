@@ -8,7 +8,7 @@ after: [petal-tip-notch-morphology]
 
 Let the same floret set, swell, ripen and shed fruit on a twig or on aging
 wood. The operator requests both processes, a shared organ stream and no
-dormant penalty. This is a proposal for host approval at eaac34859.
+dormant penalty. The host approved this design against eaac34859. Main Codex builds under the operator's routing.
 
 ## Decision Context
 
@@ -39,7 +39,7 @@ Source inspection on the requested base confirmed the following.
 
 ## Proposed law [inferred]
 
-Nine new rows, in this order, pending host allocation. All get finite
+Nine new rows, in this order, wires 406–414 in this branch. All get finite
 named validation, legacy defaults, generated references and Studio controls.
 Keep the existing flowering share for tips. Old wood has its own competence
 so trunk-only flowering needs no forced canopy bloom.
@@ -149,18 +149,9 @@ packing boxes, ground, field seats, bounds and thinning explicitly.
 
 Proof trees are parameter fixtures. No preset edits, perennial woody raceme
 growth, species-specific accessory structures, resource feedback, or migration
-of the parked flowering system. Proposed scope covers existing Forest organ
+of the parked flowering system. Approved scope covers existing Forest organ
 detail and manual season sampling. New distant organ rendering, automatic
-session playback and external engine ABI changes need a host decision.
-
-## Open Questions
-
-- **Host** Approve the nine rows and law, assign wire indices after existing
-  405 across parallel branches, and confirm static phase sampling versus
-  automatic seasonal playback.
-- **Host** Confirm Forest parity at existing organ detail or require visible
-  fruit outside promoted slots. Confirm CPU/Wasm scope for legacy external
-  consumers that currently read one undeformed element.
+session playback and external engine ABI changes are excluded, including legacy FFI and GLB export.
 
 ## Digest
 
@@ -168,5 +159,4 @@ session playback and external engine ABI changes need a host decision.
 one optional attribute and manual time sampling. A floret ripens at its
 own attachment on a twig or older wood. R1–R4 check continuity, 11 hashes,
 RTX cost, four consumers and six visual targets. R5 covers review and CI.
-Perennial wood and flowering migration stay separate. Host approval of
-wires, clock and renderer scope precedes implementation.
+Perennial wood and flowering migration stay separate. The host approved the wires, clock and renderer scope on 17 Dec 2026.

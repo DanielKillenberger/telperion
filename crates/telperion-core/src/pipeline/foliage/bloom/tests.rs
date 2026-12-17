@@ -47,7 +47,7 @@ fn instances(tree: &Tree, p: &BloomParams, season: Option<f64>) -> Vec<Vec<([f32
         .iter()
         .map(|b| {
             let mut out = Vec::new();
-            inflorescence(tree, b, p, now, None, &mut out).unwrap();
+            inflorescence(tree, b, p, now, None, &mut out, None, &mut Vec::new()).unwrap();
             out
         })
         .collect()
@@ -442,4 +442,90 @@ fn the_stalks_stand_at_the_origin_in_their_levels() {
     }
     assert!(e.indices.iter().all(|&i| (i as usize) < rachis));
     e.validate().unwrap();
+}
+
+#[test]
+fn fruit_follows_the_floret_through_set_ripening_and_shedding() {
+    let tree = stem(1, 1.);
+    let mut p = BloomParams {
+        fruit_set: 1.,
+        axial_expansion: 1.6,
+        ovary_expansion: 3.,
+        scatter: 0.,
+        stagger: 0.,
+        opens: 0.85,
+        lasts: 0.1,
+        ..Default::default()
+    };
+    let e = element(&p).unwrap();
+    let skin: Vec<_> = e
+        .coords
+        .chunks_exact(2)
+        .enumerate()
+        .filter(|(_, c)| c[0] == 2.)
+        .map(|(i, _)| i)
+        .collect();
+    assert!(skin.len() > 100);
+    let centre = Vec3::Y * (p.petal_length * p.ovary_expansion * p.axial_expansion);
+    let mut edges = std::collections::BTreeMap::new();
+    for tri in e.indices.as_chunks::<3>().0 {
+        if tri[0] < skin[0] as u32 {
+            continue;
+        }
+        let [a, b, c] = tri.map(|v| e.positions[v as usize]);
+        assert!((b - a).cross(c - a).dot(a - centre) > 0.);
+        for k in 0..3 {
+            let (i, j) = (tri[k], tri[(k + 1) % 3]);
+            *edges.entry((i.min(j), i.max(j))).or_insert(0) += 1;
+        }
+    }
+    assert!(!edges.is_empty() && edges.values().all(|&n| n == 2));
+    let at = |advance: f64| place(&tree, &p, Some((0.9 + advance).rem_euclid(1.))).unwrap();
+    let flower = at(0.);
+    assert_eq!(flower.development, [[255, 0, 0, 255]]);
+    let mixed = at(0.045);
+    assert!(mixed.development[0][0] > 0 && mixed.development[0][1] > 0);
+    let green = at(0.23);
+    let ripe = at(0.53);
+    let shed = at(0.73);
+    assert_eq!(green.development, [[0, 255, 0, 255]]);
+    assert_eq!(ripe.development, [[0, 255, 255, 255]]);
+    let length = |inst: &Instances| {
+        (inst.organ_vertex(&e, 0, *skin.last().unwrap()) - inst.position(0)).length()
+    };
+    assert!((length(&ripe) - 2. * centre.y).abs() < 1e-4);
+    assert!(length(&ripe) > length(&green) && length(&ripe) > length(&shed));
+    assert!(ripe.position(0).y < green.position(0).y);
+    assert!(at(0.85).is_empty());
+    p.season_advance = 0.53;
+    assert_eq!(place(&tree, &p, None).unwrap(), ripe);
+    assert_eq!(place(&tree, &p, Some(0.9)).unwrap(), flower);
+    p.fruit_set = 0.;
+    assert!(place(&tree, &p, None).unwrap().is_empty());
+    assert!(place(&tree, &p, Some(0.9)).unwrap().development.is_empty());
+}
+
+#[test]
+fn fruit_load_bends_a_cluster_and_its_pedicels_by_degree() {
+    let mut tree = stem(1, 1.);
+    tree.nodes[1].position = Vec3::new(1., 2., 0.);
+    tree.nodes[1].radius = 0.003;
+    let mut p = BloomParams {
+        fruit_set: 1.,
+        season_advance: 0.55,
+        droop: 0.,
+        stagger: 0.,
+        ..raceme()
+    };
+    let mut previous = f32::INFINITY;
+    for amount in [0.1, 0.5, 1., 2., 4.] {
+        p.ovary_expansion = amount;
+        let a = place(&tree, &p, None).unwrap();
+        assert_eq!(a.len(), 5);
+        let m = a.matrix(4);
+        let tilt = m[5] / m[4];
+        assert!(tilt <= previous);
+        previous = tilt;
+    }
+    assert!(previous < 1.5);
 }

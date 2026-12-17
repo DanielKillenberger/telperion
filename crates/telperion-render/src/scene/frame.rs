@@ -549,6 +549,14 @@ fn organ(
     );
     // Organ draws can arrive before the family supplies any stalk dimensions.
     u.crown_shade[2] = 1.0;
+    // Flower placements never wither. The organ variant uses the dead-leaf
+    // slot for the ripe skin instead, preserving the frame layout.
+    u.leaf_dead = colour(
+        m.fruit_red,
+        m.fruit_green,
+        m.fruit_blue,
+        m.fruit_roughness as f32,
+    );
     u.leaf_detail[1] = 0.0;
     u.leaf_colour_detail[1] = 0.0;
     u.margin[3] = 0.0;

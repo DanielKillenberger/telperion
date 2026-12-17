@@ -59,8 +59,10 @@ fn within() -> Reference {
 fn a_raceme_seated_low_rests_its_florets_and_pedicels_as_one() {
     let (tree, p) = seated(0.12);
     let e = element(&p).unwrap();
-    let drawn = matrices(&tree, &p, None, None).unwrap();
-    let rested = matrices(&tree, &p, None, Some(within().step().y)).unwrap();
+    let drawn = matrices(&tree, &p, None, None).unwrap().0;
+    let rested = matrices(&tree, &p, None, Some(within().step().y))
+        .unwrap()
+        .0;
     let low = |m: &[f32; 16]| {
         (e.positions.iter())
             .map(|v| transform_point(m, *v).y)
@@ -101,8 +103,10 @@ fn a_raceme_seated_low_rests_its_florets_and_pedicels_as_one() {
 #[test]
 fn a_raceme_seated_clear_of_the_ground_keeps_every_bit() {
     let (tree, p) = seated(3.0);
-    let drawn = matrices(&tree, &p, None, None).unwrap();
-    let rested = matrices(&tree, &p, None, Some(within().step().y)).unwrap();
+    let drawn = matrices(&tree, &p, None, None).unwrap().0;
+    let rested = matrices(&tree, &p, None, Some(within().step().y))
+        .unwrap()
+        .0;
     let bits = |m: &[Matrix]| {
         m.iter()
             .map(|(m, r)| (m.map(f32::to_bits), *r))
@@ -130,8 +134,10 @@ fn a_thick_pedicel_rests_with_its_floret() {
         stamen_width: 0.01,
         ..p
     };
-    let drawn = matrices(&tree, &p, None, None).unwrap();
-    let rested = matrices(&tree, &p, None, Some(within().step().y)).unwrap();
+    let drawn = matrices(&tree, &p, None, None).unwrap().0;
+    let rested = matrices(&tree, &p, None, Some(within().step().y))
+        .unwrap()
+        .0;
     let at = |m: &[f32; 16]| Vec3::new(m[12].into(), m[13].into(), m[14].into());
     let (floret, _) = drawn[0];
     assert!(at(&floret).y > 0.0, "the pedicel's centreline is clear");

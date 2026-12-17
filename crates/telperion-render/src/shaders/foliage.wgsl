@@ -113,7 +113,7 @@ fn vertex(
     var expanded = position;
     var leaf_pos = position;
     let leaf_nrm = normal;
-    if (!is_clay() && !organ && !stalk && coord.x > 0.0) {
+    if (!is_clay() && !organ && !stalk && coord.x > 0.0) { // LEAF
         let delta = leaf_offset(sheet, leaf_nrm, coord.x, offsets, u.lichen_detail.z);
         expanded += delta;
         leaf_pos = expanded;
@@ -121,6 +121,11 @@ fn vertex(
         bend = curl.x * leaf_draw_scale;
         leaf_pos += normalize(leaf_nrm) * curl.x;
     }
+    let organ_state = unpack4x8unorm(sky_vis_buf[id * 2u]); // FRUIT
+    let skin = template_uv.x == 2.0; // FRUIT
+    if (!stalk) { // FRUIT
+        leaf_pos *= select(organ_state.x,organ_state.y,skin); // FRUIT
+    } // FRUIT
     var world = placement * vec4<f32>(leaf_pos * leaf_draw_scale, 1.0);
     var facing = (placement * vec4<f32>(leaf_nrm, 0.0)).xyz;
     // A flower's stalks (fn-253) run between ends no transform of the
@@ -143,6 +148,9 @@ fn vertex(
         world = vec4<f32>(s.at, 1.0);
         facing = s.normal;
     }
+    if (stalk) { // FRUIT
+        world = vec4f(mix(placement[3].xyz,world.xyz,organ_state.w),1.0); // FRUIT
+    } // FRUIT
     if (organ) {
         world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
     }
@@ -153,7 +161,7 @@ fn vertex(
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
         let xform = blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z);
-        if (!organ && !stalk) {
+        if (!organ && !stalk) { // LEAF
             let q_hinge = leaf_hinge_quat(seat, id, u.wind.w, xform.gust, u.motion_branch.z);
             let local_pos = qrot(q_hinge, leaf_pos * leaf_draw_scale);
             let local_nrm = qrot(q_hinge, leaf_nrm);
@@ -176,9 +184,11 @@ fn vertex(
     // The signed side travels with the leaf in a rotated spray.
     // Shared coarse triangles can cross the midrib without erasing it.
     out.coord = coord;
+    if (skin) { out.coord = vec2f(2.0,organ_state.z); } // FRUIT
     var crown_depth = 0.0;
     if (u.crown_shade.w > 0.5) {
         crown_depth = 1.0 - leaf_sky_visibility(id);
+        crown_depth = 1.0 - f32(sky_vis_buf[id*2u+1u]) / 255.0; // FRUIT
     } else {
         crown_depth = depth_in_crown(placement[3].xyz);
     }
@@ -435,6 +445,15 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         let glint = smoothstep(0.15, 0.98, mirror.y);
         radiance += u.sources[0].colour.rgb * (u.sources[0].haze.y * coating * (0.25 + 0.75 * glint));
     }
+    if (in.coord.x > 1.5) { // FRUIT
+        let peel = mix(vec3f(0.10,0.24,0.028), u.leaf_dead.rgb, in.coord.y); // FRUIT
+        let matte = u.leaf_dead.w; // FRUIT
+        let half_vector = normalize(sun + eye); // FRUIT
+        let gloss = pow(saturate(dot(geometric,half_vector)), mix(180.0,5.0,matte)); // FRUIT
+        let spec = gloss * (1.0 - matte) * saturate(sun_dot); // FRUIT
+        radiance = peel * (shaded + incident * saturate(sun_dot)) + spec * incident // FRUIT
+            + 0.035 * ibl_specular(reflect(-eye,geometric),matte) * exposed; // FRUIT
+    } // FRUIT
     return vec4<f32>(tone(radiance + veil(in.world)), alpha);
 }
 
