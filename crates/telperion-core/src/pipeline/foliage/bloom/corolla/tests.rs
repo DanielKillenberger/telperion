@@ -218,3 +218,123 @@ fn rim_fans_face_the_blade_and_shrink_onto_the_rim() {
         }
     }
 }
+
+fn study(fusion: f64, redbud: bool) -> BloomParams {
+    BloomParams {
+        petals: 5.,
+        corolla_fusion: fusion,
+        bilateral_symmetry: if redbud { 0.95 } else { 1. },
+        lower_lip_scale: if redbud { -0.43 } else { 0.72 },
+        open: if redbud { 78. } else { 63. },
+        petal_length: 0.032,
+        petal_width: if redbud { 0.025 } else { 0.018 },
+        petal_cup: if redbud { 0.16 } else { 0.1 },
+        petal_curl: 0.12,
+        petal_notch: 0.055,
+        ..Default::default()
+    }
+}
+
+// An edge crosses the interior of the other blade. Shared vertices at
+// the receptacle or a welded margin are contacts, not penetrations.
+fn cuts(a: Vec3, b: Vec3, [p, q, r]: [Vec3; 3]) -> bool {
+    let n = (q - p).cross(r - p);
+    let u = (a - p).dot(n);
+    let v = (b - p).dot(n);
+    if u * v >= 0. {
+        return false;
+    }
+    let x = a.lerp(b, u / (u - v));
+    [(p, q), (q, r), (r, p)]
+        .iter()
+        .all(|&(l, h)| (h - l).cross(x - l).dot(n) > 1e-9 * n.length_squared())
+}
+
+#[test]
+fn neighbouring_lips_never_cut_through_one_another() {
+    for redbud in [true, false] {
+        for fusion in [0., 0.05, 0.09, 0.25, 0.49, 0.75] {
+            let e = element(&study(fusion, redbud)).unwrap();
+            let first = if fusion == 0. {
+                0
+            } else {
+                (ROWS + 1) * 5 * SIDES + 1
+            };
+            let last = e.coords.chunks_exact(2).position(|c| c[0] < 0.).unwrap();
+            let stride = (last - first) / 5;
+            assert_eq!(stride * 5, last - first);
+            let mut petals = vec![Vec::new(); 5];
+            for tri in e.indices.as_chunks::<3>().0 {
+                let i = *tri.iter().max().unwrap() as usize;
+                if i >= first && i < last && e.coords[2 * i] > 0. {
+                    petals[(i - first) / stride].push(tri.map(|v| e.positions[v as usize]));
+                }
+            }
+            for (j, blade) in petals.iter().enumerate() {
+                assert!(!blade.is_empty());
+                for (k, other) in petals.iter().enumerate().skip(j + 1) {
+                    for &[a, b, c] in blade {
+                        for &[p, q, r] in other {
+                            for (x, y, z) in [
+                                (a, b, [p, q, r]),
+                                (b, c, [p, q, r]),
+                                (c, a, [p, q, r]),
+                                (p, q, [a, b, c]),
+                                (q, r, [a, b, c]),
+                                (r, p, [a, b, c]),
+                            ] {
+                                assert!(
+                                    !cuts(x, y, z),
+                                    "redbud {redbud} fusion {fusion} petals {j} {k}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn trumpet_has_a_smooth_transition_and_a_sampled_rim() {
+    for fusion in [0.74, 0.75, 0.90, 0.95, 0.99, 1.] {
+        let p = BloomParams {
+            bilateral_symmetry: 0.42,
+            open: 54.,
+            petal_curl: 0.25,
+            lower_lip_scale: 0.28,
+            ..study(fusion, false)
+        };
+        let e = element(&p).unwrap();
+        let n = 5 * SIDES;
+        let tris = e.indices.as_chunks::<3>().0;
+        if fusion == 1. {
+            let ring = &e.positions[ROWS * n..(ROWS + 1) * n];
+            assert!(ring
+                .windows(2)
+                .all(|w| w[0].distance(w[1]) < 0.18 * radius(&p)));
+            continue;
+        }
+        for i in 0..n {
+            let a = (ROWS * n + i) as u32;
+            let b = (ROWS * n + (i + 1) % n) as u32;
+            let normal = |t: [u32; 3]| {
+                let [x, y, z] = t.map(|v| e.positions[v as usize]);
+                (y - x).cross(z - x).normalized()
+            };
+            let wall = normal(tris[2 * ((ROWS - 1) * n + i) + 1]);
+            let lip = normal(
+                *tris[n * (2 * ROWS + 1)..]
+                    .iter()
+                    .find(|t| t.contains(&a) && t.contains(&b))
+                    .unwrap(),
+            );
+            assert!(
+                wall.dot(lip) > 0.90,
+                "fusion {fusion} edge {i} dot {}",
+                wall.dot(lip)
+            );
+        }
+    }
+}
