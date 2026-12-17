@@ -39,7 +39,7 @@ All parameters sit under `/bloom` (wire-allocated at build time), default `0`, a
 
 Daniel authorised building the parked spec on 17 Dec 2026. The host selected Main Codex gpt-6.3-astra for CPU geometry and Piniburger Gemini for review. The floret's local +X is ventral. Lower lip emphasis acts through bilateral symmetry. Each parameter changes a developmental proportion within the existing petal organ. Bearing nodes, flowering draws, opening time and seed variation stay with the existing grower.
 
-[Evidence](../../evidence/fused-tubular-and-bilateral-corolla/RESULT.md)
+[Evidence](../evidence/fused-tubular-and-bilateral-corolla/RESULT.md)
 
 ## Digest
 
