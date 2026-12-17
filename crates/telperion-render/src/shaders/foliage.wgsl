@@ -486,7 +486,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         let lit_skin = saturate(cosine); // FRUIT
         let wrap = 0.5 * (sqrt(cosine * cosine + 0.04) - abs(cosine)); // FRUIT
         let flesh = vec3f(1.0, 0.52, 0.29) * wrap; // FRUIT
-        // A broad normalized Blinn lobe with an effective cuticle F0 of 0.02. // FRUIT
+        // A broad normalized Blinn reflection with an effective cuticle F0 of 0.02. // FRUIT
         let h = sun + eye; // FRUIT
         let nh = saturate(dot(n,h) * inverseSqrt(max(dot(h,h), 1e-6))); // FRUIT
         let power = 2.0 / pow(rind.w, 4.0); // FRUIT
