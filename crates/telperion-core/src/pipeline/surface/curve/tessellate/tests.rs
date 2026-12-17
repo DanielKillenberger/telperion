@@ -762,6 +762,19 @@ fn resolved_shoot_returns_to_its_bearer_and_closes_on_axis() {
         ..viewer(0.1)
     };
     let t = curve.tessellate(&view, 0.5, None).unwrap();
+    let rings = curve.plan(1, &view, 0.5).unwrap().rings;
+    assert!(
+        rings.iter().any(|r| r.point.centre.x > 0.02
+            && r.point.centre.x < 0.06
+            && (r.point.centre.y - 0.1).hypot(r.point.centre.z) > 0.0003),
+        "straight shaft"
+    );
+    assert!(
+        rings
+            .iter()
+            .any(|r| r.point.centre.x > 0.07 && r.point.radius > 0.00312 && r.slope > 0.),
+        "missing bud shoulder"
+    );
     let vertices = t.positions.chunks_exact(3).zip(t.normals.chunks_exact(3));
     assert!(
         vertices.clone().any(|(p, n)| p[0] > 0.077
@@ -773,7 +786,7 @@ fn resolved_shoot_returns_to_its_bearer_and_closes_on_axis() {
     );
     assert!(
         vertices.clone().any(|(p, n)| (p[0] - 0.01).abs() < 0.0005
-            && p[1] > 0.103
+            && p[1] > 0.1039
             && p[2].abs() < 1e-6
             && n[0] > 0.85),
         "missing socket"
@@ -828,6 +841,14 @@ fn resolved_shoot_is_monotone_at_nodes_and_a_continuation_has_no_bud() {
     assert_eq!(links[1], 0, "no phantom wall beyond the last ring");
     assert_eq!(links[1] & shoot::TIP, 0);
     assert_ne!(links[2] & shoot::TIP, 0);
+    let view = Viewer {
+        pixels_per_metre: 12000.,
+        orthographic: true,
+        ..viewer(0.1)
+    };
+    let i = curve.clusters.iter().position(|c| c.run == 1).unwrap();
+    let rings = curve.plan(i, &view, 0.5).unwrap().rings;
+    assert!(rings.last().unwrap().pole > 0., "flat continuation cap");
 }
 
 #[test]
