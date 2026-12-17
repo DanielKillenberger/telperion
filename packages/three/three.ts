@@ -10,13 +10,14 @@
  * vertices or placements ride on, and its material bends them by the limbs'
  * poses (`./bend`), under `WebGLRenderer`. */
 import {
-  BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Mesh, MeshDepthMaterial,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Mesh, MeshDepthMaterial,
   MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking, type Material, type MeshStandardMaterialParameters, type Object3D,
 } from "three";
 import {
   decodeNormals, deformPoint, LEAF_WORDS, leafTransform, leafWords,
   type Contact, type Family, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
 } from "telperion";
+import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, type Rgb, type Variation } from "./colour";
 
@@ -147,7 +148,6 @@ export function buildThreeTree(output: TreeOutput, family: Family): TelperionThr
     const base: Rgb = [m.bloomFrontRed, m.bloomFrontGreen, m.bloomFrontBlue];
     const flowers = material(leaf);
     const mesh = placements("flowers", positions, indices, leaves, reference, flowers, base, variation);
-    if (output.organ.development) develop(mesh, flowers, output.organ, m, base);
     parts.push(mesh);
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
@@ -158,56 +158,14 @@ export function buildThreeTree(output: TreeOutput, family: Family): TelperionThr
     const shadow = { customDepthMaterial: own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking })), customDistanceMaterial: own(new MeshDistanceMaterial()) };
     for (const part of parts) shadowed(part, shadow);
   }
+  if (output.organ?.development) {
+    const flowers = parts.at(-1)! as InstancedMesh;
+    const depth = own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
+    const distance = own(new MeshDistanceMaterial());
+    shadowed(flowers, { customDepthMaterial: depth, customDistanceMaterial: distance });
+    develop(flowers, output.organ, m, depth, distance);
+  }
   return new TelperionThreeTree(parts, materials, moving);
-}
-
-/** Relative morph targets work in standard, depth and distance passes.
- * Two scale the petals and skin, one advances the skin pigment. */
-function develop(mesh: InstancedMesh, material: MeshStandardMaterial,
-  organ: NonNullable<TreeOutput["organ"]>, m: Rows, bloom: Rgb): void {
-  const { coords, positions, development } = organ;
-  const count = positions.length / 3;
-  if (!coords || coords.length !== count * 2 || development?.length !== mesh.count)
-    throw Error("Organ development and coordinates must match the flower placements and vertices");
-  const leaf = material.roughness;
-  const ripe = [m.fruitRed, m.fruitGreen, m.fruitBlue], green = [0.10, 0.24, 0.028];
-  if (![...ripe, m.fruitRoughness].every(Number.isFinite)) throw Error("The fruit material must be finite");
-  const rgb = new Float32Array(positions.length), uv = new Float32Array(count * 2);
-  const targets = () => Array.from({ length: 3 }, () => new BufferAttribute(new Float32Array(positions.length), 3));
-  const shape = targets(), pigment = targets();
-  for (let i = 0; i < count; i++) {
-    const skin = coords[i * 2] === 2;
-    uv[i * 2] = skin ? 0.75 : 0.25;
-    rgb.set(skin ? green : bloom, i * 3);
-    for (let k = 0; k < 3; k++) {
-      const at = i * 3 + k;
-      shape[skin ? 1 : 0].array[at] = -positions[at];
-      if (skin) pigment[2].array[at] = ripe[k] - green[k];
-    }
-  }
-  const g = mesh.geometry;
-  g.setAttribute("color", new BufferAttribute(rgb, 3));
-  g.setAttribute("uv", new BufferAttribute(uv, 2));
-  g.morphTargetsRelative = true;
-  g.morphAttributes.position = shape;
-  g.morphAttributes.color = pigment;
-  mesh.instanceColor = null;
-  material.vertexColors = true;
-  const roughness = new DataTexture(new Uint8Array([0, Math.round(255 * leaf), 0, 255,
-    0, Math.round(255 * m.fruitRoughness), 0, 255]), 2, 1);
-  roughness.needsUpdate = true;
-  material.roughness = 1;
-  material.roughnessMap = roughness;
-  material.addEventListener("dispose", () => roughness.dispose());
-  const source = new Mesh(g, material);
-  for (let i = 0; i < mesh.count; i++) {
-    const state = development[i];
-    source.morphTargetInfluences = [1 - (state & 255) / 255, 1 - ((state >>> 8) & 255) / 255,
-      ((state >>> 16) & 255) / 255];
-    mesh.setMorphAt(i, source);
-  }
-  if (mesh.count === 1) mesh.morphTargetInfluences = source.morphTargetInfluences;
-  if (mesh.morphTexture) mesh.morphTexture.needsUpdate = true;
 }
 
 /** Three.js draws a shadow with its own depth materials, which know no

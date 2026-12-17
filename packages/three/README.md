@@ -2,7 +2,7 @@
 
 A grown Telperion tree as a Three.js `Group`, built from `telperion`'s public output alone: one mesh per wood chunk on a bark `MeshStandardMaterial`, and one `InstancedMesh` each for the leaves and, where the tree flowers, the flowers. Colours, roughness and the per-leaf hue and brightness variation come from the family's material rows; nothing is species-specific. Only standard materials and instancing are used, so the group draws under `WebGLRenderer` and `WebGPURenderer` (`three/webgpu`) alike. `three` is a peer dependency (0.187 or later).
 
-Developing flowers use relative morph targets for petal scale, skin scale and ripeness, with separate cuticle roughness. Three.js uses one texture row per placement for this data, subject to the device's texture height. The same mesh carries the developed shape into shadow passes.
+Developing flowers use per-instance attributes for petal scale, skin scale and ripeness, with separate cuticle roughness. The same mesh carries the developed shape into shadow passes.
 
 ```ts
 import { TreeEngine, presetById } from "telperion";

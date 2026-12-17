@@ -211,12 +211,20 @@ it("develops ripe skin in the same Three.js instanced flower and shadow draw", (
   const tree = buildThreeTree(output, family);
   const { flowers } = parts(tree);
   expect(flowers!.count).toBe(output.organ!.development!.length);
-  const morph = new Mesh(flowers!.geometry, flowers!.material);
-  flowers!.getMorphAt(0, morph);
-  expect(morph.morphTargetInfluences!.slice(0, 2)).toEqual([1, 0]);
-  expect(morph.morphTargetInfluences![2]).toBeCloseTo(((output.organ!.development![0] >>> 16) & 255) / 255);
+  const stage = flowers!.geometry.getAttribute("aStage");
+  expect([stage.getX(0), stage.getY(0)]).toEqual([0, 1]);
+  expect(stage.getZ(0)).toBeCloseTo(((output.organ!.development![0] >>> 16) & 255) / 255);
+  expect(flowers!.morphTexture).toBeNull();
   expect(flowers!.customDepthMaterial).toBeDefined();
   expect(flowers!.customDistanceMaterial).toBeDefined();
-  expect(flowers!.geometry.morphAttributes.color).toHaveLength(3);
   tree.dispose();
+  family.bloom.seasonAdvance = 0;
+  family.bloom.fruitSet = 0;
+  const base = buildThreeTree(engine.build(family, { foliage: true }), family);
+  family.bloom.fruitSet = 0.0001;
+  const trace = buildThreeTree(engine.build(family, { foliage: true }), family);
+  expect(parts(trace).flowers!.geometry.getAttribute("aPetal").array)
+    .toEqual(parts(base).flowers!.instanceColor!.array);
+  base.dispose();
+  trace.dispose();
 });

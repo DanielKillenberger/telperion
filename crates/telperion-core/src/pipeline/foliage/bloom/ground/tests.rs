@@ -189,6 +189,17 @@ fn fruit_that_never_sets_does_not_lift_a_low_flower() {
     p.fruit_set = 0.0001;
     let active = place_in(&tree, &p, None, within()).unwrap();
     assert_eq!(plain.leaves, active.leaves);
+    p.fruit_set = 1.;
+    let start = p.opens + 0.75 * p.lasts;
+    let mut last = place_in(&tree, &p, Some(start), within()).unwrap();
+    for i in 1..=250 {
+        let next = place_in(&tree, &p, Some(start + f64::from(i) * 0.00005), within()).unwrap();
+        for k in 0..next.len() {
+            assert!(next.position(k).distance(last.position(k)) < 0.004);
+        }
+        last = next;
+    }
+    assert!(last.development[0][1] > 0);
     for petal_widest in [0.25, 0.7, 0.95] {
         for petal_notch in [0., 0.05, 0.5] {
             for ovary_expansion in [0.01, 4., 12.] {

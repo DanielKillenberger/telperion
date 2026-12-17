@@ -26,7 +26,13 @@ for (let i = 0; i < organ.leaves.length / 3; i++) {
 }
 ```
 
-The petals' colours are the family's `/material/bloom*` rows, not part of the output.
+The family’s `/material/bloom*` rows give petal colour. Developing
+organs additionally return `coords` (two floats per vertex, x = 2 for
+skin) and `development` (one u32 per placement). Divide each byte by 255.
+The low byte scales petals and stamens before transformation, the next
+scales skin, then comes ripeness, then stalk emergence. Interpolate from
+green to `/material/fruit*` pigment with ripeness. A rachis uses the high
+bit of the third placement word and has no petal or skin geometry.
 
 ## In the field
 

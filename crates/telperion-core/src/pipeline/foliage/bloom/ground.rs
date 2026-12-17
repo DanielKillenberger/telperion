@@ -8,7 +8,7 @@
 //! scale for the floret and the entire articulated stalk.
 use super::super::rest::{best, margin, turned, upright};
 use super::Matrix;
-use crate::math::Vec3;
+use crate::math::{Transcendental, Vec3};
 
 /// The box of the points one inflorescence draws, as offsets from its seat.
 pub(super) struct Span {
@@ -81,14 +81,25 @@ impl Span {
 /// about the seat by the rotation that lifts them onto it, or lifts the
 /// lowest highest where none does. `step` is the stored box's position code
 /// in y.
-pub(super) fn rest(seat: Vec3, span: &Span, out: &mut [Matrix], step: f64) {
+pub(super) fn rest(seat: Vec3, span: &Span, out: &mut [Matrix], step: f64, weight: f64) {
     let v = span.corners();
     let reach = v.iter().map(|v| v.length()).fold(0.0, f64::max);
     let t = seat.y.max(0.0) - margin(step, reach);
     if v.iter().all(|v| v.y >= -t) {
         return;
     }
-    let d = upright(&v, &[t; 8]).unwrap_or_else(|| best(&v));
+    let mut d = upright(&v, &[t; 8]).unwrap_or_else(|| best(&v));
+    if weight < 1. {
+        let horizontal = Vec3::new(d.x, 0., d.z);
+        let toward = if horizontal.length_squared() < 1e-20 {
+            Vec3::new(0., 0., 1.)
+        } else {
+            horizontal.normalized()
+        };
+        let angle = d.y.clamp(-1., 1.).acos_fixed() * weight;
+        let (s, c) = angle.sin_cos_fixed();
+        d = Vec3::Y * c + toward * s;
+    }
     for (m, _) in out {
         for c in 0..3 {
             let column = Vec3::new(m[c * 4].into(), m[c * 4 + 1].into(), m[c * 4 + 2].into());

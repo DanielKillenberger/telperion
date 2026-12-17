@@ -66,7 +66,8 @@ impl Skin {
                 let (z, x) = (TAU * k as f64 / SIDES as f64).sin_cos_fixed();
                 e.positions
                     .push(Vec3::new(x * width, (1. - c) * a, z * width));
-                e.coords.extend([2., 0.]);
+                // Local latitude survives anisotropic growth and motion.
+                e.coords.extend([2., -c as f32]);
             }
         }
         skin.triangles(&mut e.indices, 1);

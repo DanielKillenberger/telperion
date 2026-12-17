@@ -69,7 +69,9 @@ pub(crate) fn foliage_variant(developing: bool) -> String {
         include_str!("shaders/foliage.wgsl")
     ));
     if developing {
-        source
+        // Shorten the hanging stalk before the ground clamp. The ordinary
+        // variant keeps its existing full-length clamp in rachis_vertex.
+        source.replace("vertex.y = max(vertex.y, 0.0);", "")
     } else {
         source
             .split_inclusive('\n')

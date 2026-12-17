@@ -872,3 +872,37 @@ fn petal_surface(p: vec2f, pixel: vec2f, seed: vec2f, radial: vec2f) -> PetalSur
         resolved*(0.70 + 0.16*cell - 0.09*ribs),
     );
 }
+
+// Fruit cuticle, in local unit ellipsoid coordinates. Interpolate between
+// offset slices of the shared lattice to avoid seams at the stem and calyx.
+fn fruit_noise(p: vec3f, footprint: f32) -> f32 {
+    let keep = bark_pass(footprint);
+    if (keep <= 0.0) { return 0.0; }
+    let stride = vec2f(37.0, 17.0);
+    let uv = p.xy + floor(p.z) * stride;
+    let value = mix(bark_noise2(uv), bark_noise2(uv + stride), smoothstep(0.0, 1.0, fract(p.z)));
+    return (value - 0.5) * keep;
+}
+
+// RGBA is linear albedo and cuticle roughness. Derivatives are supplied by
+// the rasterizer, so this function is also usable in non-fragment stages.
+fn fruit_skin(p: vec3f, footprint: f32, seed: vec2f, sunward: f32, ripe: f32, skin: vec4f) -> vec4f {
+    let offset = vec3f(seed * 23.0, seed.y * 11.0);
+    let patches = fruit_noise(p * 3.5 + offset, footprint * 3.5);
+    let flecks = fruit_noise(p * 13.0 + offset.zxy, footprint * 13.0);
+    let blush = clamp(0.46 + 0.38 * sunward + 0.86 * patches + 0.42 * flecks + 0.34 * (seed.x - 0.5), 0.0, 1.0);
+    let poles = smoothstep(0.91, 1.0, abs(p.y)) * bark_pass(footprint * 4.0);
+    let hollow = smoothstep(0.983, 1.0, abs(p.y)) * bark_pass(footprint * 12.0);
+    let pore = fruit_noise(p * 42.0 + offset.yzx, footprint * 42.0);
+    let dots = smoothstep(0.19, 0.36, pore);
+    let rind = skin.w;
+    let shift = vec3f(0.98 + 0.09 * blush, 1.28 - 0.45 * blush, 1.05 - 0.15 * blush);
+    let unripe = vec3f(0.10, 0.24, 0.028);
+    let gold = vec3f(0.71, 0.52, 0.075) * max(skin.x, skin.y);
+    let stage = clamp(ripe + (blush - 0.5) * ripe * (1.0 - ripe), 0.0, 1.0);
+    let coloured = mix(unripe, mix(skin.rgb * shift, gold, 0.23 * pow(1.0 - blush, 2.0)), stage);
+    let brightness = 1.0 + (0.27 + 0.31 * rind) * patches + (0.25 + 0.45 * rind) * flecks + 0.27 * pore;
+    let marked = mix(coloured * brightness, vec3f(0.67, 0.48, 0.23), dots * 0.29);
+    let matte = clamp(rind + 0.14 * flecks + 0.39 * pore + 0.18 * poles, 0.0, 1.0);
+    return vec4f(marked * (1.0 - 0.27 * poles - 0.40 * hollow), matte);
+}

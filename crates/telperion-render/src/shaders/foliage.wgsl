@@ -152,6 +152,7 @@ fn vertex(
     }
     if (stalk) { // FRUIT
         world = vec4f(mix(placement[3].xyz,world.xyz,organ_state.w),1.0); // FRUIT
+        world.y = max(world.y, 0.0); // FRUIT
     } // FRUIT
     if (organ) {
         world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
@@ -188,7 +189,12 @@ fn vertex(
     // The signed side travels with the leaf in a rotated spray.
     // Shared coarse triangles can cross the midrib without erasing it.
     out.coord = coord;
-    if (skin) { out.coord = vec2f(2.0,organ_state.z); } // FRUIT
+    if (skin) { // FRUIT
+        let y = template_uv.y; // FRUIT
+        let ring = position.xz * sqrt(max(0.0,1.0-y*y) / max(dot(position.xz,position.xz),1e-24)); // FRUIT
+        out.mesh_pos = vec3f(ring.x, y, ring.y); // FRUIT
+        out.coord = vec2f(2.0, organ_state.z); // FRUIT
+    } // FRUIT
     var crown_depth = 0.0;
     if (u.crown_shade.w > 0.5) {
         crown_depth = 1.0 - leaf_sky_visibility(id);
@@ -449,9 +455,12 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         let glint = smoothstep(0.15, 0.98, mirror.y);
         radiance += u.sources[0].colour.rgb * (u.sources[0].haze.y * coating * (0.25 + 0.75 * glint));
     }
+    let fruit_width = max(length(dpdx_m), length(dpdy_m)); // FRUIT
     if (in.coord.x > 1.5) { // FRUIT
-        let peel = mix(vec3f(0.10,0.24,0.028), u.leaf_dead.rgb, in.coord.y); // FRUIT
-        let matte = u.leaf_dead.w; // FRUIT
+        let to_light = 0.65 * sun_dot + 0.35 * geometric.y; // FRUIT
+        let rind = fruit_skin(normalize(in.mesh_pos), fruit_width, in.leaf.xy, to_light, in.coord.y, u.leaf_dead); // FRUIT
+        let peel = rind.rgb; // FRUIT
+        let matte = rind.w; // FRUIT
         let half_vector = normalize(sun + eye); // FRUIT
         let gloss = pow(saturate(dot(geometric,half_vector)), mix(180.0,5.0,matte)); // FRUIT
         let spec = gloss * (1.0 - matte) * saturate(sun_dot); // FRUIT

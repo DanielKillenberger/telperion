@@ -174,5 +174,16 @@ that pre-existing defect for every promoted organ so a trace of fruit set
 cannot change the colour of all the flowers. This intentionally corrects
 Forest flower pixels. The generated preset bytes and Hero controls must
 still match. The published Three.js adapter also consumes the active Wasm
-attribute in the existing instanced draw, using relative morph targets for
+attribute in the existing instanced draw, using per-instance attributes for
 development before motion and shadow projection.
+
+## Operator skin refinement · 17 Dec 2026
+
+Following the first RTX views, Daniel requested procedural texture with no
+new parameters. The shared Path B material function reads ellipsoid-local
+coordinates, the existing instance variation, ripeness, sun exposure and
+roughness. Use filtered pigment mottle, sun-facing blush, fine pores and
+specular variation, with rougher and darker stem and calyx poles. Only
+developing skin invokes this math. Confirm in matched close views for
+Apple, Citrus, Jabuticaba and Cannonball Tree. Regenerate the canonical
+HLSL mirror without adding a UE organ consumer.

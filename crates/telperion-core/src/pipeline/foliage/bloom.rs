@@ -490,7 +490,7 @@ fn inflorescence(
     let low = ground.filter(|g| !g.clears(seat));
     let mut span = low.map(|_| ground::Span::of(seat, &axis.points));
     let first = out.len();
-    let mut fruiting = false;
+    let mut loaded: f64 = if bud.is_some() { 1. } else { 0. };
     let roll = TAU * unit(key, ROLL);
     for i in 0..count {
         let (t, floret, vigour, fruit) = floret_at(i);
@@ -535,11 +535,13 @@ fn inflorescence(
         out.push((matrix(point, stalk, face, size)?, false));
         if let (Some(span), Some(g)) = (span.as_mut(), low) {
             let m = &out[out.len() - 1].0;
+            // Ease out of petal rest as visible skin takes over. The first
+            // quantized skin byte cannot switch the whole cluster's pose.
+            loaded = loaded.max(smooth(fruit.scale / size));
             let skin = encode(fruit.scale / size);
             if skin == 0 {
                 span.floret(seat, (at, g.tube), m, &g.corners);
             } else {
-                fruiting = true;
                 let petals = g
                     .corners
                     .map(|c| c * (f64::from(encode(petals / size)) / 255.));
@@ -558,10 +560,13 @@ fn inflorescence(
     }
     let mut stalk_share = encode(emergence);
     if let (Some(span), Some(g)) = (span, low) {
-        if fruiting || bud.is_some() {
+        if loaded < 1. {
+            ground::rest(seat, &span, &mut out[first..], g.step, 1. - loaded);
+        }
+        if loaded > 0. {
             // Scale the entire low cluster about its fixed seat. Rotating
             // only the florets would leave pedicels off the hanging axis.
-            let clearance = span.clearance(seat, g.step);
+            let clearance = 1. - loaded * (1. - span.clearance(seat, g.step));
             stalk_share = (emergence * clearance * 255.).floor() as u8;
             if stalk_share == 0 {
                 out.truncate(first);
@@ -578,8 +583,6 @@ fn inflorescence(
                 }
                 state[3] = stalk_share;
             }
-        } else {
-            ground::rest(seat, &span, &mut out[first..], g.step);
         }
     }
     // The rachis the florets stand on, where any does: at the tip along the
