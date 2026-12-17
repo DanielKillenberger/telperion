@@ -29,6 +29,7 @@ Not yet released. This section lists #255 to #268. Other merges since 0.5.0 are 
 - **MCP parameter search (#257).** The Studio MCP bridge adds `search_parameters`, which ranks live rows against a few words with group, changed-only and active-only filters. `get_parameters` filters case-insensitively on several words, and its first unfiltered page lists the groups.
 - **Studio wording.** Studio calls the values on the panel parameters, never dials.
 - **MCP relay deploys with the site.** `deploy-site.yml` now also deploys the `telperion-mcp` Worker (`workers/mcp/wrangler.mcp.toml`) on every green `Tests` run of a `master` push and on dispatch, with the same Cloudflare secrets as the Pages deploy.
+- **Public library binds production D1.** `wrangler.toml` names the provisioned `telperion-library` D1 database, so `deploy-site.yml` deploys the site with `functions/` and its D1 and R2 bindings instead of the static site alone.
 - **Ordinary leaves the species lists.** Studio's preset cards, Library, Tree Space and Two Trees, the MCP `list_presets` tool and the Library seed list the eleven real and legendary species. `ORDINARY` and `presetById("ordinary")` stay as the engine's neutral baseline, and older `?species=ordinary`, `/tree/ordinary` and `?tree=ordinary` links still open it. The Side Wall and Topped Trunk scenes now grow the European beech.
 
 ## 0.5.0
