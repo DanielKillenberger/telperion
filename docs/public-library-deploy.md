@@ -78,7 +78,7 @@ Add these in GitHub, Settings → Secrets and variables → Actions:
 
 | Name | Kind | Value |
 | --- | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | secret | An API token with Account → Cloudflare Pages → Edit and Account → Workers Scripts → Edit (add D1 → Edit once functions deploy) |
+| `CLOUDFLARE_API_TOKEN` | secret | An API token with Account → Cloudflare Pages → Edit, Account → Workers Scripts → Edit and Account → D1 → Edit (the functions deploy binds D1) |
 | `CLOUDFLARE_ACCOUNT_ID` | secret | The Cloudflare account ID that owns project `telperion` |
 | `VITE_TURNSTILE_SITE_KEY` | variable (optional) | The public Turnstile widget key; unset builds the site without it |
 
