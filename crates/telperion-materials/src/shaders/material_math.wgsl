@@ -929,26 +929,31 @@ fn fruit_normal(gradient: vec3f, rough: f32, n: vec3f, facing: f32,
     return tilted * inverseSqrt(max(dot(tilted,tilted), 1e-12));
 }
 
-// RGBA is linear albedo and cuticle roughness. Long, narrow variations
-// follow the fruit axis. Seeded shade survives even at peak ripeness.
-fn fruit_skin(p: vec3f, footprint: f32, seed: vec2f, sunward: f32, ripe: f32, skin: vec4f, pore: f32) -> vec4f {
-    let offset = vec3f(seed * 23.0, seed.y * 11.0);
-    let patches = fruit_noise(p * 3.5 + offset, footprint * 3.5);
-    let flecks = fruit_noise(p * 13.0 + offset.zxy, footprint * 13.0);
-    let streak = fruit_noise(p * vec3f(22.0, 2.7, 22.0) + offset, footprint * 22.0);
-    let blush = clamp(0.46 + 0.38 * sunward + 0.86 * patches + 0.42 * flecks
-        + 0.63 * streak + 0.45 * (seed.x - 0.5), 0.0, 1.0);
-    let dots = smoothstep(0.86, 0.99, pore);
-    let rind = skin.w;
-    let shift = vec3f(0.90 + 0.19 * blush, 1.41 - 0.65 * blush, 1.05 - 0.15 * blush);
-    let unripe = vec3f(0.10, 0.24, 0.028);
-    let gold = vec3f(0.71, 0.52, 0.075) * max(skin.x, skin.y);
-    let stage = ripe * (1.0 - 0.10 * seed.y * (1.0 - blush));
-    let coloured = mix(unripe, mix(skin.rgb * shift, gold, 0.42 * pow(1.0 - blush, 2.0)), stage);
-    let brightness = 0.92 + 0.16 * seed.x + (0.27 + 0.31 * rind) * patches
-        + (0.25 + 0.45 * rind) * flecks + 0.24 * streak - 0.13 * pore;
-    let marked = mix(coloured * brightness, vec3f(0.67, 0.48, 0.23), dots * 0.49);
-    let calyx = smoothstep(0.946, 0.974, p.y) * bark_pass(footprint * 6.0);
-    let matte = clamp(rind + 0.14 * flecks + 0.16 * pore + 0.45 * calyx, 0.0, 1.0);
-    return vec4f(mix(marked, vec3f(0.060, 0.029, 0.012) * (1.0 + flecks), calyx), matte);
-}
+// RGBA is linear albedo and cuticle roughness. Long, narrow variations // FRUIT
+// follow the fruit axis. Seeded shade survives even at peak ripeness. // FRUIT
+fn fruit_skin(p: vec3f, footprint: f32, seed: vec2f, sunward: f32, ripe: f32, skin: vec4f, pore: f32) -> vec4f { // FRUIT
+    let offset = vec3f(seed * 23.0, seed.y * 11.0); // FRUIT
+    let patches = fruit_noise(p * 3.5 + offset, footprint * 3.5); // FRUIT
+    let flecks = fruit_noise(p * 13.0 + offset.zxy, footprint * 13.0); // FRUIT
+    let streak = fruit_noise(p * vec3f(22.0, 2.7, 22.0) + offset, footprint * 22.0); // FRUIT
+    let blush = clamp(0.46 + 0.38 * sunward + 0.86 * patches + 0.42 * flecks // FRUIT
+        + 0.63 * streak + 0.45 * (seed.x - 0.5), 0.0, 1.0); // FRUIT
+    let dots = smoothstep(0.86, 0.99, pore); // FRUIT
+    let rind = skin.w; // FRUIT
+    let shift = vec3f(0.90 + 0.19 * blush, 1.41 - 0.65 * blush, 1.05 - 0.15 * blush); // FRUIT
+    let unripe = vec3f(0.10, 0.24, 0.028); // FRUIT
+    let gold = vec3f(0.71, 0.52, 0.075) * max(skin.x, skin.y); // FRUIT
+    let stage = ripe * (1.0 - 0.10 * seed.y * (1.0 - blush)); // FRUIT
+    let coloured = mix(unripe, mix(skin.rgb * shift, gold, 0.42 * pow(1.0 - blush, 2.0)), stage); // FRUIT
+    let brightness = 0.92 + 0.16 * seed.x + (0.27 + 0.31 * rind) * patches // FRUIT
+        + (0.25 + 0.45 * rind) * flecks + 0.24 * streak - 0.13 * pore; // FRUIT
+    let scuff = fruit_noise(p * 34.0 + offset.yzx, footprint * 34.0); // FRUIT
+    let wax = 0.18 * flecks + 0.24 * scuff + 0.10 * streak; // FRUIT
+    let lenticel = vec3f(0.56, 0.37, 0.15) * (1.0 + flecks); // FRUIT
+    let marked = mix(coloured * brightness, lenticel, dots * (0.34 + 0.26 * patches)); // FRUIT
+    let edge = abs(p.y) + 0.035 * flecks + 0.016 * scuff; // FRUIT
+    let basin = smoothstep(0.92, 0.992, edge) * bark_pass(footprint * 6.0); // FRUIT
+    let russet = vec3f(0.074, 0.032, 0.011) * (1.0 + flecks + 0.5 * scuff); // FRUIT
+    let matte = clamp(0.47 + 0.48 * rind + wax + 0.12 * pore + 0.28 * basin, 0.44, 1.0); // FRUIT
+    return vec4f(mix(marked, russet, basin), matte); // FRUIT
+} // FRUIT

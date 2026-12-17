@@ -480,13 +480,21 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         let glands = fruit_glands(p, fruit_width, in.leaf.xy); // FRUIT
         let rind = fruit_skin(p, fruit_width, in.leaf.xy, to_light, in.coord.y, u.leaf_dead, glands.w); // FRUIT
         let n = fruit_normal(glands.xyz, u.leaf_dead.w, geometric, nv_geom, dpdx_m, dpdy_m, dpdx_w, dpdy_w); // FRUIT
-        let occlusion = 1.0 - 0.68 * saturate(in.coord.x - 2.0); // FRUIT
-        let light = saturate(dot(n, sun)); // FRUIT
-        let half_vector = normalize(sun + eye); // FRUIT
-        let gloss = pow(saturate(dot(n,half_vector)), mix(180.0,5.0,rind.w)); // FRUIT
-        let spec = gloss * (1.0 - rind.w) * (1.0 - rind.w * rind.w) * light; // FRUIT
-        radiance = occlusion * (rind.rgb * (shaded + incident * light) + spec * incident // FRUIT
-            + 0.035 * ibl_specular(reflect(-eye,n),rind.w) * exposed); // FRUIT
+        let cavity = 1.0 - 0.82 * saturate(in.coord.x - 2.0); // FRUIT
+        let contact = mix(0.52, 1.0, ss.x); // FRUIT
+        let cosine = dot(n, sun); // FRUIT
+        let lit_skin = saturate(cosine); // FRUIT
+        let wrap = 0.5 * (sqrt(cosine * cosine + 0.04) - abs(cosine)); // FRUIT
+        let flesh = vec3f(1.0, 0.52, 0.29) * wrap; // FRUIT
+        // A broad normalized Blinn lobe with an effective cuticle F0 of 0.02. // FRUIT
+        let h = sun + eye; // FRUIT
+        let nh = saturate(dot(n,h) * inverseSqrt(max(dot(h,h), 1e-6))); // FRUIT
+        let power = 2.0 / pow(rind.w, 4.0); // FRUIT
+        let spec = 0.0025 * (power + 8.0) * pow(nh,power) * lit_skin; // FRUIT
+        let sky = ibl_specular(reflect(-eye,n),rind.w) * exposed; // FRUIT
+        let bloom = grazing_geom * grazing_geom * (0.012 + 0.026 * rind.w); // FRUIT
+        let body = rind.rgb * (shaded + incident * (lit_skin + flesh)); // FRUIT
+        radiance = cavity * contact * (body + spec * incident + 0.014 * sky + bloom * shaded); // FRUIT
     } // FRUIT
     return vec4<f32>(tone(radiance + veil(in.world)), alpha);
 }
