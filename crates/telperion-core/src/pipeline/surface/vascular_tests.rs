@@ -202,6 +202,8 @@ fn vascular_bough_starts_at_its_socket_and_feeds_its_own_lateral() {
     let site = sites[0];
     assert!((f64::from(site.along - site.fold) - c.run_points(branch)[0].along).abs() < 1e-5);
     assert_eq!(site.direction[1], 0.);
+    // A lone offshoot on a 14 cm bough feeds a broad, low swell.
+    assert!(site.sharpness >= -22. && site.amplitude < 0.5, "{site:?}");
     assert!(profile(sites, 3., site.direction[0].into(), 0.).0 > 1.1);
 }
 

@@ -182,9 +182,8 @@ pub(super) fn smooth_thick_centerline(
                     samples[i].p = p_0 + (avg - p_0) * alpha_p;
                 }
             }
-            // Smooth axial radius-slope corners (`d²R/ds²`) on thick parenchyma-swollen
-            // stems so `socket_contact` never paints dark circumferential rings along
-            // smooth swollen boles or primary boughs. Dormant (`pw == 0`) otherwise.
+            // Ease abrupt radius-slope changes along parenchyma-swollen
+            // boles and primary boughs. Dormant when pw is zero.
             if pw > 0.0 {
                 let alpha_r = smoothstep(0.045, 0.12, r_0) * pw;
                 if alpha_r > 0.0 {

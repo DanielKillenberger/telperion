@@ -356,7 +356,7 @@ fn bark_pigment(mat: ForestMaterialGpu, above: f32, surface: vec3f, radius: f32,
 }
 
 fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint: vec2f,
-    nx: vec3f, ny: vec3f, pigment: Pigment) -> WoodSkin {
+    socket: f32, pigment: Pigment) -> WoodSkin {
     let age = pigment.age;
     let base_bark = pigment.base;
     let mottle = pigment.mottle;
@@ -366,11 +366,8 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let circle = normalize(in.surface.yz);
     let arc = circle * radius;
     let mottle_scale = mat.bark_detail.z;
-    let dx_w = frame.dx;
-    let dy_w = frame.dy;
-    let fork_socket = socket_contact(n, dx_w, dy_w, nx, ny, radius)
+    let fork_socket = socket
         * (1.0 - smoothstep(0.0, 0.38, in.maturity))
-        * (1.0 - 0.90 * in.radius_depth_height.w)
         * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     // The same radius/height transition drives colour and the depth of old furrows.
@@ -464,13 +461,14 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         }
     }
 
-    var bark = forest_skin(in, mat, frame, footprint, nx, ny, pigment);
+    let contact = socket_contact(in.surface.x, parent.surface.x, radius, parent.radius, w);
+    var bark = forest_skin(in, mat, frame, footprint, contact, pigment);
     if (w > 0.001) {
         var bearer = in;
         bearer.surface = parent.surface;
         bearer.radius_depth_height.x = parent.radius;
         let tint = bark_pigment(mat, above, parent.surface, parent.radius, parent.footprint);
-        bark = mix_skin(bark, forest_skin(bearer, mat, parent.frame, parent.footprint, nx, ny, tint), w);
+        bark = mix_skin(bark, forest_skin(bearer, mat, parent.frame, parent.footprint, contact, tint), w);
     }
     bark = apply_cambium(bark, relief, in.world, frame);
     let sample = bark.sample;

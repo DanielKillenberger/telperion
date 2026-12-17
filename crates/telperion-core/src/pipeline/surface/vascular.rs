@@ -148,13 +148,21 @@ pub(super) fn prepare(
             let bearing = exit + pull;
             let bend = (2. * bearing + 1.35 * length).cos_fixed();
             let bow = 0.36 * bend + (x * turn.dot(b) - y * turn.dot(n)) - 0.55 * pull;
+            // Slim bearers spread a lateral's load over a wider bed.
+            // Weight its demand at the socket, before the common profile
+            // normalizes overlapping outlets. The trunk keeps its full flux.
+            let muscle = if parent.trunk {
+                1.
+            } else {
+                smoothstep(0.11, 0.37, samples[child.socket - parent.start + offset].r)
+            };
             strands.push(CambialSite {
                 first: id as u32,
                 direction: [bearing as f32, -pull as f32, bow.clamp(-0.5, 0.5) as f32],
                 along: distance[node] as f32,
                 span: (2.8 * radius + 1.4 * tree.nodes[node].radius).max(0.12) as f32,
-                amplitude: flux as f32,
-                sharpness: -(40. - 18. * share) as f32,
+                amplitude: (flux * (0.04 + 0.96 * muscle)) as f32,
+                sharpness: -(20. + muscle * (20. - 18. * share)) as f32,
                 fold: length as f32,
             });
         }
