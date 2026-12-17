@@ -90,7 +90,8 @@ fn every_preset_is_the_family_it_was() {
         // per-leaf-form-color-variation appends the material rows at wires 402–403.
         // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15),
         // appends /surface/{cambialFluting,spiralGrain} (wires 404-405), and updates Laurelin & Telperion.
-        774_997_531_603_523_097,
+        // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
+        11_091_875_877_544_437_423,
         "{}",
         digest(&text)
     );
@@ -177,7 +178,8 @@ fn every_walk_is_the_walk_it_was() {
         // per-leaf-form-color-variation appends the material rows at wires 402–403.
         // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15),
         // appends /surface/{cambialFluting,spiralGrain} (wires 404-405), and updates Laurelin & Telperion.
-        8_826_486_465_283_678_718,
+        // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
+        12_092_380_611_178_288_327,
         "{}",
         digest(&text)
     );
@@ -228,7 +230,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // per-leaf-form-color-variation appends the material rows at wires 402–403.
         // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15)
         // and appends /surface/{cambialFluting,spiralGrain} (wires 404-405).
-        13_848_206_966_739_085_807,
+        // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
+        10_016_606_814_080_621_329,
         "{}",
         digest(&text)
     );
@@ -312,7 +315,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // per-leaf-form-color-variation appends the material rows at wires 402–403.
         // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15)
         // and appends /surface/{cambialFluting,spiralGrain} (wires 404-405).
-        7_698_628_831_960_923_023,
+        // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
+        11_871_386_091_790_005_272,
         "{}",
         digest(&text)
     );

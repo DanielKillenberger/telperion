@@ -70,10 +70,10 @@ pub(crate) use rachis::{draws as draws_rachis, hang as hang_rachises, rachises, 
 #[cfg(feature = "geometry")]
 pub(crate) use reference::Reach;
 pub use rest::Wedge;
-pub(crate) use rosette::stem_node;
 /// The canopy's own rails, for a pass that reads the canopy rows without
 /// placing a leaf: a bad row is refused by the name `place` refuses it by.
 pub(crate) use rosette::validate as validate_canopy;
+pub(crate) use rosette::{branch_fit, stem_node};
 pub use rosette::{frame, rosettes, Rosette, MAX_FRONDS, MAX_LEAFLETS};
 
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -62,17 +62,18 @@ pub(crate) fn rachises(tree: &Tree, p: &CanopyParams, blade: f64) -> Vec<Rachis>
             continue;
         }
         let apex = placed.rosette.apex;
-        if stem.as_ref().is_none_or(|(of, _, _)| *of != apex) {
-            let (nodes, depth) = branching::polyline(tree, apex);
-            stem = Some((apex, nodes, depth));
-        }
-        let (_, nodes, depth) = stem.as_ref().unwrap();
-        let below = frond.at.distance(placed.rosette.at);
-        // A stem of one node has no depth along it to search.
-        let at = match nodes.len() {
-            1 => nodes[0],
-            _ => branching::along(tree, nodes, depth, below).0,
-        };
+        let at = frond.branch_seat.unwrap_or_else(|| {
+            if stem.as_ref().is_none_or(|(of, _, _)| *of != apex) {
+                let (nodes, depth) = branching::polyline(tree, apex);
+                stem = Some((apex, nodes, depth));
+            }
+            let (_, nodes, depth) = stem.as_ref().unwrap();
+            let below = frond.at.distance(placed.rosette.at);
+            match nodes.len() {
+                1 => nodes[0],
+                _ => branching::along(tree, nodes, depth, below).0,
+            }
+        });
         // Tapering by its station alone.
         let r0 = girth(&c, &placed.apex);
         let (lift, _) = frame(frond.heading);
