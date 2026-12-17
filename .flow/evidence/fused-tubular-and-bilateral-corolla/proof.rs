@@ -85,7 +85,10 @@ fn main() {
             }
         }
         for name in ["fusion", "symmetry"] {
-            for x in [0., 0.05, 0.25, 0.5, 0.75, 1.] {
+            for x in [0., 0.05, 0.25, 0.5, 0.75, 0.90, 0.95, 0.99, 1.] {
+                if name == "symmetry" && x > 0.75 && x < 1. {
+                    continue;
+                }
                 jobs.push((name, 42, x));
             }
         }

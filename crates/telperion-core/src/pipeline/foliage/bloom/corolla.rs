@@ -7,16 +7,24 @@ use super::*;
 /// petals at five, and the central lower lip gets the most extra growth.
 pub(super) fn posture(p: &BloomParams, ventral: f64) -> (f64, f64, f64) {
     let bias = p.bilateral_symmetry * ventral;
-    let angle = p.open + bias * if bias < 0.0 { p.open } else { 110.0 - p.open };
+    let angle = p.open
+        + bias
+            * if bias < 0.0 {
+                0.75 * p.open
+            } else {
+                110.0 - p.open
+            };
     let (s, c) = angle.to_radians().sin_cos_fixed();
     (s, c, 1.0 + p.lower_lip_scale * bias.max(0.0) * ventral)
 }
 
 const ROWS: usize = 5;
-const SIDES: usize = 4;
+const SIDES: usize = 16;
 
 fn radius(p: &BloomParams) -> f64 {
-    p.corolla_fusion * (p.petal_width * p.petals / TAU).min(0.65 * p.petal_length)
+    p.corolla_fusion
+        * (1. + 0.5 * (1. - p.corolla_fusion))
+        * (p.petal_width * p.petals / TAU).min(0.65 * p.petal_length)
 }
 
 /// The part inside the common tube stands nearly upright. Only the
@@ -71,28 +79,40 @@ fn store(e: &mut Element, v: Vec3, t: f64, u: f64) -> u32 {
     i
 }
 
-/// The fractional last sector takes only its share of a turn, so its
-/// two neighbours approach the very same seam as that sector vanishes.
+/// Radius and axial derivative of the same profile on both sides of the
+/// weld. Round out each sector, with a horizontal tangent at its margins.
+fn profile(p: &BloomParams, t: f64, u: f64, cos: f64) -> (f64, f64) {
+    let lobe = 0.07 * (PI * u).cos_fixed();
+    let flare = 0.4 + 0.12 * p.petal_curl + 0.16 * p.bilateral_symmetry * cos + lobe;
+    let r = radius(p);
+    (
+        r * (0.32 + t * (0.28 + t * flare)),
+        r * (0.28 + 2. * t * flare),
+    )
+}
+
+fn polar(angle: f64, r: f64, y: f64) -> Vec3 {
+    let (s, c) = angle.sin_cos_fixed();
+    Vec3::new(r * c, y, r * s)
+}
+
 fn wall(p: &BloomParams, e: &mut Element, count: usize) {
     let n = count * SIDES;
-    let r = radius(p);
     let step = TAU / p.petals;
     for row in 0..=ROWS {
         let t = row as f64 / ROWS as f64;
         for i in 0..n {
             let j = (i / SIDES) as f64;
-            let u = (i % SIDES) as f64 / SIDES as f64;
-            let turn = step * (j - 0.5 + u * (p.petals - j).min(1.0));
-            let (sin, cos) = turn.sin_cos_fixed();
-            let flare = 0.32
-                + 0.28 * t
-                + t * t * (0.4 + 0.2 * p.petal_curl + 0.22 * p.bilateral_symmetry * cos);
-            let v = Vec3::new(
-                cos * r * flare,
-                p.petal_length * p.corolla_fusion * t,
-                sin * r * flare,
+            let v = (i % SIDES) as f64 / SIDES as f64;
+            let u = 2. * v - 1.;
+            let turn = step * (j - 0.5 + v * (p.petals - j).min(1.));
+            let (r, _) = profile(p, t, u, turn.cos_fixed());
+            let a = store(
+                e,
+                polar(turn, r, p.petal_length * p.corolla_fusion * t),
+                p.corolla_fusion * t,
+                u.abs(),
             );
-            let a = store(e, v, t * p.corolla_fusion, (2.0 * u - 1.0).abs());
             if row < ROWS {
                 let b = (row * n + (i + 1) % n) as u32;
                 let k = n as u32;
@@ -100,98 +120,105 @@ fn wall(p: &BloomParams, e: &mut Element, count: usize) {
             }
         }
     }
+    // The pedicel ends at zero. Raise the eye just above that seat so
+    // the end of the stalk cannot show through the centre of the throat.
+    let eye = store(e, Vec3::Y * (radius(p) * 0.055), 0., 0.);
+    for i in 0..n {
+        e.indices.extend([eye, ((i + 1) % n) as u32, i as u32]);
+    }
 }
 
-// The blade connector, arc and notch can shrink below a single packed
-// spacing at the translated rim. Only emit triangles with stored area.
+// The rim and cleft can be smaller than a packed spacing at their anchor.
 fn append(e: &mut Element, tri: [u32; 3]) {
     let [a, b, c] = tri.map(|i| e.positions[i as usize]);
-    if (b - a).cross(c - a).length_squared() > 0.0 {
+    if (b - a).cross(c - a).length_squared() > 0. {
         e.indices.extend(tri);
     }
 }
 
-pub(super) fn fused(p: &BloomParams, blade: &Element) -> Result<Element> {
-    // Sub-float angular gaps can collapse the last wall edge after packing.
-    let count = (p.petals - 8.0 * f32::EPSILON as f64).ceil() as usize;
+const LENGTHS: usize = 8;
+
+fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize) {
+    let f = p.corolla_fusion;
+    let share = (p.petals - j as f64).min(1.);
+    let free = (1. - f) * share;
+    if free <= 8. * f64::from(f32::EPSILON) {
+        return;
+    }
+    let arc = PI * share / p.petals;
+    let centre = TAU * (j as f64 - 0.5) / p.petals + arc;
+    let cos = centre.cos_fixed();
+    let (sin_open, cos_open, growth) = posture(p, cos);
+    let length = p.petal_length * free * growth;
+    let dorsal = p.bilateral_symmetry * (-cos).max(0.);
+    let height = p.petal_length * f;
+    let mut prev = if f > 0. {
+        std::array::from_fn::<_, { SIDES + 1 }, _>(|k| {
+            (ROWS * count * SIDES + (j * SIDES + k) % (count * SIDES)) as u32
+        })
+    } else {
+        [store(e, Vec3::ZERO, 0., 0.); SIDES + 1]
+    };
+    for row in 1..=LENGTHS {
+        let t = row as f64 / LENGTHS as f64;
+        let mut next = [0; SIDES + 1];
+        for k in 0..=SIDES {
+            let u = 2. * k as f64 / SIDES as f64 - 1.;
+            let turn = centre + arc * u;
+            let (base, dr) = profile(p, 1., u, turn.cos_fixed());
+            // Integrate the tangent through the bend. It starts in the
+            // direction of the last wall generator and finishes at the
+            // opening angle of this petal. No plane spans a curved arc.
+            let slope = dr.atan2_fixed(height);
+            let (s, c) = slope.sin_cos_fixed();
+            let bend = 0.34 * smooth(f / 0.22);
+            let tube = if t < bend {
+                t * (1. - 0.5 * t / bend)
+            } else {
+                0.5 * bend
+            };
+            let (edge, round) = (u * PI * 0.5).sin_cos_fixed();
+            let notch = p.petal_notch * (1. - smooth(u.abs() * 2.4));
+            let extent = 1. - (1. - p.petal_widest) * (1. - round) - notch;
+            let run = (t - tube) * extent;
+            let curl = 0.60 * p.petal_curl * run * run;
+            let w = p.petal_width / (p.petal_width + p.petal_length);
+            // The two sides of a dorsal blade roll in opposite directions.
+            // Where two margins overlap, one passes behind its neighbour.
+            let roll = w * run * (0.45 * p.petal_cup * edge * edge + 0.28 * dorsal * edge);
+            let r = base + length * (s * tube + sin_open * run + cos_open * (curl - roll));
+            let y = height + length * (c * tube + cos_open * run + sin_open * (roll - curl));
+            let shoulder = 0.5 * p.petal_width * free * growth;
+            let span = shoulder.atan2_fixed(length * sin_open + base) / arc;
+            let width = span.min(0.96 + 0.12 * dorsal);
+            let taper = free / (free + f * 0.42);
+            let reach = smooth(t) * taper;
+            let offset = u + (edge * width - u) * reach;
+            let pos = polar(centre + arc * offset, r, y);
+            next[k] = store(e, pos, f + (1. - f) * t * extent, edge.abs());
+            if k > 0 {
+                append(e, [prev[k - 1], prev[k], next[k]]);
+                append(e, [prev[k - 1], next[k], next[k - 1]]);
+            }
+        }
+        prev = next;
+    }
+}
+
+pub(super) fn fused(p: &BloomParams) -> Result<Element> {
+    let count = (p.petals - 32.0 * f32::EPSILON as f64).ceil() as usize;
     let mut e = Element {
         stalk: stalk_reach(p),
         ..Element::default()
     };
-    wall(p, &mut e, count);
-    let n = count * SIDES;
-    // The receptacle closes the basal ring. A shallow cone keeps
-    // the eye visible from above without a flat disk across the wall.
-    let centre = store(&mut e, -Vec3::Y * (radius(p) * 0.12), 0.0, 0.0);
-    for i in 0..n {
-        e.indices.extend([centre, ((i + 1) % n) as u32, i as u32]);
-    }
-    let free = 1.0 - p.corolla_fusion;
+    let n = if p.corolla_fusion > 0. {
+        wall(p, &mut e, count);
+        count * SIDES
+    } else {
+        0
+    };
     for j in 0..count {
-        let fraction = (p.petals - j as f64).min(1.0);
-        let rim = |k: usize| (ROWS * n + (j * SIDES + k) % n) as u32;
-        let root = rim(2);
-        let origin = e.positions[root as usize];
-        let join = smooth(p.corolla_fusion / 0.05);
-        let turn = TAU * (j as f64 + 0.5 * (fraction - 1.0) * join) / p.petals;
-        let (sin, cos) = turn.sin_cos_fixed();
-        let radial = Vec3::new(cos, 0.0, sin);
-        let (s, c, growth) = posture(p, cos);
-        let along = Vec3::Y * c + radial * s;
-        let face = Vec3::Y * s - radial * c;
-        let side = along.cross(face);
-        let scale = free * fraction * growth;
-        if scale <= 8.0 * f32::EPSILON as f64 {
-            continue;
-        }
-        // The blade has three transverse rows and a tip. Its connector
-        // follows those eleven vertices, then any optional notch fan.
-        let mut indices = vec![root; blade.positions.len()];
-        // Before the common tube consumes the short petal connector,
-        // carry its remaining length out from the shared rim.
-        let peg = (1.0 - join) * scale;
-        let offset = along * (blade.positions[0].y * peg);
-        let mut arc = std::array::from_fn::<_, 5, _>(rim);
-        if peg > f32::EPSILON as f64 {
-            for k in 0..=SIDES {
-                let at = e.positions[arc[k] as usize] + offset;
-                arc[k] = store(&mut e, at, p.corolla_fusion, (k as f64 * 0.5 - 1.0).abs());
-                if k > 0 {
-                    append(&mut e, [rim(k - 1), rim(k), arc[k]]);
-                    append(&mut e, [rim(k - 1), arc[k], arc[k - 1]]);
-                }
-            }
-            indices[0] = arc[2];
-        }
-        for (i, v) in blade.positions.iter().enumerate().skip(1) {
-            if (11..21).contains(&i) {
-                // The arc already connects the blade to the wall.
-                continue;
-            }
-            let t = f64::from(blade.coords[2 * i]);
-            let u = f64::from(blade.coords[2 * i + 1]).abs();
-            // Each half-blade retracts onto a single rim edge. Its
-            // margin ends on the vertex shared by both fan triangles,
-            // so even a strongly curved rim leaves no chord at full fusion.
-            let margin = if v.x < 0.0 { rim(1) } else { rim(3) };
-            let arc_width = e.positions[margin as usize] - origin;
-            let breadth = arc_width * (u * (1.0 - free * t * t));
-            let pos = origin
-                + offset
-                + breadth
-                + (side * v.x + along * (v.y - blade.positions[0].y) + face * v.z) * scale;
-            indices[i] = store(&mut e, pos, p.corolla_fusion + free * t, u);
-        }
-        // Fan the first blade row out to the whole shared arc.
-        for k in 0..SIDES {
-            let margin = if k < 2 { indices[1] } else { indices[3] };
-            append(&mut e, [arc[k], arc[k + 1], margin]);
-        }
-        for tri in blade.indices.as_chunks::<3>().0 {
-            if !tri.iter().any(|i| (11..21).contains(i)) {
-                append(&mut e, tri.map(|i| indices[i as usize]));
-            }
-        }
+        lip(p, &mut e, j, count);
     }
     // Coarsen only the shared wall. A chord from base to rim misses
     // a quadratic by at most one quarter of its quadratic coefficient.
@@ -207,7 +234,8 @@ pub(super) fn fused(p: &BloomParams, blade: &Element) -> Result<Element> {
         .level_indices
         .extend_from_slice(&e.indices[6 * ROWS * n..]);
     let split = petals.level_indices.len() as u32;
-    let deviation = radius(p) * 0.25 * (0.4 + 0.2 * p.petal_curl + 0.22 * p.bilateral_symmetry);
+    let deviation =
+        radius(p) * 0.25 * (0.47 + 0.12 * p.petal_curl.abs() + 0.16 * p.bilateral_symmetry);
     if deviation > 0.0 {
         petals.levels.push(super::super::Level {
             indices: 0..split,

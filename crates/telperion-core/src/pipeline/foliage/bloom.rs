@@ -87,6 +87,9 @@ pub(crate) fn now(p: &BloomParams, season: Option<f64>) -> f64 {
 /// with the stamens on every level finer than their reach.
 pub(crate) fn element(p: &BloomParams) -> Result<Element> {
     crate::catalogue::check(BloomParams::CHECKS, p, crate::catalogue::Site::Bloom)?;
+    if p.corolla_fusion > 0.0 || p.bilateral_symmetry > 0.0 {
+        return corolla::fused(p);
+    }
     let petal = super::element::blade(
         ElementParams {
             connector_length: p.petal_length * 0.05,
@@ -109,9 +112,6 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
         },
         p.petal_notch,
     )?;
-    if p.corolla_fusion > 0.0 {
-        return corolla::fused(p, &petal);
-    }
     let count = p.petals.ceil() as usize;
     let last = p.petals - (count - 1) as f64;
 
