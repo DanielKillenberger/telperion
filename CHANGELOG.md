@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+Not yet released. This section lists #255 to #268. Other merges since 0.5.0 are not listed here yet.
+
+### Growth and geometry
+
+- **Basal reiteration (#255).** `/traits/form/basitony` (0 to 1, default 0) releases buds at the root collar and grows them on as further trunks by degree, so a single seed grows a multi-stem clump such as river birch, hazel or a coppiced olive. At 0 the row is dormant, and no shipped preset sets it.
+- **Determinate crown arrest (#258).** `/traits/form/crownArrest` (0 to 1, default 0) relaxes apical control near the tree's release height, stops the leader and spreads the summit into radiating codominant boughs. The crown ceiling flattens into the umbrella and tabular forms of baobab, umbrella acacia and stone pine. At 0 the row is dormant.
+- **Amphora storage profile (#263).** Annual storage allocation under `storageParenchyma` and `storageFocus` builds a broad lower bole that narrows below the primary arms, and keeps the mechanical taper of every living fork.
+- **Bough knuckles and dieback tufts (#265).** Old boughs lose terminal vigour locally, turn at blunt knuckles and release clusters of fine subterminal shoots through the same annual bud competition. With zero storage, all 12 shipped presets keep their bytes.
+
+### Materials and surface
+
+- **Per-leaf blade and pigment variation (#260).** `/material/leafFormVariation` and `/material/leafChromaVariation` (0 to 1) vary each leaf's blade proportions, sweep, fold and pigment response from the existing instance seed. They add no instance data or draw calls, and Studio, the WebGPU forest and the Unreal materials read them.
+- **Cambial fluting and spiral grain (#261, #264).** `/surface/cambialFluting` and `/surface/spiralGrain` replace the retired periodic `/surface/lobes`, `lobeDepth` and `twistRate` rows. Ridges follow vascular strands that run between real root collars and scaffold exits. Studio refuses the retired keys by name and gives their replacement paths.
+- **Branch shoulders and callus knots (#262).** Storage-weighted shoulders rise where branches leave the stem, and shed lateral sites heal as callus on the surviving wood.
+- **Seamless branch junctions (#266).** Structural exits are welded to the parent by a fillet skirt. The skirt blends from the parent's bark material into the limb's own and carries the trunk's vascular phase into the bough, on the CPU, Hero and Forest paths.
+- **Burls and compression wrinkles (#268).** Mature storage boles grow asymmetric callus clusters of different sizes, and partial folds weighted by load form under heavy limbs. The fine detail is shaded in the material and adds no polygons. At zero storage, all 12 shipped presets match byte for byte.
+
+### Parameters
+
+- **75 dead legacy rows retired (#259).** 67 `/skeleton/*` rows, 7 `/radii/*` rows and `/shellDepth` that no stage read are gone, and the catalogue went from 476 to 401 rows. `telperion.wasm` shrank by 15,585 bytes (1.27%). The five `/skeleton/bias/supernatural/*` writhe rows were found to be live and stay. Studio drops the retired keys when it opens a saved or library tree that still carries them, and the Wasm binding refuses them.
+
+### Reference renderer, apps and workspace
+
+- **Studio growth in a Web Worker (#256).** Tree Studio grows the tree and prepares its buffers in a Web Worker and reuses GPU buffers on the render thread. On an RTX 3080, growing the 80-year Oregon white oak went from 33.3 to 57.2 FPS. Across seven measured scenarios, frames over 50 ms fell from 242 to 21.
+- **MCP parameter search (#257).** The Studio MCP bridge adds `search_parameters`, which ranks live rows against a few words with group, changed-only and active-only filters. `get_parameters` filters case-insensitively on several words, and its first unfiltered page lists the groups.
+- **Studio wording.** Studio calls the values on the panel parameters, never dials.
+
 ## 0.5.0
 
 13 Dec 2026 · Against 0.4.0.

@@ -2,13 +2,15 @@
 
 A procedural tree generator with seeded specimens and named species presets. One Rust core grows every tree botanically, year by year, on the CPU; consumers choose surface meshes, instanced foliage, structural data or spatial fields. See the [changelog](CHANGELOG.md) for release notes.
 
-At major forks, the branch flares along the trunk and picks up its surface normal. In Tree Studio, switch to clay to see the collar without bark shading.
+At major forks, the branch flares along the trunk and picks up its surface normal. The skirt below the limb starts with the parent's bark and blends into the limb's own bark, and the trunk's cambial ridges carry on into the bough. In Tree Studio, switch to clay to see the collar without bark shading.
+
+Two form traits shape a whole tree, and both are dormant at 0. `/traits/form/basitony` releases buds at the root collar and grows them on as further trunks, so a single seed grows a multi-stem clump such as hazel, river birch or a coppiced olive. `/traits/form/crownArrest` stops the leader near its release height and spreads the summit into radiating boughs, which gives the flat-topped crowns of baobab, umbrella acacia and stone pine.
 
 On thick wood, `/surface/cambialFluting` raises ridges that follow the tree’s own scaffold branches. Look near the root collar for strands that share a buttress, then separate and fade above different forks. `/surface/spiralGrain` bends those routes between their endpoints.
 
-Water-storing trees use `/traits/wood/storageParenchyma` to swell the bole and raise shoulders where branches emerge. `/traits/wood/storageFocus` carries that response into the boughs. Shed branches leave callus on the surviving stem. See the [wood sweep](docs/pipeline.md) for how the geometry reaches each renderer.
+Water-storing trees use `/traits/wood/storageParenchyma` to swell the bole and raise shoulders where branches emerge. `/traits/wood/storageFocus` carries that response into the boughs. Shed branches leave callus on the surviving stem. Along each hydraulic path, the stored tissue builds an amphora profile: a broad lower bole that narrows below the primary arms. Where an old bough loses terminal vigour, it turns at a blunt knuckle and puts out a tuft of fine subterminal shoots. Mature storage boles also grow burls of different sizes, and folds form under heavily loaded limbs. At zero storage, every shipped preset grows byte for byte as before. See the [wood sweep](docs/pipeline.md) for how the geometry reaches each renderer.
 
-[Try Tree Studio and Valley Landscape](https://telperion.killenberger.com) in a WebGPU browser.
+[Try Tree Studio and Valley Landscape](https://telperion.killenberger.com) in a WebGPU browser. Studio grows the tree in a Web Worker, so the page keeps drawing while the tree grows. An AI client connected through Studio's MCP session calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning.
 
 https://github.com/user-attachments/assets/47c668ef-1174-4dfc-9d89-cf11f4834613
 
@@ -98,7 +100,7 @@ Vite, webpack and Rollup read as an asset and emit into a site's own build;
 the core binary is also exported as `telperion/telperion.wasm` for a
 bundler's `?url` import, passed as `source`. In Node each entry reads its
 file from disk. [docs/field-package.md](docs/field-package.md)
-describes the entry point, the voxelizer's dials, and the Node smoke.
+describes the entry point, the voxelizer's parameters, and the Node smoke.
 
 ## Architecture
 
