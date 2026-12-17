@@ -121,6 +121,40 @@ fn a_rosette_stem_widens_at_the_ground_with_its_crown() {
     }
 }
 
+/// A tilted ring can reach back over its predecessor even when both
+/// centres advance. Check every azimuth on the actual wood sweep.
+#[test]
+fn rosette_collar_rings_advance_at_every_azimuth() {
+    use telperion_core::pipeline::{build, Request};
+    for seed in [7, 1] {
+        for (age, initiation) in [(40., 0.), (11., 1.), (18., 1.), (3., 0.), (6., 0.)] {
+            let mut palm = family("date-palm", seed, age);
+            palm.traits.roots.adventitious_rooting = initiation;
+            let curve = build(&palm, Request::drawn()).unwrap().outputs.curve.unwrap();
+            let trunk = curve.runs.iter().find(|run| run.trunk).unwrap();
+            let rings = &curve.points[trunk.first as usize..(trunk.first + trunk.count) as usize];
+            assert!(rings.len() >= 3);
+            for pair in rings.windows(2).take_while(|pair| pair[0].centre.y < 1.) {
+                let (a, b) = (&pair[0], &pair[1]);
+                let rise = b.centre.y - a.centre.y;
+                // Minimum vertical advance of corresponding points on two
+                // circles is rise minus the amplitude of the sine/cosine sum.
+                let turn = (b.radius * b.normal.y - a.radius * a.normal.y)
+                    .hypot(b.radius * b.binormal.y - a.radius * a.binormal.y);
+                assert!(
+                    rise > turn,
+                    "seed {seed} age {age} y={} rise={rise} rim travel={turn}",
+                    a.centre.y
+                );
+                if a.centre.y >= 0. {
+                    let ds = a.centre.distance(b.centre);
+                    assert!((b.along - a.along - ds).abs() < 1e-8);
+                }
+            }
+        }
+    }
+}
+
 /// R2, R3: the fronds a young palm made are small, its crown narrow. At
 /// its shipped age the stem reaches its full girth down to the ground.
 #[test]
