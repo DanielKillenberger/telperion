@@ -207,7 +207,6 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let above = max(in.world.y, 0.0);
     // Concave branch-socket proximity (for dark runoff & crevice AO) and smooth
     // C2 bark-flow swirl around healed knots/collars on mature ridged stems.
-    // The neck turns its normal rapidly even where the bark is flush.
     let fork_socket = socket
         * (1.0 - smoothstep(0.0, 0.38, in.maturity)) // BURL
         * smoothstep(1.8, 3.5, above / max(radius, 1e-6));

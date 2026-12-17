@@ -112,3 +112,13 @@ The grazing mean and prefix coverage move slightly across builds. Their failures
 On revised sources both generation guards, both compile-size checks, eight fillet tests, eleven shader tests and the async_streaming motion test passed. The prior three GPU table checks include the unchanged 176 B row. Complete native mesh debug hashes also match all ten unfluted presets. The new native SHA-256 values are deafbaac0b6626809a3f488bc702a90c7e682458016840cec142eb917802eb52 for Telperion and e72c301c29cefbf73a708306be59ea05a62d12a131c62ffba4789d9ed60ff6b2 for Laurelin.
 
 The formerly isolated dark strip has disappeared on both sides of the lower collar. Vertical fluting continues into the pale fork. The lighter right arm on Laurelin also shows with contact disabled. Foreground cuts on beech and cast shadows on African 01 and olive are present on both builds. The Madagascar 07 distant trunk crop has zero RGB delta. The ten unfluted clay pairs are byte-identical across five gallery families. The six clay pairs on the fluted trees change. The whole views show no obvious crown changes.
+
+The incremental gate on 4f1fc85e5 reran the seven failures first and stopped its Rust pool there, marking rust-tune, rust-wasm, rust-render and rust-core incomplete. Oak grazing was 2.96522 mean and 12.75 p95 and the prefix coverage was 0.06320 / 0.04407. The other five values were unchanged. Package and budget checks, 180 core tests without geometry and 651 Node tests in 58 files passed.
+
+## Live verification on the revised build
+
+The cockpit returned no hardware WebGPU adapter for either page. The local headless Vulkan fallback using the installed Playwright Chromium 1243 headless shell passed both npm run test:landscape and npm run test:render on Vite port 5813. The forest reported zero errors and a nonblank result. First tree arrived in 4.33 s, all 256 matured in 21.33 s, with 24 growth uploads and 10 motion uploads. The 21.55 s tour recorded 16.7 / 16.8 / 83.3 ms median, p95 and maximum, skipping 101 of 1,190 frames. Settled memory was 738.4 MB.
+
+Studio passed all 12 presets, age and three views, and two orbit sessions of 601 frames with wall p95 16.7 ms each. The separate oak still timing reported contention. The optional clockless orbit skipped on a software-only adapter. Native paired timestamps above are the GPU performance proof.
+
+Main Claude Fable 5.2 resolved both review themes on 4f1fc85e5 and returned SHIP. The final notes clarify the strand weights and remove comments about obsolete curvature shading. Independent visual QA remains open.
