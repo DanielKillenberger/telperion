@@ -442,7 +442,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
             * smoothstep(0.02, 0.14, mix(mat.bark_detail.w, mat.bark_profile.z, pa));
     }
     let parent = parent_frame(in.world, in.parent, w, flow);
-    let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, mat.bark_profile.x, n.y, frame);
+    let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, mat.bark_profile.x, n, in.world, max(length(nx),length(ny)), frame);
     let ss = screen_occlusion(in.clip.xy, in.world);
     let map_shadow = forest_sunlight(in.world, n, in.clip.xy);
     let shadow = min(map_shadow, ss.y);

@@ -23,13 +23,29 @@ fn bark_bosses(p: vec3f, pixel: f32) -> f32 {
         + 0.0035*bark_boss(q.yzx/0.036,pixel/0.036,true));
 }
 
-// Return valley depth as a fraction of limb radius. The interpolated
-// parent share traces the fillet, independent of tessellation curvature.
-fn bark_compression(p: vec3f, w: f32, cycles: f32, ridge: f32, up: f32) -> f32 {
-    if (w <= 0.0 || w >= 1.0 || cycles >= 0.5) { return 0.0; }
-    let curve = bark_noise2((p.xy + p.z*vec2f(0.73,0.41))/0.13);
-    let groove = 0.5 + 0.5*cos(6.2831853*(5.5*w + 0.40*curve));
+// Smooth, non-repeating projections of the rest-space circle and distance.
+// There is no lattice boundary or angular branch cut in either wave.
+fn compression_phase(p: vec3f, w: f32) -> vec3f {
+    let a = sin(dot(p,vec3f(8.3,5.1,2.7)));
+    let b = sin(dot(p,vec3f(-4.2,7.6,4.9))+1.2*a);
+    let c = sin(dot(p,vec3f(5.8,-10.3,3.1))+b);
+    let t = w-0.5;
+    return vec3f((4.35+1.52*b)*t+0.53*a+0.29*c,
+                 (6.35-1.23*c)*t+0.54*b-0.38*a+0.36, c);
+}
+
+// Weights for two sets of partial folds. An individual groove can fade
+// into its neighbour as the pressure and spacing change around the exit.
+fn bark_compression(phase: vec3f, w: f32, cycles: f32, ridge: f32, up: f32) -> vec3f {
+    let load = 1.0-0.83*smoothstep(-0.10,0.80,up);
     let envelope = 4.0*w*(1.0-w);
-    return groove*groove*groove*envelope*envelope * (1.0-smoothstep(0.2,0.5,cycles))
-        * (0.55+0.45*smoothstep(0.004,0.032,ridge)) * (0.65+0.35*max(0.0,-up));
+    let depth = load * envelope*envelope * (1.0-smoothstep(0.09,0.29,cycles))
+        * (0.55+0.45*smoothstep(0.004,0.032,ridge));
+    let split = smoothstep(-0.90,0.90,0.65*phase.z+0.93*sin(phase.x*2.65+phase.z));
+    let weight = depth*vec2f(1.0-split, 0.92*split);
+    let angle = 6.2831853*phase.xy;
+    let groove = 0.5+0.5*cos(angle);
+    // Negative phase derivatives and positive valley depth. Keep the
+    // bandwidth and arc masks out of the derivative.
+    return vec3f(9.424778*groove*groove*sin(angle)*weight, dot(weight,groove*groove*groove));
 }

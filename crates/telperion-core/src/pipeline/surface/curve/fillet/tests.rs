@@ -203,3 +203,25 @@ fn parent_chart_extremes_survive_the_wire_but_singular_codes_do_not() {
         assert!(Fillet::decode(&words).is_none());
     }
 }
+
+#[test]
+fn stored_collar_support_is_continuous_across_the_wire_and_azimuth_wrap() {
+    let f = fork(0.12, 90.).fillets.remove(0);
+    let mut words: [u32; Fillet::WORDS] = f.words().collect::<Vec<_>>().try_into().unwrap();
+    // Run index followed by the seven header words.
+    for tissue in [0_f32, 0.37, 1.] {
+        words[5] = tissue.to_bits();
+        let stored = Fillet::decode(&words).unwrap();
+        assert_eq!(stored.header[4], tissue);
+        assert_eq!(stored.meridians, f.meridians);
+        let along = f.meridians[0][0] as f64 + 0.4 * f.header[0] as f64;
+        let left = stored.sample(along, TAU - 1e-7).unwrap();
+        let right = stored.sample(along, 1e-7).unwrap();
+        assert!(left.support > 0. && (left.support - right.support).abs() < 1e-5);
+        assert!((left.return_at - right.return_at).abs() < 1e-5);
+    }
+    for bad in [-0.1_f32, 1.001, f32::NAN, f32::INFINITY] {
+        words[5] = bad.to_bits();
+        assert!(Fillet::decode(&words).is_none());
+    }
+}

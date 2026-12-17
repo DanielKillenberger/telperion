@@ -324,7 +324,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let frame = bark_frame_collar(in.world, in.surface, radius, bark_relief(radius, u.bark_detail.x)*flow);
     let w = in.radius_height_sky.w;
     let parent = parent_frame(in.world, in.parent, w, bark_relief(in.parent.w/max(w, 0.001), u.bark_detail.x)*flow);
-    let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, u.bark_detail.x, base_normal.y, frame); // BURL
+    let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, u.bark_detail.x, base_normal, in.world, max(length(nx),length(ny)), frame); // BURL
     var mat = hero_skin(in, frame, footprint, nx, ny);
     if (w > 0.001) {
         var bearer = in;

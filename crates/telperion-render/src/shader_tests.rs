@@ -274,9 +274,21 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     let axis = array(vec3f(0,1,0),vec3f(0,0,1),vec3f(-1,0,0),vec3f(1,0,0))[id.x/128u];
     let x = pack_maturity(axis.x, f32(code)/127.0);
     let p = vec3f(0.5);
-    let groove = bark_compression(p, f32(code)/127.0, 0.01, 0.04, -1.0);
-    let filtered = bark_compression(p, 0.5, 0.5, 0.04, -1.0) + bark_boss(p,0.30,true);
+    let w = f32(code)/127.0;
+    let phase = compression_phase(p,w);
+    let groove = bark_compression(phase,w,0.01,0.04,-1.0).z;
+    let filtered = bark_compression(phase, 0.5, 0.5, 0.04, -1.0).z + bark_boss(p,0.30,true);
     result[id.x] = vec4f(x, distance(axis, vec3f(x,axis.yz)), groove, filtered);
+
+    // Probe both sides of the old noise lattice boundary in the second
+    // projection, at a range of radii, heights and fillet positions.
+    let z = 0.13*f32(10u+id.x/16u)/0.41;
+    let q = vec3f(0.1+0.025*f32(id.x%16u),0.0,z);
+    let epsilon = vec3f(0.0,0.00001,0.0);
+    let a = bark_compression(compression_phase(q-epsilon,w),w,0.01,0.04,-1.0);
+    let b = bark_compression(compression_phase(q+epsilon,w),w,0.01,0.04,-1.0);
+    let top = bark_compression(phase,w,0.01,0.04,1.0);
+    result[id.x+512u] = vec4f(abs(a-b),top.z);
 }
 "#;
     let source = [
@@ -303,7 +315,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         &mut held,
         "maturity",
         wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-        512 * 16,
+        1024 * 16,
     );
     let output = held.unwrap();
     let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -324,7 +336,11 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     gpu.submit([encoder.finish()]);
     let raw = buffer::read(&gpu, &output).unwrap();
     let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    let (rows, checks) = rows.split_at(512);
     for (i, &[x, error, valley, filtered]) in rows.iter().enumerate() {
+        let [dx, dy, depth, top] = checks[i];
+        assert!(dx < 0.05 && dy < 0.05 && depth < 0.005, "{:?}", checks[i]);
+        assert!(top <= 0.2 * valley + 1e-6);
         assert!(x.is_normal() && error < 0.001);
         assert_eq!(x.to_bits() & 127, i as u32 % 128);
         assert_eq!(filtered, 0.);
