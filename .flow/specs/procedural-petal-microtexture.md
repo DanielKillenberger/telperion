@@ -24,3 +24,5 @@ Shading only. Leave growth, seed diversity, geometry, catalogue and fruit unchan
 The flower branch in foliage.wgsl replaces both atlas reads with neutral channels. Forest hero_pool.rs submits organs through Foliage. The existing HLSL generator translates material_math.wgsl. The shipped catalogue has twelve entries, three with explicit flowering rows.
 
 The host approved checking all twelve meshes and using the nine non-flowering presets plus Yoshino with its flowering override removed as the ten dormant scenes. Unreal receives the generated header only. No plugin consumer changes.
+
+On 17 Dec Daniel asked for clearly visible flowering improvements on shipped trees as well as the fixtures. Judge the depth, colour and texture of open blossoms by eye. Only the dormant views and generated meshes need to match the baseline.

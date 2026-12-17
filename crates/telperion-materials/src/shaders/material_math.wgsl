@@ -859,11 +859,11 @@ fn petal_surface(p: vec2f, pixel: vec2f, seed: vec2f, radial: vec2f) -> PetalSur
     let footprint = vec3f(3.0*span, 6.0*span + 2.4*pixel.x, 19.0*span);
     let weight = vec3f(1.0) - smoothstep(vec3f(0.16), vec3f(0.48), footprint);
     let ribs = dot(cos(phase)*weight, vec3f(0.66, 0.34, 0.18));
-    let tilt = dot(sin(phase)*weight, vec3f(0.075, 0.043, 0.024));
+    let tilt = dot(sin(phase)*weight, vec3f(0.112, 0.066, 0.041));
     let cell = sin(261.0*p.x + seed.y)*cos(176.0*p.y + seed.x)
         * (1.0 - smoothstep(0.15, 0.46, 42.0*pixel.x + 29.0*pixel.y));
-    let density = 0.13*age + 0.086*petal - 0.22*blush - 0.098*ribs + 0.025*cell;
-    let warmth = 0.12*blush + 0.058*(seed.y - 0.5) + 0.045*ribs;
+    let density = 0.21*age + 0.145*petal - 0.36*blush - 0.17*ribs + 0.038*cell;
+    let warmth = 0.23*blush + 0.105*(seed.y - 0.5) + 0.085*ribs;
     let tint = vec3f(density) + vec3f(0.45, -0.32, -0.72)*warmth;
     return PetalSurface(
         vec3f(1.0) + resolved*tint,

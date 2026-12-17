@@ -425,7 +425,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     if (flower && in.stalk < 0.5) {
         let silk = pow(1.0-saturate(abs(dot(n,eye))),3.0);
-        radiance += (0.06 + 0.045*nap)*silk*light.above;
+        radiance += (0.06 + 0.095*nap)*silk*light.above;
         let throat = u.sources[0].haze.z;
         let rim = smoothstep(0.02, 0.96, in.coord.x);
         radiance += u.emission.rgb * (1.0 - throat * (0.36 + 0.64 * rim) * (1.0 - 0.45 * abs(dot(geometric, eye))));
