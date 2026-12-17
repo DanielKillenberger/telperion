@@ -343,15 +343,27 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "algorithm",
-    "reason": "A share (presence, a place along the axis, a blend) held to the unit interval it is defined on; it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
     "reason": "The axis tangent's first segment midpoint: an index into the laid axis, never a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Guard the denominator during tangent transport near opposite directions."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": ". max ( LEAST )",
+    "classification": "numeric",
+    "reason": "Define the overlap ratio even for a cluster of sub-resolution florets."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": ". max ( skin . as_ref ( ) . map_or ( 0 . , | s | { s . level ( & mut e . level_indices , petal . levels . len ( ) - 1 - index ) } ) )",
+    "classification": "algorithm",
+    "reason": "Use the larger geometric error of the petal and ovary levels for selection."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
@@ -379,6 +391,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": ". min ( p . stamen_width * 3 . )",
+    "classification": "algorithm",
+    "reason": "Rachis thickness at an old-wood seat derives from the local twig radius and stamen scale."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
     "site": ". min ( smooth ( ( 1 . 0 - x ) / GROW ) )",
     "classification": "algorithm",
     "reason": "A floret grows in and fades by the lesser of its two ramps; a shape of the season, not a limit."
@@ -388,6 +406,12 @@
     "site": "const SEGMENTS : usize = 8 ;",
     "classification": "algorithm",
     "reason": "The segments an inflorescence axis is laid in: the resolution of one short curve, not a population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": "for c in & mut m [ . . 12 ] {",
+    "classification": "algorithm",
+    "reason": "Scale three basis columns of a four-column placement matrix."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
@@ -406,6 +430,12 @@
     "site": "if life < = 0 . 0 {",
     "classification": "algorithm",
     "reason": "A window of no length flowers never, as the row states."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": "if loaded > 0 . & & clearance < 1 . {",
+    "classification": "algorithm",
+    "reason": "Only shorten the loaded cluster where its envelope would touch soil."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
@@ -492,6 +522,54 @@
     "reason": "Join the margins across one petal arc."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": "const RINGS : u32 = 12 ;",
+    "classification": "algorithm",
+    "reason": "Latitude resolution of a single ovary surface shared by all fruit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": "const SIDES : u32 = 24 ;",
+    "classification": "algorithm",
+    "reason": "Longitude resolution of a single ovary surface shared by all fruit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": "for j in ( 0 . . RINGS ) . step_by ( step as usize ) {",
+    "classification": "algorithm",
+    "reason": "Index the latitude rings used by this detail level."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": "const SECTION : [ [ f64 ;",
+    "classification": "algorithm",
+    "reason": "Samples along one ovary meridian including both poles."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": "for k in ( 0 . . SIDES ) . step_by ( step as usize ) {",
+    "classification": "algorithm",
+    "reason": "Index the longitude samples used by this detail level."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": "if moment < = 0 . {",
+    "classification": "numeric",
+    "reason": "A stalk with zero load keeps its original heading."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/ground.rs",
+    "site": ". clamp ( - 1 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Keep the vertical component in the inverse cosine domain after rounding."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/ground.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The clearance ratio scales the cluster continuously from its seat to its full reach."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/ground.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
@@ -508,6 +586,12 @@
     "site": "for r in 0 . . rings . len ( ) as u32 - 1 {",
     "classification": "algorithm",
     "reason": "The quads between a stalk's consecutive rings, one per segment of the element's fixed nine-ring rachis or two-ring pedicel; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom_params.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The shared recruitment window yields a fractional presence."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/clumping.rs",
@@ -3076,6 +3160,36 @@
     "site": "while len - along > 1e - 9 {",
     "classification": "numeric",
     "reason": "A shoot is laid until its length is, to a nanometre of rounding; every internode has positive length, so the loop ends, and it sets no cap on a shoot's internodes (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Interpolation within a segment uses a unit fraction of the current station."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "One bud contributes its remaining fraction of the live stock."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
+    "site": "if seat . y < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "A reproductive seat must be above soil."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
+    "site": "if step < = 0 . | | delta . length_squared ( ) < 1e - 20 {",
+    "classification": "numeric",
+    "reason": "A collapsed span has no tangent for the outward direction."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
+    "site": "if transverse . length_squared ( ) < 1e - 20 {",
+    "classification": "numeric",
+    "reason": "Skip a singular transported side before normalization."
   },
   {
     "path": "crates/telperion-core/src/pipeline/input/folds.rs",
@@ -5704,5 +5818,119 @@
     "site": "if w < = 0 . | | rings . len ( ) < 2 {",
     "classification": "algorithm",
     "reason": "A collar needs stored tissue and a neighbouring ring."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Protect the two local secants against coincident stations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Protect the two local secants against coincident stations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Interpolate the bearer within the bracketing span."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". clamp ( 0 . , 2 . )",
+    "classification": "algorithm",
+    "reason": "Keep each cubic radius derivative within twice the local secant to prevent overshoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". clamp ( 0 . , 2 . )",
+    "classification": "algorithm",
+    "reason": "Keep each cubic radius derivative within twice the local secant to prevent overshoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". clamp ( 1 , bearer . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "Select an existing pair of adjacent points at either end of the bearer."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Round a grazing ray discriminant up to zero before taking its square root."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Keep the projected step finite for parallel axes. Their weld weight is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 1e - 8 )",
+    "classification": "numeric",
+    "reason": "Keep the normalized station finite for a coincident pair."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Protect station, radius and slope divisions from degenerate intervals."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Protect station, radius and slope divisions from degenerate intervals."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Protect station, radius and slope divisions from degenerate intervals."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". min ( 0 . 6 * p . centre . distance ( rings . last ( ) . unwrap ( ) . point . centre ) )",
+    "classification": "algorithm",
+    "reason": "Keep the rounded end within the last available stretch."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". min ( 32 . )",
+    "classification": "algorithm",
+    "reason": "Bound angular refinement of the tapered bud in the shared packed segment scan. This never restricts growth or the number of tips."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": "if dr . abs ( ) < 1e - 9 {",
+    "classification": "numeric",
+    "reason": "Treat a sub-nanometre change in radius as constant for differentiation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": "if len < 1e - 8 {",
+    "classification": "numeric",
+    "reason": "Avoid normalizing a zero radial vector or drawing a vanishing axial setback."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": "if len < 1e - 8 {",
+    "classification": "numeric",
+    "reason": "Avoid normalizing a zero radial vector or drawing a vanishing axial setback."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": "if rho < = 2 . | | rings . len ( ) < 2 | | ! rings [ rings . len ( ) - 2 ] . tube {",
+    "classification": "algorithm",
+    "reason": "Round only resolved tube ends with an adjacent ring available."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": "if w < = 0 . {",
+    "classification": "algorithm",
+    "reason": "Skip the correction outside its compact support."
   }
 ]

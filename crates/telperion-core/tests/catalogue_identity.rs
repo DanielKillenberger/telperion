@@ -92,8 +92,9 @@ fn every_preset_is_the_family_it_was() {
         // appends /surface/{cambialFluting,spiralGrain} (wires 404-405), and updates Laurelin & Telperion.
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
-        // Fused corolla adds three zero-valued bloom rows at 408–410.
-        15_312_488_167_099_956_985,
+        // Botanical fruit maturation appends wires 408–416.
+        // Fused corolla adds three zero-valued bloom rows at 417–419.
+        4_166_195_144_806_569_211,
         "{}",
         digest(&text)
     );
@@ -182,8 +183,9 @@ fn every_walk_is_the_walk_it_was() {
         // appends /surface/{cambialFluting,spiralGrain} (wires 404-405), and updates Laurelin & Telperion.
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
-        // Fused corolla adds three zero-valued bloom rows at 408–410.
-        7_650_573_587_360_357_705,
+        // Botanical fruit maturation appends wires 408–416.
+        // Fused corolla adds three zero-valued bloom rows at 417–419.
+        15_315_967_236_251_236_734,
         "{}",
         digest(&text)
     );
@@ -236,8 +238,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // and appends /surface/{cambialFluting,spiralGrain} (wires 404-405).
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
-        // Fused corolla adds three zero-valued bloom rows at 408–410.
-        4_296_738_623_252_950_945,
+        // Botanical fruit maturation appends wires 408–416.
+        // Fused corolla adds three zero-valued bloom rows at 417–419.
+        1_568_785_121_845_147_855,
         "{}",
         digest(&text)
     );
@@ -323,8 +326,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // and appends /surface/{cambialFluting,spiralGrain} (wires 404-405).
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
-        // Fused corolla adds three zero-valued bloom rows at 408–410.
-        16_256_651_558_332_681_585,
+        // Botanical fruit maturation appends wires 408–416.
+        // Fused corolla adds three zero-valued bloom rows at 417–419.
+        6_251_119_890_193_563_020,
         "{}",
         digest(&text)
     );

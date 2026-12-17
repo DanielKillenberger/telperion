@@ -59,8 +59,10 @@ fn within() -> Reference {
 fn a_raceme_seated_low_rests_its_florets_and_pedicels_as_one() {
     let (tree, p) = seated(0.12);
     let e = element(&p).unwrap();
-    let drawn = matrices(&tree, &p, None, None).unwrap();
-    let rested = matrices(&tree, &p, None, Some(within().step().y)).unwrap();
+    let drawn = matrices(&tree, &p, None, None).unwrap().0;
+    let rested = matrices(&tree, &p, None, Some(within().step().y))
+        .unwrap()
+        .0;
     let low = |m: &[f32; 16]| {
         (e.positions.iter())
             .map(|v| transform_point(m, *v).y)
@@ -101,8 +103,10 @@ fn a_raceme_seated_low_rests_its_florets_and_pedicels_as_one() {
 #[test]
 fn a_raceme_seated_clear_of_the_ground_keeps_every_bit() {
     let (tree, p) = seated(3.0);
-    let drawn = matrices(&tree, &p, None, None).unwrap();
-    let rested = matrices(&tree, &p, None, Some(within().step().y)).unwrap();
+    let drawn = matrices(&tree, &p, None, None).unwrap().0;
+    let rested = matrices(&tree, &p, None, Some(within().step().y))
+        .unwrap()
+        .0;
     let bits = |m: &[Matrix]| {
         m.iter()
             .map(|(m, r)| (m.map(f32::to_bits), *r))
@@ -130,8 +134,10 @@ fn a_thick_pedicel_rests_with_its_floret() {
         stamen_width: 0.01,
         ..p
     };
-    let drawn = matrices(&tree, &p, None, None).unwrap();
-    let rested = matrices(&tree, &p, None, Some(within().step().y)).unwrap();
+    let drawn = matrices(&tree, &p, None, None).unwrap().0;
+    let rested = matrices(&tree, &p, None, Some(within().step().y))
+        .unwrap()
+        .0;
     let at = |m: &[f32; 16]| Vec3::new(m[12].into(), m[13].into(), m[14].into());
     let (floret, _) = drawn[0];
     assert!(at(&floret).y > 0.0, "the pedicel's centreline is clear");
@@ -142,4 +148,123 @@ fn a_thick_pedicel_rests_with_its_floret() {
     for v in pedicel(&rested[0].0, &p) {
         assert!(v.y >= -BELOW, "a pedicel stands {} below", v.y);
     }
+}
+
+#[test]
+fn fruit_keeps_its_pedicels_on_a_low_hanging_rachis() {
+    let (mut tree, mut p) = seated(0.16);
+    tree.nodes[1].radius = 0.008;
+    p.rachis = 0.68;
+    p.pedicel = 0.1;
+    p.ovary_expansion = 7.6;
+    p.fruit_set = 1.;
+    p.season_advance = 0.55;
+    let inst = place_in(&tree, &p, None, within()).unwrap();
+    let element = element(&p).unwrap();
+    let rachis = inst.len() - 1;
+    let m = inst.matrix(rachis);
+    let heading = Vec3::new(m[4].into(), m[5].into(), m[6].into()).normalized();
+    let seat = inst.position(rachis);
+    let axis = Axis::laid(seat, heading, &p);
+    let share = f64::from(inst.development[rachis][3]) / 255.;
+    assert!(share > 0. && share < 1.);
+    for i in 0..rachis {
+        let m = inst.matrix(i);
+        let dir = Vec3::new(m[4].into(), m[5].into(), m[6].into()).normalized();
+        let foot = inst.position(i) - dir * (p.pedicel * share);
+        let (at, _) = axis.at((i as f64 + 0.5) / p.florets);
+        assert!(foot.distance(seat.lerp(at, share)) < 0.002);
+        for v in 0..element.positions.len() {
+            assert!(inst.organ_vertex(&element, i, v).y >= -BELOW);
+        }
+    }
+}
+
+#[test]
+fn fruit_that_never_sets_does_not_lift_a_low_flower() {
+    let (mut tree, mut p) = seated(0.12);
+    tree.nodes[1].radius = 0.008;
+    p.ovary_expansion = 12.;
+    p.stagger = 0.;
+    let plain = place_in(&tree, &p, None, within()).unwrap();
+    p.fruit_set = 0.0001;
+    let active = place_in(&tree, &p, None, within()).unwrap();
+    assert_eq!(plain.leaves, active.leaves);
+    p.fruit_set = 1.;
+    let start = p.opens + 0.75 * p.lasts;
+    let mut last = place_in(&tree, &p, Some(start), within()).unwrap();
+    for i in 1..=250 {
+        let next = place_in(&tree, &p, Some(start + f64::from(i) * 0.00005), within()).unwrap();
+        for k in 0..next.len() {
+            assert!(next.position(k).distance(last.position(k)) < 0.004);
+        }
+        last = next;
+    }
+    assert!(last.development[0][1] > 0);
+    p.stagger = 0.5;
+    for phase in [0.074, 0.081, 0.087] {
+        let mut prior = None;
+        for n in 0..=100 {
+            p.fruit_set = f64::from(n) / 100.;
+            let e = element(&p).unwrap();
+            let draws = place_in(&tree, &p, Some(p.opens + phase), within()).unwrap();
+            let tips = draws.len().saturating_sub(1);
+            for i in 0..tips {
+                for v in 0..e.positions.len() {
+                    assert!(draws.organ_vertex(&e, i, v).y >= -BELOW);
+                }
+            }
+            if let Some((count, point)) = prior {
+                if count == tips && tips > 0 {
+                    assert!(draws.position(0).distance(point) < 0.01);
+                }
+            }
+            if tips > 0 {
+                prior = Some((tips, draws.position(0)));
+            }
+        }
+    }
+    for petal_widest in [0.25, 0.7, 0.95] {
+        for petal_notch in [0., 0.05, 0.5] {
+            for ovary_expansion in [0.01, 4., 12.] {
+                element(&BloomParams {
+                    petal_widest,
+                    petal_notch,
+                    ovary_expansion,
+                    ..p
+                })
+                .unwrap();
+            }
+        }
+    }
+}
+
+#[test]
+fn fruit_appears_gradually_even_where_a_flower_cannot_clear_the_ground() {
+    for height in [0., 0.005] {
+        let (mut tree, mut p) = seated(height);
+        tree.nodes[1].radius = 0.008;
+        p.stagger = 0.;
+        p.fruit_set = 1.;
+        let start = p.opens + 0.75 * p.lasts;
+        let mut last = place_in(&tree, &p, Some(start), within()).unwrap();
+        assert!(!last.is_empty());
+        for i in 1..=250 {
+            let now = start + f64::from(i) * 0.00005;
+            let next = place_in(&tree, &p, Some(now), within()).unwrap();
+            assert_eq!(next.len(), last.len(), "height={height} step={i}");
+            for k in 0..next.len() {
+                assert!(next.position(k).distance(last.position(k)) < 0.004);
+            }
+            last = next;
+        }
+        assert!(last.development[0][1] > 0);
+    }
+}
+
+#[test]
+fn fruit_at_soil_has_no_clearance_even_when_the_axis_points_up() {
+    let seat = Vec3::ZERO;
+    let span = ground::Span::of(seat, &[seat, Vec3::Y]);
+    assert_eq!(ground::rest(seat, &span, &mut [], 0.001, 0.), 0.);
 }

@@ -138,7 +138,8 @@ pub(crate) struct ForestMaterialGpu {
     pub bark_tint: [f32; 4],
     /// Height-graded bark maturation: `(upper_bark_height, upper_bark_span, form variation, chroma variation)`.
     pub bark_height: [f32; 4],
-    /// Zero-based bark_atlas_layer, leaf_atlas_layer and two reserved words.
+    /// Bark and leaf atlas indices, then four UNORM16 lenticel parameters
+    /// over their supported ranges (density, length, strength, tint).
     pub atlas_layers: [u32; 4],
 }
 
@@ -151,8 +152,17 @@ impl ForestMaterialGpu {
         colouring: f64,
     ) -> Self {
         let v4 = |a: f64, b: f64, c: f64, d: f64| [a as f32, b as f32, c as f32, d as f32];
+        let pair = |x: f64, y: f64| {
+            let encode = |v: f64| (65535. * v.clamp(0., 1.)).round() as u32;
+            encode(x) | (encode(y) << 16)
+        };
         Self {
-            atlas_layers: [0; 4],
+            atlas_layers: [
+                0,
+                0,
+                pair(m.lenticel_density / 400., m.lenticel_length * 2.),
+                pair(m.lenticel_strength, 0.5 + 0.5 * m.lenticel_tint),
+            ],
             bark: v4(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
             bark_extra: v4(
                 m.bark_reflectance,

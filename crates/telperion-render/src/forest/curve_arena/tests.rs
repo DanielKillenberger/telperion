@@ -1629,11 +1629,18 @@ fn growing_sapling_keeps_fine_branches_after_trunk_crosses_cutoff() {
     curve.points.extend(branch.points);
     curve.runs.extend(branch.runs);
     assert_eq!(pack_tree_curve(&curve, false).1.len(), 1);
-    let (points, segments) = pack_tree_curve(&curve, true);
+    let (mut points, mut segments) = pack_tree_curve(&curve, true);
     let (hero_points, hero_segments) = pack_detail_tree_curve(&curve, &[0, 0]);
+    assert_eq!(points.len(), 4);
+    assert_eq!(segments.len(), 2);
+    assert!(sites::valid_tail(&[], &segments));
+    // Both pages keep both spans. Only the private page appends the
+    // directory and terminal flag for this fixture's unbranched trunk.
+    points.push([2, 0, 1, 0, 0, 0, 0, 0]);
+    points.push([1 << 31, 0, 0, 0, 0, 0, 0, 0]);
+    segments[0].flags |= sites::FLAG_DIRECTORY | sites::SHOOT;
     assert_eq!(points, hero_points);
     assert_eq!(segments, hero_segments);
-    assert_eq!(segments.len(), 2);
 }
 
 #[test]
@@ -1880,4 +1887,108 @@ fn measure_detail_pack() {
             segments.len()
         );
     }
+}
+
+#[test]
+fn shoot_links_preserve_bearer_only_on_private_detail_pages() {
+    let mut curve = synthetic_curve(3, 0.02, true);
+    for (i, p) in curve.points.iter_mut().enumerate() {
+        p.centre = Vec3::Y * (0.1 * i as f64);
+        p.along = p.centre.y;
+        p.radius = 0.02;
+        p.binormal = -Vec3::Z;
+    }
+    curve.points.extend([0., 0.08].map(|x| CurvePoint {
+        centre: Vec3::new(x, 0.1, 0.),
+        radius: 0.002,
+        along: 0.1 + x,
+        normal: Vec3::Y,
+        binormal: Vec3::Z,
+        sky_visibility: 1.,
+    }));
+    curve.runs.push(CurveRun {
+        first: 3,
+        count: 2,
+        largest_radius: 0.002,
+        parent: 0,
+        trunk: false,
+        root: false,
+        section: None,
+    });
+    let (pts, segs) = pack_detail_tree_curve(&curve, &[]);
+    assert_eq!(segs.len(), 3);
+    let tail = &pts[5..];
+    assert_eq!(tail[1][1], 0x8000_0001);
+    assert!(!sites::valid_tail(tail, &segs));
+    let (public, spans) = pack_tree_curve(&curve, true);
+    assert_eq!(public.len(), 4);
+    assert_eq!(spans.len(), 2);
+    assert!(sites::valid_tail(&[], &spans));
+}
+
+#[test]
+#[ignore = "mature detail upload census"]
+fn shoot_links_upload_bytes() {
+    let mut f = Preset::OregonWhiteOak.parameters();
+    f.skeleton.seed = 11;
+    f.age = 40.;
+    let curve = mesh::drawn(&f).unwrap().curve;
+    let (p, s) = pack_detail_tree_curve(&curve, &[]);
+    let (old, prev) = pack_tree_curve(&curve, true);
+    let bytes = (p.len() - old.len()) * 32 + (s.len() - prev.len()) * 8;
+    println!(
+        "points {} -> {}, segments {} -> {}, extra bytes {bytes}",
+        old.len(),
+        p.len(),
+        prev.len(),
+        s.len()
+    );
+}
+
+#[test]
+fn shoot_links_keep_a_short_turn_that_a_chord_would_drop() {
+    let mut tree = synthetic_curve(2, 0.045, true);
+    let (s, c) = 11f64.to_radians().sin_cos();
+    let axis = Vec3::new(c, s, 0.);
+    let joint = Vec3::X * 0.005;
+    for (centre, tangent, along) in [
+        (Vec3::ZERO, Vec3::X, 0.),
+        (joint, axis, 0.005),
+        (joint + axis * 0.095, axis, 0.1),
+    ] {
+        tree.points.push(CurvePoint {
+            centre,
+            along,
+            radius: 0.002,
+            normal: Vec3::Z,
+            binormal: tangent.cross(Vec3::Z),
+            sky_visibility: 1.,
+        });
+    }
+    tree.runs.push(CurveRun {
+        first: 2,
+        count: 3,
+        trunk: false,
+        root: false,
+        parent: 0,
+        section: None,
+        largest_radius: 0.002,
+    });
+    assert_eq!(pack_tree_curve(&tree, true).1.len(), 2);
+    assert_eq!(pack_detail_tree_curve(&tree, &[]).1.len(), 3);
+    // A continuing shoot has neither a socket nor a bud. Its resolved
+    // segments still use Hermite interpolation, with the same error bound.
+    tree.points[2].along = tree.points[1].along;
+    tree.points[3].along = tree.points[2].along + 0.005;
+    tree.points[4].along = tree.points[2].along + 0.1;
+    let mut next = tree.runs[1];
+    next.first = 5;
+    next.count = 2;
+    next.parent = 1;
+    tree.runs.push(next);
+    tree.points.extend_from_within(3..5);
+    tree.points[5].along = tree.points[4].along;
+    tree.points[6].along = tree.points[5].along + 0.095;
+    assert_eq!(tree.shoot_links()[1], 0);
+    assert_eq!(pack_detail_tree_curve(&tree, &[]).1.len(), 4);
 }

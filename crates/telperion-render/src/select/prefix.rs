@@ -14,6 +14,8 @@ pub(crate) const MIN_PREFIX_SHARE: f32 = 1e-4;
 /// Per-crown prefix state owned by `Select`.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Prefix {
+    // Development follows bud order, never the leaf prefix ordering.
+    developing: bool,
     /// Largest placement scale across the submitted crown (0 when empty).
     pub(crate) max_leaf_scale: f32,
     /// Bounding sphere of the crown reference box: centre, then radius.
@@ -30,6 +32,7 @@ pub(crate) struct Prefix {
 impl Default for Prefix {
     fn default() -> Self {
         Self {
+            developing: false,
             max_leaf_scale: 0.0,
             crown_sphere: [0.0; 4],
             explicit: None,
@@ -51,6 +54,7 @@ impl Prefix {
 
     /// Updates crown bounds and peak leaf scale from a newly submitted crown.
     pub(crate) fn submit(&mut self, instances: &Instances) {
+        self.developing = !instances.development.is_empty();
         let reference = instances.reference;
         self.max_leaf_scale = instances
             .leaves
@@ -86,7 +90,7 @@ impl Prefix {
         camera: &Camera,
         viewport: (u32, u32),
     ) -> (u32, f32) {
-        if instances == 0 || stalk_length > 0.0 {
+        if instances == 0 || stalk_length > 0.0 || self.developing {
             return (instances, 1.0);
         }
         let min_share = MIN_PREFIX_SHARE.max(1.0 / (instances as f32));
@@ -122,7 +126,7 @@ impl Prefix {
     /// prefix slices casters to `0..active`; automatic camera-distance prefix
     /// leaves the sun map camera-independent so camera motion stays cached.
     pub(crate) fn shadow(&self, instances: u32, stalk_length: f32) -> (u32, f32) {
-        if instances == 0 || stalk_length > 0.0 {
+        if instances == 0 || stalk_length > 0.0 || self.developing {
             return (instances, 1.0);
         }
         match self.explicit {

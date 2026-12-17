@@ -203,6 +203,14 @@ export interface Family {
     card: boolean;
   };
   material: {
+    /** Linear red reflectance of ripe skin. */
+    fruitRed: number;
+    /** Linear green reflectance of ripe skin. */
+    fruitGreen: number;
+    /** Linear blue reflectance of ripe skin. */
+    fruitBlue: number;
+    /** Ripe cuticle roughness from glossy to matte. */
+    fruitRoughness: number;
     /** The bark's own colour, a linear reflectance per channel, not a display (sRGB) value; every colour row is on this one scale (see the reference's header). Shipped barks run 0.017 (the beech's blue) to 0.78 (the birch's white). Raising a channel pushes mature bark toward that colour. */
     barkRed: number;
     /** The green channel of `bark_red`. */
@@ -435,6 +443,16 @@ export interface Family {
     bladeGrainStrength: number;
   };
   bloom: {
+    /** Surviving buds on aging wood that can initiate flowers. */
+    oldWoodFlowering: number;
+    /** Propensity for a floret to retain its ovary after flowering. */
+    fruitSet: number;
+    /** Radial ovary expansion in petal lengths. */
+    ovaryExpansion: number;
+    /** Axial growth relative to radial ovary expansion. */
+    axialExpansion: number;
+    /** Years after mid-bloom sampled in the absence of an explicit season. */
+    seasonAdvance: number;
     /** Florets on one inflorescence. The fractional part is the last floret's size, so a walk across counts grows one in by degree. */
     florets: number;
     /** Metres of the inflorescence's axis the florets stand along: zero is a cluster at the node, a few centimetres a raceme or catkin. */
@@ -998,6 +1016,10 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/element/axialSegments", label: "axial segments", kind: "count", optional: false, meaning: "Sections along the blade. More sections smooth the carrier's curvature and increase the number of triangles per leaf.", unit: "sections", low: 2, high: 64, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "advanced", dial: { window: [2, 64], step: 8 } },
   { path: "/element/crossSegments", label: "cross segments", kind: "count", optional: false, meaning: "How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf.", unit: "columns", low: 2, high: 64, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "advanced", dial: { window: [2, 64], step: 1 } },
   { path: "/element/card", label: "card", kind: "switch", optional: false, meaning: "A flat two-triangle card in place of the modelled blade: no outline, no cup or curl, no sections and no connector.", unit: "switch", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves" },
+  { path: "/material/fruitRed", label: "fruit red", kind: "real", optional: false, meaning: "Linear red reflectance of ripe skin.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/material/fruitGreen", label: "fruit green", kind: "real", optional: false, meaning: "Linear green reflectance of ripe skin.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/material/fruitBlue", label: "fruit blue", kind: "real", optional: false, meaning: "Linear blue reflectance of ripe skin.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/material/fruitRoughness", label: "fruit roughness", kind: "real", optional: false, meaning: "Ripe cuticle roughness from glossy to matte.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/material/barkRed", label: "bark red", kind: "real", optional: false, meaning: "The bark's own colour, a linear reflectance per channel, not a display (sRGB) value; every colour row is on this one scale (see the reference's header). Shipped barks run 0.017 (the beech's blue) to 0.78 (the birch's white). Raising a channel pushes mature bark toward that colour.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/barkGreen", label: "bark green", kind: "real", optional: false, meaning: "The green channel of `bark_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/barkBlue", label: "bark blue", kind: "real", optional: false, meaning: "The blue channel of `bark_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
@@ -1113,6 +1135,11 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/material/barkGrainStrength", label: "bark grain strength", kind: "real", optional: false, meaning: "How far the grain varies the bark's colour and tilts its normal.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`barkGrainScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/bladeGrainScale", label: "blade grain scale", kind: "real", optional: false, meaning: "The blade's cell grain, in cells per blade length; zero is none.", unit: "-", low: 0, high: 256, lowOpen: false, zero: false, applies: "`bladeGrainStrength` zero", reach: "mature", group: "bark", dial: { window: [0, 256], step: 20 } },
   { path: "/material/bladeGrainStrength", label: "blade grain strength", kind: "real", optional: false, meaning: "How far that grain varies the blade's colour and tilts its normal.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`bladeGrainScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/bloom/oldWoodFlowering", label: "old wood flowering", kind: "real", optional: false, meaning: "Surviving buds on aging wood that can initiate flowers.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no surviving buds", reach: "mature", group: "flowers" },
+  { path: "/bloom/fruitSet", label: "fruit set", kind: "real", optional: false, meaning: "Propensity for a floret to retain its ovary after flowering.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/ovaryExpansion", label: "ovary expansion", kind: "real", optional: false, meaning: "Radial ovary expansion in petal lengths.", unit: "petal lengths", low: 0, high: 12, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/axialExpansion", label: "axial expansion", kind: "real", optional: false, meaning: "Axial growth relative to radial ovary expansion.", unit: "ratio", low: 0.25, high: 4, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
+  { path: "/bloom/seasonAdvance", label: "season advance", kind: "real", optional: false, meaning: "Years after mid-bloom sampled in the absence of an explicit season.", unit: "years", low: 0, high: 1, lowOpen: false, zero: false, applies: "explicit season or no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/florets", label: "florets", kind: "real", optional: false, meaning: "Florets on one inflorescence. The fractional part is the last floret's size, so a walk across counts grows one in by degree.", unit: "florets", low: 1, high: 64, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/rachis", label: "rachis", kind: "real", optional: false, meaning: "Metres of the inflorescence's axis the florets stand along: zero is a cluster at the node, a few centimetres a raceme or catkin.", unit: "m", low: 0, high: 1, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/droop", label: "droop", kind: "real", optional: false, meaning: "How the axis turns from the bud's side as it grows: 1 hangs straight down, -1 stands up as a candle, 0 holds the side.", unit: "share", low: -1, high: 1, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
@@ -1317,5 +1344,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/sinuosity", label: "sinuosity", kind: "real", optional: false, meaning: "Horizontal heading wander amplitude and gentle vertical undulation along surface roots.", unit: "rad", low: 0, high: 1.5, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/forking", label: "forking", kind: "real", optional: false, meaning: "Expected area-conserving fork sites per 1.2 metres of surface root run.", unit: "1/1.2m", low: 0, high: 3, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "0788f6237165d88a";
+export const PARAMETERS_REVISION = "a9e07e48f2d2be10";
 export const CORE_VERSION = "0.1.0";

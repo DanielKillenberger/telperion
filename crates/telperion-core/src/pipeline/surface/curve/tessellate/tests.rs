@@ -509,6 +509,8 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
     let (mut curve, _) = twig();
     curve.runs[0].trunk = true;
     let ring = Ring {
+        pole: 0.,
+        socket: None,
         point: CurvePoint {
             centre: Vec3::new(0.7, 0.02, 0.0),
             radius: 0.05,
@@ -706,6 +708,8 @@ fn structural_exit_meets_parent_with_its_normal() {
     let mut t = Tessellation::default();
     curve.polygon(
         &Ring {
+            pole: 0.,
+            socket: None,
             point: curve.points[52],
             slope: 0.,
             sides: 32,
@@ -720,4 +724,207 @@ fn structural_exit_meets_parent_with_its_normal() {
     assert!((t.positions[0] - 0.5).abs() < 0.00012);
     assert!(t.normals[0] > 0.999, "parent dot {}", t.normals[0]);
     assert!(t.positions[1] > 2.14);
+}
+
+/// A living lateral, resolved close enough to see the turn of the end
+/// normal and the return into its bearer. No catalogue or growth involved.
+#[test]
+fn resolved_shoot_returns_to_its_bearer_and_closes_on_axis() {
+    let point = |centre, radius, along, normal, binormal| CurvePoint {
+        centre,
+        radius,
+        along,
+        normal,
+        binormal,
+        sky_visibility: 1.,
+    };
+    let run = |first, trunk, largest_radius| CurveRun {
+        first,
+        count: 2,
+        trunk,
+        largest_radius,
+        parent: if trunk { u32::MAX } else { 0 },
+        section: None,
+        root: false,
+    };
+    let curve = Curve::of_runs(
+        vec![
+            point(Vec3::ZERO, 0.01, 0., Vec3::Z, Vec3::X),
+            point(Vec3::Y * 0.2, 0.01, 0.2, Vec3::Z, Vec3::X),
+            point(Vec3::new(-0.002, 0.1, 0.), 0.003, 0.1, Vec3::Y, Vec3::Z),
+            point(Vec3::new(0.08, 0.1, 0.), 0.003, 0.18, Vec3::Y, Vec3::Z),
+        ],
+        vec![run(0, true, 0.01), run(2, false, 0.003)],
+    );
+    let view = Viewer {
+        pixels_per_metre: 12000.,
+        orthographic: true,
+        ..viewer(0.1)
+    };
+    let t = curve.tessellate(&view, 0.5, None).unwrap();
+    let vertices = t.positions.chunks_exact(3).zip(t.normals.chunks_exact(3));
+    assert!(
+        vertices.clone().any(|(p, n)| p[0] > 0.077
+            && p[0] < 0.08
+            && p[1] > 0.1005
+            && n[0] > 0.3
+            && n[1] > 0.3),
+        "missing rounded tip"
+    );
+    assert!(
+        vertices.clone().any(|(p, n)| (p[0] - 0.01).abs() < 0.0005
+            && p[1] > 0.103
+            && p[2].abs() < 1e-6
+            && n[0] > 0.85),
+        "missing socket"
+    );
+    // A radius back from the pole the living point must already have
+    // narrowed. A hemispherical plug would still have full girth.
+    assert!(vertices
+        .clone()
+        .any(|(p, _)| (p[0] - 0.077).abs() < 0.001 && (p[1] - 0.1).hypot(p[2]) < 0.002));
+    for (p, n) in vertices {
+        assert!(p.iter().chain(n).all(|v| v.is_finite()));
+        assert!(p[0] <= 0.080001);
+    }
+}
+
+#[test]
+fn resolved_shoot_is_monotone_at_nodes_and_a_continuation_has_no_bud() {
+    let (mut tree, _) = twig();
+    let a = tree.points[0];
+    let b = tree.points[1];
+    for (start, end) in [(0., 0.), (0.7, -2.), (-2., 0.4), (-0.01, -0.2)] {
+        let mut last = a.radius;
+        for k in 0..=100 {
+            let (p, slope) = shoot::taper(&a, &b, start, end, k as f64 / 100.);
+            assert!(p.radius <= last + 1e-12 && p.radius >= b.radius - 1e-12);
+            assert!(slope <= 1e-10);
+            last = p.radius;
+        }
+    }
+    let mut runs = vec![tree.runs[0]];
+    for parent in 0..2 {
+        let first = tree.points.len() as u32;
+        let mut p = *tree.points.last().unwrap();
+        tree.points.push(p);
+        p.along += 0.03;
+        p.normal = Vec3::Y;
+        p.binormal = Vec3::new(-0.6, 0., 0.8);
+        p.centre += tangent(&p) * 0.03;
+        tree.points.push(p);
+        runs.push(CurveRun {
+            first,
+            count: 2,
+            parent,
+            largest_radius: p.radius,
+            root: false,
+            trunk: false,
+            section: None,
+        });
+    }
+    let curve = Curve::of_runs(tree.points, runs);
+    let links = curve.shoot_links();
+    assert_eq!(links[1], 0, "no phantom wall beyond the last ring");
+    assert_eq!(links[1] & shoot::TIP, 0);
+    assert_ne!(links[2] & shoot::TIP, 0);
+}
+
+#[test]
+fn resolved_shoot_matches_a_profiled_bearer_and_conditions_grazing_exits() {
+    let curve = Curve {
+        height: 6.,
+        spiral_grain: 0.65,
+        furrow_depth: 0.04,
+        ..Curve::default()
+    };
+    let parent = CurvePoint {
+        centre: Vec3::Y,
+        normal: Vec3::X,
+        binormal: Vec3::Y,
+        radius: 0.055,
+        along: 1.,
+        sky_visibility: 1.,
+    };
+    let lo = CurvePoint {
+        centre: parent.centre - Vec3::Z,
+        along: 0.,
+        ..parent
+    };
+    let start = CurvePoint {
+        normal: Vec3::Y,
+        binormal: Vec3::Z,
+        radius: 0.003,
+        ..parent
+    };
+    let end = CurvePoint {
+        centre: parent.centre + Vec3::X * 0.16,
+        along: 1.16,
+        ..start
+    };
+    let socket = shoot::Socket::new(&start, &end, &lo, &parent, 40.);
+    assert_eq!(socket.weight, 1.);
+    for k in 0..24 {
+        let angle = std::f64::consts::TAU * k as f64 / 24.;
+        let (wall, n) = curve.vertex(&parent, angle, 0., false, false);
+        let (p, welded) = socket.weld(&start, wall, Vec3::Z, &curve);
+        assert!(n.dot(welded) > 0.999999);
+        assert!((p - wall).dot(n).abs() < 1e-8);
+    }
+    let grazing = CurvePoint {
+        binormal: -Vec3::X,
+        ..start
+    };
+    let short = CurvePoint {
+        centre: parent.centre + Vec3::X * 0.01,
+        ..end
+    };
+    for (a, b) in [(grazing, end), (start, short)] {
+        let socket = shoot::Socket::new(&a, &b, &lo, &parent, 40.);
+        assert_eq!(socket.weight, 0.);
+        assert!(socket.at.is_finite() && socket.step.is_finite());
+    }
+}
+
+#[test]
+fn resolved_shoot_at_the_end_of_a_thick_leader_needs_no_bearer_link() {
+    let mut points = vec![];
+    for i in 0..48 {
+        let along = i as f64 * 0.015;
+        points.push(CurvePoint {
+            centre: Vec3::Y * along,
+            radius: 0.003 + 0.04 * (1. - i as f64 / 47.),
+            along,
+            normal: Vec3::Z,
+            binormal: Vec3::X,
+            sky_visibility: 1.,
+        });
+    }
+    let tree = Curve::of_runs(
+        points,
+        vec![CurveRun {
+            first: 0,
+            count: 48,
+            trunk: true,
+            root: false,
+            section: None,
+            largest_radius: 0.043,
+            parent: u32::MAX,
+        }],
+    );
+    assert_eq!(tree.shoot_links(), [shoot::TIP]);
+    assert!(tree.clusters.len() > 1);
+    let view = Viewer {
+        orthographic: true,
+        pixels_per_metre: 6000.,
+        ..viewer(0.1)
+    };
+    for (i, _) in tree.clusters.iter().enumerate() {
+        let plan = tree.plan(i, &view, 0.5).unwrap();
+        assert_eq!(
+            plan.rings.last().unwrap().pole > 0.,
+            i + 1 == tree.clusters.len()
+        );
+        assert!(plan.rings.iter().all(|v| v.socket.is_none()));
+    }
 }

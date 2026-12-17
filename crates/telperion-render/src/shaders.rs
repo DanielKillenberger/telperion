@@ -57,12 +57,27 @@ pub(crate) fn sky() -> String {
 
 /// The crown's stage decodes a placement, so the decoder stands in front,
 /// then the organ's unit and its stalks (fn-253).
+#[cfg(test)]
 pub(crate) fn foliage() -> String {
+    foliage_variant(false)
+}
+
+pub(crate) fn foliage_variant(developing: bool) -> String {
     let stalk = include_str!("shaders/stalk.wgsl");
-    lit(&format!(
+    let source = lit(&format!(
         "{LEAF}\n{UNIT}\n{stalk}\n{}",
         include_str!("shaders/foliage.wgsl")
-    ))
+    ));
+    if developing {
+        // Shorten the hanging stalk before the ground clamp. The ordinary
+        // variant keeps its existing full-length clamp in rachis_vertex.
+        source.replace("vertex.y = max(vertex.y, 0.0);", "")
+    } else {
+        source
+            .split_inclusive('\n')
+            .filter(|line| !line.trim_end().ends_with("// FRUIT"))
+            .collect()
+    }
 }
 
 // Strip the additional varying and every use at source, so even a
@@ -87,6 +102,7 @@ pub(crate) fn wood_variant(smooth: bool, burls: bool) -> String {
         "{}\n{}\n{}\n{}",
         concat!(
             include_str!("shaders/chart.wgsl"),
+            include_str!("shaders/lenticel.wgsl"),
             include_str!("shaders/bark.wgsl")
         ),
         include_str!("shaders/plates.wgsl"),
@@ -136,6 +152,7 @@ pub(crate) fn curve(sites: bool, burls: bool) -> String {
             concat!(
                 include_str!("shaders/cambium.wgsl"),
                 include_str!("shaders/fillet.wgsl"),
+                include_str!("shaders/shoot.wgsl"),
                 include_str!("shaders/curve_emit.wgsl")
             )
         ),
@@ -154,6 +171,8 @@ pub(crate) fn forest_curve() -> String {
         include_str!("shaders/forest_fell.wgsl"),
         include_str!("shaders/cambium.wgsl"),
         include_str!("shaders/fillet.wgsl"),
+        include_str!("shaders/shoot.wgsl"),
+        include_str!("shaders/forest_shoot.wgsl"),
         include_str!("shaders/forest_curve.wgsl")
     )
     .to_string()
@@ -173,10 +192,12 @@ pub(crate) fn forest_wood() -> String {
         concat!(
             concat!(
                 include_str!("shaders/chart.wgsl"),
+                include_str!("shaders/lenticel.wgsl"),
                 include_str!("shaders/bark.wgsl")
             ),
             include_str!("shaders/forest_fell.wgsl"),
             include_str!("shaders/bark_storage.wgsl"),
+            include_str!("shaders/forest_sunlight.wgsl"),
             include_str!("shaders/forest_wood.wgsl")
         )
     ))
@@ -185,7 +206,10 @@ pub(crate) fn forest_wood() -> String {
 pub(crate) fn forest_foliage() -> String {
     lit(&format!(
         "{LEAF}\n{FELL}\n{}",
-        include_str!("shaders/forest_foliage.wgsl")
+        concat!(
+            include_str!("shaders/forest_sunlight.wgsl"),
+            include_str!("shaders/forest_foliage.wgsl")
+        )
     ))
 }
 
@@ -257,6 +281,7 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("scene", scene()),
         ("sky", sky()),
         ("foliage", foliage()),
+        ("developing_organ", foliage_variant(true)),
         ("wood", wood(false)),
         ("smooth wood", wood(true)),
         ("shadow", shadow()),

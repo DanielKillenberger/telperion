@@ -352,7 +352,9 @@ fn hash_foliage(f: &Foliage) -> u64 {
         thinned,
         source_prefix,
         sky_visibility,
+        development,
     } = instances;
+    assert!(development.is_empty(), "unexpected active fruit state");
     let mut h = Hasher::new();
     hash_element(&mut h, element);
     h.vec3(*min);

@@ -17,6 +17,7 @@ import {
   decodeNormals, deformPoint, LEAF_WORDS, leafTransform, leafWords,
   type Contact, type Family, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
 } from "telperion";
+import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, type Rgb, type Variation } from "./colour";
 
@@ -89,7 +90,12 @@ export class TelperionThreeTree extends Group {
     const had = this.children.length;
     super.copy(source, recursive);
     const copied = this.children.slice(had);
-    copied.forEach((child, k) => shadowed(child, source.children[k]));
+    copied.forEach((child, k) => {
+      const original = source.children[k];
+      shadowed(child, original);
+      if (original instanceof InstancedMesh && original.geometry.hasAttribute("aStage"))
+        child.onBeforeRender = original.onBeforeRender;
+    });
     this.meshes.push(...copied);
     for (const child of copied) if (child instanceof InstancedMesh) this.instanced.push(child);
     return this;
@@ -113,8 +119,9 @@ export class TelperionThreeTree extends Group {
 
 /** The tree `output` holds, coloured by the `family` it was built from. An
  * output carrying neither wood nor leaves, a malformed buffer or a material
- * row that is not a number is refused by name. */
-export function buildThreeTree(output: TreeOutput, family: Family): TelperionThreeTree {
+ * row that is not a number is refused by name. Pass the three/tsl module
+ * as `tsl` when drawing developing fruit with WebGPURenderer. */
+export function buildThreeTree(output: TreeOutput, family: Family, tsl?: typeof import("three/tsl")): TelperionThreeTree {
   if (!output.surface && !output.foliage) {
     throw Error("Tree output has neither a surface nor foliage: build it with { surface: true } or { foliage: true }");
   }
@@ -145,7 +152,9 @@ export function buildThreeTree(output: TreeOutput, family: Family): TelperionThr
   if (output.organ) {
     const { positions, indices, leaves, reference } = output.organ;
     const base: Rgb = [m.bloomFrontRed, m.bloomFrontGreen, m.bloomFrontBlue];
-    parts.push(placements("flowers", positions, indices, leaves, reference, material(leaf), base, variation));
+    const flowers = material(leaf);
+    const mesh = placements("flowers", positions, indices, leaves, reference, flowers, base, variation);
+    parts.push(mesh);
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (moving && output.surface) {
@@ -154,6 +163,13 @@ export function buildThreeTree(output: TreeOutput, family: Family): TelperionThr
   if (moving) {
     const shadow = { customDepthMaterial: own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking })), customDistanceMaterial: own(new MeshDistanceMaterial()) };
     for (const part of parts) shadowed(part, shadow);
+  }
+  if (output.organ?.development) {
+    const flowers = parts.at(-1)! as InstancedMesh;
+    const depth = own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
+    const distance = own(new MeshDistanceMaterial());
+    shadowed(flowers, { customDepthMaterial: depth, customDistanceMaterial: distance });
+    develop(flowers, output.organ, m, depth, distance, tsl);
   }
   return new TelperionThreeTree(parts, materials, moving);
 }

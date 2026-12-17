@@ -85,6 +85,7 @@ fn sample_profile(size: f32, long: f32, furrow: f32, smooth: bool, shape: f32) -
             "var<private> u: Uniforms;",
         )
     ) + include_str!("../src/shaders/chart.wgsl")
+        + include_str!("../src/shaders/lenticel.wgsl")
         + include_str!("../src/shaders/bark.wgsl")
         + include_str!("../src/shaders/plates.wgsl")
         + &probe;

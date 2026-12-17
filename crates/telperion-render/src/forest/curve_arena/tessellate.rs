@@ -517,7 +517,8 @@ impl TessellateSlot {
             (&pipelines.scan_local, &groups.scan_local, rx, ry),
             (&pipelines.scan_blocks, &groups.scan_blocks, 1, 1),
             (&pipelines.scan_add, &groups.scan_add, rx, ry),
-            (&pipelines.emit, &groups.emit, rx, ry),
+            // Two lanes per segment, 64 lanes per workgroup.
+            (&pipelines.emit, &groups.emit, rx, ry * 8),
         ] {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, group, &[]);

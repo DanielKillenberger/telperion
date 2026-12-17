@@ -65,6 +65,7 @@ pub(crate) struct ForestTree {
     pub(crate) material: MaterialParams,
     pub(crate) reflection: Reflection,
     pub(crate) stalk: [f32; 4],
+    pub(crate) fruit_load: f32,
     pub(crate) colouring: f64,
     pub(crate) section_roundness: f64,
     pub(crate) band_shares: BandShares,
@@ -172,6 +173,7 @@ impl ForestTree {
             material,
             reflection,
             stalk,
+            fruit_load,
         } = dressing;
         let local_bounds = packed.bounds;
         let world_bounds = placement.world_bounds(local_bounds);
@@ -248,6 +250,7 @@ impl ForestTree {
             atlas_layers,
             reflection,
             stalk,
+            fruit_load,
             colouring: 1.0,
             section_roundness: packed.section_roundness,
             band_shares,
@@ -278,6 +281,7 @@ impl ForestTree {
             material: self.material.clone(),
             reflection: self.reflection,
             stalk: self.stalk,
+            fruit_load: self.fruit_load,
         }
     }
 
@@ -386,6 +390,7 @@ impl ForestTree {
             material: &self.material,
             reflection: &self.reflection,
             stalk: self.stalk,
+            fruit_load: self.fruit_load,
             colouring: self.colouring,
             mask: false,
             section_roundness: self.section_roundness,
@@ -408,7 +413,13 @@ impl ForestTree {
         crate::scene::write_tree_uniforms(
             gpu,
             None,
-            Some((organ_buf, reference, radius, organ_prefix)),
+            Some((
+                organ_buf,
+                reference,
+                radius,
+                organ_prefix,
+                slot.organ.as_ref().is_some_and(|o| o.developing()),
+            )),
             &input,
             &local_camera,
             viewport,

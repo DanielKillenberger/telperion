@@ -173,6 +173,15 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   if (bloom.corollaFusion === undefined) bloom.corollaFusion = 0;
   if (bloom.bilateralSymmetry === undefined) bloom.bilateralSymmetry = 0;
   if (bloom.lowerLipScale === undefined) bloom.lowerLipScale = 0;
+  if (bloom.oldWoodFlowering === undefined) bloom.oldWoodFlowering = 0;
+  if (bloom.fruitSet === undefined) bloom.fruitSet = 0;
+  if (bloom.ovaryExpansion === undefined) bloom.ovaryExpansion = 1;
+  if (bloom.axialExpansion === undefined) bloom.axialExpansion = 1;
+  if (bloom.seasonAdvance === undefined) bloom.seasonAdvance = 0;
+  if (material.fruitRed === undefined) material.fruitRed = 0.55;
+  if (material.fruitGreen === undefined) material.fruitGreen = 0.06;
+  if (material.fruitBlue === undefined) material.fruitBlue = 0.02;
+  if (material.fruitRoughness === undefined) material.fruitRoughness = 0.45;
   if (surface.cambialFluting === undefined) surface.cambialFluting = 0;
   if (surface.spiralGrain === undefined) surface.spiralGrain = 0;
   if (material.leafFormVariation === undefined) material.leafFormVariation = 0;

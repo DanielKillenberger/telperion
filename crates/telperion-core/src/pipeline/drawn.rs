@@ -467,8 +467,7 @@ fn leaves(
 /// flower, the organ element and its florets, packed against the leaves'
 /// box (`foliage::bloom_box`), or their own
 /// where the tree has no leaf box; none where nothing flowers. The field's
-/// florets are these where the request draws the window's middle, its
-/// default (fn-316): placed once, they are taken.
+/// florets use the same season and placement, including fruit.
 fn organ(
     tree: &Tree,
     inputs: &Inputs,
@@ -476,13 +475,13 @@ fn organ(
     leaf: Option<foliage::Reference>,
     field: Option<Instances>,
 ) -> Result<Option<crate::mesh::Foliage>> {
-    if !request.leaves || tree.blooms.is_empty() {
+    if !request.leaves || (tree.blooms.is_empty() && tree.wood_blooms.is_empty()) {
         return Ok(None);
     }
     let element = foliage::bloom_element(&inputs.bloom)?;
     let p = &inputs.bloom;
     let instances = match (leaf, field) {
-        (Some(leaf), Some(placed)) if request.season.is_none() => {
+        (Some(leaf), Some(placed)) => {
             debug_assert_eq!(placed.reference, foliage::bloom_box(leaf, p));
             placed
         }

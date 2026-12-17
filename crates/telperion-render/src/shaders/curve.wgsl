@@ -5,7 +5,7 @@
 // measures the coarser scales and one chooses among them. One counts each
 // cluster at the scale chosen, three scan the counts into offsets, one walks
 // each cluster into ring records, one writes every ring's vertices and
-// indices, one thread a ring, and one writes the indirect draws.
+// indices, four lanes a ring, and one writes the indirect draws.
 //
 // Every buffer larger than a storage binding may hold is bound in slices:
 // the points, the ring records, the vertices and the indices in two each,
@@ -65,6 +65,8 @@ const LEVELS: u32 = 6u;
 const POINT_WORDS: u32 = 8u;
 const CLUSTER_WORDS: u32 = 17u;
 const SECTION_FLOATS: u32 = 28u;
+const LANES=4u;
+const EMIT_RINGS=64u/LANES;
 const VERTEX_FLOATS: u32 = 10u;
 const RECORD_WORDS: u32 = 24u;
 // totals: [scale * 4 + k] the four counts (rings, vertices, tube indices,
@@ -217,9 +219,9 @@ fn scan_blocks(@builtin(local_invocation_index) local: u32) {
     }
     if (local == 0u) {
         for (var k = 0u; k < 4u; k++) { atomicStore(&totals[CHOSEN_COUNTS + k], carry[k]); }
-        // One thread a ring, rows of at most 65,535 workgroups.
+        // LANES threads a ring, rows of at most 65,535 workgroups.
         let rings = min(carry.x, cfg.ring_budget);
-        let groups = max((rings + 255u) / 256u, 1u);
+        let groups = max((rings + EMIT_RINGS - 1u) / EMIT_RINGS, 1u);
         args[10] = min(groups, 65535u);
         args[11] = (groups + 65534u) / 65535u;
         args[12] = 1u;
@@ -257,13 +259,13 @@ fn rings(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_inde
 }
 
 // One ring's vertices and indices, from its record.
-@compute @workgroup_size(256)
+@compute @workgroup_size(64)
 fn emit(@builtin(workgroup_id) group: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>,
     @builtin(local_invocation_index) local: u32) {
-    let r = (group.x + group.y * groups.x) * 256u + local;
+    let r = (group.x + group.y * groups.x) * EMIT_RINGS + local/LANES;
     let rings = min(atomicLoad(&totals[CHOSEN_COUNTS]), cfg.ring_budget);
     if (r >= rings) { return; }
-    emit_ring(r);
+    emit_ring(r,local%LANES);
 }
 
 @compute @workgroup_size(1)
