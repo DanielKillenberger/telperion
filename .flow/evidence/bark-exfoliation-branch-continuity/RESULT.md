@@ -33,8 +33,23 @@ The generated parameter descriptions say “wood too thin for plates”. A follo
 
 ## RTX 3080 Vulkan comparisons
 
-- [Forks](forks.jpg) and [Hero](hero.jpg) show #280 above and the revised field below. From left, Rainbow Eucalyptus, broad-leaved Paperbark, London Plane and River Birch. The camera is 36° vertical, 1024², Bare, no figure. The fork targets (0.08, 1.89, 0.265) from (0.58, 1.825, 0.145) m. The Hero targets (0, 0.82, 0) from (0.64, 0.91, −0.64). Raw PNGs and RGBA buffers live in ignored raw/{before,after}/{fork,hero}.
-- In all four forks the leftward lateral was plain grey-brown. The new axial ribbons carry green, ochre and ochre-red along that lateral, thinning into grey. The three other studies respectively show tan and cream patches, pale olive plates and transverse rust-coloured strips. Thin crossing twigs still show shoot skin. The exact pixels changed in 236,300, 225,447, 234,680 and 242,577 positions. All four mature Hero RGBA buffers match byte for byte.
+- [Forks](forks.jpg) and [Hero](hero.jpg) show #280 above and the revised field below. From left, Rainbow Eucalyptus, broad-leaved Paperbark, London Plane and River Birch. The camera is 36° vertical, 1024², Bare, no figure. The fork targets (0.08, 1.89, 0.265) from (0.58, 1.825, 0.145) m. The Hero targets (0, 0.82, 0) from (0.64, 0.91, −0.64). Raw PNGs and RGBA buffers live in ignored raw/{before,optimized}/{fork,hero}.
+- In all four forks the leftward lateral was plain grey-brown. The new axial ribbons carry green, ochre and ochre-red along that lateral, thinning into grey. The three other studies respectively show tan and cream patches, pale olive plates and transverse rust-coloured strips. Thin crossing twigs still show shoot skin. The exact pixels changed in 236,300, 225,447, 234,679 and 242,579 positions. Mature Hero differs in 1, 1, 4 and 5 pixels respectively, each by at most one 8-bit level.
 - [Eight streamed trees](forest.jpg) use forest_grove placements via add_tree_streaming. Both rows show mixed grove, mixed birch, dormant grove and dormant birch. Four active trees change 7,457 grove pixels. The mature birch close-up and both dormant views remain byte-identical. Draw counts remain 12 and 13.
 - All eleven shipped presets matched every 1024² RGBA byte at seed 1. SHA-256 of their concatenated binary SHA-256 digests, sorted by preset ID, is 657722ccb0669f1f917349f533ed2b2a0bf15d9f7b5fac88f67073c58ef8daae.
 - The standalone shader test failed at “7 mm: 0” on #280 and passed with the new onset. All four bark_plates tests passed. On RTX 3080, the identical dyadic probe compiled through UE 5.9 libdxcompiler and WGSL measured max and p95 absolute errors of zero across 4,096 components. Use 512 samples with radius (1 + i mod 8)/256, along i/1024, footprint 1/8192 and phase 0.5. The initial taper test normalized the far mean by division and hit 0.50000006 on Vulkan. Checking the weighted mean directly avoids the extra rounding.
+
+## RTX 3080 timing and Studio
+
+On the same 1920×1080 views, use five ABBA blocks of 120-frame GPU medians per leg and calculate 100 × ((B₁ + B₂) / (A₁ + A₂) − 1). A is #280. Small changes are within run variation.
+
+| View | Five blocks (%) | Median (%) |
+|---|---|---:|
+| Hero dormant | +2.90, −3.91, −0.47, −1.27, −3.39 | −1.27 |
+| Hero active | −18.30, −17.80, −16.20, −16.46, −16.17 | −16.46 |
+| Forest dormant | −4.32, +0.01, −0.90, −1.29, −0.53 | −0.90 |
+| Forest active | −0.08, −0.14, −0.09, −0.35, −0.04 | −0.09 |
+
+The first active Hero run was +0.089%. Hero now skips bark_plate_identity where full replacement suppresses lip and base colour and identity tint is zero. Repeating that workload gave the second row above. Removing PEEL lines gives identical dormant source. Forest does not use this Hero path. The final binary passed 15 shader tests with two ignored.
+
+[Studio WebGPU](studio.jpg) shows the same branch on #280 above and this branch below. Headless Chromium reported NVIDIA on both visits. The camera used the live stage orbit with original Wasm substituted for the baseline. A reload interrupted an extra zoom after saving the matched baseline. Only the matched view is shown.
