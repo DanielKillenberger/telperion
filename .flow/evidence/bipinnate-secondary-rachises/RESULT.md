@@ -183,3 +183,17 @@ Rebuilt and inspected all 64 main RTX PNGs and 48 exploratory fits at 1024². Th
 The same headless Vulkan adapter (NVIDIA Ampere) ran the revised Studio and async Forest checks. Inspected mature Studio whole and leaf views and active 64-tree growth, movement, stop and 1.5 s later. All 64 matured. The active Creekside run uploaded 12 Heroes during motion (moving p95 16.8 ms), then 12 more after stop, with Hero count increasing from 4 to 15 (rolling p95 66.6 ms). The camera remained still during refinement. Both active browser scripts reported zero errors.
 
 Both stock live harnesses passed again. Studio exercised 11 presets, age, three views and two 601-frame orbits with worst wall interval 16.8 ms. The stationary spruce sample was marked contended. Landscape applied 10,120 growth steps to 256 trees in 30.9 s with 45 Hero uploads during growth, 9 in motion and 4 after stop (+1 Hero). Moving p50/p95/max frame intervals were 16.7/33.4/116.7 ms and peak memory was 822.9 MB. Zero errors. Inspected growth, motion and both stopped stills in raw/landscape.
+
+### Counterbalanced RTX 3080 timings
+
+Repeated the GPU protocol above on the revised build from 17:38:14 to 17:46:30 CET. Ten blocks alternated A B C C B A and B A C C A B for equal placement of both controls. Twenty launches per arm, 60 warm and 240 timed frames per view per launch. Retained all samples. Held the shared GPU lock and waited for nvidia-smi ≤3% before each launch. The second reading showed 0–2% on 59 runs and 13% on one. Preflight still renders excluded. Median of the 20 per-run medians and median of the 20 per-run p95s below. Control repeat is the within-block median absolute difference between repetitions of A or B, divided by the median of A.
+
+| View | Base median / p95 ms | Zero | Active | Zero vs base | Active vs zero | Control repeat |
+|---|---:|---:|---:|---:|---:|---:|
+| Hero | 7.31776 / 7.36819 | 7.31584 / 7.36883 | 6.97370 / 7.02170 | −0.026% | −4.677% | 0.163% |
+| Forest | 2.12134 / 2.13939 | 2.12288 / 2.14182 | 1.56198 / 1.57389 | +0.072% | −26.421% | 0.290% |
+| Close Forest | 7.31917 / 7.42733 | 7.32582 / 7.46125 | 8.07258 / 8.48614 | +0.091% | +10.193% | 0.327% |
+
+Active crown medians meet the +15% budget. Dormant differences are within repeat noise on both crown views. The Forest point estimate is 1.536 microseconds above zero. This meets zero within noise, with no claim that the measured difference is strictly negative. The first series' +2.99% Hero difference did not persist. The flowering Hero scene still exceeds 2 ms. The leaner active crown covers fewer pixels at distance. The closer Forest view resolves more triangles and costs more.
+
+Confirmed the same counts and upload sizes as above on all 60 launches. Median eight-tree growth/mesh/stream submission wall times were .7165 / .7195 / .7280 s (base/zero/active), median peak process RSS 444,412 / 446,414 / 431,972 KiB. The raw timing probe and 1024² original PNGs remain in the local ignored directory.
