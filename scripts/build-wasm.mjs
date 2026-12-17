@@ -8,7 +8,7 @@ const root = new URL('../', import.meta.url);
 const target = pathToFileURL(resolve(fileURLToPath(root), process.env.CARGO_TARGET_DIR ?? 'target') + '/');
 execFileSync('cargo', [
   'rustc', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'telperion-wasm',
-  '--', '-C', 'link-arg=--compress-relocations', '-C', 'link-arg=--strip-debug',
+  '--', '-C', 'opt-level=s', '-C', 'link-arg=--compress-relocations', '-C', 'link-arg=--strip-debug',
 ], { cwd: root, stdio: 'inherit', timeout: 600_000 });
 const source = new URL('wasm32-unknown-unknown/release/telperion_wasm.wasm', target);
 const { instance } = await WebAssembly.instantiate(await readFile(source), { env: { now: () => performance.now() } });

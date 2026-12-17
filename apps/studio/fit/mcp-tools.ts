@@ -78,9 +78,16 @@ function floweringStatus(params: GrowerParams, floret_instances: number) {
       }
     }
   }
-  const enabled = superEnabled && maxShare > 0;
+  const oldWood = params.family.bloom.oldWoodFlowering;
+  if (oldWood > 0) {
+    activePaths.push("/bloom/oldWoodFlowering");
+    maxShare = Math.max(maxShare, oldWood);
+  }
+  const enabled = maxShare > 0;
   const hint = floret_instances > 0
     ? undefined
+    : oldWood > 0 || params.family.bloom.seasonAdvance > 0 && enabled
+      ? "Check the sampled season, age and surviving dormant buds."
     : !superEnabled
       ? "Flowering is dormant: set /supernatural/enabled to true and at least one /supernatural/flowering/age0..age14 share > 0 (e.g. /supernatural/flowering/age12), or load a flowering preset such as telperion or laurelin."
       : maxShare <= 0

@@ -407,6 +407,53 @@ mod tests {
     }
 
     #[test]
+    fn fruit_survives_studio_and_forest_streaming() {
+        use crate::studio_wire::{decode_studio_packet, encode_studio_packet};
+        let mut family = telperion_core::presets::Preset::YoshinoCherry.parameters();
+        family.age = 12.;
+        family.supernatural.enabled = false;
+        family.bloom.old_wood_flowering = 1.;
+        family.bloom.season_advance = 0.55;
+        family.bloom.fruit_set = 1.;
+        family.bloom.rachis = 0.;
+        family.bloom.pedicel = 0.;
+        family.bloom.florets = 1.;
+        family.bloom.spread = 0.;
+        let mesh = mesh::drawn(&family).unwrap();
+        let organ = mesh.organ.as_ref().unwrap();
+        assert!(!organ.instances.is_empty());
+        assert!(organ
+            .instances
+            .development
+            .iter()
+            .all(|s| s[1] == 255 && s[2] == 255));
+        let bytes = encode_studio_packet(&mesh, 0., true).unwrap();
+        let decoded = decode_studio_packet(&bytes).unwrap();
+        assert_eq!(
+            decoded.mesh.organ.as_ref().unwrap().instances,
+            organ.instances
+        );
+        let bytes = crate::forest::wire::encode_tree_mesh(&mesh).unwrap();
+        assert!(crate::forest::wire::decode_tree_mesh(&bytes[..bytes.len() - 1]).is_err());
+        let (refined, _) = crate::forest::wire::decode_tree_mesh(&bytes).unwrap();
+        assert_eq!(refined.organ.as_ref().unwrap().instances, organ.instances);
+        let Some(mut forest) = forest() else { return };
+        let id = forest.add_tree_streaming(&mesh, &family, place(3)).unwrap();
+        image(&mut forest);
+        forest.policy.forced = Some(ForestTier::Hero);
+        forest.submit_hero_mesh(id, Arc::new(refined)).unwrap();
+        image(&mut forest);
+        assert!(forest
+            .hero_pool
+            .get(id)
+            .unwrap()
+            .organ
+            .as_ref()
+            .unwrap()
+            .developing());
+    }
+
+    #[test]
     fn streamed_atlas_shares_reuses_and_releases_layers() {
         let Some(mut forest) = forest() else { return };
         let mut family = Family::default();

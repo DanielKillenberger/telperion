@@ -78,9 +78,12 @@ export interface TreeOutput {
   /** The flowers, a second foliage beside the leaves: one flower mesh and
    * three Uint32 words a floret, decoded against `reference` by `./leaf`.
    * Present only where foliage was asked for and the tree flowers.
+   * Developing organs add paired vertex coordinates (x = 2 marks skin)
+   * and one word per placement. From low to high byte, normalized petal
+   * scale, skin scale, ripeness and stalk emergence, each divided by 255.
    * `limbIds` holds the limb nearest each floret's seat, where the tree was
    * built with `motion`. */
-  organ?: { positions: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array };
+  organ?: { coords?: Float32Array; development?: Uint32Array; positions: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array };
   /** Six f64 values per node: xyz, distal radius, proximal radius, base radius.
    * Three u32 values per node: parent (UINT32_MAX for root), branch, kind (0/1/2). */
   structure?: { values: Float64Array; topology: Uint32Array };
@@ -194,6 +197,11 @@ export class TreeEngine {
     if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics.surfaceChunks, outputs.motion), bounds: diagnostics.surfaceBounds };
     if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds };
     if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), leaves: u32(29), reference: diagnostics.organReference };
+    if (result.organ && e.buffer_len(36)) {
+      // coord.x = 2 marks skin. Bytes are petal scale, skin scale, ripeness, stalk growth.
+      result.organ.coords = f32(35);
+      result.organ.development = u32(36);
+    }
     if (outputs.motion) {
       if (result.foliage) result.foliage.limbIds = u32(31);
       if (result.organ) result.organ.limbIds = u32(32);

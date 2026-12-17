@@ -8,6 +8,46 @@ crate::catalogue::rows! {
     #[derive(Debug, Clone, Copy, PartialEq)]
     #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
     pub struct BloomParams in "/bloom" {
+        /// Surviving buds on aging wood that can initiate flowers.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub old_wood_flowering: f64 = "oldWoodFlowering" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 408,
+            check: input(Site::Bloom, 21, "old wood flowering"),
+            applies: "no surviving buds",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// Propensity for a floret to retain its ovary after flowering.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub fruit_set: f64 = "fruitSet" "share" Bounds::closed(0.0, 1.0) => [Expand] {
+            wire: 409,
+            check: input(Site::Bloom, 22, "fruit set"),
+            applies: "no flowering",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// Radial ovary expansion in petal lengths.
+        #[cfg_attr(feature = "json", serde(default = "unit_expansion"))]
+        pub ovary_expansion: f64 = "ovaryExpansion" "petal lengths" Bounds::closed(0.0, 12.0) => [Plan] {
+            wire: 410,
+            check: input(Site::Bloom, 23, "ovary expansion"),
+            applies: "no fruit set",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// Axial growth relative to radial ovary expansion.
+        #[cfg_attr(feature = "json", serde(default = "unit_expansion"))]
+        pub axial_expansion: f64 = "axialExpansion" "ratio" Bounds::closed(0.25, 4.0) => [Plan] {
+            wire: 411,
+            check: input(Site::Bloom, 24, "axial expansion"),
+            applies: "no fruit set",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// Years after mid-bloom sampled in the absence of an explicit season.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub season_advance: f64 = "seasonAdvance" "years" Bounds::closed(0.0, 1.0) => [Expand] {
+            wire: 412,
+            check: input(Site::Bloom, 25, "season advance"),
+            applies: "explicit season or no flowering",
+            dial: crate::catalogue::FLOWERS,
+        },
         /// Florets on one inflorescence. The fractional part is the last
         /// floret's size, so a walk across counts grows one in by degree.
         pub florets: f64 = "florets" "florets" Bounds::closed(1.0, 64.0) => [Expand] {
@@ -180,11 +220,21 @@ crate::catalogue::rows! {
     }
 }
 
+#[cfg(feature = "json")]
+fn unit_expansion() -> f64 {
+    1.0
+}
+
 impl Default for BloomParams {
     /// A small five-petalled blossom on a short stalk in spring: dormant
     /// until an age flowers.
     fn default() -> Self {
         Self {
+            old_wood_flowering: 0.0,
+            fruit_set: 0.0,
+            ovary_expansion: 1.0,
+            axial_expansion: 1.0,
+            season_advance: 0.0,
             florets: 1.0,
             rachis: 0.0,
             droop: 0.0,
@@ -223,4 +273,24 @@ fn petal_notch_refuses_out_of_range_depths_by_name() {
             Err(crate::Error::InvalidInput("bloom petal notch"))
         ));
     }
+}
+
+/// The share of flowering over which a bloom grows in past its draw. The
+/// draws stand on [0, 1 - WINDOW), so every bloom is whole at a share of 1
+/// and none grows in faster than any other.
+const WINDOW: f64 = 0.1;
+/// How grown a bloom of `share` is for its draw `u`: none until the share
+/// passes the draw, whole a window past it.
+pub(super) fn presence(share: f64, u: f64) -> f64 {
+    ((share - u * (1.0 - WINDOW)) / WINDOW).clamp(0.0, 1.0)
+}
+
+/// Reject unrecruited old-wood buds before reserving their floret stores.
+pub(crate) fn recruited(key: u64, share: f64) -> bool {
+    use crate::support::{
+        contract::{child, draw},
+        lineage_keys::BLOOM,
+    };
+    let sample = draw(child(key, BLOOM)) as f64 / (1u64 << 53) as f64;
+    presence(share, sample) > 0.
 }

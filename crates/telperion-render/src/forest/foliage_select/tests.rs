@@ -1144,6 +1144,7 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
     built.foliage = mesh::Foliage {
         element,
         instances: Instances {
+            development: Vec::new(),
             reference,
             leaves: vec![reference.pack(&m)],
             thinned: 0,
@@ -1285,6 +1286,7 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
     built3.foliage.element.levels[0].deviation = 0.10;
     built3.foliage.element.levels[1].deviation = 0.08;
     built3.foliage.instances = Instances {
+        development: Vec::new(),
         reference: tight_ref,
         leaves: vec![tight_ref.pack(&m)],
         thinned: 0,
@@ -1365,6 +1367,7 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
         1000.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 0.0, 0.0, 0.0, 0.0, 1000.0, 0.0, 0.0, 1.0, 0.0, 1.0,
     ];
     built4.foliage.instances = Instances {
+        development: Vec::new(),
         reference: tight_ref,
         leaves: vec![tight_ref.pack(&m_scaled)],
         thinned: 0,
@@ -1440,6 +1443,7 @@ fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
     base_built.foliage = mesh::Foliage {
         element: element.clone(),
         instances: Instances {
+            development: Vec::new(),
             reference: base_ref,
             leaves: vec![make_leaf(&base_ref, 10.0); 4],
             thinned: 0,
@@ -1455,6 +1459,7 @@ fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
     detail_built.foliage = mesh::Foliage {
         element,
         instances: Instances {
+            development: Vec::new(),
             reference: detail_ref,
             leaves: detail_leaves,
             thinned: 0,
@@ -1539,6 +1544,7 @@ fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
     built.foliage = mesh::Foliage {
         element,
         instances: Instances {
+            development: Vec::new(),
             reference,
             leaves: vec![reference.pack(&m); 4],
             thinned: 0,
@@ -1626,6 +1632,7 @@ fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
     built2.foliage = mesh::Foliage {
         element: two_lvl_elem,
         instances: Instances {
+            development: Vec::new(),
             reference: tight,
             leaves: vec![tight.pack(&m)],
             thinned: 0,

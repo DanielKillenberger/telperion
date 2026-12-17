@@ -26,11 +26,17 @@ for (let i = 0; i < organ.leaves.length / 3; i++) {
 }
 ```
 
-The petals' colours are the family's `/material/bloom*` rows, not part of the output.
+The family’s `/material/bloom*` rows give petal colour. Developing
+organs additionally return `coords` (two floats per vertex, x = 2 for
+skin) and `development` (one u32 per placement). Divide each byte by 255.
+The low byte scales petals and stamens before transformation, the next
+scales skin, then comes ripeness, then stalk emergence. Interpolate from
+green to `/material/fruit*` pigment with ripeness. A rachis uses the high
+bit of the third placement word and has no petal or skin geometry.
 
 ## In the field
 
-Both fields, the CPU entry's (`{ field: { n } }`) and `telperion/field`'s, count a flowering tree's florets per cell (fn-316): `answer.flowers: Float32Array`, the florets whose seat lies in the cell at the flowering window's middle, and `flags` bit 4 where there are any. Nothing a 0.1.4 reader used changed: the other answers are as they were, on the same grid. `telperion/field/voxelize`'s `Cubes` gains `flowers: Uint32Array`, cells drawn as flowers in place of foliage ([docs/field-package.md](field-package.md)).
+Both fields, the CPU entry's (`{ field: { n } }`) and `telperion/field`'s, count a flowering tree's florets per cell (fn-316): `answer.flowers: Float32Array`, the florets whose seat lies in the cell at the sampled season, including set fruit, and `flags` bit 4 where there are any. Nothing a 0.1.4 reader used changed: the other answers are as they were, on the same grid. `telperion/field/voxelize`'s `Cubes` gains `flowers: Uint32Array`, cells drawn as flowers in place of foliage ([docs/field-package.md](field-package.md)).
 
 ## Petal shading
 

@@ -58,8 +58,8 @@ A cell holds wood where its circumsphere meets a wood sweep, so a grid
 overstates the wood by at most half a cell's diagonal; a finer grid shrinks
 it.
 
-The flowers (fn-316) are the florets the drawn tree hangs at its flowering
-window's middle, each counted in the cell its seat (the floret's position)
+The flowers (fn-316) are the florets the drawn tree carries at its sampled
+season (mid-bloom plus `/bloom/seasonAdvance` by default), including fruit, each counted in the cell its seat (the floret's position)
 lies in; over the grid they sum to the tree's florets, and a tree that
 flowers nowhere answers zero everywhere. The grid's box holds every seat.
 

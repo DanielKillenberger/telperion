@@ -325,12 +325,22 @@ impl Select {
                 wgpu::BufferUsages::STORAGE,
                 bytemuck::cast_slice(&foliage.instances.leaves),
             );
-            if !foliage.instances.sky_visibility.is_empty() {
+            let development = &foliage.instances.development;
+            if !foliage.instances.sky_visibility.is_empty() || !development.is_empty() {
                 let raw = &foliage.instances.sky_visibility;
-                let padded_len = raw.len().div_ceil(4) * 4;
-                let mut padded = Vec::with_capacity(padded_len);
-                padded.extend_from_slice(raw);
-                padded.resize(padded_len, 255);
+                // The backing GPU buffers can retain capacity after a smaller
+                // submit. Interleave active words so no offset relies on allocation size.
+                let mut padded = Vec::new();
+                if development.is_empty() {
+                    padded.extend_from_slice(raw);
+                    padded.resize(raw.len().div_ceil(4) * 4, 255);
+                } else {
+                    padded.reserve(development.len() * 8);
+                    for (i, state) in development.iter().enumerate() {
+                        padded.extend_from_slice(state);
+                        padded.extend_from_slice(&[raw.get(i).copied().unwrap_or(255), 0, 0, 0]);
+                    }
+                }
                 buffer::write(
                     gpu,
                     &mut self.sky_vis,

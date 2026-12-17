@@ -92,7 +92,8 @@ fn every_preset_is_the_family_it_was() {
         // appends /surface/{cambialFluting,spiralGrain} (wires 404-405), and updates Laurelin & Telperion.
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
-        4_827_106_691_837_022_373,
+        // Botanical fruit maturation appends wires 408–416.
+        18_419_364_124_362_312_175,
         "{}",
         digest(&text)
     );
@@ -181,7 +182,8 @@ fn every_walk_is_the_walk_it_was() {
         // appends /surface/{cambialFluting,spiralGrain} (wires 404-405), and updates Laurelin & Telperion.
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
-        9_341_669_040_988_307_039,
+        // Botanical fruit maturation appends wires 408–416.
+        18_328_600_422_668_224_452,
         "{}",
         digest(&text)
     );
@@ -234,7 +236,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // and appends /surface/{cambialFluting,spiralGrain} (wires 404-405).
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
-        3_185_373_312_673_385_353,
+        // Botanical fruit maturation appends wires 408–416.
+        4_062_898_203_110_224_843,
         "{}",
         digest(&text)
     );
@@ -320,7 +323,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // and appends /surface/{cambialFluting,spiralGrain} (wires 404-405).
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
-        1_335_709_765_944_941_321,
+        // Botanical fruit maturation appends wires 408–416.
+        7_859_780_365_664_473_669,
         "{}",
         digest(&text)
     );

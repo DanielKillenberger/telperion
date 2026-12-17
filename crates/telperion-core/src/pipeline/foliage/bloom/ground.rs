@@ -4,10 +4,11 @@
 //! as the eight corners: its axis's samples, each floret's element corners
 //! and each pedicel's ends. The rachis the renderer rebuilds from the seat
 //! is not turned; its vertices are kept off the ground where they are drawn
-//! (`stalk.wgsl`).
+//! (`stalk.wgsl`). Developing clusters instead share one clearance
+//! scale for the floret and the entire articulated stalk.
 use super::super::rest::{best, margin, turned, upright};
 use super::Matrix;
-use crate::math::Vec3;
+use crate::math::{Transcendental, Vec3};
 
 /// The box of the points one inflorescence draws, as offsets from its seat.
 pub(super) struct Span {
@@ -70,14 +71,43 @@ impl Span {
 /// about the seat by the rotation that lifts them onto it, or lifts the
 /// lowest highest where none does. `step` is the stored box's position code
 /// in y.
-pub(super) fn rest(seat: Vec3, span: &Span, out: &mut [Matrix], step: f64) {
+pub(super) fn rest(seat: Vec3, span: &Span, out: &mut [Matrix], step: f64, weight: f64) -> f64 {
     let v = span.corners();
     let reach = v.iter().map(|v| v.length()).fold(0.0, f64::max);
     let t = seat.y.max(0.0) - margin(step, reach);
     if v.iter().all(|v| v.y >= -t) {
-        return;
+        return 1.;
     }
-    let d = upright(&v, &[t; 8]).unwrap_or_else(|| best(&v));
+    // A seat within the packing margin may have no pose that clears
+    // completely. Carry its existing rest shortfall only in proportion
+    // to the remaining petal pose, so a trace of fruit cannot erase it.
+    let clearance = |direction| {
+        let drop = v.iter().map(|p| -p.dot(direction)).fold(0., f64::max);
+        if t <= 0. {
+            // Even zero drop uses more than the encoding margin.
+            0.
+        } else if drop > 0. {
+            (t / drop).clamp(0., 1.)
+        } else {
+            1.
+        }
+    };
+    if weight == 0. {
+        return clearance(Vec3::Y);
+    }
+    let mut d = upright(&v, &[t; 8]).unwrap_or_else(|| best(&v));
+    let inherited = weight * (1. - clearance(d));
+    if weight < 1. {
+        let horizontal = Vec3::new(d.x, 0., d.z);
+        let toward = if horizontal.length_squared() < 1e-20 {
+            Vec3::new(0., 0., 1.)
+        } else {
+            horizontal.normalized()
+        };
+        let angle = d.y.clamp(-1., 1.).acos_fixed() * weight;
+        let (s, c) = angle.sin_cos_fixed();
+        d = Vec3::Y * c + toward * s;
+    }
     for (m, _) in out {
         for c in 0..3 {
             let column = Vec3::new(m[c * 4].into(), m[c * 4 + 1].into(), m[c * 4 + 2].into());
@@ -88,6 +118,9 @@ pub(super) fn rest(seat: Vec3, span: &Span, out: &mut [Matrix], step: f64) {
         let r = seat + turned(at - seat, d);
         (m[12], m[13], m[14]) = (r.x as f32, r.y as f32, r.z as f32);
     }
+    // Measure the actual intermediate pose. The vertical coordinate of
+    // a turned offset is its projection on the new up direction.
+    clearance(d) + inherited
 }
 
 #[cfg(test)]
