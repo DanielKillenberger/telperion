@@ -27,12 +27,24 @@ fn check_scaffolds(strength: f64, focus: f64, basitony: f64) {
         form.shoot_max_m = 0.85;
         let c = crate::mesh::drawn(&f).unwrap().curve;
         let mut shoulders = 0;
+        let mut lobes = 0;
+        let mut bough_lobes = 0;
+        assert!(c.fillets.iter().any(|f| f.header[4] > 0.));
+        assert!(c.fillets.iter().all(|f| f.valid()));
         for run in &c.runs {
             if run.root || run.count < 3 {
                 continue;
             }
             let pts = &c.points[run.first as usize..][..run.count as usize];
             let sites = CambialSite::on(&c.sites, run.first);
+            let clustered = sites
+                .iter()
+                .filter(|s| !s.strand() && (0.005..=0.025).contains(&s.fold))
+                .count();
+            lobes += clustered;
+            if !run.trunk {
+                bough_lobes += clustered;
+            }
             if !run.trunk && pts[1].radius > 0.08 {
                 assert!(pts[0].radius > pts[1].radius && pts[1].radius >= pts[2].radius);
                 shoulders += 1;
@@ -58,6 +70,10 @@ fn check_scaffolds(strength: f64, focus: f64, basitony: f64) {
                 );
             }
         }
+        assert!(
+            lobes >= 24 && bough_lobes > 0,
+            "seed {seed}: {lobes} lobes, {bough_lobes} on boughs"
+        );
         assert!(shoulders > 0 && !c.sites.is_empty());
         if seed == 1 {
             closed_scaffold(&c);

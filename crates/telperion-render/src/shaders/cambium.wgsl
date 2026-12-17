@@ -44,3 +44,12 @@ fn strand_profile(q: mat2x3<f32>, wd: vec2<f32>, slope: f32, strength: f32, cont
     }
     return MAX_FLUTE_AMP * strength * (wd.x*g + vec3(0.0,0.0,wd.y*slope*g.x));
 }
+
+// The two healing lobes have fold = .005 + .02 * tissue. Shoulders
+// and vascular strands never contribute to this field.
+fn lip_maturity(centre: f32, span: f32, lip: f32, along: f32) -> f32 {
+    if (lip < 0.005 || lip > 0.025) { return 0.0; }
+    let x = (along-centre)/span;
+    let q = max(0.0, 1.0-x*x);
+    return saturate((lip-0.005)*50.0)*q*q;
+}

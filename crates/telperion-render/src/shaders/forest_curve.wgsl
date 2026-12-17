@@ -526,6 +526,7 @@ fn scan_add(
 // looks (`0` off a face).
 var<private> fell_floor: f32 = -1e30;
 var<private> fell_ceiling: f32 = 1e30;
+var<private> ring_maturity: f32;
 var<private> fell_hinged: u32 = 0u;
 var<private> fell_face: f32 = 0.0;
 // The ring being emitted, where it is a cut's: each vertex slides along the
@@ -571,7 +572,8 @@ fn write_vertex(
     out_vertices[b + 8u] = select(radius, -radius, face);
     out_vertices[b + 9u] = bitcast<f32>(tree_id);
     let sky_u8 = u32(round(clamp(sky_vis, 0.0, 1.0) * 255.0)) & 0xFFu;
-    out_vertices[b + 10u] = bitcast<f32>((local_limb & 0xFFFFu) | (sky_u8 << 16u) | fell_hinged);
+    out_vertices[b + 10u] = bitcast<f32>((local_limb & 0xFFFFu) | (sky_u8 << 16u) | fell_hinged
+        | (u32(round(127.0*ring_maturity)) << 24u));
 }
 
 fn emit_ribbon_end(
@@ -698,6 +700,22 @@ fn emit_ring_vertices(
     tree_id: u32,
     local_limb: u32,
 ) {
+    // Crop the summation range once per ring. Keep the original
+    // order and include vascular strands regardless of axial support.
+    var first = sites.y;
+    var end = 0u;
+    var stored = 0.0;
+    for (var i = 0u; i < sites.y; i++) {
+        let b = (sites.x+i)*POINT_WORDS;
+        if (bitcast<f32>(points[b+6u]) > 0.0) {
+            let centre = bitcast<f32>(points[b+3u]);
+            let span = bitcast<f32>(points[b+4u]);
+            if (abs(p.along-centre) >= span) { continue; }
+            stored = max(stored, lip_maturity(centre,span,bitcast<f32>(points[b+7u]),p.along));
+        }
+        first = min(first,i);
+        end = i+1u;
+    }
     let r_match = tube_radius_match(sides);
     let r = base_r * r_match;
     var load_factor = 0.20 * smoothstep(0.014, 0.075, base_r)
@@ -720,9 +738,10 @@ fn emit_ring_vertices(
         let around = frame[1] * ca - frame[0] * sa;
         let rate = TAU * MAX_SPIRAL_TURNS * spiral_grain * inv_h;
         let wd = forest_cambial_weight_and_deriv(base_r, is_surface_root);
+        ring_maturity = stored;
         var q = mat2x3<f32>();
         var relief = vec3(0.0);
-        for (var j = 0u; j < sites.y; j++) {
+        for (var j = first; j < end; j++) {
             let b = (sites.x+j)*POINT_WORDS;
             let axis = bitcast<vec4<f32>>(vec4(points[b], points[b+1u], points[b+2u], points[b+3u]));
             let shape = bitcast<vec4<f32>>(vec4(points[b+4u], points[b+5u], points[b+6u], points[b+7u]));
@@ -733,7 +752,10 @@ fn emit_ring_vertices(
             }
         }
         var contact: Contact;
-        if (fillet != 0u) { contact = contact_at(fillet,p.along,angle); }
+        if (fillet != 0u) {
+            contact = contact_at(fillet,p.along,angle);
+            ring_maturity = max(ring_maturity,fillet_word(fillet+4u)*contact.share.x);
+        }
         let fp = eval_forest_profile(
             cambial_fluting,
             spiral_grain,

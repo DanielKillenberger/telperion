@@ -59,6 +59,7 @@ struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
+    @location(7) maturity: f32,
     @location(6) parent: vec4f,
     @location(2) surface: vec3<f32>,
     @location(3) radius_depth_height: vec4<f32>,
@@ -276,6 +277,7 @@ fn vertex(
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
     out.normal = world_nrm;
     out.world = world_pos;
+    out.maturity = f32((local_limb >> 24u) & 127u) / 127.0;
     out.parent = parent_varying(charts);
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
     var wood_depth = 0.0;
@@ -367,6 +369,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let dx_w = frame.dx;
     let dy_w = frame.dy;
     let fork_socket = socket_contact(n, dx_w, dy_w, nx, ny, radius)
+        * (1.0 - smoothstep(0.0, 0.38, in.maturity))
         * (1.0 - 0.90 * in.radius_depth_height.w)
         * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
@@ -439,6 +442,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
             * smoothstep(0.02, 0.14, mix(mat.bark_detail.w, mat.bark_profile.z, pa));
     }
     let parent = parent_frame(in.world, in.parent, w, flow);
+    let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, mat.bark_profile.x, n, in.world, max(length(nx),length(ny)), frame);
     let ss = screen_occlusion(in.clip.xy, in.world);
     let map_shadow = forest_sunlight(in.world, n, in.clip.xy);
     let shadow = min(map_shadow, ss.y);
@@ -468,6 +472,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         let tint = bark_pigment(mat, above, parent.surface, parent.radius, parent.footprint);
         bark = mix_skin(bark, forest_skin(bearer, mat, parent.frame, parent.footprint, nx, ny, tint), w);
     }
+    bark = apply_cambium(bark, relief, in.world, frame);
     let sample = bark.sample;
     let n_lit = sample.normal;
     let recess = max(-sample.height, 0.0);

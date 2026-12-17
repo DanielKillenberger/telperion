@@ -16,6 +16,8 @@ pub mod wgsl {
     /// Pure close-up PBR shader math (POM, micro-fibre, knot swirl, displacement,
     /// dual-lobe cuticle specular, leaf transmittance, volumetric sky visibility).
     pub const MATERIAL_MATH: &str = include_str!("shaders/material_math.wgsl");
+    /// Filtered relief on mature storage tissue.
+    pub const CAMBIAL_SKIN: &str = include_str!("shaders/cambial_skin.wgsl");
 
     /// Composed WGSL module for the 4-pass fracture bark compute bake.
     pub fn bark_bake_module() -> String {

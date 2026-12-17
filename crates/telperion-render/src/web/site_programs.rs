@@ -8,25 +8,33 @@ pub(super) type Compilation = Option<Rc<OnceCell<crate::Result<()>>>>;
 
 impl Live {
     pub(super) fn wood_ready(&mut self) -> Result<bool, JsError> {
-        if !self
+        let mut required = [false; 2];
+        for curve in self
             .trees()
-            .any(|tree| tree.wood.curve().is_some_and(|c| c.sites))
+            .filter_map(|tree| tree.wood.curve())
+            .filter(|c| c.sites)
         {
-            return Ok(true);
+            required[curve.burls as usize] = true;
         }
-        let result = self.site_programs.get_or_insert_with(|| {
-            let gpu = self.renderer.gpu().clone();
-            let cell = Rc::new(OnceCell::new());
-            let pending = cell.clone();
-            wasm_bindgen_futures::spawn_local(async move {
-                let _ = pending.set(compile_programs(&gpu, true).await);
+        for (i, needed) in required.into_iter().enumerate() {
+            if !needed {
+                continue;
+            }
+            let result = self.site_programs[i].get_or_insert_with(|| {
+                let gpu = self.renderer.gpu().clone();
+                let cell = Rc::new(OnceCell::new());
+                let pending = cell.clone();
+                wasm_bindgen_futures::spawn_local(async move {
+                    let _ = pending.set(compile_programs(&gpu, true, i == 1).await);
+                });
+                cell
             });
-            cell
-        });
-        match result.get() {
-            None => Ok(false),
-            Some(Ok(())) => Ok(true),
-            Some(Err(error)) => Err(JsError::new(&error.to_string())),
+            match result.get() {
+                None => return Ok(false),
+                Some(Ok(())) => (),
+                Some(Err(error)) => return Err(JsError::new(&error.to_string())),
+            }
         }
+        Ok(true)
     }
 }

@@ -35,6 +35,12 @@ impl Wood {
     ) -> Self {
         let shader = crate::shaders::module(gpu, "wood", crate::shaders::wood(false));
         let smooth = crate::shaders::module(gpu, "smooth wood", crate::shaders::wood(true));
+        let burls = crate::shaders::module(gpu, "burls", crate::shaders::wood_variant(false, true));
+        let smooth_burls = crate::shaders::module(
+            gpu,
+            "smooth burls",
+            crate::shaders::wood_variant(true, true),
+        );
         Self {
             smooth_on: false,
             pinned: None,
@@ -46,7 +52,7 @@ impl Wood {
                 wind,
                 surface,
                 output,
-                [&shader, &smooth],
+                [&shader, &smooth, &burls, &smooth_burls],
             ),
         }
     }

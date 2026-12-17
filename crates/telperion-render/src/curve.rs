@@ -56,9 +56,9 @@ const PASSES: [(&str, &[u32]); 11] = [
 /// The passes' programs: made once per variant per device, on its first curve or when
 /// the page's renderer is created, and shared by every tree's curve
 /// (fn-243). In a browser they compile in the background.
-pub(crate) fn passes(gpu: &Gpu, sites: bool) -> &[Program] {
-    gpu.curve[usize::from(sites)].get_or_init(|| {
-        let module = crate::shaders::module(gpu, "curve", crate::shaders::curve(sites));
+pub(crate) fn passes(gpu: &Gpu, sites: bool, burls: bool) -> &[Program] {
+    gpu.curve[usize::from(sites) + usize::from(burls)].get_or_init(|| {
+        let module = crate::shaders::module(gpu, "curve", crate::shaders::curve(sites, burls));
         PASSES
             .iter()
             .map(|(entry, _)| {
@@ -78,7 +78,16 @@ pub(crate) fn passes(gpu: &Gpu, sites: bool) -> &[Program] {
     })
 }
 
+fn has_burls(curve: &Curve) -> bool {
+    curve.fillets.iter().any(|f| f.header[4] > 0.)
+        || curve
+            .sites
+            .iter()
+            .any(|s| !s.strand() && (0.005..=0.025).contains(&s.fold))
+}
+
 pub(crate) struct CurveGpu {
+    pub(crate) burls: bool,
     points: Owned,
     /// Words of points the first binding holds, and the points' bytes.
     point_slice: u64,
@@ -171,6 +180,11 @@ fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
         for _ in 0..telperion_core::surface::Fillet::SECTIONS {
             sections.push(std::array::from_fn(|_| words.next().unwrap_or(0.)));
         }
+        // Hero uses header word 4 for its site address. Move the
+        // tissue fraction just beyond the 520-word table into row padding.
+        const WORDS: usize = telperion_core::surface::Fillet::WORDS;
+        sections[start + WORDS / SECTION_FLOATS][WORDS % SECTION_FLOATS] = f.header[4];
+        sections[start][5] = 0.;
         if curve.sites.get(offset).is_some_and(|s| s.first == f.first) {
             sections[start][5] =
                 f32::from_bits(0x80000000 | ((curve.sections.len() + offset) as u32));
@@ -230,6 +244,7 @@ impl CurveGpu {
             point_bytes: words * 4,
             clusters: blocks.1,
             sections: sections(gpu, curve),
+            burls: has_burls(curve),
             sites: !curve.sites.is_empty() || !curve.fillets.is_empty(),
             count: clusters.len() as u32,
             demand: curve.demand(),
@@ -296,6 +311,7 @@ impl CurveGpu {
         self.point_slice = per_slice.min(words);
         self.point_bytes = words * 4;
         self.count = clusters.len() as u32;
+        self.burls = has_burls(curve);
         self.sites = !curve.sites.is_empty() || !curve.fillets.is_empty();
         self.demand = curve.demand();
         self.shape = [
@@ -411,7 +427,7 @@ impl CurveGpu {
         light: &crate::shadow::Light,
         need_sun: bool,
     ) -> Option<bool> {
-        let Some(pipelines) = compiled(gpu, self.sites) else {
+        let Some(pipelines) = compiled(gpu, self.sites, self.burls) else {
             self.views = None;
             return None;
         };
@@ -492,7 +508,7 @@ impl CurveGpu {
         encoder: &mut wgpu::CommandEncoder,
         side: Side,
     ) -> bool {
-        let (Some(_), Some(views)) = (compiled(gpu, self.sites), &self.views) else {
+        let (Some(_), Some(views)) = (compiled(gpu, self.sites, self.burls), &self.views) else {
             return false;
         };
         let (target, view) = match side {
@@ -515,7 +531,8 @@ impl CurveGpu {
         pass: &mut wgpu::ComputePass<'_>,
         side: Side,
     ) {
-        let (Some(pipelines), Some(_)) = (compiled(gpu, self.sites), &self.views) else {
+        let (Some(pipelines), Some(_)) = (compiled(gpu, self.sites, self.burls), &self.views)
+        else {
             return;
         };
         let target = match side {
@@ -634,8 +651,11 @@ impl CurveGpu {
 }
 
 /// The passes' pipelines, where every one has compiled.
-fn compiled(gpu: &Gpu, sites: bool) -> Option<Vec<&wgpu::ComputePipeline>> {
-    passes(gpu, sites).iter().map(Program::compiled).collect()
+fn compiled(gpu: &Gpu, sites: bool, burls: bool) -> Option<Vec<&wgpu::ComputePipeline>> {
+    passes(gpu, sites, burls)
+        .iter()
+        .map(Program::compiled)
+        .collect()
 }
 
 /// The camera's view as the passes and the CPU reference both read it: its

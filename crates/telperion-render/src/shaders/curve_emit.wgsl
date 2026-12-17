@@ -21,12 +21,15 @@ fn put_index(at: u32, value: u32) {
 // Surface clearance (fn-301): a vertex of wood other than a trunk's that
 // would stand below the ground is set onto it, its normal as it was.
 var<private> clear: bool;
+var<private> ring_maturity: f32; // BURL
 var<private> ring_run: u32;
 
 fn put(at: u32, position: vec3<f32>, normal: vec3<f32>, along: f32, angle: f32, radius: f32) {
     let b = at * VERTEX_FLOATS;
     let y = select(position.y, 0.0, clear && position.y < 0.0);
-    let v = array<f32, 10>(position.x, y, position.z, normal.x, normal.y, normal.z,
+    var nx = normal.x;
+    nx = pack_maturity(normal.x, ring_maturity); // BURL
+    let v = array<f32, 10>(position.x, y, position.z, nx, normal.y, normal.z,
         along, angle, radius, bitcast<f32>(ring_run));
     for (var k = 0u; k < 10u; k++) { put_float(b + k, v[k]); }
 }
@@ -179,6 +182,7 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
     let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
     let pos = p.centre + radial * width;
     if (CAMBIAL_SITES && fillet != 0u) {
+        ring_maturity = max(ring_maturity, sections[fillet+519u]*contact.share.x); // BURL
         *chart = contact_charts(*chart, contact);
         return weld(pos, p.centre, normalize(normal), contact);
     }
@@ -220,6 +224,7 @@ fn cap(at: u32, centre: u32, p: Point, start: u32, n: u32, away: f32) {
 }
 
 fn emit_ring(r: u32) {
+    ring_maturity = 0.0; // BURL
     let flags = record(r, 13u);
     if (flags == 0u) { return; }
     let is_trunk = (flags & TRUNK) != 0u;
@@ -263,8 +268,10 @@ fn emit_ring(r: u32) {
             }
             sites = site_window(site_tag, p.along);
         }
+        let stored = ring_storage(sites,p.along); // BURL
         for (var k = 0u; k < sides; k++) {
             let angle = TAU * f32(k) / f32(sides);
+            ring_maturity = stored; // BURL
             var at: array<vec3<f32>, 2>;
             var chart = vec3f(p.along, angle+grain_shift, p.radius);
             if (section != 0xFFFFFFFFu) {
@@ -277,6 +284,7 @@ fn emit_ring(r: u32) {
         v += sides;
         if ((flags & STRIP) != 0u) { t += zipper(t, previous.x, previous.y, polygon, sides); }
     }
+    ring_maturity = 0.0; // BURL
     if ((flags & RIBBON) != 0u) {
         var view = cfg.forward.xyz;
         if (cfg.orthographic == 0u && dot(p.centre - cfg.eye.xyz, p.centre - cfg.eye.xyz) > 0.0) {
@@ -314,4 +322,22 @@ fn emit_ring(r: u32) {
     if ((flags & CAP_END) != 0u) {
         cap(t, v, p, polygon, sides, 1.0);
     }
+}
+
+fn ring_storage(sites: vec2u, along: f32) -> f32 {
+    var m = 0.0;
+    for (var i = 0u; i < sites.y; i++) {
+        let b = sites.x + i*SECTION_FLOATS;
+        if (sections[b+6u] > 0.0) {
+            m = max(m, lip_maturity(sections[b+3u],sections[b+4u],sections[b+7u],along));
+        }
+    }
+    return m;
+}
+
+// Keep seven bits across storage and vertex fetch, even with FTZ.
+// The smallest magnitude is 2^-10. Preserve the sign for tiny negatives.
+fn pack_maturity(x: f32, m: f32) -> f32 {
+    let safe = select(max(x, 0.0009765625), min(x, -0.0009765625), x < 0.0);
+    return bitcast<f32>((bitcast<u32>(safe) & ~127u) | u32(round(127.0*saturate(m))));
 }

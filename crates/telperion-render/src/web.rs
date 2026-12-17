@@ -76,7 +76,7 @@ struct Live {
     /// Whether the picture changed since the last frame drew it (fn-246):
     /// an unchanged picture is not drawn again.
     redraw: crate::redraw::Redraw,
-    site_programs: site_programs::Compilation,
+    site_programs: [site_programs::Compilation; 2],
     /// Whether the most recent `frame()` call actually drew a whole frame into
     /// the swapchain, so synchronous canvas capture knows the buffer is fresh.
     last_frame_drew: bool,
@@ -206,9 +206,9 @@ fn frame_of(acquired: wgpu::CurrentSurfaceTexture) -> Result<wgpu::SurfaceTextur
 /// compiles them in the background: a synchronous compile on the first build
 /// held Chrome's GPU process until its watchdog ended it (fn-243). A program
 /// the browser refuses, or the device lost meanwhile, is the error by name.
-async fn compile_programs(gpu: &Gpu, sites: bool) -> Result<()> {
+async fn compile_programs(gpu: &Gpu, sites: bool, burls: bool) -> Result<()> {
     let [validation, memory] = gpu.scopes();
-    crate::curve::passes(gpu, sites);
+    crate::curve::passes(gpu, sites, burls);
     // An active curve can start compilation while the page is accepting
     // other uploads. Only capture errors from these pipeline requests.
     let (memory, validation) = (memory.pop(), validation.pop());
@@ -281,7 +281,7 @@ impl WebRenderer {
     pub fn create(canvas: HtmlCanvasElement) -> js_sys::Promise {
         future_to_promise(async move {
             let live = Live::new(canvas).await.map_err(js_error)?;
-            compile_programs(live.renderer.gpu(), false)
+            compile_programs(live.renderer.gpu(), false, false)
                 .await
                 .map_err(js_error)?;
             Ok(JsValue::from(Self {

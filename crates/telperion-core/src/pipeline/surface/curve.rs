@@ -317,6 +317,22 @@ pub(crate) fn traced_with_extra(
             && !tree.is_basal_reiter(paths.nodes[path.start + 1]))
         .then_some(k as usize)
     }));
+    // A mature exit can be free of healed wounds. Carry its own
+    // storage fraction in the previously reserved contact word.
+    if !tree.tissue.is_empty() {
+        for f in &mut out.fillets {
+            let run = out
+                .runs
+                .binary_search_by_key(&f.first, |r| r.first)
+                .unwrap();
+            let path = &paths.runs[order[run]];
+            f.header[4] = tree
+                .tissue
+                .get(paths.nodes[path.start + 1])
+                .copied()
+                .unwrap_or_default();
+        }
+    }
     let node_to_run = if track_nodes {
         let mut map = filled(paths.node_to_path.len(), 0)?;
         for (ni, &path_id) in paths.node_to_path.iter().enumerate() {
