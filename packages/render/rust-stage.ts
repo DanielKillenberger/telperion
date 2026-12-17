@@ -138,8 +138,6 @@ export interface Stage {
   /** Frames it only while this stage is still waiting to be framed - on
    *  its first tree, or on the next one after `frameNext`. */
   frameIfWaiting(): void;
-  /** Whether the stage is still waiting to be framed. */
-  waiting(): boolean;
   /** Asks for the next tree to arrive to be framed, for a caller that
    *  has just requested one and cannot frame it yet. */
   frameNext(): void;
@@ -589,7 +587,6 @@ export async function createStage(
     frameIfWaiting: () => {
       if (waitingToFrame) frame();
     },
-    waiting: () => waitingToFrame,
     frameNext: () => {
       waitingToFrame = true;
     },

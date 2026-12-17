@@ -279,7 +279,10 @@ async function drawSceneWithWorker(
       inFlight = null;
 
       if (!pace.current()) {
-        release(held);
+        // A cancelled plain step is still usable on resume. No picker, cuts
+        // or prefetched draws can be out of sync with this packet.
+        if (kind === "build" && !includePick) handle.setCommitted(packet.committed);
+        else release(held);
         return null;
       }
 

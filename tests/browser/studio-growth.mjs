@@ -79,6 +79,32 @@ try {
   await check(4);
   await button('Reframe').click();
   assert.notDeepEqual((await poses()).at(-1), zoom.at(-1));
+  // An accepted selection with no change must not leave a deferred frame.
+  await page.getByText('Trees', { exact: true }).first().click();
+  await button('european beech').click();
+  await ready();
+  await button('european beech').click();
+  await ready();
+  const selected = await poses();
+  await button('+1y').click();
+  await ready();
+  assert.deepEqual(await poses(), selected);
+
+  await page.getByText('Scene', { exact: true }).first().click();
+  await button('Obstacles & Pruning').click();
+  await page.locator('.env-scenes button').filter({ hasText: /topped/i }).click();
+  await page.locator('.progress').waitFor();
+  await ready();
+  assert.equal(await age.inputValue(), '45');
+  const scene = await poses();
+  assert.ok(scene.length > selected.length);
+  await button('Cut at year 25').click();
+  await ready();
+  assert.equal(await age.inputValue(), '25');
+  await button('Grow from here').click();
+  await page.waitForFunction(() => document.querySelector('#years').value === '27');
+  await button('Pause').click();
+  assert.deepEqual(await poses(), scene);
   assert.deepEqual(errors, []);
   console.log('PASS Studio growth, pause, edits and camera');
 } finally {

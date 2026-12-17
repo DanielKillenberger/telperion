@@ -307,6 +307,11 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
     current = false;
     expect(await next).toBeNull();
     expect(submittedAges).toEqual([1]);
+    const session = held.growth;
+    expect(session?.committed()).toBe(2);
+    await drawWithWorker(stage, held, "build", aged(2), pace(), runner, under([]));
+    expect(held.growth).toBe(session);
+    expect(submittedAges).toEqual([1, 2]);
   });
 
   it("pipelines step k+1 in the worker before waiting out step k's pacing floor", async () => {

@@ -24,7 +24,7 @@ export interface Host {
   look(orbit: Orbit): void;
   /** Frames the tree on the canvas now. */
   frame(): void;
-  /** Frames the next tree to arrive, as a preset or age change does by hand. */
+  /** Requests framing on a preset switch. Studio keeps the orbit for basic edits. */
   reframe(reason?: "basics"): void;
   /** Resolves once the page has drawn what was just asked of it. */
   settle(): Promise<void>;

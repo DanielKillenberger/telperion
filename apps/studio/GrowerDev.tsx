@@ -425,7 +425,12 @@ export function GrowerDev() {
   const bounds = stats?.bounds;
   const env = useEnvironment({
     stage: stageRef, held: heldRef, canvas: canvasRef, ready, params,
-    apply: applyLook,
+    apply: next => {
+      if (!applyLook(next)) return false;
+      // Scene cards replace the specimen and supply their own viewing side.
+      stageRef.current?.frameNext();
+      return true;
+    },
     grow: (age) => setParams((prev) => ({ ...prev, family: { ...prev.family, age } })),
     editing: tab === "Scene" && two.asked === null,
     paired: two.asked !== null,
@@ -443,7 +448,8 @@ export function GrowerDev() {
   /* One request to the stage: the tree built, grown in, or its year
      played. A newer one abandons it between its draws. */
   const { restored } = two;
-  const metaRef = useRef({ exploring: false, draftName: "", lookName: "", custom: false });
+  const framedSubject = useRef<string | null>(null);
+  const metaRef = useRef({ subject: "", exploring: false, draftName: "", lookName: "", custom: false });
   const [continuing, setContinuing] = useState(false);
   const advanced = useRef<GrowerParams | null>(null);
   const submit = useCallback((next: GrowerParams, kind: Kind | "advance", grown?: Scene, onSettled?: () => void) => {
@@ -451,6 +457,7 @@ export function GrowerDev() {
       stageRef.current?.setColliders?.(null);
     }
     // Retain a worker session even under open sky. Blend previews are one-shot.
+    const subject = metaRef.current.subject;
     const scene = grown ?? (metaRef.current.exploring ? undefined : { environment: OPEN_SKY });
     return cancelRef.current = buildsRef.current?.submit({
       params: next, kind: kind === "advance" ? "build" : kind, scene,
@@ -458,6 +465,7 @@ export function GrowerDev() {
       if (kind === "advance") {
         // Commit only after the worker has delivered the visible year.
         advanced.current = next;
+        envRef.current?.home();
         setParams(next);
       }
       setBuildError(null);
@@ -483,6 +491,10 @@ export function GrowerDev() {
       });
       restored();
       if (kind !== "advance") envRef.current?.succeeded();
+      // Decide on arrival so a refused or no-op selection cannot arm a
+      // camera reset for some later edit. Blend weights share one subject.
+      if (framedSubject.current !== null && framedSubject.current !== subject) stageRef.current?.frameNext();
+      framedSubject.current = subject;
       stageRef.current?.frameIfWaiting();
       onSettled?.();
     }, (error) => {
@@ -643,6 +655,7 @@ export function GrowerDev() {
   /* The age rebuilds through the same engine path as any dial. */
   const setAge = useCallback((age: number, mode: HistoryMode = "replace") => {
     markNav(mode);
+    envRef.current?.home();
     setParams((prev) => ({ ...prev, family: { ...prev.family, age } }));
   }, [markNav, setParams]);
 
@@ -670,7 +683,7 @@ export function GrowerDev() {
     setLookSpecies(null);
     setLookExplicitSeed(null);
     setLinkError(null);
-    if (applyLook({ ...presetToParams(preset), seed: edited.seed })) stageRef.current?.frameNext();
+    applyLook({ ...presetToParams(preset), seed: edited.seed });
     if (mobile) setOpen(false);
   }, [applyLook, edited.seed, markNav, mobile]);
 
@@ -721,28 +734,33 @@ export function GrowerDev() {
   const tree = useMemo(() => exploring ? "Tree-Space Blend" : params.library?.name ?? sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
   const cycle = useMemo(() => two.shown && cycleOf(presetOf(two.shown[0]), presetOf(two.shown[1])), [two.shown]);
   const draftName = exploring ? "" : draft.draft.common_name.trim();
-  metaRef.current = { exploring, draftName, lookName: look.opened?.name ?? "", custom: count > 0 };
+  const subject = exploring ? JSON.stringify(explorer.ids)
+    : JSON.stringify([tree, loadedCommunityRef.current, lookBaselineRef.current?.name]);
+  metaRef.current = { subject, exploring, draftName, lookName: look.opened?.name ?? "", custom: count > 0 };
   const pending = (params !== working && !refused) || two.status !== null || (env.pending && !isolated && !refused);
   const sceneChip = summary(env.environment);
   const age = params.family.age;
+  const displayedAge = isolated || env.locked ? age : env.at?.at ?? age;
   // Schedule from the last completed year. Cleanup cancels even an in-flight
   // packet before it can replace the tree the user paused on.
   useEffect(() => {
     if (!continuing) return;
-    if (age >= LAST_YEAR || pending || refused || fit.session || two.holding || exploring) {
+    if (pending) return;
+    if (displayedAge >= LAST_YEAR || refused || fit.session || two.holding || exploring) {
       setContinuing(false);
       return;
     }
     let cancel: (() => void) | undefined;
     const timer = window.setTimeout(() => {
-      const next = { ...params, family: { ...params.family, age: age + 1 } };
+      const year = displayedAge + 1;
+      const next = year === age ? params : { ...params, family: { ...params.family, age: year } };
       cancel = submit(next, "advance", isolated ? undefined : envRef.current?.scene({ kind: "grow" }));
     }, 500);
     return () => { window.clearTimeout(timer); cancel?.(); };
-  }, [continuing, params, age, pending, refused, fit.session, two.holding, exploring, isolated, submit]);
+  }, [continuing, params, age, displayedAge, pending, refused, fit.session, two.holding, exploring, isolated, submit]);
 
   const pauseOnEdit = (target: EventTarget) => {
-    if (continuing && target instanceof Element && !target.closest("canvas, .continue-growth")) {
+    if (continuing && target instanceof Element && target.closest(".age, input, textarea, select, .motion button:not(.continue-growth)")) {
       setContinuing(false);
     }
   };
@@ -973,7 +991,7 @@ export function GrowerDev() {
       setLookExplicitSeed(null);
       setLinkError(null);
       setTab("Trees");
-      if (applyLook({ ...presetToParams(presetById(action.presetId)), seed: edited.seed })) stageRef.current?.frameNext();
+      applyLook({ ...presetToParams(presetById(action.presetId)), seed: edited.seed });
     }
   }, [applyLook, edited.seed, markNav, two]);
 
@@ -1169,12 +1187,12 @@ export function GrowerDev() {
       </div>
     </aside>
     {paired ? <LightCycle stage={stage} listen={timeRef} cycle={cycle}/>
-      : exploring ? explorer.params && <Weights weights={explorer.weights}/> : <Dock key={loadAttempt} age={age} setAge={setAge} seed={seedText} setSeed={commitSeed} commitSeed={finalizeSeed} reroll={reroll}
+      : exploring ? explorer.params && <Weights weights={explorer.weights}/> : <Dock key={loadAttempt} age={displayedAge} setAge={setAge} seed={seedText} setSeed={commitSeed} commitSeed={finalizeSeed} reroll={reroll}
       view={view} setView={setView} frame={() => stageRef.current?.frame()}
       scene={scene} wind={windStrength => changeScene({windStrength})}
       busy={!ready || pending || refused || env.locked}
       continuing={continuing} toggleGrowth={() => setContinuing(value => !value)}
-      canContinue={!fit.session && !growing && age < LAST_YEAR}
+      canContinue={!fit.session && !growing && displayedAge < LAST_YEAR}
       play={kind => (isolated ? submit(params, kind) : env.at ? env.play(kind) : submit(params, kind, env.scene({ kind })))}
       marks={env.environment.cuts.map(cut => ({ year: cut.year, label: `Cut at year ${cut.year}`, open: () => {
         selectTab("Scene");
