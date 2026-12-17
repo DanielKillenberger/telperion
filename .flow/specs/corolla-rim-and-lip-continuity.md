@@ -14,3 +14,5 @@ Independent visual QA of dfe263116 vetoed the trumpet folds, crossing dorsal pet
 [Proof and studies](../evidence/fused-tubular-and-bilateral-corolla/RESULT.md)
 
 On 939e0f322 the adjacent-face check passed the trumpet, but the first refreshed redbud profile exposed folds within a lower petal. The extended test reproduced one at fusion 0 on edge (69, 87). Apply the same direction check across all redbud and rosemary study lips, including short margins.
+
+Adding the corolla after #280 moves the 60-row Studio list to eight pages. Keep the exact page count and check the same single-call search results. This is a test expectation change only.
