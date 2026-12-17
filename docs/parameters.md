@@ -405,9 +405,20 @@ Nearest neighbours and cell crossings in the clumping approximation.
 - dormant: `limbClumping` zero
 - blend: rounded to the nearest; dial: none: An approximation budget: neighbours and cell crossings the clumping search may spend (crates/telperion-core/src/foliage/placement.rs:85).
 
+### `/canopy/branchRosette`
+
+Propensity for vigorous living branch tips to retain a rosette, its dead fronds and leaf bases. At zero only stem apices qualify.
+
+- real, share, [0, 1], default 0
+- read by grow, plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 30, as invalid input `branch rosette`
+- dormant: no living branch tips or neither fronds nor retained bases
+- note: Scales placement with shoot vigour without changing branching or leaf-area allocation.
+- blend: linear; dial: `branch_rosette` (how readily vigorous branch tips retain rosettes and leaf bases), window its bounds (validated bound), steps 0.05 and 0.2
+
 ### `/canopy/rosetteFronds`
 
-Fronds the rosette bears at the apex of each stem. At zero no rosette stands. A fraction is split by a keyed draw at each apex, which bears the whole count either side of it (fn-277).
+Fronds the rosette bears at each eligible apex. At zero no rosette stands. A fraction is split by a keyed draw at each apex, which bears the whole count either side of it (fn-277).
 
 - real, fronds, [0, 128], default 0
 - read by grow, plan, expand; removed growth path: as the direct build
