@@ -41,6 +41,7 @@ struct ForestMaterialGpu {
     bark_tint: vec4<f32>,
     bark_height: vec4<f32>, // height, span, blade expansion and chroma variation
     atlas_layers: vec4<u32>, // bark, leaf, lenticel dimensions, strength/tint
+    shedding: array<vec4f, 4>,
 };
 
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;

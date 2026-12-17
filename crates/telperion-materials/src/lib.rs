@@ -15,7 +15,13 @@ pub mod wgsl {
     pub const LEAF_BAKE: &str = include_str!("shaders/leaf_bake.wgsl");
     /// Pure close-up PBR shader math (POM, micro-fibre, knot swirl, displacement,
     /// dual-lobe cuticle specular, leaf transmittance, volumetric sky visibility).
-    pub const MATERIAL_MATH: &str = include_str!("shaders/material_math.wgsl");
+    pub const SURFACE_MATH: &str = include_str!("shaders/material_math.wgsl");
+    /// Wood adds the plate network and age field. Keep them out of unrelated shaders.
+    pub const MATERIAL_MATH: &str = concat!(
+        include_str!("shaders/material_math.wgsl"),
+        "\n",
+        include_str!("shaders/exfoliation.wgsl")
+    );
     /// Filtered relief on mature storage tissue.
     pub const CAMBIAL_SKIN: &str = include_str!("shaders/cambial_skin.wgsl");
 

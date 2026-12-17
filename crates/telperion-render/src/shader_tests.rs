@@ -260,7 +260,8 @@ fn dormant_hero_has_no_maturity_transport_or_bark_calls() {
 
 #[test]
 fn cambial_maturity_survives_axis_normals_and_material_filtering() {
-    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+    use crate::Gpu;
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         return;
     };
     let emit = include_str!("shaders/curve_emit.wgsl");
@@ -297,7 +298,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         probe,
     ]
     .join("\n");
-    let raw = compute_probe(&gpu, source, 8, 1024);
+    let raw = probe_rows(&gpu, source);
     let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
     let (rows, checks) = rows.split_at(512);
     for (i, &[x, error, valley, filtered]) in rows.iter().enumerate() {
@@ -312,6 +313,126 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         }
     }
     assert!(rows.iter().any(|v| v[2] > 0.7));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn probe_rows(gpu: &crate::Gpu, source: String) -> Vec<u8> {
+    use crate::{buffer, shaders};
+    let shader = shaders::module(gpu, "material probe", source);
+    let pipeline = gpu
+        .device
+        .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("material probe"),
+            layout: None,
+            module: &shader,
+            entry_point: Some("probe"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+    let mut held = None;
+    buffer::reserve(
+        gpu,
+        &mut held,
+        "material probe",
+        wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+        1024 * 16,
+    );
+    let output = held.unwrap();
+    let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout: &pipeline.get_bind_group_layout(0),
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: output.buffer().as_entire_binding(),
+        }],
+    });
+    let mut encoder = gpu.encoder(&Default::default());
+    {
+        let mut pass = encoder.begin_compute_pass(&Default::default());
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.dispatch_workgroups(8, 1, 1);
+    }
+    gpu.submit([encoder.finish()]);
+    buffer::read(gpu, &output).unwrap()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn exfoliation_filters_age_and_keeps_lift_on_the_older_side() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+fn tissue(azimuth:f32, along:f32, radius:f32, pixel:f32, lift:f32) -> PeelResponse {
+    let arc = radius * vec2f(cos(azimuth),sin(azimuth));
+    return peel_response(arc, along, radius, vec2f(pixel), vec3f(0.0),
+        vec4f(1,0,0,1), vec4f(0,1,0,1), vec4f(0,0,1,0), vec4f(0.05,3,lift,0.02));
+}
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id: vec3u) {
+    let z = f32(id.x)*0.021;
+    let a = tissue(0.0,z,0.23,0.0001,1.0);
+    let b = tissue(6.2831853,z,0.23,0.0001,0.0);
+    let far = tissue(0.0,z,0.23,0.5,1.0);
+    let fine = tissue(0.0,z,0.01,0.0001,1.0);
+    result[id.x] = vec4f(a.fresh, length(a.slope), a.shadow, distance(a.pigment,b.pigment));
+    result[id.x+512u] = vec4f(far.fresh, length(far.slope)+far.shadow,
+        length(b.slope)+b.shadow, fine.amount);
+}
+"#;
+    let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
+    let raw = probe_rows(&gpu, source);
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    let (near, far) = rows.split_at(512);
+    assert!(far.iter().all(|v| *v == [0.5, 0., 0., 0.]));
+    assert!(near.iter().any(|v| v[1] > 0.01));
+    assert!(near.iter().any(|v| v[2] > 0.01));
+    for &[fresh, slope, shadow, seam] in near {
+        assert!((0.0..=1.0).contains(&fresh) && seam < 0.002);
+        assert_eq!(slope * shadow, 0.);
+    }
+    for quarter in 0..4 {
+        assert!(near.iter().any(|v| (4. * v[0]).floor() == quarter as f32));
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn exfoliation_walks_activation_anisotropy_and_pigment_knots() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id: vec3u) {
+    let x = f32(id.x) / 511.0;
+    let red = vec3f(1,0,0);
+    let green = vec3f(0,1,0);
+    let blue = vec3f(0,0,1);
+    let old = vec3f(0.0);
+    let age = f32(id.x % 4u) / 3.0;
+    let t = peel_response(vec2f(0.25,0), 0.68, 0.25, vec2f(0.0001), old,
+        vec4f(red,1),vec4f(green,x),vec4f(blue,0),vec4f(0.02 + 0.08*x,16*x,1,0.02));
+    result[id.x] = vec4f(peel_pigment(age,red,green,blue,old), t.amount);
+    result[id.x + 512u] = vec4f(t.pigment, t.fresh);
+}
+"#;
+    let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
+    let raw = probe_rows(&gpu, source.clone());
+    assert_eq!(raw, probe_rows(&gpu, source));
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    for (i, &[r, g, b, amount]) in rows[..512].iter().enumerate() {
+        assert_eq!(
+            [r, g, b],
+            [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.], [0., 0., 0.]][i % 4]
+        );
+        assert!((amount - i as f32 / 511.).abs() < 1e-6);
+        assert!(rows[i + 512].iter().all(|v| (0.0..=1.0).contains(v)));
+        assert!(rows[i + 512][3] <= amount);
+    }
 }
 
 fn compute_probe(gpu: &crate::Gpu, source: String, groups: u32, rows: u64) -> Vec<u8> {

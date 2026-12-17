@@ -143,6 +143,7 @@ struct Uniforms {
     contact: [f32; 4],
     /// The contact impulses ringing in the twigs (`wind.wgsl`).
     twig: [crate::wind::TwigImpulseSlot; 8],
+    shedding: [[f32; 4]; 4],
 }
 
 /// The room and the light every pipeline draws under. Owns the one uniform

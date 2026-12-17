@@ -508,6 +508,7 @@ fn build_uniforms(
             sources: input.lighting.sources,
             ..Default::default()
         },
+        shedding: telperion_materials::inputs::peel_inputs(m),
         atlas_layers: [input.atlas_layers[0], input.atlas_layers[1], 0, 0],
         contact: [
             f32::from(u8::from(input.contact_posed)),

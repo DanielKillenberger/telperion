@@ -306,6 +306,7 @@ impl ForestRenderer {
                         indices,
                         indirect_args,
                         tris,
+                        self.gpu_table.exfoliating(),
                         crossfade,
                     );
                     stats.draw_calls += drawn.draw_calls;

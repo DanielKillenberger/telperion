@@ -12,6 +12,13 @@ fn the_material_row_travels_the_wire_and_is_refused_by_field_name() {
         let mut value = metadata(&family);
         assert_eq!(value, metadata(&parse(&value).unwrap()));
         for (trait_name, set) in [
+            ("exfoliation", json!(0.7)),
+            ("peelEarlyRed", json!(0.7)),
+            ("peelEarlyGreen", json!(0.7)),
+            ("peelEarlyBlue", json!(0.7)),
+            ("peelLateRed", json!(0.7)),
+            ("peelLateGreen", json!(0.7)),
+            ("peelLateBlue", json!(0.7)),
             ("barkRed", json!(0.4)),
             ("barkRoughness", json!(0.45)),
             ("leafFrontGreen", json!(0.3)),
@@ -31,6 +38,13 @@ fn the_material_row_travels_the_wire_and_is_refused_by_field_name() {
     // A value off its range and a range that runs backwards are both
     // refused by the wire, each naming what was wrong with it.
     for (trait_name, bad, message) in [
+        ("exfoliation", json!(1.1), "bark exfoliation"),
+        ("peelEarlyRed", json!(1.1), "bark peel early red"),
+        ("peelEarlyGreen", json!(1.1), "bark peel early green"),
+        ("peelEarlyBlue", json!(1.1), "bark peel early blue"),
+        ("peelLateRed", json!(1.1), "bark peel late red"),
+        ("peelLateGreen", json!(1.1), "bark peel late green"),
+        ("peelLateBlue", json!(1.1), "bark peel late blue"),
         ("barkRed", json!(1.5), "bark red"),
         ("barkRoughness", json!(-0.1), "bark roughness"),
         ("leafFrontGreen", json!(2.0), "leaf front green"),

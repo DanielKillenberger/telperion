@@ -454,6 +454,41 @@ mod tests {
     }
 
     #[test]
+    fn streamed_exfoliation_tracks_live_materials_only() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = telperion_core::presets::Preset::SilverBirch.parameters();
+        family.age = 16.;
+        let mesh = mesh::drawn(&family).unwrap();
+        for id in 0..8 {
+            forest
+                .add_tree_streaming(&mesh, &family, place(id))
+                .unwrap();
+        }
+        let before = image(&mut forest);
+        let atlas = forest.gpu_bytes().material_atlas;
+        assert!(!forest.gpu_table.exfoliating());
+        let mut active = family.clone();
+        active.material.exfoliation = 1.;
+        active.material.peel_early_red = 1.;
+        active.material.peel_late_green = 1.;
+        for id in [3, 4] {
+            forest
+                .update_tree_streaming(id, &mesh, &active, place(id))
+                .unwrap();
+            assert!(forest.gpu_table.exfoliating());
+        }
+        assert_ne!(before, image(&mut forest));
+        assert_eq!(forest.gpu_bytes().material_atlas, atlas);
+        for id in [4, 3] {
+            forest
+                .update_tree_streaming(id, &mesh, &family, place(id))
+                .unwrap();
+            assert_eq!(forest.gpu_table.exfoliating(), id == 4);
+        }
+        assert_eq!(before, image(&mut forest));
+    }
+
+    #[test]
     fn streamed_atlas_shares_reuses_and_releases_layers() {
         let Some(mut forest) = forest() else { return };
         let mut family = Family::default();

@@ -111,7 +111,7 @@ impl ForestTreeGpu {
     }
 }
 
-/// Deduplicated material row read by batched forest shaders (`368` bytes, 16-byte aligned).
+/// Deduplicated material row read by batched forest shaders (`432` bytes, 16-byte aligned).
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestMaterialGpu {
@@ -141,6 +141,7 @@ pub(crate) struct ForestMaterialGpu {
     /// Bark and leaf atlas indices, then four UNORM16 lenticel parameters
     /// over their supported ranges (density, length, strength, tint).
     pub atlas_layers: [u32; 4],
+    pub shedding: [[f32; 4]; 4],
 }
 
 impl ForestMaterialGpu {
@@ -163,6 +164,7 @@ impl ForestMaterialGpu {
                 pair(m.lenticel_density / 400., m.lenticel_length * 2.),
                 pair(m.lenticel_strength, 0.5 + 0.5 * m.lenticel_tint),
             ],
+            shedding: telperion_materials::inputs::peel_inputs(m),
             bark: v4(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
             bark_extra: v4(
                 m.bark_reflectance,
@@ -283,6 +285,7 @@ pub(crate) struct ForestGpuTable {
     trees_buf: Option<Owned>,
     materials_buf: Option<Owned>,
     trees_dirty: bool,
+    exfoliating: usize,
     materials_dirty: bool,
     trees_gen: u64,
     materials_gen: u64,
@@ -302,6 +305,7 @@ impl ForestGpuTable {
             trees_buf: None,
             materials_buf: None,
             trees_dirty: true,
+            exfoliating: 0,
             materials_dirty: true,
             trees_gen: 0,
             materials_gen: 0,
@@ -333,9 +337,21 @@ impl ForestGpuTable {
         Ok(id)
     }
 
+    // Interned materials outlive streamed tree replacements. Count live references only.
+    fn peeling(&self, tree: &ForestTreeGpu) -> usize {
+        self.materials
+            .get(tree.sin_cos_mat_h[2] as usize)
+            .is_some_and(|m| m.shedding[1][3] > 0.0) as usize
+    }
+
+    pub(crate) fn exfoliating(&self) -> bool {
+        self.exfoliating != 0
+    }
+
     pub(crate) fn set_tree(&mut self, id: u32, tree: ForestTreeGpu) -> Result<()> {
-        if let Some(row) = self.trees_mut().get_mut(id as usize) {
-            *row = tree;
+        if let Some(old) = self.trees.get(id as usize) {
+            self.exfoliating = self.exfoliating - self.peeling(old) + self.peeling(&tree);
+            self.trees_mut()[id as usize] = tree;
         } else {
             debug_assert_eq!(id as usize, self.trees.len());
             self.push_tree(tree)?;
@@ -357,6 +373,7 @@ impl ForestGpuTable {
             });
         }
         let id = self.trees.len() as u32;
+        self.exfoliating += self.peeling(&tree);
         self.trees.push(tree);
         self.trees_dirty = true;
         Ok(id)
@@ -433,6 +450,7 @@ impl ForestGpuTable {
     }
 
     pub(crate) fn clear(&mut self) {
+        self.exfoliating = 0;
         self.trees.clear();
         self.materials.clear();
         self.material_map.clear();
@@ -559,6 +577,7 @@ mod tests {
             matches_offset!(blade_surface);
             matches_offset!(bark_tint);
             matches_offset!(bark_height);
+            matches_offset!(shedding);
             matches_offset!(atlas_layers);
         }
     }
@@ -568,7 +587,7 @@ mod tests {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
         assert_eq!(size_of::<ForestTreeGpu>(), 176);
-        assert_eq!(size_of::<ForestMaterialGpu>(), 368);
+        assert_eq!(size_of::<ForestMaterialGpu>(), 432);
 
         let limits = wgpu::Limits::default();
         let mut table = ForestGpuTable::new(&limits);

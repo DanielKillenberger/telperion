@@ -77,6 +77,17 @@ struct BarkFrame {
     cx: vec2f, cy: vec2f, uv: vec4f, ux: vec4f, uy: vec4f,
 }
 
+const EXFOLIATION: bool = false;
+
+// Convert circumferential and axial slopes to the screen basis already evaluated
+// before the shadow, cut and subpixel returns.
+fn peel_normal(frame: BarkFrame, arc: vec2f, world: vec3f, normal: vec3f, slope: vec2f) -> vec3f {
+    let side = vec2f(-arc.y, arc.x);
+    let sx = vec2f(dot(side, frame.cx), frame.sx.x);
+    let sy = vec2f(dot(side, frame.cy), frame.sy.x);
+    return relief_normal(normal, world, frame.dx, frame.dy, dot(slope, sx), dot(slope, sy));
+}
+
 fn bark_frame_collar(world: vec3f, surface: vec3f, radius: f32, flow: f32) -> BarkFrame {
     let circle = normalize(surface.yz);
     let uv = bark_coords_collar(circle, surface.x, radius, flow);

@@ -242,7 +242,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
             }
         }
     }
-    let sample = bark_surface(in.surface, hit, radius, frame, base_normal,
+    var sample = bark_surface(in.surface, hit, radius, frame, base_normal,
         grown*u.bark_detail.x, mix(0.32,strength,grown), i32(u.atlas_layers.x), u.grain.xy, in.world, mix(1.0,skin,grown));
     var shoot:WoodSkin;
     if (grown<1.0) {
@@ -263,7 +263,20 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
             u.lenticel, LENTICEL_REACH_CELLS);
     }
     let cover = sample.detail.y * u.lichen.w;
-    let bark = smooth_colour(base, vec3f(cover, dash.x, identity.y));
+    var peel: PeelResponse;
+    if (EXFOLIATION && u.shedding[1].w > 0.0) {
+        let rows = u.shedding;
+        peel = peel_response(arc, in.surface.x, radius, footprint, base, rows[0], rows[1], rows[2], rows[3]);
+        if (peel.amount > 0.0) {
+            sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope);
+            sample.detail.z *= 1.0 - 0.58 * peel.fresh;
+        }
+    }
+    var bark = smooth_colour(base, vec3f(cover, dash.x, identity.y));
+    if (EXFOLIATION && peel.amount > 0.0) {
+        let exposed = smooth_colour(peel.pigment, vec3f(cover, dash.x, 0.0));
+        bark = mix(bark, exposed, peel.amount);
+    }
     let crest = max(sample.height, 0.0);
     let recess = max(-sample.height, 0.0);
     let grey = dot(bark, vec3f(0.2126, 0.7152, 0.0722));
@@ -292,14 +305,19 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let colour = saturate(albedo * plate * mottle * grain * weather.stain) * (1.0 - 0.28 * damp);
 
     let contact = max(foot, fork_socket);
-    let visibility = sample.cavity * (1.0 - u.bark_colour_detail.z * contact);
+    var visibility = sample.cavity * (1.0 - u.bark_colour_detail.z * contact);
     // A curled rim stands proud of the peeled face. Clamp derivative spikes
     // relative to the pixel world footprint so thin peel lips stay crisp
     // without 1-pixel dotted Voronoi seams.
-    let groove = scale * (-LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y * dash.y
-        + 0.018 * u.plate.x * u.peel.w * identity.z);
-    let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
+    var old_lip = 0.018 * u.plate.x * u.peel.w * identity.z;
+    if (EXFOLIATION) { old_lip *= 1.0 - peel.amount; }
+    let groove = scale * (-LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y * dash.y + old_lip);
+    var rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
         furrow, age, cover, damp);
+    if (EXFOLIATION && peel.amount > 0.0) {
+        rough = max(0.18, rough - 0.19 * peel.fresh);
+        visibility *= 1.0 - peel.shadow;
+    }
     let ridge_mature = bark_relief(radius, u.bark_detail.x)
         * smoothstep(0.015, 0.032, u.bark_detail.x)
         * (1.0 - smoothstep(0.08, 0.35, skin));

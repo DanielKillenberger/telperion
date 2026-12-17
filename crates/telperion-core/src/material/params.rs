@@ -980,6 +980,55 @@ crate::catalogue::rows! {
             dial: bounded("material_peel_blue", "the blue in the inner bark a peeled strip shows",
                 [0.15, 0.3]),
         },
+        /// Propensity for successive shedding to reveal tissue of different ages.
+        pub exfoliation: f64 = "exfoliation" "-" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 406,
+            check: input(Site::Material, 115, "bark exfoliation"),
+            applies: "`peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_exfoliation", "propensity for successive shedding to reveal tissue of different ages", [0.1, 0.2]),
+        },
+        /// Red reflectance of exposed bark during early oxidation.
+        pub peel_early_red: f64 = "peelEarlyRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 407,
+            check: input(Site::Material, 116, "bark peel early red"),
+            applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_peel_early_red", "red reflectance of exposed bark during early oxidation", [0.1, 0.2]),
+        },
+        /// Green reflectance of exposed bark during early oxidation.
+        pub peel_early_green: f64 = "peelEarlyGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 408,
+            check: input(Site::Material, 117, "bark peel early green"),
+            applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_peel_early_green", "green reflectance of exposed bark during early oxidation", [0.1, 0.2]),
+        },
+        /// Blue reflectance of exposed bark during early oxidation.
+        pub peel_early_blue: f64 = "peelEarlyBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 409,
+            check: input(Site::Material, 118, "bark peel early blue"),
+            applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_peel_early_blue", "blue reflectance of exposed bark during early oxidation", [0.1, 0.2]),
+        },
+        /// Red reflectance of exposed bark during late oxidation.
+        pub peel_late_red: f64 = "peelLateRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 410,
+            check: input(Site::Material, 119, "bark peel late red"),
+            applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_peel_late_red", "red reflectance of exposed bark during late oxidation", [0.1, 0.2]),
+        },
+        /// Green reflectance of exposed bark during late oxidation.
+        pub peel_late_green: f64 = "peelLateGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 411,
+            check: input(Site::Material, 120, "bark peel late green"),
+            applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_peel_late_green", "green reflectance of exposed bark during late oxidation", [0.1, 0.2]),
+        },
+        /// Blue reflectance of exposed bark during late oxidation.
+        pub peel_late_blue: f64 = "peelLateBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 412,
+            check: input(Site::Material, 121, "bark peel late blue"),
+            applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_peel_late_blue", "blue reflectance of exposed bark during late oxidation", [0.1, 0.2]),
+        },
         /// How much of the sky and of what passes through the blade a leaf loses
         /// to the leaves of its own lobe standing over it, read from the crown's
         /// own placements rather than from one smooth ellipsoid: a lobe's face is
@@ -1163,6 +1212,13 @@ impl Default for MaterialParams {
             peel_red: 0.0,
             peel_green: 0.0,
             peel_blue: 0.0,
+            exfoliation: 0.0,
+            peel_early_red: 0.0,
+            peel_early_green: 0.0,
+            peel_early_blue: 0.0,
+            peel_late_red: 0.0,
+            peel_late_green: 0.0,
+            peel_late_blue: 0.0,
             lobe_shade: 0.0,
             bark_reflectance: 0.04,
             leaf_reflectance: 0.04,

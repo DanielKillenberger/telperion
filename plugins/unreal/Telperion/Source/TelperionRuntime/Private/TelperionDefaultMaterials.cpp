@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 4.2f;
+    constexpr float CurrentPathBMaterialGraphVersion = 4.3f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -531,6 +531,10 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     auto* BarkCrestTint = AddVecParam(Mat, TEXT("BarkCrestTint"), FLinearColor(0.06f, 0.05f, 0.04f, 0.20f));
     auto* BarkWeatheringTint = AddVecParam(Mat, TEXT("BarkWeatheringTint"), FLinearColor(0.04f, 0.04f, 0.035f, 0.15f));
     auto* BarkOrientationTint = AddVecParam(Mat, TEXT("BarkOrientationTint"), FLinearColor(-0.02f, 0.02f, -0.02f, 0.08f));
+    auto* PeelFresh = AddVecParam(Mat, TEXT("PeelFresh"), FLinearColor::Transparent);
+    auto* PeelEarly = AddVecParam(Mat, TEXT("PeelEarly"), FLinearColor::Transparent);
+    auto* PeelLate = AddVecParam(Mat, TEXT("PeelLate"), FLinearColor::Transparent);
+    auto* PeelZones = AddVecParam(Mat, TEXT("PeelZones"), FLinearColor::Transparent);
     auto* BarkGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBMaterialGraphVersion);
 
     // Unified Path B Bark PBR shader consuming canonical WGSL->HLSL math from TelperionMaterialMath.ush
@@ -693,6 +697,16 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    detail.w += lerp(0.26, 0.64, ridgeTier) * amp * mf.x;\n"
         "    tsNormal = normalize(tsNormal - (0.86 * amp) * float3(mf.z, mf.y, 0.0));\n"
         "}\n"
+        "float3 exposed = VertexColor.rgb;\n"
+        "float freshShare = 0.0;\n"
+        "float lipShadow = 0.0;\n"
+        "[branch] if (PeelEarly.w > 0.0) {\n"
+        "    PeelResponse tissue = peel_response(arc, alongM, radiusM, footprint, exposed, PeelFresh, PeelEarly, PeelLate, PeelZones);\n"
+        "    exposed = lerp(exposed, tissue.pigment, tissue.amount);\n"
+        "    tsNormal = normalize(tsNormal - float3(tissue.slope.yx, 0.0));\n"
+        "    freshShare = tissue.fresh;\n"
+        "    lipShadow = tissue.shadow;\n"
+        "}\n"
         "OutNormal = tsNormal;\n"
         "\n"
         "// Height, cavity AO, pore contrast, and biological pigmentation matching wood.wgsl & bark.wgsl.\n"
@@ -702,7 +716,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float poreBlur = smoothstep(0.0005, 0.002, pixelM);\n"
         "float poreContrast = 1.0 - 0.82 * poreBlur;\n"
         "float2 pigmentDetail = 2.0 * skin * (detail.zw - centre);\n"
-        "float detailZ = pigmentDetail.x;\n"
+        "float detailZ = pigmentDetail.x * (1.0 - 0.58 * freshShare);\n"
         "float detailW = pigmentDetail.y * poreContrast;\n"
         "\n"
         "float mottle = 1.0;\n"
@@ -711,7 +725,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    mottle += mottleStrength * (2.0 * mn - 1.0);\n"
         "}\n"
         "float cover = detail.y * lichenStrength;\n"
-        "float3 baseCol = lerp(VertexColor.rgb, BarkLichenColor.rgb, saturate(cover));\n"
+        "float3 baseCol = lerp(exposed, BarkLichenColor.rgb, saturate(cover));\n"
         "float crestH = max(sampleHeight, 0.0);\n"
         "float recessH = max(-sampleHeight, 0.0);\n"
         "float grey0 = dot(baseCol, float3(0.2126, 0.7152, 0.0722));\n"
@@ -770,8 +784,8 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float skyOcc = volumetric_sky_occlusion(skyVis, skyOccStrength, 1.05, 0.40);\n"
         "float vis = sampleCavity * (1.0 - cavityStrength * 0.45 * footContact);\n"
         "float horizonAo = lerp(1.0, horizonShade, 0.44 * dirOcclusion);\n"
-        "OutRoughness = clamp(rough, 0.78, 0.98);\n"
-        "OutAO = clamp(vis * skyOcc * horizonAo, 0.32, 1.0);\n"
+        "OutRoughness = max(0.18, clamp(rough, 0.78, 0.98) - 0.19 * freshShare);\n"
+        "OutAO = clamp(vis * skyOcc * horizonAo, 0.32, 1.0) * (1.0 - lipShadow);\n"
         "OutSpecular = min(saturate((f0 / 0.08) * sampleCavity * (1.0 - 0.80 * totalLichen) * (1.0 - 0.80 * cavityDepth)), 0.36);\n"
         "return saturate(col + 0.0 * GraphVersion);"
     );
@@ -797,6 +811,10 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     AddCustomIn(BarkPbr, TEXT("BarkFissureTint"), BarkFissureTint, 5);
     AddCustomIn(BarkPbr, TEXT("BarkCrestTint"), BarkCrestTint, 5);
     AddCustomIn(BarkPbr, TEXT("BarkWeatheringTint"), BarkWeatheringTint, 5);
+    AddCustomIn(BarkPbr, TEXT("PeelFresh"), PeelFresh, 5);
+    AddCustomIn(BarkPbr, TEXT("PeelEarly"), PeelEarly, 5);
+    AddCustomIn(BarkPbr, TEXT("PeelLate"), PeelLate, 5);
+    AddCustomIn(BarkPbr, TEXT("PeelZones"), PeelZones, 5);
     AddCustomIn(BarkPbr, TEXT("BarkOrientationTint"), BarkOrientationTint, 5);
     AddCustomIn(BarkPbr, TEXT("GraphVersion"), BarkGraphVersion, 0);
 

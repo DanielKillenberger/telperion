@@ -656,6 +656,58 @@ fn element_normals_align_with_winding_including_small_flower_organs() {
 }
 
 #[test]
+fn exfoliation_vectors_reach_the_mesh_without_extending_material_v2() {
+    let mut f = telperion_core::presets::Preset::SilverBirch.parameters();
+    f.material.exfoliation = 0.75;
+    f.material.peel_early_red = 0.125;
+    f.material.peel_late_blue = 0.875;
+    let mut params = vec![0.; telperion_param_count() as usize];
+    crate::params::write_family_params(&f, &mut params).unwrap();
+    unsafe {
+        let mut session = ptr::null_mut();
+        let mut mesh = ptr::null_mut();
+        let mut age = 0;
+        let mut output = [[0.; 4]; 4];
+        assert_eq!(
+            telperion_session_create(
+                params.as_ptr(),
+                telperion_param_count(),
+                1,
+                10,
+                &mut session
+            ),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_session_step_year(session, 6, &mut age),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_session_build_mesh(session, 6., 0., 1., 0, &mut mesh),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_mesh_exfoliation(mesh, &mut output),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            output,
+            telperion_materials::inputs::peel_inputs(&f.drawn_material())
+        );
+        assert_eq!(
+            (output[1][0], output[1][3], output[2][2]),
+            (0.125, 0.75, 0.875)
+        );
+        assert_eq!(
+            telperion_mesh_exfoliation(mesh, ptr::null_mut()),
+            TelperionStatus::ErrNullPtr
+        );
+        telperion_mesh_free(mesh);
+        telperion_session_free(session);
+    }
+}
+
+#[test]
 fn material_info_abi_v1_size_and_continuous_path_b_pbr_parameters() {
     // ABI v1 compatibility guard: TelperionMaterialInfo must stay 52 bytes so existing callers never overrun.
     assert_eq!(std::mem::size_of::<TelperionMaterialInfo>(), 52);

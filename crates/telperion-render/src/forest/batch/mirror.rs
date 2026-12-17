@@ -15,6 +15,7 @@ use crate::{
 /// The two one-sample pipelines the mirror draws the packed trees through.
 pub(crate) struct MirrorPipelines {
     wood: wgpu::RenderPipeline,
+    peeling: crate::wood::OnDemand<wgpu::RenderPipeline>,
     foliage: wgpu::RenderPipeline,
 }
 
@@ -36,20 +37,33 @@ impl ForestBatch {
                 attributes,
             })
         };
-        let wood = lit_pipeline(
-            gpu,
-            &[
-                Some(scene_layout),
-                Some(&self.table_layout),
-                Some(shadow_layout),
-            ],
-            &self.wood_module,
-            surface,
-            &[vtx(&WOOD_ATTRS, FOREST_WOOD_VERTEX_FLOATS * 4)],
-            Depth::Surface,
-            Stage::LIT,
-            "forest wood mirror",
-        );
+        let pipeline = move |gpu: &Gpu,
+                             groups: &[Option<&wgpu::BindGroupLayout>],
+                             module: &wgpu::ShaderModule| {
+            lit_pipeline(
+                gpu,
+                groups,
+                module,
+                surface,
+                &[vtx(&WOOD_ATTRS, FOREST_WOOD_VERTEX_FLOATS * 4)],
+                Depth::Surface,
+                Stage::LIT,
+                "forest wood mirror",
+            )
+        };
+        let layouts = [
+            scene_layout.clone(),
+            self.table_layout.clone(),
+            shadow_layout.clone(),
+        ];
+        let wood = pipeline(gpu, &layouts.each_ref().map(Some), &self.wood_module);
+        let peeling = {
+            let gpu = gpu.clone();
+            let module = self.peeling_module.clone();
+            crate::wood::OnDemand::new(Box::new(move || {
+                pipeline(&gpu, &layouts.each_ref().map(Some), &module)
+            }))
+        };
         let foliage = lit_pipeline(
             gpu,
             &[
@@ -65,7 +79,11 @@ impl ForestBatch {
             Stage::LIT,
             "forest foliage mirror",
         );
-        MirrorPipelines { wood, foliage }
+        MirrorPipelines {
+            wood,
+            peeling,
+            foliage,
+        }
     }
 }
 
@@ -79,6 +97,7 @@ impl MirrorPipelines {
         vertices: &wgpu::Buffer,
         indices: &wgpu::Buffer,
         draws: &super::WoodDraws,
+        shedding: bool,
     ) -> FrameStats {
         let index_count = draws.index_count();
         if index_count == 0 {
@@ -87,7 +106,7 @@ impl MirrorPipelines {
         for (slot, group) in (0u32..).zip(groups) {
             pass.set_bind_group(slot, group, &[]);
         }
-        pass.set_pipeline(&self.wood);
+        pass.set_pipeline(if shedding { &self.peeling } else { &self.wood });
         pass.set_vertex_buffer(0, vertices.slice(..));
         pass.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
         draws.draw(pass);

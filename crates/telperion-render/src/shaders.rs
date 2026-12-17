@@ -4,7 +4,7 @@
 //! transmission and canopy terms, then its own stages.
 use crate::device::Gpu;
 
-const MATERIAL_MATH: &str = telperion_materials::wgsl::MATERIAL_MATH;
+const MATERIAL_MATH: &str = telperion_materials::wgsl::SURFACE_MATH;
 const PRELUDE: &str = include_str!("shaders/common.wgsl");
 const WIND: &str = include_str!("shaders/wind.wgsl");
 const CANOPY: &str = include_str!("shaders/canopy.wgsl");
@@ -31,6 +31,11 @@ pub(crate) fn module(gpu: &Gpu, label: &str, source: String) -> wgpu::ShaderModu
 
 fn lit(stages: &str) -> String {
     format!("{MATERIAL_MATH}\n{PRELUDE}\n{WIND}\n{CANOPY}\n{stages}")
+}
+
+fn wood_lit(stages: &str) -> String {
+    let math = telperion_materials::wgsl::MATERIAL_MATH;
+    format!("{math}\n{PRELUDE}\n{WIND}\n{CANOPY}\n{stages}")
 }
 
 pub(crate) fn bark_bake() -> String {
@@ -124,9 +129,9 @@ pub(crate) fn wood_variant(smooth: bool, burls: bool) -> String {
         specialize(stages, false)
     };
     if smooth {
-        lit(&stages)
+        wood_lit(&stages)
     } else {
-        lit(&stages.replace(SMOOTH_ON, SMOOTH_OFF))
+        wood_lit(&stages.replace(SMOOTH_ON, SMOOTH_OFF))
     }
 }
 
@@ -185,8 +190,15 @@ pub(crate) fn forest_foliage_select() -> String {
     )
 }
 
+/// Specialize before module creation so dormant wood has no field evaluation.
+pub(crate) fn exfoliating(source: String) -> String {
+    const OFF: &str = "const EXFOLIATION: bool = false;";
+    assert!(source.contains(OFF));
+    source.replace(OFF, "const EXFOLIATION: bool = true;")
+}
+
 pub(crate) fn forest_wood() -> String {
-    lit(&format!(
+    wood_lit(&format!(
         "{}\n{}",
         telperion_materials::wgsl::CAMBIAL_SKIN,
         concat!(
@@ -284,6 +296,12 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("developing_organ", foliage_variant(true)),
         ("wood", wood(false)),
         ("smooth wood", wood(true)),
+        ("exfoliating wood", exfoliating(wood(true))),
+        (
+            "exfoliating wood with burls",
+            exfoliating(wood_variant(true, true)),
+        ),
+        ("exfoliating forest", exfoliating(forest_wood())),
         ("shadow", shadow()),
         ("select", select()),
         ("curve", curve(false, false)),
