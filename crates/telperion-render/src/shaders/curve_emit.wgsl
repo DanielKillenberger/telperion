@@ -27,10 +27,11 @@ var<private> ring_run: u32;
 fn put(at: u32, position: vec3<f32>, normal: vec3<f32>, along: f32, angle: f32, radius: f32) {
     let b = at * VERTEX_FLOATS;
     let y = select(position.y, 0.0, clear && position.y < 0.0);
-    let v = array<f32, 10>(position.x, y, position.z, normal.x, normal.y, normal.z,
+    var nx = normal.x;
+    nx = pack_maturity(normal.x, ring_maturity); // BURL
+    let v = array<f32, 10>(position.x, y, position.z, nx, normal.y, normal.z,
         along, angle, radius, bitcast<f32>(ring_run));
     for (var k = 0u; k < 10u; k++) { put_float(b + k, v[k]); }
-    put_float(b+3u, pack_maturity(normal.x, ring_maturity)); // BURL
 }
 
 fn section_ring(s: u32, k: u32, samples: u32) -> vec3<f32> {
@@ -148,7 +149,6 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
             if (shape.z < 0.0) {
                 if (wd.x > 0.0) { q += strand_term(axis, shape, p.along, angle, rate); }
             } else {
-                ring_maturity = max(ring_maturity, lip_maturity(axis, shape, p.along)); // BURL
                 relief += cambial_site(axis, shape, p.along, radial, around);
             }
         }
@@ -268,9 +268,10 @@ fn emit_ring(r: u32) {
             }
             sites = site_window(site_tag, p.along);
         }
+        let stored = ring_storage(sites,p.along); // BURL
         for (var k = 0u; k < sides; k++) {
             let angle = TAU * f32(k) / f32(sides);
-            ring_maturity = 0.0; // BURL
+            ring_maturity = stored; // BURL
             var at: array<vec3<f32>, 2>;
             var chart = vec3f(p.along, angle+grain_shift, p.radius);
             if (section != 0xFFFFFFFFu) {
@@ -321,6 +322,17 @@ fn emit_ring(r: u32) {
     if ((flags & CAP_END) != 0u) {
         cap(t, v, p, polygon, sides, 1.0);
     }
+}
+
+fn ring_storage(sites: vec2u, along: f32) -> f32 {
+    var m = 0.0;
+    for (var i = 0u; i < sites.y; i++) {
+        let b = sites.x + i*SECTION_FLOATS;
+        if (sections[b+6u] > 0.0) {
+            m = max(m, lip_maturity(sections[b+3u],sections[b+4u],sections[b+7u],along));
+        }
+    }
+    return m;
 }
 
 // Keep seven bits across storage and vertex fetch, even with FTZ.

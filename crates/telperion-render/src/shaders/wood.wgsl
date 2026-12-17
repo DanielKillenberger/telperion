@@ -209,6 +209,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, nx: vec3f, ny: vec
     // C2 bark-flow swirl around healed knots/collars on mature ridged stems.
     // The neck turns its normal rapidly even where the bark is flush.
     let socket = socket_contact(base_normal, dx, dy, nx, ny, radius)
+        * (1.0 - smoothstep(0.0, 0.38, in.maturity)) // BURL
         * (1.0 - 0.90 * in.radius_height_sky.w);
     let fork_socket = socket * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)

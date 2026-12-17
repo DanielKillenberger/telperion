@@ -700,6 +700,22 @@ fn emit_ring_vertices(
     tree_id: u32,
     local_limb: u32,
 ) {
+    // Crop the summation range once per ring. Keep the original
+    // order and include vascular strands regardless of axial support.
+    var first = sites.y;
+    var end = 0u;
+    var stored = 0.0;
+    for (var i = 0u; i < sites.y; i++) {
+        let b = (sites.x+i)*POINT_WORDS;
+        if (bitcast<f32>(points[b+6u]) > 0.0) {
+            let centre = bitcast<f32>(points[b+3u]);
+            let span = bitcast<f32>(points[b+4u]);
+            if (abs(p.along-centre) >= span) { continue; }
+            stored = max(stored, lip_maturity(centre,span,bitcast<f32>(points[b+7u]),p.along));
+        }
+        first = min(first,i);
+        end = i+1u;
+    }
     let r_match = tube_radius_match(sides);
     let r = base_r * r_match;
     var load_factor = 0.20 * smoothstep(0.014, 0.075, base_r)
@@ -722,17 +738,16 @@ fn emit_ring_vertices(
         let around = frame[1] * ca - frame[0] * sa;
         let rate = TAU * MAX_SPIRAL_TURNS * spiral_grain * inv_h;
         let wd = forest_cambial_weight_and_deriv(base_r, is_surface_root);
-        ring_maturity = 0.0;
+        ring_maturity = stored;
         var q = mat2x3<f32>();
         var relief = vec3(0.0);
-        for (var j = 0u; j < sites.y; j++) {
+        for (var j = first; j < end; j++) {
             let b = (sites.x+j)*POINT_WORDS;
             let axis = bitcast<vec4<f32>>(vec4(points[b], points[b+1u], points[b+2u], points[b+3u]));
             let shape = bitcast<vec4<f32>>(vec4(points[b+4u], points[b+5u], points[b+6u], points[b+7u]));
             if (shape.z < 0.0) {
                 if (wd.x > 0.0) { q += strand_term(axis, shape, p.along, angle, rate); }
             } else {
-                ring_maturity = max(ring_maturity, lip_maturity(axis, shape, p.along));
                 relief += cambial_site(axis,shape,p.along,rad,around);
             }
         }

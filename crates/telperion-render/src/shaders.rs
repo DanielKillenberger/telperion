@@ -97,11 +97,16 @@ pub(crate) fn wood_variant(smooth: bool, burls: bool) -> String {
         stages.contains(SMOOTH_ON),
         "the wood stages lost their switch"
     );
-    let stages = format!(
-        "{}\n{}",
-        telperion_materials::wgsl::CAMBIAL_SKIN,
-        specialize(stages, burls)
-    );
+    let stages = if burls {
+        format!(
+            "{}\n{}\n{}",
+            telperion_materials::wgsl::CAMBIAL_SKIN,
+            stages,
+            include_str!("shaders/bark_storage.wgsl")
+        )
+    } else {
+        specialize(stages, false)
+    };
     if smooth {
         lit(&stages)
     } else {
@@ -171,7 +176,8 @@ pub(crate) fn forest_wood() -> String {
                 include_str!("shaders/bark.wgsl")
             ),
             include_str!("shaders/forest_fell.wgsl"),
-            include_str!("shaders/forest_wood.wgsl")
+            include_str!("shaders/forest_wood.wgsl"),
+            include_str!("shaders/bark_storage.wgsl")
         )
     ))
 }

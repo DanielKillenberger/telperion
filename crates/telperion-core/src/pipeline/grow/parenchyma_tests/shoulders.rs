@@ -39,7 +39,7 @@ fn check_scaffolds(strength: f64, focus: f64, basitony: f64) {
             let sites = CambialSite::on(&c.sites, run.first);
             let clustered = sites
                 .iter()
-                .filter(|s| !s.strand() && (0.06..=0.10).contains(&s.fold))
+                .filter(|s| !s.strand() && (0.005..=0.025).contains(&s.fold))
                 .count();
             lobes += clustered;
             if !run.trunk {

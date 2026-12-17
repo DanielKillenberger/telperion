@@ -275,7 +275,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     let x = pack_maturity(axis.x, f32(code)/127.0);
     let p = vec3f(0.5);
     let groove = bark_compression(p, f32(code)/127.0, 0.01, 0.04, -1.0);
-    let filtered = bark_compression(p, 0.5, 0.5, 0.04, -1.0) + bark_boss(p,0.30);
+    let filtered = bark_compression(p, 0.5, 0.5, 0.04, -1.0) + bark_boss(p,0.30,true);
     result[id.x] = vec4f(x, distance(axis, vec3f(x,axis.yz)), groove, filtered);
 }
 "#;

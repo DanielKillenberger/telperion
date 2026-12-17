@@ -1,5 +1,6 @@
 //! Sparse contact samples in transported child azimuth. Header and meridians
-//! travel unchanged through both wire formats and both GPU point stores.
+//! travel through both wires. Hero moves local tissue into row padding
+//! to make space for its site address at upload.
 use super::tessellate::plan::hermite;
 use super::{fluting, vascular, CambialSite, Curve, CurvePoint, CurveRun};
 use crate::math::{smoothstep, Transcendental, Vec3};

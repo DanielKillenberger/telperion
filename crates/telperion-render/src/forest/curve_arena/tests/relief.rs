@@ -218,7 +218,7 @@ fn storage_lip_carries_maturity_without_setting_the_hinge() {
         span: 0.3,
         amplitude: 0.1,
         sharpness: 8.,
-        fold: 0.09,
+        fold: 0.02,
     });
     let raw = vertices(&gpu, &curve);
     let mut peak = 0;

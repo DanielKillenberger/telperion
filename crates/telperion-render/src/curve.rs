@@ -83,7 +83,7 @@ fn has_burls(curve: &Curve) -> bool {
         || curve
             .sites
             .iter()
-            .any(|s| !s.strand() && (0.06..=0.10).contains(&s.fold))
+            .any(|s| !s.strand() && (0.005..=0.025).contains(&s.fold))
 }
 
 pub(crate) struct CurveGpu {

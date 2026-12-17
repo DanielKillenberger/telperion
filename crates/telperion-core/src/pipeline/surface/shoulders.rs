@@ -184,17 +184,6 @@ fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
                 .take_while(|s| s.node as usize == node)
             {
                 let size = (c.radius / r).sqrt();
-                add(
-                    id,
-                    i,
-                    c.direction,
-                    0.36 * w * c.healing * r * size,
-                    r * (1.5 + size),
-                    31. / (0.7 + size),
-                    0.04,
-                    0.,
-                    0.,
-                );
                 // Uneven regrowth around the same wound. Keep the lineage
                 // independent of traversal order and the growth RNG.
                 let key = crate::tree::mix32(tree.key(node) ^ 0x6227_9a3b);
@@ -202,16 +191,16 @@ fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
                 let side = if key & 1 == 0 { 1. } else { -1. };
                 let extent = size + 0.12;
                 let h =
-                    0.78 * r * w * c.healing.sqrt() * extent / (1. + extent * extent).sqrt() * t;
+                    0.75 * r * w * c.healing.sqrt() * extent / (1. + extent * extent).sqrt() * t;
                 // The healing lip also carries tissue into cambium.wgsl.
-                let lip = 0.06 + 0.04 * w;
+                let lip = 0.005 + 0.02 * w;
                 add(
                     id,
                     i,
                     c.direction,
                     h,
-                    (0.65 + 0.55 * t) * r,
-                    19. / t,
+                    (1.10 + 0.45 * t) * r,
+                    14. / t,
                     lip,
                     0.12,
                     side * 0.14,
@@ -220,9 +209,9 @@ fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
                     id,
                     i,
                     c.direction,
-                    0.58 * h,
-                    0.62 * r,
-                    38. / t,
+                    0.55 * h * smoothstep(0.55, 0.85, c.healing),
+                    0.88 * r,
+                    26. / t,
                     lip,
                     -0.20,
                     -side * 0.38,
