@@ -24,8 +24,8 @@ export interface Host {
   look(orbit: Orbit): void;
   /** Frames the tree on the canvas now. */
   frame(): void;
-  /** Frames the next tree to arrive, as a preset or age change does by hand. */
-  reframe(): void;
+  /** Requests framing on a preset switch. Studio keeps the orbit for basic edits. */
+  reframe(reason?: "basics"): void;
   /** Resolves once the page has drawn what was just asked of it. */
   settle(): Promise<void>;
   scene(): SceneRow | null;
@@ -332,7 +332,7 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
     case "set_tree_basics": {
       const next = basics(host, args);
       const before = tools.params();
-      if (next.family.age !== before.family.age || next.seed !== before.seed) host.reframe();
+      if (next.family.age !== before.family.age || next.seed !== before.seed) host.reframe("basics");
       const said = ["age", "seed"].filter(k => args[k] !== undefined).map(k => `${k} ${args[k]}`).join(", ");
       await tools.apply(next, {}, "AI · " + said);
       return { result: { ...step(), age: next.family.age, seed: next.seed }, image: true };

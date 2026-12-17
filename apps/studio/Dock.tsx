@@ -5,6 +5,7 @@ import { normalizeAge, normalizeSeed } from "@telperion/render/params";
 const paths = {
   leaf: "M4 20 16 8M6 18C0 6 14 6 21 3c-1 11-2 18-15 15ZM10 14v-4m3 1h4",
   grow: "M12 21v-7C12 5 17 4 22 4c0 7-4 10-10 10Zm0 2C5 16 2 13 2 8c6 0 10 3 10 8ZM6 21h12",
+  replay: "M3 4v6h6M3 10a9 9 0 1 1 2 8",
   play: "M6 4v16l14-8Z",
   pause: "M7 4v16M17 4v16",
   back: "M11 5l-7 7 7 7M4 12h16",
@@ -40,6 +41,7 @@ export function AgeDial({ age, onChange, marks = [] }: { age: number; onChange: 
   const invalid = draft !== null && normalizeAge(draft) === null;
   return <div className="age">
     <div className="line">
+      <button disabled={age <= 1} title="Step back one year" onClick={() => onChange(age - 1, "push")}>−1y</button>
       <label htmlFor="years">Age</label>
       <input type="text" id="years" style={{ "--digits": String(draft ?? age).length } as CSSProperties} inputMode="numeric" aria-invalid={invalid}
         value={draft ?? age} onFocus={e => e.target.select()} onChange={e => setDraft(e.target.value)}
@@ -53,6 +55,7 @@ export function AgeDial({ age, onChange, marks = [] }: { age: number; onChange: 
           if (next !== null && next !== age) onChange(next, "push");
         }} />
       <span>{invalid ? "Use 1+" : "years"}</span>
+      <button title="Step forward one year" onClick={() => onChange(age + 1, "push")}>+1y</button>
     </div>
     <div className="age-track">
       <input id="gd-age" aria-label="Age slider" aria-valuetext={age + " years"} type="range"
@@ -87,6 +90,9 @@ interface Props {
   scene: SceneRow | null;
   wind(value: number): void;
   busy: boolean;
+  continuing: boolean;
+  canContinue: boolean;
+  toggleGrowth(): void;
   play(mode: "grow" | "year"): void;
   progress: string | null;
   marks?: Mark[];
@@ -97,8 +103,12 @@ export function Dock(p: Props) {
   return <section className="dock glass" aria-label="Stage controls">
     <AgeDial age={p.age} onChange={p.setAge} marks={p.marks} />
     <div className="motion">
+      <button className="accent continue-growth" disabled={!p.continuing && (p.busy || !p.canContinue)}
+        onClick={p.toggleGrowth}>
+        <Icon name={p.continuing ? "pause" : "grow"}/>{p.continuing ? "Pause" : "Grow from here"}
+      </button>
       <div className="line">
-        <button className="accent" disabled={p.busy} onClick={() => p.play("grow")}><Icon name="grow"/>Grow In</button>
+        <button title="Replay from year 1 to the selected age" disabled={p.busy} onClick={() => p.play("grow")}><Icon name="replay"/>Grow In</button>
         <button disabled={p.busy} onClick={() => p.play("year")}><Icon name="play"/>Play Year</button>
       </div>
       <label className="line"><Icon name="wind"/>Wind

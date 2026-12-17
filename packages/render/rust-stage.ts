@@ -138,7 +138,7 @@ export interface Stage {
   /** Frames it only while this stage is still waiting to be framed - on
    *  its first tree, or on the next one after `frameNext`. */
   frameIfWaiting(): void;
-  /** Whether the stage is still waiting to be framed. */
+  /** Whether a new subject still needs its opening pose. */
   waiting(): boolean;
   /** Asks for the next tree to arrive to be framed, for a caller that
    *  has just requested one and cannot frame it yet. */
@@ -266,6 +266,7 @@ export async function createStage(
   /** A hand moved the camera: the opening pose is no longer the pose. */
   const move = (next: Orbit): void => {
     opening = false;
+    if (!paired) waitingToFrame = false;
     look(next);
   };
 
@@ -278,7 +279,7 @@ export async function createStage(
     return true;
   };
   const frame = (): void => {
-    if (pose()) waitingToFrame = false;
+    if (pose() && !paired) waitingToFrame = false;
   };
 
   renderer = await createRenderer(canvas, () => {
@@ -575,12 +576,12 @@ export async function createStage(
     colliderOverlayStats: () => renderer.colliderOverlayStats?.() ?? null,
     setView: (view) => {
       renderer.setView(view);
+      const wasLeaf = leaf;
       leaf = view === "leaf";
       if (leaf) release();
-      // A view is a different subject - one leaf at generated scale is
-      // centimetres where the tree was metres - so it is framed rather
-      // than looked at from where the whole tree was.
-      frame();
+      // Bare and whole share the branch under inspection, including during
+      // pruning. Only crossing to or from a single leaf changes the subject.
+      if (leaf !== wasLeaf) frame();
       schedule();
     },
     frame,

@@ -4,7 +4,7 @@
   --rim:1px solid #e8fff021;
   --edge:16px;
   --side:0px;
-  --foot:143px;
+  --foot:174px;
   position:fixed;
   inset:0;
   color-scheme:dark;
@@ -190,18 +190,20 @@
   width:min(960px,100% - var(--side) - 36px);
   padding:15px 18px;
   display:grid;
-  grid-template-columns:1.15fr 1fr 1.16fr;
+  grid-template-columns:1.1fr 1fr 1.22fr;
   gap:15px;
 }
 .dock > div { min-width:0;display:grid;align-content:space-between;gap:8px }
 .dock > div + div { padding-left:15px;border-left:var(--rim) }
-.age { grid-template-columns:auto 1fr;align-items:center }
-.age .line:first-child { gap:6px }
+.age { align-items:center }
+.age .line:first-child { gap:5px;justify-content:space-between }
+.age .line:first-child button { min-width:44px;padding-inline:6px }
 .age span,.motion span { color:var(--muted) }
 .dock #years { width:clamp(60px,calc(var(--digits) * 1ch + 18px),120px);padding:7px;text-align:center;font-weight:650;color:var(--accent);font-size:16px }
 .milestones { grid-column:1/-1;gap:5px }
 .milestones button { flex:1;padding:7px 3px }
-.motion button { flex:1;padding-inline:6px }
+.motion button { flex:1;padding-inline:5px }
+.dock .specimen { align-content:center;gap:14px }
 .motion label svg { flex:none }
 .motion span { min-width:38px;text-align:right }
 .specimen button { padding-inline:7px }
@@ -228,10 +230,10 @@
   .open .dock { grid-template-columns:1.1fr 1fr;gap:8px }
   .open .dock .specimen { grid-column:1/-1;display:flex;border:0;padding:0 }
   .open .specimen > div { flex:1 }
-  .gd.open { --foot:188px }
+  .gd.open { --foot:226px }
 }
 @media (max-width:960px) {
-  .gd,.gd.open { --side:0px;--edge:9px;--foot:257px;background:linear-gradient(#697e98 22%,#35412c 40%,#202e13 70%) }
+  .gd,.gd.open { --side:0px;--edge:9px;--foot:307px;background:linear-gradient(#697e98 22%,#35412c 40%,#202e13 70%) }
   .gd-canvas { height:min(100% - var(--foot) - 124px,96vw);margin-top:max(124px,(100dvh - var(--foot) - 96vw + 124px)/2);mask-image:linear-gradient(transparent,#000 30px,#000 calc(100% - 22px),transparent) }
   .gd header { display:grid;grid-template-columns:1fr auto;gap:7px;padding:10px 12px;border-radius:16px }
   .gd h1 { font-size:18px;gap:4px }
@@ -246,9 +248,13 @@
   .open .gd-canvas { height:calc(45% - 124px);margin-top:124px }
   .dock { width:min(490px,100% - 18px);grid-template-columns:1fr;gap:10px;padding:14px }
   .dock > div + div { padding:0;border:0 }
-  .motion { grid-template-columns:1fr 1fr }
+  .age { grid-template-columns:auto 1fr }
+  .motion { grid-template-columns:1fr 1.25fr }
+  .motion label { grid-column:1/-1 }
+  .dock .specimen { gap:8px }
   .motion svg { display:none }
-  .motion button { padding:8px 5px }
+  .motion .line button:first-child svg { display:block;width:15px;flex:none }
+  .motion button { padding:8px 3px;gap:4px }
   .motion label { gap:4px }
   .dock input { font-size:16px }
   .specimen button { padding-inline:10px }
@@ -268,6 +274,14 @@
   }
   .lighting-rigs .rig-dot { width:7px;height:7px }
   .gd .errors { z-index:2 }
+}
+@media (max-width:680px) {
+  .gd .lighting-rigs { top:187px }
+  .gd:not(.open,.pair,.exploring) .gd-canvas {
+    margin-top:215px;
+    height:max(130px,100% - var(--foot) - 263px);
+  }
+  .dock .progress { bottom:calc(100% + 76px);white-space:nowrap }
 }
 @media (max-width:480px) {
   .gd h1 { flex-wrap:wrap;gap:0 3px }

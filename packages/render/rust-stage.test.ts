@@ -345,6 +345,40 @@ it("plays, holds and seeks a pair's light inside the one frame callback and buil
   expect(hidden).toBeUndefined();
 });
 
+it("holds the zoom through rebuilds, growth and pruning views until Reframe", async () => {
+  const { canvas, wheel } = listeningCanvas();
+  const stage = await createStage(canvas, { onError: message => { throw Error(message); } });
+  stage.setTree(OREGON_WHITE_OAK);
+  stage.frameIfWaiting();
+  expect(stage.orbit()).not.toBeNull();
+  stage.frameNext();
+  wheel(-2);
+  expect(stage.waiting()).toBe(false);
+  const branch = stage.orbit();
+  stage.setTree({ ...OREGON_WHITE_OAK, age: 5 });
+  stage.setView("bare");
+  stage.beginGrowth(OREGON_WHITE_OAK).draw(2);
+  stage.setView("whole");
+  stage.frameIfWaiting();
+  expect(stage.orbit()).toBe(branch);
+  stage.frame();
+  expect(stage.orbit()).not.toEqual(branch);
+  stage.dispose();
+});
+
+it("keeps first-tree framing pending while inspecting a pair opened directly", async () => {
+  const { canvas, wheel } = listeningCanvas();
+  const stage = await createStage(canvas, { onError: message => { throw Error(message); } });
+  stage.setPair(TELPERION, LAURELIN);
+  wheel(-2);
+  expect(stage.waiting()).toBe(true);
+  stage.frame();
+  stage.setTree(OREGON_WHITE_OAK);
+  stage.frameIfWaiting();
+  expect(stage.orbit()?.target).toEqual([0, 1, 0]);
+  stage.dispose();
+});
+
 it("frames a pair as one subject, leaves a moved camera alone, and gives the single tree its camera back", async () => {
   const { canvas, wheel } = listeningCanvas();
   const stage = await createStage(canvas, { onError: (message) => { throw new Error(message); } });

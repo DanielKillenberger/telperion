@@ -78,7 +78,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       camera: () => stage()?.orbit() ?? null,
       look: orbit => stage()?.look(orbit),
       frame: () => stage()?.frame(),
-      reframe: () => stage()?.frameNext(),
+      reframe: reason => { if (reason !== "basics") stage()?.frameNext(); },
       settle: frames,
       scene: () => props.current.studio.scene(),
       setScene: patch => props.current.studio.setScene(patch),
