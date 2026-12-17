@@ -4,6 +4,14 @@
 #ifndef TELPERION_MATERIAL_MATH_USH
 #define TELPERION_MATERIAL_MATH_USH
 
+struct PetalSurface {
+    float3 tint;
+    int _pad1_0;
+    float2 slope;
+    float thickness;
+    float nap;
+};
+
 struct BarkCell {
     float edge;
     float seed;
@@ -722,7 +730,7 @@ float3 leaf_offset(float4 frame_1, float3 normal_1, float s_1, float2 seed_2, fl
         float3 y = cross(n_5, x);
         float pair = (frame_1.w - 1024.0);
         float hi = floor((pair / 32.0));
-        float3 radial = (((((pair - (32.0 * hi)) - 16.0) * x_1) + ((hi - 16.0) * y_1)) * (span / 128.0));
+        float3 radial_1 = (((((pair - (32.0 * hi)) - 16.0) * x_1) + ((hi - 16.0) * y_1)) * (span / 128.0));
         const float2 _e64 = shaft_seed(frame_1, seed_2);
         const float2 _e68 = leaf_expansion(float2(0.0, (span * s_1)), s_1, _e64, amount_1);
         float girth_1 = ((((0.18 * ((2.0 * _e64.x) - 1.0)) * amount_1) * s_1) * (2.0 - s_1));
@@ -873,6 +881,39 @@ float volumetric_sky_occlusion(float sky_vis_1, float strength, float scale, flo
     return max((1.0 - ((clamp(strength, 0.0, 1.0) * scale) * depth_1)), floor_min);
 }
 
+PetalSurface ConstructPetalSurface(float3 arg0, float2 arg1, float arg2, float arg3) {
+    PetalSurface ret = (PetalSurface)0;
+    ret.tint = arg0;
+    ret.slope = arg1;
+    ret.thickness = arg2;
+    ret.nap = arg3;
+    return ret;
+}
+
+PetalSurface petal_surface(float2 p_5, float2 pixel_2, float2 seed_7, float2 radial)
+{
+    float resolved = (1.0 - smoothstep(0.12, 0.85, max(pixel_2.x, pixel_2.y)));
+    float2 direction = (radial * rsqrt(max(dot(radial, radial), 1e-12)));
+    float age_4 = (seed_7.x - 0.5);
+    float petal = dot(direction, (seed_7 - (0.5).xx));
+    float rim_1 = smoothstep(0.08, 1.0, (p_5.x + ((0.24 * p_5.y) * p_5.y)));
+    float blush = ((0.5 - rim_1) * (1.0 + (0.42 * age_4)));
+    float flare = (1.18 - (0.46 * p_5.x));
+    float fan = ((p_5.y * flare) + ((0.025 * sin(((5.0 * p_5.x) + (6.28 * seed_7.y)))) * p_5.y));
+    float span_1 = ((1.21 * pixel_2.y) + (0.59 * pixel_2.x));
+    float3 phase_2 = (6.2831855 * float3((3.0 * fan), ((6.0 * fan) + ((1.2 * p_5.x) * p_5.x)), ((19.0 * fan) + seed_7.x)));
+    float3 footprint_3 = float3((3.0 * span_1), ((6.0 * span_1) + (2.4 * pixel_2.x)), (19.0 * span_1));
+    float3 weight_2 = ((1.0).xxx - smoothstep((0.16).xxx, (0.48).xxx, footprint_3));
+    float ribs = dot((cos(phase_2) * weight_2), float3(0.66, 0.34, 0.18));
+    float tilt = dot((sin(phase_2) * weight_2), float3(0.112, 0.066, 0.041));
+    float cell_2 = ((sin(((261.0 * p_5.x) + seed_7.y)) * cos(((176.0 * p_5.y) + seed_7.x))) * (1.0 - smoothstep(0.15, 0.46, ((42.0 * pixel_2.x) + (29.0 * pixel_2.y)))));
+    float density = (((((0.21 * age_4) + (0.145 * petal)) - (0.36 * blush)) - (0.17 * ribs)) + (0.038 * cell_2));
+    float warmth_1 = (((0.23 * blush) + (0.105 * (seed_7.y - 0.5))) + (0.085 * ribs));
+    float3 tint_1 = ((density).xxx + (float3(0.45, -0.32, -0.72) * warmth_1));
+    const PetalSurface petalsurface = ConstructPetalSurface(((1.0).xxx + (resolved * tint_1)), (float2((-0.36 * p_5.y), 1.0) * tilt), (1.0 + (resolved * ((0.19 * ribs) - (0.14 * rim_1)))), (resolved * ((0.7 + (0.16 * cell_2)) - (0.09 * ribs))));
+    return petalsurface;
+}
+
 int3 naga_f2i32(float3 value) {
     return int3(clamp(value, -2147483600.0, 2147483500.0));
 }
@@ -897,10 +938,10 @@ float2 peel_key(float3 id_1)
     return (float2(float((_e36 & 4095u)), float((_e40 >> 20u))) / (4096.0).xx);
 }
 
-float peel_noise(float2 p_5)
+float peel_noise(float2 p_6)
 {
-    float3 c_2 = float3(floor(p_5), 0.0);
-    float2 f_3 = frac(p_5);
+    float3 c_2 = float3(floor(p_6), 0.0);
+    float2 f_3 = frac(p_6);
     float2 w_2 = ((f_3 * f_3) * ((3.0).xx - (2.0 * f_3)));
     const float2 _e12 = peel_key(c_2);
     const float2 _e19 = peel_key((c_2 + float3(1.0, 0.0, 0.0)));
@@ -911,13 +952,13 @@ float peel_noise(float2 p_5)
     return (lerp(lower_1, upper_1, w_2.y) - 0.5);
 }
 
-float peel_strands(float3 p_6, float2 rate, float2 pixel_2)
+float peel_strands(float3 p_7, float2 rate, float2 pixel_3)
 {
-    const float _e10 = bark_pass(max((pixel_2.x * rate.x), (pixel_2.y * rate.y)));
+    const float _e10 = bark_pass(max((pixel_3.x * rate.x), (pixel_3.y * rate.y)));
     if ((_e10 <= 0.0)) {
         return 0.0;
     }
-    float3 q_2 = (p_6 * rate.xxy);
+    float3 q_2 = (p_7 * rate.xxy);
     const float _e19 = peel_noise(q_2.xz);
     const float _e22 = peel_noise(-(q_2.yz));
     return ((0.72 * _e10) * (_e19 + _e22));
@@ -946,7 +987,7 @@ float ZeroValuefloat() {
     return (float)0;
 }
 
-BarkCell bark_network(float3 p_7, float3 stretch, bool shedding)
+BarkCell bark_network(float3 p_8, float3 stretch, bool shedding)
 {
     float resolved = (1.0 - smoothstep(0.12, 0.85, max(pixel_2.x, pixel_2.y)));
     float2 direction = (radial * rsqrt(max(dot(radial, radial), 1e-12)));
