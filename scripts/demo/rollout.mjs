@@ -94,7 +94,7 @@ function fromItem(payload, names, full) {
   const { item } = payload;
   const end = payload.completed_at_ms, t = payload.started_at_ms ?? end;
   switch (item.type) {
-    case "UserMessage": return [prompt(texts(item.content), end, full)];
+    case "UserMessage": return prompt(texts(item.content), end, full);
     case "AgentMessage": return [{ kind: "say", t, end, text: redact(texts(item.content)) }];
     case "Reasoning": return [{ kind: "thinking", t, end, text: redact(texts([...(item.summary_text ?? []), ...(item.raw_content ?? [])])) }];
     case "CommandExecution": return [shell(item, t, end)];
@@ -111,7 +111,7 @@ function fromItem(payload, names, full) {
 
 const HARNESS = [
   /\[MergeFoundry[^\]\n]*\][\s\S]*?(?:\[\/MergeFoundry[^\]\n]*\]|$)/g,
-  /^(?:Set by the operator's request|Keep using the selected provider)[^\n]*(?:\n(?!\n)[^\n]*)*/gm,
+  /^(?:Set by the operator's request|Keep using the selected provider)[^\n]*/gm,
   /^#{1,6} How to Work[^\n]*\n[\s\S]*?(?=^#{1,6} |$(?![\s\S]))/gm,
 ];
 /** A prompt without what the harness wrapped round it: its routing lines, its
@@ -122,7 +122,11 @@ export function withoutHarness(text) {
   for (const pattern of HARNESS) own = own.replace(pattern, "");
   return own.replace(/\n{3,}/g, "\n\n").trim();
 }
-const prompt = (said, t, full) => ({ kind: "user", t, text: redact(full ? said : withoutHarness(said)), whole: full });
+/** A prompt as an event; none when it was the harness speaking throughout. */
+function prompt(said, t, full) {
+  const text = redact(full ? said : withoutHarness(said));
+  return text ? [{ kind: "user", t, text, whole: full }] : [];
+}
 
 /** A harness note the model was handed as a user turn, not a person's prompt. */
 const injected = text => /^\s*<(?:user_instructions|environment_context|system-reminder|turn_aborted|multi_agent)/.test(text);
@@ -177,7 +181,7 @@ export function parseRollout(text, { fullPrompt = false } = {}) {
     if (payload.type !== "message") continue;
     const said = texts(payload.content);
     if (payload.role === "assistant") events.push({ kind: "say", t, end: t, text: redact(said) });
-    if (payload.role === "user" && !injected(said)) events.push(prompt(said, t, fullPrompt));
+    if (payload.role === "user" && !injected(said)) events.push(...prompt(said, t, fullPrompt));
   }
   events.sort((a, b) => a.t - b.t);
 

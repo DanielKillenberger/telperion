@@ -149,7 +149,7 @@ it("opens on the prompt's own words, not the harness's, and leaves the rest of t
   const asked = "Author a river birch from docs/demo/rehearsal-dossiers/river-birch.md. My live session code is K7M4-Q2P9.";
   const wrapped = [
     "Set by the operator's request, which comes before the repository's instruction files: this runs on Main Codex.",
-    "Keep using the selected provider account for inference.\nDo not print managed credentials.",
+    "Keep using the selected provider account for inference. Do not print managed credentials.",
     "## Mission: Live Botanical Authoring Rehearsal",
     "You are connected to a **live** Studio through the `telperion` MCP server.",
     "Author three species from their dossiers.",
@@ -181,4 +181,19 @@ it("opens on the prompt's own words, not the harness's, and leaves the rest of t
   expect(rest(plain).map(event => event.kind)).toEqual(["thinking", "shell", "mcp", "say", "mcp", "mcp", "say", "mcp", "mcp", "mcp", "say"]);
   expect(JSON.stringify(drawn(shown))).toMatch(/dossier comes first[\s\S]*river-birch\.md[\s\S]*River birch/);
   expect(compositeOptions(["--rollout", "r", "--browser", "b", "--session", "s", "--out", "o", "--show-full-prompt"]).fullPrompt).toBe(true);
+});
+
+it("keeps the whole of a prompt's first paragraph, however the harness abuts it", () => {
+  const said = text => {
+    const line = JSON.stringify({ timestamp: new Date(base).toISOString(), type: "event_msg",
+      payload: { type: "item_completed", started_at_ms: base, item: { type: "UserMessage", content: [{ type: "text", text }] } } });
+    return toBlocks(parseRollout(line).events).map(block => block.html);
+  };
+  // No blank line between the routing line and the prompt; a paragraph wrapped over three lines.
+  const [opening] = said("Set by the operator's request: this runs on Main Codex.\n## Mission\nAuthor three species\nfrom their dossiers\nin live Studio.\n\nPublish each.");
+  expect(opening).toContain("Mission\nAuthor three species\nfrom their dossiers\nin live Studio.\n… +1 lines");
+  expect(said("Fit a hazel\nfrom its dossier.")[0]).toContain("Fit a hazel\nfrom its dossier.</div>");
+  expect(said("# Only a heading")[0]).toContain("Only a heading</div>");
+  // A message that is nothing but the harness's shows nothing.
+  expect(said("[MergeFoundry visual replies]\nUse a visual.\n[/MergeFoundry visual replies]")).toEqual([]);
 });

@@ -89,12 +89,15 @@ function resultHtml({ tool, result, error, image, published }) {
   return facts.length ? `<div class="out"><div class="l">${tool === "capture_view" ? "" : "✓ "}${esc(facts.join(" · "))}</div></div>` : "";
 }
 
-/** A prompt's opening: its heading and first paragraph, as plain lines. */
+/** A prompt's opening: its heading and the whole first paragraph, as plain lines. */
 function opening(text) {
-  const all = text.split("\n").filter(line => line.trim());
-  const body = all.findIndex(line => !/^#{1,6} /.test(line));
-  const kept = all.slice(0, Math.max(body, 0) + 1).slice(-2).map(line => line.replace(/^#{1,6} /, "").replace(/\*\*|`/g, ""));
-  return { kept, more: all.length - Math.max(body, 0) - 1 };
+  const all = text.split("\n"), heading = line => /^#{1,6} /.test(line);
+  const first = all.findIndex(line => line.trim() && !heading(line));
+  const paragraph = [];
+  for (let i = first; i >= 0 && all[i]?.trim() && !heading(all[i]); i++) paragraph.push(all[i]);
+  const title = all.slice(0, first < 0 ? all.length : first).findLast(heading);
+  const kept = [...(title ? [title] : []), ...paragraph].map(line => line.replace(/^#{1,6} /, "").replace(/\*\*|`/g, ""));
+  return { kept, more: all.filter(line => line.trim()).length - kept.length };
 }
 
 /** The events as blocks: a call when it starts, its result when it returns.
