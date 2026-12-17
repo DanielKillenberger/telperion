@@ -291,3 +291,75 @@ The confirmation samples, total p50 in ms in execution order, are below.
 | 23 | 2.7351 | 2.1484 | 2.1427 | 2.1473 |
 | 24 | 2.1448 | 2.1499 | 2.1478 | 2.1578 |
 | 25 | 2.1586 | 2.1599 | 2.1545 | 2.1540 |
+
+## V1 · Immature sessile fruit at the trunk flare
+
+Independent visual review s-1426 found a gap in the green Jabuticaba
+view at 4bf6e5f32. At x=442, y=865 through 869, all five RGB values
+matched the bare background exactly. The middle pixel was (103,102,74)
+in both images. The ripe image at that site was (11,11,15).
+
+The new test on 49428f81b straddles a 12-sided reference flare's chord
+with the two packed poles. Before the correction, it reported
+`advance 0.25: pole 0.1466362327337265 outside chord 0.14488887394336025`.
+The test models a representative facet. The renderer adapts its actual
+tessellation to the view. The original depth was proportional to current
+fruit radius, so the immature ovary could lose contact with the facet
+while the ripe ovary covered it.
+
+The first correction passed at 0.25 and 0.55, including all five
+reported pixels. A further capture at 0.14 showed an even smaller
+berry still standing off the trunk. A new 0.14 test on 9ca999112
+reported `pole 0.14626409113407135 outside chord 0.14488887394336025`.
+The current axial half-length was smaller than the clearance to the
+facet. A sessile fruit now emerges from a seat 40% of its nominal mature
+axial half-length deep. The seat fades in continuously below the
+existing drawable scale. Use the greater of this and the original
+overlap, still bounded by the supporting wood radius. The original
+overlap retains its existing current axial half-length bound.
+The correction fades to zero at one current radius of stalk length.
+Zero growth leaves the original seat exactly. The test also measures
+the distance from the unchanged long-stalk seat to its loaded floret.
+The focused `cargo test --profile ci -p telperion-core --lib --features json fruit_`
+run passed 8/8, including
+`sessile_fruit_meets_the_flare_chord_while_green_and_ripe ... ok`.
+
+Re-ran `proof.py <base-headless> jabuticaba yoshino` and checked the
+original 1024 × 1024 images at native resolution. No bare background
+remains in the five sampled pixels on either stage. From each file,
+`magick INPUT -crop 1x5+442+865 +repage -depth 8 txt:-` gives
+
+| y | Before fruit | Green after V1 | Ripe after V1 |
+| ---: | --- | --- | --- |
+| 865 | 120,120,87 | 53,92,40 | 19,16,32 |
+| 866 | 119,118,86 | 56,94,40 | 14,10,23 |
+| 867 | 103,102,74 | 47,82,28 | 14,13,19 |
+| 868 | 102,102,74 | 46,80,24 | 14,14,18 |
+| 869 | 87,87,64 | 40,67,25 | 20,21,22 |
+
+The matched 322 × 306 crops in `raw/contact-detail.jpg` start at
+(335,679), green above ripe and the original vetoed version on the left.
+The full-height detail crops use 322 × 910 at (335,75). The green and
+ripe whole and close views and the seed 7 whole view were refreshed.
+The two final close PNGs have SHA-256
+
+- Green `8852636f90930d1ade838bfa830ce01c35425d575b0b8e0c11e7e620465c1833`
+- Ripe `40764f7a40ffa4428089511d1a9f19c35dddf970e709c3046ef37df185331913`
+
+For a wider sweep repeat the green close recipe, changing only
+seasonAdvance to 0.10, 0.12, 0.14, 0.16, 0.18, 0.20, 0.22, 0.24,
+0.26, 0.30, 0.35, 0.45, 0.65, 0.70, 0.73 and 0.75. The crop in
+`raw/v1-steps.png` is 86 × 98 starting at (395,828), enlarged 2.5×.
+All 16 show the emerging, swelling or shedding berry meeting the bark
+at the reported site. The native scan at y=867 also had no intervening
+background pixel between the berry and the trunk in all 16 captures.
+
+At c8f9b39b7 the full digest list again matched eaac34859, 11/11 plus
+Ordinary. All three re-rendered Yoshino pairs were byte-identical.
+The 113,136-byte SPIR-V matched the original digest above. Both local
+guards passed (two cases each), as did formatting, the package ceiling
+check and the five Wasm development checks. The rebuilt binding measured
+1,304,804 bytes under the unchanged 1,338,000-byte ceiling. The earlier
+25-block timing and full local gate are pre-V1 measurements. V1 changes
+no shader, draw path or dormant generator branch. Per the host, review
+of this delta and visual round two are handled independently.
