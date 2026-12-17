@@ -1,0 +1,2 @@
+17 Dec 2026. The first narrow compile waited for queue capacity (1 GB available for an 8 GB job). Work continued on the shader in parallel. Stagger heavy builds across the concurrent rendering branches.
+17 Dec 2026. Hardware admission waited nine minutes for 8 GB. The 4 GB narrow compile ran with two jobs. The browser waited two minutes holding memory behind a GPU lock whose holder needed memory. Take the lock before entering the queue, and run narrow compiles separately.

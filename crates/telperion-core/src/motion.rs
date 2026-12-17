@@ -179,7 +179,11 @@ impl MotionHierarchy {
             // Compliance measures tip travel. The rotation also sweeps
             // all the descendants now riding on this limb.
             let length = distance(limb.tip, limb.pivot);
-            let angle = limb.compliance / length.max(1e-6);
+            let angle = if length > 0. {
+                limb.compliance / length
+            } else {
+                0.
+            };
             let span = length.max(reach[i]);
             let arc = error[i] + angle * span;
             reach[p] = reach[p].max(distance(limb.pivot, self.limbs[p].pivot) + span);
