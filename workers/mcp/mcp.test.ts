@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CATALOGUE } from "../../src/browser/presets.generated";
+import { PRESETS } from "../../src/browser/presets";
 import { route } from "./src/index";
 import { MAX_GITHUB_URL_LENGTH } from "./src/engine-gap";
 import { StudioSession } from "./src/session";
@@ -139,8 +139,11 @@ describe("MCP endpoint", () => {
       .map((t: { name: string }) => t.name)).toEqual(["list_presets", "draft_engine_gap_issue"]);
 
     const { presets } = state(await w.call("list_presets", {}));
-    expect(presets).toHaveLength(CATALOGUE.length);
-    expect(presets[0]).toEqual({ id: "ordinary", name: "Ordinary", summary: "Natural baseline", tier: "official" });
+    expect(presets).toHaveLength(PRESETS.length);
+    expect(presets).toHaveLength(11);
+    expect(presets.map((p: { id: string }) => p.id)).not.toContain("ordinary");
+    expect(presets[0]).toMatchObject({ id: "oregon-white-oak", name: "Oregon white oak", tier: "official" });
+    expect(state(await w.call("list_presets", { query: "ordinary" })).presets).toEqual([]);
     expect(state(await w.call("list_presets", { query: "spruce" })).presets.map((p: { id: string }) => p.id)).toEqual(["norway-spruce"]);
     expect(text(await w.call("list_presets", { include_community: true }))).toMatch(/needs a session_code/);
   });

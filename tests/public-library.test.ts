@@ -6,6 +6,8 @@ import { Library } from "../apps/studio/Library";
 import { build } from "vite";
 import { onRequest } from "../functions/api/[[path]]";
 import { CATALOGUE } from "../src/browser/presets.generated";
+import { PRESETS, presetById } from "../src/browser/presets";
+import { presetToParams } from "@telperion/render/family";
 import { CORE_VERSION, PARAMETERS_REVISION } from "../src/browser/parameters.generated";
 import { fromRecipe, libraryTree, recipe } from "../apps/studio/trees";
 import { submission, validateFamily } from "../library/schema";
@@ -28,9 +30,10 @@ it("seeds all compiled families twice without duplicates", async () => {
   const { sql, call } = local();
   const seed = execFileSync(process.execPath, ["scripts/library-seed.mjs"], { encoding: "utf8" });
   sql.exec(seed + seed);
-  expect((await (await call("trees?tier=official")).json()).cards).toHaveLength(CATALOGUE.length);
+  const official = (await (await call("trees?tier=official")).json()).cards;
+  expect(official.map((card: { id: string }) => card.id).sort()).toEqual(PRESETS.map(p => p.id).sort());
   for (const entry of CATALOGUE) validateFamily(entry.family);
-  expect((await call("admin/trees/ordinary", { method: "DELETE", headers: { Authorization: "Bearer test-admin" } })).status).toBe(404);
+  expect((await call("admin/trees/oregon-white-oak", { method: "DELETE", headers: { Authorization: "Bearer test-admin" } })).status).toBe(404);
 });
 
 it("publishes instantly, pages cards, serves one immutable thumbnail and moderates", async () => {
@@ -244,11 +247,11 @@ it("empties a local Library for either credential and nothing else", async () =>
   expect(objects.size).toBe(0);
   expect(sql.prepare("SELECT trees,bytes FROM capacity").get()).toEqual({ trees: 0, bytes: 0 });
   expect(sql.prepare("SELECT count(*) AS n FROM rate_limits").get()).toEqual({ n: 0 });
-  expect((await (await call("trees/summary")).json()).total).toBe(CATALOGUE.length);
+  expect((await (await call("trees/summary")).json()).total).toBe(PRESETS.length);
   const flagged = local({ TELPERION_LOCAL_BATCH_PUBLISH: "1" });
   flagged.sql.exec(execFileSync(process.execPath, ["scripts/library-seed.mjs"], { encoding: "utf8" }));
   await flagged.post();
-  expect(await (await flagged.call("admin/trees?tier=all", { method: "DELETE" })).json()).toEqual({ removed: CATALOGUE.length + 1 });
+  expect(await (await flagged.call("admin/trees?tier=all", { method: "DELETE" })).json()).toEqual({ removed: PRESETS.length + 1 });
   expect((await (await flagged.call("trees/summary")).json()).total).toBe(0);
 });
 
@@ -302,6 +305,15 @@ it("opens and round-trips trees published before the limb, relaxation, light and
   const { params } = await libraryTree("?tree=legacy", new AbortController().signal, check);
   expect(params.family).toEqual(family);
   expect(fromRecipe(recipe(params)).family).toEqual(family);
+});
+
+it("opens an older ?tree=ordinary link offline as the unlisted baseline", async () => {
+  vi.stubGlobal("fetch", async () => new Response(null, { status: 404 }));
+  const signal = new AbortController().signal;
+  const { name, params } = await libraryTree("?tree=ordinary", signal);
+  expect(name).toBe("Ordinary");
+  expect(params.family).toEqual(presetToParams(presetById("ordinary")).family);
+  await expect(libraryTree("?tree=elm", signal)).rejects.toThrow("This library tree is unavailable.");
 });
 
 it("opens ?tree in place and forwards exact stale refusal to the notice", async () => {

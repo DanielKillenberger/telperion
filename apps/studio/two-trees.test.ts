@@ -97,7 +97,8 @@ describe("the pair's controls", () => {
     expect(html).toContain("Telperion &amp; Laurelin");
     expect(html).toContain("<summary>Choose trees</summary>");
     for (const side of ["Left tree", "Right tree"]) expect(html).toContain(side);
-    expect(html.match(/<option /g)).toHaveLength(2 * PRESETS.length);
+    expect(html.match(/<option /g)).toHaveLength(2 * 11);
+    expect(html).not.toContain('value="ordinary"');
     for (const label of ["Zoom out", "Zoom in"]) expect(html).toContain(`aria-label="${label}"`);
     expect(html).toContain("Frame both");
     expect(html).not.toContain('role="status"');

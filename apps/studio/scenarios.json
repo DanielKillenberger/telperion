@@ -12,7 +12,7 @@
     }
   },
   "wall": {
-    "preset": "ordinary",
+    "preset": "european-beech",
     "seed": 1001,
     "age": 30,
     "environment": {
@@ -34,7 +34,7 @@
     }
   },
   "topped": {
-    "preset": "ordinary",
+    "preset": "european-beech",
     "seed": 1001,
     "age": 45,
     "environment": {

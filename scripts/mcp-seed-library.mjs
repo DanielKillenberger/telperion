@@ -127,7 +127,7 @@ export function synthetic(count) {
   const spread = { "/traits/form/apicalControl": [.05, .99], "/traits/form/twigDroopHi": [-.5, 5] };
   return Array.from({ length: count }, (_, n) => {
     const random = mulberry(n + 1);
-    const pool = [...CATALOGUE];
+    const pool = CATALOGUE.filter(tree => tree.id !== "ordinary");
     const picks = [0, 1, 2].map(() => pool.splice(Math.floor(random() * pool.length), 1)[0]);
     const raw = picks.map(() => .15 + random());
     const weights = raw.map(w => w / raw.reduce((a, b) => a + b));

@@ -11,6 +11,10 @@ describe("the presets entry", () => {
     vi.stubGlobal("fetch", fetched);
     const presets = await import("./presets");
     expect(presets.PRESETS.map(p => p.id)).toContain("telperion");
+    // Ordinary is the engine's baseline, resolvable by id and never listed as a species.
+    expect(presets.PRESETS.map(p => p.id)).not.toContain("ordinary");
+    expect(presets.PRESETS).toHaveLength(11);
+    expect(presets.presetById("ordinary").name).toBe("Ordinary");
     expect(presets.presetById("laurelin").material.bloomFront).toEqual(presets.LAURELIN.material.bloomFront);
     expect(fetched).not.toHaveBeenCalled();
   });
