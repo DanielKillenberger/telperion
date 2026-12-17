@@ -270,7 +270,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let mottle = pigment.mottle;
     let n = normalize(in.normal);
     let radius = in.radius_depth_height.x;
-    let grown=smoothstep(0.006,0.013,radius);
+    let grown = wood_maturity(radius);
 
     let above = max(in.radius_depth_height.z, 0.0);
     let circle = normalize(in.surface.yz);

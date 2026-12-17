@@ -778,6 +778,11 @@ fn resolved_shoot_returns_to_its_bearer_and_closes_on_axis() {
             && n[0] > 0.85),
         "missing socket"
     );
+    // A radius back from the pole the living point must already have
+    // narrowed. A hemispherical plug would still have full girth.
+    assert!(vertices
+        .clone()
+        .any(|(p, _)| (p[0] - 0.077).abs() < 0.001 && (p[1] - 0.1).hypot(p[2]) < 0.002));
     for (p, n) in vertices {
         assert!(p.iter().chain(n).all(|v| v.is_finite()));
         assert!(p[0] <= 0.080001);

@@ -1,0 +1,1 @@
+- 17 Dec 2026 — The first exploratory performance pair ran into concurrent headless work and desktop rendering. Hero marked the candidate whole view contended. The pair cost about one minute. Reuse the formal idle preflight for future exploratory timing on the shared machine.

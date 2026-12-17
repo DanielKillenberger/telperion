@@ -135,7 +135,7 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     let packed = mix(a, b, w);
     // Fine texture develops before the limb can carry projecting plates.
     // Only the macro profile drives parallax and horizon shadow.
-    let mature = smoothstep(0.004, 0.013, radius);
+    let mature = wood_maturity(radius);
     let skin = mix(0.45 * kept * (1.0-blur), 1.0, mature);
     let relief = kept * mature * bark_relief(radius, ridge);
     // Deep crevices cover only part of a texel. Compress the darkest
@@ -200,7 +200,14 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
         detail.w += mix(0.26, 0.64, ridge_tier) * amp * mf.x;
         normal = normalize(normal - (0.86 * amp) * (t * mf.y + up * mf.z));
     }
-    let pigment = 2.0 * skin * (detail.zw - centre);
+    var pigment = 2.0 * skin * (detail.zw - centre);
+    let cortex = (1.0 - mature) * kept * bark_pass(pixel * 880.0);
+    if (cortex > 0.0) {
+        let box = vec2f(radius * (length(frame.cx) + length(frame.cy)), abs(dv.x) + abs(dv.y));
+        let young = shoot_cortex(circle, surface.x, radius, box, w);
+        normal = normalize(normal - cortex * grazing_n * (t * young.y + up * young.z));
+        pigment.x += cortex * (young.x + young.w);
+    }
     return BarkSample(normal, depth * slope * ridged * grazing_h,
         mix(1.0, packed.w, slope * grazing_h), vec4f(detail.xy, pigment.x, pigment.y * poreContrast));
 }

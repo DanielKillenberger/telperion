@@ -123,15 +123,20 @@ fn socket_weld(s:Socket, p:Point, pos:vec3f, n:vec3f, grain_rate:f32, depth:f32,
 }
 
 fn tip_length(p:Point, prev:Point, rho:f32) -> f32 {
-    return min(0.85*p.radius,0.35*distance(p.centre,prev.centre))*smoothstep(2.0,4.0,rho);
+    return min(3.0*p.radius,0.6*distance(p.centre,prev.centre))*smoothstep(2.0,4.0,rho);
 }
 
 fn tip_bands(rho:f32) -> u32 {
-    return min(32u,u32(ceil(1.12*sqrt(rho))));
+    return min(32u,u32(ceil(1.5*sqrt(rho))));
 }
 
-// Axial setback, radius and analytic slope of a quarter ellipse.
+// A tapered bud. Cubic in cos(a), with a small round pole and a
+// horizontal radius derivative where the last internode meets the bud.
 fn tip_profile(r:f32, len:f32, k:u32, bands:u32) -> vec3f {
     let a=0.25*TAU*f32(k)/f32(bands);
-    return vec3f(len*(1.0-sin(a)),r*cos(a),-r*sin(a)/(len*cos(a)));
+    let s = sin(a);
+    let c = cos(a);
+    let taper = 0.72 * c * c;
+    return vec3f(len * (1.0 - s), r * c * (0.28 + taper),
+        -r * s * (0.28 + 3.0 * taper) / (len * c));
 }

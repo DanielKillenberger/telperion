@@ -106,6 +106,70 @@ fn lenticel_dash(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32
     return mix(mean, vec2(1.0) - clear, kept);
 }
 
+// Unlike fissures, the cortex is present before a stem thickens. Work in
+// metres on the two broad sides of the bark chart. Both projections have
+// the same axial coordinate, including across the angular seam.
+fn wood_maturity(radius: f32) -> f32 {
+    return smoothstep(0.004, 0.015, radius);
+}
+
+// Signed pigment, surface slopes across and along the shoot, and pale cork.
+// Gradients come from the same filtered lattice as the pigmentation.
+fn cortex_patch(uv: vec2f, width: vec2f) -> vec4f {
+    // Uneven patches of weathered cork bend the finer streaks.
+    let weather_pitch = vec2f(830.0, 510.0);
+    let weather = cork_filtered(uv * weather_pitch, width * weather_pitch);
+    let age = weather.x - 0.5;
+    let pitch = vec2f(1460.0, 215.0);
+    let box = width * pitch;
+    let fibre = cork_filtered(uv * pitch + vec2f(0.58, 0.09) * age, box);
+    let grain = bark_pass(max(box.x, box.y));
+    let streak = grain * (fibre.x - 0.5);
+    let fleck = bark_pass(max(width.x * weather_pitch.x, width.y * weather_pitch.y));
+    let slopes = grain * vec2f(0.36, 0.053) * fibre.yz
+        + fleck * vec2f(0.15, 0.092) * weather.yz;
+    var out = vec4f(0.78 * streak + 0.72 * age * fleck, slopes, 0.0);
+    // A second, shorter field interrupts the fibres with tiny, slightly
+    // transverse pits. Lose their sharp rims before the fibres themselves.
+    let fine = vec2f(1930.0, 2990.0);
+    let span = width * fine;
+    let keep = bark_pass(max(span.x, span.y));
+    if (keep > 0.0) {
+        let warp = vec2f(0.72 * age, 0.85 * streak);
+        let pore = cork_filtered(uv * fine + warp + vec2f(37.1, 16.3), span);
+        let pit = smoothstep(0.68, 0.95, pore.x);
+        out += keep * vec4f(0.59 * (pore.x - 0.5), -vec2f(0.11, 0.17) * pore.yz, 1.08 * pit);
+    }
+    return out;
+}
+
+fn shoot_cortex(circle: vec2f, along: f32, radius: f32, box: vec2f, w: f32) -> vec4f {
+    let arc = circle * radius;
+    let stain = bark_noise2_filtered(vec2f(dot(arc, vec2f(319.0, 248.0)), along * 81.0),
+        box * vec2f(405.0, 81.0)) - 0.5;
+    var skin = vec4f(0.0);
+    if (w < 1.0) {
+        skin = cortex_patch(vec2f(arc.x, along), box) * vec4f(1.0, -circle.y, 1.0, 1.0);
+    }
+    if (w > 0.0) {
+        let other = cortex_patch(vec2f(arc.y, along) + vec2f(0.031, 0.113), box);
+        skin = mix(skin, other * vec4f(1.0, circle.x, 1.0, 1.0), w);
+    }
+    // A broken scar with a dark lower rim and a raised, paler lip.
+    // Keep the whole mark within its jittered interval so it cannot jump.
+    let cell = along * 37.0;
+    let seed = bark_hash(vec2f(floor(cell), 17.0));
+    let face = dot(circle, vec2f(cos(6.283185 * seed), sin(6.283185 * seed)));
+    let offset = fract(cell) - (0.23 + 0.54 * seed) + 0.032 * face;
+    let d = offset * 38.0 + 0.46 * skin.x;
+    let scar = smoothstep(-0.32, 0.84, face) * bark_pass(box.y * 1600.0)
+        * smoothstep(-0.5, 0.1, stain + skin.x);
+    let rim = 1.0 - smoothstep(0.0, 1.0, abs(d));
+    let lip = 1.0 - smoothstep(0.0, 1.0, abs(d - 0.85));
+    return skin + vec4f(0.56 * stain + scar * (0.39 * lip - 0.57 * rim),
+        0.0, scar * 0.18 * (rim - lip), 0.0);
+}
+
 // Pigment and shallow periderm share the filtered atlas with mature bark.
 // Below a pixel the normal returns to the cylinder and the dash integrates
 // to its mean. No fissure ray, plate search or ground weathering on a bud.
@@ -118,8 +182,9 @@ fn shoot_skin(surface:vec3f, radius:f32, sample:BarkSample, frame:BarkFrame,
         dash=row.z*lenticel_dash(circle,surface.x,radius,footprint,row,LENTICEL_REACH_CELLS);
     }
     let resolved=1.0-smoothstep(0.24,0.85,max(length(frame.cx),length(frame.cy)));
-    let shine=mix(1.0,0.75,youth*resolved);
-    let colour=base*(1.0+sample.detail.z)*(1.0+row.w*dash.x);
+    let shine = mix(1.0, 0.89, youth * resolved) - 0.12 * sample.detail.z;
+    let tone = vec3f(1.16, 1.0, 0.76) * sample.detail.z;
+    let colour = base * max(vec3f(0.16), vec3f(1.0) + tone) * (1.0 + row.w * dash.x);
     let groove=-LENTICEL_DEPTH*LENTICEL_THIN*row.y*dash.y;
     return WoodSkin(sample,colour,clamp(rough*shine,0.04,1.0),0.0,
         sample.cavity*(1.0-0.12*contact),groove,1.0,0.0,frame.uv,bark_blend(circle),abs(frame.ux)+abs(frame.uy));

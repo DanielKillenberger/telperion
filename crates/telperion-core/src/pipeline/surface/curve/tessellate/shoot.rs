@@ -151,7 +151,7 @@ impl Socket {
     }
 }
 
-// A quarter ellipse terminating at the actual seat, including when the
+// A tapered bud terminating at the actual seat, including when the
 // last source span is shorter than a diameter.
 pub(super) fn crown(rings: &mut Vec<Ring>, rho: f64) {
     if rho <= 2. || rings.len() < 2 || !rings[rings.len() - 2].tube {
@@ -159,21 +159,22 @@ pub(super) fn crown(rings: &mut Vec<Ring>, rho: f64) {
     }
     let end = rings.pop().unwrap();
     let p = end.point;
-    let len = (0.85 * p.radius).min(0.35 * p.centre.distance(rings.last().unwrap().point.centre))
+    let len = (3.0 * p.radius).min(0.6 * p.centre.distance(rings.last().unwrap().point.centre))
         * smoothstep(2., 4., rho);
     if len < 1e-8 {
         rings.push(end);
         return;
     }
-    let bands = (1.12 * rho.sqrt()).ceil().min(32.) as usize;
+    let bands = (1.5 * rho.sqrt()).ceil().min(32.) as usize;
     for k in 0..bands {
         let (s, c) = (std::f64::consts::FRAC_PI_2 * k as f64 / bands as f64).sin_cos_fixed();
         let back = len * (1. - s);
         let mut ring = end;
         ring.point.centre = p.centre - tangent(&p) * back;
         ring.point.along -= back;
-        ring.point.radius *= c;
-        ring.slope = -p.radius * s / (len * c);
+        let taper = 0.72 * c * c;
+        ring.point.radius *= c * (0.28 + taper);
+        ring.slope = -p.radius * s * (0.28 + 3.0 * taper) / (len * c);
         if k + 1 == bands {
             ring.pole = back;
         }

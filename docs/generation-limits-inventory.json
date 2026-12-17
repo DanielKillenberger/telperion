@@ -5611,7 +5611,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
-    "site": ". min ( 0 . 35 * p . centre . distance ( rings . last ( ) . unwrap ( ) . point . centre ) )",
+    "site": ". min ( 0 . 6 * p . centre . distance ( rings . last ( ) . unwrap ( ) . point . centre ) )",
     "classification": "algorithm",
     "reason": "Keep the rounded end within the last available stretch."
   },
@@ -5619,7 +5619,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
     "site": ". min ( 32 . )",
     "classification": "algorithm",
-    "reason": "Bound angular refinement of the quarter ellipse in the shared packed segment scan. This never restricts growth or the number of tips."
+    "reason": "Bound angular refinement of the tapered bud in the shared packed segment scan. This never restricts growth or the number of tips."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",

@@ -313,6 +313,11 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
     assert!(vertices
         .clone()
         .any(|v| v[0] > 0.097 && v[0] < 0.1 && v[3] > 0.3 && v[4] > 0.3));
+    // Between half and one and a half radii from the seat, a free
+    // shoot narrows before turning its normal toward the pole.
+    assert!(vertices
+        .clone()
+        .any(|v| v[0] > 0.094 && v[0] < 0.098 && (v[1] - 2.).hypot(v[2]) < 0.0025));
     assert!(vertices
         .clone()
         .any(|v| v[0] == 0.1 && v[1] == 2. && v[2] == 0. && v[3] > 0.999));
