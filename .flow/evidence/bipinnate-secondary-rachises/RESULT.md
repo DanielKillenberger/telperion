@@ -65,3 +65,74 @@ The host approved using half the measured clear gap on the original strip ladder
 15z's local positions reflect across the midrib. The first mesh used the same triangulation diagonal on both sides. Mirroring that diagonal and the associated UV handedness ensures the accumulated normals and the material margins also reflect. On the RTX the edge-on side still switches from right to left at opposite azimuths 115° and 245°, with symmetric blades at 0°. The rigid diagnostic (thickness 2.3, form variation 0) removes the excessive grazing tilt. See ignored raw/flex.jpg and the 1024² originals pre-flex-{115,0,245}.png and rigid-{115,0,245}.png. The existing material's leaf_surface_curl uses absolute amplitudes of 68 and 30 mm independent of the blade size. A full UV sweep on a short pinnule therefore overbends even at emergence, while a separate full sweep on the narrowed rachis can move it away from its pinnule roots. Core needs to account for these physical units in the local material coordinates.
 
 Five focused native tests passed, including the 512-step continuation walk, mirrored face normals and UVs, projected area conservation, and fractional primary count on both sides of the spray grouping threshold (7.49 and 7.51). The host approved the mitigation for the material mismatch. Reduce the axis UV footprint in proportion to the original tissue remaining and scale each pinnule's UV footprint by its own size relative to the existing physical curl amplitudes. No renderer edits.
+
+## Approval follow-up and final measurements
+
+Host-approved physical coordinates and continuous field reach in `001acfb1a`. The carried plan now scales its extra radius with the parameter and applies it only to a real grouped shoot. At 1e−8 the field reach stays within 1e−8 m of the untouched plan and the packed site records still match. The native five tests passed after both changes. No renderer source, shader, preset value or instance format changed. Wire 406 adds a default-zero value in generated metadata and updates catalogue identity fingerprints separately from generated tree data.
+
+### Rendered comparisons
+
+`raw/{name}-{seed}-{leaf|whole}-{before|after}.png`, 64 full 1024² RTX 3080 PNGs. The baseline uses `eaac34859`, with an omitted row. The candidate adds only pinnaContinuation = 1. Camera at 8° azimuth, 9° elevation, fill .91 for leaf views, default whole-tree view for crowns. Same lighting, 4 samples per pixel. Only the row changes within each pair. Every leaf view uses one draw. The whole-tree draw count can fall when a level crosses the renderer’s prepass threshold.
+
+| Probe and seed | Unchanged sites | Leaf triangles | Whole draws |
+|---|---:|---:|---:|
+| 15 1 | 7424 | 64 → 336 | 15 → 13 |
+| 15 7 | 7424 | 64 → 336 | 15 → 13 |
+| 15z 1 | 7424 | 64 → 224 | 17 → 15 |
+| 15z 7 | 7424 | 64 → 224 | 17 → 15 |
+| 25 1 | 2632 | 1384 → 3048 | 25 → 25 |
+| 25 7 | 3123 | 1384 → 3048 | 25 → 25 |
+| 25a 1 | 9007 | 1384 → 3048 | 25 → 25 |
+| 25a 7 | 8403 | 1384 → 3048 | 25 → 25 |
+| albizia 1 | 4204 | 656 → 1424 | 11 → 11 |
+| albizia 7 | 3922 | 656 → 1424 | 11 → 11 |
+| jacaranda 1 | 3442 | 1176 → 3992 | 11 → 11 |
+| jacaranda 7 | 3211 | 1176 → 3992 | 11 → 11 |
+| palmate 1 | 7821 | 396 → 844 | 12 → 12 |
+| palmate 7 | 7296 | 396 → 844 | 12 → 12 |
+| poinciana 1 | 3546 | 1384 → 4712 | 25 → 25 |
+| poinciana 7 | 3308 | 1384 → 4712 | 25 → 25 |
+
+Foliage studies start at 25a. The names describe leaf architecture on the existing scaffold. They are not new presets or botanical matches for the entire species. All four share .018 m connector, .025 curl, .085 cup, .6 tip sharpness, .5 base fullness, 260° fan arc, unspread except the palmate control. Flowering is off except on Poinciana.
+
+| Study | Leaflets | Rachis mm | Blade mm | Pitch | Taper |
+|---|---:|---:|---:|---:|---:|
+| Poinciana | 26 | 310 | 82 × 16 | 76° | .15 |
+| Jacaranda | 22 | 320 | 97 × 19 | 62° | .28 |
+| Albizia | 12 | 220 | 75 × 30 | 60° | .1 |
+| Palmate | 7 | 57 | 90 × 34 | 35° | .4 |
+
+Inspected the 64 paired stills, the 15z angle check at 115°, 0°, 245°, and the five Poinciana continuation steps (0, .25, .5, .75, 1). Physical UVs remove the conspicuous edge-on rank at both grazing angles. The paired blades first emerge inside the remaining tissue before their tips clear the narrowing midrib. The fern keeps a delicate, very thin attachment at the base. The flowering silhouette remains intact. Both unflowered studies expose more brown wood at full continuation. The fixed allocation deliberately does not pack in more sites to replace the tissue lost to the gaps. Seed 7 changes the crown and still gives the same attachment count within its own pair.
+
+### Byte equivalence
+
+`space_hash.rs`, mentioned in the retention guide, is absent from this base (`git ls-files '*space_hash*'`). Used the native whole-output probe above and independent Wasm binary-buffer checks instead. The same optimized CI-profile probe at final head matched all eleven native rows. Wasm tested release bindings from independent build directories at both revisions. SHA-256 over typed output slots 3,4,5,6,7,15,27,28,29,31,32,33,34 (foliage, structure, organs and motion, each prefixed by its slot and byte count), with default family, same target and outputs. The metadata itself is outside the digest.
+
+```
+oregon-white-oak aad1ba1497b917057f68e9035a93c55afd4fccbe1abf28e116266bc44241fc95
+norway-spruce 62da567344770096dc87cd4264bcdc26f87095463afc7ce263bdd57e5b06dd2d
+scots-pine 3afda544d3eae36f49cf00939488c182f816d6c5d486cced63ff993b30f31ba1
+japanese-maple 394b855123273e07bff4a7a882962c1a62820f0c326936d0a48b96a75eec11a5
+european-beech 2fb4876cb90155538cb1abed9dd7bb093c31366c8e526aedd06810d494c56b9b
+silver-birch c496b0a314464786e174b7a083cef67228d5766e78766217f3ae16737a9ce621
+weeping-willow 8a3b24efef4aa839ad9080523bec0aff45ad3653a4090df18e05a89ac6d7e28e
+date-palm 53686410750cc3de6c121df132eaebe4bfeb168ebbb2b20af38b05d26465ca13
+yoshino-cherry 3a583dd65303aa59fa15bbdf3ae5bfee5a70cff9e7b1f2b933353a7feec42361
+telperion 513b54f5888f4903c5fae9fadd0dff1b8ac47cfbf2b734f48ee3a3feafb31c41
+laurelin a66269f71148933da2e9866921faa3733a60c9fe64ff67eb1307596b18497244
+```
+
+The Wasm table matched 11/11 both with the explicit zero and with the row omitted. Active Wasm builds repeated finite positions and valid indices. The 13-year date-palm exercise produced 64 → 224 triangles at 7,424 sites, the 13-year Yoshino exercise 1,384 → 4,712 at 874 sites. These two counts agree with native element counts at the same leaf dimensions. Cross-target parity here means the same law and observable geometry contract, with byte comparisons within each backend.
+
+### Live proof
+
+MergeFoundry’s built-in browser opened both Studio and Forest but could not obtain WebGPU. Used strictly headless Chromium with Vulkan on NVIDIA Ampere. Studio on the candidate’s Vite server showed the active Yoshino override at ages 12 and 32, with a reframe and interactive orbit into leaf view at 32. The first age-12 frame was still settling and not used to judge the crown. See raw/studio-mature.png and raw/studio-mature-leaf.png.
+
+- Active 64-tree Forest trial, test-only override of silver-birch input to 12 leaflets, .22 m rachis, .075 × .03 m blade and continuation 1. No repo preset edit. Checked live metadata for 1 and saw all 64 mature. Creekside showed 12 new Hero uploads over 5.5 s, p95 rAF 16.8 ms and zero page or console errors. Stopping changed 4 Heroes to 15 over 1.5 s (13 uploads). The scene refined and the camera stayed put. This was not a zero-upload stop. Inspected the motion and both stopped stills.
+- Stock `npm run test:landscape` passed on 256 trees. All 10,120 growth steps, 12 Heroes during growth, 11 new uploads in motion, moving p50/p95 16.7/33.3 ms, peak 798.1 MB, zero errors, 4 further uploads but no change in Hero count after stop. The maximum interval was 150.1 ms. The growing, moving and both stopped screenshots are in raw/landscape.
+
+### Separate exploratory fits
+
+Preserved the first 64 PNGs. Also captured leaf and whole-tree pairs for each additional fit at seeds 1 and 7 at 1024² under raw/{albizia,jacaranda}-fit{1,2,3}-*. Fit 1 uses .92 m twig reach, .35 radial scale, .06 leaflet taper and spring colour (front RGB .063/.24/.023, back green .36). Fit 2 also changes form.fineShootLeafM2 from .045 to .14. Fit 3 uses age 49 with the first fit's parameters. The second gives the clearest green, open crowns, with the greatest shape difference between seeds, while the third is low and wide. These are separate render inputs, with no changes to wood physiology or shipped presets. All pairs compare only the new row within their respective fit.
+
+[RTX pairs](RANKS.jpg) read left to right, undivided then divided. Top row Poinciana and 15z. Middle Albizia fit 2 and Jacaranda fit 2 (seed 7). Bottom Poinciana and Albizia fit 2 at crown distance. All other pairs use seed 1.
