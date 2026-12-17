@@ -245,6 +245,13 @@ fn bark_vertex_displacement(
     return moved;
 }
 
+// Interpolated chart support distinguishes a junction from a change of
+// slope on a coarse trunk ring. Ease in from the bearer and retain the
+// existing attenuation where the neck turns back onto the bearer.
+fn socket_support(share: f32) -> f32 {
+    return smoothstep(0.0, 0.18, share) * (1.0 - 0.90 * share);
+}
+
 // Minimum principal curvature of the smooth wood surface. A convex tube
 // has no contact cavity; the concave direction at a joined branch neck does.
 fn socket_contact(n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,

@@ -1,6 +1,7 @@
 //! Sparse contact samples in transported child azimuth. Header and meridians
 //! travel through both wires. Hero moves local tissue into row padding
 //! to make space for its site address at upload.
+mod projection;
 use super::tessellate::plan::hermite;
 use super::{fluting, vascular, CambialSite, Curve, CurvePoint, CurveRun};
 use crate::math::{smoothstep, Transcendental, Vec3};
@@ -230,6 +231,7 @@ impl Curve {
     }
 
     pub(super) fn prepare_fillets(&mut self, ordered: impl Iterator<Item = usize>) {
+        let mut indices = std::collections::BTreeMap::new();
         for id in ordered {
             let run = &self.runs[id];
             if run.root
@@ -265,11 +267,20 @@ impl Curve {
                 curve: self,
                 run: parent,
                 points: bearer,
+                search: projection::Search {
+                    index: Some(
+                        indices
+                            .entry(run.parent)
+                            .or_insert_with(|| projection::Index::new(bearer)),
+                    ),
+                    socket: i - 1,
+                },
             };
             let exit = Surface {
                 curve: self,
                 run,
                 points: child,
+                search: Default::default(),
             };
             let mut table = Fillet {
                 first: run.first,
@@ -351,6 +362,7 @@ struct Surface<'a> {
     curve: &'a Curve,
     run: &'a CurveRun,
     points: &'a [CurvePoint],
+    search: projection::Search<'a>,
 }
 
 fn station(a: &CurvePoint, b: &CurvePoint, s: f64) -> CurvePoint {
@@ -391,21 +403,7 @@ impl Surface<'_> {
     }
 
     fn wall(&self, x: Vec3) -> Wall {
-        let mut best = (f64::INFINITY, 1, 0.);
-        for (j, pair) in self.points.windows(2).enumerate() {
-            let d = pair[1].centre - pair[0].centre;
-            let v = x - pair[0].centre;
-            let t = (v.dot(d) / d.length_squared().max(1e-18)).clamp(0., 1.);
-            let dist = (v - d * t).length_squared();
-            if dist < best.0 {
-                best = (
-                    dist,
-                    j + 1,
-                    pair[0].along + t * (pair[1].along - pair[0].along),
-                );
-            }
-        }
-        let (_, i, mut s) = best;
+        let (i, mut s) = self.search.nearest(self.points, x);
         let a = &self.points[i - 1];
         let b = &self.points[i];
         let mut p = station(a, b, s);

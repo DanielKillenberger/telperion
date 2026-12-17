@@ -370,7 +370,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let dy_w = frame.dy;
     let fork_socket = socket_contact(n, dx_w, dy_w, nx, ny, radius)
         * (1.0 - smoothstep(0.0, 0.38, in.maturity))
-        * (1.0 - 0.90 * in.radius_depth_height.w)
+        * socket_support(in.radius_depth_height.w)
         * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     // The same radius/height transition drives colour and the depth of old furrows.

@@ -1,6 +1,6 @@
 use super::*;
 
-fn fork(r: f64, degrees: f64) -> Curve {
+pub(super) fn fork(r: f64, degrees: f64) -> Curve {
     let point = |centre, radius, along, normal, binormal| CurvePoint {
         centre,
         radius,
@@ -50,11 +50,13 @@ fn exit_tracks_parent_between_contacts_and_preserves_the_cap() {
         let c = fork(0.12, angle);
         let f = &c.fillets[0];
         let parent = Surface {
+            search: Default::default(),
             curve: &c,
             run: &c.runs[0],
             points: c.run_points(&c.runs[0]),
         };
         let child = Surface {
+            search: Default::default(),
             curve: &c,
             run: &c.runs[1],
             points: c.run_points(&c.runs[1]),
@@ -112,6 +114,7 @@ fn oversized_buried_ring_is_contained_by_the_parent() {
     c.prepare_fillets(0..2);
     assert!(c.fillets[0].header[5] > 0.);
     let surface = |i| Surface {
+        search: Default::default(),
         curve: &c,
         run: &c.runs[i],
         points: c.run_points(&c.runs[i]),
