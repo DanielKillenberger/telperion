@@ -245,24 +245,15 @@ fn bark_vertex_displacement(
     return moved;
 }
 
-// Interpolated chart support distinguishes a junction from a change of
-// slope on a coarse trunk ring. Ease in from the bearer and retain the
-// existing attenuation where the neck turns back onto the bearer.
-// Minimum principal curvature of the smooth wood surface. A convex tube
-// has no contact cavity; the concave direction at a joined branch neck does.
-fn socket_contact(n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
-    nx: vec3<f32>, ny: vec3<f32>, radii: vec2f, share: f32) -> vec2f {
-    if (share <= 0.0) { return vec2f(0.0); }
-    let rx = cross(dy, n);
-    let ry = cross(n, dx);
-    let det = dot(dx, rx);
-    let inverse = sign(det) / max(abs(det), 1e-10);
-    let trace = (dot(nx, rx) + dot(ny, ry)) * inverse;
-    let gaussian = dot(cross(nx, ny), n) * inverse;
-    let minimum = 0.5 * (trace - sqrt(max(trace * trace - 4.0 * gaussian, 0.0)));
-    // The two charts share one curvature, each measured in its own radii.
-    return saturate(-radii * minimum)
-        * smoothstep(0.0, 0.18, share) * (1.0 - 0.90 * share);
+// The inner crotch projects farther along the bearer than the outer
+// skirt. Both stations use the same path length at the fork. Unlike
+// normal derivatives, their difference varies continuously across quads.
+// A small lateral travels farther through the bearer before emerging.
+// Shift the fade only for bearers wider than 1.65 lateral radii.
+fn socket_contact(child: f32, parent: f32, radius: f32, bearer: f32, share: f32) -> f32 {
+    let offset = parent - child + 4.0 * max(bearer - 1.65 * radius, 0.0);
+    let inside = smoothstep(-2.0, -0.25, offset / max(radius, 0.0001));
+    return inside * smoothstep(0.0, 0.18, share) * (1.0 - 0.90 * share);
 }
 
 // Shared geometry-driven biological weathering (Studio & Forest, zero species branches):

@@ -324,13 +324,13 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let w = in.radius_height_sky.w;
     let parent = parent_frame(in.world, in.parent, w, bark_relief(in.parent.w/max(w, 0.001), u.bark_detail.x)*flow);
     let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, u.bark_detail.x, base_normal, in.world, max(length(nx),length(ny)), frame); // BURL
-    let sockets = socket_contact(base_normal, frame.dx, frame.dy, nx, ny, vec2f(radius, parent.radius), w);
-    var mat = hero_skin(in, frame, footprint, sockets.x);
+    let contact = socket_contact(in.surface.x, parent.surface.x, radius, parent.radius, w);
+    var mat = hero_skin(in, frame, footprint, contact);
     if (w > 0.001) {
         var bearer = in;
         bearer.surface = parent.surface;
         bearer.radius_height_sky.x = parent.radius;
-        mat = mix_skin(mat, hero_skin(bearer, parent.frame, parent.footprint, sockets.y), w);
+        mat = mix_skin(mat, hero_skin(bearer, parent.frame, parent.footprint, contact), w);
     }
     mat = apply_cambium(mat, relief, in.world, frame); // BURL
     let sample = mat.sample;

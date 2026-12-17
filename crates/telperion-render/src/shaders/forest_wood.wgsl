@@ -461,14 +461,14 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         }
     }
 
-    let sockets = socket_contact(n, frame.dx, frame.dy, nx, ny, vec2f(radius, parent.radius), w);
-    var bark = forest_skin(in, mat, frame, footprint, sockets.x, pigment);
+    let contact = socket_contact(in.surface.x, parent.surface.x, radius, parent.radius, w);
+    var bark = forest_skin(in, mat, frame, footprint, contact, pigment);
     if (w > 0.001) {
         var bearer = in;
         bearer.surface = parent.surface;
         bearer.radius_depth_height.x = parent.radius;
         let tint = bark_pigment(mat, above, parent.surface, parent.radius, parent.footprint);
-        bark = mix_skin(bark, forest_skin(bearer, mat, parent.frame, parent.footprint, sockets.y, tint), w);
+        bark = mix_skin(bark, forest_skin(bearer, mat, parent.frame, parent.footprint, contact, tint), w);
     }
     bark = apply_cambium(bark, relief, in.world, frame);
     let sample = bark.sample;

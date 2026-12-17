@@ -35,7 +35,7 @@ Main Codex Astra builds by operator choice. No separate security review for this
 
 ## Decision and proof digest
 
-[inferred] Keep distant Madagascar as a preservation control and compare all 12 presets for matching geometry and visual quality. The host approved these interpretations on 17 December. Restrict contact to supported junctions, evaluate curvature once for both charts, and use conservative pruning around the socket. [Measurements and pictures](../evidence/trunk-contact-bands-and-collar-polish/RESULT.md) cover R1–R4 and the camera and browser checks in R5. Independent visual QA follows on the unmerged draft.
+[inferred] Keep distant Madagascar as a preservation control and compare all 12 presets for matching geometry and visual quality. The host approved these interpretations on 17 December. Restrict contact to supported junctions, use one continuous station mask for both charts, and use conservative pruning around the socket. [Measurements and pictures](../evidence/trunk-contact-bands-and-collar-polish/RESULT.md) cover R1–R4 and the camera and browser checks in R5. Independent visual QA follows on the unmerged draft.
 
 ## Friction
 
@@ -47,3 +47,7 @@ Daniel flagged the curving silver branch behind the main collar in Telperion lef
 
 - R6. Broaden and weaken existing non-trunk strand records smoothly by bearer radius at each outlet. Use the existing packed strength and concentration in CPU, Hero and Forest. Retain the inherited parent signal at the weld and its existing fade. No extra GPU work or change to growth. Compare the full-resolution lower-right background crop at identical cameras.
 - R7. Verify exact geometry equality for the 10 unfluted catalogue presets. On the revised geometry compare serialized fillets between indexed and exhaustive preparation across the gallery, including both legends, and retain the folded-run oracle.
+
+### Host revision after review, 17 December 2026
+
+The first-round support mask left straight-sided contact within the lower collar. The host approved dropping per-triangle curvature from contact and tuning a mask from existing chart stations. This supersedes item 1 of the original approval. Use c = smoothstep(−2, −0.25, (sParent − sChild + 4 max(R − 1.65r, 0)) / max(r, 0.0001)), with bearer radius R and child radius r. The radius correction shifts the transition on thin laterals that must traverse the bearer before emerging. Keep the same share envelope. Retain the grounding, runoff and maturity terms. Compare the supported oak camera and an unfilleted lateral against disabled contact. Inspect the previously isolated strip from both sides using controls matched to the revised relief.
