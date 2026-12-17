@@ -576,6 +576,7 @@ fn sessile_fruit_meets_the_flare_chord_while_green_and_ripe() {
     // Beyond the ovary, a stalk retains its original attachment.
     p.pedicel = 0.04;
     let long = place(&tree, &p, None).unwrap();
-    let expected = seat.x + p.pedicel - 0.30 * 0.02 * 0.02 / (0.02 + p.pedicel);
-    assert!((long.position(0).x - expected).abs() < 1e-5);
+    let depth = 0.30 * 0.02 * 0.02 / (0.02 + p.pedicel);
+    let base = seat - tree.wood_blooms[0].outward * depth;
+    assert!((long.position(0).distance(base) - p.pedicel).abs() < 1e-5);
 }
