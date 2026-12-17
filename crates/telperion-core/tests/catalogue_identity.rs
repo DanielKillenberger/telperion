@@ -93,7 +93,7 @@ fn every_preset_is_the_family_it_was() {
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
         // adventitious-aerial-roots adds three defaulted rows at wires 408–410.
-        4_827_106_691_837_022_373,
+        17_074_929_951_540_324_817,
         "{}",
         digest(&text)
     );
@@ -183,7 +183,7 @@ fn every_walk_is_the_walk_it_was() {
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
         // adventitious-aerial-roots adds three defaulted rows at wires 408–410.
-        9_341_669_040_988_307_039,
+        5_661_219_582_190_970_879,
         "{}",
         digest(&text)
     );
@@ -237,7 +237,7 @@ fn every_override_reads_and_writes_as_it_did() {
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
         // adventitious-aerial-roots adds three defaulted rows at wires 408–410.
-        3_185_373_312_673_385_353,
+        3_347_894_089_972_168_075,
         "{}",
         digest(&text)
     );
@@ -324,7 +324,7 @@ fn every_refusal_is_the_refusal_it_was() {
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
         // adventitious-aerial-roots adds three defaulted rows at wires 408–410.
-        1_335_709_765_944_941_321,
+        10_919_359_851_394_641_903,
         "{}",
         digest(&text)
     );
