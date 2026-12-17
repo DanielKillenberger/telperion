@@ -3,6 +3,9 @@
 import { chromium } from 'playwright';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const recipe = process.argv[3] && JSON.parse(await readFile(process.argv[3], 'utf8'));
 
 const base = process.argv[2];
 const browser = await chromium.launch({ headless: true, args: [
@@ -14,10 +17,24 @@ const browser = await chromium.launch({ headless: true, args: [
 try {
   const page = await browser.newPage({ viewport: {width: 1280, height: 900} });
   const errors = [];
+  page.on('console', m => {
+    if (m.type() === 'warning' && /WGSL|GPUValidation|WebGPU/.test(m.text())) {
+      errors.push(m.text().slice(0, 800));
+    }
+  });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  const still = async name => page.screenshot({path:fileURLToPath(new URL('raw/' + name + '.png', import.meta.url))});
-  await page.goto(base + '/index.html?species=yoshino-cherry&age=14&seed=1&/bloom/fruitSet=0.9&/bloom/ovaryExpansion=3&/bloom/seasonAdvance=0.55');
+  const still = async name => page.screenshot({path:fileURLToPath(new URL((recipe ? 'raw/realism/' : 'raw/') + name + '.png', import.meta.url))});
+  const query = new URLSearchParams('species=yoshino-cherry&age=14&seed=1&/bloom/fruitSet=0.9&/bloom/ovaryExpansion=3&/bloom/seasonAdvance=0.55');
+  if (recipe) {
+    query.set('species', 'european-beech');
+    const overlay = (path, value) => {
+      if (typeof value !== 'object') query.set(path, String(value));
+      else for (const [k, v] of Object.entries(value)) overlay(path + '/' + k, v);
+    };
+    for (const [k, v] of Object.entries(recipe)) overlay(k === 'age' ? k : '/' + k, v);
+  }
+  await page.goto(base + '/index.html?' + query);
   const adapter = await page.evaluate(async () => {
     const a = await navigator.gpu?.requestAdapter();
     return a && [a.info.vendor, a.info.architecture, a.info.isFallbackAdapter];
@@ -49,7 +66,7 @@ try {
     document.body.style.margin='0';
     document.body.innerHTML='<canvas width="1280" height="900"></canvas>';
   });
-  const results = await page.evaluate(async () => {
+  const results = await page.evaluate(async recipe => {
     const {default:init,WebForestRenderer,WebTreeWorker} = await import('/packages/render/render/telperion_render.js');
     const {presetById} = await import('/src/browser/presets.ts');
     const {wire} = await import('/src/browser/wire.ts');
@@ -67,10 +84,17 @@ try {
     };
     const packets = [];
     for(let i=0;i<8;i++){
-      const family = presetById('yoshino-cherry');
-      family.age=14;
+      const family = presetById(recipe ? 'european-beech' : 'yoshino-cherry');
+      family.age=recipe?.age ?? 14;
       family.skeleton.seed=i+1;
-      Object.assign(family.bloom,{fruitSet:.9,seasonAdvance:.55,ovaryExpansion:3,oldWoodFlowering:.5,florets:1});
+      if (recipe) {
+        family.supernatural.enabled = true;
+        Object.assign(family.supernatural.flowering, recipe.supernatural.flowering);
+        Object.assign(family.traits.form, recipe.traits.form);
+        for (const group of ['bloom','element','material']) Object.assign(family[group],recipe[group]);
+      } else {
+        Object.assign(family.bloom,{fruitSet:.9,seasonAdvance:.55,ovaryExpansion:3,oldWoodFlowering:.5,florets:1});
+      }
       const f = wire(family);
       const {index} = JSON.parse(forest.addTreeStreaming(f, ((i+1)%3-1)*3,0,-Math.floor((i+1)/3)*3,0,.4,.005));
       await frame(i);
@@ -89,9 +113,11 @@ try {
       if(!final.skipped && final.hero>0) promoted++;
     }
     return {before,final,promoted,bytes:packets.map(p=>p[1].length)};
-  });
+  },recipe);
   console.log(results, errors);
-  await still('live-forest');
+  await page.waitForTimeout(350);
+  const pixels = await still('live-forest');
+  assert(pixels.length > 65536, 'empty Forest screenshot');
   assert(results.promoted>0 && results.final.hero===8);
   assert.deepEqual(errors,[]);
 } finally {
