@@ -46,7 +46,7 @@ Use existing peel RGB for fresh tissue and locally matured bark for old tissue. 
 
 Keep pure derivative-free math in canonical WGSL, translated by naga into `TelperionMaterialMath.ush`. Feed Hero uniforms, Forest material records and an additive FFI material accessor from the same packed inputs. Bind them in the UE5 default bark graph and verify its cooked version. Compare field outputs before engine-specific lighting. A header generation test alone cannot prove parity.
 
-Specialize the all-dormant wood shaders at pipeline selection so their hot code and data fetches stay unchanged. Select the active Forest variant when an active tree streams in, guard each material before any field work, and restore the dormant variant when the last leaves. Keep draw batching intact. Verify cold, mixed and removal paths. Use UE material specialization for dormant bark. Shader inspection and timings are both required. No performance result has been measured yet.
+Specialize the all-dormant wood shaders at pipeline selection so their hot code and data fetches stay unchanged. Select the active Forest variant when an active tree streams in, guard each material before any field work, and restore the dormant variant when the last leaves. Keep draw batching intact. Verify cold, mixed and removal paths. Use a uniform [branch] guard so UE5 material edits can activate peeling on the same cooked graph. The proof record includes shader inspection and Hero and Forest timings.
 
 ### Proof protocol
 

@@ -1,6 +1,6 @@
 # Multi-age bark exfoliation — audit, 17 Dec 2026
 
-Phase 1 only, base `eaac34859fa7c1b10d593ec9c22a5c5f1f67d63d`. No build, new capture or performance measurement yet.
+Reference revision `eaac34859fa7c1b10d593ec9c22a5c5f1f67d63d` in a separate worktree and target directory. All build and graphics work uses `telperion-heavy 8 --threads 2` on the same RTX 3080.
 
 The supplied `species-500-gap-audit/RESULT.md` (worktree `30750065-1fb0-4003-a2b5-670de07a11e8`, rank 2, estimated 28/500) reports these outcomes. The companion overrides below preserve the two original probes for replay. Both start with Silver Birch, seed 1. These are diagnostic materials, not calibrated species.
 
@@ -18,3 +18,60 @@ The supplied `species-500-gap-audit/RESULT.md` (worktree `30750065-1fb0-4003-a2b
 - `shaders.rs::forest_wood` includes shared `bark.wgsl` but omits plates and smooth. Forest uses `bark_pigment` and a per-material storage table. Both paths already carry local surface, radius, footprint and bark maturation. Height/radius maturation alone gives no local exposure history.
 - `telperion-materials/src/inputs.rs` packs twelve bark bake floats. The CPU and WGSL bakes already supply periodic paper relief. Neither packs a pigment sequence. `src/hlsl.rs` generates the Unreal header from MATERIAL_MATH. The Unreal default bark graph reads along, circle and radius and has peel curl in BarkSkinParams. New pigment inputs need an additive route past the existing FFI layout.
 - `telperion-core/src/catalogue/{mount,tests}.rs` and `material/params.rs` show highest wire 405, material validation index 114. `params.rs::wire` emits every row. Generated metadata includes internal Ordinary plus eleven selectable presets. Silver Birch and Yoshino Cherry have nonzero peelCurl (0.30 and 0.12). Existing controls cannot be the sole activation test.
+
+## Implementation checkpoint, 17 Dec 2026
+
+Host approved the seven rows at wires 406–412 and material checks 115–121. The catalogue round-trip and named refusal test passed. Comparing both generated catalogues after removing just the seven additive zero values from the candidate yields exact equality for all eleven selectable families and internal Ordinary. The four text digests in catalogue_identity.rs include the additional fields and their refusal checks. The regenerated pins passed all eight catalogue identity checks.
+
+Base captured in the isolated worktree at `eaac34859` with the ci profile, seed 1, Bare, fixed 1024², eye (0.64,0.91,-0.64) aimed at (0,0.82,0), FOV 36°. The base produced 11 preset PNG/RGBA pairs, atlas keys, seven draw calls per scene and 11 generation_digest records. Additional trial materials on Silver Birch age 31 use seeds 1 and 7, plus original audit probes 7 and 26. The [queue log](FRICTION.md) records build admission delays.
+
+
+## Verification history
+
+The first implementation preserved all eleven RGBA buffers. Its five paired ABBA medians were +0.056164% in Hero and −1.890034% in Forest, missing the Hero target. Appending the new uniforms after the twig slots preserved their offsets and yielded −0.028233% and −1.752880% respectively on the next build. The individual Hero blocks ranged from −1.177130% to +6.838317%, so this is a check against the agreed threshold, not a claim of a speedup.
+
+The built-in browser could not obtain an adapter. Headless Chromium with Vulkan on NVIDIA passed the Studio harness for all eleven families, age edits, views and the two camera orbits. Landscape drew all 256 trees, eight Hero uploads in motion and 16.8 ms motion p95. This first run missed both growth thresholds (8.59 s to first sapling and 83.3 ms growth p95). The follow-up defers compilation of the new pipelines until the first active draw and keeps the new wood functions out of unrelated shaders.
+
+The initial graph 4.3 UE5.9 offscreen Vulkan QA passed at 72.7 fps on Oregon white oak, age 40 seed 42. A diagnostic glslang HLSL compute probe produced zeros on Vulkan (2,078 of 4,096 components differed by over 0.00001). The active zone now uses integer lattice keys and exactly representable binary fractions. The glslang diagnostic still differed on 2,032 components. See UE5 DXC results below. The legacy field retains its original arithmetic. Edge widths are converted back to metres along the site normal so stretching a patch does not stretch the lip.
+
+## Camera and controls
+
+The context views use (2.8, 3.1, −2.8) toward (0, 2.7, 0), FOV 52°, sun azimuth 42° and elevation 18°. The close and context pairs use identical material rows on the same tree except for the seven new values. The named material studies sit on Silver Birch geometry. They do not add presets or claim a complete species fit. The age map is anchored in the rest coordinates, so corresponding points on identically sized stems can share markings.
+
+| Study | Cell size (m) | Elongation | Fresh / early / late / mature |
+| --- | ---: | ---: | --- |
+| Rainbow Eucalyptus | .0115 | 16 | (.061,.32,.077) / (.61,.19,.072) / (.131,.057,.091) / 635748 |
+| Broad-leaved Paperbark | .029 | .2 | f6e5bc / d4af81 / ab714a / 87644c |
+| London Plane | .054 | 3 | ddd3ae / bfb28c / 87865e / 635c49 |
+| River Birch | .024 | 0 | f7dab8 / e29f7a / ad6148 / 63483c |
+
+Triples are linear. For hex entries convert each byte by `(byte / 255)^2.2`. Set curl, edge lift and active exfoliation to 1, ridge scale .023 m, lenticel strength .08, lenticel tint −.25, depth strength .08, grain strength .34, mature radius, plate identity, plate dome and lichen strength 0.
+
+## Matched results
+
+[RTX close-ups](peel.jpg) use the table order. Rows show base seed 1, candidate seed 1 and candidate seed 7. The broad olive patches, vertical succession and horizontal cream and salmon bands remain distinct at [branch scale](context.jpg). That sheet shows base and candidate under low sun and then the base and candidate Silver Birch and European Beech pairs. All eight trial zero-strength close-ups and both original audit probes match their base RGBA bytes. Relief affects normals and contact shadow only.
+
+On seed 1, 11/11 authored .values files, 11/11 generation records, atlas keys, draw counts and 1024² raw RGBA buffers have equal SHA-256 on both builds. The sorted JSON of these digests hashes to `c72564213cd66b1729ec4345e7f716ec1063c31eec84533a12930c0eae652b5c`. For a direct check, stream each Debug representation in generation_digest into sha256sum (skeleton consumer rows, element, plan, wood, leaves, field, structure, field-only outputs and mesh). Both 11-line manifests matched byte for byte, SHA-256 `2d3e2864a003f71ebeb0733688930611ff8f43a5eed3e97331e48f129e7ff1d8`.
+
+### GPU timestamps
+
+The first lazy-pipeline run measured +0.198751% Hero and −13.508573% Forest with substantial interference (one Forest block at −36.23%). The final specialization removes tagged field calls and data reads before module creation. Dormant Forest also omits the network. A shader source test checks this. The active-only roughness floor was subsequently corrected to honour values below 0.18. Both affected lines are excluded from the timed dormant sources.
+
+RTX 3080, Vulkan ci profile, 1920×1080. The GPU lock was held and nvidia-smi reported 0% twice five seconds apart before timing. Each of five blocks used A B B A, warming up and measuring 120 frames per leg. Compute 100 × (sum of B leg p50s / sum of A leg p50s − 1) and take the median of five percentages. All blocks retained.
+
+| Scene | Block changes (%) | Median (%) |
+| --- | --- | ---: |
+| Dormant Hero | 0.000, −0.112, +0.480, −4.345, +0.337 | 0 exactly |
+| Dormant Forest | −2.104, −1.643, −2.590, −2.138, −1.777 | −2.104050 |
+| Active Hero | +19.337, +20.412, +19.182, +17.616, +21.668 | +19.336706 |
+| Active Forest | +3.159, +2.864, +2.958, +3.060, +2.654 | +2.957882 |
+
+Dormant compares base and candidate. Active compares candidate off and on, with alternate trees active in Forest. Hero uses the Silver Birch close-up. Forest uses the eight-tree forest_grove establishing camera, streamed trees and default tier policy. Forest drew 13 calls and 40,988 instances, with five Mid and three Far. The numbers cover these scenes only. Activation may incur a one-time pipeline compile.
+
+### Consumer checks
+
+UE5.9 DXC compiled a Vulkan compute probe against the emitted TelperionMaterialMath.ush. spirv-val passed. At 512 axial positions 0.021 m apart (radius 0.23 m, footprint 0.1 mm), WGSL and DXC agreed across 4,096 pigment, freshness, slope, shadow and weight components to a maximum absolute difference of 5.96 × 10⁻⁸ and p95 zero. The generated-header drift test passed. The legacy FFI layout is unchanged.
+
+The live Studio check moved Exfoliation 0 → 1 → 0 on Silver Birch at age 40, wind 0.22, with camera motion and no page or console errors. Shader validation, both guards, two GPU field checks, dormant shader test, eight-tree streaming edit and removal test, catalogue and FFI checks passed. Studio and render material suites passed 43 tests.
+
+[Live Unreal comparison](unreal.jpg) shows the cooked default and a dynamic peeling material on the same oak under the rotated sun. The right-hand trunk shows orange and violet ribbons with green exposures. The commandlet finished all captures and metrics. Its wrapper exited 143 during pixel verification, so the same offline check-ue-visual-qa.py ran against the saved files and reported OVERALL PASS. Standard age-40 Vulkan performance was 99.74 fps over 120 frames. The separate active close-up is visual proof only.
