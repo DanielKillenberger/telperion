@@ -1,5 +1,7 @@
 # Dormant outputs
 
+These are the original aerial-root results through `ccfe91863`. The [subsequent rosette stem correction](../rosette-stem-foot/RESULT.md#dormancy) changes Date Palm on both sides of the comparison. The other ten shipped rows remain current.
+
 RTX 3080, seed 1, preset age, paired against `eaac34859`. Each cell gives the SHA-256 common to both runs, compared before writing this table. The native column hashes the full output of `artifact_digest <preset> 1`. The image column hashes the 1024 × 1024 PNG from `headless --preset <preset> --seed 1 --no-figure`. Oak and beech grazing-view PNGs also matched. This compares generated results. Adding the three parameter definitions changes the catalogue and preset metadata.
 
 | Preset | Native output, base = branch | Hero PNG, base = branch |

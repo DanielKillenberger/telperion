@@ -2,6 +2,10 @@
 
 17 Dec 2026, base `eaac34859fa7c1b10d593ec9c22a5c5f1f67d63d`. Main Codex, gpt-6.3-astra high, selected by the operator. The host approved the proposed design and wires 406–408 after the source inspection.
 
+## Follow-up to the original draft
+
+Daniel identified a pointed palm stem foot. The [rosette correction and paired close-ups](../rosette-stem-foot/RESULT.md) cover both Screwpine studies and the shipped Date Palm. The original measurements below predate that change. [ROOTS.jpg](ROOTS.jpg) and [AGES.jpg](AGES.jpg) were recaptured with the correction on both sides. The first four rows keep the original audit recipe. Rows 5 and 6 show the same two palms with the independent surface plate off on both sides, isolating the stilts. The full-plate studies expose oversized buttress lobes with the original audit settings.
+
 ## Previous measurements
 
 The host's `species-500-gap-audit/RESULT.md` ranks elevated root origins fourth, effort L. Its 18/500 is a coverage estimate. The report describes 30 targets, including alternate trials. I matched its findings to the same worktree's `raw/cases.json` and `raw/metrics` at this base. All below used seed 1, plate 1, exposure 1 and cambial fluting 1. Runs include forks.
