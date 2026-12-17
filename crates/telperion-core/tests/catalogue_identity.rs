@@ -91,7 +91,8 @@ fn every_preset_is_the_family_it_was() {
         // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15),
         // appends /surface/{cambialFluting,spiralGrain} (wires 404-405), and updates Laurelin & Telperion.
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
-        11_091_875_877_544_437_423,
+        // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
+        4_827_106_691_837_022_373,
         "{}",
         digest(&text)
     );
@@ -179,7 +180,8 @@ fn every_walk_is_the_walk_it_was() {
         // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15),
         // appends /surface/{cambialFluting,spiralGrain} (wires 404-405), and updates Laurelin & Telperion.
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
-        12_092_380_611_178_288_327,
+        // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
+        9_341_669_040_988_307_039,
         "{}",
         digest(&text)
     );
@@ -231,7 +233,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15)
         // and appends /surface/{cambialFluting,spiralGrain} (wires 404-405).
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
-        10_016_606_814_080_621_329,
+        // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
+        3_185_373_312_673_385_353,
         "{}",
         digest(&text)
     );
@@ -316,7 +319,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // organic-cambial-fluting retires /surface/{lobes,lobeDepth,twistRate} (wires 13-15)
         // and appends /surface/{cambialFluting,spiralGrain} (wires 404-405).
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
-        11_871_386_091_790_005_272,
+        // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
+        1_335_709_765_944_941_321,
         "{}",
         digest(&text)
     );

@@ -370,6 +370,16 @@ crate::catalogue::rows! {
             dial: bounded("leaflet_taper", "how much smaller the basal leaflets are than \
                 the last; at zero every leaflet is the one size", [0.05, 0.2]),
         },
+        /// How strongly a compound leaflet continues to bear smaller blades
+        /// along its midrib. At zero the leaflet remains undivided.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub pinna_continuation: f64 = "pinnaContinuation" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 407,
+            check: input(Site::Rosette, 31, "pinna continuation"),
+            applies: "cards, fewer than two whole leaflets, no rachis, spines, mixed crowns or juvenile strips",
+            dial: bounded("pinna_continuation", "how strongly each leaflet continues as a secondary rachis bearing pinnules", [0.05, 0.2]),
+        },
         /// Metres across a frond's rachis where it leaves the stem (fn-283):
         /// each frond whose leaflets string along a rachis hangs it as wood
         /// through its leaflet stations, at this width scaled by the frond's
@@ -674,6 +684,7 @@ impl Default for CanopyParams {
             leaflet_fan_spread: 0.,
             leaflet_fan_arc: crate::ranges::default_leaflet_fan_arc(),
             leaflet_taper: 0.,
+            pinna_continuation: 0.,
             // Neutral: the trunk carries no retained base and no frond bears a
             // spine until a table states a count and the reach to draw it at.
             leaf_bases: 0.0,

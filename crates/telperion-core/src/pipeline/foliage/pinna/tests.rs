@@ -1,0 +1,365 @@
+use super::*;
+use crate::{
+    pipeline::{self, executor, FieldRequest, Request},
+    presets::Preset,
+};
+
+fn sample() -> (ElementParams, CanopyParams) {
+    let e = ElementParams {
+        length: 0.034,
+        width: 0.014,
+        connector_length: 0.022,
+        axial_segments: 10,
+        ..ElementParams::default()
+    };
+    let p = CanopyParams {
+        leaflet_count: 26.,
+        rachis_length: 0.26,
+        pinna_continuation: 1.,
+        ..CanopyParams::default()
+    };
+    (e, p)
+}
+
+#[test]
+fn pinna_walk_retains_the_midrib_and_continuously_opens_pairs() {
+    let (leaf, mut p) = sample();
+    let raw = executor::element(leaf).unwrap();
+    let a = raw.anatomy.as_ref().unwrap();
+    let first = a.vertices.end;
+    let mut last = 0.;
+    for step in 1..=512 {
+        p.pinna_continuation = step as f64 / 512.;
+        let e = divide(raw.clone(), &leaf, &p, 1).unwrap();
+        e.validate().unwrap();
+        assert_eq!(e.levels.len(), raw.levels.len());
+        assert_eq!(e.indices.len(), raw.indices.len() + 8 * 24);
+        assert_eq!(e.positions[0], raw.positions[0]);
+        let offset = 2 * first;
+        let reach = e.coords[offset + 10] as f64;
+        assert!(reach > 0. && reach < p.pinna_continuation * leaf.width / 0.068);
+        assert!(e.coords[offset + 3].abs() < p.pinna_continuation as f32);
+        // caster_shape expands all tissue through the last nonzero pair.
+        let proxy = e.coords.len() - raw.coords.len();
+        let tip = proxy + offset;
+        let last_uv = e.coords.chunks_exact(2).rposition(|uv| uv != [0.; 2]);
+        assert_eq!(last_uv, Some(tip / 2 - 1));
+        if step == 512 {
+            assert!(e.coords[..offset].iter().all(|&x| x == 0.));
+            assert!(e.coords[proxy..tip - 1].iter().all(|&x| x == 0.));
+            assert_eq!(e.coords[tip - 1], f32::EPSILON);
+        }
+        let mut previous = f64::INFINITY;
+        for pair in e.positions[first..first + 96].chunks_exact(12) {
+            let t = (pair[0].y - raw.positions[0].y) / leaf.length;
+            assert!((0.0..1.0).contains(&t));
+            assert_eq!(pair[0], pair[6]);
+            assert!(pair[5].x < 0. && pair[11].x > 0.);
+            let length = (pair[5] - pair[0]).length();
+            assert!(length < previous);
+            previous = length;
+        }
+        let length = (e.positions[first + 5] - e.positions[first]).length();
+        assert!(length > last && length - last <= leaf.width / 512.);
+        last = length;
+    }
+    for fraction in [1e-14, 1e-9, 1e-5, 0.5, 1.] {
+        p.pinna_continuation = fraction;
+        for fan in [0., 1.] {
+            p.leaflet_fan_spread = fan;
+            let e = divide(raw.clone(), &leaf, &p, 26).unwrap();
+            e.validate().unwrap();
+            assert_eq!(e.levels.len(), raw.levels.len());
+            let lo = &e.levels[0].indices;
+            let max = e.indices.iter().copied().max().unwrap();
+            assert!(e.level_indices[lo.start as usize..lo.end as usize]
+                .iter()
+                .all(|&v| v > max));
+        }
+    }
+}
+
+#[test]
+fn pinna_birth_and_real_index_limit() {
+    let (mut leaf, p) = sample();
+    leaf.width = 0.015;
+    for delta in [-1e-7, 0., 1e-7, 0.01] {
+        leaf.length = 0.04 + delta;
+        let raw = executor::element(leaf).unwrap();
+        let e = divide(raw.clone(), &leaf, &p, 1).unwrap();
+        e.validate().unwrap();
+        let first = raw.anatomy.unwrap().vertices.end;
+        if e.indices.len() > raw.indices.len() + 8 * 24 {
+            let end = first + 96;
+            assert!((e.positions[end + 5] - e.positions[end]).length() <= delta * 2.);
+        } else {
+            assert!(delta <= 1e-7);
+        }
+    }
+    leaf.length = 1000.;
+    leaf.width = 0.0001;
+    let raw = executor::element(leaf).unwrap();
+    assert!(raw.levels.len() >= 3);
+    for count in [4, 26] {
+        // Four fit separately, but their joined middle and fine lists do not.
+        assert!(matches!(
+            divide(raw.clone(), &leaf, &p, count),
+            Err(Error::Memory { store: STORE, needed }) if needed > u32::MAX as u64 * 4
+        ));
+    }
+}
+
+#[test]
+fn pinna_margin_cutout_fades_with_the_parent_lamina() {
+    let (mut leaf, mut p) = sample();
+    leaf.length = 0.36;
+    leaf.width = 0.056;
+    leaf.base_fullness = 3.;
+    leaf.serration_count = 96.;
+    leaf.serration_depth = 1.;
+    leaf.lobe_depth = 0.5;
+    leaf.palmate = 0.25;
+    let raw = executor::element(leaf).unwrap();
+    for d in [0.25, 0.5, 1.] {
+        p.pinna_continuation = d;
+        let e = divide(raw.clone(), &leaf, &p, 1).unwrap();
+        e.validate().unwrap();
+        let keep = (1. - d) as f32;
+        assert_eq!(
+            e.anatomy.unwrap().outline[4..7],
+            [0.5 * keep, 0.25 * keep, keep]
+        );
+    }
+}
+
+#[test]
+fn pinna_carried_and_rosette_use_the_same_sites_and_planned_geometry() {
+    let _turn = crate::one_tree::turn();
+    for preset in [Preset::YoshinoCherry, Preset::DatePalm] {
+        let mut f = preset.parameters();
+        let rose = preset == Preset::DatePalm;
+        f.age = if rose { 13. } else { 8. };
+        f.skeleton.seed = 1;
+        f.canopy.acanthophylls = 0.;
+        f.canopy.leaflet_count = if rose { 92. } else { 26. };
+        f.canopy.rachis_length = if rose { 2.7 } else { 0.26 };
+        if rose {
+            f.canopy.rosette_fronds = 24.;
+            f.canopy.skirt_fronds = 4.;
+        } else {
+            f.element = sample().0;
+        }
+        let request = Request {
+            curve: true,
+            leaves: true,
+            motion: true,
+            field: Some(FieldRequest {
+                n: 12,
+                limb_order: None,
+            }),
+            ..Request::default()
+        };
+        let zero = pipeline::build(&f, request).unwrap().outputs;
+        if !rose {
+            f.canopy.pinna_continuation = 1e-8;
+            let tiny = pipeline::build(&f, request).unwrap().outputs;
+            let base = zero.plan.as_ref().unwrap().blade;
+            assert!((tiny.plan.unwrap().blade - base).abs() < 1e-8);
+            assert_eq!(
+                tiny.leaves.unwrap().instances.leaves,
+                zero.leaves.as_ref().unwrap().instances.leaves
+            );
+        }
+        f.canopy.pinna_continuation = 1.;
+        let active = pipeline::build(&f, request).unwrap().outputs;
+        let blade = active.element.as_ref().unwrap();
+        blade.validate().unwrap();
+        assert!(
+            blade.indices.len() > zero.element.as_ref().unwrap().indices.len(),
+            "{preset:?}"
+        );
+        assert_eq!(blade.levels.len(), zero.element.unwrap().levels.len());
+        let sites = active.leaves.unwrap().instances;
+        assert!(!sites.leaves.is_empty());
+        let old = zero.leaves.unwrap().instances;
+        assert_eq!(old.leaves.len(), sites.leaves.len());
+        if !rose {
+            assert_eq!(old.leaves, sites.leaves);
+        }
+        assert_eq!(
+            active.motion.unwrap().foliage_limbs,
+            zero.motion.unwrap().foliage_limbs
+        );
+        let direct = executor::grow(&f).unwrap().expansion().unwrap();
+        assert_eq!(direct.element(), blade);
+        let only = pipeline::build(
+            &f,
+            Request {
+                field: request.field,
+                ..Request::default()
+            },
+        )
+        .unwrap()
+        .outputs;
+        assert_eq!(only.plan.unwrap().total, active.plan.unwrap().total);
+        if rose {
+            for (cauline, spines, years) in [(1., 0., 0.), (0., 2., 0.), (0., 0., 30.)] {
+                f.canopy.cauline = cauline;
+                f.canopy.acanthophylls = spines;
+                f.canopy.frond_establishment = years;
+                let x = executor::grow(&f).unwrap().expansion().unwrap();
+                assert!(x.element().indices.len() < blade.indices.len());
+            }
+        }
+    }
+}
+
+#[test]
+fn pinna_fern_pairs_reflect_across_the_axis_with_consistent_winding() {
+    let mut f = Preset::DatePalm.parameters();
+    let e = &mut f.element;
+    e.length = 0.36;
+    e.width = 0.056;
+    e.serration_depth = 1.;
+    e.serration_count = 96.;
+    let p = &mut f.canopy;
+    p.acanthophylls = 0.;
+    p.pinna_continuation = 1.;
+    let raw = executor::element(*e).unwrap();
+    let leaf = divide(raw, e, p, 1).unwrap();
+    let first = leaf.anatomy.as_ref().unwrap().vertices.end - 20 * 12;
+    leaf.validate().unwrap();
+    let mirror = |v: Vec3| Vec3::new(-v.x, v.y, v.z);
+    for (i, pair) in leaf.positions[first..first + 20 * 12]
+        .chunks_exact(12)
+        .enumerate()
+    {
+        for (left, right) in [0, 2, 1, 4, 3, 5].into_iter().enumerate() {
+            assert!(mirror(pair[left]).distance(pair[6 + right]) < 1e-10);
+        }
+        let base = first + i * 12;
+        let mut normals = [Vec3::ZERO; 12];
+        let start = leaf.anatomy.as_ref().unwrap().indices.end - (20 - i) * 24;
+        for tri in leaf.indices[start..start + 24].chunks_exact(3) {
+            let [a, b, c] = [tri[0], tri[1], tri[2]].map(|i| leaf.positions[i as usize]);
+            let face = (b - a).cross(c - a);
+            assert!(face.z > 0.);
+            for &v in tri {
+                normals[v as usize - base] += face;
+            }
+        }
+        for (left, right) in [0, 2, 1, 4, 3, 5].into_iter().enumerate() {
+            assert!(mirror(normals[left]).distance(normals[6 + right]) < 1e-12);
+            let uv = |j| &leaf.coords[2 * (base + j)..2 * (base + j + 1)];
+            assert_eq!(uv(left), uv(6 + right));
+        }
+    }
+}
+
+#[test]
+fn pinna_filter_conserves_projected_area_across_spray_grouping() {
+    use pipeline::grow::{build_composite_spray, spray::element_optical_area};
+
+    let traits = Preset::YoshinoCherry.parameters().traits.to_traits();
+    let (mut leaf, mut p) = sample();
+    p.leaflet_count = 2.75;
+    let count = super::super::hand(&p, 0.).unwrap();
+    assert_eq!(count, 2);
+    for width in [0.008, 0.023] {
+        leaf.width = width;
+        let raw = executor::element(leaf).unwrap();
+        let a = raw.anatomy.as_ref().unwrap();
+        let whole = super::super::compound(raw.clone(), &leaf, &p, count).unwrap();
+        let area = element_optical_area(&whole);
+        for d in [0.0001, 0.5, 1.] {
+            p.pinna_continuation = d;
+            let single = divide(raw.clone(), &leaf, &p, 1).unwrap();
+            let detailed = projected(&single, single.anatomy.as_ref().unwrap().indices.end);
+            let start = single.positions.len() - raw.positions.len();
+            let mut proxy = raw.clone();
+            proxy.positions.copy_from_slice(&single.positions[start..]);
+            let filtered = projected(&proxy, a.indices.end);
+            assert!((filtered / detailed - 1.).abs() < 1e-8);
+            for ratio in [7.49, 7.51] {
+                let spray = |b| {
+                    build_composite_spray(b, ratio * area, &traits, 0., 0., Some(area), 0.).unwrap()
+                };
+                let (control, run) = spray(whole.clone());
+                let divided = divide(raw.clone(), &leaf, &p, count).unwrap();
+                let stride = divided.positions.len();
+                let pins = a.vertices.end..divided.anatomy.as_ref().unwrap().vertices.end;
+                let (active, drawn) = spray(divided);
+                active.validate().unwrap();
+                assert_eq!(run, drawn);
+                assert_eq!(control.levels.len(), active.levels.len());
+                assert!(active.indices.len() > control.indices.len());
+                if ratio > 7.5 {
+                    let copies = *active.indices.iter().max().unwrap() as usize / stride + 1;
+                    assert!(copies > 1);
+                    let mut seen = vec![false; copies];
+                    for &idx in &active.indices {
+                        let i = idx as usize;
+                        seen[i / stride] |= pins.contains(&(i % stride));
+                    }
+                    assert!(seen.into_iter().all(|hit| hit));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn fern_axis_has_width_from_petiole_through_terminal_pair() {
+    let f = Preset::DatePalm.parameters();
+    for (width, teeth, fullness) in [(0.032, 40., 0.85), (0.056, 96., 0.85), (0.056, 96., 3.)] {
+        let leaf = ElementParams {
+            width,
+            length: 0.36,
+            base_fullness: fullness,
+            serration_count: teeth,
+            serration_depth: 1.,
+            ..f.element
+        };
+        let raw = executor::element(leaf).unwrap();
+        let blade = raw.anatomy.as_ref().unwrap().vertices.end;
+        let radius = raw.positions[blade].x;
+        let base = raw.positions[0].y;
+        let tip = raw.positions[blade - 1].y;
+        for d in [f64::MIN_POSITIVE, 0.001, 0.5, 1.] {
+            let p = CanopyParams {
+                pinna_continuation: d,
+                acanthophylls: 0.,
+                ..f.canopy
+            };
+            let e = divide(raw.clone(), &leaf, &p, 1).unwrap();
+            e.validate().unwrap();
+            // Intersect the actual faces of the axis, excluding pinnules.
+            // Include the two point fans where the old axis disappeared.
+            for step in 0..=512 {
+                let t = step as f64 / 512.;
+                let y = base * (1. - t) + tip * t;
+                let (mut lo, mut hi) = (0_f64, 0_f64);
+                for tri in e.indices.chunks_exact(3) {
+                    if !tri.iter().any(|&i| (i as usize) < blade) {
+                        continue;
+                    }
+                    for k in 0..3 {
+                        let a = e.positions[tri[k] as usize];
+                        let b = e.positions[tri[(k + 1) % 3] as usize];
+                        if a.y == b.y || !(a.y.min(b.y)..=a.y.max(b.y)).contains(&y) {
+                            continue;
+                        }
+                        let x = a.x + (b.x - a.x) * ((y - a.y) / (b.y - a.y));
+                        lo = lo.min(x);
+                        hi = hi.max(x);
+                    }
+                }
+                let half = hi.min(-lo);
+                assert!(
+                    half + 1e-10 >= 0.5 * d * radius,
+                    "fern width={width}, d={d}, t={t}, half-width={half}"
+                );
+            }
+        }
+    }
+}

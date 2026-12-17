@@ -810,6 +810,72 @@
     "reason": "Packed leaf encoding normalizes quaternion/position domains and implements finite binary16 scale limits; no leaf instances are dropped."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Overlapping pinnule margins leave zero clear gap for filtering."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". max ( along ( 2 ) )",
+    "classification": "algorithm",
+    "reason": "The larger of two projected margin coordinates is the trailing edge of this pinnule."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Smoothstep reaches full vigour once a distal pair has grown through one station interval."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". min ( along ( 14 ) )",
+    "classification": "algorithm",
+    "reason": "The smaller of the next two margin coordinates is the leading edge of the next pinnule."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". min ( axis . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "The shorter neighbouring blade weights a gap so the birth of a new pair contributes continuously."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". min ( pair [ 5 ] . distance ( pair [ 0 ] ) )",
+    "classification": "algorithm",
+    "reason": "The tip tangent uses the last section itself as its upper neighbour."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". truncate ( 2 * blade )",
+    "classification": "algorithm",
+    "reason": "Temporarily removes two material coordinates per connector vertex before appending the pinnules and restoring the connector."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": "for coord in & mut e . coords [ 2 * r . start . . 2 * r . end ] {",
+    "classification": "algorithm",
+    "reason": "Each blade vertex in a section has two material coordinates whose reach fades as the axis divides."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": "for depth in & mut full . outline [ 4 . . 7 ] {",
+    "classification": "algorithm",
+    "reason": "The three outline entries encode lobe depth, fan cut and tooth depth on the parent lamina."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": "if ! active ( p , leaf ) | | p . rosette_fronds < = 0 . | | p . cauline > 0 . {",
+    "classification": "algorithm",
+    "reason": "The shared element can divide on pure rosette fronds. Mixed crowns retain their existing blades."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": "if count > 1 {",
+    "classification": "algorithm",
+    "reason": "A grouped leaf needs the primary rachis assembly. A single pinna is instanced directly on its frond."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/placement.rs",
     "site": "if tree . nodes . len ( ) < 2 | | p . size = = 0 . {",
     "classification": "algorithm",
@@ -3280,6 +3346,12 @@
     "site": "if sum_w < = 0 . 0 {",
     "classification": "numeric",
     "reason": "Zero-denominator guard normalizing root bending-capacity weights."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/stage.rs",
+    "site": "if let Some ( n ) = count . filter ( | & n | n > 1 & & pinna : : active ( & input . canopy , & input . element ) ) {",
+    "classification": "algorithm",
+    "reason": "Only a grouped shoot has a compound leaf to divide. The original area still allocates all its sites."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface.rs",

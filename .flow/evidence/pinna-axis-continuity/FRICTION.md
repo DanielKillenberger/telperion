@@ -1,0 +1,1 @@
+17 Dec 2026 — The dormant pairs and red axis test queued behind four other 8 GB jobs. After the first 30 s wait, batching the remaining probes in one admission avoids repeating the wait for each test.

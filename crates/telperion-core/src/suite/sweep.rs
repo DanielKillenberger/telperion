@@ -98,6 +98,7 @@ const HELD: &[&str] = &[
     "/canopy/leafletFanSpread",
     "/canopy/leafletFanArc",
     "/canopy/leafletTaper",
+    "/canopy/pinnaContinuation",
     "/canopy/leafletPitch",
     "/canopy/rachisArch",
     "/canopy/terminalLeaflet",

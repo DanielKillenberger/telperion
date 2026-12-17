@@ -8,6 +8,8 @@ Two form traits shape a whole tree, and both are dormant at 0. `/traits/form/bas
 
 On a branching tree with `/canopy/rosetteFronds`, raise `/canopy/branchRosette` from zero toward one to let vigorous branch tips bear crowns and dead-leaf skirts. Retained leaf bases follow the same tips even when living fronds are absent. The branches grow as before.
 
+To grow a twice-divided leaf, set `/canopy/leafletCount` to at least 2 and `/canopy/rachisLength` above zero. Raise `/canopy/pinnaContinuation` from 0 to 1. Each leaflet narrows along its midrib and carries two ranks of smaller blades called pinnules. Try the [compound leaf settings](docs/pipeline.md#compound-leaves) in Tree Studio.
+
 On thick wood, `/surface/cambialFluting` raises ridges that follow the tree’s own scaffold branches. Look near the root collar for strands that share a buttress, then separate and fade above different forks. `/surface/spiralGrain` bends those routes between their endpoints.
 
 Water-storing trees use `/traits/wood/storageParenchyma` to swell the bole and raise shoulders where branches emerge. `/traits/wood/storageFocus` carries that response into the boughs. Shed branches leave callus on the surviving stem. Along each hydraulic path, the stored tissue builds an amphora profile: a broad lower bole that narrows below the primary arms. Where an old bough loses terminal vigour, it turns at a blunt knuckle and puts out a tuft of fine subterminal shoots. Mature storage boles also grow burls of different sizes, and folds form under heavily loaded limbs. At zero storage, every shipped preset grows byte for byte as before. See the [wood sweep](docs/pipeline.md) for how the geometry reaches each renderer.

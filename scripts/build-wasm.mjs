@@ -6,7 +6,10 @@ const root = new URL('../', import.meta.url);
 // Cargo builds into CARGO_TARGET_DIR when set; the binding is read from there,
 // never from a stale default target (fn-256 FRICTION.md).
 const target = pathToFileURL(resolve(fileURLToPath(root), process.env.CARGO_TARGET_DIR ?? 'target') + '/');
-execFileSync('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'telperion-wasm'], { cwd: root, stdio: 'inherit', timeout: 600_000 });
+execFileSync('cargo', [
+  'rustc', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'telperion-wasm',
+  '--', '-C', 'link-arg=--compress-relocations', '-C', 'link-arg=--strip-debug',
+], { cwd: root, stdio: 'inherit', timeout: 600_000 });
 const source = new URL('wasm32-unknown-unknown/release/telperion_wasm.wasm', target);
 const { instance } = await WebAssembly.instantiate(await readFile(source), { env: { now: () => performance.now() } });
 const e = instance.exports;

@@ -374,7 +374,7 @@ fn leaves(
             super::grow::place_carried_sprays(
                 tree,
                 carried,
-                element,
+                prepared.placement_element.as_ref().unwrap_or(element),
                 prepared.axis_length,
                 scale_appress,
                 input.canopy.spray_flatten,

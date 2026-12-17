@@ -559,6 +559,16 @@ The share of its size a compound leaf's basal pair of leaflets gives up: each pa
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - blend: linear; dial: `leaflet_taper` (how much smaller the basal leaflets are than the last; at zero every leaflet is the one size), window its bounds (validated bound), steps 0.05 and 0.2
 
+### `/canopy/pinnaContinuation`
+
+How strongly a compound leaflet continues to bear smaller blades along its midrib. At zero the leaflet remains undivided.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 31, as invalid input `pinna continuation`
+- dormant: cards, fewer than two whole leaflets, no rachis, spines, mixed crowns or juvenile strips
+- blend: linear; dial: `pinna_continuation` (how strongly each leaflet continues as a secondary rachis bearing pinnules), window its bounds (validated bound), steps 0.05 and 0.2
+
 ### `/canopy/rachisWidth`
 
 Metres across a frond's rachis where it leaves the stem (fn-283): each frond whose leaflets string along a rachis hangs it as wood through its leaflet stations, at this width scaled by the frond's size and tapering to its tip. At zero no rachis is drawn.

@@ -17,6 +17,8 @@ pub(super) struct Prepared {
     #[cfg_attr(not(feature = "geometry"), allow(dead_code))]
     pub(super) axis_length: f64,
     pub(super) element: Option<Element>,
+    #[cfg(feature = "geometry")]
+    pub(super) placement_element: Option<Element>,
     pub(super) leaf_plan: Option<plan::Plan>,
     /// The quantisation box, present exactly where leaves are placed.
     pub(super) reference: Option<Reference>,
@@ -27,7 +29,16 @@ pub(super) struct Prepared {
 /// Build the drawn leaf element for `tree`: composite spray when the tree carries
 /// a closed-loop cauline crown (and no apical rosette), of compound leaves where
 /// the canopy groups leaflets (`foliage::compound`), else the single element.
-pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Result<(Element, f64)> {
+pub(super) fn leaf_element(
+    tree: &Tree,
+    input: &PlanInput,
+    raw: Element,
+) -> Result<(Element, f64, Option<Element>)> {
+    use foliage::pinna;
+    if pinna::frond(tree, &input.canopy, &input.element)? {
+        let divided = pinna::divide(raw, &input.element, &input.canopy, 1)?;
+        return Ok((divided, 0., None));
+    }
     #[cfg(feature = "geometry")]
     if let Some(carried) = tree.carried.as_ref() {
         use super::grow::{build_composite_spray, SHOOTLET_TARGET_AREA};
@@ -68,19 +79,34 @@ pub(super) fn leaf_element(tree: &Tree, input: &PlanInput, raw: Element) -> Resu
         } else {
             None
         };
-        return build_composite_spray(
-            grouped(raw, &input.element)?,
-            target_area,
-            &carried.traits,
-            scale_appress,
-            input.canopy.spray_flatten,
-            grouping_area,
-            input.canopy.opposite_leaves,
-        );
+        let spray = |base, area| {
+            build_composite_spray(
+                base,
+                target_area,
+                &carried.traits,
+                scale_appress,
+                input.canopy.spray_flatten,
+                area,
+                input.canopy.opposite_leaves,
+            )
+        };
+        if let Some(n) = count.filter(|&n| n > 1 && pinna::active(&input.canopy, &input.element)) {
+            // Both the grouping decision and the site allocator read the
+            // undivided leaf, including its original reach along a twig.
+            let whole = grouped(raw.clone(), &input.element)?;
+            let area =
+                grouping_area.unwrap_or_else(|| super::grow::spray::element_optical_area(&whole));
+            let (reference, _) = spray(whole, Some(area))?;
+            let divided = pinna::divide(raw, &input.element, &input.canopy, n)?;
+            let (drawn, length) = spray(divided, Some(area))?;
+            return Ok((drawn, length, Some(reference)));
+        }
+        let (drawn, length) = spray(grouped(raw, &input.element)?, grouping_area)?;
+        return Ok((drawn, length, None));
     }
     #[cfg(not(feature = "geometry"))]
     let _ = (tree, input);
-    Ok((raw, 0.))
+    Ok((raw, 0., None))
 }
 
 /// The element and the leaf plan, each only where read, and the box where
@@ -103,6 +129,18 @@ pub(super) fn prepare(
         None
     };
     let twig = input.twig.clone()?;
+    // Frond boxes and ground rest use the very element that placement sees.
+    let frond = element.is_some() && foliage::pinna::frond(tree, &input.canopy, &input.element)?;
+    if frond {
+        if let Some(raw) = element.take() {
+            element = Some(foliage::pinna::divide(
+                raw,
+                &input.element,
+                &input.canopy,
+                1,
+            )?);
+        }
+    }
     let (mut leaf_plan, mut ms) = (None, 0.0);
     if let Some(f) = request.field {
         let start = (request.clock)();
@@ -148,9 +186,15 @@ pub(super) fn prepare(
         ms = (request.clock)() - start;
     }
     let mut axis_length = 0.;
-    if request.leaves {
+    #[cfg(feature = "geometry")]
+    let mut placement_element = None;
+    if request.leaves && !frond {
         if let Some(raw) = element.take() {
-            let (drawn, length) = leaf_element(tree, input, raw)?;
+            let (drawn, length, _reference) = leaf_element(tree, input, raw)?;
+            #[cfg(feature = "geometry")]
+            {
+                placement_element = _reference;
+            }
             element = Some(drawn);
             axis_length = length;
         }
@@ -169,6 +213,8 @@ pub(super) fn prepare(
     let reference = places.then_some(Reference::default());
     Ok(Prepared {
         axis_length,
+        #[cfg(feature = "geometry")]
+        placement_element,
         element,
         leaf_plan,
         reference,

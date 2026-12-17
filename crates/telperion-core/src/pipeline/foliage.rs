@@ -16,6 +16,7 @@ mod levels;
 mod organs;
 mod outline;
 pub(crate) mod packed;
+pub(crate) mod pinna;
 #[cfg(feature = "geometry")]
 mod placement;
 pub mod plan;
