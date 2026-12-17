@@ -149,6 +149,14 @@ impl GrowthSession {
             perturb_mul_bounded(traits.shoot_max_m, 0.05, 5.0, 0.08 * activity * z_vigor);
         traits.height_scale =
             perturb_mul_bounded(traits.height_scale, 2.0, 200.0, 0.10 * activity * z_vigor);
+        if traits.crown_arrest > 0.0 && traits.apical_relax_height_m > 0.0 {
+            traits.apical_relax_height_m = perturb_mul_bounded(
+                traits.apical_relax_height_m,
+                0.0,
+                60.0,
+                0.08 * activity * traits.crown_arrest * z_vigor,
+            );
+        }
         traits.p_max = perturb_mul_bounded(traits.p_max, 0.05, 5.0, 0.025 * activity * z_vigor);
 
         // Axis 1 — Apical dominance, sympodial propensity & branching-order plasticity.
@@ -268,6 +276,7 @@ impl GrowthSession {
             }],
             cohorts: init_list,
             storage: Vec::new(),
+            scars: Vec::new(),
             reiter: Vec::new(),
         };
 

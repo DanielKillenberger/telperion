@@ -43,9 +43,9 @@ function renderReportEngineGapPrompt(args: { target_species?: string; observed_l
     : "";
 
   return `Follow Telperion's 5-step Proof-of-Unreachability Protocol before claiming an engine gap or drafting a GitHub issue. Do not silently settle for a poor approximation, and never file an unsubstantiated complaint.${header}
-1. Audit get_dials across all relevant groups (size, form, branching, leaves, flowers, bark, supernatural, advanced). Check bounds, units, meanings, and dormancy prerequisites (e.g. /bloom/* stays dormant with floret_instances: 0 until /supernatural/enabled is true and at least one /supernatural/flowering/age0..age14 share > 0).
+1. Audit get_parameters across all relevant groups (size, form, branching, leaves, flowers, bark, supernatural, advanced). Check bounds, units, meanings, and dormancy prerequisites (e.g. /bloom/* stays dormant with floret_instances: 0 until /supernatural/enabled is true and at least one /supernatural/flowering/age0..age14 share > 0).
 2. Run at least one concrete boundary/extreme experiment in live Studio (apply_patch + capture_view + get_studio_state). Record starting preset, age, seed, exact patched values, measured metrics (height_m, bounds, foliage_instances, floret_instances, flowering), and visual observations. Keep /traits/wood/ citation rules (never invent citations).
-3. Prove structural or geometric unreachability: state the exact missing botanical, structural, or geometric mechanism that makes the target unreachable under any valid dial combination (distinguishing an engine gap from untuned dials or dormant prerequisites).
+3. Prove structural or geometric unreachability: state the exact missing botanical, structural, or geometric mechanism that makes the target unreachable under any valid parameter combination (distinguishing an engine gap from untuned parameters or dormant prerequisites).
 4. Propose a continuous tree-space capability per STRATEGY.md and docs/principles.md: continuous numeric parameter(s) or pipeline mechanism inside the one pipeline (grow -> plan -> expand -> cull -> draw), dormant at 0 (waking smoothly with zero pop), zero species switches or fallback paths, plus a concrete verifiable acceptance check.
 5. Call the draft_engine_gap_issue tool (tools/call) with all collected proof (pass session_code when live to attach the current Studio snapshot). This protocol is the report-engine-gap MCP prompt (prompts/get), not a callable tool; draft_engine_gap_issue is the only engine-gap tool. Show the complete draft (title, labels, markdown_body, and filing link or gh command) to the user and require explicit confirmation before filing (by running its gh_cli_command, which files to ${GITHUB_REPO} without needing any repository label, locally, or the 1-click GitHub URL remotely — NEVER auto-post).`;
 }
@@ -123,16 +123,16 @@ export function validateEngineGapArgs(raw: Record<string, unknown>):
 
   const dials_checked: DialCheck[] = [];
   if (!Array.isArray(raw.dials_checked) || raw.dials_checked.length === 0) {
-    issues.push("dials_checked: audit get_dials first and provide at least one { path, bounds_or_behavior, why_insufficient } entry.");
+    issues.push("dials_checked: audit get_parameters first and provide at least one { path, bounds_or_behavior, why_insufficient } entry.");
   } else {
     raw.dials_checked.forEach((item, i) => {
       if (!isPlainObject(item)) return void issues.push(`dials_checked[${i}]: must be an object with path, bounds_or_behavior, and why_insufficient.`);
       const path = nonEmptyString(item.path);
       const bounds_or_behavior = nonEmptyString(item.bounds_or_behavior);
       const why_insufficient = nonEmptyString(item.why_insufficient);
-      if (!path) issues.push(`dials_checked[${i}].path: must be a non-empty parameter path from get_dials.`);
-      if (!bounds_or_behavior) issues.push(`dials_checked[${i}].bounds_or_behavior: describe the dial's bounds, unit, or dormancy.`);
-      if (!why_insufficient) issues.push(`dials_checked[${i}].why_insufficient: explain why this dial cannot reach the target.`);
+      if (!path) issues.push(`dials_checked[${i}].path: must be a non-empty parameter path from get_parameters.`);
+      if (!bounds_or_behavior) issues.push(`dials_checked[${i}].bounds_or_behavior: describe the parameter's bounds, unit, or dormancy.`);
+      if (!why_insufficient) issues.push(`dials_checked[${i}].why_insufficient: explain why this parameter cannot reach the target.`);
       if (path && bounds_or_behavior && why_insufficient) dials_checked.push({ path, bounds_or_behavior, why_insufficient });
     });
   }
@@ -176,7 +176,7 @@ export function validateEngineGapArgs(raw: Record<string, unknown>):
   }
 
   const why_unreachable = nonEmptyString(raw.why_unreachable);
-  if (!why_unreachable) issues.push("why_unreachable: provide a concrete structural/geometric proof of why no dial combination can reach the target.");
+  if (!why_unreachable) issues.push("why_unreachable: provide a concrete structural/geometric proof of why no parameter combination can reach the target.");
   const proposed_continuous_fix = nonEmptyString(raw.proposed_continuous_fix);
   if (!proposed_continuous_fix) issues.push("proposed_continuous_fix: propose a continuous dormant-at-0 tree-space mechanism (zero species switches) and a verifiable acceptance check.");
 
@@ -222,7 +222,7 @@ export function validateEngineGapArgs(raw: Record<string, unknown>):
       message:
         "Incomplete engine-gap proof — complete the Proof-of-Unreachability Protocol before drafting an issue:\n" +
         issues.map(issue => `- ${issue}`).join("\n") +
-        "\nRun get_dials, test at least one concrete boundary patch with apply_patch + capture_view + get_studio_state, then call draft_engine_gap_issue again.",
+        "\nRun get_parameters, test at least one concrete boundary patch with apply_patch + capture_view + get_studio_state, then call draft_engine_gap_issue again.",
     };
   }
   return {

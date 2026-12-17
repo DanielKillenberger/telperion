@@ -80,20 +80,82 @@ fn eval_cfg_buttress(y: f32, radial: vec3<f32>, around: vec3<f32>) -> vec3<f32> 
     return buttress_finish(acc);
 }
 
-fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool) -> array<vec3<f32>, 2> {
+fn eval_cambial_profile(radius: f32, along: f32, slope: f32, angle: f32, is_root: bool) -> vec3<f32> {
+    var profile = 1.0;
+    var d_theta = 0.0;
+    var d_s = 0.0;
+    let furrow_depth = cfg.flute_extra.x;
+    if (furrow_depth != 0.0 && cfg.cambial_fluting < 1.0) {
+        let f_scale = max(1.0 - cfg.cambial_fluting, 0.0);
+        let fwd = select(
+            vec2<f32>(furrow_weight(radius), 0.0),
+            furrow_weight_and_deriv(radius),
+            cfg.cambial_fluting > 0.0 || cfg.spiral_grain != 0.0,
+        );
+        let depth = furrow_depth * f_scale * fwd.x;
+        let dd_ds = furrow_depth * f_scale * fwd.y * slope;
+        if (depth != 0.0 || dd_ds != 0.0) {
+            let d_psi_ds = select(0.0, TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain / cfg.height, cfg.height > 0.0);
+            let psi = d_psi_ds * along;
+            let a = FURROW_LOBES * (angle + psi);
+            let c_a = cos(a);
+            let d_th = -depth * FURROW_LOBES * sin(a);
+            profile += depth * c_a;
+            d_theta += d_th;
+            d_s += dd_ds * c_a + d_th * d_psi_ds;
+        }
+    }
+    return vec3<f32>(profile, d_theta, d_s);
+}
+
+// Rows sorted by their lower endpoint carry the prefix maximum upper
+// endpoint. Restrict the inner angular loop once for the whole ring.
+fn site_window(tag: u32, along: f32) -> vec2<u32> {
+    if (tag == 0xFFFFFFFFu || (tag & 0x80000000u) == 0u) { return vec2(0u); }
+    let base = (tag & 0x7FFFFFFFu) * SECTION_FLOATS;
+    let count = bitcast<u32>(sections[base+8u]);
+    var lo=0u;
+    var hi=count;
+    while (lo<hi) {
+        let mid=(lo+hi)>>1u;
+        if (sections[base+mid*SECTION_FLOATS+9u] <= along) { lo=mid+1u; }
+        else { hi=mid; }
+    }
+    while (hi<count && sections[base+hi*SECTION_FLOATS+10u] < along) { hi++; }
+    return vec2(base+lo*SECTION_FLOATS,hi-lo);
+}
+
+fn fillet_word(i: u32) -> f32 { return sections[i]; }
+
+fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, site: vec2<u32>, fillet: u32, chart: ptr<function, vec3f>) -> array<vec3<f32>, 2> {
     let c = cos(angle);
     let s = sin(angle);
     let radial = p.normal * c + p.binormal * s;
     let around = p.binormal * c - p.normal * s;
-    let phase = TAU * cfg.twist_rate * (p.along / cfg.height);
-    var profile = 1.0;
-    var flute_turn = 0.0;
-    if (cfg.lobes > 0u) {
-        let a = f32(cfg.lobes) * (angle + phase);
-        let depth = cfg.lobe_depth * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth));
-        profile = 1.0 + depth * cos(a);
-        flute_turn = -depth * f32(cfg.lobes) * sin(a);
+    let rate = TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain / max(cfg.height, 1e-6);
+    let wd = cambial_weight_and_deriv(p.radius, is_root);
+    var q = mat2x3<f32>();
+    var relief = vec3(0.0);
+    if (CAMBIAL_SITES && site.y != 0u) {
+        let base = site.x;
+        let count = site.y;
+        for (var i=0u; i<count; i++) {
+            let b = base+i*SECTION_FLOATS;
+            let axis = vec4(sections[b], sections[b+1u], sections[b+2u], sections[b+3u]);
+            let shape = vec4(sections[b+4u],sections[b+5u],sections[b+6u],sections[b+7u]);
+            if (shape.z < 0.0) {
+                if (wd.x > 0.0) { q += strand_term(axis, shape, p.along, angle, rate); }
+            } else {
+                relief += cambial_site(axis, shape, p.along, radial, around);
+            }
+        }
     }
+    var contact: Contact;
+    if (CAMBIAL_SITES && fillet != 0u) { contact = contact_at(fillet,p.along,angle); }
+    let fp = eval_cambial_profile(p.radius, p.along, slope, angle, is_root) + strand_profile(q, wd, slope, cfg.cambial_fluting, contact);
+    var profile = fp.x;
+    let flute_turn = fp.y;
+    let d_flute_ds = fp.z;
     var turn = flute_turn;
     var oval_scale = 1.0;
     // Gravity / root-buttress ellipse and angular derivative, as in section::oval.
@@ -108,15 +170,19 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool) 
     if (is_trunk && cfg.collar_count > 0u) {
         buttress = eval_cfg_buttress(p.centre.y, radial, around);
     }
-    let r_eff = p.radius + buttress.x;
+    let r_eff = p.radius + buttress.x + relief.x;
     let width = r_eff * profile;
-    let d_width_dtheta = buttress.y * profile + r_eff * turn;
+    let d_width_dtheta = (buttress.y + relief.y) * profile + r_eff * turn;
     let tg = tangent(p);
-    let d_phase_ds = TAU * cfg.twist_rate / cfg.height;
-    let d_prof_ds = flute_turn * oval_scale * d_phase_ds;
-    let d_width_ds = (slope + buttress.z * tg.y) * profile + r_eff * d_prof_ds;
+    let d_prof_ds = d_flute_ds * oval_scale;
+    let d_width_ds = (slope + buttress.z * tg.y + relief.z) * profile + r_eff * d_prof_ds;
     let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
-    return array(p.centre + radial * width, normalize(normal));
+    let pos = p.centre + radial * width;
+    if (CAMBIAL_SITES && fillet != 0u) {
+        *chart = contact_charts(*chart, contact);
+        return weld(pos, p.centre, normalize(normal), contact);
+    }
+    return array(pos, normalize(normal));
 }
 
 fn triangle(at: u32, a: u32, b: u32, c: u32) {
@@ -172,7 +238,8 @@ fn emit_ring(r: u32) {
     p.binormal = vec3(f[8], f[9], f[10]);
     let slope = f[11];
     let sides = record(r, 12u);
-    let section = record(r, 14u);
+    let tag = record(r, 14u);
+    let section = select(tag, 0xFFFFFFFFu, (tag & 0x80000000u) != 0u);
     let index = record(r, 15u) & 0xFFFFu;
     let samples = record(r, 15u) >> 16u;
     var v = record(r, 16u);
@@ -181,15 +248,31 @@ fn emit_ring(r: u32) {
     let previous = vec3(record(r, 19u), record(r, 20u), record(r, 21u));
     let polygon = v;
     if ((flags & POLYGON) != 0u) {
+        let grain_shift = select(
+            0.0,
+            TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain * (p.along / cfg.height),
+            section == 0xFFFFFFFFu && !is_root && cfg.spiral_grain != 0.0 && cfg.height > 0.0,
+        );
+        var sites = vec2(0u);
+        var fillet = 0u;
+        if (CAMBIAL_SITES) {
+            var site_tag = tag;
+            if (tag != 0xffffffffu && (tag & 0xc0000000u) == 0xc0000000u) {
+                fillet = (tag & 0x00ffffffu) * SECTION_FLOATS + 1u;
+                site_tag = bitcast<u32>(sections[fillet+4u]);
+            }
+            sites = site_window(site_tag, p.along);
+        }
         for (var k = 0u; k < sides; k++) {
             let angle = TAU * f32(k) / f32(sides);
             var at: array<vec3<f32>, 2>;
+            var chart = vec3f(p.along, angle+grain_shift, p.radius);
             if (section != 0xFFFFFFFFu) {
                 at = cell_vertex(section, index, samples, angle);
             } else {
-                at = tube_vertex(p, angle, slope, is_trunk, is_root);
+                at = tube_vertex(p, angle, slope, is_trunk, is_root, sites, fillet, &chart);
             }
-            put(v + k, at[0], at[1], p.along, angle, p.radius);
+            put(v + k, at[0], at[1], chart.x, chart.y, chart.z);
         }
         v += sides;
         if ((flags & STRIP) != 0u) { t += zipper(t, previous.x, previous.y, polygon, sides); }

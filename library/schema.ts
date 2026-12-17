@@ -16,6 +16,12 @@ function record(value: unknown, path: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+const RETIRED_MESSAGES = new Map<string, string>([
+  ["/surface/lobes", "/surface/lobes is retired: rigid periodic trunk lobes were replaced by continuous organic /surface/cambialFluting (0..=1)"],
+  ["/surface/lobeDepth", "/surface/lobeDepth is retired: periodic trunk lobe depth was replaced by continuous organic /surface/cambialFluting (0..=1)"],
+  ["/surface/twistRate", "/surface/twistRate is retired: use continuous helical /surface/spiralGrain (-1..=1)"],
+]);
+
 export function validateFamily(input: unknown): asserts input is Family {
   const seen = new Set<string>();
   function visit(node: unknown, prefix: string) {
@@ -24,7 +30,7 @@ export function validateFamily(input: unknown): asserts input is Family {
       if (key.includes("/") || !key) throw new Refusal("Invalid key at " + path);
       if (groups.has(path)) { visit(value, path); continue; }
       const p = rows.get(path);
-      if (!p) throw new Refusal("Unknown or retired parameter " + path);
+      if (!p) throw new Refusal(RETIRED_MESSAGES.get(path) ?? ("Unknown or retired parameter " + path));
       const valid = p.kind === "switch" ? typeof value === "boolean" :
         typeof value === "number" && Number.isFinite(value) &&
         (p.kind !== "count" && path !== "/age" || Number.isSafeInteger(value)) &&

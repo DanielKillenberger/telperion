@@ -149,9 +149,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "leafBackBlue": 0.07,
         "leafBackGreen": 0.24,
         "leafBackRed": 0.105,
+        "leafChromaVariation": 0.64,
         "leafDeadBlue": 0.0093,
         "leafDeadGreen": 0.0814,
         "leafDeadRed": 0.299,
+        "leafFormVariation": 0.83,
         "leafFrontBlue": 0.036,
         "leafFrontGreen": 0.195,
         "leafFrontRed": 0.068,
@@ -217,21 +219,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "weatheringStrength": 0
       },
       "radii": {
-        "forkBalance": 1,
-        "forkExponent": 2,
-        "girthFall": 2,
-        "girthHold": 0,
-        "lateralShare": 1,
-        "lengthTaper": 0.6,
-        "maxTaperExponent": 12,
         "trunkRadius": 0.02
       },
-      "shellDepth": 0.45,
       "skeleton": {
-        "attractors": 500,
         "bias": {
-          "gravitropism": 0.7,
-          "lean": 0.05,
           "supernatural": {
             "enabled": false,
             "maxWritheMagnitude": 0.9,
@@ -240,78 +231,13 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
             "writheWavelength": 0.45
           }
         },
-        "envelope": {
-          "crownBase": 0.3,
-          "fullness": 0.45,
-          "height": 24,
-          "irregularity": 0,
-          "lobeScale": 0.5,
-          "shoulder": 2.2,
-          "spread": 0.3
-        },
-        "growth": {
-          "maxTurnPerStep": 35
-        },
-        "habit": {
-          "apicalDominance": 0.5,
-          "attractorWeight": 1,
-          "codominance": 0,
-          "crookedness": 12,
-          "forkDivergence": 90,
-          "forkHeight": 0,
-          "forkHeightSpread": 0,
-          "forkLean": 26,
-          "forkLeanSpread": 0,
-          "forkWays": 2,
-          "lateralLengthRatio": 0.4,
-          "lateralOrders": 3,
-          "lateralPitch": 60,
-          "lateralSpacing": 0.9,
-          "lateralsPerStation": 3,
-          "leaderInternode": 1.5,
-          "pitchByHeight": 0,
-          "pitchVariation": 15,
-          "raggedReach": 0,
-          "reachProbeSteps": 96,
-          "risePrimary": 0.05,
-          "riseSecondary": 0,
-          "sheddingThreshold": 0.45,
-          "twigTipTaper": 1,
-          "whorlStrength": 0.3
-        },
-        "samplingAttemptsPerAttractor": 64,
         "seed": 42,
-        "step": 0.022,
         "twigs": {
-          "angle": 45,
-          "angleVariation": 10,
-          "curtainClearance": 0.5,
-          "curtainDrop": 0,
-          "curtainSeparation": 4,
-          "curtainStepClearance": 0.8,
-          "divergence": 137.508,
-          "generations": 6,
-          "hang": 0,
-          "internodeFactor": 2.5,
-          "laterals": 2,
-          "lengthRatio": 0.4,
-          "limbRadius": 0.1,
-          "maxDroop": 0.35,
-          "maxInternodes": 32,
-          "pendulousLength": 0.25,
-          "pendulousRadius": 1,
-          "pendulousVariation": 0,
-          "ratioPower": 1.3,
-          "reach": 0.2,
-          "sag": 0,
           "twig": {
-            "bearingDiameter": 0.05,
             "diameter": 0.005,
             "internodeLength": 0.02,
-            "length": 0.25,
             "stationsPerInternode": 1
-          },
-          "vigourVariation": 0.15
+          }
         }
       },
       "supernatural": {
@@ -348,16 +274,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.016,
         "flareRadius": 1.76,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -371,6 +296,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budDecayRate": 0.032,
           "budStockPerM": 40,
           "caulineFrac": 1,
+          "crownArrest": 0,
           "crownClearFrac": 0.21,
           "crownClearStrength": 0,
           "fineShootLeafM2": 0.04,
@@ -599,9 +525,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "leafBackBlue": 0.042,
         "leafBackGreen": 0.082,
         "leafBackRed": 0.058,
+        "leafChromaVariation": 0.64,
         "leafDeadBlue": 0,
         "leafDeadGreen": 0.0382,
         "leafDeadRed": 0.13,
+        "leafFormVariation": 0.83,
         "leafFrontBlue": 0.016,
         "leafFrontGreen": 0.058,
         "leafFrontRed": 0.032,
@@ -667,21 +595,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "weatheringStrength": 0.425
       },
       "radii": {
-        "forkBalance": 1,
-        "forkExponent": 2,
-        "girthFall": 2,
-        "girthHold": 0,
-        "lateralShare": 1,
-        "lengthTaper": 0.6,
-        "maxTaperExponent": 12,
         "trunkRadius": 0.018
       },
-      "shellDepth": 1,
       "skeleton": {
-        "attractors": 500,
         "bias": {
-          "gravitropism": 0,
-          "lean": 0,
           "supernatural": {
             "enabled": false,
             "maxWritheMagnitude": 0.9,
@@ -690,78 +607,13 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
             "writheWavelength": 0.45
           }
         },
-        "envelope": {
-          "crownBase": 0.3,
-          "fullness": 0.45,
-          "height": 24,
-          "irregularity": 0,
-          "lobeScale": 0.5,
-          "shoulder": 2.2,
-          "spread": 0.3
-        },
-        "growth": {
-          "maxTurnPerStep": 35
-        },
-        "habit": {
-          "apicalDominance": 0.1,
-          "attractorWeight": 0,
-          "codominance": 0,
-          "crookedness": 24,
-          "forkDivergence": 90,
-          "forkHeight": 0,
-          "forkHeightSpread": 0,
-          "forkLean": 26,
-          "forkLeanSpread": 0,
-          "forkWays": 2,
-          "lateralLengthRatio": 0.45,
-          "lateralOrders": 3,
-          "lateralPitch": 55,
-          "lateralSpacing": 1.6,
-          "lateralsPerStation": 5,
-          "leaderInternode": 2,
-          "pitchByHeight": 0,
-          "pitchVariation": 20,
-          "raggedReach": 0,
-          "reachProbeSteps": 96,
-          "risePrimary": 0.12,
-          "riseSecondary": 0,
-          "sheddingThreshold": 0,
-          "twigTipTaper": 0.25,
-          "whorlStrength": 0.1
-        },
-        "samplingAttemptsPerAttractor": 64,
         "seed": 42,
-        "step": 0.022,
         "twigs": {
-          "angle": 45,
-          "angleVariation": 10,
-          "curtainClearance": 0.5,
-          "curtainDrop": 0,
-          "curtainSeparation": 4,
-          "curtainStepClearance": 0.8,
-          "divergence": 137.508,
-          "generations": 6,
-          "hang": 0,
-          "internodeFactor": 2.5,
-          "laterals": 4,
-          "lengthRatio": 0.45,
-          "limbRadius": 0.1,
-          "maxDroop": 0.35,
-          "maxInternodes": 32,
-          "pendulousLength": 0.25,
-          "pendulousRadius": 1,
-          "pendulousVariation": 0,
-          "ratioPower": 1.3,
-          "reach": 0.2,
-          "sag": 0,
           "twig": {
-            "bearingDiameter": 0.03,
             "diameter": 0.005,
             "internodeLength": 0.008,
-            "length": 0.25,
             "stationsPerInternode": 1
-          },
-          "vigourVariation": 0.15
+          }
         }
       },
       "supernatural": {
@@ -798,16 +650,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.79,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -821,6 +672,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budDecayRate": 0.025,
           "budStockPerM": 60,
           "caulineFrac": 1,
+          "crownArrest": 0,
           "crownClearFrac": 0.42,
           "crownClearStrength": 12,
           "fineShootLeafM2": 0.045,
@@ -1049,9 +901,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "leafBackBlue": 0.02,
         "leafBackGreen": 0.068,
         "leafBackRed": 0.034,
+        "leafChromaVariation": 0.54,
         "leafDeadBlue": 0.18,
         "leafDeadGreen": 0.25,
         "leafDeadRed": 0.3,
+        "leafFormVariation": 0.69,
         "leafFrontBlue": 0.014,
         "leafFrontGreen": 0.055,
         "leafFrontRed": 0.024,
@@ -1117,21 +971,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "weatheringStrength": 0.6
       },
       "radii": {
-        "forkBalance": 1,
-        "forkExponent": 2,
-        "girthFall": 2,
-        "girthHold": 0,
-        "lateralShare": 1,
-        "lengthTaper": 0.6,
-        "maxTaperExponent": 12,
         "trunkRadius": 0.015
       },
-      "shellDepth": 1,
       "skeleton": {
-        "attractors": 500,
         "bias": {
-          "gravitropism": 0,
-          "lean": 0,
           "supernatural": {
             "enabled": false,
             "maxWritheMagnitude": 0.9,
@@ -1140,78 +983,13 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
             "writheWavelength": 0.45
           }
         },
-        "envelope": {
-          "crownBase": 0.3,
-          "fullness": 0.45,
-          "height": 24,
-          "irregularity": 0,
-          "lobeScale": 0.5,
-          "shoulder": 2.2,
-          "spread": 0.3
-        },
-        "growth": {
-          "maxTurnPerStep": 35
-        },
-        "habit": {
-          "apicalDominance": 1,
-          "attractorWeight": 0,
-          "codominance": 0,
-          "crookedness": 0,
-          "forkDivergence": 90,
-          "forkHeight": 0,
-          "forkHeightSpread": 0,
-          "forkLean": 26,
-          "forkLeanSpread": 0,
-          "forkWays": 2,
-          "lateralLengthRatio": 0.3,
-          "lateralOrders": 4,
-          "lateralPitch": 88,
-          "lateralSpacing": 0.15,
-          "lateralsPerStation": 5,
-          "leaderInternode": 0.9,
-          "pitchByHeight": 0,
-          "pitchVariation": 4,
-          "raggedReach": 0,
-          "reachProbeSteps": 96,
-          "risePrimary": 0.12,
-          "riseSecondary": -0.8,
-          "sheddingThreshold": 0,
-          "twigTipTaper": 0.25,
-          "whorlStrength": 1
-        },
-        "samplingAttemptsPerAttractor": 64,
         "seed": 42,
-        "step": 0.022,
         "twigs": {
-          "angle": 45,
-          "angleVariation": 10,
-          "curtainClearance": 0.5,
-          "curtainDrop": 0,
-          "curtainSeparation": 4,
-          "curtainStepClearance": 0.8,
-          "divergence": 137.508,
-          "generations": 6,
-          "hang": 1,
-          "internodeFactor": 2.5,
-          "laterals": 2,
-          "lengthRatio": 0.4,
-          "limbRadius": 0.1,
-          "maxDroop": 0.35,
-          "maxInternodes": 32,
-          "pendulousLength": 0.25,
-          "pendulousRadius": 1,
-          "pendulousVariation": 0,
-          "ratioPower": 1.3,
-          "reach": 0.2,
-          "sag": 0,
           "twig": {
-            "bearingDiameter": 0.02,
             "diameter": 0.002,
             "internodeLength": 0.0032,
-            "length": 0.25,
             "stationsPerInternode": 1
-          },
-          "vigourVariation": 0.15
+          }
         }
       },
       "supernatural": {
@@ -1248,16 +1026,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.72,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -1271,6 +1048,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budDecayRate": 0.08,
           "budStockPerM": 4,
           "caulineFrac": 1,
+          "crownArrest": 0,
           "crownClearFrac": 0,
           "crownClearStrength": 0,
           "fineShootLeafM2": 0.024,
@@ -1499,9 +1277,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "leafBackBlue": 0.068,
         "leafBackGreen": 0.115,
         "leafBackRed": 0.048,
+        "leafChromaVariation": 0.48,
         "leafDeadBlue": 0.18,
         "leafDeadGreen": 0.25,
         "leafDeadRed": 0.3,
+        "leafFormVariation": 0.61,
         "leafFrontBlue": 0.044,
         "leafFrontGreen": 0.084,
         "leafFrontRed": 0.029,
@@ -1567,21 +1347,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "weatheringStrength": 0.44
       },
       "radii": {
-        "forkBalance": 1,
-        "forkExponent": 2,
-        "girthFall": 2,
-        "girthHold": 0,
-        "lateralShare": 1,
-        "lengthTaper": 0.6,
-        "maxTaperExponent": 12,
         "trunkRadius": 0.02
       },
-      "shellDepth": 0.45,
       "skeleton": {
-        "attractors": 500,
         "bias": {
-          "gravitropism": 0.7,
-          "lean": 0.05,
           "supernatural": {
             "enabled": false,
             "maxWritheMagnitude": 0.9,
@@ -1590,78 +1359,13 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
             "writheWavelength": 0.45
           }
         },
-        "envelope": {
-          "crownBase": 0.3,
-          "fullness": 0.45,
-          "height": 24,
-          "irregularity": 0,
-          "lobeScale": 0.5,
-          "shoulder": 2.2,
-          "spread": 0.3
-        },
-        "growth": {
-          "maxTurnPerStep": 35
-        },
-        "habit": {
-          "apicalDominance": 0.5,
-          "attractorWeight": 1,
-          "codominance": 0,
-          "crookedness": 12,
-          "forkDivergence": 90,
-          "forkHeight": 0,
-          "forkHeightSpread": 0,
-          "forkLean": 26,
-          "forkLeanSpread": 0,
-          "forkWays": 2,
-          "lateralLengthRatio": 0.4,
-          "lateralOrders": 3,
-          "lateralPitch": 60,
-          "lateralSpacing": 0.9,
-          "lateralsPerStation": 3,
-          "leaderInternode": 1.5,
-          "pitchByHeight": 0,
-          "pitchVariation": 15,
-          "raggedReach": 0,
-          "reachProbeSteps": 96,
-          "risePrimary": 0.05,
-          "riseSecondary": 0,
-          "sheddingThreshold": 0.45,
-          "twigTipTaper": 1,
-          "whorlStrength": 0.3
-        },
-        "samplingAttemptsPerAttractor": 64,
         "seed": 42,
-        "step": 0.022,
         "twigs": {
-          "angle": 45,
-          "angleVariation": 10,
-          "curtainClearance": 0.5,
-          "curtainDrop": 0,
-          "curtainSeparation": 4,
-          "curtainStepClearance": 0.8,
-          "divergence": 137.508,
-          "generations": 6,
-          "hang": 0,
-          "internodeFactor": 2.5,
-          "laterals": 2,
-          "lengthRatio": 0.4,
-          "limbRadius": 0.1,
-          "maxDroop": 0.35,
-          "maxInternodes": 32,
-          "pendulousLength": 0.25,
-          "pendulousRadius": 1,
-          "pendulousVariation": 0,
-          "ratioPower": 1.3,
-          "reach": 0.2,
-          "sag": 0,
           "twig": {
-            "bearingDiameter": 0.05,
             "diameter": 0.005,
             "internodeLength": 0.02,
-            "length": 0.25,
             "stationsPerInternode": 1
-          },
-          "vigourVariation": 0.15
+          }
         }
       },
       "supernatural": {
@@ -1698,16 +1402,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.65,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -1721,6 +1424,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budDecayRate": 0.09,
           "budStockPerM": 9,
           "caulineFrac": 1,
+          "crownArrest": 0,
           "crownClearFrac": 0.8,
           "crownClearStrength": 0,
           "fineShootLeafM2": 0.007,
@@ -1949,9 +1653,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "leafBackBlue": 0.032,
         "leafBackGreen": 0.021,
         "leafBackRed": 0.185,
+        "leafChromaVariation": 0.46,
         "leafDeadBlue": 0.012,
         "leafDeadGreen": 0.035,
         "leafDeadRed": 0.41,
+        "leafFormVariation": 0.72,
         "leafFrontBlue": 0.022,
         "leafFrontGreen": 0.009,
         "leafFrontRed": 0.12,
@@ -2017,21 +1723,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "weatheringStrength": 0
       },
       "radii": {
-        "forkBalance": 1,
-        "forkExponent": 2,
-        "girthFall": 2,
-        "girthHold": 0,
-        "lateralShare": 1,
-        "lengthTaper": 0.6,
-        "maxTaperExponent": 12,
         "trunkRadius": 0.02
       },
-      "shellDepth": 1,
       "skeleton": {
-        "attractors": 500,
         "bias": {
-          "gravitropism": 0.7,
-          "lean": 0.05,
           "supernatural": {
             "enabled": false,
             "maxWritheMagnitude": 0.9,
@@ -2040,78 +1735,13 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
             "writheWavelength": 0.45
           }
         },
-        "envelope": {
-          "crownBase": 0.3,
-          "fullness": 0.45,
-          "height": 24,
-          "irregularity": 0,
-          "lobeScale": 0.5,
-          "shoulder": 2.2,
-          "spread": 0.3
-        },
-        "growth": {
-          "maxTurnPerStep": 35
-        },
-        "habit": {
-          "apicalDominance": 0.5,
-          "attractorWeight": 1,
-          "codominance": 0,
-          "crookedness": 12,
-          "forkDivergence": 90,
-          "forkHeight": 0,
-          "forkHeightSpread": 0,
-          "forkLean": 26,
-          "forkLeanSpread": 0,
-          "forkWays": 2,
-          "lateralLengthRatio": 0.4,
-          "lateralOrders": 3,
-          "lateralPitch": 60,
-          "lateralSpacing": 0.9,
-          "lateralsPerStation": 3,
-          "leaderInternode": 1.5,
-          "pitchByHeight": 0,
-          "pitchVariation": 15,
-          "raggedReach": 0,
-          "reachProbeSteps": 96,
-          "risePrimary": 0.05,
-          "riseSecondary": 0,
-          "sheddingThreshold": 0.45,
-          "twigTipTaper": 1,
-          "whorlStrength": 0.3
-        },
-        "samplingAttemptsPerAttractor": 64,
         "seed": 42,
-        "step": 0.022,
         "twigs": {
-          "angle": 45,
-          "angleVariation": 10,
-          "curtainClearance": 0.5,
-          "curtainDrop": 0,
-          "curtainSeparation": 4,
-          "curtainStepClearance": 0.8,
-          "divergence": 137.508,
-          "generations": 6,
-          "hang": 0,
-          "internodeFactor": 2.5,
-          "laterals": 2,
-          "lengthRatio": 0.4,
-          "limbRadius": 0.1,
-          "maxDroop": 0.35,
-          "maxInternodes": 32,
-          "pendulousLength": 0.25,
-          "pendulousRadius": 1,
-          "pendulousVariation": 0,
-          "ratioPower": 1.3,
-          "reach": 0.2,
-          "sag": 0,
           "twig": {
-            "bearingDiameter": 0.05,
             "diameter": 0.005,
             "internodeLength": 0.02,
-            "length": 0.25,
             "stationsPerInternode": 1
-          },
-          "vigourVariation": 0.15
+          }
         }
       },
       "supernatural": {
@@ -2148,16 +1778,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.016,
         "flareRadius": 1.58,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -2171,6 +1800,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budDecayRate": 0.032,
           "budStockPerM": 40,
           "caulineFrac": 1,
+          "crownArrest": 0,
           "crownClearFrac": 0.2,
           "crownClearStrength": 0,
           "fineShootLeafM2": 0.033,
@@ -2399,9 +2029,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "leafBackBlue": 0.026,
         "leafBackGreen": 0.094,
         "leafBackRed": 0.058,
+        "leafChromaVariation": 0.54,
         "leafDeadBlue": 0.0185,
         "leafDeadGreen": 0.1246,
         "leafDeadRed": 0.468,
+        "leafFormVariation": 0.65,
         "leafFrontBlue": 0.018,
         "leafFrontGreen": 0.074,
         "leafFrontRed": 0.042,
@@ -2467,21 +2099,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "weatheringStrength": 0
       },
       "radii": {
-        "forkBalance": 1,
-        "forkExponent": 2.9,
-        "girthFall": 2,
-        "girthHold": 0,
-        "lateralShare": 1,
-        "lengthTaper": 0.2,
-        "maxTaperExponent": 12,
         "trunkRadius": 0.016
       },
-      "shellDepth": 1,
       "skeleton": {
-        "attractors": 500,
         "bias": {
-          "gravitropism": 0,
-          "lean": 0,
           "supernatural": {
             "enabled": false,
             "maxWritheMagnitude": 0.9,
@@ -2490,78 +2111,13 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
             "writheWavelength": 0.45
           }
         },
-        "envelope": {
-          "crownBase": 0.3,
-          "fullness": 0.45,
-          "height": 24,
-          "irregularity": 0,
-          "lobeScale": 0.5,
-          "shoulder": 2.2,
-          "spread": 0.3
-        },
-        "growth": {
-          "maxTurnPerStep": 35
-        },
-        "habit": {
-          "apicalDominance": 0.8,
-          "attractorWeight": 0,
-          "codominance": 0,
-          "crookedness": 3,
-          "forkDivergence": 90,
-          "forkHeight": 0,
-          "forkHeightSpread": 0,
-          "forkLean": 26,
-          "forkLeanSpread": 0,
-          "forkWays": 2,
-          "lateralLengthRatio": 0.65,
-          "lateralOrders": 3,
-          "lateralPitch": 28,
-          "lateralSpacing": 2,
-          "lateralsPerStation": 2,
-          "leaderInternode": 2.6,
-          "pitchByHeight": 0,
-          "pitchVariation": 6,
-          "raggedReach": 0,
-          "reachProbeSteps": 96,
-          "risePrimary": 0.1,
-          "riseSecondary": 0,
-          "sheddingThreshold": 0,
-          "twigTipTaper": 0.25,
-          "whorlStrength": 0.15
-        },
-        "samplingAttemptsPerAttractor": 64,
         "seed": 42,
-        "step": 0.022,
         "twigs": {
-          "angle": 40,
-          "angleVariation": 10,
-          "curtainClearance": 0.5,
-          "curtainDrop": 0,
-          "curtainSeparation": 4,
-          "curtainStepClearance": 0.8,
-          "divergence": 137.5,
-          "generations": 2,
-          "hang": 0,
-          "internodeFactor": 2.5,
-          "laterals": 4,
-          "lengthRatio": 0.23,
-          "limbRadius": 0.28,
-          "maxDroop": 0.35,
-          "maxInternodes": 32,
-          "pendulousLength": 0.25,
-          "pendulousRadius": 1,
-          "pendulousVariation": 0,
-          "ratioPower": 1.3,
-          "reach": 0.2,
-          "sag": 0,
           "twig": {
-            "bearingDiameter": 0.03,
             "diameter": 0.005,
             "internodeLength": 0.025,
-            "length": 0.25,
             "stationsPerInternode": 1
-          },
-          "vigourVariation": 0.15
+          }
         }
       },
       "supernatural": {
@@ -2598,16 +2154,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.95,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -2621,6 +2176,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budDecayRate": 0.03,
           "budStockPerM": 45,
           "caulineFrac": 1,
+          "crownArrest": 0,
           "crownClearFrac": 0.26,
           "crownClearStrength": 0,
           "fineShootLeafM2": 0.042,
@@ -2849,9 +2405,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "leafBackBlue": 0.042,
         "leafBackGreen": 0.138,
         "leafBackRed": 0.078,
+        "leafChromaVariation": 0.63,
         "leafDeadBlue": 0.007,
         "leafDeadGreen": 1,
         "leafDeadRed": 1,
+        "leafFormVariation": 0.78,
         "leafFrontBlue": 0.032,
         "leafFrontGreen": 0.125,
         "leafFrontRed": 0.062,
@@ -2917,21 +2475,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "weatheringStrength": 0
       },
       "radii": {
-        "forkBalance": 1,
-        "forkExponent": 2,
-        "girthFall": 2,
-        "girthHold": 0,
-        "lateralShare": 1,
-        "lengthTaper": 0.6,
-        "maxTaperExponent": 12,
         "trunkRadius": 0.014
       },
-      "shellDepth": 1,
       "skeleton": {
-        "attractors": 500,
         "bias": {
-          "gravitropism": 0,
-          "lean": 0,
           "supernatural": {
             "enabled": false,
             "maxWritheMagnitude": 0.9,
@@ -2940,78 +2487,13 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
             "writheWavelength": 0.45
           }
         },
-        "envelope": {
-          "crownBase": 0.1,
-          "fullness": 0.6,
-          "height": 18,
-          "irregularity": 0.35,
-          "lobeScale": 0.25,
-          "shoulder": 1.6,
-          "spread": 0.36
-        },
-        "growth": {
-          "maxTurnPerStep": 35
-        },
-        "habit": {
-          "apicalDominance": 0.45,
-          "attractorWeight": 0,
-          "codominance": 1,
-          "crookedness": 10,
-          "forkDivergence": 0,
-          "forkHeight": 0.05,
-          "forkHeightSpread": 0,
-          "forkLean": 28,
-          "forkLeanSpread": 1,
-          "forkWays": 2,
-          "lateralLengthRatio": 0.4,
-          "lateralOrders": 3,
-          "lateralPitch": 45,
-          "lateralSpacing": 1.2,
-          "lateralsPerStation": 2,
-          "leaderInternode": 1.6,
-          "pitchByHeight": 0,
-          "pitchVariation": 14,
-          "raggedReach": 0,
-          "reachProbeSteps": 96,
-          "risePrimary": 0.02,
-          "riseSecondary": -0.85,
-          "sheddingThreshold": 0,
-          "twigTipTaper": 0.35,
-          "whorlStrength": 0.2
-        },
-        "samplingAttemptsPerAttractor": 64,
         "seed": 42,
-        "step": 0.022,
         "twigs": {
-          "angle": 45,
-          "angleVariation": 10,
-          "curtainClearance": 1.8,
-          "curtainDrop": 0.6,
-          "curtainSeparation": 9,
-          "curtainStepClearance": 0.8,
-          "divergence": 137.508,
-          "generations": 6,
-          "hang": 2.4,
-          "internodeFactor": 2.5,
-          "laterals": 7,
-          "lengthRatio": 0.55,
-          "limbRadius": 0.1,
-          "maxDroop": 0.35,
-          "maxInternodes": 32,
-          "pendulousLength": 3,
-          "pendulousRadius": 1,
-          "pendulousVariation": 0.95,
-          "ratioPower": 1.3,
-          "reach": 0.2,
-          "sag": 1,
           "twig": {
-            "bearingDiameter": 0.02,
             "diameter": 0.003,
             "internodeLength": 0.06,
-            "length": 0.45,
             "stationsPerInternode": 1
-          },
-          "vigourVariation": 0.15
+          }
         }
       },
       "supernatural": {
@@ -3048,16 +2530,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.72,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -3071,6 +2552,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budDecayRate": 0.04,
           "budStockPerM": 20,
           "caulineFrac": 1,
+          "crownArrest": 0,
           "crownClearFrac": 0.2,
           "crownClearStrength": 0,
           "fineShootLeafM2": 0.03,
@@ -3299,9 +2781,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "leafBackBlue": 0.126,
         "leafBackGreen": 0.28,
         "leafBackRed": 0.17,
+        "leafChromaVariation": 0.51,
         "leafDeadBlue": 0.04,
         "leafDeadGreen": 0.53,
         "leafDeadRed": 0.8,
+        "leafFormVariation": 0.54,
         "leafFrontBlue": 0.037,
         "leafFrontGreen": 0.22,
         "leafFrontRed": 0.105,
@@ -3367,21 +2851,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "weatheringStrength": 0
       },
       "radii": {
-        "forkBalance": 1,
-        "forkExponent": 2,
-        "girthFall": 2,
-        "girthHold": 0,
-        "lateralShare": 1,
-        "lengthTaper": 0.6,
-        "maxTaperExponent": 12,
         "trunkRadius": 0.02
       },
-      "shellDepth": 0.45,
       "skeleton": {
-        "attractors": 500,
         "bias": {
-          "gravitropism": 0.7,
-          "lean": 0.05,
           "supernatural": {
             "enabled": false,
             "maxWritheMagnitude": 0.9,
@@ -3390,78 +2863,13 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
             "writheWavelength": 0.45
           }
         },
-        "envelope": {
-          "crownBase": 0.3,
-          "fullness": 0.45,
-          "height": 24,
-          "irregularity": 0,
-          "lobeScale": 0.5,
-          "shoulder": 2.2,
-          "spread": 0.3
-        },
-        "growth": {
-          "maxTurnPerStep": 35
-        },
-        "habit": {
-          "apicalDominance": 0.5,
-          "attractorWeight": 1,
-          "codominance": 0,
-          "crookedness": 12,
-          "forkDivergence": 90,
-          "forkHeight": 0,
-          "forkHeightSpread": 0,
-          "forkLean": 26,
-          "forkLeanSpread": 0,
-          "forkWays": 2,
-          "lateralLengthRatio": 0.4,
-          "lateralOrders": 3,
-          "lateralPitch": 60,
-          "lateralSpacing": 0.9,
-          "lateralsPerStation": 3,
-          "leaderInternode": 1.5,
-          "pitchByHeight": 0,
-          "pitchVariation": 15,
-          "raggedReach": 0,
-          "reachProbeSteps": 96,
-          "risePrimary": 0.05,
-          "riseSecondary": 0,
-          "sheddingThreshold": 0.45,
-          "twigTipTaper": 1,
-          "whorlStrength": 0.3
-        },
-        "samplingAttemptsPerAttractor": 64,
         "seed": 42,
-        "step": 0.022,
         "twigs": {
-          "angle": 45,
-          "angleVariation": 10,
-          "curtainClearance": 0.5,
-          "curtainDrop": 0,
-          "curtainSeparation": 4,
-          "curtainStepClearance": 0.8,
-          "divergence": 137.508,
-          "generations": 6,
-          "hang": 0,
-          "internodeFactor": 2.5,
-          "laterals": 2,
-          "lengthRatio": 0.4,
-          "limbRadius": 0.1,
-          "maxDroop": 0.35,
-          "maxInternodes": 32,
-          "pendulousLength": 0.25,
-          "pendulousRadius": 1,
-          "pendulousVariation": 0,
-          "ratioPower": 1.3,
-          "reach": 0.2,
-          "sag": 0,
           "twig": {
-            "bearingDiameter": 0.05,
             "diameter": 0.005,
             "internodeLength": 0.02,
-            "length": 0.25,
             "stationsPerInternode": 1
-          },
-          "vigourVariation": 0.15
+          }
         }
       },
       "supernatural": {
@@ -3498,16 +2906,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.86,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -3521,6 +2928,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budDecayRate": 0.032,
           "budStockPerM": 32,
           "caulineFrac": 1,
+          "crownArrest": 0,
           "crownClearFrac": 0.46,
           "crownClearStrength": 0,
           "fineShootLeafM2": 0.04,
@@ -3749,9 +3157,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "leafBackBlue": 0.062,
         "leafBackGreen": 0.106,
         "leafBackRed": 0.08,
+        "leafChromaVariation": 0.34,
         "leafDeadBlue": 0.088,
         "leafDeadGreen": 0.128,
         "leafDeadRed": 0.155,
+        "leafFormVariation": 0.25,
         "leafFrontBlue": 0.058,
         "leafFrontGreen": 0.102,
         "leafFrontRed": 0.076,
@@ -3817,21 +3227,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "weatheringStrength": 0.35
       },
       "radii": {
-        "forkBalance": 1,
-        "forkExponent": 2,
-        "girthFall": 2,
-        "girthHold": 0,
-        "lateralShare": 1,
-        "lengthTaper": 0.25,
-        "maxTaperExponent": 12,
         "trunkRadius": 0.013
       },
-      "shellDepth": 0.85,
       "skeleton": {
-        "attractors": 500,
         "bias": {
-          "gravitropism": 0.25,
-          "lean": 0.02,
           "supernatural": {
             "enabled": false,
             "maxWritheMagnitude": 0.9,
@@ -3840,78 +3239,13 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
             "writheWavelength": 0.35
           }
         },
-        "envelope": {
-          "crownBase": 0.3,
-          "fullness": 0.45,
-          "height": 24,
-          "irregularity": 0,
-          "lobeScale": 0.5,
-          "shoulder": 2.2,
-          "spread": 0.3
-        },
-        "growth": {
-          "maxTurnPerStep": 35
-        },
-        "habit": {
-          "apicalDominance": 0.85,
-          "attractorWeight": 0.625,
-          "codominance": 0,
-          "crookedness": 1.5,
-          "forkDivergence": 90,
-          "forkHeight": 0,
-          "forkHeightSpread": 0,
-          "forkLean": 26,
-          "forkLeanSpread": 0,
-          "forkWays": 2,
-          "lateralLengthRatio": 0.4,
-          "lateralOrders": 0,
-          "lateralPitch": 60,
-          "lateralSpacing": 0.9,
-          "lateralsPerStation": 1,
-          "leaderInternode": 1.5,
-          "pitchByHeight": 0,
-          "pitchVariation": 15,
-          "raggedReach": 0,
-          "reachProbeSteps": 96,
-          "risePrimary": 0.05,
-          "riseSecondary": -1,
-          "sheddingThreshold": 0.45,
-          "twigTipTaper": 1,
-          "whorlStrength": 0.3
-        },
-        "samplingAttemptsPerAttractor": 64,
         "seed": 42,
-        "step": 0.022,
         "twigs": {
-          "angle": 45,
-          "angleVariation": 10,
-          "curtainClearance": 0.5,
-          "curtainDrop": 0.15,
-          "curtainSeparation": 4,
-          "curtainStepClearance": 0.725,
-          "divergence": 137.508,
-          "generations": 6,
-          "hang": 2.75,
-          "internodeFactor": 2.5,
-          "laterals": 2,
-          "lengthRatio": 0.4,
-          "limbRadius": 0.1,
-          "maxDroop": 8.6,
-          "maxInternodes": 32,
-          "pendulousLength": 2.75,
-          "pendulousRadius": 1,
-          "pendulousVariation": 0,
-          "ratioPower": 1.3,
-          "reach": 0.2,
-          "sag": 1,
           "twig": {
-            "bearingDiameter": 0.05,
             "diameter": 0.007,
             "internodeLength": 0.02,
-            "length": 0.25,
             "stationsPerInternode": 1
-          },
-          "vigourVariation": 0.15
+          }
         }
       },
       "supernatural": {
@@ -3948,16 +3282,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 1.28,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -3971,6 +3304,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budDecayRate": 0.1,
           "budStockPerM": 0,
           "caulineFrac": 0,
+          "crownArrest": 0,
           "crownClearFrac": 0,
           "crownClearStrength": 0,
           "fineShootLeafM2": 2.81,
@@ -4199,9 +3533,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "leafBackBlue": 0.048,
         "leafBackGreen": 0.125,
         "leafBackRed": 0.07,
+        "leafChromaVariation": 0.49,
         "leafDeadBlue": 0.02,
         "leafDeadGreen": 0.55,
         "leafDeadRed": 0.9,
+        "leafFormVariation": 0.66,
         "leafFrontBlue": 0.022,
         "leafFrontGreen": 0.095,
         "leafFrontRed": 0.04,
@@ -4267,21 +3603,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "weatheringStrength": 0
       },
       "radii": {
-        "forkBalance": 1,
-        "forkExponent": 2,
-        "girthFall": 2,
-        "girthHold": 0,
-        "lateralShare": 1,
-        "lengthTaper": 0.6,
-        "maxTaperExponent": 12,
         "trunkRadius": 0.018
       },
-      "shellDepth": 0.45,
       "skeleton": {
-        "attractors": 500,
         "bias": {
-          "gravitropism": 0.7,
-          "lean": 0.05,
           "supernatural": {
             "enabled": false,
             "maxWritheMagnitude": 0.9,
@@ -4290,78 +3615,13 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
             "writheWavelength": 0.45
           }
         },
-        "envelope": {
-          "crownBase": 0.3,
-          "fullness": 0.45,
-          "height": 24,
-          "irregularity": 0,
-          "lobeScale": 0.5,
-          "shoulder": 2.2,
-          "spread": 0.3
-        },
-        "growth": {
-          "maxTurnPerStep": 35
-        },
-        "habit": {
-          "apicalDominance": 0.5,
-          "attractorWeight": 1,
-          "codominance": 0,
-          "crookedness": 12,
-          "forkDivergence": 90,
-          "forkHeight": 0,
-          "forkHeightSpread": 0,
-          "forkLean": 26,
-          "forkLeanSpread": 0,
-          "forkWays": 2,
-          "lateralLengthRatio": 0.4,
-          "lateralOrders": 3,
-          "lateralPitch": 60,
-          "lateralSpacing": 0.9,
-          "lateralsPerStation": 3,
-          "leaderInternode": 1.5,
-          "pitchByHeight": 0,
-          "pitchVariation": 15,
-          "raggedReach": 0,
-          "reachProbeSteps": 96,
-          "risePrimary": 0.05,
-          "riseSecondary": 0,
-          "sheddingThreshold": 0.45,
-          "twigTipTaper": 1,
-          "whorlStrength": 0.3
-        },
-        "samplingAttemptsPerAttractor": 64,
         "seed": 42,
-        "step": 0.022,
         "twigs": {
-          "angle": 45,
-          "angleVariation": 10,
-          "curtainClearance": 0.5,
-          "curtainDrop": 0,
-          "curtainSeparation": 4,
-          "curtainStepClearance": 0.8,
-          "divergence": 137.508,
-          "generations": 6,
-          "hang": 0,
-          "internodeFactor": 2.5,
-          "laterals": 2,
-          "lengthRatio": 0.4,
-          "limbRadius": 0.1,
-          "maxDroop": 0.35,
-          "maxInternodes": 32,
-          "pendulousLength": 0.25,
-          "pendulousRadius": 1,
-          "pendulousVariation": 0,
-          "ratioPower": 1.3,
-          "reach": 0.2,
-          "sag": 0,
           "twig": {
-            "bearingDiameter": 0.05,
             "diameter": 0.005,
             "internodeLength": 0.02,
-            "length": 0.25,
             "stationsPerInternode": 1
-          },
-          "vigourVariation": 0.15
+          }
         }
       },
       "supernatural": {
@@ -4400,16 +3660,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 1
       },
       "surface": {
+        "cambialFluting": 0,
         "flareDepth": 0.004,
         "flareFalloff": 0.016,
         "flareRadius": 1.6,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0,
-        "lobes": 5,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0
+        "spiralGrain": 0
       },
       "traits": {
         "form": {
@@ -4423,6 +3682,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budDecayRate": 0.025,
           "budStockPerM": 60,
           "caulineFrac": 1,
+          "crownArrest": 0,
           "crownClearFrac": 0.22,
           "crownClearStrength": 0,
           "fineShootLeafM2": 0.045,
@@ -4651,9 +3911,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "leafBackBlue": 0.0114,
         "leafBackGreen": 0.0307,
         "leafBackRed": 0.037,
+        "leafChromaVariation": 0.27,
         "leafDeadBlue": 0.0185,
         "leafDeadGreen": 0.1246,
         "leafDeadRed": 0.468,
+        "leafFormVariation": 0.52,
         "leafFrontBlue": 0.0067,
         "leafFrontGreen": 0.0158,
         "leafFrontRed": 0.021,
@@ -4719,21 +3981,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "weatheringStrength": 0
       },
       "radii": {
-        "forkBalance": 1,
-        "forkExponent": 2.9,
-        "girthFall": 2,
-        "girthHold": 0,
-        "lateralShare": 1,
-        "lengthTaper": 0.2,
-        "maxTaperExponent": 12,
         "trunkRadius": 0.016
       },
-      "shellDepth": 1,
       "skeleton": {
-        "attractors": 500,
         "bias": {
-          "gravitropism": 0,
-          "lean": 0,
           "supernatural": {
             "enabled": false,
             "maxWritheMagnitude": 0.9,
@@ -4742,78 +3993,13 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
             "writheWavelength": 0.45
           }
         },
-        "envelope": {
-          "crownBase": 0.3,
-          "fullness": 0.45,
-          "height": 24,
-          "irregularity": 0,
-          "lobeScale": 0.5,
-          "shoulder": 2.2,
-          "spread": 0.3
-        },
-        "growth": {
-          "maxTurnPerStep": 35
-        },
-        "habit": {
-          "apicalDominance": 0.8,
-          "attractorWeight": 0,
-          "codominance": 0,
-          "crookedness": 3,
-          "forkDivergence": 90,
-          "forkHeight": 0,
-          "forkHeightSpread": 0,
-          "forkLean": 26,
-          "forkLeanSpread": 0,
-          "forkWays": 2,
-          "lateralLengthRatio": 0.65,
-          "lateralOrders": 3,
-          "lateralPitch": 28,
-          "lateralSpacing": 2,
-          "lateralsPerStation": 2,
-          "leaderInternode": 2.6,
-          "pitchByHeight": 0,
-          "pitchVariation": 6,
-          "raggedReach": 0,
-          "reachProbeSteps": 96,
-          "risePrimary": 0.1,
-          "riseSecondary": 0,
-          "sheddingThreshold": 0,
-          "twigTipTaper": 0.25,
-          "whorlStrength": 0.15
-        },
-        "samplingAttemptsPerAttractor": 64,
         "seed": 42,
-        "step": 0.022,
         "twigs": {
-          "angle": 40,
-          "angleVariation": 10,
-          "curtainClearance": 0.5,
-          "curtainDrop": 0,
-          "curtainSeparation": 4,
-          "curtainStepClearance": 0.8,
-          "divergence": 137.5,
-          "generations": 2,
-          "hang": 0,
-          "internodeFactor": 2.5,
-          "laterals": 4,
-          "lengthRatio": 0.23,
-          "limbRadius": 0.28,
-          "maxDroop": 0.35,
-          "maxInternodes": 32,
-          "pendulousLength": 0.25,
-          "pendulousRadius": 1,
-          "pendulousVariation": 0,
-          "ratioPower": 1.3,
-          "reach": 0.2,
-          "sag": 0,
           "twig": {
-            "bearingDiameter": 0.03,
             "diameter": 0.005,
             "internodeLength": 0.025,
-            "length": 0.25,
             "stationsPerInternode": 1
-          },
-          "vigourVariation": 0.15
+          }
         }
       },
       "supernatural": {
@@ -4893,16 +4079,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 3
       },
       "surface": {
+        "cambialFluting": 0.58,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 2.25,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0.1,
-        "lobes": 7,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0.12
+        "spiralGrain": 0.22
       },
       "traits": {
         "form": {
@@ -4916,6 +4101,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budDecayRate": 0.03,
           "budStockPerM": 45,
           "caulineFrac": 1,
+          "crownArrest": 0,
           "crownClearFrac": 0.26,
           "crownClearStrength": 0,
           "fineShootLeafM2": 0.042,
@@ -5144,9 +4330,11 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "leafBackBlue": 0.0114,
         "leafBackGreen": 0.0307,
         "leafBackRed": 0.037,
+        "leafChromaVariation": 0.27,
         "leafDeadBlue": 0.0185,
         "leafDeadGreen": 0.1246,
         "leafDeadRed": 0.468,
+        "leafFormVariation": 0.52,
         "leafFrontBlue": 0.0067,
         "leafFrontGreen": 0.0158,
         "leafFrontRed": 0.021,
@@ -5212,21 +4400,10 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "weatheringStrength": 0
       },
       "radii": {
-        "forkBalance": 1,
-        "forkExponent": 2.9,
-        "girthFall": 2,
-        "girthHold": 0,
-        "lateralShare": 1,
-        "lengthTaper": 0.2,
-        "maxTaperExponent": 12,
         "trunkRadius": 0.016
       },
-      "shellDepth": 1,
       "skeleton": {
-        "attractors": 500,
         "bias": {
-          "gravitropism": 0,
-          "lean": 0,
           "supernatural": {
             "enabled": false,
             "maxWritheMagnitude": 0.9,
@@ -5235,78 +4412,13 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
             "writheWavelength": 0.45
           }
         },
-        "envelope": {
-          "crownBase": 0.3,
-          "fullness": 0.45,
-          "height": 24,
-          "irregularity": 0,
-          "lobeScale": 0.5,
-          "shoulder": 2.2,
-          "spread": 0.3
-        },
-        "growth": {
-          "maxTurnPerStep": 35
-        },
-        "habit": {
-          "apicalDominance": 0.8,
-          "attractorWeight": 0,
-          "codominance": 0,
-          "crookedness": 3,
-          "forkDivergence": 90,
-          "forkHeight": 0,
-          "forkHeightSpread": 0,
-          "forkLean": 26,
-          "forkLeanSpread": 0,
-          "forkWays": 2,
-          "lateralLengthRatio": 0.65,
-          "lateralOrders": 3,
-          "lateralPitch": 28,
-          "lateralSpacing": 2,
-          "lateralsPerStation": 2,
-          "leaderInternode": 2.6,
-          "pitchByHeight": 0,
-          "pitchVariation": 6,
-          "raggedReach": 0,
-          "reachProbeSteps": 96,
-          "risePrimary": 0.1,
-          "riseSecondary": 0,
-          "sheddingThreshold": 0,
-          "twigTipTaper": 0.25,
-          "whorlStrength": 0.15
-        },
-        "samplingAttemptsPerAttractor": 64,
         "seed": 42,
-        "step": 0.022,
         "twigs": {
-          "angle": 40,
-          "angleVariation": 10,
-          "curtainClearance": 0.5,
-          "curtainDrop": 0,
-          "curtainSeparation": 4,
-          "curtainStepClearance": 0.8,
-          "divergence": 137.5,
-          "generations": 2,
-          "hang": 0,
-          "internodeFactor": 2.5,
-          "laterals": 4,
-          "lengthRatio": 0.23,
-          "limbRadius": 0.28,
-          "maxDroop": 0.35,
-          "maxInternodes": 32,
-          "pendulousLength": 0.25,
-          "pendulousRadius": 1,
-          "pendulousVariation": 0,
-          "ratioPower": 1.3,
-          "reach": 0.2,
-          "sag": 0,
           "twig": {
-            "bearingDiameter": 0.03,
             "diameter": 0.005,
             "internodeLength": 0.025,
-            "length": 0.25,
             "stationsPerInternode": 1
-          },
-          "vigourVariation": 0.15
+          }
         }
       },
       "supernatural": {
@@ -5389,16 +4501,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "scale": 2.3
       },
       "surface": {
+        "cambialFluting": 0.62,
         "flareDepth": 0.004,
         "flareFalloff": 0.022,
         "flareRadius": 2.25,
         "forkSocket": 0.5,
         "forkSwell": 1.35,
-        "lobeDepth": 0.1,
-        "lobes": 7,
         "radialSegments": 12,
         "socketContainment": 0.9,
-        "twistRate": 0.12
+        "spiralGrain": 0.18
       },
       "traits": {
         "form": {
@@ -5412,6 +4523,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budDecayRate": 0.03,
           "budStockPerM": 45,
           "caulineFrac": 1,
+          "crownArrest": 0,
           "crownClearFrac": 0.26,
           "crownClearStrength": 0,
           "fineShootLeafM2": 0.042,

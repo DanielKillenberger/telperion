@@ -101,7 +101,7 @@ struct Uniforms {
     canopy: [f32; 4],             // canopy normal, light wrap, diffuse transmission, sheen
     crown_shade: [f32; 4], // sky loss, lobe shade, organ draw, volumetric sky_visibility active
     lichen: [f32; 4],      // patch RGB, strength
-    lichen_detail: [f32; 4], // cell size in metres, coverage, reserved, reserved
+    lichen_detail: [f32; 4], // cell size in metres, coverage, blade expansion and chroma variation
     lenticel: [f32; 4],    // rows per metre, longest dash in metres, strength, tint
     peel: [f32; 4],        // inner bark RGB, curl
     reflectance: [f32; 4], // bark and cuticle reflectance at normal incidence, reserved, reserved

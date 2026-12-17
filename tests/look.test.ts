@@ -27,35 +27,38 @@ describe("a runner's look", () => {
     expect([opened.look.seed, opened.shipped.seed]).toEqual([17, 17]);
     expect(showing(opened, { ...opened.look, seed: 3 })).toBe("look");
     expect(showing(opened, { ...opened.shipped, seed: 3 })).toBe("shipped");
-    const moved = writeRow(opened.look.family, "/shellDepth", 0.2);
+    const moved = writeRow(opened.look.family, "/canopy/surfaceContact", 0.2);
     expect(showing(opened, { ...opened.look, family: moved })).toBeNull();
     expect(showing(opened, presetToParams(presetById("norway-spruce")))).toBeNull();
   });
 
   it("is refused, by the path, where the harness's family would differ from core's", () => {
-    const family = structuredClone(body.family) as { shellDepth: number };
-    family.shellDepth += 0.01;
-    expect(() => open("beech", { ...body, family }, null)).toThrow("look beech: the harness's family differs from core's at /shellDepth");
+    const family = structuredClone(body.family) as { radii: { trunkRadius: number } };
+    family.radii.trunkRadius += 0.001;
+    expect(() => open("beech", { ...body, family }, null)).toThrow("look beech: the harness's family differs from core's at /radii/trunkRadius");
     expect(() => open("beech", body, "ordinary")).toThrow("look beech: is laid over european-beech, not ordinary");
   });
 });
 
 describe("a plain overlay", () => {
   it("is laid over the shipped preset ?species names", () => {
-    const opened = open("candidate", { shellDepth: 0.5, skeleton: { habit: { apicalDominance: 0.3 } } }, "oregon-white-oak");
+    const opened = open("candidate", { canopy: { surfaceContact: 0.5 }, traits: { form: { apicalControl: 0.3 } } }, "oregon-white-oak");
     const oak = presetById("oregon-white-oak");
     expect(opened.source).toBeNull();
     expect(opened.shipped).toEqual(presetToParams(oak));
-    expect(toFamily(opened.look)).toEqual({ ...toFamily(opened.shipped), shellDepth: 0.5,
-      skeleton: { ...oak.skeleton, habit: { ...oak.skeleton.habit, apicalDominance: 0.3 } } });
+    expect(toFamily(opened.look)).toEqual({
+      ...toFamily(opened.shipped),
+      canopy: { ...oak.canopy, surfaceContact: 0.5 },
+      traits: { ...oak.traits, form: { ...oak.traits.form, apicalControl: 0.3 } },
+    });
   });
 
   it.each([
-    [{ skeleton: { habit: { stemDivergence: 1 } } }, "oregon-white-oak", "the overlay path /skeleton/habit/stemDivergence is not a row"],
+    [{ skeleton: { habit: { apicalDominance: 1 } } }, "oregon-white-oak", "the overlay path /skeleton/habit is not a row"],
     [{ skeleton: 3 }, "oregon-white-oak", "the overlay path /skeleton is not a row"],
-    [{ shellDepth: { x: 1 } }, "oregon-white-oak", "the overlay path /shellDepth is not a row"],
-    [{ shellDepth: 0.5 }, null, "a plain overlay needs ?species=<preset> as its base"],
-    [{ shellDepth: 0.5 }, "no-such-tree", "Unknown tree preset: no-such-tree"],
+    [{ canopy: { surfaceContact: { x: 1 } } }, "oregon-white-oak", "the overlay path /canopy/surfaceContact is not a row"],
+    [{ canopy: { surfaceContact: 0.5 } }, null, "a plain overlay needs ?species=<preset> as its base"],
+    [{ canopy: { surfaceContact: 0.5 } }, "no-such-tree", "Unknown tree preset: no-such-tree"],
   ])("%j over %s is refused, naming %s", (body, species, says) => {
     expect(() => open("candidate", body, species)).toThrow(`look candidate: ${says}`);
   });
@@ -69,7 +72,7 @@ describe("fetchLook", () => {
       await expect(fetchLook("gone", null, missing)).rejects.toThrow("look gone: the dev server has no /apps/studio/looks/gone.json");
     }
     await expect(fetchLook("../secret", null, fetch)).rejects.toThrow("look ../secret: a look is named");
-    const served = (async () => Response.json({ shellDepth: 0.5 })) as typeof fetch;
+    const served = (async () => Response.json({ canopy: { surfaceContact: 0.5 } })) as typeof fetch;
     await expect(fetchLook("candidate", "ordinary", served)).resolves.toMatchObject({ name: "candidate", preset: "ordinary" });
   });
 });

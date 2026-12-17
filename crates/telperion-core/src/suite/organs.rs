@@ -10,18 +10,24 @@ use telperion_core::{
 
 fn birch() -> Family {
     let mut f = Preset::SilverBirch.parameters();
+    f.age = 15.0;
     f.skeleton.seed = 1;
     f
 }
 
 /// The leaves one family places on its own grown skeleton, before any cull.
 fn placed(f: &Family) -> foliage::Instances {
-    let tree = mesh::grow(f).expect("the skeleton grows");
+    let x = telperion_core::pipeline::executor::grow(f)
+        .expect("the skeleton grows")
+        .expansion()
+        .expect("expansion");
+    let tree = x.tree();
+    let envelope = telperion_core::pipeline::grown_envelope(tree);
     let twig = TwigPlacement::of(f).expect("the twig rows resolve");
-    let reference = Reference::of(f).expect("the reference box");
+    let reference = Reference::grown(tree, foliage::Reach::of(f).expect("reach"));
     foliage::place(
-        &tree,
-        f.skeleton.envelope,
+        tree,
+        envelope,
         f.skeleton.seed,
         f.canopy,
         Some(twig),

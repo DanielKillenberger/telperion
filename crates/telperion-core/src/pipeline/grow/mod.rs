@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 pub(crate) mod arena;
+mod bough;
 mod competition;
 pub use competition::{CrownSummary, ExternalCanopy};
 pub(crate) mod convert;
@@ -77,3 +78,5 @@ mod parenchyma_tests;
 mod side_light_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod sky_visibility_tests;
+#[cfg(test)]
+mod umbellate_tests;

@@ -314,7 +314,7 @@ fn unused_lobe_depth_does_not_change_device_subdivision() {
             largest_radius: 0.25,
         }],
     );
-    mesh.curve.lobe_depth = 0.05;
+    mesh.curve.furrow_depth = 0.05;
     renderer.submit(&mesh).unwrap();
     let camera = Camera {
         position: Vec3::Z * (f64::from(SIZE.1) / 17.0),
@@ -407,8 +407,46 @@ fn trunk_buttress_rings_match_cpu_reference_on_device() {
         render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
         render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
         let report = renderer.curve_report().unwrap();
-        assert_eq!(report.overrun, 0, "{id} collar view: over budget");
+        assert_eq!(
+            report.overrun, 0,
+            "{id} collar view: over budget {report:?}"
+        );
         let summary = compare(&renderer, &curve, &camera, SIZE, report.scale);
         println!("{id} buttress collar parity: {summary}");
     }
 }
+
+/// CPU vs GPU vertex position, analytical normal, and bark-coord parity under
+/// active organic cambial fluting and helical spiral grain.
+#[test]
+fn organic_cambial_fluting_and_spiral_grain_match_cpu_reference() {
+    let Some(gpu) = gpu() else { return };
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    let mut family = Preset::Ordinary.parameters();
+    family.age = 35.0;
+    family.skeleton.seed = 42;
+    family.surface.cambial_fluting = 0.75;
+    family.surface.spiral_grain = -0.45;
+    let mesh = executor::grow(&family)
+        .unwrap()
+        .expansion()
+        .unwrap()
+        .mesh()
+        .unwrap();
+    let curve = mesh.curve.clone();
+    assert!(curve.sites.iter().any(|site| site.strand()));
+    assert!((curve.cambial_fluting - 0.75).abs() < 1e-12);
+    assert!((curve.spiral_grain - (-0.45)).abs() < 1e-12);
+    renderer.submit(&mesh).unwrap();
+    let aspect = f64::from(SIZE.0) / f64::from(SIZE.1);
+    let hero = hero_pose(mesh.bounds, aspect, GROUND_REACH);
+    render(&mut renderer, &hero, SIZE.0, SIZE.1).unwrap();
+    render(&mut renderer, &hero, SIZE.0, SIZE.1).unwrap();
+    let report = renderer.curve_report().unwrap();
+    assert_eq!(report.overrun, 0, "fluted hero view over budget");
+    let summary = compare(&renderer, &curve, &hero, SIZE, report.scale);
+    println!("organic cambial fluting + spiral grain parity: {summary}");
+}
+
+#[path = "curve/specialization.rs"]
+mod specialization;

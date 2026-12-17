@@ -10,7 +10,6 @@ use telperion_core::{
     bias::BiasParams,
     foliage,
     math::Vec3,
-    mesh,
     presets::{Family, Preset},
     surface::SurfaceMesh,
 };
@@ -23,8 +22,9 @@ fn palm(bases: u32) -> Family {
     let mut f = Preset::from_id("date-palm").unwrap().parameters();
     f.skeleton.seed = 1;
     // A straight trunk, so one axis unrolls every base.
-    f.skeleton.habit.crookedness = 0.;
-    f.skeleton.habit.attractor_weight = 0.;
+    f.traits.form.wander_rad_per_m = 0.;
+    f.traits.form.wander_hi = 0.;
+    f.traits.form.phototropism = 0.;
     f.skeleton.bias = BiasParams::NONE;
     f.canopy.leaf_bases = f64::from(bases);
     f.canopy.leaf_base_width = 1.;
@@ -153,9 +153,11 @@ fn apart(p: &[(f64, f64)], q: &[(f64, f64)]) -> f64 {
 fn lattice(count: u32, width: f64) -> (f64, f64, f64, usize) {
     let mut f = palm(count);
     f.canopy.leaf_base_width = width;
-    let tree = mesh::grow(&f).unwrap();
-    let wood = mesh::build(&f).unwrap().wood.expect("build makes the wood");
-    let rosette = &foliage::rosettes(&tree)[0];
+    let built =
+        telperion_core::pipeline::build(&f, telperion_core::pipeline::Request::mesh()).unwrap();
+    let tree = &built.skeleton.tree;
+    let wood = built.outputs.wood.expect("build makes the wood");
+    let rosette = &foliage::rosettes(tree)[0];
     let axis = rosette.axis;
     let (normal, binormal) = foliage::frame(axis);
     let origin = tree.nodes[0].position;
@@ -165,7 +167,7 @@ fn lattice(count: u32, width: f64) -> (f64, f64, f64, usize) {
         let q = r - axis * h;
         (q.dot(binormal).atan2(q.dot(normal)), h, q.length())
     };
-    let segments = f.surface.radial_segments.max(f.surface.lobes * 4) as usize;
+    let segments = f.surface.grown_segments();
     let found = bases(&wood, segments, unroll);
     assert_eq!(
         found.len(),

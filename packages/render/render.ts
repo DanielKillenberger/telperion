@@ -1,4 +1,4 @@
-import { WebRenderer, type WebGrowth } from "./render/telperion_render.js";
+import { WebRenderer, WebWoodPicker, type WebGrowth } from "./render/telperion_render.js";
 import { loadModule } from "./module";
 import { packContacts, type Contact } from "./contact";
 import type { CutOutcome, CutRegion, EnvironmentPick, Obstacle, Preview, Ray, WoodHit } from "./environment";
@@ -175,12 +175,40 @@ export interface Growth {
   dispose(): void;
 }
 
+/** Synchronous main-thread pruning ray-picker hydrated from a worker `WPK1` snapshot. */
+export interface WoodPicker {
+  pickWood(ray: Ray, tolerance: number): WoodHit | null;
+  dispose(): void;
+}
+
+/** Hydrates a synchronous `WoodPicker` from `WPK1` bytes transferred by the growth worker. */
+export function createWoodPicker(bytes: Uint8Array): WoodPicker {
+  const handle = WebWoodPicker.fromBytes(bytes);
+  let disposed = false;
+  return {
+    pickWood: ({ origin, direction }, tolerance) => {
+      if (disposed) return null;
+      return JSON.parse(
+        handle.pickWood(origin[0], origin[1], origin[2], direction[0], direction[1], direction[2], tolerance),
+      ) as WoodHit | null;
+    },
+    dispose: () => {
+      if (disposed) return;
+      disposed = true;
+      handle.free();
+    },
+  };
+}
+
 /** One canvas drawn by the Rust renderer, sized to the display and
  *  disposed with the page element it belongs to. */
 export interface Renderer {
   /** One tree on the canvas. Over a pair it lets the second tree go and
    *  hands the light's time back to the page's clock. */
   setTree(family: Family): Submitted;
+  /** Uploads a pre-packed `STP1` Studio worker packet without running CPU
+   *  growth, mass grid binning, or wind spatial mapping on the render thread. */
+  submitStudio?(family: Family, packet: Uint8Array): Submitted;
   /** Two trees side by side on this canvas and device, the first on the
    *  left, each lighting the other. Throws the generator's or the
    *  renderer's words for either family, and what was on the canvas stays.
@@ -278,6 +306,8 @@ export async function createRenderer(
 
   return {
     setTree: (family) => JSON.parse(renderer.setTree(wire(family))) as Submitted,
+    submitStudio: (family, packet) =>
+      JSON.parse(renderer.submitStudio(wire(family), packet)) as Submitted,
     setPair: (first, second) => JSON.parse(renderer.setPair(wire(first), wire(second))) as PairSubmitted,
     setTime: (seconds) => renderer.setTime(seconds),
     useAutomaticTime: () => renderer.useAutomaticTime(),

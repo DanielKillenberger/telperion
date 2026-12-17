@@ -128,6 +128,7 @@ pub struct SummerAssimilate {
     pub c_be_mid: Vec<f64>,
     pub shared_renewal: Vec<f64>,
     junction: Vec<f64>,
+    fork_z: Vec<f64>,
     dominance: f64,
     reach_scale: f64,
     site_bias: [f64; 2],
@@ -157,7 +158,30 @@ impl SummerAssimilate {
         } else {
             1.0
         };
-        g * self.extension_factor_scaled(i, s.path_len, site_reach, reit, traits)
+        let base = g * self.extension_factor_scaled(i, s.path_len, site_reach, reit, traits);
+        if traits.crown_arrest > 0.0 {
+            let ca = traits.crown_arrest;
+            let rem = (1.0 - ca).max(0.0);
+            let ca_damp = traits.crown_arrest_eff();
+            let tip_z = s.tip_v3()[2];
+            let h = traits.release_height_m();
+            let h_ceil = traits.crown_ceiling_m();
+            let hz = s.heading_v3()[2].clamp(0.0, 1.0);
+            let stem_w = if s.order == 0 { 1.0 } else { reit };
+            let span = (0.24 * h).max(1e-6);
+            let over_c = ((tip_z - 0.88 * h_ceil) / span).max(0.0);
+            let dir_w = 0.10 + 0.90 * hz * hz;
+            let stem_z0 = (1.02 + 0.85 * rem * rem) * h;
+            let over_stem = if stem_w > 0.0 {
+                let os = ((tip_z - stem_z0) / (0.22 * h).max(1e-6)).max(0.0);
+                stem_w * os * os * (0.35 + 0.65 * hz * hz)
+            } else {
+                0.0
+            };
+            base * (-ca_damp * (3.6 * over_c * over_c * dir_w + 2.2 * over_stem)).exp_fixed()
+        } else {
+            base
+        }
     }
 
     /// Lower-bole self-pruning multiplier incorporating the seed's stand-clearing
@@ -176,9 +200,13 @@ impl SummerAssimilate {
 
     /// Lower-bole self-pruning multiplier relaxed continuously by basal
     /// reiteration `reit in [0, 1]` (`reit == 0.0` is bit-identical to `clear_mult`).
+    /// When `crown_arrest > 0` and `fork_z` is recorded, evaluates at `min(z, fork_z[seg])`
+    /// once the summit crown is established so stray mid-trunk branches cannot escape
+    /// clear-bole pruning merely by bending upward.
     #[inline]
-    pub fn clear_mult_reiter(
+    pub fn clear_mult_reiter_seg(
         &self,
+        seg_idx: usize,
         z: f64,
         h_tree: f64,
         is_main: bool,
@@ -186,7 +214,22 @@ impl SummerAssimilate {
         drive: f32,
         traits: &Traits,
     ) -> f64 {
-        let base = self.clear_mult(z, h_tree, is_main, drive, traits);
+        let z_eff = if !is_main && !self.fork_z.is_empty() {
+            let sharp = traits.crown_clear_sharp_at(h_tree);
+            if sharp > 0.0 {
+                let fz = self.fork_z[seg_idx];
+                if fz < z {
+                    z + sharp * (fz - z)
+                } else {
+                    z
+                }
+            } else {
+                z
+            }
+        } else {
+            z
+        };
+        let base = self.clear_mult(z_eff, h_tree, is_main, drive, traits);
         if reit > 0.0 && base > 1.0 {
             1.0 + (base - 1.0) * (1.0 - reit)
         } else {
@@ -302,6 +345,17 @@ pub fn run_pass2a_summer_with_reach(
     let mut shared_renewal = vec![0.0; n];
     let has_reiter = !arena.reiter.is_empty();
     let mut reit_renewal = if has_reiter { vec![0.0; n] } else { Vec::new() };
+    let track_fork_z = traits.crown_arrest > 0.0 && traits.crown_clear_frac > 0.0;
+    let mut fork_z = if track_fork_z {
+        vec![0.0f64; n]
+    } else {
+        Vec::new()
+    };
+    let clear_sharp = if track_fork_z {
+        traits.crown_clear_sharp_at(h_tree)
+    } else {
+        0.0
+    };
     let dominance = 0.3 * super::trait_curves::smoothstep(0.55, 0.72, traits.apical_control);
     let mut c_gross = 0.0f64;
     let mut r_maint_due = 0.0f64;
@@ -372,11 +426,48 @@ pub fn run_pass2a_summer_with_reach(
         path_sap_tip[i] = base_ps + s_eff * s.length;
 
         let mid = s.midpoint_v3();
+        if track_fork_z {
+            if is_main[i] {
+                fork_z[i] = f64::from(s.tip[2]);
+            } else if s.parent != u32::MAX {
+                let p = s.parent as usize;
+                let base_z = f64::from(s.base[2]);
+                let tip_z = f64::from(s.tip[2]);
+                if is_main[p] {
+                    fork_z[i] = if r_i > 0.0 {
+                        base_z + r_i * (tip_z - base_z)
+                    } else {
+                        base_z
+                    };
+                } else if has_reiter && arena.stem_reiter(p) > 0.0 {
+                    let r_p = arena.stem_reiter(p);
+                    if r_i > 0.0 {
+                        fork_z[i] = fork_z[p] + r_i * (tip_z - fork_z[p]);
+                    } else {
+                        fork_z[i] = fork_z[p] + r_p * (base_z - fork_z[p]);
+                    }
+                } else {
+                    fork_z[i] = fork_z[p];
+                }
+            }
+        }
         let mid_path = (s.path_len - 0.5 * s.length).max(0.0);
         let l_mid = light.sample(mid);
         let p_mid_i = traits.gross_per_m2(l_mid, mid[2], mid_path, mc);
-        let base_clear =
-            clear_be_with_extra(mid[2], h_tree, is_main[i], s.drive, clear_extra, traits);
+        let z_clear_mid = if track_fork_z && !is_main[i] && clear_sharp > 0.0 && fork_z[i] < mid[2]
+        {
+            mid[2] + clear_sharp * (fork_z[i] - mid[2])
+        } else {
+            mid[2]
+        };
+        let base_clear = clear_be_with_extra(
+            z_clear_mid,
+            h_tree,
+            is_main[i],
+            s.drive,
+            clear_extra,
+            traits,
+        );
         let clear_m = if r_i > 0.0 && base_clear > 1.0 {
             1.0 + (base_clear - 1.0) * (1.0 - r_i)
         } else {
@@ -411,6 +502,7 @@ pub fn run_pass2a_summer_with_reach(
         c_be_mid,
         shared_renewal,
         junction,
+        fork_z,
         dominance,
         reach_scale,
         site_bias,
@@ -487,7 +579,8 @@ pub fn run_pass2b_turnover(
             let g_tip = summer.tip_g(i, arena, traits, mc);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], arena.segs[i].path_len, mc);
             let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
-                * summer.clear_mult_reiter(
+                * summer.clear_mult_reiter_seg(
+                    i,
                     tip[2],
                     h_tree,
                     summer.is_main[i],
@@ -567,6 +660,9 @@ pub fn run_pass2b_turnover(
         } else if !is_main[i] && summer.a_above_summer[i] <= 0.0 && !has_live_apex[i] {
             arena.segs[i].bare_years = arena.segs[i].bare_years.saturating_add(1);
             if arena.segs[i].bare_years >= mc.bare_shed_years {
+                if traits.storage_parenchyma > 0.0 {
+                    super::storage::shed(arena, i, year);
+                }
                 arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
             }
         } else {

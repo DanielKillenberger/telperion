@@ -1,5 +1,7 @@
 //! Local descendant diagnostics. No botanical thresholds or visual acceptance.
 use serde_json::json;
+#[cfg(feature = "geometry")]
+use telperion_core::surface::CambialSite;
 use telperion_core::{
     math::Vec3,
     pipeline::{self, Request},
@@ -44,10 +46,7 @@ fn main() {
             f.skeleton.seed = seed;
             let spruce = preset == Preset::NorwaySpruce;
             if spruce {
-                // One station an internode, and a shell that keeps every
-                // leaf: the spruce's placement as it stood before the cull.
                 f.skeleton.twigs.twig.stations_per_internode = 1;
-                f.shell_depth = 1.0;
             }
             let request = if spruce {
                 Request::mesh()
@@ -149,8 +148,8 @@ fn main() {
                     directory
                 });
                 let mesh = outputs.wood.take().unwrap();
-                let paths = wood_paths::paths(&tree).unwrap();
-                let segments = f.surface.radial_segments.max(f.surface.lobes * 4) as usize;
+                let paths = wood_paths::paths_with(&tree, false).unwrap();
+                let segments = f.surface.grown_segments();
                 let key = |p: Vec3| [p.x as f32, p.y as f32, p.z as f32].map(f32::to_bits);
                 let mut by_tip = std::collections::HashMap::new();
                 for path in &paths.runs {

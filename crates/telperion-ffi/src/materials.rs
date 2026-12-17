@@ -330,3 +330,20 @@ pub unsafe extern "C" fn telperion_baked_maps_free(maps: *mut TelperionBakedMaps
         }
     });
 }
+
+/// Separate query to preserve the material v2 output size.
+/// # Safety
+/// `mesh` must be null or a valid handle and `out` null or writable for two floats.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_blade_variation(
+    mesh: *const TelperionMesh,
+    out: *mut [f32; 2],
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out.is_null() {
+            return Err((TelperionStatus::ErrNullPtr, "mesh or out is null".into()));
+        }
+        unsafe { *out = (*mesh).blade_variation };
+        Ok(())
+    })
+}

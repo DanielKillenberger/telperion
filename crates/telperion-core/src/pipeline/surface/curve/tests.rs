@@ -1,5 +1,5 @@
 use super::*;
-use crate::pipeline::{clothe, scaffold, Inputs};
+use crate::pipeline::{executor, grown_envelope, Inputs};
 use crate::presets::{Preset, CATALOGUE, IN_WORK};
 
 /// Every values preset's clothed skeleton, its surface rows and its name.
@@ -8,10 +8,11 @@ fn trees() -> Vec<(&'static str, Tree, f64, SurfaceParams)> {
         .iter()
         .chain(IN_WORK)
         .map(|&(_, id, _, _)| {
-            let family = Preset::from_id(id).unwrap().parameters();
-            let mut tree = scaffold(&family).unwrap();
-            let inputs = Inputs::of(&family, family.skeleton.envelope);
-            clothe(&mut tree, &inputs).unwrap();
+            let mut family = Preset::from_id(id).unwrap().parameters();
+            family.age = family.age.min(20.0);
+            let x = executor::grow(&family).unwrap().expansion().unwrap();
+            let tree = x.tree().clone();
+            let inputs = Inputs::of(&family, grown_envelope(&tree));
             (id, tree, inputs.surface.height, inputs.surface.params)
         })
         .collect()
@@ -91,7 +92,7 @@ fn packed_points_stand_within_their_stated_error() {
         for run in &curve.runs {
             let points = curve.run_points(run);
             let largest = points.iter().map(|p| p.radius).fold(0.0, f64::max);
-            let lobe = 1.0 + curve.lobe_depth.abs();
+            let lobe = curve.lobe();
             let vertices = points.len() * run.sides(segments) + 2;
             for v in at..at + vertices {
                 let e = |k: usize| f64::from(exact[v * 3 + k]);
@@ -130,7 +131,6 @@ fn a_cap_under_three_draws_three_sided_rings() {
         ..Tree::default()
     };
     let params = SurfaceParams {
-        lobes: 0,
         radial_segments: 8,
         ..SurfaceParams::default()
     };

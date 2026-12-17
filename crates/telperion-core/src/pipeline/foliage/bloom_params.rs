@@ -11,7 +11,7 @@ crate::catalogue::rows! {
         /// Florets on one inflorescence. The fractional part is the last
         /// floret's size, so a walk across counts grows one in by degree.
         pub florets: f64 = "florets" "florets" Bounds::closed(1.0, 64.0) => [Expand] {
-            wire: 251,
+            wire: 176,
             check: input(Site::Bloom, 0, "bloom florets"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -19,7 +19,7 @@ crate::catalogue::rows! {
         /// Metres of the inflorescence's axis the florets stand along: zero
         /// is a cluster at the node, a few centimetres a raceme or catkin.
         pub rachis: f64 = "rachis" "m" Bounds::closed(0.0, 1.0) => [Expand] {
-            wire: 252,
+            wire: 177,
             check: input(Site::Bloom, 1, "bloom rachis"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -27,14 +27,14 @@ crate::catalogue::rows! {
         /// How the axis turns from the bud's side as it grows: 1 hangs
         /// straight down, -1 stands up as a candle, 0 holds the side.
         pub droop: f64 = "droop" "share" Bounds::closed(-1.0, 1.0) => [Expand] {
-            wire: 253,
+            wire: 178,
             check: input(Site::Bloom, 2, "bloom droop"),
             applies: "no age flowering",
             dial: FLOWERS,
         },
         /// Metres of stalk between the axis and each floret.
         pub pedicel: f64 = "pedicel" "m" Bounds::closed(0.0, 0.5) => [Expand] {
-            wire: 254,
+            wire: 179,
             check: input(Site::Bloom, 3, "bloom pedicel"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -42,7 +42,7 @@ crate::catalogue::rows! {
         /// The degrees a floret's stalk leaves the axis: small packs a
         /// spike, ninety spreads a raceme, more fans a cluster back.
         pub spread: f64 = "spread" "degrees" Bounds::closed(0.0, 180.0) => [Expand] {
-            wire: 255,
+            wire: 180,
             check: input(Site::Bloom, 4, "bloom spread"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -50,7 +50,7 @@ crate::catalogue::rows! {
         /// How much smaller the floret at the axis's tip is than the one at
         /// its base, as a share.
         pub taper: f64 = "taper" "share" Bounds::closed(0.0, 1.0) => [Expand] {
-            wire: 256,
+            wire: 181,
             check: input(Site::Bloom, 5, "bloom taper"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -59,7 +59,7 @@ crate::catalogue::rows! {
         /// fractional part is the last petal's size (host decision 4), so a
         /// walk across counts changes a flower by degree.
         pub petals: f64 = "petals" "petals" Bounds::closed(1.0, 12.0) => [Plan] {
-            wire: 257,
+            wire: 182,
             check: input(Site::Bloom, 6, "bloom petals"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -67,21 +67,21 @@ crate::catalogue::rows! {
         /// The degrees a petal opens from the floret's axis: a bud near
         /// zero, an open blossom near ninety.
         pub open: f64 = "open" "degrees" Bounds::closed(0.0, 180.0) => [Plan] {
-            wire: 258,
+            wire: 183,
             check: input(Site::Bloom, 7, "bloom open"),
             applies: "no age flowering",
             dial: FLOWERS,
         },
         /// A petal's length in metres.
         pub petal_length: f64 = "petalLength" "m" Bounds::closed(1e-4, 1.0) => [Plan] {
-            wire: 259,
+            wire: 184,
             check: input(Site::Bloom, 8, "bloom petal length"),
             applies: "no age flowering",
             dial: FLOWERS,
         },
         /// A petal's greatest width in metres.
         pub petal_width: f64 = "petalWidth" "m" Bounds::closed(1e-4, 1.0) => [Plan] {
-            wire: 260,
+            wire: 185,
             check: input(Site::Bloom, 9, "bloom petal width"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -89,7 +89,7 @@ crate::catalogue::rows! {
         /// Where a petal is widest, as a share from its base to its tip.
         pub petal_widest: f64 = "petalWidest" "share of the petal"
             Bounds::closed(0.05, 0.95) => [Plan] {
-            wire: 261,
+            wire: 186,
             check: input(Site::Bloom, 10, "bloom petal widest point"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -98,7 +98,7 @@ crate::catalogue::rows! {
         /// its half-width: a cupped blossom.
         pub petal_cup: f64 = "petalCup" "share of the half-width"
             Bounds::closed(-2.0, 2.0) => [Plan] {
-            wire: 262,
+            wire: 187,
             check: input(Site::Bloom, 11, "bloom petal cup"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -108,7 +108,7 @@ crate::catalogue::rows! {
         /// axis, so a narrow-opened floret flares into a horn's mouth.
         pub petal_curl: f64 = "petalCurl" "share of the length"
             Bounds::closed(-2.0, 2.0) => [Plan] {
-            wire: 321,
+            wire: 246,
             check: input(Site::Bloom, 16, "bloom petal curl"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -118,7 +118,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub petal_notch: f64 = "petalNotch" "share of the petal length"
             Bounds::closed(0.0, 0.5) => [Plan] {
-            wire: 458,
+            wire: 383,
             check: input(Site::Bloom, 20, "bloom petal notch"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -127,28 +127,28 @@ crate::catalogue::rows! {
         /// petals. The fractional part is the last stamen's size, so a walk
         /// across counts grows one in by degree; zero is none.
         pub stamens: f64 = "stamens" "stamens" Bounds::closed(0.0, 64.0) => [Plan] {
-            wire: 327,
+            wire: 252,
             check: input(Site::Bloom, 17, "bloom stamens"),
             applies: "no age flowering",
             dial: FLOWERS,
         },
         /// A stamen's length in metres, from the floret's centre.
         pub stamen_length: f64 = "stamenLength" "m" Bounds::closed(1e-4, 0.1) => [Plan] {
-            wire: 328,
+            wire: 253,
             check: input(Site::Bloom, 18, "bloom stamen length"),
             applies: "no age flowering, or `stamens` zero",
             dial: FLOWERS,
         },
         /// A stamen's width in metres.
         pub stamen_width: f64 = "stamenWidth" "m" Bounds::closed(1e-5, 0.01) => [Plan] {
-            wire: 329,
+            wire: 254,
             check: input(Site::Bloom, 19, "bloom stamen width"),
             applies: "no age flowering, or `stamens` zero",
             dial: FLOWERS,
         },
         /// How far a floret's size varies from one to the next, as a share.
         pub scatter: f64 = "scatter" "share" Bounds::closed(0.0, 1.0) => [Expand] {
-            wire: 263,
+            wire: 188,
             check: input(Site::Bloom, 12, "bloom scatter"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -156,7 +156,7 @@ crate::catalogue::rows! {
         /// Where in the year the flowering window opens, as a share of the
         /// year from its start.
         pub opens: f64 = "opens" "share of the year" Bounds::closed(0.0, 1.0) => [Expand] {
-            wire: 264,
+            wire: 189,
             check: input(Site::Bloom, 13, "bloom opens"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -164,7 +164,7 @@ crate::catalogue::rows! {
         /// How long the window lasts, as a share of the year. A floret
         /// grows in and shrinks out inside it; zero flowers never.
         pub lasts: f64 = "lasts" "share of the year" Bounds::closed(0.0, 1.0) => [Expand] {
-            wire: 265,
+            wire: 190,
             check: input(Site::Bloom, 14, "bloom lasts"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -172,7 +172,7 @@ crate::catalogue::rows! {
         /// The share of the window the florets' openings are spread over:
         /// zero opens every floret at once.
         pub stagger: f64 = "stagger" "share of the window" Bounds::closed(0.0, 1.0) => [Expand] {
-            wire: 266,
+            wire: 191,
             check: input(Site::Bloom, 15, "bloom stagger"),
             applies: "no age flowering",
             dial: FLOWERS,

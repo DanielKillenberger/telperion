@@ -399,3 +399,20 @@ fn each_view_draws_what_its_name_promises() {
         "the leaf view frames the whole tree"
     );
 }
+
+#[test]
+fn wood_cells_include_the_fillet_rows() {
+    let mut mesh = small();
+    let record = telperion_core::surface::Fillet {
+        first: 0,
+        header: [0.; 7],
+        meridians: [[0.; 16]; 32],
+    };
+    mesh.curve.fillets = vec![record; 3];
+    let message = fits(&limit(4096), &mesh).unwrap_err().to_string();
+    assert!(
+        message.contains("wood cells") && message.contains("6384"),
+        "{message}"
+    );
+    fits(&limit(6384), &mesh).unwrap();
+}

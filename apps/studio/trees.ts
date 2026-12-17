@@ -85,12 +85,94 @@ export function libraryJob(family: GrowerParams["family"], capture: boolean, sig
   });
 }
 
-/** Frozen library entries can predate these rows. Match the Rust wire
-    defaults before validation and editing. Explicit invalid values still fail. */
+const RETIRED_HABIT_KEYS = [
+  "reachProbeSteps", "apicalDominance", "whorlStrength", "leaderInternode", "lateralsPerStation",
+  "lateralPitch", "pitchVariation", "pitchByHeight", "raggedReach", "risePrimary", "riseSecondary",
+  "crookedness", "lateralSpacing", "lateralLengthRatio", "lateralOrders", "attractorWeight",
+  "twigTipTaper", "sheddingThreshold", "codominance", "forkHeight", "forkHeightSpread", "forkWays",
+  "forkDivergence", "forkLean", "forkLeanSpread",
+] as const;
+const RETIRED_ENVELOPE_KEYS = [
+  "height", "crownBase", "spread", "fullness", "shoulder", "irregularity", "lobeScale",
+] as const;
+const RETIRED_GROWTH_KEYS = [
+  "influenceRadius", "killDistance", "stepDistance", "trunkHeight", "maxNodes", "maxTurnPerStep",
+] as const;
+const RETIRED_TWIG_KEYS = [
+  "lengthRatio", "ratioPower", "internodeFactor", "maxInternodes", "laterals", "generations",
+  "limbRadius", "reach", "angle", "angleVariation", "vigourVariation", "divergence", "hang",
+  "pendulousLength", "pendulousRadius", "curtainSeparation", "sag", "pendulousVariation",
+  "curtainDrop", "curtainClearance", "maxDroop", "curtainStepClearance",
+] as const;
+const RETIRED_RADII_KEYS = [
+  "forkExponent", "lengthTaper", "maxTaperExponent", "lateralShare", "forkBalance", "girthHold", "girthFall",
+] as const;
+const RETIRED_SURFACE_MESSAGES = new Map<string, string>([
+  ["lobes", "/surface/lobes is retired: rigid periodic trunk lobes were replaced by continuous organic /surface/cambialFluting (0..=1)"],
+  ["lobeDepth", "/surface/lobeDepth is retired: periodic trunk lobe depth was replaced by continuous organic /surface/cambialFluting (0..=1)"],
+  ["twistRate", "/surface/twistRate is retired: use continuous helical /surface/spiralGrain (-1..=1)"],
+]);
+
+function stripRetiredGroup(parent: Record<string, unknown>, group: string, keys: readonly string[]) {
+  const child = parent[group];
+  if (!child || typeof child !== "object" || Array.isArray(child)) return;
+  const record = child as Record<string, unknown>;
+  for (const key of keys) delete record[key];
+  if (Object.keys(record).length === 0) delete parent[group];
+}
+
+/** Frozen library entries can predate added rows or still carry retired legacy
+    scaffold/radii/shellDepth rows. Clone and strip only those exact known
+    no-op retired keys before validation and editing. Visually active retired
+    surface fluting rows are refused by name with their replacements; unknown
+    keys (including inside retired groups) and invalid values still fail. */
 export function hydrate<T extends GrowerParams["family"]>(family: T): T {
-  const { form, wood } = family.traits;
-  const { light } = family.supernatural;
-  const { element, canopy } = family;
+  const copy = structuredClone(family);
+  const raw = copy as unknown as Record<string, unknown>;
+  delete raw.shellDepth;
+  const sk = raw.skeleton;
+  if (sk && typeof sk === "object" && !Array.isArray(sk)) {
+    const skeleton = sk as Record<string, unknown>;
+    for (const k of ["attractors", "samplingAttemptsPerAttractor", "step"]) delete skeleton[k];
+    stripRetiredGroup(skeleton, "habit", RETIRED_HABIT_KEYS);
+    stripRetiredGroup(skeleton, "envelope", RETIRED_ENVELOPE_KEYS);
+    stripRetiredGroup(skeleton, "growth", RETIRED_GROWTH_KEYS);
+    const bias = skeleton.bias;
+    if (bias && typeof bias === "object" && !Array.isArray(bias)) {
+      const b = bias as Record<string, unknown>;
+      delete b.gravitropism;
+      delete b.lean;
+    }
+    const twigs = skeleton.twigs;
+    if (twigs && typeof twigs === "object" && !Array.isArray(twigs)) {
+      const tw = twigs as Record<string, unknown>;
+      for (const k of RETIRED_TWIG_KEYS) delete tw[k];
+      const twig = tw.twig;
+      if (twig && typeof twig === "object" && !Array.isArray(twig)) {
+        const t = twig as Record<string, unknown>;
+        delete t.length;
+        delete t.bearingDiameter;
+      }
+    }
+  }
+  const radii = raw.radii;
+  if (radii && typeof radii === "object" && !Array.isArray(radii)) {
+    const r = radii as Record<string, unknown>;
+    for (const k of RETIRED_RADII_KEYS) delete r[k];
+  }
+  const surf = raw.surface;
+  if (surf && typeof surf === "object" && !Array.isArray(surf)) {
+    const s = surf as Record<string, unknown>;
+    for (const [k, message] of RETIRED_SURFACE_MESSAGES)
+      if (Object.hasOwn(s, k)) throw Error(message);
+  }
+  const { form, wood } = copy.traits;
+  const { light } = copy.supernatural;
+  const { element, canopy, surface, material } = copy;
+  if (surface.cambialFluting === undefined) surface.cambialFluting = 0;
+  if (surface.spiralGrain === undefined) surface.spiralGrain = 0;
+  if (material.leafFormVariation === undefined) material.leafFormVariation = 0;
+  if (material.leafChromaVariation === undefined) material.leafChromaVariation = 0;
   if (form.limbLift === undefined) form.limbLift = 0;
   if (form.apicalRelax === undefined) form.apicalRelax = 0;
   if (form.apicalRelaxHeightM === undefined) form.apicalRelaxHeightM = 0;
@@ -98,6 +180,7 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   if (form.crownClearStrength === undefined) form.crownClearStrength = 0;
   if (form.oppositeBranching === undefined) form.oppositeBranching = 0;
   if (form.basitony === undefined) form.basitony = 0;
+  if (form.crownArrest === undefined) form.crownArrest = 0;
   if (wood.storageParenchyma === undefined) wood.storageParenchyma = 0;
   if (wood.storageFocus === undefined) wood.storageFocus = 0.5;
   if (canopy.oppositeLeaves === undefined) canopy.oppositeLeaves = 0;
@@ -108,7 +191,7 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   if (light.throat === undefined) light.throat = 0;
   if (element.scaleAppress === undefined) element.scaleAppress = 0;
   if (canopy.sprayFlatten === undefined) canopy.sprayFlatten = 0;
-  return family;
+  return copy;
 }
 
 export async function libraryTree(search: string, signal: AbortSignal, check = libraryJob) {
@@ -124,9 +207,10 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     if (!preset) throw Error("This library tree is unavailable.");
     return { name: preset.name, params: presetToParams(preset) };
   }
-  const { family_json: family, seed, age } = entry;
+  const { family_json, seed, age } = entry;
+  let family: GrowerParams["family"];
   try {
-    hydrate(family);
+    family = hydrate(family_json);
     await check(family, false, signal);
     if (seed !== family.skeleton.seed || age !== family.age) throw Error("Mismatched seed or age");
     if (entry.status === "stale") throw Error(entry.refusal || "This entry was marked stale.");

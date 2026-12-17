@@ -84,19 +84,6 @@ pub(crate) fn union(a: Option<Bounds>, b: Option<Bounds>) -> Option<Bounds> {
     }
 }
 
-/// Grows this family's skeleton with the scaffold's grower, clothed as the
-/// pipeline clothes a tree: for the crate's own tests of today's stages
-/// until it is removed (fn-198 R0), under the family's own envelope.
-#[cfg(test)]
-pub(crate) fn grow(family: &Family) -> Result<crate::tree::Tree> {
-    let mut tree = pipeline::scaffold(family)?;
-    pipeline::clothe(
-        &mut tree,
-        &pipeline::Inputs::of(family, family.skeleton.envelope),
-    )?;
-    Ok(tree)
-}
-
 /// Grows the skeleton, plaits the wood surface and places the culled foliage.
 pub fn build(family: &Family) -> Result<TreeMesh> {
     build_with_detail(family, pipeline::Detail::FULL, None)
@@ -398,7 +385,7 @@ impl GrowthSession {
 
 #[path = "mesh_pick.rs"]
 mod pick;
-pub use pick::WoodHit;
+pub use pick::{WoodHit, WoodPickPiece, WoodPickSnapshot};
 
 #[cfg(test)]
 #[path = "mesh_detail_tests.rs"]
@@ -412,14 +399,6 @@ const _: fn() = || {
     fn send<T: Send>() {}
     send::<GrowthSession>();
 };
-
-/// Plaits the wood surface and places the culled foliage on a grown
-/// skeleton, for the crate's own tests.
-#[cfg(test)]
-pub(crate) fn assemble(tree: &crate::tree::Tree, family: &Family) -> Result<TreeMesh> {
-    let inputs = pipeline::Inputs::of(family, family.skeleton.envelope);
-    assembled(pipeline::outputs(tree, &inputs, pipeline::Request::mesh())?)
-}
 
 /// The pipeline's last stage: the curve and leaves under their union
 /// bounds, with the wood surface where the request built one.

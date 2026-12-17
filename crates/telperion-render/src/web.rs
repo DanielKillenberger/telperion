@@ -32,6 +32,9 @@ mod pair;
 /// The timing protocol as a page runs it, kept beside this file rather than in
 /// it so neither outgrows the project's line rule.
 mod session;
+mod site_programs;
+/// Studio off-thread growth worker and synchronous wood-pick snapshot.
+mod studio_worker;
 
 #[cfg(target_arch = "wasm32")]
 pub use forest::WebForestRenderer;
@@ -73,6 +76,7 @@ struct Live {
     /// Whether the picture changed since the last frame drew it (fn-246):
     /// an unchanged picture is not drawn again.
     redraw: crate::redraw::Redraw,
+    site_programs: site_programs::Compilation,
     /// Whether the most recent `frame()` call actually drew a whole frame into
     /// the swapchain, so synchronous canvas capture knows the buffer is fresh.
     last_frame_drew: bool,
@@ -104,6 +108,7 @@ impl Live {
             stats: FrameStats::default(),
             drawing: Default::default(),
             redraw: Default::default(),
+            site_programs: Default::default(),
             last_frame_drew: false,
             wind_origin_ms: None,
             preview: Default::default(),
@@ -201,11 +206,14 @@ fn frame_of(acquired: wgpu::CurrentSurfaceTexture) -> Result<wgpu::SurfaceTextur
 /// compiles them in the background: a synchronous compile on the first build
 /// held Chrome's GPU process until its watchdog ended it (fn-243). A program
 /// the browser refuses, or the device lost meanwhile, is the error by name.
-async fn compile_programs(gpu: &Gpu) -> Result<()> {
+async fn compile_programs(gpu: &Gpu, sites: bool) -> Result<()> {
     let [validation, memory] = gpu.scopes();
-    crate::curve::passes(gpu);
+    crate::curve::passes(gpu, sites);
+    // An active curve can start compilation while the page is accepting
+    // other uploads. Only capture errors from these pipeline requests.
+    let (memory, validation) = (memory.pop(), validation.pop());
     let ready = crate::programs::ready(gpu).await;
-    let (memory, validation) = (memory.pop().await, validation.pop().await);
+    let (memory, validation) = (memory.await, validation.await);
     let scoped = match memory.or(validation) {
         Some(error) => Err(RenderError::DeviceRefused {
             requirement: "the wood's programs".into(),
@@ -273,7 +281,7 @@ impl WebRenderer {
     pub fn create(canvas: HtmlCanvasElement) -> js_sys::Promise {
         future_to_promise(async move {
             let live = Live::new(canvas).await.map_err(js_error)?;
-            compile_programs(live.renderer.gpu())
+            compile_programs(live.renderer.gpu(), false)
                 .await
                 .map_err(js_error)?;
             Ok(JsValue::from(Self {
@@ -475,6 +483,9 @@ impl WebRenderer {
         live.last_frame_drew = false;
         if let Some(lost) = live.renderer.gpu().lost() {
             return Err(js_error(lost));
+        }
+        if !live.wood_ready()? {
+            return Ok(true);
         }
         let order = std::sync::atomic::Ordering::Relaxed;
         let failed = live.trees().any(|tree| tree.frame_error().is_some());

@@ -243,8 +243,7 @@ fn the_crown_shade_darkens_the_underside_of_the_mass_more_than_its_top() {
 /// degrees round from in front of it, low over the horizon.
 fn one_leaf(azimuth: f64) -> (Renderer, Camera) {
     let gpu = common::gpu().expect("checked by the caller");
-    let mut family = common::ordinary();
-    family.skeleton.growth.max_nodes = Some(20);
+    let family = common::ordinary();
     let mut tree = mesh::build(&family).unwrap();
     tree.foliage.element = executor::element(ElementParams {
         cup: 0.0,
@@ -333,8 +332,7 @@ fn no_canopy_row_touches_the_clay_room_or_the_wood() {
     let Some(gpu) = common::gpu() else { return };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     let row = translucent();
-    let mut family = common::ordinary();
-    family.skeleton.growth.max_nodes = Some(400);
+    let family = common::ordinary();
     let wood = mesh::build(&family).unwrap();
     let pose = |tree: &TreeMesh| {
         telperion_render::hero_pose(tree.bounds, 1.0, telperion_render::GROUND_REACH)

@@ -21,10 +21,6 @@ use crate::{
 const WOOD_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
     0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Uint32, 5 => Uint32
 ];
-const FOLIAGE_POS: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
-const FOLIAGE_NRM: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![1 => Float32x3];
-const FOLIAGE_UV: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![2 => Float32x2];
-
 /// Shared batched compute, vegetation, and shadow pipelines compiled once per `ForestRenderer`.
 pub(crate) struct ForestBatch {
     pub(super) pack_foliage: wgpu::ComputePipeline,
@@ -204,11 +200,7 @@ impl ForestBatch {
             "forest wood plain fade",
         );
 
-        let fol_bufs = [
-            vtx(&FOLIAGE_POS, 12),
-            vtx(&FOLIAGE_NRM, 12),
-            vtx(&FOLIAGE_UV, 8),
-        ];
+        let fol_bufs = crate::foliage::vertex_layout();
         let fol_groups = [
             Some(scene_layout),
             Some(&table_layout),
@@ -254,7 +246,7 @@ impl ForestBatch {
             ],
             &shadow_mod,
             "foliage",
-            &[vtx(&FOLIAGE_POS, 12), vtx(&FOLIAGE_UV, 8)],
+            &fol_bufs,
             "forest foliage shadow",
         );
 

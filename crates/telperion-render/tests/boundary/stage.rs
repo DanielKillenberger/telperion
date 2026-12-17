@@ -4,5 +4,5 @@ use telperion_core::{presets::Preset, surface};
 fn main() {
     let family = Preset::Ordinary.parameters();
     let tree = telperion_core::tree::Tree::default();
-    let _ = surface::build(&tree, family.skeleton.envelope.height, &family.surface);
+    let _ = surface::build(&tree, 10.0, &family.surface);
 }

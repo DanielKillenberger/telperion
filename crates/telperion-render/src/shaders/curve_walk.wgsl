@@ -112,23 +112,76 @@ fn visible(i: u32) -> bool {
     return true;
 }
 
-// How much more a lobed outline bends than its circle (the CPU's `bend`).
-fn bend(d: f32) -> f32 {
-    if (cfg.lobes == 0u || cfg.lobe_depth == 0.0) { return 1.0; }
-    let n = f32(cfg.lobes) + 1.0;
-    return (1.0 + d * n * n) / (1.0 + d);
+const MAX_FLUTE_AMP: f32 = 0.36;
+const MAX_SPIRAL_TURNS: f32 = 2.0;
+const CAMBIAL_R_LO: f32 = 0.06;
+const CAMBIAL_R_HI: f32 = 0.24;
+const FURROW_LOBES: f32 = 5.0;
+const FURROW_R_LO: f32 = 0.028;
+const FURROW_R_HI: f32 = 0.115;
+const STRAND_CURVATURE: f32 = 60.0;
+const SPIRAL_SAMPLING: f32 = 9.0;
+const AXIAL_SAMPLING: f32 = 4.5;
+
+fn cambial_weight_and_deriv(radius: f32, is_root: bool) -> vec2<f32> {
+    if (is_root || radius <= CAMBIAL_R_LO) { return vec2<f32>(0.0, 0.0); }
+    if (radius >= CAMBIAL_R_HI) { return vec2<f32>(1.0, 0.0); }
+    let span = CAMBIAL_R_HI - CAMBIAL_R_LO;
+    let t = (radius - CAMBIAL_R_LO) / span;
+    return vec2<f32>(t * t * (3.0 - 2.0 * t), 6.0 * t * (1.0 - t) / span);
 }
 
-// Twisting lobes' turn in lobe radians a metre along, and their depth.
+fn furrow_weight_and_deriv(radius: f32) -> vec2<f32> {
+    if (radius <= FURROW_R_LO) { return vec2<f32>(0.0, 0.0); }
+    if (radius >= FURROW_R_HI) { return vec2<f32>(1.0, 0.0); }
+    let span = FURROW_R_HI - FURROW_R_LO;
+    let t = (radius - FURROW_R_LO) / span;
+    return vec2<f32>(t * t * (3.0 - 2.0 * t), 6.0 * t * (1.0 - t) / span);
+}
+
+fn furrow_weight(radius: f32) -> f32 {
+    return smoothstep(FURROW_R_LO, FURROW_R_HI, radius);
+}
+
+// Ring radial depth bound and angular curvature factor (mirrored from fluting::ring_depth_and_bend).
+fn component_depths() -> vec2<f32> {
+    let c = select(0.0, MAX_FLUTE_AMP * cfg.cambial_fluting, cfg.cambial_fluting > 0.0);
+    let f = abs(cfg.flute_extra.x) * max(1.0 - cfg.cambial_fluting, 0.0);
+    return vec2<f32>(c, f);
+}
+
+fn ring_depth_and_bend(radius: f32, is_root: bool) -> vec2<f32> {
+    let comps = component_depths();
+    let c = select(0.0, comps.x * cambial_weight_and_deriv(radius, is_root).x, comps.x > 0.0);
+    let f = select(0.0, comps.y * furrow_weight(radius), comps.y > 0.0);
+    let depth = c + f;
+    if (depth == 0.0) {
+        return vec2<f32>(0.0, 1.0);
+    }
+    let nf = FURROW_LOBES + 1.0;
+    return vec2<f32>(depth, (1.0 + c * STRAND_CURVATURE + f * nf * nf) / (1.0 + depth));
+}
+
+// Effective axial phase rate (rad/m) and max depth (mirrored from fluting::twisting_bounds).
 fn twisting() -> vec2<f32> {
-    if (cfg.lobes == 0u || cfg.lobe_depth == 0.0) { return vec2(0.0); }
-    let rate = TAU * cfg.twist_rate / cfg.height;
-    return vec2(f32(cfg.lobes) * abs(rate), abs(cfg.lobe_depth));
+    let inv_h = select(0.0, 1.0 / cfg.height, cfg.height > 0.0);
+    let comps = component_depths();
+    let depth = comps.x + comps.y;
+    if (comps.x > 0.0) {
+        let spiral_rate = SPIRAL_SAMPLING * TAU * MAX_SPIRAL_TURNS * abs(cfg.spiral_grain) * inv_h;
+        let organic_rate = AXIAL_SAMPLING * inv_h;
+        return vec2<f32>(spiral_rate + organic_rate, depth);
+    }
+    if (comps.y > 0.0) {
+        let rate = FURROW_LOBES * TAU * MAX_SPIRAL_TURNS * abs(cfg.spiral_grain) * inv_h;
+        return vec2<f32>(rate, depth);
+    }
+    return vec2<f32>(0.0, 0.0);
 }
 
 fn oval_load(radius: f32) -> f32 {
     return 0.20 * smoothstep(0.014, 0.075, radius)
-        + 0.36 * smoothstep(0.0, 0.04, cfg.lobe_depth) * smoothstep(0.01, 0.04, radius);
+        + 0.36 * smoothstep(0.0, 0.04, cfg.flute_extra.x) * smoothstep(0.01, 0.04, radius);
 }
 
 // Root-flagged ring oval load, mirrored from section::root_oval_load.
@@ -191,7 +244,7 @@ fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
 
 // The CPU's `pieces`: the turn's sag, the cubic's control bound and the
 // twisting lobes', the most of them.
-fn pieces(a: Point, b: Point, error: f32, is_trunk: bool) -> u32 {
+fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: u32) -> u32 {
     let ta = tangent(a);
     let tb = tangent(b);
     let turn = acos(clamp(dot(ta, tb), -1.0, 1.0));
@@ -202,26 +255,54 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool) -> u32 {
     let end = (ta + tb * 2.0) * (span / 3.0) - chord;
     let bent = max(length(start), length(end));
     let twist = twisting();
-    let phase = twist.x * abs(b.along - a.along) * sqrt(twist.y);
+    let comps = component_depths();
     // Same crest and gravity ellipse curvature bounds as Curve::outline.
     let lo = min(a.radius, b.radius);
     let hi = max(a.radius, b.radius);
+    let c_eff = select(0.0, comps.x * cambial_weight_and_deriv(hi, is_root).x, comps.x > 0.0);
+    let f_eff = select(0.0, comps.y * furrow_weight(hi), comps.y > 0.0);
+    let depth_eff = c_eff + f_eff;
+    let phase = twist.x * abs(b.along - a.along) * sqrt(depth_eff);
     let dr = hi - lo;
     var winding = hi * phase * phase;
-    let fade = twist.y * (1.0 - smoothstep(0.075, 0.15, twist.y));
-    if (hi > 0.028 && lo < 0.115) {
-        winding += 6.0 * 0.115 * fade * (dr / 0.087) * (dr / 0.087);
+    let c_span = CAMBIAL_R_HI - CAMBIAL_R_LO;
+    let f_span = FURROW_R_HI - FURROW_R_LO;
+    let c_fade = comps.x > 0.0 && !is_root && hi > CAMBIAL_R_LO && lo < CAMBIAL_R_HI;
+    let f_fade = comps.y > 0.0 && hi > FURROW_R_LO && lo < FURROW_R_HI;
+    if (c_fade) {
+        winding += 6.0 * CAMBIAL_R_HI * comps.x * (dr / c_span) * (dr / c_span);
+    }
+    if (f_fade) {
+        winding += 6.0 * FURROW_R_HI * comps.y * (dr / f_span) * (dr / f_span);
     }
     if (hi > 0.01 && lo < 0.075) {
-        let load = 0.36 * smoothstep(0.0, 0.04, cfg.lobe_depth);
+        let load = 0.36 * smoothstep(0.0, 0.04, cfg.flute_extra.x);
         let slope = 1.5 * (0.20 / 0.061 + load / 0.03);
         let bend = 3.0 * (0.20 * 0.075 / (0.061 * 0.061) + load * 0.04 / (0.03 * 0.03));
         let r = min(hi, 0.075);
-        let oval = (1.0 + twist.y) * (bend + 0.75 * r * slope * slope);
-        winding += (oval + r * slope * 1.5 * fade / 0.087) * dr * dr;
+        let oval = (1.0 + depth_eff) * (bend + 0.75 * r * slope * slope);
+        var cross = 0.0;
+        if (c_fade) {
+            cross += r * slope * 1.5 * comps.x / c_span;
+        }
+        if (f_fade) {
+            cross += r * slope * 1.5 * comps.y / f_span;
+        }
+        winding += (oval + cross) * dr * dr;
     }
     if (is_trunk && cfg.collar_count > 0u) {
         winding += cfg_buttress_sag(a.centre.y, b.centre.y);
+    }
+    if (CAMBIAL_SITES && (flags & 32u) != 0u && hi > 0.035) {
+        let ds = b.along - a.along;
+        let detail = smoothstep(64.0, 420.0, hi * pixels);
+        let local = (flags & 64u) != 0u;
+        let curvature = select(c_eff / MAX_FLUTE_AMP * (0.04 + 0.45 * detail), 0.18 + 24.0 * hi * hi * detail, local);
+        winding += curvature * ds * ds / hi;
+    }
+    if (CAMBIAL_SITES && (flags & 128u) != 0u) {
+        let ds = b.along - a.along;
+        winding += 2.0 * ds * ds / max(hi,0.025);
     }
     let sag = max(span * turn, 6.0 * bent) + winding;
     var m = ceil(sqrt(sag * pixels / (8.0 * error)));
@@ -282,6 +363,7 @@ struct Ring {
 // and the ring it holds back until it knows whether the stretch after it is
 // a tube's.
 struct Walk {
+    site: u32,
     counts: vec4<u32>,
     pending: Ring,
     before: bool,        // the stretch before the pending ring is a tube's
@@ -332,7 +414,8 @@ fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3
 // counted here and written by `emit_ring`. `base`: the cluster's first
 // ring, vertex, tube index and ribbon index.
 fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base: vec4<u32>) {
-    let ring = (*w).pending;
+    var ring = (*w).pending;
+    if (CAMBIAL_SITES && (*w).site != 0u) { ring.section = (*w).site; }
     let first = (*w).counts.x == 0u;
     let before = (*w).before;
     let polygon = before || after;
@@ -390,9 +473,10 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_ro
     var r: Ring;
     r.p = p;
     r.slope = slope;
-    let depth = select(0.0, abs(cfg.lobe_depth) * mix(smoothstep(0.028, 0.115, p.radius), 1.0, smoothstep(0.075, 0.15, cfg.lobe_depth)), cfg.lobes > 0u);
+    let db = ring_depth_and_bend(p.radius, is_root);
+    let depth = db.x;
     var buttress_amp = 0.0;
-    var b_factor = bend(depth);
+    var b_factor = db.y;
     var oval = 0.0;
     if (!shaped) {
         let tilt = p.normal.y * p.normal.y + p.binormal.y * p.binormal.y;
@@ -419,6 +503,9 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     w.trunk = (c.flags & 8u) != 0u;
     w.root = (c.flags & 16u) != 0u;
     w.run = c.run;
+    if (CAMBIAL_SITES && (c.flags & 160u) != 0u) {
+        w.site = select(0x80000000u, 0xc0000000u, (c.flags & 128u) != 0u) | (c.flags >> 8u);
+    }
     let half = 0.5 * error;
     var held = false;
     if ((c.flags & 4u) != 0u) {
@@ -433,7 +520,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     } else {
         let pixels = nearest(c);
         var level = 0u;
-        for (var k = LEVELS; k > 0u; k--) {
+        for (var k = LEVELS; k > 1u; k--) {
             if (ladder(i, k - 1u) * pixels <= half) { level = k - 1u; break; }
         }
         let step = 1u << level;
@@ -447,7 +534,13 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let b = point(c.first + kb);
             let sa = slope(c.first + ka, c.run_first, c.run_count);
             let sb = slope(c.first + kb, c.run_first, c.run_count);
-            let n = pieces(a, b, half, w.trunk);
+            var flags = c.flags;
+            if (CAMBIAL_SITES && (flags & 128u) != 0u) {
+                let mask = clusters[i * CLUSTER_WORDS + 10u];
+                let spans = (1u << kb) - (1u << ka);
+                if ((mask & spans) == 0u) { flags &= ~128u; }
+            }
+            let n = pieces(a, b, half, w.trunk, w.root, flags);
             for (var j = 0u; j < n; j++) {
                 let t = f32(j) / f32(n);
                 push(&w, ring_at(hermite(a, b, t), sa + (sb - sa) * t, error, false, w.trunk, w.root), held, write, base);

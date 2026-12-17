@@ -4,21 +4,13 @@
 //! tests, and only they, reach the whole stage through the same path.
 
 pub mod bias {
-    pub use crate::pipeline::bias::{BiasParams, GrowthBias, SupernaturalParams};
+    pub use crate::pipeline::bias::{BiasParams, SupernaturalParams};
 }
 
 pub mod branching {
     #[cfg(test)]
     pub use crate::pipeline::branching::*;
-    pub use crate::pipeline::branching::{
-        GrowthOverrides, HabitParams, LeafBase, SkeletonParams, DEFAULT_STEP, MAX_LEAF_BASES,
-    };
-}
-
-pub mod colonization {
-    pub use crate::pipeline::colonization::GrowthConfig;
-    #[cfg(test)]
-    pub use crate::pipeline::colonization::*;
+    pub use crate::pipeline::branching::{LeafBase, SkeletonParams, MAX_LEAF_BASES};
 }
 
 pub mod field {
@@ -57,8 +49,6 @@ pub mod footprint {
 
 pub mod radius {
     pub use crate::pipeline::radius::RadiusParams;
-    #[cfg(test)]
-    pub use crate::pipeline::radius::*;
 }
 
 pub mod surface {
@@ -70,9 +60,9 @@ pub mod surface {
     };
     #[cfg(feature = "geometry")]
     pub use crate::pipeline::surface::{
-        Budget, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, Demand, PackedPoint,
-        Tessellation, TrunkCollar, Viewer, CLUSTER, CLUSTER_WORDS, LEVELS, MAX_TRUNK_COLLARS,
-        POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
+        Budget, CambialSite, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, Demand, Fillet,
+        PackedPoint, Tessellation, TrunkCollar, Viewer, CLUSTER, CLUSTER_WORDS, LEVELS,
+        MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
     };
     #[cfg(feature = "geometry")]
     pub mod prepared {
@@ -83,7 +73,5 @@ pub mod surface {
 }
 
 pub mod twigs {
-    #[cfg(test)]
-    pub use crate::pipeline::twigs::*;
     pub use crate::pipeline::twigs::{TwigAnatomy, TwigParams};
 }

@@ -40,10 +40,11 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
             let curve = alone.then(|| {
                 tag::at(tag::CURVE);
                 let min_radius = request.detail.min_wood_radius;
-                surface::traced_with(
+                surface::traced_with_extra(
                     tree,
                     surface.height,
                     &surface.params,
+                    surface.extra,
                     request.motion,
                     min_radius,
                 )
@@ -228,13 +229,19 @@ const STACK: usize = 8 << 20;
 
 fn wood_surface_params(
     params: &crate::surface::SurfaceParams,
+    extra: crate::pipeline::surface::fluting::SurfaceExtra,
     cap: Option<u32>,
-) -> crate::surface::SurfaceParams {
+) -> (
+    crate::surface::SurfaceParams,
+    crate::pipeline::surface::fluting::SurfaceExtra,
+) {
     let mut out = *params;
+    let mut out_extra = extra;
     if let Some(limit) = cap {
         out.radial_segments = out.radial_segments.min(limit);
+        out_extra.max_sides = Some(limit);
     }
-    out
+    (out, out_extra)
 }
 
 /// Stage 3's rings and their time: with their coords where the wood is
@@ -249,13 +256,14 @@ pub(super) fn rings(
 ) -> Result<(Rings, Option<(Curve, Vec<u32>)>, f64)> {
     let start = (request.clock)();
     tag::at(tag::RINGS);
-    let (height, params) = (input.height, &input.params);
-    let wood_params = wood_surface_params(params, request.wood_radial_cap);
+    let (height, params, extra) = (input.height, &input.params, input.extra);
+    let (wood_params, wood_extra) = wood_surface_params(params, extra, request.wood_radial_cap);
     let (rings, curve) = if request.wood && (request.curve || request.motion) {
         // The CPU surface is drawn from every run, so a curve shared with it
         // is traced in full at authored params whatever the wood tessellation cap.
-        let traced = surface::traced_with(tree, height, params, request.motion, 0.0)?;
-        let rings = surface::drawn_from(&traced, tree, height, &wood_params, seats)?;
+        let traced = surface::traced_with_extra(tree, height, params, extra, request.motion, 0.0)?;
+        let rings =
+            surface::drawn_from_with_extra(&traced, tree, height, &wood_params, wood_extra, seats)?;
         (rings, Some((traced.curve, traced.node_to_run)))
     } else {
         let sweep = Sweep {
@@ -263,8 +271,15 @@ pub(super) fn rings(
             edges: seats,
             distances: false,
         };
-        let sweep_params = if request.wood { &wood_params } else { params };
-        (surface::rings(tree, height, sweep_params, sweep)?, None)
+        let (sweep_params, sweep_extra) = if request.wood {
+            (&wood_params, wood_extra)
+        } else {
+            (params, extra)
+        };
+        (
+            surface::rings_with_extra(tree, height, sweep_params, sweep_extra, sweep)?,
+            None,
+        )
     };
     Ok((rings, curve, (request.clock)() - start))
 }
@@ -278,9 +293,9 @@ pub(super) fn wood(
 ) -> Result<(Faces, f64)> {
     let start = (request.clock)();
     tag::at(tag::FACES);
-    let (height, params) = (input.height, &input.params);
-    let wood_params = wood_surface_params(params, request.wood_radial_cap);
-    let faces = surface::faces(rings, tree, height, &wood_params)?;
+    let (height, params, extra) = (input.height, &input.params, input.extra);
+    let (wood_params, wood_extra) = wood_surface_params(params, extra, request.wood_radial_cap);
+    let faces = surface::faces_with_extra(rings, tree, height, &wood_params, wood_extra)?;
     Ok((faces, (request.clock)() - start))
 }
 
@@ -431,9 +446,6 @@ fn leaves(
     }
     let placed_at = clock();
     let placed_count = placed.len();
-    // The row is still checked where it was, so a request meets the same
-    // error; nothing past the check reads it (fn-212 R2).
-    foliage::range(input.shell_depth, 0., 1., "shell depth")?;
     foliage::admit(&placed, element)?;
     let instances = placed;
     let bounds = if request.leaves {
@@ -661,7 +673,7 @@ mod motion_provenance_tests {
         let envelope = Envelope {
             height: 2.0,
             crown_base: 0.0,
-            ..oak.skeleton.envelope
+            ..Envelope::default()
         };
         let canopy = CanopyParams {
             cauline: 1.0,

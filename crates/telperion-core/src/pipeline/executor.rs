@@ -31,25 +31,14 @@ pub fn grow(family: &Family) -> Result<Grown> {
 }
 
 /// Stage 3's tree-free checks, in the order their errors answer: the
-/// element and its own check, the twig placement, the shell depth and the
-/// canopy's rows.
+/// element and its own check, the twig placement, and the canopy's rows.
 fn planned(inputs: &Inputs) -> Result<(Element, TwigPlacement)> {
     let plan = &inputs.plan;
     let element = foliage::build_element(plan.element)?;
     element.validate()?;
     let twig = plan.twig.clone()?;
-    check_shell(inputs)?;
     foliage::canopy_rows(plan.canopy, Some(twig))?;
     Ok((element, twig))
-}
-
-/// The shell depth, refused unless a share.
-fn check_shell(inputs: &Inputs) -> Result<()> {
-    let shell = inputs.leaves.shell_depth;
-    if !shell.is_finite() || !(0.0..=1.0).contains(&shell) {
-        return Err(Error::InvalidInput("shell depth"));
-    }
-    Ok(())
 }
 
 /// A solved tree the caller already holds, read with this family's inputs
@@ -132,20 +121,27 @@ impl Expansion {
     /// no regular stations.
     pub fn stations(&self) -> Result<Option<PreparedStations>> {
         let (envelope, canopy) = (self.envelope(), self.canopy());
-        let params = &self.inputs.surface.params;
-        prepared::prepare_stations(&self.tree, envelope, canopy, Some(self.twig), params)
+        let s = &self.inputs.surface;
+        prepared::prepare_stations_with_extra(
+            &self.tree,
+            envelope,
+            canopy,
+            Some(self.twig),
+            &s.params,
+            s.extra,
+        )
     }
     /// The wood as curves (fn-208): every run's ring points and frames, the
     /// run table and the clusters a view culls by, which the wood is surfaced
     /// from.
     pub fn curve(&self) -> Result<Curve> {
         let s = &self.inputs.surface;
-        surface::curve(&self.tree, s.height, &s.params)
+        surface::curve_with_extra(&self.tree, s.height, &s.params, s.extra)
     }
     /// The wood the CPU builder sweeps.
     pub fn wood(&self) -> Result<SurfaceMesh> {
         let s = &self.inputs.surface;
-        surface::build(&self.tree, s.height, &s.params)
+        surface::build_with_extra(&self.tree, s.height, &s.params, s.extra)
     }
     /// The pipeline's own build of this tree.
     pub fn mesh(&self) -> Result<TreeMesh> {

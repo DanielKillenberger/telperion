@@ -126,14 +126,39 @@ fn frozen_parameters_resolve_without_default_substitution() {
     .unwrap();
     for s in p["species"].as_array().unwrap() {
         let mut given = s["parameters"].clone();
-        // fn-24 retired the tagged habit, the tagged element anatomy and the
-        // tagged canopy attachment for numeric trait tables, so the frozen
-        // file speaks the old shape for those three objects and no other.
-        given["skeleton"]
-            .as_object_mut()
-            .unwrap()
-            .remove("habit")
-            .expect("frozen parameters carry a habit");
+        // Retire legacy scaffold, radius, and shellDepth rows the frozen fn-19
+        // protocol carried before the closed-loop grower replaced them.
+        given.as_object_mut().unwrap().remove("shellDepth");
+        let sk = given["skeleton"].as_object_mut().unwrap();
+        for k in [
+            "habit",
+            "envelope",
+            "growth",
+            "attractors",
+            "samplingAttemptsPerAttractor",
+            "step",
+        ] {
+            sk.remove(k);
+        }
+        if let Some(bias) = sk.get_mut("bias").and_then(Value::as_object_mut) {
+            bias.remove("gravitropism");
+            bias.remove("lean");
+        }
+        if let Some(twigs) = sk.get_mut("twigs").and_then(Value::as_object_mut) {
+            twigs.retain(|k, _| k == "twig");
+            if let Some(twig) = twigs.get_mut("twig").and_then(Value::as_object_mut) {
+                twig.remove("length");
+                twig.remove("bearingDiameter");
+            }
+        }
+        if let Some(radii) = given.get_mut("radii").and_then(Value::as_object_mut) {
+            radii.retain(|k, _| k == "trunkRadius");
+        }
+        if let Some(surface) = given.get_mut("surface").and_then(Value::as_object_mut) {
+            for k in ["lobes", "lobeDepth", "twistRate"] {
+                surface.remove(k);
+            }
+        }
         given["element"]
             .as_object_mut()
             .unwrap()
@@ -173,6 +198,14 @@ fn frozen_parameters_resolve_without_default_substitution() {
             .expect("the family publishes its supernatural group");
         // The frozen protocol predates palmate radiation, serration, and scale appression.
         // Verify their neutral values before comparing its original rows.
+        for name in ["cambialFluting", "spiralGrain"] {
+            let value = emitted["surface"]
+                .as_object_mut()
+                .unwrap()
+                .remove(name)
+                .unwrap();
+            assert_eq!(value.as_f64(), Some(0.0), "{name}");
+        }
         for name in [
             "palmate",
             "serrationDepth",
@@ -292,58 +325,12 @@ fn frozen_parameters_resolve_without_default_substitution() {
             .remove("sprayFlatten")
             .expect("the canopy publishes its spray flatten");
         assert_eq!(spray_flatten.as_f64(), Some(0.0), "sprayFlatten");
-        // fn-37 turned the curtain from a hidden mode into four twig rows,
-        // fn-44 added the sag as a fifth, fn-47 the variation as a sixth and
-        // fn-51 the drop and its clearance. The frozen file predates them and
-        // states none; each is neutral or the magnitude the mode already
-        // used, so none is a geometry parameter the frozen protocol left
-        // unsaid.
-        for row in [
-            "hang",
-            "pendulousLength",
-            "pendulousRadius",
-            "curtainSeparation",
-            "sag",
-            "pendulousVariation",
-            "curtainDrop",
-            "curtainClearance",
-        ] {
-            emitted["skeleton"]["twigs"]
-                .as_object_mut()
-                .unwrap()
-                .remove(row)
-                .expect("the twig layer publishes its curtain rows");
-        }
-        // fn-45 made the twig layer's depth a row. The frozen file predates
-        // it and states none; the neutral is the top of the rail, which is the
-        // unbounded depth the frozen protocol was measured at.
-        emitted["skeleton"]["twigs"]
-            .as_object_mut()
-            .unwrap()
-            .remove("generations")
-            .expect("the twig layer publishes its generation count");
-        // fn-39 gave the envelope its outline rows. The frozen file predates
-        // them and states neither; the amplitude is zero there, which is the
-        // smooth shell the frozen protocol was measured on.
-        for row in ["irregularity", "lobeScale"] {
-            emitted["skeleton"]["envelope"]
-                .as_object_mut()
-                .unwrap()
-                .remove(row)
-                .expect("the envelope publishes its outline rows");
-        }
         // fn-53 names formerly hidden budgets without changing their defaults.
         // Assert those exact historical values before comparing the older schema.
         for (path, key, expected) in [
             ("/canopy", "clumpSystemOrder", 2.),
             ("/canopy", "clumpNeighbours", 12.),
-            ("/radii", "maxTaperExponent", 12.),
             ("/surface", "socketContainment", 0.9),
-            ("/skeleton", "samplingAttemptsPerAttractor", 64.),
-            ("/skeleton/habit", "reachProbeSteps", 96.),
-            ("/skeleton/twigs", "maxInternodes", 32.),
-            ("/skeleton/twigs", "maxDroop", 0.35),
-            ("/skeleton/twigs", "curtainStepClearance", 0.8),
             ("/skeleton/bias/supernatural", "maxWritheMagnitude", 0.9),
         ] {
             let object = emitted.pointer_mut(path).unwrap().as_object_mut().unwrap();
@@ -352,19 +339,6 @@ fn frozen_parameters_resolve_without_default_substitution() {
                 Some(expected),
                 "{path}/{key}"
             );
-        }
-        // fn-170 divides wood at a fork by role. The frozen file predates the
-        // two shares and states neither; at one both are the pipe model the
-        // frozen protocol was measured on.
-        for key in ["lateralShare", "forkBalance"] {
-            let radii = emitted["radii"].as_object_mut().unwrap();
-            assert_eq!(radii.remove(key).unwrap().as_f64(), Some(1.0), "{key}");
-        }
-        // fn-177 holds a limb's girth over its reach; at zero hold the wood
-        // is the pipe model's, whatever the fall.
-        for (key, value) in [("girthHold", 0.0), ("girthFall", 2.0)] {
-            let radii = emitted["radii"].as_object_mut().unwrap();
-            assert_eq!(radii.remove(key).unwrap().as_f64(), Some(value), "{key}");
         }
         // fn-277 added the cauline share; at one, every frozen tree's, all
         // leaf-bearing wood bears as it did.

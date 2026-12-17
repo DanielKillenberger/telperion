@@ -9,6 +9,7 @@
 mod feedback;
 mod pack;
 mod pipeline;
+pub(in crate::forest) mod sites;
 mod tessellate;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
@@ -183,7 +184,11 @@ impl ForestCurveArena {
         } else {
             first_p0
         };
-        base..segs.last().unwrap().p0 + 2
+        let mut end = segs.last().unwrap().p0 + 2;
+        if segs[0].flags & sites::FLAG_DIRECTORY != 0 {
+            end += page.points.cpu[end as usize][0];
+        }
+        base..end
     }
 
     pub(crate) fn packed_bytes(&self, span: CurveSpan) -> u64 {

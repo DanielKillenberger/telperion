@@ -53,12 +53,12 @@ const PASSES: [(&str, &[u32]); 11] = [
     ("draws", &[0, 8, 15]),
 ];
 
-/// The passes' programs: made once a device, on its first curve or when
+/// The passes' programs: made once per variant per device, on its first curve or when
 /// the page's renderer is created, and shared by every tree's curve
 /// (fn-243). In a browser they compile in the background.
-pub(crate) fn passes(gpu: &Gpu) -> &[Program] {
-    gpu.curve.get_or_init(|| {
-        let module = crate::shaders::module(gpu, "curve", crate::shaders::curve());
+pub(crate) fn passes(gpu: &Gpu, sites: bool) -> &[Program] {
+    gpu.curve[usize::from(sites)].get_or_init(|| {
+        let module = crate::shaders::module(gpu, "curve", crate::shaders::curve(sites));
         PASSES
             .iter()
             .map(|(entry, _)| {
@@ -85,11 +85,11 @@ pub(crate) struct CurveGpu {
     point_bytes: u64,
     clusters: Owned,
     sections: Owned,
+    pub(crate) sites: bool,
     count: u32,
     /// What the most any view could ask of this tree rests on.
     demand: Demand,
     shape: [f32; 4],
-    lobes: u32,
     collars: Vec<TrunkCollar>,
     /// The buffers both views write in turn, and each view's own.
     shared: Option<Shared>,
@@ -120,12 +120,71 @@ fn filled(gpu: &Gpu, label: &str, data: &[u8]) -> Owned {
     b
 }
 
-/// `curve`'s sections packed on the device, one of none where it has none.
-pub(crate) fn sections(gpu: &Gpu, curve: &Curve) -> Owned {
+fn write_reused(gpu: &Gpu, slot: &mut Owned, label: &str, data: &[u8], whole_binding: bool) {
+    let needed = (data.len() as u64).max(256).div_ceil(256) * 256;
+    let limits = gpu.device.limits();
+    let max_bytes = if whole_binding {
+        limits
+            .max_buffer_size
+            .min(u64::from(limits.max_storage_buffer_binding_size))
+    } else {
+        limits.max_buffer_size
+    };
+    let limit = (max_bytes / 256) * 256;
+    let cur = slot.size();
+    if cur < needed || cur > limit || cur > needed.saturating_mul(4).max(1 << 20) {
+        let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC;
+        let grown = (((needed as f64) * 1.25).ceil() as u64)
+            .div_ceil(256)
+            .saturating_mul(256)
+            .min(limit)
+            .max(needed);
+        *slot = target::buffer(gpu, label, grown, usage);
+    }
+    if !data.is_empty() {
+        gpu.queue.write_buffer(slot, 0, data);
+    }
+}
+
+fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
     let mut sections: Vec<[f32; SECTION_FLOATS]> = curve.packed_sections();
+    for run in curve.sites.chunk_by(|a, b| a.first == b.first) {
+        // A ring searches once for its overlapping interval. Prefix maxima
+        // cover earlier long shoulders underneath later narrow creases.
+        let mut sorted = run.to_vec();
+        sorted.sort_unstable_by(|a, b| a.lower().total_cmp(&b.lower()));
+        let mut end = f32::NEG_INFINITY;
+        for s in sorted {
+            let mut row = [0.; SECTION_FLOATS];
+            row[..8].copy_from_slice(&s.packed());
+            row[8] = f32::from_bits(run.len() as u32);
+            end = end.max(s.along + s.span);
+            row[9] = end;
+            row[10] = s.lower();
+            sections.push(row);
+        }
+    }
+    for f in &curve.fillets {
+        let offset = curve.sites.partition_point(|s| s.first < f.first);
+        let mut words = f.words().map(f32::from_bits);
+        let start = sections.len();
+        for _ in 0..telperion_core::surface::Fillet::SECTIONS {
+            sections.push(std::array::from_fn(|_| words.next().unwrap_or(0.)));
+        }
+        if curve.sites.get(offset).is_some_and(|s| s.first == f.first) {
+            sections[start][5] =
+                f32::from_bits(0x80000000 | ((curve.sections.len() + offset) as u32));
+        }
+    }
     if sections.is_empty() {
         sections.push([0.0; SECTION_FLOATS]);
     }
+    sections
+}
+
+/// `curve`'s sections packed on the device, one of none where it has none.
+pub(crate) fn sections(gpu: &Gpu, curve: &Curve) -> Owned {
+    let sections = pack_sections(curve);
     filled(gpu, "curve sections", bytemuck::cast_slice(&sections))
 }
 
@@ -171,15 +230,15 @@ impl CurveGpu {
             point_bytes: words * 4,
             clusters: blocks.1,
             sections: sections(gpu, curve),
+            sites: !curve.sites.is_empty() || !curve.fillets.is_empty(),
             count: clusters.len() as u32,
             demand: curve.demand(),
             shape: [
-                curve.lobe_depth as f32,
-                curve.twist_rate as f32,
+                curve.cambial_fluting as f32,
+                curve.spiral_grain as f32,
                 curve.height as f32,
-                0.0,
+                curve.furrow_depth as f32,
             ],
-            lobes: curve.lobes,
             collars: curve
                 .collars
                 .iter()
@@ -193,6 +252,68 @@ impl CurveGpu {
             surfaced_camera: None,
             feedback: [Feedback::new(gpu), Feedback::new(gpu)],
         }
+    }
+
+    /// Replaces the uploaded curve in place, reusing GPU storage buffers
+    /// (`points`, `clusters`, `sections`, and `Shared`) whenever capacity allows.
+    pub(crate) fn update(&mut self, gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) {
+        let points: Vec<[u32; POINT_WORDS]> = curve.packed();
+        let clusters: Vec<[u32; GPU_CLUSTER_WORDS]> = curve
+            .packed_clusters()
+            .into_iter()
+            .zip(curve.clusters.iter())
+            .map(|(core, c)| {
+                let mut words = [0u32; GPU_CLUSTER_WORDS];
+                words[..CLUSTER_WORDS].copy_from_slice(&core);
+                words[CLUSTER_WORDS] = run_to_limb.get(c.run as usize).copied().unwrap_or(0);
+                words
+            })
+            .collect();
+        let sections = pack_sections(curve);
+        write_reused(
+            gpu,
+            &mut self.points,
+            "curve points",
+            bytemuck::cast_slice(&points),
+            false,
+        );
+        write_reused(
+            gpu,
+            &mut self.clusters,
+            "curve clusters",
+            bytemuck::cast_slice(&clusters),
+            true,
+        );
+        write_reused(
+            gpu,
+            &mut self.sections,
+            "curve sections",
+            bytemuck::cast_slice(&sections),
+            true,
+        );
+        let per_slice = (BINDING / 256) * 256 / 4;
+        let words = points.len() as u64 * POINT_WORDS as u64;
+        self.point_slice = per_slice.min(words);
+        self.point_bytes = words * 4;
+        self.count = clusters.len() as u32;
+        self.sites = !curve.sites.is_empty() || !curve.fillets.is_empty();
+        self.demand = curve.demand();
+        self.shape = [
+            curve.cambial_fluting as f32,
+            curve.spiral_grain as f32,
+            curve.height as f32,
+            curve.furrow_depth as f32,
+        ];
+        self.collars.clear();
+        self.collars
+            .extend(curve.collars.iter().copied().take(MAX_TRUNK_COLLARS));
+        // Rebuild lightweight target bind groups for the updated curve slices
+        // while retaining `self.shared` whenever its capacity still fits.
+        self.camera = None;
+        self.sun = None;
+        self.views = None;
+        self.surfaced_camera = None;
+        self.feedback = [Feedback::new(gpu), Feedback::new(gpu)];
     }
 
     /// Bytes on the device: the curve, the views' shared buffers, each
@@ -290,7 +411,7 @@ impl CurveGpu {
         light: &crate::shadow::Light,
         need_sun: bool,
     ) -> Option<bool> {
-        let Some(pipelines) = compiled(gpu) else {
+        let Some(pipelines) = compiled(gpu, self.sites) else {
             self.views = None;
             return None;
         };
@@ -323,7 +444,11 @@ impl CurveGpu {
                 Budget::ZERO
             },
         ];
-        if self.shared.as_ref().is_none_or(|s| !s.fits(wanted)) {
+        if self
+            .shared
+            .as_ref()
+            .is_none_or(|s| !s.fits(self.count, wanted))
+        {
             self.forget();
             self.shared = Some(Shared::new(gpu, self, wanted));
         }
@@ -367,7 +492,7 @@ impl CurveGpu {
         encoder: &mut wgpu::CommandEncoder,
         side: Side,
     ) -> bool {
-        let (Some(_), Some(views)) = (compiled(gpu), &self.views) else {
+        let (Some(_), Some(views)) = (compiled(gpu, self.sites), &self.views) else {
             return false;
         };
         let (target, view) = match side {
@@ -390,7 +515,7 @@ impl CurveGpu {
         pass: &mut wgpu::ComputePass<'_>,
         side: Side,
     ) {
-        let (Some(pipelines), Some(_)) = (compiled(gpu), &self.views) else {
+        let (Some(pipelines), Some(_)) = (compiled(gpu, self.sites), &self.views) else {
             return;
         };
         let target = match side {
@@ -468,9 +593,9 @@ impl CurveGpu {
         }
     }
 
-    fn config(&self, t: &Target, v: &Viewer) -> [u32; 180] {
+    fn config(&self, t: &Target, v: &Viewer) -> [u32; 184] {
         let f = |x: f64| (x as f32).to_bits();
-        let mut c = [0u32; 180];
+        let mut c = [0u32; 184];
         c[..4].copy_from_slice(&[f(v.eye.x), f(v.eye.y), f(v.eye.z), f(v.near)]);
         let d = v.forward;
         c[4..8].copy_from_slice(&[f(d.x), f(d.y), f(d.z), f(v.pixels_per_metre)]);
@@ -482,7 +607,7 @@ impl CurveGpu {
         let s = self.shape;
         c[32..36].copy_from_slice(&[f(ERROR), s[0].to_bits(), s[1].to_bits(), s[2].to_bits()]);
         let culling = u32::from(v.planes.is_some());
-        c[36..40].copy_from_slice(&[self.lobes, u32::from(v.orthographic), culling, self.count]);
+        c[36..40].copy_from_slice(&[0, u32::from(v.orthographic), culling, self.count]);
         let b = t.budget;
         c[40..44].copy_from_slice(&[b.vertices, b.tube_indices, b.ribbon_indices, b.rings]);
         let groups = self.count.div_ceil(256).max(1);
@@ -503,13 +628,14 @@ impl CurveGpu {
             c[base + 3] = col.amplitude.to_bits();
             c[116 + 4 * k] = col.rise.to_bits();
         }
+        c[180] = s[3].to_bits();
         c
     }
 }
 
 /// The passes' pipelines, where every one has compiled.
-fn compiled(gpu: &Gpu) -> Option<Vec<&wgpu::ComputePipeline>> {
-    passes(gpu).iter().map(Program::compiled).collect()
+fn compiled(gpu: &Gpu, sites: bool) -> Option<Vec<&wgpu::ComputePipeline>> {
+    passes(gpu, sites).iter().map(Program::compiled).collect()
 }
 
 /// The camera's view as the passes and the CPU reference both read it: its

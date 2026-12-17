@@ -28,8 +28,10 @@ pub struct Capability {
 /// palmate-compound-and-fan-fronds gathers that grouping into, the two
 /// trunk organs fn-110 gave it, the dead fronds fn-120 hangs below it, the
 /// lattice fn-144 packs the retained bases into, the storage parenchyma
-/// cambial-storage-parenchyma has the cambium deposit, and the basal trunk
-/// reiteration basitony-multistem releases at the collar.
+/// cambial-storage-parenchyma has the cambium deposit, the basal trunk
+/// reiteration basitony-multistem releases at the collar, and the determinate
+/// flat-topped candelabra and umbrella crown arrest umbellate-crown-release
+/// triggers at release height.
 pub const EXPRESSED: &[Capability] = &[
     Capability {
         name: "woody-axes",
@@ -110,6 +112,10 @@ pub const EXPRESSED: &[Capability] = &[
     Capability {
         name: "basal-reiteration",
         meaning: "proximal collar buds released by basitony that reiterate trunk identity into multi-stem clumps",
+    },
+    Capability {
+        name: "umbellate-crown-release",
+        meaning: "determinate terminal leader arrest, acrotonic summit candelabra release, and upper-canopy plagiotropic flattening for flat-topped and umbrella crowns",
     },
 ];
 
@@ -242,7 +248,7 @@ fn produced(f: &crate::Family) -> Vec<&'static str> {
         produced.push("radial-peg");
     }
     // A family whose deeper axes hang is what this name has always meant.
-    if f.skeleton.habit.rise_secondary < 0.0 {
+    if f.traits.form.twig_droop_hi >= 1.5 {
         produced.push("tiered-secondary");
     }
     // A placement that carries leaflets along a rachis is the compound leaf; a

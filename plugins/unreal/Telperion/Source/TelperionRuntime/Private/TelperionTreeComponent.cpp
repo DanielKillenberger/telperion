@@ -537,6 +537,11 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     TelperionUnifiedMaterialParams UnifiedMat{};
     if (telperion_mesh_material_params_v2(Mesh.Get(), &UnifiedMat) == TELPERION_OK)
     {
+        if (telperion_mesh_blade_variation(Mesh.Get(), BladeVariation) != TELPERION_OK)
+        {
+            UE_LOG(LogTelperion, Error, TEXT("Could not read leaf variation"));
+            return;
+        }
         CachedUnifiedMaterial = UnifiedMat;
         bHasCachedUnifiedMaterial = true;
         const FTelperionAtlasTexturePair BarkAtlases = FTelperionDefaultMaterials::GetOrBakeBarkAtlases(
@@ -765,6 +770,8 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     {
         LeafInstances->ClearInstances();
         LeafInstances->SetNumCustomDataFloats(6);
+        // Zero asks UE for a random seed. Keep rebuilds of a tree reproducible.
+        LeafInstances->InstancingRandomSeed = Seed == 0 ? 1 : Seed;
         if (LeafTransforms.Num() > 0)
         {
             LeafInstances->AddInstances(LeafTransforms, false, false);
@@ -811,7 +818,7 @@ void UTelperionTreeComponent::BuildElementStaticMeshes(
     {
         UStaticMesh* LeafMesh = LeafStaticMeshOverride
             ? LeafStaticMeshOverride.Get()
-            : CreateRuntimeStaticMesh(LeafView, TEXT("TelperionLeafElement"));
+            : CreateRuntimeStaticMesh(LeafView, TEXT("TelperionLeafElement"), telperion_mesh_leaf_frames(Mesh.Get()));
         GeneratedLeafMesh = LeafMesh;
         LeafInstances->SetStaticMesh(LeafMesh);
         LeafInstances->CastShadow = true;
@@ -875,7 +882,8 @@ int32 UTelperionTreeComponent::GetFlowerSectionMaterialIndex() const
 
 UStaticMesh* UTelperionTreeComponent::CreateRuntimeStaticMesh(
     const TelperionElementView& View,
-    const FName& MeshName
+    const FName& MeshName,
+    const float* Frames
 )
 {
     if (View.vertex_count == 0 || View.index_count < 3)
@@ -900,6 +908,12 @@ UStaticMesh* UTelperionTreeComponent::CreateRuntimeStaticMesh(
         PosUE[i] = FVector3f(TelperionCoords::PositionToUE(&View.positions[i * 3]));
         NormUE[i] = FVector3f(TelperionCoords::VectorToUE(&View.normals[i * 3]).GetSafeNormal());
         UVUE[i] = FVector2f(View.uvs[i * 2 + 0], View.uvs[i * 2 + 1]);
+        // A rigid shoot sheath has axial UVs but no sheet frame.
+        if (Frames && BladeVariation[0] > 0 && UVUE[i].X > 0 &&
+            Frames[4 * i] == 0 && Frames[4 * i + 1] == 0 && Frames[4 * i + 2] == 0 && Frames[4 * i + 3] == 1)
+        {
+            UVUE[i] = FVector2f::ZeroVector;
+        }
     }
 
     // Compute per-vertex UV tangent basis in UE space so procedural normal maps on
@@ -976,6 +990,8 @@ UStaticMesh* UTelperionTreeComponent::CreateRuntimeStaticMesh(
         Positions[Vid] = PosUE[i];
     }
 
+    UVs.SetNumChannels(Frames ? 3 : 1);
+
     // Register a named material slot on both the FMeshDescription polygon group and
     // UStaticMesh::GetStaticMaterials() BEFORE BuildFromMeshDescriptions so UE 5.9
     // binds Section.MaterialIndex = 0 (without this, MaterialIndex stays -1 and
@@ -1003,6 +1019,12 @@ UStaticMesh* UTelperionTreeComponent::CreateRuntimeStaticMesh(
             Tangents[Vi] = TangentsUE[Idx];
             BinormalSignAttr[Vi] = BinormalSigns[Idx];
             UVs.Set(Vi, 0, UVUE[Idx]);
+            if (Frames)
+            {
+                const float* F = Frames + 4 * Idx;
+                UVs.Set(Vi, 1, FVector2f(F[0], F[1]));
+                UVs.Set(Vi, 2, FVector2f(F[2], F[3]));
+            }
             CornerIDs.Add(Vi);
         }
         Desc.CreatePolygon(GroupId, CornerIDs);
@@ -1732,7 +1754,8 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
             MID->SetVectorParameterValue(TEXT("LeafOpticsParams"),
                 FLinearColor(U.leaf_thickness, bIsFlower ? 0.25f : U.leaf_cuticle_gloss, U.leaf_reflectance, bIsFlower ? 0.0f : U.leaf_mottle_strength));
             MID->SetVectorParameterValue(TEXT("LeafOpticalExtra"),
-                FLinearColor(U.leaf_diffuse_transmission, bIsFlower ? 0.0f : U.leaf_sheen, 0.0f, 0.0f));
+                FLinearColor(U.leaf_diffuse_transmission, bIsFlower ? 0.0f : U.leaf_sheen,
+                    bIsFlower ? 0.0f : BladeVariation[0], bIsFlower ? 0.0f : BladeVariation[1]));
             MID->SetVectorParameterValue(TEXT("LeafVariationParams"),
                 FLinearColor(
                     bIsFlower ? -0.01f : U.leaf_hue_low,

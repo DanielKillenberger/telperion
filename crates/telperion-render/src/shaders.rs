@@ -8,6 +8,7 @@ const MATERIAL_MATH: &str = telperion_materials::wgsl::MATERIAL_MATH;
 const PRELUDE: &str = include_str!("shaders/common.wgsl");
 const WIND: &str = include_str!("shaders/wind.wgsl");
 const CANOPY: &str = include_str!("shaders/canopy.wgsl");
+const CASTER: &str = include_str!("shaders/caster.wgsl");
 const LEAF: &str = include_str!("shaders/leaf.wgsl");
 /// An organ's inflorescence as one unit and its rachis's axis (fn-253),
 /// which selection and the organ's draw both read.
@@ -68,7 +69,10 @@ pub(crate) fn foliage() -> String {
 pub(crate) fn wood(smooth: bool) -> String {
     let stages = format!(
         "{}\n{}\n{}\n{}",
-        include_str!("shaders/bark.wgsl"),
+        concat!(
+            include_str!("shaders/chart.wgsl"),
+            include_str!("shaders/bark.wgsl")
+        ),
         include_str!("shaders/plates.wgsl"),
         include_str!("shaders/smooth.wgsl"),
         include_str!("shaders/wood.wgsl")
@@ -85,21 +89,28 @@ pub(crate) fn wood(smooth: bool) -> String {
 }
 
 pub(crate) fn shadow() -> String {
-    format!("{LEAF}\n{WIND}\n{}", include_str!("shaders/shadow.wgsl"))
+    format!(
+        "{MATERIAL_MATH}\n{CASTER}\n{LEAF}\n{WIND}\n{}",
+        include_str!("shaders/shadow.wgsl")
+    )
 }
 
 pub(crate) fn select() -> String {
     format!("{LEAF}\n{UNIT}\n{}", include_str!("shaders/select.wgsl"))
 }
 
-pub(crate) fn curve() -> String {
+pub(crate) fn curve(sites: bool) -> String {
     format!(
-        "{}\n{}\n{}\n{}\n{}",
+        "const CAMBIAL_SITES: bool = {sites};\n{}\n{}\n{}\n{}\n{}",
         include_str!("shaders/collar.wgsl"),
         include_str!("shaders/ribbon.wgsl"),
         include_str!("shaders/curve.wgsl"),
         include_str!("shaders/curve_walk.wgsl"),
-        include_str!("shaders/curve_emit.wgsl")
+        concat!(
+            include_str!("shaders/cambium.wgsl"),
+            include_str!("shaders/fillet.wgsl"),
+            include_str!("shaders/curve_emit.wgsl")
+        )
     )
 }
 
@@ -112,6 +123,8 @@ pub(crate) fn forest_curve() -> String {
         include_str!("shaders/ribbon.wgsl"),
         include_str!("shaders/collar.wgsl"),
         include_str!("shaders/forest_fell.wgsl"),
+        include_str!("shaders/cambium.wgsl"),
+        include_str!("shaders/fillet.wgsl"),
         include_str!("shaders/forest_curve.wgsl")
     )
     .to_string()
@@ -126,7 +139,10 @@ pub(crate) fn forest_foliage_select() -> String {
 
 pub(crate) fn forest_wood() -> String {
     lit(concat!(
-        include_str!("shaders/bark.wgsl"),
+        concat!(
+            include_str!("shaders/chart.wgsl"),
+            include_str!("shaders/bark.wgsl")
+        ),
         include_str!("shaders/forest_fell.wgsl"),
         include_str!("shaders/forest_wood.wgsl")
     ))
@@ -156,8 +172,11 @@ pub(crate) fn forest_sky() -> String {
 
 pub(crate) fn forest_shadow() -> String {
     format!(
-        "{LEAF}\n{WIND}\n{FELL}\n{}",
-        include_str!("shaders/forest_shadow.wgsl")
+        "{MATERIAL_MATH}\n{CASTER}\n{LEAF}\n{WIND}\n{FELL}\n{}",
+        concat!(
+            include_str!("shaders/chart.wgsl"),
+            include_str!("shaders/forest_shadow.wgsl")
+        )
     )
 }
 
@@ -208,7 +227,8 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("smooth wood", wood(true)),
         ("shadow", shadow()),
         ("select", select()),
-        ("curve", curve()),
+        ("curve", curve(false)),
+        ("curve with sites", curve(true)),
         ("collider overlay", collider_overlay()),
         ("forest pack", forest_pack()),
         ("forest curve", forest_curve()),

@@ -4,7 +4,7 @@
 //! a lateral that takes over a bearer that ends, the drawn girth falls no
 //! faster than 1 in 1; a lateral that starts its own run is drawn at its own
 //! base.
-use super::{paths::paths, samples::sample_path, Sample, SurfaceParams};
+use super::{samples::sample_path, shoulders::paths, Sample, SurfaceParams};
 use crate::{
     math::Vec3,
     tree::{Node, Tree},
@@ -86,7 +86,16 @@ fn rings(tree: &Tree) -> Vec<(usize, Vec<Sample>)> {
         .runs
         .iter()
         .map(|run| {
-            sample_path(tree, 18.0, &plain(), &paths, run, &distance, &mut samples);
+            sample_path(
+                tree,
+                18.0,
+                &plain(),
+                super::SurfaceExtra::default(),
+                &paths,
+                run,
+                &distance,
+                &mut samples,
+            );
             let n = run.end - run.start;
             (
                 paths.nodes[run.start],
@@ -155,7 +164,6 @@ fn loaded_collar_stays_seated_and_walks_with_swell() {
     let limb = |tree: &Tree, swell| {
         let params = SurfaceParams {
             fork_swell: swell,
-            lobe_depth: 0.0,
             ..plain()
         };
         let curve = super::curve(tree, 18.0, &params).unwrap();
@@ -228,7 +236,7 @@ fn furrows_follow_the_stem_and_fade_on_fine_wood() {
     family.material.furrow_strength = 0.0;
     family.material.mature_furrow_strength = 1.0;
     family.material.mature_span = 0.2;
-    let depth = |f: &Family| Inputs::grown(f, &tree).surface.params.lobe_depth;
+    let depth = |f: &Family| Inputs::grown(f, &tree).surface.extra.furrow_depth;
     family.material.mature_radius = 0.5;
     assert_eq!(depth(&family), 0.0);
     family.material.mature_radius = 0.4;
@@ -245,8 +253,8 @@ fn furrows_follow_the_stem_and_fade_on_fine_wood() {
     assert!((depth(&family) - full).abs() < 1e-12);
     family.traits.form.branch_readiness = 0.0;
     assert_eq!(depth(&family), 0.0);
-    assert_eq!(super::section::fluting(0.006, 0.05), 0.0);
-    assert_eq!(super::section::fluting(0.15, 0.05), 1.0);
+    assert_eq!(super::fluting::furrow_weight(0.006), 0.0);
+    assert_eq!(super::fluting::furrow_weight(0.15), 1.0);
 }
 
 #[test]
@@ -254,23 +262,25 @@ fn bark_sweep_preserves_disabled_ridges_and_invalid_authored_depth() {
     use crate::{pipeline::Inputs, Family};
     let tree = stepped(true, false);
     let mut family = Family::default();
-    let section = |f: &Family| Inputs::grown(f, &tree).surface.params;
+    let section = |f: &Family| Inputs::grown(f, &tree).surface;
     family.material.ridge_scale = 0.04;
     family.material.furrow_strength = 1.0;
-    family.surface.lobe_depth = -0.01;
+    family.surface.cambial_fluting = -0.01;
     assert!(
-        section(&family).validate().is_err(),
-        "negative depth repaired by furrows"
+        section(&family).params.validate().is_err(),
+        "negative cambial fluting repaired by furrows"
     );
-    family.surface.lobe_depth = 0.0;
+    family.surface.cambial_fluting = 0.0;
     for onset in [0.0, 0.25] {
         family.material.mature_radius = onset;
         family.material.mature_furrow_strength = 1.0;
         family.material.ridge_scale = 0.0;
-        assert_eq!(section(&family).lobe_depth, 0.0);
+        assert_eq!(section(&family).extra.furrow_depth, 0.0);
         family.material.ridge_scale = 0.00005;
-        let halfway = section(&family).lobe_depth;
+        let halfway = section(&family).extra.furrow_depth;
         family.material.ridge_scale = 0.0001;
-        assert!(halfway > 0.0 && (2.0 * halfway - section(&family).lobe_depth).abs() < 1e-12);
+        assert!(
+            halfway > 0.0 && (2.0 * halfway - section(&family).extra.furrow_depth).abs() < 1e-12
+        );
     }
 }

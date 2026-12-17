@@ -21,7 +21,6 @@ fn compact_oak() -> Family {
 
 fn reducible_oak() -> Family {
     let mut family = compact_oak();
-    family.surface.lobes = 0;
     family.surface.radial_segments = 24;
     family
 }

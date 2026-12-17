@@ -86,25 +86,25 @@ impl<'w> AttachmentSurface<'w> {
 }
 
 impl AttachmentSurface<'static> {
+    #[cfg(test)]
     pub(crate) fn new(tree: &Tree, height: f64, params: &SurfaceParams) -> Result<Self> {
-        Self::selected(tree, height, params, None)
+        Self::selected_with_extra(tree, height, params, SurfaceExtra::default(), None)
     }
 
-    /// Derive only sweep paths used by the selected shoots. Topology and frames
-    /// are identical to the whole surface, including neighbouring segments.
-    pub(crate) fn selected(
+    pub(crate) fn selected_with_extra(
         tree: &Tree,
         height: f64,
         params: &SurfaceParams,
+        extra: SurfaceExtra,
         selected: Option<&std::collections::BTreeSet<crate::tree::NodeIdentity>>,
     ) -> Result<Self> {
         tree.validate_solved()?;
         params.validate()?;
         crate::pipeline::surface::height(height)?;
         let height = height.max(1e-6);
-        let paths = paths(tree)?;
-        let segments = segments(params);
-        let rounds = angular::Rounds::new(segments, params)?;
+        let mut paths = paths(tree)?;
+        let segments = segments_with_extra(params, extra);
+        let rounds = angular::Rounds::new(segments)?;
         let collars = buttress::trunk_collars(tree, height, params);
         let mut rings = reserved(
             paths
@@ -120,6 +120,7 @@ impl AttachmentSurface<'static> {
             let p = tree.nodes[i].parent.unwrap() as usize;
             distance[i] = distance[p] + tree.nodes[p].position.distance(tree.nodes[i].position);
         }
+        super::vascular::prepare(tree, &mut paths, params, extra, height, &distance, &collars);
         let mut samples = Vec::new();
         let mut frame = Vec::new();
         let mut scratch = Vec::new();
@@ -134,7 +135,16 @@ impl AttachmentSurface<'static> {
             }) {
                 continue;
             }
-            sample_path(tree, height, params, &paths, path, &distance, &mut samples);
+            sample_path(
+                tree,
+                height,
+                params,
+                extra,
+                &paths,
+                path,
+                &distance,
+                &mut samples,
+            );
             let straight = |i: usize| paths.straight_into(id, i);
             frames(
                 &samples,
@@ -153,9 +163,11 @@ impl AttachmentSurface<'static> {
                 &frame,
                 Ring {
                     params,
+                    extra,
                     height,
                     angular,
                     collars: &collars,
+                    sites: super::CambialSite::on(&paths.relief, id as u32),
                 },
                 (shape, path.trunk, false),
                 false,

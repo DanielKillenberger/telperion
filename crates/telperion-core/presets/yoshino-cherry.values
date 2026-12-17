@@ -235,3 +235,6 @@
 # 900 umbels on this tree where a Yoshino wreathes every branchlet.
 /supernatural/enabled = true
 /supernatural/flowering/age14 = 1.0
+
+/material/leafFormVariation = 0.66
+/material/leafChromaVariation = 0.49

@@ -179,15 +179,16 @@ fn a_budget_coarsens_the_error_and_names_it_or_refuses() {
 /// index in range and every vertex finite, its shaped cells included.
 #[test]
 fn every_presets_wood_surfaces_at_a_hero_view() {
-    use crate::pipeline::{clothe, scaffold, Inputs};
+    use crate::pipeline::{executor, grown_envelope, Inputs};
     use crate::presets::{Preset, CATALOGUE, IN_WORK};
     for &(_, id, _, _) in CATALOGUE.iter().chain(IN_WORK) {
-        let family = Preset::from_id(id).unwrap().parameters();
-        let mut tree = scaffold(&family).unwrap();
-        let inputs = Inputs::of(&family, family.skeleton.envelope);
-        clothe(&mut tree, &inputs).unwrap();
+        let mut family = Preset::from_id(id).unwrap().parameters();
+        family.age = family.age.min(20.0);
+        let x = executor::grow(&family).unwrap().expansion().unwrap();
+        let tree = x.tree();
+        let inputs = Inputs::of(&family, grown_envelope(tree));
         let s = inputs.surface;
-        let curve = crate::pipeline::surface::curve(&tree, s.height, &s.params).unwrap();
+        let curve = crate::pipeline::surface::curve(tree, s.height, &s.params).unwrap();
         let top = curve.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
         let middle = Vec3::new(0.0, 0.5 * top, 0.0);
         // The whole height in 720 rows with the stills' margin of 1.15.
@@ -462,9 +463,17 @@ fn trunk_buttress_swells_at_root_azimuth_recesses_in_valleys_and_has_exact_norma
     // Active twisting flutes + trunk buttress: analytical normal matches finite difference
     // across crest and flank because d(width)/ds includes the axial twist derivative of profile.
     curve.height = 12.0;
-    curve.lobes = 6;
-    curve.lobe_depth = 0.1;
-    curve.twist_rate = 2.0;
+    curve.cambial_fluting = 0.7;
+    curve.spiral_grain = 0.6;
+    curve.sites.push(crate::surface::CambialSite {
+        first: 0,
+        direction: [0., 0.4, -0.15],
+        along: 2.,
+        span: 0.75,
+        amplitude: 2.,
+        sharpness: -22.,
+        fold: 2.,
+    });
     for theta_t in [0.0, 0.22] {
         let y = 0.25;
         let p_mid = make_pt(y);
@@ -482,9 +491,8 @@ fn trunk_buttress_swells_at_root_azimuth_recesses_in_valleys_and_has_exact_norma
             n_analytic.dot(n_fd)
         );
     }
-    curve.lobes = 0;
-    curve.lobe_depth = 0.0;
-    curve.twist_rate = 0.0;
+    curve.cambial_fluting = 0.0;
+    curve.spiral_grain = 0.0;
 
     // Non-trunk runs (branches and roots) never receive trunk buttress modulation.
     let (pos_branch, _) = curve.vertex(&p0, 0.0, 0.0, false, false);
@@ -515,7 +523,7 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
         tube: true,
     };
     let mut mesh = Tessellation::default();
-    curve.polygon(&ring, false, true, &mut mesh);
+    curve.polygon(&ring, false, true, 0, &mut mesh);
     assert_eq!(mesh.radii.len(), 16);
     for k in 0..16 {
         let expected_angle = (std::f64::consts::TAU * k as f64 / 16.0) as f32;
@@ -665,4 +673,51 @@ fn a_ribbons_edges_stand_at_the_stroke() {
             "{distance} m: {widest} m for {expected} m"
         );
     }
+}
+
+#[test]
+fn structural_exit_meets_parent_with_its_normal() {
+    let point = |centre, radius, along, normal, binormal| CurvePoint {
+        centre,
+        radius,
+        along,
+        normal,
+        binormal,
+        sky_visibility: 1.,
+    };
+    let run = |first, count, trunk, largest_radius| CurveRun {
+        first,
+        count,
+        trunk,
+        largest_radius,
+        parent: if trunk { u32::MAX } else { 0 },
+        section: None,
+        root: false,
+    };
+    let mut points = vec![
+        point(Vec3::ZERO, 0.5, 0., Vec3::Z, Vec3::X),
+        point(Vec3::Y * 4., 0.5, 4., Vec3::Z, Vec3::X),
+    ];
+    for i in 0..=100 {
+        let x = i as f64 / 100.;
+        points.push(point(Vec3::new(x, 2., 0.), 0.12, 2. + x, Vec3::Y, Vec3::Z));
+    }
+    let curve = Curve::of_runs(points, vec![run(0, 2, true, 0.5), run(2, 101, false, 0.12)]);
+    let mut t = Tessellation::default();
+    curve.polygon(
+        &Ring {
+            point: curve.points[52],
+            slope: 0.,
+            sides: 32,
+            shape: None,
+            tube: true,
+        },
+        false,
+        false,
+        2,
+        &mut t,
+    );
+    assert!((t.positions[0] - 0.5).abs() < 0.00012);
+    assert!(t.normals[0] > 0.999, "parent dot {}", t.normals[0]);
+    assert!(t.positions[1] > 2.14);
 }

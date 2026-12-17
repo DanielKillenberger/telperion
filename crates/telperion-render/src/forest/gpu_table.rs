@@ -37,7 +37,7 @@ pub(crate) struct ForestTreeGpu {
     pub crown_max_phase: [f32; 4],
     /// 1-cantilever local trunk sway state: `(bend_x, bend_z, gust, inv_height)`.
     pub wind_sway: [f32; 4],
-    /// Fluted trunk cross-section shape: `(lobe_depth, twist_rate, lobes, inv_curve_height)`.
+    /// Cambial fluting cross-section shape: `(cambial_fluting, spiral_grain, furrow_depth, inv_curve_height)`.
     pub curve_shape: [f32; 4],
     /// Shared hierarchical wind & detail glide: `(limb_base, limb_count, wind_blend, detail_blend)`.
     pub wind_meta: [f32; 4],
@@ -136,7 +136,7 @@ pub(crate) struct ForestMaterialGpu {
     pub lichen: [f32; 4],
     pub blade_surface: [f32; 4],
     pub bark_tint: [f32; 4],
-    /// Height-graded bark maturation: `(upper_bark_height, upper_bark_span, 0, 0)`.
+    /// Height-graded bark maturation: `(upper_bark_height, upper_bark_span, form variation, chroma variation)`.
     pub bark_height: [f32; 4],
     /// Zero-based bark_atlas_layer, leaf_atlas_layer and two reserved words.
     pub atlas_layers: [u32; 4],
@@ -255,7 +255,12 @@ impl ForestMaterialGpu {
                 m.crest_blue * m.crest_strength - m.fissure_blue * m.fissure_strength,
                 m.directional_occlusion,
             ),
-            bark_height: v4(m.upper_bark_height, m.upper_bark_span, 0.0, 0.0),
+            bark_height: v4(
+                m.upper_bark_height,
+                m.upper_bark_span,
+                m.leaf_form_variation,
+                m.leaf_chroma_variation,
+            ),
         }
     }
 }

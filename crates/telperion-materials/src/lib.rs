@@ -2,6 +2,7 @@
 //! close-up PBR shader math shared between WebGPU (`telperion-render`) and
 //! Unreal Engine 5 (`telperion-ffi` + `plugins/unreal/Telperion`).
 
+pub mod frame;
 pub mod inputs;
 
 /// Canonical WGSL shader sources owned by core.
@@ -79,6 +80,8 @@ mod tests {
             "bark_ibl_ggx_weights",
             "leaf_alpha_eval",
             "leaf_pigment",
+            "shaft_seed",
+            "leaf_offset",
             "cuticle_glint",
             "leaf_optical_transmittance",
             "leaf_anthocyanin_diffuse_lift",

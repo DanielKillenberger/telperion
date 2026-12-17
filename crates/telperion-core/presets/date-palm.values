@@ -6,25 +6,10 @@
 # down are tuning revision 3 of fn-80's live run unless a comment says
 # otherwise; the owner accepted the palm on them in the harness on
 # 2026-09-24 (fn-82).
-/skeleton/habit/lateralOrders = 0
-/skeleton/habit/apicalDominance = 0.85
-/skeleton/habit/lateralsPerStation = 1
-/skeleton/habit/riseSecondary = -1.0
-/skeleton/habit/crookedness = 1.5
-/skeleton/habit/attractorWeight = 0.625
-/skeleton/bias/gravitropism = 0.25
-/skeleton/bias/lean = 0.02
 /skeleton/bias/supernatural/writheWavelength = 0.35
 
 /skeleton/twigs/twig/diameter = 0.007
-/skeleton/twigs/hang = 2.75
-/skeleton/twigs/sag = 1.0
-/skeleton/twigs/maxDroop = 8.6
-/skeleton/twigs/pendulousLength = 2.75
-/skeleton/twigs/curtainDrop = 0.15
-/skeleton/twigs/curtainStepClearance = 0.725
 /radii/trunkRadius = 0.013
-/radii/lengthTaper = 0.25
 /surface/flareRadius = 1.28
 
 # The crown (fn-109): a rosette of pinnate fronds at the apex and
@@ -112,7 +97,6 @@
 
 # The skirt hangs against the trunk, the deepest place inside the
 # crown's envelope, where the default shell cull drops most of it.
-/shellDepth = 0.85
 
 # Bark: warm weathered fibrous brown palm trunk and leaf bases
 # (fn-383 Rung 2A polish).
@@ -231,3 +215,6 @@
 /traits/form/twigPlagiotropy = 0.0
 /traits/form/twigLightSeek = 0.0
 /traits/form/twigForkProb = 0.0
+
+/material/leafFormVariation = 0.25
+/material/leafChromaVariation = 0.34

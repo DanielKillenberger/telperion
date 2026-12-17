@@ -126,7 +126,8 @@ const sculpt: Record<string, SculptRow[]> = {
   Bark: [
     ["Roughness", "/material/barkRoughness"],
     ["Furrows", "/material/furrowStrength"],
-    ["Spiral", "/surface/twistRate", [-3, 3]],
+    ["Cambial fluting", "/surface/cambialFluting"],
+    ["Spiral grain", "/surface/spiralGrain"],
   ],
   Leaves: [
     ["Leaf size", "/canopy/size", [0, 4]],

@@ -79,9 +79,11 @@ impl Curve {
 /// Words in one packed cluster, as the GPU passes read it: its first point
 /// and count, its run's first point and count, its flags (1 the run's first
 /// cluster, 2 its last, 4 a shaped run, 8 a trunk's run, 16 a surface root
-/// run, the section's index from bit 8), its
-/// sphere's centre and reach, its largest radius and its six ring-level
-/// errors (fn-208).
+/// run, 32 a run with sites, 64 local shoulder or callus relief,
+/// 128 a fillet, section, site or fillet row index from bit 8), its
+/// sphere's centre and reach, its largest radius and six ring-level errors.
+/// On filleted clusters word 10 holds the affected span mask in place of
+/// the implicit zero error at level zero.
 pub const CLUSTER_WORDS: usize = 16;
 /// Floats in one packed section: origin, axis, radial, across, the two
 /// corners, the flatness and three rings of reach, rise and scale, padded.
@@ -95,11 +97,31 @@ impl Curve {
             let run = &self.runs[c.run as usize];
             let first = i == 0 || self.clusters[i - 1].run != c.run;
             let last = self.clusters.get(i + 1).is_none_or(|n| n.run != c.run);
-            let flags = u32::from(first)
+            let mut flags = u32::from(first)
                 | (u32::from(last) << 1)
                 | (u32::from(run.trunk) << 3)
                 | (u32::from(run.root) << 4)
                 | run.section.map_or(0, |s| 4 | (s << 8));
+            if run.section.is_none() && !self.sites.is_empty() {
+                let offset = self.sites.partition_point(|s| s.first < run.first);
+                if self.sites.get(offset).is_some_and(|s| s.first == run.first) {
+                    // A 28-float row per site fits the section binding before
+                    // its index can reach the 24-bit cluster field.
+                    // Only localized
+                    // deposits need the short crease subdivision interval.
+                    if super::CambialSite::on(&self.sites, run.first)
+                        .iter()
+                        .any(|s| !s.strand())
+                    {
+                        flags |= 64;
+                    }
+                    flags |= 32 | (((self.sections.len() + offset) as u32) << 8);
+                }
+            }
+            if let Some((k, _)) = self.cluster_fillet(c) {
+                let index = self.sections.len() + self.sites.len() + super::Fillet::SECTIONS * k;
+                flags = (flags & 255) | 128 | ((index as u32) << 8);
+            }
             let f = |v: f64| (v as f32).to_bits();
             let mut words = [
                 c.first,
@@ -110,7 +132,7 @@ impl Curve {
                 f(c.centre.x),
                 f(c.centre.y),
                 f(c.centre.z),
-                f(c.reach),
+                f(self.cluster_reach(c)),
                 f(c.largest_radius),
                 0,
                 0,
@@ -121,6 +143,15 @@ impl Curve {
             ];
             for (k, e) in c.errors.iter().enumerate() {
                 words[10 + k] = e.to_bits();
+            }
+            // Level zero always retains every point. Use its otherwise
+            // constant word as a mask of spans crossing a fillet so the
+            // count pass need not bind the section store.
+            if let Some((_, f)) = self.cluster_fillet(c) {
+                let span = &self.points[c.first as usize..(c.first + c.count) as usize];
+                words[10] = span.windows(2).enumerate().fold(0, |m, (k, p)| {
+                    m | (u32::from(f.overlaps(p[0].along, p[1].along)) << k)
+                });
             }
             out.push(words);
         }

@@ -1048,6 +1048,7 @@ fn convert_parts(
         tree.basal_maturity = Some(smoothstep(0.04, 0.20, max_basal_eff_r / r_ref.max(1e-6)));
     }
     apply_scale(&mut tree, scale);
+    super::storage::tissue(arena, &mut tree, &seg_first_node, &seg_tip_node, age, scale);
     apply_writhe_bias(&mut tree, bias, seed);
     tree.root_wood_radius = if collar.wood_radius == 1.0 || tree.nodes.is_empty() {
         0.0

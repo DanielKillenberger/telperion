@@ -2,6 +2,7 @@ import type { Family } from "telperion/presets";
 import type { Growth, Submitted } from "@telperion/render";
 import { wire } from "telperion/internal/wire";
 import { isOpen, type CutEvent, type CutOutcome, type Environment } from "@telperion/render/environment";
+import { drawWithWorker, type WorkerRunner } from "./grow-worker-run";
 
 /* ------------------------------------------------------------------ *
  * THE TREE GROWS IN (fn-270 R6; host rulings, 2026-10-14)
@@ -283,6 +284,7 @@ export interface Hooks {
 
 /** The stage, as a run asks it. */
 export interface Stage extends Grower {
+  submitStudio?(family: Family, packet: Uint8Array): Submitted;
   waiting(): boolean;
   frame(): void;
 }
@@ -290,14 +292,25 @@ export interface Stage extends Grower {
 /** The stage's run of one request (`latestBuild`'s): `encode` makes the
  *  params the family the renderer takes. A stage still waiting to be framed
  *  follows the tree as it grows. A run a newer request abandoned rejects,
- *  and `latestBuild` reports nothing of it. */
-export function stageRun<P>(stage: Stage, held: Held, encode: (params: Job<P>["params"]) => Family, hooks: Hooks) {
+ *  and `latestBuild` reports nothing of it. When `runner` is supplied and the
+ *  stage supports `submitStudio`, all CPU botanical growth runs off-thread in
+ *  the Studio growth Web Worker. */
+export function stageRun<P>(
+  stage: Stage,
+  held: Held,
+  encode: (params: Job<P>["params"]) => Family,
+  hooks: Hooks,
+  runner?: WorkerRunner,
+) {
   return async ({ params, kind, scene }: Job<P>, current: () => boolean): Promise<Submitted & { buildMs: number }> => {
     const family = encode(params);
     const follow = stage.waiting();
     try {
       const started = performance.now();
-      const submitted = await draw(stage, held, kind, family, {
+      if (kind !== "build" && current()) {
+        hooks.growing(kind === "year" ? "Playing year…" : "Growing…");
+      }
+      const pace: Pace = {
         current,
         wait: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
         drawn: (at, _, wound) => {
@@ -307,7 +320,10 @@ export function stageRun<P>(stage: Stage, held: Held, encode: (params: Job<P>["p
         },
         note: (text) => { if (current()) hooks.growing(text); },
         cut: (event, outcome) => { if (current()) hooks.cut?.(event, outcome); },
-      }, scene);
+      };
+      const submitted = runner && stage.submitStudio
+        ? await drawWithWorker({ submitStudio: stage.submitStudio }, held, kind, family, pace, runner, scene)
+        : await draw(stage, held, kind, family, pace, scene);
       if (submitted === null) throw new Error("abandoned for a newer request");
       const buildMs = performance.now() - started;
       if (kind === "build") hooks.built(buildMs);

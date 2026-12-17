@@ -1,0 +1,30 @@
+--- a/scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp
++++ b/scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp
+@@ -1032,6 +1032,27 @@
+     const double GpuFrameMs = (BenchTotalSec * 1000.0) / static_cast<double>(BenchFrames);
+     const double GpuFps = GpuFrameMs > 1e-6 ? (1000.0 / GpuFrameMs) : 0.0;
+     const double CpuTickMs = (CpuTickSumSec * 1000.0) / static_cast<double>(BenchFrames);
++
++    // Supplemental measurement after the unchanged 120-frame guard window.
++    // Run 15 more synchronized windows at the same pose and fixed time step.
++    for (int32 Window = 0; Window < 15; ++Window)
++    {
++        const double Start = FPlatformTime::Seconds();
++        double Tick = 0.0;
++        for (int32 f = 0; f < BenchFrames; ++f)
++        {
++            const double T0 = FPlatformTime::Seconds();
++            AdvanceWorldTick(1.0f / 60.0f);
++            Tick += FPlatformTime::Seconds() - T0;
++            CapComp->CaptureScene();
++            FlushRenderingCommands();
++        }
++        WaitGpuIdle();
++        const double End = FPlatformTime::Seconds();
++        UE_LOG(LogTelperionVisualQA, Display,
++            TEXT("Steady120 window=%d frame_ms=%.5f tick_ms=%.5f"),
++            Window, (End - Start) * 1000.0 / BenchFrames, Tick * 1000.0 / BenchFrames);
++    }
+
+     // 5b. Secondary Japanese Maple capture (age 20, seed 42 — matching WebGPU path_b_parity.rs):
+     //     verifies crisp 1024^2 SDF BLEND_Masked 7-ray palmate leaves, smooth maple bark close-up,

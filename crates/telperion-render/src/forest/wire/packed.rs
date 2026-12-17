@@ -27,7 +27,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 3;
+const VERSION: u32 = 7;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
 const HAS_VOLUMETRIC_SKY: u8 = 4;
@@ -339,6 +339,10 @@ fn validate_curve(points: &[CurvePointGpu], segments: &[CurveSegmentGpu]) -> Res
     } else if first_p0 != 0 {
         return Err(invalid("packed tree curve does not start at point zero"));
     }
+    let end = (segments.last().unwrap().p0 as usize).saturating_add(2);
+    if end > n_pts || !crate::forest::curve_arena::sites::valid_tail(&points[end..], segments) {
+        return Err(invalid("invalid packed curve site directory"));
+    }
     for seg in segments {
         if !has_collars && (seg.flags & FLAG_TRUNK_COLLARS) != 0 {
             return Err(invalid(
@@ -346,15 +350,13 @@ fn validate_curve(points: &[CurvePointGpu], segments: &[CurveSegmentGpu]) -> Res
             ));
         }
         let p0 = seg.p0 as usize;
-        if p0 < first_p0 || p0.saturating_add(2) > n_pts {
+        if p0 < first_p0 || p0.saturating_add(2) > end {
             return Err(invalid(
                 "packed tree curve segment point index out of bounds",
             ));
         }
     }
-    if (segments.last().unwrap().p0 as usize).saturating_add(2) != n_pts {
-        return Err(invalid("packed tree curve segments do not span all points"));
-    }
+
     Ok(())
 }
 
@@ -452,6 +454,52 @@ mod tests {
         let blade = anatomy(&built.foliage.element).unwrap();
         let tree = PackedTree::of(&built, blade, full_wood, DEFAULT_RESIDENT_PREFIX).unwrap();
         (tree, built.foliage.element)
+    }
+
+    #[test]
+    fn packed_tree_wire_round_trips_site_directory() {
+        let mut f = telperion_core::presets::Preset::OregonWhiteOak.parameters();
+        f.age = 30.;
+        f.traits.wood.storage_focus = 0.9;
+        f.traits.wood.storage_parenchyma = 11.5;
+        f.surface.cambial_fluting = 0.8;
+        let built = mesh::drawn(&f).unwrap();
+        for full in [false, true] {
+            let blade = anatomy(&built.foliage.element).unwrap();
+            let mut tree = PackedTree::of(&built, blade, full, DEFAULT_RESIDENT_PREFIX).unwrap();
+            let bytes = encode_packed_tree(&tree, &built.foliage.element).unwrap();
+            assert_eq!(decode_packed_tree(&bytes).unwrap().tree, tree);
+            let tail = tree.segments.last().unwrap().p0 as usize + 2;
+            assert!(tail < tree.points.len());
+            let h = (tail + 1..=tail + tree.points[tail][1] as usize)
+                .find(|&i| tree.points[i][5] != 0)
+                .unwrap();
+            let offset = tree.points[h][4];
+            tree.points[h][4] = u32::MAX;
+            assert!(validate_curve(&tree.points, &tree.segments).is_err());
+            tree.points[h][4] = offset;
+            let k = tail + offset as usize;
+            let radius = tree.points[k][1];
+            tree.points[k][1] = f32::NAN.to_bits();
+            assert!(validate_curve(&tree.points, &tree.segments).is_err());
+            tree.points[k][1] = radius;
+            let index = tree
+                .points
+                .iter()
+                .enumerate()
+                .skip(tail + 1 + tree.points[tail][1] as usize)
+                .find(|(_, v)| f32::from_bits(v[6]) < 0.)
+                .unwrap()
+                .0;
+            let row = tree.points[index];
+            for (field, value) in [(6, 0.), (4, 0.), (7, 0.), (6, -99.), (1, f32::NAN)] {
+                tree.points[index][field] = value.to_bits();
+                assert!(validate_curve(&tree.points, &tree.segments).is_err());
+                tree.points[index] = row;
+            }
+            tree.points[tail][1] = u32::MAX;
+            assert!(validate_curve(&tree.points, &tree.segments).is_err());
+        }
     }
 
     #[test]
@@ -593,6 +641,11 @@ mod tests {
         forged[pos] ^= 0xff;
         let forged_wire = decode_packed_tree(&forged).unwrap();
         assert!(forged_wire.element().is_err());
+        // Previous packed version (v3, retired lobe layout) is rejected by name.
+        let mut v3 = bytes.clone();
+        v3[4..8].copy_from_slice(&3u32.to_le_bytes());
+        assert!(decode_packed_tree(&v3).is_err());
+
         // A mesh on the mesh wire is not a packed tree, nor the reverse.
         assert!(crate::forest::wire::decode_tree_mesh(&bytes).is_err());
         // A count past the payload is refused before anything is allocated.

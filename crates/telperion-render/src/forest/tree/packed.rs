@@ -25,7 +25,7 @@ use crate::{
 pub(crate) struct PackedTree {
     pub(crate) bounds: Bounds,
     pub(crate) motion: MotionRig,
-    /// Lobe depth, twist rate, lobes and one over the curve's height.
+    /// Cambial fluting, spiral grain, furrow depth, and `1 / height`.
     pub(crate) curve_shape: [f32; 4],
     pub(crate) section_roundness: f64,
     pub(crate) leaf_reference: Reference,
@@ -68,13 +68,21 @@ impl PackedTree {
         };
         let volumetric_sky = !mesh.foliage.instances.sky_visibility.is_empty()
             || curve.points.iter().any(|p| p.sky_visibility < 0.999);
+        // Flush subnormal f32 values to 0.0 so CPU packing and WGSL (which may
+        // flush subnormals to zero on GPUs) agree on the `cambial_f32 > 0.0` discriminator.
+        let raw_cambial = curve.cambial_fluting as f32;
+        let cambial_f32 = if raw_cambial >= f32::MIN_POSITIVE {
+            raw_cambial
+        } else {
+            0.0
+        };
         Ok(Self {
             bounds: mesh.bounds,
             motion: mesh.motion,
             curve_shape: [
-                curve.lobe_depth as f32,
-                curve.twist_rate as f32,
-                curve.lobes as f32,
+                cambial_f32,
+                curve.spiral_grain as f32,
+                curve.furrow_depth as f32,
                 inverse_height as f32,
             ],
             section_roundness: element.section_roundness,
@@ -321,5 +329,51 @@ mod tests {
             assert_eq!(a.world_bounds, b.world_bounds);
         }
         assert_eq!(fresh.table.trees(), grown.table.trees());
+    }
+
+    #[test]
+    fn forest_tree_keeps_exact_f32_furrow_across_fluting_and_seed() {
+        use telperion_core::presets::Preset;
+        let mut oak = Preset::OregonWhiteOak.parameters();
+        oak.age = 15.0;
+        let mesh = telperion_core::mesh::drawn(&oak).unwrap();
+        let blade = crate::material_atlas::Anatomy::from_element(&mesh.foliage.element).unwrap();
+        let packed = PackedTree::of(&mesh, blade, true, 1.0).unwrap();
+        assert_eq!(packed.curve_shape[0], 0.0);
+        assert_eq!(packed.curve_shape[1], 0.0);
+        // Dormant trees store full-precision f32 furrow_depth with zero quantization.
+        assert_eq!(
+            packed.curve_shape[2].to_bits(),
+            (mesh.curve.furrow_depth as f32).to_bits(),
+            "dormant furrow depth must stay bit-exact f32"
+        );
+
+        // The seed no longer displaces any precision from the depth.
+        for seed in [8192, 16383] {
+            let mut active = oak.clone();
+            active.skeleton.seed = seed;
+            active.surface.cambial_fluting = 0.65;
+            let m = telperion_core::mesh::drawn(&active).unwrap();
+            let p = PackedTree::of(&m, blade, true, 1.).unwrap();
+            assert_eq!(
+                p.curve_shape[2].to_bits(),
+                (m.curve.furrow_depth as f32).to_bits()
+            );
+        }
+
+        // Subnormal or underflowing f64 cambial_fluting flushes cleanly to dormant layout.
+        for tiny in [1e-50_f64, f64::from(f32::MIN_POSITIVE) * 0.5] {
+            let mut sub = oak.clone();
+            sub.skeleton.seed = 8192;
+            sub.surface.cambial_fluting = tiny;
+            let m = telperion_core::mesh::drawn(&sub).unwrap();
+            let p = PackedTree::of(&m, blade, true, 1.0).unwrap();
+            assert_eq!(p.curve_shape[0], 0.0, "tiny={tiny} must flush to 0.0");
+            assert_eq!(
+                p.curve_shape[2].to_bits(),
+                (m.curve.furrow_depth as f32).to_bits(),
+                "tiny={tiny} must store raw f32 furrow_depth, never packed seed"
+            );
+        }
     }
 }

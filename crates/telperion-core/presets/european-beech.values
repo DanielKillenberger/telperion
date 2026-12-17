@@ -14,19 +14,6 @@
 # leaving at 65 degrees. Side branches run two thirds of their limb and
 # leave it level with its own heading, which is what widens the lower
 # crown: the limbs themselves stay close to the core.
-/skeleton/habit/apicalDominance = 0.8
-/skeleton/habit/whorlStrength = 0.15
-/skeleton/habit/leaderInternode = 2.6
-/skeleton/habit/lateralsPerStation = 2
-/skeleton/habit/lateralPitch = 28.0
-/skeleton/habit/pitchVariation = 6.0
-/skeleton/habit/risePrimary = 0.1
-/skeleton/habit/crookedness = 3.0
-/skeleton/habit/lateralSpacing = 2.0
-/skeleton/habit/lateralLengthRatio = 0.65
-/skeleton/habit/attractorWeight = 0.0
-/skeleton/habit/twigTipTaper = 0.25
-/skeleton/habit/sheddingThreshold = 0.0
 
 # An upright oval, widest a little below the middle of the crown and
 # rounding to its top (B-BARE: width over height about 0.74). The shell
@@ -35,23 +22,17 @@
 # A beech's crown is lumpy where its limbs end and hollow where they
 # do not. Four or five broad lobes around a wavelength most of the
 # tree's own height, at not quite a fifth of the radius.
-/skeleton/bias/gravitropism = 0.0
-/skeleton/bias/lean = 0.0
 
 # The twig law is two generations deep and says so: a lateral born at
 # generation two is a twig whatever the pipe model left its radius.
-/skeleton/twigs/generations = 2
-/skeleton/twigs/laterals = 4
 
 # The twig layer starts on wood under 0.28 of the trunk's radius, so the
 # side branches of steep limbs carry shoots along most of their length
 # and the crown's inside is not bare wood under a shell of leaves.
-/skeleton/twigs/limbRadius = 0.28
 
 # Four twig laterals a station fill the crown; a twig a quarter of its
 # parent's length pays for them and for the wider twig layer, so the
 # heaviest protocol seed stays well under the node ceiling.
-/skeleton/twigs/lengthRatio = 0.23
 
 # Short shoots carry most of the leaves, so the long shoots only have
 # to spread the crown: each stands out at 40 degrees, rising with the
@@ -61,10 +42,7 @@
 # 6 mm, 15, 25 and 35 mm (fn-248). Two-ranked at 32 degrees with a leaf
 # every 2 cm, every spray was a flat frond and the crown read as a hemlock
 # (owner and host, round 11).
-/skeleton/twigs/angle = 40.0
-/skeleton/twigs/divergence = 137.5
 /skeleton/twigs/twig/internodeLength = 0.025
-/skeleton/twigs/twig/bearingDiameter = 0.03
 
 # A trunk a little over a metre through at breast height, a third of
 # the default taper per metre, and a fork exponent of 2.9: a parent's
@@ -75,8 +53,6 @@
 # collapsed the twig layer; under these steep limbs every protocol seed
 # grows its whole twig layer.
 /radii/trunkRadius = 0.016
-/radii/lengthTaper = 0.2
-/radii/forkExponent = 2.9
 
 # The flare carries the beech’s broad, shallow lateral ridges.
 /surface/flareRadius = 1.95
@@ -89,7 +65,6 @@
 /element/baseFullness = 0.75
 /element/tipSharpness = 0.7
 /element/axialSegments = 6
-/shellDepth = 1.0
 
 # Each limb system keeps a leaf mass of its own (fn-54): the leaves are
 # thinned within a quarter of the way from the wall between two
@@ -301,3 +276,6 @@
 /traits/roots/reach = 9.0
 /traits/roots/sinuosity = 0.5
 /traits/roots/forking = 0.4
+
+/material/leafFormVariation = 0.65
+/material/leafChromaVariation = 0.54

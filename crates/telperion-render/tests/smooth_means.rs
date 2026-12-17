@@ -40,7 +40,8 @@ fn sample(share: f32) -> Option<(Vec<[f32; 4]>, [f32; 4])> {
             "@group(0) @binding(0) var<uniform> u: Uniforms;",
             "var<private> u: Uniforms;",
         )
-    ) + include_str!("../src/shaders/bark.wgsl")
+    ) + include_str!("../src/shaders/chart.wgsl")
+        + include_str!("../src/shaders/bark.wgsl")
         + include_str!("../src/shaders/plates.wgsl")
         + include_str!("../src/shaders/smooth.wgsl")
         + &PROBE.replace("SHARE", &format!("{share:?}"));

@@ -47,38 +47,24 @@ describe("the opening tree", () => {
 
 describe("carried native controls", () => {
   it("keeps the Ordinary baseline natural and every carried trait a number", () => {
-    expect(DEFAULT_PARAMS.family.skeleton.bias.supernatural.enabled).toBe(false);
-    /* The habit is the Ordinary row of the trait table, twenty-three numbers
-       and no tag. Written out rather than compared to itself: the panel
-       shows the owner these values, and a row the core moves under it is
-       a different default tree than the one the harness was tuned on. */
-    expect(DEFAULT_PARAMS.family.skeleton.habit).toEqual({
-      reachProbeSteps: 96,
-      apicalDominance: 0.5,
-      whorlStrength: 0.3,
-      leaderInternode: 1.5,
-      lateralsPerStation: 3,
-      lateralPitch: 60,
-      pitchVariation: 15,
-      pitchByHeight: 0,
-      raggedReach: 0,
-      risePrimary: 0.05,
-      riseSecondary: 0,
-      crookedness: 12,
-      lateralSpacing: 0.9,
-      lateralLengthRatio: 0.4,
-      lateralOrders: 3,
-      attractorWeight: 1,
-      twigTipTaper: 1,
-      sheddingThreshold: 0.45,
-      codominance: 0,
-      forkHeight: 0,
-      forkHeightSpread: 0,
-      forkWays: 2,
-      forkDivergence: 90,
-      forkLean: 26,
-      forkLeanSpread: 0,
+    expect(DEFAULT_PARAMS.family.skeleton.bias.supernatural).toEqual({
+      enabled: false,
+      writheAmplitude: 0,
+      writheWavelength: 0.45,
+      spiralRate: 0,
+      maxWritheMagnitude: 0.9,
     });
+    expect(DEFAULT_PARAMS.family.skeleton.twigs.twig).toEqual({
+      diameter: 0.005,
+      internodeLength: 0.02,
+      stationsPerInternode: 1,
+    });
+    expect(DEFAULT_PARAMS.family.radii).toEqual({ trunkRadius: 0.02 });
+    // Retired legacy scaffold groups and shellDepth are gone from the wire.
+    expect(DEFAULT_PARAMS.family).not.toHaveProperty("shellDepth");
+    expect(DEFAULT_PARAMS.family.skeleton).not.toHaveProperty("habit");
+    expect(DEFAULT_PARAMS.family.skeleton).not.toHaveProperty("envelope");
+    expect(DEFAULT_PARAMS.family.skeleton).not.toHaveProperty("growth");
     // The leaf and the way it sits on its shoot are rows as well.
     expect(DEFAULT_PARAMS.family.element).toMatchObject({ lobeCount: 0, lobeDepth: 0, sectionRoundness: 0 });
     expect(DEFAULT_PARAMS.family.canopy).toMatchObject({ forwardLean: 0, leanRise: 0, surfaceContact: 0 });

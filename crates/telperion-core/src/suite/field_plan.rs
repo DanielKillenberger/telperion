@@ -1,34 +1,38 @@
 //! The field read from the leaf plan: conservative against the leaves the
 //! CPU placement retains, exact in its count estimates over a grid, and
 //! honest about limbs. A cube is asked as the middle cell of a grid of three.
-use super::specimens;
 use telperion_core::{
     envelope::Envelope,
     field::{self, Frame, Grid, Occupancy},
     foliage::{self, plan, transform_point, CanopyParams, Element, Instances, TwigPlacement},
     math::Vec3,
+    pipeline,
     presets::{Family, Preset},
     surface::SurfaceParams,
     tree::{Node, NodeKind, Tree},
 };
 
-/// The scaffold's species the plan is judged on: the oak and spruce it was
-/// judged on are engine presets now, whose trees the scaffold no longer
-/// grows (fn-198); the birch and the ordinary tree are.
 const SPECIES: [&str; 2] = ["silver-birch", "ordinary"];
 
 struct Subject {
     tree: Tree,
+    envelope: Envelope,
     element: Element,
     plan: plan::Plan,
 }
 fn subject(id: &str) -> (Family, Subject) {
-    let family = Preset::from_id(id).unwrap().parameters();
-    let tree = specimens::tree(&family);
+    let mut family = Preset::from_id(id).unwrap().parameters();
+    family.age = 15.0;
+    let x = pipeline::executor::grow(&family)
+        .unwrap()
+        .expansion()
+        .unwrap();
+    let tree = x.tree().clone();
+    let envelope = pipeline::grown_envelope(&tree);
     let element = foliage::build_element(family.element).unwrap();
     let plan = plan::plan(
         &tree,
-        family.skeleton.envelope,
+        envelope,
         family.canopy,
         Some(TwigPlacement::of(&family).unwrap()),
         &family.surface,
@@ -42,6 +46,7 @@ fn subject(id: &str) -> (Family, Subject) {
         family,
         Subject {
             tree,
+            envelope,
             element,
             plan,
         },
@@ -49,21 +54,14 @@ fn subject(id: &str) -> (Family, Subject) {
 }
 /// The leaves the CPU placement retains, as the binding's foliage output does.
 fn retained(family: &Family, s: &Subject) -> Instances {
-    let placed = foliage::place_on_surface(
+    foliage::place_on_surface(
         &s.tree,
-        family.skeleton.envelope,
+        s.envelope,
         family.skeleton.seed,
         family.canopy,
         Some(TwigPlacement::of(family).unwrap()),
         &family.surface,
         foliage::Reference::grown(&s.tree, foliage::Reach::of(family).unwrap()),
-    )
-    .unwrap();
-    foliage::cull(
-        placed,
-        &s.element,
-        family.skeleton.envelope,
-        family.shell_depth,
     )
     .unwrap()
 }

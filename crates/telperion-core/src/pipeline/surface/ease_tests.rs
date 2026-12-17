@@ -4,7 +4,7 @@
 //! every growth unit draws no ring, and a stem that thins steadily is drawn
 //! wider than its radius by about half its thinning over that reach. Each
 //! girth reads only the run's radii and distances up to it.
-use super::{paths::paths, samples::sample_path, Sample, SurfaceParams};
+use super::{samples::sample_path, shoulders::paths, Sample, SurfaceParams};
 use crate::{
     math::Vec3,
     tree::{Node, Tree},
@@ -74,7 +74,16 @@ fn trunk(tree: &Tree) -> Vec<Sample> {
     };
     let run = paths.runs.iter().find(|r| r.trunk).unwrap();
     let mut samples = Vec::new();
-    sample_path(tree, 18.0, &params, &paths, run, &distance, &mut samples);
+    sample_path(
+        tree,
+        18.0,
+        &params,
+        super::SurfaceExtra::default(),
+        &paths,
+        run,
+        &distance,
+        &mut samples,
+    );
     samples.split_off(samples.len() - (run.end - run.start))
 }
 

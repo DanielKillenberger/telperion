@@ -23,7 +23,33 @@ pub(crate) const PREPASS_MAX_COARSEST_TRIS: u32 = 64;
 /// instance any more: the placement is looked up, not fed in.
 const POSITION: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
 const NORMAL: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![1 => Float32x3];
-const COORD: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![2 => Float32x2];
+const COORD: [wgpu::VertexAttribute; 2] = wgpu::vertex_attr_array![2 => Float32x2, 3 => Float32x4];
+
+/// One interleaved template format for camera, shadow and creek reflection.
+pub(crate) fn vertex_layout() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] {
+    let vertex = |attributes, floats: u64| {
+        Some(wgpu::VertexBufferLayout {
+            array_stride: floats * size_of::<f32>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes,
+        })
+    };
+    [vertex(&POSITION, 3), vertex(&NORMAL, 3), vertex(&COORD, 6)]
+}
+
+pub(crate) fn coordinates(element: &Element) -> Vec<f32> {
+    let frames = telperion_materials::frame::frames(
+        &element.positions,
+        &element.coords,
+        &element.indices,
+        &element.level_indices,
+    );
+    let uv = buffer::attributes(&element.coords, element.positions.len() * 2);
+    uv.chunks_exact(2)
+        .zip(frames)
+        .flat_map(|(c, [x, y, z, w])| [c[0], c[1], x, y, z, w])
+        .collect()
+}
 
 /// The element's own vertex normals, area-weighted over the triangles that
 /// share each vertex. The core ships positions and indices only, and a leaf
@@ -128,13 +154,6 @@ impl FoliagePipelines {
         output: crate::pass::Surface,
     ) -> Self {
         let shader = crate::shaders::module(gpu, "foliage", crate::shaders::foliage());
-        let vertex = |attributes, floats: u64| {
-            Some(wgpu::VertexBufferLayout {
-                array_stride: floats * size_of::<f32>() as u64,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes,
-            })
-        };
         let select = SelectPipelines::new(gpu);
         let groups = [
             Some(layout),
@@ -142,7 +161,7 @@ impl FoliagePipelines {
             Some(shadow.layout()),
             Some(wind),
         ];
-        let buffers = [vertex(&POSITION, 3), vertex(&NORMAL, 3), vertex(&COORD, 2)];
+        let buffers = vertex_layout();
         let depth = crate::pass::prepass_pipeline(
             gpu,
             &groups,
@@ -286,7 +305,7 @@ impl FoliagePipelines {
                 ],
                 shadow.module(),
                 "foliage",
-                &[vertex(&POSITION, 3), vertex(&COORD, 2)],
+                &buffers,
                 "foliage shadow",
             ),
             select,
@@ -408,8 +427,21 @@ impl Foliage {
     }
 
     pub fn submit(&mut self, gpu: &Gpu, foliage: &mesh::Foliage, level: Level) -> Option<Bounds> {
+        self.submit_with_prepared(gpu, foliage, level, None, None)
+    }
+
+    pub(crate) fn submit_with_prepared(
+        &mut self,
+        gpu: &Gpu,
+        foliage: &mesh::Foliage,
+        level: Level,
+        masses: Option<&[f32]>,
+        limbs: Option<&[u32]>,
+    ) -> Option<Bounds> {
         let element = self.drawn(&foliage.element);
-        let crown = self.select.submit(gpu, foliage, &element, level);
+        let crown = self
+            .select
+            .submit_with_prepared(gpu, foliage, &element, level, masses, limbs);
         self.submit_element(gpu, &element);
         crown
     }
@@ -448,10 +480,7 @@ impl Foliage {
             &mut self.coords,
             "foliage coordinates",
             wgpu::BufferUsages::VERTEX,
-            bytemuck::cast_slice(&buffer::attributes(
-                &element.coords,
-                element.positions.len() * 2,
-            )),
+            bytemuck::cast_slice(&coordinates(element)),
         );
         buffer::write(
             gpu,
@@ -800,8 +829,8 @@ impl Foliage {
         wind: &wgpu::BindGroup,
         cutout: &wgpu::BindGroup,
     ) {
-        let (Some(positions), Some(indices), Some(coords)) =
-            (&self.positions, &self.indices, &self.coords)
+        let (Some(positions), Some(indices), Some(coords), Some(normals)) =
+            (&self.positions, &self.indices, &self.coords, &self.normals)
         else {
             return;
         };
@@ -815,7 +844,8 @@ impl Foliage {
         pass.set_bind_group(2, wind, &[]);
         pass.set_bind_group(3, cutout, &[]);
         pass.set_vertex_buffer(0, positions.live());
-        pass.set_vertex_buffer(1, coords.live());
+        pass.set_vertex_buffer(1, normals.live());
+        pass.set_vertex_buffer(2, coords.live());
         pass.set_index_buffer(indices.live(), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(coarsest, 0, 0..self.caster_instances(stride));
     }

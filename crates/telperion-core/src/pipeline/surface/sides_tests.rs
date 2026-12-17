@@ -18,8 +18,6 @@ const STEP: f64 = 0.05;
 fn plain() -> SurfaceParams {
     SurfaceParams {
         radial_segments: 20,
-        lobes: 0,
-        lobe_depth: 0.0,
         flare_radius: 1.0,
         flare_depth: 0.0,
         fork_swell: 1.0,

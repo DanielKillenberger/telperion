@@ -29,7 +29,7 @@ it("reads a preset's value file, a bare family, a submission and a Library row a
   const rows = text.split("\n").filter(line => /^\//.test(line)).length;
   expect(rows).toBeGreaterThan(20);
   const over = parseValues(text, CATALOGUE.find(tree => tree.id === "ordinary").family);
-  expect(over.skeleton.habit.lateralPitch).toBe(45);
+  expect(over.skeleton.twigs.twig.diameter).toBe(0.003);
   expect(over.traits.form.twigDroopHi).toBe(birch.family.traits.form.twigDroopHi);
   expect(() => parseValues("/traits/form/noSuchRow = 1", family)).toThrow('line 1: expected "/row = value"');
   expect(() => parseValues("# fine\n/age = old", family)).toThrow("line 2");

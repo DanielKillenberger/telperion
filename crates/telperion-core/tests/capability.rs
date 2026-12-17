@@ -225,3 +225,11 @@ fn cambial_parenchyma_is_expressed() {
 fn basal_reiteration_is_expressed() {
     assert_eq!(capability::support("basal-reiteration"), Support::Expressed);
 }
+
+#[test]
+fn umbellate_crown_release_is_expressed() {
+    assert_eq!(
+        capability::support("umbellate-crown-release"),
+        Support::Expressed
+    );
+}
