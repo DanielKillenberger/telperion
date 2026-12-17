@@ -110,6 +110,7 @@ mod tests {
             "bark_age_eval",
             "bark_network",
             "peel_pigment",
+            "peel_grain",
             "peel_response",
             "bark_coords_collar",
             "bark_micro_fibre",

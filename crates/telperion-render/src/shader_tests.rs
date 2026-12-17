@@ -374,12 +374,13 @@ fn tissue(azimuth:f32, along:f32, radius:f32, pixel:f32, lift:f32) -> PeelRespon
 fn probe(@builtin(global_invocation_id) id: vec3u) {
     let z = f32(id.x)*0.021;
     let a = tissue(0.0,z,0.23,0.0001,1.0);
-    let b = tissue(6.2831853,z,0.23,0.0001,0.0);
+    let b = tissue(6.2831853,z,0.23,0.0001,1.0);
+    let flat = tissue(0.0,z,0.23,0.0001,0.0);
     let far = tissue(0.0,z,0.23,0.5,1.0);
     let fine = tissue(0.0,z,0.01,0.0001,1.0);
     result[id.x] = vec4f(a.fresh, length(a.slope), a.shadow, distance(a.pigment,b.pigment));
     result[id.x+512u] = vec4f(far.fresh, length(far.slope)+far.shadow,
-        length(b.slope)+b.shadow, fine.amount);
+        length(flat.slope)+flat.shadow, fine.amount);
 }
 "#;
     let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
@@ -387,8 +388,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
     let (near, far) = rows.split_at(512);
     assert!(far.iter().all(|v| *v == [0.5, 0., 0., 0.]));
-    assert!(near.iter().any(|v| v[1] > 0.01));
-    assert!(near.iter().any(|v| v[2] > 0.01));
+    assert!(near.iter().any(|v| v[1] > 0.65));
+    assert!(near.iter().any(|v| v[2] > 0.55));
     for &[fresh, slope, shadow, seam] in near {
         assert!((0.0..=1.0).contains(&fresh) && seam < 0.002);
         assert_eq!(slope * shadow, 0.);
@@ -396,6 +397,44 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     for quarter in 0..4 {
         assert!(near.iter().any(|v| (4. * v[0]).floor() == quarter as f32));
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn exfoliation_keeps_fibres_inside_equal_colour_sheets_and_filters_them_at_distance() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+fn face(arc:vec2f, along:f32, pixel:f32) -> f32 {
+    let grey = vec4f(0.4,0.4,0.4,1.0);
+    let t = peel_response(arc, along, 0.23, vec2f(pixel), grey.rgb,
+        grey, grey, grey, vec4f(0.05,3,0,0.02));
+    return t.pigment.r;
+}
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id:vec3u) {
+    let a = f32(id.x) * 0.009;
+    let arc = 0.23 * vec2f(cos(a),sin(a));
+    result[id.x] = vec4f(face(arc,0.7,0.0001), face(arc,0.702,0.0001),
+        face(arc,0.7,0.5), 0.0);
+}
+"#;
+    let raw = probe_rows(
+        &gpu,
+        [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n"),
+    );
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    let mut across = 0.;
+    let mut along = 0.;
+    for pair in rows[..512].windows(2) {
+        let [here, above, far, _] = pair[0];
+        assert!((far - 0.4).abs() < 1e-6);
+        across += (here - pair[1][0]).abs();
+        along += (here - above).abs();
+    }
+    assert!(across > 5.0 && across > 1.5 * along, "{across} vs {along}");
 }
 
 #[cfg(not(target_arch = "wasm32"))]

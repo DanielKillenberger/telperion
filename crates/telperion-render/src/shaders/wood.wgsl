@@ -269,7 +269,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         peel = peel_response(arc, in.surface.x, radius, footprint, base, rows[0], rows[1], rows[2], rows[3]); // PEEL
         if (peel.amount > 0.0) { // PEEL
             sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope); // PEEL
-            sample.detail.z *= 1.0 - 0.58 * peel.fresh; // PEEL
+            sample.detail.z = peel_grain(sample.detail.z, peel.fresh, peel.amount * rows[0].w); // PEEL
         } // PEEL
     } // PEEL
     var bark = smooth_colour(base, vec3f(cover, dash.x, identity.y));

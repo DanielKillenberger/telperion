@@ -999,8 +999,8 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         {
             const FName Names[] = { TEXT("PeelFresh"), TEXT("PeelEarly"), TEXT("PeelLate"), TEXT("PeelZones") };
             const FLinearColor Probe[] = {
-                {0.011f, 0.40f, 0.017f, 1.0f}, {0.69f, 0.174f, 0.012f, 1.0f},
-                {0.194f, 0.037f, 0.13f, 0.0f}, {0.016f, 16.0f, 1.0f, 0.023f}
+                {0.133209f, 0.254916f, 0.091518f, 1.0f}, {0.493616f, 0.201096f, 0.047776f, 1.0f},
+                {0.230998f, 0.069727f, 0.063815f, 0.0f}, {0.012f, 16.0f, 1.0f, 0.023f}
             };
             FLinearColor Saved[4]{};
             for (int32 I = 0; I < 4; ++I)

@@ -304,7 +304,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         peel = peel_response(arc, in.surface.x, radius, footprint, base_bark, rows[0], rows[1], rows[2], rows[3]); // PEEL
         if (peel.amount > 0.0) { // PEEL
             sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope); // PEEL
-            sample.detail.z *= 1.0 - 0.58 * peel.fresh; // PEEL
+            sample.detail.z = peel_grain(sample.detail.z, peel.fresh, peel.amount * rows[0].w); // PEEL
         } // PEEL
     } // PEEL
     let recess = max(-sample.height, 0.0);

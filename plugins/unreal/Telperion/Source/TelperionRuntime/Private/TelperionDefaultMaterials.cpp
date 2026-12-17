@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 4.3f;
+    constexpr float CurrentPathBMaterialGraphVersion = 4.4f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -698,12 +698,15 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    tsNormal = normalize(tsNormal - (0.86 * amp) * float3(mf.z, mf.y, 0.0));\n"
         "}\n"
         "float3 exposed = VertexColor.rgb;\n"
+        "float2 pigmentDetail = 2.0 * skin * (detail.zw - centre);\n"
+        "float detailZ = pigmentDetail.x;\n"
         "float freshShare = 0.0;\n"
         "float lipShadow = 0.0;\n"
         "[branch] if (PeelEarly.w > 0.0) {\n"
         "    PeelResponse tissue = peel_response(arc, alongM, radiusM, footprint, exposed, PeelFresh, PeelEarly, PeelLate, PeelZones);\n"
         "    exposed = lerp(exposed, tissue.pigment, tissue.amount);\n"
         "    tsNormal = normalize(tsNormal - float3(tissue.slope.yx, 0.0));\n"
+        "    detailZ = peel_grain(detailZ, tissue.fresh, tissue.amount * PeelFresh.w);\n"
         "    freshShare = tissue.fresh;\n"
         "    lipShadow = tissue.shadow;\n"
         "}\n"
@@ -715,8 +718,6 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float sampleCavity = lerp(1.0, packed.w, slope * grazingH);\n"
         "float poreBlur = smoothstep(0.0005, 0.002, pixelM);\n"
         "float poreContrast = 1.0 - 0.82 * poreBlur;\n"
-        "float2 pigmentDetail = 2.0 * skin * (detail.zw - centre);\n"
-        "float detailZ = pigmentDetail.x * (1.0 - 0.58 * freshShare);\n"
         "float detailW = pigmentDetail.y * poreContrast;\n"
         "\n"
         "float mottle = 1.0;\n"
@@ -779,7 +780,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "\n"
         "// Clean matte physical bark PBR: BaseColor stays pure pigment while UE5 AmbientOcclusion\n"
         "// carries cavity, volumetric sky visibility, and directional POM horizon self-shadowing\n"
-        "// (zero triple-darkening on BaseColor, matte roughness [0.78, 0.98], capped dielectric specular).\n"
+        "// (zero triple-darkening on BaseColor, base roughness [0.78, 0.98] before tissue exposure, capped dielectric specular).\n"
         "float footContact = 1.0 - smoothstep(0.0, 0.22 + radiusM, aboveM);\n"
         "float skyOcc = volumetric_sky_occlusion(skyVis, skyOccStrength, 1.05, 0.40);\n"
         "float vis = sampleCavity * (1.0 - cavityStrength * 0.45 * footContact);\n"
