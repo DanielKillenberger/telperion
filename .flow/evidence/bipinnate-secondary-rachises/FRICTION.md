@@ -5,3 +5,5 @@
 17 Dec 2026 — The final capture job queued at 16:51:17 and waited over six minutes before it could take an 8 GB scope. At 16:52 two admitted jobs were themselves waiting for /tmp/telperion-gpu.lock. Acquiring the shared GPU lock before admission for GPU-only jobs would free those reservations for CPU builds. This is local orchestration, outside the generator change.
 
 17 Dec 2026 — The full gate has waited 13 minutes for its 8 GB reservation since 17:00:33. The queue polls for free memory every 30 seconds. Several later jobs have entered while this one waits. FIFO admission across the parallel local builds would make wait times predictable.
+
+17 Dec 2026 — The second full gate was terminated with signal 15 while waiting from 17:37:58 to 17:44:28, before any build or test. The cause is unknown. Requeued with visible progress at 17:44:45. A durable FIFO queue with admission and cancellation reporting would prevent an unnoticed loss of place.
