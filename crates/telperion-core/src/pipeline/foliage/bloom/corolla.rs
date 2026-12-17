@@ -48,7 +48,7 @@ pub(super) fn filament(
         indices.extend([0, 1, 2, 0, 2, 3].map(|i| start + i));
     };
     strip(Vec3::ZERO, bend, narrow);
-    if length > enclosed {
+    if length - enclosed > 4.0 * f64::from(f32::EPSILON) * enclosed {
         let free = length - enclosed;
         let (s, c) = (inside + (angle - inside) * (1.0 - p.corolla_fusion)).sin_cos_fixed();
         // Exposed filaments lean towards the hood, remaining a mirrored
@@ -102,6 +102,15 @@ fn wall(p: &BloomParams, e: &mut Element, count: usize) {
     }
 }
 
+// The blade connector, arc and notch can shrink below a single packed
+// spacing at the translated rim. Only emit triangles with stored area.
+fn append(e: &mut Element, tri: [u32; 3]) {
+    let [a, b, c] = tri.map(|i| e.positions[i as usize]);
+    if (b - a).cross(c - a).length_squared() > 0.0 {
+        e.indices.extend(tri);
+    }
+}
+
 pub(super) fn fused(p: &BloomParams, blade: &Element) -> Result<Element> {
     // Sub-float angular gaps can collapse the last wall edge after packing.
     let count = (p.petals - 8.0 * f32::EPSILON as f64).ceil() as usize;
@@ -148,27 +157,25 @@ pub(super) fn fused(p: &BloomParams, blade: &Element) -> Result<Element> {
                 let at = e.positions[arc[k] as usize] + offset;
                 arc[k] = store(&mut e, at, p.corolla_fusion, (k as f64 * 0.5 - 1.0).abs());
                 if k > 0 {
-                    e.indices
-                        .extend([rim(k - 1), rim(k), arc[k], rim(k - 1), arc[k], arc[k - 1]]);
+                    append(&mut e, [rim(k - 1), rim(k), arc[k]]);
+                    append(&mut e, [rim(k - 1), arc[k], arc[k - 1]]);
                 }
             }
             indices[0] = arc[2];
         }
         for (i, v) in blade.positions.iter().enumerate().skip(1) {
             if (11..21).contains(&i) {
-                if peg > f32::EPSILON as f64 {
-                    let at = origin + (side * v.x + along * v.y + face * v.z) * peg;
-                    indices[i] = store(&mut e, at, p.corolla_fusion, 0.0);
-                }
+                // The arc already connects the blade to the wall.
                 continue;
             }
             let t = f64::from(blade.coords[2 * i]);
             let u = f64::from(blade.coords[2 * i + 1]).abs();
-            // Keep the sector's breadth at the junction. Towards the
-            // tip the free blade increasingly determines the outline.
-            let margin = if v.x < 0.0 { rim(0) } else { rim(SIDES) };
+            // Each half-blade retracts onto a single rim edge. Its
+            // margin ends on the vertex shared by both fan triangles,
+            // so even a strongly curved rim leaves no chord at full fusion.
+            let margin = if v.x < 0.0 { rim(1) } else { rim(3) };
             let arc_width = e.positions[margin as usize] - origin;
-            let breadth = arc_width * (u * (1.0 - t * t));
+            let breadth = arc_width * (u * (1.0 - free * t * t));
             let pos = origin
                 + offset
                 + breadth
@@ -178,11 +185,11 @@ pub(super) fn fused(p: &BloomParams, blade: &Element) -> Result<Element> {
         // Fan the first blade row out to the whole shared arc.
         for k in 0..SIDES {
             let margin = if k < 2 { indices[1] } else { indices[3] };
-            e.indices.extend([arc[k], arc[k + 1], margin]);
+            append(&mut e, [arc[k], arc[k + 1], margin]);
         }
         for tri in blade.indices.as_chunks::<3>().0 {
-            if peg > f32::EPSILON as f64 || !tri.iter().any(|i| (11..21).contains(i)) {
-                e.indices.extend(tri.map(|i| indices[i as usize]));
+            if !tri.iter().any(|i| (11..21).contains(i)) {
+                append(&mut e, tri.map(|i| indices[i as usize]));
             }
         }
     }

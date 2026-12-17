@@ -2229,7 +2229,7 @@ Share of petal length whose margins grow together into a tube.
 How strongly upper lobes stand upright and lower lobes spread.
 
 - real, share, [0, 1], default 0
-- read by plan; removed growth path: as the direct build
+- read by plan, expand; removed growth path: as the direct build
 - checked: Bloom site, rank 22, as invalid input `bloom bilateral symmetry`
 - dormant: no age flowering
 - blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).

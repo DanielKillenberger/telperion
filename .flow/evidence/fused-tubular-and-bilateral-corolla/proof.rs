@@ -182,8 +182,18 @@ fn main() {
         } else if mode == "time" {
             let frame = Frame::new(&r, "timing", SIZE);
             for _ in 0..3 {
-                let report = measure(&mut r, &camera, SIZE, frame.target()).unwrap();
-                println!("hero {name} {}", report.p50_ms().unwrap());
+                let ms = loop {
+                    let report = measure(&mut r, &camera, SIZE, frame.target()).unwrap();
+                    if let Some(ms) = report.p50_ms() {
+                        break ms;
+                    }
+                    println!("invalid hero {name} {:?}", report.verdict());
+                    assert!(matches!(
+                        report.verdict(),
+                        telperion_render::Verdict::Contended(_)
+                    ));
+                };
+                println!("hero {name} {ms}");
             }
         } else {
             save("hero", &render(&mut r, &camera, 1024, 1024).unwrap());
@@ -203,7 +213,8 @@ fn main() {
         if mode == "time" {
             let frame = forest.frame("timing", SIZE);
             let session = Session::new(forest.gpu()).unwrap();
-            for _ in 0..3 {
+            let mut valid = 0;
+            while valid < 3 {
                 let mut times = Vec::new();
                 for i in 0..136 {
                     forest.draw_timed(&camera, SIZE, frame.target(), session.timed());
@@ -213,6 +224,14 @@ fn main() {
                         times.push(ms);
                     }
                 }
+                if let telperion_render::Verdict::Contended(reason) =
+                    telperion_render::judge(&times)
+                {
+                    println!("invalid forest {name} {reason}");
+                    continue;
+                }
+                assert!(telperion_render::judge(&times).is_valid());
+                valid += 1;
                 times.sort_by(f64::total_cmp);
                 println!("forest {name} {}", times[60]);
             }

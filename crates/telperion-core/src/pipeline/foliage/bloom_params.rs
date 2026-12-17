@@ -133,7 +133,7 @@ crate::catalogue::rows! {
         },
         /// How strongly upper lobes stand upright and lower lobes spread.
         #[cfg_attr(feature = "json", serde(default))]
-        pub bilateral_symmetry: f64 = "bilateralSymmetry" "share" Bounds::closed(0.0, 1.0) => [Plan] {
+        pub bilateral_symmetry: f64 = "bilateralSymmetry" "share" Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 409,
             check: input(Site::Bloom, 22, "bloom bilateral symmetry"),
             applies: "no age flowering",

@@ -168,3 +168,53 @@ fn both_sides_of_a_fractional_petals_birth_keep_valid_levels() {
         }
     }
 }
+
+#[test]
+fn packed_connectors_notches_and_filament_ends_remain_valid() {
+    for (corolla_fusion, petal_width, petal_length) in [
+        (1e-9, 0.009, 0.012),
+        (1e-5, 1e-4, 1.0),
+        (0.04995, 0.001, 0.012),
+        (0.049989, 0.009, 0.012),
+        (0.99999, 0.009, 0.012),
+        (0.666666666, 0.009, 0.012),
+    ] {
+        let p = BloomParams {
+            petal_length,
+            petal_width,
+            corolla_fusion,
+            petal_notch: 0.01,
+            stamens: 2.,
+            stamen_length: 0.008,
+            ..Default::default()
+        };
+        for open in [p.open, 0.] {
+            element(&BloomParams { open, ..p })
+                .unwrap_or_else(|err| panic!("{corolla_fusion} {open}: {err:?}"));
+        }
+    }
+}
+
+#[test]
+fn rim_fans_face_the_blade_and_shrink_onto_the_rim() {
+    for petals in [4., 5.] {
+        for corolla_fusion in [0.85, 0.9, 0.9999] {
+            let p = BloomParams {
+                petals,
+                corolla_fusion,
+                ..Default::default()
+            };
+            let n = petals as usize * SIDES;
+            let e = element(&p).unwrap();
+            let tris = &e.indices.as_chunks::<3>().0[n * (2 * ROWS + 1)..];
+            let normal = |i: usize| {
+                let [a, b, c] = tris[i].map(|v| e.positions[v as usize]);
+                (b - a).cross(c - a)
+            };
+            assert!(normal(1).dot(normal(4)) > 0., "{petals} {corolla_fusion}");
+            assert!(normal(2).dot(normal(5)) > 0.);
+            let area: f64 = (0..16).map(|i| normal(i).length() * 0.5).sum();
+            assert!(area < 4.0 * p.petal_length * p.petal_width * (1.0 - corolla_fusion));
+        }
+    }
+}
