@@ -6,7 +6,7 @@ Baseline `03cec2999` includes the linkage change in #277. Main Codex gpt-6.3-ast
 
 The final focused run passed 28 bloom tests and all 28 public-library tests. The 257-step tip walk includes both endpoints. A second sweep checked opposite directed edge uses and consistent inward wall faces at five positive fusion shares, six symmetry settings and seven petal counts, with notches and stamens. That includes filament emergence and near-integer regression cases. The eight catalogue identity checks pass after recording the additional fields in the preset, walk, override and refusal text. Both generated references, all ten catalogue unit checks, the wire sweep, generation-limit guard and shader size guard passed.
 
-Wasm size grew from 1,309,949 to 1,319,424 bytes, below 1,338,000. [Wasm check](wasm.mjs) takes an esbuild Node bundle of the revision's browser/core.ts and the revision's release Wasm. It hashes surface, foliage, organ and structure output arrays at seed 42. All twelve SHA-256 lines matched between raw/base/wasm.txt and raw/candidate/wasm.txt. The active Yoshino organ changed. The presets themselves gained three zero-valued metadata fields.
+Wasm size grew from 1,309,949 to 1,319,706 bytes, below 1,338,000. [Wasm check](wasm.mjs) takes an esbuild Node bundle of the revision's browser/core.ts and the revision's release Wasm. It hashes surface, foliage, organ and structure output arrays at seed 42. All twelve SHA-256 lines matched between raw/base/wasm.txt and raw/candidate/wasm.txt. The active Yoshino organ changed. The presets themselves gained three zero-valued metadata fields.
 
 ## Capture protocol
 
@@ -31,3 +31,5 @@ The host scope excludes renderer changes. No thresholds or workloads changed.
 ## Inspection and refinement
 
 The first Rosemary and trumpet front views exposed background through the base, and the free lobes pinched where they met the wall. The revised element closes the common base with a shallow receptacle and carries each sector's breadth into its blade. The filament opens progressively outside the wall. The revised fixture uses a shallow petal notch and a narrower blade to round the lips. Raw first-pass images are under raw/wip/images. All 28 bloom tests and both generation checks passed again, including opposite directed uses for every edge on the basal ring.
+
+The second Rosemary pair showed the filaments in profile but they read as a single horizontal bar from the front. Exposed filament ends now lean toward the upper lip through bilateral symmetry, leaving the enclosed portion unchanged. The final head passed 28 bloom tests and the generation guard. Capture and timing results follow separately.
