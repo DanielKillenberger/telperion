@@ -261,8 +261,11 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     // A floret's eye (fn-217 F1): its petals turn toward the eye's colour
     // from their base up the row's share of their length, and the stamens,
     // which stand at the base, take it whole. None on a leaf.
+    let flower = u.crown_shade.z > 0.0;
+    let petal = flower && in.stalk < 0.5 && in.coord.x > 0.0;
     if (u.bloom_eye.w > 0.0) {
-        face = mix(face, u.bloom_eye.rgb, band(in.coord.x, 0.0, u.bloom_eye.w, pixel.x));
+        let feather = select(0.0, min(0.21, u.bloom_eye.w), petal);
+        face = mix(face, u.bloom_eye.rgb, band(in.coord.x, 0.0, u.bloom_eye.w, max(pixel.x, feather)));
     }
     let uv = vec2f(in.coord.x, 0.5 + 0.5*in.coord.y);
     let layer = i32(u.atlas_layers.y);
@@ -273,11 +276,19 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     var shape = textureSampleGrad(leaf_atlas_a, leaf_clamp, uv, layer, dx, dy);
     var surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
     // A petal thins from the throat toward its free rim.
-    let flower = u.crown_shade.z > 0.0;
+    var nap = 0.0;
     if (flower) {
         let radius = saturate(length(vec2f(in.coord.x,0.48*in.coord.y)));
-        let thickness = u.leaf_detail.w*mix(1.08,0.52,smoothstep(0.0,1.0,radius));
-        shape = vec4f(vec2f(128.0/255.0), 0.0, thickness/(1.0+thickness));
+        var thickness = u.leaf_detail.w*mix(1.08,0.52,smoothstep(0.0,1.0,radius));
+        var tilt = vec2f(0.0);
+        if (petal && !is_clay()) {
+            let tissue = petal_surface(in.coord, pixel, in.leaf.xy, in.mesh_pos.xz);
+            face *= tissue.tint;
+            thickness *= tissue.thickness;
+            tilt = tissue.slope;
+            nap = tissue.nap;
+        }
+        shape = vec4f(vec2f(128.0/255.0) + 0.49*tilt, 0.0, thickness/(1.0+thickness));
         surface = vec4f(vec2f(128.0/255.0), 0.0, 0.0);
     }
     let alpha = leaf_alpha(surface.z,in.coord,flower);
@@ -384,7 +395,8 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let transmittance = leaf_optical_transmittance(u.transmission, shape.w, in.coord.x, flower, in.withered);
     let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,u.canopy.z);
 
-    let tissue_rough = leaf_roughness(u.leaf_colour_detail.z,shape.z,fields.x,surface.w,subpixel);
+    var tissue_rough = leaf_roughness(u.leaf_colour_detail.z,shape.z,fields.x,surface.w,subpixel);
+    if (flower) { tissue_rough += nap * max(0.86 - tissue_rough, 0.0); }
     let coat = leaf_cuticle(front, u.reflectance.y, tissue_rough, u.canopy.w);
     let rough = coat.y;
     let polish = u.reflectance.w;
@@ -413,7 +425,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     if (flower && in.stalk < 0.5) {
         let silk = pow(1.0-saturate(abs(dot(n,eye))),3.0);
-        radiance += 0.06*silk*light.above;
+        radiance += (0.06 + 0.045*nap)*silk*light.above;
         let throat = u.sources[0].haze.z;
         let rim = smoothstep(0.02, 0.96, in.coord.x);
         radiance += u.emission.rgb * (1.0 - throat * (0.36 + 0.64 * rim) * (1.0 - 0.45 * abs(dot(geometric, eye))));
