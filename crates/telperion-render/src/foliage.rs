@@ -152,7 +152,7 @@ impl FoliagePipelines {
             wind.clone(),
         ];
         let programs = std::sync::Arc::new(Programs {
-            ordinary: Draw::compile(gpu, &layouts, surface, output, false),
+            standard: Draw::compile(gpu, &layouts, surface, output, false),
             developing: std::sync::OnceLock::new(),
             layouts,
             surface,
@@ -183,7 +183,7 @@ impl FoliagePipelines {
 }
 
 struct Programs {
-    ordinary: Draw,
+    standard: Draw,
     developing: std::sync::OnceLock<Draw>,
     layouts: [wgpu::BindGroupLayout; 4],
     surface: crate::pass::Surface,
@@ -406,7 +406,7 @@ impl Foliage {
                 .get()
                 .expect("compiled at organ submission")
         } else {
-            &self.programs.ordinary
+            &self.programs.standard
         }
     }
 
