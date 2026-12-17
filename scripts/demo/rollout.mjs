@@ -111,7 +111,7 @@ function fromItem(payload, names, full) {
 
 const HARNESS = [
   /\[MergeFoundry[^\]\n]*\][\s\S]*?(?:\[\/MergeFoundry[^\]\n]*\]|$)/g,
-  /^(?:Set by the operator's request|Keep using the selected provider)[^\n]*/gm,
+  /^(?:Set by the operator's request|Keep using the selected provider|Do not print (?:or copy )?managed)[^\n]*/gm,
   /^#{1,6} How to Work[^\n]*\n[\s\S]*?(?=^#{1,6} |$(?![\s\S]))/gm,
 ];
 /** A prompt without what the harness wrapped round it: its routing lines, its

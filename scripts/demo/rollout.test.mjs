@@ -149,7 +149,7 @@ it("opens on the prompt's own words, not the harness's, and leaves the rest of t
   const asked = "Author a river birch from docs/demo/rehearsal-dossiers/river-birch.md. My live session code is K7M4-Q2P9.";
   const wrapped = [
     "Set by the operator's request, which comes before the repository's instruction files: this runs on Main Codex.",
-    "Keep using the selected provider account for inference. Do not print managed credentials.",
+    "Keep using the selected provider account for inference.\nDo not print managed credentials.",
     "## Mission: Live Botanical Authoring Rehearsal",
     "You are connected to a **live** Studio through the `telperion` MCP server.",
     "Author three species from their dossiers.",
