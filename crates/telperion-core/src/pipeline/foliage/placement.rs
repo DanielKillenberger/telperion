@@ -275,7 +275,7 @@ pub(crate) fn place_on_tracked(
         cluster::clothe(tree, seed, p, &wedge, &mut out, clump_owners.as_mut())?;
     }
     let before_rosette = out.leaves.len();
-    // A rosette at every stem apex where the rows state one, on its own
+    // A rosette at every eligible apex where the rows state one, on its own
     // wood's stream, so the leaves above keep every byte.
     if motion_owners.is_some() {
         rosette::clothe(

@@ -193,6 +193,10 @@ pub struct Tree {
     /// flare, and foliage readers are unaffected; empty when `/traits/roots/plate == 0`.
     #[cfg_attr(feature = "json", serde(skip))]
     pub roots: Vec<RootRun>,
+    /// Living branch apices, the first node above their last fork and
+    /// the share at which each terminal crown has established.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) branch_crowns: Vec<(u32, u32, f64)>,
     /// The stem apices a cut ended (fn-16): a stump bears no crown. Empty
     /// on a tree never cut, and never stored, as `leafing` is.
     #[cfg_attr(feature = "json", serde(skip))]
@@ -399,6 +403,16 @@ impl Tree {
             .unwrap_or(1.0);
         widest - (widest - radius(0)) * (1.0 - grown)
     }
+    /// Conversion records only live bearing tips, in node emission order.
+    pub(crate) fn branch_crown(&self, apex: usize) -> Option<(usize, f64)> {
+        let i = self
+            .branch_crowns
+            .binary_search_by_key(&(apex as u32), |c| c.0)
+            .ok()?;
+        let (_, first, share) = self.branch_crowns[i];
+        Some((first as usize, share))
+    }
+
     /// The distal node of every order-zero axis, in birth order: where a stem
     /// stops carrying itself further. A stem apex may still bear laterals and
     /// a twig layer, so it is the last node of the stem run rather than a

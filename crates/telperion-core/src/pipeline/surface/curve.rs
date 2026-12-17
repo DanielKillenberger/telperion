@@ -217,13 +217,13 @@ pub(crate) fn traced_with_extra(
     let mut ordered = rings::rank(at, &mut scratch)?;
     if min_radius > 0.0 {
         let mut supports = filled(paths.runs.len(), false)?;
-        if !paths.pinned.is_empty() {
+        if !paths.pinned.is_empty() || !tree.branch_crowns.is_empty() {
             // Paths are parent-first. Keep the complete connection from
             // each realized shoot back to the trunk, pruning bare wood.
             for (id, run) in paths.runs.iter().enumerate().rev() {
-                supports[id] |= paths.nodes[run.start + 1..run.end]
-                    .iter()
-                    .any(|&node| paths.pinned[node]);
+                supports[id] |= paths.nodes[run.start + 1..run.end].iter().any(|&node| {
+                    paths.pinned.get(node) == Some(&true) || tree.branch_crown(node).is_some()
+                });
                 if supports[id] && run.parent != usize::MAX {
                     supports[run.parent] = true;
                 }

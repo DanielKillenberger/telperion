@@ -46,9 +46,25 @@ fn planned(inputs: &Inputs) -> Result<(Element, TwigPlacement)> {
 /// tree the caller was handed (its tests' hand-built trees). Growing a
 /// tree stays inside the pipeline: nothing outside it converts the engine's
 /// structure (fn-198).
-pub fn expand(tree: Tree, family: &Family) -> Result<Expansion> {
+pub fn expand(mut tree: Tree, family: &Family) -> Result<Expansion> {
     // Callers can edit the public nodes of a previously grown tree.
     // Its private foliage references must still name real parent edges.
+    if family.canopy.branch_rosette == 0. {
+        tree.branch_crowns.clear();
+    }
+    for &(tip, first, _) in &tree.branch_crowns {
+        let mut i = tip;
+        loop {
+            let node = tree.nodes.get(i as usize);
+            let Some(parent) = node.and_then(|n| n.parent).filter(|&p| p < i) else {
+                return Err(Error::InvalidInput("branch rosette axis"));
+            };
+            if i == first {
+                break;
+            }
+            i = parent;
+        }
+    }
     for i in tree.bearing_edges() {
         let parent = tree.nodes.get(i).and_then(|node| node.parent);
         if !parent.is_some_and(|p| (p as usize) < i) {

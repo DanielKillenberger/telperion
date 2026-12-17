@@ -1,0 +1,153 @@
+//! A branching crown from the Rank 5 species audit, through the public wire.
+#![cfg(feature = "geometry")]
+use telperion_core::{mesh, params, Family};
+
+fn branching(share: Option<f64>) -> Family {
+    let mut f = params::by_identity("oregon-white-oak").unwrap();
+    f.age = 19.;
+    f.skeleton.seed = 1;
+    f.traits.form.rosette_leaf_cap = 100.;
+    f.traits.form.cauline_frac = 0.13;
+    f.traits.form.opposite_branching = 0.85;
+    f.traits.form.sympodial_abort = 0.65;
+    f.traits.form.branch_readiness = 1.1;
+    f.traits.form.primary_radius_m = 0.06;
+    f.canopy.cauline = 0.;
+    f.canopy.rosette_fronds = 62.;
+    f.canopy.skirt_fronds = 128.;
+    f.canopy.skirt_length = 1.;
+    f.canopy.skirt_pitch = 165.;
+    let mut json = params::metadata(&f);
+    let canopy = json["canopy"].as_object_mut().unwrap();
+    canopy.remove("branchRosette");
+    if let Some(value) = share {
+        canopy.insert("branchRosette".into(), value.into());
+    }
+    params::parse(&json).unwrap()
+}
+
+#[test]
+fn living_branch_tips_bear_both_green_and_withered_blades() {
+    let base = mesh::drawn(&branching(None)).unwrap();
+    let active = mesh::drawn(&branching(Some(1.))).unwrap();
+    assert_eq!(base.curve, active.curve);
+    assert_eq!(base.foliage_instances(), 190);
+    let leaves = &active.foliage.instances.leaves;
+    assert!(leaves.len() > 190, "only the main crown was drawn");
+    let dead = leaves.iter().filter(|l| l[2] >> 31 != 0).count();
+    assert_eq!(dead * 62, (leaves.len() - dead) * 128);
+}
+
+#[test]
+fn dormant_and_repeated_crowns_preserve_generated_bytes() {
+    let base = mesh::drawn(&branching(None)).unwrap();
+    let mut previous = base.foliage_instances();
+    for x in [0., 1e-9, 0.25, 0.5, 0.75, 1.] {
+        let f = branching(Some(x));
+        let m = mesh::drawn(&f).unwrap();
+        assert_eq!(base.curve, m.curve);
+        assert!(previous <= m.foliage_instances());
+        previous = m.foliage_instances();
+        if x < 1e-8 {
+            assert_eq!(base.foliage.instances, m.foliage.instances);
+        }
+        assert_eq!(
+            m.foliage.instances,
+            mesh::build(&f).unwrap().foliage.instances
+        );
+    }
+    for x in [-0.01, 1.01] {
+        assert_eq!(
+            branching(Some(x)).validate().unwrap_err(),
+            telperion_core::Error::InvalidInput("branch rosette")
+        );
+    }
+}
+
+#[test]
+fn branch_frond_plan_and_compound_rachises_follow_placement() {
+    use telperion_core::pipeline::{build, FieldRequest, Request};
+    let mut f = branching(Some(1.));
+    f.canopy.rosette_fronds = 5.;
+    f.canopy.skirt_fronds = 2.;
+    f.canopy.rosette_depth = 0.08;
+    f.canopy.rachis_width = 0.003;
+    f.canopy.rachis_length = 0.2;
+    f.canopy.leaflet_count = 4.;
+    f.canopy.limb_clumping = 0.;
+    let out = build(
+        &f,
+        Request {
+            field: Some(FieldRequest {
+                n: 16,
+                limb_order: Some(2),
+            }),
+            motion: true,
+            ..Request::mesh()
+        },
+    )
+    .unwrap()
+    .outputs;
+    let plan = out.plan.unwrap();
+    let leaves = out.leaves.unwrap();
+    assert!(plan.total > 28);
+    assert_eq!(plan.total as usize, leaves.placed);
+    assert_eq!(plan.descriptors.len(), leaves.placed);
+    assert!(plan
+        .descriptors
+        .iter()
+        .any(|d| d.system != plan.descriptors[0].system));
+    for d in &plan.descriptors {
+        assert!(d.endpoints.iter().all(|p| p.length().is_finite()));
+        assert!(d.radii.iter().all(|&r| r.is_finite() && r > 0.));
+    }
+    assert!(out.motion.is_some());
+    assert!(out.field.is_some());
+}
+
+#[test]
+fn retained_bases_can_clothe_branch_tips_without_living_fronds() {
+    let mut f = branching(Some(1.));
+    f.canopy.rosette_fronds = 0.;
+    f.canopy.leaf_base_length = 0.025;
+    f.canopy.leaf_bases = 5.;
+    for width in [0., 0.5] {
+        f.canopy.leaf_base_width = width;
+        f.canopy.branch_rosette = 0.;
+        let bare = mesh::drawn(&f).unwrap();
+        f.canopy.branch_rosette = 1.;
+        let active = mesh::drawn(&f).unwrap();
+        assert_eq!(active.foliage_instances(), 0);
+        assert!(active.curve.runs.len() > bare.curve.runs.len());
+        if width > 0. {
+            assert!(active.curve.sections.len() > bare.curve.sections.len());
+        }
+        assert_eq!(active.curve, mesh::drawn(&f).unwrap().curve);
+    }
+}
+
+#[test]
+fn clothed_branch_arms_expand_once_and_stale_tips_are_rejected() {
+    use telperion_core::pipeline::executor::{expand, grow};
+    let mut f = branching(Some(1.));
+    f.canopy.leaf_bases = 4.;
+    f.canopy.leaf_base_length = 0.02;
+    f.canopy.leaf_base_width = 0.65;
+    let built = grow(&f).unwrap().expansion().unwrap();
+    let tree = built.tree().clone();
+    assert_eq!(expand(tree.clone(), &f).unwrap().tree().nodes, tree.nodes);
+    let mut stale = tree;
+    stale.nodes.truncate(1);
+    assert!(expand(stale, &f).is_err());
+}
+
+#[test]
+fn removing_all_crowns_does_not_recruit_cut_stumps() {
+    let f = branching(Some(1.));
+    let mut tree = mesh::GrowthSession::begin(f).unwrap();
+    tree.grow_to(19.).unwrap();
+    assert!(tree.drawn(19.).unwrap().foliage_instances() > 190);
+    let cut = telperion_core::Solid::from_world([0.; 3], 0., &[([0., 0.4, 0.], [0., -1., 0.])]);
+    assert!(tree.cut(&cut).unwrap().severed > 0);
+    assert_eq!(tree.drawn(19.).unwrap().foliage_instances(), 0);
+}

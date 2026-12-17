@@ -1,8 +1,8 @@
 //! The apical rosette, and the pinnate grouping that makes one placement a
 //! frond.
 //!
-//! A rosette stands at the apex of every stem - the childless node of an
-//! order-zero axis - and bears its fronds on a phyllotactic spiral about that
+//! A rosette stands at each stem apex and on vigorous terminal branches
+//! where recruited. It bears its fronds on a phyllotactic spiral about that
 //! axis. It is a placement source over wood the skeleton
 //! already has: no node, no run, every draw keyed by the bearing apex's own
 //! identity and the seed, and the apices visited in identity order, so no
@@ -104,6 +104,22 @@ pub(super) fn deepest(p: &CanopyParams) -> f64 {
     }
 }
 
+/// Fit a terminal spiral to its arm. Leave a base length below it when
+/// boots are retained, so they never disappear as a short arm fills out.
+pub(crate) fn branch_fit(p: &CanopyParams, run: f64, share: f64) -> f64 {
+    let clearance = if p.leaf_bases > 0. {
+        p.leaf_base_length
+    } else {
+        0.
+    };
+    let span = deepest(p) + clearance;
+    if span > 0. {
+        share.min(run / span)
+    } else {
+        share
+    }
+}
+
 /// The steps of the living crown's spacing its depth is cut into: one short
 /// of its fronds, and one where a lone frond has no spacing of its own.
 fn spacing(p: &CanopyParams) -> f64 {
@@ -115,12 +131,15 @@ pub(crate) fn validate(p: &CanopyParams) -> Result<()> {
     crate::catalogue::check(CanopyParams::CHECKS, p, crate::catalogue::Site::Rosette)
 }
 
-/// Every stem apex this tree offers, in identity order. The apex is the last
-/// node of the stem run, so a tree whose twig layer still stands above it
-/// reads the same apex as one whose apical twigs have been cleared.
+/// Bearing apices in identity order. Branch tips come from living buds
+/// recorded before twig placement. Neither twigs nor clothing are candidates.
 pub fn rosettes(tree: &Tree) -> Vec<Rosette> {
-    tree.stem_apices()
-        .into_iter()
+    let mut tips = tree.stem_apices();
+    if !tree.branch_crowns.is_empty() {
+        tips.extend(tree.branch_crowns.iter().map(|c| c.0 as usize));
+        tips.sort_unstable_by_key(|&i| tree.nodes[i].identity);
+    }
+    tips.into_iter()
         .map(|i| {
             let node = &tree.nodes[i];
             let from = tree.nodes[node.parent.unwrap() as usize].position;
@@ -182,6 +201,7 @@ pub(super) fn count(tree: &Tree, p: &CanopyParams) -> Result<usize> {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Frond {
     pub(super) serial: i64,
+    pub(super) branch_seat: Option<usize>,
     pub(super) at: Vec3,
     pub(super) heading: Vec3,
     pub(super) radial: Vec3,
@@ -205,12 +225,23 @@ pub(super) struct Frond {
 /// over the skirt's last. Its turn on the spiral is its serial's, so a
 /// frond holds still as the crown grows above it. The placement and the
 /// leaf plan both read this.
-pub(super) fn fronds(
+fn fronds<'t>(
+    tree: &'t Tree,
     rosette: &Rosette,
     p: &CanopyParams,
     crown: Crown,
     blade: f64,
-) -> impl Iterator<Item = Frond> {
+) -> impl Iterator<Item = Frond> + 't {
+    use crate::pipeline::branching;
+    let branch = tree.branch_crown(rosette.apex);
+    let scale = branch.map_or(1., |(_, share)| share);
+    let path = branch
+        .filter(|_| p.rosette_depth > 0.)
+        .map(|_| branching::polyline(tree, rosette.apex));
+    // Compress the whole spiral together, preserving the order of skirt stations.
+    let fit = path.as_ref().map_or(1., |(_, depth)| {
+        branch_fit(p, *depth.last().unwrap(), scale)
+    });
     let (fronds, steps) = (p.rosette_fronds, spacing(p));
     let oldest = (fronds - 1.).max(0.);
     let total = fronds + skirt(p);
@@ -253,7 +284,7 @@ pub(super) fn fronds(
         let (a, b) = (living(k), dead(k.max(fronds)));
         let mix = |x: f64, y: f64| x + (y - x) * turned;
         let (pitch, depth, length) = (mix(a.0, b.0), mix(a.1, b.1), mix(a.2, b.2));
-        let share = unfolded * established * (total - k).clamp(0.0, 1.0);
+        let share = unfolded * established * (total - k).clamp(0.0, 1.0) * scale;
         let canopy = CanopyParams {
             size: p.size * length * share,
             rachis_length: p.rachis_length * length * share,
@@ -262,9 +293,20 @@ pub(super) fn fronds(
         };
         let (canopy, split) = crown.segments(canopy, &p, serial as f64, blade);
         let (lean, upright) = pitch.sin_cos_fixed();
+        let (at, branch_seat) = match &path {
+            Some((nodes, depths)) => {
+                let (owner, at, ..) = branching::along(tree, nodes, depths, depth * fit);
+                (at, Some(owner))
+            }
+            None => (
+                rosette.at - rosette.axis * depth,
+                branch.map(|_| rosette.apex),
+            ),
+        };
         Frond {
             serial,
-            at: rosette.at - rosette.axis * depth,
+            branch_seat,
+            at,
             heading: (rosette.axis * upright + radial * lean).normalized(),
             radial,
             canopy,
@@ -308,7 +350,7 @@ pub(super) fn placed<'t>(
         let crown = bearing(&at).then(|| Crown::of(tree, &at));
         crown
             .into_iter()
-            .flat_map(move |crown| fronds(&rosette, &at, crown, blade))
+            .flat_map(move |crown| fronds(tree, &rosette, &at, crown, blade))
             .map(move |frond| {
                 let key = frond_key(node, frond.serial);
                 Placed {
@@ -461,6 +503,9 @@ pub fn frame(axis: Vec3) -> (Vec3, Vec3) {
 /// stem's first node, up its stem from the apex to the node the root or
 /// wood that is no stem bears.
 pub(crate) fn stem_node(tree: &Tree, rosette: &Rosette) -> u32 {
+    if let Some((first, _)) = tree.branch_crown(rosette.apex) {
+        return tree.key(first);
+    }
     let mut first = rosette.apex;
     while let Some(p) = tree.nodes[first].parent.map(|p| p as usize) {
         let root = tree.nodes[p].parent.is_none();
@@ -473,9 +518,10 @@ pub(crate) fn stem_node(tree: &Tree, rosette: &Rosette) -> u32 {
 }
 
 pub(crate) fn stem_key(tree: &Tree, rosette: &Rosette) -> u64 {
-    tree.nodes[tree.nodes[rosette.apex].branch as usize]
-        .identity
-        .birth_order()
+    let first = tree
+        .branch_crown(rosette.apex)
+        .map_or(tree.nodes[rosette.apex].branch as usize, |c| c.0);
+    tree.nodes[first].identity.birth_order()
 }
 
 /// The stream one frond draws from: its leaflets' scatter and size, in order.
@@ -491,4 +537,63 @@ fn key(seed: u32, birth: u64, frond: u32) -> u32 {
     z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
     (z ^ (z >> 31)) as u32
+}
+
+#[cfg(test)]
+#[test]
+fn short_bent_branch_keeps_its_skirt_rachises_and_boots_above_the_fork() {
+    use crate::{pipeline::branching, tree::Node};
+    // The last 15 cm turn up from a horizontal 15 cm arm at a fork.
+    let mut tree = Tree::default();
+    for (i, (x, y)) in [(0., 0.), (0., 1.), (0.15, 1.), (0.15, 1.15), (-0.5, 1.)]
+        .into_iter()
+        .enumerate()
+    {
+        tree.nodes.push(Node {
+            position: Vec3::new(x, y, 0.),
+            parent: if i == 4 {
+                Some(1)
+            } else {
+                (i as u32).checked_sub(1)
+            },
+            start_radius: 0.01,
+            radius: 0.01,
+            stem: false,
+            ..Node::root()
+        });
+    }
+    tree.branch_crowns.push((3, 2, 1.));
+    let mut p = CanopyParams {
+        branch_rosette: 1.,
+        rosette_depth: 1.,
+        rosette_fronds: 3.,
+        skirt_fronds: 4.,
+        skirt_length: 1.,
+        rachis_width: 0.003,
+        rachis_length: 0.1,
+        leaflet_count: 4.,
+        leaf_bases: 7.,
+        leaf_base_length: 0.03,
+        ..CanopyParams::default()
+    };
+    let fronds: Vec<_> = placed(&tree, &p, 0.1).map(|s| s.frond).collect();
+    assert_eq!(fronds.len(), 7);
+    let axes = super::rachises(&tree, &p, 0.1);
+    assert_eq!(axes.len(), 7);
+    for (f, axis) in fronds.iter().zip(axes) {
+        assert_eq!(Some(axis.at), f.branch_seat);
+        assert!(matches!(axis.at, 2 | 3));
+        assert!(f.at.x > 0. && f.at.y >= 1.);
+        assert!(f.at.x == 0.15 || f.at.y == 1.);
+    }
+    assert!(fronds.iter().any(|f| f.dead && f.at.x < 0.15));
+    for width in [0., 0.5] {
+        p.leaf_base_width = width;
+        let boots = branching::leaf_bases(&tree, &p);
+        assert_eq!(boots.len(), 7);
+        assert!(boots
+            .iter()
+            .all(|b| matches!(b.at, 2 | 3) && b.from.x >= 0. && b.from.y >= 1. - 1e-12));
+        assert!(boots.last().unwrap().from.distance(Vec3::Y) < 1e-12);
+    }
 }

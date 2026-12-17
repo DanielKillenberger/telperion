@@ -1,4 +1,4 @@
-//! A frond crown in the plan. Fronds are placements at the stem apices, not
+//! A frond crown in the plan. Fronds are placements at the bearing apices, not
 //! wood, so no run describes them: every leaflet of every frond, living or
 //! dead, is described by its own oriented box. Each is drawn on the frond's
 //! stream exactly as placement draws it (`rosette::fronds`,
@@ -10,7 +10,7 @@ use crate::{
     math::Vec3,
     pipeline::foliage::{
         leaflet::{self, Leaflet},
-        organs, rachis,
+        rachis,
         rest::{self, Wedge},
         rosette::{self, frame},
         CanopyParams, Element,
@@ -44,48 +44,40 @@ pub(super) fn describe(
     let budget = || Error::ResourceLimit("foliage instance budget");
     let shape = Shape::of(element);
     let mut total = 0usize;
-    for apex in &rosette::crowns(tree) {
+    for placed in rosette::placed(tree, &p, super::super::blade(element)) {
+        let rosette::Placed {
+            rosette: apex,
+            stem,
+            apex: at,
+            frond,
+            count: per,
+            table: c,
+        } = placed;
         let system = system[apex.apex];
-        let (stem, node) = (
-            rosette::stem_key(tree, apex),
-            rosette::stem_node(tree, apex),
-        );
-        let at = organs::apex(&p, node);
-        if !rosette::bearing(&at) {
+        total = total
+            .checked_add(per)
+            .filter(|t| *t <= p.max_instances && *t <= u32::MAX as usize)
+            .ok_or_else(budget)?;
+        out.try_reserve(per)
+            .map_err(|_| Error::ResourceLimit("foliage plan allocation"))?;
+        let mut rng = rosette::stream(seed, stem, &frond);
+        if per == 1 {
+            // One blade at the station, turned as `fan` turns it.
+            let blade = Leaflet {
+                at: frond.at,
+                axis: frond.heading,
+                run: frond.radial,
+                sky: Vec3::Y,
+                surface: Vec3::Y,
+                share: frond.split.map(|s| rosette::lone(&s, &c)),
+            };
+            out.push(shape.boxed(&blade, apex.axis, &c, &mut rng, system));
             continue;
         }
-        let crown = super::super::Crown::of(tree, &at);
-        for frond in rosette::fronds(apex, &at, crown, super::super::blade(element)) {
-            let key = organs::frond_key(node, frond.serial);
-            let per = organs::frond_leaflets(&at, frond.canopy.leaflet_count, key);
-            let c = organs::placement(&frond.canopy, key);
-            total = total
-                .checked_add(per)
-                .filter(|t| *t <= p.max_instances && *t <= u32::MAX as usize)
-                .ok_or_else(budget)?;
-            out.try_reserve(per)
-                .map_err(|_| Error::ResourceLimit("foliage plan allocation"))?;
-            let mut rng = rosette::stream(seed, stem, &frond);
-            if per == 1 {
-                // One blade at the station, turned as `fan` turns it.
-                let blade = Leaflet {
-                    at: frond.at,
-                    axis: frond.heading,
-                    run: frond.radial,
-                    sky: Vec3::Y,
-                    surface: Vec3::Y,
-                    share: frond.split.map(|s| rosette::lone(&s, &c)),
-                };
-                out.push(shape.boxed(&blade, apex.axis, &c, &mut rng, system));
-                continue;
-            }
-            let (_, side) = frame(frond.heading);
-            let girth = rachis::girth(&c, &at);
-            for leaf in
-                leaflet::leaflets(frond.at, frond.heading, (c, Some(girth)), per, frond.split)
-            {
-                out.push(shape.boxed(&leaf, side, &c, &mut rng, system));
-            }
+        let (_, side) = frame(frond.heading);
+        let girth = rachis::girth(&c, &at);
+        for leaf in leaflet::leaflets(frond.at, frond.heading, (c, Some(girth)), per, frond.split) {
+            out.push(shape.boxed(&leaf, side, &c, &mut rng, system));
         }
     }
     Ok(total as u32)

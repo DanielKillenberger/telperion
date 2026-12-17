@@ -178,7 +178,18 @@ crate::catalogue::rows! {
             dial: Dial::Excluded("An approximation budget: neighbours and cell crossings the \
                 clumping search may spend (crates/telperion-core/src/foliage/placement.rs:85)."),
         },
-        /// Fronds the rosette bears at the apex of each stem. At zero no rosette
+        /// Propensity for vigorous living branch tips to retain a rosette,
+        /// its dead fronds and leaf bases. At zero only stem apices qualify.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub branch_rosette: f64 = "branchRosette" "share"
+            Bounds::closed(0.0, 1.0) => [Grow, Plan, Expand] {
+            wire: 406,
+            check: input(Site::Rosette, 30, "branch rosette"),
+            applies: "no living branch tips or neither fronds nor retained bases",
+            note: "Scales placement with shoot vigour without changing branching or leaf-area allocation.",
+            dial: bounded("branch_rosette", "how readily vigorous branch tips retain rosettes and leaf bases", [0.05, 0.2]),
+        },
+        /// Fronds the rosette bears at each eligible apex. At zero no rosette
         /// stands. A fraction is split by a keyed draw at each apex, which
         /// bears the whole count either side of it (fn-277).
         #[cfg_attr(feature = "json", serde(default))]
@@ -188,7 +199,7 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 18, "rosette fronds"),
             note: "Above zero the apical twigs are cleared and fronds are planned and placed \
                 beside whatever wood `cauline` clothes.",
-            dial: bounded("rosette_fronds", "fronds in the crown at each stem apex; at zero no \
+            dial: bounded("rosette_fronds", "fronds in the crown at each eligible apex; at zero no \
                 rosette stands", [1.0, 4.0]),
         },
         /// The share of leaf-bearing wood that bears its leaves along it, cauline
@@ -646,6 +657,7 @@ impl Default for CanopyParams {
             clump_neighbours: crate::ranges::default_clump_neighbours(),
             // Neutral: no rosette stands and no placement groups until a
             // table states a frond count and a rachis to string leaflets on.
+            branch_rosette: 0.0,
             rosette_fronds: 0.0,
             cauline: 1.0,
             rosette_divergence: crate::ranges::default_rosette_divergence(),

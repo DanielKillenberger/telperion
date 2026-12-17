@@ -6,6 +6,7 @@
 use super::arena::{try_mark_main_stem, Arena, FLAG_SEVERED};
 use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
+pub(crate) use super::propose::continuation_key;
 use super::rng::V3;
 use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
@@ -580,6 +581,25 @@ fn convert_parts(
     let mut seg_elong = try_vec(n, 0.0_f64, "skeleton")?;
     let mut seg_p0 = try_vec(n, Vec3::ZERO, "skeleton")?;
     let mut severed = Vec::new();
+    let mut branch_crowns = Vec::new();
+    let mc = ModelConstants::default();
+    // Committing a continuation retires its parent's terminal bud before
+    // the new wood is visible. The old tip carries it until budburst.
+    let flush_hidden = season.shoot_elong <= 0.01;
+    let pending = |i: usize| {
+        if !flush_hidden {
+            return false;
+        }
+        let mut child = first_child[i];
+        while child != u32::MAX {
+            let c = &segs[child as usize];
+            if c.birth_year == age as u16 && c.key == continuation_key(segs[i].key, c.birth_year) {
+                return true;
+            }
+            child = next_sibling[child as usize];
+        }
+        false
+    };
 
     // Emit segments in parent-before-child topological order (arena invariant: parent < child).
     for i in 0..n {
@@ -590,7 +610,7 @@ fn convert_parts(
         // Root segment (parent == u32::MAX, birth_year == 0) always remains; all
         // committed-year flushes (including age == 1) unfold smoothly during spring.
         let is_new_flush = s.parent != u32::MAX && s.birth_year == age as u16;
-        if is_new_flush && season.shoot_elong <= 0.01 {
+        if is_new_flush && flush_hidden {
             continue;
         }
         let (mut par_node, mut is_lateral) = if s.parent == u32::MAX {
@@ -927,6 +947,48 @@ fn convert_parts(
         if is_main[i] && s.flags & FLAG_SEVERED != 0 {
             severed.push(par_node);
         }
+        if canopy.branch_rosette > 0.
+            && has_rosette_or_bases
+            && !nodes[par_node as usize].stem
+            && (s.terminal_alive() || pending(i))
+            && s.flags & FLAG_SEVERED == 0
+            && traits.shoot_max_m > 0.
+        {
+            // A widest-child wood run may continue through a fork. Stop
+            // there even on its stronger arm, so sisters never share boots.
+            let mut first = i;
+            while segs[first].parent != u32::MAX {
+                let parent = segs[first].parent as usize;
+                if segs[first].key != continuation_key(segs[parent].key, segs[first].birth_year)
+                    || segs[parent].terminal_alive()
+                    || next_sibling[first_child[parent] as usize] != u32::MAX
+                    || nodes[seg_tip_node[parent] as usize].stem
+                {
+                    break;
+                }
+                first = parent;
+            }
+            let v = s
+                .extension_with_reiter(arena.seg_reiter(i), traits, &mc)
+                .clamp(0., 1.)
+                * (s.length / traits.shoot_max_m).clamp(0., 1.);
+            let draw = super::rng::unit_f64(super::rng::key_mix(
+                segs[first].key,
+                0x524f_5345_5454_4500,
+                0,
+                0,
+            ));
+            let mut share = smoothstep(0.8 * draw, 0.2 + 0.8 * draw, canopy.branch_rosette * v);
+            // A newly born lateral opens with its shoot. A continuation
+            // already has a crown to carry into spring.
+            if is_new_flush && s.key != continuation_key(segs[s.parent as usize].key, s.birth_year)
+            {
+                share *= elong;
+            }
+            if share > 0. {
+                branch_crowns.push((par_node, seg_first_node[first], share));
+            }
+        }
         seg_elong[i] = elong;
         seg_p0[i] = p0;
         seg_spans[i] = Some(SegSpan {
@@ -944,6 +1006,7 @@ fn convert_parts(
         keys,
         grown: lengths,
         severed,
+        branch_crowns,
         year: Some(Year {
             age: f64::from(age),
             budburst: 0.0,
@@ -986,7 +1049,6 @@ fn convert_parts(
         }
         None => (light.external(), light.occluders()),
     };
-    let mc = ModelConstants::default();
     let area_scale = (season.leaf_keep * season.leaf_scale * season.leaf_scale).max(0.0);
     let mut deposits = Vec::new();
     super::pass2::collect_sagged_light_deposits(

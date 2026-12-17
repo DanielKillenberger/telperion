@@ -64,6 +64,7 @@ pub struct LeafBase {
     pub radial: Vec3,
     pub heading: Vec3,
     pub age: f64,
+    pub establishment: f64,
     pub girth: f64,
     pub axis: Vec3,
     pub bark: f64,
@@ -100,10 +101,16 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
             continue;
         }
         let (stem, depth) = polyline(tree, rosette.apex);
+        let establishment = tree.branch_crown(rosette.apex).map_or(1., |c| c.1);
         let run = depth[depth.len() - 1];
         // The bases begin where the oldest living frond leaves the axis and
         // reach the foot of the stem, so the two sequences meet without a gap.
-        let clothed = run - p.rosette_depth;
+        let top = if tree.nodes[rosette.apex].stem {
+            p.rosette_depth
+        } else {
+            p.rosette_depth * foliage::branch_fit(&crown, run, establishment)
+        };
+        let clothed = run - top;
         if clothed <= 0. {
             continue;
         }
@@ -124,10 +131,10 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
             } else {
                 0.
             };
-            let want = p.rosette_depth + clothed * age;
+            let want = top + clothed * age;
             let (at, mut from, mut axis, girth) = along(tree, &stem, &depth, want);
             if packed(p) {
-                (from, axis) = centreline(tree, &stem, &depth, p.rosette_depth, want, girth);
+                (from, axis) = centreline(tree, &stem, &depth, top, want, girth);
             }
             let (sin, cos) = ((crown.rosette_fronds + f64::from(k))
                 * p.rosette_divergence.to_radians())
@@ -141,6 +148,7 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
                 radial,
                 heading: (axis * upright + radial * lean).normalized(),
                 age,
+                establishment,
                 girth,
                 axis,
                 bark: girth,
@@ -253,7 +261,7 @@ fn bases(table: &[LeafBase], p: &CanopyParams, start: usize) -> (Vec<Node>, Vec<
         // One row wears the foot of the trunk away: the lowest and oldest base
         // is worn back in its reach out of the bark and in its girth alike.
         let wear = (1. - p.leaf_base_weathering * base.age).max(WORN);
-        let thick = (base.girth * p.leaf_base_radius).max(1e-6);
+        let thick = (base.girth * p.leaf_base_radius * base.establishment).max(1e-6);
         let leaves = (start + nodes.len()) as u32;
         // The point it leaves the axis: a run of its own, so no stem run is
         // ever continued into a base, and wood rather than twig, so no base is
@@ -276,7 +284,7 @@ fn bases(table: &[LeafBase], p: &CanopyParams, start: usize) -> (Vec<Node>, Vec<
         } else {
             base.girth
         };
-        let reach = emerges + p.leaf_base_length * wear;
+        let reach = emerges + p.leaf_base_length * wear * base.establishment;
         let mut tip = base.from + base.heading * reach;
         if packed(p) {
             let drawn = section(base, p, leaves + 1, emerges, reach, wear);
@@ -319,7 +327,7 @@ fn section(
         rise: along * upright + lift,
         scale,
     };
-    let width = p.leaf_base_width;
+    let width = p.leaf_base_width * base.establishment;
     let [a, b] = base.cell;
     Section {
         node,
@@ -354,15 +362,20 @@ fn carried(apex: Vec3, axis: Vec3, reference: Vec3) -> (Vec3, Vec3) {
     (normal, axis.cross(normal))
 }
 
-/// One stem's own polyline, apex first: the order-zero axis down to the last
-/// stem node above the ground, and each node's depth along it below the
-/// apex. The root is every stem's base and none, so a base or an axis is
-/// never hung on it and no run of one is ever swept as a trunk.
+/// Follow the bearing axis from its apex to the fork or the foot of
+/// the stem. A branch includes the fork point for interpolation only.
 pub(crate) fn polyline(tree: &Tree, apex: usize) -> (Vec<usize>, Vec<f64>) {
+    let fork = tree
+        .branch_crown(apex)
+        .and_then(|(first, _)| tree.nodes[first].parent);
     let mut stem = vec![apex];
     while let Some(parent) = tree.nodes[*stem.last().unwrap()].parent {
         let parent = parent as usize;
-        if !tree.nodes[parent].stem {
+        if fork == Some(parent as u32) {
+            stem.push(parent);
+            break;
+        }
+        if fork.is_none() && !tree.nodes[parent].stem {
             break;
         }
         stem.push(parent);
@@ -450,5 +463,8 @@ pub(crate) fn along(
     // one, so the stem's girth eases from the lower node's end to the upper's.
     let girth =
         tree.nodes[upper].radius + (tree.nodes[upper].start_radius - tree.nodes[upper].radius) * t;
-    (at, above + (below - above) * t, axis, girth)
+    // A branch station belongs to its edge even when the lower end is
+    // the common fork. Stem clothing retains its original parent.
+    let owner = if tree.nodes[upper].stem { at } else { upper };
+    (owner, above + (below - above) * t, axis, girth)
 }

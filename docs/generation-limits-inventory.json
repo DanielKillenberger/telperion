@@ -1147,6 +1147,24 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Normalize extension vigour as a share for terminal bud competence."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Normalize realized shoot length as a share for terminal bud competence."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": "if canopy . branch_rosette > 0 . & & has_rosette_or_bases & & ! nodes [ par_node as usize ] . stem & & ( s . terminal_alive ( ) | | pending ( i ) ) & & s . flags & FLAG_SEVERED = = 0 & & traits . shoot_max_m > 0 . {",
+    "classification": "algorithm",
+    "reason": "A living non-stem bud can recruit a rosette only with positive extension potential and drawable organs."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."

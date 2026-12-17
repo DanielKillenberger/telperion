@@ -149,3 +149,89 @@ fn source_prefix_matches_eligible_full_count_for_rounded_foliage() {
         thinned.foliage.instances.source_prefix
     );
 }
+
+#[test]
+fn branch_heads_have_independent_arms_and_keep_their_support_over_winter() {
+    let mut f = family("oregon-white-oak");
+    f.age = 19.;
+    f.traits.form.opposite_branching = 0.;
+    f.traits.form.sympodial_abort = 0.65;
+    f.traits.form.primary_radius_m = 0.06;
+    f.traits.form.rosette_leaf_cap = 100.;
+    f.traits.form.branch_readiness = 1.1;
+    f.canopy.cauline = 0.;
+    f.canopy.rosette_fronds = 5.;
+    f.canopy.branch_rosette = 1.;
+    let (mut carried, mut supported) = (0, 0);
+    for (seed, cauline) in [(1, 0.13), (2, 0.13), (3, 0.35)] {
+        f.traits.form.cauline_frac = cauline;
+        f.skeleton.seed = seed;
+        let mut session = GrowthSession::begin(f.clone()).unwrap();
+        for year in [6u16, 10, 14, 19] {
+            let summer = f64::from(year);
+            session.grow_to(summer).unwrap();
+            let segs = &session.inner.arena().segs;
+            let stations = |key: u64| [key.wrapping_add(1), key.wrapping_add(2)];
+            let live: std::collections::HashSet<_> = segs
+                .iter()
+                .filter(|s| s.alive() && s.terminal_alive())
+                .flat_map(|s| stations(s.key))
+                .collect();
+            let mut pending = std::collections::HashSet::new();
+            for s in segs.iter().filter(|s| s.alive() && s.birth_year == year) {
+                let parent = &segs[s.parent as usize];
+                if s.key == crate::pipeline::grow::convert::continuation_key(parent.key, year) {
+                    // An ordinary segment emits one or two stations.
+                    pending.extend(stations(parent.key));
+                }
+            }
+            for age in [summer - 0.5, summer] {
+                let (_, tree) = session
+                    .tree_at_season(session.season_at(age).unwrap(), Detail::FULL)
+                    .unwrap();
+                let mut arms = std::collections::HashSet::new();
+                for &(tip, first, _) in &tree.branch_crowns {
+                    assert!(arms.insert(first), "two heads share a bearing arm");
+                    let key = tree.nodes[tip as usize].identity.birth_order();
+                    if age < summer && pending.contains(&key) {
+                        carried += 1;
+                    } else {
+                        assert!(live.contains(&key), "crown on an internal or dead tip");
+                    }
+                }
+            }
+        }
+        // Isolate the recruited tips from supports already retained for
+        // cauline sprays. Compare the very same wood at a high detail floor.
+        let (_, mut tree) = session
+            .tree_at_season(session.season_at(19.).unwrap(), Detail::FULL)
+            .unwrap();
+        tree.carried = None;
+        let count = |tree: &mut crate::tree::Tree| {
+            let request = crate::pipeline::Request {
+                detail: Detail {
+                    min_wood_radius: 1.,
+                    foliage_prefix: 1.,
+                },
+                ..crate::pipeline::Request::drawn()
+            };
+            crate::pipeline::from_tree(&f, tree, request, 0.)
+                .unwrap()
+                .curve
+                .unwrap()
+                .runs
+                .len()
+        };
+        let active = count(&mut tree);
+        tree.branch_crowns.clear();
+        supported += active - count(&mut tree);
+    }
+    assert!(
+        carried > 0,
+        "extending branch tips lost their crowns before budburst"
+    );
+    assert!(
+        supported > 0,
+        "the detail floor removed the arms below the crowns"
+    );
+}

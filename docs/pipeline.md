@@ -38,7 +38,7 @@ executor::expand(Tree, &Family) -> Expansion  a solved tree the caller supplies,
                                              as `grow` would prepare its own
 executor::element(ElementParams) -> Element  the leaf element, built from its rows
 Grown::expansion(self) -> Expansion          the shed leaf bases (fn-204) and the fronds'
-                                             axes (fn-283) hung on the stems,
+                                             axes (fn-283) hung on stems and recruited branch tips,
                                              the element (validated), the twig placement,
                                              the shell depth checked, the leaf box
 Expansion
@@ -52,7 +52,7 @@ Expansion
 
 Each step is synchronous CPU work. `Expansion::mesh` is the pipeline's own build of the prepared tree, the one `mesh::build` returns.
 
-`expand` takes a tree the caller already holds, for tests on hand-built trees, under the envelope that tree grew to. It builds no tree, and nothing outside the pipeline converts the engine's structure, so the tree-space examples' handed-in path is closed (fn-198): growing one stays inside the pipeline, so `expand` opens no second chain. Expansion opens by hanging the shed leaf bases (fn-204) and each frond's axis (fn-283) on the stems, as one tail, so a handed-in tree is clothed exactly as a grown one; a tree that already carries that tail is not clothed again.
+`expand` takes a tree the caller already holds, for tests on hand-built trees, under the envelope that tree grew to. It builds no tree, and nothing outside the pipeline converts the engine's structure, so the tree-space examples' handed-in path is closed (fn-198): growing one stays inside the pipeline, so `expand` opens no second chain. Expansion opens by hanging the shed leaf bases (fn-204) and each frond's axis (fn-283) on stems and recruited branch tips, as one tail, so a handed-in tree is clothed exactly as a grown one; a tree that already carries that tail is not clothed again.
 
 The scaffold's grower, `branching::Specimen`, compiles only into the crate's tests (fn-293); `docs/growth-path.md` keeps the lessons of the separate growth path.
 

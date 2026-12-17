@@ -208,6 +208,7 @@ const HELD: &[&str] = &[
     "/traits/form/basitony",
     // umbellate-crown-release: dormant at 0 across all 12 shipped presets.
     "/traits/form/crownArrest",
+    "/canopy/branchRosette",
 ];
 
 fn family(id: &str) -> Family {
