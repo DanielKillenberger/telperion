@@ -271,16 +271,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let n = normalize(in.normal);
     let radius = in.radius_depth_height.x;
     let grown=smoothstep(0.006,0.013,radius);
-    var shoot:WoodSkin;
-    if (grown<1.0) {
-        let dim=unpack2x16unorm(mat.atlas_layers.z)*vec2f(400.0,0.5);
-        let tint=unpack2x16unorm(mat.atlas_layers.w);
-        let row=vec4f(dim,tint.x,2.0*tint.y-1.0);
-        let youth=1.0-smoothstep(mat.bark_shoot.w,max(2.0*mat.bark_shoot.w,1e-6),radius);
-        shoot=shoot_skin(in.surface,radius,in.world,n,frame,footprint,
-            base_bark*mottle,mat.bark.w,youth,i32(mat.atlas_layers.x),mat.bark_grain.xy,row,socket);
-        if (grown<=0.0) {return shoot;}
-    }
+
     let above = max(in.radius_depth_height.z, 0.0);
     let circle = normalize(in.surface.yz);
     let arc = circle * radius;
@@ -291,11 +282,21 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     // The same radius/height transition drives colour and the depth of old furrows.
     let hit = bark_trace(in.surface, radius, in.world, n, footprint,
-        bark_depth(radius, mat.bark_profile.x, furrow) * mat.bark_extra.w * 1.8,
+        grown * bark_depth(radius, mat.bark_profile.x, furrow) * mat.bark_extra.w * 1.8,
         mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
     let papery_f = 1.0 - smoothstep(0.12, 0.28, furrow);
-    let sample = bark_surface(in.surface, hit, radius, frame, n, mat.bark_profile.x,
-        0.32 + 0.75 * furrow, i32(mat.atlas_layers.x), mat.bark_grain.xy, in.world, papery_f);
+    let sample = bark_surface(in.surface, hit, radius, frame, n, mat.bark_profile.x * grown,
+        0.32 + 0.75 * furrow * grown, i32(mat.atlas_layers.x), mat.bark_grain.xy, in.world, mix(1.0,papery_f,grown));
+    var shoot:WoodSkin;
+    if (grown<1.0) {
+        let dim=unpack2x16unorm(mat.atlas_layers.z)*vec2f(400.0,0.5);
+        let tint=unpack2x16unorm(mat.atlas_layers.w);
+        let row=vec4f(dim,tint.x,2.0*tint.y-1.0);
+        let youth=1.0-smoothstep(mat.bark_shoot.w,max(2.0*mat.bark_shoot.w,1e-6),radius);
+        shoot=shoot_skin(in.surface,radius,sample,frame,footprint,
+            base_bark*mottle,mat.bark.w,youth,row,socket);
+        if (grown<=0.0) {return shoot;}
+    }
     let recess = max(-sample.height, 0.0);
     let cavity = sample.cavity;
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);

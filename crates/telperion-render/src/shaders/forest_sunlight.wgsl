@@ -1,7 +1,8 @@
 fn forest_shadow_tap(uv: vec2<f32>, z: f32) -> f32 {
-    let inside=all(uv>=vec2f(0.0)) && all(uv<=vec2f(1.0));
-    let tap=textureSampleCompareLevel(shadow_map,shadow_sampler,uv,z);
-    return select(1.0,tap,inside);
+    if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
+        return 1.0;
+    }
+    return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, z);
 }
 
 fn forest_wide_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {

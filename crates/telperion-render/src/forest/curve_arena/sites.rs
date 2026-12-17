@@ -164,11 +164,15 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
     }
     let first = segments[0].p0;
     let mut run = 0;
+    let mut start = first;
     for (i, s) in segments.iter().enumerate() {
         if i > 0 {
             match s.p0.checked_sub(segments[i - 1].p0) {
                 Some(1) => {}
-                Some(2) => run += 1,
+                Some(2) => {
+                    run += 1;
+                    start = s.p0;
+                }
                 _ => return false,
             }
         }
@@ -176,15 +180,19 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
             return false;
         };
         let hi = row[run % 8] & 0x7fffffff;
-        if (hi != 0) != (s.flags & SHOOT != 0)
-            || hi
-                > segments
-                    .last()
-                    .unwrap()
-                    .p0
-                    .saturating_sub(first)
-                    .saturating_add(1)
-        {
+        if (hi != 0) != (s.flags & SHOOT != 0) || (hi == 0 && row[run % 8] != 0) {
+            return false;
+        }
+        if hi != 0 && s.p0 == start {
+            // Both endpoints must belong to one distinct bearer run.
+            let Some(lo) = first.checked_add(hi - 1) else {
+                return false;
+            };
+            if segments.binary_search_by_key(&lo, |s| s.p0).is_err() {
+                return false;
+            }
+        }
+        if hi != 0 && first.checked_add(hi - 1) == Some(s.p0) {
             return false;
         }
     }

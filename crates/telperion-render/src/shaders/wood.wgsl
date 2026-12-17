@@ -202,15 +202,10 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let youth = 1.0 - smoothstep(u.shoot.w, max(2.0 * u.shoot.w, 1e-6), radius);
     let base = select(old, mix(old, u.shoot.rgb, youth), u.shoot.w > 0.0);
     let grown=smoothstep(0.006,0.013,radius);
-    var shoot:WoodSkin;
-    if (grown<1.0) {
-        shoot=shoot_skin(in.surface,radius,in.world,base_normal,frame,footprint,
-            base*mottle,u.bark.w,youth,i32(u.atlas_layers.x),u.grain.xy,u.lenticel,socket);
-        if (grown<=0.0) {return shoot;}
-    }
+
     let strength = 0.32 + 0.75 * furrow;
     let scale = smoothstep(1.0, 2.5, radius / max(u.bark_detail.x, 0.0001));
-    let depth = parallax_scale(radius, furrow);
+    let depth = grown * parallax_scale(radius, furrow);
     let above = max(in.world.y, 0.0);
     // Concave branch-socket proximity (for dark runoff & crevice AO) and smooth
     // C2 bark-flow swirl around healed knots/collars on mature ridged stems.
@@ -226,7 +221,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     // to the floor of a deep fissure makes them crawl between mips.
     var surface = mix(hit.coord, in.surface, skin * 0.90);
     let range = distance(u.eye.xyz, in.world);
-    if (SMOOTH_BARK && lenticels > 0.0 && u.bark_structure.z > 0.0) {
+    if (SMOOTH_BARK && grown>0.0 && lenticels > 0.0 && u.bark_structure.z > 0.0) {
         let facing = dot(base_normal, normalize(u.eye.xyz - in.world));
         let width = max(footprint.x, footprint.y);
         // Once the entire depression fits in the pixel, the box-averaged
@@ -248,7 +243,13 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         }
     }
     let sample = bark_surface(in.surface, hit, radius, frame, base_normal,
-        u.bark_detail.x, strength, i32(u.atlas_layers.x), u.grain.xy, in.world, skin);
+        grown*u.bark_detail.x, mix(0.32,strength,grown), i32(u.atlas_layers.x), u.grain.xy, in.world, mix(1.0,skin,grown));
+    var shoot:WoodSkin;
+    if (grown<1.0) {
+        shoot=shoot_skin(in.surface,radius,sample,frame,footprint,
+            base*mottle,u.bark.w,youth,u.lenticel,socket);
+        if (grown<=0.0) {return shoot;}
+    }
     let seen = normalize(surface.yz);
     // At arm’s length the rolled lip and pore share a finite penumbra.
     // Keep the original analytic profile for a macro view.

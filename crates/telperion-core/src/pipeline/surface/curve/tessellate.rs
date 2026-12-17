@@ -322,7 +322,7 @@ impl Curve {
                 ),
             };
             let (position, normal) = ring.socket.map_or((position, normal), |s| {
-                s.weld(&ring.point, position, normal)
+                s.weld(&ring.point, position, normal, self)
             });
             let coord_angle = if ring.shape.is_some() {
                 angle

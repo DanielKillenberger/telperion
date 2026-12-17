@@ -103,18 +103,40 @@ impl Socket {
             step: step / len,
         }
     }
-    pub fn weld(&self, p: &CurvePoint, pos: Vec3, n: Vec3) -> (Vec3, Vec3) {
+    pub fn weld(&self, p: &CurvePoint, pos: Vec3, n: Vec3, curve: &Curve) -> (Vec3, Vec3) {
         let b = &self.parent;
         let d = pos - b.centre;
         let axis = tangent(b);
         let v = d - axis * d.dot(axis);
         let len = v.length();
-        let h = (len - b.radius) / p.radius.max(1e-9);
-        let w = self.weight * (1. - smoothstep(0., 1., h.abs()));
-        if w <= 0. || len < 1e-8 {
+        if len < 1e-8 {
             return (pos, n);
         }
-        let wall = v / len;
+        let radial = v / len;
+        let around = axis.cross(radial);
+        let load = super::super::super::section::oval_load(b.radius, curve.furrow_depth);
+        let oval = 1. / (1. + load * around.y * around.y).sqrt();
+        let theta = radial.dot(b.binormal).atan2_fixed(radial.dot(b.normal));
+        let (profile, angle, axial) = super::super::super::fluting::contact_profile(
+            None,
+            curve.cambial_fluting,
+            curve.spiral_grain,
+            curve.furrow_depth,
+            &[],
+            curve.height,
+            b.radius,
+            b.along + d.dot(axis),
+            0.,
+            theta,
+            false,
+        );
+        let h = (len - b.radius * profile * oval) / p.radius.max(1e-9);
+        let w = self.weight * (1. - smoothstep(0., 1., h.abs()));
+        if w <= 0. {
+            return (pos, n);
+        }
+        let turn = load * around.y * radial.y * oval * oval + angle / profile;
+        let wall = (radial - around * turn - axis * (b.radius * oval * axial)).normalized();
         let shoulder = n - wall * n.dot(wall);
         (
             pos + shoulder * (0.20 * p.radius * w) - wall * (0.7 * h * p.radius * w),

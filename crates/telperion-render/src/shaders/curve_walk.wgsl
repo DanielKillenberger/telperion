@@ -241,7 +241,7 @@ fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
 
 // The CPU's `pieces`: the turn's sag, the cubic's control bound and the
 // twisting lobes', the most of them.
-fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: u32) -> u32 {
+fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: u32, tapered:bool) -> u32 {
     let ta = tangent(a);
     let tb = tangent(b);
     let turn = acos(clamp(dot(ta, tb), -1.0, 1.0));
@@ -261,7 +261,7 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: 
     let depth_eff = c_eff + f_eff;
     let phase = twist.x * abs(b.along - a.along) * sqrt(depth_eff);
     let dr = hi - lo;
-    var winding = hi * phase * phase;
+    var winding = hi * phase * phase + select(0.0,6.0*dr,tapered);
     let c_span = CAMBIAL_R_HI - CAMBIAL_R_LO;
     let f_span = FURROW_R_HI - FURROW_R_LO;
     let c_fade = comps.x > 0.0 && !is_root && hi > CAMBIAL_R_LO && lo < CAMBIAL_R_HI;
@@ -315,9 +315,12 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: 
 }
 
 
-fn slope(g: u32, first: u32, count: u32) -> f32 {
+fn slope(g: u32, first: u32, count: u32, resolved:bool) -> f32 {
     let a = point(max(select(g - 1u, g, g == 0u), first));
     let b = point(min(g + 1u, first + count - 1u));
+    if (resolved && g>first && g+1u<first+count) {
+        return node_slope(a,point(g),b);
+    }
     let run = b.along - a.along;
     return select((b.radius - a.radius) / run, 0.0, abs(run) < 1e-12);
 }
@@ -486,7 +489,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     var held = false;
     if ((c.flags & 4u) != 0u) {
         for (var k = 0u; k < c.count; k++) {
-            var r = ring_at(point(c.first + k), slope(c.first + k, c.run_first, c.run_count), error, true, false, false);
+            var r = ring_at(point(c.first + k), slope(c.first + k, c.run_first, c.run_count,false), error, true, false, false);
             r.section = c.flags >> 8u;
             r.index = k;
             r.samples = c.count;
@@ -500,6 +503,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             if (ladder(i, k - 1u) * pixels <= half) { level = k - 1u; break; }
         }
         let link=select(clusters[i*CLUSTER_WORDS+10u],0u,(c.flags&128u)!=0u);
+        if (link!=0u && c.largest*pixels>4.0*error) {level=0u;}
         let step = 1u << level;
         let last = c.count - 1u;
         var ka = 0u;
@@ -509,16 +513,16 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let kb = min(ka + step, last);
             let a = point(c.first + ka);
             let b = point(c.first + kb);
-            let sa = slope(c.first + ka, c.run_first, c.run_count);
-            let sb = slope(c.first + kb, c.run_first, c.run_count);
+            let sa = slope(c.first + ka, c.run_first, c.run_count,link!=0u && a.radius*pixels_at(a.centre)>4.0*error);
+            let sb = slope(c.first + kb, c.run_first, c.run_count,link!=0u && b.radius*pixels_at(b.centre)>4.0*error);
             var flags = c.flags;
             if (CAMBIAL_SITES && (flags & 128u) != 0u) {
                 let mask = clusters[i * CLUSTER_WORDS + 10u];
                 let spans = (1u << kb) - (1u << ka);
                 if ((mask & spans) == 0u) { flags &= ~128u; }
             }
-            let n = pieces(a, b, half, w.trunk, w.root, flags);
             let rho=a.radius*pixels_at(a.centre)*(0.5/error);
+            let n = pieces(a, b, half, w.trunk, w.root, flags, link!=0u && rho>2.0);
             var socket:Socket;
             if (link!=0u && c.first+ka==c.run_first && rho>2.0) {
                 let hi=link&0x7fffffffu;
@@ -559,7 +563,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
         }
         let end = c.first + last;
         let p=point(end);
-        let endpoint=ring_at(p,slope(end,c.run_first,c.run_count),error,false,w.trunk,w.root);
+        let endpoint=ring_at(p,slope(end,c.run_first,c.run_count,link!=0u && p.radius*pixels_at(p.centre)>4.0*error),error,false,w.trunk,w.root);
         let rho=p.radius*pixels_at(p.centre)*(0.5/error);
         var len=0.0;
         if ((link&0x80000000u)!=0u && (c.flags&2u)!=0u && w.pending.tube && rho>2.0) {

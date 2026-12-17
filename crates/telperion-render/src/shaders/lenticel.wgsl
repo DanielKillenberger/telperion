@@ -109,16 +109,14 @@ fn lenticel_dash(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32
 // Pigment and shallow periderm share the filtered atlas with mature bark.
 // Below a pixel the normal returns to the cylinder and the dash integrates
 // to its mean. No fissure ray, plate search or ground weathering on a bud.
-fn shoot_skin(surface:vec3f, radius:f32, world:vec3f, n:vec3f, frame:BarkFrame,
+fn shoot_skin(surface:vec3f, radius:f32, sample:BarkSample, frame:BarkFrame,
               footprint:vec2f, base:vec3f, rough:f32, youth:f32,
-              layer:i32, grain:vec2f, row:vec4f, contact:f32) -> WoodSkin {
+              row:vec4f, contact:f32) -> WoodSkin {
     let circle=normalize(surface.yz);
     var dash=vec2f(0.0);
     if (row.z>0.0 && row.y>0.0) {
         dash=row.z*lenticel_dash(circle,surface.x,radius,footprint,row,LENTICEL_REACH_CELLS);
     }
-    let sample=bark_surface(surface,BarkHit(surface,frame.uv,1.0),radius,frame,n,
-        0.0,0.32,layer,grain,world,1.0);
     let resolved=1.0-smoothstep(0.24,0.85,max(length(frame.cx),length(frame.cy)));
     let shine=mix(1.0,0.75,youth*resolved);
     let colour=base*(1.0+sample.detail.z)*(1.0+row.w*dash.x);

@@ -4,6 +4,8 @@ A procedural tree generator with seeded specimens and named species presets. One
 
 At major forks, the branch flares along the trunk and picks up its surface normal. The skirt below the limb starts with the parent's bark and blends into the limb's own bark, and the trunk's cambial ridges carry on into the bough. In Tree Studio, switch to clay to see the collar without bark shading.
 
+Zoom in on the tips in Tree Studio or the Forest. Fine shoots follow the bend between their nodes and round off at free ends. Their young skin catches a softer highlight, with fine grain and short lenticel marks where the bark parameters call for them. The fixed mesh export keeps its original leaf seats and ring layout.
+
 Two form traits shape a whole tree, and both are dormant at 0. `/traits/form/basitony` releases buds at the root collar and grows them on as further trunks, so a single seed grows a multi-stem clump such as hazel, river birch or a coppiced olive. `/traits/form/crownArrest` stops the leader near its release height and spreads the summit into radiating boughs, which gives the flat-topped crowns of baobab, umbrella acacia and stone pine.
 
 On thick wood, `/surface/cambialFluting` raises ridges that follow the tree’s own scaffold branches. Look near the root collar for strands that share a buttress, then separate and fade above different forks. `/surface/spiralGrain` bends those routes between their endpoints.

@@ -38,7 +38,7 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
         let tb=tangent(b)*length(chord);
         let bend=max(length(3.0*chord-2.0*ta-tb),length(3.0*chord-ta-2.0*tb));
         let ppm=max(rho0/max(a.radius,1e-9),rho1/max(b.radius,1e-9));
-        plan.pieces=clamp(u32(ceil(sqrt(bend*ppm))),1u,256u);
+        plan.pieces=clamp(u32(ceil(sqrt((bend+3.0*abs(a.radius-b.radius))*ppm))),1u,256u);
     }
     plan.extra=plan.pieces-1u;
     if (plan.socket.weight>0.0) {
@@ -71,7 +71,7 @@ fn shoot_ring(p:Point, slope:f32, sides:u32, socket:Socket, tree:ForestTreeGpu,
         let pos=p.centre+rad*(r*oval);
         var chart=vec3f(p.along,angle+rate*p.along,r*oval);
         var v=array(pos,n);
-        if (socket.weight>0.0) {v=socket_weld(socket,p,pos,n,rate,&chart);}
+        if (socket.weight>0.0) {v=socket_weld(socket,p,pos,n,rate,tree.curve_shape.z,tree.curve_shape.x,&chart);}
         write_vertex(start+k,v[0],v[1],chart.x,chart.y,chart.z,true,id,limb,p.sky_vis);
     }
 }

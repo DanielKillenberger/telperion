@@ -346,6 +346,17 @@ pub(crate) fn pack_detail_tree_curve(
     let mut directory = super::sites::Directory::default();
     let collar_rise = pack_collars(curve, &mut points, true);
     let links = curve.shoot_links();
+    // Preserve the real bearer station even on a dead-straight span.
+    // A cap between two original points uses their interpolated wall.
+    let mut pins = vec![Vec::new(); curve.runs.len()];
+    for (&link, run) in links.iter().zip(&curve.runs) {
+        if link != 0 {
+            let hi = &curve.points[(link & 0x7fff_ffff) as usize];
+            if hi.along == curve.points[run.first as usize].along {
+                pins[run.parent as usize].push(hi.along);
+            }
+        }
+    }
     let mut ranges = vec![0..0; curve.runs.len()];
     let has_coarse = curve
         .runs
@@ -384,7 +395,16 @@ pub(crate) fn pack_detail_tree_curve(
         let fillet = curve.fillet(run.first);
         let local = super::sites::refine(src, sites, fillet);
         let src = local.as_deref().unwrap_or(src);
-        let kept = simplify_run(src, tol, lock_y, sites, fillet);
+        let mut kept = simplify_run(src, tol, lock_y, sites, fillet);
+        if !pins[run_idx].is_empty() {
+            for &along in &pins[run_idx] {
+                if let Ok(i) = src.binary_search_by(|p| p.along.total_cmp(&along)) {
+                    kept.push(i);
+                }
+            }
+            kept.sort_unstable();
+            kept.dedup();
+        }
         if kept.len() < 2 {
             continue;
         }

@@ -17,7 +17,7 @@ At arm's length, a fine shoot should emerge from its bearer and taper into a clo
 
 ## Boundaries
 
-One growth cycle, seeded variation, no new growth controls, species branches, artificial caps or full-forest work. Do not trade away detail, shadows, MSAA, foliage, draw distance or supported devices. Keep CPU export, curve reference and both GPU consumers aligned. Keep material laws procedural. Host approved the design on 17 Dec 2026.
+One growth cycle, seeded variation, no new growth controls, species branches, artificial caps or full-forest work. Do not trade away detail, shadows, MSAA, foliage, draw distance or supported devices. Match the adaptive CPU Curve::tessellate reference in both GPU consumers. Host approved preserving the fixed mesh::build export’s one-ring-per-node layout, byte contract and leaf contacts on 17 Dec 2026. Keep material laws procedural. Host approved the design on 17 Dec 2026.
 
 ## Decision Context
 

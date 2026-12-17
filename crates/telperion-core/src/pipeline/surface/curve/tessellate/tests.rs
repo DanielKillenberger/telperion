@@ -783,3 +783,98 @@ fn resolved_shoot_returns_to_its_bearer_and_closes_on_axis() {
         assert!(p[0] <= 0.080001);
     }
 }
+
+#[test]
+fn resolved_shoot_is_monotone_at_nodes_and_a_continuation_has_no_bud() {
+    let (mut tree, _) = twig();
+    let a = tree.points[0];
+    let b = tree.points[1];
+    for (start, end) in [(0., 0.), (0.7, -2.), (-2., 0.4), (-0.01, -0.2)] {
+        let mut last = a.radius;
+        for k in 0..=100 {
+            let (p, slope) = shoot::taper(&a, &b, start, end, k as f64 / 100.);
+            assert!(p.radius <= last + 1e-12 && p.radius >= b.radius - 1e-12);
+            assert!(slope <= 1e-10);
+            last = p.radius;
+        }
+    }
+    let mut runs = vec![tree.runs[0]];
+    for parent in 0..2 {
+        let first = tree.points.len() as u32;
+        let mut p = *tree.points.last().unwrap();
+        tree.points.push(p);
+        p.along += 0.03;
+        p.centre += tangent(&p) * 0.03;
+        tree.points.push(p);
+        runs.push(CurveRun {
+            first,
+            count: 2,
+            parent,
+            largest_radius: p.radius,
+            root: false,
+            trunk: false,
+            section: None,
+        });
+    }
+    let curve = Curve::of_runs(tree.points, runs);
+    let links = curve.shoot_links();
+    assert_ne!(links[1], 0);
+    assert_eq!(links[1] & shoot::TIP, 0);
+    assert_ne!(links[2] & shoot::TIP, 0);
+}
+
+#[test]
+fn resolved_shoot_matches_a_profiled_bearer_and_conditions_grazing_exits() {
+    let curve = Curve {
+        height: 6.,
+        spiral_grain: 0.65,
+        furrow_depth: 0.04,
+        ..Curve::default()
+    };
+    let parent = CurvePoint {
+        centre: Vec3::Y,
+        normal: Vec3::X,
+        binormal: Vec3::Y,
+        radius: 0.055,
+        along: 1.,
+        sky_visibility: 1.,
+    };
+    let lo = CurvePoint {
+        centre: parent.centre - Vec3::Z,
+        along: 0.,
+        ..parent
+    };
+    let start = CurvePoint {
+        normal: Vec3::Y,
+        binormal: Vec3::Z,
+        radius: 0.003,
+        ..parent
+    };
+    let end = CurvePoint {
+        centre: parent.centre + Vec3::X * 0.16,
+        along: 1.16,
+        ..start
+    };
+    let socket = shoot::Socket::new(&start, &end, &lo, &parent, 40.);
+    assert_eq!(socket.weight, 1.);
+    for k in 0..24 {
+        let angle = std::f64::consts::TAU * k as f64 / 24.;
+        let (wall, n) = curve.vertex(&parent, angle, 0., false, false);
+        let (p, welded) = socket.weld(&start, wall, Vec3::Z, &curve);
+        assert!(n.dot(welded) > 0.999999);
+        assert!((p - wall).dot(n).abs() < 1e-8);
+    }
+    let grazing = CurvePoint {
+        binormal: -Vec3::X,
+        ..start
+    };
+    let short = CurvePoint {
+        centre: parent.centre + Vec3::X * 0.01,
+        ..end
+    };
+    for (a, b) in [(grazing, end), (start, short)] {
+        let socket = shoot::Socket::new(&a, &b, &lo, &parent, 40.);
+        assert_eq!(socket.weight, 0.);
+        assert!(socket.at.is_finite() && socket.step.is_finite());
+    }
+}

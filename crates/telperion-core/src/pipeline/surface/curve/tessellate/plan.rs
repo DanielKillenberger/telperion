@@ -151,7 +151,30 @@ impl Curve {
                 root: run.root,
             }));
         }
-        let kept = kept_indices(c, viewer, 0.5 * error)?;
+        let resolved = link != 0 && c.largest_radius * nearest(c, viewer) > 4. * error;
+        let kept = kept_indices(c, viewer, 0.5 * error, resolved)?;
+        let slope = |g: usize| {
+            let p = &self.points[g];
+            if link != 0
+                && g > run.first as usize
+                && g + 1 < (run.first + run.count) as usize
+                && p.radius * viewer.pixels_at(p.centre) > 4. * error
+            {
+                let a = &self.points[g - 1];
+                let b = &self.points[g + 1];
+                let da = (p.radius - a.radius) / (p.along - a.along).max(1e-9);
+                let db = (b.radius - p.radius) / (b.along - p.along).max(1e-9);
+                // One harmonic mean on both sides of a station. A real
+                // swelling has zero slope at its maximum.
+                if da * db <= 0. {
+                    0.
+                } else {
+                    2. * da * db / (da + db)
+                }
+            } else {
+                self.slope(g, run.first, run.count)
+            }
+        };
         let stretches = kept.len().saturating_sub(1);
         let mut stretch_pieces = Vec::new();
         super::reserve_exact(&mut stretch_pieces, stretches, "coarse wood rings")?;
@@ -159,12 +182,19 @@ impl Curve {
         for pair in kept.windows(2) {
             let (ga, gb) = (first + pair[0], first + pair[1]);
             let (a, b) = (&self.points[ga], &self.points[gb]);
+            // |r″| is bounded by 6 |Δr| for slopes clamped to [0,2]
+            // times the secant, including on a straight bearing span.
+            let taper = if link != 0 && a.radius * viewer.pixels_at(a.centre) > 4. * error {
+                6. * (a.radius - b.radius).abs()
+            } else {
+                0.
+            };
             let exact = exact_pieces(
                 a,
                 b,
                 viewer,
                 0.5 * error,
-                self.run_outline(a, b, run, Some(viewer)),
+                self.run_outline(a, b, run, Some(viewer)) + taper,
                 self.twisting().1,
             );
             if tubes && (!exact.is_finite() || exact > MOST_PIECES as f64) {
@@ -184,10 +214,7 @@ impl Curve {
         for (pair, pieces) in kept.windows(2).zip(stretch_pieces) {
             let (ga, gb) = (first + pair[0], first + pair[1]);
             let (a, b) = (&self.points[ga], &self.points[gb]);
-            let (sa, sb) = (
-                self.slope(ga, run.first, run.count),
-                self.slope(gb, run.first, run.count),
-            );
+            let (sa, sb) = (slope(ga), slope(gb));
             let rho = a.radius * viewer.pixels_at(a.centre) * (0.5 / error);
             let socket = if link != 0 && ga == run.first as usize && rho > 2. {
                 let hi = (link & !super::shoot::TIP) as usize;
@@ -197,22 +224,21 @@ impl Curve {
             } else {
                 None
             };
-            let mut times: Vec<_> = (0..pieces).map(|j| j as f64 / pieces as f64).collect();
-            if let Some(s) = socket {
-                for j in -2..=3 {
-                    let t = s.at + j as f64 * 0.4 * s.step;
-                    if (t * pieces as f64)
-                        .fract()
-                        .min(1. - (t * pieces as f64).fract())
-                        > 1e-4
-                        && t < 1.
-                    {
-                        times.push(t)
-                    }
-                }
-                times.sort_unstable_by(f64::total_cmp);
-            }
-            for t in times {
+            let mut marks = socket
+                .into_iter()
+                .flat_map(|s| (-2..=3).map(move |j| s.at + j as f64 * 0.4 * s.step))
+                .filter(|&t| {
+                    let x = t * pieces as f64;
+                    t > 0. && t < 1. && (x - x.round()).abs() > 1e-4
+                })
+                .peekable();
+            let mut j = 0;
+            while j < pieces || marks.peek().is_some() {
+                let grid = j as f64 / pieces as f64;
+                let t = marks.next_if(|&v| v < grid).unwrap_or_else(|| {
+                    j += 1;
+                    grid
+                });
                 let (p, slope) = if link != 0 && rho > 2. {
                     super::shoot::taper(a, b, sa, sb, t)
                 } else {
@@ -226,11 +252,7 @@ impl Curve {
             }
         }
         let g = first + kept[kept.len() - 1];
-        rings.push(ring(
-            self.points[g],
-            self.slope(g, run.first, run.count),
-            None,
-        )?);
+        rings.push(ring(self.points[g], slope(g), None)?);
         if link & super::shoot::TIP != 0 && g + 1 == (run.first + run.count) as usize {
             let p = self.points[g];
             super::shoot::crown(
@@ -254,9 +276,12 @@ impl Curve {
         for c in &self.clusters {
             d.clusters += 1;
             let link = links[c.run as usize];
+            let run = &self.runs[c.run as usize];
             if link != 0 {
-                d.shaped += 7;
-                if link & super::shoot::TIP != 0 {
+                if c.first == run.first {
+                    d.shaped += 7;
+                }
+                if link & super::shoot::TIP != 0 && c.first + c.count == run.first + run.count {
                     d.shaped += 31;
                 }
             }
@@ -269,14 +294,18 @@ impl Curve {
             // its children miss. Bound each possible ladder level once.
             let last = span.len() - 1;
             d.stretches += last as u64;
-            let run = &self.runs[c.run as usize];
             let mut worst = 0.0_f64;
             for k in 0..LEVELS {
                 let step = 1 << k;
                 let mut sum = 0.0;
                 for (i, chunk) in span[..last].chunks(step).enumerate() {
                     let (a, b) = (&chunk[0], &span[i * step + chunk.len()]);
-                    sum += sag(a, b, self.run_outline(a, b, run, None), 0.0).sqrt();
+                    let taper = if link != 0 {
+                        6. * (a.radius - b.radius).abs()
+                    } else {
+                        0.
+                    };
+                    sum += sag(a, b, self.run_outline(a, b, run, None) + taper, 0.0).sqrt();
                 }
                 worst = worst.max(sum);
                 if step >= last {
@@ -436,11 +465,16 @@ fn nearest(c: &CurveCluster, viewer: &Viewer) -> f64 {
 /// The cluster's points kept, as indices from its first: every `2^k`-th and
 /// its last, at the coarsest level `k` whose error stands within `error`
 /// pixels at its nearest depth.
-fn kept_indices(c: &CurveCluster, viewer: &Viewer, error: f64) -> Result<Vec<usize>> {
+fn kept_indices(
+    c: &CurveCluster,
+    viewer: &Viewer,
+    error: f64,
+    resolved: bool,
+) -> Result<Vec<usize>> {
     let pixels = nearest(c, viewer);
     let level = (0..LEVELS)
         .rev()
-        .find(|&k| f64::from(c.errors[k]) * pixels <= error)
+        .find(|&k| !resolved && f64::from(c.errors[k]) * pixels <= error)
         .unwrap_or(0);
     let last = c.count as usize - 1;
     let step = 1usize << level;
@@ -542,7 +576,7 @@ fn sag(a: &CurvePoint, b: &CurvePoint, outline: f64, inset: f64) -> f64 {
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Demand {
     pub clusters: u64,
-    /// Rings of shaped runs, which are never cut.
+    /// Fixed allowance for shaped runs, socket records and tip bands.
     pub shaped: u64,
     /// Adjacent stretches and the sum of each cluster’s largest sum of
     /// square roots of sag over its ring levels.

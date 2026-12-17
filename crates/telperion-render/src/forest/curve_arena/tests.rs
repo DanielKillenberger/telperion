@@ -1881,3 +1881,64 @@ fn measure_detail_pack() {
         );
     }
 }
+
+#[test]
+fn shoot_links_preserve_bearer_and_reject_cross_run_spans() {
+    let mut curve = synthetic_curve(3, 0.02, true);
+    for (i, p) in curve.points.iter_mut().enumerate() {
+        p.centre = Vec3::Y * (0.1 * i as f64);
+        p.along = p.centre.y;
+        p.radius = 0.02;
+        p.binormal = -Vec3::Z;
+    }
+    curve.points.extend([0., 0.08].map(|x| CurvePoint {
+        centre: Vec3::new(x, 0.1, 0.),
+        radius: 0.002,
+        along: 0.1 + x,
+        normal: Vec3::Y,
+        binormal: Vec3::Z,
+        sky_visibility: 1.,
+    }));
+    curve.runs.push(CurveRun {
+        first: 3,
+        count: 2,
+        largest_radius: 0.002,
+        parent: 0,
+        trunk: false,
+        root: false,
+        section: None,
+    });
+    let (mut pts, segs) = pack_detail_tree_curve(&curve, &[]);
+    assert_eq!(segs.len(), 3);
+    let tail = &mut pts[5..];
+    assert!(sites::valid_tail(tail, &segs));
+    assert_eq!(tail[1][1], 0x8000_0001);
+    for invalid in [0, 3, 4, u32::MAX] {
+        tail[1][1] = invalid;
+        assert!(!sites::valid_tail(tail, &segs));
+    }
+}
+
+#[test]
+#[ignore = "mature detail upload census"]
+fn shoot_links_upload_bytes() {
+    let mut f = Preset::OregonWhiteOak.parameters();
+    f.skeleton.seed = 11;
+    f.age = 40.;
+    let mut curve = mesh::drawn(&f).unwrap().curve;
+    let (p, s) = pack_detail_tree_curve(&curve, &[]);
+    let start = s.last().unwrap().p0 as usize + 2;
+    assert!(sites::valid_tail(&p[start..], &s));
+    for run in &mut curve.runs {
+        run.parent = u32::MAX;
+    }
+    let (old, prev) = pack_detail_tree_curve(&curve, &[]);
+    let bytes = (p.len() - old.len()) * 32 + (s.len() - prev.len()) * 8;
+    println!(
+        "points {} -> {}, segments {} -> {}, extra bytes {bytes}",
+        old.len(),
+        p.len(),
+        prev.len(),
+        s.len()
+    );
+}

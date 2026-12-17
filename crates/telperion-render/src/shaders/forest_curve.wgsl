@@ -1007,6 +1007,9 @@ fn emit_segments(
             if ((prev_fs.kind & FELL_CAP_P1) == 0u && (prev_fs.kind & FELL_UPPER) == (fs.kind & FELL_UPPER)) {
                 let prev_r0 = prev_fs.p0.radius * detail_scale;
                 slope0 = clamp((r1 - prev_r0) / max(p1.along - prev_fs.p0.along, 1e-4), -2.0, 2.0);
+                if ((seg.flags&160u)==128u && r_px0>2.0) {
+                    slope0=node_slope(prev_fs.p0,p0,p1)*detail_scale;
+                }
             }
         }
     }
@@ -1017,6 +1020,9 @@ fn emit_segments(
             if ((next_fs.kind & FELL_CAP_P0) == 0u && (next_fs.kind & FELL_UPPER) == (fs.kind & FELL_UPPER)) {
                 let next_r1 = next_fs.p1.radius * detail_scale;
                 slope1 = clamp((next_r1 - r0) / max(next_fs.p1.along - p0.along, 1e-4), -2.0, 2.0);
+                if ((seg.flags&160u)==128u && r_px1>2.0) {
+                    slope1=node_slope(p0,p1,next_fs.p1)*detail_scale;
+                }
             }
         }
     }

@@ -291,7 +291,7 @@ fn emit_ring(r: u32,lane:u32) {
             }
             if (socket.weight>0.0) {
                 let rate=TAU*MAX_SPIRAL_TURNS*cfg.spiral_grain/max(cfg.height,1e-6);
-                at=socket_weld(socket,p,at[0],at[1],rate,&chart);
+                at=socket_weld(socket,p,at[0],at[1],rate,cfg.flute_extra.x,cfg.cambial_fluting,&chart);
             }
             put(v + k, at[0], at[1], chart.x, chart.y, chart.z);
         }

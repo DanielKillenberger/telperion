@@ -24,6 +24,14 @@ fn hermite(a: Point, b: Point, t: f32) -> Point {
     return p;
 }
 
+// A common derivative at both copies of an interior station.
+fn node_slope(a:Point,p:Point,b:Point) -> f32 {
+    let x=(p.radius-a.radius)/max(p.along-a.along,1e-9);
+    let y=(b.radius-p.radius)/max(b.along-p.along,1e-9);
+    if (x*y<=0.0) {return 0.0;}
+    return 2.0*x*y/(x+y);
+}
+
 // Monotone Hermite interpolant in units of the secant. The end slopes
 // in [0,2] cannot create an extremum between consecutive bud stations.
 fn taper(a:Point, b:Point, sa:f32, sb:f32, t:f32) -> vec2f {
@@ -79,22 +87,34 @@ fn next_mark(s:Socket, start:u32, n:u32) -> vec2f {
     return vec2f(1.0,6.0);
 }
 
-fn socket_weld(s:Socket, p:Point, pos:vec3f, n:vec3f, grain_rate:f32,
+fn socket_weld(s:Socket, p:Point, pos:vec3f, n:vec3f, grain_rate:f32, depth:f32, fluting:f32,
                chart:ptr<function,vec3f>) -> array<vec3f,2> {
     let b=s.parent;
     let axis=tangent(b);
     let d=pos-b.centre;
     let v=d-axis*dot(d,axis);
     let len=length(v);
-    let h=(len-b.radius)/max(p.radius,1e-9);
-    let w=s.weight*(1.0-smoothstep(0.0,1.0,abs(h)));
-    if (w<=0.0 || len<1e-8) {return array(pos,n);}
-    let wall=v/len;
-    let shoulder=n-wall*dot(n,wall);
+    if (len<1e-8) {return array(pos,n);}
+    let radial=v/len;
+    let around=cross(axis,radial);
+    let load=0.20*smoothstep(0.014,0.075,b.radius)
+        +0.36*smoothstep(0.0,0.04,depth)*smoothstep(0.01,0.04,b.radius);
+    let oval=inverseSqrt(1.0+load*around.y*around.y);
     let along=b.along+dot(d,axis);
-    let theta=atan2(dot(wall,b.binormal),dot(wall,b.normal));
+    let theta=atan2(dot(radial,b.binormal),dot(radial,b.normal));
+    // Match the non-site component of eval_cambial_profile on the bearer.
+    let amp=depth*(1.0-fluting)*smoothstep(0.028,0.115,b.radius);
+    let phase=5.0*(theta+along*grain_rate);
+    let profile=1.0+amp*cos(phase);
+    let angular=-5.0*amp*sin(phase);
+    let h=(len-b.radius*oval*profile)/max(p.radius,1e-9);
+    let w=s.weight*(1.0-smoothstep(0.0,1.0,abs(h)));
+    if (w<=0.0) {return array(pos,n);}
+    let turn=load*around.y*radial.y*oval*oval+angular/profile;
+    let wall=normalize(radial-around*turn-axis*(b.radius*oval*angular*grain_rate));
+    let shoulder=n-wall*dot(n,wall);
     var z:Contact;
-    z.parent=vec3f(along,theta+along*grain_rate,b.radius);
+    z.parent=vec3f(along,theta+along*grain_rate,b.radius*oval*profile);
     z.support=s.weight;
     z.blend=w;
     z.return_at=abs(h);
