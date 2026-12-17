@@ -982,50 +982,50 @@ crate::catalogue::rows! {
         },
         /// Propensity for successive shedding to reveal tissue of different ages.
         pub exfoliation: f64 = "exfoliation" "-" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 406,
-            check: input(Site::Material, 115, "bark exfoliation"),
+            wire: 417,
+            check: input(Site::Material, 119, "bark exfoliation"),
             applies: "`peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
             dial: bounded("material_exfoliation", "propensity for successive shedding to reveal tissue of different ages", [0.1, 0.2]),
         },
         /// Red reflectance of exposed bark during early oxidation.
         pub peel_early_red: f64 = "peelEarlyRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 407,
-            check: input(Site::Material, 116, "bark peel early red"),
+            wire: 418,
+            check: input(Site::Material, 120, "bark peel early red"),
             applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
             dial: bounded("material_peel_early_red", "red reflectance of exposed bark during early oxidation", [0.1, 0.2]),
         },
         /// Green reflectance of exposed bark during early oxidation.
         pub peel_early_green: f64 = "peelEarlyGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 408,
-            check: input(Site::Material, 117, "bark peel early green"),
+            wire: 419,
+            check: input(Site::Material, 121, "bark peel early green"),
             applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
             dial: bounded("material_peel_early_green", "green reflectance of exposed bark during early oxidation", [0.1, 0.2]),
         },
         /// Blue reflectance of exposed bark during early oxidation.
         pub peel_early_blue: f64 = "peelEarlyBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 409,
-            check: input(Site::Material, 118, "bark peel early blue"),
+            wire: 420,
+            check: input(Site::Material, 122, "bark peel early blue"),
             applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
             dial: bounded("material_peel_early_blue", "blue reflectance of exposed bark during early oxidation", [0.1, 0.2]),
         },
         /// Red reflectance of exposed bark during late oxidation.
         pub peel_late_red: f64 = "peelLateRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 410,
-            check: input(Site::Material, 119, "bark peel late red"),
+            wire: 421,
+            check: input(Site::Material, 123, "bark peel late red"),
             applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
             dial: bounded("material_peel_late_red", "red reflectance of exposed bark during late oxidation", [0.1, 0.2]),
         },
         /// Green reflectance of exposed bark during late oxidation.
         pub peel_late_green: f64 = "peelLateGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 411,
-            check: input(Site::Material, 120, "bark peel late green"),
+            wire: 422,
+            check: input(Site::Material, 124, "bark peel late green"),
             applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
             dial: bounded("material_peel_late_green", "green reflectance of exposed bark during late oxidation", [0.1, 0.2]),
         },
         /// Blue reflectance of exposed bark during late oxidation.
         pub peel_late_blue: f64 = "peelLateBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 412,
-            check: input(Site::Material, 121, "bark peel late blue"),
+            wire: 423,
+            check: input(Site::Material, 125, "bark peel late blue"),
             applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
             dial: bounded("material_peel_late_blue", "blue reflectance of exposed bark during late oxidation", [0.1, 0.2]),
         },
