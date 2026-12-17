@@ -1,6 +1,6 @@
 use super::*;
 
-fn baobab(seed: u32, african: bool) -> Family {
+pub(super) fn baobab(seed: u32, african: bool) -> Family {
     let mut f = madagascar_baobab(seed, 0.92);
     if african {
         f.age = 29.0;

@@ -195,6 +195,8 @@ pub fn build_sink_candidates(
             } else {
                 (1.0, 0.0)
             };
+            let arrest = traits.bough_arrest(s) * (1.0 - reit);
+            let term_check = term_check * (1.0 - 0.2 * arrest);
             let l_cap = traits.shoot_max_m * v_self * g_tip * yr_mod * site_lat_mod * term_check;
             if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
                 let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
@@ -244,6 +246,8 @@ pub fn build_sink_candidates(
                     g_lateral,
                     mc,
                 );
+                let (m_lat_cap, l_lat_full, _) =
+                    super::bough::release(arrest, m_lat_cap, l_lat_full, 0.0);
                 let opp = if traits.opposite_branching < 0.0 {
                     0.0
                 } else if traits.opposite_branching > 1.0 {
