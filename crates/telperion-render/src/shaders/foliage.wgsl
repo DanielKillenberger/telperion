@@ -149,6 +149,11 @@ fn vertex(
         let s = pedicel_vertex(placement[3].xyz, frame, ring, side);
         world = vec4<f32>(s.at, 1.0);
         facing = s.normal;
+        let t = f32(ring) / STALK_SEGMENTS; // FRUIT
+        let load = organ_state.y * saturate(leaf_scale(words)); // FRUIT
+        let bend = frame[0] * (0.58 * t * (1.0 - t) * u.stalk.w); // FRUIT
+        let button = facing * (1.6 * smoothstep(0.72, 1.0, t) * u.stalk.z); // FRUIT
+        world += vec4f((bend + button) * load, 0.0); // FRUIT
     }
     if (stalk) { // FRUIT
         world = vec4f(mix(placement[3].xyz,world.xyz,organ_state.w),1.0); // FRUIT
@@ -193,7 +198,8 @@ fn vertex(
         let y = template_uv.y; // FRUIT
         let ring = position.xz * sqrt(max(0.0,1.0-y*y) / max(dot(position.xz,position.xz),1e-24)); // FRUIT
         out.mesh_pos = vec3f(ring.x, y, ring.y); // FRUIT
-        out.coord = vec2f(2.0, organ_state.z); // FRUIT
+        let inward = saturate(-dot(normal.xz,ring) / max(length(ring),1e-6)); // FRUIT
+        out.coord = vec2f(2.0 + inward, organ_state.z); // FRUIT
     } // FRUIT
     var crown_depth = 0.0;
     if (u.crown_shade.w > 0.5) {
@@ -458,14 +464,16 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let fruit_width = max(length(dpdx_m), length(dpdy_m)); // FRUIT
     if (in.coord.x > 1.5) { // FRUIT
         let to_light = 0.65 * sun_dot + 0.35 * geometric.y; // FRUIT
-        let rind = fruit_skin(normalize(in.mesh_pos), fruit_width, in.leaf.xy, to_light, in.coord.y, u.leaf_dead); // FRUIT
-        let peel = rind.rgb; // FRUIT
-        let matte = rind.w; // FRUIT
+        let p = normalize(in.mesh_pos); // FRUIT
+        let rind = fruit_skin(p, fruit_width, in.leaf.xy, to_light, in.coord.y, u.leaf_dead); // FRUIT
+        let n = fruit_normal(p, fruit_width, in.leaf.xy, u.leaf_dead.w, geometric, dpdx_m, dpdy_m, dpdx_w, dpdy_w); // FRUIT
+        let occlusion = 1.0 - 0.68 * saturate(in.coord.x - 2.0); // FRUIT
+        let light = saturate(dot(n, sun)); // FRUIT
         let half_vector = normalize(sun + eye); // FRUIT
-        let gloss = pow(saturate(dot(geometric,half_vector)), mix(180.0,5.0,matte)); // FRUIT
-        let spec = gloss * (1.0 - matte) * saturate(sun_dot); // FRUIT
-        radiance = peel * (shaded + incident * saturate(sun_dot)) + spec * incident // FRUIT
-            + 0.035 * ibl_specular(reflect(-eye,geometric),matte) * exposed; // FRUIT
+        let gloss = pow(saturate(dot(n,half_vector)), mix(180.0,5.0,rind.w)); // FRUIT
+        let spec = gloss * (1.0 - rind.w) * light; // FRUIT
+        radiance = occlusion * (rind.rgb * (shaded + incident * light) + spec * incident // FRUIT
+            + 0.035 * ibl_specular(reflect(-eye,n),rind.w) * exposed); // FRUIT
     } // FRUIT
     return vec4<f32>(tone(radiance + veil(in.world)), alpha);
 }

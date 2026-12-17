@@ -70,6 +70,7 @@ mod tests {
         let generated = hlsl::transpile_material_math_hlsl().expect("naga WGSL -> HLSL failed");
         for symbol in [
             "fruit_skin",
+            "fruit_normal",
             "bark_age_eval",
             "bark_coords_collar",
             "bark_micro_fibre",
