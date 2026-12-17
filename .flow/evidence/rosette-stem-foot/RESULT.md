@@ -39,3 +39,9 @@ The Hero comparison passed on an active age-11 palm. Its 39,474 vertices matched
 ## Host review
 
 On 17 Dec 2026 the host reported SHIP with zero findings from Piniburger `gemini-4-neon` (s-1468) on the palm correction from `ccfe91863` to `ac61d79a9`, and PASS from independent Astra 6.3 visual QA (s-1469) after inspecting 86 full-resolution PNGs. The host confirmed resolution on both Screwpine studies and the shipped Date Palm for seeds 1 and 7. The [subsequent catalogue integration](../adventitious-aerial-roots/RESULT.md#integration-with-branch-rosettes-and-secondary-rachises) preserves those captures at the host’s request.
+
+## Date Palm baseline verification
+
+[The first rebased CI run](https://github.com/DanielKillenberger/telperion/actions/runs/50155437692) exposed two zero-fluting fixtures still pinned to the pointed Date Palm. To isolate the cause, I ran the same hash functions in an independent archive of `eaac34859` with only the rosette stem correction applied. That control has no aerial-root implementation. Its age-20 mesh hash `0xd2a289648c67041e` and shipped-age curve hash `0xdadc0c1eec09a85b` reproduced the CI values. The shipped-age wood and bounds/motion hashes changed to `0xd82fa1de23b7f3dd` and `0xa37e4cde947ad53d`. Foliage and organ hashes were unchanged. Updated only those four Date Palm expectations and kept every exact comparison. The exhaustive 12-preset fixture and all three fluting dormancy tests passed locally.
+
+The same CI run reported a 114.72 ms lazy map for Laurelin with the 80 ms bound. The unchanged focused test passed in isolation. The grid lookup and map routine are unchanged, and [the base recorded the same timing issue](../bipinnate-secondary-rachises/RESULT.md). No timing threshold changed.

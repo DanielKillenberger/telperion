@@ -82,10 +82,10 @@ fn retired_fluting_rows_are_refused_by_name() {
     }
 }
 
-/// R3: All 10 non-fluted presets remain 100% bit-identical to `origin/master` (98fd21bf0),
-/// and their emitted CPU wood vertices/normals match exact dormant bark-furrow relief.
+/// R3: Pin all ten non-fluted presets to 98fd21bf0 plus the corrected
+/// Date Palm foot. Check the emitted wood against dormant bark-furrow relief.
 #[test]
-fn all_ten_non_fluted_presets_stay_bit_identical_to_master() {
+fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     let expected: [(Preset, u64); 10] = [
         (Preset::Ordinary, 0x1f1aafbf4261fbf6),
         (Preset::OregonWhiteOak, 0x7720c37644b6b33e),
@@ -95,18 +95,19 @@ fn all_ten_non_fluted_presets_stay_bit_identical_to_master() {
         (Preset::EuropeanBeech, 0x4aec5c1a9e4f225b),
         (Preset::SilverBirch, 0xe27697b8627875c3),
         (Preset::WeepingWillow, 0x14d9ea0f8cf07f32),
-        (Preset::DatePalm, 0xafb93d03d5bbeb26),
+        // rosette-stem-foot: mature girth now extends to the ground.
+        (Preset::DatePalm, 0xd2a289648c67041e),
         (Preset::YoshinoCherry, 0x55800b95baf8fd34),
     ];
-    for (preset, master_digest) in expected {
+    for (preset, expected_digest) in expected {
         let mut f = preset.parameters();
         assert_eq!(f.surface.cambial_fluting, 0.0, "{preset:?} cambial_fluting");
         assert_eq!(f.surface.spiral_grain, 0.0, "{preset:?} spiral_grain");
         f.age = 20.0;
         let actual = fnv_mesh(&f);
         assert_eq!(
-            actual, master_digest,
-            "{preset:?} drifted from origin/master (98fd21bf0): got {actual:#018x}, want {master_digest:#018x}"
+            actual, expected_digest,
+            "{preset:?} drifted from its dormant baseline: got {actual:#018x}, want {expected_digest:#018x}"
         );
     }
 
