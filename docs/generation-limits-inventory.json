@@ -3661,12 +3661,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
-    "site": ". clamp ( 0 . , 1 . )",
-    "classification": "algorithm",
-    "reason": "Clamp a projected point to its bearer segment."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
     "site": ". clamp ( 1 , bearer . len ( ) - 1 )",
     "classification": "algorithm",
     "reason": "Choose the socket span inside the parent path."
@@ -3676,12 +3670,6 @@
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "Only the exposed skirt travels along its tangent."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
-    "site": ". max ( 1e - 18 )",
-    "classification": "numeric",
-    "reason": "Squared chord denominator for coincident stations."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
@@ -3772,6 +3760,90 @@
     "site": "while hi - lo > 0 . 00005 * r {",
     "classification": "numeric",
     "reason": "Stop contact bisection at the positional tolerance."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Keep the closest point on the finite chord."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "The distance to an interval is zero inside and the positive gap outside."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "The distance to an interval is zero inside and the positive gap outside."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "The distance to an interval is zero inside and the positive gap outside."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": ". max ( 1 . )",
+    "classification": "numeric",
+    "reason": "Floor the coordinate scale for roundoff slack in squared-distance comparisons."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": ". max ( 1e - 18 )",
+    "classification": "numeric",
+    "reason": "Guard the projection denominator on a zero-length chord."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": ". max ( delta . 1 . x )",
+    "classification": "numeric",
+    "reason": "The distance to an interval is zero inside and the positive gap outside."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": ". max ( delta . 1 . y )",
+    "classification": "numeric",
+    "reason": "The distance to an interval is zero inside and the positive gap outside."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": ". max ( delta . 1 . z )",
+    "classification": "numeric",
+    "reason": "The distance to an interval is zero inside and the positive gap outside."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": "const SPANS : usize = 8 ;",
+    "classification": "algorithm",
+    "reason": "Eight-span boxes include both endpoints and cover every chord including the partial last block."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": "for j in first . . ( first + SPANS ) . min ( n ) {",
+    "classification": "algorithm",
+    "reason": "Eight-span boxes include both endpoints and cover every chord including the partial last block."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": "for j in start . . ( start + SPANS ) . min ( n ) {",
+    "classification": "algorithm",
+    "reason": "Eight-span boxes include both endpoints and cover every chord including the partial last block."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": "for p in & points [ start + 1 . . = ( start + SPANS ) . min ( n ) ] {",
+    "classification": "algorithm",
+    "reason": "Eight-span boxes include both endpoints and cover every chord including the partial last block."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
+    "site": "for start in ( 0 . . n ) . step_by ( SPANS ) {",
+    "classification": "algorithm",
+    "reason": "Eight-span boxes include both endpoints and cover every chord including the partial last block."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
