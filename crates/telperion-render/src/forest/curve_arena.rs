@@ -267,7 +267,13 @@ impl ForestCurveArena {
             let is_fading = fading.contains(&i);
             let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
             let dist_sq = (centre - camera.position).length_squared();
-            if !is_fading {
+            // Staging a streamed page must not replace the visible base
+            // scaffold before promotion. A retiring tree still owns its
+            // detail geometry until the glide reaches zero.
+            let prewarmed = tree.hero_source.is_streaming()
+                && tier != ForestTier::Hero
+                && tree.detail_blend == 0.;
+            if !is_fading && !prewarmed {
                 if let Some(span) = hero_pool.detail_curve_span(i) {
                     detail_visible.push((span, dist_sq));
                     let bits = tree.detail_blend.to_bits() as u64;
