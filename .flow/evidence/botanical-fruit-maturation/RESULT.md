@@ -447,3 +447,77 @@ eaac34859 matched all 113,136 bytes. Both files have SHA-256
 The HLSL comparison also passed again. The earlier seven inherited
 local GPU failures remain documented above. The host deferred the
 catalogue rebase until after the independent reviews.
+
+## Catalogue integration
+
+The host reported SHIP from s-1472 and VISUAL_QA PASS from s-1473 on
+e1c39e698. The subsequent [catalogue sync](../../specs/botanical-fruit-catalogue-sync.md)
+rebased that work onto 03cec2999. This replaces the original temporary
+wire assignment. The two canopy rows retain ranks 406 and 407. The five
+bloom rows now occupy 408–412 and the four material rows occupy 413–416.
+Bloom validation ranks remain 21–25 and Material ranks 115–118.
+
+The combined material source equals the new base followed by the
+reviewed fruit additions, byte for byte. Separating FRUIT-tagged
+foliage lines from the rest and ignoring whitespace gave the same
+fruit code as e1c39e698 and the same ordinary stage as 03cec2999.
+Forest uses the new base's optional buffer API for its single organ
+write. The linker script has no diff against the new base. The host
+requested integration checks only, so the RTX images, timings and
+independent verdicts above remain those of the reviewed versions.
+
+The first combined package build with the unmodified 03cec2999 linker
+measured 1,351,172 bytes for Wasm, exceeding the 1,338,000-byte ceiling
+by 13,172 bytes. The previous 1,308,228-byte measurement was against
+the earlier catalogue. The other artifacts stayed under their ceilings.
+
+The host approved comparing compiler levels for the final package
+binding. This is the sole remaining change in the build script. Native
+targets, renderer, linker flags and budgets are unchanged. For each
+row run the package build under `telperion-heavy 8 --threads 2 --`
+with the stated final-crate optimization level, keeping the stripped
+module in `raw/sync/` under the names used by [wasm-sync.mjs](wasm-sync.mjs).
+The probe uses the repository's quality 11 Brotli measurement.
+
+| Final crate | Wasm bytes | Brotli bytes | Budget headroom |
+| --- | ---: | ---: | ---: |
+| Default | 1,351,172 | 399,991 | −13,172 |
+| 2 | 1,348,631 | 399,700 | −10,631 |
+| s, selected | 1,334,506 | 398,291 | 3,494 |
+
+Only level s passed the ceiling. The four-file growth path measured
+1,352,227 bytes raw and 404,627 Brotli. Future changes have limited
+headroom. The probe compared SHA-256 across all three builds for
+foliage, structure, organs, development and motion, including the
+raw rest pose and limb links. Every shipped preset matched (11/11)
+and a fruiting Yoshino matched with a nonempty development stream.
+The regenerated preset file adds exactly nine defaults in each of
+twelve families including Ordinary, with no deletion or other change.
+Four catalogue digests moved with the combined family, walk, override
+and refusal text. The regenerated pins passed all eight identity tests.
+
+Six timed builds per module and case followed the digest pass, rotating
+the three modules' order across runs. The medians include JS transfer.
+The short check showed no large slowdown. It cannot resolve small
+differences from machine noise.
+
+| Case | Default ms | Level 2 ms | Level s ms | s vs default |
+| --- | ---: | ---: | ---: | ---: |
+| European beech | 243.41 | 243.65 | 245.66 | +0.92% |
+| Date palm | 61.75 | 61.33 | 61.57 | −0.29% |
+| Fruiting Yoshino | 78.68 | 78.98 | 79.55 | +1.11% |
+
+Against 03cec2999 with its petal shader, the [same SPIR-V protocol](spirv.rs)
+gave 118,032 bytes on each side and matching SHA-256
+`c5c1062f40f3c232a2269a8d7520fcf78b7248ca6ceecd760033c1e94c84ee44`.
+See `raw/sync/` for these binaries and the comparison log. The original
+SPIR-V pair at the top of `raw/` still compares against eaac34859.
+
+Local verification under the two-thread 8 GB queue passed formatting,
+both guards, two reference checks, eight identity checks, 46 core
+bloom, fruit and catalogue checks, the shader suite, fruit streaming
+and generated HLSL parity. The selected package passed the build,
+artifact ceilings, all 669 npm tests in 60 files and all 33 dist
+cases, including additional refusal recovery, motion, Three and
+field checks. TypeScript checking passed. CI checks the separate
+per-PR growth share and the remote suites.
