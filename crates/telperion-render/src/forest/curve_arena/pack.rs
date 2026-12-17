@@ -403,14 +403,11 @@ fn pack_full_curve(
         let fillet = curve.fillet(run.first);
         let local = super::sites::refine(src, sites, fillet);
         let src = local.as_deref().unwrap_or(src);
-        let mut kept = simplify_run(
-            src,
-            tol,
-            lock_y,
-            sites,
-            fillet,
-            links.get(run_idx).is_some_and(|&l| l != 0) && run.largest_radius <= 0.025,
-        );
+        let shoot = !links.is_empty()
+            && !run.root
+            && run.section.is_none()
+            && (run.trunk || run.parent != u32::MAX);
+        let mut kept = simplify_run(src, tol, lock_y, sites, fillet, shoot);
         if !pins[run_idx].is_empty() {
             for &along in &pins[run_idx] {
                 if let Ok(i) = src.binary_search_by(|p| p.along.total_cmp(&along)) {
@@ -452,12 +449,7 @@ fn pack_full_curve(
         // last ring even when it has no socket and no free bud.
         for (k, pair) in kept.windows(2).enumerate() {
             let mut flags = flags;
-            if !links.is_empty()
-                && !run.root
-                && run.section.is_none()
-                && (run.trunk || run.parent != u32::MAX)
-                && src[pair[1]].radius <= 0.025
-            {
+            if shoot && src[pair[1]].radius <= 0.025 {
                 flags |= super::sites::SHOOT;
             }
             segments.push(CurveSegmentGpu {
@@ -480,7 +472,7 @@ fn simplify_run(
     lock_y: f64,
     sites: &[telperion_core::surface::CambialSite],
     fillet: Option<&telperion_core::surface::Fillet>,
-    curved: bool,
+    shoot: bool,
 ) -> Vec<usize> {
     let mut kept = Vec::with_capacity(pts.len());
     kept.push(0);
@@ -517,7 +509,7 @@ fn simplify_run(
             // Hermite minus the chord is t(1-t) times a linear
             // interpolation of the endpoint tangent residuals. Its norm
             // is bounded on the whole span, including between leaf seats.
-            let deviation = if curved {
+            let deviation = if shoot && p1.radius <= 0.025 {
                 let residual =
                     |p: &CurvePoint| (p.normal.cross(p.binormal) * len_sq.sqrt() - span).length();
                 0.25 * residual(p0).max(residual(p1))

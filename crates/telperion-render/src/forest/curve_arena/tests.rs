@@ -1969,4 +1969,19 @@ fn shoot_links_keep_a_short_turn_that_a_chord_would_drop() {
     });
     assert_eq!(pack_tree_curve(&tree, true).1.len(), 2);
     assert_eq!(pack_detail_tree_curve(&tree, &[]).1.len(), 3);
+    // A continuing shoot has neither a socket nor a bud. Its resolved
+    // segments still use Hermite interpolation, with the same error bound.
+    tree.points[2].along = tree.points[1].along;
+    tree.points[3].along = tree.points[2].along + 0.005;
+    tree.points[4].along = tree.points[2].along + 0.1;
+    let mut next = tree.runs[1];
+    next.first = 5;
+    next.count = 2;
+    next.parent = 1;
+    tree.runs.push(next);
+    tree.points.extend_from_within(3..5);
+    tree.points[5].along = tree.points[4].along;
+    tree.points[6].along = tree.points[5].along + 0.095;
+    assert_eq!(tree.shoot_links()[1], 0);
+    assert_eq!(pack_detail_tree_curve(&tree, &[]).1.len(), 4);
 }
