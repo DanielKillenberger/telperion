@@ -1,18 +1,25 @@
 //! Sparse directory appended to a tree's packed points. Offsets are local
 //! to the tail so an arena page move leaves the directory intact.
 use super::{CurvePointGpu, CurveSegmentGpu};
-use telperion_core::surface::CambialSite;
+use telperion_core::surface::{CambialSite, Fillet};
 pub(in crate::forest) const FLAG_DIRECTORY: u32 = 64;
 pub(in crate::forest) const FLAG_SITES: u32 = 32;
 
 #[derive(Default)]
-pub(super) struct Directory<'a>(Vec<(u32, u32, &'a [CambialSite])>);
+pub(super) struct Directory<'a>(Vec<(u32, u32, &'a [CambialSite], Option<&'a Fillet>)>);
 impl<'a> Directory<'a> {
-    pub(super) fn add(&mut self, start: usize, len: usize, sites: &'a [CambialSite]) -> u32 {
-        if sites.is_empty() {
+    pub(super) fn add(
+        &mut self,
+        start: usize,
+        len: usize,
+        sites: &'a [CambialSite],
+        fillet: Option<&'a Fillet>,
+    ) -> u32 {
+        if sites.is_empty() && fillet.is_none() {
             return 0;
         }
-        self.0.push((start as u32, (start + len) as u32, sites));
+        self.0
+            .push((start as u32, (start + len) as u32, sites, fillet));
         FLAG_SITES
     }
     pub(super) fn append(self, points: &mut Vec<CurvePointGpu>, segments: &mut [CurveSegmentGpu]) {
@@ -23,7 +30,7 @@ impl<'a> Directory<'a> {
         let base = points.len();
         points.resize(base + 1 + self.0.len(), [0; 8]);
         points[base][1] = self.0.len() as u32;
-        for (i, (start, end, sites)) in self.0.into_iter().enumerate() {
+        for (i, (start, end, sites, fillet)) in self.0.into_iter().enumerate() {
             points[base + 1 + i] = [
                 start,
                 end,
@@ -35,6 +42,14 @@ impl<'a> Directory<'a> {
                 0,
             ];
             points.extend(sites.iter().map(|s| s.packed().map(f32::to_bits)));
+            if let Some(f) = fillet {
+                points[base + 1 + i][4] = (points.len() - base) as u32;
+                points[base + 1 + i][5] = 49;
+                let mut words = f.words();
+                for _ in 0..49 {
+                    points.push(std::array::from_fn(|_| words.next().unwrap()));
+                }
+            }
         }
         points[base][0] = (points.len() - base) as u32;
     }
@@ -60,22 +75,34 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
             || start >= end
             || end > segments.len()
             || entry[2] as usize != next
-            || entry[3] == 0
+            || (entry[3] == 0 && entry[5] == 0)
             || entry[3] as usize > tail.len() - next
             || segments[last..start].iter().any(has)
             || !segments[start..end].iter().all(has)
         {
             return false;
         }
-        next += entry[3] as usize;
+        let end_sites = next + entry[3] as usize;
+        if !tail[next..end_sites]
+            .iter()
+            .all(|row| CambialSite::valid_record(row.map(f32::from_bits)))
+        {
+            return false;
+        }
+        next = end_sites;
+        if entry[4] != 0 || entry[5] != 0 {
+            if entry[4] as usize != next || entry[5] != 49 || tail.len() - next < 49 {
+                return false;
+            }
+            let words = std::array::from_fn(|i| tail[next + i / 8][i % 8]);
+            if Fillet::decode(&words).is_none() {
+                return false;
+            }
+            next += 49;
+        }
         last = end;
     }
-    next == tail.len()
-        && !segments[last..].iter().any(has)
-        && tail[count + 1..].iter().all(|row| {
-            let v = row.map(f32::from_bits);
-            CambialSite::valid_record(v)
-        })
+    next == tail.len() && !segments[last..].iter().any(has)
 }
 
 // Forest emits endpoint rings. Merge the smooth profile's landmarks
@@ -84,11 +111,17 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
 pub(super) fn refine(
     points: &[telperion_core::surface::CurvePoint],
     sites: &[CambialSite],
+    fillet: Option<&Fillet>,
 ) -> Option<Vec<telperion_core::surface::CurvePoint>> {
-    if sites.is_empty() || points.len() < 2 {
+    if (sites.is_empty() && fillet.is_none()) || points.len() < 2 {
         return None;
     }
     let mut marks = Vec::new();
+    if let Some(f) = fillet {
+        let [r, start, end, ..] = f.header.map(f64::from);
+        let n = ((end - start) / (0.15 * r)).ceil();
+        marks.extend((0..=n as usize).map(|i| start + (end - start) * i as f64 / n));
+    }
     for site in sites {
         let at = |t: f64| f64::from(site.along) + t * f64::from(site.span);
         if site.strand() {

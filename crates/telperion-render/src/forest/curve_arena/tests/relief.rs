@@ -36,7 +36,22 @@ fn parenchyma_gpu_raises_only_the_scar_face() {
             .iter()
             .any(|pt| (CurvePoint::unpack(pt).along - 2.5).abs() < 1e-6));
     }
-    let mut arena = ForestCurveArena::new(&gpu);
+    let raw = vertices(&gpu, &curve);
+    let mut lo = 0f32;
+    let mut hi = 0f32;
+    for v in bytemuck::cast_slice::<_, f32>(&raw).chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize) {
+        assert!(v[..9].iter().all(|f| f.is_finite()));
+        lo = lo.min(v[0]);
+        hi = hi.max(v[0]);
+    }
+    assert!(
+        (hi - 0.7).abs() < 0.035 && (lo + 0.5).abs() < 0.035,
+        "{lo}..{hi}"
+    );
+}
+
+fn vertices(gpu: &Gpu, curve: &Curve) -> Vec<u8> {
+    let mut arena = ForestCurveArena::new(gpu);
     let mut table = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(
         &mut table,
@@ -46,9 +61,9 @@ fn parenchyma_gpu_raises_only_the_scar_face() {
             max: Vec3::new(1., 5., 1.),
         },
     );
-    let span = arena.push_curve(0, &curve, false).unwrap().unwrap();
-    table.sync(&gpu);
-    arena.sync(&gpu);
+    let span = arena.push_curve(0, curve, false).unwrap().unwrap();
+    table.sync(gpu);
+    arena.sync(gpu);
     let camera = Camera {
         position: Vec3::new(0., 2., 8.),
         target: Vec3::new(0., 2., 0.),
@@ -58,7 +73,7 @@ fn parenchyma_gpu_raises_only_the_scar_face() {
     };
     arena
         .prepare_selected(
-            &gpu,
+            gpu,
             &table,
             &[(span, false, 100.)],
             1,
@@ -76,18 +91,50 @@ fn parenchyma_gpu_raises_only_the_scar_face() {
     arena.finish(&mut encoder);
     gpu.submit([encoder.finish()]);
     arena.submitted();
-    let (tris, _) = arena.read_drawn_triangles_blocking(&gpu).unwrap();
+    let (tris, _) = arena.read_drawn_triangles_blocking(gpu).unwrap();
     let (vb, _, _, _) = arena.draw_targets(false).next().unwrap();
-    let raw = read_buffer_head(&gpu, vb, u64::from(tris) * FOREST_WOOD_VERTEX_FLOATS * 4);
-    let mut lo = 0f32;
-    let mut hi = 0f32;
-    for v in bytemuck::cast_slice::<_, f32>(&raw).chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize) {
-        assert!(v[..9].iter().all(|f| f.is_finite()));
-        lo = lo.min(v[0]);
-        hi = hi.max(v[0]);
+    let raw = read_buffer_head(gpu, vb, u64::from(tris) * FOREST_WOOD_VERTEX_FLOATS * 4);
+    raw
+}
+
+#[test]
+fn forest_filleted_exit_accepts_parent_normal_at_weld() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let point = |centre, radius, along, normal, binormal| CurvePoint {
+        centre,
+        radius,
+        along,
+        normal,
+        binormal,
+        sky_visibility: 1.,
+    };
+    let run = |first, count, trunk, largest_radius| CurveRun {
+        first,
+        count,
+        trunk,
+        largest_radius,
+        parent: if trunk { u32::MAX } else { 0 },
+        section: None,
+        root: false,
+    };
+    let mut pts = vec![
+        point(Vec3::ZERO, 0.5, 0., Vec3::Z, Vec3::X),
+        point(Vec3::Y * 4., 0.5, 4., Vec3::Z, Vec3::X),
+    ];
+    for x in [0., 0.5, 1.] {
+        pts.push(point(Vec3::new(x, 2., 0.), 0.12, 2. + x, Vec3::Y, Vec3::Z));
     }
+    let c = Curve::of_runs(pts, vec![run(0, 2, true, 0.5), run(2, 3, false, 0.12)]);
+    assert_eq!(c.fillets.len(), 1);
+    let raw = vertices(&gpu, &c);
+    let at = bytemuck::cast_slice::<_, f32>(&raw)
+        .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+        .find(|v| v[8] > 0. && v[8] < 0.2 && (v[6] - 2.5).abs() < 1e-5 && v[7].abs() < 1e-5)
+        .unwrap();
     assert!(
-        (hi - 0.7).abs() < 0.035 && (lo + 0.5).abs() < 0.035,
-        "{lo}..{hi}"
+        (at[0] - 0.5).abs() < 0.00012 && at[1] > 2.14 && at[3] > 0.999,
+        "{at:?}"
     );
 }

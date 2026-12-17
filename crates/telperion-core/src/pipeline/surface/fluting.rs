@@ -257,6 +257,36 @@ pub(crate) fn eval_profile(
     angle: f64,
     is_root: bool,
 ) -> (f64, f64, f64) {
+    contact_profile(
+        None,
+        cambial_fluting,
+        spiral_grain,
+        furrow_depth,
+        sites,
+        height,
+        radius,
+        along,
+        slope,
+        angle,
+        is_root,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+#[cfg(feature = "geometry")]
+pub(crate) fn contact_profile(
+    signal: Option<(crate::math::Vec3, crate::math::Vec3)>,
+    cambial_fluting: f64,
+    spiral_grain: f64,
+    furrow_depth: f64,
+    sites: &[super::CambialSite],
+    height: f64,
+    radius: f64,
+    along: f64,
+    slope: f64,
+    angle: f64,
+    is_root: bool,
+) -> (f64, f64, f64) {
     let mut profile = 1.0;
     let mut d_profile_dtheta = 0.0;
     let mut d_profile_ds = 0.0;
@@ -264,7 +294,10 @@ pub(crate) fn eval_profile(
         let (w, dw_dr) = cambial_weight_and_deriv(radius, is_root);
         if w != 0.0 || dw_dr != 0.0 {
             let rate = spiral_phase(spiral_grain, along, height).1;
-            let g = super::vascular::profile(sites, along, angle, rate);
+            let g = super::vascular::transfer(
+                super::vascular::profile(sites, along, angle, rate),
+                signal,
+            );
             let amp = MAX_FLUTE_AMP * cambial_fluting;
             profile += amp * w * g.x;
             d_profile_dtheta += amp * w * g.y;

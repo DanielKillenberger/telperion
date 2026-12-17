@@ -675,6 +675,8 @@ fn eval_forest_buttress(
     return buttress_finish(acc);
 }
 
+fn fillet_word(i: u32) -> f32 { return bitcast<f32>(points[i]); }
+
 fn emit_ring_vertices(
     p: Point,
     base_r: f32,
@@ -692,6 +694,7 @@ fn emit_ring_vertices(
     collar_base_pt: u32,
     collar_count: u32,
     sites: vec2<u32>,
+    fillet: u32,
     tree_id: u32,
     local_limb: u32,
 ) {
@@ -729,6 +732,8 @@ fn emit_ring_vertices(
                 relief += cambial_site(axis,shape,p.along,rad,around);
             }
         }
+        var contact: Contact;
+        if (fillet != 0u) { contact = contact_at(fillet,p.along,angle); }
         let fp = eval_forest_profile(
             cambial_fluting,
             spiral_grain,
@@ -740,7 +745,7 @@ fn emit_ring_vertices(
             slope,
             angle,
             is_surface_root,
-        ) + strand_profile(q, wd, slope, cambial_fluting * px_scale);
+        ) + strand_profile(q, wd, slope, cambial_fluting * px_scale, contact);
         var prof = fp.x;
         let flute_turn = fp.y;
         let d_flute_ds = fp.z;
@@ -767,7 +772,9 @@ fn emit_ring_vertices(
         let d_width_ds = d_r_ds * prof + nr_eff * d_prof_ds;
         let nrm = normalize(rad * nw - around * d_width_dtheta - frame[2] * (nw * d_width_ds));
         let pos = p.centre + rad * w;
-        write_vertex(v_start + k, pos, nrm, p.along, angle + grain_shift, w, clear, tree_id, local_limb, p.sky_vis);
+        var vertex = array(pos, nrm);
+        if (fillet != 0u) { vertex = weld(pos, p.centre, nrm, contact); }
+        write_vertex(v_start + k, vertex[0], vertex[1], p.along, angle + grain_shift, w, clear, tree_id, local_limb, p.sky_vis);
     }
 }
 
@@ -890,6 +897,7 @@ fn emit_segments(
     }
 
     var sites = vec2(0u);
+    var fillet = 0u;
     if ((seg.flags & 32u) != 0u) {
         let tail = segments[job.first_seg + job.seg_count - 1u].p0 + 2u;
         let key = tid - job.out_offset;
@@ -902,6 +910,9 @@ fn emit_segments(
             else if (key >= points[at+1u]) { lo = mid + 1u; }
             else {
                 sites = vec2(tail + points[at+2u], points[at+3u]);
+                if (points[at+5u] != 0u) {
+                    fillet = (tail + points[at+4u]) * POINT_WORDS + 1u;
+                }
                 break;
             }
         }
@@ -987,9 +998,9 @@ fn emit_segments(
     // so the two faces are the same ring where the trunk bends over it.
     let slide = fell_slide_along(fs.across);
     fell_slide = select(vec3<f32>(0.0), slide, faced && face_p0);
-    emit_ring_vertices(p0, r0, f0, slope0, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, v_dst, clear, is_surface_root, collar_base_pt, collar_count, sites, job.tree_id, local_limb);
+    emit_ring_vertices(p0, r0, f0, slope0, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, v_dst, clear, is_surface_root, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
     fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);
-    emit_ring_vertices(p1, r1, f1, slope1, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, ring1, clear, is_surface_root, collar_base_pt, collar_count, sites, job.tree_id, local_limb);
+    emit_ring_vertices(p1, r1, f1, slope1, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, ring1, clear, is_surface_root, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
     emit_zipper(i_dst, v_dst, s0, ring1, s1);
     if (!faced) {
         return;
@@ -1002,9 +1013,9 @@ fn emit_segments(
     var sides = s1;
     if (face_p0) {
         sides = s0;
-        emit_ring_vertices(p0, r0, f0, slope, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, sites, job.tree_id, local_limb);
+        emit_ring_vertices(p0, r0, f0, slope, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
     } else {
-        emit_ring_vertices(p1, r1, f1, slope, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, sites, job.tree_id, local_limb);
+        emit_ring_vertices(p1, r1, f1, slope, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
     }
     let fan = i_dst + 3u * (s0 + s1);
     for (var k = 1u; k + 1u < sides; k++) {

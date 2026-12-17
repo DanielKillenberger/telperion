@@ -9,6 +9,8 @@
 use super::{angular, build::Ring, paths::Paths, rings::Scratch, *};
 use crate::tree::Section;
 
+mod fillet;
+pub use fillet::Fillet;
 mod pack;
 mod tessellate;
 pub use pack::{PackedPoint, CLUSTER_WORDS, POINT_WORDS, SECTION_FLOATS};
@@ -101,6 +103,7 @@ pub struct Curve {
     pub collars: Vec<TrunkCollar>,
     /// Angular cambial relief sorted by run first point.
     pub sites: Vec<CambialSite>,
+    pub fillets: Vec<Fillet>,
     /// Organic cambial fluting strength (`0..=1`), helical spiral grain
     /// (`-1..=1`), internal material bark-furrow depth, seed metadata,
     /// and tree height.
@@ -306,6 +309,14 @@ pub(crate) fn traced_with_extra(
         out.clusters = made;
         out.runs.push(run);
     }
+    out.prepare_fillets(paths.runs.iter().enumerate().filter_map(|(id, path)| {
+        let k = path_to_run[id];
+        (k != u32::MAX
+            && !path.trunk
+            && path_to_run[path.parent] != u32::MAX
+            && !tree.is_basal_reiter(paths.nodes[path.start + 1]))
+        .then_some(k as usize)
+    }));
     let node_to_run = if track_nodes {
         let mut map = filled(paths.node_to_path.len(), 0)?;
         for (ni, &path_id) in paths.node_to_path.iter().enumerate() {
@@ -532,6 +543,7 @@ impl Curve {
             out.clusters = made;
         }
         out.runs = runs;
+        out.prepare_fillets(0..out.runs.len());
         out
     }
 

@@ -33,10 +33,14 @@ fn strand_term(axis: vec4<f32>, shape: vec4<f32>, along: f32, angle: f32, rate: 
     return mat2x3<f32>(crest, bed);
 }
 
-fn strand_profile(q: mat2x3<f32>, wd: vec2<f32>, slope: f32, strength: f32) -> vec3<f32> {
+fn strand_profile(q: mat2x3<f32>, wd: vec2<f32>, slope: f32, strength: f32, contact: Contact) -> vec3<f32> {
     let inv = 1.0/(0.32+q[1].x);
     let n = 1.36*(q[0]-0.46*q[1]);
     let value = n.x*inv;
-    let g = vec3(value, (n.yz-value*q[1].yz)*inv);
+    var g = vec3(value, (n.yz-value*q[1].yz)*inv);
+    if (contact.share.x > 0.0) {
+        let delta = contact.signal - g;
+        g += delta * contact.share.x + vec3f(0.0,contact.share.yz) * delta.x;
+    }
     return MAX_FLUTE_AMP * strength * (wd.x*g + vec3(0.0,0.0,wd.y*slope*g.x));
 }

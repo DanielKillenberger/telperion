@@ -116,6 +116,10 @@ impl Curve {
                     flags |= 32 | (((self.sections.len() + offset) as u32) << 8);
                 }
             }
+            if let Some((k, _)) = self.cluster_fillet(c) {
+                let index = self.sections.len() + self.sites.len() + 14 * k;
+                flags = (flags & 255) | 128 | ((index as u32) << 8);
+            }
             let f = |v: f64| (v as f32).to_bits();
             let mut words = [
                 c.first,
@@ -126,7 +130,7 @@ impl Curve {
                 f(c.centre.x),
                 f(c.centre.y),
                 f(c.centre.z),
-                f(c.reach),
+                f(self.cluster_reach(c)),
                 f(c.largest_radius),
                 0,
                 0,
@@ -137,6 +141,15 @@ impl Curve {
             ];
             for (k, e) in c.errors.iter().enumerate() {
                 words[10 + k] = e.to_bits();
+            }
+            // Level zero always retains every point. Use its otherwise
+            // constant word as a mask of spans crossing a fillet so the
+            // count pass need not bind the section store.
+            if let Some((_, f)) = self.cluster_fillet(c) {
+                let span = &self.points[c.first as usize..(c.first + c.count) as usize];
+                words[10] = span.windows(2).enumerate().fold(0, |m, (k, p)| {
+                    m | (u32::from(f.overlaps(p[0].along, p[1].along)) << k)
+                });
             }
             out.push(words);
         }

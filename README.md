@@ -2,6 +2,8 @@
 
 A procedural tree generator with seeded specimens and named species presets. One Rust core grows every tree botanically, year by year, on the CPU; consumers choose surface meshes, instanced foliage, structural data or spatial fields. See the [changelog](CHANGELOG.md) for release notes.
 
+At major forks, the branch flares along the trunk and picks up its surface normal. In Tree Studio, switch to clay to see the collar without bark shading.
+
 On thick wood, `/surface/cambialFluting` raises ridges that follow the tree’s own scaffold branches. Look near the root collar for strands that share a buttress, then separate and fade above different forks. `/surface/spiralGrain` bends those routes between their endpoints.
 
 Water-storing trees use `/traits/wood/storageParenchyma` to swell the bole and raise shoulders where branches emerge. `/traits/wood/storageFocus` carries that response into the boughs. Shed branches leave callus on the surviving stem. See the [wood sweep](docs/pipeline.md) for how the geometry reaches each renderer.

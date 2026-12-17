@@ -22,7 +22,14 @@ fn junctions() {
         ("telperion", Preset::Telperion.parameters()),
         ("laurelin", Preset::Laurelin.parameters()),
     ] {
+        let start = std::time::Instant::now();
         let m = built(name, &f);
+        eprintln!(
+            "{name} build {:?}, collars {} of {} runs",
+            start.elapsed(),
+            m.curve.fillets.len(),
+            m.curve.runs.len()
+        );
         renderer.submit_at(&m, Level::Chosen).unwrap();
         renderer.set_family(&f);
         let whole = hero(&[&m]);
@@ -59,6 +66,10 @@ fn junctions() {
                     .total_cmp(&c.run_points(b)[1].radius)
             })
             .unwrap();
+        let anchors = c
+            .fillet(run.first)
+            .map(|f| f.meridians.iter().filter(|m| m[1] > 0.).count());
+        eprintln!("{name} supported anchors {anchors:?}");
         let p = c.run_points(run);
         let parent = c.run_points(&c.runs[run.parent as usize]);
         let base = parent

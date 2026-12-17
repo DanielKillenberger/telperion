@@ -1,0 +1,3 @@
+17 Dec 2026 — The base beech macro at near 0.01 m needed scale 4 and failed the existing scale-one assertion. Cost one 3-second run. Set the camera near plane relative to the target distance for matched captures.
+17 Dec 2026 — Shader guard waited for capacity while other queued GPU jobs ran (at least one 30 s admission interval). Used wait to set up coverage. Stagger paired timings across branches.
+17 Dec 2026 — First head gallery caught an unexpected ninth Hero measure binding. Cost 1 failed run and about 1 min. Reuse the level-zero error word as a 31-span coverage mask so planning reads only clusters.

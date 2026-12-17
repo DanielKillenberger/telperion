@@ -27,7 +27,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 6;
+const VERSION: u32 = 7;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
 const HAS_VOLUMETRIC_SKY: u8 = 4;
@@ -471,6 +471,18 @@ mod tests {
             assert_eq!(decode_packed_tree(&bytes).unwrap().tree, tree);
             let tail = tree.segments.last().unwrap().p0 as usize + 2;
             assert!(tail < tree.points.len());
+            let h = (tail + 1..=tail + tree.points[tail][1] as usize)
+                .find(|&i| tree.points[i][5] != 0)
+                .unwrap();
+            let offset = tree.points[h][4];
+            tree.points[h][4] = u32::MAX;
+            assert!(validate_curve(&tree.points, &tree.segments).is_err());
+            tree.points[h][4] = offset;
+            let k = tail + offset as usize;
+            let radius = tree.points[k][1];
+            tree.points[k][1] = f32::NAN.to_bits();
+            assert!(validate_curve(&tree.points, &tree.segments).is_err());
+            tree.points[k][1] = radius;
             let index = tree
                 .points
                 .iter()

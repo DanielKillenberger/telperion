@@ -23,6 +23,8 @@ For s ≥ s0 set t = clamp((s−s0)/(.90r),0,1), H = t²(3−2t). For ordinary v
     F = mix(Q − .60(s−s0) U, P, H)
     M = normalize(mix(N, n, H))
 
+The 25° crotch fixture showed a reversed normal against the surface at 0.37r. In the approved angle-dependent return, M uses a width of r × (.90 − .30 smoothstep(.30,.85,−n·N)) above the crossing. A cap that exceeds the wall at one of 64 samples contracts to the fitting scale with a 1% inset and eases back to the ordinary envelope over .45r.
+
 Thus F starts tangent to the parent, M starts at N, and both return with zero blend derivative. For s below s0, use F = mix(Q, P, H) to avoid extending the tangent outside the wall, with t = clamp((s0−s)/min(.45r,s0−s_cap),0,1), preserving the cap. Apply w to the difference from ordinary position and normal and renormalize. Interpolate adjacent angular records with periodic wrap. Multiply w by smoothstep(0,.45r,s0−s_cap) × smoothstep(0,.90r,s_end−s0) and angular conditioning, fading over 0…0.15 for outward crossing speed and 0…0.20 for tangent projection length. A missing crossing has zero support. Test signed triangle orientation and burial on acute and codominant fixtures before accepting this construction. A failure returns to host for design revision. Log coverage of partially supported exits.
 
 ### Vascular handoff added 17 Dec 2026
@@ -42,7 +44,7 @@ socket_contact in bark.wgsl receives screen derivatives of the smooth normal in 
 
 ### Transport and budget
 
-Proposed mesh wire v8 → v9 adds a sorted list keyed by child first point. One header of eight words (first, r, start, end, cap distance, three zeros) followed by 32 × 12 f32 (s0, weight, Q.xyz, N.xyz, U.xyz, A). Validate run membership, ordering, spans, finite fields, directions, weights and lengths before indexing. Hero stores contiguous floats padded to 28-float section rows, addressed by word 11 of the first existing site row or a count-zero header for a collar alone. Preserve site sorting and cluster tag semantics. Forest packed v6 → v7 uses sparse directory words 4 and 5 for tail-relative offset and length in eight-word rows. Permit empty site lists only with valid collar data. Preserve relocation, streaming, felling, existing point and segment strides and 176-byte ForestTreeGpu.
+Mesh wire v8 → v9 adds a sorted list keyed by child first point. One header of eight words (first, r, start, end, cap distance, reserved, cap contraction, reserved) followed by 32 × 12 f32 (s0, weight, Q.xyz, N.xyz, U.xyz, A). Validate run membership, ordering, spans, finite fields, directions, weights and lengths before indexing. Hero stores exactly 14 section rows per collar. Cluster flag 128 selects a fillet and header word 5 carries the original site tag. A 31-span coverage mask occupies the redundant level-zero error word. This keeps planning independent of the section binding. Ordinary site and shape tags are unchanged. Forest packed v6 → v7 uses sparse directory words 4 and 5 for tail-relative offset and length in eight-word rows. Permit empty site lists only with valid collar data. Preserve relocation, streaming, felling, existing point and segment strides and 176-byte ForestTreeGpu.
 
 Use one WGSL helper shared by both emitters with binding-specific loads. No new dispatch, binding, vertex attribute or per-point word. At most 1,568 bytes of data per active run before alignment and directory, two neighboring records per affected vertex, no parent search in shaders. Reuse existing site dispatch so twigs have no table loads, collar arithmetic or subdivision. Keep ordinary specialization when no active records. Refine only overlapping intervals in CPU/Hero error planning and Forest endpoint sampling, targeting at most .15r station spacing at close views. Preserve ribbons, bark coordinates, limb ownership and view budgets.
 
@@ -63,6 +65,8 @@ On the unchanged base, the existing organic_cambial_fluting_gallery vascular_sec
 ## Boundaries
 
 No new parameters, species rules, growth or preset changes, topology union, SDF, material rewrite or replacement of the Curve pipeline.
+
+The first active Hero frame exposed a ninth measure binding when planning read the section table. The coverage mask fixed the layout and the matched gallery rendered at scale one. The Telperion buttress device test also found a normal dot of 0.5757835 when rounding chose opposite one-sided derivatives. Snapping within 1e−5 meridian intervals gave 1.000000 on both trees.
 
 The host approved tolerance-based underlying contact, the shared branch, math, strand transfer, sparse transport and timing budget. Use the spare float for the inherited field to honor the approved byte budget. Skirt reach may vary smoothly with exit angle.
 

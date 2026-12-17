@@ -258,3 +258,41 @@ fn vascular_zero_grain_scaffolds_meander_between_collar_and_fork() {
     }
     assert!(checked >= 3);
 }
+
+#[test]
+fn vascular_transfer_uses_the_bearer_field_then_recovers_the_bough() {
+    use super::vascular::{handoff, transfer};
+    let tree = scaffold();
+    let c = curve(
+        &tree,
+        6.,
+        &SurfaceParams {
+            cambial_fluting: 1.,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let f = &c.fillets[0];
+    let values = f.meridians.map(|m| m[11]);
+    assert!(values.iter().copied().fold(f32::NEG_INFINITY, f32::max) > 0.1);
+    assert!(values.iter().copied().fold(f32::INFINITY, f32::min) < -0.01);
+    let test = |s: f64, t: f64| {
+        let g = Vec3::new(t.sin() + 0.2 * s, t.cos(), 0.2);
+        let signal = handoff(s - 0.1 * t, 0.3, 0.7 + t * 0.2, 0.2, 0.1, t.cos(), -t.sin());
+        transfer(g, Some(signal))
+    };
+    let eps = 1e-6;
+    for s in [0.05, 0.15, 0.25, 0.6, 0.7, 1.] {
+        let v = test(s, 0.2);
+        let ds = (test(s + eps, 0.2).x - test(s - eps, 0.2).x) / (2. * eps);
+        let dt = (test(s, 0.2 + eps).x - test(s, 0.2 - eps).x) / (2. * eps);
+        assert!((ds - v.z).abs() < 1e-6 && (dt - v.y).abs() < 1e-6);
+    }
+    let g = Vec3::new(0.2, 0.3, 0.4);
+    for m in f.meridians {
+        let a = m[11] as f64;
+        let at = |s| transfer(g, Some(handoff(s, 1., 1., 0., 0., a, 0.)));
+        assert!((at(0.).x - a).abs() < 1e-7);
+        assert_eq!(at(2.25), g);
+    }
+}

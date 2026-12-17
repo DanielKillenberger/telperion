@@ -9,7 +9,7 @@ use crate::{
 };
 use plan::tangent;
 
-mod plan;
+pub(super) mod plan;
 pub use plan::{Demand, RIBBON};
 
 /// Where the wood is seen from: the eye, the unit direction it looks along,
@@ -300,6 +300,7 @@ impl Curve {
                     trunk,
                     root,
                     super::CambialSite::on(&self.sites, first),
+                    self.fillet(first),
                 ),
             };
             let coord_angle = if ring.shape.is_some() {
@@ -404,10 +405,12 @@ impl Curve {
             trunk,
             root,
             super::CambialSite::on(&self.sites, 0),
+            None,
         )
     }
 
-    fn vertex_with_sites(
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn vertex_with_sites(
         &self,
         p: &CurvePoint,
         angle: f64,
@@ -415,11 +418,14 @@ impl Curve {
         trunk: bool,
         root: bool,
         sites: &[super::CambialSite],
+        fillet: Option<&super::Fillet>,
     ) -> (Vec3, Vec3) {
         let (sin, cos) = angle.sin_cos_fixed();
         let radial = p.normal * cos + p.binormal * sin;
         let around = p.binormal * cos - p.normal * sin;
-        let (profile, flute_turn, d_flute_ds) = super::super::fluting::eval_profile(
+        let contact = fillet.and_then(|f| f.sample(p.along, angle));
+        let (profile, flute_turn, d_flute_ds) = super::super::fluting::contact_profile(
+            contact.as_ref().map(|z| z.signal),
             self.cambial_fluting,
             self.spiral_grain,
             self.furrow_depth,
@@ -452,8 +458,13 @@ impl Curve {
         let d_prof_ds = d_flute_ds * scale;
         let d_width_ds = (slope + b_dy * tg.y + site.z) * profile + r_eff * d_prof_ds;
         let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
-        let pos = p.centre + radial * width;
-        (pos, normal.normalized())
+        let scale = fillet.map_or(1., |f| {
+            let [r, _, _, cap, _, shrink, _] = f.header.map(f64::from);
+            1. - shrink * (1. - crate::math::smoothstep(0., 0.45 * r, p.along - cap))
+        });
+        let pos = p.centre + radial * (width * scale);
+        let n = normal.normalized();
+        contact.map_or((pos, n), |z| z.weld(pos, n))
     }
 }
 

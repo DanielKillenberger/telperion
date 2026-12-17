@@ -305,9 +305,10 @@ pub(crate) fn pack_tree_curve(
             (slice, 0.0)
         };
         let sites = telperion_core::surface::CambialSite::on(&curve.sites, run.first);
-        let local = super::sites::refine(src, sites);
+        let fillet = curve.fillet(run.first);
+        let local = super::sites::refine(src, sites, fillet);
         let src = local.as_deref().unwrap_or(src);
-        let kept = simplify_run(src, SIMPLIFY_ERROR_M, lock_y, sites);
+        let kept = simplify_run(src, SIMPLIFY_ERROR_M, lock_y, sites, fillet);
         if kept.len() < 2 {
             continue;
         }
@@ -322,7 +323,7 @@ pub(crate) fn pack_tree_curve(
         if run.root {
             flags |= FLAG_SURFACE_ROOT;
         }
-        flags |= directory.add(segments.len(), kept.len() - 1, sites);
+        flags |= directory.add(segments.len(), kept.len() - 1, sites, fillet);
         for k in 0..(kept.len() - 1) as u32 {
             segments.push(CurveSegmentGpu {
                 p0: base + k,
@@ -378,9 +379,10 @@ pub(crate) fn pack_detail_tree_curve(
             (slice, 0.0)
         };
         let sites = telperion_core::surface::CambialSite::on(&curve.sites, run.first);
-        let local = super::sites::refine(src, sites);
+        let fillet = curve.fillet(run.first);
+        let local = super::sites::refine(src, sites, fillet);
         let src = local.as_deref().unwrap_or(src);
-        let kept = simplify_run(src, tol, lock_y, sites);
+        let kept = simplify_run(src, tol, lock_y, sites, fillet);
         if kept.len() < 2 {
             continue;
         }
@@ -406,7 +408,7 @@ pub(crate) fn pack_detail_tree_curve(
         if is_fine {
             flags |= FLAG_FINE_TWIG;
         }
-        flags |= directory.add(segments.len(), kept.len() - 1, sites);
+        flags |= directory.add(segments.len(), kept.len() - 1, sites, fillet);
         for k in 0..(kept.len() - 1) as u32 {
             segments.push(CurveSegmentGpu {
                 p0: base + k,
@@ -423,6 +425,7 @@ fn simplify_run(
     err_limit: f64,
     lock_y: f64,
     sites: &[telperion_core::surface::CambialSite],
+    fillet: Option<&telperion_core::surface::Fillet>,
 ) -> Vec<usize> {
     let mut kept = Vec::with_capacity(pts.len());
     kept.push(0);
@@ -440,6 +443,7 @@ fn simplify_run(
             let p1 = &pts[cand];
             // Retain stations across each supported patch and its two edges.
             if (lock_y > 0.0 && p1.centre.y <= lock_y)
+                || fillet.is_some_and(|f| f.overlaps(p0.along, p1.along))
                 || sites.iter().any(|s| {
                     let (d, h) = (f64::from(s.along), f64::from(s.span));
                     d + h > p0.along && (s.strand() || d - h < p1.along)

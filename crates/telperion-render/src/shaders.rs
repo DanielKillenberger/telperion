@@ -105,6 +105,7 @@ pub(crate) fn curve(sites: bool) -> String {
         include_str!("shaders/curve_walk.wgsl"),
         concat!(
             include_str!("shaders/cambium.wgsl"),
+            include_str!("shaders/fillet.wgsl"),
             include_str!("shaders/curve_emit.wgsl")
         )
     )
@@ -120,6 +121,7 @@ pub(crate) fn forest_curve() -> String {
         include_str!("shaders/collar.wgsl"),
         include_str!("shaders/forest_fell.wgsl"),
         include_str!("shaders/cambium.wgsl"),
+        include_str!("shaders/fillet.wgsl"),
         include_str!("shaders/forest_curve.wgsl")
     )
     .to_string()

@@ -68,6 +68,10 @@ impl Curve {
         tubes: bool,
     ) -> Result<Option<Plan>> {
         let c = &self.clusters[index];
+        let c = &CurveCluster {
+            reach: self.cluster_reach(c),
+            ..*c
+        };
         if !visible(c, viewer) {
             return Ok(None);
         }
@@ -237,6 +241,12 @@ impl Curve {
         viewer: Option<&Viewer>,
     ) -> f64 {
         let mut sag = self.outline(a, b, run.trunk, run.root);
+        if self
+            .fillet(run.first)
+            .is_some_and(|f| f.overlaps(a.along, b.along))
+        {
+            sag += 2. * (b.along - a.along).powi(2) / a.radius.max(b.radius).max(0.025);
+        }
         let r = a.radius.max(b.radius);
         let sites = super::super::CambialSite::on(&self.sites, run.first);
         if r > 0.035 && !sites.is_empty() {
@@ -328,7 +338,12 @@ impl Curve {
     /// How fast the radius changes along the curve at point `g` of a run of
     /// `count` points from `first`: from its neighbours on the run, so every
     /// cluster that draws the point reads the same slope.
-    fn slope(&self, g: usize, first: u32, count: u32) -> f64 {
+    pub(in crate::pipeline::surface::curve) fn slope(
+        &self,
+        g: usize,
+        first: u32,
+        count: u32,
+    ) -> f64 {
         let (lo, hi) = (first as usize, (first + count - 1) as usize);
         let (a, b) = (
             &self.points[g.saturating_sub(1).max(lo)],
@@ -505,7 +520,11 @@ pub(super) fn tangent(p: &CurvePoint) -> Vec3 {
 /// The point a share `t` along the Hermite curve from `a` to `b`: its
 /// centre and tangent on the curve, its radius and distance along between
 /// theirs, and its frame turned onto the tangent from theirs.
-fn hermite(a: &CurvePoint, b: &CurvePoint, t: f64) -> CurvePoint {
+pub(in crate::pipeline::surface::curve) fn hermite(
+    a: &CurvePoint,
+    b: &CurvePoint,
+    t: f64,
+) -> CurvePoint {
     if t == 0.0 {
         return *a;
     }

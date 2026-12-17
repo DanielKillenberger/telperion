@@ -67,6 +67,7 @@ fn hash_curve(c: &Curve) -> u64 {
         sections,
         collars,
         sites,
+        fillets,
         cambial_fluting,
         spiral_grain,
         furrow_depth,
@@ -77,6 +78,9 @@ fn hash_curve(c: &Curve) -> u64 {
     // bit-for-bit to legacy `(lobes = 5, lobe_depth = furrow_depth, twist_rate = 0.0)`.
     let mut h = Hasher::new();
     assert!(sites.is_empty());
+    assert!(fillets
+        .iter()
+        .all(|f| f.meridians.iter().all(|m| m[11] == 0.)));
     h.u32(*flute_seed);
     if *cambial_fluting == 0.0 && *spiral_grain == 0.0 {
         h.u32(5);

@@ -1,0 +1,124 @@
+use super::*;
+
+fn fork(r: f64, degrees: f64) -> Curve {
+    let point = |centre, radius, along, normal, binormal| CurvePoint {
+        centre,
+        radius,
+        along,
+        normal,
+        binormal,
+        sky_visibility: 1.,
+    };
+    let run = |first, count, trunk, largest_radius| CurveRun {
+        first,
+        count,
+        trunk,
+        largest_radius,
+        parent: if trunk { u32::MAX } else { 0 },
+        section: None,
+        root: false,
+    };
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let dir = Vec3::new(sin, cos, 0.);
+    let mut points = vec![
+        point(Vec3::ZERO, 0.5, 0., Vec3::Z, Vec3::X),
+        point(Vec3::Y * 10., 0.5, 10., Vec3::Z, Vec3::X),
+    ];
+    for i in 0..=40 {
+        let s = i as f64 * 0.1;
+        points.push(point(
+            Vec3::Y * 3. + dir * s,
+            r,
+            s + 3.,
+            Vec3::Z.cross(dir),
+            Vec3::Z,
+        ));
+    }
+    Curve::of_runs(points, vec![run(0, 2, true, 0.5), run(2, 41, false, r)])
+}
+
+#[test]
+fn fine_exits_have_no_fillet_records() {
+    for r in [0.002, 0.025] {
+        assert!(fork(r, 45.).fillets.is_empty());
+    }
+}
+
+#[test]
+fn exit_tracks_parent_between_contacts_and_preserves_the_cap() {
+    for angle in [25., 45., 90., 120.] {
+        let c = fork(0.12, angle);
+        let f = &c.fillets[0];
+        let parent = Surface {
+            curve: &c,
+            run: &c.runs[0],
+            points: c.run_points(&c.runs[0]),
+        };
+        let child = Surface {
+            curve: &c,
+            run: &c.runs[1],
+            points: c.run_points(&c.runs[1]),
+        };
+        let at = |s: f64, a: f64| {
+            let i = child.points.partition_point(|p| p.along < s).max(1);
+            let p = station(&child.points[i - 1], &child.points[i], s);
+            child.vertex(&p, a, i)
+        };
+        assert!(f.valid());
+        let mut checked = 0;
+        for i in 0..64 {
+            let a = TAU * i as f64 / 64.;
+            let (m, b) = (f.meridians[i / 2], f.meridians[(i / 2 + 1) % 32]);
+            assert!(parent.wall(at(3., a).0).residual < 0.);
+            if m[1] < 1. || b[1] < 1. {
+                continue;
+            }
+            let s = if i % 2 == 0 {
+                m[0] as f64
+            } else {
+                (m[0] as f64 + b[0] as f64) * 0.5
+            };
+            let (x, n) = at(s, a);
+            let wall = parent.wall(x);
+            let (err, dot) = if i % 2 == 0 {
+                (0.001, 0.999)
+            } else {
+                (0.02, 0.99)
+            };
+            assert!(
+                wall.residual.abs() < 0.12 * err && wall.n.dot(n) > dot,
+                "{angle} {i} {} {}",
+                wall.residual,
+                wall.n.dot(n)
+            );
+            for j in 1..=10 {
+                let d = s + 0.011 * j as f64;
+                let (p, n) = at(d, a);
+                let turn = at(d, a + 0.0001).0 - p;
+                let along = at(d + 0.00001, a).0 - p;
+                assert!(turn.cross(along).dot(n) > 0., "fold {angle} {i} {j}");
+            }
+            checked += 1;
+        }
+        assert!(checked > 48, "{angle} {checked}");
+    }
+}
+
+#[test]
+fn oversized_buried_ring_is_contained_by_the_parent() {
+    let mut c = fork(0.12, 90.);
+    c.points[2].radius = 0.6;
+    c.fillets.clear();
+    c.prepare_fillets(0..2);
+    assert!(c.fillets[0].header[5] > 0.);
+    let surface = |i| Surface {
+        curve: &c,
+        run: &c.runs[i],
+        points: c.run_points(&c.runs[i]),
+    };
+    let (parent, child) = (surface(0), surface(1));
+    for j in 0..128 {
+        let x = child.vertex(&child.points[0], TAU * j as f64 / 128., 1).0;
+        assert!(parent.wall(x).residual < 0.);
+    }
+}

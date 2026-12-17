@@ -207,3 +207,27 @@ pub(super) fn profile(sites: &[CambialSite], along: f64, angle: f64, rate: f64) 
     let g = n.x * inv;
     Vec3::new(g, (n.y - g * bed.y) * inv, (n.z - g * bed.z) * inv)
 }
+
+// The inherited signal and its share, with angular and axial partials.
+pub(super) fn handoff(
+    ds: f64,
+    r: f64,
+    w: f64,
+    dw: f64,
+    d_contact: f64,
+    a: f64,
+    da: f64,
+) -> (Vec3, Vec3) {
+    let t = ((ds - 0.45 * r) / (1.8 * r)).clamp(0., 1.);
+    let h = 1. - t * t * (3. - 2. * t);
+    let k = -6. * w * t * (1. - t) / (1.8 * r);
+    (
+        Vec3::new(a, da, 0.),
+        Vec3::new(w * h, dw * h - k * d_contact, k),
+    )
+}
+
+pub(super) fn transfer(g: Vec3, signal: Option<(Vec3, Vec3)>) -> Vec3 {
+    let Some((a, k)) = signal else { return g };
+    g + (a - g) * k.x + Vec3::new(0., k.y, k.z) * (a.x - g.x)
+}

@@ -3588,6 +3588,132 @@
     "reason": "Clusters tile a run to its last point and stop there; every point is in a cluster."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "for j in 0 . . 64 {",
+    "classification": "algorithm",
+    "reason": "Check containment at contacts and intermediate angles."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "for _ in 0 . . 12 {",
+    "classification": "algorithm",
+    "reason": "Bisect the buried radius to one part in 4096."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Clamp a projected point to its bearer segment."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". clamp ( 1 , bearer . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "Choose the socket span inside the parent path."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Only the exposed skirt travels along its tangent."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 1e - 18 )",
+    "classification": "numeric",
+    "reason": "Squared chord denominator for coincident stations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Keep projection, taper and radius ratios finite on vanishing segments."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Keep projection, taper and radius ratios finite on vanishing segments."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Keep projection, taper and radius ratios finite on vanishing segments."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( c . centre . distance ( q ) + 0 . 54 * f . header [ 0 ] as f64 )",
+    "classification": "algorithm",
+    "reason": "The cluster sphere must include the tangent extension."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( hit [ 0 ] + 2 . 25 * r as f32 )",
+    "classification": "algorithm",
+    "reason": "Include the distal end of the inherited strand transition."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". min ( ( hit [ 0 ] - 0 . 45 * r as f32 ) . max ( cap as f32 ) )",
+    "classification": "algorithm",
+    "reason": "Bound the proximal support by the cap."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". min ( 0 . 45 * r )",
+    "classification": "algorithm",
+    "reason": "Ease the skirt inside the bearer over at most 0.45 branch radii."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". min ( 32 - k . abs_diff ( j ) )",
+    "classification": "algorithm",
+    "reason": "Cyclic distance around a periodic contact table."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "for _ in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "Three local tangent corrections refine projection onto a Hermite span."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "if eval ( lo ) . 0 . residual > = 0 . {",
+    "classification": "algorithm",
+    "reason": "An outward crossing must start inside the parent."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "if run . largest_radius < = 0 . 025 {",
+    "classification": "algorithm",
+    "reason": "A fine branch has zero skirt strength."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "if u . length_squared ( ) < 0 . 99 {",
+    "classification": "algorithm",
+    "reason": "Reject a collapsed projected tangent."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "if weight as f32 < = 0 . {",
+    "classification": "algorithm",
+    "reason": "A zero contact weight contributes no displacement."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "if x ( 1 ) < = 0 . | | ds > = 2 . 25 * r | | ds < = - 0 . 45 * r | | along < = cap {",
+    "classification": "algorithm",
+    "reason": "Evaluate only inside the skirt and strand support."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "while hi - lo > 0 . 00005 * r {",
+    "classification": "numeric",
+    "reason": "Stop contact bisection at the positional tolerance."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
     "site": "const SCALES : [ f64 ;",
     "classification": "algorithm",
@@ -3664,6 +3790,12 @@
     "site": "for k in 0 . . LEVELS {",
     "classification": "algorithm",
     "reason": "Size the drawing buffers for every possible ring reduction level of this cluster. The number of clusters and the tree's growth are unrestricted."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". max ( 0 . 025 )",
+    "classification": "numeric",
+    "reason": "Bound the subdivision denominator by the dormant twig radius."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/encode.rs",
@@ -4126,6 +4258,12 @@
     "site": ". min ( child . end - 1 )",
     "classification": "algorithm",
     "reason": "Look ahead along the child only within its own run."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Clamp the vascular transfer coordinate to its transition interval."
   },
   {
     "path": "crates/telperion-core/src/ranges.rs",
