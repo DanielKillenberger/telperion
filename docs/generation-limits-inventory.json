@@ -3589,6 +3589,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". clamp ( 1 . , 1023 . )",
+    "classification": "algorithm",
+    "reason": "Reserve the singular endpoints of the packed parent chart mapping. This only quantizes a shading coordinate."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". clamp ( 1 . , 510 . )",
+    "classification": "algorithm",
+    "reason": "Reserve the singular endpoints of the packed parent chart mapping. This only quantizes a shading coordinate."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
     "site": ". max ( 0 . 25 * rim )",
     "classification": "algorithm",
     "reason": "Tapers skirt support around jumps between adjacent contacts. Changes the blend only, never the number of branches."

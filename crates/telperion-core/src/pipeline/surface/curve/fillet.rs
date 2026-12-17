@@ -11,7 +11,7 @@ pub struct Fillet {
     /// radius, start, end, cap, reserved, cap contraction, parent radius
     pub header: [f32; 7],
     /// s0, support, contact position, normal, inward tangent's opposite, strand signal,
-    /// per-interval slopes of s0, support and signal, packed parent chart
+    /// shared meridian slopes of s0, support and signal, packed parent chart
     pub meridians: [[f32; 16]; 32],
 }
 
@@ -563,7 +563,11 @@ mod tests;
 // 11:10:9 bits plus an exponent bias keep the wire word normal and finite.
 fn parent_chart(ds: f64, angle: f64, radius: f64, reference: f64) -> f32 {
     let turn = ((angle.rem_euclid(TAU) * (2048. / TAU)).round() as u32) & 2047;
-    let s = (512. + 511. * ds / (reference + ds.abs())).round() as u32;
-    let r = 1 + (509. * radius / (reference + radius)).round() as u32;
+    let s = (512. + 512. * ds / (reference + ds.abs()))
+        .round()
+        .clamp(1., 1023.) as u32;
+    let r = (511. * radius / (reference + radius))
+        .round()
+        .clamp(1., 510.) as u32;
     f32::from_bits(0x0080_0000 + (turn | (s << 11) | (r << 21)))
 }

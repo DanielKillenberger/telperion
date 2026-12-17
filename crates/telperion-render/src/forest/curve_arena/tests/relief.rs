@@ -126,7 +126,8 @@ fn forest_filleted_exit_accepts_parent_normal_at_weld() {
     for x in [0., 0.5, 1.] {
         pts.push(point(Vec3::new(x, 2., 0.), 0.12, 2. + x, Vec3::Y, Vec3::Z));
     }
-    let c = Curve::of_runs(pts, vec![run(0, 2, true, 0.5), run(2, 3, false, 0.12)]);
+    let runs = vec![run(0, 2, true, 0.5), run(2, 3, false, 0.12)];
+    let c = Curve::of_runs(pts.clone(), runs.clone());
     assert_eq!(c.fillets.len(), 1);
     let raw = vertices(&gpu, &c);
     let at = bytemuck::cast_slice::<_, f32>(&raw)
@@ -149,6 +150,25 @@ fn forest_filleted_exit_accepts_parent_normal_at_weld() {
         (at[0] - 0.5).abs() < 0.00012 && at[1] > 2.14 && at[3] > 0.999,
         "{at:?}"
     );
+
+    // High in the canopy the old 11-bit mantissa could collapse two
+    // nearby rings to the same row. Exercise the actual GPU encoder.
+    let shift = 18.0033;
+    for pt in &mut pts {
+        pt.along += shift;
+    }
+    let shifted = Curve::of_runs(pts, runs);
+    let raw = vertices(&gpu, &shifted);
+    let row = bytemuck::cast_slice::<_, f32>(&raw)
+        .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+        .find(|v| {
+            (v[0] - at[0]).abs() < 1e-4
+                && (v[1] - at[1]).abs() < 1e-4
+                && v[2].abs() < 1e-5
+                && charts(v).2 == 1.
+        })
+        .unwrap();
+    assert!((charts(row).0[0] - (2.5 + shift as f32)).abs() <= 0.00025);
 }
 
 // Mirror the vertex-stage decode for wood readback. Ordinary vertices
@@ -161,7 +181,7 @@ fn charts(v: &[f32]) -> ([f32; 3], [f32; 3], f32) {
     let code = v[8].to_bits() - 0x50000000;
     let chart = |word: f32, r: u32| {
         let bits = word.to_bits() - 0x00800000;
-        let along = f32::from_bits((bits >> 11) << 12);
+        let along = f32::from_bits(0x3f800000 + ((bits >> 11) << 8)) - 1.;
         let turn = (bits & 2047) as f32 * (std::f32::consts::TAU / 2048.);
         [along, turn, 0.3 * r as f32 / (4095 - r) as f32]
     };

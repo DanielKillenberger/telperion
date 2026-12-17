@@ -522,7 +522,7 @@ struct BarkCharts { child: vec3f, parent: vec3f, share: f32 }
 
 fn unpack_coord(word: f32) -> vec2f {
     let code = bitcast<u32>(word)-0x00800000u;
-    return vec2f(bitcast<f32>((code>>11u)<<12u), f32(code&2047u)*(6.28318530718/2048.0));
+    return vec2f(bitcast<f32>(0x3f800000u + ((code>>11u)<<8u)) - 1.0, f32(code&2047u)*(6.28318530718/2048.0));
 }
 
 fn bark_charts(coord: vec2f, word: f32) -> BarkCharts {

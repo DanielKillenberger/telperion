@@ -98,10 +98,12 @@ fn bearer_chart(at: u32, cap: f32, r: f32) -> vec3f {
         r*width/max(511.0-width, 1.0));
 }
 
-// Unsigned distance (8 exponent, 11 mantissa) and 11-bit periodic
+// Distance + 1 m (4 exponent, 15 mantissa) and 11-bit periodic
 // angle. Adding one exponent unit maps all 30-bit payloads to normals.
 fn pack_coord(v: vec2f) -> f32 {
-    let along = min((bitcast<u32>(max(v.x, 0.0))+2048u)>>12u, 0x7f7ffu);
+    // 0.49 mm spacing at 20 m, 31 microns at the foot.
+    let biased = bitcast<u32>(1.0 + max(v.x, 0.0)) - 0x3f800000u;
+    let along = min((biased + 128u) >> 8u, 0x7ffffu);
     let turn = u32(round(fract(v.y/TAU)*2048.0))&2047u;
     return bitcast<f32>(0x00800000u+((along<<11u)|turn));
 }
