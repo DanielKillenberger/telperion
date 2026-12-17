@@ -341,5 +341,10 @@ fn capture_umbellate_crown_release_gallery() {
 #[path = "umbellate_crown_release_gallery/shoulders.rs"]
 mod shoulders;
 
+#[path = "umbellate_crown_release_gallery/fillets.rs"]
+mod fillets;
+#[path = "common/olive.rs"]
+mod olive;
+
 #[path = "umbellate_crown_release_gallery/knuckles.rs"]
 mod knuckles;

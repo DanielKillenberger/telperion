@@ -1,0 +1,573 @@
+//! Sparse contact samples in transported child azimuth. Header and meridians
+//! travel unchanged through both wire formats and both GPU point stores.
+use super::tessellate::plan::hermite;
+use super::{fluting, vascular, CambialSite, Curve, CurvePoint, CurveRun};
+use crate::math::{smoothstep, Transcendental, Vec3};
+use std::f64::consts::TAU;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fillet {
+    pub first: u32,
+    /// radius, start, end, cap, reserved, cap contraction, parent radius
+    pub header: [f32; 7],
+    /// s0, support, contact position, normal, inward tangent's opposite, strand signal,
+    /// shared meridian slopes of s0, support and signal, packed parent chart
+    pub meridians: [[f32; 16]; 32],
+}
+
+impl Fillet {
+    pub const WORDS: usize = 8 + 32 * 16;
+    pub const SECTIONS: usize = Self::WORDS.div_ceil(super::SECTION_FLOATS);
+
+    // Periodic monotone Hermite derivatives in units of one meridian.
+    // Shared endpoint slopes make the angular derivative continuous.
+    fn slopes(&self, i: usize) -> [f32; 3] {
+        let m = &self.meridians;
+        [0, 1, 11].map(|j| {
+            let left = m[i][j] as f64 - m[(i + 31) % 32][j] as f64;
+            let right = m[(i + 1) % 32][j] as f64 - m[i][j] as f64;
+            if left * right > 0. {
+                (2. * left * right / (left + right)) as f32
+            } else {
+                0.
+            }
+        })
+    }
+
+    fn prepare_slopes(&mut self) {
+        for i in 0..self.meridians.len() {
+            let slopes = self.slopes(i);
+            self.meridians[i][12..15].copy_from_slice(&slopes);
+        }
+    }
+
+    pub fn words(&self) -> impl Iterator<Item = u32> + '_ {
+        std::iter::once(self.first).chain(
+            self.header
+                .iter()
+                .chain(self.meridians.iter().flatten())
+                .map(|x| x.to_bits()),
+        )
+    }
+    pub fn decode(words: &[u32; Self::WORDS]) -> Option<Self> {
+        let mut f = Self {
+            first: words[0],
+            header: [0.; 7],
+            meridians: [[0.; 16]; 32],
+        };
+        for (x, word) in f
+            .header
+            .iter_mut()
+            .chain(f.meridians.iter_mut().flatten())
+            .zip(&words[1..])
+        {
+            *x = f32::from_bits(*word);
+        }
+        f.valid().then_some(f)
+    }
+    pub fn valid(&self) -> bool {
+        let [r, start, end, cap, a, b, c] = self.header;
+        self.header.iter().all(|x| x.is_finite())
+            && r >= 0.025
+            && start >= cap
+            && end > start
+            && a == 0.
+            && c > 0.
+            && (0. ..=1.).contains(&b)
+            && self.meridians.iter().any(|m| m[1] > 0.)
+            && end
+                == self
+                    .meridians
+                    .iter()
+                    .map(|m| m[0] + 2.25 * r)
+                    .fold(f32::NEG_INFINITY, f32::max)
+            && start
+                == if b > 0. {
+                    cap
+                } else {
+                    self.meridians
+                        .iter()
+                        .map(|m| (m[0] - 0.45 * r).max(cap))
+                        .fold(f32::INFINITY, f32::min)
+                }
+            && self.meridians.iter().enumerate().all(|(i, m)| {
+                m.iter().all(|x| x.is_finite())
+                    && (0. ..=1.).contains(&m[1])
+                    && m[11].abs() <= 1.
+                    && (0x0080_0000..0x4080_0000).contains(&m[15].to_bits())
+                    && (1..=510).contains(&((m[15].to_bits() - 0x0080_0000) >> 21))
+                    && ((m[15].to_bits() >> 11) & 1023) != 0
+                    && m[12..15] == self.slopes(i)
+                    && ((cap..end).contains(&m[0])
+                        && [5, 8].iter().all(|&i| {
+                            (0.999..1.001).contains(&m[i..i + 3].iter().map(|x| x * x).sum::<f32>())
+                        }))
+            })
+    }
+    pub fn overlaps(&self, a: f64, b: f64) -> bool {
+        a <= self.header[2] as f64 && b >= self.header[1] as f64
+    }
+
+    pub(super) fn sample(&self, along: f64, theta: f64) -> Option<Contact> {
+        if !self.overlaps(along, along) {
+            return None;
+        }
+        let k = theta.rem_euclid(TAU) * 32. / TAU;
+        let i = k as usize % 32;
+        let (a, b) = (&self.meridians[i], &self.meridians[(i + 1) % 32]);
+        let x = |j: usize| a[j] as f64 + (b[j] as f64 - a[j] as f64) * k.fract();
+        let t = k.fract();
+        let cubic = |j: usize, k: usize| {
+            let start = a[j] as f64;
+            let delta = b[j] as f64 - start;
+            let (l, h) = (a[k] as f64, b[k] as f64);
+            let c = 3. * delta - 2. * l - h;
+            let d = l + h - 2. * delta;
+            (
+                start + t * (l + t * (c + t * d)),
+                (l + t * (2. * c + t * 3. * d)) * 32. / TAU,
+            )
+        };
+        let (s0, ds0) = cubic(0, 12);
+        let (weight, dw) = cubic(1, 13);
+        let (signal, da) = cubic(11, 14);
+        let v = |j: usize| Vec3::new(x(j), x(j + 1), x(j + 2));
+        let [r, _, _, cap, ..] = self.header.map(f64::from);
+        let ds = along - s0;
+        if weight <= 0. || ds >= 2.25 * r || ds <= -0.45 * r || along <= cap {
+            return None;
+        }
+        let n = v(5).normalized();
+        let u = (v(8) - n * n.dot(v(8))).normalized();
+        let width = if ds >= 0. {
+            0.9 * r
+        } else {
+            (s0 - cap).min(0.45 * r)
+        };
+        // A chord floats over a concave wall. Estimate the signed sag
+        // from the change of normal across it. Continue the correction
+        // into the return using the mean of the adjacent chords at each
+        // endpoint, so the two patches agree on every meridian.
+        let gap = |j: usize| {
+            let lo = self.meridians[j % 32];
+            let hi = self.meridians[(j + 1) % 32];
+            let delta = |k: usize| (hi[k] - lo[k]) as f64;
+            let d = |k: usize| Vec3::new(delta(k), delta(k + 1), delta(k + 2));
+            d(5).dot(d(2)).min(0.)
+        };
+        let sag = gap(i);
+        let bend = 0.5 * (sag + (1. - t) * gap(i + 31) + t * gap(i + 1));
+        let dive = ds * smoothstep(0., 0.12 * r, -ds);
+        let inset = dive + t * (1. - t) * sag * 0.8 + 0.35 * bend * smoothstep(0., 0.10 * r, ds);
+        Some(Contact {
+            q: v(2) - u * (0.60 * ds.max(0.)) + n * inset,
+            n,
+            blend: weight * (1. - smoothstep(0., width, ds.abs())),
+            return_at: ds / r,
+            support: weight,
+            signal: vascular::handoff(ds, r, weight, dw, ds0, signal, da),
+        })
+    }
+}
+
+pub(super) struct Contact {
+    q: Vec3,
+    n: Vec3,
+    blend: f64,
+    return_at: f64,
+    support: f64,
+    pub signal: (Vec3, Vec3),
+}
+impl Contact {
+    pub fn weld(&self, p: Vec3, n: Vec3) -> (Vec3, Vec3) {
+        // At an acute crotch the outward tangent has already turned back
+        // toward the limb before a broad underside has finished turning.
+        let acute = smoothstep(0.3, 0.85, -n.dot(self.n));
+        let normal_blend = if self.return_at > 0. {
+            self.support * (1. - smoothstep(0., 0.9 - 0.3 * acute, self.return_at))
+        } else {
+            self.blend
+        };
+        (
+            p.lerp(self.q, self.blend),
+            n.lerp(self.n, normal_blend).normalized(),
+        )
+    }
+}
+
+impl Curve {
+    pub(super) fn cluster_fillet(&self, c: &super::CurveCluster) -> Option<(usize, &Fillet)> {
+        let run = &self.runs[c.run as usize];
+        if run.largest_radius <= 0.025 {
+            return None;
+        }
+        let k = self
+            .fillets
+            .binary_search_by_key(&run.first, |f| f.first)
+            .ok()?;
+        let f = &self.fillets[k];
+        f.overlaps(
+            self.points[c.first as usize].along,
+            self.points[(c.first + c.count - 1) as usize].along,
+        )
+        .then_some((k, f))
+    }
+    pub(super) fn cluster_reach(&self, c: &super::CurveCluster) -> f64 {
+        let Some((_, f)) = self.cluster_fillet(c) else {
+            return c.reach;
+        };
+        f.meridians.iter().fold(c.reach, |reach, m| {
+            let q = Vec3::new(m[2].into(), m[3].into(), m[4].into());
+            reach.max(c.centre.distance(q) + 0.54 * f.header[0] as f64)
+        })
+    }
+    pub fn fillet(&self, first: u32) -> Option<&Fillet> {
+        self.fillets
+            .binary_search_by_key(&first, |f| f.first)
+            .ok()
+            .map(|i| &self.fillets[i])
+    }
+
+    pub(super) fn prepare_fillets(&mut self, ordered: impl Iterator<Item = usize>) {
+        for id in ordered {
+            let run = &self.runs[id];
+            if run.root
+                || run.trunk
+                || run.section.is_some()
+                || run.count < 2
+                || run.largest_radius <= 0.025
+            {
+                continue;
+            }
+            let Some(parent) = self.runs.get(run.parent as usize) else {
+                continue;
+            };
+            if parent.section.is_some() || parent.root || parent.count < 2 {
+                continue;
+            }
+            let child = self.run_points(run);
+            let cap = child[0].along;
+            let r = child[1].radius;
+            if r <= 0.025 {
+                continue;
+            }
+            let bearer = self.run_points(parent);
+            let i = bearer
+                .partition_point(|p| p.along < cap)
+                .clamp(1, bearer.len() - 1);
+            let a = station(&bearer[i - 1], &bearer[i], cap);
+            let w = smoothstep(0.025, 0.075, r) * smoothstep(0.045, 0.16, r / a.radius.max(1e-9));
+            if w == 0. || cap < bearer[0].along || cap > bearer.last().unwrap().along {
+                continue;
+            }
+            let local = Surface {
+                curve: self,
+                run: parent,
+                points: bearer,
+            };
+            let exit = Surface {
+                curve: self,
+                run,
+                points: child,
+            };
+            let mut table = Fillet {
+                first: run.first,
+                header: [
+                    r as f32,
+                    f32::INFINITY,
+                    f32::NEG_INFINITY,
+                    cap as f32,
+                    0.,
+                    0.,
+                    a.radius as f32,
+                ],
+                meridians: [[0.; 16]; 32],
+            };
+            table.header[5] = exit.contraction(&local);
+            if table.header[5] > 0. {
+                table.header[1] = cap as f32;
+            }
+            for (j, row) in table.meridians.iter_mut().enumerate() {
+                let angle = TAU * j as f64 / 32.;
+                if let Some(hit) =
+                    exit.crossing(&local, angle, w, r, a.radius, table.header[5] as f64)
+                {
+                    *row = hit;
+                    table.header[1] =
+                        table.header[1].min((hit[0] - 0.45 * r as f32).max(cap as f32));
+                    table.header[2] = table.header[2].max(hit[0] + 2.25 * r as f32);
+                }
+            }
+            if table.header[2].is_finite() {
+                // Extend missing samples with the nearest supported coordinates.
+                // Their zero weight fades the skirt before the meridian goes blind.
+                let original = table.meridians;
+                for (j, row) in table.meridians.iter_mut().enumerate() {
+                    if row[1] == 0. {
+                        let index = (0..32usize)
+                            .filter(|&k| original[k][1] > 0.)
+                            .min_by_key(|&k| k.abs_diff(j).min(32 - k.abs_diff(j)))
+                            .unwrap();
+                        *row = original[index];
+                        row[1] = 0.;
+                    }
+                }
+                // A fold in the parent can put adjacent contacts on different
+                // walls. Contract support across both sides of such an edge.
+                let jumps: [f64; 32] = std::array::from_fn(|j| {
+                    let a = table.meridians[j];
+                    let b = table.meridians[(j + 1) % 32];
+                    let delta = Vec3::new(
+                        (a[2] - b[2]) as f64,
+                        (a[3] - b[3]) as f64,
+                        (a[4] - b[4]) as f64,
+                    );
+                    let crossing = (a[0] - b[0]).abs() as f64;
+                    // A long, smooth oblique exit can travel far in both
+                    // directions. Only excess travel over the other is suspect.
+                    let jump = delta.length().max(crossing) - 0.45 * delta.length().min(crossing);
+                    smoothstep(0.385, 0.56, jump / r)
+                });
+                for (j, m) in table.meridians.iter_mut().enumerate() {
+                    let near = jumps[j].max(jumps[(j + 31) % 32]);
+                    let side = jumps[(j + 1) % 32].max(jumps[(j + 30) % 32]);
+                    let far = jumps[(j + 2) % 32].max(jumps[(j + 29) % 32]);
+                    let rim = jumps[(j + 3) % 32].max(jumps[(j + 28) % 32]);
+                    m[1] *= (1. - near.max(0.95 * side).max(0.65 * far).max(0.25 * rim)) as f32;
+                }
+                if table.meridians.iter().all(|m| m[1] == 0.) {
+                    continue;
+                }
+                table.prepare_slopes();
+                let index = self.fillets.partition_point(|f| f.first < run.first);
+                self.fillets.insert(index, table);
+            }
+        }
+    }
+}
+
+struct Surface<'a> {
+    curve: &'a Curve,
+    run: &'a CurveRun,
+    points: &'a [CurvePoint],
+}
+
+fn station(a: &CurvePoint, b: &CurvePoint, s: f64) -> CurvePoint {
+    if s <= a.along {
+        return *a;
+    }
+    if s >= b.along {
+        return *b;
+    }
+    hermite(a, b, (s - a.along) / (b.along - a.along))
+}
+
+struct Wall {
+    pos: Vec3,
+    n: Vec3,
+    residual: f64,
+    p: CurvePoint,
+    angle: f64,
+}
+
+impl Surface<'_> {
+    fn vertex(&self, p: &CurvePoint, angle: f64, i: usize) -> (Vec3, Vec3) {
+        let a = self.points[i - 1];
+        let b = self.points[i];
+        let t = (p.along - a.along) / (b.along - a.along).max(1e-9);
+        let g = self.run.first as usize + i;
+        let slope_at = |k| self.curve.slope(k, self.run.first, self.run.count);
+        let slope = slope_at(g - 1) * (1. - t) + slope_at(g) * t;
+        self.curve.vertex_with_sites(
+            p,
+            angle,
+            slope,
+            self.run.trunk,
+            false,
+            CambialSite::on(&self.curve.sites, self.run.first),
+            self.curve.fillet(self.run.first),
+        )
+    }
+
+    fn wall(&self, x: Vec3) -> Wall {
+        let mut best = (f64::INFINITY, 1, 0.);
+        for (j, pair) in self.points.windows(2).enumerate() {
+            let d = pair[1].centre - pair[0].centre;
+            let v = x - pair[0].centre;
+            let t = (v.dot(d) / d.length_squared().max(1e-18)).clamp(0., 1.);
+            let dist = (v - d * t).length_squared();
+            if dist < best.0 {
+                best = (
+                    dist,
+                    j + 1,
+                    pair[0].along + t * (pair[1].along - pair[0].along),
+                );
+            }
+        }
+        let (_, i, mut s) = best;
+        let a = &self.points[i - 1];
+        let b = &self.points[i];
+        let mut p = station(a, b, s);
+        for _ in 0..3 {
+            s += (x - p.centre).dot(p.normal.cross(p.binormal)) * (b.along - a.along)
+                / a.centre.distance(b.centre).max(1e-9);
+            p = station(a, b, s);
+        }
+        let v = x - p.centre;
+        let angle = v.dot(p.binormal).atan2_fixed(v.dot(p.normal));
+        let (pos, n) = self.vertex(&p, angle, i);
+        let residual = (x - pos).dot((pos - p.centre).normalized());
+        Wall {
+            pos,
+            n,
+            residual,
+            p,
+            angle,
+        }
+    }
+
+    // Recheck the profiled cap after shoulder expansion. Find the largest
+    // concentric disk fitting the actual bearer including its valleys.
+    fn contraction(&self, parent: &Self) -> f32 {
+        let p = &self.points[0];
+        let mut scale = 1.;
+        for j in 0..64 {
+            let radial = self.vertex(p, TAU * j as f64 / 64., 1).0 - p.centre;
+            let outside = |t| parent.wall(p.centre + radial * t).residual > 0.;
+            if outside(scale) {
+                let mut lo = 0.;
+                for _ in 0..12 {
+                    let mid = (lo + scale) * 0.5;
+                    if outside(mid) {
+                        scale = mid
+                    } else {
+                        lo = mid
+                    }
+                }
+                scale = lo * 0.99;
+            }
+        }
+        (1. - scale) as f32
+    }
+
+    fn crossing(
+        &self,
+        parent: &Self,
+        angle: f64,
+        w: f64,
+        r: f64,
+        reference: f64,
+        contraction: f64,
+    ) -> Option<[f32; 16]> {
+        let cap = self.points[0].along;
+        let end = self.points.last()?.along;
+        for (j, pair) in self.points.windows(2).enumerate() {
+            let eval = |s| {
+                let p = station(&pair[0], &pair[1], s);
+                let (x, _) = self.vertex(&p, angle, j + 1);
+                let x = x.lerp(
+                    p.centre,
+                    contraction * (1. - smoothstep(0., 0.45 * r, s - cap)),
+                );
+                (parent.wall(x), p, (x - p.centre).normalized())
+            };
+            let (mut lo, mut hi) = (pair[0].along, pair[1].along);
+            if hi <= lo || eval(hi).0.residual <= 0. {
+                continue;
+            }
+            if eval(lo).0.residual >= 0. {
+                return None;
+            }
+            while hi - lo > 0.00005 * r {
+                let mid = 0.5 * (lo + hi);
+                if eval(mid).0.residual > 0. {
+                    hi = mid
+                } else {
+                    lo = mid
+                }
+            }
+            let s = 0.5 * (lo + hi);
+            let (hit, p, rad) = eval(s);
+            let tangent = rad - hit.n * rad.dot(hit.n);
+            let weight = w
+                * smoothstep(0., 0.45 * r, s - cap)
+                * smoothstep(0., 0.9 * r, end - s)
+                * smoothstep(0., 0.15, hit.n.dot(p.normal.cross(p.binormal)))
+                * smoothstep(0., 0.2, tangent.length());
+            if weight as f32 <= 0. {
+                return None;
+            }
+            // A meridian facing into the crotch has little free parent wall.
+            let opening = smoothstep(-0.65, 0.25, rad.dot(hit.n));
+            let q = parent.wall(hit.pos + tangent.normalized() * ((0.23 + 0.07 * opening) * r));
+            let n = q.n;
+            let u = (tangent - n * tangent.dot(n)).normalized();
+            if u.length_squared() < 0.99 {
+                return None;
+            }
+            let x = q.pos;
+            let a = parent.signal(&q);
+            let grain = fluting::grain_angle(
+                self.curve.spiral_grain,
+                q.p.along,
+                self.curve.height,
+                q.angle,
+                false,
+            );
+            let chart = parent_chart(q.p.along - cap, grain, q.p.radius, reference);
+            return Some(
+                [
+                    s,
+                    weight,
+                    x.x,
+                    x.y,
+                    x.z,
+                    n.x,
+                    n.y,
+                    n.z,
+                    u.x,
+                    u.y,
+                    u.z,
+                    a,
+                    0.,
+                    0.,
+                    0.,
+                    chart as f64,
+                ]
+                .map(|v| v as f32),
+            );
+        }
+        None
+    }
+
+    fn signal(&self, q: &Wall) -> f64 {
+        let c = self.curve;
+        if c.cambial_fluting == 0. {
+            return 0.;
+        }
+        let s = q.p.along;
+        let rate = fluting::spiral_phase(c.spiral_grain, s, c.height).1;
+        let sites = CambialSite::on(&c.sites, self.run.first);
+        let g = vascular::profile(sites, s, q.angle, rate);
+        let contact = c.fillet(self.run.first).and_then(|f| f.sample(s, q.angle));
+        vascular::transfer(g, contact.as_ref().map(|z| z.signal)).x
+            * fluting::cambial_weight(q.p.radius, false)
+    }
+}
+
+#[cfg(test)]
+mod tests;
+
+// Relative to the attachment, signed distance and positive radius map
+// rationally into bounded fields without clipping a tall or tapered parent.
+// 11:10:9 bits plus an exponent bias keep the wire word normal and finite.
+fn parent_chart(ds: f64, angle: f64, radius: f64, reference: f64) -> f32 {
+    let turn = ((angle.rem_euclid(TAU) * (2048. / TAU)).round() as u32) & 2047;
+    let s = (512. + 512. * ds / (reference + ds.abs()))
+        .round()
+        .clamp(1., 1023.) as u32;
+    let r = (511. * radius / (reference + radius))
+        .round()
+        .clamp(1., 510.) as u32;
+    f32::from_bits(0x0080_0000 + (turn | (s << 11) | (r << 21)))
+}

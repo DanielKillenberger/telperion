@@ -164,6 +164,18 @@ fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
             sections.push(row);
         }
     }
+    for f in &curve.fillets {
+        let offset = curve.sites.partition_point(|s| s.first < f.first);
+        let mut words = f.words().map(f32::from_bits);
+        let start = sections.len();
+        for _ in 0..telperion_core::surface::Fillet::SECTIONS {
+            sections.push(std::array::from_fn(|_| words.next().unwrap_or(0.)));
+        }
+        if curve.sites.get(offset).is_some_and(|s| s.first == f.first) {
+            sections[start][5] =
+                f32::from_bits(0x80000000 | ((curve.sections.len() + offset) as u32));
+        }
+    }
     if sections.is_empty() {
         sections.push([0.0; SECTION_FLOATS]);
     }
@@ -218,7 +230,7 @@ impl CurveGpu {
             point_bytes: words * 4,
             clusters: blocks.1,
             sections: sections(gpu, curve),
-            sites: !curve.sites.is_empty(),
+            sites: !curve.sites.is_empty() || !curve.fillets.is_empty(),
             count: clusters.len() as u32,
             demand: curve.demand(),
             shape: [
@@ -284,7 +296,7 @@ impl CurveGpu {
         self.point_slice = per_slice.min(words);
         self.point_bytes = words * 4;
         self.count = clusters.len() as u32;
-        self.sites = !curve.sites.is_empty();
+        self.sites = !curve.sites.is_empty() || !curve.fillets.is_empty();
         self.demand = curve.demand();
         self.shape = [
             curve.cambial_fluting as f32,

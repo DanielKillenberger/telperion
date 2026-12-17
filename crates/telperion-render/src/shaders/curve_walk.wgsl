@@ -300,6 +300,10 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: 
         let curvature = select(c_eff / MAX_FLUTE_AMP * (0.04 + 0.45 * detail), 0.18 + 24.0 * hi * hi * detail, local);
         winding += curvature * ds * ds / hi;
     }
+    if (CAMBIAL_SITES && (flags & 128u) != 0u) {
+        let ds = b.along - a.along;
+        winding += 2.0 * ds * ds / max(hi,0.025);
+    }
     let sag = max(span * turn, 6.0 * bent) + winding;
     var m = ceil(sqrt(sag * pixels / (8.0 * error)));
     // The cubic remainder samples its linear second derivative at least
@@ -499,7 +503,9 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     w.trunk = (c.flags & 8u) != 0u;
     w.root = (c.flags & 16u) != 0u;
     w.run = c.run;
-    if (CAMBIAL_SITES && (c.flags & 32u) != 0u) { w.site = 0x80000000u | (c.flags >> 8u); }
+    if (CAMBIAL_SITES && (c.flags & 160u) != 0u) {
+        w.site = select(0x80000000u, 0xc0000000u, (c.flags & 128u) != 0u) | (c.flags >> 8u);
+    }
     let half = 0.5 * error;
     var held = false;
     if ((c.flags & 4u) != 0u) {
@@ -514,7 +520,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     } else {
         let pixels = nearest(c);
         var level = 0u;
-        for (var k = LEVELS; k > 0u; k--) {
+        for (var k = LEVELS; k > 1u; k--) {
             if (ladder(i, k - 1u) * pixels <= half) { level = k - 1u; break; }
         }
         let step = 1u << level;
@@ -528,7 +534,13 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let b = point(c.first + kb);
             let sa = slope(c.first + ka, c.run_first, c.run_count);
             let sb = slope(c.first + kb, c.run_first, c.run_count);
-            let n = pieces(a, b, half, w.trunk, w.root, c.flags);
+            var flags = c.flags;
+            if (CAMBIAL_SITES && (flags & 128u) != 0u) {
+                let mask = clusters[i * CLUSTER_WORDS + 10u];
+                let spans = (1u << kb) - (1u << ka);
+                if ((mask & spans) == 0u) { flags &= ~128u; }
+            }
+            let n = pieces(a, b, half, w.trunk, w.root, flags);
             for (var j = 0u; j < n; j++) {
                 let t = f32(j) / f32(n);
                 push(&w, ring_at(hermite(a, b, t), sa + (sb - sa) * t, error, false, w.trunk, w.root), held, write, base);

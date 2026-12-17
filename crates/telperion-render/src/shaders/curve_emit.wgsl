@@ -125,7 +125,9 @@ fn site_window(tag: u32, along: f32) -> vec2<u32> {
     return vec2(base+lo*SECTION_FLOATS,hi-lo);
 }
 
-fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, site: vec2<u32>) -> array<vec3<f32>, 2> {
+fn fillet_word(i: u32) -> f32 { return sections[i]; }
+
+fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, site: vec2<u32>, fillet: u32, chart: ptr<function, vec3f>) -> array<vec3<f32>, 2> {
     let c = cos(angle);
     let s = sin(angle);
     let radial = p.normal * c + p.binormal * s;
@@ -148,7 +150,9 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
             }
         }
     }
-    let fp = eval_cambial_profile(p.radius, p.along, slope, angle, is_root) + strand_profile(q, wd, slope, cfg.cambial_fluting);
+    var contact: Contact;
+    if (CAMBIAL_SITES && fillet != 0u) { contact = contact_at(fillet,p.along,angle); }
+    let fp = eval_cambial_profile(p.radius, p.along, slope, angle, is_root) + strand_profile(q, wd, slope, cfg.cambial_fluting, contact);
     var profile = fp.x;
     let flute_turn = fp.y;
     let d_flute_ds = fp.z;
@@ -173,7 +177,12 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
     let d_prof_ds = d_flute_ds * oval_scale;
     let d_width_ds = (slope + buttress.z * tg.y + relief.z) * profile + r_eff * d_prof_ds;
     let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
-    return array(p.centre + radial * width, normalize(normal));
+    let pos = p.centre + radial * width;
+    if (CAMBIAL_SITES && fillet != 0u) {
+        *chart = contact_charts(*chart, contact);
+        return weld(pos, p.centre, normalize(normal), contact);
+    }
+    return array(pos, normalize(normal));
 }
 
 fn triangle(at: u32, a: u32, b: u32, c: u32) {
@@ -245,16 +254,25 @@ fn emit_ring(r: u32) {
             section == 0xFFFFFFFFu && !is_root && cfg.spiral_grain != 0.0 && cfg.height > 0.0,
         );
         var sites = vec2(0u);
-        if (CAMBIAL_SITES) { sites = site_window(tag, p.along); }
+        var fillet = 0u;
+        if (CAMBIAL_SITES) {
+            var site_tag = tag;
+            if (tag != 0xffffffffu && (tag & 0xc0000000u) == 0xc0000000u) {
+                fillet = (tag & 0x00ffffffu) * SECTION_FLOATS + 1u;
+                site_tag = bitcast<u32>(sections[fillet+4u]);
+            }
+            sites = site_window(site_tag, p.along);
+        }
         for (var k = 0u; k < sides; k++) {
             let angle = TAU * f32(k) / f32(sides);
             var at: array<vec3<f32>, 2>;
+            var chart = vec3f(p.along, angle+grain_shift, p.radius);
             if (section != 0xFFFFFFFFu) {
                 at = cell_vertex(section, index, samples, angle);
             } else {
-                at = tube_vertex(p, angle, slope, is_trunk, is_root, sites);
+                at = tube_vertex(p, angle, slope, is_trunk, is_root, sites, fillet, &chart);
             }
-            put(v + k, at[0], at[1], p.along, angle + grain_shift, p.radius);
+            put(v + k, at[0], at[1], chart.x, chart.y, chart.z);
         }
         v += sides;
         if ((flags & STRIP) != 0u) { t += zipper(t, previous.x, previous.y, polygon, sides); }

@@ -41,7 +41,7 @@ mod packed;
 pub(crate) use packed::{decode_packed_tree, encode_packed_tree, PackedWire};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 8;
+const VERSION: u32 = 9;
 
 struct Writer {
     out: Vec<u8>,
@@ -429,6 +429,12 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
             w.f32(x);
         }
     }
+    w.len(c.fillets.len())?;
+    for f in &c.fillets {
+        for word in f.words() {
+            w.u32(word);
+        }
+    }
     write_foliage(&mut w, &mesh.foliage)?;
     match &mesh.organ {
         Some(organ) => {
@@ -625,7 +631,41 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         previous = first;
         sites.push(s);
     }
+    let n = r.count(telperion_core::surface::Fillet::WORDS * 4)?;
+    let mut fillets = Vec::with_capacity(n);
+    let invalid = || RenderError::InvalidInput("invalid branch fillet".into());
+    for _ in 0..n {
+        let mut words = [0; telperion_core::surface::Fillet::WORDS];
+        for word in &mut words {
+            *word = r.u32()?;
+        }
+        let f = telperion_core::surface::Fillet::decode(&words).ok_or_else(invalid)?;
+        let i = runs
+            .binary_search_by_key(&f.first, |run| run.first)
+            .map_err(|_| invalid())?;
+        let run = &runs[i];
+        let child = points
+            .get(run.first as usize..run.first.checked_add(run.count).ok_or_else(invalid)? as usize)
+            .ok_or_else(invalid)?;
+        if run.trunk
+            || run.root
+            || run.section.is_some()
+            || run.count < 2
+            || f.header[0] != child[1].radius as f32
+            || f.header[3] != child[0].along as f32
+            || f.meridians
+                .iter()
+                .any(|m| m[0] > child.last().unwrap().along as f32)
+            || fillets
+                .last()
+                .is_some_and(|last: &telperion_core::surface::Fillet| last.first >= f.first)
+        {
+            return Err(invalid());
+        }
+        fillets.push(f);
+    }
     let curve = Curve {
+        fillets,
         sites,
         points,
         runs,
@@ -768,6 +808,8 @@ mod tests {
         let active = mesh::drawn(&f).unwrap();
         let (decoded, _) = decode_tree_mesh(&encode_tree_mesh(&active).unwrap()).unwrap();
         assert_eq!(decoded.curve.sites, active.curve.sites);
+        assert!(!active.curve.fillets.is_empty());
+        assert_eq!(decoded.curve.fillets, active.curve.fillets);
         assert!(active.curve.sites.iter().any(|s| s.strand()));
         // Changing socket clearance may change the runs' radius ranking.
         // Compare each patch at its actual bearer endpoint, not its offset.

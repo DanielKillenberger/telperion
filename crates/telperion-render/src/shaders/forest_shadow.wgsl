@@ -51,7 +51,7 @@ fn shadow_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
 fn wood(
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
-    @location(3) radius: f32,
+    @location(3) radius_word: f32,
     @location(4) limb: u32,
     @location(5) local_limb: u32,
 ) -> @builtin(position) vec4<f32> {
@@ -59,6 +59,7 @@ fn wood(
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     // The resident wood remains intact. Only the shared curve overlay
     // grows radially, weighted by how much of a light texel it resolves.
+    let radius = wood_radius(radius_word);
     var rest = position;
     if (light.caster.x > 0.0) {
         let detail = tree.wind_meta.w * tree.shadow_meta.x;

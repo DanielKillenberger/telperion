@@ -79,7 +79,12 @@ pub(crate) fn fits_count(limits: &wgpu::Limits, mesh: &TreeMesh, instances: usiz
         ),
         (
             "wood cells",
-            bytes(curve.sections.len() + curve.sites.len(), 4 * SECTION_FLOATS),
+            bytes(
+                curve.sections.len()
+                    + curve.sites.len()
+                    + telperion_core::surface::Fillet::SECTIONS * curve.fillets.len(),
+                4 * SECTION_FLOATS,
+            ),
             binding,
         ),
         (
