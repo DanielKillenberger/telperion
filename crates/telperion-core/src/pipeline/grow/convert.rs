@@ -1151,7 +1151,7 @@ fn convert_parts(
             &collar,
             seed,
             spans,
-            |_, _| 0.,
+            crate::pipeline::roots::flat_ground,
         )?
     } else {
         crate::pipeline::roots::layout_roots(

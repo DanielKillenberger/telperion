@@ -19,7 +19,7 @@ pub(crate) fn grow(
     collar: &Collar,
     seed: u32,
     spans: impl Iterator<Item = Span>,
-    ground: impl Fn(f64, f64) -> f64,
+    ground: impl Fn(f64, f64) -> f64 + Copy,
 ) -> Result<Vec<RootRun>> {
     let mut aerial = Vec::new();
     for span in spans {
@@ -35,7 +35,7 @@ pub(crate) fn grow(
     // funding the collar inset of every primary. Retracting the inset
     // forces the lateral solver to retract the whole distal sweep first,
     // erasing every buttress even with ample carbon for its socket.
-    let mut lateral = layout_roots_on_ground(tree, roots, ratio, collar, seed, &ground)?;
+    let mut lateral = layout_roots_on_ground(tree, roots, ratio, collar, seed, ground)?;
     let surface = roots_volume(&lateral, &ground);
     if demand + surface > budget && surface > 0. {
         let origin = tree.nodes[0].position;
@@ -60,7 +60,7 @@ pub(crate) fn grow(
                 (budget - reserve) / volume,
                 collar,
                 seed,
-                &ground,
+                ground,
             )?;
         }
     }

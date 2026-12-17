@@ -11,3 +11,9 @@
 17 Dec 2026. By 16:54 the guards had waited 10.5 minutes and the anchor proof 8.5 minutes behind several other branch jobs. The host was notified. Group the remaining proof into the same admitted sessions. A background dev server occupying a full build slot also impeded admission. The socket fix on the live harness exposed separate Vite copies of the generated bindings, so initialise the dynamically imported bindings directly.
 
 17 Dec 2026. Baseline WebAssembly extraction omitted the field output directory. The renderer comparison stopped after building the core, costing one rerun of the remaining renderer stage. Include the target directories when preparing a separate comparison tree.
+
+17 Dec 2026. The gate stopped at the package step after 108 s building and listing and 6 s packaging. The new module exceeded the existing ceiling by 34,471 bytes. Inspection of the Wasm code and name sections showed three instances of build_with_reach_scale of 13,783 bytes each and repeated sorting helpers. Pass a single named flat-ground function to the callback APIs and avoid wrapping it in a reference for the secondary invocation. Preserve the original ceiling.
+
+17 Dec 2026. The extended Forest timing block waited over 2 minutes at its last base launch alone. Other work held the GPU at 80–94% for much of that interval. Require three consecutive quiet observations before timing and retain all auxiliary workload results. The shared scheduler reserves system memory without isolating the GPU.
+
+17 Dec 2026. A second guard run waited over ten minutes for admission. A separate motion capture started between idle readings and a timed run, which yielded one explicit contended Hero verdict and a 2× spread in Forest. Check for the concurrent motion process as well as idle utilisation and request an isolated time slot. Reuse the existing admitted proof scope if the guard job remains queued.

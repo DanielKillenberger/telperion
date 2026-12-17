@@ -40,3 +40,9 @@ Initial focused run on the RTX 3080 passed seven tests covering flat and sloped 
 - [Live views](LIVE.jpg) show the age-19 probe 2 in Studio, Grove’s eight-tree default and eight 13a variants in the WebGPU renderer with wind. MergeFoundry’s browser lacked a hardware adapter. Headless Chromium on Vulkan reported NVIDIA Ampere, non-fallback, at 1280 × 900. Eight real addTreeStreaming calls, seeds 1–8, yielded 257–629 wood points per tree. Over 90 frames the camera moved from 8 mid to 8 far and back to 8 mid. No page, console or HTTP errors. The Unreal material does not read the new pin height and can slide in wind. The C header and Unreal documentation state that limitation, outside the requested CPU, Hero, Forest and Wasm paths.
 
 The corrected Hero readback compared 39,243 vertices, 70,824 tube triangles and 3,500 ribbon triangles. Maximum position difference 3.81 × 10⁻⁶ m, minimum normal dot 1.000000 as printed, bark arc and length within 1 mm. All 11 native and PNG pairs and both control close-ups still match. The historical space_hash example mentioned in the retention guide is absent from this base. These branch-to-base digests use the available artifact_digest example. [GPU protocol and results](GPU.md).
+
+## Passive support and size checks
+
+The solver clears the bend and velocity of grounded passive supports when it copies their bearer. The strike test checks that the tree returns to sleep in calm air. Foliage and blossom shaders use the unpinned bearer directly. With these changes, all eleven native and Hero results and the grazing controls still match the table above.
+
+The first full gate stopped on the Wasm ceiling. A shared flat-ground callback reduces the three compiled copies of build_with_reach_scale to one. The packaged main module is 1,327,646 bytes, down from 1,372,471, with 10,354 bytes left below the unchanged ceiling. The base measured 1,311,582 bytes.

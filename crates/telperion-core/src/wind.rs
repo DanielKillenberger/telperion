@@ -749,6 +749,10 @@ impl WindSolver {
             let parent = self.limbs[i].parent;
             let anchor = self.poses[i].bend[3];
             if anchor > 0. && parent != u32::MAX {
+                // Strike propagation visits the whole subtree. Passive
+                // supports have no independent oscillator to dissipate it.
+                self.limbs[i].bend = V3::ZERO;
+                self.limbs[i].vel = V3::ZERO;
                 self.poses[i] = self.poses[parent as usize];
                 self.poses[i].bend[3] = anchor;
                 self.twig_poses[i] = self.twig_poses[parent as usize];

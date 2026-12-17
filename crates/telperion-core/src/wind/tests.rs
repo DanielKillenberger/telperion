@@ -467,6 +467,19 @@ fn aerial_wood_rides_its_bearer_and_pins_its_foot() {
         .iter()
         .position(|pose| pose.bend[3] > 0.)
         .unwrap();
+    solver.reset();
+    solver.apply_strike(0, 0.1, [1., 0., 0.], 6., 0.).unwrap();
+    assert!(solver.touched());
+    for i in 1..=6000 {
+        solver.advance(i as f32 / 60., 0., 0., 0.);
+        if !solver.touched() {
+            break;
+        }
+    }
+    assert!(
+        !solver.touched(),
+        "passive supports hold no residual impulse"
+    );
     solver.isolate_limbs(&[foot as u32], None).unwrap();
     assert_eq!(solver.poses()[foot].bend[3], 0.);
     assert!(moving);

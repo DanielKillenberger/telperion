@@ -774,6 +774,10 @@ fn build_with_reach_scale(
     Ok(runs)
 }
 
+pub(crate) fn flat_ground(_: f64, _: f64) -> f64 {
+    0.
+}
+
 /// Lay out surface roots, flare ridges, and buttresses on flat ground (`y = 0`).
 pub(crate) fn layout_roots(
     tree: &Tree,
@@ -782,11 +786,11 @@ pub(crate) fn layout_roots(
     collar: &Collar,
     seed: u32,
 ) -> Result<Vec<RootRun>> {
-    layout_roots_on_ground(tree, roots, coarse_root_ratio, collar, seed, |_, _| 0.0)
+    layout_roots_on_ground(tree, roots, coarse_root_ratio, collar, seed, flat_ground)
 }
 
 /// Lay out surface roots against an arbitrary terrain-height callback `ground_y(x, z)`.
-/// Standalone trees pass `|_, _| 0.0`; terrain-conforming builds supply the ground mesh height.
+/// Standalone trees pass `flat_ground`; terrain-conforming builds supply the ground mesh height.
 pub(crate) fn layout_roots_on_ground(
     tree: &Tree,
     roots: &RootTraits,
