@@ -315,7 +315,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     var rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
         furrow, age, cover, damp);
     if (peel.amount > 0.0) { // PEEL
-        rough = max(0.18, rough - 0.19 * peel.fresh); // PEEL
+        rough = saturate(rough - 0.19 * peel.fresh); // PEEL
         visibility *= 1.0 - peel.shadow; // PEEL
     } // PEEL
     let ridge_mature = bark_relief(radius, u.bark_detail.x)

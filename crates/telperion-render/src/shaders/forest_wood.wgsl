@@ -331,7 +331,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     var rough = bark_roughness(sample, mat.bark.w, mat.bark_profile.w,
         furrow, age, patch_cover, damp);
     if (peel.amount > 0.0) { // PEEL
-        rough = max(0.18, rough - 0.19 * peel.fresh); // PEEL
+        rough = saturate(rough - 0.19 * peel.fresh); // PEEL
         visibility *= 1.0 - peel.shadow; // PEEL
     } // PEEL
     let ridge_mature = bark_relief(radius, mat.bark_profile.x)
