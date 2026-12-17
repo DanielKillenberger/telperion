@@ -4,9 +4,9 @@ Baseline `03cec2999` includes the linkage change in #277. Main Codex gpt-6.3-ast
 
 ## Checks
 
-The final focused run passed 28 bloom tests and all 28 public-library tests. The 257-step tip walk includes both endpoints. A second sweep checked opposite directed edge uses and consistent inward wall faces at five positive fusion shares, six symmetry settings and seven petal counts, with notches and stamens. That includes filament emergence and near-integer regression cases. The eight catalogue identity checks pass after recording the additional fields in the preset, walk, override and refusal text. Both generated references, all ten catalogue unit checks, the wire sweep, generation-limit guard and shader size guard passed.
+The post-review run passed 30 bloom tests and all 28 public-library tests. The 257-step tip walk includes both endpoints. A second sweep checked opposite directed edge uses and consistent inward wall faces at five positive fusion shares, six symmetry settings and seven petal counts, with notches and stamens. That includes filament emergence and near-integer regression cases. The eight catalogue identity checks pass after recording the additional fields in the preset, walk, override and refusal text. Both generated references, all ten catalogue unit checks, the wire sweep, generation-limit guard and shader size guard passed.
 
-Wasm size grew from 1,309,949 to 1,319,706 bytes, below 1,338,000. [Wasm check](wasm.mjs) takes an esbuild Node bundle of the revision's browser/core.ts and the revision's release Wasm. It hashes surface, foliage, organ and structure output arrays at seed 42. All twelve SHA-256 lines matched between raw/base/wasm.txt and raw/candidate/wasm.txt. The active Yoshino organ changed. The presets themselves gained three zero-valued metadata fields.
+Wasm size grew from 1,309,949 to 1,321,369 bytes, below 1,338,000. [Wasm check](wasm.mjs) takes an esbuild Node bundle of the revision's browser/core.ts and the revision's release Wasm. It hashes surface, foliage, organ and structure output arrays at seed 42. All twelve SHA-256 lines matched between raw/base/wasm.txt and raw/candidate/wasm.txt. The active Yoshino organ changed. The presets themselves gained three zero-valued metadata fields.
 
 ## Capture protocol
 
@@ -32,4 +32,39 @@ The host scope excludes renderer changes. No thresholds or workloads changed.
 
 The first Rosemary and trumpet front views exposed background through the base, and the free lobes pinched where they met the wall. The revised element closes the common base with a shallow receptacle and carries each sector's breadth into its blade. The filament opens progressively outside the wall. The revised fixture uses a shallow petal notch and a narrower blade to round the lips. Raw first-pass images are under raw/wip/images. All 28 bloom tests and both generation checks passed again, including opposite directed uses for every edge on the basal ring.
 
-The second Rosemary pair showed the filaments in profile but they read as a single horizontal bar from the front. Exposed filament ends now lean toward the upper lip through bilateral symmetry, leaving the enclosed portion unchanged. The final head passed 28 bloom tests and the generation guard. Capture and timing results follow separately.
+The second Rosemary pair showed the filaments in profile but they read as a single horizontal bar from the front. Exposed filament ends now lean toward the upper lip through bilateral symmetry, leaving the enclosed portion unchanged. The second revision passed 28 bloom tests and the generation guard. Capture and timing results follow separately.
+
+## Review and endpoint checks
+
+All three Piniburger reviewers returned NEEDS_WORK on 57ec52ae5. The same correctness reviewer checked the full revised diff and returned SHIP on 5200688d2. Both new tests failed on the previous geometry. At four petals and 0.85 fusion, one fan faced away from the blade. At fusion 1e-9, float packing collapsed the translated arc. Each half blade now retracts onto one rim edge. The arc replaces the overlapping connector, and a packed face needs nonzero area. The emerging filament needs four float spacings of exposed length. The 30 bloom tests now pass, including tests of vanishing area, normal agreement and filament emergence. All eight catalogue checks, the reference, the generation and shader guards and the twelve Wasm digests passed again.
+
+## RTX 3080 studies
+
+Each row on the first three sheets uses a single specimen. Seeds 42 and 7 run top to bottom. Columns are front, profile, oblique, crown detail, then the same oblique camera through streamed Forest. All six Forest views promoted exactly one Hero and issued 22 draws. The renderer and shaders are unchanged. The 78 source PNGs are 1024 × 1024 under `raw/candidate/images`. The [fusion](fusion.jpg) and [symmetry](symmetry.jpg) sheets show 0, 0.05, 0.25, 0.5, 0.75 and 1 at seed 42. Rows are front, oblique, profile and crown.
+
+- [Rosemary](rosemary.jpg) shows two raised lavender lobes and three spreading ones. The centre of the lower lip extends furthest. Both filaments separate in front view and rise out of the throat in profile.
+- [Jacaranda-like trumpet](trumpet.jpg) shows a long flared tube with unequal lobes and an uninterrupted pale eye.
+- [Redbud](redbud.jpg) shows a pink upright banner and short keel-like lower lobe. It approximates the silhouette with five petals. The upper petals overlap and the margins remain visibly faceted at macro scale.
+
+Hero and streamed Forest agree on posture and silhouette in each oblique pair. The sweep samples show shortening free lobes as the tube rises, and progressively raised upper lobes with increasing symmetry. The 257-step numerical walk and area check cover continuity between samples. These stills do not measure motion.
+
+## Dormant output
+
+No shipped tree geometry changed. The old space_hash example named in the retention guide is absent on this base. The native probe above emitted these hashes instead.
+
+```text
+mesh ordinary-42-0.00 017eb43d81be8e88
+mesh oregon-white-oak-42-0.00 cdf08205eff104fa
+mesh norway-spruce-42-0.00 c9e855a02ab7aef7
+mesh scots-pine-42-0.00 97e62c0e38186ce9
+mesh japanese-maple-42-0.00 dcefb92cc15bbdfe
+mesh european-beech-42-0.00 1a2046475b11095e
+mesh silver-birch-42-0.00 c0c8d374aa1e0419
+mesh weeping-willow-42-0.00 e5033daeb6497e87
+mesh date-palm-42-0.00 9e8ec9c52ee99928
+mesh yoshino-cherry-42-0.00 50af6cd9382b2187
+mesh telperion-42-0.00 ab27820444ebe873
+mesh laurelin-42-0.00 8e762a2155dc5dc9
+```
+
+The baseline and revised logs match in full including every draw count. Seed 42 matched all 12 native meshes, 12 Wasm outputs and 24 native PNGs across the Hero and Forest paths. SHA-256 of the twelve newline-terminated native mesh records is `4b51d8aca4c2746effeeb149e8755ca1fbce14e00722e18e96002e520f5c2c0a`. Raw results are in `raw/{base,candidate}/{digest.log,wasm.txt,images}`.
