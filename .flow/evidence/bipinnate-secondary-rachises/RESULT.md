@@ -1,0 +1,27 @@
+# Bipinnate secondary rachises — Phase 1 audit
+
+17 Dec 2026 · Main Codex gpt-6.3-astra high, requested by operator for design and implementation. Base `eaac34859fa7c1b10d593ec9c22a5c5f1f67d63d`. Source inspection and input checks only. No production edits, measurements or visual verdicts in this phase.
+
+## Probe provenance
+
+Read `.flow/evidence/species-500-gap-audit/RESULT.md` and checked the JSON inputs in its sibling `raw/` in worktree `30750065-1fb0-4003-a2b5-670de07a11e8` at the same base. Rank 1's 32/500 is a proposed allocation in a hypothetical mix. The audit tested 30 difficult targets. The following are its observations. All four use seed 1.
+
+| Probe | Input (metres) | Audit result | Input SHA-256 |
+|---|---|---|---|
+| 15 | date-palm 13, 24 living + 4 skirt, 256 leaflets, 3.7 rachis, arch −1, .36 × .032, serration depth 1 × 40 | single rank | `5b8f94ffa9cfebafc11b72a19311d8e90ee594bbd3f2862eed00c0621f9ed1aa` |
+| 15z | as 15, 2.7 rachis, .056 wide, 96 serrations, no leaf bases | 7,424 placements, still one rank | `c245dcc20582246a4c3ccc4b916bb6d322d7f5e54be47c17105e05b48fc88fc2` |
+| 25 | yoshino-cherry 25, 26 leaflets, .26 rachis, 45° pitch, .034 × .014, .022 connector | first poinciana input, no independent verdict in summary | `b162cf77b6aa3cf21ecb24dea841aeb4f404143a4d62eafc578009a848aa129f` |
+| 25a | yoshino-cherry 32, same leaf dimensions | 3.73 × 8.01 m, 13,494 scarlet organs, one rank | `2d3f49c20e5291b0c66699741e1c1562a107d043711bcf45b0b872135c99b11f` |
+
+The fern's 2,668 placements belong to 15a at 92 leaflets. Serrations alter a blade margin. Raising their count cannot place a new axis.
+
+## Source findings
+
+- `pipeline/foliage/organs.rs` and `compound.rs::hand` group whole leaflets on a carried shoot only without an actual or potential rosette. `compound` treats all vertices after the first anatomy blade as connector geometry. A recursive compound would misinterpret appended blades as stalks. `leaflet.rs` already supplies station, pitch, arch, fan, frame and taper.
+- `pipeline/stage.rs::prepare` plans rosettes from the raw element before `leaf_element` builds the spray. `executor.rs` also calls `leaf_element` directly. `plan/fronds.rs` boxes and rests one element per placement. `plan/carried.rs` estimates area and reach without building one. Both must cover the same extended shape that is drawn.
+- `pipeline/drawn.rs` packs carried sprays and merges rosette placements with their owners and prefix. Mixed crowns use a single element. `grow/spray.rs` chooses grouping from optical area, switching at ratio 7.5. `grow/foliage_pack.rs` rounds a budget from area again. Varying that input can move the entire crown.
+- `foliage/levels.rs` requires real triangles, decreasing deviations and a finest index list identical to the mesh. Hero selects per level. Forest's `arena/morph.rs` supports wholly disjoint partners or nested collapses. A shared connector alone breaks disjointness. Forest morph storage scales with levels × vertices.
+
+## Proof pending host approval
+
+Record specimen recipes, tests, dormant hashes, space_hash, measured costs, reviewed sheets and live checks here after sign-off.
