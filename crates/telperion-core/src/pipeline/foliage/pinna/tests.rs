@@ -162,3 +162,82 @@ fn pinna_carried_and_rosette_use_the_same_sites_and_planned_geometry() {
         }
     }
 }
+
+#[test]
+fn pinna_fern_pairs_reflect_across_the_axis_with_consistent_winding() {
+    let mut f = Preset::DatePalm.parameters();
+    let e = &mut f.element;
+    e.length = 0.36;
+    e.width = 0.056;
+    e.serration_depth = 1.;
+    e.serration_count = 96.;
+    let p = &mut f.canopy;
+    p.acanthophylls = 0.;
+    p.pinna_continuation = 1.;
+    let raw = executor::element(*e).unwrap();
+    let first = raw.anatomy.as_ref().unwrap().vertices.end;
+    let leaf = divide(raw, e, p, 1).unwrap();
+    leaf.validate().unwrap();
+    let mirror = |v: Vec3| Vec3::new(-v.x, v.y, v.z);
+    for (i, pair) in leaf.positions[first..first + 20 * 12].chunks_exact(12).enumerate() {
+        for (left, right) in [0, 2, 1, 4, 3, 5].into_iter().enumerate() {
+            assert!(mirror(pair[left]).distance(pair[6 + right]) < 1e-10);
+        }
+        let base = first + i * 12;
+        let mut normals = [Vec3::ZERO; 12];
+        let start = leaf.anatomy.as_ref().unwrap().indices.end - (20 - i) * 24;
+        for tri in leaf.indices[start..start + 24].chunks_exact(3) {
+            let [a, b, c] = [tri[0], tri[1], tri[2]].map(|i| leaf.positions[i as usize]);
+            let face = (b - a).cross(c - a);
+            assert!(face.z > 0.);
+            for &v in tri {
+                normals[v as usize - base] += face;
+            }
+        }
+        for (left, right) in [0, 2, 1, 4, 3, 5].into_iter().enumerate() {
+            assert!(mirror(normals[left]).distance(normals[6 + right]) < 1e-12);
+            let uv = |j| &leaf.coords[2 * (base + j)..2 * (base + j + 1)];
+            assert_eq!(uv(left), uv(6 + right));
+        }
+    }
+}
+
+#[test]
+fn pinna_filter_conserves_projected_area_across_spray_grouping() {
+    use pipeline::grow::{build_composite_spray, spray::element_optical_area};
+
+    let traits = Preset::YoshinoCherry.parameters().traits.to_traits();
+    let (mut leaf, mut p) = sample();
+    p.leaflet_count = 2.75;
+    let count = super::super::hand(&p, 0.).unwrap();
+    assert_eq!(count, 2);
+    for width in [0.008, 0.023] {
+        leaf.width = width;
+        let raw = executor::element(leaf).unwrap();
+        let a = raw.anatomy.as_ref().unwrap();
+        let whole = super::super::compound(raw.clone(), &leaf, &p, count).unwrap();
+        let area = element_optical_area(&whole);
+        for d in [0.0001, 0.5, 1.] {
+            p.pinna_continuation = d;
+            let single = divide(raw.clone(), &leaf, &p, 1).unwrap();
+            let detailed = projected(&single, single.anatomy.as_ref().unwrap().indices.end);
+            let start = single.positions.len() - raw.positions.len();
+            let mut proxy = raw.clone();
+            proxy.positions.copy_from_slice(&single.positions[start..]);
+            let filtered = projected(&proxy, a.indices.end);
+            assert!((filtered / detailed - 1.).abs() < 1e-8);
+            for ratio in [7.49, 7.51] {
+                let spray = |b| {
+                    build_composite_spray(b, ratio * area, &traits, 0., 0., Some(area), 0.)
+                        .unwrap()
+                };
+                let (control, run) = spray(whole.clone());
+                let (active, drawn) = spray(divide(raw.clone(), &leaf, &p, count).unwrap());
+                active.validate().unwrap();
+                assert_eq!(run, drawn);
+                assert_eq!(control.levels.len(), active.levels.len());
+                assert!(active.indices.len() > control.indices.len());
+            }
+        }
+    }
+}

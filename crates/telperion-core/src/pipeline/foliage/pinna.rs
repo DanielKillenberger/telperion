@@ -56,6 +56,29 @@ fn deviation(points: &[Vec3], positions: &[Vec3], indices: &[u32]) -> f64 {
         .fold(0., f64::max)
 }
 
+/// The pinna's strip carries its projected area. What it loses is the
+/// space between neighbouring blades, not the full reach of their tips.
+/// Measure the clear half-gap along the rank at each first transverse
+/// section. Weight by the smaller of the two visible lengths so the
+/// birth of a pair at the tip contributes continuously from zero.
+fn gap(vertices: &[Vec3], d: f64) -> f64 {
+    let (mut sum, mut weight) = (0., 0.);
+    for pair in vertices.windows(18).step_by(12) {
+        let delta = pair[12] - pair[0];
+        let tangent = delta.normalized();
+        let along = |i: usize| (pair[i] - pair[0]).dot(tangent);
+        let clear = (along(13).min(along(14)) - along(1).max(along(2))).max(0.);
+        let length = pair[17].distance(pair[12]).min(pair[5].distance(pair[0]));
+        sum += clear * length;
+        weight += length;
+    }
+    if weight > 0. {
+        0.5 * d * sum / weight
+    } else {
+        0.
+    }
+}
+
 /// The existing sections become the pinna. Their middle column belongs
 /// to the material midrib even when the cup or roll is non-zero.
 fn axis(e: &mut Element, leaf: &ElementParams, d: f64, strip: bool) -> Vec<(f64, Vec3)> {
@@ -94,6 +117,9 @@ fn station(axis: &[(f64, Vec3)], t: f64) -> (Vec3, Vec3) {
 }
 
 const FINE: [u32; 12] = [0, 2, 1, 1, 2, 4, 1, 4, 3, 3, 4, 5];
+// Reflect the diagonal as well as the margins. The renderer sums the
+// adjacent faces at each vertex before applying the sheet's curl.
+const REFLECTED: [u32; 12] = [0, 2, 1, 1, 2, 3, 3, 2, 4, 3, 4, 5];
 const MID: [u32; 6] = [0, 2, 1, 1, 2, 5];
 
 fn pinnules(
@@ -143,26 +169,19 @@ fn pinnules(
                 let [a, b, c] = [tri[0], tri[1], tri[2]].map(|i| stored[i as usize]);
                 (b - a).cross(c - a).length_squared() == 0.
             };
-            if FINE.chunks_exact(3).any(collapsed) || MID.chunks_exact(3).any(collapsed) {
+            let fine = if sign < 0. { REFLECTED } else { FINE };
+            if fine.chunks_exact(3).any(collapsed) || MID.chunks_exact(3).any(collapsed) {
                 continue;
             }
             let offset = e.positions.len() as u32;
             e.positions.extend(vertices);
+            // Both ranks turn the same material margin towards the tip.
+            let margin = sign as f32;
             e.coords.extend([
-                0.,
-                0.,
-                1. / 3.,
-                -1.,
-                1. / 3.,
-                1.,
-                2. / 3.,
-                -1.,
-                2. / 3.,
-                1.,
-                1.,
-                0.,
+                0., 0., 1. / 3., -margin, 1. / 3., margin,
+                2. / 3., -margin, 2. / 3., margin, 1., 0.,
             ]);
-            e.indices.extend(FINE.map(|i| offset + i));
+            e.indices.extend(fine.map(|i| offset + i));
             middle.extend(MID.map(|i| offset + i));
         }
     }
@@ -214,7 +233,7 @@ pub(crate) fn divide(
             v.x = v.x / projected_area * near_area;
         }
     }
-    let strip_error = deviation(&e.positions, &strip.positions, &strip.indices[..face]);
+    let strip_error = gap(&e.positions[blade..], d);
     let extra = (e.positions.len() - blade) as u32;
     let full = e.anatomy.as_mut().unwrap();
     full.vertices.end = e.positions.len();
@@ -273,6 +292,11 @@ pub(crate) fn divide(
             far.level_indices.len() + near.level_indices.len(),
             STORE,
         )?;
+        let mut floor = strip_error.max((mid_error as f32).next_up() as f64);
+        for level in far.levels.iter_mut().rev() {
+            level.deviation = level.deviation.max(floor);
+            floor = level.deviation * 2.;
+        }
         for level in &mut far.levels {
             let start = joined.len() as u32;
             let range = level.indices.start as usize..level.indices.end as usize;
@@ -281,7 +305,6 @@ pub(crate) fn divide(
                 joined.extend(far.indices[face..face + 12].iter().map(|i| i + offset));
             }
             level.indices = start..joined.len() as u32;
-            level.deviation += strip_error.max(mid_error);
         }
         let shift = joined.len() as u32;
         for level in &mut near.levels {
