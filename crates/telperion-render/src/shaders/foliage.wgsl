@@ -320,6 +320,10 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let alpha = leaf_alpha(surface.z,in.coord,flower);
     if (single_sample && alpha < 0.5) { discard; }
     if (is_clay()) {
+        if (in.coord.x > 1.5) { // FRUIT
+            let cavity = 1.0 - 0.68 * saturate(in.coord.x - 2.0); // FRUIT
+            return vec4f(u.clay.rgb * clay_light(geometric) * cavity, alpha); // FRUIT
+        } // FRUIT
         return vec4<f32>(u.clay.rgb * clay_light(geometric),alpha);
     }
     let width = max(pixel.x,pixel.y);
