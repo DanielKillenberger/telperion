@@ -176,8 +176,8 @@ pub(crate) fn forest_wood() -> String {
                 include_str!("shaders/bark.wgsl")
             ),
             include_str!("shaders/forest_fell.wgsl"),
-            include_str!("shaders/forest_wood.wgsl"),
-            include_str!("shaders/bark_storage.wgsl")
+            include_str!("shaders/bark_storage.wgsl"),
+            include_str!("shaders/forest_wood.wgsl")
         )
     ))
 }
