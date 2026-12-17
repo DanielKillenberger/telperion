@@ -20,19 +20,20 @@ const FLUX_EXP: f64 = 0.25;
 
 /// The year's deposit law for one tree: parenchyma area laid down per unit of
 /// structural wood, as each living segment's place in the tree weighs it.
-pub(crate) struct Deposit {
+pub(crate) struct Deposit<'a> {
+    traits: &'a Traits,
     rate: f64,
     leaf_area: f64,
     path_len: f64,
     half_reach: f64,
 }
 
-impl Deposit {
+impl<'a> Deposit<'a> {
     /// Reads the two scales the weight is taken against: the tree's leaf
     /// area and its longest water path, the year's trial shoots counted in
     /// both. `sec_g` is the cambium's activity.
     pub(crate) fn read(
-        traits: &Traits,
+        traits: &'a Traits,
         sec_g: f64,
         segs: &[Segment],
         leaf_by_seg: &[f64],
@@ -58,6 +59,7 @@ impl Deposit {
             half_reach = 0.075 + 0.68 * focus + 0.65 * focus.powi(6);
         }
         Self {
+            traits,
             rate,
             leaf_area,
             path_len,
@@ -88,7 +90,16 @@ impl Deposit {
         // lower column before it falls away smoothly with transport distance.
         // At unit cambial activity, full allocation at strength 12 gives
         // (3.5² - 1) / 12 = 0.9375 of the rate to meet the collar contract.
-        self.rate * 0.9375 * flux.powf_fixed(FLUX_EXP) / (1.0 + (x / self.half_reach).powi(4))
+        let distance = 1.0 + (x / self.half_reach).powi(4);
+        let flow = flux.powf_fixed(FLUX_EXP);
+        let arrest = self.traits.bough_arrest(seg);
+        if arrest == 0.0 {
+            return self.rate * 0.9375 * flow / distance;
+        }
+        // A checked node keeps depositing storage even as distal demand
+        // falls. The solver still bounds its tissue by the parent's.
+        let weight = flow / distance;
+        self.rate * 0.9375 * (weight + 0.01 * weight * arrest * (1.0 - weight))
     }
 }
 

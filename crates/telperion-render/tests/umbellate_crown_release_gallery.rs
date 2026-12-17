@@ -345,3 +345,6 @@ mod shoulders;
 mod fillets;
 #[path = "common/olive.rs"]
 mod olive;
+
+#[path = "umbellate_crown_release_gallery/knuckles.rs"]
+mod knuckles;

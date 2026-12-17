@@ -544,7 +544,11 @@ pub fn build_proposal_with_reiter(
                 let base = s.tip_v3();
                 let (h_steered, s_steered) = steered(heading, side, steer, l_new);
                 // Smooth bayonet-crook deflection when a terminal bud hesitates (`term_check < 1.0`).
-                let (h_prime, s_prime) = if cand.term_check < 1.0 {
+                let arrest = traits.bough_arrest(s) * (1.0 - cand_reit);
+                let (h_prime, s_prime) = if arrest > 0.0 {
+                    let phi = unit_f64(key_mix(s.key, 0, TAG_CONT_KEY, 7)) * std::f64::consts::TAU;
+                    tilt_from_frame(h_steered, s_steered, phi, 0.78 * arrest)
+                } else if cand.term_check < 1.0 {
                     let phi_crook =
                         unit_f64(key_mix(segs[0].key, u64::from(year), TAG_CONT_KEY, 7))
                             * std::f64::consts::TAU;
@@ -598,6 +602,7 @@ pub fn build_proposal_with_reiter(
                 let cont_tip = add(base, scale(leader, l_new));
                 let cont_key = key_mix(s.key, u64::from(year), TAG_CONT_KEY, 0);
                 let pa_cont = traits.pa_step_yr(s.pa, mc);
+                let pa_cont = super::bough::advance(pa_cont, 0.68, arrest);
                 let cont_shoots = traits.birth_n_init(cont_key, l_new, mc);
                 extras.push(TrialSeg {
                     parent: cand.seg_idx,
@@ -702,6 +707,8 @@ pub fn build_proposal_with_reiter(
                     cand.g_val,
                     mc,
                 );
+                let (m_exp, l_lat, t_start) = super::bough::release(arrest, m_exp, l_lat, t_start);
+                let pa_lat = super::bough::advance(pa_lat, 1.0, arrest);
                 if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
                     let expected = m_exp * traits.crown_lateral_keep(share, stem_weight, base[2]);
                     let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999))
