@@ -39,8 +39,9 @@ fn study(f: &mut Family, name: &str, value: f64) {
         "trumpet" => {
             p.corolla_fusion = 0.74;
             p.bilateral_symmetry = 0.42;
-            p.open = 71.;
-            p.petal_curl = 0.56;
+            p.open = 54.;
+            p.petal_curl = 0.25;
+            p.lower_lip_scale = 0.28;
             p.stamens = 4.;
             p.stamen_length = 0.022;
             [0.37, 0.16, 0.76]

@@ -51,7 +51,11 @@ pub(super) fn filament(
     if length > enclosed {
         let free = length - enclosed;
         let (s, c) = (inside + (angle - inside) * (1.0 - p.corolla_fusion)).sin_cos_fixed();
-        let tip = bend + (Vec3::Y * c + radial * s) * free;
+        // Exposed filaments lean towards the hood, remaining a mirrored
+        // pair on opposite sides of the dorsoventral plane.
+        let lift = 0.7 * p.bilateral_symmetry * smooth(2.0 * p.corolla_fusion);
+        let outward = radial.rotate(Vec3::Y, -lift * radial.z);
+        let tip = bend + (Vec3::Y * c + outward * s) * free;
         strip(bend, tip, across * half.min(0.1 * r + free));
     }
 }

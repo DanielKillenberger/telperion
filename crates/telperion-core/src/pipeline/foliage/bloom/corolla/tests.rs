@@ -148,6 +148,7 @@ fn filament_bends_inside_the_throat_then_emerges() {
             .all(|v| v.x.hypot(v.z) < 0.22 * radius(&p)));
         assert!((strip[2].y - height).abs() < 1e-8);
         assert!(strip[6].y > height && strip[7].y > height);
+        assert!(strip[6].x + strip[7].x < 0.0);
     }
 }
 
