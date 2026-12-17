@@ -8,6 +8,7 @@ import { placeTip } from "./SpaceMap";
 import { Library } from "./Library";
 import { BUILTINS } from "./library-space";
 import { LIGHTING_RIGS, Lighting, LightingRigSwitcher, matchesLightingRig } from "./Lighting";
+import { TWILIGHT } from "./two-trees";
 import { LookControls, Trees } from "./LookControls";
 import { tabs } from "./GrowerDev";
 import { Dials, Studio } from "./dials";
@@ -135,6 +136,11 @@ describe("drawer", () => {
     const html = render(createElement(Lighting, { scene, change: () => {} }));
     expect(html.match(/type="number"/g)).toHaveLength(3);
     expect(html).toContain('value="0.125"');
+  });
+  it("leaves the Two Trees at clear twilight whichever rig was up", () => {
+    for (const rig of LIGHTING_RIGS) {
+      expect({ ...rig.patch, ...TWILIGHT }.volumetricFog).toBe(0);
+    }
   });
   it("provides the 4 calibrated lighting rigs without touching tree parameters", () => {
     expect(LIGHTING_RIGS.map((r) => r.label)).toEqual([

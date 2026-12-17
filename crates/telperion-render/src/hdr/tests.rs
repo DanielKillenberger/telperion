@@ -426,5 +426,8 @@ fn volumetric_sunlight_is_repeatable_and_dormant_at_zero() {
         assert_ne!(clear, lit);
         assert_eq!(lit, draw(0.5));
         assert_eq!(clear, draw(0.0));
+        // Native callers can hand set_scene a row without parsing JSON.
+        assert_eq!(clear, draw(-0.5));
+        assert_eq!(clear, draw(f64::NAN));
     }
 }

@@ -1,11 +1,13 @@
 //! A local volume over the lit picture. Blend in place so the existing resolve
 //! and bloom see scattered light, while the final pass retains per-sample depth.
 use super::{glow_size, open, Hdr, FORMAT};
-use crate::{device::Gpu, scene::Scene, shaders, shadow::Shadow};
+use crate::{buffer::Owned, device::Gpu, scene::Scene, shaders, shadow::Shadow};
+use std::sync::OnceLock;
 
 pub(super) struct Veil {
     march: wgpu::ComputePipeline,
     apply: wgpu::RenderPipeline,
+    inactive: OnceLock<Owned>,
 }
 
 pub(super) struct Bindings {
@@ -57,7 +59,11 @@ impl Veil {
                 multiview_mask: None,
                 cache: None,
             });
-        Self { march, apply }
+        Self {
+            march,
+            apply,
+            inactive: OnceLock::new(),
+        }
     }
 }
 
@@ -73,7 +79,8 @@ impl Hdr {
         near: Option<(&Shadow, &wgpu::Buffer)>,
     ) {
         let targets = self.targets.as_ref().expect("ready before scatter");
-        if targets.grade.exact || scene.row().volumetric_fog == 0.0 {
+        let fog = scene.row().volumetric_fog;
+        if targets.grade.exact || fog <= 0.0 || !fog.is_finite() {
             return;
         }
         let veil = self
@@ -100,19 +107,20 @@ impl Hdr {
                 })
                 .create_view(&Default::default());
             // WebGPU initialises the unused near matrix and active flag to zero.
-            let dormant;
-            let (close, cascade) = match near {
-                Some(pair) => pair,
-                None => {
-                    dormant = gpu.device.create_buffer(&wgpu::BufferDescriptor {
-                        label: Some("inactive cascade"),
-                        size: 80,
-                        usage: wgpu::BufferUsages::UNIFORM,
-                        mapped_at_creation: false,
-                    });
-                    (sun, &dormant)
-                }
-            };
+            let (close, cascade) = near.unwrap_or_else(|| {
+                let dormant = veil.inactive.get_or_init(|| {
+                    Owned::create(
+                        gpu,
+                        &wgpu::BufferDescriptor {
+                            label: Some("inactive cascade"),
+                            size: 80,
+                            usage: wgpu::BufferUsages::UNIFORM,
+                            mapped_at_creation: false,
+                        },
+                    )
+                });
+                (sun, dormant)
+            });
             let frame = || wgpu::BindGroupEntry {
                 binding: 0,
                 resource: scene.uniforms.as_entire_binding(),
