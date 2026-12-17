@@ -14,14 +14,14 @@ Not yet released. This section lists #255 to #268. Other merges since 0.5.0 are 
 ### Materials and surface
 
 - **Per-leaf blade and pigment variation (#260).** `/material/leafFormVariation` and `/material/leafChromaVariation` (0 to 1) vary each leaf's blade proportions, sweep, fold and pigment response from the existing instance seed. They add no instance data or draw calls, and Studio, the WebGPU forest and the Unreal materials read them.
-- **Cambial fluting and spiral grain (#261, #264).** `/surface/cambialFluting` and `/surface/spiralGrain` replace the retired periodic `/surface/lobes`, `lobeDepth` and `twistRate` rows. Ridges follow vascular strands that run between real root collars and scaffold exits. Studio refuses the retired keys by name and gives their replacement paths.
+- **Cambial fluting and spiral grain (#261, #264).** `/surface/cambialFluting` and `/surface/spiralGrain` replace the retired periodic `/surface/lobes`, `lobeDepth` and `twistRate` rows. Ridges follow vascular strands that run between real root collars and scaffold exits. Studio refuses them by name with their replacement paths when it opens a library tree.
 - **Branch shoulders and callus knots (#262).** Storage-weighted shoulders rise where branches leave the stem, and shed lateral sites heal as callus on the surviving wood.
 - **Seamless branch junctions (#266).** Structural exits are welded to the parent by a fillet skirt. The skirt blends from the parent's bark material into the limb's own and carries the trunk's vascular phase into the bough, on the CPU, Hero and Forest paths.
 - **Burls and compression wrinkles (#268).** Mature storage boles grow asymmetric callus clusters of different sizes, and partial folds weighted by load form under heavy limbs. The fine detail is shaded in the material and adds no polygons. At zero storage, all 12 shipped presets match byte for byte.
 
 ### Parameters
 
-- **75 dead legacy rows retired (#259).** 67 `/skeleton/*` rows, 7 `/radii/*` rows and `/shellDepth` that no stage read are gone, and the catalogue went from 476 to 401 rows. `telperion.wasm` shrank by 15,585 bytes (1.27%). The five `/skeleton/bias/supernatural/*` writhe rows were found to be live and stay. Studio drops the retired keys when it opens a saved or library tree that still carries them, and the Wasm binding refuses them.
+- **75 dead legacy rows retired (#259).** 67 `/skeleton/*` rows, 7 `/radii/*` rows and `/shellDepth` that no stage read are gone, and the catalogue went from 476 to 401 rows. `telperion.wasm` shrank by 15,585 bytes (1.27%). The five `/skeleton/bias/supernatural/*` writhe rows were found to be live and stay. Studio drops the retired keys when it opens a library tree that still carries them, and the Wasm binding refuses them.
 
 ### Reference renderer, apps and workspace
 
