@@ -197,3 +197,25 @@ Repeated the GPU protocol above on the revised build from 17:38:14 to 17:46:30 C
 Active crown medians meet the +15% budget. Dormant differences are within repeat noise on both crown views. The Forest point estimate is 1.536 microseconds above zero. This meets zero within noise, with no claim that the measured difference is strictly negative. The first series' +2.99% Hero difference did not persist. The flowering Hero scene still exceeds 2 ms. The leaner active crown covers fewer pixels at distance. The closer Forest view resolves more triangles and costs more.
 
 Confirmed the same counts and upload sizes as above on all 60 launches. Median eight-tree growth/mesh/stream submission wall times were .7165 / .7195 / .7280 s (base/zero/active), median peak process RSS 444,412 / 446,414 / 431,972 KiB. The raw timing probe and 1024² original PNGs remain in the local ignored directory.
+
+### Review and local gate
+
+Main Claude Fable 5.2 reviewed the full range again at `e12cb722c` and returned SHIP, closing all first-round findings without declines. The managed route required the original reviewer for follow-up even after the host asked to change targets. The only subsequent change outside the evidence is the generation-limits inventory, at `49fe8d10b`. The lexical guard initially identified twelve unclassified expressions. Recorded each reviewed geometry operation, array slice and organ-selection rule as an algorithm. No production or test changes after SHIP.
+
+Formatting and both preliminary guards passed, two tests each with one ignored helper. The local `scripts/gate.py --full` run is **red**. Package checks passed. The test run took 498 s of 1,560 s, 1,291 passed, 8 failed, 57 skipped. The seven renderer failures reproduced at identical values in a separate target on `eaac34859`, under the same profile on this RTX 3080. Ran the named tests serially with the shared GPU lock. No assertions, thresholds or renderer files changed.
+
+| Test | Both revisions |
+|---|---|
+| Grazing bark resolution | Oak mean 2.96522, p95 12.75 |
+| Fallen log | 0 left, 350 right |
+| Fresh close view | 62,438 placements |
+| 12 Mid trees | 15 draw calls |
+| Lobe shade | 0.82 lower transmission |
+| Prefix 0.25 | 0.06320 vs 0.04407, ratio 1.434 |
+| Small-leaf thinning | 0.0512 vs 0.0395 |
+
+The remaining failure was the Laurelin lazy wind map at 91.52 ms against 80 ms, with the step at 0.136 ms. A focused run of that unchanged test in isolation passed on both base and branch. The generated motion and leaf data for Laurelin also match. This is consistent with contention and does not turn the original run green.
+
+Signal 15 interrupted the gate process after nextest, during the no-geometry tests. Used the commands from the gate for the unfinished tail.
+
+The no-default-features build passed and the accompanying library tests passed 180 with four ignored. The Node suite passed 663 tests across 60 files. TypeScript typechecking passed. PR CI is tracked on the draft's checks tab separately from the local GPU results.

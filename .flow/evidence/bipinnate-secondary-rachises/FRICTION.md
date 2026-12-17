@@ -7,3 +7,5 @@
 17 Dec 2026 — The full gate has waited 13 minutes for its 8 GB reservation since 17:00:33. The queue polls for free memory every 30 seconds. Several later jobs have entered while this one waits. FIFO admission across the parallel local builds would make wait times predictable.
 
 17 Dec 2026 — The second full gate was terminated with signal 15 while waiting from 17:37:58 to 17:44:28, before any build or test. The cause is unknown. Requeued with visible progress at 17:44:45. A durable FIFO queue with admission and cancellation reporting would prevent an unnoticed loss of place.
+
+17 Dec 2026 — After 498 s of tests, seven RTX assertions needed an independent base comparison (about two minutes). The gate also lost its process with signal 15 at 18:06:04 during the no-geometry tail. The completed nextest summary survived. Running the tail directly costs another build admission. A known-failure comparison at the same revision and a durable local gate process would separate base failures from queue interruptions.
