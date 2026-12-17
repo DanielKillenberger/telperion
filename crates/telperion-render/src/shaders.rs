@@ -29,6 +29,17 @@ pub(crate) fn module(gpu: &Gpu, label: &str, source: String) -> wgpu::ShaderModu
         })
 }
 
+// The default shaders never contain a diagnostic branch or interpolator.
+// Only the lazily compiled inspection pipelines enable the marked lines.
+pub(crate) fn inspection(source: String, enabled: bool) -> String {
+    if !enabled {
+        return source;
+    }
+    let mut source = source.replace("// INSPECT ", "");
+    source.push_str(include_str!("shaders/inspect.wgsl"));
+    source
+}
+
 fn lit(stages: &str) -> String {
     format!("{MATERIAL_MATH}\n{PRELUDE}\n{WIND}\n{CANOPY}\n{stages}")
 }
@@ -278,6 +289,17 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
     vec![
         ("bark bake", bark_bake()),
         ("leaf bake", leaf_bake()),
+        ("inspect wood", inspection(wood(false), true)),
+        ("inspect smooth wood", inspection(wood(true), true)),
+        ("inspect burls", inspection(wood_variant(false, true), true)),
+        (
+            "inspect smooth burls",
+            inspection(wood_variant(true, true), true),
+        ),
+        ("inspect foliage", inspection(foliage(), true)),
+        ("inspect fruit", inspection(foliage_variant(true), true)),
+        ("inspect forest foliage", inspection(forest_foliage(), true)),
+        ("inspect forest wood", inspection(forest_wood(), true)),
         ("scene", scene()),
         ("sky", sky()),
         ("foliage", foliage()),

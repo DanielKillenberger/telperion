@@ -1,3 +1,4 @@
+import { useInspection } from "@telperion/render/inspect";
 import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -85,6 +86,7 @@ function LandscapeViewer() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<WebForestRenderer | null>(null);
   const readyRef = useRef<boolean>(false);
+  const inspection = useInspection(rendererRef, readyRef.current);
   const rafIdRef = useRef<number>(0);
   const observerRef = useRef<ResizeObserver | null>(null);
   const cameraRef = useRef<GroveCamera>(
@@ -676,6 +678,7 @@ function LandscapeViewer() {
 
       {!error && (
         <LandscapeHud
+          inspection={inspection}
           hud={hud}
           progress={progress}
           density={density}

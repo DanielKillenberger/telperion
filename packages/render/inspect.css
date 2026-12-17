@@ -1,0 +1,28 @@
+.inspect-lod {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.inspect-lod strong { font-weight: 600; }
+.inspect-lod button, .inspect-lod select {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.inspect-lod option { color: CanvasText; background: Canvas; }
+.inspect-lod button[aria-pressed=true] { color: #072819; background: #9aefce; }
+.inspect-lod kbd { font: inherit; opacity: .8; margin-left: 4px; }
+.inspect-key { font-size: 13px; white-space: pre-wrap; }
+.gd .inspect-lod { margin: 16px 0; }
+.gd .inspect-lod strong, .inspect-lod .inspect-key { flex-basis: 100%; }
+@media (max-width: 720px) {
+  .inspect-lod { gap: 6px; }
+  .inspect-lod strong, .inspect-lod .inspect-key { flex-basis: 100%; }
+  .inspect-lod select, .inspect-lod button { flex: 1 1 125px; white-space: nowrap; min-height: 38px; }
+}

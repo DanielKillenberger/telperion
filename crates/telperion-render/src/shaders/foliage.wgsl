@@ -15,7 +15,10 @@
 /// header of the grid's corner, its cell's edge and its three counts
 /// (mass.rs).
 @group(1) @binding(2) var<storage, read> masses: array<f32>;
-@group(1) @binding(3) var<uniform> start: u32;
+// Inspection uses padding after the compute-written start word. A single
+// leaf has no selection and binds a zero slot, so keep the live eye there.
+struct DrawSlot { start: u32, level: f32, eye: vec4f, forward: vec4f }
+@group(1) @binding(3) var<uniform> draw_slot: DrawSlot;
 @group(1) @binding(4) var<storage, read> foliage_limbs: array<u32>;
 @group(1) @binding(5) var<storage, read> sky_vis_buf: array<u32>;
 @group(3) @binding(0) var<storage, read> limbs: array<LimbPose>;
@@ -34,6 +37,7 @@ override single_sample: bool = false;
 struct Varying {
     // Invariant: the depth prepass and the lit pass compute the same position
     // in two pipelines, and the lit pass tests against the prepass's depth.
+    // INSPECT @location(11) inspection: vec3f,
     @builtin(position) @invariant clip: vec4<f32>,
     // Only dormant materials retain the historical planar caster.
     @location(8) caster: vec3f,
@@ -87,7 +91,7 @@ fn vertex(
     @location(2) template_uv: vec2<f32>,
     @location(3) sheet: vec4f,
 ) -> Varying {
-    let id = list[start + instance];
+    let id = list[draw_slot.start + instance];
     let base = id * LEAF_WORDS;
     let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
     let placement = leaf_transform(words, u.leaf_box_min.xyz, u.leaf_box_extent.xyz);
@@ -103,9 +107,15 @@ fn vertex(
         centre = unit_seat(unit_rachis(id), u.leaf_box_min.xyz, u.leaf_box_extent.xyz);
         reach = u.stalk.x + u.stalk.w + u.leaf_box_min.w;
     }
-    let depth = max(dot(centre - u.eye.xyz, u.ray_forward.xyz), 1e-4);
+    var lod_eye = u.eye;
+    var lod_forward = u.ray_forward.xyz;
+    // INSPECT if (draw_slot.eye.w > 0.0) {
+    // INSPECT     lod_eye = draw_slot.eye;
+    // INSPECT     lod_forward = draw_slot.forward.xyz;
+    // INSPECT }
+    let depth = max(dot(centre - lod_eye.xyz, lod_forward), 1e-4);
     let prefix_keep = select(clamp(u.leaf_box_extent.w, 1e-4, 1.0), 1.0, organ);
-    let raw_kept = leaf_kept(2.0 * reach * u.eye.w / depth);
+    let raw_kept = leaf_kept(2.0 * reach * lod_eye.w / depth);
     let kept = sqrt(max(min(prefix_keep, raw_kept), 1e-4));
     let leaf_draw_scale = select(
         leaf_emerge_ratio_scale(
@@ -172,6 +182,7 @@ fn vertex(
     if (organ) {
         world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
     }
+    // INSPECT let rest = world.xyz;
     if (u.wind.z > 0.0 || u.contact.x > 0.0) {
         // Rigidly follow the supporting limb's hierarchical cantilever transform
         // and add base-hinged flutter (pure rotation, zero mesh stretch).
@@ -225,6 +236,7 @@ fn vertex(
     if (u.crown_shade.y > 0.0) {
         out.mass = mass_depth(placement[3].xyz);
     }
+    // INSPECT out.inspection = inspect_leaf(0u, u32(draw_slot.level), 0u, distance(rest, world.xyz));
     return out;
 }
 
@@ -329,6 +341,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     let alpha = leaf_alpha(surface.z,in.coord,flower);
     if (single_sample && alpha < 0.5) { discard; }
+    // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(geometric)
             * select(1.0 - 0.68 * saturate(in.coord.x - 2.0), 1.0, u.leaf_detail.y > 0.5) // FRUIT

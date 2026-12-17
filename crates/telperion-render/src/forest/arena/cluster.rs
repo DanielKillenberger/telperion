@@ -50,6 +50,7 @@ pub(crate) struct ClusterNodeGpu {
     /// High 16 bits: mean constituent `L0` leaf scale encoded as IEEE binary16.
     pub limb_geom: u32,
     /// Low 8 bits: area-weighted mean constituent volumetric `sky_visibility` (`0..=255`).
+    /// Bits 8..9 hold the Morton level for diagnostic draws.
     pub sky_vis: u32,
 }
 
@@ -375,7 +376,7 @@ pub(crate) fn build_morton_clusters(
             radius,
             parent_anchor: NO_PARENT_CLUSTER,
             limb_geom,
-            sky_vis: mean_sky.min(255),
+            sky_vis: mean_sky.min(255) | (1 << 8),
         });
     }
 
@@ -455,6 +456,11 @@ fn build_parent_level(
     box_min: [f32; 3],
     box_ext: [f32; 3],
 ) -> (u32, u32, f32, [u32; 16]) {
+    let level = if leaves_per_parent == CLUSTER_FANOUT * CLUSTER_FANOUT {
+        2
+    } else {
+        3
+    };
     let parent_base = clusters.len() as u32;
     let n_child = child_count as usize;
     let n_parent = n_child.div_ceil(CLUSTER_FANOUT);
@@ -592,7 +598,7 @@ fn build_parent_level(
             radius,
             parent_anchor: NO_PARENT_CLUSTER,
             limb_geom,
-            sky_vis: mean_sky.min(255),
+            sky_vis: mean_sky.min(255) | (level << 8),
         });
     }
 

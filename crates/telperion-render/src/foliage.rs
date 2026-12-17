@@ -152,7 +152,8 @@ impl FoliagePipelines {
             wind.clone(),
         ];
         let programs = std::sync::Arc::new(Programs {
-            standard: Draw::compile(gpu, &layouts, surface, output, false),
+            standard: Draw::compile(gpu, &layouts, surface, output, false, false),
+            inspecting: false,
             developing: std::sync::OnceLock::new(),
             layouts,
             surface,
@@ -183,6 +184,7 @@ impl FoliagePipelines {
 }
 
 struct Programs {
+    inspecting: bool,
     standard: Draw,
     developing: std::sync::OnceLock<Draw>,
     layouts: [wgpu::BindGroupLayout; 4],
@@ -210,10 +212,12 @@ impl Draw {
         surface: crate::pass::Surface,
         output: crate::pass::Surface,
         developing: bool,
+        inspecting: bool,
     ) -> Self {
         let groups = layouts.each_ref().map(Some);
-        let shader =
-            crate::shaders::module(gpu, "foliage", crate::shaders::foliage_variant(developing));
+        let source = crate::shaders::foliage_variant(developing);
+        let source = crate::shaders::inspection(source, inspecting);
+        let shader = crate::shaders::module(gpu, "foliage", source);
         let buffers = vertex_layout();
         let depth = crate::pass::prepass_pipeline(
             gpu,
@@ -353,6 +357,7 @@ impl Draw {
 /// that decides which level each of its leaves is drawn at.
 pub struct Foliage {
     programs: std::sync::Arc<Programs>,
+    alternate: Option<std::sync::Arc<Programs>>,
     developing: bool,
     shadow: wgpu::RenderPipeline,
     select: Select,
@@ -386,6 +391,7 @@ impl Foliage {
     pub(crate) fn with_pipelines(gpu: &Gpu, pipelines: &FoliagePipelines, card: bool) -> Self {
         Self {
             programs: pipelines.programs.clone(),
+            alternate: None,
             developing: false,
             shadow: pipelines.shadow.clone(),
             select: Select::with_shared(gpu, &pipelines.select),
@@ -396,6 +402,33 @@ impl Foliage {
             bounds: None,
             caster_shape: [0.0; 4],
             card,
+        }
+    }
+
+    pub(crate) fn inspect(&mut self, gpu: &Gpu, other: &mut Self, enabled: bool) {
+        if self.programs.inspecting == enabled {
+            return;
+        }
+        let p = &self.programs;
+        let next = self.alternate.take().unwrap_or_else(|| {
+            std::sync::Arc::new(Programs {
+                inspecting: true,
+                standard: Draw::compile(gpu, &p.layouts, p.surface, p.output, false, true),
+                developing: Default::default(),
+                layouts: p.layouts.clone(),
+                surface: p.surface,
+                output: p.output,
+            })
+        });
+        self.alternate = Some(self.programs.clone());
+        for foliage in [self, other] {
+            foliage.select.inspecting = enabled;
+            if foliage.developing {
+                next.developing.get_or_init(|| {
+                    Draw::compile(gpu, &next.layouts, next.surface, next.output, true, enabled)
+                });
+            }
+            foliage.programs = next.clone();
         }
     }
 
@@ -476,8 +509,9 @@ impl Foliage {
         self.developing = !foliage.instances.development.is_empty();
         if self.developing {
             let p = &self.programs;
-            p.developing
-                .get_or_init(|| Draw::compile(gpu, &p.layouts, p.surface, p.output, true));
+            p.developing.get_or_init(|| {
+                Draw::compile(gpu, &p.layouts, p.surface, p.output, true, p.inspecting)
+            });
         }
         let element = self.drawn(&foliage.element);
         let crown = self

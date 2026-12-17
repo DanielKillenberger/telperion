@@ -16,6 +16,7 @@
  * ------------------------------------------------------------------ */
 
 import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
+import { InspectLod, useInspection } from "@telperion/render/inspect";
 import { useMemo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { presetById, type TreePreset } from "telperion";
@@ -253,6 +254,7 @@ export function GrowerDev() {
   // to cost more than the tube viewer did; it is not allowed to cost it
   // silently, so the panel says the numbers every time a dial moves.
   const [stats, setStats] = useState<(Submitted & { buildMs: number }) | null>(null);
+  const inspection = useInspection(stageRef, ready && stats !== null);
   const [restore, setRestore] = useState(OPENING_PARAMS);
   const [linkError, setLinkError] = useState(initialLink.warning);
   // The seed box is free text so a half-typed number is not thrown
@@ -1066,7 +1068,7 @@ export function GrowerDev() {
           }}>{sceneChip}</button>}
         </div>
         <div className="summary-meta">
-          <span className="gd-note">{refused ? "Build refused" : !ready ? "Starting renderer…" :
+          <span className="gd-note">{inspection.frozen ? "LOD frozen · L to resume" : refused ? "Build refused" : !ready ? "Starting renderer…" :
             two.status ?? (pending || !stats ? "Growing…" :
             <>{stats.foliageInstances.toLocaleString()} foliage<span className="extra"> instances</span> · {stats.buildMs.toFixed(0)} ms</>)}</span>
         </div>
@@ -1178,6 +1180,7 @@ export function GrowerDev() {
         </>}
         {tab === "Scene" && <SceneSwitch env={env}/>}
         {tab === "Scene" && env.mode === "environment" && <Environment env={env} age={age} busy={!ready || pending || refused}/>}
+        {tab === "Scene" && env.mode === "lighting" && <InspectLod {...inspection}/>}
         {tab === "Scene" && env.mode === "lighting" && (scene ? <Lighting scene={scene} change={changeScene}/> : <div className="panel-empty">
           <h2>Lighting rig</h2>
           <p>Lighting and atmosphere controls appear once the WebGPU stage is ready.</p>

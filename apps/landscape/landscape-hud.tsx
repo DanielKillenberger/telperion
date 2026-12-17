@@ -1,3 +1,4 @@
+import { InspectLod, useInspection } from "@telperion/render/inspect";
 import type { CSSProperties } from "react";
 
 import type { BuildProgress, HudMetrics } from "@telperion/render/metrics";
@@ -30,6 +31,7 @@ export interface LandscapeProgress extends BuildProgress {
 }
 
 interface LandscapeHudProps {
+  inspection: ReturnType<typeof useInspection>;
   hud: HudMetrics;
   progress: LandscapeProgress | null;
   density: LandscapeDensity;
@@ -305,6 +307,7 @@ export function LandscapeHud(props: LandscapeHudProps) {
             </label>
           </div>
 
+          <InspectLod {...props.inspection}/>
           <div className="ls-hint ls-desktop-only">
             <span className={`ls-mode-dot ${tourPlaying ? "ls-mode-tour" : "ls-mode-free"}`} />
             {tourPlaying

@@ -32,10 +32,8 @@ pub(crate) struct ForestBatch {
     shadow_trees_layout: wgpu::BindGroupLayout,
     pub(super) wood_depth: wgpu::RenderPipeline,
     pub(super) wood_depth_fade: wgpu::RenderPipeline,
-    pub(super) wood_plain: wgpu::RenderPipeline,
-    pub(super) wood_plain_fade: wgpu::RenderPipeline,
-    pub(super) foliage_plain: wgpu::RenderPipeline,
-    pub(super) foliage_plain_fade: wgpu::RenderPipeline,
+    plain: Plain,
+    alternate: Option<Box<Plain>>,
     pub(super) shadow_wood: wgpu::RenderPipeline,
     pub(super) shadow_foliage: wgpu::RenderPipeline,
     /// The depth-only module, kept so sculpted ground builds its caster
@@ -48,6 +46,38 @@ pub(crate) struct ForestBatch {
 }
 
 impl ForestBatch {
+    pub(super) fn swap_inspection(
+        &mut self,
+        gpu: &Gpu,
+        scene: &wgpu::BindGroupLayout,
+        shadow: &wgpu::BindGroupLayout,
+        surface: Surface,
+    ) {
+        let other = self.alternate.get_or_insert_with(|| {
+            let wood = shaders::module(
+                gpu,
+                "forest wood inspection",
+                shaders::inspection(shaders::forest_wood(), true),
+            );
+            let foliage = shaders::module(
+                gpu,
+                "forest foliage inspection",
+                shaders::inspection(shaders::forest_foliage(), true),
+            );
+            Box::new(Plain::new(
+                gpu,
+                scene,
+                shadow,
+                &self.table_layout,
+                &self.foliage_draw_layout,
+                surface,
+                &wood,
+                &foliage,
+            ))
+        });
+        std::mem::swap(&mut self.plain, other);
+    }
+
     pub(crate) fn new(
         gpu: &Gpu,
         scene_layout: &wgpu::BindGroupLayout,
@@ -175,57 +205,15 @@ impl ForestBatch {
             },
             "forest wood depth fade",
         );
-        let wood_plain = lit_pipeline(
+        let plain = Plain::new(
             gpu,
-            &wood_groups,
+            scene_layout,
+            shadow_layout,
+            &table_layout,
+            &foliage_draw_layout,
+            surface,
             &wood_mod,
-            surface,
-            &wood_buf,
-            Depth::SurfaceLe,
-            Stage::LIT,
-            "forest wood plain",
-        );
-        let lit_fade_stage = Stage {
-            vertex: "vertex",
-            fragment: "fragment_fade",
-        };
-        let wood_plain_fade = lit_pipeline(
-            gpu,
-            &wood_groups,
-            &wood_mod,
-            surface,
-            &wood_buf,
-            Depth::SurfaceLe,
-            lit_fade_stage,
-            "forest wood plain fade",
-        );
-
-        let fol_bufs = crate::foliage::vertex_layout();
-        let fol_groups = [
-            Some(scene_layout),
-            Some(&table_layout),
-            Some(shadow_layout),
-            Some(&foliage_draw_layout),
-        ];
-        let foliage_plain = lit_pipeline(
-            gpu,
-            &fol_groups,
             &foliage_mod,
-            surface,
-            &fol_bufs,
-            Depth::Surface,
-            Stage::LIT,
-            "forest foliage plain",
-        );
-        let foliage_plain_fade = lit_pipeline(
-            gpu,
-            &fol_groups,
-            &foliage_mod,
-            surface,
-            &fol_bufs,
-            Depth::Surface,
-            lit_fade_stage,
-            "forest foliage plain fade",
         );
 
         let shadow_wood = depth_pipeline(
@@ -246,7 +234,7 @@ impl ForestBatch {
             ],
             &shadow_mod,
             "foliage",
-            &fol_bufs,
+            &crate::foliage::vertex_layout(),
             "forest foliage shadow",
         );
 
@@ -260,10 +248,8 @@ impl ForestBatch {
             shadow_trees_layout,
             wood_depth,
             wood_depth_fade,
-            wood_plain,
-            wood_plain_fade,
-            foliage_plain,
-            foliage_plain_fade,
+            plain,
+            alternate: None,
             shadow_wood,
             shadow_foliage,
             shadow_module: shadow_mod,
@@ -428,5 +414,92 @@ impl ForestBatch {
 
     pub(crate) fn write_shadow_light(gpu: &Gpu, buffer: &wgpu::Buffer, light: &ForestLightUniform) {
         gpu.queue.write_buffer(buffer, 0, bytemuck::bytes_of(light));
+    }
+}
+
+struct Plain {
+    wood_plain: wgpu::RenderPipeline,
+    wood_plain_fade: wgpu::RenderPipeline,
+    foliage_plain: wgpu::RenderPipeline,
+    foliage_plain_fade: wgpu::RenderPipeline,
+}
+
+impl Plain {
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        gpu: &Gpu,
+        scene_layout: &wgpu::BindGroupLayout,
+        shadow_layout: &wgpu::BindGroupLayout,
+        table_layout: &wgpu::BindGroupLayout,
+        foliage_draw_layout: &wgpu::BindGroupLayout,
+        surface: Surface,
+        wood_mod: &wgpu::ShaderModule,
+        foliage_mod: &wgpu::ShaderModule,
+    ) -> Self {
+        let wood_buf = [Some(wgpu::VertexBufferLayout {
+            array_stride: FOREST_WOOD_VERTEX_FLOATS * 4,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &WOOD_ATTRS,
+        })];
+        let wood_groups = [Some(scene_layout), Some(table_layout), Some(shadow_layout)];
+        let wood_plain = lit_pipeline(
+            gpu,
+            &wood_groups,
+            wood_mod,
+            surface,
+            &wood_buf,
+            Depth::SurfaceLe,
+            Stage::LIT,
+            "forest wood plain",
+        );
+        let lit_fade_stage = Stage {
+            vertex: "vertex",
+            fragment: "fragment_fade",
+        };
+        let wood_plain_fade = lit_pipeline(
+            gpu,
+            &wood_groups,
+            wood_mod,
+            surface,
+            &wood_buf,
+            Depth::SurfaceLe,
+            lit_fade_stage,
+            "forest wood plain fade",
+        );
+
+        let fol_bufs = crate::foliage::vertex_layout();
+        let fol_groups = [
+            Some(scene_layout),
+            Some(table_layout),
+            Some(shadow_layout),
+            Some(foliage_draw_layout),
+        ];
+        let foliage_plain = lit_pipeline(
+            gpu,
+            &fol_groups,
+            foliage_mod,
+            surface,
+            &fol_bufs,
+            Depth::Surface,
+            Stage::LIT,
+            "forest foliage plain",
+        );
+        let foliage_plain_fade = lit_pipeline(
+            gpu,
+            &fol_groups,
+            foliage_mod,
+            surface,
+            &fol_bufs,
+            Depth::Surface,
+            lit_fade_stage,
+            "forest foliage plain fade",
+        );
+
+        Self {
+            wood_plain,
+            wood_plain_fade,
+            foliage_plain,
+            foliage_plain_fade,
+        }
     }
 }

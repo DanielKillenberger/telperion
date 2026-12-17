@@ -98,6 +98,7 @@ fn forest_leaf_sky_vis(id: u32) -> f32 {
 override single_sample: bool = false;
 
 struct Varying {
+    // INSPECT @location(11) inspection: vec3f,
     @builtin(position) @invariant clip: vec4<f32>,
     // Only dormant materials retain the historical planar caster.
     @location(9) caster: vec3f,
@@ -248,6 +249,7 @@ fn vertex(
     var local_pos = local_seat + rot * (curl_pos * eff_scale);
     var local_nrm = rot * curl_nrm;
 
+    // INSPECT let rest = local_pos;
     // Every leaf of a felled tree turns with it and sways no more.
     let felled = fell_cut(tree.fell);
     if (felled) {
@@ -341,6 +343,9 @@ fn vertex(
     out.warmth = (phase - 0.5 + 0.55 * sector)
         * min(0.32, mat.leaf_variation.w - mat.leaf_variation.z) * (1.0 - own_withered);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
+    // INSPECT var cluster = 0u;
+    // INSPECT if (is_cluster) { cluster = clusters[raw_id].sky_vis >> 8u; }
+    // INSPECT out.inspection = inspect_leaf(u32(tree.crown_min_valid.w) >> 2u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
     return out;
 }
 
@@ -377,6 +382,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
     let alpha = leaf_alpha(surface.z,in.coord,false);
     if (single_sample && alpha < 0.5) { discard; }
+    // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(geometric),alpha);
     }

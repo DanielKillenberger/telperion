@@ -3,6 +3,7 @@ import type { Pose, Renderer, SceneRow } from "./render";
 import { LAURELIN, OREGON_WHITE_OAK, TELPERION } from "telperion/presets";
 
 const state = vi.hoisted(() => ({
+  freeze: vi.fn(), diagnostic: vi.fn(),
   contacts: vi.fn(), camera: vi.fn(), colliders: vi.fn(),
   wind: 0,
   touched: false,
@@ -66,6 +67,8 @@ vi.mock("./render", () => ({
         },
         dispose: () => undefined,
       }),
+      setDiagnosticMode: state.diagnostic,
+      setLodFrozen: state.freeze,
       setView: () => undefined,
       scene: () => ({ windStrength: state.wind }),
       setScene: (row: SceneRow) => {
@@ -864,5 +867,19 @@ it("forwards collider overlay updates, schedules one redraw, and clears collider
   stage.setColliders?.(null);
   expect(state.colliders).toHaveBeenLastCalledWith(null);
   expect(stage.colliderOverlayStats?.()).toEqual({ active: false, allocated: false, count: 0, allocations: 0, draws: 0 });
+  stage.dispose();
+});
+
+it("redraws a calm tree when LOD or shading changes without reframing", async () => {
+  const stage = await createStage(listeningCanvas().canvas, { onError: () => undefined });
+  flushRaf();
+  state.camera.mockClear();
+  stage.setLodFrozen(true);
+  expect(flushRaf()).toBe(1);
+  stage.setDiagnosticMode("wind-activity");
+  expect(flushRaf()).toBe(1);
+  expect(state.freeze).toHaveBeenCalledWith(true);
+  expect(state.diagnostic).toHaveBeenCalledWith("wind-activity");
+  expect(state.camera).not.toHaveBeenCalled();
   stage.dispose();
 });

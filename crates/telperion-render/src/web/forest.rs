@@ -279,6 +279,21 @@ impl WebForestRenderer {
         Ok(())
     }
 
+    #[wasm_bindgen(js_name = setLodFrozen)]
+    pub fn set_lod_frozen(&self, frozen: bool) -> std::result::Result<(), JsValue> {
+        let mut live = self.borrow()?;
+        live.forest.set_lod_frozen(frozen);
+        Ok(())
+    }
+
+    #[wasm_bindgen(js_name = setDiagnosticMode)]
+    pub fn set_diagnostic_mode(&self, mode: &str) -> std::result::Result<(), JsValue> {
+        let mode = crate::DiagnosticMode::parse(mode)?;
+        let mut live = self.borrow()?;
+        live.forest.set_diagnostic_mode(mode);
+        Ok(())
+    }
+
     /// Sets the LOD tier policy: `"auto"`, `"hero"`, `"mid"`, or `"far"`.
     #[wasm_bindgen(js_name = setTierMode)]
     pub fn set_tier_mode(&self, mode: &str) {

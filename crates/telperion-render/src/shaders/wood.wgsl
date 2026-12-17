@@ -6,6 +6,7 @@
 struct Varying {
     // Invariant: the depth prepass and the lit pass compute the same position
     // in two pipelines, and the lit pass tests against the prepass's depth.
+    // INSPECT @location(11) inspection: vec3f,
     @builtin(position) @invariant clip: vec4<f32>,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
@@ -45,6 +46,7 @@ fn displace(pos: vec3f, nrm: vec3f, position: vec3f, v: vec3f) -> vec3f {
 
 @vertex
 fn vertex(
+    // INSPECT @builtin(vertex_index) vertex_id: u32,
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) raw_coord: vec2<f32>,
@@ -65,6 +67,7 @@ fn vertex(
         pos = xform.pos;
         nrm = qrot(xform.rot, normal);
     }
+    // INSPECT out.inspection = inspect_wood(0u, vertex_id, coord.x, distance(pos, position));
     if (!is_clay() && max(radius, charts.parent.z)>0.025) {
         var displaced = displace(pos, nrm, position, charts.child);
         if (charts.share > 0.0) {
@@ -310,6 +313,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
 }
 
 fn shade_wood(in: Varying) -> vec4<f32> {
+    // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, 1.0); }
     let base_normal = normalize(in.normal);
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(base_normal), 1.0);

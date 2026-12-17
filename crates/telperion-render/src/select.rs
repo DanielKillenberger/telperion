@@ -70,6 +70,7 @@ pub struct Sizes {
 pub fn slot_alignment(limits: &wgpu::Limits) -> u64 {
     u64::from(
         (limits.min_uniform_buffer_offset_alignment)
+            .max(64)
             .max(limits.min_storage_buffer_offset_alignment),
     )
 }
@@ -151,6 +152,7 @@ pub struct Select {
     instances: u32,
     /// Bytes between two levels' start words (`Sizes::slot`).
     slot: u32,
+    pub(crate) inspecting: bool,
     forced: Level,
     /// The element's bounding sphere at the origin: centre, then radius.
     sphere: [f32; 4],
@@ -234,6 +236,7 @@ impl Select {
             levels: Vec::new(),
             instances: 0,
             slot: 0,
+            inspecting: false,
             forced: Level::default(),
             sphere: [0.0; 4],
             thin_radius: 0.0,
@@ -575,6 +578,23 @@ impl Select {
         self.prefix.active_instances = active;
         self.prefix.realized_share = realized;
         let uniforms = self.frame(camera, viewport, active, realized);
+        // Selection owns word zero. The rest of the aligned uniform slot
+        // is unused on normal draws. Only inspection needs the level and
+        // selection camera to scale the retained leaves from a second eye.
+        if self.inspecting {
+            let starts = self.starts.as_ref()?.buffer();
+            for level in 0..self.levels.len() {
+                let mut words = [0.0f32; 11];
+                words[0] = level as f32;
+                words[3..7].copy_from_slice(&uniforms.eye);
+                words[7..].copy_from_slice(&uniforms.forward);
+                gpu.queue.write_buffer(
+                    starts,
+                    level as u64 * u64::from(self.slot) + 4,
+                    bytemuck::cast_slice(&words),
+                );
+            }
+        }
         gpu.queue
             .write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
         let counts = self.counts.as_ref().unwrap();

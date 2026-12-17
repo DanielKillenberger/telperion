@@ -96,6 +96,8 @@ impl ForestRenderer {
     /// visible one under a forced Hero tier) that are neither resident nor
     /// already submitted, at most `max_heroes + PREWARM_LEAD` of them.
     pub fn wanted_heroes(&self, camera: &Camera, viewport: (u32, u32)) -> Vec<usize> {
+        let (pose, viewport) = self.lod.selection(camera, viewport);
+        let camera = &pose;
         let forced = self.policy.forced;
         if forced.is_some_and(|tier| tier != ForestTier::Hero) {
             return Vec::new();

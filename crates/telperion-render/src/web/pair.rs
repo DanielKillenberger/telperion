@@ -62,6 +62,8 @@ impl WebRenderer {
         let live = &mut *live;
         let gpu = live.renderer.gpu().clone();
         let mut renderer = Renderer::new(gpu, live.renderer.colour_format());
+        renderer.set_diagnostic_mode(live.renderer.scene.diagnostic);
+        renderer.set_lod_frozen(live.renderer.lod.frozen);
         let right = upload(&mut renderer, &second).map_err(js_error)?;
         let left = upload(&mut live.renderer, &first).map_err(js_error)?;
         // A pair is drawn whole under one sky, with no person for scale:

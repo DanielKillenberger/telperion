@@ -404,6 +404,7 @@ impl ForestTree {
             twig_slots: Default::default(),
             foliage_prefix: organ_prefix,
             scatter: 0.0,
+            diagnostic: Default::default(),
             hero_fade: 0.0,
             far_wind_sway,
             wind_blend,

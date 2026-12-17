@@ -28,6 +28,7 @@ pub(crate) struct FrameInput<'a> {
     pub foliage_prefix: f32,
     /// The low sun's forward scatter share, `atmosphere.w` (fn-393).
     pub scatter: f32,
+    pub diagnostic: crate::DiagnosticMode,
     /// Hero Bayer 4x4 screen-door crossfade threshold in (0, 1); 0 when dormant.
     pub hero_fade: f32,
     /// Far-wind 1-cantilever pose `[bend_x, bend_z, inv_height]` used during
@@ -141,6 +142,7 @@ impl Scene {
             twig_slots: self.twig_slots,
             foliage_prefix: self.foliage_prefix,
             scatter: self.scatter,
+            diagnostic: self.diagnostic,
             hero_fade: 0.0,
             far_wind_sway: [0.0; 3],
             wind_blend: 1.0,
@@ -309,7 +311,12 @@ fn build_uniforms(
         ),
         ray_right: colour(right.x, right.y, right.z, camera.near),
         ray_up: colour(up.x, up.y, up.z, camera.far),
-        ray_forward: colour(forward.x, forward.y, forward.z, 0.0),
+        ray_forward: colour(
+            forward.x,
+            forward.y,
+            forward.z,
+            input.diagnostic as u32 as f64,
+        ),
         sky_zenith: colour(
             row.sky_zenith_red,
             row.sky_zenith_green,
@@ -718,6 +725,7 @@ mod tests {
                 twig_slots: Default::default(),
                 foliage_prefix: 1.0,
                 scatter: 0.0,
+                diagnostic: Default::default(),
                 hero_fade: 0.0,
                 far_wind_sway: [0.0; 3],
                 wind_blend: 1.0,

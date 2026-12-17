@@ -116,7 +116,7 @@ fn group(
     let start = wgpu::BindingResource::Buffer(wgpu::BufferBinding {
         buffer: starts,
         offset: 0,
-        size: wgpu::BufferSize::new(size_of::<u32>() as u64),
+        size: wgpu::BufferSize::new(48),
     });
     let entries: Vec<wgpu::BindGroupEntry<'_>> = whole
         .into_iter()
@@ -158,7 +158,7 @@ pub fn leaf_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout) -> wgpu::BindGroup 
     let placements = held("leaf placement", bytemuck::cast_slice(&leaf));
     let list = held("leaf list", bytemuck::cast_slice(&[0u32]));
     let masses = held("leaf masses", bytemuck::cast_slice(&crate::mass::empty()));
-    let start = held("leaf start", bytemuck::cast_slice(&[0u32]));
+    let start = held("leaf start", bytemuck::cast_slice(&[0u32; 12]));
     let limbs = held("leaf limbs", bytemuck::cast_slice(&[0u32]));
     let sky_vis = held("leaf sky vis", bytemuck::cast_slice(&[0xFFFF_FFFFu32]));
     let whole = [&placements, &list, &masses].map(|b| b.as_entire_binding());

@@ -198,6 +198,7 @@ pub struct Scene {
     /// How much of the low sun's forward scatter the haze takes, written
     /// into `atmosphere.w` (fn-393): one over a forest's sculpted valley,
     /// nought everywhere else, which leaves every other frame as it was.
+    pub(crate) diagnostic: crate::DiagnosticMode,
     scatter: f32,
     /// The sky as light, which every group over a frame block binds
     /// beside it and the frame bakes again when its row changed.
@@ -421,6 +422,7 @@ impl Scene {
             lighting: Default::default(),
             foliage_prefix: 1.0,
             organ_prefix: 1.0,
+            diagnostic: Default::default(),
             scatter: 0.0,
             ibl,
             ssao,

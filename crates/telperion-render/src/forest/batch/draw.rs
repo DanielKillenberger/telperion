@@ -56,9 +56,9 @@ impl ForestBatch {
         pass.set_vertex_buffer(0, wood_vertices.slice(..));
         pass.set_index_buffer(wood_indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.set_pipeline(if crossfade {
-            &self.wood_plain_fade
+            &self.plain.wood_plain_fade
         } else {
-            &self.wood_plain
+            &self.plain.wood_plain
         });
         pass.draw_indexed_indirect(indirect_args, 0);
         FrameStats {
@@ -96,9 +96,9 @@ impl ForestBatch {
         pass.set_vertex_buffer(2, uv.slice(..));
         pass.set_index_buffer(idx.slice(..), wgpu::IndexFormat::Uint32);
         pass.set_pipeline(if crossfade {
-            &self.foliage_plain_fade
+            &self.plain.foliage_plain_fade
         } else {
-            &self.foliage_plain
+            &self.plain.foliage_plain
         });
         let levels = (slot.max_draw_level() as usize + 1).min(bucket.levels.len());
         let align = slot.slot_align();
