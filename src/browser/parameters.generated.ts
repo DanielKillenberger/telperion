@@ -463,6 +463,12 @@ export interface Family {
     petalCurl: number;
     /** Depth of the central cleft between two rounded petal shoulders. At zero the petal ends in its original point. */
     petalNotch: number;
+    /** Share of petal length whose margins grow together into a tube. */
+    corollaFusion: number;
+    /** How strongly upper lobes stand upright and lower lobes spread. */
+    bilateralSymmetry: number;
+    /** Relative growth of the lower lip, weighted by bilateral symmetry. */
+    lowerLipScale: number;
     /** Stamens in a floret, a ring of filaments standing up inside its petals. The fractional part is the last stamen's size, so a walk across counts grows one in by degree; zero is none. */
     stamens: number;
     /** A stamen's length in metres, from the floret's centre. */
@@ -1121,6 +1127,9 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/bloom/petalCup", label: "petal cup", kind: "real", optional: false, meaning: "How far a petal's margins lift out of its plane, as a share of its half-width: a cupped blossom.", unit: "share of the half-width", low: -2, high: 2, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/petalCurl", label: "petal curl", kind: "real", optional: false, meaning: "How far a petal bends along its length, as a share of its length at the tip: positive turns the tip out, away from the floret's axis, so a narrow-opened floret flares into a horn's mouth.", unit: "share of the length", low: -2, high: 2, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/petalNotch", label: "petal notch", kind: "real", optional: false, meaning: "Depth of the central cleft between two rounded petal shoulders. At zero the petal ends in its original point.", unit: "share of the petal length", low: 0, high: 0.5, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/corollaFusion", label: "corolla fusion", kind: "real", optional: false, meaning: "Share of petal length whose margins grow together into a tube.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/bilateralSymmetry", label: "bilateral symmetry", kind: "real", optional: false, meaning: "How strongly upper lobes stand upright and lower lobes spread.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/lowerLipScale", label: "lower lip scale", kind: "real", optional: false, meaning: "Relative growth of the lower lip, weighted by bilateral symmetry.", unit: "share", low: -0.5, high: 1.5, lowOpen: false, zero: false, applies: "no age flowering, or bilateral symmetry zero", reach: "mature", group: "flowers" },
   { path: "/bloom/stamens", label: "stamens", kind: "real", optional: false, meaning: "Stamens in a floret, a ring of filaments standing up inside its petals. The fractional part is the last stamen's size, so a walk across counts grows one in by degree; zero is none.", unit: "stamens", low: 0, high: 64, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/stamenLength", label: "stamen length", kind: "real", optional: false, meaning: "A stamen's length in metres, from the floret's centre.", unit: "m", low: 0.0001, high: 0.1, lowOpen: false, zero: false, applies: "no age flowering, or `stamens` zero", reach: "mature", group: "flowers" },
   { path: "/bloom/stamenWidth", label: "stamen width", kind: "real", optional: false, meaning: "A stamen's width in metres.", unit: "m", low: 0.00001, high: 0.01, lowOpen: false, zero: false, applies: "no age flowering, or `stamens` zero", reach: "mature", group: "flowers" },
@@ -1308,5 +1317,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/sinuosity", label: "sinuosity", kind: "real", optional: false, meaning: "Horizontal heading wander amplitude and gentle vertical undulation along surface roots.", unit: "rad", low: 0, high: 1.5, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/forking", label: "forking", kind: "real", optional: false, meaning: "Expected area-conserving fork sites per 1.2 metres of surface root run.", unit: "1/1.2m", low: 0, high: 3, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "b7f1712fbf7be3c1";
+export const PARAMETERS_REVISION = "0788f6237165d88a";
 export const CORE_VERSION = "0.1.0";

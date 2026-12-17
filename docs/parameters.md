@@ -2214,6 +2214,36 @@ Depth of the central cleft between two rounded petal shoulders. At zero the peta
 - dormant: no age flowering
 - blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
+### `/bloom/corollaFusion`
+
+Share of petal length whose margins grow together into a tube.
+
+- real, share, [0, 1], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 21, as invalid input `bloom corolla fusion`
+- dormant: no age flowering
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/bilateralSymmetry`
+
+How strongly upper lobes stand upright and lower lobes spread.
+
+- real, share, [0, 1], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 22, as invalid input `bloom bilateral symmetry`
+- dormant: no age flowering
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/lowerLipScale`
+
+Relative growth of the lower lip, weighted by bilateral symmetry.
+
+- real, share, [-0.5, 1.5], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 23, as invalid input `bloom lower lip scale`
+- dormant: no age flowering, or bilateral symmetry zero
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
 ### `/bloom/stamens`
 
 Stamens in a floret, a ring of filaments standing up inside its petals. The fractional part is the last stamen's size, so a walk across counts grows one in by degree; zero is none.

@@ -7,9 +7,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
     "family": {
       "age": 40,
       "bloom": {
+        "bilateralSymmetry": 0,
+        "corollaFusion": 0,
         "droop": 0,
         "florets": 1,
         "lasts": 0.1,
+        "lowerLipScale": 0,
         "open": 70,
         "opens": 0.3,
         "pedicel": 0.01,
@@ -385,9 +388,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
     "family": {
       "age": 40,
       "bloom": {
+        "bilateralSymmetry": 0,
+        "corollaFusion": 0,
         "droop": 0,
         "florets": 1,
         "lasts": 0.1,
+        "lowerLipScale": 0,
         "open": 70,
         "opens": 0.3,
         "pedicel": 0.01,
@@ -763,9 +769,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
     "family": {
       "age": 40,
       "bloom": {
+        "bilateralSymmetry": 0,
+        "corollaFusion": 0,
         "droop": 0,
         "florets": 1,
         "lasts": 0.1,
+        "lowerLipScale": 0,
         "open": 70,
         "opens": 0.3,
         "pedicel": 0.01,
@@ -1141,9 +1150,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
     "family": {
       "age": 76,
       "bloom": {
+        "bilateralSymmetry": 0,
+        "corollaFusion": 0,
         "droop": 0,
         "florets": 1,
         "lasts": 0.1,
+        "lowerLipScale": 0,
         "open": 70,
         "opens": 0.3,
         "pedicel": 0.01,
@@ -1519,9 +1531,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
     "family": {
       "age": 48,
       "bloom": {
+        "bilateralSymmetry": 0,
+        "corollaFusion": 0,
         "droop": 0,
         "florets": 1,
         "lasts": 0.1,
+        "lowerLipScale": 0,
         "open": 70,
         "opens": 0.3,
         "pedicel": 0.01,
@@ -1897,9 +1912,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
     "family": {
       "age": 40,
       "bloom": {
+        "bilateralSymmetry": 0,
+        "corollaFusion": 0,
         "droop": 0,
         "florets": 1,
         "lasts": 0.1,
+        "lowerLipScale": 0,
         "open": 70,
         "opens": 0.3,
         "pedicel": 0.01,
@@ -2275,9 +2293,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
     "family": {
       "age": 40,
       "bloom": {
+        "bilateralSymmetry": 0,
+        "corollaFusion": 0,
         "droop": 0,
         "florets": 1,
         "lasts": 0.1,
+        "lowerLipScale": 0,
         "open": 70,
         "opens": 0.3,
         "pedicel": 0.01,
@@ -2653,9 +2674,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
     "family": {
       "age": 51,
       "bloom": {
+        "bilateralSymmetry": 0,
+        "corollaFusion": 0,
         "droop": 0,
         "florets": 1,
         "lasts": 0.1,
+        "lowerLipScale": 0,
         "open": 70,
         "opens": 0.3,
         "pedicel": 0.01,
@@ -3031,9 +3055,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
     "family": {
       "age": 40,
       "bloom": {
+        "bilateralSymmetry": 0,
+        "corollaFusion": 0,
         "droop": 0,
         "florets": 1,
         "lasts": 0.1,
+        "lowerLipScale": 0,
         "open": 70,
         "opens": 0.3,
         "pedicel": 0.01,
@@ -3409,9 +3436,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
     "family": {
       "age": 40,
       "bloom": {
+        "bilateralSymmetry": 0,
+        "corollaFusion": 0,
         "droop": 0.5,
         "florets": 5,
         "lasts": 0.06,
+        "lowerLipScale": 0,
         "open": 68,
         "opens": 0.23,
         "pedicel": 0.022,
@@ -3789,9 +3819,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
     "family": {
       "age": 82,
       "bloom": {
+        "bilateralSymmetry": 0,
+        "corollaFusion": 0,
         "droop": 0,
         "florets": 1,
         "lasts": 0.1,
+        "lowerLipScale": 0,
         "open": 70,
         "opens": 0.3,
         "pedicel": 0.01,
@@ -4210,9 +4243,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
     "family": {
       "age": 80,
       "bloom": {
+        "bilateralSymmetry": 0,
+        "corollaFusion": 0,
         "droop": 0,
         "florets": 1,
         "lasts": 0.1,
+        "lowerLipScale": 0,
         "open": 70,
         "opens": 0.3,
         "pedicel": 0.01,
