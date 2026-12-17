@@ -128,6 +128,16 @@ fn pinna_carried_and_rosette_use_the_same_sites_and_planned_geometry() {
             ..Request::default()
         };
         let zero = pipeline::build(&f, request).unwrap().outputs;
+        if !rose {
+            f.canopy.pinna_continuation = 1e-8;
+            let tiny = pipeline::build(&f, request).unwrap().outputs;
+            let base = zero.plan.as_ref().unwrap().blade;
+            assert!((tiny.plan.unwrap().blade - base).abs() < 1e-8);
+            assert_eq!(
+                tiny.leaves.unwrap().instances.leaves,
+                zero.leaves.as_ref().unwrap().instances.leaves
+            );
+        }
         f.canopy.pinna_continuation = 1.;
         let active = pipeline::build(&f, request).unwrap().outputs;
         let blade = active.element.as_ref().unwrap();

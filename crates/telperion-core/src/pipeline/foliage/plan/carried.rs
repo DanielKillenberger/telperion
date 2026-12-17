@@ -83,17 +83,13 @@ pub fn plan_carried(
 
     let system = clumping::systems(tree, limb_order.unwrap_or(p.clump_system_order));
     let sc = carried.scale;
-    let (unit_area, spray_reach) = plan_spray_metrics(
-        element,
-        hand(&p, carried.traits.rosette_leaf_cap).unwrap_or(1),
-        p.rachis_length,
-    );
-    let spray_reach = if super::super::pinna::active(&p, &element)
-        && carried.traits.rosette_leaf_cap <= 0.
-    {
-        // The pinna follows the original curl, droops, then bears a cupped
-        // pinnule out to either side. Include the spray copy's scale.
-        spray_reach + 1.15 * ((element.curl.abs() + 0.12) * element.length + 1.5 * element.width)
+    let count = hand(&p, carried.traits.rosette_leaf_cap).unwrap_or(1);
+    let (unit_area, spray_reach) = plan_spray_metrics(element, count, p.rachis_length);
+    let spray_reach = if count > 1 && super::super::pinna::active(&p, &element) {
+        // Extra reach grows with the sag and the length of the pinnules.
+        // Include the spray copy's scale and the blade's bend and cup.
+        let extra = (element.curl.abs() + 0.12) * element.length + 1.5 * element.width;
+        spray_reach + p.pinna_continuation * 1.15 * extra
     } else {
         spray_reach
     };
