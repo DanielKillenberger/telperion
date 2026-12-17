@@ -107,6 +107,7 @@ pub(crate) struct Dressing {
     pub(crate) material: MaterialParams,
     pub(crate) reflection: Reflection,
     pub(crate) stalk: [f32; 4],
+    pub(crate) fruit_load: f32,
 }
 
 impl Dressing {
@@ -115,6 +116,7 @@ impl Dressing {
         Self {
             material: family.drawn_material(),
             reflection: family.supernatural.reflection(),
+            fruit_load: bloom.fruit_load(),
             stalk: [
                 bloom.rachis,
                 bloom.droop,

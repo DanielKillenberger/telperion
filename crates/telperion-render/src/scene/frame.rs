@@ -9,6 +9,7 @@ pub(crate) struct FrameInput<'a> {
     pub material: &'a MaterialParams,
     pub reflection: &'a Reflection,
     pub stalk: [f32; 4],
+    pub fruit_load: f32,
     pub colouring: f64,
     pub mask: bool,
     pub section_roundness: f64,
@@ -125,6 +126,7 @@ impl Scene {
             material: &self.material,
             reflection: &self.reflection,
             stalk: self.stalk,
+            fruit_load: self.fruit_load,
             colouring: self.colouring,
             mask: self.mask,
             section_roundness: self.section_roundness,
@@ -199,6 +201,11 @@ pub(crate) fn write_tree_uniforms(
         // flower block byte-identical when no skin is drawn.
         if skin {
             let m = input.material;
+            // Only the back-face RGB channels carry pigment.
+            organ.leaf_back[3] = input.fruit_load;
+            // Organ draws do not use leaf roughness. Flag the white
+            // coverage mask explicitly so clay colour remains independent.
+            organ.leaf_detail[1] = f32::from(u8::from(input.mask));
             organ.leaf_dead = [
                 m.fruit_red as f32,
                 m.fruit_green as f32,
@@ -696,6 +703,7 @@ mod tests {
                 material,
                 reflection: &Reflection::NONE,
                 stalk: [0.0; 4],
+                fruit_load: 0.,
                 colouring: 0.0,
                 mask: false,
                 section_roundness: 0.0,

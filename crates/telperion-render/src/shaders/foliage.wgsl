@@ -67,6 +67,18 @@ fn mass_depth(at: vec3<f32>) -> f32 {
     return masses[8 + c.x + n.x * (c.y + n.y * c.z)];
 }
 
+// Match the cubic volume and moment response of bloom/fruit.rs. // FRUIT
+// Project up into the plane normal to the pedicel, fading to a straight // FRUIT
+// stalk where gravity and its axis coincide. // FRUIT
+fn fruit_stalk(axis: vec3f, radial: vec3f, t: f32, stalk: vec2f, load: f32, size: f32) -> vec3f { // FRUIT
+    let moment = load * size * size * size * stalk.y; // FRUIT
+    let flex = moment / (moment + 0.025); // FRUIT
+    let up = vec3f(0,1,0) - axis * axis.y; // FRUIT
+    let arch = up * inverseSqrt(max(dot(up,up), 0.0001)); // FRUIT
+    let bend = arch * (0.58 * t * (1.0 - t) * stalk.y); // FRUIT
+    let button = radial * (1.6 * smoothstep(0.72, 1.0, t) * stalk.x); // FRUIT
+    return (bend + button) * flex; // FRUIT
+} // FRUIT
 @vertex
 fn vertex(
     @builtin(instance_index) instance: u32,
@@ -150,10 +162,8 @@ fn vertex(
         world = vec4<f32>(s.at, 1.0);
         facing = s.normal;
         let t = f32(ring) / STALK_SEGMENTS; // FRUIT
-        let load = organ_state.y * saturate(leaf_scale(words)); // FRUIT
-        let bend = frame[0] * (0.58 * t * (1.0 - t) * u.stalk.w); // FRUIT
-        let button = facing * (1.6 * smoothstep(0.72, 1.0, t) * u.stalk.z); // FRUIT
-        world += vec4f((bend + button) * load, 0.0); // FRUIT
+        let size = organ_state.y * leaf_scale(words); // FRUIT
+        world += vec4f(fruit_stalk(frame[1], facing, t, u.stalk.zw, u.leaf_back.w, size), 0.0); // FRUIT
     }
     if (stalk) { // FRUIT
         world = vec4f(mix(placement[3].xyz,world.xyz,organ_state.w),1.0); // FRUIT
@@ -198,7 +208,7 @@ fn vertex(
         let y = template_uv.y; // FRUIT
         let ring = position.xz * sqrt(max(0.0,1.0-y*y) / max(dot(position.xz,position.xz),1e-24)); // FRUIT
         out.mesh_pos = vec3f(ring.x, y, ring.y); // FRUIT
-        let inward = saturate(-dot(normal.xz,ring) / max(length(ring),1e-6)); // FRUIT
+        let inward = select(saturate(-dot(normal.xz,ring) / max(length(ring),1e-6)), 1.0, abs(y) == 1.0); // FRUIT
         out.coord = vec2f(2.0 + inward, organ_state.z); // FRUIT
     } // FRUIT
     var crown_depth = 0.0;
@@ -321,7 +331,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     if (single_sample && alpha < 0.5) { discard; }
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(geometric)
-            * (1.0 - 0.68 * saturate(in.coord.x - 2.0)) // FRUIT
+            * select(1.0 - 0.68 * saturate(in.coord.x - 2.0), 1.0, u.leaf_detail.y > 0.5) // FRUIT
             ,alpha);
     }
     let width = max(pixel.x,pixel.y);
@@ -467,13 +477,14 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     if (in.coord.x > 1.5) { // FRUIT
         let to_light = 0.65 * sun_dot + 0.35 * geometric.y; // FRUIT
         let p = normalize(in.mesh_pos); // FRUIT
-        let rind = fruit_skin(p, fruit_width, in.leaf.xy, to_light, in.coord.y, u.leaf_dead); // FRUIT
-        let n = fruit_normal(p, fruit_width, in.leaf.xy, u.leaf_dead.w, geometric, dpdx_m, dpdy_m, dpdx_w, dpdy_w); // FRUIT
+        let glands = fruit_glands(p, fruit_width, in.leaf.xy); // FRUIT
+        let rind = fruit_skin(p, fruit_width, in.leaf.xy, to_light, in.coord.y, u.leaf_dead, glands.w); // FRUIT
+        let n = fruit_normal(glands.xyz, u.leaf_dead.w, geometric, nv_geom, dpdx_m, dpdy_m, dpdx_w, dpdy_w); // FRUIT
         let occlusion = 1.0 - 0.68 * saturate(in.coord.x - 2.0); // FRUIT
         let light = saturate(dot(n, sun)); // FRUIT
         let half_vector = normalize(sun + eye); // FRUIT
         let gloss = pow(saturate(dot(n,half_vector)), mix(180.0,5.0,rind.w)); // FRUIT
-        let spec = gloss * (1.0 - rind.w) * light; // FRUIT
+        let spec = gloss * (1.0 - rind.w) * (1.0 - rind.w * rind.w) * light; // FRUIT
         radiance = occlusion * (rind.rgb * (shaded + incident * light) + spec * incident // FRUIT
             + 0.035 * ibl_specular(reflect(-eye,n),rind.w) * exposed); // FRUIT
     } // FRUIT

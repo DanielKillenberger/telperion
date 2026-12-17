@@ -161,6 +161,7 @@ pub struct Scene {
     reflection: Reflection,
     /// The flowers' stalks, which arrive with the family (`Uniforms::stalk`).
     stalk: [f32; 4],
+    fruit_load: f32,
     /// How far a withered leaf has turned to the colour a leaf turns as it
     /// dies (fn-270 R5c): whole for the dead fronds a rosette keeps, and
     /// a tree's autumn as it colours, which a tree drawn within its year
@@ -404,6 +405,7 @@ impl Scene {
             material: MaterialParams::default(),
             reflection: Reflection::NONE,
             stalk: [0.0; 4],
+            fruit_load: 0.,
             colouring: 1.0,
             mask: false,
             section_roundness: 0.0,
@@ -573,7 +575,8 @@ impl Scene {
 
     /// The flowers' stalks for the subject that is up, set after its
     /// material (fn-253).
-    pub fn set_stalk(&mut self, stalk: [f32; 4]) {
+    pub fn set_stalk(&mut self, stalk: [f32; 4], fruit_load: f32) {
+        self.fruit_load = fruit_load;
         self.stalk = stalk;
     }
 

@@ -444,6 +444,50 @@ fn the_stalks_stand_at_the_origin_in_their_levels() {
     e.validate().unwrap();
 }
 
+fn assert_closed_skin(e: &Element, first: u32) {
+    let mut volume = 0.;
+    let mut edges = std::collections::BTreeMap::new();
+    for tri in e.indices.as_chunks::<3>().0 {
+        if tri[0] < first {
+            continue;
+        }
+        let [a, b, c] = tri.map(|v| e.positions[v as usize]);
+        assert!((b - a).cross(c - a).length() > 0.);
+        volume += a.dot(b.cross(c));
+        for k in 0..3 {
+            let (i, j) = (tri[k], tri[(k + 1) % 3]);
+            assert!(edges.insert((i, j), ()).is_none());
+        }
+    }
+    assert!(volume > 0. && edges.keys().all(|&(i, j)| edges.contains_key(&(j, i))));
+}
+
+#[test]
+fn fruit_skin_closes_at_expansion_and_whorl_extremes() {
+    for petals in [1., 12.] {
+        for axial_expansion in [0.25, 4.] {
+            for ovary_expansion in [0., 1e-5, 12.] {
+                let p = BloomParams {
+                    petals,
+                    axial_expansion,
+                    ovary_expansion,
+                    fruit_set: 1.,
+                    ..Default::default()
+                };
+                let e = element(&p).unwrap();
+                let first = e.coords.chunks_exact(2).position(|c| c[0] == 2.);
+                if ovary_expansion == 0. {
+                    assert_eq!(p.fruit_load(), 0.);
+                    assert!(first.is_none());
+                } else {
+                    assert!(p.fruit_load() > 0.);
+                    assert_closed_skin(&e, first.unwrap() as u32);
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn fruit_follows_the_floret_through_set_ripening_and_shedding() {
     let tree = stem(1, 1.);
@@ -466,21 +510,7 @@ fn fruit_follows_the_floret_through_set_ripening_and_shedding() {
         .map(|(i, _)| i)
         .collect();
     assert_eq!(skin.len(), 266);
-    let mut volume = 0.;
-    let mut edges = std::collections::BTreeMap::new();
-    for tri in e.indices.as_chunks::<3>().0 {
-        if tri[0] < skin[0] as u32 {
-            continue;
-        }
-        let [a, b, c] = tri.map(|v| e.positions[v as usize]);
-        assert!((b - a).cross(c - a).length() > 0.);
-        volume += a.dot(b.cross(c));
-        for k in 0..3 {
-            let (i, j) = (tri[k], tri[(k + 1) % 3]);
-            assert!(edges.insert((i, j), ()).is_none());
-        }
-    }
-    assert!(volume > 0. && edges.keys().all(|&(i, j)| edges.contains_key(&(j, i))));
+    assert_closed_skin(&e, skin[0] as u32);
     let at = |advance: f64| place(&tree, &p, Some((0.9 + advance).rem_euclid(1.))).unwrap();
     let flower = at(0.);
     assert_eq!(flower.development, [[255, 0, 0, 255]]);

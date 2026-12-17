@@ -884,37 +884,62 @@ fn fruit_noise(p: vec3f, footprint: f32) -> f32 {
     return (value - 0.5) * keep;
 }
 
-// A height field attached to the skin. Convert its two local differences
-// to a world-space surface gradient with the reciprocal tangent basis.
-// Filter before differencing and skip unresolved glands altogether.
-fn fruit_normal(p: vec3f, footprint: f32, seed: vec2f, rough: f32, n: vec3f,
+// Compact oil glands. Radius < 0.59 and jitter <= 0.41 ensure both
+// height and slope are zero before a centre leaves the eight neighbours.
+// Differentiate the cubic profile directly, independent of pixel quads.
+fn fruit_glands(p: vec3f, footprint: f32, seed: vec2f) -> vec4f {
+    let keep = bark_pass(footprint * 60.0);
+    if (keep <= 0.0) { return vec4f(0); }
+    let q = p * 60.0 + vec3f(seed * 23.0, seed.y * 11.0);
+    let cell = vec3i(floor(q));
+    var field = vec4f(0);
+    for (var i = 0u; i < 8u; i++) {
+        let corner = vec3u(i & 1u, (i >> 1u) & 1u, i >> 2u);
+        let v = bitcast<vec3u>(cell) + corner;
+        var h = (v.x * 73856093u) ^ (v.y * 19349663u) ^ (v.z * 83492791u);
+        h = (h ^ (h >> 16u)) * 0x7feb352du;
+        h = (h ^ (h >> 15u)) * 0x846ca68bu;
+        let random = unpack4x8unorm(h ^ (h >> 16u));
+        let d = fract(q) - vec3f(corner) - (random.xyz - 0.5) * 0.82;
+        let r2 = 0.19 + 0.15 * random.w;
+        let k = max(1.0 - dot(d,d) / r2, 0.0);
+        field += vec4f((-6.0 / r2) * d, k) * k * k;
+    }
+    return field * keep;
+}
+
+// Project the local slope into the reciprocal world tangent frame.
+// Use relative conditioning, fading at grazing angles and smoothly
+// limiting the tilt even on a highly stretched or nearly singular frame.
+fn fruit_normal(gradient: vec3f, rough: f32, n: vec3f, facing: f32,
                 mx: vec3f, my: vec3f, wx: vec3f, wy: vec3f) -> vec3f {
-    let freq = 64.0;
-    let width = footprint * freq;
-    let sx = cross(wy, n);
-    let sy = cross(n, wx);
-    let det = dot(wx, sx);
-    if (width >= 1.0 || width <= 0.0 || abs(det) < 1e-20) { return n; }
-    let at = p * freq + vec3f(seed * 23.0, seed.y * 11.0);
-    let h = fruit_noise(at, width);
-    let dx = fruit_noise(at + freq * mx, width) - h;
-    let dy = fruit_noise(at + freq * my, width) - h;
-    let gain = 0.07 + 0.48 * rough;
-    let scale = max(length(wx), length(wy)) / width;
-    return normalize(n + (sx * dx + sy * dy) * (gain * scale / det));
+    let span = max(length(wx), length(wy));
+    let width = max(length(mx), length(my));
+    if (span <= 1e-12 || width <= 1e-8 || dot(gradient,gradient) == 0.0) { return n; }
+    let x = wx / span;
+    let y = wy / span;
+    let sx = cross(y,n);
+    let sy = cross(n,x);
+    let det = dot(x,sx);
+    let quality = abs(det) / max(length(x) * length(y), 1e-10);
+    if (abs(det) < 1e-6 || quality < 1e-4) { return n; }
+    let fade = smoothstep(0.0, 0.4, quality) * smoothstep(0.0, 0.55, facing);
+    let slope = sx * dot(gradient,mx / width) + sy * dot(gradient,my / width);
+    let relief = slope * ((0.017 + 0.085 * rough) / det);
+    let tilted = n + relief * (fade * inverseSqrt(1.0 + 16.0 * dot(relief,relief)));
+    return tilted * inverseSqrt(max(dot(tilted,tilted), 1e-12));
 }
 
 // RGBA is linear albedo and cuticle roughness. Long, narrow variations
 // follow the fruit axis. Seeded shade survives even at peak ripeness.
-fn fruit_skin(p: vec3f, footprint: f32, seed: vec2f, sunward: f32, ripe: f32, skin: vec4f) -> vec4f {
+fn fruit_skin(p: vec3f, footprint: f32, seed: vec2f, sunward: f32, ripe: f32, skin: vec4f, pore: f32) -> vec4f {
     let offset = vec3f(seed * 23.0, seed.y * 11.0);
     let patches = fruit_noise(p * 3.5 + offset, footprint * 3.5);
     let flecks = fruit_noise(p * 13.0 + offset.zxy, footprint * 13.0);
     let streak = fruit_noise(p * vec3f(22.0, 2.7, 22.0) + offset, footprint * 22.0);
     let blush = clamp(0.46 + 0.38 * sunward + 0.86 * patches + 0.42 * flecks
         + 0.63 * streak + 0.45 * (seed.x - 0.5), 0.0, 1.0);
-    let pore = fruit_noise(p * 64.0 + offset, footprint * 64.0);
-    let dots = smoothstep(0.32, 0.42, pore);
+    let dots = smoothstep(0.86, 0.99, pore);
     let rind = skin.w;
     let shift = vec3f(0.90 + 0.19 * blush, 1.41 - 0.65 * blush, 1.05 - 0.15 * blush);
     let unripe = vec3f(0.10, 0.24, 0.028);
@@ -922,9 +947,9 @@ fn fruit_skin(p: vec3f, footprint: f32, seed: vec2f, sunward: f32, ripe: f32, sk
     let stage = ripe * (1.0 - 0.10 * seed.y * (1.0 - blush));
     let coloured = mix(unripe, mix(skin.rgb * shift, gold, 0.42 * pow(1.0 - blush, 2.0)), stage);
     let brightness = 0.92 + 0.16 * seed.x + (0.27 + 0.31 * rind) * patches
-        + (0.25 + 0.45 * rind) * flecks + 0.24 * streak - 0.24 * pore;
+        + (0.25 + 0.45 * rind) * flecks + 0.24 * streak - 0.13 * pore;
     let marked = mix(coloured * brightness, vec3f(0.67, 0.48, 0.23), dots * 0.49);
     let calyx = smoothstep(0.946, 0.974, p.y) * bark_pass(footprint * 6.0);
-    let matte = clamp(rind + 0.14 * flecks + 0.39 * pore + 0.45 * calyx, 0.0, 1.0);
+    let matte = clamp(rind + 0.14 * flecks + 0.16 * pore + 0.45 * calyx, 0.0, 1.0);
     return vec4f(mix(marked, vec3f(0.060, 0.029, 0.012) * (1.0 + flecks), calyx), matte);
 }

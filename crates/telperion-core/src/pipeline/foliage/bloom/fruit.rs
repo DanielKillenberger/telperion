@@ -34,6 +34,17 @@ pub(super) fn load(radius: f64, aspect: f64) -> f64 {
     (radius / 0.02).powi(3) * aspect
 }
 
+impl BloomParams {
+    /// Volume of the unit-scale ovary for the renderer. The developed
+    /// floret scale supplies the remaining cubic factor at each stalk.
+    pub fn fruit_load(&self) -> f32 {
+        load(
+            self.petal_length * self.ovary_expansion,
+            self.axial_expansion,
+        ) as f32
+    }
+}
+
 /// Fraction of the available deflection taken up by this load.
 pub(super) fn flex(moment: f64) -> f64 {
     moment / (moment + 0.025)
