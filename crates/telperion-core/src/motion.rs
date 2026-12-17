@@ -148,6 +148,82 @@ pub struct MotionHierarchy {
     pub foliage_limbs: Vec<u32>,
 }
 
+/// An absorbed joint and the cumulative unit-wind tip arc in metres.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MotionMergeStep {
+    pub child: u32,
+    pub parent: u32,
+    pub error_m: f32,
+}
+
+impl MotionHierarchy {
+    /// Leaves first, independent of run numbering. Stable sorting keeps
+    /// zero-length joints ahead of their ancestors on equal thresholds.
+    pub fn merge_schedule(&self) -> Vec<MotionMergeStep> {
+        let mut children = vec![0usize; self.limbs.len()];
+        let mut reach = vec![0f32; self.limbs.len()];
+        let mut error = vec![0f32; self.limbs.len()];
+        for limb in &self.limbs {
+            if limb.parent != u32::MAX {
+                children[limb.parent as usize] += 1;
+            }
+        }
+        let mut pending: Vec<_> = (0..children.len()).filter(|&i| children[i] == 0).collect();
+        let mut steps = Vec::with_capacity(children.len());
+        while let Some(i) = pending.pop() {
+            let limb = &self.limbs[i];
+            if limb.parent == u32::MAX {
+                continue;
+            }
+            let p = limb.parent as usize;
+            // Compliance measures tip travel. The rotation also sweeps
+            // all the descendants now riding on this limb.
+            let length = distance(limb.tip, limb.pivot);
+            let angle = limb.compliance / length.max(1e-6);
+            let span = length.max(reach[i]);
+            let arc = error[i] + angle * span;
+            reach[p] = reach[p].max(distance(limb.pivot, self.limbs[p].pivot) + span);
+            steps.push(MotionMergeStep {
+                child: i as u32,
+                parent: limb.parent,
+                error_m: arc,
+            });
+            error[p] = error[p].max(arc);
+            children[p] -= 1;
+            if children[p] == 0 {
+                pending.push(p);
+            }
+        }
+        steps.sort_by(|a, b| a.error_m.total_cmp(&b.error_m));
+        steps
+    }
+
+    /// Supply the screen budget divided by projected pixels per metre.
+    pub fn mapping_for_error(&self, error_m: f32) -> Vec<u32> {
+        let steps = self.merge_schedule();
+        let n = steps.partition_point(|step| step.error_m <= error_m);
+        self.mapping(&steps[..n])
+    }
+
+    /// Roots remain independent even when the requested count is smaller.
+    pub fn mapping_for_count(&self, count: usize) -> Vec<u32> {
+        let steps = self.merge_schedule();
+        self.mapping(&steps[..self.limbs.len().saturating_sub(count).min(steps.len())])
+    }
+
+    fn mapping(&self, steps: &[MotionMergeStep]) -> Vec<u32> {
+        let mut owner: Vec<_> = (0..self.limbs.len() as u32).collect();
+        for step in steps.iter().rev() {
+            owner[step.child as usize] = owner[step.parent as usize];
+        }
+        owner
+    }
+}
+
+fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+}
+
 /// Build the opt-in per-limb `MotionHierarchy` (plus exact topological
 /// per-leaf limb attachment indices from generating `Tree` node provenance)
 /// fallibly from a solved `Curve`.
@@ -229,6 +305,55 @@ mod tests {
     use super::*;
     use crate::pipeline::{self, Request};
     use crate::presets::Preset;
+
+    #[test]
+    fn merge_order_preserves_surviving_ancestors() {
+        assert_eq!(size_of::<MotionRig>(), 32);
+        for &(_, name, _, _) in crate::presets::CATALOGUE {
+            let mut family = crate::presets::by_identity(name).unwrap();
+            family.age = 8.;
+            let h = pipeline::build(
+                &family,
+                Request {
+                    motion: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+            .outputs
+            .motion
+            .unwrap();
+            let steps = h.merge_schedule();
+            assert_eq!(steps, h.merge_schedule());
+            assert!(steps.windows(2).all(|s| s[0].error_m <= s[1].error_m));
+            let n = h.limbs.len();
+            let mut live = vec![true; n];
+            for step in &steps {
+                assert_eq!(h.limbs[step.child as usize].parent, step.parent);
+                assert!(live[step.parent as usize] && live[step.child as usize]);
+                live[step.child as usize] = false;
+            }
+            let roots = h.limbs.iter().filter(|l| l.parent == u32::MAX).count();
+            assert_eq!(steps.len() + roots, n);
+            for k in [0, n / 2, n] {
+                let owners = h.mapping_for_count(k);
+                assert_eq!(
+                    owners
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, o)| **o as usize == *i)
+                        .count(),
+                    roots.max(k)
+                );
+                for (i, &owner) in owners.iter().enumerate() {
+                    if i != owner as usize {
+                        assert_eq!(owner, owners[h.limbs[i].parent as usize]);
+                    }
+                }
+            }
+            assert_eq!(h.mapping_for_error(f32::INFINITY), h.mapping_for_count(0));
+        }
+    }
 
     #[test]
     fn motion_rig_is_physical_and_hierarchy_is_opt_in() {
