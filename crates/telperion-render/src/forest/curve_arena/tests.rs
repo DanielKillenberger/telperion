@@ -1629,11 +1629,18 @@ fn growing_sapling_keeps_fine_branches_after_trunk_crosses_cutoff() {
     curve.points.extend(branch.points);
     curve.runs.extend(branch.runs);
     assert_eq!(pack_tree_curve(&curve, false).1.len(), 1);
-    let (points, segments) = pack_tree_curve(&curve, true);
+    let (mut points, mut segments) = pack_tree_curve(&curve, true);
     let (hero_points, hero_segments) = pack_detail_tree_curve(&curve, &[0, 0]);
+    assert_eq!(points.len(), 4);
+    assert_eq!(segments.len(), 2);
+    assert!(sites::valid_tail(&[], &segments));
+    // Both pages keep both spans. Only the private page appends the
+    // directory and terminal flag for this fixture's unbranched trunk.
+    points.push([2, 0, 1, 0, 0, 0, 0, 0]);
+    points.push([1 << 31, 0, 0, 0, 0, 0, 0, 0]);
+    segments[0].flags |= sites::FLAG_DIRECTORY | sites::SHOOT;
     assert_eq!(points, hero_points);
     assert_eq!(segments, hero_segments);
-    assert_eq!(segments.len(), 2);
 }
 
 #[test]
