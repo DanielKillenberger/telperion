@@ -858,7 +858,8 @@ fn retain_petiole(base: &mut Element) {
             let kept = &old[level.indices.start as usize..level.indices.end as usize];
             base.level_indices.extend_from_slice(kept);
             let stalked = |v: &u32| (start..start + 10).contains(&(*v as usize));
-            if !kept.iter().any(stalked) {
+            // A disjoint pinna proxy already includes its own petiole.
+            if !kept.iter().any(stalked) && kept.iter().any(|&v| (v as usize) < start) {
                 base.level_indices
                     .extend_from_slice(&base.indices[strip.clone()]);
             }

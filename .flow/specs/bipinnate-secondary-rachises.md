@@ -6,7 +6,7 @@ after: [palmate-compound-and-fan-fronds]
 
 ## Goal
 
-Let an existing leaflet's midrib persist as a secondary rachis. This pinna carries two ranks of smaller blades (pinnules) on a woody shoot or a rosette frond. The [probe audit](../evidence/bipinnate-secondary-rachises/RESULT.md) separates poinciana 25 from 25a and the fern 15 from its boundary test 15z. **Proposed, awaiting host sign-off.**
+Let an existing leaflet's midrib persist as a secondary rachis. This pinna carries two ranks of smaller blades (pinnules) on a woody shoot or a rosette frond. The [probe audit](../evidence/bipinnate-secondary-rachises/RESULT.md) separates poinciana 25 from 25a and the fern 15 from its boundary test 15z. Host approved the design on 17 Dec 2026, tightening dormant overhead to zero within noise.
 
 ## Acceptance Criteria
 
@@ -20,7 +20,7 @@ Let an existing leaflet's midrib persist as a secondary rachis. This pinna carri
 
 ### Proposed law [inferred]
 
-One linear share `/canopy/pinnaContinuation` in [0,1], default 0, consumed by Plan and Expand. Wire pending coordination (highest observed 405). Let d be that share on a non-card compound organ with positive rachis length and at least two whole primary leaflets. Otherwise d = 0. At zero bypass all added work before arithmetic, allocation or random draws. Use the existing seed, spray and leaf frames without consuming a random draw.
+One linear share `/canopy/pinnaContinuation` in [0,1], default 0, consumed by Plan and Expand. Wire 406 on this base. Shift to the next contiguous rank on rebase if a parallel builder lands first. Let d be that share on a non-card compound organ with positive rachis length and at least two whole primary leaflets. Otherwise d = 0. At zero bypass all added work before arithmetic, allocation or random draws. Use the existing seed, spray and leaf frames without consuming a random draw.
 
 In each leaflet's unscaled local frame let L,W be element length and width. Use the existing blade section centres C(t), interpolating linearly between their midrib points from base to tip. Define the continued axis A(t) = C(t) − Z·0.12dLt², with Z the local face. This is local sag in addition to inherited curl and primary arch. Move each section vertex P to A(t) + (P − C(t))·[1 − d + 0.05d(1 − 0.75t)]. Thus the original tissue narrows to a tapered midrib. Retain its connector and seat. Attach to the drawn piecewise linear axis, including its sag at section endpoints.
 
@@ -40,21 +40,21 @@ Build the pinna once in core. Replicate it in the primary frame inside compound 
 
 Per pair add 12 vertices and 8 triangles at finest. No per-pinnule instance or full element tessellation. Check derived products and index offsets before allocation, reserve fallibly and report required bytes by store. Reuse the existing level slots. Finest is the complete mesh. Resolve pairs as two triangles per pinnule at intermediate scale where slots allow. Once gaps are subpixel replace the rank with a tapered strip per pinna following the same bend and matching projected area. Use measured maximum geometric error in metres for selection, retain attachment at every level, and ensure the complete strip level including stalks uses disjoint vertices for Forest morphing. No new slots on short ladders. Verify post-spray index ranges and draw counts, and charge the proxy vertices and Forest morph buffers separately.
 
-Use matched release binaries and isolated RTX timestamp queries at 1920×1080, fixed trajectories and lighting. Alternate baseline, head-zero and head-active in five blocks after 60 warm frames each, recording 240 frames per run. Compare dormant to baseline and active to matched zero, for Hero and eight-tree Forest separately. Report median and p95 GPU ms, draws, submitted triangles by level, placements, upload bytes, peak memory and build latency. Proposed targets for normal crown views are ≤3% dormant and ≤15% active median overhead. Report close-up separately and compare Hero with the strategy's 2 ms goal. Recheck noise against repeated controls. Eight trees cannot establish 1,024-tree performance. Use the repository's small-scene red/green rule before any full-forest capture.
+Use matched release binaries and isolated RTX timestamp queries at 1920×1080, fixed trajectories and lighting. Alternate baseline, head-zero and head-active in five blocks after 60 warm frames each, recording 240 frames per run. Compare dormant to baseline and active to matched zero, for Hero and eight-tree Forest separately. Report median and p95 GPU ms, draws, submitted triangles by level, placements, upload bytes, peak memory and build latency. Targets for normal crown views are ≤0% dormant within repeated-control noise and ≤15% active median overhead. Report close-up separately and compare Hero with the strategy's 2 ms goal. Recheck noise against repeated controls. Eight trees cannot establish 1,024-tree performance. Use the repository's small-scene red/green rule before any full-forest capture.
 
 ## Boundaries
 
 No new presets, third rank, fern caudex, altered wood growth, world-space gravity simulation or forest pipeline replacement. A shared element cannot distinguish individual juvenile strips, spines and cauline blades on mixed crowns. Proposed scope keeps those combinations dormant while retaining pure divided fronds. No species coverage claim from the audit's planning allocation.
 
-## Open Questions
+## Decision
 
-- **Host** — Approve the one-row law, area reference, shared-element exclusions and RTX thresholds, or revise them before implementation. Assign one catalogue wire coordinated with the four parallel builders.
+Host approved the law, area reference, exclusions and thresholds. Collect paired 1024² PNGs under the ignored evidence raw directory. Check GPU idle before ABBA timing.
 
 ## Digest
 
-**[inferred]** One row, aspect-derived spacing, preserved site allocation, compact LOD geometry and relative cost thresholds await approval. The same leaflet midrib can carry fine blades in both crowns.
+**[inferred]** One row, aspect-derived spacing, preserved site allocation, compact LOD geometry and relative cost thresholds were approved by the host. The same leaflet midrib can carry fine blades in both crowns.
 
 | In | Out | Proof |
 |---|---|---|
 | Shoots and pure fronds | Mixed special organs, new render paths | Native/Wasm, 11 hashes, RTX, live Studio/Forest |
-| Host decision | Production edits until signed off | Law, scope, cost and wire |
+| Host decision | No merge | Wire 406 and zero dormant overhead |

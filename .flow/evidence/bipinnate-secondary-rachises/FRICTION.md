@@ -1,0 +1,1 @@
+17 Dec 2026 — The baseline build has waited over 30 s for RAM admission while three other queued jobs hold reservations. Working on source in parallel. Staggering baseline collection or reusing signed baseline measurements for one revision would shorten this wait.

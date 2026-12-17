@@ -15,6 +15,7 @@ mod leaflet;
 mod levels;
 mod organs;
 mod outline;
+pub(crate) mod pinna;
 pub(crate) mod packed;
 #[cfg(feature = "geometry")]
 mod placement;

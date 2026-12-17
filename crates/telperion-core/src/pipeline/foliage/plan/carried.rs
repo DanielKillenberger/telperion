@@ -88,6 +88,15 @@ pub fn plan_carried(
         hand(&p, carried.traits.rosette_leaf_cap).unwrap_or(1),
         p.rachis_length,
     );
+    let spray_reach = if super::super::pinna::active(&p, &element)
+        && carried.traits.rosette_leaf_cap <= 0.
+    {
+        // The pinna follows the original curl, droops, then bears a cupped
+        // pinnule out to either side. Include the spray copy's scale.
+        spray_reach + 1.15 * ((element.curl.abs() + 0.12) * element.length + 1.5 * element.width)
+    } else {
+        spray_reach
+    };
     let span_cap: usize = carried.bearers.iter().map(|b| b.spans.len()).sum();
     let mut descriptors = Vec::new();
     descriptors

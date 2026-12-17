@@ -164,3 +164,9 @@ fn-152's review (`.flow/evidence/fn-152-one-parameter-table-the-generator-flows/
 Tests of a stage's implementation are private test modules of the crate, `crates/telperion-core/src/suite/`, compiled only into its own test binary. They name the crate as its consumers do (`telperion_core::...`, through `extern crate self`), and under `cfg(test)`, which no other crate sees, each contract module carries its whole stage; no feature opens the stages to another crate. Tests that need only the public build stay in `crates/telperion-core/tests/`. Stage functions no production path calls any more are compiled for the suite alone.
 
 Two compile-fail tests hold the boundary, each beside a positive control that builds through the interface: `crates/telperion-render/tests/boundary.rs` (a surface sweep called from the renderer) and `crates/telperion-wasm/tests/boundary.rs` (the skeleton solve and the scaffold's grower, called from the binding).
+
+## Compound leaves
+
+A leaflet can continue as a secondary rachis, or pinna. On a Yoshino cherry, try `leafletCount = 26`, `rachisLength = 0.26`, `leafletPitch = 70` in the canopy and `length = 0.08`, `width = 0.016` in the element. Raise `pinnaContinuation` in the canopy toward 1 to see the smaller blades open along both sides. The longer the leaflet relative to its width, the more pairs it can initiate.
+
+The default of zero keeps each leaflet whole. A carried shoot uses its undivided leaf to allocate sites, so division leaves the attachment sites and wind owners in place. A mature frond places one pinna at each original leaflet site. Both share the existing detail levels and blade material. Cards, single blades, leaves without a rachis, mixed crowns, spiny leaves and crowns with juvenile strips keep the original blade.

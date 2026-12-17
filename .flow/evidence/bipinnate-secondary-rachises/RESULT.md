@@ -25,3 +25,35 @@ The fern's 2,668 placements belong to 15a at 92 leaflets. Serrations alter a bla
 ## Proof pending host approval
 
 Record specimen recipes, tests, dormant hashes, space_hash, measured costs, reviewed sheets and live checks here after sign-off.
+
+## Implementation checkpoint · 17 Dec 2026
+
+Host approved wire 406, shared-element exclusions, stable site allocation, ≤15% active and ≤0% dormant median GPU overhead within repeated-run noise. Catalogue identity passed 8/8 after accounting for the new serialized row. The dedicated three native tests passed on the first LOD estimates (512-step walk, pair birth and index refusal, direct and planned builds, carried and frond placements with owners). Rerun on final LOD law required.
+
+The initial native branch and base match 11/11 SHA-256 below. The probe builds each public preset at its shipped settings, requesting curve, structure, leaves and motion, and streams the Debug representation of (structure, curve, element, leaves, organ, motion) to sha256sum. This omits timings and input metadata. Repeat on final code and verify Wasm separately.
+
+```
+oregon-white-oak 4c3699803efa298ac23aa2a350cf3ae3c34e16ee54849ed59c1356820b3d2059
+norway-spruce 36fefb4bf24cb67166a3245229fa28ce35382f85c1e826b994982eba45f6280f
+scots-pine bc37e46575b7ca3375d2a4b11b5bf97fe10fe12a25f9cd11a75d27e1bdc58f0d
+japanese-maple 918abcb64fb3cba71ff5f7c8353ea9716fdab9b03a535626b788a6ebde8a3682
+european-beech fd6965586eb5682dd7970feeb82950f99e8555cbf7d77b247e84e7926ebc0fb1
+silver-birch c105c962359970cd8eb922f767370cb7ca9f528f9a5a0ec7494c3abffbbeb2fc
+weeping-willow a370237cee9dd6390227c351fc3e9da0c3c182a2ee8a37d1f1fb4258dea5c98f
+date-palm 0d630f7b294db08f36e4f871e106841168c39da3c6868347a900c252f4cde093
+yoshino-cherry 0d2fd46aa4d73a204f32d17ec59c8e05fad0cb74ac0d4ecaa77fa1048e1ee483
+telperion 411194789fb828163dc68dde7390e320e05e4a0964e8900fb7f06e9168d76f87
+laurelin dc47f42a8e3ab1b77999a3bb48488e3f858ea2ab252121b684dc28ceccefe4b9
+```
+
+### GPU diagnostic, not formal ABBA
+
+Probe 25a with 26 pinnae on a 310 mm rachis, 76° pitch, 0.15 taper, 82 × 16 mm leaflets. Measured at 1920 × 1080, RTX 3080, CI optimized profile, 60 warm + 240 timed frames, 8 streamed trees at seeds 1–8 in Forest. Other GPU work was present at launch (21%), so only the geometry counts and LOD decisions are conclusive. These preliminary readings call for a change before the isolated run.
+
+| Rig | Median zero → one, ms | Draw calls | Reported triangles |
+|---|---:|---:|---:|
+| Hero | 7.18 → 14.65 | 25 → 25 | 8,364,453 → 20,165,541 |
+| Forest | 2.08 → 5.66 | 6 → 8 | 1,830,310 → 17,801,542 |
+| Close Forest | 7.20 → 19.31 | 67 → 68 | 14,118,872 → 33,488,872 |
+
+Hero selected 229/3,287/30/0 sites across four levels at zero and 0/0/3,546/0 when active. The two coarse levels' errors rose from 3.70/1.85 mm to 10.00/8.15 mm. Matching projected area narrows the proxy, so the maximum geometric distance includes the tips' overhang even when individual gaps are subpixel. Existing slots alone do not control cost. Proposed next trial pending host decision: keep the original ladder for the continuous envelope and measure the resolved inter-pinnule gap for switching from the area-matched strip to the detailed rank. Check area, stills, motion and timing again. No renderer work or raised budget proposed.
