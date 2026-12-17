@@ -31,3 +31,7 @@ The petals' colours are the family's `/material/bloom*` rows, not part of the ou
 ## In the field
 
 Both fields, the CPU entry's (`{ field: { n } }`) and `telperion/field`'s, count a flowering tree's florets per cell (fn-316): `answer.flowers: Float32Array`, the florets whose seat lies in the cell at the flowering window's middle, and `flags` bit 4 where there are any. Nothing a 0.1.4 reader used changed: the other answers are as they were, on the same grid. `telperion/field/voxelize`'s `Cubes` gains `flowers: Uint32Array`, cells drawn as flowers in place of foliage ([docs/field-package.md](field-package.md)).
+
+## Petal shading
+
+Studio and promoted Forest trees use the same petal shader. It varies the authored bloom colours across each flower and uses the same veins to change the surface normal and the amount of light passing through the petal. The colours and relief fade toward the original material as the petal shrinks on screen. The generated Unreal material header includes the evaluator. Engines that consume the mesh supply their own shading.

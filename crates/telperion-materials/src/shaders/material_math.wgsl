@@ -832,3 +832,43 @@ fn volumetric_sky_occlusion(sky_vis: f32, strength: f32, scale: f32, floor_min: 
     let depth = clamp(1.0 - sky_vis, 0.0, 1.0);
     return max(1.0 - clamp(strength, 0.0, 1.0) * scale * depth, floor_min);
 }
+
+// Petal coordinates run from throat to tip and from midline to either edge.
+// The caller supplies fwidth(coord). Fade each band before half a cycle per
+// pixel, leaving zero mean relief and the authored colour when unresolved.
+struct PetalSurface {
+    tint: vec3f,
+    slope: vec2f,
+    thickness: f32,
+    nap: f32,
+}
+
+fn petal_surface(p: vec2f, pixel: vec2f, seed: vec2f, radial: vec2f) -> PetalSurface {
+    let resolved = 1.0 - smoothstep(0.12, 0.85, max(pixel.x, pixel.y));
+    let direction = radial * inverseSqrt(max(dot(radial, radial), 1e-12));
+    let age = seed.x - 0.5;
+    let petal = dot(direction, seed - 0.5);
+    let rim = smoothstep(0.08, 1.0, p.x + 0.24*p.y*p.y);
+    let blush = (0.5 - rim) * (1.0 + 0.42*age);
+
+    // The secondary ribs peel away from the main fan partway up the blade.
+    let flare = 1.18 - 0.46*p.x;
+    let fan = p.y*flare + 0.025*sin(5.0*p.x + 6.28*seed.y)*p.y;
+    let span = 1.21*pixel.y + 0.59*pixel.x;
+    let phase = 6.2831853 * vec3f(3.0*fan, 6.0*fan + 1.2*p.x*p.x, 19.0*fan + seed.x);
+    let footprint = vec3f(3.0*span, 6.0*span + 2.4*pixel.x, 19.0*span);
+    let weight = vec3f(1.0) - smoothstep(vec3f(0.16), vec3f(0.48), footprint);
+    let ribs = dot(cos(phase)*weight, vec3f(0.66, 0.34, 0.18));
+    let tilt = dot(sin(phase)*weight, vec3f(0.112, 0.066, 0.041));
+    let cell = sin(261.0*p.x + seed.y)*cos(176.0*p.y + seed.x)
+        * (1.0 - smoothstep(0.15, 0.46, 42.0*pixel.x + 29.0*pixel.y));
+    let density = 0.21*age + 0.145*petal - 0.36*blush - 0.17*ribs + 0.038*cell;
+    let warmth = 0.23*blush + 0.105*(seed.y - 0.5) + 0.085*ribs;
+    let tint = vec3f(density) + vec3f(0.45, -0.32, -0.72)*warmth;
+    return PetalSurface(
+        vec3f(1.0) + resolved*tint,
+        vec2f(-0.36*p.y, 1.0)*tilt,
+        1.0 + resolved*(0.19*ribs - 0.14*rim),
+        resolved*(0.70 + 0.16*cell - 0.09*ribs),
+    );
+}

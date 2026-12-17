@@ -42,6 +42,14 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
     }
 
     let seed = vec2f(0.25, 0.625);
+    for (var i=0u; i<4u; i++) {
+        let pixel = select(0.002, 1.0, i == 3u);
+        let radial = select(vec2f(1,0), vec2f(-1,0), i == 1u);
+        let floret = select(seed, vec2f(0.86, 0.32), i == 2u);
+        let p = petal_surface(vec2f(0.62,0.28), vec2f(pixel), floret, radial);
+        result[36u+i] = vec4f(p.tint,p.thickness);
+        result[40u+i] = vec4f(p.slope,p.nap,0.0);
+    }
     let coord = vec2f(0.75, 0.25);
     for (var i=0u; i<3u; i++) {
         let amount = f32(i) * 0.5;
@@ -86,13 +94,13 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         });
     let output = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("transmission values"),
-        size: 36 * 16,
+        size: 44 * 16,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
     let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("transmission readback"),
-        size: 36 * 16,
+        size: 44 * 16,
         usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -111,7 +119,7 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         pass.set_bind_group(0, &group, &[]);
         pass.dispatch_workgroups(1, 1, 1);
     }
-    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, 36 * 16);
+    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, 44 * 16);
     gpu.submit([encoder.finish()]);
     let (send, recv) = std::sync::mpsc::channel();
     readback
@@ -129,6 +137,12 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         assert_eq!(rows[i], [0.; 4], "disabled, connector or dark {i}");
     }
     check_blades(rows);
+    assert_eq!(rows[39], [1.; 4], "unresolved pigment and thickness");
+    assert_eq!(rows[43], [0.; 4], "unresolved relief and nap");
+    assert_ne!(rows[36][0], rows[37][0], "different petals");
+    assert_ne!(rows[36][0], rows[38][0], "different florets");
+    assert!((rows[36][3] - 1.).abs() > 0.01);
+    assert!(rows[40][1].abs() > 0.001 && rows[40][2] > 0.4);
     // Compare per unit irradiance against UE 5.9 TwoSidedBxDF.
     let pi = std::f32::consts::PI;
     for &[web, back, forward, _] in &rows[12..18] {

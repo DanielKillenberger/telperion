@@ -407,8 +407,8 @@ impl ForestTree {
         };
         crate::scene::write_tree_uniforms(
             gpu,
-            organ_buf,
             None,
+            Some((organ_buf, reference, radius, organ_prefix)),
             &input,
             &local_camera,
             viewport,

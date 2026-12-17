@@ -32,7 +32,7 @@ const tree = engine.build(family, { surface: true, foliage: true });
 // tree.foliage: one leaf mesh, twelve bytes a leaf - three Uint32 words with
 // the reference box they decode against - and bounds. `leafTransform` rebuilds
 // the sixteen column-major floats for a caller that wants them.
-// tree.organ: the flowers, where the tree flowers (Telperion, Laurelin) -
+// tree.organ: the flowers, where the tree flowers (Yoshino cherry, Telperion, Laurelin) -
 // one flower mesh and three Uint32 words a floret, decoded by `leafTransform`
 // against their own reference box; absent where nothing flowers
 // (docs/migration-0.2-flowers.md).
@@ -127,6 +127,8 @@ The native entry is `mesh::{build, drawn, GrowthSession}` and `pipeline::build` 
 Paths below `pipeline/` are in `crates/telperion-core/src`.
 
 `crates/telperion-export` writes a grown tree as glTF 2.0 binary for game engines and DCC tools: the wood's CPU surface, the leaves and flowers instanced with `EXT_mesh_gpu_instancing`, a skin whose joints are the scaffold limbs of `MotionHierarchy`, and the fitted capsules as nodes with `extras` (the layout is in the crate's documentation). `telperion.wasm` does not link it; Tree Studio loads it lazily on demand through its own browser Wasm worker (`crates/telperion-studio-export`). `cargo run --release -p telperion-export -- <preset-id> <out.glb>` writes a preset's tree.
+
+Studio and close Forest views shade petals with fine radiating veins, a softer wash of colour around the flower’s eye and a velvety sheen. The shader uses each floret’s seed and the petal’s direction, fading fine detail as the blossom recedes. [Flower output and shading](docs/migration-0.2-flowers.md) describes the data these views share.
 
 Studio, the WebGPU forest and Unreal foliage share two seeded material controls. `leafFormVariation` varies blade proportions, sweep and folding. `leafChromaVariation` varies pigments with maturation and exposure to open sky. Both range from 0 to 1. Set both to zero to keep the original form and pigment laws. They reuse the existing instance seed and add no instance data or draw calls. Each shared template vertex carries one four-component local frame. A needle’s axis distinguishes its growth and colour from its neighbours on the same shoot.
 
