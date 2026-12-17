@@ -4,7 +4,7 @@ use super::{arena::Segment, rng::unit_f64, trait_curves::smoothstep, Traits};
 
 impl Traits {
     pub(super) fn bough_arrest(&self, s: &Segment) -> f64 {
-        if self.storage_parenchyma == 0.0 || s.order == 0 || s.pa >= 0.75 {
+        if self.storage_parenchyma == 0.0 || s.order == 0 {
             return 0.0;
         }
         let u = unit_f64(s.key ^ 0x424f_5547);
@@ -29,6 +29,16 @@ pub(super) fn release(arrest: f64, expected: f64, length: f64, start: f64) -> (f
     (
         expected * (1.0 + 85.0 * arrest),
         length * (1.0 - 0.4 * arrest),
-        start + arrest * (0.88 - start).max(0.0),
+        advance(start, 0.88, arrest),
     )
+}
+
+/// A checked bud can advance in maturity or attach more distally,
+/// but it never reverses either response already set by the parent.
+pub(super) fn advance(current: f64, target: f64, arrest: f64) -> f64 {
+    if current < target {
+        current + arrest * (target - current)
+    } else {
+        current
+    }
 }
