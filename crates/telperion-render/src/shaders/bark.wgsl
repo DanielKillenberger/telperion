@@ -77,8 +77,6 @@ struct BarkFrame {
     cx: vec2f, cy: vec2f, uv: vec4f, ux: vec4f, uy: vec4f,
 }
 
-const EXFOLIATION: bool = false;
-
 // Convert circumferential and axial slopes to the screen basis already evaluated
 // before the shadow, cut and subpixel returns.
 fn peel_normal(frame: BarkFrame, arc: vec2f, world: vec3f, normal: vec3f, slope: vec2f) -> vec3f {

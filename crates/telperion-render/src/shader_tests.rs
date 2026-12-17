@@ -477,3 +477,22 @@ fn compute_probe(gpu: &crate::Gpu, source: String, groups: u32, rows: u64) -> Ve
 }
 
 mod fruit;
+
+#[test]
+fn dormant_wood_omits_exfoliation_access_and_evaluation() {
+    use crate::shaders;
+    for source in [
+        shaders::wood(true),
+        shaders::wood(false),
+        shaders::wood_variant(true, true),
+        shaders::forest_wood(),
+    ] {
+        assert!(!source.contains("peel = peel_response("));
+        assert!(!source.contains(".shedding["));
+    }
+    assert!(!shaders::forest_wood().contains("fn bark_network("));
+    for source in [shaders::peeling_wood(true), shaders::forest_finish(true)] {
+        assert!(source.contains("peel = peel_response("));
+        assert!(source.contains(".shedding["));
+    }
+}

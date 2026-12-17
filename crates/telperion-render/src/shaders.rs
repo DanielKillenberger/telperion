@@ -33,9 +33,22 @@ fn lit(stages: &str) -> String {
     format!("{MATERIAL_MATH}\n{PRELUDE}\n{WIND}\n{CANOPY}\n{stages}")
 }
 
-fn wood_lit(stages: &str) -> String {
-    let math = telperion_materials::wgsl::MATERIAL_MATH;
-    format!("{math}\n{PRELUDE}\n{WIND}\n{CANOPY}\n{stages}")
+// The batched Forest only needs the plate network with an active peel.
+// Hero also uses it for legacy plates. Strip the field call sites before
+// module creation so dormant wood never even compiles those expressions.
+fn wood_lit(stages: &str, hero: bool, peeling: bool) -> String {
+    let math = if hero || peeling {
+        telperion_materials::wgsl::MATERIAL_MATH
+    } else {
+        MATERIAL_MATH
+    };
+    let mut source = format!("{math}\n{PRELUDE}\n{WIND}\n{CANOPY}\n");
+    source.extend(
+        stages
+            .split_inclusive('\n')
+            .filter(|line| peeling || !line.trim_end().ends_with("// PEEL")),
+    );
+    source
 }
 
 pub(crate) fn bark_bake() -> String {
@@ -103,6 +116,14 @@ pub(crate) fn wood(smooth: bool) -> String {
 
 /// The wood's stages, with smooth bark's terms or without them.
 pub(crate) fn wood_variant(smooth: bool, burls: bool) -> String {
+    wood_finish(smooth, burls, false)
+}
+
+pub(crate) fn peeling_wood(burls: bool) -> String {
+    wood_finish(true, burls, true)
+}
+
+fn wood_finish(smooth: bool, burls: bool, peeling: bool) -> String {
     let stages = format!(
         "{}\n{}\n{}\n{}",
         concat!(
@@ -129,9 +150,9 @@ pub(crate) fn wood_variant(smooth: bool, burls: bool) -> String {
         specialize(stages, false)
     };
     if smooth {
-        wood_lit(&stages)
+        wood_lit(&stages, true, peeling)
     } else {
-        wood_lit(&stages.replace(SMOOTH_ON, SMOOTH_OFF))
+        wood_lit(&stages.replace(SMOOTH_ON, SMOOTH_OFF), true, peeling)
     }
 }
 
@@ -190,29 +211,30 @@ pub(crate) fn forest_foliage_select() -> String {
     )
 }
 
-/// Specialize before module creation so dormant wood has no field evaluation.
-pub(crate) fn exfoliating(source: String) -> String {
-    const OFF: &str = "const EXFOLIATION: bool = false;";
-    assert!(source.contains(OFF));
-    source.replace(OFF, "const EXFOLIATION: bool = true;")
+pub(crate) fn forest_wood() -> String {
+    forest_finish(false)
 }
 
-pub(crate) fn forest_wood() -> String {
-    wood_lit(&format!(
-        "{}\n{}",
-        telperion_materials::wgsl::CAMBIAL_SKIN,
-        concat!(
+pub(crate) fn forest_finish(peeling: bool) -> String {
+    wood_lit(
+        &format!(
+            "{}\n{}",
+            telperion_materials::wgsl::CAMBIAL_SKIN,
             concat!(
-                include_str!("shaders/chart.wgsl"),
-                include_str!("shaders/lenticel.wgsl"),
-                include_str!("shaders/bark.wgsl")
-            ),
-            include_str!("shaders/forest_fell.wgsl"),
-            include_str!("shaders/bark_storage.wgsl"),
-            include_str!("shaders/forest_sunlight.wgsl"),
-            include_str!("shaders/forest_wood.wgsl")
-        )
-    ))
+                concat!(
+                    include_str!("shaders/chart.wgsl"),
+                    include_str!("shaders/lenticel.wgsl"),
+                    include_str!("shaders/bark.wgsl")
+                ),
+                include_str!("shaders/forest_fell.wgsl"),
+                include_str!("shaders/bark_storage.wgsl"),
+                include_str!("shaders/forest_sunlight.wgsl"),
+                include_str!("shaders/forest_wood.wgsl")
+            )
+        ),
+        false,
+        peeling,
+    )
 }
 
 pub(crate) fn forest_foliage() -> String {
@@ -296,12 +318,9 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("developing_organ", foliage_variant(true)),
         ("wood", wood(false)),
         ("smooth wood", wood(true)),
-        ("exfoliating wood", exfoliating(wood(true))),
-        (
-            "exfoliating wood with burls",
-            exfoliating(wood_variant(true, true)),
-        ),
-        ("exfoliating forest", exfoliating(forest_wood())),
+        ("exfoliating wood", peeling_wood(false)),
+        ("exfoliating wood with burls", peeling_wood(true)),
+        ("exfoliating forest", forest_finish(true)),
         ("shadow", shadow()),
         ("select", select()),
         ("curve", curve(false, false)),

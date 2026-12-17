@@ -298,15 +298,15 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
             base_bark*mottle,mat.bark.w,youth,row,socket);
         if (grown<=0.0) {return shoot;}
     }
-    var peel: PeelResponse;
-    if (EXFOLIATION && mat.shedding[1].w > 0.0) {
-        let rows = mat.shedding;
-        peel = peel_response(arc, in.surface.x, radius, footprint, base_bark, rows[0], rows[1], rows[2], rows[3]);
-        if (peel.amount > 0.0) {
-            sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope);
-            sample.detail.z *= 1.0 - 0.58 * peel.fresh;
-        }
-    }
+    var peel: PeelResponse; // PEEL
+    if (mat.shedding[1].w > 0.0) { // PEEL
+        let rows = mat.shedding; // PEEL
+        peel = peel_response(arc, in.surface.x, radius, footprint, base_bark, rows[0], rows[1], rows[2], rows[3]); // PEEL
+        if (peel.amount > 0.0) { // PEEL
+            sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope); // PEEL
+            sample.detail.z *= 1.0 - 0.58 * peel.fresh; // PEEL
+        } // PEEL
+    } // PEEL
     let recess = max(-sample.height, 0.0);
     let cavity = sample.cavity;
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
@@ -315,7 +315,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let grain = 1.0 + sample.detail.z
         + 0.6 * mat.bark_extra.z * smoothstep(0.0, 0.02, mottle_scale) * sample.detail.w;
     var exposed = base_bark;
-    if (EXFOLIATION && peel.amount > 0.0) { exposed = mix(base_bark, peel.pigment, peel.amount); }
+    if (peel.amount > 0.0) { exposed = mix(base_bark, peel.pigment, peel.amount); } // PEEL
     var visibility = contact*cavity;
     let wood = exposed * mottle * grain + mat.bark_tint.rgb * sample.height;
     let patch_cover = cover * mat.lichen.w;
@@ -330,10 +330,10 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     // Slopes too fine for a normal broaden the reflected lobe instead.
     var rough = bark_roughness(sample, mat.bark.w, mat.bark_profile.w,
         furrow, age, patch_cover, damp);
-    if (EXFOLIATION && peel.amount > 0.0) {
-        rough = max(0.18, rough - 0.19 * peel.fresh);
-        visibility *= 1.0 - peel.shadow;
-    }
+    if (peel.amount > 0.0) { // PEEL
+        rough = max(0.18, rough - 0.19 * peel.fresh); // PEEL
+        visibility *= 1.0 - peel.shadow; // PEEL
+    } // PEEL
     let ridge_mature = bark_relief(radius, mat.bark_profile.x)
         * smoothstep(0.015, 0.032, mat.bark_profile.x)
         * smoothstep(0.02, 0.12, furrow);

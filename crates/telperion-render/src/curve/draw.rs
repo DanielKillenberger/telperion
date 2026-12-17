@@ -73,7 +73,7 @@ impl CurveDraw {
                 let shader = crate::shaders::module(
                     &gpu,
                     "shedding bark",
-                    crate::shaders::exfoliating(crate::shaders::wood_variant(true, burls)),
+                    crate::shaders::peeling_wood(burls),
                 );
                 Self::lit(&gpu, &layouts.each_ref().map(Some), &shader, surface)
             }))

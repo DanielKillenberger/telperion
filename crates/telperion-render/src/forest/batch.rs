@@ -179,11 +179,7 @@ impl ForestBatch {
         let peeling_module = {
             let gpu = gpu.clone();
             std::sync::Arc::new(crate::wood::OnDemand::new(Box::new(move || {
-                shaders::module(
-                    &gpu,
-                    "forest shedding bark",
-                    shaders::exfoliating(shaders::forest_wood()),
-                )
+                shaders::module(&gpu, "forest shedding bark", shaders::forest_finish(true))
             })))
         };
         let lit_fade_stage = Stage {
