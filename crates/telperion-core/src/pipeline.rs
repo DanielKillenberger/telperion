@@ -306,6 +306,29 @@ pub(crate) fn from_tree(
     crate::memory::stage::at(crate::memory::stage::CLOTHE);
     let inputs = Inputs::grown(family, tree);
     clothe(tree, &inputs)?;
+    #[cfg(feature = "geometry")]
+    if !tree.wood_blooms.is_empty() && (request.leaves || request.field.is_some()) {
+        let surface = &inputs.surface;
+        let selected = tree
+            .wood_blooms
+            .iter()
+            .map(|b| tree.nodes[b.bloom.node as usize].identity)
+            .collect();
+        let bark = surface::AttachmentSurface::selected_with_extra(
+            tree,
+            surface.height,
+            &surface.params,
+            surface.extra,
+            Some(&selected),
+        )?;
+        for bud in &mut tree.wood_blooms {
+            bud.seat = bark
+                .point(bud.bloom.node as usize, bud.origin, bud.outward, bud.radius)
+                .ok_or(crate::Error::InvalidInput(
+                    "old wood bud has no bark contact",
+                ))?;
+        }
+    }
     fitted(tree);
     // The skeleton's time keeps the clothing it always held.
     let grown = (request.clock)();

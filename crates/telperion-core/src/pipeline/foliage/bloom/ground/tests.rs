@@ -149,3 +149,57 @@ fn a_thick_pedicel_rests_with_its_floret() {
         assert!(v.y >= -BELOW, "a pedicel stands {} below", v.y);
     }
 }
+
+#[test]
+fn fruit_keeps_its_pedicels_on_a_low_hanging_rachis() {
+    let (mut tree, mut p) = seated(0.16);
+    tree.nodes[1].radius = 0.008;
+    p.rachis = 0.68;
+    p.pedicel = 0.1;
+    p.ovary_expansion = 7.6;
+    p.fruit_set = 1.;
+    p.season_advance = 0.55;
+    let inst = place_in(&tree, &p, None, within()).unwrap();
+    let element = element(&p).unwrap();
+    let rachis = inst.len() - 1;
+    let m = inst.matrix(rachis);
+    let heading = Vec3::new(m[4].into(), m[5].into(), m[6].into()).normalized();
+    let seat = inst.position(rachis);
+    let axis = Axis::laid(seat, heading, &p);
+    let share = f64::from(inst.development[rachis][3]) / 255.;
+    assert!(share > 0. && share < 1.);
+    for i in 0..rachis {
+        let m = inst.matrix(i);
+        let dir = Vec3::new(m[4].into(), m[5].into(), m[6].into()).normalized();
+        let foot = inst.position(i) - dir * (p.pedicel * share);
+        let (at, _) = axis.at((i as f64 + 0.5) / p.florets);
+        assert!(foot.distance(seat.lerp(at, share)) < 0.002);
+        for v in 0..element.positions.len() {
+            assert!(inst.organ_vertex(&element, i, v).y >= -BELOW);
+        }
+    }
+}
+
+#[test]
+fn fruit_that_never_sets_does_not_lift_a_low_flower() {
+    let (tree, mut p) = seated(0.12);
+    p.ovary_expansion = 12.;
+    p.stagger = 0.;
+    let plain = place_in(&tree, &p, None, within()).unwrap();
+    p.fruit_set = 0.0001;
+    let active = place_in(&tree, &p, None, within()).unwrap();
+    assert_eq!(plain.leaves, active.leaves);
+    for petal_widest in [0.25, 0.7, 0.95] {
+        for petal_notch in [0., 0.05, 0.5] {
+            for ovary_expansion in [0.01, 4., 12.] {
+                element(&BloomParams {
+                    petal_widest,
+                    petal_notch,
+                    ovary_expansion,
+                    ..p
+                })
+                .unwrap();
+            }
+        }
+    }
+}

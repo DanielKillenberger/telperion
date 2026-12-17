@@ -103,7 +103,9 @@ impl Skin {
         let (step, error) = match remaining {
             0 => (1, 0.),
             1 => (2, 0.08),
-            _ => (4, 0.30),
+            // Extra petal levels (e.g. a notch) may reuse this skin, but
+            // their combined error ladder must remain strictly ordered.
+            n => (4, 0.30 + 0.01 * (n - 2) as f64),
         };
         self.triangles(indices, step);
         self.radius * error

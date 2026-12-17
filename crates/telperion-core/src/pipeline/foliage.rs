@@ -280,7 +280,8 @@ impl Instances {
         transform_point(&self.matrix(instance), element.positions[vertex] * factor)
     }
 
-    /// Exact bounds of transformed leaf vertices, and of the stalks an organ
+    /// Exact bounds of transformed leaf vertices. For developing organs use
+    /// the conservative full element envelope, including the stalks an organ
     /// element lays from each origin (`Element::stalk`); None for empty
     /// foliage.
     pub fn bounds(&self, element: &Element) -> Result<Option<Bounds>> {
@@ -289,7 +290,7 @@ impl Instances {
         self.bounds_validated(element)
     }
 
-    /// Exact bounds assuming `self.validate()` and `element.validate()` already passed.
+    /// Bounds assuming `self.validate()` and `element.validate()` already passed.
     pub(crate) fn bounds_validated(&self, element: &Element) -> Result<Option<Bounds>> {
         let Some(&first) = element.positions.first() else {
             return Ok(None);

@@ -9,6 +9,7 @@ mod bloom;
 pub struct WoodBloom {
     pub bloom: Bloom,
     pub key: u64,
+    pub origin: crate::math::Vec3,
     pub seat: crate::math::Vec3,
     pub outward: crate::math::Vec3,
     pub radius: f64,

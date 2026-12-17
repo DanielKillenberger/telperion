@@ -84,10 +84,14 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
   function foliage(batch: TreeOutput["foliage"] | TreeOutput["organ"], bloom: boolean) {
     if (!batch?.reference) return;
     // Use the generated prototype's length, including any override.
-    let length = 0;
+    let length = 0, skinRadius = 0, skinHeight = 0;
     const state = bloom ? tree.organ?.development : undefined;
     for (let i = 1; i < batch.positions.length; i += 3) {
-      if (state && tree.organ?.coords?.[(i - 1) / 3 * 2] === 2) continue;
+      if (state && tree.organ?.coords?.[(i - 1) / 3 * 2] === 2) {
+        skinRadius = Math.max(skinRadius, Math.abs(batch.positions[i - 1]));
+        skinHeight = Math.max(skinHeight, batch.positions[i]);
+        continue;
+      }
       length = Math.max(length, batch.positions[i]);
     }
     for (let i = 0; i < batch.leaves.length / LEAF_WORDS; i++) {
@@ -101,10 +105,10 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
       const axis: Vector = leafRotation(words)[1];
       const light = 1.05 + 0.83 * (y - bottom) / (top - bottom || 1) + 0.42 * axis[1] - 0.35 * axis[0];
       if (state) {
-        const radius = family.bloom.petalLength * family.bloom.ovaryExpansion
-          * leafScale(words) * ((state[i] >>> 8) & 255) / 255;
+        const growth = leafScale(words) * ((state[i] >>> 8) & 255) / 255;
+        const radius = skinRadius * growth;
         if (radius) {
-          const centre = radius * family.bloom.axialExpansion;
+          const centre = 0.5 * skinHeight * growth;
           dab(cx + (x + centre * axis[0]) * scale, cy - (y + centre * axis[1]) * scale,
             z + centre * axis[2], Math.max(0.65, radius * scale),
             palette.fruit(((state[i] >>> 16) & 255) / 255), light);

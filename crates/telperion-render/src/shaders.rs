@@ -68,23 +68,14 @@ pub(crate) fn foliage_variant(developing: bool) -> String {
         "{LEAF}\n{UNIT}\n{stalk}\n{}",
         include_str!("shaders/foliage.wgsl")
     ));
-    // Sessile fruit has no rachis, but still follows its limb rigidly.
-    // Exclude the two leaf-only displacement blocks from this variant.
-    let mut leaf = false;
-    source
-        .split_inclusive('\n')
-        .filter(|line| {
-            if !developing {
-                return !line.trim_end().ends_with("// FRUIT");
-            }
-            leaf |= line.trim_end().ends_with("// LEAF");
-            let keep = !leaf;
-            if line.trim() == "}" {
-                leaf = false;
-            }
-            keep
-        })
-        .collect()
+    if developing {
+        source
+    } else {
+        source
+            .split_inclusive('\n')
+            .filter(|line| !line.trim_end().ends_with("// FRUIT"))
+            .collect()
+    }
 }
 
 // Strip the additional varying and every use at source, so even a

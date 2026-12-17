@@ -202,3 +202,21 @@ describe("buildThreeTree refuses what it cannot draw", () => {
     expect(() => buildThreeTree(wood(), broken)).toThrow("Family material row hueRangeHigh is not a finite number");
   });
 });
+
+it("develops ripe skin in the same Three.js instanced flower and shadow draw", () => {
+  const family = structuredClone(PRESETS.find(p => p.id === "yoshino-cherry")!);
+  family.age = 12;
+  Object.assign(family.bloom, { fruitSet: 1, seasonAdvance: 0.55, rachis: 0 });
+  const output = engine.build(family, { foliage: true, motion: true });
+  const tree = buildThreeTree(output, family);
+  const { flowers } = parts(tree);
+  expect(flowers!.count).toBe(output.organ!.development!.length);
+  const morph = new Mesh(flowers!.geometry, flowers!.material);
+  flowers!.getMorphAt(0, morph);
+  expect(morph.morphTargetInfluences!.slice(0, 2)).toEqual([1, 0]);
+  expect(morph.morphTargetInfluences![2]).toBeCloseTo(((output.organ!.development![0] >>> 16) & 255) / 255);
+  expect(flowers!.customDepthMaterial).toBeDefined();
+  expect(flowers!.customDistanceMaterial).toBeDefined();
+  expect(flowers!.geometry.morphAttributes.color).toHaveLength(3);
+  tree.dispose();
+});

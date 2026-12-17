@@ -160,3 +160,19 @@ one optional attribute and manual time sampling. A floret ripens at its
 own attachment on a twig or older wood. R1–R4 check continuity, 11 hashes,
 RTX cost, four consumers and six visual targets. R5 covers review and CI.
 Perennial wood and flowering migration stay separate. The host approved the wires, clock and renderer scope on 17 Dec 2026.
+
+## Review decisions · 17 Dec 2026
+
+The host approved four refinements after the paired RTX close-ups and round
+one review. Old-wood buds use the transported segment side and ray contact
+against the swept bark. At ground contact the developing cluster uses one
+clearance share about its fixed seat, including the reconstructed stalks.
+This keeps the joints together. Ordinary blossoms keep their ground rest.
+
+Forest previously sent leaf uniforms to its promoted organ buffer. Correct
+that pre-existing defect for every promoted organ so a trace of fruit set
+cannot change the colour of all the flowers. This intentionally corrects
+Forest flower pixels. The generated preset bytes and Hero controls must
+still match. The published Three.js adapter also consumes the active Wasm
+attribute in the existing instanced draw, using relative morph targets for
+development before motion and shadow projection.

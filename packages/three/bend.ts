@@ -120,7 +120,9 @@ export function bendVertexShader(source: string): string {
   let bent = after(source, "#include <common>", DECLARATIONS);
   bent = after(bent, "void main() {", LIMB);
   bent = after(bent, "#include <beginnormal_vertex>", NORMAL);
-  return after(bent, "#include <begin_vertex>", POSITION);
+  // Apply motion to developed vertices in the surface and both shadow passes.
+  const initialized = after(bent, "#include <begin_vertex>", "");
+  return after(initialized, "#include <morphtarget_vertex>", POSITION);
 }
 
 /** Makes `material` draw its meshes bent by `uniforms`' poses. Every mesh it

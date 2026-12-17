@@ -55,7 +55,13 @@ pub(super) fn place(
                     break;
                 }
                 let axis = delta.normalized();
-                let outward = axis.perpendicular().rotate(axis, roll + j as f64 * turn);
+                let [_, _, _, x, y, z] = tree.frames[node];
+                let side = crate::math::Vec3::new(x.into(), y.into(), z.into());
+                let transverse = side - axis * side.dot(axis);
+                if transverse.length_squared() < 1e-20 {
+                    break;
+                }
+                let outward = transverse.normalized().rotate(axis, roll + j as f64 * turn);
                 let f = (distance / step).clamp(0., 1.);
                 let r = end.start_radius + (end.radius - end.start_radius) * f;
                 let seat = start.position + delta * f + outward * r;
@@ -79,6 +85,7 @@ pub(super) fn place(
                         share,
                     },
                     key,
+                    origin: start.position + delta * f,
                     seat,
                     outward,
                     radius: r,
@@ -132,12 +139,25 @@ fn fruit_on_living_wood_is_repeatable_without_terminal_flowers() {
     for (x, y) in a.nodes.iter().zip(&base.skeleton.tree.nodes) {
         assert_eq!((x.position, x.radius), (y.position, y.radius));
     }
+    let inputs = crate::pipeline::input::Inputs::grown(&family, a);
+    let surface = &inputs.surface;
+    let contacts = crate::pipeline::surface::AttachmentSurface::selected_with_extra(
+        a,
+        surface.height,
+        &surface.params,
+        surface.extra,
+        None,
+    )
+    .unwrap();
     for bud in seats {
         let end = &a.nodes[bud.bloom.node as usize];
         let start = &a.nodes[end.parent.unwrap() as usize];
         let axis = (end.position - start.position).normalized();
         assert!(axis.dot(bud.outward).abs() < 1e-10);
-        assert!(((bud.seat - start.position).dot(bud.outward) - bud.radius).abs() < 1e-9);
+        let seat = contacts
+            .point(bud.bloom.node as usize, bud.origin, bud.outward, bud.radius)
+            .unwrap();
+        assert!(seat.distance(bud.seat) < 1e-9);
     }
     let organs = &full.outputs.organ.as_ref().unwrap().instances;
     assert!(!organs.is_empty());

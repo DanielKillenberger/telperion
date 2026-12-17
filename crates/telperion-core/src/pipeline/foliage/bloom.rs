@@ -315,6 +315,7 @@ fn matrices(
 /// its seat, and the stored box's position code in y.
 struct Ground {
     corners: [Vec3; 8],
+    skin: Vec3,
     tube: f64,
     reach: f64,
     step: f64,
@@ -323,12 +324,22 @@ struct Ground {
 impl Ground {
     fn of(e: &Element, p: &BloomParams, step: f64) -> Self {
         let first = e.positions.first().copied().unwrap_or(Vec3::ZERO);
-        let (lo, hi) = e.positions.iter().fold((first, first), |(lo, hi), v| {
-            (
-                Vec3::new(lo.x.min(v.x), lo.y.min(v.y), lo.z.min(v.z)),
-                Vec3::new(hi.x.max(v.x), hi.y.max(v.y), hi.z.max(v.z)),
-            )
-        });
+        let petal_count = if fruit::active(p) {
+            e.coords
+                .chunks_exact(2)
+                .position(|c| c[0] == 2.)
+                .unwrap_or(e.positions.len())
+        } else {
+            e.positions.len()
+        };
+        let (lo, hi) = e.positions[..petal_count]
+            .iter()
+            .fold((first, first), |(lo, hi), v| {
+                (
+                    Vec3::new(lo.x.min(v.x), lo.y.min(v.y), lo.z.min(v.z)),
+                    Vec3::new(hi.x.max(v.x), hi.y.max(v.y), hi.z.max(v.z)),
+                )
+            });
         let corners = std::array::from_fn(|k| {
             Vec3::new(
                 if k & 1 == 0 { lo.x } else { hi.x },
@@ -337,8 +348,16 @@ impl Ground {
             )
         });
         let radius = corners.iter().map(|c| c.length()).fold(0.0, f64::max);
+        let r = if fruit::active(p) {
+            p.petal_length * p.ovary_expansion
+        } else {
+            0.
+        };
+        let skin = Vec3::new(r, 2. * r * p.axial_expansion, r);
+        let radius = radius.max(skin.length());
         Self {
             corners,
+            skin,
             tube: 0.5 * p.stamen_width,
             reach: stalk_reach(p) + radius * (1.0 + p.scatter),
             step,
@@ -458,13 +477,21 @@ fn inflorescence(
     // when the least aligned coordinate changes.
     let unloaded = (moment > 0.).then(|| Axis::laid(seat, heading, p));
     let heading = fruit::sag(heading, moment);
-    let emergence = if bud.is_some() { grown } else { 1. };
+    let encode = |v: f64| (v * 255.).round() as u8;
+    let emergence = if bud.is_some() {
+        f64::from(encode(grown)) / 255.
+    } else {
+        1.
+    };
+    if emergence == 0. {
+        return Ok(());
+    }
     let axis = Axis::laid(seat, heading, p);
     let low = ground.filter(|g| !g.clears(seat));
     let mut span = low.map(|_| ground::Span::of(seat, &axis.points));
     let first = out.len();
+    let mut fruiting = false;
     let roll = TAU * unit(key, ROLL);
-    let encode = |v: f64| (v * 255.).round() as u8;
     for i in 0..count {
         let (t, floret, vigour, fruit) = floret_at(i);
         let petals = vigour * season(p, now, unit(floret, OPENING));
@@ -507,11 +534,53 @@ fn inflorescence(
         let face = or(radial.cross(stalk), stalk.perpendicular());
         out.push((matrix(point, stalk, face, size)?, false));
         if let (Some(span), Some(g)) = (span.as_mut(), low) {
-            span.floret(seat, (at, g.tube), &out[out.len() - 1].0, &g.corners);
+            let m = &out[out.len() - 1].0;
+            let skin = encode(fruit.scale / size);
+            if skin == 0 {
+                span.floret(seat, (at, g.tube), m, &g.corners);
+            } else {
+                fruiting = true;
+                let petals = g
+                    .corners
+                    .map(|c| c * (f64::from(encode(petals / size)) / 255.));
+                let r = g.skin * (f64::from(skin) / 255.);
+                let skin = std::array::from_fn(|k| {
+                    Vec3::new(
+                        if k & 1 == 0 { -r.x } else { r.x },
+                        if k & 2 == 0 { 0. } else { r.y },
+                        if k & 4 == 0 { -r.z } else { r.z },
+                    )
+                });
+                span.floret(seat, (at, g.tube), m, &petals);
+                span.floret(seat, (at, g.tube), m, &skin);
+            }
         }
     }
+    let mut stalk_share = encode(emergence);
     if let (Some(span), Some(g)) = (span, low) {
-        ground::rest(seat, &span, &mut out[first..], g.step);
+        if fruiting || bud.is_some() {
+            // Scale the entire low cluster about its fixed seat. Rotating
+            // only the florets would leave pedicels off the hanging axis.
+            let clearance = span.clearance(seat, g.step);
+            stalk_share = (emergence * clearance * 255.).floor() as u8;
+            if stalk_share == 0 {
+                out.truncate(first);
+                data.truncate(first);
+                return Ok(());
+            }
+            let share = f64::from(stalk_share) / (255. * emergence);
+            for ((m, _), state) in out[first..].iter_mut().zip(&mut data[first..]) {
+                let origin = Vec3::new(m[12].into(), m[13].into(), m[14].into());
+                let point = seat.lerp(origin, share);
+                (m[12], m[13], m[14]) = (point.x as f32, point.y as f32, point.z as f32);
+                for c in &mut m[..12] {
+                    *c *= share as f32;
+                }
+                state[3] = stalk_share;
+            }
+        } else {
+            ground::rest(seat, &span, &mut out[first..], g.step);
+        }
     }
     // The rachis the florets stand on, where any does: at the tip along the
     // shoot, its scale the seat's radius the rachis tapers from.
@@ -520,7 +589,7 @@ fn inflorescence(
         let radius = bud.map_or(node.radius, |b| b.radius.min(p.stamen_width * 3.));
         out.push((matrix(seat, heading, face, radius)?, true));
         if developmental {
-            data.push([0, 0, 0, encode(emergence)]);
+            data.push([0, 0, 0, stalk_share]);
         }
     }
     Ok(())

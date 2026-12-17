@@ -113,7 +113,10 @@ fn vertex(
     var expanded = position;
     var leaf_pos = position;
     let leaf_nrm = normal;
-    if (!is_clay() && !organ && !stalk && coord.x > 0.0) { // LEAF
+    let skin = template_uv.x == 2.0; // FRUIT
+    if (!is_clay() && !organ && !stalk && coord.x > 0.0
+        && !skin // FRUIT
+    ) {
         let delta = leaf_offset(sheet, leaf_nrm, coord.x, offsets, u.lichen_detail.z);
         expanded += delta;
         leaf_pos = expanded;
@@ -122,7 +125,6 @@ fn vertex(
         leaf_pos += normalize(leaf_nrm) * curl.x;
     }
     let organ_state = unpack4x8unorm(sky_vis_buf[id * 2u]); // FRUIT
-    let skin = template_uv.x == 2.0; // FRUIT
     if (!stalk) { // FRUIT
         leaf_pos *= select(organ_state.x,organ_state.y,skin); // FRUIT
     } // FRUIT
@@ -161,7 +163,9 @@ fn vertex(
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
         let xform = blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z);
-        if (!organ && !stalk) { // LEAF
+        if (!organ && !stalk
+            && !skin // FRUIT
+        ) {
             let q_hinge = leaf_hinge_quat(seat, id, u.wind.w, xform.gust, u.motion_branch.z);
             let local_pos = qrot(q_hinge, leaf_pos * leaf_draw_scale);
             let local_nrm = qrot(q_hinge, leaf_nrm);

@@ -4,7 +4,8 @@
 //! as the eight corners: its axis's samples, each floret's element corners
 //! and each pedicel's ends. The rachis the renderer rebuilds from the seat
 //! is not turned; its vertices are kept off the ground where they are drawn
-//! (`stalk.wgsl`).
+//! (`stalk.wgsl`). Developing clusters instead share one clearance
+//! scale for the floret and the entire articulated stalk.
 use super::super::rest::{best, margin, turned, upright};
 use super::Matrix;
 use crate::math::Vec3;
@@ -52,6 +53,16 @@ impl Span {
         for c in element {
             self.take(super::super::transform_point(m, *c) - seat);
         }
+    }
+
+    /// Largest share of this cluster that clears the soil without
+    /// separating its joints. The shader uses the same share on the axis.
+    pub(super) fn clearance(&self, seat: Vec3, step: f64) -> f64 {
+        if self.lo.y >= 0. {
+            return 1.;
+        }
+        let reach = self.corners().iter().map(|v| v.length()).fold(0., f64::max);
+        ((seat.y - margin(step, reach)) / -self.lo.y).clamp(0., 1.)
     }
 
     fn corners(&self) -> [Vec3; 8] {
