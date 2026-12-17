@@ -1,10 +1,14 @@
-# Twig parity · Phase 1 · 17 Dec 2026
+# Twig parity · 17 Dec 2026
+
+[Final RTX measurements and validation](#final-checks-at-d161feecc) · [Matched views](#paired-images) · [Hero bare](sheet1024bare.jpg) · [Hero leafed](sheet1024leaf.jpg) · [Forest bare](sheet1024forestbare.jpg) · [Forest leafed](sheet1024forest.jpg)
+
+## Phase 1
 
 At eaac34859fa7c1b10d593ec9c22a5c5f1f67d63d both cameras already surface live curves. The clearest difference is a closed flat disk in Hero versus a tube with no ordinary end face in Forest. Fine forks miss structural contact blending in both. A blanket increase in tessellation would keep both defects.
 
 ## What the RTX showed
 
-NVIDIA GeForce RTX 3080, Vulkan 620.85.02. All builds and GPU jobs used `telperion-heavy 8 --threads 2 --`, ci profile. Unchanged production sources. No 1,024-tree captures. Inspected both contact sheets and individual beech and oak details. Files below are local to this worktree under `.flow/evidence/gpu-twig-quality-parity/raw/`.
+NVIDIA GeForce RTX 3080, Vulkan 620.85.02. The audit builds and GPU jobs used `telperion-heavy 8 --threads 2 --`, ci profile. Unchanged production sources. No 1,024-tree captures. Inspected both contact sheets and individual beech and oak details. Files below are local to this worktree under `.flow/evidence/gpu-twig-quality-parity/raw/`.
 
 - `terminal/{preset}-{socket,tip}-{bare,leaf,forest}.png` (36). First two states use Renderer. Third uses one tree in ForestRenderer at the same pose, Hero tier confirmed in all 12. See `terminal/sheet.jpg` in bare, leaf, Forest order. Especially `terminal/oregon-white-oak-tip-{leaf,forest}.png` — Hero curves through the right elbow, Forest facets it and shows a black opening at centre. Compare the straight-sided, almost uniform shaft with the textured bearer. The oak socket has an abrupt boundary. Beech and spruce have rod-like, square ends. Birch and willow retain slender silhouettes. Telperion bare shows an especially distinct bright cap. Leaves obscure several views including the Telperion socket, so those frames establish occlusion only.
 - `{preset}-{socket,tip}-{bare,leaf}.png` (24) and `sheet.jpg` include internal run ends. Inspect `european-beech-tip-bare.png` for a bright flat face, `silver-birch-socket-bare.png` for abrupt material change and `weeping-willow-tip-bare.png` for the intersecting joint. The oak and birch bare tip overview had transient scales 2 and 8. Use the settled terminal set for comparisons (scale 1, zero overruns).
@@ -71,7 +75,7 @@ Development probes only, GPU ms on the RTX 3080. The locked comparison still req
 
 The adaptive CPU reference and GPU share the curve. The separate fixed CPU export sweeps one ring per node plus two fan centres, with node contacts indexed against that layout (C/surface/rings.rs:231–253,526–530,575–590 and C/surface/build.rs:384–472). Its five arrays need 21 bytes per vertex plus 2 bytes per index (C/surface.rs:129–150). The age-40 oak seed 11 census (`raw/footprint.rs`, `raw/footprint.log`) found 7,552 runs, 7,516 shoot links and 5,363 free tips. Existing static buffers total 9,676,644 bytes. Each additional ring adds a six-index strip per side. Even with only three sides, **one** extra ring per free tip would therefore add 530,937 bytes before chunk splits, and another per exit would add 744,084. At a 12-side ceiling those figures are 1,425,534 and 2,228,160 bytes. This cost is independent of the Forest link table (30,208 bytes of entries, plus header if absent) and does not apply to the GPU upload. No extra rings have been inserted into that fixed export. Host approved retaining the fixed export’s contact and size contract on 17 Dec 2026. Adaptive CPU parity uses Curve::tessellate.
 
-### Review and measurements in progress
+### Early review and measurements
 
 In trial ft9 the shared bark sample and unchanged wide shadow taps measured stationary wide at 1.030 → 1.023 ms, oak 2.839 → 2.738, birch 4.262 → 3.838, spruce 7.282 → 7.010. Moving establishing surfacing measured 0.671 → 0.401 ms. One development pair only, before the review changes. The later candidate must still pass the formal protocol.
 
@@ -142,3 +146,58 @@ In [the first CI run](https://github.com/DanielKillenberger/telperion/actions/ru
 The full local gate on 9789b9137 ran 1,301 nextest cases in 937.309 seconds. 1,292 passed, nine failed and 58 were skipped. Besides the seven previously reported GPU cases and the sapling expectation above, eight_tree_shadow_is_identical_when_detail_arrives_before_promotion detected 238 changed pixels in an eight-tree Mid view after a detail page arrived. The new detail surface made selecting the staged geometry visible even when fine wood was at zero blend. The arena now keeps the base curve on a streamed non-Hero at zero blend. A Hero or a retiring tree with a positive blend can still draw the detail page. Re-running the same test on Vulkan recorded **zero changed pixels** and delta (0.0, 0.0), including the existing cached and rebuilt shadow checks. See raw/prewarm-abba13.log. No change to non-streamed recipe selection.
 
 The first direct Chromium readback of the updated profile path returned identical PNG bytes on the two visits to Hero and on the two stationary frames (raw/grove-{close-0,close-1,stop,still}-canvas.png). Unlike the page screenshot, the canvas readback includes the wood. Discarded raw/abba12 before completion because the ongoing local GPU suite appeared in its telemetry. New measurements must follow that suite.
+
+## Final checks at d161feecc
+
+### Studio and eight-tree Grove
+
+Rebuilt render Wasm and repeated the live check after the staged-detail fix. The same headless NVIDIA Vulkan adapter and the actual WebGPU canvases produced the following results (raw/live.log). Studio beech showed 66,616 foliage instances. The 128×90 sample changed from −1644412640 to 974919638 when orbiting and zooming. The Grove started at zero Hero, three Mid and five Far. Both close visits had two Hero trees and identical full canvas PNGs (SHA-256 prefix a4083675efb93281). After turning off wind and releasing the camera, both the stop frame and the frame 60 updates later had two Hero and six Mid with a cached shadow. The PNGs were byte-identical (f9e4c273a9177fcf). The harness reported no page, console, request or HTTP errors. Inspected the canvas PNGs directly.
+
+The 96 native close-ups use settled trees. The two commits after the capture changed a test and kept the base page selected for streaming non-Hero trees at zero blend. Neither changes the settled capture path.
+
+### Local gate and reproduction
+
+Before the full gate, both generation_limit_guard and compile_size passed. The prescribed four-thread, 8 GB full gate on 9789b9137 failed rust-render as detailed above. The package check, 180 no-geometry core tests and all 663 Node tests passed. The seven remaining failures were compared with an independent build of the unmodified eaac34859 sources. The candidate counts below come from the full run. After the two fixes, the two originally failing cases, three neighboring streaming tests and both guards passed on d161feecc. The full suite was run once. See raw/{full-gate,prewarm-abba13,base-seven}.log.
+
+[CI at d161feecc](https://github.com/DanielKillenberger/telperion/actions/runs/50110784716) finished green. Eight successful jobs ran, including render and Node. The four core partitions, core without geometry and Wasm reused successful results from [the same inputs on 9789b9137](https://github.com/DanielKillenberger/telperion/actions/runs/50106755247). Verified the receipt keys for core (67d9c60f651b…) and Wasm (6ac0a274c916…) against that earlier run. This gives coverage of 14 checks across the runs.
+
+|Local failure|eaac34859|9789b9137|
+|---|---:|---:|
+|bark_resolution, oak grazing mean / p95|2.96522 / 12.75|2.96522 / 12.75|
+|felling, log pixels left / right|0 / 350|0 / 350|
+|foliage_select, unclamped close demand|62,438|62,438|
+|forest, 12 Mid draws|15|15|
+|lobe_shade, retained light|0.82|0.82|
+|prefix_lod, oak 0.25 / full|0.06320 / 0.04407|0.06326 / 0.04412|
+|thinning, reduced / full|0.0512 / 0.0395|0.0511 / 0.0395|
+
+All seven failed on the independent base as well. The prefix ratio rounded to 1.434 both times. The spruce grazing mean changed from 1.53347 to 1.52703, with p95 at 4.5. The pre-promotion shadow control passed on the base. No assertion threshold changed.
+
+### Final RTX block
+
+Rejected raw/abba13 during preflight. Another job sent GPU use to 94%. Discarded raw/abba14 during measurement when concurrent jobs included a GPU test at 53% SM. The gate was still active after the entire raw/abba15 wait, so that attempt took no timings. The optional process-name screen in raw/abba16 failed to parse. The utilization preflight passed, then bark_occlusion reached 66% SM alongside other tests. Stopped the block and corrected the process check. No readings from these attempts enter the table.
+
+**Result. All 14 medians met the zero-regression target.** Stationary wide tied at 1.028 ms at the example's 0.001 ms reporting precision. The ranges overlap. No margin or speed gain is established for this view. All 14 median p95 values were lower. In Hero close the draw cost rose 0.0287 ms, while surfacing fell 0.3289 ms. The moving wide view paid 0.230 ms for surfacing, down from 0.439 ms.
+
+On 17 Dec 2026 from 18:29:45 to 18:32:09 CET, raw/abba17 ran the 1080p protocol above, A eaac34859 and B d161feecc. Each of frames, forest_grove and the moving camera repeated ABBA ABBA AB in its own sequence under telperion-heavy 8 --threads 2. SHA-256, head, idle, gpu, pmon, paired outputs and checks remain under raw/abba17. The 25 consecutive preflight samples were 24 at 0% and one at 1%. GPU clocks ranged from 210 to 1,965 MHz including idle. No competing test, renderer or headless browser recorded SM use. Desktop Chrome recorded 39 nonzero samples. Its two largest single readings (63% and 32%) fell between runs with zero benchmark SM activity. Its highest simultaneous reading was 17%. Every Forest p95 was below 1.25 times that run's p50. No sample was removed.
+
+All Hero timestamps were valid, with 120 samples, 4× MSAA, unit scale, shadow casters and zero camera or sun overrun. Tier counts, draws and leaf counts matched across the ten repetitions of each grove view. Median fresh / warm Hero builds in ms were 331.2 / 89.8 for A and 342.8 / 91.3 for B. Median grove build and upload in seconds fell from 1.51 to 1.48 for stationary and 1.47 to 1.44 for moving.
+
+Times in ms. The first two columns show median frame p50 and full range over five runs per build. Each later time pair shows medians for A and B. Draw is Hero draw or Forest vegetation.
+
+|View|A ms [range]|B ms [range]|Δ %|p95 A/B|Draw A/B|Select A/B|Shadow A/B|Surface A/B|
+|---|---|---|---:|---|---|---|---|---|
+|Hero whole|2.5751 [2.5556–2.5766]|2.4177 [2.4161–2.4422]|-6.112|2.5848/2.4335|1.5708/1.5677|0.0100/0.0100|0.0000/0.0000|0.9948/0.8402|
+|Hero close|4.0077 [4.0044–4.0120]|3.7079 [3.7051–3.7325]|-7.481|4.0143/3.7161|2.1811/2.2098|0.0105/0.0105|0.0000/0.0000|1.8163/1.4874|
+|Still establishing-tiered|2.8230 [2.8040–2.8690]|2.7290 [2.7280–2.7430]|-3.330|2.8420/2.7530|2.8200/2.7270|0.0000/0.0000|0.0020/0.0020|0.0000/0.0000|
+|Still establishing-tiered-wind|3.1370 [3.1280–3.1880]|3.0250 [3.0100–3.0330]|-3.570|3.1890/3.0380|2.9620/2.8540|0.0000/0.0000|0.1740/0.1710|0.0000/0.0000|
+|Still wide-tiered|1.0280 [1.0280–1.0440]|1.0280 [1.0260–1.0300]|+0.000|1.0360/1.0320|1.0260/1.0250|0.0000/0.0000|0.0020/0.0020|0.0000/0.0000|
+|Still close-hero-oak|2.8510 [2.8460–2.8770]|2.7110 [2.6770–2.7140]|-4.911|2.8640/2.7200|2.8480/2.7070|0.0000/0.0000|0.0020/0.0020|0.0000/0.0000|
+|Still close-hero-birch|4.0550 [4.0210–4.0820]|3.8390 [3.8090–3.8810]|-5.327|4.0680/3.8700|4.0520/3.8370|0.0000/0.0000|0.0030/0.0020|0.0000/0.0000|
+|Still close-hero-spruce|7.3020 [7.3000–7.3150]|7.0380 [7.0320–7.0440]|-3.615|7.3890/7.0680|7.2990/7.0350|0.0000/0.0000|0.0020/0.0020|0.0000/0.0000|
+|Moving establishing-tiered|3.6050 [3.6010–3.6250]|3.2430 [3.2410–3.2630]|-10.042|3.8150/3.4200|2.8270/2.7240|0.0970/0.0970|0.0030/0.0030|0.6760/0.4170|
+|Moving establishing-tiered-wind|3.9210 [3.9190–3.9340]|3.5310 [3.5200–3.5430]|-9.946|3.9470/3.5530|2.9590/2.8450|0.0960/0.0960|0.1910/0.1730|0.6750/0.4160|
+|Moving wide-tiered|1.6680 [1.6650–1.6810]|1.4270 [1.4260–1.4320]|-14.448|1.6860/1.4410|1.0260/1.0160|0.1060/0.1060|0.1050/0.0830|0.4390/0.2300|
+|Moving close-hero-oak|3.5450 [3.5350–3.5580]|3.1740 [3.1700–3.1810]|-10.465|3.6020/3.2270|2.8230/2.6790|0.0840/0.0830|0.2060/0.1830|0.4260/0.2280|
+|Moving close-hero-birch|5.0470 [5.0280–5.0610]|4.5940 [4.5910–4.6110]|-8.976|5.1090/4.6410|4.0450/3.8300|0.0880/0.0890|0.2490/0.2300|0.6480/0.4350|
+|Moving close-hero-spruce|7.9410 [7.9230–8.0220]|7.5660 [7.5610–7.5810]|-4.722|8.1890/7.8120|7.4550/7.1730|0.0630/0.0630|0.0030/0.0030|0.3810/0.2930|
