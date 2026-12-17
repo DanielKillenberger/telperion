@@ -2051,7 +2051,7 @@ Propensity for successive shedding to reveal tissue of different ages.
 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
-- checked: Material site, rank 115, as invalid input `bark exfoliation`
+- checked: Material site, rank 119, as invalid input `bark exfoliation`
 - dormant: `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; dial: `material_exfoliation` (propensity for successive shedding to reveal tissue of different ages), window its bounds (validated bound), steps 0.1 and 0.2
 
@@ -2061,7 +2061,7 @@ Red reflectance of exposed bark during early oxidation.
 
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
-- checked: Material site, rank 116, as invalid input `bark peel early red`
+- checked: Material site, rank 120, as invalid input `bark peel early red`
 - dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; dial: `material_peel_early_red` (red reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
@@ -2071,7 +2071,7 @@ Green reflectance of exposed bark during early oxidation.
 
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
-- checked: Material site, rank 117, as invalid input `bark peel early green`
+- checked: Material site, rank 121, as invalid input `bark peel early green`
 - dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; dial: `material_peel_early_green` (green reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
@@ -2081,7 +2081,7 @@ Blue reflectance of exposed bark during early oxidation.
 
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
-- checked: Material site, rank 118, as invalid input `bark peel early blue`
+- checked: Material site, rank 122, as invalid input `bark peel early blue`
 - dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; dial: `material_peel_early_blue` (blue reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
@@ -2091,7 +2091,7 @@ Red reflectance of exposed bark during late oxidation.
 
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
-- checked: Material site, rank 119, as invalid input `bark peel late red`
+- checked: Material site, rank 123, as invalid input `bark peel late red`
 - dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; dial: `material_peel_late_red` (red reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
@@ -2101,7 +2101,7 @@ Green reflectance of exposed bark during late oxidation.
 
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
-- checked: Material site, rank 120, as invalid input `bark peel late green`
+- checked: Material site, rank 124, as invalid input `bark peel late green`
 - dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; dial: `material_peel_late_green` (green reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
@@ -2111,7 +2111,7 @@ Blue reflectance of exposed bark during late oxidation.
 
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
-- checked: Material site, rank 121, as invalid input `bark peel late blue`
+- checked: Material site, rank 125, as invalid input `bark peel late blue`
 - dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; dial: `material_peel_late_blue` (blue reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
