@@ -159,3 +159,12 @@ The first series met the active +15% budget. The dormant Hero median exceeded ze
 ### Studio harness
 
 Stock `npm run test:render` with RENDER_HEADLESS=1 and Chromium headless shell on the same Vite server passed 11 presets, age change, whole/bare/leaf views, and two timing and two orbit sessions. Each 601-frame orbit reported a worst wall interval of 16.8 ms. The stationary spruce session reported contention and is excluded from cost claims. The optional five-minute soak was off. These are live browser checks, separate from the native timing study.
+
+### Review before final timing
+
+Main Claude Fable 5.2 reviewed c554105af with three lenses, all NEEDS_WORK. Read-only, no changes to the checkout. The fixes below await host judgment. The first timing series and stills above describe that build. Stopped the queued gate and counterbalanced measurement before admission to avoid collecting stale results.
+
+- All three S1 findings agree. In grow/spray.rs the tiled path takes level 1 for the fine indices on every copy after the first. With four levels that is a filtered strip. The 7.51 test checked aggregate triangle growth only. Check each copy against the blade's index range.
+- Correctness S2. At full continuation caster_shape classifies the all-zero strip as a trailing connector, defeating the shadow scale correction on subsampled casters. The shadow shaders compare the vertex index with this cutoff.
+- Integration S2. The shared baked outline uses the original high-fullness margin even where a small pinnule's local coordinates sample only the base. Check a toothed 15z with base fullness 3. Integration S4 requests a grazing view at half continuation to inspect root contact. Integration S3 requests the module order check in rustfmt.
+- Contracts S2. The u32 check covers finest indices only. With four primary leaflets and the maximum aspect ratio, the joined middle and finest indices can exceed the representable range. Check before allocation. The reviewer also observed a threadlike 15z tip as well as the thin base.
