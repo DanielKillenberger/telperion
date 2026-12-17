@@ -78,3 +78,39 @@ In trial ft9 the shared bark sample and unchanged wide shadow taps measured stat
 At 13f2ebf51, the three resolved-shoot CPU fixtures passed, including 24 meridians of a loaded, furrowed, helical bearer. The Hero GPU/CPU comparison, exact sweep and leaf contacts, half-pixel reference, cut faces, Forest blend, packed wire round trips, shader validation and asynchronous neighbor update passed. The generation limit guard reported unclassified numerical and sampling checks, recorded in the inventory for recheck. The detail census measured 46,048 extra bytes before the review changes.
 
 The first review caught a wire compatibility error which round trips within one build would miss. A v7 packed tree needs the old site-only tail. Only the private promotion upload can consume shoot metadata. Other fixes separate continuing axes from exits, test thin free ends of thick leaders, return a closed face at fine run boundaries and include tangent deviation in simplification. The local parent profile covers gravity and the helical furrow law. A fine socket has no individual healed wound or vascular site table.
+
+## Reviewed fixes and candidate 0a724fc74
+
+Real sockets start at bearer spans, never an extension beyond a continuing end. Fine terminal status is independent of a run's largest radius. The Hermite bound applies to the same private detail segments as the shader, including a continuation with neither an exit nor a bud. At this revision four shoot-link tests including the upload census passed, as did both packed-wire round trips, both guards and the Forest GPU profile/closed-bud readback. The latter follows the existing explicit grow response before reading back. An earlier version of this test read an empty first allocation and failed. The four resolved-shoot fixtures, surface/leaf contacts, cut, shader, CPU/Hero comparison, half-pixel, async streaming and promotion tests passed during development. See raw/{narrow2,next,closure,sheets}.log.
+
+### Paired images
+
+All 96 PNGs are 1024×1024 under raw/{A1024,B1024}/{preset}-{socket,tip}-{bare,leaf,forestbare,forest}.png. First two suffixes are Hero, last two are Forest. A is eaac34859, B is 0a724fc74. Same seed, age and pose law as above, 12 matching camera records, all 24 Hero targets per build at scale 1 without overflow and 12 leafed Forest checks per build at Hero tier. Raw square.rs links against each checkout's own ci build. The four sheets show socket A and B, then tip A and B. Rows are beech, oak, birch, Telperion, spruce and willow.
+
+In the bare views the oak Forest end loses the dark opening, its bend and nearby hook now tracing the same shape as Hero. Telperion shows a rounded highlight in both paths. Beech's formerly planar end now rolls into shadow. Birch and willow retain their thin silhouettes. The willow socket remains dark where several stems overlap. The base tree's close, nearly parallel oak and willow shoots still cross. This change leaves their growth paths in place. Dense spruce sprays mask the smaller changes. Foliage covers the Telperion socket and willow tip in the leafed pairs, so these show occlusion only. Separate lighting and leaf detail in the two consumers prevent pixel equality.
+
+### Cost of the resolved wood
+
+The mature oak private detail upload grows from 30,991 to 32,459 32-byte entries and 21,714 to 22,238 eight-byte segments. The total increase is **51,168 bytes**, including the directory, links and retained points. Public v7 uses the original site directory. The initial eight-tree allocation reported by forest_grove grows from 262.34 to 262.64 MiB. The fine census below uses the same <14 mm emitted material radius and separate post-frame readbacks as the baseline. No new draws.
+
+|View|B vertices, fine / total|B fine triangles|A and B draws|
+|---|---:|---:|---:|
+|Hero whole|89,523 / 117,156|89,682|15|
+|Hero close|113,825 / 189,310|191,012|15|
+|Grove establishing, also wind|497,682 / 667,054|330,956|26|
+|Grove wide|54,927 / 156,214|36,232|22|
+|Grove close oak|156,350 / 273,603|107,880|26|
+|Grove close birch|674,338 / 853,385|455,532|24|
+|Grove close spruce|399,937 / 534,372|267,242|21|
+
+### Motion and stability
+
+Birch seed 203 and oak 407 at age eight, bare, 512², Hero and Forest. Repeat the socket camera and sight almost directly along the terminal axis (unit axis plus 0.02 times outward, normalized). Move the eye upward in twelve subpixel steps of distance/4,096, keeping the target fixed. On returning to the start **all eight candidate and eight baseline images matched their initial RGBA bytes exactly**. The largest single-step mean absolute difference across the central 192² RGB samples was 1.3054/255 in B and 1.3143/255 in A. B peaks for socket and tip in Hero then Forest were 1.3054/.1421 and 1.2775/.1161 for birch, .9107/.5519 and .8868/.5467 for oak. These are motion checks on these paths, not a universal bound on shimmer. See raw/motion{A,B}.log.
+
+### Formal GPU comparison
+
+The preliminary preflight with another browser active never entered measurement. Reject raw/abba2 despite all 14 medians being lower. It started at 17:15:00 CET after utilization readings of 1/1/4/5/5%, but pmon logged another headless render at up to 86% SM from 17:15:19 onward. The affected first stationary wide sample read 2.230 ms. Repeat all 30 executable invocations.
+
+Reject raw/abba3 too. The final five utilization readings before 17:18:29 were 0/2/0/2/5%, but chrome-headless used 15% SM at 17:19:45 and a second process used 26% at 17:20:37. The last wide B sample had a 3.164 ms p95. There were other headless renders during the pan. Keep no partial results.
+
+Block raw/abba4 stopped on the first A close. The frames example reported contention (p95 2.5 times the median) after five 0% idle readings. The GPU process list included moving_roots as the sample ended. Discarded.
