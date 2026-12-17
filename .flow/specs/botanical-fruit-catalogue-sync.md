@@ -23,3 +23,13 @@ math, the new petal surface and the shared Wasm linker flags.
   integration and requested no new renders or model review.
 
 See the [integration evidence](../evidence/botanical-fruit-maturation/RESULT.md#catalogue-integration).
+
+## Package build decision
+
+The first combined package exceeded the absolute Wasm ceiling by
+13,172 bytes. The host approved testing a compiler setting on the
+final package binding only. Keep native release settings, linker
+flags and every budget. Try level 2 first, then size optimization
+if headroom is below roughly 50 KB. Compare the raw and Brotli
+sizes, all eleven preset buffer digests, build times, package tests
+and dist. Report any runtime tradeoff to the host.
