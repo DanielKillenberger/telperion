@@ -348,3 +348,6 @@ mod olive;
 
 #[path = "umbellate_crown_release_gallery/knuckles.rs"]
 mod knuckles;
+
+#[path = "umbellate_crown_release_gallery/burls.rs"]
+mod burls;

@@ -242,3 +242,95 @@ fn the_ribbon_stroke_is_the_cpu_references() {
     let body = source.split("fn ribbon_width").nth(1).unwrap();
     assert!(!body.contains("0.46") && !body.contains("0.54"));
 }
+
+#[test]
+fn dormant_hero_has_no_maturity_transport_or_bark_calls() {
+    for smooth in [true, false] {
+        let dormant = crate::shaders::wood(smooth);
+        let active = crate::shaders::wood_variant(smooth, true);
+        assert!(!dormant.contains("in.maturity"));
+        assert!(!dormant.contains("@location(7) maturity"));
+        assert!(active.contains("in.maturity"));
+        for sites in [false, true] {
+            assert!(!crate::shaders::curve(sites, false).contains("ring_maturity"));
+        }
+        assert!(crate::shaders::curve(true, true).contains("pack_maturity(normal.x"));
+    }
+}
+
+#[test]
+fn cambial_maturity_survives_axis_normals_and_material_filtering() {
+    use crate::{buffer, shaders, Gpu};
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let emit = include_str!("shaders/curve_emit.wgsl");
+    let pack = &emit[emit.find("fn pack_maturity(").unwrap()..];
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id: vec3u) {
+    let code = id.x % 128u;
+    let axis = array(vec3f(0,1,0),vec3f(0,0,1),vec3f(-1,0,0),vec3f(1,0,0))[id.x/128u];
+    let x = pack_maturity(axis.x, f32(code)/127.0);
+    let p = vec3f(0.5);
+    let groove = bark_compression(p, f32(code)/127.0, 0.01, 0.04, -1.0);
+    let filtered = bark_compression(p, 0.5, 0.5, 0.04, -1.0) + bark_boss(p,0.30);
+    result[id.x] = vec4f(x, distance(axis, vec3f(x,axis.yz)), groove, filtered);
+}
+"#;
+    let source = [
+        telperion_materials::wgsl::MATERIAL_MATH,
+        telperion_materials::wgsl::CAMBIAL_SKIN,
+        pack,
+        probe,
+    ]
+    .join("\n");
+    let shader = shaders::module(&gpu, "maturity", source);
+    let pipeline = gpu
+        .device
+        .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("maturity"),
+            layout: None,
+            module: &shader,
+            entry_point: Some("probe"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+    let mut held = None;
+    buffer::reserve(
+        &gpu,
+        &mut held,
+        "maturity",
+        wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+        512 * 16,
+    );
+    let output = held.unwrap();
+    let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout: &pipeline.get_bind_group_layout(0),
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: output.buffer().as_entire_binding(),
+        }],
+    });
+    let mut encoder = gpu.encoder(&Default::default());
+    {
+        let mut pass = encoder.begin_compute_pass(&Default::default());
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.dispatch_workgroups(8, 1, 1);
+    }
+    gpu.submit([encoder.finish()]);
+    let raw = buffer::read(&gpu, &output).unwrap();
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    for (i, &[x, error, valley, filtered]) in rows.iter().enumerate() {
+        assert!(x.is_normal() && error < 0.001);
+        assert_eq!(x.to_bits() & 127, i as u32 % 128);
+        assert_eq!(filtered, 0.);
+        if matches!(i % 128, 0 | 127) {
+            assert_eq!(valley, 0.);
+        }
+    }
+    assert!(rows.iter().any(|v| v[2] > 0.7));
+}

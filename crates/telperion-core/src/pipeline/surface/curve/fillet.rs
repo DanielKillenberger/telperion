@@ -8,7 +8,7 @@ use std::f64::consts::TAU;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fillet {
     pub first: u32,
-    /// radius, start, end, cap, reserved, cap contraction, parent radius
+    /// radius, start, end, cap, local storage fraction, cap contraction, parent radius
     pub header: [f32; 7],
     /// s0, support, contact position, normal, inward tangent's opposite, strand signal,
     /// shared meridian slopes of s0, support and signal, packed parent chart
@@ -71,7 +71,7 @@ impl Fillet {
             && r >= 0.025
             && start >= cap
             && end > start
-            && a == 0.
+            && (0. ..=1.).contains(&a)
             && c > 0.
             && (0. ..=1.).contains(&b)
             && self.meridians.iter().any(|m| m[1] > 0.)

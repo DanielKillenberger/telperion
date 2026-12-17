@@ -10,6 +10,7 @@ struct Varying {
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     // A circle survives the shared wrap triangle; a scalar angle does not.
+    @location(7) maturity: f32, // BURL
     @location(6) parent: vec4f,
     @location(2) surface: vec3<f32>,
     @location(3) radius_height_sky: vec4<f32>,
@@ -75,6 +76,7 @@ fn vertex(
     out.normal = nrm;
     out.world = pos;
     out.radius_height_sky = vec4<f32>(radius, position.y, wood_sky, charts.share);
+    out.maturity = f32((bitcast<u32>(normal.x)) & 127u) / 127.0; // BURL
     out.parent = parent_varying(charts);
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
     return out;
@@ -321,6 +323,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let frame = bark_frame_collar(in.world, in.surface, radius, bark_relief(radius, u.bark_detail.x)*flow);
     let w = in.radius_height_sky.w;
     let parent = parent_frame(in.world, in.parent, w, bark_relief(in.parent.w/max(w, 0.001), u.bark_detail.x)*flow);
+    let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, u.bark_detail.x, base_normal.y, frame); // BURL
     var mat = hero_skin(in, frame, footprint, nx, ny);
     if (w > 0.001) {
         var bearer = in;
@@ -328,6 +331,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         bearer.radius_height_sky.x = parent.radius;
         mat = mix_skin(mat, hero_skin(bearer, parent.frame, parent.footprint, nx, ny), w);
     }
+    mat = apply_cambium(mat, relief, in.world, frame); // BURL
     let sample = mat.sample;
     let groove = mat.groove;
     let recess = max(-sample.height, 0.0);

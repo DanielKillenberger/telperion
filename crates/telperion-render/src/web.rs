@@ -208,7 +208,10 @@ fn frame_of(acquired: wgpu::CurrentSurfaceTexture) -> Result<wgpu::SurfaceTextur
 /// the browser refuses, or the device lost meanwhile, is the error by name.
 async fn compile_programs(gpu: &Gpu, sites: bool) -> Result<()> {
     let [validation, memory] = gpu.scopes();
-    crate::curve::passes(gpu, sites);
+    crate::curve::passes(gpu, sites, false);
+    if sites {
+        crate::curve::passes(gpu, true, true);
+    }
     // An active curve can start compilation while the page is accepting
     // other uploads. Only capture errors from these pipeline requests.
     let (memory, validation) = (memory.pop(), validation.pop());

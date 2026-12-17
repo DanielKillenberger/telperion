@@ -31,8 +31,7 @@ struct Lit {
 
 /// The pipelines the wood is drawn through.
 pub(crate) struct CurveDraw {
-    plain: Lit,
-    smooth: Lit,
+    lit: [[Lit; 2]; 2],
     clay_depth: wgpu::RenderPipeline,
     clay_shaded: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
@@ -55,7 +54,7 @@ impl CurveDraw {
         wind: &wgpu::BindGroupLayout,
         surface: Surface,
         output: Surface,
-        modules: [&wgpu::ShaderModule; 2],
+        modules: [&wgpu::ShaderModule; 4],
     ) -> Self {
         let empty_layout = gpu
             .device
@@ -116,8 +115,10 @@ impl CurveDraw {
             fragment,
         };
         Self {
-            plain: lit(modules[0]),
-            smooth: lit(modules[1]),
+            lit: [
+                [lit(modules[0]), lit(modules[1])],
+                [lit(modules[2]), lit(modules[3])],
+            ],
             clay_depth: prepass_pipeline(
                 gpu,
                 &groups,
@@ -201,7 +202,7 @@ impl CurveDraw {
         let Some(t) = &curve.camera else {
             return FrameStats::default();
         };
-        let lit = if smooth { &self.smooth } else { &self.plain };
+        let lit = &self.lit[curve.burls as usize][smooth as usize];
         pass.set_bind_group(1, wind, &[]);
         pass.set_vertex_buffer(0, t.vertices.slice(..));
         pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -226,7 +227,7 @@ impl CurveDraw {
         let Some(t) = &curve.camera else {
             return FrameStats::default();
         };
-        let lit = if smooth { &self.smooth } else { &self.plain };
+        let lit = &self.lit[curve.burls as usize][smooth as usize];
         pass.set_bind_group(1, wind, &[]);
         pass.set_vertex_buffer(0, t.vertices.slice(..));
         pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -253,7 +254,7 @@ impl CurveDraw {
         let Some(t) = &curve.camera else {
             return FrameStats::default();
         };
-        let lit = if smooth { &self.smooth } else { &self.plain };
+        let lit = &self.lit[curve.burls as usize][smooth as usize];
         let pipelines = if crossfade {
             [&lit.depth_fade, &lit.shaded_fade]
         } else {

@@ -151,6 +151,15 @@ fn forest_filleted_exit_accepts_parent_normal_at_weld() {
         "{at:?}"
     );
 
+    // A collar without any healed wounds still carries real tissue.
+    assert_eq!(at[10].to_bits() >> 24, 0);
+    let mut stored = c.clone();
+    stored.fillets[0].header[4] = 0.75;
+    let covered = vertices(&gpu, &stored);
+    assert!(bytemuck::cast_slice::<_, f32>(&covered)
+        .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+        .any(|v| charts(v).2 == 1. && v[10].to_bits() >> 24 == 95));
+
     // High in the canopy the old 11-bit mantissa could collapse two
     // nearby rings to the same row. Exercise the actual GPU encoder.
     let shift = 18.0033;
@@ -190,4 +199,36 @@ fn charts(v: &[f32]) -> ([f32; 3], [f32; 3], f32) {
         chart(v[7], (code >> 12) & 4095),
         (code >> 24) as f32 / 31.,
     )
+}
+
+#[test]
+fn storage_lip_carries_maturity_without_setting_the_hinge() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let mut curve = synthetic_curve(2, 0.5, true);
+    for pt in &mut curve.points {
+        pt.centre = Vec3::new(0., pt.along, 0.);
+        pt.radius = 0.5;
+    }
+    curve.sites.push(CambialSite {
+        first: 0,
+        direction: [1., 0., 0.],
+        along: 2.5,
+        span: 0.3,
+        amplitude: 0.1,
+        sharpness: 8.,
+        fold: 0.09,
+    });
+    let raw = vertices(&gpu, &curve);
+    let mut peak = 0;
+    for v in bytemuck::cast_slice::<_, f32>(&raw).chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize) {
+        let code = v[10].to_bits() >> 24;
+        assert!(code <= 96);
+        peak = peak.max(code);
+        if (v[6] - 2.5).abs() >= 0.3 {
+            assert_eq!(code, 0);
+        }
+    }
+    assert_eq!(peak, 95);
 }

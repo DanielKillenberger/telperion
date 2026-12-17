@@ -65,8 +65,24 @@ pub(crate) fn foliage() -> String {
     ))
 }
 
-/// The wood's stages, with smooth bark's terms or without them.
+// Strip the additional varying and every use at source, so even a
+// driver without constant propagation gets the original dormant path.
+fn specialize(source: String, burls: bool) -> String {
+    if burls {
+        return source;
+    }
+    source
+        .split_inclusive('\n')
+        .filter(|line| !line.trim_end().ends_with("// BURL"))
+        .collect()
+}
+
 pub(crate) fn wood(smooth: bool) -> String {
+    wood_variant(smooth, false)
+}
+
+/// The wood's stages, with smooth bark's terms or without them.
+pub(crate) fn wood_variant(smooth: bool, burls: bool) -> String {
     let stages = format!(
         "{}\n{}\n{}\n{}",
         concat!(
@@ -80,6 +96,11 @@ pub(crate) fn wood(smooth: bool) -> String {
     assert!(
         stages.contains(SMOOTH_ON),
         "the wood stages lost their switch"
+    );
+    let stages = format!(
+        "{}\n{}",
+        telperion_materials::wgsl::CAMBIAL_SKIN,
+        specialize(stages, burls)
     );
     if smooth {
         lit(&stages)
@@ -99,18 +120,21 @@ pub(crate) fn select() -> String {
     format!("{LEAF}\n{UNIT}\n{}", include_str!("shaders/select.wgsl"))
 }
 
-pub(crate) fn curve(sites: bool) -> String {
-    format!(
-        "const CAMBIAL_SITES: bool = {sites};\n{}\n{}\n{}\n{}\n{}",
-        include_str!("shaders/collar.wgsl"),
-        include_str!("shaders/ribbon.wgsl"),
-        include_str!("shaders/curve.wgsl"),
-        include_str!("shaders/curve_walk.wgsl"),
-        concat!(
-            include_str!("shaders/cambium.wgsl"),
-            include_str!("shaders/fillet.wgsl"),
-            include_str!("shaders/curve_emit.wgsl")
-        )
+pub(crate) fn curve(sites: bool, burls: bool) -> String {
+    specialize(
+        format!(
+            "const CAMBIAL_SITES: bool = {sites};\n{}\n{}\n{}\n{}\n{}",
+            include_str!("shaders/collar.wgsl"),
+            include_str!("shaders/ribbon.wgsl"),
+            include_str!("shaders/curve.wgsl"),
+            include_str!("shaders/curve_walk.wgsl"),
+            concat!(
+                include_str!("shaders/cambium.wgsl"),
+                include_str!("shaders/fillet.wgsl"),
+                include_str!("shaders/curve_emit.wgsl")
+            )
+        ),
+        burls,
     )
 }
 
@@ -138,13 +162,17 @@ pub(crate) fn forest_foliage_select() -> String {
 }
 
 pub(crate) fn forest_wood() -> String {
-    lit(concat!(
+    lit(&format!(
+        "{}\n{}",
+        telperion_materials::wgsl::CAMBIAL_SKIN,
         concat!(
-            include_str!("shaders/chart.wgsl"),
-            include_str!("shaders/bark.wgsl")
-        ),
-        include_str!("shaders/forest_fell.wgsl"),
-        include_str!("shaders/forest_wood.wgsl")
+            concat!(
+                include_str!("shaders/chart.wgsl"),
+                include_str!("shaders/bark.wgsl")
+            ),
+            include_str!("shaders/forest_fell.wgsl"),
+            include_str!("shaders/forest_wood.wgsl")
+        )
     ))
 }
 
@@ -227,8 +255,11 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("smooth wood", wood(true)),
         ("shadow", shadow()),
         ("select", select()),
-        ("curve", curve(false)),
-        ("curve with sites", curve(true)),
+        ("curve", curve(false, false)),
+        ("curve with sites", curve(true, false)),
+        ("curve with burls", curve(true, true)),
+        ("wood with burls", wood_variant(false, true)),
+        ("smooth wood with burls", wood_variant(true, true)),
         ("collider overlay", collider_overlay()),
         ("forest pack", forest_pack()),
         ("forest curve", forest_curve()),

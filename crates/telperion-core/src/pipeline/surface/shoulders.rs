@@ -104,7 +104,15 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> crate::Result<Paths>
 fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
     let d = super::rings::distances(tree)?;
     let mut out = Vec::new();
-    let mut add = |id: usize, i: usize, dir: Vec3, height: f64, span: f64, k: f64, fold: f64| {
+    let mut add = |id: usize,
+                   i: usize,
+                   dir: Vec3,
+                   height: f64,
+                   span: f64,
+                   k: f64,
+                   fold: f64,
+                   shift: f64,
+                   turn: f64| {
         let run = &paths.runs[id];
         let path = &paths.nodes[run.start..run.end];
         let node = path[i];
@@ -112,6 +120,11 @@ fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
         let axis = (pos((i + 1).min(path.len() - 1)) - pos(i - 1)).normalized();
         let projection = dir - axis * axis.dot(dir);
         let v = projection.normalized();
+        let v = if turn == 0. {
+            v
+        } else {
+            v * turn.cos_fixed() + axis.cross(v) * turn.sin_fixed()
+        };
         let r = tree.nodes[node].radius;
         let above = (pos(i).y - tree.nodes[0].position.y) / r;
         let amplitude =
@@ -120,7 +133,12 @@ fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
             out.push(CambialSite {
                 first: id as u32,
                 // The exit is higher than the socket on rising branches.
-                along: (d[node] + if fold == 0. { r * dir.dot(axis) } else { 0. }) as f32,
+                along: (d[node]
+                    + if fold == 0. {
+                        r * dir.dot(axis)
+                    } else {
+                        r * shift
+                    }) as f32,
                 direction: [v.x as f32, v.y as f32, v.z as f32],
                 span: span as f32,
                 amplitude: amplitude as f32,
@@ -149,6 +167,8 @@ fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
                     1.5 * r + 2.4 * b,
                     2.5 / (ratio + 0.27),
                     0.,
+                    0.,
+                    0.,
                 );
             }
         }
@@ -172,6 +192,40 @@ fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
                     r * (1.5 + size),
                     31. / (0.7 + size),
                     0.04,
+                    0.,
+                    0.,
+                );
+                // Uneven regrowth around the same wound. Keep the lineage
+                // independent of traversal order and the growth RNG.
+                let key = crate::tree::mix32(tree.key(node) ^ 0x6227_9a3b);
+                let t = 0.45 + 0.55 * f64::from(key >> 1) / f64::from(u32::MAX >> 1);
+                let side = if key & 1 == 0 { 1. } else { -1. };
+                let extent = size + 0.12;
+                let h =
+                    0.78 * r * w * c.healing.sqrt() * extent / (1. + extent * extent).sqrt() * t;
+                // The healing lip also carries tissue into cambium.wgsl.
+                let lip = 0.06 + 0.04 * w;
+                add(
+                    id,
+                    i,
+                    c.direction,
+                    h,
+                    (0.65 + 0.55 * t) * r,
+                    19. / t,
+                    lip,
+                    0.12,
+                    side * 0.14,
+                );
+                add(
+                    id,
+                    i,
+                    c.direction,
+                    0.58 * h,
+                    0.62 * r,
+                    38. / t,
+                    lip,
+                    -0.20,
+                    -side * 0.38,
                 );
             }
         }
