@@ -123,6 +123,30 @@ crate::catalogue::rows! {
             applies: "no age flowering",
             dial: FLOWERS,
         },
+        /// Share of petal length whose margins grow together into a tube.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub corolla_fusion: f64 = "corollaFusion" "share" Bounds::closed(0.0, 1.0) => [Plan] {
+            wire: 430,
+            check: input(Site::Bloom, 21, "bloom corolla fusion"),
+            applies: "no age flowering",
+            dial: FLOWERS,
+        },
+        /// How strongly upper lobes stand upright and lower lobes spread.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub bilateral_symmetry: f64 = "bilateralSymmetry" "share" Bounds::closed(0.0, 1.0) => [Plan] {
+            wire: 431,
+            check: input(Site::Bloom, 22, "bloom bilateral symmetry"),
+            applies: "no age flowering",
+            dial: FLOWERS,
+        },
+        /// Relative growth of the lower lip, weighted by bilateral symmetry.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub lower_lip_scale: f64 = "lowerLipScale" "share" Bounds::closed(-0.5, 1.5) => [Plan] {
+            wire: 432,
+            check: input(Site::Bloom, 23, "bloom lower lip scale"),
+            applies: "no age flowering, or bilateral symmetry zero",
+            dial: FLOWERS,
+        },
         /// Stamens in a floret, a ring of filaments standing up inside its
         /// petals. The fractional part is the last stamen's size, so a walk
         /// across counts grows one in by degree; zero is none.
@@ -199,6 +223,9 @@ impl Default for BloomParams {
             petal_cup: 0.2,
             petal_curl: 0.0,
             petal_notch: 0.0,
+            corolla_fusion: 0.0,
+            bilateral_symmetry: 0.0,
+            lower_lip_scale: 0.0,
             stamens: 0.0,
             stamen_length: 0.008,
             stamen_width: 0.0004,

@@ -116,9 +116,12 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
         },
         p.petal_notch,
     )?;
+    if p.corolla_fusion > 0.0 {
+        return corolla::fused(p, &petal);
+    }
     let count = p.petals.ceil() as usize;
     let last = p.petals - (count - 1) as f64;
-    let (s, c) = p.open.to_radians().sin_cos_fixed();
+
     let mut e = Element {
         section_roundness: 0.0,
         stalk: stalk_reach(p),
@@ -128,11 +131,12 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
     for j in 0..count {
         let turn = TAU * j as f64 / p.petals;
         let (sin, cos) = turn.sin_cos_fixed();
+        let (s, c, growth) = corolla::posture(p, cos);
         let radial = Vec3::new(cos, 0.0, sin);
         let along = Vec3::Y * c + radial * s;
         let face = Vec3::Y * s - radial * c;
         let side = along.cross(face);
-        let size = if j + 1 == count { last } else { 1.0 };
+        let size = growth * if j + 1 == count { last } else { 1.0 };
         e.positions.extend(petal.positions.iter().map(|v| {
             let at = (side * v.x + along * v.y + face * v.z) * size;
             Vec3::new(at.x as f32 as f64, at.y as f32 as f64, at.z as f32 as f64)
@@ -142,6 +146,16 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
         let offset = j as u32 * n;
         e.indices.extend(petal.indices.iter().map(|i| i + offset));
     }
+    finish(p, e, &petal, count, n)
+}
+
+fn finish(
+    p: &BloomParams,
+    mut e: Element,
+    petal: &Element,
+    count: usize,
+    n: u32,
+) -> Result<Element> {
     let filaments = stamens(p, &mut e);
     let stalks = stalk::append(&mut e);
     let mut deviation = stalk::RACHIS_LEVEL;
@@ -185,14 +199,14 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
 fn stamens(p: &BloomParams, e: &mut Element) -> Vec<u32> {
     let count = p.stamens.ceil() as usize;
     let last = p.stamens - count.saturating_sub(1) as f64;
-    let (s, c) = (0.5 * p.open).to_radians().sin_cos_fixed();
+    let (s, c, width) = corolla::filament(p);
     let mut indices = Vec::with_capacity(6 * count);
     for k in 0..count {
         let turn = TAU * (k as f64 + 0.5) / p.stamens;
         let (sin, cos) = turn.sin_cos_fixed();
         let radial = Vec3::new(cos, 0.0, sin);
         let along = Vec3::Y * c + radial * s;
-        let across = Vec3::Y.cross(radial) * (0.5 * p.stamen_width);
+        let across = Vec3::Y.cross(radial) * (0.5 * width);
         let size = if k + 1 == count { last } else { 1.0 };
         let tip = along * p.stamen_length;
         let first = e.positions.len() as u32;
@@ -419,6 +433,14 @@ fn inflorescence(
         let stalk = or(tangent * c + radial * s, tangent);
         let point = at + stalk * p.pedicel;
         let face = or(radial.cross(stalk), stalk.perpendicular());
+        // Turn local +X toward gravity in the floret plane. Keep the
+        // original roll when gravity lies along the stalk.
+        let side = stalk.cross(face);
+        let face = if p.bilateral_symmetry > 0.0 && side.y.hypot(face.y) > 1e-12 {
+            face.rotate(stalk, p.bilateral_symmetry * face.y.atan2_fixed(-side.y))
+        } else {
+            face
+        };
         out.push((matrix(point, stalk, face, size)?, false));
         if let (Some(span), Some(g)) = (span.as_mut(), low) {
             span.floret(
@@ -520,6 +542,7 @@ fn matrix(point: Vec3, axis: Vec3, face: Vec3, size: f64) -> Result<[f32; 16]> {
     Ok(m)
 }
 
+mod corolla;
 mod ground;
 mod stalk;
 #[cfg(test)]
