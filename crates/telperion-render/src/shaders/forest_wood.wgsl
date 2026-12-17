@@ -282,7 +282,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     // The same radius/height transition drives colour and the depth of old furrows.
-    let hit = bark_trace(in.surface, radius, in.world, n, footprint,
+    var hit = bark_trace(in.surface, radius, in.world, n, footprint,
         grown * bark_depth(radius, mat.bark_profile.x, furrow) * mat.bark_extra.w * 1.8,
         mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
     let papery_f = 1.0 - smoothstep(0.12, 0.28, furrow);
@@ -303,8 +303,13 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         let rows = mat.shedding; // PEEL
         peel = peel_response(arc, in.surface.x, radius, footprint, base_bark, rows[0], rows[1], rows[2], rows[3]); // PEEL
         if (peel.amount > 0.0) { // PEEL
+            let outer = peel_outer(peel.fresh); // PEEL
+            sample.normal = normalize(mix(n, sample.normal, outer)); // PEEL
             sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope); // PEEL
-            sample.detail.z = peel_grain(sample.detail.z, peel.fresh, peel.amount * rows[0].w); // PEEL
+            sample.detail.z = peel_grain(sample.detail.z, outer, peel.amount * rows[0].w); // PEEL
+            sample.height *= outer; // PEEL
+            sample.cavity = mix(1.0, sample.cavity, outer); // PEEL
+            hit.shade = mix(1.0, hit.shade, outer); // PEEL
         } // PEEL
     } // PEEL
     let recess = max(-sample.height, 0.0);

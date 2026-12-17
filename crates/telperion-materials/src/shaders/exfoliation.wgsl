@@ -134,11 +134,16 @@ struct PeelResponse {
     amount: f32,
 }
 
-// Deep horizontal scars belong to the discarded surface. Preserve the
-// smaller grain variations in the tissue below them.
-fn peel_grain(signal: f32, fresh: f32, coverage: f32) -> f32 {
-    let scar = smoothstep(0.12, 0.6, -signal);
-    return signal * (1.0 - 0.18 * fresh) * (1.0 - 0.77 * coverage * scar);
+// Smooth cambium carries its own fine fibres. The dry outer layer keeps
+// its lenticels, coarse normals, fissure tint and cavity occlusion together.
+fn peel_outer(fresh: f32) -> f32 {
+    return 1.0 - 0.96 * smoothstep(0.08, 0.74, fresh);
+}
+
+// The atlas also contains single-age paper tears. Keep their fine striae
+// while letting the new edge field supply the deep undercuts.
+fn peel_grain(signal: f32, outer: f32, coverage: f32) -> f32 {
+    return signal * outer * (1.0 - 0.80 * coverage * smoothstep(0.10, 0.57, -signal));
 }
 
 // Physical rest coordinates in metres. zones = cell size, elongation, edge lift,
@@ -163,7 +168,12 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, foot: vec2f, old: vec3f,
         return PeelResponse(mix(old, mean, inner.w), 0.5 * coverage, vec2f(0.0), 0.0, amount);
     }
 
-    let rest = vec3f(arc, along);
+    // The seed only translates the field. Tangents still belong to the
+    // unshifted stem, so the wrap closes and wind cannot slide the pattern.
+    let origin = fract(late.w * vec3f(1.0, 7.0, 13.0));
+    let rest = vec3f(arc, along) + origin;
+    let district = peel_strands(rest, vec2f(9.0, 5.5 - 2.5 * axial), foot);
+    let cluster = peel_strands(rest, vec2f(17.0, 12.0), foot);
     let p = rest / span.xxy;
     let unit = min(span.x, span.y);
     let tangent = vec2f(-arc.y, arc.x) / radius;
@@ -181,11 +191,18 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, foot: vec2f, old: vec3f,
     let fray = (0.075 * chips + 0.085 * fibres) * (1.0 - 0.60 * axial);
     let across_warp = 0.55 * drift + 0.24 * weather + mix(0.35, 1.0, transverse) * tear + fray;
     let end_warp = 0.39 * weather - 0.36 * drift + mix(1.0, 0.29, transverse) * tear - fray;
-    let q = p + vec3f(tangent * across_warp, end_warp);
+    // Across-grain sheets bunch together and separate along the length.
+    let spacing = transverse * (0.83 * cluster + 0.44 * weather);
+    let q = p + vec3f(tangent * across_warp, end_warp + spacing);
     let cell = bark_network(q, vec3f(1.0), true);
     let id = floor(q + cell.next);
     let oxidation = 0.33 * drift + 0.20 * weather + 0.095 * bundles + 0.06 * fibres;
-    let ages = saturate(vec2f(cell.seed, peel_age(peel_key(id))) + oxidation);
+    // Neighbouring sites share the climate for shedding but each face
+    // releases separately. Quiet zones retain whole mature plates.
+    let sites = vec2f(cell.seed, peel_age(peel_key(id)));
+    let climate = district + 0.42 * cluster + 0.16 * weather;
+    let released = smoothstep(vec2f(-0.14), vec2f(0.04), climate + 0.22 * (0.5 - sites));
+    let ages = mix(vec2f(1.0), saturate(sites + oxidation), released);
 
     let across = length(cell.inward) / max(length(cell.inward / span.xxy), 1e-5);
     let distance_m = cell.edge * across;

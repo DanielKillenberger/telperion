@@ -692,7 +692,7 @@ fn exfoliation_vectors_reach_the_mesh_without_extending_material_v2() {
         );
         assert_eq!(
             output,
-            telperion_materials::inputs::peel_inputs(&f.drawn_material())
+            telperion_materials::inputs::peel_inputs(&f.drawn_material(), 1)
         );
         assert_eq!(
             (output[1][0], output[1][3], output[2][2]),

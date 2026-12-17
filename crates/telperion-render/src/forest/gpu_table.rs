@@ -147,6 +147,7 @@ pub(crate) struct ForestMaterialGpu {
 impl ForestMaterialGpu {
     pub(crate) fn from_params(
         m: &MaterialParams,
+        bark_seed: u32,
         r: &Reflection,
         band_shares: &BandShares,
         section_roundness: f64,
@@ -164,7 +165,7 @@ impl ForestMaterialGpu {
                 pair(m.lenticel_density / 400., m.lenticel_length * 2.),
                 pair(m.lenticel_strength, 0.5 + 0.5 * m.lenticel_tint),
             ],
-            shedding: telperion_materials::inputs::peel_inputs(m),
+            shedding: telperion_materials::inputs::peel_inputs(m, bark_seed),
             bark: v4(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
             bark_extra: v4(
                 m.bark_reflectance,
@@ -528,6 +529,7 @@ mod tests {
         };
         let row = ForestMaterialGpu::from_params(
             &params,
+            1,
             &Reflection::NONE,
             &BandShares::default(),
             0.0,
@@ -542,6 +544,7 @@ mod tests {
         assert_eq!(row.bark_height, [3.5, 2.0, 0.0, 0.0]);
         let dormant = ForestMaterialGpu::from_params(
             &MaterialParams::default(),
+            1,
             &Reflection::NONE,
             &BandShares::default(),
             0.0,
@@ -605,6 +608,7 @@ mod tests {
         let mut table = ForestGpuTable::new(&limits);
         let m1 = ForestMaterialGpu::from_params(
             &MaterialParams::default(),
+            1,
             &Reflection::NONE,
             &BandShares::default(),
             0.0,
@@ -616,6 +620,7 @@ mod tests {
         };
         let m2 = ForestMaterialGpu::from_params(
             &mp2,
+            1,
             &Reflection::NONE,
             &BandShares::default(),
             0.0,

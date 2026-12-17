@@ -85,7 +85,7 @@ impl Wood {
 
     /// Choose the plain, smooth or exfoliating finish for this material.
     pub fn set_material(&mut self, material: &MaterialParams) {
-        self.finish = if telperion_materials::inputs::peel_inputs(material)[1][3] > 0.0 {
+        self.finish = if telperion_materials::inputs::peel_inputs(material, 0)[1][3] > 0.0 {
             Finish::Peeling
         } else if smooth_bark(material) {
             Finish::Smooth

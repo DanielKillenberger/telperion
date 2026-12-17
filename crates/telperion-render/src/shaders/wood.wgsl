@@ -215,7 +215,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
         * smoothstep(0.0, 1.0, u.lenticel.x);
     let skin = saturate(lenticels + u.peel.w);
-    let hit = bark_trace(in.surface, radius, in.world, base_normal, footprint,
+    var hit = bark_trace(in.surface, radius, in.world, base_normal, footprint,
         depth * u.bark_structure.z * 1.8, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
     // Ink-thin marks are attached to the outer skin. Moving them down
     // to the floor of a deep fissure makes them crawl between mips.
@@ -268,8 +268,14 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         let rows = u.shedding; // PEEL
         peel = peel_response(arc, in.surface.x, radius, footprint, base, rows[0], rows[1], rows[2], rows[3]); // PEEL
         if (peel.amount > 0.0) { // PEEL
+            let outer = peel_outer(peel.fresh); // PEEL
+            sample.normal = normalize(mix(base_normal, sample.normal, outer)); // PEEL
             sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope); // PEEL
-            sample.detail.z = peel_grain(sample.detail.z, peel.fresh, peel.amount * rows[0].w); // PEEL
+            sample.detail.z = peel_grain(sample.detail.z, outer, peel.amount * rows[0].w); // PEEL
+            sample.height *= outer; // PEEL
+            sample.cavity = mix(1.0, sample.cavity, outer); // PEEL
+            hit.shade = mix(1.0, hit.shade, outer); // PEEL
+            dash *= outer; // PEEL
         } // PEEL
     } // PEEL
     var bark = smooth_colour(base, vec3f(cover, dash.x, identity.y));
@@ -287,7 +293,8 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let albedo = bark + u.fissure.rgb * u.fissure.w * recess
         + (u.crest.rgb * u.crest.w + weathered * u.weathering.w) * crest
         + u.orientation.rgb * u.orientation.w * orientation;
-    let own = u.bark_structure.x * (2.0 * identity.x - 1.0);
+    var own = u.bark_structure.x * (2.0 * identity.x - 1.0);
+    own *= peel_outer(peel.fresh); // PEEL
     // Keep secondary plate identity subtle up close so directional stress-field
     // ridges and cross-broken plates lead cleanly without polygonal sticker smudges.
     let ridge_mask = smoothstep(-0.18, 0.14, sample.height);

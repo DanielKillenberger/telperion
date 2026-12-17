@@ -401,6 +401,37 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
 
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
+fn exfoliation_clusters_by_specimen_and_fades_the_outer_skin_on_fresh_tissue() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+fn exposure(z:f32, phase:f32) -> f32 {
+    return peel_response(vec2f(0.23,0), z, 0.23, vec2f(0.0001), vec3f(0.0),
+        vec4f(1,0,0,1), vec4f(0,1,0,1), vec4f(0,0,1,phase), vec4f(0.034,0,1,0.023)).fresh;
+}
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id:vec3u) {
+    let z = f32(id.x)*0.01;
+    let first = exposure(z, 0.61803395);
+    result[id.x] = vec4f(first, exposure(z, 0.3262379), peel_outer(first), 0.0);
+}
+"#;
+    let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
+    let raw = probe_rows(&gpu, source.clone());
+    assert_eq!(raw, probe_rows(&gpu, source));
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    let samples = &rows[..512];
+    assert!(samples.iter().filter(|v| (v[0] - v[1]).abs() > 0.2).count() > 80);
+    assert!(samples
+        .windows(10)
+        .any(|w| w.iter().all(|v| v[0] == 0.0 && v[2] == 1.0)));
+    assert!(samples.iter().any(|v| v[0] > 0.75 && v[2] < 0.05));
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
 fn exfoliation_keeps_fibres_inside_equal_colour_sheets_and_filters_them_at_distance() {
     let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
         return;
