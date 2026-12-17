@@ -1,11 +1,10 @@
 /** Active development uses per-placement attributes, without the single
  * texture-height limit of Three's instanced morph targets. */
 import { BufferAttribute, InstancedBufferAttribute, Vector3, type Material, type InstancedMesh } from "three";
-import { attribute, mix, positionLocal, vec3 } from "three/tsl";
 import type { Family, TreeOutput } from "telperion";
 
 export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["organ"]>,
-  m: Family["material"], depth: Material, distance: Material): void {
+  m: Family["material"], depth: Material, distance: Material, tsl?: typeof import("three/tsl")): void {
   const { coords, positions, development } = organ;
   const count = positions.length / 3;
   if (!coords || coords.length !== count * 2 || development?.length !== mesh.count)
@@ -31,15 +30,23 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   const surface = mesh.material as Material;
   // WebGPURenderer converts standard materials to node materials. Its
   // position override receives the instanced point in tree coordinates.
-  const mask = attribute("aFruitSkin", "float");
-  const origin = attribute("aOrigin", "vec3"), state = attribute("aStage", "vec3");
-  const grown = positionLocal.sub(origin).mul(mix(state.x, state.y, mask)).add(origin);
-  const pigment = mix(vec3(0.10, 0.24, 0.028), vec3(...ripe), state.z);
-  Object.assign(surface, {
-    positionNode: grown,
-    colorNode: mix(attribute("aPetal", "vec3"), pigment, mask),
-    roughnessNode: mix(1 - m.cuticleGloss, m.fruitRoughness, mask),
-  });
+  if (tsl) {
+    const { attribute, mix, positionLocal, vec3 } = tsl;
+    const mask = attribute("aFruitSkin", "float");
+    const origin = attribute("aOrigin", "vec3"), state = attribute("aStage", "vec3");
+    const grown = positionLocal.sub(origin).mul(mix(state.x, state.y, mask)).add(origin);
+    const pigment = mix(vec3(0.10, 0.24, 0.028), vec3(...ripe), state.z);
+    Object.assign(surface, {
+      positionNode: grown,
+      colorNode: mix(attribute("aPetal", "vec3"), pigment, mask),
+      roughnessNode: mix(1 - m.cuticleGloss, m.fruitRoughness, mask),
+    });
+  } else {
+    mesh.onBeforeRender = renderer => {
+      if ("isWebGPURenderer" in renderer)
+        throw Error("WebGPURenderer fruit requires passing three/tsl as the third argument to buildThreeTree");
+    };
+  }
   // WebGLRenderer scales before the existing limb bend, in all passes.
   for (const material of [surface, depth, distance]) {
     const prior = material.onBeforeCompile.bind(material);

@@ -114,8 +114,9 @@ export class TelperionThreeTree extends Group {
 
 /** The tree `output` holds, coloured by the `family` it was built from. An
  * output carrying neither wood nor leaves, a malformed buffer or a material
- * row that is not a number is refused by name. */
-export function buildThreeTree(output: TreeOutput, family: Family): TelperionThreeTree {
+ * row that is not a number is refused by name. Pass the three/tsl module
+ * as `tsl` when drawing developing fruit with WebGPURenderer. */
+export function buildThreeTree(output: TreeOutput, family: Family, tsl?: typeof import("three/tsl")): TelperionThreeTree {
   if (!output.surface && !output.foliage) {
     throw Error("Tree output has neither a surface nor foliage: build it with { surface: true } or { foliage: true }");
   }
@@ -163,7 +164,7 @@ export function buildThreeTree(output: TreeOutput, family: Family): TelperionThr
     const depth = own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
     const distance = own(new MeshDistanceMaterial());
     shadowed(flowers, { customDepthMaterial: depth, customDistanceMaterial: distance });
-    develop(flowers, output.organ, m, depth, distance);
+    develop(flowers, output.organ, m, depth, distance, tsl);
   }
   return new TelperionThreeTree(parts, materials, moving);
 }

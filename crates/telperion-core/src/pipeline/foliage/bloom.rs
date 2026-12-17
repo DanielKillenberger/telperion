@@ -490,12 +490,14 @@ fn inflorescence(
     let low = ground.filter(|g| !g.clears(seat));
     let mut span = low.map(|_| ground::Span::of(seat, &axis.points));
     let first = out.len();
-    let mut loaded: f64 = if bud.is_some() { 1. } else { 0. };
+    let (mut largest, mut swollen) = (0.0_f64, 0.0_f64);
     let roll = TAU * unit(key, ROLL);
     for i in 0..count {
         let (t, floret, vigour, fruit) = floret_at(i);
         let petals = vigour * season(p, now, unit(floret, OPENING));
         let size = petals.max(fruit.scale);
+        largest = largest.max(size);
+        swollen = swollen.max(fruit.scale);
         if size < LEAST {
             continue;
         }
@@ -535,9 +537,6 @@ fn inflorescence(
         out.push((matrix(point, stalk, face, size)?, false));
         if let (Some(span), Some(g)) = (span.as_mut(), low) {
             let m = &out[out.len() - 1].0;
-            // Ease out of petal rest as visible skin takes over. The first
-            // quantized skin byte cannot switch the whole cluster's pose.
-            loaded = loaded.max(smooth(fruit.scale / size));
             let skin = encode(fruit.scale / size);
             if skin == 0 {
                 span.floret(seat, (at, g.tube), m, &g.corners);
@@ -560,13 +559,15 @@ fn inflorescence(
     }
     let mut stalk_share = encode(emergence);
     if let (Some(span), Some(g)) = (span, low) {
-        if loaded < 1. {
-            ground::rest(seat, &span, &mut out[first..], g.step, 1. - loaded);
-        }
-        if loaded > 0. {
-            // Scale the entire low cluster about its fixed seat. Rotating
-            // only the florets would leave pedicels off the hanging axis.
-            let clearance = 1. - loaded * (1. - span.clearance(seat, g.step));
+        // The entire cluster eases out of petal rest. A single floret
+        // shedding its petals cannot give its tiny ovary full leverage.
+        let loaded = if bud.is_some() {
+            1.
+        } else {
+            smooth(swollen / largest.max(LEAST))
+        };
+        let clearance = ground::rest(seat, &span, &mut out[first..], g.step, 1. - loaded);
+        if loaded > 0. && clearance < 1. {
             stalk_share = (emergence * clearance * 255.).floor() as u8;
             if stalk_share == 0 {
                 out.truncate(first);

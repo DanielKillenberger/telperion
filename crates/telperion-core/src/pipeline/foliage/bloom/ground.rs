@@ -55,16 +55,6 @@ impl Span {
         }
     }
 
-    /// Largest share of this cluster that clears the soil without
-    /// separating its joints. The shader uses the same share on the axis.
-    pub(super) fn clearance(&self, seat: Vec3, step: f64) -> f64 {
-        if self.lo.y >= 0. {
-            return 1.;
-        }
-        let reach = self.corners().iter().map(|v| v.length()).fold(0., f64::max);
-        ((seat.y - margin(step, reach)) / -self.lo.y).clamp(0., 1.)
-    }
-
     fn corners(&self) -> [Vec3; 8] {
         std::array::from_fn(|k| {
             Vec3::new(
@@ -81,12 +71,15 @@ impl Span {
 /// about the seat by the rotation that lifts them onto it, or lifts the
 /// lowest highest where none does. `step` is the stored box's position code
 /// in y.
-pub(super) fn rest(seat: Vec3, span: &Span, out: &mut [Matrix], step: f64, weight: f64) {
+pub(super) fn rest(seat: Vec3, span: &Span, out: &mut [Matrix], step: f64, weight: f64) -> f64 {
     let v = span.corners();
     let reach = v.iter().map(|v| v.length()).fold(0.0, f64::max);
     let t = seat.y.max(0.0) - margin(step, reach);
     if v.iter().all(|v| v.y >= -t) {
-        return;
+        return 1.;
+    }
+    if weight == 0. {
+        return (t / -span.lo.y).clamp(0., 1.);
     }
     let mut d = upright(&v, &[t; 8]).unwrap_or_else(|| best(&v));
     if weight < 1. {
@@ -109,6 +102,14 @@ pub(super) fn rest(seat: Vec3, span: &Span, out: &mut [Matrix], step: f64, weigh
         let at = Vec3::new(m[12].into(), m[13].into(), m[14].into());
         let r = seat + turned(at - seat, d);
         (m[12], m[13], m[14]) = (r.x as f32, r.y as f32, r.z as f32);
+    }
+    // Measure the actual intermediate pose. The vertical coordinate of
+    // a turned offset is its projection on the new up direction.
+    let drop = v.iter().map(|p| -p.dot(d)).fold(0., f64::max);
+    if drop > 0. {
+        (t / drop).clamp(0., 1.)
+    } else {
+        1.
     }
 }
 

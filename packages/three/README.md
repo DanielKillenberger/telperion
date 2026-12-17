@@ -2,7 +2,12 @@
 
 A grown Telperion tree as a Three.js `Group`, built from `telperion`'s public output alone: one mesh per wood chunk on a bark `MeshStandardMaterial`, and one `InstancedMesh` each for the leaves and, where the tree flowers, the flowers. Colours, roughness and the per-leaf hue and brightness variation come from the family's material rows; nothing is species-specific. Only standard materials and instancing are used, so the group draws under `WebGLRenderer` and `WebGPURenderer` (`three/webgpu`) alike. `three` is a peer dependency (0.187 or later).
 
-Developing flowers use per-instance attributes for petal scale, skin scale and ripeness, with separate cuticle roughness. The same mesh carries the developed shape into shadow passes.
+Developing flowers use per-instance attributes for petal scale, skin scale and ripeness, with separate cuticle roughness. The same mesh carries the developed shape into shadow passes. WebGL needs no extra setup. To draw developing fruit with WebGPURenderer, pass the shader helpers as the optional third argument. A missing module raises an error at draw time.
+
+```ts
+import * as tsl from "three/tsl";
+const tree = buildThreeTree(output, family, tsl);
+```
 
 ```ts
 import { TreeEngine, presetById } from "telperion";
@@ -45,7 +50,7 @@ What it does not do, by measurement or by design:
 
 ## Packaging
 
-This directory is the adapter's one source. The `telperion` package builds `three.ts` into `dist/three.js` and exports it as `telperion/three`, with its declarations in `dist/three/`; `three` and `telperion` stay imports there, so the entry carries no Three.js and none of the core (12,538 bytes, under its own ceiling in `scripts/artifact-budgets.json`). `three` 0.187 or later is an optional peer dependency of `telperion`: only a consumer who imports `telperion/three` installs it. Inside this repository the same files are the private workspace package `@telperion/three`, which nothing publishes: the `@telperion` npm scope belongs to someone else, and the owner chose the subpath over a package of its own (13 Dec 2026).
+This directory is the adapter's one source. The `telperion` package builds `three.ts` into `dist/three.js` and exports it as `telperion/three`, with its declarations in `dist/three/`; `three` and `telperion` stay imports there, so the entry carries no Three.js and none of the core (under its own ceiling in `scripts/artifact-budgets.json`). `three` 0.187 or later is an optional peer dependency of `telperion`: only a consumer who imports `telperion/three` installs it. Inside this repository the same files are the private workspace package `@telperion/three`, which nothing publishes: the `@telperion` npm scope belongs to someone else, and the owner chose the subpath over a package of its own (13 Dec 2026).
 
 ## Colour
 

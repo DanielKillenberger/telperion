@@ -187,3 +187,8 @@ specular variation, with rougher and darker stem and calyx poles. Only
 developing skin invokes this math. Confirm in matched close views for
 Apple, Citrus, Jabuticaba and Cannonball Tree. Regenerate the canonical
 HLSL mirror without adding a UE organ consumer.
+
+The host chose to keep the published adapter's two external imports. WebGL
+uses its usual material hooks. For active fruit in Three.js WebGPU, callers
+pass the optional `three/tsl` module as the third argument to `buildThreeTree`.
+If omitted, drawing the developing mesh there must name the missing module.

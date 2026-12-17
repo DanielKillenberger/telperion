@@ -182,7 +182,8 @@ fn fruit_keeps_its_pedicels_on_a_low_hanging_rachis() {
 
 #[test]
 fn fruit_that_never_sets_does_not_lift_a_low_flower() {
-    let (tree, mut p) = seated(0.12);
+    let (mut tree, mut p) = seated(0.12);
+    tree.nodes[1].radius = 0.008;
     p.ovary_expansion = 12.;
     p.stagger = 0.;
     let plain = place_in(&tree, &p, None, within()).unwrap();
@@ -200,6 +201,29 @@ fn fruit_that_never_sets_does_not_lift_a_low_flower() {
         last = next;
     }
     assert!(last.development[0][1] > 0);
+    p.stagger = 0.5;
+    for phase in [0.074, 0.081, 0.087] {
+        let mut prior = None;
+        for n in 0..=100 {
+            p.fruit_set = f64::from(n) / 100.;
+            let e = element(&p).unwrap();
+            let draws = place_in(&tree, &p, Some(p.opens + phase), within()).unwrap();
+            let tips = draws.len().saturating_sub(1);
+            for i in 0..tips {
+                for v in 0..e.positions.len() {
+                    assert!(draws.organ_vertex(&e, i, v).y >= -BELOW);
+                }
+            }
+            if let Some((count, point)) = prior {
+                if count == tips && tips > 0 {
+                    assert!(draws.position(0).distance(point) < 0.01);
+                }
+            }
+            if tips > 0 {
+                prior = Some((tips, draws.position(0)));
+            }
+        }
+    }
     for petal_widest in [0.25, 0.7, 0.95] {
         for petal_notch in [0., 0.05, 0.5] {
             for ovary_expansion in [0.01, 4., 12.] {
