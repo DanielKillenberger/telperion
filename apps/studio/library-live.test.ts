@@ -271,6 +271,8 @@ describe("the species store", () => {
     expect(admit({ ...card("empty"), family_json: null })).toBeNull();
     expect(admit(card("none"))).toBeNull();
     expect(BUILTINS.map(s => s.id)).toEqual(PRESETS.map(p => p.id));
+    expect(BUILTINS).toHaveLength(11);
+    expect(BUILTINS.map(s => s.id)).not.toContain("ordinary");
   });
 
   it.each([8, 50, 500])("follows %i species landing live, then an emptied Library", async count => {

@@ -65,6 +65,10 @@ describe("drawer", () => {
     expect(html).toContain("Saved Looks");
     expect(html.indexOf("Built-in Species")).toBeLessThan(html.indexOf("Community Library"));
     expect(html.indexOf("Community Library")).toBeLessThan(html.indexOf("Saved Looks"));
+    // The eleven species are the cards; Ordinary, the engine's baseline, is not one.
+    expect(html).toContain(">11 presets<");
+    expect(html.match(/aria-label="[a-z ]+" aria-pressed/g)).toHaveLength(11);
+    expect(html).not.toContain('aria-label="ordinary"');
   });
   it("labels Blend as Tree-Space Blend and routes transfer into Sculpt", () => {
     const ids = ["oregon-white-oak", "norway-spruce", "silver-birch"];

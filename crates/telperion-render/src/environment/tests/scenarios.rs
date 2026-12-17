@@ -106,7 +106,7 @@ fn the_side_wall_is_the_cores_wall_and_moves_the_crown_away() {
     );
     assert_eq!(
         (wall.preset, wall.seed, wall.age),
-        (Preset::Ordinary, 1001, 30.)
+        (Preset::EuropeanBeech, 1001, 30.)
     );
     let (mut open, mut walled) = (wall.begin(true), wall.begin(false));
     open.grow_to(30.).unwrap();
@@ -164,9 +164,9 @@ fn the_topped_trunk_is_cut_at_25_and_raises_a_new_leader() {
     };
     assert_eq!(
         (*year, topped.preset, topped.seed),
-        (25, Preset::Ordinary, 1001)
+        (25, Preset::EuropeanBeech, 1001)
     );
-    // `cut_tests::above(2.51)`: 30 % of the summer wood's 8.37 m at 25.
+    // `cut_tests::above(2.51)`, a third of the beech's 7.68 m drawn top at 25.
     let above = Solid::from_world([0.; 3], 0., &[([0., 2.51, 0.], [0., -1., 0.])]);
     assert_eq!(region.solid(), above);
     let mut tree = topped.begin(false);

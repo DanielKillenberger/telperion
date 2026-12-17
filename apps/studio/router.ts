@@ -39,10 +39,13 @@ const SLUG_TO_TAB = new Map<string, SingleTreeTab>([
 ]);
 
 const VALID_VIEWS = new Set<View>(["whole", "bare", "leaf"]);
-const PRESET_IDS = new Set(PRESETS.map((p) => p.id));
+/** The species a person picks from, in the two-tree and blend views. */
+const LISTED_IDS = new Set(PRESETS.map((p) => p.id));
+/** What a single-tree link may open: the listed species and the Ordinary
+ *  baseline, which older links and saved looks still name. */
+const PRESET_IDS = new Set([...LISTED_IDS, "ordinary"]);
 
 const SHORT_NAMES = new Map<string, string>([
-  ["ordinary", "Ordinary"],
   ["oregon-white-oak", "Oak"],
   ["norway-spruce", "Spruce"],
   ["scots-pine", "Pine"],
@@ -121,12 +124,16 @@ export function isPresetId(id: string | null | undefined): id is string {
   return typeof id === "string" && PRESET_IDS.has(id);
 }
 
+function isListedId(id: string | null | undefined): id is string {
+  return typeof id === "string" && LISTED_IDS.has(id);
+}
+
 /** A Public Tree Library id: the UUID a publication is stored under. */
 const LIBRARY_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** A species the Explorer can blend: a built-in preset or a Library tree. */
 export function isSpeciesId(id: string | null | undefined): id is string {
-  return isPresetId(id) || typeof id === "string" && LIBRARY_ID.test(id);
+  return isListedId(id) || typeof id === "string" && LIBRARY_ID.test(id);
 }
 
 export function shortSpeciesName(id: string): string {
@@ -322,10 +329,10 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
     }
     const rawLeft = query.get("left");
     const rawRight = query.get("right");
-    const left = isPresetId(rawLeft) ? rawLeft : DEFAULT_PAIR_IDS[0];
-    const right = isPresetId(rawRight) ? rawRight : DEFAULT_PAIR_IDS[1];
-    if (rawLeft && !isPresetId(rawLeft)) warnings.push(`Unknown tree preset: ${rawLeft}`);
-    if (rawRight && !isPresetId(rawRight)) warnings.push(`Unknown tree preset: ${rawRight}`);
+    const left = isListedId(rawLeft) ? rawLeft : DEFAULT_PAIR_IDS[0];
+    const right = isListedId(rawRight) ? rawRight : DEFAULT_PAIR_IDS[1];
+    if (rawLeft && !isListedId(rawLeft)) warnings.push(`Unknown tree preset: ${rawLeft}`);
+    if (rawRight && !isListedId(rawRight)) warnings.push(`Unknown tree preset: ${rawRight}`);
     return {
       route: { mode: "two-trees", pair: [left, right] },
       params: OPENING_PARAMS,

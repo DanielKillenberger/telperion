@@ -13,7 +13,8 @@ export function presetById(id: string): TreePreset {
   if (!entry) throw Error(`Unknown tree preset: ${id}`);
   return { ...structuredClone(entry.family), id: entry.id, name: entry.name, note: entry.note };
 }
-/** Plain parameter baseline, usable directly at the native request boundary. */
+/** Plain parameter baseline, usable directly at the native request boundary.
+ *  `presetById("ordinary")` still resolves it; it is not a species. */
 export const ORDINARY: Family = (({ id: _id, name: _name, note: _note, ...family }) => family)(presetById("ordinary"));
 export const OREGON_WHITE_OAK = presetById("oregon-white-oak");
 export const NORWAY_SPRUCE = presetById("norway-spruce");
@@ -21,4 +22,5 @@ export const SILVER_BIRCH = presetById("silver-birch");
 export const TELPERION = presetById("telperion");
 export const LAURELIN = presetById("laurelin");
 export const TWO_TREES = [TELPERION, LAURELIN];
-export const PRESETS = CATALOGUE.map(entry => presetById(entry.id));
+/** The species a person chooses from: every shipped preset but the Ordinary baseline. */
+export const PRESETS = CATALOGUE.filter(entry => entry.id !== "ordinary").map(entry => presetById(entry.id));

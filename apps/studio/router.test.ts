@@ -239,6 +239,33 @@ describe("Studio URL router encode/decode round-trips", () => {
 });
 
 describe("Backwards compatibility, community overrides, looks, and fallback handling", () => {
+  it("opens older Ordinary links as the unlisted baseline tree and keeps them as they were", () => {
+    expect(PRESETS.map(p => p.id)).not.toContain("ordinary");
+    const ordinary = presetToParams(presetById("ordinary"));
+    for (const [path, search] of [["/", "?species=ordinary"], ["/", "?preset=ordinary"], ["/tree/ordinary", ""]]) {
+      const decoded = decodeRoute(path, search);
+      expect(decoded.warning).toBeNull();
+      expect(decoded.route.mode === "tree" && decoded.route.presetId).toBe("ordinary");
+      expect(decoded.params.family).toEqual({ ...ordinary.family, skeleton: decoded.params.family.skeleton });
+      expect(decoded.params.family.age).toBe(ordinary.family.age);
+      // The page writes the address back from what it shows: still the Ordinary tree, not beech plus rows.
+      const route = routeFromStudioState({
+        params: decoded.params, tab: "Trees", view: "whole", wind: 0, colliders: false, panelHidden: false,
+        communityId: null, look: null, explorerIds: [...DEFAULT_BLEND_IDS], explorerWeights: [0.5, 0.5], twoTreesPair: null,
+      });
+      expect(encodeRoute(route).split("?")[0]).toBe("/tree/ordinary");
+      expect(route.mode === "tree" && route.overrides).toEqual({});
+    }
+    const legacy = decodeRoute("/", "?species=ordinary&age=12&seed=7&/traits/form/apicalControl=0.5");
+    expect(legacy.warning).toBeNull();
+    expect(legacy.params.family.age).toBe(12);
+    expect(legacy.params.seed).toBe(7);
+    expect(legacy.params.family.traits.form.apicalControl).toBe(0.5);
+    // Ordinary is not offered where species are picked from a list.
+    expect(decodeRoute("/two-trees", "?left=ordinary").warning).toBe("Unknown tree preset: ordinary");
+    expect(decodeRoute("/blend", "?a=ordinary").warning).toBe("Unknown tree preset: ordinary");
+  });
+
   it("opens default European beech on / and preserves legacy ?preset, ?species, ?tree, ?community, ?look", () => {
     const root = decodeRoute("/", "");
     expect(root.warning).toBeNull();
