@@ -178,3 +178,28 @@ fn parent_chart_roundtrip_across_the_turn() {
     }
     assert!(circle.0 > 5.99 && circle.1.abs() < 1e-6);
 }
+
+#[test]
+fn parent_chart_extremes_survive_the_wire_but_singular_codes_do_not() {
+    let f = fork(0.12, 90.).fillets.remove(0);
+    let mut words: [u32; Fillet::WORDS] = f.words().collect::<Vec<_>>().try_into().unwrap();
+    let first_chart = 8 + 15;
+    let bias = 0x0080_0000;
+    for (offset, radius, s, r) in [(-1e6, 1e-9, 1, 1), (1e6, 1e6, 1023, 510)] {
+        let word = parent_chart(offset, -TAU / 2048., radius, 0.5);
+        assert!(word.is_normal() && word.is_sign_positive());
+        assert_eq!(word.to_bits(), bias + ((r << 21) | (s << 11) | 2047));
+        words[first_chart] = word.to_bits();
+        assert_eq!(Fillet::decode(&words).unwrap().meridians[0][15], word);
+    }
+    // Each of these finite payloads would make one inverse singular
+    // or give a zero radius. Reject it before either renderer sees it.
+    for payload in [1 << 21, 512 << 11, (511 << 21) | (512 << 11)] {
+        words[first_chart] = bias + payload;
+        assert!(Fillet::decode(&words).is_none());
+    }
+    for bad in [1, f32::INFINITY.to_bits(), f32::NAN.to_bits()] {
+        words[first_chart] = bad;
+        assert!(Fillet::decode(&words).is_none());
+    }
+}
