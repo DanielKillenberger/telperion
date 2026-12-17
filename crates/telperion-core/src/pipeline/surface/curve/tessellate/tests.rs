@@ -510,6 +510,7 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
     curve.runs[0].trunk = true;
     let ring = Ring {
         pole: 0.,
+        form: [0.; 2],
         socket: None,
         point: CurvePoint {
             centre: Vec3::new(0.7, 0.02, 0.0),
@@ -709,6 +710,7 @@ fn structural_exit_meets_parent_with_its_normal() {
     curve.polygon(
         &Ring {
             pole: 0.,
+            form: [0.; 2],
             socket: None,
             point: curve.points[52],
             slope: 0.,
@@ -791,11 +793,15 @@ fn resolved_shoot_returns_to_its_bearer_and_closes_on_axis() {
             && n[0] > 0.85),
         "missing socket"
     );
-    // A radius back from the pole the living point must already have
-    // narrowed. A hemispherical plug would still have full girth.
+    // The constriction precedes the bud shoulder. The rounded pole
+    // narrows in the final half radius, past the ovoid's full width.
+    assert!(rings
+        .iter()
+        .any(|r| (r.point.centre.x - 0.0692).abs() < 0.0002
+            && (r.point.radius - 0.00222).abs() < 0.0001));
     assert!(vertices
         .clone()
-        .any(|(p, _)| (p[0] - 0.077).abs() < 0.001 && (p[1] - 0.1).hypot(p[2]) < 0.002));
+        .any(|(p, _)| p[0] > 0.0785 && p[0] < 0.0799 && (p[1] - 0.1).hypot(p[2]) < 0.002));
     for (p, n) in vertices {
         assert!(p.iter().chain(n).all(|v| v.is_finite()));
         assert!(p[0] <= 0.080001);
@@ -947,5 +953,63 @@ fn resolved_shoot_at_the_end_of_a_thick_leader_needs_no_bearer_link() {
             i + 1 == tree.clusters.len()
         );
         assert!(plan.rings.iter().all(|v| v.socket.is_none()));
+    }
+}
+
+#[test]
+fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() {
+    let a = CurvePoint {
+        centre: Vec3::ZERO,
+        radius: 0.003,
+        along: 0.,
+        normal: Vec3::Y,
+        binormal: Vec3::Z,
+        sky_visibility: 1.,
+    };
+    let b = CurvePoint {
+        centre: Vec3::X * 0.12,
+        along: 0.12,
+        ..a
+    };
+    let amp = shoot::strength(&a, &b, 32.);
+    let sample = |t| {
+        let mut ring = Ring {
+            point: plan::hermite(&a, &b, t),
+            slope: 0.,
+            sides: 48,
+            shape: None,
+            tube: true,
+            socket: None,
+            pole: 0.,
+            form: [0.; 2],
+        };
+        shoot::shape(&a, &b, t, 0.1, 1., amp, &mut ring);
+        ring
+    };
+    assert_eq!(shoot::strength(&a, &b, 2.), 0.);
+    assert_eq!(
+        shoot::strength(&a, &CurvePoint { radius: 0.018, ..b }, 32.),
+        0.
+    );
+    for t in [0., 0.05, 0.1, 1.] {
+        let r = sample(t);
+        assert_eq!(r.point.centre, plan::hermite(&a, &b, t).centre);
+        assert_eq!(r.form, [0.; 2]);
+    }
+    let peak = (10..=100)
+        .map(|i| sample(f64::from(i) / 100.).point.radius)
+        .fold(0., f64::max);
+    assert!((1.06..1.12).contains(&(peak / a.radius)));
+    let r = sample(0.55);
+    let radius = |theta| shoot::vertex(&r, theta, 0.).0.distance(r.point.centre);
+    assert!((radius(0.) - radius(1.57)).abs() > 0.01 * a.radius);
+    let h = 1e-5;
+    for t in [0.22, 0.47, 0.55, 0.79] {
+        let r = sample(t);
+        let slope = (sample(t + h).point.radius - sample(t - h).point.radius) / (2. * h * b.along);
+        assert!((slope - r.slope).abs() < 1e-6);
+        let at = |theta| shoot::vertex(&r, theta, 0.);
+        let direction = (at(1. + h).0 - at(1. - h).0).normalized();
+        assert!(direction.dot(at(1.).1).abs() < 1e-6);
     }
 }

@@ -241,7 +241,7 @@ fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
 
 // The CPU's `pieces`: the turn's sag, the cubic's control bound and the
 // twisting lobes', the most of them.
-fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: u32, tapered:bool) -> u32 {
+fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: u32, tapered:bool, amp:f32) -> u32 {
     let ta = tangent(a);
     let tb = tangent(b);
     let turn = acos(clamp(dot(ta, tb), -1.0, 1.0));
@@ -261,7 +261,7 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: 
     let depth_eff = c_eff + f_eff;
     let phase = twist.x * abs(b.along - a.along) * sqrt(depth_eff);
     let dr = hi - lo;
-    var winding = hi * phase * phase + select(0.0,6.0*dr,tapered);
+    var winding = shoot_sag(a,b,amp) + hi * phase * phase + select(0.0,6.0*dr,tapered);
     let c_span = CAMBIAL_R_HI - CAMBIAL_R_LO;
     let f_span = FURROW_R_HI - FURROW_R_LO;
     let c_fade = comps.x > 0.0 && !is_root && hi > CAMBIAL_R_LO && lo < CAMBIAL_R_HI;
@@ -508,6 +508,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
         if (shoot && c.largest*pixels>4.0*error) {level=0u;}
         let step = 1u << level;
         let last = c.count - 1u;
+        var len=0.0;
         var ka = 0u;
         // cap: ka moves on by step each pass, to last.
         loop {
@@ -524,7 +525,11 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 if ((mask & spans) == 0u) { flags &= ~128u; }
             }
             let rho=a.radius*pixels_at(a.centre)*(0.5/error);
-            let n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0);
+            let rho1=b.radius*pixels_at(b.centre)*(0.5/error);
+            let axis=!w.root && (c.run_first!=0u || w.trunk || (link&0x80000000u)!=0u);
+            let fine=axis && !w.trunk && (c.flags&128u)==0u;
+            let amp=select(0.0,shoot_strength(a,b,min(rho,rho1)),fine);
+            let n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0,amp);
             var socket:Socket;
             if ((link&0x7fffffffu)!=0u && c.first+ka==c.run_first && rho>2.0) {
                 let hi=link&0x7fffffffu;
@@ -541,13 +546,19 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                     w.counts.x=1u;
                 }
             }
-            var mark=next_mark(socket,0u,n);
+            let start=contact_end(socket);
+            if(kb==last && (c.flags&2u)!=0u && axis && b.radius<=0.025 && rho1>2.0
+                && a.radius*pixels_at(a.centre)>=cfg.ribbon) {
+                len=tip_length(a,b,rho1,(link&0x80000000u)!=0u,start);
+            }
+            let stop=1.0-max(len,0.0)/max(distance(a.centre,b.centre),1e-9);
+            var mark=next_mark(socket,0u,n,stop);
             var j=0u;
             while (j<n || mark.x<1.0) {
-                var t=f32(j)/f32(n);
+                var t=stop*f32(j)/f32(n);
                 if (mark.x<t) {
                     t=mark.x;
-                    mark=next_mark(socket,u32(mark.y),n);
+                    mark=next_mark(socket,u32(mark.y),n,stop);
                 } else { j++; }
                 var pt=hermite(a,b,t);
                 var dr=sa+(sb-sa)*t;
@@ -557,7 +568,17 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                     dr=m.y;
                 }
                 var r=ring_at(pt,dr,error,false,w.trunk,w.root);
-                if (t>0.0 && socket.weight>0.0) {r.index=0x80000000u|base.x;}
+                if (t>0.0 && t<=start && socket.weight>0.0) {r.index=0x80000000u|base.x;}
+                if (amp>0.0 && t>start) {
+                    r.sides=sides(pt.radius*pixels_at(pt.centre),half,1.7,0.0);
+                    if (write) {
+                        let form=shoot_shape(a,b,t,start,stop,amp,&r.p,&dr);
+                        r.slope=dr;
+                        // Unshaped interior rings have neither a socket nor a pole.
+                        // Positive widths below one leave both high bits clear.
+                        r.index=0x40000000u|pack2x16float(vec2f(form.y,form.x*32.0));
+                    }
+                }
                 push(&w,r,held,write,base);
                 held=true;
             }
@@ -567,12 +588,8 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
         let p=point(end);
         let endpoint=ring_at(p,slope(end,c.run_first,c.run_count,shoot && p.radius*pixels_at(p.centre)>4.0*error),error,false,w.trunk,w.root);
         let rho=p.radius*pixels_at(p.centre)*(0.5/error);
-        var len=0.0;
-        if ((link&0x80000000u)!=0u && (c.flags&2u)!=0u && w.pending.tube && rho>2.0) {
-            len=tip_length(p,w.pending.p,rho);
-        }
-        if (len>=1e-8) {
-            let bands=tip_bands(rho);
+        if (abs(len)>=1e-8) {
+            let bands=tip_bands(rho,len);
             for(var k=0u;k<bands;k++){
                 var r=endpoint;
                 let tip=tip_profile(p.radius,len,k,bands);
@@ -580,7 +597,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 r.p.along-=tip.x;
                 r.p.radius=tip.y;
                 r.slope=tip.z;
-                if(k+1u==bands){r.index=bitcast<u32>(tip.x);}
+                if(k+1u==bands){r.index=bitcast<u32>(tip.x-min(len,0.0));}
                 push(&w,r,true,write,base);
             }
         } else {push(&w,endpoint,held,write,base);}

@@ -12,7 +12,7 @@
 //!   whose polygon stands within the other half (host decision 14).
 //! - A cluster draws its own first and last points, so neighbours share
 //!   identical rings and meet without a crack.
-use super::{Ring, Viewer};
+use super::{shoot, Ring, Viewer};
 use crate::{
     math::{Transcendental, Vec3},
     pipeline::surface::curve::{Curve, CurveCluster, CurvePoint, LEVELS},
@@ -125,6 +125,7 @@ impl Curve {
             Ok(Ring {
                 socket: None,
                 pole: 0.,
+                form: [0.; 2],
                 point,
                 slope,
                 sides,
@@ -180,6 +181,11 @@ impl Curve {
         let mut stretch_pieces = Vec::new();
         super::reserve_exact(&mut stretch_pieces, stretches, "coarse wood rings")?;
         let mut total_rings = 1usize;
+        let mut tip_len = 0.;
+        let bud = link & shoot::TIP != 0;
+        // Standalone calibration curves have no botanical termination.
+        let axis = !tubes && !run.root && (run.first != 0 || run.trunk || bud);
+        let fine = axis && !run.trunk && self.cluster_fillet(c).is_none();
         for pair in kept.windows(2) {
             let (ga, gb) = (first + pair[0], first + pair[1]);
             let (a, b) = (&self.points[ga], &self.points[gb]);
@@ -190,12 +196,16 @@ impl Curve {
             } else {
                 0.
             };
+            let rho = (a.radius * viewer.pixels_at(a.centre))
+                .min(b.radius * viewer.pixels_at(b.centre))
+                * (0.5 / error);
+            let form = if fine { shoot::sag(a, b, rho) } else { 0. };
             let exact = exact_pieces(
                 a,
                 b,
                 viewer,
                 0.5 * error,
-                self.run_outline(a, b, run, Some(viewer)) + taper,
+                self.run_outline(a, b, run, Some(viewer)) + taper + form,
                 self.twisting().1,
             );
             if tubes && (!exact.is_finite() || exact > MOST_PIECES as f64) {
@@ -225,17 +235,33 @@ impl Curve {
             } else {
                 None
             };
+            let start = socket.map_or(0., |s| s.at + 2. * s.step);
+            let rho1 = b.radius * viewer.pixels_at(b.centre) * (0.5 / error);
+            if gb + 1 == (run.first + run.count) as usize
+                && axis
+                && b.radius <= 0.025
+                && rho1 > 2.
+                && a.radius * viewer.pixels_at(a.centre) >= RIBBON
+            {
+                tip_len = shoot::length(a, b, rho1, bud, start);
+            }
+            let end = 1. - tip_len.max(0.) / a.centre.distance(b.centre).max(1e-9);
+            let amp = if fine {
+                shoot::strength(a, b, rho.min(rho1))
+            } else {
+                0.
+            };
             let mut marks = socket
                 .into_iter()
-                .flat_map(|s| (-2..=3).map(move |j| s.at + j as f64 * 0.4 * s.step))
+                .flat_map(|s| (-2..=5).map(move |j| s.at + j as f64 * 0.4 * s.step))
                 .filter(|&t| {
-                    let x = t * pieces as f64;
-                    t > 0. && t < 1. && (x - x.round()).abs() > 1e-4
+                    let x = t * pieces as f64 / end;
+                    t > 0. && t < end && (x - x.round()).abs() > 1e-4
                 })
                 .peekable();
             let mut j = 0;
             while j < pieces || marks.peek().is_some() {
-                let grid = j as f64 / pieces as f64;
+                let grid = end * j as f64 / pieces as f64;
                 let t = marks.next_if(|&v| v < grid).unwrap_or_else(|| {
                     j += 1;
                     grid
@@ -246,7 +272,16 @@ impl Curve {
                     (hermite(a, b, t), sa + (sb - sa) * t)
                 };
                 let mut r = ring(p, slope, None)?;
-                if t > 0. {
+                shoot::shape(a, b, t, start, end, amp, &mut r);
+                if r.form[0] > 0. {
+                    // Bound the two and three lobe polar curvature, including the scar.
+                    r.sides = sides_for(exact_sides(
+                        p.radius * viewer.pixels_at(p.centre),
+                        0.5 * error,
+                        1.7,
+                    ));
+                }
+                if t > 0. && t <= start {
                     r.socket = socket;
                 }
                 rings.push(r);
@@ -254,11 +289,12 @@ impl Curve {
         }
         let g = first + kept[kept.len() - 1];
         rings.push(ring(self.points[g], slope(g), None)?);
-        if link & super::shoot::TIP != 0 && g + 1 == (run.first + run.count) as usize {
+        if tip_len != 0. {
             let p = self.points[g];
             super::shoot::crown(
                 &mut rings,
                 p.radius * viewer.pixels_at(p.centre) * (0.5 / error),
+                tip_len,
             );
         }
         Ok(Some(Plan {
@@ -280,11 +316,14 @@ impl Curve {
             let run = &self.runs[c.run as usize];
             if link != 0 {
                 if c.first == run.first {
-                    d.shaped += 7;
+                    d.shaped += 9;
                 }
-                if link & super::shoot::TIP != 0 && c.first + c.count == run.first + run.count {
-                    d.shaped += 31;
-                }
+            }
+            if !run.root
+                && c.first + c.count == run.first + run.count
+                && self.points[(c.first + c.count - 1) as usize].radius <= 0.025
+            {
+                d.shaped += 31;
             }
             if self.runs[c.run as usize].section.is_some() {
                 d.shaped += u64::from(c.count);
@@ -306,7 +345,13 @@ impl Curve {
                     } else {
                         0.
                     };
-                    sum += sag(a, b, self.run_outline(a, b, run, None) + taper, 0.0).sqrt();
+                    sum += sag(
+                        a,
+                        b,
+                        self.run_outline(a, b, run, None) + taper + shoot::sag(a, b, 16.),
+                        0.0,
+                    )
+                    .sqrt();
                 }
                 worst = worst.max(sum);
                 if step >= last {

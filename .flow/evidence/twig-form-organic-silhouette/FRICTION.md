@@ -1,0 +1,2 @@
+17 Dec 2026 — Baseline build waited 30 s for 8 GB. Use the permitted 4 GB narrow queue. Previous ignored raw camera probe unavailable in this checkout, reconstruct from retained pose table.
+17 Dec 2026 — The 8 GB queue held the baseline capture over 2 minutes while several jobs ran. Host notified to coordinate an RTX window. Retain the reconstructed camera source so a deleted worktree costs no additional setup.

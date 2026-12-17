@@ -251,6 +251,7 @@ fn emit_ring(r: u32,lane:u32) {
     let previous = vec3(record(r, 19u), record(r, 20u), record(r, 21u));
     var socket:Socket;
     var pole=0.0;
+    var form=vec2f(0.0);
     if (section==0xffffffffu) {
         let extra=record(r,15u);
         if ((extra&0x80000000u)!=0u) {
@@ -259,6 +260,8 @@ fn emit_ring(r: u32,lane:u32) {
             for (var k=0u;k<12u;k++) {b[k]=bitcast<f32>(record(ref_id,k));}
             socket.parent=Point(vec3f(b[0],b[1],b[2]),b[3],b[4],vec3f(b[5],b[6],b[7]),vec3f(b[8],b[9],b[10]),0.0);
             socket.weight=b[11];
+        } else if ((extra&0x40000000u)!=0u) {
+            form=unpack2x16float(extra&0x3fffffffu).yx*vec2f(0.03125,1.0);
         } else { pole=bitcast<f32>(extra); }
     }
     let polygon = v;
@@ -286,6 +289,14 @@ fn emit_ring(r: u32,lane:u32) {
             var chart = vec3f(p.along, angle+grain_shift, p.radius);
             if (section != 0xFFFFFFFFu) {
                 at = cell_vertex(section, index, samples, angle);
+            } else if(form.x>0.0) {
+                let f=shoot_section(p.radius,p.along,slope,angle,form);
+                let rad=p.normal*cos(angle)+p.binormal*sin(angle);
+                let around=p.binormal*cos(angle)-p.normal*sin(angle);
+                let load=oval_load(p.radius);
+                let oval=inverseSqrt(1.0+load*around.y*around.y);
+                let turn=load*around.y*rad.y*oval*oval+f.y;
+                at=array(p.centre+rad*(oval*f.x),normalize(rad-around*turn-tangent(p)*(f.z*oval)));
             } else {
                 at = tube_vertex(p, angle, slope, is_trunk, is_root, sites, fillet, &chart);
             }

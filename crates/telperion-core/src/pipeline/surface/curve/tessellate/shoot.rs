@@ -137,7 +137,7 @@ impl Socket {
             false,
         );
         let h = (len - b.radius * profile * oval) / p.radius.max(1e-9);
-        let w = self.weight * (1. - smoothstep(0., 1., h.abs()));
+        let w = self.weight * (1. - smoothstep(0., 1.8, h.abs()));
         if w <= 0. {
             return (pos, n);
         }
@@ -145,39 +145,141 @@ impl Socket {
         let wall = (radial - around * turn - axis * (b.radius * oval * axial)).normalized();
         let shoulder = n - wall * n.dot(wall);
         (
-            pos + shoulder * (0.20 * p.radius * w) - wall * (0.7 * h * p.radius * w),
+            pos + shoulder * (0.40 * p.radius * w) - wall * (0.7 * h * p.radius * w),
             n.lerp(wall, w).normalized(),
         )
     }
 }
 
-// A tapered bud terminating at the actual seat, including when the
-// last source span is shorter than a diameter.
-pub(super) fn crown(rings: &mut Vec<Ring>, rho: f64) {
-    if rho <= 2. || rings.len() < 2 || !rings[rings.len() - 2].tube {
+// Positive length reserves the distal neck. A continuation keeps its
+// full end ring at the joint and adds a shallow dome beyond the seat.
+pub(super) fn length(a: &CurvePoint, b: &CurvePoint, rho: f64, bud: bool, start: f64) -> f64 {
+    let fade = smoothstep(2., 4., rho);
+    if !bud {
+        return -0.65 * b.radius * fade;
+    }
+    (6. * b.radius).min(0.6 * a.centre.distance(b.centre) * (1. - start).max(0.)) * fade
+}
+
+pub(super) fn crown(rings: &mut Vec<Ring>, rho: f64, len: f64) {
+    if len.abs() < 1e-8 || rings.len() < 2 || !rings[rings.len() - 2].tube {
         return;
     }
     let end = rings.pop().unwrap();
     let p = end.point;
-    let len = (3.0 * p.radius).min(0.6 * p.centre.distance(rings.last().unwrap().point.centre))
-        * smoothstep(2., 4., rho);
-    if len < 1e-8 {
-        rings.push(end);
-        return;
-    }
-    let bands = (1.5 * rho.sqrt()).ceil().min(32.) as usize;
+    let bands = if len > 0. {
+        (3. * rho.sqrt()).ceil().clamp(9., 32.) as usize
+    } else {
+        (1.5 * rho.sqrt()).ceil().min(32.) as usize
+    };
+    let split = if len > 0. { bands / 3 } else { 0 };
     for k in 0..bands {
-        let (s, c) = (std::f64::consts::FRAC_PI_2 * k as f64 / bands as f64).sin_cos_fixed();
-        let back = len * (1. - s);
         let mut ring = end;
+        let (back, factor, slope) = if k < 2 * split {
+            let u = (k % split) as f64 / split as f64;
+            let (x, span, base, dr) = if k < split {
+                (0., 0.4, 1., -0.26)
+            } else {
+                (0.4, 0.3, 0.74, 0.34)
+            };
+            (
+                len * (1. - x - span * u),
+                base + dr * u * u * (3. - 2. * u),
+                dr * 6. * u * (1. - u) / (len * span),
+            )
+        } else {
+            let u = (k - 2 * split) as f64 / (bands - 2 * split) as f64;
+            let (s, c) = (std::f64::consts::FRAC_PI_2 * u).sin_cos_fixed();
+            let (height, width) = if len > 0. {
+                (0.3 * len, 1.08)
+            } else {
+                (-len, 1.)
+            };
+            (
+                len.max(0.) * 0.3 - height * s,
+                width * c,
+                -width * s / (height * c),
+            )
+        };
         ring.point.centre = p.centre - tangent(&p) * back;
         ring.point.along -= back;
-        let taper = 0.72 * c * c;
-        ring.point.radius *= c * (0.28 + taper);
-        ring.slope = -p.radius * s * (0.28 + 3.0 * taper) / (len * c);
+        ring.point.radius *= factor;
+        ring.slope = p.radius * slope;
         if k + 1 == bands {
-            ring.pole = back;
+            ring.pole = back - len.min(0.);
         }
         rings.push(ring);
     }
+}
+// The available length excludes the contact patch and terminal neck.
+// Each retained station has zero offset and zero derivative.
+pub(super) fn strength(a: &CurvePoint, b: &CurvePoint, rho: f64) -> f64 {
+    let r = a.radius.max(b.radius);
+    if r >= 0.018 || rho <= 2. {
+        return 0.;
+    }
+    a.radius.min(b.radius) * smoothstep(2., 16., rho) * (1. - smoothstep(0.014, 0.018, r))
+}
+
+// Bound the second derivative of 16 t²(1-t)² (32), its first derivative
+// (3.08), and the phase-modulated scar and lobes. Short windows attenuate
+// quadratically to cover the cost of compressing the envelope.
+pub(super) fn sag(a: &CurvePoint, b: &CurvePoint, rho: f64) -> f64 {
+    let x = 125. * (b.along - a.along).abs();
+    strength(a, b, rho) * (48. + 1.2 * x + 0.16 * x * x)
+}
+
+pub(super) fn shape(
+    a: &CurvePoint,
+    b: &CurvePoint,
+    t: f64,
+    start: f64,
+    end: f64,
+    amp: f64,
+    r: &mut Ring,
+) {
+    if amp <= 0. || t <= start || t >= end {
+        return;
+    }
+    let p = &mut r.point;
+    let ds = (b.along - a.along).max(1e-9);
+    let span = end - start;
+    let u = (t - start) / span;
+    let x = 4. * u * (1. - u);
+    let gain = amp * (1. / (span * span)).min(4.) * smoothstep(0., 5. * amp, span * ds);
+    let w = gain * span * span * x * x;
+    let dw = gain * span * 8. * x * (1. - 2. * u) / ds;
+    let (s, c) = (a.along * 53.).sin_cos_fixed();
+    let lateral = a.normal * c + a.binormal * s;
+    p.centre += lateral * (0.19 * w);
+    let axis = (tangent(p) + lateral * (0.19 * dw)).normalized();
+    p.normal = (p.normal - axis * p.normal.dot(axis)).normalized();
+    p.binormal = axis.cross(p.normal);
+    let (slow, rate) = (p.along * 27.).sin_cos_fixed();
+    let (sn, cs) = (p.along * 103. + 0.8 * slow).sin_cos_fixed();
+    let h = 0.5 + 0.5 * cs;
+    p.radius += 0.1 * w * h * h * h;
+    r.slope += 0.1 * h * h * (dw * h - 1.5 * w * sn * (103. + 21.6 * rate));
+    r.form = [w, dw];
+}
+
+pub(super) fn vertex(r: &Ring, angle: f64, depth: f64) -> (Vec3, Vec3) {
+    let p = &r.point;
+    let (s, c) = angle.sin_cos_fixed();
+    let radial = p.normal * c + p.binormal * s;
+    let around = p.binormal * c - p.normal * s;
+    let load = super::super::super::section::oval_load(p.radius, depth);
+    let (oval, deriv) = super::super::super::section::oval_with_load(load, radial.y, around.y);
+    let (s2, c2) = (2. * angle + 17. * p.along).sin_cos_fixed();
+    let (s3, c3) = (3. * angle - 9. * p.along).sin_cos_fixed();
+    let [w, dw] = r.form;
+    let f = 0.032 * c2 + 0.016 * s3;
+    let radius = p.radius + w * f;
+    let width = radius * oval;
+    let turn = deriv / oval + w * (-0.064 * s2 + 0.048 * c3) / radius;
+    let slope = (r.slope + dw * f - w * (0.544 * s2 + 0.144 * c3)) * oval;
+    (
+        p.centre + radial * width,
+        (radial - around * turn - tangent(p) * slope).normalized(),
+    )
 }

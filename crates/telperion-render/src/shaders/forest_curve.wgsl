@@ -1049,7 +1049,7 @@ fn emit_segments(
     }
     if (shoot) {
         let plan=shoot_plan(job,local_seg,seg,p0,p1,r_px0,r_px1,detail_scale);
-        emit_shoot(plan,p0,p1,slope0,slope1,s0,tube_sides(r_px1),r_px0,r_px1,
+        emit_shoot(plan,p0,p1,slope0,slope1,s0,tube_sides(r_px1),
             detail_scale,tree,v_dst,i_dst,job.tree_id,local_limb);
         return;
     }
