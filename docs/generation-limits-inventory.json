@@ -445,9 +445,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
-    "site": "if p . corolla_fusion > 0 . 0 {",
+    "site": "if p . corolla_fusion > 0 . 0 | | p . bilateral_symmetry > 0 . 0 {",
     "classification": "algorithm",
-    "reason": "A positive fraction joins the petal margins. Zero retains the original free blade."
+    "reason": "Sample a curved grid where petals join or develop bilateral posture."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
@@ -481,13 +481,13 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
-    "site": ". min ( 1 . 0 )",
+    "site": ". min ( 1 . )",
     "classification": "algorithm",
     "reason": "A sector spans one petal or its remaining fraction."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
-    "site": ". min ( 1 . 0 )",
+    "site": ". min ( 1 . )",
     "classification": "algorithm",
     "reason": "The final lobe grows with the fractional count."
   },
@@ -499,7 +499,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
-    "site": "const SIDES : usize = 4 ;",
+    "site": "const SIDES : usize = 16 ;",
     "classification": "algorithm",
     "reason": "Angular tessellation of one petal sector."
   },
@@ -513,13 +513,37 @@
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
     "site": "for k in 0 . . = SIDES {",
     "classification": "algorithm",
-    "reason": "Carry the arc into the petal connector."
+    "reason": "Follow both margins of a curved blade."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
-    "site": "for k in 0 . . SIDES {",
+    "site": ". max ( 0 . )",
     "classification": "algorithm",
-    "reason": "Join the margins across one petal arc."
+    "reason": "The roll weights the dorsal side of the floret."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( 0 . 96 + 0 . 12 * dorsal )",
+    "classification": "algorithm",
+    "reason": "Permit overlapping margins where the dorsal roll separates them in depth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "const LENGTHS : usize = 8 ;",
+    "classification": "algorithm",
+    "reason": "Sample two steps in each of the four original petal intervals."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "for row in 1 . . = LENGTHS {",
+    "classification": "algorithm",
+    "reason": "Sample the lip from shared rim to tip."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "if free < = 8 . * f64 : : from ( f32 : : EPSILON ) {",
+    "classification": "numeric",
+    "reason": "Omit an unresolved margin within packed position precision."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",

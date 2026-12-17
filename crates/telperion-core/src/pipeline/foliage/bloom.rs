@@ -87,9 +87,6 @@ pub(crate) fn now(p: &BloomParams, season: Option<f64>) -> f64 {
 /// with the stamens on every level finer than their reach.
 pub(crate) fn element(p: &BloomParams) -> Result<Element> {
     crate::catalogue::check(BloomParams::CHECKS, p, crate::catalogue::Site::Bloom)?;
-    if p.corolla_fusion > 0.0 || p.bilateral_symmetry > 0.0 {
-        return corolla::fused(p);
-    }
     let petal = super::element::blade(
         ElementParams {
             connector_length: p.petal_length * 0.05,
@@ -112,9 +109,12 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
         },
         p.petal_notch,
     )?;
+    if p.corolla_fusion > 0.0 || p.bilateral_symmetry > 0.0 {
+        return corolla::fused(p, &petal);
+    }
     let count = p.petals.ceil() as usize;
     let last = p.petals - (count - 1) as f64;
-
+    let (s, c) = p.open.to_radians().sin_cos_fixed();
     let mut e = Element {
         section_roundness: 0.0,
         stalk: stalk_reach(p),
@@ -124,12 +124,11 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
     for j in 0..count {
         let turn = TAU * j as f64 / p.petals;
         let (sin, cos) = turn.sin_cos_fixed();
-        let (s, c, growth) = corolla::posture(p, cos);
         let radial = Vec3::new(cos, 0.0, sin);
         let along = Vec3::Y * c + radial * s;
         let face = Vec3::Y * s - radial * c;
         let side = along.cross(face);
-        let size = growth * if j + 1 == count { last } else { 1.0 };
+        let size = if j + 1 == count { last } else { 1.0 };
         e.positions.extend(petal.positions.iter().map(|v| {
             let at = (side * v.x + along * v.y + face * v.z) * size;
             Vec3::new(at.x as f32 as f64, at.y as f32 as f64, at.z as f32 as f64)

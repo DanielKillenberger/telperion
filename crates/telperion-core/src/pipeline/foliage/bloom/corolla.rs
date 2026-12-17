@@ -5,7 +5,7 @@ use super::*;
 
 /// Local +X is ventral. The cosine separates two dorsal from three ventral
 /// petals at five, and the central lower lip gets the most extra growth.
-pub(super) fn posture(p: &BloomParams, ventral: f64) -> (f64, f64, f64) {
+fn posture(p: &BloomParams, ventral: f64) -> (f64, f64, f64) {
     let bias = p.bilateral_symmetry * ventral;
     let angle = p.open
         + bias
@@ -81,8 +81,8 @@ fn store(e: &mut Element, v: Vec3, t: f64, u: f64) -> u32 {
 
 /// Radius and axial derivative of the same profile on both sides of the
 /// weld. Round out each sector, with a horizontal tangent at its margins.
-fn profile(p: &BloomParams, t: f64, u: f64, cos: f64) -> (f64, f64) {
-    let lobe = 0.07 * (PI * u).cos_fixed();
+fn profile(p: &BloomParams, t: f64, u: f64, cos: f64, share: f64) -> (f64, f64) {
+    let lobe = 0.07 * (share * (1. + (PI * u).cos_fixed()) - 1.);
     let flare = 0.4 + 0.12 * p.petal_curl + 0.16 * p.bilateral_symmetry * cos + lobe;
     let r = radius(p);
     (
@@ -105,8 +105,9 @@ fn wall(p: &BloomParams, e: &mut Element, count: usize) {
             let j = (i / SIDES) as f64;
             let v = (i % SIDES) as f64 / SIDES as f64;
             let u = 2. * v - 1.;
-            let turn = step * (j - 0.5 + v * (p.petals - j).min(1.));
-            let (r, _) = profile(p, t, u, turn.cos_fixed());
+            let share = (p.petals - j).min(1.);
+            let turn = step * (j - 0.5 + v * share);
+            let (r, _) = profile(p, t, u, turn.cos_fixed(), share);
             let a = store(
                 e,
                 polar(turn, r, p.petal_length * p.corolla_fusion * t),
@@ -138,7 +139,36 @@ fn append(e: &mut Element, tri: [u32; 3]) {
 
 const LENGTHS: usize = 8;
 
-fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize) {
+// Sample the original four intervals and two half-widths while the
+// flower leaves the dormant corner. The last strip follows the point
+// or the sixteen intervals of outline::notch, including both shoulders.
+fn blade_sample(petal: &Element, row: usize, k: usize, u: f64) -> Vec3 {
+    let v = &petal.positions;
+    let sample = |i: usize| match i {
+        0 => v[0],
+        4 if v.len() == 21 => v[10],
+        4 => {
+            v[match k {
+                0 => 7,
+                16 => 9,
+                1..=8 => 29 - k,
+                _ => 20 + k,
+            }]
+        }
+        _ => {
+            let m = 3 * i - 1;
+            v[m].lerp(v[if u < 0. { m - 1 } else { m + 1 }], u.abs())
+        }
+    };
+    let i = row / 2;
+    if row % 2 == 0 {
+        sample(i)
+    } else {
+        sample(i).lerp(sample(i + 1), 0.5)
+    }
+}
+
+fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize, petal: &Element) {
     let f = p.corolla_fusion;
     let share = (p.petals - j as f64).min(1.);
     let free = (1. - f) * share;
@@ -152,6 +182,7 @@ fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize) {
     let length = p.petal_length * free * growth;
     let dorsal = p.bilateral_symmetry * (-cos).max(0.);
     let height = p.petal_length * f;
+    let weight = smooth(5. * (f + p.bilateral_symmetry));
     let mut prev = if f > 0. {
         std::array::from_fn::<_, { SIDES + 1 }, _>(|k| {
             (ROWS * count * SIDES + (j * SIDES + k) % (count * SIDES)) as u32
@@ -165,7 +196,7 @@ fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize) {
         for k in 0..=SIDES {
             let u = 2. * k as f64 / SIDES as f64 - 1.;
             let turn = centre + arc * u;
-            let (base, dr) = profile(p, 1., u, turn.cos_fixed());
+            let (base, dr) = profile(p, 1., u, turn.cos_fixed(), share);
             // Integrate the tangent through the bend. It starts in the
             // direction of the last wall generator and finishes at the
             // opening angle of this petal. No plane spans a curved arc.
@@ -195,6 +226,15 @@ fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize) {
             let reach = smooth(t) * taper;
             let offset = u + (edge * width - u) * reach;
             let pos = polar(centre + arc * offset, r, y);
+            let pos = if weight < 1. {
+                let v = blade_sample(petal, row, k, u) * share;
+                let axis = polar(centre, sin_open, cos_open);
+                let face = polar(centre, -cos_open, sin_open);
+                let original = axis.cross(face) * v.x + axis * v.y + face * v.z;
+                original.lerp(pos, weight)
+            } else {
+                pos
+            };
             next[k] = store(e, pos, f + (1. - f) * t * extent, edge.abs());
             if k > 0 {
                 append(e, [prev[k - 1], prev[k], next[k]]);
@@ -205,7 +245,7 @@ fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize) {
     }
 }
 
-pub(super) fn fused(p: &BloomParams) -> Result<Element> {
+pub(super) fn fused(p: &BloomParams, petal: &Element) -> Result<Element> {
     let count = (p.petals - 32.0 * f32::EPSILON as f64).ceil() as usize;
     let mut e = Element {
         stalk: stalk_reach(p),
@@ -218,7 +258,7 @@ pub(super) fn fused(p: &BloomParams) -> Result<Element> {
         0
     };
     for j in 0..count {
-        lip(p, &mut e, j, count);
+        lip(p, &mut e, j, count, petal);
     }
     // Coarsen only the shared wall. A chord from base to rim misses
     // a quadratic by at most one quarter of its quadratic coefficient.
