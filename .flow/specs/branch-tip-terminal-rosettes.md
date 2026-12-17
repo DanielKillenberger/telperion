@@ -30,3 +30,8 @@ The base replay yielded only 3, 7 and 2 heads on 4z, 5z and 12z. In `tree.rs`, `
 ## Boundaries
 
 No new fork law, forced symmetry, preset edits, renderer branches or second growth path. Any proposal for synchronized renewal depends on the visual findings and a separate decision.
+
+## Friction
+
+- The evidence guide still names the retired space_hash example. The lookup took under one minute. This change records a reproducible SHA-256 harness covering payloads and pixels. The host can point the guide at an available example in a documentation follow-up.
+- The workstation queue admitted some newer arrivals first. The longest wait for an 8 GB slot was about 15 minutes. Batching final checks reduced repeat admissions. First-in, first-out scheduling is a local workstation suggestion.

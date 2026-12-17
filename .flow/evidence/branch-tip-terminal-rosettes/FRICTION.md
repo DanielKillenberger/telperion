@@ -1,3 +1,0 @@
-17 Dec 2026 — Baseline capture. The retention guide names the removed space_hash example (one failed lookup, under a minute). Use generation_digest as the current reference or document a payload SHA-256 recipe. The shared queue reports only 3–4 GB of 8 GB available for the cold build, one minute so far. I am preparing the baseline harness while waiting.
-
-17 Dec 2026 — Verification. Four minutes waiting for the two-thread Wasm build while other scopes use all but 1–3 GB. The queue polls every 30 s without ordering so newer arrivals can jump ahead. A FIFO admission queue on this workstation would prevent starvation.
