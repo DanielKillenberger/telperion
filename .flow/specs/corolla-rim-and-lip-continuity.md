@@ -4,7 +4,7 @@ title: Carry curved corolla margins through the lips
 after: fused-tubular-and-bilateral-corolla-zygomorphic-flowers
 ---
 
-Independent visual QA of dfe263116 vetoed the trumpet folds, crossing dorsal petals and angular fully fused rim. The host requested a correction on draft #281. The original test detected penetration between petals 2 and 3 on the free redbud and a 0.635 adjacent face dot product at the trumpet rim. The fully fused flower had only twenty edges. Keep all parameters, wire assignments, the dormant element and renderer unchanged. This is a change to the existing petal surface only. The grower still chooses where each seed flowers.
+Independent visual QA of dfe263116 vetoed the trumpet folds, crossing dorsal petals and angular fully fused rim. The host requested a correction on draft #281. The original test detected penetration between petals 2 and 3 on the free redbud and a 0.635 adjacent face dot product at the trumpet rim. The fully fused flower had only twenty edges. Keep all parameter meanings, the dormant element and renderer unchanged. The host approved moving the wires to 424–426 to follow exfoliation on f6c7290aa. This is a change to the existing petal surface only. The grower still chooses where each seed flowers.
 
 - V1. Carry the shared curved section into every lobe, with continuous opening and consistent face direction at the transition.
 - V2. Roll adjacent upper margins in depth, with intersection checks across the redbud, rosemary and bilateral free studies.

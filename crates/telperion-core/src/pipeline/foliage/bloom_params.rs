@@ -166,7 +166,7 @@ crate::catalogue::rows! {
         /// Share of petal length whose margins grow together into a tube.
         #[cfg_attr(feature = "json", serde(default))]
         pub corolla_fusion: f64 = "corollaFusion" "share" Bounds::closed(0.0, 1.0) => [Plan] {
-            wire: 417,
+            wire: 424,
             check: input(Site::Bloom, 26, "bloom corolla fusion"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -174,7 +174,7 @@ crate::catalogue::rows! {
         /// How strongly upper lobes stand upright and lower lobes spread.
         #[cfg_attr(feature = "json", serde(default))]
         pub bilateral_symmetry: f64 = "bilateralSymmetry" "share" Bounds::closed(0.0, 1.0) => [Plan, Expand] {
-            wire: 418,
+            wire: 425,
             check: input(Site::Bloom, 27, "bloom bilateral symmetry"),
             applies: "no age flowering",
             dial: FLOWERS,
@@ -182,7 +182,7 @@ crate::catalogue::rows! {
         /// Relative growth of the lower lip, weighted by bilateral symmetry.
         #[cfg_attr(feature = "json", serde(default))]
         pub lower_lip_scale: f64 = "lowerLipScale" "share" Bounds::closed(-0.5, 1.5) => [Plan] {
-            wire: 419,
+            wire: 426,
             check: input(Site::Bloom, 28, "bloom lower lip scale"),
             applies: "no age flowering, or bilateral symmetry zero",
             dial: FLOWERS,

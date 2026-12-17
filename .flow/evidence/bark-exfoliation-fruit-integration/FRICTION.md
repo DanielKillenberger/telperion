@@ -1,0 +1,3 @@
+17 Dec 2026, 23:16 CET — The detached baseline has waited over two minutes for an 8 GB slot. The candidate metadata build is also queued. I resolved the shader conflicts and shared the fruit GPU test helper during the wait. An oldest-first queue would reduce the uncertainty for separate baseline and candidate builds.
+
+17 Dec 2026, 23:19 CET — Two minutes after completing the eleven baseline digests, the baseline still waits for the shared GPU lock. The remaining slots are also held by GPU jobs. The candidate reference build has waited four minutes. Separating renderer compilation from the capture reservation would let the CPU jobs proceed.

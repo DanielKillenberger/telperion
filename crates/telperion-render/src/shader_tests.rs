@@ -355,4 +355,6 @@ fn compute_probe(gpu: &crate::Gpu, source: String, groups: u32, rows: u64) -> Ve
     buffer::read(gpu, &output).unwrap()
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+mod exfoliation;
 mod fruit;
