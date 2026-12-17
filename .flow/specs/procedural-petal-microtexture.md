@@ -26,3 +26,9 @@ The flower branch in foliage.wgsl replaces both atlas reads with neutral channel
 The host approved checking all twelve meshes and using the nine non-flowering presets plus Yoshino with its flowering override removed as the ten dormant scenes. Unreal receives the generated header only. No plugin consumer changes.
 
 On 17 Dec Daniel asked for clearly visible flowering improvements on shipped trees as well as the fixtures. Judge the depth, colour and texture of open blossoms by eye. Only the dormant views and generated meshes need to match the baseline.
+
+The first six promoted Forest comparisons stayed byte-identical with leaf-coloured flowers. The host approved sending only the organ target to the shared uniform writer. The streamed Forest regression changes bloom red on the same mesh and checks the promoted pixels respond.
+
+## Friction
+
+The first proof bundle waited 55 minutes for the required 8 GB slot alongside other workers. A reference lifetime error in the capture helper then required a second admission (8 minutes). Grouping subsequent captures with tests reduced repeat waits. A fair queue would help future concurrent work. Local scheduling remains outside the repository.

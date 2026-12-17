@@ -1030,3 +1030,39 @@ fn flat_meadow_terrain_ignores_valley_coordinates_and_respects_meta_channels() {
         "meta.z = 1.0 must render trodden earth in place of meadow"
     );
 }
+
+#[test]
+fn promoted_flowers_read_their_bloom_colour() {
+    let Some(gpu) = gpu() else { return };
+    let (family, mesh) = grow(Preset::YoshinoCherry, 42, 40.);
+    let mesh = std::sync::Arc::new(mesh);
+    let flowers = &mesh.organ.as_ref().unwrap().instances;
+    let direction = Vec3::new(0.35, -0.3, 1.).normalized();
+    let target = (0..flowers.len())
+        .filter(|&i| !telperion_core::foliage::withered(flowers.leaves[i]))
+        .map(|i| flowers.position(i))
+        .max_by(|a, b| a.dot(direction).total_cmp(&b.dot(direction)))
+        .unwrap();
+    let camera = Camera {
+        position: target + direction * 0.18,
+        target,
+        field_of_view: 38.,
+        near: 0.001,
+        far: 500.,
+    };
+    let draw = |red: f64| {
+        let mut f = family.clone();
+        f.material.bloom_front_red = red;
+        f.material.bloom_back_red = red;
+        let mut forest = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+        let placement = TreePlacement::new(Vec3::new(0., 0., 0.), 0.);
+        let id = forest.add_tree_streaming(&mesh, &f, placement).unwrap();
+        forest.submit_hero_mesh(id, mesh.clone()).unwrap();
+        let still = forest.render(&camera, 256, 256).unwrap();
+        assert_eq!(forest.last_stats().hero_trees, 1);
+        still
+    };
+    let pale = draw(1.);
+    let cyan = draw(0.);
+    assert!(diff_pixels_in_region(&pale, &cyan, 0, 256, 0, 256) > 100);
+}
