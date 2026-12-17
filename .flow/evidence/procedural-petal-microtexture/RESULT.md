@@ -37,3 +37,9 @@ Full run (raw/matrix.log), GPU utilization before each leg 0%, 1%, 0%, 0%. No mi
 | yoshino-cherry | 1.297408 | 1.298432 | +0.079% |
 | telperion | 3.768832 | 3.770880 | +0.054% |
 | laurelin | 3.180544 | 3.183616 | +0.097% |
+
+## Full gate and baseline isolation
+
+At d04a36ded the full gate exited 1 with rust-render as its only failing suite. Nextest ran 1,294 tests in 453 seconds, 1,287 passed, seven failed and 57 were skipped. The package check, 663 Node tests and 180 core tests without geometry passed.
+
+All seven failures reproduced separately against an archive of eaac34859 in an isolated target directory with the ci profile. The focused baseline run used cargo test with --no-fail-fast and one test thread. See raw/gate.log and raw/base-check.log. The failures involve grazing bark resolution, fallen log placement, initial close foliage capacity, batched forest draw count, lower lobe lighting, prefix coverage and thinning. The earlier [trunk contact evidence](../trunk-contact-bands-and-collar-polish/RESULT.md) also records these failures. No thresholds or workloads changed for this material update.
