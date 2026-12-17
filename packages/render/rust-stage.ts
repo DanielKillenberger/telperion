@@ -265,7 +265,8 @@ export async function createStage(
   };
   /** A hand moved the camera: the opening pose is no longer the pose. */
   const move = (next: Orbit): void => {
-    opening = waitingToFrame = false;
+    opening = false;
+    if (!paired) waitingToFrame = false;
     look(next);
   };
 
@@ -278,7 +279,7 @@ export async function createStage(
     return true;
   };
   const frame = (): void => {
-    if (pose()) waitingToFrame = false;
+    if (pose() && !paired) waitingToFrame = false;
   };
 
   renderer = await createRenderer(canvas, () => {

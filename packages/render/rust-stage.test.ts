@@ -366,6 +366,19 @@ it("holds the zoom through rebuilds, growth and pruning views until Reframe", as
   stage.dispose();
 });
 
+it("keeps first-tree framing pending while inspecting a pair opened directly", async () => {
+  const { canvas, wheel } = listeningCanvas();
+  const stage = await createStage(canvas, { onError: message => { throw Error(message); } });
+  stage.setPair(TELPERION, LAURELIN);
+  wheel(-2);
+  expect(stage.waiting()).toBe(true);
+  stage.frame();
+  stage.setTree(OREGON_WHITE_OAK);
+  stage.frameIfWaiting();
+  expect(stage.orbit()?.target).toEqual([0, 1, 0]);
+  stage.dispose();
+});
+
 it("frames a pair as one subject, leaves a moved camera alone, and gives the single tree its camera back", async () => {
   const { canvas, wheel } = listeningCanvas();
   const stage = await createStage(canvas, { onError: (message) => { throw new Error(message); } });
