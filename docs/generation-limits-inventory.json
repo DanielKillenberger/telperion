@@ -1371,19 +1371,7 @@
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( r . min ( 2e - 4 ) )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". max ( r0 . min ( 2e - 4 ) )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". max ( sr . min ( 2e - 4 ) )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "Keep even the first rosette stem drawable during establishment without enlarging wood already thinner than 0.2 mm (fn-275)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
@@ -1413,19 +1401,7 @@
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". min ( 2e - 4 )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". min ( 2e - 4 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". min ( 2e - 4 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "Keep even the first rosette stem drawable during establishment without enlarging wood already thinner than 0.2 mm (fn-275)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",

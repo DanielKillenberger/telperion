@@ -121,11 +121,10 @@ fn a_rosette_stem_widens_at_the_ground_with_its_crown() {
     }
 }
 
-/// R2, R3: the fronds a young palm made are small, its crown narrow; at its shipped age the
-/// palm stands as tall as before (21.59 m, its pin), its stem whole in
-/// girth above where it was laid while establishing (1.56 m measured).
+/// R2, R3: the fronds a young palm made are small, its crown narrow. At
+/// its shipped age the stem reaches its full girth down to the ground.
 #[test]
-fn the_shipped_palm_keeps_its_height_and_narrows_only_its_foot() {
+fn the_shipped_palm_keeps_its_height_and_establishes_its_whole_stem() {
     let young = family("date-palm", 1, 3.0);
     // How far out its leaves stand: their leaflets' length is the blade's
     // form (R2b), the frond's size its spread.
@@ -157,22 +156,14 @@ fn the_shipped_palm_keeps_its_height_and_narrows_only_its_foot() {
         plain.nodes.len(),
         "establishment moved a node's count"
     );
-    let narrowed = tree
-        .nodes
-        .iter()
-        .zip(&plain.nodes)
-        .filter(|(a, b)| a.radius != b.radius);
-    let foot = narrowed.map(|(a, _)| a.position.y).fold(0.0f64, f64::max);
-    println!(
-        "the palm at 40: stem top {:.3} m, narrowed to {foot:.3} m",
-        top(&tree)
-    );
+    for (a, b) in grew(&tree).iter().zip(grew(&plain)) {
+        assert_eq!((a.radius, a.start_radius), (b.radius, b.start_radius));
+    }
     assert!(
         (top(&tree) - 14.885).abs() < 0.15,
         "the stem's top at {}",
         top(&tree)
     );
-    assert!(foot < 2.0, "the stem narrowed up to {foot} m");
 }
 
 /// R2a (review): a stem drawn within its year, its shoot part grown, is

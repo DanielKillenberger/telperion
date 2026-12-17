@@ -120,21 +120,24 @@ fn apply_rosette_establishment(
     tree: &mut Tree,
     canopy: &CanopyParams,
     traits: &Traits,
+    stem_height: f64,
 ) -> Result<()> {
     if canopy.rosette_fronds <= 0.0 || canopy.frond_establishment <= 0.0 || tree.nodes.len() <= 1 {
         return Ok(());
     }
     let (years, early) = (canopy.frond_establishment, canopy.frond_early_share);
     let rise = traits.shoot_max_m.max(1e-3);
+    // Fronds retain their size at emergence. The living stem widens all
+    // the way to the soil as the crown establishes. Only the delay in
+    // vertical extension depends on where each internode was laid.
+    let girth = establishment(early, years, stem_height / rise);
+    let widen = |r: f64| (r * girth).max(r.min(2e-4));
     let mut lowering = try_vec(tree.nodes.len(), 0.0_f64, "skeleton")?;
     for i in 1..tree.nodes.len() {
         if tree.nodes[i].stem {
             let h = tree.nodes[i].position.y.max(0.0);
-            let t = h / rise;
-            let f = establishment(early, years, t);
-            let (r, sr) = (tree.nodes[i].radius, tree.nodes[i].start_radius);
-            tree.nodes[i].radius = (r * f).max(r.min(2e-4));
-            tree.nodes[i].start_radius = (sr * f).max(sr.min(2e-4));
+            tree.nodes[i].radius = widen(tree.nodes[i].radius);
+            tree.nodes[i].start_radius = widen(tree.nodes[i].start_radius);
             let y_new = established_height(h, rise, years);
             lowering[i] = h - y_new;
             tree.nodes[i].position.y = y_new;
@@ -145,8 +148,7 @@ fn apply_rosette_establishment(
         }
     }
     if tree.nodes[1].stem {
-        let r0 = tree.nodes[0].radius;
-        let g0 = (r0 * establishment(early, years, 0.0)).max(r0.min(2e-4));
+        let g0 = widen(tree.nodes[0].radius);
         tree.nodes[0].radius = g0;
         tree.nodes[0].start_radius = g0;
     }
@@ -1097,7 +1099,7 @@ fn convert_parts(
     } else {
         0.0
     };
-    apply_rosette_establishment(&mut tree, canopy, traits)?;
+    apply_rosette_establishment(&mut tree, canopy, traits, pre_rosette_max_y)?;
     if pre_rosette_max_y > 0.0 {
         let post_rosette_max_y = tree
             .nodes
