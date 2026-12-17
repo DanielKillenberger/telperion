@@ -14,19 +14,13 @@ fn the_clay_room_is_handed_through_and_only_the_cinema_grade_darkens_the_corners
         exact: true,
         cinema: false,
     };
-    assert_eq!(params((8, 8), 3, clay)[8..], [0.0; 4]);
-    assert_eq!(
-        params((8, 8), 3, Grade::default())[8..],
-        [1.0, 0.0, 0.0, 0.0]
-    );
+    assert_eq!(params(clay)[4..], [0.0; 4]);
+    assert_eq!(params(Grade::default())[4..], [1.0, 0.0, 0.0, 0.0]);
     let cinema = Grade {
         exact: false,
         cinema: true,
     };
-    assert_eq!(
-        params((8, 8), 3, cinema)[8..],
-        [1.0, CINEMA_VIGNETTE, 1.0, 0.0]
-    );
+    assert_eq!(params(cinema)[4..], [1.0, CINEMA_VIGNETTE, 1.0, 0.0]);
 }
 
 const SIZE: (u32, u32) = (256, 64);
@@ -171,6 +165,11 @@ fn light_at_the_threshold_glows_nothing_and_light_above_it_spills_past_its_edge(
         "light above the threshold spills over its edge: {:?} against {:?}",
         over[122],
         at[122]
+    );
+    // Forty pixels is beyond the former quarter-resolution Gaussian's reach.
+    assert!(
+        over[88][1] > at[88][1],
+        "the coarse levels spread the highlight"
     );
     // The halo is a halo: far from the edge the dark half is as it was.
     assert_eq!(over[16], at[16], "the glow stays near what throws it");
@@ -396,5 +395,36 @@ fn a_frame_of_samples_is_toned_a_sample_at_a_time_however_it_leaves() {
         assert_eq!(get(Leaving::Unresolved), plain, "the caller's own resolve");
         let covered = get(Leaving::Overlaid(Some(0.0)));
         assert_eq!(covered.iter().max(), Some(&0), "exact {}", grade.exact);
+    }
+}
+
+#[test]
+fn volumetric_sunlight_is_repeatable_and_dormant_at_zero() {
+    use crate::{render, Camera, Renderer, SceneRow, STILL_FORMAT};
+    use telperion_core::math::Vec3;
+    let camera = Camera {
+        position: Vec3::new(0.0, 2.0, 6.0),
+        target: Vec3::new(0.0, 1.5, 0.0),
+        field_of_view: crate::FIELD_OF_VIEW,
+        near: 0.1,
+        far: 200.0,
+    };
+    for samples in [1, 4] {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let mut renderer = Renderer::with_samples(gpu, STILL_FORMAT, samples);
+        let mut draw = |fog| {
+            renderer.set_scene(SceneRow {
+                volumetric_fog: fog,
+                ..Default::default()
+            });
+            render(&mut renderer, &camera, 103, 57).unwrap().rgba
+        };
+        let clear = draw(0.0);
+        let lit = draw(0.5);
+        assert_ne!(clear, lit);
+        assert_eq!(lit, draw(0.5));
+        assert_eq!(clear, draw(0.0));
     }
 }

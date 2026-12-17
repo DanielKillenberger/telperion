@@ -488,6 +488,12 @@ fn build_uniforms(
         leaf_reflection: colour(r.back_tint[0], r.back_tint[1], r.back_tint[2], r.back),
         bloom_eye: [0.0; 4],
         stalk: [0.0; 4],
+        volumetric: colour(
+            row.volumetric_fog,
+            row.volumetric_height,
+            row.volumetric_anisotropy,
+            0.0,
+        ),
         atmosphere: colour(
             row.sky_glow,
             row.haze_distance,

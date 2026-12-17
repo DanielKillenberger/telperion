@@ -5,8 +5,6 @@
 // triangle over the whole target. The clay room passes through untouched.
 
 struct PostParams {
-    /// One source texel in uv, and the blur's direction.
-    texel: vec4<f32>,
     /// Exposure, glow threshold, glow knee, glow strength.
     light: vec4<f32>,
     /// How far the frame is tone mapped (nought is the clay room, exact),
@@ -56,7 +54,7 @@ fn post_luma(colour: vec3<f32>) -> f32 {
 /// does not flicker as a whole glowing block.
 @fragment
 fn extract(in: PostVarying) -> @location(0) vec4<f32> {
-    let o = params.texel.xy;
+    let o = 1.0 / vec2f(textureDimensions(source_tex));
     var sum = vec3<f32>(0.0);
     var total = 0.0;
     for (var i = 0u; i < 4u; i++) {
@@ -79,16 +77,21 @@ fn post_pair(uv: vec2<f32>, offset: vec2<f32>, weight: f32) -> vec3<f32> {
     return (post_source(uv + offset) + post_source(uv - offset)) * weight;
 }
 
-/// Nine Gaussian taps along `texel.zw`, one texel apart.
+// Dual Kawase: centre plus the four diagonals, then a separable
+// 1:2:1 tent on the way back. Additive blending retains each finer level.
 @fragment
-fn blur(in: PostVarying) -> @location(0) vec4<f32> {
-    let along = params.texel.xy * params.texel.zw;
-    var sum = post_source(in.uv) * 0.2270270270;
-    sum += post_pair(in.uv, along, 0.1945945946);
-    sum += post_pair(in.uv, along * 2.0, 0.1216216216);
-    sum += post_pair(in.uv, along * 3.0, 0.0540540541);
-    sum += post_pair(in.uv, along * 4.0, 0.0162162162);
-    return vec4<f32>(sum, 1.0);
+fn downsample(in: PostVarying) -> @location(0) vec4f {
+    let d = 1.0 / vec2f(textureDimensions(source_tex));
+    let diagonals = post_pair(in.uv, d, 0.125) + post_pair(in.uv, vec2f(d.x, -d.y), 0.125);
+    return vec4f(post_source(in.uv) * 0.5 + diagonals, 1.0);
+}
+
+@fragment
+fn upsample(in: PostVarying) -> @location(0) vec4f {
+    let d = 1.0 / vec2f(textureDimensions(source_tex));
+    let axes = post_pair(in.uv, vec2f(d.x, 0), 0.125) + post_pair(in.uv, vec2f(0, d.y), 0.125);
+    let corners = post_pair(in.uv, d, 0.0625) + post_pair(in.uv, vec2f(d.x, -d.y), 0.0625);
+    return vec4f(0.65 * (post_source(in.uv) * 0.25 + axes + corners), 1.0);
 }
 
 // AgX (Troy Sobotka), in the sRGB-primaries form of Benjamin Wrensch's

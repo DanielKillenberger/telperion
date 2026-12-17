@@ -45,6 +45,9 @@ macro_rules! fields {
             ("groundDryBlue", ground_dry_blue, 0.0, 1.0, 0.075, "ground dry blue"),
             ("groundVariation", ground_variation, 0.0, 1.0, 0.5, "ground variation"),
             ("hazeDistance", haze_distance, 0.0, 5000.0, 500.0, "haze distance"),
+            ("volumetricFog", volumetric_fog, 0.0, 1.0, 0.0, "volumetric fog"),
+            ("volumetricHeight", volumetric_height, 0.5, 200.0, 16.0, "volumetric height"),
+            ("volumetricAnisotropy", volumetric_anisotropy, 0.0, 0.95, 0.72, "volumetric anisotropy"),
             ("casterStride", caster_stride, 1.0, 64.0, 1.0, "casterStride"),
             ("shadowFilterTexels", shadow_filter_texels, 0.0, 3.0, 2.0, "shadowFilterTexels"),
             ("shadowNormalOffset", shadow_normal_offset, 0.0, 4.0, 1.0, "shadowNormalOffset"),
@@ -199,6 +202,9 @@ mod tests {
             "groundVariation",
             "skyGlow",
             "hazeDistance",
+            "volumetricFog",
+            "volumetricHeight",
+            "volumetricAnisotropy",
         ] {
             assert!(row.to_json().contains(name));
             assert!(unknown.contains(name));
@@ -242,6 +248,14 @@ mod tests {
     #[test]
     fn the_default_is_the_clear_neutral_day() {
         let d = SceneRow::default();
+        assert_eq!(
+            (
+                d.volumetric_fog,
+                d.volumetric_height,
+                d.volumetric_anisotropy
+            ),
+            (0.0, 16.0, 0.72)
+        );
         assert_eq!((d.sun_azimuth, d.sun_elevation), (135.0, 30.0));
         assert_eq!(
             [d.sky_zenith_red, d.sky_zenith_green, d.sky_zenith_blue],
@@ -269,6 +283,9 @@ mod tests {
     fn a_row_the_renderer_will_not_have_says_what_was_wrong_with_it() {
         for (text, expected) in [
             (r#"{"sunElevation":120.0}"#, "sun elevation"),
+            (r#"{"volumetricFog":-0.1}"#, "volumetric fog"),
+            (r#"{"volumetricHeight":0.4}"#, "volumetric height"),
+            (r#"{"volumetricAnisotropy":0.96}"#, "volumetric anisotropy"),
             (r#"{"groundRed":4.0}"#, "ground red"),
             (r#"{"casterStride":0}"#, "casterStride"),
             (r#"{"shadowFilterTexels":3.1}"#, "shadowFilterTexels"),

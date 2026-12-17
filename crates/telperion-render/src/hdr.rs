@@ -1,6 +1,6 @@
 //! The one way a frame leaves a renderer. Every lit pass - sky, ground, wood,
 //! leaves, flowers, water, undergrowth - draws linear radiance into a float
-//! picture this module owns; four small passes then gather the glow of what
+//! picture this module owns; small passes then gather the glow of what
 //! outshines a lit white surface, roll the picture into the display's range
 //! with AgX and write it to the caller's target (`shaders/hdr_post.wgsl`).
 //! `Renderer` and `ForestRenderer` both draw through it, so a still, a canvas
@@ -65,7 +65,8 @@ pub(crate) struct Hdr {
     composite_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     extract: wgpu::RenderPipeline,
-    blur: wgpu::RenderPipeline,
+    down: wgpu::RenderPipeline,
+    up: wgpu::RenderPipeline,
     /// The frame's last pass, into the caller's colour and depth. At more than
     /// one sample it tones and copies depth a sample at a time from the scene's
     /// own samples, so an edge is the mean of what it shows, toned, and any
@@ -73,6 +74,7 @@ pub(crate) struct Hdr {
     composite: wgpu::RenderPipeline,
     /// What that pass reads through at more than one sample.
     layered: Option<wgpu::BindGroupLayout>,
+    veil: std::sync::OnceLock<veil::Veil>,
     targets: Option<Targets>,
     depth_generation: u64,
 }
@@ -184,7 +186,18 @@ impl Hdr {
                         module: &module,
                         entry_point: Some(fragment),
                         compilation_options: Default::default(),
-                        targets: &[Some(target.format.into())],
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: target.format,
+                            blend: (fragment == "upsample").then_some(wgpu::BlendState {
+                                color: wgpu::BlendComponent {
+                                    src_factor: wgpu::BlendFactor::One,
+                                    dst_factor: wgpu::BlendFactor::One,
+                                    operation: wgpu::BlendOperation::Add,
+                                },
+                                alpha: wgpu::BlendComponent::REPLACE,
+                            }),
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
                     }),
                     primitive: Default::default(),
                     depth_stencil: write_depth.then_some(wgpu::DepthStencilState {
@@ -216,7 +229,8 @@ impl Hdr {
         });
         Self {
             extract: make(&layout, "extract", glow, false, "hdr glow extract"),
-            blur: make(&layout, "blur", glow, false, "hdr glow blur"),
+            down: make(&layout, "downsample", glow, false, "hdr glow down"),
+            up: make(&layout, "upsample", glow, false, "hdr glow up"),
             composite: match &layered {
                 Some(group) => make(group, "composite_samples", output, true, "hdr composite"),
                 None => make(
@@ -232,6 +246,7 @@ impl Hdr {
             layout,
             composite_layout,
             sampler,
+            veil: Default::default(),
             targets: None,
             depth_generation: 0,
         }
@@ -268,11 +283,8 @@ impl Hdr {
         let targets = self.targets.as_mut().expect("made above");
         if targets.grade != grade {
             targets.grade = grade;
-            for (step, buffer) in targets.params.iter().enumerate() {
-                let words = params(size, step, grade);
-                gpu.queue
-                    .write_buffer(buffer, 0, bytemuck::cast_slice(&words));
-            }
+            gpu.queue
+                .write_buffer(&targets.params, 0, bytemuck::cast_slice(&params(grade)));
         }
     }
 
@@ -300,8 +312,7 @@ impl Hdr {
         }
     }
 
-    /// Records the frame's way out: the glow's three passes (extract, blur
-    /// across, blur down) and the toned composite into the caller's colour,
+    /// Records the frame's way out: the glow pyramid and the toned composite into the caller's colour,
     /// which resolves into the caller's picture where it has one. With
     /// `overlay` the composite resolves nothing: a pass after it draws over
     /// the samples and resolves them. `end` closes a timed frame's
@@ -338,15 +349,24 @@ impl Hdr {
                     None,
                 );
             }
-            let glow = [
-                ("hdr glow extract", &targets.glow[0], &self.extract),
-                ("hdr glow blur across", &targets.glow[1], &self.blur),
-                ("hdr glow blur down", &targets.glow[0], &self.blur),
-            ];
-            for (step, (label, view, pipeline)) in glow.into_iter().enumerate() {
-                let mut pass = open(encoder, label, view, None, clear, None, keep, None);
+            let down =
+                (0..4).map(|i| (i, i, if i == 0 { &self.extract } else { &self.down }, clear));
+            let up = (0..3)
+                .rev()
+                .map(|i| (i, i + 2, &self.up, wgpu::LoadOp::Load));
+            for (level, source, pipeline, load) in down.chain(up) {
+                let mut pass = open(
+                    encoder,
+                    "hdr glow",
+                    &targets.glow[level],
+                    None,
+                    load,
+                    None,
+                    keep,
+                    None,
+                );
                 pass.set_pipeline(pipeline);
-                pass.set_bind_group(0, &targets.groups[step], &[]);
+                pass.set_bind_group(0, &targets.groups[source], &[]);
                 pass.draw(0..3, 0..1);
             }
         }
@@ -393,8 +413,14 @@ impl Hdr {
             * u64::from(self.output.samples);
         texels(targets.size) * (1 + samples)
             + depth_bytes
-            + 2 * texels(glow_size(targets.size))
-            + targets.params.iter().map(|p| p.size()).sum::<u64>()
+            + targets
+                .veil
+                .get()
+                .map_or(0, |_| texels(glow_size(targets.size)))
+            + (0..4)
+                .map(|i| texels(targets::mip_size(targets.size, i)))
+                .sum::<u64>()
+            + targets.params.size()
     }
 }
 
@@ -436,4 +462,5 @@ fn open<'encoder>(
 mod targets;
 #[cfg(test)]
 mod tests;
+mod veil;
 use targets::{params, Targets};

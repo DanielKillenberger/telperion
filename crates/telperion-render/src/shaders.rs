@@ -265,6 +265,13 @@ pub(crate) fn ssao() -> String {
     )
 }
 
+pub(crate) fn veil() -> String {
+    format!(
+        "{MATERIAL_MATH}\n{PRELUDE}\n{}",
+        include_str!("shaders/veil.wgsl")
+    )
+}
+
 pub(crate) fn collider_overlay() -> String {
     format!(
         "{MATERIAL_MATH}\n{PRELUDE}\n{WIND}\n{}",
@@ -302,6 +309,7 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest sky", forest_sky()),
         ("forest undergrowth", forest_undergrowth()),
         ("hdr post", hdr_post()),
+        ("volumetric sunlight", veil()),
         ("sky light", sky_ibl()),
         ("ssao", ssao()),
         ("guide", guide()),

@@ -6,9 +6,10 @@ use super::{
 };
 use crate::{buffer::Owned, device::Gpu, scene::DEPTH_FORMAT};
 
-/// The float picture, its sampleable depth and the two glow textures for one
-/// frame size, with the four passes' groups bound over them.
+/// The float picture, its sampleable depth and the glow pyramid for one
+/// frame size, with the post passes' groups bound over them.
 pub(super) struct Targets {
+    pub(super) veil: std::sync::OnceLock<super::veil::Bindings>,
     pub(super) size: (u32, u32),
     pub(super) grade: Grade,
     /// The multisampled colour the scene's passes write, at more than one
@@ -22,15 +23,14 @@ pub(super) struct Targets {
     /// themselves, and the glow.
     pub(super) layered: Option<wgpu::BindGroup>,
     pub(super) picture: wgpu::TextureView,
-    pub(super) glow: [wgpu::TextureView; 2],
-    pub(super) params: [Owned; 4],
-    pub(super) groups: [wgpu::BindGroup; 3],
+    pub(super) glow: [wgpu::TextureView; 4],
+    pub(super) params: Owned,
+    pub(super) groups: [wgpu::BindGroup; 5],
     pub(super) composite: wgpu::BindGroup,
 }
 
 impl Targets {
     pub(super) fn new(hdr: &Hdr, gpu: &Gpu, size: (u32, u32), grade: Grade) -> Self {
-        let small = glow_size(size);
         let float = |label: &str, size: (u32, u32), sample_count: u32| {
             gpu.device
                 .create_texture(&wgpu::TextureDescriptor {
@@ -51,7 +51,7 @@ impl Targets {
                 .create_view(&Default::default())
         };
         let picture = float("hdr picture", size, 1);
-        let glow = [float("hdr glow a", small, 1), float("hdr glow b", small, 1)];
+        let glow = std::array::from_fn(|i| float("hdr glow", mip_size(size, i), 1));
         let samples =
             (hdr.output.samples > 1).then(|| float("hdr samples", size, hdr.output.samples));
         let depth = gpu
@@ -72,41 +72,35 @@ impl Targets {
                 view_formats: &[],
             })
             .create_view(&Default::default());
-        let params: [Owned; 4] = std::array::from_fn(|step| {
+        let params = {
             let buffer = Owned::create(
                 gpu,
                 &wgpu::BufferDescriptor {
                     label: Some("hdr post params"),
-                    size: 48,
+                    size: 32,
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                     mapped_at_creation: false,
                 },
             );
-            let words = params(size, step, grade);
+            let words = params(grade);
             gpu.queue
                 .write_buffer(&buffer, 0, bytemuck::cast_slice(&words));
             buffer
-        });
-        // Extract reads the picture, each blur the other glow, and the
-        // composite reads the picture (or samples), finished glow, and owned depth.
-        let sources = [
-            (&picture, &picture),
-            (&glow[0], &glow[0]),
-            (&glow[1], &glow[1]),
-        ];
+        };
+        // Each level serves as the source of both its neighbours.
         let groups = std::array::from_fn(|step| {
-            let (first, second) = sources[step];
+            let source = if step == 0 { &picture } else { &glow[step - 1] };
             gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("hdr post"),
                 layout: &hdr.layout,
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
-                        resource: wgpu::BindingResource::TextureView(first),
+                        resource: wgpu::BindingResource::TextureView(source),
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
-                        resource: wgpu::BindingResource::TextureView(second),
+                        resource: wgpu::BindingResource::TextureView(source),
                     },
                     wgpu::BindGroupEntry {
                         binding: 2,
@@ -114,7 +108,7 @@ impl Targets {
                     },
                     wgpu::BindGroupEntry {
                         binding: 3,
-                        resource: params[step].as_entire_binding(),
+                        resource: params.as_entire_binding(),
                     },
                 ],
             })
@@ -138,7 +132,7 @@ impl Targets {
                         },
                         wgpu::BindGroupEntry {
                             binding: 3,
-                            resource: params[3].as_entire_binding(),
+                            resource: params.as_entire_binding(),
                         },
                         wgpu::BindGroupEntry {
                             binding: 4,
@@ -196,7 +190,7 @@ impl Targets {
                 },
                 wgpu::BindGroupEntry {
                     binding: 3,
-                    resource: params[3].as_entire_binding(),
+                    resource: params.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 5,
@@ -205,6 +199,7 @@ impl Targets {
             ],
         });
         Self {
+            veil: Default::default(),
             size,
             grade,
             samples,
@@ -219,16 +214,12 @@ impl Targets {
     }
 }
 
-/// One pass's uniform block (`PostParams`): the texel it steps by and the
-/// way it blurs, the light the glow is gathered with, and the grade.
-pub(super) fn params(size: (u32, u32), step: usize, grade: Grade) -> [f32; 12] {
-    let inverse = |(w, h): (u32, u32)| [1.0 / w as f32, 1.0 / h as f32];
-    let small = inverse(glow_size(size));
-    let (texel, along) = match step {
-        1 => (small, [1.0, 0.0]),
-        2 => (small, [0.0, 1.0]),
-        _ => (inverse(size), [0.0, 0.0]),
-    };
+pub(super) fn mip_size(size: (u32, u32), level: usize) -> (u32, u32) {
+    let (w, h) = glow_size(size);
+    ((w >> level).max(1), (h >> level).max(1))
+}
+
+pub(super) fn params(grade: Grade) -> [f32; 8] {
     let strength = if grade.cinema {
         CINEMA_STRENGTH
     } else {
@@ -237,10 +228,6 @@ pub(super) fn params(size: (u32, u32), step: usize, grade: Grade) -> [f32; 12] {
     let on = |flag: bool| f32::from(u8::from(flag));
     let cinema = on(grade.cinema);
     [
-        texel[0],
-        texel[1],
-        along[0],
-        along[1],
         EXPOSURE,
         THRESHOLD,
         KNEE,
