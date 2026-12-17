@@ -83,27 +83,38 @@ fn surfaced(gpu: &Gpu, curve: &Curve, detail: bool) -> Vec<u8> {
         near: 0.1,
         far: 500.,
     };
-    arena
-        .prepare_selected(
-            gpu,
-            &table,
-            &[(span, false, 100.)],
-            1,
-            &camera,
-            (1920, 1080),
-            true,
-        )
-        .unwrap();
-    let mut encoder = gpu.encoder(&Default::default());
-    arena.clear_cursor(&mut encoder);
-    {
-        let mut pass = encoder.begin_compute_pass(&Default::default());
-        arena.dispatch(&mut pass);
-    }
-    arena.finish(&mut encoder);
-    gpu.submit([encoder.finish()]);
-    arena.submitted();
-    let (tris, _) = arena.read_drawn_triangles_blocking(gpu).unwrap();
+    // The close bud can exceed the initial two-ring estimate. Mirror
+    // the renderer's feedback redraw before examining emitted vertices.
+    let mut redraws = 0;
+    let tris = loop {
+        arena
+            .prepare_selected(
+                gpu,
+                &table,
+                &[(span, false, 100.)],
+                1,
+                &camera,
+                (1920, 1080),
+                true,
+            )
+            .unwrap();
+        let mut encoder = gpu.encoder(&Default::default());
+        arena.clear_cursor(&mut encoder);
+        {
+            let mut pass = encoder.begin_compute_pass(&Default::default());
+            arena.dispatch(&mut pass);
+        }
+        arena.finish(&mut encoder);
+        gpu.submit([encoder.finish()]);
+        arena.submitted();
+        let (tris, grow) = arena.read_drawn_triangles_blocking(gpu).unwrap();
+        if !grow {
+            break tris;
+        }
+        redraws += 1;
+        assert!(redraws <= 2);
+    };
+    assert!(tris > 0);
     let (vb, _, _, _) = arena.draw_targets(false).next().unwrap();
     let raw = read_buffer_head(gpu, vb, u64::from(tris) * FOREST_WOOD_VERTEX_FLOATS * 4);
     raw
