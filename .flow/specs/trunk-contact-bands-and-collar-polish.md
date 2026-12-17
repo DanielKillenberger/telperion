@@ -40,3 +40,10 @@ Main Codex Astra builds by operator choice. No separate security review for this
 ## Friction
 
 Finish GPU measurement before starting the full gate to avoid interrupting a stale build. Review the numeric site inventory with the first narrow guard. This host needed the installed headless shell for live Studio. These are verification sequencing and local setup notes.
+
+## Owner steering, 17 December 2026
+
+Daniel flagged the curving silver branch behind the main collar in Telperion left bare. Its raised ribbon follows each bend too closely. The approved scope now includes softening secondary branch relief, preserving the bold trunk and heavy bases. This intentionally changes the two fluted legends and the musclewood control. It supersedes R3's inferred geometry equality on all 12 and the earlier proposal to preserve every vascular profile.
+
+- R6. Broaden and weaken existing non-trunk strand records smoothly by bearer radius at each outlet. Use the existing packed strength and concentration in CPU, Hero and Forest. Retain the inherited parent signal at the weld and its existing fade. No extra GPU work or change to growth. Compare the full-resolution lower-right background crop at identical cameras.
+- R7. Verify exact geometry equality for the 10 unfluted catalogue presets. On the revised geometry compare serialized fillets between indexed and exhaustive preparation across the gallery, including both legends, and retain the folded-run oracle.
