@@ -26,14 +26,12 @@ impl Curve {
             let bearer = self.run_points(b);
             let end = bearer.last().unwrap().along;
             if cap as f32 >= end as f32 {
+                // A continuation bends away from the last ring. The
+                // infinite extension of its bearer has no wall to weld.
                 continues[r.parent as usize] = true;
+                continue;
             }
-            if r.largest_radius > 0.025
-                || b.root
-                || b.section.is_some()
-                || cap < bearer[0].along
-                || cap > end
-            {
+            if r.largest_radius > 0.025 || b.root || b.section.is_some() || cap < bearer[0].along {
                 continue;
             }
             let j = bearer
@@ -41,8 +39,16 @@ impl Curve {
                 .clamp(1, bearer.len() - 1);
             links[i] = b.first + j as u32;
         }
-        for (link, connected) in links.iter_mut().zip(continues) {
-            if !connected && *link != 0 {
+        for ((link, connected), run) in links.iter_mut().zip(continues).zip(&self.runs) {
+            // A thick leader can end in a fine bud. Standalone
+            // reference curves have no biological termination to infer.
+            if !connected
+                && !run.root
+                && run.section.is_none()
+                && run.count >= 2
+                && (run.trunk || run.parent != u32::MAX)
+                && self.run_points(run).last().unwrap().radius <= 0.025
+            {
                 *link |= TIP
             }
         }

@@ -502,8 +502,10 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
         for (var k = LEVELS; k > 1u; k--) {
             if (ladder(i, k - 1u) * pixels <= half) { level = k - 1u; break; }
         }
-        let link=select(clusters[i*CLUSTER_WORDS+10u],0u,(c.flags&128u)!=0u);
-        if (link!=0u && c.largest*pixels>4.0*error) {level=0u;}
+        let word=clusters[i*CLUSTER_WORDS+10u];
+        let link=select(word,word&0x80000000u,(c.flags&128u)!=0u);
+        let shoot=link!=0u && c.largest<=0.025;
+        if (shoot && c.largest*pixels>4.0*error) {level=0u;}
         let step = 1u << level;
         let last = c.count - 1u;
         var ka = 0u;
@@ -513,8 +515,8 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let kb = min(ka + step, last);
             let a = point(c.first + ka);
             let b = point(c.first + kb);
-            let sa = slope(c.first + ka, c.run_first, c.run_count,link!=0u && a.radius*pixels_at(a.centre)>4.0*error);
-            let sb = slope(c.first + kb, c.run_first, c.run_count,link!=0u && b.radius*pixels_at(b.centre)>4.0*error);
+            let sa = slope(c.first + ka, c.run_first, c.run_count,shoot && a.radius*pixels_at(a.centre)>4.0*error);
+            let sb = slope(c.first + kb, c.run_first, c.run_count,shoot && b.radius*pixels_at(b.centre)>4.0*error);
             var flags = c.flags;
             if (CAMBIAL_SITES && (flags & 128u) != 0u) {
                 let mask = clusters[i * CLUSTER_WORDS + 10u];
@@ -522,9 +524,9 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 if ((mask & spans) == 0u) { flags &= ~128u; }
             }
             let rho=a.radius*pixels_at(a.centre)*(0.5/error);
-            let n = pieces(a, b, half, w.trunk, w.root, flags, link!=0u && rho>2.0);
+            let n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0);
             var socket:Socket;
-            if (link!=0u && c.first+ka==c.run_first && rho>2.0) {
+            if ((link&0x7fffffffu)!=0u && c.first+ka==c.run_first && rho>2.0) {
                 let hi=link&0x7fffffffu;
                 socket=socket_at(a,b,point(hi-1u),point(hi),rho);
                 if (socket.weight>0.0) {
@@ -549,7 +551,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 } else { j++; }
                 var pt=hermite(a,b,t);
                 var dr=sa+(sb-sa)*t;
-                if (link!=0u && rho>2.0) {
+                if (shoot && rho>2.0) {
                     let m=taper(a,b,sa,sb,t);
                     pt.radius=m.x;
                     dr=m.y;
@@ -563,7 +565,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
         }
         let end = c.first + last;
         let p=point(end);
-        let endpoint=ring_at(p,slope(end,c.run_first,c.run_count,link!=0u && p.radius*pixels_at(p.centre)>4.0*error),error,false,w.trunk,w.root);
+        let endpoint=ring_at(p,slope(end,c.run_first,c.run_count,shoot && p.radius*pixels_at(p.centre)>4.0*error),error,false,w.trunk,w.root);
         let rho=p.radius*pixels_at(p.centre)*(0.5/error);
         var len=0.0;
         if ((link&0x80000000u)!=0u && (c.flags&2u)!=0u && w.pending.tube && rho>2.0) {

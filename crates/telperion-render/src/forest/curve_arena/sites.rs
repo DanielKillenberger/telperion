@@ -34,7 +34,8 @@ pub(super) fn append_links(
         if k % 8 == 0 {
             points.push([0; 8]);
         }
-        if links[i] == 0 {
+        if links[i] & 0x7fff_ffff == 0 {
+            points[base + k / 8][k % 8] = links[i];
             continue;
         }
         let parent = &ranges[curve.runs[i].parent as usize];
@@ -112,7 +113,7 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
         return !segments.iter().any(|s| s.flags & (FLAG_SITES | SHOOT) != 0);
     };
     let count = header[1] as usize;
-    if header[0] as usize != tail.len() || (count == 0 && header[2] == 0) || count >= tail.len() {
+    if header[0] as usize != tail.len() || count == 0 || count >= tail.len() {
         return false;
     }
     let mut next = count + 1;
@@ -153,50 +154,11 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
         }
         last = end;
     }
-    if segments[last..].iter().any(has) {
-        return false;
-    }
-    if header[2] == 0 {
-        return next == tail.len() && !segments.iter().any(|s| s.flags & SHOOT != 0);
-    }
-    if header[2] as usize != next {
-        return false;
-    }
-    let first = segments[0].p0;
-    let mut run = 0;
-    let mut start = first;
-    for (i, s) in segments.iter().enumerate() {
-        if i > 0 {
-            match s.p0.checked_sub(segments[i - 1].p0) {
-                Some(1) => {}
-                Some(2) => {
-                    run += 1;
-                    start = s.p0;
-                }
-                _ => return false,
-            }
-        }
-        let Some(row) = tail.get(next + run / 8) else {
-            return false;
-        };
-        let hi = row[run % 8] & 0x7fffffff;
-        if (hi != 0) != (s.flags & SHOOT != 0) || (hi == 0 && row[run % 8] != 0) {
-            return false;
-        }
-        if hi != 0 && s.p0 == start {
-            // Both endpoints must belong to one distinct bearer run.
-            let Some(lo) = first.checked_add(hi - 1) else {
-                return false;
-            };
-            if segments.binary_search_by_key(&lo, |s| s.p0).is_err() {
-                return false;
-            }
-        }
-        if hi != 0 && first.checked_add(hi - 1) == Some(s.p0) {
-            return false;
-        }
-    }
-    next + run / 8 + 1 == tail.len()
+    // Links are private detail uploads. Wire v7 never carries them.
+    next == tail.len()
+        && header[2] == 0
+        && !segments[last..].iter().any(has)
+        && !segments.iter().any(|s| s.flags & SHOOT != 0)
 }
 
 // Forest emits endpoint rings. Merge the smooth profile's landmarks

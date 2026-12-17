@@ -1883,7 +1883,7 @@ fn measure_detail_pack() {
 }
 
 #[test]
-fn shoot_links_preserve_bearer_and_reject_cross_run_spans() {
+fn shoot_links_preserve_bearer_only_on_private_detail_pages() {
     let mut curve = synthetic_curve(3, 0.02, true);
     for (i, p) in curve.points.iter_mut().enumerate() {
         p.centre = Vec3::Y * (0.1 * i as f64);
@@ -1908,15 +1908,15 @@ fn shoot_links_preserve_bearer_and_reject_cross_run_spans() {
         root: false,
         section: None,
     });
-    let (mut pts, segs) = pack_detail_tree_curve(&curve, &[]);
+    let (pts, segs) = pack_detail_tree_curve(&curve, &[]);
     assert_eq!(segs.len(), 3);
-    let tail = &mut pts[5..];
-    assert!(sites::valid_tail(tail, &segs));
+    let tail = &pts[5..];
     assert_eq!(tail[1][1], 0x8000_0001);
-    for invalid in [0, 3, 4, u32::MAX] {
-        tail[1][1] = invalid;
-        assert!(!sites::valid_tail(tail, &segs));
-    }
+    assert!(!sites::valid_tail(tail, &segs));
+    let (public, spans) = pack_tree_curve(&curve, true);
+    assert_eq!(public.len(), 4);
+    assert_eq!(spans.len(), 2);
+    assert!(sites::valid_tail(&[], &spans));
 }
 
 #[test]
@@ -1925,14 +1925,9 @@ fn shoot_links_upload_bytes() {
     let mut f = Preset::OregonWhiteOak.parameters();
     f.skeleton.seed = 11;
     f.age = 40.;
-    let mut curve = mesh::drawn(&f).unwrap().curve;
+    let curve = mesh::drawn(&f).unwrap().curve;
     let (p, s) = pack_detail_tree_curve(&curve, &[]);
-    let start = s.last().unwrap().p0 as usize + 2;
-    assert!(sites::valid_tail(&p[start..], &s));
-    for run in &mut curve.runs {
-        run.parent = u32::MAX;
-    }
-    let (old, prev) = pack_detail_tree_curve(&curve, &[]);
+    let (old, prev) = pack_tree_curve(&curve, true);
     let bytes = (p.len() - old.len()) * 32 + (s.len() - prev.len()) * 8;
     println!(
         "points {} -> {}, segments {} -> {}, extra bytes {bytes}",
@@ -1941,4 +1936,37 @@ fn shoot_links_upload_bytes() {
         prev.len(),
         s.len()
     );
+}
+
+#[test]
+fn shoot_links_keep_a_short_turn_that_a_chord_would_drop() {
+    let mut tree = synthetic_curve(2, 0.045, true);
+    let (s, c) = 11f64.to_radians().sin_cos();
+    let axis = Vec3::new(c, s, 0.);
+    let joint = Vec3::X * 0.005;
+    for (centre, tangent, along) in [
+        (Vec3::ZERO, Vec3::X, 0.),
+        (joint, axis, 0.005),
+        (joint + axis * 0.095, axis, 0.1),
+    ] {
+        tree.points.push(CurvePoint {
+            centre,
+            along,
+            radius: 0.002,
+            normal: Vec3::Z,
+            binormal: tangent.cross(Vec3::Z),
+            sky_visibility: 1.,
+        });
+    }
+    tree.runs.push(CurveRun {
+        first: 2,
+        count: 3,
+        trunk: false,
+        root: false,
+        parent: 0,
+        section: None,
+        largest_radius: 0.002,
+    });
+    assert_eq!(pack_tree_curve(&tree, true).1.len(), 2);
+    assert_eq!(pack_detail_tree_curve(&tree, &[]).1.len(), 3);
 }

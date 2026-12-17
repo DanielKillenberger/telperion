@@ -21,13 +21,13 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
         let tail=(segments[job.first_seg+job.seg_count-1u].p0+2u)*POINT_WORDS;
         let links=tail+points[tail+2u]*POINT_WORDS;
         let link=points[links+(seg.p0-base-local)];
-        if (first && rho0>2.0 && scale>0.5) {
+        if (first && (link&0x7fffffffu)!=0u && rho0>2.0 && scale>0.5) {
             let hi=base+(link&0x7fffffffu);
             plan.socket=socket_at(a,b,load_point(hi-1u),load_point(hi),rho0);
             plan.socket.weight*=smoothstep(0.5,1.0,scale);
         }
+        if (last) {plan.cap=1u;}
         if (last && (link&0x80000000u)!=0u) {
-            plan.cap=1u;
             if (rho1>2.0) {plan.bands=tip_bands(rho1);}
         }
     }
@@ -101,7 +101,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
             sides=select(max(s0,s1),s0,i==0u);
             p=hermite(a,b,t);
             slope=sa;
-            if (rho0>2.0 || i>0u) {
+            if (i>0u) {
                 let m=taper(a,b,sa/scale,sb/scale,t);
                 p.radius=m.x;
                 slope=m.y*scale;
@@ -117,7 +117,9 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
             slope=tip.z*scale;
         }
         p.radius*=scale;
-        shoot_ring(p,slope,sides,socket,tree,v,id,limb);
+        if (i>0u || a.radius<=0.025) {
+            shoot_ring(p,slope,sides,socket,tree,v,id,limb);
+        }
         if (prev!=0u) {
             emit_zipper(idx,v-prev,prev,v,sides);
             idx+=3u*(prev+sides);

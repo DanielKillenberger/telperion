@@ -157,6 +157,9 @@ impl Curve {
             }
             if flags & 128 == 0 {
                 words[10] = links[c.run as usize];
+            } else if last {
+                // 32 stations give at most 31 span bits.
+                words[10] |= links[c.run as usize] & 0x8000_0000;
             }
             out.push(words);
         }

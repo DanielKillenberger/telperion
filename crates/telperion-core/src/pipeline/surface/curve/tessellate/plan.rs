@@ -151,11 +151,12 @@ impl Curve {
                 root: run.root,
             }));
         }
-        let resolved = link != 0 && c.largest_radius * nearest(c, viewer) > 4. * error;
+        let shoot = link != 0 && c.largest_radius <= 0.025;
+        let resolved = shoot && c.largest_radius * nearest(c, viewer) > 4. * error;
         let kept = kept_indices(c, viewer, 0.5 * error, resolved)?;
         let slope = |g: usize| {
             let p = &self.points[g];
-            if link != 0
+            if shoot
                 && g > run.first as usize
                 && g + 1 < (run.first + run.count) as usize
                 && p.radius * viewer.pixels_at(p.centre) > 4. * error
@@ -184,7 +185,7 @@ impl Curve {
             let (a, b) = (&self.points[ga], &self.points[gb]);
             // |r″| is bounded by 6 |Δr| for slopes clamped to [0,2]
             // times the secant, including on a straight bearing span.
-            let taper = if link != 0 && a.radius * viewer.pixels_at(a.centre) > 4. * error {
+            let taper = if shoot && a.radius * viewer.pixels_at(a.centre) > 4. * error {
                 6. * (a.radius - b.radius).abs()
             } else {
                 0.
@@ -216,7 +217,7 @@ impl Curve {
             let (a, b) = (&self.points[ga], &self.points[gb]);
             let (sa, sb) = (slope(ga), slope(gb));
             let rho = a.radius * viewer.pixels_at(a.centre) * (0.5 / error);
-            let socket = if link != 0 && ga == run.first as usize && rho > 2. {
+            let socket = if link & !super::shoot::TIP != 0 && ga == run.first as usize && rho > 2. {
                 let hi = (link & !super::shoot::TIP) as usize;
                 let s =
                     super::shoot::Socket::new(a, b, &self.points[hi - 1], &self.points[hi], rho);
@@ -239,7 +240,7 @@ impl Curve {
                     j += 1;
                     grid
                 });
-                let (p, slope) = if link != 0 && rho > 2. {
+                let (p, slope) = if shoot && rho > 2. {
                     super::shoot::taper(a, b, sa, sb, t)
                 } else {
                     (hermite(a, b, t), sa + (sb - sa) * t)

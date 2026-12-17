@@ -804,6 +804,8 @@ fn resolved_shoot_is_monotone_at_nodes_and_a_continuation_has_no_bud() {
         let mut p = *tree.points.last().unwrap();
         tree.points.push(p);
         p.along += 0.03;
+        p.normal = Vec3::Y;
+        p.binormal = Vec3::new(-0.6, 0., 0.8);
         p.centre += tangent(&p) * 0.03;
         tree.points.push(p);
         runs.push(CurveRun {
@@ -818,7 +820,7 @@ fn resolved_shoot_is_monotone_at_nodes_and_a_continuation_has_no_bud() {
     }
     let curve = Curve::of_runs(tree.points, runs);
     let links = curve.shoot_links();
-    assert_ne!(links[1], 0);
+    assert_eq!(links[1], 0, "no phantom wall beyond the last ring");
     assert_eq!(links[1] & shoot::TIP, 0);
     assert_ne!(links[2] & shoot::TIP, 0);
 }
@@ -876,5 +878,48 @@ fn resolved_shoot_matches_a_profiled_bearer_and_conditions_grazing_exits() {
         let socket = shoot::Socket::new(&a, &b, &lo, &parent, 40.);
         assert_eq!(socket.weight, 0.);
         assert!(socket.at.is_finite() && socket.step.is_finite());
+    }
+}
+
+#[test]
+fn resolved_shoot_at_the_end_of_a_thick_leader_needs_no_bearer_link() {
+    let mut points = vec![];
+    for i in 0..48 {
+        let along = i as f64 * 0.015;
+        points.push(CurvePoint {
+            centre: Vec3::Y * along,
+            radius: 0.003 + 0.04 * (1. - i as f64 / 47.),
+            along,
+            normal: Vec3::Z,
+            binormal: Vec3::X,
+            sky_visibility: 1.,
+        });
+    }
+    let tree = Curve::of_runs(
+        points,
+        vec![CurveRun {
+            first: 0,
+            count: 48,
+            trunk: true,
+            root: false,
+            section: None,
+            largest_radius: 0.043,
+            parent: u32::MAX,
+        }],
+    );
+    assert_eq!(tree.shoot_links(), [shoot::TIP]);
+    assert!(tree.clusters.len() > 1);
+    let view = Viewer {
+        orthographic: true,
+        pixels_per_metre: 6000.,
+        ..viewer(0.1)
+    };
+    for (i, _) in tree.clusters.iter().enumerate() {
+        let plan = tree.plan(i, &view, 0.5).unwrap();
+        assert_eq!(
+            plan.rings.last().unwrap().pole > 0.,
+            i + 1 == tree.clusters.len()
+        );
+        assert!(plan.rings.iter().all(|v| v.socket.is_none()));
     }
 }

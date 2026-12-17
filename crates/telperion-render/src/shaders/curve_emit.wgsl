@@ -1,5 +1,5 @@
 // One ring's vertices and indices from its record (fn-208, host decision
-// 18): a thread a ring, so a close view pays a ring's work, not the longest
+// 18): four lanes a ring, so a close view pays a ring's work, not the longest
 // cluster's walk. Concatenated after curve.wgsl and curve_walk.wgsl.
 
 fn put_float(at: u32, value: f32) {

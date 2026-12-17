@@ -5536,5 +5536,119 @@
     "site": "if w < = 0 . | | rings . len ( ) < 2 {",
     "classification": "algorithm",
     "reason": "A collar needs stored tissue and a neighbouring ring."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Protect the two local secants against coincident stations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Protect the two local secants against coincident stations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Interpolate the bearer within the bracketing span."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". clamp ( 0 . , 2 . )",
+    "classification": "algorithm",
+    "reason": "Keep each cubic radius derivative within twice the local secant to prevent overshoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". clamp ( 0 . , 2 . )",
+    "classification": "algorithm",
+    "reason": "Keep each cubic radius derivative within twice the local secant to prevent overshoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". clamp ( 1 , bearer . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "Select an existing pair of adjacent points at either end of the bearer."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Round a grazing ray discriminant up to zero before taking its square root."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Keep the projected step finite for parallel axes. Their weld weight is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 1e - 8 )",
+    "classification": "numeric",
+    "reason": "Keep the normalized station finite for a coincident pair."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Protect station, radius and slope divisions from degenerate intervals."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Protect station, radius and slope divisions from degenerate intervals."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Protect station, radius and slope divisions from degenerate intervals."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". min ( 0 . 35 * p . centre . distance ( rings . last ( ) . unwrap ( ) . point . centre ) )",
+    "classification": "algorithm",
+    "reason": "Keep the rounded end within the last available stretch."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". min ( 32 . )",
+    "classification": "algorithm",
+    "reason": "Bound angular refinement of the quarter ellipse in the shared packed segment scan. This never restricts growth or the number of tips."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": "if dr . abs ( ) < 1e - 9 {",
+    "classification": "numeric",
+    "reason": "Treat a sub-nanometre change in radius as constant for differentiation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": "if len < 1e - 8 {",
+    "classification": "numeric",
+    "reason": "Avoid normalizing a zero radial vector or drawing a vanishing axial setback."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": "if len < 1e - 8 {",
+    "classification": "numeric",
+    "reason": "Avoid normalizing a zero radial vector or drawing a vanishing axial setback."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": "if rho < = 2 . | | rings . len ( ) < 2 | | ! rings [ rings . len ( ) - 2 ] . tube {",
+    "classification": "algorithm",
+    "reason": "Round only resolved tube ends with an adjacent ring available."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": "if w < = 0 . {",
+    "classification": "algorithm",
+    "reason": "Skip the correction outside its compact support."
   }
 ]

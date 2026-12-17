@@ -51,6 +51,10 @@ fn parenchyma_gpu_raises_only_the_scar_face() {
 }
 
 fn vertices(gpu: &Gpu, curve: &Curve) -> Vec<u8> {
+    surfaced(gpu, curve, false)
+}
+
+fn surfaced(gpu: &Gpu, curve: &Curve, detail: bool) -> Vec<u8> {
     let mut arena = ForestCurveArena::new(gpu);
     let mut table = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(
@@ -61,11 +65,19 @@ fn vertices(gpu: &Gpu, curve: &Curve) -> Vec<u8> {
             max: Vec3::new(1., 5., 1.),
         },
     );
-    let span = arena.push_curve(0, curve, false).unwrap().unwrap();
+    let span = if detail {
+        table.trees_mut()[0].wind_meta[3] = 1.;
+        let (pts, segs) = pack_detail_tree_curve(curve, &[]);
+        arena.push_packed(0, &pts, &segs)
+    } else {
+        arena.push_curve(0, curve, false)
+    }
+    .unwrap()
+    .unwrap();
     table.sync(gpu);
     arena.sync(gpu);
     let camera = Camera {
-        position: Vec3::new(0., 2., 8.),
+        position: Vec3::new(0., 2., if detail { 0.6 } else { 8. }),
         target: Vec3::new(0., 2., 0.),
         field_of_view: FIELD_OF_VIEW,
         near: 0.1,
@@ -231,4 +243,55 @@ fn storage_lip_carries_maturity_without_setting_the_hinge() {
         }
     }
     assert_eq!(peak, 95);
+}
+
+#[test]
+fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let point = |centre, radius, along, normal, binormal| CurvePoint {
+        centre,
+        radius,
+        along,
+        normal,
+        binormal,
+        sky_visibility: 1.,
+    };
+    let points = vec![
+        point(Vec3::Y * 1.9, 0.02, 1.9, Vec3::Z, Vec3::X),
+        point(Vec3::Y * 2.1, 0.02, 2.1, Vec3::Z, Vec3::X),
+        point(Vec3::Y * 2., 0.004, 2., Vec3::Y, Vec3::Z),
+        point(Vec3::new(0.10, 2., 0.), 0.004, 2.1, Vec3::Y, Vec3::Z),
+    ];
+    let stem = CurveRun {
+        first: 0,
+        count: 2,
+        trunk: true,
+        parent: u32::MAX,
+        largest_radius: 0.02,
+        root: false,
+        section: None,
+    };
+    let branch = CurveRun {
+        first: 2,
+        trunk: false,
+        parent: 0,
+        largest_radius: 0.004,
+        ..stem
+    };
+    let curve = Curve::of_runs(points, vec![stem, branch]);
+    let bytes = surfaced(&gpu, &curve, true);
+    let vertices =
+        bytemuck::cast_slice::<_, f32>(&bytes).chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize);
+    assert!(vertices.clone().any(|v| v[1] > 2.004
+        && (v[0] - 0.02).abs() < 0.0005
+        && v[3] > 0.99
+        && charts(v).2 > 0.95));
+    assert!(vertices
+        .clone()
+        .any(|v| v[0] > 0.097 && v[0] < 0.1 && v[3] > 0.3 && v[4] > 0.3));
+    assert!(vertices
+        .clone()
+        .any(|v| v[0] == 0.1 && v[1] == 2. && v[2] == 0. && v[3] > 0.999));
 }

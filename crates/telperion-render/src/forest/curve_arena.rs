@@ -42,10 +42,10 @@ use pipeline::CurvePipelines;
 use tessellate::{CurveFrameConfig, SharedCurveOutput, SlotCacheKey, TessellateSlot};
 
 pub(crate) const CURVE_PAGE_BYTES: u64 = 128 * 1024 * 1024 - 4096;
-/// Worst-case indices per segment (`sides = 24` -> `6 * 24 = 144` indices),
-/// capping single-page segment counts so prefix-sum `u32` totals cannot wrap.
-const WORST_INDICES_PER_SEGMENT: u64 = 144;
-pub(crate) const PAGE_SEGMENT_CEILING: u64 = (u32::MAX as u64) / WORST_INDICES_PER_SEGMENT;
+/// Page sizing for unrefined 24-sided tubes. Adaptive detail counts
+/// use a saturating two-level scan in forest_curve.wgsl.
+const BASE_INDICES_PER_SEGMENT: u64 = 144;
+pub(crate) const PAGE_SEGMENT_CEILING: u64 = (u32::MAX as u64) / BASE_INDICES_PER_SEGMENT;
 
 /// Shared paged GPU curve arena and view-evaluated compute tessellator.
 pub(crate) struct ForestCurveArena {

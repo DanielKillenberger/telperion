@@ -154,7 +154,7 @@ The CPU mesh is written in chunks of at most 65,536 vertices (`SurfaceChunk`, fn
 1. `measure` counts each cluster at the four error scales, and `choose` takes the finest that fits the view's budget.
 2. `count` and a three-pass scan give every cluster its offsets.
 3. `rings` walks each cluster into ring records: a ring's point, sides and form, and where its vertices and indices go.
-4. `emit` writes every ring's vertices and indices, one thread a ring, by an indirect dispatch.
+4. `emit` writes every ring's vertices and indices, four lanes a ring, by an indirect dispatch.
 5. `draws` writes the two indirect draws, tubes and ribbons.
 
 A view's budget is its pixels times a bound a pixel on rings, vertices, tube indices and ribbon indices (host decision 19, `curve/target.rs`). A view past its budget is drawn at a coarser scale and reports it. Points, records, vertices and indices are each bound in two slices of at most WebGPU's default 128 MB, so the same passes bind in a browser (host decision 21).
