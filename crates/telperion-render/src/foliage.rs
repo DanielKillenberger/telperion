@@ -410,7 +410,6 @@ impl Foliage {
         }
     }
 
-    #[cfg(test)]
     pub(crate) fn developing(&self) -> bool {
         self.developing
     }

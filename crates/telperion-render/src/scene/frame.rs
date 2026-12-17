@@ -70,8 +70,14 @@ impl Scene {
         let organ_dst =
             self.organ_reference
                 .filter(|_| view != View::Leaf)
-                .map(|(reference, radius)| {
-                    (&*self.organ_uniforms, reference, radius, self.organ_prefix)
+                .map(|(reference, radius, skin)| {
+                    (
+                        &*self.organ_uniforms,
+                        reference,
+                        radius,
+                        self.organ_prefix,
+                        skin,
+                    )
                 });
         let sky = write_tree_uniforms(
             gpu,
@@ -153,7 +159,13 @@ impl Scene {
 pub(crate) fn write_tree_uniforms(
     gpu: &Gpu,
     buffer: Option<&wgpu::Buffer>,
-    organ_target: Option<(&wgpu::Buffer, telperion_core::foliage::Reference, f32, f32)>,
+    organ_target: Option<(
+        &wgpu::Buffer,
+        telperion_core::foliage::Reference,
+        f32,
+        f32,
+        bool,
+    )>,
     input: &FrameInput<'_>,
     camera: &crate::Camera,
     viewport: (u32, u32),
@@ -181,8 +193,19 @@ pub(crate) fn write_tree_uniforms(
         gpu.queue
             .write_buffer(buffer, 0, bytemuck::bytes_of(&uniforms));
     }
-    if let Some((organ_buf, reference, radius, prefix)) = organ_target {
+    if let Some((organ_buf, reference, radius, prefix, skin)) = organ_target {
         let mut organ = organ(uniforms, input.material, reference, radius, prefix);
+        // Developing organs reuse the dead-leaf slot. Keep the ordinary
+        // flower block byte-identical when no skin is drawn.
+        if skin {
+            let m = input.material;
+            organ.leaf_dead = [
+                m.fruit_red as f32,
+                m.fruit_green as f32,
+                m.fruit_blue as f32,
+                m.fruit_roughness as f32,
+            ];
+        }
         organ.stalk = input.stalk;
         organ.lighting = input.lighting;
         if input.mask {
@@ -549,14 +572,6 @@ fn organ(
     );
     // Organ draws can arrive before the family supplies any stalk dimensions.
     u.crown_shade[2] = 1.0;
-    // Flower placements never wither. The organ variant uses the dead-leaf
-    // slot for the ripe skin instead, preserving the frame layout.
-    u.leaf_dead = colour(
-        m.fruit_red,
-        m.fruit_green,
-        m.fruit_blue,
-        m.fruit_roughness as f32,
-    );
     u.leaf_detail[1] = 0.0;
     u.leaf_colour_detail[1] = 0.0;
     u.margin[3] = 0.0;

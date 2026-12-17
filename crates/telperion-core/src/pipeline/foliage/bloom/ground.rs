@@ -78,9 +78,6 @@ pub(super) fn rest(seat: Vec3, span: &Span, out: &mut [Matrix], step: f64, weigh
     if v.iter().all(|v| v.y >= -t) {
         return 1.;
     }
-    if weight == 0. {
-        return (t / -span.lo.y).clamp(0., 1.);
-    }
     // A seat within the packing margin may have no pose that clears
     // completely. Carry its existing rest shortfall only in proportion
     // to the remaining petal pose, so a trace of fruit cannot erase it.
@@ -95,6 +92,9 @@ pub(super) fn rest(seat: Vec3, span: &Span, out: &mut [Matrix], step: f64, weigh
             1.
         }
     };
+    if weight == 0. {
+        return clearance(Vec3::Y);
+    }
     let mut d = upright(&v, &[t; 8]).unwrap_or_else(|| best(&v));
     let inherited = weight * (1. - clearance(d));
     if weight < 1. {

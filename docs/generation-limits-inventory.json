@@ -493,12 +493,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/ground.rs",
-    "site": ". clamp ( 0 . , 1 . )",
-    "classification": "algorithm",
-    "reason": "The clearance ratio scales the cluster continuously from its seat to its full reach."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom/ground.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
     "reason": "fn-301 R2: an inflorescence rests from its seat's height, a seat on wood the sweep keeps off the ground; the floor holds rounding at the ground, not a limit."

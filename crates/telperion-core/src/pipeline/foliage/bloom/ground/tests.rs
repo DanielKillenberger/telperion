@@ -261,3 +261,10 @@ fn fruit_appears_gradually_even_where_a_flower_cannot_clear_the_ground() {
         assert!(last.development[0][1] > 0);
     }
 }
+
+#[test]
+fn fruit_at_soil_has_no_clearance_even_when_the_axis_points_up() {
+    let seat = Vec3::ZERO;
+    let span = ground::Span::of(seat, &[seat, Vec3::Y]);
+    assert_eq!(ground::rest(seat, &span, &mut [], 0.001, 0.), 0.);
+}

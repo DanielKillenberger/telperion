@@ -211,7 +211,7 @@ pub struct Scene {
     /// colours and the box their florets were quantised against. None
     /// while no tree that flowers is up.
     /// With the box, the floret's bounding radius (fn-246).
-    organ_reference: Option<(telperion_core::foliage::Reference, f32)>,
+    organ_reference: Option<(telperion_core::foliage::Reference, f32, bool)>,
     organ_bind_group: wgpu::BindGroup,
     organ_bind_group_white: wgpu::BindGroup,
     organ_uniforms: crate::buffer::Owned,
@@ -649,13 +649,15 @@ impl Scene {
         organ: Option<(
             telperion_core::foliage::Reference,
             &telperion_core::foliage::Element,
+            bool,
         )>,
     ) {
         // The radius selection judges the drawn floret by, card included.
-        self.organ_reference = organ.map(|(reference, element)| {
+        self.organ_reference = organ.map(|(reference, element, developing)| {
             (
                 reference,
                 crate::select::frame::sphere(&crate::card::carded(element))[3],
+                developing,
             )
         });
     }

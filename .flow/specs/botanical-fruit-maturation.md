@@ -204,3 +204,14 @@ the largest swollen radius, bounded by supporting radius and axial depth.
 The host also approved removing unused link padding from the package Wasm
 with rust-lld if the measured result fits the unchanged 1,338,000-byte
 ceiling and passes the package, distribution and browser checks.
+
+## Timing protocol clarification · 17 Dec 2026
+
+The host requested a single 20-block confirmation after the first five
+ABBA blocks measured +0.0005 ms. Keep both the first reading and all 25
+blocks together. Verify dormant shader instructions, draws and uploads.
+The host calls sub-0.1% differences within run-to-run jitter parity only
+where these checks hold. Report the signed measurement against the
+operator's original ≤0% target separately. The first audit found a spare
+colour slot overwritten on ordinary flowers. Populate it only when an
+active development attribute is present, preserving the normal upload.

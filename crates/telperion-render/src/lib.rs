@@ -438,7 +438,7 @@ impl Renderer {
             }
         };
         self.scene
-            .set_organ(organ.map(|o| (o.instances.reference, &o.element)));
+            .set_organ(organ.map(|o| (o.instances.reference, &o.element, self.organ.developing())));
     }
 
     /// Surfaces the wood as if every frame were `viewport` in size, so

@@ -408,7 +408,13 @@ impl ForestTree {
         crate::scene::write_tree_uniforms(
             gpu,
             None,
-            Some((organ_buf, reference, radius, organ_prefix)),
+            Some((
+                organ_buf,
+                reference,
+                radius,
+                organ_prefix,
+                slot.organ.as_ref().is_some_and(|o| o.developing()),
+            )),
             &input,
             &local_camera,
             viewport,
