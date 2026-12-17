@@ -17,3 +17,7 @@
 17 Dec 2026. The extended Forest timing block waited over 2 minutes at its last base launch alone. Other work held the GPU at 80–94% for much of that interval. Require three consecutive quiet observations before timing and retain all auxiliary workload results. The shared scheduler reserves system memory without isolating the GPU.
 
 17 Dec 2026. A second guard run waited over ten minutes for admission. A separate motion capture started between idle readings and a timed run, which yielded one explicit contended Hero verdict and a 2× spread in Forest. Check for the concurrent motion process as well as idle utilisation and request an isolated time slot. Reuse the existing admitted proof scope if the guard job remains queued.
+
+17 Dec 2026. During the last comparison the neighbouring Grove, pan and frame jobs intermittently occupied the RTX. Waiting for their queue scope to finish took 5½ minutes and prevented another unusable run. Replaying the seven gate failures in the isolated archive initially failed to compile the renderer library tests because their include_str! reads apps/studio/scenarios.json. Restore that file from the base too. A full source archive would avoid the extra build.
+
+17 Dec 2026. The shader experiment overlapped pinna_timing and GPU tests that restarted between idle samples. Explicitly monitoring competing GPU process names delayed the first measured launch by more than four minutes. A shared local GPU reservation covering all timed runs would prevent these overlaps. The branch keeps every prior result in GPU.md.

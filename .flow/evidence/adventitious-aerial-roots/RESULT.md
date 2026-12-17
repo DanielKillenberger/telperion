@@ -46,3 +46,21 @@ The corrected Hero readback compared 39,243 vertices, 70,824 tube triangles and 
 The solver clears the bend and velocity of grounded passive supports when it copies their bearer. The strike test checks that the tree returns to sleep in calm air. Foliage and blossom shaders use the unpinned bearer directly. With these changes, all eleven native and Hero results and the grazing controls still match the table above.
 
 The first full gate stopped on the Wasm ceiling. A shared flat-ground callback reduces the three compiled copies of build_with_reach_scale to one. The packaged main module is 1,327,646 bytes, down from 1,372,471, with 10,354 bytes left below the unchanged ceiling. The base measured 1,311,582 bytes.
+
+On the corrected build all seven focused core tests passed, including the strike and settle check. Both generation-limit tests and both shader compilation-size tests passed. The repeated Vulkan browser check showed 8 mid → 8 far → 8 mid in wind and no errors. The full 12-entry Wasm and Forest comparisons, including the hidden control, repeated byte-for-byte.
+
+## Full gate
+
+On 668438dba the two-thread full gate passed packaging and ran 1,304 tests in 504 s. 1,296 passed, 8 failed and 57 were skipped. The preset walk failure listed precisely the three new unchanged rows. Registering those paths in the exact held set fixed the failure, verified separately on a76827371. No threshold or assertion changed. The seven remaining GPU failures match the [prior local gate](../trunk-contact-bands-and-collar-polish/RESULT.md#local-gate).
+
+| Renderer check | Branch |
+|---|---|
+| Grazing oak bark | Mean 2.965222, p95 12.75 |
+| Felled log | 0 left, 350 right |
+| Close view foliage | 62,438 demand |
+| Mid trees | 15 draw calls |
+| Lower lobe | 0.82 |
+| Oak prefix | 0.06320 vs 0.04407 |
+| Thinned crown | 0.0512 vs 0.0395 |
+
+Each of those seven tests also failed with the same reported numbers in an isolated archive of eaac34859, using cargo test --profile ci -p telperion-render with the six affected targets and seven filters, serially under the same heavy wrapper. The full local gate remains red. Changing those fixtures or altering dormant images would conflict with the requested scope. The 182 tests without geometry, 664 Node tests in 60 files, typecheck and packaging all passed.

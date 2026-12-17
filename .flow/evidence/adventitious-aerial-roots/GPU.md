@@ -62,3 +62,77 @@ Moving-camera total frame time for the first block
 | establishing-all-hero | 6.02550 (5.258–6.793) | 5.25900 (5.247–5.271) | -12.7209% |
 | establishing-tiered | 4.41950 (3.828–5.011) | 3.79800 (3.797–3.799) | -14.0627% |
 | establishing-tiered-wind | 4.56700 (3.954–5.18) | 3.93600 (3.935–3.937) | -13.8165% |
+
+## Moving-camera series while other jobs were active
+
+For both builds, use the first three views of forest_grove with its original 16 warmup frames. During the 60 timed frames offset camera x by 1.5 × sin(0.27 i) m, i = 0…59. The displacement forces selection and fresh wood emission. Each build uses the same small harness change, in distinct build directories. The GPU footprint reported by both builds is 262.34 MB including 39.95 MB wood.
+
+These totals and surfacing measurements include all twelve moving launches (ABBA, BAAB, ABBA). Even with three idle samples, runs 3, 4, 10 and 11 had elevated frame times. A separate pan process was visible on the card during the comparison. Use these as diagnostics only.
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 5.28100 (5.257–11.396) | 5.47500 (5.223–13.35) | +3.6735% |
+| establishing-tiered | 3.84250 (3.827–5.011) | 3.84000 (3.797–4.398) | -0.0651% |
+| establishing-tiered-wind | 3.97800 (3.954–5.18) | 3.96650 (3.935–4.01) | -0.2891% |
+
+Surfacing alone, ms
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 0.84750 (0.836–1.345) | 0.84950 (0.841–1.575) | +0.2360% |
+| establishing-tiered | 0.67650 (0.673–0.68) | 0.67500 (0.669–0.682) | -0.2217% |
+| establishing-tiered-wind | 0.67750 (0.67–0.68) | 0.67450 (0.668–0.682) | -0.4428% |
+
+## Final stationary comparison
+
+After the competing GPU capture job ended, run BAAB then ABBA. Require the same idle observations before each launch and check for active motion, pan or rendering processes. The full gate was also running on the host, so this is a pre-launch idle check, not exclusive GPU access. All eight Hero results reported valid. Keep every p50, including the 4.372 ms wind sample in A. The table shows medians of per-run p50s with ranges in parentheses. All eleven total-frame deltas are nonpositive. These results demonstrate no observed slowdown under this protocol. Tiny differences do not establish a speedup.
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 4.20300 (4.036–4.353) | 4.00700 (4.0–4.013) | -4.6633% |
+| establishing-tiered | 2.83200 (2.808–2.843) | 2.81850 (2.815–2.824) | -0.4767% |
+| establishing-tiered-wind | 3.15300 (3.142–4.372) | 3.13900 (3.131–3.151) | -0.4440% |
+| wide-all-hero | 1.78400 (1.755–1.796) | 1.75450 (1.748–1.764) | -1.6536% |
+| wide-tiered | 1.03150 (1.027–1.036) | 1.02600 (1.026–1.03) | -0.5332% |
+| wide-all-mid | 1.27550 (1.267–1.276) | 1.26500 (1.264–1.27) | -0.8232% |
+| wide-all-far | 0.97350 (0.97–0.976) | 0.96950 (0.967–0.974) | -0.4109% |
+| close-hero-oak | 2.84050 (2.823–2.844) | 2.84000 (2.818–2.841) | -0.0176% |
+| close-hero-birch | 4.03150 (4.029–4.035) | 4.02700 (4.005–4.027) | -0.1116% |
+| close-hero-spruce | 7.30600 (7.268–7.662) | 7.26300 (7.249–7.315) | -0.5886% |
+| Hero | 2.25025 (2.1801–2.3342) | 2.22620 (2.1481–2.3032) | -1.0688% |
+
+## Moving-camera comparison after competing captures ended
+
+Run ABBA and BAAB with the same pre-launch checks. In the first block established all-Hero rose 1.5910%, tiered 0.2498%, tiered with wind 0.1395%. For both blocks combined, the forced high-detail view still rises. Its total and a small increase in surfacing time warrant reducing the shader work for ordinary wood. The table includes all eight launches.
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 5.24500 (5.189–5.433) | 5.39550 (5.239–5.613) | +2.8694% |
+| establishing-tiered | 3.82450 (3.781–3.847) | 3.81850 (3.809–3.822) | -0.1569% |
+| establishing-tiered-wind | 3.95750 (3.921–3.975) | 3.95350 (3.946–3.962) | -0.1011% |
+
+Surfacing alone, ms
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 0.83850 (0.831–0.851) | 0.85750 (0.844–0.886) | +2.2660% |
+| establishing-tiered | 0.67200 (0.672–0.672) | 0.67350 (0.671–0.676) | +0.2232% |
+| establishing-tiered-wind | 0.67100 (0.67–0.673) | 0.67200 (0.669–0.675) | +0.1490% |
+
+## Testing the root flag inside the surface-root calculation
+
+A scratch variant passes the existing packed flags to the ring emitter, uses the original surface-root branch, and only evaluates the aerial designation within it. The first eight runs overlapped other renderer suites and a pinna timing harness. The 14 ms maximum and 4 ms surfacing value on B preclude treating these as idle proof. These are the full results of that diagnostic.
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 6.18150 (5.293–8.283) | 5.60300 (5.27–14.011) | -9.3586% |
+| establishing-tiered | 4.00350 (3.807–7.832) | 3.85400 (3.832–4.554) | -3.7342% |
+| establishing-tiered-wind | 3.98050 (3.951–5.007) | 3.99150 (3.974–4.69) | +0.2763% |
+
+Surfacing alone, ms
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 0.84750 (0.838–1.048) | 0.84950 (0.836–4.076) | +0.2360% |
+| establishing-tiered | 0.67750 (0.672–0.691) | 0.67800 (0.672–0.696) | +0.0738% |
+| establishing-tiered-wind | 0.67700 (0.671–0.696) | 0.67750 (0.672–0.696) | +0.0739% |
