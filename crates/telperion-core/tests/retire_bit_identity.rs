@@ -467,11 +467,11 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x0000000000000000,
         0xd28d801439943b54,
     ),
-    // rosette-stem-foot: measured with the stem correction alone, aerial roots absent.
+    // rosette-collar-sweep: unfolded stem rings, aerial roots absent.
     (
         "date-palm",
-        0xdadc0c1eec09a85b,
-        0xd82fa1de23b7f3dd,
+        0x47ade1436e2c8671,
+        0x416660ba689d8ac2,
         0x893bdbc977fdd597,
         0x0000000000000000,
         0xa37e4cde947ad53d,

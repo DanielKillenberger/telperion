@@ -1,5 +1,7 @@
 # Rosette stem foot
 
+The [collar sweep follow-up](../rosette-collar-sweep/RESULT.md) corrects the remaining folded bark. The galleries below include both corrections. The measurements below describe the initial girth fix.
+
 ## Reproduction on ccfe91863
 
 The narrow stem is present on both sides of the original RTX comparison. The shipped Date Palm at 40 years and the two studies at 18 and 11 years all have a 29.7 mm ground node and a 297 mm shaft (seed 1). The same numbers occur with aerial initiation disabled or with the root plate removed. The ground ring in the plate-zero age-18 study has 38.0 mm radius after flare and extends 24.5 mm underground. The point begins inside the stem conversion, before collar layout, wood rings or the below-grade cap.

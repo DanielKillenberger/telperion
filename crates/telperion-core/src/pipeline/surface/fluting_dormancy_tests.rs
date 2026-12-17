@@ -95,8 +95,8 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         (Preset::EuropeanBeech, 0x4aec5c1a9e4f225b),
         (Preset::SilverBirch, 0xe27697b8627875c3),
         (Preset::WeepingWillow, 0x14d9ea0f8cf07f32),
-        // rosette-stem-foot: mature girth now extends to the ground.
-        (Preset::DatePalm, 0xd2a289648c67041e),
+        // rosette-collar-sweep: the lower stem no longer folds over itself.
+        (Preset::DatePalm, 0x500737f270f1cb00),
         (Preset::YoshinoCherry, 0x55800b95baf8fd34),
     ];
     for (preset, expected_digest) in expected {

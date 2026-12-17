@@ -130,7 +130,11 @@ fn rosette_collar_rings_advance_at_every_azimuth() {
         for (age, initiation) in [(40., 0.), (11., 1.), (18., 1.), (3., 0.), (6., 0.)] {
             let mut palm = family("date-palm", seed, age);
             palm.traits.roots.adventitious_rooting = initiation;
-            let curve = build(&palm, Request::drawn()).unwrap().outputs.curve.unwrap();
+            let curve = build(&palm, Request::drawn())
+                .unwrap()
+                .outputs
+                .curve
+                .unwrap();
             let trunk = curve.runs.iter().find(|run| run.trunk).unwrap();
             let rings = &curve.points[trunk.first as usize..(trunk.first + trunk.count) as usize];
             assert!(rings.len() >= 3);
