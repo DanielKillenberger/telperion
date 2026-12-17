@@ -721,3 +721,33 @@ fn structural_exit_meets_parent_with_its_normal() {
     assert!(t.normals[0] > 0.999, "parent dot {}", t.normals[0]);
     assert!(t.positions[1] > 2.14);
 }
+
+/// A living lateral, resolved close enough to see the turn of the end
+/// normal and the return into its bearer. No catalogue or growth involved.
+#[test]
+fn resolved_shoot_returns_to_its_bearer_and_closes_on_axis() {
+    let point = |centre, radius, along, normal, binormal| CurvePoint {
+        centre, radius, along, normal, binormal, sky_visibility: 1.,
+    };
+    let run = |first, trunk, largest_radius| CurveRun {
+        first, count: 2, trunk, largest_radius,
+        parent: if trunk {u32::MAX} else {0}, section: None, root: false,
+    };
+    let curve = Curve::of_runs(vec![
+        point(Vec3::ZERO, 0.01, 0., Vec3::Z, Vec3::X),
+        point(Vec3::Y * 0.2, 0.01, 0.2, Vec3::Z, Vec3::X),
+        point(Vec3::new(-0.002, 0.1, 0.), 0.003, 0.1, Vec3::Y, Vec3::Z),
+        point(Vec3::new(0.08, 0.1, 0.), 0.003, 0.18, Vec3::Y, Vec3::Z),
+    ],vec![run(0,true,0.01),run(2,false,0.003)]);
+    let view = Viewer { pixels_per_metre: 12000., orthographic: true, ..viewer(0.1) };
+    let t = curve.tessellate(&view,0.5,None).unwrap();
+    let vertices = t.positions.chunks_exact(3).zip(t.normals.chunks_exact(3));
+    assert!(vertices.clone().any(|(p,n)| p[0]>0.077 && p[0]<0.08 &&
+        p[1]>0.1005 && n[0]>0.3 && n[1]>0.3), "missing rounded tip");
+    assert!(vertices.clone().any(|(p,n)| (p[0]-0.01).abs()<0.0005 &&
+        p[1]>0.103 && p[2].abs()<1e-6 && n[0]>0.85), "missing socket");
+    for (p,n) in vertices {
+        assert!(p.iter().chain(n).all(|v|v.is_finite()));
+        assert!(p[0]<=0.080001);
+    }
+}
