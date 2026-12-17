@@ -674,3 +674,50 @@ fn a_ribbons_edges_stand_at_the_stroke() {
         );
     }
 }
+
+#[test]
+fn structural_exit_meets_parent_with_its_normal() {
+    let point = |centre, radius, along, normal, binormal| CurvePoint {
+        centre,
+        radius,
+        along,
+        normal,
+        binormal,
+        sky_visibility: 1.,
+    };
+    let run = |first, count, trunk, largest_radius| CurveRun {
+        first,
+        count,
+        trunk,
+        largest_radius,
+        parent: if trunk { u32::MAX } else { 0 },
+        section: None,
+        root: false,
+    };
+    let mut points = vec![
+        point(Vec3::ZERO, 0.5, 0., Vec3::Z, Vec3::X),
+        point(Vec3::Y * 4., 0.5, 4., Vec3::Z, Vec3::X),
+    ];
+    for i in 0..=100 {
+        let x = i as f64 / 100.;
+        points.push(point(Vec3::new(x, 2., 0.), 0.12, 2. + x, Vec3::Y, Vec3::Z));
+    }
+    let curve = Curve::of_runs(points, vec![run(0, 2, true, 0.5), run(2, 101, false, 0.12)]);
+    let mut t = Tessellation::default();
+    curve.polygon(
+        &Ring {
+            point: curve.points[52],
+            slope: 0.,
+            sides: 32,
+            shape: None,
+            tube: true,
+        },
+        false,
+        false,
+        2,
+        &mut t,
+    );
+    assert!((t.positions[0] - 0.5).abs() < 0.00012);
+    assert!(t.normals[0] > 0.999, "parent dot {}", t.normals[0]);
+    assert!(t.positions[1] > 2.14);
+}

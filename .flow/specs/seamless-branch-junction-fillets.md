@@ -12,7 +12,7 @@ At a structural fork, carry the parent surface and its lighting into the limb. T
 
 Main Codex Astra builds by operator choice. Base 87cd93c2119a8a1d6d13a000039c5e68ef54d5b4 contains #262, #264 and #263. In samples.rs branch_run sinks and bounds the first ring. shoulders.rs adds relief and can enlarge even the buried ring. Curve retains the parent run but CPU polygon, Hero tube_vertex and Forest emit_ring_vertices evaluate each run's own profile and normal. wood.wgsl rotates normals with wind and applies bark.wgsl displacement after emission. The requested weld concerns the underlying wood. Independent bark coordinates, displacement, wind transforms and approximating polygons preclude an exact shared edge at every LOD.
 
-### Proposal for host approval
+### Host decision, 17 Dec 2026
 
 Prepare a sparse table once after run ordering in Curve. Exclude roots, trunk, shaped cells and grounded stool feet. Let r be the first free ring radius, R the parent's radius at the socket. Use w = smoothstep(.025,.075,r) × smoothstep(.045,.16,r/R), lengths in metres. Do no preparation when w = 0. Recheck the cap against the parent's inscribed wall including relief. Reduce only excess radius to keep the full disk inside. Preserve the centre and fan. Include skirt displacement in bounds and culling.
 
@@ -29,7 +29,7 @@ Thus F starts tangent to the parent, M starts at N, and both return with zero bl
 
 Daniel’s Telperion crop shows longitudinal channels ending against a straight trunk. vascular.rs prepares each branch from its own downstream outlets. Only trunks pull their starts toward root collars. Existing strand_term carries the same phase law on GPU. Carry the parent's actual signed crest and valley field over the weld, including bend, taper and spiral, without changing the anatomical route at the next fork.
 
-At each Q store the dimensionless signed parent vascular::profile value multiplied by the parent's local cambial weight, sampled at Q's parent azimuth and distance. Sample the parent after its own handoff in parent-first order. Use the child transported meridian as the coordinate, so a crest traveling around a bent parent enters the child at the corresponding physical azimuth. Interpolate the inherited field A, contact distance s0 and support w with periodic cubic Hermite and monotone slopes (zero at extrema, harmonic mean elsewhere). For ordinary child dimensionless strand field B, use
+At each Q store the dimensionless signed parent vascular::profile value multiplied by the parent's local cambial weight, sampled at Q's parent azimuth and distance. Sample the parent after its own handoff in parent-first order. Use the child transported meridian as the coordinate, so a crest traveling around a bent parent enters the child at the corresponding physical azimuth. Interpolate the inherited field A, contact distance s0 and support w with periodic linear interpolation and piecewise angular slopes. For ordinary child dimensionless strand field B, use
 
     u = clamp((s−s0−.45r)/(1.8r), 0, 1)
     k = w (1−u²(3−2u))
@@ -42,9 +42,9 @@ socket_contact in bark.wgsl receives screen derivatives of the smooth normal in 
 
 ### Transport and budget
 
-Proposed mesh wire v8 → v9 adds a sorted list keyed by child first point. One header of eight words (first, r, start, end, cap distance, three zeros) followed by 32 × 16 f32 (s0, weight, Q.xyz, N.xyz, U.xyz, A, angular slopes for s0, weight and A, zero). Validate run membership, ordering, spans, finite fields, directions, weights and lengths before indexing. Hero stores contiguous floats padded to 28-float section rows, addressed by word 11 of the first existing site row or a count-zero header for a collar alone. Preserve site sorting and cluster tag semantics. Forest packed v6 → v7 uses sparse directory words 4 and 5 for tail-relative offset and length in eight-word rows. Permit empty site lists only with valid collar data. Preserve relocation, streaming, felling, existing point and segment strides and 176-byte ForestTreeGpu.
+Proposed mesh wire v8 → v9 adds a sorted list keyed by child first point. One header of eight words (first, r, start, end, cap distance, three zeros) followed by 32 × 12 f32 (s0, weight, Q.xyz, N.xyz, U.xyz, A). Validate run membership, ordering, spans, finite fields, directions, weights and lengths before indexing. Hero stores contiguous floats padded to 28-float section rows, addressed by word 11 of the first existing site row or a count-zero header for a collar alone. Preserve site sorting and cluster tag semantics. Forest packed v6 → v7 uses sparse directory words 4 and 5 for tail-relative offset and length in eight-word rows. Permit empty site lists only with valid collar data. Preserve relocation, streaming, felling, existing point and segment strides and 176-byte ForestTreeGpu.
 
-Use one WGSL helper shared by both emitters with binding-specific loads. No new dispatch, binding, vertex attribute or per-point word. At most 2,080 bytes of data per active run before alignment and directory, two neighboring records per affected vertex, no parent search in shaders. Reuse existing site dispatch so twigs have no table loads, collar arithmetic or subdivision. Keep ordinary specialization when no active records. Refine only overlapping intervals in CPU/Hero error planning and Forest endpoint sampling, targeting at most .15r station spacing at close views. Preserve ribbons, bark coordinates, limb ownership and view budgets.
+Use one WGSL helper shared by both emitters with binding-specific loads. No new dispatch, binding, vertex attribute or per-point word. At most 1,568 bytes of data per active run before alignment and directory, two neighboring records per affected vertex, no parent search in shaders. Reuse existing site dispatch so twigs have no table loads, collar arithmetic or subdivision. Keep ordinary specialization when no active records. Refine only overlapping intervals in CPU/Hero error planning and Forest endpoint sampling, targeting at most .15r station spacing at close views. Preserve ribbons, bark coordinates, limb ownership and view budgets.
 
 ### Base observation
 
@@ -64,10 +64,8 @@ On the unchanged base, the existing organic_cambial_fluting_gallery vascular_sec
 
 No new parameters, species rules, growth or preset changes, topology union, SDF, material rewrite or replacement of the Curve pipeline.
 
-## Open Questions
-
-- **Host** — Approve the sampled tangent construction, support fades, inherited strand field, revised sparse wire and timing limits? Is a tolerance-based underlying wood weld with no extra twig loads or math sufficient given independent mesh sampling and a shared shader branch? Exact shared topology or literal zero extra executed instructions on a mixed draw would require another design.
+The host approved tolerance-based underlying contact, the shared branch, math, strand transfer, sparse transport and timing budget. Use the spare float for the inherited field to honor the approved byte budget. Skirt reach may vary smoothly with exit angle.
 
 ## Digest
 
-[inferred] R5 proposes positional, normal and cost limits. Carry each parent's measured surface into existing structural branches through a sparse per-exit table. R1–R2 cover shape and executor parity, R3 covers five species and live proof, R4 stops at a green draft. R6–R7 cover strand flow and contact shading. Host approval of math, transport, tolerances and cost is pending.
+[inferred] R5 proposes positional, normal and cost limits. Carry each parent's measured surface into existing structural branches through a sparse per-exit table. R1–R2 cover shape and executor parity, R3 covers five species and live proof, R4 stops at a green draft. R6–R7 cover strand flow and contact shading. The host approved the design on 17 Dec 2026.
