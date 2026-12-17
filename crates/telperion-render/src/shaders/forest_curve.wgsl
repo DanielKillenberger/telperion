@@ -431,6 +431,12 @@ fn count_segments(
             verts += face;
             indices += 3u * (face - 2u);
             job_word |= s0 << 24u;
+        } else if ((seg.flags&128u)!=0u) {
+            let plan=shoot_plan(job,tid-job.out_offset,seg,p0,p1,
+                endpoint_r_px(wp0,p0.radius*detail_scale),endpoint_r_px(wp1,p1.radius*detail_scale),detail_scale);
+            let extra=max(s0,s1)*plan.extra+s1*(plan.bands-1u);
+            verts+=extra+plan.cap;
+            indices+=6u*extra+3u*s1*plan.cap;
         }
     }
     let packed = (verts & 0xFFFFu) | ((indices & 0xFFFFu) << 16u);
@@ -488,12 +494,18 @@ fn scan_blocks_pass(@builtin(local_invocation_index) local: u32) {
         if (i < cfg.block_count) {
             scan_blocks[i] = scan[local] - v + carry;
         }
-        carry += scan[255];
+        // At most (256+6+31)*144+72 indices per segment. One
+        // 256x256 tile fits u32. Saturate beyond the maximum bindable
+        // buffer so a refused frame cannot wrap back into a live range.
+        carry = min(carry + scan[255],vec2u(0x3fffffffu));
         workgroupBarrier();
     }
     if (local == 0u) {
-        let v_base = atomicAdd(&shared_cursor[0], carry.x);
-        let i_base = atomicAdd(&shared_cursor[1], carry.y);
+        // One invocation per page, in ordered dispatches.
+        let v_base = atomicLoad(&shared_cursor[0]);
+        let i_base = atomicLoad(&shared_cursor[1]);
+        atomicStore(&shared_cursor[0],min(0x3fffffffu,v_base+carry.x));
+        atomicStore(&shared_cursor[1],min(0x3fffffffu,i_base+carry.y));
         let v_avail = select(0u, cfg.max_vertices - v_base, v_base < cfg.max_vertices);
         let i_avail = select(0u, cfg.max_indices - i_base, i_base < cfg.max_indices);
         let capped_idx = select(0u, min(carry.y, i_avail), v_avail > 0u);
@@ -626,25 +638,19 @@ fn emit_ribbon_end(
 }
 
 fn emit_zipper(at: u32, a: u32, na: u32, b: u32, nb: u32) {
-    var i = 0u;
-    var j = 0u;
-    var n = 0u;
-    loop {
-        if (i >= na && j >= nb) {
-            break;
-        }
-        if (j >= nb || (i < na && (i + 1u) * nb <= (j + 1u) * na)) {
-            out_indices[at + n + 0u] = a + (i % na);
-            out_indices[at + n + 1u] = a + ((i + 1u) % na);
-            out_indices[at + n + 2u] = b + (j % nb);
-            i += 1u;
-        } else {
-            out_indices[at + n + 0u] = a + (i % na);
-            out_indices[at + n + 1u] = b + ((j + 1u) % nb);
-            out_indices[at + n + 2u] = b + (j % nb);
-            j += 1u;
-        }
-        n += 3u;
+    for (var i=emit_lane;i<na;i+=EMIT_LANES) {
+        let j=((i+1u)*nb-1u)/na;
+        let dst=at+3u*(i+j);
+        out_indices[dst]=a+i;
+        out_indices[dst+1u]=a+(i+1u)%na;
+        out_indices[dst+2u]=b+j;
+    }
+    for (var j=emit_lane;j<nb;j+=EMIT_LANES) {
+        let i=(j+1u)*na/nb;
+        let dst=at+3u*(i+j);
+        out_indices[dst]=a+i%na;
+        out_indices[dst+1u]=b+(j+1u)%nb;
+        out_indices[dst+2u]=b+j;
     }
 }
 
@@ -730,7 +736,7 @@ fn emit_ring_vertices(
         TAU * MAX_SPIRAL_TURNS * spiral_grain * (p.along * inv_h),
         !is_surface_root && spiral_grain != 0.0 && inv_h > 0.0,
     );
-    for (var k = 0u; k < sides; k++) {
+    for (var k = emit_lane; k < sides; k+=EMIT_LANES) {
         let angle = TAU * f32(k) / f32(sides);
         let ca = cos(angle);
         let sa = sin(angle);
@@ -821,15 +827,17 @@ fn ortho_frame(p: Point, fallback_tg: vec3<f32>) -> mat3x3<f32> {
     return mat3x3<f32>(n, b, tg);
 }
 
-@compute @workgroup_size(256)
+const EMIT_LANES=2u;
+var<private> emit_lane:u32;
+
+@compute @workgroup_size(64)
 fn emit_segments(
     @builtin(workgroup_id) group: vec3<u32>,
     @builtin(local_invocation_index) local: u32,
 ) {
-    let tid = index_of(group, local);
-    if (tid >= cfg.segment_count) {
-        return;
-    }
+    let tid = (group.x+group.y*cfg.row_groups)*(64u/EMIT_LANES)+local/EMIT_LANES;
+    emit_lane=local%EMIT_LANES;
+    if (tid >= cfg.segment_count) { return; }
     let count_rec = work[tid].counts_job;
     let packed = count_rec.x;
     let v_cnt = packed & 0xFFFFu;
@@ -905,8 +913,11 @@ fn emit_segments(
             local_forward = fell_rest_direction(local_forward, tree.fell);
         }
         let taper = select(smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, r_px), 1.0, is_root);
-        emit_ribbon_end(p0, r0, taper, is_fine, ribbon_pixels(wp0), tg, local_eye, local_forward, v_dst, clear, job.tree_id, local_limb);
-        emit_ribbon_end(p1, r1, taper, is_fine, ribbon_pixels(wp1), tg, local_eye, local_forward, v_dst + 3u, clear, job.tree_id, local_limb);
+        var p=p0;
+        if (emit_lane==1u) {p=p1;}
+        emit_ribbon_end(p,p.radius*detail_scale,taper,is_fine,ribbon_pixels(ends[emit_lane]),
+            tg,local_eye,local_forward,v_dst+3u*emit_lane,clear,job.tree_id,local_limb);
+        if (emit_lane!=0u) {return;}
         out_indices[i_dst + 0u] = v_dst + 0u;
         out_indices[i_dst + 1u] = v_dst + 1u;
         out_indices[i_dst + 2u] = v_dst + 3u;
@@ -991,24 +1002,31 @@ fn emit_segments(
     let cap_p1 = faced && !face_p0;
     if (!cap_p0 && local_seg > 0u) {
         let prev_seg = segments[seg_idx - 1u];
-        if (prev_seg.p0 + 1u == seg.p0 && (prev_seg.flags & 0xBFu) == (seg.flags & 0xBFu)) {
+        if (prev_seg.p0 + 1u == seg.p0 && (prev_seg.flags & 0x3Fu) == (seg.flags & 0x3Fu)) {
             let prev_fs = fell_segment(prev_seg, tree.fell);
             if ((prev_fs.kind & FELL_CAP_P1) == 0u && (prev_fs.kind & FELL_UPPER) == (fs.kind & FELL_UPPER)) {
                 let prev_r0 = prev_fs.p0.radius * detail_scale;
                 slope0 = clamp((r1 - prev_r0) / max(p1.along - prev_fs.p0.along, 1e-4), -2.0, 2.0);
+                if ((seg.flags&prev_seg.flags&128u)!=0u && r_px0>2.0) {
+                    slope0=node_slope(prev_fs.p0,p0,p1)*detail_scale;
+                }
             }
         }
     }
     if (!cap_p1 && local_seg + 1u < job.seg_count) {
         let next_seg = segments[seg_idx + 1u];
-        if (next_seg.p0 == seg.p0 + 1u && (next_seg.flags & 0xBFu) == (seg.flags & 0xBFu)) {
+        if (next_seg.p0 == seg.p0 + 1u && (next_seg.flags & 0x3Fu) == (seg.flags & 0x3Fu)) {
             let next_fs = fell_segment(next_seg, tree.fell);
             if ((next_fs.kind & FELL_CAP_P0) == 0u && (next_fs.kind & FELL_UPPER) == (fs.kind & FELL_UPPER)) {
                 let next_r1 = next_fs.p1.radius * detail_scale;
                 slope1 = clamp((next_r1 - r0) / max(next_fs.p1.along - p0.along, 1e-4), -2.0, 2.0);
+                if ((seg.flags&next_seg.flags&128u)!=0u && r_px1>2.0) {
+                    slope1=node_slope(p0,p1,next_fs.p1)*detail_scale;
+                }
             }
         }
     }
+    let shoot = !faced && (seg.flags&128u)!=0u;
     let ring1 = v_dst + s0;
 
     let cambial_fluting = tree.curve_shape.x;
@@ -1024,7 +1042,17 @@ fn emit_segments(
     // so the two faces are the same ring where the trunk bends over it.
     let slide = fell_slide_along(fs.across);
     fell_slide = select(vec3<f32>(0.0), slide, faced && face_p0);
-    emit_ring_vertices(p0, r0, f0, slope0, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, v_dst, clear, is_surface_root, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
+    // Keep the profiled side of a wide-to-fine transition identical
+    // to the preceding segment, even if the leader ends in a single span.
+    if (!shoot || p0.radius>0.025) {
+        emit_ring_vertices(p0, r0, f0, slope0, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, v_dst, clear, is_surface_root, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
+    }
+    if (shoot) {
+        let plan=shoot_plan(job,local_seg,seg,p0,p1,r_px0,r_px1,detail_scale);
+        emit_shoot(plan,p0,p1,slope0,slope1,s0,tube_sides(r_px1),r_px0,r_px1,
+            detail_scale,tree,v_dst,i_dst,job.tree_id,local_limb);
+        return;
+    }
     fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);
     emit_ring_vertices(p1, r1, f1, slope1, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, ring1, clear, is_surface_root, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
     emit_zipper(i_dst, v_dst, s0, ring1, s1);
@@ -1044,7 +1072,7 @@ fn emit_segments(
         emit_ring_vertices(p1, r1, f1, slope, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
     }
     let fan = i_dst + 3u * (s0 + s1);
-    for (var k = 1u; k + 1u < sides; k++) {
+    for (var k = 1u+emit_lane; k + 1u < sides; k+=EMIT_LANES) {
         out_indices[fan + 3u * (k - 1u)] = face;
         out_indices[fan + 3u * (k - 1u) + 1u] = face + k;
         out_indices[fan + 3u * (k - 1u) + 2u] = face + k + 1u;

@@ -268,8 +268,9 @@ pub(crate) fn pack_tree_curve(
     full_wood: bool,
 ) -> (Vec<CurvePointGpu>, Vec<CurveSegmentGpu>) {
     if full_wood {
-        // Match the incoming detail page even before the Hero glide begins.
-        return pack_detail_tree_curve(curve, &[]);
+        // Public v7 packed trees carry the original full-wood layout.
+        // The incoming Hero mesh supplies its private detail links.
+        return pack_full_curve(curve, &[], &[]);
     }
     let keep_all = !curve
         .runs
@@ -308,7 +309,7 @@ pub(crate) fn pack_tree_curve(
         let fillet = curve.fillet(run.first);
         let local = super::sites::refine(src, sites, fillet);
         let src = local.as_deref().unwrap_or(src);
-        let kept = simplify_run(src, SIMPLIFY_ERROR_M, lock_y, sites, fillet);
+        let kept = simplify_run(src, SIMPLIFY_ERROR_M, lock_y, sites, fillet, false);
         if kept.len() < 2 {
             continue;
         }
@@ -341,10 +342,30 @@ pub(crate) fn pack_detail_tree_curve(
     curve: &Curve,
     run_to_limb: &[u32],
 ) -> (Vec<CurvePointGpu>, Vec<CurveSegmentGpu>) {
+    pack_full_curve(curve, run_to_limb, &curve.shoot_links())
+}
+
+fn pack_full_curve(
+    curve: &Curve,
+    run_to_limb: &[u32],
+    links: &[u32],
+) -> (Vec<CurvePointGpu>, Vec<CurveSegmentGpu>) {
     let mut points = Vec::new();
     let mut segments = Vec::new();
     let mut directory = super::sites::Directory::default();
     let collar_rise = pack_collars(curve, &mut points, true);
+    // Preserve the real bearer station even on a dead-straight span.
+    // A cap between two original points uses their interpolated wall.
+    let mut pins = vec![Vec::new(); curve.runs.len()];
+    for (&link, run) in links.iter().zip(&curve.runs) {
+        if link & 0x7fff_ffff != 0 {
+            let hi = &curve.points[(link & 0x7fff_ffff) as usize];
+            if hi.along == curve.points[run.first as usize].along {
+                pins[run.parent as usize].push(hi.along);
+            }
+        }
+    }
+    let mut ranges = vec![0..0; curve.runs.len()];
     let has_coarse = curve
         .runs
         .iter()
@@ -382,7 +403,20 @@ pub(crate) fn pack_detail_tree_curve(
         let fillet = curve.fillet(run.first);
         let local = super::sites::refine(src, sites, fillet);
         let src = local.as_deref().unwrap_or(src);
-        let kept = simplify_run(src, tol, lock_y, sites, fillet);
+        let shoot = !links.is_empty()
+            && !run.root
+            && run.section.is_none()
+            && (run.trunk || run.parent != u32::MAX);
+        let mut kept = simplify_run(src, tol, lock_y, sites, fillet, shoot);
+        if !pins[run_idx].is_empty() {
+            for &along in &pins[run_idx] {
+                if let Ok(i) = src.binary_search_by(|p| p.along.total_cmp(&along)) {
+                    kept.push(i);
+                }
+            }
+            kept.sort_unstable();
+            kept.dedup();
+        }
         if kept.len() < 2 {
             continue;
         }
@@ -390,6 +424,7 @@ pub(crate) fn pack_detail_tree_curve(
         for &idx in &kept {
             points.push(src[idx].pack());
         }
+        ranges[run_idx] = base as usize..points.len();
         let limb = run_to_limb
             .get(run_idx)
             .copied()
@@ -405,18 +440,36 @@ pub(crate) fn pack_detail_tree_curve(
         if run.root {
             flags |= FLAG_SURFACE_ROOT;
         }
+
         if is_fine {
             flags |= FLAG_FINE_TWIG;
         }
         flags |= directory.add(segments.len(), kept.len() - 1, sites, fillet);
-        for k in 0..(kept.len() - 1) as u32 {
+        // Detail is private. A continuing axis still needs a closed
+        // last ring even when it has no socket and no free bud.
+        for (k, pair) in kept.windows(2).enumerate() {
+            let mut flags = flags;
+            let (a, b) = (&src[pair[0]], &src[pair[1]]);
+            // The smooth shoot emitter has no buttress or structural
+            // weld. Keep both ends of a profiled span on the mature path.
+            // A short return can reach the last segment, which owns the cap.
+            let collar = lock_y > 0. && a.centre.y.min(b.centre.y) < lock_y;
+            let weld =
+                pair[1] + 1 < src.len() && fillet.is_some_and(|f| f.overlaps(a.along, b.along));
+            if shoot && b.radius <= 0.025 && !collar && !weld {
+                flags |= super::sites::SHOOT;
+            }
             segments.push(CurveSegmentGpu {
-                p0: base + k,
+                p0: base + k as u32,
                 flags,
             });
         }
     }
+    let tail = points.len();
     directory.append(&mut points, &mut segments);
+    if segments.iter().any(|s| s.flags & super::sites::SHOOT != 0) {
+        super::sites::append_links(curve, &ranges, links, tail, &mut points, &mut segments);
+    }
     (points, segments)
 }
 
@@ -426,6 +479,7 @@ fn simplify_run(
     lock_y: f64,
     sites: &[telperion_core::surface::CambialSite],
     fillet: Option<&telperion_core::surface::Fillet>,
+    shoot: bool,
 ) -> Vec<usize> {
     let mut kept = Vec::with_capacity(pts.len());
     kept.push(0);
@@ -459,6 +513,16 @@ fn simplify_run(
             {
                 break;
             }
+            // Hermite minus the chord is t(1-t) times a linear
+            // interpolation of the endpoint tangent residuals. Its norm
+            // is bounded on the whole span, including between leaf seats.
+            let deviation = if shoot && p1.radius <= 0.025 {
+                let residual =
+                    |p: &CurvePoint| (p.normal.cross(p.binormal) * len_sq.sqrt() - span).length();
+                0.25 * residual(p0).max(residual(p1))
+            } else {
+                0.
+            };
             let valid = ((start + 1)..cand).all(|m| {
                 let pm = &pts[m];
                 let t = if len_sq > 1e-12 {
@@ -468,7 +532,7 @@ fn simplify_run(
                 };
                 let err_pos = (pm.centre - (p0.centre + span * t)).length();
                 let err_rad = (pm.radius - (p0.radius + (p1.radius - p0.radius) * t)).abs();
-                err_pos + err_rad <= err_limit
+                err_pos + err_rad + deviation <= err_limit
             });
             if valid {
                 best = cand;

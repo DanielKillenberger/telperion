@@ -1,5 +1,5 @@
 // One ring's vertices and indices from its record (fn-208, host decision
-// 18): a thread a ring, so a close view pays a ring's work, not the longest
+// 18): four lanes a ring, so a close view pays a ring's work, not the longest
 // cluster's walk. Concatenated after curve.wgsl and curve_walk.wgsl.
 
 fn put_float(at: u32, value: f32) {
@@ -134,6 +134,9 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
     let c = cos(angle);
     let s = sin(angle);
     let radial = p.normal * c + p.binormal * s;
+    if (p.radius<=0.01 && !is_root && !is_trunk && site.y==0u && fillet==0u) {
+        return array(p.centre+radial*p.radius,normalize(radial-tangent(p)*slope));
+    }
     let around = p.binormal * c - p.normal * s;
     let rate = TAU * MAX_SPIRAL_TURNS * cfg.spiral_grain / max(cfg.height, 1e-6);
     let wd = cambial_weight_and_deriv(p.radius, is_root);
@@ -197,33 +200,28 @@ fn triangle(at: u32, a: u32, b: u32, c: u32) {
 
 // The strip between two rings of any side counts, walked by angle: one
 // triangle a side of either ring. Returns the indices written.
-fn zipper(at: u32, a: u32, na: u32, b: u32, nb: u32) -> u32 {
-    var i = 0u;
-    var j = 0u;
-    var n = 0u;
-    // cap: i or j moves on each step, na + nb steps in all.
-    loop {
-        if (i >= na && j >= nb) { break; }
-        if (j >= nb || (i < na && (i + 1u) * nb <= (j + 1u) * na)) {
-            triangle(at + n, a + i % na, a + (i + 1u) % na, b + j % nb);
-            i += 1u;
-        } else {
-            triangle(at + n, a + i % na, b + (j + 1u) % nb, b + j % nb);
-            j += 1u;
-        }
-        n += 3u;
+fn zipper(lane:u32,at: u32, a: u32, na: u32, b: u32, nb: u32) -> u32 {
+    // Rank each angular edge in the merge, breaking ties in favour
+    // of a. This preserves the CPU strip order without a serial walk.
+    for(var i=lane;i<na;i+=LANES){
+        let j=((i+1u)*nb-1u)/na;
+        triangle(at+3u*(i+j),a+i,a+(i+1u)%na,b+j);
     }
-    return n;
+    for(var j=lane;j<nb;j+=LANES){
+        let i=(j+1u)*na/nb;
+        triangle(at+3u*(i+j),a+i%na,b+(j+1u)%nb,b+j);
+    }
+    return 3u*(na+nb);
 }
 
-fn cap(at: u32, centre: u32, p: Point, start: u32, n: u32, away: f32) {
-    put(centre, p.centre, tangent(p) * away, p.along, 0.0, p.radius);
-    for (var k = 0u; k < n; k++) {
+fn cap(lane:u32,at: u32, centre: u32, p: Point, start: u32, n: u32, away: f32) {
+    if (lane==0u){put(centre, p.centre, tangent(p) * away, p.along, 0.0, p.radius);}
+    for (var k = lane; k < n; k+=LANES) {
         triangle(at + 3u * k, centre, start + k, start + (k + 1u) % n);
     }
 }
 
-fn emit_ring(r: u32) {
+fn emit_ring(r: u32,lane:u32) {
     ring_maturity = 0.0; // BURL
     let flags = record(r, 13u);
     if (flags == 0u) { return; }
@@ -251,6 +249,18 @@ fn emit_ring(r: u32) {
     var t = record(r, 17u);
     let q = record(r, 18u);
     let previous = vec3(record(r, 19u), record(r, 20u), record(r, 21u));
+    var socket:Socket;
+    var pole=0.0;
+    if (section==0xffffffffu) {
+        let extra=record(r,15u);
+        if ((extra&0x80000000u)!=0u) {
+            let ref_id=extra&0x7fffffffu;
+            var b:array<f32,12>;
+            for (var k=0u;k<12u;k++) {b[k]=bitcast<f32>(record(ref_id,k));}
+            socket.parent=Point(vec3f(b[0],b[1],b[2]),b[3],b[4],vec3f(b[5],b[6],b[7]),vec3f(b[8],b[9],b[10]),0.0);
+            socket.weight=b[11];
+        } else { pole=bitcast<f32>(extra); }
+    }
     let polygon = v;
     if ((flags & POLYGON) != 0u) {
         let grain_shift = select(
@@ -269,7 +279,7 @@ fn emit_ring(r: u32) {
             sites = site_window(site_tag, p.along);
         }
         let stored = ring_storage(sites,p.along); // BURL
-        for (var k = 0u; k < sides; k++) {
+        for (var k = lane; k < sides; k+=LANES) {
             let angle = TAU * f32(k) / f32(sides);
             ring_maturity = stored; // BURL
             var at: array<vec3<f32>, 2>;
@@ -279,10 +289,14 @@ fn emit_ring(r: u32) {
             } else {
                 at = tube_vertex(p, angle, slope, is_trunk, is_root, sites, fillet, &chart);
             }
+            if (socket.weight>0.0) {
+                let rate=TAU*MAX_SPIRAL_TURNS*cfg.spiral_grain/max(cfg.height,1e-6);
+                at=socket_weld(socket,p,at[0],at[1],rate,cfg.flute_extra.x,cfg.cambial_fluting,&chart);
+            }
             put(v + k, at[0], at[1], chart.x, chart.y, chart.z);
         }
         v += sides;
-        if ((flags & STRIP) != 0u) { t += zipper(t, previous.x, previous.y, polygon, sides); }
+        if ((flags & STRIP) != 0u) { t += zipper(lane,t, previous.x, previous.y, polygon, sides); }
     }
     ring_maturity = 0.0; // BURL
     if ((flags & RIBBON) != 0u) {
@@ -300,7 +314,7 @@ fn emit_ring(r: u32) {
         let width = select(ribbon_width(p.radius, pixels, side, cfg.forward.xyz, 1.0,
             ribbon_weight(p.radius, pixels, true)), p.radius, cfg.orthographic != 0u);
         let normals = array<vec3<f32>, 3>(-side, facing, side);
-        for (var k = 0u; k < 3u; k++) {
+        for (var k = lane; k < 3u; k+=LANES) {
             let n = normals[k];
             let angle = atan2(dot(n, p.binormal), dot(n, p.normal));
             put(v + k, p.centre + side * (width * (f32(k) - 1.0)), n, p.along, angle, p.radius);
@@ -310,17 +324,19 @@ fn emit_ring(r: u32) {
             let c = v;
             let order = array<u32, 12>(a, a + 1u, c, c, a + 1u, c + 1u,
                 a + 1u, a + 2u, c + 1u, c + 1u, a + 2u, c + 2u);
-            for (var k = 0u; k < 12u; k++) { put_index(q + k, order[k]); }
+            for (var k = lane; k < 12u; k+=LANES) { put_index(q + k, order[k]); }
         }
         v += 3u;
     }
     if ((flags & CAP_START) != 0u) {
-        cap(t, v, p, polygon, sides, -1.0);
+        cap(lane,t, v, p, polygon, sides, -1.0);
         v += 1u;
         t += 3u * sides;
     }
     if ((flags & CAP_END) != 0u) {
-        cap(t, v, p, polygon, sides, 1.0);
+        p.centre+=tangent(p)*pole;
+        p.along+=pole;
+        cap(lane,t, v, p, polygon, sides, 1.0);
     }
 }
 

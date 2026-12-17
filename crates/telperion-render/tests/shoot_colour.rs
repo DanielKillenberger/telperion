@@ -144,3 +144,35 @@ fn mottle_still_acts_on_young_wood() {
         .count();
     assert!(moved > 10, "mottle moved only {moved} young columns");
 }
+
+/// Axial variation on a 1 mm cylinder at constant girth and pigment must
+/// come from the young skin, even without species-specific lenticels.
+#[test]
+fn a_millimetre_shoot_has_resolved_grain_without_lenticels() {
+    let Some(gpu) = common::gpu() else { return };
+    let mut tree = ramp();
+    for p in &mut tree.curve.points {
+        p.radius = 0.001;
+    }
+    tree.curve.runs[0].largest_radius = 0.001;
+    let mut camera = side();
+    camera.position.z = 0.020;
+    camera.near = 0.001;
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    renderer.submit(&tree).unwrap();
+    renderer.set_view(View::Bare);
+    renderer.set_figure(false);
+    let row = MaterialParams {
+        lenticel_strength: 0.,
+        ..MaterialParams::default()
+    };
+    let still = draw(&mut renderer, &camera, row);
+    let green = |x| pixel(&still, x)[1];
+    let differences: i32 = (10..310).map(|x| (green(x) - green(x - 5)).abs()).sum();
+    println!("mean 5-pixel contrast {}", differences as f32 / 300.);
+    assert!(
+        differences > 3 * 300,
+        "5-pixel contrast {}",
+        differences as f32 / 300.
+    );
+}
