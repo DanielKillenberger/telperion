@@ -24,3 +24,9 @@ Hero and Forest use mix_skin with the existing parent share. The response stays 
 Both generation_limit_guard and compile_size passed on base and candidate. The 12 material tests passed with the hlsl feature, including the generated include drift check. UE 5.9 DXC compiled the generated include into a Vulkan compute shader and spirv-val accepted it. The built-in browser reported no WebGPU adapter.
 
 [Queue notes](FRICTION.md)
+
+## Taper probe
+
+Scaling the seed offset and root distance by a taper-dependent span moved the field by many cells along a short branch. In a 512-point WebGPU walk at 5–5.35 m from the root (radius 22→15 mm, phase 0.61803395, 0.1 mm pixels) the sum of absolute consecutive changes in normalized freshness was 43.768 on the first revision. Scaling only the local circumference brought that to 3.025. This keeps axial strips aligned as their width narrows. At a 5.5 mm footprint all 512 narrower sheets resolve to the mean. Reuse the same fixed axial span and the original seed translation to avoid a second field evaluation.
+
+The generated parameter descriptions say “wood too thin for plates”. A follow-up could specify 6 mm there. This patch keeps the catalogue unchanged and states the onset interval in the README and Unreal guide.

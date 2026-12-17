@@ -1,3 +1,4 @@
 - 17 Dec 2026, 23:49 CET — Baseline compile waiting over one minute at 0–2 GB available for the 8 GB queue. Reuse an isolated copy of dependency artifacts and combine subsequent checks where possible.
 - 17 Dec 2026, 23:54 CET — Six minutes of CPU queue wait plus a GPU reservation waiting on memory for one minute. Released the reservation. CPU-only compilation can use a smaller two-thread slot. Keep GPU admission outside the memory queue.
 - 17 Dec 2026, 23:57 CET — GPU lock held for nearly six minutes by an unrelated reservation waiting on RAM while two full gates run. Seven pending GPU commands. A common resource queue would avoid reservations holding either resource while waiting for the other.
+- 18 Dec 2026, 00:13 CET — The RTX lock and memory slot took 18 minutes to acquire. The baseline and candidate now share one reservation. Use a joint GPU and memory queue to avoid long idle reservations. The host approved continuing past 35 minutes to complete proof.
