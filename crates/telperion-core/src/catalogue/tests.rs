@@ -188,7 +188,7 @@ fn every_row_has_its_own_rank_on_the_wire() {
     ranks.sort_unstable();
     // Retired `/surface/{lobes,lobeDepth,twistRate}` vacated wire ranks 13..=15;
     // `/traits/form/crownArrest` is at 401 and `/surface/{cambialFluting,spiralGrain}` at 404..=405.
-    let expected: Vec<u16> = (0..=407).chain(430..=432).filter(|r| !(13..=15).contains(r)).collect();
+    let expected: Vec<u16> = (0..=410).filter(|r| !(13..=15).contains(r)).collect();
     assert_eq!(ranks, expected);
 }
 

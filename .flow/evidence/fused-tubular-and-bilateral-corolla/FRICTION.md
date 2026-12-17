@@ -1,2 +1,3 @@
 17 Dec 2026 21:44 CET. The isolated base build has waited a minute for 8 GB admission alongside three existing builders. Shared scheduling with estimated release times would make it easier to plan captures. Continuing independent implementation while queued.
 17 Dec 2026 21:50 CET. Candidate build process exited 143 before admission at 4m52s. Base still waiting at 7m. Requeued candidate with the proof build in the same scope.
+17 Dec 2026 21:53 CET. After 9m40 waiting in the base queue, host approved 4 GB two-thread scopes for narrow probes. The first started at 21:52:54. Full gate and GPU runs retain 8 GB. A FIFO scheduler would prevent another builder immediately reclaiming a released slot.
