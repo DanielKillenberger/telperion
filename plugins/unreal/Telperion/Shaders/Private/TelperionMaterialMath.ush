@@ -4,6 +4,14 @@
 #ifndef TELPERION_MATERIAL_MATH_USH
 #define TELPERION_MATERIAL_MATH_USH
 
+struct PetalSurface {
+    float3 tint;
+    int _pad1_0;
+    float2 slope;
+    float thickness;
+    float nap;
+};
+
 float bark_hash(float2 p)
 {
     float3 q = (float3)0;
@@ -191,8 +199,8 @@ float3 cork(float2 uv_1, float cell, float2 width_1)
         float2 fine_box = (width_1 * pitch_fine);
         const float _e71 = bark_pass(max(fine_box.x, fine_box.y));
         if ((_e71 > 0.0)) {
-            float2 p_5 = ((uv_1 * pitch_fine) + float2((1.8 * _e49.x), _e24.x));
-            const float3 _e81 = cork_filtered(p_5, fine_box);
+            float2 p_6 = ((uv_1 * pitch_fine) + float2((1.8 * _e49.x), _e24.x));
+            const float3 _e81 = cork_filtered(p_6, fine_box);
             float3 _e82 = detail;
             detail = (_e82 + (_e71 * float3((1.8 * (_e81.x - 0.5)), _e81.y, (0.31 * _e81.z))));
         }
@@ -266,8 +274,8 @@ float bark_rosette_chart(float2 p_uv, float2 w_uv, float fleck)
     if ((_e15 <= 0.0)) {
         return 0.038;
     }
-    float2 p_6 = (p_uv * cells);
-    float2 id_1 = floor(p_6);
+    float2 p_7 = (p_uv * cells);
+    float2 id_1 = floor(p_7);
     const float _e25 = bark_hash((id_1 + float2(89.2, 23.4)));
     float present = smoothstep(0.72, 0.84, _e25);
     if ((present <= 0.0)) {
@@ -275,7 +283,7 @@ float bark_rosette_chart(float2 p_uv, float2 w_uv, float fleck)
     }
     const float _e37 = bark_hash((id_1 + float2(17.3, 41.9)));
     const float _e42 = bark_hash((id_1 + float2(53.1, 11.7)));
-    float2 delta = (((p_6 - id_1) - (0.5).xx) - (0.16 * (float2(_e37, _e42) - (0.5).xx)));
+    float2 delta = (((p_7 - id_1) - (0.5).xx) - (0.16 * (float2(_e37, _e42) - (0.5).xx)));
     float d2_ = dot(delta, delta);
     if ((d2_ > 0.155)) {
         return lerp(0.038, 0.0, _e15);
@@ -703,11 +711,11 @@ float3 leaf_offset(float4 frame_1, float3 normal_1, float s_1, float2 seed_2, fl
         float3 y = cross(n_4, x);
         float pair = (frame_1.w - 1024.0);
         float hi = floor((pair / 32.0));
-        float3 radial = (((((pair - (32.0 * hi)) - 16.0) * x) + ((hi - 16.0) * y)) * (span / 128.0));
+        float3 radial_1 = (((((pair - (32.0 * hi)) - 16.0) * x) + ((hi - 16.0) * y)) * (span / 128.0));
         const float2 _e64 = shaft_seed(frame_1, seed_2);
         const float2 _e68 = leaf_expansion(float2(0.0, (span * s_1)), s_1, _e64, amount_1);
         float girth_1 = ((((0.18 * ((2.0 * _e64.x) - 1.0)) * amount_1) * s_1) * (2.0 - s_1));
-        return (((n_4 * _e68.y) + (x * _e68.x)) + (radial * girth_1));
+        return (((n_4 * _e68.y) + (x * _e68.x)) + (radial_1 * girth_1));
     }
     float3 side = cross(axis_1, normal_1);
     float side_len = length(side);
@@ -852,6 +860,39 @@ float volumetric_sky_occlusion(float sky_vis_1, float strength, float scale, flo
 {
     float depth_1 = clamp((1.0 - sky_vis_1), 0.0, 1.0);
     return max((1.0 - ((clamp(strength, 0.0, 1.0) * scale) * depth_1)), floor_min);
+}
+
+PetalSurface ConstructPetalSurface(float3 arg0, float2 arg1, float arg2, float arg3) {
+    PetalSurface ret = (PetalSurface)0;
+    ret.tint = arg0;
+    ret.slope = arg1;
+    ret.thickness = arg2;
+    ret.nap = arg3;
+    return ret;
+}
+
+PetalSurface petal_surface(float2 p_5, float2 pixel_2, float2 seed_7, float2 radial)
+{
+    float resolved = (1.0 - smoothstep(0.12, 0.85, max(pixel_2.x, pixel_2.y)));
+    float2 direction = (radial * rsqrt(max(dot(radial, radial), 1e-12)));
+    float age_2 = (seed_7.x - 0.5);
+    float petal = dot(direction, (seed_7 - (0.5).xx));
+    float rim_1 = smoothstep(0.08, 1.0, (p_5.x + ((0.24 * p_5.y) * p_5.y)));
+    float blush = ((0.5 - rim_1) * (1.0 + (0.42 * age_2)));
+    float flare = (1.18 - (0.46 * p_5.x));
+    float fan = ((p_5.y * flare) + ((0.025 * sin(((5.0 * p_5.x) + (6.28 * seed_7.y)))) * p_5.y));
+    float span_1 = ((1.21 * pixel_2.y) + (0.59 * pixel_2.x));
+    float3 phase_2 = (6.2831855 * float3((3.0 * fan), ((6.0 * fan) + ((1.2 * p_5.x) * p_5.x)), ((19.0 * fan) + seed_7.x)));
+    float3 footprint_3 = float3((3.0 * span_1), ((6.0 * span_1) + (2.4 * pixel_2.x)), (19.0 * span_1));
+    float3 weight_1 = ((1.0).xxx - smoothstep((0.16).xxx, (0.48).xxx, footprint_3));
+    float ribs = dot((cos(phase_2) * weight_1), float3(0.66, 0.34, 0.18));
+    float tilt = dot((sin(phase_2) * weight_1), float3(0.112, 0.066, 0.041));
+    float cell_2 = ((sin(((261.0 * p_5.x) + seed_7.y)) * cos(((176.0 * p_5.y) + seed_7.x))) * (1.0 - smoothstep(0.15, 0.46, ((42.0 * pixel_2.x) + (29.0 * pixel_2.y)))));
+    float density = (((((0.21 * age_2) + (0.145 * petal)) - (0.36 * blush)) - (0.17 * ribs)) + (0.038 * cell_2));
+    float warmth_1 = (((0.23 * blush) + (0.105 * (seed_7.y - 0.5))) + (0.085 * ribs));
+    float3 tint_1 = ((density).xxx + (float3(0.45, -0.32, -0.72) * warmth_1));
+    const PetalSurface petalsurface = ConstructPetalSurface(((1.0).xxx + (resolved * tint_1)), (float2((-0.36 * p_5.y), 1.0) * tilt), (1.0 + (resolved * ((0.19 * ribs) - (0.14 * rim_1)))), (resolved * ((0.7 + (0.16 * cell_2)) - (0.09 * ribs))));
+    return petalsurface;
 }
 
 #endif // TELPERION_MATERIAL_MATH_USH
