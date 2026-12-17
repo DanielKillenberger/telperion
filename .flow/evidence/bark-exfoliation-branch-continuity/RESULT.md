@@ -53,3 +53,11 @@ On the same 1920×1080 views, use five ABBA blocks of 120-frame GPU medians per 
 The first active Hero run was +0.089%. Hero now skips bark_plate_identity where full replacement suppresses lip and base colour and identity tint is zero. Repeating that workload gave the second row above. Removing PEEL lines gives identical dormant source. Forest does not use this Hero path. The final binary passed 15 shader tests with two ignored.
 
 [Studio WebGPU](studio.jpg) shows the same branch on #280 above and this branch below. Headless Chromium reported NVIDIA on both visits. The camera used the live stage orbit with original Wasm substituted for the baseline. A reload interrupted an extra zoom after saving the matched baseline. Only the matched view is shown.
+
+## Unreal 5.9
+
+Recooked defaults with the release FFI and kept only M_TelperionDefaultBark.uasset. The standard offscreen Vulkan run passed check-ue-visual-qa.py (03b median 0.218 against 0.20). Both commandlet runs ended with zero errors and two warnings each.
+
+[Matched UE fork](ue.jpg) shows 03b on the left and 03c on the right, at 1024² each. For this extra visual probe use Silver Birch at 31, seed 1, with shot 3 aimed at UE centimetres (26.5, −8, 189), offset (−12, −50, −6.5), 36° FOV. The same rotated sun lights both views. Coloured ribbons extend from the main limb onto the shaded lateral behind the foreground twigs. Side lighting rolls off without bright raised edges on the silhouette. The normal contribution retains smoothstep(0, 0.6, viewFacing) in TelperionDefaultMaterials.cpp. This is visual agreement under different lighting and foliage. Exact arithmetic agreement is measured by the DXC probe.
+
+The final optimized binary matched all eleven original PNGs and RGBA buffers in a second complete dormant capture.

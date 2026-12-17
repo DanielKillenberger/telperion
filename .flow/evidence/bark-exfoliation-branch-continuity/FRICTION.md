@@ -3,3 +3,4 @@
 - 17 Dec 2026, 23:57 CET — GPU lock held for nearly six minutes by an unrelated reservation waiting on RAM while two full gates run. Seven pending GPU commands. A common resource queue would avoid reservations holding either resource while waiting for the other.
 - 18 Dec 2026, 00:13 CET — The RTX lock and memory slot took 18 minutes to acquire. The baseline and candidate now share one reservation. Use a joint GPU and memory queue to avoid long idle reservations. The host approved continuing past 35 minutes to complete proof.
 - 18 Dec 2026, 00:23 CET — Unreal's trace process held staging briefly after recook, costing another staging attempt. Close the inherited descriptor while the shell holds the lock. A Vite reload interrupted an extra zoom after the matched Studio shot. Finish the renderer build before capture.
+- 18 Dec 2026, 00:25 CET — The full gate has waited two minutes for an 8 GB slot. Run hosted CI concurrently so independent checks can advance.
