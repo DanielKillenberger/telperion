@@ -73,25 +73,8 @@ fn wood(
     var local_pos = rest;
     if (fell_turns(position.y, local_limb, tree.fell)) {
         local_pos = fell_point(rest, tree.fell);
-    } else if (light.caster.y > 0.0 || (light.caster.y < 0.0 && tree.wind_meta.y > 0.0)) {
-        // A calm pass following a push (y < 0) moves only the trees carrying limbs.
-        let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
-        let wind_blend = tree.wind_meta.z * tree.shadow_meta.x;
-        if (limb_count > 0u && wind_blend > 0.0) {
-            let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
-            let max_idx = arrayLength(&limbs) - 1u;
-            let l_idx = min(limb_base + min(local_limb & 0xFFFFu, limb_count - 1u), max_idx);
-            let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
-            let xform = blend_far_wind(rest, eval_limb(rest, limbs[l_idx]), far_sway, wind_blend);
-            local_pos = xform.pos;
-        } else {
-            let s = clamp(rest.y * tree.wind_sway.w, 0.0, 1.0);
-            let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
-            let q_chord = quat_from_rotvec(rv * (0.5 * s));
-            let q_tan = quat_from_rotvec(rv * s);
-            local_pos = qrot(q_chord, vec3<f32>(0.0, rest.y, 0.0))
-                + qrot(q_tan, vec3<f32>(rest.x, 0.0, rest.z));
-        }
+    } else if (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0 || light.caster.y > 0.0) {
+        local_pos = forest_wind(rest, tree, local_limb & 0xFFFFu).pos;
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;
@@ -147,27 +130,10 @@ fn foliage(
     if (fell_cut(tree.fell)) {
         // Every leaf of a felled tree turns with it.
         local_pos = fell_point(local_pos, tree.fell);
-    } else if (light.caster.y > 0.0 || (light.caster.y < 0.0 && tree.wind_meta.y > 0.0)) {
-        // A calm pass following a push (y < 0) moves only the trees carrying limbs.
-        let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
-        let wind_blend = tree.wind_meta.z * tree.shadow_meta.x;
-        if (limb_count > 0u && wind_blend > 0.0 && light.caster.w > 0.5) {
-            let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
-            let local_limb = leaf_limbs[min(placement_id, arrayLength(&leaf_limbs) - 1u)];
-            let max_idx = arrayLength(&limbs) - 1u;
-            let l_idx = min(limb_base + min(local_limb, limb_count - 1u), max_idx);
-            let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
-            let xform = blend_far_wind(local_seat, eval_limb(local_seat, limbs[l_idx]), far_sway, wind_blend);
-            local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
-        } else {
-            let s = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);
-            let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
-            let q_chord = quat_from_rotvec(rv * (0.5 * s));
-            let q_tan = quat_from_rotvec(rv * s);
-            let swayed_seat = qrot(q_chord, vec3<f32>(0.0, local_seat.y, 0.0))
-                + qrot(q_tan, vec3<f32>(local_seat.x, 0.0, local_seat.z));
-            local_pos = swayed_seat + qrot(q_tan, local_pos - local_seat);
-        }
+    } else if (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0 || light.caster.y > 0.0) {
+        let owner = leaf_limbs[min(placement_id, arrayLength(&leaf_limbs) - 1u)];
+        let xform = forest_wind(local_seat, tree, owner);
+        local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;

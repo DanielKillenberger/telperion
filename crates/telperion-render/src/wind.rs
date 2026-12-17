@@ -15,6 +15,7 @@ use crate::{
 mod cost;
 #[cfg(test)]
 mod frames;
+pub(crate) mod grid;
 #[cfg(test)]
 mod tests;
 
@@ -37,6 +38,21 @@ impl Limb {
             reserved: [0.0; 2],
         },
     };
+
+    /// Compact static joints share the pose buffer. The sign of the
+    /// descriptor blend selects this interpretation in forest_wind.wgsl.
+    pub(crate) fn joint(limb: &telperion_core::motion::MotionLimb, count: usize) -> Self {
+        let mut result = Self::IDENTITY;
+        let delta = std::array::from_fn::<_, 3, _>(|i| limb.tip[i] - limb.pivot[i]);
+        let length = delta.iter().map(|n| n * n).sum::<f32>().sqrt().max(1e-6);
+        result.pose.base_rest[..3].copy_from_slice(&limb.pivot);
+        result.pose.dir[..3].copy_from_slice(&delta.map(|v| v / length));
+        result.pose.base_world[3] = limb.parent.min(count as u32) as f32;
+        if limb.parent != u32::MAX {
+            result.pose.base_rest[3] = limb.compliance / length;
+        }
+        result
+    }
 
     /// Each limb's pose beside its twigs, as the buffer holds them.
     pub(crate) fn pair<'a>(

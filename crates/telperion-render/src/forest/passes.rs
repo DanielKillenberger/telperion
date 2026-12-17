@@ -133,7 +133,6 @@ impl ForestRenderer {
             &self.batch,
             &self.foliage_arena,
             &self.hero_pool,
-            self.wind_pool.dummy_leaf_limbs(),
             &self.gpu_table,
             &self.trees,
             &snap.tiers,
@@ -392,7 +391,8 @@ impl ForestRenderer {
         );
 
         // 4. Both cascades use the same resident wood and leaf ranks.
-        let posed = self.hero_pool.slots().any(|s| s.wind.contact_moved());
+        let posed = self.shadow.grid.running(&world_row, self.wind_time)
+            || self.hero_pool.slots().any(|s| s.wind.contact_moved());
         let prepare = |state: &mut super::shadow_pack::ShadowState,
                        buffer: &crate::buffer::Owned,
                        light: Light,
@@ -416,7 +416,6 @@ impl ForestRenderer {
                     &self.batch,
                     &self.wood_arena,
                     &self.foliage_arena,
-                    self.wind_pool.dummy_leaf_limbs(),
                     &self.trees,
                     &self.hero_pool,
                     buffer,
@@ -453,7 +452,6 @@ impl ForestRenderer {
             &self.batch,
             &self.foliage_arena,
             &self.hero_pool,
-            self.wind_pool.dummy_leaf_limbs(),
             &self.gpu_table,
             &self.trees,
             &tiers,
@@ -499,6 +497,13 @@ impl ForestRenderer {
             label: Some("forest frame"),
         });
 
+        self.shadow.grid.record(
+            &self.gpu,
+            &mut encoder,
+            &world_row,
+            self.wind_time,
+            Some(forest_bounds),
+        );
         // 5. Compute passes: unified foliage selection + shadow/mirror packing (`sel_w`),
         // then unified wood curve tessellation (`srf_w`).
         self.record_selection_and_pack(
@@ -830,7 +835,31 @@ impl ForestRenderer {
                     .then(|| (id, slot.wind.poses(), slot.wind.twigs()))
             })
             .collect();
-        match self.wind_pool.sync_poses(&self.gpu, &wind_entries) {
+        // Ease compact joints in above the distant trunk and out as the
+        // full page takes ownership. Both representations meet at the
+        // same grid-driven trunk pose at the page handoff.
+        let field = self.shadow.grid.running(self.scene.row(), self.wind_time);
+        let mut influence = vec![0.; self.trees.len()];
+        let mid = self.trees.iter().enumerate().filter_map(|(id, t)| {
+            if !field || self.hero_pool.get(id).is_some() || t.mid_limbs.is_empty() {
+                return None;
+            }
+            let handoff = self.policy.hero_px
+                * if t.hero_source.is_streaming() {
+                    super::streaming::PREWARM_UPLOAD
+                } else {
+                    1.
+                };
+            let start = self.policy.horizon_px;
+            let x = ((t.norm_px - start) / (handoff - start).max(1.)).clamp(0., 1.) as f32;
+            let weight = (4. * x * (1. - x)).powi(2);
+            if weight == 0. {
+                return None;
+            }
+            influence[id] = weight;
+            Some((id, t.mid_limbs.as_slice()))
+        });
+        match self.wind_pool.sync_poses(&self.gpu, &wind_entries, mid) {
             Ok(ranges) => {
                 for (id, base, count) in ranges {
                     if let Some(entry) = limb_ranges.get_mut(id) {
@@ -921,7 +950,11 @@ impl ForestRenderer {
             let wind_meta = [
                 limb_base as f32,
                 limb_count as f32,
-                tree.hero_wind_blend,
+                if influence[i] > 0. {
+                    -influence[i]
+                } else {
+                    tree.hero_wind_blend
+                },
                 // Full sapling runs are already visible in the base arena.
                 // Prewarming must not shrink them away on the detail page.
                 if tree.hero_source.full_wood() {

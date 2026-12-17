@@ -205,3 +205,31 @@ fn leaf_hinge_quat(
     let lean = 0.20 * flutter * leaf_soft;
     return quat_from_rotvec(vec3<f32>(pitch + lean, roll, 0.0));
 }
+
+// All colour and depth passes read the same texels and domain. A zero
+// reciprocal width leaves calm frames independent of the texture contents.
+@group(0) @binding(4) var<uniform> wind_domain: vec4f;
+@group(0) @binding(5) var wind_field: texture_2d<f32>;
+@group(0) @binding(6) var wind_linear: sampler;
+
+fn wind_at(xz: vec2f) -> vec3f {
+    if (wind_domain.z == 0.0) { return vec3f(0.0); }
+    let uv = (xz - wind_domain.xy) * wind_domain.z + 0.5;
+    return textureSampleLevel(wind_field, wind_linear, uv, 0.0).xyz;
+}
+
+// An additional world-space sway shared across a whole tree. Evaluating
+// on the already deformed position keeps coincident collars coincident.
+fn gust_transform(pose: LimbTransform, velocity: vec2f, height: f32) -> LimbTransform {
+    let s = clamp(pose.pos.y / max(height, 0.5), 0.0, 1.0);
+    let rv = vec3f(velocity.y, 0.0, -velocity.x) * (0.105 * s / (1.0 + 0.35 * length(velocity)));
+    let q = quat_from_rotvec(rv);
+    let p = qrot(quat_from_rotvec(0.5 * rv), vec3f(0.0, pose.pos.y, 0.0))
+        + qrot(q, vec3f(pose.pos.x, 0.0, pose.pos.z));
+    return LimbTransform(p, qmul(q, pose.rot), max(pose.gust, length(velocity)));
+}
+
+fn studio_wind(pose: LimbTransform, height: f32) -> LimbTransform {
+    if (wind_domain.z == 0.0) { return pose; }
+    return gust_transform(pose, wind_at(vec2f(0.0)).xy, height);
+}

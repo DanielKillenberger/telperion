@@ -59,9 +59,9 @@ fn vertex(
     var nrm = normal;
     let limb_id = limb & 0x00FFFFFFu;
     let wood_sky = f32((limb >> 24u) & 0xFFu) * (1.0 / 255.0);
-    if (u.wind.z > 0.0 || u.contact.x > 0.0) {
+    if (wind_domain.z > 0.0 || u.wind.z > 0.0 || u.contact.x > 0.0) {
         let idx = min(limb_id, arrayLength(&limbs) - 1u);
-        let xform = blend_far_wind(position, eval_limb(position, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z);
+        let xform = studio_wind(blend_far_wind(position, eval_limb(position, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z), u.motion_trunk.x);
         pos = xform.pos;
         nrm = qrot(xform.rot, normal);
     }

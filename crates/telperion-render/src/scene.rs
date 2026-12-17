@@ -148,6 +148,7 @@ struct Uniforms {
 /// The room and the light every pipeline draws under. Owns the one uniform
 /// block and the static geometry; the tree is submitted separately.
 pub struct Scene {
+    pub(crate) grid: crate::wind::grid::Bindings,
     pub(crate) lighting: crate::light::Lighting,
     /// Where the sun stands and what the sky and ground are. Stored the way
     /// the view is stored - the frame reads it, nothing about a tree states
@@ -186,7 +187,7 @@ pub struct Scene {
     /// Physical motion rig exported by `telperion-core` (`fn-388`).
     motion: telperion_core::motion::MotionRig,
     /// Consumer wind animation clock in seconds (zero when calm).
-    wind_time: f32,
+    pub(crate) wind_time: f32,
     /// A contact holds the limbs off rest (`WindSolver::contact_moved`).
     pub(crate) contact_posed: bool,
     /// The contact impulses ringing in the twigs (`WindSolver::twig_contacts`).
@@ -283,6 +284,8 @@ impl Scene {
             },
         );
         let [sky_map, sky_sampler] = Ibl::layout_entries();
+        let [domain, field, linear] = crate::wind::grid::Bindings::layout();
+        let grid = sun.grid.bindings.clone();
         let ssao_tex = Ssao::layout_entry();
         let layout = gpu
             .device
@@ -302,13 +305,31 @@ impl Scene {
                     sky_map,
                     sky_sampler,
                     ssao_tex,
+                    domain,
+                    field,
+                    linear,
                 ],
             });
         let ibl = Ibl::new(gpu, &uniforms);
         let ssao = Ssao::new(gpu, &uniforms, surface.samples);
-        let bind_group_white =
-            frame_group(gpu, &layout, &uniforms, &ibl, ssao.white_view(), "scene");
-        let bind_group = frame_group(gpu, &layout, &uniforms, &ibl, ssao.final_view(), "scene");
+        let bind_group_white = frame_group(
+            &grid,
+            gpu,
+            &layout,
+            &uniforms,
+            &ibl,
+            ssao.white_view(),
+            "scene",
+        );
+        let bind_group = frame_group(
+            &grid,
+            gpu,
+            &layout,
+            &uniforms,
+            &ibl,
+            ssao.final_view(),
+            "scene",
+        );
         let organ_uniforms = crate::buffer::Owned::create(
             gpu,
             &wgpu::BufferDescriptor {
@@ -319,6 +340,7 @@ impl Scene {
             },
         );
         let organ_bind_group_white = frame_group(
+            &grid,
             gpu,
             &layout,
             &organ_uniforms,
@@ -327,6 +349,7 @@ impl Scene {
             "organ",
         );
         let organ_bind_group = frame_group(
+            &grid,
             gpu,
             &layout,
             &organ_uniforms,
@@ -415,6 +438,7 @@ impl Scene {
             volumetric_sky: false,
             leaf_reference: telperion_core::foliage::Reference::default(),
             motion: telperion_core::motion::MotionRig::default(),
+            grid,
             wind_time: 0.0,
             contact_posed: false,
             twig_slots: Default::default(),
@@ -472,6 +496,7 @@ impl Scene {
     ) {
         if self.ssao.ready(gpu, viewport, depth, depth_gen) {
             self.bind_group = frame_group(
+                &self.grid,
                 gpu,
                 &self.layout,
                 &self.uniforms,
@@ -480,6 +505,7 @@ impl Scene {
                 "scene",
             );
             self.organ_bind_group = frame_group(
+                &self.grid,
                 gpu,
                 &self.layout,
                 &self.organ_uniforms,
@@ -497,6 +523,7 @@ impl Scene {
     pub(crate) fn forget_ssao(&mut self, gpu: &Gpu) {
         self.ssao.forget();
         self.bind_group = frame_group(
+            &self.grid,
             gpu,
             &self.layout,
             &self.uniforms,
@@ -505,6 +532,7 @@ impl Scene {
             "scene",
         );
         self.organ_bind_group = frame_group(
+            &self.grid,
             gpu,
             &self.layout,
             &self.organ_uniforms,
@@ -545,6 +573,7 @@ impl Scene {
         label: &str,
     ) -> wgpu::BindGroup {
         frame_group(
+            &self.grid,
             gpu,
             &self.layout,
             buffer,
@@ -825,6 +854,7 @@ impl Scene {
 }
 /// A frame block's group: the block, the sky's light, and screen-space occlusion.
 fn frame_group(
+    grid: &crate::wind::grid::Bindings,
     gpu: &Gpu,
     layout: &wgpu::BindGroupLayout,
     buffer: &wgpu::Buffer,
@@ -832,6 +862,7 @@ fn frame_group(
     ssao_view: &wgpu::TextureView,
     label: &str,
 ) -> wgpu::BindGroup {
+    let [domain, field, linear] = grid.entries();
     let [sky_map, sky_sampler] = ibl.entries();
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some(label),
@@ -847,6 +878,9 @@ fn frame_group(
                 binding: 3,
                 resource: wgpu::BindingResource::TextureView(ssao_view),
             },
+            domain,
+            field,
+            linear,
         ],
     })
 }

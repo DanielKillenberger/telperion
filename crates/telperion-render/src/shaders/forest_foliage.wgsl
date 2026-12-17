@@ -253,40 +253,22 @@ fn vertex(
     if (felled) {
         local_pos = fell_point(local_pos, tree.fell);
         local_nrm = fell_direction(local_nrm, tree.fell);
-    } else if (u.wind.z > 0.0 || tree.wind_meta.y > 0.0) {
-        let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
-        let wind_blend = tree.wind_meta.z;
-        if (limb_count > 0u && wind_blend > 0.0) {
-            let limb_id = item.limb_morph & 0xFFFFu;
-            let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
-            let max_idx = arrayLength(&limbs) - 1u;
-            let l_idx = min(limb_base + min(limb_id, limb_count - 1u), max_idx);
-            let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
-            let xform = blend_far_wind(local_seat, eval_limb(local_seat, limbs[l_idx]), far_sway, wind_blend);
-            var q_hinge = leaf_hinge_quat(local_seat, own_seed, u.wind.w, xform.gust, 0.35);
-            if (morph_hinge) {
-                let q_hp = leaf_hinge_quat(local_seat, p_seed_val, u.wind.w, xform.gust, 0.35);
-                let q_ha = select(q_hinge, -q_hinge, dot(q_hp, q_hinge) < 0.0);
-                let q_hm = mix(q_hp, q_ha, split_t);
-                let q_hl = length(q_hm);
-                q_hinge = select(q_hinge, q_hm / q_hl, q_hl > 1e-6);
-            }
-            let h_pos = qrot(q_hinge, curl_pos * eff_scale);
-            let h_nrm = qrot(q_hinge, curl_nrm);
-            local_pos = local_seat + rot * h_pos;
-            local_nrm = rot * h_nrm;
-            local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
-            local_nrm = qrot(xform.rot, local_nrm);
-        } else {
-            let s = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);
-            let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
-            let q_chord = quat_from_rotvec(rv * (0.5 * s));
-            let q_tan = quat_from_rotvec(rv * s);
-            let swayed_seat = qrot(q_chord, vec3<f32>(0.0, local_seat.y, 0.0))
-                + qrot(q_tan, vec3<f32>(local_seat.x, 0.0, local_seat.z));
-            local_pos = swayed_seat + qrot(q_tan, local_pos - local_seat);
-            local_nrm = qrot(q_tan, local_nrm);
+    } else if (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0 || u.wind.z > 0.0) {
+        let xform = forest_wind(local_seat, tree, item.limb_morph & 0xFFFFu);
+        var q_hinge = leaf_hinge_quat(local_seat, own_seed, u.wind.w, xform.gust, 0.35);
+        if (morph_hinge) {
+            let q_hp = leaf_hinge_quat(local_seat, p_seed_val, u.wind.w, xform.gust, 0.35);
+            let q_ha = select(q_hinge, -q_hinge, dot(q_hp, q_hinge) < 0.0);
+            let q_hm = mix(q_hp, q_ha, split_t);
+            let q_hl = length(q_hm);
+            q_hinge = select(q_hinge, q_hm / q_hl, q_hl > 1e-6);
         }
+        let h_pos = qrot(q_hinge, curl_pos * eff_scale);
+        let h_nrm = qrot(q_hinge, curl_nrm);
+        local_pos = local_seat + rot * h_pos;
+        local_nrm = rot * h_nrm;
+        local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
+        local_nrm = qrot(xform.rot, local_nrm);
     }
 
     let world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;

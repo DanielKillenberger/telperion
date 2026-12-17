@@ -172,13 +172,13 @@ fn vertex(
     if (organ) {
         world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
     }
-    if (u.wind.z > 0.0 || u.contact.x > 0.0) {
+    if (wind_domain.z > 0.0 || u.wind.z > 0.0 || u.contact.x > 0.0) {
         // Rigidly follow the supporting limb's hierarchical cantilever transform
         // and add base-hinged flutter (pure rotation, zero mesh stretch).
         let seat = select(placement[3].xyz, centre, organ);
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
-        let xform = blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z);
+        let xform = studio_wind(blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z), u.motion_trunk.x);
         if (!organ && !stalk
             && !skin // FRUIT
         ) {

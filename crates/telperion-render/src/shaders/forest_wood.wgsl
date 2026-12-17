@@ -136,27 +136,10 @@ fn vertex(
     if (felled) {
         local_pos = fell_point(position, tree.fell);
         local_nrm = fell_direction(normal, tree.fell);
-    } else if (u.wind.z > 0.0 || tree.wind_meta.y > 0.0) {
-        let limb_count = u32(max(tree.wind_meta.y, 0.0) + 0.5);
-        let wind_blend = tree.wind_meta.z;
-        if (limb_count > 0u && wind_blend > 0.0) {
-            let limb_base = u32(max(tree.wind_meta.x, 0.0) + 0.5);
-            let max_idx = arrayLength(&limbs) - 1u;
-            let l_idx = min(limb_base + min(limb_id, limb_count - 1u), max_idx);
-            let hero = eval_limb(position, limbs[l_idx]);
-            let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
-            let xform = blend_far_wind(position, hero, far_sway, wind_blend);
-            local_pos = xform.pos;
-            local_nrm = qrot(xform.rot, normal);
-        } else {
-            let s = clamp(position.y * tree.wind_sway.w, 0.0, 1.0);
-            let rv = vec3<f32>(tree.wind_sway.y, 0.0, -tree.wind_sway.x);
-            let q_chord = quat_from_rotvec(rv * (0.5 * s));
-            let q_tan = quat_from_rotvec(rv * s);
-            local_pos = qrot(q_chord, vec3<f32>(0.0, position.y, 0.0))
-                + qrot(q_tan, vec3<f32>(position.x, 0.0, position.z));
-            local_nrm = qrot(q_tan, normal);
-        }
+    } else if (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0 || u.wind.z > 0.0) {
+        let xform = forest_wind(position, tree, limb_id);
+        local_pos = xform.pos;
+        local_nrm = qrot(xform.rot, normal);
     }
     let sin_y = tree.sin_cos_mat_h.x;
     let cos_y = tree.sin_cos_mat_h.y;

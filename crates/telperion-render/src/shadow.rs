@@ -26,6 +26,7 @@ pub const RESOLUTION: u32 = 2_048;
 /// The map, the sampler every lit shader compares through, and the light the
 /// depth-only pipelines are drawn under.
 pub struct Shadow {
+    pub(crate) grid: crate::wind::grid::Grid,
     view: wgpu::TextureView,
     sampler: wgpu::Sampler,
     /// The map itself, which only a host-side readback has any use for: the
@@ -105,31 +106,45 @@ impl Shadow {
                 mapped_at_creation: false,
             },
         );
+        let grid = crate::wind::grid::Grid::new(gpu);
+        let [domain, field, linear] = crate::wind::grid::Bindings::layout();
         let light_layout = gpu
             .device
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("light"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::VERTEX,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
                     },
-                    count: None,
-                }],
+                    domain,
+                    field,
+                    linear,
+                ],
             });
+        let [domain, field, linear] = grid.bindings.entries();
         let light_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("light"),
             layout: &light_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: light.as_entire_binding(),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: light.as_entire_binding(),
+                },
+                domain,
+                field,
+                linear,
+            ],
         });
 
         Self {
+            grid,
             view,
             sampler,
             #[cfg(not(target_arch = "wasm32"))]

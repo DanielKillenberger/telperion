@@ -10,12 +10,10 @@ use crate::{
 
 const LIMB_BYTES: u64 = size_of::<Limb>() as u64;
 
-/// Contiguous GPU storage buffer of active detail-tree `LimbPose` arrays plus
-/// a 4-byte zero `dummy_leaf_limbs` buffer for base `FoliagePage` bindings.
+/// One GPU buffer for animated Hero poses and static Mid joints.
 pub(crate) struct ForestWindPool {
     cpu_limbs: Vec<Limb>,
     limbs: Owned,
-    dummy_leaf_limbs: Owned,
     generation: u64,
     hard_limit: u64,
 }
@@ -29,21 +27,9 @@ impl ForestWindPool {
             .min(gpu.device.limits().max_storage_buffer_binding_size)
             & !3;
         let limbs = create_limbs_buffer(gpu, &[Limb::IDENTITY]);
-        let dummy_leaf_limbs = Owned::create(
-            gpu,
-            &wgpu::BufferDescriptor {
-                label: Some("forest dummy leaf limbs"),
-                size: 16,
-                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            },
-        );
-        gpu.queue
-            .write_buffer(&dummy_leaf_limbs, 0, bytemuck::cast_slice(&[0u32; 4]));
         Self {
             cpu_limbs: vec![Limb::IDENTITY],
             limbs,
-            dummy_leaf_limbs,
             generation: 1,
             hard_limit,
         }
@@ -51,10 +37,11 @@ impl ForestWindPool {
 
     /// Packs every active `(tree_id, poses, twigs)` entry contiguously into the
     /// shared GPU limb buffer and returns `(tree_id, limb_base, limb_count)` offsets.
-    pub(crate) fn sync_poses(
+    pub(crate) fn sync_poses<'a>(
         &mut self,
         gpu: &Gpu,
         entries: &[(usize, &[LimbPose], &[TwigPose])],
+        mid: impl Iterator<Item = (usize, &'a [telperion_core::motion::MotionLimb])>,
     ) -> Result<Vec<(usize, u32, u32)>> {
         self.cpu_limbs.clear();
         let mut ranges = Vec::with_capacity(entries.len());
@@ -85,8 +72,22 @@ impl ForestWindPool {
             self.cpu_limbs.extend(Limb::pair(poses, twigs));
             ranges.push((tree_id, base, count));
         }
+        for (id, joints) in mid {
+            let base = self.cpu_limbs.len();
+            let bytes = (base + joints.len()) as u64 * LIMB_BYTES;
+            if bytes > self.hard_limit {
+                return Err(RenderError::Oversize {
+                    buffer: "forest wind limbs",
+                    bytes,
+                    limit: self.hard_limit,
+                });
+            }
+            self.cpu_limbs
+                .extend(joints.iter().map(|j| Limb::joint(j, joints.len())));
+            ranges.push((id, base as u32, joints.len() as u32));
+        }
         if self.cpu_limbs.is_empty() {
-            self.cpu_limbs.push(Limb::IDENTITY);
+            return Ok(ranges);
         }
         let bytes: &[u8] = bytemuck::cast_slice(&self.cpu_limbs);
         let needed = (bytes.len() as u64).max(LIMB_BYTES).div_ceil(4) * 4;
@@ -122,16 +123,12 @@ impl ForestWindPool {
         &self.limbs
     }
 
-    pub(crate) fn dummy_leaf_limbs(&self) -> &wgpu::Buffer {
-        &self.dummy_leaf_limbs
-    }
-
     pub(crate) fn generation(&self) -> u64 {
         self.generation
     }
 
     pub(crate) fn bytes(&self) -> u64 {
-        self.limbs.size() + self.dummy_leaf_limbs.size()
+        self.limbs.size()
     }
 }
 
@@ -165,12 +162,14 @@ mod tests {
         let p1 = [LimbPose::IDENTITY; 5];
         let twigs = [TwigPose::default(); 5];
         let entries = [(4, &p0[..], &twigs[..3]), (9, &p1[..], &twigs[..])];
-        let ranges = pool.sync_poses(&gpu, &entries).unwrap();
+        let ranges = pool.sync_poses(&gpu, &entries, std::iter::empty()).unwrap();
         assert_eq!(ranges, vec![(4, 0, 3), (9, 3, 5)]);
         assert!(pool.bytes() >= 8 * LIMB_BYTES);
 
         pool.hard_limit = 4 * LIMB_BYTES;
-        let err = pool.sync_poses(&gpu, &entries).unwrap_err();
+        let err = pool
+            .sync_poses(&gpu, &entries, std::iter::empty())
+            .unwrap_err();
         assert!(matches!(
             err,
             RenderError::Oversize {
