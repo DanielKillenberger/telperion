@@ -3853,6 +3853,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". min ( 0 . 025 )",
+    "classification": "algorithm",
+    "reason": "Pad culling spheres by the largest continuation dome that can occur on a mixed-girth cluster."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
     "site": "for j in 0 . . 64 {",
     "classification": "algorithm",
     "reason": "Check containment at contacts and intermediate angles."

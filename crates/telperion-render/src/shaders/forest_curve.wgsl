@@ -638,6 +638,20 @@ fn emit_ribbon_end(
 }
 
 fn emit_zipper(at: u32, a: u32, na: u32, b: u32, nb: u32) {
+    // Equal polygons pair their edges directly, in the same tie order.
+    if (na==nb) {
+        for(var k=emit_lane;k<na;k+=EMIT_LANES){
+            let dst=at+6u*k;
+            let next=select(k+1u,0u,k+1u==na);
+            out_indices[dst]=a+k;
+            out_indices[dst+1u]=a+next;
+            out_indices[dst+2u]=b+k;
+            out_indices[dst+3u]=a+next;
+            out_indices[dst+4u]=b+next;
+            out_indices[dst+5u]=b+k;
+        }
+        return;
+    }
     for (var i=emit_lane;i<na;i+=EMIT_LANES) {
         let j=((i+1u)*nb-1u)/na;
         let dst=at+3u*(i+j);

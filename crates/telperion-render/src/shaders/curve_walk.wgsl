@@ -230,13 +230,10 @@ fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
         let curvature = b * (1.0 + oval);
         exact = max(exact, TAU * sqrt(rho * curvature / (8.0 * error)));
     }
-    var n = 3u;
-    // cap: n doubles to MOST_SIDES.
-    loop {
-        if (f32(n) >= exact || n >= MOST_SIDES) { break; }
-        n *= 2u;
-    }
-    return n;
+    // Round up to 3 times a power of two. firstLeadingBit(0u)
+    // is all ones, so the minimum polygon gets a zero shift.
+    let rank = (u32(min(ceil(exact), f32(MOST_SIDES))) - 1u) / 3u;
+    return 3u << (firstLeadingBit(rank) + 1u);
 }
 
 // The CPU's `pieces`: the turn's sag, the cubic's control bound and the
@@ -369,21 +366,10 @@ const ROOT: u32 = 128u;
 
 fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32) {
     let p = ring.p;
-    let f = array<f32, 12>(p.centre.x, p.centre.y, p.centre.z, p.radius, p.along,
-        p.normal.x, p.normal.y, p.normal.z, p.binormal.x, p.binormal.y, p.binormal.z, ring.slope);
-    for (var k = 0u; k < 12u; k++) { set_record(at, k, bitcast<u32>(f[k])); }
-    set_record(at, 12u, ring.sides);
-    set_record(at, 13u, flags);
-    set_record(at, 14u, ring.section);
-    set_record(at, 15u, ring.index | (ring.samples << 16u));
-    set_record(at, 16u, starts.x);
-    set_record(at, 17u, starts.y);
-    set_record(at, 18u, starts.z);
-    set_record(at, 19u, previous.x);
-    set_record(at, 20u, previous.y);
-    set_record(at, 21u, previous.z);
-    set_record(at, 22u, run);
-    set_record(at, 23u, bitcast<u32>(p.sky_vis));
+    set_record(at, RingRecord(
+        vec4f(p.centre, p.radius), vec4f(p.along, p.normal), vec4f(p.binormal, ring.slope),
+        vec4u(ring.sides, flags, ring.section, ring.index | (ring.samples << 16u)),
+        vec4u(starts, previous.x), vec4u(previous.yz, run, bitcast<u32>(p.sky_vis))));
 }
 
 // The pending ring, now that whether a tube stretch follows it is known: its
@@ -588,6 +574,15 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 let endpoint=ring_at(b,sb,error,false,w.trunk,w.root);
                 if (abs(len)>=1e-8 && w.pending.tube) {
                     let bands=tip_bands(rho1,len);
+                    // All the bands share the endpoint polygon. Count the
+                    // internal strips together and settle the last ring below.
+                    if (!write) {
+                        let inner=bands-1u;
+                        w.counts+=vec4u(inner,inner*endpoint.sides,6u*inner*endpoint.sides,0u);
+                        push(&w,endpoint,true,false,base);
+                        ka=kb;
+                        continue;
+                    }
                     for(var k=0u;k<bands;k++){
                         var r=endpoint;
                         if(write){

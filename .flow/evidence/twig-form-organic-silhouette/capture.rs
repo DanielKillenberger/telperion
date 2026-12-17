@@ -26,7 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let p = pts[0].centre;
         let q = pts.last().unwrap().centre;
         let d = Vec3::new(p.x, 0., p.z).normalized();
-        let poses = [
+        let mut poses = vec![
             ("socket", p, p + d * 0.23),
             (
                 "tip",
@@ -34,8 +34,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 q + (d + (q - p).normalized() * 0.5).normalized() * 0.14,
             ),
         ];
+        if id == "telperion" || id == "weeping-willow" {
+            let side = Vec3::new(d.z, 0.3, -d.x).normalized();
+            poses.push(("side", p, p + side * 0.105));
+        }
         hero.submit(&built)?;
         hero.set_figure(false);
+        built.organ = None;
         built.foliage.instances.leaves.clear();
         forest.clear();
         forest.add_tree(&built, &family, TreePlacement::new(Vec3::ZERO, 0.))?;

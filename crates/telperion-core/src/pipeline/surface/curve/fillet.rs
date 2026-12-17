@@ -220,10 +220,10 @@ impl Curve {
         let run = &self.runs[c.run as usize];
         let reach = if !run.root
             && run.section.is_none()
-            && c.largest_radius <= 0.025
+            && c.smallest_radius <= 0.025
             && (run.trunk || run.first != 0)
         {
-            c.reach + 0.65 * c.largest_radius
+            c.reach + 0.65 * c.largest_radius.min(0.025)
         } else {
             c.reach
         };

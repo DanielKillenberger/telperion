@@ -1001,6 +1001,18 @@ fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() 
         .fold(0., f64::max);
     assert!((1.06..1.12).contains(&(peak / a.radius)));
     let r = sample(0.55);
+    let drift = r.point.centre.distance(plan::hermite(&a, &b, 0.55).centre);
+    assert!((0.15..0.28).contains(&(drift / a.radius)));
+    // Bound the midpoint chord error of the displaced surface in pixels.
+    let ppm = 32. / a.radius;
+    let pieces = (shoot::sag(&a, &b, 32.) * ppm / (8. * 0.25)).sqrt().ceil();
+    for i in 0..pieces as usize {
+        for theta in [0., 1., 2.] {
+            let at = |u| shoot::vertex(&sample((i as f64 + u) / pieces), theta, 0.).0;
+            let mid = (at(0.) + at(1.)) * 0.5;
+            assert!(mid.distance(at(0.5)) * ppm <= 0.25);
+        }
+    }
     let radius = |theta| shoot::vertex(&r, theta, 0.).0.distance(r.point.centre);
     assert!((radius(0.) - radius(1.57)).abs() > 0.01 * a.radius);
     let h = 1e-5;
