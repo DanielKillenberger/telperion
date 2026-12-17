@@ -98,6 +98,11 @@ fn axis(e: &mut Element, leaf: &ElementParams, d: f64, strip: bool) -> Vec<(f64,
             for v in &mut e.positions[r.clone()] {
                 *v = at + (*v - centre) * scale;
             }
+            // The remaining lamina flexes. A bare axis must stay rigid
+            // at the same stations as its pinnules, including on the strip.
+            for coord in &mut e.coords[2 * r.start..2 * r.end] {
+                *coord *= (1. - d) as f32;
+            }
             (t, at)
         })
         .collect()
@@ -175,12 +180,15 @@ fn pinnules(
             }
             let offset = e.positions.len() as u32;
             e.positions.extend(vertices);
-            // Both ranks turn the same material margin towards the tip.
-            let margin = sign as f32;
-            e.coords.extend([
-                0., 0., 1. / 3., -margin, 1. / 3., margin,
-                2. / 3., -margin, 2. / 3., margin, 1., 0.,
-            ]);
+            // leaf_surface_curl works in metres (68 mm axial, 30 mm
+            // transverse). Its displacement must vanish with the blade.
+            let reach = (length / (length + 0.068)) as f32;
+            let margin = (sign * width / (width + 0.030)) as f32;
+            e.coords.extend([0., 0.]);
+            for u in [reach / 3., 2. * reach / 3.] {
+                e.coords.extend([u, -margin, u, margin]);
+            }
+            e.coords.extend([reach, 0.]);
             e.indices.extend(fine.map(|i| offset + i));
             middle.extend(MID.map(|i| offset + i));
         }

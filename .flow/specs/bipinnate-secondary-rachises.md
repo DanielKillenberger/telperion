@@ -26,7 +26,7 @@ In each leaflet's unscaled local frame let L,W be element length and width. Use 
 
 Let q = 1 + 3L/W, h = L/q. For each integer 1 ≤ j < q place a pair at t = j/q. Pair vigour v = d·smoothstep(0,1,q−j)·(1−0.55t)·(1−leafletTaper·(1−t)). A new distal pair starts at zero when q crosses an integer. This spacing model links initiation to blade proportions. No rounded count parameter or recursive copy of a full blade.
 
-With T the unit pinna tangent, X the transverse side and N = X × T, each side σ = ±1 grows along D = T cos θ + σX sin θ, θ = (60° + leafletPitch/4)·(1−0.2t). Use a continuous interpolated tangent through the sections. Length ℓ = 0.62Wv, width w = 0.84hv. At fractional distance u the centre is A(t) + ℓ(uD − 0.10u²N). Sample the existing outline and cup in this frame, with side D × N and local blade UVs. Use pointed ends and paired margin samples at u = 1/3 and 2/3. Reuse existing material, instance variation and attachment data. Omit only collapsed zero-area geometry at storage precision.
+With T the unit pinna tangent, X the transverse side and N = X × T, each side σ = ±1 grows along D = T cos θ + σX sin θ, θ = (60° + leafletPitch/4)·(1−0.2t). Use a continuous interpolated tangent through the sections. Length ℓ = 0.62Wv, width w = 0.84hv. At fractional distance u the centre is A(t) + ℓ(uD − 0.10u²N). Sample the existing outline and cup in this frame, with side D × N and local blade UVs. Use pointed ends and paired margin samples at u = 1/3 and 2/3. Reuse existing material, instance variation and attachment data. The shader’s absolute curl amplitudes are 68 and 30 mm. Give the blade physical UV reach s = uℓ/(ℓ+0.068) and opposite margins v = ±w/(w+0.030), reflecting both the diagonal and the margin handedness on the other rank. Scale the original axis coordinates by 1−d in detailed and strip geometry so the bare midrib stays at its attachment stations. Omit only collapsed zero-area geometry at storage precision.
 
 ### Geometry and cost [inferred]
 
@@ -48,7 +48,7 @@ No new presets, third rank, fern caudex, altered wood growth, world-space gravit
 
 ## Decision
 
-Host approved the law, area reference, exclusions and thresholds. On 17 Dec 2026 the host also approved measuring the gap at the area filter in place of the distance between the tip and its proxy, after the initial estimate pinned all 3,546 Hero sites to fine geometry. Collect paired 1024² PNGs under the ignored evidence raw directory. Check GPU idle before ABBA timing.
+Host approved the law, area reference, exclusions and thresholds. On 17 Dec 2026 the host also approved measuring the gap at the area filter in place of the distance between the tip and its proxy, after the initial estimate pinned all 3,546 Hero sites to fine geometry. The host approved the physical UV reach on 17 Dec 2026 after opposite-angle views isolated the curl. Collect paired 1024² PNGs under the ignored evidence raw directory. Check GPU idle before ABBA timing.
 
 ## Digest
 

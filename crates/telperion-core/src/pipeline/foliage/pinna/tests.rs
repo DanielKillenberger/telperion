@@ -35,6 +35,15 @@ fn pinna_walk_retains_the_midrib_and_continuously_opens_pairs() {
         assert_eq!(e.levels.len(), raw.levels.len());
         assert_eq!(e.indices.len(), raw.indices.len() + 8 * 24);
         assert_eq!(e.positions[0], raw.positions[0]);
+        let offset = 2 * first;
+        let reach = e.coords[offset + 10] as f64;
+        assert!(reach > 0. && reach < p.pinna_continuation * leaf.width / 0.068);
+        assert!(e.coords[offset + 3].abs() < p.pinna_continuation as f32);
+        if step == 512 {
+            assert!(e.coords[..offset].iter().all(|&x| x == 0.));
+            let proxy = e.coords.len() - raw.coords.len();
+            assert!(e.coords[proxy..proxy + offset].iter().all(|&x| x == 0.));
+        }
         let mut previous = f64::INFINITY;
         for pair in e.positions[first..first + 96].chunks_exact(12) {
             let t = (pair[0].y - raw.positions[0].y) / leaf.length;
@@ -179,7 +188,10 @@ fn pinna_fern_pairs_reflect_across_the_axis_with_consistent_winding() {
     let leaf = divide(raw, e, p, 1).unwrap();
     leaf.validate().unwrap();
     let mirror = |v: Vec3| Vec3::new(-v.x, v.y, v.z);
-    for (i, pair) in leaf.positions[first..first + 20 * 12].chunks_exact(12).enumerate() {
+    for (i, pair) in leaf.positions[first..first + 20 * 12]
+        .chunks_exact(12)
+        .enumerate()
+    {
         for (left, right) in [0, 2, 1, 4, 3, 5].into_iter().enumerate() {
             assert!(mirror(pair[left]).distance(pair[6 + right]) < 1e-10);
         }
@@ -228,8 +240,7 @@ fn pinna_filter_conserves_projected_area_across_spray_grouping() {
             assert!((filtered / detailed - 1.).abs() < 1e-8);
             for ratio in [7.49, 7.51] {
                 let spray = |b| {
-                    build_composite_spray(b, ratio * area, &traits, 0., 0., Some(area), 0.)
-                        .unwrap()
+                    build_composite_spray(b, ratio * area, &traits, 0., 0., Some(area), 0.).unwrap()
                 };
                 let (control, run) = spray(whole.clone());
                 let (active, drawn) = spray(divide(raw.clone(), &leaf, &p, count).unwrap());
