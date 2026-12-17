@@ -1,0 +1,20 @@
+{
+  "about": "Botanical dossiers for the Wave 3 MCP rehearsal: one species each, written from published sources, with no generator rows or values. An author reads a dossier and finds the tree.",
+  "species": [
+    { "slug": "river-birch", "common_name": "River birch", "scientific_name": "Betula nigra", "family": "Betulaceae", "showcase_age_years": 35 },
+    { "slug": "mediterranean-olive", "common_name": "Mediterranean olive", "scientific_name": "Olea europaea", "family": "Oleaceae", "showcase_age_years": 150 },
+    { "slug": "madagascar-baobab", "common_name": "Madagascar baobab", "scientific_name": "Adansonia grandidieri", "family": "Malvaceae", "showcase_age_years": 150 },
+    { "slug": "weeping-willow", "common_name": "Weeping willow", "scientific_name": "Salix babylonica", "family": "Salicaceae", "showcase_age_years": 35 },
+    { "slug": "japanese-maple", "common_name": "Japanese maple", "scientific_name": "Acer palmatum", "family": "Sapindaceae", "showcase_age_years": 50 },
+    { "slug": "scots-pine", "common_name": "Scots pine", "scientific_name": "Pinus sylvestris", "family": "Pinaceae", "showcase_age_years": 100 },
+    { "slug": "giant-sequoia", "common_name": "Giant sequoia", "scientific_name": "Sequoiadendron giganteum", "family": "Cupressaceae", "showcase_age_years": 150 },
+    { "slug": "alpine-krummholz", "common_name": "Alpine krummholz pine", "scientific_name": "Pinus mugo", "family": "Pinaceae", "showcase_age_years": 60 },
+    { "slug": "moreton-bay-fig", "common_name": "Moreton Bay fig", "scientific_name": "Ficus macrophylla", "family": "Moraceae", "showcase_age_years": 120 },
+    { "slug": "yoshino-cherry", "common_name": "Yoshino cherry", "scientific_name": "Prunus × yedoensis", "family": "Rosaceae", "showcase_age_years": 40 },
+    { "slug": "cedar-of-lebanon", "common_name": "Cedar of Lebanon", "scientific_name": "Cedrus libani", "family": "Pinaceae", "showcase_age_years": 150 },
+    { "slug": "bristlecone-pine", "common_name": "Great Basin bristlecone pine", "scientific_name": "Pinus longaeva", "family": "Pinaceae", "showcase_age_years": 250 },
+    { "slug": "lombardy-poplar", "common_name": "Lombardy poplar", "scientific_name": "Populus nigra", "family": "Salicaceae", "showcase_age_years": 30 },
+    { "slug": "southern-live-oak", "common_name": "Southern live oak", "scientific_name": "Quercus virginiana", "family": "Fagaceae", "showcase_age_years": 150 },
+    { "slug": "common-hazel", "common_name": "Common hazel", "scientific_name": "Corylus avellana", "family": "Betulaceae", "showcase_age_years": 25 }
+  ]
+}
