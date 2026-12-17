@@ -16,7 +16,7 @@ Hero wood.wgsl and forest_wood.wgsl call bark.wgsl's minimum principal curvature
 
 In vascular.rs the inherited profile and its angular derivative already pass through the periodic Hermite samples in curve/fillet.rs. Axial share stays constant through .45r and fades with zero endpoint slopes to 2.25r. The diagnostic clears the hard channel boundary without changing that profile or the weld. Preserve those paths. No new organ, growth rule, seed dependence or parameter is needed.
 
-### Proposed math pending host approval
+### Host approval, 17 December 2026
 
 1. Use the existing interpolated parent chart share w as evidence of a structural junction. For c = clamp(−r κmin, 0, 1), evaluate contact as c × smoothstep(0, .18, w) × (1 − .90w) in both skin functions, retaining the existing height and maturity factors and ground contact. This preserves the prior response at supported concave collars above .18, rejects remote quad curvature, and eases through the edge of chart support. Apply the same term to runoff and occlusion. Risk to check explicitly is losing shade in real sockets where no chart is present. Compare the oak socket and named forks with the disabled control. Reject if their cavity disappears or a new strip forms on the skirt.
 2. For each prepared parent use consecutive blocks of eight spans with inclusive endpoint bounding boxes, constructed once per reused parent. Seed the best distance from the span partitioned at the child cap. Visit its block first, then test every other block against squared distance to its box. Skip only on strict excess with floating-point slack (64 × f64 epsilon × squared maximum absolute coordinate scale, floored at unit scale). Retain the old projection arithmetic and choose lower span index on equal distance. Keep the three station refinements unchanged. Small runs scan directly. This has no locality assumption on folded runs.
@@ -32,7 +32,3 @@ In vascular.rs the inherited profile and its angular derivative already pass thr
 ## Boundaries
 
 Main Codex Astra builds by operator choice. No separate security review for this geometry and shader change. No preset edits, added passes, global cavity disable, or change to growth, wind or topology.
-
-## Open Questions
-
-- Does the host approve the proposed contact support, exact search and proof plan including the Madagascar control? (owner: host)
