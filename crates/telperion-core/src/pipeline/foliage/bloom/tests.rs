@@ -529,3 +529,53 @@ fn fruit_load_bends_a_cluster_and_its_pedicels_by_degree() {
     }
     assert!(previous < 1.5);
 }
+
+#[test]
+fn sessile_fruit_meets_the_flare_chord_while_green_and_ripe() {
+    let mut tree = stem(1, 1.);
+    let radius = 0.15;
+    let seat = Vec3::new(radius, 1., 0.);
+    tree.wood_blooms.push(crate::tree::WoodBloom {
+        bloom: tree.blooms.pop().unwrap(),
+        key: 7,
+        origin: Vec3::Y,
+        seat,
+        outward: Vec3::new(1., 0., 0.),
+        radius,
+    });
+    let mut p = BloomParams {
+        fruit_set: 1.,
+        pedicel: 0.,
+        spread: 0.,
+        petal_length: 0.02,
+        stagger: 0.,
+        scatter: 0.,
+        ..Default::default()
+    };
+    // Halfway between vertices the visible facet lies inside the swept ring.
+    let chord = radius * (PI / 12.).cos_fixed();
+    let e = element(&p).unwrap();
+    let mut skin = e
+        .coords
+        .chunks_exact(2)
+        .enumerate()
+        .filter(|(_, c)| c[0] == 2.);
+    let pole = skin.next().unwrap().0;
+    let tip = skin.next_back().unwrap().0;
+    for (advance, ripe) in [(0.25, 0), (0.55, 255)] {
+        p.season_advance = advance;
+        let organs = place(&tree, &p, None).unwrap();
+        assert_eq!(organs.development[0], [0, 255, ripe, 255]);
+        let x = organs.organ_vertex(&e, 0, pole).x;
+        assert!(
+            x <= chord,
+            "advance {advance}: pole {x} outside chord {chord}"
+        );
+        assert!(organs.organ_vertex(&e, 0, tip).x > chord);
+    }
+    // Beyond the ovary, a stalk retains its original attachment.
+    p.pedicel = 0.04;
+    let long = place(&tree, &p, None).unwrap();
+    let expected = seat.x + p.pedicel - 0.30 * 0.02 * 0.02 / (0.02 + p.pedicel);
+    assert!((long.position(0).x - expected).abs() < 1e-5);
+}
