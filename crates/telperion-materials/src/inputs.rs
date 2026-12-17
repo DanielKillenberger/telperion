@@ -164,3 +164,39 @@ fn fnv1a_f32_slice(values: &[f32], seed: u64) -> u64 {
     }
     h
 }
+
+/// Draw-only pigment and fracture vectors shared by both renderers and the C ABI.
+/// The atlas remains independent of these overrides.
+pub fn peel_inputs(m: &MaterialParams, seed: u32) -> [[f32; 4]; 4] {
+    if [
+        m.exfoliation,
+        m.peel_curl,
+        m.plate_cell_scale,
+        m.ridge_scale,
+    ]
+    .into_iter()
+    .any(|v| (v as f32) < f32::MIN_POSITIVE)
+    {
+        return [[0.0; 4]; 4];
+    }
+    // Centre each specimen in a different part of the rest-space field. Use
+    // 24 bits so the phase survives f32 transport through Unreal and WebGPU.
+    let phase = f64::from(seed.wrapping_mul(0x9e37_79b9) >> 8) / 16_777_216.0;
+    [
+        [m.peel_red, m.peel_green, m.peel_blue, m.peel_curl],
+        [
+            m.peel_early_red,
+            m.peel_early_green,
+            m.peel_early_blue,
+            m.exfoliation,
+        ],
+        [m.peel_late_red, m.peel_late_green, m.peel_late_blue, phase],
+        [
+            m.plate_cell_scale,
+            m.plate_elongation,
+            m.plate_edge_lift,
+            m.ridge_scale,
+        ],
+    ]
+    .map(|row| row.map(|v| v as f32))
+}

@@ -63,6 +63,7 @@ pub(crate) struct ForestTree {
     pub(crate) world_bounds: Bounds,
     pub(crate) atlas_layers: crate::material_atlas::Layers,
     pub(crate) material: MaterialParams,
+    pub(crate) bark_seed: u32,
     pub(crate) reflection: Reflection,
     pub(crate) stalk: [f32; 4],
     pub(crate) fruit_load: f32,
@@ -171,6 +172,7 @@ impl ForestTree {
         }
         let Dressing {
             material,
+            bark_seed,
             reflection,
             stalk,
             fruit_load,
@@ -184,6 +186,7 @@ impl ForestTree {
             .ok_or_else(|| RenderError::InvalidInput(format!("no foliage element {bucket}")))?;
         let mut mat_gpu = ForestMaterialGpu::from_params(
             &material,
+            bark_seed,
             &reflection,
             &band_shares,
             packed.section_roundness,
@@ -247,6 +250,7 @@ impl ForestTree {
             local_bounds,
             world_bounds,
             material,
+            bark_seed,
             atlas_layers,
             reflection,
             stalk,
@@ -279,6 +283,7 @@ impl ForestTree {
     pub(crate) fn dressing(&self) -> Dressing {
         Dressing {
             material: self.material.clone(),
+            bark_seed: self.bark_seed,
             reflection: self.reflection,
             stalk: self.stalk,
             fruit_load: self.fruit_load,
@@ -390,6 +395,7 @@ impl ForestTree {
             atlas_layers: self.atlas_layers,
             row: &local_row,
             material: &self.material,
+            bark_seed: self.bark_seed,
             reflection: &self.reflection,
             stalk: self.stalk,
             fruit_load: self.fruit_load,

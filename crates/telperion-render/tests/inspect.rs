@@ -51,6 +51,15 @@ fn studio_keeps_curve_and_leaf_counts_while_the_projection_moves() {
         r.set_diagnostic_mode(mode);
         let image = render(&mut r, &near, 320, 320).unwrap();
         assert!(image.rgba != original.rgba, "{mode:?}");
+        if mode == DiagnosticMode::LodTier {
+            let mut peeling = family.drawn_material();
+            peeling.exfoliation = 1.0;
+            peeling.peel_curl = 0.5;
+            assert!(telperion_materials::inputs::peel_inputs(&peeling, 0)[1][3] > 0.0);
+            r.set_material(peeling);
+            assert!(image.rgba == render(&mut r, &near, 320, 320).unwrap().rgba);
+            r.set_family(&family);
+        }
     }
     r.set_diagnostic_mode(DiagnosticMode::Off);
     assert!(render(&mut r, &near, 320, 320).unwrap().rgba == original.rgba);

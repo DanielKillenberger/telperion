@@ -6,83 +6,6 @@
 // peel draws through that one, so a plated bark pays nothing for them.
 const SMOOTH_BARK: bool = true;
 
-//
-// The plate network, the field's second primitive. Ridges are parallel: they
-// cannot branch, cannot merge, and cannot give one plate an identity of its
-// own. A cellular partition does all three.
-//
-// Round one partitioned the circumference into columns and then cut each
-// column along its run. That is a wall: the columns run the whole height of
-// the trunk, every cut meets one square, and every cell is one size. The
-// owner saw it and called it armour plating. This is the partition the
-// surface actually wants - sites scattered in the space the bark passes
-// through, so a boundary is where two of them are equally near. Three
-// boundaries meet at a point because three sites do; a cell is the size its
-// own site says it is; and going round the trunk returns to the same sites,
-// so the angular wrap has no seam to hide.
-//
-// The lattice is the circle embedding in plate widths and the run along the
-// trunk, so an elongated plate is one whose sites stand further apart
-// axially - and the axial offset is scaled back by the same elongation
-// before any distance is taken, which keeps a wall the same width in metres
-// whichever way it runs. A peeling strip is stretched across the wood the
-// same way, so `stretch` carries both: across, across and along.
-//
-// What it returns for a point: its distance to the nearer boundary in plate
-// widths, its site's seed, how far along the run it stands from that site,
-// and the offset to the site across the nearer boundary, in plate widths.
-struct BarkCell {
-    edge: f32,
-    seed: f32,
-    lean: f32,
-    next: vec3<f32>,
-};
-
-fn bark_network(p: vec3<f32>, stretch: vec3<f32>) -> BarkCell {
-    let base = floor(p);
-    var first = 4096.0;
-    var second = 4096.0;
-    var nearest = vec3(0.0);
-    var next = vec3(0.0);
-    var seed = 0.0;
-    for (var z = -1; z <= 1; z++) {
-        for (var y = -1; y <= 1; y++) {
-            for (var x = -1; x <= 1; x++) {
-                let id = base + vec3(f32(x), f32(y), f32(z));
-                // Two hashes carry the site: where it stands in its own cell,
-                // how big a cell it keeps, and what the plate around it is.
-                let a = bark_hash(id.xy + vec2(37.0, 17.0) * id.z);
-                let b = bark_hash(id.xy + vec2(11.0, 29.0) * id.z + vec2(53.1, 91.7));
-                let jitter = vec3(a, b, fract(a * 43.7 + b * 71.3));
-                // Cells of one size are a wall. A weight per site is what
-                // makes one plate broad and its neighbour narrow off one row.
-                let weight = mix(0.72, 1.28, fract(a * 17.3 + b * 31.1));
-                let offset = (id + 0.15 + 0.7 * jitter - p) * stretch;
-                // Rank squared distances. Only the nearest two need roots
-                // for the physical width of the wall between them.
-                let distance = dot(offset, offset) / (weight * weight);
-                if (distance < first) {
-                    second = first;
-                    next = nearest;
-                    first = distance;
-                    nearest = offset;
-                    seed = fract(a * 91.7 + b * 13.9);
-                } else if (distance < second) {
-                    second = distance;
-                    next = offset;
-                }
-            }
-        }
-    }
-    // Dividing the difference by how fast it grows gives a boundary of
-    // physical width, rather than a hairline whose width depends on how far
-    // apart the two sites happened to fall. The site across that boundary is
-    // kept too, for a colour that has to change across it; its seed is read
-    // only where that colour is, so the loop the relief pays for is unchanged.
-    return BarkCell(0.5 * (sqrt(second) - sqrt(first)) / max(length(next - nearest), 0.001), seed,
-        nearest.z / max(stretch.z, 0.001), next);
-}
-
 // Where the network's profile stands on average over a whole plate, measured
 // over the field and pinned by the plate test. A trunk too far to resolve a
 // plate converges here on both axes and the constant-height shortcut returns
@@ -225,7 +148,7 @@ fn bark_plate_field(arc: vec2<f32>, along: f32, ridge_scale: f32, girth: f32,
     // interior one site keeps to itself. That is what makes the network
     // branch and merge, and why three of its boundaries meet at a point.
     let stretch = vec3(wide, wide, elongated);
-    let network = bark_network(warped, stretch);
+    let network = bark_network(warped, stretch, false);
     let own = bark_plate_own(network.seed);
     let jitter = 2.0 * own - 1.0;
     let lean = (2.0 * fract(own * 71.7) - 1.0) * clamp(network.lean, -1.0, 1.0);

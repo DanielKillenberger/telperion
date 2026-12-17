@@ -200,7 +200,7 @@ impl ForestRenderer {
                 |_| false,
             );
             if let Err(err) = result {
-                self.gpu_table.trees_mut()[tree_id] = previous_row;
+                let _ = self.gpu_table.set_tree(tree_id as u32, previous_row);
                 tree.release(arenas!(self));
                 return Err(err);
             }

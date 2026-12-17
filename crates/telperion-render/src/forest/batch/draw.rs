@@ -48,6 +48,7 @@ impl ForestBatch {
         wood_indices: &wgpu::Buffer,
         indirect_args: &wgpu::Buffer,
         triangles: u32,
+        shedding: bool,
         crossfade: bool,
     ) -> FrameStats {
         pass.set_bind_group(0, scene_group, &[]);
@@ -55,11 +56,12 @@ impl ForestBatch {
         pass.set_bind_group(2, shadow_group, &[]);
         pass.set_vertex_buffer(0, wood_vertices.slice(..));
         pass.set_index_buffer(wood_indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.set_pipeline(if crossfade {
-            &self.plain.wood_plain_fade
+        let finish = if shedding {
+            &*self.plain.wood_peeling
         } else {
             &self.plain.wood_plain
-        });
+        };
+        pass.set_pipeline(&finish[crossfade as usize]);
         pass.draw_indexed_indirect(indirect_args, 0);
         FrameStats {
             draw_calls: 1,

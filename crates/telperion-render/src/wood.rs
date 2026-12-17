@@ -12,11 +12,18 @@ pub fn smooth_bark(m: &MaterialParams) -> bool {
         || m.peel_curl > 0.0
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum Finish {
+    Plain,
+    Smooth,
+    Peeling,
+}
+
 /// The wood's one path (fn-208, host decision 20): the tree's curve on the
 /// device, surfaced each frame for the camera and the sun, and the pipelines
 /// it is drawn through, with smooth bark's terms and without them.
 pub struct Wood {
-    smooth_on: bool,
+    finish: Finish,
     /// A measurement's override: the viewport the wood is surfaced for, in
     /// place of the frame's, so two frames share one tessellation.
     pinned: Option<(u32, u32)>,
@@ -35,7 +42,7 @@ impl Wood {
         output: crate::pass::Surface,
     ) -> Self {
         Self {
-            smooth_on: false,
+            finish: Finish::Plain,
             pinned: None,
             curve: None,
             draw: Self::compile(gpu, layout, shadow, wind, surface, output, false),
@@ -84,6 +91,7 @@ impl Wood {
             surface,
             output,
             [&shader, &smooth, &burls, &smooth_burls],
+            inspect,
         )
     }
 
@@ -106,9 +114,15 @@ impl Wood {
         self.pinned = viewport;
     }
 
-    /// Which of the two lit pipelines the material draws through.
+    /// Choose the plain, smooth or exfoliating finish for this material.
     pub fn set_material(&mut self, material: &MaterialParams) {
-        self.smooth_on = smooth_bark(material);
+        self.finish = if telperion_materials::inputs::peel_inputs(material, 0)[1][3] > 0.0 {
+            Finish::Peeling
+        } else if smooth_bark(material) {
+            Finish::Smooth
+        } else {
+            Finish::Plain
+        };
     }
 
     /// Fits the curve's views to this frame, where there is a curve:
@@ -178,7 +192,7 @@ impl Wood {
     /// Draws the surface, or nothing when no tree has been submitted.
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, wind: &wgpu::BindGroup) -> FrameStats {
         match &self.curve {
-            Some(curve) => self.draw.draw(pass, curve, self.smooth_on, wind),
+            Some(curve) => self.draw.draw(pass, curve, self.finish, wind),
             None => FrameStats::default(),
         }
     }
@@ -202,7 +216,7 @@ impl Wood {
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
         match &self.curve {
-            Some(curve) => self.draw.draw_depth(pass, curve, self.smooth_on, wind),
+            Some(curve) => self.draw.draw_depth(pass, curve, self.finish, wind),
             None => FrameStats::default(),
         }
     }
@@ -214,7 +228,7 @@ impl Wood {
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
         match &self.curve {
-            Some(curve) => self.draw.draw_lit(pass, curve, self.smooth_on, wind),
+            Some(curve) => self.draw.draw_lit(pass, curve, self.finish, wind),
             None => FrameStats::default(),
         }
     }
@@ -242,3 +256,10 @@ impl Wood {
         }
     }
 }
+
+/// Avoid compiling the additional wood pipelines on cold starts with dormant materials.
+/// Browser devices, unlike native ones, are bound to the page's thread.
+#[cfg(target_arch = "wasm32")]
+pub(crate) type OnDemand<T> = std::sync::LazyLock<T, Box<dyn FnOnce() -> T>>;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) type OnDemand<T> = std::sync::LazyLock<T, Box<dyn FnOnce() -> T + Send + Sync>>;

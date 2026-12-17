@@ -143,6 +143,7 @@ struct Uniforms {
     contact: [f32; 4],
     /// The contact impulses ringing in the twigs (`wind.wgsl`).
     twig: [crate::wind::TwigImpulseSlot; 8],
+    shedding: [[f32; 4]; 4],
 }
 
 /// The room and the light every pipeline draws under. Owns the one uniform
@@ -156,6 +157,7 @@ pub struct Scene {
     /// What the subject is made of, as the family stated it. It arrives with
     /// the tree and outlives nothing: a second tree brings its own row.
     pub(crate) material: MaterialParams,
+    pub(crate) bark_seed: u32,
     /// The supernatural group's leaf mirrors, which arrive with the
     /// material and are none on every natural family.
     reflection: Reflection,
@@ -404,6 +406,7 @@ impl Scene {
         Self {
             row: SceneRow::default(),
             material: MaterialParams::default(),
+            bark_seed: 0,
             reflection: Reflection::NONE,
             stalk: [0.0; 4],
             fruit_load: 0.,

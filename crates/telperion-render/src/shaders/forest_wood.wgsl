@@ -41,6 +41,7 @@ struct ForestMaterialGpu {
     bark_tint: vec4<f32>,
     bark_height: vec4<f32>, // height, span, blade expansion and chroma variation
     atlas_layers: vec4<u32>, // bark, leaf, lenticel dimensions, strength/tint
+    shedding: array<vec4f, 4>,
 };
 
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
@@ -284,11 +285,11 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     // The same radius/height transition drives colour and the depth of old furrows.
-    let hit = bark_trace(in.surface, radius, in.world, n, footprint,
+    var hit = bark_trace(in.surface, radius, in.world, n, footprint,
         grown * bark_depth(radius, mat.bark_profile.x, furrow) * mat.bark_extra.w * 1.8,
         mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
     let papery_f = 1.0 - smoothstep(0.12, 0.28, furrow);
-    let sample = bark_surface(in.surface, hit, radius, frame, n, mat.bark_profile.x * grown,
+    var sample = bark_surface(in.surface, hit, radius, frame, n, mat.bark_profile.x * grown,
         0.32 + 0.75 * furrow * grown, i32(mat.atlas_layers.x), mat.bark_grain.xy, in.world, mix(1.0,papery_f,grown));
     var shoot:WoodSkin;
     if (grown<1.0) {
@@ -300,6 +301,20 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
             base_bark*mottle,mat.bark.w,youth,row,socket);
         if (grown<=0.0) {return shoot;}
     }
+    var peel: PeelResponse; // PEEL
+    if (mat.shedding[1].w > 0.0) { // PEEL
+        let rows = mat.shedding; // PEEL
+        peel = peel_response(arc, in.surface.x, radius, footprint, base_bark, rows[0], rows[1], rows[2], rows[3]); // PEEL
+        if (peel.amount > 0.0) { // PEEL
+            let outer = peel_outer(peel.fresh); // PEEL
+            sample.normal = normalize(mix(n, sample.normal, outer)); // PEEL
+            sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope); // PEEL
+            sample.detail.z = peel_grain(sample.detail.z, outer, peel.amount * rows[0].w); // PEEL
+            sample.height *= outer; // PEEL
+            sample.cavity = mix(1.0, sample.cavity, outer); // PEEL
+            hit.shade = mix(1.0, hit.shade, outer); // PEEL
+        } // PEEL
+    } // PEEL
     let recess = max(-sample.height, 0.0);
     let cavity = sample.cavity;
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
@@ -307,7 +322,10 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let cover = sample.detail.y;
     let grain = 1.0 + sample.detail.z
         + 0.6 * mat.bark_extra.z * smoothstep(0.0, 0.02, mottle_scale) * sample.detail.w;
-    let wood = base_bark * mottle * grain + mat.bark_tint.rgb * sample.height;
+    var exposed = base_bark;
+    if (peel.amount > 0.0) { exposed = mix(base_bark, peel.pigment, peel.amount); } // PEEL
+    var visibility = contact*cavity;
+    let wood = exposed * mottle * grain + mat.bark_tint.rgb * sample.height;
     let patch_cover = cover * mat.lichen.w;
     let weather = bark_weathering(
         above, radius, n, mottle, recess, cavity,
@@ -318,12 +336,16 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         vec3<f32>(0.0), vec3<f32>(1.0)) * (1.0 - 0.28 * damp);
 
     // Slopes too fine for a normal broaden the reflected lobe instead.
-    let rough = bark_roughness(sample, mat.bark.w, mat.bark_profile.w,
+    var rough = bark_roughness(sample, mat.bark.w, mat.bark_profile.w,
         furrow, age, patch_cover, damp);
+    if (peel.amount > 0.0) { // PEEL
+        rough = saturate(rough - 0.19 * peel.fresh); // PEEL
+        visibility *= 1.0 - peel.shadow; // PEEL
+    } // PEEL
     let ridge_mature = bark_relief(radius, mat.bark_profile.x)
         * smoothstep(0.015, 0.032, mat.bark_profile.x)
         * smoothstep(0.02, 0.12, furrow);
-    let old_skin=WoodSkin(sample, colour, rough, patch_cover, contact*cavity, 0.0, hit.shade,
+    let old_skin=WoodSkin(sample, colour, rough, patch_cover, visibility, 0.0, hit.shade,
         ridge_mature, hit.uv, bark_blend(circle), abs(frame.ux)+abs(frame.uy));
     if (grown<1.0) {return mix_skin(shoot,old_skin,grown);}
     return old_skin;

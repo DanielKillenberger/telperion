@@ -218,7 +218,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
         * smoothstep(0.0, 1.0, u.lenticel.x);
     let skin = saturate(lenticels + u.peel.w);
-    let hit = bark_trace(in.surface, radius, in.world, base_normal, footprint,
+    var hit = bark_trace(in.surface, radius, in.world, base_normal, footprint,
         depth * u.bark_structure.z * 1.8, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
     // Ink-thin marks are attached to the outer skin. Moving them down
     // to the floor of a deep fissure makes them crawl between mips.
@@ -245,7 +245,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
             }
         }
     }
-    let sample = bark_surface(in.surface, hit, radius, frame, base_normal,
+    var sample = bark_surface(in.surface, hit, radius, frame, base_normal,
         grown*u.bark_detail.x, mix(0.32,strength,grown), i32(u.atlas_layers.x), u.grain.xy, in.world, mix(1.0,skin,grown));
     var shoot:WoodSkin;
     if (grown<1.0) {
@@ -266,7 +266,26 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
             u.lenticel, LENTICEL_REACH_CELLS);
     }
     let cover = sample.detail.y * u.lichen.w;
-    let bark = smooth_colour(base, vec3f(cover, dash.x, identity.y));
+    var peel: PeelResponse; // PEEL
+    if (u.shedding[1].w > 0.0) { // PEEL
+        let rows = u.shedding; // PEEL
+        peel = peel_response(arc, in.surface.x, radius, footprint, base, rows[0], rows[1], rows[2], rows[3]); // PEEL
+        if (peel.amount > 0.0) { // PEEL
+            let outer = peel_outer(peel.fresh); // PEEL
+            sample.normal = normalize(mix(base_normal, sample.normal, outer)); // PEEL
+            sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope); // PEEL
+            sample.detail.z = peel_grain(sample.detail.z, outer, peel.amount * rows[0].w); // PEEL
+            sample.height *= outer; // PEEL
+            sample.cavity = mix(1.0, sample.cavity, outer); // PEEL
+            hit.shade = mix(1.0, hit.shade, outer); // PEEL
+            dash *= outer; // PEEL
+        } // PEEL
+    } // PEEL
+    var bark = smooth_colour(base, vec3f(cover, dash.x, identity.y));
+    if (peel.amount > 0.0) { // PEEL
+        let exposed = smooth_colour(peel.pigment, vec3f(cover, dash.x, 0.0)); // PEEL
+        bark = mix(bark, exposed, peel.amount); // PEEL
+    } // PEEL
     let crest = max(sample.height, 0.0);
     let recess = max(-sample.height, 0.0);
     let grey = dot(bark, vec3f(0.2126, 0.7152, 0.0722));
@@ -277,12 +296,15 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let albedo = bark + u.fissure.rgb * u.fissure.w * recess
         + (u.crest.rgb * u.crest.w + weathered * u.weathering.w) * crest
         + u.orientation.rgb * u.orientation.w * orientation;
-    let own = u.bark_structure.x * (2.0 * identity.x - 1.0);
+    var own = u.bark_structure.x * (2.0 * identity.x - 1.0);
+    own *= peel_outer(peel.fresh); // PEEL
     // Keep secondary plate identity subtle up close so directional stress-field
     // ridges and cross-broken plates lead cleanly without polygonal sticker smudges.
     let ridge_mask = smoothstep(-0.18, 0.14, sample.height);
     let near_plate = smoothstep(0.015, 0.003, max(footprint.x, footprint.y));
-    let plate = vec3f(1.0 + 0.10 * scale * identity.z)
+    var plate_lip = identity.z;
+    plate_lip *= 1.0 - peel.amount; // PEEL
+    let plate = vec3f(1.0 + 0.10 * scale * plate_lip)
         + own * mix(0.28, 0.62, ridge_mask) * mix(1.0, 0.45, near_plate) * vec3f(0.32, 0.27, 0.19);
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
     let weather = bark_weathering(
@@ -295,14 +317,18 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let colour = saturate(albedo * plate * mottle * grain * weather.stain) * (1.0 - 0.28 * damp);
 
     let contact = max(foot, fork_socket);
-    let visibility = sample.cavity * (1.0 - u.bark_colour_detail.z * contact);
+    var visibility = sample.cavity * (1.0 - u.bark_colour_detail.z * contact);
     // A curled rim stands proud of the peeled face. Clamp derivative spikes
     // relative to the pixel world footprint so thin peel lips stay crisp
     // without 1-pixel dotted Voronoi seams.
-    let groove = scale * (-LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y * dash.y
-        + 0.018 * u.plate.x * u.peel.w * identity.z);
-    let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
+    let old_lip = 0.018 * u.plate.x * u.peel.w * plate_lip;
+    let groove = scale * (-LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y * dash.y + old_lip);
+    var rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
         furrow, age, cover, damp);
+    if (peel.amount > 0.0) { // PEEL
+        rough = saturate(rough - 0.19 * peel.fresh); // PEEL
+        visibility *= 1.0 - peel.shadow; // PEEL
+    } // PEEL
     let ridge_mature = bark_relief(radius, u.bark_detail.x)
         * smoothstep(0.015, 0.032, u.bark_detail.x)
         * (1.0 - smoothstep(0.08, 0.35, skin));
