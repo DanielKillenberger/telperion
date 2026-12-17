@@ -449,7 +449,14 @@ fn pack_full_curve(
         // last ring even when it has no socket and no free bud.
         for (k, pair) in kept.windows(2).enumerate() {
             let mut flags = flags;
-            if shoot && src[pair[1]].radius <= 0.025 {
+            let (a, b) = (&src[pair[0]], &src[pair[1]]);
+            // The smooth shoot emitter has no buttress or structural
+            // weld. Keep both ends of a profiled span on the mature path.
+            // A short return can reach the last segment, which owns the cap.
+            let collar = lock_y > 0. && a.centre.y.min(b.centre.y) < lock_y;
+            let weld =
+                pair[1] + 1 < src.len() && fillet.is_some_and(|f| f.overlaps(a.along, b.along));
+            if shoot && b.radius <= 0.025 && !collar && !weld {
                 flags |= super::sites::SHOOT;
             }
             segments.push(CurveSegmentGpu {

@@ -115,9 +115,20 @@ fn surfaced(gpu: &Gpu, curve: &Curve, detail: bool) -> Vec<u8> {
         assert!(redraws <= 2);
     };
     assert!(tris > 0);
-    let (vb, _, _, _) = arena.draw_targets(false).next().unwrap();
-    let raw = read_buffer_head(gpu, vb, u64::from(tris) * FOREST_WOOD_VERTEX_FLOATS * 4);
-    raw
+    let (vb, ib, indirect, _) = arena.draw_targets(false).next().unwrap();
+    let args: [u32; 8] = bytemuck::pod_read_unaligned(&read_buffer_head(gpu, indirect, 32));
+    assert_eq!(args[0], args[6]);
+    assert_eq!(u64::from(args[0]), u64::from(tris) * 3);
+    let count = args[5];
+    if detail {
+        let bytes = read_buffer_head(gpu, ib, 4 * u64::from(args[0]));
+        let mut used = vec![false; count as usize];
+        for &index in bytemuck::cast_slice::<_, u32>(&bytes) {
+            used[(index - args[7]) as usize] = true;
+        }
+        assert!(used.iter().all(|&v| v));
+    }
+    read_buffer_head(gpu, vb, u64::from(count) * FOREST_WOOD_VERTEX_FLOATS * 4)
 }
 
 #[test]
@@ -305,4 +316,41 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
     assert!(vertices
         .clone()
         .any(|v| v[0] == 0.1 && v[1] == 2. && v[2] == 0. && v[3] > 0.999));
+}
+
+#[test]
+fn shoot_links_keep_sapling_buttresses_on_device() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let mut tree = synthetic_curve(3, 0.020, true);
+    for (i, p) in tree.points.iter_mut().enumerate() {
+        p.along = [0., 0.22, 0.45][i];
+        p.centre = Vec3::Y * p.along;
+        p.normal = Vec3::X;
+        p.binormal = -Vec3::Z;
+    }
+    tree.collars.push(telperion_core::surface::TrunkCollar {
+        dir_x: 1.,
+        dir_z: 0.,
+        sharpness: 8.,
+        amplitude: 0.006,
+        rise: 0.18,
+    });
+    let raw = surfaced(&gpu, &tree, true);
+    let verts =
+        bytemuck::cast_slice::<_, f32>(&raw).chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize);
+    assert!(
+        verts.clone().any(|v| v[1] == 0. && v[0] > 0.024),
+        "root rib lost"
+    );
+    assert!(
+        verts
+            .clone()
+            .any(|v| v[1] > 0.44 && v[1] < 0.45 && v[4] > 0.3),
+        "tip lost"
+    );
+    assert!(verts
+        .into_iter()
+        .all(|v| v[..6].iter().all(|x| x.is_finite())));
 }
