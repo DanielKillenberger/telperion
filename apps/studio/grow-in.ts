@@ -1,5 +1,6 @@
 import type { Family } from "telperion/presets";
 import type { Growth, Submitted } from "@telperion/render";
+import type { Stage as RenderStage } from "@telperion/render/rust-stage";
 import { PARAMETERS } from "telperion/internal/parameters";
 import { wire } from "telperion/internal/wire";
 import { isOpen, type CutEvent, type CutOutcome, type Environment } from "@telperion/render/environment";
@@ -287,7 +288,7 @@ export interface Hooks {
 }
 
 /** The stage, as a run asks it. */
-export interface Stage extends Grower {
+export interface Stage extends Grower, Pick<RenderStage, "waiting" | "frame" | "orbit"> {
   submitStudio?(family: Family, packet: Uint8Array): Submitted;
 }
 
@@ -305,6 +306,10 @@ export function stageRun<P>(
 ) {
   return async ({ params, kind, scene }: Job<P>, current: () => boolean): Promise<Submitted & { buildMs: number }> => {
     const family = encode(params);
+    // A scene card opens a new specimen with its own viewing side. Follow
+    // only its opening replay, and yield as soon as the user moves the camera.
+    let opening = kind === "grow" && stage.waiting();
+    let pose = stage.orbit();
     try {
       const started = performance.now();
       if (kind !== "build" && current()) {
@@ -315,6 +320,11 @@ export function stageRun<P>(
         wait: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
         drawn: (at, _, wound) => {
           if (!current()) return;
+          if (opening && stage.orbit() !== pose) opening = false;
+          if (opening) {
+            stage.frame();
+            pose = stage.orbit();
+          }
           hooks.growing(ageLabel(at, params.family.age) + (wound ? ", before the cut" : ""));
         },
         note: (text) => { if (current()) hooks.growing(text); },

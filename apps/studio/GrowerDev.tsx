@@ -493,7 +493,7 @@ export function GrowerDev() {
       if (kind !== "advance") envRef.current?.succeeded();
       // Decide on arrival so a refused or no-op selection cannot arm a
       // camera reset for some later edit. Blend weights share one subject.
-      if (framedSubject.current !== null && framedSubject.current !== subject) stageRef.current?.frameNext();
+      if (kind === "build" && framedSubject.current !== null && framedSubject.current !== subject) stageRef.current?.frameNext();
       framedSubject.current = subject;
       stageRef.current?.frameIfWaiting();
       onSettled?.();
@@ -1056,7 +1056,7 @@ export function GrowerDev() {
       <div className="summary line">
         <div className="summary-top">
           <Breadcrumbs items={breadcrumbs} onAction={handleBreadcrumb} />
-          <span className="summary-age">{age}y</span>
+          <span className="summary-age">{displayedAge}y</span>
           {sceneChip && <button className="env-chip" title="Open the scene's obstacles and pruning" onClick={() => {
             selectTab("Scene");
             env.setMode("environment");
@@ -1193,7 +1193,12 @@ export function GrowerDev() {
       busy={!ready || pending || refused || env.locked}
       continuing={continuing} toggleGrowth={() => setContinuing(value => !value)}
       canContinue={!fit.session && !growing && displayedAge < LAST_YEAR}
-      play={kind => (isolated ? submit(params, kind) : env.at ? env.play(kind) : submit(params, kind, env.scene({ kind })))}
+      play={kind => {
+        if (!isolated && env.at) {
+          if (displayedAge !== age) setAge(displayedAge);
+          env.play(kind);
+        } else submit(params, kind, isolated ? undefined : env.scene({ kind }));
+      }}
       marks={env.environment.cuts.map(cut => ({ year: cut.year, label: `Cut at year ${cut.year}`, open: () => {
         selectTab("Scene");
         setOpen(true);

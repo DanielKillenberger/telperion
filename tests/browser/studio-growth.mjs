@@ -93,8 +93,15 @@ try {
   await page.getByText('Scene', { exact: true }).first().click();
   await button('Obstacles & Pruning').click();
   await page.locator('.env-scenes button').filter({ hasText: /topped/i }).click();
-  await page.locator('.progress').waitFor();
+  await page.waitForFunction(count => document.querySelector('.progress') && window.poses.length > count, selected.length);
+  await page.mouse.move(430, 330);
+  const opening = (await poses()).length;
+  await page.mouse.wheel(0, -200);
+  await page.waitForFunction(count => window.poses.length > count, opening);
+  await page.waitForTimeout(250);
+  const inspected = await poses();
   await ready();
+  assert.deepEqual(await poses(), inspected);
   assert.equal(await age.inputValue(), '45');
   const scene = await poses();
   assert.ok(scene.length > selected.length);

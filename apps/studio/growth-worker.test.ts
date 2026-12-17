@@ -506,6 +506,9 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
     const stage: Stage = {
       setTree: () => { throw new Error("unused"); },
       beginGrowth: () => { throw new Error("unused"); },
+      waiting: () => false,
+      frame: () => { throw new Error("unexpected frame"); },
+      orbit: () => null,
       submitStudio: () => ({ foliageInstances: 10, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
     };
     const run = stageRun(stage, held, (p) => ({ ...OAK, age: p.family.age }), {
