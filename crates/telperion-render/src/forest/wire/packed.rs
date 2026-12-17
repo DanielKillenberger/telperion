@@ -27,7 +27,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 5;
+const VERSION: u32 = 6;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
 const HAS_VOLUMETRIC_SKY: u8 = 4;
@@ -462,6 +462,7 @@ mod tests {
         f.age = 30.;
         f.traits.wood.storage_focus = 0.9;
         f.traits.wood.storage_parenchyma = 11.5;
+        f.surface.cambial_fluting = 0.8;
         let built = mesh::drawn(&f).unwrap();
         for full in [false, true] {
             let blade = anatomy(&built.foliage.element).unwrap();
@@ -470,6 +471,20 @@ mod tests {
             assert_eq!(decode_packed_tree(&bytes).unwrap().tree, tree);
             let tail = tree.segments.last().unwrap().p0 as usize + 2;
             assert!(tail < tree.points.len());
+            let index = tree
+                .points
+                .iter()
+                .enumerate()
+                .skip(tail + 1 + tree.points[tail][1] as usize)
+                .find(|(_, v)| f32::from_bits(v[6]) < 0.)
+                .unwrap()
+                .0;
+            let row = tree.points[index];
+            for (field, value) in [(6, 0.), (4, 0.), (7, 0.), (6, -99.), (1, f32::NAN)] {
+                tree.points[index][field] = value.to_bits();
+                assert!(validate_curve(&tree.points, &tree.segments).is_err());
+                tree.points[index] = row;
+            }
             tree.points[tail][1] = u32::MAX;
             assert!(validate_curve(&tree.points, &tree.segments).is_err());
         }

@@ -1,7 +1,7 @@
 //! Exhaustive bit-identical output proof across all 12 shipped presets:
 //! every field of `TreeMesh` (`curve`, `wood`, `foliage`, `organ`, `bounds`,
 //! and `motion`) hashed byte-for-byte via exhaustive struct destructuring
-//! against the untouched pre-shoulder baseline (0284b36f0).
+//! against the zero-fluting baseline (74c34ff2e).
 use telperion_core::{
     foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, Level, Reference},
     math::Vec3,
@@ -479,28 +479,29 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "telperion",
-        0xec91f1bde7675b0b,
-        0xc463a5df403236a4,
+        0x6e1b507ce997c477,
+        0x9f284349d141322d,
         0x6656afc094c9478a,
         0xc735e51dc0c53a40,
-        0xb6f3ab0f38ef07c2,
+        0xb85bdb0341158c7e,
     ),
     (
         "laurelin",
-        0x8aeeb9fc11802efc,
-        0x675473f3dc12754e,
+        0xc0e64aa0321dba77,
+        0xccf1d8db88524635,
         0x40c74824efaea57b,
         0x70666ce9ce75b6dd,
-        0xe811c0bcece1f4a1,
+        0x82948e1bb846a329,
     ),
 ];
 
 #[test]
-fn all_12_presets_are_bit_identical_after_retiring_dead_rows() {
+fn all_12_presets_are_bit_identical_at_zero_fluting() {
     assert_eq!(telperion_core::presets::CATALOGUE.len(), BASELINES.len());
     for &(id, exp_curve, exp_wood, exp_foliage, exp_organ, exp_meta) in BASELINES {
         let preset = Preset::from_id(id).expect(id);
-        let family = preset.parameters();
+        let mut family = preset.parameters();
+        family.surface.cambial_fluting = 0.;
         assert_eq!(family.traits.wood.storage_parenchyma, 0.0);
         let built = mesh::build(&family).expect(id);
         let TreeMesh {

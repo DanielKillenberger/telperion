@@ -36,6 +36,10 @@ mod section;
 #[cfg(feature = "geometry")]
 mod shoulders;
 #[cfg(feature = "geometry")]
+mod vascular;
+#[cfg(all(test, feature = "geometry"))]
+mod vascular_tests;
+#[cfg(feature = "geometry")]
 pub use shoulders::CambialSite;
 #[cfg(feature = "geometry")]
 mod stool;
@@ -162,11 +166,11 @@ crate::catalogue::rows! {
             dial: bounded("radial_segments", "how many sides each piece of wood is drawn with",
                 [2.0, 4.0]).span([6.0, 18.0]),
         },
-        /// Organic longitudinal cambial fluting and sinewy musclewood ridges along
-        /// mature trunks and major boughs, driven by specimen seed and secondary
-        /// thickening. Zero leaves stems unfluted; higher values sculpt deeper
-        /// irregular sinew (hornbeam, fig, old olive) that fades smoothly to round
-        /// wood on slender branches and twigs.
+        /// Organic cambial fluting forms musclewood ridges like sinew along
+        /// mature trunks and major boughs.
+        /// Thickened ridges follow vascular strands from root sectors toward
+        /// the scaffold branches they feed and fade above each fork. Zero
+        /// leaves stems unfluted. Slender wood and surface roots stay smooth.
         #[cfg_attr(feature = "json", serde(default))]
         pub cambial_fluting: f64 = "cambialFluting" "share"
             Rail::closed(0.0, 1.0) => [Plan, Expand] {
@@ -180,7 +184,7 @@ crate::catalogue::rows! {
         /// Natural helical spiral grain and twisted trunk vascular flow along the
         /// wood, in normalized turns over the tree's height (negative left-handed,
         /// positive right-handed; ±1 reaches ±2 full turns). Zero leaves grain
-        /// straight; turns cambial flutes and bark grain coherently.
+        /// straight. Grain twists the bark and bends vascular strands between their anchors.
         #[cfg_attr(feature = "json", serde(default))]
         pub spiral_grain: f64 = "spiralGrain" "turns / 2"
             Rail::closed(-1.0, 1.0) => [Expand] {

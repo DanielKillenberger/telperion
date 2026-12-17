@@ -39,6 +39,9 @@ impl CambialSite {
         ]
     }
     pub(crate) fn axial(self, along: f64) -> (f64, f64) {
+        if self.strand() {
+            return (0., 0.);
+        }
         let x = (along - f64::from(self.along)) / f64::from(self.span);
         if x.abs() >= 1. {
             return (0., 0.);

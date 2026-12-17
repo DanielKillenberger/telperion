@@ -289,18 +289,16 @@ impl Curve {
 
     /// A tube ring's vertices.
     fn polygon(&self, ring: &Ring, trunk: bool, root: bool, first: u32, out: &mut Tessellation) {
-        let basis = super::super::fluting::CambialBasis::from_seed(self.flute_seed);
         for k in 0..ring.sides {
             let angle = std::f64::consts::TAU * f64::from(k) / f64::from(ring.sides);
             let (position, normal) = match ring.shape {
                 Some(shape) => self.cell_vertex(shape, angle),
-                None => self.vertex_with_basis(
+                None => self.vertex_with_sites(
                     &ring.point,
                     angle,
                     ring.slope,
                     trunk,
                     root,
-                    &basis,
                     super::CambialSite::on(&self.sites, first),
                 ),
             };
@@ -399,18 +397,23 @@ impl Curve {
         trunk: bool,
         root: bool,
     ) -> (Vec3, Vec3) {
-        let basis = super::super::fluting::CambialBasis::from_seed(self.flute_seed);
-        self.vertex_with_basis(p, angle, slope, trunk, root, &basis, &[])
+        self.vertex_with_sites(
+            p,
+            angle,
+            slope,
+            trunk,
+            root,
+            super::CambialSite::on(&self.sites, 0),
+        )
     }
 
-    fn vertex_with_basis(
+    fn vertex_with_sites(
         &self,
         p: &CurvePoint,
         angle: f64,
         slope: f64,
         trunk: bool,
         root: bool,
-        basis: &super::super::fluting::CambialBasis,
         sites: &[super::CambialSite],
     ) -> (Vec3, Vec3) {
         let (sin, cos) = angle.sin_cos_fixed();
@@ -420,7 +423,7 @@ impl Curve {
             self.cambial_fluting,
             self.spiral_grain,
             self.furrow_depth,
-            basis,
+            sites,
             self.height,
             p.radius,
             p.along,

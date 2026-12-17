@@ -670,7 +670,15 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
     // Build a synthetic curve with one fluted trunk run (r=0.35 m) and one
     // fine twig run (r=0.005 m < WOOD_CURVE_MIN_RADIUS) on limb 3.
     let mut curve = Curve {
-        sites: vec![],
+        sites: vec![telperion_core::surface::CambialSite {
+            first: 0,
+            direction: [0., 0.4, 0.1],
+            along: 2.,
+            span: 0.8,
+            amplitude: 4.,
+            sharpness: -32.,
+            fold: 2.,
+        }],
         points: vec![
             CurvePoint {
                 centre: Vec3::new(0.0, 0.0, 0.0),
@@ -784,7 +792,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         [
             curve.cambial_fluting as f32,
             curve.spiral_grain as f32,
-            ((curve.flute_seed & 0x3FFF) << 10) as f32,
+            curve.furrow_depth as f32,
             (1.0 / curve.height) as f32,
         ],
     );
@@ -843,6 +851,23 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         tris_zero >= 24,
         "close fluted trunk must tessellate finely, got {tris_zero}"
     );
+    // The two endpoint rings are fully resolved here. Remove the Forest
+    // polygon coverage factor before comparing every radius with the sweep.
+    let sides = tris_zero as usize / 2;
+    let (cpu, _) = curve.rings(sides).unwrap();
+    let coverage = (std::f64::consts::PI / sides as f64).cos().sqrt();
+    for (v, p) in verts_zero
+        .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+        .take(2 * sides)
+        .zip(cpu.chunks_exact(3))
+    {
+        let actual = f64::from(v[8]) * coverage;
+        let expected = f64::from(p[0].hypot(p[2]));
+        assert!(
+            (actual - expected).abs() / 0.35 < 0.001,
+            "{actual} vs {expected}"
+        );
+    }
     let mut min_r = f32::INFINITY;
     let mut max_r = 0.0f32;
     for chunk in verts_zero
@@ -1154,6 +1179,17 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
     let r_bot = 10.0 * z_trunk / ppm;
     let r_top = 4.5 * z_trunk / ppm;
     let mut fluted_two_seg = Curve {
+        sites: [1., -1.7]
+            .map(|angle| telperion_core::surface::CambialSite {
+                first: 0,
+                direction: [angle, 0., 0.],
+                along: 4.,
+                span: 0.8,
+                amplitude: 2.,
+                sharpness: -32.,
+                fold: 4.,
+            })
+            .to_vec(),
         points: vec![
             CurvePoint {
                 centre: Vec3::new(0.0, 0.0, 0.0),
@@ -1214,7 +1250,7 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
     };
     let mut ft = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(&mut ft, 0, bounds);
-    ft.trees_mut()[0].curve_shape = [0.85, 0.4, ((7u32 & 0x3FFF) << 10) as f32, 0.25];
+    ft.trees_mut()[0].curve_shape = [0.85, 0.4, 0.0, 0.25];
     ft.sync(gpu);
     let mut fa = ForestCurveArena::new(gpu);
     let fcam = Camera {
@@ -1271,8 +1307,8 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
     );
     let half = mid_verts.len() / 2;
     if !trunk {
-        // Opposite points across the gravity ellipse differ only by the odd
-        // cambial harmonics (`3, 5, 7, 9`). A circular branch or plain oval fails this.
+        // Opposite points on an ellipse have the same radius. The two
+        // unevenly spaced outlets must break that symmetry.
         let mut max_asym = 0.0f32;
         for k in 0..half / 2 {
             let a = mid_verts[k];

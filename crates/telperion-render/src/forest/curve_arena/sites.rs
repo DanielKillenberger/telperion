@@ -74,7 +74,7 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
         && !segments[last..].iter().any(has)
         && tail[count + 1..].iter().all(|row| {
             let v = row.map(f32::from_bits);
-            v.iter().all(|x| x.is_finite()) && v[4] > 0. && v[5] >= 0. && v[6] >= 0.
+            CambialSite::valid_record(v)
         })
 }
 
@@ -91,6 +91,10 @@ pub(super) fn refine(
     let mut marks = Vec::new();
     for site in sites {
         let at = |t: f64| f64::from(site.along) + t * f64::from(site.span);
+        if site.strand() {
+            marks.extend((0..=6).map(|i| at(f64::from(i) / 6.)));
+            continue;
+        }
         // Chord error <= max |profile second derivative| * step² / 8.
         // In normalized coordinates q³ bounds it by 6, q⁵ by 10, and
         // the crease adds 6 * fold / 0.32². Target 1 mm or 0.5% of relief.

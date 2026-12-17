@@ -2,8 +2,7 @@
 use super::{
     build, curve,
     curve::{Curve, CurvePoint, CurveRun},
-    fluting::{self, CambialBasis},
-    SurfaceParams,
+    fluting, SurfaceParams,
 };
 use crate::{
     blend,
@@ -13,6 +12,18 @@ use crate::{
     tree::{Node, Tree},
 };
 use std::f64::consts::TAU;
+
+pub(super) fn specimen(seed: u32) -> Vec<super::CambialSite> {
+    let mut f = Preset::EuropeanBeech.parameters();
+    f.age = 55.;
+    f.skeleton.seed = seed;
+    f.surface.cambial_fluting = 1.;
+    let c = mesh::drawn(&f).unwrap().curve;
+    let trunk = c.runs.iter().find(|r| r.trunk).unwrap();
+    let sites = super::CambialSite::on(&c.sites, trunk.first);
+    assert!(sites.iter().any(|s| s.strand()));
+    sites.to_vec()
+}
 
 fn straight_tapered_tree() -> Tree {
     // 25 rings from y=0..12m tapering smoothly from r=0.40m (mature trunk) to r=0.02m (slender branch).
@@ -41,7 +52,7 @@ fn straight_tapered_tree() -> Tree {
 /// while expressing smooth, irregular, non-periodic musclewood ridges on mature trunks.
 #[test]
 fn cambial_fluting_attenuates_on_thin_branches_and_is_irregular_on_trunks() {
-    let basis = CambialBasis::from_seed(42);
+    let basis = specimen(42);
     // Slender branches & twigs (r <= 0.06 m) and surface roots receive exact zero fluting.
     for (r, is_root) in [
         (0.003, false),
@@ -115,7 +126,7 @@ fn cambial_fluting_attenuates_on_thin_branches_and_is_irregular_on_trunks() {
 /// and longitudinal profile is C^1 smooth with no axial step jumps.
 #[test]
 fn analytical_derivatives_and_longitudinal_smoothness_hold() {
-    let basis = CambialBasis::from_seed(7);
+    let basis = specimen(7);
     let height = 16.0;
     let eps = 1e-6;
     // Test inside the radial onset zone (r = 0.14 m) and on a full mature trunk (r = 0.35 m).
@@ -225,7 +236,7 @@ fn cambial_fluting_varies_organically_across_seeds() {
     let profiles: Vec<Vec<f64>> = seeds
         .iter()
         .map(|&s| {
-            let b = CambialBasis::from_seed(s);
+            let b = specimen(s);
             (0..64)
                 .map(|k| {
                     let theta = TAU * k as f64 / 64.0;
@@ -338,7 +349,7 @@ fn spiral_grain_validation_blend_and_organ_coexistence() {
 
 #[test]
 fn spiral_only_axial_normal_matches_finite_difference_across_furrow_transition() {
-    let basis = CambialBasis::from_seed(13);
+    let basis = specimen(13);
     let (h, r, slope, along, theta, eps) =
         (18.0, 0.05, -0.02, 3.0, std::f64::consts::PI / 15.0, 1e-6);
     let eval =

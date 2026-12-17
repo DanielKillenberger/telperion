@@ -41,7 +41,7 @@ mod packed;
 pub(crate) use packed::{decode_packed_tree, encode_packed_tree, PackedWire};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 7;
+const VERSION: u32 = 8;
 
 struct Writer {
     out: Vec<u8>,
@@ -618,10 +618,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         };
         if first < previous
             || runs.binary_search_by_key(&first, |run| run.first).is_err()
-            || !s.packed().iter().all(|x| x.is_finite())
-            || s.span <= 0.
-            || s.amplitude < 0.
-            || s.sharpness < 0.
+            || !telperion_core::surface::CambialSite::valid_record(s.packed())
         {
             return Err(RenderError::InvalidInput("invalid cambial site".into()));
         }
@@ -767,6 +764,31 @@ mod tests {
         assert!(!built.curve.sites.is_empty());
         let (decoded, _) = decode_tree_mesh(&encode_tree_mesh(&built).unwrap()).unwrap();
         assert_eq!(decoded.curve.sites, built.curve.sites);
+        f.surface.cambial_fluting = 0.8;
+        let active = mesh::drawn(&f).unwrap();
+        let (decoded, _) = decode_tree_mesh(&encode_tree_mesh(&active).unwrap()).unwrap();
+        assert_eq!(decoded.curve.sites, active.curve.sites);
+        assert!(active.curve.sites.iter().any(|s| s.strand()));
+        // Changing socket clearance may change the runs' radius ranking.
+        // Compare each patch at its actual bearer endpoint, not its offset.
+        let patches = |c: &telperion_core::surface::Curve| {
+            let mut rows: Vec<_> = c
+                .sites
+                .iter()
+                .filter(|s| !s.strand())
+                .map(|s| {
+                    let run = &c.runs[c.runs.binary_search_by_key(&s.first, |r| r.first).unwrap()];
+                    let end = c.run_points(run).last().unwrap().centre;
+                    (
+                        [end.x.to_bits(), end.y.to_bits(), end.z.to_bits()],
+                        s.packed().map(f32::to_bits),
+                    )
+                })
+                .collect();
+            rows.sort_unstable();
+            rows
+        };
+        assert_eq!(patches(&active.curve), patches(&built.curve));
     }
 
     #[test]

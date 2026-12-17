@@ -119,11 +119,9 @@ const CAMBIAL_R_HI: f32 = 0.24;
 const FURROW_LOBES: f32 = 5.0;
 const FURROW_R_LO: f32 = 0.028;
 const FURROW_R_HI: f32 = 0.115;
-const MAX_HARMONIC: f32 = 9.0;
-const MUSCLE_WARP: f32 = 0.24;
-const MUSCLE_MEAN_SQ: f32 = 0.14;
-const MAX_WARP_MAG: f32 = 1.21;
-const MAX_AXIAL_DRIFT: f32 = 4.5;
+const STRAND_CURVATURE: f32 = 60.0;
+const SPIRAL_SAMPLING: f32 = 9.0;
+const AXIAL_SAMPLING: f32 = 4.5;
 
 fn cambial_weight_and_deriv(radius: f32, is_root: bool) -> vec2<f32> {
     if (is_root || radius <= CAMBIAL_R_LO) { return vec2<f32>(0.0, 0.0); }
@@ -147,7 +145,7 @@ fn furrow_weight(radius: f32) -> f32 {
 
 // Ring radial depth bound and angular curvature factor (mirrored from fluting::ring_depth_and_bend).
 fn component_depths() -> vec2<f32> {
-    let c = select(0.0, MAX_FLUTE_AMP * cfg.cambial_fluting * MAX_WARP_MAG, cfg.cambial_fluting > 0.0);
+    let c = select(0.0, MAX_FLUTE_AMP * cfg.cambial_fluting, cfg.cambial_fluting > 0.0);
     let f = abs(cfg.flute_extra.x) * max(1.0 - cfg.cambial_fluting, 0.0);
     return vec2<f32>(c, f);
 }
@@ -160,9 +158,8 @@ fn ring_depth_and_bend(radius: f32, is_root: bool) -> vec2<f32> {
     if (depth == 0.0) {
         return vec2<f32>(0.0, 1.0);
     }
-    let nc = MAX_HARMONIC + 1.0;
     let nf = FURROW_LOBES + 1.0;
-    return vec2<f32>(depth, (1.0 + c * 1.48 * nc * nc + f * nf * nf) / (1.0 + depth));
+    return vec2<f32>(depth, (1.0 + c * STRAND_CURVATURE + f * nf * nf) / (1.0 + depth));
 }
 
 // Effective axial phase rate (rad/m) and max depth (mirrored from fluting::twisting_bounds).
@@ -171,8 +168,8 @@ fn twisting() -> vec2<f32> {
     let comps = component_depths();
     let depth = comps.x + comps.y;
     if (comps.x > 0.0) {
-        let spiral_rate = MAX_HARMONIC * TAU * MAX_SPIRAL_TURNS * abs(cfg.spiral_grain) * inv_h;
-        let organic_rate = MAX_AXIAL_DRIFT * inv_h;
+        let spiral_rate = SPIRAL_SAMPLING * TAU * MAX_SPIRAL_TURNS * abs(cfg.spiral_grain) * inv_h;
+        let organic_rate = AXIAL_SAMPLING * inv_h;
         return vec2<f32>(spiral_rate + organic_rate, depth);
     }
     if (comps.y > 0.0) {
@@ -247,7 +244,7 @@ fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
 
 // The CPU's `pieces`: the turn's sag, the cubic's control bound and the
 // twisting lobes', the most of them.
-fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, relief: bool) -> u32 {
+fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: u32) -> u32 {
     let ta = tangent(a);
     let tb = tangent(b);
     let turn = acos(clamp(dot(ta, tb), -1.0, 1.0));
@@ -296,10 +293,12 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, relief:
     if (is_trunk && cfg.collar_count > 0u) {
         winding += cfg_buttress_sag(a.centre.y, b.centre.y);
     }
-    if (CAMBIAL_SITES && relief && hi > 0.035) {
+    if (CAMBIAL_SITES && (flags & 32u) != 0u && hi > 0.035) {
         let ds = b.along - a.along;
         let detail = smoothstep(64.0, 420.0, hi * pixels);
-        winding += (0.18 + 24.0 * hi * hi * detail) * ds * ds / hi;
+        let local = (flags & 64u) != 0u;
+        let curvature = select(c_eff / MAX_FLUTE_AMP * (0.04 + 0.45 * detail), 0.18 + 24.0 * hi * hi * detail, local);
+        winding += curvature * ds * ds / hi;
     }
     let sag = max(span * turn, 6.0 * bent) + winding;
     var m = ceil(sqrt(sag * pixels / (8.0 * error)));
@@ -529,7 +528,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let b = point(c.first + kb);
             let sa = slope(c.first + ka, c.run_first, c.run_count);
             let sb = slope(c.first + kb, c.run_first, c.run_count);
-            let n = pieces(a, b, half, w.trunk, w.root, w.site != 0u);
+            let n = pieces(a, b, half, w.trunk, w.root, c.flags);
             for (var j = 0u; j < n; j++) {
                 let t = f32(j) / f32(n);
                 push(&w, ring_at(hermite(a, b, t), sa + (sb - sa) * t, error, false, w.trunk, w.root), held, write, base);

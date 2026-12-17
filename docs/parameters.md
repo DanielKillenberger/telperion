@@ -161,7 +161,7 @@ How many sides each piece of wood is drawn with. Raising it makes the wood round
 
 ### `/surface/cambialFluting`
 
-Organic longitudinal cambial fluting and sinewy musclewood ridges along mature trunks and major boughs, driven by specimen seed and secondary thickening. Zero leaves stems unfluted; higher values sculpt deeper irregular sinew (hornbeam, fig, old olive) that fades smoothly to round wood on slender branches and twigs.
+Organic cambial fluting forms musclewood ridges like sinew along mature trunks and major boughs. Thickened ridges follow vascular strands from root sectors toward the scaffold branches they feed and fade above each fork. Zero leaves stems unfluted. Slender wood and surface roots stay smooth.
 
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
@@ -171,7 +171,7 @@ Organic longitudinal cambial fluting and sinewy musclewood ridges along mature t
 
 ### `/surface/spiralGrain`
 
-Natural helical spiral grain and twisted trunk vascular flow along the wood, in normalized turns over the tree's height (negative left-handed, positive right-handed; ±1 reaches ±2 full turns). Zero leaves grain straight; turns cambial flutes and bark grain coherently.
+Natural helical spiral grain and twisted trunk vascular flow along the wood, in normalized turns over the tree's height (negative left-handed, positive right-handed; ±1 reaches ±2 full turns). Zero leaves grain straight. Grain twists the bark and bends vascular strands between their anchors.
 
 - real, turns / 2, [-1, 1], default 0
 - read by expand; removed growth path: as the direct build

@@ -164,14 +164,6 @@ pub(super) fn rings_mode(
     } else {
         Vec::new()
     };
-    let owned;
-    let paths = match traced {
-        Some(traced) => &traced.paths,
-        None => {
-            owned = paths(tree)?;
-            &owned
-        }
-    };
     let mut out = Rings {
         chunks: Vec::new(),
         edges,
@@ -182,7 +174,14 @@ pub(super) fn rings_mode(
         #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
         workers: None,
     };
-    if paths.runs.is_empty() {
+    let mut owned = traced.is_none().then(|| paths(tree)).transpose()?;
+    if traced
+        .map(|t| &t.paths)
+        .or(owned.as_ref())
+        .unwrap()
+        .runs
+        .is_empty()
+    {
         return Ok(out);
     }
     tree.validate_solved()?;
@@ -196,6 +195,13 @@ pub(super) fn rings_mode(
             owned_collars = buttress::trunk_collars(tree, height, params);
             &owned_collars[..]
         }
+    };
+    let paths = if let Some(t) = traced {
+        &t.paths
+    } else {
+        let paths = owned.as_mut().unwrap();
+        super::vascular::prepare(tree, paths, params, extra, height, &distance, collars);
+        paths
     };
     out.along = distance.iter().copied().fold(0.0, f64::max);
     let at = Swept {

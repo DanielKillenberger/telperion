@@ -19,7 +19,7 @@ struct Config {
     cambial_fluting: f32,
     spiral_grain: f32,
     height: f32,
-    flute_seed: u32,
+    _pad_seed: u32,
     orthographic: u32,
     culling: u32,
     clusters: u32,

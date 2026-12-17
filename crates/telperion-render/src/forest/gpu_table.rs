@@ -37,7 +37,7 @@ pub(crate) struct ForestTreeGpu {
     pub crown_max_phase: [f32; 4],
     /// 1-cantilever local trunk sway state: `(bend_x, bend_z, gust, inv_height)`.
     pub wind_sway: [f32; 4],
-    /// Cambial fluting cross-section shape: `(cambial_fluting, spiral_grain, packed_seed_furrow, inv_curve_height)`.
+    /// Cambial fluting cross-section shape: `(cambial_fluting, spiral_grain, furrow_depth, inv_curve_height)`.
     pub curve_shape: [f32; 4],
     /// Shared hierarchical wind & detail glide: `(limb_base, limb_count, wind_blend, detail_blend)`.
     pub wind_meta: [f32; 4],

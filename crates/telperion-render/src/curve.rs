@@ -90,7 +90,6 @@ pub(crate) struct CurveGpu {
     /// What the most any view could ask of this tree rests on.
     demand: Demand,
     shape: [f32; 4],
-    flute_seed: u32,
     collars: Vec<TrunkCollar>,
     /// The buffers both views write in turn, and each view's own.
     shared: Option<Shared>,
@@ -153,7 +152,7 @@ fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
         // A ring searches once for its overlapping interval. Prefix maxima
         // cover earlier long shoulders underneath later narrow creases.
         let mut sorted = run.to_vec();
-        sorted.sort_unstable_by(|a, b| (a.along - a.span).total_cmp(&(b.along - b.span)));
+        sorted.sort_unstable_by(|a, b| a.lower().total_cmp(&b.lower()));
         let mut end = f32::NEG_INFINITY;
         for s in sorted {
             let mut row = [0.; SECTION_FLOATS];
@@ -161,7 +160,7 @@ fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
             row[8] = f32::from_bits(run.len() as u32);
             end = end.max(s.along + s.span);
             row[9] = end;
-            row[10] = s.along - s.span;
+            row[10] = s.lower();
             sections.push(row);
         }
     }
@@ -228,7 +227,6 @@ impl CurveGpu {
                 curve.height as f32,
                 curve.furrow_depth as f32,
             ],
-            flute_seed: curve.flute_seed,
             collars: curve
                 .collars
                 .iter()
@@ -294,7 +292,6 @@ impl CurveGpu {
             curve.height as f32,
             curve.furrow_depth as f32,
         ];
-        self.flute_seed = curve.flute_seed;
         self.collars.clear();
         self.collars
             .extend(curve.collars.iter().copied().take(MAX_TRUNK_COLLARS));
@@ -598,12 +595,7 @@ impl CurveGpu {
         let s = self.shape;
         c[32..36].copy_from_slice(&[f(ERROR), s[0].to_bits(), s[1].to_bits(), s[2].to_bits()]);
         let culling = u32::from(v.planes.is_some());
-        c[36..40].copy_from_slice(&[
-            self.flute_seed,
-            u32::from(v.orthographic),
-            culling,
-            self.count,
-        ]);
+        c[36..40].copy_from_slice(&[0, u32::from(v.orthographic), culling, self.count]);
         let b = t.budget;
         c[40..44].copy_from_slice(&[b.vertices, b.tube_indices, b.ribbon_indices, b.rings]);
         let groups = self.count.div_ceil(256).max(1);
