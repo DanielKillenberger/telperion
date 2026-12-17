@@ -516,3 +516,62 @@ fn bark_light(n: vec3f, world: vec3f, colour: vec3f, sample: BarkSample,
     }
     return BarkLight(pigment, direct, rough, mirror, velvet);
 }
+
+
+struct BarkCharts { child: vec3f, parent: vec3f, share: f32 }
+
+fn unpack_coord(word: f32) -> vec2f {
+    let code = bitcast<u32>(word)-0x00800000u;
+    return vec2f(bitcast<f32>((code>>11u)<<12u), f32(code&2047u)*(6.28318530718/2048.0));
+}
+
+fn bark_charts(coord: vec2f, word: f32) -> BarkCharts {
+    if (word < 8589934592.0) { return BarkCharts(vec3f(coord, word), vec3f(0.0), 0.0); }
+    let code = bitcast<u32>(word)-0x50000000u;
+    return BarkCharts(vec3f(unpack_coord(coord.x), wood_radius(word)),
+        vec3f(unpack_coord(coord.y), chart_radius((code>>12u)&4095u)), f32(code>>24u)/31.0);
+}
+
+// Premultiplication keeps ordinary vertices out of the parent chart
+// on mixed triangles. Both azimuths cross the rasterizer as circles.
+fn parent_varying(charts: BarkCharts) -> vec4f {
+    if (charts.share == 0.0) { return vec4f(0.0); }
+    let p = charts.parent;
+    return vec4f(p.x, cos(p.y), sin(p.y), p.z)*charts.share;
+}
+
+struct ParentFrame { surface: vec3f, radius: f32, footprint: vec2f, frame: BarkFrame }
+
+// Mask costly chart generation, then take derivatives in uniform control
+// flow. The second ray march and atlas reads run only on welded fragments.
+fn parent_frame(world: vec3f, weighted: vec4f, share: f32, flow: f32) -> ParentFrame {
+    var p = vec4f(0.0);
+    var circle = vec2f(0.0);
+    var uv = vec4f(0.0);
+    if (share > 0.001) {
+        p = weighted/share;
+        circle = normalize(p.yz);
+        uv = bark_coords_collar(circle, p.x, p.w, flow);
+    }
+    let arc = circle*p.w;
+    let footprint = vec2f(length(dpdx(arc))+length(dpdy(arc)), fwidth(p.x));
+    let frame = BarkFrame(dpdx(world), dpdy(world), dpdx(p.xyz), dpdy(p.xyz),
+        dpdx(circle), dpdy(circle), uv, dpdx(uv), dpdy(uv));
+    return ParentFrame(p.xyz, p.w, footprint, frame);
+}
+
+struct WoodSkin {
+    sample: BarkSample, colour: vec3f, rough: f32, cover: f32, visibility: f32,
+    groove: f32, shade: f32, ridge: f32, uv: vec4f, blend: f32, footprint: vec4f,
+}
+
+fn mix_skin(a: WoodSkin, b: WoodSkin, w: f32) -> WoodSkin {
+    let sample = BarkSample(normalize(mix(a.sample.normal, b.sample.normal, w)),
+        mix(a.sample.height, b.sample.height, w), mix(a.sample.cavity, b.sample.cavity, w),
+        mix(a.sample.detail, b.sample.detail, w));
+    // The last four inputs drive the secondary ridge highlight.
+    return WoodSkin(sample, mix(a.colour, b.colour, w), mix(a.rough, b.rough, w),
+        mix(a.cover, b.cover, w), mix(a.visibility, b.visibility, w), mix(a.groove, b.groove, w),
+        mix(a.shade, b.shade, w), mix(a.ridge, b.ridge, w), mix(a.uv, b.uv, w),
+        mix(a.blend, b.blend, w), mix(a.footprint, b.footprint, w));
+}

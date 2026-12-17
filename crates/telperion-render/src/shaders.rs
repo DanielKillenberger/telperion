@@ -69,7 +69,10 @@ pub(crate) fn foliage() -> String {
 pub(crate) fn wood(smooth: bool) -> String {
     let stages = format!(
         "{}\n{}\n{}\n{}",
-        include_str!("shaders/bark.wgsl"),
+        concat!(
+            include_str!("shaders/chart.wgsl"),
+            include_str!("shaders/bark.wgsl")
+        ),
         include_str!("shaders/plates.wgsl"),
         include_str!("shaders/smooth.wgsl"),
         include_str!("shaders/wood.wgsl")
@@ -136,7 +139,10 @@ pub(crate) fn forest_foliage_select() -> String {
 
 pub(crate) fn forest_wood() -> String {
     lit(concat!(
-        include_str!("shaders/bark.wgsl"),
+        concat!(
+            include_str!("shaders/chart.wgsl"),
+            include_str!("shaders/bark.wgsl")
+        ),
         include_str!("shaders/forest_fell.wgsl"),
         include_str!("shaders/forest_wood.wgsl")
     ))
@@ -167,7 +173,10 @@ pub(crate) fn forest_sky() -> String {
 pub(crate) fn forest_shadow() -> String {
     format!(
         "{MATERIAL_MATH}\n{CASTER}\n{LEAF}\n{WIND}\n{FELL}\n{}",
-        include_str!("shaders/forest_shadow.wgsl")
+        concat!(
+            include_str!("shaders/chart.wgsl"),
+            include_str!("shaders/forest_shadow.wgsl")
+        )
     )
 }
 

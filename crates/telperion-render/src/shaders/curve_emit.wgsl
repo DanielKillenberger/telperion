@@ -127,7 +127,7 @@ fn site_window(tag: u32, along: f32) -> vec2<u32> {
 
 fn fillet_word(i: u32) -> f32 { return sections[i]; }
 
-fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, site: vec2<u32>, fillet: u32) -> array<vec3<f32>, 2> {
+fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, site: vec2<u32>, fillet: u32, chart: ptr<function, vec3f>) -> array<vec3<f32>, 2> {
     let c = cos(angle);
     let s = sin(angle);
     let radial = p.normal * c + p.binormal * s;
@@ -178,7 +178,10 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
     let d_width_ds = (slope + buttress.z * tg.y + relief.z) * profile + r_eff * d_prof_ds;
     let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
     let pos = p.centre + radial * width;
-    if (CAMBIAL_SITES && fillet != 0u) { return weld(pos, p.centre, normalize(normal), contact); }
+    if (CAMBIAL_SITES && fillet != 0u) {
+        *chart = contact_charts(*chart, contact);
+        return weld(pos, p.centre, normalize(normal), contact);
+    }
     return array(pos, normalize(normal));
 }
 
@@ -263,12 +266,13 @@ fn emit_ring(r: u32) {
         for (var k = 0u; k < sides; k++) {
             let angle = TAU * f32(k) / f32(sides);
             var at: array<vec3<f32>, 2>;
+            var chart = vec3f(p.along, angle+grain_shift, p.radius);
             if (section != 0xFFFFFFFFu) {
                 at = cell_vertex(section, index, samples, angle);
             } else {
-                at = tube_vertex(p, angle, slope, is_trunk, is_root, sites, fillet);
+                at = tube_vertex(p, angle, slope, is_trunk, is_root, sites, fillet, &chart);
             }
-            put(v + k, at[0], at[1], p.along, angle + grain_shift, p.radius);
+            put(v + k, at[0], at[1], chart.x, chart.y, chart.z);
         }
         v += sides;
         if ((flags & STRIP) != 0u) { t += zipper(t, previous.x, previous.y, polygon, sides); }

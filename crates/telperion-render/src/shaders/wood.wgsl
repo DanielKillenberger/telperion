@@ -10,21 +10,49 @@ struct Varying {
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     // A circle survives the shared wrap triangle; a scalar angle does not.
+    @location(6) parent: vec4f,
     @location(2) surface: vec3<f32>,
-    @location(3) radius_height_sky: vec3<f32>,
+    @location(3) radius_height_sky: vec4<f32>,
 };
 
 @group(1) @binding(0) var<storage, read> limbs: array<LimbPose>;
 
 // The wood the curve's passes surfaced (fn-208): every attribute a vertex.
+fn displace(pos: vec3f, nrm: vec3f, position: vec3f, v: vec3f) -> vec3f {
+    let coord = v.xy;
+    let radius = v.z;
+    let age = bark_age(radius, max(position.y, 0.0));
+    let furrow = bark_furrow(age);
+    let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
+        * smoothstep(0.0, 1.0, u.lenticel.x);
+    let skin = saturate(lenticels + u.peel.w);
+    let ridge_flow = bark_relief(radius, u.bark_detail.x)
+        * smoothstep(0.012, 0.032, u.bark_detail.x)
+        * (1.0 - smoothstep(0.08, 0.35, skin));
+    return bark_vertex_displacement(
+        pos,
+        normalize(nrm),
+        coord.x,
+        coord.y,
+        radius,
+        u.bark_detail.x,
+        furrow,
+        i32(u.atlas_layers.x),
+        ridge_flow,
+    );
+}
+
 @vertex
 fn vertex(
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
-    @location(2) coord: vec2<f32>,
-    @location(3) radius: f32,
+    @location(2) raw_coord: vec2<f32>,
+    @location(3) raw_radius: f32,
     @location(4) limb: u32,
 ) -> Varying {
+    let charts = bark_charts(raw_coord, raw_radius);
+    let coord = charts.child.xy;
+    let radius = charts.child.z;
     var out: Varying;
     var pos = position;
     var nrm = normal;
@@ -37,30 +65,17 @@ fn vertex(
         nrm = qrot(xform.rot, normal);
     }
     if (!is_clay()) {
-        let age = bark_age(radius, max(position.y, 0.0));
-        let furrow = bark_furrow(age);
-        let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
-            * smoothstep(0.0, 1.0, u.lenticel.x);
-        let skin = saturate(lenticels + u.peel.w);
-        let ridge_flow = bark_relief(radius, u.bark_detail.x)
-            * smoothstep(0.012, 0.032, u.bark_detail.x)
-            * (1.0 - smoothstep(0.08, 0.35, skin));
-        pos = bark_vertex_displacement(
-            pos,
-            normalize(nrm),
-            coord.x,
-            coord.y,
-            radius,
-            u.bark_detail.x,
-            furrow,
-            i32(u.atlas_layers.x),
-            ridge_flow,
-        );
+        var displaced = displace(pos, nrm, position, charts.child);
+        if (charts.share > 0.0) {
+            displaced = mix(displaced, displace(pos, nrm, position, charts.parent), charts.share);
+        }
+        pos = displaced;
     }
     out.clip = u.view_projection * vec4<f32>(pos, 1.0);
     out.normal = nrm;
     out.world = pos;
-    out.radius_height_sky = vec3<f32>(radius, position.y, wood_sky);
+    out.radius_height_sky = vec4<f32>(radius, position.y, wood_sky, charts.share);
+    out.parent = parent_varying(charts);
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
     return out;
 }
@@ -158,24 +173,15 @@ fn bark_parallax(surface: vec3<f32>, sx: vec3<f32>, sy: vec3<f32>, n: vec3<f32>,
     return surface - offset.x * sx - offset.y * sy;
 }
 
-
-fn shade_wood(in: Varying) -> vec4<f32> {
+fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, nx: vec3f, ny: vec3f) -> WoodSkin {
     let base_normal = normalize(in.normal);
-    if (is_clay()) {
-        return vec4<f32>(u.clay.rgb * clay_light(base_normal), 1.0);
-    }
     let radius = in.radius_height_sky.x;
     let circle = normalize(in.surface.yz);
     let arc = circle * radius;
-    let footprint = vec2(length(dpdx(arc)) + length(dpdy(arc)), fwidth(in.surface.x));
-    // Evaluate geometry derivatives before any per-fragment shortcut. WGSL
-    // derivatives require uniform control flow, including in Chromium.
-    let dx = dpdx(in.world);
-    let dy = dpdy(in.world);
-    let nx = dpdx(base_normal);
-    let ny = dpdy(base_normal);
-    let sx = dpdx(in.surface);
-    let sy = dpdy(in.surface);
+    let dx = frame.dx;
+    let dy = frame.dy;
+    let sx = frame.sx;
+    let sy = frame.sy;
     // One low-frequency noise sample per fragment, shared by the whole pixel.
     let mottle_scale = max(u.bark_colour_detail.x, 0.0001);
     var mottle = 1.0;
@@ -199,15 +205,13 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let above = max(in.world.y, 0.0);
     // Concave branch-socket proximity (for dark runoff & crevice AO) and smooth
     // C2 bark-flow swirl around healed knots/collars on mature ridged stems.
-    let socket = socket_contact(base_normal, dx, dy, nx, ny, radius);
+    // The neck turns its normal rapidly even where the bark is flush.
+    let socket = socket_contact(base_normal, dx, dy, nx, ny, radius)
+        * (1.0 - 0.90 * in.radius_height_sky.w);
     let fork_socket = socket * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
         * smoothstep(0.0, 1.0, u.lenticel.x);
     let skin = saturate(lenticels + u.peel.w);
-    let ridge_flow = bark_relief(radius, u.bark_detail.x)
-        * smoothstep(0.012, 0.032, u.bark_detail.x)
-        * (1.0 - smoothstep(0.08, 0.35, skin));
-    let frame = bark_frame_collar(in.world, in.surface, radius, ridge_flow);
     let hit = bark_trace(in.surface, radius, in.world, base_normal, footprint,
         depth * u.bark_structure.z * 1.8, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
     // Ink-thin marks are attached to the outer skin. Moving them down
@@ -285,6 +289,48 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     // without 1-pixel dotted Voronoi seams.
     let groove = scale * (-LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y * dash.y
         + 0.018 * u.plate.x * u.peel.w * identity.z);
+    let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
+        furrow, age, cover, damp);
+    let ridge_mature = bark_relief(radius, u.bark_detail.x)
+        * smoothstep(0.015, 0.032, u.bark_detail.x)
+        * (1.0 - smoothstep(0.08, 0.35, skin));
+    return WoodSkin(sample, colour, rough, cover, visibility, groove, hit.shade,
+        ridge_mature, hit.uv, bark_blend(circle), abs(frame.ux)+abs(frame.uy));
+}
+
+fn shade_wood(in: Varying) -> vec4<f32> {
+    let base_normal = normalize(in.normal);
+    if (is_clay()) {
+        return vec4<f32>(u.clay.rgb * clay_light(base_normal), 1.0);
+    }
+    let radius = in.radius_height_sky.x;
+    let circle = normalize(in.surface.yz);
+    let arc = circle * radius;
+    let footprint = vec2(length(dpdx(arc)) + length(dpdy(arc)), fwidth(in.surface.x));
+    // Evaluate geometry derivatives before any per-fragment shortcut. WGSL
+    // derivatives require uniform control flow, including in Chromium.
+    let dx = dpdx(in.world);
+    let dy = dpdy(in.world);
+    let nx = dpdx(base_normal);
+    let ny = dpdy(base_normal);
+    let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
+        * smoothstep(0.0, 1.0, u.lenticel.x);
+    let skin = saturate(lenticels + u.peel.w);
+    let flow = smoothstep(0.012, 0.032, u.bark_detail.x)
+        * (1.0 - smoothstep(0.08, 0.35, skin));
+    let frame = bark_frame_collar(in.world, in.surface, radius, bark_relief(radius, u.bark_detail.x)*flow);
+    let w = in.radius_height_sky.w;
+    let parent = parent_frame(in.world, in.parent, w, bark_relief(in.parent.w/max(w, 0.001), u.bark_detail.x)*flow);
+    var mat = hero_skin(in, frame, footprint, nx, ny);
+    if (w > 0.001) {
+        var bearer = in;
+        bearer.surface = parent.surface;
+        bearer.radius_height_sky.x = parent.radius;
+        mat = mix_skin(mat, hero_skin(bearer, parent.frame, parent.footprint, nx, ny), w);
+    }
+    let sample = mat.sample;
+    let groove = mat.groove;
+    let recess = max(-sample.height, 0.0);
     let slope_lim = 0.22 * max(length(dx), length(dy));
     let slope = clamp(vec2f(dpdx(groove), dpdy(groove)), vec2f(-slope_lim), vec2f(slope_lim));
     var n = sample.normal;
@@ -297,14 +343,9 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let map_shadow = sunlight_at(in.world, base_normal, in.clip.xy);
     let shadow = min(map_shadow, ss.y);
     let sun = u.sun.rgb * cosine * shadow * (1.0 - u.bark_structure.y * occlusion);
-    let rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
-        furrow, age, cover, damp);
-    let ridge_mature = bark_relief(radius, u.bark_detail.x)
-        * smoothstep(0.015, 0.032, u.bark_detail.x)
-        * (1.0 - smoothstep(0.08, 0.35, skin));
-    let finish = bark_light(n, in.world, colour, sample,
-        rough, u.reflectance.x, shadow, cover,
-        ridge_mature, hit.uv, bark_blend(circle), abs(frame.ux) + abs(frame.uy));
+    let finish = bark_light(n, in.world, mat.colour, sample,
+        mat.rough, u.reflectance.x, shadow, mat.cover,
+        mat.ridge, mat.uv, mat.blend, mat.footprint);
     let to_eye = normalize(u.eye.xyz - in.world);
     var crown_occ = 0.0;
     if (u.crown_shade.w > 0.5) {
@@ -312,13 +353,13 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     } else {
         crown_occ = u.bark_colour_detail.w * depth_in_crown(in.world);
     }
-    let direct = sun * hit.shade * finish.direct;
+    let direct = sun * mat.shade * finish.direct;
     let amb = wood_ambient_ibl(n, crown_occ, u.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n));
     let reflected = ibl_specular(reflect(-to_eye, n), finish.rough);
     let ibl_w = bark_ibl_ggx_weights(dot(n, to_eye), finish.rough, finish.specular);
     let spec_vis = sample.cavity * (1.0 - crown_occ);
     let indirect = (finish.pigment * amb * ibl_w.x + reflected * (ibl_w.y * spec_vis) + finish.velvet * amb) * ss.x;
-    return vec4f(tone((direct + indirect + finish.pigment * bloom_light(in.world,n)) * visibility + veil(in.world)), 1.0);
+    return vec4f(tone((direct + indirect + finish.pigment * bloom_light(in.world, n)) * mat.visibility + veil(in.world)), 1.0);
 }
 
 @fragment

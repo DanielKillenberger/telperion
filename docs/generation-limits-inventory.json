@@ -3589,6 +3589,54 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 0 . 25 * rim )",
+    "classification": "algorithm",
+    "reason": "Tapers skirt support around jumps between adjacent contacts. Changes the blend only, never the number of branches."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 0 . 65 * far )",
+    "classification": "algorithm",
+    "reason": "Tapers skirt support around jumps between adjacent contacts. Changes the blend only, never the number of branches."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 0 . 95 * side )",
+    "classification": "algorithm",
+    "reason": "Tapers skirt support around jumps between adjacent contacts. Changes the blend only, never the number of branches."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( jumps [ ( j + 28 ) % 32 ] )",
+    "classification": "algorithm",
+    "reason": "Tapers skirt support around jumps between adjacent contacts. Changes the blend only, never the number of branches."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( jumps [ ( j + 29 ) % 32 ] )",
+    "classification": "algorithm",
+    "reason": "Tapers skirt support around jumps between adjacent contacts. Changes the blend only, never the number of branches."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( jumps [ ( j + 30 ) % 32 ] )",
+    "classification": "algorithm",
+    "reason": "Tapers skirt support around jumps between adjacent contacts. Changes the blend only, never the number of branches."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( jumps [ ( j + 31 ) % 32 ] )",
+    "classification": "algorithm",
+    "reason": "Tapers skirt support around jumps between adjacent contacts. Changes the blend only, never the number of branches."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". min ( 0 . )",
+    "classification": "algorithm",
+    "reason": "The chord inset corrects concave wall spans only. Convex spans need no inset."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
     "site": "for j in 0 . . 64 {",
     "classification": "algorithm",
     "reason": "Check containment at contacts and intermediate angles."

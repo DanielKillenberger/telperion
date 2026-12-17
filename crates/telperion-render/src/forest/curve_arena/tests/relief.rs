@@ -131,10 +131,43 @@ fn forest_filleted_exit_accepts_parent_normal_at_weld() {
     let raw = vertices(&gpu, &c);
     let at = bytemuck::cast_slice::<_, f32>(&raw)
         .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
-        .find(|v| v[8] > 0. && v[8] < 0.2 && (v[6] - 2.5).abs() < 1e-5 && v[7].abs() < 1e-5)
+        .find(|v| {
+            let ([s, angle, r], _, _) = charts(v);
+            r > 0. && r < 0.2 && (s - 2.5).abs() < 1e-5 && angle.abs() < 1e-5
+        })
         .unwrap();
+    let (child, parent, w) = charts(at);
+    assert_eq!(w, 1.);
+    assert!(
+        (child[2] - 0.12 / (std::f32::consts::PI / 13.).cos().sqrt()).abs() < 0.0002,
+        "{child:?} {parent:?} {at:?}"
+    );
+    assert!((parent[0] - at[1]).abs() < 0.002);
+    assert!((parent[1] - std::f32::consts::FRAC_PI_2).abs() < 0.002);
+    assert!((parent[2] - 0.5).abs() < 0.002);
     assert!(
         (at[0] - 0.5).abs() < 0.00012 && at[1] > 2.14 && at[3] > 0.999,
         "{at:?}"
     );
+}
+
+// Mirror the vertex-stage decode for wood readback. Ordinary vertices
+// and felling faces retain their original chart verbatim.
+fn charts(v: &[f32]) -> ([f32; 3], [f32; 3], f32) {
+    if v[8] < 8589934592.0 {
+        return ([v[6], v[7], v[8]], [0.; 3], 0.);
+    }
+    assert!(v[6..=8].iter().all(|x| x.is_normal()));
+    let code = v[8].to_bits() - 0x50000000;
+    let chart = |word: f32, r: u32| {
+        let bits = word.to_bits() - 0x00800000;
+        let along = f32::from_bits((bits >> 11) << 12);
+        let turn = (bits & 2047) as f32 * (std::f32::consts::TAU / 2048.);
+        [along, turn, 0.3 * r as f32 / (4095 - r) as f32]
+    };
+    (
+        chart(v[6], code & 4095),
+        chart(v[7], (code >> 12) & 4095),
+        (code >> 24) as f32 / 31.,
+    )
 }

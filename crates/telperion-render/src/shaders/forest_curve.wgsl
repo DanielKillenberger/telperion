@@ -773,8 +773,12 @@ fn emit_ring_vertices(
         let nrm = normalize(rad * nw - around * d_width_dtheta - frame[2] * (nw * d_width_ds));
         let pos = p.centre + rad * w;
         var vertex = array(pos, nrm);
-        if (fillet != 0u) { vertex = weld(pos, p.centre, nrm, contact); }
-        write_vertex(v_start + k, vertex[0], vertex[1], p.along, angle + grain_shift, w, clear, tree_id, local_limb, p.sky_vis);
+        var chart = vec3f(p.along, angle+grain_shift, w);
+        if (fillet != 0u) {
+            if (fell_face == 0.0) { chart = contact_charts(chart, contact); }
+            vertex = weld(pos, p.centre, nrm, contact);
+        }
+        write_vertex(v_start + k, vertex[0], vertex[1], chart.x, chart.y, chart.z, clear, tree_id, local_limb, p.sky_vis);
     }
 }
 

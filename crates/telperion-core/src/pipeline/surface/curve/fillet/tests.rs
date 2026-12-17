@@ -157,3 +157,24 @@ fn periodic_handoff_has_shared_slopes_and_no_overshoot() {
     f.meridians[0][12] += 1.;
     assert!(!f.valid());
 }
+
+#[test]
+fn parent_chart_roundtrip_across_the_turn() {
+    let mut circle = (0., 0.);
+    for theta in [-0.011, TAU + 0.011] {
+        for (ds, r) in [(-0.6, 0.35), (0., 0.5), (0.8, 0.75)] {
+            let word = parent_chart(ds, theta, r, 0.5);
+            assert!(word.is_normal() && word > 0.);
+            let code = word.to_bits() - 0x0080_0000;
+            let s = ((code >> 11) & 1023) as f64 - 512.;
+            let radius = (code >> 21) as f64;
+            let angle = (code & 2047) as f64 * TAU / 2048.;
+            assert!((0.5 * s / (512. - s.abs()) - ds).abs() < 0.008);
+            assert!((0.5 * radius / (511. - radius) - r).abs() < 0.005);
+            assert!((angle - theta).cos() > 0.999998);
+            circle.0 += angle.cos();
+            circle.1 += angle.sin();
+        }
+    }
+    assert!(circle.0 > 5.99 && circle.1.abs() < 1e-6);
+}
