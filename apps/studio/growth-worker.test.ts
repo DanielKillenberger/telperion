@@ -283,6 +283,32 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
     return { log, fake, client, stage, runner, pace, held, waits, submittedAges, fakeHit, pickerDisposed: () => pickerDisposed };
   }
 
+  it("retains the worker across forward steps, restarting on rewind and seed edits", async () => {
+    const { log, stage, runner, pace, held, submittedAges } = harness();
+    const scene = under([]);
+    const build = (family: Family) => drawWithWorker(stage, held, "build", family, pace(), runner, scene);
+    await build(aged(1));
+    await build(aged(2));
+    await build(aged(3));
+    expect(submittedAges).toEqual([1, 2, 3]);
+    expect(log.filter(line => line === "worker:begin")).toHaveLength(1);
+    await build(aged(2));
+    const other = aged(3);
+    await build({ ...other, skeleton: { ...other.skeleton, seed: other.skeleton.seed + 1 } });
+    expect(log.filter(line => line === "worker:begin")).toHaveLength(3);
+    expect(submittedAges).toEqual([1, 2, 3, 2, 3]);
+  });
+
+  it("drops an unfinished forward year when paused", async () => {
+    const { stage, runner, pace, held, submittedAges } = harness();
+    await drawWithWorker(stage, held, "build", aged(1), pace(), runner, under([]));
+    let current = true;
+    const next = drawWithWorker(stage, held, "build", aged(2), pace(() => current), runner, under([]));
+    current = false;
+    expect(await next).toBeNull();
+    expect(submittedAges).toEqual([1]);
+  });
+
   it("pipelines step k+1 in the worker before waiting out step k's pacing floor", async () => {
     const { log, stage, runner, pace, held, waits } = harness(2);
     await drawWithWorker(stage, held, "grow", aged(2), pace(), runner);
@@ -476,8 +502,6 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
       setTree: () => { throw new Error("unused"); },
       beginGrowth: () => { throw new Error("unused"); },
       submitStudio: () => ({ foliageInstances: 10, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
-      waiting: () => false,
-      frame: () => {},
     };
     const run = stageRun(stage, held, (p) => ({ ...OAK, age: p.family.age }), {
       growing: (label) => growingStates.push(label),

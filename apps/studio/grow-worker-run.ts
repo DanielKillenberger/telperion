@@ -1,10 +1,11 @@
 import type { Family } from "telperion/presets";
 import { createWoodPicker, type Growth, type Submitted, type WoodPicker } from "@telperion/render";
 import { wire } from "telperion/internal/wire";
-import { isOpen, type CutEvent } from "@telperion/render/environment";
+import { isOpen, OPEN_SKY, type CutEvent } from "@telperion/render/environment";
 import type { GrowthClient, StepPacket } from "./growth-client";
 import {
   FLOOR_MS,
+  LAST_YEAR,
   GROW_STEP_MS,
   WOUND_MS,
   growInAges,
@@ -143,69 +144,6 @@ function hasCutDue(cuts: readonly CutEvent[], madeCount: number, at: number, bef
   return next.year < at || (!before && next.year === at);
 }
 
-/** Pipelined double-buffered open-sky playback (`grow in` or `play the year`):
- *  prefetches step `i+1` in the worker before waiting step `i`'s floor. */
-async function runPipelined(
-  stage: WorkerSubmitStage,
-  held: Held,
-  handle: WorkerGrowthHandle,
-  family: Family,
-  ages: number[],
-  pace: Pace,
-  stepMs: number,
-  unfolding: boolean,
-  runner: WorkerRunner,
-): Promise<Submitted | null> {
-  if (ages.length === 0) return null;
-  let inFlight: Promise<StepPacket> | null = prefetch(runner.worker.step(
-    ages[0],
-    unfolding,
-    runner.windActive(),
-    false,
-  ));
-  let last: Submitted | null = null;
-  try {
-    for (let i = 0; i < ages.length; i += 1) {
-      const at = ages[i];
-      const packet = await inFlight!;
-      inFlight = null;
-      if (!pace.current()) {
-        release(held);
-        return null;
-      }
-      // Start computing step i+1 in the worker BEFORE uploading step i and
-      // waiting out its floor so CPU growth overlaps GPU rendering.
-      if (i + 1 < ages.length) {
-        inFlight = prefetch(runner.worker.step(
-          ages[i + 1],
-          unfolding,
-          runner.windActive(),
-          false,
-        ));
-      }
-      last = stage.submitStudio(family, new Uint8Array(packet.buffer));
-      handle.setCommitted(packet.committed);
-      const shownAt = performance.now();
-      pace.drawn(at, last);
-      if (i + 1 < ages.length) {
-        const remaining = stepMs - (performance.now() - shownAt);
-        if (remaining > 0) await pace.wait(remaining);
-        if (!pace.current()) {
-          swallow(inFlight);
-          inFlight = null;
-          release(held);
-          return null;
-        }
-      }
-    }
-    return last;
-  } catch (error) {
-    swallow(inFlight);
-    release(held);
-    throw error;
-  }
-}
-
 async function advanceCuts(
   runner: WorkerRunner,
   held: Held,
@@ -261,7 +199,9 @@ async function drawSceneWithWorker(
       : kind === "grow"
         ? growInAges(horizon).filter((at) => at > (scene.from ?? 0))
         : yearAges(horizon);
-  const [key, standing] = [wire(family), JSON.stringify(obstacles)];
+  // Age is the requested draw, not part of a retained specimen's identity.
+  const key = wire({ ...family, age: LAST_YEAR });
+  const standing = JSON.stringify(obstacles);
   const makePicker = runner.makePicker ?? createWoodPicker;
   const unfolding = kind === "grow";
   const stepMs = kind === "grow" ? GROW_STEP_MS : FLOOR_MS;
@@ -288,7 +228,7 @@ async function drawSceneWithWorker(
           return null;
         }
       }
-      if (ages[0] > 1 && pace.note) {
+      if (ages[0] > 1 && pace.note && !isOpen(scene.environment)) {
         pace.note(`growing to year ${Math.ceil(ages[0])}`);
         await pace.wait(NOTE_MS);
         if (!pace.current()) {
@@ -331,7 +271,7 @@ async function drawSceneWithWorker(
         if (!(await advanceCuts(runner, held, handle, made, cuts, at, before, pace))) return null;
       }
 
-      const includePick = kind === "build" && i === ages.length - 1;
+      const includePick = kind === "build" && (!isOpen(scene.environment) || !!scene.seek);
       const packet =
         inFlight !== null
           ? await inFlight
@@ -391,43 +331,12 @@ export async function drawWithWorker(
   runner: WorkerRunner,
   scene?: Scene,
 ): Promise<Submitted | null> {
-  if (scene && (!isOpen(scene.environment) || scene.seek || scene.from !== undefined)) {
-    return drawSceneWithWorker(stage, held, kind, family, pace, scene, runner);
-  }
-  if (kind === "build") {
+  // Only one-shot previews (Blend) have no scene to retain.
+  if (!scene && kind === "build") {
     release(held);
     const buffer = await runner.worker.build(wire(family), runner.windActive());
     if (!pace.current()) return null;
     return stage.submitStudio(family, new Uint8Array(buffer));
   }
-
-  const key = wire(family);
-  const whole =
-    isWorkerHandle(held.growth) &&
-    held.growth.committed() === held.growth.horizon() &&
-    held.growth.horizon() > 0;
-  if (kind === "grow" || held.family !== key || held.scene !== null || !whole) {
-    release(held);
-    const horizon = await runner.worker.beginGrowth(key);
-    if (!pace.current()) {
-      runner.worker.release();
-      return null;
-    }
-    held.growth = makeHandle(runner.worker, horizon);
-    held.family = key;
-  }
-
-  const handle = held.growth as WorkerGrowthHandle;
-  const horizon = handle.horizon();
-  return runPipelined(
-    stage,
-    held,
-    handle,
-    family,
-    kind === "grow" ? growInAges(horizon) : yearAges(horizon),
-    pace,
-    kind === "grow" ? GROW_STEP_MS : FLOOR_MS,
-    kind === "grow",
-    runner,
-  );
+  return drawSceneWithWorker(stage, held, kind, family, pace, scene ?? { environment: OPEN_SKY }, runner);
 }

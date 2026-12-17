@@ -40,7 +40,7 @@ import { CollidersControl, useColliders } from "./CollidersControl";
 import { ExportDialog } from "./ExportDialog";
 import { ExportWorkerClient, type SpecimenSnapshot } from "./export-client";
 import { createStage, type Stage } from "@telperion/render/rust-stage";
-import { type Held, type Job, type Kind, type Scene, release, stageRun } from "./grow-in";
+import { type Held, type Job, type Kind, type Scene, LAST_YEAR, release, stageRun } from "./grow-in";
 import { createMorphCoalescer } from "./grow-worker-run";
 import { GrowthWorkerClient } from "./growth-client";
 import { latestBuild } from "@telperion/render/latest-build";
@@ -51,7 +51,7 @@ import { Explorer, transfer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon } from "./Dock";
 import { Environment, EnvironmentBar, SceneSwitch } from "./Environment";
 import { summary } from "./environment";
-import { isOpen } from "@telperion/render/environment";
+import { isOpen, OPEN_SKY } from "@telperion/render/environment";
 import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck, Library } from "./Library";
@@ -268,9 +268,6 @@ export function GrowerDev() {
   );
   const timeRef = useRef<((seconds: number) => void) | null>(null);
   const cancelRef = useRef<(() => void) | undefined>(undefined);
-  /* Whether a pair is up or on its way, for a build that is scheduled now and runs later. */
-  const pairUp = useRef(false);
-  pairUp.current = two.asked !== null;
   const fit = useFit(initialLink.params, {
     working, stats, canvas:canvasRef.current,
     capture: stageRef.current ? read => stageRef.current!.capture(read) : undefined,
@@ -297,7 +294,6 @@ export function GrowerDev() {
     const taken = setParams(next);
     if (taken) {
       lastCommittedSeedRef.current = next.seed;
-      stageRef.current?.frameNext();
     }
     return taken;
   }, [setParams]);
@@ -305,7 +301,6 @@ export function GrowerDev() {
     const taken = restoreParams(next);
     if (taken) {
       lastCommittedSeedRef.current = next.seed;
-      stageRef.current?.frameNext();
     }
     return taken;
   }, [restoreParams]);
@@ -449,11 +444,22 @@ export function GrowerDev() {
      played. A newer one abandons it between its draws. */
   const { restored } = two;
   const metaRef = useRef({ exploring: false, draftName: "", lookName: "", custom: false });
-  const submit = useCallback((next: GrowerParams, kind: Kind, grown?: Scene, onSettled?: () => void) => {
+  const [continuing, setContinuing] = useState(false);
+  const advanced = useRef<GrowerParams | null>(null);
+  const submit = useCallback((next: GrowerParams, kind: Kind | "advance", grown?: Scene, onSettled?: () => void) => {
     if (kind !== "build") {
       stageRef.current?.setColliders?.(null);
     }
-    return cancelRef.current = buildsRef.current?.submit({ params: next, kind, scene: grown }, (submitted) => {
+    // Retain a worker session even under open sky. Blend previews are one-shot.
+    const scene = grown ?? (metaRef.current.exploring ? undefined : { environment: OPEN_SKY });
+    return cancelRef.current = buildsRef.current?.submit({
+      params: next, kind: kind === "advance" ? "build" : kind, scene,
+    }, (submitted) => {
+      if (kind === "advance") {
+        // Commit only after the worker has delivered the visible year.
+        advanced.current = next;
+        setParams(next);
+      }
       setBuildError(null);
       setRefused(false);
       setWorking(next);
@@ -476,23 +482,23 @@ export function GrowerDev() {
         custom: !meta.exploring && meta.custom,
       });
       restored();
-      envRef.current?.succeeded();
+      if (kind !== "advance") envRef.current?.succeeded();
       stageRef.current?.frameIfWaiting();
       onSettled?.();
     }, (error) => {
       /* A scene edit the grower refused is taken back by the editor, which
          says why: the tree and the scene that stood are grown again. */
+      setContinuing(false);
       if (grown && envRef.current?.failed(error)) { onSettled?.(); return; }
       setBuildError(String(error));
       setRefused(true);
       onSettled?.();
     });
-  }, [restored]);
+  }, [restored, setParams]);
 
   const morphRef = useRef<ReturnType<typeof createMorphCoalescer<GrowerParams>> | null>(null);
   if (morphRef.current === null) {
     morphRef.current = createMorphCoalescer<GrowerParams>((next, done) => {
-      if (!pairUp.current) stageRef.current?.frameNext();
       const cancel = submit(next, "build", undefined, done);
       return () => { cancel?.(); };
     });
@@ -505,6 +511,13 @@ export function GrowerDev() {
       return;
     }
     setGrowing(null);
+    const shown = advanced.current;
+    advanced.current = null;
+    if (shown === params && !two.holding && !exploring) {
+      envRef.current?.succeeded();
+      return;
+    }
+    setContinuing(false);
     /* The pair has the canvas: whatever was building or growing in stops
        between its draws, its held growth is let go, and nothing is
        submitted until the way back, which builds these params again. */
@@ -550,7 +563,7 @@ export function GrowerDev() {
     }, BUILD_SETTLE_MS);
     return () => { window.clearTimeout(handle); cancelBuild?.(); };
 
-    /* Outside Blend, frame once off the first real tree. Avoid moving the
+    /* Frame once off the first real tree. Avoid moving the
        camera on each dial edit. A camera that re-frames whenever the
        tree changes size follows the height dial around the room while
        it is being dragged, which reads as the room moving rather than
@@ -611,7 +624,6 @@ export function GrowerDev() {
     if (seed !== null) {
       seedEditingRef.current = true;
       setParams((prev) => ({ ...prev, seed }));
-      stageRef.current?.frameNext();
     }
   }, [setParams]);
 
@@ -631,7 +643,6 @@ export function GrowerDev() {
   /* The age rebuilds through the same engine path as any dial. */
   const setAge = useCallback((age: number, mode: HistoryMode = "replace") => {
     markNav(mode);
-    stageRef.current?.frameNext();
     setParams((prev) => ({ ...prev, family: { ...prev.family, age } }));
   }, [markNav, setParams]);
 
@@ -641,7 +652,6 @@ export function GrowerDev() {
     markNav("push");
     setSeedText(String(seed));
     setParams((prev) => ({ ...prev, seed }));
-    stageRef.current?.frameNext();
   }, [markNav, setParams]);
 
   /* Loads a named tree onto the dials. Every dial, exactly: the panel
@@ -660,16 +670,15 @@ export function GrowerDev() {
     setLookSpecies(null);
     setLookExplicitSeed(null);
     setLinkError(null);
-    applyLook({ ...presetToParams(preset), seed: edited.seed });
+    if (applyLook({ ...presetToParams(preset), seed: edited.seed })) stageRef.current?.frameNext();
     if (mobile) setOpen(false);
   }, [applyLook, edited.seed, markNav, mobile]);
 
   const selectTab = useCallback((next: StudioTab) => {
     if (next === tab) return;
     markNav("push");
-    if (exploring) stageRef.current?.frameNext();
     setTab(next);
-  }, [exploring, markNav, tab]);
+  }, [markNav, tab]);
 
   const enterTwoTrees = useCallback(() => {
     markNav("push");
@@ -716,6 +725,27 @@ export function GrowerDev() {
   const pending = (params !== working && !refused) || two.status !== null || (env.pending && !isolated && !refused);
   const sceneChip = summary(env.environment);
   const age = params.family.age;
+  // Schedule from the last completed year. Cleanup cancels even an in-flight
+  // packet before it can replace the tree the user paused on.
+  useEffect(() => {
+    if (!continuing) return;
+    if (age >= LAST_YEAR || pending || refused || fit.session || two.holding || exploring) {
+      setContinuing(false);
+      return;
+    }
+    let cancel: (() => void) | undefined;
+    const timer = window.setTimeout(() => {
+      const next = { ...params, family: { ...params.family, age: age + 1 } };
+      cancel = submit(next, "advance", isolated ? undefined : envRef.current?.scene({ kind: "grow" }));
+    }, 500);
+    return () => { window.clearTimeout(timer); cancel?.(); };
+  }, [continuing, params, age, pending, refused, fit.session, two.holding, exploring, isolated, submit]);
+
+  const pauseOnEdit = (target: EventTarget) => {
+    if (continuing && target instanceof Element && !target.closest("canvas, .continue-growth")) {
+      setContinuing(false);
+    }
+  };
   const exportBusyReason = !ready
     ? "Starting renderer…"
     : two.asked !== null
@@ -922,7 +952,6 @@ export function GrowerDev() {
     if (action.kind === "studio") {
       markNav("push");
       if (two.asked !== null) two.leave();
-      if (exploring) stageRef.current?.frameNext();
       setTab("Trees");
       setOpen(true);
       return;
@@ -944,9 +973,9 @@ export function GrowerDev() {
       setLookExplicitSeed(null);
       setLinkError(null);
       setTab("Trees");
-      applyLook({ ...presetToParams(presetById(action.presetId)), seed: edited.seed });
+      if (applyLook({ ...presetToParams(presetById(action.presetId)), seed: edited.seed })) stageRef.current?.frameNext();
     }
-  }, [applyLook, edited.seed, exploring, markNav, two]);
+  }, [applyLook, edited.seed, markNav, two]);
 
   const flushShareUrl = useCallback(() => {
     if (seedEditingRef.current) {
@@ -990,7 +1019,8 @@ export function GrowerDev() {
 
   const stage = stageRef.current;
   const paired = two.shown !== null && stage !== null;
-  return <main className={paired ? "gd pair" : `gd${open ? " open" : ""}${exploring ? " exploring" : ""}`}>
+  return <main onPointerDownCapture={e => pauseOnEdit(e.target)} onFocusCapture={e => pauseOnEdit(e.target)}
+    onChangeCapture={e => pauseOnEdit(e.target)} className={paired ? "gd pair" : `gd${open ? " open" : ""}${exploring ? " exploring" : ""}`}>
     <canvas className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/>
     {!paired && <LimbPoke tool={poke} extra={<CollidersControl tool={colliders} />}/>}
@@ -1143,6 +1173,8 @@ export function GrowerDev() {
       view={view} setView={setView} frame={() => stageRef.current?.frame()}
       scene={scene} wind={windStrength => changeScene({windStrength})}
       busy={!ready || pending || refused || env.locked}
+      continuing={continuing} toggleGrowth={() => setContinuing(value => !value)}
+      canContinue={!fit.session && !growing && age < LAST_YEAR}
       play={kind => (isolated ? submit(params, kind) : env.at ? env.play(kind) : submit(params, kind, env.scene({ kind })))}
       marks={env.environment.cuts.map(cut => ({ year: cut.year, label: `Cut at year ${cut.year}`, open: () => {
         selectTab("Scene");

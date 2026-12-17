@@ -24,3 +24,7 @@ Studio controls and worker scheduling only. No new botanical parameters, organs,
 On the base, zooming an 8-year beech at seed 7 and clicking 10y moved camera distance from 3.027 to 7.177 m. Studio requested another frame for age and seed. The worker's one-shot build discards growth. A retained session can grow up to the catalogue age bound and draws at the requested year.
 
 [inferred] Use whole years so Pause can hold a completed tree. Opening another species may frame it. Keep the separate leaf and pair cameras. No open questions.
+
+## Friction
+
+The local queue delayed the dev build by about half a minute and the Rust guards by six minutes. A two-thread, 2 GB scope sufficed for the dev build. Reserve the larger scope for checks that need it. Building Wasm while driving Vite reloaded the page mid-test, costing one browser run. Use a separate server with hot reload off for concurrent checks. Both are local scheduling issues.

@@ -1,5 +1,6 @@
 import type { Family } from "telperion/presets";
 import type { Growth, Submitted } from "@telperion/render";
+import { PARAMETERS } from "telperion/internal/parameters";
 import { wire } from "telperion/internal/wire";
 import { isOpen, type CutEvent, type CutOutcome, type Environment } from "@telperion/render/environment";
 import { drawWithWorker, type WorkerRunner } from "./grow-worker-run";
@@ -22,6 +23,9 @@ import { drawWithWorker, type WorkerRunner } from "./grow-worker-run";
  *  month stays legible (host, 2026-10-14), and the canvas paints it before
  *  the next step holds the thread (fn-353). */
 export const FLOOR_MS = 150;
+
+/** The engine validates the session horizon once. Only the requested years grow. */
+export const LAST_YEAR = PARAMETERS.find(row => row.path === "/age")!.high;
 
 /** Sub-year frame floor during smooth "grow in" playback (`fn-388`): keeps
  *  multi-year shoot extension fluid without dragging. */
@@ -285,13 +289,10 @@ export interface Hooks {
 /** The stage, as a run asks it. */
 export interface Stage extends Grower {
   submitStudio?(family: Family, packet: Uint8Array): Submitted;
-  waiting(): boolean;
-  frame(): void;
 }
 
 /** The stage's run of one request (`latestBuild`'s): `encode` makes the
- *  params the family the renderer takes. A stage still waiting to be framed
- *  follows the tree as it grows. A run a newer request abandoned rejects,
+ *  params the family the renderer takes. A run a newer request abandoned rejects,
  *  and `latestBuild` reports nothing of it. When `runner` is supplied and the
  *  stage supports `submitStudio`, all CPU botanical growth runs off-thread in
  *  the Studio growth Web Worker. */
@@ -304,7 +305,6 @@ export function stageRun<P>(
 ) {
   return async ({ params, kind, scene }: Job<P>, current: () => boolean): Promise<Submitted & { buildMs: number }> => {
     const family = encode(params);
-    const follow = stage.waiting();
     try {
       const started = performance.now();
       if (kind !== "build" && current()) {
@@ -316,7 +316,6 @@ export function stageRun<P>(
         drawn: (at, _, wound) => {
           if (!current()) return;
           hooks.growing(ageLabel(at, params.family.age) + (wound ? ", before the cut" : ""));
-          if (follow) stage.frame();
         },
         note: (text) => { if (current()) hooks.growing(text); },
         cut: (event, outcome) => { if (current()) hooks.cut?.(event, outcome); },

@@ -575,12 +575,12 @@ export async function createStage(
     colliderOverlayStats: () => renderer.colliderOverlayStats?.() ?? null,
     setView: (view) => {
       renderer.setView(view);
+      const wasLeaf = leaf;
       leaf = view === "leaf";
       if (leaf) release();
-      // A view is a different subject - one leaf at generated scale is
-      // centimetres where the tree was metres - so it is framed rather
-      // than looked at from where the whole tree was.
-      frame();
+      // Bare and whole share the branch under inspection, including during
+      // pruning. Only crossing to or from a single leaf changes the subject.
+      if (leaf !== wasLeaf) frame();
       schedule();
     },
     frame,
