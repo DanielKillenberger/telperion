@@ -93,6 +93,7 @@ impl Curve {
     /// Every cluster packed for the GPU, in order.
     pub fn packed_clusters(&self) -> Vec<[u32; CLUSTER_WORDS]> {
         let mut out = Vec::with_capacity(self.clusters.len());
+        let links = self.shoot_links();
         for (i, c) in self.clusters.iter().enumerate() {
             let run = &self.runs[c.run as usize];
             let first = i == 0 || self.clusters[i - 1].run != c.run;
@@ -152,6 +153,9 @@ impl Curve {
                 words[10] = span.windows(2).enumerate().fold(0, |m, (k, p)| {
                     m | (u32::from(f.overlaps(p[0].along, p[1].along)) << k)
                 });
+            }
+            if flags & 128 == 0 {
+                words[10] = links[c.run as usize];
             }
             out.push(words);
         }

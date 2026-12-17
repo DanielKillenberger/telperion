@@ -345,6 +345,8 @@ pub(crate) fn pack_detail_tree_curve(
     let mut segments = Vec::new();
     let mut directory = super::sites::Directory::default();
     let collar_rise = pack_collars(curve, &mut points, true);
+    let links = curve.shoot_links();
+    let mut ranges = vec![0..0; curve.runs.len()];
     let has_coarse = curve
         .runs
         .iter()
@@ -390,6 +392,7 @@ pub(crate) fn pack_detail_tree_curve(
         for &idx in &kept {
             points.push(src[idx].pack());
         }
+        ranges[run_idx] = base as usize..points.len();
         let limb = run_to_limb
             .get(run_idx)
             .copied()
@@ -405,6 +408,9 @@ pub(crate) fn pack_detail_tree_curve(
         if run.root {
             flags |= FLAG_SURFACE_ROOT;
         }
+        if links[run_idx] != 0 {
+            flags |= super::sites::SHOOT;
+        }
         if is_fine {
             flags |= FLAG_FINE_TWIG;
         }
@@ -416,7 +422,11 @@ pub(crate) fn pack_detail_tree_curve(
             });
         }
     }
+    let tail = points.len();
     directory.append(&mut points, &mut segments);
+    if links.iter().any(|l| *l != 0) && !segments.is_empty() {
+        super::sites::append_links(curve, &ranges, &links, tail, &mut points, &mut segments);
+    }
     (points, segments)
 }
 

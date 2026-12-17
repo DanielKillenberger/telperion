@@ -135,8 +135,9 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     let packed = mix(a, b, w);
     // Fine texture develops before the limb can carry projecting plates.
     // Only the macro profile drives parallax and horizon shadow.
-    let skin = smoothstep(0.004, 0.013, radius);
-    let relief = kept * skin * bark_relief(radius, ridge);
+    let mature = smoothstep(0.004, 0.013, radius);
+    let skin = mix(0.45 * kept * (1.0-blur), 1.0, mature);
+    let relief = kept * mature * bark_relief(radius, ridge);
     // Deep crevices cover only part of a texel. Compress the darkest
     // response before lighting so a narrow cut cannot black out its rim.
     let height = packed.z - centre;

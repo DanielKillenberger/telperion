@@ -10,6 +10,7 @@ use crate::{
 use plan::tangent;
 
 pub(super) mod plan;
+mod shoot;
 pub use plan::{Demand, RIBBON};
 
 /// Where the wood is seen from: the eye, the unit direction it looks along,
@@ -112,6 +113,8 @@ struct Ring {
     shape: Option<(u32, usize, usize)>,
     /// Whether it stands at least `RIBBON` pixels in radius.
     tube: bool,
+    socket: Option<shoot::Socket>,
+    pole: f64,
 }
 
 /// The error scales a budget may draw at, finest first.
@@ -132,9 +135,19 @@ impl Curve {
         if !positive(error) || !positive(viewer.pixels_per_metre) || !positive(viewer.near) {
             return Err(Error::InvalidInput("tessellation view or error"));
         }
+        let links = self.shoot_links();
         for scale in SCALES {
             let plans: Vec<_> = (0..self.clusters.len())
-                .filter_map(|c| self.plan(c, viewer, error * scale))
+                .filter_map(|c| {
+                    self.plan_rings(
+                        c,
+                        viewer,
+                        error * scale,
+                        false,
+                        links[self.clusters[c].run as usize],
+                    )
+                    .expect("non-strict plan never fails")
+                })
                 .collect();
             let mut out = Tessellation {
                 scale,
@@ -279,7 +292,12 @@ impl Curve {
             if before || after {
                 for (open, away) in [(!before, -1.0), (!after, 1.0)] {
                     if open {
-                        cap(out, &ring.point, tube_start, ring.sides, away);
+                        let mut end = ring.point;
+                        if away > 0. {
+                            end.centre += tangent(&end) * ring.pole;
+                            end.along += ring.pole;
+                        }
+                        cap(out, &end, tube_start, ring.sides, away);
                     }
                 }
             }
@@ -303,6 +321,9 @@ impl Curve {
                     self.fillet(first),
                 ),
             };
+            let (position, normal) = ring.socket.map_or((position, normal), |s| {
+                s.weld(&ring.point, position, normal)
+            });
             let coord_angle = if ring.shape.is_some() {
                 angle
             } else {

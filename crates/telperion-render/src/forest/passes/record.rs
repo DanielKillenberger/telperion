@@ -272,24 +272,9 @@ impl ForestRenderer {
                 (&self.foliage_selector.steady, false),
                 (&self.foliage_selector.fade, true),
             ] {
-                for (verts, indices, indirect_args, tris) in
-                    self.curve_arena.draw_targets(crossfade)
-                {
-                    let drawn = self.batch.draw_wood_indirect(
-                        &mut pass,
-                        scene_group,
-                        table_group,
-                        shadow_group,
-                        verts,
-                        indices,
-                        indirect_args,
-                        tris,
-                        crossfade,
-                    );
-                    stats.draw_calls += drawn.draw_calls;
-                    stats.triangles = stats.triangles.saturating_add(drawn.triangles);
-                    curve_tris = curve_tris.saturating_add(drawn.triangles);
-                }
+                // Wood has already written its exact depth. Let the
+                // leaf cutouts fill nearer samples before spending bark
+                // lighting on the remaining visible wood.
                 let mut fallback_tris = 0u32;
                 for (&(bucket_id, _), slot) in &fol_pass.slots {
                     if !slot.active() {
@@ -308,6 +293,24 @@ impl ForestRenderer {
                         stats.draw_calls += drawn.draw_calls;
                         fallback_tris = fallback_tris.saturating_add(drawn.triangles);
                     }
+                }
+                for (verts, indices, indirect_args, tris) in
+                    self.curve_arena.draw_targets(crossfade)
+                {
+                    let drawn = self.batch.draw_wood_indirect(
+                        &mut pass,
+                        scene_group,
+                        table_group,
+                        shadow_group,
+                        verts,
+                        indices,
+                        indirect_args,
+                        tris,
+                        crossfade,
+                    );
+                    stats.draw_calls += drawn.draw_calls;
+                    stats.triangles = stats.triangles.saturating_add(drawn.triangles);
+                    curve_tris = curve_tris.saturating_add(drawn.triangles);
                 }
                 let (emitted_inst, emitted_tris) = fol_pass.reported_counts(fallback_tris);
                 stats.foliage_instances = stats.foliage_instances.saturating_add(emitted_inst);

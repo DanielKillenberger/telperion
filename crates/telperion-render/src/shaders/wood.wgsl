@@ -65,7 +65,7 @@ fn vertex(
         pos = xform.pos;
         nrm = qrot(xform.rot, normal);
     }
-    if (!is_clay()) {
+    if (!is_clay() && max(radius, charts.parent.z)>0.025) {
         var displaced = displace(pos, nrm, position, charts.child);
         if (charts.share > 0.0) {
             displaced = mix(displaced, displace(pos, nrm, position, charts.parent), charts.share);
@@ -201,6 +201,13 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let old = mix(u.bark.rgb, u.mature.rgb, age);
     let youth = 1.0 - smoothstep(u.shoot.w, max(2.0 * u.shoot.w, 1e-6), radius);
     let base = select(old, mix(old, u.shoot.rgb, youth), u.shoot.w > 0.0);
+    let grown=smoothstep(0.006,0.013,radius);
+    var shoot:WoodSkin;
+    if (grown<1.0) {
+        shoot=shoot_skin(in.surface,radius,in.world,base_normal,frame,footprint,
+            base*mottle,u.bark.w,youth,i32(u.atlas_layers.x),u.grain.xy,u.lenticel,socket);
+        if (grown<=0.0) {return shoot;}
+    }
     let strength = 0.32 + 0.75 * furrow;
     let scale = smoothstep(1.0, 2.5, radius / max(u.bark_detail.x, 0.0001));
     let depth = parallax_scale(radius, furrow);
@@ -295,8 +302,10 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let ridge_mature = bark_relief(radius, u.bark_detail.x)
         * smoothstep(0.015, 0.032, u.bark_detail.x)
         * (1.0 - smoothstep(0.08, 0.35, skin));
-    return WoodSkin(sample, colour, rough, cover, visibility, groove, hit.shade,
+    let old_skin=WoodSkin(sample, colour, rough, cover, visibility, groove, hit.shade,
         ridge_mature, hit.uv, bark_blend(circle), abs(frame.ux)+abs(frame.uy));
+    if (grown<1.0) {return mix_skin(shoot,old_skin,grown);}
+    return old_skin;
 }
 
 fn shade_wood(in: Varying) -> vec4<f32> {

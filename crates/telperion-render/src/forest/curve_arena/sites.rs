@@ -5,6 +5,52 @@ use telperion_core::surface::{CambialSite, Fillet};
 pub(in crate::forest) const FLAG_DIRECTORY: u32 = 64;
 pub(in crate::forest) const FLAG_SITES: u32 = 32;
 
+pub(super) const SHOOT: u32 = 128;
+
+// A run adds exactly one more point than it adds segments. Thus
+// p0-first_p0-local_segment indexes a dense table even after relocation.
+// Re-locate each original bearer span on the simplified point sequence.
+pub(super) fn append_links(
+    curve: &telperion_core::surface::Curve,
+    ranges: &[std::ops::Range<usize>],
+    links: &[u32],
+    tail: usize,
+    points: &mut Vec<CurvePointGpu>,
+    segments: &mut [CurveSegmentGpu],
+) {
+    if points.len() == tail {
+        segments[0].flags |= FLAG_DIRECTORY;
+        points.push([0; 8]);
+    }
+    let base = points.len();
+    points[tail][2] = (base - tail) as u32;
+    let first = segments[0].p0;
+    for (k, (i, range)) in ranges
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| !r.is_empty())
+        .enumerate()
+    {
+        if k % 8 == 0 {
+            points.push([0; 8]);
+        }
+        if links[i] == 0 {
+            continue;
+        }
+        let parent = &ranges[curve.runs[i].parent as usize];
+        if parent.len() < 2 {
+            continue;
+        }
+        let cap = f32::from_bits(points[range.start][4]);
+        let hi = points[parent.clone()]
+            .partition_point(|p| f32::from_bits(p[4]) < cap)
+            .clamp(1, parent.len() - 1);
+        points[base + k / 8][k % 8] =
+            ((parent.start + hi) as u32 - first) | (links[i] & 0x80000000);
+    }
+    points[tail][0] = (points.len() - tail) as u32;
+}
+
 const FILLET_ROWS: usize = Fillet::WORDS / 8;
 
 #[derive(Default)]
@@ -63,10 +109,10 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
     }
     let has = |s: &CurveSegmentGpu| s.flags & FLAG_SITES != 0;
     let Some(header) = tail.first() else {
-        return !segments.iter().any(has);
+        return !segments.iter().any(|s| s.flags & (FLAG_SITES | SHOOT) != 0);
     };
     let count = header[1] as usize;
-    if header[0] as usize != tail.len() || count == 0 || count >= tail.len() {
+    if header[0] as usize != tail.len() || (count == 0 && header[2] == 0) || count >= tail.len() {
         return false;
     }
     let mut next = count + 1;
@@ -107,7 +153,42 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
         }
         last = end;
     }
-    next == tail.len() && !segments[last..].iter().any(has)
+    if segments[last..].iter().any(has) {
+        return false;
+    }
+    if header[2] == 0 {
+        return next == tail.len() && !segments.iter().any(|s| s.flags & SHOOT != 0);
+    }
+    if header[2] as usize != next {
+        return false;
+    }
+    let first = segments[0].p0;
+    let mut run = 0;
+    for (i, s) in segments.iter().enumerate() {
+        if i > 0 {
+            match s.p0.checked_sub(segments[i - 1].p0) {
+                Some(1) => {}
+                Some(2) => run += 1,
+                _ => return false,
+            }
+        }
+        let Some(row) = tail.get(next + run / 8) else {
+            return false;
+        };
+        let hi = row[run % 8] & 0x7fffffff;
+        if (hi != 0) != (s.flags & SHOOT != 0)
+            || hi
+                > segments
+                    .last()
+                    .unwrap()
+                    .p0
+                    .saturating_sub(first)
+                    .saturating_add(1)
+        {
+            return false;
+        }
+    }
+    next + run / 8 + 1 == tail.len()
 }
 
 // Forest emits endpoint rings. Merge the smooth profile's landmarks

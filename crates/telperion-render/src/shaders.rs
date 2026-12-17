@@ -87,6 +87,7 @@ pub(crate) fn wood_variant(smooth: bool, burls: bool) -> String {
         "{}\n{}\n{}\n{}",
         concat!(
             include_str!("shaders/chart.wgsl"),
+            include_str!("shaders/lenticel.wgsl"),
             include_str!("shaders/bark.wgsl")
         ),
         include_str!("shaders/plates.wgsl"),
@@ -136,6 +137,7 @@ pub(crate) fn curve(sites: bool, burls: bool) -> String {
             concat!(
                 include_str!("shaders/cambium.wgsl"),
                 include_str!("shaders/fillet.wgsl"),
+                include_str!("shaders/shoot.wgsl"),
                 include_str!("shaders/curve_emit.wgsl")
             )
         ),
@@ -154,6 +156,8 @@ pub(crate) fn forest_curve() -> String {
         include_str!("shaders/forest_fell.wgsl"),
         include_str!("shaders/cambium.wgsl"),
         include_str!("shaders/fillet.wgsl"),
+        include_str!("shaders/shoot.wgsl"),
+        include_str!("shaders/forest_shoot.wgsl"),
         include_str!("shaders/forest_curve.wgsl")
     )
     .to_string()
@@ -173,10 +177,12 @@ pub(crate) fn forest_wood() -> String {
         concat!(
             concat!(
                 include_str!("shaders/chart.wgsl"),
+                include_str!("shaders/lenticel.wgsl"),
                 include_str!("shaders/bark.wgsl")
             ),
             include_str!("shaders/forest_fell.wgsl"),
             include_str!("shaders/bark_storage.wgsl"),
+            include_str!("shaders/forest_sunlight.wgsl"),
             include_str!("shaders/forest_wood.wgsl")
         )
     ))
@@ -185,7 +191,10 @@ pub(crate) fn forest_wood() -> String {
 pub(crate) fn forest_foliage() -> String {
     lit(&format!(
         "{LEAF}\n{FELL}\n{}",
-        include_str!("shaders/forest_foliage.wgsl")
+        concat!(
+            include_str!("shaders/forest_sunlight.wgsl"),
+            include_str!("shaders/forest_foliage.wgsl")
+        )
     ))
 }
 

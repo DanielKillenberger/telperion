@@ -42,9 +42,16 @@ pub(super) struct Plan {
 impl Curve {
     /// How cluster `index` is drawn for `viewer` within `error` pixels, or
     /// nothing outside the frustum.
+    #[cfg(test)]
     pub(super) fn plan(&self, index: usize, viewer: &Viewer, error: f64) -> Option<Plan> {
-        self.plan_rings(index, viewer, error, false)
-            .expect("non-strict plan never fails")
+        self.plan_rings(
+            index,
+            viewer,
+            error,
+            false,
+            self.shoot_links()[self.clusters[index].run as usize],
+        )
+        .expect("non-strict plan never fails")
     }
 
     /// How cluster `index` is drawn as closed tubes alone, every ring a
@@ -57,15 +64,16 @@ impl Curve {
         viewer: &Viewer,
         error: f64,
     ) -> Result<Option<Plan>> {
-        self.plan_rings(index, viewer, error, true)
+        self.plan_rings(index, viewer, error, true, 0)
     }
 
-    fn plan_rings(
+    pub(super) fn plan_rings(
         &self,
         index: usize,
         viewer: &Viewer,
         error: f64,
         tubes: bool,
+        link: u32,
     ) -> Result<Option<Plan>> {
         let c = &self.clusters[index];
         let c = &CurveCluster {
@@ -115,6 +123,8 @@ impl Curve {
             }
             let sides = sides_for(exact);
             Ok(Ring {
+                socket: None,
+                pole: 0.,
                 point,
                 slope,
                 sides,
@@ -178,9 +188,41 @@ impl Curve {
                 self.slope(ga, run.first, run.count),
                 self.slope(gb, run.first, run.count),
             );
-            for j in 0..pieces {
-                let t = j as f64 / pieces as f64;
-                rings.push(ring(hermite(a, b, t), sa + (sb - sa) * t, None)?);
+            let rho = a.radius * viewer.pixels_at(a.centre) * (0.5 / error);
+            let socket = if link != 0 && ga == run.first as usize && rho > 2. {
+                let hi = (link & !super::shoot::TIP) as usize;
+                let s =
+                    super::shoot::Socket::new(a, b, &self.points[hi - 1], &self.points[hi], rho);
+                (s.weight > 0.).then_some(s)
+            } else {
+                None
+            };
+            let mut times: Vec<_> = (0..pieces).map(|j| j as f64 / pieces as f64).collect();
+            if let Some(s) = socket {
+                for j in -2..=3 {
+                    let t = s.at + j as f64 * 0.4 * s.step;
+                    if (t * pieces as f64)
+                        .fract()
+                        .min(1. - (t * pieces as f64).fract())
+                        > 1e-4
+                        && t < 1.
+                    {
+                        times.push(t)
+                    }
+                }
+                times.sort_unstable_by(f64::total_cmp);
+            }
+            for t in times {
+                let (p, slope) = if link != 0 && rho > 2. {
+                    super::shoot::taper(a, b, sa, sb, t)
+                } else {
+                    (hermite(a, b, t), sa + (sb - sa) * t)
+                };
+                let mut r = ring(p, slope, None)?;
+                if t > 0. {
+                    r.socket = socket;
+                }
+                rings.push(r);
             }
         }
         let g = first + kept[kept.len() - 1];
@@ -189,6 +231,13 @@ impl Curve {
             self.slope(g, run.first, run.count),
             None,
         )?);
+        if link & super::shoot::TIP != 0 && g + 1 == (run.first + run.count) as usize {
+            let p = self.points[g];
+            super::shoot::crown(
+                &mut rings,
+                p.radius * viewer.pixels_at(p.centre) * (0.5 / error),
+            );
+        }
         Ok(Some(Plan {
             rings,
             first: run.first,
@@ -201,8 +250,16 @@ impl Curve {
     /// once a tree (fn-208, host decision 23): see `Demand::at`.
     pub fn demand(&self) -> Demand {
         let mut d = Demand::default();
+        let links = self.shoot_links();
         for c in &self.clusters {
             d.clusters += 1;
+            let link = links[c.run as usize];
+            if link != 0 {
+                d.shaped += 7;
+                if link & super::shoot::TIP != 0 {
+                    d.shaped += 31;
+                }
+            }
             if self.runs[c.run as usize].section.is_some() {
                 d.shaped += u64::from(c.count);
                 continue;
