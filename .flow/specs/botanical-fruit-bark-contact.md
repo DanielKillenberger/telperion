@@ -17,7 +17,8 @@ pixels as bare wood at x=442, y=865–869. The ripe view covers them.
 The existing seat scales with current radius, while clearance to a
 polygonal bark facet does not. Keep the floret on the same bud and allow
 a sessile fruit to grow out of a seat sized to the mature ovary. Limit
-penetration by the wood radius and current axial half-length. Ease the
+the new seat to the wood radius and 40% of the nominal mature axial
+half-length. Ease it in below the minimum drawable floret scale and the
 correction to zero as pedicel plus rachis reaches one current radius.
 Keep the prior stalked law and all dormant paths.
 

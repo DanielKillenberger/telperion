@@ -479,11 +479,14 @@ fn inflorescence(
         if r == 0. {
             return b.seat;
         }
-        // Facet clearance stays fixed as the fruit grows. A sessile ovary
-        // emerges from a mature-sized seat, at most up to its equator.
-        let socket = 0.40 * mature * smooth(1. - reach(p) / r);
-        let depth = socket.max(0.30 * r * r / (r + p.pedicel + p.rachis));
-        b.seat - heading * depth.min(b.radius).min(r * p.axial_expansion)
+        // A bark facet can stand farther in than the entire young ovary.
+        // Let sessile fruit emerge from a mature-sized seat. Ease it in
+        // below drawable scale and out across one radius of stalk.
+        let sessile = smooth(1. - reach(p) / r) * smooth(widest / LEAST);
+        let socket = 0.40 * mature * p.axial_expansion * sessile;
+        let overlap = 0.30 * r * r / (r + p.pedicel + p.rachis);
+        let depth = overlap.min(r * p.axial_expansion).max(socket);
+        b.seat - heading * depth.min(b.radius)
     });
     // Transport the unloaded radial frame as the axis bends. Choosing
     // another perpendicular from the loaded tangent would flip a cluster
