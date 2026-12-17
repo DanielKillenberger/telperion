@@ -1,4 +1,8 @@
-# Bipinnate secondary rachises — Phase 1 audit
+# Bipinnate secondary rachises
+
+[RTX comparison](RANKS.jpg) · [Final verification](#final-verification)
+
+## Phase 1 audit
 
 17 Dec 2026 · Main Codex gpt-6.3-astra high, requested by operator for design and implementation. Base `eaac34859fa7c1b10d593ec9c22a5c5f1f67d63d`. Source inspection and input checks only. No production edits, measurements or visual verdicts in this phase.
 
@@ -21,10 +25,6 @@ The fern's 2,668 placements belong to 15a at 92 leaflets. Serrations alter a bla
 - `pipeline/stage.rs::prepare` plans rosettes from the raw element before `leaf_element` builds the spray. `executor.rs` also calls `leaf_element` directly. `plan/fronds.rs` boxes and rests one element per placement. `plan/carried.rs` estimates area and reach without building one. Both must cover the same extended shape that is drawn.
 - `pipeline/drawn.rs` packs carried sprays and merges rosette placements with their owners and prefix. Mixed crowns use a single element. `grow/spray.rs` chooses grouping from optical area, switching at ratio 7.5. `grow/foliage_pack.rs` rounds a budget from area again. Varying that input can move the entire crown.
 - `foliage/levels.rs` requires real triangles, decreasing deviations and a finest index list identical to the mesh. Hero selects per level. Forest's `arena/morph.rs` supports wholly disjoint partners or nested collapses. A shared connector alone breaks disjointness. Forest morph storage scales with levels × vertices.
-
-## Proof pending host approval
-
-Record specimen recipes, tests, dormant hashes, space_hash, measured costs, reviewed sheets and live checks here after sign-off.
 
 ## Implementation checkpoint · 17 Dec 2026
 
@@ -66,7 +66,7 @@ The host approved using half the measured clear gap on the original strip ladder
 
 Five focused native tests passed, including the 512-step continuation walk, mirrored face normals and UVs, projected area conservation, and fractional primary count on both sides of the spray grouping threshold (7.49 and 7.51). The host approved the mitigation for the material mismatch. Reduce the axis UV footprint in proportion to the original tissue remaining and scale each pinnule's UV footprint by its own size relative to the existing physical curl amplitudes. No renderer edits.
 
-## Approval follow-up and final measurements
+## First approved build and pre-review measurements
 
 Host-approved physical coordinates and continuous field reach in `001acfb1a`. The carried plan now scales its extra radius with the parameter and applies it only to a real grouped shoot. At 1e−8 the field reach stays within 1e−8 m of the untouched plan and the packed site records still match. The native five tests passed after both changes. No renderer source, shader, preset value or instance format changed. Wire 406 adds a default-zero value in generated metadata and updates catalogue identity fingerprints separately from generated tree data.
 
@@ -162,9 +162,22 @@ Stock `npm run test:render` with RENDER_HEADLESS=1 and Chromium headless shell o
 
 ### Review before final timing
 
-Main Claude Fable 5.2 reviewed c554105af with three lenses, all NEEDS_WORK. Read-only, no changes to the checkout. The fixes below await host judgment. The first timing series and stills above describe that build. Stopped the queued gate and counterbalanced measurement before admission to avoid collecting stale results.
+Main Claude Fable 5.2 reviewed c554105af with three lenses, all NEEDS_WORK. Read-only, no changes to the checkout. The host approved all four core changes on 17 Dec 2026. The first timing series and stills above describe that build. Stopped the queued gate and counterbalanced measurement before admission to avoid collecting stale results.
 
 - All three S1 findings agree. In grow/spray.rs the tiled path takes level 1 for the fine indices on every copy after the first. With four levels that is a filtered strip. The 7.51 test checked aggregate triangle growth only. Check each copy against the blade's index range.
 - Correctness S2. At full continuation caster_shape classifies the all-zero strip as a trailing connector, defeating the shadow scale correction on subsampled casters. The shadow shaders compare the vertex index with this cutoff.
 - Integration S2. The shared baked outline uses the original high-fullness margin even where a small pinnule's local coordinates sample only the base. Check a toothed 15z with base fullness 3. Integration S4 requests a grazing view at half continuation to inspect root contact. Integration S3 requests the module order check in rustfmt.
 - Contracts S2. The u32 check covers finest indices only. With four primary leaflets and the maximum aspect ratio, the joined middle and finest indices can exceed the representable range. Check before allocation. The reviewer also observed a threadlike 15z tip as well as the thin base.
+
+## Final verification
+
+Code revision `d6d05a995` after the three reviews. Base `eaac34859`, wire 406. All Rust, GPU and headless verification used `telperion-heavy 8 --threads 2 --`. The gap filter, tissue area reference, dimensions, seeds, cameras and renderer are unchanged from the first approved build.
+
+- **Correctness, contracts and integration S1.** Tiled sprays now choose their first detailed slice by blade membership. Every close copy has indices in the pinnule range at ratio 7.51. The control side at 7.49 retains its area and shoot length.
+- **Correctness S2.** At all 512 steps the last nonzero surface coordinate reaches the strip tip and stops at the peg. Its transverse value at full division is one f32 epsilon. The axial reach stays zero so the strip cannot flex.
+- **Contracts S2.** Preflight now includes all level ranges. Four leaflets at 1,000 × .0001 m trigger a named memory error before expanding the joined array, even though the finest level alone fits.
+- **Integration S2–S4.** The parent outline loses its three cut depths proportionally as pinnules emerge. The toothed high-fullness case passes at .25, .5 and 1. Verified formatting, including module order. The six pinna tests and eight catalogue tests passed. The native and both Wasm digest lists match the 11 rows per backend above after the fixes. Active Wasm repeated 64 → 224 at 7,424 sites and 1,384 → 4,712 at 874.
+
+Rebuilt and inspected all 64 main RTX PNGs and 48 exploratory fits at 1024². The site, triangle and draw counts match the tables above. [RANKS.jpg](RANKS.jpg) now shows this revision. Inspected the three mirrored angles, five-step walk, both Forest distances, and new 115° oblique checks. See raw/toothed-{0,0.5,1}.png for 15z at base fullness 3 and raw/{15z,poinciana}-half.png for the original half-step views. At full division both ranks are visible and the high-fullness mask no longer cuts them off. The fern's pointed midrib still narrows below a pixel at its base and tip. At .5 the remaining broad blade hides part of one rank at this grazing angle. The open distant crowns show substantially more wood, particularly in the unretuned studies.
+
+The same headless Vulkan adapter (NVIDIA Ampere) ran the revised Studio and async Forest checks. Inspected mature Studio whole and leaf views and active 64-tree growth, movement, stop and 1.5 s later. All 64 matured. The active Creekside run uploaded 12 Heroes during motion (moving p95 16.8 ms), then 12 more after stop, with Hero count increasing from 4 to 15 (rolling p95 66.6 ms). The camera remained still during refinement. Both active browser scripts reported zero errors.
