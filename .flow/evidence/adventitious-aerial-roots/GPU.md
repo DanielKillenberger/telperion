@@ -202,3 +202,23 @@ Surfacing alone, ms
 | establishing-all-hero | 0.84250 (0.84–0.896) | 0.84300 (0.84–0.854) | +0.0593% |
 | establishing-tiered | 0.66800 (0.667–0.669) | 0.66800 (0.666–0.668) | +0.0000% |
 | establishing-tiered-wind | 0.67200 (0.668–0.672) | 0.66700 (0.666–0.668) | -0.7440% |
+
+## Replacement for the reverse block
+
+The last B from BAAB was the only launch in the branch series with a detected competing renderer. Repeat it once with the committed shader, identical camera motion and the same monitoring. Three consecutive 0% readings preceded launch and no competing renderer was detected during the sample. Its total frame p50 values were 5.256, 3.782 and 3.917 ms respectively. With that one replacement the full eight launches yield the following results.
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 5.20900 (5.176–5.386) | 5.22800 (5.18–5.256) | +0.3648% |
+| establishing-tiered | 3.77750 (3.749–3.801) | 3.78100 (3.752–3.808) | +0.0927% |
+| establishing-tiered-wind | 3.93950 (3.917–3.942) | 3.91800 (3.889–3.938) | -0.5458% |
+
+Surfacing alone, ms
+
+| View | A median (min–max) | B median (min–max) | Change |
+|---|---:|---:|---:|
+| establishing-all-hero | 0.84250 (0.84–0.896) | 0.84300 (0.84–0.858) | +0.0593% |
+| establishing-tiered | 0.66800 (0.667–0.669) | 0.66800 (0.668–0.668) | +0.0000% |
+| establishing-tiered-wind | 0.67200 (0.668–0.672) | 0.66800 (0.666–0.668) | -0.5952% |
+
+The monitored ABBA block by itself passes the frame-time target. The combined moving-camera sample exceeds zero in two modes by 0.019 and 0.0035 ms. The ranges overlap, so these differences do not establish a causal slowdown. They also do not demonstrate a nonpositive delta across every measured workload. The fixed-view comparison remains nonpositive in all eleven workloads.
