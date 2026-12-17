@@ -376,7 +376,7 @@ crate::catalogue::rows! {
         pub pinna_continuation: f64 = "pinnaContinuation" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 407,
-            check: input(Site::Rosette, 30, "pinna continuation"),
+            check: input(Site::Rosette, 31, "pinna continuation"),
             applies: "cards, fewer than two whole leaflets, no rachis, spines, mixed crowns or juvenile strips",
             dial: bounded("pinna_continuation", "how strongly each leaflet continues as a secondary rachis bearing pinnules", [0.05, 0.2]),
         },

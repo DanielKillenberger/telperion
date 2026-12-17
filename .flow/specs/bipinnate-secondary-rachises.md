@@ -20,7 +20,7 @@ Let an existing leaflet's midrib persist as a secondary rachis. This pinna carri
 
 ### Proposed law [inferred]
 
-One linear share `/canopy/pinnaContinuation` in [0,1], default 0, consumed by Plan and Expand. Wire 406 on this base. Shift to the next contiguous rank on rebase if a parallel builder lands first. Let d be that share on a non-card compound organ with positive rachis length and at least two whole primary leaflets. Otherwise d = 0. At zero bypass all added work before arithmetic, allocation or random draws. Use the existing seed, spray and leaf frames without consuming a random draw.
+One linear share `/canopy/pinnaContinuation` in [0,1], default 0, consumed by Plan and Expand. Wire 407 after rebase onto `50534dbc5`. Branch rosettes retain wire 406. Let d be that share on a non-card compound organ with positive rachis length and at least two whole primary leaflets. Otherwise d = 0. At zero bypass all added work before arithmetic, allocation or random draws. Use the existing seed, spray and leaf frames without consuming a random draw.
 
 In each leaflet's unscaled local frame let L,W be element length and width. Use the existing blade section centres C(t), interpolating linearly between their midrib points from base to tip. Define the continued axis A(t) = C(t) − Z·0.12dLt², with Z the local face. This is local sag in addition to inherited curl and primary arch. Move each section vertex P to A(t) + (P − C(t))·[1 − d + 0.05d(1 − 0.75t)]. Thus the original tissue narrows to a tapered midrib. Retain its connector and seat. Attach to the drawn piecewise linear axis, including its sag at section endpoints.
 
@@ -59,4 +59,4 @@ On 17 Dec 2026 the host approved four corrections after review. For a tiled spra
 | In | Out | Proof |
 |---|---|---|
 | Shoots and pure fronds | Mixed special organs, new render paths | Native/Wasm, 11 hashes, RTX, live Studio/Forest |
-| Host decision | No merge | Wire 406 and zero dormant overhead |
+| Host decision | No merge | Wire 407 after rebase and zero dormant overhead |
