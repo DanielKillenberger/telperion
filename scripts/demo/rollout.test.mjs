@@ -59,14 +59,14 @@ it("reads a rollout that has only response items", () => {
     line(500, { type: "reasoning", summary: [{ type: "summary_text", text: "Hazel sprouts from the base." }] }),
     line(900, { type: "function_call", name: "shell", call_id: "c1", arguments: JSON.stringify({ command: ["bash", "-lc", "cat hazel.md"] }) }),
     line(1100, { type: "function_call_output", call_id: "c1", output: "# Common hazel" }),
-    line(1500, { type: "function_call", name: "mcp__telperion__get_dials", call_id: "c2", arguments: "{\"filter\":\"form\"}" }),
+    line(1500, { type: "function_call", name: "mcp__telperion__search_parameters", call_id: "c2", arguments: "{\"query\":\"multi stem\"}" }),
     line(1700, { type: "function_call_output", call_id: "c2", output: "{\"rows\":[1,2]}" }),
     line(2000, { type: "message", role: "assistant", content: [{ type: "output_text", text: "Done." }] }),
   ].join("\n");
   expect(parseRollout(old).events).toMatchObject([
     { kind: "user", text: "Fit a hazel." }, { kind: "thinking", text: "Hazel sprouts from the base." },
     { kind: "shell", t: base + 900, end: base + 1100, command: "cat hazel.md", output: "# Common hazel" },
-    { kind: "mcp", server: "telperion", tool: "get_dials", args: { filter: "form" }, result: { rows: [1, 2] } },
+    { kind: "mcp", server: "telperion", tool: "search_parameters", args: { query: "multi stem" }, result: { rows: [1, 2] } },
     { kind: "say", text: "Done." },
   ]);
 });
