@@ -114,3 +114,30 @@ The preliminary preflight with another browser active never entered measurement.
 Reject raw/abba3 too. The final five utilization readings before 17:18:29 were 0/2/0/2/5%, but chrome-headless used 15% SM at 17:19:45 and a second process used 26% at 17:20:37. The last wide B sample had a 3.164 ms p95. There were other headless renders during the pan. Keep no partial results.
 
 Block raw/abba4 stopped on the first A close. The frames example reported contention (p95 2.5 times the median) after five 0% idle readings. The GPU process list included moving_roots as the sample ended. Discarded.
+
+Reject raw/abba5. Concurrent moving_roots reached 49% SM and chrome-headless reached 18%. Stationary wide B had p95 4.481 ms and stationary spruce A reached p95 24.551 ms. The scratch shell also exited with an error after its last run because I updated the idle guard while the file was open.
+
+**Accepted block raw/abba6** on 17 Dec 2026, 17:26:02–17:28:34 CET. Unchanged base eaac34859 and candidate 0a724fc74, with only the evidence commit c231d7d2e added to the checkout. Compare checksums under raw/abba6/sha256. Before starting, 12 consecutive one-second readings of 1, 1, 1, 3, 4, 2, 4, 3, 6, 6, 4 and 4% GPU use. No other render or headless worker recorded SM use by nvidia-smi pmon in this block. This was a shared desktop. Hyprland, an existing Chrome process (12 samples, peak 14%) and MergeFoundry (three samples, peak 2%) appeared alongside the examples. GPU clock 210–1965 MHz including idle. Run order ABBA ABBA AB separately for frames, forest_grove and the moving version. Same profiles, view definitions and sample counts as the baseline. Tier counts, draws and foliage instance counts matched for every view in all repetitions. Every Hero view had valid timestamps, 4× MSAA, scale 1 and zero camera or sun overrun.
+
+Each cell shows the median of five per-run GPU frame p50 values and the full range in milliseconds. The percentage uses B/A minus one. p95 and individual pass columns are medians too. Draw is Hero draw or Forest vegetation. All 14 medians meet ≤0%. The stationary wide ranges overlap. No general speed claim follows from this small margin. Hero close spends slightly more in draw and recovers that cost in surfacing. Median fresh/warm Hero builds were 370.7/100.1 ms in A and 381.3/100.2 ms in B. Eight-tree build and upload for still runs took 1.55/1.49 s A/B and for moving runs 1.59/1.68 s.
+
+|View|A ms [range]|B ms [range]|Δ %|p95 A/B|Draw A/B|Select A/B|Shadow A/B|Surface A/B|
+|---|---|---|---:|---|---|---|---|---|
+|Hero whole|2.5871 [2.5815–2.6022]|2.4315 [2.4259–2.4445]|-6.014|2.7397/2.6076|1.5821/1.5780|0.0100/0.0100|0.0000/0.0000|0.9948/0.8440|
+|Hero close|4.0200 [4.0172–4.0425]|3.7202 [3.7184–3.7412]|-7.458|4.3494/4.0456|2.1934/2.2221|0.0105/0.0108|0.0000/0.0000|1.8163/1.4879|
+|Still establishing-tiered|2.8610 [2.8590–2.8630]|2.7490 [2.7330–2.7630]|-3.915|3.0380/2.7800|2.8580/2.7460|0.0000/0.0000|0.0020/0.0020|0.0000/0.0000|
+|Still establishing-tiered-wind|3.1870 [3.1810–3.1920]|3.0410 [3.0310–3.0550]|-4.581|3.3630/3.2140|2.9910/2.8690|0.0000/0.0000|0.1960/0.1720|0.0000/0.0000|
+|Still wide-tiered|1.0420 [1.0340–1.0470]|1.0330 [1.0280–1.0360]|-0.864|1.0520/1.0410|1.0390/1.0300|0.0000/0.0000|0.0030/0.0030|0.0000/0.0000|
+|Still close-hero-oak|2.8840 [2.8730–2.8890]|2.7280 [2.7190–2.7390]|-5.409|2.9020/2.8660|2.8820/2.7250|0.0000/0.0000|0.0030/0.0020|0.0000/0.0000|
+|Still close-hero-birch|4.0620 [4.0550–4.0690]|3.8620 [3.8460–3.8710]|-4.924|4.2340/4.0460|4.0600/3.8590|0.0000/0.0000|0.0030/0.0030|0.0000/0.0000|
+|Still close-hero-spruce|7.3210 [7.3130–7.3380]|7.0490 [7.0460–7.0570]|-3.715|7.5180/7.2230|7.3190/7.0460|0.0000/0.0000|0.0020/0.0020|0.0000/0.0000|
+|Moving establishing-tiered|3.6270 [3.6110–3.8330]|3.2490 [3.2380–3.2580]|-10.422|4.0800/3.6830|2.8410/2.7200|0.0970/0.0970|0.0030/0.0020|0.6790/0.4170|
+|Moving establishing-tiered-wind|3.9410 [3.9290–3.9520]|3.5510 [3.5330–3.5600]|-9.896|4.2310/3.9410|2.9750/2.8590|0.0970/0.0970|0.1870/0.1750|0.6790/0.4180|
+|Moving wide-tiered|1.6660 [1.6620–1.6790]|1.4350 [1.4310–1.4350]|-13.866|1.9020/1.4560|1.0270/1.0190|0.1060/0.1060|0.1000/0.0830|0.4420/0.2310|
+|Moving close-hero-oak|3.5720 [3.5490–3.5900]|3.1840 [3.1800–3.3550]|-10.862|3.9680/3.5910|2.8320/2.6840|0.0860/0.0840|0.2030/0.1850|0.4350/0.2290|
+|Moving close-hero-birch|5.0720 [5.0410–5.1320]|4.6060 [4.5990–4.9120]|-9.188|5.4390/5.2240|4.0570/3.8370|0.0890/0.0880|0.2480/0.2310|0.6520/0.4340|
+|Moving close-hero-spruce|8.1190 [8.0060–8.1950]|7.6540 [7.6050–7.7660]|-5.727|8.6410/8.1220|7.6300/7.2430|0.0630/0.0620|0.0030/0.0030|0.3830/0.2940|
+
+### Live harness
+
+On 17 Dec the MergeFoundry browser returned null for requestAdapter on Studio and /grove.html. The standalone headless runner raw/live.mjs used Chromium at 1280×900 with Vulkan, unsafe WebGPU enabled and no desktop windows. CDP reported NVIDIA GeForce RTX 3080 via Vulkan 1.4.357, WebGPU vendor nvidia, architecture ampere and no fallback. Studio loaded the European beech with 66,616 foliage instances and its 128×90 canvas sample changed from −1263899815 to 974919638 after orbit and zoom. The eight-tree Grove went from wide (0 Hero, sample 1945119496) to two Hero trees twice, with sample 2051741200 both times. With wind set to zero, drag, W, release and wait. The stopped and 60-frames-later sample matched at 721868936 with two Hero, six Mid and a cached shadow. No console or page exceptions, HTTP errors or failed requests recorded. The page-level screenshots omitted the WebGPU canvas. Canvas hashes and counts came directly from the canvas on the running page.
