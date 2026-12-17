@@ -32,6 +32,14 @@ it("seeds all compiled families twice without duplicates", async () => {
   sql.exec(seed + seed);
   const official = (await (await call("trees?tier=official")).json()).cards;
   expect(official.map((card: { id: string }) => card.id).sort()).toEqual(PRESETS.map(p => p.id).sort());
+  // A Library seeded before Ordinary left the lists holds its row; seeding again retires it.
+  const older = seed.split("\n").find(line => line.startsWith("INSERT INTO trees VALUES ('oregon-white-oak','oregon-white-oak'"))!
+    .replace("('oregon-white-oak','oregon-white-oak'", "('ordinary','ordinary'");
+  sql.exec(older);
+  expect((await (await call("trees/summary")).json()).total).toBe(PRESETS.length + 1);
+  sql.exec(seed);
+  expect((await (await call("trees/summary")).json()).total).toBe(PRESETS.length);
+  expect((await call("trees/ordinary")).status).toBe(404);
   for (const entry of CATALOGUE) validateFamily(entry.family);
   expect((await call("admin/trees/oregon-white-oak", { method: "DELETE", headers: { Authorization: "Bearer test-admin" } })).status).toBe(404);
 });

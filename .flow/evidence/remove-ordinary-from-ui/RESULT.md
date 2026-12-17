@@ -11,6 +11,8 @@ Base `ca8c1f8796f5c7f8d534dcc895e983416a3841a4`, on omarchy, 17 December 2026. S
 | `npx tsc --noEmit` (after the builds) | clean |
 | `npm test` (vitest, all 60 files) | 662 passed, 1 failed on the first run. The failure was this change's own new assertion, placed in a render that shows no cards. It moved to the `Trees` render, and `apps/studio/studio.test.ts` then passed 34 of 34 |
 | `cargo test --profile ci -p telperion-render --lib environment::tests::scenarios` | 5 passed |
+| `npm run test:bindings` (CI's browser bindings probe; after review round 1, S1) | passed: 11 listed species, and `presetById("ordinary")` resolves |
+| `npx vitest run tests/public-library.test.ts` (after S2: reseeding retires an earlier `ordinary` row) | 28 passed |
 
 Scenes moved to European beech (seed 1001):
 

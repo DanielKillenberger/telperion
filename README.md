@@ -384,7 +384,7 @@ git archive 1922505a8a396d73b335974eabf6a9faf33ccd62 .flow/evidence experiments/
 
 ## Species and reproducible specimens
 
-The viewer's species selector exposes every shipped preset: Oregon white oak
+The viewer's species selector lists eleven species: Oregon white oak
 (`oregon-white-oak`, *Quercus garryana*), Norway spruce (`norway-spruce`,
 *Picea abies*), European beech (`european-beech`), silver birch
 (`silver-birch`), date palm (`date-palm`), Yoshino cherry
