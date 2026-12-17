@@ -199,15 +199,19 @@ fn finish(
 fn stamens(p: &BloomParams, e: &mut Element) -> Vec<u32> {
     let count = p.stamens.ceil() as usize;
     let last = p.stamens - count.saturating_sub(1) as f64;
-    let (s, c, width) = corolla::filament(p);
+    let (s, c) = (0.5 * p.open).to_radians().sin_cos_fixed();
     let mut indices = Vec::with_capacity(6 * count);
     for k in 0..count {
         let turn = TAU * (k as f64 + 0.5) / p.stamens;
         let (sin, cos) = turn.sin_cos_fixed();
         let radial = Vec3::new(cos, 0.0, sin);
         let along = Vec3::Y * c + radial * s;
-        let across = Vec3::Y.cross(radial) * (0.5 * width);
+        let across = Vec3::Y.cross(radial) * (0.5 * p.stamen_width);
         let size = if k + 1 == count { last } else { 1.0 };
+        if p.corolla_fusion > 0.0 {
+            corolla::filament(p, e, radial, size, &mut indices);
+            continue;
+        }
         let tip = along * p.stamen_length;
         let first = e.positions.len() as u32;
         for v in [-across, across, tip + across, tip - across] {

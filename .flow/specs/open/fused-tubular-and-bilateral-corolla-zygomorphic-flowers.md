@@ -34,3 +34,13 @@ All parameters sit under `/bloom` (wire-allocated at build time), default `0`, a
 
 - **In scope:** Continuous corolla tube fusion, bilateral upper/lower lip opening and scale modulation in `bloom.rs` + `bloom_params.rs`, LOD level nesting, Wasm/preset metadata, and multi-species botanical proof.
 - **Out of scope:** Species branches, nectar spurs as separate branching organs, new shipped catalogue presets, or shader changes.
+
+## Decision Context
+
+Daniel authorised building the parked spec on 17 Dec 2026. The host selected Main Codex gpt-6.3-astra for CPU geometry and Piniburger Gemini for review. The floret's local +X is ventral. Lower lip emphasis acts through bilateral symmetry. Each parameter changes a developmental proportion within the existing petal organ. Bearing nodes, flowering draws, opening time and seed variation stay with the existing grower.
+
+[Evidence](../../evidence/fused-tubular-and-bilateral-corolla/RESULT.md)
+
+## Digest
+
+No inferred requirements. R1 checks continuous shared geometry, R2 three botanical forms, R3 the existing rendering paths and R4 dormant cost and compatibility. No species branches, new presets or renderer changes. No open design questions.

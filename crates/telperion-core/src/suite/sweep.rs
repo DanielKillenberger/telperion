@@ -84,6 +84,9 @@ const STEPS: usize = 10;
 const HELD: &[&str] = &[
     "/bloom/taper",
     "/bloom/petals",
+    "/bloom/corollaFusion",
+    "/bloom/bilateralSymmetry",
+    "/bloom/lowerLipScale",
     "/bloom/stamenLength",
     "/canopy/clumpSystemOrder",
     "/canopy/limbClumping",

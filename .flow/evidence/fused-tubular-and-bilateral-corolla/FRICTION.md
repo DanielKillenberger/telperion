@@ -1,0 +1,2 @@
+17 Dec 2026 21:44 CET. The isolated base build has waited a minute for 8 GB admission alongside three existing builders. Shared scheduling with estimated release times would make it easier to plan captures. Continuing independent implementation while queued.
+17 Dec 2026 21:50 CET. Candidate build process exited 143 before admission at 4m52s. Base still waiting at 7m. Requeued candidate with the proof build in the same scope.

@@ -414,6 +414,84 @@
     "reason": "A floret past its own stretch of the window is gone: the season, not a limit."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": "if p . corolla_fusion > 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "A positive fraction joins the petal margins. Zero retains the original free blade."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Only the ventral side grows with lower lip emphasis."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( 0 . 65 * p . petal_length )",
+    "classification": "algorithm",
+    "reason": "Scale the throat to both petal breadth and length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( ( 0 . 12 * r ) . atan2_fixed ( height ) )",
+    "classification": "algorithm",
+    "reason": "Keep the filament inside the wall until it reaches the rim."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( 0 . 1 * r )",
+    "classification": "algorithm",
+    "reason": "The inner filament fits the base of the tube."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( 0 . 1 * r + free )",
+    "classification": "algorithm",
+    "reason": "The filament widens as it emerges."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A sector spans one petal or its remaining fraction."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The final lobe grows with the fractional count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "const ROWS : usize = 5 ;",
+    "classification": "algorithm",
+    "reason": "Axial tessellation of one corolla."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "const SIDES : usize = 4 ;",
+    "classification": "algorithm",
+    "reason": "Angular tessellation of one petal sector."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "for row in 0 . . = ROWS {",
+    "classification": "algorithm",
+    "reason": "Sample the basal and terminal rings and the wall between."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "for k in 0 . . = SIDES {",
+    "classification": "algorithm",
+    "reason": "Carry the arc into the petal connector."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "for k in 0 . . SIDES {",
+    "classification": "algorithm",
+    "reason": "Join the margins across one petal arc."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/ground.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
