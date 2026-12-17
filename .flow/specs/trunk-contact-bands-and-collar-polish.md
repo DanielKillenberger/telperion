@@ -32,3 +32,11 @@ In vascular.rs the inherited profile and its angular derivative already pass thr
 ## Boundaries
 
 Main Codex Astra builds by operator choice. No separate security review for this geometry and shader change. No preset edits, added passes, global cavity disable, or change to growth, wind or topology.
+
+## Decision and proof digest
+
+[inferred] Keep distant Madagascar as a preservation control and compare all 12 presets for matching geometry and visual quality. The host approved these interpretations on 17 December. Restrict contact to supported junctions, evaluate curvature once for both charts, and use conservative pruning around the socket. [Measurements and pictures](../evidence/trunk-contact-bands-and-collar-polish/RESULT.md) cover R1–R4 and the camera and browser checks in R5. Independent visual QA follows on the unmerged draft.
+
+## Friction
+
+Finish GPU measurement before starting the full gate to avoid interrupting a stale build. Review the numeric site inventory with the first narrow guard. This host needed the installed headless shell for live Studio. These are verification sequencing and local setup notes.
