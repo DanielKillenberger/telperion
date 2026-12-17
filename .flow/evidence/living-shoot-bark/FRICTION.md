@@ -1,1 +1,2 @@
 - 17 Dec 2026 — The first exploratory performance pair ran into concurrent headless work and desktop rendering. Hero marked the candidate whole view contended. The pair cost about one minute. Reuse the formal idle preflight for future exploratory timing on the shared machine.
+- 17 Dec 2026 — The formal preflight started at 21:28:23 CET. Desktop GPU use stayed high for over three minutes. Released the heavy slot at 21:31:27 so the plate probe could run. Checking utilization before taking the slot would avoid blocking other jobs during idle waits.
