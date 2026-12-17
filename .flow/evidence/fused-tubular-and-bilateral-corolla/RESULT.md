@@ -1,12 +1,12 @@
 # Fused and bilateral corollas
 
-Baseline `03cec2999` includes the linkage change in #277. Main Codex gpt-6.3-astra built the feature on the host's instructions. The three new parameters use wires 408–410 on this base. Older Studio library records fill missing values with zero. No renderer, shader, FFI, UE or budget file changed.
+Integrated baseline `19192a79b` includes #275, #276 and #277. Main Codex gpt-6.3-astra built the feature on the host's instructions. The three new parameters use wires 417–419 on this base. Older Studio library records fill missing values with zero. No renderer, shader, FFI, UE or budget file changed.
 
 ## Checks
 
-The post-review run passed 30 bloom tests and all 28 public-library tests. The 257-step tip walk includes both endpoints. A second sweep checked opposite directed edge uses and consistent inward wall faces at five positive fusion shares, six symmetry settings and seven petal counts, with notches and stamens. That includes filament emergence and near-integer regression cases. The eight catalogue identity checks pass after recording the additional fields in the preset, walk, override and refusal text. Both generated references, all ten catalogue unit checks, the wire sweep, generation-limit guard and shader size guard passed.
+The integrated run passed 42 bloom tests, including a new case checking a closed fruit skin through four fusion shares, and all 669 Node tests. The 257-step tip walk includes both endpoints. A second sweep checked opposite directed edge uses and consistent inward wall faces at five positive fusion shares, six symmetry settings and seven petal counts, with notches and stamens. That includes filament emergence and near-integer regression cases. The eight catalogue identity checks pass after recording the additional fields in the preset, walk, override and refusal text. Both generated references, all ten catalogue unit checks, the wire sweep, generation-limit guard and shader size guard passed.
 
-Wasm size grew from 1,309,949 to 1,321,369 bytes, below 1,338,000. [Wasm check](wasm.mjs) takes an esbuild Node bundle of the revision's browser/core.ts and the revision's release Wasm. It hashes surface, foliage, organ and structure output arrays at seed 42. All twelve SHA-256 lines matched between raw/base/wasm.txt and raw/candidate/wasm.txt. The active Yoshino organ changed. The presets themselves gained three zero-valued metadata fields.
+Wasm measured 1,334,506 bytes on master and 1,346,011 bytes with the three new parameters. Setting only the package build’s Cargo release optimisation to level 2, with the leaf binding still at s, reduced this to 1,298,351 bytes in a 26.72 s build. The ceiling stays 1,338,000. Native profiles are unchanged. [Wasm check](wasm.mjs) takes an esbuild Node bundle of the revision's browser/core.ts and the revision's release Wasm. It hashes surface, foliage, organ and structure output arrays at seed 42. All twelve SHA-256 lines matched between raw/master/wasm.txt and raw/candidate/wasm.txt. The active Yoshino organ changed. The presets themselves gained three zero-valued metadata fields.
 
 ## Capture protocol
 
@@ -67,8 +67,43 @@ mesh telperion-42-0.00 ab27820444ebe873
 mesh laurelin-42-0.00 8e762a2155dc5dc9
 ```
 
-The baseline and revised logs match in full including every draw count. Seed 42 matched all 12 native meshes, 12 Wasm outputs and 24 native PNGs across the Hero and Forest paths. SHA-256 of the twelve newline-terminated native mesh records is `4b51d8aca4c2746effeeb149e8755ca1fbce14e00722e18e96002e520f5c2c0a`. Raw results are in `raw/{base,candidate}/{digest.log,wasm.txt,images}`.
+The baseline and revised logs match in full including every draw count. Seed 42 matched all 12 native meshes, 12 Wasm outputs and 24 native PNGs across the Hero and Forest paths. SHA-256 of the twelve newline-terminated native mesh records is `4b51d8aca4c2746effeeb149e8755ca1fbce14e00722e18e96002e520f5c2c0a`. Raw results are in `raw/{master,candidate}/{digest.log,wasm.txt,images}`.
 
-## Current integration boundary
+## Integration with fruit maturation and updated shoots
 
-The proof above compares with 03cec2999. As of 17 Dec 2026 at 23:04 CET, master 19192a79b includes #276 and #275. Fruit already uses the original three corolla wires and validation ranks. GitHub reported eight local merge conflicts and zero checks on draft #281. The isolated master build ships 1,334,506 B with #277's compression flags. Combined size is unverified. WebGPU Studio restored missing values and displayed 5,152 foliage instances on an NVIDIA Ampere adapter, but the first viewport screenshots were empty, so visual browser proof remains inconclusive.
+Master now owns wires 408–416 and bloom validation ranks 21–25. The integrated flower uses 417–419 and ranks 26–28. Its placement applies gravity orientation after fruit sag. The shared final assembly preserves the pedicel and fruit detail levels. All 78 PNGs and five inspection sheets were regenerated at 86bd213d9 because the shoot update changed the visible surroundings. The same observations hold on the refreshed sheets.
+
+`cargo fmt --all --check`, the two guards, ten catalogue unit tests, the wire sweep, eight identity checks and both reference tests passed. `npm run build`, `node scripts/artifact-budgets.mjs`, `npm test` (669 passes in 60 files), and `npm run test:dist` passed. All 33 distribution cases passed on Node v26.13.1 at seeds 1, 7 and 42. The seed 42 builds took 0.1–1.9 s each. The distribution also handled refusal and recovery, motion, Three.js and field checks. Logs are in raw/merged.log and raw/package.log.
+
+## RTX 3080 dormant timing
+
+**R4 remains open.** The median of the twelve per-preset percentage changes was +0.440% for Hero and +0.176% for Forest. Both exceed the requested 0% maximum. Byte-identical output and workload counts do not establish a timing pass.
+
+Each leg ran the native probe at seed 42, 1024², under `telperion-heavy 8 --threads 2` and the shared GPU lock, in master, candidate, candidate, master order. Initial GPU utilisation was 0%, 3%, 2%, 3%. Each preset contributed three accepted 120-frame vegetation timestamp medians per leg, 288 valid sessions total. The renderer’s contention rule rejected eight sessions, which were repeated and logged in raw/merged-abba.log. Each time below is the median of six accepted session medians. The earlier incomplete run on the old base is excluded.
+
+| Path | Preset | 19192a79b ms | 86bd213d9 ms | Change |
+| --- | --- | ---: | ---: | ---: |
+| hero | ordinary | 0.978944 | 0.983040 | +0.418% |
+| hero | oregon-white-oak | 1.336832 | 1.344000 | +0.536% |
+| hero | norway-spruce | 1.168896 | 1.166848 | -0.175% |
+| hero | scots-pine | 9.985024 | 9.716736 | -2.687% |
+| hero | japanese-maple | 1.665024 | 1.672704 | +0.461% |
+| hero | european-beech | 2.442752 | 2.411520 | -1.279% |
+| hero | silver-birch | 1.738240 | 1.806336 | +3.918% |
+| hero | weeping-willow | 2.180608 | 2.244096 | +2.911% |
+| hero | date-palm | 0.652800 | 0.646656 | -0.941% |
+| hero | yoshino-cherry | 1.385472 | 1.380864 | -0.333% |
+| hero | telperion | 4.298240 | 4.413952 | +2.692% |
+| hero | laurelin | 3.558400 | 3.608576 | +1.410% |
+| forest | ordinary | 0.948224 | 0.949760 | +0.162% |
+| forest | oregon-white-oak | 1.342464 | 1.345024 | +0.191% |
+| forest | norway-spruce | 2.390016 | 2.388480 | -0.064% |
+| forest | scots-pine | 9.060352 | 8.880640 | -1.983% |
+| forest | japanese-maple | 1.561600 | 1.568768 | +0.459% |
+| forest | european-beech | 2.508288 | 2.509824 | +0.061% |
+| forest | silver-birch | 1.350144 | 1.345024 | -0.379% |
+| forest | weeping-willow | 2.064384 | 2.078208 | +0.670% |
+| forest | date-palm | 0.658432 | 0.676352 | +2.722% |
+| forest | yoshino-cherry | 1.297920 | 1.299968 | +0.158% |
+| forest | telperion | 5.499904 | 5.628928 | +2.346% |
+| forest | laurelin | 4.271104 | 4.614656 | +8.044% |
