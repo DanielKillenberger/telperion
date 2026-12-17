@@ -423,11 +423,14 @@ export function GrowerDev() {
      their trees under the open sky whatever it holds. */
   const isolated = exploring || tab === "AI Fit";
   const bounds = stats?.bounds;
+  const framedSubject = useRef<string | null>(null);
   const env = useEnvironment({
     stage: stageRef, held: heldRef, canvas: canvasRef, ready, params,
     apply: next => {
       if (!applyLook(next)) return false;
-      // Scene cards replace the specimen and supply their own viewing side.
+      // The card owns framing from the first draw, even if an edit
+      // interrupts its opening replay before submit reports success.
+      framedSubject.current = null;
       stageRef.current?.frameNext();
       return true;
     },
@@ -448,7 +451,6 @@ export function GrowerDev() {
   /* One request to the stage: the tree built, grown in, or its year
      played. A newer one abandons it between its draws. */
   const { restored } = two;
-  const framedSubject = useRef<string | null>(null);
   const metaRef = useRef({ subject: "", exploring: false, draftName: "", lookName: "", custom: false });
   const [continuing, setContinuing] = useState(false);
   const advanced = useRef<GrowerParams | null>(null);

@@ -351,7 +351,9 @@ it("holds the zoom through rebuilds, growth and pruning views until Reframe", as
   stage.setTree(OREGON_WHITE_OAK);
   stage.frameIfWaiting();
   expect(stage.orbit()).not.toBeNull();
+  stage.frameNext();
   wheel(-2);
+  expect(stage.waiting()).toBe(false);
   const branch = stage.orbit();
   stage.setTree({ ...OREGON_WHITE_OAK, age: 5 });
   stage.setView("bare");

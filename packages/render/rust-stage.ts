@@ -265,7 +265,7 @@ export async function createStage(
   };
   /** A hand moved the camera: the opening pose is no longer the pose. */
   const move = (next: Orbit): void => {
-    opening = false;
+    opening = waitingToFrame = false;
     look(next);
   };
 
