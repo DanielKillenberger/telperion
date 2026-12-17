@@ -72,13 +72,13 @@ The last command is what CI runs on every master change (below); run it by hand 
 
 ## Deploy from CI
 
-`.github/workflows/deploy-site.yml` deploys the site to production (the `master` branch of Pages project `telperion`, serving telperion.killenberger.com) after every green Tests run on a push to master. It checks out the commit that run tested, never master's tip, builds it with `npm run site:build` and runs `npx wrangler@4 pages deploy dist-site --project-name telperion --branch master`. One deploy runs at a time and none is cancelled mid-flight. To redeploy, run `gh workflow run deploy-site.yml -r master` (or another ref, which then becomes production).
+`.github/workflows/deploy-site.yml` deploys the site to production (the `master` branch of Pages project `telperion`, serving telperion.killenberger.com) after every green Tests run on a push to master. It checks out the commit that run tested, never master's tip, builds it with `npm run site:build` and runs `npx wrangler@4 pages deploy dist-site --project-name telperion --branch master`. In both the static and the functions mode, it then deploys the MCP relay Worker `telperion-mcp` from the same commit with `npx wrangler@4 deploy -c workers/mcp/wrangler.mcp.toml` (`docs/remote-mcp-deploy.md`). One deploy runs at a time and none is cancelled mid-flight. To redeploy, run `gh workflow run deploy-site.yml -r master` (or another ref, which then becomes production).
 
 Add these in GitHub, Settings → Secrets and variables → Actions:
 
 | Name | Kind | Value |
 | --- | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | secret | An API token with Account → Cloudflare Pages → Edit (add D1 → Edit once functions deploy) |
+| `CLOUDFLARE_API_TOKEN` | secret | An API token with Account → Cloudflare Pages → Edit, Account → Workers Scripts → Edit and Account → D1 → Edit (the functions deploy binds D1) |
 | `CLOUDFLARE_ACCOUNT_ID` | secret | The Cloudflare account ID that owns project `telperion` |
 | `VITE_TURNSTILE_SITE_KEY` | variable (optional) | The public Turnstile widget key; unset builds the site without it |
 
