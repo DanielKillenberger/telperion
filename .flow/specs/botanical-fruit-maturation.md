@@ -215,3 +215,20 @@ where these checks hold. Report the signed measurement against the
 operator's original ≤0% target separately. The first audit found a spare
 colour slot overwritten on ordinary flowers. Populate it only when an
 active development attribute is present, preserving the normal upload.
+
+## Verification · 17 Dec 2026
+
+[Local results and reproduction](../evidence/botanical-fruit-maturation/RESULT.md)
+include the six RTX studies, the digest table, active costs, the
+dormant comparison and the seven local GPU failures reproduced with
+identical assertion messages on the independent base checkout.
+[Scheduling and test friction](../evidence/botanical-fruit-maturation/FRICTION.md)
+records the queue delays, hidden build hooks and two contended timings.
+
+| Criterion | Evidence |
+| --- | --- |
+| R1 | Growth, sag, closed skin, attachment, repeat and seed tests |
+| R2 | 11/11 SHA-256 matches, identical dormant SPIR-V and 28 draws, −0.00921% aggregate |
+| R3 | Exact packet round-trips, Studio and 8/8 live Forest promotions |
+| R4 | 46 matched views, 3 byte-identical Yoshino controls |
+| R5 | Fable 5.2 SHIP at b72837039, local gate red on seven inherited failures, CI pending |
