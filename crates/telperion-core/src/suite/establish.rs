@@ -94,6 +94,33 @@ fn a_young_palms_stem_waits_at_the_ground() {
     );
 }
 
+#[test]
+fn a_rosette_stem_widens_at_the_ground_with_its_crown() {
+    use telperion_core::pipeline::{build, Request};
+    for (age, plate, initiation) in [(40., 0., 0.), (11., 1., 0.), (18., 1., 1.)] {
+        let mut palm = family("date-palm", 1, age);
+        palm.traits.roots.plate = plate;
+        palm.traits.roots.adventitious_rooting = initiation;
+        let built = build(&palm, Request::drawn()).unwrap();
+        let nodes = &built.skeleton.tree.nodes;
+        let shaft = nodes
+            .iter()
+            .filter(|n| n.stem)
+            .map(|n| n.radius)
+            .fold(0., f64::max);
+        assert!(
+            shaft > 0. && nodes[0].radius >= shaft * 0.95,
+            "age {age}: ground radius {} vs shaft {shaft}",
+            nodes[0].radius
+        );
+        let curve = built.outputs.curve.unwrap();
+        let trunk = curve.runs.iter().find(|run| run.trunk).unwrap();
+        let rings = &curve.points[trunk.first as usize..(trunk.first + trunk.count) as usize];
+        let foot = rings.iter().find(|p| p.centre.y >= 0.).unwrap();
+        assert!(foot.centre.y < 0.001 && foot.radius >= shaft * 0.95);
+    }
+}
+
 /// R2, R3: the fronds a young palm made are small, its crown narrow; at its shipped age the
 /// palm stands as tall as before (21.59 m, its pin), its stem whole in
 /// girth above where it was laid while establishing (1.56 m measured).
