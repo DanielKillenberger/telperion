@@ -11,3 +11,5 @@
 17 Dec 2026 — After 498 s of tests, seven RTX assertions needed an independent base comparison (about two minutes). The gate also lost its process with signal 15 at 18:06:04 during the no-geometry tail. The completed nextest summary survived. Running the tail directly costs another build admission. A known-failure comparison at the same revision and a durable local gate process would separate base failures from queue interruptions.
 
 17 Dec 2026 — During rebase the merged branch had taken both wire 406 and rosette validation rank 30. The second parameter reference build queued over one minute alongside the other focused checks. Checking both ranks together before starting generation avoids the second queue admission.
+
+17 Dec 2026 — After four minutes waiting on CI for the rebase, the combined package exceeded the absolute main Wasm ceiling by 17,378 bytes. Both PRs fit separately. Measuring the package against the combined source before pushing would reveal the collision earlier. The host chose linker compression within the existing ceiling.

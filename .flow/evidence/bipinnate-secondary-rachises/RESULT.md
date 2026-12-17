@@ -229,3 +229,21 @@ The remaining failure was the Laurelin lazy wind map at 91.52 ms against 80 ms, 
 Signal 15 interrupted the gate process after nextest, during the no-geometry tests. Used the commands from the gate for the unfinished tail.
 
 The no-default-features build passed and the accompanying library tests passed 180 with four ignored. The Node suite passed 663 tests across 60 files. TypeScript typechecking passed. PR CI is tracked on the draft's checks tab separately from the local GPU results.
+
+### Combined size on 247841fd5
+
+[Rebased package job](https://github.com/DanielKillenberger/telperion/actions/runs/50149328259/job/154642415116) measured 1,355,378 bytes for `dist/telperion.wasm`, 17,378 above the absolute 1,338,000 ceiling and +3.4% over the CI reference (1,310,878 bytes). [Before rebase](https://github.com/DanielKillenberger/telperion/actions/runs/50116305267) the module was 1,332,997 bytes. The compressed growth path moved from 391,343 to 397,078 bytes. The incremental change fits the 5% per-PR budget. The separate absolute ceiling is an owner decision under `docs/principles.md`.
+
+### Linker compression · 17 Dec 2026
+
+The host approved passing `--compress-relocations` and `--strip-debug` to the linker for the final `telperion-wasm` package only. This removes padding in the code section. The packaging script already removed custom sections. No change to the generator or budgets.
+
+Compared the local packaged module built on `247841fd5` with the local rebuild using the same toolchain and checkout. Brotli uses `scripts/growth-path.mjs` at quality 11 and window 24. The CI and local builds have different raw sizes, so the deltas below compare local to local.
+
+| Module | Raw bytes | Brotli bytes |
+|---|---:|---:|
+| Before | 1,356,082 | 390,794 |
+| After | 1,309,949 | 388,357 |
+| Saved | 46,133 | 2,437 |
+
+The four-file growth path totals 1,327,584 raw and 394,669 Brotli bytes. The Wasm build, package build and all local artifact ceilings passed. The module has 28,051 bytes of headroom. Before and after SHA-256 lists of structure, foliage and motion buffers matched for all 11 shipped presets. Both guards passed, each with two tests and one ignored helper. All 667 npm tests passed across 60 files.
