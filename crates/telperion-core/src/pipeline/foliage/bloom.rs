@@ -136,7 +136,7 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
         e.indices.extend(petal.indices.iter().map(|i| i + offset));
     }
     let filaments = stamens(p, &mut e);
-    let stalks = stalk::append(&mut e);
+    let stalks = stalk::append(&mut e, fruit::active(p) && p.pedicel > 0.);
     let mut deviation = stalk::RACHIS_LEVEL;
     for level in &stalks.rachis {
         let start = e.level_indices.len() as u32;
@@ -315,7 +315,7 @@ fn matrices(
 /// its seat, and the stored box's position code in y.
 struct Ground {
     corners: [Vec3; 8],
-    skin: Vec3,
+    skin: [Vec3; 8],
     tube: f64,
     reach: f64,
     step: f64,
@@ -323,7 +323,6 @@ struct Ground {
 
 impl Ground {
     fn of(e: &Element, p: &BloomParams, step: f64) -> Self {
-        let first = e.positions.first().copied().unwrap_or(Vec3::ZERO);
         let petal_count = if fruit::active(p) {
             e.coords
                 .chunks_exact(2)
@@ -332,29 +331,29 @@ impl Ground {
         } else {
             e.positions.len()
         };
-        let (lo, hi) = e.positions[..petal_count]
-            .iter()
-            .fold((first, first), |(lo, hi), v| {
+        let bounds = |points: &[Vec3]| {
+            let first = points.first().copied().unwrap_or(Vec3::ZERO);
+            let (lo, hi) = points.iter().fold((first, first), |(lo, hi), v| {
                 (
                     Vec3::new(lo.x.min(v.x), lo.y.min(v.y), lo.z.min(v.z)),
                     Vec3::new(hi.x.max(v.x), hi.y.max(v.y), hi.z.max(v.z)),
                 )
             });
-        let corners = std::array::from_fn(|k| {
-            Vec3::new(
-                if k & 1 == 0 { lo.x } else { hi.x },
-                if k & 2 == 0 { lo.y } else { hi.y },
-                if k & 4 == 0 { lo.z } else { hi.z },
-            )
-        });
-        let radius = corners.iter().map(|c| c.length()).fold(0.0, f64::max);
-        let r = if fruit::active(p) {
-            p.petal_length * p.ovary_expansion
-        } else {
-            0.
+            std::array::from_fn(|k| {
+                Vec3::new(
+                    if k & 1 == 0 { lo.x } else { hi.x },
+                    if k & 2 == 0 { lo.y } else { hi.y },
+                    if k & 4 == 0 { lo.z } else { hi.z },
+                )
+            })
         };
-        let skin = Vec3::new(r, 2. * r * p.axial_expansion, r);
-        let radius = radius.max(skin.length());
+        let corners: [Vec3; 8] = bounds(&e.positions[..petal_count]);
+        let skin = bounds(&e.positions[petal_count..]);
+        let radius = corners
+            .iter()
+            .chain(&skin)
+            .map(|c| c.length())
+            .fold(0.0, f64::max);
         Self {
             corners,
             skin,
@@ -486,13 +485,17 @@ fn inflorescence(
         let socket = 0.40 * mature * p.axial_expansion * sessile;
         let overlap = 0.30 * r * r / (r + p.pedicel + p.rachis);
         let depth = overlap.min(r * p.axial_expansion).max(socket);
+        // A flexing pedicel pulls a short-stalked ovary out of its
+        // socket. Sessile and already external seats stay fixed.
+        let pull = fruit::load(r, p.axial_expansion) * p.pedicel * sessile;
+        let depth = depth * (1. - fruit::flex(pull));
         b.seat - heading * depth.min(b.radius)
     });
     // Transport the unloaded radial frame as the axis bends. Choosing
     // another perpendicular from the loaded tangent would flip a cluster
     // when the least aligned coordinate changes.
     let unloaded = (moment > 0.).then(|| Axis::laid(seat, heading, p));
-    let heading = fruit::sag(heading, moment);
+    let heading = fruit::sag(heading, moment, key);
     let encode = |v: f64| (v * 255.).round() as u8;
     let emergence = if bud.is_some() {
         f64::from(encode(grown)) / 255.
@@ -532,9 +535,22 @@ fn inflorescence(
         // The golden angle about the axis, from the bloom's own roll.
         let turn = roll + i as f64 * PI * (3.0 - 5f64.sqrt());
         let radial = normal.rotate(tangent, turn);
-        let (s, c) = p.spread.to_radians().sin_cos_fixed();
-        let stalk = or(tangent * c + radial * s, tangent);
-        let stalk = fruit::sag(stalk, fruit.load * p.pedicel);
+        // As crowded ovaries expand, distal pedicels fan into the
+        // space ahead of the axis. One flower has no neighbours.
+        let crowd = smooth((p.florets - 1.) / p.florets) * smooth(fruit.scale);
+        let fan = 1. - crowd * t.powi(3);
+        let (s, c) = (p.spread * fan).to_radians().sin_cos_fixed();
+        let initial = or(tangent * c + radial * s, tangent);
+        let torque = fruit.load * p.pedicel;
+        let mut stalk = fruit::sag(initial, torque, floret);
+        if let Some(b) = bud.filter(|_| torque > 0.) {
+            // A loaded ovary rests against the supporting limb. Allow
+            // its swelling shoulder room before the axis hangs plumb.
+            let radius = p.petal_length * p.ovary_expansion * fruit.scale;
+            let lever = reach(p) + 0.5 * radius * p.axial_expansion;
+            let support = radius / lever * fruit::flex(torque);
+            stalk = or(stalk + b.outward * support, initial);
+        }
         let point = at + stalk * p.pedicel;
         let point = if bud.is_some() {
             seat.lerp(point, emergence)
@@ -560,14 +576,7 @@ fn inflorescence(
                 let petals = g
                     .corners
                     .map(|c| c * (f64::from(encode(petals / size)) / 255.));
-                let r = g.skin * (f64::from(skin) / 255.);
-                let skin = std::array::from_fn(|k| {
-                    Vec3::new(
-                        if k & 1 == 0 { -r.x } else { r.x },
-                        if k & 2 == 0 { 0. } else { r.y },
-                        if k & 4 == 0 { -r.z } else { r.z },
-                    )
-                });
+                let skin = g.skin.map(|c| c * (f64::from(skin) / 255.));
                 span.floret(seat, (at, g.tube), m, &petals);
                 span.floret(seat, (at, g.tube), m, &skin);
             }

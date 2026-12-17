@@ -465,21 +465,22 @@ fn fruit_follows_the_floret_through_set_ripening_and_shedding() {
         .filter(|(_, c)| c[0] == 2.)
         .map(|(i, _)| i)
         .collect();
-    assert!(skin.len() > 100);
-    let centre = Vec3::Y * (p.petal_length * p.ovary_expansion * p.axial_expansion);
+    assert_eq!(skin.len(), 266);
+    let mut volume = 0.;
     let mut edges = std::collections::BTreeMap::new();
     for tri in e.indices.as_chunks::<3>().0 {
         if tri[0] < skin[0] as u32 {
             continue;
         }
         let [a, b, c] = tri.map(|v| e.positions[v as usize]);
-        assert!((b - a).cross(c - a).dot(a - centre) > 0.);
+        assert!((b - a).cross(c - a).length() > 0.);
+        volume += a.dot(b.cross(c));
         for k in 0..3 {
             let (i, j) = (tri[k], tri[(k + 1) % 3]);
-            *edges.entry((i.min(j), i.max(j))).or_insert(0) += 1;
+            assert!(edges.insert((i, j), ()).is_none());
         }
     }
-    assert!(!edges.is_empty() && edges.values().all(|&n| n == 2));
+    assert!(volume > 0. && edges.keys().all(|&(i, j)| edges.contains_key(&(j, i))));
     let at = |advance: f64| place(&tree, &p, Some((0.9 + advance).rem_euclid(1.))).unwrap();
     let flower = at(0.);
     assert_eq!(flower.development, [[255, 0, 0, 255]]);
@@ -493,7 +494,7 @@ fn fruit_follows_the_floret_through_set_ripening_and_shedding() {
     let length = |inst: &Instances| {
         (inst.organ_vertex(&e, 0, *skin.last().unwrap()) - inst.position(0)).length()
     };
-    assert!((length(&ripe) - 2. * centre.y).abs() < 1e-4);
+    assert!((length(&ripe) - e.positions[*skin.last().unwrap()].y).abs() < 1e-4);
     assert!(length(&ripe) > length(&green) && length(&ripe) > length(&shed));
     assert!(ripe.position(0).y < green.position(0).y);
     assert!(at(0.85).is_empty());
@@ -579,4 +580,82 @@ fn sessile_fruit_meets_the_flare_chord_while_green_and_ripe() {
     let depth = 0.30 * 0.02 * 0.02 / (0.02 + p.pedicel);
     let base = seat - tree.wood_blooms[0].outward * depth;
     assert!((long.position(0).distance(base) - p.pedicel).abs() < 1e-5);
+}
+
+#[test]
+fn fruit_shoulders_neck_and_ribs_follow_differential_growth() {
+    let sample = |expansion, aspect, petals| {
+        let e = element(&BloomParams {
+            fruit_set: 1.,
+            petal_length: 0.012,
+            ovary_expansion: expansion,
+            axial_expansion: aspect,
+            petals,
+            ..Default::default()
+        })
+        .unwrap();
+        let skin = &e.positions[e.positions.len() - 266..];
+        assert_eq!(skin[0], Vec3::ZERO);
+        assert!(skin[1..25].iter().all(|v| v.y < 0.));
+        assert!(skin[241..265].iter().any(|v| v.y > skin[265].y));
+        let ring = |i: usize| {
+            skin[1 + (i - 1) * 24..1 + i * 24]
+                .iter()
+                .map(|v| v.x.hypot(v.z) / (0.012 * expansion))
+        };
+        (
+            ring(3).fold(0., f64::max),
+            ring(6).fold(0., f64::max) - ring(6).fold(1., f64::min),
+        )
+    };
+    let round = sample(2.8, 0.9, 5.);
+    let neck = sample(1., 1.75, 5.);
+    let pod = sample(3., 2.35, 5.);
+    assert!(neck.0 < round.0 * 0.4);
+    assert!(pod.1 > 0.25 && round.1 < 0.1);
+    for petals in [4.99999, 5.00001] {
+        assert!((sample(3., 2.35, petals).1 - pod.1).abs() < 1e-5);
+    }
+}
+
+#[test]
+fn fruit_load_buckles_upright_stalks_in_their_own_plane() {
+    assert_eq!(fruit::sag(Vec3::Y, 0., 5), Vec3::Y);
+    let light = fruit::sag(Vec3::Y, 0.01, 5);
+    let heavy = fruit::sag(Vec3::Y, 0.2, 5);
+    assert!(light.y > 0. && light.y < 1. && heavy.y < -0.9);
+    assert_ne!(heavy, fruit::sag(Vec3::Y, 0.2, 7));
+}
+
+#[test]
+fn fruit_on_short_wood_stalks_hangs_clear_of_the_limb() {
+    let mut tree = stem(1, 1.);
+    let radius = 0.15;
+    tree.wood_blooms.push(crate::tree::WoodBloom {
+        bloom: tree.blooms.pop().unwrap(),
+        key: 7,
+        origin: Vec3::Y,
+        seat: Vec3::new(radius, 1., 0.),
+        outward: Vec3::new(1., 0., 0.),
+        radius,
+    });
+    let p = BloomParams {
+        fruit_set: 1.,
+        pedicel: 0.023,
+        spread: 9.,
+        petal_length: 0.0126,
+        ovary_expansion: 3.65,
+        axial_expansion: 2.35,
+        season_advance: 0.55,
+        scatter: 0.,
+        ..Default::default()
+    };
+    let placed = place(&tree, &p, None).unwrap();
+    let m = placed.matrix(0);
+    assert!(m[5] < -0.7 && m[4] > 0.4);
+    let e = element(&p).unwrap();
+    let skin = e.positions.len() - 266;
+    for v in skin..e.positions.len() {
+        assert!(placed.organ_vertex(&e, 0, v).x >= radius);
+    }
 }

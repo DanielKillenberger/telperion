@@ -26,7 +26,7 @@ use std::f64::consts::TAU;
 /// The sides of a stalk's section.
 pub const SIDES: u32 = 3;
 /// The rachis's rings, one at each of the axis's points (`bloom.rs`'s
-/// `SEGMENTS` + 1); a pedicel takes the first and the last of them.
+/// `SEGMENTS` + 1); loaded pedicels also use intermediate rings.
 pub const RINGS: u32 = 9;
 /// The surface coordinate's `x` on a pedicel's vertex, a rachis tube's and
 /// a rachis ribbon's (two sides, its edges).
@@ -51,8 +51,13 @@ pub(super) struct Stalks {
 
 /// The stalks appended to `e`: one pedicel's tube, among its triangles,
 /// and one rachis's levels, at the origin.
-pub(super) fn append(e: &mut Element) -> Stalks {
-    let pedicel = tube(e, (PEDICEL, SIDES), &[0, RINGS - 1]);
+pub(super) fn append(e: &mut Element, curved: bool) -> Stalks {
+    let rings: &[u32] = if curved {
+        &[0, 2, 4, 6, 8]
+    } else {
+        &[0, RINGS - 1]
+    };
+    let pedicel = tube(e, (PEDICEL, SIDES), rings);
     e.indices.extend_from_slice(&pedicel);
     let rings: Vec<u32> = (0..RINGS).collect();
     let rachis = [

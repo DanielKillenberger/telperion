@@ -26,22 +26,39 @@ pub(super) fn develop(p: &BloomParams, key: u64, now: f64, vigour: f64) -> Ovary
     Ovary {
         scale,
         ripe: smooth((u - 0.25) / 0.25),
-        load: (radius / 0.02).powi(3) * p.axial_expansion,
+        load: load(radius, p.axial_expansion),
     }
 }
 
-/// The torque vanishes along gravity, including the antipodal upright case.
-pub(super) fn sag(direction: Vec3, moment: f64) -> Vec3 {
-    let axis = direction.cross(-Vec3::Y);
-    let lever = axis.length();
-    if moment <= 0. || lever < 1e-12 {
+pub(super) fn load(radius: f64, aspect: f64) -> f64 {
+    (radius / 0.02).powi(3) * aspect
+}
+
+/// Fraction of the available deflection taken up by this load.
+pub(super) fn flex(moment: f64) -> f64 {
+    moment / (moment + 0.025)
+}
+
+/// A compliant stalk tends to the full angle of gravity as its load
+/// increases. An upright shoot buckles in its bud's own plane.
+pub(super) fn sag(direction: Vec3, moment: f64, key: u64) -> Vec3 {
+    if moment <= 0. {
         return direction;
     }
-    direction.rotate(axis / lever, lever * moment / (moment + 0.03))
+    let cross = direction.cross(-Vec3::Y);
+    let angle = cross.length().atan2_fixed(-direction.y);
+    let axis = if cross.length_squared() > 1e-24 {
+        cross.normalized()
+    } else {
+        let (s, c) = (TAU * unit(key, super::ROLL)).sin_cos_fixed();
+        Vec3::new(c, 0., s)
+    };
+    direction.rotate(axis, angle * flex(moment))
 }
 
-/// Closed ellipsoid with a single vertex at each pole. Coarser levels
-/// reuse a subset of the same rings. The +Y axis starts at the pedicel.
+/// Closed skin, +Y from the pedicel into the ovary. The two ends grow
+/// more slowly than the surrounding tissue. Extra rings resolve their
+/// basins without a seam or degenerate fans.
 pub(super) struct Skin {
     base: u32,
     radius: f64,
@@ -58,16 +75,55 @@ impl Skin {
             base: e.positions.len() as u32,
             radius: r.max(a),
         };
-        for j in 0..=RINGS {
-            let pole = j == 0 || j == RINGS;
-            let (s, c) = (PI * j as f64 / RINGS as f64).sin_cos_fixed();
-            let width = if pole { 0. } else { r * s };
+        // Radial growth fills the shoulders. Axial growth stretches a
+        // narrow neck until lateral expansion fills out the carpel ribs.
+        let lateral = smooth((p.ovary_expansion - 1.) / 1.6);
+        let shoulders = lateral * smooth((1.12 - p.axial_expansion) / 0.28);
+        let stretch = smooth((p.axial_expansion - 1.1) / 0.65);
+        let neck = stretch * (1. - 0.34 * lateral);
+        let ribs = stretch * lateral;
+        let order = p.petals.floor();
+        // Meridian samples in radial and axial growth units, followed
+        // by their additional displacement under shoulder expansion.
+        const SECTION: [[f64; 4]; 13] = [
+            [0., 0., 0., 0.],
+            [0.115, -0.046, 0.02, -0.045],
+            [0.31, -0.012, 0.045, -0.25],
+            [0.57, 0.10, 0.07, -0.35],
+            [0.81, 0.325, 0.09, -0.39],
+            [0.958, 0.61, 0.057, -0.33],
+            [1., 0.93, -0.014, -0.15],
+            [0.93, 1.30, -0.055, -0.01],
+            [0.76, 1.59, -0.05, 0.02],
+            [0.54, 1.79, -0.045, -0.04],
+            [0.29, 1.89, -0.025, -0.20],
+            [0.094, 1.91, 0., -0.37],
+            [0., 1.87, 0., -0.33],
+        ];
+        for (j, [width, height, dw, dh]) in SECTION.into_iter().enumerate() {
+            let t = j as f64 / RINGS as f64;
+            let pole = j == 0 || j == RINGS as usize;
+            let latitude = -(PI * t).cos_fixed();
+            let narrow = 1. - smooth((t - 0.20) / 0.49);
+            let width = (width + shoulders * dw) * (1. - 0.73 * neck * narrow);
+            let height = height + shoulders * dh + 0.34 * neck * narrow * smooth((t - 0.09) / 0.24);
             for k in 0..if pole { 1 } else { SIDES } {
-                let (z, x) = (TAU * k as f64 / SIDES as f64).sin_cos_fixed();
-                e.positions
-                    .push(Vec3::new(x * width, (1. - c) * a, z * width));
-                // Local latitude survives anisotropic growth and motion.
-                e.coords.extend([2., -c as f32]);
+                let theta = TAU * k as f64 / SIDES as f64;
+                let (z, x) = theta.sin_cos_fixed();
+                // Interpolate whole whorls so fractional floral orders
+                // remain periodic. The floret's seeded frame turns the
+                // unequal sides and the persistent calyx with the fruit.
+                let phase = theta * order + 0.42 * t;
+                let lobe = (1. - p.petals.fract()) * phase.cos_fixed()
+                    + p.petals.fract() * (phase + theta).cos_fixed();
+                let remnant = if j == 11 { 1. } else { 0. };
+                let ridge = 0.009 + 0.15 * ribs + 0.026 * shoulders * latitude * latitude;
+                let bias = 0.026 * (x + z * latitude) + 0.015 * x * z;
+                let w = r * width * (1. + bias + lobe * (ridge + 0.46 * remnant));
+                let rim = 0.16 * shoulders * latitude.powi(3) * width;
+                let y = height + rim * lobe + 0.034 * width * z + 0.061 * remnant * lobe;
+                e.positions.push(Vec3::new(w * x, a * y, w * z));
+                e.coords.extend([2., latitude as f32]);
             }
         }
         skin.triangles(&mut e.indices, 1);
@@ -103,10 +159,10 @@ impl Skin {
     pub fn level(&self, indices: &mut Vec<u32>, remaining: usize) -> f64 {
         let (step, error) = match remaining {
             0 => (1, 0.),
-            1 => (2, 0.08),
+            1 => (2, 0.26),
             // Extra petal levels (e.g. a notch) may reuse this skin, but
             // their combined error ladder must remain strictly ordered.
-            n => (4, 0.30 + 0.01 * (n - 2) as f64),
+            n => (4, 0.68 + 0.01 * (n - 2) as f64),
         };
         self.triangles(indices, step);
         self.radius * error

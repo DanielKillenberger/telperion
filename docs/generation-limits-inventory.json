@@ -447,13 +447,13 @@
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
     "site": "const RINGS : u32 = 12 ;",
     "classification": "algorithm",
-    "reason": "Latitude resolution of a single ellipsoid shared by all fruit."
+    "reason": "Latitude resolution of a single ovary surface shared by all fruit."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
     "site": "const SIDES : u32 = 24 ;",
     "classification": "algorithm",
-    "reason": "Longitude resolution of a single ellipsoid shared by all fruit."
+    "reason": "Longitude resolution of a single ovary surface shared by all fruit."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
@@ -463,9 +463,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
-    "site": "for j in 0 . . = RINGS {",
+    "site": "const SECTION : [ [ f64 ;",
     "classification": "algorithm",
-    "reason": "Emit each latitude ring including the two polar vertices."
+    "reason": "Samples along one ovary meridian including both poles."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
@@ -475,9 +475,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
-    "site": "if moment < = 0 . | | lever < 1e - 12 {",
+    "site": "if moment < = 0 . {",
     "classification": "numeric",
-    "reason": "Zero torque and vertical axes keep their heading without normalizing a vanishing cross product."
+    "reason": "A stalk with zero load keeps its original heading."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/ground.rs",
