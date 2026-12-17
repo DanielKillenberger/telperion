@@ -4,6 +4,7 @@ import { LAURELIN, OREGON_WHITE_OAK, TELPERION } from "telperion/presets";
 
 const state = vi.hoisted(() => ({
   contacts: vi.fn(), camera: vi.fn(), colliders: vi.fn(),
+  field: vi.fn(), emitter: vi.fn(),
   wind: 0,
   touched: false,
   frames: 0,
@@ -71,6 +72,8 @@ vi.mock("./render", () => ({
       setScene: (row: SceneRow) => {
         state.wind = row.windStrength ?? 0;
       },
+      setWindField: state.field,
+      addWindEmitter: state.emitter,
       setContacts: (contacts) => {
         state.contacts(contacts);
         state.touched = contacts.length > 0;
@@ -211,6 +214,15 @@ it("schedules zero idle rAF callbacks when calm and runs continuously only while
   expect(queued.size).toBe(1);
   expect(flushRaf()).toBe(1);
   expect(queued.size).toBe(0);
+
+  // A gust wakes a calm stage without touching ambient wind.
+  stage.setWindField(false);
+  expect(state.field).toHaveBeenCalledWith(false);
+  expect(flushRaf()).toBe(1);
+  stage.addWindEmitter(3, -2, 16, 2);
+  expect(state.emitter).toHaveBeenCalledWith(3, -2, 16, 2);
+  expect(flushRaf()).toBe(1);
+  expect(state.wind).toBe(0);
 
   // Turning wind on keeps rAF running every tick until turned back to 0.
   stage.setScene({ windStrength: 0.5 });

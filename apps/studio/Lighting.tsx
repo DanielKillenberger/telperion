@@ -140,9 +140,11 @@ export function Lighting({
   scene,
   change,
   defaults,
+  wind,
 }: {
   scene: SceneRow;
   change: (patch: SceneRow) => void;
+  wind?: { enabled: boolean; toggle(): void; gust(): void };
   defaults?: SceneRow;
 }) {
   const initialRef = useRef<SceneRow>(scene);
@@ -187,6 +189,10 @@ export function Lighting({
     {grouped.map(([title, items]) => (
       <details className="section" key={title}>
         <summary>{title}</summary>
+        {title === "wind" && wind && <div className="line">
+          <button type="button" aria-pressed={wind.enabled} onClick={wind.toggle}>Wind field</button>
+          <button type="button" onClick={wind.gust}>Send gust</button>
+        </div>}
         {items.map(item => item.kind === "color"
           ? <SceneColorPicker key={item.id} triple={item} scene={scene} baseline={baseline} change={change} />
           : <label key={item.key} className="line dial">

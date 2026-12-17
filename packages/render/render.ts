@@ -231,6 +231,10 @@ export interface Renderer {
    *  renderer's own words for a value it will not have, and the sky the
    *  renderer is drawing under stays exactly where it was. */
   setScene(row: SceneRow): void;
+  /** Toggle spatial wind independently of ambient strength. */
+  setWindField(enabled: boolean): void;
+  /** Enable the field and send a three-second gust at world (x, z), radius in metres. */
+  addWindEmitter(x: number, z: number, radius: number, strength: number): void;
   /** Replaces the spheres pressing on the tree, in its own space; the limbs
    *  bend away and spring back once released, and `frame` keeps drawing
    *  until they settle. Throws the renderer's words for an invalid contact,
@@ -332,6 +336,8 @@ export async function createRenderer(
     setView: (view) => renderer.setView(view),
     scene: () => JSON.parse(renderer.scene()) as SceneRow,
     setScene: (row) => renderer.setScene(JSON.stringify(row)),
+    setWindField: (enabled) => renderer.setWindField(enabled),
+    addWindEmitter: (x, z, radius, strength) => renderer.addWindEmitter(x, z, radius, strength),
     setContacts: (contacts) => renderer.setContacts(packContacts(contacts)),
     setEnvironmentPreview: (preview) => renderer.setEnvironmentPreview(preview && JSON.stringify(preview)),
     worldRay: (x, y) => JSON.parse(renderer.worldRay(x, y)) as Ray,
