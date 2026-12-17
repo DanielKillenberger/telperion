@@ -363,3 +363,87 @@ check and the five Wasm development checks. The rebuilt binding measured
 25-block timing and full local gate are pre-V1 measurements. V1 changes
 no shader, draw path or dormant generator branch. Per the host, review
 of this delta and visual round two are handled independently.
+
+## Realism round two
+
+The follow-up to cae05616a addresses the independent code and visual
+findings on [the first realism study](REALISM.md). The host owns both
+rechecks. The reviewed base remains unchanged for comparison.
+
+- The Hero and promoted Forest paths pass the unit-scale ovary load
+  in the existing organ block's unused back-colour alpha. The vertex
+  shader multiplies it by developed scale cubed and the lever length.
+  The same moment response as the grower shapes the bow and button.
+  Both vanish at zero load or length. An upward projection perpendicular
+  to the stalk defines the arch and fades smoothly on a vertical axis.
+- A diagnostic at x=579 on the first citrus showed a sharp fall only
+  in the normal-light channel at y=626. The two shadow channels remained
+  stable. The new cuticle uses the analytic gradient of compact cubic
+  glands. Even the largest radius plus the maximum jitter is below one
+  cell, giving zero height and slope at the neighbourhood boundary for
+  any discarded centre. The projection fades at grazing angles and
+  near collinearity, with a bounded slope and guarded normalization.
+- Cavity occlusion reaches the central vertex at each pole. The organ
+  mask has an explicit flag in the unused leaf roughness channel.
+- The fig recipe retains its 50 mm nominal diameter. Axial expansion
+  moves from 1.74 to 1.46, roughness from 0.36 to 0.84 and the linear
+  pigment to (0.065, 0.044, 0.063). Very rough fruit loses more direct
+  gloss as its surface scatters the highlight.
+
+At native resolution in the central citrus patch (x=330–700 and
+y=340–670 inclusive), count a run once when at least three consecutive
+pixels have red at least 20 levels below both vertical neighbours.
+Use the raw 8-bit red channel from `magick INPUT -depth 8 rgb:-`.
+The seed 1 rind, seed 7 rind and seed 7 basin went from 77, 40 and 1
+runs in `raw/realism/before-r2/` to zero each in `raw/realism/final/`.
+Native inspection of all three also showed the horizontal scratches
+gone. Seed 1 red values at x=574–582 illustrate the change.
+
+| Row | Review capture | Round two |
+| --- | --- | --- |
+| 625 | 217 214 213 211 209 207 205 202 200 | 209 210 207 205 201 190 189 196 201 |
+| 626 | 119 117 116 114 113 112 112 111 111 | 212 211 206 204 195 185 188 198 202 |
+| 627 | 200 200 198 198 198 198 199 204 209 | 211 208 205 203 194 188 192 201 203 |
+
+The RTX 3080 regenerated all 46 views at 1024² and all nine sheets
+using [the same capture protocol](REALISM.md#how-to-repeat). Both
+native fig neck images show the broader attachment, muted plum skin
+and soft highlight without the previous white stripe. The branch
+views preserve these cues under the leaves. See `fruit-studies.jpg`,
+`citrus-proofs.jpg`, `fig-proofs.jpg` and `apple-clay.jpg` in
+`raw/realism/`. For the two supplementary coverage images run the
+seed 7 apple recipe with the view string
+`mask,135,.93,.137,0,49;mask-calyx,45,-.64,.142,0,88`. The 120×120
+crops at (510,292) and (455,550) respectively had minimum and maximum
+255 across all RGB channels. See `raw/realism/mask-check.jpg`.
+
+The [prior 25-block ABBA run](REALISM.md#dormant-rtx-timing) remains
+the timing record. The first five blocks measured −0.01159%. The pooled
+median over all 25 rose from 2.16090 to 2.16375 ms, +2.85 µs (+0.13189%),
+missing the nominal ≤0% target. The median within-block difference was
+−0.10 µs. All 100 PNGs were identical, with 28 draws each. The host
+accepted this result given identical executable code and clock drift,
+and requested no further timing run.
+
+The focused run passed 33 bloom tests, both guards, eight shader
+tests and the HLSL mirror comparison. The topology check covers
+zero, near-zero and maximum expansion at both axial and floral
+extremes. A compute probe exercises 64 progressively degenerate
+frames and stalk samples. The package build and artifact budgets
+passed at 1,308,228 bytes for Wasm, below the 1,338,000 ceiling.
+The NVIDIA Ampere Chromium run showed 16,065 foliage instances in
+Studio. All eight streamed trees reached Hero in Forest, with 63
+sampled frames at promoted detail, 120,274 foliage instances and
+131 draws at the end. No shader or page errors. See the refreshed
+`raw/realism/live.jpg`.
+
+The first shader byte comparison found that the gland helper's
+integer vector types shifted dormant SPIR-V identifiers even after
+compaction. The existing FRUIT source filter now strips that helper
+before parsing. The final edit changes only comments on the active path.
+The repeated [SPIR-V comparison](spirv.rs) on 8db947290 against
+eaac34859 matched all 113,136 bytes. Both files have SHA-256
+`c34074c9d4d8a08568aea260d2e8ef2f6ba456c1b09f5d251da8ba271b97039c`.
+The HLSL comparison also passed again. The earlier seven inherited
+local GPU failures remain documented above. The host deferred the
+catalogue rebase until after the independent reviews.

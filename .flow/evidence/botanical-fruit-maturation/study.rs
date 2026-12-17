@@ -49,7 +49,8 @@ fn main() {
     for view in views.split(';') {
         let fields = view.split(',').collect::<Vec<_>>();
         let name = fields[0];
-        renderer.set_view(if name.starts_with("clay") {
+        renderer.set_organ_mask(name.starts_with("mask"));
+        renderer.set_view(if name.starts_with("clay") || name.starts_with("mask") {
             View::Clay
         } else {
             View::Whole
