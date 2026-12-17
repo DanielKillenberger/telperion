@@ -58,7 +58,7 @@ node scripts/library-seed.mjs > /tmp/telperion-seed.sql
 npx wrangler@4 d1 execute telperion-library --remote --file /tmp/telperion-seed.sql
 ```
 
-The seed leaves existing IDs alone. Create a Turnstile widget restricted to the public hostname. Protect /api/admin/* on every serving hostname with Cloudflare Access, allowing only moderators. Restrict or redirect alternative Pages domains. The function additionally requires an Authorization bearer token. At the prompts supply the widget secret and independent random values for the salt and admin token. Never put secrets in Vite variables, Git or Wrangler config.
+The seed leaves existing IDs alone, except that it deletes an official `ordinary` row an earlier seed added, since Ordinary is the engine's baseline and not a listed species. Create a Turnstile widget restricted to the public hostname. Protect /api/admin/* on every serving hostname with Cloudflare Access, allowing only moderators. Restrict or redirect alternative Pages domains. The function additionally requires an Authorization bearer token. At the prompts supply the widget secret and independent random values for the salt and admin token. Never put secrets in Vite variables, Git or Wrangler config.
 
 ```sh
 npx wrangler@4 pages secret put TURNSTILE_SECRET --project-name telperion
