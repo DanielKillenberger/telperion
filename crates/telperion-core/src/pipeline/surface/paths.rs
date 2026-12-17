@@ -93,7 +93,7 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             // A terminal arm ends at its apex even when its only child
             // is a boot or rachis. In particular, a packed boot has its
             // own two or three rings and cannot continue a longer run.
-            if !tree.branch_crowns.is_empty() && tree.in_clothing(i) && !tree.in_clothing(at) {
+            if tree.in_clothing(i) && !tree.in_clothing(at) && !nodes[at].stem {
                 continue;
             }
             if !result.pinned.is_empty() && nodes[i].kind == NodeKind::Twig {
