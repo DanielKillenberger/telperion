@@ -34,6 +34,7 @@ Port NVIDIA's compact 2D GPU wind-velocity grid solver (`vk_forest_ray_tracing` 
 - Pure WebGPU / WGSL + Rust core; no Vulkan-only RT extensions in this spec.
 
 ## Decision Context
+- 17 Dec 2026. Host approved companion edits to worker wire, base arenas, shared scene and shadow bindings, browser APIs, proof and documentation. Base pages previously dropped limb ownership. Main Codex Astra high implements rendering, packing, controls and proof per operator routing.
 
 - Adapted from NVIDIA's `vk_forest_ray_tracing` Manifest E (`src/scene/wind_vk.*`, `shaders/scene/wind_update.comp.glsl`) and `ommlod_BoneMergeSchedule`.
 - Checked against `origin/master` (`03cec2999`): `crates/telperion-core/src/motion.rs` owns `MotionRig` + `MotionHierarchy`; `crates/telperion-render/src/forest/gpu_table.rs` currently drives 1-cantilever `wind_sway` for Far/Mid trees and `ForestWindPool` uploads CPU-stepped `LimbPose` arrays for close-up trees.
