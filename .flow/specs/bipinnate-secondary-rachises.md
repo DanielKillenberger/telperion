@@ -50,6 +50,8 @@ No new presets, third rank, fern caudex, altered wood growth, world-space gravit
 
 Host approved the law, area reference, exclusions and thresholds. On 17 Dec 2026 the host also approved measuring the gap at the area filter in place of the distance between the tip and its proxy, after the initial estimate pinned all 3,546 Hero sites to fine geometry. The host approved the physical UV reach on 17 Dec 2026 after opposite-angle views isolated the curl. Collect paired 1024² PNGs under the ignored evidence raw directory. Check GPU idle before ABBA timing.
 
+On 17 Dec 2026 the host approved four corrections after review. For a tiled spray, use the first detail level from index 1 that draws the original blade in every near copy. Keep the strip tip inside the shadow caster's tissue range with transverse coordinate d × f32::EPSILON and zero axial reach at full division. Fade the parent's baked cuts (lobes, fan, teeth) by 1−d as the pinnules acquire their own geometric outlines. Check that the joined level indices, including the strip and middle levels, fit their u32 addressing before allocation.
+
 ## Digest
 
 **[inferred]** One row, aspect-derived spacing, preserved site allocation, compact LOD geometry and relative cost thresholds were approved by the host. The same leaflet midrib can carry fine blades in both crowns.

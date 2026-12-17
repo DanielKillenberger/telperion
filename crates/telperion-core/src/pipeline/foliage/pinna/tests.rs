@@ -39,10 +39,15 @@ fn pinna_walk_retains_the_midrib_and_continuously_opens_pairs() {
         let reach = e.coords[offset + 10] as f64;
         assert!(reach > 0. && reach < p.pinna_continuation * leaf.width / 0.068);
         assert!(e.coords[offset + 3].abs() < p.pinna_continuation as f32);
+        // caster_shape expands all tissue through the last nonzero pair.
+        let proxy = e.coords.len() - raw.coords.len();
+        let tip = proxy + offset;
+        let last_uv = e.coords.chunks_exact(2).rposition(|uv| uv != [0.; 2]);
+        assert_eq!(last_uv, Some(tip / 2 - 1));
         if step == 512 {
             assert!(e.coords[..offset].iter().all(|&x| x == 0.));
-            let proxy = e.coords.len() - raw.coords.len();
-            assert!(e.coords[proxy..proxy + offset].iter().all(|&x| x == 0.));
+            assert!(e.coords[proxy..tip - 1].iter().all(|&x| x == 0.));
+            assert_eq!(e.coords[tip - 1], f32::EPSILON);
         }
         let mut previous = f64::INFINITY;
         for pair in e.positions[first..first + 96].chunks_exact(12) {
@@ -94,10 +99,37 @@ fn pinna_birth_and_real_index_limit() {
     leaf.length = 1000.;
     leaf.width = 0.0001;
     let raw = executor::element(leaf).unwrap();
-    assert!(matches!(
-        divide(raw, &leaf, &p, 26),
-        Err(Error::Memory { store: STORE, .. })
-    ));
+    assert!(raw.levels.len() >= 3);
+    for count in [4, 26] {
+        // Four fit separately, but their joined middle and fine lists do not.
+        assert!(matches!(
+            divide(raw.clone(), &leaf, &p, count),
+            Err(Error::Memory { store: STORE, needed }) if needed > u32::MAX as u64 * 4
+        ));
+    }
+}
+
+#[test]
+fn pinna_margin_cutout_fades_with_the_parent_lamina() {
+    let (mut leaf, mut p) = sample();
+    leaf.length = 0.36;
+    leaf.width = 0.056;
+    leaf.base_fullness = 3.;
+    leaf.serration_count = 96.;
+    leaf.serration_depth = 1.;
+    leaf.lobe_depth = 0.5;
+    leaf.palmate = 0.25;
+    let raw = executor::element(leaf).unwrap();
+    for d in [0.25, 0.5, 1.] {
+        p.pinna_continuation = d;
+        let e = divide(raw.clone(), &leaf, &p, 1).unwrap();
+        e.validate().unwrap();
+        let keep = (1. - d) as f32;
+        assert_eq!(
+            e.anatomy.unwrap().outline[4..7],
+            [0.5 * keep, 0.25 * keep, keep]
+        );
+    }
 }
 
 #[test]
@@ -253,11 +285,24 @@ fn pinna_filter_conserves_projected_area_across_spray_grouping() {
                     build_composite_spray(b, ratio * area, &traits, 0., 0., Some(area), 0.).unwrap()
                 };
                 let (control, run) = spray(whole.clone());
-                let (active, drawn) = spray(divide(raw.clone(), &leaf, &p, count).unwrap());
+                let divided = divide(raw.clone(), &leaf, &p, count).unwrap();
+                let stride = divided.positions.len();
+                let pins = a.vertices.end..divided.anatomy.as_ref().unwrap().vertices.end;
+                let (active, drawn) = spray(divided);
                 active.validate().unwrap();
                 assert_eq!(run, drawn);
                 assert_eq!(control.levels.len(), active.levels.len());
                 assert!(active.indices.len() > control.indices.len());
+                if ratio > 7.5 {
+                    let copies = *active.indices.iter().max().unwrap() as usize / stride + 1;
+                    assert!(copies > 1);
+                    let mut seen = vec![false; copies];
+                    for &idx in &active.indices {
+                        let i = idx as usize;
+                        seen[i / stride] |= pins.contains(&(i % stride));
+                    }
+                    assert!(seen.into_iter().all(|hit| hit));
+                }
             }
         }
     }

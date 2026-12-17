@@ -502,11 +502,16 @@ fn build_conifer_frond(
         &base.indices
     };
     let coarse_indices = level_slice(0);
-    let fine_indices = if base.levels.len() >= 2 {
-        level_slice(1)
-    } else {
-        &base.indices
-    };
+    // Skip any disjoint strips before the first level that still draws
+    // the blade. Otherwise only copy zero would ever show its pinnules.
+    let fine_indices = (1..base.levels.len())
+        .map(level_slice)
+        .find(|slice| {
+            base.anatomy
+                .as_ref()
+                .is_none_or(|a| slice.iter().any(|&i| a.vertices.contains(&(i as usize))))
+        })
+        .unwrap_or(&base.indices);
     // Real-scale 3D Picea abies shootlet seated dead-center along the woody twig
     // axis (0, y, 0), validated against OSU-SPRUCE (12-25 mm), FAO/European Atlas
     // (1.0-1.8 mm width), Stenberg/Niinemets (30-60 deg angle), and S4/S5 photos.

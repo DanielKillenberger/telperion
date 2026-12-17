@@ -195,6 +195,33 @@ fn pinnules(
     }
 }
 
+/// Level ranges address the joined list, including both sides of the
+/// disjoint transition. Count its storage before expanding a long rank.
+fn check_indices(e: &Element, face: usize, pairs: usize, count: usize) -> Result<()> {
+    let blades = count as u64;
+    // A compound has the original peg, a rachis and a stalk per leaflet.
+    let stalks = if count == 1 { 1 } else { 2 + blades };
+    let detail = |per_pair: u64| {
+        blades * (face as u64 + per_pair * pairs as u64) + stalks * (e.indices.len() - face) as u64
+    };
+    let slots = e.levels.len();
+    let mut total = detail(24);
+    if slots >= 3 {
+        total += detail(12);
+    }
+    let proxies = slots.saturating_sub(if slots >= 3 { 2 } else { 1 });
+    for level in &e.levels[..proxies] {
+        total += blades * level.indices.len() as u64 + stalks * 12;
+    }
+    if total > u32::MAX as u64 {
+        return Err(Error::Memory {
+            store: STORE,
+            needed: total * 4,
+        });
+    }
+    Ok(())
+}
+
 /// Divide only the blade. Keep connector indices and level addresses
 /// consistent while its vertex range grows, then assemble the whole leaf.
 pub(crate) fn divide(
@@ -206,16 +233,10 @@ pub(crate) fn divide(
     let d = p.pinna_continuation;
     let q = 1. + 3. * leaf.length / leaf.width;
     let pairs = q.ceil() as usize - 1;
-    let mut strip = e.clone();
-    let a = strip.anatomy.as_ref().unwrap();
+    let a = e.anatomy.as_ref().unwrap();
     let (blade, face) = (a.vertices.end, a.indices.end);
-    let total = (e.indices.len() + 24 * pairs) as u64 * count as u64;
-    if total > u32::MAX as u64 {
-        return Err(Error::Memory {
-            store: STORE,
-            needed: total * 4,
-        });
-    }
+    check_indices(&e, face, pairs, count)?;
+    let mut strip = e.clone();
     let line = axis(&mut e, leaf, d, false);
     e.positions.truncate(blade);
     e.coords.truncate(2 * blade);
@@ -234,6 +255,9 @@ pub(crate) fn divide(
         .map(|v| deviation(&v[3..5], v, &MID))
         .fold(0., f64::max);
     axis(&mut strip, leaf, d, true);
+    // The last nonzero UV marks the end of the shadow-casting tissue.
+    // Keep the strip tip distinguishable from its peg even at zero flex.
+    strip.coords[2 * blade - 1] = d as f32 * f32::EPSILON;
     // A rolled two-column section can project edge-on. Measure the
     // width in the leaf plane before scaling to avoid magnifying roundoff.
     if projected_area > 0. {
@@ -244,6 +268,11 @@ pub(crate) fn divide(
     let strip_error = gap(&e.positions[blade..], d);
     let extra = (e.positions.len() - blade) as u32;
     let full = e.anatomy.as_mut().unwrap();
+    // Margin cuts belong to the original lamina. At full division each
+    // pinnule carries its own outline in geometry, with a shorter UV span.
+    for depth in &mut full.outline[4..7] {
+        *depth *= (1. - d) as f32;
+    }
     full.vertices.end = e.positions.len();
     full.indices.end = e.indices.len();
     e.positions.extend_from_slice(&strip.positions[blade..]);
