@@ -349,6 +349,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": ". max ( 0 . 30 * r * r / ( r + p . pedicel + p . rachis ) )",
+    "classification": "algorithm",
+    "reason": "Use the deeper of the sessile seat and the existing stalk-dependent overlap. This positions a floret and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
     "site": ". max ( 1e - 12 )",
     "classification": "numeric",
     "reason": "Guard the denominator during tangent transport near opposite directions."
