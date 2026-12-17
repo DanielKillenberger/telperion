@@ -17,6 +17,7 @@ export function useInspection(target: RefObject<Controls | null>, ready: boolean
     const shortcut = (event: KeyboardEvent) => {
       if (!ready || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey ||
           event.metaKey || event.key.toLowerCase() !== "l") return;
+      if (document.querySelector("dialog[open]")) return;
       const el = event.target;
       if (el instanceof HTMLElement && (el.isContentEditable || el.matches("input, textarea, select"))) return;
       event.preventDefault();

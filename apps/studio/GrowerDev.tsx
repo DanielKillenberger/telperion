@@ -1055,7 +1055,7 @@ export function GrowerDev() {
     )}
     {!paired && tab === "Scene" && env.mode === "environment" && <EnvironmentBar env={env} age={age}
       expand={mobile && !open ? () => setOpen(true) : null}/>}
-    {paired ? <PairBar two={two} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/> : <header className="glass">
+    {paired ? <PairBar two={two} frozen={inspection.frozen} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/> : <header className="glass">
       <h1><Icon name="leaf"/>Telperion <span><span className="extra">· </span>Tree Studio</span></h1>
       <div className="summary line">
         <div className="summary-top">
@@ -1068,8 +1068,8 @@ export function GrowerDev() {
           }}>{sceneChip}</button>}
         </div>
         <div className="summary-meta">
-          <span className="gd-note">{inspection.frozen ? "LOD frozen · L to resume" : refused ? "Build refused" : !ready ? "Starting renderer…" :
-            two.status ?? (pending || !stats ? "Growing…" :
+          <span className="gd-note">{refused ? "Build refused" : !ready ? "Starting renderer…" :
+            two.status ?? (pending || !stats ? "Growing…" : inspection.frozen ? "LOD frozen · L to resume" :
             <>{stats.foliageInstances.toLocaleString()} foliage<span className="extra"> instances</span> · {stats.buildMs.toFixed(0)} ms</>)}</span>
         </div>
       </div>

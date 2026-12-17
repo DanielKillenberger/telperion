@@ -153,6 +153,17 @@ impl ForestRenderer {
     /// Projection, lighting and animation keep following the live frame.
     pub fn set_lod_frozen(&mut self, frozen: bool) {
         self.lod.frozen = frozen;
+        self.inspect_organs();
+    }
+
+    fn inspect_organs(&mut self) {
+        let enabled = self.lod.frozen || self.scene.diagnostic != crate::DiagnosticMode::Off;
+        for slot in self.hero_pool.slots_mut() {
+            if let Some(organ) = &mut slot.organ {
+                organ.inspect(&self.gpu, enabled);
+            }
+        }
+        self.foliage_pipelines.inspecting = enabled;
     }
 
     /// Change the batched vegetation's shading without changing selection.
@@ -167,6 +178,7 @@ impl ForestRenderer {
             );
         }
         self.scene.diagnostic = mode;
+        self.inspect_organs();
     }
 
     /// Creates a forest renderer using the default multisample count (`MULTISAMPLE`).

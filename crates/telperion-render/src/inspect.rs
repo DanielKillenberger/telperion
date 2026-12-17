@@ -33,6 +33,11 @@ pub(crate) struct LodCamera {
 }
 
 impl LodCamera {
+    #[cfg(target_arch = "wasm32")]
+    pub fn reframe(&mut self) {
+        self.last = None;
+    }
+
     pub fn frame(&mut self, camera: &Camera, size: (u32, u32)) -> Pose {
         let pose = self.selection(camera, size);
         self.last = Some(pose);

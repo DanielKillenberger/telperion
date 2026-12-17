@@ -39,6 +39,7 @@ impl Live {
     /// its light on the page's own clock.
     pub(super) fn release_peer(&mut self) {
         if let Some(peer) = self.peer.take() {
+            self.renderer.lod.reframe();
             self.renderer.set_view(peer.view);
             self.renderer.set_figure(true);
             self.camera = peer.camera;
@@ -72,6 +73,8 @@ impl WebRenderer {
             Some(peer) => (peer.view, peer.camera),
             None => (live.renderer.view(), live.camera),
         };
+        // The pair has a new subject and frame. Both halves take the same first pose.
+        live.renderer.lod.reframe();
         live.renderer.set_view(View::Whole);
         live.renderer.set_figure(false);
         renderer.set_figure(false);

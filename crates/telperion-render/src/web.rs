@@ -307,6 +307,9 @@ impl WebRenderer {
     #[wasm_bindgen(js_name = setLodFrozen)]
     pub fn set_lod_frozen(&self, frozen: bool) -> std::result::Result<(), JsError> {
         let mut live = self.borrow()?;
+        if live.renderer.lod.frozen == frozen {
+            return Ok(());
+        }
         for tree in live.trees() {
             tree.set_lod_frozen(frozen);
         }
@@ -318,6 +321,9 @@ impl WebRenderer {
     pub fn set_diagnostic_mode(&self, mode: &str) -> std::result::Result<(), JsError> {
         let mode = crate::DiagnosticMode::parse(mode)?;
         let mut live = self.borrow()?;
+        if live.renderer.scene.diagnostic == mode {
+            return Ok(());
+        }
         for tree in live.trees() {
             tree.set_diagnostic_mode(mode);
         }

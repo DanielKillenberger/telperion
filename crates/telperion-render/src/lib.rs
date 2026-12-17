@@ -224,7 +224,8 @@ impl Renderer {
 
     fn inspect_foliage(&mut self) {
         let enabled = self.lod.frozen || self.scene.diagnostic != DiagnosticMode::Off;
-        self.foliage.inspect(&self.gpu, &mut self.organ, enabled);
+        self.foliage.inspect(&self.gpu, enabled);
+        self.organ.inspect(&self.gpu, enabled);
         self.last_selection = None;
     }
 

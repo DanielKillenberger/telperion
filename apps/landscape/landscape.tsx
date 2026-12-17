@@ -86,7 +86,8 @@ function LandscapeViewer() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<WebForestRenderer | null>(null);
   const readyRef = useRef<boolean>(false);
-  const inspection = useInspection(rendererRef, readyRef.current);
+  const [rendererReady, setRendererReady] = useState(false);
+  const inspection = useInspection(rendererRef, rendererReady);
   const rafIdRef = useRef<number>(0);
   const observerRef = useRef<ResizeObserver | null>(null);
   const cameraRef = useRef<GroveCamera>(
@@ -138,6 +139,7 @@ function LandscapeViewer() {
 
   const teardown = useCallback(() => {
     readyRef.current = false;
+    setRendererReady(false);
     loadingRef.current = false;
     buildTokenRef.current += 1;
     if (rafIdRef.current !== 0) {
@@ -307,6 +309,7 @@ function LandscapeViewer() {
         }
         rendererRef.current = created;
         readyRef.current = true;
+        setRendererReady(true);
         // Request at 110 normalized px, start the detail glide at 121, full at 275.
         created.setTierPolicy(16, 220, 150, 0.3, 0.08);
         created.enableSmoothTransitions();

@@ -245,6 +245,7 @@ impl HeroSlot {
             match mesh.organ.as_ref().filter(|o| !o.instances.is_empty()) {
                 Some(organ_mesh) => {
                     let mut organ = Foliage::with_pipelines(gpu, foliage_pipelines, true);
+                    organ.inspect(gpu, foliage_pipelines.inspecting);
                     organ.set_emerge_coeff(super::tree::HERO_EMERGE_BAND_COEFF);
                     organ.set_stalk(stalk[0], stalk[3], stalk[1]);
                     organ.submit(gpu, organ_mesh, Level::Chosen);

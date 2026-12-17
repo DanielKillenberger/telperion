@@ -135,6 +135,7 @@ export function useTwoTrees(
 /** The pair's top row: the way back, which trees, and the camera. */
 export function PairBar({
   two,
+  frozen,
   stage,
   onLeave,
   onStudio,
@@ -142,6 +143,7 @@ export function PairBar({
   onBeforeCopy,
 }: {
   two: TwoTrees;
+  frozen?: boolean;
   stage: Stage;
   onLeave?: () => void;
   onStudio?: () => void;
@@ -160,7 +162,7 @@ export function PairBar({
     </button>
     <div className="pair-title">
       <Breadcrumbs items={crumbs} onAction={() => { if (!busy) studio(); }} />
-      <span className="pair-names">{two.shown!.map(id => presetOf(id).name).join(" & ")}</span>
+      <span className="pair-names">{frozen ? "LOD frozen · L to resume" : two.shown!.map(id => presetOf(id).name).join(" & ")}</span>
     </div>
     {two.status && <span role="status" className="gd-note">{two.status}</span>}
     <details className="choose">

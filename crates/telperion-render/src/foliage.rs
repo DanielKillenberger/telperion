@@ -130,7 +130,8 @@ fn element_bounds(positions: &[Vec3]) -> Option<Bounds> {
 /// for an entire forest.
 #[derive(Clone)]
 pub(crate) struct FoliagePipelines {
-    programs: std::sync::Arc<Programs>,
+    pub(crate) inspecting: bool,
+    variants: std::sync::Arc<Variants>,
     shadow: wgpu::RenderPipeline,
     select: SelectPipelines,
 }
@@ -161,7 +162,11 @@ impl FoliagePipelines {
         });
         let buffers = vertex_layout();
         Self {
-            programs,
+            inspecting: false,
+            variants: std::sync::Arc::new(Variants {
+                normal: programs,
+                inspection: Default::default(),
+            }),
             // The sun sees a position and a placement. The placements are bound
             // through the same layout the frame draws a level through; the list
             // beside them is not read: the sun uses a fixed placement stride.
@@ -181,6 +186,13 @@ impl FoliagePipelines {
             select,
         }
     }
+}
+
+// A forest with no flowering Heroes needs no standalone inspection
+// pipeline. Compile on first use and share it across promotions.
+struct Variants {
+    normal: std::sync::Arc<Programs>,
+    inspection: std::sync::OnceLock<std::sync::Arc<Programs>>,
 }
 
 struct Programs {
@@ -357,7 +369,7 @@ impl Draw {
 /// that decides which level each of its leaves is drawn at.
 pub struct Foliage {
     programs: std::sync::Arc<Programs>,
-    alternate: Option<std::sync::Arc<Programs>>,
+    variants: std::sync::Arc<Variants>,
     developing: bool,
     shadow: wgpu::RenderPipeline,
     select: Select,
@@ -390,8 +402,8 @@ impl Foliage {
 
     pub(crate) fn with_pipelines(gpu: &Gpu, pipelines: &FoliagePipelines, card: bool) -> Self {
         Self {
-            programs: pipelines.programs.clone(),
-            alternate: None,
+            programs: pipelines.variants.normal.clone(),
+            variants: pipelines.variants.clone(),
             developing: false,
             shadow: pipelines.shadow.clone(),
             select: Select::with_shared(gpu, &pipelines.select),
@@ -405,31 +417,32 @@ impl Foliage {
         }
     }
 
-    pub(crate) fn inspect(&mut self, gpu: &Gpu, other: &mut Self, enabled: bool) {
+    pub(crate) fn inspect(&mut self, gpu: &Gpu, enabled: bool) {
         if self.programs.inspecting == enabled {
             return;
         }
-        let p = &self.programs;
-        let next = self.alternate.take().unwrap_or_else(|| {
-            std::sync::Arc::new(Programs {
-                inspecting: true,
-                standard: Draw::compile(gpu, &p.layouts, p.surface, p.output, false, true),
-                developing: Default::default(),
-                layouts: p.layouts.clone(),
-                surface: p.surface,
-                output: p.output,
+        let p = &self.variants.normal;
+        let next = if enabled {
+            self.variants.inspection.get_or_init(|| {
+                std::sync::Arc::new(Programs {
+                    inspecting: true,
+                    standard: Draw::compile(gpu, &p.layouts, p.surface, p.output, false, true),
+                    developing: Default::default(),
+                    layouts: p.layouts.clone(),
+                    surface: p.surface,
+                    output: p.output,
+                })
             })
-        });
-        self.alternate = Some(self.programs.clone());
-        for foliage in [self, other] {
-            foliage.select.inspecting = enabled;
-            if foliage.developing {
-                next.developing.get_or_init(|| {
-                    Draw::compile(gpu, &next.layouts, next.surface, next.output, true, enabled)
-                });
-            }
-            foliage.programs = next.clone();
+        } else {
+            p
+        };
+        if self.developing {
+            next.developing.get_or_init(|| {
+                Draw::compile(gpu, &next.layouts, next.surface, next.output, true, enabled)
+            });
         }
+        self.select.inspecting = enabled;
+        self.programs = next.clone();
     }
 
     fn program(&self) -> &Draw {

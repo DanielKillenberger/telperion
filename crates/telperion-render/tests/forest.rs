@@ -1050,19 +1050,26 @@ fn promoted_flowers_read_their_bloom_colour() {
         near: 0.001,
         far: 500.,
     };
-    let draw = |red: f64| {
+    let draw = |red: f64, freeze_before_promotion: bool| {
         let mut f = family.clone();
         f.material.bloom_front_red = red;
         f.material.bloom_back_red = red;
         let mut forest = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
         let placement = TreePlacement::new(Vec3::new(0., 0., 0.), 0.);
         let id = forest.add_tree_streaming(&mesh, &f, placement).unwrap();
+        forest.set_lod_frozen(freeze_before_promotion);
         forest.submit_hero_mesh(id, mesh.clone()).unwrap();
         let still = forest.render(&camera, 256, 256).unwrap();
         assert_eq!(forest.last_stats().hero_trees, 1);
-        still
+        forest.set_lod_frozen(true);
+        forest.set_diagnostic_mode(telperion_render::DiagnosticMode::LodTier);
+        let diagnostic = forest.render(&camera, 256, 256).unwrap();
+        (still, diagnostic)
     };
-    let pale = draw(1.);
-    let cyan = draw(0.);
+    let (pale, before) = draw(1., true);
+    let (cyan, after) = draw(0., false);
     assert!(diff_pixels_in_region(&pale, &cyan, 0, 256, 0, 256) > 100);
+    // The Hero palette replaces even the florets' material, whether the
+    // frozen camera arrived before or after the streaming promotion.
+    assert!(before.rgba == after.rgba);
 }
