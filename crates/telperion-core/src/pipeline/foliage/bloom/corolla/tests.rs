@@ -128,3 +128,42 @@ fn raising_fusion_keeps_tips_continuous_at_both_ends() {
         last = Some(*tip);
     }
 }
+
+#[test]
+fn filament_bends_inside_the_throat_then_emerges() {
+    let p = BloomParams {
+        corolla_fusion: 0.6,
+        bilateral_symmetry: 1.,
+        stamens: 2.,
+        stamen_length: 0.016,
+        open: 90.,
+        ..Default::default()
+    };
+    let e = element(&p).unwrap();
+    let first = e.coords.chunks_exact(2).position(|v| v[0] < 0.).unwrap() - 16;
+    for strip in e.positions[first..first + 16].chunks_exact(8) {
+        let height = p.petal_length * p.corolla_fusion;
+        assert!(strip[..4]
+            .iter()
+            .all(|v| v.x.hypot(v.z) < 0.22 * radius(&p)));
+        assert!((strip[2].y - height).abs() < 1e-8);
+        assert!(strip[6].y > height && strip[7].y > height);
+    }
+}
+
+#[test]
+fn both_sides_of_a_fractional_petals_birth_keep_valid_levels() {
+    for petals in [1.00001, 2.99999, 3.00001, 5.00001, 11.99999] {
+        for corolla_fusion in [1e-6, 0.049, 0.05, 0.051, 0.99, 0.99999, 1.] {
+            let p = BloomParams {
+                petals,
+                corolla_fusion,
+                bilateral_symmetry: 1.,
+                stamens: 2.,
+                lower_lip_scale: -0.5,
+                ..Default::default()
+            };
+            element(&p).unwrap_or_else(|err| panic!("{petals} {corolla_fusion}: {err:?}"));
+        }
+    }
+}
