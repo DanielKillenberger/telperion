@@ -23,7 +23,7 @@ This covers returning roots in probe 3. Fusion, conducting loops, hollow hosts, 
 
 ## Decision Context
 
-**Host approved, 17 Dec 2026.** Three linear rows in `/traits/roots/`, each 0–1. Reject nonfinite and out-of-range values by name. Preserve old inputs through defaults. Use wires 406–408 in table order on this base. Reconcile contiguous indices after parallel merges.
+**Host approved, 17 Dec 2026.** Three linear rows in `/traits/roots/`, each 0–1. Reject nonfinite and out-of-range values by name. Preserve old inputs through defaults. Originally reserved at 406–408 on the audit base. After #273 and #277 merged, the host assigned wires 408–410 in table order on `03cec2999`, preserving `branchRosette` at 406 and `pinnaContinuation` at 407.
 
 | Row | Default | Developmental effect |
 |---|---:|---|

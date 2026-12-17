@@ -1,6 +1,6 @@
 # Adventitious aerial roots • phase 1 audit
 
-17 Dec 2026, base `eaac34859fa7c1b10d593ec9c22a5c5f1f67d63d`. Main Codex, gpt-6.3-astra high, selected by the operator. The host approved the proposed design and wires 406–408 after the source inspection.
+17 Dec 2026, base `eaac34859fa7c1b10d593ec9c22a5c5f1f67d63d`. Main Codex, gpt-6.3-astra high, selected by the operator. The host initially approved wires 406–408 on the audit base. After #273 and #277 merged, the host reassigned these three rows to 408–410.
 
 ## Follow-up to the original draft
 
@@ -86,3 +86,11 @@ On 17 Dec 2026 the host ran round 3 on `c955c134a19638ff69971eead466ddeebe0c17e6
 **NEEDS_HUMAN** applies solely to S6. All 11 stationary workloads passed, including Hero −1.07% and tiered Forest −0.48%. Moving ABBA passed at −1.47%, −0.24% and −0.60%. With BAAB included, wind passed at −0.5458%. Tiered Forest increased by 3.5 µs (+0.0927%, surfacing unchanged), and forced all-Hero by 19 µs (+0.3648%, surfacing +0.5 µs). The reviewer judged these differences within run-to-run variation. Daniel must decide before merge whether to accept them under the zero-regression requirement. The host requested a draft with this decision open. No SHIP verdict was issued.
 
 Flow-Review: c955c134a19638ff69971eead466ddeebe0c17e6 NEEDS_HUMAN round=3 by=google/gemini-4-neon family=other lenses=1/1 declined=-
+
+## Integration with branch rosettes and secondary rachises
+
+On 17 Dec 2026 the host requested a rebase onto `03cec2999ff5ef36c91cd64a821b8e6edc59381b`. The canopy rows `branchRosette` and `pinnaContinuation` remain at wires 406 and 407. The three root rows now occupy 408–410 with validation ranks 7–9 in their own group. The wood detail filter marks aerial bearers, then walks the same parent links for those bearers, branch crowns and pinned shoots. No shader or collar rule was changed for the integration.
+
+Regeneration with `TELPERION_WRITE_REFERENCE=1` added only the three root rows to the parameter reference. Removing their three default values from each of the 12 generated families left exactly the corresponding master entry. All eight refreshed catalogue identity checks passed. Both guards, six branch-rosette tests, two reference checks, 50 focused core tests including the pinna tests and preset sweep, three Forest tests and the Hero comparison passed under the two-thread heavy wrapper. Hero still measured 39,474 vertices, maximum gap 3.81 × 10⁻⁶ m and minimum normal cosine 1.000000. The packaged Wasm using the new linker flags measured 1,325,478 bytes against the unchanged 1,338,000-byte ceiling. All package budgets passed.
+
+The branch-crown support regression passed with coarse wood filtering over winter. All 668 Node tests in 60 files and TypeScript typechecking passed. The rebase used the requested focused checks. The seven previously reproduced local renderer failures remain recorded above.
