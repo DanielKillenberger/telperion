@@ -84,7 +84,8 @@ fn sample_profile(size: f32, long: f32, furrow: f32, smooth: bool, shape: f32) -
             "@group(0) @binding(0) var<uniform> u: Uniforms;",
             "var<private> u: Uniforms;",
         )
-    ) + include_str!("../src/shaders/bark.wgsl")
+    ) + include_str!("../src/shaders/chart.wgsl")
+        + include_str!("../src/shaders/bark.wgsl")
         + include_str!("../src/shaders/plates.wgsl")
         + &probe;
     let source = source.replace(
