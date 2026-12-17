@@ -93,7 +93,7 @@ export function LookControls({ state, params, apply }: {
       `${s.kept ?? "?"} kept, tree ${s.key?.slice(0, 12) ?? "unkeyed"}, over ${opened.preset}`;
   const shown = showing(opened, params);
   const drawn = shown === "look" ? "drawn: the kept tree" : shown === "shipped" ? `drawn: ${opened.preset}` :
-    "drawn: neither; the dials have moved off the look and the preset";
+    "drawn: neither; the parameters have moved off the look and the preset";
   const show = (tree: GrowerParams): void => apply({ ...tree, seed: params.seed });
   return (
     <fieldset>

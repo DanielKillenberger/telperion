@@ -8,7 +8,7 @@ import { placeTip } from "./SpaceMap";
 import { Library } from "./Library";
 import { BUILTINS } from "./library-space";
 import { LIGHTING_RIGS, Lighting, LightingRigSwitcher, matchesLightingRig } from "./Lighting";
-import { Trees } from "./LookControls";
+import { LookControls, Trees } from "./LookControls";
 import { tabs } from "./GrowerDev";
 import { Dials, Studio } from "./dials";
 import { blend, locate, nearest, space, spaceOf } from "./tree-space";
@@ -209,6 +209,15 @@ describe("Saved Looks", () => {
     expect(() => fromRecipe("?/missing=4")).toThrow();
     expect(() => fromRecipe("?/surface/flareRadius=99")).toThrow();
     expect(() => fromRecipe("?/supernatural/enabled=3")).toThrow();
+  });
+  it("calls the edited values parameters when the tree is neither the look nor its preset", () => {
+    const aged = (age: number) => ({ ...OPENING_PARAMS, family: { ...OPENING_PARAMS.family, age } });
+    const age = OPENING_PARAMS.family.age;
+    const opened = { name: "test", preset: "oak", source: null, look: aged(age + 1), shipped: aged(age + 2) };
+    const state = { opened, error: null, dismiss: () => {} };
+    const html = render(createElement(LookControls, { state, params: OPENING_PARAMS, apply: () => {} }));
+    expect(html).toContain("drawn: neither; the parameters have moved off the look and the preset");
+    expect(html).not.toMatch(/\bdials?\b/i);
   });
 });
 
