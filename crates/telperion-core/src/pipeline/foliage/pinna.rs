@@ -81,7 +81,13 @@ fn gap(vertices: &[Vec3], d: f64) -> f64 {
 
 /// The existing sections become the pinna. Their middle column belongs
 /// to the material midrib even when the cup or roll is non-zero.
-fn axis(e: &mut Element, leaf: &ElementParams, d: f64, strip: bool) -> Vec<(f64, Vec3)> {
+fn axis(
+    e: &mut Element,
+    leaf: &ElementParams,
+    d: f64,
+    strip: bool,
+    peg: Option<f64>,
+) -> Vec<(f64, Vec3)> {
     let anatomy = e.anatomy.as_ref().unwrap();
     anatomy
         .sections
@@ -95,8 +101,15 @@ fn axis(e: &mut Element, leaf: &ElementParams, d: f64, strip: bool) -> Vec<(f64,
             } else {
                 1. - d + 0.05 * d * (1. - 0.75 * t)
             };
-            for v in &mut e.positions[r.clone()] {
-                *v = at + (*v - centre) * scale;
+            for (i, v) in e.positions[r.clone()].iter_mut().enumerate() {
+                // A frond's peg continues through the lamina. Its width
+                // tapers by half independently of the blade's pointed outline.
+                if let Some(radius) = peg.filter(|_| r.len() > 1) {
+                    let side = 2. * i as f64 / (r.len() - 1) as f64 - 1.;
+                    *v = at + (*v - centre) * (1. - d) + Vec3::X * (side * radius * (1. - 0.5 * t));
+                } else {
+                    *v = at + (*v - centre) * scale;
+                }
             }
             // The remaining lamina flexes. A bare axis must stay rigid
             // at the same stations as its pinnules, including on the strip.
@@ -106,6 +119,31 @@ fn axis(e: &mut Element, leaf: &ElementParams, d: f64, strip: bool) -> Vec<(f64,
             (t, at)
         })
         .collect()
+}
+
+/// Widen the two point fans to meet the first and last transverse sections.
+/// Their centre vertices still belong to the original axial line.
+fn ends(e: &mut Element, radius: f64) {
+    let sections = &e.anatomy.as_ref().unwrap().sections;
+    let last = sections.len() - 1;
+    for (i, row, width) in [(0, 1, radius), (last, last - 1, radius * 0.5)] {
+        let pivot = sections[i].start;
+        let edge = &sections[row];
+        let left = edge.start as u32;
+        let right = edge.end as u32 - 1;
+        let a = e.positions.len() as u32;
+        for sign in [-1., 1.] {
+            e.positions
+                .push(e.positions[pivot] + Vec3::X * (sign * width));
+            e.coords.extend_from_within(2 * pivot..2 * pivot + 2);
+        }
+        let p = pivot as u32;
+        e.indices.extend(if i == last {
+            [p, a, left, p, right, a + 1]
+        } else {
+            [p, left, a, p, a + 1, right]
+        });
+    }
 }
 
 fn station(axis: &[(f64, Vec3)], t: f64) -> (Vec3, Vec3) {
@@ -197,12 +235,19 @@ fn pinnules(
 
 /// Level ranges address the joined list, including both sides of the
 /// disjoint transition. Count its storage before expanding a long rank.
-fn check_indices(e: &Element, face: usize, pairs: usize, count: usize) -> Result<()> {
+fn check_indices(
+    e: &Element,
+    face: usize,
+    pairs: usize,
+    count: usize,
+    corners: usize,
+) -> Result<()> {
     let blades = count as u64;
     // A compound has the original peg, a rachis and a stalk per leaflet.
     let stalks = if count == 1 { 1 } else { 2 + blades };
     let detail = |per_pair: u64| {
-        blades * (face as u64 + per_pair * pairs as u64) + stalks * (e.indices.len() - face) as u64
+        blades * ((face + 3 * corners) as u64 + per_pair * pairs as u64)
+            + stalks * (e.indices.len() - face) as u64
     };
     let slots = e.levels.len();
     let mut total = detail(24);
@@ -235,26 +280,37 @@ pub(crate) fn divide(
     let pairs = q.ceil() as usize - 1;
     let a = e.anatomy.as_ref().unwrap();
     let (blade, face) = (a.vertices.end, a.indices.end);
-    check_indices(&e, face, pairs, count)?;
+    // As with a new pair, omit the corners if they coincide at storage precision.
+    let peg = (p.rosette_fronds > 0.)
+        .then_some(d * e.positions[blade].x)
+        .filter(|&radius| (0.5 * radius) as f32 > 0.);
+    let corners = if peg.is_some() { 4 } else { 0 };
+    check_indices(&e, face, pairs, count, corners)?;
     let mut strip = e.clone();
-    let line = axis(&mut e, leaf, d, false);
+    let line = axis(&mut e, leaf, d, false, peg);
     e.positions.truncate(blade);
     e.coords.truncate(2 * blade);
     e.indices.truncate(face);
-    reserve(&mut e.positions, strip.positions.len() + 12 * pairs, STORE)?;
-    reserve(&mut e.coords, strip.coords.len() + 24 * pairs, STORE)?;
-    reserve(&mut e.indices, strip.indices.len() + 24 * pairs, STORE)?;
+    let vertices = strip.positions.len() + corners + 12 * pairs;
+    let indices = strip.indices.len() + 3 * corners;
+    reserve(&mut e.positions, vertices, STORE)?;
+    reserve(&mut e.coords, 2 * vertices, STORE)?;
+    reserve(&mut e.indices, indices + 24 * pairs, STORE)?;
+    if let Some(radius) = peg {
+        ends(&mut e, radius);
+    }
+    let first = e.positions.len();
     let mut middle = Vec::new();
-    reserve(&mut middle, strip.indices.len() + 12 * pairs, STORE)?;
+    reserve(&mut middle, indices + 12 * pairs, STORE)?;
     middle.extend_from_slice(&e.indices);
     pinnules(&mut e, leaf, p, &line, q, &mut middle);
     let projected_area = projected(&strip, face);
     let near_area = projected(&e, e.indices.len());
-    let mid_error = e.positions[blade..]
+    let mid_error = e.positions[first..]
         .chunks_exact(6)
         .map(|v| deviation(&v[3..5], v, &MID))
         .fold(0., f64::max);
-    axis(&mut strip, leaf, d, true);
+    axis(&mut strip, leaf, d, true, None);
     // The last nonzero UV marks the end of the shadow-casting tissue.
     // Keep the strip tip distinguishable from its peg even at zero flex.
     strip.coords[2 * blade - 1] = d as f32 * f32::EPSILON;
@@ -265,7 +321,7 @@ pub(crate) fn divide(
             v.x = v.x / projected_area * near_area;
         }
     }
-    let strip_error = gap(&e.positions[blade..], d);
+    let strip_error = gap(&e.positions[first..], d);
     let extra = (e.positions.len() - blade) as u32;
     let full = e.anatomy.as_mut().unwrap();
     // Margin cuts belong to the original lamina. At full division each

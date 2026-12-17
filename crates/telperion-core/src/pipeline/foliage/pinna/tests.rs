@@ -226,8 +226,8 @@ fn pinna_fern_pairs_reflect_across_the_axis_with_consistent_winding() {
     p.acanthophylls = 0.;
     p.pinna_continuation = 1.;
     let raw = executor::element(*e).unwrap();
-    let first = raw.anatomy.as_ref().unwrap().vertices.end;
     let leaf = divide(raw, e, p, 1).unwrap();
+    let first = leaf.anatomy.as_ref().unwrap().vertices.end - 20 * 12;
     leaf.validate().unwrap();
     let mirror = |v: Vec3| Vec3::new(-v.x, v.y, v.z);
     for (i, pair) in leaf.positions[first..first + 20 * 12]
@@ -325,7 +325,7 @@ fn fern_axis_has_width_from_petiole_through_terminal_pair() {
         let radius = raw.positions[blade].x;
         let base = raw.positions[0].y;
         let tip = raw.positions[blade - 1].y;
-        for d in [0.001, 0.5, 1.] {
+        for d in [f64::MIN_POSITIVE, 0.001, 0.5, 1.] {
             let p = CanopyParams {
                 pinna_continuation: d,
                 acanthophylls: 0.,

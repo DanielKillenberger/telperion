@@ -1,6 +1,8 @@
 # Bipinnate secondary rachises
 
-[RTX comparison](RANKS.jpg) · [Final verification](#final-verification)
+[RTX comparison](RANKS.jpg) · [Axis correction and dormant controls](../pinna-axis-continuity/RESULT.md) · [Earlier verification](#verification-before-independent-visual-review)
+
+**17 Dec 2026 follow-up.** Independent review identified gaps at both ends of the fern axis and a missing zero-share palmate control. The new comparison sheet includes the corrected 15z. The updated leaf counts are 340 triangles for 15 and 228 for 15z, with 7,424 sites and the same active draw counts as below. All ten active leaf scans have zero blank interior rows. Four dormant palmate pairs and a shipped date-palm pair match the base PNGs byte for byte. The measurements below document the earlier revisions.
 
 ## Phase 1 audit
 
@@ -169,7 +171,7 @@ Main Claude Fable 5.2 reviewed c554105af with three lenses, all NEEDS_WORK. Read
 - Integration S2. The shared baked outline uses the original high-fullness margin even where a small pinnule's local coordinates sample only the base. Check a toothed 15z with base fullness 3. Integration S4 requests a grazing view at half continuation to inspect root contact. Integration S3 requests the module order check in rustfmt.
 - Contracts S2. The u32 check covers finest indices only. With four primary leaflets and the maximum aspect ratio, the joined middle and finest indices can exceed the representable range. Check before allocation. The reviewer also observed a threadlike 15z tip as well as the thin base.
 
-## Final verification
+## Verification before independent visual review
 
 Code revision `d6d05a995` after the three reviews. Base `eaac34859`, wire 406. All Rust, GPU and headless verification used `telperion-heavy 8 --threads 2 --`. The gap filter, tissue area reference, dimensions, seeds, cameras and renderer are unchanged from the first approved build.
 
@@ -178,7 +180,7 @@ Code revision `d6d05a995` after the three reviews. Base `eaac34859`, wire 406. A
 - **Contracts S2.** Preflight now includes all level ranges. Four leaflets at 1,000 × .0001 m trigger a named memory error before expanding the joined array, even though the finest level alone fits.
 - **Integration S2–S4.** The parent outline loses its three cut depths proportionally as pinnules emerge. The toothed high-fullness case passes at .25, .5 and 1. Verified formatting, including module order. The six pinna tests and eight catalogue tests passed. The native and both Wasm digest lists match the 11 rows per backend above after the fixes. Active Wasm repeated 64 → 224 at 7,424 sites and 1,384 → 4,712 at 874.
 
-Rebuilt and inspected all 64 main RTX PNGs and 48 exploratory fits at 1024². The site, triangle and draw counts match the tables above. [RANKS.jpg](RANKS.jpg) now shows this revision. Inspected the three mirrored angles, five-step walk, both Forest distances, and new 115° oblique checks. See raw/toothed-{0,0.5,1}.png for 15z at base fullness 3 and raw/{15z,poinciana}-half.png for the original half-step views. At full division both ranks are visible and the high-fullness mask no longer cuts them off. The fern's pointed midrib still narrows below a pixel at its base and tip. At .5 the remaining broad blade hides part of one rank at this grazing angle. The open distant crowns show substantially more wood, particularly in the unretuned studies.
+Rebuilt and inspected all 64 main RTX PNGs and 48 exploratory fits at 1024². The site, triangle and draw counts match the tables above. The follow-up replaced the 15z study in [RANKS.jpg](RANKS.jpg). Inspected the three mirrored angles, five-step walk, both Forest distances, and new 115° oblique checks. See raw/toothed-{0,0.5,1}.png for 15z at base fullness 3 and raw/{15z,poinciana}-half.png for the original half-step views. At full division both ranks are visible and the high-fullness mask no longer cuts them off. The fern's pointed midrib still narrows below a pixel at its base and tip. At .5 the remaining broad blade hides part of one rank at this grazing angle. The open distant crowns show substantially more wood, particularly in the unretuned studies.
 
 The same headless Vulkan adapter (NVIDIA Ampere) ran the revised Studio and async Forest checks. Inspected mature Studio whole and leaf views and active 64-tree growth, movement, stop and 1.5 s later. All 64 matured. The active Creekside run uploaded 12 Heroes during motion (moving p95 16.8 ms), then 12 more after stop, with Hero count increasing from 4 to 15 (rolling p95 66.6 ms). The camera remained still during refinement. Both active browser scripts reported zero errors.
 
