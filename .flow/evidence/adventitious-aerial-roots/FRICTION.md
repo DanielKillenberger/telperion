@@ -9,3 +9,5 @@
 17 Dec 2026. At 16:44–16:46 the GPU was at 1–10% before each timed command, but up to 87% between them. The second Forest candidate varied from 1.277 to 2.904 ms in the wide all-mid view, and the establishing shot missed the target. Keep the results, repeat with the final binary in a quiet window. A machine-local reservation for all GPU proof would isolate timings.
 
 17 Dec 2026. By 16:54 the guards had waited 10.5 minutes and the anchor proof 8.5 minutes behind several other branch jobs. The host was notified. Group the remaining proof into the same admitted sessions. A background dev server occupying a full build slot also impeded admission. The socket fix on the live harness exposed separate Vite copies of the generated bindings, so initialise the dynamically imported bindings directly.
+
+17 Dec 2026. Baseline WebAssembly extraction omitted the field output directory. The renderer comparison stopped after building the core, costing one rerun of the remaining renderer stage. Include the target directories when preparing a separate comparison tree.
