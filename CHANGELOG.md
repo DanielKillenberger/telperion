@@ -28,6 +28,7 @@ Not yet released. This section lists #255 to #268. Other merges since 0.5.0 are 
 - **Studio growth in a Web Worker (#256).** Tree Studio grows the tree and prepares its buffers in a Web Worker and reuses GPU buffers on the render thread. On an RTX 3080, growing the 80-year Oregon white oak went from 33.3 to 57.2 FPS. Across seven measured scenarios, frames over 50 ms fell from 242 to 21.
 - **MCP parameter search (#257).** The Studio MCP bridge adds `search_parameters`, which ranks live rows against a few words with group, changed-only and active-only filters. `get_parameters` filters case-insensitively on several words, and its first unfiltered page lists the groups.
 - **Studio wording.** Studio calls the values on the panel parameters, never dials.
+- **MCP relay deploys with the site.** `deploy-site.yml` now also deploys the `telperion-mcp` Worker (`workers/mcp/wrangler.mcp.toml`) on every green `Tests` run of a `master` push and on dispatch, with the same Cloudflare secrets as the Pages deploy.
 - **Ordinary leaves the species lists.** Studio's preset cards, Library, Tree Space and Two Trees, the MCP `list_presets` tool and the Library seed list the eleven real and legendary species. `ORDINARY` and `presetById("ordinary")` stay as the engine's neutral baseline, and older `?species=ordinary`, `/tree/ordinary` and `?tree=ordinary` links still open it. The Side Wall and Topped Trunk scenes now grow the European beech.
 
 ## 0.5.0

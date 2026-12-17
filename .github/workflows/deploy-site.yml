@@ -44,8 +44,8 @@ jobs:
     concurrency:
       group: deploy-site
       cancel-in-progress: false
-    # The Cloudflare secrets reach only the two steps that read them, never
-    # the install or the build.
+    # The Cloudflare secrets reach only the steps that read them, never the
+    # install or the build.
     steps:
       - name: Refuse when a Cloudflare secret is missing
         env:
@@ -112,3 +112,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 pages deploy dist-site --project-name telperion --branch master
+
+      # The Worker bundles from committed sources alone (wrangler's esbuild),
+      # so it needs neither the install nor the site build.
+      - name: Deploy the MCP relay Worker telperion-mcp
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 deploy -c workers/mcp/wrangler.mcp.toml

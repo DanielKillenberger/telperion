@@ -79,9 +79,14 @@ session, row table and library validation as the page's own controls.
 `killenberger.com` is served by Vercel DNS, not a Cloudflare zone
 (`telperion.killenberger.com` is a CNAME to Cloudflare Pages), so the Worker
 cannot claim paths on the site's host with zone routes. It serves its own
-`workers.dev` host (`workers_dev = true`, no `routes`). The Pages deploy
-(`.github/workflows/deploy-site.yml`) does not deploy the Worker; deploy it by
-hand. The token needs only Account → Workers Scripts: Edit, no zone permission:
+`workers.dev` host (`workers_dev = true`, no `routes`).
+
+`.github/workflows/deploy-site.yml` deploys the Worker after the Pages site on
+every green `Tests` run of a `master` push and on every dispatch, from the same
+commit, with the same `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+secrets. That token therefore also needs Account → Workers Scripts: Edit (no
+zone permission). The Worker bundles from committed sources alone, so the step
+needs no install or build. To deploy by hand:
 
 ```sh
 npx wrangler login            # or CLOUDFLARE_API_TOKEN with Workers Scripts: Edit
