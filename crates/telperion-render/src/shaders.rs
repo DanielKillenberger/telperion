@@ -330,6 +330,14 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
             "inspect smooth burls",
             inspection(wood_variant(true, true), true),
         ),
+        (
+            "inspect exfoliating wood",
+            inspection(peeling_wood(false), true),
+        ),
+        (
+            "inspect exfoliating burls",
+            inspection(peeling_wood(true), true),
+        ),
         ("inspect foliage", inspection(foliage(), true)),
         ("inspect fruit", inspection(foliage_variant(true), true)),
         ("inspect forest foliage", inspection(forest_foliage(), true)),
