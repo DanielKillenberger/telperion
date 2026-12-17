@@ -68,3 +68,7 @@ mesh laurelin-42-0.00 8e762a2155dc5dc9
 ```
 
 The baseline and revised logs match in full including every draw count. Seed 42 matched all 12 native meshes, 12 Wasm outputs and 24 native PNGs across the Hero and Forest paths. SHA-256 of the twelve newline-terminated native mesh records is `4b51d8aca4c2746effeeb149e8755ca1fbce14e00722e18e96002e520f5c2c0a`. Raw results are in `raw/{base,candidate}/{digest.log,wasm.txt,images}`.
+
+## Current integration boundary
+
+The proof above compares with 03cec2999. As of 17 Dec 2026 at 23:04 CET, master 19192a79b includes #276 and #275. Fruit already uses the original three corolla wires and validation ranks. GitHub reported eight local merge conflicts and zero checks on draft #281. The isolated master build ships 1,334,506 B with #277's compression flags. Combined size is unverified. WebGPU Studio restored missing values and displayed 5,152 foliage instances on an NVIDIA Ampere adapter, but the first viewport screenshots were empty, so visual browser proof remains inconclusive.
