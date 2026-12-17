@@ -175,7 +175,7 @@ fn bark_parallax(surface: vec3<f32>, sx: vec3<f32>, sy: vec3<f32>, n: vec3<f32>,
     return surface - offset.x * sx - offset.y * sy;
 }
 
-fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, nx: vec3f, ny: vec3f) -> WoodSkin {
+fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> WoodSkin {
     let base_normal = normalize(in.normal);
     let radius = in.radius_height_sky.x;
     let circle = normalize(in.surface.yz);
@@ -208,10 +208,9 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, nx: vec3f, ny: vec
     // Concave branch-socket proximity (for dark runoff & crevice AO) and smooth
     // C2 bark-flow swirl around healed knots/collars on mature ridged stems.
     // The neck turns its normal rapidly even where the bark is flush.
-    let socket = socket_contact(base_normal, dx, dy, nx, ny, radius)
+    let fork_socket = socket
         * (1.0 - smoothstep(0.0, 0.38, in.maturity)) // BURL
-        * socket_support(in.radius_height_sky.w);
-    let fork_socket = socket * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
+        * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
         * smoothstep(0.0, 1.0, u.lenticel.x);
     let skin = saturate(lenticels + u.peel.w);
@@ -325,12 +324,13 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let w = in.radius_height_sky.w;
     let parent = parent_frame(in.world, in.parent, w, bark_relief(in.parent.w/max(w, 0.001), u.bark_detail.x)*flow);
     let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, u.bark_detail.x, base_normal, in.world, max(length(nx),length(ny)), frame); // BURL
-    var mat = hero_skin(in, frame, footprint, nx, ny);
+    let sockets = socket_contact(base_normal, frame.dx, frame.dy, nx, ny, vec2f(radius, parent.radius), w);
+    var mat = hero_skin(in, frame, footprint, sockets.x);
     if (w > 0.001) {
         var bearer = in;
         bearer.surface = parent.surface;
         bearer.radius_height_sky.x = parent.radius;
-        mat = mix_skin(mat, hero_skin(bearer, parent.frame, parent.footprint, nx, ny), w);
+        mat = mix_skin(mat, hero_skin(bearer, parent.frame, parent.footprint, sockets.y), w);
     }
     mat = apply_cambium(mat, relief, in.world, frame); // BURL
     let sample = mat.sample;

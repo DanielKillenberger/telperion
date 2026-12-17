@@ -248,14 +248,11 @@ fn bark_vertex_displacement(
 // Interpolated chart support distinguishes a junction from a change of
 // slope on a coarse trunk ring. Ease in from the bearer and retain the
 // existing attenuation where the neck turns back onto the bearer.
-fn socket_support(share: f32) -> f32 {
-    return smoothstep(0.0, 0.18, share) * (1.0 - 0.90 * share);
-}
-
 // Minimum principal curvature of the smooth wood surface. A convex tube
 // has no contact cavity; the concave direction at a joined branch neck does.
 fn socket_contact(n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
-    nx: vec3<f32>, ny: vec3<f32>, radius: f32) -> f32 {
+    nx: vec3<f32>, ny: vec3<f32>, radii: vec2f, share: f32) -> vec2f {
+    if (share <= 0.0) { return vec2f(0.0); }
     let rx = cross(dy, n);
     let ry = cross(n, dx);
     let det = dot(dx, rx);
@@ -263,7 +260,9 @@ fn socket_contact(n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
     let trace = (dot(nx, rx) + dot(ny, ry)) * inverse;
     let gaussian = dot(cross(nx, ny), n) * inverse;
     let minimum = 0.5 * (trace - sqrt(max(trace * trace - 4.0 * gaussian, 0.0)));
-    return clamp(-radius * minimum, 0.0, 1.0);
+    // The two charts share one curvature, each measured in its own radii.
+    return saturate(-radii * minimum)
+        * smoothstep(0.0, 0.18, share) * (1.0 - 0.90 * share);
 }
 
 // Shared geometry-driven biological weathering (Studio & Forest, zero species branches):
