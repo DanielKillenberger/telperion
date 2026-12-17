@@ -217,7 +217,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     let z = 5.0 + 0.35 * t;
     let a = branch(r, z, 0.0001);
     let far = branch(r, z, 0.0055);
-    result[id.x] = vec4f(a.fresh / a.amount, far.fresh / far.amount,
+    result[id.x] = vec4f(a.fresh / a.amount, far.fresh - 0.5 * far.amount,
         length(far.slope), far.shadow);
 }
 "#;
@@ -225,7 +225,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     let raw = super::compute_probe(&gpu, source, 8, 512);
     let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
     for &[_, fresh, slope, shadow] in rows {
-        assert_eq!([fresh, slope, shadow], [0.5, 0.0, 0.0]);
+        assert_eq!([fresh, slope, shadow], [0.0; 3]);
     }
     let variation: f32 = rows.windows(2).map(|w| (w[0][0] - w[1][0]).abs()).sum();
     assert!((1.0..20.0).contains(&variation), "{variation}");
