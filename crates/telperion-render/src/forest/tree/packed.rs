@@ -122,6 +122,7 @@ impl PackedTree {
 #[derive(Clone)]
 pub(crate) struct Dressing {
     pub(crate) material: MaterialParams,
+    pub(crate) bark_seed: u32,
     pub(crate) reflection: Reflection,
     pub(crate) stalk: [f32; 4],
     pub(crate) fruit_load: f32,
@@ -132,6 +133,7 @@ impl Dressing {
         let bloom = &family.applied().bloom;
         Self {
             material: family.drawn_material(),
+            bark_seed: family.skeleton.seed,
             reflection: family.supernatural.reflection(),
             fruit_load: bloom.fruit_load(),
             stalk: [

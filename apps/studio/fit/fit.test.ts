@@ -152,7 +152,7 @@ describe("Parameter search",()=>{
     const found=searchParameters(base,{query:"peeling bark"});
     expect(found.returned).toBe(25);
     expect(found.rows.slice(0,4).map(r=>r.path)).toEqual(["/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue"]);
-    expect(found.groups).toEqual(expect.arrayContaining([{name:"bark",count:107}]));
+    expect(found.groups).toEqual(expect.arrayContaining([{name:"bark",count:114}]));
     expect(searchParameters(base,{query:"zzzz qqqq"})).toEqual({total_matches:0,returned:0,groups:[],rows:[]});
     const metres=searchParameters(base,{query:"m",limit:60});
     expect(metres.total_matches).toBeLessThan(getParameters(base).length);
@@ -190,6 +190,9 @@ describe("Parameter search",()=>{
     expect(dormantNow(applyPatch(base,{"/canopy/shootRadius":0.01}).params.family,"/radii/trunkRadius")).toBe(false);
     // "no age flowering" names no row, so it is not judged.
     expect(dormantNow(family,"/bloom/open")).toBe(false);
+    const shedding = {"/material/peelCurl":1,"/material/ridgeScale":0.04,"/material/plateCellScale":0.05};
+    expect(dormantNow(applyPatch(base,shedding).params.family,"/material/peelEarlyRed")).toBe(true);
+    expect(dormantNow(applyPatch(base,{...shedding,"/material/exfoliation":1}).params.family,"/material/peelEarlyRed")).toBe(false);
     const judged=shownRows().filter(p=>p.applies).filter(p=>
       dormantNow(family,p.path) || dormantNow(applyPatch(base,{"/supernatural/enabled":true}).params.family,p.path)).length;
     expect(judged).toBeGreaterThan(100);
@@ -197,12 +200,13 @@ describe("Parameter search",()=>{
   it("matches get_parameters filters whatever the case, and several words together",()=>{
     const paths=(filter:string)=>getParameters(base,filter).map(r=>r.path);
     expect(paths("/traits/wood/")).toHaveLength(28);
-    expect(paths("bark")).toHaveLength(107);
+    expect(paths("bark")).toHaveLength(114);
     expect(paths("bark")).toEqual(expect.arrayContaining(["/material/leafFormVariation","/material/leafChromaVariation"]));
     expect(paths("BARK")).toEqual(paths("bark"));
     expect(paths("peel curl")).toEqual(["/material/peelCurl"]);
     // Several words read meanings too: the plate edge's meaning speaks of peel, and its group is bark.
-    expect(paths("bark PEEL")).toEqual(["/material/plateEdgeShape","/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue"]);
+    expect(paths("bark PEEL")).toEqual(["/material/plateEdgeShape","/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue",
+      "/material/peelEarlyRed","/material/peelEarlyGreen","/material/peelEarlyBlue","/material/peelLateRed","/material/peelLateGreen","/material/peelLateBlue"]);
     expect(paths("leaf length")).toEqual(expect.arrayContaining(["/canopy/leafBaseLength","/canopy/rachisLength"]));
     expect(paths("multi-stem coppice")).toEqual(["/traits/form/basitony"]);
     expect(paths("coppice")).toEqual(["/traits/form/basitony"]);

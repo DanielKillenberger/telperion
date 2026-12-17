@@ -2,7 +2,7 @@
 use serde_json::json;
 use telperion_core::{blend, params, presets::Preset, Error};
 
-const FIELDS: [(&str, &str, f64, f64); 72] = [
+const FIELDS: [(&str, &str, f64, f64); 79] = [
     ("furrowStrength", "bark furrow strength", 0.0, 1.0),
     ("ridgeScale", "bark ridge scale", 0.0, 1.0),
     ("plateScale", "bark plate scale", 0.0, 1.0),
@@ -90,6 +90,13 @@ const FIELDS: [(&str, &str, f64, f64); 72] = [
     ("peelRed", "bark peel red", 0.0, 1.0),
     ("peelGreen", "bark peel green", 0.0, 1.0),
     ("peelBlue", "bark peel blue", 0.0, 1.0),
+    ("exfoliation", "bark exfoliation", 0.0, 1.0),
+    ("peelEarlyRed", "bark peel early red", 0.0, 1.0),
+    ("peelEarlyGreen", "bark peel early green", 0.0, 1.0),
+    ("peelEarlyBlue", "bark peel early blue", 0.0, 1.0),
+    ("peelLateRed", "bark peel late red", 0.0, 1.0),
+    ("peelLateGreen", "bark peel late green", 0.0, 1.0),
+    ("peelLateBlue", "bark peel late blue", 0.0, 1.0),
 ];
 
 #[test]
@@ -188,6 +195,13 @@ fn older_material_documents_gain_only_inert_detail_defaults() {
         "peelRed",
         "peelGreen",
         "peelBlue",
+        "exfoliation",
+        "peelEarlyRed",
+        "peelEarlyGreen",
+        "peelEarlyBlue",
+        "peelLateRed",
+        "peelLateGreen",
+        "peelLateBlue",
         "ridgeScale",
         "plateScale",
         "roughnessDetail",

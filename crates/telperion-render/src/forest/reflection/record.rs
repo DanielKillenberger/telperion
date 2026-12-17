@@ -222,6 +222,7 @@ impl ForestRenderer {
                     vertices,
                     indices,
                     pack,
+                    self.gpu_table.exfoliating(),
                 );
                 stats.draw_calls += drawn.draw_calls;
                 stats.triangles = stats.triangles.saturating_add(drawn.triangles);

@@ -443,7 +443,13 @@ pub unsafe extern "C" fn telperion_session_build_mesh(
             .inner
             .mesh_with_detail(at, detail, cap)
             .map_err(map_core_error)?;
-        let mesh = TelperionMesh::build(built, hierarchy, &s.inner.family().material, autumn)?;
+        let mesh = TelperionMesh::build(
+            built,
+            hierarchy,
+            &s.inner.family().material,
+            s.inner.family().skeleton.seed,
+            autumn,
+        )?;
         unsafe {
             *out_mesh = Box::into_raw(Box::new(mesh));
         }

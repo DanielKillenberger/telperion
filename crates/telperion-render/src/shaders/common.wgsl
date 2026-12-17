@@ -141,6 +141,7 @@ struct Uniforms {
     /// column each: where its axis starts and its radius, the axis and one
     /// over its squared length, and its deflection.
     twig: array<mat3x4<f32>, 8>,
+    shedding: array<vec4f, 4>,
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
