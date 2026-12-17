@@ -64,3 +64,9 @@ On 668438dba the two-thread full gate passed packaging and ran 1,304 tests in 50
 | Thinned crown | 0.0512 vs 0.0395 |
 
 Each of those seven tests also failed with the same reported numbers in an isolated archive of eaac34859, using cargo test --profile ci -p telperion-render with the six affected targets and seven filters, serially under the same heavy wrapper. The full local gate remains red. Changing those fixtures or altering dormant images would conflict with the requested scope. The 182 tests without geometry, 664 Node tests in 60 files, typecheck and packaging all passed.
+
+## Red Mangrove upper-right strand
+
+The fine arch in row 2 of ROOTS.jpg is a real hanging root in probe 2, seed 1, age 19. It is still above soil. To trace it, rebuild the exact after/2-1-bare.json overlay on European beech. Project Tree::roots sample centres through the bare camera (7 m distance, 3° elevation, target height 0.22) and compare them with the centres in the drawn wood curve. The diagnostic render matches the original 1024-square PNG byte for byte (SHA-256 `4c48ea3d4c1869a3d0e454d7134ebb73ee68f63f73b66fb495f313c4ea6b13af`).
+
+Root 31 attaches to non-stem edge 158 at fraction 0.090706, with zero measured socket error. It starts 3.467 m up with radius 1.65 mm. At low gravitropism (0.23) it rises 76 mm during emergence, crests at 3.543 m after 0.750 m of extension, then descends at every remaining sample. Its tip is 0.608 m above soil after 4.700 m of extension and tapers to 0.083 mm radius. Socket, crest and tip project to approximately (316,112), (464,104) and (873,670) pixels from the top left. All 75 input centres match the 75 points of aerial curve run 5264 exactly. The projection explains the wide sweep and the wood surface adds no spline overshoot.
