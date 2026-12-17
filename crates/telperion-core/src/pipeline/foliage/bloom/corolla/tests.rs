@@ -37,7 +37,7 @@ fn welded_edges_have_opposite_uses_and_a_single_coordinate() {
                         if row < ROWS {
                             both(i, i + n);
                         }
-                        if row > 0 && (row < ROWS || corolla_fusion < 1.) {
+                        if row < ROWS || corolla_fusion < 1. {
                             both(i, j);
                         }
                         let t = corolla_fusion * row as f64 / ROWS as f64;

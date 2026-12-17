@@ -50,7 +50,7 @@ pub(super) fn filament(
     strip(Vec3::ZERO, bend, narrow);
     if length > enclosed {
         let free = length - enclosed;
-        let (s, c) = (inside + (angle - inside) * (1.0 - p.corolla_fusion).powi(3)).sin_cos_fixed();
+        let (s, c) = (inside + (angle - inside) * (1.0 - p.corolla_fusion)).sin_cos_fixed();
         let tip = bend + (Vec3::Y * c + radial * s) * free;
         strip(bend, tip, across * half.min(0.1 * r + free));
     }
@@ -107,6 +107,12 @@ pub(super) fn fused(p: &BloomParams, blade: &Element) -> Result<Element> {
     };
     wall(p, &mut e, count);
     let n = count * SIDES;
+    // The receptacle closes the basal ring. A shallow cone keeps
+    // the eye visible from above without a flat disk across the wall.
+    let centre = store(&mut e, -Vec3::Y * (radius(p) * 0.12), 0.0, 0.0);
+    for i in 0..n {
+        e.indices.extend([centre, ((i + 1) % n) as u32, i as u32]);
+    }
     let free = 1.0 - p.corolla_fusion;
     for j in 0..count {
         let fraction = (p.petals - j as f64).min(1.0);
@@ -154,8 +160,14 @@ pub(super) fn fused(p: &BloomParams, blade: &Element) -> Result<Element> {
             }
             let t = f64::from(blade.coords[2 * i]);
             let u = f64::from(blade.coords[2 * i + 1]).abs();
+            // Keep the sector's breadth at the junction. Towards the
+            // tip the free blade increasingly determines the outline.
+            let margin = if v.x < 0.0 { rim(0) } else { rim(SIDES) };
+            let arc_width = e.positions[margin as usize] - origin;
+            let breadth = arc_width * (u * (1.0 - t * t));
             let pos = origin
                 + offset
+                + breadth
                 + (side * v.x + along * (v.y - blade.positions[0].y) + face * v.z) * scale;
             indices[i] = store(&mut e, pos, p.corolla_fusion + free * t, u);
         }

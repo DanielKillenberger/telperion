@@ -23,11 +23,11 @@ fn study(f: &mut Family, name: &str, value: f64) {
     p.rachis = 0.;
     p.pedicel = 0.095;
     p.spread = 64.;
-    p.petal_notch = 0.;
+    p.petal_notch = 0.055;
     p.petal_length = 0.032;
-    p.petal_width = 0.024;
+    p.petal_width = 0.018;
     p.open = 63.;
-    p.petal_cup = 0.16;
+    p.petal_cup = 0.1;
     p.petal_curl = 0.12;
     p.stamens = 2.;
     p.stamen_length = 0.036;
@@ -50,8 +50,8 @@ fn study(f: &mut Family, name: &str, value: f64) {
             p.bilateral_symmetry = 0.95;
             p.lower_lip_scale = -0.43;
             p.open = 78.;
-            p.petal_width = 0.031;
-            p.petal_cup = 0.32;
+            p.petal_width = 0.025;
+            p.petal_cup = 0.16;
             p.stamen_length = 0.014;
             [0.85, 0.09, 0.32]
         }
@@ -166,11 +166,11 @@ fn main() {
                 far: 500.,
                 field_of_view: 38.,
             };
-            camera = cam(dir + right * 0.75, 4.2);
+            camera = cam(dir + right * 0.48, 4.2);
             for (shot, c) in [
                 ("oblique", camera.clone()),
                 ("front", cam(dir, 4.2)),
-                ("side", cam(right + dir * 0.12, 4.2)),
+                ("side", cam(right + dir * 0.35, 4.2)),
                 ("crown", cam(sight, 30.)),
             ] {
                 save(shot, &render(&mut r, &c, 1024, 1024).unwrap());
