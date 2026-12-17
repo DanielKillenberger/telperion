@@ -911,6 +911,18 @@ float peel_noise(float2 p_5)
     return (lerp(lower_1, upper_1, w_2.y) - 0.5);
 }
 
+float peel_strands(float3 p_6, float2 rate, float2 pixel_2)
+{
+    const float _e10 = bark_pass(max((pixel_2.x * rate.x), (pixel_2.y * rate.y)));
+    if ((_e10 <= 0.0)) {
+        return 0.0;
+    }
+    float3 q_2 = (p_6 * rate.xxy);
+    const float _e19 = peel_noise(q_2.xz);
+    const float _e22 = peel_noise(-(q_2.yz));
+    return ((0.72 * _e10) * (_e19 + _e22));
+}
+
 float peel_age(float2 key)
 {
     return frac(((key.x * 91.6875) + (key.y * 13.875)));
@@ -934,7 +946,7 @@ float ZeroValuefloat() {
     return (float)0;
 }
 
-BarkCell bark_network(float3 p_6, float3 stretch, bool shedding)
+BarkCell bark_network(float3 p_7, float3 stretch, bool shedding)
 {
     float resolved = (1.0 - smoothstep(0.12, 0.85, max(pixel_2.x, pixel_2.y)));
     float2 direction = (radial * rsqrt(max(dot(radial, radial), 1e-12)));
