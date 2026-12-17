@@ -22,6 +22,8 @@ Both guards passed. The focused suites passed 27 core, 8 catalogue identity, 5 m
 
 The distribution suite built all 33 cases in Node 26.13.1. It also passed the oversized spruce refusal and recovery, wind, Three.js and field checks.
 
+The first local Node run found one stale count among 669 cases. Studio rendered the two added pigment swatches alongside the fruit colour. European Beech has 22 explicit swatches and three inherited controls. The separate list check names all 25 groups and Laurelin still checks for 25 explicit swatches.
+
 The generated 56,063-byte Unreal include contains the fruit, petal and exfoliation functions. The UE5.9 harness recooked both default materials and the existing identity limb pose asset. Its live Vulkan check passed at 101.47 fps (9.8554 ms GPU, 120 frames) for the standard age-40 Oregon white oak. The rotated sunlight and active exfoliation close-ups were identical PNGs to the approved revision. Two maple frames differed slightly and passed the verifier. I inspected the shots and saw no change to the bark exposure, leaf shapes or colour.
 
 Local comparison files are in `.flow/evidence/multi-age-bark-exfoliation/raw/r4/`. [Queue notes](FRICTION.md) record the wait.

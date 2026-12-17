@@ -380,8 +380,8 @@ describe("rendered DOM guarantees (Studio, Dials, Lighting)", () => {
       id => /(?:Red|Green|Blue|\/red|\/green|\/blue)$/.test(id) && id !== "/traits/wood/rhoGreen",
     );
     expect(colorChannelNumberIds).toEqual([]);
-    // 20 set color pickers + 3 unset inherited overrides on european-beech
-    expect(html.match(/class="cp-swatch"/g)).toHaveLength(20);
+    // European Beech has 22 explicit colours and three inherited overrides.
+    expect(html.match(/class="cp-swatch"/g)).toHaveLength(22);
     expect(html.match(/class="cp-tag">Inherited</g)).toHaveLength(3);
     // rhoGreen stays an ordinary numeric dial
     expect(numberIds).toContain("/traits/wood/rhoGreen");
