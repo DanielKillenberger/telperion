@@ -54,6 +54,8 @@ The first full gate and browser run exited 143 together. Restart separately from
 
 Studio required the Playwright headless shell to reach WebGPU. The first two-thread Forest run under compilation missed startup. Using the hardware shell and separating the live checks from compilation resolved that local delay. The gate caught a derivative declaration after the Forest cut-face function. Move the declaration before the caller and retain the original assertion. An edit to the shader comment during the run also invalidated the old binary’s inventory. Finish source edits before running inventory. Both checks passed on the rebuilt code. Comparing seven inherited RTX failures in independent checkouts took about two minutes. The [summary](../evidence/cambial-burls-and-compression-wrinkles/RESULT.md) records all seven identical measurements. No change to unrelated dormant output or test thresholds is warranted.
 
+On the visual revision, concurrent gate compilation again delayed first sapling to 5.20 s. The following check reached 2.53 s, then npm pretest rebuilt the render glue and Vite reloaded the page before the tour ended. Allow the package and test builds to finish before launching the browser checks. Both are local scheduling issues. Studio later exited 143 before the second orbit completed. Run the unchanged Studio command separately and capture its exit status. The termination cause remains unknown.
+
 ## Digest
 
 [inferred] Five percent active frame ceiling and paired storage walks on olive and oak. Extend healed buds and scars into asymmetric burls and shade smaller nodules and folds through the existing fillet. R1–R3 verify shape, shaders and pictures. R4–R5 cover runtime, tests, review and draft CI. Growth and presets stay fixed. Host approved.
