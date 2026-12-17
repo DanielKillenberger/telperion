@@ -17,3 +17,7 @@ Independent visual QA vetoed the first draft at 4d2ab4b5a. Its full-strength see
 ## Evidence
 
 [Measurements](../evidence/vascular-strand-weave/RESULT.md). Reuse the matched gallery under vascular-strand-cambial-fluting/raw. Keep the vetoed images under its round1 directory for comparison.
+
+## Friction
+
+The combined wrapper exited 143 during the second browser check after about 2.5 minutes. Running Forest independently succeeded. Keep the page checks separate on this machine. Local nextest compilation occupied Cargo for about 90 seconds. Schedule narrow compilations before the full gate.

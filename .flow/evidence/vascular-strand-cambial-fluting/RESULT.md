@@ -1,5 +1,9 @@
 # Vascular-strand cambial fluting
 
+## Follow-up
+
+Independent visual QA vetoed the straight channels on 4d2ab4b5a. The [zero-grain follow-up](../vascular-strand-weave/RESULT.md) supersedes the image counts, spans, timings and verification below. The remainder of this file records the first draft.
+
 ## Matched RTX 3080 views
 
 The reference is master 74c34ff2e, retaining the four Fourier harmonics of #261. Both sides use the same native gallery, seeds, poses, sun, view modes and 1024 × 1024 Vulkan target on an NVIDIA GeForce RTX 3080 (620.85.02). Each reported curve view has zero overrun at scale one. The initial unsigned profile looked too smooth in the original lighting. A narrower crest drawing from a broader bed restored the valleys without changing the lights.
