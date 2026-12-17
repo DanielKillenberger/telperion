@@ -494,7 +494,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn forest_surface_rows_match_both_shader_layouts() {
+    fn forest_surface_rows_match_all_shader_layouts() {
         let params = MaterialParams {
             ridge_scale: 0.04,
             plate_scale: 0.09,
@@ -548,20 +548,21 @@ mod tests {
             1.0,
         );
         assert_eq!(dormant.bark_height, [0.0, 0.0, 0.0, 0.0]);
-        for shader in [
-            crate::shaders::forest_wood(),
-            crate::shaders::forest_foliage(),
+        for (shader, name) in [
+            (crate::shaders::forest_wood(), "ForestMaterialGpu"),
+            (crate::shaders::forest_foliage(), "ForestMaterialGpu"),
+            (crate::shaders::forest_shadow(), "CasterMaterial"),
         ] {
             let module = naga::front::wgsl::parse_str(&shader).unwrap();
             let (_, ty) = module
                 .types
                 .iter()
-                .find(|(_, ty)| ty.name.as_deref() == Some("ForestMaterialGpu"))
+                .find(|(_, ty)| ty.name.as_deref() == Some(name))
                 .unwrap();
             let naga::TypeInner::Struct { members, span } = &ty.inner else {
                 panic!()
             };
-            assert_eq!(*span as usize, size_of::<ForestMaterialGpu>());
+            assert_eq!(*span as usize, size_of::<ForestMaterialGpu>(), "{name}");
             macro_rules! matches_offset {
                 ($field:ident) => {
                     assert!(members
@@ -571,13 +572,24 @@ mod tests {
                                 == std::mem::offset_of!(ForestMaterialGpu, $field)));
                 };
             }
+            matches_offset!(shedding);
+            if name == "CasterMaterial" {
+                let layers = members
+                    .iter()
+                    .find(|m| m.name.as_deref() == Some("layers"))
+                    .unwrap();
+                assert_eq!(
+                    layers.offset as usize,
+                    std::mem::offset_of!(ForestMaterialGpu, atlas_layers)
+                );
+                continue;
+            }
             matches_offset!(bark_profile);
             matches_offset!(bark_grain);
             matches_offset!(lichen);
             matches_offset!(blade_surface);
             matches_offset!(bark_tint);
             matches_offset!(bark_height);
-            matches_offset!(shedding);
             matches_offset!(atlas_layers);
         }
     }

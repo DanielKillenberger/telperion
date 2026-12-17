@@ -168,10 +168,14 @@ fn fnv1a_f32_slice(values: &[f32], seed: u64) -> u64 {
 /// Draw-only pigment and fracture vectors shared by both renderers and the C ABI.
 /// The atlas remains independent of these overrides.
 pub fn peel_inputs(m: &MaterialParams) -> [[f32; 4]; 4] {
-    if m.exfoliation == 0.0
-        || m.peel_curl == 0.0
-        || m.plate_cell_scale == 0.0
-        || m.ridge_scale == 0.0
+    if [
+        m.exfoliation,
+        m.peel_curl,
+        m.plate_cell_scale,
+        m.ridge_scale,
+    ]
+    .into_iter()
+    .any(|v| (v as f32) < f32::MIN_POSITIVE)
     {
         return [[0.0; 4]; 4];
     }

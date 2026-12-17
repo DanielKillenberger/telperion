@@ -292,7 +292,9 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     // ridges and cross-broken plates lead cleanly without polygonal sticker smudges.
     let ridge_mask = smoothstep(-0.18, 0.14, sample.height);
     let near_plate = smoothstep(0.015, 0.003, max(footprint.x, footprint.y));
-    let plate = vec3f(1.0 + 0.10 * scale * identity.z)
+    var plate_lip = identity.z;
+    plate_lip *= 1.0 - peel.amount; // PEEL
+    let plate = vec3f(1.0 + 0.10 * scale * plate_lip)
         + own * mix(0.28, 0.62, ridge_mask) * mix(1.0, 0.45, near_plate) * vec3f(0.32, 0.27, 0.19);
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
     let weather = bark_weathering(
@@ -309,8 +311,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     // A curled rim stands proud of the peeled face. Clamp derivative spikes
     // relative to the pixel world footprint so thin peel lips stay crisp
     // without 1-pixel dotted Voronoi seams.
-    var old_lip = 0.018 * u.plate.x * u.peel.w * identity.z;
-    old_lip *= 1.0 - peel.amount; // PEEL
+    let old_lip = 0.018 * u.plate.x * u.peel.w * plate_lip;
     let groove = scale * (-LENTICEL_DEPTH * LENTICEL_THIN * u.lenticel.y * dash.y + old_lip);
     var rough = bark_roughness(sample, u.bark.w, u.bark_detail.z,
         furrow, age, cover, damp);

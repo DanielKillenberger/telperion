@@ -13,7 +13,7 @@ Show neighbouring generations of exposed tissue on a single bole. A shed patch r
 - **R1** One deterministic mathematical field in `telperion-materials` produces axial ribbons, broad patches and transverse strips by continuous parameter changes. Exposure age controls at least four distinguishable pigment stages, micro-roughness and asymmetric edge relief. No species tests, image files or added draws.
 - **R2** Hero and streamed Forest consume the same field as UE5. Verify identical parameter order and units, generated HLSL freshness, swatches at matched coordinates, and live UE5 bark under raking light. Preserve existing C ABI layouts and the current CPU/GPU atlas inputs. Reject invalid rows by name. Test defaults, walks, repeatability, wrap, forks, fine twigs, far filtering and mixed active/dormant instances.
 - **R3** Zero strength preserves all 11 shipped presets byte for byte. Compare SHA-256 against the specified base for deterministic tree outputs and raw rendered pixels under identical settings. Check unchanged authored values, atlas keys and draw counts. Report generated catalogue metadata separately. Dormant GPU time change must be ≤0% in both Hero and Forest.
-- **R4** Record RTX 3080 base and candidate views, CPU/GPU checks and live Studio and Forest proof below. Require Main Claude Fable 5.2 SHIP and 14/14 CI checks for delivery. Leave the PR draft and unmerged.
+- **R4** Record RTX 3080 base and candidate views, CPU/GPU checks and live Studio and Forest proof below. Require SHIP from the operator’s review target and 14/14 CI checks for delivery. Leave the PR draft and unmerged.
 
 ## Boundaries
 
@@ -21,7 +21,7 @@ Only the material changes. Keep the botanical growth cycle, specimen variation a
 
 ## Decision Context
 
-The operator selected Main Codex for this builder. The host owns design approval and rank allocation. Both predecessor specs are finished on origin/master. The [audit](../evidence/multi-age-bark-exfoliation/RESULT.md) explains why the existing plate network is sufficient for directions and why the single peel pigment is insufficient for succession.
+The operator selected Main Codex for this builder and switched review from Main Claude Fable 5.2 to Piniburger Gemini 4 Neon before any review started. The host owns design approval and rank allocation. Both predecessor specs are finished on origin/master. The [audit](../evidence/multi-age-bark-exfoliation/RESULT.md) explains why the existing plate network is sufficient for directions and why the single peel pigment is insufficient for succession.
 
 ### Approved rows
 
