@@ -39,6 +39,10 @@ wood renderer changes. Repeat the original five ABBA blocks on Yoshino seed 1
 and compare the medians of ten total GPU p50s per binary. Reuse screen
 occlusion for contact, so shading follows visible neighbours.
 
+[Verification and matched images](../evidence/fruit-material-realism-pass/RESULT.md)
+record the results and limits. [Friction](../evidence/fruit-material-realism-pass/FRICTION.md)
+covers queue waits, timing contention and the source check.
+
 ## Digest
 
 No inferred requirements. Soften skin reflections in the existing material.
