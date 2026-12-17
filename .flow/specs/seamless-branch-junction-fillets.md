@@ -73,3 +73,11 @@ The host approved tolerance-based underlying contact, the shared branch, math, s
 ## Digest
 
 [inferred] R5 proposes positional, normal and cost limits. Carry each parent's measured surface into existing structural branches through a sparse per-exit table. R1–R2 cover shape and executor parity, R3 covers five species and live proof, R4 stops at a green draft. R6–R7 cover strand flow and contact shading. The host approved the design on 17 Dec 2026.
+
+## Friction
+
+The first beech crop exceeded scale one. A near plane tied to target distance kept matched cameras within budget. An extra binding in the first Hero measure pass exceeded the eight-binding limit. The cluster mask removed that read. Shared queue admission delayed the live checks by multiple 30-second intervals. Grouping sequential checks reduced contention. This last item concerns machine scheduling only.
+
+## Review follow-up
+
+Count 14 section rows for each fillet before Hero allocation. Keep the reserved site word zero when a fillet has no sites, avoiding a NaN payload. The wire format and shader lookup are unchanged.

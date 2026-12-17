@@ -79,9 +79,11 @@ impl Curve {
 /// Words in one packed cluster, as the GPU passes read it: its first point
 /// and count, its run's first point and count, its flags (1 the run's first
 /// cluster, 2 its last, 4 a shaped run, 8 a trunk's run, 16 a surface root
-/// run, 32 a run with sites, 64 local shoulder or callus relief, section or relief row index from bit 8), its
-/// sphere's centre and reach, its largest radius and its six ring-level
-/// errors (fn-208).
+/// run, 32 a run with sites, 64 local shoulder or callus relief,
+/// 128 a fillet, section, site or fillet row index from bit 8), its
+/// sphere's centre and reach, its largest radius and six ring-level errors.
+/// On filleted clusters word 10 holds the affected span mask in place of
+/// the implicit zero error at level zero.
 pub const CLUSTER_WORDS: usize = 16;
 /// Floats in one packed section: origin, axis, radial, across, the two
 /// corners, the flatness and three rings of reach, rise and scale, padded.

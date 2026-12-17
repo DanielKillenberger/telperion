@@ -174,8 +174,6 @@ fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
         if curve.sites.get(offset).is_some_and(|s| s.first == f.first) {
             sections[start][5] =
                 f32::from_bits(0x80000000 | ((curve.sections.len() + offset) as u32));
-        } else {
-            sections[start][5] = f32::from_bits(u32::MAX);
         }
     }
     if sections.is_empty() {
