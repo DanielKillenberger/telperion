@@ -366,3 +366,6 @@ mod tests {
         assert!(samples[0] > 0. && samples[113] <= 0.15);
     }
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod alignment;
