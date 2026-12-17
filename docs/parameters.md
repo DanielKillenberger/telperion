@@ -2045,6 +2045,76 @@ The blue channel of `peel_red`.
 - dormant: `peelCurl` or `ridgeScale` zero
 - blend: linear; dial: `material_peel_blue` (the blue in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/material/exfoliation`
+
+Propensity for successive shedding to reveal tissue of different ages.
+
+- real, -, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 115, as invalid input `bark exfoliation`
+- dormant: `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_exfoliation` (propensity for successive shedding to reveal tissue of different ages), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/peelEarlyRed`
+
+Red reflectance of exposed bark during early oxidation.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 116, as invalid input `bark peel early red`
+- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_peel_early_red` (red reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/peelEarlyGreen`
+
+Green reflectance of exposed bark during early oxidation.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 117, as invalid input `bark peel early green`
+- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_peel_early_green` (green reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/peelEarlyBlue`
+
+Blue reflectance of exposed bark during early oxidation.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 118, as invalid input `bark peel early blue`
+- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_peel_early_blue` (blue reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/peelLateRed`
+
+Red reflectance of exposed bark during late oxidation.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 119, as invalid input `bark peel late red`
+- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_peel_late_red` (red reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/peelLateGreen`
+
+Green reflectance of exposed bark during late oxidation.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 120, as invalid input `bark peel late green`
+- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_peel_late_green` (green reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/peelLateBlue`
+
+Blue reflectance of exposed bark during late oxidation.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 121, as invalid input `bark peel late blue`
+- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_peel_late_blue` (blue reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+
 ### `/material/lobeShade`
 
 How much of the sky and of what passes through the blade a leaf loses to the leaves of its own lobe standing over it, read from the crown's own placements rather than from one smooth ellipsoid: a lobe's face is lit and what hangs under it falls into its shade. Zero sees none of it.
