@@ -298,6 +298,13 @@ impl ForestRenderer {
         });
         let scene = self.hdr.scene();
         let drawn = self.record_vegetation(encoder, ctx, scene, veg_start, stats);
+        self.hdr.scatter(
+            &self.gpu,
+            encoder,
+            &self.scene,
+            &self.shadow,
+            Some((&self.csm.near, &self.csm.uniform)),
+        );
         self.hdr.present(encoder, target, false, veg_w);
         drawn
     }

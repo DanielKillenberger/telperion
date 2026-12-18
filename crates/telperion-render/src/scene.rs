@@ -125,6 +125,7 @@ struct Uniforms {
     /// multiple of it, the distance in metres the far floor hazes over, and
     /// the ground disc's reach, whose last stretch fades into the horizon.
     atmosphere: [f32; 4], // glow, haze distance, ground reach, reserved
+    volumetric: [f32; 4],
     ground_dry: [f32; 4], // dry ground RGB, how far the ground turns to it
     /// Consumer wind control (`fn-388`): `(dir_x, dir_z, strength, time_s)`.
     /// Dormant (`0.0` displacement) whenever `strength <= 0.0`.
@@ -209,7 +210,7 @@ pub struct Scene {
     layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
     bind_group_white: wgpu::BindGroup,
-    uniforms: crate::buffer::Owned,
+    pub(crate) uniforms: crate::buffer::Owned,
     /// The flowers' own block (fn-216): the frame's, with the petals'
     /// colours and the box their florets were quantised against. None
     /// while no tree that flowers is up.

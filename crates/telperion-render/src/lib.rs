@@ -1214,6 +1214,13 @@ impl Renderer {
             let end = vegetation_writes.filter(|w| {
                 w.beginning_of_pass_write_index.is_some() || w.end_of_pass_write_index.is_some()
             });
+            if !matches!(self.view, View::Leaf | View::Clay) {
+                let owner = match layer {
+                    Layer::Last(first, _) => first,
+                    _ => self,
+                };
+                hdr.scatter(&self.gpu, &mut encoder, &owner.scene, &owner.shadow, None);
+            }
             hdr.present(&mut encoder, target, overlay, end);
         }
         let drawn_over = if overlay {

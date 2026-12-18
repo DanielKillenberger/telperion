@@ -8,6 +8,7 @@ import { placeTip } from "./SpaceMap";
 import { Library } from "./Library";
 import { BUILTINS } from "./library-space";
 import { LIGHTING_RIGS, Lighting, LightingRigSwitcher, matchesLightingRig } from "./Lighting";
+import { TWILIGHT } from "./two-trees";
 import { LookControls, Trees } from "./LookControls";
 import { tabs } from "./GrowerDev";
 import { Dials, Studio } from "./dials";
@@ -136,6 +137,11 @@ describe("drawer", () => {
     expect(html.match(/type="number"/g)).toHaveLength(3);
     expect(html).toContain('value="0.125"');
   });
+  it("leaves the Two Trees at clear twilight whichever rig was up", () => {
+    for (const rig of LIGHTING_RIGS) {
+      expect({ ...rig.patch, ...TWILIGHT }.volumetricFog).toBe(0);
+    }
+  });
   it("provides the 4 calibrated lighting rigs without touching tree parameters", () => {
     expect(LIGHTING_RIGS.map((r) => r.label)).toEqual([
       "Daylight",
@@ -144,14 +150,19 @@ describe("drawer", () => {
       "Low sun",
     ]);
     const daylight = LIGHTING_RIGS[0];
+    expect(LIGHTING_RIGS.map(rig => rig.patch.volumetricFog)).toEqual([0, 0, 0.82, 0.76]);
+    const controls = render(createElement(Lighting, { scene: daylight.patch, change: () => {} }));
+    for (const text of ["Volumetric sunlight", "Fog density", "Fog height (m)", "Forward scattering"]) {
+      expect(controls).toContain(text);
+    }
     expect(daylight.patch.sunAzimuth).toBe(135);
     expect(daylight.patch.sunElevation).toBe(30);
     expect(daylight.patch.sunRed).toBeCloseTo(3.064, 3);
     expect(daylight.patch.skyGlow).toBeCloseTo(0.6, 3);
-    // Every rig patch touches only sun/sky scene keys, never tree trait paths.
+    // Every rig patch touches only sun/sky/volume scene keys, never tree trait paths.
     for (const rig of LIGHTING_RIGS) {
       for (const key of Object.keys(rig.patch)) {
-        expect(key).toMatch(/^(sun|sky)/);
+        expect(key).toMatch(/^(sun|sky|volumetric)/);
       }
       expect(matchesLightingRig(rig.patch, rig)).toBe(true);
       for (const other of LIGHTING_RIGS) {
