@@ -79,3 +79,15 @@ fruit. No thresholds or test sources changed.
 Package checks, 181 core tests without geometry, 669 Node tests and
 TypeScript passed. The gate clock including runner overhead measured
 1,670 seconds of Rust testing. Local verification remains red.
+
+## Dormant timing · 18 Dec 2026
+
+Five locked RTX 3080 ABBA blocks on Yoshino seed 1 at 1024² and 4× MSAA
+measured **2.36930 → 2.36955 ms (+0.01055%, +0.25 µs)**. This misses
+the strict ≤0% criterion. All 20 accepted reports were valid. The
+existing resume mechanism retained the six valid samples before the
+first contention and replaced one rejected sample. Two additional
+warmups were rejected. Each run drew 5,858,929 triangles and 34,224
+instances in 28 draws. All 20 accepted PNGs shared SHA-256
+`8f96e3eba2eeb9f339e3d9b5bbcdfa81f588627bf8e93e1ae04fbcd3c1a19d99`.
+The candidate executable predates the comment-only conformance correction.
