@@ -1657,9 +1657,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": "while end < basal_stations . len ( ) & & basal_stations [ end ] . 0 = = i as u32 {",
+    "site": "while end < attachments . len ( ) & & attachments [ end ] . 0 = = i as u32 {",
     "classification": "algorithm",
-    "reason": "Bounded slice scan over sorted `basal_stations` entries belonging to parent segment `i`; sets no cap (basitony-multistem)."
+    "reason": "Bounded slice scan over sorted `attachments` entries belonging to parent segment `i`; sets no cap (basitony-multistem)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/damage.rs",
@@ -3148,12 +3148,6 @@
     "site": ". max ( 0 . 05 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 0 . 10 * ( 1 . 0 - 0 . 65 * b . gnarl ) + 0 . 10 * b . evergreen )",
-    "classification": "algorithm",
-    "reason": "A fork is at least a spur's length, by degree from 3.5 cm on stiff leafy wood to 20 cm under kept needles; it sizes a fork and refuses none (organic-sympodial-twigs)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",

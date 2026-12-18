@@ -417,26 +417,29 @@ fn convert_parts(
     } else {
         Vec::new()
     };
-    let mut basal_child_count = if has_reiter {
+    let ortho = traits.shoot_orthotropy;
+    let has_anchors = has_reiter || ortho > 0.;
+    let mut station_count = if has_anchors {
         try_vec(n, 0usize, "skeleton")?
     } else {
         Vec::new()
     };
-    let mut basal_stations: Vec<(u32, f64, f64)> = Vec::new();
+    let mut attachments: Vec<(u32, f64, f64)> = Vec::new();
     let mut basal_feet = Vec::new();
     let mut basal_reiters: Vec<u32> = Vec::new();
     let mut max_basal_eff_r = 0.0_f64;
-    if has_reiter {
+    if has_anchors {
         let mut total_basal = 0usize;
         for i in 0..n {
             let s = &segs[i];
             if s.alive()
                 && s.parent != u32::MAX
+                && has_reiter
                 && arena.seg_reiter(i) > 0.0
                 && arena.seg_reiter(s.parent as usize) == 0.0
             {
                 is_basal_birth[i] = true;
-                basal_child_count[s.parent as usize] += 1;
+                station_count[s.parent as usize] += 1;
                 total_basal += 1;
             }
         }
@@ -455,14 +458,32 @@ fn convert_parts(
                     store: "skeleton",
                     needed: (total_basal as u64) * (std::mem::size_of::<u32>() as u64),
                 })?;
-            basal_stations
-                .try_reserve(total_basal)
-                .map_err(|_| Error::Memory {
-                    store: "skeleton",
-                    needed: (total_basal as u64) * (std::mem::size_of::<(u32, f64, f64)>() as u64),
-                })?;
+        }
+        // A lateral can open midway along a shoot. Bring its wood socket
+        // back from the tip as the bud turns upward, without changing
+        // where the living shoot itself grew or how much pipe it carries.
+        let is_basal = |i: usize| has_reiter && is_basal_birth[i];
+        let lateral = |i: usize| {
+            let s = &segs[i];
+            ortho > 0.
+                && s.alive()
+                && s.parent != u32::MAX
+                && !is_basal(i)
+                && pose.bases[i] != pose.tips[s.parent as usize]
+        };
+        let count = total_basal
+            + if ortho > 0. {
+                (0..n).filter(|&i| lateral(i)).count()
+            } else {
+                0
+            };
+        if count > 0 {
+            attachments.try_reserve(count).map_err(|_| Error::Memory {
+                store: "skeleton",
+                needed: (count as u64) * (std::mem::size_of::<(u32, f64, f64)>() as u64),
+            })?;
             for i in 0..n {
-                if !is_basal_birth[i] {
+                if !is_basal(i) && !lateral(i) {
                     continue;
                 }
                 let pu = segs[i].parent as usize;
@@ -485,13 +506,21 @@ fn convert_parts(
                 } else {
                     t_raw
                 };
-                basal_stations.push((
-                    pu as u32,
-                    t_station,
-                    segs[i].section * segs[i].bearer_share(traits),
-                ));
+                if is_basal(i) {
+                    attachments.push((
+                        pu as u32,
+                        t_station,
+                        segs[i].section * segs[i].bearer_share(traits),
+                    ));
+                } else {
+                    let t = 1. - ortho * (1. - t_station);
+                    if 1. - t > 1e-4 {
+                        station_count[pu] += 1;
+                        attachments.push((pu as u32, t, 0.));
+                    }
+                }
             }
-            basal_stations.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+            attachments.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
         }
     }
 
@@ -500,7 +529,7 @@ fn convert_parts(
     for (i, s) in segs.iter().enumerate() {
         if s.alive() {
             let base = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
-            let extra = if has_reiter { basal_child_count[i] } else { 0 };
+            let extra = if has_anchors { station_count[i] } else { 0 };
             let seg_cap = base.saturating_add(extra);
             cap = cap.saturating_add(seg_cap);
             if extra > 0 && seg_cap > max_stations {
@@ -731,16 +760,25 @@ fn convert_parts(
         // distance so the rendered run exits directly from its collar station
         // regardless of parent lean or sprout length.
         let basal_anchor = has_reiter && is_basal_birth[i];
-        if (is_lateral && shifted || basal_anchor) && s.parent != u32::MAX {
+        let lateral_anchor = ortho > 0.
+            && !basal_anchor
+            && s.parent != u32::MAX
+            && station_count[s.parent as usize] > 0;
+        if (is_lateral && shifted || basal_anchor || lateral_anchor) && s.parent != u32::MAX {
             let pu = s.parent as usize;
             let first = seg_first_node[pu];
             let last = seg_tip_node[pu];
             if first != u32::MAX && last != u32::MAX && first <= last {
+                let target = if lateral_anchor && !shifted {
+                    nodes[last as usize].position.lerp(p0, ortho)
+                } else {
+                    p0
+                };
                 let mut best = last;
-                let mut best_d2 =
-                    (nodes[last as usize].position - p0).dot(nodes[last as usize].position - p0);
+                let mut best_d2 = (nodes[last as usize].position - target)
+                    .dot(nodes[last as usize].position - target);
                 for cand in first..last {
-                    let diff = nodes[cand as usize].position - p0;
+                    let diff = nodes[cand as usize].position - target;
                     let d2 = diff.dot(diff);
                     if d2 < best_d2 {
                         best_d2 = d2;
@@ -748,6 +786,9 @@ fn convert_parts(
                     }
                 }
                 par_node = best;
+                if lateral_anchor && best != last {
+                    is_lateral = true;
+                }
                 if basal_anchor && !shifted {
                     if s.flags & FLAG_STOOL == 0 {
                         p0 = nodes[best as usize].position;
@@ -801,17 +842,17 @@ fn convert_parts(
         let h_y = to_yup(pose.headings[i]);
         let s_y = to_yup(pose.sides[i]);
         let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
-        let has_extra_stations = has_reiter && basal_child_count[i] > 0;
-        let mut basal_range = 0usize..0usize;
+        let has_extra_stations = has_anchors && station_count[i] > 0;
+        let mut attachment_range = 0usize..0usize;
         if has_extra_stations {
             stations.clear();
             for st in 1..=steps {
                 stations.push((st as f64) / (steps as f64));
             }
-            let start = basal_stations.partition_point(|&(pu, _, _)| pu < i as u32);
+            let start = attachments.partition_point(|&(pu, _, _)| pu < i as u32);
             let mut end = start;
-            while end < basal_stations.len() && basal_stations[end].0 == i as u32 {
-                let t_st = basal_stations[end].1;
+            while end < attachments.len() && attachments[end].0 == i as u32 {
+                let t_st = attachments[end].1;
                 if elong >= 1.0 {
                     stations.push(t_st);
                 } else if t_st < elong {
@@ -822,7 +863,7 @@ fn convert_parts(
                 }
                 end += 1;
             }
-            basal_range = start..end;
+            attachment_range = start..end;
             stations.sort_by(f64::total_cmp);
             // Deduplicate near-coincident fractions while keeping the terminal 1.0 station.
             let mut w = 0usize;
@@ -888,14 +929,18 @@ fn convert_parts(
             if !has_extra_stations && st * 2 == steps {
                 mid_pt = pos;
             }
-            let r_st = if has_extra_stations {
+            let r_st = if has_extra_stations
+                && attachments[attachment_range.clone()]
+                    .iter()
+                    .any(|a| a.2 > 0.)
+            {
                 // Conserve cross-sectional pipe area along the root stool: each
                 // departing basal stem smoothly sheds its cross-section above its
                 // emergence station down to the continuing leader's girth, with a
                 // gentle taper-slope floor so short collar segments never form a shelf.
                 let t_unscaled = f * elong;
                 let mut area = std::f64::consts::PI * r * r;
-                for &(_, t_st, child_sec) in &basal_stations[basal_range.clone()] {
+                for &(_, t_st, child_sec) in &attachments[attachment_range.clone()] {
                     let t_end = (t_st + 0.45).min(1.0);
                     let w = if t_unscaled <= t_st {
                         0.0

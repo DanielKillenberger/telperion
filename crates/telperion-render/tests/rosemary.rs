@@ -55,10 +55,14 @@ fn gallery() {
                 let x = flowers.matrix(i);
                 Vec3::new(x[4].into(), x[5].into(), x[6].into())
             };
-            let look = Vec3::new(0.6, 0.2, 1.).normalized();
-            let score = |i| flowers.position(i).y + axis(i).dot(look) * 0.045;
+            let look = Vec3::new(0., 0.2, -1.).normalized();
+            let score = |i| flowers.position(i).dot(look + Vec3::Y) + axis(i).dot(look) * 0.045;
             let i = (0..flowers.len())
-                .filter(|&i| !withered(flowers.leaves[i]) && axis(i).normalized().dot(look) > 0.65)
+                .filter(|&i| {
+                    !withered(flowers.leaves[i])
+                        && axis(i).length() > 0.55
+                        && axis(i).normalized().dot(look) > 0.65
+                })
                 .max_by(|&a, &b| score(a).total_cmp(&score(b)))
                 .unwrap();
             let flower = flowers.position(i) + axis(i) * 0.002;
@@ -78,8 +82,8 @@ fn gallery() {
                     sight + Vec3::Y * 0.25,
                     0.12,
                 ),
-                ("flower", flower, look, 0.067),
-                ("lip", flower, facing + Vec3::Y.cross(facing) * 0.4, 0.021),
+                ("flower", flower, facing, 0.067),
+                ("lip", flower, facing, 0.022),
             ]);
         }
         hero.submit_at(&m, Level::Chosen).unwrap();

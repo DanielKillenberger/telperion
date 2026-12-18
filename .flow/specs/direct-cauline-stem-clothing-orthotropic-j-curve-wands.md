@@ -46,11 +46,13 @@ On 18 Dec 2026 the host approved wires 440–442 in the order above and the 0.02
 
 The host approved the projected upward turn at 8 per metre, upper-side bud weighting of 0.45 and lift along the twig with reduced plagiotropy. Both spiral and paired needles open toward 80 degrees, falling to 30 degrees at their tips. The host selected a continuous shift of existing rows toward an elliptical end below 0.2. No renderer or species branch changed.
 
+After the operator flagged hanging loops, the host approved attenuating downward launches and sliding the branch attachment from the tip toward the bud with orthotropy. The existing basal station calculation still owns the stool. The host retained the shaded collar exclusion. Analytic cut margins keep their power envelope. Field estimates split the count between the two kinds of wood before applying basal shedding.
+
 The host assigned this build to Astra 6.3 for generator and visual work. The host coordinates independent visual QA after Piniburger review and hosted CI. The draft stays open for operator inspection and the full local gate runs at landing.
 
 ## Friction
 
-[Three reports](../evidence/direct-cauline-stem-clothing-orthotropic-j-curve-wands/FRICTION.md) cover an interrupted local compile, the ordering needed for bloom lookup and unavailable adapters. Split the local checks, retain the branch ordering assertion and probe the headless Chromium shell with Vulkan before Studio captures. Local machine setup needs no product change.
+[Four reports](../evidence/direct-cauline-stem-clothing-orthotropic-j-curve-wands/FRICTION.md) cover an interrupted local compile, the ordering needed for bloom lookup unavailable adapters and backward branch attachments. Split the local checks, retain the branch ordering assertion and probe the headless Chromium shell with Vulkan before Studio captures. Check downward skeletal edges in the two-seed study before rendering. Local machine setup needs no product change.
 
 ## Digest
 
@@ -59,7 +61,7 @@ Young woody stems can carry foliage directly and turn upward as laterals grow. [
 | Requirement | Draft evidence |
 |---|---|
 | R1 | Direct and lateral span sweep, fit threshold and tip coverage. |
-| R2 | 13%, 35% and 51% of terminal lateral length at 75 degrees or steeper. |
+| R2 | 14%, 33% and 49% of terminal lateral length at 75 degrees or steeper. |
 | R3 | Spiral and paired angle sweep, tip closure, normals and edge winding. |
 | R4 | Twelve native stills and live Studio. Host owns independent visual QA. |
 | R5 | Twelve identical outputs, ABBA, guards and package budgets. Review and CI tracked on the draft. |

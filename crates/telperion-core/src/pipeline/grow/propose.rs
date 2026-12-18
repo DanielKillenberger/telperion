@@ -449,11 +449,17 @@ fn lateral_frame(h: V3, sd: V3, phi: f64, angle: f64, orthotropy: f64) -> (V3, V
     let h_out = unit_or(rodrigues(h, rot_ax, angle), h);
     // The upper side of a leaning parent favours upright growth.
     let w = 0.45 * orthotropy * radial[2].max(0.);
-    let h_out = if w > 0. {
+    let mut h_out = if w > 0. {
         unit_or(add(scale(h_out, 1. - w), [0., 0., w]), h_out)
     } else {
         h_out
     };
+    // A bud on the underside of an arch sweeps outward before turning
+    // upward. Attenuate its dive in the launch frame, before transport.
+    if orthotropy > 0. && h_out[2] < 0. {
+        h_out[2] *= 1. - orthotropy;
+        h_out = unit_or(h_out, [0., 0., 1.]);
+    }
     let s_out = parallel_transport(sd, h, h_out);
     (h_out, s_out)
 }
@@ -1104,4 +1110,16 @@ pub fn build_proposal_with_reiter(
     let c_fol_fine_new = (total_new_shoots as f64) * traits.fine_shoot_build_cost(r_ls);
     prop.c_fol_fine_new = c_fol_fine_new;
     prop.d_b_fol_fine_new = c_fol_fine_new / (1.0 + traits.growth_resp);
+}
+
+#[test]
+fn orthotropy_lifts_a_downward_bud_before_transport() {
+    let mut previous = -1.;
+    for strength in [0., 0.5, 1.] {
+        let (h, side) = lateral_frame([1., 0., 0.], [0., 0., -1.], 0., 1., strength);
+        assert!(h[2] > previous && h[2] <= 0.);
+        assert!(dot(h, side).abs() < 1e-12);
+        previous = h[2];
+    }
+    assert_eq!(previous, 0.);
 }

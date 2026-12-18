@@ -71,7 +71,8 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
         let cap = (0.5 * p.width / p.length).min(1. - p.widest_at);
         let u = (1. - remaining / cap).max(0.);
         let rounded = (1. - u * u).sqrt();
-        taper + (0.2 - p.tip_sharpness) / 0.18 * (rounded - taper)
+        // A cut margin needs support out to the analytic power envelope.
+        taper + (0.2 - p.tip_sharpness) / 0.18 * (1. - cover) * (rounded - taper)
     } else {
         (FRAC_PI_2 * (t - p.widest_at) / (1. - p.widest_at))
             .cos_fixed()
@@ -306,5 +307,24 @@ fn blunt_tip_closes_with_finite_faces_and_a_single_boundary() {
             }
         }
         assert_eq!(boundary, 2 * p.axial_segments);
+    }
+}
+
+#[test]
+fn blunt_tip_supports_analytic_serrations() {
+    let blade = ElementParams {
+        length: 0.08,
+        width: 0.05,
+        widest_at: 0.45,
+        tip_sharpness: 0.02,
+        serration_count: 20.,
+        serration_depth: 0.23,
+        ..Default::default()
+    };
+    for t in [0.9, 0.96, 0.98] {
+        let taper = (FRAC_PI_2 * (1. - t) / (1. - blade.widest_at))
+            .sin_fixed()
+            .powf_fixed(blade.tip_sharpness);
+        assert!(half_width(&blade, t, carrier(&blade)) >= blade.width * 0.5 * taper);
     }
 }

@@ -236,6 +236,14 @@ fn combined_rosemary_canes() {
         for n in &t.nodes {
             assert!(n.position.length().is_finite() && n.radius.is_finite());
             height = height.max(n.position.y);
+            // A lateral socket on an upright shoot must not run back
+            // down the parent. Ignore sub-radius offsets inside a joint.
+            if let Some(parent) = n.parent {
+                if n.kind != crate::tree::NodeKind::Twig {
+                    let drop = t.nodes[parent as usize].position.y - n.position.y;
+                    assert!(drop <= n.radius, "seed {seed} drops {drop} m from {parent}");
+                }
+            }
             if n.stem || t.basal_reiters.contains(&n.branch) {
                 assert!(n.position.y >= 0.);
                 if n.position.y < 0.1 && (0.004..=0.015).contains(&(n.radius * 2.)) {
@@ -267,7 +275,7 @@ fn young_stems_take_over_from_lateral_twigs() {
     .unwrap();
     f.skeleton.seed = 1;
     f.bloom.flowering = 1.;
-    let counts = [0., 1e-9, 0.5, 1.].map(|share| {
+    let measure = |f: &mut Family, share| {
         f.canopy.cauline_stem_share = share;
         let tree = skeleton(GrowInput::of(&f).unwrap()).unwrap().tree;
         let branch = |i: u32| tree.nodes[i as usize].branch;
@@ -295,12 +303,21 @@ fn young_stems_take_over_from_lateral_twigs() {
             }
         }
         (direct, lateral)
-    });
+    };
+    let counts = [0., 1e-9, 0.5, 1.].map(|share| measure(&mut f, share));
     eprintln!("weighted metres {counts:?}");
     assert_eq!(counts[0].0, 0.);
     assert!((counts[1].1 - counts[0].1).abs() < 1e-4);
     assert!(counts[2].0 > 0. && (counts[2].0 * 2. - counts[3].0).abs() < 1e-6);
     assert!(counts[0].1 > counts[2].1 && counts[2].1 > counts[3].1);
+
+    // Even prolific forks recede with their pair at each removal boundary.
+    f.traits.form.twig_fork_prob = 1.;
+    for edge in [0.5, 1.] {
+        let before = measure(&mut f, edge - 1e-7);
+        let after = measure(&mut f, edge);
+        assert!((before.1 - after.1).abs() < 1e-3);
+    }
 }
 
 #[test]
@@ -329,4 +346,23 @@ fn orthotropy_lifts_lateral_canes() {
     });
     eprintln!("upright terminal length fraction {rise:?}");
     assert!(rise[0] < rise[1] && rise[1] < rise[2]);
+}
+
+#[test]
+fn stem_share_checked_before_structure_growth() {
+    use crate::pipeline::{build, Request};
+    let mut f = rosemary();
+    for share in [-0.1, 1.1, f64::NAN] {
+        f.canopy.cauline_stem_share = share;
+        assert!(matches!(
+            build(
+                &f,
+                Request {
+                    structure: true,
+                    ..Default::default()
+                }
+            ),
+            Err(crate::Error::InvalidInput("cauline stem share"))
+        ));
+    }
 }

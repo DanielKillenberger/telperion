@@ -161,7 +161,7 @@ pub struct Tree {
     /// chord. Never stored, as `sections`.
     #[cfg_attr(feature = "json", serde(skip))]
     pub grown: Vec<f64>,
-    /// The nodes that may flower, in node order (fn-216). Empty on every
+    /// The nodes that may flower, in branch order (fn-216). Empty on every
     /// tree whose ages bear none, and never stored, as `sections` is.
     #[cfg_attr(feature = "json", serde(skip))]
     pub blooms: Vec<Bloom>,

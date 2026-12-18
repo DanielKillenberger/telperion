@@ -1506,10 +1506,12 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
             sd: [0.0, 1.0, 0.0],
             spans: vec![
                 CarriedSpan {
+                    pair_retention: 1.,
                     node: 1,
                     weight: 1.0,
                 },
                 CarriedSpan {
+                    pair_retention: 1.,
                     node: 2,
                     weight: 1.0,
                 },

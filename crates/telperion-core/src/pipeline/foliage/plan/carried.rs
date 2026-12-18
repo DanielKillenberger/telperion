@@ -8,10 +8,10 @@ use crate::{
     math::Vec3,
     pipeline::{
         foliage::{canopy, hand, CanopyParams, ElementParams, TwigPlacement},
-        grow::{CarriedCrown, SHOOTLET_TARGET_AREA},
+        grow::{foliage_pack::CarriedSpan, CarriedCrown, SHOOTLET_TARGET_AREA},
         surface::SurfaceParams,
     },
-    tree::Tree,
+    tree::{NodeKind, Tree},
     Error, Result,
 };
 
@@ -45,6 +45,36 @@ fn plan_spray_metrics(element: ElementParams, leaflets: usize, rachis: f64) -> (
             either(grouped(k), frond),
         )
     }
+}
+
+/// Direct chords follow the lateral pairs, only the last pair can be
+/// partly retained. Preserve the field's original integer split within
+/// each group, independently of individual twig internode weights.
+fn allocations(spans: &[CarriedSpan], lateral: usize, total: u32) -> impl Iterator<Item = u32> {
+    let stem = if lateral == 0 {
+        total
+    } else if lateral == spans.len() {
+        0
+    } else {
+        (total as f64 * spans[lateral].weight).round() as u32
+    };
+    let side = total - stem;
+    let full = spans[..lateral].partition_point(|s| s.pair_retention == 1.);
+    let fading = if full == lateral {
+        0
+    } else {
+        let weight = (lateral - full) as f64 * f64::from(spans[full].pair_retention);
+        (side as f64 * weight / (full as f64 + weight)).round() as u32
+    };
+    [
+        (full, side - fading),
+        (lateral - full, fading),
+        (spans.len() - lateral, stem),
+    ]
+    .into_iter()
+    .flat_map(|(n, count)| {
+        (0..n as u32).map(move |i| count / n as u32 + u32::from(i < count % n as u32))
+    })
 }
 
 /// Build a `Plan` directly from `carried`, skipping legacy twig-run traversal
@@ -112,10 +142,13 @@ pub fn plan_carried(
             return Err(Error::ResourceLimit("foliage instance budget"));
         }
         let sys = system.get(b.node_idx).copied().unwrap_or(0);
-        let base = b_count / (n_sp as u32);
-        let rem = (b_count % (n_sp as u32)) as usize;
-        for (idx, sp) in b.spans.iter().enumerate() {
-            let mut c = base + u32::from(idx < rem);
+        let lateral = if p.cauline_stem_share > 0. {
+            b.spans
+                .partition_point(|sp| tree.nodes[sp.node as usize].kind == NodeKind::Twig)
+        } else {
+            n_sp
+        };
+        for (sp, mut c) in b.spans.iter().zip(allocations(&b.spans, lateral, b_count)) {
             // Field spans estimate optical coverage without building an element.
             // Sample that estimate at evenly spaced strata on the same wood.
             let zone = envelope.height * p.basal_shedding;
@@ -156,4 +189,32 @@ pub fn plan_carried(
         seat: 1.0,
         rachis: 0.0,
     }))
+}
+
+#[test]
+fn stem_field_preserves_counts_through_pair_fade() {
+    let span = CarriedSpan {
+        node: 1,
+        pair_retention: 1.,
+        weight: 0.25,
+    };
+    let mut spans = vec![span; 4];
+    assert_eq!(allocations(&spans, 4, 11).collect::<Vec<_>>(), [3, 3, 3, 2]);
+    spans.push(CarriedSpan {
+        node: 5,
+        pair_retention: 1.,
+        weight: 1e-9,
+    });
+    assert_eq!(
+        allocations(&spans, 4, 11).collect::<Vec<_>>(),
+        [3, 3, 3, 2, 0]
+    );
+    spans[4].weight = 0.5;
+    spans[2].pair_retention = 0.25;
+    spans[3].pair_retention = 0.25;
+    assert_eq!(
+        allocations(&spans, 4, 20).collect::<Vec<_>>(),
+        [4, 4, 1, 1, 10]
+    );
+    assert_eq!(allocations(&spans[4..], 0, 20).collect::<Vec<_>>(), [20]);
 }

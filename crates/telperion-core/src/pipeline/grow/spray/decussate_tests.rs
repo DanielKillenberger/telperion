@@ -207,10 +207,12 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
             sd: [1., 0., 0.],
             spans: vec![
                 CarriedSpan {
+                    pair_retention: 1.,
                     node: 1,
                     weight: 1.,
                 },
                 CarriedSpan {
+                    pair_retention: 1.,
                     node: 2,
                     weight: 1.,
                 },
@@ -355,8 +357,8 @@ fn rosemary_highest_shoot_coverage() {
             bare += length;
         }
     }
-    assert!(total > 0. && short / total < 0.02 && bare / total < 0.05);
     eprintln!("cutoff {cutoff}, direct length {total}, short {short}, bare {bare}");
+    assert!(total > 0. && short / total < 0.02 && bare / total < 0.05);
 
     let top = (0..tree.nodes.len())
         .max_by(|&a, &b| {

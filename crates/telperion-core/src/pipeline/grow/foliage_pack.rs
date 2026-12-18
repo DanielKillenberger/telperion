@@ -39,6 +39,9 @@ impl SprayAxis {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CarriedSpan {
+    /// Relative retention of the final lateral pair, independent of
+    /// basal leaf persistence. The field estimates area per internode.
+    pub pair_retention: f32,
     /// Distal node of a realized shoot. Its parent is the proximal end.
     pub node: u32,
     pub weight: f64,

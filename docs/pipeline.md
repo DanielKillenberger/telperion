@@ -208,19 +208,27 @@ The default of zero keeps each leaflet whole. A carried shoot uses its undivided
 The `caulineStemShare` canopy parameter shifts leaf bearing from lateral
 twigs to the actual chords of live stems. A chord keeps its full share
 through 10 mm radius, tapering to zero at 36 mm. Leaf longevity limits
-the eligible years. Older or shaded collar wood retains its usual twigs.
+the eligible years. The existing shaded collar exclusion still applies
+above 22 mm radius in low light. Without cauline shoots there is no
+transfer.
 On eligible stems the same transfer shortens pairs of lateral twigs
-together. Each span still has to fit a shootlet. Flowering tips from both
+together, including their forks. The spatial field splits its estimate
+between lateral pairs and direct chords with the same transfer.
+Each span still has to fit a shootlet. Flowering tips from both
 kinds of wood share the branch lookup used by axillary buds.
 
 The form parameter `shootOrthotropy` biases buds on the upper side of a
 branch toward the sky. It strengthens upward turning of growing laterals
-and lets evergreen twigs keep rising. Basal emergence keeps its own lean.
+and lets evergreen twigs keep rising. Downward buds emerge closer to
+horizontal and the branch socket moves from the parent's tip toward
+the bud's actual position. Basal emergence keeps its own lean.
 
 On spiral and opposite needle shoots, `leafSplay` opens mature needles
 toward 80 degrees from the axis while the youngest approach 30 degrees.
-Below 0.2, `element.tipSharpness` moves sections toward the tip and
-rounds its contour. The smallest value is 0.02.
+This applies to composite needle shoots, with no change to rosettes
+or individual broad blades. Below 0.2, `element.tipSharpness` rounds
+the contour while keeping support for analytically cut margins.
+The smallest value is 0.02.
 
 ## Axillary leaf fascicles
 

@@ -495,6 +495,7 @@ fn push_twig_chain(
             tree.grown.push(seg_len);
             if idx > 0 && end == 0 && pts[idx].bears > 0.0 {
                 spans.push(CarriedSpan {
+                    pair_retention: 1.,
                     node: node_idx,
                     weight: pts[idx].bears,
                 });
@@ -554,6 +555,8 @@ struct Bearing<'a> {
 /// spur off a fork.
 #[derive(Clone, Copy)]
 struct Shoot {
+    /// Fraction of the primary pair retained when the stem takes over.
+    fade: f64,
     key: u64,
     order: usize,
     origin: V3,
@@ -853,7 +856,8 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
     let raw = sh.len * (1.0 - 0.55 * joint.along) * (0.45 + 0.30 * unit_f64(key_mix(fk, 1, 2, 3)));
     let own = unit_f64(key_mix(sk, 59, 61, 67));
     let compact = 1.0 - 0.8 * b.gnarl * (1.0 - own * own);
-    let len = (raw * compact).max(0.10 * (1.0 - 0.65 * b.gnarl) + 0.10 * b.evergreen);
+    let floor = 0.10 * (1.0 - 0.65 * b.gnarl) + 0.10 * b.evergreen;
+    let len = (raw * compact).max(floor * sh.fade);
     let radius = ((0.72 + 0.13 * b.gnarl) * seat.radius)
         .max(len * b.stout)
         .min(0.9 * seat.radius)
@@ -880,6 +884,7 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
         (hooks / len).min(9.0),
     );
     Shoot {
+        fade: sh.fade,
         key: sk,
         order: sh.order + 1,
         origin: seat.at,
@@ -1299,6 +1304,7 @@ pub fn append_carried_twigs(
                 // weeps, whose whips hang bare near the limb.
                 let basal = 1.0 / (1.0 + traits.twig_droop_at(s.pa) * droop_base / 1.10);
                 Shoot {
+                    fade,
                     key: shoot_key,
                     order: 1,
                     origin: p,
@@ -1306,7 +1312,7 @@ pub fn append_carried_twigs(
                     len,
                     radius,
                     bearer_radius: b_info.r_par,
-                    collar,
+                    collar: collar * fade,
                     pa: s.pa,
                     motion: ShootMotion {
                         phi0: unit_f64(key_mix(shoot_key, 29, 31, 37)) * std::f64::consts::TAU,
@@ -1340,8 +1346,11 @@ pub fn append_carried_twigs(
                     },
                 }
             };
-            let shoot = make_primary(k, d, len * fade, fade, 2);
-            grow_shoot(&bearing, &shoot, par_node, tree, &mut leaf_spans, &mut laid)?;
+            let start = leaf_spans.len();
+            if direct == 0. || len * fade > 1e-4 {
+                let shoot = make_primary(k, d, len * fade, fade, 2);
+                grow_shoot(&bearing, &shoot, par_node, tree, &mut leaf_spans, &mut laid)?;
+            }
 
             // Only an unpaired odd trailing primary twig needs an emerging twin;
             // even pairs already converge onto shared opposite-decussate nodes
@@ -1383,17 +1392,21 @@ pub fn append_carried_twigs(
                     }
                 }
             }
+            if direct > 0. {
+                for sp in &mut leaf_spans[start..] {
+                    sp.weight *= fade;
+                    sp.pair_retention = (fade / (1. - direct)) as f32;
+                }
+            }
         }
 
         if direct > 0. {
-            for sp in &mut leaf_spans {
-                sp.weight *= 1. - direct;
-            }
             // Conversion emits contiguous wood chords, including extra
             // stations where a lateral joins the parent.
             let first = first_nodes[i];
             for node in first..=par_node {
                 leaf_spans.push(CarriedSpan {
+                    pair_retention: 1.,
                     node,
                     weight: direct,
                 });
@@ -1466,6 +1479,7 @@ mod opposite_fork_threshold_tests {
         let mut traits = f.traits.to_traits();
         traits.opposite_branching = 0.5;
         let sh = Shoot {
+            fade: 1.,
             key: shoot_key,
             order: 1,
             origin: [0.0, 0.0, 2.0],
