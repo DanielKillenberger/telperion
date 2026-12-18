@@ -96,6 +96,7 @@ function LandscapeViewer() {
   const keysRef = useRef<Set<string>>(new Set());
   const sceneRowRef = useRef<Record<string, number>>({});
   const windRef = useRef<number>(0.44);
+  const gustUntilRef = useRef(0);
   const windTimeRef = useRef<number>(0);
   const buildTokenRef = useRef<number>(0);
   const growthRef = useRef(growthMetrics());
@@ -120,6 +121,7 @@ function LandscapeViewer() {
   const [error, setError] = useState<string | null>(null);
   const [density, setDensity] = useState<LandscapeDensity>(initialDensity);
   const [mood, setMood] = useState<LandscapeMood>(DEFAULT_MOOD);
+  const [windField, setWindField] = useState(true);
   const [windStrength, setWindStrength] = useState<number>(0.44);
   const [tourPlaying, setTourPlaying] = useState<boolean>(true);
   const [tourTime, setTourTime] = useState<number>(0);
@@ -382,7 +384,7 @@ function LandscapeViewer() {
             prevEye = curEye;
 
             const tWind0 = performance.now();
-            if (windRef.current > 0) {
+            if (windRef.current > 0 || Math.fround(windTimeRef.current) < gustUntilRef.current) {
               windTimeRef.current += dtSec;
               active.setWindTime(windTimeRef.current);
             }
@@ -666,10 +668,8 @@ function LandscapeViewer() {
     const nextRow = { ...sceneRowRef.current, windStrength: value };
     sceneRowRef.current = nextRow;
     rendererRef.current.setScene(JSON.stringify(nextRow));
-    if (value === 0) {
-      windTimeRef.current = 0;
-      rendererRef.current.setWindTime(0);
-    }
+    // Settle without rewinding through earlier gusts.
+    if (value === 0) rendererRef.current.setWindTime(windTimeRef.current);
   };
 
   const issue = webGpuIssue(error);
@@ -695,6 +695,23 @@ function LandscapeViewer() {
           onSeekTour={seekTour}
           onSelectDensity={selectDensity}
           onSelectMood={applyMood}
+          windField={windField}
+          onToggleWindField={() => {
+            const renderer = rendererRef.current;
+            if (!renderer) return;
+            renderer.setWindField(!windField);
+            if (windField) gustUntilRef.current = 0;
+            setWindField(!windField);
+          }}
+          onGust={() => {
+            const renderer = rendererRef.current;
+            if (!renderer) return;
+            const [x, , z] = cameraRef.current.target;
+            renderer.addWindEmitter(x, z, 80, 2);
+            // The renderer timestamps a pulse in f32 seconds.
+            gustUntilRef.current = Math.fround(windTimeRef.current) + 3;
+            setWindField(true);
+          }}
           onWindChange={updateWind}
           onToggleHud={() => setHudHidden((prev) => !prev)}
         />

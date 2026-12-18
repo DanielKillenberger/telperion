@@ -8,7 +8,7 @@
 use bytemuck::Pod;
 use telperion_core::{
     foliage::{Element, Reference},
-    motion::MotionRig,
+    motion::{MotionLimb, MotionRig},
     surface::{Bounds, MAX_TRUNK_COLLARS},
 };
 
@@ -27,7 +27,8 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 7;
+const VERSION: u32 = 8;
+const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
 const HAS_VOLUMETRIC_SKY: u8 = 4;
@@ -106,7 +107,8 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
             + 8 * tree.segments.len()
             + 44 * tree.wood_vertices.len()
             + 4 * tree.wood_indices.len()
-            + 12 * foliage.leaves.len()
+            + LIMB_BYTES * tree.mid_limbs.len()
+            + 16 * foliage.leaves.len()
             + foliage.sky_vis.len()
             + 28 * foliage.nodes.len(),
     );
@@ -172,11 +174,25 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     w.len(e.out.len())?;
     w.out.extend_from_slice(&e.out);
 
+    w.len(tree.mid_limbs.len())?;
+    for limb in &tree.mid_limbs {
+        w.u32(limb.run);
+        w.u32(limb.parent);
+        for v in limb.pivot.into_iter().chain(limb.tip).chain([
+            limb.radius,
+            limb.compliance,
+            limb.frequency,
+            limb.phase,
+        ]) {
+            w.f32(v);
+        }
+    }
     write_array(&mut w, &tree.points)?;
     write_array(&mut w, &tree.segments)?;
     write_array(&mut w, &tree.wood_vertices)?;
     write_array(&mut w, &tree.wood_indices)?;
     write_array(&mut w, &foliage.leaves)?;
+    write_array(&mut w, &foliage.limbs)?;
     write_array(&mut w, &foliage.sky_vis)?;
     write_array(&mut w, &foliage.nodes)?;
     Ok(w.out)
@@ -261,11 +277,40 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     let element_bytes = r.count(1)?;
     let element = r.take(element_bytes)?;
 
+    let count = r.count(LIMB_BYTES)?;
+    if count > u16::MAX as usize + 1 {
+        return Err(invalid("packed tree motion exceeds 16-bit local IDs"));
+    }
+    let mut mid_limbs = Vec::with_capacity(count);
+    for i in 0..count {
+        let limb = MotionLimb {
+            run: r.u32()?,
+            parent: r.u32()?,
+            pivot: [r.f32()?, r.f32()?, r.f32()?],
+            tip: [r.f32()?, r.f32()?, r.f32()?],
+            radius: r.f32()?,
+            compliance: r.f32()?,
+            frequency: r.f32()?,
+            phase: r.f32()?,
+        };
+        if (limb.parent != u32::MAX && limb.parent as usize >= i)
+            || !limb
+                .pivot
+                .into_iter()
+                .chain(limb.tip)
+                .chain([limb.radius, limb.compliance, limb.frequency, limb.phase])
+                .all(f32::is_finite)
+        {
+            return Err(invalid("invalid packed tree motion limb"));
+        }
+        mid_limbs.push(limb);
+    }
     let points: Vec<CurvePointGpu> = read_array(&mut r)?;
     let segments: Vec<CurveSegmentGpu> = read_array(&mut r)?;
-    let wood_vertices = read_array(&mut r)?;
+    let wood_vertices: Vec<crate::forest::arena::WoodVertex> = read_array(&mut r)?;
     let wood_indices: Vec<u32> = read_array(&mut r)?;
     let leaves = read_array(&mut r)?;
+    let limbs: Vec<u32> = read_array(&mut r)?;
     let sky_vis: Vec<u8> = read_array(&mut r)?;
     let nodes: Vec<ClusterNodeGpu> = read_array(&mut r)?;
     if r.remaining() != 0 {
@@ -273,6 +318,19 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     }
     if !sky_vis.is_empty() && sky_vis.len() != leaves.len() {
         return Err(invalid("packed tree sky_vis length mismatches leaves"));
+    }
+    // Trees without any runs use identity (ID 0) for leaf placements.
+    if limbs.len() != leaves.len()
+        || limbs.iter().any(|&id| id as usize >= count.max(1))
+        || nodes
+            .iter()
+            .any(|n| (n.limb_geom & 0xffff) as usize >= count.max(1))
+        || segments.iter().any(|s| (s.flags >> 8) as usize >= count)
+        || wood_vertices
+            .iter()
+            .any(|v| (v[10] & 0xffff) as usize >= count)
+    {
+        return Err(invalid("invalid packed tree limb ownership"));
     }
     validate_curve(&points, &segments)?;
     validate_wood(wood_vertices.len(), &wood_indices)?;
@@ -288,6 +346,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
         tree: PackedTree {
             bounds,
             motion,
+            mid_limbs,
             curve_shape,
             section_roundness,
             leaf_reference,
@@ -301,6 +360,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
             wood_indices,
             foliage: PackedFoliage {
                 leaves,
+                limbs,
                 sky_vis,
                 nodes,
                 clusters,
@@ -468,7 +528,26 @@ mod tests {
             let blade = anatomy(&built.foliage.element).unwrap();
             let mut tree = PackedTree::of(&built, blade, full, DEFAULT_RESIDENT_PREFIX).unwrap();
             let bytes = encode_packed_tree(&tree, &built.foliage.element).unwrap();
-            assert_eq!(decode_packed_tree(&bytes).unwrap().tree, tree);
+            let decoded = decode_packed_tree(&bytes).unwrap().tree;
+            assert_eq!(decoded, tree);
+            assert!(decoded.mid_limbs.len() > 1);
+            assert!(decoded.mid_limbs.len() < built.curve.runs.len());
+            for (i, limb) in decoded.mid_limbs.iter().enumerate() {
+                let parent = built.curve.runs[limb.run as usize].parent;
+                if parent == u32::MAX {
+                    assert_eq!(limb.parent, u32::MAX);
+                } else {
+                    assert!((limb.parent as usize) < i);
+                    assert_eq!(decoded.mid_limbs[limb.parent as usize].run, parent);
+                }
+            }
+            assert!(decoded.segments.iter().any(|s| s.flags >> 8 != 0));
+            let f = &decoded.foliage;
+            assert!(f.limbs.iter().any(|&id| id != 0));
+            for (i, node) in f.nodes[..f.clusters.l1_count as usize].iter().enumerate() {
+                assert_eq!(node.limb_geom & 0xffff, f.limbs[i * CLUSTER_FANOUT]);
+            }
+
             let tail = tree.segments.last().unwrap().p0 as usize + 2;
             assert!(tail < tree.points.len());
             let h = (tail + 1..=tail + tree.points[tail][1] as usize)
@@ -541,6 +620,17 @@ mod tests {
         version[4] = 9;
         assert!(decode_packed_tree(&version).is_err());
 
+        let mut cyclic = tree.clone();
+        cyclic.mid_limbs[0].parent = 0;
+        let mut bad_leaf = tree.clone();
+        bad_leaf.foliage.limbs[0] = bad_leaf.mid_limbs.len() as u32;
+        let mut orphaned = tree.clone();
+        orphaned.foliage.limbs.pop();
+        for odd in [cyclic, bad_leaf, orphaned] {
+            let bytes = encode_packed_tree(&odd, &element).unwrap();
+            assert!(decode_packed_tree(&bytes).is_err());
+        }
+
         // Bounds no forest can stand a tree in: not finite, or inside out.
         let mut endless = tree.clone();
         endless.bounds.max.y = f64::INFINITY;
@@ -578,6 +668,7 @@ mod tests {
         let mut undersized = tree.clone();
         if undersized.foliage.leaves.len() >= 8 && !undersized.foliage.nodes.is_empty() {
             undersized.foliage.leaves.truncate(8);
+            undersized.foliage.limbs.truncate(8);
             undersized.foliage.nodes.truncate(1);
             undersized.foliage.nodes[0].parent_anchor = NO_PARENT_CLUSTER;
             undersized.foliage.clusters = ClusterSpan {

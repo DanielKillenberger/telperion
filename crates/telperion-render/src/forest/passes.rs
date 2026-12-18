@@ -134,7 +134,6 @@ impl ForestRenderer {
             &self.batch,
             &self.foliage_arena,
             &self.hero_pool,
-            self.wind_pool.dummy_leaf_limbs(),
             &self.gpu_table,
             &self.trees,
             &snap.tiers,
@@ -218,12 +217,6 @@ impl ForestRenderer {
         self.curve_arena.finish(&mut encoder);
         // A retry can replace truncated curve output. Refresh only the
         // cascade that consumed it before presenting the repaired frame.
-        self.record_shadow(
-            &mut encoder,
-            self.shadow_state.detail_light.is_some(),
-            snap.near_light.is_some() && self.near_shadow_state.detail_light.is_some(),
-            None,
-        );
         let ctx = FrameContext {
             camera,
             viewport,
@@ -233,6 +226,13 @@ impl ForestRenderer {
             wide_shadow: snap.wide_shadow,
             heroes: &snap.heroes,
         };
+        self.record_shadow(
+            &mut encoder,
+            &ctx,
+            self.shadow_state.detail_light.is_some(),
+            snap.near_light.is_some() && self.near_shadow_state.detail_light.is_some(),
+            None,
+        );
         let (curve_drawn, fol_est_inst, fol_est_tris, mirror_est_tris) =
             self.record_present(&mut encoder, &ctx, target, None, stats);
         self.last_drawn_curve_tris = curve_drawn;
@@ -298,6 +298,13 @@ impl ForestRenderer {
         });
         let scene = self.hdr.scene();
         let drawn = self.record_vegetation(encoder, ctx, scene, veg_start, stats);
+        self.hdr.scatter(
+            &self.gpu,
+            encoder,
+            &self.scene,
+            &self.shadow,
+            Some((&self.csm.near, &self.csm.uniform)),
+        );
         self.hdr.present(encoder, target, false, veg_w);
         drawn
     }
@@ -394,7 +401,20 @@ impl ForestRenderer {
         );
 
         // 4. Both cascades use the same resident wood and leaf ranks.
-        let posed = self.hero_pool.slots().any(|s| s.wind.contact_moved());
+        let posed = self.shadow.grid.running(&world_row, self.wind_time)
+            || self.hero_pool.slots().any(|s| s.wind.contact_moved());
+        let fruit: Vec<_> = heroes
+            .iter()
+            .copied()
+            .filter(|&i| {
+                !self.felling.cut(i)
+                    && self
+                        .hero_pool
+                        .get(i)
+                        .and_then(|s| s.organ.as_ref())
+                        .is_some_and(|o| o.casts_fruit())
+            })
+            .collect();
         let prepare = |state: &mut super::shadow_pack::ShadowState,
                        buffer: &crate::buffer::Owned,
                        light: Light,
@@ -403,6 +423,7 @@ impl ForestRenderer {
             let map = state.plan(
                 &self.trees,
                 self.gpu_table.trees(),
+                &fruit,
                 self.revision,
                 self.wind_revision,
                 self.wind_time,
@@ -418,7 +439,6 @@ impl ForestRenderer {
                     &self.batch,
                     &self.wood_arena,
                     &self.foliage_arena,
-                    self.wind_pool.dummy_leaf_limbs(),
                     &self.trees,
                     &self.hero_pool,
                     buffer,
@@ -455,7 +475,6 @@ impl ForestRenderer {
             &self.batch,
             &self.foliage_arena,
             &self.hero_pool,
-            self.wind_pool.dummy_leaf_limbs(),
             &self.gpu_table,
             &self.trees,
             &tiers,
@@ -501,13 +520,20 @@ impl ForestRenderer {
             label: Some("forest frame"),
         });
 
+        self.shadow.grid.record(
+            &self.gpu,
+            &mut encoder,
+            &world_row,
+            self.wind_time,
+            Some(forest_bounds),
+        );
         // 5. Compute passes: unified foliage selection + shadow/mirror packing (`sel_w`),
         // then unified wood curve tessellation (`srf_w`).
         self.record_selection_and_pack(&mut encoder, &lod, size, &heroes, map, near_map, sel_w);
         self.record_curve_tessellation(&mut encoder, srf_w);
 
         // 6. Shadow phase: 2-cascade depth passes.
-        self.record_shadow(&mut encoder, map, near_map, shd_w);
+        self.record_shadow(&mut encoder, &ctx, map, near_map, shd_w);
 
         // 7. Vegetation pass (ONE multisampled pass: sky+ground, unified wood & foliage,
         // optional flowering organs, undergrowth).
@@ -814,17 +840,54 @@ impl ForestRenderer {
         // A limb range opens a tree's sway in the shaders: in calm, only a
         // tree a contact has moved carries one.
         let windy = self.scene.row().wind_strength > 0.0;
+        let field = self.shadow.grid.running(self.scene.row(), self.wind_time);
+        let influence = |tree: &super::tree::ForestTree| {
+            if !field {
+                return 0.;
+            }
+            super::wind_pool::mid_weight(tree.norm_px, self.policy.horizon_px, self.policy.mid_px)
+        };
         let wind_entries: Vec<_> = self
             .hero_pool
             .slots()
             .filter_map(|slot| {
                 let id = slot.tree_id;
-                let swaying = windy || slot.wind.contact_moved();
-                (id < self.trees.len() && self.trees[id].hero_wind_blend > 0.0 && swaying)
-                    .then(|| (id, slot.wind.poses(), slot.wind.twigs()))
+                let tree = self.trees.get(id)?;
+                let weight = influence(tree);
+                let swaying =
+                    (windy || field || slot.wind.contact_moved()) && tree.hero_wind_blend > 0.;
+                if !swaying && weight == 0. {
+                    return None;
+                }
+                let compact = &tree.mid_limbs;
+                Some(super::wind_pool::HeroWind {
+                    id,
+                    poses: slot.wind.poses(),
+                    twigs: slot.wind.twigs(),
+                    compact,
+                    map: tree
+                        .joint_map
+                        .get_or_init(|| super::wind_pool::JointMap::new(compact, &slot.wind)),
+                    weight,
+                    base_curve: tree.spawn_blend + 0.08 < 0.999
+                        || (tree.hero_source.is_streaming()
+                            && tiers[id] != ForestTier::Hero
+                            && tree.detail_blend == 0.),
+                })
             })
             .collect();
-        match self.wind_pool.sync_poses(&self.gpu, &wind_entries) {
+        // Base trees keep their compact chain even when the Hero pool
+        // is full. A resident page carries both arrays through the glide.
+        let mut mid_blend = vec![0.; self.trees.len()];
+        let mid = self.trees.iter().enumerate().filter_map(|(id, tree)| {
+            let weight = influence(tree);
+            if weight == 0. || self.hero_pool.get(id).is_some() || tree.mid_limbs.is_empty() {
+                return None;
+            }
+            mid_blend[id] = weight;
+            Some((id, tree.mid_limbs.as_slice()))
+        });
+        match self.wind_pool.sync_poses(&self.gpu, &wind_entries, mid) {
             Ok(ranges) => {
                 for (id, base, count) in ranges {
                     if let Some(entry) = limb_ranges.get_mut(id) {
@@ -842,8 +905,7 @@ impl ForestRenderer {
         let mut any_row_changed = false;
         let mut any_prefix_changed = false;
         let mut fading = Vec::new();
-        let mut next_rows: Vec<(f32, telperion_core::foliage::Reference, [f32; 4], [f32; 4])> =
-            Vec::with_capacity(self.trees.len());
+        let mut next_rows = Vec::with_capacity(self.trees.len());
         let gpu_trees = self.gpu_table.trees();
         for (i, (tree, &tier)) in self.trees.iter_mut().zip(tiers).enumerate() {
             if tree.spawn_blend < 1.0 {
@@ -851,7 +913,15 @@ impl ForestRenderer {
             }
             let detail_fol = self.hero_pool.detail_foliage_span(i);
             let active_ref = detail_fol.map_or(tree.leaf_reference, |(_, r)| r);
+            let scales = match (tree.foliage, detail_fol) {
+                (_, None) => [1., 0.],
+                (None, Some(_)) => [0., 1.],
+                _ => super::tree::crown_scales(tree.detail_blend),
+            };
             let active_count = |target: f32| -> f32 {
+                if scales[1] == 0. {
+                    return tree.active_foliage_count(target).1;
+                }
                 if let Some((span, _)) = detail_fol {
                     let base_count = tree
                         .foliage
@@ -915,7 +985,11 @@ impl ForestRenderer {
             let wind_meta = [
                 limb_base as f32,
                 limb_count as f32,
-                tree.hero_wind_blend,
+                if mid_blend[i] > 0. {
+                    -mid_blend[i]
+                } else {
+                    tree.hero_wind_blend
+                },
                 // Full sapling runs are already visible in the base arena.
                 // Prewarming must not shrink them away on the detail page.
                 if tree.hero_source.full_wood() {
@@ -945,6 +1019,8 @@ impl ForestRenderer {
                 && row.crown_min_valid[3] as u32 >> 2 != tier as u32;
             let meta_changed = tier_changed
                 || row.wind_meta != wind_meta
+                || row.base_min_scale[3] != scales[0]
+                || row.base_ext_scale[3] != scales[1]
                 || (row.pos_yaw[3] - fade).abs() > 1e-6
                 || row.shadow_meta != shadow_meta;
             if prefix_changed {
@@ -953,11 +1029,11 @@ impl ForestRenderer {
             } else if ref_changed || meta_changed {
                 any_row_changed = true;
             }
-            next_rows.push((fade, active_ref, wind_meta, shadow_meta));
+            next_rows.push((fade, active_ref, wind_meta, shadow_meta, scales));
         }
         if any_row_changed {
             let gpu_trees_mut = self.gpu_table.trees_mut();
-            for (((tree, (fade, active_ref, wind_meta, shadow_meta)), row), tier) in self
+            for (((tree, (fade, active_ref, wind_meta, shadow_meta, scales)), row), tier) in self
                 .trees
                 .iter()
                 .zip(next_rows)
@@ -978,6 +1054,8 @@ impl ForestRenderer {
                 row.pos_yaw[3] = fade;
                 row.wind_meta = wind_meta;
                 row.shadow_meta = shadow_meta;
+                row.base_min_scale[3] = scales[0];
+                row.base_ext_scale[3] = scales[1];
             }
         }
         if any_prefix_changed {

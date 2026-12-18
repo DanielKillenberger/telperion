@@ -33,6 +33,8 @@ struct ForestTreeGpu {
     wind_meta: vec4<f32>,
     shadow_meta: vec4<f32>,
     fell: vec4<f32>,
+    base_min_scale: vec4f,
+    base_ext_scale: vec4f,
 };
 
 struct FoliageSelectJob {
@@ -212,7 +214,12 @@ fn classify(
     if (tid < cfg.counts_a.x && cfg.counts_a.y > 0u) {
         let job = jobs[find_job(tid)];
         let local_idx = tid - job.out_offset;
-        let tree = trees[min(job.tree_id, cfg.counts_b.y - 1u)];
+        let detail = (job.tree_id & 0x80000000u) != 0u;
+        var tree = trees[min(job.tree_id & 0x7fffffffu, cfg.counts_b.y - 1u)];
+        if (!detail) {
+            tree.box_min_radius = vec4f(tree.base_min_scale.xyz, tree.box_min_radius.w);
+            tree.box_ext_prefix = vec4f(tree.base_ext_scale.xyz, tree.box_ext_prefix.w);
+        }
         let node_level = job.level_flags & 3u;
         let has_l1 = (job.level_flags & 4u) != 0u;
         let comp_scale = bitcast<f32>(job.comp_scale_bits);

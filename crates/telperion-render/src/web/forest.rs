@@ -311,6 +311,27 @@ impl WebForestRenderer {
         }
     }
 
+    #[wasm_bindgen(js_name = setWindField)]
+    pub fn set_wind_field(&self, enabled: bool) -> std::result::Result<(), JsValue> {
+        self.borrow()?.forest.set_wind_field(enabled);
+        Ok(())
+    }
+
+    /// Starts a gust at world (x, z), with radius in metres.
+    #[wasm_bindgen(js_name = addWindEmitter)]
+    pub fn add_wind_emitter(
+        &self,
+        x: f32,
+        z: f32,
+        radius: f32,
+        strength: f32,
+    ) -> std::result::Result<(), JsValue> {
+        self.borrow()?
+            .forest
+            .add_wind_emitter(x, z, radius, strength);
+        Ok(())
+    }
+
     /// Advances the spatial wind clock (seconds) across all placed trees.
     #[wasm_bindgen(js_name = setWindTime)]
     pub fn set_wind_time(&self, seconds: f32) {

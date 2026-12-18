@@ -40,9 +40,9 @@ fn wood(
     @location(4) limb: u32,
 ) -> @builtin(position) vec4<f32> {
     var pos = position;
-    if (light.wind.z > 0.0 || light.caster.w > 0.0) {
+    if (wind_domain.z > 0.0 || light.wind.z > 0.0 || light.caster.w > 0.0) {
         let idx = min(limb & 0x00FFFFFFu, arrayLength(&limbs) - 1u);
-        pos = blend_far_wind(position, eval_limb(position, limbs[idx]), light.motion_gust.yzw, light.caster.z).pos;
+        pos = studio_wind(blend_far_wind(position, eval_limb(position, limbs[idx]), light.motion_gust.yzw, light.caster.z), light.motion_trunk.x).pos;
     }
     return light.matrix * vec4<f32>(pos, 1.0);
 }
@@ -92,13 +92,13 @@ fn foliage(
         light.box_extent.xyz,
     );
     var world = placement * vec4<f32>(local, 1.0);
-    if (light.wind.z > 0.0 || light.caster.w > 0.0) {
+    if (wind_domain.z > 0.0 || light.wind.z > 0.0 || light.caster.w > 0.0) {
         // Apply smooth hierarchical limb sway to shadow casters without high-frequency
         // per-leaf flutter, avoiding sub-texel shadow boiling across the canopy.
         let seat = placement[3].xyz;
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
-        let xform = blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), light.motion_gust.yzw, light.caster.z);
+        let xform = studio_wind(blend_far_wind(seat, eval_bearer(seat, limbs[l_idx]), light.motion_gust.yzw, light.caster.z), light.motion_trunk.x);
         world = vec4<f32>(xform.pos + qrot(xform.rot, world.xyz - seat), 1.0);
     }
     let uv = vec2f(coord.x,0.5 + 0.5*coord.y);

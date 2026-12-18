@@ -215,10 +215,22 @@ impl Curve {
         .then_some((k, f))
     }
     pub(super) fn cluster_reach(&self, c: &super::CurveCluster) -> f64 {
-        let Some((_, f)) = self.cluster_fillet(c) else {
-            return c.reach;
+        // The private adaptive sweep can extend a reversed shoot’s dome
+        // beyond its seat. Keep the fixed export and source bounds intact.
+        let run = &self.runs[c.run as usize];
+        let reach = if !run.root
+            && run.section.is_none()
+            && c.smallest_radius <= 0.025
+            && (run.trunk || run.first != 0)
+        {
+            c.reach + 0.65 * c.largest_radius.min(0.025)
+        } else {
+            c.reach
         };
-        f.meridians.iter().fold(c.reach, |reach, m| {
+        let Some((_, f)) = self.cluster_fillet(c) else {
+            return reach;
+        };
+        f.meridians.iter().fold(reach, |reach, m| {
             let q = Vec3::new(m[2].into(), m[3].into(), m[4].into());
             reach.max(c.centre.distance(q) + 0.54 * f.header[0] as f64)
         })
@@ -234,7 +246,7 @@ impl Curve {
         let mut indices = std::collections::BTreeMap::new();
         for id in ordered {
             let run = &self.runs[id];
-            if run.root
+            if (run.root && !run.aerial)
                 || run.trunk
                 || run.section.is_some()
                 || run.count < 2
@@ -396,7 +408,8 @@ impl Surface<'_> {
             angle,
             slope,
             self.run.trunk,
-            false,
+            self.run.root,
+            self.run.aerial,
             CambialSite::on(&self.curve.sites, self.run.first),
             self.curve.fillet(self.run.first),
         )

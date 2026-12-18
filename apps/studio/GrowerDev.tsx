@@ -217,6 +217,7 @@ export function GrowerDev() {
     }).then(
       (stage) => {
         if (cancelled) { stage.dispose(); return; }
+        setWindField(true);
         stageRef.current = stage;
         const held: Held = { growth: null, family: null, scene: null };
         heldRef.current = held;
@@ -387,6 +388,7 @@ export function GrowerDev() {
      a dial, read out of the renderer once there is one rather than
      copied into a second default here. */
   const [scene, setScene] = useState<SceneRow | null>(null);
+  const [windField, setWindField] = useState(true);
   /* The last full build selects immediate or settle-after-drag updates.
      More branch generations and finer geometric internodes can cost
      seconds. A ref lets the measured cost steer the next effect
@@ -1181,7 +1183,20 @@ export function GrowerDev() {
         {tab === "Scene" && <SceneSwitch env={env}/>}
         {tab === "Scene" && env.mode === "environment" && <Environment env={env} age={age} busy={!ready || pending || refused}/>}
         {tab === "Scene" && env.mode === "lighting" && <InspectLod {...inspection}/>}
-        {tab === "Scene" && env.mode === "lighting" && (scene ? <Lighting scene={scene} change={changeScene}/> : <div className="panel-empty">
+        {tab === "Scene" && env.mode === "lighting" && (scene ? <Lighting
+          scene={scene} change={changeScene}
+          wind={stage && !two.asked ? {
+            enabled: windField,
+            toggle: () => {
+              stage.setWindField(!windField);
+              setWindField(!windField);
+            },
+            gust: () => {
+              stage.addWindEmitter(0, 0, 16, 2);
+              setWindField(true);
+            },
+          } : undefined}
+        /> : <div className="panel-empty">
           <h2>Lighting rig</h2>
           <p>Lighting and atmosphere controls appear once the WebGPU stage is ready.</p>
         </div>)}

@@ -49,8 +49,9 @@ pub struct CurveRun {
     pub count: u32,
     /// A trunk run stands on the root rather than sunk into a socket.
     pub trunk: bool,
-    /// A collar-driven surface root or buttress run (`Tree::roots`): exempt
-    /// from the `y = 0` ground clamp and shaped by the root oval rule.
+    /// A round root attached to a woody bearer, exempt from the collar oval.
+    pub aerial: bool,
+    /// Set for both collar roots and aerial roots.
     pub root: bool,
     /// Topological parent run index in `Curve::runs`, or `u32::MAX` for a root run.
     pub parent: u32,
@@ -188,7 +189,8 @@ pub(crate) fn traced_with_extra(
     tree.validate()?;
     let mut out = rows(height, params, extra)?;
     let height = out.height;
-    let mut paths = super::shoulders::paths_with(tree, track_nodes)?;
+    let has_aerial = tree.roots.iter().any(|r| r.bearer.is_some());
+    let mut paths = super::shoulders::paths_with(tree, track_nodes || has_aerial)?;
     if paths.runs.is_empty() {
         return Ok(Traced {
             curve: out,
@@ -217,13 +219,18 @@ pub(crate) fn traced_with_extra(
     let mut ordered = rings::rank(at, &mut scratch)?;
     if min_radius > 0.0 {
         let mut supports = filled(paths.runs.len(), false)?;
-        if !paths.pinned.is_empty() || !tree.branch_crowns.is_empty() {
-            // Paths are parent-first. Keep the complete connection from
-            // each realized shoot back to the trunk, pruning bare wood.
+        for b in tree.roots.iter().filter_map(|r| r.bearer) {
+            supports[paths.node_to_path[b.node as usize]] = true;
+        }
+        let has_shoot_supports = !paths.pinned.is_empty() || !tree.branch_crowns.is_empty();
+        if has_aerial || has_shoot_supports {
+            // Paths are parent-first. Keep the connection from every
+            // root bearer, branch crown and pinned shoot back to the trunk.
             for (id, run) in paths.runs.iter().enumerate().rev() {
-                supports[id] |= paths.nodes[run.start + 1..run.end].iter().any(|&node| {
-                    paths.pinned.get(node) == Some(&true) || tree.branch_crown(node).is_some()
-                });
+                supports[id] |= has_shoot_supports
+                    && paths.nodes[run.start + 1..run.end].iter().any(|&node| {
+                        paths.pinned.get(node) == Some(&true) || tree.branch_crown(node).is_some()
+                    });
                 if supports[id] && run.parent != usize::MAX {
                     supports[run.parent] = true;
                 }
@@ -271,7 +278,10 @@ pub(crate) fn traced_with_extra(
             out.sites.push(CambialSite { first, ..*site });
         }
         let is_root = at.is_root(path_id);
-        let parent = if is_root {
+        let bearer = at.bearer(path_id);
+        let parent = if let Some(b) = bearer {
+            path_to_run[paths.node_to_path[b.node as usize]]
+        } else if is_root {
             let root_idx = path_id - paths.runs.len();
             match tree.roots[root_idx].parent {
                 Some(pr) => {
@@ -299,6 +309,7 @@ pub(crate) fn traced_with_extra(
             first,
             count: samples.len() as u32,
             trunk: at.is_trunk(path_id),
+            aerial: bearer.is_some(),
             root: is_root,
             parent,
             section,
@@ -309,14 +320,25 @@ pub(crate) fn traced_with_extra(
         out.clusters = made;
         out.runs.push(run);
     }
-    out.prepare_fillets(paths.runs.iter().enumerate().filter_map(|(id, path)| {
-        let k = path_to_run[id];
-        (k != u32::MAX
-            && !path.trunk
-            && path_to_run[path.parent] != u32::MAX
-            && !tree.is_basal_reiter(paths.nodes[path.start + 1]))
-        .then_some(k as usize)
-    }));
+    let aerial = order
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &id)| at.bearer(id).map(|_| i));
+    out.prepare_fillets(
+        paths
+            .runs
+            .iter()
+            .enumerate()
+            .filter_map(|(id, path)| {
+                let k = path_to_run[id];
+                (k != u32::MAX
+                    && !path.trunk
+                    && path_to_run[path.parent] != u32::MAX
+                    && !tree.is_basal_reiter(paths.nodes[path.start + 1]))
+                .then_some(k as usize)
+            })
+            .chain(aerial),
+    );
     // A mature exit can be free of healed wounds. Carry its own
     // storage fraction in the previously reserved contact word.
     if !tree.tissue.is_empty() {
@@ -325,6 +347,14 @@ pub(crate) fn traced_with_extra(
                 .runs
                 .binary_search_by_key(&f.first, |r| r.first)
                 .unwrap();
+            if let Some(b) = at.bearer(order[run]) {
+                f.header[4] = tree
+                    .tissue
+                    .get(b.node as usize)
+                    .copied()
+                    .unwrap_or_default();
+                continue;
+            }
             let path = &paths.runs[order[run]];
             f.header[4] = tree
                 .tissue
@@ -418,7 +448,7 @@ fn clusters(curve: &Curve, index: u32, run: &CurveRun, out: &mut Vec<CurveCluste
             largest_radius: largest,
             smallest_radius: smallest,
             errors: {
-                let mut e = ladder(span, curve, run.trunk, run.root);
+                let mut e = ladder(span, curve, run.trunk, run.root, run.aerial);
                 if !sites.is_empty() {
                     let height = span
                         .iter()
@@ -464,7 +494,13 @@ impl Curve {
 /// `2^k`-th point and the last, and a point it leaves out is measured from
 /// the line between its kept neighbours at its share of the distance along,
 /// in centre and radius together.
-fn ladder(span: &[CurvePoint], curve: &Curve, trunk: bool, root: bool) -> [f32; LEVELS] {
+fn ladder(
+    span: &[CurvePoint],
+    curve: &Curve,
+    trunk: bool,
+    root: bool,
+    aerial: bool,
+) -> [f32; LEVELS] {
     let (twist, _) = curve.twisting();
     let (c_max, f_max) = fluting::component_depths(curve.cambial_fluting, curve.furrow_depth);
     // Track the narrow axis independently so taper of the ellipse cannot
@@ -484,7 +520,9 @@ fn ladder(span: &[CurvePoint], curve: &Curve, trunk: bool, root: bool) -> [f32; 
     };
     let contraction = |p: &CurvePoint| {
         let tilt = (p.normal.y * p.normal.y + p.binormal.y * p.binormal.y).sqrt();
-        let load = if root {
+        let load = if aerial {
+            0.
+        } else if root {
             super::section::root_oval_load(p.radius, p.centre.y)
         } else {
             super::section::oval_load(p.radius, curve.furrow_depth)
@@ -639,7 +677,7 @@ impl Curve {
                 &samples,
                 &frame,
                 ring,
-                (shape, run.trunk, run.root),
+                (shape, run.trunk, run.root, run.aerial),
                 true,
                 |xyz, coord, _| {
                     positions.extend(xyz);

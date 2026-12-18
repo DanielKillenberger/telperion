@@ -30,6 +30,7 @@ use crate::{
 };
 
 const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
+const RESIDENT_BYTES: u64 = LEAF_BYTES + size_of::<u32>() as u64 + 1;
 
 /// Default resident stratified foliage prefix share for trees over `FULL_RESIDENT_THRESHOLD`.
 pub(crate) const DEFAULT_RESIDENT_PREFIX: f32 = 0.30;
@@ -259,18 +260,19 @@ impl FoliageSpan {
     }
 
     pub(crate) fn packed_bytes(&self) -> u64 {
-        u64::from(self.resident_count) * (LEAF_BYTES + 1)
+        u64::from(self.resident_count) * RESIDENT_BYTES
             + u64::from(self.node_count()) * CLUSTER_NODE_BYTES
     }
 }
 
 /// One tree's resident foliage as the arena stores it: its resident leaves
-/// in Morton order, optional quantized per-leaf `sky_visibility` in lockstep,
+/// in Morton order, compact limb IDs and optional quantized per-leaf `sky_visibility` in lockstep,
 /// and the cluster hierarchy over them, whose bases and parent pointers index
 /// `nodes`. Built wherever the tree was grown.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct PackedFoliage {
     pub(crate) leaves: Vec<Leaf>,
+    pub(crate) limbs: Vec<u32>,
     pub(crate) sky_vis: Vec<u8>,
     pub(crate) nodes: Vec<ClusterNodeGpu>,
     pub(crate) clusters: ClusterSpan,
@@ -287,6 +289,7 @@ impl PackedFoliage {
         sphere: [f32; 4],
         normal: [f32; 3],
         resident_prefix: f32,
+        ownership: impl FnOnce(usize) -> Vec<u32>,
     ) -> Self {
         let total = instances.leaves.len();
         if total == 0 {
@@ -297,6 +300,7 @@ impl PackedFoliage {
         }
         let (resident, full) = resident_of(resident_prefix, total, instances.source_prefix);
         let mut leaves = instances.leaves[..resident].to_vec();
+        let mut limbs = ownership(resident);
         let mut sky_vis = if instances.sky_visibility.len() >= resident {
             instances.sky_visibility[..resident].to_vec()
         } else {
@@ -311,7 +315,7 @@ impl PackedFoliage {
         let mut nodes = Vec::new();
         let clusters = build_morton_clusters(
             &mut leaves,
-            None,
+            Some(&mut limbs),
             has_sky.then_some(&mut sky_vis[..]),
             instances.reference,
             sphere,
@@ -320,6 +324,7 @@ impl PackedFoliage {
         );
         Self {
             leaves,
+            limbs,
             sky_vis,
             nodes,
             clusters,
@@ -362,6 +367,7 @@ fn resident_of(resident_prefix: f32, total: usize, source_prefix: f32) -> (usize
 /// and 1-byte-per-leaf quantized `sky_visibility` buffer.
 pub(crate) struct FoliagePage {
     pub(crate) placements: Stream<Leaf>,
+    pub(crate) limbs: Stream<u32>,
     pub(crate) sky_vis_cpu: Vec<u8>,
     sky_vis_buf: Option<Owned>,
     sky_vis_dirty: bool,
@@ -376,6 +382,7 @@ impl FoliagePage {
     fn new() -> Self {
         Self {
             placements: Stream::new(),
+            limbs: Stream::new(),
             sky_vis_cpu: Vec::new(),
             sky_vis_buf: None,
             sky_vis_dirty: false,
@@ -403,6 +410,7 @@ impl FoliagePage {
 
     pub(crate) fn bytes(&self) -> u64 {
         self.placements.bytes()
+            + self.limbs.bytes()
             + self.sky_vis_buf.as_ref().map_or(0, |b| b.size())
             + self.clusters.bytes()
             + self.no_clusters.as_ref().map_or(0, |b| b.size())
@@ -460,6 +468,9 @@ impl FoliagePage {
         let mut changed = self
             .placements
             .sync(gpu, "foliage arena placements", usage, max_bytes);
+        changed |= self
+            .limbs
+            .sync(gpu, "foliage arena limbs", usage, max_bytes);
         changed |= self
             .clusters
             .sync(gpu, "foliage arena clusters", usage, max_bytes);
@@ -745,7 +756,9 @@ impl FoliageArena {
             .map_or(([0.0, 0.0, 0.0, 0.05], [0.0; 3]), |b| {
                 (b.sphere, b.elem_normal)
             });
-        let packed = PackedFoliage::of(instances, sphere, normal, self.resident_prefix);
+        let packed = PackedFoliage::of(instances, sphere, normal, self.resident_prefix, |n| {
+            vec![0; n]
+        });
         self.push_packed(bucket, &packed)
     }
 
@@ -787,7 +800,13 @@ impl FoliageArena {
             clusters: packed.clusters,
         };
         if !packed.leaves.is_empty() {
-            self.place(&mut span, &packed.leaves, &packed.sky_vis, &packed.nodes);
+            self.place(
+                &mut span,
+                &packed.leaves,
+                &packed.limbs,
+                &packed.sky_vis,
+                &packed.nodes,
+            );
         }
         Ok(span)
     }
@@ -798,6 +817,7 @@ impl FoliageArena {
         &mut self,
         span: &mut FoliageSpan,
         leaves: &[Leaf],
+        limbs: &[u32],
         sky_vis: &[u8],
         nodes: &[ClusterNodeGpu],
     ) {
@@ -813,6 +833,9 @@ impl FoliageArena {
         let target = &mut self.pages[page];
         span.page = page as u32;
         span.first_placement = target.placements.place(l, leaves);
+        // Both streams use the same holes and placement IDs.
+        let limb_start = target.limbs.place(l, limbs);
+        debug_assert_eq!(limb_start, span.first_placement);
         target.place_sky_vis(span.first_placement, leaves.len(), sky_vis);
         span.clusters = target.place_nodes(c, nodes, span.clusters);
     }
@@ -823,8 +846,9 @@ impl FoliageArena {
             return;
         }
         let page = &mut self.pages[span.page as usize];
-        page.placements
-            .release(span.first_placement..span.first_placement + span.resident_count);
+        let range = span.first_placement..span.first_placement + span.resident_count;
+        page.placements.release(range.clone());
+        page.limbs.release(range);
         let base = span.clusters.l1_base;
         page.clusters.release(base..base + span.node_count());
     }
@@ -834,7 +858,7 @@ impl FoliageArena {
         self.pages
             .iter()
             .map(|p| {
-                p.placements.spare() * (LEAF_BYTES + 1) + p.clusters.spare() * CLUSTER_NODE_BYTES
+                p.placements.spare() * RESIDENT_BYTES + p.clusters.spare() * CLUSTER_NODE_BYTES
             })
             .sum()
     }
@@ -849,7 +873,8 @@ impl FoliageArena {
             let leaves = &src.placements.cpu[first..first + count];
             let sky_vis = src.sky_vis_cpu.get(first..first + count).unwrap_or(&[]);
             let nodes = &src.clusters.cpu[base..base + span.node_count() as usize];
-            self.place(span, leaves, sky_vis, nodes);
+            let limbs = &src.limbs.cpu[first..first + count];
+            self.place(span, leaves, limbs, sky_vis, nodes);
         }
     }
 

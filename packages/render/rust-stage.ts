@@ -70,7 +70,7 @@ export interface Tool {
   cancel(): void;
 }
 
-export interface Stage {
+export interface Stage extends Pick<Renderer, "setWindField" | "addWindEmitter"> {
   enablePush?(enabled: boolean): void;
   /** Hands a plain press on the canvas to `tool`, or back to the camera
    *  for null. A gesture the old tool held is cancelled. */
@@ -569,6 +569,14 @@ export async function createStage(
     scene: () => renderer.scene(),
     setScene: (row) => {
       renderer.setScene(row);
+      schedule();
+    },
+    setWindField: (enabled) => {
+      renderer.setWindField(enabled);
+      schedule();
+    },
+    addWindEmitter: (x, z, radius, strength) => {
+      renderer.addWindEmitter(x, z, radius, strength);
       schedule();
     },
     setContacts,

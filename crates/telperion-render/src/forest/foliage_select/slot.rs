@@ -183,7 +183,6 @@ impl FoliageSelectSlot {
         clusters_buf: &wgpu::Buffer,
         sky_vis_buf: &wgpu::Buffer,
         leaf_limbs_buf: &wgpu::Buffer,
-        has_limbs: bool,
         page_gen: u64,
         trees_buf: &wgpu::Buffer,
         trees_gen: u64,
@@ -242,9 +241,7 @@ impl FoliageSelectSlot {
             row_groups,
         ];
         cfg.counts_b[2] = self.slot_align / 4;
-        if has_limbs {
-            cfg.counts_b[3] |= super::FLAG_HAS_LIMBS;
-        }
+        cfg.counts_b[3] |= super::FLAG_HAS_LIMBS;
         cfg.counts_c = [
             bucket.vertex_count,
             bucket.disjoint_mask,
@@ -254,14 +251,7 @@ impl FoliageSelectSlot {
         gpu.queue
             .write_buffer(&self.config, 0, bytemuck::bytes_of(&cfg));
 
-        let bind_key: SlotBindKey = (
-            page_gen,
-            trees_gen,
-            self.jobs_gen,
-            scratch_gen,
-            out_gen,
-            u64::from(has_limbs),
-        );
+        let bind_key: SlotBindKey = (page_gen, trees_gen, self.jobs_gen, scratch_gen, out_gen);
         if self
             .compute_groups
             .as_ref()

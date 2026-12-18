@@ -286,3 +286,16 @@ fn a_brushed_twig_moves_in_the_picture_and_in_the_suns_map_and_comes_back() {
         "and come back to the same rest"
     );
 }
+
+#[test]
+fn mid_weight_preserves_aerial_root_pin() {
+    let mut hero = Limb::IDENTITY;
+    hero.pose.bend[3] = 2.5;
+    let mut joints = [Limb::IDENTITY; 2];
+    hero.set_mid(1, -2.);
+    Limb::set_mid_weight(&mut joints, 0.75);
+    assert_eq!(hero.pose.bend[3], 2.5);
+    assert_eq!(hero.twig.reserved, [1., -2.]);
+    assert_eq!(joints[0].pose.dir[3], 0.75);
+    assert_eq!(joints[1].pose.dir[3], Limb::IDENTITY.pose.dir[3]);
+}

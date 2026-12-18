@@ -30,7 +30,8 @@ pub(crate) const SEGMENT_BYTES: u64 = size_of::<CurveSegmentGpu>() as u64;
 const FLAG_ROOT: u32 = 1;
 const FLAG_TRUNK: u32 = 2;
 const FLAG_FINE_TWIG: u32 = 4;
-const FLAG_SURFACE_ROOT: u32 = 8;
+pub(super) const FLAG_SURFACE_ROOT: u32 = 8;
+const FLAG_AERIAL: u32 = 128;
 pub(in crate::forest) const FLAG_TRUNK_COLLARS: u32 = 16;
 const MAX_LOCAL_LIMB: u32 = 0x00FF_FFFF;
 
@@ -266,20 +267,20 @@ pub(crate) fn trunk_top(
 pub(crate) fn pack_tree_curve(
     curve: &Curve,
     full_wood: bool,
+    run_to_limb: &[u32],
 ) -> (Vec<CurvePointGpu>, Vec<CurveSegmentGpu>) {
     if full_wood {
-        // Public v7 packed trees carry the original full-wood layout.
         // The incoming Hero mesh supplies its private detail links.
-        return pack_full_curve(curve, &[], &[]);
+        return pack_full_curve(curve, run_to_limb, &[]);
     }
     let keep_all = !curve
         .runs
         .iter()
         .any(|r| r.count >= 2 && r.largest_radius >= WOOD_CURVE_MIN_RADIUS);
-    let kept_runs = curve
-        .runs
-        .iter()
-        .filter(|r| r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS));
+    let kept_runs =
+        curve.runs.iter().enumerate().filter(|(_, r)| {
+            r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS)
+        });
     let mut points = Vec::new();
     let mut segments = Vec::new();
     let mut directory = super::sites::Directory::default();
@@ -288,7 +289,7 @@ pub(crate) fn pack_tree_curve(
         .first()
         .is_some_and(|r| r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS));
     let collar_rise = pack_collars(curve, &mut points, keep_first);
-    for run in kept_runs {
+    for (run_idx, run) in kept_runs {
         let start = run.first as usize;
         let end = start.saturating_add(run.count as usize);
         let Some(slice) = curve.points.get(start..end) else {
@@ -317,12 +318,18 @@ pub(crate) fn pack_tree_curve(
         for &idx in &kept {
             points.push(src[idx].pack());
         }
-        let mut flags = if run.trunk { FLAG_ROOT | FLAG_TRUNK } else { 0 };
+        let mut flags = run_to_limb.get(run_idx).copied().unwrap_or(0) << 8;
+        if run.trunk {
+            flags |= FLAG_ROOT | FLAG_TRUNK;
+        }
         if run.trunk && collar_rise.is_some() {
             flags |= FLAG_TRUNK_COLLARS;
         }
         if run.root {
             flags |= FLAG_SURFACE_ROOT;
+            if run.aerial {
+                flags |= FLAG_AERIAL;
+            }
         }
         flags |= directory.add(segments.len(), kept.len() - 1, sites, fillet);
         for k in 0..(kept.len() - 1) as u32 {
@@ -358,8 +365,8 @@ fn pack_full_curve(
     // A cap between two original points uses their interpolated wall.
     let mut pins = vec![Vec::new(); curve.runs.len()];
     for (&link, run) in links.iter().zip(&curve.runs) {
-        if link & 0x7fff_ffff != 0 {
-            let hi = &curve.points[(link & 0x7fff_ffff) as usize];
+        if link & 0x3fff_ffff != 0 {
+            let hi = &curve.points[(link & 0x3fff_ffff) as usize];
             if hi.along == curve.points[run.first as usize].along {
                 pins[run.parent as usize].push(hi.along);
             }
@@ -439,6 +446,9 @@ fn pack_full_curve(
         }
         if run.root {
             flags |= FLAG_SURFACE_ROOT;
+            if run.aerial {
+                flags |= FLAG_AERIAL;
+            }
         }
 
         if is_fine {
@@ -467,7 +477,7 @@ fn pack_full_curve(
     }
     let tail = points.len();
     directory.append(&mut points, &mut segments);
-    if segments.iter().any(|s| s.flags & super::sites::SHOOT != 0) {
+    if segments.iter().any(|s| super::sites::is_shoot(s.flags)) {
         super::sites::append_links(curve, &ranges, links, tail, &mut points, &mut segments);
     }
     (points, segments)
@@ -495,6 +505,10 @@ fn simplify_run(
         }
         for cand in (start + 2)..pts.len() {
             let p1 = &pts[cand];
+            // The fine sweep returns to zero drift at each station.
+            if shoot && pts[cand - 1].radius < 0.018 {
+                break;
+            }
             // Retain stations across each supported patch and its two edges.
             if (lock_y > 0.0 && p1.centre.y <= lock_y)
                 || fillet.is_some_and(|f| f.overlaps(p0.along, p1.along))

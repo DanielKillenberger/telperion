@@ -129,7 +129,7 @@ fn flex_twig(rel: vec3<f32>, limb: LimbPose, posed: LimbTransform) -> LimbTransf
 // composed onto the ancestor chain (`base_world`, `base_quat`), then the
 // limb's twigs' flex on it. Matches CPU `WindSolver::substep` identically
 // for seamless branch forks.
-fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
+fn eval_bearer(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
     let rel = pos - limb.base_rest.xyz;
     let proj = dot(rel, limb.dir.xyz);
     let s = clamp(select(proj, pos.y, limb.dir.w < 0.0) * limb.base_rest.w, 0.0, 1.0);
@@ -143,6 +143,19 @@ fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
     out.rot = qmul(limb.base_quat, q_tan);
     out.gust = limb.base_world.w;
     return flex_twig(rel, limb, out);
+}
+
+// Leaves and flowers never map to passive supports. Only wood and
+// its contact geometry need to evaluate a possible ground pin.
+fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
+    var out = eval_bearer(pos, limb);
+    // Only the passive root row carries a contact height.
+    if (limb.bend.w > 0.0 && pos.y < limb.bend.w) {
+        let w = smoothstep(0.0, limb.bend.w, pos.y);
+        out.pos = mix(pos, out.pos, w);
+        out.rot = normalize(mix(vec4f(0.0,0.0,0.0,1.0), out.rot, w));
+    }
+    return out;
 }
 
 /// Blends a Hero hierarchical `LimbTransform` from the tree's 1-cantilever
@@ -204,4 +217,41 @@ fn leaf_hinge_quat(
     // Sustained downwind leaf lay-back under high wind pressure.
     let lean = 0.20 * flutter * leaf_soft;
     return quat_from_rotvec(vec3<f32>(pitch + lean, roll, 0.0));
+}
+
+// All colour and depth passes read the same texels and domain. A zero
+// reciprocal width leaves calm frames independent of the texture contents.
+@group(0) @binding(4) var<uniform> wind_domain: vec4f;
+@group(0) @binding(5) var wind_field: texture_2d<f32>;
+@group(0) @binding(6) var wind_linear: sampler;
+
+fn wind_at(xz: vec2f) -> vec3f {
+    if (wind_domain.z == 0.0) { return vec3f(0.0); }
+    let uv = (xz - wind_domain.xy) * wind_domain.z + 0.5;
+    return textureSampleLevel(wind_field, wind_linear, uv, 0.0).xyz;
+}
+
+// An additional world-space sway shared across a whole tree. Evaluating
+// on the already deformed position keeps coincident collars coincident.
+fn gust_transform(pose: LimbTransform, velocity: vec2f, height: f32) -> LimbTransform {
+    let s = clamp(pose.pos.y / max(height, 0.5), 0.0, 1.0);
+    let rv = vec3f(velocity.y, 0.0, -velocity.x) * (0.105 * s / (1.0 + 0.35 * length(velocity)));
+    let q = quat_from_rotvec(rv);
+    let p = qrot(quat_from_rotvec(0.5 * rv), vec3f(0.0, pose.pos.y, 0.0))
+        + qrot(q, vec3f(pose.pos.x, 0.0, pose.pos.z));
+    return LimbTransform(p, qmul(q, pose.rot), max(pose.gust, length(velocity)));
+}
+
+fn local_wind_basis(yaw: vec2f) -> mat2x2f {
+    return mat2x2f(yaw.y, yaw.x, -yaw.x, yaw.y);
+}
+
+fn placed_wind(pose: LimbTransform, height: f32, frame: vec4f) -> LimbTransform {
+    if (wind_domain.z == 0.0) { return pose; }
+    return gust_transform(pose, local_wind_basis(frame.zw) * wind_at(frame.xy).xy, height);
+}
+
+fn studio_wind(pose: LimbTransform, height: f32) -> LimbTransform {
+    if (wind_domain.z == 0.0) { return pose; }
+    return gust_transform(pose, wind_at(vec2f(0.0)).xy, height);
 }

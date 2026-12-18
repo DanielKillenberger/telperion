@@ -1735,7 +1735,6 @@ fn reflected_hero_preserves_per_limb_wind_ids() {
             &forest.batch,
             &forest.foliage_arena,
             &forest.hero_pool,
-            forest.wind_pool.dummy_leaf_limbs(),
             &forest.gpu_table,
             &forest.trees,
             &[(0, 196.0)],

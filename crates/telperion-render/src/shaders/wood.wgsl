@@ -61,9 +61,9 @@ fn vertex(
     var nrm = normal;
     let limb_id = limb & 0x00FFFFFFu;
     let wood_sky = f32((limb >> 24u) & 0xFFu) * (1.0 / 255.0);
-    if (u.wind.z > 0.0 || u.contact.x > 0.0) {
+    if (wind_domain.z > 0.0 || u.wind.z > 0.0 || u.contact.x > 0.0) {
         let idx = min(limb_id, arrayLength(&limbs) - 1u);
-        let xform = blend_far_wind(position, eval_limb(position, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z);
+        let xform = studio_wind(blend_far_wind(position, eval_limb(position, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z), u.motion_trunk.x);
         pos = xform.pos;
         nrm = qrot(xform.rot, normal);
     }
@@ -258,18 +258,27 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     // Keep the original analytic profile for a macro view.
     let lip = 0.05 * u.lenticel.y * lenticels * smoothstep(0.55, 1.2, range);
     let plate_foot = max(footprint, vec2f(lip));
+    var peel: PeelResponse; // PEEL
+    if (u.shedding[1].w > 0.0) { // PEEL
+        let rows = u.shedding; // PEEL
+        peel = peel_response(arc, in.surface.x, radius, footprint, base, rows[0], rows[1], rows[2], rows[3]); // PEEL
+    } // PEEL
+    // A fully replaced plate contributes only its optional identity tint. // PEEL
+    var legacy = vec3f(0.5, 0.0, 0.0); // PEEL
+    if (peel.amount < 1.0 || u.bark_structure.x != 0.0) { // PEEL
     let identity = bark_plate_identity(seen, surface.x, radius, u.bark_detail.x,
         plate_foot, u.plate, vec3(u.bark_structure.xw, u.peel.w));
+        legacy = identity; // PEEL
+    } // PEEL
+    let identity = legacy; // PEEL
     var dash = vec2f(0.0);
     if (SMOOTH_BARK && u.lenticel.z > 0.0 && u.lenticel.y > 0.0) {
         dash = u.lenticel.z * lenticel_dash(seen, surface.x, radius, plate_foot,
             u.lenticel, LENTICEL_REACH_CELLS);
     }
     let cover = sample.detail.y * u.lichen.w;
-    var peel: PeelResponse; // PEEL
     if (u.shedding[1].w > 0.0) { // PEEL
         let rows = u.shedding; // PEEL
-        peel = peel_response(arc, in.surface.x, radius, footprint, base, rows[0], rows[1], rows[2], rows[3]); // PEEL
         if (peel.amount > 0.0) { // PEEL
             let outer = peel_outer(peel.fresh); // PEEL
             sample.normal = normalize(mix(base_normal, sample.normal, outer)); // PEEL

@@ -98,7 +98,7 @@ impl ForestCurveArena {
         curve: &Curve,
         full_wood: bool,
     ) -> Result<Option<CurveSpan>> {
-        let (points, segments) = pack_tree_curve(curve, full_wood);
+        let (points, segments) = pack_tree_curve(curve, full_wood, &[]);
         self.push_packed(tree_id, &points, &segments)
     }
 

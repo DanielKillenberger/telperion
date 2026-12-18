@@ -79,12 +79,12 @@ impl Curve {
 /// Words in one packed cluster, as the GPU passes read it: its first point
 /// and count, its run's first point and count, its flags (1 the run's first
 /// cluster, 2 its last, 4 a shaped run, 8 a trunk's run, 16 a surface root
-/// run, 32 a run with sites, 64 local shoulder or callus relief,
+/// run, 32 a run with sites, 64 local relief on shoots or a round section on roots,
 /// 128 a fillet, section, site or fillet row index from bit 8), its
 /// sphere's centre and reach, its largest radius and six ring-level errors.
 /// On filleted clusters word 10 holds the affected span mask in place of
 /// the implicit zero error at level zero. Elsewhere it carries the shoot
-/// link (one-based bearer span and living tip bit), or zero.
+/// link (one-based bearer span, reversal and living tip bits), or zero.
 pub const CLUSTER_WORDS: usize = 16;
 /// Floats in one packed section: origin, axis, radial, across, the two
 /// corners, the flatness and three rings of reach, rise and scale, padded.
@@ -103,6 +103,8 @@ impl Curve {
                 | (u32::from(last) << 1)
                 | (u32::from(run.trunk) << 3)
                 | (u32::from(run.root) << 4)
+                // Roots never carry cambial sites. Bit 6 marks their round section.
+                | (u32::from(run.aerial) << 6)
                 | run.section.map_or(0, |s| 4 | (s << 8));
             if run.section.is_none() && !self.sites.is_empty() {
                 let offset = self.sites.partition_point(|s| s.first < run.first);

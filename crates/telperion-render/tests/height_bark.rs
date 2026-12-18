@@ -49,6 +49,7 @@ fn vertical_trunk(radius: f64) -> TreeMesh {
         first: 0,
         count: rings,
         trunk: true,
+        aerial: false,
         root: false,
         parent: u32::MAX,
         section: None,

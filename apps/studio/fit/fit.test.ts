@@ -146,9 +146,9 @@ describe("Parameter search",()=>{
     ["spiral grain",["/surface/spiralGrain"],3],
     ["twisted trunk",["/surface/spiralGrain"],5],
   ])("finds %s among the first rows",(query,paths,n)=>expect(top(query,n)).toEqual(expect.arrayContaining(paths)));
-  it("answers in one call what paging the table took seven for",()=>{
+  it("answers in one call what paging the table takes eight for",()=>{
     const pages=Math.ceil(getParameters(base).length/60);
-    expect(pages).toBe(7);
+    expect(pages).toBe(8);
     const found=searchParameters(base,{query:"peeling bark"});
     expect(found.returned).toBe(25);
     expect(found.rows.slice(0,4).map(r=>r.path)).toEqual(["/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue"]);

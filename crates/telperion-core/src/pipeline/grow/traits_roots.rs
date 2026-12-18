@@ -4,6 +4,11 @@ use crate::catalogue::{value, Blend, Bounds, Dial, Growth, Site};
 const TRAIT: Dial =
     Dial::Excluded("Root architecture species trait calibrated from botanical sources.");
 
+#[cfg(feature = "json")]
+fn neutral_response() -> f64 {
+    0.5
+}
+
 crate::catalogue::rows! {
     #[derive(Debug, Clone, Copy, PartialEq)]
     #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
@@ -49,6 +54,26 @@ crate::catalogue::rows! {
             applies: "`plate` above zero",
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Propensity of mature stem and limb tissue to initiate roots above ground, dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub adventitious_rooting: f64 = "adventitiousRooting" "-" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 427, check: value(Site::Traits, 7, "adventitiousRooting"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Tolerance of drying that sustains root initiation farther from soil and on higher orders.
+        #[cfg_attr(feature = "json", serde(default = "neutral_response"))]
+        pub aerial_persistence: f64 = "aerialPersistence" "-" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 428, check: value(Site::Traits, 8, "aerialPersistence"), growth: Growth::Same,
+            applies: "`adventitiousRooting` above zero",
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Strength of downward turning as an emerging root grows away from its bearer.
+        #[cfg_attr(feature = "json", serde(default = "neutral_response"))]
+        pub root_gravitropism: f64 = "rootGravitropism" "-" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 429, check: value(Site::Traits, 9, "rootGravitropism"), growth: Growth::Same,
+            applies: "`adventitiousRooting` above zero",
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -56,6 +81,9 @@ impl Default for RootTraits {
     /// Catalogue default: dormant at `plate = 0` so unspecified families and monocots stay byte-identical.
     fn default() -> Self {
         Self {
+            adventitious_rooting: 0.0,
+            aerial_persistence: 0.5,
+            root_gravitropism: 0.5,
             plate: 0.0,
             count: 6.5,
             buttress: 1.0,

@@ -53,8 +53,8 @@ impl NearCascadeUniform {
 /// the Hero group matching `Shadow::layout()`, and the combined
 /// 10-binding `@group(2)` bind group for forest wood, foliage, and terrain.
 pub(crate) struct ForestShadow {
-    near: Shadow,
-    uniform: Owned,
+    pub(super) near: Shadow,
+    pub(super) uniform: Owned,
     layout: wgpu::BindGroupLayout,
     group: wgpu::BindGroup,
 }

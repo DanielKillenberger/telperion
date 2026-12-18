@@ -36,6 +36,9 @@ interface LandscapeHudProps {
   progress: LandscapeProgress | null;
   density: LandscapeDensity;
   mood: LandscapeMood;
+  windField: boolean;
+  onToggleWindField: () => void;
+  onGust: () => void;
   windStrength: number;
   tourPlaying: boolean;
   tourTime: number;
@@ -80,6 +83,9 @@ export function LandscapeHud(props: LandscapeHudProps) {
     progress,
     density,
     mood,
+    windField,
+    onToggleWindField,
+    onGust,
     windStrength,
     tourPlaying,
     tourTime,
@@ -292,7 +298,9 @@ export function LandscapeHud(props: LandscapeHudProps) {
             <button type="button" className="ls-btn ls-regrow" onClick={() => onSelectDensity(density)}>
               Regrow
             </button>
+          </div>
 
+          <div className="ls-controls-row ls-wind">
             <label className="ls-slider">
               <span className="ls-slider-label">Wind</span>
               <input
@@ -305,6 +313,9 @@ export function LandscapeHud(props: LandscapeHudProps) {
               />
               <span className="ls-slider-val">{windStrength.toFixed(2)}</span>
             </label>
+            <button type="button" className={windField ? "ls-btn ls-btn-active" : "ls-btn"}
+              aria-pressed={windField} onClick={onToggleWindField}>Wind field</button>
+            <button type="button" className="ls-btn" onClick={onGust}>Send gust</button>
           </div>
 
           <InspectLod {...props.inspection}/>

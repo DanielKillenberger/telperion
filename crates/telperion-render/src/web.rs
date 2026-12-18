@@ -80,8 +80,9 @@ struct Live {
     /// Whether the most recent `frame()` call actually drew a whole frame into
     /// the swapchain, so synchronous canvas capture knows the buffer is fresh.
     last_frame_drew: bool,
-    /// Wall-clock origin (ms) for consumer-driven GPU wind animation (`fn-388`).
-    wind_origin_ms: Option<f64>,
+    /// Pause rather than rewind in calm, or a later gust replays old emitters.
+    last_wind_ms: Option<f64>,
+    wind_seconds: f64,
     /// Studio's scene as its editor last stated it, for the pointer to meet.
     preview: crate::environment::preview::Preview,
 }
@@ -110,7 +111,8 @@ impl Live {
             redraw: Default::default(),
             site_programs: Default::default(),
             last_frame_drew: false,
-            wind_origin_ms: None,
+            last_wind_ms: None,
+            wind_seconds: 0.0,
             preview: Default::default(),
         })
     }
@@ -373,6 +375,32 @@ impl WebRenderer {
         Ok(())
     }
 
+    #[wasm_bindgen(js_name = setWindField)]
+    pub fn set_wind_field(&self, enabled: bool) -> std::result::Result<(), JsError> {
+        let mut live = self.borrow()?;
+        for tree in live.trees() {
+            tree.set_wind_field(enabled);
+        }
+        live.redraw.ask();
+        Ok(())
+    }
+
+    /// Starts a gust at world (x, z), with radius in metres.
+    #[wasm_bindgen(js_name = addWindEmitter)]
+    pub fn add_wind_emitter(
+        &self,
+        x: f32,
+        z: f32,
+        radius: f32,
+        strength: f32,
+    ) -> std::result::Result<(), JsError> {
+        let mut live = self.borrow()?;
+        live.single("a wind emitter")?;
+        live.renderer.add_wind_emitter(x, z, radius, strength);
+        live.redraw.ask();
+        Ok(())
+    }
+
     /// Replaces the spheres pressing on the tree, packed seven floats each
     /// (`cx, cy, cz, radius, px, py, pz`, push in the wind drag's units).
     /// An invalid array is refused whole and the contacts held stay.
@@ -522,9 +550,11 @@ impl WebRenderer {
         if !in_flight && live.trees().any(|tree| tree.wood.camera_grew()) {
             live.redraw.ask();
         }
-        let wind_active = (live.renderer.scene().wind_strength > 0.0
-            || live.renderer.wind_touched())
-            && live.renderer.view() != View::Leaf;
+        let tree = &live.renderer;
+        let wind_active = tree.view() != View::Leaf
+            && (tree.scene().wind_strength > 0.0
+                || tree.wind_touched()
+                || tree.shadow.grid.running(tree.scene(), tree.scene.wind_time));
         // Light the page holds moves when the page says so (`setTime`), which
         // asks for its own frame; only a clock that runs asks for one here.
         let light_active = live.clock.runs() && live.trees().any(|tree| tree.light_moves());
@@ -533,10 +563,10 @@ impl WebRenderer {
         }
         if wind_active {
             live.redraw.ask();
-        } else if live.wind_origin_ms.is_some() {
-            live.wind_origin_ms = None;
+        } else if live.last_wind_ms.take().is_some() {
+            let seconds = live.wind_seconds as f32;
             for tree in live.trees() {
-                tree.set_wind_time(0.0);
+                tree.set_wind_time(seconds);
             }
             live.redraw.ask();
         }
@@ -559,9 +589,12 @@ impl WebRenderer {
             }
         }
         if let (true, Some(now)) = (wind_active, now) {
-            let origin = *live.wind_origin_ms.get_or_insert(now);
+            if let Some(last) = live.last_wind_ms.replace(now) {
+                live.wind_seconds += (now - last) * 0.001;
+            }
+            let seconds = live.wind_seconds as f32;
             for tree in live.trees() {
-                tree.set_wind_time(((now - origin) * 0.001) as f32);
+                tree.set_wind_time(seconds);
             }
         }
         live.draw(None).map_err(js_error)?;

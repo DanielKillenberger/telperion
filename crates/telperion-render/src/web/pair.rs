@@ -79,6 +79,7 @@ impl WebRenderer {
         live.renderer.set_figure(false);
         renderer.set_figure(false);
         renderer.set_scene(*live.renderer.scene());
+        renderer.set_wind_field(live.renderer.shadow.grid.enabled());
         live.peer = Some(Peer {
             renderer,
             offset: pair_offset(left.bounds, right.bounds),

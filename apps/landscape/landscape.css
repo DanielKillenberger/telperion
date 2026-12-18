@@ -310,7 +310,8 @@
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
-.ls-slider input[type="range"] { width: 96px; accent-color: #fbbf24; cursor: pointer; }
+.ls-wind .ls-slider { flex: 1; min-width: 0; }
+.ls-slider input[type="range"] { min-width: 0; flex: 1; accent-color: #fbbf24; cursor: pointer; }
 .ls-slider-val { min-width: 34px; text-align: right; color: #f8fafc; font-weight: 600; }
 
 .ls-hint { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #94a3b8; }
@@ -352,8 +353,7 @@
   .ls-controls-row { gap: 7px; }
   .ls-group { flex: 1 1 auto; justify-content: space-between; }
   .ls-btn { padding: 6px 8px; font-size: 12px; }
-  .ls-slider { width: 100%; justify-content: space-between; }
-  .ls-slider input[type="range"] { flex: 1; width: auto; }
+  .ls-wind .ls-slider { gap: 4px; padding: 4px; }
 }
 
 .ls-status-done {

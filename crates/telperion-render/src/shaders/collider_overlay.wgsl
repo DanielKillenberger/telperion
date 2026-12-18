@@ -29,9 +29,9 @@ fn vertex(
     let anchor = mix(a, b, end_select);
     var pos = anchor + (t_x * local.x + axis * local.y + t_z * local.z) * radius;
 
-    if (u.wind.z > 0.0 || u.contact.x > 0.0) {
+    if (wind_domain.z > 0.0 || u.wind.z > 0.0 || u.contact.x > 0.0) {
         let idx = min(limb, arrayLength(&limbs) - 1u);
-        let xform = blend_far_wind(pos, eval_limb(pos, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z);
+        let xform = studio_wind(blend_far_wind(pos, eval_limb(pos, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z), u.motion_trunk.x);
         pos = xform.pos;
     }
 

@@ -206,7 +206,13 @@ impl ForestRenderer {
         let foliage_arena = FoliageArena::new(&limits);
         let foliage_selector = ForestFoliageSelector::new(&gpu);
         let gpu_table = ForestGpuTable::new(&limits);
-        let batch = ForestBatch::new(&gpu, scene.layout(), csm.layout(), surface);
+        let batch = ForestBatch::new(
+            &gpu,
+            scene.layout(),
+            scene.grid.clone(),
+            csm.layout(),
+            surface,
+        );
         let (batch_light_uniform, batch_light_group) =
             batch.create_shadow_light_buffer(&gpu, "forest batch wood shadow light");
         let near_shadow_state = NearShadowState::new(&gpu, &batch);
@@ -585,6 +591,20 @@ impl ForestRenderer {
 
     pub fn tier_policy(&self) -> TierPolicy {
         self.policy
+    }
+
+    /// Toggle spatial gusts independently of the baseline mechanical wind.
+    pub fn set_wind_field(&mut self, enabled: bool) {
+        self.shadow.grid.enable(enabled);
+        self.wind_revision = self.wind_revision.wrapping_add(1);
+    }
+
+    /// Start a three-second downwind pulse at world XZ in metres.
+    pub fn add_wind_emitter(&mut self, x: f32, z: f32, radius: f32, strength: f32) {
+        self.shadow
+            .grid
+            .pulse(x, z, radius, strength, self.scene.wind_time);
+        self.wind_revision = self.wind_revision.wrapping_add(1);
     }
 
     /// Advances 1-cantilever `FarWindState` across all trees and full hierarchical

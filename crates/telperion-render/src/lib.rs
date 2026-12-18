@@ -709,6 +709,7 @@ impl Renderer {
         if self.view.selects() {
             self.foliage
                 .caster_instances(self.scene.row().caster_stride as u32)
+                .saturating_add(self.organ.fruit_caster_instances())
         } else {
             0
         }
@@ -758,6 +759,20 @@ impl Renderer {
     /// so the wind clock must keep advancing.
     pub fn wind_touched(&self) -> bool {
         self.wind.touched()
+    }
+
+    /// Toggle spatial gusts independently of the baseline mechanical wind.
+    pub fn set_wind_field(&mut self, enabled: bool) {
+        self.shadow.grid.enable(enabled);
+        self.sun.forget();
+    }
+
+    /// Start a three-second downwind pulse at world XZ in metres.
+    pub fn add_wind_emitter(&mut self, x: f32, z: f32, radius: f32, strength: f32) {
+        self.shadow
+            .grid
+            .pulse(x, z, radius, strength, self.scene.wind_time);
+        self.sun.forget();
     }
 
     /// Advances the consumer-driven wind clock (seconds) and integrates the
@@ -940,6 +955,20 @@ impl Renderer {
         let mut encoder = self.gpu.encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("frame"),
         });
+        let grid_changed = if self.view == View::Leaf {
+            self.shadow.grid.sleep(&self.gpu)
+        } else {
+            self.shadow.grid.record(
+                &self.gpu,
+                &mut encoder,
+                self.scene.row(),
+                self.scene.wind_time,
+                self.bounds,
+            )
+        };
+        if grid_changed && self.scene.row().wind_strength == 0. {
+            self.sun.forget();
+        }
         let (lod, size) = self.lod.frame(camera, viewport);
         let sel_key = (lod, size, self.view);
         if !untimed || self.last_selection != Some(sel_key) {
@@ -1057,6 +1086,17 @@ impl Renderer {
                     true => self.scene.draw_shadow(&mut pass),
                     false => 0,
                 };
+                if self.organ.casts_fruit() && !matches!(self.view, View::Leaf | View::Bare) {
+                    self.scene.bind_organ_white(&mut pass);
+                    self.organ.draw_fruit_shadow(
+                        &self.gpu,
+                        &mut pass,
+                        &light,
+                        false,
+                        false,
+                        self.wind_gpu.group(),
+                    );
+                }
             }
         }
         if !skip_camera_surface {
@@ -1242,6 +1282,13 @@ impl Renderer {
             let end = vegetation_writes.filter(|w| {
                 w.beginning_of_pass_write_index.is_some() || w.end_of_pass_write_index.is_some()
             });
+            if !matches!(self.view, View::Leaf | View::Clay) {
+                let owner = match layer {
+                    Layer::Last(first, _) => first,
+                    _ => self,
+                };
+                hdr.scatter(&self.gpu, &mut encoder, &owner.scene, &owner.shadow, None);
+            }
             hdr.present(&mut encoder, target, overlay, end);
         }
         let drawn_over = if overlay {

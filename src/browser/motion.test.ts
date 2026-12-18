@@ -212,3 +212,33 @@ describe("flowers", () => {
     expect(florets.every(id => id < built.motion!.limbCount)).toBe(true);
   });
 });
+
+it("grows props in Wasm with a bare collar and holds their buried feet in wind", () => {
+  const family = structuredClone(oak);
+  family.age = 23;
+  const roots = family.traits.roots;
+  roots.plate = 0;
+  roots.aerialPersistence = 1;
+  const request = { surface: true, motion: true, structure: true };
+  const inactive = engine.build(family, request);
+  roots.adventitiousRooting = 1;
+  const active = engine.build(family, request);
+  expect(active.structure!.values).toEqual(inactive.structure!.values);
+  const vertices = (t: TreeOutput) => t.surface!.chunks.reduce((n, c) => n + c.positions.length / 3, 0);
+  expect(vertices(active)).toBeGreaterThan(vertices(inactive));
+  const motion = active.motion!;
+  motion.setWind(1);
+  run(motion, 0, 90);
+  const poses = motion.poses();
+  let checked = 0;
+  for (const { positions, limbIds } of active.surface!.chunks) {
+    for (let i = 0; i < limbIds!.length; i++) {
+      const id = limbIds![i];
+      if (positions[3 * i + 1] > 0 || poses[id * POSE_FLOATS + 19] <= 0) continue;
+      const p: [number, number, number] = [positions[3 * i], positions[3 * i + 1], positions[3 * i + 2]];
+      expect(deformPoint(poses, id, p).every((v, axis) => v === p[axis])).toBe(true);
+      checked++;
+    }
+  }
+  expect(checked).toBeGreaterThan(0);
+});

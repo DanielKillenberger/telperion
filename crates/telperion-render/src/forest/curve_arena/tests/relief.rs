@@ -21,7 +21,7 @@ fn parenchyma_gpu_raises_only_the_scar_face() {
         fold: 0.2,
     });
     for full in [false, true] {
-        let (pts, segs) = super::super::pack::pack_tree_curve(&curve, full);
+        let (pts, segs) = super::super::pack::pack_tree_curve(&curve, full, &[]);
         let end = segs.last().unwrap().p0 as usize + 2;
         // The old landmark list left 75 mm gaps. Across this 0.6 m
         // scar the revised chord budget calls for steps below 15 mm.
@@ -151,6 +151,7 @@ fn forest_filleted_exit_accepts_parent_normal_at_weld() {
         largest_radius,
         parent: if trunk { u32::MAX } else { 0 },
         section: None,
+        aerial: false,
         root: false,
     };
     let mut pts = vec![
@@ -268,6 +269,41 @@ fn storage_lip_carries_maturity_without_setting_the_hinge() {
 }
 
 #[test]
+fn aerial_round_section_matches_analytic_cpu_profile_on_forest_device() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    // A horizontal emergence exposes the entire vertical section to the oval
+    // rule. A vertical drop alone would hide a mistaken surface-root flag.
+    let mut curve = synthetic_curve(2, 0.12, false);
+    curve.runs[0].root = true;
+    curve.runs[0].aerial = true;
+    for (i, p) in curve.points.iter_mut().enumerate() {
+        p.centre = Vec3::new(i as f64 - 0.5, 2., 0.);
+        p.radius = 0.12;
+        p.along = i as f64;
+        p.normal = Vec3::Y;
+        p.binormal = Vec3::Z;
+    }
+    let raw = vertices(&gpu, &curve);
+    let mut checked = 0;
+    for v in bytemuck::cast_slice::<_, f32>(&raw).chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize) {
+        if v[8] <= 0. {
+            continue;
+        }
+        let (s, c) = v[7].sin_cos();
+        // Forest adjusts the polygon radius for its side count. Compare
+        // against that radius in the same bark chart as the emitter.
+        assert!(
+            (v[8] - 0.12).abs() < 0.01 && (v[1] - 2. - v[8] * c).hypot(v[2] - v[8] * s) < 0.001
+        );
+        assert!(v[4] * c + v[5] * s >= 0.999);
+        checked += 1;
+    }
+    assert!(checked >= 6);
+}
+
+#[test]
 fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         return;
@@ -285,6 +321,10 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
         point(Vec3::Y * 2.1, 0.02, 2.1, Vec3::Z, Vec3::X),
         point(Vec3::Y * 2., 0.004, 2., Vec3::Y, Vec3::Z),
         point(Vec3::new(0.10, 2., 0.), 0.004, 2.1, Vec3::Y, Vec3::Z),
+        // About 2.6 px at this camera. The error-scaled neck used to
+        // collapse to a disc and disagree with the Forest meridian.
+        point(Vec3::Y * 2., 0.001, 2., Vec3::Y, -Vec3::Z),
+        point(Vec3::new(-0.10, 2., 0.), 0.001, 2.1, Vec3::Y, -Vec3::Z),
     ];
     let stem = CurveRun {
         first: 0,
@@ -293,6 +333,7 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
         parent: u32::MAX,
         largest_radius: 0.02,
         root: false,
+        aerial: false,
         section: None,
     };
     let branch = CurveRun {
@@ -302,10 +343,58 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
         largest_radius: 0.004,
         ..stem
     };
-    let curve = Curve::of_runs(points, vec![stem, branch]);
+    let small = CurveRun {
+        first: 4,
+        largest_radius: 0.001,
+        ..branch
+    };
+    let curve = Curve::of_runs(points, vec![stem, branch, small]);
     let bytes = surfaced(&gpu, &curve, true);
     let vertices =
         bytemuck::cast_slice::<_, f32>(&bytes).chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize);
+    // Compare the same meridian on both devices' sweeps. Forest uses
+    // fewer sides and compensates the circumradius for the projected area.
+    let mut family = Preset::SilverBirch.parameters();
+    family.age = 5.;
+    let mut tree = mesh::drawn(&family).unwrap();
+    tree.foliage.instances = Default::default();
+    tree.curve = curve;
+    tree.bounds = tree.curve.bounds().unwrap();
+    let mut hero = crate::Renderer::new(gpu.clone(), crate::STILL_FORMAT);
+    hero.submit(&tree).unwrap();
+    let camera = Camera {
+        position: Vec3::new(0., 2., 0.6),
+        target: Vec3::new(0., 2., 0.),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 500.,
+    };
+    crate::render(&mut hero, &camera, 1920, 1080).unwrap();
+    let (hero_vertices, _, _) = hero.curve_mesh().unwrap();
+    let meridian = |v: &[f32]| v[0] > 0.075 && v[1] > 2. && v[2].abs() < 1e-6;
+    let mut compared = 0;
+    for v in vertices.clone().filter(|v| meridian(v)) {
+        let h = hero_vertices
+            .chunks_exact(10)
+            .find(|h| meridian(h) && (v[0] - h[0]).abs() < 1e-6)
+            .unwrap();
+        assert!((v[1] - h[1]).abs() < 0.00025);
+        assert!(v[3] * h[3] + v[4] * h[4] + v[5] * h[5] > 0.999);
+        compared += 1;
+    }
+    assert!(compared >= 9);
+    for (x, radius) in [(-0.0964, 0.00074), (-0.0982, 0.00108)] {
+        for mut sweep in [vertices.clone(), hero_vertices.chunks_exact(10)] {
+            assert!(
+                sweep.any(|v| (v[0] - x).abs() < 1e-6
+                    && v[1] > 2.
+                    && v[2].abs() < 1e-6
+                    && (v[1] - 2. - radius).abs() < 0.00013
+                    && v[4] > 0.999),
+                "missing tangent at {x}"
+            );
+        }
+    }
     assert!(vertices.clone().any(|v| v[1] > 2.004
         && (v[0] - 0.02).abs() < 0.0005
         && v[3] > 0.99
@@ -313,11 +402,13 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
     assert!(vertices
         .clone()
         .any(|v| v[0] > 0.097 && v[0] < 0.1 && v[3] > 0.3 && v[4] > 0.3));
-    // Between half and one and a half radii from the seat, a free
-    // shoot narrows before turning its normal toward the pole.
+    // A narrower collar, a full bud shoulder, then a rounded apex.
     assert!(vertices
         .clone()
-        .any(|v| v[0] > 0.094 && v[0] < 0.098 && (v[1] - 2.).hypot(v[2]) < 0.0025));
+        .any(|v| v[0] > 0.090 && v[0] < 0.099 && (v[1] - 2.).hypot(v[2]) > 0.00415));
+    assert!(vertices
+        .clone()
+        .any(|v| v[0] > 0.098 && v[0] < 0.1 && (v[1] - 2.).hypot(v[2]) < 0.0025));
     assert!(vertices
         .clone()
         .any(|v| v[0] == 0.1 && v[1] == 2. && v[2] == 0. && v[3] > 0.999));

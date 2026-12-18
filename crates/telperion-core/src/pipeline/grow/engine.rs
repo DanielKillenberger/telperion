@@ -277,6 +277,7 @@ impl GrowthSession {
             cohorts: init_list,
             storage: Vec::new(),
             scars: Vec::new(),
+            root_frames: Vec::new(),
             reiter: Vec::new(),
         };
 
@@ -705,6 +706,11 @@ impl GrowthSession {
             }
         };
 
+        if traits.roots.adventitious_rooting > 0. && traits.coarse_root_ratio > 0. {
+            let frames = &mut self.arena.root_frames;
+            let new_wood = &self.arena.segs[frames.len()..];
+            frames.extend(new_wood.iter().map(|s| [s.base, s.tip]));
+        }
         // A wound's release halves once the year's buds have answered it.
         for s in &mut self.arena.segs {
             s.wound >>= 1;

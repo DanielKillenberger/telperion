@@ -409,6 +409,27 @@ mod tests {
     }
 
     #[test]
+    fn aerial_roots_stream_into_eight_tree_grove() {
+        let Some(mut forest) = forest() else { return };
+        let mut f = telperion_core::presets::Preset::DatePalm.parameters();
+        f.age = 11.;
+        let plain = mesh::drawn(&f).unwrap();
+        for i in 0..8 {
+            forest.add_tree_streaming(&plain, &f, place(i)).unwrap();
+        }
+        let before = image(&mut forest);
+        f.traits.roots.adventitious_rooting = 1.;
+        let props = mesh::drawn(&f).unwrap();
+        assert!(props.curve.runs.iter().any(|r| r.aerial));
+        for i in 0..8 {
+            forest
+                .update_tree_streaming(i, &props, &f, place(i))
+                .unwrap();
+        }
+        assert_ne!(before, image(&mut forest));
+    }
+
+    #[test]
     fn fruit_survives_studio_and_forest_streaming() {
         use crate::studio_wire::{decode_studio_packet, encode_studio_packet};
         let mut family = telperion_core::presets::Preset::YoshinoCherry.parameters();
@@ -871,4 +892,78 @@ mod tests {
             assert!(!forest.has_pending_heroes());
         }
     }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[test]
+fn prewarming_hero_keeps_mid_foliage_and_shadow_seats() {
+    use telperion_core::{math::Vec3, mesh::GrowthSession, presets::Preset, Detail};
+
+    let Some(mut forest) = tests::forest() else {
+        return;
+    };
+    let mut family = Preset::OregonWhiteOak.parameters();
+    family.skeleton.seed = 102;
+    family.age = 24.;
+    let mut session = GrowthSession::begin(family.clone()).unwrap();
+    session.grow_to(family.age).unwrap();
+    let coarse = session
+        .drawn_with_detail(
+            family.age,
+            Detail {
+                min_wood_radius: 0.014,
+                foliage_prefix: 0.30,
+            },
+        )
+        .unwrap();
+    let full = session.drawn_with_detail(family.age, Detail::FULL).unwrap();
+    assert_ne!(
+        coarse.foliage.instances.reference,
+        full.foliage.instances.reference
+    );
+    let id = forest
+        .add_tree_streaming(&coarse, &family, TreePlacement::new(Vec3::ZERO, 0.7))
+        .unwrap();
+    let camera = Camera {
+        position: Vec3::new(0., 6.8, 13.8),
+        target: Vec3::new(0., 3.45, 0.),
+        field_of_view: 44.,
+        near: 0.1,
+        far: 200.,
+    };
+    forest.set_tier_policy(crate::TierPolicy {
+        hero_px: 1400.,
+        hero_ramp: 0.25,
+        hero_ramp_rate: 0.06,
+        prewarm: 0.50,
+        mid_prefix: 0.30,
+        ..Default::default()
+    });
+    forest.set_scene(crate::SceneRow {
+        sun_azimuth: 155.,
+        sun_elevation: 42.,
+        wind_strength: 0.4,
+        wind_direction: 0.,
+        ..Default::default()
+    });
+    forest.add_wind_emitter(-8. / 6., 0., 12., 1.);
+    forest.set_wind_time(1. / 6.);
+    let before = forest.render(&camera, 500, 500).unwrap();
+    assert!(before.has_subject() && before.stats.instances > 0);
+    assert_eq!(forest.last_stats().mid_trees, 1);
+    forest.submit_hero_mesh(id, Arc::new(full)).unwrap();
+    let after = forest.render(&camera, 500, 500).unwrap();
+    assert!(forest.hero_pool.get(id).is_some());
+    assert_eq!(forest.last_stats().mid_trees, 1);
+    assert_eq!(forest.trees[id].detail_blend, 0.);
+    let changed = before
+        .rgba
+        .chunks_exact(4)
+        .zip(after.rgba.chunks_exact(4))
+        .filter(|(a, b)| a != b)
+        .count();
+    assert_eq!(
+        changed, 0,
+        "uploading a hidden page moved the visible canopy or shadow"
+    );
 }

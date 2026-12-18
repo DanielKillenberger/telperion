@@ -15,6 +15,7 @@ use crate::{
 mod cost;
 #[cfg(test)]
 mod frames;
+pub(crate) mod grid;
 #[cfg(test)]
 mod tests;
 
@@ -37,6 +38,39 @@ impl Limb {
             reserved: [0.0; 2],
         },
     };
+
+    // Forest-only lanes. The sign selects the visible curve page for
+    // prewarmed Heroes. The other lanes keep their CPU solver semantics.
+    pub(crate) fn set_mid(&mut self, owner: u32, count: f32) {
+        self.twig.reserved = [owner as f32, count];
+    }
+
+    // Hero bend.w is the aerial-root pin height. Only compact joints
+    // have a spare dir.w, read from the first joint of the page.
+    pub(crate) fn set_mid_weight(joints: &mut [Self], weight: f32) {
+        if let Some(first) = joints.first_mut() {
+            first.pose.dir[3] = weight;
+        }
+    }
+
+    pub(crate) fn set_caster_owner(&mut self, owner: u32) {
+        self.pose.bend[3] = owner as f32;
+    }
+
+    /// Compact static joints share the pose buffer. The sign of the
+    /// descriptor blend selects this interpretation in forest_wind.wgsl.
+    pub(crate) fn joint(limb: &telperion_core::motion::MotionLimb, count: usize) -> Self {
+        let mut result = Self::IDENTITY;
+        let delta = std::array::from_fn::<_, 3, _>(|i| limb.tip[i] - limb.pivot[i]);
+        let length = delta.iter().map(|n| n * n).sum::<f32>().sqrt().max(1e-6);
+        result.pose.base_rest[..3].copy_from_slice(&limb.pivot);
+        result.pose.dir[..3].copy_from_slice(&delta.map(|v| v / length));
+        result.pose.base_world[3] = limb.parent.min(count as u32) as f32;
+        if limb.parent != u32::MAX {
+            result.pose.base_rest[3] = limb.compliance / length;
+        }
+        result
+    }
 
     /// Each limb's pose beside its twigs, as the buffer holds them.
     pub(crate) fn pair<'a>(
@@ -149,7 +183,11 @@ impl WindGpu {
     }
 }
 
-fn make_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout, buffer: &wgpu::Buffer) -> wgpu::BindGroup {
+pub(crate) fn make_group(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    buffer: &wgpu::Buffer,
+) -> wgpu::BindGroup {
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("wind limbs"),
         layout,

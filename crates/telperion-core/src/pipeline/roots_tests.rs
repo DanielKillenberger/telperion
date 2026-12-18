@@ -23,6 +23,7 @@ fn root_traits_schema_bounds_and_refusals() {
         reach: 0.0,
         sinuosity: 0.0,
         forking: 0.0,
+        ..RootTraits::default()
     };
     let valid_max = RootTraits {
         plate: 1.0,
@@ -32,6 +33,7 @@ fn root_traits_schema_bounds_and_refusals() {
         reach: 40.0,
         sinuosity: 1.5,
         forking: 3.0,
+        ..RootTraits::default()
     };
     for roots in [RootTraits::default(), valid_min, valid_max] {
         let mut f = Family::default();
@@ -39,7 +41,14 @@ fn root_traits_schema_bounds_and_refusals() {
         assert!(f.validate().is_ok(), "valid roots refused: {roots:?}");
     }
 
-    let cases: [(&str, fn(&mut RootTraits, f64), f64); 15] = [
+    let cases: [(&str, fn(&mut RootTraits, f64), f64); 18] = [
+        (
+            "adventitiousRooting",
+            |r, v| r.adventitious_rooting = v,
+            -0.01,
+        ),
+        ("aerialPersistence", |r, v| r.aerial_persistence = v, 1.01),
+        ("rootGravitropism", |r, v| r.root_gravitropism = v, f64::NAN),
         ("plate", |r, v| r.plate = v, -0.01),
         ("plate", |r, v| r.plate = v, 1.01),
         ("plate", |r, v| r.plate = v, f64::NAN),
@@ -286,6 +295,7 @@ fn biomass_stays_within_coarse_root_ratio_even_at_extremes() {
         reach: 0.01,
         sinuosity: 0.0,
         forking: 0.0,
+        ..RootTraits::default()
     };
     let short_err = layout_roots(&t_short, &rt_short, 1e-5, &Collar::WOOD, 1)
         .expect_err("short-reach overconstrained budget must refuse instead of returning empty");
@@ -980,6 +990,7 @@ fn geometry_hygiene_ring_parity_oval_shape_and_sloped_ground_callback() {
         reach: 14.0,
         sinuosity: 0.35,
         forking: 3.0,
+        ..RootTraits::default()
     };
     check_exact_fork_conservation(
         "stress-buttress10-fork3",
@@ -1009,6 +1020,7 @@ fn geometry_hygiene_ring_parity_oval_shape_and_sloped_ground_callback() {
         reach: 1.1,
         sinuosity: 0.35,
         forking: 3.0,
+        ..RootTraits::default()
     };
     let saw_osc = check_exact_fork_conservation("engulfed-r035-reach1_1", &t_engulfed, &rt_osc, 1);
     assert!(
