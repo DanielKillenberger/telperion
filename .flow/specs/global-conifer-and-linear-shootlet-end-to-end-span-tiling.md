@@ -40,7 +40,7 @@ The host rejected the visible thinning caused by treating overlapping fans as in
 
 ## Friction
 
-[Four reports](../evidence/global-conifer-and-linear-shootlet-end-to-end-span-tiling/FRICTION.md) cover catalogue and adapter checks, the hidden camera control, the shade regression and retention sampling. Check catalogue IDs and adapter first, retain the default Studio camera, test shade before captures, and separate fixed-wood spacing from integer growth counts. The host reviews these dispositions at landing.
+[Five reports](../evidence/global-conifer-and-linear-shootlet-end-to-end-span-tiling/FRICTION.md) cover catalogue and adapter checks, the hidden camera control, the shade regression retention sampling and the remote review delay. Check catalogue IDs and adapter first, retain the default Studio camera, test shade before captures, and separate fixed-wood spacing from integer growth counts. Include commit metadata in external review briefs so the reviewer can avoid .git access. The host reviews these dispositions at landing.
 
 ## Digest
 

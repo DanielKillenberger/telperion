@@ -2,3 +2,4 @@
 18 Dec 2026 — First Studio run lost 30 s waiting for Reframe after hiding the panel. The panel contains that control. Use the default camera with the panel hidden.
 18 Dec 2026 — Full slot fitting removed the measured shade response. The first capture cost about a minute. Include the sky-visibility test before collecting later images.
 18 Dec 2026 — Testing retention took four extra minutes investigating an empty eight-year crown and pre-existing discontinuities in integer counts. Separate continuous slot fitting on fixed wood from the changing population in a whole-tree sweep. The CPU queue also delayed the Wasm identity test by 60 seconds. Schedule it in the package build scope.
+18 Dec 2026 — Piniburger integration review took over 12 minutes. The reviewer followed the worktree Git pointer and triggered file approval prompts. Include the short commit log beside the precomputed diff and instruct the remote reviewer to avoid .git and external paths.
