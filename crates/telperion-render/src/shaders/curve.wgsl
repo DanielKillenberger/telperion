@@ -49,10 +49,10 @@ struct Config {
 @group(0) @binding(6) var<storage, read_write> offsets: array<vec4<u32>>;
 @group(0) @binding(7) var<storage, read_write> blocks: array<vec4<u32>>;
 @group(0) @binding(8) var<storage, read_write> totals: array<atomic<u32>, 48>;
-@group(0) @binding(9) var<storage, read_write> records0: array<u32>;
-@group(0) @binding(12) var<storage, read_write> records1: array<u32>;
-@group(0) @binding(10) var<storage, read_write> vertices0: array<f32>;
-@group(0) @binding(11) var<storage, read_write> vertices1: array<f32>;
+@group(0) @binding(9) var<storage, read_write> records0: array<RingRecord>;
+@group(0) @binding(12) var<storage, read_write> records1: array<RingRecord>;
+@group(0) @binding(10) var<storage, read_write> vertices0: array<vec2f>;
+@group(0) @binding(11) var<storage, read_write> vertices1: array<vec2f>;
 @group(0) @binding(13) var<storage, read_write> indices0: array<u32>;
 @group(0) @binding(14) var<storage, read_write> indices1: array<u32>;
 @group(0) @binding(15) var<storage, read_write> args: array<u32, 16>;
@@ -68,7 +68,7 @@ const SECTION_FLOATS: u32 = 28u;
 const LANES=4u;
 const EMIT_RINGS=64u/LANES;
 const VERTEX_FLOATS: u32 = 10u;
-const RECORD_WORDS: u32 = 24u;
+
 // totals: [scale * 4 + k] the four counts (rings, vertices, tube indices,
 // ribbon indices) at each of the four scales; 16 the scale chosen; 17
 // overrun bits (1 no scale fits, 2 a cluster was left out); 18 whether the
@@ -81,17 +81,27 @@ const DECIDED: u32 = 18u;
 const CHOSEN_COUNTS: u32 = 20u;
 const ENDS: u32 = 24u;
 
-// Word `k` of ring `r`'s record, in whichever slice holds the ring.
-fn record(r: u32, k: u32) -> u32 {
-    if (r < cfg.record_slice) { return records0[r * RECORD_WORDS + k]; }
-    return records1[(r - cfg.record_slice) * RECORD_WORDS + k];
+// Same 24 words per record as the host allocation. Whole records
+// fit either slice. Grouping adjacent fields keeps stores coalesced.
+struct RingRecord {
+    centre_radius: vec4f,
+    along_normal: vec4f,
+    binormal_slope: vec4f,
+    shape: vec4u,
+    starts: vec4u,
+    tail: vec4u,
 }
 
-fn set_record(r: u32, k: u32, value: u32) {
+fn record(r: u32) -> RingRecord {
+    if (r < cfg.record_slice) { return records0[r]; }
+    return records1[r - cfg.record_slice];
+}
+
+fn set_record(r: u32, value: RingRecord) {
     if (r < cfg.record_slice) {
-        records0[r * RECORD_WORDS + k] = value;
+        records0[r] = value;
     } else {
-        records1[(r - cfg.record_slice) * RECORD_WORDS + k] = value;
+        records1[r - cfg.record_slice] = value;
     }
 }
 
@@ -246,7 +256,7 @@ fn rings(@builtin(workgroup_id) group: vec3<u32>, @builtin(local_invocation_inde
     if (!fits(o + n)) {
         atomicOr(&totals[OVERRUN], 2u);
         for (var k = 0u; k < n.x; k++) {
-            if (o.x + k < cfg.ring_budget) { set_record(o.x + k, 13u, 0u); }
+            if (o.x + k < cfg.ring_budget) { set_record(o.x + k, RingRecord()); }
         }
         return;
     }

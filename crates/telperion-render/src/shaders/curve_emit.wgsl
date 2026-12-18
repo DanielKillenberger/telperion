@@ -2,11 +2,11 @@
 // 18): four lanes a ring, so a close view pays a ring's work, not the longest
 // cluster's walk. Concatenated after curve.wgsl and curve_walk.wgsl.
 
-fn put_float(at: u32, value: f32) {
-    if (at < cfg.vertex_slice) {
+fn put_pair(at: u32, value: vec2f) {
+    if (at < (cfg.vertex_slice / 2u)) {
         vertices0[at] = value;
     } else {
-        vertices1[at - cfg.vertex_slice] = value;
+        vertices1[at - (cfg.vertex_slice / 2u)] = value;
     }
 }
 
@@ -25,13 +25,15 @@ var<private> ring_maturity: f32; // BURL
 var<private> ring_run: u32;
 
 fn put(at: u32, position: vec3<f32>, normal: vec3<f32>, along: f32, angle: f32, radius: f32) {
-    let b = at * VERTEX_FLOATS;
+    let b = at * (VERTEX_FLOATS / 2u);
     let y = select(position.y, 0.0, clear && position.y < 0.0);
     var nx = normal.x;
     nx = pack_maturity(normal.x, ring_maturity); // BURL
-    let v = array<f32, 10>(position.x, y, position.z, nx, normal.y, normal.z,
-        along, angle, radius, bitcast<f32>(ring_run));
-    for (var k = 0u; k < 10u; k++) { put_float(b + k, v[k]); }
+    put_pair(b, vec2f(position.x, y));
+    put_pair(b + 1u, vec2f(position.z, nx));
+    put_pair(b + 2u, normal.yz);
+    put_pair(b + 3u, vec2f(along, angle));
+    put_pair(b + 4u, vec2f(radius, bitcast<f32>(ring_run)));
 }
 
 fn section_ring(s: u32, k: u32, samples: u32) -> vec3<f32> {
@@ -201,6 +203,16 @@ fn triangle(at: u32, a: u32, b: u32, c: u32) {
 // The strip between two rings of any side counts, walked by angle: one
 // triangle a side of either ring. Returns the indices written.
 fn zipper(lane:u32,at: u32, a: u32, na: u32, b: u32, nb: u32) -> u32 {
+    // Equal polygons pair their edges directly, in the same tie order.
+    if (na==nb) {
+        for(var k=lane;k<na;k+=LANES){
+            let dst=at+6u*k;
+            let next=select(k+1u,0u,k+1u==na);
+            triangle(dst,a+k,a+next,b+k);
+            triangle(dst+3u,a+next,b+next,b+k);
+        }
+        return 6u*na;
+    }
     // Rank each angular edge in the merge, breaking ties in favour
     // of a. This preserves the CPU strip order without a serial walk.
     for(var i=lane;i<na;i+=LANES){
@@ -221,44 +233,44 @@ fn cap(lane:u32,at: u32, centre: u32, p: Point, start: u32, n: u32, away: f32) {
     }
 }
 
+fn read_point(d: RingRecord) -> Point {
+    return Point(d.centre_radius.xyz, d.centre_radius.w, d.along_normal.x,
+        d.along_normal.yzw, d.binormal_slope.xyz, bitcast<f32>(d.tail.w));
+}
+
 fn emit_ring(r: u32,lane:u32) {
     ring_maturity = 0.0; // BURL
-    let flags = record(r, 13u);
+    let d = record(r);
+    let flags = d.shape.y;
     if (flags == 0u) { return; }
     let is_trunk = (flags & TRUNK) != 0u;
     let is_root = (flags & ROOT) != 0u;
     clear = (flags & (TRUNK | ROOT)) == 0u;
-    let sky_vis = clamp(bitcast<f32>(record(r, 23u)), 0.0, 1.0);
-    let sky_u8 = u32(round(sky_vis * 255.0)) & 0xFFu;
-    ring_run = (record(r, 22u) & 0x00FFFFFFu) | (sky_u8 << 24u);
-    var f: array<f32, 12>;
-    for (var k = 0u; k < 12u; k++) { f[k] = bitcast<f32>(record(r, k)); }
-    var p: Point;
-    p.centre = vec3(f[0], f[1], f[2]);
-    p.radius = f[3];
-    p.along = f[4];
-    p.normal = vec3(f[5], f[6], f[7]);
-    p.binormal = vec3(f[8], f[9], f[10]);
-    let slope = f[11];
-    let sides = record(r, 12u);
-    let tag = record(r, 14u);
+    var p = read_point(d);
+    let sky_u8 = u32(round(clamp(p.sky_vis, 0.0, 1.0) * 255.0)) & 0xFFu;
+    ring_run = (d.tail.z & 0x00FFFFFFu) | (sky_u8 << 24u);
+    let slope = d.binormal_slope.w;
+    let sides = d.shape.x;
+    let tag = d.shape.z;
     let section = select(tag, 0xFFFFFFFFu, (tag & 0x80000000u) != 0u);
-    let index = record(r, 15u) & 0xFFFFu;
-    let samples = record(r, 15u) >> 16u;
-    var v = record(r, 16u);
-    var t = record(r, 17u);
-    let q = record(r, 18u);
-    let previous = vec3(record(r, 19u), record(r, 20u), record(r, 21u));
+    let index = d.shape.w & 0xFFFFu;
+    let samples = d.shape.w >> 16u;
+    var v = d.starts.x;
+    var t = d.starts.y;
+    let q = d.starts.z;
+    let previous = vec3u(d.starts.w, d.tail.xy);
     var socket:Socket;
     var pole=0.0;
+    var form=vec2f(0.0);
     if (section==0xffffffffu) {
-        let extra=record(r,15u);
+        let extra=d.shape.w;
         if ((extra&0x80000000u)!=0u) {
             let ref_id=extra&0x7fffffffu;
-            var b:array<f32,12>;
-            for (var k=0u;k<12u;k++) {b[k]=bitcast<f32>(record(ref_id,k));}
-            socket.parent=Point(vec3f(b[0],b[1],b[2]),b[3],b[4],vec3f(b[5],b[6],b[7]),vec3f(b[8],b[9],b[10]),0.0);
-            socket.weight=b[11];
+            let bearer=record(ref_id);
+            socket.parent=read_point(bearer);
+            socket.weight=bearer.binormal_slope.w;
+        } else if ((extra&0x40000000u)!=0u) {
+            form=unpack2x16float(extra&0x3fffffffu).yx*vec2f(0.03125,1.0);
         } else { pole=bitcast<f32>(extra); }
     }
     let polygon = v;
@@ -286,6 +298,14 @@ fn emit_ring(r: u32,lane:u32) {
             var chart = vec3f(p.along, angle+grain_shift, p.radius);
             if (section != 0xFFFFFFFFu) {
                 at = cell_vertex(section, index, samples, angle);
+            } else if(form.x>0.0) {
+                let f=shoot_section(p.radius,p.along,slope,angle,form);
+                let rad=p.normal*cos(angle)+p.binormal*sin(angle);
+                let around=p.binormal*cos(angle)-p.normal*sin(angle);
+                let load=oval_load(p.radius);
+                let oval=inverseSqrt(1.0+load*around.y*around.y);
+                let turn=load*around.y*rad.y*oval*oval+f.y;
+                at=array(p.centre+rad*(oval*f.x),normalize(rad-around*turn-tangent(p)*(f.z*oval)));
             } else {
                 at = tube_vertex(p, angle, slope, is_trunk, is_root, (flags & 256u) != 0u, sites, fillet, &chart);
             }

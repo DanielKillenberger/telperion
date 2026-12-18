@@ -115,6 +115,7 @@ struct Ring {
     tube: bool,
     socket: Option<shoot::Socket>,
     pole: f64,
+    form: [f64; 2],
 }
 
 /// The error scales a budget may draw at, finest first.
@@ -319,6 +320,7 @@ impl Curve {
             let angle = std::f64::consts::TAU * f64::from(k) / f64::from(ring.sides);
             let (position, normal) = match ring.shape {
                 Some(shape) => self.cell_vertex(shape, angle),
+                None if ring.form[0] > 0. => shoot::vertex(ring, angle, self.furrow_depth),
                 None => self.vertex_with_sites(
                     &ring.point,
                     angle,

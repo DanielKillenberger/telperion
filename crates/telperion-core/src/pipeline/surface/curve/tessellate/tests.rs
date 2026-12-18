@@ -511,6 +511,7 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
     curve.runs[0].trunk = true;
     let ring = Ring {
         pole: 0.,
+        form: [0.; 2],
         socket: None,
         point: CurvePoint {
             centre: Vec3::new(0.7, 0.02, 0.0),
@@ -712,6 +713,7 @@ fn structural_exit_meets_parent_with_its_normal() {
     curve.polygon(
         &Ring {
             pole: 0.,
+            form: [0.; 2],
             socket: None,
             point: curve.points[52],
             slope: 0.,
@@ -767,6 +769,19 @@ fn resolved_shoot_returns_to_its_bearer_and_closes_on_axis() {
         ..viewer(0.1)
     };
     let t = curve.tessellate(&view, 0.5, None).unwrap();
+    let rings = curve.plan(1, &view, 0.5).unwrap().rings;
+    assert!(
+        rings.iter().any(|r| r.point.centre.x > 0.02
+            && r.point.centre.x < 0.06
+            && (r.point.centre.y - 0.1).hypot(r.point.centre.z) > 0.0003),
+        "straight shaft"
+    );
+    assert!(
+        rings
+            .iter()
+            .any(|r| r.point.centre.x > 0.07 && r.point.radius > 0.00312 && r.slope > 0.),
+        "missing bud shoulder"
+    );
     let vertices = t.positions.chunks_exact(3).zip(t.normals.chunks_exact(3));
     assert!(
         vertices.clone().any(|(p, n)| p[0] > 0.077
@@ -778,16 +793,20 @@ fn resolved_shoot_returns_to_its_bearer_and_closes_on_axis() {
     );
     assert!(
         vertices.clone().any(|(p, n)| (p[0] - 0.01).abs() < 0.0005
-            && p[1] > 0.103
+            && p[1] > 0.1039
             && p[2].abs() < 1e-6
             && n[0] > 0.85),
         "missing socket"
     );
-    // A radius back from the pole the living point must already have
-    // narrowed. A hemispherical plug would still have full girth.
+    // The constriction precedes the bud shoulder. The rounded pole
+    // narrows in the final half radius, past the ovoid's full width.
+    assert!(rings
+        .iter()
+        .any(|r| (r.point.centre.x - 0.0692).abs() < 0.0002
+            && (r.point.radius - 0.00222).abs() < 0.0001));
     assert!(vertices
         .clone()
-        .any(|(p, _)| (p[0] - 0.077).abs() < 0.001 && (p[1] - 0.1).hypot(p[2]) < 0.002));
+        .any(|(p, _)| p[0] > 0.0785 && p[0] < 0.0799 && (p[1] - 0.1).hypot(p[2]) < 0.002));
     for (p, n) in vertices {
         assert!(p.iter().chain(n).all(|v| v.is_finite()));
         assert!(p[0] <= 0.080001);
@@ -834,6 +853,51 @@ fn resolved_shoot_is_monotone_at_nodes_and_a_continuation_has_no_bud() {
     assert_eq!(links[1], 0, "no phantom wall beyond the last ring");
     assert_eq!(links[1] & shoot::TIP, 0);
     assert_ne!(links[2] & shoot::TIP, 0);
+    let view = Viewer {
+        pixels_per_metre: 12000.,
+        orthographic: true,
+        ..viewer(0.1)
+    };
+    let i = curve.clusters.iter().position(|c| c.run == 1).unwrap();
+    let rings = curve.plan(i, &view, 0.5).unwrap().rings;
+    let last = rings.last().unwrap();
+    assert!(last.pole > 0., "flat continuation cap");
+    let seat = curve.points[curve.runs[2].first as usize];
+    assert!((last.point.centre + tangent(&last.point) * last.pole).distance(seat.centre) < 1e-9);
+    // A continuation of 70% girth is seated half its own radius back.
+    // The shoulder must already be tangent there, before closing inside.
+    let shoulder = rings
+        .iter()
+        .find(|r| (r.point.radius / seat.radius - 0.70).abs() < 1e-7)
+        .unwrap();
+    assert!(shoulder.slope.abs() < 1e-7);
+    assert!(shoulder.point.centre.distance(seat.centre) < 0.35 * seat.radius);
+
+    // A backtracking child starts on the far side of the parent end.
+    // Leaving the pole at the seat exposes the child's cut base.
+    let mut curve = curve;
+    let child = curve.runs[2].first as usize;
+    let axis = tangent(&seat);
+    let base = seat.centre + axis * (0.5 * seat.radius);
+    curve.points[child].centre = seat.centre + axis * (0.145 * seat.radius);
+    assert_eq!(
+        curve.shoot_links()[1],
+        0,
+        "shallow crossing must stay flush"
+    );
+    curve.points[child].centre = base;
+    curve.points[child].binormal = -seat.binormal;
+    curve.points[child + 1].centre = base - axis * 0.03;
+    curve.points[child + 1].binormal = -seat.binormal;
+    assert_eq!(curve.shoot_links()[1], shoot::REVERSE);
+    assert_eq!(curve.packed_clusters()[i][10], shoot::REVERSE);
+    let rings = curve.plan(i, &view, 0.5).unwrap().rings;
+    let last = rings.last().unwrap();
+    let pole = last.point.centre + axis * last.pole;
+    assert!((pole - base).dot(axis) > 0.);
+    assert!(rings
+        .iter()
+        .any(|r| r.point.centre == seat.centre && r.point.radius == seat.radius));
 }
 
 #[test]
@@ -933,5 +997,112 @@ fn resolved_shoot_at_the_end_of_a_thick_leader_needs_no_bearer_link() {
             i + 1 == tree.clusters.len()
         );
         assert!(plan.rings.iter().all(|v| v.socket.is_none()));
+    }
+}
+
+#[test]
+fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() {
+    let a = CurvePoint {
+        centre: Vec3::ZERO,
+        radius: 0.003,
+        along: 0.,
+        normal: Vec3::Y,
+        binormal: Vec3::Z,
+        sky_visibility: 1.,
+    };
+    let b = CurvePoint {
+        centre: Vec3::X * 0.12,
+        along: 0.12,
+        ..a
+    };
+    let amp = shoot::strength(&a, &b, 32.);
+    let sample = |t| {
+        let mut ring = Ring {
+            point: plan::hermite(&a, &b, t),
+            slope: 0.,
+            sides: 48,
+            shape: None,
+            tube: true,
+            socket: None,
+            pole: 0.,
+            form: [0.; 2],
+        };
+        shoot::shape(&a, &b, t, 0.1, 1., amp, &mut ring);
+        ring
+    };
+    assert_eq!(shoot::strength(&a, &b, 2.), 0.);
+    assert_eq!(
+        shoot::strength(&a, &CurvePoint { radius: 0.018, ..b }, 32.),
+        0.
+    );
+    for t in [0., 0.05, 0.1, 1.] {
+        let r = sample(t);
+        assert_eq!(r.point.centre, plan::hermite(&a, &b, t).centre);
+        assert_eq!(r.form, [0.; 2]);
+    }
+    let peak = (10..=100)
+        .map(|i| sample(f64::from(i) / 100.).point.radius)
+        .fold(0., f64::max);
+    assert!((1.06..1.12).contains(&(peak / a.radius)));
+    let r = sample(0.55);
+    let drift = r.point.centre.distance(plan::hermite(&a, &b, 0.55).centre);
+    assert!((0.15..0.28).contains(&(drift / a.radius)));
+    // Bound the midpoint chord error of the displaced surface in pixels.
+    let ppm = 32. / a.radius;
+    let pieces = (shoot::sag(&a, &b, 32.) * ppm / (8. * 0.25)).sqrt().ceil();
+    for i in 0..pieces as usize {
+        for theta in [0., 1., 2.] {
+            let at = |u| shoot::vertex(&sample((i as f64 + u) / pieces), theta, 0.).0;
+            let mid = (at(0.) + at(1.)) * 0.5;
+            assert!(mid.distance(at(0.5)) * ppm <= 0.25);
+        }
+    }
+    let radius = |theta| shoot::vertex(&r, theta, 0.).0.distance(r.point.centre);
+    assert!((radius(0.) - radius(1.57)).abs() > 0.01 * a.radius);
+    let h = 1e-5;
+    for t in [0.22, 0.47, 0.55, 0.79] {
+        let r = sample(t);
+        let slope = (sample(t + h).point.radius - sample(t - h).point.radius) / (2. * h * b.along);
+        assert!((slope - r.slope).abs() < 1e-6);
+        let at = |theta| shoot::vertex(&r, theta, 0.);
+        let direction = (at(1. + h).0 - at(1. - h).0).normalized();
+        assert!(direction.dot(at(1.).1).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn resolved_shoot_secondary_bud_keeps_its_aspect_across_detail_levels() {
+    let (tree, _) = twig();
+    let mut a = tree.points[0];
+    let mut b = tree.points[1];
+    a.radius = 0.001355;
+    b.radius = a.radius;
+    b.centre = a.centre + tangent(&a) * 0.02083;
+    b.normal = a.normal;
+    b.binormal = a.binormal;
+    b.along = a.along + 0.02083;
+    let curve = Curve::of_runs(
+        vec![a, b],
+        vec![CurveRun {
+            count: 2,
+            largest_radius: b.radius,
+            trunk: true,
+            ..tree.runs[0]
+        }],
+    );
+    let view = Viewer {
+        pixels_per_metre: 5.2 / b.radius,
+        orthographic: true,
+        ..viewer(0.1)
+    };
+    for error in [0.5, 1.] {
+        let rings = curve.plan(0, &view, error).unwrap().rings;
+        for (back, factor) in [(6., 1.), (3.6, 0.74), (1.8, 1.08)] {
+            assert!(rings
+                .iter()
+                .any(|r| (r.point.along - b.along + back * b.radius).abs() < 1e-8
+                    && (r.point.radius - factor * b.radius).abs() < 1e-8
+                    && r.slope.abs() < 1e-8));
+        }
     }
 }

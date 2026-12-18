@@ -29,3 +29,5 @@
 18 Dec 2026 — Integrating 5d306e891 exposed a Forest segment flag collision. Both the new shoot path and aerial wood use bit 128, including in validation. Paused for host direction after about one minute of inspection. A shared packed flag definition or an integration assertion on root and shoot decoding would have caught this earlier.
 
 18 Dec 2026 — After the merge the package build took about a minute and passed the Wasm budget, but dist/three.js exceeded its 16,000-byte budget by 157 bytes. Asked the host about reducing adapter code without changing the budget. The guards also queued for over a minute for local RAM. Checking the combined entry size before parallel adapter changes land would reveal the overlap sooner.
+
+18 Dec 2026 — PR #283 landed while the first integration ran hosted checks, causing two conflicting hunks in curve_walk.wgsl and another integration pass after six minutes of CI. The host agreed to hold master at ef445218f through this pass.

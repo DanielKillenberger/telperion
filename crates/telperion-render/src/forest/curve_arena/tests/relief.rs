@@ -321,6 +321,10 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
         point(Vec3::Y * 2.1, 0.02, 2.1, Vec3::Z, Vec3::X),
         point(Vec3::Y * 2., 0.004, 2., Vec3::Y, Vec3::Z),
         point(Vec3::new(0.10, 2., 0.), 0.004, 2.1, Vec3::Y, Vec3::Z),
+        // About 2.6 px at this camera. The error-scaled neck used to
+        // collapse to a disc and disagree with the Forest meridian.
+        point(Vec3::Y * 2., 0.001, 2., Vec3::Y, -Vec3::Z),
+        point(Vec3::new(-0.10, 2., 0.), 0.001, 2.1, Vec3::Y, -Vec3::Z),
     ];
     let stem = CurveRun {
         first: 0,
@@ -339,10 +343,58 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
         largest_radius: 0.004,
         ..stem
     };
-    let curve = Curve::of_runs(points, vec![stem, branch]);
+    let small = CurveRun {
+        first: 4,
+        largest_radius: 0.001,
+        ..branch
+    };
+    let curve = Curve::of_runs(points, vec![stem, branch, small]);
     let bytes = surfaced(&gpu, &curve, true);
     let vertices =
         bytemuck::cast_slice::<_, f32>(&bytes).chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize);
+    // Compare the same meridian on both devices' sweeps. Forest uses
+    // fewer sides and compensates the circumradius for the projected area.
+    let mut family = Preset::SilverBirch.parameters();
+    family.age = 5.;
+    let mut tree = mesh::drawn(&family).unwrap();
+    tree.foliage.instances = Default::default();
+    tree.curve = curve;
+    tree.bounds = tree.curve.bounds().unwrap();
+    let mut hero = crate::Renderer::new(gpu.clone(), crate::STILL_FORMAT);
+    hero.submit(&tree).unwrap();
+    let camera = Camera {
+        position: Vec3::new(0., 2., 0.6),
+        target: Vec3::new(0., 2., 0.),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.1,
+        far: 500.,
+    };
+    crate::render(&mut hero, &camera, 1920, 1080).unwrap();
+    let (hero_vertices, _, _) = hero.curve_mesh().unwrap();
+    let meridian = |v: &[f32]| v[0] > 0.075 && v[1] > 2. && v[2].abs() < 1e-6;
+    let mut compared = 0;
+    for v in vertices.clone().filter(|v| meridian(v)) {
+        let h = hero_vertices
+            .chunks_exact(10)
+            .find(|h| meridian(h) && (v[0] - h[0]).abs() < 1e-6)
+            .unwrap();
+        assert!((v[1] - h[1]).abs() < 0.00025);
+        assert!(v[3] * h[3] + v[4] * h[4] + v[5] * h[5] > 0.999);
+        compared += 1;
+    }
+    assert!(compared >= 9);
+    for (x, radius) in [(-0.0964, 0.00074), (-0.0982, 0.00108)] {
+        for mut sweep in [vertices.clone(), hero_vertices.chunks_exact(10)] {
+            assert!(
+                sweep.any(|v| (v[0] - x).abs() < 1e-6
+                    && v[1] > 2.
+                    && v[2].abs() < 1e-6
+                    && (v[1] - 2. - radius).abs() < 0.00013
+                    && v[4] > 0.999),
+                "missing tangent at {x}"
+            );
+        }
+    }
     assert!(vertices.clone().any(|v| v[1] > 2.004
         && (v[0] - 0.02).abs() < 0.0005
         && v[3] > 0.99
@@ -350,11 +402,13 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
     assert!(vertices
         .clone()
         .any(|v| v[0] > 0.097 && v[0] < 0.1 && v[3] > 0.3 && v[4] > 0.3));
-    // Between half and one and a half radii from the seat, a free
-    // shoot narrows before turning its normal toward the pole.
+    // A narrower collar, a full bud shoulder, then a rounded apex.
     assert!(vertices
         .clone()
-        .any(|v| v[0] > 0.094 && v[0] < 0.098 && (v[1] - 2.).hypot(v[2]) < 0.0025));
+        .any(|v| v[0] > 0.090 && v[0] < 0.099 && (v[1] - 2.).hypot(v[2]) > 0.00415));
+    assert!(vertices
+        .clone()
+        .any(|v| v[0] > 0.098 && v[0] < 0.1 && (v[1] - 2.).hypot(v[2]) < 0.0025));
     assert!(vertices
         .clone()
         .any(|v| v[0] == 0.1 && v[1] == 2. && v[2] == 0. && v[3] > 0.999));

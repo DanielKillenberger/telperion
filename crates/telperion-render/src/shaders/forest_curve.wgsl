@@ -494,7 +494,7 @@ fn scan_blocks_pass(@builtin(local_invocation_index) local: u32) {
         if (i < cfg.block_count) {
             scan_blocks[i] = scan[local] - v + carry;
         }
-        // At most (256+6+31)*144+72 indices per segment. One
+        // At most (256+11+31)*144+72 indices per segment. One
         // 256x256 tile fits u32. Saturate beyond the maximum bindable
         // buffer so a refused frame cannot wrap back into a live range.
         carry = min(carry + scan[255],vec2u(0x3fffffffu));
@@ -638,6 +638,20 @@ fn emit_ribbon_end(
 }
 
 fn emit_zipper(at: u32, a: u32, na: u32, b: u32, nb: u32) {
+    // Equal polygons pair their edges directly, in the same tie order.
+    if (na==nb) {
+        for(var k=emit_lane;k<na;k+=EMIT_LANES){
+            let dst=at+6u*k;
+            let next=select(k+1u,0u,k+1u==na);
+            out_indices[dst]=a+k;
+            out_indices[dst+1u]=a+next;
+            out_indices[dst+2u]=b+k;
+            out_indices[dst+3u]=a+next;
+            out_indices[dst+4u]=b+next;
+            out_indices[dst+5u]=b+k;
+        }
+        return;
+    }
     for (var i=emit_lane;i<na;i+=EMIT_LANES) {
         let j=((i+1u)*nb-1u)/na;
         let dst=at+3u*(i+j);
@@ -1051,7 +1065,7 @@ fn emit_segments(
     }
     if (shoot) {
         let plan=shoot_plan(job,local_seg,seg,p0,p1,r_px0,r_px1,detail_scale);
-        emit_shoot(plan,p0,p1,slope0,slope1,s0,tube_sides(r_px1),r_px0,r_px1,
+        emit_shoot(plan,p0,p1,slope0,slope1,s0,tube_sides(r_px1),
             detail_scale,tree,v_dst,i_dst,job.tree_id,local_limb);
         return;
     }

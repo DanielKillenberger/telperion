@@ -84,7 +84,7 @@ impl Curve {
 /// sphere's centre and reach, its largest radius and six ring-level errors.
 /// On filleted clusters word 10 holds the affected span mask in place of
 /// the implicit zero error at level zero. Elsewhere it carries the shoot
-/// link (one-based bearer span and living tip bit), or zero.
+/// link (one-based bearer span, reversal and living tip bits), or zero.
 pub const CLUSTER_WORDS: usize = 16;
 /// Floats in one packed section: origin, axis, radial, across, the two
 /// corners, the flatness and three rings of reach, rise and scale, padded.

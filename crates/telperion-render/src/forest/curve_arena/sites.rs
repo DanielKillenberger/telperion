@@ -39,7 +39,7 @@ pub(super) fn append_links(
         if k % 8 == 0 {
             points.push([0; 8]);
         }
-        if links[i] & 0x7fff_ffff == 0 {
+        if links[i] & 0x3fff_ffff == 0 {
             points[base + k / 8][k % 8] = links[i];
             continue;
         }
@@ -52,7 +52,7 @@ pub(super) fn append_links(
             .partition_point(|p| f32::from_bits(p[4]) < cap)
             .clamp(1, parent.len() - 1);
         points[base + k / 8][k % 8] =
-            ((parent.start + hi) as u32 - first) | (links[i] & 0x80000000);
+            ((parent.start + hi) as u32 - first) | (links[i] & 0xc0000000);
     }
     points[tail][0] = (points.len() - tail) as u32;
 }

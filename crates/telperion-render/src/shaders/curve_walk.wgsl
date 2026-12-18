@@ -230,18 +230,15 @@ fn sides(rho: f32, error: f32, b: f32, oval: f32) -> u32 {
         let curvature = b * (1.0 + oval);
         exact = max(exact, TAU * sqrt(rho * curvature / (8.0 * error)));
     }
-    var n = 3u;
-    // cap: n doubles to MOST_SIDES.
-    loop {
-        if (f32(n) >= exact || n >= MOST_SIDES) { break; }
-        n *= 2u;
-    }
-    return n;
+    // Round up to 3 times a power of two. firstLeadingBit(0u)
+    // is all ones, so the minimum polygon gets a zero shift.
+    let rank = (u32(min(ceil(exact), f32(MOST_SIDES))) - 1u) / 3u;
+    return 3u << (firstLeadingBit(rank) + 1u);
 }
 
 // The CPU's `pieces`: the turn's sag, the cubic's control bound and the
 // twisting lobes', the most of them.
-fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: u32, tapered:bool) -> u32 {
+fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: u32, tapered:bool, amp:f32) -> u32 {
     let ta = tangent(a);
     let tb = tangent(b);
     let turn = acos(clamp(dot(ta, tb), -1.0, 1.0));
@@ -261,7 +258,7 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: 
     let depth_eff = c_eff + f_eff;
     let phase = twist.x * abs(b.along - a.along) * sqrt(depth_eff);
     let dr = hi - lo;
-    var winding = hi * phase * phase + select(0.0,6.0*dr,tapered);
+    var winding = shoot_sag(a,b,amp) + hi * phase * phase + select(0.0,6.0*dr,tapered);
     let c_span = CAMBIAL_R_HI - CAMBIAL_R_LO;
     let f_span = FURROW_R_HI - FURROW_R_LO;
     let c_fade = comps.x > 0.0 && !is_root && hi > CAMBIAL_R_LO && lo < CAMBIAL_R_HI;
@@ -370,21 +367,10 @@ const ROOT: u32 = 128u;
 
 fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32) {
     let p = ring.p;
-    let f = array<f32, 12>(p.centre.x, p.centre.y, p.centre.z, p.radius, p.along,
-        p.normal.x, p.normal.y, p.normal.z, p.binormal.x, p.binormal.y, p.binormal.z, ring.slope);
-    for (var k = 0u; k < 12u; k++) { set_record(at, k, bitcast<u32>(f[k])); }
-    set_record(at, 12u, ring.sides);
-    set_record(at, 13u, flags);
-    set_record(at, 14u, ring.section);
-    set_record(at, 15u, ring.index | (ring.samples << 16u));
-    set_record(at, 16u, starts.x);
-    set_record(at, 17u, starts.y);
-    set_record(at, 18u, starts.z);
-    set_record(at, 19u, previous.x);
-    set_record(at, 20u, previous.y);
-    set_record(at, 21u, previous.z);
-    set_record(at, 22u, run);
-    set_record(at, 23u, bitcast<u32>(p.sky_vis));
+    set_record(at, RingRecord(
+        vec4f(p.centre, p.radius), vec4f(p.along, p.normal), vec4f(p.binormal, ring.slope),
+        vec4u(ring.sides, flags, ring.section, ring.index | (ring.samples << 16u)),
+        vec4u(starts, previous.x), vec4u(previous.yz, run, bitcast<u32>(p.sky_vis))));
 }
 
 // The pending ring, now that whether a tube stretch follows it is known: its
@@ -505,12 +491,17 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
         for (var k = LEVELS; k > 1u; k--) {
             if (ladder(i, k - 1u) * pixels <= half) { level = k - 1u; break; }
         }
-        let word=clusters[i*CLUSTER_WORDS+10u];
-        let link=select(word,word&0x80000000u,(c.flags&128u)!=0u);
-        let shoot=link!=0u && c.largest<=0.025;
+        let link_word=clusters[i*CLUSTER_WORDS+10u];
+        let link=select(link_word,link_word&0x80000000u,(c.flags&128u)!=0u);
+        let reverse=(link&0x40000000u)!=0u;
+        let axis=!w.root && (c.run_first!=0u || w.trunk || (link&0x80000000u)!=0u);
+        let fine=axis && !w.trunk && (c.flags&128u)==0u;
+        let distal=bitcast<f32>(word((c.first+c.count-1u)*POINT_WORDS+3u)&0x7fffffffu);
+        let shoot=(link!=0u || fine) && (c.largest<=0.025 || (fine && distal<0.018));
         if (shoot && c.largest*pixels>4.0*error) {level=0u;}
         let step = 1u << level;
         let last = c.count - 1u;
+        var len=0.0;
         var ka = 0u;
         // cap: ka moves on by step each pass, to last.
         loop {
@@ -527,10 +518,12 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 if ((mask & spans) == 0u) { flags &= ~128u; }
             }
             let rho=a.radius*pixels_at(a.centre)*(0.5/error);
-            let n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0);
+            let rho1=b.radius*pixels_at(b.centre)*(0.5/error);
+            let amp=select(0.0,shoot_strength(a,b,min(rho,rho1)),fine && min(rho,rho1)*2.0*error>=cfg.ribbon);
+            let n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0,amp);
             var socket:Socket;
-            if ((link&0x7fffffffu)!=0u && c.first+ka==c.run_first && rho>2.0) {
-                let hi=link&0x7fffffffu;
+            if ((link&0x3fffffffu)!=0u && c.first+ka==c.run_first && rho>2.0) {
+                let hi=link&0x3fffffffu;
                 socket=socket_at(a,b,point(hi-1u),point(hi),rho);
                 if (socket.weight>0.0) {
                     // Resolved exits alone carry an auxiliary record. It
@@ -544,13 +537,19 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                     w.counts.x=1u;
                 }
             }
-            var mark=next_mark(socket,0u,n);
+            let start=contact_end(socket);
+            if(kb==last && (c.flags&2u)!=0u && axis && b.radius<=0.025 && rho1>2.0
+                && min(rho,rho1)*2.0*error>=cfg.ribbon) {
+                len=tip_length(a,b,link,start);
+            }
+            let stop=1.0-select(abs(len),0.0,reverse)/max(distance(a.centre,b.centre),1e-9);
+            var mark=next_mark(socket,0u,n,stop);
             var j=0u;
             while (j<n || mark.x<1.0) {
-                var t=f32(j)/f32(n);
+                var t=stop*f32(j)/f32(n);
                 if (mark.x<t) {
                     t=mark.x;
-                    mark=next_mark(socket,u32(mark.y),n);
+                    mark=next_mark(socket,u32(mark.y),n,stop);
                 } else { j++; }
                 var pt=hermite(a,b,t);
                 var dr=sa+(sb-sa)*t;
@@ -560,33 +559,49 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                     dr=m.y;
                 }
                 var r=ring_at(pt,dr,error,false,w.trunk,w.root,w.aerial);
-                if (t>0.0 && socket.weight>0.0) {r.index=0x80000000u|base.x;}
+                if (t>0.0 && t<=start && socket.weight>0.0) {r.index=0x80000000u|base.x;}
+                if (amp>0.0 && t>start) {
+                    r.sides=sides(pt.radius*pixels_at(pt.centre),half,1.7,0.0);
+                    if (write) {
+                        let form=shoot_shape(a,b,t,start,stop,amp,&pt,&dr);
+                        r.p=pt;
+                        r.slope=dr;
+                        // Unshaped interior rings have neither a socket nor a pole.
+                        // Positive widths below one leave both high bits clear.
+                        r.index=0x40000000u|pack2x16float(vec2f(form.y,form.x*32.0));
+                    }
+                }
                 push(&w,r,held,write,base);
                 held=true;
             }
+            if(kb==last){
+                let endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial);
+                if (abs(len)>=1e-8 && w.pending.tube) {
+                    let bands=tip_bands(rho1,len);
+                    // All the bands share the endpoint polygon. Count the
+                    // internal strips together and settle the last ring below.
+                    if (!write) {
+                        let inner=bands-1u;
+                        w.counts+=vec4u(inner,inner*endpoint.sides,6u*inner*endpoint.sides,0u);
+                        push(&w,endpoint,true,false,base);
+                        ka=kb;
+                        continue;
+                    }
+                    for(var k=0u;k<bands;k++){
+                        var r=endpoint;
+                        if(write){
+                            var dr=0.0;
+                            var pole=0.0;
+                            r.p=tip_point(a,b,sa,sb,shoot && rho>2.0,len,k,bands,reverse,&dr,&pole);
+                            r.slope=dr;
+                            r.index=bitcast<u32>(pole);
+                        }
+                        push(&w,r,true,write,base);
+                    }
+                } else {push(&w,endpoint,held,write,base);}
+            }
             ka = kb;
         }
-        let end = c.first + last;
-        let p=point(end);
-        let endpoint=ring_at(p,slope(end,c.run_first,c.run_count,shoot && p.radius*pixels_at(p.centre)>4.0*error),error,false,w.trunk,w.root,w.aerial);
-        let rho=p.radius*pixels_at(p.centre)*(0.5/error);
-        var len=0.0;
-        if ((link&0x80000000u)!=0u && (c.flags&2u)!=0u && w.pending.tube && rho>2.0) {
-            len=tip_length(p,w.pending.p,rho);
-        }
-        if (len>=1e-8) {
-            let bands=tip_bands(rho);
-            for(var k=0u;k<bands;k++){
-                var r=endpoint;
-                let tip=tip_profile(p.radius,len,k,bands);
-                r.p.centre-=tangent(p)*tip.x;
-                r.p.along-=tip.x;
-                r.p.radius=tip.y;
-                r.slope=tip.z;
-                if(k+1u==bands){r.index=bitcast<u32>(tip.x);}
-                push(&w,r,true,write,base);
-            }
-        } else {push(&w,endpoint,held,write,base);}
         held = true;
     }
     if (held) { settle(&w, false, false, write, base); }

@@ -6,12 +6,17 @@ struct ShootPlan {
     extra:u32,
     bands:u32,
     cap:u32,
+    amp:f32,
+    len:f32,
+    reverse:bool,
+    stop:f32,
 }
 
 fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
               rho0:f32,rho1:f32,scale:f32) -> ShootPlan {
     var plan:ShootPlan;
     plan.pieces=1u;
+    plan.stop=1.0;
     plan.bands=1u;
     let i=job.first_seg+local;
     let first=local==0u || segments[i-1u].p0+1u!=seg.p0;
@@ -21,14 +26,20 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
         let tail=(segments[job.first_seg+job.seg_count-1u].p0+2u)*POINT_WORDS;
         let links=tail+points[tail+2u]*POINT_WORDS;
         let link=points[links+(seg.p0-base-local)];
-        if (first && (link&0x7fffffffu)!=0u && rho0>2.0 && scale>0.5) {
-            let hi=base+(link&0x7fffffffu);
+        if (first && (link&0x3fffffffu)!=0u && rho0>2.0 && scale>0.5) {
+            let hi=base+(link&0x3fffffffu);
             plan.socket=socket_at(a,b,load_point(hi-1u),load_point(hi),rho0);
             plan.socket.weight*=smoothstep(0.5,1.0,scale);
         }
         if (last) {plan.cap=1u;}
-        if (last && (link&0x80000000u)!=0u) {
-            if (rho1>2.0) {plan.bands=tip_bands(rho1);}
+        if (last && rho1>2.0) {
+            let len=tip_length(a,b,link,contact_end(plan.socket));
+            if (abs(len)>=1e-8) {
+                plan.len=len;
+                plan.bands=tip_bands(rho1,len);
+                plan.reverse=(link&0x40000000u)!=0u;
+                plan.stop=1.0-select(abs(len),0.0,plan.reverse)/max(distance(a.centre,b.centre),1e-9);
+            }
         }
     }
     if (max(rho0,rho1)>2.0) {
@@ -38,14 +49,18 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
         let tb=tangent(b)*length(chord);
         let bend=max(length(3.0*chord-2.0*ta-tb),length(3.0*chord-ta-2.0*tb));
         let ppm=max(rho0/max(a.radius,1e-9),rho1/max(b.radius,1e-9));
-        plan.pieces=clamp(u32(ceil(sqrt((bend+3.0*abs(a.radius-b.radius))*ppm))),1u,256u);
+        if ((seg.flags&FLAG_TRUNK)==0u) {
+            plan.amp=shoot_strength(a,b,min(rho0,rho1));
+        }
+        let sag=bend+3.0*abs(a.radius-b.radius)+0.5*shoot_sag(a,b,plan.amp);
+        plan.pieces=clamp(u32(ceil(sqrt(sag*ppm))),1u,256u);
     }
     plan.extra=plan.pieces-1u;
     if (plan.socket.weight>0.0) {
-        var mark=next_mark(plan.socket,0u,plan.pieces);
+        var mark=next_mark(plan.socket,0u,plan.pieces,plan.stop);
         while (mark.x<1.0) {
             plan.extra++;
-            mark=next_mark(plan.socket,u32(mark.y),plan.pieces);
+            mark=next_mark(plan.socket,u32(mark.y),plan.pieces,plan.stop);
         }
     }
     return plan;
@@ -53,9 +68,9 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
 
 // Smooth shoots have no relief sites, fluting, buttress or root load.
 // Preserve the same gravity oval and surface derivatives as the mature path.
-fn shoot_ring(p:Point, slope:f32, sides:u32, socket:Socket, tree:ForestTreeGpu,
+fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, socket:Socket, tree:ForestTreeGpu,
               start:u32, id:u32, limb:u32) {
-    let r=p.radius*tube_radius_match(sides);
+    let match_r=tube_radius_match(sides);
     let rate=TAU*MAX_SPIRAL_TURNS*tree.curve_shape.y*tree.curve_shape.w;
     let load=0.20*smoothstep(0.014,0.075,p.radius)
         +0.36*smoothstep(0.0,0.04,tree.curve_shape.z)*smoothstep(0.01,0.04,p.radius);
@@ -66,8 +81,11 @@ fn shoot_ring(p:Point, slope:f32, sides:u32, socket:Socket, tree:ForestTreeGpu,
         let rad=frame[0]*cos(angle)+frame[1]*sin(angle);
         let around=frame[1]*cos(angle)-frame[0]*sin(angle);
         let oval=inverseSqrt(1.0+load*around.y*around.y);
-        let turn=load*around.y*rad.y*oval*oval;
-        let n=normalize(rad-around*turn-frame[2]*(slope*oval));
+        var f=vec3f(p.radius,0.0,slope);
+        if(form.x>0.0) {f=shoot_section(p.radius,p.along,slope,angle,form);}
+        let r=f.x*match_r;
+        let turn=load*around.y*rad.y*oval*oval+f.y;
+        let n=normalize(rad-around*turn-frame[2]*(f.z*oval));
         let pos=p.centre+rad*(r*oval);
         var chart=vec3f(p.along,angle+rate*p.along,r*oval);
         var v=array(pos,n);
@@ -77,26 +95,26 @@ fn shoot_ring(p:Point, slope:f32, sides:u32, socket:Socket, tree:ForestTreeGpu,
 }
 
 fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
-              rho0:f32,rho1:f32,scale:f32,tree:ForestTreeGpu,
+              scale:f32,tree:ForestTreeGpu,
               v_dst:u32,i_dst:u32,id:u32,limb:u32) {
     var v=v_dst;
     var idx=i_dst;
     var prev=0u;
     var j=0u;
-    var mark=next_mark(plan.socket,0u,plan.pieces);
-    var last=a;
-    var len=0.0;
+    var mark=next_mark(plan.socket,0u,plan.pieces,plan.stop);
+    let start=contact_end(plan.socket);
     let end=1u+plan.extra;
     for(var i=0u;i<end+plan.bands;i++) {
         var socket:Socket;
+        var form=vec2f(0.0);
         var sides=s1;
         var p=b;
         var slope=sb;
         if (i<end) {
-            var t=f32(j)/f32(plan.pieces);
+            var t=plan.stop*f32(j)/f32(plan.pieces);
             if (mark.x<t) {
                 t=mark.x;
-                mark=next_mark(plan.socket,u32(mark.y),plan.pieces);
+                mark=next_mark(plan.socket,u32(mark.y),plan.pieces,plan.stop);
             } else {j++;}
             sides=select(max(s0,s1),s0,i==0u);
             p=hermite(a,b,t);
@@ -104,21 +122,19 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
             if (i>0u) {
                 let m=taper(a,b,sa/scale,sb/scale,t);
                 p.radius=m.x;
-                slope=m.y*scale;
+                slope=m.y;
+                if(t<=start) {socket=plan.socket;}
+                else if(plan.amp>0.0) {form=shoot_shape(a,b,t,start,plan.stop,plan.amp,&p,&slope);}
+                slope*=scale;
             }
-            if(i>0u){socket=plan.socket;}
-            last=p;
         } else if(plan.bands>1u) {
-            if(i==end){len=max(1e-9,tip_length(b,last,rho1));}
-            let tip=tip_profile(b.radius,len,i-end,plan.bands);
-            p.centre-=tangent(p)*tip.x;
-            p.along-=tip.x;
-            p.radius=tip.y;
-            slope=tip.z*scale;
+            var pole=0.0;
+            p=tip_point(a,b,sa/scale,sb/scale,true,plan.len,i-end,plan.bands,plan.reverse,&slope,&pole);
+            slope*=scale;
         }
         p.radius*=scale;
         if (i>0u || a.radius<=0.025) {
-            shoot_ring(p,slope,sides,socket,tree,v,id,limb);
+            shoot_ring(p,slope,form*scale,sides,socket,tree,v,id,limb);
         }
         if (prev!=0u) {
             emit_zipper(idx,v-prev,prev,v,sides);
@@ -128,7 +144,8 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
         prev=sides;
     }
     if (plan.cap!=0u && emit_lane==0u) {
-        write_vertex(v,b.centre,tangent(b),b.along,0.0,b.radius*scale,true,id,limb,b.sky_vis);
+        let extension=select(0.0,-plan.len,plan.reverse);
+        write_vertex(v,b.centre+tangent(b)*extension,tangent(b),b.along+extension,0.0,b.radius*scale,true,id,limb,b.sky_vis);
         for(var k=0u;k<s1;k++) {
             out_indices[idx+3u*k]=v;
             out_indices[idx+3u*k+1u]=v-s1+k;
