@@ -37,7 +37,7 @@ use crate::envelope::{distance_to_profile, Envelope};
 use crate::{math::Vec3, Error, Result};
 #[cfg(feature = "geometry")]
 pub(crate) use bloom::{
-    axil, element as bloom_element, place as place_blooms, place_in as place_blooms_in,
+    axil, element as bloom_element, place as place_blooms, place_in as place_blooms_in, Axil,
 };
 #[cfg(feature = "geometry")]
 pub use bloom::{packing_box as bloom_box, rachis_low};

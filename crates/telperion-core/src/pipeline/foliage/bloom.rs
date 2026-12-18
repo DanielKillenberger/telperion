@@ -229,17 +229,23 @@ fn stamens(p: &BloomParams, e: &mut Element) -> Vec<u32> {
 /// frame, and whether it is a rachis.
 type Matrix = ([f32; 16], bool);
 
+/// The blade normal fixes the splay plane of an axillary cymule.
+pub(crate) struct Axil {
+    bud: WoodBloom,
+    adaxial: Vec3,
+}
+
 /// The tip draw belongs to the whole shoot. Its axils share that fate but
 /// carry independent floret keys. Branch and tip indices increase together
 /// because push_twig_chain appends one whole shoot before growing its forks.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn axil(
     tree: &Tree,
-    buds: &mut Vec<WoodBloom>,
+    buds: &mut Vec<Axil>,
     node: u32,
     key: u64,
     seat: Vec3,
-    axis: Vec3,
+    adaxial: Vec3,
     leaf: Vec3,
     mate: f64,
 ) -> Result<()> {
@@ -266,15 +272,21 @@ pub(crate) fn axil(
         }
         buds.try_reserve(1).map_err(|_| Error::Memory {
             store: "axillary buds",
-            needed: ((buds.len() + 1) * size_of::<WoodBloom>()) as u64,
+            needed: ((buds.len() + 1) * size_of::<Axil>()) as u64,
         })?;
-        buds.push(WoodBloom {
-            bloom: Bloom { node, share },
-            key: if side > 0. { key } else { !key },
-            origin: seat,
-            seat,
-            outward: or(axis + leaf * side, axis),
-            radius: end.radius,
+        // Lift off the blade towards its upper face. A lateral cant keeps
+        // opposing buds on opposite flanks, even on forward-pointing leaves.
+        let flank = leaf * 0.25 + adaxial.cross(leaf) * 0.6;
+        buds.push(Axil {
+            adaxial,
+            bud: WoodBloom {
+                bloom: Bloom { node, share },
+                key: if side > 0. { key } else { !key },
+                origin: seat,
+                seat,
+                outward: or(adaxial + flank * side, adaxial),
+                radius: end.radius,
+            },
         });
     }
     Ok(())
@@ -298,7 +310,7 @@ pub(crate) fn place_in(
     p: &BloomParams,
     season: Option<f64>,
     within: Reference,
-    axils: &[WoodBloom],
+    axils: &[Axil],
 ) -> Result<Instances> {
     let (matrices, data) = matrices(tree, p, season, Some(within.step().y), axils)?;
     packed(tree, &matrices, within, data)
@@ -337,7 +349,7 @@ fn matrices(
     p: &BloomParams,
     season: Option<f64>,
     step: Option<f64>,
-    axils: &[WoodBloom],
+    axils: &[Axil],
 ) -> Result<(Vec<Matrix>, Vec<[u8; 4]>)> {
     let now = now(p, season);
     let ground = match step {
@@ -367,7 +379,9 @@ fn matrices(
             &mut data,
         )?;
     }
-    for (i, bud) in tree.wood_blooms.iter().chain(axils).enumerate() {
+    let old = tree.wood_blooms.iter().map(|b| (b, None));
+    let lateral = axils.iter().map(|a| (&a.bud, Some(a.adaxial)));
+    for (bud, adaxial) in old.chain(lateral) {
         inflorescence(
             tree,
             &bud.bloom,
@@ -375,7 +389,7 @@ fn matrices(
             now,
             ground.as_ref(),
             &mut matrices,
-            Some((bud, i >= tree.wood_blooms.len())),
+            Some((bud, adaxial)),
             &mut data,
         )?;
     }
@@ -499,15 +513,15 @@ fn inflorescence(
     now: f64,
     ground: Option<&Ground>,
     out: &mut Vec<Matrix>,
-    site: Option<(&WoodBloom, bool)>,
+    site: Option<(&WoodBloom, Option<Vec3>)>,
     data: &mut Vec<[u8; 4]>,
 ) -> Result<()> {
     let node = &tree.nodes[bloom.node as usize];
     let bud = site.map(|(b, _)| b);
     let key = bud.map_or_else(|| node.identity.birth_order(), |b| b.key);
     let grown = match site {
-        Some((_, true)) => bloom.share * p.axillary_share,
-        Some((_, false)) => presence(bloom.share, unit(key, PRESENCE)),
+        Some((_, Some(_))) => bloom.share * p.axillary_share,
+        Some((_, None)) => presence(bloom.share, unit(key, PRESENCE)),
         None => presence(bloom.share, unit(key, PRESENCE)) * (1. - p.axillary_share),
     };
     if grown <= 0.0 {
@@ -523,12 +537,20 @@ fn inflorescence(
         |b| b.outward,
     );
     let developmental = fruit::active(p) || !tree.wood_blooms.is_empty() || p.axillary_share > 0.;
+    // Petals sharing a short stalk have less room to expand. The same
+    // pressure fans the pedicels out. A solitary flower has no competitors.
+    let paired = smooth(p.florets - 1.);
+    let pressure = if let Some((_, Some(_))) = site {
+        paired * p.petal_length / (p.petal_length + p.pedicel)
+    } else {
+        0.
+    };
     let floret_at = |i: usize| {
         let fraction = (p.florets - i as f64).min(1.0);
         let t = ((i as f64 + 0.5) / p.florets).min(1.0);
         let key = child(child(key, FLORET), i as u64);
         let scatter = 1.0 + p.scatter * (2.0 * unit(key, SIZE) - 1.0);
-        let vigour = grown * fraction * (1.0 - p.taper * t) * scatter;
+        let vigour = grown * fraction * (1.0 - p.taper * t) * scatter * (1. - 0.6 * pressure);
         let fruit = if fruit::active(p) {
             fruit::develop(p, key, now, vigour)
         } else {
@@ -613,12 +635,22 @@ fn inflorescence(
         };
         // The golden angle about the axis, from the bloom's own roll.
         let turn = roll + i as f64 * PI * (3.0 - 5f64.sqrt());
-        let radial = normal.rotate(tangent, turn);
+        let (radial, spread) = if let Some((_, Some(up))) = site {
+            // Open a pair across the blade, so neither pedicel dives back
+            // into it. More ranks unwind towards the ordinary golden spiral.
+            let across = or(up.cross(tangent), normal);
+            let spiral = smooth(p.florets - 2.);
+            let theta = (i as f64 + 0.125 * (1. - paired)) * PI * (1. - spiral) + turn * spiral;
+            let spread = p.spread + (90. - p.spread) * 0.30 * pressure;
+            (across.rotate(tangent, theta), spread)
+        } else {
+            (normal.rotate(tangent, turn), p.spread)
+        };
         // As crowded ovaries expand, distal pedicels fan into the
         // space ahead of the axis. One flower has no neighbours.
         let crowd = smooth((p.florets - 1.) / p.florets) * smooth(fruit.scale);
         let fan = 1. - crowd * t.powi(3);
-        let (s, c) = (p.spread * fan).to_radians().sin_cos_fixed();
+        let (s, c) = (spread * fan).to_radians().sin_cos_fixed();
         let initial = or(tangent * c + radial * s, tangent);
         let torque = fruit.load * p.pedicel;
         let mut stalk = fruit::sag(initial, torque, floret);

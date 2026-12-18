@@ -67,7 +67,7 @@ pub(super) fn filament(
         let width = across * half.min(0.1 * r + free);
         let arch = p.bilateral_symmetry * p.corolla_fusion;
         if arch > 0. && free > 1e-5 * length {
-            let middle = bend.lerp(tip, 0.5) - Vec3::X * (0.12 * arch * free);
+            let middle = bend.lerp(tip, 0.5) - Vec3::X * (0.08 * arch * free);
             strip(bend, middle, width);
             strip(middle, tip, width);
         } else {

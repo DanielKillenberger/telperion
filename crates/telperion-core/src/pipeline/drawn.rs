@@ -366,7 +366,7 @@ fn leaves(
     prepared: &Prepared,
     twig: Option<TwigPlacement>,
     seat: Seat,
-    axils: Option<&mut Vec<crate::tree::WoodBloom>>,
+    axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
 ) -> Result<TimedLeaves> {
     let (Some(reference), Some(element)) = (prepared.reference, prepared.element.as_ref()) else {
         return Ok(None);

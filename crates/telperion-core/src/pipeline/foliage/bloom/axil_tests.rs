@@ -107,7 +107,7 @@ fn paired_buds_grow_in_place_and_clear_the_ground() {
     let seat = Vec3::Y * 0.005;
     axil(&tree, &mut buds, 1, 43, seat, -Vec3::Y, Vec3::X, 1.).unwrap();
     assert_eq!(buds.len(), 2);
-    assert!(buds[0].outward.x * buds[1].outward.x < 0.);
+    assert!(buds[0].bud.outward.x * buds[1].bud.outward.x < 0.);
     let mut p = BloomParams {
         spread: 0.,
         scatter: 0.,
@@ -243,6 +243,7 @@ fn axillary_corollas_clear_their_blade_and_sibling() {
             corolla_fusion: 0.49,
             bilateral_symmetry: florets - 1.,
             lower_lip_scale: 0.72 * (florets - 1.),
+            stamens: 2.,
             stamen_length: 0.029,
             ..Default::default()
         };
@@ -251,27 +252,64 @@ fn axillary_corollas_clear_their_blade_and_sibling() {
         let mut split = f64::INFINITY;
         for key in 0..24 {
             let mut buds = Vec::new();
-            axil(&tree, &mut buds, 1, key, seat, Vec3::Y, leaf, 0.).unwrap();
+            let mirror = |v: Vec3| Vec3::new(-v.x, v.y, v.z);
+            axil(&tree, &mut buds, 1, key, seat, normal, leaf, 0.).unwrap();
+            axil(
+                &tree,
+                &mut buds,
+                1,
+                !key,
+                seat,
+                mirror(normal),
+                mirror(leaf),
+                0.,
+            )
+            .unwrap();
             let (m, _) = matrices(&tree, &p, None, None, &buds).unwrap();
-            assert_eq!(m.len(), florets as usize + 1);
-            assert!(m.last().unwrap().1);
+            let stride = florets as usize + 1;
+            assert_eq!(m.len(), 2 * stride);
             let base = |i: usize| transform_point(&m[i].0, Vec3::ZERO);
-            assert!(base(florets as usize).distance(seat) < 1e-6);
-            let across = (base(0) - base(1)).normalized();
-            let mut edges = [f64::INFINITY; 2];
-            for i in 0..florets as usize {
-                let axis = (transform_point(&m[i].0, Vec3::Y) - base(i)).normalized();
+            let mut flowers = Vec::new();
+            for (i, (matrix, rachis)) in m.iter().enumerate() {
+                if *rachis {
+                    assert_eq!(i % stride, stride - 1);
+                    assert!(base(i).distance(seat) < 1e-6);
+                    continue;
+                }
+                let site = &buds[i / stride];
+                let axis = (transform_point(matrix, Vec3::Y) - base(i)).normalized();
                 let origin = base(i) - axis * p.pedicel;
-                let t = (i as f64 + 0.5) / florets;
-                assert!(origin.distance(seat + buds[0].outward * (p.rachis * t)) < 1e-6);
-                for &v in &e.positions {
-                    let d = transform_point(&m[i].0, v) - seat;
-                    gap = gap.min(d.dot(normal));
-                    edges[i] = edges[i].min(d.dot(across) * if i == 0 { 1. } else { -1. });
+                let t = ((i % stride) as f64 + 0.5) / florets;
+                assert!(origin.distance(seat + site.bud.outward * (p.rachis * t)) < 1e-6);
+                let vertices = e
+                    .positions
+                    .iter()
+                    .map(|&v| transform_point(matrix, v) - seat)
+                    .collect::<Vec<_>>();
+                for v in &vertices {
+                    gap = gap.min(v.dot(site.adaxial));
+                }
+                flowers.push((base(i), vertices));
+            }
+            assert_eq!(flowers.len(), 2 * florets as usize);
+            // A separating plane for each pair proves no triangle crosses
+            // another, including flowers from opposite sides of one node.
+            for (i, (a, left)) in flowers.iter().enumerate() {
+                for (b, right) in &flowers[..i] {
+                    let across = (*a - *b).normalized();
+                    let lo = left
+                        .iter()
+                        .map(|v| v.dot(across))
+                        .fold(f64::INFINITY, f64::min);
+                    let hi = right
+                        .iter()
+                        .map(|v| v.dot(across))
+                        .fold(f64::NEG_INFINITY, f64::max);
+                    split = split.min(lo - hi);
                 }
             }
-            split = split.min(edges[0] + edges[1]);
         }
+        eprintln!("{florets} florets, blade {gap} m, sibling {split} m");
         assert!(
             gap > 0. && split > 0.,
             "{florets} florets, blade {gap} m, sibling {split} m"

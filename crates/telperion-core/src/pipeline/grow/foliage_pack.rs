@@ -347,7 +347,7 @@ pub fn place_carried_sprays(
     prefix: f64,
     opposite_leaves: f64,
     mut owners: Option<&mut Vec<u32>>,
-    mut axils: Option<&mut Vec<crate::tree::WoodBloom>>,
+    mut axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
 ) -> Result<Instances> {
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
         return Ok(Instances::new(reference));
@@ -860,7 +860,7 @@ pub fn place_carried_sprays(
                 } else {
                     (y_ax, 0.)
                 };
-                crate::pipeline::foliage::axil(tree, buds, sp.node, k, p, axis, leaf, mate)?;
+                crate::pipeline::foliage::axil(tree, buds, sp.node, k, p, z_ax, leaf, mate)?;
                 if omit {
                     continue;
                 }

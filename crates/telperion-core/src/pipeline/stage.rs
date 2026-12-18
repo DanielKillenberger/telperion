@@ -18,7 +18,7 @@ pub(super) struct Prepared {
     pub(super) axis_length: f64,
     pub(super) element: Option<Element>,
     #[cfg(feature = "geometry")]
-    pub(super) axils: Vec<crate::tree::WoodBloom>,
+    pub(super) axils: Vec<crate::pipeline::foliage::Axil>,
     #[cfg(feature = "geometry")]
     pub(super) placement_element: Option<Element>,
     pub(super) leaf_plan: Option<plan::Plan>,

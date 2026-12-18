@@ -4,7 +4,7 @@ The reference is e33c4a721. The two new bloom shares default to zero. The preset
 
 ## Dormant byte comparison
 
-Run [the corolla Wasm probe](../fused-tubular-and-bilateral-corolla/wasm.mjs) on an esbuild Node ESM bundle of src/browser/core.ts and the same revision’s dist/telperion.wasm. It builds surface, foliage, organs and structure at seed 42, hashes all returned typed arrays including lengths in sorted property order, and checks the active corolla changes the Yoshino organ. The base and candidate gave the same twelve SHA-256 records below. Package Wasm went from 1,322,571 to 1,324,962 bytes (+2,391). Three.js stayed at 15,973 bytes.
+Run [the corolla Wasm probe](../fused-tubular-and-bilateral-corolla/wasm.mjs) on an esbuild Node ESM bundle of src/browser/core.ts and the same revision’s dist/telperion.wasm. It builds surface, foliage, organs and structure at seed 42, hashes all returned typed arrays including lengths in sorted property order, and checks the active corolla changes the Yoshino organ. The base and candidate gave the same twelve SHA-256 records below. Package Wasm went from 1,322,571 to 1,325,403 bytes (+2,832, within the revised 3,000-byte allowance for [blade clearance](../axillary-bloom-clearance/RESULT.md)). Three.js stayed at 15,973 bytes.
 
 ```text
 ordinary d0c2931cddff0a16af8f8fe28dad6403410caa74e0fb62a31cc5f5f44dc11caf
@@ -23,9 +23,9 @@ laurelin 2aac12f9282d15bc974032d11d470ecc1a3003bb887d60cbee90911d8796dd2d
 
 ## Tests
 
-The 52 bloom checks passed, including all #281 weld, curvature, intersection, filament and endpoint checks. The axil tests check precedence including explicit zero, leaf contact within packed spacing, paired and alternate placement, field-only equivalence, foliage prefix independence, the seasonal gap, a ten-interval seating walk and near-ground clearance. Both guards, eight identity checks and the two generated references passed.
+The 53 bloom checks passed, including all #281 weld, curvature, intersection, filament and endpoint checks. The axil tests check precedence including explicit zero, leaf contact within packed spacing, paired and alternate placement, field-only equivalence, foliage prefix independence, the seasonal gap, a ten-interval seating walk and near-ground clearance. Both guards, eight identity checks and the two generated references passed.
 
-The three new checks failed on 07b6ce019 and passed on 4061befd6. A 1% blend from 0.8 natural flowering towards an explicit zero now flowers at 0.792. Removing all carried leaves keeps the same flower instances. A field-only request on a handed tree without carried stations emits no leaf or organ output. All 11 supernatural checks passed. The gallery and browser captures predate these fixes. They use full foliage, no blending and a carried crown, outside all three corrected cases.
+The three new checks failed on 07b6ce019 and passed on 4061befd6. A 1% blend from 0.8 natural flowering towards an explicit zero now flowers at 0.792. Removing all carried leaves keeps the same flower instances. A field-only request on a handed tree without carried stations emits no leaf or organ output. All 11 supernatural checks passed. The new gallery and focused Studio captures include these fixes.
 
 ## RTX 3080 gallery
 
@@ -33,7 +33,7 @@ The [capture source](gallery.rs) runs as a temporary telperion-render example un
 
 The [corolla comparison](bilateral.jpg) repeats the earlier bilateral, trumpet and redbud fixtures. The upper lobes rise behind the filaments and the broad lower lip on the first row. The trumpet rim remains round and the redbud’s upper lobes remain distinct. The Forest and Hero obliques show the same form.
 
-[Rosemary](rosemary.jpg) uses ANGLE=4 and raw/gallery4. Top row shows front, profile and the view across opposite clusters. Below are Hero and Forest obliques and shoot detail. Two clusters of two develop from the same station, one on either side of the twig. A leaf partly covers the lower petal in both obliques. Hero and Forest differ in the nearby leaf silhouette. [Natural flowering](natural.jpg) uses raw/gallery for Yoshino and forsythia and raw/gallery0 (ANGLE=0) for jasmine. Yoshino retains terminal clusters, forsythia shows opposing yellow four-lobed flowers, and jasmine shows separate white axillary flowers. Nearby leaves cross parts of the Yoshino and forsythia flowers. The bilateral, trumpet and redbud comparison uses raw/gallery. Each of the seven Forest views promoted one Hero.
+[Rosemary](rosemary.jpg) shows the front, profile and opposite clusters above the Hero and Forest obliques and shoot detail. The pair uses raw/gallery/rosemary-pair.png for a clear line of sight across the node. The other five use raw/gallery4. Two clusters of two develop from the same station, one on either side of the twig. [Natural flowering](natural.jpg) uses raw/gallery for all three studies. Yoshino retains terminal clusters, forsythia shows opposing yellow four-lobed flowers and jasmine shows separate white axillary flowers. Each of the seven Forest views promoted one Hero. The [clearance follow-up](../axillary-bloom-clearance/RESULT.md) covers the earlier intersections, the sweep and the limits of the checks.
 
 ## Local verification
 
