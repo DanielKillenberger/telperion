@@ -4142,6 +4142,15 @@ Determinate flat-topped, umbrella, tabular, and candelabra crown arrest at relea
 - checked: Traits site, rank 45, as invalid value `crownArrest`
 - blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
 
+### `/traits/form/basalStoolSpread`
+
+Share of basal renewal supported by the root crown. Raise with basitony to spread independently rooted canes across the soil.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 46, as invalid value `basalStoolSpread`
+- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+
 ## `/traits/roots`
 
 ### `/traits/roots/plate`

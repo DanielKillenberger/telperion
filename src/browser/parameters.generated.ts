@@ -880,6 +880,8 @@ export interface Family {
       basitony: number;
       /** Determinate flat-topped, umbrella, tabular, and candelabra crown arrest at release height (`apicalRelaxHeightM`, or `heightScale` when zero): arrests vertical central-leader elongation, releases stout radiating summit boughs, and flattens upper shoots into a horizontal umbrella canopy; dormant at zero. */
       crownArrest: number;
+      /** Share of basal renewal supported by the root crown. Raise with basitony to spread independently rooted canes across the soil. */
+      basalStoolSpread: number;
     };
     roots: {
       /** Share of stem bending capacity carried by surface lateral roots; dormant at zero. */
@@ -1363,6 +1365,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/oppositeBranching", label: "opposite branching", kind: "real", optional: false, meaning: "Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 180-degree laterals with 90-degree decussate twist); dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/basitony", label: "basitony", kind: "real", optional: false, meaning: "Proximal collar bud release and reiterative basal multi-stem propensity (0 single-stem acrotonic trunk, 1 strong basal/coppice reiteration); dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/crownArrest", label: "crown arrest", kind: "real", optional: false, meaning: "Determinate flat-topped, umbrella, tabular, and candelabra crown arrest at release height (`apicalRelaxHeightM`, or `heightScale` when zero): arrests vertical central-leader elongation, releases stout radiating summit boughs, and flattens upper shoots into a horizontal umbrella canopy; dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/basalStoolSpread", label: "basal stool spread", kind: "real", optional: false, meaning: "Share of basal renewal supported by the root crown. Raise with basitony to spread independently rooted canes across the soil.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/roots/plate", label: "plate", kind: "real", optional: false, meaning: "Share of stem bending capacity carried by surface lateral roots; dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/roots/count", label: "count", kind: "real", optional: false, meaning: "Real-valued count of major surface lateral roots leaving the collar.", unit: "-", low: 0, high: 16, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/buttress", label: "buttress", kind: "real", optional: false, meaning: "Section height-over-width ratio at the trunk collar minus one (0 round, >0 fluted buttress).", unit: "-", low: 0, high: 30, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
@@ -1374,5 +1377,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "04ad0066f4a96db2";
+export const PARAMETERS_REVISION = "64bc33ebc2b4783c";
 export const CORE_VERSION = "0.1.0";
