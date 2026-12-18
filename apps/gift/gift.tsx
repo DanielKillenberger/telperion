@@ -7,16 +7,23 @@
  * the site links here and robots are asked to stay away.
  * ------------------------------------------------------------------ */
 import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
-import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
+import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { decodeMap } from "./face";
-import { designGift, GiftError, loadGift, tokenOf, type GiftState } from "./gift-api";
+import type { Designer } from "./chnl-client";
+import { offline } from "./gift-design";
+import { GiftError, loadGift, saveDraft, startSession, tokenOf, type GiftState } from "./gift-api";
 import { FaceStep, type Face } from "./gift-face";
 import { Certificate, PlantStep } from "./gift-plant";
 import { PLACEMENT, Stage } from "./gift-stage";
 import "./gift.css";
 
 type Step = "design" | "face" | "plant";
+
+// Read a direct invite once and remove it from this history entry before
+// the page starts. Never put an invite in a query string or local storage.
+let invite = new URLSearchParams(location.hash.slice(1)).get("chnl");
+if (invite !== null) history.replaceState(null, "", location.pathname + location.search);
 
 const CHIPS = [
   "A tall silver birch with golden autumn leaves",
@@ -25,15 +32,15 @@ const CHIPS = [
   "Ein verzauberter Kirschbaum mit dunkler Rinde",
 ];
 
-function DesignStep({ gift, busy, reply, onDesign, onNext }: {
+function DesignStep({ gift, busy, reply, reconnect, onDesign, onNext }: {
   gift: GiftState; busy: string | null; reply: string | null;
-  onDesign: (words: string) => void; onNext: () => void;
+  reconnect: (() => void) | null; onDesign: (words: string) => Promise<boolean>; onNext: () => void;
 }) {
   const [words, setWords] = useState("");
   const send = (text: string) => {
     if (!text.trim() || busy) return;
-    onDesign(text.trim());
-    setWords("");
+    setWords(text);
+    void onDesign(text.trim()).then(ok => { if (ok) setWords(""); });
   };
   const out = gift.turnsLeft <= 0;
   return <section className="gift-card" aria-labelledby="design-title">
@@ -41,6 +48,7 @@ function DesignStep({ gift, busy, reply, onDesign, onNext }: {
     {reply && <p className="gift-reply" aria-live="polite">{reply}</p>}
     {!gift.family && !reply && <p className="gift-hint">
       Say it in your own words: its kind, shape, colours, blossom or age. It grows right here.</p>}
+    {reconnect && !out && <button disabled={!!busy} onClick={reconnect}>Reconnect</button>}
     <form className="gift-prompt" onSubmit={e => { e.preventDefault(); send(words); }}>
       <input value={words} onChange={e => setWords(e.target.value)} maxLength={500} disabled={!!busy || out}
         placeholder={out ? "No changes left" : "Describe your tree…"} aria-label="Describe your tree" />
@@ -58,6 +66,9 @@ function DesignStep({ gift, busy, reply, onDesign, onNext }: {
 }
 
 function GiftPage({ token }: { token: string }) {
+  const designer = useRef<Designer | null>(null);
+  const [disconnected, setDisconnected] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<Stage | null>(null);
   const [gift, setGift] = useState<GiftState | null>(null);
@@ -74,7 +85,14 @@ function GiftPage({ token }: { token: string }) {
       let state: GiftState;
       try { state = await loadGift(token); }
       catch (e) { setError((e as Error).message); return; }
+      if (gone) return;
       setGift(state);
+      if (state.status === "draft" && state.carving) {
+        const c = state.carving;
+        setFace({ map: null, carving: null, placement: {
+          size: c.yMax - c.yMin, height: (c.yMax + c.yMin) / 2, angle: c.yaw, style: (c.burn - 0.2) / 0.8,
+        } });
+      }
       if (webGpuIssue(null)) { setGpu("WebGPU is unavailable: navigator.gpu is missing"); return; }
       try { stage = await Stage.open(canvasRef.current!); }
       catch (e) { setGpu(String(e)); return; }
@@ -88,25 +106,67 @@ function GiftPage({ token }: { token: string }) {
         if (map && !gone) stage.renderer.setTrunkCarving(map, c.yMin, c.yMax, c.yaw, c.halfAngle, c.relief, c.burn);
       }
     })();
-    return () => { gone = true; stage?.dispose(); stageRef.current = null; };
+    return () => { gone = true; designer.current?.close(); stage?.dispose(); stageRef.current = null; };
   }, [token]);
 
-  const design = useCallback(async (words: string) => {
-    setBusy("Listening…");
+  async function connect() {
+    if (designer.current) return designer.current;
+    setBusy("Connecting to your tree designer…");
+    const direct = invite;
+    invite = null;
+    const session = direct !== null ? { mode: "chnl" as const, channelUrl: direct } : await startSession(token);
+    const client = session.mode === "local_dev"
+      ? { ask: async (state: GiftState, words: string) => offline(state, words), close() {} }
+      : await (await import("./chnl-client")).join(session.channelUrl, () => {
+        designer.current = null;
+        setDisconnected(true);
+        setReply("Designer disconnected. Reconnect to keep designing.");
+      });
+    designer.current = client;
+    setDisconnected(false);
+    return client;
+  }
+
+  async function design(words?: string) {
+    if (!gift || busy) return false;
     try {
-      const next = await designGift(token, words);
+      const client = await connect();
+      if (!words) {
+        setReply("Connected. Tell me what to grow.");
+        return true;
+      }
+      setBusy("Listening…");
+      const answer = await client.ask(gift, words);
+      const next = await saveDraft(token, {
+        revision: gift.revision, design: answer.design, clue: answer.clue,
+      });
       setGift(next);
-      setReply(next.reply);
+      setReply(answer.reply);
       const stage = stageRef.current;
       if (stage && next.family) {
         setBusy("Growing… year 1");
         await stage.grow(next.family, year => setBusy(`Growing… year ${year} of ${next.family!.age}`));
       }
+      return true;
     } catch (e) {
-      setReply(e instanceof GiftError ? e.message : "The tree could not grow. Try other words.");
-      if (e instanceof GiftError && e.status === 409) setGift(await loadGift(token));
+      if (!designer.current) setDisconnected(true);
+      setReply(e instanceof GiftError ? e.message : "The tree could not grow. Try again.");
+      if (e instanceof GiftError && e.status === 409) location.reload();
+      return false;
     } finally { setBusy(null); }
-  }, [token]);
+  }
+
+  async function finishCarving() {
+    if (!gift || busy || !face?.carving) return;
+    setBusy("Saving your design…");
+    setSaveError("");
+    try {
+      setGift(await saveDraft(token, { revision: gift.revision, carving: face.carving }));
+      setStep("plant");
+    } catch (e) {
+      setSaveError(e instanceof GiftError ? e.message : "Could not save this carving. Try again.");
+    } finally { setBusy(null); }
+  }
 
   if (error) return <main className="gift-message"><h1>This gift can’t be opened</h1><p>{error}</p></main>;
   const issue = gpu ? webGpuIssue(gpu) : null;
@@ -123,13 +183,23 @@ function GiftPage({ token }: { token: string }) {
       </nav>}
       {busy && <div className="gift-busy" role="status">{busy}</div>}
       {planted ? <Certificate gift={gift} /> : step === "design"
-        ? <DesignStep gift={gift} busy={busy} reply={reply} onDesign={design} onNext={() => setStep("face")} />
+        ? <DesignStep gift={gift} busy={busy} reply={reply} onDesign={design}
+            reconnect={disconnected ? () => void design() : null} onNext={() => setStep("face")} />
         : step === "face"
-          ? <FaceStep stage={stageRef.current!} face={face} onFace={setFace}
-              onBack={() => setStep("design")} onNext={() => setStep("plant")} />
+          ? <>
+              {saveError && <div className="gift-busy" role="alert">{saveError}</div>}
+              <div inert={!!busy}>
+                <FaceStep stage={stageRef.current!} face={face} onFace={setFace}
+                  onBack={() => setStep("design")} onNext={finishCarving} />
+              </div>
+            </>
           : <PlantStep token={token} gift={gift} stage={stageRef.current!}
               face={face ?? { map: null, placement: PLACEMENT, carving: null }}
-              onBack={() => setStep("face")} onPlanted={setGift} />}
+              onBack={() => setStep("face")} onPlanted={planted => {
+                designer.current?.close(true);
+                designer.current = null;
+                setGift(planted);
+              }} />}
     </>}
   </div>;
 }

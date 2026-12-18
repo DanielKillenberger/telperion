@@ -2,6 +2,7 @@
 // the valley's list and its assets, and every refusal on the way.
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { offline } from "../apps/gift/gift-design";
 import { MAX_TURNS } from "../library/gifts";
 import { designFromWords } from "../library/gift-words";
 import { CATALOGUE } from "../src/browser/presets.generated";
@@ -20,9 +21,15 @@ async function minted(lib: Library, headers: Record<string, string> = {}) {
   return await response.json() as { id: string; token: string; url: string; slotIndex: number };
 }
 
-const designs = (lib: Library, token: string, words: string) => lib.call(`gifts/${token}/design`, {
-  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ words }),
+const draft = (lib: Library, token: string, data: unknown) => lib.call(`gifts/${token}/draft`, {
+  method: "POST", body: JSON.stringify(data),
 });
+const session = (lib: Library, token: string) => lib.call(`gifts/${token}/session`, { method: "POST" });
+async function designs(lib: Library, token: string, words: string) {
+  const current = await (await lib.call("gifts/" + token)).json();
+  const { design, clue } = offline(current, words);
+  return draft(lib, token, { design, clue, revision: current.revision });
+}
 
 // One design saved: the draft the page grew is revision 1.
 const details = { carving, recipientName: "Alba", dedication: "Frohe Weihnachten", revision: 1 };
@@ -83,10 +90,10 @@ describe("designing in words", () => {
     const lib = local();
     const gift = await minted(lib);
     const first = await (await designs(lib, gift.token, "A tall weeping willow with red leaves")).json();
-    expect(first).toMatchObject({ status: "draft", species: "weeping-willow", turnsLeft: MAX_TURNS - 1, offline: true });
+    expect(first).toMatchObject({ status: "draft", species: "weeping-willow", turnsLeft: MAX_TURNS - 1 });
     expect(first.family.material.leafFrontRed).toBeCloseTo(0.34);
     expect(first.family.age).toBeGreaterThanOrEqual(12);
-    expect(first.reply).toBeTruthy();
+    expect(offline(first, "red").reply).toBeTruthy();
     expect(first.clue).toBeTruthy();
     const again = await (await designs(lib, gift.token, "make it old")).json();
     expect(again.species).toBe("weeping-willow");
@@ -111,59 +118,107 @@ describe("designing in words", () => {
   it("holds the turn cap atomically and refuses with 429 after the last turn", async () => {
     const lib = local();
     const gift = await minted(lib);
-    const all = await Promise.all(Array.from({ length: MAX_TURNS + 3 }, () => designs(lib, gift.token, "an oak")));
-    expect(all.filter(r => r.status === 200)).toHaveLength(MAX_TURNS);
-    expect(all.filter(r => r.status === 429)).toHaveLength(3);
+    for (let i = 0; i < MAX_TURNS - 1; i++) expect((await designs(lib, gift.token, "an oak")).status).toBe(200);
+    const all = await Promise.all(Array.from({ length: 3 }, () => designs(lib, gift.token, "an oak")));
+    expect(all.filter(r => r.status === 200)).toHaveLength(1);
+    expect((await designs(lib, gift.token, "another oak")).status).toBe(429);
+    expect((await session(lib, gift.token)).status).toBe(429);
   });
 
-  it("refuses oversized and empty words", async () => {
+  it("refuses oversized and invalid designs", async () => {
     const lib = local();
     const gift = await minted(lib);
-    expect((await designs(lib, gift.token, "")).status).toBe(400);
-    expect((await designs(lib, gift.token, "x".repeat(501))).status).toBe(400);
-    const big = await lib.call(`gifts/${gift.token}/design`, { method: "POST", body: "x".repeat(5000) });
-    expect(big.status).toBe(413);
+    for (const design of [{}, { rows: [null] }, { species: "no such tree" }, { newSpecimen: "yes" }])
+      expect((await draft(lib, gift.token, { revision: 0, design })).status).toBe(400);
+    expect((await draft(lib, gift.token, { words: "x".repeat(5000) })).status).toBe(413);
   });
 
-  it("refuses with 503 in production when no model key is configured, keeping the turn", async () => {
-    const lib = local({ LOCAL_DEV: undefined });
-    const gift = await minted(lib, { Authorization: "Bearer test-admin" });
-    expect((await designs(lib, gift.token, "an oak")).status).toBe(503);
-    expect((await (await lib.call("gifts/" + gift.token)).json()).turnsLeft).toBe(MAX_TURNS);
-  });
-
-  it("checks every row a model returns and drops what the catalogue refuses", async () => {
-    const lib = local({ ANTHROPIC_API_KEY: "test-key" });
-    const answer = { species: "japanese-maple", age: 500, newSpecimen: false, reply: "Ein Ahorn!", clue: "Rot im Tal.",
+  it("rechecks even a direct draft, saving only admitted rows and its own seed", async () => {
+    const lib = local();
+    const gift = await minted(lib);
+    const first = await (await lib.call("gifts/" + gift.token)).json();
+    const design = { species: "japanese-maple", age: 500, seed: -1,
       rows: [{ path: "/material/barkRed", value: 7 }, { path: "/traits/wood/density", value: 1 },
         { path: "/element/lobeCount", value: 4.6 }, { path: "/canopy/size", value: "big" }] };
-    const fetch = vi.fn(async () => Response.json({ stop_reason: "end_turn",
-      content: [{ type: "text", text: JSON.stringify(answer) }] }));
-    vi.stubGlobal("fetch", fetch);
-    const gift = await minted(lib);
-    const designed = await (await designs(lib, gift.token, "Ein roter Ahorn")).json();
-    expect(designed).toMatchObject({ species: "japanese-maple", reply: "Ein Ahorn!", clue: "Rot im Tal.", offline: false });
-    // Out of range or of the wrong type is dropped, not moved inside: the
-    // maple keeps its own age and bark, and a count rounds.
+    const designed = await (await draft(lib, gift.token, { design, revision: 0, clue: "Rot im Tal." })).json();
+    expect(designed).toMatchObject({ species: "japanese-maple", clue: "Rot im Tal.", seed: first.seed });
     const maple = CATALOGUE.find(e => e.id === "japanese-maple")!.family;
     expect(designed.family.age).toBe(maple.age);
     expect(designed.family.material.barkRed).toBe(maple.material.barkRed);
     expect(designed.family.canopy.size).toBe(maple.canopy.size);
     expect(designed.family.element.lobeCount).toBe(5);
-    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://api.anthropic.com/v1/messages");
-    expect((init.headers as Record<string, string>)["x-api-key"]).toBe("test-key");
+    expect((await draft(lib, gift.token, { revision: 1, carving })).status).toBe(200);
+    expect(await (await lib.call("gifts/" + gift.token)).json()).toMatchObject({
+      carving, revision: 2, turnsLeft: MAX_TURNS - 1, family: designed.family,
+    });
+  });
+});
+
+const channelUrl = "https://chnl.dev/amber-lynx-4k9#" + "A".repeat(22);
+const platform = { CHNL_PLATFORM_TOKEN: "pk_test", CHNL_PLATFORM_DESK: "trees" };
+const ready = {
+  session_id: "ses.trees.example", status: "ready", expected_max_peers: 2, channel_url: channelUrl,
+  deadline_at: "2030-12-24T00:00:00Z", channel_expires_at: "2030-12-24T01:00:00Z",
+};
+
+describe("gift sessions", () => {
+  it("allows offline keywords only in local dev and requires admin for a direct invite", async () => {
+    const lib = local();
+    const gift = await minted(lib);
+    expect(await (await session(lib, gift.token)).json()).toEqual({ mode: "local_dev" });
+    const patch = (url: unknown, headers = {}) => lib.call(`admin/gifts/${gift.id}/channel`, {
+      method: "PATCH", headers, body: JSON.stringify({ channelUrl: url }),
+    });
+    const admin = { Authorization: "Bearer test-admin" };
+    expect((await patch(channelUrl)).status).toBe(401);
+    expect((await patch(channelUrl.replace("chnl.dev", "wrong.test"), admin)).status).toBe(400);
+    expect((await patch(channelUrl, admin)).status).toBe(204);
+    lib.env.LOCAL_DEV = undefined;
+    expect(await (await session(lib, gift.token)).json()).toEqual({ mode: "chnl", channelUrl });
+    expect(await (await lib.call("gifts/" + gift.token)).text()).not.toContain(channelUrl);
+    expect((await patch(null, admin)).status).toBe(204);
+    expect((await session(lib, gift.token)).status).toBe(503);
   });
 
-  it("falls back to the keyword reading when a model answers without JSON, and refunds a failed call", async () => {
-    const lib = local({ OPENAI_API_KEY: "k", LOCAL_DEV: undefined });
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ choices: [{ message: { content: "I cannot." } }] })));
-    const gift = await minted(lib, { Authorization: "Bearer test-admin" });
-    const designed = await (await designs(lib, gift.token, "a birch")).json();
-    expect(designed).toMatchObject({ species: "silver-birch", offline: true });
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("down", { status: 500 })));
-    expect((await designs(lib, gift.token, "a pine")).status).toBe(502);
-    expect((await (await lib.call("gifts/" + gift.token)).json()).turnsLeft).toBe(MAX_TURNS - 1);
+  it("dispatches Mode A with just the gift ID and returns the two-peer invite once without storage", async () => {
+    const lib = local(platform);
+    const gift = await minted(lib);
+    const fetch = vi.fn(async () => Response.json(ready, { status: 201 }));
+    vi.stubGlobal("fetch", fetch);
+    const response = await session(lib, gift.token);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toEqual({ mode: "chnl", sessionId: ready.session_id, channelUrl,
+      deadlineAt: ready.deadline_at, expiresAt: ready.channel_expires_at });
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://platform.chnl.dev/v1/sessions");
+    expect(init.headers).toMatchObject({ Authorization: "Bearer pk_test" });
+    expect(JSON.parse(String(init.body))).toEqual({
+      desk: "trees", customer_id: "gift:" + gift.id, summary: "Telperion gift tree design session",
+      client_meta: { app_version: "telperion-gift", os: "other" },
+    });
+    expect(JSON.stringify(lib.sql.prepare("SELECT * FROM gifts").all())).not.toContain(channelUrl);
+  });
+
+  it.each([403, 429, 503, 504])("handles %s without leaking upstream text or falling back", async status => {
+    const lib = local(platform);
+    const gift = await minted(lib);
+    vi.stubGlobal("fetch", async () => new Response(channelUrl, { status, headers: { "Retry-After": "12" } }));
+    const response = await session(lib, gift.token);
+    expect(response.status).toBe(status);
+    if (status === 429) expect(response.headers.get("Retry-After")).toBe("12");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.text()).not.toContain(channelUrl);
+  });
+
+  it("rejects group rooms, invalid invites, unready sessions and wrong token types", async () => {
+    const lib = local(platform);
+    const gift = await minted(lib);
+    for (const invalid of [{ expected_max_peers: 3 }, { channel_url: "invalid" }, { status: "dispatching" }]) {
+      vi.stubGlobal("fetch", async () => Response.json({ ...ready, ...invalid }, { status: 201 }));
+      expect((await session(lib, gift.token)).status).toBe(502);
+    }
+    lib.env.CHNL_PLATFORM_TOKEN = "rt_test";
+    expect((await session(lib, gift.token)).status).toBe(503);
   });
 });
 
@@ -184,6 +239,7 @@ describe("planting", () => {
     expect(planted).toMatchObject({ status: "planted", landscapeUrl: "/landscape", finderUrl: "/landscape?gift=" + gift.id });
     expect((await plants(lib, gift.token)).status).toBe(409);
     expect((await designs(lib, gift.token, "an oak")).status).toBe(409);
+    expect((await session(lib, gift.token)).status).toBe(409);
     const valley = await lib.call("landscape/gifts");
     expect(valley.headers.get("Cache-Control")).toMatch(/max-age/);
     const { gifts } = await valley.json();
@@ -220,14 +276,12 @@ describe("planting", () => {
     expect((await plants(lib, gift.token, { ...details, revision: 2 })).status).toBe(201);
   });
 
-  it("tells two overlapping designs apart by the revision each saved", async () => {
+  it("refuses a concurrent design based on a stale revision", async () => {
     const lib = local();
     const gift = await minted(lib);
     const [oak, willow] = await Promise.all([designs(lib, gift.token, "an oak"), designs(lib, gift.token, "a weeping willow")]);
-    const revisions = [(await oak.json()).revision, (await willow.json()).revision].sort();
-    expect(revisions).toEqual([1, 2]);
-    expect((await plants(lib, gift.token, { ...details, revision: 1 })).status).toBe(409);
-    expect((await plants(lib, gift.token, { ...details, revision: 2 })).status).toBe(201);
+    expect([oak.status, willow.status].sort()).toEqual([200, 409]);
+    expect((await plants(lib, gift.token, { ...details, revision: 1 })).status).toBe(201);
   });
 
   it("removes the face it stored when the snapshot cannot be stored", async () => {

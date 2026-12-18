@@ -10,8 +10,9 @@
  * only the processed 512 × 512 carving map and a snapshot arrive here.
  * ------------------------------------------------------------------ */
 
-import { design, provider } from "./gift-design";
-import { applyDesign, DEFAULT_SPECIES, speciesId } from "./gift-rows";
+import { parseInvite } from "../apps/gift/chnl/url";
+import { openSession } from "./gift-session";
+import { applyDesign, DEFAULT_SPECIES, speciesId, type Design } from "./gift-rows";
 import { webpSize } from "./gift-webp";
 import { admin, loopback, type Env } from "./publish";
 import { Refusal, validateFamily } from "./schema";
@@ -20,7 +21,7 @@ export const MAX_TURNS = 15;
 export const GIFT_SLOTS = 16;
 export const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const NO_STORE = { "Cache-Control": "no-store" };
-const LIMITS = { words: 500, json: 4 * 1024, face: 256 * 1024, preview: 512 * 1024 };
+const LIMITS = { json: 4 * 1024, face: 256 * 1024, preview: 512 * 1024 };
 
 type Row = Record<string, string | number | null>;
 
@@ -120,35 +121,71 @@ function words(value: unknown, field: string, max: number) {
   return value.trim();
 }
 
-export async function designTurn(request: Request, env: Env, token: string) {
-  const asked = words(json(await capped(request, LIMITS.json)).words, "words", LIMITS.words);
-  if (!asked) throw new Refusal("Describe your tree");
-  if (!provider(env) && env.LOCAL_DEV !== "true") throw new Refusal("Tree designer is not configured", 503);
-  const row = await env.DB.prepare(`UPDATE gifts SET design_turns=design_turns+1,updated_at=?
-    WHERE token_hash=? AND status!='planted' AND design_turns<? RETURNING *`)
-    .bind(Date.now(), await hash(token), MAX_TURNS).first();
-  if (!row) {
-    const gift = await find(env, token);
-    throw gift.status === "planted" ? new Refusal("This tree is already planted", 409)
-      : new Refusal("No design turns left. Plant your tree.", 429);
+export async function assignChannel(request: Request, env: Env, id: string) {
+  if (!await admin(request, env)) throw new Refusal("Unauthorized", 401);
+  const { channelUrl } = json(await capped(request, LIMITS.json));
+  if (channelUrl !== null && (typeof channelUrl !== "string" || !parseInvite(channelUrl)))
+    throw new Refusal("Invalid channel invite");
+  const saved = await env.DB.prepare("UPDATE gifts SET chnl_url=?,updated_at=? WHERE id=? AND status!='planted'")
+    .bind(channelUrl, Date.now(), id).run();
+  if (!saved.meta.changes) {
+    const gift = await env.DB.prepare("SELECT id FROM gifts WHERE id=?").bind(id).first();
+    if (!gift) throw new Refusal("Gift unavailable", 404);
+    throw new Refusal("This tree is already planted", 409);
   }
-  const current = {
-    family: parsed(row.family_json), seed: Number(row.seed),
-    species: speciesId(row.favorite_tree) ?? DEFAULT_SPECIES,
-  };
-  let answer;
-  try { answer = await design(asked, current, env); }
-  catch (error) {
-    await env.DB.prepare("UPDATE gifts SET design_turns=design_turns-1 WHERE id=? AND design_turns>0").bind(String(row.id)).run();
-    throw error;
+  return new Response(null, { status: 204, headers: NO_STORE });
+}
+
+async function editable(env: Env, token: string) {
+  const row = await find(env, token);
+  if (row.status === "planted") throw new Refusal("This tree is already planted", 409);
+  return row;
+}
+
+export async function giftSession(env: Env, token: string) {
+  const row = await editable(env, token);
+  if (Number(row.design_turns) >= MAX_TURNS) throw new Refusal("No design turns left. Plant your tree.", 429);
+  return openSession(env, String(row.id), row.chnl_url);
+}
+
+function checkedDesign(input: unknown): Design {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Refusal("Invalid design");
+  const { species, age, rows, newSpecimen } = input as Design;
+  if ((species !== undefined && !speciesId(species)) || (age !== undefined && !Number.isFinite(age)) ||
+      (newSpecimen !== undefined && typeof newSpecimen !== "boolean") ||
+      (rows !== undefined && (!Array.isArray(rows) || rows.some(r => typeof r?.path !== "string"))) ||
+      !(species || age || newSpecimen || rows?.length)) throw new Refusal("Invalid design");
+  return { species, age, rows, newSpecimen };
+}
+
+/** Rebuild the tree from allowed changes. The client never supplies a
+ *  complete family. Moving the carving alone costs no design turn. */
+export async function draft(request: Request, env: Env, token: string) {
+  const row = await editable(env, token);
+  const data = json(await capped(request, LIMITS.json));
+  const stale = () => new Refusal("Your tree changed in another window. Reload to see it.", 409);
+  if (data.revision !== row.revision) throw stale();
+  const carving = data.carving == null ? null : JSON.stringify(carvingWindow(data.carving));
+  let saved;
+  if (data.design === undefined) {
+    if (!carving || !row.family_json) throw new Refusal("Design your tree first");
+    saved = await env.DB.prepare(`UPDATE gifts SET carving_json=?,updated_at=?,revision=revision+1
+      WHERE id=? AND status='draft' AND revision=? RETURNING *`)
+      .bind(carving, Date.now(), row.id, row.revision).first();
+  } else {
+    if (Number(row.design_turns) >= MAX_TURNS) throw new Refusal("No design turns left. Plant your tree.", 429);
+    const { family, species } = applyDesign(checkedDesign(data.design), {
+      family: parsed(row.family_json), seed: Number(row.seed), species: speciesId(row.favorite_tree) ?? DEFAULT_SPECIES,
+    });
+    const clue = words(data.clue, "clue", 200) || String(row.clue);
+    saved = await env.DB.prepare(`UPDATE gifts SET status='draft',family_json=?,seed=?,age=?,favorite_tree=?,
+      clue=?,carving_json=?,revision=revision+1,design_turns=design_turns+1,updated_at=?
+      WHERE id=? AND status!='planted' AND revision=? AND design_turns<? RETURNING *`)
+      .bind(JSON.stringify(family), family.skeleton.seed, family.age, species, clue, carving,
+        Date.now(), row.id, row.revision, MAX_TURNS).first();
   }
-  const { family, species } = applyDesign(answer, current);
-  const clue = answer.clue || String(row.clue);
-  const saved = await env.DB.prepare(`UPDATE gifts SET status='draft',family_json=?,seed=?,age=?,favorite_tree=?,
-    clue=?,revision=revision+1,updated_at=? WHERE id=? AND status!='planted' RETURNING *`)
-    .bind(JSON.stringify(family), family.skeleton.seed, family.age, species, clue, Date.now(), String(row.id)).first();
-  if (!saved) throw new Refusal("This tree is already planted", 409);
-  return Response.json({ ...view(saved), reply: answer.reply, offline: answer.offline }, { headers: NO_STORE });
+  if (!saved) throw stale();
+  return Response.json(view(saved), { headers: NO_STORE });
 }
 
 /** The carving window on the trunk, in metres and radians, as the renderer admits it. */
@@ -213,7 +250,7 @@ export async function plant(request: Request, env: Env, token: string) {
   try {
     await env.THUMBS.put(faceKey, face);
     if (previewKey) await env.THUMBS.put(previewKey, preview);
-    planted = await env.DB.prepare(`UPDATE gifts SET status='planted',carving_json=?,face_key=?,preview_key=?,
+    planted = await env.DB.prepare(`UPDATE gifts SET status='planted',chnl_url=NULL,carving_json=?,face_key=?,preview_key=?,
       recipient_name=?,dedication=?,planted_at=?,updated_at=? WHERE id=? AND status='draft' AND revision=?
       RETURNING *`)
       .bind(JSON.stringify(carving), faceKey, previewKey, name, dedication, now, now, String(gift.id),

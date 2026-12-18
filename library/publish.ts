@@ -1,4 +1,3 @@
-import type { DesignerEnv } from "./gift-design";
 import { Refusal } from "./schema";
 import { upload } from "./upload";
 
@@ -9,7 +8,9 @@ interface Statement {
   all(): Promise<Result>;
   first(): Promise<Result["results"][number] | null>;
 }
-export interface Env extends DesignerEnv {
+export interface Env {
+  CHNL_PLATFORM_TOKEN?: string;
+  CHNL_PLATFORM_DESK?: string;
   DB: { prepare(sql: string): Statement; batch(statements: Statement[]): Promise<Result[]> };
   THUMBS: {
     put(key: string, data: Uint8Array): Promise<unknown>;

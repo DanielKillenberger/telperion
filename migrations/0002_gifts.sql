@@ -14,6 +14,7 @@ CREATE TABLE gifts (
   -- Bumped by every saved design: the one a planting page grew must still be it.
   revision INTEGER NOT NULL DEFAULT 0,
   family_json TEXT,
+  chnl_url TEXT, -- admin-supplied direct invite only, never a platform session
   seed INTEGER NOT NULL,
   age INTEGER,
   carving_json TEXT,

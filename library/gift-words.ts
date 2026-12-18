@@ -1,11 +1,10 @@
 /* ------------------------------------------------------------------ *
  * THE OFFLINE DESIGNER
  *
- * Local development has no model key, so words map to a design by
+ * Local development can run without a channel, so words map to a design by
  * keywords alone: a species from the first name it recognises, then
  * nudges for form, colour, bloom and age. Deterministic: the same words
- * on the same tree give the same design. Production never uses it; with
- * no key there the designer refuses (`gift-design.ts`).
+ * on the same tree give the same design. Production never uses it.
  * ------------------------------------------------------------------ */
 
 import type { Family } from "../src/browser/parameters.generated";

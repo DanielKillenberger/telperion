@@ -23,3 +23,5 @@ The fresh worktree had no built field entry. An 8 GB queue request for another p
 ## 2026-12-19 00:55 — Preview queue
 
 The gift preview waited over 30 seconds for a 2 GB queue slot beside the other builds. I used the wait for CLI and test work. Staggering the preview after sibling builds would avoid contention.
+- 19 Dec 2026. Installing the gift workspace dependencies waited 30 seconds for the 8 GB queue, then ran in 3 seconds. A smaller measured allowance for dependency-only installs could reduce the wait.
+- 19 Dec 2026. Gift-only typecheck and tests waited over 30 seconds on the same reservation. Using a smaller scope for these narrow checks.

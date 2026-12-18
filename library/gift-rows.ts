@@ -131,9 +131,9 @@ export function nextSeed(seed: number) {
 }
 
 /** The current values of every design row, for a model's context. */
-export function designState(family: Family) {
+export function designState(family: Family | null) {
   return DESIGN_ROWS.map(({ parameter: p, window }) => ({
-    path: p.path, value: readRow(family, p.path) ?? null, window, kind: p.kind,
+    path: p.path, value: family ? readRow(family, p.path) ?? null : null, window, kind: p.kind,
     meaning: p.meaning.split(/(?<=\.)\s/)[0],
   }));
 }

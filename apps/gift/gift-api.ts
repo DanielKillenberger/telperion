@@ -1,4 +1,5 @@
 /* The gift page's calls to `library/gifts.ts`, typed as the server answers. */
+import type { Design } from "../../library/gift-rows";
 import type { Family } from "telperion";
 
 /** Where the face sits on the trunk, in the tree's metres and radians. */
@@ -32,10 +33,9 @@ export interface GiftState {
   finderUrl: string | null;
 }
 
-export interface Designed extends GiftState {
-  reply: string;
-  offline: boolean;
-}
+export type Session = { mode: "local_dev" } | {
+  mode: "chnl"; channelUrl: string; sessionId?: string; deadlineAt?: string; expiresAt?: string;
+};
 
 export class GiftError extends Error {
   constructor(message: string, readonly status: number) { super(message); }
@@ -52,8 +52,13 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const loadGift = (token: string) => call<GiftState>(encodeURIComponent(token));
 
-export const designGift = (token: string, words: string) => call<Designed>(`${encodeURIComponent(token)}/design`, {
-  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ words }),
+export const startSession = (token: string) =>
+  call<Session>(`${encodeURIComponent(token)}/session`, { method: "POST", cache: "no-store" });
+
+export const saveDraft = (token: string, data: {
+  revision: number; design?: Design; clue?: string; carving?: Carving;
+}) => call<GiftState>(`${encodeURIComponent(token)}/draft`, {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
 });
 
 /** Plants the designed tree: the details, the carving map and a snapshot,
