@@ -91,7 +91,7 @@ fn fruit_shadow(@builtin(instance_index) id: u32, @location(0) position: vec3f) 
     if (fruit_sun.at_rest == 0.0 && (u.wind.z > 0.0 || u.contact.x > 0.0)) { // FRUIT
         let seat = unit_seat(unit_rachis(id), u.leaf_box_min.xyz, u.leaf_box_extent.xyz); // FRUIT
         let idx = min(foliage_limbs[min(id,arrayLength(&foliage_limbs)-1u)], arrayLength(&limbs)-1u); // FRUIT
-        let pose = blend_far_wind(seat, eval_limb(seat, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z); // FRUIT
+        let pose = blend_far_wind(seat, eval_bearer(seat, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z); // FRUIT
         world = pose.pos + qrot(pose.rot, world - seat); // FRUIT
     } // FRUIT
     return fruit_sun.projection * vec4f(world, 1); // FRUIT
