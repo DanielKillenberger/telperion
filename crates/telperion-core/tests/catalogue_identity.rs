@@ -98,7 +98,8 @@ fn every_preset_is_the_family_it_was() {
         // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
         // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
         // Subshrub establishment adds dormant basalBudRelease and basalDecumbency on 433–434.
-        10_109_807_517_620_365_171,
+        // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
+        1_593_589_338_842_831_049,
         "{}",
         digest(&text)
     );
@@ -193,7 +194,8 @@ fn every_walk_is_the_walk_it_was() {
         // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
         // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
         // Subshrub establishment adds dormant basalBudRelease and basalDecumbency on 433–434.
-        17_518_170_365_383_665_306,
+        // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
+        5_725_027_803_909_567_836,
         "{}",
         digest(&text)
     );
@@ -252,7 +254,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
         // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
         // Subshrub establishment adds dormant basalBudRelease and basalDecumbency on 433–434.
-        1_619_668_427_050_951_365,
+        // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
+        8_978_982_049_397_788_541,
         "{}",
         digest(&text)
     );
@@ -344,7 +347,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
         // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
         // Subshrub establishment adds dormant basalBudRelease and basalDecumbency on 433–434.
-        8_989_720_972_486_314_896,
+        // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
+        5_485_546_841_013_957_103,
         "{}",
         digest(&text)
     );

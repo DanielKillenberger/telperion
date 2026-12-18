@@ -779,6 +779,24 @@ Expansion of short leafy shoots in the axils of primary leaves.
 - dormant: no shoot leaves or a crown with rosette fronds
 - blend: linear; tuning: `axillary_flush` (how strongly secondary blades expand in each leaf axil), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/canopy/apicalTuft`
+
+Share of active shoot growth at free leafy tips. Rising values taper fine terminal wood and tuck smaller emerging leaves along the axis.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Canopy site, rank 19, as invalid input `apical tuft`
+- blend: linear; tuning: `apical_tuft` (how strongly free leafy shoots taper into emerging foliage), window its bounds (validated bound), steps 0.15 and 0.3
+
+### `/canopy/basalShedding`
+
+Fraction of grown height over which shoots shed basal foliage. The lowest fifth is bare. Retention and leaf size rise toward the top of the zone. Zero preserves every station.
+
+- real, share of height, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Canopy site, rank 20, as invalid input `basal shedding`
+- blend: linear; tuning: `basal_shedding` (how far above the soil shoots shed their lower leaves), window its bounds (validated bound), steps 0.05 and 0.15
+
 ### `/canopy/maxInstances`
 
 Hard total budget. Exceeding it returns an error, never partial foliage.
