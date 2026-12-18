@@ -1110,6 +1110,12 @@
     "reason": "A plan of a crown alone carries each leaflet's whole reach in its box, so its blade, rachis and seat are none (fn-277); it limits no generated population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/plan.rs",
+    "site": "if zone > 0 . {",
+    "classification": "parameter",
+    "reason": "Only a positive shedding zone requires evaluating station height. The tree has already grown."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
     "site": ". clamp ( 0 . 002 , 0 . 005 )",
     "classification": "algorithm",
@@ -1336,6 +1342,12 @@
     "site": "for row in 0 . . 3 {",
     "classification": "algorithm",
     "reason": "The three rows of one basis column of a leaf transform; a column has three."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/shoot.rs",
+    "site": "if zone < = 0 . | | y > = zone {",
+    "classification": "parameter",
+    "reason": "Outside the basal shedding zone the full leaf survives. This only changes post-growth foliage."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/station.rs",
@@ -1738,6 +1750,42 @@
     "site": "if val < = lo | | val > = hi | | delta = = 0 . 0 {",
     "classification": "numeric",
     "reason": "Endpoint dormancy and zero-delta guard for bounded hyperbolic genotype perturbation inside declared catalogue bounds (across-seed-botanical-diversity)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Normalize opposite phyllotaxis as a fraction in the span blend."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Interpolate the paired placement weight across the blade area ratio transition."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 0 . 05 * tile_share )",
+    "classification": "numeric",
+    "reason": "Use the larger reduction in axial step for flattened and paired sprays."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 0 . 41 * tile_share )",
+    "classification": "numeric",
+    "reason": "Choose the more flexible scale fit for flattened and paired sprays."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 0 . 55 * tile_share )",
+    "classification": "numeric",
+    "reason": "Choose the shorter minimum bearing length for flattened and paired sprays."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( slot + 1 )",
+    "classification": "numeric",
+    "reason": "Keep the current slot in its computed half-open span despite roundoff at a boundary."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
@@ -2485,6 +2533,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Normalize the opposite leaf share for both blade sizes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": "if base . indices [ strip . start ] as usize > = start + 10 {",
+    "classification": "algorithm",
+    "reason": "A petiole strip already copied beyond the connector's ten vertices remains attached when a fascicle joins a spray. This checks mesh layout and limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -2509,9 +2569,33 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". max ( 1 )",
+    "site": ". max ( 1 . )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "Positive denominator for the fraction of a spiral along the shoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". max ( 1 . )",
+    "classification": "numeric",
+    "reason": "Positive denominator for the fraction of paired nodes along the shoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "The last partial blade stays at or below the shoot tip."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A fractional last blade grows to full length as its share reaches one."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A developing pair shares a position within the shoot."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
@@ -2812,6 +2896,12 @@
     "site": "if z_clear < = 0 . 25 | | z > = z_clear {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Ground clearance scales with hydraulic height below 2 m and stays at tree scale above it. No growth or population is capped."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
@@ -3646,12 +3736,6 @@
     "site": "if socket_height < = 0 . | | height < = 0 . {",
     "classification": "algorithm",
     "reason": "An aerial socket and its original path must begin above the local soil surface."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/stage.rs",
-    "site": "if let Some ( n ) = count . filter ( | & n | n > 1 & & pinna : : active ( & input . canopy , & input . element ) ) {",
-    "classification": "algorithm",
-    "reason": "Only a grouped shoot has a compound leaf to divide. The original area still allocates all its sites."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface.rs",

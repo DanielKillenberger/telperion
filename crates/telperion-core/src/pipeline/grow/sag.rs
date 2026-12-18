@@ -564,15 +564,21 @@ fn sag_into(
         // Ground contact acts on the lower wood surface and the fine shoot
         // extending beyond the tip. A descending branch must level out over
         // that remaining reach rather than pile its centerline onto the plane.
-        // Reiterated basal stems emerge from the root collar near ground level,
-        // so their clearance relaxes smoothly toward the ground plane (`0.0`) with `reit`.
-        let base_clearance = 0.25 + (s.section / std::f64::consts::PI).sqrt();
-        let clearance = if reit > 0.0 {
-            base_clearance * (1.0 - reit)
+        // Keep the bark above soil even where a decumbent cane is
+        // released from the usual clearance for lateral branches.
+        let radius = (s.section / std::f64::consts::PI).sqrt();
+        let base_clearance = 0.25 * traits.clearance_scale() + radius;
+        let clearance = if s.order == 0 {
+            radius
         } else {
-            base_clearance
+            base_clearance * (1. - reit) + radius * reit * traits.basal_decumbency
         };
-        if s.order > 0 && s.length > 1e-9 && tip_pos[2] < clearance + traits.fine_shoot_len_m {
+        let contact = if s.order == 0 {
+            traits.basal_decumbency
+        } else {
+            1.
+        };
+        if contact > 0. && s.length > 1e-9 && tip_pos[2] < clearance + traits.fine_shoot_len_m {
             let cur_dir = unit_or(sub(tip_pos, base_pos), mat_vec(&r_here, h_v));
             let room = base_pos[2] - clearance;
             let reach = if room > 0.0 {
@@ -591,7 +597,7 @@ fn sag_into(
                 cur_dir[2]
             };
             if need_z > cur_z {
-                let lift_ang = need_z.asin_fixed() - cur_z.asin_fixed();
+                let lift_ang = contact * (need_z.asin_fixed() - cur_z.asin_fixed());
                 if lift_ang > 1e-9 {
                     let lift_ax = unit_or(cross(cur_dir, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);
                     let r_lift = rot_axis_angle(lift_ax, lift_ang);

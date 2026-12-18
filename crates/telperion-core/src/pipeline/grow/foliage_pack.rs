@@ -18,6 +18,25 @@ use crate::{Error, Result};
 
 const TAG_LEAF: u64 = 0x4C45_4146;
 
+/// Placement follows the grouping ratio of the undivided blade, even when
+/// a fascicle or divided leaf changes the area of the drawn element.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct SprayAxis {
+    pub length: f64,
+    pub tile_share: f64,
+}
+
+impl SprayAxis {
+    pub(crate) fn new(length: f64, ratio: f64, opposite: f64) -> Self {
+        let tile_share = if length > 0. {
+            opposite.clamp(0., 1.) * ((ratio - 7.5) / 4.5).clamp(0., 1.)
+        } else {
+            0.
+        };
+        Self { length, tile_share }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CarriedSpan {
     /// Distal node of a realized shoot. Its parent is the proximal end.
@@ -234,6 +253,18 @@ fn raw_shade_allometry(sky_vis: f64) -> f64 {
     1.10 - 0.20 * sky_vis.clamp(0.0, 1.0)
 }
 
+// Within a bearer, length weighting gives long spans their share of the
+// slots. Measure length in spray units so intermediate blends are unitless.
+#[cfg(feature = "geometry")]
+fn span_weight(weight: f64, sl: f64, ramp: f64, extent: f64, tile: f64, share: f64) -> f64 {
+    let w = weight * ((1.0 - tile) + tile * ramp);
+    if share == 0. {
+        w
+    } else {
+        w * (1. + share * (sl / extent - 1.))
+    }
+}
+
 /// Crown-wide RMS normalization factor for `raw_shade_allometry` so total modeled
 /// optical leaf area (`sum(sc^2)`) stays conserved and invariant to `prefix` thinning.
 #[cfg(feature = "geometry")]
@@ -247,7 +278,8 @@ fn compute_allometry_norm(
     elem_y_max: f64,
     axis_length: f64,
     sc_unit: f64,
-    round: f64,
+    tile: f64,
+    tile_share: f64,
     min_sl_mult: f64,
     min_fit: f64,
 ) -> f64 {
@@ -271,7 +303,7 @@ fn compute_allometry_norm(
             } else {
                 1.10 + 0.04 * rel_sc
             };
-        let base_sc = raw_sc * (1.0 - round) + needle_sc * round;
+        let base_sc = raw_sc * (1.0 - tile) + needle_sc * tile;
         let mut sum_w = 0.0_f64;
         let mut b_base = 0.0_f64;
         let mut b_mod = 0.0_f64;
@@ -286,7 +318,7 @@ fn compute_allometry_norm(
             } else {
                 (sl - min_sl) / ramp_w
             };
-            let w_sp = sp.weight * ((1.0 - round) + round * len_ramp);
+            let w_sp = span_weight(sp.weight, sl, len_ramp, elem_y_max, tile, tile_share);
             if w_sp <= 0.0 {
                 continue;
             }
@@ -301,7 +333,7 @@ fn compute_allometry_norm(
             } else {
                 1.0
             };
-            let sc0 = base_sc * (1.0 - round * (1.0 - fit_sc)) * crown.season_leaf_scale;
+            let sc0 = base_sc * (1.0 - tile * (1.0 - fit_sc)) * crown.season_leaf_scale;
             let mid = start.lerp(end, 0.5);
             let m = raw_shade_allometry(tree.sample_sky_visibility(mid));
             let (s_base, s_mod) = if axis_length > 0.0 {
@@ -339,14 +371,20 @@ pub fn place_carried_sprays(
     tree: &crate::tree::Tree,
     crown: &CarriedCrown,
     element: &Element,
-    axis_length: f64,
+    SprayAxis {
+        length: axis_length,
+        tile_share,
+    }: SprayAxis,
     scale_appress: f64,
     spray_flatten: f64,
     reference: Reference,
     max_instances: usize,
     prefix: f64,
     opposite_leaves: f64,
+    (tuft_share, zone): (f64, f64),
     mut owners: Option<&mut Vec<u32>>,
+    mut coverage: Option<&mut [f32]>,
+    mut axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
 ) -> Result<Instances> {
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
         return Ok(Instances::new(reference));
@@ -372,21 +410,9 @@ pub fn place_carried_sprays(
     } else {
         spray_flatten
     };
-    let step_mult = if spray_act == 0.0 {
-        0.90
-    } else {
-        0.90 - 0.40 * spray_act
-    };
-    let min_sl_mult = if spray_act == 0.0 {
-        0.95
-    } else {
-        0.95 - 0.48 * spray_act
-    };
-    let min_fit = if spray_act == 0.0 {
-        0.86
-    } else {
-        0.86 - 0.36 * spray_act
-    };
+    let step_mult = 0.90 - (0.40 * spray_act).max(0.05 * tile_share);
+    let min_sl_mult = 0.95 - (0.48 * spray_act).max(0.55 * tile_share);
+    let min_fit = 0.86 - (0.36 * spray_act).max(0.41 * tile_share);
     // The natural tree's count at every scale (S1): the scale enlarges each
     // spray, never the number of them. Only the caller's own ceiling refuses.
     let raw_budget = (crown.total_leaf / elem_area).round();
@@ -404,6 +430,7 @@ pub fn place_carried_sprays(
     } else {
         element.section_roundness
     };
+    let tile = round + tile_share * (1. - round);
     let mut elem_y_max = 0.0_f64;
     for p in &element.positions {
         if p.y > elem_y_max {
@@ -417,9 +444,9 @@ pub fn place_carried_sprays(
         .max(axis_length);
     let sc_unit = if crown.scale > 1e-6 { crown.scale } else { 1.0 };
     let (counts_raw, eff_raw) = allocate_counts(&crown.bearers, crown.total_leaf, budget);
-    let counts = if round <= 0.0 {
+    let counts = if tile <= 0.0 {
         counts_raw
-    } else if round >= 1.0 {
+    } else if tile >= 1.0 {
         allocate_conifer_spans(
             tree,
             sc_unit,
@@ -430,8 +457,7 @@ pub fn place_carried_sprays(
             min_sl_mult,
         )
     } else {
-        // Blend allocation continuously by `round` (`section_roundness`) so
-        // species walks between broadleaf and conifer never jump at 0.5.
+        // Blend optical and length-based allocation before rounding.
         let conif = allocate_conifer_spans(
             tree,
             sc_unit,
@@ -444,7 +470,7 @@ pub fn place_carried_sprays(
         let mut blended = Vec::with_capacity(counts_raw.len());
         let mut sum = 0usize;
         for (a, b) in counts_raw.iter().zip(&conif) {
-            let v = ((1.0 - round) * (*a as f64) + round * (*b as f64)).round() as usize;
+            let v = ((1.0 - tile) * (*a as f64) + tile * (*b as f64)).round() as usize;
             blended.push(v);
             sum += v;
         }
@@ -470,7 +496,9 @@ pub fn place_carried_sprays(
 
     let thinning = prefix < 1.0;
     let full_inst: usize = counts.iter().sum();
-    let total_inst = if thinning {
+    let total_inst = if coverage.is_some() {
+        0
+    } else if thinning {
         ((full_inst as f64) * prefix * 1.05).ceil() as usize + 16
     } else {
         full_inst
@@ -487,7 +515,8 @@ pub fn place_carried_sprays(
             elem_y_max,
             axis_length,
             sc_unit,
-            round,
+            tile,
+            tile_share,
             min_sl_mult,
             min_fit,
         )
@@ -540,7 +569,7 @@ pub fn place_carried_sprays(
             } else {
                 (sl - min_sl) / ramp_w
             };
-            let w_sp = sp.weight * ((1.0 - round) + round * len_ramp);
+            let w_sp = span_weight(sp.weight, sl, len_ramp, elem_y_max, tile, tile_share);
             sum_w += w_sp;
             cum_w.push(sum_w);
         }
@@ -549,7 +578,7 @@ pub fn place_carried_sprays(
         }
         // Rounded foliage must make the same fit decisions before and
         // after thinning, so it uses the exact full-set scale jitters.
-        let sum_j2 = if thinning && round <= 0.0 {
+        let sum_j2 = if thinning && tile <= 0.0 && axils.is_none() {
             // Expected E[j^2] for j ~ Uniform(0.85, 1.15) is 1.0^2 + 0.30^2/12 = 1.0075.
             (n_inst as f64) * 1.0075
         } else {
@@ -576,7 +605,7 @@ pub fn place_carried_sprays(
             } else {
                 1.10 + 0.04 * rel_sc
             };
-        let base_sc = raw_sc * (1.0 - round) + needle_sc * round;
+        let base_sc = raw_sc * (1.0 - tile) + needle_sc * tile;
         let n_sp = b.spans.len();
         let use_inst = n_inst;
         let base_p_eff = traits
@@ -596,18 +625,20 @@ pub fn place_carried_sprays(
 
         for slot in 0..use_inst {
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
-            if crown.season_leaf_keep < 1.0
-                && unit_f64(key_mix(k, 21, 22, 23)) >= crown.season_leaf_keep
-            {
+            // A bud can open before its leaf or keep fruit after leaf fall.
+            let shed = crown.season_leaf_keep < 1.0
+                && unit_f64(key_mix(k, 21, 22, 23)) >= crown.season_leaf_keep;
+            if shed && axils.is_none() {
                 continue;
             }
-            if thinning && round <= 0.0 {
-                full_drawn += 1;
-                if unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
+            let omit = shed || (thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix);
+            if thinning && tile <= 0.0 && zone == 0. {
+                full_drawn += usize::from(!shed);
+                if omit && axils.is_none() {
                     continue;
                 }
             }
-            let j = if thinning && round <= 0.0 {
+            let j = if thinning && tile <= 0.0 {
                 0.85 + 0.30 * unit_f64(key_mix(k, 10, 11, 12))
             } else {
                 jitters[slot]
@@ -651,15 +682,18 @@ pub fn place_carried_sprays(
             } else {
                 1.0
             };
-            let span_fit = 1.0 - round * (1.0 - fit_sc);
+            let span_fit = 1.0 - tile * (1.0 - fit_sc);
             let eff_shoot_world = shoot_world * span_fit;
-            if span_world < eff_shoot_world && unit_f64(key_mix(k, 29, 31, 37)) < round {
+            // A paired tile is fitted exactly below, even on a short tip.
+            if span_world < eff_shoot_world
+                && unit_f64(key_mix(k, 29, 31, 37)) < tile * (1. - tile_share)
+            {
                 continue;
             }
-            if !thinning || round > 0.0 {
-                full_drawn += 1;
+            if zone == 0. && (!thinning || tile > 0.0) {
+                full_drawn += usize::from(!shed);
             }
-            if thinning && round > 0.0 && unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
+            if zone == 0. && omit && axils.is_none() {
                 continue;
             }
             let avail = if span_world > eff_shoot_world {
@@ -677,8 +711,9 @@ pub fn place_carried_sprays(
             };
             let f_broad = if opp > 0.0 {
                 let f_opp = if axis_length > 0.0 {
-                    let s1 = 1.0 - strat;
-                    1.0 - 0.86 * s1 * s1 * s1
+                    // Each composite already carries opposite pairs along its
+                    // own axis. Spread those axes over the whole bearing span.
+                    strat
                 } else {
                     0.14 + 0.85 * strat
                 };
@@ -688,8 +723,7 @@ pub fn place_carried_sprays(
             };
             let f_needle = avail * strat;
             let mut sc = base_sc * j * span_fit * crown.season_leaf_scale;
-            // Roundness blends the optical allocation. Attachment instead
-            // depends on the actual axial extent, including mixed traits.
+            // A spray's support is the distance from its first to last peg.
             let (p, sky_vis) = if axis_length > 0.0 {
                 if has_sky {
                     let v_mid = tree.sample_sky_visibility(start.lerp(end, 0.5));
@@ -697,10 +731,30 @@ pub fn place_carried_sprays(
                         .clamp(ALLOMETRY_MIN, ALLOMETRY_MAX);
                     sc *= allom;
                 }
-                sc = sc.min(span_world / axis_length);
+                let cap = span_world / axis_length;
+                sc = sc.min(cap);
+                let slot_fraction = if tile_share > 0. {
+                    // Count the stratum centres in this span before thinning
+                    // or seasonal loss. The final slot ends at the last peg.
+                    let through = |w: f64| (w / (sum_w / use_inst as f64) + 0.5).floor() as usize;
+                    let first = through(span_lo).min(slot);
+                    let last = through(cum_w[sp_idx]).max(slot + 1);
+                    let slots = last - first;
+                    let t = if slots > 1 {
+                        (slot - first) as f64 / (slots - 1) as f64
+                    } else {
+                        1.
+                    };
+                    let fitted = (cap / slots as f64).min(needle_sc) * crown.season_leaf_scale;
+                    sc += tile_share * (fitted - sc);
+                    t
+                } else {
+                    0.
+                };
                 let room = 1.0 - (sc * axis_length / span_world);
-                let f_needle_fit = avail.min(room) * strat;
-                let f = f_broad * room * (1.0 - round) + f_needle_fit * round;
+                let fit = avail.min(room) * strat;
+                let f_needle_fit = fit + tile_share * (room * slot_fraction - fit);
+                let f = f_broad * room * (1.0 - tile) + f_needle_fit * tile;
                 let p = start.lerp(end, f);
                 let sv = if has_sky {
                     tree.sample_sky_visibility(p)
@@ -709,7 +763,7 @@ pub fn place_carried_sprays(
                 };
                 (p, sv)
             } else {
-                let f = f_broad * (1.0 - round) + f_needle * round;
+                let f = f_broad * (1.0 - tile) + f_needle * tile;
                 let p = start.lerp(end, f);
                 let sv = if has_sky {
                     let v = tree.sample_sky_visibility(p);
@@ -722,6 +776,46 @@ pub fn place_carried_sprays(
                 };
                 (p, sv)
             };
+            let mut tuft = 0.;
+            let mut p = p;
+            if tuft_share > 0. && span_world > 0. {
+                // A composite's last peg stays on the axis as it contracts.
+                let reach = sc * axis_length;
+                tuft = crate::pipeline::foliage::shoot::tuft(
+                    tree,
+                    sp.node as usize,
+                    tuft_share,
+                    (p.distance(start) + reach) / span_world,
+                );
+                sc *= 1. - 0.55 * tuft;
+                p = p.lerp(end, tuft * 0.55);
+            }
+            if zone > 0. {
+                let basal = crate::pipeline::foliage::shoot::basal(
+                    zone,
+                    p.y,
+                    b.seg_key as u32,
+                    slot as u32,
+                );
+                if basal == 0. {
+                    continue;
+                }
+                sc *= basal;
+                full_drawn += usize::from(!shed);
+                if omit && axils.is_none() {
+                    continue;
+                }
+            }
+            // Farthest retained peg, as a fraction of its bearing chord.
+            // Stop here during preflight, before building any instance.
+            if let Some(reach) = &mut coverage {
+                if sc > 0. && span_world > 0. {
+                    let last = (p.distance(start) + sc * axis_length) / span_world;
+                    let at = &mut reach[sp.node as usize];
+                    *at = at.max(last as f32);
+                }
+                continue;
+            }
             let axis = (end - start).normalized();
             let d_tw = [axis.x, -axis.z, axis.y];
             let flank = unit_or(cross([0.0, 0.0, 1.0], d_tw), unit_or(any_perp(d_tw), b.sd));
@@ -809,6 +903,11 @@ pub fn place_carried_sprays(
             } else {
                 unit_or(add(scale(dir_broad, 1.0 - round), scale(d_tw, round)), d_tw)
             };
+            let dir = if tuft > 0. && axis_length <= 0. {
+                unit_or(add(dir, scale(d_tw, 2. * tuft)), d_tw)
+            } else {
+                dir
+            };
             let sc = sc as f32;
 
             let y_ax = to_yup(dir);
@@ -849,6 +948,19 @@ pub fn place_carried_sprays(
             } else {
                 (x_base, z_base)
             };
+            if let Some(buds) = axils.as_deref_mut() {
+                // A composite spray carries its first leaf pair across local X.
+                // Single leaves have already paired in the station allocator.
+                let (leaf, mate) = if axis_length > 0. {
+                    (x_ax, opp)
+                } else {
+                    (y_ax, 0.)
+                };
+                crate::pipeline::foliage::axil(tree, buds, sp.node, k, p, z_ax, leaf, mate)?;
+                if omit {
+                    continue;
+                }
+            }
             let m = [
                 x_ax.x as f32 * sc,
                 x_ax.y as f32 * sc,

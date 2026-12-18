@@ -262,7 +262,9 @@ pub fn build_sink_candidates(
                     traits.opposite_branching
                 };
                 let (m_full, n_bl) = if pa_lat < 1.0 && l_lat_full >= mc.min_flush_m {
-                    let m_base = m_lat_cap * traits.crown_lateral_keep(relay, stem_weight, tip[2]);
+                    let m_base = m_lat_cap
+                        * (1. + s.early_release(&arena.reiter, reit, traits))
+                        * traits.crown_lateral_keep(relay, stem_weight, tip[2]);
                     let m_eff = if opp > 0.0 {
                         m_base * (1.0 + opp)
                     } else {
@@ -371,7 +373,12 @@ pub fn build_sink_candidates(
                 let wood_sec = (s.section - arena.seg_storage(i)).max(0.0);
                 let diam_wood = 2.0 * (wood_sec / std::f64::consts::PI).sqrt();
                 let bark_gate = (-diam_wood / (1.5 * mc.d_bark_m)).exp_fixed();
-                let flush_units = s.length / traits.shoot_max_m;
+                // The initial flush retains its bud complement as internodes shorten.
+                let flush_units = if i == 0 && traits.basal_bud_release > 0. {
+                    s.length / (traits.shoot_max_m * traits.establishment(1.))
+                } else {
+                    s.length / traits.shoot_max_m
+                };
                 let p_b = traits.branch_activity()
                     * traits.basitony
                     * flush_units
@@ -426,7 +433,8 @@ pub fn build_sink_candidates(
                 let l_cap_epi = traits.shoot_max_m
                     * v_epi
                     * g_mid
-                    * summer.extension_factor(i, mid_path, traits);
+                    * summer.extension_factor(i, mid_path, traits)
+                    * traits.establishment(reit);
                 if l_cap_epi >= mc.min_flush_m {
                     let e_k = ((p_mid - c_be_mid) / traits.p_max).clamp(0.0, 1.0);
                     let n_be =

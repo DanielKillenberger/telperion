@@ -65,6 +65,17 @@ describe("Camera", () => {
 });
 
 describe("MCP tools", () => {
+  it("reports natural flowering unless an enabled age overrides it", async () => {
+    const { host } = fakeStudio();
+    const patch = (set: Record<string, number | boolean>) =>
+      go(host, "apply_patch", { set, note: "flowering" });
+    const natural = await patch({ "/supernatural/enabled": false, "/bloom/flowering": 0.42, "/bloom/axillaryShare": 1 });
+    expect(natural.metrics.flowering).toMatchObject({
+      enabled: true, max_share: 0.42, active_paths: ["/bloom/flowering"],
+    });
+    const off = await patch({ "/supernatural/enabled": true, "/supernatural/flowering/age2": 0 });
+    expect(off.metrics.flowering.enabled).toBe(false);
+  });
   it("reads state, presets, parameters in pages and the timeline", async () => {
     const { host } = fakeStudio();
     const state = await go(host, "get_studio_state");
@@ -75,7 +86,7 @@ describe("MCP tools", () => {
       metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0, flowering: { enabled: false, floret_instances: 0 } },
       publish: { ready: false, missing_fields: ["common_name", "author", "licence"], human_check: false },
     });
-    expect(state.metrics.flowering.hint).toContain("/supernatural/enabled");
+    expect(state.metrics.flowering.hint).toContain("/bloom/flowering");
     const presets = await go(host, "list_presets", { query: "birch", include_community: true });
     expect(presets.presets.map((p: { id: string }) => p.id)).toEqual(["silver-birch"]);
     expect(presets.community).toEqual([{ id: "hedge-oak-1", name: "Hedge oak", author: "ada", tier: "community", query: "birch" }]);
@@ -110,6 +121,11 @@ describe("MCP tools", () => {
 
     // The opening tree is the beech at seed 1, not the preset's own seed.
     const paths = async (args: object) => (await go(host, "search_parameters", args)).rows.map((r: { path: string }) => r.path);
+    for (const path of [
+      "/traits/form/basalBudRelease", "/traits/form/basalDecumbency",
+      "/canopy/axillaryFlush", "/canopy/apicalTuft", "/canopy/basalShedding",
+      "/bloom/flowering", "/bloom/axillaryShare",
+    ]) expect(await paths({ query: path })).toContain(path);
     expect(await paths({ changed_only: true })).toEqual(["/skeleton/seed"]);
     await go(host, "select_preset", { id: "european-beech" });
     expect(await paths({ changed_only: true })).toEqual([]);

@@ -125,9 +125,14 @@ pub(crate) fn decode(v: &Value) -> Result<Family> {
     known(v, &schema, "", "unknown family parameter")?;
     // Read in the wire's own order, so the first malformed value refused is
     // the one the wire always refused first.
-    let mut rows: Vec<_> = catalogue::entries().collect();
-    rows.sort_unstable_by_key(|entry| entry.wire());
-    for entry in rows {
+    // Wires are unique with retired gaps. Index them directly to avoid
+    // shipping a separate sorting network for catalogue entries in Wasm.
+    let last = catalogue::entries().map(|e| e.wire()).max().unwrap_or(0);
+    let mut rows = vec![None; usize::from(last) + 1];
+    for entry in catalogue::entries() {
+        rows[usize::from(entry.wire())] = Some(entry);
+    }
+    for entry in rows.into_iter().flatten() {
         if let Some(value) = v.pointer(entry.path()) {
             entry
                 .set(&mut f)

@@ -87,11 +87,23 @@ The field reads the drawn tree (`pipeline/field.rs`): each solved node's tapered
 
 ## Flowers (fn-216)
 
-The conversion keeps flowering tips in `Tree::blooms`. Independently, `/bloom/oldWoodFlowering` recruits surviving dormant buds on aging wood into `Tree::wood_blooms`, where the swept bark gives each bud its seat. Both use the same inflorescence in `pipeline/foliage/bloom.rs`. Lineage and floret index key opening time, size and fruit set. `Request::season` overrides the default of mid-bloom plus `/bloom/seasonAdvance`. Retained ovaries grow and ripen as petals fade. Their volume and lever arm bend the cluster and individual pedicels under load.
+The conversion keeps flowering tips in `Tree::blooms`. Natural shoots use `/bloom/flowering`. When supernatural effects are enabled and any age override is present, the largest explicit share wins, including zero. The same lineage draw recruits the shoot at any seating share.
 
-The flower element can join its petal bases in a shared tube (`corollaFusion`). The plan shapes the upper and lower lobes with `bilateralSymmetry` and `lowerLipScale`. Expansion uses the bilateral weight to orient the lower lip toward gravity. At zero the existing free petals keep their original posture.
+At `axillaryShare` zero, the cluster continues the tip. As it rises, the tip recedes and distal leaf stations develop their own clusters. The carried spray packer records the full set of eligible stations before prefix thinning. The leaf’s upper normal and blade direction set the angle of emergence. A solitary floret turns toward the upper face. Paired florets fan across the blade. The longer the petals relative to their stalks, the more crowded florets spread apart and the less they expand. Larger clusters turn toward the usual golden spiral. Composite sprays carry opposing axils across the local axis as `oppositeLeaves` rises. Each cluster rests around its own seat. With active axils a field waits for those stations, even without a leaf output.
+
+Independently, `/bloom/oldWoodFlowering` recruits surviving dormant buds on aging wood into `Tree::wood_blooms`, where the swept bark gives each bud its seat. Both use the same inflorescence in `pipeline/foliage/bloom.rs`. Lineage and floret index key opening time, size and fruit set. `Request::season` overrides the default of mid-bloom plus `/bloom/seasonAdvance`. Retained ovaries grow and ripen as petals fade. Their volume and lever arm bend the cluster and individual pedicels under load.
+
+The flower element can join its petal bases in a shared tube (`corollaFusion`). The plan shapes the upper and lower lobes with `bilateralSymmetry` and `lowerLipScale`. Together, fusion and bilateral symmetry arch the dorsal lobes and bend the exposed filaments. Expansion uses the bilateral weight to orient the lower lip toward gravity. At zero the existing free petals keep their original posture.
 
 The flowers are a second foliage (`Outputs::organ`, `TreeMesh::organ`), none where nothing flowers, so a tree that flowers nowhere keeps its bytes. They are one step of the drawn stage over the tree it converts (`pipeline/drawn.rs`), and `Renderer::submit` uploads them beside the leaves. The renderer draws them with the leaf shader under a copy of the frame's block carrying the petals' colours (`/material/bloomFront*`, `bloomBack*`), no veins, margin or mottle, and the florets' own box. The optional `development` attribute stores petal scale, skin scale, ripeness and stalk emergence as four normalized bytes per placement. Skin vertices have coordinate x = 2. They share the floret draw and use the ripe material and cuticle roughness. Solid skins cast sun shadows in the single-tree view and on promoted Forest trees. Flowers alone add no shadow draw. The CPU entry returns them as `organ` beside `foliage`, with `organReference` in the diagnostics (`docs/migration-0.2-flowers.md`).
+
+## Evergreen shoot tips and basal shedding
+
+During expansion, `canopy.apicalTuft` reduces the terminal radius of free shoots up to 25 mm in radius where retained foliage shelters the tip. At full strength a covered tip ends at 8% of its solved radius. Bare ends stay rounded. The curve, swept leaf seats and both GPU uploads read this wood. Bud length scales with that same radius. Young leaves tuck forward, and composite sprays contract toward the tip along their supporting span. Connected axes, roots and shaped sections keep their original ends.
+
+For a nonzero tuft share, the carried spray packer checks fit and shedding at full botanical density before the sweep. It records the farthest surviving attachment on each span without packing any instances. Taper fades in over the last fifth of the span and reaches full strength in the last tenth. A bare bend past the last peg counts toward the exposed length. This keeps the profile independent of the display prefix. Twig runs check the retained stations in the last tenth of their terminal segment. Direct field-only builds skip this pass unless active axillary flowers need the same tucked seats as the drawn tree. Geometry-disabled builds keep the solved wood and skip the pass.
+
+`canopy.basalShedding` sets the shedding zone as a fraction of grown height above soil. The first fifth of that zone is bare. A smoothstep raises retention to one at its upper edge and surviving leaves expand from 35% to full size. The decision uses the original station key and ordinal before detail selection. Twig plans, predictions and placement share the decision. Carried sprays use their fitted seat, and the carried field samples the gradient across its estimated span counts without constructing a blade. The compact station format cannot represent these adjustments. Frond crowns and short-shoot clusters retain their own rules.
 
 ## The wood's curve (fn-208)
 
@@ -122,6 +134,8 @@ These rows share the site directory. Negative concentration identifies a strand.
 ### Shrub root crowns
 
 `basitony` releases basal shoots. `basalStoolSpread` preserves their bud bank and shifts support from the parent stem to the soil. The first half of the range lowers the insertion to grade. The second spreads the rooted buds radially using each bud’s keyed orientation and the species’ annual shoot scale. In both solver trials and committed years, only the remaining bearer share contributes to the parent’s pipe area and bending moments. Each grounded cane starts a motion hierarchy at its own collar.
+
+The seedling and new basal canes share two form parameters. `basalBudRelease` shortens the initial internodes while preserving the root crown’s bud supply. On the first extension, the carbon estimate and the growth proposal use the same increase in bud readiness. The earliest possible insertion shifts toward the base. `basalDecumbency` tilts the opening shoot in its keyed azimuth. Later flushes respond to ordinary gravitropism and light. Both shares default to zero. The hydraulic height scale now extends down to 0.25 m, with seed variation bounded separately below and above 2 m. Below 2 m the ground clearance for lateral branches and fine shoots scales with the hydraulic height scale. A fully decumbent stem retains its wood radius as clearance when bending under load.
 
 `pipeline::build_on_ground` takes a local elevation callback in metres. Supply zero at the central collar. It moves each spreading cane and its descendants together before clothing and surfacing. Aerial roots on spreading shrubs reach the local soil. The central root plate stays level even when the tree also grows aerial roots. Ordinary builds use level ground.
 
@@ -188,3 +202,29 @@ Two compile-fail tests hold the boundary, each beside a positive control that bu
 A leaflet can continue as a secondary rachis, or pinna. On a Yoshino cherry, try `leafletCount = 26`, `rachisLength = 0.26`, `leafletPitch = 70` in the canopy and `length = 0.08`, `width = 0.016` in the element. Raise `pinnaContinuation` in the canopy toward 1 to see the smaller blades open along both sides. The longer the leaflet relative to its width, the more pairs it can initiate.
 
 The default of zero keeps each leaflet whole. A carried shoot uses its undivided leaf to allocate sites, so division leaves the attachment sites and wind owners in place. A mature frond places one pinna at each original leaflet site. Both share the existing detail levels and blade material. Cards, single blades, leaves without a rachis, mixed crowns, spiny leaves and crowns with juvenile strips keep the original blade.
+
+## Axillary leaf fascicles
+
+`/canopy/axillaryFlush` grows a short axillary shoot (brachyblast) at each
+primary leaf station. Its three progressively smaller blades fan from the
+same seat. They reach 75%, 62% and 48% of primary size at full expansion.
+The primary spacing and azimuth follow the existing phyllotaxis parameters.
+
+On needle-scale composite shoots, `oppositeLeaves` blends the spiral toward
+pairs spaced about 9 mm apart. Each node turns a quarter turn and carries
+the same small azimuth offset for both leaves. The first pair straddles
+local X at the axillary flower seat. The upper face turns toward the shoot
+tip. Appression and planar fans recede as pairs develop. The last partial
+blade shrinks before removal, with the spiral's original seed keys kept
+for surviving blades. For linear sprays the share allocated by span length
+rises from zero at a target-to-blade area ratio of 7.5 to the opposite share
+at 12. This uses the undivided blade even with axillary flush. Full tiles
+share the available wood evenly. A lone tile seats distally. The leaf
+section still controls roll. Single leaves retain their separate pairing rule.
+
+At expansions of at least `f32::EPSILON` (below this the float mesh cannot resolve the blades), station placement, reservation and the field plan
+count three extra blades per retained station. Each uses the station's
+distal motion owner and ground contact solver. Carried crowns count sprays.
+They allocate sites from the original element and draw a seeded fan within
+the shared leaf geometry, so the entire tuft moves with its primary. The
+parameter stays dormant on crowns with rosette fronds and defaults to zero.

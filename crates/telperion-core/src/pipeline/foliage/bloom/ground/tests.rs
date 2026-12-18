@@ -59,8 +59,8 @@ fn within() -> Reference {
 fn a_raceme_seated_low_rests_its_florets_and_pedicels_as_one() {
     let (tree, p) = seated(0.12);
     let e = element(&p).unwrap();
-    let drawn = matrices(&tree, &p, None, None).unwrap().0;
-    let rested = matrices(&tree, &p, None, Some(within().step().y))
+    let drawn = matrices(&tree, &p, None, None, &[]).unwrap().0;
+    let rested = matrices(&tree, &p, None, Some(within().step().y), &[])
         .unwrap()
         .0;
     let low = |m: &[f32; 16]| {
@@ -103,8 +103,8 @@ fn a_raceme_seated_low_rests_its_florets_and_pedicels_as_one() {
 #[test]
 fn a_raceme_seated_clear_of_the_ground_keeps_every_bit() {
     let (tree, p) = seated(3.0);
-    let drawn = matrices(&tree, &p, None, None).unwrap().0;
-    let rested = matrices(&tree, &p, None, Some(within().step().y))
+    let drawn = matrices(&tree, &p, None, None, &[]).unwrap().0;
+    let rested = matrices(&tree, &p, None, Some(within().step().y), &[])
         .unwrap()
         .0;
     let bits = |m: &[Matrix]| {
@@ -134,8 +134,8 @@ fn a_thick_pedicel_rests_with_its_floret() {
         stamen_width: 0.01,
         ..p
     };
-    let drawn = matrices(&tree, &p, None, None).unwrap().0;
-    let rested = matrices(&tree, &p, None, Some(within().step().y))
+    let drawn = matrices(&tree, &p, None, None, &[]).unwrap().0;
+    let rested = matrices(&tree, &p, None, Some(within().step().y), &[])
         .unwrap()
         .0;
     let at = |m: &[f32; 16]| Vec3::new(m[12].into(), m[13].into(), m[14].into());
@@ -159,7 +159,7 @@ fn fruit_keeps_its_pedicels_on_a_low_hanging_rachis() {
     p.ovary_expansion = 7.6;
     p.fruit_set = 1.;
     p.season_advance = 0.55;
-    let inst = place_in(&tree, &p, None, within()).unwrap();
+    let inst = place_in(&tree, &p, None, within(), &[]).unwrap();
     let element = element(&p).unwrap();
     let rachis = inst.len() - 1;
     let m = inst.matrix(rachis);
@@ -186,15 +186,22 @@ fn fruit_that_never_sets_does_not_lift_a_low_flower() {
     tree.nodes[1].radius = 0.008;
     p.ovary_expansion = 12.;
     p.stagger = 0.;
-    let plain = place_in(&tree, &p, None, within()).unwrap();
+    let plain = place_in(&tree, &p, None, within(), &[]).unwrap();
     p.fruit_set = 0.0001;
-    let active = place_in(&tree, &p, None, within()).unwrap();
+    let active = place_in(&tree, &p, None, within(), &[]).unwrap();
     assert_eq!(plain.leaves, active.leaves);
     p.fruit_set = 1.;
     let start = p.opens + 0.75 * p.lasts;
-    let mut last = place_in(&tree, &p, Some(start), within()).unwrap();
+    let mut last = place_in(&tree, &p, Some(start), within(), &[]).unwrap();
     for i in 1..=250 {
-        let next = place_in(&tree, &p, Some(start + f64::from(i) * 0.00005), within()).unwrap();
+        let next = place_in(
+            &tree,
+            &p,
+            Some(start + f64::from(i) * 0.00005),
+            within(),
+            &[],
+        )
+        .unwrap();
         for k in 0..next.len() {
             assert!(next.position(k).distance(last.position(k)) < 0.004);
         }
@@ -207,7 +214,7 @@ fn fruit_that_never_sets_does_not_lift_a_low_flower() {
         for n in 0..=100 {
             p.fruit_set = f64::from(n) / 100.;
             let e = element(&p).unwrap();
-            let draws = place_in(&tree, &p, Some(p.opens + phase), within()).unwrap();
+            let draws = place_in(&tree, &p, Some(p.opens + phase), within(), &[]).unwrap();
             let tips = draws.len().saturating_sub(1);
             for i in 0..tips {
                 for v in 0..e.positions.len() {
@@ -247,11 +254,11 @@ fn fruit_appears_gradually_even_where_a_flower_cannot_clear_the_ground() {
         p.stagger = 0.;
         p.fruit_set = 1.;
         let start = p.opens + 0.75 * p.lasts;
-        let mut last = place_in(&tree, &p, Some(start), within()).unwrap();
+        let mut last = place_in(&tree, &p, Some(start), within(), &[]).unwrap();
         assert!(!last.is_empty());
         for i in 1..=250 {
             let now = start + f64::from(i) * 0.00005;
-            let next = place_in(&tree, &p, Some(now), within()).unwrap();
+            let next = place_in(&tree, &p, Some(now), within(), &[]).unwrap();
             assert_eq!(next.len(), last.len(), "height={height} step={i}");
             for k in 0..next.len() {
                 assert!(next.position(k).distance(last.position(k)) < 0.004);

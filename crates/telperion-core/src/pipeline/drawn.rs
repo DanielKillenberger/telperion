@@ -16,6 +16,14 @@ use crate::{
 };
 use std::sync::OnceLock;
 
+/// Flower cells use the same tucked leaf seats as the drawn organ mesh.
+pub(super) fn needs_axils(tree: &Tree, inputs: &Inputs, request: Request) -> bool {
+    inputs.bloom.axillary_share > 0.
+        && tree.carried.is_some()
+        && !tree.blooms.is_empty()
+        && (request.leaves || request.field.is_some())
+}
+
 /// Stages 3 and 4 with the wood and the leaves compiled in.
 pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<Outputs> {
     let (surface, leaf) = (&inputs.surface, &inputs.leaves);
@@ -54,7 +62,13 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         },
         || {
             tag::at(tag::PREPARE);
-            let prepared = stage::prepare(tree, &inputs.plan, request, places)?;
+            // Axils follow full shoot stations, even in a field-only request.
+            let axillary = needs_axils(tree, inputs, request);
+            let prepare = Request {
+                leaves: places || axillary,
+                ..request
+            };
+            let mut prepared = stage::prepare(tree, &inputs.plan, prepare, prepare.leaves)?;
             let seat = match (seats, request.wood) {
                 (false, _) => Ok(Seat::Free),
                 (true, false) => Ok(Seat::Own),
@@ -62,6 +76,20 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
             };
             tag::at(tag::FOLIAGE);
             let made = match seat {
+                Ok(seat) if axillary => {
+                    let mut buds = Vec::new();
+                    let placed = leaves(
+                        tree,
+                        inputs,
+                        request,
+                        &prepared,
+                        twig,
+                        seat,
+                        Some(&mut buds),
+                    );
+                    prepared.axils = buds;
+                    (placed, stage::field(tree, inputs, request, &prepared))
+                }
                 Ok(seat) => leaves_and_field(tree, inputs, request, &prepared, twig, seat),
                 Err(error) => (Err(error), Ok(None)),
             };
@@ -117,7 +145,7 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         .zip(rings)
         .map(|((faces, _), rings)| rings.into_mesh(faces));
     tag::at(tag::ORGAN);
-    let organ = organ(tree, inputs, request, prepared.reference, florets.flatten())?;
+    let organ = organ(tree, inputs, request, &prepared, florets.flatten())?;
     let traced_curve = drawn_from.or(alone);
     let base_radius = traced_curve
         .as_ref()
@@ -328,8 +356,47 @@ pub(super) fn leaves_and_field(
     let both_run = prepared.reference.is_some() && prepared.leaf_plan.is_some();
     both(
         request.schedule == Schedule::Concurrent && both_run,
-        || leaves(tree, inputs, request, prepared, twig, seat),
+        || leaves(tree, inputs, request, prepared, twig, seat, None),
         || stage::field(tree, inputs, request, prepared),
+    )
+}
+
+/// The terminal profile and final placement read exactly the same spray
+/// geometry, including the undivided placement element of a pinnate leaf.
+pub(super) fn carried_sprays(
+    tree: &Tree,
+    carried: &super::grow::CarriedCrown,
+    input: &super::PlanInput,
+    prepared: &Prepared,
+    prefix: f64,
+    owners: Option<&mut Vec<u32>>,
+    coverage: Option<&mut [f32]>,
+    axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
+) -> Result<Instances> {
+    let p = &input.canopy;
+    super::grow::place_carried_sprays(
+        tree,
+        carried,
+        prepared
+            .placement_element
+            .as_ref()
+            .or(prepared.element.as_ref())
+            .unwrap(),
+        prepared.axis,
+        if input.element.card {
+            0.
+        } else {
+            input.element.scale_appress
+        },
+        p.spray_flatten,
+        prepared.reference.unwrap_or_default(),
+        p.max_instances,
+        prefix,
+        p.opposite_leaves,
+        (p.apical_tuft, p.basal_shedding * input.envelope.height),
+        owners,
+        coverage,
+        axils,
     )
 }
 
@@ -343,6 +410,7 @@ fn leaves(
     prepared: &Prepared,
     twig: Option<TwigPlacement>,
     seat: Seat,
+    axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
 ) -> Result<TimedLeaves> {
     let (Some(reference), Some(element)) = (prepared.reference, prepared.element.as_ref()) else {
         return Ok(None);
@@ -362,31 +430,30 @@ fn leaves(
     };
     let contacts = rings.map(AttachmentSurface::on_wood).transpose()?;
     let record_owners = request.motion && request.leaves;
-    let prefix = request.detail.foliage_prefix;
+    let prefix = if request.leaves {
+        request.detail.foliage_prefix
+    } else {
+        0.
+    };
     let (mut placed, mut owners) = if let Some(carried) = &tree.carried {
         let mut cauline_owners = Vec::new();
-        let scale_appress = if inputs.plan.element.card {
-            0.0
-        } else {
-            inputs.plan.element.scale_appress
-        };
         let cauline = if input.canopy.cauline > 0.0 && input.canopy.size > 0.0 {
-            super::grow::place_carried_sprays(
+            carried_sprays(
                 tree,
                 carried,
-                prepared.placement_element.as_ref().unwrap_or(element),
-                prepared.axis_length,
-                scale_appress,
-                input.canopy.spray_flatten,
-                reference,
-                input.canopy.max_instances,
+                &inputs.plan,
+                prepared,
                 prefix,
-                input.canopy.opposite_leaves,
                 record_owners.then_some(&mut cauline_owners),
+                None,
+                axils,
             )?
         } else {
             Instances::new(reference)
         };
+        if !request.leaves {
+            return Ok(None);
+        }
         if input.canopy.rosette_fronds > 0.0 {
             let mut ros_canopy = input.canopy;
             ros_canopy.cauline = 0.0;
@@ -472,7 +539,7 @@ fn organ(
     tree: &Tree,
     inputs: &Inputs,
     request: Request,
-    leaf: Option<foliage::Reference>,
+    prepared: &Prepared,
     field: Option<Instances>,
 ) -> Result<Option<crate::mesh::Foliage>> {
     if !request.leaves || (tree.blooms.is_empty() && tree.wood_blooms.is_empty()) {
@@ -480,14 +547,18 @@ fn organ(
     }
     let element = foliage::bloom_element(&inputs.bloom)?;
     let p = &inputs.bloom;
-    let instances = match (leaf, field) {
+    let instances = match (prepared.reference, field) {
         (Some(leaf), Some(placed)) => {
             debug_assert_eq!(placed.reference, foliage::bloom_box(leaf, p));
             placed
         }
-        (Some(leaf), _) => {
-            foliage::place_blooms_in(tree, p, request.season, foliage::bloom_box(leaf, p))?
-        }
+        (Some(leaf), _) => foliage::place_blooms_in(
+            tree,
+            p,
+            request.season,
+            foliage::bloom_box(leaf, p),
+            &prepared.axils,
+        )?,
         (None, _) => foliage::place_blooms(tree, p, request.season)?,
     };
     Ok(Some(crate::mesh::Foliage { element, instances }))
@@ -562,6 +633,54 @@ mod motion_provenance_tests {
     use crate::motion::{hierarchy_from_curve, MotionRig};
     use crate::pipeline::surface::SurfaceParams;
     use crate::tree::Node;
+
+    /// A potential bearing span need not win a slot, and even a fitted slot
+    /// may have shed its foliage. Audit against the owners actually packed.
+    #[test]
+    fn evergreen_bare_ends_keep_their_solved_radius() {
+        use crate::pipeline::{clothe, skeleton, GrowInput};
+        let mut f = crate::presets::Preset::EuropeanBeech.parameters();
+        f.age = 8.;
+        f.canopy.apical_tuft = 1.;
+        f.canopy.axillary_flush = 0.85;
+        f.canopy.basal_shedding = 0.35;
+        let original = skeleton(GrowInput::of(&f).unwrap()).unwrap().tree;
+        let inputs = Inputs::grown(&f, &original);
+        let request = Request {
+            motion: true,
+            ..Request::drawn()
+        };
+        for keep in [1., 0.1, 0.] {
+            let mut tree = original.clone();
+            tree.carried.as_mut().unwrap().season_leaf_keep = keep;
+            clothe(&mut tree, &inputs, request).unwrap();
+            let plan = stage::prepare(&tree, &inputs.plan, request, true).unwrap();
+            let (_, _, owners) = leaves(&tree, &inputs, request, &plan, None, Seat::Free, None)
+                .unwrap()
+                .unwrap();
+            let mut seated = vec![false; tree.nodes.len()];
+            for i in owners {
+                seated[i as usize] = true;
+            }
+            let mut tapered = 0;
+            let mut bare = 0;
+            for (i, node) in tree.nodes.iter().enumerate() {
+                if node.radius == original.nodes[i].radius {
+                    continue;
+                }
+                let parent = node.parent.unwrap() as usize;
+                let bent = tree.nodes[parent].branch == node.branch && tree.leafy_ends[parent];
+                if !seated[i] && !(bent && seated[parent]) {
+                    bare += 1;
+                }
+                if node.radius < original.nodes[i].radius * 0.1 {
+                    tapered += 1;
+                }
+            }
+            assert_eq!(bare, 0, "tapered bare terminals at retention {keep}");
+            assert_eq!(tapered > 0, keep > 0.);
+        }
+    }
 
     #[test]
     fn foliage_limb_provenance_distinguishes_crossing_branches() {

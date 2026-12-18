@@ -70,13 +70,20 @@ function floweringStatus(params: GrowerParams, floret_instances: number) {
   const superEnabled = Boolean(params.family.supernatural.enabled);
   const activePaths: string[] = [];
   let maxShare = 0;
+  let overridden = false;
   if (superEnabled) {
     for (const [key, value] of Object.entries(params.family.supernatural.flowering ?? {})) {
-      if (typeof value === "number" && value > 0) {
+      if (typeof value !== "number") continue;
+      overridden = true;
+      if (value > 0) {
         activePaths.push(`/supernatural/flowering/${key}`);
         if (value > maxShare) maxShare = value;
       }
     }
+  }
+  if (!overridden && params.family.bloom.flowering > 0) {
+    activePaths.push("/bloom/flowering");
+    maxShare = params.family.bloom.flowering;
   }
   const oldWood = params.family.bloom.oldWoodFlowering;
   if (oldWood > 0) {
@@ -86,13 +93,11 @@ function floweringStatus(params: GrowerParams, floret_instances: number) {
   const enabled = maxShare > 0;
   const hint = floret_instances > 0
     ? undefined
-    : oldWood > 0 || params.family.bloom.seasonAdvance > 0 && enabled
-      ? "Check the sampled season, age and surviving dormant buds."
-    : !superEnabled
-      ? "Flowering is dormant: set /supernatural/enabled to true and at least one /supernatural/flowering/age0..age14 share > 0 (e.g. /supernatural/flowering/age12), or load a flowering preset such as telperion or laurelin."
-      : maxShare <= 0
-        ? "Flowering is dormant: /supernatural/enabled is true, but every /supernatural/flowering/age0..age14 share is unset or 0; set a share > 0 (e.g. /supernatural/flowering/age12)."
-        : "Flowering is enabled, but this specimen produced 0 florets at its current age/canopy; check age or increase a /supernatural/flowering/age* share.";
+    : enabled
+      ? "Check the season, age and surviving buds. Axillary clusters need leafy shoots."
+      : overridden
+        ? "Raise a /supernatural/flowering age share or clear the overrides to use /bloom/flowering."
+        : "Raise /bloom/flowering above zero to flower naturally, or try /bloom/oldWoodFlowering on older wood.";
   return {
     enabled,
     floret_instances,

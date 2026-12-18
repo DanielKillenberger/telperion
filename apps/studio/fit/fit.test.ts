@@ -188,7 +188,7 @@ describe("Parameter search",()=>{
     // A condition may name its row with dots: `canopy.shootRadius` zero.
     expect(dormantNow(applyPatch(base,{"/canopy/shootRadius":0}).params.family,"/radii/trunkRadius")).toBe(true);
     expect(dormantNow(applyPatch(base,{"/canopy/shootRadius":0.01}).params.family,"/radii/trunkRadius")).toBe(false);
-    // "no age flowering" names no row, so it is not judged.
+    // "no flowering" names no row, so it is not judged.
     expect(dormantNow(family,"/bloom/open")).toBe(false);
     const shedding = {"/material/peelCurl":1,"/material/ridgeScale":0.04,"/material/plateCellScale":0.05};
     expect(dormantNow(applyPatch(base,shedding).params.family,"/material/peelEarlyRed")).toBe(true);

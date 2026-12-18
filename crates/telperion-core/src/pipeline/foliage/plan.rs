@@ -87,12 +87,31 @@ pub(crate) fn kept(
     (nodes, along): (&[usize], &[f64]),
     distance: f64,
     ordinal: u32,
+    zone: f64,
 ) -> Option<bool> {
+    if zone == 0. && tree.leafing.is_empty() {
+        return Some(true);
+    }
+    let segment = along[..along.len() - 1].partition_point(|&a| a <= distance) - 1;
+    if zone > 0. {
+        let i = segment;
+        let span = along[i + 1] - along[i];
+        let t = if span > 0. {
+            (distance - along[i]) / span
+        } else {
+            0.
+        };
+        let y = tree.nodes[nodes[i]]
+            .position
+            .lerp(tree.nodes[nodes[i + 1]].position, t)
+            .y;
+        if super::shoot::basal(zone, y, tree.key(nodes[1]), ordinal) == 0. {
+            return None;
+        }
+    }
     if tree.leafing.is_empty() {
         return Some(true);
     }
-    // The first segment starts at 0, at or before every station.
-    let segment = along[..along.len() - 1].partition_point(|&a| a <= distance) - 1;
     let leafing = tree.leafing(nodes[segment + 1]);
     let at = (distance - along[segment], micrometres(leafing.older));
     leafing.kept(at, tree.key(nodes[1]), ordinal)
@@ -111,6 +130,7 @@ pub(crate) fn kept(
 pub struct Run {
     pub nodes: Vec<usize>,
     pub along: Vec<f64>,
+    zone: f64,
     pub internodes: u32,
     pub count: u32,
     pub leaves: u32,
@@ -157,7 +177,7 @@ impl Run {
         opposite: f64,
         (first, last): (u32, u32),
     ) -> u32 {
-        if tree.leafing.is_empty() {
+        if tree.leafing.is_empty() && self.zone == 0. {
             return last - first;
         }
         let run_length = self.along.last().copied().unwrap_or(0.0);
@@ -170,6 +190,7 @@ impl Run {
                     wood,
                     station_at_for(k as usize, total, run_length, twig, opposite),
                     k,
+                    self.zone,
                 )
                 .is_some()
             })
@@ -193,12 +214,13 @@ impl Run {
                 wood,
                 station_at_for(k as usize, total, run_length, twig, p.opposite_leaves),
                 k,
+                self.zone,
             )
             .is_some()
         };
         (first..last)
             .filter(|&k| kept(k))
-            .map(|k| organs::leaflets(&organs::placed(p, key, k)) as u32)
+            .map(|k| organs::station_blades(&organs::placed(p, key, k)) as u32)
             .sum()
     }
     /// The station range one segment of the run carries.
@@ -241,7 +263,7 @@ pub fn runs(
     }
     // The most leaflets a station draws, which bounds a run before it is
     // counted.
-    let most = organs::leaflets(&CanopyParams {
+    let most = organs::station_blades(&CanopyParams {
         leaflet_count: p.leaflet_count.ceil(),
         ..p
     }) as u32;
@@ -267,6 +289,7 @@ pub fn runs(
         let mut run = Run {
             nodes,
             along,
+            zone: p.basal_shedding * envelope.height,
             internodes: (count / twig.stations_per_internode as usize) as u32,
             count: count as u32,
             leaves: 0,

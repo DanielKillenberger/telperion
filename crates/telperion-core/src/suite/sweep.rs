@@ -84,6 +84,8 @@ const STEPS: usize = 10;
 const HELD: &[&str] = &[
     // Seasonal fruiting and old-wood recruitment remain dormant on all
     // shipped presets. Active curves are exercised by the bloom tests.
+    "/bloom/flowering",
+    "/bloom/axillaryShare",
     "/bloom/oldWoodFlowering",
     "/bloom/fruitSet",
     "/bloom/ovaryExpansion",
@@ -225,6 +227,7 @@ const HELD: &[&str] = &[
     "/element/scaleAppress",
     // opposite-attachment: dormant at 0 across all 12 shipped presets.
     "/canopy/oppositeLeaves",
+    "/canopy/axillaryFlush",
     "/traits/form/oppositeBranching",
     // cambial-storage-parenchyma: no shipped preset deposits any, where
     // both rows are dormant.
@@ -233,11 +236,15 @@ const HELD: &[&str] = &[
     // basitony-multistem: dormant at 0 across all 12 shipped presets.
     "/traits/form/basitony",
     "/traits/form/basalStoolSpread",
+    "/traits/form/basalBudRelease",
+    "/traits/form/basalDecumbency",
     "/element/marginRoll",
     "/material/leafBackPubescence",
     // umbellate-crown-release: dormant at 0 across all 12 shipped presets.
     "/traits/form/crownArrest",
     "/canopy/branchRosette",
+    "/canopy/apicalTuft",
+    "/canopy/basalShedding",
 ];
 
 fn family(id: &str) -> Family {

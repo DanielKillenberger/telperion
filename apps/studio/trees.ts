@@ -170,6 +170,8 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   const { form, wood } = copy.traits;
   const { light } = copy.supernatural;
   const { element, canopy, surface, material, bloom } = copy;
+  if (bloom.flowering === undefined) bloom.flowering = 0;
+  if (bloom.axillaryShare === undefined) bloom.axillaryShare = 0;
   if (bloom.corollaFusion === undefined) bloom.corollaFusion = 0;
   if (bloom.bilateralSymmetry === undefined) bloom.bilateralSymmetry = 0;
   if (bloom.lowerLipScale === undefined) bloom.lowerLipScale = 0;
@@ -194,10 +196,15 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   if (form.oppositeBranching === undefined) form.oppositeBranching = 0;
   if (form.basitony === undefined) form.basitony = 0;
   if (form.basalStoolSpread === undefined) form.basalStoolSpread = 0;
+  if (form.basalBudRelease === undefined) form.basalBudRelease = 0;
+  if (form.basalDecumbency === undefined) form.basalDecumbency = 0;
   if (form.crownArrest === undefined) form.crownArrest = 0;
   if (wood.storageParenchyma === undefined) wood.storageParenchyma = 0;
   if (wood.storageFocus === undefined) wood.storageFocus = 0.5;
   if (canopy.oppositeLeaves === undefined) canopy.oppositeLeaves = 0;
+  if (canopy.axillaryFlush === undefined) canopy.axillaryFlush = 0;
+  if (canopy.apicalTuft === undefined) canopy.apicalTuft = 0;
+  if (canopy.basalShedding === undefined) canopy.basalShedding = 0;
   if (canopy.branchRosette === undefined) canopy.branchRosette = 0;
   if (canopy.leafletFanSpread === undefined) canopy.leafletFanSpread = 0;
   if (canopy.leafletFanArc === undefined) canopy.leafletFanArc = 180;

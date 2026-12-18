@@ -9,7 +9,7 @@ crate::catalogue::rows! {
     #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
     pub struct FormTraits in "/traits/form" {
         /// Hydraulic potential height scale.
-        pub height_scale: f64 = "heightScale" "m" Bounds::closed(2.0, 200.0) => [Grow] {
+        pub height_scale: f64 = "heightScale" "m" Bounds::closed(0.25, 200.0) => [Grow] {
             wire: 320, check: value(Site::Traits, 0, "heightScale"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
@@ -254,6 +254,18 @@ crate::catalogue::rows! {
             wire: 430, check: value(Site::Traits, 46, "basalStoolSpread"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Early lateral bud release on the seedling and basal canes. Shortens the first flush as more buds share its vigour. Dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub basal_bud_release: f64 = "basalBudRelease" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 433, check: value(Site::Traits, 47, "basalBudRelease"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Outward growth at emergence of the seedling and basal canes before gravitropic recovery. Dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub basal_decumbency: f64 = "basalDecumbency" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 434, check: value(Site::Traits, 48, "basalDecumbency"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -307,6 +319,8 @@ impl Default for FormTraits {
             opposite_branching: 0.0,
             basitony: 0.0,
             basal_stool_spread: 0.0,
+            basal_bud_release: 0.0,
+            basal_decumbency: 0.0,
             crown_arrest: 0.0,
         }
     }

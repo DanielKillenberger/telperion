@@ -113,6 +113,8 @@ describe("MCP endpoint", () => {
     expect(init.result.instructions).toContain("call only get_studio_state");
     expect(init.result.instructions).toContain("wait for the user's next message");
     expect(init.result.instructions).toContain("/supernatural/enabled");
+    expect(init.result.instructions).toContain("/bloom/flowering");
+    expect(init.result.instructions).toContain("/bloom/axillaryShare");
     expect(init.result.instructions).toContain("floret_instances");
     expect(init.result.instructions).toMatch(/Find rows with search_parameters[^]*do not page through get_parameters/);
     expect(init.result.instructions).toMatch(/select_preset keeps the draft names and research[^]*call set_tree_metadata straight away/);

@@ -8,9 +8,13 @@ At major forks, the branch flares along the trunk and picks up its surface norma
 
 Zoom in on the tips in Tree Studio or the Forest. Fine shoots follow the bend between their nodes and narrow into buds. Look for streaks along the wood, flecks of cork and broken scar rings even on smooth shoots. Some barks also have prominent lenticels. The fixed mesh export keeps its original leaf seats and ring layout.
 
-To show several ages of peeling bark in Tree Studio, start with Silver Birch. In Bark, set the fresh colour with `peelRed`, `peelGreen` and `peelBlue`, then choose the early and late peel colours. Raise `exfoliation` from zero to reveal the transition to mature bark. With `peelCurl` at 1, try `plateElongation` at 0 for horizontal strips, 3 for patches or 16 for upright ribbons. `plateEdgeLift` controls the lip and its shadow. Use nonzero ridge and plate cell scales. Sheets narrow on medium branches and fade into shoot skin as the radius drops from 22 to 6 mm.
+To show several ages of peeling bark in Tree Studio, start with Silver Birch. In Bark, set the fresh colour with `peelRed`, `peelGreen` and `peelBlue`, then choose the early and late peel colours. Raise `exfoliation` from zero to reveal the transition to mature bark. With `peelCurl` at 1, try `plateElongation` at 0 for horizontal strips, 3 for patches or 16 for upright ribbons. `plateEdgeLift` controls the lip and its shadow. Use nonzero ridge and plate cell scales. Sheets narrow on medium branches and normally fade into shoot skin as the radius drops from 22 to 6 mm.
+
+For fibrous shrub bark, try `matureRadius` at 0.004 m, `plateCellScale` at 0.005 m and `plateElongation` at 16. Peeling reaches full strength on a 4 mm radius cane and disappears at 1.5 mm. A zero `matureRadius` or a value of at least 0.022 m keeps the usual 6–22 mm fade.
 
 `/traits/form/basitony` releases buds at the root collar and grows them on as further trunks, so a single seed grows a multi-stem clump such as hazel, river birch or a coppiced olive. Raise `/traits/form/basalStoolSpread` alongside basitony to let new canes take root across the crown. At 1 each cane bears its own weight at soil level. At 0 the existing clump keeps its shared trunk collar. `/traits/form/crownArrest` stops the leader near its release height and spreads the summit into radiating boughs, which gives the flat-topped crowns of baobab, umbrella acacia and stone pine.
+
+For low shrubs, `/traits/form/heightScale` accepts values down to 0.25 m. This controls hydraulic resistance, so a plant can grow past that height. Raise `basalBudRelease` to shorten the first shoot of the seedling and each renewal cane and encourage early side branches. Raise `basalDecumbency` to let those shoots start outward, then adjust `tropism` to guide them upward. Both new parameters default to zero.
 
 On a branching tree with `/canopy/rosetteFronds`, raise `/canopy/branchRosette` from zero toward one to let vigorous branch tips bear crowns and dead-leaf skirts. Retained leaf bases follow the same tips even when living fronds are absent. The branches grow as before.
 
@@ -73,7 +77,7 @@ answer.flags[0]; // wood = 1, foliage = 2, flowers = 4; zero is a valid empty ce
 engine.dispose();
 ```
 
-The grid is `telperion/field/voxelize`'s `grid` over the tree's own box, the one definition the field package reads too; `n` is a whole number from 3 to 256, and `{ n, limbOrder }` names limbs at that lateral order instead of the family's own. Each answer carries the cell's flags, its thickest wood radius, its leaf estimate, its owning limb and its florets (`flowers`, those whose seat lies in the cell, fn-316), as owned copies that outlive the next build, release and disposal. The field reads the leaf plan and places no leaf; a family the plan cannot describe is refused by name. `{ structure: true }` returns six f64 values per node (xyz, distal/proximal/base radius) and three u32 values (parent, branch, kind). The root parent is `0xffffffff`; kinds are structural 0, branch 1 and twig 2. An empty output selection still generates structure for diagnostics. Invalid inputs throw, and cap diagnostics distinguish incomplete growth from a finished tree.
+The grid is `telperion/field/voxelize`'s `grid` over the tree's own box, the one definition the field package reads too; `n` is a whole number from 3 to 256, and `{ n, limbOrder }` names limbs at that lateral order instead of the family's own. Each answer carries the cell's flags, its thickest wood radius, its leaf estimate, its owning limb and its florets (`flowers`, those whose seat lies in the cell, fn-316), as owned copies that outlive the next build, release and disposal. The field reads the leaf plan and resolves spray stations for active axils without returning leaves. A family the plan cannot describe is refused by name. `{ structure: true }` returns six f64 values per node (xyz, distal/proximal/base radius) and three u32 values (parent, branch, kind). The root parent is `0xffffffff`; kinds are structural 0, branch 1 and twig 2. An empty output selection still generates structure for diagnostics. Invalid inputs throw, and cap diagnostics distinguish incomplete growth from a finished tree.
 
 For a tree that moves, ask for `motion` beside the meshes. The output then carries the core's wind and contact solver for that tree, the one the reference renderer draws with, and the limb every wood vertex, leaf and floret rides on:
 
@@ -146,6 +150,8 @@ The native entry is `mesh::{build, drawn, GrowthSession}` and `pipeline::build` 
 Paths below `pipeline/` are in `crates/telperion-core/src`.
 
 `crates/telperion-export` writes a grown tree as glTF 2.0 binary for game engines and DCC tools: the wood's CPU surface, the leaves and flowers instanced with `EXT_mesh_gpu_instancing`, a skin whose joints are the scaffold limbs of `MotionHierarchy`, and the fitted capsules as nodes with `extras` (the layout is in the crate's documentation). `telperion.wasm` does not link it; Tree Studio loads it lazily on demand through its own browser Wasm worker (`crates/telperion-studio-export`). `cargo run --release -p telperion-export -- <preset-id> <out.glb>` writes a preset's tree.
+
+To flower a natural tree, set `/bloom/flowering` between 0 and 1. With supernatural effects enabled, an explicit flowering age value takes precedence, even at zero. Raise `/bloom/axillaryShare` to move flowering from the tips into distal leaf axils. The stalks rise above the leaf blade and paired flowers fan apart. For rosemary-like clusters, raise `/canopy/oppositeLeaves`, keep the rachis short and use two or three florets per cluster. Both new flowering parameters default to zero.
 
 Under `/bloom`, increase `corollaFusion` to grow a common tube beneath the lobes. Raise `bilateralSymmetry` to lift the upper petals and spread the lower ones. `lowerLipScale` emphasises or shortens the lower lip as symmetry increases. All three default to zero.
 
@@ -289,6 +295,13 @@ cuts the sky hemisphere by crown depth on wood and leaves, preserving ground
 bounce; leaf interior darkening still multiplies the remaining ambient light.
 All nineteen of those additions default to zero. Zero scale disables mottling;
 zero width disables the margin. A needle stays matte and uniform through its row.
+
+To fill out a leafy shoot, raise `/canopy/axillaryFlush` from 0 to 1.
+A tuft of smaller blades opens in each primary leaf axil. Try it with
+`/canopy/oppositeLeaves` at 1 for paired Rosemary sprigs or at 0 for spiral
+needle clusters. [How the grower places fascicles](docs/pipeline.md#axillary-leaf-fascicles).
+
+For active evergreen shoots, raise `/canopy/apicalTuft` toward 1. The youngest wood tapers where retained leaves shelter the growing tip. Bare ends stay rounded, including bends beyond the last spray. On a shrub, try `/canopy/basalShedding` at 0.35. The bottom 7% of the plant sheds its shoot leaves and shoots gradually regain full foliage by 35% of the plant’s height. Both parameters start at zero.
 
 In Tree Studio, set `/element/marginRoll` below zero to roll a blade's edges
 under or above zero to roll them upward (−1 to 1). The inner half retains

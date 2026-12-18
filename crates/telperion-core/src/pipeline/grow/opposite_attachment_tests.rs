@@ -1438,7 +1438,9 @@ fn secondary_twig_fork_pairing_threshold_is_continuous_for_sympodial_leader() {
 
 #[test]
 fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
-    use super::foliage_pack::{place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan};
+    use super::foliage_pack::{
+        place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan, SprayAxis,
+    };
 
     // Part A: Direct 2-equal-span, 1-composite-spray bearer where `target_w_alt` sits
     // directly on the `cum_w[0]` span boundary: `oppositeLeaves = 1e-5` must keep the
@@ -1511,28 +1513,40 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         &tree,
         &crown,
         &spray0,
-        axis0,
+        SprayAxis {
+            length: axis0,
+            ..Default::default()
+        },
         0.0,
         0.0,
         reference,
         64,
         1.0,
         0.0,
+        (0., 0.),
         Some(&mut owners0),
+        None,
+        None,
     )
     .unwrap();
     let inst_eps = place_carried_sprays(
         &tree,
         &crown,
         &spray_eps,
-        axis_eps,
+        SprayAxis {
+            length: axis_eps,
+            ..Default::default()
+        },
         0.0,
         0.0,
         reference,
         64,
         1.0,
         1e-5,
+        (0., 0.),
         Some(&mut owners_eps),
+        None,
+        None,
     )
     .unwrap();
     assert_eq!(inst0.len(), 1);

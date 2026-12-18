@@ -359,7 +359,10 @@ fn frozen_parameters_resolve_without_default_substitution() {
             ("leafletTaper", 0.0),
             ("pinnaContinuation", 0.0),
             ("oppositeLeaves", 0.0),
+            ("axillaryFlush", 0.0),
             ("branchRosette", 0.0),
+            ("apicalTuft", 0.0),
+            ("basalShedding", 0.0),
         ];
         for (key, value) in dormant {
             assert_eq!(canopy.remove(key).unwrap().as_f64(), Some(value), "{key}");

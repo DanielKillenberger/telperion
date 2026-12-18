@@ -631,6 +631,34 @@ crate::catalogue::rows! {
             dial: bounded("opposite_leaves", "how far leaves pair opposite at each station with a \
                 quarter-turn decussate twist between stations; dormant at zero", [0.15, 0.3]),
         },
+        /// Expansion of short leafy shoots in the axils of primary leaves.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub axillary_flush: f64 = "axillaryFlush" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 435,
+            check: input(Site::Canopy, 18, "axillary flush"),
+            applies: "no shoot leaves or a crown with rosette fronds",
+            dial: bounded("axillary_flush", "how strongly secondary blades expand in each leaf axil", [0.15, 0.3]),
+        },
+        /// Share of active shoot growth at free leafy tips. Rising values taper
+        /// fine terminal wood and tuck smaller emerging leaves along the axis.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub apical_tuft: f64 = "apicalTuft" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 436,
+            check: input(Site::Canopy, 19, "apical tuft"),
+            dial: bounded("apical_tuft", "how strongly free leafy shoots taper into emerging foliage", [0.15, 0.3]),
+        },
+        /// Fraction of grown height over which shoots shed basal foliage.
+        /// The lowest fifth is bare. Retention and leaf size rise toward the
+        /// top of the zone. Zero preserves every station.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub basal_shedding: f64 = "basalShedding" "share of height"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 437,
+            check: input(Site::Canopy, 20, "basal shedding"),
+            dial: bounded("basal_shedding", "how far above the soil shoots shed their lower leaves", [0.05, 0.15]),
+        },
         /// Hard total budget. Exceeding it returns an error, never partial foliage.
         #[cfg_attr(feature = "json", serde(with = "crate::ranges::portable_index"))]
         pub max_instances: usize = "maxInstances" "leaves"
@@ -706,6 +734,9 @@ impl Default for CanopyParams {
             frond_early_share: 0.0,
             spray_flatten: 0.0,
             opposite_leaves: 0.0,
+            axillary_flush: 0.0,
+            apical_tuft: 0.,
+            basal_shedding: 0.,
             max_instances: usize::MAX,
         }
     }

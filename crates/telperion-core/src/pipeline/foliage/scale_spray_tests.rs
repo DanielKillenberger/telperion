@@ -1149,7 +1149,7 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
 fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
     use crate::pipeline::foliage::Reference;
     use crate::pipeline::grow::foliage_pack::{
-        place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan,
+        place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan, SprayAxis,
     };
     use crate::tree::{Node, Tree};
 
@@ -1208,13 +1208,19 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             &tree,
             &crown,
             &elem,
-            axis_length,
+            SprayAxis {
+                length: axis_length,
+                ..Default::default()
+            },
             0.0,
             0.0,
             rf,
             4096,
             1.0,
             0.0,
+            (0., 0.),
+            None,
+            None,
             None,
         )
         .unwrap();
@@ -1222,13 +1228,19 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             &tree,
             &crown,
             &elem,
-            axis_length,
+            SprayAxis {
+                length: axis_length,
+                ..Default::default()
+            },
             0.0,
             1e-9,
             rf,
             4096,
             1.0,
             0.0,
+            (0., 0.),
+            None,
+            None,
             None,
         )
         .unwrap();
@@ -1236,13 +1248,19 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             &tree,
             &crown,
             &elem,
-            axis_length,
+            SprayAxis {
+                length: axis_length,
+                ..Default::default()
+            },
             0.0,
             1.0,
             rf,
             4096,
             1.0,
             0.0,
+            (0., 0.),
+            None,
+            None,
             None,
         )
         .unwrap();

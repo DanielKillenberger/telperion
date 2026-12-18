@@ -103,6 +103,8 @@ impl GrowthTraits {
             opposite_branching: f.opposite_branching,
             basitony: f.basitony,
             basal_stool_spread: f.basal_stool_spread,
+            basal_bud_release: f.basal_bud_release,
+            basal_decumbency: f.basal_decumbency,
             crown_arrest: f.crown_arrest,
             roots: self.roots,
         }
@@ -278,11 +280,25 @@ pub struct Traits {
     pub opposite_branching: f64,
     pub basitony: f64,
     pub basal_stool_spread: f64,
+    pub basal_bud_release: f64,
+    pub basal_decumbency: f64,
     pub crown_arrest: f64,
     pub roots: RootTraits,
 }
 
 impl Traits {
+    pub(super) fn clearance_scale(&self) -> f64 {
+        (self.height_scale / 2.).min(1.)
+    }
+
+    pub(super) fn emergence_tilt(draw: f64) -> f64 {
+        (65. + 15. * draw).to_radians()
+    }
+
+    pub(super) fn establishment(&self, weight: f64) -> f64 {
+        1. - 0.8 * self.basal_bud_release * weight
+    }
+
     #[inline]
     pub fn rho_c(&self) -> f64 {
         self.rho_dry * self.carbon_fraction

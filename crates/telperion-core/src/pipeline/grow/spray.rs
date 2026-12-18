@@ -341,7 +341,7 @@ fn build_fan_segments(
     let segs = build_at(pinna_mix, true);
     // Build stable slot mapping sorted by full-fan Y (pinning index 0 to rachis
     // base `(seg=0, loc=0)`) so scale indices never swap as `pinna_mix` walks.
-    let mut slots = Vec::with_capacity(n_needles);
+    let mut slots: Vec<FanSlot> = Vec::with_capacity(n_needles);
     for (seg_idx, seg) in full_segs.iter().enumerate() {
         let denom = if seg.count > 1 {
             (seg.count - 1) as f64
@@ -351,21 +351,21 @@ fn build_fan_segments(
         for loc in 0..seg.count {
             let u_p = (loc as f64) / denom;
             let (p_full, _) = seg.eval(u_p, shoot_len, 1.0);
-            slots.push(FanSlot {
-                seg_idx,
-                loc,
-                u_p,
-                sort_y: p_full.y,
-            });
+            // Insert after equal heights in (segment, location) order.
+            // Keep the first slot fixed and avoid a dedicated sort for this small table.
+            let first = usize::from(!slots.is_empty());
+            let at =
+                first + slots[first..].partition_point(|s| !s.sort_y.total_cmp(&p_full.y).is_gt());
+            slots.insert(
+                at,
+                FanSlot {
+                    seg_idx,
+                    loc,
+                    u_p,
+                    sort_y: p_full.y,
+                },
+            );
         }
-    }
-    if slots.len() > 1 {
-        slots[1..].sort_by(|a, b| {
-            a.sort_y
-                .total_cmp(&b.sort_y)
-                .then_with(|| a.seg_idx.cmp(&b.seg_idx))
-                .then_with(|| a.loc.cmp(&b.loc))
-        });
     }
     (segs, slots)
 }
@@ -486,6 +486,7 @@ fn build_conifer_frond(
     spacing: f64,
     scale_appress: f64,
     spray_flatten: f64,
+    opp: f64,
 ) -> Result<(Element, f64)> {
     // `base.levels[0]` is a 1-ring needle (8 tris) for hero/far LOD;
     // `base.levels[1]` keeps both t=0.2 and t=0.8 rings (16 tris) so close-up
@@ -525,7 +526,14 @@ fn build_conifer_frond(
     // Keep needle length and axial density when the shoot shrinks.
     let shoot_len = 0.140 + 0.015 * d_c;
     let fit = (spacing / shoot_len).min(1.);
-    let n_needles = ((100.0 + 44.0 * d_c) * fit).round() as usize;
+    let len = fit * shoot_len;
+    // Keep the spiral's identities as stations pair. The last fractional
+    // blade dwindles to zero before it leaves the shoot.
+    let spiral = ((100.0 + 44.0 * d_c) * fit).round();
+    let pairs = (len / 0.009).round() + 1.;
+    let count = spiral + opp * (2. * pairs - spiral);
+    // Like axillary flush, omit fractional growth below float resolution.
+    let n_needles = (count - f64::from(f32::EPSILON)).ceil() as usize;
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
     // Every needle, the mid level's every third again and the far level's
@@ -541,10 +549,10 @@ fn build_conifer_frond(
     let mut axis_length = 0.0_f64;
     let golden = 2.399963229728653_f64;
 
-    let sa = scale_appress;
-    let sf = spray_flatten;
+    // Fold lateral pinnae onto the rachis before releasing their sheaths.
+    let sa = scale_appress * (1. - opp);
+    let sf = spray_flatten * (1. - opp);
     let pinna_mix = sf * sa;
-    let len = fit * shoot_len;
     // Measure actual element axial and lateral extent so imbricate pinnae
     // maintain continuous shingle overlap and matched green shoot-core radius
     // with zero detached gaps at any element size.
@@ -588,14 +596,16 @@ fn build_conifer_frond(
     } else {
         0.0
     };
-    let (fan_segs, fan_slots) = build_fan_segments(n_needles, len, base_len, fan_open);
+    // Dwindling blades keep their original slot and sheath. A very short
+    // shoot may gain a pair rather than losing blades.
+    let slots = (spiral as usize).max(n_needles);
+    let (fan_segs, fan_slots) = build_fan_segments(slots, len, base_len, fan_open);
     let core_r = base_hw * 0.48 * (1.0 - (1.0 - sa) * (1.0 - sa));
 
     for i in 0..n_needles {
-        let k = key_mix(0x5350_5255, i as u64, n_needles as u64, 0x4E44);
-        let f = (i as f64) / ((n_needles - 1).max(1) as f64);
-        let jitter_y =
-            (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * 0.90 * (shoot_len / (n_needles as f64));
+        let k = key_mix(0x5350_5255, i as u64, spiral as u64, 0x4E44);
+        let f = ((i as f64) / (count - 1.).max(1.)).min(1.);
+        let jitter_y = (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * 0.90 * (shoot_len / count);
         let y_pos = 0.003 + f * len + fit * jitter_y;
         // Start phase at +PI/2 so needle 0 is naturally an upper-combed needle.
         let raw_phi = std::f64::consts::FRAC_PI_2
@@ -625,25 +635,44 @@ fn build_conifer_frond(
         let lateral = 0.92 - 0.14 * f + (unit_f64(key_mix(k, 10, 11, 12)) - 0.5) * 0.18;
         let roll_j = (unit_f64(key_mix(k, 16, 17, 18)) - 0.5) * 0.45;
         let roll_up_0 = Vec3::new(roll_j.sin_fixed() * 0.35, 0.82, 0.55);
-        let dir_0 = Vec3::new(rx * lateral, forward, rz * lateral + 0.05);
+        // Apply appression before turning the blade toward its paired
+        // direction so even a tightly braided shoot reaches that endpoint.
+        let dir_0 = if sa == 0. {
+            Vec3::new(rx * lateral, forward, rz * lateral + 0.05)
+        } else {
+            Vec3::new(
+                rx * lateral * (1.0 - 0.78 * sa),
+                forward + 1.45 * sa,
+                rz * lateral * (1.0 - 0.78 * sa) + 0.05 * (1.0 - sa),
+            )
+        };
         let sc = (1.02 - 0.20 * f * f) * (0.85 + 0.26 * unit_f64(key_mix(k, 13, 14, 15)));
+        let sc = sc * (count - i as f64).min(1.);
+        let (y_pos, dir_0, roll_up_0) = if opp > 0. {
+            let pair = i / 2;
+            let station = (pair as f64 / (0.5 * count - 1.).max(1.)).min(1.);
+            // The first pair sits across X at the flower seat. Jitter
+            // belongs to a whole pair, so the two sides remain opposite.
+            let j = unit_f64(key_mix(0x5041_4952, pair as u64, 0, 0)) - 0.5;
+            let phi = (pair % 4) as f64 * std::f64::consts::FRAC_PI_2
+                + (i % 2) as f64 * std::f64::consts::PI
+                + if pair == 0 { 0. } else { 0.11 * j };
+            let (s, c) = phi.sin_cos_fixed();
+            let (out, up) = (0.91 - 0.26 * station + 0.06 * j).sin_cos_fixed();
+            let paired = Vec3::new(c * out, up, s * out);
+            (
+                y_pos + opp * (station * len - y_pos),
+                dir_0.lerp(paired, opp),
+                roll_up_0.lerp(Vec3::Y, opp),
+            )
+        } else {
+            (y_pos, dir_0, roll_up_0)
+        };
         axis_length = axis_length.max(y_pos);
         let orig_0 = Vec3::new(0., y_pos, 0.);
         let (orig, dir, roll_up, sc_len, sc_rad) = if sa == 0.0 && sf == 0.0 {
             (orig_0, dir_0, roll_up_0, sc, sc * 0.92)
         } else {
-            // 3D tightly braided appressed awl/scale direction: pulls radial
-            // shoots sleekly forward to 10-16 deg along +Y as `scale_appress`
-            // rises (0.5 = Sequoia/Araucaria awl; 1.0 = braided scale cord).
-            let dir_3d = if sa == 0.0 {
-                dir_0
-            } else {
-                Vec3::new(
-                    rx * lateral * (1.0 - 0.78 * sa),
-                    forward + 1.45 * sa,
-                    rz * lateral * (1.0 - 0.78 * sa) + 0.05 * (1.0 - sa),
-                )
-            };
             // Planar 2-ranked comb direction (Coast Redwood / Yew / Hemlock)
             // when `spray_flatten = 1, scale_appress = 0`.
             let comb_side = if (i % 2) == 0 { 1.0 } else { -1.0 };
@@ -711,7 +740,7 @@ fn build_conifer_frond(
                 .normalized()
                 .lerp(dir_scale_flat.normalized(), sa)
                 .normalized();
-            let dir = dir_3d.normalized().lerp(dir_flat, sf).normalized();
+            let dir = dir_0.normalized().lerp(dir_flat, sf).normalized();
             let roll_up = roll_up_0.lerp(Vec3::new(0.0, 0.06, 1.0), sf);
             // Keep per-element longitudinal and radial scale independent of
             // `spray_flatten` so flattening conserves composite optical area
@@ -844,6 +873,10 @@ fn retain_petiole(base: &mut Element) {
     };
     let start = anatomy.vertices.end;
     let strip = anatomy.indices.end..anatomy.indices.end + 12;
+    // A fascicle retains the petiole before the leaf is copied.
+    if base.indices[strip.start] as usize >= start + 10 {
+        return;
+    }
     let next = base.positions.len() as u32;
     for i in [0, 1, 4, 5, 8, 9] {
         base.positions.push(base.positions[start + i]);
@@ -888,6 +921,7 @@ pub fn build_composite_spray(
     }
     let base_area = grouping_area.unwrap_or_else(|| element_optical_area(&base));
     let ratio = target_area / base_area;
+    let opp = opposite_leaves.clamp(0., 1.);
     if ratio > 7.5 {
         let density = ((ratio.ln_fixed() - 7.5_f64.ln_fixed())
             / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed()))
@@ -898,6 +932,7 @@ pub fn build_composite_spray(
             shootlet_spacing(traits),
             scale_appress,
             spray_flatten,
+            opp,
         );
     }
     retain_petiole(&mut base);
@@ -905,11 +940,6 @@ pub fn build_composite_spray(
     if k <= 1 {
         return Ok((base, 0.));
     }
-    let n_base_v = base.positions.len();
-    let has_coords = base.coords.len() == 2 * n_base_v;
-    let mut positions = room(n_base_v * k)?;
-    let mut indices = room(base.indices.len() * k)?;
-    let mut coords = room(if has_coords { 2 * n_base_v * k } else { 0 })?;
     let base_planarity = traits
         .lateral_planarity
         .max(traits.twig_plagiotropy)
@@ -919,22 +949,14 @@ pub fn build_composite_spray(
     } else {
         base_planarity + spray_flatten * (1.0 - base_planarity)
     };
-    let opp = if opposite_leaves < 0.0 {
-        0.0
-    } else if opposite_leaves > 1.0 {
-        1.0
-    } else {
-        opposite_leaves
-    };
     let n_nodes = k.div_ceil(2);
     let has_terminal = (k % 2) == 1;
 
     // A leaf every 32 mm of axis, closer where the shoot's internodes
     // leave less straight wood under it.
     let axis_length = (0.032 * k as f64).min(super::twig_steer::spray_run(traits));
-    let mut max_sc = 0.0_f64;
     let k_denom = (k - 1).max(1) as f64;
-    for i in 0..k {
+    copies(base, k, axis_length, &mut |i| {
         let f_alt = (i as f64) / k_denom;
 
         let phi_raw = (i as f64) * traits.phyllotaxis_rad;
@@ -989,6 +1011,35 @@ pub fn build_composite_spray(
         } else {
             sc_alt
         };
+        (f, dir, sc)
+    })
+}
+
+/// Keep each blade's connector in every level before tiling the shared leaf.
+pub(crate) fn fascicle(mut base: Element, flush: f64, seed: u32) -> Result<Element> {
+    retain_petiole(&mut base);
+    let blades = crate::pipeline::foliage::fascicle::blades(flush, &mut crate::rng::Rng::new(seed));
+    copies(base, 4, 0., &mut |i| {
+        let (dir, scale) = if i == 0 { (Vec3::Y, 1.) } else { blades[i - 1] };
+        (0., dir, scale)
+    })
+    .map(|(element, _)| element)
+}
+
+fn copies(
+    base: Element,
+    k: usize,
+    axis_length: f64,
+    at: &mut dyn FnMut(usize) -> (f64, Vec3, f64),
+) -> Result<(Element, f64)> {
+    let n_base_v = base.positions.len();
+    let has_coords = base.coords.len() == 2 * n_base_v;
+    let mut positions = room(n_base_v * k)?;
+    let mut indices = room(base.indices.len() * k)?;
+    let mut coords = room(if has_coords { 2 * n_base_v * k } else { 0 })?;
+    let mut max_sc = 0.0_f64;
+    for i in 0..k {
+        let (f, dir, sc) = at(i);
         if sc > max_sc {
             max_sc = sc;
         }
@@ -1054,3 +1105,6 @@ pub fn build_composite_spray(
         axis_length,
     ))
 }
+
+#[cfg(test)]
+mod decussate_tests;

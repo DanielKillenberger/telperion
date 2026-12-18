@@ -1,0 +1,2 @@
+18 Dec 2026 — Several builds share the desktop. The first feature compile queued for at least 30 s at 5 GB free for jobs. Stagger concurrent runs. A safety hook rejected dynamic log paths, costing one command rewrite (~30 s). Use literal paths for scratch logs.
+18 Dec 2026 — The Wasm build has now waited over five minutes. The desktop queue polls every 30 s and other builds can claim each opening first. A fair admission queue on this host would remove starvation.

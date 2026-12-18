@@ -54,17 +54,22 @@ pub(super) fn place_run(
     // Which stations keep their leaves (fn-248), now or a year before;
     // one that does not still takes its draws, into a sink, so every
     // other leaf keeps its own.
+    let zone = if twig.is_some() {
+        p.basal_shedding * envelope.height
+    } else {
+        0.
+    };
     let kept: Vec<Option<bool>> = (stations.iter().enumerate())
         .map(|(k, &d)| match twig {
             None => Some(true),
-            Some(_) => kept(tree, (nodes, &along), d, k as u32),
+            Some(_) => kept(tree, (nodes, &along), d, k as u32, zone),
         })
         .collect();
     let mut sink = Instances::new(out.reference);
     let leaves = (kept.iter().enumerate())
         .filter(|(_, k)| k.is_some())
         .try_fold(0usize, |n, (k, _)| {
-            n.checked_add(super::organs::leaflets(&placement(&p, key, k as u32)))
+            n.checked_add(super::organs::station_blades(&placement(&p, key, k as u32)))
         })
         .ok_or(Error::ResourceLimit("foliage count overflow"))?;
     reserve(out, leaves, p)?;
@@ -166,9 +171,11 @@ pub(super) fn place_run(
         // whole until its abscission day (fn-270 R5, R5c).
         let unfolded = tree.unfolding(nodes[segment + 1]);
         let (share, colour) = unfolded.leaf(kept[k].unwrap_or(true), tree.key(nodes[1]), k as u32);
+        let tuft = super::shoot::tuft(tree, nodes[segment + 1], p.apical_tuft, t);
+        let basal = super::shoot::basal(zone, centre.y, key, k as u32);
         let table = placement(
             &CanopyParams {
-                size: p.size * share,
+                size: p.size * share * basal * (1. - 0.55 * tuft),
                 spray_flatten: if opp > 0.0 {
                     p.spray_flatten * (1.0 - opp)
                 } else {
@@ -184,15 +191,52 @@ pub(super) fn place_run(
         // Leaflets past a station's first draw on its own stream, so its
         // count moves no other station's leaves (fn-277).
         let mut more = (count > 1).then(|| Rng::new(leaflet_stream(seed, key, k as u32)));
+        let mut heading = axis_for(point, radial, radial_alt, tangent, p);
+        if tuft > 0. {
+            let tucked = heading + tangent * (2. * tuft);
+            heading = if tucked.length_squared() > 1e-12 {
+                tucked.normalized()
+            } else {
+                tangent
+            };
+        }
         super::rosette::fan(
             point,
-            axis_for(point, radial, radial_alt, tangent, p),
+            heading,
             tangent,
             normal,
             (table, count, None, None),
             (rng, more.as_mut()),
             (wedge, into),
         )?;
+        let flush = super::organs::flush(&table);
+        if flush > 0. && kept[k].is_some() {
+            let mut bud = Rng::new(leaflet_stream(seed ^ 0x4255_4421, key, k as u32));
+            let (lift, side) = super::leaflet::leaf_frame(heading, tangent, radial, normal);
+            let size = if count == 1 {
+                into.reference.scale(into.leaves[from])
+            } else {
+                table.size
+            };
+            for (dir, scale) in super::fascicle::blades(flush, &mut bud) {
+                let axis = (side * dir.x + heading + lift * dir.z).normalized();
+                let blade = CanopyParams {
+                    size: size * scale,
+                    size_variation: 0.,
+                    scatter: 0.,
+                    ..table
+                };
+                super::rosette::fan(
+                    point,
+                    axis,
+                    tangent,
+                    normal,
+                    (blade, 1, None, None),
+                    (&mut bud, None),
+                    (wedge, into),
+                )?;
+            }
+        }
         // A colouring leaf is drawn as one withering (fn-270 R5c).
         if colour > 0.0 {
             into.wither(from);

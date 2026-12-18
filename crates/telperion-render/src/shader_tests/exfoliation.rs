@@ -7,7 +7,7 @@ fn exfoliation_filters_age_and_keeps_lift_on_the_older_side() {
 @group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
 fn tissue(azimuth:f32, along:f32, radius:f32, pixel:f32, lift:f32) -> PeelResponse {
     let arc = radius * vec2f(cos(azimuth),sin(azimuth));
-    return peel_response(arc, along, radius, vec2f(pixel), vec3f(0.0),
+    return peel_response(arc, along, radius, 0.0, vec2f(pixel), vec3f(0.0),
         vec4f(1,0,0,1), vec4f(0,1,0,1), vec4f(0,0,1,0), vec4f(0.05,3,lift,0.02));
 }
 @compute @workgroup_size(64)
@@ -47,7 +47,7 @@ fn exfoliation_clusters_by_specimen_and_fades_the_outer_skin_on_fresh_tissue() {
     let probe = r#"
 @group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
 fn exposure(z:f32, phase:f32) -> f32 {
-    return peel_response(vec2f(0.23,0), z, 0.23, vec2f(0.0001), vec3f(0.0),
+    return peel_response(vec2f(0.23,0), z, 0.23, 0.0, vec2f(0.0001), vec3f(0.0),
         vec4f(1,0,0,1), vec4f(0,1,0,1), vec4f(0,0,1,phase), vec4f(0.034,0,1,0.023)).fresh;
 }
 @compute @workgroup_size(64)
@@ -78,7 +78,7 @@ fn exfoliation_keeps_fibres_inside_equal_colour_sheets_and_filters_them_at_dista
 @group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
 fn face(arc:vec2f, along:f32, pixel:f32) -> f32 {
     let grey = vec4f(0.4,0.4,0.4,1.0);
-    let t = peel_response(arc, along, 0.23, vec2f(pixel), grey.rgb,
+    let t = peel_response(arc, along, 0.23, 0.0, vec2f(pixel), grey.rgb,
         grey, grey, grey, vec4f(0.05,3,0,0.02));
     return t.pigment.r;
 }
@@ -123,7 +123,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     let blue = vec3f(0,0,1);
     let old = vec3f(0.0);
     let age = f32(id.x % 4u) / 3.0;
-    let t = peel_response(vec2f(0.25,0), 0.68, 0.25, vec2f(0.0001), old,
+    let t = peel_response(vec2f(0.25,0), 0.68, 0.25, 0.0, vec2f(0.0001), old,
         vec4f(red,1),vec4f(green,x),vec4f(blue,0),vec4f(0.02 + 0.08*x,16*x,1,0.02));
     result[id.x] = vec4f(peel_pigment(age,red,green,blue,old), t.amount);
     result[id.x + 512u] = vec4f(t.pigment, t.fresh);
@@ -154,11 +154,13 @@ fn dormant_wood_omits_exfoliation_access_and_evaluation() {
         shaders::forest_wood(),
     ] {
         assert!(!source.contains("peel = peel_response("));
-        assert!(!source.contains(".shedding["));
+        assert!(!source.contains("peel_maturity(radius,"));
+        assert!(!source.contains(".shedding"));
     }
     assert!(!shaders::forest_wood().contains("fn bark_network("));
     for source in [shaders::peeling_wood(true), shaders::forest_finish(true)] {
         assert!(source.contains("peel = peel_response("));
+        assert!(source.contains("peel_maturity(radius,"));
         assert!(source.contains(".shedding["));
     }
 }
@@ -171,7 +173,7 @@ fn exfoliation_reaches_medium_branches_independently_of_ridge_width() {
     let probe = r#"
 @group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
 fn branch(r:f32, ridge:f32) -> PeelResponse {
-    return peel_response(vec2f(r,0), 0.5, r, vec2f(0.0001), vec3f(0.0),
+    return peel_response(vec2f(r,0), 0.5, r, 0.0, vec2f(0.0001), vec3f(0.0),
         vec4f(1,0,0,1),vec4f(0,1,0,1),vec4f(0,0,1,0),vec4f(0.012,16,1,ridge));
 }
 @compute @workgroup_size(64)
@@ -207,7 +209,7 @@ fn exfoliation_taper_keeps_axial_ribbons_and_filters_narrow_sheets() {
     let probe = r#"
 @group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
 fn branch(r:f32, z:f32, pixel:f32) -> PeelResponse {
-    return peel_response(vec2f(r,0), z, r, vec2f(pixel), vec3f(0.0),
+    return peel_response(vec2f(r,0), z, r, 0.0, vec2f(pixel), vec3f(0.0),
         vec4f(1,0,0,1),vec4f(0,1,0,1),vec4f(0,0,1,0.61803395),vec4f(0.012,16,1,0.023));
 }
 @compute @workgroup_size(64)
@@ -229,4 +231,45 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     }
     let variation: f32 = rows.windows(2).map(|w| (w[0][0] - w[1][0]).abs()).sum();
     assert!((1.0..20.0).contains(&variation), "{variation}");
+}
+
+#[test]
+fn thin_stem_peeling_respects_maturity_and_the_shoot_floor() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+fn stem(r:f32, mature:f32) -> f32 {
+    return peel_response(vec2f(r,0), 0.5, r, mature, vec2f(0.0001), vec3f(0.0),
+        vec4f(1,0,0,1),vec4f(0,1,0,1),vec4f(0,0,1,0),vec4f(0.005,16,1,0.004)).amount;
+}
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id: vec3u) {
+    let r = f32(id.x) / 2000.0;
+    let rows = array(vec4f(1), vec4f(1), vec4f(0), vec4f(0.005,16,1,0.004));
+    result[id.x] = vec4f(stem(r,0.004),stem(r,0.012),stem(r,0.022),stem(r,0.0));
+    result[id.x + 64u] = vec4f(stem(r,0.0001), peel_maturity(r,0.004,rows),
+        peel_maturity(r,0.0,rows),peel_maturity(r,0.022,rows));
+}
+"#;
+    let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
+    let raw = super::compute_probe(&gpu, source, 1, 128);
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    let (rows, maturity) = rows.split_at(64);
+    assert_eq!(rows[8][0], 1., "peeling on a 4 mm mature cane");
+    for (i, &[thin, thick, boundary, tree]) in rows.iter().enumerate() {
+        assert_eq!(boundary, tree);
+        let [tiny, grown, disabled, full] = maturity[i];
+        assert_eq!([grown, disabled, full], [thin, 0., 0.]);
+        for (actual, lo, hi) in [
+            (tiny, 1.5, 3.),
+            (thin, 1.5, 4.),
+            (thick, 72. / 22., 12.),
+            (tree, 6., 22.),
+        ] {
+            let t = ((i as f32 * 0.5 - lo) / (hi - lo)).clamp(0., 1.);
+            assert!((actual - t * t * (3. - 2. * t)).abs() < 1e-5);
+        }
+    }
 }

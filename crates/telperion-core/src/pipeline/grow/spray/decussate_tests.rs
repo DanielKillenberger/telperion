@@ -1,0 +1,346 @@
+use super::*;
+use crate::presets::Preset;
+
+fn needles(opp: f64) -> Vec<[Vec3; 3]> {
+    frond(opp, 0., 0.)
+}
+
+fn frond(opp: f64, appress: f64, flatten: f64) -> Vec<[Vec3; 3]> {
+    // One face, local axes and base all directly observable in the output.
+    let blade = Element {
+        positions: vec![Vec3::ZERO, Vec3::X * 0.003, Vec3::Y * 0.024],
+        indices: vec![0, 1, 2],
+        ..Default::default()
+    };
+    let mut traits = Preset::EuropeanBeech.parameters().traits.to_traits();
+    traits.twig_reach_m = 0.65;
+    let (spray, _) = build_composite_spray(
+        blade,
+        SHOOTLET_TARGET_AREA,
+        &traits,
+        appress,
+        flatten,
+        None,
+        opp,
+    )
+    .unwrap();
+    spray
+        .indices
+        .chunks_exact(3)
+        .map(|t| [t[0], t[1], t[2]].map(|i| spray.positions[i as usize]))
+        .collect()
+}
+
+#[test]
+fn needle_pairs_turn_at_shared_nodes_with_upper_faces_toward_tip() {
+    let paired = needles(1.);
+    let alt = needles(0.);
+    assert!(
+        paired.len() < alt.len() && paired.len() % 2 == 0,
+        "paired {} spiral {}",
+        paired.len(),
+        alt.len()
+    );
+    // Composite axils are seated at the origin across local X.
+    assert_eq!(paired[0][0], Vec3::ZERO);
+    assert!(paired[0][2].x > 0. && paired[0][2].z.abs() < 1e-10);
+    let mut last: Option<(f64, Vec3)> = None;
+    let mut sides = [0; 4];
+    for pair in paired.chunks_exact(2) {
+        let mut radial = Vec::new();
+        for &[p, x, y] in pair {
+            let axis = (y - p).normalized();
+            assert!((0.55..0.85).contains(&axis.y));
+            assert!((x - p).cross(axis).normalized().y > 0.5);
+            let r = Vec3::new(axis.x, 0., axis.z).normalized();
+            for (n, d) in [Vec3::X, -Vec3::X, Vec3::Z, -Vec3::Z]
+                .into_iter()
+                .enumerate()
+            {
+                sides[n] += usize::from(d.dot(r) > 0.95);
+            }
+            radial.push(r);
+        }
+        let height = pair[0][0].y;
+        assert!((height - pair[1][0].y).abs() < 1e-10);
+        assert!(radial[0].dot(radial[1]) < -0.999);
+        if let Some((h, r)) = last {
+            assert!(
+                (0.008..=0.010).contains(&(height - h)),
+                "gap {}",
+                height - h
+            );
+            assert!(r.dot(radial[0]).abs() < 0.15);
+        }
+        last = Some((height, radial[0]));
+    }
+    assert!(sides.iter().all(|&n| n > 0));
+    assert_eq!(sides[0], sides[1]);
+    assert_eq!(sides[2], sides[3]);
+}
+
+#[test]
+fn needle_pairing_blends_without_reseeding() {
+    check_blend(0., 0.);
+}
+
+#[test]
+fn appressed_needles_blend_without_a_tip_flip() {
+    check_blend(1., 0.);
+}
+
+#[test]
+fn paired_fan_keeps_its_slots_as_blades_dwindle() {
+    check_blend(1., 1.);
+}
+
+fn check_blend(appress: f64, flatten: f64) {
+    let alt = needles(0.);
+    let mid = needles(0.5);
+    let opp = needles(1.);
+    assert!(alt.len() > mid.len() && mid.len() > opp.len());
+    // Check every change of count as well as the middle of the blend.
+    let steps = alt.len() - opp.len();
+    for t in (0..=steps).map(|i| i as f64 / steps as f64).chain([0.5]) {
+        // Sheath triangles follow the blades when scales are appressed.
+        let blades = |share| {
+            let mut f = frond(share, appress, flatten);
+            f.truncate(needles(share).len());
+            f
+        };
+        let a = blades((t - 1e-7).max(0.));
+        let b = blades((t + 1e-7).min(1.));
+        if a.len() > b.len() {
+            let [p, _, y] = a[a.len() - 1];
+            assert!(p.distance(y) < 1e-5, "blade popped at {t}");
+        }
+        for (p, q) in a.iter().flatten().zip(b.iter().flatten()) {
+            assert!(p.distance(*q) < 1e-5, "jump at {t}");
+        }
+    }
+}
+
+#[test]
+fn mixed_rosette_uses_one_fascicle_and_cauline_shrub_groups_them() {
+    let mut f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    f.skeleton.seed = 1;
+    for cap in [0.001, 0.] {
+        f.traits.form.rosette_leaf_cap = cap;
+        let m = crate::mesh::drawn(&f).unwrap();
+        let base = crate::pipeline::foliage::build_element(f.element).unwrap();
+        let raw = fascicle(base, 0.85, 1).unwrap();
+        let n = m.foliage.element.positions.len();
+        if cap > 0. {
+            assert_eq!(n, raw.positions.len())
+        } else {
+            assert!(n > raw.positions.len())
+        }
+        assert!(m.foliage.instances.len() > 0);
+    }
+}
+
+#[test]
+fn paired_sprays_tile_a_long_span_and_short_terminal() {
+    use super::super::foliage_pack::{
+        place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan, SprayAxis,
+    };
+    use crate::{
+        pipeline::foliage::{build_element, Reference},
+        tree::{Node, Tree},
+    };
+    let f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    let traits = f.traits.to_traits();
+    let (spray, axis) = build_composite_spray(
+        build_element(f.element).unwrap(),
+        SHOOTLET_TARGET_AREA,
+        &traits,
+        0.,
+        0.,
+        None,
+        1.,
+    )
+    .unwrap();
+    let len = axis * 4.;
+    let tip = len + 0.72 * axis;
+    let tree = Tree {
+        nodes: vec![
+            Node::root(),
+            Node {
+                parent: Some(0),
+                position: Vec3::Y * len,
+                ..Node::root()
+            },
+            Node {
+                parent: Some(1),
+                position: Vec3::Y * tip,
+                ..Node::root()
+            },
+        ],
+        ..Default::default()
+    };
+    let area = 12. * element_optical_area(&spray);
+    let crown = CarriedCrown {
+        traits,
+        scale: 1.,
+        season_leaf_keep: 1.,
+        season_leaf_scale: 1.,
+        total_leaf: area,
+        bearers: vec![CarriedBearer {
+            seg_key: 123,
+            node_idx: 0,
+            pa: 0.5,
+            eff_leaf: area,
+            sd: [1., 0., 0.],
+            spans: vec![
+                CarriedSpan {
+                    node: 1,
+                    weight: 1.,
+                },
+                CarriedSpan {
+                    node: 2,
+                    weight: 1.,
+                },
+            ],
+        }],
+    };
+    let rf = Reference::spanning(-Vec3::Y, Vec3::Y);
+    let mut owners = Vec::new();
+    let sites = place_carried_sprays(
+        &tree,
+        &crown,
+        &spray,
+        SprayAxis::new(axis, 12., 1.),
+        0.,
+        0.,
+        rf,
+        64,
+        1.,
+        1.,
+        (0., 0.),
+        Some(&mut owners),
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(owners, [1, 1, 1, 1, 1, 2]);
+    for i in 0..5 {
+        let expected = len * i as f64 / 5.;
+        assert!((sites.position(i).y - expected).abs() < 0.0001);
+    }
+    let mut covered = 0_f64;
+    for i in 0..sites.len() {
+        let p = sites.position(i).y;
+        assert!(
+            p - covered < axis * 0.4,
+            "bare gap {} mm",
+            1000. * (p - covered)
+        );
+        covered = covered.max(p + axis * f64::from(sites.matrix(i)[5]));
+    }
+    assert!(
+        (tip - covered).abs() < 0.0001,
+        "last peg {covered}, tip {tip}"
+    );
+}
+
+#[test]
+fn fractional_needles_below_float_resolution_leave_valid_sprays() {
+    let f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    let blade = crate::pipeline::foliage::build_element(f.element).unwrap();
+    for (sa, sf) in [(0., 0.), (1., 1.)] {
+        let build = |opp| {
+            let (spray, _) = build_composite_spray(
+                blade.clone(),
+                SHOOTLET_TARGET_AREA,
+                &f.traits.to_traits(),
+                sa,
+                sf,
+                None,
+                opp,
+            )
+            .unwrap();
+            spray.validate().unwrap();
+            spray
+        };
+        build(0.7);
+        let exact = build(1.);
+        let almost = build(1. - 1e-15);
+        assert_eq!(almost.indices.len(), exact.indices.len());
+    }
+}
+
+#[test]
+fn tiling_share_starts_at_the_needle_boundary_and_tracks_opposite_leaves() {
+    use super::super::foliage_pack::SprayAxis;
+    let share = |ratio, opposite| SprayAxis::new(0.023, ratio, opposite).tile_share;
+    for ratio in [0., 5., 7.5, 9.75, 12., 65.] {
+        assert_eq!(share(ratio, 0.).to_bits(), 0_f64.to_bits());
+        assert_eq!(SprayAxis::new(0., ratio, 1.).tile_share, 0.);
+    }
+    for i in 0..=100 {
+        let opp = i as f64 / 100.;
+        assert_eq!(share(7.5, opp), 0.);
+        assert_eq!(share(5., opp), 0.);
+        assert_eq!(share(9.75, opp), 0.5 * opp);
+        assert_eq!(share(12., opp), opp);
+        assert_eq!(share(65., opp), opp);
+        let ratio = 7.5 + 4.5 * opp;
+        assert!((share(ratio, 1.) - opp).abs() < 1e-12);
+        assert!(share(ratio + 1e-7, opp) - share(ratio - 1e-7, opp) < 1e-7);
+    }
+}
+
+#[test]
+fn rosemary_highest_shoot_coverage() {
+    use crate::pipeline::{clothe, drawn, skeleton, stage, GrowInput, Inputs, Request};
+    let mut f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    f.skeleton.seed = 1;
+    let mut tree = skeleton(GrowInput::of(&f).unwrap()).unwrap().tree;
+    let inputs = Inputs::grown(&f, &tree);
+    let request = Request::drawn();
+    clothe(&mut tree, &inputs, request).unwrap();
+    let plan = stage::prepare(&tree, &inputs.plan, request, true).unwrap();
+    let carried = tree.carried.as_ref().unwrap();
+    let mut coverage = vec![0.; tree.nodes.len()];
+    drawn::carried_sprays(
+        &tree,
+        carried,
+        &inputs.plan,
+        &plan,
+        1.,
+        None,
+        Some(&mut coverage),
+        None,
+    )
+    .unwrap();
+    assert_eq!(plan.axis.tile_share, 1.);
+    let top = (0..tree.nodes.len())
+        .max_by(|&a, &b| {
+            tree.nodes[a]
+                .position
+                .y
+                .total_cmp(&tree.nodes[b].position.y)
+        })
+        .unwrap();
+    assert!(
+        (coverage[top] - 1.).abs() < 1e-5,
+        "highest shoot coverage {}",
+        coverage[top]
+    );
+}

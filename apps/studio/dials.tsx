@@ -135,6 +135,8 @@ const sculpt: Record<string, SculptRow[]> = {
     ["Translucency", "/material/transmissionStrength"],
   ],
   Flowers: [
+    ["Flowering", "/bloom/flowering"],
+    ["Axillary share", "/bloom/axillaryShare"],
     ["Flowers per cluster", "/bloom/florets", [1, 15]],
     ["Bloom opening", "/bloom/open"],
     ["Old wood flowering", "/bloom/oldWoodFlowering"],
