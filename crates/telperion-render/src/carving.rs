@@ -246,6 +246,32 @@ impl crate::Renderer {
     pub fn clear_trunk_carving(&mut self) {
         self.atlas.carvings.clear(&self.gpu, 0);
     }
+
+    /// The trunk's axis point and radius nearest `height` above the foot, in
+    /// the tree's own metres, or `None` before a tree is up: where a page
+    /// aims its camera at a carving and how wide the bole is there.
+    pub fn trunk_at(&self, height: f64) -> Option<([f64; 3], f64)> {
+        self.trunk
+            .iter()
+            .min_by(|a, b| {
+                (f64::from(a[1]) - height)
+                    .abs()
+                    .total_cmp(&(f64::from(b[1]) - height).abs())
+            })
+            .map(|p| ([p[0], p[1], p[2]].map(f64::from), f64::from(p[3])))
+    }
+}
+
+/// Each trunk point as `[x, y, z, radius]`, kept with the tree on stage for
+/// `Renderer::trunk_at`.
+pub(crate) fn trunk_profile(curve: &telperion_core::surface::Curve) -> Vec<[f32; 4]> {
+    curve
+        .runs
+        .iter()
+        .filter(|run| run.trunk)
+        .flat_map(|run| &curve.points[run.first as usize..(run.first + run.count) as usize])
+        .map(|p| [p.centre.x, p.centre.y, p.centre.z, p.radius].map(|v| v as f32))
+        .collect()
 }
 
 fn map(gpu: &Gpu, side: u32, layers: u32, mips: u32) -> (wgpu::Texture, wgpu::TextureView) {

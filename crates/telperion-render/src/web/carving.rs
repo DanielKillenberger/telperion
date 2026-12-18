@@ -56,6 +56,20 @@ impl WebRenderer {
         Ok(())
     }
 
+    /// The trunk's axis point and radius nearest `height` metres above the
+    /// foot, as `{ x, y, z, radius }`, or `null` before a tree is up: where
+    /// a page aims at a carving and how wide to make its window.
+    #[wasm_bindgen(js_name = trunkAt)]
+    pub fn trunk_at(&self, height: f64) -> std::result::Result<String, JsError> {
+        let live = self.borrow()?;
+        Ok(match live.renderer.trunk_at(height) {
+            Some(([x, y, z], radius)) => {
+                json!({ "x": x, "y": y, "z": z, "radius": radius }).to_string()
+            }
+            None => "null".into(),
+        })
+    }
+
     /// Lets the carving go: the bark draws as it did before.
     #[wasm_bindgen(js_name = clearTrunkCarving)]
     pub fn clear_trunk_carving(&self) -> std::result::Result<(), JsError> {

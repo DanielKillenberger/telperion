@@ -105,7 +105,10 @@ fn a_face_carved_into_the_trunk_reads_and_clearing_it_restores_every_byte() {
     let (axis, radius) = trunk_at(&tree, 1.25);
     let carving = window(radius);
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    assert!(renderer.trunk_at(1.25).is_none(), "a trunk before any tree");
     renderer.submit(&tree).unwrap();
+    let (centre, bole) = renderer.trunk_at(1.25).expect("the beech's trunk");
+    assert!((centre[1] - axis.y).abs() < 1e-3 && (bole - radius).abs() < 1e-3);
     renderer.set_family(&family);
     renderer.set_view(View::Whole);
     renderer.set_figure(false);

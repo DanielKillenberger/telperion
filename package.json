@@ -74,6 +74,7 @@
     "test": "vitest run",
     "pretypecheck": "npm run render:build && npm run studio-export:build",
     "typecheck": "tsc --noEmit",
+    "gift:mint": "node scripts/gift-mint.mjs",
     "rust:build": "cargo build --release --workspace && cargo build --release --target wasm32-unknown-unknown -p telperion-wasm",
     "rust:test": "cargo test --release --workspace",
     "rust:test:wasm": "node scripts/test-wasm.mjs",
@@ -89,6 +90,7 @@
   "devDependencies": {
     "gltf-validator": "2.0.0-dev.3.10",
     "playwright": "^1.63.0",
+    "qrcode-terminal": "^0.12.0",
     "typescript": "5.7.2",
     "vite": "^6.0.0",
     "vitest": "^4.1.11"

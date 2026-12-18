@@ -187,6 +187,8 @@ pub struct Renderer {
     /// The person's triangles in the sun's map as it was last drawn.
     figure_casters: u32,
     bounds: Option<Bounds>,
+    /// The tree's trunk points, `[x, y, z, radius]` (`carving::trunk_profile`).
+    trunk: Vec<[f32; 4]>,
     /// The tolerance of each level of the crown's element, coarsest first, as
     /// the core built them. Kept here because a timing record names each
     /// level by the error it accepts, not by its position in the ladder.
@@ -315,6 +317,7 @@ impl Renderer {
             figure: true,
             figure_casters: 0,
             bounds: None,
+            trunk: Vec::new(),
             level_deviations: Vec::new(),
             surface: output,
             hdr,
@@ -445,6 +448,7 @@ impl Renderer {
         self.scene.set_organ_prefix(1.0);
         self.scene.set_motion(mesh.motion);
         self.bounds = Some(mesh.bounds);
+        self.trunk = carving::trunk_profile(&mesh.curve);
         self.level_deviations = mesh
             .foliage
             .element
