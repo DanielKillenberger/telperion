@@ -1,0 +1,1 @@
+18 Dec 2026 — Native gallery compilation and focused checks queued behind the same Cargo target lock for about a minute. A separate parity run then waited one 30 s heavy queue interval. Group CPU checks and launch the prebuilt gallery binary directly under the GPU lock.
