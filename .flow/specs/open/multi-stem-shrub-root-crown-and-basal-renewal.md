@@ -44,3 +44,15 @@ Daniel selected Main Codex Astra 6.3 high for the build and Piniburger Gemini 4 
 ## Digest
 
 R1–R2 cover the six-step walk, annual replay and independent support. R3 covers terrain, rendering and motion. R4 checks three shrub habits across seeds. R5 requires dormant equality and unchanged budgets. Underground runners and additional presets remain outside scope.
+
+## Friction
+
+- The shell guard refused dynamic output redirects during setup and a test edit. Literal evidence and source paths worked.
+- The generation inventory caught two false positives during development and one stale absolute wood-bud height entry after the slope fix. The implementation iterates over matrix rows, preserves the existing numeric floor and retires the obsolete literal site.
+- The session browser lacked WebGPU. Headless Chromium with the landscape Vulkan flags reached the RTX adapter. This is a local setup issue.
+- Nextest discovery obscured the occupancy example error. Listing separately identified the private accessor, now public for the audit. Retaining stderr in gate discovery would avoid the extra step.
+- Contended GPU samples cost whole timing blocks. Use a quiet window and reject only complete invalid blocks. Queue admission once changed between the check and launch. The capture wrapper now refuses a wait immediately under the outer lock.
+- The baseline archive needed the Studio scenario data as a compile-time input. Include it in focused renderer archives.
+- Two exact catalogue checks lagged the generated table. Both now assert the new counts. Include catalogue tests in wire verification.
+- One contracts review stalled on reading Git metadata. The replacement read the prepared diff and source directly.
+- Duplicate terrain solver instantiations put an intermediate Wasm build 951 bytes over budget. One level root plate layout and a shared terrain lookup removed the duplicate.

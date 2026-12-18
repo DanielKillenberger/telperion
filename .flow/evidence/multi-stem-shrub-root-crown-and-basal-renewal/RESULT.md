@@ -74,3 +74,9 @@ The 1024 × 1024 oak seed 1 dormant control on an RTX 3080 used eight conditioni
 Hero median 1.91335 → 1.91755 ms (+0.220%) misses the threshold. Forest 2.757 → 2.749 ms (−0.290%) meets it. The earlier shader before the slope correction measured +0.071% Hero and −0.507% Forest, with three contended Hero blocks excluded.
 
 The full gate ran 1,375 tests in 1,450.429 s. Nine failed, including the two catalogue assertions since corrected and the seven reproduced on both baseline archives above. The no-geometry check passed 183 tests. Both guards passed after retiring the inventory entry for the old absolute soil test.
+
+## Final follow-up
+
+Piniburger identified one more slope case. At 0.25 spread the cane feet use half of the local grade. A standalone test caught aerial roots targeting full height at that point. Both now use a common height lookup. Hero computes the four run flags once per cluster, preserving the emitted record format.
+
+The follow-up freezes the same three Hero blocks and the first eight-tree Forest block before timing. Only an invalid four-leg block can be discarded, with at most three attempts per block. The host requested focused checks and hosted CI in place of a second full local gate. The first local run also passed all 670 JavaScript tests and type checking.

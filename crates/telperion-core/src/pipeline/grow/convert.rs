@@ -1156,13 +1156,14 @@ fn convert_parts(
     // Move each rooted axis before placing its buds and aerial roots.
     let mut lifts = Vec::new();
     let ground = ground.filter(|_| !tree.basal_feet.is_empty());
-    if let Some(height) = ground {
+    let support = smoothstep(0., 0.5, traits.basal_stool_spread);
+    let height = |x, z| ground.map_or(0., |sample| sample(x, z) * support);
+    if ground.is_some() {
         lifts = try_vec(tree.nodes.len(), 0., "cane elevations")?;
         let mut births = tree.basal_feet.iter_mut().peekable();
-        let support = smoothstep(0., 0.5, traits.basal_stool_spread);
         for (i, node) in tree.nodes.iter_mut().enumerate() {
             let dy = if let Some((_, foot)) = births.next_if(|pair| pair.0 as usize == i) {
-                let dy = height(foot.x, foot.z) * support;
+                let dy = height(foot.x, foot.z);
                 if !dy.is_finite() {
                     return Err(Error::InvalidInput("non-finite cane elevation"));
                 }
@@ -1227,7 +1228,7 @@ fn convert_parts(
             &collar,
             seed,
             spans,
-            ground.unwrap_or(&crate::pipeline::roots::flat_ground),
+            &height as &dyn Fn(f64, f64) -> f64,
         )?
     } else {
         crate::pipeline::roots::layout_roots(

@@ -169,3 +169,28 @@ fn dormant_crown_never_queries_ground_even_with_aerial_roots() {
     })
     .unwrap();
 }
+
+#[test]
+fn aerial_contacts_follow_the_same_grade_transfer_as_canes() {
+    let mut family = shrub(0.25);
+    family.traits.roots.adventitious_rooting = 1.;
+    family.traits.roots.aerial_persistence = 1.;
+    let grade = |x: f64, z: f64| 0.12 * (x - z);
+    let built = build_on_ground(&family, Request::mesh(), &grade).unwrap();
+    let mut contacts = 0;
+    for root in &built.skeleton.tree.roots {
+        if root.bearer.is_none() {
+            continue;
+        }
+        // At quarter spread the support smoothstep reaches half height.
+        let above = |p: &crate::tree::RootSample| {
+            let q = p.position;
+            q.y - 0.5 * grade(q.x, q.z)
+        };
+        if above(root.samples.last().unwrap()) < -0.001 {
+            assert!(root.samples.iter().any(|p| above(p).abs() < 0.001));
+            contacts += 1;
+        }
+    }
+    assert!(contacts > 0);
+}

@@ -348,7 +348,7 @@ struct Walk {
     tube_start: u32,     // the previous ring's polygon and ribbon, as global
     ribbon_start: u32,   // vertex indices, and its sides
     sides: u32,
-    grounded: bool,
+    run_flags: u32,       // constant across all rings of this cluster
     trunk: bool,         // the cluster is a trunk's run's
     aerial: bool,
     root: bool,          // the cluster is a surface root run's
@@ -367,6 +367,7 @@ const RIBBON: u32 = 16u;
 const QUAD: u32 = 32u;
 const TRUNK: u32 = 64u;
 const ROOT: u32 = 128u;
+const GROUNDED: u32 = 512u;
 
 fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32) {
     let p = ring.p;
@@ -389,7 +390,7 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
     let before = (*w).before;
     let polygon = before || after;
     let ribbon = (!first && !before) || (has_next && !after);
-    var flags = 0u;
+    var flags = (*w).run_flags;
     let v = base.y + (*w).counts.y;
     let t = base.z + (*w).counts.z;
     let r = base.w + (*w).counts.w;
@@ -417,10 +418,6 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
         if (!before) { flags |= CAP_START; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
         if (!after) { flags |= CAP_END; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
     }
-    if ((*w).trunk) { flags |= TRUNK; }
-    if ((*w).root) { flags |= ROOT; }
-    if ((*w).aerial) { flags |= 256u; }
-    if ((*w).grounded) { flags |= 512u; }
     if (write && base.x + (*w).counts.x < cfg.ring_budget) {
         let previous = vec3((*w).tube_start, (*w).sides, (*w).ribbon_start);
         put_record(base.x + (*w).counts.x, ring, flags, vec3(v, t, r), previous, (*w).run);
@@ -471,10 +468,11 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_ro
 fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     var w: Walk;
     let c = cluster(i);
-    w.grounded = c.grounded;
     w.trunk = (c.flags & 8u) != 0u;
     w.root = (c.flags & 16u) != 0u;
     w.aerial = w.root && (c.flags & 64u) != 0u;
+    w.run_flags = select(0u, TRUNK, w.trunk) | select(0u, ROOT, w.root)
+                | select(0u, 256u, w.aerial) | select(0u, GROUNDED, c.grounded);
     w.run = c.run;
     if (CAMBIAL_SITES && (c.flags & 160u) != 0u) {
         w.site = select(0x80000000u, 0xc0000000u, (c.flags & 128u) != 0u) | (c.flags >> 8u);
