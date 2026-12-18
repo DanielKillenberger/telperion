@@ -401,10 +401,7 @@ fn compute_allometry_norm(
                 let cap = span_world / axis_length;
                 let base = sc0.min(cap);
                 let shaded = (sc0 * m).min(cap);
-                if tile > 0. {
-                    if slots == 0 {
-                        continue;
-                    }
+                if tile > 0. && slots > 0 {
                     let fit = |shade| {
                         fitted_scale(
                             cap,
@@ -425,8 +422,9 @@ fn compute_allometry_norm(
             } else {
                 (sc0, sc0 * m)
             };
+            // Let unoccupied spans fade out with the untiled component.
             let w_sp = if tile > 0. && axis_length > 0. {
-                slots as f64 * step
+                (1. - tile) * w_sp + tile * (slots as f64 * step)
             } else {
                 w_sp
             };
