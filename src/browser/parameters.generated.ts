@@ -943,7 +943,7 @@ export interface Parameter {
   /** Who reads it, from the stages the catalogue names: the direct build, only the removed growth path, or no production stage. */
   reach: "mature" | "growth" | "deprecated";
   group: Group;
-  /** The tuning dial's window and small step, where the row offers one. */
+  /** Tuning window and small step for this parameter, where available. */
   dial?: { window: [number, number]; step: number };
 }
 
@@ -1377,5 +1377,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "64bc33ebc2b4783c";
+export const PARAMETERS_REVISION = "556e932cd09f7110";
 export const CORE_VERSION = "0.1.0";

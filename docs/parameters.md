@@ -10,7 +10,7 @@ stages that read it on the direct build (grow, plan, expand, cull, draw) and
 how the growth path read it before its removal (fn-181,
 `docs/growth-path.md`); where it is refused and by what name; where it
 lies dormant; its couplings and conflicting bounds; how a walk between two
-families moves it; and the tuning dial it offers. A deprecated row is read by
+families moves it; and how the parameter can be tuned. A deprecated row is read by
 no production stage and is kept on the wire for compatibility.
 
 Colour rows (unit `reflectance`) are linear reflectances per channel, not
@@ -31,7 +31,7 @@ The specimen's age in years: the engine grows the family's species for this many
 - read by grow; removed growth path: as the direct build
 - checked: Age site, rank 0, as invalid value `age`
 - note: Refused off its range in `params::parse` and `Family::validate`, and refused by name at the skeleton where it is not a whole number of years: the engine grows a year a cycle. The harness opens an engine preset at 40 (fn-198 host decision 5).
-- blend: rounded to the nearest; dial: none: The age the tree is drawn at, which the viewer sets; the tuner judges a species at its ages, never by stepping one.
+- blend: rounded to the nearest; tuning: none: The age the tree is drawn at, which the viewer sets; the tuner judges a species at its ages, never by stepping one.
 
 ## `/skeleton`
 
@@ -43,7 +43,7 @@ The specimen: every stage keys its random stream by it, so another seed draws an
 - read by grow, plan, expand; removed growth path: as the direct build
 - checked: by a named check or not at all (see note)
 - note: Any u32 is a seed; nothing checks it.
-- blend: the first family's; dial: none: Identity: the seed names which tree is drawn, and the protocol fixes it. Stepping it is not a tuning move.
+- blend: the first family's; tuning: none: Identity: the seed names which tree is drawn, and the protocol fixes it. Stepping it is not a tuning move.
 
 ## `/skeleton/bias/supernatural`
 
@@ -55,7 +55,7 @@ Whether the supernatural field bends the wood. Off, the bias reads the amplitude
 - read by grow; removed growth path: as the direct build
 - checked: by a named check or not at all (see note)
 - note: Does not gate `maxWritheMagnitude`. A walk interpolates what each side applies.
-- blend: with the rows it is coupled to; dial: none: Boolean, not a numeric scalar.
+- blend: with the rows it is coupled to; tuning: none: Boolean, not a numeric scalar.
 
 ### `/skeleton/bias/supernatural/writheAmplitude`
 
@@ -66,7 +66,7 @@ How far a branch may wander from a straight course, as a share of the tree's hei
 - checked: Bias site, rank 0, as invalid input `growth bias`
 - dormant: `enabled` off
 - note: `TAU·spiralRate·amplitude` and `TAU·amplitude/wavelength` must be finite (`supernatural numeric range`).
-- blend: with the rows it is coupled to; dial: `writhe_amplitude` (how far a branch wanders from a straight course, as a share of the height; at zero the wood holds a straight course and the spiral rate does nothing, and any rise starts the wander), window [0, 0.165] (capped: ceiling capped: the generator validates only a floor here (0), so there is no validated ceiling to widen to; the ceiling stays at the preset span until the generator authors one), steps 0.025 and 0.05, presets span [0, 0.165]
+- blend: with the rows it is coupled to; tuning: `writhe_amplitude` (how far a branch wanders from a straight course, as a share of the height; at zero the wood holds a straight course and the spiral rate does nothing, and any rise starts the wander), window [0, 0.165] (capped: ceiling capped: the generator validates only a floor here (0), so there is no validated ceiling to widen to; the ceiling stays at the preset span until the generator authors one), steps 0.025 and 0.05, presets span [0, 0.165]
 
 ### `/skeleton/bias/supernatural/writheWavelength`
 
@@ -77,7 +77,7 @@ How long each of those wanders runs, as a share of the height. Raising it gives 
 - checked: Writhe site, rank 1, as invalid input `writheWavelength`
 - dormant: `enabled` off, or `writheAmplitude` zero
 - note: Checked while dormant too.
-- blend: with the rows it is coupled to; dial: `writhe_wavelength` (how long one of those wanders runs, as a share of the height), window [0.225, 0.675] (capped: capped both ways: the generator validates no closed range here (only positive and finite); the row stays at the preset span until the generator authors one), steps 0.05 and 0.1, presets span [0.225, 0.675]
+- blend: with the rows it is coupled to; tuning: `writhe_wavelength` (how long one of those wanders runs, as a share of the height), window [0.225, 0.675] (capped: capped both ways: the generator validates no closed range here (only positive and finite); the row stays at the preset span until the generator authors one), steps 0.05 and 0.1, presets span [0.225, 0.675]
 
 ### `/skeleton/bias/supernatural/spiralRate`
 
@@ -87,7 +87,7 @@ How many full turns the wander winds around the trunk over the tree's height. Ra
 - read by grow; removed growth path: as the direct build
 - checked: Bias site, rank 1, as invalid input `growth bias`
 - dormant: `enabled` off, or `writheAmplitude` zero
-- blend: with the rows it is coupled to; dial: `spiral_rate` (how many turns the wander winds around the trunk over the height; at zero the wander winds around nothing, and any rise starts the spiral), window [0, 3.9] (capped: ceiling capped: the generator validates only a floor here (0), so there is no validated ceiling to widen to; the ceiling stays at the preset span until the generator authors one), steps 0.5 and 1, presets span [0, 3.9]
+- blend: with the rows it is coupled to; tuning: `spiral_rate` (how many turns the wander winds around the trunk over the height; at zero the wander winds around nothing, and any rise starts the spiral), window [0, 3.9] (capped: ceiling capped: the generator validates only a floor here (0), so there is no validated ceiling to widen to; the ceiling stays at the preset span until the generator authors one), steps 0.5 and 1, presets span [0, 3.9]
 
 ### `/skeleton/bias/supernatural/maxWritheMagnitude`
 
@@ -97,7 +97,7 @@ The ceiling on how hard the wander may pull in any one step, so the other writhe
 - read by grow; removed growth path: as the direct build
 - checked: Writhe site, rank 0, as invalid value `maxWritheMagnitude`
 - note: Applies with `enabled` off, and caps the writhe amplitude in conversion.
-- blend: with the rows it is coupled to; dial: `max_writhe_magnitude` (the ceiling on how hard the wander may pull in one step), window its bounds (validated bound), steps 1 and 2
+- blend: with the rows it is coupled to; tuning: `max_writhe_magnitude` (the ceiling on how hard the wander may pull in one step), window its bounds (validated bound), steps 1 and 2
 
 ## `/skeleton/twigs/twig`
 
@@ -110,7 +110,7 @@ The leaf box's reach where foliage sits on twigs, as the thickness of the wood a
 - checked: Twig site, rank 0, as invalid value `twig diameter`
 - dormant: `canopy.shootRadius` above zero
 - note: Sizes the leaf box where `canopy.shootRadius` is zero.
-- blend: linear; dial: `twig_diameter` (the finished thickness of a twig, in metres), window its bounds (validated bound), steps 0.001 and 0.002, presets span [0.0005, 0.0065]
+- blend: linear; tuning: `twig_diameter` (the finished thickness of a twig, in metres), window its bounds (validated bound), steps 0.001 and 0.002, presets span [0.0005, 0.0065]
 
 ### `/skeleton/twigs/twig/internodeLength`
 
@@ -121,7 +121,7 @@ Metres between leaf stations along foliage-bearing wood. Raising it spaces leave
 - checked: Twig site, rank 1, as invalid value `twig internodeLength`
 - dormant: a crown of fronds (`rosetteFronds` above zero)
 - note: The spacing of leaf stations; the canopy check bounds it again at [1e-6, 1e6] (`twig internode`).
-- blend: linear; dial: `twig_internode_length` (metres between leaf stations along foliage-bearing wood), window its bounds (validated bound), steps 0.015 and 0.03, presets span [0.000001, 0.08875]
+- blend: linear; tuning: `twig_internode_length` (metres between leaf stations along foliage-bearing wood), window its bounds (validated bound), steps 0.015 and 0.03, presets span [0.000001, 0.08875]
 
 ### `/skeleton/twigs/twig/stationsPerInternode`
 
@@ -132,7 +132,7 @@ How many leaf stations sit at each joint, each turned its own share of a full tu
 - checked: Twig site, rank 2, as invalid value `twig stationsPerInternode`
 - dormant: a crown of fronds (`rosetteFronds` above zero)
 - note: Conflicting bounds: the canopy check admits 1 to 64 (`twig stations`), and this check's 1 to 32 answers first. With `canopy.divergence` it sets the phyllotaxis.
-- blend: rounded to the nearest; dial: `twig_stations_per_internode` (leaf stations at each joint, spread around the shoot), window its bounds (validated bound), steps 1 and 2, presets span [1, 4]
+- blend: rounded to the nearest; tuning: `twig_stations_per_internode` (leaf stations at each joint, spread around the shoot), window its bounds (validated bound), steps 1 and 2, presets span [1, 4]
 
 ## `/radii`
 
@@ -145,7 +145,7 @@ The leaf box's reach where foliage sits on slender wood, as a trunk radius at th
 - checked: Radius site, rank 0, as invalid value `trunkRadius`
 - dormant: `canopy.shootRadius` zero
 - note: Also sizes the leaf box where `canopy.shootRadius` is above zero.
-- blend: linear; dial: `trunk_radius` (the trunk's radius at the ground as a share of the height), window [0.000004, 0.023] (capped: ceiling capped: the generator validates only a floor here (4e-6), so there is no validated ceiling to widen to; the ceiling stays at the preset span until the generator authors one), steps 0.002 and 0.004, presets span [0.011, 0.023]
+- blend: linear; tuning: `trunk_radius` (the trunk's radius at the ground as a share of the height), window [0.000004, 0.023] (capped: ceiling capped: the generator validates only a floor here (4e-6), so there is no validated ceiling to widen to; the ceiling stays at the preset span until the generator authors one), steps 0.002 and 0.004, presets span [0.011, 0.023]
 
 ## `/surface`
 
@@ -157,7 +157,7 @@ How many sides each piece of wood is drawn with. Raising it makes the wood round
 - read by expand; removed growth path: as the direct build
 - checked: Surface site, rank 1, as invalid input `surface parameters`
 - note: Wood is drawn with at most `radialSegments` sides (grown pipelines raise the floor to 20 sides, or 36 when `/surface/cambialFluting > 0`, unless capped by export detail); a run whose widest ring stands within 0.2 mm of its circle with fewer takes the fewest that do (fn-362).
-- blend: rounded to the nearest; dial: `radial_segments` (how many sides each piece of wood is drawn with), window its bounds (validated bound), steps 2 and 4, presets span [6, 18]
+- blend: rounded to the nearest; tuning: `radial_segments` (how many sides each piece of wood is drawn with), window its bounds (validated bound), steps 2 and 4, presets span [6, 18]
 
 ### `/surface/cambialFluting`
 
@@ -167,7 +167,7 @@ Organic cambial fluting forms musclewood ridges like sinew along mature trunks a
 - read by plan, expand; removed growth path: as the direct build
 - checked: Surface site, rank 2, as invalid value `cambialFluting`
 - note: Attenuates smoothly to zero on slender branches and twigs so fluting expresses only on thickened trunks and major scaffolds; varies organically across specimen seeds.
-- blend: linear; dial: `cambial_fluting` (organic cambial fluting and musclewood sinew on mature trunks and major boughs), window its bounds (validated bound), steps 0.1 and 0.25
+- blend: linear; tuning: `cambial_fluting` (organic cambial fluting and musclewood sinew on mature trunks and major boughs), window its bounds (validated bound), steps 0.1 and 0.25
 
 ### `/surface/spiralGrain`
 
@@ -176,7 +176,7 @@ Natural helical spiral grain and twisted trunk vascular flow along the wood, in 
 - real, turns / 2, [-1, 1], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Surface site, rank 3, as invalid value `spiralGrain`
-- blend: linear; dial: `spiral_grain` (helical spiral grain and twisted trunk vascular flow), window its bounds (validated bound), steps 0.15 and 0.35
+- blend: linear; tuning: `spiral_grain` (helical spiral grain and twisted trunk vascular flow), window its bounds (validated bound), steps 0.15 and 0.35
 
 ### `/surface/flareRadius`
 
@@ -186,7 +186,7 @@ How much wider the trunk is where it meets the ground, as a multiple of its own 
 - read by plan, expand; removed growth path: as the direct build
 - checked: Surface site, rank 4, as invalid input `surface parameters`
 - note: Applies by height, to branches near the ground too; seats leaves where surface contact is on.
-- blend: linear; dial: `flare_radius` (how much wider the trunk is at the ground, as a multiple of its radius), window its bounds (validated bound), steps 0.2 and 0.4, presets span [1.2, 2.4]
+- blend: linear; tuning: `flare_radius` (how much wider the trunk is at the ground, as a multiple of its radius), window its bounds (validated bound), steps 0.2 and 0.4, presets span [1.2, 2.4]
 
 ### `/surface/flareFalloff`
 
@@ -196,7 +196,7 @@ How far up the trunk that flare reaches, as a share of the height. Raising it ca
 - read by expand; removed growth path: as the direct build
 - checked: Surface site, rank 5, as invalid input `surface parameters`
 - dormant: `flareRadius` one
-- blend: linear; dial: `flare_falloff` (how far up the bole that flare reaches, as a share of the height), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `flare_falloff` (how far up the bole that flare reaches, as a share of the height), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/surface/flareDepth`
 
@@ -206,7 +206,7 @@ How deep the trunk's base is sunk below the ground, as a share of the height. Ra
 - read by expand; removed growth path: as the direct build
 - checked: Surface site, rank 6, as invalid input `surface parameters`
 - note: Buries one ring per trunk run even with no flare.
-- blend: linear; dial: `flare_depth` (how deep the trunk's base is sunk below the ground, as a share of the height), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `flare_depth` (how deep the trunk's base is sunk below the ground, as a share of the height), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/surface/forkSocket`
 
@@ -216,7 +216,7 @@ How deeply a child branch is set into its parent at a fork. Raising it sinks the
 - read by expand; removed growth path: as the direct build
 - checked: Surface site, rank 7, as invalid input `surface parameters`
 - dormant: a stem that never forks
-- blend: linear; dial: `fork_socket` (how deeply a child branch is set into its parent at a fork), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `fork_socket` (how deeply a child branch is set into its parent at a fork), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/surface/socketContainment`
 
@@ -226,7 +226,7 @@ Fraction of the parent's inscribed radius available for a socket.
 - read by expand; removed growth path: as the direct build
 - checked: Surface site, rank 0, as invalid value `socketContainment`
 - dormant: `forkSocket` zero
-- blend: linear; dial: `socket_containment` (the share of the parent's inscribed radius a socket may use), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `socket_containment` (the share of the parent's inscribed radius a socket may use), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/surface/forkSwell`
 
@@ -237,7 +237,7 @@ How much wood thickens at a fork. Raising it leaves a more pronounced collar whe
 - checked: Surface site, rank 8, as invalid input `surface parameters`
 - dormant: a stem that never forks
 - note: Seats leaves and sizes the leaf box where surface contact is on.
-- blend: linear; dial: `fork_swell` (how much wood thickens at a fork), window its bounds (validated bound), steps 0.5 and 1
+- blend: linear; tuning: `fork_swell` (how much wood thickens at a fork), window its bounds (validated bound), steps 0.5 and 1
 
 ## `/canopy`
 
@@ -250,7 +250,7 @@ Wood at or below this fraction of the root radius bears foliage of its own, besi
 - checked: Canopy site, rank 0, as invalid input `shoot radius`
 - dormant: a crown of fronds (`rosetteFronds` above zero)
 - note: Above zero the leaf box uses the trunk radius.
-- blend: linear; dial: `canopy_shoot_radius` (the share of the root radius at or below which wood bears foliage of its own; at zero no wood beyond the twig layer bears foliage of its own, and any rise starts clothing it), window its bounds (validated bound), steps 0.005 and 0.01, presets span [0, 0.0375]
+- blend: linear; tuning: `canopy_shoot_radius` (the share of the root radius at or below which wood bears foliage of its own; at zero no wood beyond the twig layer bears foliage of its own, and any rise starts clothing it), window its bounds (validated bound), steps 0.005 and 0.01, presets span [0, 0.0375]
 
 ### `/canopy/spacing` (deprecated)
 
@@ -260,7 +260,7 @@ Metres between leaves along a shoot, as a share of the tree's height. Raising it
 - read by no stage of the direct build; removed growth path: as the direct build
 - checked: Canopy site, rank 1, as invalid input `foliage spacing`
 - dormant: only a placement with no twig table reads it, which no production caller passes
-- blend: linear; dial: none
+- blend: linear; tuning: none
 
 ### `/canopy/divergence`
 
@@ -271,7 +271,7 @@ The degrees each successive leaf is turned around its shoot. Raising it turns th
 - checked: Canopy site, rank 2, as invalid input `divergence`
 - dormant: a crown of fronds (`rosetteFronds` above zero)
 - note: Past a phase-error bound, station preparation leaves the GPU for the CPU.
-- blend: degrees along the shorter arc; dial: `foliage_divergence` (the degrees each successive leaf is turned around its shoot), window its bounds (validated bound), steps 15 and 30, presets span [116.262, 201.246]
+- blend: degrees along the shorter arc; tuning: `foliage_divergence` (the degrees each successive leaf is turned around its shoot), window its bounds (validated bound), steps 15 and 30, presets span [116.262, 201.246]
 
 ### `/canopy/clump` (deprecated)
 
@@ -281,7 +281,7 @@ How many extra leaves are gathered at the end of a shoot that has no twig layer.
 - read by no stage of the direct build; removed growth path: as the direct build
 - checked: Canopy site, rank 14, as invalid input `foliage clump`
 - dormant: only a placement with no twig table reads it, which no production caller passes
-- blend: rounded to the nearest; dial: none
+- blend: rounded to the nearest; tuning: none
 
 ### `/canopy/clumpSpan` (deprecated)
 
@@ -291,7 +291,7 @@ How far back from the tip that tuft is scattered, as a share of the shoot's leng
 - read by no stage of the direct build; removed growth path: as the direct build
 - checked: Canopy site, rank 3, as invalid input `clump span`
 - dormant: only a placement with no twig table reads it, which no production caller passes
-- blend: linear; dial: none
+- blend: linear; tuning: none
 
 ### `/canopy/outward`
 
@@ -302,7 +302,7 @@ How far a leaf turns away from the trunk. Raising it points the leaves outward, 
 - checked: Canopy site, rank 4, as invalid input `outward`
 - dormant: a crown of fronds (`rosetteFronds` above zero)
 - note: Rosette fronds ignore it.
-- blend: linear; dial: `leaf_outward` (how far a leaf turns away from the trunk), window its bounds (validated bound), steps 0.25 and 0.5
+- blend: linear; tuning: `leaf_outward` (how far a leaf turns away from the trunk), window its bounds (validated bound), steps 0.25 and 0.5
 
 ### `/canopy/upward`
 
@@ -313,7 +313,7 @@ How far a leaf turns toward the sky. Raising it tips the leaves up.
 - checked: Canopy site, rank 5, as invalid input `upward`
 - dormant: a crown of fronds (`rosetteFronds` above zero)
 - note: Rosette fronds ignore it.
-- blend: linear; dial: `leaf_upward` (how far a leaf turns toward the sky), window its bounds (validated bound), steps 0.25 and 0.5
+- blend: linear; tuning: `leaf_upward` (how far a leaf turns toward the sky), window its bounds (validated bound), steps 0.25 and 0.5
 
 ### `/canopy/forwardLean`
 
@@ -323,7 +323,7 @@ Lean along the shoot, as a fraction of the radial off the wood.
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 6, as invalid input `forward lean`
 - dormant: a crown of fronds (`rosetteFronds` above zero)
-- blend: linear; dial: `leaf_forward_lean` (how far a leaf leans along its shoot), window its bounds (validated bound), steps 0.25 and 0.5
+- blend: linear; tuning: `leaf_forward_lean` (how far a leaf leans along its shoot), window its bounds (validated bound), steps 0.25 and 0.5
 
 ### `/canopy/leanRise`
 
@@ -333,7 +333,7 @@ Further lean along the shoot on radials that face upward.
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 7, as invalid input `lean rise`
 - dormant: a crown of fronds (`rosetteFronds` above zero)
-- blend: linear; dial: `leaf_lean_rise` (further lean along the shoot for leaves whose radial faces up), window its bounds (validated bound), steps 0.5 and 1
+- blend: linear; tuning: `leaf_lean_rise` (further lean along the shoot for leaves whose radial faces up), window its bounds (validated bound), steps 0.5 and 1
 
 ### `/canopy/surfaceContact`
 
@@ -343,7 +343,7 @@ The station sits on the shoot axis at 0 and on the wood's own contact surface at
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 8, as invalid input `surface contact`
 - note: Above zero leaves sit on the wood's rings, swept once for the wood and the leaves or by the leaves alone.
-- blend: linear; dial: `leaf_surface_contact` (how far out a leaf is seated, from the shoot axis at nought to the wood's own skin at one), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `leaf_surface_contact` (how far out a leaf is seated, from the shoot axis at nought to the wood's own skin at one), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/canopy/scatter`
 
@@ -353,7 +353,7 @@ The degrees a leaf may be turned at random from where it was placed. Raising it 
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 9, as invalid input `scatter`
 - note: Above zero a leaf draws four numbers instead of one, which moves every later leaf on the stream.
-- blend: degrees along the shorter arc; dial: `leaf_scatter` (the degrees a leaf may be turned at random from where it was placed), window [0, 90] (validated bound), steps 15 and 30, presets span [0, 90]
+- blend: degrees along the shorter arc; tuning: `leaf_scatter` (the degrees a leaf may be turned at random from where it was placed), window [0, 90] (validated bound), steps 15 and 30, presets span [0, 90]
 
 ### `/canopy/size`
 
@@ -363,7 +363,7 @@ The size every leaf is drawn at, as a multiple of the element's own dimensions. 
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 10, as invalid input `foliage size`
 - note: At zero no leaf is placed.
-- blend: linear; dial: `leaf_size` (the size every leaf is drawn at, as a multiple of the element's own), window its bounds (validated bound), steps 0.15 and 0.3, presets span [0.525, 1.575]
+- blend: linear; tuning: `leaf_size` (the size every leaf is drawn at, as a multiple of the element's own), window its bounds (validated bound), steps 0.15 and 0.3, presets span [0.525, 1.575]
 
 ### `/canopy/sizeVariation`
 
@@ -372,7 +372,7 @@ How far leaf size varies leaf to leaf, as a share of that size. Raising it mixes
 - real, share, [0, 0.9], default 0.35
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 11, as invalid input `size variation`
-- blend: linear; dial: `leaf_size_variation` (how far leaf size varies leaf to leaf), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `leaf_size_variation` (how far leaf size varies leaf to leaf), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/canopy/limbClumping`
 
@@ -382,7 +382,7 @@ How far into each limb system the gap between it and its neighbours reaches, as 
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 12, as invalid input `limb clumping`
 - note: Above zero there is no leaf plan and leaves are thinned per limb system.
-- blend: linear; dial: `limb_clumping` (how far the gap between neighbouring limb systems reaches into each), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `limb_clumping` (how far the gap between neighbouring limb systems reaches into each), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/canopy/clumpSystemOrder`
 
@@ -393,7 +393,7 @@ How deep a lateral may be and still start a limb system of its own. Raising it p
 - checked: by a named check or not at all (see note)
 - dormant: `limbClumping` zero, but for the limb tally of a requested leaf field
 - note: No upper bound is checked. The planned field assigns limb systems by it even at `limbClumping` zero.
-- blend: rounded to the nearest; dial: `clump_system_order` (how deep a lateral may be and still start a limb system of its own), window [1, 5] (capped: capped both ways: the generator validates no closed range here (an unchecked whole number); the row stays at the preset span until the generator authors one), steps 1 and 2, presets span [1, 5]
+- blend: rounded to the nearest; tuning: `clump_system_order` (how deep a lateral may be and still start a limb system of its own), window [1, 5] (capped: capped both ways: the generator validates no closed range here (an unchecked whole number); the row stays at the preset span until the generator authors one), steps 1 and 2, presets span [1, 5]
 
 ### `/canopy/clumpNeighbours`
 
@@ -403,7 +403,7 @@ Nearest neighbours and cell crossings in the clumping approximation.
 - read by expand; removed growth path: as the direct build
 - checked: Clumping site, rank 0, as invalid value `clumpNeighbours`
 - dormant: `limbClumping` zero
-- blend: rounded to the nearest; dial: none: An approximation budget: neighbours and cell crossings the clumping search may spend (crates/telperion-core/src/foliage/placement.rs:85).
+- blend: rounded to the nearest; tuning: none: An approximation budget: neighbours and cell crossings the clumping search may spend (crates/telperion-core/src/foliage/placement.rs:85).
 
 ### `/canopy/branchRosette`
 
@@ -414,7 +414,7 @@ Propensity for vigorous living branch tips to retain a rosette, its dead fronds 
 - checked: Rosette site, rank 30, as invalid input `branch rosette`
 - dormant: no living branch tips or neither fronds nor retained bases
 - note: Scales placement with shoot vigour without changing branching or leaf-area allocation.
-- blend: linear; dial: `branch_rosette` (how readily vigorous branch tips retain rosettes and leaf bases), window its bounds (validated bound), steps 0.05 and 0.2
+- blend: linear; tuning: `branch_rosette` (how readily vigorous branch tips retain rosettes and leaf bases), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/rosetteFronds`
 
@@ -424,7 +424,7 @@ Fronds the rosette bears at each eligible apex. At zero no rosette stands. A fra
 - read by grow, plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 18, as invalid input `rosette fronds`
 - note: Above zero the apical twigs are cleared and fronds are planned and placed beside whatever wood `cauline` clothes.
-- blend: linear; dial: `rosette_fronds` (fronds in the crown at each eligible apex; at zero no rosette stands), window its bounds (validated bound), steps 1 and 4
+- blend: linear; tuning: `rosette_fronds` (fronds in the crown at each eligible apex; at zero no rosette stands), window its bounds (validated bound), steps 1 and 4
 
 ### `/canopy/cauline`
 
@@ -434,7 +434,7 @@ The share of leaf-bearing wood that bears its leaves along it, cauline foliage a
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 15, as invalid input `cauline share`
 - dormant: a crown of fronds (`rosetteFronds` above zero)
-- blend: linear; dial: `cauline` (the share of leaf-bearing wood that bears its leaves along it; at zero only a crown bears leaves), window its bounds (validated bound), steps 0.05 and 0.2
+- blend: linear; tuning: `cauline` (the share of leaf-bearing wood that bears its leaves along it; at zero only a crown bears leaves), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/rosetteDivergence`
 
@@ -445,7 +445,7 @@ The degrees each successive frond is turned about the apex.
 - checked: Rosette site, rank 0, as invalid input `rosette divergence`
 - dormant: no rosette and no leaf bases (`rosetteFronds` and `leafBases` zero)
 - note: Also the leaf bases' spiral, rosette or none.
-- blend: degrees along the shorter arc; dial: `rosette_divergence` (the degrees each successive frond is turned), window [90, 180] (authored), steps 2 and 8
+- blend: degrees along the shorter arc; tuning: `rosette_divergence` (the degrees each successive frond is turned), window [90, 180] (authored), steps 2 and 8
 
 ### `/canopy/rosettePitch`
 
@@ -455,7 +455,7 @@ Degrees from the axis the youngest frond stands: 0 upright, 90 level, 180 hangin
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 1, as invalid input `rosette pitch`
 - dormant: `rosetteFronds` zero
-- blend: linear; dial: `rosette_pitch` (degrees off the axis the youngest frond stands), window its bounds (validated bound), steps 5 and 15
+- blend: linear; tuning: `rosette_pitch` (degrees off the axis the youngest frond stands), window its bounds (validated bound), steps 5 and 15
 
 ### `/canopy/rosettePitchSpread`
 
@@ -465,7 +465,7 @@ How many degrees further than the youngest the oldest frond leans, so the crown 
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 2, as invalid input `rosette pitch spread`
 - dormant: `rosetteFronds` zero
-- blend: linear; dial: `rosette_pitch_spread` (degrees further than that the oldest frond leans), window its bounds (validated bound), steps 5 and 15
+- blend: linear; tuning: `rosette_pitch_spread` (degrees further than that the oldest frond leans), window its bounds (validated bound), steps 5 and 15
 
 ### `/canopy/rosetteDepth`
 
@@ -476,7 +476,7 @@ Metres below the apex the frond insertions are spread down the axis. At zero eve
 - checked: Rosette site, rank 3, as invalid input `rosette depth`
 - dormant: no rosette and no leaf bases (`rosetteFronds` and `leafBases` zero)
 - note: Leaf bases start below it, rosette or none; the deepest frond sets the leaf box's reach.
-- blend: linear; dial: `rosette_depth` (metres the frond insertions spread down the axis), window [0, 4] (authored), steps 0.05 and 0.2
+- blend: linear; tuning: `rosette_depth` (metres the frond insertions spread down the axis), window [0, 4] (authored), steps 0.05 and 0.2
 
 ### `/canopy/leafletCount`
 
@@ -487,7 +487,7 @@ Leaflets one placement carries along its rachis. One is the single blade every f
 - checked: Rosette site, rank 20, as invalid input `leaflet count`
 - dormant: `rachisLength` zero
 - note: Leaflets group only above one and with `rachisLength` above zero. A grown shoot's leaf takes the count's whole part.
-- blend: linear on the logarithm; dial: `leaflet_count` (leaflets along one frond's rachis), window its bounds (validated bound), steps 2 and 8
+- blend: linear on the logarithm; tuning: `leaflet_count` (leaflets along one frond's rachis), window its bounds (validated bound), steps 2 and 8
 
 ### `/canopy/rachisLength`
 
@@ -497,7 +497,7 @@ Metres of rachis the leaflets are strung along. At zero the placement is one bla
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 4, as invalid input `rachis length`
 - dormant: `leafletCount` one
-- blend: linear; dial: `rachis_length` (metres of rachis the leaflets are strung along; at zero one blade), window [0, 8] (authored), steps 0.1 and 0.4
+- blend: linear; tuning: `rachis_length` (metres of rachis the leaflets are strung along; at zero one blade), window [0, 8] (authored), steps 0.1 and 0.4
 
 ### `/canopy/leafletPitch`
 
@@ -507,7 +507,7 @@ The degrees a leaflet leaves its rachis.
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 5, as invalid input `leaflet pitch`
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
-- blend: linear; dial: `leaflet_pitch` (the degrees a leaflet leaves its rachis), window its bounds (validated bound), steps 3 and 10
+- blend: linear; tuning: `leaflet_pitch` (the degrees a leaflet leaves its rachis), window its bounds (validated bound), steps 3 and 10
 
 ### `/canopy/rachisArch`
 
@@ -517,7 +517,7 @@ How far the rachis bends out of the straight line from its station, as a share o
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 6, as invalid input `rachis arch`
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
-- blend: linear; dial: `rachis_arch` (how far the rachis bends out of its straight line), window its bounds (validated bound), steps 0.05 and 0.2
+- blend: linear; tuning: `rachis_arch` (how far the rachis bends out of its straight line), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/terminalLeaflet`
 
@@ -527,7 +527,7 @@ Whether a single leaflet closes the rachis's end, blended 0 to 1: the last leafl
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 7, as invalid input `terminal leaflet`
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
-- blend: linear; dial: `terminal_leaflet` (how far a leaflet closes the rachis's end), window its bounds (validated bound), steps 0.05 and 0.2
+- blend: linear; tuning: `terminal_leaflet` (how far a leaflet closes the rachis's end), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafletFanSpread`
 
@@ -537,7 +537,7 @@ How far a placement's leaflets are gathered from along its rachis to its end, th
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 27, as invalid input `leaflet fan spread`
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
-- blend: linear; dial: `leaflet_fan_spread` (how far the leaflets are gathered from along the rachis to its end; at zero the pinnate leaf, at one the palmate fan), window its bounds (validated bound), steps 0.05 and 0.2
+- blend: linear; tuning: `leaflet_fan_spread` (how far the leaflets are gathered from along the rachis to its end; at zero the pinnate leaf, at one the palmate fan), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafletFanArc`
 
@@ -547,7 +547,7 @@ The degrees the gathered leaflets fan across about the rachis's end, evenly and 
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 28, as invalid input `leaflet fan arc`
 - dormant: `leafletFanSpread` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
-- blend: linear; dial: `leaflet_fan_arc` (the degrees the gathered leaflets fan across about the rachis's end), window its bounds (validated bound), steps 5 and 20
+- blend: linear; tuning: `leaflet_fan_arc` (the degrees the gathered leaflets fan across about the rachis's end), window its bounds (validated bound), steps 5 and 20
 
 ### `/canopy/leafletTaper`
 
@@ -557,7 +557,7 @@ The share of its size a compound leaf's basal pair of leaflets gives up: each pa
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 29, as invalid input `leaflet taper`
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
-- blend: linear; dial: `leaflet_taper` (how much smaller the basal leaflets are than the last; at zero every leaflet is the one size), window its bounds (validated bound), steps 0.05 and 0.2
+- blend: linear; tuning: `leaflet_taper` (how much smaller the basal leaflets are than the last; at zero every leaflet is the one size), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/pinnaContinuation`
 
@@ -567,7 +567,7 @@ How strongly a compound leaflet continues to bear smaller blades along its midri
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 31, as invalid input `pinna continuation`
 - dormant: cards, fewer than two whole leaflets, no rachis, spines, mixed crowns or juvenile strips
-- blend: linear; dial: `pinna_continuation` (how strongly each leaflet continues as a secondary rachis bearing pinnules), window its bounds (validated bound), steps 0.05 and 0.2
+- blend: linear; tuning: `pinna_continuation` (how strongly each leaflet continues as a secondary rachis bearing pinnules), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/rachisWidth`
 
@@ -577,7 +577,7 @@ Metres across a frond's rachis where it leaves the stem (fn-283): each frond who
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 26, as invalid input `rachis width`
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
-- blend: linear; dial: `rachis_width` (metres across a frond's rachis where it leaves the stem; at zero no rachis is drawn), window its bounds (validated bound), steps 0.05 and 0.2
+- blend: linear; tuning: `rachis_width` (metres across a frond's rachis where it leaves the stem; at zero no rachis is drawn), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafBases`
 
@@ -588,7 +588,7 @@ Bases of shed fronds the stem keeps below its crown, clothing the trunk. At zero
 - checked: Rosette site, rank 21, as invalid input `leaf bases`
 - dormant: `leafBaseLength` zero
 - note: Does not need a rosette: bases follow the rosette's spiral rows whether fronds stand or not. A fraction is split by a keyed draw at each stem (fn-277).
-- blend: linear; dial: `leaf_bases` (bases of shed fronds the stem keeps below its crown, clothing the trunk; at zero the trunk is bare), window its bounds (validated bound), steps 4 and 16
+- blend: linear; tuning: `leaf_bases` (bases of shed fronds the stem keeps below its crown, clothing the trunk; at zero the trunk is bare), window its bounds (validated bound), steps 4 and 16
 
 ### `/canopy/leafBaseLength`
 
@@ -598,7 +598,7 @@ Metres a retained base stands out from the bark. At zero no base is drawn whatev
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 8, as invalid input `leaf base length`
 - dormant: `leafBases` zero
-- blend: linear; dial: `leaf_base_length` (metres a retained base stands out from the bark; at zero no base is drawn), window its bounds (validated bound), steps 0.05 and 0.2
+- blend: linear; tuning: `leaf_base_length` (metres a retained base stands out from the bark; at zero no base is drawn), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafBaseRadius`
 
@@ -608,7 +608,7 @@ How thick a base is where it leaves the bark, as a share of the stem's own radiu
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 9, as invalid input `leaf base radius`
 - dormant: no leaf base
-- blend: linear; dial: `leaf_base_radius` (how thick a base is where it leaves the bark, as a share of the stem's radius there), window its bounds (validated bound), steps 0.05 and 0.15
+- blend: linear; tuning: `leaf_base_radius` (how thick a base is where it leaves the bark, as a share of the stem's radius there), window its bounds (validated bound), steps 0.05 and 0.15
 
 ### `/canopy/leafBasePitch`
 
@@ -619,7 +619,7 @@ Degrees from the stem's axis a base points: 0 flat against the trunk, 90 square 
 - checked: Rosette site, rank 10, as invalid input `leaf base pitch`
 - dormant: no leaf base
 - note: Clamped clear of the axis where `leafBaseWidth` is above zero.
-- blend: degrees along the shorter arc; dial: `leaf_base_pitch` (degrees from the stem's axis a base points: 0 flat against the trunk, 90 square out), window its bounds (validated bound), steps 5 and 15
+- blend: degrees along the shorter arc; tuning: `leaf_base_pitch` (degrees from the stem's axis a base points: 0 flat against the trunk, 90 square out), window its bounds (validated bound), steps 5 and 15
 
 ### `/canopy/leafBaseWeathering`
 
@@ -629,7 +629,7 @@ How far the lowest and oldest base is worn back against the newest, in both its 
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 11, as invalid input `leaf base weathering`
 - dormant: no leaf base
-- blend: linear; dial: `leaf_base_weathering` (how far the lowest and oldest base is worn back against the newest; at zero none is worn), window its bounds (validated bound), steps 0.05 and 0.2
+- blend: linear; tuning: `leaf_base_weathering` (how far the lowest and oldest base is worn back against the newest; at zero none is worn), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafBaseWidth`
 
@@ -640,7 +640,7 @@ How broad a retained base is across the trunk, as a share of the cell the crown'
 - checked: Rosette site, rank 12, as invalid input `leaf base width`
 - dormant: no leaf base
 - note: Above zero bases pack into a lattice of flat-faced boots.
-- blend: linear; dial: `leaf_base_width` (how broad a retained base is across the trunk as a share of the cell the crown's spiral gives it: 1 meets its neighbours edge to edge; at zero the base is a round peg and any rise packs the bases into the lattice), window its bounds (validated bound), steps 0.05 and 0.2
+- blend: linear; tuning: `leaf_base_width` (how broad a retained base is across the trunk as a share of the cell the crown's spiral gives it: 1 meets its neighbours edge to edge; at zero the base is a round peg and any rise packs the bases into the lattice), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafBaseFlatness`
 
@@ -650,7 +650,7 @@ How flat-sided a lattice base is drawn: 0 the ellipse through its cell's corners
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 13, as invalid input `leaf base flatness`
 - dormant: no leaf base, or `leafBaseWidth` zero
-- blend: linear; dial: `leaf_base_flatness` (how flat-sided a packed base is drawn: 1 the diamond cell with flat faces, cut square at its end; at zero the section stays round), window its bounds (validated bound), steps 0.1 and 0.25
+- blend: linear; tuning: `leaf_base_flatness` (how flat-sided a packed base is drawn: 1 the diamond cell with flat faces, cut square at its end; at zero the section stays round), window its bounds (validated bound), steps 0.1 and 0.25
 
 ### `/canopy/acanthophylls`
 
@@ -661,7 +661,7 @@ Leaflets at a frond's base borne as spines rather than blades. At zero the frond
 - checked: Rosette site, rank 22, as invalid input `acanthophylls`
 - dormant: `acanthophyllLength` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - note: A fraction is split by a keyed draw at each placement (fn-277).
-- blend: linear; dial: `acanthophylls` (leaflets at a frond's base borne as spines rather than blades; at zero the frond carries blades), window its bounds (validated bound), steps 1 and 4
+- blend: linear; tuning: `acanthophylls` (leaflets at a frond's base borne as spines rather than blades; at zero the frond carries blades), window its bounds (validated bound), steps 1 and 4
 
 ### `/canopy/acanthophyllLength`
 
@@ -671,7 +671,7 @@ The share of a leaflet's own size a spine is drawn at. At zero no spine is drawn
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 14, as invalid input `acanthophyll length`
 - dormant: `acanthophylls` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
-- blend: linear; dial: `acanthophyll_length` (the share of a leaflet's own size a spine is drawn at; at zero no spine is drawn), window its bounds (validated bound), steps 0.05 and 0.15
+- blend: linear; tuning: `acanthophyll_length` (the share of a leaflet's own size a spine is drawn at; at zero no spine is drawn), window its bounds (validated bound), steps 0.05 and 0.15
 
 ### `/canopy/acanthophyllPitch`
 
@@ -681,7 +681,7 @@ The degrees a spine leaves the rachis, in place of the leaflet's own pitch.
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 15, as invalid input `acanthophyll pitch`
 - dormant: no spine
-- blend: degrees along the shorter arc; dial: `acanthophyll_pitch` (the degrees a spine leaves the rachis, in place of the leaflet's own pitch), window its bounds (validated bound), steps 3 and 10
+- blend: degrees along the shorter arc; tuning: `acanthophyll_pitch` (the degrees a spine leaves the rachis, in place of the leaflet's own pitch), window its bounds (validated bound), steps 3 and 10
 
 ### `/canopy/skirtFronds`
 
@@ -692,7 +692,7 @@ Dead fronds a rosette keeps below its living crown, continuing the crown's own s
 - checked: Rosette site, rank 19, as invalid input `skirt fronds`
 - dormant: `skirtLength` zero, or `rosetteFronds` zero
 - note: A fraction is split by a keyed draw at each apex (fn-277).
-- blend: linear; dial: `skirt_fronds` (dead fronds a rosette keeps below its living crown; at zero none is kept), window its bounds (validated bound), steps 2 and 6
+- blend: linear; tuning: `skirt_fronds` (dead fronds a rosette keeps below its living crown; at zero none is kept), window its bounds (validated bound), steps 2 and 6
 
 ### `/canopy/skirtPitch`
 
@@ -702,7 +702,7 @@ Degrees from the axis a dead frond hangs: 0 upright, 90 level, 180 collapsed str
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 16, as invalid input `skirt pitch`
 - dormant: no dead frond
-- blend: linear; dial: `skirt_pitch` (degrees from the axis a dead frond hangs: 90 level, 180 collapsed against the stem), window its bounds (validated bound), steps 5 and 15
+- blend: linear; tuning: `skirt_pitch` (degrees from the axis a dead frond hangs: 90 level, 180 collapsed against the stem), window its bounds (validated bound), steps 5 and 15
 
 ### `/canopy/skirtLength`
 
@@ -712,7 +712,7 @@ A dead frond's length as a share of a living one's, rachis and leaflets alike. A
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 17, as invalid input `skirt length`
 - dormant: `skirtFronds` zero, or `rosetteFronds` zero
-- blend: linear; dial: `skirt_length` (a dead frond's length as a share of a living one's; at zero no dead frond is drawn), window its bounds (validated bound), steps 0.05 and 0.15
+- blend: linear; tuning: `skirt_length` (a dead frond's length as a share of a living one's; at zero no dead frond is drawn), window its bounds (validated bound), steps 0.05 and 0.15
 
 ### `/canopy/frondLife`
 
@@ -722,7 +722,7 @@ The years a living frond lives (fn-270 R5b): a rosette makes its living crown's 
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 23, as invalid input `frond life`
 - dormant: `rosetteFronds` zero
-- blend: linear; dial: `frond_life` (the years a living frond lives; at zero the crown stands as it is all year), window its bounds (validated bound), steps 3 and 7
+- blend: linear; tuning: `frond_life` (the years a living frond lives; at zero the crown stands as it is all year), window its bounds (validated bound), steps 3 and 7
 
 ### `/canopy/frondEstablishment`
 
@@ -732,7 +732,7 @@ The years a rosette's crown takes to make a mature frond (fn-275 R2, R2a): a fro
 - read by grow, plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 24, as invalid input `frond establishment`
 - dormant: `rosetteFronds` zero
-- blend: linear; dial: `frond_establishment` (the years a crown takes to make a mature frond and its stem to widen before it rises; at zero every frond is made whole and the stem rises from its first year), window its bounds (validated bound), steps 1 and 3
+- blend: linear; tuning: `frond_establishment` (the years a crown takes to make a mature frond and its stem to widen before it rises; at zero every frond is made whole and the stem rises from its first year), window its bounds (validated bound), steps 1 and 3
 
 ### `/canopy/frondEarlyShare`
 
@@ -742,7 +742,7 @@ The share of a mature frond's size a crown's first frond is made at while it est
 - read by grow, plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 25, as invalid input `frond early share`
 - dormant: `frondEstablishment` zero
-- blend: linear; dial: `frond_early_share` (the share of a mature frond's size a crown's first frond is made at, and of its stem's girth where first laid), window its bounds (validated bound), steps 0.05 and 0.15
+- blend: linear; tuning: `frond_early_share` (the share of a mature frond's size a crown's first frond is made at, and of its stem's girth where first laid), window its bounds (validated bound), steps 0.05 and 0.15
 
 ### `/canopy/sprayFlatten`
 
@@ -752,7 +752,7 @@ Flattens shoot foliage orientation and placement from 3D radial scatter (0, dorm
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 16, as invalid input `spray flatten`
 - dormant: a crown of fronds (`rosetteFronds` above zero)
-- blend: linear; dial: `canopy_spray_flatten` (flattens shoot foliage from 3D radial scatter into planar, overlapping, forward-imbricated conifer branchlet sprays), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `canopy_spray_flatten` (flattens shoot foliage from 3D radial scatter into planar, overlapping, forward-imbricated conifer branchlet sprays), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/canopy/oppositeLeaves`
 
@@ -761,7 +761,7 @@ Opposite-decussate leaf pairing share along leaf-bearing shoots (0 alternate/spi
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 17, as invalid input `opposite leaves`
-- blend: linear; dial: `opposite_leaves` (how far leaves pair opposite at each station with a quarter-turn decussate twist between stations; dormant at zero), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `opposite_leaves` (how far leaves pair opposite at each station with a quarter-turn decussate twist between stations; dormant at zero), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/canopy/maxInstances`
 
@@ -771,7 +771,7 @@ Hard total budget. Exceeding it returns an error, never partial foliage.
 - read by plan, expand; removed growth path: `usize::MAX` turns on the sparse validation interval
 - checked: Canopy site, rank 13, as invalid input `foliage instance budget`
 - note: Exceeding it is an error, never fewer leaves.
-- blend: rounded to the nearest; dial: none: A hard resource cap; exceeding it is an error, never a different tree (crates/telperion-core/src/foliage/placement.rs:88).
+- blend: rounded to the nearest; tuning: none: A hard resource cap; exceeding it is an error, never a different tree (crates/telperion-core/src/foliage/placement.rs:88).
 
 ## `/element`
 
@@ -784,7 +784,7 @@ Metres of petiole or woody peg below the blade, excluded from unit dimensions. E
 - checked: by a named check or not at all (see note)
 - dormant: `card`
 - note: At most `length` and at least 1e-6, refused by name (`foliage connector length`) in `build_element`; a card carries none.
-- blend: linear; dial: `connector_length` (the metres of stalk below the blade), window [0.000001, 0.0325] (capped: ceiling capped: the generator validates only a floor here (1e-6; its ceiling is the leaf's own length, another row), so there is no validated ceiling to widen to; the ceiling stays at the preset span until the generator authors one), steps 0.005 and 0.01, presets span [0.000001, 0.0325]
+- blend: linear; tuning: `connector_length` (the metres of stalk below the blade), window [0.000001, 0.0325] (capped: ceiling capped: the generator validates only a floor here (1e-6; its ceiling is the leaf's own length, another row), so there is no validated ceiling to widen to; the ceiling stays at the preset span until the generator authors one), steps 0.005 and 0.01, presets span [0.000001, 0.0325]
 
 ### `/element/length`
 
@@ -793,7 +793,7 @@ Blade/needle longitudinal extent, excluding connector, in metres.
 - real, m, [0.0001, 1000], default 0.12
 - read by plan; removed growth path: as the direct build
 - checked: Leaf site, rank 0, as invalid input `leaf length`
-- blend: linear; dial: `leaf_length` (the blade's length in metres, excluding its stalk), window its bounds (validated bound), steps 0.025 and 0.05, presets span [0.0001, 0.171]
+- blend: linear; tuning: `leaf_length` (the blade's length in metres, excluding its stalk), window its bounds (validated bound), steps 0.025 and 0.05, presets span [0.0001, 0.171]
 
 ### `/element/width`
 
@@ -802,7 +802,7 @@ The blade's greatest width in metres, across the midrib. Raising it makes every 
 - real, m, [0.0001, 1000], default 0.06
 - read by plan; removed growth path: as the direct build
 - checked: Leaf site, rank 1, as invalid input `leaf width`
-- blend: linear; dial: `leaf_width` (the blade's greatest width in metres), window its bounds (validated bound), steps 0.015 and 0.03, presets span [0.0001, 0.11175]
+- blend: linear; tuning: `leaf_width` (the blade's greatest width in metres), window its bounds (validated bound), steps 0.015 and 0.03, presets span [0.0001, 0.11175]
 
 ### `/element/widestAt`
 
@@ -812,7 +812,7 @@ Where the blade is widest, as a share of the way from its base to its tip. Raisi
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 2, as invalid input `leaf widest point`
 - dormant: `card`
-- blend: linear; dial: `leaf_widest_at` (where the blade is widest, from its base at nought to its tip at one), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `leaf_widest_at` (where the blade is widest, from its base at nought to its tip at one), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/element/baseFullness`
 
@@ -822,7 +822,7 @@ How fast the blade fills out above its stalk. Raising it draws the base in, so t
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 3, as invalid input `leaf base fullness`
 - dormant: `card`
-- blend: linear; dial: `leaf_base_fullness` (how fast the blade fills out above its stalk; higher reads wedge-shaped), window its bounds (validated bound), steps 0.15 and 0.3, presets span [0.2, 1.175]
+- blend: linear; tuning: `leaf_base_fullness` (how fast the blade fills out above its stalk; higher reads wedge-shaped), window its bounds (validated bound), steps 0.15 and 0.3, presets span [0.2, 1.175]
 
 ### `/element/tipSharpness`
 
@@ -832,7 +832,7 @@ How fast the blade narrows toward its point. Raising it draws the tip out into a
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 4, as invalid input `leaf tip sharpness`
 - dormant: `card`
-- blend: linear; dial: `leaf_tip_sharpness` (how fast the blade narrows to its point), window its bounds (validated bound), steps 1 and 2
+- blend: linear; tuning: `leaf_tip_sharpness` (how fast the blade narrows to its point), window its bounds (validated bound), steps 1 and 2
 
 ### `/element/cup`
 
@@ -842,7 +842,7 @@ How far the blade's margins lift out of its own plane, as a share of the half-wi
 - read by plan; removed growth path: as the direct build
 - checked: Leaf site, rank 5, as invalid input `leaf cup`
 - dormant: `card`
-- blend: linear; dial: `leaf_cup` (how far the blade's margins lift out of its own plane), window its bounds (validated bound), steps 0.5 and 1
+- blend: linear; tuning: `leaf_cup` (how far the blade's margins lift out of its own plane), window its bounds (validated bound), steps 0.5 and 1
 
 ### `/element/curl`
 
@@ -852,7 +852,7 @@ How far the blade bends along its length, as a share of its length at the tip. R
 - read by plan; removed growth path: as the direct build
 - checked: Leaf site, rank 6, as invalid input `leaf curl`
 - dormant: `card`
-- blend: linear; dial: `leaf_curl` (how far the blade bends along its length), window its bounds (validated bound), steps 0.5 and 1
+- blend: linear; tuning: `leaf_curl` (how far the blade bends along its length), window its bounds (validated bound), steps 0.5 and 1
 
 ### `/element/lobeCount`
 
@@ -863,7 +863,7 @@ Lobes along each margin; 0 is an entire margin.
 - checked: LeafCounts site, rank 0, as invalid input `leaf lobe count`
 - dormant: `lobeDepth` zero
 - note: Refused above zero on a card.
-- blend: rounded down; dial: `leaf_lobe_count` (lobes along each margin; zero is an entire margin), window its bounds (validated bound), steps 1 and 2
+- blend: rounded down; tuning: `leaf_lobe_count` (lobes along each margin; zero is an entire margin), window its bounds (validated bound), steps 1 and 2
 
 ### `/element/lobeDepth`
 
@@ -873,7 +873,7 @@ How far each sinus cuts toward the midrib, 0 to 1. At zero the margin is entire 
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 7, as invalid input `leaf lobe depth`
 - dormant: `lobeCount` zero
-- blend: linear; dial: `leaf_lobe_depth` (how far each sinus cuts toward the midrib; at zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `leaf_lobe_depth` (how far each sinus cuts toward the midrib; at zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/element/palmate`
 
@@ -883,7 +883,7 @@ Radiation from an axial blade to seven pointed rays from the petiole.
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 9, as invalid input `leaf palmate`
 - dormant: `card` or needle
-- blend: linear; dial: `leaf_palmate` (radiation from an axial blade to seven pointed rays from the petiole), window its bounds (validated bound), steps 0.1 and 0.25
+- blend: linear; tuning: `leaf_palmate` (radiation from an axial blade to seven pointed rays from the petiole), window its bounds (validated bound), steps 0.1 and 0.25
 
 ### `/element/serrationDepth`
 
@@ -893,7 +893,7 @@ Tooth depth as a fraction of the local margin allowance.
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 10, as invalid input `leaf serration depth`
 - dormant: `card`, needle or zero `serrationCount`
-- blend: linear; dial: `leaf_serration_depth` (tooth depth as a fraction of the local margin allowance), window its bounds (validated bound), steps 0.1 and 0.25
+- blend: linear; tuning: `leaf_serration_depth` (tooth depth as a fraction of the local margin allowance), window its bounds (validated bound), steps 0.1 and 0.25
 
 ### `/element/serrationCount`
 
@@ -903,7 +903,7 @@ Teeth along one margin, dormant at zero.
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 11, as invalid input `leaf serration count`
 - dormant: `card`, needle or zero `serrationDepth`
-- blend: linear; dial: `leaf_serration_count` (teeth along one margin, dormant at zero), window its bounds (validated bound), steps 4 and 12
+- blend: linear; tuning: `leaf_serration_count` (teeth along one margin, dormant at zero), window its bounds (validated bound), steps 4 and 12
 
 ### `/element/sectionRoundness`
 
@@ -913,7 +913,7 @@ Flat blade at 0, four-sided shaft at 1.
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 8, as invalid input `leaf section roundness`
 - note: Refused above zero on a card; 0.5 or more marks the unit a needle; the renderer shades by it.
-- blend: linear; dial: `leaf_section_roundness` (the blade's section, flat at nought and a four-sided needle at one), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `leaf_section_roundness` (the blade's section, flat at nought and a four-sided needle at one), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/element/scaleAppress`
 
@@ -923,7 +923,7 @@ Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbr
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 12, as invalid input `leaf scale appression`
 - dormant: `card`
-- blend: linear; dial: `leaf_scale_appress` (morphs a free blade or needle into a broad-based, keeled, forward-appressed conifer scale or awl), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `leaf_scale_appress` (morphs a free blade or needle into a broad-based, keeled, forward-appressed conifer scale or awl), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/element/axialSegments`
 
@@ -934,7 +934,7 @@ Sections along the blade. More sections smooth the carrier's curvature and incre
 - checked: LeafCounts site, rank 1, as invalid input `leaf segments`
 - dormant: `card`
 - note: A lobed margin needs `axialSegments + 1 >= 2·lobeCount + 2` (named check in `build_element`).
-- blend: rounded up; dial: `leaf_axial_segments` (sections the blade is built from along its length), window its bounds (validated bound), steps 8 and 16, presets span [2, 58]
+- blend: rounded up; tuning: `leaf_axial_segments` (sections the blade is built from along its length), window its bounds (validated bound), steps 8 and 16, presets span [2, 58]
 
 ### `/element/crossSegments`
 
@@ -945,7 +945,7 @@ How many columns the blade is built from across its width. Raising it draws the 
 - checked: LeafCounts site, rank 2, as invalid input `leaf segments`
 - dormant: `card`
 - note: Rounded up to an even count.
-- blend: rounded to the nearest; dial: `leaf_cross_segments` (columns the blade is built from across its width), window its bounds (validated bound), steps 1 and 2, presets span [2, 5]
+- blend: rounded to the nearest; tuning: `leaf_cross_segments` (columns the blade is built from across its width), window its bounds (validated bound), steps 1 and 2, presets span [2, 5]
 
 ### `/element/card`
 
@@ -955,7 +955,7 @@ A flat two-triangle card in place of the modelled blade: no outline, no cup or c
 - read by plan; removed growth path: as the direct build
 - checked: by a named check or not at all (see note)
 - note: Lobes and roundness are refused on a card. A walk from a card to a leaf is a leaf.
-- blend: with the rows it is coupled to; dial: none: Boolean, not a numeric scalar.
+- blend: with the rows it is coupled to; tuning: none: Boolean, not a numeric scalar.
 
 ## `/material`
 
@@ -967,7 +967,7 @@ Linear red reflectance of ripe skin.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 115, as invalid input `fruit red`
 - dormant: no fruit set
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/fruitGreen`
 
@@ -977,7 +977,7 @@ Linear green reflectance of ripe skin.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 116, as invalid input `fruit green`
 - dormant: no fruit set
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/fruitBlue`
 
@@ -987,7 +987,7 @@ Linear blue reflectance of ripe skin.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 117, as invalid input `fruit blue`
 - dormant: no fruit set
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/fruitRoughness`
 
@@ -997,7 +997,7 @@ Ripe cuticle roughness from glossy to matte.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 118, as invalid input `fruit roughness`
 - dormant: no fruit set
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/barkRed`
 
@@ -1006,7 +1006,7 @@ The bark's own colour, a linear reflectance per channel, not a display (sRGB) va
 - real, reflectance, [0, 1], default 0.147
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 73, as invalid input `bark red`
-- blend: linear; dial: `material_bark_red` (the red in the bark's own colour), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_bark_red` (the red in the bark's own colour), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/barkGreen`
 
@@ -1015,7 +1015,7 @@ The green channel of `bark_red`.
 - real, reflectance, [0, 1], default 0.105
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 74, as invalid input `bark green`
-- blend: linear; dial: `material_bark_green` (the green in the bark's own colour), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_bark_green` (the green in the bark's own colour), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/barkBlue`
 
@@ -1024,7 +1024,7 @@ The blue channel of `bark_red`.
 - real, reflectance, [0, 1], default 0.068
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 75, as invalid input `bark blue`
-- blend: linear; dial: `material_bark_blue` (the blue in the bark's own colour), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_bark_blue` (the blue in the bark's own colour), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/barkRoughness`
 
@@ -1033,7 +1033,7 @@ How diffuse the bark is: 0 is a mirror, 1 is chalk.
 - real, -, [0, 1], default 0.8
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 76, as invalid input `bark roughness`
-- blend: linear; dial: `material_bark_roughness` (how diffuse the bark is; nought is a mirror and one is chalk), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_bark_roughness` (how diffuse the bark is; nought is a mirror and one is chalk), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/shootRed`
 
@@ -1043,7 +1043,7 @@ The young wood's own colour, a linear reflectance per channel on the bark's scal
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 77, as invalid input `young shoot red`
 - dormant: `shootRadius` zero
-- blend: linear; dial: `material_shoot_red` (the red in young wood's colour, before its bark has formed), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_shoot_red` (the red in young wood's colour, before its bark has formed), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/shootGreen`
 
@@ -1053,7 +1053,7 @@ The green channel of `shoot_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 78, as invalid input `young shoot green`
 - dormant: `shootRadius` zero
-- blend: linear; dial: `material_shoot_green` (the green in young wood's colour, before its bark has formed), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_shoot_green` (the green in young wood's colour, before its bark has formed), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/shootBlue`
 
@@ -1063,7 +1063,7 @@ The blue channel of `shoot_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 79, as invalid input `young shoot blue`
 - dormant: `shootRadius` zero
-- blend: linear; dial: `material_shoot_blue` (the blue in young wood's colour, before its bark has formed), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_shoot_blue` (the blue in young wood's colour, before its bark has formed), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/shootRadius`
 
@@ -1072,7 +1072,7 @@ Metres. The radius below which wood is young.
 - real, m, [0, 2], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 80, as invalid input `young shoot radius`
-- blend: linear; dial: `material_shoot_radius` (the metres of radius below which wood counts as young), window its bounds (validated bound), steps 0.015 and 0.03
+- blend: linear; tuning: `material_shoot_radius` (the metres of radius below which wood counts as young), window its bounds (validated bound), steps 0.015 and 0.03
 
 ### `/material/matureRed`
 
@@ -1082,7 +1082,7 @@ The old bark's own colour, the one thick or lower-bole wood takes. Wood takes it
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 95, as invalid input `bark mature red`
 - dormant: `matureRadius` and `upperBarkHeight` both zero
-- blend: linear; dial: `material_mature_red` (the red in the old bark's colour, the one thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_mature_red` (the red in the old bark's colour, the one thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/matureGreen`
 
@@ -1092,7 +1092,7 @@ The green channel of `mature_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 96, as invalid input `bark mature green`
 - dormant: `matureRadius` and `upperBarkHeight` both zero
-- blend: linear; dial: `material_mature_green` (the green in the old bark's colour, the one thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_mature_green` (the green in the old bark's colour, the one thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/matureBlue`
 
@@ -1102,7 +1102,7 @@ The blue channel of `mature_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 97, as invalid input `bark mature blue`
 - dormant: `matureRadius` and `upperBarkHeight` both zero
-- blend: linear; dial: `material_mature_blue` (the blue in the old bark's colour, the one thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_mature_blue` (the blue in the old bark's colour, the one thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/matureFurrowStrength`
 
@@ -1112,7 +1112,7 @@ The furrow strength old bark takes in place of `furrow_strength`, over the same 
 - read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 98, as invalid input `bark mature furrow strength`
 - dormant: `matureRadius` and `upperBarkHeight` both zero, or `ridgeScale` zero
-- blend: linear; dial: `material_mature_furrow_strength` (the width and depth of old bark's furrows, which thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_mature_furrow_strength` (the width and depth of old bark's furrows, which thick wood grows into), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/matureRadius`
 
@@ -1121,7 +1121,7 @@ Metres. The radius at which bark starts to turn old; zero leaves radius-based ma
 - real, m, [0, 2], default 0
 - read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 99, as invalid input `bark mature radius`
-- blend: linear; dial: `material_mature_radius` (the metres of radius at which bark starts to turn old; zero disables radius-based maturation), window its bounds (validated bound), steps 0.015 and 0.03
+- blend: linear; tuning: `material_mature_radius` (the metres of radius at which bark starts to turn old; zero disables radius-based maturation), window its bounds (validated bound), steps 0.015 and 0.03
 
 ### `/material/matureSpan`
 
@@ -1131,7 +1131,7 @@ Metres. How much further the radius grows before the bark is wholly old; zero tu
 - read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 100, as invalid input `bark mature span`
 - dormant: `matureRadius` zero
-- blend: linear; dial: `material_mature_span` (the metres more of radius over which bark turns wholly old), window its bounds (validated bound), steps 0.015 and 0.03
+- blend: linear; tuning: `material_mature_span` (the metres more of radius over which bark turns wholly old), window its bounds (validated bound), steps 0.015 and 0.03
 
 ### `/material/upperBarkHeight`
 
@@ -1140,7 +1140,7 @@ Metres. The height above the tree's foot where lower-bole mature bark starts giv
 - real, m, [0, 100], default 0
 - read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 111, as invalid input `upper bark height`
-- blend: linear; dial: `material_upper_bark_height` (the metres above the foot where lower-bole mature bark starts giving way to upper bark; zero leaves bark maturation radius-only), window its bounds (validated bound), steps 0.5 and 1
+- blend: linear; tuning: `material_upper_bark_height` (the metres above the foot where lower-bole mature bark starts giving way to upper bark; zero leaves bark maturation radius-only), window its bounds (validated bound), steps 0.5 and 1
 
 ### `/material/upperBarkSpan`
 
@@ -1150,7 +1150,7 @@ Metres. How much higher along the trunk mature bark fades out over before wood t
 - read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 112, as invalid input `upper bark span`
 - dormant: `upperBarkHeight` zero
-- blend: linear; dial: `material_upper_bark_span` (the metres above upperBarkHeight over which lower-bole mature bark fades out into upper bark), window its bounds (validated bound), steps 0.5 and 1
+- blend: linear; tuning: `material_upper_bark_span` (the metres above upperBarkHeight over which lower-bole mature bark fades out into upper bark), window its bounds (validated bound), steps 0.5 and 1
 
 ### `/material/leafFrontRed`
 
@@ -1159,7 +1159,7 @@ The colour of a leaf's upper face, a linear reflectance per channel, not a displ
 - real, reflectance, [0, 1], default 0.068
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 81, as invalid input `leaf front red`
-- blend: linear; dial: `material_leaf_front_red` (the red in the colour of a leaf's upper face), window its bounds (validated bound), steps 0.02 and 0.04, presets span [0, 0.141]
+- blend: linear; tuning: `material_leaf_front_red` (the red in the colour of a leaf's upper face), window its bounds (validated bound), steps 0.02 and 0.04, presets span [0, 0.141]
 
 ### `/material/leafFrontGreen`
 
@@ -1168,7 +1168,7 @@ The green channel of `leaf_front_red`.
 - real, reflectance, [0, 1], default 0.195
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 82, as invalid input `leaf front green`
-- blend: linear; dial: `material_leaf_front_green` (the green in the colour of a leaf's upper face), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_leaf_front_green` (the green in the colour of a leaf's upper face), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/leafFrontBlue`
 
@@ -1177,7 +1177,7 @@ The blue channel of `leaf_front_red`.
 - real, reflectance, [0, 1], default 0.036
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 83, as invalid input `leaf front blue`
-- blend: linear; dial: `material_leaf_front_blue` (the blue in the colour of a leaf's upper face), window its bounds (validated bound), steps 0.015 and 0.03, presets span [0, 0.082]
+- blend: linear; tuning: `material_leaf_front_blue` (the blue in the colour of a leaf's upper face), window its bounds (validated bound), steps 0.015 and 0.03, presets span [0, 0.082]
 
 ### `/material/leafBackRed`
 
@@ -1186,7 +1186,7 @@ The colour of a leaf's underside, a linear reflectance per channel on the upper 
 - real, reflectance, [0, 1], default 0.105
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 84, as invalid input `leaf back red`
-- blend: linear; dial: `material_leaf_back_red` (the red in the colour of a leaf's underside), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_leaf_back_red` (the red in the colour of a leaf's underside), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/leafBackGreen`
 
@@ -1195,7 +1195,7 @@ The green channel of `leaf_back_red`.
 - real, reflectance, [0, 1], default 0.24
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 85, as invalid input `leaf back green`
-- blend: linear; dial: `material_leaf_back_green` (the green in the colour of a leaf's underside), window its bounds (validated bound), steps 0.025 and 0.05, presets span [0.1525, 0.3225]
+- blend: linear; tuning: `material_leaf_back_green` (the green in the colour of a leaf's underside), window its bounds (validated bound), steps 0.025 and 0.05, presets span [0.1525, 0.3225]
 
 ### `/material/leafBackBlue`
 
@@ -1204,7 +1204,7 @@ The blue channel of `leaf_back_red`.
 - real, reflectance, [0, 1], default 0.07
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 86, as invalid input `leaf back blue`
-- blend: linear; dial: `material_leaf_back_blue` (the blue in the colour of a leaf's underside), window its bounds (validated bound), steps 0.025 and 0.05, presets span [0.03, 0.19]
+- blend: linear; tuning: `material_leaf_back_blue` (the blue in the colour of a leaf's underside), window its bounds (validated bound), steps 0.025 and 0.05, presets span [0.03, 0.19]
 
 ### `/material/leafDeadRed`
 
@@ -1214,7 +1214,7 @@ The colour a leaf turns as it dies, a linear reflectance per channel on the leaf
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 87, as invalid input `leaf dead red`
 - dormant: no dead frond (`canopy.skirtFronds` zero) and no leaf that falls
-- blend: linear; dial: `material_leaf_dead_red` (the red in the colour a leaf turns as it dies), window its bounds (validated bound), steps 0.05 and 0.1
+- blend: linear; tuning: `material_leaf_dead_red` (the red in the colour a leaf turns as it dies), window its bounds (validated bound), steps 0.05 and 0.1
 
 ### `/material/leafDeadGreen`
 
@@ -1224,7 +1224,7 @@ The green channel of `leaf_dead_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 88, as invalid input `leaf dead green`
 - dormant: no dead frond (`canopy.skirtFronds` zero) and no leaf that falls
-- blend: linear; dial: `material_leaf_dead_green` (the green in the colour a leaf turns as it dies), window its bounds (validated bound), steps 0.05 and 0.1
+- blend: linear; tuning: `material_leaf_dead_green` (the green in the colour a leaf turns as it dies), window its bounds (validated bound), steps 0.05 and 0.1
 
 ### `/material/leafDeadBlue`
 
@@ -1234,7 +1234,7 @@ The blue channel of `leaf_dead_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 89, as invalid input `leaf dead blue`
 - dormant: no dead frond (`canopy.skirtFronds` zero) and no leaf that falls
-- blend: linear; dial: `material_leaf_dead_blue` (the blue in the colour a leaf turns as it dies), window its bounds (validated bound), steps 0.05 and 0.1
+- blend: linear; tuning: `material_leaf_dead_blue` (the blue in the colour a leaf turns as it dies), window its bounds (validated bound), steps 0.05 and 0.1
 
 ### `/material/bloomFrontRed`
 
@@ -1244,7 +1244,7 @@ The colour of a petal's upper face, a linear albedo per channel, the same quanti
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 101, as invalid input `bloom front red`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomFrontGreen`
 
@@ -1254,7 +1254,7 @@ The green channel of `bloom_front_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 102, as invalid input `bloom front green`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomFrontBlue`
 
@@ -1264,7 +1264,7 @@ The blue channel of `bloom_front_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 103, as invalid input `bloom front blue`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomBackRed`
 
@@ -1274,7 +1274,7 @@ The colour of a petal's underside, a linear albedo per channel as `bloom_front_r
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 104, as invalid input `bloom back red`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomBackGreen`
 
@@ -1284,7 +1284,7 @@ The green channel of `bloom_back_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 105, as invalid input `bloom back green`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomBackBlue`
 
@@ -1294,7 +1294,7 @@ The blue channel of `bloom_back_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 106, as invalid input `bloom back blue`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomEyeRed`
 
@@ -1304,7 +1304,7 @@ A floret's eye: the colour its petals turn toward at their base, a linear reflec
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 107, as invalid input `bloom eye red`
 - dormant: no age flowering, or `bloomEyeShare` zero
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomEyeGreen`
 
@@ -1314,7 +1314,7 @@ The green channel of `bloom_eye_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 108, as invalid input `bloom eye green`
 - dormant: no age flowering, or `bloomEyeShare` zero
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomEyeBlue`
 
@@ -1324,7 +1324,7 @@ The blue channel of `bloom_eye_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 109, as invalid input `bloom eye blue`
 - dormant: no age flowering, or `bloomEyeShare` zero
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomEyeShare`
 
@@ -1334,7 +1334,7 @@ How far up each petal from its base the eye reaches, as a share of the petal's l
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 110, as invalid input `bloom eye share`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/leafFormVariation`
 
@@ -1343,7 +1343,7 @@ Individual differences in blade expansion and folding during growth.
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 113, as invalid input `leaf form variation`
-- blend: linear; dial: `material_leaf_form_variation` (how unevenly neighbouring blades expand, curve and fold as they grow), window its bounds (validated bound), steps 0.1 and 0.2
+- blend: linear; tuning: `material_leaf_form_variation` (how unevenly neighbouring blades expand, curve and fold as they grow), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/leafChromaVariation`
 
@@ -1352,7 +1352,7 @@ Pigment variation with leaf maturation and exposure to open sky.
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 114, as invalid input `leaf chroma variation`
-- blend: linear; dial: `material_leaf_chroma_variation` (how strongly leaf age and exposure alter chlorophyll density and warmth), window its bounds (validated bound), steps 0.1 and 0.2
+- blend: linear; tuning: `material_leaf_chroma_variation` (how strongly leaf age and exposure alter chlorophyll density and warmth), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/hueRangeLow`
 
@@ -1362,7 +1362,7 @@ The hue offsets one leaf may take, as a fraction of the colour circle.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 90, as invalid input `leaf hue range low`
 - note: Refused above `hueRangeHigh` (`leaf hue range`).
-- blend: linear; dial: `material_hue_range_low` (the lowest hue offset one leaf may take, as a share of the colour circle), window [-0.5, 0] (validated bound), steps 0.0025 and 0.005, presets span [-0.035, -0.015]
+- blend: linear; tuning: `material_hue_range_low` (the lowest hue offset one leaf may take, as a share of the colour circle), window [-0.5, 0] (validated bound), steps 0.0025 and 0.005, presets span [-0.035, -0.015]
 
 ### `/material/hueRangeHigh`
 
@@ -1372,7 +1372,7 @@ The upper end of the hue offsets `hue_range_low` opens.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 91, as invalid input `leaf hue range high`
 - note: Refused below `hueRangeLow` (`leaf hue range`).
-- blend: linear; dial: `material_hue_range_high` (the highest hue offset one leaf may take, as a share of the colour circle), window [0, 0.5] (validated bound), steps 0.0025 and 0.005, presets span [0.015, 0.035]
+- blend: linear; tuning: `material_hue_range_high` (the highest hue offset one leaf may take, as a share of the colour circle), window [0, 0.5] (validated bound), steps 0.0025 and 0.005, presets span [0.015, 0.035]
 
 ### `/material/brightnessRangeLow`
 
@@ -1382,7 +1382,7 @@ The brightness offsets one leaf may take, about no change at all.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 92, as invalid input `leaf brightness range low`
 - note: Refused above `brightnessRangeHigh` (`leaf brightness range`).
-- blend: linear; dial: `material_brightness_range_low` (the lowest brightness offset one leaf may take), window [-1, 0] (validated bound), steps 0.015 and 0.03, presets span [-0.175, -0.075]
+- blend: linear; tuning: `material_brightness_range_low` (the lowest brightness offset one leaf may take), window [-1, 0] (validated bound), steps 0.015 and 0.03, presets span [-0.175, -0.075]
 
 ### `/material/brightnessRangeHigh`
 
@@ -1392,7 +1392,7 @@ The upper end of the brightness offsets `brightness_range_low` opens.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 93, as invalid input `leaf brightness range high`
 - note: Refused below `brightnessRangeLow` (`leaf brightness range`).
-- blend: linear; dial: `material_brightness_range_high` (the highest brightness offset one leaf may take), window [0, 1] (validated bound), steps 0.015 and 0.03, presets span [0.075, 0.175]
+- blend: linear; tuning: `material_brightness_range_high` (the highest brightness offset one leaf may take), window [0, 1] (validated bound), steps 0.015 and 0.03, presets span [0.075, 0.175]
 
 ### `/material/interiorDarkening`
 
@@ -1401,7 +1401,7 @@ How far a leaf deep inside the crown is darkened towards a shaded mass.
 - real, -, [0, 1], default 0.5
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 94, as invalid input `leaf interior darkening`
-- blend: linear; dial: `material_interior_darkening` (how far a leaf deep inside the crown is darkened toward a shaded mass), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_interior_darkening` (how far a leaf deep inside the crown is darkened toward a shaded mass), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/ridgeScale`
 
@@ -1410,7 +1410,7 @@ Circumferential ridge spacing in metres; zero disables relief.
 - real, m, [0, 1], default 0
 - read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 62, as invalid input `bark ridge scale`
-- blend: linear; dial: `material_ridge_scale` (the metres between the bark's circumferential ridges; zero leaves no relief), window its bounds (validated bound), steps 0.02 and 0.04, presets span [0, 0.12]
+- blend: linear; tuning: `material_ridge_scale` (the metres between the bark's circumferential ridges; zero leaves no relief), window its bounds (validated bound), steps 0.02 and 0.04, presets span [0, 0.12]
 
 ### `/material/plateScale`
 
@@ -1420,7 +1420,7 @@ Axial scale control in metres; spacing is bounded to 1.5–2 ridge widths. Large
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 63, as invalid input `bark plate scale`
 - dormant: `ridgeScale` zero
-- blend: linear; dial: `material_plate_scale` (the axial scale of the bark's plates, in metres; larger lengthens and deepens the furrows), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_plate_scale` (the axial scale of the bark's plates, in metres; larger lengthens and deepens the furrows), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/furrowStrength`
 
@@ -1430,7 +1430,7 @@ Furrow width and depth together; zero leaves tightly packed scales.
 - read by plan, expand, draw; removed growth path: as the direct build
 - checked: Material site, rank 64, as invalid input `bark furrow strength`
 - dormant: `ridgeScale` zero
-- blend: linear; dial: `material_furrow_strength` (the width and depth of the bark's furrows together; at zero no furrow is cut at all, and any rise starts them), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_furrow_strength` (the width and depth of the bark's furrows together; at zero no furrow is cut at all, and any rise starts them), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/roughnessDetail`
 
@@ -1439,7 +1439,7 @@ Roughness variation about the base value, clamped to 0..1.
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 65, as invalid input `bark roughness detail`
-- blend: linear; dial: `material_roughness_detail` (how far roughness varies about the bark's base value), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_roughness_detail` (how far roughness varies about the bark's base value), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/veinScale`
 
@@ -1448,7 +1448,7 @@ Secondary vein pairs per blade, continuously interpolated.
 - real, -, [0, 32], default 8
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 66, as invalid input `leaf vein scale`
-- blend: linear; dial: `material_vein_scale` (secondary vein pairs per blade), window its bounds (validated bound), steps 0.5 and 1, presets span [5, 9]
+- blend: linear; tuning: `material_vein_scale` (secondary vein pairs per blade), window its bounds (validated bound), steps 0.5 and 1, presets span [5, 9]
 
 ### `/material/veinContrast`
 
@@ -1457,7 +1457,7 @@ How far the veins are lightened and the blade between them darkened. Raising it 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 67, as invalid input `leaf vein contrast`
-- blend: linear; dial: `material_vein_contrast` (how far the veins are lightened against the blade between them), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_vein_contrast` (how far the veins are lightened against the blade between them), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/transmissionStrength`
 
@@ -1466,7 +1466,7 @@ How brightly a backlit leaf glows with the light that came through it. Raising i
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 68, as invalid input `leaf transmission strength`
-- blend: linear; dial: `material_transmission_strength` (how brightly a backlit leaf glows with the light that came through it), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_transmission_strength` (how brightly a backlit leaf glows with the light that came through it), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/transmissionRed`
 
@@ -1476,7 +1476,7 @@ Linear transmission tint, in 0..1 per channel.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 69, as invalid input `leaf transmission red`
 - dormant: `transmissionStrength` zero
-- blend: linear; dial: `material_transmission_red` (the red in the tint of the light that comes through a leaf), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_transmission_red` (the red in the tint of the light that comes through a leaf), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/transmissionGreen`
 
@@ -1486,7 +1486,7 @@ The green channel of `transmission_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 70, as invalid input `leaf transmission green`
 - dormant: `transmissionStrength` zero
-- blend: linear; dial: `material_transmission_green` (the green in the tint of the light that comes through a leaf), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_transmission_green` (the green in the tint of the light that comes through a leaf), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/transmissionBlue`
 
@@ -1496,7 +1496,7 @@ The blue channel of `transmission_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 71, as invalid input `leaf transmission blue`
 - dormant: `transmissionStrength` zero
-- blend: linear; dial: `material_transmission_blue` (the blue in the tint of the light that comes through a leaf), window its bounds (validated bound), steps 0.01 and 0.02, presets span [0.055, 0.115]
+- blend: linear; tuning: `material_transmission_blue` (the blue in the tint of the light that comes through a leaf), window its bounds (validated bound), steps 0.01 and 0.02, presets span [0.055, 0.115]
 
 ### `/material/thickness`
 
@@ -1506,7 +1506,7 @@ Optical thickness: attenuation is exp(-thickness).
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 72, as invalid input `leaf thickness`
 - dormant: `transmissionStrength` zero
-- blend: linear; dial: `material_thickness` (the blade's optical thickness; what comes through falls off with it), window its bounds (validated bound), steps 1 and 2
+- blend: linear; tuning: `material_thickness` (the blade's optical thickness; what comes through falls off with it), window its bounds (validated bound), steps 1 and 2
 
 ### `/material/fissureRed`
 
@@ -1516,7 +1516,7 @@ The tint carried by the floors of the bark's furrows, as an offset per channel, 
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 0, as invalid input `bark fissure red`
 - dormant: `fissureStrength` zero
-- blend: linear; dial: `material_fissure_red` (the red in the tint carried by the floors of the bark's furrows), window its bounds (validated bound), steps 0.25 and 0.5
+- blend: linear; tuning: `material_fissure_red` (the red in the tint carried by the floors of the bark's furrows), window its bounds (validated bound), steps 0.25 and 0.5
 
 ### `/material/fissureGreen`
 
@@ -1526,7 +1526,7 @@ The green channel of `fissure_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 1, as invalid input `bark fissure green`
 - dormant: `fissureStrength` zero
-- blend: linear; dial: `material_fissure_green` (the green in the tint carried by the floors of the bark's furrows), window its bounds (validated bound), steps 0.25 and 0.5
+- blend: linear; tuning: `material_fissure_green` (the green in the tint carried by the floors of the bark's furrows), window its bounds (validated bound), steps 0.25 and 0.5
 
 ### `/material/fissureBlue`
 
@@ -1536,7 +1536,7 @@ The blue channel of `fissure_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 2, as invalid input `bark fissure blue`
 - dormant: `fissureStrength` zero
-- blend: linear; dial: `material_fissure_blue` (the blue in the tint carried by the floors of the bark's furrows), window its bounds (validated bound), steps 0.25 and 0.5
+- blend: linear; tuning: `material_fissure_blue` (the blue in the tint carried by the floors of the bark's furrows), window its bounds (validated bound), steps 0.25 and 0.5
 
 ### `/material/fissureStrength`
 
@@ -1545,7 +1545,7 @@ How far `fissure_red`'s tint is laid over the bark colour in the furrows.
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 3, as invalid input `bark fissure strength`
-- blend: linear; dial: `material_fissure_strength` (how far the furrow tint is laid over the bark colour; at zero the furrow tint is not laid on at all, and any rise starts it), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_fissure_strength` (how far the furrow tint is laid over the bark colour; at zero the furrow tint is not laid on at all, and any rise starts it), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/crestRed`
 
@@ -1555,7 +1555,7 @@ The tint carried by the crests of the bark's ridges, as an offset per channel, a
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 4, as invalid input `bark crest red`
 - dormant: `crestStrength` zero
-- blend: linear; dial: `material_crest_red` (the red in the tint carried by the crests of the bark's ridges), window its bounds (validated bound), steps 0.025 and 0.05, presets span [-0.05, 0.15]
+- blend: linear; tuning: `material_crest_red` (the red in the tint carried by the crests of the bark's ridges), window its bounds (validated bound), steps 0.025 and 0.05, presets span [-0.05, 0.15]
 
 ### `/material/crestGreen`
 
@@ -1565,7 +1565,7 @@ The green channel of `crest_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 5, as invalid input `bark crest green`
 - dormant: `crestStrength` zero
-- blend: linear; dial: `material_crest_green` (the green in the tint carried by the crests of the bark's ridges), window its bounds (validated bound), steps 0.025 and 0.05, presets span [-0.05, 0.15]
+- blend: linear; tuning: `material_crest_green` (the green in the tint carried by the crests of the bark's ridges), window its bounds (validated bound), steps 0.025 and 0.05, presets span [-0.05, 0.15]
 
 ### `/material/crestBlue`
 
@@ -1575,7 +1575,7 @@ The blue channel of `crest_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 6, as invalid input `bark crest blue`
 - dormant: `crestStrength` zero
-- blend: linear; dial: `material_crest_blue` (the blue in the tint carried by the crests of the bark's ridges), window its bounds (validated bound), steps 0.025 and 0.05, presets span [-0.05, 0.15]
+- blend: linear; tuning: `material_crest_blue` (the blue in the tint carried by the crests of the bark's ridges), window its bounds (validated bound), steps 0.025 and 0.05, presets span [-0.05, 0.15]
 
 ### `/material/crestStrength`
 
@@ -1584,7 +1584,7 @@ How far `crest_red`'s tint is laid over the bark colour on the crests.
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 7, as invalid input `bark crest strength`
-- blend: linear; dial: `material_crest_strength` (how far the crest tint is laid over the bark colour; at zero the crest tint is not laid on at all, and any rise starts it), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_crest_strength` (how far the crest tint is laid over the bark colour; at zero the crest tint is not laid on at all, and any rise starts it), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/barkMottleScale`
 
@@ -1594,7 +1594,7 @@ The size of the blotches in the bark's mottling, and how far they lighten and da
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 8, as invalid input `bark mottle scale`
 - dormant: `barkMottleStrength` zero
-- blend: linear; dial: `material_bark_mottle_scale` (the size of the blotches in the bark's mottling; zero leaves none), window its bounds (validated bound), steps 1 and 2
+- blend: linear; tuning: `material_bark_mottle_scale` (the size of the blotches in the bark's mottling; zero leaves none), window its bounds (validated bound), steps 1 and 2
 
 ### `/material/barkMottleStrength`
 
@@ -1604,7 +1604,7 @@ How far the blotches `bark_mottle_scale` sizes lighten and darken the bark.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 9, as invalid input `bark mottle strength`
 - dormant: `barkMottleScale` zero
-- blend: linear; dial: `material_bark_mottle_strength` (how far that mottling lightens and darkens the bark), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_bark_mottle_strength` (how far that mottling lightens and darkens the bark), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/cavityStrength`
 
@@ -1613,7 +1613,7 @@ How far the hollows of the bark - furrow floors and the sockets where a limb joi
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 10, as invalid input `bark cavity strength`
-- blend: linear; dial: `material_cavity_strength` (how far the bark's hollows and the sockets at a fork are darkened), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_cavity_strength` (how far the bark's hollows and the sockets at a fork are darkened), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/bladeMottleScale`
 
@@ -1623,7 +1623,7 @@ The size of the blotches in a leaf's mottling, and how far they vary its colour.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 11, as invalid input `leaf blade mottle scale`
 - dormant: `bladeMottleStrength` zero
-- blend: linear; dial: `material_blade_mottle_scale` (the size of the blotches in a leaf's mottling; zero leaves none), window its bounds (validated bound), steps 2 and 4, presets span [0, 12]
+- blend: linear; tuning: `material_blade_mottle_scale` (the size of the blotches in a leaf's mottling; zero leaves none), window its bounds (validated bound), steps 2 and 4, presets span [0, 12]
 
 ### `/material/bladeMottleStrength`
 
@@ -1633,7 +1633,7 @@ How far the blotches `blade_mottle_scale` sizes vary a leaf's colour.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 12, as invalid input `leaf blade mottle strength`
 - dormant: `bladeMottleScale` zero
-- blend: linear; dial: `material_blade_mottle_strength` (how far that mottling varies the blade's colour), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_blade_mottle_strength` (how far that mottling varies the blade's colour), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/marginWidth`
 
@@ -1642,7 +1642,7 @@ How wide a band along the leaf's edge takes the margin colour, as a share of the
 - real, -, [0, 0.5], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 13, as invalid input `leaf margin width`
-- blend: linear; dial: `material_margin_width` (how wide a band along the leaf's edge takes the margin tint), window its bounds (validated bound), steps 0.1 and 0.2
+- blend: linear; tuning: `material_margin_width` (how wide a band along the leaf's edge takes the margin tint), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/marginRed`
 
@@ -1652,7 +1652,7 @@ The margin colour's red channel, as an offset; `margin_width` sets its band.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 14, as invalid input `leaf margin red`
 - dormant: `marginWidth` zero
-- blend: linear; dial: `material_margin_red` (the red in the tint along a leaf's edge), window its bounds (validated bound), steps 0.01 and 0.02, presets span [-0.015, 0.045]
+- blend: linear; tuning: `material_margin_red` (the red in the tint along a leaf's edge), window its bounds (validated bound), steps 0.01 and 0.02, presets span [-0.015, 0.045]
 
 ### `/material/marginGreen`
 
@@ -1662,7 +1662,7 @@ The margin colour's green channel, as an offset; `margin_width` sets its band.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 15, as invalid input `leaf margin green`
 - dormant: `marginWidth` zero
-- blend: linear; dial: `material_margin_green` (the green in the tint along a leaf's edge), window its bounds (validated bound), steps 0.015 and 0.03, presets span [-0.025, 0.075]
+- blend: linear; tuning: `material_margin_green` (the green in the tint along a leaf's edge), window its bounds (validated bound), steps 0.015 and 0.03, presets span [-0.025, 0.075]
 
 ### `/material/marginBlue`
 
@@ -1672,7 +1672,7 @@ The margin colour's blue channel, as an offset; `margin_width` sets its band.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 16, as invalid input `leaf margin blue`
 - dormant: `marginWidth` zero
-- blend: linear; dial: `material_margin_blue` (the blue in the tint along a leaf's edge), window its bounds (validated bound), steps 0.0025 and 0.005, presets span [-0.005, 0.015]
+- blend: linear; tuning: `material_margin_blue` (the blue in the tint along a leaf's edge), window its bounds (validated bound), steps 0.0025 and 0.005, presets span [-0.005, 0.015]
 
 ### `/material/cuticleGloss`
 
@@ -1681,7 +1681,7 @@ How tight the highlight on a leaf's upper face is. Raising it draws the glint in
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 17, as invalid input `leaf cuticle gloss`
-- blend: linear; dial: `material_cuticle_gloss` (how tight the highlight on a leaf's upper face is), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_cuticle_gloss` (how tight the highlight on a leaf's upper face is), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/skyOcclusionStrength`
 
@@ -1690,7 +1690,7 @@ How much of the sky is withheld from bark and leaves the deeper they sit in the 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 18, as invalid input `sky occlusion strength`
-- blend: linear; dial: `material_sky_occlusion_strength` (how much of the sky is withheld from bark and leaves deep in the crown), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_sky_occlusion_strength` (how much of the sky is withheld from bark and leaves deep in the crown), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/plateCellScale`
 
@@ -1700,7 +1700,7 @@ Circumferential size of one bark plate in metres, before girth scales it. Zero l
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 19, as invalid input `bark plate cell scale`
 - dormant: `ridgeScale` zero
-- blend: linear; dial: `material_plate_cell_scale` (the metres across one bark plate, before girth scales it; at zero the bark has no plates at all, and any rise switches plates on), window its bounds (validated bound), steps 0.02 and 0.04, presets span [0, 0.126]
+- blend: linear; tuning: `material_plate_cell_scale` (the metres across one bark plate, before girth scales it; at zero the bark has no plates at all, and any rise switches plates on), window its bounds (validated bound), steps 0.02 and 0.04, presets span [0, 0.126]
 
 ### `/material/plateElongation`
 
@@ -1710,7 +1710,7 @@ How much longer a plate runs than it is wide: nought is as long as it is wide, o
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 20, as invalid input `bark plate elongation`
 - dormant: `plateCellScale` or `ridgeScale` zero
-- blend: linear; dial: `material_plate_elongation` (how much longer a plate runs than it is wide), window its bounds (validated bound), steps 2.5 and 5
+- blend: linear; tuning: `material_plate_elongation` (how much longer a plate runs than it is wide), window its bounds (validated bound), steps 2.5 and 5
 
 ### `/material/plateDome`
 
@@ -1720,7 +1720,7 @@ How far a plate's face rises from its own edge towards its middle. At zero a pla
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 21, as invalid input `bark plate dome`
 - dormant: `plateCellScale` or `ridgeScale` zero
-- blend: linear; dial: `material_plate_dome` (how far a plate's face rises from its edge toward its middle; at zero a plate's face lies flat, and any rise starts the doming), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_plate_dome` (how far a plate's face rises from its edge toward its middle; at zero a plate's face lies flat, and any rise starts the doming), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/plateEdgeLift`
 
@@ -1730,7 +1730,7 @@ How far a plate's rim stands off the furrow it borders: the scale that lifts rat
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 22, as invalid input `bark plate edge lift`
 - dormant: `plateCellScale` or `ridgeScale` zero
-- blend: linear; dial: `material_plate_edge_lift` (how far a plate's rim stands off the furrow it borders; at zero a plate's rim lies flush with its furrow, and any rise starts the lift), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_plate_edge_lift` (how far a plate's rim stands off the furrow it borders; at zero a plate's rim lies flush with its furrow, and any rise starts the lift), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/plateFurrowWidth`
 
@@ -1740,7 +1740,7 @@ How wide the flat floor of a furrow is cut, as a fraction of a plate's own width
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 23, as invalid input `bark plate furrow width`
 - dormant: `plateCellScale` or `ridgeScale` zero
-- blend: linear; dial: `material_plate_furrow_width` (how wide the flat floor of a furrow is cut, as a share of a plate's width), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_plate_furrow_width` (how wide the flat floor of a furrow is cut, as a share of a plate's width), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/plateEdgeShape`
 
@@ -1749,7 +1749,7 @@ Blend from rounded plate edges to narrow chipped scales; independent of lichen/l
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 24, as invalid input `bark plate edge shape`
-- blend: linear; dial: `material_plate_edge_shape` (the blend from rounded plate edges to narrow chipped scales; at zero every plate edge is rounded, and any rise starts the chipping), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_plate_edge_shape` (the blend from rounded plate edges to narrow chipped scales; at zero every plate edge is rounded, and any rise starts the chipping), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/plateIdentity`
 
@@ -1759,7 +1759,7 @@ How much of its own a plate keeps: how proud it stands, how it leans, and the va
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 25, as invalid input `bark plate identity`
 - dormant: `plateCellScale` or `ridgeScale` zero
-- blend: linear; dial: `material_plate_identity` (how much of its own a plate keeps against its neighbours; at zero every plate stands and reads exactly like its neighbours, and any rise starts the difference), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_plate_identity` (how much of its own a plate keeps against its neighbours; at zero every plate stands and reads exactly like its neighbours, and any rise starts the difference), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/weatheringStrength`
 
@@ -1768,7 +1768,7 @@ How far a weathered face is greyed and tinted against a fresh furrow. At zero no
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 26, as invalid input `bark weathering strength`
-- blend: linear; dial: `material_weathering_strength` (how far a weathered face is greyed against a fresh furrow; at zero no face is weathered at all, and any rise starts the greying), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_weathering_strength` (how far a weathered face is greyed against a fresh furrow; at zero no face is weathered at all, and any rise starts the greying), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/weatheringRed`
 
@@ -1778,7 +1778,7 @@ The tint a weathered face takes, as an offset per channel; how far it is laid on
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 27, as invalid input `bark weathering red`
 - dormant: `weatheringStrength` zero
-- blend: linear; dial: `material_weathering_red` (the red in the tint a weathered face takes), window its bounds (validated bound), steps 0.005 and 0.01, presets span [-0.01125, 0.03375]
+- blend: linear; tuning: `material_weathering_red` (the red in the tint a weathered face takes), window its bounds (validated bound), steps 0.005 and 0.01, presets span [-0.01125, 0.03375]
 
 ### `/material/weatheringGreen`
 
@@ -1788,7 +1788,7 @@ The green channel of `weathering_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 28, as invalid input `bark weathering green`
 - dormant: `weatheringStrength` zero
-- blend: linear; dial: `material_weathering_green` (the green in the tint a weathered face takes), window its bounds (validated bound), steps 0.01 and 0.02, presets span [-0.0175, 0.0525]
+- blend: linear; tuning: `material_weathering_green` (the green in the tint a weathered face takes), window its bounds (validated bound), steps 0.01 and 0.02, presets span [-0.0175, 0.0525]
 
 ### `/material/weatheringBlue`
 
@@ -1798,7 +1798,7 @@ The blue channel of `weathering_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 29, as invalid input `bark weathering blue`
 - dormant: `weatheringStrength` zero
-- blend: linear; dial: `material_weathering_blue` (the blue in the tint a weathered face takes), window its bounds (validated bound), steps 0.01 and 0.02, presets span [-0.014875, 0.044625]
+- blend: linear; tuning: `material_weathering_blue` (the blue in the tint a weathered face takes), window its bounds (validated bound), steps 0.01 and 0.02, presets span [-0.014875, 0.044625]
 
 ### `/material/orientationStrength`
 
@@ -1807,7 +1807,7 @@ How far the side away from the sun and the foot of the trunk take a colour of th
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 30, as invalid input `bark orientation strength`
-- blend: linear; dial: `material_orientation_strength` (how far the shaded side and the foot of the trunk take a colour of their own; at zero the shaded side and the foot take no colour of their own, and any rise starts it), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_orientation_strength` (how far the shaded side and the foot of the trunk take a colour of their own; at zero the shaded side and the foot take no colour of their own, and any rise starts it), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/orientationRed`
 
@@ -1817,7 +1817,7 @@ The tint that damp side takes, as an offset per channel; how far it is laid on i
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 31, as invalid input `bark orientation red`
 - dormant: `orientationStrength` zero
-- blend: linear; dial: `material_orientation_red` (the red in the tint the shaded side and the foot of the trunk take), window its bounds (validated bound), steps 0.02 and 0.04, presets span [-0.093, 0.031]
+- blend: linear; tuning: `material_orientation_red` (the red in the tint the shaded side and the foot of the trunk take), window its bounds (validated bound), steps 0.02 and 0.04, presets span [-0.093, 0.031]
 
 ### `/material/orientationGreen`
 
@@ -1827,7 +1827,7 @@ The green channel of `orientation_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 32, as invalid input `bark orientation green`
 - dormant: `orientationStrength` zero
-- blend: linear; dial: `material_orientation_green` (the green in the tint the shaded side and the foot of the trunk take), window its bounds (validated bound), steps 0.01 and 0.02, presets span [-0.013, 0.039]
+- blend: linear; tuning: `material_orientation_green` (the green in the tint the shaded side and the foot of the trunk take), window its bounds (validated bound), steps 0.01 and 0.02, presets span [-0.013, 0.039]
 
 ### `/material/orientationBlue`
 
@@ -1837,7 +1837,7 @@ The blue channel of `orientation_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 33, as invalid input `bark orientation blue`
 - dormant: `orientationStrength` zero
-- blend: linear; dial: `material_orientation_blue` (the blue in the tint the shaded side and the foot of the trunk take), window its bounds (validated bound), steps 0.05 and 0.1, presets span [-0.23025, 0.07675]
+- blend: linear; tuning: `material_orientation_blue` (the blue in the tint the shaded side and the foot of the trunk take), window its bounds (validated bound), steps 0.05 and 0.1, presets span [-0.23025, 0.07675]
 
 ### `/material/directionalOcclusion`
 
@@ -1846,7 +1846,7 @@ How far a furrow floor is darkened by its own crest standing between it and the 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 34, as invalid input `bark directional occlusion`
-- blend: linear; dial: `material_directional_occlusion` (how far a furrow floor is darkened by its own crest; at zero the sun falls on both sides of every furrow alike, and any rise starts the shading), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_directional_occlusion` (how far a furrow floor is darkened by its own crest; at zero the sun falls on both sides of every furrow alike, and any rise starts the shading), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/depthStrength`
 
@@ -1855,7 +1855,7 @@ How far the relief is given depth beyond the shaded normal. At zero the relief i
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 35, as invalid input `bark depth strength`
-- blend: linear; dial: `material_depth_strength` (how far the bark's relief is given depth beyond the shaded normal; at zero the relief is given no depth beyond the shaded normal, and any rise starts it), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_depth_strength` (how far the bark's relief is given depth beyond the shaded normal; at zero the relief is given no depth beyond the shaded normal, and any rise starts it), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/canopyNormal`
 
@@ -1864,7 +1864,7 @@ How far a leaf is lit as part of its crown rather than as a lone card: its light
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 36, as invalid input `leaf canopy normal`
-- blend: linear; dial: `material_canopy_normal` (how far a leaf is lit as part of its crown rather than as a lone card), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_canopy_normal` (how far a leaf is lit as part of its crown rather than as a lone card), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/lightWrap`
 
@@ -1873,7 +1873,7 @@ How far the leaf's sunlight wraps past the terminator, as a fraction of a right 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 37, as invalid input `leaf light wrap`
-- blend: linear; dial: `material_light_wrap` (how far a leaf's sunlight wraps past the terminator), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_light_wrap` (how far a leaf's sunlight wraps past the terminator), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/diffuseTransmission`
 
@@ -1882,7 +1882,7 @@ The share of the blade's transmission that leaves it diffusely, as a thin leaf's
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 38, as invalid input `leaf diffuse transmission`
-- blend: linear; dial: `material_diffuse_transmission` (the share of what comes through a blade that leaves it diffusely), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_diffuse_transmission` (the share of what comes through a blade that leaves it diffusely), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/leafSheen`
 
@@ -1891,7 +1891,7 @@ The cuticle's reflectance of the sky at normal incidence, rising to the whole sk
 - real, -, [0, 0.5], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 39, as invalid input `leaf sheen`
-- blend: linear; dial: `material_leaf_sheen` (what the leaf's cuticle reflects of the sky head-on), window its bounds (validated bound), steps 0.1 and 0.2
+- blend: linear; tuning: `material_leaf_sheen` (what the leaf's cuticle reflects of the sky head-on), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/crownShade`
 
@@ -1900,7 +1900,7 @@ How strongly volumetric canopy sky occlusion darkens sheltered leaves - the sky 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 40, as invalid input `leaf crown shade`
-- blend: linear; dial: `material_crown_shade` (how strongly canopy sky occlusion darkens sheltered leaves), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_crown_shade` (how strongly canopy sky occlusion darkens sheltered leaves), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/lichenScale`
 
@@ -1910,7 +1910,7 @@ Smooth bark's lichen: the size in metres of the cells its patches are scattered 
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 41, as invalid input `bark lichen scale`
 - dormant: `lichenStrength` zero
-- blend: linear; dial: `material_lichen_scale` (the metres across the cells lichen patches are scattered over), window its bounds (validated bound), steps 0.01 and 0.02, presets span [0, 0.06]
+- blend: linear; tuning: `material_lichen_scale` (the metres across the cells lichen patches are scattered over), window its bounds (validated bound), steps 0.01 and 0.02, presets span [0, 0.06]
 
 ### `/material/lichenCoverage`
 
@@ -1920,7 +1920,7 @@ The share of those cells that hold a patch.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 42, as invalid input `bark lichen coverage`
 - dormant: `lichenStrength` or `lichenScale` zero
-- blend: linear; dial: `material_lichen_coverage` (the share of those cells that hold a patch), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_lichen_coverage` (the share of those cells that hold a patch), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/lichenRed`
 
@@ -1930,7 +1930,7 @@ A patch's own colour, a linear reflectance like the bark's.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 43, as invalid input `bark lichen red`
 - dormant: `lichenStrength` or `lichenScale` zero
-- blend: linear; dial: `material_lichen_red` (the red in a lichen patch's own colour), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_lichen_red` (the red in a lichen patch's own colour), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/lichenGreen`
 
@@ -1940,7 +1940,7 @@ The green channel of `lichen_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 44, as invalid input `bark lichen green`
 - dormant: `lichenStrength` or `lichenScale` zero
-- blend: linear; dial: `material_lichen_green` (the green in a lichen patch's own colour), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_lichen_green` (the green in a lichen patch's own colour), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/lichenBlue`
 
@@ -1950,7 +1950,7 @@ The blue channel of `lichen_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 45, as invalid input `bark lichen blue`
 - dormant: `lichenStrength` or `lichenScale` zero
-- blend: linear; dial: `material_lichen_blue` (the blue in a lichen patch's own colour), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_lichen_blue` (the blue in a lichen patch's own colour), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/lichenStrength`
 
@@ -1961,7 +1961,7 @@ How far a patch covers the bark with that colour.
 - checked: Material site, rank 46, as invalid input `bark lichen strength`
 - dormant: `lichenScale` zero
 - note: Above zero, with `lichenScale`, it compiles the smooth-bark wood pipeline (`telperion-render` `wood.rs`).
-- blend: linear; dial: `material_lichen_strength` (how far a patch covers the bark with its colour), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_lichen_strength` (how far a patch covers the bark with its colour), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/lenticelDensity`
 
@@ -1971,7 +1971,7 @@ Rows of lenticel dashes per metre along the wood.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 47, as invalid input `bark lenticel density`
 - dormant: `lenticelStrength` or `lenticelLength` zero
-- blend: linear; dial: `material_lenticel_density` (rows of lenticel dashes per metre along the wood), window its bounds (validated bound), steps 5 and 10, presets span [0, 27]
+- blend: linear; tuning: `material_lenticel_density` (rows of lenticel dashes per metre along the wood), window its bounds (validated bound), steps 5 and 10, presets span [0, 27]
 
 ### `/material/lenticelLength`
 
@@ -1981,7 +1981,7 @@ The longest dash across the wood, in metres; the shortest is under half.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 48, as invalid input `bark lenticel length`
 - dormant: `lenticelStrength` zero
-- blend: linear; dial: `material_lenticel_length` (the longest lenticel dash across the wood, in metres), window its bounds (validated bound), steps 0.1 and 0.2
+- blend: linear; tuning: `material_lenticel_length` (the longest lenticel dash across the wood, in metres), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/lenticelStrength`
 
@@ -1992,7 +1992,7 @@ How far a dash shows: its tint, and the shallow groove it cuts.
 - checked: Material site, rank 49, as invalid input `bark lenticel strength`
 - dormant: `lenticelLength` zero
 - note: Above zero, with `lenticelLength`, it compiles the smooth-bark wood pipeline (`telperion-render` `wood.rs`).
-- blend: linear; dial: `material_lenticel_strength` (how far a lenticel dash shows), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_lenticel_strength` (how far a lenticel dash shows), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/lenticelTint`
 
@@ -2002,7 +2002,7 @@ A dash's value against the bark it marks: -1 is black, 0 no change.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 50, as invalid input `bark lenticel tint`
 - dormant: `lenticelStrength` or `lenticelLength` zero
-- blend: linear; dial: `material_lenticel_tint` (a lenticel dash's value against the bark it marks), window its bounds (validated bound), steps 0.25 and 0.5
+- blend: linear; tuning: `material_lenticel_tint` (a lenticel dash's value against the bark it marks), window its bounds (validated bound), steps 0.25 and 0.5
 
 ### `/material/peelCurl`
 
@@ -2013,7 +2013,7 @@ How far the plate network's strips curl away: they stretch across the wood into 
 - checked: Material site, rank 51, as invalid input `bark peel curl`
 - dormant: `ridgeScale` zero
 - note: Above zero it compiles the smooth-bark wood pipeline (`telperion-render` `wood.rs`).
-- blend: linear; dial: `material_peel_curl` (the share of the bark's strips that have peeled away; at zero no strip has peeled at all, and any rise switches the peel on), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_peel_curl` (the share of the bark's strips that have peeled away; at zero no strip has peeled at all, and any rise switches the peel on), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/peelRed`
 
@@ -2023,7 +2023,7 @@ The inner bark a peeled strip leaves showing, a linear reflectance like the bark
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 52, as invalid input `bark peel red`
 - dormant: `peelCurl` or `ridgeScale` zero
-- blend: linear; dial: `material_peel_red` (the red in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_peel_red` (the red in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/peelGreen`
 
@@ -2033,7 +2033,7 @@ The green channel of `peel_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 53, as invalid input `bark peel green`
 - dormant: `peelCurl` or `ridgeScale` zero
-- blend: linear; dial: `material_peel_green` (the green in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_peel_green` (the green in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/peelBlue`
 
@@ -2043,7 +2043,7 @@ The blue channel of `peel_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 54, as invalid input `bark peel blue`
 - dormant: `peelCurl` or `ridgeScale` zero
-- blend: linear; dial: `material_peel_blue` (the blue in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_peel_blue` (the blue in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/exfoliation`
 
@@ -2053,7 +2053,7 @@ Propensity for successive shedding to reveal tissue of different ages.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 119, as invalid input `bark exfoliation`
 - dormant: `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
-- blend: linear; dial: `material_exfoliation` (propensity for successive shedding to reveal tissue of different ages), window its bounds (validated bound), steps 0.1 and 0.2
+- blend: linear; tuning: `material_exfoliation` (propensity for successive shedding to reveal tissue of different ages), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/peelEarlyRed`
 
@@ -2063,7 +2063,7 @@ Red reflectance of exposed bark during early oxidation.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 120, as invalid input `bark peel early red`
 - dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
-- blend: linear; dial: `material_peel_early_red` (red reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+- blend: linear; tuning: `material_peel_early_red` (red reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/peelEarlyGreen`
 
@@ -2073,7 +2073,7 @@ Green reflectance of exposed bark during early oxidation.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 121, as invalid input `bark peel early green`
 - dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
-- blend: linear; dial: `material_peel_early_green` (green reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+- blend: linear; tuning: `material_peel_early_green` (green reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/peelEarlyBlue`
 
@@ -2083,7 +2083,7 @@ Blue reflectance of exposed bark during early oxidation.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 122, as invalid input `bark peel early blue`
 - dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
-- blend: linear; dial: `material_peel_early_blue` (blue reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+- blend: linear; tuning: `material_peel_early_blue` (blue reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/peelLateRed`
 
@@ -2093,7 +2093,7 @@ Red reflectance of exposed bark during late oxidation.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 123, as invalid input `bark peel late red`
 - dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
-- blend: linear; dial: `material_peel_late_red` (red reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+- blend: linear; tuning: `material_peel_late_red` (red reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/peelLateGreen`
 
@@ -2103,7 +2103,7 @@ Green reflectance of exposed bark during late oxidation.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 124, as invalid input `bark peel late green`
 - dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
-- blend: linear; dial: `material_peel_late_green` (green reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+- blend: linear; tuning: `material_peel_late_green` (green reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/peelLateBlue`
 
@@ -2113,7 +2113,7 @@ Blue reflectance of exposed bark during late oxidation.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 125, as invalid input `bark peel late blue`
 - dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
-- blend: linear; dial: `material_peel_late_blue` (blue reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+- blend: linear; tuning: `material_peel_late_blue` (blue reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/lobeShade`
 
@@ -2122,7 +2122,7 @@ How much of the sky and of what passes through the blade a leaf loses to the lea
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 55, as invalid input `leaf lobe shade`
-- blend: linear; dial: `material_lobe_shade` (how much a leaf loses to the leaves of its own lobe standing over it), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_lobe_shade` (how much a leaf loses to the leaves of its own lobe standing over it), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/barkReflectance`
 
@@ -2131,7 +2131,7 @@ What the bark mirrors of the sun at normal incidence, the foot of its one highli
 - real, -, [0, 1], default 0.04
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 56, as invalid input `bark reflectance`
-- blend: linear; dial: `material_bark_reflectance` (what the bark mirrors of the sun head-on), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_bark_reflectance` (what the bark mirrors of the sun head-on), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/leafReflectance`
 
@@ -2140,7 +2140,7 @@ The same for the cuticle on the blade's front face; the highlight's width follow
 - real, -, [0, 1], default 0.04
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 57, as invalid input `leaf reflectance`
-- blend: linear; dial: `material_leaf_reflectance` (what a leaf's cuticle mirrors of the sun head-on), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_leaf_reflectance` (what a leaf's cuticle mirrors of the sun head-on), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/barkGrainScale`
 
@@ -2150,7 +2150,7 @@ A grain below the relief: the size in metres of its cells. Zero leaves the bark 
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 58, as invalid input `bark grain scale`
 - dormant: `barkGrainStrength` zero
-- blend: linear; dial: `material_bark_grain_scale` (the metres across the cells of the grain below the bark's relief), window its bounds (validated bound), steps 0.0005 and 0.001, presets span [0, 0.003]
+- blend: linear; tuning: `material_bark_grain_scale` (the metres across the cells of the grain below the bark's relief), window its bounds (validated bound), steps 0.0005 and 0.001, presets span [0, 0.003]
 
 ### `/material/barkGrainStrength`
 
@@ -2160,7 +2160,7 @@ How far the grain varies the bark's colour and tilts its normal.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 59, as invalid input `bark grain strength`
 - dormant: `barkGrainScale` zero
-- blend: linear; dial: `material_bark_grain_strength` (how far that grain varies the bark's colour and tilts its normal), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_bark_grain_strength` (how far that grain varies the bark's colour and tilts its normal), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/bladeGrainScale`
 
@@ -2170,7 +2170,7 @@ The blade's cell grain, in cells per blade length; zero is none.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 60, as invalid input `leaf blade grain scale`
 - dormant: `bladeGrainStrength` zero
-- blend: linear; dial: `material_blade_grain_scale` (the blade's cell grain, in cells per blade length), window its bounds (validated bound), steps 20 and 40, presets span [0, 135]
+- blend: linear; tuning: `material_blade_grain_scale` (the blade's cell grain, in cells per blade length), window its bounds (validated bound), steps 20 and 40, presets span [0, 135]
 
 ### `/material/bladeGrainStrength`
 
@@ -2180,7 +2180,7 @@ How far that grain varies the blade's colour and tilts its normal.
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 61, as invalid input `leaf blade grain strength`
 - dormant: `bladeGrainScale` zero
-- blend: linear; dial: `material_blade_grain_strength` (how far that grain varies the blade's colour and tilts its normal), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `material_blade_grain_strength` (how far that grain varies the blade's colour and tilts its normal), window its bounds (validated bound), steps 0.15 and 0.3
 
 ## `/bloom`
 
@@ -2192,7 +2192,7 @@ Surviving buds on aging wood that can initiate flowers.
 - read by grow; removed growth path: as the direct build
 - checked: Bloom site, rank 21, as invalid input `old wood flowering`
 - dormant: no surviving buds
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/fruitSet`
 
@@ -2202,7 +2202,7 @@ Propensity for a floret to retain its ovary after flowering.
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 22, as invalid input `fruit set`
 - dormant: no flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/ovaryExpansion`
 
@@ -2212,7 +2212,7 @@ Radial ovary expansion in petal lengths.
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 23, as invalid input `ovary expansion`
 - dormant: no fruit set
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/axialExpansion`
 
@@ -2222,7 +2222,7 @@ Axial growth relative to radial ovary expansion.
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 24, as invalid input `axial expansion`
 - dormant: no fruit set
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/seasonAdvance`
 
@@ -2232,7 +2232,7 @@ Years after mid-bloom sampled in the absence of an explicit season.
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 25, as invalid input `season advance`
 - dormant: explicit season or no flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/florets`
 
@@ -2242,7 +2242,7 @@ Florets on one inflorescence. The fractional part is the last floret's size, so 
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 0, as invalid input `bloom florets`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/rachis`
 
@@ -2252,7 +2252,7 @@ Metres of the inflorescence's axis the florets stand along: zero is a cluster at
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 1, as invalid input `bloom rachis`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/droop`
 
@@ -2262,7 +2262,7 @@ How the axis turns from the bud's side as it grows: 1 hangs straight down, -1 st
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 2, as invalid input `bloom droop`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/pedicel`
 
@@ -2272,7 +2272,7 @@ Metres of stalk between the axis and each floret.
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 3, as invalid input `bloom pedicel`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/spread`
 
@@ -2282,7 +2282,7 @@ The degrees a floret's stalk leaves the axis: small packs a spike, ninety spread
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 4, as invalid input `bloom spread`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/taper`
 
@@ -2292,7 +2292,7 @@ How much smaller the floret at the axis's tip is than the one at its base, as a 
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 5, as invalid input `bloom taper`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petals`
 
@@ -2302,7 +2302,7 @@ Petals on a floret, turned evenly about it by the count. The fractional part is 
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 6, as invalid input `bloom petals`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/open`
 
@@ -2312,7 +2312,7 @@ The degrees a petal opens from the floret's axis: a bud near zero, an open bloss
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 7, as invalid input `bloom open`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petalLength`
 
@@ -2322,7 +2322,7 @@ A petal's length in metres.
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 8, as invalid input `bloom petal length`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petalWidth`
 
@@ -2332,7 +2332,7 @@ A petal's greatest width in metres.
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 9, as invalid input `bloom petal width`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petalWidest`
 
@@ -2342,7 +2342,7 @@ Where a petal is widest, as a share from its base to its tip.
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 10, as invalid input `bloom petal widest point`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petalCup`
 
@@ -2352,7 +2352,7 @@ How far a petal's margins lift out of its plane, as a share of its half-width: a
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 11, as invalid input `bloom petal cup`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petalCurl`
 
@@ -2362,7 +2362,7 @@ How far a petal bends along its length, as a share of its length at the tip: pos
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 16, as invalid input `bloom petal curl`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petalNotch`
 
@@ -2372,7 +2372,7 @@ Depth of the central cleft between two rounded petal shoulders. At zero the peta
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 20, as invalid input `bloom petal notch`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/corollaFusion`
 
@@ -2382,7 +2382,7 @@ Share of petal length whose margins grow together into a tube.
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 26, as invalid input `bloom corolla fusion`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/bilateralSymmetry`
 
@@ -2392,7 +2392,7 @@ How strongly upper lobes stand upright and lower lobes spread.
 - read by plan, expand; removed growth path: as the direct build
 - checked: Bloom site, rank 27, as invalid input `bloom bilateral symmetry`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/lowerLipScale`
 
@@ -2402,7 +2402,7 @@ Relative growth of the lower lip, weighted by bilateral symmetry.
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 28, as invalid input `bloom lower lip scale`
 - dormant: no age flowering, or bilateral symmetry zero
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/stamens`
 
@@ -2412,7 +2412,7 @@ Stamens in a floret, a ring of filaments standing up inside its petals. The frac
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 17, as invalid input `bloom stamens`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/stamenLength`
 
@@ -2422,7 +2422,7 @@ A stamen's length in metres, from the floret's centre.
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 18, as invalid input `bloom stamen length`
 - dormant: no age flowering, or `stamens` zero
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/stamenWidth`
 
@@ -2432,7 +2432,7 @@ A stamen's width in metres.
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 19, as invalid input `bloom stamen width`
 - dormant: no age flowering, or `stamens` zero
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/scatter`
 
@@ -2442,7 +2442,7 @@ How far a floret's size varies from one to the next, as a share.
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 12, as invalid input `bloom scatter`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/opens`
 
@@ -2452,7 +2452,7 @@ Where in the year the flowering window opens, as a share of the year from its st
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 13, as invalid input `bloom opens`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/lasts`
 
@@ -2462,7 +2462,7 @@ How long the window lasts, as a share of the year. A floret grows in and shrinks
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 14, as invalid input `bloom lasts`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/stagger`
 
@@ -2472,7 +2472,7 @@ The share of the window the florets' openings are spread over: zero opens every 
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 15, as invalid input `bloom stagger`
 - dormant: no age flowering
-- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ## `/supernatural`
 
@@ -2485,7 +2485,7 @@ Whether the legendary traits act. Off, the group reads as none: the scale is one
 - checked: by a named check or not at all (see note)
 - dormant: every other `/supernatural` row unset or at its natural value
 - note: A walk interpolates what each side applies, so a family that switches the group on ramps up from its natural rows.
-- blend: with the rows it is coupled to; dial: none: Boolean, not a numeric scalar.
+- blend: with the rows it is coupled to; tuning: none: Boolean, not a numeric scalar.
 
 ### `/supernatural/scale`
 
@@ -2496,7 +2496,7 @@ How many times its natural size the tree is drawn: every position and length of 
 - checked: Supernatural site, rank 0, as invalid value `scale`
 - dormant: `enabled` off
 - note: Checked while dormant too. Applied once, to the converted tree, before the whole-tree folds; the device scales the wood it draws by the same value.
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/backReflectance`
 
@@ -2506,7 +2506,7 @@ What a leaf's underside mirrors at normal incidence, as a metal does: the sun's 
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 1, as invalid input `back reflectance`
 - dormant: `enabled` off
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/backRed`
 
@@ -2516,7 +2516,7 @@ The colour the underside mirrors in, a linear reflectance per channel: a metal's
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 2, as invalid input `back tint red`
 - dormant: `enabled` off, or `backReflectance` zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/backGreen`
 
@@ -2526,7 +2526,7 @@ The green channel of `back_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 3, as invalid input `back tint green`
 - dormant: `enabled` off, or `backReflectance` zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/backBlue`
 
@@ -2536,7 +2536,7 @@ The blue channel of `back_red`.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 4, as invalid input `back tint blue`
 - dormant: `enabled` off, or `backReflectance` zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/marginReflectance`
 
@@ -2546,7 +2546,7 @@ What a leaf's margin band mirrors at normal incidence, on either face, tinted by
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 5, as invalid input `margin reflectance`
 - dormant: `enabled` off, or `/material/marginWidth` zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/roughness`
 
@@ -2556,7 +2556,7 @@ How rough the back and the margin are as mirrors: low is a sharp glint, high a b
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 6, as invalid input `reflection roughness`
 - dormant: `enabled` off, or both reflectances zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ## `/supernatural/light`
 
@@ -2568,7 +2568,7 @@ Red emission.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 0, as invalid input `red`
 - dormant: group off, no flowers or emission zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/green`
 
@@ -2578,7 +2578,7 @@ Green emission.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 1, as invalid input `green`
 - dormant: group off, no flowers or emission zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/blue`
 
@@ -2588,7 +2588,7 @@ Blue emission.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 2, as invalid input `blue`
 - dormant: group off, no flowers or emission zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/strength`
 
@@ -2598,7 +2598,7 @@ Peak floret radiance.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 3, as invalid input `strength`
 - dormant: group off, no flowers or emission zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/reach`
 
@@ -2608,7 +2608,7 @@ Irradiance at the centre of the bloom.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 4, as invalid input `reach`
 - dormant: group off, no flowers or emission zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/haze`
 
@@ -2618,7 +2618,7 @@ Airlight along a full diameter.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 5, as invalid input `haze`
 - dormant: group off, no flowers or emission zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/period`
 
@@ -2628,7 +2628,7 @@ Seconds per cycle, zero for steady light.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 6, as invalid input `period`
 - dormant: group off, no flowers or emission zero, period or depth zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/phase`
 
@@ -2638,7 +2638,7 @@ Cycle offset.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 7, as invalid input `phase`
 - dormant: group off, no flowers or emission zero, period or depth zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/depth`
 
@@ -2648,7 +2648,7 @@ Fraction lost at minimum.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 8, as invalid input `depth`
 - dormant: group off, no flowers or emission zero, period or depth zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/shape`
 
@@ -2658,7 +2658,7 @@ Sharpness of the raised cosine.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 9, as invalid input `shape`
 - dormant: group off, no flowers or emission zero, period or depth zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/drops`
 
@@ -2668,7 +2668,7 @@ Falling drops per floret.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 10, as invalid input `drops`
 - dormant: group off, no flowers or emission zero, drops, speed or size zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/fallSpeed`
 
@@ -2678,7 +2678,7 @@ Speed toward the ground.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 11, as invalid input `fallSpeed`
 - dormant: group off, no flowers or emission zero, drops, speed or size zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/dropSize`
 
@@ -2688,7 +2688,7 @@ Radius of a drop.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 12, as invalid input `dropSize`
 - dormant: group off, no flowers or emission zero, drops, speed or size zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/lustre`
 
@@ -2698,7 +2698,7 @@ Fraction of flower light caught by mirror backs and margins.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 13, as invalid input `lustre`
 - dormant: group off, no emission or no reflective leaf surfaces
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ### `/supernatural/light/throat`
 
@@ -2708,7 +2708,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 14, as invalid input `throat`
 - dormant: group off, no flowers or emission zero
-- blend: with the rows it is coupled to; dial: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
+- blend: with the rows it is coupled to; tuning: none: A legendary row, dormant on every natural species; the Two Trees' specs open it to tuning (fn-218, fn-219).
 
 ## `/supernatural/material`
 
@@ -2720,7 +2720,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 0, as invalid input `supernatural material leafFrontRed`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/material/leafFrontGreen`
 
@@ -2730,7 +2730,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 1, as invalid input `supernatural material leafFrontGreen`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/material/leafFrontBlue`
 
@@ -2740,7 +2740,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 2, as invalid input `supernatural material leafFrontBlue`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/material/leafBackRed`
 
@@ -2750,7 +2750,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 3, as invalid input `supernatural material leafBackRed`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/material/leafBackGreen`
 
@@ -2760,7 +2760,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 4, as invalid input `supernatural material leafBackGreen`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/material/leafBackBlue`
 
@@ -2770,7 +2770,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 5, as invalid input `supernatural material leafBackBlue`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/material/marginRed`
 
@@ -2780,7 +2780,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 6, as invalid input `supernatural material marginRed`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/material/marginGreen`
 
@@ -2790,7 +2790,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 7, as invalid input `supernatural material marginGreen`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/material/marginBlue`
 
@@ -2800,7 +2800,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by draw; removed growth path: as the direct build
 - checked: Supernatural site, rank 8, as invalid input `supernatural material marginBlue`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ## `/supernatural/bloom`
 
@@ -2812,7 +2812,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 0, as invalid input `supernatural bloom florets`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/rachis`
 
@@ -2822,7 +2822,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 1, as invalid input `supernatural bloom rachis`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/droop`
 
@@ -2832,7 +2832,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 2, as invalid input `supernatural bloom droop`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/pedicel`
 
@@ -2842,7 +2842,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 3, as invalid input `supernatural bloom pedicel`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/spread`
 
@@ -2852,7 +2852,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 4, as invalid input `supernatural bloom spread`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/taper`
 
@@ -2862,7 +2862,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 5, as invalid input `supernatural bloom taper`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/petals`
 
@@ -2872,7 +2872,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by plan; removed growth path: as the direct build
 - checked: Supernatural site, rank 6, as invalid input `supernatural bloom petals`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/open`
 
@@ -2882,7 +2882,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by plan; removed growth path: as the direct build
 - checked: Supernatural site, rank 7, as invalid input `supernatural bloom open`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/petalLength`
 
@@ -2892,7 +2892,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by plan; removed growth path: as the direct build
 - checked: Supernatural site, rank 8, as invalid input `supernatural bloom petalLength`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/petalWidth`
 
@@ -2902,7 +2902,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by plan; removed growth path: as the direct build
 - checked: Supernatural site, rank 9, as invalid input `supernatural bloom petalWidth`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/petalWidest`
 
@@ -2912,7 +2912,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by plan; removed growth path: as the direct build
 - checked: Supernatural site, rank 10, as invalid input `supernatural bloom petalWidest`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/petalCup`
 
@@ -2922,7 +2922,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by plan; removed growth path: as the direct build
 - checked: Supernatural site, rank 11, as invalid input `supernatural bloom petalCup`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/petalCurl`
 
@@ -2932,7 +2932,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by plan; removed growth path: as the direct build
 - checked: Supernatural site, rank 16, as invalid input `supernatural bloom petalCurl`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/stamens`
 
@@ -2942,7 +2942,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by plan; removed growth path: as the direct build
 - checked: Supernatural site, rank 17, as invalid input `supernatural bloom stamens`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/stamenLength`
 
@@ -2952,7 +2952,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by plan; removed growth path: as the direct build
 - checked: Supernatural site, rank 18, as invalid input `supernatural bloom stamenLength`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/stamenWidth`
 
@@ -2962,7 +2962,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by plan; removed growth path: as the direct build
 - checked: Supernatural site, rank 19, as invalid input `supernatural bloom stamenWidth`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/scatter`
 
@@ -2972,7 +2972,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 12, as invalid input `supernatural bloom scatter`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/opens`
 
@@ -2982,7 +2982,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 13, as invalid input `supernatural bloom opens`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/lasts`
 
@@ -2992,7 +2992,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 14, as invalid input `supernatural bloom lasts`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/bloom/stagger`
 
@@ -3002,7 +3002,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 15, as invalid input `supernatural bloom stagger`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ## `/supernatural/canopy`
 
@@ -3014,7 +3014,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by plan, expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 0, as invalid input `supernatural canopy size`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ## `/supernatural/flowering`
 
@@ -3026,7 +3026,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 0, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age1`
 
@@ -3036,7 +3036,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 1, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age2`
 
@@ -3046,7 +3046,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 2, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age3`
 
@@ -3056,7 +3056,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 3, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age4`
 
@@ -3066,7 +3066,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 4, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age5`
 
@@ -3076,7 +3076,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 5, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age6`
 
@@ -3086,7 +3086,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 6, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age7`
 
@@ -3096,7 +3096,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 7, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age8`
 
@@ -3106,7 +3106,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 8, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age9`
 
@@ -3116,7 +3116,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 9, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age10`
 
@@ -3126,7 +3126,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 10, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age11`
 
@@ -3136,7 +3136,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 11, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age12`
 
@@ -3146,7 +3146,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 12, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age13`
 
@@ -3156,7 +3156,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 13, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/flowering/age14`
 
@@ -3166,7 +3166,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 14, as invalid input `supernatural flowering`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ## `/supernatural/internode`
 
@@ -3178,7 +3178,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 0, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age1`
 
@@ -3188,7 +3188,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 1, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age2`
 
@@ -3198,7 +3198,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 2, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age3`
 
@@ -3208,7 +3208,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 3, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age4`
 
@@ -3218,7 +3218,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 4, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age5`
 
@@ -3228,7 +3228,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 5, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age6`
 
@@ -3238,7 +3238,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 6, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age7`
 
@@ -3248,7 +3248,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 7, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age8`
 
@@ -3258,7 +3258,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 8, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age9`
 
@@ -3268,7 +3268,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 9, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age10`
 
@@ -3278,7 +3278,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 10, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age11`
 
@@ -3288,7 +3288,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 11, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age12`
 
@@ -3298,7 +3298,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 12, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age13`
 
@@ -3308,7 +3308,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 13, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/internode/age14`
 
@@ -3318,7 +3318,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 14, as invalid input `supernatural internode`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ## `/supernatural/primary`
 
@@ -3330,7 +3330,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 0, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age1`
 
@@ -3340,7 +3340,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 1, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age2`
 
@@ -3350,7 +3350,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 2, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age3`
 
@@ -3360,7 +3360,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 3, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age4`
 
@@ -3370,7 +3370,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 4, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age5`
 
@@ -3380,7 +3380,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 5, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age6`
 
@@ -3390,7 +3390,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 6, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age7`
 
@@ -3400,7 +3400,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 7, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age8`
 
@@ -3410,7 +3410,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 8, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age9`
 
@@ -3420,7 +3420,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 9, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age10`
 
@@ -3430,7 +3430,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 10, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age11`
 
@@ -3440,7 +3440,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 11, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age12`
 
@@ -3450,7 +3450,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 12, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age13`
 
@@ -3460,7 +3460,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 13, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ### `/supernatural/primary/age14`
 
@@ -3470,7 +3470,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 - read by grow; removed growth path: as the direct build
 - checked: Supernatural site, rank 14, as invalid input `supernatural primary`
 - dormant: `/supernatural/enabled` off
-- blend: with the rows it is coupled to; dial: none
+- blend: with the rows it is coupled to; tuning: none
 
 ## `/traits/wood`
 
@@ -3481,7 +3481,7 @@ Oven-dry wood density.
 - real, kg/m3, [50, 1500], default 510.35
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 0, as invalid value `rhoDry`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/rhoGreen`
 
@@ -3490,7 +3490,7 @@ Green living wood density used for gravity sag.
 - real, kg/m3, [100, 2000], default 980
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 1, as invalid value `rhoGreen`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/moeGpa`
 
@@ -3499,7 +3499,7 @@ Green wood modulus of elasticity.
 - real, GPa, [0.5, 40], default 8.625
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 2, as invalid value `moeGpa`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/workingStressMpa`
 
@@ -3508,7 +3508,7 @@ Working bending stress limit driving mechanical girth reinforcement.
 - real, MPa, [1, 100], default 12.175
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 3, as invalid value `workingStressMpa`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/carbonFraction`
 
@@ -3517,7 +3517,7 @@ Dry-mass carbon fraction of wood.
 - real, -, [0.2, 0.7], default 0.477
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 4, as invalid value `carbonFraction`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/growthResp`
 
@@ -3526,7 +3526,7 @@ Construction respiration overhead fraction per unit tissue carbon.
 - real, -, [0, 1], default 0.25
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 5, as invalid value `growthResp`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/sapwoodResp`
 
@@ -3535,7 +3535,7 @@ Annual sapwood maintenance respiration rate.
 - real, 1/yr, [0, 0.2], default 0.022
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 6, as invalid value `sapwoodResp`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/nscCapFrac`
 
@@ -3544,7 +3544,7 @@ Non-structural carbon reserve capacity as a share of sapwood carbon.
 - real, -, [0.01, 0.5], default 0.08
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 7, as invalid value `nscCapFrac`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/leafPerSapwoodLo`
 
@@ -3553,7 +3553,7 @@ Leaf-to-sapwood ratio at the lower height anchor.
 - real, m2/cm2, [0.05, 2], default 0.2845
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 8, as invalid value `leafPerSapwoodLo`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/leafPerSapwoodHi`
 
@@ -3562,7 +3562,7 @@ Leaf-to-sapwood ratio at the upper height anchor.
 - real, m2/cm2, [0.05, 2], default 0.3195
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 9, as invalid value `leafPerSapwoodHi`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/rLsHLo`
 
@@ -3571,7 +3571,7 @@ Lower height anchor for leaf-to-sapwood interpolation.
 - real, m, [0, 100], default 10
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 10, as invalid value `rLsHLo`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/rLsHHi`
 
@@ -3580,7 +3580,7 @@ Upper height anchor for leaf-to-sapwood interpolation.
 - real, m, [1, 200], default 25
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 11, as invalid value `rLsHHi`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/sapwoodRingsLo`
 
@@ -3589,7 +3589,7 @@ Conducting sapwood ring lifespan at the young age anchor.
 - real, yr, [1, 500], default 34
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 12, as invalid value `sapwoodRingsLo`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/sapwoodRingsHi`
 
@@ -3598,7 +3598,7 @@ Conducting sapwood ring lifespan at the old age anchor.
 - real, yr, [1, 500], default 36.5
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 13, as invalid value `sapwoodRingsHi`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/nSapYLo`
 
@@ -3607,7 +3607,7 @@ Young age anchor for sapwood ring lifespan interpolation.
 - real, yr, [0, 500], default 40
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 14, as invalid value `nSapYLo`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/nSapYHi`
 
@@ -3616,7 +3616,7 @@ Old age anchor for sapwood ring lifespan interpolation.
 - real, yr, [1, 1000], default 250
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 15, as invalid value `nSapYHi`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/lmaC`
 
@@ -3625,7 +3625,7 @@ Leaf carbon mass per unit leaf area.
 - real, kgC/m2, [0.005, 0.5], default 0.04615
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 16, as invalid value `lmaC`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/leafWetKgM2`
 
@@ -3634,7 +3634,7 @@ Wet leaf mass per unit leaf area used in gravity sag.
 - real, kg/m2, [0.01, 2], default 0.2225
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 17, as invalid value `leafWetKgM2`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/leafDarkRespRate`
 
@@ -3643,7 +3643,7 @@ Annual leaf dark respiration rate per unit leaf carbon.
 - real, 1/yr, [0, 5], default 0.8125
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 18, as invalid value `leafDarkRespRate`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/frootMaintRate`
 
@@ -3652,7 +3652,7 @@ Annual fine-root maintenance respiration rate.
 - real, 1/yr, [0, 5], default 0.885
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 19, as invalid value `frootMaintRate`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/leafYears`
 
@@ -3661,7 +3661,7 @@ Mean leaf/needle/frond lifespan in years (1 for deciduous, >1 evergreen).
 - real, yr, [0.5, 30], default 1
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 20, as invalid value `leafYears`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/pMax`
 
@@ -3670,7 +3670,7 @@ Maximum sunlit gross carbon assimilation per unit leaf area per year.
 - real, kgC/m2/yr, [0.05, 5], default 0.47825
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 21, as invalid value `pMax`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/lightHalf`
 
@@ -3679,7 +3679,7 @@ Michaelis-Menten half-saturation light level (shade tolerance).
 - real, -, [0.01, 1], default 0.11125
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 22, as invalid value `lightHalf`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/extinctionK`
 
@@ -3688,7 +3688,7 @@ Beer-Lambert canopy light extinction coefficient.
 - real, -, [0.05, 2], default 0.505
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 23, as invalid value `extinctionK`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/fineRootRatio`
 
@@ -3697,7 +3697,7 @@ Fine-root carbon mass per unit leaf carbon mass.
 - real, -, [0, 5], default 1
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 24, as invalid value `fineRootRatio`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/coarseRootRatio`
 
@@ -3706,7 +3706,7 @@ Coarse-root carbon overhead per unit stem wood carbon.
 - real, -, [0, 2], default 0.3
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 25, as invalid value `coarseRootRatio`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/storageParenchyma`
 
@@ -3715,7 +3715,7 @@ Water-storing parenchyma the cambium deposits each year, as cross-section per un
 - real, m2/m2, [0, 12], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 26, as invalid value `storageParenchyma`
-- blend: linear; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ### `/traits/wood/storageFocus`
 
@@ -3724,7 +3724,7 @@ How far along the water column the parenchyma deposit reaches: 0 holds it at the
 - real, share, [0, 1], default 0.5
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 27, as invalid value `storageFocus`
-- blend: with the rows it is coupled to; dial: none: Physiological species trait calibrated from botanical sources.
+- blend: with the rows it is coupled to; tuning: none: Physiological species trait calibrated from botanical sources.
 
 ## `/traits/form`
 
@@ -3735,7 +3735,7 @@ Hydraulic potential height scale.
 - real, m, [2, 200], default 35.5
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 0, as invalid value `heightScale`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/shootMaxM`
 
@@ -3744,7 +3744,7 @@ Maximum annual structural shoot elongation length.
 - real, m, [0.05, 5], default 0.68
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 1, as invalid value `shootMaxM`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/apicalControl`
 
@@ -3753,7 +3753,7 @@ Apical control suppressing lateral vigor relative to leaders.
 - real, -, [0.05, 0.99], default 0.56
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 2, as invalid value `apicalControl`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/branchReadiness`
 
@@ -3762,7 +3762,7 @@ Expected lateral structural buds released per sunlit leader flush.
 - real, -, [0, 20], default 2.3
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 3, as invalid value `branchReadiness`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/paStepBranch`
 
@@ -3771,7 +3771,7 @@ Physiological age increment on branching to a daughter order.
 - real, -, [0.01, 1], default 0.24
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 4, as invalid value `paStepBranch`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/paAgingRate`
 
@@ -3780,7 +3780,7 @@ Annual physiological aging rate along committed flushes.
 - real, 1/yr, [0, 0.2], default 0.0048
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 5, as invalid value `paAgingRate`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/insertionRad`
 
@@ -3789,7 +3789,7 @@ Base lateral insertion angle off parent axis.
 - real, rad, [0.05, 2.5], default 0.66
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 6, as invalid value `insertionRad`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/insertionPaSlope`
 
@@ -3798,7 +3798,7 @@ Change in insertion angle across physiological age.
 - real, rad, [-1.5, 1.5], default 0.2
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 7, as invalid value `insertionPaSlope`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/lateralAngleTarget`
 
@@ -3807,7 +3807,7 @@ Target elevation angle of young lateral shoots.
 - real, rad, [-1.5, 1.5], default 0.68
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 8, as invalid value `lateralAngleTarget`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/lateralPitchHi`
 
@@ -3816,7 +3816,7 @@ Target elevation angle of high-PA distal shoots.
 - real, rad, [-1.5, 1.5], default 0.14
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 9, as invalid value `lateralPitchHi`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/tropism`
 
@@ -3825,7 +3825,7 @@ Gravitropic steering strength on low-PA shoots.
 - real, -, [-2, 5], default 0.56
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 10, as invalid value `tropism`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/tropismHi`
 
@@ -3834,7 +3834,7 @@ Gravitropic steering strength on high-PA distal shoots.
 - real, -, [-2, 5], default 0.18
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 11, as invalid value `tropismHi`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/phototropism`
 
@@ -3843,7 +3843,7 @@ Phototropic steering toward the light gradient and the open side of the sky.
 - real, -, [0, 2], default 0.24
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 12, as invalid value `phototropism`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/wanderRadPerM`
 
@@ -3852,7 +3852,7 @@ Stochastic angular wander rate on low-PA shoots.
 - real, rad/m, [0, 4], default 0.24
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 13, as invalid value `wanderRadPerM`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/wanderHi`
 
@@ -3861,7 +3861,7 @@ Stochastic angular wander rate on high-PA shoots.
 - real, rad/m, [0, 4], default 0.62
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 14, as invalid value `wanderHi`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/sympodialAbort`
 
@@ -3870,7 +3870,7 @@ Annual probability of terminal bud sympodial abortion.
 - real, -, [0, 1], default 0.11
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 15, as invalid value `sympodialAbort`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/phyllotaxisRad`
 
@@ -3879,7 +3879,7 @@ Phyllotactic divergence angle between successive nodes.
 - real, rad, [0.1, 6.2832], default 2.39996323
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 16, as invalid value `phyllotaxisRad`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/acrotonyStart`
 
@@ -3888,7 +3888,7 @@ Fractional position along parent flush where acrotonic laterals begin.
 - real, -, [0, 1], default 0.48
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 17, as invalid value `acrotonyStart`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/whorlStrength`
 
@@ -3897,7 +3897,7 @@ Radial whorl clustering on leaders (0 spiral, 1 conifer whorl).
 - real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 18, as invalid value `whorlStrength`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/lateralPlanarity`
 
@@ -3906,7 +3906,7 @@ Horizontal flank planarity on side boughs (0 3D, 1 bilateral fan).
 - real, -, [0, 1], default 0.28
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 19, as invalid value `lateralPlanarity`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/boughUpturn`
 
@@ -3915,7 +3915,7 @@ Radial bough-tip upturn angle; dormant at zero.
 - real, rad, [-1.5, 1.5], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 20, as invalid value `boughUpturn`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/upturnHalfM`
 
@@ -3924,7 +3924,7 @@ Half-saturation radius for bough-tip upturn.
 - real, m, [0.1, 20], default 1
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 21, as invalid value `upturnHalfM`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/twigRadialScale`
 
@@ -3933,7 +3933,7 @@ Radial scaling of draw-time twig reach with distance from trunk.
 - real, -, [0, 2], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 22, as invalid value `twigRadialScale`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/crownClearFrac`
 
@@ -3942,7 +3942,7 @@ Lower-bole self-pruning clear-trunk share of tree height.
 - real, -, [0, 0.8], default 0.21
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 23, as invalid value `crownClearFrac`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/primaryRadiusM`
 
@@ -3951,7 +3951,7 @@ Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0
 - real, m, [0.001, 1], default 0.006
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 24, as invalid value `primaryRadiusM`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/secondaryGrowth`
 
@@ -3960,7 +3960,7 @@ Cambial secondary thickening share (1 woody, 0 columnar monocot).
 - real, -, [0, 1], default 1
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 25, as invalid value `secondaryGrowth`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/caulineFrac`
 
@@ -3969,7 +3969,7 @@ Cauline fine-shoot share along wood (1 woody, 0 apical rosette only).
 - real, -, [0, 1], default 1
 - read by grow, expand; removed growth path: as the direct build
 - checked: Traits site, rank 26, as invalid value `caulineFrac`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/rosetteLeafCap`
 
@@ -3978,7 +3978,7 @@ Apical rosette leaf-area capacity at a living stem apex; dormant at zero.
 - real, m2, [0, 500], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 27, as invalid value `rosetteLeafCap`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/budStockPerM`
 
@@ -3987,7 +3987,7 @@ Dormant epicormic bud stock per metre of structural stem.
 - real, 1/m, [0, 200], default 40
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 28, as invalid value `budStockPerM`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/budDecayRate`
 
@@ -3996,7 +3996,7 @@ Annual exponential decay rate of dormant epicormic buds.
 - real, 1/yr, [0, 1], default 0.032
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 29, as invalid value `budDecayRate`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/fineShootLenM`
 
@@ -4005,7 +4005,7 @@ Representative fine-shoot twig length.
 - real, m, [0.01, 1], default 0.08
 - read by grow, expand; removed growth path: as the direct build
 - checked: Traits site, rank 30, as invalid value `fineShootLenM`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/fineShootLeafM2`
 
@@ -4014,7 +4014,7 @@ Leaf area carried by one fine shoot or rosette frond.
 - real, m2, [0.001, 10], default 0.04
 - read by grow, expand; removed growth path: as the direct build
 - checked: Traits site, rank 31, as invalid value `fineShootLeafM2`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/twigDroopLo`
 
@@ -4023,7 +4023,7 @@ Meso-twig gravity droop strength at low physiological age.
 - real, -, [-2, 5], default 0.12
 - read by expand; removed growth path: as the direct build
 - checked: Traits site, rank 32, as invalid value `twigDroopLo`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/twigDroopHi`
 
@@ -4032,7 +4032,7 @@ Meso-twig gravity droop strength at high physiological age.
 - real, -, [-2, 5], default 0.32
 - read by expand; removed growth path: as the direct build
 - checked: Traits site, rank 33, as invalid value `twigDroopHi`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/twigReachM`
 
@@ -4041,7 +4041,7 @@ Draw-time light-guided meso-twig reach.
 - real, m, [0.05, 5], default 0.85
 - read by expand; removed growth path: as the direct build
 - checked: Traits site, rank 34, as invalid value `twigReachM`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/twigPlagiotropy`
 
@@ -4050,7 +4050,7 @@ Horizontal flattening of realized meso-twigs.
 - real, -, [0, 1], default 0.42
 - read by expand; removed growth path: as the direct build
 - checked: Traits site, rank 35, as invalid value `twigPlagiotropy`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/twigLightSeek`
 
@@ -4059,7 +4059,7 @@ Strength with which realized meso-twigs bend toward the local light gradient.
 - real, -, [0, 1], default 0.55
 - read by expand; removed growth path: as the direct build
 - checked: Traits site, rank 36, as invalid value `twigLightSeek`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/twigForkProb`
 
@@ -4068,7 +4068,7 @@ Probability that a realized meso-twig forks into a sub-twig pair.
 - real, -, [0, 1], default 0.82
 - read by expand; removed growth path: as the direct build
 - checked: Traits site, rank 37, as invalid value `twigForkProb`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/limbLift`
 
@@ -4077,7 +4077,7 @@ Annual recovery toward the lateral pitch in shade, in radians per unit of vertic
 - real, rad, [0, 0.25], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 38, as invalid value `limbLift`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/apicalRelax`
 
@@ -4086,7 +4086,7 @@ Share of apical control a tree gives up toward lateral parity as its height near
 - real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 39, as invalid value `apicalRelax`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/apicalRelaxHeightM`
 
@@ -4095,7 +4095,7 @@ Tree height at which apical relaxation completes; at zero, eases over heightScal
 - real, m, [0, 60], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 40, as invalid value `apicalRelaxHeightM`
-- blend: with the rows it is coupled to; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: with the rows it is coupled to; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/sympodialOrderDecay`
 
@@ -4104,7 +4104,7 @@ Per-order attenuation of sympodial relay splitting above the trunk; dormant at z
 - real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 41, as invalid value `sympodialOrderDecay`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/crownClearStrength`
 
@@ -4113,7 +4113,7 @@ Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zer
 - real, -, [0, 12], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 42, as invalid value `crownClearStrength`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/oppositeBranching`
 
@@ -4122,7 +4122,7 @@ Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 18
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 43, as invalid value `oppositeBranching`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/basitony`
 
@@ -4131,7 +4131,7 @@ Proximal collar bud release and reiterative basal multi-stem propensity (0 singl
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 44, as invalid value `basitony`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/crownArrest`
 
@@ -4140,7 +4140,7 @@ Determinate flat-topped, umbrella, tabular, and candelabra crown arrest at relea
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 45, as invalid value `crownArrest`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/basalStoolSpread`
 
@@ -4149,7 +4149,7 @@ Share of basal renewal supported by the root crown. Raise with basitony to sprea
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 46, as invalid value `basalStoolSpread`
-- blend: linear; dial: none: Architectural species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`
 
@@ -4160,7 +4160,7 @@ Share of stem bending capacity carried by surface lateral roots; dormant at zero
 - real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 0, as invalid value `plate`
-- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Root architecture species trait calibrated from botanical sources.
 
 ### `/traits/roots/count`
 
@@ -4170,7 +4170,7 @@ Real-valued count of major surface lateral roots leaving the collar.
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 1, as invalid value `count`
 - dormant: `plate` above zero
-- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Root architecture species trait calibrated from botanical sources.
 
 ### `/traits/roots/buttress`
 
@@ -4180,7 +4180,7 @@ Section height-over-width ratio at the trunk collar minus one (0 round, >0 flute
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 2, as invalid value `buttress`
 - dormant: `plate` above zero
-- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Root architecture species trait calibrated from botanical sources.
 
 ### `/traits/roots/exposure`
 
@@ -4190,7 +4190,7 @@ Surface root exposure along the lateral outside the collar (0 buried past collar
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 3, as invalid value `exposure`
 - dormant: `plate` above zero
-- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Root architecture species trait calibrated from botanical sources.
 
 ### `/traits/roots/reach`
 
@@ -4200,7 +4200,7 @@ Nominal lateral length from the collar in radii of the collar's structural wood,
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 4, as invalid value `reach`
 - dormant: `plate` above zero
-- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Root architecture species trait calibrated from botanical sources.
 
 ### `/traits/roots/sinuosity`
 
@@ -4210,7 +4210,7 @@ Horizontal heading wander amplitude and gentle vertical undulation along surface
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 5, as invalid value `sinuosity`
 - dormant: `plate` above zero
-- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Root architecture species trait calibrated from botanical sources.
 
 ### `/traits/roots/forking`
 
@@ -4220,7 +4220,7 @@ Expected area-conserving fork sites per 1.2 metres of surface root run.
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 6, as invalid value `forking`
 - dormant: `plate` above zero
-- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Root architecture species trait calibrated from botanical sources.
 
 ### `/traits/roots/adventitiousRooting`
 
@@ -4229,7 +4229,7 @@ Propensity of mature stem and limb tissue to initiate roots above ground, dorman
 - real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 7, as invalid value `adventitiousRooting`
-- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Root architecture species trait calibrated from botanical sources.
 
 ### `/traits/roots/aerialPersistence`
 
@@ -4239,7 +4239,7 @@ Tolerance of drying that sustains root initiation farther from soil and on highe
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 8, as invalid value `aerialPersistence`
 - dormant: `adventitiousRooting` above zero
-- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Root architecture species trait calibrated from botanical sources.
 
 ### `/traits/roots/rootGravitropism`
 
@@ -4249,4 +4249,4 @@ Strength of downward turning as an emerging root grows away from its bearer.
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 9, as invalid value `rootGravitropism`
 - dormant: `adventitiousRooting` above zero
-- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+- blend: linear; tuning: none: Root architecture species trait calibrated from botanical sources.
