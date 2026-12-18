@@ -684,8 +684,9 @@ pub fn place_carried_sprays(
             };
             let f_broad = if opp > 0.0 {
                 let f_opp = if axis_length > 0.0 {
-                    let s1 = 1.0 - strat;
-                    1.0 - 0.86 * s1 * s1 * s1
+                    // Each composite already carries opposite pairs along its
+                    // own axis. Spread those axes over the whole bearing span.
+                    strat
                 } else {
                     0.14 + 0.85 * strat
                 };

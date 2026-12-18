@@ -28,3 +28,7 @@ The host approved this same-branch follow-up after comparison to Tuscan Blue. Th
 | Spiral | Partial | Opposite |
 | --- | --- | --- |
 | Original preset bytes | Stable needle identities | Spaced, upward-facing pairs |
+
+## Follow-up evidence
+
+Six sprays across four spray lengths left a measured 23.15 mm gap on 8b1316732. The host approved linear spacing for the paired end of the existing composite placement blend. The host also approved tapering fan and scale weights with pairing, the legal leaf shape minima and the study’s two annual cohorts. See the [evidence and limitations](../evidence/rosemary-leap-integration/RESULT.md).

@@ -55,8 +55,8 @@ fn gallery() {
                 let x = flowers.matrix(i);
                 Vec3::new(x[4].into(), x[5].into(), x[6].into())
             };
-            let look = Vec3::new(-0.6, 0.75, 1.).normalized();
-            let score = |i| flowers.position(i).dot(look) + axis(i).dot(look) * 0.85;
+            let look = Vec3::new(0.6, 0.2, 1.).normalized();
+            let score = |i| flowers.position(i).y + axis(i).dot(look) * 0.045;
             let i = (0..flowers.len())
                 .filter(|&i| !withered(flowers.leaves[i]) && axis(i).normalized().dot(look) > 0.65)
                 .max_by(|&a, &b| score(a).total_cmp(&score(b)))
@@ -64,8 +64,7 @@ fn gallery() {
             let flower = flowers.position(i) + axis(i) * 0.002;
             println!("flower {flower:?} axis {:?} sprig {sprig:?}", axis(i));
             // Near-sessile florets share their axil with a close sibling.
-            let index = i;
-            let facing = axis(index).normalized();
+            let facing = axis(i).normalized();
             views.extend([
                 (
                     "collar",
@@ -73,14 +72,14 @@ fn gallery() {
                     Vec3::new(0.6, 0.06, 0.8),
                     0.26,
                 ),
-                ("sprig", sprig - Vec3::Y * 0.034, sight, 0.165),
-                ("flower", flower, look, 0.076),
                 (
-                    "lip",
-                    flowers.position(index) + axis(index) * 0.002,
-                    facing + Vec3::Y.cross(facing) * 0.65,
-                    0.021,
+                    "sprig",
+                    sprig - Vec3::Y * 0.022,
+                    sight + Vec3::Y * 0.25,
+                    0.12,
                 ),
+                ("flower", flower, look, 0.067),
+                ("lip", flower, facing + Vec3::Y.cross(facing) * 0.4, 0.021),
             ]);
         }
         hero.submit_at(&m, Level::Chosen).unwrap();

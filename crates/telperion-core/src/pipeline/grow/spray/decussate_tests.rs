@@ -29,6 +29,9 @@ fn needle_pairs_turn_at_shared_nodes_with_upper_faces_toward_tip() {
         paired.len(),
         alt.len()
     );
+    // Composite axils are seated at the origin across local X.
+    assert_eq!(paired[0][0], Vec3::ZERO);
+    assert!(paired[0][2].x > 0. && paired[0][2].z.abs() < 1e-10);
     let mut last: Option<(f64, Vec3)> = None;
     let mut sides = [0; 4];
     for pair in paired.chunks_exact(2) {
@@ -70,10 +73,15 @@ fn needle_pairing_blends_without_reseeding() {
     let mid = needles(0.5);
     let opp = needles(1.);
     assert!(alt.len() > mid.len() && mid.len() > opp.len());
-    for i in 0..=100 {
-        let t = i as f64 / 100.;
+    // Check every change of count as well as the middle of the blend.
+    let steps = alt.len() - opp.len();
+    for t in (0..=steps).map(|i| i as f64 / steps as f64).chain([0.5]) {
         let a = needles((t - 1e-7).max(0.));
         let b = needles((t + 1e-7).min(1.));
+        if a.len() > b.len() {
+            let [p, _, y] = a[a.len() - 1];
+            assert!(p.distance(y) < 1e-5, "blade popped at {t}");
+        }
         for (p, q) in a.iter().flatten().zip(b.iter().flatten()) {
             assert!(p.distance(*q) < 1e-5, "jump at {t}");
         }
