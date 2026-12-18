@@ -333,6 +333,10 @@ pub(super) fn written(
             at.is_trunk(path_id),
             at.is_root(path_id),
             at.bearer(path_id).is_some(),
+            at.paths
+                .runs
+                .get(path_id)
+                .is_some_and(|path| at.tree.grounded_cane(at.paths.nodes[path.start + 1])),
         );
         let mut v = 0;
         emit_run(
@@ -612,7 +616,12 @@ pub(super) fn distances(tree: &Tree) -> Result<Vec<f64>> {
     let mut distance = filled(nodes.len(), 0.0)?;
     for i in 1..nodes.len() {
         let p = nodes[i].parent.unwrap() as usize;
-        distance[i] = distance[p] + nodes[p].position.distance(nodes[i].position);
+        distance[i] = if let Some(foot) = tree.cane_foot(i) {
+            let w = crate::math::smoothstep(0., 0.5, tree.stool_spread);
+            distance[p] * (1. - w) + foot.distance(nodes[i].position)
+        } else {
+            distance[p] + nodes[p].position.distance(nodes[i].position)
+        };
         if !distance[i].is_finite() {
             return Err(Error::InvalidInput("surface path length overflow"));
         }
@@ -627,6 +636,16 @@ pub(super) fn rank(at: Swept, scratch: &mut Scratch) -> Result<Vec<(usize, f64)>
     let mut ordered = widths(at, scratch)?;
     let n_paths = at.paths.runs.len();
     ordered[..n_paths].sort_by(|a, b| b.1.total_cmp(&a.1));
+    // The shared collar table precedes the first run even when another
+    // independent stem has grown wider than the original leader.
+    if !at.tree.basal_feet.is_empty() {
+        if let Some(i) = ordered[..n_paths]
+            .iter()
+            .position(|&(id, _)| at.is_trunk(id))
+        {
+            ordered[..=i].rotate_right(1);
+        }
+    }
     ordered[n_paths..].sort_by(|a, b| b.1.total_cmp(&a.1));
     Ok(ordered)
 }

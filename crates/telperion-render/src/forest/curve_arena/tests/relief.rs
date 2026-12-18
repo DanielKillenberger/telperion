@@ -450,3 +450,47 @@ fn shoot_links_keep_sapling_buttresses_on_device() {
         .into_iter()
         .all(|v| v[..6].iter().all(|x| x.is_finite())));
 }
+
+#[test]
+fn independent_stems_keep_their_downhill_ring_on_device() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    // At x = 0.4 m the ground drops by 48 mm. Use vertical stems so
+    // every vertex of the start ring must be exactly at the local height.
+    for radius in [0.012, 0.06] {
+        let mut curve = synthetic_curve(2, radius, true);
+        for point in &mut curve.points {
+            point.centre = Vec3::new(0., point.along, -7.);
+            point.binormal = -Vec3::Z;
+        }
+        let mut cane = curve.runs[0];
+        cane.first = 2;
+        cane.trunk = false;
+        curve.runs.push(cane);
+        curve.points.extend_from_within(..2);
+        for p in &mut curve.points[2..] {
+            p.centre = p.centre + Vec3::new(0.4, -0.048, 0.);
+        }
+        if radius < 0.025 {
+            assert_ne!(curve.shoot_links()[1] & 0x80000000, 0);
+        }
+        for detail in [false, true] {
+            let raw = surfaced(&gpu, &curve, detail);
+            let mut ring = 0;
+            for v in bytemuck::cast_slice::<_, f32>(&raw)
+                .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+            {
+                if v[0] > 0.2 && v[6].abs() < 0.0001 {
+                    assert!(
+                        (v[1] + 0.048).abs() < 0.001,
+                        "{detail} {radius} {:?}",
+                        &v[..9]
+                    );
+                    ring += 1;
+                }
+            }
+            assert!(ring >= 3, "{detail} {radius}");
+        }
+    }
+}

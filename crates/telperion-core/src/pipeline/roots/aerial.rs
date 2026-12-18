@@ -87,7 +87,9 @@ fn initiate(
 ) -> Result<()> {
     let nodes = &tree.nodes;
     let first = &nodes[span.first as usize];
-    let start = nodes[first.parent.unwrap() as usize].position;
+    let start = tree
+        .cane_foot(span.first as usize)
+        .unwrap_or(nodes[first.parent.unwrap() as usize].position);
     let [base, tip] = span
         .frame
         .unwrap_or([start, nodes[span.last as usize].position]);

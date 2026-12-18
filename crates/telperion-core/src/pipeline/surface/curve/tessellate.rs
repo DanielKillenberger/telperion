@@ -255,7 +255,7 @@ impl Curve {
     fn emit(&self, plan: &plan::Plan, viewer: &Viewer, out: &mut Tessellation) {
         let from = out.positions.len();
         self.emit_rings(plan, viewer, out);
-        if !plan.trunk && !plan.root {
+        if !plan.trunk && !plan.root && !plan.grounded {
             out.positions[from..]
                 .chunks_exact_mut(3)
                 .for_each(super::super::build::clear);

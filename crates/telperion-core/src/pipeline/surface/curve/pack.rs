@@ -129,7 +129,9 @@ impl Curve {
             let f = |v: f64| (v as f32).to_bits();
             let mut words = [
                 c.first,
-                c.count,
+                // A cluster has at most 32 points. Its high bit exempts
+                // an independent stem from the plane clearance clamp.
+                c.count | (u32::from(run.independent_stem()) << 31),
                 run.first,
                 run.count,
                 flags,

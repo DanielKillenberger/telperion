@@ -15,6 +15,7 @@ struct Point {
 struct Cluster {
     first: u32,
     count: u32,
+    grounded: bool,
     run_first: u32,
     run_count: u32,
     flags: u32,
@@ -71,7 +72,8 @@ fn cluster(i: u32) -> Cluster {
     let b = i * CLUSTER_WORDS;
     var c: Cluster;
     c.first = clusters[b];
-    c.count = clusters[b + 1u];
+    c.count = clusters[b + 1u] & 0x7fffffffu;
+    c.grounded = (clusters[b + 1u] & 0x80000000u) != 0u;
     c.run_first = clusters[b + 2u];
     c.run_count = clusters[b + 3u];
     c.flags = clusters[b + 4u];
@@ -346,6 +348,7 @@ struct Walk {
     tube_start: u32,     // the previous ring's polygon and ribbon, as global
     ribbon_start: u32,   // vertex indices, and its sides
     sides: u32,
+    grounded: bool,
     trunk: bool,         // the cluster is a trunk's run's
     aerial: bool,
     root: bool,          // the cluster is a surface root run's
@@ -417,6 +420,7 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
     if ((*w).trunk) { flags |= TRUNK; }
     if ((*w).root) { flags |= ROOT; }
     if ((*w).aerial) { flags |= 256u; }
+    if ((*w).grounded) { flags |= 512u; }
     if (write && base.x + (*w).counts.x < cfg.ring_budget) {
         let previous = vec3((*w).tube_start, (*w).sides, (*w).ribbon_start);
         put_record(base.x + (*w).counts.x, ring, flags, vec3(v, t, r), previous, (*w).run);
@@ -467,6 +471,7 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_ro
 fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     var w: Walk;
     let c = cluster(i);
+    w.grounded = c.grounded;
     w.trunk = (c.flags & 8u) != 0u;
     w.root = (c.flags & 16u) != 0u;
     w.aerial = w.root && (c.flags & 64u) != 0u;

@@ -119,7 +119,7 @@ pub fn plan_proposals_with_reiter(
     plan.extend(cands.iter().map(|cand| {
         let s = &segs[cand.seg_idx];
         let cand_reit = candidate_reiteration(cand, segs, reiter, traits);
-        let spread = if cand_reit > 0. && s.order == 0 {
+        let spread = if cand_reit > 0. && cand.seg_idx == 0 {
             traits.basal_stool_spread
         } else {
             0.
@@ -523,7 +523,7 @@ pub fn build_proposal_with_reiter(
                 } else {
                     1
                 };
-                let stool = cand_reit > 0. && s.order == 0 && traits.basal_stool_spread > 0.;
+                let stool = cand_reit > 0. && cand.seg_idx == 0 && traits.basal_stool_spread > 0.;
                 extras.push(TrialSeg {
                     stool,
                     parent: cand.seg_idx,

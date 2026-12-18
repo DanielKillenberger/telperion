@@ -64,6 +64,7 @@ fn renewal_uses_the_same_keys_and_bears_its_own_load() {
         }
         assert!(!births.is_empty());
         if w == 1. {
+            assert!(births.iter().all(|(_, s)| s.parent == 0));
             assert!(births.first().unwrap().1.birth_year < births.last().unwrap().1.birth_year);
             assert!(segs[0].section < base);
             for (i, s) in births {
@@ -81,7 +82,9 @@ fn collars_keep_their_pivots_on_local_ground() {
         let ground = |x: f64, z: f64| slope * (x - z);
         let built = build_on_ground(&shrub(1.), Request::mesh(), &ground).unwrap();
         let tree = &built.skeleton.tree;
+        let wood = built.outputs.wood.unwrap();
         let curve = built.outputs.curve.unwrap();
+        assert!(curve.runs[0].trunk);
         let packed = curve.as_packed();
         let mut wind = WindSolver::default();
         wind.set_tree(
@@ -95,7 +98,7 @@ fn collars_keep_their_pivots_on_local_ground() {
             wind.advance(1. / 60., 1., 0.3, 0.5);
         }
         let mut motions = Vec::new();
-        for foot in &tree.basal_feet {
+        for (_, foot) in &tree.basal_feet {
             assert!((foot.y - ground(foot.x, foot.z)).abs() < 1e-6);
             let (i, run) = curve
                 .runs
@@ -103,7 +106,15 @@ fn collars_keep_their_pivots_on_local_ground() {
                 .enumerate()
                 .find(|(_, run)| curve.run_points(run)[0].centre.distance(*foot) < 1e-6)
                 .expect("cane run");
-            assert_eq!(run.parent, u32::MAX);
+            assert!(run.independent_stem());
+            // End caps contain the axis centre even on downhill wood.
+            assert!(wood
+                .chunks
+                .iter()
+                .any(|c| c.positions.chunks_exact(3).any(|p| {
+                    let v = crate::math::Vec3::new(p[0] as f64, p[1] as f64, p[2] as f64);
+                    v.distance(*foot) < 0.001
+                })));
             assert!(packed.run_points(run)[0].centre.distance(*foot) < 0.001);
             let limb = wind.run_to_limb()[i];
             let p = [foot.x as f32, foot.y as f32, foot.z as f32];

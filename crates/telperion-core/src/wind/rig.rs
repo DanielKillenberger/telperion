@@ -285,8 +285,10 @@ impl WindSolver {
                 self.run_to_limb[parents[i] as usize]
             };
             let inv_len = 1.0 / raw_lens[i];
-            let ground_anchor =
-                has_surface_roots && compact_parent == u32::MAX && raw_pivots[i].1 <= 0.001;
+            let ground_anchor = has_surface_roots
+                && curve.runs[i].trunk
+                && compact_parent == u32::MAX
+                && raw_pivots[i].1 <= 0.001;
             let packed_weight = if ground_anchor {
                 -depth_weight
             } else {

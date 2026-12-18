@@ -297,9 +297,16 @@ fn sag_into(
             if s.flags & super::arena::FLAG_STOOL != 0 {
                 let w = super::trait_curves::smoothstep(0., 0.5, traits.basal_stool_spread);
                 pos = add(scale(pos, 1. - w), scale(b, w));
-                for (row, identity) in rot.iter_mut().zip(MAT3_ID) {
-                    *row = add(scale(*row, 1. - w), scale(identity, w));
-                }
+                // The collar inherits a fraction of the bearer's rotation,
+                // preserving lengths even midway through the transfer.
+                let skew = [
+                    rot[2][1] - rot[1][2],
+                    rot[0][2] - rot[2][0],
+                    rot[1][0] - rot[0][1],
+                ];
+                let trace = rot[0][0] + rot[1][1] + rot[2][2];
+                let angle = norm(skew).atan2_fixed(trace - 1.);
+                rot = rot_axis_angle(unit_or(skew, [1., 0., 0.]), angle * (1. - w));
             }
             (rot, pos)
         };

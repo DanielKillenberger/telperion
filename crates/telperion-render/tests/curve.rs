@@ -500,7 +500,14 @@ fn spreading_stool_matches_cpu_on_device() {
     f.age = 9.;
     f.traits.form.basitony = 1.;
     f.traits.form.basal_stool_spread = 1.;
-    let mesh = telperion_core::mesh::drawn(&f).unwrap();
+    let mut mesh = telperion_core::mesh::drawn(&f).unwrap();
+    let built = telperion_core::pipeline::build_on_ground(
+        &f,
+        telperion_core::pipeline::Request::drawn(),
+        &|x, z| 0.12 * (x - z),
+    )
+    .unwrap();
+    mesh.curve = built.outputs.curve.unwrap();
     assert!(
         mesh.curve
             .runs
@@ -515,6 +522,11 @@ fn spreading_stool_matches_cpu_on_device() {
     render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
     let report = renderer.curve_report().unwrap();
     assert_eq!(report.overrun, 0);
+    let vertices = renderer.curve_mesh().unwrap().0;
+    assert!(vertices.chunks_exact(10).any(|v| {
+        let run = &mesh.curve.runs[(v[9].to_bits() & 0x00ff_ffff) as usize];
+        run.independent_stem() && v[1] < -0.001
+    }));
     println!(
         "{}",
         compare(&renderer, &mesh.curve, &camera, SIZE, report.scale)

@@ -50,7 +50,8 @@ pub(super) fn place(
                 let end = &tree.nodes[node];
                 let Some(parent) = end.parent else { break };
                 let start = &tree.nodes[parent as usize];
-                let delta = end.position - start.position;
+                let origin = tree.cane_foot(node).unwrap_or(start.position);
+                let delta = end.position - origin;
                 if step <= 0. || delta.length_squared() < 1e-20 {
                     break;
                 }
@@ -64,7 +65,7 @@ pub(super) fn place(
                 let outward = transverse.normalized().rotate(axis, roll + j as f64 * turn);
                 let f = (distance / step).clamp(0., 1.);
                 let r = end.start_radius + (end.radius - end.start_radius) * f;
-                let seat = start.position + delta * f + outward * r;
+                let seat = origin + delta * f + outward * r;
                 if seat.y <= 0.0 {
                     break;
                 }
@@ -85,7 +86,7 @@ pub(super) fn place(
                         share,
                     },
                     key,
-                    origin: start.position + delta * f,
+                    origin: origin + delta * f,
                     seat,
                     outward,
                     radius: r,

@@ -5,3 +5,5 @@
 18 Dec 2026. Two contended Hero samples invalidated the first ABBA block. One additional paired block. Reserve a quiet GPU window for timing.
 18 Dec 2026. The filtered baseline checkout needed the Studio scenarios file included by the renderer tests. One compiler retry. Include apps/studio/scenarios.json in the archive.
 18 Dec 2026. The first full test run caught two hard-coded catalogue checks beyond the generated references. Two test failures. Include catalogue::tests in the focused verification for a new wire row.
+18 Dec 2026. Two new allocations between the admission check and an isolated base test left only 3 GB available to the heavy queue. I stopped that waiting attempt after about 30 s to release the GPU lock. Run the wrapper with immediate refusal on its 30-second wait path.
+18 Dec 2026. A remote reviewer needed approval to read Git internals. One aborted contracts review after roughly eleven minutes. Point reviewers at the prepared diff only and explicitly exclude .git.

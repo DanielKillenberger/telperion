@@ -283,7 +283,7 @@ pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs) -> Result<()> {
 /// read once, into each stage's own input. A field's grid is checked
 /// before any stage runs.
 pub fn build(family: &Family, request: Request) -> Result<Built> {
-    build_on_ground(family, request, &roots::flat_ground)
+    build_at(family, request, None)
 }
 
 /// As `build`, seating spreading cane collars at the supplied terrain height
@@ -292,7 +292,15 @@ pub fn build(family: &Family, request: Request) -> Result<Built> {
 pub fn build_on_ground(
     family: &Family,
     request: Request,
-    ground: &dyn Fn(f64, f64) -> f64,
+    ground: &(dyn Fn(f64, f64) -> f64 + Sync),
+) -> Result<Built> {
+    build_at(family, request, Some(ground))
+}
+
+fn build_at(
+    family: &Family,
+    request: Request,
+    ground: Option<&(dyn Fn(f64, f64) -> f64 + Sync)>,
 ) -> Result<Built> {
     if let Some(f) = request.field {
         field::Frame::side(f.n)?;
@@ -301,38 +309,9 @@ pub fn build_on_ground(
     let started = (request.clock)();
     let mut input = GrowInput::of(family)?;
     input.min_wood_radius = request.detail.min_wood_radius;
+    input.ground = ground;
     let mut skeleton = skeleton(input)?;
     let tree = &mut skeleton.tree;
-    if !tree.basal_feet.is_empty() {
-        // Translate each whole axis once, including its laterals and foliage
-        // supports. Changing just the first edge could invert short shoots.
-        let mut offsets = Vec::new();
-        offsets
-            .try_reserve_exact(tree.nodes.len())
-            .map_err(|_| crate::Error::Memory {
-                store: "cane elevations",
-                needed: (tree.nodes.len() * std::mem::size_of::<f64>()) as u64,
-            })?;
-        let mut births = tree
-            .basal_reiters
-            .iter()
-            .zip(&mut tree.basal_feet)
-            .peekable();
-        for (i, node) in tree.nodes.iter_mut().enumerate() {
-            let dy = if let Some((_, foot)) = births.next_if(|(idx, _)| **idx as usize == i) {
-                let elevation = ground(foot.x, foot.z);
-                if !elevation.is_finite() {
-                    return Err(crate::Error::InvalidInput("non-finite cane elevation"));
-                }
-                foot.y += elevation;
-                elevation
-            } else {
-                node.parent.map_or(0., |p| offsets[p as usize])
-            };
-            node.position.y += dy;
-            offsets.push(dy);
-        }
-    }
     let outputs = from_tree(family, tree, request, started)?;
     Ok(Built { skeleton, outputs })
 }

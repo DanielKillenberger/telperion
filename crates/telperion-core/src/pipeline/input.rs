@@ -46,9 +46,9 @@ pub(crate) struct Inputs {
 
 /// The skeleton stage's inputs: physiology traits, age, seed, supernatural
 /// settings, and crown canopy rows.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(crate) struct GrowInput<'f> {
-    pub(crate) _marker: std::marker::PhantomData<&'f ()>,
+    pub(crate) ground: Option<&'f (dyn Fn(f64, f64) -> f64 + Sync)>,
     pub(crate) traits: GrowthTraits,
     pub(crate) age: f64,
     pub(crate) seed: u32,
@@ -70,7 +70,7 @@ impl<'f> GrowInput<'f> {
             return Err(crate::Error::InvalidInput("old wood flowering"));
         }
         Ok(Self {
-            _marker: std::marker::PhantomData,
+            ground: None,
             traits: family.traits,
             age: family.age,
             seed: family.skeleton.seed,

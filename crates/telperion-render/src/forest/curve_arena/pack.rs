@@ -322,6 +322,9 @@ pub(crate) fn pack_tree_curve(
         if run.trunk && collar_rise.is_some() {
             flags |= FLAG_TRUNK_COLLARS;
         }
+        if run.independent_stem() {
+            flags |= FLAG_ROOT;
+        }
         if run.root {
             flags |= FLAG_SURFACE_ROOT;
             if run.aerial {
@@ -410,7 +413,7 @@ fn pack_full_curve(
         let shoot = !links.is_empty()
             && !run.root
             && run.section.is_none()
-            && (run.trunk || run.parent != u32::MAX);
+            && (run.trunk || run.parent != u32::MAX || run.independent_stem());
         let mut kept = simplify_run(src, tol, lock_y, sites, fillet, shoot);
         if !pins[run_idx].is_empty() {
             for &along in &pins[run_idx] {
@@ -440,6 +443,9 @@ fn pack_full_curve(
             if collar_rise.is_some() {
                 flags |= FLAG_TRUNK_COLLARS;
             }
+        }
+        if run.independent_stem() {
+            flags |= FLAG_ROOT;
         }
         if run.root {
             flags |= FLAG_SURFACE_ROOT;

@@ -15,7 +15,7 @@ The European beech overlay in `crates/telperion-render/tests/common/stool/hazel.
 | 0.75 | 172.86 |
 | 1 | 94.75 |
 
-The slope probe used local height 0.12(x−z) and a level control. Independent pivots stayed within 0.5 mm per axis through 90 wind steps. The Forest full upload retained the Hero packed point for each cane with less than 1 mm error from the original. The device test compared 37,264 Hero vertices against CPU tessellation, maximum coordinate difference 0.000000477 m. Async streaming promoted four trees in motion and the post-stop jump fraction was zero.
+The slope probe used local height 0.12(x−z) and a level control. Independent pivots stayed within 0.5 mm per axis through 90 wind steps. The Forest full upload retained the Hero packed point for each cane with less than 1 mm error from the original. The device test compared 37,312 Hero vertices on the slope against CPU tessellation, maximum coordinate difference 0.000000477 m. Async streaming promoted four trees in motion and the post-stop jump fraction was zero.
 
 ## Inspection
 
@@ -28,8 +28,12 @@ The ignored `capture_spreading_stools` and `capture_streaming_shrub` tests write
 
 ## Dormancy
 
-[SHA-256](DORMANT.sha256) records the common result of `artifact_digest <preset> 1` on both builds for all twelve catalogue entries. Both guard suites passed. The packaged Wasm measured 1,318,217 bytes against the unchanged 1,338,000 ceiling.
+[SHA-256](DORMANT.sha256) records the common result of `artifact_digest <preset> 1` on both builds for all twelve catalogue entries. Both guard suites passed. The packaged Wasm measured 1,318,163 bytes against the unchanged 1,338,000 ceiling.
 
 [Wasm SHA-256](WASM.sha256) lists each seed-1 digest and byte count for the typed buffers in the structure, surface and foliage response. All twelve matched the pre-change Wasm with the new property omitted. [Dormant controls](CONTROLS.jpg) compare ecb802efa (left) with the branch (right). Oak seed 1 and Hazel seed 7 with basitony enabled and spread omitted each gave identical 1024 × 1024 PNGs on both builds.
 
 The first full run exposed two catalogue test constants for 427 entries ending at 429. The exact checks now require 428 entries ending at 430, retaining the three retired vacancies and all uniqueness assertions.
+
+## First review
+
+The first slope probe checked centre points before tessellation. The surface emitters could still clamp a downhill stem to the global plane. After fixing clearance, the CPU mesh includes a cap centre within 1 mm at each local foot, and the Hero device probe compares emitted positions on the same slope. Forest readback on the RTX 3080 held the start rings of 12 mm and 60 mm radius stems at −48 mm elevation within 1 mm on both coarse and detailed uploads. The birth test now checks the source segment, too. Old-wood buds, aerial roots, voxel splats, flare and bark distance use the local attachment. The ten focused catalogue tests and both guards passed.

@@ -169,7 +169,13 @@ impl AttachmentSurface<'static> {
                     collars: &collars,
                     sites: super::CambialSite::on(&paths.relief, id as u32),
                 },
-                (shape, path.trunk, false, false),
+                (
+                    shape,
+                    path.trunk,
+                    false,
+                    false,
+                    tree.grounded_cane(paths.nodes[path.start + 1]),
+                ),
                 false,
                 |xyz, _, _| rings.extend(xyz),
             )?;
