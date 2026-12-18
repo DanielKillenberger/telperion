@@ -146,18 +146,36 @@ fn peel_grain(signal: f32, outer: f32, coverage: f32) -> f32 {
     return signal * outer * (1.0 - 0.80 * coverage * smoothstep(0.10, 0.57, -signal));
 }
 
+// A zero maturity radius disables radius-based ageing. Keep the original
+// tree window there and above 22 mm. The floor keeps hairline shoots clear
+// and the transition ordered even for submillimetre maturity settings.
+fn peel_amount(radius: f32, mature: f32, strength: f32, zones: vec4f) -> f32 {
+    var window = vec2f(0.006, 0.022);
+    if (mature > 0.0 && mature < 0.022) {
+        let hi = max(0.003, mature);
+        window = vec2f(max(0.0015, hi * (6.0 / 22.0)), hi);
+    }
+    return strength * smoothstep(window.x, window.y, radius)
+        * smoothstep(0.0, 0.002, min(zones.x, zones.w));
+}
+
+// The shoot blend would otherwise hide the entire field at 4 mm.
+// Hand control back to ordinary shoot maturation as the tree window returns.
+fn peel_maturity(radius: f32, mature: f32, rows: array<vec4f, 4>) -> f32 {
+    if (mature <= 0.0 || mature >= 0.022) { return 0.0; }
+    let coverage = peel_amount(radius, mature, rows[1].w, rows[3]) * rows[0].w;
+    return coverage * (1.0 - smoothstep(0.012, 0.022, mature));
+}
+
 // Physical rest coordinates in metres. zones = cell size, elongation, edge lift,
 // ridge scale. The fourth component of early is the successive shedding weight.
-fn peel_response(arc: vec2f, along: f32, radius: f32, foot: vec2f, old: vec3f,
+fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, old: vec3f,
     inner: vec4f, early: vec4f, late: vec4f, zones: vec4f) -> PeelResponse {
-    if (early.w <= 0.0 || inner.w <= 0.0 || zones.x <= 0.0 || zones.w <= 0.0 || radius <= 0.006) {
+    let amount = peel_amount(radius, mature, early.w, zones);
+    if (inner.w <= 0.0 || amount <= 0.0) {
         return PeelResponse(old, 0.0, vec2f(0.0), 0.0, 0.0);
     }
     let ratio = radius / zones.w;
-    // Shoot skin matures at 4–15 mm. Sheets start a little later and reach
-    // full coverage on medium wood, independent of the trunk ridge width.
-    let amount = early.w * smoothstep(0.006, 0.022, radius)
-        * smoothstep(0.0, 0.002, min(zones.x, zones.w));
     // Keep trunk sites fixed. Narrow sheets on tapering limbs, with a
     // finite lower span for the footprint filter as the shoot takes over.
     let branch = mix(0.5, 1.0, smoothstep(0.006, 0.036, radius));
