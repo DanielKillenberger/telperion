@@ -121,6 +121,16 @@ pub(crate) struct Arenas<'a> {
     pub(crate) table: &'a mut ForestGpuTable,
 }
 
+/// The two independently sampled crowns need a crossfade even if their
+/// lengths agree. Smooth both endpoints and keep their squared scales
+/// summing to one, so the handoff preserves projected leaf area.
+pub(super) fn crown_scales(t: f32) -> [f32; 2] {
+    let a = (1. - t).powi(2);
+    let b = t * t;
+    let norm = (a * a + b * b).sqrt();
+    [a / norm, b / norm]
+}
+
 impl ForestTree {
     /// Packs `mesh` into the shared arenas and GPU table and returns a compact record.
     #[allow(clippy::too_many_arguments)]
@@ -451,5 +461,20 @@ pub(crate) fn reset_hero_wind(slot: &mut HeroSlot, gpu: &Gpu) -> bool {
         true
     } else {
         false
+    }
+}
+
+#[test]
+fn crown_glide_preserves_area_and_reverses_without_a_step() {
+    assert_eq!(crown_scales(0.), [1., 0.]);
+    assert_eq!(crown_scales(1.), [0., 1.]);
+    let mut previous = 0.;
+    for frame in 0..=64 {
+        let t = frame as f32 / 64.;
+        let [base, detail] = crown_scales(t);
+        assert_eq!(crown_scales(1. - t), [detail, base]);
+        assert!((base * base + detail * detail - 1.).abs() < 1e-6);
+        assert!(detail >= previous);
+        previous = detail;
     }
 }

@@ -34,6 +34,7 @@ Port NVIDIA's compact 2D GPU wind-velocity grid solver (`vk_forest_ray_tracing` 
 - Pure WebGPU / WGSL + Rust core; no Vulkan-only RT extensions in this spec.
 
 ## Decision Context
+- 18 Dec 2026. A late upload at peak gust exposed a canopy and shadow jump, also reproduced in calm air. Coarse and refined sprays use different seats. The host approved fading both existing pages with complementary projected area in the selector and shadows, two extra vectors per tree across the five WGSL layouts, and the matching 208-byte layout pin and two-tree fixture. The [handoff proof](../evidence/motion-aware-limb-merge-schedule-and-stateless-gpu-2d-wind/RESULT.md#streamed-mid-to-hero-handoff) uses a real upload during motion. Generator output and CPU physics stay unchanged.
 - 18 Dec 2026. The host approved the shadow cache key and a cached Mid-to-Hero lookup. ForestTree owns the lookup so it survives eviction and resets with the tree. A restored frustum fade and stable caster seats keep animated depth consistent with the visible pages.
 - 17 Dec 2026. Host approved companion edits to worker wire, base arenas, shared scene and shadow bindings, browser APIs, proof and documentation. Base pages previously dropped limb ownership. Main Codex Astra high implements rendering, packing, controls and proof per operator routing.
 

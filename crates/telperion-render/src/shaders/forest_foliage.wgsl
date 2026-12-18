@@ -15,6 +15,8 @@ struct ForestTreeGpu {
     wind_meta: vec4<f32>,
     shadow_meta: vec4<f32>,
     fell: vec4<f32>,
+    base_min_scale: vec4f,
+    base_ext_scale: vec4f,
 };
 
 struct ForestMaterialGpu {
@@ -133,7 +135,8 @@ fn vertex(
     @location(3) sheet: vec4f,
 ) -> Varying {
     let item = packed[draw_slot.x + instance];
-    let tree_id = item.tree_id;
+    let detail = (item.tree_id & 0x80000000u) != 0u;
+    let tree_id = item.tree_id & 0x7fffffffu;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
 
@@ -180,7 +183,9 @@ fn vertex(
         own_sky_vis = forest_leaf_sky_vis(raw_id);
     }
 
-    let own_seat = leaf_position(words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
+    let box_min = select(tree.base_min_scale.xyz, tree.box_min_radius.xyz, detail);
+    let box_ext = select(tree.base_ext_scale.xyz, tree.box_ext_prefix.xyz, detail);
+    let own_seat = leaf_position(words, box_min, box_ext);
     let own_quat = leaf_quat(words.x);
     let own_s = own_scale * item.comp_scale;
     var own_withered = select(0.0, 1.0, leaf_withered(words));
@@ -202,7 +207,7 @@ fn vertex(
     if (has_parent && split_t < 1.0) {
         let p_node = clusters[min(parent_idx, arrayLength(&clusters) - 1u)];
         let p_words = vec3<u32>(p_node.w0, p_node.w1, p_node.w2);
-        let p_seat = leaf_position(p_words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
+        let p_seat = leaf_position(p_words, box_min, box_ext);
         local_seat = mix(p_seat, own_seat, split_t);
 
         let p_quat = leaf_quat(p_words.x);
@@ -257,7 +262,7 @@ fn vertex(
     } else if (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0 || u.wind.z > 0.0) {
         let xform = forest_wind(local_seat, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
             tree.sin_cos_mat_h.w, tree.wind_sway.xyw, tree.wind_meta.xyz,
-            item.limb_morph & 0xFFFFu, DETAIL_OWNER);
+            item.limb_morph & 0xFFFFu, select(BASE_OWNER, DETAIL_OWNER, detail));
         var q_hinge = leaf_hinge_quat(local_seat, own_seed, u.wind.w, xform.gust, 0.35);
         if (morph_hinge) {
             let q_hp = leaf_hinge_quat(local_seat, p_seed_val, u.wind.w, xform.gust, 0.35);

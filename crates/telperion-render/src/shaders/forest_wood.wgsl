@@ -15,6 +15,8 @@ struct ForestTreeGpu {
     wind_meta: vec4<f32>,
     shadow_meta: vec4<f32>,
     fell: vec4<f32>,
+    base_min_scale: vec4f,
+    base_ext_scale: vec4f,
 };
 
 struct ForestMaterialGpu {

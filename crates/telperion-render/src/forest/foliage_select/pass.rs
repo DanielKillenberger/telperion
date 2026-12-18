@@ -618,9 +618,20 @@ impl FoliagePassState {
             )
         };
 
-        for &(i, _) in visible {
+        // Coarse and full sprays are sampled independently. Keep each
+        // page's seats, owners and quantization box through the glide.
+        let pages = visible.iter().flat_map(|&(i, _)| {
+            let row = &gpu_table.trees()[i];
+            [
+                (i, None, row.base_min_scale[3]),
+                (i, hero_pool.detail_foliage_meta(i), row.base_ext_scale[3]),
+            ]
+        });
+        for (i, detail_meta, scale) in pages {
+            if scale <= 0. {
+                continue;
+            }
             let tree = &trees[i];
-            let detail_meta = hero_pool.detail_foliage_meta(i);
             let (span, page_key) = if let Some(meta) = detail_meta {
                 (meta.span, meta.span.page | DETAIL_PAGE_FLAG)
             } else if let Some(bspan) = tree.foliage {
@@ -759,14 +770,15 @@ impl FoliagePassState {
                 .entry((span.bucket, page_key))
                 .or_insert_with(|| (Vec::new(), 0, 0));
 
+            // A storage buffer cannot hold 2^31 tree rows. Carry the page
+            // bit through the job into the packed leaf for vertex decoding.
+            let tree_id = i as u32 | (page_key & DETAIL_PAGE_FLAG);
             if let Some(meta) = detail_meta {
                 let total = meta.span.resident_count;
                 let base_count = meta.base_count.min(total);
                 if base_count < total {
-                    // Seamless area-conserving Base (30%) -> Full (100%) promotion:
-                    // gate by `tree.detail_blend` so installing a streamed detail
-                    // page starts at `t_hero = 0` (exact match to FoliageArena even
-                    // if `mid_prefix > base_share`) and glides smoothly to 1.0.
+                    // Within the incoming page, keep its prefix and extra
+                    // leaves area-balanced as detail increases.
                     let base_share = (base_count as f32 / total as f32).clamp(1e-4, 1.0);
                     let raw_t =
                         ((tree.active_prefix - base_share) / (1.0 - base_share)).clamp(0.0, 1.0);
@@ -785,22 +797,22 @@ impl FoliagePassState {
                         (1.0 - (1.0 - base_share) * t2).max(0.0).sqrt() / base_share.sqrt();
                     max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
                         entry,
-                        i as u32,
+                        tree_id,
                         meta.span.first_placement,
                         base_count,
                         meta.base_clusters,
-                        comp_base,
+                        comp_base * scale,
                         prefix_mod,
                         max_pixels,
                     ));
                     if t_hero > 1e-4 {
                         max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
                             entry,
-                            i as u32,
+                            tree_id,
                             meta.span.first_placement + base_count,
                             total - base_count,
                             meta.extra_clusters,
-                            t_hero,
+                            t_hero * scale,
                             prefix_mod,
                             max_pixels,
                         ));
@@ -809,22 +821,22 @@ impl FoliagePassState {
                     let prefix_mod = tree.active_prefix.clamp(1e-4, 1.0).sqrt();
                     max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
                         entry,
-                        i as u32,
+                        tree_id,
                         meta.span.first_placement,
                         total,
                         meta.base_clusters,
-                        1.0,
+                        scale,
                         prefix_mod,
                         max_pixels,
                     ));
                 }
             } else {
                 let res_share = span.resident_share.clamp(1e-4, 1.0);
-                let comp_scale = 1.0 / res_share.sqrt();
+                let comp_scale = scale / res_share.sqrt();
                 let prefix_mod = (tree.active_prefix / res_share).clamp(1e-4, 1.0).sqrt();
                 max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
                     entry,
-                    i as u32,
+                    tree_id,
                     span.first_placement,
                     span.resident_count,
                     span.clusters,

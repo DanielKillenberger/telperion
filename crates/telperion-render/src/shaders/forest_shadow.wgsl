@@ -20,6 +20,8 @@ struct ForestTreeGpu {
     wind_meta: vec4<f32>,
     shadow_meta: vec4<f32>, // overlay edge fade, full leaf count, world and near counts
     fell: vec4<f32>,
+    base_min_scale: vec4f,
+    base_ext_scale: vec4f,
 };
 
 @group(0) @binding(0) var<uniform> light: ForestLight;
@@ -131,12 +133,16 @@ fn foliage(
 
     let base = placement_id * LEAF_WORDS;
     let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
-    let placement = leaf_transform(words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
+    let detail = light.caster.w > 0.5;
+    let box_min = select(tree.base_min_scale.xyz, tree.box_min_radius.xyz, detail);
+    let box_ext = select(tree.base_ext_scale.xyz, tree.box_ext_prefix.xyz, detail);
+    let scale = select(tree.base_min_scale.w, tree.base_ext_scale.w, detail);
+    let placement = leaf_transform(words, box_min, box_ext);
     let m = caster_materials[u32(tree.sin_cos_mat_h.z+0.5)];
     let coord = sheet_coord(template_uv, sheet, m.rows[21].z);
     let p = caster_position(position, normal, coord, sheet, forest_leaf_seed(words, tree_id), vec2f(m.rows[9].x, m.rows[21].z));
     let expanded = light.centre.xyz + (p - light.centre.xyz) * expand_scale;
-    let local = select(p * sqrt(weight), expanded, vertex_idx < u32(light.centre.w));
+    let local = scale * select(p * sqrt(weight), expanded, vertex_idx < u32(light.centre.w));
     let local_seat = placement[3].xyz;
     var local_pos = (placement * vec4<f32>(local, 1.0)).xyz;
     if (fell_cut(tree.fell)) {
@@ -146,7 +152,7 @@ fn foliage(
         let owner = leaf_limbs[min(placement_id, arrayLength(&leaf_limbs) - 1u)];
         let xform = forest_wind(local_seat, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
             tree.sin_cos_mat_h.w, tree.wind_sway.xyw, caster_meta(tree),
-            owner, select(BASE_OWNER, DETAIL_OWNER, light.caster.w > 0.5));
+            owner, select(BASE_OWNER, DETAIL_OWNER, detail));
         local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)

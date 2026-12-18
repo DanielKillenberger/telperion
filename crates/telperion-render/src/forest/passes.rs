@@ -890,8 +890,7 @@ impl ForestRenderer {
         let mut any_row_changed = false;
         let mut any_prefix_changed = false;
         let mut fading = Vec::new();
-        let mut next_rows: Vec<(f32, telperion_core::foliage::Reference, [f32; 4], [f32; 4])> =
-            Vec::with_capacity(self.trees.len());
+        let mut next_rows = Vec::with_capacity(self.trees.len());
         let gpu_trees = self.gpu_table.trees();
         for (i, (tree, &tier)) in self.trees.iter_mut().zip(tiers).enumerate() {
             if tree.spawn_blend < 1.0 {
@@ -899,7 +898,15 @@ impl ForestRenderer {
             }
             let detail_fol = self.hero_pool.detail_foliage_span(i);
             let active_ref = detail_fol.map_or(tree.leaf_reference, |(_, r)| r);
+            let scales = match (tree.foliage, detail_fol) {
+                (_, None) => [1., 0.],
+                (None, Some(_)) => [0., 1.],
+                _ => super::tree::crown_scales(tree.detail_blend),
+            };
             let active_count = |target: f32| -> f32 {
+                if scales[1] == 0. {
+                    return tree.active_foliage_count(target).1;
+                }
                 if let Some((span, _)) = detail_fol {
                     let base_count = tree
                         .foliage
@@ -992,6 +999,8 @@ impl ForestRenderer {
             let ref_changed =
                 row.box_min_radius[0..3] != ref_min || row.box_ext_prefix[0..3] != ref_ext;
             let meta_changed = row.wind_meta != wind_meta
+                || row.base_min_scale[3] != scales[0]
+                || row.base_ext_scale[3] != scales[1]
                 || (row.pos_yaw[3] - fade).abs() > 1e-6
                 || row.shadow_meta != shadow_meta;
             if prefix_changed {
@@ -1000,11 +1009,11 @@ impl ForestRenderer {
             } else if ref_changed || meta_changed {
                 any_row_changed = true;
             }
-            next_rows.push((fade, active_ref, wind_meta, shadow_meta));
+            next_rows.push((fade, active_ref, wind_meta, shadow_meta, scales));
         }
         if any_row_changed {
             let gpu_trees_mut = self.gpu_table.trees_mut();
-            for ((tree, (fade, active_ref, wind_meta, shadow_meta)), row) in self
+            for ((tree, (fade, active_ref, wind_meta, shadow_meta, scales)), row) in self
                 .trees
                 .iter()
                 .zip(next_rows)
@@ -1020,6 +1029,8 @@ impl ForestRenderer {
                 row.pos_yaw[3] = fade;
                 row.wind_meta = wind_meta;
                 row.shadow_meta = shadow_meta;
+                row.base_min_scale[3] = scales[0];
+                row.base_ext_scale[3] = scales[1];
             }
         }
         if any_prefix_changed {
