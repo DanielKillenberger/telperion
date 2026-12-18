@@ -3751,7 +3751,7 @@ How far along the water column the parenchyma deposit reaches: 0 holds it at the
 
 Hydraulic potential height scale.
 
-- real, m, [2, 200], default 35.5
+- real, m, [0.25, 200], default 35.5
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 0, as invalid value `heightScale`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
@@ -4168,6 +4168,24 @@ Share of basal renewal supported by the root crown. Raise with basitony to sprea
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 46, as invalid value `basalStoolSpread`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/basalBudRelease`
+
+Early lateral bud release on the seedling and basal canes. Shortens the first flush as more buds share its vigour. Dormant at zero.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 47, as invalid value `basalBudRelease`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/basalDecumbency`
+
+Outward growth at emergence of the seedling and basal canes before gravitropic recovery. Dormant at zero.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 48, as invalid value `basalDecumbency`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`
