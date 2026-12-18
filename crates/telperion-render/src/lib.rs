@@ -1024,6 +1024,7 @@ impl Renderer {
                         &mut pass,
                         &light,
                         false,
+                        false,
                         self.wind_gpu.group(),
                     );
                 }

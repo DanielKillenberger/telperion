@@ -33,7 +33,7 @@ impl ForestRenderer {
                     &self.batch_light_group,
                     !near_map,
                 );
-                self.draw_fruit(&mut pass, ctx.heroes, &ctx.light, false);
+                self.draw_fruit(&mut pass, ctx.heroes, &ctx.light, false, ctx.wide_shadow);
             }
         }
         if near_map {
@@ -45,7 +45,7 @@ impl ForestRenderer {
                 true,
             );
             if let Some(light) = &ctx.near_light {
-                self.draw_fruit(&mut pass, ctx.heroes, light, true);
+                self.draw_fruit(&mut pass, ctx.heroes, light, true, false);
             }
         }
     }
@@ -56,6 +56,7 @@ impl ForestRenderer {
         heroes: &[usize],
         light: &crate::SunLight,
         near: bool,
+        at_rest: bool,
     ) {
         for &i in heroes.iter().filter(|&&i| !self.felling.cut(i)) {
             let Some(slot) = self.hero_pool.get(i) else {
@@ -67,7 +68,14 @@ impl ForestRenderer {
             if organ.casts_fruit() {
                 let local = self.trees[i].placement.local_light(light);
                 pass.set_bind_group(0, group, &[]);
-                organ.draw_fruit_shadow(&self.gpu, pass, &local, near, slot.wind_gpu.group());
+                organ.draw_fruit_shadow(
+                    &self.gpu,
+                    pass,
+                    &local,
+                    near,
+                    at_rest,
+                    slot.wind_gpu.group(),
+                );
             }
         }
     }

@@ -27,7 +27,7 @@ impl Fruit {
                 gpu,
                 &wgpu::BufferDescriptor {
                     label,
-                    size: 64,
+                    size: 80,
                     usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                     mapped_at_creation: false,
                 },
@@ -50,6 +50,12 @@ impl Fruit {
 }
 
 impl Foliage {
+    pub(super) fn fruit_bytes(&self) -> u64 {
+        self.fruit.as_ref().map_or(0, |f| {
+            f.lights.iter().map(|(buffer, _)| buffer.size()).sum()
+        })
+    }
+
     pub(crate) fn casts_fruit(&self) -> bool {
         self.fruit.is_some()
     }
@@ -68,12 +74,17 @@ impl Foliage {
         pass: &mut wgpu::RenderPass<'_>,
         light: &crate::SunLight,
         near: bool,
+        at_rest: bool,
         wind: &wgpu::BindGroup,
     ) {
         let Some(fruit) = &self.fruit else { return };
         let (buffer, group) = &fruit.lights[usize::from(near)];
+        // Wide Forest maps cache the rest pose even when nearby trees sway.
+        let mut sun = [0.0_f32; 20];
+        sun[..16].copy_from_slice(&light.view_projection);
+        sun[16] = f32::from(at_rest);
         gpu.queue
-            .write_buffer(buffer, 0, bytemuck::cast_slice(&light.view_projection));
+            .write_buffer(buffer, 0, bytemuck::cast_slice(&sun));
         pass.set_pipeline(self.program().fruit_shadow.as_ref().unwrap());
         if !self.select.bind_level(pass, 0) {
             return;

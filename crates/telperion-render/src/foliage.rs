@@ -952,7 +952,7 @@ impl Foliage {
             .flatten()
             .map(|h| h.buffer().size())
             .sum::<u64>();
-        elem + self.select.bytes() + if self.casts_fruit() { 128 } else { 0 }
+        elem + self.select.bytes() + self.fruit_bytes()
     }
 
     /// The live placement range, for a caller that wants to see what went up.
