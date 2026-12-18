@@ -196,7 +196,7 @@ primary leaf station. Its three progressively smaller blades fan from the
 same seat. They reach 75%, 62% and 48% of primary size at full expansion.
 The primary spacing and azimuth follow the existing phyllotaxis parameters.
 
-At positive expansion, station placement, reservation and the field plan
+At expansions of at least `f32::EPSILON` (below this the float mesh cannot resolve the blades), station placement, reservation and the field plan
 count three extra blades per retained station. Each uses the station's
 distal motion owner and ground contact solver. Carried crowns count sprays.
 They allocate sites from the original element and draw a seeded fan within

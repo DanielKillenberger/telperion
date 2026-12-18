@@ -354,3 +354,37 @@ fn axillary_flush_rests_even_downward_blades_at_ground_level() {
     }
     assert!((-1e-4..0.01).contains(&lowest), "{lowest}");
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn axillary_flush_has_its_own_frame_and_size_on_a_tapered_compound_leaf() {
+    use crate::pipeline::foliage::{place, Reference};
+    let tree = two_limbs();
+    let twig = Some(TwigPlacement {
+        internode_length: 0.5,
+        stations_per_internode: 2,
+    });
+    let reference = Reference::spanning(Vec3::new(-3., 0., -1.), Vec3::new(3., 4., 1.));
+    let p = CanopyParams {
+        axillary_flush: 1.,
+        leaflet_count: 7.,
+        rachis_length: 0.2,
+        leaflet_taper: 0.9,
+        size: 1.,
+        size_variation: 0.,
+        forward_lean: 1.,
+        ..Default::default()
+    };
+    let all = place(&tree, Envelope::default(), 19, p, twig, reference).unwrap();
+    assert_eq!(all.len(), 120);
+    for k in (7..all.len()).step_by(10) {
+        assert!((reference.scale(all.leaves[k]) - 0.75).abs() < 0.001);
+        // The outer blades open to either side of the axil.
+        let axis = |i| {
+            let m = all.matrix(i);
+            Vec3::new(m[4].into(), m[5].into(), m[6].into()).normalized()
+        };
+        assert!(axis(k).dot(axis(k + 1)) < 0.5);
+        assert!(axis(k).dot(axis(k + 2)) < 0.85);
+    }
+}

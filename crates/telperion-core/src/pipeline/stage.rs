@@ -90,8 +90,8 @@ pub(super) fn leaf_element(
                 input.canopy.opposite_leaves,
             )
         };
-        let flush = input.canopy.axillary_flush;
-        let expand = flush > 0. && input.canopy.rosette_fronds == 0.;
+        let flush = foliage::flush(&input.canopy);
+        let expand = flush > 0.;
         let divided = count.filter(|&n| n > 1 && pinna::active(&input.canopy, &input.element));
         if expand || divided.is_some() {
             // Both the grouping decision and the site allocator read the

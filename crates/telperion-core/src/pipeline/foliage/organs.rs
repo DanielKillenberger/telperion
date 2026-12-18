@@ -62,8 +62,8 @@ pub(super) fn placed(p: &CanopyParams, bearer: u32, ordinal: u32) -> CanopyParam
 }
 
 /// A mixed crown shares its blade with the rosettes.
-pub(super) fn flush(p: &CanopyParams) -> f64 {
-    if p.rosette_fronds > 0. {
+pub(crate) fn flush(p: &CanopyParams) -> f64 {
+    if p.rosette_fronds > 0. || p.axillary_flush < f64::from(f32::EPSILON) {
         0.
     } else {
         p.axillary_flush

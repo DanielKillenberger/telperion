@@ -52,3 +52,24 @@ fn carried_axillary_flush_preserves_spray_allocation_and_levels() {
         }
     }
 }
+
+#[cfg(test)]
+#[test]
+fn axillary_flush_below_float_resolution_keeps_sprays_valid() {
+    use crate::{mesh, presets::Preset};
+    let mut f = Preset::NorwaySpruce.parameters();
+    f.age = 8.;
+    f.element.scale_appress = 1.;
+    f.canopy.spray_flatten = 1.;
+    let base = mesh::drawn(&f).unwrap().foliage;
+    for strength in [f64::MIN_POSITIVE, 1e-15, f64::from(f32::EPSILON)] {
+        f.canopy.axillary_flush = strength;
+        let tuft = mesh::drawn(&f).unwrap().foliage;
+        tuft.element.validate().unwrap();
+        assert_eq!(base.instances.leaves, tuft.instances.leaves);
+        assert_eq!(
+            base.element.positions == tuft.element.positions,
+            strength < f64::from(f32::EPSILON)
+        );
+    }
+}

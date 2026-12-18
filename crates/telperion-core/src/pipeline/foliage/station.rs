@@ -197,11 +197,16 @@ pub(super) fn place_run(
         let flush = super::organs::flush(&table);
         if flush > 0. && kept[k].is_some() {
             let mut bud = Rng::new(leaflet_stream(seed ^ 0x4255_4421, key, k as u32));
-            let side = radial.cross(tangent);
+            let (lift, side) = super::leaflet::leaf_frame(heading, tangent, radial, normal);
+            let size = if count == 1 {
+                into.reference.scale(into.leaves[from])
+            } else {
+                table.size
+            };
             for (dir, scale) in super::fascicle::blades(flush, &mut bud) {
-                let axis = (side * dir.x + heading + tangent * dir.z).normalized();
+                let axis = (side * dir.x + heading + lift * dir.z).normalized();
                 let blade = CanopyParams {
-                    size: into.reference.scale(into.leaves[from]) * scale,
+                    size: size * scale,
                     size_variation: 0.,
                     scatter: 0.,
                     ..table

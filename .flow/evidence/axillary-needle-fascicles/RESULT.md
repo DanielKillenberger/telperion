@@ -24,12 +24,12 @@ laurelin 1969 ad5743d3f37a03d48b66f06a5a4b5b97254b230db064cd50076fd0f882c2816d
 
 ## Size and checks
 
-The initial Wasm grew 4,143 bytes. The final package measured 1,319,844 bytes
-(2,727 smaller than the base) after replacing the dedicated fan slot sort with
+The initial Wasm grew 4,143 bytes. The final package measured 1,320,134 bytes
+(2,437 smaller than the base) after replacing the dedicated fan slot sort with
 ordered insertion. A spray has at most 144 slots. The base stays first and
 equal heights retain segment and location order. Three.js stayed at 15,973 bytes.
 
-Both guards, 138 focused tests of foliage, opposite attachment, spray detail
+Both guards, 140 focused tests of foliage, opposite attachment, spray detail
 and catalogue entries, ten identity and reference checks, package build,
 artifact budgets, type checking and 674 Node tests passed. The host deferred
 the full workspace gate to integration while five builders shared the machine.
@@ -55,3 +55,13 @@ the first coarse elements because faceting masked the needle outlines. The
 finer captures show tuft growth between the primary planes, especially in the
 inner sprig. The regular primary tips remain conspicuous in side view. The
 no-default-features library suite passed 183 tests with four ignored.
+
+## Review regression checks
+
+With an appressed, flat Norway spruce at age eight, the first build refused
+`axillaryFlush = 1e-15` with a foliage anatomy geometry error. European beech
+also failed at `1e-80`. The same Wasm cases now succeed with the original
+element below float resolution. Studio on headless NVIDIA WebGPU loaded a
+seed-7 eight-year European beech at 0 and 1 with 2,218 foliage instances in
+both views. Both recipes round-tripped. Legacy hydration supplied zero. The
+session browser lacked a WebGPU adapter.
