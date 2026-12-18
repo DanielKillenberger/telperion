@@ -98,7 +98,9 @@ fn gallery() {
                 position: target + angle.normalized() * dist,
                 target,
                 field_of_view: 38.,
-                near: 0.0005,
+                // Scale the near plane with the shot so offscreen stretches
+                // behind the eye cannot consume the whole macro tube budget.
+                near: (dist * 0.2).min(0.1),
                 far: 20.,
             };
             for _ in 0..5 {
@@ -107,6 +109,13 @@ fn gallery() {
             }
             let a = render(&mut hero, &cam, 1024, 1024).unwrap();
             let b = forest.render(&cam, 1024, 1024).unwrap();
+            let wood = hero.curve_report().expect("settled Hero wood");
+            println!("{view}-{seed} {wood:?}");
+            assert_eq!(wood.overrun, 0, "{view}-{seed} lost wood");
+            assert!(
+                wood.tube_triangles + wood.ribbon_triangles > 0,
+                "{view}-{seed} drew no wood"
+            );
             assert_eq!(forest.last_stats().hero_trees, 1);
             assert!(forest.frame_error().is_none());
             for (engine, img) in [("hero", a), ("forest", b)] {

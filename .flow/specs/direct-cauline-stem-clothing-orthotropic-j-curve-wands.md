@@ -50,9 +50,11 @@ After the operator flagged hanging loops, the host approved attenuating downward
 
 The host assigned this build to Astra 6.3 for generator and visual work. The host coordinates independent visual QA after Piniburger review and hosted CI. The draft stays open for operator inspection and the full local gate runs at landing.
 
+The host approved a gallery correction after independent review found missing wood in the flower macro. Scale the study near plane with distance, capped at 100 mm, and require visible wood counts with zero Hero overrun for each settled view. The renderer’s treatment of stretches behind the eye at extreme near planes remains separate.
+
 ## Friction
 
-[Four reports](../evidence/direct-cauline-stem-clothing-orthotropic-j-curve-wands/FRICTION.md) cover an interrupted local compile, the ordering needed for bloom lookup unavailable adapters and backward branch attachments. Split the local checks, retain the branch ordering assertion and probe the headless Chromium shell with Vulkan before Studio captures. Check downward skeletal edges in the two-seed study before rendering. Local machine setup needs no product change.
+[Six reports](../evidence/direct-cauline-stem-clothing-orthotropic-j-curve-wands/FRICTION.md) cover an interrupted local compile, bloom lookup order, unavailable adapters, backward branch attachments, a missing Hero overrun check and low free GPU memory. Split the local checks, retain the branch ordering assertion and probe the headless Chromium shell with Vulkan before Studio captures. Check downward skeletal edges in the two-seed study before rendering. The gallery now checks Hero wood counts and overrun. Check available GPU memory before paired captures. Local machine setup needs no product change.
 
 ## Digest
 

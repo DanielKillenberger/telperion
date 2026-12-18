@@ -58,3 +58,35 @@ A 5 mm detail floor removed bearing node 1454 from path 284 after separating ske
 53 focused core tests plus three wood attachment tests, eight catalogue identity checks, two reference checks and 75 Studio and library tests passed. Both guards passed after classifying curvature, fractional and outline calculations. Package budgets passed at 1,333,322 bytes for telperion.wasm and 15,973 for three.js. The host reserved the full local gate for landing and independent visual review for the draft after hosted CI.
 
 Hosted run 50396399582 exposed two stale test lists. The sweep now requires the three new rows to remain fixed across all shipped presets. The frozen benchmark asserts both new canopy defaults and the form default are zero. Both exact tests passed in isolation without changing a frozen recipe.
+
+## Flower macro diagnosis at b9036e529
+
+Independent visual QA flagged missing stems behind the central flower. The 1024² Hero still reproduced byte for byte in the gallery sequence and on a new renderer. All six draws of each flower view gave the same counts. The two renderer implementations use different wood allocations. Forest kept the stems visible. The renderer sources match c87204c2a. At the same eye, target, 38° field of view and 0.5 mm near plane, master’s earlier specimen surfaced 398,700 vertices and 797,352 triangles on both CPU and GPU at scale 1 without overrun.
+
+| Hero, frame 6 | Scale | Overrun | Vertices | Tube triangles | Ribbon triangles | Tube index demand at scale 1 | Tube index budget |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Whole 1 | 1 | 0 | 95,155 | 142,224 | 17,972 | 426,672 | 533,340 |
+| Collar 1 | 1 | 0 | 297,730 | 594,300 | 136 | 1,782,900 | 2,228,625 |
+| Sprig 1 | 1 | 0 | 96,152 | 192,192 | 0 | 576,576 | 2,228,625 |
+| Flower 1, reused and fresh | 8 | 3 | 1,176,029 | 2,352,054 | 0 | 17,733,420 | 10,485,760 |
+| Lip 1 | 2 | 0 | 1,719,440 | 3,438,828 | 0 | 10,697,148 | 10,485,760 |
+| Whole 7 | 1 | 0 | 85,773 | 123,336 | 18,164 | 370,008 | 462,510 |
+
+At the flower camera, CPU tessellation produced finite positions and normals with valid indices, 2,955,616 vertices, 5,911,140 tube and 4 ribbon triangles. GPU demand agreed on vertices and indices. The long cane clusters pass the sphere test but include stretches behind the eye. The perspective calculation clamps their depth to the near plane, making those stretches unusually expensive. Even at scale 8 the first surviving cluster (index 1) used 7,056,162 indices with no vertices in the frustum. Cluster 2 needed another 8,287,128. The cumulative count already exceeded the ten tube indices per pixel that Budget::for_pixels permits. In curve.wgsl, choose_coarse sets bit 1 when no scale fits, then rings sets bit 2 and skips cluster 2 and all later clusters. The surviving GPU count exactly matches cluster 1. Feedback cannot grow beyond this ceiling.
+
+A diagnostic with the eye still 67 mm from the flower and the near plane at 13.4 mm drew 1,467,328 vertices, 2,934,564 tube and 4 ribbon triangles on CPU and GPU. Hero reported scale 1, overrun 0. At (495,695), (437,640) and (591,292) every RGB channel was within two levels of Forest. This camera result leaves the general Hero budget limitation at very small near planes open.
+
+## Recapture after visual review
+
+The host approved setting the study camera’s near plane to the smaller of 20% of the eye-to-target distance and 100 mm. The camera positions, targets and field of view stay fixed. The new settled Hero assertions failed on the original flower view with overrun 3. With the scaled near plane the RTX 3080 gallery passed on both seeds. These are the final frame reports at 1024².
+
+| Hero | Near mm | Scale | Overrun | Vertices | Tube triangles | Ribbon triangles | Tube indices requested / budget |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Whole 1 | 100 | 1 | 0 | 95,155 | 142,224 | 17,972 | 426,672 / 533,340 |
+| Collar 1 | 52 | 1 | 0 | 297,730 | 594,300 | 136 | 1,782,900 / 2,228,625 |
+| Sprig 1 | 24 | 1 | 0 | 96,104 | 192,096 | 0 | 576,288 / 2,228,625 |
+| Flower 1 | 13.4 | 1 | 0 | 1,467,328 | 2,934,564 | 4 | 8,803,692 / 10,485,760 |
+| Lip 1 | 4.4 | 1 | 0 | 1,744,100 | 3,488,148 | 0 | 10,464,444 / 10,485,760 |
+| Whole 7 | 100 | 1 | 0 | 85,773 | 123,336 | 18,164 | 370,008 / 462,510 |
+
+In the refreshed [flower pair](flower-1.jpg), both engines show the brown central stem, green fork, upper twig and right background twigs. The three sampled Hero pixels were (173,161,142), (5,11,3) and (110,124,69), against (173,161,143), (7,13,4) and (111,125,70) in Forest. All six pairs and Studio were compared again with the four photographs. The narrower crown and more visible base remain. No production camera, renderer or growth code changed in this correction.
