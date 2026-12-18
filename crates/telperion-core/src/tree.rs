@@ -298,6 +298,15 @@ impl Tree {
             .map(|s| s.node as usize)
     }
 
+    /// Fraction of a socket's bark and support still shared with its parent.
+    pub(crate) fn socket_share(&self, node: usize) -> f64 {
+        if self.cane_foot(node).is_some() {
+            1. - crate::math::smoothstep(0., 0.5, self.stool_spread)
+        } else {
+            1.
+        }
+    }
+
     pub(crate) fn grounded_cane(&self, node: usize) -> bool {
         self.stool_spread >= 0.5 && self.cane_foot(node).is_some()
     }

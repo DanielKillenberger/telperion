@@ -123,7 +123,7 @@ These rows share the site directory. Negative concentration identifies a strand.
 
 `basitony` releases basal shoots. `basalStoolSpread` preserves their bud bank and shifts support from the parent stem to the soil. The first half of the range lowers the insertion to grade. The second spreads the rooted buds radially using each bud’s keyed orientation and the species’ annual shoot scale. In both solver trials and committed years, only the remaining bearer share contributes to the parent’s pipe area and bending moments. Each grounded cane starts a motion hierarchy at its own collar.
 
-`pipeline::build_on_ground` takes a local elevation callback in metres. Supply zero at the central collar. It moves each spreading cane and its descendants together before clothing and surfacing. The existing surface root plate stays on its own plane. Ordinary builds use level ground.
+`pipeline::build_on_ground` takes a local elevation callback in metres. Supply zero at the central collar. It moves each spreading cane and its descendants together before clothing and surfacing. Aerial roots on spreading shrubs reach the local soil. The central root plate stays level even when the tree also grows aerial roots. Ordinary builds use level ground.
 
 ### Adventitious roots
 

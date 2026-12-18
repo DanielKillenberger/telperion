@@ -287,8 +287,8 @@ pub fn build(family: &Family, request: Request) -> Result<Built> {
 }
 
 /// As `build`, seating spreading cane collars at the supplied terrain height
-/// in tree-local metres. The central collar defines the origin. This affects
-/// cane emergence only, leaving the surface root plate on its own plane.
+/// in tree-local metres. The central collar defines the origin. Aerial
+/// roots on spreading shrubs follow the terrain. The root plate stays level.
 pub fn build_on_ground(
     family: &Family,
     request: Request,

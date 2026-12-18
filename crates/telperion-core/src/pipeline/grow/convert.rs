@@ -1155,7 +1155,8 @@ fn convert_parts(
     apply_writhe_bias(&mut tree, bias, seed);
     // Move each rooted axis before placing its buds and aerial roots.
     let mut lifts = Vec::new();
-    if let Some(height) = ground.filter(|_| !tree.basal_feet.is_empty()) {
+    let ground = ground.filter(|_| !tree.basal_feet.is_empty());
+    if let Some(height) = ground {
         lifts = try_vec(tree.nodes.len(), 0., "cane elevations")?;
         let mut births = tree.basal_feet.iter_mut().peekable();
         let support = smoothstep(0., 0.5, traits.basal_stool_spread);
@@ -1178,8 +1179,8 @@ fn convert_parts(
         super::wood_buds::place(
             &mut tree,
             arena,
-            &seg_first_node,
-            &seg_tip_node,
+            (&seg_first_node, &seg_tip_node),
+            &lifts,
             age,
             old_wood,
             traits.phyllotaxis_rad,

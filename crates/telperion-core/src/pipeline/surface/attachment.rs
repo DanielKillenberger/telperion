@@ -115,11 +115,7 @@ impl AttachmentSurface<'static> {
                 .ok_or(Error::ResourceLimit("attachment rings"))?,
         )?;
         let mut edges = filled(tree.nodes.len(), None)?;
-        let mut distance = filled(tree.nodes.len(), 0.0)?;
-        for i in 1..tree.nodes.len() {
-            let p = tree.nodes[i].parent.unwrap() as usize;
-            distance[i] = distance[p] + tree.nodes[p].position.distance(tree.nodes[i].position);
-        }
+        let distance = super::rings::distances(tree)?;
         super::vascular::prepare(tree, &mut paths, params, extra, height, &distance, &collars);
         let mut samples = Vec::new();
         let mut frame = Vec::new();

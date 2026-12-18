@@ -77,7 +77,8 @@ impl Curve {
 }
 
 /// Words in one packed cluster, as the GPU passes read it: its first point
-/// and count, its run's first point and count, its flags (1 the run's first
+/// and count (bit 31 marks an independent stem), its run's first point
+/// and count, its flags (1 the run's first
 /// cluster, 2 its last, 4 a shaped run, 8 a trunk's run, 16 a surface root
 /// run, 32 a run with sites, 64 local relief on shoots or a round section on roots,
 /// 128 a fillet, section, site or fillet row index from bit 8), its

@@ -151,7 +151,7 @@ fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
         let path = &paths.nodes[run.start..run.end];
         if !run.trunk {
             let node = path[0];
-            let w = weight(tree, node);
+            let w = weight(tree, node) * tree.socket_share(path[1]);
             let first = &tree.nodes[path[1]];
             let r = tree.nodes[node].radius;
             let b = first.start_radius;

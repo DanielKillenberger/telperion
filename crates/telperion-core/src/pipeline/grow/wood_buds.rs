@@ -18,8 +18,8 @@ fn uniform(key: u64) -> f64 {
 pub(super) fn place(
     tree: &mut Tree,
     arena: &Arena,
-    first: &[u32],
-    tip: &[u32],
+    (first, tip): (&[u32], &[u32]),
+    lifts: &[f64],
     age: u32,
     propensity: f64,
     turn: f64,
@@ -66,7 +66,7 @@ pub(super) fn place(
                 let f = (distance / step).clamp(0., 1.);
                 let r = end.start_radius + (end.radius - end.start_radius) * f;
                 let seat = origin + delta * f + outward * r;
-                if seat.y <= 0.0 {
+                if seat.y <= lifts.get(node).copied().unwrap_or_default() {
                     break;
                 }
                 let share = propensity * (s.dormant_buds - j as f64).min(1.) * years / (years + 3.)

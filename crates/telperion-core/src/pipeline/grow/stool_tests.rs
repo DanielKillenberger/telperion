@@ -125,3 +125,47 @@ fn collars_keep_their_pivots_on_local_ground() {
         assert!(motions.windows(2).any(|pair| pair[0] != pair[1]));
     }
 }
+
+#[test]
+fn local_grade_preserves_old_wood_bud_sites() {
+    let mut f = shrub(1.);
+    f.bloom.old_wood_flowering = 1.;
+    let sites = |slope: f64| {
+        let built = build_on_ground(&f, Request::mesh(), &|x, z| slope * (x - z)).unwrap();
+        built
+            .skeleton
+            .tree
+            .wood_blooms
+            .iter()
+            .map(|bud| bud.bloom.node)
+            .collect::<Vec<_>>()
+    };
+    let level = sites(0.);
+    assert!(!level.is_empty());
+    assert_eq!(sites(0.6), level);
+}
+
+#[test]
+fn pruning_starts_each_cane_at_its_drawn_foot() {
+    let family = shrub(1.);
+    let built = build_on_ground(&family, Request::mesh(), &|_, _| 0.).unwrap();
+    let mut session = crate::mesh::GrowthSession::begin(family).unwrap();
+    session.grow_to(15.).unwrap();
+    let pick = session.pick_snapshot().unwrap();
+    for (_, foot) in &built.skeleton.tree.basal_feet {
+        assert!(pick
+            .pieces()
+            .iter()
+            .any(|p| p.a == [foot.x, foot.y, foot.z]));
+    }
+}
+
+#[test]
+fn dormant_crown_never_queries_ground_even_with_aerial_roots() {
+    let mut family = shrub(0.);
+    family.traits.roots.adventitious_rooting = 0.1;
+    build_on_ground(&family, Request::mesh(), &|_, _| {
+        panic!("dormant ground callback")
+    })
+    .unwrap();
+}

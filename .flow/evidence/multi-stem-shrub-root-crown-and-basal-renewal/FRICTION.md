@@ -7,3 +7,4 @@
 18 Dec 2026. The first full test run caught two hard-coded catalogue checks beyond the generated references. Two test failures. Include catalogue::tests in the focused verification for a new wire row.
 18 Dec 2026. Two new allocations between the admission check and an isolated base test left only 3 GB available to the heavy queue. I stopped that waiting attempt after about 30 s to release the GPU lock. Run the wrapper with immediate refusal on its 30-second wait path.
 18 Dec 2026. A remote reviewer needed approval to read Git internals. One aborted contracts review after roughly eleven minutes. Point reviewers at the prepared diff only and explicitly exclude .git.
+18 Dec 2026. The terrain callbacks instantiated the surface-root solver twice in Wasm. One package check caught 951 excess bytes. Share a callback type and remeasure without changing the ceiling.
