@@ -132,3 +132,58 @@ fn a_clothed_tree_is_not_clothed_again() {
     assert_eq!(nodes, clothed.nodes.len(), "no second set of bases");
     assert!(x.tree() == clothed, "the tree as it was handed in");
 }
+
+#[test]
+fn evergreen_expansion_validates_before_taper_and_preserves_handed_tips() {
+    let mut f = Preset::EuropeanBeech.parameters();
+    f.age = 8.;
+    f.canopy.apical_tuft = 1.;
+    let x = grow(&f).unwrap().expansion().unwrap();
+    assert!(x.tree().leafy_ends.iter().any(|tip| *tip));
+    let handed = expand(x.tree().clone(), &f).unwrap();
+    assert!(handed.tree() == x.tree());
+    for value in [1.05, 1.5, -0.1, f64::NAN] {
+        f.canopy.apical_tuft = value;
+        assert!(matches!(
+            build(
+                &f,
+                Request {
+                    structure: true,
+                    ..Default::default()
+                }
+            ),
+            Err(Error::InvalidInput("apical tuft"))
+        ));
+    }
+}
+
+#[test]
+fn evergreen_bent_tip_keeps_its_emerging_leaves_on_the_bearing_chord() {
+    let mut f = Preset::EuropeanBeech.parameters();
+    f.age = 8.;
+    let before = grow(&f).unwrap().expansion().unwrap();
+    f.canopy.apical_tuft = 1.;
+    let x = grow(&f).unwrap().expansion().unwrap();
+    let tree = x.tree();
+    let mut bearing = vec![false; tree.nodes.len()];
+    for i in tree.bearing_edges() {
+        bearing[i] = true;
+    }
+    let mut bends = 0;
+    for (i, node) in tree.nodes.iter().enumerate() {
+        if node.radius == before.tree().nodes[i].radius || bearing[i] {
+            continue;
+        }
+        let parent = node.parent.unwrap() as usize;
+        assert!(bearing[parent]);
+        assert_eq!(tree.nodes[parent].branch, node.branch);
+        assert_eq!(
+            tree.nodes[parent].radius,
+            before.tree().nodes[parent].radius
+        );
+        assert!(node.radius < 0.081 * before.tree().nodes[i].radius);
+        assert!(tree.leafy_ends[parent] && tree.leafy_ends[i]);
+        bends += 1;
+    }
+    assert!(bends > 0);
+}

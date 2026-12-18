@@ -160,7 +160,14 @@ fn basal_gradient_preserves_upper_spray_streams() {
         .map(|p| p.centre.y)
         .fold(0., f64::max);
     let upper = |l: &telperion_core::foliage::Leaf| leaves.reference.position(*l).y > 0.5 * height;
-    let top: Vec<_> = leaves.leaves.iter().copied().filter(upper).collect();
+    // Prefix ordering uses a stride coprime with the remaining count.
+    // Compare every packed transform including multiplicity, in canonical order.
+    let upper_sprays = |sprays: &telperion_core::foliage::Instances| {
+        let mut top: Vec<_> = sprays.leaves.iter().copied().filter(upper).collect();
+        top.sort_unstable();
+        top
+    };
+    let top = upper_sprays(leaves);
     assert!(!top.is_empty());
     let mut previous = leaves.len();
     for share in [0.15, 0.25, 0.35] {
@@ -170,14 +177,7 @@ fn basal_gradient_preserves_upper_spray_streams() {
         assert!(kept.len() < previous);
         previous = kept.len();
         assert_eq!(kept.reference, leaves.reference);
-        assert_eq!(
-            kept.leaves
-                .iter()
-                .copied()
-                .filter(upper)
-                .collect::<Vec<_>>(),
-            top
-        );
+        assert_eq!(upper_sprays(kept), top);
         assert_eq!(m.curve, old.curve);
         eprintln!("zone {share} height {height} kept {previous}");
     }

@@ -276,11 +276,14 @@ pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs) -> Result<()> {
         true => foliage::blade(&foliage::build_element(inputs.plan.element)?),
         false => 0.0,
     };
-    if p.apical_tuft > 0. {
+    branching::clothe(tree, p, blade)?;
+    // Even a structure-only request reads this row, before leaf planning.
+    if p.apical_tuft != 0. {
+        foliage::canopy_rows(*p, None)?;
         tree.validate_solved()?;
         foliage::shoot::taper(tree, p);
     }
-    branching::clothe(tree, p, blade)
+    Ok(())
 }
 
 /// Runs every stage the request needs, from the family on. The family is

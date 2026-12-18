@@ -3,31 +3,48 @@ use super::{plan, CanopyParams};
 use crate::{math::smoothstep, tree::Tree};
 
 pub(crate) fn taper(tree: &mut Tree, p: &CanopyParams) {
-    if p.apical_tuft == 0. || p.cauline == 0. || p.size == 0. {
+    if !tree.leafy_ends.is_empty() || p.apical_tuft == 0. || p.cauline == 0. || p.size == 0. {
         return;
     }
-    let mut ends = vec![false; tree.nodes.len()];
+    let mut bearing = vec![false; tree.nodes.len()];
     if tree.carried.is_some() {
         for i in tree.bearing_edges() {
-            ends[i] = true;
+            bearing[i] = true;
         }
     } else {
         for run in plan::bearing_runs(tree, *p) {
-            ends[*run.last().unwrap()] = true;
+            bearing[*run.last().unwrap()] = true;
         }
     }
+    // Count clothing too. An attached frond axis is a continuation.
+    let mut free = vec![true; tree.nodes.len()];
     for node in &tree.nodes {
         if let Some(parent) = node.parent {
-            ends[parent as usize] = false;
+            free[parent as usize] = false;
         }
     }
-    for (i, tip) in ends.iter_mut().enumerate() {
-        if *tip {
-            *tip = tree.nodes[i].radius <= 0.025 && tree.section(i).is_none();
-            if *tip {
-                tree.nodes[i].radius *= 1. - 0.92 * p.apical_tuft;
-            }
+    let mut ends = vec![false; tree.nodes.len()];
+    for (i, tip) in free.into_iter().enumerate() {
+        let node = &tree.nodes[i];
+        if !tip || node.radius > 0.025 || tree.section(i).is_some() {
+            continue;
         }
+        if !bearing[i] {
+            // On a one-internode shoot bud_bend puts the end on its own
+            // chord. Its leaves sit on the preceding chord of that shoot.
+            let Some(parent) = node.parent.map(|n| n as usize) else {
+                continue;
+            };
+            if tree.carried.is_none()
+                || !bearing[parent]
+                || node.branch != tree.nodes[parent].branch
+            {
+                continue;
+            }
+            ends[parent] = true;
+        }
+        tree.nodes[i].radius *= 1. - 0.92 * p.apical_tuft;
+        ends[i] = true;
     }
     tree.leafy_ends = ends;
 }

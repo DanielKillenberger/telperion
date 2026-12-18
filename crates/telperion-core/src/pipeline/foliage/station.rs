@@ -193,7 +193,12 @@ pub(super) fn place_run(
         let mut more = (count > 1).then(|| Rng::new(leaflet_stream(seed, key, k as u32)));
         let mut axis = axis_for(point, radial, radial_alt, tangent, p);
         if tuft > 0. {
-            axis = (axis + tangent * (2. * tuft)).normalized();
+            let tucked = axis + tangent * (2. * tuft);
+            axis = if tucked.length_squared() > 1e-12 {
+                tucked.normalized()
+            } else {
+                tangent
+            };
         }
         super::rosette::fan(
             point,
