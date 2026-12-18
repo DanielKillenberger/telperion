@@ -26,3 +26,10 @@ The host approved three graduated blades, independent of primary draws. Existing
 ## Digest
 
 No outstanding assumptions. Check seats and count conservation for both phyllotaxes, dormant parity, size and paired images. Independent visual QA remains with the host.
+
+## Friction
+
+The shared machine delayed the first Wasm run over five minutes. A fair desk
+queue could reduce this wait. The host deferred the full gate to integration.
+A blocked dynamic log redirect took a 30-second rewrite using literal paths.
+Both are local setup issues.
