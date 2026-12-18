@@ -147,8 +147,14 @@ impl GrowthSession {
         // strictly inside declared catalogue ranges (`traits_form.rs`, `traits_wood.rs`).
         traits.shoot_max_m =
             perturb_mul_bounded(traits.shoot_max_m, 0.05, 5.0, 0.08 * activity * z_vigor);
+        // Preserve every established seed's response above the former floor.
+        let (lo, hi) = if traits.height_scale < 2. {
+            (0.25, 2.)
+        } else {
+            (2., 200.)
+        };
         traits.height_scale =
-            perturb_mul_bounded(traits.height_scale, 2.0, 200.0, 0.10 * activity * z_vigor);
+            perturb_mul_bounded(traits.height_scale, lo, hi, 0.10 * activity * z_vigor);
         if traits.crown_arrest > 0.0 && traits.apical_relax_height_m > 0.0 {
             traits.apical_relax_height_m = perturb_mul_bounded(
                 traits.apical_relax_height_m,
@@ -225,17 +231,20 @@ impl GrowthSession {
         let u_tilt = unit_f64(key_mix(seed, 0, TAG_TILT, 1));
         let tilt = activity * (1.0 - 0.65 * traits.whorl_strength) * (0.012 + 0.026 * u_tilt)
             / (1.0 + 0.35 * traits.tropism.max(0.0));
+        let tilt = tilt + traits.basal_decumbency * (Traits::emergence_tilt(u_tilt) - tilt);
         let (st, ct) = tilt.sin_cos_fixed();
         let (sp, cp) = phi_tilt.sin_cos_fixed();
         let init_heading: V3 = [st * cp, st * sp, ct];
         let init_side = parallel_transport([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], init_heading);
+        // Shorter internodes keep the same initial complement of collar buds.
+        let initial = traits.shoot_max_m * traits.establishment(1.);
         let init_tip = [
-            (init_heading[0] * traits.shoot_max_m) as f32,
-            (init_heading[1] * traits.shoot_max_m) as f32,
-            (init_heading[2] * traits.shoot_max_m) as f32,
+            (init_heading[0] * initial) as f32,
+            (init_heading[1] * initial) as f32,
+            (init_heading[2] * initial) as f32,
         ];
 
-        let r_ls_0 = traits.r_ls(traits.shoot_max_m, &mc);
+        let r_ls_0 = traits.r_ls(initial, &mc);
         let a_f = traits.fine_shoot_leaf_m2;
         let v_f_0 = traits.fine_shoot_wood_vol(r_ls_0);
         let mut init_list = Vec::new();
@@ -259,8 +268,8 @@ impl GrowthSession {
                     init_side[1] as f32,
                     init_side[2] as f32,
                 ],
-                length: traits.shoot_max_m,
-                path_len: traits.shoot_max_m,
+                length: initial,
+                path_len: initial,
                 section: 0.0,
                 sapwood: 0.0,
                 pa: 0.0,

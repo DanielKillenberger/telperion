@@ -111,7 +111,7 @@ pub(super) fn level_radius(longest: f64) -> f64 {
 
 /// The heading an internode of length `ds` takes from `origin` when it
 /// wants `to` after `from`: `to` itself, unless that falls steeper than
-/// the shoot can still level off from over `CLEARANCE` on an arc of
+/// the shoot can still level off from over the local clearance on an arc of
 /// `radius` (`level_radius`). Then it is lifted
 /// to the steepest slope that can, and swung towards `from` until the
 /// turn is within `TURN_RATE` and one joint's. The slope allowed grows
@@ -121,8 +121,8 @@ pub(super) fn level_radius(longest: f64) -> f64 {
 /// Only a shoot born under the clearance is ever under it. It rises to
 /// the clearance within the internode, plumb where that is too short:
 /// its launch heading is no wood, so no turn is spared for it.
-pub(super) fn level_off(origin: V3, from: V3, to: V3, ds: f64, radius: f64) -> V3 {
-    let height = origin[2] - CLEARANCE;
+pub(super) fn level_off(origin: V3, from: V3, to: V3, ds: f64, radius: f64, clearance: f64) -> V3 {
+    let height = origin[2] - clearance;
     if height >= radius + ds {
         return to;
     }
@@ -500,7 +500,7 @@ mod tests {
                 let swing = 0.9 * f64::from(k);
                 let want = unit_or([swing.cos(), swing.sin(), -3.0], d);
                 let eased = ease_turn(d, want, ds);
-                let next = level_off(p, d, eased, ds, level_radius(ds));
+                let next = level_off(p, d, eased, ds, level_radius(ds), CLEARANCE);
                 if p[2] - CLEARANCE >= level_radius(ds) + ds {
                     assert_eq!(next, eased, "dormant {:.2} m up", p[2]);
                 }
@@ -539,7 +539,7 @@ mod tests {
         ] {
             for launch in launches {
                 let born = [0.0, 0.0, CLEARANCE - depth];
-                let first = level_off(born, launch, launch, ds, level_radius(ds));
+                let first = level_off(born, launch, launch, ds, level_radius(ds), CLEARANCE);
                 assert!((norm(first) - 1.0).abs() < 1e-12);
                 let rise = (depth / ds).min(1.0);
                 assert!((first[2] - rise).abs() < 1e-12, "{ds} m at {depth} m under");
@@ -547,7 +547,14 @@ mod tests {
                 for _ in 0..40 {
                     let reached = p[2] >= CLEARANCE - 1e-9;
                     let want = unit_or([1.0, 0.0, -3.0], d);
-                    let next = level_off(p, d, ease_turn(d, want, ds), ds, level_radius(ds));
+                    let next = level_off(
+                        p,
+                        d,
+                        ease_turn(d, want, ds),
+                        ds,
+                        level_radius(ds),
+                        CLEARANCE,
+                    );
                     assert!(
                         turn(d, next) <= TURN_RATE * ds + 1e-9,
                         "{ds} m at {:.3} m",
@@ -637,7 +644,7 @@ mod tests {
                 let want = unit_or([swing.cos(), swing.sin(), fall], d);
                 // Every third joint as wood that crooks turns it.
                 let least = f64::from(k % 3 / 2) * NODE_LEAST;
-                let next = level_off(p, d, ease_node(d, want, least), ds, radius);
+                let next = level_off(p, d, ease_node(d, want, least), ds, radius, CLEARANCE);
                 assert!(
                     turn(d, next) <= NODE_TURN + 1e-9,
                     "an internode of {ds:.3} m of {longest} turns {:.1} deg at {:.3} m up",
@@ -713,6 +720,11 @@ mod tests {
         let (ds, down) = (0.2, [0.0, 0.0, -1.0]);
         let from = unit_or([0.3, 0.0, -1.0], down);
         let woken = [0.0, 0.0, CLEARANCE + level_radius(ds) + ds - 1e-6];
-        assert!(turn(level_off(woken, from, down, ds, level_radius(ds)), down) < 2e-3);
+        assert!(
+            turn(
+                level_off(woken, from, down, ds, level_radius(ds), CLEARANCE),
+                down
+            ) < 2e-3
+        );
     }
 }

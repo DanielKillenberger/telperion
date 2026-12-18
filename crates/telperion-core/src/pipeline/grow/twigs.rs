@@ -318,13 +318,22 @@ fn bend(pts: &[Joint], j: usize, most: f64, crook: f64, out: &mut Vec<(V3, f64, 
 /// room begins. A turn through less of it (`bud_bend`) ends on the line
 /// between that turn's tip and the unturned one, so the turned end is
 /// under the clearance nowhere the unturned internode was over it.
-pub(super) fn bud_heading(tip: V3, d: V3, to: V3, room: f64, least: f64, level: f64) -> V3 {
+pub(super) fn bud_heading(
+    tip: V3,
+    d: V3,
+    to: V3,
+    room: f64,
+    least: f64,
+    level: f64,
+    clearance: f64,
+) -> V3 {
     level_off(
         sub(tip, scale(d, room)),
         d,
         ease_node(d, to, least),
         room,
         level,
+        clearance,
     )
 }
 
@@ -666,6 +675,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
     let traits = b.traits;
     let spacing = node_spacing(traits);
     let level = level_radius(internode_bound(traits));
+    let clearance = super::twig_steer::CLEARANCE * traits.clearance_scale();
     chain.clear();
     let (mut p, mut d) = (sh.origin, sh.dir);
     let base_r = flare(sh.radius, sh.bearer_radius);
@@ -703,7 +713,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
                     spine, b.light, spacing, st, ahead, sh.pa, traits, None, sh.motion, recoil,
                 );
                 // The ground may turn it sooner than its own weight.
-                let to = level_off(p, d, to, longest_internode(traits), level);
+                let to = level_off(p, d, to, longest_internode(traits), level, clearance);
                 (turn_between(line, spine), turn_between(spine, to))
             } else {
                 (0.0, 0.0)
@@ -735,7 +745,14 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         let wants = unit_or(add(line, offset), line);
         // A joint turns; a shoot's first internode only leaves its bearer.
         let least = if st > 1 { node_least(traits) } else { 0.0 };
-        d = level_off(p, d, ease_node(d, wants, least), hidden + ds, level);
+        d = level_off(
+            p,
+            d,
+            ease_node(d, wants, least),
+            hidden + ds,
+            level,
+            clearance,
+        );
         if st == 1 {
             // A shoot leaves its bearer along its first internode.
             chain[0].dir = d;
@@ -822,7 +839,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         let wants = unit_or(add(line, offset), line);
         // All the room its end may turn in (`bud_bend`).
         let room = crookedness(traits) * bend_most(traits) * along;
-        chain[first].bud = bud_heading(p, d, wants, room, node_least(traits), level);
+        chain[first].bud = bud_heading(p, d, wants, room, node_least(traits), level, clearance);
     }
     // The base of a shoot of several internodes is bare, or bears less.
     if sh.coarse.is_none() && st >= sh.bare_from {

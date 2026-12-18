@@ -1,0 +1,208 @@
+use super::{
+    arena::FLAG_STOOL,
+    engine::{grow_closed_loop, GrowthSession},
+    traits::ModelConstants,
+};
+use crate::presets::{Family, Preset};
+
+fn rosemary() -> Family {
+    let mut f = Preset::EuropeanBeech.parameters();
+    f.skeleton.seed = 7;
+    f.age = 8.;
+    let t = &mut f.traits.form;
+    t.height_scale = 2.;
+    t.shoot_max_m = 0.24;
+    t.basitony = 1.;
+    t.basal_stool_spread = 1.;
+    t.secondary_growth = 0.08;
+    t.wander_rad_per_m = 3.;
+    t.apical_control = 0.26;
+    t.tropism = 3.;
+    t.branch_readiness = 3.2;
+    t.crown_clear_frac = 0.;
+    t.primary_radius_m = 0.0025;
+    t.fine_shoot_len_m = 0.042;
+    t.fine_shoot_leaf_m2 = 0.012;
+    t.opposite_branching = 1.;
+    t.basal_bud_release = 1.;
+    t.basal_decumbency = 1.;
+    f
+}
+
+#[test]
+fn short_hydraulic_scale() {
+    let mut f = rosemary();
+    f.traits.form.height_scale = 0.25;
+    f.validate().unwrap();
+}
+
+#[test]
+fn short_establishment() {
+    let f = rosemary();
+    let tree = grow_closed_loop(&f.traits.to_traits(), &ModelConstants::default(), 7, 1);
+    let stems: Vec<_> = tree
+        .arena
+        .segs
+        .iter()
+        .filter(|s| s.birth_year == 0 || s.flags & FLAG_STOOL != 0)
+        .map(|s| s.tip[2])
+        .collect();
+    assert!(
+        stems.len() >= 2 && stems.iter().all(|&z| z <= 0.05),
+        "{stems:?}"
+    );
+}
+
+#[test]
+fn development_across_short_scales() {
+    let mut f = rosemary();
+    let mc = ModelConstants::default();
+    for height in [0.25, 0.25_f64.next_up(), 0.5, 1.5, 2_f64.next_down(), 2.] {
+        f.traits.form.height_scale = height;
+        for seed in [1, 7, 13, 42] {
+            let t = f.traits.to_traits();
+            let mut live = GrowthSession::begin(t, mc, seed);
+            assert!((0.25..=2.).contains(&live.traits().height_scale));
+            for y in 1..=8 {
+                live.try_grow_to(y).unwrap();
+                for s in &live.arena().segs {
+                    let g = live.traits().hydraulic_g(s.tip_v3()[2], s.path_len, &mc);
+                    assert!(g > 0. && g <= 1.);
+                    assert!(s.section.is_finite() && s.sapwood.is_finite());
+                }
+            }
+            let tree = live.into_grown();
+            assert!(tree.sagged.tips.iter().flatten().all(|v| v.is_finite()));
+            assert!(
+                tree.c_res.is_finite() && tree.max_eps_flow < 1e-9 && tree.max_eps_stock < 1e-9
+            );
+            assert_eq!(
+                tree.sagged.tips,
+                grow_closed_loop(&t, &mc, seed, 8).sagged.tips
+            );
+        }
+    }
+    f.traits.form.height_scale = 0.25_f64.next_down();
+    assert!(f.validate().is_err());
+}
+
+#[test]
+fn first_extension_releases_low_laterals_and_turns_upward() {
+    for seed in [1, 7, 13, 42] {
+        let mut f = rosemary();
+        f.traits.form.height_scale = 1.2;
+        let tree = grow_closed_loop(&f.traits.to_traits(), &ModelConstants::default(), seed, 8);
+        let segs = &tree.arena.segs;
+        let mut low_renewals = 0;
+        let mut primary = None;
+        for (i, cane) in segs
+            .iter()
+            .enumerate()
+            .filter(|(i, s)| *i == 0 || s.flags & FLAG_STOOL != 0)
+        {
+            let Some((j, extension)) = segs
+                .iter()
+                .enumerate()
+                .find(|(_, s)| s.parent as usize == i && s.order == cane.order)
+            else {
+                continue;
+            };
+            let low = segs
+                .iter()
+                .filter(|s| {
+                    s.parent as usize == j
+                        && s.order > cane.order
+                        && s.birth_year == extension.birth_year
+                        && s.flags & FLAG_STOOL == 0
+                })
+                .map(|s| s.base[2])
+                .reduce(f32::min);
+            if i == 0 {
+                primary = low;
+                assert!(extension.heading[2] > cane.heading[2]);
+            } else if low.is_some_and(|z| (0.0..=0.05).contains(&z)) {
+                low_renewals += 1;
+            }
+            eprintln!(
+                "seed {seed} yr {} start {:.3} next {:.3} low {low:?}",
+                cane.birth_year, cane.heading[2], extension.heading[2]
+            );
+        }
+        assert!(
+            primary.is_some_and(|z| (0.0..=0.05).contains(&z)),
+            "{seed} {primary:?}"
+        );
+        assert!(low_renewals >= 2, "seed {seed}");
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn ground_clearance() {
+    use crate::pipeline::{build_on_ground, Request};
+    let mut f = rosemary();
+    f.traits.form.height_scale = 1.2;
+    for seed in [1, 7, 13, 42] {
+        f.skeleton.seed = seed;
+        for slope in [0., 0.12] {
+            let ground = |x: f64, z: f64| slope * (x - z);
+            let built = build_on_ground(&f, Request::mesh(), &ground).unwrap();
+            let tree = &built.skeleton.tree;
+            assert!(!tree.basal_feet.is_empty());
+            for (_, foot) in &tree.basal_feet {
+                assert_eq!(foot.y, ground(foot.x, foot.z));
+            }
+            for n in tree
+                .nodes
+                .iter()
+                .filter(|n| n.stem || tree.basal_reiters.contains(&n.branch))
+            {
+                let p = n.position;
+                assert!(p.y >= ground(p.x, p.z), "seed {seed} slope {slope} {p:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn short_shoots_can_spread_below_tree_clearance() {
+    use super::twig_steer::{level_off, level_radius, CLEARANCE};
+    let mut f = rosemary();
+    let side = [1., 0., 0.];
+    let origin = [0., 0., 0.06];
+    for (height, rise) in [(0.35, 0.), (2., 1.)] {
+        f.traits.form.height_scale = height;
+        let clearance = CLEARANCE * f.traits.to_traits().clearance_scale();
+        let d = level_off(origin, side, side, 0.04, level_radius(0.04), clearance);
+        assert_eq!(d[2], rise);
+    }
+}
+
+#[test]
+fn partial_renewal_uses_an_upright_insertion_frame() {
+    let mut f = rosemary();
+    f.traits.form.basitony = 0.4;
+    f.traits.form.basal_stool_spread = 0.5;
+    f.traits.form.insertion_rad = 1.2;
+    let t = f.traits.to_traits();
+    let mut births = 0;
+    for seed in 1..=32 {
+        let tree = grow_closed_loop(&t, &ModelConstants::default(), seed, 3);
+        for s in tree.arena.segs.iter().filter(|s| s.flags & FLAG_STOOL != 0) {
+            births += 1;
+            assert!(s.tip[2] > 0.);
+        }
+    }
+    assert!(births > 0);
+}
+
+#[test]
+fn basal_release_only_applies_at_the_start_of_reiteration() {
+    let t = rosemary().traits.to_traits();
+    let tree = grow_closed_loop(&t, &ModelConstants::default(), 7, 2);
+    let mut regrowth = tree.arena.segs[0];
+    // A cut axis can retain order zero through both renewal and continuation.
+    regrowth.parent = 0;
+    assert_eq!(regrowth.early_release(&[0.], 1., &t), 1.);
+    assert_eq!(regrowth.early_release(&[1.], 1., &t), 0.);
+}
