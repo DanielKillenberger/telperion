@@ -995,3 +995,6 @@ pub fn place_carried_sprays(
     }
     Ok(instances)
 }
+
+#[cfg(all(test, feature = "geometry"))]
+mod tiling_tests;
