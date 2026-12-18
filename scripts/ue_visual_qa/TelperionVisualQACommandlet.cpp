@@ -993,6 +993,32 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             SunComp->MarkRenderStateDirty();
         }
         bAllSaved &= CaptureShot(Shot3Loc, Shot3Target, 36.0f, TEXT("03b_bark_rotated_sun.png"), false);
+        // Keep the geometry and light fixed while testing the material graph
+        // independently of the FFI packing test. Restore all four rows before timing.
+        if (auto* Bark = Cast<UMaterialInstanceDynamic>(WoodComp->GetMaterial(0)))
+        {
+            const FName Names[] = { TEXT("PeelFresh"), TEXT("PeelEarly"), TEXT("PeelLate"), TEXT("PeelZones") };
+            const FLinearColor Probe[] = {
+                {0.133209f, 0.254916f, 0.091518f, 1.0f}, {0.493616f, 0.201096f, 0.047776f, 1.0f},
+                {0.230998f, 0.069727f, 0.063815f, 0.61803395f}, {0.012f, 16.0f, 1.0f, 0.023f}
+            };
+            FLinearColor Saved[4]{};
+            for (int32 I = 0; I < 4; ++I)
+            {
+                bAllSaved &= Bark->GetVectorParameterValue(FMaterialParameterInfo(Names[I]), Saved[I]);
+                Bark->SetVectorParameterValue(Names[I], Probe[I]);
+            }
+            bAllSaved &= CaptureShot(Shot3Loc, Shot3Target, 36.0f, TEXT("03c_bark_exfoliation.png"), false);
+            for (int32 I = 0; I < 4; ++I)
+            {
+                Bark->SetVectorParameterValue(Names[I], Saved[I]);
+            }
+        }
+        else
+        {
+            UE_LOG(LogTelperionVisualQA, Error, TEXT("Missing dynamic bark material for exfoliation probe"));
+            bAllSaved = false;
+        }
         SunActor->SetActorRotation(SunRot);
         if (SunComp)
         {

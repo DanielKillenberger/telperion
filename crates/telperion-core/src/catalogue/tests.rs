@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 414);
+    assert_eq!(paths.len(), 424);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -188,7 +188,8 @@ fn every_row_has_its_own_rank_on_the_wire() {
     ranks.sort_unstable();
     // Retired `/surface/{lobes,lobeDepth,twistRate}` vacated wire ranks 13..=15;
     // `/traits/form/crownArrest` is at 401 and `/surface/{cambialFluting,spiralGrain}` at 404..=405.
-    let expected: Vec<u16> = (0..=416).filter(|r| !(13..=15).contains(r)).collect();
+    // Canopy rows occupy 406–407, fruit 408–416, exfoliation 417–423 and corolla 424–426.
+    let expected: Vec<u16> = (0..=426).filter(|r| !(13..=15).contains(r)).collect();
     assert_eq!(ranks, expected);
 }
 

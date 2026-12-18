@@ -427,6 +427,20 @@ export interface Family {
     peelGreen: number;
     /** The blue channel of `peel_red`. */
     peelBlue: number;
+    /** Propensity for successive shedding to reveal tissue of different ages. */
+    exfoliation: number;
+    /** Red reflectance of exposed bark during early oxidation. */
+    peelEarlyRed: number;
+    /** Green reflectance of exposed bark during early oxidation. */
+    peelEarlyGreen: number;
+    /** Blue reflectance of exposed bark during early oxidation. */
+    peelEarlyBlue: number;
+    /** Red reflectance of exposed bark during late oxidation. */
+    peelLateRed: number;
+    /** Green reflectance of exposed bark during late oxidation. */
+    peelLateGreen: number;
+    /** Blue reflectance of exposed bark during late oxidation. */
+    peelLateBlue: number;
     /** How much of the sky and of what passes through the blade a leaf loses to the leaves of its own lobe standing over it, read from the crown's own placements rather than from one smooth ellipsoid: a lobe's face is lit and what hangs under it falls into its shade. Zero sees none of it. */
     lobeShade: number;
     /** What the bark mirrors of the sun at normal incidence, the foot of its one highlight by Schlick's Fresnel: 0.04 is a dielectric. What the highlight mirrors is taken from the diffuse; zero mirrors none. */
@@ -481,6 +495,12 @@ export interface Family {
     petalCurl: number;
     /** Depth of the central cleft between two rounded petal shoulders. At zero the petal ends in its original point. */
     petalNotch: number;
+    /** Share of petal length whose margins grow together into a tube. */
+    corollaFusion: number;
+    /** How strongly upper lobes stand upright and lower lobes spread. */
+    bilateralSymmetry: number;
+    /** Relative growth of the lower lip, weighted by bilateral symmetry. */
+    lowerLipScale: number;
     /** Stamens in a floret, a ring of filaments standing up inside its petals. The fractional part is the last stamen's size, so a walk across counts grows one in by degree; zero is none. */
     stamens: number;
     /** A stamen's length in metres, from the floret's centre. */
@@ -1122,6 +1142,13 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/material/peelRed", label: "peel red", kind: "real", optional: false, meaning: "The inner bark a peeled strip leaves showing, a linear reflectance like the bark's.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`peelCurl` or `ridgeScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/peelGreen", label: "peel green", kind: "real", optional: false, meaning: "The green channel of `peel_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`peelCurl` or `ridgeScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/peelBlue", label: "peel blue", kind: "real", optional: false, meaning: "The blue channel of `peel_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`peelCurl` or `ridgeScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/material/exfoliation", label: "exfoliation", kind: "real", optional: false, meaning: "Propensity for successive shedding to reveal tissue of different ages.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
+  { path: "/material/peelEarlyRed", label: "peel early red", kind: "real", optional: false, meaning: "Red reflectance of exposed bark during early oxidation.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
+  { path: "/material/peelEarlyGreen", label: "peel early green", kind: "real", optional: false, meaning: "Green reflectance of exposed bark during early oxidation.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
+  { path: "/material/peelEarlyBlue", label: "peel early blue", kind: "real", optional: false, meaning: "Blue reflectance of exposed bark during early oxidation.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
+  { path: "/material/peelLateRed", label: "peel late red", kind: "real", optional: false, meaning: "Red reflectance of exposed bark during late oxidation.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
+  { path: "/material/peelLateGreen", label: "peel late green", kind: "real", optional: false, meaning: "Green reflectance of exposed bark during late oxidation.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
+  { path: "/material/peelLateBlue", label: "peel late blue", kind: "real", optional: false, meaning: "Blue reflectance of exposed bark during late oxidation.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
   { path: "/material/lobeShade", label: "lobe shade", kind: "real", optional: false, meaning: "How much of the sky and of what passes through the blade a leaf loses to the leaves of its own lobe standing over it, read from the crown's own placements rather than from one smooth ellipsoid: a lobe's face is lit and what hangs under it falls into its shade. Zero sees none of it.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/barkReflectance", label: "bark reflectance", kind: "real", optional: false, meaning: "What the bark mirrors of the sun at normal incidence, the foot of its one highlight by Schlick's Fresnel: 0.04 is a dielectric. What the highlight mirrors is taken from the diffuse; zero mirrors none.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/leafReflectance", label: "leaf reflectance", kind: "real", optional: false, meaning: "The same for the cuticle on the blade's front face; the highlight's width follows `cuticle_gloss`.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
@@ -1148,6 +1175,9 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/bloom/petalCup", label: "petal cup", kind: "real", optional: false, meaning: "How far a petal's margins lift out of its plane, as a share of its half-width: a cupped blossom.", unit: "share of the half-width", low: -2, high: 2, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/petalCurl", label: "petal curl", kind: "real", optional: false, meaning: "How far a petal bends along its length, as a share of its length at the tip: positive turns the tip out, away from the floret's axis, so a narrow-opened floret flares into a horn's mouth.", unit: "share of the length", low: -2, high: 2, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/petalNotch", label: "petal notch", kind: "real", optional: false, meaning: "Depth of the central cleft between two rounded petal shoulders. At zero the petal ends in its original point.", unit: "share of the petal length", low: 0, high: 0.5, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/corollaFusion", label: "corolla fusion", kind: "real", optional: false, meaning: "Share of petal length whose margins grow together into a tube.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/bilateralSymmetry", label: "bilateral symmetry", kind: "real", optional: false, meaning: "How strongly upper lobes stand upright and lower lobes spread.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/lowerLipScale", label: "lower lip scale", kind: "real", optional: false, meaning: "Relative growth of the lower lip, weighted by bilateral symmetry.", unit: "share", low: -0.5, high: 1.5, lowOpen: false, zero: false, applies: "no age flowering, or bilateral symmetry zero", reach: "mature", group: "flowers" },
   { path: "/bloom/stamens", label: "stamens", kind: "real", optional: false, meaning: "Stamens in a floret, a ring of filaments standing up inside its petals. The fractional part is the last stamen's size, so a walk across counts grows one in by degree; zero is none.", unit: "stamens", low: 0, high: 64, lowOpen: false, zero: false, applies: "no age flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/stamenLength", label: "stamen length", kind: "real", optional: false, meaning: "A stamen's length in metres, from the floret's centre.", unit: "m", low: 0.0001, high: 0.1, lowOpen: false, zero: false, applies: "no age flowering, or `stamens` zero", reach: "mature", group: "flowers" },
   { path: "/bloom/stamenWidth", label: "stamen width", kind: "real", optional: false, meaning: "A stamen's width in metres.", unit: "m", low: 0.00001, high: 0.01, lowOpen: false, zero: false, applies: "no age flowering, or `stamens` zero", reach: "mature", group: "flowers" },
@@ -1335,5 +1365,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/sinuosity", label: "sinuosity", kind: "real", optional: false, meaning: "Horizontal heading wander amplitude and gentle vertical undulation along surface roots.", unit: "rad", low: 0, high: 1.5, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/forking", label: "forking", kind: "real", optional: false, meaning: "Expected area-conserving fork sites per 1.2 metres of surface root run.", unit: "1/1.2m", low: 0, high: 3, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "6760846a0debb4ab";
+export const PARAMETERS_REVISION = "66722c287f6829f3";
 export const CORE_VERSION = "0.1.0";

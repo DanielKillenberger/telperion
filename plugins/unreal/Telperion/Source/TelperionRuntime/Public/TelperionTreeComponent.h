@@ -288,6 +288,7 @@ private:
     bool bHasCachedPbrInfo = false;
     TelperionUnifiedMaterialParams CachedUnifiedMaterial{};
     float BladeVariation[2]{};
+    float Shedding[4][4]{};
     bool bHasCachedUnifiedMaterial = false;
 
     UPROPERTY(Transient)

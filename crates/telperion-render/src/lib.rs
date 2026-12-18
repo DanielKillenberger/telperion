@@ -574,6 +574,7 @@ impl Renderer {
     }
 
     pub fn set_family(&mut self, family: &telperion_core::Family) {
+        self.scene.bark_seed = family.skeleton.seed;
         self.set_material(family.drawn_material());
         self.bloom.rows = family.supernatural.applied().light;
         self.scene.set_reflection(family.supernatural.reflection());
