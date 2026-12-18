@@ -65,6 +65,8 @@ pub fn supports_stations(p: CanopyParams, twig: Option<TwigPlacement>) -> bool {
         && p.spray_flatten == 0.0
         && p.opposite_leaves == 0.0
         && super::organs::flush(&p) == 0.
+        && p.apical_tuft == 0.0
+        && p.basal_shedding == 0.0
 }
 
 /// `None` is an explicit capability fallback, after parameter validation.

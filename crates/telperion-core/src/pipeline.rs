@@ -270,13 +270,30 @@ pub(crate) fn skeleton(input: GrowInput) -> Result<Skeleton> {
 /// rachis each frond's axis beside them, after the radius solve so neither
 /// thickens the trunk. An axis's young stations read the leaf element's
 /// length, built from its rows only where an axis is drawn.
-pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs) -> Result<()> {
+pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs, _request: Request) -> Result<()> {
     let p = &inputs.plan.canopy;
     let blade = match foliage::draws_rachis(p) {
         true => foliage::blade(&foliage::build_element(inputs.plan.element)?),
         false => 0.0,
     };
-    branching::clothe(tree, p, blade)
+    branching::clothe(tree, p, blade)?;
+    // Even a structure-only request reads this row, before leaf planning.
+    if p.apical_tuft != 0. {
+        foliage::canopy_rows(*p, None)?;
+        tree.validate_solved()?;
+        // A direct carried field is an optical estimate. It needs neither
+        // a drawn element nor the fine terminal profile of a drawn tree.
+        #[cfg(feature = "geometry")]
+        if _request.wood
+            || _request.curve
+            || _request.structure
+            || _request.motion
+            || _request.leaves
+        {
+            foliage::shoot::taper(tree, &inputs.plan)?;
+        }
+    }
+    Ok(())
 }
 
 /// Runs every stage the request needs, from the family on. The family is
@@ -326,7 +343,7 @@ pub(crate) fn from_tree(
     request.detail.validate()?;
     crate::memory::stage::at(crate::memory::stage::CLOTHE);
     let inputs = Inputs::grown(family, tree);
-    clothe(tree, &inputs)?;
+    clothe(tree, &inputs, request)?;
     #[cfg(feature = "geometry")]
     if !tree.wood_blooms.is_empty() && (request.leaves || request.field.is_some()) {
         let surface = &inputs.surface;

@@ -108,15 +108,32 @@ pub fn plan_carried(
         // The count is the natural tree's at every scale (S1); `blade`
         // carries the enlargement.
         let b_count = (b.eff_leaf / unit_area).ceil().max(1.0) as u32;
-        total = total
-            .checked_add(b_count)
-            .filter(|&n| n as usize <= p.max_instances)
-            .ok_or(Error::ResourceLimit("foliage instance budget"))?;
+        if b_count as usize > p.max_instances {
+            return Err(Error::ResourceLimit("foliage instance budget"));
+        }
         let sys = system.get(b.node_idx).copied().unwrap_or(0);
         let base = b_count / (n_sp as u32);
         let rem = (b_count % (n_sp as u32)) as usize;
         for (idx, sp) in b.spans.iter().enumerate() {
-            let c = base + u32::from(idx < rem);
+            let mut c = base + u32::from(idx < rem);
+            // Field spans estimate optical coverage without building an element.
+            // Sample that estimate at evenly spaced strata on the same wood.
+            let zone = envelope.height * p.basal_shedding;
+            if zone > 0. && c > 0 {
+                let [a, z] = sp.endpoints(tree);
+                if a.y.min(z.y) < zone {
+                    c = (0..c)
+                        .filter(|&k| {
+                            let y = a.lerp(z, (k as f64 + 0.5) / c as f64).y;
+                            super::super::shoot::basal(zone, y, tree.key(sp.node as usize), k) > 0.
+                        })
+                        .count() as u32;
+                }
+            }
+            total = total
+                .checked_add(c)
+                .filter(|&n| n as usize <= p.max_instances)
+                .ok_or(Error::ResourceLimit("foliage instance budget"))?;
             if c == 0 {
                 continue;
             }

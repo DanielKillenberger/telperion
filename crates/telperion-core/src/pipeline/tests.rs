@@ -243,7 +243,7 @@ fn every_shipped_preset_builds_every_artifact_through_the_pipeline() {
             .tree;
         assert!(tree.nodes.len() > 1, "preset {id}: skeleton: no wood");
         let inputs = Inputs::of(&family, grown_envelope(&tree));
-        clothe(&mut tree, &inputs).unwrap();
+        clothe(&mut tree, &inputs, Request::drawn()).unwrap();
         let kinds: [(&str, Request); 4] = [
             (
                 "surface",

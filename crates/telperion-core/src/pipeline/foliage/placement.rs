@@ -139,11 +139,12 @@ fn leaves_on(
         let key = tree.key(nodes[1]);
         for k in 0..count as u32 {
             let kept = match twig {
-                Some(t) if !tree.leafing.is_empty() => kept(
+                Some(t) if !tree.leafing.is_empty() || p.basal_shedding > 0. => kept(
                     tree,
                     (nodes, &along),
                     station_at_for(k as usize, count, length, t, p.opposite_leaves),
                     k,
+                    p.basal_shedding * envelope.height,
                 )
                 .is_some(),
                 _ => true,

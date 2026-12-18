@@ -296,6 +296,8 @@ it("opens and round-trips trees published before the limb, relaxation, light and
   for (const path of ["corollaFusion", "bilateralSymmetry", "lowerLipScale"]) Reflect.deleteProperty(old.bloom, path);
   Reflect.deleteProperty(old.canopy, "oppositeLeaves");
   Reflect.deleteProperty(old.canopy, "axillaryFlush");
+  Reflect.deleteProperty(old.canopy, "apicalTuft");
+  Reflect.deleteProperty(old.canopy, "basalShedding");
   Reflect.deleteProperty(old.canopy, "branchRosette");
   for (const path of ["storageParenchyma", "storageFocus"]) Reflect.deleteProperty(old.traits.wood, path);
   for (const path of ["leafletFanSpread", "leafletFanArc", "leafletTaper", "pinnaContinuation"]) Reflect.deleteProperty(old.canopy, path);

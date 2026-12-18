@@ -388,3 +388,47 @@ fn axillary_flush_has_its_own_frame_and_size_on_a_tapered_compound_leaf() {
         assert!(axis(k).dot(axis(k + 2)) < 0.85);
     }
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn evergreen_stations_agree_without_annual_retention() {
+    use crate::pipeline::foliage::{leaf_count, place, shoot, Reference};
+    let env = Envelope {
+        height: 4.,
+        ..Default::default()
+    };
+    let twig = Some(TwigPlacement {
+        internode_length: 0.01,
+        stations_per_internode: 2,
+    });
+    let reference = Reference::spanning(Vec3::new(-5., -5., -5.), Vec3::new(5., 5., 5.));
+    let mut previous = usize::MAX;
+    for share in [0., 0.5, 0.75, 1.] {
+        let mut tree = two_limbs();
+        let p = CanopyParams {
+            apical_tuft: share,
+            basal_shedding: share,
+            opposite_leaves: 1.,
+            surface_contact: 0.,
+            ..Default::default()
+        };
+        let mut input =
+            crate::pipeline::Inputs::of(&crate::presets::Preset::EuropeanBeech.parameters(), env)
+                .plan;
+        input.canopy = p;
+        input.twig = Ok(twig.unwrap());
+        shoot::taper(&mut tree, &input).unwrap();
+        assert_eq!(tree.nodes[4].radius, 0.01);
+        assert_eq!(tree.nodes[5].radius, 0.005 * (1. - 0.92 * share));
+        let planned = runs(&tree, env, p, twig).unwrap().unwrap();
+        let total: usize = planned.iter().map(|r| r.leaves as usize).sum();
+        let placed = place(&tree, env, 7, p, twig, reference).unwrap();
+        assert_eq!(total, placed.len());
+        assert_eq!(total, leaf_count(&tree, env, p, twig).unwrap());
+        assert!(total > 0 && total <= previous);
+        if share > 0.5 {
+            assert!(total < previous);
+        }
+        previous = total;
+    }
+}

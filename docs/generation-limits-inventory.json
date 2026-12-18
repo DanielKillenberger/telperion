@@ -1110,6 +1110,12 @@
     "reason": "A plan of a crown alone carries each leaflet's whole reach in its box, so its blade, rachis and seat are none (fn-277); it limits no generated population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/plan.rs",
+    "site": "if zone > 0 . {",
+    "classification": "parameter",
+    "reason": "Only a positive shedding zone requires evaluating station height. The tree has already grown."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
     "site": ". clamp ( 0 . 002 , 0 . 005 )",
     "classification": "algorithm",
@@ -1336,6 +1342,12 @@
     "site": "for row in 0 . . 3 {",
     "classification": "algorithm",
     "reason": "The three rows of one basis column of a leaf transform; a column has three."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/shoot.rs",
+    "site": "if zone < = 0 . | | y > = zone {",
+    "classification": "parameter",
+    "reason": "Outside the basal shedding zone the full leaf survives. This only changes post-growth foliage."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/station.rs",

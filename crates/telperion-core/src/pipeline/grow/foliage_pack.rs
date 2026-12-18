@@ -346,7 +346,9 @@ pub fn place_carried_sprays(
     max_instances: usize,
     prefix: f64,
     opposite_leaves: f64,
+    (tuft_share, zone): (f64, f64),
     mut owners: Option<&mut Vec<u32>>,
+    mut coverage: Option<&mut [f32]>,
 ) -> Result<Instances> {
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
         return Ok(Instances::new(reference));
@@ -470,7 +472,9 @@ pub fn place_carried_sprays(
 
     let thinning = prefix < 1.0;
     let full_inst: usize = counts.iter().sum();
-    let total_inst = if thinning {
+    let total_inst = if coverage.is_some() {
+        0
+    } else if thinning {
         ((full_inst as f64) * prefix * 1.05).ceil() as usize + 16
     } else {
         full_inst
@@ -601,7 +605,7 @@ pub fn place_carried_sprays(
             {
                 continue;
             }
-            if thinning && round <= 0.0 {
+            if thinning && round <= 0.0 && zone == 0. {
                 full_drawn += 1;
                 if unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
                     continue;
@@ -656,10 +660,10 @@ pub fn place_carried_sprays(
             if span_world < eff_shoot_world && unit_f64(key_mix(k, 29, 31, 37)) < round {
                 continue;
             }
-            if !thinning || round > 0.0 {
+            if zone == 0. && (!thinning || round > 0.0) {
                 full_drawn += 1;
             }
-            if thinning && round > 0.0 && unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
+            if zone == 0. && thinning && round > 0.0 && unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
                 continue;
             }
             let avail = if span_world > eff_shoot_world {
@@ -722,6 +726,46 @@ pub fn place_carried_sprays(
                 };
                 (p, sv)
             };
+            let mut tuft = 0.;
+            let mut p = p;
+            if tuft_share > 0. && span_world > 0. {
+                // A composite's last peg stays on the axis as it contracts.
+                let reach = sc * axis_length;
+                tuft = crate::pipeline::foliage::shoot::tuft(
+                    tree,
+                    sp.node as usize,
+                    tuft_share,
+                    (p.distance(start) + reach) / span_world,
+                );
+                sc *= 1. - 0.55 * tuft;
+                p = p.lerp(end, tuft * 0.55);
+            }
+            if zone > 0. {
+                let basal = crate::pipeline::foliage::shoot::basal(
+                    zone,
+                    p.y,
+                    b.seg_key as u32,
+                    slot as u32,
+                );
+                if basal == 0. {
+                    continue;
+                }
+                sc *= basal;
+                full_drawn += 1;
+                if thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
+                    continue;
+                }
+            }
+            // Farthest retained peg, as a fraction of its bearing chord.
+            // Stop here during preflight, before building any instance.
+            if let Some(reach) = &mut coverage {
+                if sc > 0. && span_world > 0. {
+                    let last = (p.distance(start) + sc * axis_length) / span_world;
+                    let at = &mut reach[sp.node as usize];
+                    *at = at.max(last as f32);
+                }
+                continue;
+            }
             let axis = (end - start).normalized();
             let d_tw = [axis.x, -axis.z, axis.y];
             let flank = unit_or(cross([0.0, 0.0, 1.0], d_tw), unit_or(any_perp(d_tw), b.sd));
@@ -808,6 +852,11 @@ pub fn place_carried_sprays(
                 d_tw
             } else {
                 unit_or(add(scale(dir_broad, 1.0 - round), scale(d_tw, round)), d_tw)
+            };
+            let dir = if tuft > 0. && axis_length <= 0. {
+                unit_or(add(dir, scale(d_tw, 2. * tuft)), d_tw)
+            } else {
+                dir
             };
             let sc = sc as f32;
 

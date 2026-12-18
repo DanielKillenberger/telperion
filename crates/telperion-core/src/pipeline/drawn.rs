@@ -333,6 +333,43 @@ pub(super) fn leaves_and_field(
     )
 }
 
+/// The terminal profile and final placement read exactly the same spray
+/// geometry, including the undivided placement element of a pinnate leaf.
+pub(super) fn carried_sprays(
+    tree: &Tree,
+    carried: &super::grow::CarriedCrown,
+    input: &super::PlanInput,
+    prepared: &Prepared,
+    prefix: f64,
+    owners: Option<&mut Vec<u32>>,
+    coverage: Option<&mut [f32]>,
+) -> Result<Instances> {
+    let p = &input.canopy;
+    super::grow::place_carried_sprays(
+        tree,
+        carried,
+        prepared
+            .placement_element
+            .as_ref()
+            .or(prepared.element.as_ref())
+            .unwrap(),
+        prepared.axis_length,
+        if input.element.card {
+            0.
+        } else {
+            input.element.scale_appress
+        },
+        p.spray_flatten,
+        prepared.reference.unwrap_or_default(),
+        p.max_instances,
+        prefix,
+        p.opposite_leaves,
+        (p.apical_tuft, p.basal_shedding * input.envelope.height),
+        owners,
+        coverage,
+    )
+}
+
 /// Placement and the cull, timed apart, and the retained leaves' bounds
 /// where leaves were asked for. Seated leaves read their rings in place and
 /// free what they own of them once placed.
@@ -365,24 +402,15 @@ fn leaves(
     let prefix = request.detail.foliage_prefix;
     let (mut placed, mut owners) = if let Some(carried) = &tree.carried {
         let mut cauline_owners = Vec::new();
-        let scale_appress = if inputs.plan.element.card {
-            0.0
-        } else {
-            inputs.plan.element.scale_appress
-        };
         let cauline = if input.canopy.cauline > 0.0 && input.canopy.size > 0.0 {
-            super::grow::place_carried_sprays(
+            carried_sprays(
                 tree,
                 carried,
-                prepared.placement_element.as_ref().unwrap_or(element),
-                prepared.axis_length,
-                scale_appress,
-                input.canopy.spray_flatten,
-                reference,
-                input.canopy.max_instances,
+                &inputs.plan,
+                prepared,
                 prefix,
-                input.canopy.opposite_leaves,
                 record_owners.then_some(&mut cauline_owners),
+                None,
             )?
         } else {
             Instances::new(reference)
@@ -562,6 +590,53 @@ mod motion_provenance_tests {
     use crate::motion::{hierarchy_from_curve, MotionRig};
     use crate::pipeline::surface::SurfaceParams;
     use crate::tree::Node;
+
+    /// A potential bearing span need not win a slot, and even a fitted slot
+    /// may have shed its foliage. Audit against the owners actually packed.
+    #[test]
+    fn evergreen_bare_ends_keep_their_solved_radius() {
+        use crate::pipeline::{clothe, skeleton, GrowInput};
+        let mut f = crate::presets::Preset::EuropeanBeech.parameters();
+        f.age = 8.;
+        f.canopy.apical_tuft = 1.;
+        f.canopy.basal_shedding = 0.35;
+        let original = skeleton(GrowInput::of(&f).unwrap()).unwrap().tree;
+        let inputs = Inputs::grown(&f, &original);
+        let request = Request {
+            motion: true,
+            ..Request::drawn()
+        };
+        for keep in [1., 0.1, 0.] {
+            let mut tree = original.clone();
+            tree.carried.as_mut().unwrap().season_leaf_keep = keep;
+            clothe(&mut tree, &inputs, request).unwrap();
+            let plan = stage::prepare(&tree, &inputs.plan, request, true).unwrap();
+            let (_, _, owners) = leaves(&tree, &inputs, request, &plan, None, Seat::Free)
+                .unwrap()
+                .unwrap();
+            let mut seated = vec![false; tree.nodes.len()];
+            for i in owners {
+                seated[i as usize] = true;
+            }
+            let mut tapered = 0;
+            let mut bare = 0;
+            for (i, node) in tree.nodes.iter().enumerate() {
+                if node.radius == original.nodes[i].radius {
+                    continue;
+                }
+                let parent = node.parent.unwrap() as usize;
+                let bent = tree.nodes[parent].branch == node.branch && tree.leafy_ends[parent];
+                if !seated[i] && !(bent && seated[parent]) {
+                    bare += 1;
+                }
+                if node.radius < original.nodes[i].radius * 0.1 {
+                    tapered += 1;
+                }
+            }
+            assert_eq!(bare, 0, "tapered bare terminals at retention {keep}");
+            assert_eq!(tapered > 0, keep > 0.);
+        }
+    }
 
     #[test]
     fn foliage_limb_provenance_distinguishes_crossing_branches() {
