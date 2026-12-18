@@ -67,6 +67,9 @@ pub(crate) struct GrowInput<'f> {
 impl<'f> GrowInput<'f> {
     pub(crate) fn of(family: &'f Family) -> Result<Self> {
         family.drawn_leaf()?;
+        if !(0.0..=1.0).contains(&family.canopy.cauline_stem_share) {
+            return Err(crate::Error::InvalidInput("cauline stem share"));
+        }
         if !(0.0..=1.0).contains(&family.bloom.flowering) {
             return Err(crate::Error::InvalidInput("bloom flowering"));
         }

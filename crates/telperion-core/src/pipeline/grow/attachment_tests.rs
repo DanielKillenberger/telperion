@@ -622,3 +622,46 @@ fn a_turned_end_stays_over_the_ground() {
         }
     }
 }
+
+#[test]
+fn rosemary_direct_stems_support_sprays_below_the_detail_floor() {
+    let mut f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    f.skeleton.seed = 1;
+    let floor = 0.005;
+    let built = pipeline::build(
+        &f,
+        Request {
+            detail: Detail {
+                min_wood_radius: floor,
+                foliage_prefix: 1.,
+            },
+            ..Request::drawn()
+        },
+    )
+    .unwrap();
+    let tree = &built.skeleton.tree;
+    let trace =
+        |radius| pipeline::surface::traced_with(tree, 1.1, &f.surface, true, radius).unwrap();
+    let full = trace(0.);
+    let coarse = trace(floor);
+    let mut direct = 0;
+    for i in tree.bearing_edges() {
+        if tree.nodes[i].kind != crate::tree::NodeKind::Twig {
+            direct += 1;
+            let path = full.order[full.node_to_run[i] as usize];
+            assert_eq!(
+                coarse.order[coarse.node_to_run[i] as usize], path,
+                "dropped bearing node {i}"
+            );
+        }
+    }
+    assert!(direct > 0);
+    assert_eq!(
+        built.outputs.curve.unwrap().runs.len(),
+        coarse.curve.runs.len()
+    );
+}

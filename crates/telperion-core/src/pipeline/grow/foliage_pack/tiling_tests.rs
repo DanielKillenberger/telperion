@@ -46,6 +46,7 @@ fn specimen(
             ..Node::root()
         });
         spans.push(CarriedSpan {
+            pair_retention: 1.,
             node: i as u32 + 1,
             weight: 1.,
         });

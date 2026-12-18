@@ -266,6 +266,12 @@ crate::catalogue::rows! {
             wire: 434, check: value(Site::Traits, 48, "basalDecumbency"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Tendency for upper lateral buds and extending shoots to turn toward the sky.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub shoot_orthotropy: f64 = "shootOrthotropy" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 441, check: value(Site::Traits, 49, "shootOrthotropy"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -321,6 +327,7 @@ impl Default for FormTraits {
             basal_stool_spread: 0.0,
             basal_bud_release: 0.0,
             basal_decumbency: 0.0,
+            shoot_orthotropy: 0.,
             crown_arrest: 0.0,
         }
     }
