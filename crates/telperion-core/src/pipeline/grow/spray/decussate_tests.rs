@@ -230,3 +230,33 @@ fn paired_sprays_clothe_the_bearing_span() {
     }
     assert!(len - covered < axis * 0.4);
 }
+
+#[test]
+fn fractional_needles_below_float_resolution_leave_valid_sprays() {
+    let f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    let blade = crate::pipeline::foliage::build_element(f.element).unwrap();
+    for (sa, sf) in [(0., 0.), (1., 1.)] {
+        let build = |opp| {
+            let (spray, _) = build_composite_spray(
+                blade.clone(),
+                SHOOTLET_TARGET_AREA,
+                &f.traits.to_traits(),
+                sa,
+                sf,
+                None,
+                opp,
+            )
+            .unwrap();
+            spray.validate().unwrap();
+            spray
+        };
+        build(0.7);
+        let exact = build(1.);
+        let almost = build(1. - 1e-15);
+        assert_eq!(almost.indices.len(), exact.indices.len());
+    }
+}
