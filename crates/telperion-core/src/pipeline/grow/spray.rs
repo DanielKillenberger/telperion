@@ -532,7 +532,8 @@ fn build_conifer_frond(
     let spiral = ((100.0 + 44.0 * d_c) * fit).round();
     let pairs = (len / 0.006).round() + 1.;
     let count = spiral + opp * (2. * pairs - spiral);
-    let n_needles = count.ceil() as usize;
+    // Like axillary flush, omit fractional growth below float resolution.
+    let n_needles = (count - f64::from(f32::EPSILON)).ceil() as usize;
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
     // Every needle, the mid level's every third again and the far level's
@@ -595,7 +596,10 @@ fn build_conifer_frond(
     } else {
         0.0
     };
-    let (fan_segs, fan_slots) = build_fan_segments(n_needles, len, base_len, fan_open);
+    // Dwindling blades keep their original slot and sheath. A very short
+    // shoot may gain a pair rather than losing blades.
+    let slots = (spiral as usize).max(n_needles);
+    let (fan_segs, fan_slots) = build_fan_segments(slots, len, base_len, fan_open);
     let core_r = base_hw * 0.48 * (1.0 - (1.0 - sa) * (1.0 - sa));
 
     for i in 0..n_needles {
@@ -631,7 +635,17 @@ fn build_conifer_frond(
         let lateral = 0.92 - 0.14 * f + (unit_f64(key_mix(k, 10, 11, 12)) - 0.5) * 0.18;
         let roll_j = (unit_f64(key_mix(k, 16, 17, 18)) - 0.5) * 0.45;
         let roll_up_0 = Vec3::new(roll_j.sin_fixed() * 0.35, 0.82, 0.55);
-        let dir_0 = Vec3::new(rx * lateral, forward, rz * lateral + 0.05);
+        // Apply appression before turning the blade toward its paired
+        // direction so even a tightly braided shoot reaches that endpoint.
+        let dir_0 = if sa == 0. {
+            Vec3::new(rx * lateral, forward, rz * lateral + 0.05)
+        } else {
+            Vec3::new(
+                rx * lateral * (1.0 - 0.78 * sa),
+                forward + 1.45 * sa,
+                rz * lateral * (1.0 - 0.78 * sa) + 0.05 * (1.0 - sa),
+            )
+        };
         let sc = (1.02 - 0.20 * f * f) * (0.85 + 0.26 * unit_f64(key_mix(k, 13, 14, 15)));
         let sc = sc * (count - i as f64).min(1.);
         let (y_pos, dir_0, roll_up_0) = if opp > 0. {
@@ -659,18 +673,6 @@ fn build_conifer_frond(
         let (orig, dir, roll_up, sc_len, sc_rad) = if sa == 0.0 && sf == 0.0 {
             (orig_0, dir_0, roll_up_0, sc, sc * 0.92)
         } else {
-            // 3D tightly braided appressed awl/scale direction: pulls radial
-            // shoots sleekly forward to 10-16 deg along +Y as `scale_appress`
-            // rises (0.5 = Sequoia/Araucaria awl; 1.0 = braided scale cord).
-            let dir_3d = if sa == 0.0 {
-                dir_0
-            } else {
-                Vec3::new(
-                    rx * lateral * (1.0 - 0.78 * sa),
-                    forward + 1.45 * sa,
-                    rz * lateral * (1.0 - 0.78 * sa) + 0.05 * (1.0 - sa),
-                )
-            };
             // Planar 2-ranked comb direction (Coast Redwood / Yew / Hemlock)
             // when `spray_flatten = 1, scale_appress = 0`.
             let comb_side = if (i % 2) == 0 { 1.0 } else { -1.0 };
@@ -738,7 +740,7 @@ fn build_conifer_frond(
                 .normalized()
                 .lerp(dir_scale_flat.normalized(), sa)
                 .normalized();
-            let dir = dir_3d.normalized().lerp(dir_flat, sf).normalized();
+            let dir = dir_0.normalized().lerp(dir_flat, sf).normalized();
             let roll_up = roll_up_0.lerp(Vec3::new(0.0, 0.06, 1.0), sf);
             // Keep per-element longitudinal and radial scale independent of
             // `spray_flatten` so flattening conserves composite optical area

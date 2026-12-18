@@ -26,7 +26,11 @@ Run the ignored gallery with ROSEMARY_DIR set to the absolute raw directory unde
 
 On the original study the positive rosette cap bypassed composite geometry. The rendered element had 572 vertices, one fascicle. Changing only that cap to zero produced 24,036 vertices before the pairing correction. The woody recipe now uses a zero cap. A separate small-blade test reproduced the actual composite defect on 0c04223fe with `paired 31 spiral 31`. Full opposite share now spaces paired nodes about 6 mm apart, alternating across X and Z, with adaxial faces turned toward the shoot tip. The first pair crosses X at the bud seat. Scale and fan weights recede as pairing rises. No new wire or species test is involved.
 
-The first composite views still showed tip bunching. The span test on 8b1316732 measured `bare gap 23.14793621728839 mm` for six sprays on a bearing four spray lengths long. Linear placement along the available wood now passes the gap check. It preserves each spray’s original bearing and the older single-leaf path. The four spray tests cover both rosette settings, first-pair alignment, face normals, count transitions and span coverage. All seven combined recipe and spray tests passed after the last tuning step.
+The first composite views still showed tip bunching. The span test on 8b1316732 measured `bare gap 23.14793621728839 mm` for six sprays on a bearing four spray lengths long. Linear placement along the available wood now passes the gap check. It preserves each spray’s original bearing and the older single-leaf path. The spray tests cover both rosette settings, first-pair alignment, face normals, count transitions and span coverage.
+
+Review round three retained the field fix. S2 exposed 5,088 indices instead of 4,656 just below full pairing in a real rosemary blade. The extra copy passed triangle validation in that case, but its scale was below float resolution. The spray now applies the same cutoff as axillary flush. The test validates both free and appressed sprays.
+
+On 514f17faa the appressed shoot flipped direction at full pairing (S3), and a flattened fan reassigned surviving blades at 1/17 pairing. Applying appression before turning the blades and keeping their original fan slots fixed both jumps. The tests compare vertices across every blade count change. Neither correction changes the pictured full-pair study, whose appression and fan weights are zero.
 
 ## Composition
 
@@ -38,8 +42,8 @@ Round one of review found a single issue across the three lenses. On 3ba6ce5a0 f
 
 ## Verification
 
-- Both guards passed, as did 8 catalogue identity tests, 143 focused core tests and 190 core tests without default features. All seven study and spray tests passed on the final recipe.
-- npm test passed 675 tests including 12 native/Wasm structure comparisons, legacy hydration and Studio MCP search and natural flowering. Typecheck, npm run build and artifact budgets passed. telperion.wasm measured 1,317,615 bytes and three.js 15,973.
+- Both guards passed, as did 8 catalogue identity tests, 143 focused core tests plus the three new continuity checks and 190 core tests without default features. All ten study and spray tests passed on the final recipe.
+- npm test passed 675 tests including 12 native/Wasm structure comparisons, legacy hydration and Studio MCP search and natural flowering. Typecheck, npm run build and artifact budgets passed. telperion.wasm measured 1,317,646 bytes and three.js 15,973.
 - The [seed 42 Wasm probe](../fused-tubular-and-bilateral-corolla/wasm.mjs) matched all 12 [e33c4a721 digests](../botanical-axillary-flowering/RESULT.md). It hashes the returned typed arrays for surface, foliage, structure and organs. The seven zero-valued fields intentionally change catalogue serialization.
 
 The host chose focused checks and hosted CI for the draft, deferring the full local gate. A merge-tree check against ec54504ee produced no conflicts.
