@@ -10,10 +10,10 @@ At 1.2 m hydraulic scale, after eight years, the table shows each main axis’s 
 
 | Seed | Main fork, cm | Main vertical direction before → after extension | Low renewal forks |
 |---:|---:|---:|---:|
-| 1 | 4.73 | 0.495 → 0.896 | 3/3 |
-| 7 | 3.34 | 0.451 → 0.917 | 3/5 |
-| 13 | 2.67 | 0.393 → 0.760 | 3/3 |
-| 42 | 4.30 | 0.339 → 0.760 | 5/5 |
+| 1 | 4.56 | 0.506 → 0.901 | 3/3 |
+| 7 | 3.76 | 0.557 → 0.956 | 2/3 |
+| 13 | 2.86 | 0.452 → 0.799 | 3/3 |
+| 42 | 4.83 | 0.450 → 0.828 | 5/5 |
 
 The same four seeds went through build_on_ground on flat ground and y = 0.12(x − z). Every rooted foot sat on grade and stem centre points cleared the ground. This check covers those slopes and samples, without claiming arbitrary terrain or testing every bark vertex.
 
@@ -38,8 +38,14 @@ ordinary 1ce7577c984e9c852fceb23e3925ef7a50f0bfc26b8984e6861d7bd2ef65c9fe  -
 
 The generation limit and renderer compile-size guards passed. The focused core run passed 41 tests covering basitony, stool renewal, subshrubs, the catalogue and held parameters. The core without geometry passed 187 tests with four ignored.
 
-Eight catalogue identity checks passed after regenerating the zero-default schema. The packaged Wasm measured 1,323,862 bytes after a base of 1,322,571 bytes (+1,291). The 1,338,000 byte ceiling held. Three.js stayed at 15,973 bytes. All local artifact ceilings passed.
+Eight catalogue identity checks passed after regenerating the zero-default schema. The packaged Wasm measured 1,324,315 bytes after a base of 1,322,571 bytes (+1,744). The 1,338,000 byte ceiling held. Three.js stayed at 15,973 bytes. All local artifact ceilings passed.
 
 ## Gallery protocol
 
 The ignored capture_subshrubs integration test in basitony_multistem_gallery takes STOOL_GALLERY_DIR as its output directory. The studies use the rosemary overlay on European beech as their common physiological starting point. They exercise basal growth and are not calibrated species presets. The first pair keeps the same 1.2 m hydraulic scale and turns both parameters off, since the base package could not accept that scale.
+
+## Clearance and review
+
+At 35 cm scale the first captures showed vertical rows of low shoots. The 25 cm structural clearance and 22 cm fine-shoot clearance each turned short shoots upright before they could arch. The focused test shows the same 4 cm shoot at 6 cm elevation grows horizontally at 35 cm scale and rises vertically at 2 m scale. Both clearances now scale linearly below 2 m. The figures also use a smaller primary radius and leaf area, age seven and less twig droop. Those simultaneous study changes prevent assigning all of the foliage difference to one cause. With one radius of contact at full lean, seed 42’s first fork initially rose to 5.11 cm. Increasing the proximal rank shift from 0.4 to 0.5 brought it to 4.83 cm.
+
+The first review identified two cases. The insertion frame now tends toward vertical as a seedling leans, so partially basal canes avoid downward launches. A parent’s reiteration state distinguishes a basal birth from annual extensions after coppicing, even when both have order zero. The 66 focused cases on this change passed. A new inventory entry records the factor that scales down ground clearance below 2 m.

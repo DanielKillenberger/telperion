@@ -577,7 +577,15 @@ fn a_turned_end_stays_over_the_ground() {
     let (most, least) = (0.25, 0.12);
     let level = level_radius(0.1485);
     let emitted = |tip: V3, d: V3, to: V3, len: f64, crook: f64| {
-        let bud = bud_heading(tip, d, to, crook * most * len, least * crook, level);
+        let bud = bud_heading(
+            tip,
+            d,
+            to,
+            crook * most * len,
+            least * crook,
+            level,
+            CLEARANCE,
+        );
         let at = [add(tip, scale(d, -len)), tip];
         let nodes = bend_nodes(&at, 1, bud, (most, crook));
         (nodes[nodes.len() - 1].0, bud)

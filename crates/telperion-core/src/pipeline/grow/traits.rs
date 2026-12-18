@@ -287,6 +287,10 @@ pub struct Traits {
 }
 
 impl Traits {
+    pub(super) fn clearance_scale(&self) -> f64 {
+        (self.height_scale / 2.).min(1.)
+    }
+
     pub(super) fn emergence_tilt(draw: f64) -> f64 {
         (65. + 15. * draw).to_radians()
     }

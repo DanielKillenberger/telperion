@@ -176,7 +176,16 @@ pub fn plan_proposals_with_reiter(
                         traits.insertion_at(s.pa),
                     )
                 };
-                let (h_out, _) = tilt_from_frame(h_par, sd_par, phi_epi, ins_angle);
+                // A bud on a leaning bearer still senses gravity. Restore
+                // the vertical reference before applying its insertion angle.
+                let d = traits.basal_decumbency;
+                let (axis, side) = if d > 0. && cand_reit > 0. {
+                    let axis = unit_or(add(scale(h_par, 1. - d), [0., 0., d]), h_par);
+                    (axis, parallel_transport(sd_par, h_par, axis))
+                } else {
+                    (h_par, sd_par)
+                };
+                let (h_out, _) = tilt_from_frame(axis, side, phi_epi, ins_angle);
                 let h_epi = unit_or(
                     add(
                         scale(h_out, 1.0 - up_blend),
@@ -759,7 +768,7 @@ pub fn build_proposal_with_reiter(
                 let (m_exp, l_lat, t_start) = super::bough::release(arrest, m_exp, l_lat, t_start);
                 let pa_lat = super::bough::advance(pa_lat, 1.0, arrest);
                 if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
-                    let early = s.early_release(segs, cand_reit, traits);
+                    let early = s.early_release(reiter, cand_reit, traits);
                     let t_start = t_start * (1. - early);
                     let expected = m_exp
                         * (1. + early)
@@ -849,7 +858,7 @@ pub fn build_proposal_with_reiter(
                         let rank =
                             (f64::from(j) + 0.5 + unit_f64(lat_key) * 0.5) / (expected + 1.0);
                         // Release proximal ranks earlier, preserving order and the distal endpoint.
-                        let rank = rank * (1. - 0.4 * early * (1. - rank));
+                        let rank = rank * (1. - 0.5 * early * (1. - rank));
                         let t_base = t_start + (1.0 - t_start) * rank;
                         let t_attach = t_base + whorl * (0.83 + 0.16 * rank - t_base)
                             - inter * (0.55 - 0.34 * rank);

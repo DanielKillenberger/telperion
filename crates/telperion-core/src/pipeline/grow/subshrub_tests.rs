@@ -163,3 +163,46 @@ fn ground_clearance() {
         }
     }
 }
+
+#[test]
+fn short_shoots_can_spread_below_tree_clearance() {
+    use super::twig_steer::{level_off, level_radius, CLEARANCE};
+    let mut f = rosemary();
+    let side = [1., 0., 0.];
+    let origin = [0., 0., 0.06];
+    for (height, rise) in [(0.35, 0.), (2., 1.)] {
+        f.traits.form.height_scale = height;
+        let clearance = CLEARANCE * f.traits.to_traits().clearance_scale();
+        let d = level_off(origin, side, side, 0.04, level_radius(0.04), clearance);
+        assert_eq!(d[2], rise);
+    }
+}
+
+#[test]
+fn partial_renewal_uses_an_upright_insertion_frame() {
+    let mut f = rosemary();
+    f.traits.form.basitony = 0.4;
+    f.traits.form.basal_stool_spread = 0.5;
+    f.traits.form.insertion_rad = 1.2;
+    let t = f.traits.to_traits();
+    let mut births = 0;
+    for seed in 1..=32 {
+        let tree = grow_closed_loop(&t, &ModelConstants::default(), seed, 3);
+        for s in tree.arena.segs.iter().filter(|s| s.flags & FLAG_STOOL != 0) {
+            births += 1;
+            assert!(s.tip[2] > 0.);
+        }
+    }
+    assert!(births > 0);
+}
+
+#[test]
+fn basal_release_only_applies_at_the_start_of_reiteration() {
+    let t = rosemary().traits.to_traits();
+    let tree = grow_closed_loop(&t, &ModelConstants::default(), 7, 2);
+    let mut regrowth = tree.arena.segs[0];
+    // A cut axis can retain order zero through both renewal and continuation.
+    regrowth.parent = 0;
+    assert_eq!(regrowth.early_release(&[0.], 1., &t), 1.);
+    assert_eq!(regrowth.early_release(&[1.], 1., &t), 0.);
+}

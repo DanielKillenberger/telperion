@@ -25,6 +25,8 @@ The base Wasm rejected 0.25 m. At age one, seed 7 on the beech-based rosemary st
 
 The host approved basalBudRelease and basalDecumbency on wires 433 and 434, both linear shares defaulting to zero. Shorten the establishment flush while protecting the root crown bud bank, release lateral buds earlier on the next extension and vary emergence inclination by lineage. Keep normal steering and competition. Preserve the original height perturbation above 2 m and use its bounded law below 2 m. Daniel selected Main Codex Astra 6.3 high to build and Piniburger Gemini 4 Neon high to review.
 
+The host approved two compatibility defaults for older Studio library trees, a local Studio smoke test and short-scale clearance for the existing branch and fine-shoot contact rules. At full decumbency contact protects a radius of basal wood, including the primary axis. Studio recipes still use the same parameter schema and grower. Compare early and mature structure using the existing detail controls.
+
 ## Digest
 
 No inferred criteria. Earlier bud release and outward growth serve low shrubs within the existing growth cycle. Check the 25 cm scale, low forks and grade, twelve dormant builds, package size and four multi-seed studies. Independent visual assessment belongs to the host.

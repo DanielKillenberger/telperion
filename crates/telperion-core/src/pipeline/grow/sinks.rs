@@ -263,7 +263,7 @@ pub fn build_sink_candidates(
                 };
                 let (m_full, n_bl) = if pa_lat < 1.0 && l_lat_full >= mc.min_flush_m {
                     let m_base = m_lat_cap
-                        * (1. + s.early_release(segs, reit, traits))
+                        * (1. + s.early_release(&arena.reiter, reit, traits))
                         * traits.crown_lateral_keep(relay, stem_weight, tip[2]);
                     let m_eff = if opp > 0.0 {
                         m_base * (1.0 + opp)

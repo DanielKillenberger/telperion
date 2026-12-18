@@ -118,10 +118,10 @@ impl Segment {
     }
 
     #[inline]
-    pub(super) fn early_release(&self, segments: &[Segment], reit: f64, traits: &Traits) -> f64 {
+    pub(super) fn early_release(&self, reiter: &[f64], reit: f64, traits: &Traits) -> f64 {
         if self.parent == u32::MAX {
             traits.basal_bud_release
-        } else if reit > 0. && segments[self.parent as usize].order == 0 {
+        } else if reit > 0. && reiter.get(self.parent as usize).copied().unwrap_or(0.) == 0. {
             traits.basal_bud_release * reit
         } else {
             0.
