@@ -20,6 +20,8 @@ mod foliage;
 mod forest;
 #[cfg(target_arch = "wasm32")]
 mod guides;
+mod inspect;
+pub use inspect::DiagnosticMode;
 mod hdr;
 #[cfg(not(target_arch = "wasm32"))]
 mod headless;
@@ -151,6 +153,7 @@ pub struct Timed<'a> {
 
 /// A device with the room built on it, holding at most one tree.
 pub struct Renderer {
+    lod: crate::inspect::LodCamera,
     gpu: Gpu,
     scene: scene::Scene,
     shadow: shadow::Shadow,
@@ -210,6 +213,41 @@ enum Layer<'a> {
 }
 
 impl Renderer {
+    /// Freeze selection at the last drawn pose (or the first draw if new).
+    /// Projection, lighting and animation keep following the live frame.
+    pub fn set_lod_frozen(&mut self, frozen: bool) {
+        if self.lod.frozen != frozen {
+            self.lod.frozen = frozen;
+            self.inspect_foliage();
+        }
+    }
+
+    fn inspect_foliage(&mut self) {
+        let enabled = self.lod.frozen || self.scene.diagnostic != DiagnosticMode::Off;
+        self.foliage.inspect(&self.gpu, enabled);
+        self.organ.inspect(&self.gpu, enabled);
+        self.last_selection = None;
+    }
+
+    /// Change vegetation shading independently of the subject view.
+    pub fn set_diagnostic_mode(&mut self, mode: DiagnosticMode) {
+        if self.scene.diagnostic == mode {
+            return;
+        }
+        if mode == DiagnosticMode::Off || self.scene.diagnostic == DiagnosticMode::Off {
+            self.wood.swap_inspection(
+                &self.gpu,
+                self.scene.layout(),
+                &self.shadow,
+                self.wind_gpu.layout(),
+                self.hdr.surface(),
+                self.hdr.output(),
+            );
+        }
+        self.scene.diagnostic = mode;
+        self.inspect_foliage();
+    }
+
     /// Builds the room on an existing device. The colour format is the target's:
     /// an offscreen texture natively, the configured surface in a browser.
     pub fn new(gpu: Gpu, colour_format: wgpu::TextureFormat) -> Self {
@@ -254,6 +292,7 @@ impl Renderer {
         let foliage = foliage::Foliage::with_pipelines(&gpu, &foliage_pipelines, false);
         let organ = foliage::Foliage::with_pipelines(&gpu, &foliage_pipelines, true);
         Self {
+            lod: Default::default(),
             gpu,
             scene,
             shadow,
@@ -930,18 +969,19 @@ impl Renderer {
         if grid_changed && self.scene.row().wind_strength == 0. {
             self.sun.forget();
         }
-        let sel_key = (*camera, viewport, self.view);
+        let (lod, size) = self.lod.frame(camera, viewport);
+        let sel_key = (lod, size, self.view);
         if !untimed || self.last_selection != Some(sel_key) {
             self.foliage.dispatch(
                 &self.gpu,
                 &mut encoder,
-                camera,
-                viewport,
+                &lod,
+                size,
                 self.view,
                 selection_writes,
             );
             self.organ
-                .dispatch(&self.gpu, &mut encoder, camera, viewport, self.view, None);
+                .dispatch(&self.gpu, &mut encoder, &lod, size, self.view, None);
             if self.view.selects() {
                 self.last_selection = Some(sel_key);
             }
@@ -985,7 +1025,7 @@ impl Renderer {
             wind,
             self.scene.contact_posed,
         );
-        let fitted = self.wood.fit(&self.gpu, camera, viewport, &light);
+        let fitted = self.wood.fit(&self.gpu, &lod, size, &light);
         if fitted == Some(true) {
             // The sun's view was made again empty: its map is drawn again.
             self.sun.forget();

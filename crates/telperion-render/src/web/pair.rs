@@ -39,6 +39,7 @@ impl Live {
     /// its light on the page's own clock.
     pub(super) fn release_peer(&mut self) {
         if let Some(peer) = self.peer.take() {
+            self.renderer.lod.reframe();
             self.renderer.set_view(peer.view);
             self.renderer.set_figure(true);
             self.camera = peer.camera;
@@ -62,6 +63,8 @@ impl WebRenderer {
         let live = &mut *live;
         let gpu = live.renderer.gpu().clone();
         let mut renderer = Renderer::new(gpu, live.renderer.colour_format());
+        renderer.set_diagnostic_mode(live.renderer.scene.diagnostic);
+        renderer.set_lod_frozen(live.renderer.lod.frozen);
         let right = upload(&mut renderer, &second).map_err(js_error)?;
         let left = upload(&mut live.renderer, &first).map_err(js_error)?;
         // A pair is drawn whole under one sky, with no person for scale:
@@ -70,6 +73,8 @@ impl WebRenderer {
             Some(peer) => (peer.view, peer.camera),
             None => (live.renderer.view(), live.camera),
         };
+        // The pair has a new subject and frame. Both halves take the same first pose.
+        live.renderer.lod.reframe();
         live.renderer.set_view(View::Whole);
         live.renderer.set_figure(false);
         renderer.set_figure(false);

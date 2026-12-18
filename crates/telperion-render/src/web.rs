@@ -306,6 +306,33 @@ impl WebRenderer {
         Ok(submitted_json(&submitted))
     }
 
+    #[wasm_bindgen(js_name = setLodFrozen)]
+    pub fn set_lod_frozen(&self, frozen: bool) -> std::result::Result<(), JsError> {
+        let mut live = self.borrow()?;
+        if live.renderer.lod.frozen == frozen {
+            return Ok(());
+        }
+        for tree in live.trees() {
+            tree.set_lod_frozen(frozen);
+        }
+        live.redraw.ask();
+        Ok(())
+    }
+
+    #[wasm_bindgen(js_name = setDiagnosticMode)]
+    pub fn set_diagnostic_mode(&self, mode: &str) -> std::result::Result<(), JsError> {
+        let mode = crate::DiagnosticMode::parse(mode)?;
+        let mut live = self.borrow()?;
+        if live.renderer.scene.diagnostic == mode {
+            return Ok(());
+        }
+        for tree in live.trees() {
+            tree.set_diagnostic_mode(mode);
+        }
+        live.redraw.ask();
+        Ok(())
+    }
+
     /// Selects what the next frame draws of the tree that is up.
     #[wasm_bindgen(js_name = setView)]
     pub fn set_view(&self, view: &str) -> std::result::Result<(), JsError> {

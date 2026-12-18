@@ -13,6 +13,7 @@ import {
   type Submitted,
   type TimingReport,
   type View,
+  type DiagnosticMode,
 } from "./render";
 import type { Family } from "telperion/presets";
 import { ndcOf, type EnvironmentPick, type Preview, type Ray } from "./environment";
@@ -115,6 +116,8 @@ export interface Stage extends Pick<Renderer, "setWindField" | "addWindEmitter">
    *  (`Renderer.beginGrowth`); the tree on the canvas stays. Its draw over
    *  a pair is the way back, as `setTree` is. */
   beginGrowth(family: Family): Growth;
+  setLodFrozen(frozen: boolean): void;
+  setDiagnosticMode(mode: DiagnosticMode): void;
   setView(view: View): void;
   /** The sun, sky and ground the renderer is drawing under, its own default
    *  until something sets another. */
@@ -582,6 +585,14 @@ export async function createStage(
       schedule();
     },
     colliderOverlayStats: () => renderer.colliderOverlayStats?.() ?? null,
+    setLodFrozen: frozen => {
+      renderer.setLodFrozen(frozen);
+      schedule();
+    },
+    setDiagnosticMode: mode => {
+      renderer.setDiagnosticMode(mode);
+      schedule();
+    },
     setView: (view) => {
       renderer.setView(view);
       const wasLeaf = leaf;

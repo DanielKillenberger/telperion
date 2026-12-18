@@ -96,6 +96,8 @@ impl ForestRenderer {
     /// visible one under a forced Hero tier) that are neither resident nor
     /// already submitted, at most `max_heroes + PREWARM_LEAD` of them.
     pub fn wanted_heroes(&self, camera: &Camera, viewport: (u32, u32)) -> Vec<usize> {
+        let (pose, viewport) = self.lod.selection(camera, viewport);
+        let camera = &pose;
         let forced = self.policy.forced;
         if forced.is_some_and(|tier| tier != ForestTier::Hero) {
             return Vec::new();
@@ -526,6 +528,9 @@ mod tests {
         let before = image(&mut forest);
         let atlas = forest.gpu_bytes().material_atlas;
         assert!(!forest.gpu_table.exfoliating());
+        forest.set_diagnostic_mode(crate::DiagnosticMode::LodTier);
+        let tier = image(&mut forest);
+        forest.set_diagnostic_mode(crate::DiagnosticMode::Off);
         let mut active = family.clone();
         active.material.exfoliation = 1.;
         active.material.peel_early_red = 1.;
@@ -537,6 +542,9 @@ mod tests {
             assert!(forest.gpu_table.exfoliating());
         }
         assert_ne!(before, image(&mut forest));
+        forest.set_diagnostic_mode(crate::DiagnosticMode::LodTier);
+        assert_eq!(tier, image(&mut forest));
+        forest.set_diagnostic_mode(crate::DiagnosticMode::Off);
         assert_eq!(forest.gpu_bytes().material_atlas, atlas);
         for id in [4, 3] {
             forest

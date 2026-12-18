@@ -131,7 +131,8 @@ fn element_bounds(positions: &[Vec3]) -> Option<Bounds> {
 /// for an entire forest.
 #[derive(Clone)]
 pub(crate) struct FoliagePipelines {
-    programs: std::sync::Arc<Programs>,
+    pub(crate) inspecting: bool,
+    variants: std::sync::Arc<Variants>,
     shadow: wgpu::RenderPipeline,
     select: SelectPipelines,
 }
@@ -153,7 +154,8 @@ impl FoliagePipelines {
             wind.clone(),
         ];
         let programs = std::sync::Arc::new(Programs {
-            standard: Draw::compile(gpu, &layouts, surface, output, None),
+            standard: Draw::compile(gpu, &layouts, surface, output, None, false),
+            inspecting: false,
             developing: std::sync::OnceLock::new(),
             layouts,
             surface,
@@ -161,7 +163,11 @@ impl FoliagePipelines {
         });
         let buffers = vertex_layout();
         Self {
-            programs,
+            inspecting: false,
+            variants: std::sync::Arc::new(Variants {
+                normal: programs,
+                inspection: Default::default(),
+            }),
             // The sun sees a position and a placement. The placements are bound
             // through the same layout the frame draws a level through; the list
             // beside them is not read: the sun uses a fixed placement stride.
@@ -183,7 +189,15 @@ impl FoliagePipelines {
     }
 }
 
+// A forest with no flowering Heroes needs no standalone inspection
+// pipeline. Compile on first use and share it across promotions.
+struct Variants {
+    normal: std::sync::Arc<Programs>,
+    inspection: std::sync::OnceLock<std::sync::Arc<Programs>>,
+}
+
 struct Programs {
+    inspecting: bool,
     standard: Draw,
     developing: std::sync::OnceLock<Draw>,
     layouts: [wgpu::BindGroupLayout; 4],
@@ -212,13 +226,12 @@ impl Draw {
         surface: crate::pass::Surface,
         output: crate::pass::Surface,
         light: Option<&wgpu::BindGroupLayout>,
+        inspecting: bool,
     ) -> Self {
         let groups = layouts.each_ref().map(Some);
-        let shader = crate::shaders::module(
-            gpu,
-            "foliage",
-            crate::shaders::foliage_variant(light.is_some()),
-        );
+        let source = crate::shaders::foliage_variant(light.is_some());
+        let source = crate::shaders::inspection(source, inspecting);
+        let shader = crate::shaders::module(gpu, "foliage", source);
         let buffers = vertex_layout();
         let depth = crate::pass::prepass_pipeline(
             gpu,
@@ -369,6 +382,7 @@ impl Draw {
 pub struct Foliage {
     fruit: Option<fruit::Fruit>,
     programs: std::sync::Arc<Programs>,
+    variants: std::sync::Arc<Variants>,
     developing: bool,
     shadow: wgpu::RenderPipeline,
     select: Select,
@@ -401,7 +415,8 @@ impl Foliage {
 
     pub(crate) fn with_pipelines(gpu: &Gpu, pipelines: &FoliagePipelines, card: bool) -> Self {
         Self {
-            programs: pipelines.programs.clone(),
+            programs: pipelines.variants.normal.clone(),
+            variants: pipelines.variants.clone(),
             developing: false,
             fruit: None,
             shadow: pipelines.shadow.clone(),
@@ -414,6 +429,41 @@ impl Foliage {
             caster_shape: [0.0; 4],
             card,
         }
+    }
+
+    pub(crate) fn inspect(&mut self, gpu: &Gpu, enabled: bool) {
+        if self.programs.inspecting == enabled {
+            return;
+        }
+        let p = &self.variants.normal;
+        let next = if enabled {
+            self.variants.inspection.get_or_init(|| {
+                std::sync::Arc::new(Programs {
+                    inspecting: true,
+                    standard: Draw::compile(gpu, &p.layouts, p.surface, p.output, None, true),
+                    developing: Default::default(),
+                    layouts: p.layouts.clone(),
+                    surface: p.surface,
+                    output: p.output,
+                })
+            })
+        } else {
+            p
+        };
+        if self.developing {
+            next.developing.get_or_init(|| {
+                Draw::compile(
+                    gpu,
+                    &next.layouts,
+                    next.surface,
+                    next.output,
+                    Some(&fruit::Fruit::light_layout(gpu)),
+                    enabled,
+                )
+            });
+        }
+        self.select.inspecting = enabled;
+        self.programs = next.clone();
     }
 
     fn program(&self) -> &Draw {
@@ -501,6 +551,7 @@ impl Foliage {
                     p.surface,
                     p.output,
                     Some(&fruit::Fruit::light_layout(gpu)),
+                    p.inspecting,
                 )
             });
         }

@@ -127,6 +127,7 @@ impl ForestRenderer {
         stats: &mut ForestStats,
         retry_mirror: bool,
     ) -> Result<u32> {
+        let (lod, size) = self.lod.selection(camera, viewport);
         let scopes = self.gpu.scopes();
         if let Err(err) = self.foliage_selector.prepare(
             &self.gpu,
@@ -139,8 +140,8 @@ impl ForestRenderer {
             &snap.heroes,
             &snap.fading,
             self.revision,
-            camera,
-            viewport,
+            &lod,
+            size,
             self.policy,
             true,
         ) {
@@ -156,8 +157,8 @@ impl ForestRenderer {
             &snap.fading,
             &self.hero_pool,
             self.revision,
-            camera,
-            viewport,
+            &lod,
+            size,
             true,
             snap.wide_shadow,
         ) {
@@ -336,9 +337,10 @@ impl ForestRenderer {
 
         let world_row = *self.scene.row();
 
+        let (lod, size) = self.lod.frame(camera, viewport);
         // 1. Classify all trees once with shared frustum planes & ppm, capping Hero count.
         let (mut tiers, mut prefixes, mut casters, mut heroes, mut stats) =
-            self.classify_forest(camera, viewport);
+            self.classify_forest(&lod, size);
         if let Some(terrain) = self.terrain.as_ref() {
             casters.push(terrain.caster_bounds());
         }
@@ -479,8 +481,8 @@ impl ForestRenderer {
             &heroes,
             &fading,
             self.revision,
-            camera,
-            viewport,
+            &lod,
+            size,
             self.policy,
             true,
         ) {
@@ -495,8 +497,8 @@ impl ForestRenderer {
             &fading,
             &self.hero_pool,
             self.revision,
-            camera,
-            viewport,
+            &lod,
+            size,
             true,
             wide_shadow,
         ) {
@@ -527,15 +529,7 @@ impl ForestRenderer {
         );
         // 5. Compute passes: unified foliage selection + shadow/mirror packing (`sel_w`),
         // then unified wood curve tessellation (`srf_w`).
-        self.record_selection_and_pack(
-            &mut encoder,
-            camera,
-            viewport,
-            &heroes,
-            map,
-            near_map,
-            sel_w,
-        );
+        self.record_selection_and_pack(&mut encoder, &lod, size, &heroes, map, near_map, sel_w);
         self.record_curve_tessellation(&mut encoder, srf_w);
 
         // 6. Shadow phase: 2-cascade depth passes.
@@ -1019,7 +1013,12 @@ impl ForestRenderer {
             let prefix_changed = (row.box_ext_prefix[3] - next_prefix).abs() > 1e-6;
             let ref_changed =
                 row.box_min_radius[0..3] != ref_min || row.box_ext_prefix[0..3] != ref_ext;
-            let meta_changed = row.wind_meta != wind_meta
+            // Keep the low crown flags. The inspection pipeline reads the
+            // final tier after residency and budget decisions from bits 2–3.
+            let tier_changed = self.scene.diagnostic == crate::DiagnosticMode::LodTier
+                && row.crown_min_valid[3] as u32 >> 2 != tier as u32;
+            let meta_changed = tier_changed
+                || row.wind_meta != wind_meta
                 || row.base_min_scale[3] != scales[0]
                 || row.base_ext_scale[3] != scales[1]
                 || (row.pos_yaw[3] - fade).abs() > 1e-6
@@ -1034,12 +1033,17 @@ impl ForestRenderer {
         }
         if any_row_changed {
             let gpu_trees_mut = self.gpu_table.trees_mut();
-            for ((tree, (fade, active_ref, wind_meta, shadow_meta, scales)), row) in self
+            for (((tree, (fade, active_ref, wind_meta, shadow_meta, scales)), row), tier) in self
                 .trees
                 .iter()
                 .zip(next_rows)
                 .zip(gpu_trees_mut.iter_mut())
+                .zip(tiers)
             {
+                if self.scene.diagnostic == crate::DiagnosticMode::LodTier {
+                    let flags = row.crown_min_valid[3] as u32 & 3;
+                    row.crown_min_valid[3] = (flags | ((*tier as u32) << 2)) as f32;
+                }
                 row.box_min_radius[0] = active_ref.min.x as f32;
                 row.box_min_radius[1] = active_ref.min.y as f32;
                 row.box_min_radius[2] = active_ref.min.z as f32;

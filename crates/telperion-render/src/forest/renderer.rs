@@ -84,6 +84,7 @@ pub struct ForestMemory {
 /// buffer and one shared world shadow map, sharing all shaders, pipelines, and
 /// paged GPU arenas across every tree.
 pub struct ForestRenderer {
+    pub(super) lod: crate::inspect::LodCamera,
     pub(super) gpu: Gpu,
     pub(super) scene: Scene,
     pub(super) shadow: Shadow,
@@ -148,6 +149,38 @@ pub struct ForestRenderer {
 }
 
 impl ForestRenderer {
+    /// Freeze selection at the last drawn pose (or the first draw if new).
+    /// Projection, lighting and animation keep following the live frame.
+    pub fn set_lod_frozen(&mut self, frozen: bool) {
+        self.lod.frozen = frozen;
+        self.inspect_organs();
+    }
+
+    fn inspect_organs(&mut self) {
+        let enabled = self.lod.frozen || self.scene.diagnostic != crate::DiagnosticMode::Off;
+        for slot in self.hero_pool.slots_mut() {
+            if let Some(organ) = &mut slot.organ {
+                organ.inspect(&self.gpu, enabled);
+            }
+        }
+        self.foliage_pipelines.inspecting = enabled;
+    }
+
+    /// Change the batched vegetation's shading without changing selection.
+    pub fn set_diagnostic_mode(&mut self, mode: crate::DiagnosticMode) {
+        use crate::DiagnosticMode::Off;
+        if (mode == Off) != (self.scene.diagnostic == Off) {
+            self.batch.swap_inspection(
+                &self.gpu,
+                self.scene.layout(),
+                self.csm.layout(),
+                self.hdr.surface(),
+            );
+        }
+        self.scene.diagnostic = mode;
+        self.inspect_organs();
+    }
+
     /// Creates a forest renderer using the default multisample count (`MULTISAMPLE`).
     pub fn new(gpu: Gpu, colour_format: wgpu::TextureFormat) -> Self {
         Self::with_samples(gpu, colour_format, MULTISAMPLE)
@@ -187,6 +220,7 @@ impl ForestRenderer {
         let hero_pool = HeroPool::with_capacity(policy.max_heroes);
         let wind_pool = ForestWindPool::new(&gpu);
         Self {
+            lod: Default::default(),
             gpu,
             scene,
             shadow,

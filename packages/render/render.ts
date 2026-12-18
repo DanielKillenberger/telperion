@@ -117,6 +117,7 @@ export interface TimingReport {
   wall_max_ms?: number;
 }
 
+export type DiagnosticMode = "off" | "lod-tier" | "foliage-level" | "wind-activity";
 export type View = "whole" | "bare" | "leaf" | "clay";
 
 /** The sun, the sky and the ground, as the renderer states them. The row is
@@ -224,6 +225,8 @@ export interface Renderer {
   /** The family's tree before its first year, growing on the CPU
    *  (`Growth`). Throws the core's words for a family it cannot grow. */
   beginGrowth(family: Family): Growth;
+  setLodFrozen(frozen: boolean): void;
+  setDiagnosticMode(mode: DiagnosticMode): void;
   setView(view: View): void;
   /** The sun, sky and ground the next frame is drawn under. */
   scene(): SceneRow;
@@ -333,6 +336,8 @@ export async function createRenderer(
         dispose: () => handle.free(),
       };
     },
+    setLodFrozen: frozen => renderer.setLodFrozen(frozen),
+    setDiagnosticMode: mode => renderer.setDiagnosticMode(mode),
     setView: (view) => renderer.setView(view),
     scene: () => JSON.parse(renderer.scene()) as SceneRow,
     setScene: (row) => renderer.setScene(JSON.stringify(row)),

@@ -48,6 +48,7 @@ fn layout(attributes: &'static [wgpu::VertexAttribute]) -> wgpu::VertexBufferLay
 }
 
 impl CurveDraw {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         gpu: &Gpu,
         scene: &wgpu::BindGroupLayout,
@@ -56,6 +57,7 @@ impl CurveDraw {
         surface: Surface,
         output: Surface,
         modules: [&wgpu::ShaderModule; 4],
+        inspect: bool,
     ) -> Self {
         let empty_layout = gpu
             .device
@@ -73,7 +75,7 @@ impl CurveDraw {
                 let shader = crate::shaders::module(
                     &gpu,
                     "shedding bark",
-                    crate::shaders::peeling_wood(burls),
+                    crate::shaders::inspection(crate::shaders::peeling_wood(burls), inspect),
                 );
                 Self::lit(&gpu, &layouts.each_ref().map(Some), &shader, surface)
             }))

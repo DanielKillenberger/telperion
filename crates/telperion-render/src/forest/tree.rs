@@ -378,6 +378,7 @@ impl ForestTree {
     }
 
     /// Writes uniforms for optional flowering `organ` geometry on a detail slot.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn write_hero_organ_uniforms(
         &self,
         slot: &HeroSlot,
@@ -386,6 +387,7 @@ impl ForestTree {
         world_camera: &Camera,
         viewport: (u32, u32),
         world_light: &Light,
+        diagnostic: crate::DiagnosticMode,
         desc: &super::gpu_table::ForestTreeGpu,
     ) {
         let Some((organ_buf, (reference, radius))) =
@@ -429,6 +431,7 @@ impl ForestTree {
             twig_slots: Default::default(),
             foliage_prefix: organ_prefix,
             scatter: 0.0,
+            diagnostic,
             hero_fade: 0.0,
             far_wind_sway,
             wind_blend,

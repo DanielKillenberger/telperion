@@ -311,6 +311,8 @@ impl ForestRenderer {
     /// `camera`'s view, `0` for a tree outside it: how visible a year of
     /// growth is, which is what a display pack of that year is worth.
     pub fn view_scales(&self, camera: &Camera, viewport: (u32, u32)) -> Vec<f32> {
+        let (pose, viewport) = self.lod.selection(camera, viewport);
+        let camera = &pose;
         let aspect = crate::pass::aspect_of(viewport);
         let planes = crate::select::frame::planes(&camera.view_projection(aspect));
         let ppm = crate::select::frame::pixels_per_metre(

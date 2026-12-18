@@ -16,6 +16,7 @@
  * ------------------------------------------------------------------ */
 
 import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
+import { InspectLod, useInspection } from "@telperion/render/inspect";
 import { useMemo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { presetById, type TreePreset } from "telperion";
@@ -254,6 +255,7 @@ export function GrowerDev() {
   // to cost more than the tube viewer did; it is not allowed to cost it
   // silently, so the panel says the numbers every time a dial moves.
   const [stats, setStats] = useState<(Submitted & { buildMs: number }) | null>(null);
+  const inspection = useInspection(stageRef, ready && stats !== null);
   const [restore, setRestore] = useState(OPENING_PARAMS);
   const [linkError, setLinkError] = useState(initialLink.warning);
   // The seed box is free text so a half-typed number is not thrown
@@ -1055,7 +1057,7 @@ export function GrowerDev() {
     )}
     {!paired && tab === "Scene" && env.mode === "environment" && <EnvironmentBar env={env} age={age}
       expand={mobile && !open ? () => setOpen(true) : null}/>}
-    {paired ? <PairBar two={two} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/> : <header className="glass">
+    {paired ? <PairBar two={two} frozen={inspection.frozen} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/> : <header className="glass">
       <h1><Icon name="leaf"/>Telperion <span><span className="extra">· </span>Tree Studio</span></h1>
       <div className="summary line">
         <div className="summary-top">
@@ -1069,7 +1071,7 @@ export function GrowerDev() {
         </div>
         <div className="summary-meta">
           <span className="gd-note">{refused ? "Build refused" : !ready ? "Starting renderer…" :
-            two.status ?? (pending || !stats ? "Growing…" :
+            two.status ?? (pending || !stats ? "Growing…" : inspection.frozen ? "LOD frozen · L to resume" :
             <>{stats.foliageInstances.toLocaleString()} foliage<span className="extra"> instances</span> · {stats.buildMs.toFixed(0)} ms</>)}</span>
         </div>
       </div>
@@ -1180,6 +1182,7 @@ export function GrowerDev() {
         </>}
         {tab === "Scene" && <SceneSwitch env={env}/>}
         {tab === "Scene" && env.mode === "environment" && <Environment env={env} age={age} busy={!ready || pending || refused}/>}
+        {tab === "Scene" && env.mode === "lighting" && <InspectLod {...inspection}/>}
         {tab === "Scene" && env.mode === "lighting" && (scene ? <Lighting
           scene={scene} change={changeScene}
           wind={stage && !two.asked ? {

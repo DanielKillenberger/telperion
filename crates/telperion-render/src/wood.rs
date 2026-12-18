@@ -29,6 +29,7 @@ pub struct Wood {
     pinned: Option<(u32, u32)>,
     curve: Option<crate::curve::CurveGpu>,
     draw: crate::curve::CurveDraw,
+    alternate: Option<Box<crate::curve::CurveDraw>>,
 }
 
 impl Wood {
@@ -40,28 +41,58 @@ impl Wood {
         surface: crate::pass::Surface,
         output: crate::pass::Surface,
     ) -> Self {
-        let shader = crate::shaders::module(gpu, "wood", crate::shaders::wood(false));
-        let smooth = crate::shaders::module(gpu, "smooth wood", crate::shaders::wood(true));
-        let burls = crate::shaders::module(gpu, "burls", crate::shaders::wood_variant(false, true));
-        let smooth_burls = crate::shaders::module(
-            gpu,
-            "smooth burls",
-            crate::shaders::wood_variant(true, true),
-        );
         Self {
             finish: Finish::Plain,
             pinned: None,
             curve: None,
-            draw: crate::curve::CurveDraw::new(
-                gpu,
-                layout,
-                shadow,
-                wind,
-                surface,
-                output,
-                [&shader, &smooth, &burls, &smooth_burls],
-            ),
+            draw: Self::compile(gpu, layout, shadow, wind, surface, output, false),
+            alternate: None,
         }
+    }
+
+    pub(crate) fn swap_inspection(
+        &mut self,
+        gpu: &Gpu,
+        layout: &wgpu::BindGroupLayout,
+        shadow: &crate::shadow::Shadow,
+        wind: &wgpu::BindGroupLayout,
+        surface: crate::pass::Surface,
+        output: crate::pass::Surface,
+    ) {
+        let alternate = self.alternate.get_or_insert_with(|| {
+            Box::new(Self::compile(
+                gpu, layout, shadow, wind, surface, output, true,
+            ))
+        });
+        std::mem::swap(&mut self.draw, alternate);
+    }
+
+    fn compile(
+        gpu: &Gpu,
+        layout: &wgpu::BindGroupLayout,
+        shadow: &crate::shadow::Shadow,
+        wind: &wgpu::BindGroupLayout,
+        surface: crate::pass::Surface,
+        output: crate::pass::Surface,
+        inspect: bool,
+    ) -> crate::curve::CurveDraw {
+        let module = |label, source| {
+            crate::shaders::module(gpu, label, crate::shaders::inspection(source, inspect))
+        };
+        let shader = module("wood", crate::shaders::wood(false));
+        let smooth = module("smooth wood", crate::shaders::wood(true));
+        let burls = module("burls", crate::shaders::wood_variant(false, true));
+        let smooth_burls = module("smooth burls", crate::shaders::wood_variant(true, true));
+        crate::curve::CurveDraw::new(
+            gpu,
+            layout,
+            shadow,
+            wind,
+            surface,
+            output,
+            [&shader, &smooth, &burls, &smooth_burls],
+            inspect,
+        )
     }
 
     /// Uploads a tree's wood as its curve, reusing existing GPU curve buffers
