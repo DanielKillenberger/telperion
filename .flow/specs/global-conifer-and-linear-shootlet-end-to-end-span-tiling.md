@@ -34,13 +34,15 @@ On 2a732be9d in `foliage_pack.rs`, `allocate_conifer_spans()` apportions total s
 
 ## Decision Context
 
-On 18 Dec 2026 the host confirmed the catalogue correction and the six studies listed in [the measurement report](../evidence/global-conifer-span-tiling/RESULT.md). The host chose the existing combined roundness and linear-leaf weight for length allocation, fit, seating and short-span retention. Keep the optical count budget, water filling, thresholds and preset values. Preserve the existing optical test against the same growth without light modulation.
+On 18 Dec 2026 the host confirmed the catalogue correction and the six studies listed in [the measurement report](../evidence/global-conifer-and-linear-shootlet-end-to-end-span-tiling/RESULT.md). The host chose the existing combined roundness and linear-leaf weight for length allocation, fit, seating and short-span retention. Keep the optical count budget, water filling, thresholds and preset values. Preserve the existing optical test against the same growth without light modulation.
 
-The host rejected the visible thinning caused by treating overlapping fans as independent lengths. For a single seat use one effective slot. For multiple seats use `max(1.04, k * stride)` where `stride = 1 - round * (1 - step_mult)`. This allows the existing conifer overlap and keeps seat origins separate. Apply shade after fitting, enforce the slot ceiling, and blend toward actual occupied slot weights for normalization. At fixed slot assignments test continuity of placement. Whole trees retain discrete growth and allocation steps.
+The host rejected the visible thinning caused by treating overlapping fans as independent lengths. Using the count allocator's stride as a fit constraint still cut the Forest spruce green share to 51.9% at 15 m. The host kept the 60% requirement and chose a minimum separation between consecutive seats. Use `effective_slots = 1 + (k - 1) * (1 - 0.85 * round)`. Fully tiled linear shoots advance by at least one axis, round conifers by at least 15% of one. Apply shade after fitting, enforce the slot ceiling, and blend toward actual occupied slot weights for normalization. At fixed slot assignments test continuity of placement. Whole trees retain discrete growth and allocation steps.
+
+The host accepted one measured exception to R4 under the generator evolution policy. On Norway spruce at age 40 the two locked comparisons recorded 4.8% and 7.6% more Forest time (+0.37 ms with longer warmup) and 16.0% and 12.4% less Hero time. Fitting short spans retains 7.1% more shootlets (35,698 to 38,249). Keep the extra seats and the existing 15 m coverage requirement, which now passes. No shader or broadleaf output changed.
 
 ## Friction
 
-[Five reports](../evidence/global-conifer-and-linear-shootlet-end-to-end-span-tiling/FRICTION.md) cover catalogue and adapter checks, the hidden camera control, the shade regression retention sampling and the remote review delay. Check catalogue IDs and adapter first, retain the default Studio camera, test shade before captures, and separate fixed-wood spacing from integer growth counts. Include commit metadata in external review briefs so the reviewer can avoid .git access. The host reviews these dispositions at landing.
+[Six reports](../evidence/global-conifer-and-linear-shootlet-end-to-end-span-tiling/FRICTION.md) cover catalogue and adapter checks, the hidden camera control, the shade regression, retention sampling, remote review delay and missed CI coverage. Check catalogue IDs and adapter first, retain the default Studio camera, test shade before captures, and separate fixed-wood spacing from integer growth counts. Include commit metadata in external review briefs so the reviewer can avoid .git access. Run conifer snapshot and distance checks with the targeted suite. The host reviews these dispositions at landing.
 
 ## Digest
 
@@ -51,6 +53,6 @@ Length-weighted placement fills the available twig from base to tip while preser
 | R1 | Four seats on 96 mm and one on 24 mm. Shade, area, attachment and thinning checks pass. |
 | R2 | Roundness and retention sweeps, onset checks and ten byte-identical unaffected outputs. |
 | R3 | All six studies captured and inspected. The host coordinates independent visual QA after hosted CI. |
-| R4 | Locked Hero and Forest comparison, both guards and artifact budgets passed. Piniburger review and hosted CI are tracked on the draft. |
+| R4 | Locked comparison with the accepted Forest regression above. Both guards and artifact budgets passed. Piniburger review and hosted CI are tracked on the draft. |
 
 The change stays in the core packer. No shader, parameter, preset or growth changes. The host deferred the local full gate to landing and reserved merge for the operator.

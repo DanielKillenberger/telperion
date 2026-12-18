@@ -4,9 +4,11 @@ The seed-123 synthetic bearer has two spans of 96 and 24 mm. Base 2a732be9d allo
 
 The first attempt suppressed light-dependent needle size. Exposed spruce needles averaged 0.9501 against 0.9449 in shade, failing the existing test. Applying the normalized light response after fitting and accounting for fitted slots in normalization restored both checks. Exposed mean scale is below 96% of shaded mean scale and modeled area differs by less than 2% from the same tree without the light response. These checks compare shade modulation within one build. They do not assert equal projected foliage before and after the placement change. The host retained the existing optical count budget and thresholds.
 
-Ignoring the allocator’s overlap initially thinned all three synthetic sprays. The eight-slot fan regression measured scale 0.6001 on wood 4.8 axes long. The accepted fit uses the existing conifer stride, giving approximately 1.14 on that span and 1.00 on wood 4.16 axes long. This keeps the staggered coverage of a fan. In the densest case the effective span for two slots is at least 1.04 axes, so two bases remain separated even after shade expansion. Linear shootlets keep unit stride.
+The first fit shrank eight fan sprays on wood 4.8 axes long to scale 0.6001. Using the allocator’s stride fixed the fans but still shrank ordinary spruce sprays. The first draft failed the unchanged Forest raster test at 15 m on Norway spruce, age 20, seed 1. Green share fell from 62.0% on base to 51.9%. Its 30% resident sample drew at 1.83× instead of 2.12×.
 
-The final normalization blend also fixes an onset jump when a second, short span contributes to shade normalization but has no seat. With a roundness step from 0 to 10⁻⁹, the intermediate build measured 0.97704893 vs 0.9999981 on the first seat. The regression now requires less than 0.001 drift. The stills use the shingled fit at a356fa47d. This last interpolation preserves both endpoints, and all twelve seed-42 catalogue hashes matched between it and the captured build.
+The final fit reserves one whole axis and enough room to advance each subsequent anchor by at least 15% of a fitted axis for round sprays. Linear pairs retain the full axis step. In the fan fixture eight seats now keep about 1.14 scale on wood 4.8 or 4.16 axes long. With 2.05 axes and eight slots the scale ceiling is 1.0. The original Forest test now draws at 2.15× and reports 75.5%, 63.1%, 85.3%, 83.0%, 74.0% and 72.1% green at 5, 15, 30, 50, 100 and 200 m. No threshold changed.
+
+The final normalization blend also fixes an onset jump when a second, short span contributes to shade normalization but has no seat. With a roundness step from 0 to 10⁻⁹, the intermediate build measured 0.97704893 vs 0.9999981 on the first seat. The regression now requires less than 0.001 drift.
 
 ## Seed 1 on an RTX 3080
 
@@ -25,20 +27,31 @@ Only the first two conifers ship. The three studies use Norway spruce with (scal
 
 ## Locked default view
 
-One ABBA sequence on Norway spruce, age 40, seed 1. Each cell reports the upper middle of 40 sorted frame times in ms after five warmups. Native 1024² rendering includes readback. The GPU lock covered the entire sequence inside the queue. No samples were excluded.
+Both ABBA sequences use Norway spruce at age 40, seed 1. Each cell reports the upper middle of sorted frame times in ms. Native 1024² rendering includes readback. Each sequence held the GPU lock inside the queue. No samples were excluded. The first sequence measured 40 frames after five warmups.
 
 | Renderer | Base | Candidate | Candidate | Base |
 |---|---:|---:|---:|---:|
-| Hero | 4.2484 | 2.9719 | 2.9839 | 3.6428 |
-| Forest | 4.9704 | 3.9821 | 3.9314 | 4.9591 |
+| Hero | 3.9578 | 3.1560 | 3.1633 | 3.5617 |
+| Forest | 4.8539 | 5.1023 | 5.1455 | 4.9207 |
 
-Both candidate runs were faster on this view. The initial GPU clock was 255 MHz, later starts 1980 MHz. With one sequence on a shared desktop, these observations support no measured regression here and cannot predict a general speedup.
+Averaging the two samples per build, Hero took 16.0% less time, while Forest took 4.8% more. Both Forest candidate times exceeded both base times. Initial clocks were 765, 1980, 1980 and 1980 MHz.
 
-For completeness the earlier rejected fit without overlap also had a valid ABBA sequence. Hero measured 3.6915, 2.5825, 2.6878, 3.4051 ms and Forest measured 4.8396, 3.5986, 3.4061, 4.7318 ms. The table above uses the corrected fit only.
+The second sequence measured 120 frames after 40 warmups. Clocks sampled after warmup were 1800 MHz for Hero on all legs and 1965, 1980, 1965 and 1980 MHz for Forest. The lock serializes GPU work and does not pin clocks.
+
+| Renderer | Base | Candidate | Candidate | Base |
+|---|---:|---:|---:|---:|
+| Hero | 3.3673 | 3.0040 | 3.1233 | 3.6298 |
+| Forest | 4.9055 | 4.9828 | 5.4266 | 4.7668 |
+
+Hero averaged 12.4% faster. Forest averaged 7.6% slower, up 0.37 ms from 4.84 to 5.20 ms. Both runs show a Forest regression. The candidate draws 7.1% more actual spruce shootlets (35,698 to 38,249) because short spans retain their seats. This is consistent with more work in Forest and less clump overdraw in Hero, though the timings do not isolate either cause. No shaders changed. The ten unaffected recipes produce identical arrays. We did not time those recipes. Under the generator evolution policy the host explicitly accepted both Forest deltas as an exception to R4 to keep fitted short spans and preserve the 15 m coverage requirement.
+
+For completeness, two earlier, rejected fits also had valid ABBA runs. The fit without overlap measured 3.6915, 2.5825, 2.6878, 3.4051 ms for Hero and 4.8396, 3.5986, 3.4061, 4.7318 ms for Forest. With the allocator’s stride, Hero measured 4.2484, 2.9719, 2.9839, 3.6428 ms and Forest measured 4.9704, 3.9821, 3.9314, 4.9591 ms. Neither sequence measures the final geometry.
 
 ## Verification
 
-Both guards passed. The package build and artifact budget check measured 1,319,470 bytes for telperion.wasm and 15,973 for three.js. Two browser preset tests passed. After building, run `node .flow/evidence/global-conifer-span-tiling/identity.mjs` to compare seed-42 Wasm typed arrays with 2a732be9d. All ten unaffected catalogue entries matched, including ordinary and date palm. Only spruce and pine changed.
+The 71 targeted core library tests passed, as did the exhaustive zero-fluting mesh test and the unmodified Forest distance test. Only spruce and pine required new foliage and bounds digests, including the age-20 digest that combines curve and foliage. Curve, wood and organ digests stayed fixed. At age 20, seed 42, spruce grew from 4,058 to 4,435 placements with mean scale 1.161 to 1.172. Pine grew from 3,531 to 3,746 with mean scale 1.113 to 1.119.
+
+Both guards passed. The package build and artifact budget check measured 1,319,266 bytes for telperion.wasm and 15,973 for three.js. Two browser preset tests passed. After building, run `node .flow/evidence/global-conifer-and-linear-shootlet-end-to-end-span-tiling/identity.mjs` to compare seed-42 Wasm typed arrays with 2a732be9d. All ten unaffected catalogue entries matched, including ordinary and date palm. Only spruce and pine changed.
 
 The host deferred the full local gate to final landing and requested hosted CI on the draft. The host coordinates independent visual review after hosted checks.
 
