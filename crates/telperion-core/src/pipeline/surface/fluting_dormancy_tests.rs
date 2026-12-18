@@ -89,8 +89,9 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     let expected: [(Preset, u64); 10] = [
         (Preset::Ordinary, 0x1f1aafbf4261fbf6),
         (Preset::OregonWhiteOak, 0x7720c37644b6b33e),
-        (Preset::NorwaySpruce, 0x5fc384ae7c22d665),
-        (Preset::ScotsPine, 0x2447755c780c13f3),
+        // The mesh digest includes the fitted shootlet seats.
+        (Preset::NorwaySpruce, 0xced339ed5852b3e7),
+        (Preset::ScotsPine, 0x6e5c5b566575001b),
         (Preset::JapaneseMaple, 0xfb0b8047c308bc01),
         (Preset::EuropeanBeech, 0x4aec5c1a9e4f225b),
         (Preset::SilverBirch, 0xe27697b8627875c3),
