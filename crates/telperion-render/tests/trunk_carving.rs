@@ -188,9 +188,13 @@ fn a_forest_tree_carries_its_carving_at_mid_and_hero_and_its_neighbour_none() {
             )
             .unwrap();
         let before = forest.render(&camera, SIDE, SIDE).unwrap();
+        let dormant = forest.gpu_bytes().material_atlas;
         forest
             .set_tree_trunk_carving(carved, &face::face_map(), carving)
             .unwrap();
+        // The carving maps are counted with the atlas they bind beside.
+        let one_layer = 4 * 512 * 512;
+        assert!(forest.gpu_bytes().material_atlas >= dormant + 16 * one_layer);
         let with = forest.render(&camera, SIDE, SIDE).unwrap();
         keep(&format!("forest-{name}-uncarved.png"), &before);
         keep(&format!("forest-{name}-carved.png"), &with);

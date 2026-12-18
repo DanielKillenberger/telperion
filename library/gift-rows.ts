@@ -66,18 +66,23 @@ function writeRow(family: Family, path: string, value: number | boolean) {
   at[last] = value;
 }
 
-/** A raw value as the row admits it inside its design window, or null.
- *  Counts round, switches read 0/1, out-of-window values are clamped. */
+/** The design window of a row the designer may move, or undefined. */
+export function designWindow(path: string): [number, number] | undefined {
+  return designRows.get(path)?.window;
+}
+
+/** A raw value as the row admits it, or null where it refuses it: a switch
+ *  takes a boolean or 0/1, a count rounds, and a number outside the row's
+ *  design window, or of the wrong type, is dropped, never moved inside. */
 export function admitDesign(path: string, raw: unknown): number | boolean | null {
   const row = designRows.get(path);
   if (!row) return null;
   const p = row.parameter;
-  const number = typeof raw === "boolean" ? Number(raw) : raw;
-  if (typeof number !== "number" || !Number.isFinite(number)) return null;
-  if (p.kind === "switch") return number >= 0.5;
-  const whole = p.kind === "count" ? Math.round(number) : number;
+  if (p.kind === "switch") return raw === true || raw === 1 ? true : raw === false || raw === 0 ? false : null;
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
+  const whole = p.kind === "count" ? Math.round(raw) : raw;
   if (p.lowOpen && whole <= p.low) return null;
-  return Math.min(row.window[1], Math.max(row.window[0], whole));
+  return whole < row.window[0] || whole > row.window[1] ? null : whole;
 }
 
 /** What a design asks for, as parsed from words or a model's reply. */
@@ -110,7 +115,9 @@ export function applyDesign(design: Design, current: { family: Family | null; sp
     writeRow(family, path, admitted);
     applied++;
   }
-  const age = typeof design.age === "number" && Number.isFinite(design.age) ? design.age : family.age;
+  // An age outside the range is refused like any row: the tree keeps its own.
+  const asked = design.age;
+  const age = typeof asked === "number" && asked >= AGE_RANGE[0] && asked <= AGE_RANGE[1] ? asked : family.age;
   family.age = Math.round(Math.min(AGE_RANGE[1], Math.max(AGE_RANGE[0], age)));
   family.skeleton.seed = design.newSpecimen ? nextSeed(current.seed) : current.seed;
   try { validateFamily(family); }

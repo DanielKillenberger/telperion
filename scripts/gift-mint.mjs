@@ -3,7 +3,9 @@
 //
 //   npm run gift:mint                          # local `wrangler pages dev` on :8788
 //   npm run gift:mint -- --server https://telperion.example --token "$ADMIN_TOKEN"
-//   npm run gift:mint -- --base http://192.168.1.20:8788   # a URL a phone on the LAN can open
+//   npm run gift:mint -- --server https://localhost:8788 --base https://192.168.1.20:8788
+//                                              # a phone on the LAN: it needs HTTPS for WebGPU
+//                                              # (docs/public-library-deploy.md, "Gift trees")
 //   npm run gift:mint -- --delete <gift id>    # removes a gift and its images
 //
 // A loopback server started with LOCAL_DEV=true mints without a token; any

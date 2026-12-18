@@ -79,7 +79,8 @@ pub(crate) struct Carvings {
     view: wgpu::TextureView,
     table: wgpu::Buffer,
     /// `(owner, layer, carving)` in table order.
-    slots: Vec<(u32, u32, TrunkCarving)>,
+    /// Owner, layer, window, and the trunk's axis at the window's middle.
+    slots: Vec<(u32, u32, TrunkCarving, [f32; 2])>,
 }
 
 impl Carvings {
@@ -110,6 +111,7 @@ impl Carvings {
         owner: u32,
         rgba: &[u8],
         carving: TrunkCarving,
+        trunk: &[[f32; 3]],
         capacity: u32,
     ) -> Result<bool> {
         let carving = carving.checked()?;
@@ -143,12 +145,36 @@ impl Carvings {
             (self.texture, self.view) = map(gpu, CARVING_SIDE, layers, MIPS);
         }
         upload(gpu, &self.texture, layer, rgba);
+        let axis = axis_at(trunk, 0.5 * (carving.y_min + carving.y_max));
         match at {
-            Some(i) => self.slots[i].2 = carving,
-            None => self.slots.push((owner, layer, carving)),
+            Some(i) => (self.slots[i].2, self.slots[i].3) = (carving, axis),
+            None => self.slots.push((owner, layer, carving, axis)),
         }
         self.write_table(gpu);
         Ok(grown)
+    }
+
+    /// The bytes the carvings hold on the GPU: none while dormant, else
+    /// every layer's full mip chain and the table.
+    pub(crate) fn bytes(&self) -> u64 {
+        if self.texture.width() != CARVING_SIDE {
+            return 0;
+        }
+        let layer: u64 = (0..MIPS)
+            .map(|m| 4 * u64::from(CARVING_SIDE >> m).pow(2))
+            .sum();
+        layer * u64::from(self.texture.depth_or_array_layers())
+            + std::mem::size_of::<Table>() as u64
+    }
+
+    /// Moves tree `owner`'s carving onto the axis of a trunk it now stands
+    /// on (a regrown tree on stage); a tree with none is left as it is.
+    pub(crate) fn recentre(&mut self, gpu: &Gpu, owner: u32, trunk: &[[f32; 3]]) {
+        let Some(slot) = self.slots.iter_mut().find(|s| s.0 == owner) else {
+            return;
+        };
+        slot.3 = axis_at(trunk, 0.5 * (slot.2.y_min + slot.2.y_max));
+        self.write_table(gpu);
     }
 
     /// Lets tree `owner`'s carving go; a tree with none is left as it is.
@@ -180,10 +206,10 @@ impl Carvings {
                 ..Slot::default()
             }; MAX_CARVINGS],
         };
-        for (slot, &(owner, layer, c)) in table.slots.iter_mut().zip(&self.slots) {
+        for (slot, &(owner, layer, c, axis)) in table.slots.iter_mut().zip(&self.slots) {
             *slot = Slot {
                 window: [c.y_min, c.y_max, c.yaw_center, c.half_angle],
-                style: [c.relief_strength, c.burn_strength, 0.0, 0.0],
+                style: [c.relief_strength, c.burn_strength, axis[0], axis[1]],
                 owner: [owner, layer, 0, 0],
             };
         }
@@ -236,7 +262,12 @@ impl crate::Renderer {
     /// it is cleared. A map of another size or a window out of bounds is
     /// refused by name and the bark is left as it was.
     pub fn set_trunk_carving(&mut self, rgba: &[u8], carving: TrunkCarving) -> Result<()> {
-        if self.atlas.carvings.set(&self.gpu, 0, rgba, carving, 1)? {
+        let trunk = self.trunk_line();
+        if self
+            .atlas
+            .carvings
+            .set(&self.gpu, 0, rgba, carving, &trunk, 1)?
+        {
             self.shadow.rebind(&self.gpu, &self.atlas);
         }
         Ok(())
@@ -251,6 +282,15 @@ impl crate::Renderer {
     /// the tree's own metres, or `None` before a tree is up: where a page
     /// aims its camera at a carving and how wide the bole is there.
     pub fn trunk_at(&self, height: f64) -> Option<([f64; 3], f64)> {
+        self.trunk_point(height)
+    }
+
+    /// The trunk on stage as its axis points.
+    pub(crate) fn trunk_line(&self) -> Vec<[f32; 3]> {
+        self.trunk.iter().map(|p| [p[0], p[1], p[2]]).collect()
+    }
+
+    fn trunk_point(&self, height: f64) -> Option<([f64; 3], f64)> {
         self.trunk
             .iter()
             .min_by(|a, b| {
@@ -259,6 +299,27 @@ impl crate::Renderer {
                     .total_cmp(&(f64::from(b[1]) - height).abs())
             })
             .map(|p| ([p[0], p[1], p[2]].map(f64::from), f64::from(p[3])))
+    }
+}
+
+/// The trunk's axis point at height `y` as `[x, z]`, between the two
+/// points that span it; the foot's vertical with no trunk.
+pub(crate) fn axis_at(trunk: &[[f32; 3]], y: f32) -> [f32; 2] {
+    let below = trunk
+        .iter()
+        .filter(|p| p[1] <= y)
+        .max_by(|a, b| a[1].total_cmp(&b[1]));
+    let above = trunk
+        .iter()
+        .filter(|p| p[1] > y)
+        .min_by(|a, b| a[1].total_cmp(&b[1]));
+    match (below, above) {
+        (Some(a), Some(b)) => {
+            let t = (y - a[1]) / (b[1] - a[1]);
+            [a[0] + t * (b[0] - a[0]), a[2] + t * (b[2] - a[2])]
+        }
+        (Some(p), None) | (None, Some(p)) => [p[0], p[2]],
+        (None, None) => [0.0, 0.0],
     }
 }
 

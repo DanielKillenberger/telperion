@@ -22,6 +22,15 @@ describe("valley gifts", () => {
     expect(await fetchGifts()).toEqual([]);
   });
 
+  it("asks past the browser's cache for a finder link, and through it otherwise", async () => {
+    const fetch = vi.fn(async () => Response.json({ gifts: [] }));
+    vi.stubGlobal("fetch", fetch);
+    await fetchGifts(undefined, true);
+    await fetchGifts();
+    const modes = (fetch.mock.calls as unknown as [string, RequestInit][]).map(([, init]) => init.cache);
+    expect(modes).toEqual(["no-cache", "default"]);
+  });
+
   it("shades a gift under its nearest native crowns only", () => {
     const spec = (x: number, z: number) => ({ x, y: 0, z, yaw: 0, seed: 1, age: 30, stand: "knoll" }) as LandscapeTreeSpec;
     const specs = [spec(100, 0), spec(3, 4), spec(0, 20), spec(30, 0)];

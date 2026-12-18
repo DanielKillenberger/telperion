@@ -159,7 +159,8 @@ export function carvingWindow(input: unknown) {
   const [yMin, yMax, yaw, halfAngle, relief, burn] = keys.map(k => c[k]);
   if (!keys.every(k => typeof c[k] === "number" && Number.isFinite(c[k]))) throw new Refusal("Invalid carving");
   const n = (v: unknown) => v as number;
-  if (n(yMin) < 0 || n(yMin) > 12 || n(yMax) <= n(yMin) || n(yMax) > n(yMin) + 4 || Math.abs(n(yaw)) > 2 * Math.PI ||
+  // At least 10 cm tall, so the window stays open in the renderer's float32.
+  if (n(yMin) < 0 || n(yMin) > 12 || n(yMax) < n(yMin) + 0.1 || n(yMax) > n(yMin) + 4 || Math.abs(n(yaw)) > 2 * Math.PI ||
       n(halfAngle) < 0.05 || n(halfAngle) > Math.PI || [relief, burn].some(s => n(s) < 0 || n(s) > 1))
     throw new Refusal("Carving window out of range");
   return { yMin: n(yMin), yMax: n(yMax), yaw: n(yaw), halfAngle: n(halfAngle), relief: n(relief), burn: n(burn) };
@@ -190,6 +191,11 @@ export async function plant(request: Request, env: Env, token: string) {
     throw new Refusal("The snapshot must fit within 1024 × 1024");
   const carving = carvingWindow(data.carving);
   const name = words(data.recipientName, "name", 40), dedication = words(data.dedication, "dedication", 280);
+  // The design the page grew and carved, by the turns it had left: another
+  // tab's later design must not be planted under this face and snapshot.
+  const turnsLeft = data.turnsLeft;
+  if (!Number.isSafeInteger(turnsLeft) || (turnsLeft as number) < 0 || (turnsLeft as number) > MAX_TURNS)
+    throw new Refusal("Invalid turnsLeft");
   const gift = await find(env, token);
   if (gift.status === "planted") throw new Refusal("This tree is already planted", 409);
   if (gift.status !== "draft" || gift.family_json == null) throw new Refusal("Design your tree before planting it", 409);
@@ -197,22 +203,29 @@ export async function plant(request: Request, env: Env, token: string) {
   const suffix = base64url(crypto.getRandomValues(new Uint8Array(9)));
   const faceKey = `gifts/${gift.id}-face-${suffix}.webp`;
   const previewKey = preview.length ? `gifts/${gift.id}-tree-${suffix}.webp` : null;
-  await env.THUMBS.put(faceKey, face);
-  if (previewKey) await env.THUMBS.put(previewKey, preview);
   const now = Date.now();
   const cleanup = async () => {
     await env.THUMBS.delete(faceKey);
     if (previewKey) await env.THUMBS.delete(previewKey);
   };
-  // The one lock-in: only a draft moves to planted, so of two racing plants
-  // one wins and the other removes the objects it wrote.
+  // The one lock-in: only the draft this page designed moves to planted, so
+  // of two racing plants one wins, and a loser removes the objects it wrote.
   let planted;
   try {
+    await env.THUMBS.put(faceKey, face);
+    if (previewKey) await env.THUMBS.put(previewKey, preview);
     planted = await env.DB.prepare(`UPDATE gifts SET status='planted',carving_json=?,face_key=?,preview_key=?,
-      recipient_name=?,dedication=?,planted_at=?,updated_at=? WHERE id=? AND status='draft' RETURNING *`)
-      .bind(JSON.stringify(carving), faceKey, previewKey, name, dedication, now, now, String(gift.id)).first();
+      recipient_name=?,dedication=?,planted_at=?,updated_at=? WHERE id=? AND status='draft' AND design_turns=?
+      RETURNING *`)
+      .bind(JSON.stringify(carving), faceKey, previewKey, name, dedication, now, now, String(gift.id),
+        MAX_TURNS - (turnsLeft as number)).first();
   } catch (error) { await cleanup(); throw error; }
-  if (!planted) { await cleanup(); throw new Refusal("This tree is already planted", 409); }
+  if (!planted) {
+    await cleanup();
+    const current = await find(env, token);
+    throw current.status === "planted" ? new Refusal("This tree is already planted", 409)
+      : new Refusal("Your tree changed in another window. Reload to see it before planting.", 409);
+  }
   return Response.json(view(planted), { status: 201, headers: NO_STORE });
 }
 

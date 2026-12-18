@@ -124,7 +124,7 @@ function LandscapeViewer() {
   const finderGift = initialRef.current.gift;
   // Planted gift trees, fetched once; a valley that cannot reach them grows without.
   const giftsRef = useRef<Promise<readonly ValleyGift[]> | null>(null);
-  giftsRef.current ??= fetchGifts(AbortSignal.timeout(4000));
+  giftsRef.current ??= fetchGifts(AbortSignal.timeout(4000), finderGift !== null);
 
   const [error, setError] = useState<string | null>(null);
   const [density, setDensity] = useState<LandscapeDensity>(initialDensity);

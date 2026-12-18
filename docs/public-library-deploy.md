@@ -25,12 +25,18 @@ npm run site:build
 npx wrangler@4 d1 migrations apply telperion-library --local
 npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
 npm run gift:mint                                   # prints the link and a QR code
-npm run gift:mint -- --base http://<LAN address>:8788   # a link a phone on the same network opens
 npm run gift:mint -- --delete <gift id>             # removes a gift and its images
 GIFT_URL=<link> GIFT_STILLS_DIR=/tmp/gift npm run test:gift   # the whole flow, headless WebGPU
 ```
 
-The token is printed once; D1 keeps only its SHA-256. Each gift has 15 design turns. With LOCAL_DEV=true and no model key, the designer reads keywords offline (English and German); in production a gift's design answers 503 until one of `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `OPENROUTER_API_KEY` is a Pages secret (the first set wins, in that order; `GIFT_LLM_MODEL` overrides the provider's default model). Every answer is clamped to the designer's parameter windows and validated as a family before it is saved. The photo never leaves the browser: only the 512 × 512 carving map (lossless WebP, at most 256 KiB) and a certificate snapshot (at most 512 KiB) reach R2, under `gifts/`. Planting is final, and a 17th mint answers 409 until a gift is deleted.
+A phone needs HTTPS, since browsers give WebGPU to secure pages only. Serve the LAN over Wrangler's self-signed certificate and accept its warning once on the phone:
+
+```sh
+npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true --ip 0.0.0.0 --local-protocol https
+NODE_TLS_REJECT_UNAUTHORIZED=0 npm run gift:mint -- --server https://localhost:8788 --base https://<LAN address>:8788
+```
+
+The token is printed once; D1 keeps only its SHA-256. Each gift has 15 design turns. With LOCAL_DEV=true and no model key, the designer reads keywords offline (English and German); in production a gift's design answers 503 until one of `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `OPENROUTER_API_KEY` is a Pages secret (the first set wins, in that order; `GIFT_LLM_MODEL` overrides the provider's default model). A parameter outside its design window, or of the wrong type, is dropped and the tree keeps its own value; the result is validated as a family before it is saved. Planting checks that the draft is still the one the page grew. The photo never leaves the browser: only the 512 × 512 carving map (lossless WebP, at most 256 KiB) and a certificate snapshot (at most 512 KiB) reach R2, under `gifts/`. Planting is final, and a 17th mint answers 409 until a gift is deleted.
 
 In production, apply migration `0002_gifts.sql` with the remote command under Provision once before the deploy that carries it, and mint with the admin token (`--server https://<host> --token …`, or `GIFT_ADMIN_TOKEN`); where Access guards `/api/admin/*`, also set `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` to an Access service token.
 

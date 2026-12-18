@@ -286,7 +286,8 @@ impl MaterialAtlas {
         [&self.bark.pair, &self.leaf.pair]
             .into_iter()
             .map(|pair| u64::from(pair.layers()) * pair.layer_bytes())
-            .sum()
+            .sum::<u64>()
+            + self.carvings.bytes()
     }
 
     fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 6] {

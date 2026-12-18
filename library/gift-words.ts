@@ -10,11 +10,12 @@
 
 import type { Family } from "../src/browser/parameters.generated";
 import { CATALOGUE } from "../src/browser/presets.generated";
-import { readRow, SPECIES, type Design } from "./gift-rows";
+import { designWindow, readRow, SPECIES, type Design } from "./gift-rows";
 
+// A tree's own name wins over a colour or a theme: "a silver birch with
+// golden leaves" is a birch, and the two legendary trees answer only to
+// their names or to being called a silver, golden, moon or sun tree.
 const SPECIES_WORDS: [RegExp, string][] = [
-  [/\b(telperion|silver tree|moon|mond|silber)/, "telperion"],
-  [/\b(laurelin|golden tree|gold|sun|sonne)/, "laurelin"],
   [/\b(oak|eiche|acorn)/, "oregon-white-oak"],
   [/\b(spruce|fichte|fir|tanne|christmas|weihnacht|conifer)/, "norway-spruce"],
   [/\b(pine|kiefer|föhre|foehre)/, "scots-pine"],
@@ -24,6 +25,8 @@ const SPECIES_WORDS: [RegExp, string][] = [
   [/\b(willow|weide|weeping)/, "weeping-willow"],
   [/\b(palm|palme|tropic|date)/, "date-palm"],
   [/\b(cherry|kirsch|sakura|blossom|blüte|bluete)/, "yoshino-cherry"],
+  [/\b(telperion|(silver|moon) tree|(silber|mond)baum)/, "telperion"],
+  [/\b(laurelin|(golden|gold|sun) tree|(gold|sonnen)baum)/, "laurelin"],
 ];
 
 type Nudge = [RegExp, (rows: Map<string, number>, at: (path: string) => number) => void];
@@ -68,8 +71,13 @@ export function designFromWords(words: string, current: { family: Family | null;
   let age = base?.age ?? undefined;
   if (/\b(old|ancient|big|huge|alt|uralt|gross|groß|riesig)/.test(text)) age = 58;
   if (/\b(young|small|little|jung|klein)/.test(text)) age = 16;
+  // A nudge past a row's design window stops at its edge.
+  const inside = (path: string, value: number) => {
+    const window = designWindow(path);
+    return window ? Math.min(window[1], Math.max(window[0], value)) : value;
+  };
   return {
-    species, age, rows: [...rows].map(([path, value]) => ({ path, value })),
+    species, age, rows: [...rows].map(([path, value]) => ({ path, value: inside(path, value) })),
     newSpecimen: /\b(another|different|new one|other|andere|neu)/.test(text),
   };
 }

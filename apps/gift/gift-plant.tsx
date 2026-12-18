@@ -25,7 +25,8 @@ export function PlantStep({ token, gift, stage, face, onBack, onPlanted }: {
       stage.focusTrunk(face.placement);
       const snapshot = await stage.snapshot().catch(() => null);
       const map = encodeWebP(face.map!, SIDE, SIDE);
-      onPlanted(await plantGift(token, { carving: face.carving!, recipientName: name, dedication }, map, snapshot));
+      onPlanted(await plantGift(token,
+        { carving: face.carving!, recipientName: name, dedication, turnsLeft: gift.turnsLeft }, map, snapshot));
     } catch (e) {
       setProblem(e instanceof GiftError ? e.message : "Planting failed. Try again.");
       setBusy(false);

@@ -22,10 +22,11 @@ impl ForestRenderer {
             )));
         }
         let capacity = crate::carving::MAX_CARVINGS as u32;
+        let trunk = &self.trees[tree].trunk_line;
         if self
             .atlas
             .carvings
-            .set(&self.gpu, tree as u32, rgba, carving, capacity)?
+            .set(&self.gpu, tree as u32, rgba, carving, trunk, capacity)?
         {
             self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
         }

@@ -449,6 +449,8 @@ impl Renderer {
         self.scene.set_motion(mesh.motion);
         self.bounds = Some(mesh.bounds);
         self.trunk = carving::trunk_profile(&mesh.curve);
+        let trunk = self.trunk_line();
+        self.atlas.carvings.recentre(&self.gpu, 0, &trunk);
         self.level_deviations = mesh
             .foliage
             .element

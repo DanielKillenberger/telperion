@@ -44,9 +44,11 @@ function valid(raw: unknown): raw is ValleyGift {
 }
 
 /** The planted gifts, or none when the list is out of reach. */
-export async function fetchGifts(signal?: AbortSignal): Promise<ValleyGift[]> {
+export async function fetchGifts(signal?: AbortSignal, fresh = false): Promise<ValleyGift[]> {
   try {
-    const response = await fetch("/api/landscape/gifts", { signal });
+    // A finder link often follows a planting by seconds: it asks again rather
+    // than trust the minute the list may sit in the browser's cache.
+    const response = await fetch("/api/landscape/gifts", { signal, cache: fresh ? "no-cache" : "default" });
     if (!response.ok) return [];
     const body = await response.json() as { gifts?: unknown[] };
     return Array.isArray(body.gifts) ? body.gifts.filter(valid) : [];

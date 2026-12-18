@@ -14,7 +14,7 @@ use crate::{
     forest::{
         arena::{FoliageArena, FoliageSpan, WoodArena, WoodSpan},
         contact::local_contacts,
-        curve_arena::{trunk_top, CurveSpan, ForestCurveArena},
+        curve_arena::{trunk_line, trunk_top, CurveSpan, ForestCurveArena},
         gpu_table::{FarWindState, ForestGpuTable, ForestMaterialGpu, ForestTreeGpu},
         hero_pool::{HeroSlot, HeroSource},
         ForestTier, TreePlacement,
@@ -75,6 +75,8 @@ pub(crate) struct ForestTree {
     pub(crate) volumetric_sky: bool,
     /// The heights the trunk's last span runs between, which no cut crosses.
     pub(crate) trunk_top: Option<[f32; 2]>,
+    /// The trunk's axis, foot to top, which a carving is cut around.
+    pub(crate) trunk_line: Vec<[f32; 3]>,
     pub(crate) leaf_reference: telperion_core::foliage::Reference,
     pub(crate) motion: telperion_core::motion::MotionRig,
     pub(super) joint_map: std::sync::OnceLock<super::wind_pool::JointMap>,
@@ -274,6 +276,7 @@ impl ForestTree {
             crown: packed.crown,
             volumetric_sky: packed.volumetric_sky,
             trunk_top: trunk_top(&packed.points, &packed.segments),
+            trunk_line: trunk_line(&packed.points, &packed.segments),
             leaf_reference: packed.leaf_reference,
             motion: packed.motion,
             joint_map: Default::default(),

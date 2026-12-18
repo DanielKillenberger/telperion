@@ -3,6 +3,8 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_TURNS } from "../library/gifts";
+import { designFromWords } from "../library/gift-words";
+import { CATALOGUE } from "../src/browser/presets.generated";
 import { webpSize } from "../library/gift-webp";
 import { local } from "./fixtures/library-env";
 
@@ -22,7 +24,10 @@ const designs = (lib: Library, token: string, words: string) => lib.call(`gifts/
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ words }),
 });
 
-function plants(lib: Library, token: string, data: unknown = { carving, recipientName: "Alba", dedication: "Frohe Weihnachten" },
+// One design turn spent: the draft the page grew has MAX_TURNS - 1 left.
+const details = { carving, recipientName: "Alba", dedication: "Frohe Weihnachten", turnsLeft: MAX_TURNS - 1 };
+
+function plants(lib: Library, token: string, data: unknown = details,
   map = face, preview = fixture("tree-320.webp")) {
   const json = new TextEncoder().encode(JSON.stringify(data));
   return lib.call(`gifts/${token}/plant`, {
@@ -89,6 +94,20 @@ describe("designing in words", () => {
     expect(again.family.material.leafFrontRed).toBeCloseTo(0.34);
   });
 
+  it("reads each starter chip as the tree it names, and a colour never as another species", () => {
+    const fresh = { family: null, species: "european-beech" };
+    const chips: [string, string][] = [
+      ["A tall silver birch with golden autumn leaves", "silver-birch"],
+      ["An ancient, gnarled oak with a wide crown", "oregon-white-oak"],
+      ["A weeping willow in pink blossom", "weeping-willow"],
+      ["Ein verzauberter Kirschbaum mit dunkler Rinde", "yoshino-cherry"],
+    ];
+    for (const [words, species] of chips) expect(designFromWords(words, fresh).species).toBe(species);
+    const oak = { family: CATALOGUE.find(e => e.id === "oregon-white-oak")!.family, species: "oregon-white-oak" };
+    expect(designFromWords("give it golden leaves", oak).species).toBe("oregon-white-oak");
+    expect(designFromWords("a golden tree", fresh).species).toBe("laurelin");
+  });
+
   it("holds the turn cap atomically and refuses with 429 after the last turn", async () => {
     const lib = local();
     const gift = await minted(lib);
@@ -124,8 +143,12 @@ describe("designing in words", () => {
     const gift = await minted(lib);
     const designed = await (await designs(lib, gift.token, "Ein roter Ahorn")).json();
     expect(designed).toMatchObject({ species: "japanese-maple", reply: "Ein Ahorn!", clue: "Rot im Tal.", offline: false });
-    expect(designed.family.age).toBe(60);
-    expect(designed.family.material.barkRed).toBe(1);
+    // Out of range or of the wrong type is dropped, not moved inside: the
+    // maple keeps its own age and bark, and a count rounds.
+    const maple = CATALOGUE.find(e => e.id === "japanese-maple")!.family;
+    expect(designed.family.age).toBe(maple.age);
+    expect(designed.family.material.barkRed).toBe(maple.material.barkRed);
+    expect(designed.family.canopy.size).toBe(maple.canopy.size);
     expect(designed.family.element.lobeCount).toBe(5);
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://api.anthropic.com/v1/messages");
@@ -185,6 +208,32 @@ describe("planting", () => {
     expect(lib.objects.size).toBe(2);
   });
 
+  it("refuses to plant a draft another window has changed since this one grew it", async () => {
+    const lib = local();
+    const gift = await minted(lib);
+    await designs(lib, gift.token, "an oak");
+    await designs(lib, gift.token, "a weeping willow");
+    const stale = await plants(lib, gift.token);
+    expect(stale.status).toBe(409);
+    expect((await stale.json()).error).toMatch(/another window/);
+    expect(lib.objects.size).toBe(0);
+    expect((await plants(lib, gift.token, { ...details, turnsLeft: MAX_TURNS - 2 })).status).toBe(201);
+  });
+
+  it("removes the face it stored when the snapshot cannot be stored", async () => {
+    const lib = local();
+    const gift = await minted(lib);
+    await designs(lib, gift.token, "a beech");
+    const put = lib.env.THUMBS.put;
+    lib.env.THUMBS.put = async (key: string, bytes: Uint8Array) => {
+      if (key.includes("-tree-")) throw new Error("R2 down");
+      return put(key, bytes);
+    };
+    expect((await plants(lib, gift.token)).status).toBe(503);
+    expect(lib.objects.size).toBe(0);
+    expect((await (await lib.call("gifts/" + gift.token)).json()).status).toBe("draft");
+  });
+
   it("refuses a face map that is no WebP, the wrong size or too large, and a bad carving window", async () => {
     const lib = local();
     const gift = await minted(lib);
@@ -194,9 +243,12 @@ describe("planting", () => {
     expect((await plants(lib, gift.token, undefined, fixture("face-256.webp"))).status).toBe(400);
     const huge = new Uint8Array(257 * 1024);
     expect((await plants(lib, gift.token, undefined, huge)).status).toBe(413);
-    const wide = { carving: { ...carving, yMax: carving.yMin + 5 } };
+    const wide = { ...details, carving: { ...carving, yMax: carving.yMin + 5 } };
     expect((await plants(lib, gift.token, wide)).status).toBe(400);
-    expect((await plants(lib, gift.token, { carving, dedication: "x".repeat(300) })).status).toBe(400);
+    const thin = { ...details, carving: { ...carving, yMax: carving.yMin + 1e-9 } };
+    expect((await plants(lib, gift.token, thin)).status).toBe(400);
+    expect((await plants(lib, gift.token, { ...details, dedication: "x".repeat(300) })).status).toBe(400);
+    expect((await plants(lib, gift.token, { ...details, turnsLeft: "14" })).status).toBe(400);
     expect(lib.objects.size).toBe(0);
     expect((await plants(lib, gift.token, undefined, fixture("face-512-alpha.webp"), new Uint8Array())).status).toBe(201);
   });

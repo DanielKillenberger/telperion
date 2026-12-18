@@ -58,6 +58,26 @@ fn a_trunks_cut_faces_are_level_and_meet() {
     }
 }
 
+/// A carving on a leaning trunk is cut around the trunk where it stands,
+/// not around the vertical through its foot (gift review S1): the packed
+/// trunk's axis at 1.5 m is half way between its 1 m and 2 m centres.
+#[test]
+fn a_leaning_trunks_axis_is_read_from_its_packed_curve() {
+    let at = |x: f64, y: f64| Vec3::new(x, y, 0.0);
+    let leaning = trunk(&[at(0.0, 0.0), at(0.5, 1.0), at(1.0, 2.0), at(1.5, 3.0)]);
+    let (points, segments) = pack_detail_tree_curve(&leaning, &[0]);
+    let line = trunk_line(&points, &segments);
+    assert!(line.len() >= 4, "{line:?}");
+    let axis = crate::carving::axis_at(&line, 1.5);
+    assert!(
+        (axis[0] - 0.75).abs() < 1e-4 && axis[1].abs() < 1e-4,
+        "{axis:?}"
+    );
+    assert_eq!(crate::carving::axis_at(&line, -1.0), [0.0, 0.0]);
+    assert_eq!(crate::carving::axis_at(&line, 9.0), [1.5, 0.0]);
+    assert_eq!(crate::carving::axis_at(&[], 1.0), [0.0, 0.0]);
+}
+
 /// The vertices the tessellator emits for `trunk` cut at `cut` and a
 /// hundredth of a radian into its fall toward +x.
 fn felled(gpu: &Gpu, trunk: &Curve, cut: f32) -> Vec<f32> {
