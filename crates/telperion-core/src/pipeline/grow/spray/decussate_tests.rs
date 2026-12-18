@@ -66,7 +66,7 @@ fn needle_pairs_turn_at_shared_nodes_with_upper_faces_toward_tip() {
         assert!(radial[0].dot(radial[1]) < -0.999);
         if let Some((h, r)) = last {
             assert!(
-                (0.005..=0.007).contains(&(height - h)),
+                (0.008..=0.010).contains(&(height - h)),
                 "gap {}",
                 height - h
             );
@@ -144,7 +144,7 @@ fn mixed_rosette_uses_one_fascicle_and_cauline_shrub_groups_them() {
 }
 
 #[test]
-fn paired_sprays_clothe_the_bearing_span() {
+fn paired_sprays_tile_a_long_span_and_short_terminal() {
     use super::super::foliage_pack::{
         place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan,
     };
@@ -169,6 +169,7 @@ fn paired_sprays_clothe_the_bearing_span() {
     )
     .unwrap();
     let len = axis * 4.;
+    let tip = len + 0.72 * axis;
     let tree = Tree {
         nodes: vec![
             Node::root(),
@@ -177,10 +178,15 @@ fn paired_sprays_clothe_the_bearing_span() {
                 position: Vec3::Y * len,
                 ..Node::root()
             },
+            Node {
+                parent: Some(1),
+                position: Vec3::Y * tip,
+                ..Node::root()
+            },
         ],
         ..Default::default()
     };
-    let area = 6. * element_optical_area(&spray);
+    let area = 12. * element_optical_area(&spray);
     let crown = CarriedCrown {
         traits,
         scale: 1.,
@@ -193,13 +199,20 @@ fn paired_sprays_clothe_the_bearing_span() {
             pa: 0.5,
             eff_leaf: area,
             sd: [1., 0., 0.],
-            spans: vec![CarriedSpan {
-                node: 1,
-                weight: 1.,
-            }],
+            spans: vec![
+                CarriedSpan {
+                    node: 1,
+                    weight: 1.,
+                },
+                CarriedSpan {
+                    node: 2,
+                    weight: 1.,
+                },
+            ],
         }],
     };
     let rf = Reference::spanning(-Vec3::Y, Vec3::Y);
+    let mut owners = Vec::new();
     let sites = place_carried_sprays(
         &tree,
         &crown,
@@ -212,12 +225,16 @@ fn paired_sprays_clothe_the_bearing_span() {
         1.,
         1.,
         (0., 0.),
-        None,
+        Some(&mut owners),
         None,
         None,
     )
     .unwrap();
-    assert_eq!(sites.len(), 6);
+    assert_eq!(owners, [1, 1, 1, 1, 1, 2]);
+    for i in 0..5 {
+        let expected = len * i as f64 / 5.;
+        assert!((sites.position(i).y - expected).abs() < 0.0001);
+    }
     let mut covered = 0_f64;
     for i in 0..sites.len() {
         let p = sites.position(i).y;
@@ -228,7 +245,10 @@ fn paired_sprays_clothe_the_bearing_span() {
         );
         covered = covered.max(p + axis * f64::from(sites.matrix(i)[5]));
     }
-    assert!(len - covered < axis * 0.4);
+    assert!(
+        (tip - covered).abs() < 0.0001,
+        "last peg {covered}, tip {tip}"
+    );
 }
 
 #[test]
