@@ -194,6 +194,8 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   if (form.oppositeBranching === undefined) form.oppositeBranching = 0;
   if (form.basitony === undefined) form.basitony = 0;
   if (form.basalStoolSpread === undefined) form.basalStoolSpread = 0;
+  if (form.basalBudRelease === undefined) form.basalBudRelease = 0;
+  if (form.basalDecumbency === undefined) form.basalDecumbency = 0;
   if (form.crownArrest === undefined) form.crownArrest = 0;
   if (wood.storageParenchyma === undefined) wood.storageParenchyma = 0;
   if (wood.storageFocus === undefined) wood.storageFocus = 0.5;

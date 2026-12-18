@@ -123,6 +123,8 @@ These rows share the site directory. Negative concentration identifies a strand.
 
 `basitony` releases basal shoots. `basalStoolSpread` preserves their bud bank and shifts support from the parent stem to the soil. The first half of the range lowers the insertion to grade. The second spreads the rooted buds radially using each bud’s keyed orientation and the species’ annual shoot scale. In both solver trials and committed years, only the remaining bearer share contributes to the parent’s pipe area and bending moments. Each grounded cane starts a motion hierarchy at its own collar.
 
+The seedling and new basal canes share two form parameters. `basalBudRelease` shortens the initial internodes while preserving the root crown’s bud supply. On the first extension, the carbon estimate and the growth proposal use the same increase in bud readiness. The earliest possible insertion shifts toward the base. `basalDecumbency` tilts the opening shoot in its keyed azimuth. Later flushes respond to ordinary gravitropism and light. Both shares default to zero. The hydraulic height scale now extends down to 0.25 m, with seed variation bounded separately below and above 2 m.
+
 `pipeline::build_on_ground` takes a local elevation callback in metres. Supply zero at the central collar. It moves each spreading cane and its descendants together before clothing and surfacing. Aerial roots on spreading shrubs reach the local soil. The central root plate stays level even when the tree also grows aerial roots. Ordinary builds use level ground.
 
 ### Adventitious roots

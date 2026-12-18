@@ -318,3 +318,69 @@ fn capture_streaming_shrub() {
         }
     }
 }
+
+#[test]
+#[ignore = "RTX 3080 subshrub studies. Set STOOL_GALLERY_DIR"]
+fn capture_subshrubs() {
+    let dir = PathBuf::from(std::env::var_os("STOOL_GALLERY_DIR").unwrap());
+    std::fs::create_dir_all(&dir).unwrap();
+    let gpu = pollster::block_on(Gpu::request(None)).unwrap();
+    eprintln!("adapter {}", gpu.adapter.name);
+    let mut r = Renderer::new(gpu, STILL_FORMAT);
+    let study = telperion_core::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("common/stool/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    // Habit studies on the same physiology. Compare the two rosemary
+    // settings with identical seed, shoot scale, camera and environment.
+    for (name, height, shoot, release, lean, lift, leaf) in [
+        ("control", 1.2, 0.24, 0., 0., 3., 0.032),
+        ("rosemary", 1.2, 0.24, 1., 1., 3., 0.032),
+        ("lavender", 0.65, 0.14, 0.95, 0.85, 4.5, 0.024),
+        ("heather", 0.35, 0.09, 0.9, 0.8, 3.5, 0.009),
+        ("juniper", 0.55, 0.20, 0.7, 1., 1.2, 0.012),
+    ] {
+        let mut f = study.clone();
+        let t = &mut f.traits.form;
+        t.height_scale = height;
+        t.shoot_max_m = shoot;
+        t.basal_bud_release = release;
+        t.basal_decumbency = lean;
+        t.tropism = lift;
+        t.secondary_growth = 0.08;
+        t.wander_rad_per_m = 3.;
+        t.fine_shoot_len_m = shoot * 0.2;
+        t.twig_reach_m = shoot * 0.9;
+        f.element.length = leaf;
+        for seed in [1, 7] {
+            f.skeleton.seed = seed;
+            let tag = format!("{name}-{seed}");
+            let m = built(&tag, &f);
+            r.submit_at(&m, Level::Chosen).unwrap();
+            r.set_family(&f);
+            still(
+                &mut r,
+                &dir,
+                &format!("{tag}-collar"),
+                View::Bare,
+                false,
+                &collar_macro(shoot * 3.8, shoot * 0.72),
+            );
+            let centre = (m.bounds.min + m.bounds.max) * 0.5;
+            let span = m.bounds.max - m.bounds.min;
+            let width = span.x.max(span.z).max(span.y);
+            let mut cam = hero(&[&m]);
+            cam.position = centre + Vec3::new(1.14, 0.24, 1.14) * width;
+            cam.target = centre;
+            still(
+                &mut r,
+                &dir,
+                &format!("{tag}-whole"),
+                View::Whole,
+                false,
+                &cam,
+            );
+        }
+    }
+}

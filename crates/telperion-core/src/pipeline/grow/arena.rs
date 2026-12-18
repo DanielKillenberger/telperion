@@ -118,6 +118,17 @@ impl Segment {
     }
 
     #[inline]
+    pub(super) fn early_release(&self, segments: &[Segment], reit: f64, traits: &Traits) -> f64 {
+        if self.parent == u32::MAX {
+            traits.basal_bud_release
+        } else if reit > 0. && segments[self.parent as usize].order == 0 {
+            traits.basal_bud_release * reit
+        } else {
+            0.
+        }
+    }
+
+    #[inline]
     pub fn bearer_share(&self, traits: &Traits) -> f64 {
         if self.flags & FLAG_STOOL != 0 {
             1. - traits.basal_stool_spread

@@ -184,6 +184,20 @@ pub fn plan_proposals_with_reiter(
                     ),
                     [0.0, 0.0, 1.0],
                 );
+                // As the primary axis leans, the emerging canes still spread
+                // in the horizontal plane around the crown, in their keyed azimuth.
+                let lean = traits.basal_decumbency * cand_reit;
+                let h_epi = if lean > 0. {
+                    let draw = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 6));
+                    let (r, z) = Traits::emergence_tilt(draw).sin_cos_fixed();
+                    let (y, x) = phi_epi.sin_cos_fixed();
+                    unit_or(
+                        add(scale(h_epi, 1. - lean), scale([r * x, r * y, z], lean)),
+                        h_epi,
+                    )
+                } else {
+                    h_epi
+                };
                 let (mid, path_back) = if spread > 0. {
                     // Descend along the bearer before expanding across the soil.
                     // The keyed radial rank persists for the life of the cane.
@@ -745,7 +759,11 @@ pub fn build_proposal_with_reiter(
                 let (m_exp, l_lat, t_start) = super::bough::release(arrest, m_exp, l_lat, t_start);
                 let pa_lat = super::bough::advance(pa_lat, 1.0, arrest);
                 if pa_lat < 1.0 && l_lat >= mc.min_flush_m {
-                    let expected = m_exp * traits.crown_lateral_keep(share, stem_weight, base[2]);
+                    let early = s.early_release(segs, cand_reit, traits);
+                    let t_start = t_start * (1. - early);
+                    let expected = m_exp
+                        * (1. + early)
+                        * traits.crown_lateral_keep(share, stem_weight, base[2]);
                     let phi0 = unit_f64(key_mix(s.key, u64::from(year), TAG_LAT_KEY, 999))
                         * std::f64::consts::TAU;
                     let ins_lat = traits.insertion_at(s.pa);
@@ -830,6 +848,8 @@ pub fn build_proposal_with_reiter(
                         // A bud's rank stays fixed when a neighbour wakes.
                         let rank =
                             (f64::from(j) + 0.5 + unit_f64(lat_key) * 0.5) / (expected + 1.0);
+                        // Release proximal ranks earlier, preserving order and the distal endpoint.
+                        let rank = rank * (1. - 0.4 * early * (1. - rank));
                         let t_base = t_start + (1.0 - t_start) * rank;
                         let t_attach = t_base + whorl * (0.83 + 0.16 * rank - t_base)
                             - inter * (0.55 - 0.34 * rank);
