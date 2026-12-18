@@ -26,8 +26,10 @@ pub(crate) fn grow(
         initiate(tree, roots, seed, span, &ground, &mut aerial)?;
     }
     let demand = roots_volume(&aerial, &ground);
+    // The surface plate belongs to the original stem's ground plane.
+    // Only aerial tips seek the local soil below the canes.
     if demand == 0. {
-        return layout_roots_on_ground(tree, roots, ratio, collar, seed, ground);
+        return layout_roots(tree, roots, ratio, collar, seed);
     }
     let volume = shoot_volume(tree) * collar.volume;
     let budget = ratio * volume;
@@ -35,8 +37,8 @@ pub(crate) fn grow(
     // funding the collar inset of every primary. Retracting the inset
     // forces the lateral solver to retract the whole distal sweep first,
     // erasing every buttress even with ample carbon for its socket.
-    let mut lateral = layout_roots_on_ground(tree, roots, ratio, collar, seed, ground)?;
-    let surface = roots_volume(&lateral, &ground);
+    let mut lateral = layout_roots(tree, roots, ratio, collar, seed)?;
+    let surface = roots_volume(&lateral, &flat_ground);
     if demand + surface > budget && surface > 0. {
         let origin = tree.nodes[0].position;
         let r = tree.nodes[0].radius;
@@ -48,23 +50,25 @@ pub(crate) fn grow(
             .fold(r, f64::max);
         let sections = collar_sections(wood, roots, seed);
         let minimal = build_with_reach_scale(
-            origin, r, wood, height, &sections, roots, seed, 1e-4, 1., &ground,
+            origin,
+            r,
+            wood,
+            height,
+            &sections,
+            roots,
+            seed,
+            1e-4,
+            1.,
+            &flat_ground,
         )?;
-        let floor = roots_volume(&minimal, &ground).min(surface);
+        let floor = roots_volume(&minimal, &flat_ground).min(surface);
         let available = (budget - floor).max(0.);
         let reserve = demand.min(available * (demand / (demand + surface - floor)).clamp(0., 1.));
         if reserve > 0. {
-            lateral = layout_roots_on_ground(
-                tree,
-                roots,
-                (budget - reserve) / volume,
-                collar,
-                seed,
-                ground,
-            )?;
+            lateral = layout_roots(tree, roots, (budget - reserve) / volume, collar, seed)?;
         }
     }
-    let funded = (budget - roots_volume(&lateral, &ground)).max(0.);
+    let funded = (budget - roots_volume(&lateral, &flat_ground)).max(0.);
     let scale = (funded / demand).min(1.).sqrt();
     if scale > 0. {
         for mut run in aerial {
@@ -87,7 +91,9 @@ fn initiate(
 ) -> Result<()> {
     let nodes = &tree.nodes;
     let first = &nodes[span.first as usize];
-    let start = nodes[first.parent.unwrap() as usize].position;
+    let start = tree
+        .cane_foot(span.first as usize)
+        .unwrap_or(nodes[first.parent.unwrap() as usize].position);
     let [base, tip] = span
         .frame
         .unwrap_or([start, nodes[span.last as usize].position]);

@@ -2,7 +2,7 @@
 
 Every tree is built by `telperion_core::pipeline`. Its stages are private to it, so a second chain outside the pipeline does not compile (fn-158; `docs/principles.md`, How they are held). What the pipeline exposes is what may be called:
 
-- **`pipeline::build(&Family, Request)`**, the one build, with its request and outputs. `mesh::build` is the same build assembled into one mesh, and `mesh::drawn` is that mesh without the CPU wood surface, which is what the renderer uploads (fn-351). Both take the tree's box from the curve joined with the leaves' and flowers'.
+- **`pipeline::build(&Family, Request)`**, the one build, with its request and outputs. `pipeline::build_on_ground` accepts a local terrain height for spreading cane collars. `mesh::build` is the same build assembled into one mesh, and `mesh::drawn` is that mesh without the CPU wood surface, which is what the renderer uploads (fn-351). Both take the tree's box from the curve joined with the leaves' and flowers'.
 - **`pipeline::growth`**, the same growth held between years: `begin` a family's tree for a first age, `grow_to` any age, past it too (a year is a state, fn-355), and `settle`, `colouring` and `mesh` draw it at any age within its last year. The browser's grow-in and play-the-year and the native film tools grow through it.
 - **`pipeline::executor`**, the grown tree and its expansion as tools and tests reach them. Its callers are the renderer's examples and tests and the core's own examples and tests.
 
@@ -118,6 +118,12 @@ The CPU tessellator and `fillet.wgsl` draw the skirt from the parent tangent bac
 The surface builder uses each scaffold’s basal area as a proxy for the flow it carries. `surface/vascular.rs` projects the exit into the bearing stem’s transported frame. The ridge begins near the root collar facing that sector, or in the exit sector itself on an unbuttressed stem. A bough grows its own routes from the socket. As the bearing branch narrows at an outlet, the builder reduces the strand’s area weight and broadens its crest. The trunk keeps its full weight and concentration. Across a supported collar the parent field gives way to those routes over 2.25 child radii. A run without qualifying laterals has no independent vascular ridges. Each route bends with the lateral’s early turn and signed `/surface/spiralGrain`, meets the exit and fades smoothly above it. Bark coordinates follow the full helical grain through the fork.
 
 These rows share the site directory. Negative concentration identifies a strand. Its eight floats carry start angle, angular travel, bow, fork distance, fade span, area weight, negative concentration and length. The CPU sweep, CPU tessellator and both GPU paths sum a narrow angular crest C and its wider bed B for each outlet. With strength F = `/surface/cambialFluting`, the added radius fraction is `0.36 F smoothstep(0.06, 0.24, r) × 1.36 (C − 0.46 B)/(0.32 + B)` and is zero on surface roots. Even overlapping ridges stay below 36%. The analytical derivatives include axial routing, fork fade and taper. Material furrows retain the complementary weight `1 − F` and their 28–115 mm activation interval. Forest reduces subpixel relief with the existing screen-space fade.
+
+### Shrub root crowns
+
+`basitony` releases basal shoots. `basalStoolSpread` preserves their bud bank and shifts support from the parent stem to the soil. The first half of the range lowers the insertion to grade. The second spreads the rooted buds radially using each bud’s keyed orientation and the species’ annual shoot scale. In both solver trials and committed years, only the remaining bearer share contributes to the parent’s pipe area and bending moments. Each grounded cane starts a motion hierarchy at its own collar.
+
+`pipeline::build_on_ground` takes a local elevation callback in metres. Supply zero at the central collar. It moves each spreading cane and its descendants together before clothing and surfacing. Aerial roots on spreading shrubs reach the local soil. The central root plate stays level even when the tree also grows aerial roots. Ordinary builds use level ground.
 
 ### Adventitious roots
 

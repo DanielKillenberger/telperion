@@ -105,10 +105,10 @@ impl Collar {
 /// Above-ground woody shoot volume of `tree` in cubic metres (sum of frustum segments).
 pub(crate) fn shoot_volume(tree: &Tree) -> f64 {
     let mut vol = 0.0_f64;
-    for node in tree.nodes.iter().skip(1) {
+    for (i, node) in tree.nodes.iter().enumerate().skip(1) {
         let Some(p) = node.parent else { continue };
-        let parent = &tree.nodes[p as usize];
-        let len = parent.position.distance(node.position);
+        let start = tree.cane_foot(i).unwrap_or(tree.nodes[p as usize].position);
+        let len = start.distance(node.position);
         if len <= 0.0 {
             continue;
         }

@@ -491,3 +491,44 @@ fn aerial_round_wood_and_fillets_match_cpu() {
         compare(&renderer, &mesh.curve, &camera, SIZE, report.scale)
     );
 }
+
+#[test]
+fn spreading_stool_matches_cpu_on_device() {
+    let Some(gpu) = gpu() else { return };
+    let mut f = Preset::EuropeanBeech.parameters();
+    f.skeleton.seed = 7;
+    f.age = 9.;
+    f.traits.form.basitony = 1.;
+    f.traits.form.basal_stool_spread = 1.;
+    let mut mesh = telperion_core::mesh::drawn(&f).unwrap();
+    let built = telperion_core::pipeline::build_on_ground(
+        &f,
+        telperion_core::pipeline::Request::drawn(),
+        &|x, z| 0.12 * (x - z),
+    )
+    .unwrap();
+    mesh.curve = built.outputs.curve.unwrap();
+    assert!(
+        mesh.curve
+            .runs
+            .iter()
+            .filter(|r| r.parent == u32::MAX)
+            .count()
+            > 2
+    );
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    renderer.submit(&mesh).unwrap();
+    let camera = hero_pose(mesh.bounds, SIZE.0 as f64 / SIZE.1 as f64, GROUND_REACH);
+    render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+    let report = renderer.curve_report().unwrap();
+    assert_eq!(report.overrun, 0);
+    let vertices = renderer.curve_mesh().unwrap().0;
+    assert!(vertices.chunks_exact(10).any(|v| {
+        let run = &mesh.curve.runs[(v[9].to_bits() & 0x00ff_ffff) as usize];
+        run.independent_stem() && v[1] < -0.001
+    }));
+    println!(
+        "{}",
+        compare(&renderer, &mesh.curve, &camera, SIZE, report.scale)
+    );
+}

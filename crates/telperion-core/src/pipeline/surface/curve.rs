@@ -61,6 +61,12 @@ pub struct CurveRun {
 }
 
 impl CurveRun {
+    /// A second stem standing on the soil, independent of the main trunk.
+    /// A standalone reference run at point zero has no inferred attachment.
+    pub fn independent_stem(&self) -> bool {
+        self.first != 0 && self.parent == u32::MAX && !self.trunk && !self.root
+    }
+
     /// The sides the CPU mesh cuts every ring of this run with, at most
     /// `most`: the fewest that keep its widest ring within the drawing's
     /// finest wood of its circle (fn-362).
@@ -295,7 +301,9 @@ pub(crate) fn traced_with_extra(
                 None => trunk_run,
             }
         } else {
-            let mut parent_path = paths.runs[path_id].parent;
+            let path = &paths.runs[path_id];
+            let independent = tree.grounded_cane(paths.nodes[path.start + 1]);
+            let mut parent_path = if independent { usize::MAX } else { path.parent };
             while parent_path != usize::MAX && path_to_run[parent_path] == u32::MAX {
                 parent_path = paths.runs[parent_path].parent;
             }
@@ -677,7 +685,13 @@ impl Curve {
                 &samples,
                 &frame,
                 ring,
-                (shape, run.trunk, run.root, run.aerial),
+                (
+                    shape,
+                    run.trunk,
+                    run.root,
+                    run.aerial,
+                    run.independent_stem(),
+                ),
                 true,
                 |xyz, coord, _| {
                     positions.extend(xyz);

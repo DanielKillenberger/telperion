@@ -245,7 +245,7 @@ fn emit_ring(r: u32,lane:u32) {
     if (flags == 0u) { return; }
     let is_trunk = (flags & TRUNK) != 0u;
     let is_root = (flags & ROOT) != 0u;
-    clear = (flags & (TRUNK | ROOT)) == 0u;
+    clear = (flags & (TRUNK | ROOT | GROUNDED)) == 0u;
     var p = read_point(d);
     let sky_u8 = u32(round(clamp(p.sky_vis, 0.0, 1.0) * 255.0)) & 0xFFu;
     ring_run = (d.tail.z & 0x00FFFFFFu) | (sky_u8 << 24u);

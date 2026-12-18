@@ -69,7 +69,7 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
 // Smooth shoots have no relief sites, fluting, buttress or root load.
 // Preserve the same gravity oval and surface derivatives as the mature path.
 fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, socket:Socket, tree:ForestTreeGpu,
-              start:u32, id:u32, limb:u32) {
+              start:u32, id:u32, limb:u32, clear:bool) {
     let match_r=tube_radius_match(sides);
     let rate=TAU*MAX_SPIRAL_TURNS*tree.curve_shape.y*tree.curve_shape.w;
     let load=0.20*smoothstep(0.014,0.075,p.radius)
@@ -90,13 +90,13 @@ fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, socket:Socket, tree:For
         var chart=vec3f(p.along,angle+rate*p.along,r*oval);
         var v=array(pos,n);
         if (socket.weight>0.0) {v=socket_weld(socket,p,pos,n,rate,tree.curve_shape.z,tree.curve_shape.x,&chart);}
-        write_vertex(start+k,v[0],v[1],chart.x,chart.y,chart.z,true,id,limb,p.sky_vis);
+        write_vertex(start+k,v[0],v[1],chart.x,chart.y,chart.z,clear,id,limb,p.sky_vis);
     }
 }
 
 fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
               scale:f32,tree:ForestTreeGpu,
-              v_dst:u32,i_dst:u32,id:u32,limb:u32) {
+              v_dst:u32,i_dst:u32,id:u32,limb:u32,clear:bool) {
     var v=v_dst;
     var idx=i_dst;
     var prev=0u;
@@ -134,7 +134,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
         }
         p.radius*=scale;
         if (i>0u || a.radius<=0.025) {
-            shoot_ring(p,slope,form*scale,sides,socket,tree,v,id,limb);
+            shoot_ring(p,slope,form*scale,sides,socket,tree,v,id,limb,clear);
         }
         if (prev!=0u) {
             emit_zipper(idx,v-prev,prev,v,sides);
@@ -145,7 +145,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
     }
     if (plan.cap!=0u && emit_lane==0u) {
         let extension=select(0.0,-plan.len,plan.reverse);
-        write_vertex(v,b.centre+tangent(b)*extension,tangent(b),b.along+extension,0.0,b.radius*scale,true,id,limb,b.sky_vis);
+        write_vertex(v,b.centre+tangent(b)*extension,tangent(b),b.along+extension,0.0,b.radius*scale,clear,id,limb,b.sky_vis);
         for(var k=0u;k<s1;k++) {
             out_indices[idx+3u*k]=v;
             out_indices[idx+3u*k+1u]=v-s1+k;

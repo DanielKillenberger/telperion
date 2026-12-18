@@ -51,9 +51,12 @@ pub(super) struct Sweep {
 
 /// Every node's wood, in node order.
 pub(super) fn wood(tree: &Tree) -> impl Iterator<Item = Sweep> + '_ {
-    tree.nodes.iter().map(|n| {
+    tree.nodes.iter().enumerate().map(|(i, n)| {
         let (a, start) = match n.parent {
-            Some(p) => (tree.nodes[p as usize].position, n.start_radius),
+            Some(p) => (
+                tree.cane_foot(i).unwrap_or(tree.nodes[p as usize].position),
+                n.start_radius,
+            ),
             None => (n.position, n.radius),
         };
         Sweep {

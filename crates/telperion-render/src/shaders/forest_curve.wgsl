@@ -900,7 +900,7 @@ fn emit_segments(
     let r0 = p0.radius * detail_scale;
     let r1 = p1.radius * detail_scale;
     let is_aerial = (seg.flags & 136u) == 136u;
-    let clear = !is_trunk && !is_surface_root;
+    let clear = !is_root && !is_trunk && !is_surface_root;
     let tg = normalize(p1.centre - p0.centre);
 
     let sin_y = tree.sin_cos_mat_h.x;
@@ -1068,7 +1068,7 @@ fn emit_segments(
     if (shoot) {
         let plan=shoot_plan(job,local_seg,seg,p0,p1,r_px0,r_px1,detail_scale);
         emit_shoot(plan,p0,p1,slope0,slope1,s0,tube_sides(r_px1),
-            detail_scale,tree,v_dst,i_dst,job.tree_id,local_limb);
+            detail_scale,tree,v_dst,i_dst,job.tree_id,local_limb,clear);
         return;
     }
     fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);

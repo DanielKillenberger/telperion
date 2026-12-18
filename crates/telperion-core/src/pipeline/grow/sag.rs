@@ -255,8 +255,12 @@ fn sag_into(
             let p = s.parent as usize;
             let p_tip = segs[p].tip_v3();
             let off = sub(b, p_tip);
-            w_dist[p] += w_here;
-            q_dist_tip[p] = add(q_dist_tip[p], add(q_about_base, scale(off, w_here)));
+            let share = s.bearer_share(traits);
+            w_dist[p] += share * w_here;
+            q_dist_tip[p] = add(
+                q_dist_tip[p],
+                scale(add(q_about_base, scale(off, w_here)), share),
+            );
         }
     }
 
@@ -288,7 +292,23 @@ fn sag_into(
         } else {
             let p = s.parent as usize;
             let local_off = sub(b, segs[p].base_v3());
-            (rots[p], add(bases[p], mat_vec(&rots[p], local_off)))
+            let mut rot = rots[p];
+            let mut pos = add(bases[p], mat_vec(&rot, local_off));
+            if s.flags & super::arena::FLAG_STOOL != 0 {
+                let w = super::trait_curves::smoothstep(0., 0.5, traits.basal_stool_spread);
+                pos = add(scale(pos, 1. - w), scale(b, w));
+                // The collar inherits a fraction of the bearer's rotation,
+                // preserving lengths even midway through the transfer.
+                let skew = [
+                    rot[2][1] - rot[1][2],
+                    rot[0][2] - rot[2][0],
+                    rot[1][0] - rot[0][1],
+                ];
+                let trace = rot[0][0] + rot[1][1] + rot[2][2];
+                let angle = norm(skew).atan2_fixed(trace - 1.);
+                rot = rot_axis_angle(unit_or(skew, [1., 0., 0.]), angle * (1. - w));
+            }
+            (rot, pos)
         };
 
         let d_unbent = sub(t, b);

@@ -234,6 +234,11 @@ pub struct Tree {
     /// single-stem or dormant presets keep their exact surface socket geometry.
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) basal_reiters: Vec<u32>,
+    /// Posed cane collars keyed by the first node of each new axis.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) basal_feet: Vec<(u32, Vec3)>,
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) stool_spread: f64,
     /// Continuous basal-clump maturity `∈ [0, 1]` computed from spring-weighted
     /// basal stem radii relative to structural collar wood radius prior to
     /// supernatural scaling (`None` when dormant or on hand-built trees).
@@ -291,6 +296,31 @@ impl Tree {
             .flat_map(|c| &c.bearers)
             .flat_map(|b| &b.spans)
             .map(|s| s.node as usize)
+    }
+
+    /// Fraction of a socket's bark and support still shared with its parent.
+    pub(crate) fn socket_share(&self, node: usize) -> f64 {
+        if self.cane_foot(node).is_some() {
+            1. - crate::math::smoothstep(0., 0.5, self.stool_spread)
+        } else {
+            1.
+        }
+    }
+
+    pub(crate) fn grounded_cane(&self, node: usize) -> bool {
+        self.stool_spread >= 0.5 && self.cane_foot(node).is_some()
+    }
+
+    /// Ground attachment of a spreading basal shoot, in tree coordinates.
+    pub fn cane_foot(&self, node: usize) -> Option<Vec3> {
+        if self.basal_feet.is_empty() {
+            return None;
+        }
+        let k = self
+            .basal_feet
+            .binary_search_by_key(&u32::try_from(node).ok()?, |pair| pair.0)
+            .ok()?;
+        Some(self.basal_feet[k].1)
     }
 
     /// Whether `node` is the first node of a basal reiteration birth (`basitony > 0`).

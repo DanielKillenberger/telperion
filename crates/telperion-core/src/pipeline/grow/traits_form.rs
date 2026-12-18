@@ -248,6 +248,12 @@ crate::catalogue::rows! {
             wire: 401, check: value(Site::Traits, 45, "crownArrest"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Share of basal renewal supported by the root crown. Raise with basitony to spread independently rooted canes across the soil.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub basal_stool_spread: f64 = "basalStoolSpread" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 430, check: value(Site::Traits, 46, "basalStoolSpread"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -300,6 +306,7 @@ impl Default for FormTraits {
             crown_clear_strength: 0.0,
             opposite_branching: 0.0,
             basitony: 0.0,
+            basal_stool_spread: 0.0,
             crown_arrest: 0.0,
         }
     }

@@ -79,5 +79,7 @@ mod parenchyma_tests;
 mod side_light_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod sky_visibility_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod stool_tests;
 #[cfg(test)]
 mod umbellate_tests;

@@ -293,12 +293,26 @@ fn branch_run(
         away,
     );
     let pw = stool::parenchyma_swell_weight(tree);
+    let foot = tree.cane_foot(first);
+    let w = if foot.is_some() {
+        smoothstep(0., 0.5, tree.stool_spread)
+    } else {
+        0.
+    };
+    let base_d = distance[attach] * (1. - w);
+    let grade = foot.map_or(0., |p| p.y * w);
     let (p0, r0) = if is_basal_stem {
         let sink_down = (1.25 * pr).min(attach_pos.y.max(0.0));
         let p_sink = Vec3::new(attach_pos.x, attach_pos.y - sink_down, attach_pos.z);
         let contained = 0.94 * inscribed / (1.0 + depth);
         let r_sink = (nodes[first].start_radius * stem_swell).min(contained) * flare(p_sink.y);
-        (p_sink, r_sink)
+        if let Some(foot) = foot {
+            // The shared skirt gives way to each cane's own section at grade.
+            let radius = nodes[first].start_radius * flare(foot.y - grade);
+            (p_sink + (foot - p_sink) * w, r_sink + (radius - r_sink) * w)
+        } else {
+            (p_sink, r_sink)
+        }
     } else {
         let sink = (params.fork_socket * pr).min(params.socket_containment * inscribed);
         let contained = (inscribed * inscribed - sink * sink).max(0.0).sqrt() / (1.0 + depth);
@@ -311,19 +325,18 @@ fn branch_run(
     samples.push(Sample {
         p: p0,
         r: r0,
-        d: distance[attach],
+        d: base_d,
         sky_vis: tree.node_sky_visibility(attach) as f32,
     });
     for (k, (&i, girth)) in path_nodes.iter().zip(girths).enumerate().skip(1) {
-        let swelling =
-            1.0 + (swell - 1.0) * (-(distance[i] - distance[attach]) / pr.max(1e-9)).exp_fixed();
+        let swelling = 1.0 + (swell - 1.0) * (-(distance[i] - base_d) / pr.max(1e-9)).exp_fixed();
         let (mut shift, mut extra) = relief(tree, pinned, path_nodes, distance, swell, k);
         if stool_w > 0.0 {
             let keep = 1.0 - stool_w;
             shift = shift * keep;
             extra *= keep;
         }
-        let mut r_k = (girth * swelling + extra) * flare(nodes[i].position.y);
+        let mut r_k = (girth * swelling + extra) * flare(nodes[i].position.y - grade);
         if is_basal_stem && stool_w == 0.0 && k == 1 && r_k > r0 {
             r_k = r0;
         } else if !is_basal_stem && pw > 0.0 && k == 1 && r_k > r0 {

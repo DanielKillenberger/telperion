@@ -97,7 +97,7 @@ export interface Parameter {
   /** Who reads it, from the stages the catalogue names: the direct build, only the removed growth path, or no production stage. */
   reach: \"mature\" | \"growth\" | \"deprecated\";
   group: Group;
-  /** The tuning dial's window and small step, where the row offers one. */
+  /** Tuning window and small step for this parameter, where available. */
   dial?: { window: [number, number]; step: number };
 }
 

@@ -34,6 +34,7 @@ pub(super) struct Plan {
     /// Whether it is a trunk's run, whose buried foot stands below the
     /// ground (`emit`).
     pub(super) trunk: bool,
+    pub(super) grounded: bool,
     /// Whether it is a surface root run, exempt from the `y = 0` clamp and
     /// shaped by the root oval rule.
     pub(super) root: bool,
@@ -152,6 +153,7 @@ impl Curve {
                 rings,
                 first: run.first,
                 trunk: run.trunk,
+                grounded: run.independent_stem(),
                 root: run.root,
                 aerial: run.aerial,
             }));
@@ -328,6 +330,7 @@ impl Curve {
             rings,
             first: run.first,
             trunk: run.trunk,
+            grounded: run.independent_stem(),
             root: run.root,
             aerial: run.aerial,
         }))

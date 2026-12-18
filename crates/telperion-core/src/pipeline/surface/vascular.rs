@@ -76,10 +76,14 @@ pub(super) fn prepare(
             continue;
         }
         let parent = &paths.runs[child.parent];
-        let base = paths.nodes[parent.start];
+        let base =
+            distance[paths.nodes[parent.start]] * tree.socket_share(paths.nodes[parent.start + 1]);
         let node = paths.nodes[child.start];
         let b = tree.nodes[paths.nodes[child.start + 1]].start_radius;
-        if b > 0.025 && distance[node] - distance[base] > 0.05 {
+        if b > 0.025
+            && distance[node] - base > 0.05
+            && !tree.grounded_cane(paths.nodes[child.start + 1])
+        {
             children.push(child);
         }
     }
@@ -113,7 +117,7 @@ pub(super) fn prepare(
             |i| paths.straight_into(id, i),
         );
         let offset = samples.len() - (parent.end - parent.start);
-        let base = paths.nodes[parent.start];
+        let base = samples[offset].d;
         let r0 = samples[offset].r.max(0.06);
         let start = strands.len();
         for child in group {
@@ -128,10 +132,11 @@ pub(super) fn prepare(
             } else {
                 0.
             };
-            let length = distance[node] - distance[base];
+            let length = distance[node] - base;
             let radius = tip.start_radius;
             let share = (radius / r0).min(1.);
             let flux = (18. * share * share).min(4.)
+                * tree.socket_share(paths.nodes[child.start + 1])
                 * smoothstep(0.09, 0.25, share)
                 * smoothstep(0.025, 0.065, radius)
                 * smoothstep(0.05, 0.65, length)

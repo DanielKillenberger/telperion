@@ -102,6 +102,7 @@ impl GrowthTraits {
             crown_clear_strength: f.crown_clear_strength,
             opposite_branching: f.opposite_branching,
             basitony: f.basitony,
+            basal_stool_spread: f.basal_stool_spread,
             crown_arrest: f.crown_arrest,
             roots: self.roots,
         }
@@ -276,6 +277,7 @@ pub struct Traits {
     pub crown_clear_strength: f64,
     pub opposite_branching: f64,
     pub basitony: f64,
+    pub basal_stool_spread: f64,
     pub crown_arrest: f64,
     pub roots: RootTraits,
 }

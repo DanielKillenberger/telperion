@@ -283,6 +283,25 @@ pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs) -> Result<()> {
 /// read once, into each stage's own input. A field's grid is checked
 /// before any stage runs.
 pub fn build(family: &Family, request: Request) -> Result<Built> {
+    build_at(family, request, None)
+}
+
+/// As `build`, seating spreading cane collars at the supplied terrain height
+/// in tree-local metres. The central collar defines the origin. Aerial
+/// roots on spreading shrubs follow the terrain. The root plate stays level.
+pub fn build_on_ground(
+    family: &Family,
+    request: Request,
+    ground: &(dyn Fn(f64, f64) -> f64 + Sync),
+) -> Result<Built> {
+    build_at(family, request, Some(ground))
+}
+
+fn build_at(
+    family: &Family,
+    request: Request,
+    ground: Option<&(dyn Fn(f64, f64) -> f64 + Sync)>,
+) -> Result<Built> {
     if let Some(f) = request.field {
         field::Frame::side(f.n)?;
     }
@@ -290,8 +309,10 @@ pub fn build(family: &Family, request: Request) -> Result<Built> {
     let started = (request.clock)();
     let mut input = GrowInput::of(family)?;
     input.min_wood_radius = request.detail.min_wood_radius;
+    input.ground = ground;
     let mut skeleton = skeleton(input)?;
-    let outputs = from_tree(family, &mut skeleton.tree, request, started)?;
+    let tree = &mut skeleton.tree;
+    let outputs = from_tree(family, tree, request, started)?;
     Ok(Built { skeleton, outputs })
 }
 

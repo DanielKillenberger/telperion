@@ -112,6 +112,10 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
                     continue;
                 }
             }
+            // A cane owns its first ring even when it outgrows the bearer.
+            if tree.cane_foot(i).is_some() {
+                continue;
+            }
             let wider = |k: usize| k == usize::MAX || nodes[i].start_radius > nodes[k].start_radius;
             if wider(widest[at]) {
                 widest[at] = i;

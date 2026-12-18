@@ -385,7 +385,7 @@ pub(super) fn emit_run(
     samples: &[Sample],
     frame: &[(Vec3, Vec3)],
     ring: Ring,
-    (shape, trunk, root, aerial): (Option<&crate::tree::Section>, bool, bool, bool),
+    (shape, trunk, root, aerial, grounded): (Option<&crate::tree::Section>, bool, bool, bool, bool),
     caps: bool,
     mut emit: impl FnMut([f32; 3], [f32; 2], f32),
 ) -> Result<()> {
@@ -402,7 +402,7 @@ pub(super) fn emit_run(
         if !xyz.iter().all(|v| v.is_finite()) {
             return Err(Error::InvalidInput("surface float32 position overflow"));
         }
-        if !trunk && !root {
+        if !trunk && !root && !grounded {
             clear(&mut xyz);
         }
         emit(xyz, coord, sky_vis);

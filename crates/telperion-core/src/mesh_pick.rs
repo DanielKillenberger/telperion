@@ -169,7 +169,9 @@ impl Wood {
                 let node = &tree.nodes[k + step];
                 let Some(parent) = node.parent else { continue };
                 pieces.push(Piece {
-                    a: tree.nodes[parent as usize].position,
+                    a: tree
+                        .cane_foot(k + step)
+                        .unwrap_or(tree.nodes[parent as usize].position),
                     b: node.position,
                     radius: node.radius,
                     segment,

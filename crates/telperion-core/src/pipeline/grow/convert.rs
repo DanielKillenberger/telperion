@@ -3,7 +3,7 @@
 //! light-guided meso-twigs + `CarriedCrown`, and applies `/supernatural` scale, flowering,
 //! and `/skeleton/bias/supernatural` writhe/spiral displacement. Zero species branches.
 
-use super::arena::{try_mark_main_stem, Arena, FLAG_SEVERED};
+use super::arena::{try_mark_main_stem, Arena, FLAG_SEVERED, FLAG_STOOL};
 use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 pub(crate) use super::propose::continuation_key;
@@ -378,6 +378,7 @@ pub fn convert_to_tree_parts(
         0.0,
         None,
         None,
+        None,
     )
 }
 
@@ -400,6 +401,7 @@ fn convert_parts(
     season: SeasonPose,
     min_wood_radius: f64,
     old_wood: f64,
+    ground: Option<&(dyn Fn(f64, f64) -> f64 + Sync)>,
     mut owners: Option<&mut Vec<u32>>,
     sky_env: Option<(&[ExternalCanopy], &Arc<[Occluder]>)>,
 ) -> Result<Tree> {
@@ -418,6 +420,7 @@ fn convert_parts(
         Vec::new()
     };
     let mut basal_stations: Vec<(u32, f64, f64)> = Vec::new();
+    let mut basal_feet = Vec::new();
     let mut basal_reiters: Vec<u32> = Vec::new();
     let mut max_basal_eff_r = 0.0_f64;
     if has_reiter {
@@ -435,6 +438,14 @@ fn convert_parts(
             }
         }
         if total_basal > 0 {
+            if traits.basal_stool_spread > 0. {
+                basal_feet
+                    .try_reserve(total_basal)
+                    .map_err(|_| Error::Memory {
+                        store: "skeleton",
+                        needed: (total_basal * std::mem::size_of::<(u32, Vec3)>()) as u64,
+                    })?;
+            }
             basal_reiters
                 .try_reserve(total_basal)
                 .map_err(|_| Error::Memory {
@@ -471,7 +482,11 @@ fn convert_parts(
                 } else {
                     t_raw
                 };
-                basal_stations.push((pu as u32, t_station, segs[i].section));
+                basal_stations.push((
+                    pu as u32,
+                    t_station,
+                    segs[i].section * segs[i].bearer_share(traits),
+                ));
             }
             basal_stations.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
         }
@@ -580,7 +595,7 @@ fn convert_parts(
             let mut c = first_child[i];
             while c != u32::MAX {
                 let ci = c as usize;
-                if segs[ci].section > best_sec {
+                if segs[ci].flags & FLAG_STOOL == 0 && segs[ci].section > best_sec {
                     best_sec = segs[ci].section;
                     best_child[i] = c;
                 }
@@ -645,7 +660,10 @@ fn convert_parts(
         };
         let raw_p0 = to_yup(pose.bases[i]);
         let raw_p1 = to_yup(pose.tips[i]);
-        let (mut p0, shifted) = if s.parent != u32::MAX && seg_elong[s.parent as usize] < 1.0 {
+        let (mut p0, shifted) = if s.flags & FLAG_STOOL == 0
+            && s.parent != u32::MAX
+            && seg_elong[s.parent as usize] < 1.0
+        {
             // Keep same-year children attached strictly along their parent's
             // current shortened span; skip lateral buds not yet reached by the
             // elongating parent shoot.
@@ -728,7 +746,9 @@ fn convert_parts(
                 }
                 par_node = best;
                 if basal_anchor && !shifted {
-                    p0 = nodes[best as usize].position;
+                    if s.flags & FLAG_STOOL == 0 {
+                        p0 = nodes[best as usize].position;
+                    }
                     if best != last {
                         is_lateral = true;
                     }
@@ -932,6 +952,9 @@ fn convert_parts(
             }
             if has_reiter && st == 1 && is_basal_birth[i] {
                 basal_reiters.push(idx);
+                if s.flags & FLAG_STOOL != 0 {
+                    basal_feet.push((idx, p0 * scale));
+                }
                 let sf = smoothstep(0.01, 0.25, elong);
                 max_basal_eff_r = max_basal_eff_r.max(r_st * sf);
             }
@@ -1029,6 +1052,8 @@ fn convert_parts(
             expansion: 139.0,
         }),
         basal_reiters,
+        basal_feet,
+        stool_spread: traits.basal_stool_spread,
         ..Tree::default()
     };
 
@@ -1128,12 +1153,35 @@ fn convert_parts(
     apply_scale(&mut tree, scale);
     super::storage::tissue(arena, &mut tree, &seg_first_node, &seg_tip_node, age, scale);
     apply_writhe_bias(&mut tree, bias, seed);
+    // Move each rooted axis before placing its buds and aerial roots.
+    let mut lifts = Vec::new();
+    let ground = ground.filter(|_| !tree.basal_feet.is_empty());
+    let support = smoothstep(0., 0.5, traits.basal_stool_spread);
+    let height = |x, z| ground.map_or(0., |sample| sample(x, z) * support);
+    if ground.is_some() {
+        lifts = try_vec(tree.nodes.len(), 0., "cane elevations")?;
+        let mut births = tree.basal_feet.iter_mut().peekable();
+        for (i, node) in tree.nodes.iter_mut().enumerate() {
+            let dy = if let Some((_, foot)) = births.next_if(|pair| pair.0 as usize == i) {
+                let dy = height(foot.x, foot.z);
+                if !dy.is_finite() {
+                    return Err(Error::InvalidInput("non-finite cane elevation"));
+                }
+                foot.y += dy;
+                dy
+            } else {
+                node.parent.map_or(0., |p| lifts[p as usize])
+            };
+            node.position.y += dy;
+            lifts[i] = dy;
+        }
+    }
     if old_wood > 0.0 {
         super::wood_buds::place(
             &mut tree,
             arena,
-            &seg_first_node,
-            &seg_tip_node,
+            (&seg_first_node, &seg_tip_node),
+            &lifts,
             age,
             old_wood,
             traits.phyllotaxis_rad,
@@ -1159,7 +1207,11 @@ fn convert_parts(
                                 canopy.frond_establishment,
                             );
                         }
-                        q * scale
+                        let mut point = q * scale;
+                        if let Some(dy) = lifts.get(seg_first_node[i] as usize) {
+                            point.y += dy;
+                        }
+                        point
                     })
                 }),
                 first: seg_first_node[i],
@@ -1176,7 +1228,7 @@ fn convert_parts(
             &collar,
             seed,
             spans,
-            crate::pipeline::roots::flat_ground,
+            &height as &dyn Fn(f64, f64) -> f64,
         )?
     } else {
         crate::pipeline::roots::layout_roots(
@@ -1220,6 +1272,7 @@ pub(crate) fn tree_from_parts(
         season,
         input.min_wood_radius,
         input.old_wood_flowering,
+        input.ground,
         None,
         None,
     )
@@ -1258,6 +1311,7 @@ pub(crate) fn tree_from_parts_with_env(
         season,
         input.min_wood_radius,
         input.old_wood_flowering,
+        input.ground,
         None,
         Some((external, occluders)),
     )
@@ -1291,6 +1345,7 @@ pub(crate) fn tree_with_owners(
         SeasonPose::summer(),
         input.min_wood_radius,
         input.old_wood_flowering,
+        input.ground,
         Some(&mut owners),
         None,
     )?;
