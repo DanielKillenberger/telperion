@@ -769,6 +769,16 @@ Opposite-decussate leaf pairing share along leaf-bearing shoots (0 alternate/spi
 - checked: Canopy site, rank 17, as invalid input `opposite leaves`
 - blend: linear; tuning: `opposite_leaves` (how far leaves pair opposite at each station with a quarter-turn decussate twist between stations; dormant at zero), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/canopy/axillaryFlush`
+
+Expansion of short leafy shoots in the axils of primary leaves.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Canopy site, rank 18, as invalid input `axillary flush`
+- dormant: no shoot leaves or a crown with rosette fronds
+- blend: linear; tuning: `axillary_flush` (how strongly secondary blades expand in each leaf axil), window its bounds (validated bound), steps 0.15 and 0.3
+
 ### `/canopy/maxInstances`
 
 Hard total budget. Exceeding it returns an error, never partial foliage.

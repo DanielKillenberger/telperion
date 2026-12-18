@@ -200,6 +200,7 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   if (wood.storageParenchyma === undefined) wood.storageParenchyma = 0;
   if (wood.storageFocus === undefined) wood.storageFocus = 0.5;
   if (canopy.oppositeLeaves === undefined) canopy.oppositeLeaves = 0;
+  if (canopy.axillaryFlush === undefined) canopy.axillaryFlush = 0;
   if (canopy.branchRosette === undefined) canopy.branchRosette = 0;
   if (canopy.leafletFanSpread === undefined) canopy.leafletFanSpread = 0;
   if (canopy.leafletFanArc === undefined) canopy.leafletFanArc = 180;

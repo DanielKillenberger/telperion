@@ -631,6 +631,15 @@ crate::catalogue::rows! {
             dial: bounded("opposite_leaves", "how far leaves pair opposite at each station with a \
                 quarter-turn decussate twist between stations; dormant at zero", [0.15, 0.3]),
         },
+        /// Expansion of short leafy shoots in the axils of primary leaves.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub axillary_flush: f64 = "axillaryFlush" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 435,
+            check: input(Site::Canopy, 18, "axillary flush"),
+            applies: "no shoot leaves or a crown with rosette fronds",
+            dial: bounded("axillary_flush", "how strongly secondary blades expand in each leaf axil", [0.15, 0.3]),
+        },
         /// Hard total budget. Exceeding it returns an error, never partial foliage.
         #[cfg_attr(feature = "json", serde(with = "crate::ranges::portable_index"))]
         pub max_instances: usize = "maxInstances" "leaves"
@@ -706,6 +715,7 @@ impl Default for CanopyParams {
             frond_early_share: 0.0,
             spray_flatten: 0.0,
             opposite_leaves: 0.0,
+            axillary_flush: 0.0,
             max_instances: usize::MAX,
         }
     }

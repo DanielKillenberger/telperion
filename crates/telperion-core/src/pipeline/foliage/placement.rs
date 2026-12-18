@@ -149,7 +149,7 @@ fn leaves_on(
                 _ => true,
             };
             if kept {
-                let leaves = organs::leaflets(&station::placement(&p, key, k));
+                let leaves = organs::station_blades(&station::placement(&p, key, k));
                 total = total.checked_add(leaves).ok_or_else(overflow)?;
             }
         }

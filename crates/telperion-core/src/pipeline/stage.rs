@@ -90,15 +90,24 @@ pub(super) fn leaf_element(
                 input.canopy.opposite_leaves,
             )
         };
-        if let Some(n) = count.filter(|&n| n > 1 && pinna::active(&input.canopy, &input.element)) {
+        let flush = foliage::flush(&input.canopy);
+        let expand = flush > 0.;
+        let divided = count.filter(|&n| n > 1 && pinna::active(&input.canopy, &input.element));
+        if expand || divided.is_some() {
             // Both the grouping decision and the site allocator read the
             // undivided leaf, including its original reach along a twig.
             let whole = grouped(raw.clone(), &input.element)?;
             let area =
                 grouping_area.unwrap_or_else(|| super::grow::spray::element_optical_area(&whole));
-            let (reference, _) = spray(whole, Some(area))?;
-            let divided = pinna::divide(raw, &input.element, &input.canopy, n)?;
-            let (drawn, length) = spray(divided, Some(area))?;
+            let (reference, _) = spray(whole.clone(), Some(area))?;
+            let mut leaf = match divided {
+                Some(n) => pinna::divide(raw, &input.element, &input.canopy, n)?,
+                None => whole,
+            };
+            if expand {
+                leaf = super::grow::spray::fascicle(leaf, flush, input.seed)?;
+            }
+            let (drawn, length) = spray(leaf, Some(area))?;
             return Ok((drawn, length, Some(reference)));
         }
         let (drawn, length) = spray(grouped(raw, &input.element)?, grouping_area)?;

@@ -1,0 +1,75 @@
+//! A flush grows between the primary blade (+Y) and the shoot (+Z).
+//! The two outer blades diverge across the shoot and the youngest rises
+//! through their gap. Scale grows from zero without changing the primary.
+use crate::{math::Vec3, rng::Rng};
+
+pub(crate) fn blades(flush: f64, rng: &mut Rng) -> [(Vec3, f64); 3] {
+    let bank = rng.range(-0.16, 0.16);
+    let side = if rng.next_f64() < 0.5 { -1. } else { 1. };
+    [
+        (Vec3::new(bank + side * 0.82, 1., 0.38), flush * 0.75),
+        (Vec3::new(bank - side * 0.96, 1., 0.56), flush * 0.62),
+        (Vec3::new(bank, 1., 1.25), flush * 0.48),
+    ]
+}
+
+#[cfg(test)]
+#[test]
+fn carried_axillary_flush_preserves_spray_allocation_and_levels() {
+    use crate::{mesh, presets::Preset};
+    for (preset, opp, cap) in [
+        (Preset::EuropeanBeech, 1., 0.001),
+        (Preset::NorwaySpruce, 0., 0.),
+        (Preset::EuropeanBeech, 0.4, 0.),
+    ] {
+        let mut f = preset.parameters();
+        f.age = 8.;
+        f.canopy.opposite_leaves = opp;
+        f.traits.form.rosette_leaf_cap = cap;
+        let base = mesh::drawn(&f).unwrap().foliage;
+        assert!(!base.instances.leaves.is_empty());
+        for strength in [0.001, 0.5, 1.] {
+            f.canopy.axillary_flush = strength;
+            let tuft = mesh::drawn(&f).unwrap().foliage;
+            assert_eq!(base.instances.leaves, tuft.instances.leaves);
+            assert_eq!(base.instances.sky_visibility, tuft.instances.sky_visibility);
+            tuft.element.validate().unwrap();
+            assert!(tuft.element.indices.len() > base.element.indices.len());
+            assert_eq!(tuft.element.levels.len(), base.element.levels.len());
+            if cap > 0. {
+                let n = base.element.positions.len();
+                assert_eq!(tuft.element.positions[..n], base.element.positions);
+                for level in &tuft.element.levels {
+                    let span = level.indices.start as usize..level.indices.end as usize;
+                    let per = tuft.element.positions.len() / 4;
+                    for i in 0..4 {
+                        assert!(tuft.element.level_indices[span.clone()]
+                            .iter()
+                            .any(|&v| v as usize / per == i));
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn axillary_flush_below_float_resolution_keeps_sprays_valid() {
+    use crate::{mesh, presets::Preset};
+    let mut f = Preset::NorwaySpruce.parameters();
+    f.age = 8.;
+    f.element.scale_appress = 1.;
+    f.canopy.spray_flatten = 1.;
+    let base = mesh::drawn(&f).unwrap().foliage;
+    for strength in [f64::MIN_POSITIVE, 1e-15, f64::from(f32::EPSILON)] {
+        f.canopy.axillary_flush = strength;
+        let tuft = mesh::drawn(&f).unwrap().foliage;
+        tuft.element.validate().unwrap();
+        assert_eq!(base.instances.leaves, tuft.instances.leaves);
+        assert_eq!(
+            base.element.positions == tuft.element.positions,
+            strength < f64::from(f32::EPSILON)
+        );
+    }
+}

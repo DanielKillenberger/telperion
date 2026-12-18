@@ -60,3 +60,17 @@ pub(super) fn frond_key(stem: u32, serial: i64) -> u32 {
 pub(super) fn placed(p: &CanopyParams, bearer: u32, ordinal: u32) -> CanopyParams {
     placement(p, placement_key(bearer, ordinal))
 }
+
+/// A mixed crown shares its blade with the rosettes.
+pub(crate) fn flush(p: &CanopyParams) -> f64 {
+    if p.rosette_fronds > 0. || p.axillary_flush < f64::from(f32::EPSILON) {
+        0.
+    } else {
+        p.axillary_flush
+    }
+}
+
+/// One primary (possibly compound) and the expanding blades in its axil.
+pub(super) fn station_blades(table: &CanopyParams) -> usize {
+    leaflets(table) + if flush(table) > 0. { 3 } else { 0 }
+}

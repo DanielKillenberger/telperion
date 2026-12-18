@@ -225,6 +225,7 @@ const HELD: &[&str] = &[
     "/element/scaleAppress",
     // opposite-attachment: dormant at 0 across all 12 shipped presets.
     "/canopy/oppositeLeaves",
+    "/canopy/axillaryFlush",
     "/traits/form/oppositeBranching",
     // cambial-storage-parenchyma: no shipped preset deposits any, where
     // both rows are dormant.

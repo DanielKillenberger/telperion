@@ -294,6 +294,11 @@ bounce; leaf interior darkening still multiplies the remaining ambient light.
 All nineteen of those additions default to zero. Zero scale disables mottling;
 zero width disables the margin. A needle stays matte and uniform through its row.
 
+To fill out a leafy shoot, raise `/canopy/axillaryFlush` from 0 to 1.
+A tuft of smaller blades opens in each primary leaf axil. Try it with
+`/canopy/oppositeLeaves` at 1 for paired Rosemary sprigs or at 0 for spiral
+needle clusters. [How the grower places fascicles](docs/pipeline.md#axillary-leaf-fascicles).
+
 In Tree Studio, set `/element/marginRoll` below zero to roll a blade's edges
 under or above zero to roll them upward (−1 to 1). The inner half retains
 the midrib and cup. Raise `/material/leafBackPubescence` from 0 to 1 to

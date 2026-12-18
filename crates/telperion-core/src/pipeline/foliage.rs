@@ -11,6 +11,8 @@ mod cluster;
 mod compound;
 mod crown;
 mod element;
+#[cfg(feature = "geometry")]
+pub(crate) mod fascicle;
 mod leaflet;
 mod levels;
 mod organs;
@@ -58,6 +60,8 @@ pub(crate) use leaflet::leaflets;
 pub(crate) use leaflet::rachis;
 pub use levels::Level;
 pub(crate) use organs::apex;
+#[cfg(feature = "geometry")]
+pub(crate) use organs::flush;
 pub use packed::{withered, Leaf, Reference, WITHERED, WORDS};
 #[cfg(all(test, feature = "geometry"))]
 pub(crate) use placement::leaf_count;
