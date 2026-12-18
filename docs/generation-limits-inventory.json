@@ -3181,12 +3181,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
-    "site": "if seat . y < = 0 . 0 {",
-    "classification": "algorithm",
-    "reason": "A reproductive seat must be above soil."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
     "site": "if step < = 0 . | | delta . length_squared ( ) < 1e - 20 {",
     "classification": "numeric",
     "reason": "A collapsed span has no tangent for the outward direction."
