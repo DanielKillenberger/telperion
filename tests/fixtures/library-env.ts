@@ -18,7 +18,7 @@ export const data = {
 
 export function local(options: Partial<Env> = {}) {
   const sql = new DatabaseSync(":memory:");
-  sql.exec(readFileSync("migrations/0001_init.sql", "utf8"));
+  for (const migration of ["0001_init", "0002_gifts"]) sql.exec(readFileSync(`migrations/${migration}.sql`, "utf8"));
   const objects = new Map<string, Uint8Array>();
   function prepare(query: string) {
     const stmt = sql.prepare(query);

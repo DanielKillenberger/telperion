@@ -1,14 +1,15 @@
+import type { DesignerEnv } from "./gift-design";
 import { Refusal } from "./schema";
 import { upload } from "./upload";
 
-type Result = { results: Record<string, string | number>[]; meta: { changes: number } };
+type Result = { results: Record<string, string | number | null>[]; meta: { changes: number } };
 interface Statement {
-  bind(...args: (string | number)[]): Statement;
+  bind(...args: (string | number | null)[]): Statement;
   run(): Promise<Result>;
   all(): Promise<Result>;
   first(): Promise<Result["results"][number] | null>;
 }
-export interface Env {
+export interface Env extends DesignerEnv {
   DB: { prepare(sql: string): Statement; batch(statements: Statement[]): Promise<Result[]> };
   THUMBS: {
     put(key: string, data: Uint8Array): Promise<unknown>;
