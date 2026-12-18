@@ -70,7 +70,7 @@ struct Varying {
     @location(4) @interpolate(flat) mat_id: u32,
     @location(5) @interpolate(flat) fade: f32,
     // The rest position in the tree's frame and its carving's slot, if any.
-    @location(8) rest: vec3<f32>,
+    @location(8) rest: vec4f,
     @location(9) @interpolate(flat) carve: u32,
 };
 
@@ -175,6 +175,12 @@ fn vertex(
     }
 
     var out: Varying;
+    let slot = carving_slot(tree_id);
+    var offset = 0.0;
+    if (slot != CARVING_NONE && !is_clay()) {
+        offset = carved_offset(slot, position, radius);
+        world_pos += world_nrm * offset;
+    }
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
     out.normal = world_nrm;
     out.world = world_pos;
@@ -190,8 +196,8 @@ fn vertex(
     out.radius_depth_height = vec4<f32>(radius, wood_depth, position.y, charts.share);
     out.mat_id = mat_id;
     out.fade = tree.pos_yaw.w;
-    out.rest = position;
-    out.carve = carving_slot(tree_id);
+    out.rest = vec4f(position, offset);
+    out.carve = slot;
     // INSPECT out.inspection = inspect_wood(u32(tree.crown_min_valid.w) >> 2u, vertex_id, coord.x, select(distance(local_pos, position), 0.0, felled));
     return out;
 }
@@ -367,10 +373,10 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let age = pigment.age;
     var carve: Carve;
     if (in.carve != CARVING_NONE && in.radius_depth_height.x > 0.0) {
-        carve = carve_at(in.carve, in.rest, radius, max(footprint.x, footprint.y));
+        carve = carve_at(in.carve, in.rest.xyz, radius, max(footprint.x, footprint.y), n, in.world, in.rest.w);
         // A far trunk's mean colour carries the carving too, so it reads
         // the same across the Mid/Far fade as up close.
-        pigment.base = mix(pigment.base, carved_colour(pigment.base, carve), carve.amount);
+
     }
 
     // A subpixel shoot has no resolved sides. Integrate down to the
@@ -407,7 +413,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         let sun_cos = max(0.0, dot(n, u.sun_direction.xyz));
         let direct = sun_cos * shadow;
         let ambient = wood_ambient_ibl(n, crown_occ, mat.leaf_front.rgb, sun_cos * map_shadow, ibl_diffuse(n)) * ss.x;
-        mean = pigment.base * pigment.mottle * (ambient + u.sun.rgb * direct);
+        mean = mix(pigment.base, carved_colour(pigment.base, carve), carve.amount) * pigment.mottle * (ambient + u.sun.rgb * direct);
         if (resolved <= 0.0) {
             return vec4f(tone(forest_haze(in.world, mean)), 1.0);
         }

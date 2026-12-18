@@ -138,6 +138,11 @@ fn a_face_carved_into_the_trunk_reads_and_clearing_it_restores_every_byte() {
     // From behind the trunk, the carving is out of sight.
     // The wood fits its tessellation to a new view over its first frame.
     let behind = facing(axis, YAW + std::f64::consts::PI, &carving);
+    // Match the adaptive ring spacing on both sides of this comparison.
+    // The separate clear assertion above checks the original tessellation.
+    renderer
+        .set_trunk_carving(&vec![0; 512 * 512 * 4], carving)
+        .unwrap();
     render(&mut renderer, &behind, SIDE, SIDE).unwrap();
     let back = render(&mut renderer, &behind, SIDE, SIDE).unwrap();
     renderer
@@ -222,5 +227,85 @@ fn a_forest_tree_carries_its_carving_at_mid_and_hero_and_its_neighbour_none() {
         assert!(forest
             .set_tree_trunk_carving(9, &face::face_map(), carving)
             .is_err());
+    }
+}
+
+/// The exact browser-generated maps. Raw inputs and renders stay local.
+#[test]
+#[ignore = "set CARVING_STILLS to the directory with the exported portrait maps"]
+fn portrait_gallery() {
+    let dir = std::path::PathBuf::from(std::env::var("CARVING_STILLS").unwrap());
+    let gpu = common::gpu().expect("portrait proof requires GPU");
+    let family = beech();
+    let tree = mesh::drawn(&family).unwrap();
+    let (axis, radius) = trunk_at(&tree, 1.25);
+    eprintln!("axis {axis:?}, radius {radius}");
+    let carving = TrunkCarving {
+        relief_strength: 1.,
+        burn_strength: 0.2,
+        yaw_center: 1.48,
+        y_min: (1.25 - 1.15 * radius) as f32,
+        y_max: (1.25 + 1.15 * radius) as f32,
+        half_angle: 1.13,
+    };
+    let mut renderer = Renderer::new(gpu.clone(), STILL_FORMAT);
+    renderer.submit(&tree).unwrap();
+    renderer.set_family(&family);
+    renderer.set_view(View::Whole);
+    renderer.set_figure(false);
+    let mut scene = renderer.scene().clone();
+    scene.sun_azimuth = 36.;
+    scene.sun_elevation = 24.;
+    renderer.set_scene(scene.clone());
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Hero),
+        ..Default::default()
+    });
+    let id = forest
+        .add_tree_with_recipe(&tree, family, TreePlacement::new(Vec3::ZERO, 0.))
+        .unwrap();
+    let camera = |angle| {
+        let mut camera = facing(axis, f64::from(carving.yaw_center) + angle, &carving);
+        camera.field_of_view = 24.;
+        camera
+    };
+    let shot = |r: &mut Renderer, name: &str, angle| {
+        let img = render(r, &camera(angle), 640, 640).unwrap();
+        keep(&format!("{name}.png"), &img);
+        img
+    };
+    shot(&mut renderer, "control", 0.);
+    let grazing = shot(&mut renderer, "profile-control", 1.54);
+    for name in ["obama", "harris"] {
+        let map = std::fs::read(dir.join(format!("{name}.rgba"))).unwrap();
+        renderer.set_scene(scene.clone());
+        renderer.set_trunk_carving(&map, carving).unwrap();
+        shot(&mut renderer, &format!("{name}-front"), 0.);
+        shot(&mut renderer, &format!("{name}-angle"), 0.82);
+        let profile = shot(&mut renderer, &format!("{name}-profile"), 1.54);
+        assert!(moved(&grazing, &profile).0 > 800);
+        let mut rake = scene.clone();
+        rake.sun_azimuth = 82.;
+        rake.sun_elevation = 18.;
+        renderer.set_scene(rake);
+        shot(&mut renderer, &format!("{name}-rake"), 0.);
+        renderer.set_scene(scene.clone());
+        renderer
+            .set_trunk_carving(
+                &map,
+                TrunkCarving {
+                    relief_strength: 0.25,
+                    burn_strength: 1.,
+                    ..carving
+                },
+            )
+            .unwrap();
+        shot(&mut renderer, &format!("{name}-burned"), 0.);
+        forest.set_tree_trunk_carving(id, &map, carving).unwrap();
+        keep(
+            &format!("{name}-forest.png"),
+            &forest.render(&camera(0.), 640, 640).unwrap(),
+        );
     }
 }

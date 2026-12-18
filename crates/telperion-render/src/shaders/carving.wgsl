@@ -1,114 +1,107 @@
-// A portrait carved into a trunk's lower bark (`carving.rs`). The map's R is
-// the face's relief, G its wood-burned shading and B the oval it is cut in.
-// The window stands in the tree's own frame: heights above its foot, the
-// angle around the trunk's axis, which runs from `axis.xy` at the window's
-// foot to `axis.zw` at its top, so a leaning or bent bole carries its face
-// where it actually stands. With no carving the table is empty
-// and nothing here is reached.
+// The interpolated vertex height is the origin of the view ray. Only
+// resolve the residual below one mesh cell, avoiding double parallax.
+struct Carve { amount: f32, burn: f32, cavity: f32, grain: f32, slope: vec2f, shade: f32, cut: f32 }
 
-struct CarvingSlot { window: vec4f, style: vec4f, axis: vec4f, owner: vec4u }
-struct CarvingTable { count: vec4u, slots: array<CarvingSlot, 16> }
+fn height_at(uv: vec2f, layer: i32, lod: f32) -> f32 {
+    return carve_height(textureSampleLevel(carving_map, leaf_clamp, uv, layer, lod));
+}
 
-@group(2) @binding(10) var carving_map: texture_2d_array<f32>;
-@group(2) @binding(11) var<uniform> carvings: CarvingTable;
-
-const CARVING_NONE: u32 = 0xFFFFFFFFu;
-// How deep the deepest stroke cuts at full relief, in metres.
-const CARVING_DEPTH: f32 = 0.028;
-const CARVING_TEXELS: f32 = 512.0;
-
-// The slot carved into tree `owner`, or none.
-fn carving_slot(owner: u32) -> u32 {
-    let count = min(carvings.count.x, 16u);
-    for (var i = 0u; i < count; i += 1u) {
-        if (carvings.slots[i].owner.x == owner) { return i; }
+fn tool_hit(uv: vec2f, layer: i32, lod: f32, h: f32, ray: vec2f) -> vec2f {
+    var last = 0.04;
+    var gap = last + h - height_at(uv + ray * last, layer, lod);
+    for (var i = 1; i <= 16; i++) {
+        let z = 0.04 - f32(i) * 0.005;
+        let next = z + h - height_at(uv + ray * z, layer, lod);
+        if (next <= 0.0) {
+            return uv + ray * mix(last, z, saturate(gap / max(gap-next, 1e-6)));
+        }
+        gap = next;
+        last = z;
     }
-    return CARVING_NONE;
+    return uv;
 }
 
-struct Carve { amount: f32, burn: f32, cavity: f32, grain: f32, slope: vec2f }
-
-// The carved surface's height (in units of the cut's depth) at `uv`: the
-// face's relief inside its oval, a step down at the oval's rim.
-fn carve_height(tap: vec4f) -> f32 {
-    return tap.b * (0.75 * tap.r - 0.6);
+// March towards the sun in the local tangent frame. The cylinder
+// recedes quadratically under rays travelling around the bole.
+fn tool_shadow(uv: vec2f, layer: i32, lod: f32, h: f32, sun: vec3f,
+    metres: vec2f, depth: f32, radius: f32) -> f32 {
+    if (sun.z <= 0.0 || depth <= 0.0) { return 0.0; }
+    var horizon = 0.0;
+    for (var i = 1; i <= 28; i++) {
+        let t = f32(i) / 28.0;
+        let dist = metres.y * t * (0.06 + 0.28*t);
+        let offset = dist * sun.xy;
+        let q = uv + offset / metres;
+        if (any(q < vec2f(0.0)) || any(q > vec2f(1.0))) { break; }
+        let rise = (height_at(q, layer, max(lod, t*2.0))-h-0.009)*depth;
+        horizon = max(horizon, (rise - 0.5*offset.x*offset.x/radius)/dist - sun.z);
+    }
+    return 0.93*smoothstep(0.0, 0.23, horizon);
 }
 
-// What slot `slot` carves at the trunk point `rest` (tree frame, before
-// sway), where the bark's radius is `radius` and one pixel spans `pixel`
-// metres. `slope` is the cut surface's rise per metre around the trunk
-// toward the viewer's right, then up it.
-fn carve_at(slot: u32, rest: vec3f, radius: f32, pixel: f32) -> Carve {
+fn carve_at(slot: u32, rest: vec3f, radius: f32, pixel: f32,
+    n: vec3f, world: vec3f, offset: f32) -> Carve {
     var none: Carve;
     let s = carvings.slots[slot];
-    let w = s.window;
-    let span = w.y - w.x;
-    // The bole alone: a limb beside the window stands off the trunk's axis.
-    let r = max(radius, 0.02);
-    let up = saturate((rest.y - w.x) / span);
-    let axis = rest.xz - mix(s.axis.xy, s.axis.zw, up);
-    let on_bole = 1.0 - smoothstep(0.45, 0.8, abs(length(axis) - r) / r);
-    let angle = atan2(axis.y, axis.x) - w.z;
-    let delta = atan2(sin(angle), cos(angle));
-    let uv = vec2f(0.5 - 0.5 * delta / w.w, (w.y - rest.y) / span);
-    if (on_bole <= 0.0 || any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return none; }
+    let chart = carving_chart(s, rest, radius);
+    if (chart.z <= 0.0) { return none; }
     let layer = i32(s.owner.y);
-    let lod = clamp(log2(max(pixel * CARVING_TEXELS / span, 1.0)), 0.0, 9.0);
-    let step = exp2(lod) / CARVING_TEXELS;
+    let span = s.window.y - s.window.x;
+    let metres = vec2f(2.0*s.window.w*radius, span);
+    let depth = carving_scale(s, radius);
+    let lod = clamp(log2(max(pixel*512.0/span, 1.0)), 0.0, 9.0);
+    let tangent = cross(vec3f(0,1,0), n);
+    let right = tangent / max(length(tangent), 0.001);
+    let down = cross(right, n);
+    let view = normalize(u.eye.xyz-world);
+    let ray = vec2f(dot(view,right),dot(view,down)) * depth / (max(dot(view,n),0.32)*metres);
+    var uv = chart.xy;
+    if (lod < 2.0 && depth > 0.0) {
+        uv = tool_hit(uv,layer,lod,offset/depth,ray);
+    }
     let here = textureSampleLevel(carving_map, leaf_clamp, uv, layer, lod);
-    let right = textureSampleLevel(carving_map, leaf_clamp, uv + vec2f(step, 0.0), layer, lod);
-    let left = textureSampleLevel(carving_map, leaf_clamp, uv - vec2f(step, 0.0), layer, lod);
-    let below = textureSampleLevel(carving_map, leaf_clamp, uv + vec2f(0.0, step), layer, lod);
-    let above = textureSampleLevel(carving_map, leaf_clamp, uv - vec2f(0.0, step), layer, lod);
-    let depth = CARVING_DEPTH * (0.25 + 0.75 * s.style.x);
-    // Metres per unit of uv: around the trunk and up it.
-    let metres = vec2f(2.0 * w.w * r, span);
-    let du = (carve_height(right) - carve_height(left)) / (2.0 * step * metres.x);
-    let dv = (carve_height(below) - carve_height(above)) / (2.0 * step * metres.y);
-    let fade = smoothstep(0.0, 0.04, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-    let amount = here.b * on_bole * fade;
-    let recess = max(-carve_height(here), 0.0);
-    // The cut wood's grain runs up the bole, wavering; a pixel wider than
-    // half its period sees the mean.
-    let around = angle * r;
-    let ring = sin(140.0 * around + 2.5 * sin(9.0 * rest.y + 31.0 * around));
-    let grain = ring * (1.0 - smoothstep(0.0015, 0.0035, pixel));
-    return Carve(
-        amount,
-        here.g * s.style.y,
-        1.0 - (0.25 + 0.5 * s.style.x) * recess,
-        grain,
-        depth * vec2f(du, -dv) * on_bole * fade,
-    );
+    if (here.b <= 0.0) { return none; }
+    let step = max(exp2(lod), 2.0)/512.0;
+    let dx = vec2f(step,0);
+    let dy = dx.yx;
+    let east = height_at(uv+dx,layer,lod);
+    let west = height_at(uv-dx,layer,lod);
+    let north = height_at(uv-dy,layer,lod);
+    let south = height_at(uv+dy,layer,lod);
+    let slope = depth * vec2f(east-west,north-south) / (2.0*step*metres);
+    let h = carve_height(here);
+    let gouge = saturate((east+west+north+south-4.0*h)*5.0);
+    let sun = u.sun_direction.xyz;
+    let shade = tool_shadow(uv,layer,lod,h,vec3f(dot(sun,right),dot(sun,down),dot(sun,n)),
+        metres,depth,radius);
+    let x = chart.x*metres.x;
+    let phase = 1200.0*x + 2.5*sin(120.0*x + 13.0*rest.y);
+    let grain = (sin(phase)+0.5*sin(2.3*phase))*(1.0-smoothstep(0.001,0.004,pixel));
+    let cut = saturate(0.42 + 0.3*gouge - h*0.32);
+    return Carve(here.b*chart.z, here.g*(0.18+1.05*s.style.y),
+        1.0-0.19*gouge-0.13*here.g, grain, slope, shade, cut);
 }
 
-// The pale wood the cut exposes, darkened where it is burned.
 fn carved_colour(bark: vec3f, c: Carve) -> vec3f {
-    let inner = mix(vec3f(0.74, 0.56, 0.36), bark, 0.18) * (1.0 + 0.07 * c.grain);
-    let burned = vec3f(0.10, 0.055, 0.03);
-    return mix(inner, burned, saturate(1.15 * c.burn));
+    let inner = bark*vec3f(1.45,1.18,0.95) + vec3f(0.22,0.14,0.07);
+    let wood = mix(bark, inner, c.cut)*(1.0+0.075*c.grain);
+    return mix(wood, wood*vec3f(0.075,0.042,0.022), saturate(c.burn));
 }
 
-// The skin with the carving cut into it: inner wood over the bark, its
-// relief in the normal and its recesses in the occlusion.
 fn carve_skin(skin: WoodSkin, c: Carve, geometric: vec3f) -> WoodSkin {
     var out = skin;
-    let a = c.amount;
-    // Toward the viewer's right as they face the bole, where the map's u grows.
-    let flat = cross(vec3f(0.0, 1.0, 0.0), geometric);
-    let around = flat / max(length(flat), 1e-4);
-    let up = normalize(cross(geometric, around));
-    let smooth_n = normalize(mix(skin.sample.normal, geometric, a));
-    let cut = normalize(geometric - c.slope.x * around - c.slope.y * up);
-    out.sample.normal = normalize(mix(smooth_n, cut, a));
-    out.sample.height = mix(skin.sample.height, 0.0, a);
-    out.sample.cavity = mix(skin.sample.cavity, c.cavity, a);
-    out.colour = mix(skin.colour, carved_colour(skin.colour, c), a);
-    out.rough = mix(skin.rough, 0.62, a);
-    out.cover = mix(skin.cover, 0.0, a);
-    out.visibility = skin.visibility * mix(1.0, c.cavity, a);
-    out.groove = mix(skin.groove, 0.0, a);
-    out.shade = mix(skin.shade, 1.0, a);
-    out.ridge = mix(skin.ridge, 0.0, a);
+    let a = saturate(c.amount - 1.8*c.amount*(1.0-c.amount)*(1.0-skin.sample.cavity));
+    let flat = cross(vec3f(0,1,0),geometric);
+    let around = flat / max(length(flat),1e-4);
+    let up = cross(geometric,around);
+    let cut = normalize(geometric - c.slope.x*around - c.slope.y*up
+        + 0.22*(skin.sample.normal-geometric));
+    out.sample.normal = normalize(mix(skin.sample.normal,cut,a));
+    out.sample.cavity *= mix(1.0,c.cavity,a);
+    out.colour = mix(skin.colour,carved_colour(skin.colour,c),a);
+    out.rough = mix(skin.rough,0.56+0.06*c.grain+0.12*c.burn,0.65*a);
+    out.cover *= 1.0-0.8*a;
+    out.visibility *= mix(1.0,c.cavity,a);
+    out.shade *= 1.0-a*c.shade;
     return out;
 }

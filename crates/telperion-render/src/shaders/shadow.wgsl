@@ -37,12 +37,15 @@ fn figure(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
 @vertex
 fn wood(
     @location(0) position: vec3<f32>,
+    @location(1) normal: vec3f,
+    @location(3) radius: f32,
     @location(4) limb: u32,
 ) -> @builtin(position) vec4<f32> {
     var pos = position;
+    if (carvings.count.x > 0u) { pos += normal * carved_offset(0u,position,wood_radius(radius)); }
     if (wind_domain.z > 0.0 || light.wind.z > 0.0 || light.caster.w > 0.0) {
         let idx = min(limb & 0x00FFFFFFu, arrayLength(&limbs) - 1u);
-        pos = studio_wind(blend_far_wind(position, eval_limb(position, limbs[idx]), light.motion_gust.yzw, light.caster.z), light.motion_trunk.x).pos;
+        pos = studio_wind(blend_far_wind(pos, eval_limb(pos, limbs[idx]), light.motion_gust.yzw, light.caster.z), light.motion_trunk.x).pos;
     }
     return light.matrix * vec4<f32>(pos, 1.0);
 }

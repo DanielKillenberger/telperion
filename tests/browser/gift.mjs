@@ -20,43 +20,8 @@ const FLAGS = [
   '--disable-renderer-backgrounding',
 ];
 
-/** A shaded synthetic portrait drawn in the page: a stand-in selfie, so no real face is used. */
-function portrait() {
-  const c = document.createElement('canvas');
-  c.width = 720; c.height = 900;
-  const g = c.getContext('2d');
-  const bg = g.createLinearGradient(0, 0, 0, 900);
-  bg.addColorStop(0, '#9aa7b0'); bg.addColorStop(1, '#5d6870');
-  g.fillStyle = bg; g.fillRect(0, 0, 720, 900);
-  g.fillStyle = '#3b2a20';
-  g.beginPath(); g.ellipse(360, 360, 230, 270, 0, 0, Math.PI * 2); g.fill();
-  const skin = g.createRadialGradient(320, 380, 40, 360, 450, 260);
-  skin.addColorStop(0, '#f1c9a8'); skin.addColorStop(0.7, '#d9a37f'); skin.addColorStop(1, '#a8714f');
-  g.fillStyle = skin;
-  g.beginPath(); g.ellipse(360, 470, 185, 240, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#3b2a20';
-  g.beginPath(); g.ellipse(360, 270, 200, 95, 0, Math.PI, Math.PI * 2); g.fill();
-  for (const x of [290, 430]) {
-    g.fillStyle = 'rgba(90,50,30,0.35)';
-    g.beginPath(); g.ellipse(x, 435, 52, 30, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#fbf7f2';
-    g.beginPath(); g.ellipse(x, 440, 34, 17, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#3d2a1c';
-    g.beginPath(); g.arc(x, 440, 13, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#3b2a20'; g.lineWidth = 11; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x - 45, 392); g.quadraticCurveTo(x, 372, x + 45, 390); g.stroke();
-  }
-  g.strokeStyle = 'rgba(120,70,45,0.7)'; g.lineWidth = 7;
-  g.beginPath(); g.moveTo(360, 450); g.lineTo(345, 540); g.quadraticCurveTo(360, 556, 382, 540); g.stroke();
-  g.strokeStyle = '#8c3f35'; g.lineWidth = 12;
-  g.beginPath(); g.moveTo(295, 612); g.quadraticCurveTo(360, 660, 425, 612); g.stroke();
-  return new Promise((ok) => c.toBlob(async (b) => {
-    const bytes = new Uint8Array(await b.arrayBuffer());
-    let s = '';
-    for (const v of bytes) s += String.fromCharCode(v);
-    ok(btoa(s));
-  }, 'image/png'));
-}
+const PHOTO = process.env.GIFT_PHOTO;
+if (!PHOTO) throw Error("Set GIFT_PHOTO to a real portrait file. See docs/gift-agent.md.");
 
 const errors = [];
 async function open(browser, url, viewport) {
@@ -78,10 +43,9 @@ async function design(page, chip) {
   await page.waitForTimeout(1500);
 }
 
-async function face(page) {
-  const png = Buffer.from(await page.evaluate(portrait), 'base64');
+async function face(page, photo = PHOTO) {
   await page.getByRole('button', { name: 'Next: your face on the trunk' }).click();
-  await page.locator('input[type=file]:not([capture])').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: png });
+  await page.locator('input[type=file]:not([capture])').setInputFiles(photo);
   await page.getByRole('button', { name: 'Look at the face' }).waitFor({ timeout: 20_000 });
   await page.waitForTimeout(800);
 }
@@ -149,11 +113,16 @@ try {
     await shot(phone, 'phone-1-design');
     await design(phone, 'An ancient, gnarled oak with a wide crown');
     await shot(phone, 'phone-2-grown');
-    await face(phone);
+    await face(phone, process.env.GIFT_PHONE_PHOTO);
     await shot(phone, 'phone-3-face');
+    await phone.setViewportSize({ width: 375, height: 812 });
+    await phone.waitForTimeout(700);
+    await shot(phone, 'phone-4-narrow');
     await phone.close();
   }
 } finally {
   await browser.close();
   console.log(JSON.stringify(result, null, 2));
 }
+
+if (errors.length) process.exitCode = 1;

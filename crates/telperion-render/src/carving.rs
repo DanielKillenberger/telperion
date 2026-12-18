@@ -80,12 +80,37 @@ pub(crate) struct Carvings {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     table: wgpu::Buffer,
+    pub(crate) caster: wgpu::BindGroup,
     /// Owner, layer, window, and the trunk's axis at the window's foot and
     /// top, in table order.
     slots: Vec<(u32, u32, TrunkCarving, [f32; 4])>,
 }
 
 impl Carvings {
+    pub(crate) fn caster_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
+        gpu.device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("carved wood shadow"),
+                entries: &Self::layout_entries(),
+            })
+    }
+
+    fn caster_group(gpu: &Gpu, view: &wgpu::TextureView, table: &wgpu::Buffer) -> wgpu::BindGroup {
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("carved wood shadow"),
+            layout: &Self::caster_layout(gpu),
+            entries: &Self::bindings(view, table),
+        })
+    }
+
+    pub(crate) fn bands(&self) -> [[f32; 4]; MAX_CARVINGS] {
+        let mut bands = [[0.; 4]; MAX_CARVINGS];
+        for (dst, &(tree, _, c, _)) in bands.iter_mut().zip(&self.slots) {
+            *dst = [tree as f32, c.y_min, c.y_max, c.half_angle];
+        }
+        bands
+    }
+
     pub(crate) fn new(gpu: &Gpu) -> Self {
         let (texture, view) = map(gpu, 1, 1, 1);
         let table = gpu.device.create_buffer(&wgpu::BufferDescriptor {
@@ -95,6 +120,7 @@ impl Carvings {
             mapped_at_creation: false,
         });
         let carvings = Self {
+            caster: Self::caster_group(gpu, &view, &table),
             texture,
             view,
             table,
@@ -145,6 +171,7 @@ impl Carvings {
         };
         if grown {
             (self.texture, self.view) = map(gpu, CARVING_SIDE, layers, MIPS);
+            self.caster = Self::caster_group(gpu, &self.view, &self.table);
         }
         upload(gpu, &self.texture, layer, rgba);
         let axis = window_axis(trunk, &carving);
@@ -203,6 +230,7 @@ impl Carvings {
             return false;
         }
         (self.texture, self.view) = map(gpu, 1, 1, 1);
+        self.caster = Self::caster_group(gpu, &self.view, &self.table);
         true
     }
 
@@ -230,7 +258,7 @@ impl Carvings {
         [
             wgpu::BindGroupLayoutEntry {
                 binding: 10,
-                visibility: wgpu::ShaderStages::FRAGMENT,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Texture {
                     sample_type: wgpu::TextureSampleType::Float { filterable: true },
                     view_dimension: wgpu::TextureViewDimension::D2Array,
@@ -252,14 +280,21 @@ impl Carvings {
     }
 
     pub(crate) fn entries(&self) -> [wgpu::BindGroupEntry<'_>; 2] {
+        Self::bindings(&self.view, &self.table)
+    }
+
+    fn bindings<'a>(
+        view: &'a wgpu::TextureView,
+        table: &'a wgpu::Buffer,
+    ) -> [wgpu::BindGroupEntry<'a>; 2] {
         [
             wgpu::BindGroupEntry {
                 binding: 10,
-                resource: wgpu::BindingResource::TextureView(&self.view),
+                resource: wgpu::BindingResource::TextureView(view),
             },
             wgpu::BindGroupEntry {
                 binding: 11,
-                resource: self.table.as_entire_binding(),
+                resource: table.as_entire_binding(),
             },
         ]
     }
@@ -279,12 +314,14 @@ impl crate::Renderer {
         {
             self.shadow.rebind(&self.gpu, &self.atlas);
         }
+        self.sun.forget();
         Ok(())
     }
 
     /// Lets the carving go; the bark draws as it did before it was set.
     pub fn clear_trunk_carving(&mut self) {
         self.atlas.carvings.clear(&self.gpu, 0);
+        self.sun.forget();
     }
 
     /// The trunk's axis point and radius nearest `height` above the foot, in

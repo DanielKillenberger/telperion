@@ -1033,6 +1033,7 @@ impl Renderer {
             wind,
             self.scene.contact_posed,
         );
+        self.wood.carve_band(self.atlas.carvings.bands()[0]);
         let fitted = self.wood.fit(&self.gpu, &lod, size, &light);
         if fitted == Some(true) {
             // The sun's view was made again empty: its map is drawn again.
@@ -1074,13 +1075,19 @@ impl Renderer {
                 View::Leaf => {}
                 // Bare wood casts its own shadow and takes it; the crown that
                 // is not drawn is not in the sun's view either.
-                View::Bare => {
-                    self.wood
-                        .draw_shadow(&mut pass, self.wind_gpu.group(), wind_reuse_wood)
-                }
+                View::Bare => self.wood.draw_shadow(
+                    &mut pass,
+                    self.wind_gpu.group(),
+                    &self.atlas.carvings.caster,
+                    wind_reuse_wood,
+                ),
                 _ => {
-                    self.wood
-                        .draw_shadow(&mut pass, self.wind_gpu.group(), wind_reuse_wood);
+                    self.wood.draw_shadow(
+                        &mut pass,
+                        self.wind_gpu.group(),
+                        &self.atlas.carvings.caster,
+                        wind_reuse_wood,
+                    );
                     self.foliage.draw_shadow(
                         &mut pass,
                         stride,

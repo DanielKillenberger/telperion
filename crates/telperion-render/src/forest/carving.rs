@@ -30,11 +30,23 @@ impl ForestRenderer {
         {
             self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);
         }
+        self.carving_changed();
         Ok(())
     }
 
     /// Lets tree `tree`'s carving go; its bark draws as it did before.
     pub fn clear_tree_trunk_carving(&mut self, tree: usize) {
         self.atlas.carvings.clear(&self.gpu, tree as u32);
+        self.carving_changed();
+    }
+
+    fn carving_changed(&mut self) {
+        let bands = self.atlas.carvings.bands();
+        if bands != self.curve_arena.bands {
+            self.curve_arena.bands = bands;
+            self.curve_arena.invalidate();
+        }
+        self.shadow_state.invalidate();
+        self.near_shadow_state.invalidate();
     }
 }

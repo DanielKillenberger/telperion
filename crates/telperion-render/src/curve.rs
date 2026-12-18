@@ -99,6 +99,7 @@ pub(crate) struct CurveGpu {
     /// What the most any view could ask of this tree rests on.
     demand: Demand,
     shape: [f32; 4],
+    pub(crate) carving: [f32; 3],
     collars: Vec<TrunkCollar>,
     /// The buffers both views write in turn, and each view's own.
     shared: Option<Shared>,
@@ -248,6 +249,7 @@ impl CurveGpu {
             sites: !curve.sites.is_empty() || !curve.fillets.is_empty(),
             count: clusters.len() as u32,
             demand: curve.demand(),
+            carving: [0.; 3],
             shape: [
                 curve.cambial_fluting as f32,
                 curve.spiral_grain as f32,
@@ -451,7 +453,16 @@ impl CurveGpu {
         for f in &mut self.feedback {
             f.read();
         }
-        let held = |b: Budget, f: &Feedback| b.within(f.capacity());
+        let held = |b: Budget, f: &Feedback| {
+            let mut capacity = f.capacity();
+            // Leave room for the newly subdivided band on its first frame.
+            if self.carving[2] > 0.0 {
+                for (cap, extra) in capacity.iter_mut().zip([512, 100_000, 600_000, 0]) {
+                    *cap = cap.saturating_add(extra);
+                }
+            }
+            b.within(capacity)
+        };
         let wanted = [
             held(budget(pixels, nearest[0]), &self.feedback[0]),
             if need_sun {
@@ -646,6 +657,7 @@ impl CurveGpu {
             c[116 + 4 * k] = col.rise.to_bits();
         }
         c[180] = s[3].to_bits();
+        c[181..].copy_from_slice(&self.carving.map(f32::to_bits));
         c
     }
 }

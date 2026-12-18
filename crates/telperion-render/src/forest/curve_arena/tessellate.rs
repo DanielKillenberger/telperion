@@ -40,6 +40,7 @@ pub(super) struct CurveFrameConfig {
     pub max_indices: u32,
     pub max_trees: u32,
     pub culling: u32,
+    pub bands: [[f32; 4]; crate::carving::MAX_CARVINGS],
 }
 
 #[derive(Clone, PartialEq)]
