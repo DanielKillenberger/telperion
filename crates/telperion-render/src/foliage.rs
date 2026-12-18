@@ -3,6 +3,7 @@
 //! buffer the vertex shader reads through the level's own index list; only the
 //! element's f64 positions are narrowed, once per tree, because a vertex
 //! buffer holds f32.
+mod fruit;
 use telperion_core::{foliage::Element, math::Vec3, mesh, surface::Bounds};
 
 use crate::{
@@ -152,7 +153,8 @@ impl FoliagePipelines {
             wind.clone(),
         ];
         let programs = std::sync::Arc::new(Programs {
-            standard: Draw::compile(gpu, &layouts, surface, output, false),
+            light: shadow.light_layout().clone(),
+            standard: Draw::compile(gpu, &layouts, surface, output, None),
             developing: std::sync::OnceLock::new(),
             layouts,
             surface,
@@ -183,6 +185,7 @@ impl FoliagePipelines {
 }
 
 struct Programs {
+    light: wgpu::BindGroupLayout,
     standard: Draw,
     developing: std::sync::OnceLock<Draw>,
     layouts: [wgpu::BindGroupLayout; 4],
@@ -191,6 +194,7 @@ struct Programs {
 }
 
 struct Draw {
+    fruit_shadow: Option<wgpu::RenderPipeline>,
     depth: wgpu::RenderPipeline,
     pipeline: wgpu::RenderPipeline,
     dew: Option<wgpu::RenderPipeline>,
@@ -209,11 +213,14 @@ impl Draw {
         layouts: &[wgpu::BindGroupLayout; 4],
         surface: crate::pass::Surface,
         output: crate::pass::Surface,
-        developing: bool,
+        light: Option<&wgpu::BindGroupLayout>,
     ) -> Self {
         let groups = layouts.each_ref().map(Some);
-        let shader =
-            crate::shaders::module(gpu, "foliage", crate::shaders::foliage_variant(developing));
+        let shader = crate::shaders::module(
+            gpu,
+            "foliage",
+            crate::shaders::foliage_variant(light.is_some()),
+        );
         let buffers = vertex_layout();
         let depth = crate::pass::prepass_pipeline(
             gpu,
@@ -316,6 +323,16 @@ impl Draw {
             "foliage surface fade",
         );
         Self {
+            fruit_shadow: light.map(|layout| {
+                crate::depth_pipeline(
+                    gpu,
+                    &[groups[0], groups[1], Some(layout), groups[3]],
+                    &shader,
+                    "fruit_shadow",
+                    &buffers,
+                    "fruit shadow",
+                )
+            }),
             depth,
             pipeline,
             dew: surface
@@ -352,6 +369,7 @@ impl Draw {
 /// The foliage pipeline, the buffers one tree's crown lives in, and the pass
 /// that decides which level each of its leaves is drawn at.
 pub struct Foliage {
+    fruit: Option<fruit::Fruit>,
     programs: std::sync::Arc<Programs>,
     developing: bool,
     shadow: wgpu::RenderPipeline,
@@ -387,6 +405,7 @@ impl Foliage {
         Self {
             programs: pipelines.programs.clone(),
             developing: false,
+            fruit: None,
             shadow: pipelines.shadow.clone(),
             select: Select::with_shared(gpu, &pipelines.select),
             positions: None,
@@ -416,6 +435,7 @@ impl Foliage {
 
     /// Lets the crown's buffers go: nothing is drawn until the next submit.
     pub(crate) fn release(&mut self) {
+        self.fruit = None;
         self.select.release();
         for held in [
             &mut self.positions,
@@ -476,10 +496,21 @@ impl Foliage {
         self.developing = !foliage.instances.development.is_empty();
         if self.developing {
             let p = &self.programs;
-            p.developing
-                .get_or_init(|| Draw::compile(gpu, &p.layouts, p.surface, p.output, true));
+            p.developing.get_or_init(|| {
+                Draw::compile(gpu, &p.layouts, p.surface, p.output, Some(&p.light))
+            });
         }
         let element = self.drawn(&foliage.element);
+        self.fruit = if foliage
+            .instances
+            .development
+            .iter()
+            .any(|state| state[1] != 0)
+        {
+            fruit::Fruit::new(gpu, &element, self.program().fruit_shadow.as_ref().unwrap())
+        } else {
+            None
+        };
         let crown = self
             .select
             .submit_with_prepared(gpu, foliage, &element, level, masses, limbs);
@@ -619,6 +650,11 @@ impl Foliage {
         self.draw_with_fade(pass, view, wind, false)
     }
 
+    // Include dense solid organs in the depth field that shades the receiving surface.
+    fn prepass(&self, indices: usize) -> bool {
+        self.casts_fruit() || indices as u32 / 3 <= PREPASS_MAX_COARSEST_TRIS
+    }
+
     /// Depth prepass only for prepass-eligible foliage levels (used before SSAO).
     pub(crate) fn draw_depth(
         &self,
@@ -635,9 +671,7 @@ impl Foliage {
             return FrameStats::default();
         };
         let levels = self.select.levels();
-        let has_prepass = levels
-            .iter()
-            .any(|l| (l.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS);
+        let has_prepass = levels.iter().any(|l| self.prepass(l.len()));
         if !has_prepass {
             return FrameStats::default();
         }
@@ -649,7 +683,7 @@ impl Foliage {
         pass.set_pipeline(&self.program().depth);
         let mut draws = 0;
         for (level, range) in levels.iter().enumerate() {
-            if (range.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS {
+            if !self.prepass(range.len()) {
                 continue;
             }
             let Some((arguments, offset)) = self.select.arguments(level) else {
@@ -694,16 +728,12 @@ impl Foliage {
         pass.set_index_buffer(indices.live(), wgpu::IndexFormat::Uint32);
         let mut draws = 0;
         let levels = self.select.levels();
-        let has_plain = levels
-            .iter()
-            .any(|l| (l.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS);
-        let has_prepass = levels
-            .iter()
-            .any(|l| (l.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS);
+        let has_plain = levels.iter().any(|l| !self.prepass(l.len()));
+        let has_prepass = levels.iter().any(|l| self.prepass(l.len()));
         if has_plain {
             pass.set_pipeline(&self.program().plain);
             for (level, range) in levels.iter().enumerate() {
-                if (range.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS {
+                if self.prepass(range.len()) {
                     continue;
                 }
                 let Some((arguments, offset)) = self.select.arguments(level) else {
@@ -719,7 +749,7 @@ impl Foliage {
         if has_prepass {
             pass.set_pipeline(&self.program().pipeline);
             for (level, range) in levels.iter().enumerate() {
-                if (range.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS {
+                if !self.prepass(range.len()) {
                     continue;
                 }
                 let Some((arguments, offset)) = self.select.arguments(level) else {
@@ -922,7 +952,7 @@ impl Foliage {
             .flatten()
             .map(|h| h.buffer().size())
             .sum::<u64>();
-        elem + self.select.bytes()
+        elem + self.select.bytes() + if self.casts_fruit() { 128 } else { 0 }
     }
 
     /// The live placement range, for a caller that wants to see what went up.

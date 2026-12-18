@@ -79,6 +79,22 @@ fn fruit_stalk(axis: vec3f, radial: vec3f, t: f32, stalk: vec2f, load: f32, size
     let button = radial * (1.6 * smoothstep(0.72, 1.0, t) * stalk.x); // FRUIT
     return (bend + button) * flex; // FRUIT
 } // FRUIT
+@group(2) @binding(0) var<uniform> fruit_sun: mat4x4f; // FRUIT
+@vertex // FRUIT
+fn fruit_shadow(@builtin(instance_index) id: u32, @location(0) position: vec3f) -> @builtin(position) vec4f { // FRUIT
+    let words = unit_words(id); // FRUIT
+    let size = unpack4x8unorm(sky_vis_buf[id * 2u]).y; // FRUIT
+    if (size == 0.0 || leaf_withered(words)) { return vec4f(2,2,2,1); } // FRUIT
+    let placement = leaf_transform(words, u.leaf_box_min.xyz, u.leaf_box_extent.xyz); // FRUIT
+    var world = (placement * vec4f(position * size, 1)).xyz; // FRUIT
+    if (u.wind.z > 0.0 || u.contact.x > 0.0) { // FRUIT
+        let seat = unit_seat(unit_rachis(id), u.leaf_box_min.xyz, u.leaf_box_extent.xyz); // FRUIT
+        let idx = min(foliage_limbs[min(id,arrayLength(&foliage_limbs)-1u)], arrayLength(&limbs)-1u); // FRUIT
+        let pose = blend_far_wind(seat, eval_limb(seat, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z); // FRUIT
+        world = pose.pos + qrot(pose.rot, world - seat); // FRUIT
+    } // FRUIT
+    return fruit_sun * vec4f(world, 1); // FRUIT
+} // FRUIT
 @vertex
 fn vertex(
     @builtin(instance_index) instance: u32,
@@ -460,6 +476,10 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     // the light the face reads, with nothing passed through or mirrored.
     if (in.stalk > 0.5) {
         radiance = u.shoot.rgb * (shaded + direct);
+        // Young wood still catches diffuse sky between the fruit and its seat. // FRUIT
+        let grain = fruit_noise(in.world * 510.0, max(length(dpdx_w),length(dpdy_w)) * 510.0); // FRUIT
+        let wood = max(u.shoot.rgb, vec3f(0.12,0.064,0.026)) * (1.0 + 0.52 * grain); // FRUIT
+        radiance = wood * (max(shaded, sky_mean * 0.24 * vol_ambient) + direct); // FRUIT
     }
     if (flower && in.stalk < 0.5) {
         let silk = pow(1.0-saturate(abs(dot(n,eye))),3.0);

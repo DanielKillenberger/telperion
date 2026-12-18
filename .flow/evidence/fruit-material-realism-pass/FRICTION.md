@@ -25,3 +25,7 @@ test early for future foliage changes.
 A resumed timing warmup during GPU tests was also marked contended.
 Scheduling ABBA after all parallel GPU suites would isolate both runs.
 The follow-up has waited over four more minutes for queue admission.
+
+18 Dec 2026 — The receiving-bark regression queued behind other GPU
+work for over three minutes. Saving the baseline test binary first
+lets CPU builds proceed without holding either a GPU or RAM reservation.

@@ -1,0 +1,92 @@
+//! Solid skin alone casts. The usual sparse, cutout draw would use the
+//! reference box of the crown and the first (support only) element level.
+use super::*;
+
+pub(super) struct Fruit {
+    indices: std::ops::Range<u32>,
+    // Both cascades can be recorded before a single queue submission.
+    lights: [(buffer::Owned, wgpu::BindGroup); 2],
+}
+
+impl Fruit {
+    pub(super) fn new(
+        gpu: &Gpu,
+        element: &Element,
+        pipeline: &wgpu::RenderPipeline,
+    ) -> Option<Self> {
+        // bloom::element appends the skin last in each floret level.
+        let range = &element.levels.last()?.indices;
+        let indices = &element.level_indices[range.start as usize..range.end as usize];
+        let start = indices
+            .iter()
+            .position(|&i| element.coords.get(2 * i as usize) == Some(&2.0))?;
+        let layout = pipeline.get_bind_group_layout(2);
+        let lights = std::array::from_fn(|_| {
+            let label = Some("fruit sun");
+            let buffer = buffer::Owned::create(
+                gpu,
+                &wgpu::BufferDescriptor {
+                    label,
+                    size: 64,
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                },
+            );
+            let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label,
+                layout: &layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                }],
+            });
+            (buffer, group)
+        });
+        Some(Self {
+            indices: range.start + start as u32..range.end,
+            lights,
+        })
+    }
+}
+
+impl Foliage {
+    pub(crate) fn casts_fruit(&self) -> bool {
+        self.fruit.is_some()
+    }
+
+    pub(crate) fn fruit_caster_instances(&self) -> u32 {
+        if self.casts_fruit() {
+            self.select.instances()
+        } else {
+            0
+        }
+    }
+
+    pub(crate) fn draw_fruit_shadow(
+        &self,
+        gpu: &Gpu,
+        pass: &mut wgpu::RenderPass<'_>,
+        light: &crate::SunLight,
+        near: bool,
+        wind: &wgpu::BindGroup,
+    ) {
+        let Some(fruit) = &self.fruit else { return };
+        let (buffer, group) = &fruit.lights[usize::from(near)];
+        gpu.queue
+            .write_buffer(buffer, 0, bytemuck::cast_slice(&light.view_projection));
+        pass.set_pipeline(self.program().fruit_shadow.as_ref().unwrap());
+        if !self.select.bind_level(pass, 0) {
+            return;
+        }
+        pass.set_bind_group(2, group, &[]);
+        pass.set_bind_group(3, wind, &[]);
+        pass.set_vertex_buffer(0, self.positions.as_ref().unwrap().live());
+        pass.set_vertex_buffer(1, self.normals.as_ref().unwrap().live());
+        pass.set_vertex_buffer(2, self.coords.as_ref().unwrap().live());
+        pass.set_index_buffer(
+            self.indices.as_ref().unwrap().live(),
+            wgpu::IndexFormat::Uint32,
+        );
+        pass.draw_indexed(fruit.indices.clone(), 0, 0..self.select.instances());
+    }
+}

@@ -108,6 +108,7 @@ fn caster_motion(wind: Option<(u64, f32, f64, f64, f64)>) -> f32 {
 
 #[derive(PartialEq)]
 struct ShadowKey {
+    fruit: Vec<usize>,
     revision: u64,
     light: Light,
     wind: Option<(u64, f32, f64, f64, f64)>,
@@ -176,6 +177,7 @@ impl ShadowState {
         &mut self,
         trees: &[ForestTree],
         rows: &[ForestTreeGpu],
+        fruit: &[usize],
         revision: u64,
         wind_revision: u64,
         wind_time: f32,
@@ -217,6 +219,7 @@ impl ShadowState {
             })
             .collect();
         let key = ShadowKey {
+            fruit: fruit.to_vec(),
             revision,
             light,
             wind,
@@ -226,7 +229,8 @@ impl ShadowState {
         // single leaf. Compare against the last rendered map (never the
         // previous request) so sub-leaf motion cannot accumulate drift.
         self.reused = self.key.as_ref().is_some_and(|old| {
-            old.revision == key.revision
+            old.fruit == key.fruit
+                && old.revision == key.revision
                 && old.light == key.light
                 && old.wind == key.wind
                 && old.casters.len() == key.casters.len()

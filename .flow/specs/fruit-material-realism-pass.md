@@ -23,11 +23,15 @@ surface wear and attachment read through the light at close range.
 - **R4** Obtain Piniburger Gemini 4 Neon SHIP, open a draft against master
   and verify all 14 checks. Leave independent Astra visual QA and Daniel's
   sign-off to the host. No merge.
+- **R5** After independent visual veto V1/V2, cast solid fruit onto bark
+  in Hero and promoted Forest trees. Check Jabuticaba and Cacao contact
+  and Cacao stalk light. Shed fruit and flower-only Yoshino must add no
+  shadow draw. Repeat paired shots and live checks before independent QA.
 
 ## Boundaries
 
-Only shared procedural material math, generated HLSL and active foliage
-shading. No parameters, growth, mesh, wire or preset changes. Existing
+Shared procedural material math, generated HLSL and active foliage
+shading, plus the host-requested depth and shadow passes for R5. No parameters, growth, mesh, wire or preset changes. Existing
 seed variation and the same developing organ supply every study.
 
 ## Decision Context
@@ -36,8 +40,15 @@ Main Codex builds at the operator's request. The #276 captures at e54188dab
 show repeated white spots on berries and smooth highlights on both larger
 round fruit. Use 19192a79b as the dormant control to exclude #275's intervening
 wood renderer changes. Repeat the original five ABBA blocks on Yoshino seed 1
-and compare the medians of ten total GPU p50s per binary. Reuse screen
-occlusion for contact, so shading follows visible neighbours.
+and compare the medians of ten total GPU p50s per binary. The host accepted the recorded +0.25 µs as
+noise and waived the longer rerun.
+
+The first independent review approved the skin but found unchanged bark.
+With the same tree and only skin scale zeroed, the pre-fix map gained
+no closer texels when fruit was restored. The ordinary cutout draw uses
+the crown box and a support-only level. Draw the actual skin index range
+at its packed scale from the organ frame instead. Include dense organs
+in the existing contact depth pass while fruit is present.
 
 [Verification and matched images](../evidence/fruit-material-realism-pass/RESULT.md)
 record the results and limits. [Friction](../evidence/fruit-material-realism-pass/FRICTION.md)
