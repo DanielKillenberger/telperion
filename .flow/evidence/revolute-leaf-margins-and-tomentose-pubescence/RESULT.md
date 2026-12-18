@@ -1,6 +1,6 @@
 # Rolled blade margins and felted undersides
 
-18 Dec 2026. Compared with `7ab80d9497f1f8d73c7cdffbba374cf78c653574`. Code review reached SHIP on `a1d94bd95`. The operator chose Main Codex Astra 6.3 for implementation and Piniburger Gemini 4 Neon for review. The independent visual verdict belongs to the host.
+18 Dec 2026. Compared with `7ab80d9497f1f8d73c7cdffbba374cf78c653574`. Code review reached SHIP on `a1d94bd95` and the subsequent harness review returned SHIP on `3b2cfddd8`. The operator chose Main Codex Astra 6.3 for implementation and Piniburger Gemini 4 Neon for review. The independent visual verdict belongs to the host.
 
 ## Margin roll
 
@@ -14,9 +14,19 @@ The [UE 5.9 Vulkan control run](UE.jpg) passed the automated checks including 80
 
 ## Botanical views
 
-[Two seeds](SHRUBS.jpg) and [one blade from each family](BLADES.jpg) show rosemary, rhododendron and olive, top to bottom. The seed columns are 1 and 7. Blade columns show the upper and lower faces. These are in-memory study families. Rosemary uses a narrow blade with rolled green lips and a pale underside. Olive blades overlap in the shoot view, so the isolated pair shows the margin separately. The close-ups show material contrast more clearly than wax highlights. No new preset ships.
+[Two seeds](SHRUBS.jpg) and [one blade from each family](BLADES.jpg) show rosemary, rhododendron and olive, top to bottom. The seed columns are 1 and 7. Blade columns show the upper and lower faces. These are in-memory study families. Rosemary uses a narrow blade with rolled green lips and a pale underside. Olive now shows separate, smooth lanceolate blades and their short stalks. The close-ups show material contrast more clearly than wax highlights. No new preset ships.
 
-For the 33 native 1024×1024 PNGs, build the `leaf_felt` test with the ci profile. Set `FELT_GALLERY` to an existing directory and run its binary with `--include-ignored --test-threads 1`. The local path is `raw/gallery5/`. The neutral grazing view is `roll-3.png`. Unreal controls and detail images are in `raw/ue-final/` and `raw/ue-felt-final/`.
+For the 33 native 1024×1024 PNGs, build the `leaf_felt` test with the ci profile. Set `FELT_GALLERY` to an existing directory and run its binary with `--include-ignored --test-threads 1`. The local path is `raw/gallery-final/`. The neutral grazing view is `roll-3.png`. Unreal controls and detail images are in `raw/ue-final/` and `raw/ue-felt-final/`.
+
+### Evidence revision after independent visual QA
+
+The first verdict vetoed the rosemary and olive sprays and requested active rolled leaves in both UE and Forest. The revised study uses a mixed crown (0.001 m² rosette capacity) so the generator places individual leaves at opposite stations. Rosemary is five years old with 19 × 3.6 mm blades and density 0.85. Olive is eight with 68 × 14 mm blades, 5 mm petioles and density 0.40. These changes apply only to the two shoot studies. Both rhododendron images and all six isolated blades retained the original SHA-256 values. The original roll and felt controls are unchanged.
+
+[UE 5.9 Vulkan](UE-ROLL.jpg) and [Forest](FOREST-ROLL.jpg) show grazing, lower and upper views in columns. The rows are neutral, revolute and involute (0, −0.9, +0.75), with underside density 0.94. At −0.9 the green lip encloses the silver channel. At +0.75 the edge turns onto the upper face. The angles and lighting differ by engine. These comparisons test the direction of roll and the face assignment.
+
+- Forest used the ignored `forest_roll` test and `shrubs` on an RTX 3080. All nine isolated shots and the first rosemary view asserted one batched Mid tree, exercising the on-demand material. The second rosemary view asserted one promoted Hero tree. Fine wood is less resolved at forced Mid. The eleven PNGs are in `raw/forest-roll-final/`.
+- For live UE, the component accepts preset IDs. An isolated archive of 9a1338660 under `raw/roll-stage/` supplied three temporary copies of Ordinary to the FFI build. Only study values and capture framing differed. No revised presets or plugin binaries ship. All three used age 8 and seed 42, rosette leaf capacity 1, thickness 2.3, gloss 0.95, zero form and chroma variation, and front linear RGB (0.018, 0.078, 0.028). The 115 × 46 mm blade with 7 mm petiole, 16 axial and 32 cross segments, zero cup and curl matched the Forest geometry. The QA commandlet framed one unscaled instance at 100 cm with WPO off. Aim (0, 0, 106.1) cm, upper and lower offsets (±14, 0, 0) at 81° horizontal FOV and lower grazing offset (−5, 1, −12) at 53°. Each run recorded three successful captures and zero commandlet errors. Two Vulkan bindless warnings and the 512-byte image warning at teardown also occur in the standard control. Nine 1280×720 PNGs are in `raw/ue-roll-final/`.
+- The original production code, package sizes, dormancy comparisons and single post-specialization ABBA remain unchanged. The host accepted the 3 µs Forest increase for this draft given the 7–9 µs within-pair spread.
 
 ## Tree Studio
 
@@ -56,7 +66,7 @@ Forest exceeds the requested 0% limit by 3 µs. All four [Hero controls](CONTROL
 
 Both guards passed, as did package build, artifact budgets, type checking, 674 JavaScript tests, and Rust formatting. Wasm is 1,322,571 bytes and three.js is 15,973 under unchanged limits.
 
-The full gate on 6cac7bbe2 ran 1,395 Rust tests in 977.365 s, 1,388 passed and seven failed. The frozen geometry fixture now asserts zero for the new missing field before checking every original field. Its focused rerun passed. All six renderer failures reproduced with unmodified assertions on an isolated ci-profile build of 7ab80d949 with its own target directory.
+The no-geometry suite passed 183 tests. The full gate on 6cac7bbe2 ran 1,395 Rust tests in 977.365 s, 1,388 passed and seven failed. The frozen geometry fixture now asserts zero for the new missing field before checking every original field. Its focused rerun passed. All six renderer failures reproduced with unmodified assertions on an isolated ci-profile build of 7ab80d949 with its own target directory.
 
 | Check | Same result on base and branch |
 |---|---|
