@@ -167,6 +167,10 @@ export interface Family {
     apicalTuft: number;
     /** Fraction of grown height over which shoots shed basal foliage. The lowest fifth is bare. Retention and leaf size rise toward the top of the zone. Zero preserves every station. */
     basalShedding: number;
+    /** Share of foliage retained directly on young stems as lateral twigs recede. */
+    caulineStemShare: number;
+    /** Outward opening of mature needles while new needles cup the shoot tip. */
+    leafSplay: number;
     /** Hard total budget. Exceeding it returns an error, never partial foliage. */
     maxInstances: number;
   };
@@ -900,6 +904,8 @@ export interface Family {
       basalBudRelease: number;
       /** Outward growth at emergence of the seedling and basal canes before gravitropic recovery. Dormant at zero. */
       basalDecumbency: number;
+      /** Tendency for upper lateral buds and extending shoots to turn toward the sky. */
+      shootOrthotropy: number;
     };
     roots: {
       /** Share of stem bending capacity carried by surface lateral roots; dormant at zero. */
@@ -1040,13 +1046,15 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/canopy/axillaryFlush", label: "axillary flush", kind: "real", optional: false, meaning: "Expansion of short leafy shoots in the axils of primary leaves.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no shoot leaves or a crown with rosette fronds", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
   { path: "/canopy/apicalTuft", label: "apical tuft", kind: "real", optional: false, meaning: "Share of active shoot growth at free leafy tips. Rising values taper fine terminal wood and tuck smaller emerging leaves along the axis.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
   { path: "/canopy/basalShedding", label: "basal shedding", kind: "real", optional: false, meaning: "Fraction of grown height over which shoots shed basal foliage. The lowest fifth is bare. Retention and leaf size rise toward the top of the zone. Zero preserves every station.", unit: "share of height", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.05 } },
+  { path: "/canopy/caulineStemShare", label: "cauline stem share", kind: "real", optional: false, meaning: "Share of foliage retained directly on young stems as lateral twigs recede.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.3 } },
+  { path: "/canopy/leafSplay", label: "leaf splay", kind: "real", optional: false, meaning: "Outward opening of mature needles while new needles cup the shoot tip.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.3 } },
   { path: "/canopy/maxInstances", label: "max instances", kind: "count", optional: false, meaning: "Hard total budget. Exceeding it returns an error, never partial foliage.", unit: "leaves", low: 1, high: 18446744073709552000, lowOpen: false, zero: false, applies: "", reach: "mature", group: "advanced" },
   { path: "/element/connectorLength", label: "connector length", kind: "real", optional: false, meaning: "Metres of petiole or woody peg below the blade, excluded from unit dimensions. Every element carries one.", unit: "m", low: 0.000001, high: 1000, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [0.000001, 0.0325], step: 0.005 } },
   { path: "/element/length", label: "length", kind: "real", optional: false, meaning: "Blade/needle longitudinal extent, excluding connector, in metres.", unit: "m", low: 0.0001, high: 1000, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0.0001, 1000], step: 0.025 } },
   { path: "/element/width", label: "width", kind: "real", optional: false, meaning: "The blade's greatest width in metres, across the midrib. Raising it makes every leaf broader.", unit: "m", low: 0.0001, high: 1000, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0.0001, 1000], step: 0.015 } },
   { path: "/element/widestAt", label: "widest at", kind: "real", optional: false, meaning: "Where the blade is widest, as a share of the way from its base to its tip. Raising it carries the widest point toward the tip.", unit: "share of the blade", low: 0.05, high: 0.95, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [0.05, 0.95], step: 0.15 } },
   { path: "/element/baseFullness", label: "base fullness", kind: "real", optional: false, meaning: "How fast the blade fills out above its stalk. Raising it draws the base in, so the leaf reads wedge-shaped rather than rounded.", unit: "-", low: 0.2, high: 8, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [0.2, 8], step: 0.15 } },
-  { path: "/element/tipSharpness", label: "tip sharpness", kind: "real", optional: false, meaning: "How fast the blade narrows toward its point. Raising it draws the tip out into a sharper point.", unit: "-", low: 0.2, high: 8, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [0.2, 8], step: 1 } },
+  { path: "/element/tipSharpness", label: "tip sharpness", kind: "real", optional: false, meaning: "How fast the blade narrows toward its point. Raising it draws the tip out into a sharper point.", unit: "-", low: 0.02, high: 8, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [0.02, 8], step: 1 } },
   { path: "/element/cup", label: "cup", kind: "real", optional: false, meaning: "How far the blade's margins lift out of its own plane, as a share of the half-width there. Raising it dishes the leaf more deeply along the midrib.", unit: "share of the half-width", low: -2, high: 2, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [-2, 2], step: 0.5 } },
   { path: "/element/marginRoll", label: "margin roll", kind: "real", optional: false, meaning: "Outer margin curvature. Negative rolls under, positive turns inward above.", unit: "share", low: -1, high: 1, lowOpen: false, zero: false, applies: "`card` or shaft", reach: "mature", group: "leaves", dial: { window: [-1, 1], step: 0.15 } },
   { path: "/element/curl", label: "curl", kind: "real", optional: false, meaning: "How far the blade bends along its length, as a share of its length at the tip. Raising it curls the tip further out of the plane its base stands in.", unit: "share of the length", low: -2, high: 2, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [-2, 2], step: 0.5 } },
@@ -1393,6 +1401,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/basalStoolSpread", label: "basal stool spread", kind: "real", optional: false, meaning: "Share of basal renewal supported by the root crown. Raise with basitony to spread independently rooted canes across the soil.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/basalBudRelease", label: "basal bud release", kind: "real", optional: false, meaning: "Early lateral bud release on the seedling and basal canes. Shortens the first flush as more buds share its vigour. Dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/basalDecumbency", label: "basal decumbency", kind: "real", optional: false, meaning: "Outward growth at emergence of the seedling and basal canes before gravitropic recovery. Dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/shootOrthotropy", label: "shoot orthotropy", kind: "real", optional: false, meaning: "Tendency for upper lateral buds and extending shoots to turn toward the sky.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/roots/plate", label: "plate", kind: "real", optional: false, meaning: "Share of stem bending capacity carried by surface lateral roots; dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/roots/count", label: "count", kind: "real", optional: false, meaning: "Real-valued count of major surface lateral roots leaving the collar.", unit: "-", low: 0, high: 16, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/buttress", label: "buttress", kind: "real", optional: false, meaning: "Section height-over-width ratio at the trunk collar minus one (0 round, >0 fluted buttress).", unit: "-", low: 0, high: 30, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
@@ -1404,5 +1413,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "aac98c8cce97dfcf";
+export const PARAMETERS_REVISION = "ceb90172c9698aab";
 export const CORE_VERSION = "0.1.0";

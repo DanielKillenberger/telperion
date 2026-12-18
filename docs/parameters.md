@@ -797,6 +797,24 @@ Fraction of grown height over which shoots shed basal foliage. The lowest fifth 
 - checked: Canopy site, rank 20, as invalid input `basal shedding`
 - blend: linear; tuning: `basal_shedding` (how far above the soil shoots shed their lower leaves), window its bounds (validated bound), steps 0.05 and 0.15
 
+### `/canopy/caulineStemShare`
+
+Share of foliage retained directly on young stems as lateral twigs recede.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Canopy site, rank 21, as invalid input `cauline stem share`
+- blend: linear; tuning: `cauline_stem_share` (how much foliage grows directly on young stems), window its bounds (validated bound), steps 0.3 and 0.7
+
+### `/canopy/leafSplay`
+
+Outward opening of mature needles while new needles cup the shoot tip.
+
+- real, share, [0, 1], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Canopy site, rank 22, as invalid input `leaf splay`
+- blend: linear; tuning: `leaf_splay` (how far mature needles spread from the shoot), window its bounds (validated bound), steps 0.3 and 0.7
+
 ### `/canopy/maxInstances`
 
 Hard total budget. Exceeding it returns an error, never partial foliage.
@@ -862,7 +880,7 @@ How fast the blade fills out above its stalk. Raising it draws the base in, so t
 
 How fast the blade narrows toward its point. Raising it draws the tip out into a sharper point.
 
-- real, -, [0.2, 8], default 1.6
+- real, -, [0.02, 8], default 1.6
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 4, as invalid input `leaf tip sharpness`
 - dormant: `card`
@@ -4240,6 +4258,15 @@ Outward growth at emergence of the seedling and basal canes before gravitropic r
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 48, as invalid value `basalDecumbency`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/shootOrthotropy`
+
+Tendency for upper lateral buds and extending shoots to turn toward the sky.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 49, as invalid value `shootOrthotropy`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`
