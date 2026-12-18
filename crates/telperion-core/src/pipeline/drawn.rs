@@ -637,6 +637,7 @@ mod motion_provenance_tests {
         let mut f = crate::presets::Preset::EuropeanBeech.parameters();
         f.age = 8.;
         f.canopy.apical_tuft = 1.;
+        f.canopy.axillary_flush = 0.85;
         f.canopy.basal_shedding = 0.35;
         let original = skeleton(GrowInput::of(&f).unwrap()).unwrap().tree;
         let inputs = Inputs::grown(&f, &original);

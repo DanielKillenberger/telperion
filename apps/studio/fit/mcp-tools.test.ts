@@ -69,7 +69,7 @@ describe("MCP tools", () => {
     const { host } = fakeStudio();
     const patch = (set: Record<string, number | boolean>) =>
       go(host, "apply_patch", { set, note: "flowering" });
-    const natural = await patch({ "/bloom/flowering": 0.42, "/bloom/axillaryShare": 1 });
+    const natural = await patch({ "/supernatural/enabled": false, "/bloom/flowering": 0.42, "/bloom/axillaryShare": 1 });
     expect(natural.metrics.flowering).toMatchObject({
       enabled: true, max_share: 0.42, active_paths: ["/bloom/flowering"],
     });
@@ -121,6 +121,11 @@ describe("MCP tools", () => {
 
     // The opening tree is the beech at seed 1, not the preset's own seed.
     const paths = async (args: object) => (await go(host, "search_parameters", args)).rows.map((r: { path: string }) => r.path);
+    for (const path of [
+      "/traits/form/basalBudRelease", "/traits/form/basalDecumbency",
+      "/canopy/axillaryFlush", "/canopy/apicalTuft", "/canopy/basalShedding",
+      "/bloom/flowering", "/bloom/axillaryShare",
+    ]) expect(await paths({ query: path })).toContain(path);
     expect(await paths({ changed_only: true })).toEqual(["/skeleton/seed"]);
     await go(host, "select_preset", { id: "european-beech" });
     expect(await paths({ changed_only: true })).toEqual([]);

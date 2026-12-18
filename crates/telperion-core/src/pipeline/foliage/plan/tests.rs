@@ -407,6 +407,7 @@ fn evergreen_stations_agree_without_annual_retention() {
         let mut tree = two_limbs();
         let p = CanopyParams {
             apical_tuft: share,
+            axillary_flush: 0.85,
             basal_shedding: share,
             opposite_leaves: 1.,
             surface_contact: 0.,
