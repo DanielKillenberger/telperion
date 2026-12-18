@@ -53,3 +53,35 @@ fn rolled_margins_keep_the_midrib_and_nested_levels() {
         })
     );
 }
+
+#[test]
+fn refining_a_coarse_cup_starts_on_the_authored_chords() {
+    let p = ElementParams {
+        cross_segments: 2,
+        ..Default::default()
+    };
+    let plain = executor::element(p).unwrap();
+    let onset = executor::element(ElementParams {
+        margin_roll: -1e-8,
+        ..p
+    })
+    .unwrap();
+    let sections =
+        |e: &telperion_core::foliage::Element| e.anatomy.as_ref().unwrap().sections.clone();
+    for (a, b) in sections(&plain).into_iter().zip(sections(&onset)) {
+        if a.len() == 1 {
+            continue;
+        }
+        let old = &plain.positions[a];
+        let new = &onset.positions[b];
+        for (i, v) in new.iter().enumerate() {
+            let t = 2. * i as f64 / (new.len() - 1) as f64;
+            let predicted = if t < 1. {
+                old[0].lerp(old[1], t)
+            } else {
+                old[1].lerp(old[2], t - 1.)
+            };
+            assert!(predicted.distance(*v) < 1e-8);
+        }
+    }
+}

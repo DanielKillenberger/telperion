@@ -436,7 +436,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     }
     let tissue_rough = leaf_roughness(mat.leaf_detail.y,shape.z,fields.x,surface.w,subpixel);
     var coat = leaf_cuticle(front, mat.leaf_detail.z, tissue_rough, mat.canopy.w, 0.0, 0.0);
-    if (mat.leaf_detail.w > 0.0 && !front && in.coord.x > 0.0) {
+    if (leaf_felt_enabled && mat.leaf_detail.w > 0.0 && !front && in.coord.x > 0.0) {
         pigment = leaf_felt(pigment, mat.leaf_detail.w, nv_geom, fields.y, subpixel);
         coat = leaf_cuticle(false, mat.leaf_detail.z, tissue_rough, mat.canopy.w, mat.leaf_detail.w, fields.y * (1.0 - subpixel));
     }

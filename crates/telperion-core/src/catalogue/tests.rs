@@ -190,6 +190,7 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // `/traits/form/crownArrest` is at 401 and `/surface/{cambialFluting,spiralGrain}` at 404..=405.
     // Canopy rows occupy 406–407, fruit 408–416, exfoliation 417–423 and corolla 424–426.
     // Adventitious root traits occupy 427–429 and basal stool spread occupies 430.
+    // Margin roll and underside pubescence follow on 431 and 432.
     let expected: Vec<u16> = (0..=432).filter(|r| !(13..=15).contains(r)).collect();
     assert_eq!(ranks, expected);
 }

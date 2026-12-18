@@ -122,3 +122,11 @@ enabled in the same view. Read the Substrate state from the commandlet log.
 The forest pass prints mean red- and green-pixel luminance and tier counts for every
 metre from 50 to 10, keeping three stills. Inspect them together with the
 mip error test since a moving view also changes the visible leaves.
+
+### Felted underside
+
+The oak `--leaf-detail` pass also writes `felt-upper-0.png` through
+`felt-upper-4.png` and matching `felt-lower` and `felt-grazing` sequences.
+The five columns use a glossy cuticle and lower-face hair densities of
+0, 0.25, 0.5, 0.75 and 1. Compare each row at a fixed pose. The green upper
+blade retains its glint as the underside becomes pale and matte.

@@ -1050,7 +1050,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float rough = leaf_roughness(LeafOpticsParams.y, shape.z, fields.x, surface.w, subpixel);\n"
         "float3 coat = leaf_cuticle(front, LeafOpticsParams.z, rough, saturate(LeafOpticalExtra.y), density, fields.y * (1.0 - subpixel));\n"
         "float leafSheen = coat.z * (1.0 - subpixel);\n"
-        "OutRoughness = clamp(coat.y - 0.14 * leafSheen, 0.48, 0.94);\n"
+        "OutRoughness = clamp(coat.y - 0.14 * leafSheen, 0.48, lerp(0.94, 0.99, density));\n"
         "OutSpecular = min(saturate(((coat.x + 0.012 * leafSheen) / 0.08) * (1.0 - 0.35 * subpixel)), 0.50);\n"
         // ACES clips the red peak under aligned GGX backlight. Reserve
         // headroom at strong red dominance without shifting hue.

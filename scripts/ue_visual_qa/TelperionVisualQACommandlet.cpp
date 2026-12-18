@@ -898,19 +898,28 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
                 TeardownWorld();
                 return 3;
             }
+            float OriginalFelt;
+            if (!Mid->GetScalarParameterValue(FMaterialParameterInfo(TEXT("LeafBackPubescence")), OriginalFelt))
+            {
+                TeardownWorld();
+                return 3;
+            }
             FLinearColor Glossy = Optics;
             Glossy.G = 1.0f;
             Mid->SetVectorParameterValue(TEXT("LeafOpticsParams"), Glossy);
             for (int32 Step = 0; Step <= 4; ++Step)
             {
                 Mid->SetScalarParameterValue(TEXT("LeafBackPubescence"), Step * 0.25f);
-                PairShot(*FString::Printf(TEXT("felt-lower-%d"), Step), Blade - Offset, Blade, BladeFov);
-                PairShot(*FString::Printf(TEXT("felt-grazing-%d"), Step), Blade + FVector(-5, -10, 0), Blade, BladeFov);
+                bSaved &= CaptureShot(Blade - Offset, Blade, BladeFov,
+                    FString::Printf(TEXT("felt-lower-%d.png"), Step), false);
+                bSaved &= CaptureShot(Blade + FVector(-5, -10, 0), Blade, BladeFov,
+                    FString::Printf(TEXT("felt-grazing-%d.png"), Step), false);
                 SunComp->SetWorldRotation(SunRot);
-                PairShot(*FString::Printf(TEXT("felt-upper-%d"), Step), Blade + Offset, Blade, BladeFov);
+                bSaved &= CaptureShot(Blade + Offset, Blade, BladeFov,
+                    FString::Printf(TEXT("felt-upper-%d.png"), Step), false);
                 SunComp->SetWorldRotation(FRotator(SunRot.Pitch, SunRot.Yaw - 180.0, 0.0));
             }
-            Mid->SetScalarParameterValue(TEXT("LeafBackPubescence"), 0.f);
+            Mid->SetScalarParameterValue(TEXT("LeafBackPubescence"), OriginalFelt);
             Mid->SetVectorParameterValue(TEXT("LeafOpticsParams"), Optics);
             const float Key = SunComp->Intensity;
             const float Sky = SkyActor->GetLightComponent()->Intensity;

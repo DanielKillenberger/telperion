@@ -81,6 +81,7 @@ impl ForestBatch {
         shadow_group: &wgpu::BindGroup,
         bucket: &ElementBucket,
         slot: &FoliageSelectSlot,
+        felt: bool,
         crossfade: bool,
     ) -> FrameStats {
         if !slot.active() || bucket.levels.is_empty() {
@@ -97,11 +98,7 @@ impl ForestBatch {
         pass.set_vertex_buffer(1, nrm.slice(..));
         pass.set_vertex_buffer(2, uv.slice(..));
         pass.set_index_buffer(idx.slice(..), wgpu::IndexFormat::Uint32);
-        pass.set_pipeline(if crossfade {
-            &self.plain.foliage_plain_fade
-        } else {
-            &self.plain.foliage_plain
-        });
+        pass.set_pipeline(&self.plain.blades.select(felt)[crossfade as usize]);
         let levels = (slot.max_draw_level() as usize + 1).min(bucket.levels.len());
         let align = slot.slot_align();
         let args = slot.draw_args();

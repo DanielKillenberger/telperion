@@ -240,6 +240,7 @@ impl ForestRenderer {
                     [scene_group, table_group, shadow_group],
                     bucket,
                     slot,
+                    self.gpu_table.pubescent(),
                 );
                 stats.draw_calls += drawn.draw_calls;
                 fallback_tris = fallback_tris.saturating_add(drawn.triangles);

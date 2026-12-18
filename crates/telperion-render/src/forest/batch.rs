@@ -45,6 +45,7 @@ pub(crate) struct ForestBatch {
     wood_module: wgpu::ShaderModule,
     peeling_module: std::sync::Arc<crate::wood::OnDemand<wgpu::ShaderModule>>,
     foliage_module: wgpu::ShaderModule,
+    felt_module: FeltModule,
 }
 
 impl ForestBatch {
@@ -75,6 +76,7 @@ impl ForestBatch {
                 surface,
                 &wood,
                 &foliage,
+                None,
                 None,
             ))
         });
@@ -221,6 +223,12 @@ impl ForestBatch {
                 shaders::module(&gpu, "forest shedding bark", shaders::forest_finish(true))
             })))
         };
+        let felt_module = {
+            let gpu = gpu.clone();
+            std::sync::Arc::new(crate::wood::OnDemand::new(Box::new(move || {
+                shaders::module(&gpu, "forest felted foliage", shaders::forest_blades(true))
+            })))
+        };
         let plain = Plain::new(
             gpu,
             scene_layout,
@@ -230,6 +238,7 @@ impl ForestBatch {
             surface,
             &wood_mod,
             &foliage_mod,
+            Some(felt_module.clone()),
             Some(peeling_module.clone()),
         );
 
@@ -274,6 +283,7 @@ impl ForestBatch {
             wood_module: wood_mod,
             peeling_module,
             foliage_module: foliage_mod,
+            felt_module,
         }
     }
 
@@ -442,11 +452,62 @@ impl ForestBatch {
     }
 }
 
+type FeltModule = std::sync::Arc<crate::wood::OnDemand<wgpu::ShaderModule>>;
+
+// Main, fading and reflected leaves share one optional shader module.
+struct Blades<const N: usize> {
+    plain: [wgpu::RenderPipeline; N],
+    felt: crate::wood::OnDemand<[wgpu::RenderPipeline; N]>,
+}
+
+impl<const N: usize> Blades<N> {
+    fn new(
+        gpu: &Gpu,
+        layouts: [&wgpu::BindGroupLayout; 4],
+        surface: Surface,
+        module: &wgpu::ShaderModule,
+        felt: Option<FeltModule>,
+        stages: [Stage; N],
+    ) -> Self {
+        let gpu = gpu.clone();
+        let layouts = layouts.map(Clone::clone);
+        let build = move |shader: &wgpu::ShaderModule| {
+            stages.map(|stage| {
+                lit_pipeline(
+                    &gpu,
+                    &layouts.each_ref().map(Some),
+                    shader,
+                    surface,
+                    &crate::foliage::vertex_layout(),
+                    Depth::Surface,
+                    stage,
+                    "forest foliage",
+                )
+            })
+        };
+        let plain = build(module);
+        let felt: crate::wood::OnDemand<_> = if let Some(module) = felt {
+            crate::wood::OnDemand::new(Box::new(move || build(&module)))
+        } else {
+            let diagnostic = plain.clone();
+            crate::wood::OnDemand::new(Box::new(move || diagnostic))
+        };
+        Self { plain, felt }
+    }
+
+    fn select(&self, active: bool) -> &[wgpu::RenderPipeline; N] {
+        if active {
+            &self.felt
+        } else {
+            &self.plain
+        }
+    }
+}
+
 struct Plain {
     wood_plain: [wgpu::RenderPipeline; 2],
     wood_peeling: crate::wood::OnDemand<[wgpu::RenderPipeline; 2]>,
-    foliage_plain: wgpu::RenderPipeline,
-    foliage_plain_fade: wgpu::RenderPipeline,
+    blades: Blades<2>,
 }
 
 impl Plain {
@@ -460,6 +521,7 @@ impl Plain {
         surface: Surface,
         wood_mod: &wgpu::ShaderModule,
         foliage_mod: &wgpu::ShaderModule,
+        felt_module: Option<FeltModule>,
         peeling_module: Option<std::sync::Arc<crate::wood::OnDemand<wgpu::ShaderModule>>>,
     ) -> Self {
         let lit_fade_stage = Stage {
@@ -513,39 +575,23 @@ impl Plain {
             crate::wood::OnDemand::new(Box::new(move || diagnostic))
         };
 
-        let fol_bufs = crate::foliage::vertex_layout();
-        let fol_groups = [
-            Some(scene_layout),
-            Some(table_layout),
-            Some(shadow_layout),
-            Some(foliage_draw_layout),
-        ];
-        let foliage_plain = lit_pipeline(
+        let blades = Blades::new(
             gpu,
-            &fol_groups,
-            foliage_mod,
+            [
+                scene_layout,
+                table_layout,
+                shadow_layout,
+                foliage_draw_layout,
+            ],
             surface,
-            &fol_bufs,
-            Depth::Surface,
-            Stage::LIT,
-            "forest foliage plain",
-        );
-        let foliage_plain_fade = lit_pipeline(
-            gpu,
-            &fol_groups,
             foliage_mod,
-            surface,
-            &fol_bufs,
-            Depth::Surface,
-            lit_fade_stage,
-            "forest foliage plain fade",
+            felt_module,
+            [Stage::LIT, lit_fade_stage],
         );
-
         Self {
             wood_plain,
             wood_peeling,
-            foliage_plain,
-            foliage_plain_fade,
+            blades,
         }
     }
 }

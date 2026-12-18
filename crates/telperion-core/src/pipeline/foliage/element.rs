@@ -189,7 +189,7 @@ crate::catalogue::rows! {
             wire: 70,
             check: input(Site::LeafCounts, 2, "leaf segments"),
             applies: "`card`",
-            note: "Rounded up to an even count.",
+            note: "Rounded up to an even count. Rolled margins subdivide these intervals equally to reach at least 16 columns.",
             blend: Blend::Count,
             dial: bounded("leaf_cross_segments", "columns the blade is built from across its \
                 width", [1.0, 2.0]).span([2.0, 5.0]),

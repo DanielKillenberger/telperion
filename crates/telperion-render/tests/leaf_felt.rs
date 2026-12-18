@@ -132,7 +132,8 @@ fn shrubs() {
             f.element.axial_segments = 12;
             f.element.cross_segments = 24;
             f.material.leaf_back_pubescence = felt;
-            let tree = mesh::drawn(&f).unwrap();
+            r.set_view(View::Whole);
+            let mut tree = mesh::drawn(&f).unwrap();
             let inst = &tree.foliage.instances;
             let axis = Vec3::new(0.4, 0.86, 1.).normalized();
             let target = (0..inst.len())
@@ -154,6 +155,28 @@ fn shrubs() {
             };
             let still = render(&mut r, &cam, 1024, 1024).unwrap();
             write_png(&dir.join(format!("{id}-{seed}.png")), &still).unwrap();
+
+            // Show the same blade without neighbours occluding its rolled edge.
+            if seed == 1 {
+                r.set_view(View::Leaf);
+                tree.foliage.element = executor::element(f.element).unwrap();
+                r.submit_at(
+                    &tree,
+                    Level::Forced((tree.foliage.element.levels.len() - 1) as u32),
+                )
+                .unwrap();
+                let span = f.element.length + f.element.connector_length;
+                let target = Vec3::new(0., 0.5 * span, 0.);
+                for (name, side) in [("upper", 1.), ("lower", -1.)] {
+                    let camera = Camera {
+                        position: target + Vec3::new(0.35, -0.2, side).normalized() * (1.7 * span),
+                        target,
+                        ..cam
+                    };
+                    let blade = render(&mut r, &camera, 1024, 1024).unwrap();
+                    write_png(&dir.join(format!("blade-{id}-{name}.png")), &blade).unwrap();
+                }
+            }
         }
     }
 }
