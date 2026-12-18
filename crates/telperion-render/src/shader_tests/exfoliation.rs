@@ -230,3 +230,33 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     let variation: f32 = rows.windows(2).map(|w| (w[0][0] - w[1][0]).abs()).sum();
     assert!((1.0..20.0).contains(&variation), "{variation}");
 }
+
+#[test]
+fn thin_stem_peeling_respects_maturity_and_the_shoot_floor() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+fn stem(r:f32, mature:f32) -> f32 {
+    return peel_response(vec2f(r,0), 0.5, r, vec2f(0.0001), vec3f(0.0),
+        vec4f(1,0,0,1),vec4f(0,1,0,1),vec4f(0,0,1,0),vec4f(0.005,16,1,0.004)).amount;
+}
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id: vec3u) {
+    let r = f32(id.x) / 2000.0;
+    result[id.x] = vec4f(stem(r,0.004),stem(r,0.012),stem(r,0.022),stem(r,0.0));
+}
+"#;
+    let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
+    let raw = super::compute_probe(&gpu, source, 1, 64);
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    assert_eq!(rows[8][0], 1., "peeling on a 4 mm mature cane");
+    for (i, &[thin, thick, boundary, tree]) in rows.iter().enumerate() {
+        assert_eq!(boundary, tree);
+        for (actual, lo, hi) in [(thin, 1.5, 4.), (thick, 72. / 22., 12.), (tree, 6., 22.)] {
+            let t = ((i as f32 * 0.5 - lo) / (hi - lo)).clamp(0., 1.);
+            assert!((actual - t * t * (3. - 2. * t)).abs() < 1e-5);
+        }
+    }
+}
