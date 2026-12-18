@@ -295,7 +295,10 @@ pub(crate) fn traced_with_extra(
                 None => trunk_run,
             }
         } else {
-            let mut parent_path = paths.runs[path_id].parent;
+            let path = &paths.runs[path_id];
+            let independent =
+                tree.stool_spread >= 0.5 && tree.cane_foot(paths.nodes[path.start + 1]).is_some();
+            let mut parent_path = if independent { usize::MAX } else { path.parent };
             while parent_path != usize::MAX && path_to_run[parent_path] == u32::MAX {
                 parent_path = paths.runs[parent_path].parent;
             }

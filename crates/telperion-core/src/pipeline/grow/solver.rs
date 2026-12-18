@@ -293,7 +293,13 @@ pub fn apply_commit(
         arena.segs[p].flags &= !FLAG_TERMINAL_ALIVE;
     }
     for &p in &outcome.proposal.epi_parents {
-        arena.segs[p].dormant_buds = (arena.segs[p].dormant_buds - 1.0).max(0.0);
+        // A crown bud can replace itself at the base of its new shoot.
+        let replacement = if p == 0 {
+            traits.basitony * traits.basal_stool_spread
+        } else {
+            0.
+        };
+        arena.segs[p].dormant_buds = (arena.segs[p].dormant_buds - (1. - replacement)).max(0.0);
     }
     for &(idx, n_add) in &outcome.proposal.bearer_add {
         add_shoots[idx] = add_shoots[idx].saturating_add(n_add);

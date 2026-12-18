@@ -119,6 +119,11 @@ pub fn plan_proposals_with_reiter(
     plan.extend(cands.iter().map(|cand| {
         let s = &segs[cand.seg_idx];
         let cand_reit = candidate_reiteration(cand, segs, reiter, traits);
+        let spread = if cand_reit > 0. && s.order == 0 {
+            traits.basal_stool_spread
+        } else {
+            0.
+        };
         match cand.kind {
             SinkKind::Bearer => CandPlan::Bearer,
             SinkKind::Epicormic => {
@@ -156,9 +161,11 @@ pub fn plan_proposals_with_reiter(
                     (
                         pos,
                         (1.0 - t_att) * s.length,
-                        phi_raw + r * d,
+                        // A bud on a spreading crown is no longer constrained
+                        // to the leaf ranks of the original shaft.
+                        phi_raw + r * d * (1. - spread),
                         mc.epicormic_up_blend * (1.0 - 0.80 * r),
-                        ins,
+                        ins * (1. - 0.55 * spread),
                     )
                 } else {
                     (
@@ -177,6 +184,23 @@ pub fn plan_proposals_with_reiter(
                     ),
                     [0.0, 0.0, 1.0],
                 );
+                let (mid, path_back) = if spread > 0. {
+                    // Descend along the bearer before expanding across the soil.
+                    // The keyed radial rank persists for the life of the cane.
+                    let w = spread;
+                    let down = super::trait_curves::smoothstep(0., 0.5, w);
+                    let out = super::trait_curves::smoothstep(0.5, 1., w);
+                    let rank = unit_f64(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 5));
+                    let reach = traits.shoot_max_m * (0.25 + 0.55 * rank) * out;
+                    let radial = unit_or([h_epi[0], h_epi[1], 0.], [1., 0., 0.]);
+                    let seat = add(segs[0].base_v3(), scale(radial, reach));
+                    (
+                        add(scale(mid, 1. - down), scale(seat, down)),
+                        path_back + down * (s.path_len - path_back),
+                    )
+                } else {
+                    (mid, path_back)
+                };
                 CandPlan::Epicormic {
                     mid,
                     path_back,
@@ -499,7 +523,9 @@ pub fn build_proposal_with_reiter(
                 } else {
                     1
                 };
+                let stool = cand_reit > 0. && s.order == 0 && traits.basal_stool_spread > 0.;
                 extras.push(TrialSeg {
+                    stool,
                     parent: cand.seg_idx,
                     base: mid,
                     tip,
@@ -523,6 +549,7 @@ pub fn build_proposal_with_reiter(
                         share: cand.share,
                         order,
                         flags: FLAG_ALIVE
+                            | if stool { super::arena::FLAG_STOOL } else { 0 }
                             | if cand.pa_new < 1.0 {
                                 FLAG_TERMINAL_ALIVE
                             } else {
@@ -611,6 +638,7 @@ pub fn build_proposal_with_reiter(
                 let pa_cont = super::bough::advance(pa_cont, 0.68, arrest);
                 let cont_shoots = traits.birth_n_init(cont_key, l_new, mc);
                 extras.push(TrialSeg {
+                    stool: false,
                     parent: cand.seg_idx,
                     base,
                     tip: cont_tip,
@@ -667,6 +695,7 @@ pub fn build_proposal_with_reiter(
                     let tip = add(base, scale(heading, length));
                     let init_shoots = traits.birth_n_init(key, length, mc);
                     extras.push(TrialSeg {
+                        stool: false,
                         parent: cand.seg_idx,
                         base,
                         tip,
@@ -902,6 +931,7 @@ pub fn build_proposal_with_reiter(
                         let lat_tip = add(attach_pos, scale(h_lat, l_lat_j));
                         let lat_shoots = traits.birth_n_init(lat_key, l_lat_j, mc);
                         extras.push(TrialSeg {
+                            stool: false,
                             parent: cont_idx,
                             base: attach_pos,
                             tip: lat_tip,
@@ -974,6 +1004,7 @@ pub fn build_proposal_with_reiter(
                                 let twin_tip = add(twin_base, scale(h_twin, l_twin));
                                 let twin_shoots = traits.birth_n_init(twin_key, l_twin, mc);
                                 extras.push(TrialSeg {
+                                    stool: false,
                                     parent: cont_idx,
                                     base: twin_base,
                                     tip: twin_tip,

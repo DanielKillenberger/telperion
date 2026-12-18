@@ -298,7 +298,14 @@ fn branch_run(
         let p_sink = Vec3::new(attach_pos.x, attach_pos.y - sink_down, attach_pos.z);
         let contained = 0.94 * inscribed / (1.0 + depth);
         let r_sink = (nodes[first].start_radius * stem_swell).min(contained) * flare(p_sink.y);
-        (p_sink, r_sink)
+        if let Some(foot) = tree.cane_foot(first) {
+            // The shared skirt gives way to each cane's own section at grade.
+            let w = smoothstep(0., 0.5, tree.stool_spread);
+            let radius = nodes[first].start_radius * flare(foot.y);
+            (p_sink + (foot - p_sink) * w, r_sink + (radius - r_sink) * w)
+        } else {
+            (p_sink, r_sink)
+        }
     } else {
         let sink = (params.fork_socket * pr).min(params.socket_containment * inscribed);
         let contained = (inscribed * inscribed - sink * sink).max(0.0).sqrt() / (1.0 + depth);
@@ -311,7 +318,11 @@ fn branch_run(
     samples.push(Sample {
         p: p0,
         r: r0,
-        d: distance[attach],
+        d: if tree.cane_foot(first).is_some() {
+            distance[attach] * (1. - smoothstep(0., 0.5, tree.stool_spread))
+        } else {
+            distance[attach]
+        },
         sky_vis: tree.node_sky_visibility(attach) as f32,
     });
     for (k, (&i, girth)) in path_nodes.iter().zip(girths).enumerate().skip(1) {

@@ -2063,3 +2063,33 @@ fn mixed_aerial_and_surface_roots_leave_links_to_crown_shoots() {
     assert_eq!(roots.len(), 6);
     assert!(sites::valid_tail(&[], &segs));
 }
+
+#[test]
+fn spreading_canes_retain_their_soil_stations_in_both_uploads() {
+    use telperion_core::pipeline::{build_on_ground, Request};
+    let mut family = Preset::EuropeanBeech.parameters();
+    family.skeleton.seed = 7;
+    family.age = 12.;
+    family.traits.form.basitony = 1.;
+    family.traits.form.basal_stool_spread = 1.;
+    for slope in [0., 0.12] {
+        let ground = |x: f64, z: f64| (x - z) * slope;
+        let built = build_on_ground(&family, Request::mesh(), &ground).unwrap();
+        let curve = built.outputs.curve.unwrap();
+        let hero = curve.packed();
+        let (forest, _) = pack_tree_curve(&curve, true);
+        let mut count = 0;
+        for run in &curve.runs {
+            if run.parent != u32::MAX || run.trunk || run.root {
+                continue;
+            }
+            let foot = &curve.points[run.first as usize];
+            assert!((foot.centre.y - ground(foot.centre.x, foot.centre.z)).abs() < 0.001);
+            let words = &hero[run.first as usize];
+            assert!(forest.contains(words));
+            assert!(CurvePoint::unpack(words).centre.distance(foot.centre) < 0.001);
+            count += 1;
+        }
+        assert!(count >= 2);
+    }
+}

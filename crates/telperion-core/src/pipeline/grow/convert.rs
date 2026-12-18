@@ -418,6 +418,7 @@ fn convert_parts(
         Vec::new()
     };
     let mut basal_stations: Vec<(u32, f64, f64)> = Vec::new();
+    let mut basal_feet = Vec::new();
     let mut basal_reiters: Vec<u32> = Vec::new();
     let mut max_basal_eff_r = 0.0_f64;
     if has_reiter {
@@ -435,6 +436,14 @@ fn convert_parts(
             }
         }
         if total_basal > 0 {
+            if traits.basal_stool_spread > 0. {
+                basal_feet
+                    .try_reserve(total_basal)
+                    .map_err(|_| Error::Memory {
+                        store: "skeleton",
+                        needed: (total_basal * std::mem::size_of::<Vec3>()) as u64,
+                    })?;
+            }
             basal_reiters
                 .try_reserve(total_basal)
                 .map_err(|_| Error::Memory {
@@ -471,7 +480,11 @@ fn convert_parts(
                 } else {
                     t_raw
                 };
-                basal_stations.push((pu as u32, t_station, segs[i].section));
+                basal_stations.push((
+                    pu as u32,
+                    t_station,
+                    segs[i].section * segs[i].bearer_share(traits),
+                ));
             }
             basal_stations.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
         }
@@ -576,7 +589,7 @@ fn convert_parts(
             }
             c = next_sibling[ci];
         }
-        if has_reiter && best_child[i] == u32::MAX {
+        if has_reiter && traits.basal_stool_spread == 0. && best_child[i] == u32::MAX {
             let mut c = first_child[i];
             while c != u32::MAX {
                 let ci = c as usize;
@@ -728,7 +741,9 @@ fn convert_parts(
                 }
                 par_node = best;
                 if basal_anchor && !shifted {
-                    p0 = nodes[best as usize].position;
+                    if traits.basal_stool_spread == 0. {
+                        p0 = nodes[best as usize].position;
+                    }
                     if best != last {
                         is_lateral = true;
                     }
@@ -932,6 +947,9 @@ fn convert_parts(
             }
             if has_reiter && st == 1 && is_basal_birth[i] {
                 basal_reiters.push(idx);
+                if traits.basal_stool_spread > 0. {
+                    basal_feet.push(p0 * scale);
+                }
                 let sf = smoothstep(0.01, 0.25, elong);
                 max_basal_eff_r = max_basal_eff_r.max(r_st * sf);
             }
@@ -1029,6 +1047,8 @@ fn convert_parts(
             expansion: 139.0,
         }),
         basal_reiters,
+        basal_feet,
+        stool_spread: traits.basal_stool_spread,
         ..Tree::default()
     };
 

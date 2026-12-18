@@ -422,6 +422,7 @@ pub fn run_pass2a_summer_with_reach(
                 shared_renewal[i] = shared_renewal[parent];
             }
         }
+        base_ps *= s.bearer_share(traits);
         path_sap_mid[i] = base_ps + 0.5 * s_eff * s.length;
         path_sap_tip[i] = base_ps + s_eff * s.length;
 
@@ -569,7 +570,12 @@ pub fn run_pass2b_turnover(
             is_stem_apex,
             mc,
         );
-        arena.segs[i].dormant_buds *= (1.0 - traits.bud_decay_rate).max(0.0);
+        let protection = if i == 0 {
+            traits.basitony * traits.basal_stool_spread
+        } else {
+            0.
+        };
+        arena.segs[i].dormant_buds *= (1.0 - traits.bud_decay_rate * (1. - protection)).max(0.0);
 
         if arena.segs[i].terminal_alive() {
             let reit = arena.seg_reiter(i);

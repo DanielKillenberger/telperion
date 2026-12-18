@@ -78,6 +78,7 @@ impl AnnualSnapshot {
 /// Lightweight tentative segment evaluated during Pass 4 trials without mutating the arena.
 #[derive(Debug, Clone)]
 pub struct TrialSeg {
+    pub stool: bool,
     pub parent: usize, // index into 0..(existing.len() + extras.len())
     pub base: V3,
     pub tip: V3,
@@ -429,13 +430,18 @@ pub fn solve_sections_into_scratch(
                 let off_x = e.base[0] - p_base[0];
                 let off_y = e.base[1] - p_base[1];
                 let off_z = e.base[2] - p_base[2];
-                a_above[parent] += a_above[i];
-                w_sub[parent] += w_here;
-                q_sub[parent][0] += q_here[0] + w_here * off_x;
-                q_sub[parent][1] += q_here[1] + w_here * off_y;
-                qa_sub[parent][0] += qa_here[0] + a_above[i] * off_x;
-                qa_sub[parent][1] += qa_here[1] + a_above[i] * off_y;
-                qa_sub[parent][2] += qa_here[2] + a_above[i] * off_z;
+                let share = if e.stool {
+                    1. - traits.basal_stool_spread
+                } else {
+                    1.
+                };
+                a_above[parent] += share * a_above[i];
+                w_sub[parent] += share * w_here;
+                q_sub[parent][0] += share * (q_here[0] + w_here * off_x);
+                q_sub[parent][1] += share * (q_here[1] + w_here * off_y);
+                qa_sub[parent][0] += share * (qa_here[0] + a_above[i] * off_x);
+                qa_sub[parent][1] += share * (qa_here[1] + a_above[i] * off_y);
+                qa_sub[parent][2] += share * (qa_here[2] + a_above[i] * off_z);
             }
         }
 
@@ -579,13 +585,14 @@ pub fn solve_sections_into_scratch(
             let q_here = [q_ext[0] + own_coeff[0] * tf, q_ext[1] + own_coeff[1] * tf];
             if parent != u32::MAX {
                 let p = parent as usize;
-                a_above[p] += a_above[i];
-                w_sub[p] += w_here;
-                q_sub[p][0] += q_here[0] + w_here * off[0];
-                q_sub[p][1] += q_here[1] + w_here * off[1];
-                qa_sub[p][0] += qa_here[0] + a_above[i] * off[0];
-                qa_sub[p][1] += qa_here[1] + a_above[i] * off[1];
-                qa_sub[p][2] += qa_here[2] + a_above[i] * off[2];
+                let share = segs[i].bearer_share(traits);
+                a_above[p] += share * a_above[i];
+                w_sub[p] += share * w_here;
+                q_sub[p][0] += share * (q_here[0] + w_here * off[0]);
+                q_sub[p][1] += share * (q_here[1] + w_here * off[1]);
+                qa_sub[p][0] += share * (qa_here[0] + a_above[i] * off[0]);
+                qa_sub[p][1] += share * (qa_here[1] + a_above[i] * off[1]);
+                qa_sub[p][2] += share * (qa_here[2] + a_above[i] * off[2]);
             }
         }
 

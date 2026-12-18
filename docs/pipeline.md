@@ -119,6 +119,12 @@ The surface builder uses each scaffold’s basal area as a proxy for the flow it
 
 These rows share the site directory. Negative concentration identifies a strand. Its eight floats carry start angle, angular travel, bow, fork distance, fade span, area weight, negative concentration and length. The CPU sweep, CPU tessellator and both GPU paths sum a narrow angular crest C and its wider bed B for each outlet. With strength F = `/surface/cambialFluting`, the added radius fraction is `0.36 F smoothstep(0.06, 0.24, r) × 1.36 (C − 0.46 B)/(0.32 + B)` and is zero on surface roots. Even overlapping ridges stay below 36%. The analytical derivatives include axial routing, fork fade and taper. Material furrows retain the complementary weight `1 − F` and their 28–115 mm activation interval. Forest reduces subpixel relief with the existing screen-space fade.
 
+### Shrub root crowns
+
+`basitony` releases basal shoots. `basalStoolSpread` preserves their bud bank and shifts support from the parent stem to the soil. The first half of the range lowers the insertion to grade. The second spreads the rooted buds radially using each bud’s keyed orientation and the species’ annual shoot scale. In both solver trials and committed years, only the remaining bearer share contributes to the parent’s pipe area and bending moments. Each grounded cane starts a motion hierarchy at its own collar.
+
+`pipeline::build_on_ground` takes a local elevation callback in metres. Supply zero at the central collar. It moves each spreading cane and its descendants together before clothing and surfacing. The existing surface root plate stays on its own plane. Ordinary builds use level ground.
+
 ### Adventitious roots
 
 In Stage 2, `pipeline/roots/aerial.rs` reads the posed span, age and order of each living internode when `/traits/roots/adventitiousRooting` is positive. The grower retains the endpoints of newly formed wood before annual creep. Roots follow that original path near the ground and the current pose at the socket. Each candidate draws from the segment lineage and its own station. Rooting declines exponentially with height and order, more slowly at high `aerialPersistence`. An emerging root leaves its bearing edge, then turns toward gravity at a rate controlled by `rootGravitropism`. At first contact with the height callback, elongation gives way to burial and secondary thickening. Round sections share the coarse-root budget with the basal laterals, preserving the basal section law.

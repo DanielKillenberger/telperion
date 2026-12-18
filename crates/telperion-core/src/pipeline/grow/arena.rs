@@ -4,6 +4,8 @@
 use super::rng::{from_f32, V3};
 use super::traits::Traits;
 
+/// The first internode of a cane supplied partly by the stool.
+pub const FLAG_STOOL: u8 = 1 << 5;
 pub const FLAG_TERMINAL_ALIVE: u8 = 1 << 0;
 pub const FLAG_ALIVE: u8 = 1 << 1;
 /// The axis ended at a cut here; a sprout on this segment repeats its order (fn-16).
@@ -113,6 +115,15 @@ impl Segment {
         let gain_stem = 1.0 + 0.40 * drive * (1.0 - v);
         let gain = gain_lat + 0.5 * reit * (gain_stem - gain_lat);
         f64::from(self.recruitment) * v * gain
+    }
+
+    #[inline]
+    pub fn bearer_share(&self, traits: &Traits) -> f64 {
+        if self.flags & FLAG_STOOL != 0 {
+            1. - traits.basal_stool_spread
+        } else {
+            1.
+        }
     }
 
     #[inline]

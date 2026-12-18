@@ -255,8 +255,12 @@ fn sag_into(
             let p = s.parent as usize;
             let p_tip = segs[p].tip_v3();
             let off = sub(b, p_tip);
-            w_dist[p] += w_here;
-            q_dist_tip[p] = add(q_dist_tip[p], add(q_about_base, scale(off, w_here)));
+            let share = s.bearer_share(traits);
+            w_dist[p] += share * w_here;
+            q_dist_tip[p] = add(
+                q_dist_tip[p],
+                scale(add(q_about_base, scale(off, w_here)), share),
+            );
         }
     }
 
@@ -288,7 +292,16 @@ fn sag_into(
         } else {
             let p = s.parent as usize;
             let local_off = sub(b, segs[p].base_v3());
-            (rots[p], add(bases[p], mat_vec(&rots[p], local_off)))
+            let mut rot = rots[p];
+            let mut pos = add(bases[p], mat_vec(&rot, local_off));
+            if s.flags & super::arena::FLAG_STOOL != 0 {
+                let w = super::trait_curves::smoothstep(0., 0.5, traits.basal_stool_spread);
+                pos = add(scale(pos, 1. - w), scale(b, w));
+                for (row, identity) in rot.iter_mut().zip(MAT3_ID) {
+                    *row = add(scale(*row, 1. - w), scale(identity, w));
+                }
+            }
+            (rot, pos)
         };
 
         let d_unbent = sub(t, b);

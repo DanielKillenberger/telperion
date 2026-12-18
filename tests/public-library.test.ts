@@ -288,6 +288,7 @@ it("opens and round-trips trees published before the limb, relaxation, light and
     "crownClearStrength",
     "oppositeBranching",
     "basitony",
+    "basalStoolSpread",
     "crownArrest",
   ]) Reflect.deleteProperty(old.traits.form, path);
   for (const path of ["corollaFusion", "bilateralSymmetry", "lowerLipScale"]) Reflect.deleteProperty(old.bloom, path);

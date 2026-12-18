@@ -1,0 +1,116 @@
+use super::{
+    arena::FLAG_STOOL,
+    engine::{grow_closed_loop, GrowthSession},
+    traits::ModelConstants,
+};
+use crate::{
+    pipeline::{build_on_ground, Request},
+    presets::{Family, Preset},
+    wind::WindSolver,
+};
+
+fn shrub(spread: f64) -> Family {
+    let mut f = Preset::EuropeanBeech.parameters();
+    f.skeleton.seed = 7;
+    f.age = 15.;
+    let form = &mut f.traits.form;
+    form.height_scale = 9.;
+    form.shoot_max_m = 0.55;
+    form.apical_control = 0.34;
+    form.branch_readiness = 3.2;
+    form.sympodial_abort = 0.25;
+    form.crown_clear_frac = 0.;
+    form.lateral_planarity = 0.15;
+    form.basitony = 1.;
+    form.basal_stool_spread = spread;
+    f
+}
+
+#[test]
+fn renewal_uses_the_same_keys_and_bears_its_own_load() {
+    let mut base = 0.;
+    for w in [0., 0.1, 0.25, 0.5, 0.75, 1.] {
+        let f = shrub(w);
+        f.validate().unwrap();
+        let t = f.traits.to_traits();
+        let mc = ModelConstants::default();
+        let direct = grow_closed_loop(&t, &mc, 7, 15);
+        let mut live = GrowthSession::begin(t, mc, 7);
+        for year in 1..=15 {
+            live.try_grow_to(year).unwrap();
+        }
+        let annual = live.into_grown();
+        assert_eq!(direct.sagged.bases, annual.sagged.bases);
+        assert_eq!(direct.sagged.tips, annual.sagged.tips);
+        assert!(direct.alive && direct.max_eps_flow < 1e-9 && direct.max_eps_stock < 1e-9);
+        let segs = &direct.arena.segs;
+        let births: Vec<_> = segs
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.alive() && s.flags & FLAG_STOOL != 0)
+            .collect();
+        eprintln!(
+            "spread {w}, leader area {}, births {:?}",
+            segs[0].section,
+            births
+                .iter()
+                .map(|(i, s)| (s.birth_year, direct.sagged.bases[*i], s.section))
+                .collect::<Vec<_>>()
+        );
+        if w == 0. {
+            base = segs[0].section;
+            assert!(births.is_empty());
+            continue;
+        }
+        assert!(!births.is_empty());
+        if w == 1. {
+            assert!(births.first().unwrap().1.birth_year < births.last().unwrap().1.birth_year);
+            assert!(segs[0].section < base);
+            for (i, s) in births {
+                assert_eq!(s.bearer_share(&t), 0.);
+                let [x, y, z] = direct.sagged.bases[i];
+                assert!(x.hypot(y) > 0.08 && z.abs() < 1e-6);
+            }
+        }
+    }
+}
+
+#[test]
+fn collars_keep_their_pivots_on_local_ground() {
+    for slope in [0., 0.12] {
+        let ground = |x: f64, z: f64| slope * (x - z);
+        let built = build_on_ground(&shrub(1.), Request::mesh(), &ground).unwrap();
+        let tree = &built.skeleton.tree;
+        let curve = built.outputs.curve.unwrap();
+        let packed = curve.as_packed();
+        let mut wind = WindSolver::default();
+        wind.set_tree(
+            &curve,
+            built.outputs.motion_rig,
+            curve.bounds().unwrap(),
+            None,
+            None,
+        );
+        for _ in 0..90 {
+            wind.advance(1. / 60., 1., 0.3, 0.5);
+        }
+        let mut motions = Vec::new();
+        for foot in &tree.basal_feet {
+            assert!((foot.y - ground(foot.x, foot.z)).abs() < 1e-6);
+            let (i, run) = curve
+                .runs
+                .iter()
+                .enumerate()
+                .find(|(_, run)| curve.run_points(run)[0].centre.distance(*foot) < 1e-6)
+                .expect("cane run");
+            assert_eq!(run.parent, u32::MAX);
+            assert!(packed.run_points(run)[0].centre.distance(*foot) < 0.001);
+            let limb = wind.run_to_limb()[i];
+            let p = [foot.x as f32, foot.y as f32, foot.z as f32];
+            let moved = wind.deform(limb, p).unwrap().0;
+            assert!((0..3).all(|k| (p[k] - moved[k]).abs() < 0.0005));
+            motions.push(wind.poses()[limb as usize].bend);
+        }
+        assert!(motions.windows(2).any(|pair| pair[0] != pair[1]));
+    }
+}

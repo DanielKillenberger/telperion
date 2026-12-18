@@ -161,7 +161,13 @@ pub fn build_sink_candidates(
                     traits,
                 )
                 - summer.shared_renewal[i];
-            let v_self = s.extension_with_reiter(reit, traits, mc);
+            let mut v_self = s.extension_with_reiter(reit, traits, mc);
+            if s.order == 0 && traits.basal_stool_spread > 0. {
+                // A renewing crown divides apical vigour with its basal buds.
+                let renewal =
+                    traits.basitony * traits.basal_stool_spread * traits.branch_activity();
+                v_self /= 1. + renewal * (1. - traits.apical_control);
+            }
             // Lever 2a directional PAR growth response on lateral shoots facing the
             // brighter microsite sky hemisphere: softly normalized horizontal projection
             // `(h_xy . bias) / (|h_xy| + 0.15)` fades smoothly to 0 at vertical with
@@ -374,7 +380,15 @@ pub fn build_sink_candidates(
                     * light_gate
                     * g_mid;
                 let prox_r = (-base_path / (2.0 * traits.shoot_max_m)).exp_fixed();
-                (p_b, traits.basitony * prox_r)
+                // Protected crown buds remain available under closing bark.
+                // Move renewal towards the collar as its own reserves grow.
+                let spread = traits.basal_stool_spread;
+                let crown = if i == 0 {
+                    traits.branch_activity() * traits.basitony * flush_units * g_mid
+                } else {
+                    0.
+                };
+                (p_b + spread * (crown - p_b), traits.basitony * prox_r)
             } else if s.flags & FLAG_SEVERED != 0 {
                 (0.0, arena.seg_reiter(i))
             } else {

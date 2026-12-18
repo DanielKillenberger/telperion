@@ -53,6 +53,7 @@ pub(super) fn column_weight(
     let r_ref = wood_ref_radius(tree);
     if tree.is_basal_reiter(first) {
         smoothstep(0.14, 0.28, tree.nodes[first].start_radius / r_ref.max(1e-6))
+            * (1. - smoothstep(0., 0.5, tree.stool_spread))
     } else {
         let trunk_h = trunk_nodes.last().map_or(0.0, |&i| {
             (tree.nodes[i].position.y - root.position.y).max(0.0)

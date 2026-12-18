@@ -234,6 +234,11 @@ pub struct Tree {
     /// single-stem or dormant presets keep their exact surface socket geometry.
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) basal_reiters: Vec<u32>,
+    /// Posed cane collars, parallel to basal_reiters only on spreading stools.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) basal_feet: Vec<Vec3>,
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) stool_spread: f64,
     /// Continuous basal-clump maturity `∈ [0, 1]` computed from spring-weighted
     /// basal stem radii relative to structural collar wood radius prior to
     /// supernatural scaling (`None` when dormant or on hand-built trees).
@@ -291,6 +296,14 @@ impl Tree {
             .flat_map(|c| &c.bearers)
             .flat_map(|b| &b.spans)
             .map(|s| s.node as usize)
+    }
+
+    pub(crate) fn cane_foot(&self, node: usize) -> Option<Vec3> {
+        if self.basal_feet.is_empty() {
+            return None;
+        }
+        let k = self.basal_reiters.binary_search(&(node as u32)).ok()?;
+        Some(self.basal_feet[k])
     }
 
     /// Whether `node` is the first node of a basal reiteration birth (`basitony > 0`).

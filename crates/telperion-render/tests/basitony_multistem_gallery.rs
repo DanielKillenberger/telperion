@@ -215,3 +215,106 @@ fn capture_basitony_multistem_gallery() {
         }
     }
 }
+
+#[test]
+#[ignore = "RTX 3080 shrub gallery. Set STOOL_GALLERY_DIR to a scratch directory"]
+fn capture_spreading_stools() {
+    let dir = PathBuf::from(std::env::var_os("STOOL_GALLERY_DIR").unwrap());
+    std::fs::create_dir_all(&dir).unwrap();
+    let gpu = pollster::block_on(Gpu::request(None)).unwrap();
+    eprintln!("adapter {}", gpu.adapter.name);
+    let mut r = Renderer::new(gpu, STILL_FORMAT);
+    for (name, json) in [
+        ("hazel", include_str!("common/stool/hazel.json")),
+        ("rosemary", include_str!("common/stool/rosemary.json")),
+        (
+            "rhododendron",
+            include_str!("common/stool/rhododendron.json"),
+        ),
+    ] {
+        let mut f = telperion_core::params::overlay(
+            &Preset::EuropeanBeech.parameters(),
+            &serde_json::from_str(json).unwrap(),
+        )
+        .unwrap();
+        for seed in [1, 7, 13, 42] {
+            if seed > 7 && name != "rosemary" {
+                continue;
+            }
+            f.skeleton.seed = seed;
+            for spread in [0., 0.1, 0.25, 0.5, 0.75, 1.] {
+                if spread < 1. && (seed != 7 || name != "hazel") {
+                    continue;
+                }
+                f.traits.form.basal_stool_spread = spread;
+                let tag = format!("{name}-{seed}-{spread:.2}");
+                let m = built(&tag, &f);
+                r.submit_at(&m, Level::Chosen).unwrap();
+                r.set_family(&f);
+                let len = f.traits.form.shoot_max_m;
+                still(
+                    &mut r,
+                    &dir,
+                    &format!("{tag}-collar"),
+                    View::Bare,
+                    false,
+                    &collar_macro(len * 3.6, len * 0.6),
+                );
+                still(
+                    &mut r,
+                    &dir,
+                    &format!("{tag}-whole"),
+                    View::Whole,
+                    false,
+                    &hero(&[&m]),
+                );
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "RTX 3080 streamed shrub proof. Set STOOL_GALLERY_DIR"]
+fn capture_streaming_shrub() {
+    use telperion_render::{ForestRenderer, TreePlacement};
+    let dir = PathBuf::from(std::env::var_os("STOOL_GALLERY_DIR").unwrap());
+    let gpu = pollster::block_on(Gpu::request(None)).unwrap();
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    let mut f = telperion_core::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("common/stool/hazel.json")).unwrap(),
+    )
+    .unwrap();
+    f.skeleton.seed = 7;
+    let coarse = mesh::drawn_with_detail(
+        &f,
+        mesh::Detail {
+            min_wood_radius: 0.014,
+            foliage_prefix: 0.30,
+        },
+    )
+    .unwrap();
+    let full = mesh::drawn(&f).unwrap();
+    let id = forest
+        .add_tree_streaming(&coarse, &f, TreePlacement::new(Vec3::ZERO, 0.))
+        .unwrap();
+    let camera = hero(&[&full]);
+    let mid = forest.render(&camera, 1024, 1024).unwrap();
+    write_png(&dir.join("forest-mid.png"), &mid).unwrap();
+    forest
+        .submit_hero_mesh(id, std::sync::Arc::new(full))
+        .unwrap();
+    forest.set_scene(SceneRow {
+        wind_strength: 0.6,
+        ..Default::default()
+    });
+    for i in 1..=32 {
+        forest.set_wind_time(i as f32 / 30.);
+        let still = forest.render(&camera, 1024, 1024).unwrap();
+        assert!(forest.frame_error().is_none());
+        if i == 32 {
+            assert_eq!(forest.last_stats().hero_trees, 1);
+            write_png(&dir.join("forest-hero.png"), &still).unwrap();
+        }
+    }
+}
