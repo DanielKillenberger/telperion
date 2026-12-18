@@ -2,6 +2,10 @@ use super::*;
 use crate::presets::Preset;
 
 fn needles(opp: f64) -> Vec<[Vec3; 3]> {
+    frond(opp, 0., 0.)
+}
+
+fn frond(opp: f64, appress: f64, flatten: f64) -> Vec<[Vec3; 3]> {
     // One face, local axes and base all directly observable in the output.
     let blade = Element {
         positions: vec![Vec3::ZERO, Vec3::X * 0.003, Vec3::Y * 0.024],
@@ -10,8 +14,16 @@ fn needles(opp: f64) -> Vec<[Vec3; 3]> {
     };
     let mut traits = Preset::EuropeanBeech.parameters().traits.to_traits();
     traits.twig_reach_m = 0.65;
-    let (spray, _) =
-        build_composite_spray(blade, SHOOTLET_TARGET_AREA, &traits, 0., 0., None, opp).unwrap();
+    let (spray, _) = build_composite_spray(
+        blade,
+        SHOOTLET_TARGET_AREA,
+        &traits,
+        appress,
+        flatten,
+        None,
+        opp,
+    )
+    .unwrap();
     spray
         .indices
         .chunks_exact(3)
@@ -69,6 +81,20 @@ fn needle_pairs_turn_at_shared_nodes_with_upper_faces_toward_tip() {
 
 #[test]
 fn needle_pairing_blends_without_reseeding() {
+    check_blend(0., 0.);
+}
+
+#[test]
+fn appressed_needles_blend_without_a_tip_flip() {
+    check_blend(1., 0.);
+}
+
+#[test]
+fn paired_fan_keeps_its_slots_as_blades_dwindle() {
+    check_blend(1., 1.);
+}
+
+fn check_blend(appress: f64, flatten: f64) {
     let alt = needles(0.);
     let mid = needles(0.5);
     let opp = needles(1.);
@@ -76,8 +102,14 @@ fn needle_pairing_blends_without_reseeding() {
     // Check every change of count as well as the middle of the blend.
     let steps = alt.len() - opp.len();
     for t in (0..=steps).map(|i| i as f64 / steps as f64).chain([0.5]) {
-        let a = needles((t - 1e-7).max(0.));
-        let b = needles((t + 1e-7).min(1.));
+        // Sheath triangles follow the blades when scales are appressed.
+        let blades = |share| {
+            let mut f = frond(share, appress, flatten);
+            f.truncate(needles(share).len());
+            f
+        };
+        let a = blades((t - 1e-7).max(0.));
+        let b = blades((t + 1e-7).min(1.));
         if a.len() > b.len() {
             let [p, _, y] = a[a.len() - 1];
             assert!(p.distance(y) < 1e-5, "blade popped at {t}");
