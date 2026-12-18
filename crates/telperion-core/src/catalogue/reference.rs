@@ -42,6 +42,12 @@ bark 0.78/0.76/0.70. A display value typed into a leaf row is ten or more
 times too bright. Petal rows are albedos on the same scale: a white petal is
 about 0.8 and draws near white at the whole-tree view, where fn-216's 0.1 drew
 grey (fn-234).
+
+With `/material/exfoliation` active, peeling normally fades in from 6 to 22 mm
+of stem radius. For `/material/matureRadius` above zero and below 0.022 m,
+the fade ends at that radius or 3 mm, whichever is larger. It starts at
+6/22 of that endpoint, with a minimum of 1.5 mm. A high `plateElongation`
+gives woody shrub stems long strips along the grain.
 ";
 
 fn row(out: &mut String, entry: Entry, defaults: &Family) {
