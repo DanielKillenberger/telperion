@@ -571,6 +571,8 @@ export async function createStage(canvas, options) {
       };
     },
     setView() {},
+    setLodFrozen() {},
+    setDiagnosticMode() {},
     scene() { return { ...scene }; },
     setScene(next) { scene = { ...next }; },
     setContacts() {},
