@@ -135,6 +135,8 @@ fn fixed_slot_transforms_move_continuously_with_roundness() {
 
 #[test]
 fn shingled_sprays_keep_scale_and_distinct_seats() {
+    let shaded_pair = fitted_scale(1., 2, 0.5, 1.14, 1., ALLOMETRY_MAX);
+    assert!((shaded_pair - 1. / 1.04).abs() < 1e-12);
     // 8 sprays on 4.8 axes leave 0.6 axis per slot but can shingle at 0.52.
     // On shorter wood the same stride must still keep all pegs on the span.
     for len in [4.8, 4.16] {

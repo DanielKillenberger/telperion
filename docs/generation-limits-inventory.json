@@ -1783,6 +1783,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 1 . 04 )",
+    "classification": "algorithm",
+    "reason": "Reserve distinct start positions for overlapping shootlets without limiting their count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": ". max ( slot + 1 )",
     "classification": "numeric",
     "reason": "Keep the current slot in its computed half-open span despite roundoff at a boundary."
