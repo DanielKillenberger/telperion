@@ -28,7 +28,7 @@ The ignored `capture_spreading_stools` and `capture_streaming_shrub` tests write
 
 ## Dormancy
 
-[SHA-256](DORMANT.sha256) records the common result of `artifact_digest <preset> 1` on both builds for all twelve catalogue entries. Both guard suites passed. The packaged Wasm measured 1,320,501 bytes against the unchanged 1,338,000 ceiling.
+[SHA-256](DORMANT.sha256) records the common result of `artifact_digest <preset> 1` on both builds for all twelve catalogue entries. Both guard suites passed. The packaged Wasm measured 1,320,940 bytes against the unchanged 1,338,000 ceiling.
 
 [Wasm SHA-256](WASM.sha256) lists each seed-1 digest and byte count for the typed buffers in the structure, surface and foliage response. All twelve matched the pre-change Wasm with the new property omitted. [Dormant controls](CONTROLS.jpg) compare ecb802efa (left) with the branch (right). Oak seed 1 and Hazel seed 7 with basitony enabled and spread omitted each gave identical 1024 × 1024 PNGs on both builds.
 
@@ -80,3 +80,16 @@ The full gate ran 1,375 tests in 1,450.429 s. Nine failed, including the two cat
 Piniburger identified one more slope case. At 0.25 spread the cane feet use half of the local grade. A standalone test caught aerial roots targeting full height at that point. Both now use a common height lookup. Hero computes the four run flags once per cluster, preserving the emitted record format.
 
 The follow-up freezes the same three Hero blocks and the first eight-tree Forest block before timing. Only an invalid four-leg block can be discarded, with at most three attempts per block. The host requested focused checks and hosted CI in place of a second full local gate. The first local run also passed all 670 JavaScript tests and type checking.
+
+All three blocks were valid on the first attempt at c1a523d06. All twelve oak PNGs shared the previous control digest. Forest improved, and the Hero increase exceeded the requested zero and the host’s 0.25% draft threshold.
+
+| Total GPU p50 in ms | A (ecb802efa) | B (c1a523d06) |
+|---|---|---|
+| Hero ABBA | 1.8386, 1.8396 | 1.8493, 1.8488 |
+| Hero BAAB | 1.6919, 1.7567 | 1.8463, 1.8417 |
+| Hero ABBA | 1.8419, 1.8378 | 1.8429, 1.8437 |
+| Forest ABBA | 2.772, 2.758 | 2.754, 2.758 |
+
+The median of the six Hero leg medians was 1.8382 → 1.8450 ms (+6.8 µs, +0.370%). Forest was 2.765 → 2.756 ms (−0.325%). No block was discarded. The per-cluster flag move did not demonstrate a speedup. No additional timing was attempted.
+
+Formatting, both guards, six core tests, six device/stream/gallery checks and the package and size checks passed. All 28 files in the new gallery matched the inspected 1024 × 1024 PNGs byte for byte. All twelve native digest and twelve Wasm digest pairs matched. The local full-resolution paths are listed in `raw/PNG-PATHS.txt`.
