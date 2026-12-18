@@ -407,6 +407,7 @@ fn composite_spray_opposite_leaves_pairs_180_and_twists_90_conserving_area() {
         0.0,
         None,
         0.0,
+        0.,
     )
     .unwrap();
     let (spray_opp, axis_opp) = build_composite_spray(
@@ -417,6 +418,7 @@ fn composite_spray_opposite_leaves_pairs_180_and_twists_90_conserving_area() {
         0.0,
         None,
         1.0,
+        0.,
     )
     .unwrap();
     assert!(axis_alt > 0.0 && (axis_alt - axis_opp).abs() < 1e-12);
@@ -523,6 +525,7 @@ fn composite_spray_opposite_leaves_pairs_180_and_twists_90_conserving_area() {
             0.0,
             None,
             0.0,
+            0.,
         )
         .unwrap();
         let area_alt_k = element_optical_area(&alt_k);
@@ -535,6 +538,7 @@ fn composite_spray_opposite_leaves_pairs_180_and_twists_90_conserving_area() {
                 0.0,
                 None,
                 opp,
+                0.,
             )
             .unwrap();
             let area_opp_k = element_optical_area(&opp_k);
@@ -1476,10 +1480,20 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         0.0,
         None,
         0.0,
+        0.,
     )
     .unwrap();
-    let (spray_eps, axis_eps) =
-        build_composite_spray(base, SHOOTLET_TARGET_AREA, &traits, 0.0, 0.0, None, 1e-5).unwrap();
+    let (spray_eps, axis_eps) = build_composite_spray(
+        base,
+        SHOOTLET_TARGET_AREA,
+        &traits,
+        0.0,
+        0.0,
+        None,
+        1e-5,
+        0.,
+    )
+    .unwrap();
     assert!(axis0 > 0.0 && (axis0 - axis_eps).abs() < 1e-12);
     let elem_area = element_optical_area(&spray0);
     let crown = CarriedCrown {
@@ -1492,10 +1506,12 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
             sd: [0.0, 1.0, 0.0],
             spans: vec![
                 CarriedSpan {
+                    pair_retention: 1.,
                     node: 1,
                     weight: 1.0,
                 },
                 CarriedSpan {
+                    pair_retention: 1.,
                     node: 2,
                     weight: 1.0,
                 },

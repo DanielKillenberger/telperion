@@ -245,6 +245,9 @@ const HELD: &[&str] = &[
     "/canopy/branchRosette",
     "/canopy/apicalTuft",
     "/canopy/basalShedding",
+    "/canopy/caulineStemShare",
+    "/traits/form/shootOrthotropy",
+    "/canopy/leafSplay",
 ];
 
 fn family(id: &str) -> Family {

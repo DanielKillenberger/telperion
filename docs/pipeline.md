@@ -203,6 +203,33 @@ A leaflet can continue as a secondary rachis, or pinna. On a Yoshino cherry, try
 
 The default of zero keeps each leaflet whole. A carried shoot uses its undivided leaf to allocate sites, so division leaves the attachment sites and wind owners in place. A mature frond places one pinna at each original leaflet site. Both share the existing detail levels and blade material. Cards, single blades, leaves without a rachis, mixed crowns, spiny leaves and crowns with juvenile strips keep the original blade.
 
+## Foliage on young stems
+
+The `caulineStemShare` canopy parameter shifts leaf bearing from lateral
+twigs to the actual chords of live stems. A chord keeps its full share
+through 10 mm radius, tapering to zero at 36 mm. Leaf longevity limits
+the eligible years. The existing shaded collar exclusion still applies
+above 22 mm radius in low light. Without cauline shoots there is no
+transfer.
+On eligible stems the same transfer shortens pairs of lateral twigs
+together, including their forks. The spatial field splits its estimate
+between lateral pairs and direct chords with the same transfer.
+Each span still has to fit a shootlet. Flowering tips from both
+kinds of wood share the branch lookup used by axillary buds.
+
+The form parameter `shootOrthotropy` biases buds on the upper side of a
+branch toward the sky. It strengthens upward turning of growing laterals
+and lets evergreen twigs keep rising. Downward buds emerge closer to
+horizontal and the branch socket moves from the parent's tip toward
+the bud's actual position. Basal emergence keeps its own lean.
+
+On spiral and opposite needle shoots, `leafSplay` opens mature needles
+toward 80 degrees from the axis while the youngest approach 30 degrees.
+This applies to composite needle shoots, with no change to rosettes
+or individual broad blades. Below 0.2, `element.tipSharpness` rounds
+the contour while keeping support for analytically cut margins.
+The smallest value is 0.02.
+
 ## Axillary leaf fascicles
 
 `/canopy/axillaryFlush` grows a short axillary shoot (brachyblast) at each

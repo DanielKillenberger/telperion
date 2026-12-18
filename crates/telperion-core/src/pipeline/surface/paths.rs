@@ -16,7 +16,7 @@ pub(super) struct Paths {
     #[cfg(feature = "geometry")]
     pub relief: Vec<super::CambialSite>,
     pub nodes: Vec<usize>,
-    /// Endpoints of bearing edges. Bark relief may add girth at these
+    /// Endpoints of bearing twig edges. Bark relief may add girth at these
     /// joints but must not move their axes away from the packed leaves.
     pub pinned: Vec<bool>,
     /// Distal node of each straight internode of a carried shoot: a
@@ -64,7 +64,12 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     if n < 2 {
         return Ok(result);
     }
-    let mut edges = tree.bearing_edges().peekable();
+    // Only twig sprays require straight runs. A leafy skeletal chord must
+    // retain its spline tangents and bark relief even at the first leaf.
+    let mut edges = tree
+        .bearing_edges()
+        .filter(|&i| nodes[i].kind == NodeKind::Twig)
+        .peekable();
     if edges.peek().is_some() {
         result.pinned = filled(n, false)?;
         result.straight = filled(n, false)?;

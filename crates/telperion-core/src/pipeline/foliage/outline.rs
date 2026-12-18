@@ -61,6 +61,18 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
         (FRAC_PI_2 * t / p.widest_at)
             .sin_fixed()
             .powf_fixed(p.base_fullness)
+    } else if p.tip_sharpness < 0.2 {
+        // A low power amplifies the residual of cos(pi/2). Evaluate from
+        // the tip so even the bluntest outline closes exactly.
+        let remaining = (1. - t).max(0.);
+        let taper = (FRAC_PI_2 * remaining / (1. - p.widest_at))
+            .sin_fixed()
+            .powf_fixed(p.tip_sharpness);
+        let cap = (0.5 * p.width / p.length).min(1. - p.widest_at);
+        let u = (1. - remaining / cap).max(0.);
+        let rounded = (1. - u * u).sqrt();
+        // A cut margin needs support out to the analytic power envelope.
+        taper + (0.2 - p.tip_sharpness) / 0.18 * (1. - cover) * (rounded - taper)
     } else {
         (FRAC_PI_2 * (t - p.widest_at) / (1. - p.widest_at))
             .cos_fixed()
@@ -252,4 +264,67 @@ pub(super) fn notch(e: &mut super::Element, p: &ElementParams, depth: f64) {
         indices: start..e.level_indices.len() as u32,
         deviation: 0.0,
     });
+}
+
+#[cfg(test)]
+#[test]
+#[cfg(feature = "geometry")]
+fn blunt_tip_closes_with_finite_faces_and_a_single_boundary() {
+    use std::collections::BTreeMap;
+    for tip_sharpness in [0.02, 0.11, 0.19999999] {
+        let p = ElementParams {
+            tip_sharpness,
+            length: 0.026,
+            width: 0.0061,
+            margin_roll: -0.74,
+            cross_segments: 12,
+            ..Default::default()
+        };
+        assert_eq!(half_width(&p, 1., 0.), 0.);
+        if tip_sharpness == 0.02 {
+            let mid_cap = 1. - 0.25 * p.width / p.length;
+            assert!((half_width(&p, mid_cap, 0.) / p.width - 3_f64.sqrt() / 4.).abs() < 1e-10);
+        }
+        let blade = super::build_element(p).unwrap();
+        let anatomy = blade.anatomy.as_ref().unwrap();
+        let mut edges = BTreeMap::new();
+        for face in blade.indices[anatomy.indices.clone()].chunks_exact(3) {
+            let [a, b, c] = [face[0], face[1], face[2]].map(|i| blade.positions[i as usize]);
+            let normal = (b - a).cross(c - a);
+            assert!(normal.length() > 0. && normal.normalized().is_finite());
+            for (i, j) in [(face[0], face[1]), (face[1], face[2]), (face[2], face[0])] {
+                let e = edges.entry((i.min(j), i.max(j))).or_insert((0, 0));
+                e.0 += 1;
+                e.1 += if i < j { 1 } else { -1 };
+            }
+        }
+        let mut boundary = 0;
+        for &(count, winding) in edges.values() {
+            if count == 1 {
+                boundary += 1;
+            } else {
+                assert_eq!((count, winding), (2, 0));
+            }
+        }
+        assert_eq!(boundary, 2 * p.axial_segments);
+    }
+}
+
+#[test]
+fn blunt_tip_supports_analytic_serrations() {
+    let blade = ElementParams {
+        length: 0.08,
+        width: 0.05,
+        widest_at: 0.45,
+        tip_sharpness: 0.02,
+        serration_count: 20.,
+        serration_depth: 0.23,
+        ..Default::default()
+    };
+    for t in [0.9, 0.96, 0.98] {
+        let taper = (FRAC_PI_2 * (1. - t) / (1. - blade.widest_at))
+            .sin_fixed()
+            .powf_fixed(blade.tip_sharpness);
+        assert!(half_width(&blade, t, carrier(&blade)) >= blade.width * 0.5 * taper);
+    }
 }

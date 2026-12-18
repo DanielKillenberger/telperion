@@ -363,6 +363,8 @@ fn frozen_parameters_resolve_without_default_substitution() {
             ("branchRosette", 0.0),
             ("apicalTuft", 0.0),
             ("basalShedding", 0.0),
+            ("caulineStemShare", 0.0),
+            ("leafSplay", 0.0),
         ];
         for (key, value) in dormant {
             assert_eq!(canopy.remove(key).unwrap().as_f64(), Some(value), "{key}");
@@ -375,6 +377,10 @@ fn frozen_parameters_resolve_without_default_substitution() {
             .unwrap()
             .remove("bloom")
             .expect("the flowers' rows");
+        assert_eq!(
+            emitted["traits"]["form"]["shootOrthotropy"].as_f64(),
+            Some(0.)
+        );
         // fn-384 added the closed-loop physiology and architecture trait group,
         // which the frozen fn-19 protocol predates.
         emitted

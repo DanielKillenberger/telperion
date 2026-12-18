@@ -495,6 +495,7 @@ fn push_twig_chain(
             tree.grown.push(seg_len);
             if idx > 0 && end == 0 && pts[idx].bears > 0.0 {
                 spans.push(CarriedSpan {
+                    pair_retention: 1.,
                     node: node_idx,
                     weight: pts[idx].bears,
                 });
@@ -515,14 +516,7 @@ fn push_twig_chain(
         }
     }
     if flowering_share > 0.0 && parent != parent_node {
-        tree.blooms.try_reserve(1).map_err(|_| Error::Memory {
-            store: "twig layer",
-            needed: ((tree.blooms.len() + 1) * std::mem::size_of::<Bloom>()) as u64,
-        })?;
-        tree.blooms.push(Bloom {
-            node: parent,
-            share: flowering_share,
-        });
+        bloom_tip(tree, parent, flowering_share)?;
     }
     Ok(())
 }
@@ -561,6 +555,8 @@ struct Bearing<'a> {
 /// spur off a fork.
 #[derive(Clone, Copy)]
 struct Shoot {
+    /// Fraction of the primary pair retained when the stem takes over.
+    fade: f64,
     key: u64,
     order: usize,
     origin: V3,
@@ -860,7 +856,8 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
     let raw = sh.len * (1.0 - 0.55 * joint.along) * (0.45 + 0.30 * unit_f64(key_mix(fk, 1, 2, 3)));
     let own = unit_f64(key_mix(sk, 59, 61, 67));
     let compact = 1.0 - 0.8 * b.gnarl * (1.0 - own * own);
-    let len = (raw * compact).max(0.10 * (1.0 - 0.65 * b.gnarl) + 0.10 * b.evergreen);
+    let floor = 0.10 * (1.0 - 0.65 * b.gnarl) + 0.10 * b.evergreen;
+    let len = (raw * compact).max(floor * sh.fade);
     let radius = ((0.72 + 0.13 * b.gnarl) * seat.radius)
         .max(len * b.stout)
         .min(0.9 * seat.radius)
@@ -887,6 +884,7 @@ fn fork_of(b: &Bearing, sh: &Shoot, joint: &Joint, seat: &Seat, si: usize, out: 
         (hooks / len).min(9.0),
     );
     Shoot {
+        fade: sh.fade,
         key: sk,
         order: sh.order + 1,
         origin: seat.at,
@@ -988,6 +986,15 @@ fn grow_shoot(
     Ok(())
 }
 
+fn bloom_tip(tree: &mut Tree, node: u32, share: f64) -> Result<()> {
+    tree.blooms.try_reserve(1).map_err(|_| Error::Memory {
+        store: "twig layer",
+        needed: ((tree.blooms.len() + 1) * std::mem::size_of::<Bloom>()) as u64,
+    })?;
+    tree.blooms.push(Bloom { node, share });
+    Ok(())
+}
+
 /// Append carried light-guided meso-twigs to `tree` and return the `CarriedCrown` for Stage 4.
 /// Below the detail floor long primaries become one straight run.
 /// Short primaries retain their joints and the forks seated on them, so
@@ -1000,6 +1007,9 @@ pub fn append_carried_twigs(
     spans: &[Option<SegSpan>],
     seg_nodes: &[u32],
     light: &LightField,
+    first_nodes: &[u32],
+    age: u32,
+    stem_share: f64,
     traits: &Traits,
     flowering_share: f64,
     scale_factor: f64,
@@ -1137,6 +1147,14 @@ pub fn append_carried_twigs(
         let r_least = r_floor.max(0.0010);
         let r0 = r_pipe.clamp(r_least, b_info.r_par.min(0.0038).max(r_least));
         let mut leaf_spans = Vec::with_capacity(16);
+        let direct = if stem_share > 0. && young > 0. {
+            let years = age.saturating_sub(u32::from(s.birth_year));
+            let retention = (traits.leaf_years - f64::from(years)).clamp(0., 1.);
+            let fine = ((0.036 - b_info.r_par) / 0.026).clamp(0., 1.);
+            stem_share * retention * fine
+        } else {
+            0.
+        };
         // Retain the joints of short primaries. Even one merged step
         // would admit a shootlet too long for either natural internode.
         let long = traits.twig_reach_m >= COARSE_COLLAPSE_REACH;
@@ -1162,6 +1180,17 @@ pub fn append_carried_twigs(
         let shoot_planarity = p_eff.max(traits.twig_plagiotropy);
         let wander_s = traits.wander_at(s.pa);
         for tw in 0..n_twigs {
+            // Keep pair keys and attachment fractions fixed as the last
+            // pair shrinks away, including its emerging opposite twin.
+            let fade = if direct > 0. {
+                let side = 1. - direct;
+                side * (side * n_twigs.div_ceil(2) as f64 - (tw / 2) as f64).clamp(0., 1.)
+            } else {
+                1.
+            };
+            if fade == 0. {
+                break;
+            }
             let k = key_mix(s.key, TAG_TWIG, tw as u64, 0);
             let u_al = ((tw as f64) + 0.25 + 0.5 * unit_f64(k)) / (n_twigs as f64);
             let frac_alt = if b_info.is_end {
@@ -1275,6 +1304,7 @@ pub fn append_carried_twigs(
                 // weeps, whose whips hang bare near the limb.
                 let basal = 1.0 / (1.0 + traits.twig_droop_at(s.pa) * droop_base / 1.10);
                 Shoot {
+                    fade,
                     key: shoot_key,
                     order: 1,
                     origin: p,
@@ -1282,7 +1312,7 @@ pub fn append_carried_twigs(
                     len,
                     radius,
                     bearer_radius: b_info.r_par,
-                    collar,
+                    collar: collar * fade,
                     pa: s.pa,
                     motion: ShootMotion {
                         phi0: unit_f64(key_mix(shoot_key, 29, 31, 37)) * std::f64::consts::TAU,
@@ -1316,8 +1346,11 @@ pub fn append_carried_twigs(
                     },
                 }
             };
-            let shoot = make_primary(k, d, len, 1.0, 2);
-            grow_shoot(&bearing, &shoot, par_node, tree, &mut leaf_spans, &mut laid)?;
+            let start = leaf_spans.len();
+            if direct == 0. || len * fade > 1e-4 {
+                let shoot = make_primary(k, d, len * fade, fade, 2);
+                grow_shoot(&bearing, &shoot, par_node, tree, &mut leaf_spans, &mut laid)?;
+            }
 
             // Only an unpaired odd trailing primary twig needs an emerging twin;
             // even pairs already converge onto shared opposite-decussate nodes
@@ -1339,14 +1372,15 @@ pub fn append_carried_twigs(
                         * rad_scale
                         * (0.55 + 0.65 * unit_f64(key_mix(k_twin, 4, 5, 6)))
                         * (0.55 + 0.45 * wood_factor)
-                        * twin_amp;
+                        * twin_amp
+                        * fade;
                     if len_t > 1e-4 {
                         let least_t = if len_t >= 1.75 * node_spacing(traits) {
                             2
                         } else {
                             1
                         };
-                        let twin_shoot = make_primary(k_twin, d_t, len_t, twin_amp, least_t);
+                        let twin_shoot = make_primary(k_twin, d_t, len_t, twin_amp * fade, least_t);
                         grow_shoot(
                             &bearing,
                             &twin_shoot,
@@ -1358,8 +1392,29 @@ pub fn append_carried_twigs(
                     }
                 }
             }
+            if direct > 0. {
+                for sp in &mut leaf_spans[start..] {
+                    sp.weight *= fade;
+                    sp.pair_retention = (fade / (1. - direct)) as f32;
+                }
+            }
         }
 
+        if direct > 0. {
+            // Conversion emits contiguous wood chords, including extra
+            // stations where a lateral joins the parent.
+            let first = first_nodes[i];
+            for node in first..=par_node {
+                leaf_spans.push(CarriedSpan {
+                    pair_retention: 1.,
+                    node,
+                    weight: direct,
+                });
+            }
+            if b_info.is_end && flowering_share > 0. {
+                bloom_tip(tree, par_node, flowering_share * direct)?;
+            }
+        }
         carried_bearers.push(CarriedBearer {
             seg_key: s.key,
             node_idx: par_node as usize,
@@ -1370,6 +1425,12 @@ pub fn append_carried_twigs(
         });
     }
 
+    // Axillary placement looks up the flowering tip by branch. Skeletal
+    // tips precede all twig nodes, but the bearer loop interleaves them.
+    if stem_share > 0. {
+        tree.blooms
+            .sort_unstable_by_key(|b| tree.nodes[b.node as usize].branch);
+    }
     let total_leaf = if skipped_any {
         carried_bearers.iter().map(|b| b.eff_leaf).sum()
     } else {
@@ -1418,6 +1479,7 @@ mod opposite_fork_threshold_tests {
         let mut traits = f.traits.to_traits();
         traits.opposite_branching = 0.5;
         let sh = Shoot {
+            fade: 1.,
             key: shoot_key,
             order: 1,
             origin: [0.0, 0.0, 2.0],

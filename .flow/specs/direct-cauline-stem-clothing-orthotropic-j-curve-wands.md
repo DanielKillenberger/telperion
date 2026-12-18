@@ -39,3 +39,33 @@ Comparing the operator's rosemary photograph (`/home/daniel/Projects/telperion/.
 - Zero species branches, zero renderer shader forks, and zero fallback paths.
 - Strictly dormant at default (`0.0`) so all 12 shipped presets remain byte-identical.
 - Ordered `after: #1` so direct cane spans immediately inherit unified end-to-end span tiling with zero clumping.
+
+## Decision Context
+
+On 18 Dec 2026 the host approved wires 440–442 in the order above and the 0.02 floor on wire 66. Direct foliage uses the real nodes between the first and last chord of a living bearer. Each eligible chord receives the direct share and the existing twig weights take the complement. Normalizing whole groups to one would lose the length capacity of a multi-chord shoot at onset. Opposite pairs recede together. Mixed bloom tips stay ordered by branch.
+
+The host approved the projected upward turn at 8 per metre, upper-side bud weighting of 0.45 and lift along the twig with reduced plagiotropy. Both spiral and paired needles open toward 80 degrees, falling to 30 degrees at their tips. The host selected a continuous shift of existing rows toward an elliptical end below 0.2. No renderer or species branch changed.
+
+After the operator flagged hanging loops, the host approved attenuating downward launches and sliding the branch attachment from the tip toward the bud with orthotropy. The existing basal station calculation still owns the stool. The host retained the shaded collar exclusion. Analytic cut margins keep their power envelope. Field estimates split the count between the two kinds of wood before applying basal shedding.
+
+The host assigned this build to Astra 6.3 for generator and visual work. The host coordinates independent visual QA after Piniburger review and hosted CI. The draft stays open for operator inspection and the full local gate runs at landing.
+
+The host approved a gallery correction after independent review found missing wood in the flower macro. Scale the study near plane with distance, capped at 100 mm, and require visible wood counts with zero Hero overrun for each settled view. The renderer’s treatment of stretches behind the eye at extreme near planes remains separate.
+
+## Friction
+
+[Six reports](../evidence/direct-cauline-stem-clothing-orthotropic-j-curve-wands/FRICTION.md) cover an interrupted local compile, bloom lookup order, unavailable adapters, backward branch attachments, a missing Hero overrun check and low free GPU memory. Split the local checks, retain the branch ordering assertion and probe the headless Chromium shell with Vulkan before Studio captures. Check downward skeletal edges in the two-seed study before rendering. The gallery now checks Hero wood counts and overrun. Check available GPU memory before paired captures. Local machine setup needs no product change.
+
+## Digest
+
+Young woody stems can carry foliage directly and turn upward as laterals grow. [Measurements and study sheets](../evidence/direct-cauline-stem-clothing-orthotropic-j-curve-wands/RESULT.md) compare seeds 1 and 7 to the references.
+
+| Requirement | Draft evidence |
+|---|---|
+| R1 | Direct and lateral span sweep, fit threshold and tip coverage. |
+| R2 | 14%, 33% and 49% of terminal lateral length at 75 degrees or steeper. |
+| R3 | Spiral and paired angle sweep, tip closure, normals and edge winding. |
+| R4 | Twelve native stills and live Studio. Host owns independent visual QA. |
+| R5 | Twelve identical outputs, ABBA, guards and package budgets. Review and CI tracked on the draft. |
+
+The study stays outside the shipped catalogue. No renderer changes or merge authorization.

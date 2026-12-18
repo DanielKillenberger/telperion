@@ -236,8 +236,8 @@ pub(crate) struct Axil {
 }
 
 /// The tip draw belongs to the whole shoot. Its axils share that fate but
-/// carry independent floret keys. Branch and tip indices increase together
-/// because push_twig_chain appends one whole shoot before growing its forks.
+/// carry independent floret keys. The grower orders tips by branch even
+/// when twig and skeletal buds share the same tree.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn axil(
     tree: &Tree,

@@ -91,6 +91,7 @@ pub(super) fn leaf_element(
                 input.canopy.spray_flatten,
                 Some(area),
                 input.canopy.opposite_leaves,
+                input.canopy.leaf_splay,
             )?;
             let axis = SprayAxis::new(length, target_area / area, input.canopy.opposite_leaves);
             Ok((drawn, axis))
