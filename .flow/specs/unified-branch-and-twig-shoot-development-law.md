@@ -37,6 +37,18 @@ Unify structural branch development (`crates/telperion-core/src/pipeline/grow/pr
 - `traits_form.rs:172-200` currently defines 6 `[Expand]`-only parameters (`twigDroopLo`, `twigDroopHi`, `twigReachM`, `twigPlagiotropy`, `twigLightSeek`, `twigForkProb`), while `twig_steer.rs:367-385` runs separate hardcoded steering clamps (`0.32` sky deficit, `0.72` evergreen lift suppression) disconnected from `propose.rs`.
 - Owner approved unifying the branch–twig law first as Phase 1, followed immediately by 11 parallel Astra 6.3 workers retuning the 11 shipped presets onto the unified law before landing to `master` and recording the 500-tree demo.
 
-## Open Questions
+## Implementation decisions
 
-- Exact folding/deprecation semantics for wires `354..=357` (`twigReachM`, `twigPlagiotropy`, `twigLightSeek`, `twigForkProb`) — builder escalates concrete proposal to host before editing code.
+The host approved the design before production edits, then refined it after the contact and cost trials.
+
+- Keep the annual carbon solve and counted cohorts. Both scales use the shared extension potential, lateral bud expectation, launch frame and projected turn. Terminal vigour is `1 / (1 + pa × apicalControl / leafYears)`. Sample fractional excess buds from the segment key. Internode pitch varies continuously from 6.9 cm to 27.3 cm as leaves persist.
+- Wires 352 and 353 invalidate Grow and Expand. The signed load falls by `1 / (1 + (diameter / primaryDiameter)²)`. Wires 354–357 keep their numbers, units, ranges, defaults and Expand invalidation. Reach, light response and bud release scale by the value divided by 0.85, 0.55 and 0.82 respectively. Zero disables fine forks. Planarity interpolates continuously from zero through inherited planarity at 0.42 to one.
+- R1's coarse omission means the wood floor exceeds the primary base radius. Intermediate floors retain visible shoots. Below the floor, one straight indexed bearing edge per primary replaces the whole shoot walk. It has no wander, forks, spurs or tip blooms. Structural spans alone left only eight of 417 spruce sprays in the initial trial and exposed Scots pine bases.
+- Ordinary lateral sockets use actual indexed parent stations, with neighbouring joints within 0.4 mm coalesced. Translate the shoot and its continuations together to preserve direction. Keep the original tip identity when a segment gains extra stations. This addresses the structural attachment requirement of [needle-twig-attachment](open/needle-twig-attachment.md). Its separate close-up comparison remains outside this draft.
+- The component draft defers the full local gate until after the eleven preset retunes, as requested. [Measurements and tests](../evidence/unified-branch-and-twig-shoot-development-law/RESULT.md) cover this base.
+
+## Friction
+
+- A structural-only coarse trial took a minute and left sprays without enough supporting wood. Include both density and contact when evaluating a coarser representation.
+- Finding the serial fallback after discarded triangles took about three minutes. A native diagnostic count of discarded triangles could shorten future investigations. This remains a recommendation.
+- Isolating the wood share and small-shrub spray costs took about four minutes. Check both with the initial contact trial. This branch records the wood point ratios and provides a reusable timing probe.
