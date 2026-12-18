@@ -29,3 +29,7 @@ The ignored `capture_spreading_stools` and `capture_streaming_shrub` tests write
 ## Dormancy
 
 [SHA-256](DORMANT.sha256) records the common result of `artifact_digest <preset> 1` on both builds for all twelve catalogue entries. Both guard suites passed. The packaged Wasm measured 1,318,217 bytes against the unchanged 1,338,000 ceiling.
+
+[Wasm SHA-256](WASM.sha256) lists each seed-1 digest and byte count for the typed buffers in the structure, surface and foliage response. All twelve matched the pre-change Wasm with the new property omitted. [Dormant controls](CONTROLS.jpg) compare ecb802efa (left) with the branch (right). Oak seed 1 and Hazel seed 7 with basitony enabled and spread omitted each gave identical 1024 × 1024 PNGs on both builds.
+
+The first full run exposed two catalogue test constants for 427 entries ending at 429. The exact checks now require 428 entries ending at 430, retaining the three retired vacancies and all uniqueness assertions.
