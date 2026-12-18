@@ -1253,7 +1253,7 @@ The colour of a petal's upper face, a linear albedo per channel, the same quanti
 - real, reflectance, [0, 1], default 0.82
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 101, as invalid input `bloom front red`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomFrontGreen`
@@ -1263,7 +1263,7 @@ The green channel of `bloom_front_red`.
 - real, reflectance, [0, 1], default 0.8
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 102, as invalid input `bloom front green`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomFrontBlue`
@@ -1273,7 +1273,7 @@ The blue channel of `bloom_front_red`.
 - real, reflectance, [0, 1], default 0.74
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 103, as invalid input `bloom front blue`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomBackRed`
@@ -1283,7 +1283,7 @@ The colour of a petal's underside, a linear albedo per channel as `bloom_front_r
 - real, reflectance, [0, 1], default 0.72
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 104, as invalid input `bloom back red`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomBackGreen`
@@ -1293,7 +1293,7 @@ The green channel of `bloom_back_red`.
 - real, reflectance, [0, 1], default 0.72
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 105, as invalid input `bloom back green`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomBackBlue`
@@ -1303,7 +1303,7 @@ The blue channel of `bloom_back_red`.
 - real, reflectance, [0, 1], default 0.64
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 106, as invalid input `bloom back blue`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomEyeRed`
@@ -1313,7 +1313,7 @@ A floret's eye: the colour its petals turn toward at their base, a linear reflec
 - real, reflectance, [0, 1], default 0.12
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 107, as invalid input `bloom eye red`
-- dormant: no age flowering, or `bloomEyeShare` zero
+- dormant: no flowering, or `bloomEyeShare` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomEyeGreen`
@@ -1323,7 +1323,7 @@ The green channel of `bloom_eye_red`.
 - real, reflectance, [0, 1], default 0.1
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 108, as invalid input `bloom eye green`
-- dormant: no age flowering, or `bloomEyeShare` zero
+- dormant: no flowering, or `bloomEyeShare` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomEyeBlue`
@@ -1333,7 +1333,7 @@ The blue channel of `bloom_eye_red`.
 - real, reflectance, [0, 1], default 0.02
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 109, as invalid input `bloom eye blue`
-- dormant: no age flowering, or `bloomEyeShare` zero
+- dormant: no flowering, or `bloomEyeShare` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/bloomEyeShare`
@@ -1343,7 +1343,7 @@ How far up each petal from its base the eye reaches, as a share of the petal's l
 - real, share of the petal, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 110, as invalid input `bloom eye share`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/material/leafFormVariation`
@@ -2203,6 +2203,26 @@ How far that grain varies the blade's colour and tilts its normal.
 
 ## `/bloom`
 
+### `/bloom/flowering`
+
+Propensity for a leafy shoot to flower. Enabled age overrides take precedence.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Bloom site, rank 29, as invalid input `bloom flowering`
+- dormant: enabled flowering ages or no shoots
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/axillaryShare`
+
+How strongly flower buds develop in distal leaf axils instead of at shoot tips.
+
+- real, share, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 30, as invalid input `bloom axillary share`
+- dormant: no flowering shoots
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
 ### `/bloom/oldWoodFlowering`
 
 Surviving buds on aging wood that can initiate flowers.
@@ -2260,7 +2280,7 @@ Florets on one inflorescence. The fractional part is the last floret's size, so 
 - real, florets, [1, 64], default 1
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 0, as invalid input `bloom florets`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/rachis`
@@ -2270,7 +2290,7 @@ Metres of the inflorescence's axis the florets stand along: zero is a cluster at
 - real, m, [0, 1], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 1, as invalid input `bloom rachis`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/droop`
@@ -2280,7 +2300,7 @@ How the axis turns from the bud's side as it grows: 1 hangs straight down, -1 st
 - real, share, [-1, 1], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 2, as invalid input `bloom droop`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/pedicel`
@@ -2290,7 +2310,7 @@ Metres of stalk between the axis and each floret.
 - real, m, [0, 0.5], default 0.01
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 3, as invalid input `bloom pedicel`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/spread`
@@ -2300,7 +2320,7 @@ The degrees a floret's stalk leaves the axis: small packs a spike, ninety spread
 - real, degrees, [0, 180], default 60
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 4, as invalid input `bloom spread`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/taper`
@@ -2310,7 +2330,7 @@ How much smaller the floret at the axis's tip is than the one at its base, as a 
 - real, share, [0, 1], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 5, as invalid input `bloom taper`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petals`
@@ -2320,7 +2340,7 @@ Petals on a floret, turned evenly about it by the count. The fractional part is 
 - real, petals, [1, 12], default 5
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 6, as invalid input `bloom petals`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/open`
@@ -2330,7 +2350,7 @@ The degrees a petal opens from the floret's axis: a bud near zero, an open bloss
 - real, degrees, [0, 180], default 70
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 7, as invalid input `bloom open`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petalLength`
@@ -2340,7 +2360,7 @@ A petal's length in metres.
 - real, m, [0.0001, 1], default 0.012
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 8, as invalid input `bloom petal length`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petalWidth`
@@ -2350,7 +2370,7 @@ A petal's greatest width in metres.
 - real, m, [0.0001, 1], default 0.009
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 9, as invalid input `bloom petal width`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petalWidest`
@@ -2360,7 +2380,7 @@ Where a petal is widest, as a share from its base to its tip.
 - real, share of the petal, [0.05, 0.95], default 0.6
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 10, as invalid input `bloom petal widest point`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petalCup`
@@ -2370,7 +2390,7 @@ How far a petal's margins lift out of its plane, as a share of its half-width: a
 - real, share of the half-width, [-2, 2], default 0.2
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 11, as invalid input `bloom petal cup`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petalCurl`
@@ -2380,7 +2400,7 @@ How far a petal bends along its length, as a share of its length at the tip: pos
 - real, share of the length, [-2, 2], default 0
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 16, as invalid input `bloom petal curl`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/petalNotch`
@@ -2390,7 +2410,7 @@ Depth of the central cleft between two rounded petal shoulders. At zero the peta
 - real, share of the petal length, [0, 0.5], default 0
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 20, as invalid input `bloom petal notch`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/corollaFusion`
@@ -2400,7 +2420,7 @@ Share of petal length whose margins grow together into a tube.
 - real, share, [0, 1], default 0
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 26, as invalid input `bloom corolla fusion`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/bilateralSymmetry`
@@ -2410,7 +2430,7 @@ How strongly upper lobes stand upright and lower lobes spread.
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Bloom site, rank 27, as invalid input `bloom bilateral symmetry`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/lowerLipScale`
@@ -2420,7 +2440,7 @@ Relative growth of the lower lip, weighted by bilateral symmetry.
 - real, share, [-0.5, 1.5], default 0
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 28, as invalid input `bloom lower lip scale`
-- dormant: no age flowering, or bilateral symmetry zero
+- dormant: no flowering, or bilateral symmetry zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/stamens`
@@ -2430,7 +2450,7 @@ Stamens in a floret, a ring of filaments standing up inside its petals. The frac
 - real, stamens, [0, 64], default 0
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 17, as invalid input `bloom stamens`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/stamenLength`
@@ -2440,7 +2460,7 @@ A stamen's length in metres, from the floret's centre.
 - real, m, [0.0001, 0.1], default 0.008
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 18, as invalid input `bloom stamen length`
-- dormant: no age flowering, or `stamens` zero
+- dormant: no flowering, or `stamens` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/stamenWidth`
@@ -2450,7 +2470,7 @@ A stamen's width in metres.
 - real, m, [0.00001, 0.01], default 0.0004
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 19, as invalid input `bloom stamen width`
-- dormant: no age flowering, or `stamens` zero
+- dormant: no flowering, or `stamens` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/scatter`
@@ -2460,7 +2480,7 @@ How far a floret's size varies from one to the next, as a share.
 - real, share, [0, 1], default 0.1
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 12, as invalid input `bloom scatter`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/opens`
@@ -2470,7 +2490,7 @@ Where in the year the flowering window opens, as a share of the year from its st
 - real, share of the year, [0, 1], default 0.3
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 13, as invalid input `bloom opens`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/lasts`
@@ -2480,7 +2500,7 @@ How long the window lasts, as a share of the year. A floret grows in and shrinks
 - real, share of the year, [0, 1], default 0.1
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 14, as invalid input `bloom lasts`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/stagger`
@@ -2490,7 +2510,7 @@ The share of the window the florets' openings are spread over: zero opens every 
 - real, share of the window, [0, 1], default 0.5
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 15, as invalid input `bloom stagger`
-- dormant: no age flowering
+- dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ## `/supernatural`
