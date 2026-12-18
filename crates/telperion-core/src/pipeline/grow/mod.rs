@@ -17,6 +17,7 @@ mod pass2;
 mod propose;
 pub(crate) mod rng;
 pub(crate) mod sag;
+mod shoot;
 mod sinks;
 mod solid;
 pub use solid::{Occluder, Solid};

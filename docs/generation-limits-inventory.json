@@ -2263,12 +2263,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
-    "site": ". max ( 0 . )",
-    "classification": "algorithm",
-    "reason": "Epitony acts on buds facing the upper side of the axis."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -2392,6 +2386,30 @@
     "site": "if s = = 0 . 0 & & c < = 0 . 0 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Physiological age interpolates the two signed gravity responses."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Only foliage retained beyond the first year slows extension."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Only upward-facing buds receive the extra launch lift."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Bud release probability cannot exceed certainty."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
@@ -2680,6 +2698,12 @@
     "site": "if ratio > 7 . 5 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". min ( traits . terminal_reach ( 0 . ) * 0 . 25 * traits . leaf_years )",
+    "classification": "algorithm",
+    "reason": "Fits the rigid spray to its retained shoot length."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
@@ -3001,12 +3025,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
-    "site": ". max ( 0 . 05 )",
-    "classification": "algorithm",
-    "reason": "Bound the curvature rate per metre on very short shoots."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Leaf persistence is a share: 0 where a leaf lives one season, 1 from three years; it blends two internode rules by degree and limits no growth (organic-sympodial-twigs R1)."
@@ -3054,6 +3072,18 @@
     "reason": "A heading that already falls no steeper than the shoot can level off from is kept; the slope allowed opens continuously to plumb where the rule goes dormant (organic-sympodial-twigs R1)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Only downward load adds whip motion."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Normalize the positive load fraction by its positive magnitude."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
@@ -3085,12 +3115,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". clamp ( 0 . 08 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -3106,12 +3130,6 @@
     "site": ". max ( ( len * bearing . stout ) . min ( 0 . 7 * b_info . r_par ) )",
     "classification": "algorithm",
     "reason": "A shoot off a limb is no thinner than its length needs to carry it, which sizes one shoot and refuses none (organic-sympodial-twigs)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Only the length past the coarse-collapse reach adds an expected flank to a collapsed primary's weight; a shorter one adds nothing (organic-sympodial-twigs)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
@@ -3247,12 +3265,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". min ( 1 . 5 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". min ( 1 . 5 * own )",
     "classification": "algorithm",
     "reason": "A shoot's flare out of thicker wood is bounded by half again its own radius; it sizes one node and limits no growth (smooth-organic-twigs R2)."
@@ -3304,6 +3316,24 @@
     "site": "while len - along > 1e - 9 {",
     "classification": "numeric",
     "reason": "A shoot is laid until its length is, to a nanometre of rounding; every internode has positive length, so the loop ends, and it sets no cap on a shoot's internodes (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A primary shorter than the reference internode has no expected flanks."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Only downward load thins basal foliage."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Only positive bud stock beyond the bearer contributes further laterals."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",

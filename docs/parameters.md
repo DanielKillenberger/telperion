@@ -4109,25 +4109,25 @@ Leaf area carried by one fine shoot or rosette frond.
 
 ### `/traits/form/twigDroopLo`
 
-Meso-twig gravity droop strength at low physiological age.
+Signed self-weight response at the primary diameter, scaled by shoot thickness, at low physiological age.
 
 - real, -, [-2, 5], default 0.12
-- read by expand; removed growth path: as the direct build
+- read by grow, expand; removed growth path: as the direct build
 - checked: Traits site, rank 32, as invalid value `twigDroopLo`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/twigDroopHi`
 
-Meso-twig gravity droop strength at high physiological age.
+Signed self-weight response at the primary diameter, scaled by shoot thickness, at high physiological age.
 
 - real, -, [-2, 5], default 0.32
-- read by expand; removed growth path: as the direct build
+- read by grow, expand; removed growth path: as the direct build
 - checked: Traits site, rank 33, as invalid value `twigDroopHi`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/twigReachM`
 
-Draw-time light-guided meso-twig reach.
+Legacy terminal reach multiplier relative to 0.85 m, applied to shoot vigour and leaf persistence.
 
 - real, m, [0.05, 5], default 0.85
 - read by expand; removed growth path: as the direct build
@@ -4136,7 +4136,7 @@ Draw-time light-guided meso-twig reach.
 
 ### `/traits/form/twigPlagiotropy`
 
-Horizontal flattening of realized meso-twigs.
+Legacy bias around lateral planarity, neutral at 0.42.
 
 - real, -, [0, 1], default 0.42
 - read by expand; removed growth path: as the direct build
@@ -4145,7 +4145,7 @@ Horizontal flattening of realized meso-twigs.
 
 ### `/traits/form/twigLightSeek`
 
-Strength with which realized meso-twigs bend toward the local light gradient.
+Legacy multiplier on terminal phototropism, neutral at 0.55.
 
 - real, -, [0, 1], default 0.55
 - read by expand; removed growth path: as the direct build
@@ -4154,7 +4154,7 @@ Strength with which realized meso-twigs bend toward the local light gradient.
 
 ### `/traits/form/twigForkProb`
 
-Probability that a realized meso-twig forks into a sub-twig pair.
+Legacy multiplier on terminal bud release, neutral at 0.82 and zero to suppress forks.
 
 - real, -, [0, 1], default 0.82
 - read by expand; removed growth path: as the direct build

@@ -168,32 +168,32 @@ crate::catalogue::rows! {
             wire: 351, check: value(Site::Traits, 31, "fineShootLeafM2"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Meso-twig gravity droop strength at low physiological age.
-        pub twig_droop_lo: f64 = "twigDroopLo" "-" Bounds::closed(-2.0, 5.0) => [Expand] {
+        /// Signed self-weight response at the primary diameter, scaled by shoot thickness, at low physiological age.
+        pub twig_droop_lo: f64 = "twigDroopLo" "-" Bounds::closed(-2.0, 5.0) => [Grow, Expand] {
             wire: 352, check: value(Site::Traits, 32, "twigDroopLo"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Meso-twig gravity droop strength at high physiological age.
-        pub twig_droop_hi: f64 = "twigDroopHi" "-" Bounds::closed(-2.0, 5.0) => [Expand] {
+        /// Signed self-weight response at the primary diameter, scaled by shoot thickness, at high physiological age.
+        pub twig_droop_hi: f64 = "twigDroopHi" "-" Bounds::closed(-2.0, 5.0) => [Grow, Expand] {
             wire: 353, check: value(Site::Traits, 33, "twigDroopHi"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Draw-time light-guided meso-twig reach.
+        /// Legacy terminal reach multiplier relative to 0.85 m, applied to shoot vigour and leaf persistence.
         pub twig_reach_m: f64 = "twigReachM" "m" Bounds::closed(0.05, 5.0) => [Expand] {
             wire: 354, check: value(Site::Traits, 34, "twigReachM"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Horizontal flattening of realized meso-twigs.
+        /// Legacy bias around lateral planarity, neutral at 0.42.
         pub twig_plagiotropy: f64 = "twigPlagiotropy" "-" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 355, check: value(Site::Traits, 35, "twigPlagiotropy"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Strength with which realized meso-twigs bend toward the local light gradient.
+        /// Legacy multiplier on terminal phototropism, neutral at 0.55.
         pub twig_light_seek: f64 = "twigLightSeek" "-" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 356, check: value(Site::Traits, 36, "twigLightSeek"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Probability that a realized meso-twig forks into a sub-twig pair.
+        /// Legacy multiplier on terminal bud release, neutral at 0.82 and zero to suppress forks.
         pub twig_fork_prob: f64 = "twigForkProb" "-" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 357, check: value(Site::Traits, 37, "twigForkProb"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,

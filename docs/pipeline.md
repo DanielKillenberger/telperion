@@ -87,6 +87,21 @@ The field reads the drawn tree (`pipeline/field.rs`): each solved node's tapered
 
 ## Flowers (fn-216)
 
+### Branches and fine shoots
+
+During annual growth, the carbon solver prices extensions and stores the
+fine shoots as counts. `grow/shoot.rs` supplies extension, expected lateral
+buds, the launch frame and steering to both the structural proposal and the
+final realization. The gravity response falls to half at the primary diameter
+and approaches zero on thick wood. Positive values bend a shoot down.
+
+Conversion inserts a parent station at the bud, independent of the launch
+angle. Stations within 0.4 mm share one joint. A fine fork starts from
+the exact indexed node of its parent. When the requested wood floor exceeds
+a primary's base radius, the primary contributes a single straight support
+with no internode walk, secondary forks or terminal blooms. The foliage
+packer reads the ends of that same edge.
+
 The conversion keeps flowering tips in `Tree::blooms`. Natural shoots use `/bloom/flowering`. When supernatural effects are enabled and any age override is present, the largest explicit share wins, including zero. The same lineage draw recruits the shoot at any seating share.
 
 At `axillaryShare` zero, the cluster continues the tip. As it rises, the tip recedes and distal leaf stations develop their own clusters. The carried spray packer records the full set of eligible stations before prefix thinning. The leaf’s upper normal and blade direction set the angle of emergence. A solitary floret turns toward the upper face. Paired florets fan across the blade. The longer the petals relative to their stalks, the more crowded florets spread apart and the less they expand. Larger clusters turn toward the usual golden spiral. Composite sprays carry opposing axils across the local axis as `oppositeLeaves` rises. Each cluster rests around its own seat. With active axils a field waits for those stations, even without a leaf output.

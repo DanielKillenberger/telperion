@@ -25,8 +25,7 @@ pub(super) struct ShootMotion {
     pub planarity: f64,
     /// `0` on a deciduous shoot, up to `1` on one clothed in old needles.
     pub evergreen: f64,
-    /// The share of the species' droop this shoot takes.
-    pub droop_mult: f64,
+    pub radius: f64,
     /// The light at the shoot's bearer, in `[0, 1]`.
     pub light_level: f64,
     /// The shoot's length, in metres.
@@ -173,14 +172,15 @@ pub(super) fn leaf_persistence(traits: &Traits) -> f64 {
     ((traits.leaf_years - 1.0) / 2.0).clamp(0.0, 1.0)
 }
 
-/// The spacing of a stiff shoot's nodes, in metres: 9 cm where the leaves
+/// The spacing of a stiff shoot's nodes, in metres: 6.9 cm where the leaves
 /// fall each year, so a shoot turns at every node a hand's width apart
 /// and a leafy spray is sized to the straight wood between two
-/// (`spray_run`), to 33.5 cm under kept needles, whose rigid fronds need
+/// (`spray_run`), to 27.3 cm under kept needles, whose rigid fronds need
 /// the length.
 #[inline]
 pub(super) fn node_spacing(traits: &Traits) -> f64 {
-    0.09 + 0.245 * leaf_persistence(traits)
+    let p = leaf_persistence(traits);
+    0.069 + p * (0.28 - 0.076 * p)
 }
 
 /// How far a shoot's wood crooks from one short internode to the next,
@@ -196,7 +196,7 @@ pub(super) fn crookedness(traits: &Traits) -> f64 {
 /// What a long whip adds to an internode where it runs straight, in metres.
 #[inline]
 fn whip_run(traits: &Traits) -> f64 {
-    0.2 * (traits.twig_reach_m - 0.80).max(0.0)
+    0.2 * (traits.fine_reach() - 0.80).max(0.0)
 }
 
 /// The share either side of their mean a shoot's internodes shorten by
@@ -353,35 +353,20 @@ pub(super) fn steer_step(
         [0.0; 3]
     };
     let horiz = unit_or([spine[0], spine[1], 0.0], any_perp(spine));
-    // Plagiotropy holds the base of a shoot level and lets its tip rise.
-    let plag_pull = scale(
-        sub(horiz, scale(spine, dot(horiz, spine))),
-        traits.twig_plagiotropy * (0.62 - 0.34 * step_frac),
+    let load = traits.droop(pa, motion.radius);
+    let droop_frac = load.max(0.) / (load.max(0.) + 1.10);
+    let pitch = traits.bough_pitch_at(pa, motion.length * step_frac) * (1. - motion.planarity);
+    let (rise, run) = pitch.sin_cos_fixed();
+    let target = add(scale(horiz, run), [0., 0., rise]);
+    let turn = super::shoot::steer(
+        spine,
+        target,
+        traits.tropism_at(pa),
+        traits.shoot_orthotropy,
+        g_dir,
+        traits.fine_seek() * motion.light_level,
+        load * (0.38 + 0.96 * step_frac),
     );
-    let droop_raw = traits.twig_droop_at(pa) * motion.droop_mult;
-    let droop_frac = droop_raw / (droop_raw + 1.10);
-    // Droop grows from the collar to the tip, as on a loaded beam.
-    let grav = [0.0, 0.0, -droop_raw * (0.38 + 0.96 * step_frac)];
-    // A lit shoot lying low turns its tip up; one already rising, or
-    // weeping, does not.
-    let sky_deficit = if spine[2] < 0.32 {
-        (0.32 - spine[2]) / 0.32
-    } else {
-        0.0
-    };
-    let lift = (1.6 * traits.twig_light_seek + 0.8 * traits.tropism_at(pa))
-        * motion.light_level
-        * sky_deficit
-        * (1.0 - droop_frac)
-        * (1.0 - 0.72 * motion.evergreen)
-        * (0.25 + step_frac);
-    let o = traits.shoot_orthotropy;
-    let (lift, plag_pull) = if o > 0. {
-        let rise = (0.5 + step_frac) * 3. / traits.twig_reach_m.max(0.05);
-        (lift + o * (rise - lift), scale(plag_pull, 1. - o))
-    } else {
-        (lift, plag_pull)
-    };
 
     // The frame across the spine: `side` level, `up_p` in the vertical
     // plane, as the fork loop builds it.
@@ -431,13 +416,7 @@ pub(super) fn steer_step(
     let recoil_vec = scale(side, fork_recoil_sgn * recoil_amp);
 
     let hook = sub(motion.hook, scale(spine, dot(motion.hook, spine)));
-    let phys = scale(
-        add(
-            add(scale(g_dir, traits.twig_light_seek), plag_pull),
-            add(add(grav, [0.0, 0.0, lift]), hook),
-        ),
-        ds,
-    );
+    let phys = scale(add(turn, hook), ds);
     // Arch, wander and recoil together saturate smoothly at half a radian,
     // so draws that happen to agree cannot fold the shoot. Light and droop
     // are not held back here.
