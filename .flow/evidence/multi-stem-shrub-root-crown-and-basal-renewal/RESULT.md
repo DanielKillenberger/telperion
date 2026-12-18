@@ -28,7 +28,7 @@ The ignored `capture_spreading_stools` and `capture_streaming_shrub` tests write
 
 ## Dormancy
 
-[SHA-256](DORMANT.sha256) records the common result of `artifact_digest <preset> 1` on both builds for all twelve catalogue entries. Both guard suites passed. The packaged Wasm measured 1,319,229 bytes against the unchanged 1,338,000 ceiling.
+[SHA-256](DORMANT.sha256) records the common result of `artifact_digest <preset> 1` on both builds for all twelve catalogue entries. Both guard suites passed. The packaged Wasm measured 1,320,501 bytes against the unchanged 1,338,000 ceiling.
 
 [Wasm SHA-256](WASM.sha256) lists each seed-1 digest and byte count for the typed buffers in the structure, surface and foliage response. All twelve matched the pre-change Wasm with the new property omitted. [Dormant controls](CONTROLS.jpg) compare ecb802efa (left) with the branch (right). Oak seed 1 and Hazel seed 7 with basitony enabled and spread omitted each gave identical 1024 × 1024 PNGs on both builds.
 
@@ -59,3 +59,18 @@ The following failed with identical diagnostics in the local workspace gate and 
 | Thinned crown | 0.0511 versus 0.0395 |
 
 The five focused stool tests passed after the contracts review. Studio pruning pieces now begin at the same cane feet as the surface and stem volume. The surface root plate stays flat, including when aerial roots are present. A dormant shrub with aerial rooting never calls the ground callback. Cambial relief and branch shoulders fade from the shared socket as the cane roots.
+
+## GPU timing after the slope fix
+
+The 1024 × 1024 oak seed 1 dormant control on an RTX 3080 used eight conditioning frames, eight warmup frames and 120 timed frames per leg. A is ecb802efa, B includes the grounded Hero and Forest shaders at 135526a4a. The subsequent terrain, attachment and pick corrections leave the shaders unchanged. The schedule fixed three Hero blocks, ABBA, BAAB, ABBA. Only whole blocks with all four timings valid counted. The first attempt at the third block reported a p95/p50 of 7.4 on one leg and was discarded in full. All 16 PNGs had one digest.
+
+| Total GPU p50 in ms | A | B |
+|---|---|---|
+| Hero block 1 | 1.8954, 1.9123 | 1.9167, 1.9131 |
+| Hero block 2 | 1.7572, 1.9185 | 1.9190, 1.9182 |
+| Hero block 3 | 1.9144, 1.9192 | 1.9169, 1.9190 |
+| Forest eight-tree establishing-tiered, ABBA | 2.755, 2.759 | 2.760, 2.738 |
+
+Hero median 1.91335 → 1.91755 ms (+0.220%) misses the threshold. Forest 2.757 → 2.749 ms (−0.290%) meets it. The earlier shader before the slope correction measured +0.071% Hero and −0.507% Forest, with three contended Hero blocks excluded.
+
+The full gate ran 1,375 tests in 1,450.429 s. Nine failed, including the two catalogue assertions since corrected and the seven reproduced on both baseline archives above. The no-geometry check passed 183 tests. Both guards passed after retiring the inventory entry for the old absolute soil test.
