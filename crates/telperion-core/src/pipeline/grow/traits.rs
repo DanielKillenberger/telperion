@@ -105,6 +105,7 @@ impl GrowthTraits {
             basal_stool_spread: f.basal_stool_spread,
             basal_bud_release: f.basal_bud_release,
             basal_decumbency: f.basal_decumbency,
+            shoot_orthotropy: f.shoot_orthotropy,
             crown_arrest: f.crown_arrest,
             roots: self.roots,
         }
@@ -282,6 +283,7 @@ pub struct Traits {
     pub basal_stool_spread: f64,
     pub basal_bud_release: f64,
     pub basal_decumbency: f64,
+    pub shoot_orthotropy: f64,
     pub crown_arrest: f64,
     pub roots: RootTraits,
 }

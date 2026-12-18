@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 437);
+    assert_eq!(paths.len(), 440);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -190,8 +190,8 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // `/traits/form/crownArrest` is at 401 and `/surface/{cambialFluting,spiralGrain}` at 404..=405.
     // Canopy rows occupy 406–407, fruit 408–416, exfoliation 417–423 and corolla 424–426.
     // Adventitious root traits occupy 427–429 and basal stool spread occupies 430.
-    // Margin roll and underside pubescence follow on 431 and 432. Form, canopy and bloom append 433 through 439.
-    let expected: Vec<u16> = (0..=439).filter(|r| !(13..=15).contains(r)).collect();
+    // Margin roll and underside pubescence follow on 431 and 432. Form, canopy and bloom append 433 through 442.
+    let expected: Vec<u16> = (0..=442).filter(|r| !(13..=15).contains(r)).collect();
     assert_eq!(ranks, expected);
     for (wire, path) in [
         (433, "/traits/form/basalBudRelease"),
@@ -201,6 +201,9 @@ fn every_row_has_its_own_rank_on_the_wire() {
         (437, "/canopy/basalShedding"),
         (438, "/bloom/flowering"),
         (439, "/bloom/axillaryShare"),
+        (440, "/canopy/caulineStemShare"),
+        (441, "/traits/form/shootOrthotropy"),
+        (442, "/canopy/leafSplay"),
     ] {
         assert_eq!(entry(path).unwrap().info().wire, wire, "{path}");
     }

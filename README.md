@@ -301,6 +301,8 @@ A tuft of smaller blades opens in each primary leaf axil. Try it with
 `/canopy/oppositeLeaves` at 1 for paired Rosemary sprigs or at 0 for spiral
 needle clusters. [How the grower places fascicles](docs/pipeline.md#axillary-leaf-fascicles).
 
+For upright leafy wands, raise `/canopy/caulineStemShare` to move foliage from side twigs onto young stems. Raise `/traits/form/shootOrthotropy` to turn lateral shoots toward the sky. On needle shoots, `/canopy/leafSplay` opens mature blades while the tip stays cupped. All three start at zero. Try `/element/tipSharpness` at 0.02 for rounded ends. See the [rosemary study](crates/telperion-core/tests/rosemary.json).
+
 For active evergreen shoots, raise `/canopy/apicalTuft` toward 1. The youngest wood tapers where retained leaves shelter the growing tip. Bare ends stay rounded, including bends beyond the last spray. On a shrub, try `/canopy/basalShedding` at 0.35. The bottom 7% of the plant sheds its shoot leaves and shoots gradually regain full foliage by 35% of the plant’s height. Both parameters start at zero.
 
 In Tree Studio, set `/element/marginRoll` below zero to roll a blade's edges

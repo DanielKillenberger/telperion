@@ -6,6 +6,10 @@ fn needles(opp: f64) -> Vec<[Vec3; 3]> {
 }
 
 fn frond(opp: f64, appress: f64, flatten: f64) -> Vec<[Vec3; 3]> {
+    splayed(opp, appress, flatten, 0.)
+}
+
+fn splayed(opp: f64, appress: f64, flatten: f64, splay: f64) -> Vec<[Vec3; 3]> {
     // One face, local axes and base all directly observable in the output.
     let blade = Element {
         positions: vec![Vec3::ZERO, Vec3::X * 0.003, Vec3::Y * 0.024],
@@ -22,6 +26,7 @@ fn frond(opp: f64, appress: f64, flatten: f64) -> Vec<[Vec3; 3]> {
         flatten,
         None,
         opp,
+        splay,
     )
     .unwrap();
     spray
@@ -166,6 +171,7 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         0.,
         None,
         1.,
+        0.,
     )
     .unwrap();
     let len = axis * 4.;
@@ -269,6 +275,7 @@ fn fractional_needles_below_float_resolution_leave_valid_sprays() {
                 sf,
                 None,
                 opp,
+                0.,
             )
             .unwrap();
             spray.validate().unwrap();
@@ -330,6 +337,27 @@ fn rosemary_highest_shoot_coverage() {
     )
     .unwrap();
     assert_eq!(plan.axis.tile_share, 1.);
+    let cutoff = 0.4 * plan.axis.length;
+    let mut bare = 0.;
+    let mut total = 0.;
+    let mut short = 0.;
+    for sp in carried.bearers.iter().flat_map(|b| &b.spans) {
+        let [a, b] = sp.endpoints(&tree);
+        if tree.nodes[sp.node as usize].kind == crate::tree::NodeKind::Twig || b.y < 0.35 {
+            continue;
+        }
+        let length = a.distance(b);
+        total += length;
+        if length <= cutoff {
+            short += length;
+        }
+        if coverage[sp.node as usize] == 0. {
+            bare += length;
+        }
+    }
+    assert!(total > 0. && short / total < 0.02 && bare / total < 0.05);
+    eprintln!("cutoff {cutoff}, direct length {total}, short {short}, bare {bare}");
+
     let top = (0..tree.nodes.len())
         .max_by(|&a, &b| {
             tree.nodes[a]
@@ -343,4 +371,23 @@ fn rosemary_highest_shoot_coverage() {
         "highest shoot coverage {}",
         coverage[top]
     );
+}
+
+#[test]
+fn splay_opens_mature_needles_but_cups_the_tip() {
+    for opp in [0., 1.] {
+        let angles = [0., 0.5, 1.].map(|splay| {
+            let blades = splayed(opp, 0., 0., splay);
+            let angle = |[p, _, tip]: [Vec3; 3]| (tip - p).normalized().y.acos().to_degrees();
+            if splay == 1. {
+                assert!((25.0..35.).contains(&angle(*blades.last().unwrap())));
+                for [p, x, y] in &blades {
+                    assert!((*x - *p).cross(*y - *p).y > 0.);
+                }
+            }
+            angle(blades[0])
+        });
+        assert!(angles[0] < angles[1] && angles[1] < angles[2]);
+        assert!((75.0..85.).contains(&angles[2]));
+    }
 }

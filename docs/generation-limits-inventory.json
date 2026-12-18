@@ -861,6 +861,24 @@
     "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
+    "reason": "Keep distance from the tip nonnegative for fractional powers."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "The elliptical cap begins one radius before the tip."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". min ( 1 . - p . widest_at )",
+    "classification": "algorithm",
+    "reason": "Keep the cap distal to the widest section."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
     "reason": "The free margin fades as the blade becomes a shaft."
   },
   {
@@ -2245,6 +2263,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Epitony acts on buds facing the upper side of the axis."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -2977,6 +3001,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 0 . 05 )",
+    "classification": "algorithm",
+    "reason": "Bound the curvature rate per metre on very short shoots."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Leaf persistence is a share: 0 where a leaf lives one season, 1 from three years; it blends two internode rules by degree and limits no growth (organic-sympodial-twigs R1)."
@@ -3022,6 +3052,24 @@
     "site": "if to [ 2 ] > = floor_z {",
     "classification": "algorithm",
     "reason": "A heading that already falls no steeper than the shoot can level off from is kept; the slope allowed opens continuously to plumb where the rule goes dormant (organic-sympodial-twigs R1)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Leaf retention fades over the final eligible year."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Young stems transfer foliage according to their radius."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "A lateral pair shares its fraction of the receding shoot length."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",

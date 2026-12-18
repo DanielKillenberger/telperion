@@ -429,14 +429,31 @@ fn steer_dir(
         scale(eta, w_at)
     };
     let seek = traits.light_seek(s.order);
-    add(add(scale(trop_perp, tau), scale(g_perp, seek)), drift_term)
+    let mut turn = scale(trop_perp, tau);
+    if s.order > 0 && traits.shoot_orthotropy > 0. {
+        let up = sub([0., 0., 1.], scale(h, h[2]));
+        let weight = traits.shoot_orthotropy * (1. - crown_ceil);
+        turn = add(turn, scale(sub(scale(up, 8.), turn), weight));
+    }
+    add(add(turn, scale(g_perp, seek)), drift_term)
 }
 
 fn tilt_from_frame(h: V3, sd: V3, phi: f64, angle: f64) -> (V3, V3) {
+    lateral_frame(h, sd, phi, angle, 0.)
+}
+
+fn lateral_frame(h: V3, sd: V3, phi: f64, angle: f64, orthotropy: f64) -> (V3, V3) {
     let bn = unit_or(cross(h, sd), any_perp(h));
     let radial = add(scale(sd, phi.cos_fixed()), scale(bn, phi.sin_fixed()));
     let rot_ax = unit_or(cross(h, radial), bn);
     let h_out = unit_or(rodrigues(h, rot_ax, angle), h);
+    // The upper side of a leaning parent favours upright growth.
+    let w = 0.45 * orthotropy * radial[2].max(0.);
+    let h_out = if w > 0. {
+        unit_or(add(scale(h_out, 1. - w), [0., 0., w]), h_out)
+    } else {
+        h_out
+    };
     let s_out = parallel_transport(sd, h, h_out);
     (h_out, s_out)
 }
@@ -943,7 +960,8 @@ pub fn build_proposal_with_reiter(
                             0.60 + 0.80 * strength
                         };
                         let l_lat_j = l_lat * lat_bud * vigor_mult * (1.0 - 0.26 * inter);
-                        let (h_lat_raw, s_lat_raw) = tilt_from_frame(leader, frame, phi, ins_j);
+                        let (h_lat_raw, s_lat_raw) =
+                            lateral_frame(leader, frame, phi, ins_j, traits.shoot_orthotropy);
                         let (h_lat, s_lat) = if traits.crown_arrest > 0.0 && opp < 1.0 {
                             let c_att = traits.crown_ceiling_at(attach_pos[2]) * (1.0 - opp);
                             if c_att > 0.0 && h_lat_raw[2] > 0.0 {
@@ -1007,8 +1025,13 @@ pub fn build_proposal_with_reiter(
                                 * (1.0 - 0.26 * inter);
                             if l_twin > 0.0 {
                                 let phi_twin = phi + std::f64::consts::PI;
-                                let (h_twin_raw, s_twin_raw) =
-                                    tilt_from_frame(leader, frame, phi_twin, ins_twin);
+                                let (h_twin_raw, s_twin_raw) = lateral_frame(
+                                    leader,
+                                    frame,
+                                    phi_twin,
+                                    ins_twin,
+                                    traits.shoot_orthotropy,
+                                );
                                 // Slide the emerging twin's base smoothly from the parent tip
                                 // (`t = 1.0`, matching `convert.rs`'s parent anchor) to `t_attach`
                                 // so its converted first edge vanishes continuously as `opp -> 0+`

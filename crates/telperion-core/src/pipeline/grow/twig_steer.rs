@@ -375,6 +375,13 @@ pub(super) fn steer_step(
         * (1.0 - droop_frac)
         * (1.0 - 0.72 * motion.evergreen)
         * (0.25 + step_frac);
+    let o = traits.shoot_orthotropy;
+    let (lift, plag_pull) = if o > 0. {
+        let rise = (0.5 + step_frac) * 3. / traits.twig_reach_m.max(0.05);
+        (lift + o * (rise - lift), scale(plag_pull, 1. - o))
+    } else {
+        (lift, plag_pull)
+    };
 
     // The frame across the spine: `side` level, `up_p` in the vertical
     // plane, as the fork loop builds it.

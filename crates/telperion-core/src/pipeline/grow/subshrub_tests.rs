@@ -252,3 +252,81 @@ fn combined_rosemary_canes() {
         assert!((1.0..=1.2).contains(&height));
     }
 }
+
+#[test]
+#[cfg(feature = "geometry")]
+fn young_stems_take_over_from_lateral_twigs() {
+    use crate::{
+        pipeline::{skeleton, GrowInput},
+        tree::NodeKind,
+    };
+    let mut f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    f.skeleton.seed = 1;
+    f.bloom.flowering = 1.;
+    let counts = [0., 1e-9, 0.5, 1.].map(|share| {
+        f.canopy.cauline_stem_share = share;
+        let tree = skeleton(GrowInput::of(&f).unwrap()).unwrap().tree;
+        let branch = |i: u32| tree.nodes[i as usize].branch;
+        assert!(tree
+            .blooms
+            .windows(2)
+            .all(|pair| branch(pair[0].node) < branch(pair[1].node)));
+        let mut direct = 0.;
+        let mut lateral = 0.;
+        for sp in tree
+            .carried
+            .as_ref()
+            .unwrap()
+            .bearers
+            .iter()
+            .flat_map(|b| &b.spans)
+        {
+            let [a, b] = sp.endpoints(&tree);
+            let len = a.distance(b);
+            assert!(sp.weight > 0. && len > 0.);
+            if tree.nodes[sp.node as usize].kind == NodeKind::Twig {
+                lateral += len * sp.weight;
+            } else {
+                direct += len * sp.weight;
+            }
+        }
+        (direct, lateral)
+    });
+    eprintln!("weighted metres {counts:?}");
+    assert_eq!(counts[0].0, 0.);
+    assert!((counts[1].1 - counts[0].1).abs() < 1e-4);
+    assert!(counts[2].0 > 0. && (counts[2].0 * 2. - counts[3].0).abs() < 1e-6);
+    assert!(counts[0].1 > counts[2].1 && counts[2].1 > counts[3].1);
+}
+
+#[test]
+fn orthotropy_lifts_lateral_canes() {
+    let mut f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    let rise = [0., 0.5, 1.].map(|strength| {
+        f.traits.form.shoot_orthotropy = strength;
+        let traits = f.traits.to_traits();
+        let grown = grow_closed_loop(&traits, &ModelConstants::default(), 1, f.age as u32);
+        let mut upright = 0.;
+        let mut length = 0.;
+        for s in &grown.arena.segs {
+            if s.alive() && s.order > 0 && s.terminal_alive() {
+                let dz = s.tip_v3()[2] - s.base[2] as f64;
+                if dz > 75_f64.to_radians().sin() * s.length {
+                    upright += s.length;
+                }
+                length += s.length;
+            }
+        }
+        upright / length
+    });
+    eprintln!("upright terminal length fraction {rise:?}");
+    assert!(rise[0] < rise[1] && rise[1] < rise[2]);
+}

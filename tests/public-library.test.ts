@@ -298,6 +298,9 @@ it("opens and round-trips trees published before the limb, relaxation, light and
   Reflect.deleteProperty(old.canopy, "axillaryFlush");
   Reflect.deleteProperty(old.canopy, "apicalTuft");
   Reflect.deleteProperty(old.canopy, "basalShedding");
+  Reflect.deleteProperty(old.canopy, "caulineStemShare");
+  Reflect.deleteProperty(old.canopy, "leafSplay");
+  Reflect.deleteProperty(old.traits.form, "shootOrthotropy");
   Reflect.deleteProperty(old.canopy, "branchRosette");
   for (const path of ["storageParenchyma", "storageFocus"]) Reflect.deleteProperty(old.traits.wood, path);
   for (const path of ["leafletFanSpread", "leafletFanArc", "leafletTaper", "pinnaContinuation"]) Reflect.deleteProperty(old.canopy, path);

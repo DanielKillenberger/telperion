@@ -124,6 +124,7 @@ describe("MCP tools", () => {
     for (const path of [
       "/traits/form/basalBudRelease", "/traits/form/basalDecumbency",
       "/canopy/axillaryFlush", "/canopy/apicalTuft", "/canopy/basalShedding",
+      "/canopy/caulineStemShare", "/canopy/leafSplay", "/traits/form/shootOrthotropy",
       "/bloom/flowering", "/bloom/axillaryShare",
     ]) expect(await paths({ query: path })).toContain(path);
     expect(await paths({ changed_only: true })).toEqual(["/skeleton/seed"]);

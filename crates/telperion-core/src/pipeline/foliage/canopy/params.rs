@@ -659,6 +659,22 @@ crate::catalogue::rows! {
             check: input(Site::Canopy, 20, "basal shedding"),
             dial: bounded("basal_shedding", "how far above the soil shoots shed their lower leaves", [0.05, 0.15]),
         },
+        /// Share of foliage retained directly on young stems as lateral twigs recede.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub cauline_stem_share: f64 = "caulineStemShare" "share"
+            Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 440,
+            check: input(Site::Canopy, 21, "cauline stem share"),
+            dial: bounded("cauline_stem_share", "how much foliage grows directly on young stems", [0.3, 0.7]),
+        },
+        /// Outward opening of mature needles while new needles cup the shoot tip.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub leaf_splay: f64 = "leafSplay" "share"
+            Bounds::closed(0.0, 1.0) => [Plan] {
+            wire: 442,
+            check: input(Site::Canopy, 22, "leaf splay"),
+            dial: bounded("leaf_splay", "how far mature needles spread from the shoot", [0.3, 0.7]),
+        },
         /// Hard total budget. Exceeding it returns an error, never partial foliage.
         #[cfg_attr(feature = "json", serde(with = "crate::ranges::portable_index"))]
         pub max_instances: usize = "maxInstances" "leaves"
@@ -737,6 +753,8 @@ impl Default for CanopyParams {
             axillary_flush: 0.0,
             apical_tuft: 0.,
             basal_shedding: 0.,
+            cauline_stem_share: 0.,
+            leaf_splay: 0.,
             max_instances: usize::MAX,
         }
     }

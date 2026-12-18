@@ -73,7 +73,7 @@ crate::catalogue::rows! {
         },
         /// How fast the blade narrows toward its point. Raising it draws the
         /// tip out into a sharper point.
-        pub tip_sharpness: f64 = "tipSharpness" "-" Bounds::closed(0.2, 8.0) => [Plan, Draw] {
+        pub tip_sharpness: f64 = "tipSharpness" "-" Bounds::closed(0.02, 8.0) => [Plan, Draw] {
             wire: 66,
             check: input(Site::Leaf, 4, "leaf tip sharpness"),
             applies: "`card`",
@@ -364,6 +364,13 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
     for row in 1..=rows {
         // Leave room for the cleft even when it reaches halfway down the petal.
         let t = row as f64 / p.axial_segments as f64 * (1.0 - notch);
+        // Resolve the rounded end within the existing section budget.
+        let t = if p.tip_sharpness < 0.2 {
+            let blunt = (0.2 - p.tip_sharpness) / 0.18;
+            t + blunt * t * t * (1. - t)
+        } else {
+            t
+        };
         // Narrow the terminal fans so a rounded lobe can turn inside
         // the mesh right up to the petiole and tip.
         let t = t + cover * (t * (1. - t) * (2. * t - 1.));

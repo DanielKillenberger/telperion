@@ -99,7 +99,8 @@ fn every_preset_is_the_family_it_was() {
         // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
         // Subshrub establishment adds dormant basalBudRelease and basalDecumbency on 433–434.
         // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
-        1_593_589_338_842_831_049,
+        // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
+        5_467_164_241_737_839_475,
         "{}",
         digest(&text)
     );
@@ -195,7 +196,8 @@ fn every_walk_is_the_walk_it_was() {
         // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
         // Subshrub establishment adds dormant basalBudRelease and basalDecumbency on 433–434.
         // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
-        5_725_027_803_909_567_836,
+        // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
+        10_555_736_863_046_508_329,
         "{}",
         digest(&text)
     );
@@ -255,7 +257,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
         // Subshrub establishment adds dormant basalBudRelease and basalDecumbency on 433–434.
         // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
-        8_978_982_049_397_788_541,
+        // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
+        13_144_062_494_228_335_245,
         "{}",
         digest(&text)
     );
@@ -348,7 +351,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
         // Subshrub establishment adds dormant basalBudRelease and basalDecumbency on 433–434.
         // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
-        5_485_546_841_013_957_103,
+        // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
+        14_647_483_799_232_726_407,
         "{}",
         digest(&text)
     );
