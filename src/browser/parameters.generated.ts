@@ -179,6 +179,8 @@ export interface Family {
     tipSharpness: number;
     /** How far the blade's margins lift out of its own plane, as a share of the half-width there. Raising it dishes the leaf more deeply along the midrib. */
     cup: number;
+    /** Outer margin curvature. Negative rolls under, positive turns inward above. */
+    marginRoll: number;
     /** How far the blade bends along its length, as a share of its length at the tip. Raising it curls the tip further out of the plane its base stands in. */
     curl: number;
     /** Lobes along each margin; 0 is an entire margin. */
@@ -353,6 +355,8 @@ export interface Family {
     marginBlue: number;
     /** How tight the highlight on a leaf's upper face is. Raising it draws the glint into a smaller, glossier spot. */
     cuticleGloss: number;
+    /** Density of the felted hairs on a leaf's lower epidermis. */
+    leafBackPubescence: number;
     /** How much of the sky is withheld from bark and leaves the deeper they sit in the crown. Raising it darkens the crown's interior. */
     skyOcclusionStrength: number;
     /** Circumferential size of one bark plate in metres, before girth scales it. Zero leaves the field the ridges it has always been. */
@@ -1027,6 +1031,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/element/baseFullness", label: "base fullness", kind: "real", optional: false, meaning: "How fast the blade fills out above its stalk. Raising it draws the base in, so the leaf reads wedge-shaped rather than rounded.", unit: "-", low: 0.2, high: 8, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [0.2, 8], step: 0.15 } },
   { path: "/element/tipSharpness", label: "tip sharpness", kind: "real", optional: false, meaning: "How fast the blade narrows toward its point. Raising it draws the tip out into a sharper point.", unit: "-", low: 0.2, high: 8, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [0.2, 8], step: 1 } },
   { path: "/element/cup", label: "cup", kind: "real", optional: false, meaning: "How far the blade's margins lift out of its own plane, as a share of the half-width there. Raising it dishes the leaf more deeply along the midrib.", unit: "share of the half-width", low: -2, high: 2, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [-2, 2], step: 0.5 } },
+  { path: "/element/marginRoll", label: "margin roll", kind: "real", optional: false, meaning: "Outer margin curvature. Negative rolls under, positive turns inward above.", unit: "share", low: -1, high: 1, lowOpen: false, zero: false, applies: "`card` or shaft", reach: "mature", group: "leaves", dial: { window: [-1, 1], step: 0.15 } },
   { path: "/element/curl", label: "curl", kind: "real", optional: false, meaning: "How far the blade bends along its length, as a share of its length at the tip. Raising it curls the tip further out of the plane its base stands in.", unit: "share of the length", low: -2, high: 2, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [-2, 2], step: 0.5 } },
   { path: "/element/lobeCount", label: "lobe count", kind: "count", optional: false, meaning: "Lobes along each margin; 0 is an entire margin.", unit: "lobes", low: 0, high: 8, lowOpen: false, zero: false, applies: "`lobeDepth` zero", reach: "mature", group: "leaves", dial: { window: [0, 8], step: 1 } },
   { path: "/element/lobeDepth", label: "lobe depth", kind: "real", optional: false, meaning: "How far each sinus cuts toward the midrib, 0 to 1. At zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`lobeCount` zero", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
@@ -1113,6 +1118,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/material/marginGreen", label: "margin green", kind: "real", optional: false, meaning: "The margin colour's green channel, as an offset; `margin_width` sets its band.", unit: "offset", low: -1, high: 1, lowOpen: false, zero: false, applies: "`marginWidth` zero", reach: "mature", group: "bark", dial: { window: [-1, 1], step: 0.015 } },
   { path: "/material/marginBlue", label: "margin blue", kind: "real", optional: false, meaning: "The margin colour's blue channel, as an offset; `margin_width` sets its band.", unit: "offset", low: -1, high: 1, lowOpen: false, zero: false, applies: "`marginWidth` zero", reach: "mature", group: "bark", dial: { window: [-1, 1], step: 0.0025 } },
   { path: "/material/cuticleGloss", label: "cuticle gloss", kind: "real", optional: false, meaning: "How tight the highlight on a leaf's upper face is. Raising it draws the glint into a smaller, glossier spot.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/material/leafBackPubescence", label: "leaf back pubescence", kind: "real", optional: false, meaning: "Density of the felted hairs on a leaf's lower epidermis.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/skyOcclusionStrength", label: "sky occlusion strength", kind: "real", optional: false, meaning: "How much of the sky is withheld from bark and leaves the deeper they sit in the crown. Raising it darkens the crown's interior.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/plateCellScale", label: "plate cell scale", kind: "real", optional: false, meaning: "Circumferential size of one bark plate in metres, before girth scales it. Zero leaves the field the ridges it has always been.", unit: "m", low: 0, high: 1, lowOpen: false, zero: false, applies: "`ridgeScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.02 } },
   { path: "/material/plateElongation", label: "plate elongation", kind: "real", optional: false, meaning: "How much longer a plate runs than it is wide: nought is as long as it is wide, one is twice as long.", unit: "-", low: 0, high: 16, lowOpen: false, zero: false, applies: "`plateCellScale` or `ridgeScale` zero", reach: "mature", group: "bark", dial: { window: [0, 16], step: 2.5 } },
@@ -1377,5 +1383,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "556e932cd09f7110";
+export const PARAMETERS_REVISION = "db2a52333fdd1c47";
 export const CORE_VERSION = "0.1.0";

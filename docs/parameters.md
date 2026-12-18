@@ -844,6 +844,16 @@ How far the blade's margins lift out of its own plane, as a share of the half-wi
 - dormant: `card`
 - blend: linear; tuning: `leaf_cup` (how far the blade's margins lift out of its own plane), window its bounds (validated bound), steps 0.5 and 1
 
+### `/element/marginRoll`
+
+Outer margin curvature. Negative rolls under, positive turns inward above.
+
+- real, share, [-1, 1], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Leaf site, rank 13, as invalid input `leaf margin roll`
+- dormant: `card` or shaft
+- blend: linear; tuning: `leaf_margin_roll` (how tightly the outer blade rolls below or above the midrib), window its bounds (validated bound), steps 0.15 and 0.3
+
 ### `/element/curl`
 
 How far the blade bends along its length, as a share of its length at the tip. Raising it curls the tip further out of the plane its base stands in.
@@ -1682,6 +1692,15 @@ How tight the highlight on a leaf's upper face is. Raising it draws the glint in
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 17, as invalid input `leaf cuticle gloss`
 - blend: linear; tuning: `material_cuticle_gloss` (how tight the highlight on a leaf's upper face is), window its bounds (validated bound), steps 0.15 and 0.3
+
+### `/material/leafBackPubescence`
+
+Density of the felted hairs on a leaf's lower epidermis.
+
+- real, share, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 126, as invalid input `leaf back pubescence`
+- blend: linear; tuning: `material_leaf_back_pubescence` (how strongly fine hairs silver the underside), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/skyOcclusionStrength`
 
