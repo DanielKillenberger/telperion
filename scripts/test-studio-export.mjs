@@ -621,6 +621,9 @@ export async function createStage(canvas, options) {
       );
     }
     await uiPage.goto(devUrl + '/', { waitUntil: 'networkidle' });
+    if (uiErrors.length > 0) {
+      throw Error(`${vp.name}: Studio startup failed: ${uiErrors.join('; ')}`);
+    }
     await uiPage.waitForSelector('button.export-open:not([disabled])');
     await uiPage.waitForSelector('button.colliders-pill:not([disabled])');
 
