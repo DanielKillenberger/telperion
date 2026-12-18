@@ -1,6 +1,7 @@
 import { presetById } from "telperion/presets";
 import { wire } from "telperion/internal/wire";
 import { WebForestRenderer } from "@telperion/render/bindings";
+import { carveGift, giftNeighbors, placeGifts, type ValleyGift } from "./landscape-gifts";
 import type { LandscapeDensity, LandscapeProgress } from "./landscape-hud";
 import {
   HERO_LOOKAHEAD_S, HERO_SPACING_MS,
@@ -109,6 +110,8 @@ export class ForestGrowth {
   private error: unknown;
   private readonly started = performance.now();
   private readonly heroSource = (id: number) => this.heroFor(id);
+  /** Told each tree's forest index the first time it goes up. */
+  sprouted: ((id: number, treeId: number) => void) | null = null;
 
   constructor(
     private readonly pool: GrowthPool,
@@ -344,6 +347,7 @@ export class ForestGrowth {
     let treeId = this.treeIds[id];
     if (treeId === undefined) {
       treeId = this.treeIds[id] = renderer.addPackedTree(pack.packed, family, ...placement);
+      this.sprouted?.(id, treeId);
       if (++this.metrics.treesSprouted === 1) {
         this.metrics.firstTreeMs = performance.now() - this.started;
         performance.mark("valley-first-tree");
@@ -421,6 +425,7 @@ export async function growValley(
   specIds: PlacedTrees,
   metrics: GrowthMetrics,
   initialLoad: boolean,
+  gifts: Promise<readonly ValleyGift[]> = Promise.resolve([]),
 ): Promise<boolean> {
   const started = performance.now();
   for (const mark of performance.getEntriesByType("mark")) {
@@ -439,8 +444,13 @@ export async function growValley(
     applySlopeRootRetraction(family, spec);
     return { family: wire(family), placement: [spec.x, spec.y, spec.z, spec.yaw], horizon: spec.age };
   });
-  const lastYear = Math.max(...specs.map((tree) => tree.age));
-  const total = specs.reduce((sum, tree) => sum + tree.age, 0);
+  // Gift trees grow after the natives, from their own family, under their crowns.
+  const planted = placeGifts(await gifts);
+  if (!isCurrent()) return false;
+  trees.push(...planted.map(({ family, placement, gift }) => ({ family, placement, horizon: gift.age })));
+  neighbors.push(...giftNeighbors(planted, specs));
+  const lastYear = Math.max(...trees.map((tree) => tree.horizon));
+  const total = trees.reduce((sum, tree) => sum + tree.horizon, 0);
   const growth = new ForestGrowth(pool, trees, neighbors, metrics, specIds);
   // The workers start on the first years while the renderer comes up.
   growth.growTo(lastYear);
@@ -458,6 +468,10 @@ export async function growValley(
   renderer.loadLandscapeTerrain(count);
   renderer.clearUndergrowth();
   renderer.setCinemaGrade(true);
+  growth.sprouted = (id, treeId) => {
+    const gift = planted[id - specs.length];
+    if (gift) void carveGift(renderer, treeId, gift.gift, isCurrent);
+  };
   growth.attach(renderer);
   let lastHud = started;
   while (metrics.growthStepsPresented < total) {

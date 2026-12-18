@@ -364,3 +364,15 @@
 .ls-regrow { color: #a7f3d0; border-color: #a7f3d059; }
 
 #root:has(.gpu-help) + .site-links { display: none }
+
+/* The gift finder (`landscape-finder.tsx`): only with ?gift=<id>. */
+.ls-finder {
+  position: fixed; z-index: 5; top: 12px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); box-sizing: border-box;
+  padding: 8px 8px 8px 14px; color: #f3ead6; font: 15px/1.4 system-ui, sans-serif;
+}
+.ls-finder em { color: #f0c97a; font-style: normal; margin-left: 6px; }
+.ls-finder button {
+  min-height: 36px; padding: 0 12px; border: 1px solid #ffffff2e; border-radius: 10px;
+  background: #ffffff14; color: inherit; font: inherit; cursor: pointer; white-space: nowrap;
+}
