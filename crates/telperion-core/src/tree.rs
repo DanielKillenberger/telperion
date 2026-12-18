@@ -298,12 +298,13 @@ impl Tree {
             .map(|s| s.node as usize)
     }
 
-    pub(crate) fn cane_foot(&self, node: usize) -> Option<Vec3> {
+    /// Ground attachment of a spreading basal shoot, in tree coordinates.
+    pub fn cane_foot(&self, node: usize) -> Option<Vec3> {
         if self.basal_feet.is_empty() {
             return None;
         }
         let k = self.basal_reiters.binary_search(&(node as u32)).ok()?;
-        Some(self.basal_feet[k])
+        self.basal_feet.get(k).copied()
     }
 
     /// Whether `node` is the first node of a basal reiteration birth (`basitony > 0`).

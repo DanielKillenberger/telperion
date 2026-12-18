@@ -1,3 +1,5 @@
 18 Dec 2026. Preparing the baseline cost two command retries when the shell guard rejected dynamic redirects. Use literal paths for evidence logs.
 18 Dec 2026. The generation guard flagged a three-row matrix loop and a changed spelling of the existing nonnegative bud floor. One narrow rerun. Iterate over the actual matrix rows and preserve the numeric spelling.
 18 Dec 2026. The built-in browser and the first Chromium launch returned no WebGPU adapter. One failed probe. Reuse the landscape suite’s headless Vulkan flags.
+18 Dec 2026. Nextest discovery hid the occupancy_audit example compiler diagnostic. One separate list command and one gate restart. Keep stderr when reporting a list failure.
+18 Dec 2026. Two contended Hero samples invalidated the first ABBA block. One additional paired block. Reserve a quiet GPU window for timing.
