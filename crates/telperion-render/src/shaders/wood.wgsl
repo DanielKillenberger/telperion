@@ -204,8 +204,11 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let old = mix(u.bark.rgb, u.mature.rgb, age);
     let youth = 1.0 - smoothstep(u.shoot.w, max(2.0 * u.shoot.w, 1e-6), radius);
     let base = select(old, mix(old, u.shoot.rgb, youth), u.shoot.w > 0.0);
-    var grown = wood_maturity(radius);
-    grown = max(grown, peel_maturity(radius, u.mature_radius.x, u.shedding)); // PEEL
+    let grown =
+        max(peel_maturity(radius, u.mature_radius.x, u.shedding), // PEEL
+            wood_maturity(radius)
+        ) // PEEL
+        ;
 
     let strength = 0.32 + 0.75 * furrow;
     let scale = smoothstep(1.0, 2.5, radius / max(u.bark_detail.x, 0.0001));
