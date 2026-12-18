@@ -28,9 +28,9 @@ The ignored `capture_spreading_stools` and `capture_streaming_shrub` tests write
 
 ## Dormancy
 
-[SHA-256](DORMANT.sha256) records the common result of `artifact_digest <preset> 1` on both builds for all twelve catalogue entries. Both guard suites passed. The packaged Wasm measured 1,320,940 bytes against the unchanged 1,338,000 ceiling.
+The native digest list below records the common result of `artifact_digest <preset> 1` on both builds for all twelve catalogue entries. Both guard suites passed. The packaged Wasm measured 1,320,940 bytes against the unchanged 1,338,000 ceiling.
 
-[Wasm SHA-256](WASM.sha256) lists each seed-1 digest and byte count for the typed buffers in the structure, surface and foliage response. All twelve matched the pre-change Wasm with the new property omitted. [Dormant controls](CONTROLS.jpg) compare ecb802efa (left) with the branch (right). Oak seed 1 and Hazel seed 7 with basitony enabled and spread omitted each gave identical 1024 × 1024 PNGs on both builds.
+The Wasm digest list below gives each seed-1 digest and byte count for the typed buffers in the structure, surface and foliage response. All twelve matched the pre-change Wasm with the new property omitted. [Dormant controls](CONTROLS.jpg) compare ecb802efa (left) with the branch (right). Oak seed 1 and Hazel seed 7 with basitony enabled and spread omitted each gave identical 1024 × 1024 PNGs on both builds.
 
 The first full run exposed two catalogue test constants for 427 entries ending at 429. The exact checks now require 428 entries ending at 430, retaining the three retired vacancies and all uniqueness assertions.
 
@@ -58,7 +58,7 @@ The following failed with identical diagnostics in the local workspace gate and 
 | Oak prefix | 0.06326 versus 0.04412 |
 | Thinned crown | 0.0511 versus 0.0395 |
 
-The five focused stool tests passed after the contracts review. Studio pruning pieces now begin at the same cane feet as the surface and stem volume. The surface root plate stays flat, including when aerial roots are present. A dormant shrub with aerial rooting never calls the ground callback. Cambial relief and branch shoulders fade from the shared socket as the cane roots.
+The five original stool tests passed after the contracts review. Studio pruning pieces now begin at the same cane feet as the surface and stem volume. The surface root plate stays flat, including when aerial roots are present. A dormant shrub with aerial rooting never calls the ground callback. Cambial relief and branch shoulders fade from the shared socket as the cane roots.
 
 ## GPU timing after the slope fix
 
@@ -93,3 +93,58 @@ All three blocks were valid on the first attempt at c1a523d06. All twelve oak PN
 The median of the six Hero leg medians was 1.8382 → 1.8450 ms (+6.8 µs, +0.370%). Forest was 2.765 → 2.756 ms (−0.325%). No block was discarded. The per-cluster flag move did not demonstrate a speedup. No additional timing was attempted.
 
 Formatting, both guards, six core tests, six device/stream/gallery checks and the package and size checks passed. All 28 files in the new gallery matched the inspected 1024 × 1024 PNGs byte for byte. All twelve native digest and twelve Wasm digest pairs matched. The local full-resolution paths are listed in `raw/PNG-PATHS.txt`.
+
+### Timing breakdown and decision
+
+The host accepted the measured difference for the draft and asked for no further timing attempts. Both Hero comparisons exceed the literal zero target. Most of the final increase appeared in the unchanged vegetation draw. The measurements do not establish its cause. Each cell is a median of per-leg medians. Component deltas need not add to the median total.
+
+| Hero comparison | Component | A, ms | B, ms | Difference, µs |
+|---|---|---:|---:|---:|
+| First | Wood surfacing | 0.58730 | 0.58815 | +0.85 |
+| First | Vegetation draw | 1.3138 | 1.3179 | +4.1 |
+| First | Selection | 0.0110 | 0.0110 | 0 |
+| First | Total | 1.91335 | 1.91755 | +4.2 |
+| Per cluster | Wood surfacing | 0.5869 | 0.5874 | +0.5 |
+| Per cluster | Vegetation draw | 1.2390 | 1.2457 | +6.7 |
+| Per cluster | Selection | 0.0108 | 0.0110 | +0.2 |
+| Per cluster | Total | 1.8382 | 1.8450 | +6.8 |
+
+The final `dist/telperion.wasm` measured 1,320,940 bytes and `dist/three.js` measured 15,973 bytes. The repository no longer contains the historical `space_hash` example mentioned by the retention guide. The native `artifact_digest` and packaged Wasm comparisons below cover the same twelve catalogue entries before and after.
+
+### Native SHA-256
+
+```text
+oregon-white-oak 34216558dd5763f3777832c5cb2d705647ede7850f879dec69da2ede89b67bdb  -
+norway-spruce 74f16d64fbbc417f84e94419899d10b536ea2a2684fcaa362a0e16e678be21c9  -
+scots-pine dd5f2ecdbce99828797831e44d33eb35f77c9a051c4715d38a64fc40920887bc  -
+japanese-maple 475e3e903f0274f224e5013d46db969d3ee8282a987c5219cc8fa3685bf2e61e  -
+european-beech 646080e1c5a4cb6ee2a9aa68a509a3bba28914a35ce8a65fa4a2b54e4aefc4a8  -
+silver-birch 005a2e67545c70cf5690978714e766d7a85b4df8c72b0c1fa2eeb1c6afd0b24c  -
+weeping-willow 36af030e91783e52e81fb5b6da6203b45a48a7fe2df2cdb7e741e9dc1742b952  -
+date-palm 32d8c95626a7b611ee59b07738fc16cdfaf9ad3d4c1668d60b0cce0192fcf083  -
+yoshino-cherry 84cc0a99c6dad43294dc3f0f4ec1b3aad3c9cf6b952fd21aa179da857ac46162  -
+telperion 858372b981a168d7cc3c03488864534bfe96221f0952d8daa523ebc4918ec1fa  -
+laurelin 7a6b08edf25453cb27421aaea04aced4a9c3b7aaf225d3a973e3936f35126aca  -
+ordinary 1ce7577c984e9c852fceb23e3925ef7a50f0bfc26b8984e6861d7bd2ef65c9fe  -
+```
+
+### Packaged Wasm SHA-256 and buffer sizes
+
+```text
+oregon-white-oak cff0cab0be2cd8a9111c868f607d329c5a0e3478c95a96b8d0687f534a21c185 9060988 equal
+norway-spruce dd096a1fafa165fbaccb9ad69e608d4e8a6530d3978eea1c5cff88d09edf18a0 33388932 equal
+scots-pine 13153874d88ba607522e4c676382132f3f599dbf897ed7e6e73e28ce9a54e606 49389024 equal
+japanese-maple 9be1ec18907ab9c0bb9aa5dec9b800c49ee2bfa5520d7d8dcaae39516f8b455b 28058744 equal
+european-beech 539d276297207f7b40241d88c98b12ade3c907dac52fd0a831e72b5180259c5d 46327912 equal
+silver-birch 84b9c2a1ef9f67caadd9a0615915c5705ef6a4350bdd9f839096e3e06cd9e20e 25691524 equal
+weeping-willow 03fb146143df12f5c7a8ff249138056abbe1fb42872b404d01671985ea8d8b61 31951544 equal
+date-palm 0e846e67ea71f114788fb157a4f2bf414af598cbe1d15ccb44fc4d31fcc929b4 4799736 equal
+yoshino-cherry 07707f4df7831c2f26cdc1a593d5829adbc5d8dfeb9dd5af203eae958f3b9c4e 15461576 equal
+telperion 12c0407b94a6a4f087ab4f4cc7c3b4976d350871bfe797532cec1e12949ccfdd 207780376 equal
+laurelin 2d3a925df6f9c50c12954c30de004da4d02bfb90e34bc704506a2a70fb1e14a5 235381172 equal
+ordinary b2c6dedd6b33f9543055bf1f958c3575884547274e434a5abe84740c1814f910 14162104 equal
+```
+
+## Final checks
+
+Piniburger Gemini 4 Neon returned SHIP on c1a523d06 in round four, confirming S6 resolved with no open findings. After the final shader and terrain changes, `npm test` passed 670 tests in 60 files. `npm run test:dist` passed 33 builds, all eleven public presets at seeds 1, 7 and 42, plus the memory refusal and recovery, wind, Three.js and field checks. The twelve-entry native and Wasm comparisons also include Ordinary, which remains available by ID outside the eleven-entry public list.

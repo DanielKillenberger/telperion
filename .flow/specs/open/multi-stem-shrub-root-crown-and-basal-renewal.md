@@ -41,6 +41,10 @@ On 18 Dec 2026 the host confirmed wire 430 and kept basitony as the release and 
 
 Daniel selected Main Codex Astra 6.3 high for the build and Piniburger Gemini 4 Neon high for review. The draft stays unmerged pending independent visual QA. See the [measurements and images](../evidence/multi-stem-shrub-root-crown-and-basal-renewal/RESULT.md).
 
+## Verification
+
+The six-step growth, local grade, wind, engine captures, renewal and dormant byte checks passed. The two Hero ABBA comparisons measured +0.220% and +0.370%. Both exceed the zero threshold. Forest measured −0.290% and −0.325%. The host accepted this difference for a draft on 18 Dec 2026, with both measurements disclosed and independent visual QA still required. Piniburger returned SHIP on c1a523d06 with no open findings. See the results for the seven local renderer failures also observed on two baseline checkouts.
+
 ## Digest
 
 R1–R2 cover the six-step walk, annual replay and independent support. R3 covers terrain, rendering and motion. R4 checks three shrub habits across seeds. R5 requires dormant equality and unchanged budgets. Underground runners and additional presets remain outside scope.
