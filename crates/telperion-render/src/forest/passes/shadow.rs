@@ -74,7 +74,7 @@ impl ForestRenderer {
                     &local,
                     near,
                     at_rest,
-                    slot.wind_gpu.group(),
+                    self.wind_pool.organ_group(),
                 );
             }
         }

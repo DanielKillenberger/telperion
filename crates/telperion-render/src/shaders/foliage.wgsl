@@ -67,6 +67,21 @@ fn mass_depth(at: vec3<f32>) -> f32 {
     return masses[8 + c.x + n.x * (c.y + n.y * c.z)];
 }
 
+fn foliage_moving() -> bool {
+    return wind_domain.z > 0.0 || u.wind.z > 0.0 || u.contact.x > 0.0;
+}
+
+fn foliage_pose(id: u32, seat: vec3f) -> LimbTransform {
+    let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
+    let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
+    if (u.contact.w > 0.0) {
+        return forest_wind(seat, u.wind_frame, u.motion_trunk.x, u.motion_gust.yzw,
+            vec3f(u.contact.zw, u.plate_profile.z), l_idx, DETAIL_OWNER, true);
+    }
+    return studio_wind(blend_far_wind(seat, eval_bearer(seat, limbs[l_idx]),
+        u.motion_gust.yzw, u.plate_profile.z), u.motion_trunk.x);
+}
+
 // Match the cubic volume and moment response of bloom/fruit.rs. // FRUIT
 // Project up into the plane normal to the pedicel, fading to a straight // FRUIT
 // stalk where gravity and its axis coincide. // FRUIT
@@ -88,10 +103,9 @@ fn fruit_shadow(@builtin(instance_index) id: u32, @location(0) position: vec3f) 
     if (size == 0.0 || leaf_withered(words)) { return vec4f(2,2,2,1); } // FRUIT
     let placement = leaf_transform(words, u.leaf_box_min.xyz, u.leaf_box_extent.xyz); // FRUIT
     var world = (placement * vec4f(position * size, 1)).xyz; // FRUIT
-    if (fruit_sun.at_rest == 0.0 && (u.wind.z > 0.0 || u.contact.x > 0.0)) { // FRUIT
+    if (fruit_sun.at_rest == 0.0 && foliage_moving()) { // FRUIT
         let seat = unit_seat(unit_rachis(id), u.leaf_box_min.xyz, u.leaf_box_extent.xyz); // FRUIT
-        let idx = min(foliage_limbs[min(id,arrayLength(&foliage_limbs)-1u)], arrayLength(&limbs)-1u); // FRUIT
-        let pose = blend_far_wind(seat, eval_bearer(seat, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z); // FRUIT
+        let pose = foliage_pose(id, seat); // FRUIT
         world = pose.pos + qrot(pose.rot, world - seat); // FRUIT
     } // FRUIT
     return fruit_sun.projection * vec4f(world, 1); // FRUIT
@@ -190,13 +204,11 @@ fn vertex(
     if (organ) {
         world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
     }
-    if (u.wind.z > 0.0 || u.contact.x > 0.0) {
+    if (foliage_moving()) {
         // Rigidly follow the supporting limb's hierarchical cantilever transform
         // and add base-hinged flutter (pure rotation, zero mesh stretch).
         let seat = select(placement[3].xyz, centre, organ);
-        let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
-        let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
-        let xform = blend_far_wind(seat, eval_bearer(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z);
+        let xform = foliage_pose(id, seat);
         if (!organ && !stalk
             && !skin // FRUIT
         ) {

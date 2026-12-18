@@ -13,6 +13,9 @@ fn heights(material: MaterialParams, count: u32, body: &str) -> Option<Vec<[f32;
             "@group(0) @binding(0) var<uniform> u: Uniforms;",
             "var<private> u: Uniforms;",
         )
+        // The probe binds the bark atlas alone. Move scene resources,
+        // including the wind field, out of its group before remapping.
+        .replace("@group(0)", "@group(3)")
         .replace("@group(2) @binding(4)", "@group(0) @binding(4)")
         .replace("@group(2) @binding(5)", "@group(0) @binding(5)")
         .replace("@group(2) @binding(6)", "@group(0) @binding(6)")

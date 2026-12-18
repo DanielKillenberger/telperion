@@ -23,6 +23,7 @@ const WOOD_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
 ];
 /// Shared batched compute, vegetation, and shadow pipelines compiled once per `ForestRenderer`.
 pub(crate) struct ForestBatch {
+    grid: crate::wind::grid::Bindings,
     pub(super) pack_foliage: wgpu::ComputePipeline,
     pub(super) pack_foliage_layout: wgpu::BindGroupLayout,
     table_layout: wgpu::BindGroupLayout,
@@ -52,6 +53,7 @@ impl ForestBatch {
     pub(crate) fn new(
         gpu: &Gpu,
         scene_layout: &wgpu::BindGroupLayout,
+        grid: crate::wind::grid::Bindings,
         shadow_layout: &wgpu::BindGroupLayout,
         surface: Surface,
     ) -> Self {
@@ -131,9 +133,15 @@ impl ForestBatch {
                 storage_entry(2, wgpu::ShaderStages::VERTEX, true),
             ],
         );
+        let [domain, field, linear] = crate::wind::grid::Bindings::layout();
         let shadow_light_layout = layout(
             "forest shadow light",
-            &[uniform_entry(0, wgpu::ShaderStages::VERTEX)],
+            &[
+                uniform_entry(0, wgpu::ShaderStages::VERTEX),
+                domain,
+                field,
+                linear,
+            ],
         );
         let shadow_trees_layout = layout(
             "forest shadow trees",
@@ -279,6 +287,7 @@ impl ForestBatch {
         );
 
         Self {
+            grid,
             pack_foliage,
             pack_foliage_layout,
             table_layout,
@@ -444,13 +453,19 @@ impl ForestBatch {
                 mapped_at_creation: false,
             },
         );
+        let [domain, field, linear] = self.grid.entries();
         let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some(label),
             layout: &self.shadow_light_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buf.as_entire_binding(),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: buf.as_entire_binding(),
+                },
+                domain,
+                field,
+                linear,
+            ],
         });
         (buf, group)
     }

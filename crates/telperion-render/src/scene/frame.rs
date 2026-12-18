@@ -25,6 +25,8 @@ pub(crate) struct FrameInput<'a> {
     pub contact_posed: bool,
     /// The contact impulses ringing in the subject's twigs; none in a forest,
     /// whose passes share one block across trees.
+    pub forest_range: [f32; 2],
+    pub wind_frame: [f32; 4],
     pub twig_slots: crate::wind::TwigSlots,
     pub foliage_prefix: f32,
     /// The low sun's forward scatter share, `atmosphere.w` (fn-393).
@@ -106,7 +108,8 @@ impl Scene {
         viewport: (u32, u32),
         light: &Light,
     ) {
-        let input = self.frame_input(row);
+        let mut input = self.frame_input(row);
+        input.wind_frame = [0.; 4]; // mirror wood comes from the static arena
         write_tree_uniforms(
             gpu,
             Some(buffer),
@@ -140,6 +143,8 @@ impl Scene {
             motion: self.motion,
             wind_time: self.wind_time,
             contact_posed: self.contact_posed,
+            forest_range: [0.; 2],
+            wind_frame: [0., 0., 0., 1.],
             twig_slots: self.twig_slots,
             foliage_prefix: self.foliage_prefix,
             scatter: self.scatter,
@@ -521,10 +526,11 @@ fn build_uniforms(
         contact: [
             f32::from(u8::from(input.contact_posed)),
             input.twig_slots.count as f32,
-            0.0,
-            0.0,
+            input.forest_range[0],
+            input.forest_range[1],
         ],
         twig: input.twig_slots.slots,
+        wind_frame: input.wind_frame,
     }
 }
 
@@ -725,6 +731,8 @@ mod tests {
                 motion: Default::default(),
                 wind_time: 0.0,
                 contact_posed: false,
+                forest_range: [0.; 2],
+                wind_frame: [0., 0., 0., 1.],
                 twig_slots: Default::default(),
                 foliage_prefix: 1.0,
                 scatter: 0.0,

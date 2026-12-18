@@ -722,6 +722,20 @@ impl Renderer {
         self.wind.touched()
     }
 
+    /// Toggle spatial gusts independently of the baseline mechanical wind.
+    pub fn set_wind_field(&mut self, enabled: bool) {
+        self.shadow.grid.enable(enabled);
+        self.sun.forget();
+    }
+
+    /// Start a three-second downwind pulse at world XZ in metres.
+    pub fn add_wind_emitter(&mut self, x: f32, z: f32, radius: f32, strength: f32) {
+        self.shadow
+            .grid
+            .pulse(x, z, radius, strength, self.scene.wind_time);
+        self.sun.forget();
+    }
+
     /// Advances the consumer-driven wind clock (seconds) and integrates the
     /// hierarchical spring-damper limb solver. Dormant while `wind_strength == 0.0`
     /// and no contact holds the tree.
@@ -902,6 +916,20 @@ impl Renderer {
         let mut encoder = self.gpu.encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("frame"),
         });
+        let grid_changed = if self.view == View::Leaf {
+            self.shadow.grid.sleep(&self.gpu)
+        } else {
+            self.shadow.grid.record(
+                &self.gpu,
+                &mut encoder,
+                self.scene.row(),
+                self.scene.wind_time,
+                self.bounds,
+            )
+        };
+        if grid_changed && self.scene.row().wind_strength == 0. {
+            self.sun.forget();
+        }
         let sel_key = (*camera, viewport, self.view);
         if !untimed || self.last_selection != Some(sel_key) {
             self.foliage.dispatch(

@@ -2,7 +2,7 @@
 
 use crate::{device::Gpu, shaders};
 
-pub(super) type SlotBindKey = (u64, u64, u64, u64, u64, u64);
+pub(super) type SlotBindKey = (u64, u64, u64, u64, u64);
 
 /// Four compute pipelines compiled once per `ForestRenderer` for view-evaluated
 /// batched foliage selection (`classify`, `prefix`, `finalize`, `scatter`).

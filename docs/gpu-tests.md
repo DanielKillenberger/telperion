@@ -106,8 +106,10 @@ before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
   (e.g., it lacks a hardware WebGPU adapter, or scripted frame-pacing /
   regression assertions are needed), and state why.
 - **Outside MergeFoundry (or scripted fallback):**
-  - **Single-tree harness (`index.html`):** `npm run test:render`
-    (`scripts/test-render.mjs`).
+  - **Single-tree harness (`index.html`):** `RENDER_HEADLESS=1 npm run test:render`
+    (`scripts/test-render.mjs`). Set this flag explicitly because the hardware
+    benchmark otherwise opens a desktop window. Set `RENDER_EVIDENCE` to the
+    spec's ignored `raw/` directory for the timing data.
   - **Valley landscape harness (`landscape.html`):** `npm run test:landscape`
     (`scripts/test-landscape.mjs` -> `tests/browser/landscape.mjs`), launched
     strictly headless (`--headless=new` with Vulkan WebGPU flags, never opening

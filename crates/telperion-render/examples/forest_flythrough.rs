@@ -5,6 +5,7 @@
 //! grown session as the camera nears it (generation-time LOD, R3, R6).
 //!
 //!   cargo run --profile ci -p telperion-render --example forest_flythrough -- --keyframes [dir]
+//!   cargo run --profile ci -p telperion-render --example forest_flythrough -- --wind-proof <dir> [--valley]
 //!   cargo run --profile ci -p telperion-render --example forest_flythrough -- \
 //!       --video demos/flythrough.mp4 [--fps 60 --duration 26 --width 1920 --height 1080]
 use std::io::Write;
@@ -29,6 +30,8 @@ use telperion_render::{
 
 #[path = "forest_flythrough/refiner.rs"]
 mod refiner;
+#[path = "forest_flythrough/wind_proof.rs"]
+mod wind_proof;
 use refiner::Refiner;
 
 const TREES: usize = 1024;
@@ -671,7 +674,10 @@ fn main() -> Result<(), String> {
         let i = args.iter().position(|a| a == name)?;
         args.get(i + 1).filter(|v| !v.starts_with("--")).cloned()
     };
-    if args.iter().any(|a| a == "--video") {
+    if args.iter().any(|a| a == "--wind-proof") {
+        let dir = value_after("--wind-proof").ok_or("--wind-proof wants an output directory")?;
+        wind_proof::run(Path::new(&dir), args.iter().any(|a| a == "--valley"))
+    } else if args.iter().any(|a| a == "--video") {
         let out = value_after("--video").ok_or("--video wants an output .mp4 path")?;
         let video_args = VideoArgs {
             out: PathBuf::from(out),
@@ -693,7 +699,7 @@ fn main() -> Result<(), String> {
         let (mut forest, mut refiner) = build(gpu)?;
         keyframes(&mut forest, &mut refiner, Path::new(&dir))
     } else {
-        Err("one of --keyframes [dir] or --video <out.mp4>".into())
+        Err("one of --keyframes [dir], --video <out.mp4> or --wind-proof <dir> [--valley]".into())
     }
 }
 

@@ -197,11 +197,15 @@ fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
     assert!(counts.iter().all(|&n| n > 0.0));
 
     for (step, pose) in poses.iter().enumerate().skip(1) {
+        let _ = forest.draw(pose, viewport, frame.target());
+        // At a fixed clock the identical view must reuse the wide map.
+        let _ = forest.draw(pose, viewport, frame.target());
+        assert!(forest.shadow_state.cached());
         forest.set_wind_time(step as f32 * 0.35);
         let _ = forest.draw(pose, viewport, frame.target());
         assert!(
-            forest.shadow_state.cached(),
-            "wide shadow cascade must remain cached across camera move/turn/wind step {step}"
+            !forest.shadow_state.cached(),
+            "the wide map must follow gust step {step}"
         );
         for (i, &expected) in counts.iter().enumerate() {
             assert_eq!(expected, forest.gpu_table.trees()[i].shadow_meta[2]);

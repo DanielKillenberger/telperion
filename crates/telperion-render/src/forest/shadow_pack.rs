@@ -113,15 +113,15 @@ struct ShadowKey {
     light: Light,
     wind: Option<(u64, f32, f64, f64, f64)>,
     // Full fractional count and independent curve/wind glides affect depth.
-    casters: Vec<(usize, f32, f32, f32)>,
+    casters: Vec<(usize, f32, f32, f32, [f32; 2])>,
 }
 
 #[derive(PartialEq)]
 struct PackKey {
     revision: u64,
     detail_revision: u64,
-    // Only integer sample counts affect the packed index lists.
-    counts: Vec<(usize, u32)>,
+    // Repack only when the sample count or participating pages change.
+    counts: Vec<(usize, u32, [bool; 2])>,
 }
 
 #[derive(Default)]
@@ -189,7 +189,7 @@ impl ShadowState {
     ) -> bool {
         // A contact moving a hero's limbs in calm moves its casters with the
         // wind clock as wind does (`posed`).
-        let wind = (!wide && (row.wind_strength > 0.0 || posed)).then_some((
+        let wind = ((!wide && row.wind_strength > 0.0) || posed).then_some((
             wind_revision,
             wind_time,
             row.wind_direction,
@@ -210,11 +210,14 @@ impl ShadowState {
                     } else {
                         tree.detail_blend * r.shadow_meta[0]
                     },
-                    if wind.is_some() {
-                        tree.wind_blend() * r.shadow_meta[0]
+                    if wind.is_none() {
+                        0.
+                    } else if r.wind_meta[2] > 0. {
+                        r.wind_meta[2] * r.shadow_meta[0]
                     } else {
-                        0.0
+                        r.wind_meta[2]
                     },
+                    [r.base_min_scale[3], r.base_ext_scale[3]],
                 )
             })
             .collect();
@@ -235,7 +238,7 @@ impl ShadowState {
                 && old.wind == key.wind
                 && old.casters.len() == key.casters.len()
                 && old.casters.iter().zip(&key.casters).all(|(a, b)| {
-                    a.0 == b.0 && (a.1 - b.1).abs() < 0.25 && a.2 == b.2 && a.3 == b.3
+                    a.0 == b.0 && (a.1 - b.1).abs() < 0.25 && a.2 == b.2 && a.3 == b.3 && a.4 == b.4
                 })
         });
         if !self.reused {
@@ -251,7 +254,6 @@ impl ShadowState {
         batch: &ForestBatch,
         wood_arena: &WoodArena,
         foliage_arena: &FoliageArena,
-        dummy_leaf_limbs: &wgpu::Buffer,
         trees: &[ForestTree],
         hero_pool: &HeroPool,
         wood_light: &Owned,
@@ -266,7 +268,12 @@ impl ShadowState {
             centre: [0.0; 4],
         };
         ForestBatch::write_shadow_light(gpu, wood_light, &uniform);
-        if !wide && plan.casters.iter().any(|&(_, _, detail, _)| detail > 0.0) {
+        if !wide
+            && plan
+                .casters
+                .iter()
+                .any(|&(_, _, detail, _, _)| detail > 0.0)
+        {
             let (buf, _) = self.detail_light.get_or_insert_with(|| {
                 batch.create_shadow_light_buffer(gpu, "forest curve shadow light")
             });
@@ -302,18 +309,16 @@ impl ShadowState {
                 );
             }
         }
-        let limb_pages = plan.wind.is_some();
+        // Keep the same caster seats when a blast starts in calm. Switching
+        // between independently quantized pages would move distant shadows.
+
         let key = PackKey {
             revision: plan.revision,
-            detail_revision: if limb_pages {
-                hero_pool.detail_revision()
-            } else {
-                0
-            },
+            detail_revision: hero_pool.detail_revision(),
             counts: plan
                 .casters
                 .iter()
-                .map(|&(i, count, _, _)| (i, count.ceil() as u32))
+                .map(|&(i, count, _, _, scales)| (i, count.ceil() as u32, scales.map(|s| s > 0.)))
                 .collect(),
         };
         if self.pack_key.as_ref() == Some(&key) {
@@ -325,33 +330,35 @@ impl ShadowState {
             &mut self.wood_packs,
             gpu,
             wood_arena.pages().len(),
-            key.counts.iter().filter_map(|&(i, _)| trees[i].wood_far),
+            key.counts.iter().filter_map(|&(i, _, _)| trees[i].wood_far),
         )?;
         let mut fol_jobs: BTreeMap<(u32, u32), (Vec<PackFoliageJob>, u32)> = BTreeMap::new();
 
-        for &(i, count) in &key.counts {
-            let tree = &trees[i];
-            let Some(base) = tree.foliage else { continue };
-            // The selector builds this same resident prefix before sorting the
-            // extra placements. A detail page adds limb IDs, never new ranks.
-            let (span, page) = hero_pool
-                .detail_foliage_meta(i)
-                .filter(|d| limb_pages && d.base_count == base.resident_count)
-                .map_or((base, base.page), |d| {
-                    (d.span, d.span.page | DETAIL_PAGE_FLAG)
+        for &(i, count, [draw_base, draw_detail]) in &key.counts {
+            let Some(base) = trees[i].foliage else {
+                continue;
+            };
+            let detail = hero_pool.detail_foliage_meta(i);
+            let mut add = |span: super::arena::FoliageSpan, page, seats| {
+                let (jobs, offset) = fol_jobs.entry((span.bucket, page)).or_default();
+                jobs.push(PackFoliageJob {
+                    placement_base: span.first_placement,
+                    out_offset: *offset,
+                    count,
+                    tree_id: i as u32,
+                    stride: 1,
+                    resident_count: seats,
+                    perm_step: coprime_golden_step(seats),
+                    _pad2: 0,
                 });
-            let (jobs, offset) = fol_jobs.entry((span.bucket, page)).or_default();
-            jobs.push(PackFoliageJob {
-                placement_base: span.first_placement,
-                out_offset: *offset,
-                count,
-                tree_id: i as u32,
-                stride: 1,
-                resident_count: base.resident_count,
-                perm_step: coprime_golden_step(base.resident_count),
-                _pad2: 0,
-            });
-            *offset += count;
+                *offset += count;
+            };
+            if draw_base {
+                add(base, base.page, base.resident_count);
+            }
+            if let Some(d) = detail.filter(|_| draw_detail) {
+                add(d.span, d.span.page | DETAIL_PAGE_FLAG, d.base_count);
+            }
         }
         for (&bp, slot) in &mut self.foliage_packs {
             if !fol_jobs.contains_key(&bp) {
@@ -374,8 +381,8 @@ impl ShadowState {
                     }
                 }
             } else if let Some(page) = foliage_arena.page(raw_page) {
-                if let Some(page_buf) = page.buffer() {
-                    slot.sync_group(gpu, batch, page_buf, page.generation(), dummy_leaf_limbs);
+                if let (Some(pb), Some(lb)) = (page.buffer(), page.limbs.buffer()) {
+                    slot.sync_group(gpu, batch, pb, page.generation(), lb);
                 }
             }
         }

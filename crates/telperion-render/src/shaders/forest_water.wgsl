@@ -47,7 +47,7 @@ fn terrain_ripple(place: vec2<f32>, time: f32, texel: f32, current: f32) -> vec3
     var freq = 0.94;
     var slope = vec2<f32>(0.0);
     var focus = 0.0;
-    var strength = (0.013 + 0.012 * u.wind.z) * (0.53 + 1.08 * current);
+    var strength = (0.013 + 0.012 * select(u.wind.z, wind_at(place).z, wind_domain.z > 0.0)) * (0.53 + 1.08 * current);
     for (var i = 0; i < 5; i++) {
         let kept = terrain_pass(2.5 * texel * freq);
         if (kept <= 0.0) {

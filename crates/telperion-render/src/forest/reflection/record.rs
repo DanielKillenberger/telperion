@@ -118,7 +118,6 @@ impl ForestRenderer {
             &self.batch,
             &self.foliage_arena,
             &self.hero_pool,
-            self.wind_pool.dummy_leaf_limbs(),
             &self.gpu_table,
             &self.trees,
             &visible,

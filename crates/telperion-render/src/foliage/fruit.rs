@@ -9,6 +9,24 @@ pub(super) struct Fruit {
 }
 
 impl Fruit {
+    // Group 0 already supplies the wind grid. Group 2 holds only FruitSun.
+    pub(super) fn light_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
+        gpu.device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("fruit sun"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            })
+    }
+
     pub(super) fn new(
         gpu: &Gpu,
         element: &Element,

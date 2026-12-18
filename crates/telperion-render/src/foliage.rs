@@ -153,7 +153,6 @@ impl FoliagePipelines {
             wind.clone(),
         ];
         let programs = std::sync::Arc::new(Programs {
-            light: shadow.light_layout().clone(),
             standard: Draw::compile(gpu, &layouts, surface, output, None),
             developing: std::sync::OnceLock::new(),
             layouts,
@@ -185,7 +184,6 @@ impl FoliagePipelines {
 }
 
 struct Programs {
-    light: wgpu::BindGroupLayout,
     standard: Draw,
     developing: std::sync::OnceLock<Draw>,
     layouts: [wgpu::BindGroupLayout; 4],
@@ -497,7 +495,13 @@ impl Foliage {
         if self.developing {
             let p = &self.programs;
             p.developing.get_or_init(|| {
-                Draw::compile(gpu, &p.layouts, p.surface, p.output, Some(&p.light))
+                Draw::compile(
+                    gpu,
+                    &p.layouts,
+                    p.surface,
+                    p.output,
+                    Some(&fruit::Fruit::light_layout(gpu)),
+                )
             });
         }
         let element = self.drawn(&foliage.element);

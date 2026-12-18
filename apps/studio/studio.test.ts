@@ -133,7 +133,10 @@ describe("drawer", () => {
   });
   it("offers exact edits as well as sliders for sun and wind", () => {
     const scene = { sunAzimuth: 34.5, sunElevation: 12.5, windStrength: 0.125 };
-    const html = render(createElement(Lighting, { scene, change: () => {} }));
+    const wind = { enabled: true, toggle: () => {}, gust: () => {} };
+    const html = render(createElement(Lighting, { scene, change: () => {}, wind }));
+    expect(html).toContain('aria-pressed="true">Wind field</button>');
+    expect(html).toContain('>Send gust</button>');
     expect(html.match(/type="number"/g)).toHaveLength(3);
     expect(html).toContain('value="0.125"');
   });

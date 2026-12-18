@@ -21,7 +21,7 @@ fn parenchyma_gpu_raises_only_the_scar_face() {
         fold: 0.2,
     });
     for full in [false, true] {
-        let (pts, segs) = super::super::pack::pack_tree_curve(&curve, full);
+        let (pts, segs) = super::super::pack::pack_tree_curve(&curve, full, &[]);
         let end = segs.last().unwrap().p0 as usize + 2;
         // The old landmark list left 75 mm gaps. Across this 0.6 m
         // scar the revised chord budget calls for steps below 15 mm.

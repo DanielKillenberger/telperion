@@ -1,6 +1,7 @@
 //! Compact per-tree forest record referencing shared `WoodArena`, `FoliageArena`,
 //! `ForestGpuTable`, and lazy `HeroSource` recipes, plus Hero-slot uniform and
 //! hierarchical wind helpers.
+mod mid;
 mod packed;
 pub(crate) use packed::{Dressing, PackedTree};
 
@@ -76,6 +77,8 @@ pub(crate) struct ForestTree {
     pub(crate) trunk_top: Option<[f32; 2]>,
     pub(crate) leaf_reference: telperion_core::foliage::Reference,
     pub(crate) motion: telperion_core::motion::MotionRig,
+    pub(super) joint_map: std::sync::OnceLock<super::wind_pool::JointMap>,
+    pub(crate) mid_limbs: Vec<telperion_core::motion::MotionLimb>,
     pub(crate) curve_span: Option<CurveSpan>,
     pub(crate) wood_far: Option<WoodSpan>,
     pub(crate) foliage: Option<FoliageSpan>,
@@ -116,6 +119,16 @@ pub(crate) struct Arenas<'a> {
     pub(crate) wood: &'a mut WoodArena,
     pub(crate) foliage: &'a mut FoliageArena,
     pub(crate) table: &'a mut ForestGpuTable,
+}
+
+/// The two independently sampled crowns need a crossfade even if their
+/// lengths agree. Smooth both endpoints and keep their squared scales
+/// summing to one, so the handoff preserves projected leaf area.
+pub(super) fn crown_scales(t: f32) -> [f32; 2] {
+    let a = (1. - t).powi(2);
+    let b = t * t;
+    let norm = (a * a + b * b).sqrt();
+    [a / norm, b / norm]
 }
 
 impl ForestTree {
@@ -263,6 +276,8 @@ impl ForestTree {
             trunk_top: trunk_top(&packed.points, &packed.segments),
             leaf_reference: packed.leaf_reference,
             motion: packed.motion,
+            joint_map: Default::default(),
+            mid_limbs: packed.mid_limbs.clone(),
             curve_span,
             wood_far,
             foliage,
@@ -371,6 +386,7 @@ impl ForestTree {
         world_camera: &Camera,
         viewport: (u32, u32),
         world_light: &Light,
+        desc: &super::gpu_table::ForestTreeGpu,
     ) {
         let Some((organ_buf, (reference, radius))) =
             slot.organ_uniform.as_ref().zip(slot.organ_reference)
@@ -381,14 +397,10 @@ impl ForestTree {
         let local_light = self.placement.local_light(world_light);
         let local_row = self.placement.local_scene_row(world_row);
         let wind_blend = self.wind_blend();
-        let far_wind_sway = if wind_blend < 0.999 {
-            let sway = self.far_wind.wind_sway();
-            [sway[0], sway[1], sway[3]]
-        } else {
-            [0.0; 3]
-        };
+        let [x, z, _, inv_h] = desc.wind_sway;
+        let far_wind_sway = [x, z, inv_h];
         let organ_prefix = slot.organ.as_ref().map_or(1.0, |o| o.prefix_share());
-        let input = FrameInput {
+        let mut input = FrameInput {
             lighting: Default::default(),
             atlas_layers: self.atlas_layers,
             row: &local_row,
@@ -407,6 +419,13 @@ impl ForestTree {
             motion: self.motion,
             wind_time: slot.wind_time,
             contact_posed: slot.wind.contact_moved(),
+            forest_range: [desc.wind_meta[0], desc.wind_meta[1]],
+            wind_frame: [
+                self.placement.position.x as f32,
+                self.placement.position.z as f32,
+                self.placement.yaw_rad.sin() as f32,
+                self.placement.yaw_rad.cos() as f32,
+            ],
             twig_slots: Default::default(),
             foliage_prefix: organ_prefix,
             scatter: 0.0,
@@ -416,6 +435,7 @@ impl ForestTree {
             emerge_coeff: HERO_EMERGE_BAND_COEFF,
             volumetric_sky: self.volumetric_sky,
         };
+        input.motion.height = desc.sin_cos_mat_h[3];
         crate::scene::write_tree_uniforms(
             gpu,
             None,
@@ -441,5 +461,20 @@ pub(crate) fn reset_hero_wind(slot: &mut HeroSlot, gpu: &Gpu) -> bool {
         true
     } else {
         false
+    }
+}
+
+#[test]
+fn crown_glide_preserves_area_and_reverses_without_a_step() {
+    assert_eq!(crown_scales(0.), [1., 0.]);
+    assert_eq!(crown_scales(1.), [0., 1.]);
+    let mut previous = 0.;
+    for frame in 0..=64 {
+        let t = frame as f32 / 64.;
+        let [base, detail] = crown_scales(t);
+        assert_eq!(crown_scales(1. - t), [detail, base]);
+        assert!((base * base + detail * detail - 1.).abs() < 1e-6);
+        assert!(detail >= previous);
+        previous = detail;
     }
 }

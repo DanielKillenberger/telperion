@@ -84,7 +84,10 @@ pub(crate) fn foliage_variant(developing: bool) -> String {
     let stalk = include_str!("shaders/stalk.wgsl");
     let source = lit(&format!(
         "{LEAF}\n{UNIT}\n{stalk}\n{}",
-        include_str!("shaders/foliage.wgsl")
+        concat!(
+            include_str!("shaders/forest_wind.wgsl"),
+            include_str!("shaders/foliage.wgsl")
+        )
     ));
     if developing {
         // Shorten the hanging stalk before the ground clamp. The ordinary
@@ -229,6 +232,7 @@ pub(crate) fn forest_finish(peeling: bool) -> String {
                 include_str!("shaders/forest_fell.wgsl"),
                 include_str!("shaders/bark_storage.wgsl"),
                 include_str!("shaders/forest_sunlight.wgsl"),
+                include_str!("shaders/forest_wind.wgsl"),
                 include_str!("shaders/forest_wood.wgsl")
             )
         ),
@@ -242,6 +246,7 @@ pub(crate) fn forest_foliage() -> String {
         "{LEAF}\n{FELL}\n{}",
         concat!(
             include_str!("shaders/forest_sunlight.wgsl"),
+            include_str!("shaders/forest_wind.wgsl"),
             include_str!("shaders/forest_foliage.wgsl")
         )
     ))
@@ -267,6 +272,7 @@ pub(crate) fn forest_shadow() -> String {
         "{MATERIAL_MATH}\n{CASTER}\n{LEAF}\n{WIND}\n{FELL}\n{}",
         concat!(
             include_str!("shaders/chart.wgsl"),
+            include_str!("shaders/forest_wind.wgsl"),
             include_str!("shaders/forest_shadow.wgsl")
         )
     )
@@ -342,6 +348,10 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest wood", forest_wood()),
         ("forest foliage", forest_foliage()),
         ("forest shadow", forest_shadow()),
+        (
+            "wind grid",
+            include_str!("shaders/wind_grid.wgsl").to_owned(),
+        ),
         ("forest terrain", forest_terrain()),
         ("forest sky", forest_sky()),
         ("forest undergrowth", forest_undergrowth()),

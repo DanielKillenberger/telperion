@@ -137,12 +137,13 @@ struct Uniforms {
     dew: vec4f, // seconds, fall speed, radius, effective count
     atlas_layers: vec4<u32>, // bark, leaf, reserved, reserved
     /// A contact holds the limbs off rest with no wind to open their sway.
-    contact: vec4<f32>, // posed, twig slots that can hold an impulse, reserved, reserved
+    contact: vec4<f32>, // posed, impulse slot count, forest limb base and count
     /// The contact impulses ringing in the twigs (`wind.wgsl`), a slot a
     /// column each: where its axis starts and its radius, the axis and one
     /// over its squared length, and its deflection.
     twig: array<mat3x4<f32>, 8>,
     shedding: array<vec4f, 4>,
+    wind_frame: vec4f, // world xz and (sin, cos) of yaw. No rotation basis on the static mirror page.
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;
