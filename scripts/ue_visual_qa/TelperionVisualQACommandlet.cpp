@@ -891,6 +891,27 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             // Turn the key with the camera to keep incidence fixed on each face.
             SunComp->SetWorldRotation(FRotator(SunRot.Pitch, SunRot.Yaw - 180.0, 0.0));
             PairShot(TEXT("lower"), Blade - Offset, Blade, BladeFov);
+            // Keep both lights and camera poses fixed across this density sweep.
+            FLinearColor Optics;
+            if (!Mid->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeafOpticsParams")), Optics))
+            {
+                TeardownWorld();
+                return 3;
+            }
+            FLinearColor Glossy = Optics;
+            Glossy.G = 1.0f;
+            Mid->SetVectorParameterValue(TEXT("LeafOpticsParams"), Glossy);
+            for (int32 Step = 0; Step <= 4; ++Step)
+            {
+                Mid->SetScalarParameterValue(TEXT("LeafBackPubescence"), Step * 0.25f);
+                PairShot(*FString::Printf(TEXT("felt-lower-%d"), Step), Blade - Offset, Blade, BladeFov);
+                PairShot(*FString::Printf(TEXT("felt-grazing-%d"), Step), Blade + FVector(-5, -10, 0), Blade, BladeFov);
+                SunComp->SetWorldRotation(SunRot);
+                PairShot(*FString::Printf(TEXT("felt-upper-%d"), Step), Blade + Offset, Blade, BladeFov);
+                SunComp->SetWorldRotation(FRotator(SunRot.Pitch, SunRot.Yaw - 180.0, 0.0));
+            }
+            Mid->SetScalarParameterValue(TEXT("LeafBackPubescence"), 0.f);
+            Mid->SetVectorParameterValue(TEXT("LeafOpticsParams"), Optics);
             const float Key = SunComp->Intensity;
             const float Sky = SkyActor->GetLightComponent()->Intensity;
             SunComp->SetIntensity(0);

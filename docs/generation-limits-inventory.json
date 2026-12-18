@@ -861,6 +861,12 @@
     "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
+    "reason": "The free margin fades as the blade becomes a shaft."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
     "reason": "Needles keep the rolled section when carrier expansion has faded to zero."
   },
   {

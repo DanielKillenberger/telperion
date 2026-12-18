@@ -574,8 +574,21 @@ fn leaf_face(upper: vec3f, lower: vec3f, dead: vec4f, front: bool, withered: f32
     return select(mix(select(lower,upper,front), dead.rgb, progress), dead.rgb, progress >= 1.0);
 }
 
+// Diffuse scattering by a mat of pale hairs. The projected fibre coverage
+// rises at grazing incidence. Filter the local grain with the blade footprint.
+fn leaf_felt(col: vec3f, density: f32, nv: f32, grain: f32, blur: f32) -> vec3f {
+    if (density == 0.0) { return col; }
+    let rim = 1.0 - saturate(nv);
+    let silver = vec3f(0.68,0.70,0.63) + 0.21 * rim * rim;
+    return mix(col, silver, density * (0.80 + 0.09 * grain * (1.0 - blur)));
+}
+
 // Dielectric F0, roughness and sheen on each face.
-fn leaf_cuticle(front: bool, f0: f32, rough: f32, sheen_amount: f32) -> vec3f {
+fn leaf_cuticle(front: bool, f0: f32, rough: f32, sheen_amount: f32, density: f32, grain: f32) -> vec3f {
+    if (density > 0.0 && !front) {
+        let matte = vec3f(0.12*f0, 0.94 + 0.05*grain, 0.0);
+        return mix(vec3f(0.48*f0, mix(rough,1.0,0.54), 0.35*sheen_amount), matte, density);
+    }
     return select(vec3f(0.48*f0, mix(rough,1.0,0.54), 0.35*sheen_amount),
                   vec3f(f0,rough,sheen_amount), front);
 }

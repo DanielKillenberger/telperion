@@ -225,7 +225,7 @@ impl ForestMaterialGpu {
                 m.thickness,
                 m.cuticle_gloss,
                 m.leaf_reflectance,
-                m.blade_mottle_scale,
+                m.leaf_back_pubescence, // Mottle scale is already baked into the atlas.
             ),
             leaf_colour_detail: [
                 m.blade_mottle_strength as f32,
@@ -527,6 +527,7 @@ mod tests {
             lichen_strength: 0.8,
             vein_scale: 7.0,
             vein_contrast: 0.6,
+            leaf_back_pubescence: 0.7,
             blade_grain_scale: 80.0,
             blade_grain_strength: 0.3,
             crest_red: 0.2,
@@ -555,6 +556,7 @@ mod tests {
         assert_eq!(row.bark_profile, [0.04, 0.09, 0.7, 0.2]);
         assert_eq!(row.bark_grain, [0.003, 0.35, 0.05, 0.4]);
         assert_eq!(row.lichen, [0.3, 0.5, 0.2, 0.8]);
+        assert_eq!(row.leaf_detail[3], 0.7);
         assert_eq!(row.blade_surface, [7.0, 0.6, 80.0, 0.3]);
         assert_eq!(row.bark_tint, [0.125, 0.05, -0.05, 0.6]);
         assert_eq!(row.bark_height, [3.5, 2.0, 0.0, 0.0]);

@@ -297,6 +297,8 @@ it("opens and round-trips trees published before the limb, relaxation, light and
   for (const path of ["storageParenchyma", "storageFocus"]) Reflect.deleteProperty(old.traits.wood, path);
   for (const path of ["leafletFanSpread", "leafletFanArc", "leafletTaper", "pinnaContinuation"]) Reflect.deleteProperty(old.canopy, path);
   Reflect.deleteProperty(old.element, "scaleAppress");
+  Reflect.deleteProperty(old.element, "marginRoll");
+  Reflect.deleteProperty(old.material, "leafBackPubescence");
   Reflect.deleteProperty(old.canopy, "sprayFlatten");
   for (const path of ["cambialFluting", "spiralGrain"]) Reflect.deleteProperty(old.surface, path);
   // Simulate a frozen pre-retirement entry still carrying retired legacy rows.
