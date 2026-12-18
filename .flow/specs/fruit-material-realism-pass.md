@@ -31,7 +31,8 @@ surface wear and attachment read through the light at close range.
 ## Boundaries
 
 Shared procedural material math, generated HLSL and active foliage
-shading, plus the host-requested depth and shadow passes for R5. No parameters, growth, mesh, wire or preset changes. Existing
+shading, plus the host-requested depth and shadow passes for R5.
+No parameters, growth, mesh, wire or preset changes. Existing
 seed variation and the same developing organ supply every study.
 
 ## Decision Context
@@ -40,7 +41,8 @@ Main Codex builds at the operator's request. The #276 captures at e54188dab
 show repeated white spots on berries and smooth highlights on both larger
 round fruit. Use 19192a79b as the dormant control to exclude #275's intervening
 wood renderer changes. Repeat the original five ABBA blocks on Yoshino seed 1
-and compare the medians of ten total GPU p50s per binary. The host accepted the recorded +0.25 µs as
+and compare the medians of ten total GPU p50s per binary. The host accepted the
+recorded +0.25 µs as
 noise and waived the longer rerun.
 
 The first independent review approved the skin but found unchanged bark.

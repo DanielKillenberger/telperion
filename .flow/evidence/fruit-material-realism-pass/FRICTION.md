@@ -29,3 +29,9 @@ The follow-up has waited over four more minutes for queue admission.
 18 Dec 2026 — The receiving-bark regression queued behind other GPU
 work for over three minutes. Saving the baseline test binary first
 lets CPU builds proceed without holding either a GPU or RAM reservation.
+
+18 Dec 2026 — Master advanced through #281 and #282 during visual QA.
+Its new corolla paragraph adjoins the previous shadow statement, causing
+one documentation conflict and a second build against the new shader
+uniform layout. The conflict took about two minutes to isolate. Check the
+merge tree before scheduling captures when concurrent renderer work lands.

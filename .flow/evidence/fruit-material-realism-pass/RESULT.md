@@ -9,18 +9,55 @@ Their ribs and neck remain distinct. The crown pairs keep the same placement.
 #276 then candidate. Rows show Apple and Orange, Rowan and Jabuticaba,
 Cacao and Fig. I inspected all 24 images in the sheets and enlarged the
 Apple and Jabuticaba. An angular colour boundary low on the Apple is visible
-in both versions. No new isolated normal spikes were apparent. Screen
-occlusion shades the fruit side of contacts only where the renderer has
-depth information. The fruit shader cannot cast a new shadow onto bark.
+in both versions. No new isolated normal spikes were apparent. Independent
+Astra QA approved the skins but vetoed the first pass at 4f2bb882b.
+Bark outside the fruit silhouettes did not receive a shadow.
+
+## Receiving bark · 18 Dec 2026
+
+With the original renderer, zeroing only skin scale on a fixed fruiting
+Yoshino mesh removed no closer depth samples from the sun map. The new
+[regression](../../../crates/telperion-render/tests/shadow.rs) checks for
+those samples and verifies that shedding removes the extra casters.
+
+Hero and promoted Forest organs now cast their skin triangles, using the
+organ placement box and packed skin scale. Both cascades track promoted
+fruit. The cached wide map uses the same rest pose as its wood. Hero
+also includes dense fruit levels in its existing screen depth prepass.
+The cutout pass for ordinary foliage uses a different box, coverage and
+support-only first level. It cannot stand in for the fruit surface.
+
+On the matched RTX views I see short shadows just below and to the left
+of both Jabuticaba clusters. The Cacao pod casts down the trunk and onto
+the roots, starting at its shoulder. No detached rim or speckled self-shadow
+was apparent, so the existing slope bias and normal offset remain unchanged.
+Yoshino rendered 13,734 florets in the original 28 total draws, with the
+exact same image hash as the timing control below.
+
+The Cacao stalk previously multiplied dark shoot colour by the face's
+received light, with no separate grain or indirect light floor. The
+developing variant now filters the grain in local coordinates and uses
+sky and sun bounce on the shaded face. It retains the original angular
+silhouette. The skin normal, pigment and specular calculations did not
+change in this revision.
+
+Piniburger returned SHIP for 4c54407d0. The two nonblocking findings
+concerned the wide map's wind pose and a fixed minimum colour for bright
+shoots. Both were addressed at e7c7477ef, reviewed SHIP without further
+findings. Syncing master through #282 required resolving the adjoining
+flower and shadow text in the pipeline guide. The generated HLSL merged
+cleanly and matched the emitter in the integrated materials tests.
 
 ## Reproduction
 
 Use the [#276 protocol](../botanical-fruit-maturation/REALISM.md) on e54188dab
-and b30f448db with its temporary study example, original recipes, lights and
+and ff6a0c23b with its temporary study example, original recipes, lights and
 1024² cameras. Select the six close views from its fruit-studies sheet and
 the corresponding whole view of each tree. Use Apple 7 skin, Citrus 7 basin,
 Rowan 1 cluster, Jabuticaba 1 cluster, Cacao 7 pod and Fig 7 neck. The earlier
-base predates #275, so the shoots and wood in the background differ.
+base predates #275 and the latest bark work, so shoots and background
+wood can also differ. The isolated receiving-bark comparison used
+9f19bc8c9 and the shadow revision before syncing master.
 
 For isolation use the branch base 19192a79b for the dormant tests. Its
 foliage shader inputs are unchanged from e54188dab. Follow the [digest,
@@ -39,7 +76,12 @@ fruit consumer in this pass.
 - Both compacted, default MSAA foliage modules emitted 118,032 bytes,
   SHA-256 `c5c1062f40f3c232a2269a8d7520fcf78b7248ca6ceecd760033c1e94c84ee44`.
   The comparison uses the same renderer Naga build for both revisions.
-- All 11 materials library tests with HLSL enabled passed, including
+- Master 5d306e891 adds a shedding uniform. Comparing ff6a0c23b to that
+  matching base again yields identical dormant SPIR-V, 118,088 bytes,
+  SHA-256 `bda02694c56089d9d2086d3439317d8a44f555a106639073690d7bbbe694ed6e`.
+  All 12 mesh hashes including Ordinary still match the original table.
+  Package Wasm measures 1,300,238 bytes against the 1,338,000 ceiling.
+- All 12 integrated materials tests with HLSL enabled passed, including
   `ue5_material_math_ush_matches_canonical_wgsl_without_drift`.
   The render crate's `every_shader_parses_and_validates` passed.
 - GPU `fruit_frame_and_pedicel_limits` and
@@ -48,13 +90,12 @@ fruit consumer in this pass.
 
 ## Live proof
 
-The cockpit browser returned no WebGPU adapter. The earlier study's
-`live.mjs` against `npm run dev` with the Apple recipe selected NVIDIA
+The cockpit browser returned no WebGPU adapter. The earlier study’s
+`live.mjs` against the rebuilt renderer and Vite site with the Apple recipe selected NVIDIA
 Ampere in headless Chromium with Vulkan. Studio showed 16,065 foliage
-instances and fruit set 0.67. The first screenshot caught the scale figure
-during reframing. The settled desktop Sculpt view shows the fruiting tree,
+instances and fruit set 0.67. The desktop Sculpt view shows the fruiting tree,
 and the two phone views show the same parameters. Forest streamed eight
-through the worker and promoted eight to Hero, drawing 77 sampled frames
+through the worker and promoted eight to Hero, drawing 69 sampled frames
 with Hero detail. Fruit was visible in the forest. No reported WGSL, page
 or console errors. These are live visual and streaming checks, without a
 pixel equality claim across different cameras.
@@ -74,7 +115,7 @@ and [#276 failures](../botanical-fruit-maturation/RESULT.md#local-renderer-failu
 Here the grazing p95s were 12.75 and 4.5, log pixels 0/350, close demand
 62,438, Mid draws 15, lower leaf light 0.82, oak prefix ratio 1.434 and
 thinning coverage 0.0511 vs 0.0395. These fixtures do not use developing
-fruit. No thresholds or test sources changed.
+fruit. No existing thresholds or tests were changed.
 
 Package checks, 181 core tests without geometry, 669 Node tests and
 TypeScript passed. The gate clock including runner overhead measured
@@ -90,4 +131,7 @@ first contention and replaced one rejected sample. Two additional
 warmups were rejected. Each run drew 5,858,929 triangles and 34,224
 instances in 28 draws. All 20 accepted PNGs shared SHA-256
 `8f96e3eba2eeb9f339e3d9b5bbcdfa81f588627bf8e93e1ae04fbcd3c1a19d99`.
-The candidate executable predates the comment-only conformance correction.
+The candidate executable predates the comment correction and receiving
+bark changes. The host accepted this small positive difference as timing
+noise and waived the longer rerun. Identical bytes do not prove the cause
+of timing variance.
