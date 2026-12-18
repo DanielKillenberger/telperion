@@ -61,3 +61,4 @@ R1–R2 cover the six-step walk, annual replay and independent support. R3 cover
 - One contracts review stalled on reading Git metadata. The replacement read the prepared diff and source directly.
 - Duplicate terrain solver instantiations put an intermediate Wasm build 951 bytes over budget. One level root plate layout and a shared terrain lookup removed the duplicate.
 - PR #285 changed a Forest packer signature on master. The first hosted renderer job failed after two minutes. The slope test now calls the detailed production packer common to both revisions. Verify helper signatures on the merge candidate as well as the branch.
+- The second hosted renderer job found a stale expectation for the parentless fine stem after three minutes. The focused sapling directory checks now include the new terminal bud and preserve exact buffer comparisons.
