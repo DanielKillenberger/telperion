@@ -32,22 +32,26 @@ fn veil_visibility(p: vec3f) -> f32 {
     return textureSampleCompareLevel(wide_map, compare_sun, q.xy * uv_scale + 0.5, q.z);
 }
 
-fn march(pixel: vec2u, z: f32) {
-    let uv = (vec2f(pixel) + 0.5) / vec2f(textureDimensions(veil_out));
+fn veil_ray(uv: vec2f) -> vec3f {
     let ndc = (uv - 0.5) * vec2f(2, -2);
-    let ray = u.ray_forward.xyz + u.ray_right.xyz * ndc.x + u.ray_up.xyz * ndc.y;
+    return u.ray_forward.xyz + u.ray_right.xyz * ndc.x + u.ray_up.xyz * ndc.y;
+}
+
+// Fit a lone crown's air to its distance. The valley grades distant terrain
+// separately with aerial perspective.
+fn veil_reach() -> f32 {
+    return select(64.0, clamp(distance(u.eye.xyz, u.crown_centre.xyz), 6.0, 64.0),
+                  u.crown_centre.w > 0.0);
+}
+
+fn march(pixel: vec2u, z: f32) {
+    let ray = veil_ray((vec2f(pixel) + 0.5) / vec2f(textureDimensions(veil_out)));
     let dir = normalize(ray);
     let g = u.volumetric.z;
     let mu = dot(dir, u.sun_direction.xyz);
     let phase = (1.0 - g*g) / (12.56637 * pow(max(0.001, 1.0 + g*g - 2.0*g*mu), 1.5));
 
-    // Limit transport to the local air. The valley already grades distant
-    // terrain with aerial perspective. Only the density field moves in time.
-    // Fit a lone crown's air to its distance, so a close-up does not
-    // spend most of its samples behind the tree, out of the shadow map.
-    let reach = select(64.0, clamp(distance(u.eye.xyz, u.crown_centre.xyz), 6.0, 64.0),
-                       u.crown_centre.w > 0.0);
-    let step_m = min(z * length(ray), reach) / 24.0;
+    let step_m = min(z * length(ray), veil_reach()) / 24.0;
     let jitter = shadow_ign(vec2f(pixel));
     var p = u.eye.xyz + dir * (0.5 * step_m);
     let offset = dir * ((jitter - 0.5) * step_m);
@@ -96,11 +100,24 @@ fn veil_vertex(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {
     return vec4f(vec2f(f32((index << 1u) & 2u), f32(index & 2u)) * 2.0 - 1.0, 0, 1);
 }
 
-// Never import radiance across a depth discontinuity. An isolated subpixel
-// surface with no compatible tap keeps the scene's original colour.
+// When the march misses a thin surface, use the closest depth to estimate
+// extinction per metre and integrate only to this sample's surface.
+fn veil_estimate(uv: vec2f, z: f32, best: vec3f) -> vec2f {
+    let scale = length(veil_ray(uv));
+    let reach = veil_reach();
+    let pixel_path = min(z * scale, reach);
+    let tap_path = min(best.z * scale, reach);
+    let ratio = clamp(pixel_path / max(tap_path, 1e-3), 0.0, 4.0);
+    let transmission = clamp(1.0 - best.y, 1e-4, 1.0);
+    let opacity = clamp(1.0 - pow(transmission, ratio), 0.0, 0.999);
+    let shaft = best.x * min(opacity / max(best.y, 1e-6), ratio);
+    return vec2f(shaft, opacity);
+}
+
 fn bilateral(pos: vec2f, z: f32) -> vec4f {
     let size = textureDimensions(veil_tex);
-    let q = pos * u.shadow_offset.yz * vec2f(size) - 0.5;
+    let uv = pos * u.shadow_offset.yz;
+    let q = uv * vec2f(size) - 0.5;
     // Quadratic B-spline support averages the stratified shadow samples
     // without folding distant sky into a leaf.
     let base = vec2i(round(q));
@@ -109,15 +126,25 @@ fn bilateral(pos: vec2f, z: f32) -> vec4f {
     let hi = 0.5 * (0.5 + f) * (0.5 + f);
     let kernel = array<vec2f,3>(lo, 1.0 - lo - hi, hi);
     var sum = vec3f(0);
+    var best = vec3f(0);
+    var closest = 65504.0;
     for (var y = 0; y < 3; y++) {
         for (var x = 0; x < 3; x++) {
             let p = clamp(base + vec2i(x, y) - 1, vec2i(0), vec2i(size) - 1);
             let tap = textureLoad(veil_tex, p, 0).xyz;
-            let w = kernel[x].x * kernel[y].y * (1.0 - smoothstep(0.025, 0.12, abs(tap.z - z) / z));
+            let delta = abs(tap.z - z);
+            if delta < closest {
+                best = tap;
+                closest = delta;
+            }
+            let w = kernel[x].x * kernel[y].y * (1.0 - smoothstep(0.025, 0.12, delta / z));
             sum += vec3f(tap.xy, 1) * w;
         }
     }
-    let light = sum.xy / max(sum.z, 0.001);
+    var light = sum.xy / max(sum.z, 1e-6);
+    if sum.z < 0.02 {
+        light = mix(veil_estimate(uv, z, best), light, smoothstep(0.0, 0.02, sum.z));
+    }
     return vec4f(u.sun.rgb * light.x + 0.15 * u.sky_horizon.rgb * light.y, light.y);
 }
 
