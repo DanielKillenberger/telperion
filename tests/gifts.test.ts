@@ -24,8 +24,8 @@ const designs = (lib: Library, token: string, words: string) => lib.call(`gifts/
   method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ words }),
 });
 
-// One design turn spent: the draft the page grew has MAX_TURNS - 1 left.
-const details = { carving, recipientName: "Alba", dedication: "Frohe Weihnachten", turnsLeft: MAX_TURNS - 1 };
+// One design saved: the draft the page grew is revision 1.
+const details = { carving, recipientName: "Alba", dedication: "Frohe Weihnachten", revision: 1 };
 
 function plants(lib: Library, token: string, data: unknown = details,
   map = face, preview = fixture("tree-320.webp")) {
@@ -217,7 +217,17 @@ describe("planting", () => {
     expect(stale.status).toBe(409);
     expect((await stale.json()).error).toMatch(/another window/);
     expect(lib.objects.size).toBe(0);
-    expect((await plants(lib, gift.token, { ...details, turnsLeft: MAX_TURNS - 2 })).status).toBe(201);
+    expect((await plants(lib, gift.token, { ...details, revision: 2 })).status).toBe(201);
+  });
+
+  it("tells two overlapping designs apart by the revision each saved", async () => {
+    const lib = local();
+    const gift = await minted(lib);
+    const [oak, willow] = await Promise.all([designs(lib, gift.token, "an oak"), designs(lib, gift.token, "a weeping willow")]);
+    const revisions = [(await oak.json()).revision, (await willow.json()).revision].sort();
+    expect(revisions).toEqual([1, 2]);
+    expect((await plants(lib, gift.token, { ...details, revision: 1 })).status).toBe(409);
+    expect((await plants(lib, gift.token, { ...details, revision: 2 })).status).toBe(201);
   });
 
   it("removes the face it stored when the snapshot cannot be stored", async () => {
@@ -248,7 +258,7 @@ describe("planting", () => {
     const thin = { ...details, carving: { ...carving, yMax: carving.yMin + 1e-9 } };
     expect((await plants(lib, gift.token, thin)).status).toBe(400);
     expect((await plants(lib, gift.token, { ...details, dedication: "x".repeat(300) })).status).toBe(400);
-    expect((await plants(lib, gift.token, { ...details, turnsLeft: "14" })).status).toBe(400);
+    expect((await plants(lib, gift.token, { ...details, revision: "1" })).status).toBe(400);
     expect(lib.objects.size).toBe(0);
     expect((await plants(lib, gift.token, undefined, fixture("face-512-alpha.webp"), new Uint8Array())).status).toBe(201);
   });

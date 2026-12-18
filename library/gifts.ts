@@ -77,7 +77,7 @@ function view(row: Row) {
   const planted = row.status === "planted";
   return {
     id: row.id, status: row.status, slotIndex: Number(row.slot_index),
-    turnsLeft: MAX_TURNS - Number(row.design_turns), species: row.favorite_tree || null,
+    turnsLeft: MAX_TURNS - Number(row.design_turns), revision: Number(row.revision), species: row.favorite_tree || null,
     family: parsed(row.family_json), seed: Number(row.seed), age: row.age == null ? null : Number(row.age),
     carving: parsed(row.carving_json), clue: row.clue, recipientName: row.recipient_name, dedication: row.dedication,
     previewUrl: assetUrl(row.preview_key), faceUrl: assetUrl(row.face_key),
@@ -145,7 +145,7 @@ export async function designTurn(request: Request, env: Env, token: string) {
   const { family, species } = applyDesign(answer, current);
   const clue = answer.clue || String(row.clue);
   const saved = await env.DB.prepare(`UPDATE gifts SET status='draft',family_json=?,seed=?,age=?,favorite_tree=?,
-    clue=?,updated_at=? WHERE id=? AND status!='planted' RETURNING *`)
+    clue=?,revision=revision+1,updated_at=? WHERE id=? AND status!='planted' RETURNING *`)
     .bind(JSON.stringify(family), family.skeleton.seed, family.age, species, clue, Date.now(), String(row.id)).first();
   if (!saved) throw new Refusal("This tree is already planted", 409);
   return Response.json({ ...view(saved), reply: answer.reply, offline: answer.offline }, { headers: NO_STORE });
@@ -191,11 +191,10 @@ export async function plant(request: Request, env: Env, token: string) {
     throw new Refusal("The snapshot must fit within 1024 × 1024");
   const carving = carvingWindow(data.carving);
   const name = words(data.recipientName, "name", 40), dedication = words(data.dedication, "dedication", 280);
-  // The design the page grew and carved, by the turns it had left: another
-  // tab's later design must not be planted under this face and snapshot.
-  const turnsLeft = data.turnsLeft;
-  if (!Number.isSafeInteger(turnsLeft) || (turnsLeft as number) < 0 || (turnsLeft as number) > MAX_TURNS)
-    throw new Refusal("Invalid turnsLeft");
+  // The saved design the page grew and carved: another window's later
+  // design must not be planted under this face and snapshot.
+  const revision = data.revision;
+  if (!Number.isSafeInteger(revision) || (revision as number) < 1) throw new Refusal("Invalid revision");
   const gift = await find(env, token);
   if (gift.status === "planted") throw new Refusal("This tree is already planted", 409);
   if (gift.status !== "draft" || gift.family_json == null) throw new Refusal("Design your tree before planting it", 409);
@@ -215,10 +214,10 @@ export async function plant(request: Request, env: Env, token: string) {
     await env.THUMBS.put(faceKey, face);
     if (previewKey) await env.THUMBS.put(previewKey, preview);
     planted = await env.DB.prepare(`UPDATE gifts SET status='planted',carving_json=?,face_key=?,preview_key=?,
-      recipient_name=?,dedication=?,planted_at=?,updated_at=? WHERE id=? AND status='draft' AND design_turns=?
+      recipient_name=?,dedication=?,planted_at=?,updated_at=? WHERE id=? AND status='draft' AND revision=?
       RETURNING *`)
       .bind(JSON.stringify(carving), faceKey, previewKey, name, dedication, now, now, String(gift.id),
-        MAX_TURNS - (turnsLeft as number)).first();
+        revision as number).first();
   } catch (error) { await cleanup(); throw error; }
   if (!planted) {
     await cleanup();

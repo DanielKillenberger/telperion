@@ -227,6 +227,11 @@ impl ForestRenderer {
         let prev = old.world_bounds;
         self.trees[tree_id].release(arenas!(self));
         self.trees[tree_id] = tree;
+        // A carving stays on the trunk as it grows: its axis is the new state's.
+        let trunk = &self.trees[tree_id].trunk_line;
+        self.atlas
+            .carvings
+            .recentre(&self.gpu, tree_id as u32, trunk);
         self.refit_fell(tree_id);
         let next = self.trees[tree_id].world_bounds;
         // Most updates only extend the box. If a tree owned an extreme and

@@ -16,6 +16,8 @@ export interface GiftState {
   status: "unused" | "draft" | "planted";
   slotIndex: number;
   turnsLeft: number;
+  /** Bumped by every saved design; planting names the one it grew. */
+  revision: number;
   species: string | null;
   family: Family | null;
   seed: number;
@@ -57,7 +59,7 @@ export const designGift = (token: string, words: string) => call<Designed>(`${en
 /** Plants the designed tree: the details, the carving map and a snapshot,
  *  framed by two byte lengths as the server reads them. */
 export function plantGift(token: string,
-  details: { carving: Carving; recipientName: string; dedication: string; turnsLeft: number },
+  details: { carving: Carving; recipientName: string; dedication: string; revision: number },
   face: Uint8Array, snapshot: Uint8Array | null) {
   const json = new TextEncoder().encode(JSON.stringify(details));
   const parts = [json, face, ...(snapshot ? [snapshot] : [])].map(part => part.slice().buffer);

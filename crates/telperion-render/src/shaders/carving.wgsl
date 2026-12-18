@@ -1,11 +1,12 @@
 // A portrait carved into a trunk's lower bark (`carving.rs`). The map's R is
 // the face's relief, G its wood-burned shading and B the oval it is cut in.
 // The window stands in the tree's own frame: heights above its foot, the
-// angle around the trunk's axis at the window's middle (`style.zw`), so a
-// leaning or bent bole carries its face where it actually stands. With no carving the table is empty
+// angle around the trunk's axis, which runs from `axis.xy` at the window's
+// foot to `axis.zw` at its top, so a leaning or bent bole carries its face
+// where it actually stands. With no carving the table is empty
 // and nothing here is reached.
 
-struct CarvingSlot { window: vec4f, style: vec4f, owner: vec4u }
+struct CarvingSlot { window: vec4f, style: vec4f, axis: vec4f, owner: vec4u }
 struct CarvingTable { count: vec4u, slots: array<CarvingSlot, 16> }
 
 @group(2) @binding(10) var carving_map: texture_2d_array<f32>;
@@ -44,7 +45,8 @@ fn carve_at(slot: u32, rest: vec3f, radius: f32, pixel: f32) -> Carve {
     let span = w.y - w.x;
     // The bole alone: a limb beside the window stands off the trunk's axis.
     let r = max(radius, 0.02);
-    let axis = rest.xz - s.style.zw;
+    let up = saturate((rest.y - w.x) / span);
+    let axis = rest.xz - mix(s.axis.xy, s.axis.zw, up);
     let on_bole = 1.0 - smoothstep(0.45, 0.8, abs(length(axis) - r) / r);
     let angle = atan2(axis.y, axis.x) - w.z;
     let delta = atan2(sin(angle), cos(angle));

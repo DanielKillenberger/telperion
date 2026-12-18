@@ -11,6 +11,8 @@ CREATE TABLE gifts (
   dedication TEXT NOT NULL DEFAULT '',
   clue TEXT NOT NULL DEFAULT '',
   design_turns INTEGER NOT NULL DEFAULT 0,
+  -- Bumped by every saved design: the one a planting page grew must still be it.
+  revision INTEGER NOT NULL DEFAULT 0,
   family_json TEXT,
   seed INTEGER NOT NULL,
   age INTEGER,

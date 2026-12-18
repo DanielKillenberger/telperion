@@ -194,3 +194,48 @@ fn a_refused_packed_update_leaves_the_tree_and_the_arenas_as_they_were() {
     assert_eq!(forest.growth_spare_bytes(), 0);
     assert!(image(&mut forest) == before);
 }
+
+/// A sapling carved in its first year keeps the face on its trunk as it
+/// grows: every update moves the carving onto the new state's axis.
+#[test]
+fn a_carving_follows_its_trunk_through_every_growth_update() {
+    use crate::carving::{window_axis, TrunkCarving, CARVING_SIDE};
+    let Some(mut forest) = forest() else { return };
+    let mut family = Family::default();
+    family.skeleton.seed = 47;
+    family.age = 14.;
+    let mut session = GrowthSession::begin(family.clone()).unwrap();
+    let carving = TrunkCarving {
+        y_min: 0.2,
+        y_max: 0.6,
+        yaw_center: 0.0,
+        half_angle: 0.6,
+        relief_strength: 0.8,
+        burn_strength: 0.5,
+    };
+    let rgba = vec![0u8; (CARVING_SIDE * CARVING_SIDE * 4) as usize];
+    let mut axes = Vec::new();
+    for age in 2..=14 {
+        session.grow_to(f64::from(age)).unwrap();
+        let (mesh, young) = year(&session, age);
+        let bytes = ForestRenderer::pack_tree(&mesh, young).unwrap();
+        if age == 2 {
+            forest.add_packed_tree(&bytes, &family, place(0)).unwrap();
+            forest.set_tree_trunk_carving(0, &rgba, carving).unwrap();
+        } else {
+            forest.update_packed_tree(0, &bytes, None).unwrap();
+        }
+        let axis = forest.atlas.carvings.axis_of(0).unwrap();
+        assert_eq!(
+            axis,
+            window_axis(&forest.trees[0].trunk_line, &carving),
+            "age {age}"
+        );
+        axes.push(axis);
+    }
+    assert_ne!(
+        axes.first(),
+        axes.last(),
+        "the trunk never moved under its carving"
+    );
+}

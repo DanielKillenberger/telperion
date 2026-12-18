@@ -62,6 +62,8 @@ impl TrunkCarving {
 struct Slot {
     window: [f32; 4],
     style: [f32; 4],
+    /// The trunk's axis `[x, z]` at the window's foot, then at its top.
+    axis: [f32; 4],
     owner: [u32; 4],
 }
 
@@ -78,9 +80,9 @@ pub(crate) struct Carvings {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     table: wgpu::Buffer,
-    /// `(owner, layer, carving)` in table order.
-    /// Owner, layer, window, and the trunk's axis at the window's middle.
-    slots: Vec<(u32, u32, TrunkCarving, [f32; 2])>,
+    /// Owner, layer, window, and the trunk's axis at the window's foot and
+    /// top, in table order.
+    slots: Vec<(u32, u32, TrunkCarving, [f32; 4])>,
 }
 
 impl Carvings {
@@ -145,7 +147,7 @@ impl Carvings {
             (self.texture, self.view) = map(gpu, CARVING_SIDE, layers, MIPS);
         }
         upload(gpu, &self.texture, layer, rgba);
-        let axis = axis_at(trunk, 0.5 * (carving.y_min + carving.y_max));
+        let axis = window_axis(trunk, &carving);
         match at {
             Some(i) => (self.slots[i].2, self.slots[i].3) = (carving, axis),
             None => self.slots.push((owner, layer, carving, axis)),
@@ -173,8 +175,14 @@ impl Carvings {
         let Some(slot) = self.slots.iter_mut().find(|s| s.0 == owner) else {
             return;
         };
-        slot.3 = axis_at(trunk, 0.5 * (slot.2.y_min + slot.2.y_max));
+        slot.3 = window_axis(trunk, &slot.2);
         self.write_table(gpu);
+    }
+
+    /// Tree `owner`'s axis at its window's foot and top, as the table holds it.
+    #[cfg(test)]
+    pub(crate) fn axis_of(&self, owner: u32) -> Option<[f32; 4]> {
+        self.slots.iter().find(|s| s.0 == owner).map(|s| s.3)
     }
 
     /// Lets tree `owner`'s carving go; a tree with none is left as it is.
@@ -209,7 +217,8 @@ impl Carvings {
         for (slot, &(owner, layer, c, axis)) in table.slots.iter_mut().zip(&self.slots) {
             *slot = Slot {
                 window: [c.y_min, c.y_max, c.yaw_center, c.half_angle],
-                style: [c.relief_strength, c.burn_strength, axis[0], axis[1]],
+                style: [c.relief_strength, c.burn_strength, 0.0, 0.0],
+                axis,
                 owner: [owner, layer, 0, 0],
             };
         }
@@ -300,6 +309,15 @@ impl crate::Renderer {
             })
             .map(|p| ([p[0], p[1], p[2]].map(f64::from), f64::from(p[3])))
     }
+}
+
+/// The trunk's axis `[x, z]` at the carving window's foot, then its top:
+/// the shader follows the line between, so a steep lean keeps the face on
+/// the bark from chin to brow.
+pub(crate) fn window_axis(trunk: &[[f32; 3]], carving: &TrunkCarving) -> [f32; 4] {
+    let [x0, z0] = axis_at(trunk, carving.y_min);
+    let [x1, z1] = axis_at(trunk, carving.y_max);
+    [x0, z0, x1, z1]
 }
 
 /// The trunk's axis point at height `y` as `[x, z]`, between the two
@@ -465,7 +483,7 @@ mod tests {
 
     #[test]
     fn the_table_matches_its_wgsl_size() {
-        // count (16) + 16 slots of three vec4s (48 each).
-        assert_eq!(size_of::<Table>(), 16 + 16 * 48);
+        // count (16) + 16 slots of four vec4s (64 each).
+        assert_eq!(size_of::<Table>(), 16 + 16 * 64);
     }
 }
