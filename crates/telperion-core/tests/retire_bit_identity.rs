@@ -1,7 +1,8 @@
 //! Exhaustive bit-identical output proof across all 12 shipped presets:
 //! every field of `TreeMesh` (`curve`, `wood`, `foliage`, `organ`, `bounds`,
 //! and `motion`) hashed byte-for-byte via exhaustive struct destructuring
-//! against the zero-fluting baseline (74c34ff2e) with the corrected Date Palm foot.
+//! against the zero-fluting baseline (74c34ff2e) with the corrected Date Palm foot
+//! and fitted conifer foliage and crown bounds.
 use telperion_core::{
     foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, Level, Reference},
     math::Vec3,
@@ -402,7 +403,7 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
     h.finish()
 }
 
-/// Pre-shoulder (0284b36f0) exhaustive output hashes for every
+/// Exhaustive output hashes for every
 /// shipped preset: `(id, curve, wood, foliage, organ, bounds+motion)`.
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
@@ -425,17 +426,17 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "norway-spruce",
         0xc5b974aa9f1904e4,
         0x9d9baa2d7da0a6dd,
-        0xe5e26f08a417e647,
+        0x81ab30a3ba1a2a28,
         0x0000000000000000,
-        0x88f920d69d15d40b,
+        0x60d55e78861e3130,
     ),
     (
         "scots-pine",
         0x89681e7398a51fc8,
         0x2db6bbc976a86748,
-        0x98f02ba1e1576009,
+        0x776833202c84157a,
         0x0000000000000000,
-        0x203fdbae30b86d44,
+        0x51e9f82cc6b85a4d,
     ),
     (
         "japanese-maple",

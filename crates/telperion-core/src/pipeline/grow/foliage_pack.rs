@@ -299,18 +299,15 @@ fn through(w: f64, step: f64) -> usize {
 fn fitted_scale(
     cap: f64,
     slots: usize,
-    stride: f64,
+    round: f64,
     needle_sc: f64,
     season: f64,
     shade: f64,
 ) -> f64 {
-    // Adjacent sprays shingle at the stride used to allocate their slots.
-    // Even a shaded pair at half stride needs distinct start positions.
-    let span_slots = if slots > 1 {
-        (slots as f64 * stride).max(1.04)
-    } else {
-        1.0
-    };
+    // One axis fits in full. Each additional seat advances by at least
+    // one axis for paired linear shoots or 15% for overlapping round sprays.
+    let step_min = 1.0 - 0.85 * round;
+    let span_slots = 1.0 + slots.saturating_sub(1) as f64 * step_min;
     let slot_cap = cap / span_slots;
     let fitted = slot_cap.min(needle_sc) * season;
     (fitted * shade).min(slot_cap)
@@ -331,7 +328,6 @@ fn compute_allometry_norm(
     sc_unit: f64,
     tile: f64,
     round: f64,
-    stride: f64,
     min_sl_mult: f64,
     min_fit: f64,
 ) -> f64 {
@@ -403,14 +399,7 @@ fn compute_allometry_norm(
                 let shaded = (sc0 * m).min(cap);
                 if tile > 0. && slots > 0 {
                     let fit = |shade| {
-                        fitted_scale(
-                            cap,
-                            slots,
-                            stride,
-                            needle_sc,
-                            crown.season_leaf_scale,
-                            shade,
-                        )
+                        fitted_scale(cap, slots, round, needle_sc, crown.season_leaf_scale, shade)
                     };
                     (
                         base + tile * (fit(1.) - base),
@@ -514,7 +503,6 @@ pub fn place_carried_sprays(
         element.section_roundness
     };
     let tile = round + tile_share * (1. - round);
-    let stride = 1.0 - round * (1.0 - step_mult);
     let mut elem_y_max = 0.0_f64;
     for p in &element.positions {
         if p.y > elem_y_max {
@@ -601,7 +589,6 @@ pub fn place_carried_sprays(
             sc_unit,
             tile,
             round,
-            stride,
             min_sl_mult,
             min_fit,
         )
@@ -822,7 +809,7 @@ pub fn place_carried_sprays(
                     let fitted = fitted_scale(
                         cap,
                         slots,
-                        stride,
+                        round,
                         needle_sc,
                         crown.season_leaf_scale,
                         1. + round * (allom - 1.),

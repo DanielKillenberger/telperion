@@ -139,18 +139,19 @@ fn fixed_slot_transforms_move_continuously_with_roundness() {
 
 #[test]
 fn shingled_sprays_keep_scale_and_distinct_seats() {
-    let shaded_pair = fitted_scale(1., 2, 0.5, 1.14, 1., ALLOMETRY_MAX);
-    assert!((shaded_pair - 1. / 1.04).abs() < 1e-12);
-    // 8 sprays on 4.8 axes leave 0.6 axis per slot but can shingle at 0.52.
-    // On shorter wood the same stride must still keep all pegs on the span.
+    let shaded_pair = fitted_scale(1., 2, 1., 1.14, 1., ALLOMETRY_MAX);
+    assert!((shaded_pair - 1. / 1.15).abs() < 1e-12);
+    assert_eq!(fitted_scale(1.35, 2, 1., 1.14, 1., 1.), 1.14);
+    // Eight overlapping sprays need 1 + 7 * 0.15 axes at scale one.
+    let crowded = fitted_scale(2.05, 8, 1., 1.14, 1., ALLOMETRY_MAX);
+    assert!((crowded - 1.).abs() < 1e-12);
     for len in [4.8, 4.16] {
         let (_, sites) = specimen(1., &[len], 8, 1., (0.85, 0.95), None, false);
         assert_eq!(sites.len(), 8);
         let scale = sites.matrix(0)[5] as f64;
-        let expected = if len > 4.2 { 1.14 } else { 1. };
-        assert!((scale - expected).abs() < 0.01, "scale {scale}");
+        assert!((scale - 1.14).abs() < 0.01, "scale {scale}");
         let step = (len - scale) * AXIS / 7.;
-        assert!(step > 0.);
+        assert!(step + 0.00004 >= 0.15 * scale * AXIS);
         for i in 0..8 {
             let start = sites.position(i).y;
             assert!((start - step * i as f64).abs() < 0.00004);
