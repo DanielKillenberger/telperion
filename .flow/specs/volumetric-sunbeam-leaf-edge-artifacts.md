@@ -25,3 +25,11 @@ On e33c4a721 the isolated 12 m twig read green 0 against 30 on a broad surface a
 ## Digest
 
 No inferred requirements or open questions. R1 fixes the shared filter, R2 checks edges and close views, and R3 protects the shader and package contracts.
+
+## Proof
+
+[RTX results, reproduction and checks](../evidence/volumetric-sunbeam-leaf-edge-artifacts/RESULT.md) · [Full views](../evidence/volumetric-sunbeam-leaf-edge-artifacts/before-after.jpg) · [4× detail](../evidence/volumetric-sunbeam-leaf-edge-artifacts/crown-4x.jpg)
+
+## Friction
+
+Concurrent checkouts delayed the cold guards by over 30 seconds and capture builds by about a minute. Use smaller two-thread reservations for narrow builds. The baseline GPU lock took five minutes behind other captures. Stagger local GPU sessions. These are scheduling issues on the host.
