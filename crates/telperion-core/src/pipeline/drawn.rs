@@ -16,6 +16,14 @@ use crate::{
 };
 use std::sync::OnceLock;
 
+/// Flower cells use the same tucked leaf seats as the drawn organ mesh.
+pub(super) fn needs_axils(tree: &Tree, inputs: &Inputs, request: Request) -> bool {
+    inputs.bloom.axillary_share > 0.
+        && tree.carried.is_some()
+        && !tree.blooms.is_empty()
+        && (request.leaves || request.field.is_some())
+}
+
 /// Stages 3 and 4 with the wood and the leaves compiled in.
 pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<Outputs> {
     let (surface, leaf) = (&inputs.surface, &inputs.leaves);
@@ -55,10 +63,7 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         || {
             tag::at(tag::PREPARE);
             // Axils follow full shoot stations, even in a field-only request.
-            let axillary = inputs.bloom.axillary_share > 0.
-                && tree.carried.is_some()
-                && !tree.blooms.is_empty()
-                && (places || request.field.is_some());
+            let axillary = needs_axils(tree, inputs, request);
             let prepare = Request {
                 leaves: places || axillary,
                 ..request

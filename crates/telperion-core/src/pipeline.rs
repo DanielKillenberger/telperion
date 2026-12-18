@@ -281,14 +281,15 @@ pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs, _request: Request) -> Res
     if p.apical_tuft != 0. {
         foliage::canopy_rows(*p, None)?;
         tree.validate_solved()?;
-        // A direct carried field is an optical estimate. It needs neither
-        // a drawn element nor the fine terminal profile of a drawn tree.
+        // A direct carried field needs the terminal profile only when
+        // axillary flowers depend on tucked leaf seats.
         #[cfg(feature = "geometry")]
         if _request.wood
             || _request.curve
             || _request.structure
             || _request.motion
             || _request.leaves
+            || drawn::needs_axils(tree, inputs, _request)
         {
             foliage::shoot::taper(tree, &inputs.plan)?;
         }

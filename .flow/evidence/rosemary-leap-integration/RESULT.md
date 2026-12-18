@@ -26,10 +26,12 @@ On 41fd2c9af the new axil test failed at 35% basal shedding with a 17% foliage p
 
 The non-carried station path builds the fascicle frame from the tucked primary. The synthetic test compares plan, count and placed blades with shedding and flush enabled. The carried path uses the same undivided reference element during coverage and placement. The owner audit found zero bare ends tapered across three seasonal retention levels with fascicles enabled.
 
+Round one of review found a single issue across the three lenses. On 3ba6ce5a0 field-only growth skipped coverage even when the field read axillary flowers. This changed 156 flower cells on the 32³ grid. Sharing the predicate with placement brought the difference to zero. The 16 focused checks included the non-axillary skip and all three rosemary tests.
+
 ## Verification
 
-- Both guards passed, as did 8 catalogue identity tests, 125 focused core tests and 190 core tests without default features. Both rosemary tests passed again on the final recipe.
-- npm test passed 675 tests including 12 native/Wasm structure comparisons, legacy hydration and Studio MCP search and natural flowering. Typecheck, npm run build and artifact budgets passed. telperion.wasm measured 1,316,807 bytes and three.js 15,973.
+- Both guards passed, as did 8 catalogue identity tests, 125 focused core tests and 190 core tests without default features. All three rosemary tests passed on the final recipe.
+- npm test passed 675 tests including 12 native/Wasm structure comparisons, legacy hydration and Studio MCP search and natural flowering. Typecheck, npm run build and artifact budgets passed. telperion.wasm measured 1,316,709 bytes and three.js 15,973.
 - The [seed 42 Wasm probe](../fused-tubular-and-bilateral-corolla/wasm.mjs) matched all 12 [e33c4a721 digests](../botanical-axillary-flowering/RESULT.md). It hashes the returned typed arrays for surface, foliage, structure and organs. The seven zero-valued fields intentionally change catalogue serialization.
 
 The host chose focused checks and hosted CI for the draft, deferring the full local gate. A merge-tree check against ec54504ee produced no conflicts.
