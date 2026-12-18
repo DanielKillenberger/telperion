@@ -196,7 +196,14 @@ pub(crate) fn traced_with_extra(
     let mut out = rows(height, params, extra)?;
     let height = out.height;
     let has_aerial = tree.roots.iter().any(|r| r.bearer.is_some());
-    let mut paths = super::shoulders::paths_with(tree, track_nodes || has_aerial)?;
+    // Direct foliage needs its wood even when the wood is thin. These
+    // skeletal runs retain their curved tangents and are never twig pins.
+    let mut stems = tree
+        .bearing_edges()
+        .filter(|&i| tree.nodes[i].kind != crate::tree::NodeKind::Twig)
+        .peekable();
+    let keep_stems = min_radius > 0. && stems.peek().is_some();
+    let mut paths = super::shoulders::paths_with(tree, track_nodes || has_aerial || keep_stems)?;
     if paths.runs.is_empty() {
         return Ok(Traced {
             curve: out,
@@ -229,9 +236,12 @@ pub(crate) fn traced_with_extra(
             supports[paths.node_to_path[b.node as usize]] = true;
         }
         let has_shoot_supports = !paths.pinned.is_empty() || !tree.branch_crowns.is_empty();
-        if has_aerial || has_shoot_supports {
+        for i in stems {
+            supports[paths.node_to_path[i]] = true;
+        }
+        if has_aerial || has_shoot_supports || keep_stems {
             // Paths are parent-first. Keep the connection from every
-            // root bearer, branch crown and pinned shoot back to the trunk.
+            // root bearer, branch crown and leafy shoot back to the trunk.
             for (id, run) in paths.runs.iter().enumerate().rev() {
                 supports[id] |= has_shoot_supports
                     && paths.nodes[run.start + 1..run.end].iter().any(|&node| {
