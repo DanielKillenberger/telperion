@@ -17,7 +17,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     let b = tissue(6.2831853,z,0.23,0.0001,1.0);
     let flat = tissue(0.0,z,0.23,0.0001,0.0);
     let far = tissue(0.0,z,0.23,0.5,1.0);
-    let fine = tissue(0.0,z,0.01,0.0001,1.0);
+    let fine = tissue(0.0,z,0.006,0.0001,1.0);
     result[id.x] = vec4f(a.fresh, length(a.slope), a.shadow, distance(a.pigment,b.pigment));
     result[id.x+512u] = vec4f(far.fresh, length(far.slope)+far.shadow,
         length(flat.slope)+flat.shadow, fine.amount);
@@ -161,4 +161,72 @@ fn dormant_wood_omits_exfoliation_access_and_evaluation() {
         assert!(source.contains("peel = peel_response("));
         assert!(source.contains(".shedding["));
     }
+}
+
+#[test]
+fn exfoliation_reaches_medium_branches_independently_of_ridge_width() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+fn branch(r:f32, ridge:f32) -> PeelResponse {
+    return peel_response(vec2f(r,0), 0.5, r, vec2f(0.0001), vec3f(0.0),
+        vec4f(1,0,0,1),vec4f(0,1,0,1),vec4f(0,0,1,0),vec4f(0.012,16,1,ridge));
+}
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id: vec3u) {
+    let r = f32(id.x) / 1000.0;
+    let a = branch(r, 0.03);
+    let b = branch(r, 0.01);
+    result[id.x] = vec4f(a.amount, b.amount, a.fresh, length(a.slope) + a.shadow);
+}
+"#;
+    let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
+    let raw = super::compute_probe(&gpu, source, 1, 64);
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    for (mm, &[amount, narrow, fresh, relief]) in rows.iter().enumerate() {
+        let x = ((mm as f32 - 6.) / 16.).clamp(0., 1.);
+        assert!(
+            (amount - x * x * (3. - 2. * x)).abs() < 1e-5,
+            "{mm} mm: {amount}"
+        );
+        assert_eq!(amount, narrow);
+        assert!((0.0..=amount).contains(&fresh) && relief.is_finite());
+        if mm <= 6 {
+            assert_eq!(relief, 0.);
+        }
+    }
+}
+
+#[test]
+fn exfoliation_taper_keeps_axial_ribbons_and_filters_narrow_sheets() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+fn branch(r:f32, z:f32, pixel:f32) -> PeelResponse {
+    return peel_response(vec2f(r,0), z, r, vec2f(pixel), vec3f(0.0),
+        vec4f(1,0,0,1),vec4f(0,1,0,1),vec4f(0,0,1,0.61803395),vec4f(0.012,16,1,0.023));
+}
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id: vec3u) {
+    let t = f32(id.x) / 511.0;
+    let r = mix(0.022, 0.015, t);
+    let z = 5.0 + 0.35 * t;
+    let a = branch(r, z, 0.0001);
+    let far = branch(r, z, 0.0055);
+    result[id.x] = vec4f(a.fresh / a.amount, far.fresh - 0.5 * far.amount,
+        length(far.slope), far.shadow);
+}
+"#;
+    let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
+    let raw = super::compute_probe(&gpu, source, 8, 512);
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    for &[_, fresh, slope, shadow] in rows {
+        assert_eq!([fresh, slope, shadow], [0.0; 3]);
+    }
+    let variation: f32 = rows.windows(2).map(|w| (w[0][0] - w[1][0]).abs()).sum();
+    assert!((1.0..20.0).contains(&variation), "{variation}");
 }
