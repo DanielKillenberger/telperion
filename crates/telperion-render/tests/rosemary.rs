@@ -78,7 +78,7 @@ fn gallery() {
                     (0..flowers.len()).all(|k| {
                         k == j
                             || withered(flowers.leaves[k])
-                            || flowers.position(k).distance(flowers.position(j)) > 0.008
+                            || flowers.position(k).distance(flowers.position(j)) > 0.010
                     })
                 })
                 .unwrap();
@@ -96,7 +96,7 @@ fn gallery() {
                     "lip",
                     flowers.position(index) + axis(index) * 0.004,
                     facing + Vec3::Y.cross(facing) * 0.65,
-                    0.026,
+                    0.034,
                 ),
             ]);
         }
