@@ -134,3 +134,76 @@ fn paired_buds_grow_in_place_and_clear_the_ground() {
         }
     }
 }
+
+#[test]
+fn natural_and_legacy_shares_blend_continuously_in_both_directions() {
+    let mut a = Preset::YoshinoCherry.parameters();
+    a.supernatural.enabled = false;
+    a.bloom.flowering = 0.8;
+    let mut b = a.clone();
+    b.supernatural.enabled = true;
+    b.supernatural.flowering = crate::supernatural::SupernaturalFlowering::NONE;
+    b.supernatural.flowering.set(2, 0.);
+    let at = |from: &crate::Family, to: &crate::Family, t| {
+        crate::blend::families(from, to, t)
+            .unwrap()
+            .supernatural
+            .flowering
+            .get(2)
+            .unwrap()
+    };
+    assert!((at(&a, &b, 0.01) - 0.792).abs() < 1e-12);
+    assert!((at(&b, &a, 0.99) - 0.792).abs() < 1e-12);
+    a.supernatural.enabled = true;
+    a.supernatural.flowering = crate::supernatural::SupernaturalFlowering::NONE;
+    assert_eq!(at(&a, &b, 0.5), 0.4);
+    a.supernatural.flowering.set(4, 0.5);
+    assert_eq!(at(&a, &b, 0.5), 0.);
+}
+
+#[test]
+fn axillary_buds_keep_their_own_season_after_leaf_fall() {
+    use crate::pipeline::{outputs, Inputs};
+    let mut f = Preset::YoshinoCherry.parameters();
+    f.age = 12.;
+    f.supernatural.enabled = false;
+    f.bloom.flowering = 1.;
+    f.bloom.axillary_share = 1.;
+    let mut tree = build(&f, Request::default()).unwrap().skeleton.tree;
+    let inputs = Inputs::grown(&f, &tree);
+    let req = Request {
+        leaves: true,
+        ..Default::default()
+    };
+    let leafy = outputs(&tree, &inputs, req).unwrap();
+    assert!(!leafy.leaves.unwrap().instances.is_empty());
+    tree.carried.as_mut().unwrap().season_leaf_keep = 0.;
+    let bare = outputs(&tree, &inputs, req).unwrap();
+    assert!(bare.leaves.unwrap().instances.is_empty());
+    let flowers = bare.organ.unwrap().instances;
+    assert!(!flowers.is_empty());
+    assert_eq!(flowers, leafy.organ.unwrap().instances);
+}
+
+#[test]
+fn field_only_on_a_handed_tree_without_carried_leaves_stays_field_only() {
+    use crate::pipeline::{outputs, Inputs};
+    let mut f = Preset::YoshinoCherry.parameters();
+    f.age = 12.;
+    f.supernatural.enabled = false;
+    f.bloom.flowering = 1.;
+    f.bloom.axillary_share = 1.;
+    let mut tree = build(&f, Request::default()).unwrap().skeleton.tree;
+    assert!(!tree.blooms.is_empty());
+    tree.carried = None;
+    let request = Request {
+        field: Some(FieldRequest {
+            n: 16,
+            limb_order: None,
+        }),
+        ..Default::default()
+    };
+    let result = outputs(&tree, &Inputs::grown(&f, &tree), request).unwrap();
+    assert!(result.field.is_some());
+    assert!(result.leaves.is_none() && result.organ.is_none());
+}

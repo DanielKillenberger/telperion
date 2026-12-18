@@ -346,37 +346,37 @@ pub(crate) fn blend(a: &Family, b: &Family, t: f64) -> Supernatural {
         }
     }
     type Age = fn(&Supernatural, usize) -> Option<f64>;
-    let walked = |over: Age, default: f64| {
-        (0..SupernaturalFlowering::AGES).map(move |k| {
-            let va = a
-                .supernatural
-                .enabled
-                .then(|| over(&a.supernatural, k))
-                .flatten();
-            let vb = b
-                .supernatural
-                .enabled
-                .then(|| over(&b.supernatural, k))
-                .flatten();
-            match (va, vb) {
-                (Some(x), Some(y)) => Some(linear(x, y, t)),
-                (Some(x), None) => Some(linear(x, default, t)),
-                (None, Some(y)) => Some(linear(default, y, t)),
-                (None, None) => None,
-            }
+    let walked = |over: Age, [left, right]: [f64; 2]| {
+        (0..SupernaturalFlowering::AGES).map(move |k| match (over(&from, k), over(&to, k)) {
+            (Some(x), Some(y)) => Some(linear(x, y, t)),
+            (Some(x), None) => Some(linear(x, right, t)),
+            (None, Some(y)) => Some(linear(left, y, t)),
+            (None, None) => None,
         })
     };
-    for (k, v) in walked(|g, k| g.flowering.get(k), 0.0).enumerate() {
+    // A legacy schedule replaces the entire natural share, even at zero.
+    let baseline = |g: &Supernatural, natural| {
+        if g.flowering.shares().any(|(_, v)| v.is_some()) {
+            0.
+        } else {
+            natural
+        }
+    };
+    let natural = [
+        baseline(&from, a.bloom.flowering),
+        baseline(&to, b.bloom.flowering),
+    ];
+    for (k, v) in walked(|g, k| g.flowering.get(k), natural).enumerate() {
         if let Some(v) = v {
             f.supernatural.flowering.set(k, v);
         }
     }
-    for (k, v) in walked(|g, k| g.internode.get(k), 0.07).enumerate() {
+    for (k, v) in walked(|g, k| g.internode.get(k), [0.07; 2]).enumerate() {
         if let Some(v) = v {
             f.supernatural.internode.set(k, v);
         }
     }
-    for (k, v) in walked(|g, k| g.primary.get(k), 0.005).enumerate() {
+    for (k, v) in walked(|g, k| g.primary.get(k), [0.005; 2]).enumerate() {
         if let Some(v) = v {
             f.supernatural.primary.set(k, v);
         }

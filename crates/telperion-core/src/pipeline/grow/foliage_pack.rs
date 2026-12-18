@@ -597,14 +597,15 @@ pub fn place_carried_sprays(
 
         for slot in 0..use_inst {
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
-            if crown.season_leaf_keep < 1.0
-                && unit_f64(key_mix(k, 21, 22, 23)) >= crown.season_leaf_keep
-            {
+            // A bud can open before its leaf or keep fruit after leaf fall.
+            let shed = crown.season_leaf_keep < 1.0
+                && unit_f64(key_mix(k, 21, 22, 23)) >= crown.season_leaf_keep;
+            if shed && axils.is_none() {
                 continue;
             }
-            let omit = thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix;
+            let omit = shed || (thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix);
             if thinning && round <= 0.0 {
-                full_drawn += 1;
+                full_drawn += usize::from(!shed);
                 if omit && axils.is_none() {
                     continue;
                 }
@@ -659,7 +660,7 @@ pub fn place_carried_sprays(
                 continue;
             }
             if !thinning || round > 0.0 {
-                full_drawn += 1;
+                full_drawn += usize::from(!shed);
             }
             if omit && axils.is_none() {
                 continue;

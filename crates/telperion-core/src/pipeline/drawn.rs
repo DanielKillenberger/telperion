@@ -56,6 +56,7 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
             tag::at(tag::PREPARE);
             // Axils follow full shoot stations, even in a field-only request.
             let axillary = inputs.bloom.axillary_share > 0.
+                && tree.carried.is_some()
                 && !tree.blooms.is_empty()
                 && (places || request.field.is_some());
             let prepare = Request {
