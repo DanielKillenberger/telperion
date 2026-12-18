@@ -1518,6 +1518,7 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         64,
         1.0,
         0.0,
+        (0., 0.),
         Some(&mut owners0),
     )
     .unwrap();
@@ -1532,6 +1533,7 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         64,
         1.0,
         1e-5,
+        (0., 0.),
         Some(&mut owners_eps),
     )
     .unwrap();

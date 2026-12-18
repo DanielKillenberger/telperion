@@ -67,7 +67,27 @@ fn evergreen_renewal() {
 fn gallery() {
     let dir = std::path::PathBuf::from(std::env::var_os("EVERGREEN_DIR").unwrap());
     std::fs::create_dir_all(&dir).unwrap();
-    let f = rosemary();
+    let mut f = rosemary();
+    if std::env::var_os("SINGLE_BLADES").is_some() {
+        // Same single-blade study as leaf_felt::shoot_view.
+        f.traits.form.rosette_leaf_cap = 0.001;
+        f.canopy.shoot_radius = 0.001;
+        f.canopy.size_variation = 0.14;
+        f.canopy.scatter = 18.;
+        f.canopy.size = 0.8;
+        f.material.shoot_red = 0.28;
+        f.material.shoot_green = 0.18;
+        f.material.shoot_blue = 0.10;
+        f.traits.form.twig_plagiotropy = 0.5;
+        f.material.leaf_front_red = 0.009;
+        f.material.leaf_front_green = 0.049;
+        f.material.leaf_front_blue = 0.016;
+        f.age = 5.;
+        f.element.length = 0.019;
+        f.traits.form.fine_shoot_leaf_m2 = 0.006;
+        f.traits.form.fine_shoot_len_m = 0.072;
+        f.element.width = 0.0036;
+    }
     let old = mesh::drawn(&f).unwrap();
     let tip = old
         .curve
@@ -80,6 +100,7 @@ fn gallery() {
         .unwrap();
     let gpu = pollster::block_on(Gpu::request(None)).unwrap();
     let mut hero = Renderer::new(gpu.clone(), STILL_FORMAT);
+    hero.set_figure(false);
     for (label, share) in [("base", 0.), ("half", 0.5), ("full", 1.)] {
         if share != 0. && std::env::var_os("BASE_ONLY").is_some() {
             break;
@@ -124,5 +145,40 @@ fn gallery() {
                 write_png(&dir.join(format!("{view}-{engine}-{label}.png")), &img).unwrap();
             }
         }
+    }
+}
+
+#[test]
+fn basal_gradient_preserves_upper_spray_streams() {
+    let mut f = rosemary();
+    let old = mesh::drawn(&f).unwrap();
+    let leaves = &old.foliage.instances;
+    let height = old
+        .curve
+        .points
+        .iter()
+        .map(|p| p.centre.y)
+        .fold(0., f64::max);
+    let upper = |l: &telperion_core::foliage::Leaf| leaves.reference.position(*l).y > 0.5 * height;
+    let top: Vec<_> = leaves.leaves.iter().copied().filter(upper).collect();
+    assert!(!top.is_empty());
+    let mut previous = leaves.len();
+    for share in [0.15, 0.25, 0.35] {
+        f.canopy.basal_shedding = share;
+        let m = mesh::drawn(&f).unwrap();
+        let kept = &m.foliage.instances;
+        assert!(kept.len() < previous);
+        previous = kept.len();
+        assert_eq!(kept.reference, leaves.reference);
+        assert_eq!(
+            kept.leaves
+                .iter()
+                .copied()
+                .filter(upper)
+                .collect::<Vec<_>>(),
+            top
+        );
+        assert_eq!(m.curve, old.curve);
+        eprintln!("zone {share} height {height} kept {previous}");
     }
 }

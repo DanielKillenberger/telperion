@@ -382,6 +382,10 @@ fn leaves(
                 input.canopy.max_instances,
                 prefix,
                 input.canopy.opposite_leaves,
+                (
+                    input.canopy.apical_tuft,
+                    input.canopy.basal_shedding * envelope.height,
+                ),
                 record_owners.then_some(&mut cauline_owners),
             )?
         } else {

@@ -30,6 +30,7 @@ mod rest;
 mod rosette;
 #[cfg(all(test, feature = "geometry"))]
 mod scale_spray_tests;
+pub(crate) mod shoot;
 #[cfg(feature = "geometry")]
 mod station;
 #[cfg(test)]

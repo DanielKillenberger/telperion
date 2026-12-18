@@ -276,6 +276,10 @@ pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs) -> Result<()> {
         true => foliage::blade(&foliage::build_element(inputs.plan.element)?),
         false => 0.0,
     };
+    if p.apical_tuft > 0. {
+        tree.validate_solved()?;
+        foliage::shoot::taper(tree, p);
+    }
     branching::clothe(tree, p, blade)
 }
 

@@ -201,6 +201,9 @@ pub struct Tree {
     /// or pure apical-rosette monocots (`caulineFrac == 0`).
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) carried: Option<crate::pipeline::grow::CarriedCrown>,
+    /// Free tips of bearing wood marked during expansion, before the sweep.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub(crate) leafy_ends: Vec<bool>,
     /// Collar-driven surface roots, flare ridges, and buttresses laid out in
     /// Stage 2 (`pipeline/roots.rs`). Stored outside `nodes` so clump, stem,
     /// flare, and foliage readers are unaffected; includes elevated roots even at zero plate.

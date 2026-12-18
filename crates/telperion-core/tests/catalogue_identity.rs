@@ -97,7 +97,8 @@ fn every_preset_is_the_family_it_was() {
         // The corolla adds three zero-valued bloom parameters on wires 424–426.
         // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
         // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
-        7_253_012_600_057_031_477,
+        // Active shoot tips and basal shedding append two neutral canopy rows at 433–434.
+        2_810_817_601_205_858_999,
         "{}",
         digest(&text)
     );
@@ -191,7 +192,8 @@ fn every_walk_is_the_walk_it_was() {
         // The corolla adds three zero-valued bloom parameters on wires 424–426.
         // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
         // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
-        12_323_850_035_593_049_032,
+        // Active shoot tips and basal shedding append two neutral canopy rows at 433–434.
+        14_020_573_398_014_300_408,
         "{}",
         digest(&text)
     );
@@ -249,7 +251,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // The corolla adds three zero-valued bloom parameters on wires 424–426.
         // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
         // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
-        10_370_947_888_214_015_795,
+        // Active shoot tips and basal shedding append two neutral canopy rows at 433–434.
+        17_079_726_468_504_528_253,
         "{}",
         digest(&text)
     );
@@ -340,7 +343,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // The corolla adds three zero-valued bloom parameters on wires 424–426.
         // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
         // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
-        10_836_199_924_442_636_582,
+        // Active shoot tips and basal shedding append two neutral canopy rows at 433–434.
+        9_157_166_194_923_945_836,
         "{}",
         digest(&text)
     );
@@ -395,4 +399,20 @@ fn weeping_willow_has_a_stable_botanical_identity() {
         "Weeping willow",
         "Salix babylonica"
     )));
+}
+
+#[test]
+fn malformed_parameters_follow_wire_order_across_gaps() {
+    let mut family = params::metadata(&Preset::Ordinary.parameters());
+    // Wire 61 follows the new rows in declaration order.
+    for key in ["apicalTuft", "basalShedding", "maxInstances"] {
+        family["canopy"][key] = serde_json::json!("invalid");
+    }
+    for key in ["maxInstances", "apicalTuft", "basalShedding"] {
+        let error = params::parse(&family).unwrap_err();
+        assert!(
+            matches!(error, telperion_core::Error::InvalidInput(path) if path == format!("/canopy/{key}"))
+        );
+        family["canopy"].as_object_mut().unwrap().remove(key);
+    }
 }

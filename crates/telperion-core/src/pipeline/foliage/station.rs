@@ -54,10 +54,15 @@ pub(super) fn place_run(
     // Which stations keep their leaves (fn-248), now or a year before;
     // one that does not still takes its draws, into a sink, so every
     // other leaf keeps its own.
+    let zone = if twig.is_some() {
+        p.basal_shedding * envelope.height
+    } else {
+        0.
+    };
     let kept: Vec<Option<bool>> = (stations.iter().enumerate())
         .map(|(k, &d)| match twig {
             None => Some(true),
-            Some(_) => kept(tree, (nodes, &along), d, k as u32),
+            Some(_) => kept(tree, (nodes, &along), d, k as u32, zone),
         })
         .collect();
     let mut sink = Instances::new(out.reference);
@@ -166,9 +171,11 @@ pub(super) fn place_run(
         // whole until its abscission day (fn-270 R5, R5c).
         let unfolded = tree.unfolding(nodes[segment + 1]);
         let (share, colour) = unfolded.leaf(kept[k].unwrap_or(true), tree.key(nodes[1]), k as u32);
+        let tuft = super::shoot::tuft(tree, nodes[segment + 1], p.apical_tuft, t);
+        let basal = super::shoot::basal(zone, centre.y, key, k as u32);
         let table = placement(
             &CanopyParams {
-                size: p.size * share,
+                size: p.size * share * basal * (1. - 0.55 * tuft),
                 spray_flatten: if opp > 0.0 {
                     p.spray_flatten * (1.0 - opp)
                 } else {
@@ -184,9 +191,13 @@ pub(super) fn place_run(
         // Leaflets past a station's first draw on its own stream, so its
         // count moves no other station's leaves (fn-277).
         let mut more = (count > 1).then(|| Rng::new(leaflet_stream(seed, key, k as u32)));
+        let mut axis = axis_for(point, radial, radial_alt, tangent, p);
+        if tuft > 0. {
+            axis = (axis + tangent * (2. * tuft)).normalized();
+        }
         super::rosette::fan(
             point,
-            axis_for(point, radial, radial_alt, tangent, p),
+            axis,
             tangent,
             normal,
             (table, count, None, None),
