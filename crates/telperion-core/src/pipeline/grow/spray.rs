@@ -341,7 +341,7 @@ fn build_fan_segments(
     let segs = build_at(pinna_mix, true);
     // Build stable slot mapping sorted by full-fan Y (pinning index 0 to rachis
     // base `(seg=0, loc=0)`) so scale indices never swap as `pinna_mix` walks.
-    let mut slots = Vec::with_capacity(n_needles);
+    let mut slots: Vec<FanSlot> = Vec::with_capacity(n_needles);
     for (seg_idx, seg) in full_segs.iter().enumerate() {
         let denom = if seg.count > 1 {
             (seg.count - 1) as f64
@@ -351,21 +351,21 @@ fn build_fan_segments(
         for loc in 0..seg.count {
             let u_p = (loc as f64) / denom;
             let (p_full, _) = seg.eval(u_p, shoot_len, 1.0);
-            slots.push(FanSlot {
-                seg_idx,
-                loc,
-                u_p,
-                sort_y: p_full.y,
-            });
+            // Insert after equal heights in (segment, location) order.
+            // Keep the first slot fixed and avoid a dedicated sort for this small table.
+            let first = usize::from(!slots.is_empty());
+            let at =
+                first + slots[first..].partition_point(|s| !s.sort_y.total_cmp(&p_full.y).is_gt());
+            slots.insert(
+                at,
+                FanSlot {
+                    seg_idx,
+                    loc,
+                    u_p,
+                    sort_y: p_full.y,
+                },
+            );
         }
-    }
-    if slots.len() > 1 {
-        slots[1..].sort_by(|a, b| {
-            a.sort_y
-                .total_cmp(&b.sort_y)
-                .then_with(|| a.seg_idx.cmp(&b.seg_idx))
-                .then_with(|| a.loc.cmp(&b.loc))
-        });
     }
     (segs, slots)
 }
@@ -844,6 +844,10 @@ fn retain_petiole(base: &mut Element) {
     };
     let start = anatomy.vertices.end;
     let strip = anatomy.indices.end..anatomy.indices.end + 12;
+    // A fascicle retains the petiole before the leaf is copied.
+    if base.indices[strip.start] as usize >= start + 10 {
+        return;
+    }
     let next = base.positions.len() as u32;
     for i in [0, 1, 4, 5, 8, 9] {
         base.positions.push(base.positions[start + i]);
@@ -905,11 +909,6 @@ pub fn build_composite_spray(
     if k <= 1 {
         return Ok((base, 0.));
     }
-    let n_base_v = base.positions.len();
-    let has_coords = base.coords.len() == 2 * n_base_v;
-    let mut positions = room(n_base_v * k)?;
-    let mut indices = room(base.indices.len() * k)?;
-    let mut coords = room(if has_coords { 2 * n_base_v * k } else { 0 })?;
     let base_planarity = traits
         .lateral_planarity
         .max(traits.twig_plagiotropy)
@@ -932,9 +931,8 @@ pub fn build_composite_spray(
     // A leaf every 32 mm of axis, closer where the shoot's internodes
     // leave less straight wood under it.
     let axis_length = (0.032 * k as f64).min(super::twig_steer::spray_run(traits));
-    let mut max_sc = 0.0_f64;
     let k_denom = (k - 1).max(1) as f64;
-    for i in 0..k {
+    copies(base, k, axis_length, &mut |i| {
         let f_alt = (i as f64) / k_denom;
 
         let phi_raw = (i as f64) * traits.phyllotaxis_rad;
@@ -989,6 +987,35 @@ pub fn build_composite_spray(
         } else {
             sc_alt
         };
+        (f, dir, sc)
+    })
+}
+
+/// Keep each blade's connector in every level before tiling the shared leaf.
+pub(crate) fn fascicle(mut base: Element, flush: f64, seed: u32) -> Result<Element> {
+    retain_petiole(&mut base);
+    let blades = crate::pipeline::foliage::fascicle::blades(flush, &mut crate::rng::Rng::new(seed));
+    copies(base, 4, 0., &mut |i| {
+        let (dir, scale) = if i == 0 { (Vec3::Y, 1.) } else { blades[i - 1] };
+        (0., dir, scale)
+    })
+    .map(|(element, _)| element)
+}
+
+fn copies(
+    base: Element,
+    k: usize,
+    axis_length: f64,
+    at: &mut dyn FnMut(usize) -> (f64, Vec3, f64),
+) -> Result<(Element, f64)> {
+    let n_base_v = base.positions.len();
+    let has_coords = base.coords.len() == 2 * n_base_v;
+    let mut positions = room(n_base_v * k)?;
+    let mut indices = room(base.indices.len() * k)?;
+    let mut coords = room(if has_coords { 2 * n_base_v * k } else { 0 })?;
+    let mut max_sc = 0.0_f64;
+    for i in 0..k {
+        let (f, dir, sc) = at(i);
         if sc > max_sc {
             max_sc = sc;
         }

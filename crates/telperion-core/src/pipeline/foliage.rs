@@ -11,6 +11,8 @@ mod cluster;
 mod compound;
 mod crown;
 mod element;
+#[cfg(feature = "geometry")]
+pub(crate) mod fascicle;
 mod leaflet;
 mod levels;
 mod organs;

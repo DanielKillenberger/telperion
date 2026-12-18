@@ -64,6 +64,7 @@ pub fn supports_stations(p: CanopyParams, twig: Option<TwigPlacement>) -> bool {
         && !super::rosette::bearing(&p)
         && p.spray_flatten == 0.0
         && p.opposite_leaves == 0.0
+        && super::organs::flush(&p) == 0.
 }
 
 /// `None` is an explicit capability fallback, after parameter validation.

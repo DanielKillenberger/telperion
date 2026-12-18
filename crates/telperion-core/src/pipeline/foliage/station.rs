@@ -64,7 +64,7 @@ pub(super) fn place_run(
     let leaves = (kept.iter().enumerate())
         .filter(|(_, k)| k.is_some())
         .try_fold(0usize, |n, (k, _)| {
-            n.checked_add(super::organs::leaflets(&placement(&p, key, k as u32)))
+            n.checked_add(super::organs::station_blades(&placement(&p, key, k as u32)))
         })
         .ok_or(Error::ResourceLimit("foliage count overflow"))?;
     reserve(out, leaves, p)?;
@@ -184,15 +184,39 @@ pub(super) fn place_run(
         // Leaflets past a station's first draw on its own stream, so its
         // count moves no other station's leaves (fn-277).
         let mut more = (count > 1).then(|| Rng::new(leaflet_stream(seed, key, k as u32)));
+        let heading = axis_for(point, radial, radial_alt, tangent, p);
         super::rosette::fan(
             point,
-            axis_for(point, radial, radial_alt, tangent, p),
+            heading,
             tangent,
             normal,
             (table, count, None, None),
             (rng, more.as_mut()),
             (wedge, into),
         )?;
+        let flush = super::organs::flush(&table);
+        if flush > 0. && kept[k].is_some() {
+            let mut bud = Rng::new(leaflet_stream(seed ^ 0x4255_4421, key, k as u32));
+            let side = radial.cross(tangent);
+            for (dir, scale) in super::fascicle::blades(flush, &mut bud) {
+                let axis = (side * dir.x + heading + tangent * dir.z).normalized();
+                let blade = CanopyParams {
+                    size: into.reference.scale(into.leaves[from]) * scale,
+                    size_variation: 0.,
+                    scatter: 0.,
+                    ..table
+                };
+                super::rosette::fan(
+                    point,
+                    axis,
+                    tangent,
+                    normal,
+                    (blade, 1, None, None),
+                    (&mut bud, None),
+                    (wedge, into),
+                )?;
+            }
+        }
         // A colouring leaf is drawn as one withering (fn-270 R5c).
         if colour > 0.0 {
             into.wither(from);

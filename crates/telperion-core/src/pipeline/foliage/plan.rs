@@ -198,7 +198,7 @@ impl Run {
         };
         (first..last)
             .filter(|&k| kept(k))
-            .map(|k| organs::leaflets(&organs::placed(p, key, k)) as u32)
+            .map(|k| organs::station_blades(&organs::placed(p, key, k)) as u32)
             .sum()
     }
     /// The station range one segment of the run carries.
@@ -241,7 +241,7 @@ pub fn runs(
     }
     // The most leaflets a station draws, which bounds a run before it is
     // counted.
-    let most = organs::leaflets(&CanopyParams {
+    let most = organs::station_blades(&CanopyParams {
         leaflet_count: p.leaflet_count.ceil(),
         ..p
     }) as u32;

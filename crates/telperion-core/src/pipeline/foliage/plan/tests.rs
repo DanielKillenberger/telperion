@@ -246,3 +246,111 @@ fn a_rosette_is_planned_by_fronds_and_leaflets_multiply_the_counts() {
     };
     assert!(runs(&tree, Envelope::default(), budget, twig).is_err());
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn axillary_flush_keeps_primary_seats_and_distal_owners() {
+    use crate::pipeline::foliage::{build_element, leaf_count, place_on_tracked, Reference};
+    let tree = two_limbs();
+    let twig = Some(TwigPlacement {
+        internode_length: 0.5,
+        stations_per_internode: 2,
+    });
+    let env = Envelope::default();
+    let element = build_element(Default::default()).unwrap();
+    let reference = Reference::spanning(Vec3::new(-3., 0., -1.), Vec3::new(3., 4., 1.));
+    let place = |p| place_on_tracked(&tree, env, 19, p, twig, None, reference, &element, true);
+    for opposite_leaves in [0., 0.5, 1.] {
+        let p = CanopyParams {
+            opposite_leaves,
+            ..Default::default()
+        };
+        let (primary, owners) = place(p).unwrap();
+        assert_eq!(primary.len(), 12);
+        for axillary_flush in [0.01, 0.5, 1.] {
+            let p = CanopyParams {
+                axillary_flush,
+                ..p
+            };
+            let (all, motion) = place(p).unwrap();
+            assert_eq!(all.len(), 48);
+            assert_eq!(motion.len(), all.len());
+            assert_eq!(leaf_count(&tree, env, p, twig).unwrap(), all.len());
+            let planned = plan(
+                &tree,
+                env,
+                p,
+                twig,
+                &SurfaceParams::default(),
+                &element,
+                None,
+                19,
+            )
+            .unwrap()
+            .unwrap();
+            assert_eq!(planned.total as usize, all.len());
+            assert_eq!(
+                planned.descriptors.iter().map(|d| d.count).sum::<u32>(),
+                planned.total
+            );
+            for (i, blades) in all.leaves.chunks_exact(4).enumerate() {
+                assert_eq!(primary.leaves[i], blades[0]);
+                assert_eq!(motion[4 * i..4 * i + 4], [owners[i]; 4]);
+                for j in 1..4 {
+                    assert_eq!(primary.position(i), all.position(4 * i + j));
+                    let ratio = reference.scale(blades[j]) / reference.scale(blades[0]);
+                    assert!((ratio - axillary_flush * [0., 0.75, 0.62, 0.48][j]).abs() < 0.001);
+                    assert_ne!(blades[j][0], blades[j - 1][0]);
+                }
+            }
+            assert_eq!(all.leaves, place(p).unwrap().0.leaves);
+            let short = CanopyParams {
+                max_instances: 47,
+                ..p
+            };
+            assert!(place(short).is_err());
+            assert!(runs(&tree, env, short, twig).is_err());
+        }
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn axillary_flush_rests_even_downward_blades_at_ground_level() {
+    use crate::pipeline::foliage::{build_element, place_on_tracked, transform_point, Reference};
+    let mut tree = two_limbs();
+    for node in &mut tree.nodes[2..] {
+        node.position.y = 0.015;
+        node.start_radius = 0.003;
+        node.radius = 0.003;
+    }
+    let p = CanopyParams {
+        axillary_flush: 1.,
+        opposite_leaves: 1.,
+        upward: -1.,
+        size: 2.,
+        ..Default::default()
+    };
+    let element = build_element(Default::default()).unwrap();
+    let (all, _) = place_on_tracked(
+        &tree,
+        Envelope::default(),
+        42,
+        p,
+        Some(TwigPlacement::default()),
+        None,
+        Reference::spanning(Vec3::new(-3., 0., -1.), Vec3::new(3., 1., 1.)),
+        &element,
+        false,
+    )
+    .unwrap();
+    assert!(all.len() >= 4);
+    let mut lowest = f64::INFINITY;
+    for i in (0..all.len()).filter(|i| i % 4 != 0) {
+        let m = all.matrix(i);
+        for v in &element.positions {
+            lowest = lowest.min(transform_point(&m, *v).y);
+        }
+    }
+    assert!((-1e-4..0.01).contains(&lowest), "{lowest}");
+}
