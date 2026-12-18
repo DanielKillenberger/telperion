@@ -154,11 +154,13 @@ fn dormant_wood_omits_exfoliation_access_and_evaluation() {
         shaders::forest_wood(),
     ] {
         assert!(!source.contains("peel = peel_response("));
-        assert!(!source.contains(".shedding["));
+        assert!(!source.contains("peel_maturity(radius,"));
+        assert!(!source.contains(".shedding"));
     }
     assert!(!shaders::forest_wood().contains("fn bark_network("));
     for source in [shaders::peeling_wood(true), shaders::forest_finish(true)] {
         assert!(source.contains("peel = peel_response("));
+        assert!(source.contains("peel_maturity(radius,"));
         assert!(source.contains(".shedding["));
     }
 }
