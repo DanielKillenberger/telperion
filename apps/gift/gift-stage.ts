@@ -57,6 +57,9 @@ export class Stage {
     const stage = new Stage(canvas, renderer);
     new ResizeObserver(() => { fit(canvas); renderer.resize(canvas.width, canvas.height); }).observe(canvas);
     stage.bindInput();
+    // An empty meadow, seen from where a grown tree will be framed.
+    stage.orbit = orbitOf([11, 2.6, 11], [0, 3.2, 0]);
+    stage.place();
     return stage;
   }
 
@@ -121,9 +124,13 @@ export class Stage {
   focusTrunk(p: Placement) {
     const trunk = JSON.parse(this.renderer.trunkAt(p.height)) as { x: number; z: number; radius: number } | null;
     if (!trunk) return;
-    const target: Point = [trunk.x, p.height, trunk.z];
-    const distance = Math.max(1.4, p.size * 2.6 + trunk.radius * 2);
-    const eye: Point = [target[0] + distance * Math.cos(p.angle), p.height + distance * 0.12,
+    // On a tall screen the view is narrower and the sheet covers its lower
+    // half: stand back a little and look below the face to lift it clear.
+    const tall = this.canvas.height > this.canvas.width;
+    const distance = Math.max(1.4, p.size * 2.6 + trunk.radius * 2) * (tall ? 1.5 : 1);
+    const lift = tall ? 0.22 * distance : 0;
+    const target: Point = [trunk.x, p.height - lift, trunk.z];
+    const eye: Point = [target[0] + distance * Math.cos(p.angle), p.height - lift + distance * 0.12,
       target[2] + distance * Math.sin(p.angle)];
     this.orbit = orbitOf(eye, target);
     this.moved = true;

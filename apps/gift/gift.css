@@ -19,7 +19,7 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflo
   display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px;
   background: var(--glass); backdrop-filter: blur(12px); font-size: 14px;
 }
-.gift-steps span { padding: 6px 12px; border-radius: 999px; color: var(--muted); }
+.gift-steps span { padding: 6px 12px; border-radius: 999px; color: var(--muted); white-space: nowrap; }
 .gift-steps span[aria-current] { background: var(--warm); color: var(--warm-ink); font-weight: 600; }
 
 .gift-busy {
@@ -33,7 +33,7 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflo
   border: 1px solid var(--line); border-radius: 18px; background: var(--glass); backdrop-filter: blur(16px);
 }
 @media (min-width: 900px) {
-  .gift-card { left: auto; right: 20px; top: 20px; bottom: 20px; width: 400px; max-height: none; }
+  .gift-card { left: auto; right: 20px; top: 20px; bottom: auto; width: 400px; max-height: calc(100vh - 40px); }
 }
 
 .gift-card h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.2; }
@@ -69,6 +69,7 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflo
 .gift-map { border-radius: 12px; }
 
 .gift-sliders { display: grid; gap: 4px; margin-top: 10px; }
+.gift-card .gift-look { margin-top: 6px; }
 .gift-slider { display: grid; grid-template-columns: 72px auto 1fr auto; gap: 8px; align-items: center; font-size: 14px; }
 .gift-slider input { width: 100%; grid-column: 3; accent-color: var(--warm); min-height: 32px; }
 .gift-slider span { grid-column: 1; color: var(--muted); }

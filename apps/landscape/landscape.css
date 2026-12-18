@@ -367,9 +367,13 @@
 
 /* The gift finder (`landscape-finder.tsx`): only with ?gift=<id>. */
 .ls-finder {
-  position: fixed; z-index: 5; top: 12px; left: 50%; transform: translateX(-50%);
+  position: fixed; z-index: 5; top: 68px; left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); box-sizing: border-box;
   padding: 8px 8px 8px 14px; color: #f3ead6; font: 15px/1.4 system-ui, sans-serif;
+}
+@media (max-width: 700px) {
+  .ls-finder { top: 168px; left: 10px; right: 10px; transform: none; max-width: none; }
+  .ls-finder span { flex: 1; }
 }
 .ls-finder em { color: #f0c97a; font-style: normal; margin-left: 6px; }
 .ls-finder button {
