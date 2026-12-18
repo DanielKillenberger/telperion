@@ -7,13 +7,32 @@ use crate::{
 const AXIS: f64 = 0.02;
 
 fn place(round: f64, lengths: &[f64], count: usize, prefix: f64) -> (Vec<u32>, Instances) {
+    specimen(round, lengths, count, prefix, (0., 0.), None)
+}
+
+fn specimen(
+    round: f64,
+    lengths: &[f64],
+    count: usize,
+    prefix: f64,
+    (appress, flat): (f64, f64),
+    years: Option<f64>,
+) -> (Vec<u32>, Instances) {
+    let mut traits = Preset::NorwaySpruce.parameters().traits.to_traits();
+    let axis = if let Some(years) = years {
+        traits.leaf_years = years;
+        super::super::spray::shootlet_spacing(&traits)
+    } else {
+        AXIS
+    };
     let spray = Element {
         section_roundness: round,
-        positions: vec![Vec3::ZERO, Vec3::X * 0.005, Vec3::Y * AXIS],
+        positions: vec![Vec3::ZERO, Vec3::X * 0.005, Vec3::Y * axis],
         indices: vec![0, 1, 2],
         ..Default::default()
     };
-    let area = element_optical_area(&spray) * count as f64;
+    let area =
+        element_optical_area(&spray) * count as f64 * (1. - 0.6 * appress) * (1. - 0.26 * flat);
     let mut tree = Tree {
         nodes: vec![Node::root()],
         ..Default::default()
@@ -31,7 +50,7 @@ fn place(round: f64, lengths: &[f64], count: usize, prefix: f64) -> (Vec<u32>, I
         });
     }
     let crown = CarriedCrown {
-        traits: Preset::NorwaySpruce.parameters().traits.to_traits(),
+        traits,
         total_leaf: area,
         scale: 1.,
         season_leaf_keep: 1.,
@@ -50,9 +69,9 @@ fn place(round: f64, lengths: &[f64], count: usize, prefix: f64) -> (Vec<u32>, I
         &tree,
         &crown,
         &spray,
-        SprayAxis::new(AXIS, 12., 0.),
-        0.,
-        0.,
+        SprayAxis::new(axis, 12., 0.),
+        appress,
+        flat,
         Reference::spanning(-Vec3::Y, Vec3::Y),
         64,
         prefix,
@@ -111,5 +130,72 @@ fn fixed_slot_transforms_move_continuously_with_roundness() {
             assert!((scale(&prior) - scale(&next)).abs() < 0.02);
         }
         prior = next;
+    }
+}
+
+#[test]
+fn shingled_sprays_keep_scale_and_distinct_seats() {
+    // 8 sprays on 4.8 axes leave 0.6 axis per slot but can shingle at 0.52.
+    // On shorter wood the same stride must still keep all pegs on the span.
+    for len in [4.8, 4.16] {
+        let (_, sites) = specimen(1., &[len], 8, 1., (0.85, 0.95), None);
+        assert_eq!(sites.len(), 8);
+        let scale = sites.matrix(0)[5] as f64;
+        let expected = if len > 4.2 { 1.14 } else { 1. };
+        assert!((scale - expected).abs() < 0.01, "scale {scale}");
+        let step = (len - scale) * AXIS / 7.;
+        assert!(step > 0.);
+        for i in 0..8 {
+            let start = sites.position(i).y;
+            assert!((start - step * i as f64).abs() < 0.00004);
+            assert!(start + sites.matrix(i)[5] as f64 * AXIS <= len * AXIS + 0.00004);
+        }
+    }
+}
+
+#[test]
+fn spruce_leaf_retention_preserves_fixed_bearing_seats() {
+    let mut f = Preset::NorwaySpruce.parameters();
+    f.age = 12.;
+    f.skeleton.seed = 42;
+    let mut traits = f.traits.to_traits();
+    let mut previous: Option<Instances> = None;
+    let mut first = 0.;
+    for step in 0..=120 {
+        let years = 1. + step as f64 / 40.;
+        traits.leaf_years = years;
+        let spacing = super::super::spray::shootlet_spacing(&traits);
+        let (_, sites) = specimen(1., &[40.], 3, 1., (0., 0.), Some(years));
+        assert_eq!(sites.len(), 3);
+        let base = sites.position(2).y;
+        assert!((base + spacing * sites.matrix(2)[5] as f64 - 40. * AXIS).abs() < 0.00015);
+        if let Some(prior) = previous {
+            for i in 0..3 {
+                assert!((prior.position(i) - sites.position(i)).length() < 0.006);
+            }
+        } else {
+            first = base;
+        }
+        if step == 120 {
+            assert!((base - first).abs() > 0.1);
+        }
+        previous = Some(sites);
+    }
+    // Integer growth can change twig populations. Compare adjacent builds
+    // against the size of the complete evergreen cohort.
+    let mut count = |years| {
+        f.traits.wood.leaf_years = years;
+        crate::mesh::drawn(&f).unwrap().foliage.instances.len()
+    };
+    let evergreen = count(4.);
+    assert!(evergreen > 0);
+    for step in 0..=12 {
+        let years = 1. + step as f64 / 4.;
+        let next = if step == 12 {
+            years - 1e-9
+        } else {
+            years + 1e-9
+        };
+        assert!(count(years).abs_diff(count(next)) * 20 < evergreen);
     }
 }
