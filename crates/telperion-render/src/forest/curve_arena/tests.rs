@@ -2077,7 +2077,7 @@ fn spreading_canes_retain_their_soil_stations_in_both_uploads() {
         let built = build_on_ground(&family, Request::mesh(), &ground).unwrap();
         let curve = built.outputs.curve.unwrap();
         let hero = curve.packed();
-        let (forest, _) = pack_tree_curve(&curve, true);
+        let (forest, _) = pack_detail_tree_curve(&curve, &[]);
         let mut count = 0;
         for run in &curve.runs {
             if run.parent != u32::MAX || run.trunk || run.root {

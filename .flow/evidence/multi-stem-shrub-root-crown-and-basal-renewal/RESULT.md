@@ -148,3 +148,5 @@ ordinary b2c6dedd6b33f9543055bf1f958c3575884547274e434a5abe84740c1814f910 141621
 ## Final checks
 
 Piniburger Gemini 4 Neon returned SHIP on c1a523d06 in round four, confirming S6 resolved with no open findings. After the final shader and terrain changes, `npm test` passed 670 tests in 60 files. `npm run test:dist` passed 33 builds, all eleven public presets at seeds 1, 7 and 42, plus the memory refusal and recovery, wind, Three.js and field checks. The twelve-entry native and Wasm comparisons also include Ordinary, which remains available by ID outside the eleven-entry public list.
+
+The first hosted render job failed to compile the new packing test after #285 added a third argument to `pack_tree_curve` on master. The test now invokes `pack_detail_tree_curve`, the same full-wood packer with real shoot links. Its signature matches on both revisions. The focused flat and sloped upload comparison passed with all assertions unchanged. This correction changes no product code.
