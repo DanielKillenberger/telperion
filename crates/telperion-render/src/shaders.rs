@@ -143,7 +143,8 @@ fn wood_finish(smooth: bool, burls: bool, peeling: bool) -> String {
         concat!(
             include_str!("shaders/chart.wgsl"),
             include_str!("shaders/lenticel.wgsl"),
-            include_str!("shaders/bark.wgsl")
+            include_str!("shaders/bark.wgsl"),
+            include_str!("shaders/carving.wgsl")
         ),
         include_str!("shaders/plates.wgsl"),
         include_str!("shaders/smooth.wgsl"),
@@ -238,7 +239,8 @@ pub(crate) fn forest_finish(peeling: bool) -> String {
                 concat!(
                     include_str!("shaders/chart.wgsl"),
                     include_str!("shaders/lenticel.wgsl"),
-                    include_str!("shaders/bark.wgsl")
+                    include_str!("shaders/bark.wgsl"),
+                    include_str!("shaders/carving.wgsl")
                 ),
                 include_str!("shaders/forest_fell.wgsl"),
                 include_str!("shaders/bark_storage.wgsl"),

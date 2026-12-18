@@ -69,6 +69,9 @@ struct Varying {
     @location(3) radius_depth_height: vec4<f32>,
     @location(4) @interpolate(flat) mat_id: u32,
     @location(5) @interpolate(flat) fade: f32,
+    // The rest position in the tree's frame and its carving's slot, if any.
+    @location(8) rest: vec3<f32>,
+    @location(9) @interpolate(flat) carve: u32,
 };
 
 fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
@@ -187,6 +190,8 @@ fn vertex(
     out.radius_depth_height = vec4<f32>(radius, wood_depth, position.y, charts.share);
     out.mat_id = mat_id;
     out.fade = tree.pos_yaw.w;
+    out.rest = position;
+    out.carve = carving_slot(tree_id);
     // INSPECT out.inspection = inspect_wood(u32(tree.crown_min_valid.w) >> 2u, vertex_id, coord.x, select(distance(local_pos, position), 0.0, felled));
     return out;
 }
@@ -358,8 +363,15 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let footprint = vec2<f32>(length(dpdx(arc)) + length(dpdy(arc)), fwidth(in.surface.x));
 
     let mat = materials[min(in.mat_id, arrayLength(&materials) - 1u)];
-    let pigment = bark_pigment(mat, above, in.surface, radius, footprint);
+    var pigment = bark_pigment(mat, above, in.surface, radius, footprint);
     let age = pigment.age;
+    var carve: Carve;
+    if (in.carve != CARVING_NONE && in.radius_depth_height.x > 0.0) {
+        carve = carve_at(in.carve, in.rest, radius, max(footprint.x, footprint.y));
+        // A far trunk's mean colour carries the carving too, so it reads
+        // the same across the Mid/Far fade as up close.
+        pigment.base = mix(pigment.base, carved_colour(pigment.base, carve), carve.amount);
+    }
 
     // A subpixel shoot has no resolved sides. Integrate down to the
     // shoot pigment under the same crown light and shadow as the limb.
@@ -411,6 +423,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         bark = mix_skin(bark, forest_skin(bearer, mat, parent.frame, parent.footprint, contact, tint), w);
     }
     bark = apply_cambium(bark, relief, in.world, frame);
+    if (carve.amount > 0.0) { bark = carve_skin(bark, carve, n); }
     let sample = bark.sample;
     let n_lit = sample.normal;
     let recess = max(-sample.height, 0.0);

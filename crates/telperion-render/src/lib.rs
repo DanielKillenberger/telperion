@@ -8,6 +8,8 @@
 mod buffer;
 mod camera;
 mod card;
+mod carving;
+pub use carving::{TrunkCarving, CARVING_SIDE, MAX_CARVINGS};
 mod collider_overlay;
 #[cfg(test)]
 mod compile_size;
