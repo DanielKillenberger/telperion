@@ -431,3 +431,5 @@ fn volumetric_sunlight_is_repeatable_and_dormant_at_zero() {
         assert_eq!(clear, draw(f64::NAN));
     }
 }
+
+mod fog_edges;
