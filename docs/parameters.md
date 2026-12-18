@@ -954,7 +954,7 @@ How many columns the blade is built from across its width. Raising it draws the 
 - read by plan; removed growth path: as the direct build
 - checked: LeafCounts site, rank 2, as invalid input `leaf segments`
 - dormant: `card`
-- note: Rounded up to an even count.
+- note: Rounded up to an even count. Rolled margins subdivide these intervals equally to reach at least 16 columns.
 - blend: rounded to the nearest; tuning: `leaf_cross_segments` (columns the blade is built from across its width), window its bounds (validated bound), steps 1 and 2, presets span [2, 5]
 
 ### `/element/card`
