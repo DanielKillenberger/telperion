@@ -293,7 +293,7 @@ it("opens and round-trips trees published before the limb, relaxation, light and
     "basalDecumbency",
     "crownArrest",
   ]) Reflect.deleteProperty(old.traits.form, path);
-  for (const path of ["corollaFusion", "bilateralSymmetry", "lowerLipScale"]) Reflect.deleteProperty(old.bloom, path);
+  for (const path of ["flowering", "axillaryShare", "corollaFusion", "bilateralSymmetry", "lowerLipScale"]) Reflect.deleteProperty(old.bloom, path);
   Reflect.deleteProperty(old.canopy, "oppositeLeaves");
   Reflect.deleteProperty(old.canopy, "axillaryFlush");
   Reflect.deleteProperty(old.canopy, "apicalTuft");

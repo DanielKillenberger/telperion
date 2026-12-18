@@ -187,6 +187,9 @@ describe("drawer", () => {
     const active = render(createElement(Studio, { ...editor, params }));
     params.family.supernatural.enabled = false;
     const natural = render(createElement(Studio, { ...editor, params }));
+    for (const path of ["/bloom/flowering", "/bloom/axillaryShare"]) {
+      expect(natural).toContain('id="gd-' + path + '"');
+    }
     for (const path of ["/material/leafFront", "/canopy/size", "/bloom/open"]) {
       expect(active).toContain('id="gd-/supernatural' + path + '"');
       expect(natural).toContain('id="gd-' + path + '"');

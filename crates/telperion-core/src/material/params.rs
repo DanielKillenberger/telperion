@@ -262,7 +262,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 192,
             check: input(Site::Material, 101, "bloom front red"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: crate::catalogue::FLOWERS,
         },
         /// The green channel of `bloom_front_red`.
@@ -270,7 +270,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 193,
             check: input(Site::Material, 102, "bloom front green"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: crate::catalogue::FLOWERS,
         },
         /// The blue channel of `bloom_front_red`.
@@ -278,7 +278,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 194,
             check: input(Site::Material, 103, "bloom front blue"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: crate::catalogue::FLOWERS,
         },
         /// The colour of a petal's underside, a linear albedo per channel as
@@ -288,7 +288,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 195,
             check: input(Site::Material, 104, "bloom back red"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: crate::catalogue::FLOWERS,
         },
         /// The green channel of `bloom_back_red`.
@@ -296,7 +296,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 196,
             check: input(Site::Material, 105, "bloom back green"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: crate::catalogue::FLOWERS,
         },
         /// The blue channel of `bloom_back_red`.
@@ -304,7 +304,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 197,
             check: input(Site::Material, 106, "bloom back blue"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: crate::catalogue::FLOWERS,
         },
         /// A floret's eye: the colour its petals turn toward at their base,
@@ -312,7 +312,7 @@ crate::catalogue::rows! {
         pub bloom_eye_red: f64 = "bloomEyeRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 248,
             check: input(Site::Material, 107, "bloom eye red"),
-            applies: "no age flowering, or `bloomEyeShare` zero",
+            applies: "no flowering, or `bloomEyeShare` zero",
             dial: crate::catalogue::FLOWERS,
         },
         /// The green channel of `bloom_eye_red`.
@@ -320,7 +320,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 249,
             check: input(Site::Material, 108, "bloom eye green"),
-            applies: "no age flowering, or `bloomEyeShare` zero",
+            applies: "no flowering, or `bloomEyeShare` zero",
             dial: crate::catalogue::FLOWERS,
         },
         /// The blue channel of `bloom_eye_red`.
@@ -328,7 +328,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 250,
             check: input(Site::Material, 109, "bloom eye blue"),
-            applies: "no age flowering, or `bloomEyeShare` zero",
+            applies: "no flowering, or `bloomEyeShare` zero",
             dial: crate::catalogue::FLOWERS,
         },
         /// How far up each petal from its base the eye reaches, as a share of
@@ -338,7 +338,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 251,
             check: input(Site::Material, 110, "bloom eye share"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: crate::catalogue::FLOWERS,
         },
         /// Individual differences in blade expansion and folding during growth.

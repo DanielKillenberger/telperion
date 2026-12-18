@@ -1,0 +1,1 @@
+18 Dec 2026 — Building the gallery example and the new Rust check in overlapping queue jobs made the latter wait about 10 seconds on Cargo’s directory lock. Build the example first and schedule only its executable alongside tests.

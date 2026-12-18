@@ -349,6 +349,7 @@ pub fn place_carried_sprays(
     (tuft_share, zone): (f64, f64),
     mut owners: Option<&mut Vec<u32>>,
     mut coverage: Option<&mut [f32]>,
+    mut axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
 ) -> Result<Instances> {
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
         return Ok(Instances::new(reference));
@@ -553,7 +554,7 @@ pub fn place_carried_sprays(
         }
         // Rounded foliage must make the same fit decisions before and
         // after thinning, so it uses the exact full-set scale jitters.
-        let sum_j2 = if thinning && round <= 0.0 {
+        let sum_j2 = if thinning && round <= 0.0 && axils.is_none() {
             // Expected E[j^2] for j ~ Uniform(0.85, 1.15) is 1.0^2 + 0.30^2/12 = 1.0075.
             (n_inst as f64) * 1.0075
         } else {
@@ -600,14 +601,16 @@ pub fn place_carried_sprays(
 
         for slot in 0..use_inst {
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
-            if crown.season_leaf_keep < 1.0
-                && unit_f64(key_mix(k, 21, 22, 23)) >= crown.season_leaf_keep
-            {
+            // A bud can open before its leaf or keep fruit after leaf fall.
+            let shed = crown.season_leaf_keep < 1.0
+                && unit_f64(key_mix(k, 21, 22, 23)) >= crown.season_leaf_keep;
+            if shed && axils.is_none() {
                 continue;
             }
+            let omit = shed || (thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix);
             if thinning && round <= 0.0 && zone == 0. {
-                full_drawn += 1;
-                if unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
+                full_drawn += usize::from(!shed);
+                if omit && axils.is_none() {
                     continue;
                 }
             }
@@ -661,9 +664,9 @@ pub fn place_carried_sprays(
                 continue;
             }
             if zone == 0. && (!thinning || round > 0.0) {
-                full_drawn += 1;
+                full_drawn += usize::from(!shed);
             }
-            if zone == 0. && thinning && round > 0.0 && unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
+            if omit && axils.is_none() {
                 continue;
             }
             let avail = if span_world > eff_shoot_world {
@@ -751,7 +754,7 @@ pub fn place_carried_sprays(
                     continue;
                 }
                 sc *= basal;
-                full_drawn += 1;
+                full_drawn += usize::from(!shed);
                 if thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
                     continue;
                 }
@@ -898,6 +901,19 @@ pub fn place_carried_sprays(
             } else {
                 (x_base, z_base)
             };
+            if let Some(buds) = axils.as_deref_mut() {
+                // A composite spray carries its first leaf pair across local X.
+                // Single leaves have already paired in the station allocator.
+                let (leaf, mate) = if axis_length > 0. {
+                    (x_ax, opp)
+                } else {
+                    (y_ax, 0.)
+                };
+                crate::pipeline::foliage::axil(tree, buds, sp.node, k, p, z_ax, leaf, mate)?;
+                if omit {
+                    continue;
+                }
+            }
             let m = [
                 x_ax.x as f32 * sc,
                 x_ax.y as f32 * sc,

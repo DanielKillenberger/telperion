@@ -1218,6 +1218,7 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             (0., 0.),
             None,
             None,
+            None,
         )
         .unwrap();
         let inst_eps = place_carried_sprays(
@@ -1234,6 +1235,7 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             (0., 0.),
             None,
             None,
+            None,
         )
         .unwrap();
         let inst1 = place_carried_sprays(
@@ -1248,6 +1250,7 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             1.0,
             0.0,
             (0., 0.),
+            None,
             None,
             None,
         )

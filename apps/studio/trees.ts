@@ -170,6 +170,8 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   const { form, wood } = copy.traits;
   const { light } = copy.supernatural;
   const { element, canopy, surface, material, bloom } = copy;
+  if (bloom.flowering === undefined) bloom.flowering = 0;
+  if (bloom.axillaryShare === undefined) bloom.axillaryShare = 0;
   if (bloom.corollaFusion === undefined) bloom.corollaFusion = 0;
   if (bloom.bilateralSymmetry === undefined) bloom.bilateralSymmetry = 0;
   if (bloom.lowerLipScale === undefined) bloom.lowerLipScale = 0;

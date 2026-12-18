@@ -37,7 +37,7 @@ pub(crate) struct Inputs {
     pub(crate) surface: SurfaceInput,
     #[cfg(feature = "geometry")]
     pub(crate) leaves: LeafInput,
-    /// What flowers where the tree's ages flower (fn-216).
+    /// Flower initiation, placement and development (fn-216).
     #[cfg(feature = "geometry")]
     pub(crate) bloom: BloomParams,
     /// Wood modulus of elasticity (GPa) for portable motion-rig physics (`fn-388`).
@@ -52,6 +52,7 @@ pub(crate) struct GrowInput<'f> {
     pub(crate) traits: GrowthTraits,
     pub(crate) age: f64,
     pub(crate) seed: u32,
+    pub(crate) flowering: f64,
     pub(crate) old_wood_flowering: f64,
     pub(crate) supernatural: Supernatural,
     pub(crate) bias_supernatural: SupernaturalParams,
@@ -66,6 +67,12 @@ pub(crate) struct GrowInput<'f> {
 impl<'f> GrowInput<'f> {
     pub(crate) fn of(family: &'f Family) -> Result<Self> {
         family.drawn_leaf()?;
+        if !(0.0..=1.0).contains(&family.bloom.flowering) {
+            return Err(crate::Error::InvalidInput("bloom flowering"));
+        }
+        if !(0.0..=1.0).contains(&family.bloom.axillary_share) {
+            return Err(crate::Error::InvalidInput("bloom axillary share"));
+        }
         if !(0.0..=1.0).contains(&family.bloom.old_wood_flowering) {
             return Err(crate::Error::InvalidInput("old wood flowering"));
         }
@@ -74,6 +81,7 @@ impl<'f> GrowInput<'f> {
             traits: family.traits,
             age: family.age,
             seed: family.skeleton.seed,
+            flowering: family.bloom.flowering,
             old_wood_flowering: family.bloom.old_wood_flowering,
             supernatural: family.supernatural,
             bias_supernatural: family.skeleton.bias.supernatural,

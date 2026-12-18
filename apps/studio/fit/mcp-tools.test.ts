@@ -65,6 +65,17 @@ describe("Camera", () => {
 });
 
 describe("MCP tools", () => {
+  it("reports natural flowering unless an enabled age overrides it", async () => {
+    const { host } = fakeStudio();
+    const patch = (set: Record<string, number | boolean>) =>
+      go(host, "apply_patch", { set, note: "flowering" });
+    const natural = await patch({ "/bloom/flowering": 0.42, "/bloom/axillaryShare": 1 });
+    expect(natural.metrics.flowering).toMatchObject({
+      enabled: true, max_share: 0.42, active_paths: ["/bloom/flowering"],
+    });
+    const off = await patch({ "/supernatural/enabled": true, "/supernatural/flowering/age2": 0 });
+    expect(off.metrics.flowering.enabled).toBe(false);
+  });
   it("reads state, presets, parameters in pages and the timeline", async () => {
     const { host } = fakeStudio();
     const state = await go(host, "get_studio_state");
@@ -75,7 +86,7 @@ describe("MCP tools", () => {
       metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0, flowering: { enabled: false, floret_instances: 0 } },
       publish: { ready: false, missing_fields: ["common_name", "author", "licence"], human_check: false },
     });
-    expect(state.metrics.flowering.hint).toContain("/supernatural/enabled");
+    expect(state.metrics.flowering.hint).toContain("/bloom/flowering");
     const presets = await go(host, "list_presets", { query: "birch", include_community: true });
     expect(presets.presets.map((p: { id: string }) => p.id)).toEqual(["silver-birch"]);
     expect(presets.community).toEqual([{ id: "hedge-oak-1", name: "Hedge oak", author: "ada", tier: "community", query: "birch" }]);
