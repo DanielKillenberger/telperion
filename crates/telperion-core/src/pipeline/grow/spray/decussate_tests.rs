@@ -1,0 +1,104 @@
+use super::*;
+use crate::presets::Preset;
+
+fn needles(opp: f64) -> Vec<[Vec3; 3]> {
+    // One face, local axes and base all directly observable in the output.
+    let blade = Element {
+        positions: vec![Vec3::ZERO, Vec3::X * 0.003, Vec3::Y * 0.024],
+        indices: vec![0, 1, 2],
+        ..Default::default()
+    };
+    let mut traits = Preset::EuropeanBeech.parameters().traits.to_traits();
+    traits.twig_reach_m = 0.65;
+    let (spray, _) =
+        build_composite_spray(blade, SHOOTLET_TARGET_AREA, &traits, 0., 0., None, opp).unwrap();
+    spray
+        .indices
+        .chunks_exact(3)
+        .map(|t| [t[0], t[1], t[2]].map(|i| spray.positions[i as usize]))
+        .collect()
+}
+
+#[test]
+fn needle_pairs_turn_at_shared_nodes_with_upper_faces_toward_tip() {
+    let paired = needles(1.);
+    let alt = needles(0.);
+    assert!(
+        paired.len() < alt.len() && paired.len() % 2 == 0,
+        "paired {} spiral {}",
+        paired.len(),
+        alt.len()
+    );
+    let mut last: Option<(f64, Vec3)> = None;
+    let mut sides = [0; 4];
+    for pair in paired.chunks_exact(2) {
+        let mut radial = Vec::new();
+        for &[p, x, y] in pair {
+            let axis = (y - p).normalized();
+            assert!((0.55..0.85).contains(&axis.y));
+            assert!((x - p).cross(axis).normalized().y > 0.5);
+            let r = Vec3::new(axis.x, 0., axis.z).normalized();
+            for (n, d) in [Vec3::X, -Vec3::X, Vec3::Z, -Vec3::Z]
+                .into_iter()
+                .enumerate()
+            {
+                sides[n] += usize::from(d.dot(r) > 0.95);
+            }
+            radial.push(r);
+        }
+        let height = pair[0][0].y;
+        assert!((height - pair[1][0].y).abs() < 1e-10);
+        assert!(radial[0].dot(radial[1]) < -0.999);
+        if let Some((h, r)) = last {
+            assert!(
+                (0.005..=0.007).contains(&(height - h)),
+                "gap {}",
+                height - h
+            );
+            assert!(r.dot(radial[0]).abs() < 0.15);
+        }
+        last = Some((height, radial[0]));
+    }
+    assert!(sides.iter().all(|&n| n > 0));
+    assert_eq!(sides[0], sides[1]);
+    assert_eq!(sides[2], sides[3]);
+}
+
+#[test]
+fn needle_pairing_blends_without_reseeding() {
+    let alt = needles(0.);
+    let mid = needles(0.5);
+    let opp = needles(1.);
+    assert!(alt.len() > mid.len() && mid.len() > opp.len());
+    for i in 0..=100 {
+        let t = i as f64 / 100.;
+        let a = needles((t - 1e-7).max(0.));
+        let b = needles((t + 1e-7).min(1.));
+        for (p, q) in a.iter().flatten().zip(b.iter().flatten()) {
+            assert!(p.distance(*q) < 1e-5, "jump at {t}");
+        }
+    }
+}
+
+#[test]
+fn mixed_rosette_uses_one_fascicle_and_cauline_shrub_groups_them() {
+    let mut f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    f.skeleton.seed = 1;
+    for cap in [0.001, 0.] {
+        f.traits.form.rosette_leaf_cap = cap;
+        let m = crate::mesh::drawn(&f).unwrap();
+        let base = crate::pipeline::foliage::build_element(f.element).unwrap();
+        let raw = fascicle(base, 0.85, 1).unwrap();
+        let n = m.foliage.element.positions.len();
+        if cap > 0. {
+            assert_eq!(n, raw.positions.len())
+        } else {
+            assert!(n > raw.positions.len())
+        }
+        assert!(m.foliage.instances.len() > 0);
+    }
+}
