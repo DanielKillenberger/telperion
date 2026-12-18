@@ -3654,12 +3654,6 @@
     "reason": "An aerial socket and its original path must begin above the local soil surface."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/stage.rs",
-    "site": "if let Some ( n ) = count . filter ( | & n | n > 1 & & pinna : : active ( & input . canopy , & input . element ) ) {",
-    "classification": "algorithm",
-    "reason": "Only a grouped shoot has a compound leaf to divide. The original area still allocates all its sites."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/surface.rs",
     "site": "if ! height . is_finite ( ) | | height < = 0 . 0 {",
     "classification": "parameter",
