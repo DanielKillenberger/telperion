@@ -49,3 +49,19 @@ The ignored capture_subshrubs integration test in basitony_multistem_gallery tak
 At 35 cm scale the first captures showed vertical rows of low shoots. The 25 cm structural clearance and 22 cm fine-shoot clearance each turned short shoots upright before they could arch. The focused test shows the same 4 cm shoot at 6 cm elevation grows horizontally at 35 cm scale and rises vertically at 2 m scale. Both clearances now scale linearly below 2 m. The figures also use a smaller primary radius and leaf area, age seven and less twig droop. Those simultaneous study changes prevent assigning all of the foliage difference to one cause. With one radius of contact at full lean, seed 42’s first fork initially rose to 5.11 cm. Increasing the proximal rank shift from 0.4 to 0.5 brought it to 4.83 cm.
 
 The first review identified two cases. The insertion frame now tends toward vertical as a seedling leans, so partially basal canes avoid downward launches. A parent’s reiteration state distinguishes a basal birth from annual extensions after coppicing, even when both have order zero. The 66 focused cases on this change passed. A new inventory entry records the factor that scales down ground clearance below 2 m.
+
+Piniburger Gemini 4 Neon returned SHIP on 790083684 in the second round. The 12 native pairs matched again after the contact and insertion fixes. The final geometry-free suite passed 190 tests with four ignored, both guards passed and npm test passed 674 tests. TypeScript and all package ceilings passed.
+
+## Studio
+
+The MergeFoundry page returned no WebGPU adapter. Headless Chromium with Vulkan reported NVIDIA Ampere and rendered two local library fixtures at age eight, seed 7. The legacy fixture omitted both fields and produced 4,057 foliage instances. The new fixture set both to one and produced 4,213. Both finished without page, request or console errors. The local screenshots in raw/ show the desktop at 1280×900 and the new fixture at 390×844 and 375×812. Both phone sizes retained visible growth controls and the scale figure is partly cropped on the right.
+
+## Final inspection
+
+The 30 native 1024×1024 PNGs from 790083684 are in raw/gallery/ on this worktree. Run the test with capture_subshrubs --ignored --nocapture under the GPU lock and heavy queue to reproduce. The left column is seed 1 and the right column seed 7. The first two rows compare identical inputs except for the two new parameters.
+
+- [Year three collars](COLLAR.jpg) show initial straight control shafts and the low forks of the active plants at a 3 mm wood detail setting. More of the main shoots turn outward and back up. The two rosemary seeds spread asymmetrically.
+- [Year seven whole views](WHOLE.jpg) fit each crown. Rosemary measured 1.13 and 1.18 m high against controls at 1.31 and 1.44 m. Lavender reached 0.63 m, heather 0.38 and 0.43 m and juniper 0.75 and 0.71 m. The early vertical rows and curtains no longer dominate. Heather still shows an unusually open patch of bare wood near the centre.
+- [Year seven bare views](BARE.jpg) keep full twig detail and a fixed collar camera within each pair. Mature foreground twigs obscure some collars, especially juniper and lavender seed 7. Use the earlier views to inspect the launch.
+
+The host has the independent visual decision. These studies share a leaf model and demonstrate architecture only.
