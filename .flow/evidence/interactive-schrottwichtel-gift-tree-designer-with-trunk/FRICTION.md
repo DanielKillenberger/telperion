@@ -13,3 +13,6 @@ Doing: opening the first minted link against `wrangler pages dev`.
 Hindered: `/gift/* /gift.html 200` is answered with `308 Location: /gift` (pretty URLs), dropping the token, and the 308 is cached by the browser, so the fixed rewrite (`/gift/* /gift 200`) needed a cache-busting query to verify. Vite's dev and preview servers do not show this; only a Pages server does.
 Cost: about 5 minutes.
 Would remove it: a line in the site's `_redirects` header comment, or a unit check that no `_redirects` rewrite targets a `.html` path.
+
+## 2026-12-19 — Build queue contention
+The isolated worktree needs a cold native build. Existing heavy jobs left only 1 GB free for admission and delayed npm and Rust setup by over a minute. Queue early and work on shader code during the wait. Local scheduling only.
