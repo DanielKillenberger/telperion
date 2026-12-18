@@ -444,6 +444,108 @@
     "reason": "A floret past its own stretch of the window is gone: the season, not a limit."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": "if p . corolla_fusion > 0 . 0 | | p . bilateral_symmetry > 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Sample a curved grid where petals join or develop bilateral posture."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Only the ventral side grows with lower lip emphasis."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( 0 . 65 * p . petal_length )",
+    "classification": "algorithm",
+    "reason": "Scale the throat to both petal breadth and length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( ( 0 . 12 * r ) . atan2_fixed ( height ) )",
+    "classification": "algorithm",
+    "reason": "Keep the filament inside the wall until it reaches the rim."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( 0 . 1 * r )",
+    "classification": "algorithm",
+    "reason": "The inner filament fits the base of the tube."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( 0 . 1 * r + free )",
+    "classification": "algorithm",
+    "reason": "The filament widens as it emerges."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A sector spans one petal or its remaining fraction."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The final lobe grows with the fractional count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "const ROWS : usize = 5 ;",
+    "classification": "algorithm",
+    "reason": "Axial tessellation of one corolla."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "const SIDES : usize = 16 ;",
+    "classification": "algorithm",
+    "reason": "Angular tessellation of one petal sector."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "for row in 0 . . = ROWS {",
+    "classification": "algorithm",
+    "reason": "Sample the basal and terminal rings and the wall between."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "for k in 0 . . = SIDES {",
+    "classification": "algorithm",
+    "reason": "Follow both margins of a curved blade."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "The roll weights the dorsal side of the floret."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( 0 . 96 + 0 . 12 * dorsal )",
+    "classification": "algorithm",
+    "reason": "Permit overlapping margins where the dorsal roll separates them in depth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "const LENGTHS : usize = 8 ;",
+    "classification": "algorithm",
+    "reason": "Sample two steps in each of the four original petal intervals."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "for row in 1 . . = LENGTHS {",
+    "classification": "algorithm",
+    "reason": "Sample the lip from shared rim to tip."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "if free < = 8 . * f64 : : from ( f32 : : EPSILON ) {",
+    "classification": "numeric",
+    "reason": "Omit an unresolved margin within packed position precision."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
     "site": "const RINGS : u32 = 12 ;",
     "classification": "algorithm",

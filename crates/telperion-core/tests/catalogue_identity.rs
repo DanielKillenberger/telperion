@@ -94,7 +94,8 @@ fn every_preset_is_the_family_it_was() {
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
         // Botanical fruit maturation appends wires 408–416.
         // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
-        17_149_829_107_404_375_289,
+        // The corolla adds three zero-valued bloom parameters on wires 424–426.
+        7_705_919_145_684_966_397,
         "{}",
         digest(&text)
     );
@@ -185,7 +186,8 @@ fn every_walk_is_the_walk_it_was() {
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
         // Botanical fruit maturation appends wires 408–416.
         // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
-        1_823_011_211_707_818_407,
+        // The corolla adds three zero-valued bloom parameters on wires 424–426.
+        538_386_431_081_726_557,
         "{}",
         digest(&text)
     );
@@ -240,7 +242,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
         // Botanical fruit maturation appends wires 408–416.
         // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
-        1_046_109_094_250_718_275,
+        // The corolla adds three zero-valued bloom parameters on wires 424–426.
+        9_756_635_803_331_099_703,
         "{}",
         digest(&text)
     );
@@ -328,7 +331,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
         // Botanical fruit maturation appends wires 408–416.
         // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
-        10_791_814_127_500_542_995,
+        // The corolla adds three zero-valued bloom parameters on wires 424–426.
+        12_953_741_171_470_559_263,
         "{}",
         digest(&text)
     );
