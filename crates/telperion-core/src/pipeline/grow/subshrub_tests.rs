@@ -206,3 +206,49 @@ fn basal_release_only_applies_at_the_start_of_reiteration() {
     assert_eq!(regrowth.early_release(&[0.], 1., &t), 1.);
     assert_eq!(regrowth.early_release(&[1.], 1., &t), 0.);
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn combined_rosemary_canes() {
+    use crate::pipeline::{build_on_ground, Request};
+    let mut f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    for seed in [1, 7] {
+        f.skeleton.seed = seed;
+        let traits = f.traits.to_traits();
+        let mc = ModelConstants::default();
+        let grown = grow_closed_loop(&traits, &mc, seed.into(), f.age as u32);
+        let mut fork = f32::INFINITY;
+        for s in &grown.arena.segs {
+            let g = traits.hydraulic_g(s.tip_v3()[2], s.path_len, &mc);
+            assert!(g.is_finite() && g > 0. && s.section.is_finite() && s.sapwood.is_finite());
+            if s.order > 0 && s.flags & FLAG_STOOL == 0 {
+                fork = fork.min(s.base[2]);
+            }
+        }
+        let built = build_on_ground(&f, Request::mesh(), &|_, _| 0.).unwrap();
+        let t = &built.skeleton.tree;
+        let mut height = 0f64;
+        let mut thin = 0;
+        for n in &t.nodes {
+            assert!(n.position.length().is_finite() && n.radius.is_finite());
+            height = height.max(n.position.y);
+            if n.stem || t.basal_reiters.contains(&n.branch) {
+                assert!(n.position.y >= 0.);
+                if n.position.y < 0.1 && (0.004..=0.015).contains(&(n.radius * 2.)) {
+                    thin += 1;
+                }
+            }
+        }
+        eprintln!(
+            "seed {seed} height {height} fork {fork} feet {} thin {thin}",
+            t.basal_feet.len()
+        );
+        assert!(!t.basal_feet.is_empty() && thin > 0);
+        assert!((0.0..=0.05).contains(&fork));
+        assert!((1.0..=1.2).contains(&height));
+    }
+}

@@ -666,7 +666,7 @@ pub fn place_carried_sprays(
             if zone == 0. && (!thinning || round > 0.0) {
                 full_drawn += usize::from(!shed);
             }
-            if omit && axils.is_none() {
+            if zone == 0. && omit && axils.is_none() {
                 continue;
             }
             let avail = if span_world > eff_shoot_world {
@@ -755,7 +755,7 @@ pub fn place_carried_sprays(
                 }
                 sc *= basal;
                 full_drawn += usize::from(!shed);
-                if thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
+                if omit && axils.is_none() {
                     continue;
                 }
             }

@@ -322,7 +322,8 @@ fn rosemary_axils_follow_basal_retention_at_every_detail() {
     let mut f = crate::params::overlay(
         &Preset::EuropeanBeech.parameters(),
         &serde_json::from_str(include_str!("../../../../tests/rosemary.json")).unwrap(),
-    ).unwrap();
+    )
+    .unwrap();
     f.skeleton.seed = 1;
     // Collapse each flower to its insertion point to compare packed seats.
     f.bloom.florets = 1.;
@@ -330,7 +331,10 @@ fn rosemary_axils_follow_basal_retention_at_every_detail() {
     f.bloom.pedicel = 0.;
     f.bloom.spread = 0.;
     f.bloom.flowering = 1.;
-    let mut req = Request { leaves: true, ..Default::default() };
+    let mut req = Request {
+        leaves: true,
+        ..Default::default()
+    };
     let mut previous = usize::MAX;
     for zone in [0., 0.35, 1.] {
         f.canopy.basal_shedding = zone;
@@ -338,18 +342,28 @@ fn rosemary_axils_follow_basal_retention_at_every_detail() {
         let outputs = build(&f, req).unwrap().outputs;
         let flowers = outputs.organ.unwrap().instances;
         let leaves = outputs.leaves.unwrap().instances;
-        assert!(flowers.len() > 0 && flowers.len() < previous, "{zone} {}", flowers.len());
+        assert!(
+            flowers.len() > 0 && flowers.len() < previous,
+            "{zone} {}",
+            flowers.len()
+        );
         previous = flowers.len();
         let tol = leaves.reference.step().length() + flowers.reference.step().length();
         let mut seats: Vec<_> = (0..leaves.len()).map(|i| leaves.position(i)).collect();
-        seats.sort_by(|a,b| a.y.total_cmp(&b.y));
+        seats.sort_by(|a, b| a.y.total_cmp(&b.y));
         for i in 0..flowers.len() {
             let p = flowers.position(i);
             let first = seats.partition_point(|s| s.y < p.y - tol);
-            assert!(seats[first..].iter().take_while(|s| s.y <= p.y + tol).any(|s| s.distance(p) < tol));
+            assert!(seats[first..]
+                .iter()
+                .take_while(|s| s.y <= p.y + tol)
+                .any(|s| s.distance(p) < tol));
         }
         req.detail.foliage_prefix = 0.17;
         let thin = build(&f, req).unwrap().outputs.organ.unwrap().instances;
-        assert!(thin.leaves == flowers.leaves, "bud positions changed at zone {zone}");
+        assert!(
+            thin.leaves == flowers.leaves,
+            "bud positions changed at zone {zone}"
+        );
     }
 }

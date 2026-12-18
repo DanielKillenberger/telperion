@@ -68,7 +68,16 @@ pub(crate) fn taper(tree: &mut Tree, input: &PlanInput) -> Result<()> {
     if let Some(carried) = tree.carried.as_ref() {
         reach.resize(tree.nodes.len(), 0f32);
         let prepared = stage::prepare(tree, input, Request::drawn(), false)?;
-        drawn::carried_sprays(tree, carried, input, &prepared, 1., None, Some(&mut reach), None)?;
+        drawn::carried_sprays(
+            tree,
+            carried,
+            input,
+            &prepared,
+            1.,
+            None,
+            Some(&mut reach),
+            None,
+        )?;
     }
     for (i, tip) in free.into_iter().enumerate() {
         if !tip || !tree.leafy_ends[i] {

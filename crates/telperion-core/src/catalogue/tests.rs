@@ -193,6 +193,17 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // Margin roll and underside pubescence follow on 431 and 432. Form, canopy and bloom append 433 through 439.
     let expected: Vec<u16> = (0..=439).filter(|r| !(13..=15).contains(r)).collect();
     assert_eq!(ranks, expected);
+    for (wire, path) in [
+        (433, "/traits/form/basalBudRelease"),
+        (434, "/traits/form/basalDecumbency"),
+        (435, "/canopy/axillaryFlush"),
+        (436, "/canopy/apicalTuft"),
+        (437, "/canopy/basalShedding"),
+        (438, "/bloom/flowering"),
+        (439, "/bloom/axillaryShare"),
+    ] {
+        assert_eq!(entry(path).unwrap().info().wire, wire, "{path}");
+    }
 }
 
 /// Every live catalogue row names at least one stage that reads it; only the
