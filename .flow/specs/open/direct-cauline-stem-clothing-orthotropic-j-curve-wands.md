@@ -39,3 +39,29 @@ Comparing the operator's rosemary photograph (`/home/daniel/Projects/telperion/.
 - Zero species branches, zero renderer shader forks, and zero fallback paths.
 - Strictly dormant at default (`0.0`) so all 12 shipped presets remain byte-identical.
 - Ordered `after: #1` so direct cane spans immediately inherit unified end-to-end span tiling with zero clumping.
+
+## Decision Context
+
+On 18 Dec 2026 the host approved wires 440–442 in the order above and the 0.02 floor on wire 66. Direct foliage uses the real nodes between the first and last chord of a living bearer. Each eligible chord receives the direct share and the existing twig weights take the complement. Normalizing whole groups to one would lose the length capacity of a multi-chord shoot at onset. Opposite pairs recede together. Mixed bloom tips stay ordered by branch.
+
+The host approved the projected upward turn at 8 per metre, upper-side bud weighting of 0.45 and lift along the twig with reduced plagiotropy. Both spiral and paired needles open toward 80 degrees, falling to 30 degrees at their tips. The host selected a continuous shift of existing rows toward an elliptical end below 0.2. No renderer or species branch changed.
+
+The host assigned this build to Astra 6.3 for generator and visual work. The host coordinates independent visual QA after Piniburger review and hosted CI. The draft stays open for operator inspection and the full local gate runs at landing.
+
+## Friction
+
+[Three reports](../evidence/direct-cauline-stem-clothing-orthotropic-j-curve-wands/FRICTION.md) cover an interrupted local compile, the ordering needed for bloom lookup and unavailable adapters. Split the local checks, retain the branch ordering assertion and probe the headless Chromium shell with Vulkan before Studio captures. Local machine setup needs no product change.
+
+## Digest
+
+Young woody stems can carry foliage directly and turn upward as laterals grow. [Measurements and study sheets](../evidence/direct-cauline-stem-clothing-orthotropic-j-curve-wands/RESULT.md) compare seeds 1 and 7 to the references.
+
+| Requirement | Draft evidence |
+|---|---|
+| R1 | Direct and lateral span sweep, fit threshold and tip coverage. |
+| R2 | 13%, 35% and 51% of terminal lateral length at 75 degrees or steeper. |
+| R3 | Spiral and paired angle sweep, tip closure, normals and edge winding. |
+| R4 | Twelve native stills and live Studio. Host owns independent visual QA. |
+| R5 | Twelve identical outputs, ABBA, guards and package budgets. Review and CI tracked on the draft. |
+
+The study stays outside the shipped catalogue. No renderer changes or merge authorization.
