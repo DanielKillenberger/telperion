@@ -132,7 +132,7 @@ fn site_window(tag: u32, along: f32) -> vec2<u32> {
 
 fn fillet_word(i: u32) -> f32 { return sections[i]; }
 
-fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, site: vec2<u32>, fillet: u32, chart: ptr<function, vec3f>) -> array<vec3<f32>, 2> {
+fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, aerial: bool, site: vec2<u32>, fillet: u32, chart: ptr<function, vec3f>) -> array<vec3<f32>, 2> {
     let c = cos(angle);
     let s = sin(angle);
     let radial = p.normal * c + p.binormal * s;
@@ -167,7 +167,7 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
     var turn = flute_turn;
     var oval_scale = 1.0;
     // Gravity / root-buttress ellipse and angular derivative, as in section::oval.
-    let load_factor = select(oval_load(p.radius), root_oval_load(p.radius, p.centre.y), is_root);
+    let load_factor = select(select(oval_load(p.radius), root_oval_load(p.radius, p.centre.y), is_root), 0.0, aerial);
     if (load_factor > 0.0) {
         oval_scale = inverseSqrt(1.0 + load_factor * around.y * around.y);
         let derivative = load_factor * around.y * radial.y * oval_scale * oval_scale * oval_scale;
@@ -307,7 +307,7 @@ fn emit_ring(r: u32,lane:u32) {
                 let turn=load*around.y*rad.y*oval*oval+f.y;
                 at=array(p.centre+rad*(oval*f.x),normalize(rad-around*turn-tangent(p)*(f.z*oval)));
             } else {
-                at = tube_vertex(p, angle, slope, is_trunk, is_root, sites, fillet, &chart);
+                at = tube_vertex(p, angle, slope, is_trunk, is_root, (flags & 256u) != 0u, sites, fillet, &chart);
             }
             if (socket.weight>0.0) {
                 let rate=TAU*MAX_SPIRAL_TURNS*cfg.spiral_grain/max(cfg.height,1e-6);

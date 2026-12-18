@@ -111,39 +111,52 @@ fn apply_scale(tree: &mut Tree, scale: f64) {
     }
 }
 
+/// The compressed internodes at the foot cannot express the lateral
+/// excursions of a fully extended shoot. Ease lean in with actual rise,
+/// tangent to the buried stem at the soil. The integral of the growth
+/// course reaches half the potential rise when establishment finishes.
+fn established_position(p: Vec3, foot: Vec3, rise: f64, years: f64) -> Vec3 {
+    let y = (p.y - rise * waited(years, p.y / rise)).max(0.);
+    let lean = smoothstep(0., 0.5 * rise * years, y);
+    Vec3::new(
+        foot.x + (p.x - foot.x) * lean,
+        y,
+        foot.z + (p.z - foot.z) * lean,
+    )
+}
+
 /// Lower and narrow an establishing apical-rosette stem (dormant when off).
 fn apply_rosette_establishment(
     tree: &mut Tree,
     canopy: &CanopyParams,
     traits: &Traits,
+    stem_height: f64,
 ) -> Result<()> {
     if canopy.rosette_fronds <= 0.0 || canopy.frond_establishment <= 0.0 || tree.nodes.len() <= 1 {
         return Ok(());
     }
     let (years, early) = (canopy.frond_establishment, canopy.frond_early_share);
     let rise = traits.shoot_max_m.max(1e-3);
-    let mut lowering = try_vec(tree.nodes.len(), 0.0_f64, "skeleton")?;
-    for i in 1..tree.nodes.len() {
-        if tree.nodes[i].stem {
-            let h = tree.nodes[i].position.y.max(0.0);
-            let t = h / rise;
-            let drop = rise * waited(years, t);
-            let f = establishment(early, years, t);
-            let (r, sr) = (tree.nodes[i].radius, tree.nodes[i].start_radius);
-            tree.nodes[i].radius = (r * f).max(r.min(2e-4));
-            tree.nodes[i].start_radius = (sr * f).max(sr.min(2e-4));
-            let y_new = (h - drop).max(0.0);
-            lowering[i] = h - y_new;
-            tree.nodes[i].position.y = y_new;
+    // Fronds retain their size at emergence. The living stem widens all
+    // the way to the soil as the crown establishes.
+    let girth = establishment(early, years, stem_height / rise);
+    let widen = |r: f64| (r * girth).max(r.min(2e-4));
+    let foot = tree.nodes[0].position;
+    let mut offsets = try_vec(tree.nodes.len(), Vec3::ZERO, "skeleton")?;
+    for (i, node) in tree.nodes.iter_mut().enumerate().skip(1) {
+        if node.stem {
+            node.radius = widen(node.radius);
+            node.start_radius = widen(node.start_radius);
+            let p = established_position(node.position, foot, rise, years);
+            offsets[i] = p - node.position;
+            node.position = p;
         } else {
-            let drop = tree.nodes[i].parent.map_or(0.0, |p| lowering[p as usize]);
-            tree.nodes[i].position.y -= drop;
-            lowering[i] = drop;
+            offsets[i] = node.parent.map_or(Vec3::ZERO, |p| offsets[p as usize]);
+            node.position += offsets[i];
         }
     }
     if tree.nodes[1].stem {
-        let r0 = tree.nodes[0].radius;
-        let g0 = (r0 * establishment(early, years, 0.0)).max(r0.min(2e-4));
+        let g0 = widen(tree.nodes[0].radius);
         tree.nodes[0].radius = g0;
         tree.nodes[0].start_radius = g0;
     }
@@ -1096,7 +1109,7 @@ fn convert_parts(
     } else {
         0.0
     };
-    apply_rosette_establishment(&mut tree, canopy, traits)?;
+    apply_rosette_establishment(&mut tree, canopy, traits, pre_rosette_max_y)?;
     if pre_rosette_max_y > 0.0 {
         let post_rosette_max_y = tree
             .nodes
@@ -1111,6 +1124,7 @@ fn convert_parts(
         let r_ref = tree.nodes[0].radius * collar.wood_radius;
         tree.basal_maturity = Some(smoothstep(0.04, 0.20, max_basal_eff_r / r_ref.max(1e-6)));
     }
+    let stem_foot = tree.nodes[0].position;
     apply_scale(&mut tree, scale);
     super::storage::tissue(arena, &mut tree, &seg_first_node, &seg_tip_node, age, scale);
     apply_writhe_bias(&mut tree, bias, seed);
@@ -1130,13 +1144,49 @@ fn convert_parts(
     } else {
         tree.nodes[0].radius * collar.wood_radius
     };
-    tree.roots = crate::pipeline::roots::layout_roots(
-        &tree,
-        &traits.roots,
-        traits.coarse_root_ratio,
-        &collar,
-        seed,
-    )?;
+    tree.roots = if traits.roots.adventitious_rooting > 0. && traits.coarse_root_ratio > 0. {
+        use crate::pipeline::roots::aerial;
+        let spans = segs.iter().enumerate().filter_map(|(i, s)| {
+            (seg_first_node[i] != u32::MAX).then(|| aerial::Span {
+                frame: arena.root_frames.get(i).map(|ends| {
+                    ends.map(|p| {
+                        let mut q = to_yup(p.map(f64::from));
+                        if pre_rosette_max_y > 0. && tree.nodes[seg_first_node[i] as usize].stem {
+                            q = established_position(
+                                q,
+                                stem_foot,
+                                traits.shoot_max_m.max(1e-3),
+                                canopy.frond_establishment,
+                            );
+                        }
+                        q * scale
+                    })
+                }),
+                first: seg_first_node[i],
+                last: seg_tip_node[i],
+                key: s.key,
+                order: s.order,
+                years: (f64::from(age) - f64::from(s.birth_year) + season.shoot_elong - 1.).max(0.),
+            })
+        });
+        aerial::grow(
+            &tree,
+            &traits.roots,
+            traits.coarse_root_ratio,
+            &collar,
+            seed,
+            spans,
+            crate::pipeline::roots::flat_ground,
+        )?
+    } else {
+        crate::pipeline::roots::layout_roots(
+            &tree,
+            &traits.roots,
+            traits.coarse_root_ratio,
+            &collar,
+            seed,
+        )?
+    };
     Ok(tree)
 }
 

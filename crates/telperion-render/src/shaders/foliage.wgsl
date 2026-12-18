@@ -178,7 +178,7 @@ fn vertex(
         let seat = select(placement[3].xyz, centre, organ);
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
-        let xform = blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z);
+        let xform = blend_far_wind(seat, eval_bearer(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z);
         if (!organ && !stalk
             && !skin // FRUIT
         ) {

@@ -418,3 +418,69 @@ fn links_name_each_limb_parent_before_it_and_its_order() {
     }
     assert!(orders[1] > 0 && orders[2] > 0, "boughs and their branches");
 }
+
+#[test]
+fn aerial_wood_rides_its_bearer_and_pins_its_foot() {
+    let mut f = Preset::OregonWhiteOak.parameters();
+    f.age = 28.;
+    f.traits.roots.adventitious_rooting = 1.;
+    f.traits.roots.aerial_persistence = 1.;
+    let built = mesh::drawn(&f).unwrap();
+    let mut solver = WindSolver::default();
+    solver.set_tree(&built.curve, built.motion, built.bounds, None, None);
+    for step in 1..=120 {
+        solver.advance(step as f32 / 30.0, 1., 0.35, 0.8);
+    }
+    let mut moving = false;
+    for (i, run) in built
+        .curve
+        .runs
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.aerial)
+    {
+        let limb = solver.run_to_limb()[i];
+        let parent = solver.run_to_limb()[run.parent as usize];
+        let points = built.curve.run_points(run);
+        if points.last().unwrap().centre.y > 0. {
+            continue;
+        }
+        assert_ne!(limb, parent);
+        assert_eq!(solver.poses()[parent as usize].bend[3], 0.);
+        assert!(solver.poses()[limb as usize].bend[3] > 0.);
+        for p in points {
+            let v = [p.centre.x as f32, p.centre.y as f32, p.centre.z as f32];
+            let at = solver.deform(limb, v).unwrap().0;
+            if p.along == points[0].along {
+                assert_eq!(at, solver.deform(parent, v).unwrap().0);
+            }
+            if v[1] <= 0. {
+                assert_eq!(at, v);
+            }
+            if p.along == points[0].along && !built.curve.runs[run.parent as usize].trunk {
+                moving |= (at[0] - v[0]).abs() + (at[2] - v[2]).abs() > 0.001;
+            }
+        }
+    }
+    let foot = solver
+        .poses()
+        .iter()
+        .position(|pose| pose.bend[3] > 0.)
+        .unwrap();
+    solver.reset();
+    solver.apply_strike(0, 0.1, [1., 0., 0.], 6., 0.).unwrap();
+    assert!(solver.touched());
+    for i in 1..=6000 {
+        solver.advance(i as f32 / 60., 0., 0., 0.);
+        if !solver.touched() {
+            break;
+        }
+    }
+    assert!(
+        !solver.touched(),
+        "passive supports hold no residual impulse"
+    );
+    solver.isolate_limbs(&[foot as u32], None).unwrap();
+    assert_eq!(solver.poses()[foot].bend[3], 0.);
+    assert!(moving);
+}

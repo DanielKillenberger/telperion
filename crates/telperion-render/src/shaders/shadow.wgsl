@@ -98,7 +98,7 @@ fn foliage(
         let seat = placement[3].xyz;
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
-        let xform = blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), light.motion_gust.yzw, light.caster.z);
+        let xform = blend_far_wind(seat, eval_bearer(seat, limbs[l_idx]), light.motion_gust.yzw, light.caster.z);
         world = vec4<f32>(xform.pos + qrot(xform.rot, world.xyz - seat), 1.0);
     }
     let uv = vec2f(coord.x,0.5 + 0.5*coord.y);

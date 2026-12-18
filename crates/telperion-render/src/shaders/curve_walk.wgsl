@@ -347,6 +347,7 @@ struct Walk {
     ribbon_start: u32,   // vertex indices, and its sides
     sides: u32,
     trunk: bool,         // the cluster is a trunk's run's
+    aerial: bool,
     root: bool,          // the cluster is a surface root run's
     run: u32,
 };
@@ -415,6 +416,7 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
     }
     if ((*w).trunk) { flags |= TRUNK; }
     if ((*w).root) { flags |= ROOT; }
+    if ((*w).aerial) { flags |= 256u; }
     if (write && base.x + (*w).counts.x < cfg.ring_budget) {
         let previous = vec3((*w).tube_start, (*w).sides, (*w).ribbon_start);
         put_record(base.x + (*w).counts.x, ring, flags, vec3(v, t, r), previous, (*w).run);
@@ -434,7 +436,7 @@ fn push(w: ptr<function, Walk>, ring: Ring, held: bool, write: bool, base: vec4<
     (*w).pending = ring;
 }
 
-fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_root: bool) -> Ring {
+fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_root: bool, aerial: bool) -> Ring {
     var r: Ring;
     r.p = p;
     r.slope = slope;
@@ -445,7 +447,7 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_ro
     var oval = 0.0;
     if (!shaped) {
         let tilt = p.normal.y * p.normal.y + p.binormal.y * p.binormal.y;
-        let load = select(oval_load(p.radius), root_oval_load(p.radius, p.centre.y), is_root);
+        let load = select(select(oval_load(p.radius), root_oval_load(p.radius, p.centre.y), is_root), 0.0, aerial);
         oval = load * tilt;
         if (is_trunk && cfg.collar_count > 0u) {
             let ab = cfg_buttress_amp_bend(p.centre.y, p.radius);
@@ -467,6 +469,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     let c = cluster(i);
     w.trunk = (c.flags & 8u) != 0u;
     w.root = (c.flags & 16u) != 0u;
+    w.aerial = w.root && (c.flags & 64u) != 0u;
     w.run = c.run;
     if (CAMBIAL_SITES && (c.flags & 160u) != 0u) {
         w.site = select(0x80000000u, 0xc0000000u, (c.flags & 128u) != 0u) | (c.flags >> 8u);
@@ -475,7 +478,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     var held = false;
     if ((c.flags & 4u) != 0u) {
         for (var k = 0u; k < c.count; k++) {
-            var r = ring_at(point(c.first + k), slope(c.first + k, c.run_first, c.run_count,false), error, true, false, false);
+            var r = ring_at(point(c.first + k), slope(c.first + k, c.run_first, c.run_count,false), error, true, false, false, false);
             r.section = c.flags >> 8u;
             r.index = k;
             r.samples = c.count;
@@ -555,7 +558,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                     pt.radius=m.x;
                     dr=m.y;
                 }
-                var r=ring_at(pt,dr,error,false,w.trunk,w.root);
+                var r=ring_at(pt,dr,error,false,w.trunk,w.root,w.aerial);
                 if (t>0.0 && t<=start && socket.weight>0.0) {r.index=0x80000000u|base.x;}
                 if (amp>0.0 && t>start) {
                     r.sides=sides(pt.radius*pixels_at(pt.centre),half,1.7,0.0);
@@ -572,7 +575,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 held=true;
             }
             if(kb==last){
-                let endpoint=ring_at(b,sb,error,false,w.trunk,w.root);
+                let endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial);
                 if (abs(len)>=1e-8 && w.pending.tube) {
                     let bands=tip_bands(rho1,len);
                     // All the bands share the endpoint polygon. Count the

@@ -36,6 +36,7 @@ fn wood(runs: u32, points: u32) -> Curve {
             first: r * points,
             count: points,
             trunk: r == 0,
+            aerial: false,
             root: false,
             parent: u32::MAX,
             section: None,

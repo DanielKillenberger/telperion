@@ -45,6 +45,7 @@ fn synthetic_curve(run_points: usize, radius: f64, trunk: bool) -> Curve {
             first: 0,
             count: run_points as u32,
             trunk,
+            aerial: false,
             root: false,
             parent: u32::MAX,
             section: None,
@@ -720,6 +721,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 count: 2,
                 largest_radius: 0.35,
                 trunk: true,
+                aerial: false,
                 root: false,
                 parent: u32::MAX,
                 section: None,
@@ -729,6 +731,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 count: 2,
                 largest_radius: 0.005,
                 trunk: false,
+                aerial: false,
                 root: false,
                 parent: 1,
                 section: None,
@@ -1102,6 +1105,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
             count: 2,
             largest_radius: 0.10,
             trunk: false,
+            aerial: false,
             root: false,
             parent: u32::MAX,
             section: None,
@@ -1222,6 +1226,7 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
             count: 3,
             largest_radius: r_bot,
             trunk,
+            aerial: false,
             root: false,
             parent: u32::MAX,
             section: None,
@@ -1524,6 +1529,7 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
             count: 2,
             largest_radius: 0.030,
             trunk: false,
+            aerial: false,
             root: false,
             parent: u32::MAX,
             section: None,
@@ -1830,6 +1836,7 @@ fn a_fine_shoots_bend_survives_the_detail_pack() {
         first,
         count,
         trunk: false,
+        aerial: false,
         root: false,
         parent: u32::MAX,
         section: None,
@@ -1890,6 +1897,27 @@ fn measure_detail_pack() {
 }
 
 #[test]
+fn aerial_round_wood_survives_forest_wire_and_pack() {
+    use crate::forest::wire::{decode_tree_mesh, encode_tree_mesh};
+    use telperion_core::{mesh, presets::Preset};
+    let mut f = Preset::DatePalm.parameters();
+    f.age = 11.;
+    f.traits.roots.adventitious_rooting = 1.;
+    let built = mesh::drawn(&f).unwrap();
+    let (decoded, _) = decode_tree_mesh(&encode_tree_mesh(&built).unwrap()).unwrap();
+    assert_eq!(decoded.curve.runs, built.curve.runs);
+    assert_eq!(decoded.curve.fillets, built.curve.fillets);
+    assert!(decoded.curve.collars.is_empty());
+    for coarse in [true, false] {
+        let (_, segs) = pack_tree_curve(&decoded.curve, coarse);
+        assert!(segs.iter().any(|s| s.flags & 136 == 136));
+        assert!(segs
+            .iter()
+            .all(|s| (s.flags & 8 != 0) == (s.flags & 136 == 136)));
+    }
+}
+
+#[test]
 fn shoot_links_preserve_bearer_only_on_private_detail_pages() {
     let mut curve = synthetic_curve(3, 0.02, true);
     for (i, p) in curve.points.iter_mut().enumerate() {
@@ -1913,6 +1941,7 @@ fn shoot_links_preserve_bearer_only_on_private_detail_pages() {
         parent: 0,
         trunk: false,
         root: false,
+        aerial: false,
         section: None,
     });
     let (pts, segs) = pack_detail_tree_curve(&curve, &[]);
@@ -1970,6 +1999,7 @@ fn shoot_links_keep_a_short_turn_that_a_chord_would_drop() {
         count: 3,
         trunk: false,
         root: false,
+        aerial: false,
         parent: 0,
         section: None,
         largest_radius: 0.002,
@@ -1991,4 +2021,45 @@ fn shoot_links_keep_a_short_turn_that_a_chord_would_drop() {
     tree.points[6].along = tree.points[5].along + 0.095;
     assert_eq!(tree.shoot_links()[1], 0);
     assert_eq!(pack_detail_tree_curve(&tree, &[]).1.len(), 4);
+}
+
+#[test]
+fn mixed_aerial_and_surface_roots_leave_links_to_crown_shoots() {
+    let mut curve = synthetic_curve(2, 0.12, true);
+    for (root, aerial) in [(true, false), (true, true), (false, false)] {
+        let first = curve.points.len();
+        curve.points.extend_from_within(0..2);
+        for p in &mut curve.points[first..] {
+            p.radius = 0.01;
+            p.along += 0.5;
+        }
+        curve.runs.push(CurveRun {
+            first: first as u32,
+            count: 2,
+            trunk: false,
+            root,
+            aerial,
+            parent: 0,
+            section: None,
+            largest_radius: 0.01,
+        });
+    }
+
+    let kinds = |segs: &[CurveSegmentGpu]| segs.iter().map(|s| s.flags & 136).collect::<Vec<_>>();
+    let (public, spans) = pack_tree_curve(&curve, true);
+    assert_eq!(kinds(&spans), [0, 8, 136, 0]);
+    assert_eq!(public.len(), 8);
+    assert!(sites::valid_tail(&[], &spans));
+
+    let (detail, segs) = pack_detail_tree_curve(&curve, &[]);
+    assert_eq!(kinds(&segs), [0, 8, 136, 128]);
+    assert_eq!(&detail[9][..4], &[0, 0, 0, 0x8000_0001]);
+    assert!(!sites::valid_tail(&detail[8..], &segs));
+
+    curve.runs.pop();
+    curve.points.truncate(6);
+    let (roots, segs) = pack_detail_tree_curve(&curve, &[]);
+    assert_eq!(kinds(&segs), [0, 8, 136]);
+    assert_eq!(roots.len(), 6);
+    assert!(sites::valid_tail(&[], &segs));
 }

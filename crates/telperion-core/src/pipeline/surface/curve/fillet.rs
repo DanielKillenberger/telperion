@@ -246,7 +246,7 @@ impl Curve {
         let mut indices = std::collections::BTreeMap::new();
         for id in ordered {
             let run = &self.runs[id];
-            if run.root
+            if (run.root && !run.aerial)
                 || run.trunk
                 || run.section.is_some()
                 || run.count < 2
@@ -408,7 +408,8 @@ impl Surface<'_> {
             angle,
             slope,
             self.run.trunk,
-            false,
+            self.run.root,
+            self.run.aerial,
             CambialSite::on(&self.curve.sites, self.run.first),
             self.curve.fillet(self.run.first),
         )

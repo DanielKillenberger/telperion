@@ -37,6 +37,7 @@ pub fn ramp() -> TreeMesh {
         first: 0,
         count: rings,
         trunk: false,
+        aerial: false,
         root: false,
         parent: u32::MAX,
         section: None,

@@ -151,6 +151,7 @@ fn forest_filleted_exit_accepts_parent_normal_at_weld() {
         largest_radius,
         parent: if trunk { u32::MAX } else { 0 },
         section: None,
+        aerial: false,
         root: false,
     };
     let mut pts = vec![
@@ -268,6 +269,41 @@ fn storage_lip_carries_maturity_without_setting_the_hinge() {
 }
 
 #[test]
+fn aerial_round_section_matches_analytic_cpu_profile_on_forest_device() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    // A horizontal emergence exposes the entire vertical section to the oval
+    // rule. A vertical drop alone would hide a mistaken surface-root flag.
+    let mut curve = synthetic_curve(2, 0.12, false);
+    curve.runs[0].root = true;
+    curve.runs[0].aerial = true;
+    for (i, p) in curve.points.iter_mut().enumerate() {
+        p.centre = Vec3::new(i as f64 - 0.5, 2., 0.);
+        p.radius = 0.12;
+        p.along = i as f64;
+        p.normal = Vec3::Y;
+        p.binormal = Vec3::Z;
+    }
+    let raw = vertices(&gpu, &curve);
+    let mut checked = 0;
+    for v in bytemuck::cast_slice::<_, f32>(&raw).chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize) {
+        if v[8] <= 0. {
+            continue;
+        }
+        let (s, c) = v[7].sin_cos();
+        // Forest adjusts the polygon radius for its side count. Compare
+        // against that radius in the same bark chart as the emitter.
+        assert!(
+            (v[8] - 0.12).abs() < 0.01 && (v[1] - 2. - v[8] * c).hypot(v[2] - v[8] * s) < 0.001
+        );
+        assert!(v[4] * c + v[5] * s >= 0.999);
+        checked += 1;
+    }
+    assert!(checked >= 6);
+}
+
+#[test]
 fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         return;
@@ -297,6 +333,7 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
         parent: u32::MAX,
         largest_radius: 0.02,
         root: false,
+        aerial: false,
         section: None,
     };
     let branch = CurveRun {

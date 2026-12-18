@@ -29,6 +29,7 @@ fn scaffold() -> Tree {
         });
     }
     tree.roots.push(RootRun {
+        bearer: None,
         parent: None,
         collar: Some(RootCollar {
             azimuth: 0.45,

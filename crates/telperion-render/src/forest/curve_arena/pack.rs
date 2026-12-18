@@ -30,7 +30,8 @@ pub(crate) const SEGMENT_BYTES: u64 = size_of::<CurveSegmentGpu>() as u64;
 const FLAG_ROOT: u32 = 1;
 const FLAG_TRUNK: u32 = 2;
 const FLAG_FINE_TWIG: u32 = 4;
-const FLAG_SURFACE_ROOT: u32 = 8;
+pub(super) const FLAG_SURFACE_ROOT: u32 = 8;
+const FLAG_AERIAL: u32 = 128;
 pub(in crate::forest) const FLAG_TRUNK_COLLARS: u32 = 16;
 const MAX_LOCAL_LIMB: u32 = 0x00FF_FFFF;
 
@@ -323,6 +324,9 @@ pub(crate) fn pack_tree_curve(
         }
         if run.root {
             flags |= FLAG_SURFACE_ROOT;
+            if run.aerial {
+                flags |= FLAG_AERIAL;
+            }
         }
         flags |= directory.add(segments.len(), kept.len() - 1, sites, fillet);
         for k in 0..(kept.len() - 1) as u32 {
@@ -439,6 +443,9 @@ fn pack_full_curve(
         }
         if run.root {
             flags |= FLAG_SURFACE_ROOT;
+            if run.aerial {
+                flags |= FLAG_AERIAL;
+            }
         }
 
         if is_fine {
@@ -467,7 +474,7 @@ fn pack_full_curve(
     }
     let tail = points.len();
     directory.append(&mut points, &mut segments);
-    if segments.iter().any(|s| s.flags & super::sites::SHOOT != 0) {
+    if segments.iter().any(|s| super::sites::is_shoot(s.flags)) {
         super::sites::append_links(curve, &ranges, links, tail, &mut points, &mut segments);
     }
     (points, segments)

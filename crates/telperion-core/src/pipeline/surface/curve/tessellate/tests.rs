@@ -33,6 +33,7 @@ fn twig() -> (Curve, impl Fn(Vec3) -> Option<f64>) {
         first: 0,
         count: count as u32,
         trunk: false,
+        aerial: false,
         root: false,
         parent: u32::MAX,
         section: None,
@@ -526,7 +527,7 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
         tube: true,
     };
     let mut mesh = Tessellation::default();
-    curve.polygon(&ring, false, true, 0, &mut mesh);
+    curve.polygon(&ring, false, true, false, 0, &mut mesh);
     assert_eq!(mesh.radii.len(), 16);
     for k in 0..16 {
         let expected_angle = (std::f64::consts::TAU * k as f64 / 16.0) as f32;
@@ -643,6 +644,7 @@ fn a_ribbons_edges_stand_at_the_stroke() {
         first: 0,
         count: 2,
         trunk: false,
+        aerial: false,
         root: false,
         parent: u32::MAX,
         section: None,
@@ -695,6 +697,7 @@ fn structural_exit_meets_parent_with_its_normal() {
         largest_radius,
         parent: if trunk { u32::MAX } else { 0 },
         section: None,
+        aerial: false,
         root: false,
     };
     let mut points = vec![
@@ -718,6 +721,7 @@ fn structural_exit_meets_parent_with_its_normal() {
             shape: None,
             tube: true,
         },
+        false,
         false,
         false,
         2,
@@ -748,6 +752,7 @@ fn resolved_shoot_returns_to_its_bearer_and_closes_on_axis() {
         parent: if trunk { u32::MAX } else { 0 },
         section: None,
         root: false,
+        aerial: false,
     };
     let curve = Curve::of_runs(
         vec![
@@ -838,6 +843,7 @@ fn resolved_shoot_is_monotone_at_nodes_and_a_continuation_has_no_bud() {
             parent,
             largest_radius: p.radius,
             root: false,
+            aerial: false,
             trunk: false,
             section: None,
         });
@@ -971,6 +977,7 @@ fn resolved_shoot_at_the_end_of_a_thick_leader_needs_no_bearer_link() {
             count: 48,
             trunk: true,
             root: false,
+            aerial: false,
             section: None,
             largest_radius: 0.043,
             parent: u32::MAX,

@@ -37,6 +37,7 @@ pub(super) struct Plan {
     /// Whether it is a surface root run, exempt from the `y = 0` clamp and
     /// shaped by the root oval rule.
     pub(super) root: bool,
+    pub(super) aerial: bool,
 }
 
 impl Curve {
@@ -96,7 +97,9 @@ impl Curve {
             if !shaped {
                 // For projected load L, both angular derivatives of the
                 // unit polar ellipse are bounded in length by 1 + L.
-                let load = if run.root {
+                let load = if run.aerial {
+                    0.
+                } else if run.root {
                     super::super::super::section::root_oval_load(point.radius, point.centre.y)
                 } else {
                     super::super::super::section::oval_load(point.radius, self.furrow_depth)
@@ -150,6 +153,7 @@ impl Curve {
                 first: run.first,
                 trunk: run.trunk,
                 root: run.root,
+                aerial: run.aerial,
             }));
         }
         // Standalone calibration curves have no botanical termination.
@@ -325,6 +329,7 @@ impl Curve {
             first: run.first,
             trunk: run.trunk,
             root: run.root,
+            aerial: run.aerial,
         }))
     }
 

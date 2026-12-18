@@ -7,6 +7,11 @@ pub(in crate::forest) const FLAG_SITES: u32 = 32;
 
 pub(super) const SHOOT: u32 = 128;
 
+// Bit 7 marks round aerial wood on roots and private shoot links elsewhere.
+pub(super) fn is_shoot(flags: u32) -> bool {
+    flags & (super::pack::FLAG_SURFACE_ROOT | SHOOT) == SHOOT
+}
+
 // A run adds exactly one more point than it adds segments. Thus
 // p0-first_p0-local_segment indexes a dense table even after relocation.
 // Re-locate each original bearer span on the simplified point sequence.
@@ -110,7 +115,7 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
     }
     let has = |s: &CurveSegmentGpu| s.flags & FLAG_SITES != 0;
     let Some(header) = tail.first() else {
-        return !segments.iter().any(|s| s.flags & (FLAG_SITES | SHOOT) != 0);
+        return !segments.iter().any(|s| has(s) || is_shoot(s.flags));
     };
     let count = header[1] as usize;
     if header[0] as usize != tail.len() || count == 0 || count >= tail.len() {
@@ -158,7 +163,7 @@ pub(in crate::forest) fn valid_tail(tail: &[CurvePointGpu], segments: &[CurveSeg
     next == tail.len()
         && header[2] == 0
         && !segments[last..].iter().any(has)
-        && !segments.iter().any(|s| s.flags & SHOOT != 0)
+        && !segments.iter().any(|s| is_shoot(s.flags))
 }
 
 // Forest emits endpoint rings. Merge the smooth profile's landmarks
