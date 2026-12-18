@@ -2497,6 +2497,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Normalize the opposite leaf share for both blade sizes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
     "site": "if base . indices [ strip . start ] as usize > = start + 10 {",
     "classification": "algorithm",
     "reason": "A petiole strip already copied beyond the connector's ten vertices remains attached when a fascicle joins a spray. This checks mesh layout and limits no population."
@@ -2527,9 +2533,33 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". max ( 1 )",
+    "site": ". max ( 1 . )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "Positive denominator for the fraction of a spiral along the shoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". max ( 1 . )",
+    "classification": "numeric",
+    "reason": "Positive denominator for the fraction of paired nodes along the shoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "The last partial blade stays at or below the shoot tip."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A fractional last blade grows to full length as its share reaches one."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A developing pair shares a position within the shoot."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",

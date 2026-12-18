@@ -486,6 +486,7 @@ fn build_conifer_frond(
     spacing: f64,
     scale_appress: f64,
     spray_flatten: f64,
+    opp: f64,
 ) -> Result<(Element, f64)> {
     // `base.levels[0]` is a 1-ring needle (8 tris) for hero/far LOD;
     // `base.levels[1]` keeps both t=0.2 and t=0.8 rings (16 tris) so close-up
@@ -525,7 +526,13 @@ fn build_conifer_frond(
     // Keep needle length and axial density when the shoot shrinks.
     let shoot_len = 0.140 + 0.015 * d_c;
     let fit = (spacing / shoot_len).min(1.);
-    let n_needles = ((100.0 + 44.0 * d_c) * fit).round() as usize;
+    let len = fit * shoot_len;
+    // Keep the spiral's identities as stations pair. The last fractional
+    // blade dwindles to zero before it leaves the shoot.
+    let spiral = ((100.0 + 44.0 * d_c) * fit).round();
+    let pairs = (len / 0.006).round() + 1.;
+    let count = spiral + opp * (2. * pairs - spiral);
+    let n_needles = count.ceil() as usize;
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
     // Every needle, the mid level's every third again and the far level's
@@ -541,10 +548,10 @@ fn build_conifer_frond(
     let mut axis_length = 0.0_f64;
     let golden = 2.399963229728653_f64;
 
-    let sa = scale_appress;
-    let sf = spray_flatten;
+    // Fold lateral pinnae onto the rachis before releasing their sheaths.
+    let sa = scale_appress * (1. - opp);
+    let sf = spray_flatten * (1. - opp);
     let pinna_mix = sf * sa;
-    let len = fit * shoot_len;
     // Measure actual element axial and lateral extent so imbricate pinnae
     // maintain continuous shingle overlap and matched green shoot-core radius
     // with zero detached gaps at any element size.
@@ -592,10 +599,9 @@ fn build_conifer_frond(
     let core_r = base_hw * 0.48 * (1.0 - (1.0 - sa) * (1.0 - sa));
 
     for i in 0..n_needles {
-        let k = key_mix(0x5350_5255, i as u64, n_needles as u64, 0x4E44);
-        let f = (i as f64) / ((n_needles - 1).max(1) as f64);
-        let jitter_y =
-            (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * 0.90 * (shoot_len / (n_needles as f64));
+        let k = key_mix(0x5350_5255, i as u64, spiral as u64, 0x4E44);
+        let f = ((i as f64) / (count - 1.).max(1.)).min(1.);
+        let jitter_y = (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * 0.90 * (shoot_len / count);
         let y_pos = 0.003 + f * len + fit * jitter_y;
         // Start phase at +PI/2 so needle 0 is naturally an upper-combed needle.
         let raw_phi = std::f64::consts::FRAC_PI_2
@@ -627,6 +633,27 @@ fn build_conifer_frond(
         let roll_up_0 = Vec3::new(roll_j.sin_fixed() * 0.35, 0.82, 0.55);
         let dir_0 = Vec3::new(rx * lateral, forward, rz * lateral + 0.05);
         let sc = (1.02 - 0.20 * f * f) * (0.85 + 0.26 * unit_f64(key_mix(k, 13, 14, 15)));
+        let sc = sc * (count - i as f64).min(1.);
+        let (y_pos, dir_0, roll_up_0) = if opp > 0. {
+            let pair = i / 2;
+            let station = (pair as f64 / (0.5 * count - 1.).max(1.)).min(1.);
+            // The first pair sits across X at the flower seat. Jitter
+            // belongs to a whole pair, so the two sides remain opposite.
+            let j = unit_f64(key_mix(0x5041_4952, pair as u64, 0, 0)) - 0.5;
+            let phi = (pair % 4) as f64 * std::f64::consts::FRAC_PI_2
+                + (i % 2) as f64 * std::f64::consts::PI
+                + if pair == 0 { 0. } else { 0.11 * j };
+            let (s, c) = phi.sin_cos_fixed();
+            let (out, up) = (0.91 - 0.26 * station + 0.06 * j).sin_cos_fixed();
+            let paired = Vec3::new(c * out, up, s * out);
+            (
+                y_pos + opp * (station * len - y_pos),
+                dir_0.lerp(paired, opp),
+                roll_up_0.lerp(Vec3::Y, opp),
+            )
+        } else {
+            (y_pos, dir_0, roll_up_0)
+        };
         axis_length = axis_length.max(y_pos);
         let orig_0 = Vec3::new(0., y_pos, 0.);
         let (orig, dir, roll_up, sc_len, sc_rad) = if sa == 0.0 && sf == 0.0 {
@@ -892,6 +919,7 @@ pub fn build_composite_spray(
     }
     let base_area = grouping_area.unwrap_or_else(|| element_optical_area(&base));
     let ratio = target_area / base_area;
+    let opp = opposite_leaves.clamp(0., 1.);
     if ratio > 7.5 {
         let density = ((ratio.ln_fixed() - 7.5_f64.ln_fixed())
             / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed()))
@@ -902,6 +930,7 @@ pub fn build_composite_spray(
             shootlet_spacing(traits),
             scale_appress,
             spray_flatten,
+            opp,
         );
     }
     retain_petiole(&mut base);
@@ -917,13 +946,6 @@ pub fn build_composite_spray(
         base_planarity
     } else {
         base_planarity + spray_flatten * (1.0 - base_planarity)
-    };
-    let opp = if opposite_leaves < 0.0 {
-        0.0
-    } else if opposite_leaves > 1.0 {
-        1.0
-    } else {
-        opposite_leaves
     };
     let n_nodes = k.div_ceil(2);
     let has_terminal = (k % 2) == 1;
