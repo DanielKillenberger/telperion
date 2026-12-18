@@ -140,15 +140,19 @@ fn filament_bends_inside_the_throat_then_emerges() {
         ..Default::default()
     };
     let e = element(&p).unwrap();
-    let first = e.coords.chunks_exact(2).position(|v| v[0] < 0.).unwrap() - 16;
-    for strip in e.positions[first..first + 16].chunks_exact(8) {
+    let first = e.coords.chunks_exact(2).position(|v| v[0] < 0.).unwrap() - 24;
+    for strip in e.positions[first..first + 24].chunks_exact(12) {
         let height = p.petal_length * p.corolla_fusion;
         assert!(strip[..4]
             .iter()
             .all(|v| v.x.hypot(v.z) < 0.22 * radius(&p)));
         assert!((strip[2].y - height).abs() < 1e-8);
         assert!(strip[6].y > height && strip[7].y > height);
-        assert!(strip[6].x + strip[7].x < 0.0);
+        let mid = strip[6].lerp(strip[7], 0.5);
+        let tip = strip[10].lerp(strip[11], 0.5);
+        let start = strip[2].lerp(strip[3], 0.5);
+        assert!(tip.y > mid.y && tip.x < 0.);
+        assert!(mid.x < start.lerp(tip, 0.5).x);
     }
 }
 

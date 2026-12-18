@@ -54,7 +54,15 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         },
         || {
             tag::at(tag::PREPARE);
-            let prepared = stage::prepare(tree, &inputs.plan, request, places)?;
+            // Axils follow full shoot stations, even in a field-only request.
+            let axillary = inputs.bloom.axillary_share > 0.
+                && !tree.blooms.is_empty()
+                && (places || request.field.is_some());
+            let prepare = Request {
+                leaves: places || axillary,
+                ..request
+            };
+            let mut prepared = stage::prepare(tree, &inputs.plan, prepare, prepare.leaves)?;
             let seat = match (seats, request.wood) {
                 (false, _) => Ok(Seat::Free),
                 (true, false) => Ok(Seat::Own),
@@ -62,6 +70,20 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
             };
             tag::at(tag::FOLIAGE);
             let made = match seat {
+                Ok(seat) if axillary => {
+                    let mut buds = Vec::new();
+                    let placed = leaves(
+                        tree,
+                        inputs,
+                        request,
+                        &prepared,
+                        twig,
+                        seat,
+                        Some(&mut buds),
+                    );
+                    prepared.axils = buds;
+                    (placed, stage::field(tree, inputs, request, &prepared))
+                }
                 Ok(seat) => leaves_and_field(tree, inputs, request, &prepared, twig, seat),
                 Err(error) => (Err(error), Ok(None)),
             };
@@ -117,7 +139,7 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         .zip(rings)
         .map(|((faces, _), rings)| rings.into_mesh(faces));
     tag::at(tag::ORGAN);
-    let organ = organ(tree, inputs, request, prepared.reference, florets.flatten())?;
+    let organ = organ(tree, inputs, request, &prepared, florets.flatten())?;
     let traced_curve = drawn_from.or(alone);
     let base_radius = traced_curve
         .as_ref()
@@ -328,7 +350,7 @@ pub(super) fn leaves_and_field(
     let both_run = prepared.reference.is_some() && prepared.leaf_plan.is_some();
     both(
         request.schedule == Schedule::Concurrent && both_run,
-        || leaves(tree, inputs, request, prepared, twig, seat),
+        || leaves(tree, inputs, request, prepared, twig, seat, None),
         || stage::field(tree, inputs, request, prepared),
     )
 }
@@ -343,6 +365,7 @@ fn leaves(
     prepared: &Prepared,
     twig: Option<TwigPlacement>,
     seat: Seat,
+    axils: Option<&mut Vec<crate::tree::WoodBloom>>,
 ) -> Result<TimedLeaves> {
     let (Some(reference), Some(element)) = (prepared.reference, prepared.element.as_ref()) else {
         return Ok(None);
@@ -362,7 +385,11 @@ fn leaves(
     };
     let contacts = rings.map(AttachmentSurface::on_wood).transpose()?;
     let record_owners = request.motion && request.leaves;
-    let prefix = request.detail.foliage_prefix;
+    let prefix = if request.leaves {
+        request.detail.foliage_prefix
+    } else {
+        0.
+    };
     let (mut placed, mut owners) = if let Some(carried) = &tree.carried {
         let mut cauline_owners = Vec::new();
         let scale_appress = if inputs.plan.element.card {
@@ -383,10 +410,14 @@ fn leaves(
                 prefix,
                 input.canopy.opposite_leaves,
                 record_owners.then_some(&mut cauline_owners),
+                axils,
             )?
         } else {
             Instances::new(reference)
         };
+        if !request.leaves {
+            return Ok(None);
+        }
         if input.canopy.rosette_fronds > 0.0 {
             let mut ros_canopy = input.canopy;
             ros_canopy.cauline = 0.0;
@@ -472,7 +503,7 @@ fn organ(
     tree: &Tree,
     inputs: &Inputs,
     request: Request,
-    leaf: Option<foliage::Reference>,
+    prepared: &Prepared,
     field: Option<Instances>,
 ) -> Result<Option<crate::mesh::Foliage>> {
     if !request.leaves || (tree.blooms.is_empty() && tree.wood_blooms.is_empty()) {
@@ -480,14 +511,18 @@ fn organ(
     }
     let element = foliage::bloom_element(&inputs.bloom)?;
     let p = &inputs.bloom;
-    let instances = match (leaf, field) {
+    let instances = match (prepared.reference, field) {
         (Some(leaf), Some(placed)) => {
             debug_assert_eq!(placed.reference, foliage::bloom_box(leaf, p));
             placed
         }
-        (Some(leaf), _) => {
-            foliage::place_blooms_in(tree, p, request.season, foliage::bloom_box(leaf, p))?
-        }
+        (Some(leaf), _) => foliage::place_blooms_in(
+            tree,
+            p,
+            request.season,
+            foliage::bloom_box(leaf, p),
+            &prepared.axils,
+        )?,
         (None, _) => foliage::place_blooms(tree, p, request.season)?,
     };
     Ok(Some(crate::mesh::Foliage { element, instances }))

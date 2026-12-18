@@ -18,6 +18,8 @@ pub(super) struct Prepared {
     pub(super) axis_length: f64,
     pub(super) element: Option<Element>,
     #[cfg(feature = "geometry")]
+    pub(super) axils: Vec<crate::tree::WoodBloom>,
+    #[cfg(feature = "geometry")]
     pub(super) placement_element: Option<Element>,
     pub(super) leaf_plan: Option<plan::Plan>,
     /// The quantisation box, present exactly where leaves are placed.
@@ -214,6 +216,8 @@ pub(super) fn prepare(
     Ok(Prepared {
         axis_length,
         #[cfg(feature = "geometry")]
+        axils: Vec::new(),
+        #[cfg(feature = "geometry")]
         placement_element,
         element,
         leaf_plan,
@@ -252,6 +256,7 @@ pub(super) fn field(
                 &inputs.bloom,
                 request.season,
                 within,
+                &prepared.axils,
             )?)
         }
     };

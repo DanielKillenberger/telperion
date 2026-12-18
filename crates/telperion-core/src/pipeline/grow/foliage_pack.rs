@@ -347,6 +347,7 @@ pub fn place_carried_sprays(
     prefix: f64,
     opposite_leaves: f64,
     mut owners: Option<&mut Vec<u32>>,
+    mut axils: Option<&mut Vec<crate::tree::WoodBloom>>,
 ) -> Result<Instances> {
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
         return Ok(Instances::new(reference));
@@ -549,7 +550,7 @@ pub fn place_carried_sprays(
         }
         // Rounded foliage must make the same fit decisions before and
         // after thinning, so it uses the exact full-set scale jitters.
-        let sum_j2 = if thinning && round <= 0.0 {
+        let sum_j2 = if thinning && round <= 0.0 && axils.is_none() {
             // Expected E[j^2] for j ~ Uniform(0.85, 1.15) is 1.0^2 + 0.30^2/12 = 1.0075.
             (n_inst as f64) * 1.0075
         } else {
@@ -601,9 +602,10 @@ pub fn place_carried_sprays(
             {
                 continue;
             }
+            let omit = thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix;
             if thinning && round <= 0.0 {
                 full_drawn += 1;
-                if unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
+                if omit && axils.is_none() {
                     continue;
                 }
             }
@@ -659,7 +661,7 @@ pub fn place_carried_sprays(
             if !thinning || round > 0.0 {
                 full_drawn += 1;
             }
-            if thinning && round > 0.0 && unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
+            if omit && axils.is_none() {
                 continue;
             }
             let avail = if span_world > eff_shoot_world {
@@ -849,6 +851,19 @@ pub fn place_carried_sprays(
             } else {
                 (x_base, z_base)
             };
+            if let Some(buds) = axils.as_deref_mut() {
+                // A composite spray carries its first leaf pair across local X.
+                // Single leaves have already paired in the station allocator.
+                let (leaf, mate) = if axis_length > 0. {
+                    (x_ax, opp)
+                } else {
+                    (y_ax, 0.)
+                };
+                crate::pipeline::foliage::axil(tree, buds, sp.node, k, p, axis, leaf, mate)?;
+                if omit {
+                    continue;
+                }
+            }
             let m = [
                 x_ax.x as f32 * sc,
                 x_ax.y as f32 * sc,

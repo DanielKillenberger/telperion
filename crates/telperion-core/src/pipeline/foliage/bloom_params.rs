@@ -1,6 +1,5 @@
 //! The flowers' value table (fn-216, option B): what an inflorescence is
-//! where the engine's ages say a node flowers. Every row acts by degree and
-//! none is read where no age flowers. A blossom, a corymb, a raceme and a
+//! where a bud flowers. A blossom, a corymb, a raceme and a
 //! catkin differ only in these numbers; their colours are the material's.
 use crate::catalogue::{input, Bounds, Site, FLOWERS};
 
@@ -8,6 +7,22 @@ crate::catalogue::rows! {
     #[derive(Debug, Clone, Copy, PartialEq)]
     #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
     pub struct BloomParams in "/bloom" {
+        /// Propensity for a leafy shoot to flower. Enabled age overrides take precedence.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub flowering: f64 = "flowering" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 433,
+            check: input(Site::Bloom, 29, "bloom flowering"),
+            applies: "enabled flowering ages or no shoots",
+            dial: FLOWERS,
+        },
+        /// How strongly flower buds develop in distal leaf axils instead of at shoot tips.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub axillary_share: f64 = "axillaryShare" "share" Bounds::closed(0.0, 1.0) => [Expand] {
+            wire: 434,
+            check: input(Site::Bloom, 30, "bloom axillary share"),
+            applies: "no flowering shoots",
+            dial: FLOWERS,
+        },
         /// Surviving buds on aging wood that can initiate flowers.
         #[cfg_attr(feature = "json", serde(default))]
         pub old_wood_flowering: f64 = "oldWoodFlowering" "share" Bounds::closed(0.0, 1.0) => [Grow] {
@@ -53,7 +68,7 @@ crate::catalogue::rows! {
         pub florets: f64 = "florets" "florets" Bounds::closed(1.0, 64.0) => [Expand] {
             wire: 176,
             check: input(Site::Bloom, 0, "bloom florets"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// Metres of the inflorescence's axis the florets stand along: zero
@@ -61,7 +76,7 @@ crate::catalogue::rows! {
         pub rachis: f64 = "rachis" "m" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 177,
             check: input(Site::Bloom, 1, "bloom rachis"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// How the axis turns from the bud's side as it grows: 1 hangs
@@ -69,14 +84,14 @@ crate::catalogue::rows! {
         pub droop: f64 = "droop" "share" Bounds::closed(-1.0, 1.0) => [Expand] {
             wire: 178,
             check: input(Site::Bloom, 2, "bloom droop"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// Metres of stalk between the axis and each floret.
         pub pedicel: f64 = "pedicel" "m" Bounds::closed(0.0, 0.5) => [Expand] {
             wire: 179,
             check: input(Site::Bloom, 3, "bloom pedicel"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// The degrees a floret's stalk leaves the axis: small packs a
@@ -84,7 +99,7 @@ crate::catalogue::rows! {
         pub spread: f64 = "spread" "degrees" Bounds::closed(0.0, 180.0) => [Expand] {
             wire: 180,
             check: input(Site::Bloom, 4, "bloom spread"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// How much smaller the floret at the axis's tip is than the one at
@@ -92,7 +107,7 @@ crate::catalogue::rows! {
         pub taper: f64 = "taper" "share" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 181,
             check: input(Site::Bloom, 5, "bloom taper"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// Petals on a floret, turned evenly about it by the count. The
@@ -101,7 +116,7 @@ crate::catalogue::rows! {
         pub petals: f64 = "petals" "petals" Bounds::closed(1.0, 12.0) => [Plan] {
             wire: 182,
             check: input(Site::Bloom, 6, "bloom petals"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// The degrees a petal opens from the floret's axis: a bud near
@@ -109,21 +124,21 @@ crate::catalogue::rows! {
         pub open: f64 = "open" "degrees" Bounds::closed(0.0, 180.0) => [Plan] {
             wire: 183,
             check: input(Site::Bloom, 7, "bloom open"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// A petal's length in metres.
         pub petal_length: f64 = "petalLength" "m" Bounds::closed(1e-4, 1.0) => [Plan] {
             wire: 184,
             check: input(Site::Bloom, 8, "bloom petal length"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// A petal's greatest width in metres.
         pub petal_width: f64 = "petalWidth" "m" Bounds::closed(1e-4, 1.0) => [Plan] {
             wire: 185,
             check: input(Site::Bloom, 9, "bloom petal width"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// Where a petal is widest, as a share from its base to its tip.
@@ -131,7 +146,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.05, 0.95) => [Plan] {
             wire: 186,
             check: input(Site::Bloom, 10, "bloom petal widest point"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// How far a petal's margins lift out of its plane, as a share of
@@ -140,7 +155,7 @@ crate::catalogue::rows! {
             Bounds::closed(-2.0, 2.0) => [Plan] {
             wire: 187,
             check: input(Site::Bloom, 11, "bloom petal cup"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// How far a petal bends along its length, as a share of its length
@@ -150,7 +165,7 @@ crate::catalogue::rows! {
             Bounds::closed(-2.0, 2.0) => [Plan] {
             wire: 246,
             check: input(Site::Bloom, 16, "bloom petal curl"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// Depth of the central cleft between two rounded petal shoulders.
@@ -160,7 +175,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 0.5) => [Plan] {
             wire: 383,
             check: input(Site::Bloom, 20, "bloom petal notch"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// Share of petal length whose margins grow together into a tube.
@@ -168,7 +183,7 @@ crate::catalogue::rows! {
         pub corolla_fusion: f64 = "corollaFusion" "share" Bounds::closed(0.0, 1.0) => [Plan] {
             wire: 424,
             check: input(Site::Bloom, 26, "bloom corolla fusion"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// How strongly upper lobes stand upright and lower lobes spread.
@@ -176,7 +191,7 @@ crate::catalogue::rows! {
         pub bilateral_symmetry: f64 = "bilateralSymmetry" "share" Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 425,
             check: input(Site::Bloom, 27, "bloom bilateral symmetry"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// Relative growth of the lower lip, weighted by bilateral symmetry.
@@ -184,7 +199,7 @@ crate::catalogue::rows! {
         pub lower_lip_scale: f64 = "lowerLipScale" "share" Bounds::closed(-0.5, 1.5) => [Plan] {
             wire: 426,
             check: input(Site::Bloom, 28, "bloom lower lip scale"),
-            applies: "no age flowering, or bilateral symmetry zero",
+            applies: "no flowering, or bilateral symmetry zero",
             dial: FLOWERS,
         },
         /// Stamens in a floret, a ring of filaments standing up inside its
@@ -193,28 +208,28 @@ crate::catalogue::rows! {
         pub stamens: f64 = "stamens" "stamens" Bounds::closed(0.0, 64.0) => [Plan] {
             wire: 252,
             check: input(Site::Bloom, 17, "bloom stamens"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// A stamen's length in metres, from the floret's centre.
         pub stamen_length: f64 = "stamenLength" "m" Bounds::closed(1e-4, 0.1) => [Plan] {
             wire: 253,
             check: input(Site::Bloom, 18, "bloom stamen length"),
-            applies: "no age flowering, or `stamens` zero",
+            applies: "no flowering, or `stamens` zero",
             dial: FLOWERS,
         },
         /// A stamen's width in metres.
         pub stamen_width: f64 = "stamenWidth" "m" Bounds::closed(1e-5, 0.01) => [Plan] {
             wire: 254,
             check: input(Site::Bloom, 19, "bloom stamen width"),
-            applies: "no age flowering, or `stamens` zero",
+            applies: "no flowering, or `stamens` zero",
             dial: FLOWERS,
         },
         /// How far a floret's size varies from one to the next, as a share.
         pub scatter: f64 = "scatter" "share" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 188,
             check: input(Site::Bloom, 12, "bloom scatter"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// Where in the year the flowering window opens, as a share of the
@@ -222,7 +237,7 @@ crate::catalogue::rows! {
         pub opens: f64 = "opens" "share of the year" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 189,
             check: input(Site::Bloom, 13, "bloom opens"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// How long the window lasts, as a share of the year. A floret
@@ -230,7 +245,7 @@ crate::catalogue::rows! {
         pub lasts: f64 = "lasts" "share of the year" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 190,
             check: input(Site::Bloom, 14, "bloom lasts"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
         /// The share of the window the florets' openings are spread over:
@@ -238,7 +253,7 @@ crate::catalogue::rows! {
         pub stagger: f64 = "stagger" "share of the window" Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 191,
             check: input(Site::Bloom, 15, "bloom stagger"),
-            applies: "no age flowering",
+            applies: "no flowering",
             dial: FLOWERS,
         },
     }
@@ -251,9 +266,11 @@ fn unit_expansion() -> f64 {
 
 impl Default for BloomParams {
     /// A small five-petalled blossom on a short stalk in spring: dormant
-    /// until an age flowers.
+    /// until a bud flowers.
     fn default() -> Self {
         Self {
+            flowering: 0.,
+            axillary_share: 0.,
             old_wood_flowering: 0.0,
             fruit_set: 0.0,
             ovary_expansion: 1.0,

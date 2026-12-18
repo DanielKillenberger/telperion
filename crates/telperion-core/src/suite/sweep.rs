@@ -84,6 +84,8 @@ const STEPS: usize = 10;
 const HELD: &[&str] = &[
     // Seasonal fruiting and old-wood recruitment remain dormant on all
     // shipped presets. Active curves are exercised by the bloom tests.
+    "/bloom/flowering",
+    "/bloom/axillaryShare",
     "/bloom/oldWoodFlowering",
     "/bloom/fruitSet",
     "/bloom/ovaryExpansion",

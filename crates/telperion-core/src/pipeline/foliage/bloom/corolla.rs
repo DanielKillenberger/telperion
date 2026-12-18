@@ -64,7 +64,15 @@ pub(super) fn filament(
         let lift = 0.7 * p.bilateral_symmetry * smooth(2.0 * p.corolla_fusion);
         let outward = radial.rotate(Vec3::Y, -lift * radial.z);
         let tip = bend + (Vec3::Y * c + outward * s) * free;
-        strip(bend, tip, across * half.min(0.1 * r + free));
+        let width = across * half.min(0.1 * r + free);
+        let arch = p.bilateral_symmetry * p.corolla_fusion;
+        if arch > 0. && free > 1e-5 * length {
+            let middle = bend.lerp(tip, 0.5) - Vec3::X * (0.12 * arch * free);
+            strip(bend, middle, width);
+            strip(middle, tip, width);
+        } else {
+            strip(bend, tip, width);
+        }
     }
 }
 
@@ -212,7 +220,8 @@ fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize, petal: &Element
             let notch = p.petal_notch * (1. - smooth(u.abs() * 2.4));
             let extent = 1. - (1. - p.petal_widest) * (1. - round) - notch;
             let run = (t - tube) * extent;
-            let curl = 0.60 * p.petal_curl * run * run;
+            // The dorsal hood bends inward progressively beyond the shared rim.
+            let curl = (0.60 * p.petal_curl - 0.32 * dorsal * f) * run * run;
             let w = p.petal_width / (p.petal_width + p.petal_length);
             // The two sides of a dorsal blade roll in opposite directions.
             // Where two margins overlap, one passes behind its neighbour.
