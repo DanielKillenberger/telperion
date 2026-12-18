@@ -1,0 +1,15 @@
+# Friction
+
+## 2026-12-18 23:33 — MergeFoundry browser has no WebGPU adapter
+
+Doing: the live `/gift/<token>` proof in the MergeFoundry session browser, as AGENTS.md asks first.
+Hindered: the page loaded but `navigator.gpu` gave no adapter, so the gift page showed its WebGPU card and nothing could grow. Fell back to a headless Playwright script with the repo's Vulkan flags (`tests/browser/gift.mjs`, `npm run test:gift`).
+Cost: about 5 minutes and one wasted open.
+Would remove it: a WebGPU-capable session browser (the same flags `tests/browser/landscape.mjs` uses), or a line in AGENTS.md saying Telperion's WebGPU pages go straight to the headless runner while it has none.
+
+## 2026-12-18 23:32 — Pages 308s a rewrite to an `.html` target
+
+Doing: opening the first minted link against `wrangler pages dev`.
+Hindered: `/gift/* /gift.html 200` is answered with `308 Location: /gift` (pretty URLs), dropping the token, and the 308 is cached by the browser, so the fixed rewrite (`/gift/* /gift 200`) needed a cache-busting query to verify. Vite's dev and preview servers do not show this; only a Pages server does.
+Cost: about 5 minutes.
+Would remove it: a line in the site's `_redirects` header comment, or a unit check that no `_redirects` rewrite targets a `.html` path.

@@ -7,7 +7,9 @@
 //   npm run gift:mint -- --delete <gift id>    # removes a gift and its images
 //
 // A loopback server started with LOCAL_DEV=true mints without a token; any
-// other server needs the admin token (--token or GIFT_ADMIN_TOKEN).
+// other server needs the admin token (--token or GIFT_ADMIN_TOKEN). Where
+// Cloudflare Access guards /api/admin/*, set CF_ACCESS_CLIENT_ID and
+// CF_ACCESS_CLIENT_SECRET to an Access service token's pair as well.
 import qrcode from "qrcode-terminal";
 
 function options(argv) {
@@ -25,6 +27,8 @@ function options(argv) {
 async function main() {
   const { server, token, base, delete: remove } = options(process.argv.slice(2));
   const headers = token ? { Authorization: "Bearer " + token } : {};
+  const { CF_ACCESS_CLIENT_ID: accessId, CF_ACCESS_CLIENT_SECRET: accessSecret } = process.env;
+  if (accessId && accessSecret) Object.assign(headers, { "CF-Access-Client-Id": accessId, "CF-Access-Client-Secret": accessSecret });
   const url = new URL(remove ? "/api/admin/gifts/" + encodeURIComponent(remove) : "/api/admin/gifts", server);
   const response = await fetch(url, { method: remove ? "DELETE" : "POST", headers });
   if (!response.ok) {
