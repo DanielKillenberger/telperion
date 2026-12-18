@@ -146,7 +146,7 @@ fn mixed_rosette_uses_one_fascicle_and_cauline_shrub_groups_them() {
 #[test]
 fn paired_sprays_tile_a_long_span_and_short_terminal() {
     use super::super::foliage_pack::{
-        place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan,
+        place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan, SprayAxis,
     };
     use crate::{
         pipeline::foliage::{build_element, Reference},
@@ -217,7 +217,7 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         &tree,
         &crown,
         &spray,
-        axis,
+        SprayAxis::new(axis, 12., 1.),
         0.,
         0.,
         rf,
@@ -279,4 +279,68 @@ fn fractional_needles_below_float_resolution_leave_valid_sprays() {
         let almost = build(1. - 1e-15);
         assert_eq!(almost.indices.len(), exact.indices.len());
     }
+}
+
+#[test]
+fn tiling_share_starts_at_the_needle_boundary_and_tracks_opposite_leaves() {
+    use super::super::foliage_pack::SprayAxis;
+    let share = |ratio, opposite| SprayAxis::new(0.023, ratio, opposite).tile_share;
+    for ratio in [0., 5., 7.5, 9.75, 12., 65.] {
+        assert_eq!(share(ratio, 0.).to_bits(), 0_f64.to_bits());
+        assert_eq!(SprayAxis::new(0., ratio, 1.).tile_share, 0.);
+    }
+    for i in 0..=100 {
+        let opp = i as f64 / 100.;
+        assert_eq!(share(7.5, opp), 0.);
+        assert_eq!(share(5., opp), 0.);
+        assert_eq!(share(9.75, opp), 0.5 * opp);
+        assert_eq!(share(12., opp), opp);
+        assert_eq!(share(65., opp), opp);
+        let ratio = 7.5 + 4.5 * opp;
+        assert!((share(ratio, 1.) - opp).abs() < 1e-12);
+        assert!(share(ratio + 1e-7, opp) - share(ratio - 1e-7, opp) < 1e-7);
+    }
+}
+
+#[test]
+fn rosemary_highest_shoot_coverage() {
+    use crate::pipeline::{clothe, drawn, skeleton, stage, GrowInput, Inputs, Request};
+    let mut f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    f.skeleton.seed = 1;
+    let mut tree = skeleton(GrowInput::of(&f).unwrap()).unwrap().tree;
+    let inputs = Inputs::grown(&f, &tree);
+    let request = Request::drawn();
+    clothe(&mut tree, &inputs, request).unwrap();
+    let plan = stage::prepare(&tree, &inputs.plan, request, true).unwrap();
+    let carried = tree.carried.as_ref().unwrap();
+    let mut coverage = vec![0.; tree.nodes.len()];
+    drawn::carried_sprays(
+        &tree,
+        carried,
+        &inputs.plan,
+        &plan,
+        1.,
+        None,
+        Some(&mut coverage),
+        None,
+    )
+    .unwrap();
+    assert_eq!(plan.axis.tile_share, 1.);
+    let top = (0..tree.nodes.len())
+        .max_by(|&a, &b| {
+            tree.nodes[a]
+                .position
+                .y
+                .total_cmp(&tree.nodes[b].position.y)
+        })
+        .unwrap();
+    assert!(
+        (coverage[top] - 1.).abs() < 1e-5,
+        "highest shoot coverage {}",
+        coverage[top]
+    );
 }

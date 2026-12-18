@@ -1,7 +1,7 @@
 //! The stages past the skeleton, each run only where the request asks.
 #[cfg(feature = "geometry")]
 use super::Inputs;
-use super::{PlanInput, Request, Structure};
+use super::{grow::foliage_pack::SprayAxis, PlanInput, Request, Structure};
 #[cfg(feature = "geometry")]
 use crate::pipeline::field::{self, Grid};
 #[cfg(feature = "geometry")]
@@ -15,7 +15,7 @@ use crate::{
 /// Stage 3's artifacts: what the leaves and the field read.
 pub(super) struct Prepared {
     #[cfg_attr(not(feature = "geometry"), allow(dead_code))]
-    pub(super) axis_length: f64,
+    pub(super) axis: SprayAxis,
     pub(super) element: Option<Element>,
     #[cfg(feature = "geometry")]
     pub(super) axils: Vec<crate::pipeline::foliage::Axil>,
@@ -35,11 +35,11 @@ pub(super) fn leaf_element(
     tree: &Tree,
     input: &PlanInput,
     raw: Element,
-) -> Result<(Element, f64, Option<Element>)> {
+) -> Result<(Element, SprayAxis, Option<Element>)> {
     use foliage::pinna;
     if pinna::frond(tree, &input.canopy, &input.element)? {
         let divided = pinna::divide(raw, &input.element, &input.canopy, 1)?;
-        return Ok((divided, 0., None));
+        return Ok((divided, SprayAxis::default(), None));
     }
     #[cfg(feature = "geometry")]
     if let Some(carried) = tree.carried.as_ref() {
@@ -81,16 +81,19 @@ pub(super) fn leaf_element(
         } else {
             None
         };
-        let spray = |base, area| {
-            build_composite_spray(
+        let spray = |base, area: Option<f64>| -> Result<_> {
+            let area = area.unwrap_or_else(|| super::grow::spray::element_optical_area(&base));
+            let (drawn, length) = build_composite_spray(
                 base,
                 target_area,
                 &carried.traits,
                 scale_appress,
                 input.canopy.spray_flatten,
-                area,
+                Some(area),
                 input.canopy.opposite_leaves,
-            )
+            )?;
+            let axis = SprayAxis::new(length, target_area / area, input.canopy.opposite_leaves);
+            Ok((drawn, axis))
         };
         let flush = foliage::flush(&input.canopy);
         let expand = flush > 0.;
@@ -109,15 +112,15 @@ pub(super) fn leaf_element(
             if expand {
                 leaf = super::grow::spray::fascicle(leaf, flush, input.seed)?;
             }
-            let (drawn, length) = spray(leaf, Some(area))?;
-            return Ok((drawn, length, Some(reference)));
+            let (drawn, axis) = spray(leaf, Some(area))?;
+            return Ok((drawn, axis, Some(reference)));
         }
-        let (drawn, length) = spray(grouped(raw, &input.element)?, grouping_area)?;
-        return Ok((drawn, length, None));
+        let (drawn, axis) = spray(grouped(raw, &input.element)?, grouping_area)?;
+        return Ok((drawn, axis, None));
     }
     #[cfg(not(feature = "geometry"))]
     let _ = (tree, input);
-    Ok((raw, 0., None))
+    Ok((raw, SprayAxis::default(), None))
 }
 
 /// The element and the leaf plan, each only where read, and the box where
@@ -196,18 +199,18 @@ pub(super) fn prepare(
         }
         ms = (request.clock)() - start;
     }
-    let mut axis_length = 0.;
+    let mut axis = SprayAxis::default();
     #[cfg(feature = "geometry")]
     let mut placement_element = None;
     if request.leaves && !frond {
         if let Some(raw) = element.take() {
-            let (drawn, length, _reference) = leaf_element(tree, input, raw)?;
+            let (drawn, support, _reference) = leaf_element(tree, input, raw)?;
             #[cfg(feature = "geometry")]
             {
                 placement_element = _reference;
             }
             element = Some(drawn);
-            axis_length = length;
+            axis = support;
         }
     }
     // Leaves are placed only where the geometry is compiled in.
@@ -223,7 +226,7 @@ pub(super) fn prepare(
     #[cfg(not(feature = "geometry"))]
     let reference = places.then_some(Reference::default());
     Ok(Prepared {
-        axis_length,
+        axis,
         #[cfg(feature = "geometry")]
         axils: Vec::new(),
         #[cfg(feature = "geometry")]

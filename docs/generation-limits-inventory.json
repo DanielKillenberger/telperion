@@ -1753,6 +1753,42 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Normalize opposite phyllotaxis as a fraction in the span blend."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Interpolate the paired placement weight across the blade area ratio transition."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 0 . 05 * tile_share )",
+    "classification": "numeric",
+    "reason": "Use the larger reduction in axial step for flattened and paired sprays."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 0 . 41 * tile_share )",
+    "classification": "numeric",
+    "reason": "Choose the more flexible scale fit for flattened and paired sprays."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 0 . 55 * tile_share )",
+    "classification": "numeric",
+    "reason": "Choose the shorter minimum bearing length for flattened and paired sprays."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( slot + 1 )",
+    "classification": "numeric",
+    "reason": "Keep the current slot in its computed half-open span despite roundoff at a boundary."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": ". clamp ( 0 . 0 , 0 . 95 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."

@@ -530,7 +530,7 @@ fn build_conifer_frond(
     // Keep the spiral's identities as stations pair. The last fractional
     // blade dwindles to zero before it leaves the shoot.
     let spiral = ((100.0 + 44.0 * d_c) * fit).round();
-    let pairs = (len / 0.006).round() + 1.;
+    let pairs = (len / 0.009).round() + 1.;
     let count = spiral + opp * (2. * pairs - spiral);
     // Like axillary flush, omit fractional growth below float resolution.
     let n_needles = (count - f64::from(f32::EPSILON)).ceil() as usize;

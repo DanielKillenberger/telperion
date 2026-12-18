@@ -35,7 +35,7 @@
       "phyllotaxisRad": 1.57079633
     },
     "wood": {
-      "leafYears": 2
+      "leafYears": 3
     },
     "roots": {
       "plate": 0
@@ -50,8 +50,8 @@
     "shootRadius": 0.001,
     "sizeVariation": 0.14,
     "scatter": 18,
-    "axillaryFlush": 0.43,
-    "apicalTuft": 0.52,
+    "axillaryFlush": 0.23,
+    "apicalTuft": 0.25,
     "basalShedding": 0.26
   },
   "element": {
@@ -70,9 +70,9 @@
     "enabled": false
   },
   "bloom": {
-    "flowering": 0.6,
+    "flowering": 0.83,
     "axillaryShare": 1,
-    "florets": 2,
+    "florets": 3,
     "rachis": 0.002,
     "pedicel": 0.0025,
     "spread": 16,

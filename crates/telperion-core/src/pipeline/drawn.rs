@@ -382,7 +382,7 @@ pub(super) fn carried_sprays(
             .as_ref()
             .or(prepared.element.as_ref())
             .unwrap(),
-        prepared.axis_length,
+        prepared.axis,
         if input.element.card {
             0.
         } else {

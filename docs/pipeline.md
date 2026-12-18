@@ -211,13 +211,16 @@ same seat. They reach 75%, 62% and 48% of primary size at full expansion.
 The primary spacing and azimuth follow the existing phyllotaxis parameters.
 
 On needle-scale composite shoots, `oppositeLeaves` blends the spiral toward
-pairs spaced about 6 mm apart. Each node turns a quarter turn and carries
+pairs spaced about 9 mm apart. Each node turns a quarter turn and carries
 the same small azimuth offset for both leaves. The first pair straddles
 local X at the axillary flower seat. The upper face turns toward the shoot
 tip. Appression and planar fans recede as pairs develop. The last partial
 blade shrinks before removal, with the spiral's original seed keys kept
-for surviving blades. Opposite composites spread linearly along their
-bearing spans. Single leaves retain their separate pairing rule.
+for surviving blades. For linear sprays the share allocated by span length
+rises from zero at a target-to-blade area ratio of 7.5 to the opposite share
+at 12. This uses the undivided blade even with axillary flush. Full tiles
+share the available wood evenly. A lone tile seats distally. The leaf
+section still controls roll. Single leaves retain their separate pairing rule.
 
 At expansions of at least `f32::EPSILON` (below this the float mesh cannot resolve the blades), station placement, reservation and the field plan
 count three extra blades per retained station. Each uses the station's

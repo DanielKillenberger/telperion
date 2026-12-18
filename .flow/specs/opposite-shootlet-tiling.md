@@ -22,6 +22,8 @@ No new wires or species logic. Keep the original geometry family selection at 7.
 
 The matte sprig on 5dddcc422 has a projecting bare end. On the same head the measured test spacing was 5.625 mm. Equally weighted spans four and 0.72 spray lengths long both received six sprays. The host approved weighting by length within a bearer too, sizing to the slot within botanical scale and placing the final peg at the tip. The available leaf area, seasonal loss and basal shedding still apply.
 
+The first tiled plant still had a 29.54 mm non-bearing chord beyond the fully clothed span at its highest tip. The host approved the annual model’s full evergreen endpoint for this study (leafYears 3), plus flowering 0.83 and three florets to keep the smaller number of occupied axils visible. The [study note](../evidence/rosemary-leap-integration/RESULT.md) distinguishes modeled persistence from measured leaf longevity.
+
 ## Digest
 
 | Pairing | Broad leaves | Needle-scale sprays |
