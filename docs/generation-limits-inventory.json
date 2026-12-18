@@ -2485,6 +2485,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": "if base . indices [ strip . start ] as usize > = start + 10 {",
+    "classification": "algorithm",
+    "reason": "A petiole strip already copied beyond the connector's ten vertices remains attached when a fascicle joins a spray. This checks mesh layout and limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
