@@ -866,6 +866,32 @@ fn resolved_shoot_is_monotone_at_nodes_and_a_continuation_has_no_bud() {
         .unwrap();
     assert!(shoulder.slope.abs() < 1e-7);
     assert!(shoulder.point.centre.distance(seat.centre) < 0.35 * seat.radius);
+
+    // A backtracking child starts on the far side of the parent end.
+    // Leaving the pole at the seat exposes the child's cut base.
+    let mut curve = curve;
+    let child = curve.runs[2].first as usize;
+    let axis = tangent(&seat);
+    let base = seat.centre + axis * (0.5 * seat.radius);
+    curve.points[child].centre = seat.centre + axis * (0.145 * seat.radius);
+    assert_eq!(
+        curve.shoot_links()[1],
+        0,
+        "shallow crossing must stay flush"
+    );
+    curve.points[child].centre = base;
+    curve.points[child].binormal = -seat.binormal;
+    curve.points[child + 1].centre = base - axis * 0.03;
+    curve.points[child + 1].binormal = -seat.binormal;
+    assert_eq!(curve.shoot_links()[1], shoot::REVERSE);
+    assert_eq!(curve.packed_clusters()[i][10], shoot::REVERSE);
+    let rings = curve.plan(i, &view, 0.5).unwrap().rings;
+    let last = rings.last().unwrap();
+    let pole = last.point.centre + axis * last.pole;
+    assert!((pole - base).dot(axis) > 0.);
+    assert!(rings
+        .iter()
+        .any(|r| r.point.centre == seat.centre && r.point.radius == seat.radius));
 }
 
 #[test]

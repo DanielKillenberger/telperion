@@ -215,7 +215,7 @@ impl Curve {
         .then_some((k, f))
     }
     pub(super) fn cluster_reach(&self, c: &super::CurveCluster) -> f64 {
-        // The private adaptive sweep can extend a continuation dome
+        // The private adaptive sweep can extend a reversed shoot’s dome
         // beyond its seat. Keep the fixed export and source bounds intact.
         let run = &self.runs[c.run as usize];
         let reach = if !run.root

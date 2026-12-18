@@ -186,6 +186,8 @@ impl Curve {
         super::reserve_exact(&mut stretch_pieces, stretches, "coarse wood rings")?;
         let mut total_rings = 1usize;
         let mut tip_len = 0.;
+        let reverse = link & shoot::REVERSE != 0;
+        let link = link & !shoot::REVERSE;
         let bud = link & shoot::TIP != 0;
         for pair in kept.windows(2) {
             let (ga, gb) = (first + pair[0], first + pair[1]);
@@ -249,9 +251,17 @@ impl Curve {
                 && b.radius * viewer.pixels_at(b.centre) >= RIBBON
                 && a.radius * viewer.pixels_at(a.centre) >= RIBBON
             {
-                tip_len = shoot::length(a, b, bud, start);
+                tip_len = if reverse {
+                    -0.65 * b.radius
+                } else {
+                    shoot::length(a, b, bud, start)
+                };
             }
-            let end = 1. - tip_len.abs() / a.centre.distance(b.centre).max(1e-9);
+            let end = if reverse {
+                1.
+            } else {
+                1. - tip_len.abs() / a.centre.distance(b.centre).max(1e-9)
+            };
             let amp = if fine && rho.min(rho1) * 2. * error >= RIBBON {
                 shoot::strength(a, b, rho.min(rho1))
             } else {
@@ -307,6 +317,7 @@ impl Curve {
                         > 4. * error,
                 p.radius * viewer.pixels_at(p.centre) * (0.5 / error),
                 tip_len,
+                reverse,
             );
         }
         Ok(Some(Plan {

@@ -126,9 +126,11 @@ fn contact_end(s:Socket) -> f32 {
     return select(0.0,s.station+3.2*s.step,s.weight>0.0);
 }
 
-// Both profiles end at the original seat. The sign chooses the profile,
+// Free buds and forward continuations end at the seat. The sign chooses the profile,
 // so changing the error budget cannot compress the neck into a disc.
-fn tip_length(a:Point,b:Point,bud:bool,start:f32) -> f32 {
+fn tip_length(a:Point,b:Point,link:u32,start:f32) -> f32 {
+    if ((link&0x40000000u)!=0u) {return -0.65*b.radius;}
+    let bud=(link&0x80000000u)!=0u;
     let clear=0.6*distance(a.centre,b.centre)*max(0.0,1.0-start);
     return select(-min(1.8*b.radius,clear),min(6.0*b.radius,clear),bud);
 }
@@ -138,9 +140,13 @@ fn tip_bands(rho:f32,len:f32) -> u32 {
     return clamp(u32(ceil(1.5*sqrt(rho))),6u,32u);
 }
 
-fn tip_profile(radius:f32,signed_len:f32,k:u32,bands:u32) -> vec3f {
+fn tip_profile(radius:f32,signed_len:f32,k:u32,bands:u32,reverse:bool) -> vec3f {
     let bud=signed_len>0.0;
     let len=abs(signed_len);
+    if(reverse) {
+        let a=0.25*TAU*f32(k)/f32(bands);
+        return vec3f(-len*sin(a),cos(a),-sin(a)/(len*cos(a)));
+    }
     let split=bands/3u;
     let gain=smoothstep(2.0,5.0,len/radius);
     let width=select(0.70,1.0+0.08*gain,bud);
@@ -208,11 +214,11 @@ fn shoot_section(r:f32,along:f32,slope:f32,angle:f32,form:vec2f) -> vec3f {
 
 // Follow the actual terminal arc. Only the last fan uses the terminal
 // frame so the encoded pole offset returns exactly to the leaf seat.
-fn tip_point(a:Point,b:Point,sa:f32,sb:f32,tapered:bool,len:f32,k:u32,bands:u32,
+fn tip_point(a:Point,b:Point,sa:f32,sb:f32,tapered:bool,len:f32,k:u32,bands:u32,reverse:bool,
              slope:ptr<function,f32>,pole:ptr<function,f32>) -> Point {
-    let tip=tip_profile(b.radius,len,k,bands);
+    let tip=tip_profile(b.radius,len,k,bands,reverse);
     var p=b;
-    if(k+1u<bands) {
+    if(!reverse && k+1u<bands) {
         let span=distance(a.centre,b.centre);
         let t=1.0-tip.x/span;
         p=hermite(a,b,t);
@@ -229,6 +235,6 @@ fn tip_point(a:Point,b:Point,sa:f32,sb:f32,tapered:bool,len:f32,k:u32,bands:u32,
         *slope=b.radius*tip.z;
     }
     p.radius*=tip.y;
-    if(k+1u==bands){*pole=tip.x;}
+    if(k+1u==bands){*pole=select(tip.x,tip.x-len,reverse);}
     return p;
 }

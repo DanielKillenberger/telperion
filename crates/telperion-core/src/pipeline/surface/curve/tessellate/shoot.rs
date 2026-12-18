@@ -1,8 +1,10 @@
 //! Topological metadata shared by the two uploads. References are one-based
-//! point offsets. Bit 31 marks a living end, never a cluster boundary.
+//! point offsets. Bit 31 marks a living end. Bit 30 marks a reversed
+//! continuation. GPU point addresses need at most 29 bits (8 words each).
 use super::{plan::hermite, tangent, Curve, CurvePoint, Ring, Vec3};
 use crate::math::{smoothstep, Transcendental};
 
+pub(super) const REVERSE: u32 = 1 << 30;
 pub(super) const TIP: u32 = 1 << 31;
 impl Curve {
     /// A parent span and end status per run, before view simplification.
@@ -29,6 +31,18 @@ impl Curve {
                 // A continuation bends away from the last ring. The
                 // infinite extension of its bearer has no wall to weld.
                 continues[r.parent as usize] = true;
+                // Reserve the outward dome for a child starting more than
+                // one cap depth (15% of 1.8 radii) beyond the seat. A
+                // shallow crossing otherwise puts a lip on the next axis.
+                let tip = bearer.last().unwrap();
+                if !b.root
+                    && b.section.is_none()
+                    && b.largest_radius <= 0.025
+                    && (self.run_points(r)[0].centre - tip.centre).dot(tangent(tip))
+                        > 0.27 * tip.radius
+                {
+                    links[r.parent as usize] |= REVERSE;
+                }
                 continue;
             }
             if r.largest_radius > 0.025 || b.root || b.section.is_some() || cap < bearer[0].along {
@@ -37,7 +51,7 @@ impl Curve {
             let j = bearer
                 .partition_point(|p| p.along < cap)
                 .clamp(1, bearer.len() - 1);
-            links[i] = b.first + j as u32;
+            links[i] |= b.first + j as u32;
         }
         for ((link, connected), run) in links.iter_mut().zip(continues).zip(&self.runs) {
             // A thick leader can end in a fine bud. Standalone
@@ -169,6 +183,7 @@ pub(super) fn crown(
     tapered: bool,
     rho: f64,
     len: f64,
+    reverse: bool,
 ) {
     if len.abs() < 1e-8 || rings.len() < 2 || !rings[rings.len() - 2].tube {
         return;
@@ -189,7 +204,11 @@ pub(super) fn crown(
     let cap = if bud { 1. - 0.7 * gain } else { 0.15 };
     for k in 0..bands {
         let mut ring = end;
-        let (back, factor, slope) = if k < 2 * split && cap < 1. {
+        let (back, factor, slope) = if reverse {
+            let u = k as f64 / bands as f64;
+            let (s, c) = (std::f64::consts::FRAC_PI_2 * u).sin_cos_fixed();
+            (-len * s, c, -s / (len * c))
+        } else if k < 2 * split && cap < 1. {
             let (u, x, span, base, dr) = if !bud {
                 (k as f64 / (2 * split) as f64, 0., 0.85, 1., -0.30)
             } else if k < split {
@@ -218,7 +237,7 @@ pub(super) fn crown(
         // Keep the neck on the shaft's curve. The fan's last ring
         // uses the terminal frame so adding back its offset lands
         // exactly on the leaf seat.
-        if k + 1 < bands {
+        if !reverse && k + 1 < bands {
             let span = a.centre.distance(p.centre);
             let t = 1. - back / span;
             let (base, dr) = if tapered {
@@ -235,7 +254,7 @@ pub(super) fn crown(
         }
         ring.point.radius *= factor;
         if k + 1 == bands {
-            ring.pole = back;
+            ring.pole = if reverse { len + back } else { back };
         }
         rings.push(ring);
     }

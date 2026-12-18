@@ -358,8 +358,8 @@ fn pack_full_curve(
     // A cap between two original points uses their interpolated wall.
     let mut pins = vec![Vec::new(); curve.runs.len()];
     for (&link, run) in links.iter().zip(&curve.runs) {
-        if link & 0x7fff_ffff != 0 {
-            let hi = &curve.points[(link & 0x7fff_ffff) as usize];
+        if link & 0x3fff_ffff != 0 {
+            let hi = &curve.points[(link & 0x3fff_ffff) as usize];
             if hi.along == curve.points[run.first as usize].along {
                 pins[run.parent as usize].push(hi.along);
             }

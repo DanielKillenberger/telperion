@@ -490,6 +490,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
         }
         let link_word=clusters[i*CLUSTER_WORDS+10u];
         let link=select(link_word,link_word&0x80000000u,(c.flags&128u)!=0u);
+        let reverse=(link&0x40000000u)!=0u;
         let axis=!w.root && (c.run_first!=0u || w.trunk || (link&0x80000000u)!=0u);
         let fine=axis && !w.trunk && (c.flags&128u)==0u;
         let distal=bitcast<f32>(word((c.first+c.count-1u)*POINT_WORDS+3u)&0x7fffffffu);
@@ -518,8 +519,8 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let amp=select(0.0,shoot_strength(a,b,min(rho,rho1)),fine && min(rho,rho1)*2.0*error>=cfg.ribbon);
             let n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0,amp);
             var socket:Socket;
-            if ((link&0x7fffffffu)!=0u && c.first+ka==c.run_first && rho>2.0) {
-                let hi=link&0x7fffffffu;
+            if ((link&0x3fffffffu)!=0u && c.first+ka==c.run_first && rho>2.0) {
+                let hi=link&0x3fffffffu;
                 socket=socket_at(a,b,point(hi-1u),point(hi),rho);
                 if (socket.weight>0.0) {
                     // Resolved exits alone carry an auxiliary record. It
@@ -536,9 +537,9 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let start=contact_end(socket);
             if(kb==last && (c.flags&2u)!=0u && axis && b.radius<=0.025 && rho1>2.0
                 && min(rho,rho1)*2.0*error>=cfg.ribbon) {
-                len=tip_length(a,b,(link&0x80000000u)!=0u,start);
+                len=tip_length(a,b,link,start);
             }
-            let stop=1.0-abs(len)/max(distance(a.centre,b.centre),1e-9);
+            let stop=1.0-select(abs(len),0.0,reverse)/max(distance(a.centre,b.centre),1e-9);
             var mark=next_mark(socket,0u,n,stop);
             var j=0u;
             while (j<n || mark.x<1.0) {
@@ -588,7 +589,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                         if(write){
                             var dr=0.0;
                             var pole=0.0;
-                            r.p=tip_point(a,b,sa,sb,shoot && rho>2.0,len,k,bands,&dr,&pole);
+                            r.p=tip_point(a,b,sa,sb,shoot && rho>2.0,len,k,bands,reverse,&dr,&pole);
                             r.slope=dr;
                             r.index=bitcast<u32>(pole);
                         }

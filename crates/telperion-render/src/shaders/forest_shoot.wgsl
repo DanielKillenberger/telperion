@@ -8,6 +8,7 @@ struct ShootPlan {
     cap:u32,
     amp:f32,
     len:f32,
+    reverse:bool,
     stop:f32,
 }
 
@@ -25,18 +26,19 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
         let tail=(segments[job.first_seg+job.seg_count-1u].p0+2u)*POINT_WORDS;
         let links=tail+points[tail+2u]*POINT_WORDS;
         let link=points[links+(seg.p0-base-local)];
-        if (first && (link&0x7fffffffu)!=0u && rho0>2.0 && scale>0.5) {
-            let hi=base+(link&0x7fffffffu);
+        if (first && (link&0x3fffffffu)!=0u && rho0>2.0 && scale>0.5) {
+            let hi=base+(link&0x3fffffffu);
             plan.socket=socket_at(a,b,load_point(hi-1u),load_point(hi),rho0);
             plan.socket.weight*=smoothstep(0.5,1.0,scale);
         }
         if (last) {plan.cap=1u;}
         if (last && rho1>2.0) {
-            let len=tip_length(a,b,(link&0x80000000u)!=0u,contact_end(plan.socket));
+            let len=tip_length(a,b,link,contact_end(plan.socket));
             if (abs(len)>=1e-8) {
                 plan.len=len;
                 plan.bands=tip_bands(rho1,len);
-                plan.stop=1.0-abs(len)/max(distance(a.centre,b.centre),1e-9);
+                plan.reverse=(link&0x40000000u)!=0u;
+                plan.stop=1.0-select(abs(len),0.0,plan.reverse)/max(distance(a.centre,b.centre),1e-9);
             }
         }
     }
@@ -127,7 +129,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
             }
         } else if(plan.bands>1u) {
             var pole=0.0;
-            p=tip_point(a,b,sa/scale,sb/scale,true,plan.len,i-end,plan.bands,&slope,&pole);
+            p=tip_point(a,b,sa/scale,sb/scale,true,plan.len,i-end,plan.bands,plan.reverse,&slope,&pole);
             slope*=scale;
         }
         p.radius*=scale;
@@ -142,7 +144,8 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
         prev=sides;
     }
     if (plan.cap!=0u && emit_lane==0u) {
-        write_vertex(v,b.centre,tangent(b),b.along,0.0,b.radius*scale,true,id,limb,b.sky_vis);
+        let extension=select(0.0,-plan.len,plan.reverse);
+        write_vertex(v,b.centre+tangent(b)*extension,tangent(b),b.along+extension,0.0,b.radius*scale,true,id,limb,b.sky_vis);
         for(var k=0u;k<s1;k++) {
             out_indices[idx+3u*k]=v;
             out_indices[idx+3u*k+1u]=v-s1+k;
