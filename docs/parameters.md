@@ -959,6 +959,46 @@ A flat two-triangle card in place of the modelled blade: no outline, no cup or c
 
 ## `/material`
 
+### `/material/fruitRed`
+
+Linear red reflectance of ripe skin.
+
+- real, reflectance, [0, 1], default 0.55
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 115, as invalid input `fruit red`
+- dormant: no fruit set
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/material/fruitGreen`
+
+Linear green reflectance of ripe skin.
+
+- real, reflectance, [0, 1], default 0.06
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 116, as invalid input `fruit green`
+- dormant: no fruit set
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/material/fruitBlue`
+
+Linear blue reflectance of ripe skin.
+
+- real, reflectance, [0, 1], default 0.02
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 117, as invalid input `fruit blue`
+- dormant: no fruit set
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/material/fruitRoughness`
+
+Ripe cuticle roughness from glossy to matte.
+
+- real, share, [0, 1], default 0.45
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 118, as invalid input `fruit roughness`
+- dormant: no fruit set
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
 ### `/material/barkRed`
 
 The bark's own colour, a linear reflectance per channel, not a display (sRGB) value; every colour row is on this one scale (see the reference's header). Shipped barks run 0.017 (the beech's blue) to 0.78 (the birch's white). Raising a channel pushes mature bark toward that colour.
@@ -2005,6 +2045,76 @@ The blue channel of `peel_red`.
 - dormant: `peelCurl` or `ridgeScale` zero
 - blend: linear; dial: `material_peel_blue` (the blue in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/material/exfoliation`
+
+Propensity for successive shedding to reveal tissue of different ages.
+
+- real, -, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 119, as invalid input `bark exfoliation`
+- dormant: `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_exfoliation` (propensity for successive shedding to reveal tissue of different ages), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/peelEarlyRed`
+
+Red reflectance of exposed bark during early oxidation.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 120, as invalid input `bark peel early red`
+- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_peel_early_red` (red reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/peelEarlyGreen`
+
+Green reflectance of exposed bark during early oxidation.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 121, as invalid input `bark peel early green`
+- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_peel_early_green` (green reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/peelEarlyBlue`
+
+Blue reflectance of exposed bark during early oxidation.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 122, as invalid input `bark peel early blue`
+- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_peel_early_blue` (blue reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/peelLateRed`
+
+Red reflectance of exposed bark during late oxidation.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 123, as invalid input `bark peel late red`
+- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_peel_late_red` (red reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/peelLateGreen`
+
+Green reflectance of exposed bark during late oxidation.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 124, as invalid input `bark peel late green`
+- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_peel_late_green` (green reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/peelLateBlue`
+
+Blue reflectance of exposed bark during late oxidation.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 125, as invalid input `bark peel late blue`
+- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; dial: `material_peel_late_blue` (blue reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
+
 ### `/material/lobeShade`
 
 How much of the sky and of what passes through the blade a leaf loses to the leaves of its own lobe standing over it, read from the crown's own placements rather than from one smooth ellipsoid: a lobe's face is lit and what hangs under it falls into its shade. Zero sees none of it.
@@ -2073,6 +2183,56 @@ How far that grain varies the blade's colour and tilts its normal.
 - blend: linear; dial: `material_blade_grain_strength` (how far that grain varies the blade's colour and tilts its normal), window its bounds (validated bound), steps 0.15 and 0.3
 
 ## `/bloom`
+
+### `/bloom/oldWoodFlowering`
+
+Surviving buds on aging wood that can initiate flowers.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Bloom site, rank 21, as invalid input `old wood flowering`
+- dormant: no surviving buds
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/fruitSet`
+
+Propensity for a floret to retain its ovary after flowering.
+
+- real, share, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 22, as invalid input `fruit set`
+- dormant: no flowering
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/ovaryExpansion`
+
+Radial ovary expansion in petal lengths.
+
+- real, petal lengths, [0, 12], default 1
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 23, as invalid input `ovary expansion`
+- dormant: no fruit set
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/axialExpansion`
+
+Axial growth relative to radial ovary expansion.
+
+- real, ratio, [0.25, 4], default 1
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 24, as invalid input `axial expansion`
+- dormant: no fruit set
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/seasonAdvance`
+
+Years after mid-bloom sampled in the absence of an explicit season.
+
+- real, years, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 25, as invalid input `season advance`
+- dormant: explicit season or no flowering
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/florets`
 
@@ -2212,6 +2372,36 @@ Depth of the central cleft between two rounded petal shoulders. At zero the peta
 - read by plan; removed growth path: as the direct build
 - checked: Bloom site, rank 20, as invalid input `bloom petal notch`
 - dormant: no age flowering
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/corollaFusion`
+
+Share of petal length whose margins grow together into a tube.
+
+- real, share, [0, 1], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 26, as invalid input `bloom corolla fusion`
+- dormant: no age flowering
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/bilateralSymmetry`
+
+How strongly upper lobes stand upright and lower lobes spread.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Bloom site, rank 27, as invalid input `bloom bilateral symmetry`
+- dormant: no age flowering
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/lowerLipScale`
+
+Relative growth of the lower lip, weighted by bilateral symmetry.
+
+- real, share, [-0.5, 1.5], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 28, as invalid input `bloom lower lip scale`
+- dormant: no age flowering, or bilateral symmetry zero
 - blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/stamens`

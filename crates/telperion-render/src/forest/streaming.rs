@@ -428,6 +428,126 @@ mod tests {
     }
 
     #[test]
+    fn fruit_survives_studio_and_forest_streaming() {
+        use crate::studio_wire::{decode_studio_packet, encode_studio_packet};
+        let mut family = telperion_core::presets::Preset::YoshinoCherry.parameters();
+        family.age = 12.;
+        family.supernatural.enabled = false;
+        family.bloom.old_wood_flowering = 1.;
+        family.bloom.season_advance = 0.55;
+        family.bloom.fruit_set = 1.;
+        family.bloom.rachis = 0.;
+        family.bloom.pedicel = 0.;
+        family.bloom.florets = 1.;
+        family.bloom.spread = 0.;
+        let mesh = mesh::drawn(&family).unwrap();
+        let organ = mesh.organ.as_ref().unwrap();
+        assert!(!organ.instances.is_empty());
+        assert!(organ
+            .instances
+            .development
+            .iter()
+            .all(|s| s[1] == 255 && s[2] == 255));
+        let bytes = encode_studio_packet(&mesh, 0., true).unwrap();
+        let decoded = decode_studio_packet(&bytes).unwrap();
+        assert_eq!(
+            decoded.mesh.organ.as_ref().unwrap().instances,
+            organ.instances
+        );
+        let bytes = crate::forest::wire::encode_tree_mesh(&mesh).unwrap();
+        assert!(crate::forest::wire::decode_tree_mesh(&bytes[..bytes.len() - 1]).is_err());
+        let (refined, _) = crate::forest::wire::decode_tree_mesh(&bytes).unwrap();
+        assert_eq!(refined.organ.as_ref().unwrap().instances, organ.instances);
+        let Some(mut forest) = forest() else { return };
+        let id = forest.add_tree_streaming(&mesh, &family, place(3)).unwrap();
+        image(&mut forest);
+        forest.policy.forced = Some(ForestTier::Hero);
+        forest.submit_hero_mesh(id, Arc::new(refined)).unwrap();
+        image(&mut forest);
+        assert!(forest
+            .hero_pool
+            .get(id)
+            .unwrap()
+            .organ
+            .as_ref()
+            .unwrap()
+            .developing());
+    }
+
+    #[test]
+    fn failed_hero_replacement_rolls_back_exfoliation_in_both_directions() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = telperion_core::presets::Preset::SilverBirch.parameters();
+        family.age = 16.;
+        let mesh = mesh::drawn(&family).unwrap();
+        let id = forest.add_tree_streaming(&mesh, &family, place(3)).unwrap();
+        forest.policy.forced = Some(ForestTier::Hero);
+        forest.submit_hero_mesh(id, Arc::new(mesh.clone())).unwrap();
+        image(&mut forest);
+        for active in [false, true] {
+            let row = forest.gpu_table.trees()[id];
+            assert_eq!(forest.gpu_table.exfoliating(), active);
+            family.material.exfoliation = if active { 0. } else { 1. };
+            let replace = |forest: &mut ForestRenderer| {
+                forest.update_streamed(
+                    id,
+                    &mesh,
+                    &family,
+                    place(3),
+                    anatomy(&mesh.foliage.element).unwrap(),
+                    true,
+                    None,
+                )
+            };
+            forest.hero_pool.set_storage_limit_for_test(Some(4));
+            assert!(matches!(
+                replace(&mut forest),
+                Err(RenderError::Oversize { .. })
+            ));
+            assert_eq!(forest.gpu_table.trees()[id], row);
+            assert_eq!(forest.gpu_table.exfoliating(), active);
+            forest.hero_pool.set_storage_limit_for_test(None);
+            replace(&mut forest).unwrap();
+            assert_eq!(forest.gpu_table.exfoliating(), !active);
+        }
+    }
+
+    #[test]
+    fn streamed_exfoliation_tracks_live_materials_only() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = telperion_core::presets::Preset::SilverBirch.parameters();
+        family.age = 16.;
+        let mesh = mesh::drawn(&family).unwrap();
+        for id in 0..8 {
+            forest
+                .add_tree_streaming(&mesh, &family, place(id))
+                .unwrap();
+        }
+        let before = image(&mut forest);
+        let atlas = forest.gpu_bytes().material_atlas;
+        assert!(!forest.gpu_table.exfoliating());
+        let mut active = family.clone();
+        active.material.exfoliation = 1.;
+        active.material.peel_early_red = 1.;
+        active.material.peel_late_green = 1.;
+        for id in [3, 4] {
+            forest
+                .update_tree_streaming(id, &mesh, &active, place(id))
+                .unwrap();
+            assert!(forest.gpu_table.exfoliating());
+        }
+        assert_ne!(before, image(&mut forest));
+        assert_eq!(forest.gpu_bytes().material_atlas, atlas);
+        for id in [4, 3] {
+            forest
+                .update_tree_streaming(id, &mesh, &family, place(id))
+                .unwrap();
+            assert_eq!(forest.gpu_table.exfoliating(), id == 4);
+        }
+        assert_eq!(before, image(&mut forest));
+    }
+
+    #[test]
     fn streamed_atlas_shares_reuses_and_releases_layers() {
         let Some(mut forest) = forest() else { return };
         let mut family = Family::default();

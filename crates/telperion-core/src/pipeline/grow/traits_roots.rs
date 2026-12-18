@@ -57,20 +57,20 @@ crate::catalogue::rows! {
         /// Propensity of mature stem and limb tissue to initiate roots above ground, dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub adventitious_rooting: f64 = "adventitiousRooting" "-" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 408, check: value(Site::Traits, 7, "adventitiousRooting"), growth: Growth::Same,
+            wire: 427, check: value(Site::Traits, 7, "adventitiousRooting"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Tolerance of drying that sustains root initiation farther from soil and on higher orders.
         #[cfg_attr(feature = "json", serde(default = "neutral_response"))]
         pub aerial_persistence: f64 = "aerialPersistence" "-" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 409, check: value(Site::Traits, 8, "aerialPersistence"), growth: Growth::Same,
+            wire: 428, check: value(Site::Traits, 8, "aerialPersistence"), growth: Growth::Same,
             applies: "`adventitiousRooting` above zero",
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Strength of downward turning as an emerging root grows away from its bearer.
         #[cfg_attr(feature = "json", serde(default = "neutral_response"))]
         pub root_gravitropism: f64 = "rootGravitropism" "-" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 410, check: value(Site::Traits, 9, "rootGravitropism"), growth: Growth::Same,
+            wire: 429, check: value(Site::Traits, 9, "rootGravitropism"), growth: Growth::Same,
             applies: "`adventitiousRooting` above zero",
             blend: Blend::Linear, dial: TRAIT,
         },

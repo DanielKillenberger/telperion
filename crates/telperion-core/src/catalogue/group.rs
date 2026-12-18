@@ -66,6 +66,7 @@ const ROWS: &[(&str, Group)] = &[
     ("/surface/cambialFluting", Bark),
     ("/surface/spiralGrain", Bark),
     ("/surface/", Form),
+    ("/material/fruit", Flowers),
     ("/material/bloom", Flowers),
     ("/material/", Bark),
     ("/bloom/", Flowers),

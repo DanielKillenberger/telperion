@@ -82,8 +82,18 @@ const STEPS: usize = 10;
 // clump, the peel, the curtain and the twig length, so the sweep walks
 // those. Every preset is now an engine preset, so every pair is walked.
 const HELD: &[&str] = &[
+    // Seasonal fruiting and old-wood recruitment remain dormant on all
+    // shipped presets. Active curves are exercised by the bloom tests.
+    "/bloom/oldWoodFlowering",
+    "/bloom/fruitSet",
+    "/bloom/ovaryExpansion",
+    "/bloom/axialExpansion",
+    "/bloom/seasonAdvance",
     "/bloom/taper",
     "/bloom/petals",
+    "/bloom/corollaFusion",
+    "/bloom/bilateralSymmetry",
+    "/bloom/lowerLipScale",
     "/bloom/stamenLength",
     "/canopy/clumpSystemOrder",
     "/canopy/limbClumping",
@@ -128,7 +138,18 @@ const HELD: &[&str] = &[
     "/surface/socketContainment",
     "/skeleton/bias/supernatural/enabled",
     "/skeleton/bias/supernatural/maxWritheMagnitude",
+    "/material/fruitRed",
+    "/material/fruitGreen",
+    "/material/fruitBlue",
+    "/material/fruitRoughness",
     "/material/leafReflectance",
+    "/material/exfoliation",
+    "/material/peelEarlyRed",
+    "/material/peelEarlyGreen",
+    "/material/peelEarlyBlue",
+    "/material/peelLateRed",
+    "/material/peelLateGreen",
+    "/material/peelLateBlue",
     "/material/plateFurrowWidth",
     "/canopy/maxInstances",
     "/element/card",

@@ -375,6 +375,7 @@ pub fn convert_to_tree_parts(
         seed,
         season,
         min_wood_radius,
+        0.0,
         None,
         None,
     )
@@ -398,6 +399,7 @@ fn convert_parts(
     seed: u32,
     season: SeasonPose,
     min_wood_radius: f64,
+    old_wood: f64,
     mut owners: Option<&mut Vec<u32>>,
     sky_env: Option<(&[ExternalCanopy], &Arc<[Occluder]>)>,
 ) -> Result<Tree> {
@@ -1126,6 +1128,17 @@ fn convert_parts(
     apply_scale(&mut tree, scale);
     super::storage::tissue(arena, &mut tree, &seg_first_node, &seg_tip_node, age, scale);
     apply_writhe_bias(&mut tree, bias, seed);
+    if old_wood > 0.0 {
+        super::wood_buds::place(
+            &mut tree,
+            arena,
+            &seg_first_node,
+            &seg_tip_node,
+            age,
+            old_wood,
+            traits.phyllotaxis_rad,
+        )?;
+    }
     tree.root_wood_radius = if collar.wood_radius == 1.0 || tree.nodes.is_empty() {
         0.0
     } else {
@@ -1192,7 +1205,7 @@ pub(crate) fn tree_from_parts(
         || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
     let scale = effective_scale(input);
     let flowering = flowering_share(input);
-    convert_to_tree_parts(
+    convert_parts(
         arena,
         light,
         pose,
@@ -1206,6 +1219,9 @@ pub(crate) fn tree_from_parts(
         input.seed,
         season,
         input.min_wood_radius,
+        input.old_wood_flowering,
+        None,
+        None,
     )
 }
 
@@ -1241,6 +1257,7 @@ pub(crate) fn tree_from_parts_with_env(
         input.seed,
         season,
         input.min_wood_radius,
+        input.old_wood_flowering,
         None,
         Some((external, occluders)),
     )
@@ -1273,6 +1290,7 @@ pub(crate) fn tree_with_owners(
         input.seed,
         SeasonPose::summer(),
         input.min_wood_radius,
+        input.old_wood_flowering,
         Some(&mut owners),
         None,
     )?;

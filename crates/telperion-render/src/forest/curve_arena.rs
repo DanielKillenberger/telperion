@@ -42,10 +42,10 @@ use pipeline::CurvePipelines;
 use tessellate::{CurveFrameConfig, SharedCurveOutput, SlotCacheKey, TessellateSlot};
 
 pub(crate) const CURVE_PAGE_BYTES: u64 = 128 * 1024 * 1024 - 4096;
-/// Worst-case indices per segment (`sides = 24` -> `6 * 24 = 144` indices),
-/// capping single-page segment counts so prefix-sum `u32` totals cannot wrap.
-const WORST_INDICES_PER_SEGMENT: u64 = 144;
-pub(crate) const PAGE_SEGMENT_CEILING: u64 = (u32::MAX as u64) / WORST_INDICES_PER_SEGMENT;
+/// Page sizing for unrefined 24-sided tubes. Adaptive detail counts
+/// use a saturating two-level scan in forest_curve.wgsl.
+const BASE_INDICES_PER_SEGMENT: u64 = 144;
+pub(crate) const PAGE_SEGMENT_CEILING: u64 = (u32::MAX as u64) / BASE_INDICES_PER_SEGMENT;
 
 /// Shared paged GPU curve arena and view-evaluated compute tessellator.
 pub(crate) struct ForestCurveArena {
@@ -267,7 +267,13 @@ impl ForestCurveArena {
             let is_fading = fading.contains(&i);
             let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
             let dist_sq = (centre - camera.position).length_squared();
-            if !is_fading {
+            // Staging a streamed page must not replace the visible base
+            // scaffold before promotion. A retiring tree still owns its
+            // detail geometry until the glide reaches zero.
+            let prewarmed = tree.hero_source.is_streaming()
+                && tier != ForestTier::Hero
+                && tree.detail_blend == 0.;
+            if !is_fading && !prewarmed {
                 if let Some(span) = hero_pool.detail_curve_span(i) {
                     detail_visible.push((span, dist_sq));
                     let bits = tree.detail_blend.to_bits() as u64;

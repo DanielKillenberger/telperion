@@ -18,6 +18,7 @@ pub(crate) struct Output {
     /// where the tree flowers nowhere or no foliage was asked for.
     pub(crate) organ_positions: Vec<f32>,
     pub(crate) organ_indices: Vec<u32>,
+    pub(crate) organ_coords: Vec<f32>,
     pub(crate) organ: Option<foliage::Instances>,
     pub(crate) structure: Vec<f64>,
     pub(crate) topology: Vec<u32>,
@@ -227,6 +228,9 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .flat_map(|p| [p.x as f32, p.y as f32, p.z as f32])
             .collect();
         out.organ_indices = organ.element.indices;
+        if !organ.instances.development.is_empty() {
+            out.organ_coords = organ.element.coords;
+        }
         out.organ = Some(organ.instances);
     }
     if moves {

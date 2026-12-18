@@ -63,8 +63,10 @@ pub(crate) struct ForestTree {
     pub(crate) world_bounds: Bounds,
     pub(crate) atlas_layers: crate::material_atlas::Layers,
     pub(crate) material: MaterialParams,
+    pub(crate) bark_seed: u32,
     pub(crate) reflection: Reflection,
     pub(crate) stalk: [f32; 4],
+    pub(crate) fruit_load: f32,
     pub(crate) colouring: f64,
     pub(crate) section_roundness: f64,
     pub(crate) band_shares: BandShares,
@@ -170,8 +172,10 @@ impl ForestTree {
         }
         let Dressing {
             material,
+            bark_seed,
             reflection,
             stalk,
+            fruit_load,
         } = dressing;
         let local_bounds = packed.bounds;
         let world_bounds = placement.world_bounds(local_bounds);
@@ -182,6 +186,7 @@ impl ForestTree {
             .ok_or_else(|| RenderError::InvalidInput(format!("no foliage element {bucket}")))?;
         let mut mat_gpu = ForestMaterialGpu::from_params(
             &material,
+            bark_seed,
             &reflection,
             &band_shares,
             packed.section_roundness,
@@ -245,9 +250,11 @@ impl ForestTree {
             local_bounds,
             world_bounds,
             material,
+            bark_seed,
             atlas_layers,
             reflection,
             stalk,
+            fruit_load,
             colouring: 1.0,
             section_roundness: packed.section_roundness,
             band_shares,
@@ -276,8 +283,10 @@ impl ForestTree {
     pub(crate) fn dressing(&self) -> Dressing {
         Dressing {
             material: self.material.clone(),
+            bark_seed: self.bark_seed,
             reflection: self.reflection,
             stalk: self.stalk,
+            fruit_load: self.fruit_load,
         }
     }
 
@@ -384,8 +393,10 @@ impl ForestTree {
             atlas_layers: self.atlas_layers,
             row: &local_row,
             material: &self.material,
+            bark_seed: self.bark_seed,
             reflection: &self.reflection,
             stalk: self.stalk,
+            fruit_load: self.fruit_load,
             colouring: self.colouring,
             mask: false,
             section_roundness: self.section_roundness,
@@ -408,7 +419,13 @@ impl ForestTree {
         crate::scene::write_tree_uniforms(
             gpu,
             None,
-            Some((organ_buf, reference, radius, organ_prefix)),
+            Some((
+                organ_buf,
+                reference,
+                radius,
+                organ_prefix,
+                slot.organ.as_ref().is_some_and(|o| o.developing()),
+            )),
             &input,
             &local_camera,
             viewport,

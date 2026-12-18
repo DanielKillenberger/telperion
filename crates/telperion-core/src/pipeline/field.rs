@@ -15,7 +15,7 @@
 //! overestimates by at most a cell's half diagonal; finer grids shrink it.
 //!
 //! The flowers (fn-316) are the florets the drawn tree hangs, at the
-//! window's middle: each one counted in the cell its seat lies in.
+//! sampled season, including fruit. Each one counted in the cell its seat lies in.
 #[cfg(feature = "geometry")]
 mod splat;
 use crate::{

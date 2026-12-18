@@ -1,3 +1,4 @@
+import { presetById } from "./presets";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LEAF_WORDS, OREGON_WHITE_OAK, POSE_FLOATS, TELPERION, TreeEngine, deformPoint, type Contact, type Family, type TreeMotion, type TreeOutput } from "telperion";
 
@@ -27,6 +28,19 @@ function run(motion: TreeMotion, from: number, frames: number): number {
   for (let k = 0; k < frames; k++) motion.advance(t += 1 / 60);
   return t;
 }
+
+it("keeps ripe fruit and its vertices aligned with the Wasm placement and limb buffers", () => {
+  const tree = presetById("yoshino-cherry");
+  tree.age = 14;
+  Object.assign(tree.bloom, { fruitSet: 1, seasonAdvance: 0.55, rachis: 0 });
+  const organ = engine.build(tree, { foliage: true, motion: true }).organ!;
+  expect(organ.coords!.length).toBe(organ.positions.length / 3 * 2);
+  expect(organ.coords!.some((x, i) => i % 2 === 0 && x === 2)).toBe(true);
+  expect(organ.development!.length).toBe(organ.leaves.length / LEAF_WORDS);
+  expect(organ.limbIds!.length).toBe(organ.development!.length);
+  expect(organ.development!.every(word => (word & 0xffff) === 0xff00)).toBe(true);
+  expect(organ.development!.some(word => word === 0xffffff00)).toBe(true);
+});
 
 describe("a tree built with motion", () => {
   let built: TreeOutput;

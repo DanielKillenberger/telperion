@@ -92,8 +92,11 @@ fn every_preset_is_the_family_it_was() {
         // appends /surface/{cambialFluting,spiralGrain} (wires 404-405), and updates Laurelin & Telperion.
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
-        // adventitious-aerial-roots adds three defaulted rows at wires 408–410.
-        17_074_929_951_540_324_817,
+        // Botanical fruit maturation appends wires 408–416.
+        // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
+        // The corolla adds three zero-valued bloom parameters on wires 424–426.
+        // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
+        14_258_761_696_263_687_809,
         "{}",
         digest(&text)
     );
@@ -182,8 +185,11 @@ fn every_walk_is_the_walk_it_was() {
         // appends /surface/{cambialFluting,spiralGrain} (wires 404-405), and updates Laurelin & Telperion.
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
-        // adventitious-aerial-roots adds three defaulted rows at wires 408–410.
-        5_661_219_582_190_970_879,
+        // Botanical fruit maturation appends wires 408–416.
+        // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
+        // The corolla adds three zero-valued bloom parameters on wires 424–426.
+        // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
+        812_215_653_607_685_789,
         "{}",
         digest(&text)
     );
@@ -236,8 +242,11 @@ fn every_override_reads_and_writes_as_it_did() {
         // and appends /surface/{cambialFluting,spiralGrain} (wires 404-405).
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
-        // adventitious-aerial-roots adds three defaulted rows at wires 408–410.
-        3_347_894_089_972_168_075,
+        // Botanical fruit maturation appends wires 408–416.
+        // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
+        // The corolla adds three zero-valued bloom parameters on wires 424–426.
+        // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
+        82_889_068_163_665_629,
         "{}",
         digest(&text)
     );
@@ -323,8 +332,11 @@ fn every_refusal_is_the_refusal_it_was() {
         // and appends /surface/{cambialFluting,spiralGrain} (wires 404-405).
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
-        // adventitious-aerial-roots adds three defaulted rows at wires 408–410.
-        10_919_359_851_394_641_903,
+        // Botanical fruit maturation appends wires 408–416.
+        // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
+        // The corolla adds three zero-valued bloom parameters on wires 424–426.
+        // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
+        4_015_213_745_045_073_583,
         "{}",
         digest(&text)
     );

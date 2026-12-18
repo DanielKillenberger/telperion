@@ -137,6 +137,13 @@ const sculpt: Record<string, SculptRow[]> = {
   Flowers: [
     ["Flowers per cluster", "/bloom/florets", [1, 15]],
     ["Bloom opening", "/bloom/open"],
+    ["Old wood flowering", "/bloom/oldWoodFlowering"],
+    ["Fruit set", "/bloom/fruitSet"],
+    ["Season advance", "/bloom/seasonAdvance"],
+    ["Ovary expansion", "/bloom/ovaryExpansion"],
+    ["Axial expansion", "/bloom/axialExpansion"],
+    { kind: "color", label: "Ripe fruit", prefix: "/material/fruit" },
+    ["Skin roughness", "/material/fruitRoughness"],
     ["Petal length", "/bloom/petalLength", [0.001, 0.08]],
   ],
   Fantasy: [
@@ -157,7 +164,7 @@ export function Studio(editor: Editor) {
     {Object.entries(sculpt).map(([title, entries], i) =>
       <details key={title} className="section" open={i < 2}>
         <summary>{title}</summary>
-        {title === "Flowers" && <p>Visible during bloom on flowering trees.</p>}
+        {title === "Flowers" && <p>Raise fruit set, then advance the season from bloom to ripening.</p>}
         {entries.map(entry => {
           const { family } = editor.params;
           if (!Array.isArray(entry)) {

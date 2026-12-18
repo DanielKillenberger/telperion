@@ -32,8 +32,8 @@ pub(crate) struct ForestBatch {
     shadow_trees_layout: wgpu::BindGroupLayout,
     pub(super) wood_depth: wgpu::RenderPipeline,
     pub(super) wood_depth_fade: wgpu::RenderPipeline,
-    pub(super) wood_plain: wgpu::RenderPipeline,
-    pub(super) wood_plain_fade: wgpu::RenderPipeline,
+    wood_plain: [wgpu::RenderPipeline; 2],
+    wood_peeling: crate::wood::OnDemand<[wgpu::RenderPipeline; 2]>,
     pub(super) foliage_plain: wgpu::RenderPipeline,
     pub(super) foliage_plain_fade: wgpu::RenderPipeline,
     pub(super) shadow_wood: wgpu::RenderPipeline,
@@ -44,6 +44,7 @@ pub(crate) struct ForestBatch {
     /// The lit modules, kept so the creek's mirror builds its one-sample
     /// pipelines from the same source (fn-393).
     wood_module: wgpu::ShaderModule,
+    peeling_module: std::sync::Arc<crate::wood::OnDemand<wgpu::ShaderModule>>,
     foliage_module: wgpu::ShaderModule,
 }
 
@@ -175,30 +176,57 @@ impl ForestBatch {
             },
             "forest wood depth fade",
         );
-        let wood_plain = lit_pipeline(
-            gpu,
-            &wood_groups,
-            &wood_mod,
-            surface,
-            &wood_buf,
-            Depth::SurfaceLe,
-            Stage::LIT,
-            "forest wood plain",
-        );
+        let peeling_module = {
+            let gpu = gpu.clone();
+            std::sync::Arc::new(crate::wood::OnDemand::new(Box::new(move || {
+                shaders::module(&gpu, "forest shedding bark", shaders::forest_finish(true))
+            })))
+        };
         let lit_fade_stage = Stage {
             vertex: "vertex",
             fragment: "fragment_fade",
         };
-        let wood_plain_fade = lit_pipeline(
-            gpu,
-            &wood_groups,
-            &wood_mod,
-            surface,
-            &wood_buf,
-            Depth::SurfaceLe,
-            lit_fade_stage,
-            "forest wood plain fade",
-        );
+        let wood_pipeline = |gpu: &Gpu,
+                             groups: &[Option<&wgpu::BindGroupLayout>],
+                             module: &wgpu::ShaderModule,
+                             surface| {
+            [
+                Stage::LIT,
+                Stage {
+                    vertex: "vertex",
+                    fragment: "fragment_fade",
+                },
+            ]
+            .map(|stage| {
+                lit_pipeline(
+                    gpu,
+                    groups,
+                    module,
+                    surface,
+                    &[Some(wgpu::VertexBufferLayout {
+                        array_stride: FOREST_WOOD_VERTEX_FLOATS * 4,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &WOOD_ATTRS,
+                    })],
+                    Depth::SurfaceLe,
+                    stage,
+                    "forest wood",
+                )
+            })
+        };
+        let wood_plain = wood_pipeline(gpu, &wood_groups, &wood_mod, surface);
+        let wood_peeling = {
+            let gpu = gpu.clone();
+            let module = peeling_module.clone();
+            let layouts = [
+                scene_layout.clone(),
+                table_layout.clone(),
+                shadow_layout.clone(),
+            ];
+            crate::wood::OnDemand::new(Box::new(move || {
+                wood_pipeline(&gpu, &layouts.each_ref().map(Some), &module, surface)
+            }))
+        };
 
         let fol_bufs = crate::foliage::vertex_layout();
         let fol_groups = [
@@ -261,13 +289,14 @@ impl ForestBatch {
             wood_depth,
             wood_depth_fade,
             wood_plain,
-            wood_plain_fade,
+            wood_peeling,
             foliage_plain,
             foliage_plain_fade,
             shadow_wood,
             shadow_foliage,
             shadow_module: shadow_mod,
             wood_module: wood_mod,
+            peeling_module,
             foliage_module: foliage_mod,
         }
     }

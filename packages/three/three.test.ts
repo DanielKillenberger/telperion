@@ -202,3 +202,38 @@ describe("buildThreeTree refuses what it cannot draw", () => {
     expect(() => buildThreeTree(wood(), broken)).toThrow("Family material row hueRangeHigh is not a finite number");
   });
 });
+
+it("develops ripe skin in the same Three.js instanced flower and shadow draw", async () => {
+  const family = structuredClone(PRESETS.find(p => p.id === "yoshino-cherry")!);
+  family.age = 12;
+  Object.assign(family.bloom, { fruitSet: 1, seasonAdvance: 0.55, rachis: 0 });
+  const output = engine.build(family, { foliage: true, motion: true });
+  const tree = buildThreeTree(output, family);
+  const { flowers } = parts(tree);
+  expect(flowers!.count).toBe(output.organ!.development!.length);
+  const stage = flowers!.geometry.getAttribute("aStage");
+  expect([stage.getX(0), stage.getY(0)]).toEqual([0, 1]);
+  expect(stage.getZ(0)).toBeCloseTo(((output.organ!.development![0] >>> 16) & 255) / 255);
+  expect(flowers!.morphTexture).toBeNull();
+  const draw = flowers!.onBeforeRender as unknown as (renderer: object) => void;
+  expect(() => draw({ isWebGPURenderer: true })).toThrow("three/tsl");
+  expect(() => draw({ isWebGLRenderer: true })).not.toThrow();
+  const clone = tree.clone();
+  expect(parts(clone).flowers!.onBeforeRender).toBe(draw);
+  clone.dispose();
+  const webgpu = buildThreeTree(output, family, await import("three/tsl"));
+  expect(parts(webgpu).flowers!.material).toHaveProperty("positionNode");
+  webgpu.dispose();
+  expect(flowers!.customDepthMaterial).toBeDefined();
+  expect(flowers!.customDistanceMaterial).toBeDefined();
+  tree.dispose();
+  family.bloom.seasonAdvance = 0;
+  family.bloom.fruitSet = 0;
+  const base = buildThreeTree(engine.build(family, { foliage: true }), family);
+  family.bloom.fruitSet = 0.0001;
+  const trace = buildThreeTree(engine.build(family, { foliage: true }), family);
+  expect(parts(trace).flowers!.geometry.getAttribute("aPetal").array)
+    .toEqual(parts(base).flowers!.instanceColor!.array);
+  base.dispose();
+  trace.dispose();
+});

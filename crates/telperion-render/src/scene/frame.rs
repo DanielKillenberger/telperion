@@ -7,8 +7,10 @@ pub(crate) struct FrameInput<'a> {
     pub lighting: crate::light::Lighting,
     pub atlas_layers: crate::material_atlas::Layers,
     pub material: &'a MaterialParams,
+    pub bark_seed: u32,
     pub reflection: &'a Reflection,
     pub stalk: [f32; 4],
+    pub fruit_load: f32,
     pub colouring: f64,
     pub mask: bool,
     pub section_roundness: f64,
@@ -70,8 +72,14 @@ impl Scene {
         let organ_dst =
             self.organ_reference
                 .filter(|_| view != View::Leaf)
-                .map(|(reference, radius)| {
-                    (&*self.organ_uniforms, reference, radius, self.organ_prefix)
+                .map(|(reference, radius, skin)| {
+                    (
+                        &*self.organ_uniforms,
+                        reference,
+                        radius,
+                        self.organ_prefix,
+                        skin,
+                    )
                 });
         let sky = write_tree_uniforms(
             gpu,
@@ -117,8 +125,10 @@ impl Scene {
             lighting: self.lighting,
             row,
             material: &self.material,
+            bark_seed: self.bark_seed,
             reflection: &self.reflection,
             stalk: self.stalk,
+            fruit_load: self.fruit_load,
             colouring: self.colouring,
             mask: self.mask,
             section_roundness: self.section_roundness,
@@ -153,7 +163,13 @@ impl Scene {
 pub(crate) fn write_tree_uniforms(
     gpu: &Gpu,
     buffer: Option<&wgpu::Buffer>,
-    organ_target: Option<(&wgpu::Buffer, telperion_core::foliage::Reference, f32, f32)>,
+    organ_target: Option<(
+        &wgpu::Buffer,
+        telperion_core::foliage::Reference,
+        f32,
+        f32,
+        bool,
+    )>,
     input: &FrameInput<'_>,
     camera: &crate::Camera,
     viewport: (u32, u32),
@@ -181,8 +197,24 @@ pub(crate) fn write_tree_uniforms(
         gpu.queue
             .write_buffer(buffer, 0, bytemuck::bytes_of(&uniforms));
     }
-    if let Some((organ_buf, reference, radius, prefix)) = organ_target {
+    if let Some((organ_buf, reference, radius, prefix, skin)) = organ_target {
         let mut organ = organ(uniforms, input.material, reference, radius, prefix);
+        // Developing organs reuse the dead-leaf slot. Keep the ordinary
+        // flower block byte-identical when no skin is drawn.
+        if skin {
+            let m = input.material;
+            // Only the back-face RGB channels carry pigment.
+            organ.leaf_back[3] = input.fruit_load;
+            // Organ draws do not use leaf roughness. Flag the white
+            // coverage mask explicitly so clay colour remains independent.
+            organ.leaf_detail[1] = f32::from(u8::from(input.mask));
+            organ.leaf_dead = [
+                m.fruit_red as f32,
+                m.fruit_green as f32,
+                m.fruit_blue as f32,
+                m.fruit_roughness as f32,
+            ];
+        }
         organ.stalk = input.stalk;
         organ.lighting = input.lighting;
         if input.mask {
@@ -478,6 +510,7 @@ fn build_uniforms(
             sources: input.lighting.sources,
             ..Default::default()
         },
+        shedding: telperion_materials::inputs::peel_inputs(m, input.bark_seed),
         atlas_layers: [input.atlas_layers[0], input.atlas_layers[1], 0, 0],
         contact: [
             f32::from(u8::from(input.contact_posed)),
@@ -671,8 +704,10 @@ mod tests {
                 lighting: Default::default(),
                 atlas_layers: [0; 2],
                 material,
+                bark_seed: 0,
                 reflection: &Reflection::NONE,
                 stalk: [0.0; 4],
+                fruit_load: 0.,
                 colouring: 0.0,
                 mask: false,
                 section_roundness: 0.0,

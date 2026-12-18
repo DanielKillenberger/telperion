@@ -40,7 +40,8 @@ struct ForestMaterialGpu {
     blade_surface: vec4<f32>,
     bark_tint: vec4<f32>,
     bark_height: vec4<f32>, // height, span, blade expansion and chroma variation
-    atlas_layers: vec4<u32>, // bark, leaf, reserved, reserved
+    atlas_layers: vec4<u32>, // bark, leaf, lenticel dimensions, strength/tint
+    shedding: array<vec4f, 4>,
 };
 
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
@@ -78,98 +79,6 @@ fn forest_crown_depth(local_pos: vec3<f32>, tree: ForestTreeGpu) -> f32 {
     let centre = 0.5 * (tree.crown_min_valid.xyz + tree.crown_max_phase.xyz);
     let radii = max(0.5 * (tree.crown_max_phase.xyz - tree.crown_min_valid.xyz), vec3<f32>(1e-4));
     return 1.0 - clamp(length((local_pos - centre) / radii), 0.0, 1.0);
-}
-
-fn forest_shadow_tap(uv: vec2<f32>, z: f32) -> f32 {
-    if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
-        return 1.0;
-    }
-    return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, z);
-}
-
-fn forest_wide_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
-    let receiver = world + normal * u.shadow_offset.x;
-    let position = u.light_view_projection * vec4<f32>(receiver, 1.0);
-    let ndc = position.xyz / position.w;
-    let uv = vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y);
-    if (ndc.z < 0.0 || ndc.z > 1.0) {
-        return 1.0;
-    }
-    if (u.shadow_filter.x <= 0.0) {
-        return forest_shadow_tap(uv, ndc.z);
-    }
-    let step = u.shadow_filter.y * max(u.shadow_filter.x * 0.5, 0.5);
-    let o0 = vec2<f32>(0.75, 0.25) * step;
-    let o1 = vec2<f32>(-0.25, 0.75) * step;
-    return 0.25 * (
-        forest_shadow_tap(uv + o0, ndc.z)
-        + forest_shadow_tap(uv + o1, ndc.z)
-        + forest_shadow_tap(uv - o0, ndc.z)
-        + forest_shadow_tap(uv - o1, ndc.z)
-    );
-}
-
-fn forest_near_tap(uv: vec2<f32>, z: f32) -> f32 {
-    return textureSampleCompareLevel(near_shadow_map, shadow_sampler, uv, z);
-}
-
-fn forest_near_pcss(uv: vec2<f32>, z: f32, screen_xy: vec2<f32>) -> f32 {
-    let dims = vec2<i32>(textureDimensions(near_shadow_map, 0));
-    let dims_f = vec2<f32>(dims);
-    let angle = shadow_ign(screen_xy) * 6.2831853;
-    let texel_inv = near_cascade.params.y;
-    let filter_scale = max(near_cascade.params.w * 0.5, 0.25);
-    let search_uv = clamp(5.0 * filter_scale, 2.0, 8.0) * texel_inv;
-    var blocker_sum = 0.0;
-    var blocker_count = 0.0;
-    for (var i = 0u; i < 6u; i++) {
-        let tap_uv = uv + shadow_vogel(i, 6.0, angle) * search_uv;
-        if (all(tap_uv >= vec2<f32>(0.0)) && all(tap_uv <= vec2<f32>(1.0))) {
-            let px = clamp(vec2<i32>(tap_uv * dims_f), vec2<i32>(0), dims - vec2<i32>(1));
-            let d = textureLoad(near_shadow_map, px, 0);
-            if (d < z - 0.00015) {
-                blocker_sum += d;
-                blocker_count += 1.0;
-            }
-        }
-    }
-    if (blocker_count < 0.5) {
-        return 1.0;
-    }
-    let avg_blocker = blocker_sum / blocker_count;
-    let m = near_cascade.matrix;
-    let dz_per_m = length(vec3<f32>(m[0].z, m[1].z, m[2].z));
-    let du_per_m = 0.5 * length(vec3<f32>(m[0].x, m[1].x, m[2].x));
-    let blocker_m = max(z - avg_blocker, 0.0) / max(dz_per_m, 1e-6);
-    let penumbra_uv = clamp(
-        blocker_m * 0.015 * du_per_m,
-        0.50 * texel_inv,
-        clamp(6.0 * filter_scale, 2.0, 9.0) * texel_inv,
-    );
-    var sum = 0.0;
-    for (var i = 0u; i < 8u; i++) {
-        let tap = uv + shadow_vogel(i, 8.0, angle + 1.13) * penumbra_uv;
-        sum += forest_near_tap(clamp(tap, vec2<f32>(0.0), vec2<f32>(1.0)), z);
-    }
-    return sum / 8.0;
-}
-
-fn forest_sunlight(world: vec3<f32>, normal: vec3<f32>, screen_xy: vec2<f32>) -> f32 {
-    if (near_cascade.params.x > 0.5) {
-        let near_recv = world + normal * near_cascade.params.z;
-        let near_pos = near_cascade.matrix * vec4<f32>(near_recv, 1.0);
-        let near_ndc = near_pos.xyz / near_pos.w;
-        let near_uv = vec2<f32>(0.5 + 0.5 * near_ndc.x, 0.5 - 0.5 * near_ndc.y);
-        let edge = min(min(near_uv.x, 1.0 - near_uv.x), min(near_uv.y, 1.0 - near_uv.y));
-        if (edge > 0.02 && near_ndc.z >= 0.0 && near_ndc.z <= 1.0) {
-            let near_val = forest_near_pcss(near_uv, near_ndc.z, screen_xy);
-            if (edge >= 0.14) {
-                return near_val;
-            }
-            return mix(forest_wide_sunlight(world, normal), near_val, smoothstep(0.02, 0.14, edge));
-        }
-    }
-    return forest_wide_sunlight(world, normal);
 }
 
 fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
@@ -255,7 +164,7 @@ fn vertex(
     var world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;
     let world_nrm = forest_rotate_y(local_nrm, sin_y, cos_y);
     let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
-    if (!is_clay() && radius > 0.0) {
+    if (!is_clay() && radius>0.0 && max(radius,charts.parent.z)>0.025) {
         let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
         // Keep a felled tree's positive-radius bark rim strictly coincident with
         // its negative-radius cut-face ring by fading displacement to 0 at the cut plane.
@@ -362,6 +271,8 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let mottle = pigment.mottle;
     let n = normalize(in.normal);
     let radius = in.radius_depth_height.x;
+    let grown = wood_maturity(radius);
+
     let above = max(in.radius_depth_height.z, 0.0);
     let circle = normalize(in.surface.yz);
     let arc = circle * radius;
@@ -371,12 +282,36 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     // The same radius/height transition drives colour and the depth of old furrows.
-    let hit = bark_trace(in.surface, radius, in.world, n, footprint,
-        bark_depth(radius, mat.bark_profile.x, furrow) * mat.bark_extra.w * 1.8,
+    var hit = bark_trace(in.surface, radius, in.world, n, footprint,
+        grown * bark_depth(radius, mat.bark_profile.x, furrow) * mat.bark_extra.w * 1.8,
         mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
     let papery_f = 1.0 - smoothstep(0.12, 0.28, furrow);
-    let sample = bark_surface(in.surface, hit, radius, frame, n, mat.bark_profile.x,
-        0.32 + 0.75 * furrow, i32(mat.atlas_layers.x), mat.bark_grain.xy, in.world, papery_f);
+    var sample = bark_surface(in.surface, hit, radius, frame, n, mat.bark_profile.x * grown,
+        0.32 + 0.75 * furrow * grown, i32(mat.atlas_layers.x), mat.bark_grain.xy, in.world, mix(1.0,papery_f,grown));
+    var shoot:WoodSkin;
+    if (grown<1.0) {
+        let dim=unpack2x16unorm(mat.atlas_layers.z)*vec2f(400.0,0.5);
+        let tint=unpack2x16unorm(mat.atlas_layers.w);
+        let row=vec4f(dim,tint.x,2.0*tint.y-1.0);
+        let youth=1.0-smoothstep(mat.bark_shoot.w,max(2.0*mat.bark_shoot.w,1e-6),radius);
+        shoot=shoot_skin(in.surface,radius,sample,frame,footprint,
+            base_bark*mottle,mat.bark.w,youth,row,socket);
+        if (grown<=0.0) {return shoot;}
+    }
+    var peel: PeelResponse; // PEEL
+    if (mat.shedding[1].w > 0.0) { // PEEL
+        let rows = mat.shedding; // PEEL
+        peel = peel_response(arc, in.surface.x, radius, footprint, base_bark, rows[0], rows[1], rows[2], rows[3]); // PEEL
+        if (peel.amount > 0.0) { // PEEL
+            let outer = peel_outer(peel.fresh); // PEEL
+            sample.normal = normalize(mix(n, sample.normal, outer)); // PEEL
+            sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope); // PEEL
+            sample.detail.z = peel_grain(sample.detail.z, outer, peel.amount * rows[0].w); // PEEL
+            sample.height *= outer; // PEEL
+            sample.cavity = mix(1.0, sample.cavity, outer); // PEEL
+            hit.shade = mix(1.0, hit.shade, outer); // PEEL
+        } // PEEL
+    } // PEEL
     let recess = max(-sample.height, 0.0);
     let cavity = sample.cavity;
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
@@ -384,7 +319,10 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let cover = sample.detail.y;
     let grain = 1.0 + sample.detail.z
         + 0.6 * mat.bark_extra.z * smoothstep(0.0, 0.02, mottle_scale) * sample.detail.w;
-    let wood = base_bark * mottle * grain + mat.bark_tint.rgb * sample.height;
+    var exposed = base_bark;
+    if (peel.amount > 0.0) { exposed = mix(base_bark, peel.pigment, peel.amount); } // PEEL
+    var visibility = contact*cavity;
+    let wood = exposed * mottle * grain + mat.bark_tint.rgb * sample.height;
     let patch_cover = cover * mat.lichen.w;
     let weather = bark_weathering(
         above, radius, n, mottle, recess, cavity,
@@ -395,13 +333,19 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         vec3<f32>(0.0), vec3<f32>(1.0)) * (1.0 - 0.28 * damp);
 
     // Slopes too fine for a normal broaden the reflected lobe instead.
-    let rough = bark_roughness(sample, mat.bark.w, mat.bark_profile.w,
+    var rough = bark_roughness(sample, mat.bark.w, mat.bark_profile.w,
         furrow, age, patch_cover, damp);
+    if (peel.amount > 0.0) { // PEEL
+        rough = saturate(rough - 0.19 * peel.fresh); // PEEL
+        visibility *= 1.0 - peel.shadow; // PEEL
+    } // PEEL
     let ridge_mature = bark_relief(radius, mat.bark_profile.x)
         * smoothstep(0.015, 0.032, mat.bark_profile.x)
         * smoothstep(0.02, 0.12, furrow);
-    return WoodSkin(sample, colour, rough, patch_cover, contact*cavity, 0.0, hit.shade,
+    let old_skin=WoodSkin(sample, colour, rough, patch_cover, visibility, 0.0, hit.shade,
         ridge_mature, hit.uv, bark_blend(circle), abs(frame.ux)+abs(frame.uy));
+    if (grown<1.0) {return mix_skin(shoot,old_skin,grown);}
+    return old_skin;
 }
 
 fn shade_forest_wood(in: Varying) -> vec4<f32> {

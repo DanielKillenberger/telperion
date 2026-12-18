@@ -249,6 +249,7 @@ pub struct TelperionMesh {
     procedural_pbr: TelperionProceduralPbrInfo,
     pub(crate) bark_bake_inputs: BarkBakeInputs,
     pub(crate) leaf_bake_inputs: LeafBakeInputs,
+    pub(crate) shedding: [[f32; 4]; 4],
     pub(crate) blade_variation: [f32; 2],
     pub(crate) unified_material: TelperionUnifiedMaterialParams,
 }
@@ -258,6 +259,7 @@ impl TelperionMesh {
         built: TreeMesh,
         hierarchy: MotionHierarchy,
         mat: &MaterialParams,
+        bark_seed: u32,
         autumn_progress: f32,
     ) -> FfiResult<Self> {
         let wood = built.wood.as_ref().ok_or_else(|| {
@@ -624,6 +626,7 @@ impl TelperionMesh {
             },
             bark_bake_inputs,
             leaf_bake_inputs,
+            shedding: telperion_materials::inputs::peel_inputs(mat, bark_seed),
             blade_variation: [
                 mat.leaf_form_variation as f32,
                 mat.leaf_chroma_variation as f32,

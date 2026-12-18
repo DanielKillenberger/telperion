@@ -15,7 +15,13 @@ pub mod wgsl {
     pub const LEAF_BAKE: &str = include_str!("shaders/leaf_bake.wgsl");
     /// Pure close-up PBR shader math (POM, micro-fibre, knot swirl, displacement,
     /// dual-lobe cuticle specular, leaf transmittance, volumetric sky visibility).
-    pub const MATERIAL_MATH: &str = include_str!("shaders/material_math.wgsl");
+    pub const SURFACE_MATH: &str = include_str!("shaders/material_math.wgsl");
+    /// Wood adds the plate network and age field. Keep them out of unrelated shaders.
+    pub const MATERIAL_MATH: &str = concat!(
+        include_str!("shaders/material_math.wgsl"),
+        "\n",
+        include_str!("shaders/exfoliation.wgsl")
+    );
     /// Filtered relief on mature storage tissue.
     pub const CAMBIAL_SKIN: &str = include_str!("shaders/cambial_skin.wgsl");
 
@@ -66,10 +72,49 @@ mod tests {
     }
 
     #[test]
+    fn exfoliation_sleeps_when_any_gate_underflows_in_shader_precision() {
+        use telperion_core::material::MaterialParams;
+        let mut m = Preset::SilverBirch.parameters().material;
+        m.exfoliation = 1.0;
+        let first = inputs::peel_inputs(&m, 1);
+        assert_ne!(first, [[0.0; 4]; 4]);
+        assert_ne!(first[2][3], inputs::peel_inputs(&m, 7)[2][3]);
+        for small in [f64::MIN_POSITIVE, f64::from(f32::MIN_POSITIVE) / 2.0] {
+            for dormant in [
+                MaterialParams {
+                    exfoliation: small,
+                    ..m
+                },
+                MaterialParams {
+                    peel_curl: small,
+                    ..m
+                },
+                MaterialParams {
+                    plate_cell_scale: small,
+                    ..m
+                },
+                MaterialParams {
+                    ridge_scale: small,
+                    ..m
+                },
+            ] {
+                assert_eq!(inputs::peel_inputs(&dormant, 7), [[0.0; 4]; 4]);
+            }
+        }
+    }
+
+    #[test]
     fn ue5_material_math_ush_matches_canonical_wgsl_without_drift() {
         let generated = hlsl::transpile_material_math_hlsl().expect("naga WGSL -> HLSL failed");
         for symbol in [
+            "fruit_skin",
+            "fruit_normal",
             "bark_age_eval",
+            "bark_network",
+            "peel_pigment",
+            "peel_outer",
+            "peel_grain",
+            "peel_response",
             "bark_coords_collar",
             "bark_micro_fibre",
             "bark_displacement_offset",
@@ -115,7 +160,7 @@ mod tests {
         });
         assert_eq!(
             checked_in, generated,
-            "DRIFT DETECTED: {} diverged from canonical crates/telperion-materials/src/shaders/material_math.wgsl! Regenerate with `cargo run -p telperion-materials --features hlsl --example emit_ue_ush`.",
+            "DRIFT DETECTED: {} diverged from canonical material_math.wgsl and exfoliation.wgsl! Regenerate with `cargo run -p telperion-materials --features hlsl --example emit_ue_ush`.",
             hlsl::UE_MATERIAL_MATH_USH_RELPATH
         );
     }

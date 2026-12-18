@@ -4,7 +4,7 @@
 //! transmission and canopy terms, then its own stages.
 use crate::device::Gpu;
 
-const MATERIAL_MATH: &str = telperion_materials::wgsl::MATERIAL_MATH;
+const MATERIAL_MATH: &str = telperion_materials::wgsl::SURFACE_MATH;
 const PRELUDE: &str = include_str!("shaders/common.wgsl");
 const WIND: &str = include_str!("shaders/wind.wgsl");
 const CANOPY: &str = include_str!("shaders/canopy.wgsl");
@@ -33,6 +33,24 @@ fn lit(stages: &str) -> String {
     format!("{MATERIAL_MATH}\n{PRELUDE}\n{WIND}\n{CANOPY}\n{stages}")
 }
 
+// The batched Forest only needs the plate network with an active peel.
+// Hero also uses it for legacy plates. Strip the field call sites before
+// module creation so dormant wood never even compiles those expressions.
+fn wood_lit(stages: &str, hero: bool, peeling: bool) -> String {
+    let math = if hero || peeling {
+        telperion_materials::wgsl::MATERIAL_MATH
+    } else {
+        MATERIAL_MATH
+    };
+    let mut source = format!("{math}\n{PRELUDE}\n{WIND}\n{CANOPY}\n");
+    source.extend(
+        stages
+            .split_inclusive('\n')
+            .filter(|line| peeling || !line.trim_end().ends_with("// PEEL")),
+    );
+    source
+}
+
 pub(crate) fn bark_bake() -> String {
     telperion_materials::wgsl::bark_bake_module()
 }
@@ -57,12 +75,27 @@ pub(crate) fn sky() -> String {
 
 /// The crown's stage decodes a placement, so the decoder stands in front,
 /// then the organ's unit and its stalks (fn-253).
+#[cfg(test)]
 pub(crate) fn foliage() -> String {
+    foliage_variant(false)
+}
+
+pub(crate) fn foliage_variant(developing: bool) -> String {
     let stalk = include_str!("shaders/stalk.wgsl");
-    lit(&format!(
+    let source = lit(&format!(
         "{LEAF}\n{UNIT}\n{stalk}\n{}",
         include_str!("shaders/foliage.wgsl")
-    ))
+    ));
+    if developing {
+        // Shorten the hanging stalk before the ground clamp. The ordinary
+        // variant keeps its existing full-length clamp in rachis_vertex.
+        source.replace("vertex.y = max(vertex.y, 0.0);", "")
+    } else {
+        source
+            .split_inclusive('\n')
+            .filter(|line| !line.trim_end().ends_with("// FRUIT"))
+            .collect()
+    }
 }
 
 // Strip the additional varying and every use at source, so even a
@@ -83,10 +116,19 @@ pub(crate) fn wood(smooth: bool) -> String {
 
 /// The wood's stages, with smooth bark's terms or without them.
 pub(crate) fn wood_variant(smooth: bool, burls: bool) -> String {
+    wood_finish(smooth, burls, false)
+}
+
+pub(crate) fn peeling_wood(burls: bool) -> String {
+    wood_finish(true, burls, true)
+}
+
+fn wood_finish(smooth: bool, burls: bool, peeling: bool) -> String {
     let stages = format!(
         "{}\n{}\n{}\n{}",
         concat!(
             include_str!("shaders/chart.wgsl"),
+            include_str!("shaders/lenticel.wgsl"),
             include_str!("shaders/bark.wgsl")
         ),
         include_str!("shaders/plates.wgsl"),
@@ -108,9 +150,9 @@ pub(crate) fn wood_variant(smooth: bool, burls: bool) -> String {
         specialize(stages, false)
     };
     if smooth {
-        lit(&stages)
+        wood_lit(&stages, true, peeling)
     } else {
-        lit(&stages.replace(SMOOTH_ON, SMOOTH_OFF))
+        wood_lit(&stages.replace(SMOOTH_ON, SMOOTH_OFF), true, peeling)
     }
 }
 
@@ -136,6 +178,7 @@ pub(crate) fn curve(sites: bool, burls: bool) -> String {
             concat!(
                 include_str!("shaders/cambium.wgsl"),
                 include_str!("shaders/fillet.wgsl"),
+                include_str!("shaders/shoot.wgsl"),
                 include_str!("shaders/curve_emit.wgsl")
             )
         ),
@@ -154,6 +197,8 @@ pub(crate) fn forest_curve() -> String {
         include_str!("shaders/forest_fell.wgsl"),
         include_str!("shaders/cambium.wgsl"),
         include_str!("shaders/fillet.wgsl"),
+        include_str!("shaders/shoot.wgsl"),
+        include_str!("shaders/forest_shoot.wgsl"),
         include_str!("shaders/forest_curve.wgsl")
     )
     .to_string()
@@ -167,25 +212,38 @@ pub(crate) fn forest_foliage_select() -> String {
 }
 
 pub(crate) fn forest_wood() -> String {
-    lit(&format!(
-        "{}\n{}",
-        telperion_materials::wgsl::CAMBIAL_SKIN,
-        concat!(
+    forest_finish(false)
+}
+
+pub(crate) fn forest_finish(peeling: bool) -> String {
+    wood_lit(
+        &format!(
+            "{}\n{}",
+            telperion_materials::wgsl::CAMBIAL_SKIN,
             concat!(
-                include_str!("shaders/chart.wgsl"),
-                include_str!("shaders/bark.wgsl")
-            ),
-            include_str!("shaders/forest_fell.wgsl"),
-            include_str!("shaders/bark_storage.wgsl"),
-            include_str!("shaders/forest_wood.wgsl")
-        )
-    ))
+                concat!(
+                    include_str!("shaders/chart.wgsl"),
+                    include_str!("shaders/lenticel.wgsl"),
+                    include_str!("shaders/bark.wgsl")
+                ),
+                include_str!("shaders/forest_fell.wgsl"),
+                include_str!("shaders/bark_storage.wgsl"),
+                include_str!("shaders/forest_sunlight.wgsl"),
+                include_str!("shaders/forest_wood.wgsl")
+            )
+        ),
+        false,
+        peeling,
+    )
 }
 
 pub(crate) fn forest_foliage() -> String {
     lit(&format!(
         "{LEAF}\n{FELL}\n{}",
-        include_str!("shaders/forest_foliage.wgsl")
+        concat!(
+            include_str!("shaders/forest_sunlight.wgsl"),
+            include_str!("shaders/forest_foliage.wgsl")
+        )
     ))
 }
 
@@ -257,8 +315,12 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("scene", scene()),
         ("sky", sky()),
         ("foliage", foliage()),
+        ("developing_organ", foliage_variant(true)),
         ("wood", wood(false)),
         ("smooth wood", wood(true)),
+        ("exfoliating wood", peeling_wood(false)),
+        ("exfoliating wood with burls", peeling_wood(true)),
+        ("exfoliating forest", forest_finish(true)),
         ("shadow", shadow()),
         ("select", select()),
         ("curve", curve(false, false)),

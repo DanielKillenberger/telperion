@@ -184,6 +184,8 @@ pub mod lineage_keys {
     pub const BLOOM: u64 = 0x0b10_0000;
     pub const BLOOM_ROLL: u64 = 0x0b10_0001;
     pub const FLORET: u64 = 0x0b10_0002;
+    pub const WOOD_BUD: u64 = 0x0b10_0003;
+    pub const FRUIT_SET: u64 = 2;
     pub const FLORET_SIZE: u64 = 0;
     pub const FLORET_OPENING: u64 = 1;
     pub const CLUSTER: u64 = 0x0c10_0000;

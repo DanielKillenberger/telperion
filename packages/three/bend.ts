@@ -32,49 +32,49 @@ uniform sampler2D telperionPoses;
 uniform bool telperionMoving;
 attribute uint aLimbId;
 
-vec3 telperionRotate( vec4 q, vec3 v ) {
-	vec3 t = 2.0 * cross( q.xyz, v );
-	return v + q.w * t + cross( q.xyz, t );
+vec3 telperionRotate(vec4 q, vec3 v) {
+	vec3 t=2.0*cross(q.xyz, v);
+	return v + q.w*t + cross(q.xyz, t);
 }
 
-vec4 telperionTurn( vec3 r ) {
-	float angle = length( r );
-	if ( angle < 1e-5 ) return normalize( vec4( 0.5 * r, 1.0 ) );
-	float halfAngle = 0.5 * angle;
-	return vec4( r * ( sin( halfAngle ) / angle ), cos( halfAngle ) );
+vec4 telperionTurn(vec3 r) {
+	float angle=length(r);
+	if (angle < 1e-5) return normalize(vec4(0.5*r, 1.0));
+	float halfAngle=0.5*angle;
+	return vec4(r*(sin(halfAngle)/angle), cos(halfAngle));
 }
 
-vec4 telperionCompose( vec4 a, vec4 b ) {
+vec4 telperionCompose(vec4 a, vec4 b) {
 	return vec4(
-		a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-		a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-		a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-		a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+		a.w*b.x + a.x*b.w + a.y*b.z - a.z*b.y,
+		a.w*b.y - a.x*b.z + a.y*b.w + a.z*b.x,
+		a.w*b.z + a.x*b.y - a.y*b.x + a.z*b.w,
+		a.w*b.w - a.x*b.x - a.y*b.y - a.z*b.z
 	);
 }
 
 // Where this vertex's limb carries the rest point, and the rotation there.
-void telperionLimb( vec3 point, out vec3 moved, out vec4 turned ) {
-	int limb = min( int( aLimbId ), textureSize( telperionPoses, 0 ).y - 1 );
-	vec4 baseRest = texelFetch( telperionPoses, ivec2( 0, limb ), 0 );
-	vec3 baseWorld = texelFetch( telperionPoses, ivec2( 1, limb ), 0 ).xyz;
-	vec4 baseQuat = texelFetch( telperionPoses, ivec2( 2, limb ), 0 );
-	vec4 dirW = texelFetch( telperionPoses, ivec2( 3, limb ), 0 );
-	vec3 dir = dirW.xyz;
-	vec4 bendRow = texelFetch( telperionPoses, ivec2( 4, limb ), 0 );
-	vec3 bend = bendRow.xyz;
-	vec3 rel = point - baseRest.xyz;
-	float along = dot( rel, dir );
-	float s = clamp( ( dirW.w < 0.0 ? point.y : along ) * baseRest.w, 0.0, 1.0 );
-	vec3 axial = dir * along;
-	vec4 tangent = telperionTurn( bend * s );
-	vec3 local = telperionRotate( telperionTurn( bend * ( 0.5 * s ) ), axial ) + telperionRotate( tangent, rel - axial );
-	moved = baseWorld + telperionRotate( baseQuat, local );
-	turned = telperionCompose( baseQuat, tangent );
-	if ( bendRow.w > 0.0 && point.y < bendRow.w ) {
-		float w = smoothstep( 0.0, bendRow.w, point.y );
-		moved = mix( point, moved, w );
-		turned = normalize( mix( vec4( 0.0, 0.0, 0.0, 1.0 ), turned, w ) );
+void telperionLimb(vec3 point, out vec3 moved, out vec4 turned) {
+	int limb=min(int(aLimbId), textureSize(telperionPoses, 0).y - 1);
+	vec4 baseRest=texelFetch(telperionPoses, ivec2(0, limb), 0);
+	vec3 baseWorld=texelFetch(telperionPoses, ivec2(1, limb), 0).xyz;
+	vec4 baseQuat=texelFetch(telperionPoses, ivec2(2, limb), 0);
+	vec4 dirW=texelFetch(telperionPoses, ivec2(3, limb), 0);
+	vec3 dir=dirW.xyz;
+	vec4 bendRow=texelFetch(telperionPoses, ivec2(4, limb), 0);
+	vec3 bend=bendRow.xyz;
+	vec3 rel=point - baseRest.xyz;
+	float along=dot(rel, dir);
+	float s=clamp((dirW.w < 0.0 ? point.y : along)*baseRest.w, 0.0, 1.0);
+	vec3 axial=dir*along;
+	vec4 tangent=telperionTurn(bend*s);
+	vec3 local=telperionRotate(telperionTurn(bend*(0.5*s)), axial) + telperionRotate(tangent, rel - axial);
+	moved=baseWorld + telperionRotate(baseQuat, local);
+	turned=telperionCompose(baseQuat, tangent);
+	if (bendRow.w > 0.0 && point.y < bendRow.w) {
+		float w=smoothstep(0.0, bendRow.w, point.y);
+		moved=mix(point, moved, w);
+		turned=normalize(mix(vec4(0.0, 0.0, 0.0, 1.0), turned, w));
 	}
 }
 `;

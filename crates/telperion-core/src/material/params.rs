@@ -4,6 +4,34 @@ use crate::catalogue::{bounded, input, tuned, Bounds, Site};
 crate::catalogue::rows! {
     #[derive(Debug, Clone, Copy, PartialEq)]
     pub struct MaterialParams in "/material" {
+        /// Linear red reflectance of ripe skin.
+        pub fruit_red: f64 = "fruitRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 413,
+            check: input(Site::Material, 115, "fruit red"),
+            applies: "no fruit set",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// Linear green reflectance of ripe skin.
+        pub fruit_green: f64 = "fruitGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 414,
+            check: input(Site::Material, 116, "fruit green"),
+            applies: "no fruit set",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// Linear blue reflectance of ripe skin.
+        pub fruit_blue: f64 = "fruitBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 415,
+            check: input(Site::Material, 117, "fruit blue"),
+            applies: "no fruit set",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// Ripe cuticle roughness from glossy to matte.
+        pub fruit_roughness: f64 = "fruitRoughness" "share" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 416,
+            check: input(Site::Material, 118, "fruit roughness"),
+            applies: "no fruit set",
+            dial: crate::catalogue::FLOWERS,
+        },
         /// The bark's own colour, a linear reflectance per channel, not a
         /// display (sRGB) value; every colour row is on this one scale (see
         /// the reference's header). Shipped barks run 0.017 (the beech's
@@ -952,6 +980,55 @@ crate::catalogue::rows! {
             dial: bounded("material_peel_blue", "the blue in the inner bark a peeled strip shows",
                 [0.15, 0.3]),
         },
+        /// Propensity for successive shedding to reveal tissue of different ages.
+        pub exfoliation: f64 = "exfoliation" "-" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 417,
+            check: input(Site::Material, 119, "bark exfoliation"),
+            applies: "`peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_exfoliation", "propensity for successive shedding to reveal tissue of different ages", [0.1, 0.2]),
+        },
+        /// Red reflectance of exposed bark during early oxidation.
+        pub peel_early_red: f64 = "peelEarlyRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 418,
+            check: input(Site::Material, 120, "bark peel early red"),
+            applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_peel_early_red", "red reflectance of exposed bark during early oxidation", [0.1, 0.2]),
+        },
+        /// Green reflectance of exposed bark during early oxidation.
+        pub peel_early_green: f64 = "peelEarlyGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 419,
+            check: input(Site::Material, 121, "bark peel early green"),
+            applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_peel_early_green", "green reflectance of exposed bark during early oxidation", [0.1, 0.2]),
+        },
+        /// Blue reflectance of exposed bark during early oxidation.
+        pub peel_early_blue: f64 = "peelEarlyBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 420,
+            check: input(Site::Material, 122, "bark peel early blue"),
+            applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_peel_early_blue", "blue reflectance of exposed bark during early oxidation", [0.1, 0.2]),
+        },
+        /// Red reflectance of exposed bark during late oxidation.
+        pub peel_late_red: f64 = "peelLateRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 421,
+            check: input(Site::Material, 123, "bark peel late red"),
+            applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_peel_late_red", "red reflectance of exposed bark during late oxidation", [0.1, 0.2]),
+        },
+        /// Green reflectance of exposed bark during late oxidation.
+        pub peel_late_green: f64 = "peelLateGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 422,
+            check: input(Site::Material, 124, "bark peel late green"),
+            applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_peel_late_green", "green reflectance of exposed bark during late oxidation", [0.1, 0.2]),
+        },
+        /// Blue reflectance of exposed bark during late oxidation.
+        pub peel_late_blue: f64 = "peelLateBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 423,
+            check: input(Site::Material, 125, "bark peel late blue"),
+            applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates",
+            dial: bounded("material_peel_late_blue", "blue reflectance of exposed bark during late oxidation", [0.1, 0.2]),
+        },
         /// How much of the sky and of what passes through the blade a leaf loses
         /// to the leaves of its own lobe standing over it, read from the crown's
         /// own placements rather than from one smooth ellipsoid: a lobe's face is
@@ -1057,6 +1134,10 @@ impl Default for MaterialParams {
             bloom_eye_red: 0.12,
             bloom_eye_green: 0.1,
             bloom_eye_blue: 0.02,
+            fruit_red: 0.55,
+            fruit_green: 0.06,
+            fruit_blue: 0.02,
+            fruit_roughness: 0.45,
             bloom_eye_share: 0.0,
             leaf_form_variation: 0.0,
             leaf_chroma_variation: 0.0,
@@ -1131,6 +1212,13 @@ impl Default for MaterialParams {
             peel_red: 0.0,
             peel_green: 0.0,
             peel_blue: 0.0,
+            exfoliation: 0.0,
+            peel_early_red: 0.0,
+            peel_early_green: 0.0,
+            peel_early_blue: 0.0,
+            peel_late_red: 0.0,
+            peel_late_green: 0.0,
+            peel_late_blue: 0.0,
             lobe_shade: 0.0,
             bark_reflectance: 0.04,
             leaf_reflectance: 0.04,

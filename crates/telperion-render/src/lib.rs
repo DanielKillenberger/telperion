@@ -438,7 +438,7 @@ impl Renderer {
             }
         };
         self.scene
-            .set_organ(organ.map(|o| (o.instances.reference, &o.element)));
+            .set_organ(organ.map(|o| (o.instances.reference, &o.element, self.organ.developing())));
     }
 
     /// Surfaces the wood as if every frame were `viewport` in size, so
@@ -574,6 +574,7 @@ impl Renderer {
     }
 
     pub fn set_family(&mut self, family: &telperion_core::Family) {
+        self.scene.bark_seed = family.skeleton.seed;
         self.set_material(family.drawn_material());
         self.bloom.rows = family.supernatural.applied().light;
         self.scene.set_reflection(family.supernatural.reflection());
@@ -581,7 +582,7 @@ impl Renderer {
         // stamen's half width, and the pedicel.
         let p = &family.applied().bloom;
         let stalk = [p.rachis, p.droop, 0.5 * p.stamen_width, p.pedicel].map(|v| v as f32);
-        self.scene.set_stalk(stalk);
+        self.scene.set_stalk(stalk, p.fruit_load());
         self.organ.set_stalk(stalk[0], stalk[3], stalk[1]);
         self.last_selection = None;
     }

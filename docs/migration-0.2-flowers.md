@@ -26,12 +26,22 @@ for (let i = 0; i < organ.leaves.length / 3; i++) {
 }
 ```
 
-The petals' colours are the family's `/material/bloom*` rows, not part of the output.
+The family’s `/material/bloom*` rows give petal colour. Developing
+organs additionally return `coords` (two floats per vertex, x = 2 for
+skin) and `development` (one u32 per placement). Divide each byte by 255.
+The low byte scales petals and stamens before transformation, the next
+scales skin, then comes ripeness, then stalk emergence. Interpolate from
+green to `/material/fruit*` pigment with ripeness. A rachis uses the high
+bit of the third placement word and has no petal or skin geometry.
 
 ## In the field
 
-Both fields, the CPU entry's (`{ field: { n } }`) and `telperion/field`'s, count a flowering tree's florets per cell (fn-316): `answer.flowers: Float32Array`, the florets whose seat lies in the cell at the flowering window's middle, and `flags` bit 4 where there are any. Nothing a 0.1.4 reader used changed: the other answers are as they were, on the same grid. `telperion/field/voxelize`'s `Cubes` gains `flowers: Uint32Array`, cells drawn as flowers in place of foliage ([docs/field-package.md](field-package.md)).
+Both fields, the CPU entry's (`{ field: { n } }`) and `telperion/field`'s, count a flowering tree's florets per cell (fn-316): `answer.flowers: Float32Array`, the florets whose seat lies in the cell at the sampled season, including set fruit, and `flags` bit 4 where there are any. Nothing a 0.1.4 reader used changed: the other answers are as they were, on the same grid. `telperion/field/voxelize`'s `Cubes` gains `flowers: Uint32Array`, cells drawn as flowers in place of foliage ([docs/field-package.md](field-package.md)).
 
 ## Petal shading
 
 Studio and promoted Forest trees use the same petal shader. It varies the authored bloom colours across each flower and uses the same veins to change the surface normal and the amount of light passing through the petal. The colours and relief fade toward the original material as the petal shrinks on screen. The generated Unreal material header includes the evaluator. Engines that consume the mesh supply their own shading.
+
+## Corolla shape
+
+The three new `/bloom` parameters are required in typed families. Older saved trees load with zero for each missing value. Existing flowers keep their free petals. `corollaFusion` runs from 0 to 1 and sets the share of petal length that grows into a common tube. At 1 the tube reaches the rim. `bilateralSymmetry` runs from 0 to 1 and turns the first petal toward the underside of a tilted flower as the upper petals rise. With five petals this gives two upper lobes and three lower ones. `lowerLipScale` ranges from −0.5 to 1.5 and scales lower lobe growth in proportion to bilateral symmetry. It has no effect at radial symmetry.

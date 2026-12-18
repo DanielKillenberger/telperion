@@ -454,6 +454,9 @@ TelperionStatus telperion_mesh_foliage_attributes(
 );
 /* Two floats per material, blade expansion then pigment variation. */
 TelperionStatus telperion_mesh_blade_variation(const TelperionMesh* mesh, float out[2]);
+/** Four linear vectors: fresh RGB/curl, early RGB/exfoliation, late RGB/specimen phase,
+ * cell size (m)/elongation/edge lift/ridge scale (m). All zero when dormant. */
+TelperionStatus telperion_mesh_exfoliation(const TelperionMesh* mesh, float out[4][4]);
 
 TelperionStatus telperion_mesh_material_params_v2(
     const TelperionMesh* mesh,

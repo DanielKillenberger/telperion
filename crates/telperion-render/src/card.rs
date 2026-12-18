@@ -22,6 +22,10 @@ pub const CARD_PIXELS: f64 = 4.0;
 /// no room for one more (selection holds `MAX_LEVELS`), or where there is
 /// nothing to stand for.
 pub fn carded(element: &Element) -> Cow<'_, Element> {
+    // A petal-coloured card cannot represent a closed fruit.
+    if element.coords.chunks_exact(2).any(|c| c[0] == 2.) {
+        return Cow::Borrowed(element);
+    }
     let radius = f64::from(crate::select::frame::sphere(element)[3]);
     // Selection takes a level whose deviation times the pixels a metre is
     // under half a pixel; a deviation of r / CARD_PIXELS is that level for a

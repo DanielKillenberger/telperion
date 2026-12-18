@@ -260,8 +260,7 @@ fn dormant_hero_has_no_maturity_transport_or_bark_calls() {
 
 #[test]
 fn cambial_maturity_survives_axis_normals_and_material_filtering() {
-    use crate::{buffer, shaders, Gpu};
-    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
         return;
     };
     let emit = include_str!("shaders/curve_emit.wgsl");
@@ -298,43 +297,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         probe,
     ]
     .join("\n");
-    let shader = shaders::module(&gpu, "maturity", source);
-    let pipeline = gpu
-        .device
-        .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("maturity"),
-            layout: None,
-            module: &shader,
-            entry_point: Some("probe"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
-    let mut held = None;
-    buffer::reserve(
-        &gpu,
-        &mut held,
-        "maturity",
-        wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
-        1024 * 16,
-    );
-    let output = held.unwrap();
-    let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: None,
-        layout: &pipeline.get_bind_group_layout(0),
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: output.buffer().as_entire_binding(),
-        }],
-    });
-    let mut encoder = gpu.encoder(&Default::default());
-    {
-        let mut pass = encoder.begin_compute_pass(&Default::default());
-        pass.set_pipeline(&pipeline);
-        pass.set_bind_group(0, &group, &[]);
-        pass.dispatch_workgroups(8, 1, 1);
-    }
-    gpu.submit([encoder.finish()]);
-    let raw = buffer::read(&gpu, &output).unwrap();
+    let raw = compute_probe(&gpu, source, 8, 1024);
     let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
     let (rows, checks) = rows.split_at(512);
     for (i, &[x, error, valley, filtered]) in rows.iter().enumerate() {
@@ -350,3 +313,48 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     }
     assert!(rows.iter().any(|v| v[2] > 0.7));
 }
+
+fn compute_probe(gpu: &crate::Gpu, source: String, groups: u32, rows: u64) -> Vec<u8> {
+    use crate::{buffer, shaders};
+    let shader = shaders::module(gpu, "probe", source);
+    let pipeline = gpu
+        .device
+        .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("probe"),
+            layout: None,
+            module: &shader,
+            entry_point: Some("probe"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+    let mut held = None;
+    buffer::reserve(
+        gpu,
+        &mut held,
+        "probe",
+        wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+        rows * 16,
+    );
+    let output = held.unwrap();
+    let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout: &pipeline.get_bind_group_layout(0),
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: output.buffer().as_entire_binding(),
+        }],
+    });
+    let mut encoder = gpu.encoder(&Default::default());
+    {
+        let mut pass = encoder.begin_compute_pass(&Default::default());
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.dispatch_workgroups(groups, 1, 1);
+    }
+    gpu.submit([encoder.finish()]);
+    buffer::read(gpu, &output).unwrap()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+mod exfoliation;
+mod fruit;

@@ -143,6 +143,7 @@ struct Uniforms {
     contact: [f32; 4],
     /// The contact impulses ringing in the twigs (`wind.wgsl`).
     twig: [crate::wind::TwigImpulseSlot; 8],
+    shedding: [[f32; 4]; 4],
 }
 
 /// The room and the light every pipeline draws under. Owns the one uniform
@@ -156,11 +157,13 @@ pub struct Scene {
     /// What the subject is made of, as the family stated it. It arrives with
     /// the tree and outlives nothing: a second tree brings its own row.
     pub(crate) material: MaterialParams,
+    pub(crate) bark_seed: u32,
     /// The supernatural group's leaf mirrors, which arrive with the
     /// material and are none on every natural family.
     reflection: Reflection,
     /// The flowers' stalks, which arrive with the family (`Uniforms::stalk`).
     stalk: [f32; 4],
+    fruit_load: f32,
     /// How far a withered leaf has turned to the colour a leaf turns as it
     /// dies (fn-270 R5c): whole for the dead fronds a rosette keeps, and
     /// a tree's autumn as it colours, which a tree drawn within its year
@@ -211,7 +214,7 @@ pub struct Scene {
     /// colours and the box their florets were quantised against. None
     /// while no tree that flowers is up.
     /// With the box, the floret's bounding radius (fn-246).
-    organ_reference: Option<(telperion_core::foliage::Reference, f32)>,
+    organ_reference: Option<(telperion_core::foliage::Reference, f32, bool)>,
     organ_bind_group: wgpu::BindGroup,
     organ_bind_group_white: wgpu::BindGroup,
     organ_uniforms: crate::buffer::Owned,
@@ -402,8 +405,10 @@ impl Scene {
         Self {
             row: SceneRow::default(),
             material: MaterialParams::default(),
+            bark_seed: 0,
             reflection: Reflection::NONE,
             stalk: [0.0; 4],
+            fruit_load: 0.,
             colouring: 1.0,
             mask: false,
             section_roundness: 0.0,
@@ -573,7 +578,8 @@ impl Scene {
 
     /// The flowers' stalks for the subject that is up, set after its
     /// material (fn-253).
-    pub fn set_stalk(&mut self, stalk: [f32; 4]) {
+    pub fn set_stalk(&mut self, stalk: [f32; 4], fruit_load: f32) {
+        self.fruit_load = fruit_load;
         self.stalk = stalk;
     }
 
@@ -649,13 +655,15 @@ impl Scene {
         organ: Option<(
             telperion_core::foliage::Reference,
             &telperion_core::foliage::Element,
+            bool,
         )>,
     ) {
         // The radius selection judges the drawn floret by, card included.
-        self.organ_reference = organ.map(|(reference, element)| {
+        self.organ_reference = organ.map(|(reference, element, developing)| {
             (
                 reference,
                 crate::select::frame::sphere(&crate::card::carded(element))[3],
+                developing,
             )
         });
     }

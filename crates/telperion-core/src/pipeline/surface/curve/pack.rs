@@ -83,7 +83,8 @@ impl Curve {
 /// 128 a fillet, section, site or fillet row index from bit 8), its
 /// sphere's centre and reach, its largest radius and six ring-level errors.
 /// On filleted clusters word 10 holds the affected span mask in place of
-/// the implicit zero error at level zero.
+/// the implicit zero error at level zero. Elsewhere it carries the shoot
+/// link (one-based bearer span and living tip bit), or zero.
 pub const CLUSTER_WORDS: usize = 16;
 /// Floats in one packed section: origin, axis, radial, across, the two
 /// corners, the flatness and three rings of reach, rise and scale, padded.
@@ -93,6 +94,7 @@ impl Curve {
     /// Every cluster packed for the GPU, in order.
     pub fn packed_clusters(&self) -> Vec<[u32; CLUSTER_WORDS]> {
         let mut out = Vec::with_capacity(self.clusters.len());
+        let links = self.shoot_links();
         for (i, c) in self.clusters.iter().enumerate() {
             let run = &self.runs[c.run as usize];
             let first = i == 0 || self.clusters[i - 1].run != c.run;
@@ -154,6 +156,12 @@ impl Curve {
                 words[10] = span.windows(2).enumerate().fold(0, |m, (k, p)| {
                     m | (u32::from(f.overlaps(p[0].along, p[1].along)) << k)
                 });
+            }
+            if flags & 128 == 0 {
+                words[10] = links[c.run as usize];
+            } else if last {
+                // 32 stations give at most 31 span bits.
+                words[10] |= links[c.run as usize] & 0x8000_0000;
             }
             out.push(words);
         }
