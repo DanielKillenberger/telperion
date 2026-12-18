@@ -8,4 +8,6 @@ Compared the merge to PR #285 at `97b6a815a` and master at `7c3697668`. The two 
 
 Formatting and both guards passed. Core filters motion, wind, aerial and shoot passed 73 tests. The exact CPU/Naga selection passed 23 tests covering packing, glides, shadow sampling, layout and shader validation. An earlier substring filter also selected a device-capable sapling test without the outer GPU lock. It reported success and is excluded from the count. No captures, timing repeats or full local gate.
 
-The build and unchanged artifact budgets passed. Core Wasm is 1,314,360 bytes, render Wasm 3,975,120 bytes and Three.js 15,973 bytes. Both material and pipeline parameter declarations match master, including wires 417–429.
+The build and unchanged artifact budgets passed. Core Wasm is 1,314,360 bytes, render Wasm 3,975,058 bytes and Three.js 15,973 bytes. Both material and pipeline parameter declarations match master, including wires 417–429.
+
+R5 S1 identified a four-entry ordinary light layout used with just one fruit binding. With a dedicated vertex-only FruitSun layout, the locked wgpu test `solid_fruit_casts_and_shed_fruit_adds_no_casters` passed in 14.56 seconds without skipping. Formatting, both guards and all 23 CPU/Naga checks passed again.
