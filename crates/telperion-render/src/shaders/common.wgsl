@@ -122,7 +122,7 @@ struct Uniforms {
     /// the ground disc's reach; and the ground's dry colour with how far the
     /// ground turns toward it (zero is the flat ground colour).
     atmosphere: vec4<f32>, // glow, haze distance, ground reach, reserved
-    volumetric: vec4f, // density, height scale (m), HG anisotropy, reserved
+    volumetric: vec4f, // density, height scale (m), HG anisotropy, leaf back pubescence
     ground_dry: vec4<f32>, // RGB, variation
     /// Consumer wind control (`fn-388`): `(dir_x, dir_z, strength, time_s)`.
     wind: vec4<f32>,

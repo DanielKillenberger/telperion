@@ -98,6 +98,11 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
     base_hw + s * (scale_hw - base_hw)
 }
 
+/// A closed shaft has no free edge. Fade the fold as the blade closes.
+pub(super) fn roll(p: &ElementParams) -> f64 {
+    p.margin_roll * (1. - 4. * p.section_roundness).max(0.) * (1. - p.scale_appress)
+}
+
 /// One vertex of the transverse section, as (x, z) in metres, at `u` across
 /// the section from -1 to 1 with `half` the local half-width.
 ///
@@ -111,7 +116,30 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
 /// points outward all the way round and forward at roundness 0.
 pub(super) fn section(p: &ElementParams, half: f64, u: f64) -> (f64, f64) {
     let s = p.scale_appress;
-    let flat = if s == 0.0 {
+    // Bend the outer half into a circular arc tangent to the inner blade.
+    // Evaluate the cup at the displaced x, a shear that preserves the arc's
+    // non-intersection. Half-angle form avoids cancellation near zero.
+    let bend = roll(p);
+    let (x, rise) = if bend != 0. && u.abs() > 0.5 {
+        let length = u.abs() - 0.5;
+        let angle = PI * bend * length;
+        let (sin, cos) = angle.sin_cos_fixed();
+        let chord = if angle == 0. {
+            length
+        } else {
+            length * (sin / angle)
+        };
+        (u.signum() * (0.5 + chord * cos), chord * sin)
+    } else {
+        (u, 0.)
+    };
+    let flat = if bend != 0. {
+        let keel = 0.24 * (1. - x * x) - 0.08 * x * x;
+        (
+            x * half,
+            half * ((1. - s) * p.cup * x * x + s * keel + rise),
+        )
+    } else if s == 0.0 {
         (u * half, p.cup * half * u * u)
     } else {
         // Thin, gently arched clasping scale shell: smooth convex dorsal ridge

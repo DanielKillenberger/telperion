@@ -196,7 +196,7 @@ fn frozen_parameters_resolve_without_default_substitution() {
             .unwrap()
             .remove("supernatural")
             .expect("the family publishes its supernatural group");
-        // The frozen protocol predates palmate radiation, serration, and scale appression.
+        // The frozen protocol predates palmate radiation, serration, scale appression and margin roll.
         // Verify their neutral values before comparing its original rows.
         for name in ["cambialFluting", "spiralGrain"] {
             let value = emitted["surface"]
@@ -211,6 +211,7 @@ fn frozen_parameters_resolve_without_default_substitution() {
             "serrationDepth",
             "serrationCount",
             "scaleAppress",
+            "marginRoll",
         ] {
             let value = emitted["element"]
                 .as_object_mut()

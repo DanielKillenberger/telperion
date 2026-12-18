@@ -253,8 +253,12 @@ pub(crate) fn forest_finish(peeling: bool) -> String {
 }
 
 pub(crate) fn forest_foliage() -> String {
+    forest_blades(false)
+}
+
+pub(crate) fn forest_blades(felt: bool) -> String {
     lit(&format!(
-        "{LEAF}\n{FELL}\n{}",
+        "const leaf_felt_enabled = {felt};\n{LEAF}\n{FELL}\n{}",
         concat!(
             include_str!("shaders/forest_sunlight.wgsl"),
             include_str!("shaders/forest_wind.wgsl"),
@@ -377,6 +381,7 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest foliage select", forest_foliage_select()),
         ("forest wood", forest_wood()),
         ("forest foliage", forest_foliage()),
+        ("forest foliage with felt", forest_blades(true)),
         ("forest shadow", forest_shadow()),
         (
             "wind grid",

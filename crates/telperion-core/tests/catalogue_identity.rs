@@ -96,8 +96,8 @@ fn every_preset_is_the_family_it_was() {
         // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
         // The corolla adds three zero-valued bloom parameters on wires 424–426.
         // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
-        // basalStoolSpread appends wire 430.
-        5_540_460_005_004_559_451,
+        // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
+        7_253_012_600_057_031_477,
         "{}",
         digest(&text)
     );
@@ -190,8 +190,8 @@ fn every_walk_is_the_walk_it_was() {
         // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
         // The corolla adds three zero-valued bloom parameters on wires 424–426.
         // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
-        // basalStoolSpread appends wire 430.
-        4_323_835_869_040_779_678,
+        // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
+        12_323_850_035_593_049_032,
         "{}",
         digest(&text)
     );
@@ -248,8 +248,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
         // The corolla adds three zero-valued bloom parameters on wires 424–426.
         // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
-        // basalStoolSpread appends wire 430.
-        74_408_579_597_860_051,
+        // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
+        10_370_947_888_214_015_795,
         "{}",
         digest(&text)
     );
@@ -339,8 +339,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
         // The corolla adds three zero-valued bloom parameters on wires 424–426.
         // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
-        // basalStoolSpread appends wire 430.
-        9_823_472_035_054_136_039,
+        // basalStoolSpread appends wire 430. Margin roll and leaf back pubescence append 431–432.
+        10_836_199_924_442_636_582,
         "{}",
         digest(&text)
     );

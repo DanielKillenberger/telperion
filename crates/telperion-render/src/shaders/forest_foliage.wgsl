@@ -434,6 +434,12 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
             pigment = mix(pigment, bronze, 0.52 * stressed);
         }
     }
+    let tissue_rough = leaf_roughness(mat.leaf_detail.y,shape.z,fields.x,surface.w,subpixel);
+    var coat = leaf_cuticle(front, mat.leaf_detail.z, tissue_rough, mat.canopy.w, 0.0, 0.0);
+    if (leaf_felt_enabled && mat.leaf_detail.w > 0.0 && !front && in.coord.x > 0.0) {
+        pigment = leaf_felt(pigment, mat.leaf_detail.w, nv_geom, fields.y, subpixel);
+        coat = leaf_cuticle(false, mat.leaf_detail.z, tissue_rough, mat.canopy.w, mat.leaf_detail.w, fields.y * (1.0 - subpixel));
+    }
     let colour = clamp(
         hue_shift(pigment, hue) * brightness * modulation * vitality + margin * mat.margin.rgb,
         vec3<f32>(0.0),
@@ -466,8 +472,6 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let transmittance = leaf_optical_transmittance(mat.transmission, shape.w, in.coord.x, false, in.outward_withered.w);
     let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,mat.canopy.z);
 
-    let tissue_rough = leaf_roughness(mat.leaf_detail.y,shape.z,fields.x,surface.w,subpixel);
-    let coat = leaf_cuticle(front, mat.leaf_detail.z, tissue_rough, mat.canopy.w);
     let rough = coat.y;
     let polish = mat.leaf_colour_detail.w;
     let mirrors = LeafMirrors(mat.leaf_reflection, coat.x, mat.leaf_colour_detail.z,

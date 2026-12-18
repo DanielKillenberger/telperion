@@ -436,6 +436,13 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
             pigment = mix(pigment, bronze, 0.52 * stressed);
         }
     }
+    var tissue_rough = leaf_roughness(u.leaf_colour_detail.z,shape.z,fields.x,surface.w,subpixel);
+    if (flower) { tissue_rough += nap * max(0.86 - tissue_rough, 0.0); }
+    var coat = leaf_cuticle(front, u.reflectance.y, tissue_rough, u.canopy.w, 0.0, 0.0);
+    if (u.volumetric.w > 0.0 && !front && !flower && in.coord.x > 0.0) {
+        pigment = leaf_felt(pigment, u.volumetric.w, nv_geom, fields.y, subpixel);
+        coat = leaf_cuticle(false, u.reflectance.y, tissue_rough, u.canopy.w, u.volumetric.w, fields.y * (1.0 - subpixel));
+    }
     let colour = clamp(hue_shift(pigment, hue) * brightness
         * modulation + margin * u.margin.rgb,
         vec3<f32>(0.0), vec3<f32>(1.0));
@@ -476,9 +483,6 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let transmittance = leaf_optical_transmittance(u.transmission, shape.w, in.coord.x, flower, in.withered);
     let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,u.canopy.z);
 
-    var tissue_rough = leaf_roughness(u.leaf_colour_detail.z,shape.z,fields.x,surface.w,subpixel);
-    if (flower) { tissue_rough += nap * max(0.86 - tissue_rough, 0.0); }
-    let coat = leaf_cuticle(front, u.reflectance.y, tissue_rough, u.canopy.w);
     let rough = coat.y;
     let polish = u.reflectance.w;
     let mirrors = LeafMirrors(u.leaf_reflection, coat.x, u.reflectance.z,

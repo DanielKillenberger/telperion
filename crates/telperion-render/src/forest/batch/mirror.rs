@@ -16,7 +16,7 @@ use crate::{
 pub(crate) struct MirrorPipelines {
     wood: wgpu::RenderPipeline,
     peeling: crate::wood::OnDemand<wgpu::RenderPipeline>,
-    foliage: wgpu::RenderPipeline,
+    foliage: super::Blades<1>,
 }
 
 impl ForestBatch {
@@ -64,20 +64,18 @@ impl ForestBatch {
                 pipeline(&gpu, &layouts.each_ref().map(Some), &module)
             }))
         };
-        let foliage = lit_pipeline(
+        let foliage = super::Blades::new(
             gpu,
-            &[
-                Some(scene_layout),
-                Some(&self.table_layout),
-                Some(shadow_layout),
-                Some(&self.foliage_draw_layout),
+            [
+                scene_layout,
+                &self.table_layout,
+                shadow_layout,
+                &self.foliage_draw_layout,
             ],
-            &self.foliage_module,
             surface,
-            &crate::foliage::vertex_layout(),
-            Depth::Surface,
-            Stage::LIT,
-            "forest foliage mirror",
+            &self.foliage_module,
+            Some(self.felt_module.clone()),
+            [Stage::LIT],
         );
         MirrorPipelines {
             wood,
@@ -124,6 +122,7 @@ impl MirrorPipelines {
         groups: [&wgpu::BindGroup; 3],
         bucket: &ElementBucket,
         slot: &FoliageSelectSlot,
+        felt: bool,
     ) -> FrameStats {
         if !slot.active() || bucket.levels.is_empty() {
             return FrameStats::default();
@@ -135,7 +134,7 @@ impl MirrorPipelines {
         for (slot_idx, group) in (0u32..).zip(groups) {
             pass.set_bind_group(slot_idx, group, &[]);
         }
-        pass.set_pipeline(&self.foliage);
+        pass.set_pipeline(&self.foliage.select(felt)[0]);
         pass.set_vertex_buffer(0, pos.slice(..));
         pass.set_vertex_buffer(1, nrm.slice(..));
         pass.set_vertex_buffer(2, uv.slice(..));

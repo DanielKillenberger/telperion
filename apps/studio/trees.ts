@@ -205,6 +205,8 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   if (canopy.leafletTaper === undefined) canopy.leafletTaper = 0;
   if (light.lustre === undefined) light.lustre = 0;
   if (light.throat === undefined) light.throat = 0;
+  if (element.marginRoll === undefined) element.marginRoll = 0;
+  if (material.leafBackPubescence === undefined) material.leafBackPubescence = 0;
   if (element.scaleAppress === undefined) element.scaleAppress = 0;
   if (canopy.sprayFlatten === undefined) canopy.sprayFlatten = 0;
   return copy;

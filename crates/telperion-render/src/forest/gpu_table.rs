@@ -225,7 +225,7 @@ impl ForestMaterialGpu {
                 m.thickness,
                 m.cuticle_gloss,
                 m.leaf_reflectance,
-                m.blade_mottle_scale,
+                m.leaf_back_pubescence, // Mottle scale is already baked into the atlas.
             ),
             leaf_colour_detail: [
                 m.blade_mottle_strength as f32,
@@ -303,6 +303,7 @@ pub(crate) struct ForestGpuTable {
     materials_buf: Option<Owned>,
     trees_dirty: bool,
     exfoliating: usize,
+    pubescent: usize,
     materials_dirty: bool,
     trees_gen: u64,
     materials_gen: u64,
@@ -323,6 +324,7 @@ impl ForestGpuTable {
             materials_buf: None,
             trees_dirty: true,
             exfoliating: 0,
+            pubescent: 0,
             materials_dirty: true,
             trees_gen: 0,
             materials_gen: 0,
@@ -355,6 +357,16 @@ impl ForestGpuTable {
     }
 
     // Interned materials outlive streamed tree replacements. Count live references only.
+    fn felt(&self, tree: &ForestTreeGpu) -> usize {
+        self.materials
+            .get(tree.sin_cos_mat_h[2] as usize)
+            .is_some_and(|m| m.leaf_detail[3] > 0.) as usize
+    }
+
+    pub(crate) fn pubescent(&self) -> bool {
+        self.pubescent != 0
+    }
+
     fn peeling(&self, tree: &ForestTreeGpu) -> usize {
         self.materials
             .get(tree.sin_cos_mat_h[2] as usize)
@@ -367,6 +379,7 @@ impl ForestGpuTable {
 
     pub(crate) fn set_tree(&mut self, id: u32, tree: ForestTreeGpu) -> Result<()> {
         if let Some(old) = self.trees.get(id as usize) {
+            self.pubescent = self.pubescent - self.felt(old) + self.felt(&tree);
             self.exfoliating = self.exfoliating - self.peeling(old) + self.peeling(&tree);
             self.trees_mut()[id as usize] = tree;
         } else {
@@ -390,6 +403,7 @@ impl ForestGpuTable {
             });
         }
         let id = self.trees.len() as u32;
+        self.pubescent += self.felt(&tree);
         self.exfoliating += self.peeling(&tree);
         self.trees.push(tree);
         self.trees_dirty = true;
@@ -468,6 +482,7 @@ impl ForestGpuTable {
 
     pub(crate) fn clear(&mut self) {
         self.exfoliating = 0;
+        self.pubescent = 0;
         self.trees.clear();
         self.materials.clear();
         self.material_map.clear();
@@ -527,6 +542,7 @@ mod tests {
             lichen_strength: 0.8,
             vein_scale: 7.0,
             vein_contrast: 0.6,
+            leaf_back_pubescence: 0.7,
             blade_grain_scale: 80.0,
             blade_grain_strength: 0.3,
             crest_red: 0.2,
@@ -555,6 +571,7 @@ mod tests {
         assert_eq!(row.bark_profile, [0.04, 0.09, 0.7, 0.2]);
         assert_eq!(row.bark_grain, [0.003, 0.35, 0.05, 0.4]);
         assert_eq!(row.lichen, [0.3, 0.5, 0.2, 0.8]);
+        assert_eq!(row.leaf_detail[3], 0.7);
         assert_eq!(row.blade_surface, [7.0, 0.6, 80.0, 0.3]);
         assert_eq!(row.bark_tint, [0.125, 0.05, -0.05, 0.6]);
         assert_eq!(row.bark_height, [3.5, 2.0, 0.0, 0.0]);

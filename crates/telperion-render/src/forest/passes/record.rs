@@ -290,6 +290,7 @@ impl ForestRenderer {
                             shadow_group,
                             bucket,
                             slot,
+                            self.gpu_table.pubescent(),
                             crossfade,
                         );
                         stats.draw_calls += drawn.draw_calls;

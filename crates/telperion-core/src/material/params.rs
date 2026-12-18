@@ -638,6 +638,12 @@ crate::catalogue::rows! {
             dial: bounded("material_cuticle_gloss", "how tight the highlight on a leaf's upper \
                 face is", [0.15, 0.3]),
         },
+        /// Density of the felted hairs on a leaf's lower epidermis.
+        pub leaf_back_pubescence: f64 = "leafBackPubescence" "share" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 432,
+            check: input(Site::Material, 126, "leaf back pubescence"),
+            dial: bounded("material_leaf_back_pubescence", "how strongly fine hairs silver the underside", [0.15, 0.3]),
+        },
         /// How much of the sky is withheld from bark and leaves the deeper
         /// they sit in the crown. Raising it darkens the crown's interior.
         pub sky_occlusion_strength: f64 = "skyOcclusionStrength" "-"
@@ -1175,6 +1181,7 @@ impl Default for MaterialParams {
             margin_green: 0.0,
             margin_blue: 0.0,
             cuticle_gloss: 0.0,
+            leaf_back_pubescence: 0.0,
             sky_occlusion_strength: 0.0,
             plate_cell_scale: 0.0,
             plate_elongation: 0.0,

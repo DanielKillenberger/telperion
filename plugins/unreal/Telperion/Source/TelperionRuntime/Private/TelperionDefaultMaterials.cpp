@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 4.5f;
+    constexpr float CurrentPathBMaterialGraphVersion = 4.6f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -1029,6 +1029,9 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float leafAge = (vRnd.x - 0.5) * (LeafVariationParams.w - LeafVariationParams.z);\n"
         "float3 pigment = flower ? face : leaf_pigment(front, face, shape.z, leafAge, modulation - 1.0);\n"
         "if (!flower) pigment = leaf_flush(pigment, UV0, shaft_seed(float4(FrameXY, FrameZW), vRnd), saturate(SkyVisibility), LeafOpticalExtra.w * (1.0 - WitheredFlag));\n"
+        "float density = (front || flower || UV0.x <= 0.0 || UV0.x > 1.0) ? 0.0 : LeafBackPubescence;\n"
+        "float nv = abs(dot(normalize(LeafView), normalize(LeafNormal)));\n"
+        "pigment = leaf_felt(pigment, density, nv, fields.y, subpixel);\n"
         "float3 col = saturate(hue_shift(pigment, hue) * bright * modulation + margin * LeafMarginColor.rgb);\n"
         "if (!flower) {\n"
         "    col = leaf_aces_diffuse(col);\n"
@@ -1045,9 +1048,9 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "// UE5 MSM_TwoSidedFoliage already evaluates GGX + Schlick Fresnel from Specular (0.5 == F0 0.04),\n"
         "// so feed ONLY dielectric F0/0.08 + bounded non-Fresnel leaf_sheen modulation (zero Fresnel duplication).\n"
         "float rough = leaf_roughness(LeafOpticsParams.y, shape.z, fields.x, surface.w, subpixel);\n"
-        "float3 coat = leaf_cuticle(front, LeafOpticsParams.z, rough, saturate(LeafOpticalExtra.y));\n"
+        "float3 coat = leaf_cuticle(front, LeafOpticsParams.z, rough, saturate(LeafOpticalExtra.y), density, fields.y * (1.0 - subpixel));\n"
         "float leafSheen = coat.z * (1.0 - subpixel);\n"
-        "OutRoughness = clamp(coat.y - 0.14 * leafSheen, 0.48, 0.94);\n"
+        "OutRoughness = clamp(coat.y - 0.14 * leafSheen, 0.48, lerp(0.94, 0.99, density));\n"
         "OutSpecular = min(saturate(((coat.x + 0.012 * leafSheen) / 0.08) * (1.0 - 0.35 * subpixel)), 0.50);\n"
         // ACES clips the red peak under aligned GGX backlight. Reserve
         // headroom at strong red dominance without shifting hue.
@@ -1077,6 +1080,9 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("LeafOpticalExtra"), LeafOpticalExtra, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafVariationParams"), LeafVariationParams, 5);
     AddCustomIn(FoliagePbr, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
+    AddCustomIn(FoliagePbr, TEXT("LeafBackPubescence"), AddScalarParam(Mat, TEXT("LeafBackPubescence"), 0.0f), 0);
+    AddCustomIn(FoliagePbr, TEXT("LeafView"), AddExpr<UMaterialExpressionCameraVectorWS>(Mat), 0);
+    AddCustomIn(FoliagePbr, TEXT("LeafNormal"), AddExpr<UMaterialExpressionVertexNormalWS>(Mat), 0);
     AddCustomIn(FoliagePbr, TEXT("GraphVersion"), FoliageGraphVersion, 0);
 
     FoliagePbr->AdditionalOutputs.Reset();

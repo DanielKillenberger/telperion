@@ -830,6 +830,10 @@ int main() {
     CHECK(telperion_mesh_material_params_v2(oak40_mesh, &oak40_mat_v2) == TELPERION_OK, "oak40 material params v2");
     CHECK(telperion_mesh_leaf_frames(oak40_mesh) != nullptr && telperion_mesh_leaf_frames(nullptr) == nullptr,
           "leaf sheet frames belong to the shared element");
+    float pubescence = -1.0f;
+    CHECK(telperion_mesh_leaf_back_pubescence(oak40_mesh, nullptr) == TELPERION_ERR_NULL_PTR, "null pubescence");
+    CHECK(telperion_mesh_leaf_back_pubescence(oak40_mesh, &pubescence) == TELPERION_OK && pubescence == 0.0f,
+          "oak40 has no felt");
     float variation[2]{};
     CHECK(telperion_mesh_blade_variation(oak40_mesh, nullptr) == TELPERION_ERR_NULL_PTR, "null variation");
     CHECK(telperion_mesh_blade_variation(oak40_mesh, variation) == TELPERION_OK &&

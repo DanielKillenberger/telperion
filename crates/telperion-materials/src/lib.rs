@@ -138,6 +138,7 @@ mod tests {
             "leaf_surface_normal",
             "canopy_interior_bounce",
             "leaf_face",
+            "leaf_felt",
             "leaf_cuticle",
             "volumetric_sky_occlusion",
         ] {

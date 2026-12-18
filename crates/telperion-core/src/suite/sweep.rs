@@ -233,6 +233,8 @@ const HELD: &[&str] = &[
     // basitony-multistem: dormant at 0 across all 12 shipped presets.
     "/traits/form/basitony",
     "/traits/form/basalStoolSpread",
+    "/element/marginRoll",
+    "/material/leafBackPubescence",
     // umbellate-crown-release: dormant at 0 across all 12 shipped presets.
     "/traits/form/crownArrest",
     "/canopy/branchRosette",

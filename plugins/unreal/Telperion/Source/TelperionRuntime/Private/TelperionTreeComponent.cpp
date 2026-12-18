@@ -537,7 +537,8 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     TelperionUnifiedMaterialParams UnifiedMat{};
     if (telperion_mesh_material_params_v2(Mesh.Get(), &UnifiedMat) == TELPERION_OK)
     {
-        if (telperion_mesh_blade_variation(Mesh.Get(), BladeVariation) != TELPERION_OK)
+        if (telperion_mesh_blade_variation(Mesh.Get(), BladeVariation) != TELPERION_OK ||
+            telperion_mesh_leaf_back_pubescence(Mesh.Get(), &LeafBackPubescence) != TELPERION_OK)
         {
             UE_LOG(LogTelperion, Error, TEXT("Could not read leaf variation"));
             return;
@@ -1764,6 +1765,7 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
                 FLinearColor(U.leaf_margin_rgb[0], U.leaf_margin_rgb[1], U.leaf_margin_rgb[2], bIsFlower ? 0.0f : U.leaf_margin_width));
             MID->SetVectorParameterValue(TEXT("LeafOpticsParams"),
                 FLinearColor(U.leaf_thickness, bIsFlower ? 0.25f : U.leaf_cuticle_gloss, U.leaf_reflectance, bIsFlower ? 0.0f : U.leaf_mottle_strength));
+            MID->SetScalarParameterValue(TEXT("LeafBackPubescence"), bIsFlower ? 0.0f : LeafBackPubescence);
             MID->SetVectorParameterValue(TEXT("LeafOpticalExtra"),
                 FLinearColor(U.leaf_diffuse_transmission, bIsFlower ? 0.0f : U.leaf_sheen,
                     bIsFlower ? 0.0f : BladeVariation[0], bIsFlower ? 0.0f : BladeVariation[1]));

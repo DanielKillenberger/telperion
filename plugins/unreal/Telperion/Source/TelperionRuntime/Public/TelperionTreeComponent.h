@@ -287,6 +287,7 @@ private:
     TelperionProceduralPbrInfo CachedPbrInfo{};
     bool bHasCachedPbrInfo = false;
     TelperionUnifiedMaterialParams CachedUnifiedMaterial{};
+    float LeafBackPubescence{};
     float BladeVariation[2]{};
     float Shedding[4][4]{};
     bool bHasCachedUnifiedMaterial = false;

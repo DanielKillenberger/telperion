@@ -90,6 +90,13 @@ crate::catalogue::rows! {
             dial: bounded("leaf_cup", "how far the blade's margins lift out of its own plane",
                 [0.5, 1.0]),
         },
+        /// Outer margin curvature. Negative rolls under, positive turns inward above.
+        pub margin_roll: f64 = "marginRoll" "share" Bounds::closed(-1.0, 1.0) => [Plan] {
+            wire: 431,
+            check: input(Site::Leaf, 13, "leaf margin roll"),
+            applies: "`card` or shaft",
+            dial: bounded("leaf_margin_roll", "how tightly the outer blade rolls below or above the midrib", [0.15, 0.3]),
+        },
         /// How far the blade bends along its length, as a share of its length
         /// at the tip. Raising it curls the tip further out of the plane its
         /// base stands in.
@@ -182,7 +189,7 @@ crate::catalogue::rows! {
             wire: 70,
             check: input(Site::LeafCounts, 2, "leaf segments"),
             applies: "`card`",
-            note: "Rounded up to an even count.",
+            note: "Rounded up to an even count. Rolled margins subdivide these intervals equally to reach at least 16 columns.",
             blend: Blend::Count,
             dial: bounded("leaf_cross_segments", "columns the blade is built from across its \
                 width", [1.0, 2.0]).span([2.0, 5.0]),
@@ -208,6 +215,7 @@ impl Default for ElementParams {
             base_fullness: 0.85,
             tip_sharpness: 1.6,
             cup: 0.18,
+            margin_roll: 0.,
             curl: 0.12,
             lobe_count: 0,
             lobe_depth: 0.,
@@ -324,7 +332,13 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
         }
         return card(p);
     }
-    let columns = p.cross_segments + p.cross_segments % 2;
+    let authored = p.cross_segments + p.cross_segments % 2;
+    // Four intervals per margin resolve a half-turn even on a two-column blade.
+    let columns = if outline::roll(&p) != 0. {
+        authored * 16_u32.div_ceil(authored)
+    } else {
+        authored
+    };
     let rows = p.axial_segments - 1;
     let cover = outline::carrier(&p);
     let mut e = Element {
@@ -366,7 +380,30 @@ pub(super) fn blade(p: ElementParams, notch: f64) -> Result<Element> {
         };
         let eff_width = outline::effective_width(&p);
         for col in 0..=columns {
-            let (x, z) = outline::section(&p, half, 2. * col as f64 / columns as f64 - 1.);
+            let u = 2. * col as f64 / columns as f64 - 1.;
+            let (x, z) = outline::section(&p, half, u);
+            // Extra samples start on the authored chords, so a tiny roll
+            // cannot suddenly turn a two-segment V into a parabola.
+            let (x, z) = if columns != authored {
+                let base = ElementParams {
+                    margin_roll: 0.,
+                    ..p
+                };
+                let step = 2. / authored as f64;
+                let slot = col as f64 * authored as f64 / columns as f64;
+                let left = slot.floor() * step - 1.;
+                let a = outline::section(&base, half, left);
+                let b = outline::section(&base, half, left + step);
+                let t = slot - slot.floor();
+                let fade = (1. - outline::roll(&p).abs()).powi(16);
+                let straight = outline::section(&base, half, u);
+                (
+                    x + fade * (a.0 + t * (b.0 - a.0) - straight.0),
+                    z + fade * (a.1 + t * (b.1 - a.1) - straight.1),
+                )
+            } else {
+                (x, z)
+            };
             e.positions
                 .push(Vec3::new(x, y_base + t * p.length, z + z_bend));
             // Keep the side in blade space. A rotated spray's local x

@@ -290,6 +290,12 @@ bounce; leaf interior darkening still multiplies the remaining ambient light.
 All nineteen of those additions default to zero. Zero scale disables mottling;
 zero width disables the margin. A needle stays matte and uniform through its row.
 
+In Tree Studio, set `/element/marginRoll` below zero to roll a blade's edges
+under or above zero to roll them upward (−1 to 1). The inner half retains
+the midrib and cup. Raise `/material/leafBackPubescence` from 0 to 1 to
+silver the underside with a matte layer of fine hairs while keeping the
+upper cuticle glossy. Both parameters default to zero.
+
 Wood uses a rough diffuse response and a GGX highlight. `barkRoughness`
 sets its base width. The darkest crevices reflect less light than the ridges.
 A leaf's front highlight combines a sharper waxy cuticle with a broader

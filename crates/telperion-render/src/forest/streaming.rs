@@ -515,6 +515,24 @@ mod tests {
     }
 
     #[test]
+    fn streamed_felt_tracks_live_undersides() {
+        let Some(mut forest) = forest() else { return };
+        let mut f = telperion_core::presets::Preset::SilverBirch.parameters();
+        f.age = 16.;
+        let mesh = mesh::drawn(&f).unwrap();
+        let id = forest.add_tree_streaming(&mesh, &f, place(3)).unwrap();
+        let plain = image(&mut forest);
+        for density in [1., 0.] {
+            f.material.leaf_back_pubescence = density;
+            forest
+                .update_tree_streaming(id, &mesh, &f, place(3))
+                .unwrap();
+            assert_eq!(forest.gpu_table.pubescent(), density > 0.);
+            assert_eq!(plain != image(&mut forest), density > 0.);
+        }
+    }
+
+    #[test]
     fn streamed_exfoliation_tracks_live_materials_only() {
         let Some(mut forest) = forest() else { return };
         let mut family = telperion_core::presets::Preset::SilverBirch.parameters();

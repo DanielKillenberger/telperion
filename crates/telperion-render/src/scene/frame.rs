@@ -506,7 +506,7 @@ fn build_uniforms(
             row.volumetric_fog,
             row.volumetric_height,
             row.volumetric_anisotropy,
-            0.0,
+            m.leaf_back_pubescence,
         ),
         atmosphere: colour(
             row.sky_glow,
