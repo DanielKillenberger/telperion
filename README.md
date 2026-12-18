@@ -14,6 +14,8 @@ On a branching tree with `/canopy/rosetteFronds`, raise `/canopy/branchRosette` 
 
 To grow a twice-divided leaf, set `/canopy/leafletCount` to at least 2 and `/canopy/rachisLength` above zero. Raise `/canopy/pinnaContinuation` from 0 to 1. Each leaflet narrows along its midrib and carries two ranks of smaller blades called pinnules. Try the [compound leaf settings](docs/pipeline.md#compound-leaves) in Tree Studio.
 
+Increase `/traits/roots/adventitiousRooting` from zero to let roots start on trunks and branches. Higher `aerialPersistence` lets them emerge farther above the soil and on spreading limbs. Raise `rootGravitropism` for hanging curtains or lower it for outward arches. Young roots stay thin until they reach the ground, then thicken into props. The three settings work even when the surface root plate is zero.
+
 In Tree Studio, start with Yoshino Cherry, raise **Fruit set** and move **Season advance** from 0 to 0.55 to watch the petals fade and the ovaries swell and ripen. Increase **Old wood flowering** to let surviving buds on older stems and branches flower. Fruit load bends stalks. The shared renderer shades the ripening skin with sun-facing blush, mottling, fine pores and darker poles. Colour and cuticle roughness set the ripe finish. These controls also work on promoted detail trees in Forest. The legacy FFI and GLB export formats omit the new development attributes.
 
 On thick wood, `/surface/cambialFluting` raises ridges that follow the tree’s own scaffold branches. Look near the root collar for strands that share a buttress, then separate and fade above different forks. `/surface/spiralGrain` bends those routes between their endpoints.

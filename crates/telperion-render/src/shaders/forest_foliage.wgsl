@@ -263,7 +263,7 @@ fn vertex(
             let max_idx = arrayLength(&limbs) - 1u;
             let l_idx = min(limb_base + min(limb_id, limb_count - 1u), max_idx);
             let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
-            let xform = blend_far_wind(local_seat, eval_limb(local_seat, limbs[l_idx]), far_sway, wind_blend);
+            let xform = blend_far_wind(local_seat, eval_bearer(local_seat, limbs[l_idx]), far_sway, wind_blend);
             var q_hinge = leaf_hinge_quat(local_seat, own_seed, u.wind.w, xform.gust, 0.35);
             if (morph_hinge) {
                 let q_hp = leaf_hinge_quat(local_seat, p_seed_val, u.wind.w, xform.gust, 0.35);

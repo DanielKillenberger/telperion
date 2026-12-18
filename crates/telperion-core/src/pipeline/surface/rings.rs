@@ -332,6 +332,7 @@ pub(super) fn written(
             at.section(path_id),
             at.is_trunk(path_id),
             at.is_root(path_id),
+            at.bearer(path_id).is_some(),
         );
         let mut v = 0;
         emit_run(
@@ -486,6 +487,13 @@ impl Swept<'_> {
         path_id >= self.paths.runs.len()
     }
 
+    pub(super) fn bearer(&self, path_id: usize) -> Option<crate::tree::RootBearer> {
+        self.tree
+            .roots
+            .get(path_id.checked_sub(self.paths.runs.len())?)?
+            .bearer
+    }
+
     pub(super) fn is_trunk(&self, path_id: usize) -> bool {
         path_id < self.paths.runs.len() && self.paths.runs[path_id].trunk
     }
@@ -534,11 +542,18 @@ impl Swept<'_> {
     pub(super) fn sample(&self, path_id: usize, samples: &mut Vec<Sample>) {
         if let Some(root_idx) = path_id.checked_sub(self.paths.runs.len()) {
             samples.clear();
-            for s in &self.tree.roots[root_idx].samples {
+            let root = &self.tree.roots[root_idx];
+            let offset = root.bearer.map_or(0., |b| {
+                let distal = b.node as usize;
+                let proximal = self.tree.nodes[distal].parent.unwrap() as usize;
+                self.distance[proximal]
+                    + b.fraction * (self.distance[distal] - self.distance[proximal])
+            });
+            for s in &root.samples {
                 samples.push(Sample {
                     p: s.position,
                     r: s.radius,
-                    d: s.along,
+                    d: offset + s.along,
                     sky_vis: self.tree.sample_sky_visibility(s.position) as f32,
                 });
             }

@@ -690,6 +690,7 @@ fn apical_relax_and_sub_2m_release_height_follow_spec_contracts() {
         cohorts: Vec::new(),
         storage: Vec::new(),
         scars: Vec::new(),
+        root_frames: Vec::new(),
         reiter: Vec::new(),
     };
     let light = LightField::build(&[], t.extinction_k);
@@ -882,6 +883,7 @@ fn basitony_secondary_trunks_retain_summit_crowns_under_strong_clearing() {
         cohorts: Vec::new(),
         storage: Vec::new(),
         scars: Vec::new(),
+        root_frames: Vec::new(),
         reiter: vec![0.0, 1.0, 0.0],
     };
     let light = LightField::build(&[], t.extinction_k);

@@ -7,10 +7,10 @@ use crate::math::Vec3;
 pub struct RootSample {
     /// Ring centre in tree-local Y-up metres.
     pub position: Vec3,
-    /// Vertical half-height `b` in metres (stored as the curve point's radius;
-    /// root-flagged ring emitters recover half-width `a` from `(b, y)`).
+    /// Radius in metres for elevated roots, otherwise vertical half-height `b`.
+    /// Lateral ring emitters recover half-width `a` from `(b, y)`.
     pub radius: f64,
-    /// Cumulative arc-length distance along the wood from the trunk collar (metres).
+    /// Cumulative arc-length distance along the wood from the origin of the root (metres).
     pub along: f64,
 }
 
@@ -53,14 +53,23 @@ impl RootCollar {
     }
 }
 
-/// One swept lateral or forked root run.
+/// A point on a shoot edge, identified by its distal node.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RootBearer {
+    pub node: u32,
+    pub fraction: f64,
+}
+
+/// One swept lateral, fork or adventitious root.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RootRun {
-    /// Parent root run index in `Tree::roots`, or `None` for a primary lateral leaving the trunk.
+    /// Only elevated roots start on a bearer.
+    pub bearer: Option<RootBearer>,
+    /// Parent root run index in `Tree::roots`, or `None` for an unforked origin.
     pub parent: Option<u32>,
-    /// Primary lateral collar dimensions at the trunk wall (`Some` when `parent.is_none()`).
+    /// Primary lateral collar dimensions at the trunk wall.
     pub collar: Option<RootCollar>,
-    /// Ordered ring samples from inside the trunk (or parent fork) to the buried tip.
+    /// Ordered ring samples from inside the trunk (or parent fork) to the growing tip.
     pub samples: Vec<RootSample>,
 }
 

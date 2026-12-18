@@ -103,7 +103,7 @@ r.GenerateMeshDistanceFields=True
 
 Every tick, `UTelperionTreeComponent` packs only the compact `N_limbs` cantilever poses into a dynamic `UTexture2D` (`PF_A32B32G32R32F`, `NextPow2(PoseCount) x 5`, nearest-filtered, no mipmaps) via `UpdateTextureRegions` (measured on an age-40 oak with 252k wood verts & 31.5k leaves using the Path B procedural PBR bark & foliage materials and VSM shadows over 120 GPU-synced live-ticking frames: `0.069 ms/frame` standalone FFI step + 5-row pose pack, `1.50 ms/frame` full UE 5.9 `World->Tick`, and `11.04 ms/frame` / `90.5 FPS` end-to-end `1280x720` Vulkan offscreen rendering on RTX 3080) and automatically binds these parameters on per-component `UMaterialInstanceDynamic` instances created from `BarkMaterial`, `LeafMaterial`, and `FlowerMaterial`:
 
-- **`LimbPoseTex`** (`TextureObjectParameter`, `LinearColor`, `MipLevel = 0`, `FromTextureAsset` nearest clamp), reproducing `telperion_core::wind::LimbPose::deform` identically on the GPU:
+- **`LimbPoseTex`** (`TextureObjectParameter`, `LinearColor`, `MipLevel = 0`, `FromTextureAsset` nearest clamp), reproducing the standard cantilever pose. The Unreal material currently ignores the optional ground pin on adventitious roots. Their feet follow the bearer in wind, unlike the pinned result from `telperion_wind_deform_point`.
   - **Row 0 (`v = 0.5 / 5.0`):** `RestPivotUE.xyz` (cm), `w` = `1 / length_cm`.
   - **Row 1 (`v = 1.5 / 5.0`):** `DeformedPivotUE.xyz` (cm), `w` = local gust strength.
   - **Row 2 (`v = 2.5 / 5.0`):** `BaseQuatUE.xyzw` (inherited ancestor rotation quaternion).
