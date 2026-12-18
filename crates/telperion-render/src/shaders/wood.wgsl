@@ -204,7 +204,11 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let old = mix(u.bark.rgb, u.mature.rgb, age);
     let youth = 1.0 - smoothstep(u.shoot.w, max(2.0 * u.shoot.w, 1e-6), radius);
     let base = select(old, mix(old, u.shoot.rgb, youth), u.shoot.w > 0.0);
-    let grown = wood_maturity(radius);
+    let grown =
+        max(peel_maturity(radius, u.mature_radius.x, u.shedding), // PEEL
+            wood_maturity(radius)
+        ) // PEEL
+        ;
 
     let strength = 0.32 + 0.75 * furrow;
     let scale = smoothstep(1.0, 2.5, radius / max(u.bark_detail.x, 0.0001));
@@ -261,7 +265,8 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     var peel: PeelResponse; // PEEL
     if (u.shedding[1].w > 0.0) { // PEEL
         let rows = u.shedding; // PEEL
-        peel = peel_response(arc, in.surface.x, radius, footprint, base, rows[0], rows[1], rows[2], rows[3]); // PEEL
+        peel = peel_response(arc, in.surface.x, radius, u.mature_radius.x, footprint, // PEEL
+            base, rows[0], rows[1], rows[2], rows[3]); // PEEL
     } // PEEL
     // A fully replaced plate contributes only its optional identity tint. // PEEL
     var legacy = vec3f(0.5, 0.0, 0.0); // PEEL

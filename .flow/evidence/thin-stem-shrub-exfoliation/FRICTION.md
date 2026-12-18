@@ -1,0 +1,3 @@
+- 18 Dec 2026. Concurrent cold builds left 6 GB available for an 8 GB scope. Two admission checks cost 30 seconds while preparing the baseline. Stagger cold starts across worktrees. Local scheduling only.
+- 18 Dec 2026. The built-in browser had no WebGPU adapter, and initial Chromium Vulkan sessions lost the adapter or timed out. Roughly two minutes. Check for an NVIDIA adapter before loading the study and verify again at capture time.
+- 18 Dec 2026. The GPU queue for five simultaneous galleries cost over six minutes across Studio and native passes by 11:41. The first NVIDIA Studio screenshots showed the background despite 13 draw calls. Stagger gallery work and check the swapchain alongside the page when diagnosing browser output.

@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 4.6f;
+    constexpr float CurrentPathBMaterialGraphVersion = 4.7f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -703,7 +703,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float freshShare = 0.0;\n"
         "float lipShadow = 0.0;\n"
         "[branch] if (PeelEarly.w > 0.0) {\n"
-        "    PeelResponse tissue = peel_response(arc, alongM, radiusM, footprint, exposed, PeelFresh, PeelEarly, PeelLate, PeelZones);\n"
+        "    PeelResponse tissue = peel_response(circle * UV2.x, alongM, UV2.x, BarkMaturityParams.x, footprint, exposed, PeelFresh, PeelEarly, PeelLate, PeelZones);\n"
         "    exposed = lerp(exposed, tissue.pigment, tissue.amount);\n"
         "    float outer = peel_outer(tissue.fresh);\n"
         "    tsNormal = normalize(lerp(float3(0, 0, 1), tsNormal, outer));\n"
