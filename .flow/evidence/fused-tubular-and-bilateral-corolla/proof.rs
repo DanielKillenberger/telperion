@@ -20,7 +20,8 @@ const SIZE: (u32, u32) = (1024, 1024);
 fn study(f: &mut Family, name: &str, value: f64) {
     let p = &mut f.bloom;
     p.florets = 1.;
-    p.rachis = 0.;
+    // Retain the host’s rachis. At zero the existing renderer applies
+    // per-leaf curl to this mesh before shading it as a flower.
     p.pedicel = 0.095;
     p.spread = 64.;
     p.petal_notch = 0.055;
