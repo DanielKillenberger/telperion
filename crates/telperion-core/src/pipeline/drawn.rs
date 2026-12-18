@@ -567,6 +567,53 @@ mod motion_provenance_tests {
     use crate::pipeline::surface::SurfaceParams;
     use crate::tree::Node;
 
+    /// A potential bearing span need not win a slot, and even a fitted slot
+    /// may have shed its foliage. Audit against the owners actually packed.
+    #[test]
+    fn evergreen_bare_ends_keep_their_solved_radius() {
+        use crate::pipeline::{clothe, skeleton, GrowInput};
+        let mut f = crate::presets::Preset::EuropeanBeech.parameters();
+        f.age = 8.;
+        f.canopy.apical_tuft = 1.;
+        f.canopy.basal_shedding = 0.35;
+        let original = skeleton(GrowInput::of(&f).unwrap()).unwrap().tree;
+        let inputs = Inputs::grown(&f, &original);
+        let request = Request {
+            motion: true,
+            ..Request::drawn()
+        };
+        for keep in [1., 0.1, 0.] {
+            let mut tree = original.clone();
+            tree.carried.as_mut().unwrap().season_leaf_keep = keep;
+            clothe(&mut tree, &inputs).unwrap();
+            let plan = stage::prepare(&tree, &inputs.plan, request, true).unwrap();
+            let (_, _, owners) = leaves(&tree, &inputs, request, &plan, None, Seat::Free)
+                .unwrap()
+                .unwrap();
+            let mut seated = vec![false; tree.nodes.len()];
+            for i in owners {
+                seated[i as usize] = true;
+            }
+            let mut tapered = 0;
+            let mut bare = 0;
+            for (i, node) in tree.nodes.iter().enumerate() {
+                if node.radius == original.nodes[i].radius {
+                    continue;
+                }
+                let parent = node.parent.unwrap() as usize;
+                let bent = tree.nodes[parent].branch == node.branch && tree.leafy_ends[parent];
+                if !seated[i] && !(bent && seated[parent]) {
+                    bare += 1;
+                }
+                if node.radius < original.nodes[i].radius * 0.1 {
+                    tapered += 1;
+                }
+            }
+            assert_eq!(bare, 0, "tapered bare terminals at retention {keep}");
+            assert_eq!(tapered > 0, keep > 0.);
+        }
+    }
+
     #[test]
     fn foliage_limb_provenance_distinguishes_crossing_branches() {
         // Trunk (0 -> 1 -> 2) with two lateral branches (3 -> 4 and 5 -> 6)
