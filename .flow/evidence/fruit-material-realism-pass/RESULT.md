@@ -135,3 +135,15 @@ The candidate executable predates the comment correction and receiving
 bark changes. The host accepted this small positive difference as timing
 noise and waived the longer rerun. Identical bytes do not prove the cause
 of timing variance.
+
+## Aerial roots integration · 18 Dec 2026
+
+Independent Astra 6.3 QA R2 reported PASS on 63c779fe1 after inspecting
+45 full-resolution images. Both bark findings were resolved. Master
+ecb802efa then separated bearer motion from root pinning. Following
+the host's request, the fruit caster now uses the same `eval_bearer`
+as the visible organ. No other fruit math changed. The same compacted
+dormant SPIR-V comparison against ecb802efa returned 118,088 identical
+bytes with the SHA-256 above. The host waived new captures and ABBA
+for this one-word change.
+The package build passed at 1,314,028 Wasm bytes against a 1,338,000 ceiling.

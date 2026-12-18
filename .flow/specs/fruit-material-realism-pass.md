@@ -51,6 +51,8 @@ no closer texels when fruit was restored. The ordinary cutout draw uses
 the crown box and a support-only level. Draw the actual skin index range
 at its packed scale from the organ frame instead. Include dense organs
 in the existing contact depth pass while fruit is present.
+After #278, visible fruit and its sun caster both follow the bearer pose,
+so aerial-root ground pins affect neither of them.
 
 [Verification and matched images](../evidence/fruit-material-realism-pass/RESULT.md)
 record the results and limits. [Friction](../evidence/fruit-material-realism-pass/FRICTION.md)
