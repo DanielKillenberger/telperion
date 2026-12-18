@@ -142,3 +142,17 @@ export function mapPreview(map: Uint8Array, side = SIDE): ImageData {
   }
   return new ImageData(pixels, side, side);
 }
+
+/** A carving map served as WebP, decoded back to its RGBA bytes with no
+ *  colour management, as the renderer takes it. */
+export async function decodeMap(url: string, side = SIDE): Promise<Uint8Array> {
+  const response = await fetch(url);
+  if (!response.ok) throw Error(`Carving map unavailable (${response.status})`);
+  const bitmap = await createImageBitmap(await response.blob(),
+    { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const canvas = new OffscreenCanvas(side, side);
+  const context = canvas.getContext("2d", { willReadFrequently: true })!;
+  context.drawImage(bitmap, 0, 0, side, side);
+  bitmap.close();
+  return new Uint8Array(context.getImageData(0, 0, side, side).data.buffer);
+}

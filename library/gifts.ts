@@ -80,7 +80,7 @@ function view(row: Row) {
     turnsLeft: MAX_TURNS - Number(row.design_turns), species: row.favorite_tree || null,
     family: parsed(row.family_json), seed: Number(row.seed), age: row.age == null ? null : Number(row.age),
     carving: parsed(row.carving_json), clue: row.clue, recipientName: row.recipient_name, dedication: row.dedication,
-    previewUrl: assetUrl(row.preview_key),
+    previewUrl: assetUrl(row.preview_key), faceUrl: assetUrl(row.face_key),
     landscapeUrl: planted ? "/landscape" : null, finderUrl: planted ? "/landscape?gift=" + row.id : null,
   };
 }
