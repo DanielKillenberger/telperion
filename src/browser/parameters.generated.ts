@@ -161,6 +161,10 @@ export interface Family {
     sprayFlatten: number;
     /** Opposite-decussate leaf pairing share along leaf-bearing shoots (0 alternate/spiral, 1 opposite 180-degree pairs rotating 90 degrees at each successive station while conserving modeled optical leaf area); dormant at zero. */
     oppositeLeaves: number;
+    /** Share of active shoot growth at free leafy tips. Rising values taper fine terminal wood and tuck smaller emerging leaves along the axis. */
+    apicalTuft: number;
+    /** Fraction of grown height over which shoots shed basal foliage. The lowest fifth is bare. Retention and leaf size rise toward the top of the zone. Zero preserves every station. */
+    basalShedding: number;
     /** Hard total budget. Exceeding it returns an error, never partial foliage. */
     maxInstances: number;
   };
@@ -1023,6 +1027,8 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/canopy/frondEarlyShare", label: "frond early share", kind: "real", optional: false, meaning: "The share of a mature frond's size a crown's first frond is made at while it establishes, and of its stem's girth where the stem was first laid (fn-275 R2, R2a).", unit: "share of a mature frond", low: 0, high: 1, lowOpen: false, zero: false, applies: "`frondEstablishment` zero", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.05 } },
   { path: "/canopy/sprayFlatten", label: "spray flatten", kind: "real", optional: false, meaning: "Flattens shoot foliage orientation and placement from 3D radial scatter (0, dormant) into planar, overlapping, forward-imbricated conifer branchlet sprays hugging the lateral shoot plane (1).", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "a crown of fronds (`rosetteFronds` above zero)", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
   { path: "/canopy/oppositeLeaves", label: "opposite leaves", kind: "real", optional: false, meaning: "Opposite-decussate leaf pairing share along leaf-bearing shoots (0 alternate/spiral, 1 opposite 180-degree pairs rotating 90 degrees at each successive station while conserving modeled optical leaf area); dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/canopy/apicalTuft", label: "apical tuft", kind: "real", optional: false, meaning: "Share of active shoot growth at free leafy tips. Rising values taper fine terminal wood and tuck smaller emerging leaves along the axis.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/canopy/basalShedding", label: "basal shedding", kind: "real", optional: false, meaning: "Fraction of grown height over which shoots shed basal foliage. The lowest fifth is bare. Retention and leaf size rise toward the top of the zone. Zero preserves every station.", unit: "share of height", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.05 } },
   { path: "/canopy/maxInstances", label: "max instances", kind: "count", optional: false, meaning: "Hard total budget. Exceeding it returns an error, never partial foliage.", unit: "leaves", low: 1, high: 18446744073709552000, lowOpen: false, zero: false, applies: "", reach: "mature", group: "advanced" },
   { path: "/element/connectorLength", label: "connector length", kind: "real", optional: false, meaning: "Metres of petiole or woody peg below the blade, excluded from unit dimensions. Every element carries one.", unit: "m", low: 0.000001, high: 1000, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [0.000001, 0.0325], step: 0.005 } },
   { path: "/element/length", label: "length", kind: "real", optional: false, meaning: "Blade/needle longitudinal extent, excluding connector, in metres.", unit: "m", low: 0.0001, high: 1000, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0.0001, 1000], step: 0.025 } },
@@ -1383,5 +1389,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "db2a52333fdd1c47";
+export const PARAMETERS_REVISION = "dcbeb4d1c0d56876";
 export const CORE_VERSION = "0.1.0";

@@ -763,6 +763,24 @@ Opposite-decussate leaf pairing share along leaf-bearing shoots (0 alternate/spi
 - checked: Canopy site, rank 17, as invalid input `opposite leaves`
 - blend: linear; tuning: `opposite_leaves` (how far leaves pair opposite at each station with a quarter-turn decussate twist between stations; dormant at zero), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/canopy/apicalTuft`
+
+Share of active shoot growth at free leafy tips. Rising values taper fine terminal wood and tuck smaller emerging leaves along the axis.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Canopy site, rank 18, as invalid input `apical tuft`
+- blend: linear; tuning: `apical_tuft` (how strongly free leafy shoots taper into emerging foliage), window its bounds (validated bound), steps 0.15 and 0.3
+
+### `/canopy/basalShedding`
+
+Fraction of grown height over which shoots shed basal foliage. The lowest fifth is bare. Retention and leaf size rise toward the top of the zone. Zero preserves every station.
+
+- real, share of height, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Canopy site, rank 19, as invalid input `basal shedding`
+- blend: linear; tuning: `basal_shedding` (how far above the soil shoots shed their lower leaves), window its bounds (validated bound), steps 0.05 and 0.15
+
 ### `/canopy/maxInstances`
 
 Hard total budget. Exceeding it returns an error, never partial foliage.
