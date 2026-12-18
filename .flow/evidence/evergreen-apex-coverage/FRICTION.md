@@ -1,0 +1,1 @@
+18 Dec 2026. The first coverage pass fixed all 228 unallocated endpoints but both marked spikes persisted on the new stills. Tracing projection back to individual chords took another minute. Include the terminal node and bearing span in future visual trace probes.

@@ -169,21 +169,53 @@ fn evergreen_bent_tip_keeps_its_emerging_leaves_on_the_bearing_chord() {
     for i in tree.bearing_edges() {
         bearing[i] = true;
     }
-    let mut bends = 0;
+    // At this age beech has long bare bends. Shorten just the distal
+    // chord on the same solved tree to exercise a sheltered bend too.
+    let mut short = grow(&f).unwrap();
+    let mut exposed = Vec::new();
     for (i, node) in tree.nodes.iter().enumerate() {
-        if node.radius == before.tree().nodes[i].radius || bearing[i] {
+        if !tree.leafy_ends[i] || bearing[i] {
             continue;
         }
         let parent = node.parent.unwrap() as usize;
-        assert!(bearing[parent]);
-        assert_eq!(tree.nodes[parent].branch, node.branch);
-        assert_eq!(
-            tree.nodes[parent].radius,
-            before.tree().nodes[parent].radius
-        );
-        assert!(node.radius < 0.081 * before.tree().nodes[i].radius);
-        assert!(tree.leafy_ends[parent] && tree.leafy_ends[i]);
-        bends += 1;
+        let joint = &tree.nodes[parent];
+        let base = &tree.nodes[joint.parent.unwrap() as usize];
+        assert!(bearing[parent] && tree.leafy_ends[parent]);
+        assert_eq!(joint.branch, node.branch);
+        assert_eq!(joint.radius, before.tree().nodes[parent].radius);
+        let solved = before.tree().nodes[i].radius;
+        if node.position.distance(joint.position) > 0.2 * joint.position.distance(base.position) {
+            assert_eq!(node.radius, solved, "uncovered bend on {i}");
+            exposed.push(i);
+            short.tree.nodes[i].position = joint.position.lerp(node.position, 0.01);
+        }
     }
-    assert!(bends > 0);
+    assert!(!exposed.is_empty());
+    let shortened = short.expansion().unwrap();
+    assert!(exposed
+        .iter()
+        .any(|&i| { shortened.tree().nodes[i].radius < 0.081 * before.tree().nodes[i].radius }));
+}
+
+#[test]
+fn evergreen_wood_ignores_display_prefix_and_field_only_skips_coverage() {
+    let mut f = Preset::EuropeanBeech.parameters();
+    f.age = 8.;
+    f.canopy.apical_tuft = 1.;
+    let mut req = Request::drawn();
+    let full = build(&f, req).unwrap();
+    req.detail.foliage_prefix = 0.25;
+    let thin = build(&f, req).unwrap();
+    assert_eq!(full.outputs.curve, thin.outputs.curve);
+    assert!(full.outputs.leaves.unwrap().placed > thin.outputs.leaves.unwrap().placed);
+    let field = build(
+        &f,
+        Request {
+            field: FIELD,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(field.outputs.field.is_some() && field.outputs.element.is_none());
+    assert!(field.skeleton.tree.leafy_ends.is_empty());
 }

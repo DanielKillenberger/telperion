@@ -1,10 +1,17 @@
 //! Free leafy ends, shared by wood, station placement and carried sprays.
-use super::{plan, CanopyParams};
-use crate::{math::smoothstep, tree::Tree};
+use crate::math::smoothstep;
+#[cfg(feature = "geometry")]
+use crate::{
+    pipeline::{drawn, stage, PlanInput, Request},
+    tree::Tree,
+    Result,
+};
 
-pub(crate) fn taper(tree: &mut Tree, p: &CanopyParams) {
+#[cfg(feature = "geometry")]
+pub(crate) fn taper(tree: &mut Tree, input: &PlanInput) -> Result<()> {
+    let p = &input.canopy;
     if !tree.leafy_ends.is_empty() || p.apical_tuft == 0. || p.cauline == 0. || p.size == 0. {
-        return;
+        return Ok(());
     }
     let mut bearing = vec![false; tree.nodes.len()];
     if tree.carried.is_some() {
@@ -12,8 +19,17 @@ pub(crate) fn taper(tree: &mut Tree, p: &CanopyParams) {
             bearing[i] = true;
         }
     } else {
-        for run in plan::bearing_runs(tree, *p) {
-            bearing[*run.last().unwrap()] = true;
+        let twig = input.twig.clone()?;
+        if let Some(runs) = super::plan::runs(tree, input.envelope, *p, Some(twig))? {
+            for run in runs {
+                let last = run.along.len() - 1;
+                let end = run.along[last];
+                let near = end - 0.1 * (end - run.along[last - 1]);
+                let first = run.stations_before(near, twig, p.opposite_leaves);
+                if run.kept_between(tree, twig, p.opposite_leaves, (first, run.count)) > 0 {
+                    bearing[run.nodes[last]] = true;
+                }
+            }
         }
     }
     // Count clothing too. An attached frond axis is a continuation.
@@ -24,7 +40,7 @@ pub(crate) fn taper(tree: &mut Tree, p: &CanopyParams) {
         }
     }
     let mut ends = vec![false; tree.nodes.len()];
-    for (i, tip) in free.into_iter().enumerate() {
+    for (i, &tip) in free.iter().enumerate() {
         let node = &tree.nodes[i];
         if !tip || node.radius > 0.025 || tree.section(i).is_some() {
             continue;
@@ -43,12 +59,50 @@ pub(crate) fn taper(tree: &mut Tree, p: &CanopyParams) {
             }
             ends[parent] = true;
         }
-        tree.nodes[i].radius *= 1. - 0.92 * p.apical_tuft;
         ends[i] = true;
     }
+    // These are candidate spans for tucking. Keep the same mask during
+    // coverage and final placement so both test the same fitted seats.
     tree.leafy_ends = ends;
+    let mut reach = Vec::new();
+    if let Some(carried) = tree.carried.as_ref() {
+        reach.resize(tree.nodes.len(), 0f32);
+        let prepared = stage::prepare(tree, input, Request::drawn(), false)?;
+        drawn::carried_sprays(tree, carried, input, &prepared, 1., None, Some(&mut reach))?;
+    }
+    for (i, tip) in free.into_iter().enumerate() {
+        if !tip || !tree.leafy_ends[i] {
+            continue;
+        }
+        let cover = if reach.is_empty() {
+            1.
+        } else {
+            // On a bent shoot even a spray filling its entire bearing
+            // span can stop well short of the end of the next chord.
+            let seat = if bearing[i] {
+                i
+            } else {
+                tree.nodes[i].parent.unwrap() as usize
+            };
+            if reach[seat] == 0. {
+                continue;
+            }
+            let peg = &tree.nodes[seat];
+            let base = &tree.nodes[peg.parent.unwrap() as usize];
+            let length = base.position.distance(peg.position);
+            let past = peg.position.distance(tree.nodes[i].position);
+            smoothstep(
+                0.8 * length,
+                0.9 * length,
+                f64::from(reach[seat]) * length - past,
+            )
+        };
+        tree.nodes[i].radius *= 1. - 0.92 * p.apical_tuft * cover;
+    }
+    Ok(())
 }
 
+#[cfg(feature = "geometry")]
 pub(crate) fn tuft(tree: &Tree, node: usize, share: f64, fraction: f64) -> f64 {
     if share > 0. && tree.leafy_ends.get(node) == Some(&true) {
         share * smoothstep(0.45, 1., fraction)

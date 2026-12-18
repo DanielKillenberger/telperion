@@ -270,7 +270,12 @@ fn evergreen_stations_agree_without_annual_retention() {
             surface_contact: 0.,
             ..Default::default()
         };
-        shoot::taper(&mut tree, &p);
+        let mut input =
+            crate::pipeline::Inputs::of(&crate::presets::Preset::EuropeanBeech.parameters(), env)
+                .plan;
+        input.canopy = p;
+        input.twig = Ok(twig.unwrap());
+        shoot::taper(&mut tree, &input).unwrap();
         assert_eq!(tree.nodes[4].radius, 0.01);
         assert_eq!(tree.nodes[5].radius, 0.005 * (1. - 0.92 * share));
         let planned = runs(&tree, env, p, twig).unwrap().unwrap();

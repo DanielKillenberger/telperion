@@ -348,6 +348,7 @@ pub fn place_carried_sprays(
     opposite_leaves: f64,
     (tuft_share, zone): (f64, f64),
     mut owners: Option<&mut Vec<u32>>,
+    mut coverage: Option<&mut [f32]>,
 ) -> Result<Instances> {
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
         return Ok(Instances::new(reference));
@@ -471,7 +472,9 @@ pub fn place_carried_sprays(
 
     let thinning = prefix < 1.0;
     let full_inst: usize = counts.iter().sum();
-    let total_inst = if thinning {
+    let total_inst = if coverage.is_some() {
+        0
+    } else if thinning {
         ((full_inst as f64) * prefix * 1.05).ceil() as usize + 16
     } else {
         full_inst
@@ -752,6 +755,16 @@ pub fn place_carried_sprays(
                 if thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix {
                     continue;
                 }
+            }
+            // Farthest retained peg, as a fraction of its bearing chord.
+            // Stop here during preflight, before building any instance.
+            if let Some(reach) = &mut coverage {
+                if sc > 0. && span_world > 0. {
+                    let last = (p.distance(start) + sc * axis_length) / span_world;
+                    let at = &mut reach[sp.node as usize];
+                    *at = at.max(last as f32);
+                }
+                continue;
             }
             let axis = (end - start).normalized();
             let d_tw = [axis.x, -axis.z, axis.y];

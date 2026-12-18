@@ -86,7 +86,7 @@ impl Grown {
     /// leaves are quantised against is grown by.
     pub fn expansion(self) -> Result<Expansion> {
         let (mut tree, inputs) = (self.tree, self.inputs);
-        super::clothe(&mut tree, &inputs)?;
+        super::clothe(&mut tree, &inputs, Request::drawn())?;
         let (raw_element, twig) = planned(&inputs)?;
         let (element, _, _) = super::stage::leaf_element(&tree, &inputs.plan, raw_element)?;
         let reference = Reference::grown(&tree, inputs.plan.reach.clone()?);

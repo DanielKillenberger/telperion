@@ -290,7 +290,7 @@ bounce; leaf interior darkening still multiplies the remaining ambient light.
 All nineteen of those additions default to zero. Zero scale disables mottling;
 zero width disables the margin. A needle stays matte and uniform through its row.
 
-For active evergreen shoots, raise `/canopy/apicalTuft` toward 1. The youngest wood tapers and smaller leaves lean toward the growing tip. On a shrub, try `/canopy/basalShedding` at 0.35. The bottom 7% of the plant sheds its shoot leaves and shoots gradually regain full foliage by 35% of the plant’s height. Both parameters start at zero.
+For active evergreen shoots, raise `/canopy/apicalTuft` toward 1. The youngest wood tapers where retained leaves shelter the growing tip. Bare ends stay rounded, including bends beyond the last spray. On a shrub, try `/canopy/basalShedding` at 0.35. The bottom 7% of the plant sheds its shoot leaves and shoots gradually regain full foliage by 35% of the plant’s height. Both parameters start at zero.
 
 In Tree Studio, set `/element/marginRoll` below zero to roll a blade's edges
 under or above zero to roll them upward (−1 to 1). The inner half retains
