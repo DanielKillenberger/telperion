@@ -3955,6 +3955,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". min ( 0 . 025 )",
+    "classification": "algorithm",
+    "reason": "Pad culling spheres by the largest continuation dome that can occur on a mixed-girth cluster."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
     "site": "for j in 0 . . 64 {",
     "classification": "algorithm",
     "reason": "Check containment at contacts and intermediate angles."
@@ -5856,6 +5862,12 @@
     "reason": "Protect the two local secants against coincident stations."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Avoid division by a degenerate axial or chord interval."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
@@ -5881,9 +5893,27 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". clamp ( 6 . , 32 . )",
+    "classification": "algorithm",
+    "reason": "Sample both the continuation shoulder and the rounded closure within the packed segment scan."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". clamp ( 9 . , 32 . )",
+    "classification": "algorithm",
+    "reason": "Sample all three bud regions within the existing packed segment scan."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
     "site": ". max ( 0 . )",
     "classification": "numeric",
     "reason": "Round a grazing ray discriminant up to zero before taking its square root."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Reserve only the clear axial span beyond the socket contact."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
@@ -5917,15 +5947,27 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
-    "site": ". min ( 0 . 6 * p . centre . distance ( rings . last ( ) . unwrap ( ) . point . centre ) )",
-    "classification": "algorithm",
-    "reason": "Keep the rounded end within the last available stretch."
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Avoid division by a degenerate axial or chord interval."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
-    "site": ". min ( 32 . )",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Avoid division by a degenerate axial or chord interval."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". min ( 4 . )",
     "classification": "algorithm",
-    "reason": "Bound angular refinement of the tapered bud in the shared packed segment scan. This never restricts growth or the number of tips."
+    "reason": "Attenuate very short envelopes quadratically to bound their curvature."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": "if amp < = 0 . | | t < = start | | t > = end {",
+    "classification": "algorithm",
+    "reason": "Leave socket contacts and both segment endpoints undisplaced."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
@@ -5935,9 +5977,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
-    "site": "if len < 1e - 8 {",
+    "site": "if len . abs ( ) < 1e - 8 | | rings . len ( ) < 2 | | ! rings [ rings . len ( ) - 2 ] . tube {",
     "classification": "numeric",
-    "reason": "Avoid normalizing a zero radial vector or drawing a vanishing axial setback."
+    "reason": "Skip a vanishing profile and preserve ribbon transitions."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
@@ -5947,9 +5989,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
-    "site": "if rho < = 2 . | | rings . len ( ) < 2 | | ! rings [ rings . len ( ) - 2 ] . tube {",
+    "site": "if r > = 0 . 018 | | rho < = 2 . {",
     "classification": "algorithm",
-    "reason": "Round only resolved tube ends with an adjacent ring available."
+    "reason": "Leave unresolved and mature shafts unchanged."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
