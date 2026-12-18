@@ -536,9 +536,9 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let start=contact_end(socket);
             if(kb==last && (c.flags&2u)!=0u && axis && b.radius<=0.025 && rho1>2.0
                 && min(rho,rho1)*2.0*error>=cfg.ribbon) {
-                len=tip_length(a,b,rho1,(link&0x80000000u)!=0u,start);
+                len=tip_length(a,b,(link&0x80000000u)!=0u,start);
             }
-            let stop=1.0-max(len,0.0)/max(distance(a.centre,b.centre),1e-9);
+            let stop=1.0-abs(len)/max(distance(a.centre,b.centre),1e-9);
             var mark=next_mark(socket,0u,n,stop);
             var j=0u;
             while (j<n || mark.x<1.0) {

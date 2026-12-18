@@ -854,7 +854,18 @@ fn resolved_shoot_is_monotone_at_nodes_and_a_continuation_has_no_bud() {
     };
     let i = curve.clusters.iter().position(|c| c.run == 1).unwrap();
     let rings = curve.plan(i, &view, 0.5).unwrap().rings;
-    assert!(rings.last().unwrap().pole > 0., "flat continuation cap");
+    let last = rings.last().unwrap();
+    assert!(last.pole > 0., "flat continuation cap");
+    let seat = curve.points[curve.runs[2].first as usize];
+    assert!((last.point.centre + tangent(&last.point) * last.pole).distance(seat.centre) < 1e-9);
+    // A continuation of 70% girth is seated half its own radius back.
+    // The shoulder must already be tangent there, before closing inside.
+    let shoulder = rings
+        .iter()
+        .find(|r| (r.point.radius / seat.radius - 0.70).abs() < 1e-7)
+        .unwrap();
+    assert!(shoulder.slope.abs() < 1e-7);
+    assert!(shoulder.point.centre.distance(seat.centre) < 0.35 * seat.radius);
 }
 
 #[test]
@@ -1023,5 +1034,42 @@ fn resolved_shoot_scars_and_lobes_have_tangent_normals_and_vanish_at_contacts() 
         let at = |theta| shoot::vertex(&r, theta, 0.);
         let direction = (at(1. + h).0 - at(1. - h).0).normalized();
         assert!(direction.dot(at(1.).1).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn resolved_shoot_secondary_bud_keeps_its_aspect_across_detail_levels() {
+    let (tree, _) = twig();
+    let mut a = tree.points[0];
+    let mut b = tree.points[1];
+    a.radius = 0.001355;
+    b.radius = a.radius;
+    b.centre = a.centre + tangent(&a) * 0.02083;
+    b.normal = a.normal;
+    b.binormal = a.binormal;
+    b.along = a.along + 0.02083;
+    let curve = Curve::of_runs(
+        vec![a, b],
+        vec![CurveRun {
+            count: 2,
+            largest_radius: b.radius,
+            trunk: true,
+            ..tree.runs[0]
+        }],
+    );
+    let view = Viewer {
+        pixels_per_metre: 5.2 / b.radius,
+        orthographic: true,
+        ..viewer(0.1)
+    };
+    for error in [0.5, 1.] {
+        let rings = curve.plan(0, &view, error).unwrap().rings;
+        for (back, factor) in [(6., 1.), (3.6, 0.74), (1.8, 1.08)] {
+            assert!(rings
+                .iter()
+                .any(|r| (r.point.along - b.along + back * b.radius).abs() < 1e-8
+                    && (r.point.radius - factor * b.radius).abs() < 1e-8
+                    && r.slope.abs() < 1e-8));
+        }
     }
 }

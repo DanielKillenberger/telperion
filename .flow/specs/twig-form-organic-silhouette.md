@@ -11,7 +11,7 @@ Daniel approved the surface texture in #275. Make the silhouette of the same sho
 ## Acceptance Criteria
 
 - R1. Resolve local scars, eccentric cross sections and lateral drift below 18 mm. Include their derivatives and curvature in the sweep. Anchor run ends and socket contacts.
-- R2. Give living ends a gradual neck and ovoid bud at the original seat. Dome exposed fine continuation ends through 25 mm. Ease a fuller shoulder into each resolved socket.
+- R2. Give living ends a gradual neck and ovoid bud at the original seat. Dome exposed fine continuation ends through 25 mm. Ease a fuller shoulder into each resolved socket. Check secondary beech buds at both error scales and tangent continuity at the oak and birch continuation shoulders identified in independent visual QA.
 - R3. Match the CPU reference, Hero and Forest. Preserve roots, thick wood, ribbons, rho ≤ 2, felling faces and foliage contacts. Verify parity, Dawn and both guards.
 - R4. Inspect matched 1024² bare and leafed Hero and bare Forest close-ups of the six requested presets. Repeat the [RTX protocol](gpu-twig-quality-parity.md) on 19192a79b and the candidate. Require equal or faster median frames, managed SHIP and green draft CI.
 

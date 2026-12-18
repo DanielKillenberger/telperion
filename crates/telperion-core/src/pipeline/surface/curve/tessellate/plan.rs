@@ -249,9 +249,9 @@ impl Curve {
                 && b.radius * viewer.pixels_at(b.centre) >= RIBBON
                 && a.radius * viewer.pixels_at(a.centre) >= RIBBON
             {
-                tip_len = shoot::length(a, b, rho1, bud, start);
+                tip_len = shoot::length(a, b, bud, start);
             }
-            let end = 1. - tip_len.max(0.) / a.centre.distance(b.centre).max(1e-9);
+            let end = 1. - tip_len.abs() / a.centre.distance(b.centre).max(1e-9);
             let amp = if fine && rho.min(rho1) * 2. * error >= RIBBON {
                 shoot::strength(a, b, rho.min(rho1))
             } else {

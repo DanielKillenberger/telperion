@@ -32,11 +32,11 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
         }
         if (last) {plan.cap=1u;}
         if (last && rho1>2.0) {
-            let len=tip_length(a,b,rho1,(link&0x80000000u)!=0u,contact_end(plan.socket));
+            let len=tip_length(a,b,(link&0x80000000u)!=0u,contact_end(plan.socket));
             if (abs(len)>=1e-8) {
                 plan.len=len;
                 plan.bands=tip_bands(rho1,len);
-                plan.stop=1.0-max(len,0.0)/max(distance(a.centre,b.centre),1e-9);
+                plan.stop=1.0-abs(len)/max(distance(a.centre,b.centre),1e-9);
             }
         }
     }
@@ -142,8 +142,7 @@ fn emit_shoot(plan:ShootPlan, a:Point,b:Point,sa:f32,sb:f32,s0:u32,s1:u32,
         prev=sides;
     }
     if (plan.cap!=0u && emit_lane==0u) {
-        let extension=max(-plan.len,0.0);
-        write_vertex(v,b.centre+tangent(b)*extension,tangent(b),b.along+extension,0.0,b.radius*scale,true,id,limb,b.sky_vis);
+        write_vertex(v,b.centre,tangent(b),b.along,0.0,b.radius*scale,true,id,limb,b.sky_vis);
         for(var k=0u;k<s1;k++) {
             out_indices[idx+3u*k]=v;
             out_indices[idx+3u*k+1u]=v-s1+k;

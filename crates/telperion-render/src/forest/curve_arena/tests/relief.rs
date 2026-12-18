@@ -285,6 +285,10 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
         point(Vec3::Y * 2.1, 0.02, 2.1, Vec3::Z, Vec3::X),
         point(Vec3::Y * 2., 0.004, 2., Vec3::Y, Vec3::Z),
         point(Vec3::new(0.10, 2., 0.), 0.004, 2.1, Vec3::Y, Vec3::Z),
+        // About 2.6 px at this camera. The error-scaled neck used to
+        // collapse to a disc and disagree with the Forest meridian.
+        point(Vec3::Y * 2., 0.001, 2., Vec3::Y, -Vec3::Z),
+        point(Vec3::new(-0.10, 2., 0.), 0.001, 2.1, Vec3::Y, -Vec3::Z),
     ];
     let stem = CurveRun {
         first: 0,
@@ -302,7 +306,12 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
         largest_radius: 0.004,
         ..stem
     };
-    let curve = Curve::of_runs(points, vec![stem, branch]);
+    let small = CurveRun {
+        first: 4,
+        largest_radius: 0.001,
+        ..branch
+    };
+    let curve = Curve::of_runs(points, vec![stem, branch, small]);
     let bytes = surfaced(&gpu, &curve, true);
     let vertices =
         bytemuck::cast_slice::<_, f32>(&bytes).chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize);
@@ -337,6 +346,18 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
         compared += 1;
     }
     assert!(compared >= 9);
+    for (x, radius) in [(-0.0964, 0.00074), (-0.0982, 0.00108)] {
+        for mut sweep in [vertices.clone(), hero_vertices.chunks_exact(10)] {
+            assert!(
+                sweep.any(|v| (v[0] - x).abs() < 1e-6
+                    && v[1] > 2.
+                    && v[2].abs() < 1e-6
+                    && (v[1] - 2. - radius).abs() < 0.00013
+                    && v[4] > 0.999),
+                "missing tangent at {x}"
+            );
+        }
+    }
     assert!(vertices.clone().any(|v| v[1] > 2.004
         && (v[0] - 0.02).abs() < 0.0005
         && v[3] > 0.99

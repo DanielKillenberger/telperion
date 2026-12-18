@@ -4093,12 +4093,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
-    "site": ". max ( 0 . )",
-    "classification": "algorithm",
-    "reason": "Keep the available axial span nonnegative when reserving a neck or adding a forward dome."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
     "reason": "A view's pixels a metre are held non-negative before their root in the demand bound. It does not limit generated populations."
@@ -5797,6 +5791,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
+    "site": ". clamp ( 6 . , 32 . )",
+    "classification": "algorithm",
+    "reason": "Sample both the continuation shoulder and the rounded closure within the packed segment scan."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
     "site": ". clamp ( 9 . , 32 . )",
     "classification": "algorithm",
     "reason": "Sample all three bud regions within the existing packed segment scan."
@@ -5811,13 +5811,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
-    "reason": "Keep the available axial span nonnegative when reserving a neck or adding a forward dome."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
-    "site": ". max ( 0 . )",
-    "classification": "algorithm",
-    "reason": "Keep the available axial span nonnegative when reserving a neck or adding a forward dome."
+    "reason": "Reserve only the clear axial span beyond the socket contact."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
@@ -5860,24 +5854,6 @@
     "site": ". max ( 1e - 9 )",
     "classification": "numeric",
     "reason": "Avoid division by a degenerate axial or chord interval."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
-    "site": ". min ( 0 . )",
-    "classification": "algorithm",
-    "reason": "Include the outward pole offset only on continuation domes."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
-    "site": ". min ( 0 . 6 * a . centre . distance ( b . centre ) * ( 1 . - start ) . max ( 0 . ) )",
-    "classification": "algorithm",
-    "reason": "Reserve at most 60 percent of the clear terminal span for the neck."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",
-    "site": ". min ( 32 . )",
-    "classification": "algorithm",
-    "reason": "Bound angular refinement of the tapered bud in the shared packed segment scan. This never restricts growth or the number of tips."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/shoot.rs",

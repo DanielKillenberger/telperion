@@ -151,14 +151,15 @@ impl Socket {
     }
 }
 
-// Positive length reserves the distal neck. A continuation keeps its
-// full end ring at the joint and adds a shallow dome beyond the seat.
-pub(super) fn length(a: &CurvePoint, b: &CurvePoint, rho: f64, bud: bool, start: f64) -> f64 {
-    let fade = smoothstep(2., 4., rho);
-    if !bud {
-        return -0.65 * b.radius * fade;
+// Reserve space inside the span. A negative sign selects the rounded
+// shoulder of a continuation. Detail controls sampling, never aspect.
+pub(super) fn length(a: &CurvePoint, b: &CurvePoint, bud: bool, start: f64) -> f64 {
+    let clear = 0.6 * a.centre.distance(b.centre) * (1. - start).max(0.);
+    if bud {
+        (6. * b.radius).min(clear)
+    } else {
+        -(1.8 * b.radius).min(clear)
     }
-    (6. * b.radius).min(0.6 * a.centre.distance(b.centre) * (1. - start).max(0.)) * fade
 }
 
 pub(super) fn crown(
@@ -174,20 +175,33 @@ pub(super) fn crown(
     }
     let end = rings.pop().unwrap();
     let p = end.point;
-    let bands = if len > 0. {
+    let bud = len > 0.;
+    let len = len.abs();
+    let bands = if bud {
         (3. * rho.sqrt()).ceil().clamp(9., 32.) as usize
     } else {
-        (1.5 * rho.sqrt()).ceil().min(32.) as usize
+        (1.5 * rho.sqrt()).ceil().clamp(6., 32.) as usize
     };
-    let split = if len > 0. { bands / 3 } else { 0 };
+    let split = bands / 3;
+    // Short spans lose the constriction rather than squashing a full bud.
+    let gain = smoothstep(2., 5., len / p.radius);
+    let width = if bud { 1. + 0.08 * gain } else { 0.70 };
+    let cap = if bud { 1. - 0.7 * gain } else { 0.15 };
     for k in 0..bands {
         let mut ring = end;
-        let (back, factor, slope) = if k < 2 * split {
-            let u = (k % split) as f64 / split as f64;
-            let (x, span, base, dr) = if k < split {
-                (0., 0.4, 1., -0.26)
+        let (back, factor, slope) = if k < 2 * split && cap < 1. {
+            let (u, x, span, base, dr) = if !bud {
+                (k as f64 / (2 * split) as f64, 0., 0.85, 1., -0.30)
+            } else if k < split {
+                (k as f64 / split as f64, 0., 0.4 * gain, 1., -0.26 * gain)
             } else {
-                (0.4, 0.3, 0.74, 0.34)
+                (
+                    (k - split) as f64 / split as f64,
+                    0.4 * gain,
+                    0.3 * gain,
+                    1. - 0.26 * gain,
+                    0.34 * gain,
+                )
             };
             (
                 len * (1. - x - span * u),
@@ -195,23 +209,16 @@ pub(super) fn crown(
                 dr * 6. * u * (1. - u) / (len * span),
             )
         } else {
-            let u = (k - 2 * split) as f64 / (bands - 2 * split) as f64;
+            let first = if cap < 1. { 2 * split } else { 0 };
+            let u = (k - first) as f64 / (bands - first) as f64;
             let (s, c) = (std::f64::consts::FRAC_PI_2 * u).sin_cos_fixed();
-            let (height, width) = if len > 0. {
-                (0.3 * len, 1.08)
-            } else {
-                (-len, 1.)
-            };
-            (
-                len.max(0.) * 0.3 - height * s,
-                width * c,
-                -width * s / (height * c),
-            )
+            let height = cap * len;
+            (height * (1. - s), width * c, -width * s / (height * c))
         };
         // Keep the neck on the shaft's curve. The fan's last ring
         // uses the terminal frame so adding back its offset lands
         // exactly on the leaf seat.
-        if len > 0. && k + 1 < bands {
+        if k + 1 < bands {
             let span = a.centre.distance(p.centre);
             let t = 1. - back / span;
             let (base, dr) = if tapered {
@@ -228,7 +235,7 @@ pub(super) fn crown(
         }
         ring.point.radius *= factor;
         if k + 1 == bands {
-            ring.pole = back - len.min(0.);
+            ring.pole = back;
         }
         rings.push(ring);
     }

@@ -126,31 +126,40 @@ fn contact_end(s:Socket) -> f32 {
     return select(0.0,s.station+3.2*s.step,s.weight>0.0);
 }
 
-// Positive lengths reserve a neck inside the span. Negative lengths
-// put a dome beyond an intact continuation ring.
-fn tip_length(a:Point,b:Point,rho:f32,bud:bool,start:f32) -> f32 {
-    let fade=smoothstep(2.0,4.0,rho);
-    if (!bud) {return -0.65*b.radius*fade;}
-    return min(6.0*b.radius,0.6*distance(a.centre,b.centre)*max(0.0,1.0-start))*fade;
+// Both profiles end at the original seat. The sign chooses the profile,
+// so changing the error budget cannot compress the neck into a disc.
+fn tip_length(a:Point,b:Point,bud:bool,start:f32) -> f32 {
+    let clear=0.6*distance(a.centre,b.centre)*max(0.0,1.0-start);
+    return select(-min(1.8*b.radius,clear),min(6.0*b.radius,clear),bud);
 }
 
 fn tip_bands(rho:f32,len:f32) -> u32 {
     if(len>0.0) {return clamp(u32(ceil(3.0*sqrt(rho))),9u,32u);}
-    return min(32u,u32(ceil(1.5*sqrt(rho))));
+    return clamp(u32(ceil(1.5*sqrt(rho))),6u,32u);
 }
 
-fn tip_profile(r:f32,len:f32,k:u32,bands:u32) -> vec3f {
-    let split=select(0u,bands/3u,len>0.0);
-    if(k<2u*split) {
-        let u=f32(k%split)/f32(split);
-        let m=select(vec4f(0.4,0.3,0.74,0.34),vec4f(0.0,0.4,1.0,-0.26),k<split);
-        return vec3f(len*(1.0-m.x-m.y*u),r*(m.z+m.w*u*u*(3.0-2.0*u)),
-            r*m.w*6.0*u*(1.0-u)/(len*m.y));
+fn tip_profile(radius:f32,signed_len:f32,k:u32,bands:u32) -> vec3f {
+    let bud=signed_len>0.0;
+    let len=abs(signed_len);
+    let split=bands/3u;
+    let gain=smoothstep(2.0,5.0,len/radius);
+    let width=select(0.70,1.0+0.08*gain,bud);
+    let cap=select(0.15,1.0-0.7*gain,bud);
+    let first=select(0u,2u*split,cap<1.0);
+    if(k<first) {
+        var u=f32(k)/f32(first);
+        var m=vec4f(0.0,0.85,1.0,-0.30);
+        if(bud) {
+            u=f32(k%split)/f32(split);
+            m=select(vec4f(0.4*gain,0.3*gain,1.0-0.26*gain,0.34*gain),
+                     vec4f(0.0,0.4*gain,1.0,-0.26*gain),k<split);
+        }
+        return vec3f(len*(1.0-m.x-m.y*u),m.z+m.w*u*u*(3.0-2.0*u),
+            m.w*6.0*u*(1.0-u)/(len*m.y));
     }
-    let a=0.25*TAU*f32(k-2u*split)/f32(bands-2u*split);
-    let height=select(-len,0.3*len,len>0.0);
-    let width=r*select(1.0,1.08,len>0.0);
-    return vec3f(max(len,0.0)*0.3-height*sin(a),width*cos(a),-width*sin(a)/(height*cos(a)));
+    let a=0.25*TAU*f32(k-first)/f32(bands-first);
+    let height=cap*len;
+    return vec3f(height*(1.0-sin(a)),width*cos(a),-width*sin(a)/(height*cos(a)));
 }
 
 fn shoot_strength(a:Point,b:Point,rho:f32) -> f32 {
@@ -201,9 +210,9 @@ fn shoot_section(r:f32,along:f32,slope:f32,angle:f32,form:vec2f) -> vec3f {
 // frame so the encoded pole offset returns exactly to the leaf seat.
 fn tip_point(a:Point,b:Point,sa:f32,sb:f32,tapered:bool,len:f32,k:u32,bands:u32,
              slope:ptr<function,f32>,pole:ptr<function,f32>) -> Point {
-    let tip=tip_profile(1.0,len,k,bands);
+    let tip=tip_profile(b.radius,len,k,bands);
     var p=b;
-    if(len>0.0 && k+1u<bands) {
+    if(k+1u<bands) {
         let span=distance(a.centre,b.centre);
         let t=1.0-tip.x/span;
         p=hermite(a,b,t);
@@ -220,6 +229,6 @@ fn tip_point(a:Point,b:Point,sa:f32,sb:f32,tapered:bool,len:f32,k:u32,bands:u32,
         *slope=b.radius*tip.z;
     }
     p.radius*=tip.y;
-    if(k+1u==bands){*pole=tip.x-min(len,0.0);}
+    if(k+1u==bands){*pole=tip.x;}
     return p;
 }
