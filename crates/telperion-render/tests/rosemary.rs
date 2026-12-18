@@ -61,27 +61,10 @@ fn gallery() {
                 .filter(|&i| !withered(flowers.leaves[i]) && axis(i).normalized().dot(look) > 0.65)
                 .max_by(|&a, &b| score(a).total_cmp(&score(b)))
                 .unwrap();
-            let flower = flowers.position(i) + axis(i) * 0.004;
+            let flower = flowers.position(i) + axis(i) * 0.002;
             println!("flower {flower:?} axis {:?} sprig {sprig:?}", axis(i));
-            // Pick a separated, outward-facing corolla for the filament study.
-            let mut candidates: Vec<_> = (0..flowers.len())
-                .filter(|&j| {
-                    !withered(flowers.leaves[j])
-                        && axis(j).length() > 0.85
-                        && axis(j).normalized().dot(look) > 0.8
-                })
-                .collect();
-            candidates.sort_by(|&a, &b| score(b).total_cmp(&score(a)));
-            let index = candidates
-                .into_iter()
-                .find(|&j| {
-                    (0..flowers.len()).all(|k| {
-                        k == j
-                            || withered(flowers.leaves[k])
-                            || flowers.position(k).distance(flowers.position(j)) > 0.010
-                    })
-                })
-                .unwrap();
+            // Near-sessile florets share their axil with a close sibling.
+            let index = i;
             let facing = axis(index).normalized();
             views.extend([
                 (
@@ -94,9 +77,9 @@ fn gallery() {
                 ("flower", flower, look, 0.076),
                 (
                     "lip",
-                    flowers.position(index) + axis(index) * 0.004,
+                    flowers.position(index) + axis(index) * 0.002,
                     facing + Vec3::Y.cross(facing) * 0.65,
-                    0.034,
+                    0.021,
                 ),
             ]);
         }

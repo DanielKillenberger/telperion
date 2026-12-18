@@ -102,3 +102,91 @@ fn mixed_rosette_uses_one_fascicle_and_cauline_shrub_groups_them() {
         assert!(m.foliage.instances.len() > 0);
     }
 }
+
+#[test]
+fn paired_sprays_clothe_the_bearing_span() {
+    use super::super::foliage_pack::{
+        place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan,
+    };
+    use crate::{
+        pipeline::foliage::{build_element, Reference},
+        tree::{Node, Tree},
+    };
+    let f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    let traits = f.traits.to_traits();
+    let (spray, axis) = build_composite_spray(
+        build_element(f.element).unwrap(),
+        SHOOTLET_TARGET_AREA,
+        &traits,
+        0.,
+        0.,
+        None,
+        1.,
+    )
+    .unwrap();
+    let len = axis * 4.;
+    let tree = Tree {
+        nodes: vec![
+            Node::root(),
+            Node {
+                parent: Some(0),
+                position: Vec3::Y * len,
+                ..Node::root()
+            },
+        ],
+        ..Default::default()
+    };
+    let area = 6. * element_optical_area(&spray);
+    let crown = CarriedCrown {
+        traits,
+        scale: 1.,
+        season_leaf_keep: 1.,
+        season_leaf_scale: 1.,
+        total_leaf: area,
+        bearers: vec![CarriedBearer {
+            seg_key: 123,
+            node_idx: 0,
+            pa: 0.5,
+            eff_leaf: area,
+            sd: [1., 0., 0.],
+            spans: vec![CarriedSpan {
+                node: 1,
+                weight: 1.,
+            }],
+        }],
+    };
+    let rf = Reference::spanning(-Vec3::Y, Vec3::Y);
+    let sites = place_carried_sprays(
+        &tree,
+        &crown,
+        &spray,
+        axis,
+        0.,
+        0.,
+        rf,
+        64,
+        1.,
+        1.,
+        (0., 0.),
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    assert_eq!(sites.len(), 6);
+    let mut covered = 0_f64;
+    for i in 0..sites.len() {
+        let p = sites.position(i).y;
+        assert!(
+            p - covered < axis * 0.4,
+            "bare gap {} mm",
+            1000. * (p - covered)
+        );
+        covered = covered.max(p + axis * f64::from(sites.matrix(i)[5]));
+    }
+    assert!(len - covered < axis * 0.4);
+}
