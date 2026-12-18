@@ -253,16 +253,52 @@ fn raw_shade_allometry(sky_vis: f64) -> f64 {
     1.10 - 0.20 * sky_vis.clamp(0.0, 1.0)
 }
 
-// Within a bearer, length weighting gives long spans their share of the
-// slots. Measure length in spray units so intermediate blends are unitless.
+// Normalize length by the spray extent so the partial blend is unitless.
+// Use the same strata for shade normalization and actual placement.
 #[cfg(feature = "geometry")]
-fn span_weight(weight: f64, sl: f64, ramp: f64, extent: f64, tile: f64, share: f64) -> f64 {
-    let w = weight * ((1.0 - tile) + tile * ramp);
-    if share == 0. {
-        w
-    } else {
-        w * (1. + share * (sl / extent - 1.))
+fn span_weights(
+    tree: &crate::tree::Tree,
+    spans: &[CarriedSpan],
+    scale: f64,
+    extent: f64,
+    min_sl: f64,
+    tile: f64,
+    cumulative: &mut Vec<f64>,
+) -> f64 {
+    let mut sum = 0.;
+    let ramp_w = extent * 0.15;
+    cumulative.clear();
+    for sp in spans {
+        let [a, b] = sp.endpoints(tree);
+        let sl = a.distance(b) / scale;
+        let ramp = if sl <= min_sl {
+            0.
+        } else if sl >= min_sl + ramp_w {
+            1.
+        } else {
+            (sl - min_sl) / ramp_w
+        };
+        let w = sp.weight * ((1. - tile) + tile * ramp);
+        sum += if tile == 0. {
+            w
+        } else {
+            w * (1. + tile * (sl / extent - 1.))
+        };
+        cumulative.push(sum);
     }
+    sum
+}
+
+// Count stratum centres up to and including this boundary, before loss or thinning.
+#[cfg(feature = "geometry")]
+fn through(w: f64, step: f64) -> usize {
+    (w / step + 0.5).floor() as usize
+}
+
+#[cfg(feature = "geometry")]
+fn fitted_scale(cap: f64, slots: usize, needle_sc: f64, season: f64, shade: f64) -> f64 {
+    let fitted = (cap / slots as f64).min(needle_sc) * season;
+    (fitted * shade).min(cap)
 }
 
 /// Crown-wide RMS normalization factor for `raw_shade_allometry` so total modeled
@@ -279,12 +315,12 @@ fn compute_allometry_norm(
     axis_length: f64,
     sc_unit: f64,
     tile: f64,
-    tile_share: f64,
+    round: f64,
     min_sl_mult: f64,
     min_fit: f64,
 ) -> f64 {
     let min_sl = elem_y_max * min_sl_mult;
-    let ramp_w = elem_y_max * 0.15;
+    let mut cumulative = Vec::new();
     let mut area_base = 0.0_f64;
     let mut area_mod = 0.0_f64;
     for (bi, b) in crown.bearers.iter().enumerate() {
@@ -304,24 +340,33 @@ fn compute_allometry_norm(
                 1.10 + 0.04 * rel_sc
             };
         let base_sc = raw_sc * (1.0 - tile) + needle_sc * tile;
-        let mut sum_w = 0.0_f64;
-        let mut b_base = 0.0_f64;
-        let mut b_mod = 0.0_f64;
-        for sp in &b.spans {
-            let [start, end] = sp.endpoints(tree);
-            let span_world = start.distance(end);
-            let sl = span_world / sc_unit;
-            let len_ramp = if sl <= min_sl {
-                0.0
-            } else if sl >= min_sl + ramp_w {
-                1.0
-            } else {
-                (sl - min_sl) / ramp_w
-            };
-            let w_sp = span_weight(sp.weight, sl, len_ramp, elem_y_max, tile, tile_share);
-            if w_sp <= 0.0 {
+        let sum_w = span_weights(
+            tree,
+            &b.spans,
+            sc_unit,
+            elem_y_max,
+            min_sl,
+            tile,
+            &mut cumulative,
+        );
+        if sum_w <= 1e-12 {
+            continue;
+        }
+        let step = sum_w / n_inst as f64;
+        let mut lo = 0.;
+        let mut b_base = 0.;
+        let mut b_mod = 0.;
+        for (sp, &hi) in b.spans.iter().zip(&cumulative) {
+            // Keep untiled optical weights bit-exact. Subtracting cumulative
+            // weights would round away the low bits of the original weight.
+            let w_sp = if tile == 0. { sp.weight } else { hi - lo };
+            let slots = through(hi, step) - through(lo, step);
+            lo = hi;
+            if w_sp <= 0. {
                 continue;
             }
+            let [start, end] = sp.endpoints(tree);
+            let span_world = start.distance(end);
             let shoot_world = elem_y_max * base_sc;
             let fit_sc = if span_world > 0.0 && span_world < shoot_world {
                 let ratio = span_world / shoot_world;
@@ -338,19 +383,35 @@ fn compute_allometry_norm(
             let m = raw_shade_allometry(tree.sample_sky_visibility(mid));
             let (s_base, s_mod) = if axis_length > 0.0 {
                 let cap = span_world / axis_length;
-                (sc0.min(cap), (sc0 * m).min(cap))
+                let base = sc0.min(cap);
+                let shaded = (sc0 * m).min(cap);
+                if tile > 0. {
+                    if slots == 0 {
+                        continue;
+                    }
+                    let fit =
+                        |shade| fitted_scale(cap, slots, needle_sc, crown.season_leaf_scale, shade);
+                    (
+                        base + tile * (fit(1.) - base),
+                        shaded + tile * (fit(1. + round * (m - 1.)) - shaded),
+                    )
+                } else {
+                    (base, shaded)
+                }
             } else {
                 (sc0, sc0 * m)
             };
-            sum_w += w_sp;
+            let w_sp = if tile > 0. && axis_length > 0. {
+                slots as f64 * step
+            } else {
+                w_sp
+            };
             b_base += w_sp * s_base * s_base;
             b_mod += w_sp * s_mod * s_mod;
         }
-        if sum_w > 1e-12 {
-            let share = (n_inst as f64) / sum_w;
-            area_base += share * b_base;
-            area_mod += share * b_mod;
-        }
+        let share = (n_inst as f64) / sum_w;
+        area_base += share * b_base;
+        area_mod += share * b_mod;
     }
     if area_mod > 1e-12 {
         (area_base / area_mod).sqrt().clamp(0.86, 1.16)
@@ -516,7 +577,7 @@ pub fn place_carried_sprays(
             axis_length,
             sc_unit,
             tile,
-            tile_share,
+            round,
             min_sl_mult,
             min_fit,
         )
@@ -550,29 +611,15 @@ pub fn place_carried_sprays(
     let mut jitters: Vec<f64> = Vec::with_capacity(64);
     let mut cum_w: Vec<f64> = Vec::with_capacity(32);
     let min_sl = elem_y_max * min_sl_mult;
-    let ramp_w = elem_y_max * 0.15;
 
     for (bi, b) in crown.bearers.iter().enumerate() {
         let n_inst = counts[bi];
         if n_inst == 0 || b.spans.is_empty() {
             continue;
         }
-        cum_w.clear();
-        let mut sum_w = 0.0_f64;
-        for sp in &b.spans {
-            let [a, b] = sp.endpoints(tree);
-            let sl = a.distance(b) / sc_unit;
-            let len_ramp = if sl <= min_sl {
-                0.0
-            } else if sl >= min_sl + ramp_w {
-                1.0
-            } else {
-                (sl - min_sl) / ramp_w
-            };
-            let w_sp = span_weight(sp.weight, sl, len_ramp, elem_y_max, tile, tile_share);
-            sum_w += w_sp;
-            cum_w.push(sum_w);
-        }
+        let sum_w = span_weights(
+            tree, &b.spans, sc_unit, elem_y_max, min_sl, tile, &mut cum_w,
+        );
         if sum_w <= 1e-12 {
             continue;
         }
@@ -684,9 +731,11 @@ pub fn place_carried_sprays(
             };
             let span_fit = 1.0 - tile * (1.0 - fit_sc);
             let eff_shoot_world = shoot_world * span_fit;
-            // A paired tile is fitted exactly below, even on a short tip.
+            // Composite axes fit the actual slot below. Release the old
+            // short-span rejection as that fit takes over.
+            let fitted_share = if axis_length > 0. { tile } else { 0. };
             if span_world < eff_shoot_world
-                && unit_f64(key_mix(k, 29, 31, 37)) < tile * (1. - tile_share)
+                && unit_f64(key_mix(k, 29, 31, 37)) < tile * (1. - fitted_share)
             {
                 continue;
             }
@@ -725,35 +774,42 @@ pub fn place_carried_sprays(
             let mut sc = base_sc * j * span_fit * crown.season_leaf_scale;
             // A spray's support is the distance from its first to last peg.
             let (p, sky_vis) = if axis_length > 0.0 {
-                if has_sky {
+                let allom = if has_sky {
                     let v_mid = tree.sample_sky_visibility(start.lerp(end, 0.5));
-                    let allom = (allom_norm * raw_shade_allometry(v_mid))
-                        .clamp(ALLOMETRY_MIN, ALLOMETRY_MAX);
-                    sc *= allom;
-                }
+                    (allom_norm * raw_shade_allometry(v_mid)).clamp(ALLOMETRY_MIN, ALLOMETRY_MAX)
+                } else {
+                    1.
+                };
+                sc *= allom;
                 let cap = span_world / axis_length;
                 sc = sc.min(cap);
-                let slot_fraction = if tile_share > 0. {
+                let slot_fraction = if tile > 0. {
                     // Count the stratum centres in this span before thinning
                     // or seasonal loss. The final slot ends at the last peg.
-                    let through = |w: f64| (w / (sum_w / use_inst as f64) + 0.5).floor() as usize;
-                    let first = through(span_lo).min(slot);
-                    let last = through(cum_w[sp_idx]).max(slot + 1);
+                    let step = sum_w / use_inst as f64;
+                    let first = through(span_lo, step).min(slot);
+                    let last = through(cum_w[sp_idx], step).max(slot + 1);
                     let slots = last - first;
                     let t = if slots > 1 {
                         (slot - first) as f64 / (slots - 1) as f64
                     } else {
                         1.
                     };
-                    let fitted = (cap / slots as f64).min(needle_sc) * crown.season_leaf_scale;
-                    sc += tile_share * (fitted - sc);
+                    let fitted = fitted_scale(
+                        cap,
+                        slots,
+                        needle_sc,
+                        crown.season_leaf_scale,
+                        1. + round * (allom - 1.),
+                    );
+                    sc += tile * (fitted - sc);
                     t
                 } else {
                     0.
                 };
                 let room = 1.0 - (sc * axis_length / span_world);
                 let fit = avail.min(room) * strat;
-                let f_needle_fit = fit + tile_share * (room * slot_fraction - fit);
+                let f_needle_fit = fit + tile * (room * slot_fraction - fit);
                 let f = f_broad * room * (1.0 - tile) + f_needle_fit * tile;
                 let p = start.lerp(end, f);
                 let sv = if has_sky {

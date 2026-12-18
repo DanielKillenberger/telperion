@@ -69,12 +69,16 @@ fn place(round: f64, lengths: &[f64], count: usize, prefix: f64) -> (Vec<u32>, I
 #[test]
 fn round_sprays_share_wood_by_length_and_reach_the_last_peg() {
     let lengths = [4.8, 1.2];
+    // Inspect the seats before UNORM16 position and half-scale encoding.
+    use crate::foliage::RECORD_UNQUANTISED;
+    RECORD_UNQUANTISED.with(|r| r.set(true));
     let (owners, sites) = place(1., &lengths, 5, 1.);
+    RECORD_UNQUANTISED.with(|r| r.set(false));
     assert_eq!(owners, [1, 1, 1, 1, 2]);
     let mut end = 0.;
     for i in 0..5 {
-        let start = sites.position(i).y;
-        let length = AXIS * f64::from(sites.matrix(i)[5]);
+        let start = f64::from(sites.unquantised[i][13]);
+        let length = AXIS * f64::from(sites.unquantised[i][5]);
         assert!(start >= end - 1e-7 && length > 0. && length < 1.2 * AXIS);
         end = start + length;
         if i == 3 || i == 4 {
