@@ -951,8 +951,8 @@ fn fruit_skin(p: vec3f, footprint: f32, seed: vec2f, sunward: f32, ripe: f32, sk
     let wax = 0.18 * flecks + 0.24 * scuff + 0.10 * streak; // FRUIT
     let lenticel = vec3f(0.56, 0.37, 0.15) * (1.0 + flecks); // FRUIT
     let marked = mix(coloured * brightness, lenticel, dots * (0.34 + 0.26 * patches)); // FRUIT
-    let edge = abs(p.y) + 0.035 * flecks + 0.016 * scuff; // FRUIT
-    let basin = smoothstep(0.92, 0.992, edge) * bark_pass(footprint * 6.0); // FRUIT
+    let basin_edge = abs(p.y) + 0.035 * flecks + 0.016 * scuff; // FRUIT
+    let basin = smoothstep(0.92, 0.992, basin_edge) * bark_pass(footprint * 6.0); // FRUIT
     let russet = vec3f(0.074, 0.032, 0.011) * (1.0 + flecks + 0.5 * scuff); // FRUIT
     let matte = clamp(0.47 + 0.48 * rind + wax + 0.12 * pore + 0.28 * basin, 0.44, 1.0); // FRUIT
     return vec4f(mix(marked, russet, basin), matte); // FRUIT

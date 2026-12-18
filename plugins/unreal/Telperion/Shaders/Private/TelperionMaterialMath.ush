@@ -1032,9 +1032,9 @@ float4 fruit_skin(float3 p_8, float footprint_5, float2 seed_9, float sunward, f
     float wax_1 = (((0.18 * _e25) + (0.24 * _e134)) + (0.1 * _e34));
     float3 lenticel = (float3(0.56, 0.37, 0.15) * (1.0 + _e25));
     float3 marked = lerp((coloured * brightness), lenticel, (dots * (0.34 + (0.26 * _e18))));
-    float edge_2 = ((abs(p_8.y) + (0.035 * _e25)) + (0.016 * _e134));
+    float basin_edge = ((abs(p_8.y) + (0.035 * _e25)) + (0.016 * _e134));
     const float _e170 = bark_pass((footprint_5 * 6.0));
-    float basin = (smoothstep(0.92, 0.992, edge_2) * _e170);
+    float basin = (smoothstep(0.92, 0.992, basin_edge) * _e170);
     float3 russet = (float3(0.074, 0.032, 0.011) * ((1.0 + _e25) + (0.5 * _e134)));
     float matte = clamp(((((0.47 + (0.48 * rind)) + wax_1) + (0.12 * pore)) + (0.28 * basin)), 0.44, 1.0);
     return float4(lerp(marked, russet, basin), matte);
