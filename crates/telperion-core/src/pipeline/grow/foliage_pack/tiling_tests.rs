@@ -7,7 +7,7 @@ use crate::{
 const AXIS: f64 = 0.02;
 
 fn place(round: f64, lengths: &[f64], count: usize, prefix: f64) -> (Vec<u32>, Instances) {
-    specimen(round, lengths, count, prefix, (0., 0.), None)
+    specimen(round, lengths, count, prefix, (0., 0.), None, false)
 }
 
 fn specimen(
@@ -17,6 +17,7 @@ fn specimen(
     prefix: f64,
     (appress, flat): (f64, f64),
     years: Option<f64>,
+    sun: bool,
 ) -> (Vec<u32>, Instances) {
     let mut traits = Preset::NorwaySpruce.parameters().traits.to_traits();
     let axis = if let Some(years) = years {
@@ -48,6 +49,9 @@ fn specimen(
             node: i as u32 + 1,
             weight: 1.,
         });
+    }
+    if sun {
+        tree.sky_visibility = vec![255; tree.nodes.len()];
     }
     let crown = CarriedCrown {
         traits,
@@ -140,7 +144,7 @@ fn shingled_sprays_keep_scale_and_distinct_seats() {
     // 8 sprays on 4.8 axes leave 0.6 axis per slot but can shingle at 0.52.
     // On shorter wood the same stride must still keep all pegs on the span.
     for len in [4.8, 4.16] {
-        let (_, sites) = specimen(1., &[len], 8, 1., (0.85, 0.95), None);
+        let (_, sites) = specimen(1., &[len], 8, 1., (0.85, 0.95), None, false);
         assert_eq!(sites.len(), 8);
         let scale = sites.matrix(0)[5] as f64;
         let expected = if len > 4.2 { 1.14 } else { 1. };
@@ -167,7 +171,7 @@ fn spruce_leaf_retention_preserves_fixed_bearing_seats() {
         let years = 1. + step as f64 / 40.;
         traits.leaf_years = years;
         let spacing = super::super::spray::shootlet_spacing(&traits);
-        let (_, sites) = specimen(1., &[40.], 3, 1., (0., 0.), Some(years));
+        let (_, sites) = specimen(1., &[40.], 3, 1., (0., 0.), Some(years), false);
         assert_eq!(sites.len(), 3);
         let base = sites.position(2).y;
         assert!((base + spacing * sites.matrix(2)[5] as f64 - 40. * AXIS).abs() < 0.00015);
@@ -200,4 +204,17 @@ fn spruce_leaf_retention_preserves_fixed_bearing_seats() {
         };
         assert!(count(years).abs_diff(count(next)) * 20 < evergreen);
     }
+}
+
+#[test]
+fn an_unoccupied_span_fades_out_of_sun_normalization() {
+    // The short span caps its scale even in full sun. Its contribution
+    // to the crown should not disappear at the first hint of roundness.
+    let scale = |round| {
+        let (owners, sites) = specimen(round, &[4., 0.5], 1, 1., (0., 0.), None, true);
+        assert_eq!(owners, [1]);
+        sites.matrix(0)[5]
+    };
+    let (flat, almost) = (scale(0.), scale(1e-9));
+    assert!((flat - almost).abs() < 0.001, "{flat} vs {almost}");
 }
