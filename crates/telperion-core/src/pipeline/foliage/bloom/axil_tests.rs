@@ -207,3 +207,74 @@ fn field_only_on_a_handed_tree_without_carried_leaves_stays_field_only() {
     assert!(result.field.is_some());
     assert!(result.leaves.is_none() && result.organ.is_none());
 }
+
+/// A forward leaf on a vertical shoot. Test the corolla surfaces, not just
+/// the pedicel endpoints, across the shoot's floret rolls and size jitter.
+#[test]
+fn axillary_corollas_clear_their_blade_and_sibling() {
+    use crate::{
+        pipeline::foliage::transform_point,
+        tree::{Node, NodeIdentity},
+    };
+    let mut tip = Node::root();
+    tip.identity = NodeIdentity::lineage(1);
+    tip.position = Vec3::Y;
+    tip.parent = Some(0);
+    tip.branch = 1;
+    let tree = Tree {
+        nodes: vec![Node::root(), tip],
+        blooms: vec![Bloom { node: 1, share: 1. }],
+        ..Tree::default()
+    };
+    let seat = Vec3::Y * 0.9;
+    let leaf = Vec3::new(0.85, 0.52, 0.).normalized();
+    let normal = Vec3::new(-leaf.y, leaf.x, 0.);
+    for florets in [2., 1.] {
+        let p = BloomParams {
+            axillary_share: 1.,
+            florets,
+            rachis: 0.003,
+            pedicel: 0.018,
+            spread: 16.,
+            petal_length: 0.024,
+            petal_width: 0.013,
+            open: 63.,
+            scatter: 0.12,
+            corolla_fusion: 0.49,
+            bilateral_symmetry: florets - 1.,
+            lower_lip_scale: 0.72 * (florets - 1.),
+            stamen_length: 0.029,
+            ..Default::default()
+        };
+        let e = element(&p).unwrap();
+        let mut gap = f64::INFINITY;
+        let mut split = f64::INFINITY;
+        for key in 0..24 {
+            let mut buds = Vec::new();
+            axil(&tree, &mut buds, 1, key, seat, Vec3::Y, leaf, 0.).unwrap();
+            let (m, _) = matrices(&tree, &p, None, None, &buds).unwrap();
+            assert_eq!(m.len(), florets as usize + 1);
+            assert!(m.last().unwrap().1);
+            let base = |i: usize| transform_point(&m[i].0, Vec3::ZERO);
+            assert!(base(florets as usize).distance(seat) < 1e-6);
+            let across = (base(0) - base(1)).normalized();
+            let mut edges = [f64::INFINITY; 2];
+            for i in 0..florets as usize {
+                let axis = (transform_point(&m[i].0, Vec3::Y) - base(i)).normalized();
+                let origin = base(i) - axis * p.pedicel;
+                let t = (i as f64 + 0.5) / florets;
+                assert!(origin.distance(seat + buds[0].outward * (p.rachis * t)) < 1e-6);
+                for &v in &e.positions {
+                    let d = transform_point(&m[i].0, v) - seat;
+                    gap = gap.min(d.dot(normal));
+                    edges[i] = edges[i].min(d.dot(across) * if i == 0 { 1. } else { -1. });
+                }
+            }
+            split = split.min(edges[0] + edges[1]);
+        }
+        assert!(
+            gap > 0. && split > 0.,
+            "{florets} florets, blade {gap} m, sibling {split} m"
+        );
+    }
+}
