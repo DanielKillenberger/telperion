@@ -665,3 +665,28 @@ fn rosemary_direct_stems_support_sprays_below_the_detail_floor() {
         coarse.curve.runs.len()
     );
 }
+
+#[test]
+fn coarse_spruce_bears_directly_on_structural_wood() {
+    let mut f = Preset::NorwaySpruce.parameters();
+    f.age = 8.;
+    f.skeleton.seed = 101;
+    let built = pipeline::build(
+        &f,
+        Request {
+            detail: Detail {
+                min_wood_radius: 0.014,
+                foliage_prefix: 1.,
+            },
+            ..Request::drawn()
+        },
+    )
+    .unwrap();
+    assert!(!built.outputs.leaves.unwrap().instances.is_empty());
+    assert!(built
+        .skeleton
+        .tree
+        .nodes
+        .iter()
+        .all(|n| n.kind != crate::tree::NodeKind::Twig));
+}
