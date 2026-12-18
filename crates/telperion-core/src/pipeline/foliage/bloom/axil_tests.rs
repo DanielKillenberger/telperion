@@ -367,3 +367,40 @@ fn rosemary_axils_follow_basal_retention_at_every_detail() {
         );
     }
 }
+
+#[test]
+fn rosemary_field_only_matches_drawn_flower_cells() {
+    let mut f = crate::params::overlay(
+        &Preset::EuropeanBeech.parameters(),
+        &serde_json::from_str(include_str!("../../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    f.skeleton.seed = 1;
+    let cells = |leaves| {
+        let req = Request {
+            leaves,
+            field: Some(FieldRequest {
+                n: 32,
+                limb_order: None,
+            }),
+            ..Default::default()
+        };
+        build(&f, req)
+            .unwrap()
+            .outputs
+            .field
+            .unwrap()
+            .cells
+            .into_iter()
+            .map(|c| c.flowers)
+            .collect::<Vec<_>>()
+    };
+    let drawn = cells(true);
+    assert!(drawn.iter().any(|&count| count > 0.));
+    let different = cells(false)
+        .iter()
+        .zip(drawn)
+        .filter(|(a, b)| **a != *b)
+        .count();
+    assert_eq!(different, 0);
+}
