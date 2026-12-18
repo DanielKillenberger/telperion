@@ -32,7 +32,7 @@ stages that read it on the direct build (grow, plan, expand, cull, draw) and
 how the growth path read it before its removal (fn-181,
 `docs/growth-path.md`); where it is refused and by what name; where it
 lies dormant; its couplings and conflicting bounds; how a walk between two
-families moves it; and the tuning dial it offers. A deprecated row is read by
+families moves it; and how the parameter can be tuned. A deprecated row is read by
 no production stage and is kept on the wire for compatibility.
 
 Colour rows (unit `reflectance`) are linear reflectances per channel, not
@@ -77,7 +77,7 @@ fn row(out: &mut String, entry: Entry, defaults: &Family) {
     }
     let _ = writeln!(
         out,
-        "- blend: {}; dial: {}",
+        "- blend: {}; tuning: {}",
         blend(info.blend),
         dial(info.dial)
     );
