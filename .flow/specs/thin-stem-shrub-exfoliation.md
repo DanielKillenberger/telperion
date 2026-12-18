@@ -17,8 +17,12 @@ Show upright peeling fibres on woody shrub canes and retain smooth young shoots.
 
 ## Decision Context
 
-Main Codex Astra 6.3 high builds by operator request. On e33c4a721 the shared WGSL returned zero at 4 and 6 mm, 0.15625 at 10 mm and 0.31641 at 12 mm in a standalone WebGPU compute probe. The renderer also returned shoot skin before evaluating peel at 4 mm. The host approved raising the mature fraction by the greater of its existing value and peel coverage weighted by one minus smoothstep from 12 to 22 mm of m. Only active wood needs this. Unreal already applies the peel independently and exposes m but no shoot radius. Use the shared 1.5 mm floor. Scots Pine sets m to 12 mm with shedding off.
+Main Codex Astra 6.3 high builds by operator request. On e33c4a721 the shared WGSL returned zero at 4 and 6 mm, 0.15625 at 10 mm and 0.31641 at 12 mm in a standalone WebGPU compute probe. The renderer also returned shoot skin before evaluating peel at 4 mm. The host approved setting the mature fraction to the greater of its existing value and peel coverage weighted by one minus smoothstep from 12 to 22 mm of m. Only active wood needs this. Unreal already applies the peel independently and exposes m but no shoot radius. Use the shared 1.5 mm floor. Scots Pine sets m to 12 mm with shedding off.
+
+The host approved a shared 4.7 version check and recooking both default UE assets because the new shader signature invalidates old packaged bark graphs. The parameter reference intro is generated from reference.rs and adds no bytes to the shipped Wasm.
+
+The host accepted review and draft delivery with the Forest numeric part of R3 explicitly unmet. The last five blocks gave a median of +0.1618% despite identical dormant Forest stage tokens and identical control PNGs. This remains open for owner disposition. The host ruled out further timing runs and deferred the full local gate in favour of the focused checks and hosted CI for the concurrent builds.
 
 ## Digest
 
-No inferred requirements or open questions. Test the smaller fade on the existing rosemary study, preserve dormant trees and keep presets and growth outside the change.
+No inferred requirements. The owner retains the Forest timing decision. Test the smaller fade on the existing rosemary study, preserve dormant trees and keep presets and growth outside the change.
