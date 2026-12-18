@@ -79,6 +79,23 @@ fn fruit_stalk(axis: vec3f, radial: vec3f, t: f32, stalk: vec2f, load: f32, size
     let button = radial * (1.6 * smoothstep(0.72, 1.0, t) * stalk.x); // FRUIT
     return (bend + button) * flex; // FRUIT
 } // FRUIT
+struct FruitSun { projection: mat4x4f, at_rest: f32 } // FRUIT
+@group(2) @binding(0) var<uniform> fruit_sun: FruitSun; // FRUIT
+@vertex // FRUIT
+fn fruit_shadow(@builtin(instance_index) id: u32, @location(0) position: vec3f) -> @builtin(position) vec4f { // FRUIT
+    let words = unit_words(id); // FRUIT
+    let size = unpack4x8unorm(sky_vis_buf[id * 2u]).y; // FRUIT
+    if (size == 0.0 || leaf_withered(words)) { return vec4f(2,2,2,1); } // FRUIT
+    let placement = leaf_transform(words, u.leaf_box_min.xyz, u.leaf_box_extent.xyz); // FRUIT
+    var world = (placement * vec4f(position * size, 1)).xyz; // FRUIT
+    if (fruit_sun.at_rest == 0.0 && (u.wind.z > 0.0 || u.contact.x > 0.0)) { // FRUIT
+        let seat = unit_seat(unit_rachis(id), u.leaf_box_min.xyz, u.leaf_box_extent.xyz); // FRUIT
+        let idx = min(foliage_limbs[min(id,arrayLength(&foliage_limbs)-1u)], arrayLength(&limbs)-1u); // FRUIT
+        let pose = blend_far_wind(seat, eval_bearer(seat, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z); // FRUIT
+        world = pose.pos + qrot(pose.rot, world - seat); // FRUIT
+    } // FRUIT
+    return fruit_sun.projection * vec4f(world, 1); // FRUIT
+} // FRUIT
 @vertex
 fn vertex(
     @builtin(instance_index) instance: u32,
@@ -166,6 +183,7 @@ fn vertex(
         world += vec4f(fruit_stalk(frame[1], facing, t, u.stalk.zw, u.leaf_back.w, size), 0.0); // FRUIT
     }
     if (stalk) { // FRUIT
+        expanded = world.xyz - placement[3].xyz; // FRUIT
         world = vec4f(mix(placement[3].xyz,world.xyz,organ_state.w),1.0); // FRUIT
         world.y = max(world.y, 0.0); // FRUIT
     } // FRUIT
@@ -178,7 +196,7 @@ fn vertex(
         let seat = select(placement[3].xyz, centre, organ);
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
-        let xform = blend_far_wind(seat, eval_limb(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z);
+        let xform = blend_far_wind(seat, eval_bearer(seat, limbs[l_idx]), u.motion_gust.yzw, u.plate_profile.z);
         if (!organ && !stalk
             && !skin // FRUIT
         ) {
@@ -460,6 +478,13 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     // the light the face reads, with nothing passed through or mirrored.
     if (in.stalk > 0.5) {
         radiance = u.shoot.rgb * (shaded + direct);
+        // Young wood still catches diffuse sky between the fruit and its seat. // FRUIT
+        let grain = fruit_noise(in.mesh_pos * 510.0, max(length(dpdx_m),length(dpdy_m)) * 510.0); // FRUIT
+        let value = max(u.shoot.r, max(u.shoot.g, u.shoot.b)); // FRUIT
+        let tint = mix(vec3f(0.14,0.082,0.04), u.shoot.rgb, smoothstep(0.06,0.14,value)); // FRUIT
+        let wood = tint * (1.0 + 0.65 * grain); // FRUIT
+        let bounce = sky_mean * 0.56 + u.sun.rgb * max(sun.y, 0.0) * 0.055; // FRUIT
+        radiance = wood * (max(shaded, bounce * vol_ambient) + direct); // FRUIT
     }
     if (flower && in.stalk < 0.5) {
         let silk = pow(1.0-saturate(abs(dot(n,eye))),3.0);
@@ -480,13 +505,21 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         let glands = fruit_glands(p, fruit_width, in.leaf.xy); // FRUIT
         let rind = fruit_skin(p, fruit_width, in.leaf.xy, to_light, in.coord.y, u.leaf_dead, glands.w); // FRUIT
         let n = fruit_normal(glands.xyz, u.leaf_dead.w, geometric, nv_geom, dpdx_m, dpdy_m, dpdx_w, dpdy_w); // FRUIT
-        let occlusion = 1.0 - 0.68 * saturate(in.coord.x - 2.0); // FRUIT
-        let light = saturate(dot(n, sun)); // FRUIT
-        let half_vector = normalize(sun + eye); // FRUIT
-        let gloss = pow(saturate(dot(n,half_vector)), mix(180.0,5.0,rind.w)); // FRUIT
-        let spec = gloss * (1.0 - rind.w) * (1.0 - rind.w * rind.w) * light; // FRUIT
-        radiance = occlusion * (rind.rgb * (shaded + incident * light) + spec * incident // FRUIT
-            + 0.035 * ibl_specular(reflect(-eye,n),rind.w) * exposed); // FRUIT
+        let cavity = 1.0 - 0.82 * saturate(in.coord.x - 2.0); // FRUIT
+        let contact = mix(0.52, 1.0, ss.x); // FRUIT
+        let cosine = dot(n, sun); // FRUIT
+        let lit_skin = saturate(cosine); // FRUIT
+        let wrap = 0.5 * (sqrt(cosine * cosine + 0.04) - abs(cosine)); // FRUIT
+        let flesh = vec3f(1.0, 0.52, 0.29) * wrap; // FRUIT
+        // A broad normalized Blinn reflection with an effective cuticle F0 of 0.02. // FRUIT
+        let h = sun + eye; // FRUIT
+        let nh = saturate(dot(n,h) * inverseSqrt(max(dot(h,h), 1e-6))); // FRUIT
+        let power = 2.0 / pow(rind.w, 4.0); // FRUIT
+        let spec = 0.0025 * (power + 8.0) * pow(nh,power) * lit_skin; // FRUIT
+        let sky = ibl_specular(reflect(-eye,n),rind.w) * exposed; // FRUIT
+        let bloom = grazing_geom * grazing_geom * (0.012 + 0.026 * rind.w); // FRUIT
+        let body = rind.rgb * (shaded + incident * (lit_skin + flesh)); // FRUIT
+        radiance = cavity * contact * (body + spec * incident + 0.014 * sky + bloom * shaded); // FRUIT
     } // FRUIT
     return vec4<f32>(tone(radiance + veil(in.world)), alpha);
 }

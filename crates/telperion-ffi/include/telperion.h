@@ -293,7 +293,7 @@ typedef struct TelperionLimbPose {
     float base_world[4];           /* Deformed collar pivot (xyz) and gust strength (w) */
     float base_quat[4];            /* Ancestor rotation quaternion (x, y, z, w) */
     float dir[4];                  /* Unit rest axis (xyz) and signed flex weight (w) */
-    float bend[4];                 /* Local cantilever bend rotvec in radians (xyz) */
+    float bend[4];                 /* Bend rotvec in radians (xyz), prop pin blend height in metres (w, 0 off) */
 } TelperionLimbPose;
 
 /*
@@ -454,6 +454,9 @@ TelperionStatus telperion_mesh_foliage_attributes(
 );
 /* Two floats per material, blade expansion then pigment variation. */
 TelperionStatus telperion_mesh_blade_variation(const TelperionMesh* mesh, float out[2]);
+/** Four linear vectors: fresh RGB/curl, early RGB/exfoliation, late RGB/specimen phase,
+ * cell size (m)/elongation/edge lift/ridge scale (m). All zero when dormant. */
+TelperionStatus telperion_mesh_exfoliation(const TelperionMesh* mesh, float out[4][4]);
 
 TelperionStatus telperion_mesh_material_params_v2(
     const TelperionMesh* mesh,

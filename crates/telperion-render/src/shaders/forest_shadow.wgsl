@@ -35,7 +35,7 @@ fn twig_slot(k: u32) -> mat3x4<f32> {
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
 // ForestMaterialGpu also supplies thickness (row 9.x) and form (row 21.z)
 // in addition to the atlas layer used for cutouts.
-struct CasterMaterial { rows: array<vec4f,22>, layers: vec4u }
+struct CasterMaterial { rows: array<vec4f,22>, layers: vec4u, shedding: array<vec4f,4> }
 @group(1) @binding(1) var<storage,read> caster_materials: array<CasterMaterial>;
 @group(1) @binding(2) var<storage, read> limbs: array<LimbPose>;
 
@@ -157,7 +157,7 @@ fn foliage(
             let max_idx = arrayLength(&limbs) - 1u;
             let l_idx = min(limb_base + min(local_limb, limb_count - 1u), max_idx);
             let far_sway = vec3<f32>(tree.wind_sway.x, tree.wind_sway.y, tree.wind_sway.w);
-            let xform = blend_far_wind(local_seat, eval_limb(local_seat, limbs[l_idx]), far_sway, wind_blend);
+            let xform = blend_far_wind(local_seat, eval_bearer(local_seat, limbs[l_idx]), far_sway, wind_blend);
             local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
         } else {
             let s = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);

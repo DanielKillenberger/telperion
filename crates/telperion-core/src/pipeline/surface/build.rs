@@ -385,7 +385,7 @@ pub(super) fn emit_run(
     samples: &[Sample],
     frame: &[(Vec3, Vec3)],
     ring: Ring,
-    (shape, trunk, root): (Option<&crate::tree::Section>, bool, bool),
+    (shape, trunk, root, aerial): (Option<&crate::tree::Section>, bool, bool, bool),
     caps: bool,
     mut emit: impl FnMut([f32; 3], [f32; 2], f32),
 ) -> Result<()> {
@@ -418,7 +418,9 @@ pub(super) fn emit_run(
             continue;
         }
         let (normal, binormal) = frame[i];
-        let load = if root {
+        let load = if aerial {
+            0.
+        } else if root {
             section::root_oval_load(s.r, s.p.y)
         } else {
             section::oval_load(s.r, extra.furrow_depth)

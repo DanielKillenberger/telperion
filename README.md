@@ -8,11 +8,15 @@ At major forks, the branch flares along the trunk and picks up its surface norma
 
 Zoom in on the tips in Tree Studio or the Forest. Fine shoots follow the bend between their nodes and narrow into buds. Look for streaks along the wood, flecks of cork and broken scar rings even on smooth shoots. Some barks also have prominent lenticels. The fixed mesh export keeps its original leaf seats and ring layout.
 
+To show several ages of peeling bark in Tree Studio, start with Silver Birch. In Bark, set the fresh colour with `peelRed`, `peelGreen` and `peelBlue`, then choose the early and late peel colours. Raise `exfoliation` from zero to reveal the transition to mature bark. With `peelCurl` at 1, try `plateElongation` at 0 for horizontal strips, 3 for patches or 16 for upright ribbons. `plateEdgeLift` controls the lip and its shadow. Use nonzero ridge and plate cell scales. Sheets narrow on medium branches and fade into shoot skin as the radius drops from 22 to 6 mm.
+
 Two form traits shape a whole tree, and both are dormant at 0. `/traits/form/basitony` releases buds at the root collar and grows them on as further trunks, so a single seed grows a multi-stem clump such as hazel, river birch or a coppiced olive. `/traits/form/crownArrest` stops the leader near its release height and spreads the summit into radiating boughs, which gives the flat-topped crowns of baobab, umbrella acacia and stone pine.
 
 On a branching tree with `/canopy/rosetteFronds`, raise `/canopy/branchRosette` from zero toward one to let vigorous branch tips bear crowns and dead-leaf skirts. Retained leaf bases follow the same tips even when living fronds are absent. The branches grow as before.
 
 To grow a twice-divided leaf, set `/canopy/leafletCount` to at least 2 and `/canopy/rachisLength` above zero. Raise `/canopy/pinnaContinuation` from 0 to 1. Each leaflet narrows along its midrib and carries two ranks of smaller blades called pinnules. Try the [compound leaf settings](docs/pipeline.md#compound-leaves) in Tree Studio.
+
+Increase `/traits/roots/adventitiousRooting` from zero to let roots start on trunks and branches. Higher `aerialPersistence` lets them emerge farther above the soil and on spreading limbs. Raise `rootGravitropism` for hanging curtains or lower it for outward arches. Young roots stay thin until they reach the ground, then thicken into props. The three settings work even when the surface root plate is zero.
 
 In Tree Studio, start with Yoshino Cherry, raise **Fruit set** and move **Season advance** from 0 to 0.55 to watch the petals fade and the ovaries swell and ripen. Increase **Old wood flowering** to let surviving buds on older stems and branches flower. Fruit load bends stalks. The shared renderer shades the ripening skin with sun-facing blush, mottling, fine pores and darker poles. Colour and cuticle roughness set the ripe finish. These controls also work on promoted detail trees in Forest. The legacy FFI and GLB export formats omit the new development attributes.
 
@@ -140,6 +144,8 @@ The native entry is `mesh::{build, drawn, GrowthSession}` and `pipeline::build` 
 Paths below `pipeline/` are in `crates/telperion-core/src`.
 
 `crates/telperion-export` writes a grown tree as glTF 2.0 binary for game engines and DCC tools: the wood's CPU surface, the leaves and flowers instanced with `EXT_mesh_gpu_instancing`, a skin whose joints are the scaffold limbs of `MotionHierarchy`, and the fitted capsules as nodes with `extras` (the layout is in the crate's documentation). `telperion.wasm` does not link it; Tree Studio loads it lazily on demand through its own browser Wasm worker (`crates/telperion-studio-export`). `cargo run --release -p telperion-export -- <preset-id> <out.glb>` writes a preset's tree.
+
+Under `/bloom`, increase `corollaFusion` to grow a common tube beneath the lobes. Raise `bilateralSymmetry` to lift the upper petals and spread the lower ones. `lowerLipScale` emphasises or shortens the lower lip as symmetry increases. All three default to zero.
 
 Studio and close Forest views shade petals with fine radiating veins, a softer wash of colour around the flower’s eye and a velvety sheen. The shader uses each floret’s seed and the petal’s direction, fading fine detail as the blossom recedes. [Flower output and shading](docs/migration-0.2-flowers.md) describes the data these views share.
 

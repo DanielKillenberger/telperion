@@ -458,6 +458,7 @@ fn a_lobed_limbs_crests_take_its_pose_alone() {
         first: 0,
         count: 13,
         trunk: true,
+        aerial: false,
         root: false,
         parent: u32::MAX,
         section: None,

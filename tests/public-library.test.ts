@@ -290,6 +290,7 @@ it("opens and round-trips trees published before the limb, relaxation, light and
     "basitony",
     "crownArrest",
   ]) Reflect.deleteProperty(old.traits.form, path);
+  for (const path of ["corollaFusion", "bilateralSymmetry", "lowerLipScale"]) Reflect.deleteProperty(old.bloom, path);
   Reflect.deleteProperty(old.canopy, "oppositeLeaves");
   Reflect.deleteProperty(old.canopy, "branchRosette");
   for (const path of ["storageParenchyma", "storageFocus"]) Reflect.deleteProperty(old.traits.wood, path);

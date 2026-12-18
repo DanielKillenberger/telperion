@@ -689,3 +689,25 @@ fn fruit_on_short_wood_stalks_hangs_clear_of_the_limb() {
         assert!(placed.organ_vertex(&e, 0, v).x >= radius);
     }
 }
+
+#[test]
+fn maturing_fruit_keeps_a_closed_skin_inside_the_fused_floret() {
+    for corolla_fusion in [0.05, 0.5, 0.9999, 1.] {
+        let p = BloomParams {
+            corolla_fusion,
+            bilateral_symmetry: 1.,
+            lower_lip_scale: 0.75,
+            petal_notch: 0.1,
+            fruit_set: 1.,
+            stamens: 2.,
+            ..Default::default()
+        };
+        let e = element(&p).unwrap();
+        let skin = e.coords.chunks_exact(2).position(|c| c[0] == 2.).unwrap();
+        assert_closed_skin(&e, skin as u32);
+        assert!(e.coords[..skin * 2]
+            .chunks_exact(2)
+            .any(|c| c[0] == corolla_fusion as f32));
+        e.validate().unwrap();
+    }
+}

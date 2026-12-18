@@ -574,6 +574,7 @@ impl Renderer {
     }
 
     pub fn set_family(&mut self, family: &telperion_core::Family) {
+        self.scene.bark_seed = family.skeleton.seed;
         self.set_material(family.drawn_material());
         self.bloom.rows = family.supernatural.applied().light;
         self.scene.set_reflection(family.supernatural.reflection());
@@ -669,6 +670,7 @@ impl Renderer {
         if self.view.selects() {
             self.foliage
                 .caster_instances(self.scene.row().caster_stride as u32)
+                .saturating_add(self.organ.fruit_caster_instances())
         } else {
             0
         }
@@ -1016,6 +1018,17 @@ impl Renderer {
                     true => self.scene.draw_shadow(&mut pass),
                     false => 0,
                 };
+                if self.organ.casts_fruit() && !matches!(self.view, View::Leaf | View::Bare) {
+                    self.scene.bind_organ_white(&mut pass);
+                    self.organ.draw_fruit_shadow(
+                        &self.gpu,
+                        &mut pass,
+                        &light,
+                        false,
+                        false,
+                        self.wind_gpu.group(),
+                    );
+                }
             }
         }
         if !skip_camera_surface {

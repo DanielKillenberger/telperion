@@ -93,7 +93,10 @@ fn every_preset_is_the_family_it_was() {
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
         // Botanical fruit maturation appends wires 408–416.
-        18_419_364_124_362_312_175,
+        // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
+        // The corolla adds three zero-valued bloom parameters on wires 424–426.
+        // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
+        14_258_761_696_263_687_809,
         "{}",
         digest(&text)
     );
@@ -183,7 +186,10 @@ fn every_walk_is_the_walk_it_was() {
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
         // Botanical fruit maturation appends wires 408–416.
-        18_328_600_422_668_224_452,
+        // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
+        // The corolla adds three zero-valued bloom parameters on wires 424–426.
+        // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
+        812_215_653_607_685_789,
         "{}",
         digest(&text)
     );
@@ -237,7 +243,10 @@ fn every_override_reads_and_writes_as_it_did() {
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
         // Botanical fruit maturation appends wires 408–416.
-        4_062_898_203_110_224_843,
+        // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
+        // The corolla adds three zero-valued bloom parameters on wires 424–426.
+        // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
+        82_889_068_163_665_629,
         "{}",
         digest(&text)
     );
@@ -324,7 +333,10 @@ fn every_refusal_is_the_refusal_it_was() {
         // branch-tip-terminal-rosettes adds the default-zero canopy row at wire 406.
         // bipinnate-secondary-rachises adds /canopy/pinnaContinuation at wire 407.
         // Botanical fruit maturation appends wires 408–416.
-        7_859_780_365_664_473_669,
+        // bark-exfoliation-fruit-integration adds seven dormant material rows at 417–423.
+        // The corolla adds three zero-valued bloom parameters on wires 424–426.
+        // adventitious-aerial-roots adds three defaulted rows on wires 427–429.
+        4_015_213_745_045_073_583,
         "{}",
         digest(&text)
     );

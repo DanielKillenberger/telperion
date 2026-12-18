@@ -79,6 +79,7 @@ fn twisting_lobes_keep_the_rings_that_hold_their_turn() {
         first: 0,
         count: CLUSTER as u32,
         trunk: true,
+        aerial: false,
         root: false,
         parent: u32::MAX,
         section: None,
@@ -223,7 +224,7 @@ fn tapering_flutes_resolve_the_changing_crest() {
         furrow_depth: 0.05,
         ..Default::default()
     };
-    let errors = super::super::super::ladder(&curve.points, &curve, false, false);
+    let errors = super::super::super::ladder(&curve.points, &curve, false, false, false);
     assert!(errors[1] >= 0.0010874, "missing crest deviation {errors:?}");
     let viewer = Viewer {
         eye: Vec3::new(0.0, 0.0, 10.0),
@@ -268,7 +269,7 @@ fn horizontal_taper_resolves_the_narrow_axis() {
         furrow_depth: 0.05,
         ..Default::default()
     };
-    let errors = super::super::super::ladder(&curve.points, &curve, false, false);
+    let errors = super::super::super::ladder(&curve.points, &curve, false, false, false);
     let axis = |t: f64| {
         let mut p = curve.points[0];
         p.radius = 0.029 - 0.019 * t;
@@ -306,6 +307,7 @@ fn taper_fixture(points: Vec<CurvePoint>, pixels: f64) -> (Curve, Viewer) {
         first: 0,
         count: points.len() as u32,
         trunk: true,
+        aerial: false,
         root: false,
         parent: u32::MAX,
         section: None,

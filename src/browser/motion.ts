@@ -13,7 +13,7 @@ import type { Vector } from "./leaf";
  * (the rotation its ancestors hand it, xyzw), `dir` (rest unit axis, signed
  * flexibility whose magnitude is the weight and whose negative sign selects
  * ground-anchored `point.y` bending on surface-rooted trunks) and `bend` (its
- * own bend as a rotation vector in radians). */
+ * own bend as a rotation vector in radians, and the height where props fully follow their bearer). */
 export const POSE_FLOATS = 20;
 /** Floats per packed contact: `cx, cy, cz, radius, px, py, pz`. */
 const CONTACT_FLOATS = 7;
@@ -166,5 +166,11 @@ export function deformPoint(poses: Float32Array, limbId: number, point: Point): 
   const axial = scaled(dir, along), off = sum(rel, scaled(axial, -1));
   const local = sum(rotate(turn(scaled(bend, 0.5 * s)), axial), rotate(turn(scaled(bend, s)), off));
   const inherited: Quaternion = [poses[at + 8], poses[at + 9], poses[at + 10], poses[at + 11]];
-  return sum(baseWorld, rotate(inherited, local));
+  const moved = sum(baseWorld, rotate(inherited, local));
+  const height = poses[at + 19];
+  if (height > 0 && point[1] < height) {
+    const t = Math.max(0, point[1] / height);
+    return sum(point, scaled(sum(moved, scaled(point, -1)), t * t * (3 - 2 * t)));
+  }
+  return moved;
 }
