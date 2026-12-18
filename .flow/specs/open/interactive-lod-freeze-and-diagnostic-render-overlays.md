@@ -40,3 +40,23 @@ Add NVIDIA `forest_blog`-style interactive inspection tools — **LOD Freeze** a
 ## Open Questions
 
 - None; defaults to unfrozen and `DiagnosticMode::Off` with zero runtime overhead when inactive.
+
+## Delivery
+
+The [verification summary](../evidence/interactive-lod-freeze-and-diagnostic-render-overlays/RESULT.md) includes [four headless stills](../evidence/interactive-lod-freeze-and-diagnostic-render-overlays/inspection.jpg), two browser harness runs, the exact Off comparison, test counts and Wasm sizes.
+
+- AC1 and G2. Both renderers keep the last rendered selection pose and viewport while frozen. Streaming requests, promotions and resizing use that pose. Growth and wind continue. The live pose projects every frame. A new pair starts from its shared frame. The tests exercise add_tree_streaming, including a Hero upload after freeze.
+- AC2. The diagnostic mode is separate from View. The original shading programs run by default. Shared scene, selector, packing and pipeline support files carry the mode and the selection scale. Off adds no shader instructions for inspection. Holding a CPU snapshot is part of freeze. The creek uses an independent reflection view and keeps natural shading.
+- AC3 and G1. The Landscape HUD and Studio Scene → Lighting expose the same controls. Both live pages passed the interaction and sizing checks in a hardware-backed headless browser after MergeFoundry’s browser could not get an adapter.
+- AC4 and G3. The images and Wasm budgets passed. The valley harness checked moving promotions and the stopped view. The full gate had seven previously documented GPU assertion failures and no new failures. The coordinator authorized the draft with this exception. The full run preceded the bark integration, followed by focused checks on that integration.
+- Main Codex gpt-6.3-astra high implemented the feature per operator routing. Piniburger gemini-4-neon reviewed the code across three rounds and returned SHIP, including the resolution of #280. Dedicated security review was omitted by request.
+
+## Friction
+
+Eleven working entries from 17–18 Dec 2026 are grouped below.
+
+- Initial build admission and subsequent gate waits cost over 17 minutes. Stagger large local jobs, especially those updating the same renderer. The #280 overlap cost another four minutes of conflict resolution and more than six minutes waiting for its checks. No product change.
+- The first gate stopped after 1,233 tests, and two more waiting processes and a capture also received SIGTERM. The cause is unknown. The replacement run completed in a terminal session. Keep long local jobs under session supervision.
+- The seven known GPU failures cost a separate baseline build. Keep the existing thresholds. A separate baseline investigation could record results keyed by revision and adapter.
+- The session browser lacked WebGPU, an initial 4 GB capture exceeded its memory allowance, and full Chromium omitted canvas content. Use the Playwright headless shell, a small interaction scene and 8 GB for the default valley. One repeated invocation selected the library config and was corrected to vite.site.config.ts.
+- Shared GPU load affected growth timing. The capture lock resolved the measurement, though acquiring memory and GPU separately delayed repeat captures. Release the GPU lock at once on denied memory admission. A joint local scheduler would avoid the race. No repository change proposed for these machine-specific issues.
