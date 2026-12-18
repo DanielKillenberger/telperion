@@ -333,6 +333,7 @@ fn spiral_grain_validation_blend_and_organ_coexistence() {
             first: 0,
             count: 6,
             trunk: true,
+            aerial: false,
             root: false,
             parent: u32::MAX,
             section: None,

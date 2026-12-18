@@ -151,7 +151,7 @@ impl ForestWindPool {
             self.cpu_limbs.extend(Limb::pair(poses, twigs));
             let page = if base_curve { -1. } else { 1. };
             for (row, &owner) in self.cpu_limbs[base as usize..].iter_mut().zip(&map.to_mid) {
-                row.set_mid(owner, page * compact.len() as f32, weight);
+                row.set_mid(owner, page * compact.len() as f32);
             }
             self.cpu_limbs
                 .extend(compact.iter().zip(&map.to_hero).map(|(j, &owner)| {
@@ -159,6 +159,8 @@ impl ForestWindPool {
                     row.set_caster_owner(owner);
                     row
                 }));
+            let joints = &mut self.cpu_limbs[base as usize + poses.len()..];
+            Limb::set_mid_weight(joints, weight);
             ranges.push((tree_id, base, count));
         }
         for (id, joints) in mid {

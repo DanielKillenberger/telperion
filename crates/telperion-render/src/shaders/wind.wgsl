@@ -129,7 +129,7 @@ fn flex_twig(rel: vec3<f32>, limb: LimbPose, posed: LimbTransform) -> LimbTransf
 // composed onto the ancestor chain (`base_world`, `base_quat`), then the
 // limb's twigs' flex on it. Matches CPU `WindSolver::substep` identically
 // for seamless branch forks.
-fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
+fn eval_bearer(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
     let rel = pos - limb.base_rest.xyz;
     let proj = dot(rel, limb.dir.xyz);
     let s = clamp(select(proj, pos.y, limb.dir.w < 0.0) * limb.base_rest.w, 0.0, 1.0);
@@ -143,6 +143,19 @@ fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
     out.rot = qmul(limb.base_quat, q_tan);
     out.gust = limb.base_world.w;
     return flex_twig(rel, limb, out);
+}
+
+// Leaves and flowers never map to passive supports. Only wood and
+// its contact geometry need to evaluate a possible ground pin.
+fn eval_limb(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
+    var out = eval_bearer(pos, limb);
+    // Only the passive root row carries a contact height.
+    if (limb.bend.w > 0.0 && pos.y < limb.bend.w) {
+        let w = smoothstep(0.0, limb.bend.w, pos.y);
+        out.pos = mix(pos, out.pos, w);
+        out.rot = normalize(mix(vec4f(0.0,0.0,0.0,1.0), out.rot, w));
+    }
+    return out;
 }
 
 /// Blends a Hero hierarchical `LimbTransform` from the tree's 1-cantilever

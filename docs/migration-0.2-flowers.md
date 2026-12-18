@@ -41,3 +41,7 @@ Both fields, the CPU entry's (`{ field: { n } }`) and `telperion/field`'s, count
 ## Petal shading
 
 Studio and promoted Forest trees use the same petal shader. It varies the authored bloom colours across each flower and uses the same veins to change the surface normal and the amount of light passing through the petal. The colours and relief fade toward the original material as the petal shrinks on screen. The generated Unreal material header includes the evaluator. Engines that consume the mesh supply their own shading.
+
+## Corolla shape
+
+The three new `/bloom` parameters are required in typed families. Older saved trees load with zero for each missing value. Existing flowers keep their free petals. `corollaFusion` runs from 0 to 1 and sets the share of petal length that grows into a common tube. At 1 the tube reaches the rim. `bilateralSymmetry` runs from 0 to 1 and turns the first petal toward the underside of a tilted flower as the upper petals rise. With five petals this gives two upper lobes and three lower ones. `lowerLipScale` ranges from −0.5 to 1.5 and scales lower lobe growth in proportion to bilateral symmetry. It has no effect at radial symmetry.

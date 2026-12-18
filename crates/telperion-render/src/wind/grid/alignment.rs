@@ -16,12 +16,12 @@ fn check(@builtin(global_invocation_id) id: vec3u) {
     let descriptor = vec3f(0, 3, f32(id.x)*0.25);
     let collar = vec3f(0, 4, 0);
     let tip = vec3f(0, 6, 0);
-    let parent = forest_wind(collar, frame, 8., sway, descriptor, 1u, BASE_OWNER);
-    let child = forest_wind(collar, frame, 8., sway, descriptor, 2u, BASE_OWNER);
-    let wood = forest_wind(tip, frame, 8., sway, descriptor, 1u, CURVE_OWNER);
-    let leaf = forest_wind(tip, frame, 8., sway, descriptor, 1u, DETAIL_OWNER);
-    let caster = forest_wind(tip, frame, 8., sway, descriptor, 2u, BASE_OWNER);
-    let mid = forest_wind(tip, frame, 8., sway, vec3f(3,3,-1), 2u, BASE_OWNER);
+    let parent = forest_wind(collar, frame, 8., sway, descriptor, 1u, BASE_OWNER, false);
+    let child = forest_wind(collar, frame, 8., sway, descriptor, 2u, BASE_OWNER, false);
+    let wood = forest_wind(tip, frame, 8., sway, descriptor, 1u, CURVE_OWNER, false);
+    let leaf = forest_wind(tip, frame, 8., sway, descriptor, 1u, DETAIL_OWNER, true);
+    let caster = forest_wind(tip, frame, 8., sway, descriptor, 2u, BASE_OWNER, true);
+    let mid = forest_wind(tip, frame, 8., sway, vec3f(3,3,-1), 2u, BASE_OWNER, false);
     out[id.x] = vec4f(distance(parent.pos,child.pos), distance(wood.pos,leaf.pos),
         distance(caster.pos,wood.pos), distance(mid.pos,wood.pos));
 }
@@ -57,13 +57,14 @@ fn collar_and_page_owners_stay_locked_during_gust_and_glide() {
     let mut limbs = [Limb::IDENTITY; 6];
     // Disjoint owner numbers exercise both directions of the page map.
     for (joint, hero) in [0, 2, 1].into_iter().enumerate() {
-        limbs[hero].set_mid(joint as u32, 3., 1.);
+        limbs[hero].set_mid(joint as u32, 3.);
         let row = &mut limbs[3 + joint];
         row.pose.dir = [0., 1., 0., 0.];
         row.pose.base_rest = [0., joint as f32 * 2., 0., 0.04];
         row.pose.base_world[3] = [3., 0., 1.][joint];
         row.set_caster_owner(hero as u32);
     }
+    Limb::set_mid_weight(&mut limbs[3..], 1.);
     let input = gpu.device.create_buffer_init(&util::BufferInitDescriptor {
         label,
         contents: bytemuck::cast_slice(&limbs),

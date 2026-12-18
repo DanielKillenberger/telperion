@@ -47,3 +47,23 @@ Bring two high-impact lighting and atmosphere techniques from NVIDIA's `vk_fores
 ## Open Questions
 
 - None; volumetric parameters default to `0.0` so existing neutral-daylight stills stay untouched while Backlight / Low sun / Golden Hour showcase the effect immediately.
+
+## Implementation and verification
+
+[Results, measured costs and baseline failures](../evidence/shadowed-volumetric-sunbeams-and-multi-mip-kawase-bloom/RESULT.md) · [1080p comparisons](../evidence/shadowed-volumetric-sunbeams-and-multi-mip-kawase-bloom/lighting.jpg)
+
+The shared renderer now marches 24 shadow samples in a quarter-sized veil and blends the result into the lit HDR picture. A four-level bloom follows. SceneRow supplies the three continuous parameters to the existing numeric TypeScript map. Daylight is byte-identical in the captured pose. The other three poses show the selected rigs on equivalent geometry. No generator or species changes.
+
+The host approved reporting AC5 as an exception for the seven documented local RTX failures and the 102 s wall overrun under concurrent load. The full gate remains red. Dedicated security review was skipped as requested for this shader change.
+Both reviews of the incoming lighting rig found the same Two Trees issue. Regression coverage now checks that the twilight patch always clears the prior fog. All 63 focused Studio checks, 22 focused Rust checks and TypeScript passed on the revised code. The revised renderer owns its inactive cascade across resizes and skips invalid negative or non-finite native density.
+
+## Friction
+
+These local scheduling issues need no product change.
+
+- Cold guards initially waited over 30 seconds for 8 GiB. Stagger concurrent builds.
+- Opposing GPU lock and memory acquisition orders stalled captures. Wait for GPU availability outside the memory scope, then attempt the lock nonblocking inside it. Release memory and requeue if another job won the lock.
+- GPU contention raised baseline p95/median to 2.85. Measure separately from GPU tests.
+- A 4 GiB browser scope hit its memory limit after 42 seconds during valley growth. Schedule the browser in an 8 GiB scope.
+- Concurrent jobs overlapped the 1,662 s Rust test run. Keep GPU measurements separate from the full gate.
+- Memory and GPU contention delayed the final combined check by 51 minutes. The host released an unnecessary local reservation for remote reviewers. Keep shell-less remote reviews outside the local test queue and stagger GPU work.

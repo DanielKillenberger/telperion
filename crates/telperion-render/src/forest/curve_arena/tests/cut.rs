@@ -32,6 +32,7 @@ fn trunk(centres: &[Vec3]) -> Curve {
             count: centres.len() as u32,
             largest_radius: 0.2,
             trunk: true,
+            aerial: false,
             root: false,
             parent: u32::MAX,
             section: None,

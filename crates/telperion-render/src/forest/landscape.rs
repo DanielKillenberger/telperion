@@ -120,6 +120,7 @@ pub fn landscape_scene_row() -> SceneRow {
         sky_horizon_blue: 0.58,
         sky_glow: 2.1,
         haze_distance: 680.0,
+        volumetric_fog: 0.12,
         wind_strength: 0.40,
         wind_direction: 62.0,
         wind_gust: 0.36,
@@ -145,6 +146,7 @@ pub fn landscape_mood_row(mood: &str) -> Result<SceneRow> {
             sky_horizon_blue: 0.74,
             sky_glow: 0.9,
             haze_distance: 190.0,
+            volumetric_fog: 0.28,
             wind_strength: 0.18,
             ..golden
         },
@@ -162,6 +164,7 @@ pub fn landscape_mood_row(mood: &str) -> Result<SceneRow> {
             sky_horizon_blue: 0.84,
             sky_glow: 0.6,
             haze_distance: 1400.0,
+            volumetric_fog: 0.0,
             ..golden
         },
         other => {
@@ -185,6 +188,9 @@ mod tests {
         }
         assert_eq!(landscape_mood_row("golden").unwrap(), landscape_scene_row());
         let golden = landscape_scene_row();
+        assert!(golden.volumetric_fog > 0.0);
+        assert!(landscape_mood_row("mist").unwrap().volumetric_fog > golden.volumetric_fog);
+        assert_eq!(landscape_mood_row("noon").unwrap().volumetric_fog, 0.0);
         assert_eq!((golden.sun_azimuth, golden.sun_elevation), (110.0, 18.5));
         assert!(golden.sun_red > golden.sun_green && golden.sun_green > golden.sun_blue);
         let refused = landscape_mood_row("dusk").unwrap_err().to_string();

@@ -21,6 +21,7 @@ export const FEATURED = ["telperion", "laurelin"] as const;
  *  (`crates/telperion-render/examples/two_trees.rs`), dark enough that
  *  the crowns are the light in the picture. */
 export const TWILIGHT: SceneRow = {
+  volumetricFog: 0,
   sunRed: 0.38, sunGreen: 0.45, sunBlue: 0.6, skyGlow: 0.05,
   skyZenithRed: 0.009, skyZenithGreen: 0.016, skyZenithBlue: 0.052,
   skyHorizonRed: 0.079, skyHorizonGreen: 0.105, skyHorizonBlue: 0.18,

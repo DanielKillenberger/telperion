@@ -670,6 +670,7 @@ impl Renderer {
         if self.view.selects() {
             self.foliage
                 .caster_instances(self.scene.row().caster_stride as u32)
+                .saturating_add(self.organ.fruit_caster_instances())
         } else {
             0
         }
@@ -1045,6 +1046,17 @@ impl Renderer {
                     true => self.scene.draw_shadow(&mut pass),
                     false => 0,
                 };
+                if self.organ.casts_fruit() && !matches!(self.view, View::Leaf | View::Bare) {
+                    self.scene.bind_organ_white(&mut pass);
+                    self.organ.draw_fruit_shadow(
+                        &self.gpu,
+                        &mut pass,
+                        &light,
+                        false,
+                        false,
+                        self.wind_gpu.group(),
+                    );
+                }
             }
         }
         if !skip_camera_surface {
@@ -1230,6 +1242,13 @@ impl Renderer {
             let end = vegetation_writes.filter(|w| {
                 w.beginning_of_pass_write_index.is_some() || w.end_of_pass_write_index.is_some()
             });
+            if !matches!(self.view, View::Leaf | View::Clay) {
+                let owner = match layer {
+                    Layer::Last(first, _) => first,
+                    _ => self,
+                };
+                hdr.scatter(&self.gpu, &mut encoder, &owner.scene, &owner.shadow, None);
+            }
             hdr.present(&mut encoder, target, overlay, end);
         }
         let drawn_over = if overlay {

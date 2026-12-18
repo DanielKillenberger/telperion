@@ -216,12 +216,6 @@ impl ForestRenderer {
         self.curve_arena.finish(&mut encoder);
         // A retry can replace truncated curve output. Refresh only the
         // cascade that consumed it before presenting the repaired frame.
-        self.record_shadow(
-            &mut encoder,
-            self.shadow_state.detail_light.is_some(),
-            snap.near_light.is_some() && self.near_shadow_state.detail_light.is_some(),
-            None,
-        );
         let ctx = FrameContext {
             camera,
             viewport,
@@ -231,6 +225,13 @@ impl ForestRenderer {
             wide_shadow: snap.wide_shadow,
             heroes: &snap.heroes,
         };
+        self.record_shadow(
+            &mut encoder,
+            &ctx,
+            self.shadow_state.detail_light.is_some(),
+            snap.near_light.is_some() && self.near_shadow_state.detail_light.is_some(),
+            None,
+        );
         let (curve_drawn, fol_est_inst, fol_est_tris, mirror_est_tris) =
             self.record_present(&mut encoder, &ctx, target, None, stats);
         self.last_drawn_curve_tris = curve_drawn;
@@ -296,6 +297,13 @@ impl ForestRenderer {
         });
         let scene = self.hdr.scene();
         let drawn = self.record_vegetation(encoder, ctx, scene, veg_start, stats);
+        self.hdr.scatter(
+            &self.gpu,
+            encoder,
+            &self.scene,
+            &self.shadow,
+            Some((&self.csm.near, &self.csm.uniform)),
+        );
         self.hdr.present(encoder, target, false, veg_w);
         drawn
     }
@@ -393,6 +401,18 @@ impl ForestRenderer {
         // 4. Both cascades use the same resident wood and leaf ranks.
         let posed = self.shadow.grid.running(&world_row, self.wind_time)
             || self.hero_pool.slots().any(|s| s.wind.contact_moved());
+        let fruit: Vec<_> = heroes
+            .iter()
+            .copied()
+            .filter(|&i| {
+                !self.felling.cut(i)
+                    && self
+                        .hero_pool
+                        .get(i)
+                        .and_then(|s| s.organ.as_ref())
+                        .is_some_and(|o| o.casts_fruit())
+            })
+            .collect();
         let prepare = |state: &mut super::shadow_pack::ShadowState,
                        buffer: &crate::buffer::Owned,
                        light: Light,
@@ -401,6 +421,7 @@ impl ForestRenderer {
             let map = state.plan(
                 &self.trees,
                 self.gpu_table.trees(),
+                &fruit,
                 self.revision,
                 self.wind_revision,
                 self.wind_time,
@@ -518,7 +539,7 @@ impl ForestRenderer {
         self.record_curve_tessellation(&mut encoder, srf_w);
 
         // 6. Shadow phase: 2-cascade depth passes.
-        self.record_shadow(&mut encoder, map, near_map, shd_w);
+        self.record_shadow(&mut encoder, &ctx, map, near_map, shd_w);
 
         // 7. Vegetation pass (ONE multisampled pass: sky+ground, unified wood & foliage,
         // optional flowering organs, undergrowth).

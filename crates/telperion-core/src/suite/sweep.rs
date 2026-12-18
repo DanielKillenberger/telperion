@@ -91,6 +91,9 @@ const HELD: &[&str] = &[
     "/bloom/seasonAdvance",
     "/bloom/taper",
     "/bloom/petals",
+    "/bloom/corollaFusion",
+    "/bloom/bilateralSymmetry",
+    "/bloom/lowerLipScale",
     "/bloom/stamenLength",
     "/canopy/clumpSystemOrder",
     "/canopy/limbClumping",
@@ -158,6 +161,10 @@ const HELD: &[&str] = &[
     "/surface/forkSocket",
     "/surface/forkSwell",
     "/surface/radialSegments",
+    // Aerial development is dormant in all shipped presets.
+    "/traits/roots/adventitiousRooting",
+    "/traits/roots/aerialPersistence",
+    "/traits/roots/rootGravitropism",
     // fn-248: the Two Trees grow large through their coarse ages, at
     // scale one; their twelve coarse-age rows are walked.
     "/supernatural/bloom/opens",

@@ -2374,6 +2374,36 @@ Depth of the central cleft between two rounded petal shoulders. At zero the peta
 - dormant: no age flowering
 - blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
+### `/bloom/corollaFusion`
+
+Share of petal length whose margins grow together into a tube.
+
+- real, share, [0, 1], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 26, as invalid input `bloom corolla fusion`
+- dormant: no age flowering
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/bilateralSymmetry`
+
+How strongly upper lobes stand upright and lower lobes spread.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Bloom site, rank 27, as invalid input `bloom bilateral symmetry`
+- dormant: no age flowering
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/lowerLipScale`
+
+Relative growth of the lower lip, weighted by bilateral symmetry.
+
+- real, share, [-0.5, 1.5], default 0
+- read by plan; removed growth path: as the direct build
+- checked: Bloom site, rank 28, as invalid input `bloom lower lip scale`
+- dormant: no age flowering, or bilateral symmetry zero
+- blend: linear; dial: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
 ### `/bloom/stamens`
 
 Stamens in a floret, a ring of filaments standing up inside its petals. The fractional part is the last stamen's size, so a walk across counts grows one in by degree; zero is none.
@@ -4181,4 +4211,33 @@ Expected area-conserving fork sites per 1.2 metres of surface root run.
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 6, as invalid value `forking`
 - dormant: `plate` above zero
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+
+### `/traits/roots/adventitiousRooting`
+
+Propensity of mature stem and limb tissue to initiate roots above ground, dormant at zero.
+
+- real, -, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 7, as invalid value `adventitiousRooting`
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+
+### `/traits/roots/aerialPersistence`
+
+Tolerance of drying that sustains root initiation farther from soil and on higher orders.
+
+- real, -, [0, 1], default 0.5
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 8, as invalid value `aerialPersistence`
+- dormant: `adventitiousRooting` above zero
+- blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.
+
+### `/traits/roots/rootGravitropism`
+
+Strength of downward turning as an emerging root grows away from its bearer.
+
+- real, -, [0, 1], default 0.5
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 9, as invalid value `rootGravitropism`
+- dormant: `adventitiousRooting` above zero
 - blend: linear; dial: none: Root architecture species trait calibrated from botanical sources.

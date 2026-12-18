@@ -109,6 +109,9 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
         },
         p.petal_notch,
     )?;
+    if p.corolla_fusion > 0.0 || p.bilateral_symmetry > 0.0 {
+        return corolla::fused(p, &petal);
+    }
     let count = p.petals.ceil() as usize;
     let last = p.petals - (count - 1) as f64;
     let (s, c) = p.open.to_radians().sin_cos_fixed();
@@ -135,6 +138,16 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
         let offset = j as u32 * n;
         e.indices.extend(petal.indices.iter().map(|i| i + offset));
     }
+    finish(p, e, &petal, count, n)
+}
+
+fn finish(
+    p: &BloomParams,
+    mut e: Element,
+    petal: &Element,
+    count: usize,
+    n: u32,
+) -> Result<Element> {
     let filaments = stamens(p, &mut e);
     let stalks = stalk::append(&mut e, fruit::active(p) && p.pedicel > 0.);
     let mut deviation = stalk::RACHIS_LEVEL;
@@ -191,6 +204,10 @@ fn stamens(p: &BloomParams, e: &mut Element) -> Vec<u32> {
         let along = Vec3::Y * c + radial * s;
         let across = Vec3::Y.cross(radial) * (0.5 * p.stamen_width);
         let size = if k + 1 == count { last } else { 1.0 };
+        if p.corolla_fusion > 0.0 {
+            corolla::filament(p, e, radial, size, &mut indices);
+            continue;
+        }
         let tip = along * p.stamen_length;
         let first = e.positions.len() as u32;
         for v in [-across, across, tip + across, tip - across] {
@@ -566,6 +583,14 @@ fn inflorescence(
             ]);
         }
         let face = or(radial.cross(stalk), stalk.perpendicular());
+        // Turn local +X toward gravity in the floret plane. Keep the
+        // original roll when gravity lies along the stalk.
+        let side = stalk.cross(face);
+        let face = if p.bilateral_symmetry > 0.0 && side.y.hypot(face.y) > 1e-12 {
+            face.rotate(stalk, p.bilateral_symmetry * face.y.atan2_fixed(-side.y))
+        } else {
+            face
+        };
         out.push((matrix(point, stalk, face, size)?, false));
         if let (Some(span), Some(g)) = (span.as_mut(), low) {
             let m = &out[out.len() - 1].0;
@@ -703,6 +728,7 @@ fn matrix(point: Vec3, axis: Vec3, face: Vec3, size: f64) -> Result<[f32; 16]> {
     Ok(m)
 }
 
+mod corolla;
 mod fruit;
 mod ground;
 mod stalk;

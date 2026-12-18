@@ -262,7 +262,7 @@ fn vertex(
     } else if (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0 || u.wind.z > 0.0) {
         let xform = forest_wind(local_seat, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
             tree.sin_cos_mat_h.w, tree.wind_sway.xyw, tree.wind_meta.xyz,
-            item.limb_morph & 0xFFFFu, select(BASE_OWNER, DETAIL_OWNER, detail));
+            item.limb_morph & 0xFFFFu, select(BASE_OWNER, DETAIL_OWNER, detail), true);
         var q_hinge = leaf_hinge_quat(local_seat, own_seed, u.wind.w, xform.gust, 0.35);
         if (morph_hinge) {
             let q_hp = leaf_hinge_quat(local_seat, p_seed_val, u.wind.w, xform.gust, 0.35);

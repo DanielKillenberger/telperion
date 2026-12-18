@@ -1,7 +1,7 @@
 //! Exhaustive bit-identical output proof across all 12 shipped presets:
 //! every field of `TreeMesh` (`curve`, `wood`, `foliage`, `organ`, `bounds`,
 //! and `motion`) hashed byte-for-byte via exhaustive struct destructuring
-//! against the zero-fluting baseline (74c34ff2e).
+//! against the zero-fluting baseline (74c34ff2e) with the corrected Date Palm foot.
 use telperion_core::{
     foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, Level, Reference},
     math::Vec3,
@@ -115,6 +115,7 @@ fn hash_curve(c: &Curve) -> u64 {
         count,
         trunk,
         root,
+        aerial,
         parent,
         section,
         largest_radius,
@@ -124,6 +125,7 @@ fn hash_curve(c: &Curve) -> u64 {
         h.u32(count);
         h.bool(trunk);
         h.bool(root);
+        assert!(!aerial, "dormant fixture grew aerial roots");
         h.u32(parent);
         match section {
             Some(idx) => {
@@ -467,13 +469,14 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x0000000000000000,
         0xd28d801439943b54,
     ),
+    // rosette-collar-sweep: unfolded stem rings, aerial roots absent.
     (
         "date-palm",
-        0xaeac0d02437b2b17,
-        0xa47571682ffd4a68,
+        0x47ade1436e2c8671,
+        0x416660ba689d8ac2,
         0x893bdbc977fdd597,
         0x0000000000000000,
-        0xdbb65601ed587612,
+        0xa37e4cde947ad53d,
     ),
     (
         "yoshino-cherry",

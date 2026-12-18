@@ -290,3 +290,36 @@ fn the_persons_shadow_darkens_the_floor_and_leaves_the_trees_alone() {
         "{changed} texels moved: the tree's own map was fitted again"
     );
 }
+
+#[test]
+fn solid_fruit_casts_and_shed_fruit_adds_no_casters() {
+    let Some(gpu) = common::gpu() else { return };
+    let mut family = Preset::from_id("yoshino-cherry").unwrap().parameters();
+    family.bloom.fruit_set = 0.3;
+    family.bloom.season_advance = 0.55;
+    family.bloom.ovary_expansion = 2.0;
+    let mut tree = mesh::drawn(&family).unwrap();
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    let mut depths = |tree: &mesh::TreeMesh| {
+        renderer.submit(tree).unwrap();
+        renderer.set_family(&family);
+        let camera = hero_pose(renderer.bounds().unwrap(), 1., GROUND_REACH);
+        render(&mut renderer, &camera, 128, 128).unwrap();
+        (
+            renderer.shadow_depths().unwrap(),
+            renderer.caster_instances(),
+        )
+    };
+    let (solid, active) = depths(&tree);
+    let states = &mut tree.organ.as_mut().unwrap().instances.development;
+    assert!(states.iter().any(|s| s[1] != 0));
+    for state in states {
+        state[1] = 0;
+    }
+    let (empty, shed) = depths(&tree);
+    assert!(solid.iter().zip(empty).any(|(&a, b)| a < b));
+    assert_eq!(
+        active - shed,
+        tree.organ.as_ref().unwrap().instances.len() as u32
+    );
+}

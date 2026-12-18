@@ -41,9 +41,16 @@ impl Limb {
 
     // Forest-only lanes. The sign selects the visible curve page for
     // prewarmed Heroes. The other lanes keep their CPU solver semantics.
-    pub(crate) fn set_mid(&mut self, owner: u32, count: f32, weight: f32) {
+    pub(crate) fn set_mid(&mut self, owner: u32, count: f32) {
         self.twig.reserved = [owner as f32, count];
-        self.pose.bend[3] = weight;
+    }
+
+    // Hero bend.w is the aerial-root pin height. Only compact joints
+    // have a spare dir.w, read from the first joint of the page.
+    pub(crate) fn set_mid_weight(joints: &mut [Self], weight: f32) {
+        if let Some(first) = joints.first_mut() {
+            first.pose.dir[3] = weight;
+        }
     }
 
     pub(crate) fn set_caster_owner(&mut self, owner: u32) {

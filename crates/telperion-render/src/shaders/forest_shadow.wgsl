@@ -88,7 +88,7 @@ fn wood(
     } else if (moving_caster(tree)) {
         local_pos = forest_wind(rest, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
             tree.sin_cos_mat_h.w, tree.wind_sway.xyw, caster_meta(tree),
-            local_limb & 0xFFFFu, select(BASE_OWNER, CURVE_OWNER, light.caster.x > 0.0)).pos;
+            local_limb & 0xFFFFu, select(BASE_OWNER, CURVE_OWNER, light.caster.x > 0.0), false).pos;
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;
@@ -152,7 +152,7 @@ fn foliage(
         let owner = leaf_limbs[min(placement_id, arrayLength(&leaf_limbs) - 1u)];
         let xform = forest_wind(local_seat, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
             tree.sin_cos_mat_h.w, tree.wind_sway.xyw, caster_meta(tree),
-            owner, select(BASE_OWNER, DETAIL_OWNER, detail));
+            owner, select(BASE_OWNER, DETAIL_OWNER, detail), true);
         local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)

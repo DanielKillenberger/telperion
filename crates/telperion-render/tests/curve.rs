@@ -103,10 +103,24 @@ fn compare(
             // Check the bark's cylinder coordinates in metres, including
             // the wrap triangle where the angles may differ by a turn.
             let (s, t) = cpu.coords[c * 2 + 1].sin_cos();
-            let (u, w) = v[7].sin_cos();
-            let arc = (s * cpu.radii[c] - u * v[8]).hypot(t * cpu.radii[c] - w * v[8]);
+            // A fillet carries both bark charts in three packed words.
+            // Decode its child coordinate as the wood vertex shader does.
+            let [along, turn, radius] = if v[8] >= 8589934592.0 {
+                assert!(curve.runs[(limb_word & 0x00FF_FFFF) as usize].aerial);
+                let bits = v[6].to_bits() - 0x00800000;
+                let r = (v[8].to_bits() - 0x50000000) & 4095;
+                [
+                    f32::from_bits(0x3f800000 + ((bits >> 11) << 8)) - 1.,
+                    (bits & 2047) as f32 * (std::f32::consts::TAU / 2048.),
+                    0.3 * r as f32 / (4095 - r) as f32,
+                ]
+            } else {
+                [v[6], v[7], v[8]]
+            };
+            let (u, w) = turn.sin_cos();
+            let arc = (s * cpu.radii[c] - u * radius).hypot(t * cpu.radii[c] - w * radius);
             assert!(
-                arc < 1e-3 && (v[6] - cpu.coords[c * 2]).abs() < 1e-3,
+                arc < 1e-3 && (along - cpu.coords[c * 2]).abs() < 1e-3,
                 "root bark differs at vertex {g}, arc error {arc} m"
             );
         }
@@ -308,6 +322,7 @@ fn unused_lobe_depth_does_not_change_device_subdivision() {
             first: 0,
             count: 2,
             trunk: true,
+            aerial: false,
             root: false,
             parent: u32::MAX,
             section: None,
@@ -362,6 +377,7 @@ fn nearly_vertical_rings_follow_the_cpu_oval_bound() {
                 first: 0,
                 count: 2,
                 trunk: true,
+                aerial: false,
                 root: false,
                 parent: u32::MAX,
                 section: None,
@@ -450,3 +466,28 @@ fn organic_cambial_fluting_and_spiral_grain_match_cpu_reference() {
 
 #[path = "curve/specialization.rs"]
 mod specialization;
+
+#[test]
+fn aerial_round_wood_and_fillets_match_cpu() {
+    let Some(gpu) = gpu() else { return };
+    let mut f = Preset::DatePalm.parameters();
+    f.age = 11.;
+    f.traits.roots.adventitious_rooting = 1.;
+    f.traits.roots.aerial_persistence = 0.5;
+    let mesh = telperion_core::mesh::drawn(&f).unwrap();
+    assert!(mesh
+        .curve
+        .runs
+        .iter()
+        .any(|r| r.aerial && mesh.curve.fillet(r.first).is_some()));
+    let camera = hero_pose(mesh.bounds, SIZE.0 as f64 / SIZE.1 as f64, GROUND_REACH);
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    renderer.submit(&mesh).unwrap();
+    render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+    let report = renderer.curve_report().unwrap();
+    assert_eq!(report.overrun, 0);
+    println!(
+        "{}",
+        compare(&renderer, &mesh.curve, &camera, SIZE, report.scale)
+    );
+}

@@ -7,7 +7,7 @@ const CURVE_OWNER = 2u;
 // Mid joints follow their parents up to the root. Rotation about a
 // child's own pivot leaves its collar on the parent even during a glide.
 fn forest_wind(p: vec3f, frame: vec4f, height: f32, sway: vec3f,
-               descriptor: vec3f, owner: u32, page: u32) -> LimbTransform {
+               descriptor: vec3f, owner: u32, page: u32, foliage: bool) -> LimbTransform {
     let base = u32(descriptor.x);
     let count = u32(descriptor.y);
     let resident = count > 0u && descriptor.z >= 0.0;
@@ -23,14 +23,18 @@ fn forest_wind(p: vec3f, frame: vec4f, height: f32, sway: vec3f,
         let compact = page == BASE_OWNER || (page == CURVE_OWNER && header.twig_reach.w < 0.0);
         joint_base += count;
         joint_count = u32(abs(header.twig_reach.w));
-        weight = header.bend.w;
+        weight = 0.0;
+        if (joint_count > 0u) { weight = limbs[joint_base].dir.w; }
         var index = owner;
         if (compact && owner < joint_count) {
             index = u32(limbs[joint_base + owner].bend.w);
         }
         let limb = limbs[base + min(index, count - 1u)];
         if (!compact) { mid = u32(limb.twig_reach.z); }
-        if (descriptor.z > 0.0) { hero = eval_limb(p, limb); }
+        if (descriptor.z > 0.0) {
+            if (foliage) { hero = eval_bearer(p, limb); }
+            else { hero = eval_limb(p, limb); }
+        }
         if (descriptor.z >= 1.0) { return placed_wind(hero, height, frame); }
     }
     var pose = LimbTransform(p, vec4f(0,0,0,1), 0.0);

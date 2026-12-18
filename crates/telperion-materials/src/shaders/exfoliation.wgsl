@@ -150,16 +150,22 @@ fn peel_grain(signal: f32, outer: f32, coverage: f32) -> f32 {
 // ridge scale. The fourth component of early is the successive shedding weight.
 fn peel_response(arc: vec2f, along: f32, radius: f32, foot: vec2f, old: vec3f,
     inner: vec4f, early: vec4f, late: vec4f, zones: vec4f) -> PeelResponse {
-    if (early.w <= 0.0 || inner.w <= 0.0 || zones.x <= 0.0 || zones.w <= 0.0 || radius <= zones.w) {
+    if (early.w <= 0.0 || inner.w <= 0.0 || zones.x <= 0.0 || zones.w <= 0.0 || radius <= 0.006) {
         return PeelResponse(old, 0.0, vec2f(0.0), 0.0, 0.0);
     }
     let ratio = radius / zones.w;
-    let size = zones.x * (0.3 + 0.7 * smoothstep(2.5, 20.0, ratio));
-    let amount = early.w * smoothstep(1.0, 2.5, ratio)
+    // Shoot skin matures at 4–15 mm. Sheets start a little later and reach
+    // full coverage on medium wood, independent of the trunk ridge width.
+    let amount = early.w * smoothstep(0.006, 0.022, radius)
         * smoothstep(0.0, 0.002, min(zones.x, zones.w));
+    // Keep trunk sites fixed. Narrow sheets on tapering limbs, with a
+    // finite lower span for the footprint filter as the shoot takes over.
+    let branch = mix(0.5, 1.0, smoothstep(0.006, 0.036, radius));
+    let size = zones.x * (0.3 + 0.7 * smoothstep(2.5, 20.0, ratio));
     let axial = smoothstep(4.0, 16.0, zones.y);
     let transverse = 1.0 - smoothstep(0.0, 1.1, zones.y);
-    let span = size * vec2f((1.0 + 3.0 * inner.w) * (1.0 - 0.53 * axial), 1.0 + zones.y);
+    let reference = size * vec2f((1.0 + 3.0 * inner.w) * (1.0 - 0.53 * axial), 1.0 + zones.y);
+    let span = vec2f(reference.x * branch, reference.y);
     let pixel = max(foot.x, foot.y) / min(span.x, span.y);
     let keep = bark_pass(pixel);
     let mean = (inner.rgb + 2.0 * (early.rgb + late.rgb) + old) / 6.0;
@@ -174,7 +180,9 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, foot: vec2f, old: vec3f,
     let rest = vec3f(arc, along) + origin;
     let district = peel_strands(rest, vec2f(9.0, 5.5 - 2.5 * axial), foot);
     let cluster = peel_strands(rest, vec2f(17.0, 12.0), foot);
-    let p = rest / span.xxy;
+    // Only the local circumference contracts. Scaling the seed offset or
+    // the distance from the root would sweep many sites past a taper.
+    let p = vec3f(arc / branch + origin.xy, rest.z) / reference.xxy;
     let unit = min(span.x, span.y);
     let tangent = vec2f(-arc.y, arc.x) / radius;
     let drift = peel_strands(p, vec2f(1.6, 1.2), foot / span);

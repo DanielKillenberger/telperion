@@ -69,22 +69,22 @@ fn socket_at(a:Point,b:Point,lo:Point,hi:Point,rho:f32) -> Socket {
     result.parent=parent;
     result.weight=smoothstep(2.0,5.0,rho)*smoothstep(0.16,0.48,sine)
         *(1.0-smoothstep(0.018,0.025,a.radius))*smoothstep(0.0,step_r,x)
-        *smoothstep(step_r,2.0*step_r,len-x);
+        *smoothstep(3.2*step_r,4.2*step_r,len-x);
     result.station=x/len;
     result.step=step_r/len;
     return result;
 }
 
 // Merge the support landmarks into the existing chord-error grid.
-fn next_mark(s:Socket, start:u32, n:u32) -> vec2f {
+fn next_mark(s:Socket, start:u32, n:u32, end:f32) -> vec2f {
     if (s.weight>0.0) {
-        for (var k=start;k<6u;k++) {
+        for (var k=start;k<11u;k++) {
             let t=s.station+(f32(k)-2.0)*0.4*s.step;
-            if (t<=0.0 || t>=1.0 || abs(t*f32(n)-round(t*f32(n)))<=1e-4) {continue;}
+            if (t<=0.0 || t>=end || abs(t*f32(n)/end-round(t*f32(n)/end))<=1e-4) {continue;}
             return vec2f(t,f32(k+1u));
         }
     }
-    return vec2f(1.0,6.0);
+    return vec2f(1.0,11.0);
 }
 
 fn socket_weld(s:Socket, p:Point, pos:vec3f, n:vec3f, grain_rate:f32, depth:f32, fluting:f32,
@@ -108,7 +108,7 @@ fn socket_weld(s:Socket, p:Point, pos:vec3f, n:vec3f, grain_rate:f32, depth:f32,
     let profile=1.0+amp*cos(phase);
     let angular=-5.0*amp*sin(phase);
     let h=(len-b.radius*oval*profile)/max(p.radius,1e-9);
-    let w=s.weight*(1.0-smoothstep(0.0,1.0,abs(h)));
+    let w=s.weight*(1.0-smoothstep(0.0,1.8,abs(h)));
     if (w<=0.0) {return array(pos,n);}
     let turn=load*around.y*radial.y*oval*oval+angular/profile;
     let wall=normalize(radial-around*turn-axis*(b.radius*oval*angular*grain_rate));
@@ -119,24 +119,122 @@ fn socket_weld(s:Socket, p:Point, pos:vec3f, n:vec3f, grain_rate:f32, depth:f32,
     z.blend=w;
     z.return_at=abs(h);
     *chart=contact_charts(*chart,z);
-    return array(pos+shoulder*(0.20*p.radius*w)-wall*(0.7*h*p.radius*w),normalize(mix(n,wall,w)));
+    return array(pos+shoulder*(0.40*p.radius*w)-wall*(0.7*h*p.radius*w),normalize(mix(n,wall,w)));
 }
 
-fn tip_length(p:Point, prev:Point, rho:f32) -> f32 {
-    return min(3.0*p.radius,0.6*distance(p.centre,prev.centre))*smoothstep(2.0,4.0,rho);
+fn contact_end(s:Socket) -> f32 {
+    return select(0.0,s.station+3.2*s.step,s.weight>0.0);
 }
 
-fn tip_bands(rho:f32) -> u32 {
-    return min(32u,u32(ceil(1.5*sqrt(rho))));
+// Free buds and forward continuations end at the seat. The sign chooses the profile,
+// so changing the error budget cannot compress the neck into a disc.
+fn tip_length(a:Point,b:Point,link:u32,start:f32) -> f32 {
+    if ((link&0x40000000u)!=0u) {return -0.65*b.radius;}
+    let bud=(link&0x80000000u)!=0u;
+    let clear=0.6*distance(a.centre,b.centre)*max(0.0,1.0-start);
+    return select(-min(1.8*b.radius,clear),min(6.0*b.radius,clear),bud);
 }
 
-// A tapered bud. Cubic in cos(a), with a small round pole and a
-// horizontal radius derivative where the last internode meets the bud.
-fn tip_profile(r:f32, len:f32, k:u32, bands:u32) -> vec3f {
-    let a=0.25*TAU*f32(k)/f32(bands);
-    let s = sin(a);
-    let c = cos(a);
-    let taper = 0.72 * c * c;
-    return vec3f(len * (1.0 - s), r * c * (0.28 + taper),
-        -r * s * (0.28 + 3.0 * taper) / (len * c));
+fn tip_bands(rho:f32,len:f32) -> u32 {
+    if(len>0.0) {return clamp(u32(ceil(3.0*sqrt(rho))),9u,32u);}
+    return clamp(u32(ceil(1.5*sqrt(rho))),6u,32u);
+}
+
+fn tip_profile(radius:f32,signed_len:f32,k:u32,bands:u32,reverse:bool) -> vec3f {
+    let bud=signed_len>0.0;
+    let len=abs(signed_len);
+    if(reverse) {
+        let a=0.25*TAU*f32(k)/f32(bands);
+        return vec3f(-len*sin(a),cos(a),-sin(a)/(len*cos(a)));
+    }
+    let split=bands/3u;
+    let gain=smoothstep(2.0,5.0,len/radius);
+    let width=select(0.70,1.0+0.08*gain,bud);
+    let cap=select(0.15,1.0-0.7*gain,bud);
+    let first=select(0u,2u*split,cap<1.0);
+    if(k<first) {
+        var u=f32(k)/f32(first);
+        var m=vec4f(0.0,0.85,1.0,-0.30);
+        if(bud) {
+            u=f32(k%split)/f32(split);
+            m=select(vec4f(0.4*gain,0.3*gain,1.0-0.26*gain,0.34*gain),
+                     vec4f(0.0,0.4*gain,1.0,-0.26*gain),k<split);
+        }
+        return vec3f(len*(1.0-m.x-m.y*u),m.z+m.w*u*u*(3.0-2.0*u),
+            m.w*6.0*u*(1.0-u)/(len*m.y));
+    }
+    let a=0.25*TAU*f32(k-first)/f32(bands-first);
+    let height=cap*len;
+    return vec3f(height*(1.0-sin(a)),width*cos(a),-width*sin(a)/(height*cos(a)));
+}
+
+fn shoot_strength(a:Point,b:Point,rho:f32) -> f32 {
+    let r=max(a.radius,b.radius);
+    return min(a.radius,b.radius)*smoothstep(2.0,16.0,rho)*(1.0-smoothstep(0.014,0.018,r));
+}
+
+fn shoot_sag(a:Point,b:Point,amp:f32) -> f32 {
+    let x=125.0*abs(b.along-a.along);
+    return amp*(48.0+1.2*x+0.16*x*x);
+}
+
+// Mirror shoot::shape. The envelope and its derivative vanish at both
+// ends, including where the branch leaves its socket.
+fn shoot_shape(a:Point,b:Point,t:f32,start:f32,end:f32,amp:f32,
+        p:ptr<function,Point>,slope:ptr<function,f32>) -> vec2f {
+    let ds=max(b.along-a.along,1e-9);
+    let span=end-start;
+    let u=(t-start)/span;
+    let x=4.0*u*(1.0-u);
+    let gain=amp*min(1.0/(span*span),4.0)*smoothstep(0.0,5.0*amp,span*ds);
+    let w=gain*span*span*x*x;
+    let dw=gain*span*8.0*x*(1.0-2.0*u)/ds;
+    let lateral=a.normal*cos(a.along*53.0)+a.binormal*sin(a.along*53.0);
+    (*p).centre+=lateral*(0.19*w);
+    let axis=normalize(tangent(*p)+lateral*(0.19*dw));
+    (*p).normal=normalize((*p).normal-axis*dot((*p).normal,axis));
+    (*p).binormal=cross(axis,(*p).normal);
+    let slow=(*p).along*27.0;
+    let phase=(*p).along*103.0+0.8*sin(slow);
+    let h=0.5+0.5*cos(phase);
+    (*p).radius+=0.1*w*h*h*h;
+    *slope+=0.1*h*h*(dw*h-1.5*w*sin(phase)*(103.0+21.6*cos(slow)));
+    return vec2f(w,dw);
+}
+
+// Width, logarithmic angular derivative and axial slope.
+fn shoot_section(r:f32,along:f32,slope:f32,angle:f32,form:vec2f) -> vec3f {
+    let a=2.0*angle+17.0*along;
+    let b=3.0*angle-9.0*along;
+    let f=0.032*cos(a)+0.016*sin(b);
+    let width=r+form.x*f;
+    return vec3f(width,form.x*(-0.064*sin(a)+0.048*cos(b))/width,
+        slope+form.y*f-form.x*(0.544*sin(a)+0.144*cos(b)));
+}
+
+// Follow the actual terminal arc. Only the last fan uses the terminal
+// frame so the encoded pole offset returns exactly to the leaf seat.
+fn tip_point(a:Point,b:Point,sa:f32,sb:f32,tapered:bool,len:f32,k:u32,bands:u32,reverse:bool,
+             slope:ptr<function,f32>,pole:ptr<function,f32>) -> Point {
+    let tip=tip_profile(b.radius,len,k,bands,reverse);
+    var p=b;
+    if(!reverse && k+1u<bands) {
+        let span=distance(a.centre,b.centre);
+        let t=1.0-tip.x/span;
+        p=hermite(a,b,t);
+        var dr=sa+(sb-sa)*t;
+        if(tapered) {
+            let m=taper(a,b,sa,sb,t);
+            p.radius=m.x;
+            dr=m.y;
+        }
+        *slope=dr*tip.y+p.radius*tip.z*span/max(b.along-a.along,1e-9);
+    } else {
+        p.centre-=tangent(b)*tip.x;
+        p.along-=tip.x;
+        *slope=b.radius*tip.z;
+    }
+    p.radius*=tip.y;
+    if(k+1u==bands){*pole=select(tip.x,tip.x-len,reverse);}
+    return p;
 }

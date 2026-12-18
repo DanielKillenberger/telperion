@@ -36,6 +36,9 @@ export const LIGHTING_RIGS: readonly LightingRig[] = [
       skyHorizonGreen: 0.7,
       skyHorizonBlue: 0.84,
       skyGlow: 0.6,
+      volumetricFog: 0,
+      volumetricHeight: 16,
+      volumetricAnisotropy: 0.72,
     },
   },
   {
@@ -56,12 +59,15 @@ export const LIGHTING_RIGS: readonly LightingRig[] = [
       skyHorizonGreen: 0.76,
       skyHorizonBlue: 0.8,
       skyGlow: 0.04,
+      volumetricFog: 0,
+      volumetricHeight: 16,
+      volumetricAnisotropy: 0.72,
     },
   },
   {
     id: "backlight",
     label: "Backlight",
-    hint: "Sun behind the crown showcasing foliage translucency",
+    hint: "Look through the crown toward the sun to see shafts of light between leaves",
     swatch: "#ffe19e",
     patch: {
       sunAzimuth: 305,
@@ -76,12 +82,15 @@ export const LIGHTING_RIGS: readonly LightingRig[] = [
       skyHorizonGreen: 0.72,
       skyHorizonBlue: 0.82,
       skyGlow: 1.2,
+      volumetricFog: 0.82,
+      volumetricHeight: 16,
+      volumetricAnisotropy: 0.72,
     },
   },
   {
     id: "low-sun",
     label: "Low sun",
-    hint: "Golden grazing sun showcasing bark relief and long dappled shadows",
+    hint: "Golden light across the bark, with low beams and long dappled shadows",
     swatch: "#ffb85c",
     patch: {
       sunAzimuth: 52,
@@ -96,6 +105,9 @@ export const LIGHTING_RIGS: readonly LightingRig[] = [
       skyHorizonGreen: 0.62,
       skyHorizonBlue: 0.44,
       skyGlow: 1.4,
+      volumetricFog: 0.76,
+      volumetricHeight: 16,
+      volumetricAnisotropy: 0.72,
     },
   },
 ];
@@ -136,6 +148,12 @@ export function LightingRigSwitcher({
   );
 }
 
+const fogParameters = {
+  volumetricFog: ["Fog density", 0, 1, 0.01],
+  volumetricHeight: ["Fog height (m)", 0.5, 200, 0.5],
+  volumetricAnisotropy: ["Forward scattering", 0, 0.95, 0.01],
+} as const;
+
 export function Lighting({
   scene,
   change,
@@ -152,6 +170,7 @@ export function Lighting({
   const hdrIdsRef = useRef<Set<string>>(new Set(sessionHdrIds));
   const groups = new Map<string, string[]>();
   for (const key of Object.keys(scene)) {
+    if (key in fogParameters) continue;
     const group = key.match(/^(sun|sky|ground|wind)/)?.[0] ?? "Haze & shadows";
     if (!groups.has(group)) groups.set(group, []);
     groups.get(group)!.push(key);
@@ -186,6 +205,15 @@ export function Lighting({
         <input type="range" min={0} max={i ? 90 : 360} value={scene[key]}
           onChange={event => change({ [key]: event.target.valueAsNumber })}/>
       </label>)}
+    <details className="section">
+      <summary>Volumetric sunlight</summary>
+      {Object.entries(fogParameters).map(([key, [label, min, max, step]]) =>
+        <label className="dial" key={key}>
+          {label} <span>{scene[key]}</span>
+          <input type="range" min={min} max={max} step={step} value={scene[key]}
+            onChange={event => change({ [key]: event.target.valueAsNumber })}/>
+        </label>)}
+    </details>
     {grouped.map(([title, items]) => (
       <details className="section" key={title}>
         <summary>{title}</summary>
