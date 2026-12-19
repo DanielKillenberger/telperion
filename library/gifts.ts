@@ -221,6 +221,8 @@ async function plantParts(request: Request) {
 }
 
 export async function plant(request: Request, env: Env, token: string) {
+  const gift = await editable(env, token);
+  if (gift.status !== "draft" || gift.family_json == null) throw new Refusal("Design your tree before planting it", 409);
   const { data, face, preview } = await plantParts(request);
   const [width, height] = webpSize(face, "face carving");
   if (width !== 512 || height !== 512) throw new Refusal("The face carving must be 512 × 512");
@@ -232,9 +234,6 @@ export async function plant(request: Request, env: Env, token: string) {
   // design must not be planted under this face and snapshot.
   const revision = data.revision;
   if (!Number.isSafeInteger(revision) || (revision as number) < 1) throw new Refusal("Invalid revision");
-  const gift = await find(env, token);
-  if (gift.status === "planted") throw new Refusal("This tree is already planted", 409);
-  if (gift.status !== "draft" || gift.family_json == null) throw new Refusal("Design your tree before planting it", 409);
   validateFamily(JSON.parse(String(gift.family_json)));
   const suffix = base64url(crypto.getRandomValues(new Uint8Array(9)));
   const faceKey = `gifts/${gift.id}-face-${suffix}.webp`;

@@ -253,6 +253,7 @@ describe("planting", () => {
     const planted = await certificate.json();
     expect(planted).toMatchObject({ status: "planted", landscapeUrl: "/landscape", finderUrl: "/landscape?gift=" + gift.id });
     expect((await plants(lib, gift.token)).status).toBe(409);
+    expect((await lib.call(`gifts/${gift.token}/plant`, { method: "POST" })).status).toBe(409);
     expect((await designs(lib, gift.token, "an oak")).status).toBe(409);
     expect((await session(lib, gift.token)).status).toBe(409);
     const valley = await lib.call("landscape/gifts");
@@ -320,6 +321,12 @@ describe("planting", () => {
     const jpeg = new Uint8Array(readFileSync("apps/site-assets/og-telperion.jpg").subarray(0, 600));
     expect((await plants(lib, gift.token, undefined, jpeg)).status).toBe(400);
     expect((await plants(lib, gift.token, undefined, fixture("face-256.webp"))).status).toBe(400);
+    const header = fixture("face-512-alpha.webp").slice(0, 30);
+    new DataView(header.buffer, header.byteOffset).setUint32(4, 22, true);
+    expect((await plants(lib, gift.token, undefined, header)).status).toBe(400);
+    const empty = fixture("tree-320.webp");
+    empty.fill(0, 26, 28);
+    expect((await plants(lib, gift.token, undefined, face, empty)).status).toBe(400);
     const huge = new Uint8Array(257 * 1024);
     expect((await plants(lib, gift.token, undefined, huge)).status).toBe(413);
     const wide = { ...details, carving: { ...carving, yMax: carving.yMin + 5 } };

@@ -20,14 +20,16 @@ export function webpSize(bytes: Uint8Array, what: string): [number, number] {
     const name = fourcc(view, at), size = view.getUint32(at + 4, true), data = at + 8;
     if (!ALLOWED.has(name) || data + size > bytes.length) throw invalid;
     if (name === "VP8X") {
-      if (at !== 12 || size < 10 || (bytes[data] & 0x02)) throw invalid;
-      canvas = [1 + (view.getUint32(data + 4, true) & 0xffffff), 1 + (view.getUint32(data + 7, true) & 0xffffff)];
+      if (at !== 12 || size !== 10 || (bytes[data] & 0x02)) throw invalid;
+      const side = (i: number) => 1 + view.getUint16(i, true) + (bytes[i + 2] << 16);
+      canvas = [side(data + 4), side(data + 7)];
     } else if (name === "VP8 " || name === "VP8L") {
       if (frame) throw invalid;
       frame = name === "VP8 " ? lossy(view, data, size) : lossless(view, data, size);
-      if (!frame) throw invalid;
+      if (!frame || !frame[0] || !frame[1]) throw invalid;
     } else if (!canvas) throw invalid;
     at = data + size + (size & 1);
+    if (at > bytes.length) throw invalid;
   }
   if (!frame || (canvas && (canvas[0] !== frame[0] || canvas[1] !== frame[1]))) throw invalid;
   return frame;

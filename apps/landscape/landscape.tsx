@@ -730,7 +730,11 @@ function LandscapeViewer() {
       {/* The finder reads the clearings from the render module, so it waits for it. */}
       {!error && finderGift && rendererReady && (
         <GiftFinder gifts={giftsRef.current!} giftId={finderGift} eye={eyeNow}
-          onGo={(pose) => { pauseForFreeFly(); syncCamera(cameraFromPose(pose)); }} />
+          onGo={(pose) => {
+            pauseForFreeFly();
+            setHudHidden(true);
+            syncCamera(cameraFromPose(pose));
+          }} />
       )}
 
       {error && (

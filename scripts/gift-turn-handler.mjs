@@ -27,7 +27,8 @@ async function update(request) {
   // Reconstruct current values through Pages' own allowlist and windows.
   // Never trust the bounds or path descriptions supplied by a peer.
   const rows = Array.isArray(request.rows) ? request.rows.filter(row => typeof row?.path === "string") : [];
-  const current = { species, family: null, seed: request.seed };
+  const seed = Number.isInteger(request.seed) && request.seed >= 0 && request.seed <= 0xffffffff ? request.seed : 1;
+  const current = { species, family: null, seed };
   if (request.species || rows.length || request.age != null) {
     current.family = applyDesign({ age: request.age, rows }, current).family;
   }
@@ -61,7 +62,7 @@ try {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
   const context = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  process.stdout.write(JSON.stringify(await decide(context.incoming_messages ?? [])));
+  process.stdout.write(JSON.stringify(await decide(Array.isArray(context.incoming_messages) ? context.incoming_messages : [])));
 } catch {
   // Neither the turn nor a parser exception containing it belongs in logs.
   process.stderr.write("Could not process gift turn.\n");

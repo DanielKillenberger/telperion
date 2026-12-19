@@ -31,3 +31,6 @@ The 2 GB headless portrait export queued behind other Rust builds for about 90 s
 
 ## 19 Dec 2026 — Gate process terminated
 The full gate command received SIGTERM after about three minutes. The scope ended after 224 passes with a measured 2.5 GB peak and no test failure. Restart in a dedicated user service with telperion-heavy, logging the exit independently of the calling shell.
+
+## 19 Dec 2026 — Review changed gate inputs
+The three review lenses overlapped the gate. The required fix to scripts/ci-key.mjs changes every suite key. Stopped the superseded run after roughly 3 minutes and 983 passing tests to reserve the full run for the reviewed commit. Finish review of shared gate inputs before verification.

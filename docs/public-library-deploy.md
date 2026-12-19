@@ -26,7 +26,7 @@ npx wrangler@4 d1 migrations apply telperion-library --local
 npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
 npm run gift:mint                                   # prints the link and a QR code
 npm run gift:mint -- --delete <gift id>             # removes a gift and its images
-GIFT_URL=<link> GIFT_STILLS_DIR=/tmp/gift npm run test:gift   # the whole flow, headless WebGPU
+GIFT_URL=<link> GIFT_PHOTO=<portrait.jpg> GIFT_STILLS_DIR=/tmp/gift npm run test:gift   # the whole flow, headless WebGPU
 ```
 
 A phone needs HTTPS, since browsers give WebGPU to secure pages only. Serve the LAN over Wrangler's self-signed certificate and accept its warning once on the phone:

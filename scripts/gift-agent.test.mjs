@@ -87,6 +87,13 @@ it("returns one JSON text update for the latest design request in the isolated r
   ]));
 });
 
+it("keeps designing when a peer omits the seed or sends a seed outside u32", () => {
+  for (const seed of [undefined, -1, 0x100000000]) {
+    const update = JSON.parse(turn({ ...request, species: "silver-birch", seed }).reply);
+    expect(update.type).toBe("gift_design_update");
+  }
+});
+
 it("nudges the current species within the server's design windows", () => {
   const update = JSON.parse(turn({
     ...request, words: "Noch breiter, rosa, anderes Exemplar", age: 31, species: "silver-birch",

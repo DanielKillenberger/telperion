@@ -41,9 +41,9 @@ fn carved_offset(slot: u32, rest: vec3f, r: f32) -> f32 {
     if (rest.y <= s.window.x || rest.y >= s.window.y) { return 0.0; }
     let chart = carving_chart(s, rest, r);
     if (chart.z <= 0.0) { return 0.0; }
-    let p = chart.xy * 128.0 - 0.5;
-    let ij = vec2i(floor(p));
-    let t = fract(p);
+    let p = clamp(chart.xy * 128.0 - 0.5, vec2f(0.0), vec2f(127.0));
+    let ij = min(vec2i(floor(p)), vec2i(126));
+    let t = p - vec2f(ij);
     let layer = i32(s.owner.y);
     let a = textureLoad(carving_map, ij, layer, 2);
     let b = textureLoad(carving_map, ij+vec2i(1,0), layer, 2);

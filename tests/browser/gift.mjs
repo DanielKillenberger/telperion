@@ -26,6 +26,13 @@ if (!PHOTO) throw Error("Set GIFT_PHOTO to a real portrait file. See docs/gift-a
 const errors = [];
 async function open(browser, url, viewport) {
   const page = await browser.newPage({ viewport });
+  // Count failed loads without putting a redemption URL in test logs.
+  page.on('requestfailed', r => {
+    if (!page.isClosed()) errors.push(`failed ${r.resourceType()}: ${r.failure()?.errorText}`);
+  });
+  page.on('response', r => {
+    if (r.status() >= 400) errors.push(`${r.request().resourceType()}: HTTP ${r.status()}`);
+  });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', m => {
     if (m.type() !== 'error') return;

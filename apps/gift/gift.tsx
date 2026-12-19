@@ -90,7 +90,7 @@ function GiftPage({ token }: { token: string }) {
       if (state.status === "draft" && state.carving) {
         const c = state.carving;
         setFace({ map: null, carving: null, placement: {
-          size: c.yMax - c.yMin, height: (c.yMax + c.yMin) / 2, angle: c.yaw, style: (c.burn - 0.2) / 0.8,
+          size: c.yMax - c.yMin, height: (c.yMax + c.yMin) / 2, angle: c.yaw, style: Math.max(0, (c.burn - 0.2) / 0.8),
         } });
       }
       if (webGpuIssue(null)) { setGpu("WebGPU is unavailable: navigator.gpu is missing"); return; }

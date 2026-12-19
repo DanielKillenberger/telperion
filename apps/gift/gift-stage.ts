@@ -40,6 +40,11 @@ export class Stage {
   private run = 0;
   private growth: WebGrowth | null = null;
   private looping = true;
+  private readonly input = new AbortController();
+  private readonly resize = new ResizeObserver(() => {
+    fit(this.canvas);
+    this.renderer.resize(this.canvas.width, this.canvas.height);
+  });
 
   private constructor(readonly canvas: HTMLCanvasElement, readonly renderer: WebRenderer) {
     const loop = () => {
@@ -55,7 +60,7 @@ export class Stage {
     fit(canvas);
     const renderer = await WebRenderer.create(canvas) as WebRenderer;
     const stage = new Stage(canvas, renderer);
-    new ResizeObserver(() => { fit(canvas); renderer.resize(canvas.width, canvas.height); }).observe(canvas);
+    stage.resize.observe(canvas);
     stage.bindInput();
     // An empty meadow, seen from where a grown tree will be framed.
     stage.orbit = orbitOf([11, 2.6, 11], [0, 3.2, 0]);
@@ -65,6 +70,8 @@ export class Stage {
 
   dispose() {
     this.looping = false;
+    this.resize.disconnect();
+    this.input.abort();
     this.run++;
     this.growth?.free();
     this.renderer.dispose();
@@ -173,6 +180,7 @@ export class Stage {
 
   private bindInput() {
     const canvas = this.canvas;
+    const { signal } = this.input;
     const pointers = new Map<number, { x: number; y: number }>();
     let spread = 0;
     const move = (next: Orbit | null) => {
@@ -184,10 +192,10 @@ export class Stage {
     canvas.addEventListener("pointerdown", e => {
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    });
+    }, { signal });
     const release = (e: PointerEvent) => { pointers.delete(e.pointerId); spread = 0; };
-    canvas.addEventListener("pointerup", release);
-    canvas.addEventListener("pointercancel", release);
+    canvas.addEventListener("pointerup", release, { signal });
+    canvas.addEventListener("pointercancel", release, { signal });
     canvas.addEventListener("pointermove", e => {
       const last = pointers.get(e.pointerId);
       if (!last || !this.orbit) return;
@@ -200,11 +208,11 @@ export class Stage {
         return;
       }
       move(turn(this.orbit, e.clientX - last.x, e.clientY - last.y));
-    });
+    }, { signal });
     canvas.addEventListener("wheel", e => {
       e.preventDefault();
       if (this.orbit) move(push(this.orbit, Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 60)));
-    }, { passive: false });
+    }, { passive: false, signal });
   }
 }
 
