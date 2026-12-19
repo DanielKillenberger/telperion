@@ -43,6 +43,6 @@ describe("valley gifts", () => {
     const pose = facePose({ x: 10, y: 5, z: -4, facing: Math.PI / 2 }, carving);
     expect(pose.target).toEqual([10, 6.25, -4]);
     expect(pose.position[0]).toBeCloseTo(10);
-    expect(pose.position[2]).toBeCloseTo(-4 + 5.5);
+    expect(pose.position[2]).toBeCloseTo(-4 + 2.45);
   });
 });

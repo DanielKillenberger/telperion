@@ -27,7 +27,12 @@ const errors = [];
 async function open(browser, url, viewport) {
   const page = await browser.newPage({ viewport });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });
+  page.on('console', m => {
+    if (m.type() !== 'error') return;
+    // TFLite writes this one startup notice to stderr, even on success.
+    if (m.text() === 'INFO: Created TensorFlow Lite XNNPACK delegate for CPU.') result.modelStarts++;
+    else errors.push(`console.error: ${m.text()}`);
+  });
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
   return page;
 }
@@ -51,7 +56,7 @@ async function face(page, photo = PHOTO) {
 }
 
 const browser = await chromium.launch({ headless: true, args: FLAGS });
-const result = { stills: [], errors };
+const result = { modelStarts: 0, errors };
 try {
   await mkdir(DIR, { recursive: true });
   const page = await open(browser, GIFT_URL, { width: 1280, height: 900 });
@@ -118,7 +123,22 @@ try {
     await phone.setViewportSize({ width: 375, height: 812 });
     await phone.waitForTimeout(700);
     await shot(phone, 'phone-4-narrow');
+    await phone.getByRole('button', { name: 'Next: plant it' }).click();
+    await phone.getByRole('checkbox').check();
+    await phone.getByRole('button', { name: 'Plant my tree in the forest' }).click();
+    const link = await phone.getByRole('link', { name: 'Help me find it' }).getAttribute('href');
+    await shot(phone, 'phone-5-planted');
     await phone.close();
+    const clearing = await open(browser, new URL(link, PHONE_URL).href, { width: 390, height: 844 });
+    await clearing.waitForFunction(() => {
+      const m = window.__landscapeMetrics;
+      return m?.ready && !m.loading;
+    }, null, { timeout: 420_000, polling: 1000 });
+    await clearing.getByRole('button', { name: 'Take me there' }).click();
+    await clearing.waitForTimeout(4000);
+    await shot(clearing, 'phone-6-valley');
+    result.phoneFinder = await clearing.locator('.ls-finder').textContent();
+    await clearing.close();
   }
 } finally {
   await browser.close();

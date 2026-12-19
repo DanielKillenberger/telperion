@@ -22,7 +22,7 @@ export function PlantStep({ token, gift, stage, face, onBack, onPlanted }: {
     setBusy(true);
     setProblem(null);
     try {
-      stage.focusTrunk(face.placement);
+      stage.focusTrunk(face.placement, true);
       const snapshot = await stage.snapshot().catch(() => null);
       const map = encodeWebP(face.map!, SIDE, SIDE);
       onPlanted(await plantGift(token,

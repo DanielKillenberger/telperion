@@ -28,3 +28,6 @@ The gift preview waited over 30 seconds for a 2 GB queue slot beside the other b
 
 ## 19 Dec 2026 — Portrait proof and site build
 The 2 GB headless portrait export queued behind other Rust builds for about 90 seconds. The integrated site build waited over 30 seconds on the same queue. Both waits overlapped other work. Reserve a small local proof slot alongside cold builds.
+
+## 19 Dec 2026 — Gate process terminated
+The full gate command received SIGTERM after about three minutes. The scope ended after 224 passes with a measured 2.5 GB peak and no test failure. Restart in a dedicated user service with telperion-heavy, logging the exit independently of the calling shell.

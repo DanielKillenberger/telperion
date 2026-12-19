@@ -110,9 +110,9 @@ export function giftSpot(gift: ValleyGift): { x: number; y: number; z: number; f
 /** The pose that stands a viewer in front of a gift's face. */
 export function facePose(spot: { x: number; y: number; z: number; facing: number }, carving: Carving) {
   const height = (carving.yMin + carving.yMax) / 2;
-  const distance = 5.5;
+  const distance = Math.max(2.25, 3.5 * (carving.yMax - carving.yMin));
   return {
-    position: [spot.x + distance * Math.cos(spot.facing), spot.y + height + 0.9,
+    position: [spot.x + distance * Math.cos(spot.facing), spot.y + height + distance * 0.12,
       spot.z + distance * Math.sin(spot.facing)] as [number, number, number],
     target: [spot.x, spot.y + height, spot.z] as [number, number, number],
   };

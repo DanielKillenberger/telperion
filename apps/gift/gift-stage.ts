@@ -77,6 +77,8 @@ export class Stage {
     this.growth?.free();
     this.growth = null;
     this.moved = false;
+    this.uncarve();
+    this.renderer.setScene("{}");
     const growth = this.renderer.beginGrowth(wire(family));
     this.growth = growth;
     const age = Math.round(family.age);
@@ -121,14 +123,20 @@ export class Stage {
   uncarve() { this.renderer.clearTrunkCarving(); }
 
   /** Stands the camera in front of the face, close enough to read it. */
-  focusTrunk(p: Placement) {
+  focusTrunk(p: Placement, certificate = false) {
     const trunk = JSON.parse(this.renderer.trunkAt(p.height)) as { x: number; z: number; radius: number } | null;
     if (!trunk) return;
+    // A low side light across the blade marks, even under a dense crown.
+    this.renderer.setScene(JSON.stringify({
+      sunAzimuth: (480 - p.angle * 180 / Math.PI) % 360, sunElevation: 16,
+      skyZenithRed: 0.46, skyZenithGreen: 0.5, skyZenithBlue: 0.56,
+      skyHorizonRed: 0.74, skyHorizonGreen: 0.76, skyHorizonBlue: 0.8,
+    }));
     // On a tall screen the view is narrower and the sheet covers its lower
     // half: stand back a little and look below the face to lift it clear.
     const tall = this.canvas.height > this.canvas.width;
     const distance = Math.max(0.65, p.size * 1.95 + trunk.radius) * (tall ? 1.65 : 1);
-    const lift = tall ? 0.22 * distance : 0;
+    const lift = tall && !certificate ? 0.16 * distance : 0;
     const target: Point = [trunk.x, p.height - lift, trunk.z];
     const eye: Point = [target[0] + distance * Math.cos(p.angle), p.height - lift + distance * 0.12,
       target[2] + distance * Math.sin(p.angle)];
