@@ -218,3 +218,49 @@ fn stem_field_preserves_counts_through_pair_fade() {
     );
     assert_eq!(allocations(&spans[4..], 0, 20).collect::<Vec<_>>(), [20]);
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn tiny_flat_broad_leaves_keep_five_copies_without_needle_tiling() {
+    use crate::pipeline::{
+        foliage::build_element,
+        grow::{
+            foliage_pack::SprayAxis,
+            spray::{build_composite_spray, element_optical_area},
+        },
+    };
+    let traits = crate::presets::Preset::YoshinoCherry
+        .parameters()
+        .traits
+        .to_traits();
+    let blade = ElementParams {
+        length: 0.010,
+        width: 0.007,
+        section_roundness: 0.,
+        scale_appress: 0.,
+        ..Default::default()
+    };
+    let base = build_element(blade).unwrap();
+    let ratio = SHOOTLET_TARGET_AREA / element_optical_area(&base);
+    assert!(ratio > 12.);
+    let indices = base.indices.len();
+    let (spray, run) = build_composite_spray(
+        base,
+        SHOOTLET_TARGET_AREA,
+        &traits,
+        blade.scale_appress,
+        0.,
+        None,
+        1.,
+        0.,
+    )
+    .unwrap();
+    spray.validate().unwrap();
+    assert_eq!(spray.indices.len(), 5 * indices);
+    assert!(run > 0.);
+    assert_eq!(SprayAxis::new(run, ratio, 1.).tile_share, 0.);
+    assert_eq!(
+        plan_spray_metrics(blade, 1, 0.),
+        (0.002, 0.032 * 5. + blade.length * 1.15)
+    );
+}
