@@ -25,7 +25,11 @@ export async function openSession(env: Env, id: string, direct: unknown) {
   const signal = AbortSignal.timeout(35_000);
   let response: Response;
   try {
-    response = await fetch("https://platform.chnl.dev/v1/sessions", {
+    const broker = new URL(env.CHNL_PLATFORM_URL || "https://platform.chnl.dev");
+    const local = env.LOCAL_DEV === "true" && ["localhost", "127.0.0.1", "[::1]"].includes(broker.hostname);
+    if (broker.protocol !== "https:" && !(local && broker.protocol === "http:"))
+      throw new Error("Invalid broker origin");
+    response = await fetch(broker.origin + "/v1/sessions", {
       method: "POST", redirect: "error", signal,
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify({

@@ -11,6 +11,7 @@ interface Statement {
 export interface Env {
   CHNL_PLATFORM_TOKEN?: string;
   CHNL_PLATFORM_DESK?: string;
+  CHNL_PLATFORM_URL?: string;
   DB: { prepare(sql: string): Statement; batch(statements: Statement[]): Promise<Result[]> };
   THUMBS: {
     put(key: string, data: Uint8Array): Promise<unknown>;

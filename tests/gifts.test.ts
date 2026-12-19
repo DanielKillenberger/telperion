@@ -199,6 +199,21 @@ describe("gift sessions", () => {
     expect(JSON.stringify(lib.sql.prepare("SELECT * FROM gifts").all())).not.toContain(channelUrl);
   });
 
+  it("allows an HTTP rehearsal broker only on loopback in local dev", async () => {
+    const lib = local({ ...platform, CHNL_PLATFORM_URL: "http://127.0.0.1:8787/" });
+    const gift = await minted(lib);
+    const fetch = vi.fn(async () => Response.json(ready, { status: 201 }));
+    vi.stubGlobal("fetch", fetch);
+    expect((await session(lib, gift.token)).status).toBe(200);
+    expect(fetch).toHaveBeenCalledWith("http://127.0.0.1:8787/v1/sessions", expect.anything());
+    lib.env.LOCAL_DEV = undefined;
+    expect((await session(lib, gift.token)).status).toBe(503);
+    lib.env.LOCAL_DEV = "true";
+    lib.env.CHNL_PLATFORM_URL = "http://example.com";
+    expect((await session(lib, gift.token)).status).toBe(503);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it.each([403, 429, 503, 504])("handles %s without leaking upstream text or falling back", async status => {
     const lib = local(platform);
     const gift = await minted(lib);
