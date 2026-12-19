@@ -122,8 +122,8 @@ fn digest(g: &GrowthSession) -> u64 {
 }
 
 /// Every dormant shipped preset leaves `apicalRelax` at zero, where the year's
-/// traits are the tree's own. The digests were measured on 4e2cec761, before the
-/// row existed, at an age by which no tree's clear height has passed the 4.2 m
+/// traits are the tree's own. The unified shoot digests use ages at which no
+/// tree's clear height has passed the 4.2 m
 /// the old ceiling held it to. `OregonWhiteOak` adopts `apicalRelax = 1.0` and
 /// PR #238 wires 463–465 in `oak-crown-botanical-silhouette`.
 #[test]
@@ -139,16 +139,15 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
     }
 }
 
-// Re-pinned after `across-seed-botanical-diversity` (5 botanical-cause levers;
-// N=16 species means remain calibrated to master while 1D `drive` collapse is broken).
+// Structural pins after diameter-scaled self-weight.
 const PINS: [(Preset, u32, u64); 7] = [
-    (Preset::Ordinary, 80, 0x81e5_da4b_a83c_53b9),
-    (Preset::NorwaySpruce, 80, 0xe9cf_eac5_fb46_5b11),
-    (Preset::EuropeanBeech, 60, 0x6976_2f5f_d313_2620),
-    (Preset::SilverBirch, 40, 0xda17_a264_5d09_025d),
+    (Preset::Ordinary, 80, 0xd68f_a8d2_4d9e_6ce7),
+    (Preset::NorwaySpruce, 80, 0x40ba_01e8_2e78_d5fc),
+    (Preset::EuropeanBeech, 60, 0xdadf_5a3a_6bff_dfae),
+    (Preset::SilverBirch, 40, 0xbd41_db62_48b7_f471),
     (Preset::DatePalm, 80, 0xcc98_244b_04ff_9acd),
-    (Preset::Telperion, 80, 0xf5e5_7d4f_ccdb_2faf),
-    (Preset::Laurelin, 80, 0x926f_7739_3210_f4db),
+    (Preset::Telperion, 80, 0x2392_10ec_ab6e_15c5),
+    (Preset::Laurelin, 80, 0x90c7_e37f_dffe_d03b),
 ];
 
 /// The upper third of a mature crown widens against its height with every
@@ -261,19 +260,19 @@ fn all_twelve_presets_leave_decurrent_rows_dormant() {
             assert_eq!(got.to_bits(), expected.to_bits(), "{preset:?} at z={z}");
         }
     }
-    // Pin the four post-fn-384 presets alongside the eight in `PINS`, with all three new rows at 0.0.
+    // Pin the four post-fn-384 presets alongside the seven in `PINS`, with all three new rows at 0.0.
     for (preset, age, expected) in NEWER_PINS {
         let g = grown(traits(preset), age);
         assert_eq!(digest(&g), expected, "{preset:?} at {age}");
     }
 }
 
-// Re-pinned after `across-seed-botanical-diversity`.
+// Structural pins after diameter-scaled self-weight.
 const NEWER_PINS: [(Preset, u32, u64); 4] = [
-    (Preset::ScotsPine, 60, 0x16b6_1cb6_7900_f663),
-    (Preset::JapaneseMaple, 40, 0xd1bc_68d8_f177_1d6a),
-    (Preset::WeepingWillow, 40, 0x2c90_350e_35e8_26b8),
-    (Preset::YoshinoCherry, 40, 0xd363_75d7_f3e3_dc48),
+    (Preset::ScotsPine, 60, 0x5077_8c97_7b68_718d),
+    (Preset::JapaneseMaple, 40, 0x8caa_e61f_e1ba_a6b8),
+    (Preset::WeepingWillow, 40, 0x04f4_f1bf_d36e_0e6c),
+    (Preset::YoshinoCherry, 40, 0xf30f_629b_42a0_ad72),
 ];
 
 /// R1–R3 follow their continuous curves at fine resolution and act monotonically
@@ -467,6 +466,9 @@ fn synthetic_decurrent_oak_family() -> crate::Family {
     let mut fam = Preset::OregonWhiteOak.parameters();
     let f = &mut fam.traits.form;
     f.height_scale = 200.0;
+    // Isolate decurrent development from the now structural twig load.
+    f.twig_droop_lo = 0.;
+    f.twig_droop_hi = 0.;
     f.shoot_max_m = 1.78;
     f.apical_control = 0.38;
     f.branch_readiness = 1.65;

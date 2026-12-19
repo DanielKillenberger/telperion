@@ -180,7 +180,7 @@ pub(super) fn leaf_persistence(traits: &Traits) -> f64 {
 #[inline]
 pub(super) fn node_spacing(traits: &Traits) -> f64 {
     let p = leaf_persistence(traits);
-    0.069 + p * (0.28 - 0.076 * p)
+    0.069 + p * (0.36 - 0.156 * p)
 }
 
 /// How far a shoot's wood crooks from one short internode to the next,

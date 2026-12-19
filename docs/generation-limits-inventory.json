@@ -2575,6 +2575,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". max ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A positive shoot retains one basal needle even when no complete needle interval fits."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
     "reason": "Normalize the opposite leaf share for both blade sizes."

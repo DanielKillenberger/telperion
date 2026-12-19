@@ -1,7 +1,7 @@
 //! Generalized real-scale composite foliage spray builder (`fn-384`).
 //! Tiles needle-scale elements (`ratio > 7.5`) into a 3D conifer frond, and groups
 //! broadleaf blades (`k = round(ratio)` in `1..=5`) at `traits.phyllotaxis_rad`
-//! flattened by `twig_plagiotropy` so foliage renders at near-1x botanical scale,
+//! flattened by inherited fine-shoot planarity so foliage renders at near-1x botanical scale,
 //! one instance per composite shootlet. Zero species branches.
 
 use super::rng::{key_mix, unit_f64};
@@ -531,7 +531,8 @@ fn build_conifer_frond(
     let len = fit * shoot_len;
     // Keep the spiral's identities as stations pair. The last fractional
     // blade dwindles to zero before it leaves the shoot.
-    let spiral = ((100.0 + 44.0 * d_c) * fit).round();
+    // A shoot shorter than a needle interval still has its basal blade.
+    let spiral = ((100.0 + 44.0 * d_c) * fit).round().max(1.);
     let pairs = (len / 0.009).round() + 1.;
     let count = spiral + opp * (2. * pairs - spiral);
     // Like axillary flush, omit fractional growth below float resolution.
@@ -960,10 +961,7 @@ pub fn build_composite_spray(
     if k <= 1 {
         return Ok((base, 0.));
     }
-    let base_planarity = traits
-        .lateral_planarity
-        .max(traits.twig_plagiotropy)
-        .clamp(0.0, 1.0);
+    let base_planarity = traits.fine_planarity(1.).clamp(0.0, 1.0);
     let planarity = if spray_flatten == 0.0 {
         base_planarity
     } else {

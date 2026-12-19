@@ -965,7 +965,6 @@ fn grow_shoot(
                     1
                 };
             }
-            // A short primary's forks bear most of its sprays.
             if b.floor > fork.radius {
                 continue;
             }
@@ -986,8 +985,6 @@ fn bloom_tip(tree: &mut Tree, node: u32, share: f64) -> Result<()> {
 
 /// Append carried light-guided meso-twigs to `tree` and return the `CarriedCrown` for Stage 4.
 /// Below the detail floor a primary has one straight bearing edge.
-/// Short primaries retain their joints and the forks seated on them, so
-/// spray eligibility stays the same.
 /// Dropping whole shoots would thin the crown before prefix selection.
 #[allow(clippy::too_many_arguments)]
 pub fn append_carried_twigs(

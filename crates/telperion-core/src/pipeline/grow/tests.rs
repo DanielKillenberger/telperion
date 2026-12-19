@@ -491,6 +491,21 @@ fn incremental_growth_session_and_within_year_unfolding() {
         {
             late_idx_by_id.insert(node.identity, ni);
         }
+        // A segment's contiguous identity offsets include both regular
+        // stations and inserted buds. Their emitted order follows the wood.
+        let stations = |key: u64| {
+            let mut ids: Vec<_> = (1..)
+                .map_while(|offset| {
+                    late_idx_by_id
+                        .get(&crate::tree::NodeIdentity::lineage(
+                            key.wrapping_add(offset),
+                        ))
+                        .copied()
+                })
+                .collect();
+            ids.sort_unstable();
+            ids
+        };
         let mut checked_same_year_pairs = 0usize;
         let mut interior_anchored: Vec<(crate::math::Vec3, crate::math::Vec3)> = Vec::new();
         for (i, s) in core.arena().segs.iter().enumerate() {
@@ -502,28 +517,13 @@ fn incremental_growth_session_and_within_year_unfolding() {
             if par.birth_year != 12 {
                 continue;
             }
-            let Some(&ci) =
-                late_idx_by_id.get(&crate::tree::NodeIdentity::lineage(s.key.wrapping_add(1)))
-            else {
+            let child = stations(s.key);
+            let Some(&ci) = child.first() else {
                 continue;
             };
-            let par_steps = if par.length > 0.25 { 2u64 } else { 1u64 };
-            let Some(&p_tip_idx) = late_idx_by_id.get(&crate::tree::NodeIdentity::lineage(
-                par.key.wrapping_add(par_steps),
-            )) else {
-                continue;
-            };
-            let p_tip = t_late.nodes[p_tip_idx].position;
-            let (p_p0, p_mid_opt) = if par_steps == 2 {
-                let p_mid_idx =
-                    late_idx_by_id[&crate::tree::NodeIdentity::lineage(par.key.wrapping_add(1))];
-                (
-                    t_late.nodes[p_mid_idx].position * 2.0 - p_tip,
-                    Some((p_mid_idx, t_late.nodes[p_mid_idx].position)),
-                )
-            } else {
-                (to_yup(sagged.bases[pu]), None)
-            };
+            let parent = stations(par.key);
+            let p_tip = t_late.nodes[*parent.last().unwrap()].position;
+            let p_p0 = t_late.nodes[t_late.nodes[parent[0]].parent.unwrap() as usize].position;
             let pv_actual = p_tip - p_p0;
             let actual_len2 = pv_actual.dot(pv_actual);
             if actual_len2 <= 1e-9 {
@@ -531,13 +531,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
             }
             // Check the ACTUAL rendered parent node linked by `c_node.parent`.
             let c_node = &t_late.nodes[ci];
-            let c_steps = if s.length > 0.25 { 2u64 } else { 1u64 };
-            let c_tip_pos = late_idx_by_id
-                .get(&crate::tree::NodeIdentity::lineage(
-                    s.key.wrapping_add(c_steps),
-                ))
-                .map(|&idx| t_late.nodes[idx].position)
-                .unwrap_or(c_node.position);
+            let c_tip_pos = t_late.nodes[*child.last().unwrap()].position;
             let par_node_pos = t_late.nodes[c_node.parent.unwrap() as usize].position;
             let t_par_link = (par_node_pos - p_p0).dot(pv_actual) / actual_len2;
             let proj_par = p_p0 + pv_actual * t_par_link;
@@ -546,34 +540,28 @@ fn incremental_growth_session_and_within_year_unfolding() {
                 (-1e-4..=1.0 + 1e-4).contains(&t_par_link) && perp_par < 1e-4,
                 "actual child parent node must lie on shortened parent span (t={t_par_link:.4}, perp={perp_par:.6})"
             );
-            // When an interior node on a 2-step parent is strictly nearer than the
-            // parent tip, assert the EXACT interior parent identity was selected.
-            if let Some((p_mid_idx, p_mid_pos)) = p_mid_opt {
-                if c_node.shoot.bud_fate == crate::tree::BudFate::Lateral {
-                    let pv_full = to_yup(sagged.tips[pu]) - to_yup(sagged.bases[pu]);
-                    let full_len2 = pv_full.dot(pv_full);
-                    if full_len2 > 1e-9 {
-                        let t_on_par = ((to_yup(sagged.bases[i]) - to_yup(sagged.bases[pu]))
-                            .dot(pv_full)
-                            / full_len2)
-                            .clamp(0.0, 1.0);
-                        let p0_intended = p_p0 + pv_full * t_on_par;
-                        let d_mid = (p_mid_pos - p0_intended).length();
-                        let d_tip = (p_tip - p0_intended).length();
-                        if d_mid + 1e-5 < d_tip {
-                            assert_eq!(
-                                c_node.parent,
-                                Some(p_mid_idx as u32),
-                                "interior lateral bud must anchor to nearer interior node, not parent tip"
-                            );
-                            interior_anchored.push((p_mid_pos, c_tip_pos));
-                        }
-                    }
-                }
+            let pv_full = to_yup(sagged.tips[pu]) - to_yup(sagged.bases[pu]);
+            let fraction = ((to_yup(sagged.bases[i]) - to_yup(sagged.bases[pu])).dot(pv_full)
+                / pv_full.length_squared())
+            .clamp(0., 1.);
+            let intended = p_p0 + pv_full * fraction;
+            let distance = |idx: usize| t_late.nodes[idx].position.distance(intended);
+            let nearest = parent
+                .iter()
+                .copied()
+                .min_by(|&a, &b| distance(a).total_cmp(&distance(b)))
+                .unwrap();
+            assert_eq!(
+                c_node.parent,
+                Some(nearest as u32),
+                "bud must use its nearest emitted parent station"
+            );
+            if distance(nearest) + 1e-5 < p_tip.distance(intended) {
+                assert_eq!(c_node.shoot.bud_fate, crate::tree::BudFate::Lateral);
+                interior_anchored.push((par_node_pos, c_tip_pos));
             }
             let step_dist = (c_node.position - par_node_pos).length();
-            let par_step_len = actual_len2.sqrt() / (par_steps as f64);
-            let max_reach = s.length + par_step_len + 1e-3;
+            let max_reach = s.length + 1e-3;
             assert!(
                 step_dist <= max_reach,
                 "rendered child segment ({step_dist:.4} m) exceeds shortened reach ({max_reach:.4} m)"

@@ -15,19 +15,19 @@ use crate::presets::{Family, Preset};
 use std::f64::consts::PI;
 
 const ALL_PRESETS: [(Preset, u64); 12] = [
-    // Exact FNV-1a digests measured on origin/master (98fd21bf0) at seed=7, age=15.
-    (Preset::Ordinary, 10_712_184_622_232_634_377),
-    (Preset::OregonWhiteOak, 1_438_326_298_622_939_241),
-    (Preset::NorwaySpruce, 9_751_203_886_564_445_780),
-    (Preset::ScotsPine, 14_960_079_878_800_153_517),
-    (Preset::JapaneseMaple, 16_431_258_830_267_772_580),
-    (Preset::EuropeanBeech, 16_503_371_260_649_763_315),
-    (Preset::SilverBirch, 5_913_746_653_504_994_604),
-    (Preset::WeepingWillow, 15_983_047_595_096_618_410),
+    // Exact FNV-1a digests measured on the unified shoot law at seed=7, age=15.
+    (Preset::Ordinary, 6_621_190_168_853_615_092),
+    (Preset::OregonWhiteOak, 15_452_031_262_741_844_481),
+    (Preset::NorwaySpruce, 2_697_911_049_183_054_150),
+    (Preset::ScotsPine, 2_073_662_518_393_144_719),
+    (Preset::JapaneseMaple, 5_806_646_316_987_787_633),
+    (Preset::EuropeanBeech, 10_760_757_391_705_514_266),
+    (Preset::SilverBirch, 6_975_018_794_887_623_515),
+    (Preset::WeepingWillow, 15_148_693_871_972_748_951),
     (Preset::DatePalm, 17_881_670_678_458_836_771),
-    (Preset::YoshinoCherry, 17_369_519_271_257_741_071),
-    (Preset::Telperion, 4_316_068_453_471_492_721),
-    (Preset::Laurelin, 14_947_347_748_303_057_950),
+    (Preset::YoshinoCherry, 9_048_708_482_264_101_598),
+    (Preset::Telperion, 14_687_178_664_928_271_723),
+    (Preset::Laurelin, 16_831_208_302_830_190_382),
 ];
 
 pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
@@ -288,7 +288,7 @@ fn structs_unchanged_and_all_presets_dormant_at_zero() {
         assert_eq!(
             digest(&g1.arena),
             base_digest,
-            "{preset:?} diverged from origin/master (98fd21bf0)"
+            "{preset:?} diverged from the unified shoot law"
         );
         assert!(g1.max_eps_flow < 1e-9 && g1.max_eps_stock < 1e-9);
     }

@@ -363,7 +363,6 @@ fn reduced_spruce_keeps_the_crown_density_before_prefix_thinning() {
             };
             let full = draw(0., 1.).len() as f64;
             let coarse = draw(0.014, 1.).len() as f64;
-            eprintln!("density {reach} {fork} {age}: {full} {coarse}");
             let thinned = draw(0.014, 0.3);
             let implied = thinned.len() as f64 / f64::from(thinned.source_prefix);
             // The prefix is an `f32`: its rounding moves the count it
@@ -710,4 +709,17 @@ fn coarse_spruce_bears_directly_on_structural_wood() {
             );
         }
     }
+}
+
+#[test]
+fn a_short_persistent_spray_keeps_its_basal_needle() {
+    let mut f = Preset::NorwaySpruce.parameters();
+    f.age = 8.;
+    f.skeleton.seed = 101;
+    f.traits.form.shoot_max_m = 0.05;
+    f.traits.form.twig_reach_m = 0.05;
+    f.traits.wood.leaf_years = 0.5;
+    f.traits.wood.p_max = 5.;
+    let built = pipeline::build(&f, Request::drawn()).unwrap();
+    assert!(!built.outputs.element.unwrap().positions.is_empty());
 }

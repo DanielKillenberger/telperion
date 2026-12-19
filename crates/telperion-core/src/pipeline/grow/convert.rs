@@ -745,8 +745,11 @@ fn convert_parts(
         // distance so the rendered run exits directly from its collar station
         // regardless of parent lean or sprout length.
         let basal_anchor = has_reiter && is_basal_birth[i];
-        let lateral_anchor =
-            !basal_anchor && s.parent != u32::MAX && station_count[s.parent as usize] > 0;
+        // A continuation already owns the tip, even after a basal collar moved.
+        let lateral_anchor = !basal_anchor
+            && s.parent != u32::MAX
+            && station_count[s.parent as usize] > 0
+            && pose.bases[i] != pose.tips[s.parent as usize];
         if (is_lateral && shifted || basal_anchor || lateral_anchor) && s.parent != u32::MAX {
             let pu = s.parent as usize;
             let first = seg_first_node[pu];
