@@ -49,3 +49,23 @@ Upgrade the `/gift/<token>` tree designer from the offline keyword stub (`librar
    - `scripts/gift-agent.test.mjs`: stubbed `GIFT_CODEX_BIN` end-to-end tests verifying argv, empty cwd, stripped secret env vars, allowlisted MCP URL enforcement, fail-closed rejection of malicious MCP URLs/session codes, multi-turn history forwarding, and offline mode (`GIFT_DESIGNER_MODE=offline`).
 5. Live browser harness proof on `/gift/<token>` verifies WebGPU rendering, live MCP session connection + `capture_view` / `apply_patch` execution against the live gift canvas, and clean draft/carving persistence (per `AGENTS.md`).
 6. Cross-family code review (`gemini-4-neon` on Piniburger) and security review pass with 0 open findings, and PR is opened (do not merge without explicit merge consent).
+
+## Decision Context
+
+Main Codex uses gpt-6.3-astra per operator selection. The host confirmed the
+existing relay WebSocket path is the only URL exception. Use Studio's
+`set_view` and `capture_view` camera arguments. The desk runner strips the
+environment, so operator flags select its dedicated Codex home, executable,
+model, offline mode and loopback access. Disable transcript forwarding.
+The server rebuilds a live turn from the preset so resets persist even when
+the species is unchanged. The renderer and public relay protocol stay unchanged.
+
+See the [verification summary](../evidence/wire-codex-astra-6-3-through-live-telperion-mcp-for-visual/RESULT.md).
+
+## Friction
+
+The session browser had no WebGPU adapter. The headless Vulkan fallback and
+scripted peer took about two minutes to set up. An adapter-enabled session
+browser would save the switch. The first queued gate received SIGTERM after
+3m22s at 2.6 GB peak memory. A persistent user service kept the same queue
+and limits through the next run. Both are local harness observations.

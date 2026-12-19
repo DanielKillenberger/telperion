@@ -6,6 +6,7 @@
  * their face, and photographed once for the certificate. The renderer
  * draws; this holds the frame loop, the orbit and the growth run.
  * ------------------------------------------------------------------ */
+import type { Submitted, View } from "@telperion/render";
 import { WebRenderer, type WebGrowth } from "@telperion/render/bindings";
 import { loadModule } from "@telperion/render/module";
 import { eyeOf, orbitOf, push, scale, turn, type Orbit, type Point } from "@telperion/render/orbit";
@@ -35,11 +36,14 @@ export function carvingOf(p: Placement, radius: number): Carving {
 }
 
 export class Stage {
-  private orbit: Orbit | null = null;
+  stats: Submitted | null = null;
+  view: View = "whole";
+  orbit: Orbit | null = null;
   private moved = false;
   private run = 0;
   private growth: WebGrowth | null = null;
   private looping = true;
+  private pending?: { draw(): void; fail(): void };
   private readonly input = new AbortController();
   private readonly resize = new ResizeObserver(() => {
     fit(this.canvas);
@@ -49,7 +53,11 @@ export class Stage {
   private constructor(readonly canvas: HTMLCanvasElement, readonly renderer: WebRenderer) {
     const loop = () => {
       if (!this.looping) return;
-      try { this.renderer.frame(); } catch { /* a lost device stops drawing; the page says so on its next call */ }
+      try {
+        if (this.pending) this.renderer.requestRedraw();
+        this.renderer.frame();
+        if (this.pending && this.renderer.drewFrame()) this.pending.draw();
+      } catch { this.pending?.fail(); }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -70,6 +78,7 @@ export class Stage {
 
   dispose() {
     this.looping = false;
+    this.pending?.fail();
     this.resize.disconnect();
     this.input.abort();
     this.run++;
@@ -93,7 +102,7 @@ export class Stage {
       for (const at of year < 4 ? [year - 0.5, year] : [year]) {
         if (run !== this.run) return false;
         this.renderer.growTo(growth, at);
-        this.renderer.drawUnfolding(growth, at);
+        this.stats = JSON.parse(this.renderer.drawUnfolding(growth, at));
         if (!this.moved && (year < 8 || year % 3 === 0 || year === age)) this.frameTree();
         onYear?.(year);
         await nextFrame();
@@ -105,8 +114,45 @@ export class Stage {
   /** Shows `family` at its age at once: a returning visitor's tree. */
   show(family: Family) {
     this.run++;
-    this.renderer.setTree(wire(family));
+    this.stats = JSON.parse(this.renderer.setTree(wire(family)));
     this.frameTree();
+  }
+
+  /** The recipient always returns to the whole, uncarved tree after inspection. */
+  designView() {
+    this.uncarve();
+    this.renderer.setScene("{}");
+    if (this.view !== "whole") this.setView("whole");
+    else this.frameTree();
+  }
+
+  look(orbit: Orbit) {
+    this.orbit = orbit;
+    this.place();
+  }
+
+  setView(view: View) {
+    this.renderer.setView(view);
+    this.view = view;
+    this.frameTree();
+  }
+
+  capture(encode: (canvas: HTMLCanvasElement) => string) {
+    // A submit can still be in flight. Read inside the frame that
+    // actually drew, before the browser presents its swapchain.
+    this.pending?.fail();
+    return new Promise<string>((resolve, reject) => {
+      const clear = () => { clearTimeout(timer); this.pending = undefined; };
+      const fail = () => { clear(); reject(Error("capture-unavailable")); };
+      const timer = setTimeout(fail, 4500);
+      this.pending = {
+        draw: () => {
+          clear();
+          try { resolve(encode(this.canvas)); } catch (error) { reject(error); }
+        },
+        fail,
+      };
+    });
   }
 
   frameTree() {

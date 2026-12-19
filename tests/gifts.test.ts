@@ -3,6 +3,8 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { offline } from "../apps/gift/gift-design";
+import { PARAMETERS } from "../src/browser/parameters.generated";
+import { designWindow, nextSeed } from "../library/gift-rows";
 import { MAX_TURNS } from "../library/gifts";
 import { designFromWords } from "../library/gift-words";
 import { CATALOGUE } from "../src/browser/presets.generated";
@@ -128,23 +130,43 @@ describe("designing in words", () => {
   it("refuses oversized and invalid designs", async () => {
     const lib = local();
     const gift = await minted(lib);
-    for (const design of [{}, { rows: [null] }, { species: "no such tree" }, { newSpecimen: "yes" }])
+    for (const design of [{}, { seed: -1 }, { seed: 1.2 }, { seed: 2 ** 32 }, { rows: [null] }, { species: "no such tree" }, { newSpecimen: "yes" }])
       expect((await draft(lib, gift.token, { revision: 0, design })).status).toBe(400);
-    expect((await draft(lib, gift.token, { words: "x".repeat(5000) })).status).toBe(413);
+    expect((await draft(lib, gift.token, { words: "x".repeat(16384) })).status).toBe(413);
+  });
+
+  it("keeps catalogue bounds, blocks wood and persists explicit u32 seeds across rich drafts", async () => {
+    for (const row of PARAMETERS)
+      expect(designWindow(row.path)).toEqual(row.path.startsWith("/traits/wood/") ? undefined : [row.low, row.high]);
+    const lib = local(), { token } = await minted(lib);
+    const rows = Array.from({ length: 160 }, () => ({ path: "/surface/cambialFluting", value: 0.42 }));
+    rows.push({ path: "/traits/wood/rhoDry", value: 501 });
+    const response = await draft(lib, token, { revision: 0, design: { seed: 0, newSpecimen: true, rows } });
+    expect(response.status).toBe(200);
+    const saved = await (await lib.call("gifts/" + token)).json();
+    expect(saved.family.surface.cambialFluting).toBe(0.42);
+    expect(saved.family.traits.wood).toEqual(CATALOGUE.find(e => e.id === saved.species)!.family.traits.wood);
+    expect(saved.family.skeleton.seed).toBe(0);
+    const max = await draft(lib, token, { revision: 1, design: { seed: 0xffffffff } });
+    expect((await max.json()).seed).toBe(0xffffffff);
+    const another = await draft(lib, token, { revision: 2, design: { newSpecimen: true } });
+    expect((await another.json()).seed).toBe(nextSeed(0xffffffff));
   });
 
   it("rechecks even a direct draft, saving only admitted rows and its own seed", async () => {
     const lib = local();
     const gift = await minted(lib);
     const first = await (await lib.call("gifts/" + gift.token)).json();
-    const design = { species: "japanese-maple", age: 500, seed: -1,
-      rows: [{ path: "/material/barkRed", value: 7 }, { path: "/traits/wood/density", value: 1 },
+    const design = { species: "japanese-maple", age: 500,
+      rows: [{ path: "/age", value: 500 }, { path: "/skeleton/seed", value: 99 },
+        { path: "/canopy/clumpSystemOrder", value: 1e20 }, { path: "/material/barkRed", value: 7 }, { path: "/traits/wood/density", value: 1 },
         { path: "/element/lobeCount", value: 4.6 }, { path: "/canopy/size", value: "big" }] };
     const designed = await (await draft(lib, gift.token, { design, revision: 0, clue: "Rot im Tal." })).json();
     expect(designed).toMatchObject({ species: "japanese-maple", clue: "Rot im Tal.", seed: first.seed });
     const maple = CATALOGUE.find(e => e.id === "japanese-maple")!.family;
     expect(designed.family.age).toBe(maple.age);
     expect(designed.family.material.barkRed).toBe(maple.material.barkRed);
+    expect(designed.family.canopy.clumpSystemOrder).toBe(maple.canopy.clumpSystemOrder);
     expect(designed.family.canopy.size).toBe(maple.canopy.size);
     expect(designed.family.element.lobeCount).toBe(5);
     expect((await draft(lib, gift.token, { revision: 1, carving })).status).toBe(200);

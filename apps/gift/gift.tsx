@@ -11,6 +11,7 @@ import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { decodeMap } from "./face";
 import type { Designer } from "./chnl-client";
+import { giftRelay } from "./gift-mcp";
 import { offline } from "./gift-design";
 import { GiftError, loadGift, saveDraft, startSession, tokenOf, type GiftState } from "./gift-api";
 import { FaceStep, type Face } from "./gift-face";
@@ -66,6 +67,12 @@ function DesignStep({ gift, busy, reply, reconnect, onDesign, onNext }: {
 }
 
 function GiftPage({ token }: { token: string }) {
+  const relay = useRef<ReturnType<typeof giftRelay> | null>(null);
+  const live = useRef(false);
+  function closeRelay() {
+    relay.current?.close();
+    relay.current = null;
+  }
   const designer = useRef<Designer | null>(null);
   const [disconnected, setDisconnected] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -106,12 +113,11 @@ function GiftPage({ token }: { token: string }) {
         if (map && !gone) stage.renderer.setTrunkCarving(map, c.yMin, c.yMax, c.yaw, c.halfAngle, c.relief, c.burn);
       }
     })();
-    return () => { gone = true; designer.current?.close(); stage?.dispose(); stageRef.current = null; };
+    return () => { gone = true; closeRelay(); designer.current?.close(); stageRef.current?.dispose(); stageRef.current = null; };
   }, [token]);
 
   async function connect() {
     if (designer.current) return designer.current;
-    setBusy("Connecting to your tree designer…");
     const direct = invite;
     invite = null;
     const session = direct !== null ? { mode: "chnl" as const, channelUrl: direct } : await startSession(token);
@@ -119,9 +125,12 @@ function GiftPage({ token }: { token: string }) {
       ? { ask: async (state: GiftState, words: string) => offline(state, words), close() {} }
       : await (await import("./chnl-client")).join(session.channelUrl, () => {
         designer.current = null;
+        closeRelay();
         setDisconnected(true);
         setReply("Designer disconnected. Reconnect to keep designing.");
       });
+    if (!stageRef.current) { client.close(); throw Error("Closed"); }
+    live.current = session.mode === "chnl";
     designer.current = client;
     setDisconnected(false);
     return client;
@@ -129,26 +138,45 @@ function GiftPage({ token }: { token: string }) {
 
   async function design(words?: string) {
     if (!gift || busy) return false;
+    setBusy("Connecting to your tree designer…");
     try {
       const client = await connect();
+      const stage = stageRef.current!;
+      if (live.current) relay.current ??= giftRelay(stage, gift, setBusy);
+      const mcp = await relay.current?.begin();
       if (!words) {
+        relay.current?.finish();
         setReply("Connected. Tell me what to grow.");
         return true;
       }
       setBusy("Listening…");
-      const answer = await client.ask(gift, words);
+      const answer = await client.ask(gift, words, mcp);
+      const edited = relay.current?.finish();
+      if (!edited) closeRelay();
       const next = await saveDraft(token, {
-        revision: gift.revision, design: answer.design, clue: answer.clue,
+        revision: gift.revision, design: edited ?? answer.design, clue: answer.clue,
       });
       setGift(next);
       setReply(answer.reply);
-      const stage = stageRef.current;
-      if (stage && next.family) {
+      if (!edited && next.family) {
         setBusy("Growing… year 1");
         await stage.grow(next.family, year => setBusy(`Growing… year ${year} of ${next.family!.age}`));
       }
       return true;
     } catch (e) {
+      closeRelay();
+      const stage = stageRef.current;
+      if (gift.family) stage?.show(gift.family);
+      else if (stage?.stats) {
+        // A failed first edit has no saved tree to redraw. Open a clean meadow.
+        stage.dispose();
+        stageRef.current = null;
+        try {
+          const empty = await Stage.open(stage.canvas);
+          if (canvasRef.current) stageRef.current = empty;
+          else empty.dispose();
+        } catch (error) { setGpu(String(error)); }
+      }
       if (!designer.current) setDisconnected(true);
       setReply(e instanceof GiftError ? e.message : "The tree could not grow. Try again.");
       if (e instanceof GiftError && e.status === 409) location.reload();
@@ -184,13 +212,13 @@ function GiftPage({ token }: { token: string }) {
       {busy && <div className="gift-busy" role="status">{busy}</div>}
       {planted ? <Certificate gift={gift} /> : step === "design"
         ? <DesignStep gift={gift} busy={busy} reply={reply} onDesign={design}
-            reconnect={disconnected ? () => void design() : null} onNext={() => setStep("face")} />
+            reconnect={disconnected ? () => void design() : null} onNext={() => { closeRelay(); setStep("face"); }} />
         : step === "face"
           ? <>
               {saveError && <div className="gift-busy" role="alert">{saveError}</div>}
               <div inert={!!busy}>
                 <FaceStep stage={stageRef.current!} face={face} onFace={setFace}
-                  onBack={() => setStep("design")} onNext={finishCarving} />
+                  onBack={() => { stageRef.current!.designView(); setStep("design"); }} onNext={finishCarving} />
               </div>
             </>
           : <PlantStep token={token} gift={gift} stage={stageRef.current!}

@@ -1,4 +1,3 @@
-import { admit, shownRows } from "@telperion/render/rows";
 import {
   admitDesign, AGE_RANGE, DEFAULT_SPECIES, designState, SPECIES, speciesId, type Design,
 } from "../../library/gift-rows";
@@ -6,13 +5,12 @@ import { designFromWords, wordsReply } from "../../library/gift-words";
 import { GiftError, type GiftState } from "./gift-api";
 
 export type Answer = { design: Design; reply: string; clue: string };
-const shown = new Map(shownRows().map(row => [row.path, row]));
 
 export function designRequest(gift: GiftState, words: string) {
   return {
     type: "gift_design_request", requestId: crypto.randomUUID(), words,
     species: gift.species, seed: gift.seed, age: gift.age,
-    rows: designState(gift.family).filter(row => shown.has(row.path)),
+    rows: designState(gift.family),
     ageRange: AGE_RANGE, speciesOptions: SPECIES.map(s => s.id),
   };
 }
@@ -35,10 +33,9 @@ export function designUpdate(text: string, requestId: string): Answer | null {
   if (update?.type !== "gift_design_update" || update.requestId !== requestId) return null;
   const rows = new Map<string, number | boolean>();
   if (Array.isArray(update.rows)) for (const row of update.rows) {
-    const p = shown.get(row?.path);
-    if (!p) continue;
-    const value = admitDesign(p.path, row.value);
-    if (typeof value === "boolean" || (value !== null && admit(p, value) === value)) rows.set(p.path, value);
+    if (typeof row?.path !== "string") continue;
+    const value = admitDesign(row.path, row.value);
+    if (value !== null) rows.set(row.path, value);
   }
   const species = speciesId(update.species) ?? undefined;
   const age = typeof update.age === "number" && update.age >= AGE_RANGE[0] && update.age <= AGE_RANGE[1]

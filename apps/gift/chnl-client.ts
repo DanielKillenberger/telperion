@@ -5,7 +5,7 @@ import { GiftError, type GiftState } from "./gift-api";
 import { designRequest, designUpdate, type Answer } from "./gift-design";
 
 export interface Designer {
-  ask(gift: GiftState, words: string): Promise<Answer>;
+  ask(gift: GiftState, words: string, mcp?: { url: string; sessionCode: string }): Promise<Answer>;
   close(planted?: boolean): void;
 }
 
@@ -24,7 +24,7 @@ export function join(url: string, disconnected: () => void): Promise<Designer> {
     socket.binaryType = "arraybuffer";
     let hello = false, closed = false;
     let channel: ChannelSession | undefined;
-    let pending: { requestId: string; resolve(answer: Answer): void; reject(error: Error): void } | undefined;
+    let pending: { requestId: string; code?: string; resolve(answer: Answer): void; reject(error: Error): void } | undefined;
     let timer = setTimeout(() => close(), 20_000);
 
     const send = (data: unknown) => {
@@ -48,12 +48,12 @@ export function join(url: string, disconnected: () => void): Promise<Designer> {
     }
 
     const designer: Designer = {
-      ask(gift, words) {
+      ask(gift, words, mcp) {
         return new Promise((resolve, reject) => {
           if (closed || pending) return reject(lost());
-          const request = designRequest(gift, words);
-          pending = { requestId: request.requestId, resolve, reject };
-          timer = setTimeout(() => close(false, new GiftError("No answer yet. Please reconnect.", 504)), 90_000);
+          const request = { ...designRequest(gift, words), mcp };
+          pending = { requestId: request.requestId, code: mcp?.sessionCode, resolve, reject };
+          timer = setTimeout(() => close(false, new GiftError("No answer yet. Please reconnect.", 504)), 240_000);
           try { send(request); } catch { close(); }
         });
       },
@@ -85,6 +85,11 @@ export function join(url: string, disconnected: () => void): Promise<Designer> {
           if (!pending) return;
           const answer = designUpdate(envelope.text, pending.requestId);
           if (!answer) return;
+          const compact = (text: string) =>
+            text.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0");
+          const code = pending.code && compact(pending.code);
+          if (code && [answer.reply, answer.clue].some(text => compact(text).includes(code)))
+            throw new GiftError("The designer returned private session details. Try again.", 422);
           clearTimeout(timer);
           pending.resolve(answer);
           pending = undefined;

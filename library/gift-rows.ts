@@ -1,14 +1,5 @@
-/* ------------------------------------------------------------------ *
- * WHAT A GIFT'S WORDS MAY MOVE
- *
- * A gift tree starts from a shipped preset and moves a short list of the
- * catalogue's own rows: colours, crown form, leaf shape, bloom and the
- * supernatural writhe. Each row keeps the catalogue's bounds and admit
- * rule (`packages/render/rows.ts`), and a design window inside them so a
- * worded wish never grows a tree the valley cannot draw. The wood's
- * physiology rows are left alone: they move only with a cited source.
- * ------------------------------------------------------------------ */
-
+// Gifts can change every catalogue row except wood physiology, which requires citations.
+import { admit } from "../packages/render/rows";
 import { PARAMETERS, type Family, type Parameter } from "../src/browser/parameters.generated";
 import { CATALOGUE } from "../src/browser/presets.generated";
 import { Refusal, validateFamily } from "./schema";
@@ -16,29 +7,9 @@ import { Refusal, validateFamily } from "./schema";
 /** A row a design may set, with the window it may set it in. */
 export interface DesignRow { parameter: Parameter; window: [number, number] }
 
-const WINDOWS: [string, number, number][] = [
-  ["/material/barkRed", 0, 1], ["/material/barkGreen", 0, 1], ["/material/barkBlue", 0, 1],
-  ["/material/leafFrontRed", 0, 1], ["/material/leafFrontGreen", 0, 1], ["/material/leafFrontBlue", 0, 1],
-  ["/material/leafBackRed", 0, 1], ["/material/leafBackGreen", 0, 1], ["/material/leafBackBlue", 0, 1],
-  ["/material/bloomFrontRed", 0, 1], ["/material/bloomFrontGreen", 0, 1], ["/material/bloomFrontBlue", 0, 1],
-  ["/bloom/flowering", 0, 1],
-  ["/traits/form/apicalControl", 0.1, 0.95], ["/traits/form/insertionRad", 0.3, 1.3],
-  ["/traits/form/lateralAngleTarget", -0.3, 1.5], ["/traits/form/tropism", 0.2, 1.6],
-  ["/traits/form/twigDroopLo", -0.2, 1.6], ["/traits/form/twigDroopHi", 0, 4.6],
-  ["/traits/form/wanderRadPerM", 0.05, 1.4], ["/traits/form/crownClearFrac", 0, 0.6],
-  ["/traits/form/boughUpturn", -0.5, 1.4], ["/canopy/size", 0.6, 2.5],
-  ["/element/lobeCount", 0, 8], ["/element/lobeDepth", 0, 1],
-  ["/skeleton/bias/supernatural/enabled", 0, 1],
-  ["/skeleton/bias/supernatural/writheAmplitude", 0, 0.165],
-  ["/skeleton/bias/supernatural/spiralRate", 0, 3.9],
-];
-
-const byPath = new Map(PARAMETERS.map(p => [p.path, p]));
-export const DESIGN_ROWS: DesignRow[] = WINDOWS.map(([path, low, high]) => {
-  const parameter = byPath.get(path);
-  if (!parameter) throw Error("Gift design row left the catalogue: " + path);
-  return { parameter, window: [Math.max(low, parameter.low), Math.min(high, parameter.high)] };
-});
+export const DESIGN_ROWS: DesignRow[] = PARAMETERS
+  .filter(p => !p.path.startsWith("/traits/wood/"))
+  .map(parameter => ({ parameter, window: [parameter.low, parameter.high] }));
 const designRows = new Map(DESIGN_ROWS.map(row => [row.parameter.path, row]));
 
 /** The species a gift may start from: every shipped preset but the baseline. */
@@ -58,12 +29,13 @@ export function readRow(family: Family, path: string): number | boolean | undefi
   return typeof at === "number" || typeof at === "boolean" ? at : undefined;
 }
 
-function writeRow(family: Family, path: string, value: number | boolean) {
+function writeRow(family: Family, path: string, value: number | boolean | null) {
   const keys = path.split("/").slice(1);
   const last = keys.pop()!;
   let at = family as unknown as Node;
   for (const key of keys) at = (at[key] ??= {}) as Node;
-  at[last] = value;
+  if (value === null) delete at[last];
+  else at[last] = value;
 }
 
 /** The design window of a row the designer may move, or undefined. */
@@ -76,19 +48,23 @@ export function designWindow(path: string): [number, number] | undefined {
  *  design window, or of the wrong type, is dropped, never moved inside. */
 export function admitDesign(path: string, raw: unknown): number | boolean | null {
   const row = designRows.get(path);
-  if (!row) return null;
+  // Studio changes the two brief fields only through set_tree_basics.
+  if (!row || path === "/age" || path === "/skeleton/seed") return null;
   const p = row.parameter;
   if (p.kind === "switch") return raw === true || raw === 1 ? true : raw === false || raw === 0 ? false : null;
   if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
   const whole = p.kind === "count" ? Math.round(raw) : raw;
-  if (p.lowOpen && whole <= p.low) return null;
-  return whole < row.window[0] || whole > row.window[1] ? null : whole;
+  if (p.kind === "count" && !Number.isSafeInteger(whole)) return null;
+  return admit(p, whole) === whole ? whole : null;
 }
 
 /** What a design asks for, as parsed from words or a model's reply. */
 export interface Design {
   species?: string;
   age?: number;
+  seed?: number;
+  /** A full diff against the preset, including resets of previous edits. */
+  fromPreset?: boolean;
   rows?: { path: string; value: unknown }[];
   newSpecimen?: boolean;
 }
@@ -106,12 +82,12 @@ export function speciesId(raw: unknown): string | null {
  *  other one dropped. The result passes the Library's family validation. */
 export function applyDesign(design: Design, current: { family: Family | null; species: string; seed: number }) {
   const species = speciesId(design.species) ?? current.species;
-  const fresh = !current.family || species !== current.species;
+  const fresh = design.fromPreset || !current.family || species !== current.species;
   const family = fresh ? structuredClone(CATALOGUE.find(e => e.id === species)!.family) : structuredClone(current.family!);
   let applied = 0;
   for (const { path, value } of design.rows ?? []) {
     const admitted = typeof path === "string" ? admitDesign(path, value) : null;
-    if (admitted === null) continue;
+    if (admitted === null && !(value === null && designRows.get(path)?.parameter.optional)) continue;
     writeRow(family, path, admitted);
     applied++;
   }
@@ -119,7 +95,9 @@ export function applyDesign(design: Design, current: { family: Family | null; sp
   const asked = design.age;
   const age = typeof asked === "number" && asked >= AGE_RANGE[0] && asked <= AGE_RANGE[1] ? asked : family.age;
   family.age = Math.round(Math.min(AGE_RANGE[1], Math.max(AGE_RANGE[0], age)));
-  family.skeleton.seed = design.newSpecimen ? nextSeed(current.seed) : current.seed;
+  if (design.seed !== undefined && (!Number.isInteger(design.seed) || design.seed < 0 || design.seed > 0xffffffff))
+    throw new Refusal("Invalid seed");
+  family.skeleton.seed = design.seed ?? (design.newSpecimen ? nextSeed(current.seed) : current.seed);
   try { validateFamily(family); }
   catch (error) { throw new Refusal("Designed tree failed validation: " + (error as Error).message, 500); }
   return { family, species, applied };
@@ -132,8 +110,7 @@ export function nextSeed(seed: number) {
 
 /** The current values of every design row, for a model's context. */
 export function designState(family: Family | null) {
-  return DESIGN_ROWS.map(({ parameter: p, window }) => ({
-    path: p.path, value: family ? readRow(family, p.path) ?? null : null, window, kind: p.kind,
-    meaning: p.meaning.split(/(?<=\.)\s/)[0],
+  return DESIGN_ROWS.map(({ parameter: p }) => ({
+    path: p.path, value: family ? readRow(family, p.path) ?? null : null,
   }));
 }
