@@ -50,12 +50,13 @@ import { LightCycle, PairBar, useTwoTrees } from "./TwoTrees";
 import { cycleOf, presetOf } from "./two-trees";
 import { Explorer, transfer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon } from "./Dock";
-import { Environment, EnvironmentBar, SceneSwitch } from "./Environment";
+import { Environment, EnvironmentBar, SceneSwitch } from "./EnvironmentPanel";
 import { summary } from "./environment";
 import { isOpen, OPEN_SKY } from "@telperion/render/environment";
 import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck, Library } from "./Library";
+import { captureLiveStudioThumbnail, type LiveStudioCaptureState, type ThumbnailCapture } from "./thumbnail";
 import { libraryTree, sourceTree } from "./trees";
 import { focusCarving, plantedTree, portraitFor, remoteKey, showCarving, type RemoteTree } from "./planted-tree";
 import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
@@ -1005,6 +1006,61 @@ export function GrowerDev() {
     }
     historySyncRef.current?.flush();
   }, []);
+  const captureStateRef = useRef<LiveStudioCaptureState>({
+    ready,
+    refused,
+    measuring,
+    growing,
+    working,
+    params,
+    view,
+    exploring,
+    paired: two.asked !== null,
+    shaped,
+    sceneModified: !isolated && env.grown !== "",
+    displayedAge,
+    stats,
+    stage: stageRef.current,
+    canvas: canvasRef.current,
+    diagnosticMode: inspection.mode,
+    lodFrozen: inspection.frozen,
+    colliders: colliders.enabled && colliders.result && colliders.result.count > 0
+      ? { geometry: colliders.result.geometry, runs: colliders.result.runs }
+      : null,
+    wait: fit.tools.wait,
+  });
+  captureStateRef.current = {
+    ready,
+    refused,
+    measuring,
+    growing,
+    working,
+    params,
+    view,
+    exploring,
+    paired: two.asked !== null,
+    shaped,
+    sceneModified: !isolated && env.grown !== "",
+    displayedAge,
+    stats,
+    stage: stageRef.current,
+    canvas: canvasRef.current,
+    diagnosticMode: inspection.mode,
+    lodFrozen: inspection.frozen,
+    colliders: colliders.enabled && colliders.result && colliders.result.count > 0
+      ? { geometry: colliders.result.geometry, runs: colliders.result.runs }
+      : null,
+    wait: fit.tools.wait,
+  };
+  const captureThumbnail = useCallback(
+    (signal: AbortSignal, expected: GrowerParams): Promise<ThumbnailCapture> =>
+      captureLiveStudioThumbnail(() => ({
+        ...captureStateRef.current,
+        stage: stageRef.current,
+        canvas: canvasRef.current,
+      }), expected, signal),
+    [],
+  );
   // Beside a second tree the brush rests; the mode chosen for one tree is kept for the return.
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
     built: ready && !refused && !!stats });
@@ -1126,6 +1182,7 @@ export function GrowerDev() {
         view, setView, stage: () => stageRef.current, scene: () => stageRef.current?.scene() ?? null, setScene: applyScene,
         draft, human: humanCheck, occupied: two.asked !== null,
         openPublish: () => { selectTab("Trees"); setOpen(true); setPublishAsk(n => n + 1); },
+        captureThumbnail,
       }}/></div>
       <div className="scroll" key={tab} hidden={tab === "AI Fit"}>
         {tab === "Trees" && <Trees state={look} params={params} apply={next => {
@@ -1143,7 +1200,7 @@ export function GrowerDev() {
           flushShareUrl();
           return new URL(currentRouteUrl, window.location.origin).href;
         }}
-          library={<Library params={params} citations={fit.citations} draft={draft} ask={publishAsk} seen={publishSeen} select={(next, id) => {
+          library={<Library params={params} citations={fit.citations} draft={draft} ask={publishAsk} seen={publishSeen} captureThumbnail={captureThumbnail} select={(next, id) => {
             markNav("push");
             pendingRemoteRequestRef.current = null;
             if (next.library && id) {

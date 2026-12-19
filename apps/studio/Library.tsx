@@ -5,6 +5,7 @@ import type { GrowerParams } from "@telperion/render/params";
 import { fields, type DraftState } from "./fit/draft";
 import { append, merge, newer, newest, OVERLAP_MS, retry, watch, type Card } from "./library-live";
 import { publish } from "./publish";
+import type { ThumbnailCapture } from "./thumbnail";
 import { libraryTree } from "./trees";
 import { Portrait } from "./Portrait";
 import "./library.css";
@@ -155,8 +156,9 @@ const sitekey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 /** Whether publishing asks the person for Turnstile's human check. */
 export const humanCheck = !!sitekey;
 
-function Publish({ params, citations, draft, locked, lock }: {
+function Publish({ params, citations, draft, locked, lock, captureThumbnail }: {
   params: GrowerParams; citations: Record<string, string>; draft: DraftState; locked: boolean; lock(pending: boolean): void;
+  captureThumbnail?: (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
 }) {
   const filled = fields(draft.draft, citations);
   const job = useRef<AbortController | null>(null);
@@ -206,7 +208,10 @@ function Publish({ params, citations, draft, locked, lock }: {
         ...filled, common_name: field("name"), scientific_name: field("species"), author: field("author"),
         licence: field("licence"), tags: field("tags").split(",").map(t => t.trim()).filter(Boolean),
         notes: field("notes"), sources: field("urls").split(/\s+/).filter(Boolean),
-      }, token, task.signal, () => tell("Drawing your portrait…"));
+      }, token, task.signal, {
+        drawing: () => tell("Drawing your portrait…"),
+        capture: captureThumbnail,
+      });
       draft.set({ ...draft.current(), published });
       share(published.url);
       tell("");
@@ -243,9 +248,11 @@ function Publish({ params, citations, draft, locked, lock }: {
     current step moved, published with the tree as its row citations. */
 /** `ask` counts an AI client's requests to open the filled Publish form;
     `seen` is the last one answered, kept across this panel's remounts. */
-export function Library({ params, citations = {}, draft, ask, seen, select }: {
-  params: GrowerParams; citations?: Record<string, string>; draft: DraftState;
-  ask: number; seen: MutableRefObject<number>; select(params: GrowerParams, id?: string): void;
+export function Library({ params, citations = {}, draft, ask, seen, captureThumbnail, select }: {
+  params: GrowerParams; citations?: Record<string, string>; draft?: DraftState;
+  ask?: number; seen?: MutableRefObject<number>;
+  captureThumbnail?: (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
+  select(params: GrowerParams, id?: string): void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [locked, lock] = useState(false);
@@ -253,7 +260,7 @@ export function Library({ params, citations = {}, draft, ask, seen, select }: {
   const [mode, set] = useState("");
   const open = (mode: string) => { set(mode); if (!dialog.current!.open) dialog.current!.showModal(); };
   useEffect(() => {
-    if (ask <= seen.current) return;
+    if (!seen || ask === undefined || ask <= seen.current) return;
     seen.current = ask;
     open("Publish to Library");
   }, [ask, seen]);
@@ -276,7 +283,7 @@ export function Library({ params, citations = {}, draft, ask, seen, select }: {
       onCancel={event => { if (locked) event.preventDefault(); }} onClose={() => set("")}>
       <div className="line"><h2>{mode}</h2><button disabled={locked} onClick={() => dialog.current!.close()}>Close</button></div>
       {mode === "Community Library" && <Browser select={(p, id) => { dialog.current!.close(); select(p, id); }}/>}
-      {mode === "Publish to Library" && <Publish key={ask} params={params} citations={citations} draft={draft} locked={locked} lock={lock}/>}
+      {mode === "Publish to Library" && draft && <Publish key={ask} params={params} citations={citations} draft={draft} locked={locked} lock={lock} captureThumbnail={captureThumbnail}/>}
     </dialog>
   </section>;
 }

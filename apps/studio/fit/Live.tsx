@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { SceneRow, View } from "@telperion/render";
+import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
 import type { Created } from "../../../workers/mcp/src/protocol";
 import { publish, publishing } from "../publish";
+import type { ThumbnailCapture } from "../thumbnail";
 import { libraryTree } from "../trees";
 import type { DraftState } from "./draft";
-import { connect, mcpUrl, prompt, startSession, type Host, type Status } from "./mcp-client";
+import { connect, mcpUrl, prompt, startSession, type Host, type Open, type Status } from "./mcp-client";
 import { READS } from "./mcp-tools";
 import type { FitSession } from "./session";
 
@@ -44,6 +46,8 @@ export interface Studio {
   /** Whether the Two Trees hold the canvas. */
   occupied: boolean;
   openPublish(): void;
+  /** Captures the live WebGPU Library thumbnail from the current stage. */
+  captureThumbnail?: (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
 }
 
 const frames = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
@@ -56,6 +60,42 @@ async function community(query: string) {
     ({ id, name: common_name, scientific_name, author, tags, tier: "community" }));
 }
 
+/** Tracks an in-flight MCP publication so disconnecting, reconnecting, unmounting,
+ *  or an unexpected `offline` socket transition immediately aborts capture/upload. */
+export function createPublishLifecycle() {
+  let active: AbortController | null = null;
+  const cancel = () => {
+    const task = active;
+    active = null;
+    task?.abort();
+  };
+  return {
+    cancel,
+    async run<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+      const task = new AbortController();
+      active = task;
+      try {
+        return await work(task.signal);
+      } finally {
+        if (active === task) active = null;
+      }
+    },
+    connect(created: Created, host: Host, onStatus: (status: Status) => void, open?: Open) {
+      cancel();
+      const link = connect(created, host, next => {
+        if (next.kind === "offline") cancel();
+        onStatus(next);
+      }, open);
+      return {
+        close() {
+          cancel();
+          link.close();
+        },
+      };
+    },
+  };
+}
+
 /** The hosted MCP session card: start, share the code, watch the AI work. */
 export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const url = mcpUrl(import.meta.env.VITE_TELPERION_MCP_URL, location.origin, location.hostname);
@@ -65,6 +105,8 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const link = useRef<ReturnType<typeof connect> | null>(null);
+  const lifecycle = useRef<ReturnType<typeof createPublishLifecycle> | null>(null);
+  if (lifecycle.current === null) lifecycle.current = createPublishLifecycle();
   // The socket outlives renders, so the host reads the latest props.
   const props = useRef({ fit, studio });
   props.current = { fit, studio };
@@ -88,18 +130,25 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       setDraft: draft => props.current.studio.draft.set(draft),
       get human() { return props.current.studio.human; },
       openPublish: () => props.current.studio.openPublish(),
-      send: fields => publish(props.current.fit.tools.params(), fields, "", new AbortController().signal),
+      send: fields => lifecycle.current!.run(signal =>
+        publish(props.current.fit.tools.params(), fields, "", signal, {
+          capture: props.current.studio.captureThumbnail,
+        }),
+      ),
       busy: publishing,
       visible: () => document.visibilityState !== "hidden",
       occupied: () => props.current.studio.occupied,
     };
   });
-  useEffect(() => () => link.current?.close(), []);
+  useEffect(() => () => {
+    lifecycle.current?.cancel();
+    link.current?.close();
+  }, []);
 
   const open = (session: Created) => {
     link.current?.close();
     setJoined(false);
-    link.current = connect(session, host, next => {
+    link.current = lifecycle.current!.connect(session, host, next => {
       setStatus(next);
       if (next.kind === "connected" || next.kind === "applied") setJoined(true);
       if (next.kind === "offline") setJoined(false);
@@ -119,6 +168,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     }
   };
   const stop = () => {
+    lifecycle.current?.cancel();
     link.current?.close();
     link.current = null;
     setJoined(false);

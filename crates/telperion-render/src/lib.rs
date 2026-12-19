@@ -567,6 +567,11 @@ impl Renderer {
         self.view
     }
 
+    /// Whether the room currently draws its 1.75 m scale figure.
+    pub fn figure(&self) -> bool {
+        self.figure
+    }
+
     /// Whether the room keeps its 1.75 m person for scale. A still that imitates a
     /// photograph leaves it out; every other frame keeps it, so no pin moves.
     pub fn set_figure(&mut self, figure: bool) {

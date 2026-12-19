@@ -5,6 +5,7 @@ import { LAURELIN, OREGON_WHITE_OAK, TELPERION } from "telperion/presets";
 const state = vi.hoisted(() => ({
   carve: vi.fn(), clear: vi.fn(),
   freeze: vi.fn(), diagnostic: vi.fn(),
+  figure: true, pairSavedFigure: null as boolean | null, setFigure: vi.fn(),
   contacts: vi.fn(), camera: vi.fn(), colliders: vi.fn(),
   field: vi.fn(), emitter: vi.fn(),
   wind: 0,
@@ -36,7 +37,11 @@ vi.mock("./render", () => ({
     return {
       setTree: () => {
         state.trees += 1;
-        state.paired = false;
+        if (state.paired) {
+          state.paired = false;
+          state.figure = state.pairSavedFigure ?? true;
+          state.pairSavedFigure = null;
+        }
         return { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } };
       },
       setTrunkCarving: state.carve,
@@ -45,7 +50,9 @@ vi.mock("./render", () => ({
       setPair: () => {
         if (state.refusePair) throw new Error("the second family was refused");
         state.pairs += 1;
+        if (!state.paired) state.pairSavedFigure = state.figure;
         state.paired = true;
+        state.figure = false;
         const tree = { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } } as const;
         return { first: tree, second: tree };
       },
@@ -75,6 +82,15 @@ vi.mock("./render", () => ({
       setDiagnosticMode: state.diagnostic,
       setLodFrozen: state.freeze,
       setView: () => undefined,
+      figure: () => (state.paired ? (state.pairSavedFigure ?? true) : state.figure),
+      setFigure: (visible: boolean) => {
+        state.setFigure(visible);
+        if (state.paired) {
+          state.pairSavedFigure = visible;
+        } else {
+          state.figure = visible;
+        }
+      },
       scene: () => ({ windStrength: state.wind }),
       setScene: (row: SceneRow) => {
         state.wind = row.windStrength ?? 0;
@@ -914,5 +930,37 @@ it("redraws a calm tree when LOD or shading changes without reframing", async ()
   expect(state.freeze).toHaveBeenCalledWith(true);
   expect(state.diagnostic).toHaveBeenCalledWith("wind-activity");
   expect(state.camera).not.toHaveBeenCalled();
+  stage.dispose();
+});
+
+it("restores the single-tree scale figure after pair mode interrupts a pending capture (S7)", async () => {
+  state.figure = true;
+  state.pairSavedFigure = null;
+  const stage = await createStage(listeningCanvas().canvas, { onError: () => undefined });
+  flushRaf();
+  stage.setTree(OREGON_WHITE_OAK);
+  expect(stage.figure()).toBe(true);
+
+  // Thumbnail capture hides figure and schedules a capture frame.
+  const saved = stage.figure();
+  stage.setFigure(false);
+  expect(stage.figure()).toBe(false);
+  const pending = stage.capture(() => "frame");
+
+  // Pair mode activates while capture is pending: snapshots figure=false, rejects capture.
+  stage.setPair(TELPERION, LAURELIN);
+  await expect(pending).rejects.toThrow("capture-unavailable");
+  expect(state.figure).toBe(false);
+
+  // Capture finally block restores figure while pair mode is active: updates saved single-tree
+  // preference without showing a figure beside the pair.
+  stage.setFigure(saved);
+  expect(state.figure).toBe(false);
+  expect(stage.figure()).toBe(true);
+
+  // Leaving pair mode restores the single tree's figure to true.
+  stage.setTree(OREGON_WHITE_OAK);
+  expect(state.figure).toBe(true);
+  expect(stage.figure()).toBe(true);
   stage.dispose();
 });

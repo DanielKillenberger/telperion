@@ -9,7 +9,7 @@ self.onmessage = async ({ data }: MessageEvent<{ family: Family; capture: boolea
     const engine = await initializeTreeCore();
     const tree = engine.build(family, { structure: true, foliage: capture });
     validateFamily(family);
-    if (!capture) return self.postMessage({});
+    if (!capture) return self.postMessage({ buildMs: tree.diagnostics.timings.buildMs });
     const canvas = new OffscreenCanvas(512, 512);
     const ctx = canvas.getContext("2d")!;
     ctx.putImageData(new ImageData(portrait(family, tree, 512), 512, 512), 0, 0);

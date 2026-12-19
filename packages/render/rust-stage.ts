@@ -120,6 +120,10 @@ export interface Stage extends Pick<Renderer,
   setLodFrozen(frozen: boolean): void;
   setDiagnosticMode(mode: DiagnosticMode): void;
   setView(view: View): void;
+  /** Whether the 1.75 m scale figure is drawn beside the single tree. */
+  figure(): boolean;
+  /** Shows or hides the 1.75 m scale figure beside the single tree. */
+  setFigure(visible: boolean): void;
   /** The sun, sky and ground the renderer is drawing under, its own default
    *  until something sets another. */
   scene(): SceneRow;
@@ -611,6 +615,11 @@ export async function createStage(
       // Bare and whole share the branch under inspection, including during
       // pruning. Only crossing to or from a single leaf changes the subject.
       if (leaf !== wasLeaf) frame();
+      schedule();
+    },
+    figure: () => renderer.figure(),
+    setFigure: (visible) => {
+      renderer.setFigure(visible);
       schedule();
     },
     frame,
