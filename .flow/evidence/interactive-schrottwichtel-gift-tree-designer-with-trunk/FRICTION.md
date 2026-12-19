@@ -34,3 +34,9 @@ The full gate command received SIGTERM after about three minutes. The scope ende
 
 ## 19 Dec 2026 — Review changed gate inputs
 The three review lenses overlapped the gate. The required fix to scripts/ci-key.mjs changes every suite key. Stopped the superseded run after roughly 3 minutes and 983 passing tests to reserve the full run for the reviewed commit. Finish review of shared gate inputs before verification.
+
+## 19 Dec 2026 — Native test lock
+The post-review gallery waited over 30 seconds on the same worktree's Cargo build lock while nextest linked its binaries. Start the gallery after the gate has entered test execution. No extra target directory needed.
+
+## 19 Dec 2026 — GPU baseline
+The full gate reported existing RTX fixture discrepancies, costing over a minute so far to investigate. Compare the exact failing filters in master with its own target. Preserve dormant rendering and all thresholds. A separate owner decision about the baseline would avoid repeated comparisons in future work.

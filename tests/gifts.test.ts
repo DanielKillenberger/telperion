@@ -244,6 +244,29 @@ describe("planting", () => {
     expect((await plants(lib, gift.token)).status).toBe(409);
   });
 
+  it("opens one planted Studio tree by ID without publishing it in the Library", async () => {
+    const lib = local();
+    const gift = await minted(lib);
+    const path = "gifts/planted/" + gift.id;
+    expect((await lib.call(path)).status).toBe(404);
+    await designs(lib, gift.token, "an oak");
+    expect((await lib.call(path)).status).toBe(404);
+    const planted = await (await plants(lib, gift.token)).json();
+    const response = await lib.call(path);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      id: gift.id, recipientName: "Alba", favoriteTree: planted.species, dedication: details.dedication,
+      familyJson: planted.family, seed: planted.seed, age: planted.age, carving, faceUrl: planted.faceUrl,
+    });
+    const browse = await lib.call("trees");
+    expect(browse.status).toBe(200);
+    expect(await browse.text()).not.toContain(gift.id);
+    expect((await lib.call("trees/" + gift.id)).status).toBe(404);
+    expect((await lib.call("gifts/planted/" + gift.token)).status).toBe(404);
+    await lib.call("admin/gifts/" + gift.id, { method: "DELETE" });
+    expect((await lib.call(path)).status).toBe(404);
+  });
+
   it("plants once, serves the valley list and assets, and refuses every later change with 409", async () => {
     const lib = local();
     const gift = await minted(lib);

@@ -79,12 +79,16 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflo
 .gift-check { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); font-size: 14px; }
 .gift-check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--warm); }
 
-.gift-certificate { text-align: center; }
-.gift-certificate img { width: min(100%, 320px); height: auto; border-radius: 14px; margin: 8px auto; display: block; }
+.gift-certificate { text-align: center; max-height: calc(100dvh - 40px); }
+.gift-certificate img { width: min(100%, 320px, 34dvh); height: auto; border-radius: 14px; margin: 8px auto; display: block; }
 .gift-eyebrow { margin: 0 0 4px; color: var(--warm); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .gift-dedication { font-style: italic; }
 .gift-clue { color: var(--warm); font-family: Georgia, serif; font-size: 17px; }
-.gift-certificate .gift-row { justify-content: center; }
+.gift-destinations { display: grid; gap: 8px; }
+.gift-link-label { display: block; margin: 16px 0 6px; text-align: left; color: var(--muted); }
+.gift-copy-status { color: var(--warm); font-size: 14px; }
+.gift-clue, .gift-dedication { margin: 10px 0; overflow-wrap: anywhere; }
+.gift-certificate h1 { overflow-wrap: anywhere; }
 
 .gift-message { max-width: 480px; margin: 18vh auto 0; padding: 0 20px; text-align: center; }
 .gift-message p { color: var(--muted); }

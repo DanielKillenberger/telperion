@@ -264,15 +264,28 @@ export async function plant(request: Request, env: Env, token: string) {
   return Response.json(view(planted), { status: 201, headers: NO_STORE });
 }
 
+/** Fields shared by the unlisted Studio view and the valley. */
+function publicTree(row: Record<string, unknown>) {
+  return {
+    id: row.id, familyJson: parsed(row.family_json), seed: Number(row.seed), age: Number(row.age),
+    carving: parsed(row.carving_json), faceUrl: assetUrl(row.face_key),
+    recipientName: row.recipient_name, dedication: row.dedication,
+  };
+}
+
+export async function plantedGift(env: Env, id: string) {
+  const row = await env.DB.prepare(`SELECT id,favorite_tree,family_json,seed,age,carving_json,face_key,
+    recipient_name,dedication FROM gifts WHERE id=? AND status='planted'`).bind(id).first();
+  if (!row) throw new Refusal("Gift tree unavailable", 404);
+  return Response.json({ ...publicTree(row), favoriteTree: row.favorite_tree }, { headers: NO_STORE });
+}
+
 /** Every planted gift, for the valley: no token, no hash, no draft. */
 export async function landscapeGifts(env: Env) {
   const { results } = await env.DB.prepare(`SELECT id,slot_index,family_json,seed,age,carving_json,face_key,
     recipient_name,dedication FROM gifts WHERE status='planted' ORDER BY slot_index`).all();
   const gifts = results.map(row => ({
-    id: row.id, slotIndex: Number(row.slot_index), placement: { clearing: Number(row.slot_index) },
-    familyJson: parsed(row.family_json), seed: Number(row.seed), age: Number(row.age),
-    carving: parsed(row.carving_json), faceUrl: assetUrl(row.face_key),
-    recipientName: row.recipient_name, dedication: row.dedication,
+    ...publicTree(row), slotIndex: Number(row.slot_index), placement: { clearing: Number(row.slot_index) },
   }));
   return Response.json({ gifts }, { headers: { "Cache-Control": "public, max-age=60" } });
 }

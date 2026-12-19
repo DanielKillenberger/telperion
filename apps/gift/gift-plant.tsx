@@ -1,5 +1,5 @@
 /* Planting, once and for good, and the certificate that stays after. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { SIDE } from "./face";
 import { GiftError, plantGift, type GiftState } from "./gift-api";
 import type { Face } from "./gift-face";
@@ -55,17 +55,34 @@ export function PlantStep({ token, gift, stage, face, onBack, onPlanted }: {
 }
 
 export function Certificate({ gift }: { gift: GiftState }) {
+  const link = new URL("/tree/gift/" + gift.id, location.origin).href;
+  const field = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setStatus("Link copied.");
+    } catch {
+      field.current?.focus();
+      field.current?.select();
+      setStatus("Copy the selected link.");
+    }
+  }
   return <section className="gift-card gift-certificate" aria-labelledby="certificate-title">
     <p className="gift-eyebrow">Planted in Telperion Valley</p>
     <h1 id="certificate-title">{gift.recipientName ? `${gift.recipientName}’s tree` : "Your tree"}</h1>
     {gift.previewUrl && <img src={gift.previewUrl} alt="Your planted tree with its carved face" width={320} height={320} />}
     {gift.dedication && <p className="gift-dedication">“{gift.dedication}”</p>}
     {gift.clue && <p className="gift-clue">{gift.clue}</p>}
-    <p className="gift-hint">It stands in one of the valley’s sixteen quiet clearings, near the path the camera
-      flies. Look for your face in the bark.</p>
-    <div className="gift-row">
-      <a className="gift-button" href={gift.finderUrl ?? "/landscape"}>Help me find it</a>
-      <a className="gift-button gift-primary" href={gift.landscapeUrl ?? "/landscape"}>Visit the forest</a>
+    <div className="gift-destinations">
+      <a className="gift-button gift-primary" href={link}>Open your tree in Tree Studio</a>
+      <a className="gift-button" href={gift.finderUrl ?? "/landscape"}>Find it in the Valley Forest</a>
     </div>
+    <label className="gift-link-label" htmlFor="studio-link">Unlisted Tree Studio link</label>
+    <div className="gift-prompt">
+      <input ref={field} id="studio-link" readOnly value={link} onFocus={e => e.target.select()} />
+      <button type="button" onClick={copy}>Copy link</button>
+    </div>
+    <div className="gift-copy-status" role="status">{status}</div>
   </section>;
 }

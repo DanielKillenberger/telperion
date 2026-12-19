@@ -1,4 +1,4 @@
-import { assignChannel, draft, giftSession, giftAsset, giftState, landscapeGifts, mint, plant, removeGift, TOKEN } from "../../library/gifts";
+import { assignChannel, draft, giftSession, giftAsset, giftState, landscapeGifts, mint, plant, plantedGift, removeGift, TOKEN } from "../../library/gifts";
 import { admin, loopback, publish, trusted, type Env } from "../../library/publish";
 import { Refusal } from "../../library/schema";
 
@@ -82,6 +82,8 @@ function gifts(request: Request, env: Env, path: string) {
   const removed = path.match(/^\/api\/admin\/gifts\/([\w-]{1,64})$/);
   if (method === "DELETE" && removed) return removeGift(request, env, removed[1]);
   if (method === "GET" && path === "/api/landscape/gifts") return landscapeGifts(env);
+  const planted = path.match(/^\/api\/gifts\/planted\/([0-9a-f-]{36})$/);
+  if (method === "GET" && planted) return plantedGift(env, planted[1]);
   const asset = path.match(/^\/api\/gifts\/assets\/([\w-]{1,96}\.webp)$/);
   if (method === "GET" && asset) return giftAsset(env, asset[1]);
   const [, token, action] = path.match(/^\/api\/gifts\/([^/]+)(?:\/(draft|session|plant))?$/) ?? [];

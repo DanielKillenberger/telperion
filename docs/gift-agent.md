@@ -27,7 +27,13 @@ npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
 In another private terminal run `npm run gift:mint`. Open the one-time link on
 localhost. Try “an old, wide maple with red leaves”, then “rosa”.
 Check that the second turn keeps the maple. Try the carving and plant the test
-tree, then remove it with `npm run gift:mint -- --delete <gift-id>`.
+tree. The certificate offers **Open your tree in Tree Studio**, **Find it in
+the Valley Forest**, and a copyable Studio link. Share the unlisted
+`/tree/gift/<id>` URL instead of the redemption link. Anyone with that
+URL can view the planted tree and portrait. The gift stays out of the
+Library and species lists. Changing parameters in Studio explores a local
+variation and does not change the tree in the valley. Use **View carving**
+for a close-up. Remove a local test gift with `npm run gift:mint -- --delete <gift-id>`.
 The session response in this mode is `{"mode":"local_dev"}`. Never set
 `LOCAL_DEV` on a deployed site.
 
@@ -174,4 +180,4 @@ For the scripted local check set `GIFT_URL` to a fresh local link and
 `GIFT_PHOTO` to a portrait file, then run `npm run test:gift` in a private
 shell. It plants that gift. Set `GIFT_PHONE_URL` to a second fresh link
 and optionally `GIFT_PHONE_PHOTO` to a different portrait to check phone
-layouts. Keep `GIFT_STILLS_DIR` in the ignored evidence directory.
+layouts. The script plants both gifts and opens their Studio links. Keep `GIFT_STILLS_DIR` in the ignored evidence directory.

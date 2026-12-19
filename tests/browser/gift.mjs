@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -62,6 +63,42 @@ async function face(page, photo = PHOTO) {
   await page.waitForTimeout(800);
 }
 
+async function studioLink(page, finder) {
+  const url = await page.getByRole('link', { name: 'Open your tree in Tree Studio' }).getAttribute('href');
+  const tree = new URL(finder, page.url()).searchParams.get('gift');
+  assert.equal(url, new URL('/tree/gift/' + tree, page.url()).href);
+  assert.equal(await page.getByLabel('Unlisted Tree Studio link').inputValue(), url);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Copy link' }).click();
+  await page.getByText('Link copied.').waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), url);
+  return url;
+}
+
+async function inStudio(browser, url, mobile) {
+  const page = await open(browser, url, mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 });
+  const prefix = mobile ? 'phone' : 'desktop';
+  const focus = page.getByRole('button', { name: 'View carving' });
+  await focus.waitFor({ timeout: 90_000 });
+  await page.locator('.gd-note').filter({ hasText: /foliage/ }).first().waitFor({ timeout: 90_000 });
+  await page.waitForTimeout(1500);
+  assert.equal(new URL(page.url()).pathname, new URL(url).pathname);
+  assert.equal(await page.locator('meta[name=robots]').getAttribute('content'), 'noindex, nofollow');
+  await shot(page, prefix + '-studio-grown');
+  await focus.click();
+  await page.waitForTimeout(1200);
+  await shot(page, prefix + '-studio-carving');
+  if (!mobile) {
+    await page.getByRole('button', { name: 'silver birch', exact: true }).click();
+    await page.waitForURL('**/tree/silver-birch*');
+    await focus.waitFor({ state: 'detached' });
+    assert.equal(await page.locator('meta[name=robots][content*="noindex"]').count(), 0);
+    await page.waitForTimeout(1800);
+    await shot(page, prefix + '-studio-switched');
+  }
+  await page.close();
+}
+
 const browser = await chromium.launch({ headless: true, args: FLAGS });
 const result = { modelStarts: 0, errors };
 try {
@@ -88,9 +125,11 @@ try {
   await page.waitForTimeout(1000);
   await shot(page, 'desktop-5-certificate');
   result.clue = await page.locator('.gift-clue').textContent().catch(() => null);
-  const finder = await page.getByRole('link', { name: 'Help me find it' }).getAttribute('href');
+  const finder = await page.getByRole('link', { name: 'Find it in the Valley Forest' }).getAttribute('href');
   result.finder = finder;
+  const studio = await studioLink(page, finder);
   await page.close();
+  await inStudio(browser, studio, false);
 
   const valley = await open(browser, new URL(finder, GIFT_URL).href, { width: 1280, height: 900 });
   await valley.waitForFunction(() => {
@@ -133,9 +172,11 @@ try {
     await phone.getByRole('button', { name: 'Next: plant it' }).click();
     await phone.getByRole('checkbox').check();
     await phone.getByRole('button', { name: 'Plant my tree in the forest' }).click();
-    const link = await phone.getByRole('link', { name: 'Help me find it' }).getAttribute('href');
+    const link = await phone.getByRole('link', { name: 'Find it in the Valley Forest' }).getAttribute('href');
     await shot(phone, 'phone-5-planted');
+    const studioPhone = await studioLink(phone, link);
     await phone.close();
+    await inStudio(browser, studioPhone, true);
     const clearing = await open(browser, new URL(link, PHONE_URL).href, { width: 390, height: 844 });
     await clearing.waitForFunction(() => {
       const m = window.__landscapeMetrics;
