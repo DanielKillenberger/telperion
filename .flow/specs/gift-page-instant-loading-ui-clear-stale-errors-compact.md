@@ -64,3 +64,13 @@ Polish `/gift/<token>` UX based on live phone testing, raise the gift design tur
 6. Focused unit/component tests cover parallel startup/early render, animated loading indicator, stale error clearing on reconnect/retry, mobile collapse toggle, and cleanup on unmount.
 7. Live browser harness visual QA proof on `/gift/<token>` captures and inspects phone (`390×844`, `375×667`) + desktop (`1280×800`) screenshots across loading, stale-error-cleared, grown expanded/collapsed, and face-step states, saving final stills in `.flow/evidence/<spec>/` (per `AGENTS.md`).
 8. Cross-family review (`gemini-4-neon` on Piniburger) passes with 0 open findings, GitHub CI is green, and PR is opened (do not merge without explicit consent).
+
+## Decision Context
+
+The [live proof](../evidence/gift-page-instant-loading-ui-clear-stale-errors-compact/RESULT.md) uses a local gift and controlled API responses with the real NVIDIA renderer. The short phone labels send the same full starter prompts. Only phones offer collapse. The desktop panel stays expanded. No renderer or growth changes.
+
+The operator selected Main Codex Astra 6.3 for implementation and Gemini 4 Neon on 2nd for review, superseding the account named in criterion 8.
+
+## Friction
+
+The first photo selection triggered a Vite reload while it optimized MediaPipe, costing a 30 s timeout. Warming that local server before capture resolved it. No product change needed.
