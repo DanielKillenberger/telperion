@@ -30,7 +30,7 @@ export async function openSession(env: Env, id: string, direct: unknown) {
     if (broker.protocol !== "https:" && !(local && broker.protocol === "http:"))
       throw new Error("Invalid broker origin");
     response = await fetch(broker.origin + "/v1/sessions", {
-      method: "POST", redirect: "error", signal,
+      method: "POST", redirect: "manual", signal,
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify({
         desk, customer_id: "gift:" + id, summary: "Telperion gift tree design session",
