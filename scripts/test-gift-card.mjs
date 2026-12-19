@@ -49,6 +49,7 @@ test("both printed formats decode to the exact redemption URL", async t => {
     if (file.endsWith(".html")) assert.match(output, /@page/);
     const svg = output.match(/<svg[^]*<\/svg>/)[0];
     assert.ok(!svg.includes(path));
+    assert.match(svg, /<rect x="0" y="0" width="249" height="351" fill="#ffffff"\/>/);
     checkCard(svg, base + path);
   }
   await assert.rejects(mint("card.svg"), /already exists/);

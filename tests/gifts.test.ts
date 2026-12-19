@@ -225,6 +225,17 @@ describe("gift sessions", () => {
     expect(await response.text()).not.toContain(channelUrl);
   });
 
+  it("accepts self-serve cp_partner_ tokens from platform.chnl.dev", async () => {
+    const lib = local({ CHNL_PLATFORM_TOKEN: "cp_partner_test123", CHNL_PLATFORM_DESK: "trees" });
+    const gift = await minted(lib);
+    const fetch = vi.fn(async () => Response.json(ready, { status: 201 }));
+    vi.stubGlobal("fetch", fetch);
+    const response = await session(lib, gift.token);
+    expect(response.status).toBe(200);
+    expect((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers)
+      .toMatchObject({ Authorization: "Bearer cp_partner_test123" });
+  });
+
   it("rejects group rooms, invalid invites, unready sessions and wrong token types", async () => {
     const lib = local(platform);
     const gift = await minted(lib);
@@ -232,8 +243,16 @@ describe("gift sessions", () => {
       vi.stubGlobal("fetch", async () => Response.json({ ...ready, ...invalid }, { status: 201 }));
       expect((await session(lib, gift.token)).status).toBe(502);
     }
-    lib.env.CHNL_PLATFORM_TOKEN = "rt_test";
-    expect((await session(lib, gift.token)).status).toBe(503);
+    const fetch = vi.fn(async () => Response.json(ready, { status: 201 }));
+    vi.stubGlobal("fetch", fetch);
+    for (const badToken of [
+      "rt_test", "cp_runner_test", "cp_admin_test", "cp_direct_test",
+      "pk_", "cp_partner_", "cp_partner_bad token", "cp_partner_bad\u0000tok", "cp_partner_bad\u007ftok",
+    ]) {
+      lib.env.CHNL_PLATFORM_TOKEN = badToken;
+      expect((await session(lib, gift.token)).status).toBe(503);
+    }
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 
