@@ -50,12 +50,13 @@ import { LightCycle, PairBar, useTwoTrees } from "./TwoTrees";
 import { cycleOf, presetOf } from "./two-trees";
 import { Explorer, transfer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon } from "./Dock";
-import { Environment, EnvironmentBar, SceneSwitch } from "./Environment";
+import { Environment, EnvironmentBar, SceneSwitch } from "./EnvironmentPanel";
 import { summary } from "./environment";
 import { isOpen, OPEN_SKY } from "@telperion/render/environment";
 import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck, Library } from "./Library";
+import { captureStageThumbnail, raceAbort, type ThumbnailCapture } from "./thumbnail";
 import { libraryTree, sourceTree } from "./trees";
 import { focusCarving, plantedTree, portraitFor, remoteKey, showCarving, type RemoteTree } from "./planted-tree";
 import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
@@ -1005,6 +1006,74 @@ export function GrowerDev() {
     }
     historySyncRef.current?.flush();
   }, []);
+  const captureStateRef = useRef({
+    ready,
+    refused,
+    growing,
+    working,
+    params,
+    view,
+    exploring,
+    paired: two.asked !== null,
+    stats,
+    diagnosticMode: inspection.mode,
+    lodFrozen: inspection.frozen,
+    colliders: colliders.enabled && colliders.result && colliders.result.count > 0
+      ? { geometry: colliders.result.geometry, runs: colliders.result.runs }
+      : null,
+    wait: fit.tools.wait,
+  });
+  captureStateRef.current = {
+    ready,
+    refused,
+    growing,
+    working,
+    params,
+    view,
+    exploring,
+    paired: two.asked !== null,
+    stats,
+    diagnosticMode: inspection.mode,
+    lodFrozen: inspection.frozen,
+    colliders: colliders.enabled && colliders.result && colliders.result.count > 0
+      ? { geometry: colliders.result.geometry, runs: colliders.result.runs }
+      : null,
+    wait: fit.tools.wait,
+  };
+  const captureThumbnail = useCallback(async (signal: AbortSignal): Promise<ThumbnailCapture> => {
+    signal.throwIfAborted();
+    let state = captureStateRef.current;
+    if (state.paired) throw Error("Exit Two Trees before publishing.");
+    if (state.refused) throw Error("Current tree parameters were refused; adjust them before publishing.");
+    if (!state.ready || !stageRef.current || !canvasRef.current) {
+      throw Error("Wait for the WebGPU preview to finish starting.");
+    }
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") throw Error("studio-hidden");
+    if ((state.working !== state.params || state.growing !== null || !state.stats) && !state.exploring && state.wait) {
+      await raceAbort(state.wait(), signal);
+      state = captureStateRef.current;
+    }
+    if (state.paired) throw Error("Exit Two Trees before publishing.");
+    if (state.refused) throw Error("Current tree parameters were refused; adjust them before publishing.");
+    if (state.working !== state.params || state.growing !== null || !state.stats) {
+      throw Error("Wait for the tree to finish growing before publishing.");
+    }
+    const liveStage = stageRef.current;
+    const liveCanvas = canvasRef.current;
+    if (!state.ready || !liveStage || !liveCanvas) {
+      throw Error("Wait for the WebGPU preview to finish starting.");
+    }
+    const blob = await captureStageThumbnail(liveStage, {
+      canvas: liveCanvas,
+      currentView: state.exploring ? "whole" : state.view,
+      bounds: state.stats.bounds,
+      diagnosticMode: state.diagnosticMode,
+      lodFrozen: state.lodFrozen,
+      colliders: state.colliders,
+      signal,
+    });
+    return { blob, buildMs: state.stats.buildMs };
+  }, []);
   // Beside a second tree the brush rests; the mode chosen for one tree is kept for the return.
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
     built: ready && !refused && !!stats });
@@ -1126,6 +1195,7 @@ export function GrowerDev() {
         view, setView, stage: () => stageRef.current, scene: () => stageRef.current?.scene() ?? null, setScene: applyScene,
         draft, human: humanCheck, occupied: two.asked !== null,
         openPublish: () => { selectTab("Trees"); setOpen(true); setPublishAsk(n => n + 1); },
+        captureThumbnail,
       }}/></div>
       <div className="scroll" key={tab} hidden={tab === "AI Fit"}>
         {tab === "Trees" && <Trees state={look} params={params} apply={next => {
@@ -1143,7 +1213,7 @@ export function GrowerDev() {
           flushShareUrl();
           return new URL(currentRouteUrl, window.location.origin).href;
         }}
-          library={<Library params={params} citations={fit.citations} draft={draft} ask={publishAsk} seen={publishSeen} select={(next, id) => {
+          library={<Library params={params} citations={fit.citations} draft={draft} ask={publishAsk} seen={publishSeen} captureThumbnail={captureThumbnail} select={(next, id) => {
             markNav("push");
             pendingRemoteRequestRef.current = null;
             if (next.library && id) {

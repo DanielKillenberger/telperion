@@ -317,4 +317,19 @@ describe("MCP tools", () => {
     expect(log.published).toBe(1);
     expect(log.sent).toEqual([]);
   });
+
+  it("refuses confirmed publish while Studio is hidden and reports WebGPU capture failures without mislabeling them offline", async () => {
+    const hidden = fakeStudio({ visible: false });
+    // Dry-run still inspects readiness when hidden.
+    expect(await go(hidden.host, "publish_to_library", { common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0" }))
+      .toMatchObject({ status: "ready_to_publish" });
+    // Confirmed publish needs the live canvas visible to capture the WebGPU thumbnail.
+    expect(await refusal(hidden.host, "publish_to_library", { confirm: true })).toBe("studio-hidden");
+
+    const failed = fakeStudio();
+    failed.host.send = async () => { throw Error("capture-unavailable"); };
+    expect(await refusal(failed.host, "publish_to_library", {
+      common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0", confirm: true,
+    })).toBe("publish-refused · capture-unavailable");
+  });
 });

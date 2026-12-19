@@ -69,8 +69,11 @@ export function updateTree(store: Storage, name: string, search?: string): Saved
   return list;
 }
 
+export function libraryJob(family: GrowerParams["family"], capture: true, signal?: AbortSignal): Promise<{ blob: Blob; buildMs: number }>;
+export function libraryJob(family: GrowerParams["family"], capture: false, signal?: AbortSignal): Promise<{ buildMs: number }>;
+export function libraryJob(family: GrowerParams["family"], capture: boolean, signal?: AbortSignal): Promise<{ blob?: Blob; buildMs: number }>;
 export function libraryJob(family: GrowerParams["family"], capture: boolean, signal?: AbortSignal) {
-  return new Promise<{ blob: Blob; buildMs: number }>((resolve, reject) => {
+  return new Promise<{ blob?: Blob; buildMs: number }>((resolve, reject) => {
     signal?.throwIfAborted();
     const worker = new Worker(new URL("./library-worker.ts", import.meta.url), { type: "module" });
     const stop = () => { worker.terminate(); reject(Error("Cancelled")); };

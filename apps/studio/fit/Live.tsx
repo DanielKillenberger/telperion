@@ -3,6 +3,7 @@ import type { SceneRow, View } from "@telperion/render";
 import type { Stage } from "@telperion/render/rust-stage";
 import type { Created } from "../../../workers/mcp/src/protocol";
 import { publish, publishing } from "../publish";
+import type { ThumbnailCapture } from "../thumbnail";
 import { libraryTree } from "../trees";
 import type { DraftState } from "./draft";
 import { connect, mcpUrl, prompt, startSession, type Host, type Status } from "./mcp-client";
@@ -44,6 +45,8 @@ export interface Studio {
   /** Whether the Two Trees hold the canvas. */
   occupied: boolean;
   openPublish(): void;
+  /** Captures the live WebGPU Library thumbnail from the current stage. */
+  captureThumbnail?: (signal: AbortSignal) => Promise<ThumbnailCapture>;
 }
 
 const frames = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
@@ -88,7 +91,9 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       setDraft: draft => props.current.studio.draft.set(draft),
       get human() { return props.current.studio.human; },
       openPublish: () => props.current.studio.openPublish(),
-      send: fields => publish(props.current.fit.tools.params(), fields, "", new AbortController().signal),
+      send: fields => publish(props.current.fit.tools.params(), fields, "", new AbortController().signal, {
+        capture: props.current.studio.captureThumbnail,
+      }),
       busy: publishing,
       visible: () => document.visibilityState !== "hidden",
       occupied: () => props.current.studio.occupied,
