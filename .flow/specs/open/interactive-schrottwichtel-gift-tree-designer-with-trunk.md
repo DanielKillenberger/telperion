@@ -72,3 +72,22 @@ Build an interactive, one-time-redeem Christmas Schrottwichtel gift experience o
 ## Open Questions
 
 None blocking.
+
+## Friction
+
+Fifteen reports from 18–19 December 2026, reviewed before filing.
+
+- The session browser lacked a WebGPU adapter (5 minutes). Keep the required first check and use the existing headless Vulkan proof when unavailable. Local environment.
+- Pages redirected the .html rewrite and dropped the token (5 minutes). Fixed the rewrite and documented the short path in `_redirects`. The live test enters through the minted URL.
+- Cold checkout admission (over a minute), the gift card package build (26 seconds) and preview (over 30 seconds) queued behind parallel jobs. Overlap cold builds with implementation, reuse the identical built field package where possible and stagger the preview. Never share Cargo targets.
+- Dependency installation and the narrow gift checks each waited about 30 seconds behind 8 GB requests. Use smaller measured reservations for small jobs.
+- The portrait export and site build queued for about 90 and 30 seconds. Run the small export between large builds. These queue delays are local scheduling issues.
+- A gate shell received SIGTERM after roughly 3 minutes and 224 passes. The replacement used a dedicated user service with the same heavy scope and an independent log.
+- The first review changed a shared CI key. Stopped the superseded run after about 3 minutes (983 passes) and ran the full gate on the reviewed code. Finish shared-key changes before the gate.
+- The gallery waited over 30 seconds for Cargo's lock. Schedule it once nextest has finished linking.
+- The Studio worker stopped a cold native setup after 20 seconds for a browser-only unit check. It used the existing aliases without the native setup. The integrated run used the normal setup. Consider limiting that global setup to suites that use the native example.
+- Existing GPU fixture failures took over a minute to diagnose. The matching master filters ran with their own target. Leave threshold decisions for the renderer baseline owner.
+- A 90-second phone wait targeted a hidden counter. The live check now waits for the visible View carving button.
+- Serial graphics tests took 13–27 seconds per process. The shared graphics cache occupied 4.1 GB. A separate warm local NVIDIA cache brought the same headless smoke check to 0.73 seconds on each branch. Prefer a private cache in the local run environment. The active gate and shared cache were left alone.
+
+No infrastructure policy change or deployment was made.
