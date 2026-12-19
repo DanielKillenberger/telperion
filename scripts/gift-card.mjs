@@ -157,7 +157,7 @@ export async function giftCard(link, html) {
   const { front } = await spruce(SIDE);
   const tree = paths(pixel => paintSpruce(front, code, n, pixel));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="105mm" height="148mm" viewBox="0 0 249 351">
-<rect width="100%" height="100%" fill="white"/>
+<rect x="0" y="0" width="249" height="351" fill="#ffffff"/>
 <g transform="translate(0 36)" shape-rendering="crispEdges">
 <g transform="scale(${SIDE / n})">${tree}</g>
 ${paths(ornaments)}
