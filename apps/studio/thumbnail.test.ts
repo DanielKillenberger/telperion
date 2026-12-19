@@ -456,6 +456,55 @@ describe("captureStageThumbnail", () => {
     expect(after.orbit).toEqual(userOrbit);
   });
 
+  it("restores single-tree scale figure when pair mode activates mid-capture and later exits (S7)", async () => {
+    const userOrbit: Orbit = { target: [0, 6, 0], yaw: 0.4, elevation: 0.3, distance: 20, closest: 1, furthest: 160 };
+    const fake = makeFakeCanvas();
+    let paired = false;
+    let drawnFigure = true;
+    let savedPairFigure: boolean | null = null;
+    let rejectCapture: ((err: Error) => void) | null = null;
+
+    const stage: ThumbnailStage = {
+      orbit: () => userOrbit,
+      look: () => {},
+      frame: () => {},
+      setView: () => {},
+      figure: () => (paired ? (savedPairFigure ?? true) : drawnFigure),
+      setFigure: visible => {
+        if (paired) savedPairFigure = visible;
+        else drawnFigure = visible;
+      },
+      capture: () => new Promise((_, reject) => { rejectCapture = reject; }),
+    };
+
+    const attempt = captureStageThumbnail(stage, {
+      canvas: fake.source,
+      currentView: "whole",
+      visibility: makeVisibility(false),
+    });
+
+    await vi.waitFor(() => expect(rejectCapture).not.toBeNull());
+    expect(drawnFigure).toBe(false);
+
+    // Pair mode activates mid-capture: snapshots temporarily hidden figure=false and fails pending capture.
+    savedPairFigure = drawnFigure;
+    paired = true;
+    drawnFigure = false;
+    rejectCapture!(Error("capture-unavailable"));
+
+    await expect(attempt).rejects.toThrow("capture-unavailable");
+    // While still paired, pair rendering keeps drawnFigure=false, while saved single-tree figure is restored to true.
+    expect(drawnFigure).toBe(false);
+    expect(stage.figure!()).toBe(true);
+
+    // Leaving pair mode restores the single tree's figure to true.
+    paired = false;
+    drawnFigure = savedPairFigure!;
+    savedPairFigure = null;
+    expect(drawnFigure).toBe(true);
+    expect(stage.figure!()).toBe(true);
+  });
+
   it("refuses capture when LOD freeze is active without touching freeze state or camera (S2)", async () => {
     const userOrbit: Orbit = { target: [0, 3, 0], yaw: 1.5, elevation: 0.25, distance: 4.5, closest: 0.5, furthest: 80 };
     const heroOrbit: Orbit = { target: [0, 6, 0], yaw: 0.4, elevation: 0.3, distance: 20, closest: 1, furthest: 160 };

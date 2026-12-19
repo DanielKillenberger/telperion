@@ -13,7 +13,7 @@ pub(super) struct Peer {
     /// The view the single tree was looked at in, put back when the pair goes.
     view: View,
     /// Whether the single tree showed its scale figure, put back when the pair goes.
-    figure: bool,
+    pub(super) figure: bool,
     /// The camera it was looked at with. Its planes are solved from that
     /// subject, and a pair's would cut a leaf looked at from centimetres away.
     camera: Camera,
