@@ -50,7 +50,11 @@ async function open(browser, url, viewport) {
 const shot = (page, name) => page.screenshot({ path: join(DIR, `${name}.png`) });
 const idle = (page, ms = 240_000) => page.waitForFunction(() => !document.querySelector('.gift-busy'), null, { timeout: ms });
 
-const ready = (page) => page.getByRole('heading', { name: 'Describe your favourite tree' }).waitFor({ timeout: 60_000 });
+async function ready(page, name = 'Describe your favourite tree') {
+  await page.getByRole('heading', { name }).waitFor({ timeout: 60_000 });
+  await idle(page, 60_000);
+  await page.getByRole('heading', { name }).waitFor({ timeout: 5000 });
+}
 
 async function design(page, chip) {
   await page.getByRole('button', { name: chip }).click();
@@ -123,7 +127,7 @@ try {
   await page.getByRole('slider').nth(4).fill('0.9');
   await page.waitForTimeout(800);
   await shot(page, 'desktop-4-face-burned');
-  await page.getByRole('button', { name: 'Next: plant it' }).click();
+  await page.getByRole('button', { name: 'Next: save' }).click();
   await page.getByLabel('Your name (optional)').fill('Mia');
   await page.getByLabel('A dedication (optional)').fill('For the forest walks we never finished. Frohe Weihnachten!');
   await page.getByRole('checkbox').check();
@@ -159,7 +163,7 @@ try {
   await narrow.close();
 
   const cert = await open(browser, GIFT_URL, { width: 390, height: 844 });
-  await cert.getByRole('heading', { name: 'Mia’s tree' }).waitFor({ timeout: 60_000 });
+  await ready(cert, 'Mia’s tree');
   await cert.waitForTimeout(3000);
   await shot(cert, 'phone-certificate');
   await cert.close();
@@ -176,7 +180,7 @@ try {
     await phone.setViewportSize({ width: 375, height: 812 });
     await phone.waitForTimeout(700);
     await shot(phone, 'phone-4-narrow');
-    await phone.getByRole('button', { name: 'Next: plant it' }).click();
+    await phone.getByRole('button', { name: 'Next: save' }).click();
     await phone.getByRole('checkbox').check();
     await phone.getByRole('button', { name: 'Plant my tree in the forest' }).click();
     const link = await phone.getByRole('link', { name: 'Find it in the Valley Forest' }).getAttribute('href');
