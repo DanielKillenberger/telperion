@@ -88,20 +88,24 @@ fn retired_fluting_rows_are_refused_by_name() {
 fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     let expected: [(Preset, u64); 10] = [
         (Preset::Ordinary, 0x146d68692dd80f67),
-        (Preset::OregonWhiteOak, 0x4bfafac264997394),
+        (Preset::OregonWhiteOak, 0xa296c72163452952),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0x4cd080403914ff0d),
-        (Preset::ScotsPine, 0x2c0b8a0df40cb38e),
-        (Preset::JapaneseMaple, 0xfd93dc7536d16762),
-        (Preset::EuropeanBeech, 0x7894dc44c481e42c),
-        (Preset::SilverBirch, 0xef366fe73dd31f04),
-        (Preset::WeepingWillow, 0x51f9871a7878ea92),
+        (Preset::NorwaySpruce, 0x374be80fa7a68499),
+        (Preset::ScotsPine, 0xfb104b9a7c48dffb),
+        (Preset::JapaneseMaple, 0x4c62e9eadbfd8b9b),
+        (Preset::EuropeanBeech, 0xecd582a9ed11adac),
+        (Preset::SilverBirch, 0x3f5e758209c8e554),
+        (Preset::WeepingWillow, 0xd127e0160568e5c4),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
-        (Preset::DatePalm, 0xa39774b7cbf6a43d),
-        (Preset::YoshinoCherry, 0x540cab1fe33c446f),
+        (Preset::DatePalm, 0xa703c15c6039581e),
+        (Preset::YoshinoCherry, 0xfecfb494fe17b0a1),
     ];
     for (preset, expected_digest) in expected {
         let mut f = preset.parameters();
+        if preset == Preset::WeepingWillow {
+            assert_eq!(f.surface.cambial_fluting, 0.32);
+            f.surface.cambial_fluting = 0.;
+        }
         assert_eq!(f.surface.cambial_fluting, 0.0, "{preset:?} cambial_fluting");
         assert_eq!(f.surface.spiral_grain, 0.0, "{preset:?} spiral_grain");
         f.age = 20.0;

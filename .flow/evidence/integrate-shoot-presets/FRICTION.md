@@ -1,0 +1,2 @@
+- 2026-12-19 — About 51 seconds of preflight produced 17 failures after all 11 retunes. Keeping small per-worker contact, ageing and geometry checks alongside visual QA would distinguish real regressions from dormancy assertions before integration.
+- 2026-12-19 — Two WebGPU adapter checks cost approximately a minute. The built-in browser and system Chromium did not expose WebGPU. Using bundled Playwright Chromium with the repository Vulkan flags succeeded.

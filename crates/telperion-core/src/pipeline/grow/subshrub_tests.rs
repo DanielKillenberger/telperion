@@ -91,6 +91,20 @@ fn first_extension_releases_low_laterals_and_turns_upward() {
     for seed in [1, 7, 13, 42] {
         let mut f = rosemary();
         f.traits.form.height_scale = 1.2;
+        // Isolate basal release from inherited crown maturation.
+        f.traits.form.pa_step_branch = 0.245;
+        f.traits.form.sympodial_abort = 0.14;
+        f.traits.form.bud_stock_per_m = 45.;
+        f.traits.form.insertion_rad = 0.64;
+        f.traits.form.insertion_pa_slope = 0.22;
+        f.traits.form.crown_arrest = 0.;
+        f.traits.form.apical_relax = 0.;
+        f.traits.form.sympodial_order_decay = 0.;
+        f.traits.form.pa_aging_rate = 0.0045;
+        f.traits.form.twig_droop_lo = 0.1;
+        f.traits.form.twig_droop_hi = 0.28;
+        f.traits.form.shoot_orthotropy = 0.;
+        f.traits.form.limb_lift = 0.;
         let tree = grow_closed_loop(&f.traits.to_traits(), &ModelConstants::default(), seed, 8);
         let segs = &tree.arena.segs;
         let mut low_renewals = 0;

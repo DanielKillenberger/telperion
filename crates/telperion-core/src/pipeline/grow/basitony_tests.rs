@@ -28,6 +28,11 @@ fn river_birch_family(seed: u32, basitony: f64) -> Family {
     let mut f = Preset::SilverBirch.parameters();
     f.skeleton.seed = seed;
     f.age = 40.0;
+    // A river birch retains leader vigour while the basal stems establish.
+    f.traits.form.apical_relax = 0.;
+    f.traits.form.pa_aging_rate = 0.006;
+    f.traits.form.apical_control = 0.69;
+    f.traits.form.branch_readiness = 4.8;
     f.traits.form.basitony = basitony;
     f
 }
@@ -161,11 +166,15 @@ fn segment_remains_136_bytes_and_all_presets_are_dormant() {
     assert!(Proposal::default().meta_reiter.is_empty());
     let mc = ModelConstants::default();
     for preset in ALL_PRESETS {
-        let fam = preset.parameters();
-        assert_eq!(
-            fam.traits.form.basitony, 0.0,
-            "{preset:?} must default basitony to 0.0"
-        );
+        let mut fam = preset.parameters();
+        let expected = if preset == Preset::JapaneseMaple {
+            0.42
+        } else {
+            0.
+        };
+        assert_eq!(fam.traits.form.basitony, expected, "{preset:?}");
+        fam.traits.form.basitony = 0.;
+
         fam.validate().expect("shipped preset validates");
         let g = grow_closed_loop(&fam.traits.to_traits(), &mc, 7, 15);
         assert!(

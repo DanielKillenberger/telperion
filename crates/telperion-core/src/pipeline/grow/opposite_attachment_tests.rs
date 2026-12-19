@@ -113,20 +113,29 @@ fn capability_vocabulary_expresses_opposite_attachment() {
     assert!(!UNEXPRESSED.iter().any(|c| c.name == "opposite-attachment"));
 }
 
+fn expected_pairing(preset: Preset) -> f64 {
+    if preset == Preset::JapaneseMaple {
+        0.19
+    } else {
+        0.
+    }
+}
+
 #[test]
-fn all_shipped_presets_are_dormant_at_zero() {
+fn shipped_pairing_and_dormant_overrides() {
     for preset in ALL_PRESETS {
         let f = preset.parameters();
         assert_eq!(
-            f.traits.form.opposite_branching, 0.0,
-            "{preset:?} oppositeBranching must stay dormant at 0.0"
+            f.traits.form.opposite_branching,
+            expected_pairing(preset),
+            "{preset:?} oppositeBranching"
         );
         assert_eq!(
             f.canopy.opposite_leaves, 0.0,
             "{preset:?} oppositeLeaves must stay dormant at 0.0"
         );
     }
-    // Verify identical mesh bytes when built with explicit 0.0 overrides vs default preset.
+    // Verify identical mesh bytes when built with explicit pairing overrides vs default preset.
     for preset in [
         Preset::Ordinary,
         Preset::OregonWhiteOak,
@@ -136,7 +145,7 @@ fn all_shipped_presets_are_dormant_at_zero() {
         let mut a = preset.parameters();
         a.age = 12.0;
         let mut b = a.clone();
-        b.traits.form.opposite_branching = 0.0;
+        b.traits.form.opposite_branching = expected_pairing(preset);
         b.canopy.opposite_leaves = 0.0;
         let ma = mesh::drawn(&a).unwrap();
         let mb = mesh::drawn(&b).unwrap();
@@ -1632,9 +1641,14 @@ fn opposite_scale_and_palmate_coexist_cleanly_and_presets_stay_dormant() {
             f.canopy.leaflet_fan_arc, 180.0,
             "{preset:?} leaflet_fan_arc"
         );
-        assert_eq!(f.canopy.leaflet_taper, 0.0, "{preset:?} leaflet_taper");
         assert_eq!(
-            f.traits.form.opposite_branching, 0.0,
+            f.canopy.leaflet_taper,
+            if preset == Preset::DatePalm { 0.18 } else { 0. },
+            "{preset:?} leaflet_taper"
+        );
+        assert_eq!(
+            f.traits.form.opposite_branching,
+            expected_pairing(preset),
             "{preset:?} opposite_branching"
         );
         assert_eq!(f.canopy.opposite_leaves, 0.0, "{preset:?} opposite_leaves");

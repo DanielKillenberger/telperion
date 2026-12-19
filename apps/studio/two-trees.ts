@@ -77,16 +77,16 @@ const peak = (light: { period: number; phase: number }): number => wrap(-light.p
 
 /** The cycle two trees share, or null when no light on either moves.
  *  The instants are named only when the pair is in counterphase - one
- *  period, depth and shape, half a turn apart - and both lights have a
- *  name: then each peaks in turn and their gains cross a quarter turn
- *  after each peak, which is a Mingling. */
+ *  period and shape, half a turn apart - and both lights have a name.
+ *  A Mingling marks a quarter turn after each peak in normalized cycle
+ *  progress, even when the lights differ in depth. */
 export function cycleOf(first: TreePreset, second: TreePreset): Cycle | null {
   const [a, b] = [cycling(first), cycling(second)];
   const moving = a ?? b;
   if (moving === null) return null;
   const period = moving.period;
   const names = [LIGHT_NAMES[first.id], LIGHT_NAMES[second.id]];
-  const counterphase = a !== null && b !== null && a.period === b.period && a.depth === b.depth
+  const counterphase = a !== null && b !== null && a.period === b.period
     && a.shape === b.shape && Math.abs(wrap(a.phase - b.phase, 1) - 0.5) < 1e-9;
   if (!counterphase || !names[0] || !names[1]) return { period, checkpoints: [] };
   const peaks = [a, b].map((light, i) => ({ seconds: peak(light), label: names[i], name: `${names[i]} Peak` }));

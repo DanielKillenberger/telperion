@@ -34,7 +34,7 @@ function watchDisposal(tree: TelperionThreeTree): Map<object, number> {
     watch(mesh.material as Material);
     if (mesh instanceof InstancedMesh) {
       watch(mesh.instanceMatrix);
-      watch(mesh.instanceColor!);
+      if (mesh.instanceColor) watch(mesh.instanceColor);
     }
   }
   return fired;
@@ -108,7 +108,8 @@ function checkPlacements(mesh: InstancedMesh, roughness: number): void {
   const matrices = mesh.instanceMatrix.array as Float32Array;
   expect(matrices.length).toBe(mesh.count * 16);
   expect(matrices.every(Number.isFinite)).toBe(true);
-  const colours = mesh.instanceColor!.array as Float32Array;
+  // Developing flowers move the petal colours onto their geometry.
+  const colours = (mesh.instanceColor ?? mesh.geometry.getAttribute("aPetal")).array as Float32Array;
   expect(colours.length).toBe(mesh.count * 3);
   expect(colours.every(c => c >= 0 && c <= 1)).toBe(true);
   expect(mesh.geometry.getAttribute("normal").count).toBe(mesh.geometry.getAttribute("position").count);
@@ -227,6 +228,7 @@ it("develops ripe skin in the same Three.js instanced flower and shadow draw", a
   expect(flowers!.customDepthMaterial).toBeDefined();
   expect(flowers!.customDistanceMaterial).toBeDefined();
   tree.dispose();
+  family.bloom.axillaryShare = 0;
   family.bloom.seasonAdvance = 0;
   family.bloom.fruitSet = 0;
   const base = buildThreeTree(engine.build(family, { foliage: true }), family);

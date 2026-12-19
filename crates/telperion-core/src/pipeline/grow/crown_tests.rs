@@ -121,16 +121,26 @@ fn digest(g: &GrowthSession) -> u64 {
     h
 }
 
-/// Every dormant shipped preset leaves `apicalRelax` at zero, where the year's
-/// traits are the tree's own. The unified shoot digests use ages at which no
-/// tree's clear height has passed the 4.2 m
-/// the old ceiling held it to. `OregonWhiteOak` adopts `apicalRelax = 1.0` and
-/// PR #238 wires 463–465 in `oak-crown-botanical-silhouette`.
+/// Isolate the dormant relaxation response on the retuned families. Keep
+/// historical clear fractions where needed to stay below the old 4.2 m ceiling.
 #[test]
 fn no_relaxation_grows_the_tree_it_grew_before() {
     for (preset, age, was) in PINS {
-        let t = traits(preset);
-        assert_eq!(t.apical_relax, 0., "{preset:?}");
+        let mut t = traits(preset);
+        let expected = match preset {
+            Preset::EuropeanBeech => 0.88,
+            Preset::SilverBirch => 0.69,
+            Preset::Telperion => 0.72,
+            _ => 0.,
+        };
+        assert_eq!(t.apical_relax, expected, "{preset:?}");
+        t.apical_relax = 0.;
+        t.crown_arrest = 0.;
+        t.crown_clear_frac = match preset {
+            Preset::EuropeanBeech | Preset::Telperion | Preset::Laurelin => 0.26,
+            Preset::SilverBirch => 0.2,
+            _ => t.crown_clear_frac,
+        };
         let g = grown(t, age);
         let h = height(&g);
         assert_eq!(t.matured(h, &ModelConstants::default()), t);
@@ -142,12 +152,12 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
 // Structural pins after diameter-scaled self-weight.
 const PINS: [(Preset, u32, u64); 7] = [
     (Preset::Ordinary, 80, 0x5e0e_27a9_ed51_e967),
-    (Preset::NorwaySpruce, 80, 0x0d96_3a58_a235_fe7b),
-    (Preset::EuropeanBeech, 60, 0x0dc9_0c01_4058_bbc6),
-    (Preset::SilverBirch, 40, 0xce5f_be78_0f39_a2ad),
-    (Preset::DatePalm, 80, 0xcc98_244b_04ff_9acd),
-    (Preset::Telperion, 80, 0xcce5_be75_bf57_a904),
-    (Preset::Laurelin, 80, 0x930d_7e78_eef8_c5c8),
+    (Preset::NorwaySpruce, 80, 0x38cc_32b5_3141_5358),
+    (Preset::EuropeanBeech, 60, 0xcb3f_0726_63f9_eef4),
+    (Preset::SilverBirch, 40, 0x1033_527d_95a9_f621),
+    (Preset::DatePalm, 80, 0xf117_2d62_22c2_11d9),
+    (Preset::Telperion, 80, 0xdea1_adb1_d2f5_efb7),
+    (Preset::Laurelin, 80, 0x1e76_5c47_97e7_30dc),
 ];
 
 /// The upper third of a mature crown widens against its height with every
@@ -158,6 +168,15 @@ fn relaxation_broadens_the_mature_crown_and_spares_the_young_leader() {
         let (mut young, mut spread) = (0., 0.);
         for relax in [0., 0.5, 1.] {
             let mut t = traits(preset);
+            // Isolate the relaxation response from the new pendulous habit.
+            if preset == Preset::SilverBirch {
+                t.height_scale = 30.;
+                t.pa_aging_rate = 0.006;
+                t.apical_control = 0.69;
+                t.branch_readiness = 4.8;
+            }
+            t.twig_droop_lo = 0.;
+            t.twig_droop_hi = 0.;
             t.apical_relax = relax;
             let mut g = grown(t, 10);
             let sapling = height(&g);
@@ -222,20 +241,38 @@ const DORMANT_PRESETS: [Preset; 11] = [
     Preset::Laurelin,
 ];
 
-/// The 11 dormant shipped presets leave the three decurrent-crown rows at zero,
-/// matching the exact legacy `matured` and `clear_be_mult` formulas bit-for-bit,
-/// while `OregonWhiteOak` intentionally activates wires 463–465.
+/// Pin adoption of the decurrent rows, then check the legacy formulas
+/// bit-for-bit with those rows dormant.
 #[test]
-fn all_twelve_presets_leave_decurrent_rows_dormant() {
+fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
     let mc = ModelConstants::default();
     let oak = traits(Preset::OregonWhiteOak);
     assert!(oak.apical_relax > 0.0 && oak.apical_relax_height_m > 0.0);
     assert!(oak.sympodial_order_decay > 0.0 && oak.crown_clear_strength > 0.0);
     for preset in DORMANT_PRESETS {
-        let t = traits(preset);
-        assert_eq!(t.apical_relax_height_m, 0.0, "{preset:?}");
-        assert_eq!(t.sympodial_order_decay, 0.0, "{preset:?}");
-        assert_eq!(t.crown_clear_strength, 0.0, "{preset:?}");
+        let mut t = traits(preset);
+        let expected = match preset {
+            Preset::YoshinoCherry => (6.5, 0.53, 12.),
+            Preset::EuropeanBeech => (10.3, 0., 11.),
+            Preset::JapaneseMaple => (5.7, 0., 8.),
+            Preset::ScotsPine => (0., 0.36, 12.),
+            Preset::Laurelin => (0., 0., 12.),
+            Preset::WeepingWillow => (0., 0., 8.),
+            _ => (0., 0., 0.),
+        };
+        assert_eq!(
+            (
+                t.apical_relax_height_m,
+                t.sympodial_order_decay,
+                t.crown_clear_strength
+            ),
+            expected,
+            "{preset:?}"
+        );
+        t.apical_relax_height_m = 0.;
+        t.sympodial_order_decay = 0.;
+        t.crown_clear_strength = 0.;
+        t.crown_arrest = 0.;
         // Bit-identical `matured` against height_scale even when apical_relax > 0.
         for h in [3.0, 12.0, 28.0] {
             let m = t.matured(h, &mc);
@@ -263,7 +300,7 @@ fn all_twelve_presets_leave_decurrent_rows_dormant() {
             assert_eq!(got.to_bits(), expected.to_bits(), "{preset:?} at z={z}");
         }
     }
-    // Pin the four post-fn-384 presets alongside the seven in `PINS`, with all three new rows at 0.0.
+    // Pin the four post-fn-384 presets alongside the seven in `PINS`, at their shipped settings.
     for (preset, age, expected) in NEWER_PINS {
         let g = grown(traits(preset), age);
         assert_eq!(digest(&g), expected, "{preset:?} at {age}");
@@ -272,10 +309,10 @@ fn all_twelve_presets_leave_decurrent_rows_dormant() {
 
 // Structural pins after diameter-scaled self-weight.
 const NEWER_PINS: [(Preset, u32, u64); 4] = [
-    (Preset::ScotsPine, 60, 0x6766_b31f_9d12_1b0b),
-    (Preset::JapaneseMaple, 40, 0xb15c_6b68_e8af_d824),
-    (Preset::WeepingWillow, 40, 0x152c_9457_5913_2a2f),
-    (Preset::YoshinoCherry, 40, 0xe8bb_a743_a572_f0c3),
+    (Preset::ScotsPine, 60, 0x7d9b_366b_2d87_d04c),
+    (Preset::JapaneseMaple, 40, 0x8a73_72c5_b7b2_fa84),
+    (Preset::WeepingWillow, 40, 0x4491_bcab_a161_9760),
+    (Preset::YoshinoCherry, 40, 0x55b2_de55_cbfc_8a98),
 ];
 
 /// R1–R3 follow their continuous curves at fine resolution and act monotonically
@@ -338,8 +375,9 @@ fn decurrent_parameters_act_monotonically_and_smoothly() {
     }
 
     // 1c. R1 coupled blending across mixed endpoints (0 -> positive) avoids jumping near zero.
-    let dormant = Preset::EuropeanBeech.parameters();
-    assert_eq!(dormant.traits.form.apical_relax_height_m, 0.0);
+    let mut dormant = Preset::EuropeanBeech.parameters();
+    assert_eq!(dormant.traits.form.apical_relax_height_m, 10.3);
+    dormant.traits.form.apical_relax_height_m = 0.;
     let mut relaxed = dormant.clone();
     relaxed.traits.form.apical_relax = 1.0;
     relaxed.traits.form.apical_relax_height_m = 9.5;
@@ -407,6 +445,12 @@ fn decurrent_parameters_act_monotonically_and_smoothly() {
     base_r2.apical_relax = 1.0;
     base_r2.apical_relax_height_m = 12.0;
     base_r2.sympodial_abort = 0.75;
+    base_r2.apical_control = 0.35;
+    base_r2.branch_readiness = 1.72;
+    base_r2.pa_step_branch = 0.25;
+    base_r2.pa_aging_rate = 0.004;
+    base_r2.twig_droop_lo = 0.08;
+    base_r2.twig_droop_hi = 0.28;
     let mut prev_h = 0.0;
     for decay in [0.0, 0.45, 0.75, 0.95] {
         let mut t = base_r2;

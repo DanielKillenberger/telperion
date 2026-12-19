@@ -162,7 +162,12 @@ fn twigs_taper_from_their_bearer_to_a_living_tip() {
                 assert!(node.radius <= p.radius * (1. + 1e-9), "{id}: node {i}");
             } else {
                 forks += 1;
-                assert!(node.start_radius >= 0.75 * p.radius, "{id}: fork {i}");
+                assert!(
+                    node.start_radius >= 0.75 * p.radius,
+                    "{id}: fork {i} start={} parent={}",
+                    node.start_radius,
+                    p.radius
+                );
             }
         }
         assert!(forks > 0 || carried.traits.twig_fork_prob == 0., "{id}");

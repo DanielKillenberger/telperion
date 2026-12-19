@@ -594,7 +594,10 @@ pub fn run_pass2b_turnover(
                 );
             let l_cap =
                 traits.extension_m(arena.segs[i].extension_with_reiter(reit, traits, mc), g_tip);
-            if p_tip <= c_be_tip - summer.shared_renewal[i] || l_cap < mc.min_flush_m {
+            // An apex that bears a rosette can replace its leaves without
+            // extending the trunk. The bearer sink still pays for renewal.
+            let renews = is_stem_apex && traits.rosette_leaf_cap > 0.;
+            if p_tip <= c_be_tip - summer.shared_renewal[i] || (!renews && l_cap < mc.min_flush_m) {
                 arena.segs[i].flags &= !FLAG_TERMINAL_ALIVE;
             }
         }

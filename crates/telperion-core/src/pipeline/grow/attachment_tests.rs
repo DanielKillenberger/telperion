@@ -118,6 +118,11 @@ pub(super) fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f6
     let leaves = built.outputs.leaves.unwrap().instances;
     let elem = built.outputs.element.unwrap();
     let base = build_element(f.element).unwrap();
+    let peg_offset = base.positions.len() - 2;
+    let base = match crate::pipeline::foliage::hand(&f.canopy, f.traits.form.rosette_leaf_cap) {
+        Some(n) => crate::pipeline::foliage::compound(base, &f.element, &f.canopy, n).unwrap(),
+        None => base,
+    };
     // The first copy always has the full blade and connector. Its
     // indices include any duplicated vertices at petiole seams.
     let stride = 1 + *elem.indices[..base.indices.len()].iter().max().unwrap() as usize;
@@ -125,7 +130,7 @@ pub(super) fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f6
     let roots: Vec<_> = (0..count)
         .map(|i| {
             let first = i * stride;
-            let peg = first + base.positions.len() - 2;
+            let peg = first + peg_offset;
             if elem.indices.contains(&(peg as u32)) {
                 elem.positions[peg]
             } else {
@@ -139,7 +144,10 @@ pub(super) fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f6
         let ix = &elem.level_indices[level.indices.start as usize..level.indices.end as usize];
         if ix.iter().any(|&v| (v as usize) < stride) {
             for &root in &roots {
-                assert!(ix.iter().any(|&v| elem.positions[v as usize] == root));
+                assert!(
+                    ix.iter().any(|&v| elem.positions[v as usize] == root),
+                    "{preset:?} stride={stride} count={count} root={root:?}"
+                );
             }
         }
     }

@@ -131,13 +131,13 @@ fn broadleaf_and_synthetic_crowns() {
     // SilverBirch and Laurelin re-measured after `across-seed-botanical-diversity`
     // decoupled seed 42 from its old 1D drive = -0.849 outlier (N=16 means stay calibrated).
     for (preset, base, crown) in [
-        (Preset::SilverBirch, 23.558, 22.376),
-        (Preset::OregonWhiteOak, 15.75, 13.67),
-        (Preset::EuropeanBeech, 16.80, 15.16),
+        (Preset::SilverBirch, 29.808, 28.105),
+        (Preset::OregonWhiteOak, 13.347, 11.928),
+        (Preset::EuropeanBeech, 14.461, 10.099),
         (Preset::Ordinary, 17.54, 14.37),
         // Re-measured at the same seed and age for the redesigned habits.
-        (Preset::Telperion, 10.929, 9.620),
-        (Preset::Laurelin, 11.295, 9.957),
+        (Preset::Telperion, 10.314, 4.803),
+        (Preset::Laurelin, 11.056, 9.582),
     ] {
         let mut g = session(preset, 42);
         g.grow_to(80);
@@ -274,6 +274,7 @@ fn sustained_loading_settles_and_unloading_relaxes() {
     let g = session(Preset::NorwaySpruce, 42);
     let mut tr = *g.traits();
     tr.branch_readiness = 0.0;
+    tr.limb_lift = 0.;
     let mut a = g.arena().clone();
     let s = &mut a.segs[0];
     s.order = 1;

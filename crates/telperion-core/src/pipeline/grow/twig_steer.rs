@@ -178,9 +178,12 @@ pub(super) fn leaf_persistence(traits: &Traits) -> f64 {
 /// and a leafy spray is sized to the straight wood between two
 /// (`spray_run`), to 27.3 cm under kept needles, whose rigid fronds need
 /// the length.
-#[inline]
+#[cfg_attr(not(target_arch = "wasm32"), inline)]
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub(super) fn node_spacing(traits: &Traits) -> f64 {
     let p = leaf_persistence(traits);
+    // Ease into the longer internodes as a second leaf cohort persists.
+    let p = p * p * (3. - 2. * p);
     0.070 + p * (0.359 - 0.156 * p)
 }
 

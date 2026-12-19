@@ -121,10 +121,10 @@
 # stalk, widest near its truncate base and drawn to an acuminate tip.
 /element/serrationDepth = 0.55
 /element/serrationCount = 22
-/element/length = 0.05
-/element/width = 0.037
+/element/length = 0.044
+/element/width = 0.033
 /element/connectorLength = 0.025
-/element/widestAt = 0.2
+/element/widestAt = 0.33
 /element/baseFullness = 0.3
 /element/tipSharpness = 1.5
 /element/axialSegments = 10
@@ -140,9 +140,9 @@
 /canopy/upward = -0.35
 /canopy/divergence = 180.0
 /canopy/sizeVariation = 0.3
-/material/barkRed = 0.78
-/material/barkGreen = 0.76
-/material/barkBlue = 0.7
+/material/barkRed = 0.87
+/material/barkGreen = 0.86
+/material/barkBlue = 0.82
 
 # Rough, not glossy, in the oak's and the spruce's range after the
 # owner read the close-ups as plastic.
@@ -165,9 +165,9 @@
 # upper crown, at sRGB 93/70/76, a purple-grey brown with blue above
 # green; the row is set to that hue, a little lighter (S3's upper crown
 # reads 127/111/107).
-/material/shootRed = 0.12
-/material/shootGreen = 0.09
-/material/shootBlue = 0.09
+/material/shootRed = 0.14
+/material/shootGreen = 0.115
+/material/shootBlue = 0.094
 /material/shootRadius = 0.03
 
 # A light, yellow-green blade, paler beneath. S-WHOLE's crown reads
@@ -183,33 +183,33 @@
 # clear of the shadow mode below it, 0.227/0.241/0.111 (leaf_colour.py).
 # No reference shows a leaf's underside or a backlit leaf apart from the
 # rest, so the back and the transmitted tint take the same colour.
-/material/leafFrontRed = 0.062
-/material/leafFrontGreen = 0.125
-/material/leafFrontBlue = 0.032
-/material/leafBackRed = 0.078
-/material/leafBackGreen = 0.138
-/material/leafBackBlue = 0.042
+/material/leafFrontRed = 0.112
+/material/leafFrontGreen = 0.21
+/material/leafFrontBlue = 0.04
+/material/leafBackRed = 0.145
+/material/leafBackGreen = 0.248
+/material/leafBackBlue = 0.056
 
 # The old birch's base turns dark-fissured on grey-white ridged plates
 # (fn-383 Rung 2A polish): medium grey-white mature plate crests split by
 # deep black fissures (-0.44) rather than a uniform dark grey band speckled
 # by high-strength 1 cm lichen.
-/material/matureRed = 0.24
-/material/matureGreen = 0.23
-/material/matureBlue = 0.21
+/material/matureRed = 0.09
+/material/matureGreen = 0.085
+/material/matureBlue = 0.08
 /material/matureFurrowStrength = 0.9
-/material/matureRadius = 0.155
-/material/matureSpan = 0.055
+/material/matureRadius = 0.237
+/material/matureSpan = 0.024
 
 /material/hueRangeLow = -0.025
 /material/hueRangeHigh = 0.025
-/material/interiorDarkening = 0.3
+/material/interiorDarkening = 0.22
 
 # fn-40 / fn-383 polish: ridgeScale = 0.045 and plateScale = 0.14 draw
 # coarse dark vertical fissures across the lower bole while furrowStrength
 # stays 0 on smooth white upper bark.
-/material/ridgeScale = 0.045
-/material/plateScale = 0.14
+/material/ridgeScale = 0.065
+/material/plateScale = 0.18
 /material/roughnessDetail = 0.1
 /material/veinScale = 6.0
 /material/veinContrast = 0.8
@@ -262,7 +262,7 @@
 /material/lichenRed = 0.5
 /material/lichenGreen = 0.5
 /material/lichenBlue = 0.48
-/material/lichenStrength = 0.15
+/material/lichenStrength = 0.08
 /material/lenticelDensity = 18.0
 /material/lenticelLength = 0.06
 /material/lenticelStrength = 0.82
@@ -277,11 +277,11 @@
 /material/canopyNormal = 0.72
 /material/lightWrap = 0.38
 /material/diffuseTransmission = 0.85
-/material/leafSheen = 0.03
+/material/leafSheen = 0.085
 
 # Crown and per-clump depth shading (fn-383 Rung 2A polish).
 /material/crownShade = 0.32
-/material/lobeShade = 0.65
+/material/lobeShade = 0.54
 
 # fn-55: as the beech's. S-BARK's chalk white is grained at the pixel
 # in the photograph: 2 mm cells, two and a bit pixels at S-BARK's
@@ -335,37 +335,41 @@
 /traits/wood/pMax = 0.56
 /traits/wood/lightHalf = 0.135
 /traits/wood/extinctionK = 0.5
-/traits/form/heightScale = 30.0
-/traits/form/shootMaxM = 1.12
-/traits/form/apicalControl = 0.69
-/traits/form/branchReadiness = 4.8
-/traits/form/paStepBranch = 0.165
-/traits/form/paAgingRate = 0.006
-/traits/form/insertionRad = 0.54
+/traits/form/heightScale = 47.0
+/traits/form/shootMaxM = 1.28
+/traits/form/apicalControl = 0.64
+/traits/form/apicalRelax = 0.69
+/traits/form/shootOrthotropy = 0.06
+/traits/form/limbLift = 0.22
+/traits/form/twigRadialScale = 0.2
+/traits/form/branchReadiness = 6.8
+/traits/form/paStepBranch = 0.15
+/traits/form/paAgingRate = 0.0145
+/traits/form/insertionRad = 0.53
 /traits/form/insertionPaSlope = 0.28
-/traits/form/lateralAngleTarget = 0.86
-/traits/form/lateralPitchHi = 0.24
+/traits/form/lateralAngleTarget = 1.18
+/traits/form/lateralPitchHi = -0.06
 /traits/form/tropism = 0.7
 /traits/form/tropismHi = 0.22
 /traits/form/phototropism = 0.2
-/traits/form/wanderRadPerM = 0.18
-/traits/form/wanderHi = 0.48
-/traits/form/sympodialAbort = 0.015
-/traits/form/phyllotaxisRad = 2.51327412
+/traits/form/wanderRadPerM = 0.24
+/traits/form/wanderHi = 0.41
+/traits/form/sympodialAbort = 0.035
+/traits/form/phyllotaxisRad = 2.51
 /traits/form/acrotonyStart = 0.42
 /traits/form/lateralPlanarity = 0.0
-/traits/form/crownClearFrac = 0.2
-/traits/form/primaryRadiusM = 0.005
-/traits/form/budStockPerM = 20.0
+/traits/form/crownClearFrac = 0.55
+/traits/form/primaryRadiusM = 0.0056
+/traits/form/budStockPerM = 10
 /traits/form/budDecayRate = 0.04
-/traits/form/fineShootLenM = 0.085
-/traits/form/fineShootLeafM2 = 0.03
-/traits/form/twigDroopLo = 1.2
-/traits/form/twigDroopHi = 3.4
-/traits/form/twigReachM = 1.45
-/traits/form/twigPlagiotropy = 0.08
-/traits/form/twigLightSeek = 0.15
-/traits/form/twigForkProb = 0.55
+/traits/form/fineShootLenM = 0.069
+/traits/form/fineShootLeafM2 = 0.019
+/traits/form/twigDroopLo = 3.65
+/traits/form/twigDroopHi = 4.95
+/traits/form/twigReachM = 0.93
+/traits/form/twigPlagiotropy = 0.42
+/traits/form/twigLightSeek = 0.55
+/traits/form/twigForkProb = 0.82
 /surface/flareRadius = 1.72
 /traits/roots/plate = 0.5
 /traits/roots/count = 5.5

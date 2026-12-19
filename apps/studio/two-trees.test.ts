@@ -23,6 +23,14 @@ describe("the pair's light cycle, read off the shipped rows", () => {
     expect(openingSeconds(silver)).toBe(0);
   });
 
+  it("keeps quarter-turn Minglings when only the light depth differs", () => {
+    const light = { ...gold.supernatural.light, depth: silver.supernatural.light.depth / 2 };
+    const dimmer = { ...gold, supernatural: { ...gold.supernatural, light } };
+    expect(names(silver, dimmer)).toEqual(names(silver, gold));
+    const shifted = { ...dimmer.supernatural, light: { ...light, shape: light.shape / 2 } };
+    expect(names(silver, { ...dimmer, supernatural: shifted })).toEqual([]);
+  });
+
   it("keeps the same instants when the trees change sides, and opens on the left tree's peak", () => {
     expect(names(gold, silver)).toEqual(names(silver, gold));
     expect(openingSeconds(gold)).toBe(cycleOf(silver, gold)!.period / 2);

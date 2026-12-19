@@ -3042,6 +3042,18 @@
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/spray_lod.rs",
+    "site": ". max ( 0 . 5 * h_x_target + 0 . 5 * sin60 * h_z_target )",
+    "classification": "numeric",
+    "reason": "Oblique proxy planes cover the top silhouette and half the side projection. Only the representation changes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . 75 * sh . bearer_radius )",
+    "classification": "numeric",
+    "reason": "The fork collar blends into its bearer. This sets a local socket radius without limiting growth."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
     "site": ". max ( 0 . )",
     "classification": "numeric",

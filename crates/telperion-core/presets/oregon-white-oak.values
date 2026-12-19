@@ -8,14 +8,14 @@
 # Five lobes on an envelope whose crests sit where the retired
 # five-lobe table reached; the sinuses cut deeper than that table
 # did, which is the shape a Quercus garryana leaf actually holds.
-/element/length = 0.1
-/element/width = 0.075
+/element/length = 0.099
+/element/width = 0.073
 /element/connectorLength = 0.012
 /element/widestAt = 0.55
 /element/baseFullness = 0.6
 /element/tipSharpness = 0.6
 /element/lobeCount = 5
-/element/lobeDepth = 0.7
+/element/lobeDepth = 0.64
 
 # The atlas resolves all five lobes on a cupped carrier.
 /element/axialSegments = 12
@@ -33,7 +33,7 @@
 # a measured mean length for Q. garryana, so the middle of FNA's
 # "25-120(-140)" mm, 72.5 mm; turned a little outward and scattered
 # (fn-236 round 3; turn and scatter estimated).
-/canopy/size = 1.32
+/canopy/size = 1.84
 /canopy/scatter = 68.0
 
 # Pale grey-brown furrowed bark; a dark glossy blade over a
@@ -47,9 +47,9 @@
 # 0.118/0.084/0.054. The blade is darkened towards the green pixels of
 # S2's crown (S2-garryana-wheatfield-leaf.jpg: 0.083/0.101/0.064),
 # its underside a grey green rather than the paler table's.
-/material/barkRed = 0.092
-/material/barkGreen = 0.082
-/material/barkBlue = 0.07
+/material/barkRed = 0.155
+/material/barkGreen = 0.145
+/material/barkBlue = 0.13
 /material/barkRoughness = 0.9
 /material/barkGrainScale = 0.0025
 /material/barkGrainStrength = 0.22
@@ -64,18 +64,18 @@
 /material/shootGreen = 0.06
 /material/shootBlue = 0.05
 /material/shootRadius = 0.05
-/material/leafFrontRed = 0.032
-/material/leafFrontGreen = 0.058
+/material/leafFrontRed = 0.022
+/material/leafFrontGreen = 0.045
 /material/leafFrontBlue = 0.016
-/material/leafBackRed = 0.058
-/material/leafBackGreen = 0.082
-/material/leafBackBlue = 0.042
+/material/leafBackRed = 0.04
+/material/leafBackGreen = 0.073
+/material/leafBackBlue = 0.032
 /material/brightnessRangeLow = -0.15
 /material/brightnessRangeHigh = 0.15
 /material/interiorDarkening = 0.65
 /material/ridgeScale = 0.032
 /material/plateScale = 0.055
-/material/furrowStrength = 0.72
+/material/furrowStrength = 0.94
 /material/roughnessDetail = 0.12
 /material/veinScale = 7.0
 /material/veinContrast = 0.45
@@ -87,14 +87,14 @@
 /material/fissureRed = -0.055
 /material/fissureGreen = -0.052
 /material/fissureBlue = -0.046
-/material/fissureStrength = 0.8
+/material/fissureStrength = 1.0
 /material/crestRed = 0.065
 /material/crestGreen = 0.062
 /material/crestBlue = 0.054
 /material/crestStrength = 0.45
 /material/barkMottleScale = 0.8
 /material/barkMottleStrength = 0.22
-/material/cavityStrength = 0.7
+/material/cavityStrength = 0.82
 /material/bladeMottleScale = 6.0
 /material/bladeMottleStrength = 0.22
 /material/marginWidth = 0.08
@@ -122,11 +122,11 @@
 # Volumetric crown shading (fn-383 Rung 2A): self-shadowed crown domes
 # and per-clump depth pockets via the existing mass-depth grid.
 /material/canopyNormal = 0.6
-/material/lightWrap = 0.32
-/material/diffuseTransmission = 0.75
+/material/lightWrap = 0.21
+/material/diffuseTransmission = 0.5
 /material/leafSheen = 0.03
-/material/crownShade = 0.42
-/material/lobeShade = 0.8
+/material/crownShade = 0.72
+/material/lobeShade = 0.95
 /material/bladeGrainScale = 90.0
 /material/bladeGrainStrength = 0.22
 # fn-270 R5c: "autumn color is saddle brown, occasionally tinted gold or
@@ -175,46 +175,46 @@
 /traits/wood/extinctionK = 0.5
 /traits/form/heightScale = 200.0
 /traits/form/shootMaxM = 1.2
-/traits/form/apicalControl = 0.35
-/traits/form/branchReadiness = 1.72
+/traits/form/apicalControl = 0.4
+/traits/form/branchReadiness = 1.98
 /traits/form/paStepBranch = 0.25
 /traits/form/paAgingRate = 0.004
 /traits/form/insertionRad = 0.94
 /traits/form/insertionPaSlope = 0.45
-/traits/form/lateralAngleTarget = 0.44
+/traits/form/lateralAngleTarget = 0.45
 /traits/form/lateralPitchHi = 0.48
 /traits/form/tropism = 0.46
 /traits/form/tropismHi = 0.16
 /traits/form/phototropism = 0.25
-/traits/form/wanderRadPerM = 0.34
-/traits/form/wanderHi = 0.96
-/traits/form/sympodialAbort = 0.36
+/traits/form/wanderRadPerM = 0.95
+/traits/form/wanderHi = 1.8
+/traits/form/sympodialAbort = 0.48
 /traits/form/acrotonyStart = 0.54
 /traits/form/lateralPlanarity = 0.0
-/traits/form/crownClearFrac = 0.42
-/traits/form/budStockPerM = 60.0
+/traits/form/crownClearFrac = 0.44
+/traits/form/budStockPerM = 85.0
 /traits/form/budDecayRate = 0.025
-/traits/form/fineShootLeafM2 = 0.045
+/traits/form/fineShootLeafM2 = 0.042
 /traits/form/twigDroopLo = 0.08
 /traits/form/twigDroopHi = 0.28
-/traits/form/twigReachM = 0.92
-/traits/form/twigPlagiotropy = 0.62
-/traits/form/twigLightSeek = 0.72
-/traits/form/twigForkProb = 0.98
+/traits/form/twigReachM = 0.85
+/traits/form/twigPlagiotropy = 0.42
+/traits/form/twigLightSeek = 0.55
+/traits/form/twigForkProb = 0.82
 /surface/flareRadius = 1.79
 /traits/roots/plate = 0.85
 /traits/roots/buttress = 1.2
-/traits/roots/exposure = 0.42
-/traits/roots/reach = 7.2
-/traits/roots/sinuosity = 0.88
+/traits/roots/exposure = 0.19
+/traits/roots/reach = 4.1
+/traits/roots/sinuosity = 0.37
 /traits/roots/forking = 0.32
 
 # Tuned with `tune`: session v2-40, iteration 796.
-/traits/form/boughUpturn = 0.4
-/traits/form/twigRadialScale = 0.7
+/traits/form/boughUpturn = 0.6
+/traits/form/twigRadialScale = 0.18
 /traits/form/limbLift = 0.06
 /traits/form/apicalRelax = 1.0
-/traits/form/apicalRelaxHeightM = 14.5
+/traits/form/apicalRelaxHeightM = 14.0
 /traits/form/sympodialOrderDecay = 0.95
 /traits/form/crownClearStrength = 12.0
 

@@ -667,7 +667,12 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
     let clearance = super::twig_steer::CLEARANCE * traits.clearance_scale();
     chain.clear();
     let (mut p, mut d) = (sh.origin, sh.dir);
-    let base_r = flare(sh.radius, sh.bearer_radius);
+    let mut base_r = flare(sh.radius, sh.bearer_radius);
+    // A partially released opposite bud shortens and thins its axis,
+    // but shares the same wood at its socket as a fully released fork.
+    if sh.order > 1 {
+        base_r = base_r.max(0.75 * sh.bearer_radius);
+    }
     let base = Joint {
         at: p,
         radius: base_r,
