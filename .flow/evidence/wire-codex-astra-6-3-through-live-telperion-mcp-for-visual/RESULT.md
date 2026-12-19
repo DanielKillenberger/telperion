@@ -34,3 +34,16 @@ an intentionally rejected first turn. The next session reported null metrics
 for the empty meadow. Each successful turn ended with set_view bare and the
 next inspection saw whole. Both captures, the draft and carving checks
 passed again, with zero page or network errors.
+
+## Repository gate
+
+Both Rust guards, package build and artifact budgets passed. The full gate
+started on 2a5968edb. The Rust inputs match the base exactly. Three GPU
+assertions reproduced the [previous gift baseline](../interactive-schrottwichtel-gift-tree-designer-with-trunk/RESULT.md#full-gate-and-baseline)
+before handoff to CI. Grazing bark measured oak mean 2.965222 and spruce
+1.451339. The fallen log measured 0 left and 350 right. Foliage demand was
+62,438 against the 64k fixture threshold. The renderer and those tests
+are outside the requested scope. No assertion or limit was changed.
+
+Gemini 4 Neon reviewed correctness, contracts, integration and security.
+The second round reviewed eadc7ebe6 and returned SHIP with no open findings.

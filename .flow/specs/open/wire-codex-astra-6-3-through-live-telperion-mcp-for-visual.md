@@ -61,3 +61,11 @@ The server rebuilds a live turn from the preset so resets persist even when
 the species is unchanged. The renderer and public relay protocol stay unchanged.
 
 See the [verification summary](../../evidence/wire-codex-astra-6-3-through-live-telperion-mcp-for-visual/RESULT.md).
+
+## Friction
+
+The session browser had no WebGPU adapter. The headless Vulkan fallback and
+scripted peer took about two minutes to set up. An adapter-enabled session
+browser would save the switch. The first queued gate received SIGTERM after
+3m22s at 2.6 GB peak memory. A persistent user service kept the same queue
+and limits through the next run. Both are local harness observations.
