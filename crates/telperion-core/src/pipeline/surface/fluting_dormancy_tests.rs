@@ -82,23 +82,23 @@ fn retired_fluting_rows_are_refused_by_name() {
     }
 }
 
-/// Pin the ten non-fluted presets after unified shoot development. Check
+/// Pin the ten non-fluted presets after the root collar turn correction. Check
 /// the emitted wood against dormant bark-furrow relief.
 #[test]
 fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0x146d68692dd80f67),
-        (Preset::OregonWhiteOak, 0xa296c72163452952),
+        (Preset::Ordinary, 0x7567bad8ba229196),
+        (Preset::OregonWhiteOak, 0x7f7b636b629e6e2d),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0x374be80fa7a68499),
-        (Preset::ScotsPine, 0xfb104b9a7c48dffb),
-        (Preset::JapaneseMaple, 0x4c62e9eadbfd8b9b),
-        (Preset::EuropeanBeech, 0xecd582a9ed11adac),
-        (Preset::SilverBirch, 0x3f5e758209c8e554),
-        (Preset::WeepingWillow, 0xd127e0160568e5c4),
+        (Preset::NorwaySpruce, 0x9821589cd7177493),
+        (Preset::ScotsPine, 0xe341963acf59be17),
+        (Preset::JapaneseMaple, 0x6d4ea9eb2755785e),
+        (Preset::EuropeanBeech, 0x5f6c63ab6fd02274),
+        (Preset::SilverBirch, 0x6824200e4778daee),
+        (Preset::WeepingWillow, 0x56971ed7ad1cdf1b),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
         (Preset::DatePalm, 0xa703c15c6039581e),
-        (Preset::YoshinoCherry, 0xfecfb494fe17b0a1),
+        (Preset::YoshinoCherry, 0x78afc9b8f919df90),
     ];
     for (preset, expected_digest) in expected {
         let mut f = preset.parameters();
