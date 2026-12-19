@@ -8,6 +8,8 @@ use telperion_render::{
 };
 
 mod common;
+#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
+mod controls;
 use common::gpu;
 
 fn grow(preset: Preset, seed: u32, age: f64) -> (Family, mesh::TreeMesh) {
@@ -536,7 +538,8 @@ fn batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low() {
     ];
     let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
     for i in 0..12usize {
-        let mut family = presets[i % presets.len()].parameters();
+        // Hold the element buckets and wood pages fixed across artistic retunes.
+        let mut family = controls::family(presets[i % presets.len()]);
         family.skeleton.seed = 200 + i as u32;
         family.age = 12.0;
         let x = ((i % 4) as f64 - 1.5) * 9.0;

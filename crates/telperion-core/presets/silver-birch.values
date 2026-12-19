@@ -352,7 +352,6 @@
 /traits/form/tropism = 0.7
 /traits/form/tropismHi = 0.22
 /traits/form/phototropism = 0.2
-/traits/form/wanderRadPerM = 0.24
 /traits/form/wanderHi = 0.41
 /traits/form/sympodialAbort = 0.035
 /traits/form/phyllotaxisRad = 2.51
@@ -367,9 +366,6 @@
 /traits/form/twigDroopLo = 3.65
 /traits/form/twigDroopHi = 4.95
 /traits/form/twigReachM = 0.93
-/traits/form/twigPlagiotropy = 0.42
-/traits/form/twigLightSeek = 0.55
-/traits/form/twigForkProb = 0.82
 /surface/flareRadius = 1.72
 /traits/roots/plate = 0.5
 /traits/roots/count = 5.5

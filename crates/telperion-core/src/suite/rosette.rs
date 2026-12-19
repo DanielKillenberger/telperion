@@ -9,9 +9,13 @@ use telperion_core::{
 };
 
 fn family(id: &str, seed: u32) -> Family {
-    let mut f = Preset::from_id(id)
-        .unwrap_or_else(|| panic!("{id} is a preset"))
-        .parameters();
+    let preset = Preset::from_id(id).unwrap_or_else(|| panic!("{id} is a preset"));
+    // These station and count checks need a fixed integer-frond control.
+    let mut f = if preset == Preset::DatePalm {
+        crate::controls::family(preset)
+    } else {
+        preset.parameters()
+    };
     f.skeleton.seed = seed;
     f
 }
@@ -58,6 +62,29 @@ fn the_palm_bears_a_frond_for_every_row_its_table_states() {
             * (f.canopy.rosette_fronds + f.canopy.skirt_fronds) as usize
             * f.canopy.leaflet_count as usize,
         "a frond crown is stems x fronds x leaflets and nothing besides"
+    );
+}
+
+/// The live table also exercises fractional frond and leaflet rows.
+#[test]
+fn the_catalogue_palm_bears_whole_leaflets_on_every_frond() {
+    let f = Preset::DatePalm.parameters();
+    let (tree, crown) = placed(&f);
+    assert_eq!(apices(&tree).len(), 1);
+    // The apex resolves the fractional frond row first. Each frond
+    // then resolves its own fractional number of leaflets.
+    let living = f.canopy.rosette_fronds;
+    let leaves = f.canopy.leaflet_count;
+    assert!(
+        [living.floor(), living.ceil()].into_iter().any(|fronds| {
+            let mut canopy = f.canopy;
+            canopy.rosette_fronds = fronds;
+            let slots = foliage::Crown::of(&tree, &canopy).slots();
+            let possible = slots * leaves.floor() as usize..=slots * leaves.ceil() as usize;
+            slots >= (fronds + canopy.skirt_fronds) as usize && possible.contains(&crown.placed())
+        }),
+        "{} leaves outside the attainable frond counts",
+        crown.placed()
     );
 }
 

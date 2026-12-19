@@ -3,6 +3,8 @@ mod common;
 #[path = "common/resolution.rs"]
 mod resolution;
 use resolution::masked_agreement;
+#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
+mod controls;
 use telperion_core::{math::Vec3, mesh, presets::Preset};
 use telperion_render::{render, Camera, Renderer, Still, View, STILL_FORMAT};
 
@@ -101,7 +103,7 @@ fn grazing_trunks_agree_with_a_box_reduction_at_half_resolution() {
         (Preset::OregonWhiteOak, 2.0, 4.65),
         (Preset::NorwaySpruce, 0.9, 3.0),
     ] {
-        let mut family = preset.parameters();
+        let mut family = controls::family(preset);
         family.skeleton.seed = 7;
         let tree = mesh::build(&family).unwrap();
         // Aim beside the centreline so the silhouette occupies the middle of

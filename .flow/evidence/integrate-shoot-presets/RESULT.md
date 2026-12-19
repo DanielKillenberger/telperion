@@ -66,3 +66,53 @@ Laurelin's approved light depth is 0.88 and Telperion's is 0.98. Both periods re
 The two cycling lights now use equal periods and shapes with opposite phases. Depth affects brightness independently. The unequal-depth test and all four checkpoint seeks passed on the live Vite /two-trees page in headless Playwright Chromium with Vulkan on NVIDIA Ampere. Silver Peak was at 0 seconds, First Mingling at 7, Gold Peak at 14, Second Mingling at 21. Inspected 1280 × 900, 390 × 844 and 375 × 812. The built-in browser had no WebGPU adapter.
 
 Refreshed the catalogue, retire-bit, age-80 crown, crown maturation, umbellate and fluting pins. Controlled walks isolate the prior crown, basal release, twig, and cantilever responses. Pairing and basitony assertions now check adoption as well as dormant controls. Cherry flower tests cover the active per-petal state. Both guards and 31 focused tests including compound seats and basal renewal passed.
+
+## Full gate findings at d53b889c0
+
+The full gate exposed a conflict between canonical writer output and exact worker bytes. European beech alone explicitly sets five default rows that the writer drops (insertionRad, boughUpturn, twigPlagiotropy, twigLightSeek, twigForkProb). No tables have been edited.
+
+Other failures include the oak seed 3 lean of 1.70 m over 9.53 m (17.9%, limit 15%), maple 66,929 full curve points against 56,000 and 1.43 shoot-to-twig base ratio, willow at the coarse floor with a reported 0.7135 mm gap, and pine scale step 0.1 with a 151.34 mm vertex jump. Matched FFI impact peaks were 13.61345° and 8.80044°, a 4.81301° delta against >5°, with −267 mm displacement. The gate also flagged palm fixture assumptions, light response, promotion, side effects of new crown habits, capability and flower pins. These require investigation before shipping.
+
+## Canonicalization and diagnostics
+
+Piniburger R5 reviewed d53b889c005a35cd07a0795fb5386700dd4a28ae and returned SHIP with no findings. Review predates the following changes. The existing writer removed 43 redundant default rows across ten files. Date palm and Ordinary did not change. For all twelve inputs the decoded Debug bytes before and after matched their compiled families and a second write was identical. Rebuilding with TELPERION_WRITE_REFERENCE=1 produced exactly the d53b889c0 TypeScript catalogue (cmp). Wasm 1,336,940 B, Three.js 15,973 B.
+
+The existing N=16 diagnostic measured maximum stem displacement as 18.5% of height in oak, 24.3% in beech, 11.5% in birch, 13.5% in maple and 1.3% in spruce. Birch's mean crown mass offset is 3.1% of width. This measures order-zero tips including the upper crown.
+
+The existing six-species report at age 40 seed 42 shows maple at 66,929 full points, 15,622 coarse points, 246,501 whole-view vertices and 289,608 triangles. Spruce reaches 208,695 / 44,840 points, 665,875 vertices and 674,156 triangles. Birch has 10,890 coarse points. The median shoot-base to minimum twig ratios are 1.43 maple and 1.51 willow. Minimum twig diameters are 2.14 and 4.93 mm respectively.
+
+Willow seed 42 age 12 carries the failing peg on structural edge 120 at 3.698 m height. The 5% direct stem share seats it on a straight chord, while the actual emitted cubic differs by more than its radius. The 0.71352 mm gap persists in a full search. Pine's 151 mm jump involves a proxy past the last indexed fine vertex (6385). The fine vertices alone still move up to 20.17 mm between 0.6 and 0.7.
+
+## Post-review repairs
+
+The 48 focused attachment observations all returned 0.00000 mm, including compound fascicles. The age-12 willow test also passed. On a thin direct stem, the outermost Hermite tangent contribution (4/27 of chord length times transverse direction) can exceed stem radius. Those stems now follow the bearing chord. Pine uses the open blade's projected roll reference to avoid rolling through the axis. Its 0.1-step scale walk now stays inside the unchanged 15 mm bound for every fine vertex.
+
+Tests under crates/telperion-core/tests/shoot_controls preserve the numeric rows from 9a8fd210c separately from live catalogue inputs. Both groups pass the six-species curvature and geometry checks. The old controls retain every original ceiling. The catalogue checks hold the measured point, triangle and vertex counts with about 5% headroom. Other measured differences are oak 33.6° of turn over the test span, beech 68 median lengths per diameter and 11% spurs. All five species retain the 15% bole limit. Above the first major fork, decurrent oak and beech have separate 20% and 25% wandering leader limits. Both groups passed the 16-seed diversity test. The oak atlas resolves five islands at normalized transverse coordinates 0.75–0.78 at both 32 and 64 samples. Use the middle 0.765 on all three backends.
+
+The C++ probe selects the most compliant secondary from midpoint acceleration transverse to its axis, weighted by L/r as in wind/rig.rs. Measured peaks 13.2059° and 8.0638° gave a 5.1421° delta with −177.9 mm vertical displacement and an end bend of 6.1287°. The later oak surface winding check measured 99.87866% outward area versus >99.9%. All 205 inward triangles are at the foot below 10 cm, 0.005096 m² in total. Cherry wood measured 99.96889%. The retuned date-palm hero matches the CPU reference but the close view differs by 138 vertices (51,253 vs 51,391), 252 tube triangles and 16 ribbon triangles. The batched forest draws 17 calls vs a four-bucket limit of 14.
+
+RTX 3080, seed 42, 640 × 768, four samples, at the catalogue ages. Compared d53b889c0 to the chord and roll fixes. Pine matched pixel for pixel. Willow's outline and hanging habit were visually unchanged. Both retained their exact curve point and foliage counts (willow 68,591 and 32,801, pine 74,775 and 25,886). The live oak brush test now targets the outermost twig more than one brush radius from all solver limb chords. The held and released picture and sun-map assertions pass.
+
+### Independent local GPU baseline
+
+Built an unmodified archive of 9a8fd210c under its own target directory. Ran the seven named render integration tests in the CI profile under the RTX lock. The first six failures also occur on this previously green hosted commit. This does not establish that the new inputs preserve the measured values.
+
+| Probe | 9a8fd210c | Integration |
+|---|---|---|
+| Oak grazing mean / p95 | 3.038469 / 13 | 3.038469 / 13 on fixed control, live p95 21.25 |
+| Batched Mid draws | 15 | 17 live, 16 with axillary flush off |
+| Lower lobe retained light | 0.82 | 0.82 |
+| Backlit white petals | 201, 205, 190 | 201, 205, 190 on fixed control, live 197, 200, 186 |
+| First failing oak prefix | 25% ratio 1.322 | 6% ratio 1.515 |
+| Ordinary thinned / fine coverage | 0.0513 / 0.0390 | 0.0513 / 0.0390 |
+| Close date palm device / CPU | 40,468 / 40,468 | 51,253 / 51,391 |
+
+### Root turn and selector diagnosis
+
+The first trial, a horizontal midpoint with quadratic descent, passed winding but failed Ordinary's steep entry. Rejected. The retained turn uses 80% of the oval's buried depth for lift, advancing 0.6 of that lift horizontally while descending 0.9 vertically before the collar. Measured outward wood area rose to 99.92581% oak and 99.99389% cherry. All 13 root tests and the unmodified winding thresholds in the strict C++ suite pass. The paired age-default seed-42 RTX oak views retained 40,152 curve points and 26,096 instances with no visible silhouette difference. Both guards and the package build passed. Wasm measured 1,337,594 bytes and Three.js 15,973 bytes.
+
+The live palm discrepancy is a genuine metadata loss. A ±0.000001 camera fraction change leaves both counts unchanged. Round-tripping the points alone through GPU packing gives 51,415 CPU vertices. In a per-cluster ablation, withholding the run's living-tip bit from the CPU selector on nonterminal fillet clusters removed 60 vertices / 108 tube triangles / 8 ribbon triangles on cluster 740 (run 343) and 78 / 144 / 8 on cluster 767 (run 348). That exactly accounts for every missing device vertex and triangle. The run link is 0x80000000 but the packed mask words are 16368 and 8190 respectively. The packed word has room for the bit because 32 points make at most 31 spans. The GPU tests this bit during subdivision even before the last cluster. The live comparison uses the same camera and all the original assertions.
+
+Every fillet cluster now retains the tip flag in bit 31 alongside up to 31 span bits. The packing regression checks both independently. At the original 0.15 close pose, device and reference now agree on 51,391 vertices, 101,652 tube triangles and 320 ribbon triangles. The maximum position error was 2.86 µm. The whole-tree view agrees at 32,852 vertices. Neither renderer shaders nor the upload layout changed.
+
+The earlier gate's retry marker points to the six known local failures as well as the repaired tests. Archived the marker under ignored raw evidence before the fresh full run so the failed-set shortcut cannot prevent the complete suite from running. No filters or test exclusions were added.

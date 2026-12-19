@@ -62,7 +62,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let angle = index*0.47;
         let radius = 0.67-0.032*index*index;
         let arc = vec2f(0.085+radius*cos(angle),0.5+radius*sin(angle)/1.22);
-        let axial = vec2f((f32(id.x)+0.5)/32.0,0.735);
+        let axial = vec2f((f32(id.x)+0.5)/32.0,0.765);
         light = vec4f(textureLoad(b,vec2i(1024.0*arc),i32(id.z),0).z,
                           textureLoad(b,vec2i(1024.0*axial),i32(id.z),0).z,0,0);
     }

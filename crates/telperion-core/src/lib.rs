@@ -77,6 +77,9 @@ impl std::error::Error for Error {}
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[cfg(test)]
+#[path = "../tests/shoot_controls/mod.rs"]
+mod controls;
+#[cfg(test)]
 mod one_tree;
 #[cfg(all(test, feature = "geometry", feature = "json"))]
 mod suite;

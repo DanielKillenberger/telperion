@@ -34,8 +34,8 @@ pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
     // Madagascar Baobab (Adansonia grandidieri): low-density pachycaul wood with
     // massive columnar water-storage parenchyma (Chapotin et al. 2006), tall clear
     // straight bottle bole, and determinate flat-topped summit candelabra arrest.
-    let mut f = Preset::EuropeanBeech.parameters();
-    f.traits.form = Preset::OregonWhiteOak.parameters().traits.form;
+    let mut f = crate::controls::family(Preset::EuropeanBeech);
+    f.traits.form = crate::controls::family(Preset::OregonWhiteOak).traits.form;
     f.skeleton.seed = seed;
     f.age = 100.0;
     f.traits.wood.rho_dry = 350.0;

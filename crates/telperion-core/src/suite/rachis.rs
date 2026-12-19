@@ -32,7 +32,7 @@ const WIDTH: f64 = 0.25;
 
 /// The date palm with its fronds' axes drawn, on a table of its own.
 fn palm(age: f64) -> Family {
-    let mut f = Preset::DatePalm.parameters();
+    let mut f = crate::controls::family(Preset::DatePalm);
     (f.skeleton.seed, f.age) = (1, age);
     f.canopy.rachis_width = WIDTH;
     f

@@ -543,11 +543,12 @@ fn build_with_reach_scale(
             Some(&first_df) => d_in_default.min(first_df - 1e-4).max(0.0),
             None => d_in_default,
         };
-        // Retain the collar section through the turn. The lift uses half
-        // its buried depth, keeping the inset oval off the aspect limit.
+        // Spread the turn over the buried depth of the oval. Retain a
+        // fifth below grade at the inset so the first ring still meets
+        // the soil, with room to descend steeply before the collar.
         let inset = sec.height_b.min(0.80 * r0);
-        let lift = (0.5 * (1.0 - q_collar) * inset).min(0.30 * trunk_height) * anchor_scale;
-        let d_mid = d_in + 0.40 * lift + 5e-5 * (1.0 - anchor_scale);
+        let lift = (0.8 * (1.0 - q_collar) * inset).min(0.30 * trunk_height) * anchor_scale;
+        let d_mid = d_in + 0.60 * lift + 5e-5 * (1.0 - anchor_scale);
         let emit_mid = match engulfed_forks.first() {
             Some(&first_df) => d_mid < first_df - STATION_EPS_M,
             None => true,
@@ -603,7 +604,7 @@ fn build_with_reach_scale(
 
         if emit_mid {
             let (x_mid, z_mid, _) = plan.at(d_mid);
-            let y_mid_rel = y_collar_ref + 0.16 * lift;
+            let y_mid_rel = y_collar_ref + 0.10 * lift;
             let g_mid = ground_y(x_mid, z_mid);
             let p_mid = Vec3::new(x_mid, origin.y + g_mid + y_mid_rel, z_mid);
             let along = p_mid.distance(p_in);

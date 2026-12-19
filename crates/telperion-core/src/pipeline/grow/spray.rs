@@ -652,10 +652,19 @@ fn build_conifer_frond(
         let (dir_0, roll_up_0) = if splay > 0. {
             let (out, up) = open_pitch(f).sin_cos_fixed();
             let spread = splay * (1. - sa);
-            (
-                dir_0.lerp(Vec3::new(rx * out, up, rz * out), spread),
-                roll_up_0.lerp(Vec3::Y, spread),
-            )
+            let open = Vec3::new(rx * out, up, rz * out);
+            let roll = roll_up_0.lerp(Vec3::Y, splay);
+            // Project in the open blade frame before closing. Otherwise
+            // the axis crosses the roll reference and flips a fascicle.
+            let roll = if sa > 0. {
+                let free = Vec3::new(rx * lateral, forward, rz * lateral + 0.05)
+                    .lerp(open, splay)
+                    .normalized();
+                roll - free * free.dot(roll)
+            } else {
+                roll
+            };
+            (dir_0.lerp(open, spread), roll)
         } else {
             (dir_0, roll_up_0)
         };

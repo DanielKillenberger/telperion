@@ -47,7 +47,8 @@ impl Scene {
     /// The scene's tree before its first year, under its obstacles or under
     /// an open sky.
     fn begin(&self, open: bool) -> GrowthSession {
-        let mut family = self.preset.parameters();
+        // The obstacles and cut volumes were measured on this growth habit.
+        let mut family = crate::controls::family(self.preset);
         (family.skeleton.seed, family.age) = (self.seed, self.age);
         let mut tree = GrowthSession::begin(family).unwrap();
         if !open {

@@ -112,7 +112,6 @@
 /supernatural/backReflectance = 0.65
 /supernatural/backRed = 0.95
 /supernatural/backGreen = 0.93
-/supernatural/backBlue = 1.0
 /supernatural/roughness = 0.12
 /supernatural/scale = 3.0
 
@@ -205,10 +204,6 @@
 /traits/form/fineShootLeafM2 = 0.049
 /traits/form/twigDroopLo = 0.1
 /traits/form/twigDroopHi = 0.04
-/traits/form/twigReachM = 0.85
-/traits/form/twigPlagiotropy = 0.42
-/traits/form/twigLightSeek = 0.55
-/traits/form/twigForkProb = 0.82
 /traits/form/boughUpturn = 0.19
 /traits/form/limbLift = 0.16
 

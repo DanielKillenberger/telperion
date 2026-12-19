@@ -14,7 +14,7 @@ use crate::{
 use std::f64::consts::TAU;
 
 pub(super) fn specimen(seed: u32) -> Vec<super::CambialSite> {
-    let mut f = Preset::EuropeanBeech.parameters();
+    let mut f = crate::controls::family(Preset::EuropeanBeech);
     f.age = 55.;
     f.skeleton.seed = seed;
     f.surface.cambial_fluting = 1.;

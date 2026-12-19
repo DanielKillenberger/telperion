@@ -219,7 +219,7 @@ mod tests {
                             0.5 + radius * angle.sin() / 1.22,
                         )
                     } else {
-                        sample_margin((i as f32 + 0.5) / 64.0, 0.735)
+                        sample_margin((i as f32 + 0.5) / 64.0, 0.765)
                     }
                 })
                 .collect();

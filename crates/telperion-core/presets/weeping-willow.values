@@ -10,7 +10,6 @@
 /traits/form/shootMaxM = 1.25
 /traits/form/apicalControl = 0.47
 /traits/form/apicalRelax = 0.85
-/traits/form/apicalRelaxHeightM = 0.0
 /traits/form/branchReadiness = 4.65
 /traits/form/paStepBranch = 0.17
 /traits/form/paAgingRate = 0.007
@@ -37,8 +36,6 @@
 /traits/form/twigDroopLo = 2.6
 /traits/form/twigDroopHi = 5.0
 /traits/form/twigReachM = 1.79
-/traits/form/twigPlagiotropy = 0.42
-/traits/form/twigLightSeek = 0.55
 /traits/form/twigForkProb = 0.08
 
 # Narrow pointed blade, paler beneath. Default length 120 mm, width 17.5 mm.

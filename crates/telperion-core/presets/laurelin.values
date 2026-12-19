@@ -206,9 +206,6 @@
 /traits/form/fineShootLeafM2 = 0.061
 /traits/form/twigDroopLo = 0.95
 /traits/form/twigDroopHi = 3.6
-/traits/form/twigPlagiotropy = 0.42
-/traits/form/twigLightSeek = 0.55
-/traits/form/twigForkProb = 0.82
 /traits/form/boughUpturn = -0.42
 /traits/form/limbLift = 0.22
 

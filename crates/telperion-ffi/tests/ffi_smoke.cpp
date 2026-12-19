@@ -455,7 +455,7 @@ int main() {
     CHECK(telperion_wind_set_body_motion(ground_only, &static_tilted) == TELPERION_OK, "ground_only tilt");
 
     // Select the lowest underside primary bough (most-negative local X tip -> pointing into
-    // the ground in the felled frame) and the highest upper-crown secondary branch (strongest
+    // the ground in the felled frame) and the most compliant upper-crown secondary branch (strongest
     // rotational + linear whip leverage on ground slam).
     uint32_t underside_bough = TELPERION_LIMB_NONE;
     TelperionLimbInfo underside_info{};
@@ -471,6 +471,10 @@ int main() {
             underside_info = info;
         }
     }
+    TelperionBodyMotion impact_motion = static_tilted;
+    impact_motion.linear_accel_local[0] = 50.0f; // upward world +Y impact stop -> inertial whip downward (-X local)
+    impact_motion.angular_vel_local[2] = 1.5f;
+    impact_motion.angular_accel_local[2] = -24.0f;
     uint32_t whip_bough = TELPERION_LIMB_NONE;
     TelperionLimbInfo whip_info{};
     float best_whip_leverage = -1e9f;
@@ -479,12 +483,18 @@ int main() {
         TelperionLimbInfo info{};
         CHECK(telperion_wind_limb_info(ground_only, i, &info) == TELPERION_OK, "limb info for upper whip");
         if (info.order != 2u || info.length < 0.8f) continue;
-        // Impact acceleration acts along local -X; weight by transverse component
-        // |dir x e_x| and bending leverage (L² / r) so the test selects the slender upper
-        // whip branch rather than a thick dominant scaffold or axial branch.
-        const float perp_x = std::sqrt(std::fmax(0.0f, 1.0f - info.dir[0] * info.dir[0]));
-        const float leverage =
-            info.pivot[1] * (info.length * info.length / std::fmax(info.radius, 0.005f)) * perp_x;
+        // The solver applies acceleration at the midpoint and scales
+        // secondary-limb compliance by L/r. Rank by transverse load,
+        // including angular acceleration and centripetal acceleration.
+        const float x = info.pivot[0] + info.dir[0] * info.length * 0.5f;
+        const float y = info.pivot[1] + info.dir[1] * info.length * 0.5f;
+        const float alpha = impact_motion.angular_accel_local[2];
+        const float omega = impact_motion.angular_vel_local[2];
+        const float ax = impact_motion.linear_accel_local[0] - alpha * y - omega * omega * x;
+        const float ay = alpha * x - omega * omega * y;
+        const float dot = ax * info.dir[0] + ay * info.dir[1];
+        const float perp = std::sqrt(std::fmax(0.0f, ax * ax + ay * ay - dot * dot));
+        const float leverage = info.length / info.radius * perp;
         if (leverage > best_whip_leverage) {
             best_whip_leverage = leverage;
             whip_bough = i;
@@ -537,10 +547,6 @@ int main() {
     }
 
     // Impact-only: same felled orientation + strong upward world +Y deceleration (-> local +X) & angular stop.
-    TelperionBodyMotion impact_motion = static_tilted;
-    impact_motion.linear_accel_local[0] = 50.0f; // upward world +Y impact stop -> inertial whip downward (-X local)
-    impact_motion.angular_vel_local[2] = 1.5f;
-    impact_motion.angular_accel_local[2] = -24.0f;
     CHECK(telperion_wind_set_body_motion(impact_only, &impact_motion) == TELPERION_OK, "set impact pulse");
 
     float peak_upper_impact_deg = 0.0f;
@@ -921,7 +927,7 @@ int main() {
                     0.085f + radius * std::cos(angle),
                     0.5f + radius * std::sin(angle) / 1.22f);
             } else {
-                cur = sample_inside((static_cast<float>(i) + 0.5f) / 64.0f, 0.735f);
+                cur = sample_inside((static_cast<float>(i) + 0.5f) / 64.0f, 0.765f);
             }
             if (cur && !prev) {
                 ++islands;

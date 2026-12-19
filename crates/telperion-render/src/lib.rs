@@ -11,6 +11,9 @@ mod card;
 mod collider_overlay;
 #[cfg(test)]
 mod compile_size;
+#[cfg(test)]
+#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
+mod controls;
 mod curve;
 mod device;
 mod encoder;

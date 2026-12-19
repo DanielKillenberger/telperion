@@ -235,10 +235,26 @@ fn a_brushed_twig_moves_in_the_picture_and_in_the_suns_map_and_comes_back() {
         (still.rgba, renderer.shadow_depths().expect("the sun's map"))
     };
     let runs = tree.curve.runs.iter().filter(|r| !r.root);
-    let tip = (runs.flat_map(|r| tree.curve.run_points(r)))
+    // Pick the outermost twig the brush can reach without touching
+    // any simulated limb chord, including its own bearer.
+    let mut tips: Vec<_> = (runs.flat_map(|r| tree.curve.run_points(r)))
         .map(|p| p.centre)
-        .max_by(|a, b| a.x.hypot(a.z).total_cmp(&b.x.hypot(b.z)))
-        .unwrap();
+        .collect();
+    tips.sort_unstable_by(|a, b| b.x.hypot(b.z).total_cmp(&a.x.hypot(a.z)));
+    let vector =
+        |[x, y, z]: [f32; 3]| telperion_core::math::Vec3::new(x as f64, y as f64, z as f64);
+    let tip = tips
+        .into_iter()
+        .find(|p| {
+            (0..renderer.wind.limb_count()).all(|id| {
+                let limb = renderer.wind.limb_info(id as u32).unwrap();
+                let rel = *p - vector(limb.pivot);
+                let dir = vector(limb.dir);
+                let along = rel.dot(dir).clamp(0.0, limb.length as f64);
+                (rel - dir * along).length() > 0.25
+            })
+        })
+        .expect("a brushable free twig");
     let centre = [tip.x as f32, tip.y as f32, tip.z as f32];
     let mut step = 0;
     // A brush pushing down by `push`, drawn after half a second, then let

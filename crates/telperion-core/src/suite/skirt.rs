@@ -8,9 +8,7 @@ use telperion_core::{
 };
 
 fn palm() -> Family {
-    let mut f = Preset::from_id("date-palm")
-        .expect("the date palm is a preset")
-        .parameters();
+    let mut f = crate::controls::family(Preset::DatePalm);
     f.skeleton.seed = 1;
     f
 }

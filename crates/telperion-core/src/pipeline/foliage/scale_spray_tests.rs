@@ -568,9 +568,13 @@ fn scale_appress_walk_keeps_stable_grouping_across_scots_pine_and_threshold_blad
     // stay 100% invariant (no discrete count jump or RNG reseed), and every
     // fine scale vertex moves smoothly without abrupt pops.
     let base_raw = build_element(pine.element).unwrap();
-    let stride = base_raw.positions.len();
-    let n_base_scales = 1 + (*base_elem.indices.iter().max().unwrap() as usize) / stride;
-    let fine_scale_verts = n_base_scales * stride;
+    // Count complete fascicles. A rounded-up single-blade stride also
+    // picked up proxy vertices that follow the optional scale sheath.
+    let count = super::hand(&pine.canopy, pine.traits.form.rosette_leaf_cap).unwrap();
+    let unit = super::compound(base_raw, &pine.element, &pine.canopy, count).unwrap();
+    let stride = unit.positions.len();
+    let fine_scale_verts = 1 + *base_elem.indices.iter().max().unwrap() as usize;
+    assert_eq!(fine_scale_verts % stride, 0);
     let mut prev_pos = base_elem.positions;
     for step in 1..=10 {
         let s = step as f64 / 10.0;

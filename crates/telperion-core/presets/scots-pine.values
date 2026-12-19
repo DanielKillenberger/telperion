@@ -18,7 +18,6 @@
 /element/baseFullness = 0.2
 /element/tipSharpness = 0.2
 /element/sectionRoundness = 1.0
-/element/crossSegments = 2
 /element/axialSegments = 4
 /canopy/shootRadius = 0.025
 /canopy/surfaceContact = 1.0
@@ -31,7 +30,6 @@
 
 # Strong juvenile leader, loosening whorls and rising branch ends.
 /traits/form/heightScale = 43.0
-/traits/form/shootMaxM = 0.68
 /traits/form/apicalControl = 0.48
 /traits/form/apicalRelax = 1.0
 /traits/form/branchReadiness = 5.35

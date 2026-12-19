@@ -83,7 +83,7 @@ fn a_crown_stands_beside_the_cauline_wood() {
 /// emerging = 9 entire seedling leaflets on the closed-loop stem key, fn-384).
 #[test]
 fn an_emerging_frond_keeps_its_leaflets() {
-    let mut palm = Preset::DatePalm.parameters();
+    let mut palm = crate::controls::family(Preset::DatePalm);
     (palm.age, palm.skeleton.seed) = (1.0, 7);
     assert_eq!(mesh::build(&palm).unwrap().foliage_instances(), 9);
 }

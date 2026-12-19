@@ -242,7 +242,6 @@
 /traits/form/branchReadiness = 4.45
 /traits/form/paStepBranch = 0.28
 /traits/form/paAgingRate = 0.0278
-/traits/form/insertionRad = 0.66
 /traits/form/insertionPaSlope = 0.32
 /traits/form/lateralAngleTarget = 1.0
 /traits/form/lateralPitchHi = 0.1
@@ -257,7 +256,6 @@
 /traits/form/apicalRelax = 0.88
 /traits/form/apicalRelaxHeightM = 10.3
 /traits/form/shootOrthotropy = 0.04
-/traits/form/boughUpturn = 0.0
 /traits/form/crownClearStrength = 11.0
 /traits/form/limbLift = 0.05
 /traits/form/lateralPlanarity = 0.38
@@ -269,9 +267,6 @@
 /traits/form/twigDroopLo = 0.44
 /traits/form/twigDroopHi = 1.6
 /traits/form/twigReachM = 1.08
-/traits/form/twigPlagiotropy = 0.42
-/traits/form/twigLightSeek = 0.55
-/traits/form/twigForkProb = 0.82
 /traits/roots/plate = 0.88
 /traits/roots/count = 7.5
 /traits/roots/buttress = 1.65

@@ -23,7 +23,7 @@ fn slab(side: f64) -> crate::ExternalCanopy {
 }
 
 fn sapling(preset: Preset, phototropism: Option<f64>) -> GrowthSession {
-    let mut traits = preset.parameters().traits.to_traits();
+    let mut traits = crate::controls::family(preset).traits.to_traits();
     if let Some(value) = phototropism {
         traits.phototropism = value;
     }

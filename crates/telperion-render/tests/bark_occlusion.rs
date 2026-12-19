@@ -2,6 +2,8 @@
 //! sun. What separates that from fn-29's cavity is which side it darkens: move
 //! the sun across the trunk and the shaded side must move with it.
 mod common;
+#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
+mod controls;
 use telperion_core::{material::MaterialParams, math::Vec3, mesh, presets::Preset};
 use telperion_render::{render, Camera, Renderer, SceneRow, Still, View, STILL_FORMAT};
 
@@ -66,7 +68,7 @@ fn the_darkened_side_of_a_furrow_follows_the_sun() {
     let Some(gpu) = common::gpu() else { return };
     // The engine's oak at 80, whose trunk fills the frame as the mature
     // scaffold oak's did (fn-198).
-    let mut family = Preset::OregonWhiteOak.parameters();
+    let mut family = controls::family(Preset::OregonWhiteOak);
     (family.age, family.skeleton.seed) = (80.0, 1);
     let tree = mesh::build(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);

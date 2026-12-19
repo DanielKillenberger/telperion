@@ -32,10 +32,6 @@
 /traits/form/fineShootLeafM2 = 0.022
 /traits/form/twigDroopLo = 0.29
 /traits/form/twigDroopHi = 0.68
-/traits/form/twigReachM = 0.85
-/traits/form/twigPlagiotropy = 0.42
-/traits/form/twigLightSeek = 0.55
-/traits/form/twigForkProb = 0.82
 
 /surface/flareRadius = 1.58
 /surface/flareFalloff = 0.016

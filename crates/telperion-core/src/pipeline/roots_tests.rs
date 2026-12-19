@@ -1208,7 +1208,7 @@ fn round_lateral_undulates_before_its_phase_dependent_dive() {
 
 #[cfg(feature = "geometry")]
 #[test]
-fn shipped_crests_and_forks_reach_beyond_the_flare_and_stay_grounded() {
+fn control_crests_and_forks_reach_beyond_the_flare_and_stay_grounded() {
     // Match the gallery seed and measure spread in nominal flare radii.
     for preset in [
         Preset::Ordinary,
@@ -1219,7 +1219,7 @@ fn shipped_crests_and_forks_reach_beyond_the_flare_and_stay_grounded() {
         Preset::Telperion,
         Preset::Laurelin,
     ] {
-        let mut family = preset.parameters();
+        let mut family = crate::controls::family(preset);
         family.skeleton.seed = 1;
         let tree = pipeline::build(&family, Request::default())
             .unwrap()

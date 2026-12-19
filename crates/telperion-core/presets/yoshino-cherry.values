@@ -27,7 +27,6 @@
 /traits/form/branchReadiness = 3.6
 /traits/form/paStepBranch = 0.23
 /traits/form/paAgingRate = 0.0047
-/traits/form/insertionRad = 0.66
 /traits/form/insertionPaSlope = 0.35
 /traits/form/lateralAngleTarget = 1.1
 /traits/form/lateralPitchHi = -0.06
@@ -38,7 +37,6 @@
 /traits/form/wanderHi = 0.88
 /traits/form/sympodialAbort = 0.25
 /traits/form/phyllotaxisRad = 2.51327412
-/traits/form/acrotonyStart = 0.48
 /traits/form/lateralPlanarity = 0.0
 /traits/form/crownClearFrac = 0.675
 /traits/form/budStockPerM = 60.0
@@ -47,9 +45,6 @@
 /traits/form/twigDroopLo = 0.15
 /traits/form/twigDroopHi = 0.48
 /traits/form/twigReachM = 1.26
-/traits/form/twigPlagiotropy = 0.42
-/traits/form/twigLightSeek = 0.55
-/traits/form/twigForkProb = 0.82
 /traits/form/limbLift = 0.24
 /traits/form/apicalRelax = 1.0
 /traits/form/sympodialOrderDecay = 0.53
@@ -89,20 +84,16 @@
 
 # Small, smooth, cupped blades emerging between flowers at bloom.
 /element/connectorLength = 0.002
-/element/serrationDepth = 0.0
 /element/serrationCount = 8
 /element/length = 0.0146
 /element/width = 0.0079
 /element/widestAt = 0.46
 /element/baseFullness = 0.37
 /element/tipSharpness = 1.2
-/element/scaleAppress = 0.0
 /element/cup = 0.36
-/element/crossSegments = 2
 /element/axialSegments = 3
 
 # Leaves spiral 2/5 round the shoot and hang a little under it.
-/canopy/sprayFlatten = 0.0
 /canopy/shootRadius = 0.007
 /canopy/divergence = 144.0
 /canopy/outward = 0.3

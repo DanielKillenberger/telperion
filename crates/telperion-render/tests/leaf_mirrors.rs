@@ -2,6 +2,8 @@
 //! underside and on the margin band - act only where their reflectance is
 //! above zero, and only on the face each names.
 mod common;
+#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
+mod controls;
 use telperion_core::presets::Preset;
 use telperion_core::supernatural::Supernatural;
 use telperion_core::{math::Vec3, mesh, Family};
@@ -9,7 +11,7 @@ use telperion_render::{render, Camera, Level, Renderer, SceneRow, Still, View, S
 
 /// A young beech, its leaf drawn alone.
 fn beech() -> Family {
-    let mut f = Preset::EuropeanBeech.parameters();
+    let mut f = controls::family(Preset::EuropeanBeech);
     (f.age, f.skeleton.seed) = (10.0, 1);
     f
 }

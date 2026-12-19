@@ -106,7 +106,7 @@ fn the_shipped_presets_derive_what_they_derive_today() {
     );
     assert_eq!(
         derived("european-beech"),
-        ["woody-axes", "alternate-petiole"]
+        ["woody-axes", "alternate-petiole", "tiered-secondary"]
     );
     assert_eq!(
         derived("silver-birch"),

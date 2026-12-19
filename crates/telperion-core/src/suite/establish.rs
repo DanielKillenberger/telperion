@@ -11,9 +11,13 @@ use telperion_core::{
 };
 
 fn family(id: &str, seed: u32, age: f64) -> Family {
-    let mut f = Preset::from_id(id)
-        .unwrap_or_else(|| panic!("{id} is a preset"))
-        .parameters();
+    let preset = Preset::from_id(id).unwrap_or_else(|| panic!("{id} is a preset"));
+    // These station and count checks need a fixed integer-frond control.
+    let mut f = if preset == Preset::DatePalm {
+        crate::controls::family(preset)
+    } else {
+        preset.parameters()
+    };
     f.skeleton.seed = seed;
     f.age = age;
     f
@@ -162,7 +166,7 @@ fn rosette_collar_rings_advance_at_every_azimuth() {
 /// R2, R3: the fronds a young palm made are small, its crown narrow. At
 /// its shipped age the stem reaches its full girth down to the ground.
 #[test]
-fn the_shipped_palm_keeps_its_height_and_establishes_its_whole_stem() {
+fn the_control_palm_keeps_its_height_and_establishes_its_whole_stem() {
     let young = family("date-palm", 1, 3.0);
     // How far out its leaves stand: their leaflets' length is the blade's
     // form (R2b), the frond's size its spread.

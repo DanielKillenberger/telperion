@@ -147,3 +147,40 @@ fn a_cap_under_three_draws_three_sided_rings() {
         assert_eq!(rings, three, "cap {cap}");
     }
 }
+
+#[test]
+fn nonterminal_fillet_clusters_keep_the_runs_tip_flag_and_span_mask() {
+    let family = Preset::DatePalm.parameters();
+    let curve = executor::grow(&family)
+        .unwrap()
+        .expansion()
+        .unwrap()
+        .mesh()
+        .unwrap()
+        .curve;
+    let links = curve.shoot_links();
+    let mut checked = 0;
+    for (c, words) in curve.clusters.iter().zip(curve.packed_clusters()) {
+        let Some((_, fillet)) = curve.cluster_fillet(c) else {
+            continue;
+        };
+        let run = &curve.runs[c.run as usize];
+        let tip = links[c.run as usize] & (1 << 31);
+        if c.first + c.count == run.first + run.count || tip == 0 {
+            continue;
+        }
+        assert_eq!(words[10] & (1 << 31), tip);
+        let points = &curve.points[c.first as usize..(c.first + c.count) as usize];
+        for (i, pair) in points.windows(2).enumerate() {
+            assert_eq!(
+                words[10] & (1 << i) != 0,
+                fillet.overlaps(pair[0].along, pair[1].along)
+            );
+        }
+        checked += 1;
+    }
+    assert!(
+        checked > 0,
+        "fixture must exercise a living end beyond a fillet"
+    );
+}

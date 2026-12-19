@@ -64,11 +64,25 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     if n < 2 {
         return Ok(result);
     }
-    // Only twig sprays require straight runs. A leafy skeletal chord must
-    // retain its spline tangents and bark relief even at the first leaf.
+    // A rigid spray also needs support on a slender structural stem.
+    // For a cubic with one free end the transverse Hermite weight peaks
+    // at 4/27. Keep natural tangents where the bend fits inside the wood.
     let mut edges = tree
         .bearing_edges()
-        .filter(|&i| nodes[i].kind == NodeKind::Twig)
+        .filter(|&i| {
+            let node = &nodes[i];
+            if node.kind == NodeKind::Twig {
+                return true;
+            }
+            let parent = &nodes[node.parent.unwrap() as usize];
+            let Some(before) = parent.parent else {
+                return false;
+            };
+            let chord = node.position - parent.position;
+            let incoming = (parent.position - nodes[before as usize].position).normalized();
+            let tangent = (incoming + chord.normalized()).normalized();
+            chord.cross(tangent).length() * (4. / 27.) > node.radius
+        })
         .peekable();
     if edges.peek().is_some() {
         result.pinned = filled(n, false)?;
