@@ -8,19 +8,6 @@ use crate::{device::Gpu, wood::Finish, FrameStats};
 const LAYOUT: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![
     0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Uint32
 ];
-const SHADOW_LAYOUT: [wgpu::VertexAttribute; 2] = [
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x3,
-        offset: 0,
-        shader_location: 0,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Uint32,
-        offset: 36,
-        shader_location: 4,
-    },
-];
-
 /// One lit shader's depth and shading pipelines (steady and screen-door crossfade).
 struct Lit {
     depth: wgpu::RenderPipeline,
@@ -36,7 +23,6 @@ pub(crate) struct CurveDraw {
     clay_depth: wgpu::RenderPipeline,
     clay_shaded: wgpu::RenderPipeline,
     shadow: wgpu::RenderPipeline,
-    empty: wgpu::BindGroup,
 }
 
 fn layout(attributes: &'static [wgpu::VertexAttribute]) -> wgpu::VertexBufferLayout<'static> {
@@ -59,12 +45,6 @@ impl CurveDraw {
         modules: [&wgpu::ShaderModule; 4],
         inspect: bool,
     ) -> Self {
-        let empty_layout = gpu
-            .device
-            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("wood: no group 1"),
-                entries: &[],
-            });
         let groups = [Some(scene), Some(wind), Some(shadow.layout())];
         let buffers = [Some(layout(&LAYOUT))];
         let lit = |module| Self::lit(gpu, &groups, module, surface);
@@ -111,17 +91,16 @@ impl CurveDraw {
             ),
             shadow: crate::depth_pipeline(
                 gpu,
-                &[Some(shadow.light_layout()), Some(&empty_layout), Some(wind)],
+                &[
+                    Some(shadow.light_layout()),
+                    Some(&crate::carving::Carvings::caster_layout(gpu)),
+                    Some(wind),
+                ],
                 shadow.module(),
                 "wood",
-                &[Some(layout(&SHADOW_LAYOUT))],
+                &[Some(layout(&LAYOUT))],
                 "wood shadow",
             ),
-            empty: gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("wood: no group 1"),
-                layout: &empty_layout,
-                entries: &[],
-            }),
         }
     }
 
@@ -315,6 +294,7 @@ impl CurveDraw {
         pass: &mut wgpu::RenderPass<'_>,
         curve: &CurveGpu,
         wind: &wgpu::BindGroup,
+        caster: &wgpu::BindGroup,
         from_camera: bool,
     ) {
         let target = if from_camera {
@@ -324,7 +304,7 @@ impl CurveDraw {
         };
         let Some(t) = target else { return };
         pass.set_pipeline(&self.shadow);
-        pass.set_bind_group(1, &self.empty, &[]);
+        pass.set_bind_group(1, caster, &[]);
         pass.set_bind_group(2, wind, &[]);
         pass.set_vertex_buffer(0, t.vertices.slice(..));
         pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);

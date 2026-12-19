@@ -264,6 +264,22 @@ pub(crate) fn trunk_top(
     Some([a.min(b), a.max(b)])
 }
 
+/// The packed trunk's axis, foot to top, as `[x, y, z]` in the tree's own
+/// metres: where a trunk carving finds the bole it is cut into.
+pub(crate) fn trunk_line(points: &[CurvePointGpu], segments: &[CurveSegmentGpu]) -> Vec<[f32; 3]> {
+    let at = |p: usize| {
+        points
+            .get(p)
+            .map(|point| [0, 1, 2].map(|i| f32::from_bits(point[i])))
+    };
+    segments
+        .iter()
+        .filter(|s| s.flags & (FLAG_TRUNK | FLAG_SURFACE_ROOT) == FLAG_TRUNK)
+        .flat_map(|s| [at(s.p0 as usize), at(s.p0 as usize + 1)])
+        .flatten()
+        .collect()
+}
+
 pub(crate) fn pack_tree_curve(
     curve: &Curve,
     full_wood: bool,

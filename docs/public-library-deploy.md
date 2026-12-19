@@ -16,6 +16,38 @@ npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
 Open the localhost address printed by Wrangler. In Trees choose Browse Library or Publish to Library. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
 Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` with the local port and Playwright Chromium installed to exercise the form, sharing, browsing and stale notice. This creates one local entry and holds GPU startup pending.
 
+## Gift trees
+
+A gift is a one-time link, `/gift/<token>`, on which its recipient describes a tree in words, watches it grow, carves their face into its trunk and plants it in one of the valley's 16 reserved clearings, where `/landscape` grows it for every visitor. Nothing links to it; it is reached by the link or its QR code. Rehearse it on the local stack above:
+
+```sh
+npm run site:build
+npx wrangler@4 d1 migrations apply telperion-library --local
+npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
+npm run gift:mint                                   # prints the link and a QR code
+npm run gift:mint -- --delete <gift id>             # removes a gift and its images
+GIFT_URL=<link> GIFT_PHOTO=<portrait.jpg> GIFT_STILLS_DIR=/tmp/gift npm run test:gift   # the whole flow, headless WebGPU
+```
+
+A phone needs HTTPS, since browsers give WebGPU to secure pages only. Serve the LAN over Wrangler's self-signed certificate and accept its warning once on the phone:
+
+```sh
+npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true --ip 0.0.0.0 --local-protocol https
+NODE_TLS_REJECT_UNAUTHORIZED=0 npm run gift:mint -- --server https://localhost:8788 --base https://<LAN address>:8788
+```
+
+D1 keeps only the gift token’s SHA-256. Each gift has 15 saved design changes. Choose how the designer connects before handing out the link.
+
+- **CHNL Mode A.** Set the Pages secret `CHNL_PLATFORM_TOKEN` to the desk’s partner caller token (`pk_` prefix) and set `CHNL_PLATFORM_DESK` to its desk ID. Keep the runner connected to that desk with its own runner credential. Neither credential belongs in the site bundle. On the first prompt or Reconnect, `POST /api/gifts/:token/session` dispatches to `https://platform.chnl.dev/v1/sessions` with customer ID `gift:<id>` and a fixed summary. Pages returns the ready two-peer invite with `Cache-Control: no-store`. Never log response bodies or persist platform invites, including their fragments.
+- **Direct channel.** Leave the platform token unset. To attach a two-peer CHNL invite to a gift, send `PATCH /api/admin/gifts/:id/channel` with the `ADMIN_TOKEN` bearer and JSON `{"channelUrl":"<invite>"}`. This stores the direct invite in D1 until cleared with `{"channelUrl":null}` or planted. Replace it after the channel closes. For a single browser visit, append `#chnl=<URL-encoded invite>` to a trusted gift link. This overrides session dispatch and the page removes the fragment from history. Treat the complete link as a secret.
+- **Offline rehearsal.** With neither channel configured and `LOCAL_DEV=true`, the browser reads English and German keywords locally. Production returns 503 without a designer. A configured platform never silently falls back. Check desk access or pause state on 403, wait for quota on 429, check runner capacity on 503 and reconnect after a startup timeout on 504.
+
+The browser sends words and current design rows over the encrypted CHNL socket. The runner replies with a `gift_design_update` for that request. The browser checks the live parameter catalogue and posts only the chosen changes, clue and revision to `/draft`. Pages reconstructs and validates the family from the saved tree or a shipped preset. Saving the carving window costs no turn. Planting checks that the draft is still the one the page grew and tells the connected runner `gift_session_done`.
+
+The photo stays in the browser. Only the 512 × 512 carving map (lossless WebP, at most 256 KiB) and a certificate snapshot (at most 512 KiB) reach R2 under `gifts/`. Planting is final, and a 17th mint answers 409 until a gift is deleted.
+
+In production, apply migration `0002_gifts.sql` with the remote command under Provision once before the deploy that carries it, and mint with the admin token (`--server https://<host> --token …`, or `GIFT_ADMIN_TOKEN`); where Access guards `/api/admin/*`, also set `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` to an Access service token.
+
 ## Rehearse and film a batch
 
 Publishing is held to 5 an hour, so a batch needs one of two things the server checks itself. On a loopback host, add `--binding TELPERION_LOCAL_BATCH_PUBLISH=1` beside `LOCAL_DEV=true`: every publish from that machine, the Studio tab's and an MCP client's `publish_to_library` included, then skips Turnstile and the rate ledger. Anywhere else, send `Authorization: Bearer` with the admin token. Both still pass every validation, both size bounds and the storage caps. The flag does nothing on a host that is not loopback or without `LOCAL_DEV=true`, and a bearer that is not the token is refused 401.

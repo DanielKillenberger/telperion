@@ -125,6 +125,12 @@ impl Wood {
         };
     }
 
+    pub(crate) fn carve_band(&mut self, band: [f32; 4]) {
+        if let Some(curve) = &mut self.curve {
+            curve.carving = [band[1], band[2], band[3]];
+        }
+    }
+
     /// Fits the curve's views to this frame, where there is a curve:
     /// `None` while its programs compile, otherwise whether the sun's view
     /// was made again (`CurveGpu::fit`). With no curve there is nothing to
@@ -249,10 +255,12 @@ impl Wood {
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         wind: &wgpu::BindGroup,
+        caster: &wgpu::BindGroup,
         from_camera: bool,
     ) {
         if let Some(curve) = &self.curve {
-            self.draw.draw_shadow(pass, curve, wind, from_camera);
+            self.draw
+                .draw_shadow(pass, curve, wind, caster, from_camera);
         }
     }
 }

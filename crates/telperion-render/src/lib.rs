@@ -8,6 +8,8 @@
 mod buffer;
 mod camera;
 mod card;
+mod carving;
+pub use carving::{TrunkCarving, CARVING_SIDE, MAX_CARVINGS};
 mod collider_overlay;
 #[cfg(test)]
 mod compile_size;
@@ -185,6 +187,8 @@ pub struct Renderer {
     /// The person's triangles in the sun's map as it was last drawn.
     figure_casters: u32,
     bounds: Option<Bounds>,
+    /// The tree's trunk points, `[x, y, z, radius]` (`carving::trunk_profile`).
+    trunk: Vec<[f32; 4]>,
     /// The tolerance of each level of the crown's element, coarsest first, as
     /// the core built them. Kept here because a timing record names each
     /// level by the error it accepts, not by its position in the ladder.
@@ -313,6 +317,7 @@ impl Renderer {
             figure: true,
             figure_casters: 0,
             bounds: None,
+            trunk: Vec::new(),
             level_deviations: Vec::new(),
             surface: output,
             hdr,
@@ -443,6 +448,9 @@ impl Renderer {
         self.scene.set_organ_prefix(1.0);
         self.scene.set_motion(mesh.motion);
         self.bounds = Some(mesh.bounds);
+        self.trunk = carving::trunk_profile(&mesh.curve);
+        let trunk = self.trunk_line();
+        self.atlas.carvings.recentre(&self.gpu, 0, &trunk);
         self.level_deviations = mesh
             .foliage
             .element
@@ -1025,6 +1033,7 @@ impl Renderer {
             wind,
             self.scene.contact_posed,
         );
+        self.wood.carve_band(self.atlas.carvings.bands()[0]);
         let fitted = self.wood.fit(&self.gpu, &lod, size, &light);
         if fitted == Some(true) {
             // The sun's view was made again empty: its map is drawn again.
@@ -1066,13 +1075,19 @@ impl Renderer {
                 View::Leaf => {}
                 // Bare wood casts its own shadow and takes it; the crown that
                 // is not drawn is not in the sun's view either.
-                View::Bare => {
-                    self.wood
-                        .draw_shadow(&mut pass, self.wind_gpu.group(), wind_reuse_wood)
-                }
+                View::Bare => self.wood.draw_shadow(
+                    &mut pass,
+                    self.wind_gpu.group(),
+                    &self.atlas.carvings.caster,
+                    wind_reuse_wood,
+                ),
                 _ => {
-                    self.wood
-                        .draw_shadow(&mut pass, self.wind_gpu.group(), wind_reuse_wood);
+                    self.wood.draw_shadow(
+                        &mut pass,
+                        self.wind_gpu.group(),
+                        &self.atlas.carvings.caster,
+                        wind_reuse_wood,
+                    );
                     self.foliage.draw_shadow(
                         &mut pass,
                         stride,

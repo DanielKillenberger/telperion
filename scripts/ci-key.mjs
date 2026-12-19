@@ -54,6 +54,8 @@ export const SUITES = {
       'functions', 'library', 'migrations', 'workers', 'scripts/library-check.mjs', 'scripts/library-seed.mjs',
       'scripts/build-wasm.mjs', 'scripts/build-render.mjs', 'scripts/build-studio-export.mjs',
       'scripts/test-studio-export.mjs',
+      'scripts/gift-agent.test.mjs', 'scripts/gift-turn-handler.mjs', 'scripts/gift-platform-setup.mjs',
+      'scripts/gift-card.mjs', 'scripts/gift-mint.mjs', 'scripts/test-gift-card.mjs',
       'scripts/artifact-budgets.mjs', 'scripts/artifact-budgets.json', 'scripts/artifact-budgets.test.mjs',
       'scripts/ci-key.test.mjs', 'scripts/wgpu-family.test.mjs',
       'scripts/gate.py', 'scripts/gate.test.mjs',

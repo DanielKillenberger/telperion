@@ -1,3 +1,4 @@
+import { assignChannel, draft, giftSession, giftAsset, giftState, landscapeGifts, mint, plant, plantedGift, removeGift, TOKEN } from "../../library/gifts";
 import { admin, loopback, publish, trusted, type Env } from "../../library/publish";
 import { Refusal } from "../../library/schema";
 
@@ -72,9 +73,33 @@ async function remove(request: Request, env: Env, id: string) {
   return new Response(null, { status: 204 });
 }
 
+/** Gift trees (`library/gifts.ts`): minted by an admin, redeemed by token. */
+function gifts(request: Request, env: Env, path: string) {
+  const method = request.method;
+  if (method === "POST" && path === "/api/admin/gifts") return mint(request, env);
+  const channel = path.match(/^\/api\/admin\/gifts\/([\w-]{1,64})\/channel$/);
+  if (method === "PATCH" && channel) return assignChannel(request, env, channel[1]);
+  const removed = path.match(/^\/api\/admin\/gifts\/([\w-]{1,64})$/);
+  if (method === "DELETE" && removed) return removeGift(request, env, removed[1]);
+  if (method === "GET" && path === "/api/landscape/gifts") return landscapeGifts(env);
+  const planted = path.match(/^\/api\/gifts\/planted\/([0-9a-f-]{36})$/);
+  if (method === "GET" && planted) return plantedGift(env, planted[1]);
+  const asset = path.match(/^\/api\/gifts\/assets\/([\w-]{1,96}\.webp)$/);
+  if (method === "GET" && asset) return giftAsset(env, asset[1]);
+  const [, token, action] = path.match(/^\/api\/gifts\/([^/]+)(?:\/(draft|session|plant))?$/) ?? [];
+  if (!token || !TOKEN.test(token)) return null;
+  if (method === "GET" && !action) return giftState(env, token);
+  if (method === "POST" && action === "draft") return draft(request, env, token);
+  if (method === "POST" && action === "session") return giftSession(env, token);
+  if (method === "POST" && action === "plant") return plant(request, env, token);
+  return null;
+}
+
 async function route(request: Request, env: Env) {
   const url = new URL(request.url);
   const path = url.pathname;
+  const gift = gifts(request, env, path);
+  if (gift) return gift;
   if (request.method === "POST" && path === "/api/trees") return publish(request, env);
   if (request.method === "DELETE" && path === "/api/admin/trees") return reset(request, url, env);
   const moderated = path.match(/^\/api\/admin\/trees\/([\w-]+)$/);
@@ -105,7 +130,8 @@ async function route(request: Request, env: Env) {
 export async function onRequest({ request, env }: { request: Request; env: Env }) {
   try { return await route(request, env); }
   catch (error) {
-    if (error instanceof Refusal) return Response.json({ error: error.message }, { status: error.status });
-    return Response.json({ error: "Library unavailable" }, { status: 503 });
+    const headers = { "Cache-Control": "no-store" };
+    if (error instanceof Refusal) return Response.json({ error: error.message }, { status: error.status, headers });
+    return Response.json({ error: "Library unavailable" }, { status: 503, headers });
   }
 }

@@ -70,7 +70,8 @@ export interface Tool {
   cancel(): void;
 }
 
-export interface Stage extends Pick<Renderer, "setWindField" | "addWindEmitter"> {
+export interface Stage extends Pick<Renderer,
+  "setWindField" | "addWindEmitter" | "setTrunkCarving" | "clearTrunkCarving" | "trunkAt"> {
   enablePush?(enabled: boolean): void;
   /** Hands a plain press on the canvas to `tool`, or back to the camera
    *  for null. A gesture the old tool held is cancelled. */
@@ -514,6 +515,15 @@ export async function createStage(
     submitStudio: renderer.submitStudio
       ? (family, packet) => single(replace(renderer.submitStudio!(family, packet)))
       : undefined,
+    setTrunkCarving: (...args) => {
+      renderer.setTrunkCarving(...args);
+      schedule();
+    },
+    clearTrunkCarving: () => {
+      renderer.clearTrunkCarving();
+      schedule();
+    },
+    trunkAt: height => renderer.trunkAt(height),
     setPair: (first, second) => {
       // A session in flight draws one tree with its own camera between its awaits.
       if (measuring) throw new Error("a timing session is measuring the tree on the canvas: a pair waits for it");

@@ -17,7 +17,7 @@
 
 import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { InspectLod, useInspection } from "@telperion/render/inspect";
-import { useMemo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useMemo, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import { presetById, type TreePreset } from "telperion";
 import { wire } from "telperion/internal/wire";
@@ -26,7 +26,7 @@ import type { FrameStats, SceneRow, Submitted, TimingReport, View } from "@telpe
 import { Fit } from "./Fit";
 import { useFit } from "./fit/session";
 import { useDraft } from "./fit/draft";
-import { showing, type Opened } from "@telperion/render/look";
+import { difference, showing, type Opened } from "@telperion/render/look";
 import { Trees, useLook } from "./LookControls";
 import { Dials, Studio } from "./dials";
 import { presetToParams, toFamily } from "@telperion/render/family";
@@ -57,6 +57,7 @@ import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck, Library } from "./Library";
 import { libraryTree, sourceTree } from "./trees";
+import { focusCarving, plantedTree, portraitFor, remoteKey, showCarving, type RemoteTree } from "./planted-tree";
 import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
 import {
   STUDIO_TABS,
@@ -114,9 +115,9 @@ export function GrowerDev() {
   const [open, setOpen] = useState(() =>
     initialLink.route.mode !== "two-trees" && initialLink.route.panelHidden ? false : !mobile,
   );
-  const [communityId, setCommunityId] = useState<string | null>(() =>
-    initialLink.route.mode === "tree" ? initialLink.route.communityId : null,
-  );
+  const initialRemote = remoteKey(initialLink.route);
+  const [remoteId, setRemoteId] = useState(initialRemote);
+  const giftId = remoteId?.startsWith("gift/") ? remoteId.slice(5) : null;
   const [lookName, setLookName] = useState<string | null>(() =>
     initialLink.route.mode === "tree" ? initialLink.route.look : null,
   );
@@ -128,16 +129,15 @@ export function GrowerDev() {
       ? initialLink.route.seed
       : null,
   );
-  const loadedCommunityRef = useRef<string | null>(null);
-  const communityBaselineRef = useRef<{ id: string; params: GrowerParams } | null>(null);
-  const pendingCommunityRequestRef = useRef<{
+  const remoteBaselineRef = useRef<(RemoteTree & { id: string }) | null>(null);
+  const pendingRemoteRequestRef = useRef<{
     id: string;
     route: TreeRoute;
     explicit: { seed: boolean; age: boolean };
   } | null>(
-    initialLink.route.mode === "tree" && initialLink.route.communityId
+    initialLink.route.mode === "tree" && initialRemote
       ? {
-          id: initialLink.route.communityId,
+          id: initialRemote,
           route: initialLink.route,
           explicit: { seed: initialLink.hasExplicitSeed, age: initialLink.hasExplicitAge },
         }
@@ -158,9 +158,13 @@ export function GrowerDev() {
       : null,
   );
   const [baselineRev, setBaselineRev] = useState(0);
-  const [loadingCommunity, setLoadingCommunity] = useState(() =>
-    initialLink.route.mode === "tree" && initialLink.route.communityId !== null,
-  );
+  const remote = remoteBaselineRef.current?.id === remoteId ? remoteBaselineRef.current : null;
+  const gift = remote?.gift;
+  const clearRemote = useCallback(() => {
+    remoteBaselineRef.current = null;
+    pendingRemoteRequestRef.current = null;
+    setRemoteId(null);
+  }, []);
   const lastCommittedSeedRef = useRef<number>(initialLink.params.seed);
   const seedEditingRef = useRef(false);
   const pendingWindRef = useRef<number>(
@@ -336,43 +340,41 @@ export function GrowerDev() {
     onFailed: onLookFailed,
   }), [lookName, lookSpecies, lookExplicitSeed, onLookLoaded, onLookFailed]);
   const look = useLook(applyLook, lookConfig);
-  useEffect(() => {
-    if (!communityId || loadedCommunityRef.current === communityId) {
-      setLoadingCommunity(false);
-      return;
-    }
+  // Scene examples and AI Fit history can replace the species without
+  // going through the picker. A URL restore may reuse an equivalent preset.
+  useLayoutEffect(() => {
+    if (!remote?.gift || remote.params.preset === edited.preset) return;
+    if (difference(remote.params.preset, edited.preset) === null) return;
+    clearRemote();
+  }, [remote, edited.preset, clearRemote]);
+  const pausedGift = !!giftId && (exploring || two.holding);
+  const waitingForGift = !!giftId && !gift && !pausedGift;
+  useLayoutEffect(() => {
+    if (!remoteId || remote || pausedGift) return;
     const task = new AbortController();
-    setLoadingCommunity(true);
-    libraryTree("?tree=" + communityId, task.signal).then(result => {
+    const load: Promise<RemoteTree> = giftId
+      ? plantedTree(giftId, task.signal)
+      : libraryTree("?tree=" + remoteId, task.signal);
+    load.then(result => {
       if (task.signal.aborted) return;
-      loadedCommunityRef.current = communityId;
-      communityBaselineRef.current = { id: communityId, params: result.params };
-      setLoadingCommunity(false);
+      const pendingReq = pendingRemoteRequestRef.current;
+      const applied = pendingReq?.id === remoteId
+        ? applyBaselineRouteOverrides(result.params, pendingReq.route, pendingReq.explicit)
+        : { params: result.params, warning: null };
+      if (!restoreLook(applied.params)) throw Error("Disconnect AI Fit to open this tree");
+      if (applied.warning) setLinkError(applied.warning);
+      pendingRemoteRequestRef.current = null;
+      remoteBaselineRef.current = { id: remoteId, ...result };
       setBaselineRev(n => n + 1);
-      const pendingReq = pendingCommunityRequestRef.current;
-      if (pendingReq && pendingReq.id === communityId) {
-        pendingCommunityRequestRef.current = null;
-        const applied = applyBaselineRouteOverrides(result.params, pendingReq.route, pendingReq.explicit);
-        if (applied.warning) setLinkError(applied.warning);
-        restoreLook(applied.params);
-      } else {
-        restoreLook(result.params);
-      }
-    }, error => {
+    }).catch(error => {
       if (task.signal.aborted) return;
-      pendingCommunityRequestRef.current = null;
-      loadedCommunityRef.current = null;
-      communityBaselineRef.current = null;
-      setCommunityId(null);
-      setLoadingCommunity(false);
+      clearRemote();
       setBaselineRev(n => n + 1);
       setLinkError(error.message);
     });
-    return () => {
-      task.abort();
-      setLoadingCommunity(false);
-    };
-  }, [restoreLook, communityId]);
+    return () => task.abort();
+  }, [restoreLook, remoteId, remote, giftId, pausedGift, clearRemote]);
+
   /* Which view of the same tree is drawn. A view is a way of looking at
      a tree rather than a parameter of it, so it lives beside the dials
      rather than among the ones a preset would have to state. */
@@ -432,6 +434,7 @@ export function GrowerDev() {
     stage: stageRef, held: heldRef, canvas: canvasRef, ready, params,
     apply: next => {
       if (!applyLook(next)) return false;
+      if (giftId) clearRemote();
       // The card owns framing from the first draw, even if an edit
       // interrupts its opening replay before submit reports success.
       framedSubject.current = null;
@@ -524,7 +527,7 @@ export function GrowerDev() {
   useEffect(() => () => { morphRef.current?.cancel(); }, []);
 
   useEffect(() => {
-    if (!ready) {
+    if (!ready || waitingForGift) {
       morphRef.current?.cancel();
       return;
     }
@@ -590,7 +593,7 @@ export function GrowerDev() {
     /* Blend and AI Fit build under the open sky, which is what an empty
        scene at its own age builds too: crossing between them asks for no
        second build of the same tree. */
-  }, [params, ready, submit, two.holding, isolated ? "" : env.grown]);
+  }, [params, ready, waitingForGift, submit, two.holding, isolated ? "" : env.grown]);
 
   /* A pair is drawn whole, and the renderer puts the single tree's view
      back itself, so this follows the editor's view and never the pair. */
@@ -679,19 +682,16 @@ export function GrowerDev() {
      under their hands to argue with. */
   const loadPreset = useCallback((preset: TreePreset) => {
     markNav("push");
-    loadedCommunityRef.current = null;
-    communityBaselineRef.current = null;
-    pendingCommunityRequestRef.current = null;
+    clearRemote();
     lookBaselineRef.current = null;
     pendingLookRequestRef.current = null;
-    setCommunityId(null);
     setLookName(null);
     setLookSpecies(null);
     setLookExplicitSeed(null);
     setLinkError(null);
     applyLook({ ...presetToParams(preset), seed: edited.seed });
     if (mobile) setOpen(false);
-  }, [applyLook, edited.seed, markNav, mobile]);
+  }, [applyLook, clearRemote, edited.seed, markNav, mobile]);
 
   const selectTab = useCallback((next: StudioTab) => {
     if (next === tab) return;
@@ -737,11 +737,12 @@ export function GrowerDev() {
 
   const count = useMemo(() => exploring ? 0 : controls(params.preset).flatMap(g => g.controls)
     .filter(c => changed(c, params.family, params.preset)).length, [params, exploring]);
-  const tree = useMemo(() => exploring ? "Tree-Space Blend" : params.library?.name ?? sourceTree(params)?.name, [params, exploring]) ?? look.opened?.name ?? "Custom tree";
+  const tree = useMemo(() => exploring ? "Tree-Space Blend" : giftId ? gift?.name ?? "Gift tree"
+    : params.library?.name ?? sourceTree(params)?.name, [params, exploring, giftId, gift]) ?? look.opened?.name ?? "Custom tree";
   const cycle = useMemo(() => two.shown && cycleOf(presetOf(two.shown[0]), presetOf(two.shown[1])), [two.shown]);
-  const draftName = exploring ? "" : draft.draft.common_name.trim();
+  const draftName = exploring || giftId ? "" : draft.draft.common_name.trim();
   const subject = exploring ? JSON.stringify(explorer.ids)
-    : JSON.stringify([tree, loadedCommunityRef.current, lookBaselineRef.current?.name]);
+    : JSON.stringify([tree, remoteId, lookBaselineRef.current?.name]);
   metaRef.current = { subject, exploring, draftName, lookName: look.opened?.name ?? "", custom: count > 0 };
   const pending = (params !== working && !refused) || two.status !== null || (env.pending && !isolated && !refused);
   const sceneChip = summary(env.environment);
@@ -814,36 +815,43 @@ export function GrowerDev() {
     wind: routeWind,
     colliders: colliders.enabled,
     panelHidden: !mobile && !open,
-    communityId,
+    communityId: giftId ? null : remoteId,
+    giftId,
     look: lookName,
     lookSpecies,
-    lookBaselineFamily: activeLookBaseline?.family,
+    baselineFamily: gift ? remote?.params.family : activeLookBaseline?.family,
     explorerIds: explorer.ids,
     explorerWeights: explorer.weights,
     twoTreesPair: two.asked,
-  }), [edited, tab, view, routeWind, colliders.enabled, mobile, open, communityId, lookName, lookSpecies, activeLookBaseline, explorer.ids, explorer.weights, two.asked]);
+  }), [edited, tab, view, routeWind, colliders.enabled, mobile, open, remoteId, remote, giftId, gift, lookName, lookSpecies, activeLookBaseline, explorer.ids, explorer.weights, two.asked]);
 
-  const waitingForBaseline = route.mode === "tree" && (loadingCommunity || Boolean(look.loading));
+  // A renderer keeps its carving across growth frames. Bind it only to
+  // the submitted gift and release it before the next subject can draw.
+  const activeGift = portraitFor(route, gift);
+  const portrait = working === edited ? activeGift : undefined;
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!ready || !stage || !portrait) return;
+    try {
+      const release = showCarving(stage, portrait);
+      return () => { if (stageRef.current === stage) release(); };
+    } catch (error) {
+      setBuildError(String(error));
+    }
+  }, [ready, portrait]);
+
+  const waitingForBaseline = route.mode === "tree" && ((!!remoteId && !remote) || Boolean(look.loading));
 
   const currentRouteUrl = useMemo(() => {
-    const base = communityId && communityBaselineRef.current?.id === communityId
-      ? {
-          seed: communityBaselineRef.current.params.seed,
-          age: communityBaselineRef.current.params.family.age,
-        }
-      : activeLookBaseline
-        ? {
-            seed: activeLookBaseline.seed,
-            age: activeLookBaseline.family.age,
-          }
-        : undefined;
-    return encodeRoute(route, base);
+    const baseline = remote?.params ?? activeLookBaseline;
+    const base = baseline && { seed: baseline.seed, age: baseline.family.age };
+    return encodeRoute(route, base ?? undefined);
     // baselineRev triggers recalculation when async library/look baseline arrives.
-  }, [route, communityId, activeLookBaseline, baselineRev]);
+  }, [route, remote, activeLookBaseline, baselineRev]);
   const currentRouteUrlRef = useRef(currentRouteUrl);
   currentRouteUrlRef.current = currentRouteUrl;
 
-  const displayTreeName = draftName
+  const displayTreeName = giftId ? tree : draftName
     ? (draftName === tree ? draftName : `${draftName} · from ${tree}`)
     : `${count ? "Custom · " : ""}${tree}`;
   const breadcrumbs = useMemo(() => buildBreadcrumbs({ route, treeName: displayTreeName, blendNames: explorer.names }),
@@ -913,32 +921,27 @@ export function GrowerDev() {
       setViewState(decoded.route.view);
       colliders.setEnabled(decoded.route.colliders);
       const explicit = { seed: decoded.hasExplicitSeed, age: decoded.hasExplicitAge };
-      if (decoded.route.communityId) {
-        const targetId = decoded.route.communityId;
+      const targetId = remoteKey(decoded.route);
+      if (targetId) {
         lookBaselineRef.current = null;
         pendingLookRequestRef.current = null;
         setLookName(null);
         setLookSpecies(null);
         setLookExplicitSeed(null);
-        if (communityBaselineRef.current?.id === targetId) {
-          loadedCommunityRef.current = targetId;
-          pendingCommunityRequestRef.current = null;
-          setCommunityId(targetId);
-          const applied = applyBaselineRouteOverrides(communityBaselineRef.current.params, decoded.route, explicit);
+        if (remoteBaselineRef.current?.id === targetId) {
+          pendingRemoteRequestRef.current = null;
+          setRemoteId(targetId);
+          const applied = applyBaselineRouteOverrides(remoteBaselineRef.current.params, decoded.route, explicit);
           if (applied.warning) setLinkError(applied.warning);
           restoreLook(applied.params);
         } else {
-          loadedCommunityRef.current = null;
-          pendingCommunityRequestRef.current = { id: targetId, route: decoded.route, explicit };
-          setCommunityId(targetId);
+          pendingRemoteRequestRef.current = { id: targetId, route: decoded.route, explicit };
+          setRemoteId(targetId);
         }
       } else if (decoded.route.look) {
         const targetLook = decoded.route.look;
         const targetSpecies = decoded.route.lookSpecies;
-        loadedCommunityRef.current = null;
-        communityBaselineRef.current = null;
-        pendingCommunityRequestRef.current = null;
-        setCommunityId(null);
+        clearRemote();
         setLookName(targetLook);
         setLookSpecies(targetSpecies);
         setLookExplicitSeed(decoded.hasExplicitSeed ? decoded.route.seed : null);
@@ -956,12 +959,9 @@ export function GrowerDev() {
           pendingLookRequestRef.current = { name: targetLook, route: decoded.route, explicit };
         }
       } else {
-        loadedCommunityRef.current = null;
-        communityBaselineRef.current = null;
-        pendingCommunityRequestRef.current = null;
+        clearRemote();
         lookBaselineRef.current = null;
         pendingLookRequestRef.current = null;
-        setCommunityId(null);
         setLookName(null);
         setLookSpecies(null);
         setLookExplicitSeed(null);
@@ -970,7 +970,7 @@ export function GrowerDev() {
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [colliders.setEnabled, explorer.restore, mobile, restoreLook, setParams, two.asked, two.leave, two.syncTo]);
+  }, [clearRemote, colliders.setEnabled, explorer.restore, mobile, restoreLook, setParams, two.asked, two.leave, two.syncTo]);
 
   const handleBreadcrumb = useCallback((action: BreadcrumbAction) => {
     if (action.kind === "studio") {
@@ -988,10 +988,7 @@ export function GrowerDev() {
     if (action.kind === "preset") {
       markNav("push");
       if (two.asked !== null) two.leave();
-      loadedCommunityRef.current = null;
-      communityBaselineRef.current = null;
-      pendingCommunityRequestRef.current = null;
-      setCommunityId(null);
+      clearRemote();
       setLookName(null);
       setLookSpecies(null);
       setLookExplicitSeed(null);
@@ -999,7 +996,7 @@ export function GrowerDev() {
       setTab("Trees");
       applyLook({ ...presetToParams(presetById(action.presetId)), seed: edited.seed });
     }
-  }, [applyLook, edited.seed, markNav, two]);
+  }, [applyLook, clearRemote, edited.seed, markNav, two]);
 
   const flushShareUrl = useCallback(() => {
     if (seedEditingRef.current) {
@@ -1032,6 +1029,7 @@ export function GrowerDev() {
   }, [poke.escape]);
   const issue = !ready && webGpuIssue(buildError);
   const linkAlerts = <>
+    {route.mode === "tree" && route.giftId && <meta name="robots" content="noindex, nofollow" />}
     {look.error && <div role="alert" className="glass">{look.error}
       <button onClick={look.dismiss}>Dismiss</button>
     </div>}
@@ -1063,6 +1061,17 @@ export function GrowerDev() {
         <div className="summary-top">
           <Breadcrumbs items={breadcrumbs} onAction={handleBreadcrumb} />
           <span className="summary-age">{displayedAge}y</span>
+          {activeGift && <button className="env-chip" disabled={!portrait || !stage}
+            onClick={() => {
+              const canvas = canvasRef.current;
+              if (!stage || !canvas) return;
+              if (mobile) setOpen(false);
+              if (view === "leaf") {
+                stage.setView("whole");
+                setView("whole");
+              }
+              focusCarving(stage, activeGift.carving, canvas.height > canvas.width);
+            }}>View carving</button>}
           {sceneChip && <button className="env-chip" title="Open the scene's obstacles and pruning" onClick={() => {
             selectTab("Scene");
             env.setMode("environment");
@@ -1121,10 +1130,7 @@ export function GrowerDev() {
       <div className="scroll" key={tab} hidden={tab === "AI Fit"}>
         {tab === "Trees" && <Trees state={look} params={params} apply={next => {
           markNav("push");
-          loadedCommunityRef.current = null;
-          communityBaselineRef.current = null;
-          pendingCommunityRequestRef.current = null;
-          setCommunityId(null);
+          clearRemote();
           if (!look.opened || showing(look.opened, next) === null) {
             lookBaselineRef.current = null;
             pendingLookRequestRef.current = null;
@@ -1139,16 +1145,14 @@ export function GrowerDev() {
         }}
           library={<Library params={params} citations={fit.citations} draft={draft} ask={publishAsk} seen={publishSeen} select={(next, id) => {
             markNav("push");
-            pendingCommunityRequestRef.current = null;
+            pendingRemoteRequestRef.current = null;
             if (next.library && id) {
-              loadedCommunityRef.current = id;
-              communityBaselineRef.current = { id, params: next };
+              remoteBaselineRef.current = { id, params: next };
               setBaselineRev(n => n + 1);
-              setCommunityId(id);
+              setRemoteId(id);
             } else {
-              loadedCommunityRef.current = null;
-              communityBaselineRef.current = null;
-              setCommunityId(null);
+              remoteBaselineRef.current = null;
+              setRemoteId(null);
             }
             lookBaselineRef.current = null;
             pendingLookRequestRef.current = null;
@@ -1162,10 +1166,7 @@ export function GrowerDev() {
         {exploring && <Explorer model={explorer} take={() => {
           if (!explorer.params) return;
           markNav("push");
-          loadedCommunityRef.current = null;
-          communityBaselineRef.current = null;
-          pendingCommunityRequestRef.current = null;
-          setCommunityId(null);
+          clearRemote();
           lookBaselineRef.current = null;
           pendingLookRequestRef.current = null;
           setLookName(null);

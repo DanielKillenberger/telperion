@@ -15,6 +15,7 @@ struct CurveFrameConfig {
     max_indices: u32,
     max_trees: u32,
     culling: u32,
+    bands: array<vec4f,16>,
 };
 
 struct CurveSegment {
@@ -100,6 +101,14 @@ fn endpoint_r_px(wp: vec3<f32>, r: f32) -> f32 {
 
 fn tube_sides(r_px: f32) -> u32 {
     return clamp(u32(round(2.6 * sqrt(max(r_px, 0.0)))), MIN_TUBE_SIDES, MAX_TUBE_SIDES);
+}
+
+// Subdivide on both axes where the portrait resolves. Endpoint density
+// depends on that endpoint alone, so the next segment meets it exactly.
+const PORTRAIT_SIDES = 192u;
+fn portrait_sides(p: Point, pixels: f32, band: vec4f) -> u32 {
+    if (p.centre.y < band.y-p.radius || p.centre.y > band.z+p.radius) { return tube_sides(pixels); }
+    return max(tube_sides(pixels),u32(min(192.0,ceil(3.0*pixels))));
 }
 
 // Area/silhouette-matched circumradius factor so an N-sided tube matches the
@@ -422,10 +431,30 @@ fn count_segments(
         verts = RIBBON_VERTS;
         indices = RIBBON_INDICES;
     } else {
-        let s0 = tube_sides(endpoint_r_px(wp0, p0.radius * detail_scale + br0));
-        let s1 = tube_sides(endpoint_r_px(wp1, p1.radius * detail_scale + br1));
-        verts = s0 + s1;
-        indices = 3u * (s0 + s1);
+        let px0 = endpoint_r_px(wp0, p0.radius * detail_scale + br0);
+        let px1 = endpoint_r_px(wp1, p1.radius * detail_scale + br1);
+        var s0 = tube_sides(px0);
+        var s1 = tube_sides(px1);
+        var extra_rings = 0u;
+        if ((seg.flags & FLAG_TRUNK) != 0u && tree.fell.w <= 0.0 && (seg.flags & 136u) != 128u) {
+            for (var i = 0u; i < 16u; i++) {
+                let band = cfg.bands[i];
+                if (band.w == 0.0) { break; }
+                if (u32(band.x) != job.tree_id) { continue; }
+                s0 = portrait_sides(p0,px0,band);
+                s1 = portrait_sides(p1,px1,band);
+                if (min(p0.centre.y,p1.centre.y) < band.z+max_r &&
+                    max(p0.centre.y,p1.centre.y) > band.y-max_r && r_px > 12.0) {
+                    // 55 interior rings plus both ends fit the 16-bit index count.
+                    let density = min(112.0/max(band.z-band.y,0.01),cfg.forward.w/max(dist,0.01));
+                    extra_rings = u32(min(55.0, floor(length(span)*density)));
+                }
+                job_word |= s0 << 24u;
+                break;
+            }
+        }
+        verts = s0 + s1 + extra_rings*PORTRAIT_SIDES;
+        indices = 3u * (s0 + s1) + 6u*extra_rings*PORTRAIT_SIDES;
         // A cut's face is its end ring again, closed by a fan. The emitter
         // reads this end's sides from the job word's high byte.
         if ((fs.kind & (FELL_CAP_P0 | FELL_CAP_P1)) != 0u) {
@@ -1006,6 +1035,12 @@ fn emit_segments(
         s0 = count_rec.y >> 24u;
         s1 = select((v_cnt - s0) / 2u, v_cnt - 2u * s0, face_p0);
     }
+    var extra_rings = 0u;
+    if (!faced && (count_rec.y >> 24u) != 0u) {
+        s0 = count_rec.y >> 24u;
+        extra_rings = (i_cnt/3u-v_cnt)/PORTRAIT_SIDES;
+        s1 = v_cnt-s0-extra_rings*PORTRAIT_SIDES;
+    }
     let f0 = ortho_frame(p0, tg);
     let f1 = ortho_frame(p1, tg);
     let slope = clamp((r1 - r0) / max(p1.along - p0.along, 1e-4), -2.0, 2.0);
@@ -1045,7 +1080,7 @@ fn emit_segments(
         }
     }
     let shoot = !faced && (seg.flags & 136u) == 128u;
-    let ring1 = v_dst + s0;
+    let ring1 = v_dst + s0 + extra_rings*PORTRAIT_SIDES;
 
     let cambial_fluting = tree.curve_shape.x;
     let spiral_grain = tree.curve_shape.y;
@@ -1073,7 +1108,23 @@ fn emit_segments(
     }
     fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);
     emit_ring_vertices(p1, r1, f1, slope1, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, ring1, clear, is_surface_root, is_aerial, collar_base_pt, collar_count, sites, fillet, job.tree_id, local_limb);
-    emit_zipper(i_dst, v_dst, s0, ring1, s1);
+    var prev = v_dst;
+    var sides_before = s0;
+    var strip = i_dst;
+    for (var k = 1u; k <= extra_rings; k++) {
+        let t = f32(k)/f32(extra_rings+1u);
+        let p = Point(mix(p0.centre,p1.centre,t),mix(r0,r1,t),mix(p0.along,p1.along,t),
+            mix(p0.normal,p1.normal,t),mix(p0.binormal,p1.binormal,t),mix(p0.sky_vis,p1.sky_vis,t));
+        let dst = prev + sides_before;
+        emit_ring_vertices(p,p.radius,ortho_frame(p,tg),mix(slope0,slope1,t),PORTRAIT_SIDES,
+            mix(px_scale0,px_scale1,t),cambial_fluting,spiral_grain,furrow_depth,inv_h,dst,
+            clear,is_surface_root,is_aerial,collar_base_pt,collar_count,sites,fillet,job.tree_id,local_limb);
+        emit_zipper(strip,prev,sides_before,dst,PORTRAIT_SIDES);
+        strip += 3u*(sides_before+PORTRAIT_SIDES);
+        prev = dst;
+        sides_before = PORTRAIT_SIDES;
+    }
+    emit_zipper(strip,prev,sides_before,ring1,s1);
     if (!faced) {
         return;
     }

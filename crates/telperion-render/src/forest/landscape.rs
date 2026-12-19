@@ -10,6 +10,7 @@
 //! family it grows there.
 mod flight;
 mod floor;
+mod gift;
 mod ground;
 mod stand;
 
@@ -19,6 +20,7 @@ use crate::{device::RenderError, device::Result, SceneRow};
 
 pub use flight::{landscape_camera_at, FLIGHT_SECONDS};
 pub use floor::landscape_undergrowth;
+pub use gift::{gift_clearings, GiftClearing, GIFT_CLEARINGS};
 pub use ground::{creek_x, landscape_terrain, terrain_height, trail_x, WATER_LEVEL};
 pub use stand::{landscape_competition_neighbors, landscape_specs, ROOT_SINK};
 

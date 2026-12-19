@@ -15,6 +15,8 @@ struct Varying {
     @location(6) parent: vec4f,
     @location(2) surface: vec3<f32>,
     @location(3) radius_height_sky: vec4<f32>,
+    // The rest position in the tree's frame, where a trunk carving is read.
+    @location(8) rest: vec4f,
 };
 
 @group(1) @binding(0) var<storage, read> limbs: array<LimbPose>;
@@ -75,6 +77,12 @@ fn vertex(
         }
         pos = displaced;
     }
+    let slot = select(CARVING_NONE, 0u, carvings.count.x > 0u);
+    var offset = 0.0;
+    if (slot != CARVING_NONE && !is_clay()) {
+        offset = carved_offset(slot, position, radius);
+        pos += nrm * offset;
+    }
     out.clip = u.view_projection * vec4<f32>(pos, 1.0);
     out.normal = nrm;
     out.world = pos;
@@ -82,6 +90,7 @@ fn vertex(
     out.maturity = f32((bitcast<u32>(normal.x)) & 127u) / 127.0; // BURL
     out.parent = parent_varying(charts);
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
+    out.rest = vec4f(position, offset);
     return out;
 }
 
@@ -386,6 +395,11 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         mat = mix_skin(mat, hero_skin(bearer, parent.frame, parent.footprint, contact), w);
     }
     mat = apply_cambium(mat, relief, in.world, frame); // BURL
+    // The one tree a renderer holds takes the table's first carving.
+    if (carvings.count.x > 0u) {
+        let carve = carve_at(0u, in.rest.xyz, radius, max(footprint.x, footprint.y), base_normal, in.world, in.rest.w);
+        if (carve.amount > 0.0) { mat = carve_skin(mat, carve, base_normal); }
+    }
     let sample = mat.sample;
     let groove = mat.groove;
     let recess = max(-sample.height, 0.0);

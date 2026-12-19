@@ -458,6 +458,11 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_ro
     }
     let rho = (p.radius + buttress_amp) * (1.0 + depth) * pixels_at(p.centre);
     r.sides = sides(rho, 0.5 * error, b_factor, oval);
+    let band = cfg.flute_extra.yzw;
+    if (is_trunk && band.z > 0.0 && p.centre.y >= band.x-p.radius && p.centre.y <= band.y+p.radius) {
+        let density = min(96.0, rho / max(error,0.01));
+        r.sides = max(r.sides, u32(clamp(ceil(PI*density/band.z), 3.0, 384.0)));
+    }
     r.tube = shaped || rho >= cfg.ribbon;
     r.section = 0xFFFFFFFFu;
     return r;
@@ -523,7 +528,13 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let rho=a.radius*pixels_at(a.centre)*(0.5/error);
             let rho1=b.radius*pixels_at(b.centre)*(0.5/error);
             let amp=select(0.0,shoot_strength(a,b,min(rho,rho1)),fine && min(rho,rho1)*2.0*error>=cfg.ribbon);
-            let n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0,amp);
+            var n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0,amp);
+            let band = cfg.flute_extra.yzw;
+            if (w.trunk && band.z > 0.0 && min(a.centre.y,b.centre.y) < band.y+c.largest
+                && max(a.centre.y,b.centre.y) > band.x-c.largest) {
+                let density = min(120.0/max(band.y-band.x,0.01),pixels/max(2.0*error,1.0));
+                n = max(n, u32(min(256.0, ceil(distance(a.centre,b.centre)*density))));
+            }
             var socket:Socket;
             if ((link&0x3fffffffu)!=0u && c.first+ka==c.run_first && rho>2.0) {
                 let hi=link&0x3fffffffu;

@@ -154,6 +154,8 @@ pub(crate) struct MaterialAtlas {
     bark: Cache,
     leaf: Cache<20>,
     pub cutout: wgpu::BindGroup,
+    /// Trunk carvings drawn through the same group as the bark (`carving.rs`).
+    pub carvings: crate::carving::Carvings,
 }
 
 pub(crate) struct Assignment {
@@ -182,6 +184,7 @@ impl MaterialAtlas {
             ),
             leaf,
             cutout,
+            carvings: crate::carving::Carvings::new(gpu),
         }
     }
 
@@ -249,6 +252,7 @@ impl MaterialAtlas {
         reset(&mut self.bark, gpu);
         reset(&mut self.leaf, gpu);
         self.cutout = Self::cutout_group(gpu, &self.leaf);
+        self.carvings.clear_all(gpu);
     }
 
     // During shadow writes the usual scene group would alias the depth target.
@@ -282,7 +286,8 @@ impl MaterialAtlas {
         [&self.bark.pair, &self.leaf.pair]
             .into_iter()
             .map(|pair| u64::from(pair.layers()) * pair.layer_bytes())
-            .sum()
+            .sum::<u64>()
+            + self.carvings.bytes()
     }
 
     fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 6] {
@@ -329,7 +334,12 @@ pub fn layout(gpu: &Gpu, shadow: &[wgpu::BindGroupLayoutEntry]) -> wgpu::BindGro
     gpu.device
         .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("shadow and material atlas"),
-            entries: &[shadow, &MaterialAtlas::layout_entries()].concat(),
+            entries: &[
+                shadow,
+                &MaterialAtlas::layout_entries(),
+                &crate::carving::Carvings::layout_entries(),
+            ]
+            .concat(),
         })
 }
 
@@ -343,7 +353,7 @@ impl MaterialAtlas {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("shadow and material atlas"),
             layout,
-            entries: &[shadow, &self.entries()].concat(),
+            entries: &[shadow, &self.entries(), &self.carvings.entries()].concat(),
         })
     }
 }

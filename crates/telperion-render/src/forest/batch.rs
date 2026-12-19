@@ -244,7 +244,11 @@ impl ForestBatch {
 
         let shadow_wood = depth_pipeline(
             gpu,
-            &[Some(&shadow_light_layout), Some(&shadow_trees_layout)],
+            &[
+                Some(&shadow_light_layout),
+                Some(&shadow_trees_layout),
+                Some(&crate::carving::Carvings::caster_layout(gpu)),
+            ],
             &shadow_mod,
             "wood",
             &[vtx(&WOOD_ATTRS, FOREST_WOOD_VERTEX_FLOATS * 4)],

@@ -73,6 +73,8 @@ fn wood(
     // grows radially, weighted by how much of a light texel it resolves.
     let radius = wood_radius(radius_word);
     var rest = position;
+    let slot = carving_slot(tree_id);
+    if (slot != CARVING_NONE) { rest += normal * carved_offset(slot, position, radius); }
     if (light.caster.x > 0.0) {
         let detail = tree.wind_meta.w * tree.shadow_meta.x;
         // A felling cut's face (negative radius) casts nothing of its own.

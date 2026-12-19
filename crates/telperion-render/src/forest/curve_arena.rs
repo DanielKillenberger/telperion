@@ -17,8 +17,8 @@ mod tests;
 use pack::CurveJobGpu;
 pub(in crate::forest) use pack::FLAG_TRUNK_COLLARS;
 pub(crate) use pack::{
-    pack_detail_tree_curve, pack_tree_curve, trunk_top, CurvePage, CurvePointGpu, CurveSegmentGpu,
-    CurveSpan, POINT_BYTES, SEGMENT_BYTES,
+    pack_detail_tree_curve, pack_tree_curve, trunk_line, trunk_top, CurvePage, CurvePointGpu,
+    CurveSegmentGpu, CurveSpan, POINT_BYTES, SEGMENT_BYTES,
 };
 
 #[cfg(test)]
@@ -49,6 +49,7 @@ pub(crate) const PAGE_SEGMENT_CEILING: u64 = (u32::MAX as u64) / BASE_INDICES_PE
 
 /// Shared paged GPU curve arena and view-evaluated compute tessellator.
 pub(crate) struct ForestCurveArena {
+    pub(super) bands: [[f32; 4]; crate::carving::MAX_CARVINGS],
     pages: Vec<CurvePage>,
     slots: Vec<(TessellateSlot, TessellateSlot)>,
     detail_slots: Vec<TessellateSlot>,
@@ -72,6 +73,7 @@ impl ForestCurveArena {
             .min(limits.max_storage_buffer_binding_size)
             & !3;
         Self {
+            bands: Default::default(),
             pages: Vec::new(),
             slots: Vec::new(),
             detail_slots: Vec::new(),
@@ -453,8 +455,10 @@ impl ForestCurveArena {
             return Ok(());
         }
 
-        let cfg = frame_config(camera, viewport, culling);
-        let detail_cfg = frame_config(camera, viewport, detail_culling);
+        let mut cfg = frame_config(camera, viewport, culling);
+        let mut detail_cfg = frame_config(camera, viewport, detail_culling);
+        cfg.bands = self.bands;
+        detail_cfg.bands = self.bands;
         let make_key =
             |page: &CurvePage, jobs: &[CurveJobGpu], d_hash: u64, cull_flag: u32| SlotCacheKey {
                 revision,
@@ -697,6 +701,7 @@ impl ForestCurveArena {
     }
 
     pub(crate) fn clear(&mut self) {
+        self.bands = Default::default();
         self.pages.clear();
         self.slots.clear();
         self.detail_slots.clear();
@@ -782,5 +787,6 @@ fn frame_config(camera: &Camera, viewport: (u32, u32), culling: bool) -> CurveFr
         max_indices: 0,
         max_trees: 0,
         culling: u32::from(culling),
+        bands: Default::default(),
     }
 }

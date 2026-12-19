@@ -3,3 +3,5 @@
 /blend/* /index.html 200
 /two-trees /index.html 200
 /two-trees/* /index.html 200
+# Pages redirects an .html rewrite to its short URL, losing the gift token.
+/gift/* /gift 200

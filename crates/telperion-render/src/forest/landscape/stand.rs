@@ -169,7 +169,11 @@ pub(super) fn apply_slope_root_retraction(
 
 /// Seat the downhill flare just under the actual ground triangles. Refuse
 /// ledges where that would bury too much trunk on the uphill side.
-fn seated(mut tree: LandscapeTree, site: Site, track: &[(f64, f64)]) -> Option<LandscapeTree> {
+pub(super) fn seated(
+    mut tree: LandscapeTree,
+    site: Site,
+    track: &[(f64, f64)],
+) -> Option<LandscapeTree> {
     let p = tree.position;
     let root = tree.root_radius_m();
     if site.rock >= 0.75

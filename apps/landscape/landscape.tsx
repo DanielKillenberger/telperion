@@ -37,6 +37,8 @@ import {
   stepBlendPose,
   type ResumeBlend,
 } from "./landscape-tour";
+import { fetchGifts, type ValleyGift } from "./landscape-gifts";
+import { GiftFinder } from "./landscape-finder";
 import "./landscape.css";
 
 const DEFAULT_DENSITY: LandscapeDensity = 256;
@@ -45,7 +47,7 @@ const DEFAULT_DURATION_S = 26.0;
 const MAX_PIXEL_RATIO = 1.25;
 const MAX_CANVAS_PIXELS = 1920 * 1080;
 
-function parseInitialParams(): { density: LandscapeDensity; bench: boolean } {
+function parseInitialParams(): { density: LandscapeDensity; bench: boolean; gift: string | null } {
   const params = new URLSearchParams(window.location.search);
   const rawDensity = Number(params.get("density"));
   const density: LandscapeDensity =
@@ -53,7 +55,9 @@ function parseInitialParams(): { density: LandscapeDensity; bench: boolean } {
       ? rawDensity
       : DEFAULT_DENSITY;
   const bench = params.get("bench") === "1";
-  return { density, bench };
+  const raw = params.get("gift");
+  const gift = raw && /^[0-9a-f-]{36}$/.test(raw) ? raw : null;
+  return { density, bench, gift };
 }
 
 interface BenchFrameSample {
@@ -111,12 +115,16 @@ function LandscapeViewer() {
   const failedHeroesRef = useRef<Set<number>>(new Set());
   const poolRef = useRef<LandscapeWorkerPool | null>(null);
 
-  const initialRef = useRef<{ density: LandscapeDensity; bench: boolean } | null>(null);
+  const initialRef = useRef<ReturnType<typeof parseInitialParams> | null>(null);
   if (initialRef.current === null) {
     initialRef.current = parseInitialParams();
   }
   const initialDensity = initialRef.current.density;
   const benchEnabled = initialRef.current.bench;
+  const finderGift = initialRef.current.gift;
+  // Planted gift trees, fetched once; a valley that cannot reach them grows without.
+  const giftsRef = useRef<Promise<readonly ValleyGift[]> | null>(null);
+  giftsRef.current ??= fetchGifts(AbortSignal.timeout(4000), finderGift !== null);
 
   const [error, setError] = useState<string | null>(null);
   const [density, setDensity] = useState<LandscapeDensity>(initialDensity);
@@ -221,9 +229,10 @@ function LandscapeViewer() {
       };
       try {
         const args = [pool, count, isCurrent, report, specIdsRef.current] as const;
+        const gifts = giftsRef.current!;
         const done = benchEnabled
-          ? await loadValleyForest(await renderer, ...args)
-          : await growValley(Promise.resolve(renderer), ...args, growthRef.current, creating !== undefined);
+          ? await loadValleyForest(await renderer, ...args, gifts)
+          : await growValley(Promise.resolve(renderer), ...args, growthRef.current, creating !== undefined, gifts);
         if (done && isCurrent()) loadingRef.current = false;
       } catch (e) {
         if (isCurrent()) {
@@ -672,6 +681,7 @@ function LandscapeViewer() {
     if (value === 0) rendererRef.current.setWindTime(windTimeRef.current);
   };
 
+  const eyeNow = useCallback(() => eyeOfCamera(cameraRef.current), []);
   const issue = webGpuIssue(error);
   if (issue) return <WebGpuCard issue={issue} diagnosticClassName="landscape-error"/>;
 
@@ -715,6 +725,16 @@ function LandscapeViewer() {
           onWindChange={updateWind}
           onToggleHud={() => setHudHidden((prev) => !prev)}
         />
+      )}
+
+      {/* The finder reads the clearings from the render module, so it waits for it. */}
+      {!error && finderGift && rendererReady && (
+        <GiftFinder gifts={giftsRef.current!} giftId={finderGift} eye={eyeNow}
+          onGo={(pose) => {
+            pauseForFreeFly();
+            setHudHidden(true);
+            syncCamera(cameraFromPose(pose));
+          }} />
       )}
 
       {error && (

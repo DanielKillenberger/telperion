@@ -11,6 +11,7 @@ import {
 } from "@telperion/render/camera";
 import type { BuildProgress } from "@telperion/render/metrics";
 import type { LandscapeDensity } from "./landscape-hud";
+import { carveGift, placeGifts, type PlacedGift, type ValleyGift } from "./landscape-gifts";
 import type { LandscapeWorkerPool, PlacedTrees } from "./landscape-pool";
 
 export type StandId = "knoll" | "glade" | "shade" | "ridge";
@@ -124,6 +125,21 @@ function nextFrame(): Promise<void> {
 const COARSE_FOLIAGE_PREFIX = 0.3;
 const COARSE_MIN_WOOD_RADIUS_M = 0.014;
 
+function nativeTree(spec: LandscapeTreeSpec) {
+  const family = presetById(STAND_PRESET[spec.stand].presetId);
+  family.skeleton.seed = spec.seed;
+  family.age = spec.age;
+  applySlopeRootRetraction(family, spec);
+  return {
+    familyJson: wire(family), age: spec.age, label: STAND_PRESET[spec.stand].label,
+    placement: [spec.x, spec.y, spec.z, spec.yaw] as const,
+  };
+}
+
+function valleyGiftTree({ family, placement, gift }: PlacedGift) {
+  return { familyJson: family, age: gift.age, label: "Valley tree", placement };
+}
+
 export async function loadValleyForest(
   renderer: WebForestRenderer,
   pool: LandscapeWorkerPool,
@@ -131,6 +147,7 @@ export async function loadValleyForest(
   isCurrent: () => boolean,
   onProgress: (progress: BuildProgress | null) => void,
   specIdsOut: PlacedTrees,
+  gifts: Promise<readonly ValleyGift[]> = Promise.resolve([]),
 ): Promise<boolean> {
   onProgress({ current: 0, total: count, label: "Sculpting valley terrain…" });
   specIdsOut.clear();
@@ -141,7 +158,8 @@ export async function loadValleyForest(
   renderer.setCinemaGrade(true);
 
   const specs = JSON.parse(WebForestRenderer.landscapeSpecsJson(count)) as LandscapeTreeSpec[];
-  const total = specs.length;
+  const planted = placeGifts(await gifts);
+  const total = specs.length + planted.length;
   await nextFrame();
   if (!isCurrent()) return false;
 
@@ -153,12 +171,10 @@ export async function loadValleyForest(
   const runSlot = async () => {
     while (nextIdx < total && isCurrent() && !failed) {
       const specId = nextIdx++;
-      const spec = specs[specId];
-      const family = presetById(STAND_PRESET[spec.stand].presetId);
-      family.skeleton.seed = spec.seed;
-      family.age = spec.age;
-      applySlopeRootRetraction(family, spec);
-      const familyJson = wire(family);
+      const gift = planted[specId - specs.length];
+      const tree = gift ? valleyGiftTree(gift) : nativeTree(specs[specId]);
+      const { familyJson, age, label } = tree;
+      const [x, y, z, yaw] = tree.placement;
       try {
         const bytes = await pool.growCoarse(
           specId,
@@ -168,15 +184,12 @@ export async function loadValleyForest(
         );
         if (!isCurrent() || failed) return;
         const res = JSON.parse(
-          renderer.addTreeMeshBytes(bytes, familyJson, spec.x, spec.y, spec.z, spec.yaw, false),
+          renderer.addTreeMeshBytes(bytes, familyJson, x, y, z, yaw, false),
         ) as { index: number };
-        specIdsOut.set(res.index, { id: specId, age: spec.age });
+        specIdsOut.set(res.index, { id: specId, age });
+        if (gift) void carveGift(renderer, res.index, gift.gift, isCurrent);
         completed += 1;
-        onProgress({
-          current: completed,
-          total,
-          label: STAND_PRESET[spec.stand].label,
-        });
+        onProgress({ current: completed, total, label });
       } catch (err) {
         if (isCurrent()) failed = err;
         return;

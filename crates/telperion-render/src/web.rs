@@ -20,6 +20,8 @@ use crate::{
     GROUND_REACH,
 };
 
+/// A trunk carving from the page.
+mod carving;
 /// Studio's obstacles, cuts, their preview and the pointer's ray.
 mod environment;
 /// Browser multi-tree forest renderer (`WebForestRenderer`).

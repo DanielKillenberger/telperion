@@ -27,6 +27,8 @@ use crate::{
 
 use super::{canvas_format, canvas_view, compile_programs, frame_of, growing::parsed, js_error};
 
+/// Trunk carvings on placed trees and the valley's gift clearings.
+mod carving;
 /// Picking, cutting and felling trees.
 mod felling;
 /// Streamed trees and their Hero meshes (R3, R5).

@@ -37,7 +37,7 @@ struct Config {
     collar_count: u32,     // primary root collars on the trunk (0..=16)
     collars: array<vec4<f32>, 16>,     // (dir_x, dir_z, sharpness, amplitude)
     collar_rise: array<vec4<f32>, 16>, // (rise, 0, 0, 0)
-    flute_extra: vec4<f32>,            // (furrow_depth, 0, 0, 0)
+    flute_extra: vec4<f32>,            // (furrow_depth, carving bottom, top, half-angle)
 };
 
 @group(0) @binding(0) var<uniform> cfg: Config;

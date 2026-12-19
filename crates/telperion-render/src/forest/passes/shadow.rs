@@ -96,6 +96,7 @@ impl ForestRenderer {
             }
         }
         if let Some(shadow_trees_group) = self.batch_state.shadow_trees_group() {
+            pass.set_bind_group(2, &self.atlas.carvings.caster, &[]);
             if let Some((_, detail)) = &state.detail_light {
                 for (verts, indices, args) in self.curve_arena.detail_draw_targets() {
                     self.batch.draw_shadow_wood_indirect(
