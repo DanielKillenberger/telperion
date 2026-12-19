@@ -118,6 +118,7 @@ describe("designing in words", () => {
   });
 
   it("holds the turn cap atomically and refuses with 429 after the last turn", async () => {
+    expect(MAX_TURNS).toBe(100);
     const lib = local();
     const gift = await minted(lib);
     for (let i = 0; i < MAX_TURNS - 1; i++) expect((await designs(lib, gift.token, "an oak")).status).toBe(200);
