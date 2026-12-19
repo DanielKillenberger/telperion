@@ -11,6 +11,7 @@ import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { decodeMap } from "./face";
 import type { Designer } from "./chnl-client";
+import { giftRelay } from "./gift-mcp";
 import { offline } from "./gift-design";
 import { GiftError, loadGift, saveDraft, startSession, tokenOf, type GiftState } from "./gift-api";
 import { FaceStep, type Face } from "./gift-face";
@@ -66,6 +67,12 @@ function DesignStep({ gift, busy, reply, reconnect, onDesign, onNext }: {
 }
 
 function GiftPage({ token }: { token: string }) {
+  const relay = useRef<ReturnType<typeof giftRelay> | null>(null);
+  const live = useRef(false);
+  function closeRelay() {
+    relay.current?.close();
+    relay.current = null;
+  }
   const designer = useRef<Designer | null>(null);
   const [disconnected, setDisconnected] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -106,7 +113,7 @@ function GiftPage({ token }: { token: string }) {
         if (map && !gone) stage.renderer.setTrunkCarving(map, c.yMin, c.yMax, c.yaw, c.halfAngle, c.relief, c.burn);
       }
     })();
-    return () => { gone = true; designer.current?.close(); stage?.dispose(); stageRef.current = null; };
+    return () => { gone = true; closeRelay(); designer.current?.close(); stage?.dispose(); stageRef.current = null; };
   }, [token]);
 
   async function connect() {
@@ -119,9 +126,12 @@ function GiftPage({ token }: { token: string }) {
       ? { ask: async (state: GiftState, words: string) => offline(state, words), close() {} }
       : await (await import("./chnl-client")).join(session.channelUrl, () => {
         designer.current = null;
+        closeRelay();
         setDisconnected(true);
         setReply("Designer disconnected. Reconnect to keep designing.");
       });
+    if (!stageRef.current) { client.close(); throw Error("Closed"); }
+    live.current = session.mode === "chnl";
     designer.current = client;
     setDisconnected(false);
     return client;
@@ -131,24 +141,31 @@ function GiftPage({ token }: { token: string }) {
     if (!gift || busy) return false;
     try {
       const client = await connect();
+      const stage = stageRef.current!;
+      if (live.current) relay.current ??= giftRelay(stage, gift, setBusy);
+      const mcp = await relay.current?.begin();
       if (!words) {
+        relay.current?.finish();
         setReply("Connected. Tell me what to grow.");
         return true;
       }
       setBusy("Listening…");
-      const answer = await client.ask(gift, words);
+      const answer = await client.ask(gift, words, mcp);
+      const edited = relay.current?.finish();
+      if (!edited) closeRelay();
       const next = await saveDraft(token, {
-        revision: gift.revision, design: answer.design, clue: answer.clue,
+        revision: gift.revision, design: edited ?? answer.design, clue: answer.clue,
       });
       setGift(next);
       setReply(answer.reply);
-      const stage = stageRef.current;
-      if (stage && next.family) {
+      if (!edited && next.family) {
         setBusy("Growing… year 1");
         await stage.grow(next.family, year => setBusy(`Growing… year ${year} of ${next.family!.age}`));
       }
       return true;
     } catch (e) {
+      closeRelay();
+      if (gift.family) stageRef.current?.show(gift.family);
       if (!designer.current) setDisconnected(true);
       setReply(e instanceof GiftError ? e.message : "The tree could not grow. Try again.");
       if (e instanceof GiftError && e.status === 409) location.reload();
@@ -184,7 +201,7 @@ function GiftPage({ token }: { token: string }) {
       {busy && <div className="gift-busy" role="status">{busy}</div>}
       {planted ? <Certificate gift={gift} /> : step === "design"
         ? <DesignStep gift={gift} busy={busy} reply={reply} onDesign={design}
-            reconnect={disconnected ? () => void design() : null} onNext={() => setStep("face")} />
+            reconnect={disconnected ? () => void design() : null} onNext={() => { closeRelay(); setStep("face"); }} />
         : step === "face"
           ? <>
               {saveError && <div className="gift-busy" role="alert">{saveError}</div>}

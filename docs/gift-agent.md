@@ -7,8 +7,23 @@ customer ID derived from the gift ID. The runner opens the channel and the page
 joins it. Only the page needs the invite. Keep gift URLs, invite fragments,
 authorization headers and session responses out of logs, traces and screenshots.
 
-The supplied runner uses the same English and German keyword designer as local
-development. It needs no model key. Pages validates proposed changes and saves
+The runner starts Codex (gpt-6.3-astra) for each turn. The browser hosts
+Studio tools on its WebGPU canvas. Codex sees the recipient’s words, recent
+wishes and tree captures. The face step closes the relay before photo selection.
+Keep console transcripts disabled with `--no-console-transcripts` and leave
+runner transcript sinks unset. Decrypted turns contain the live session code.
+Use a dedicated authenticated Codex home readable only by the runner account.
+Pass its absolute path inside `--harness-cmd`. The runner strips environment
+variables and replaces HOME. Use `--codex-bin` and `--model` there to override
+the executable and model, or `--offline` for English and German keywords.
+
+When invoking the handler directly, the equivalent settings are
+`GIFT_CODEX_HOME` (then `CODEX_HOME`), `GIFT_CODEX_BIN`, `GIFT_CODEX_MODEL`
+and `GIFT_DESIGNER_MODE=offline`. Additional HTTPS endpoints require exact
+comma-separated `GIFT_ALLOWED_MCP_URLS` entries ending in `/mcp`.
+Loopback HTTP requires `--allow-local-mcp` or `ALLOW_LOCAL_MCP=1`.
+
+Pages validates proposed changes and saves
 the draft against its revision. A gift has 15 design turns across all sessions.
 Planting is permanent.
 
@@ -76,9 +91,9 @@ command line. Delete the temporary file after provisioning with `rm "$setup"`.
 1. Set `CHNL_PLATFORM_DIR` to the absolute path of the private chnl-platform
    checkout. There, run `pnpm install --frozen-lockfile` and `pnpm build`.
    Place the broker assignment in `packages/broker/.dev.vars` and start
-   `pnpm --filter @chnl-platform/broker exec wrangler dev --port 8787`.
+   `pnpm --filter @chnl-platform/broker exec wrangler dev --port 8790`.
 2. Put the two Pages assignments in Telperion's `.dev.vars` and add
-   `CHNL_PLATFORM_URL=http://127.0.0.1:8787`. Restart local Pages as above.
+   `CHNL_PLATFORM_URL=http://127.0.0.1:8790`. Restart local Pages as above.
    `LOCAL_DEV=true` permits loopback minting. The partner token takes priority
    over offline design. The relay still needs internet access to chnl.dev.
 3. From the Telperion root launch the runner in a separate shell with
@@ -87,10 +102,11 @@ command line. Delete the temporary file after provisioning with `rm "$setup"`.
 ```sh
 ALLOW_INSECURE_WS=1 RUNNER_TOKEN="$RUNNER_TOKEN" \
   node "$CHNL_PLATFORM_DIR/packages/runner/dist/cli.js" \
-  --desk desk_telperion_gift --broker http://127.0.0.1:8787 \
-  --harness-cmd "node $PWD/scripts/gift-turn-handler.mjs"
+  --no-console-transcripts --desk desk_telperion_gift --broker http://127.0.0.1:8790 \
+  --harness-cmd "node $PWD/scripts/gift-turn-handler.mjs --codex-home /srv/gift/codex --allow-local-mcp"
 ```
 
+Start the local MCP Worker on port 8787 using `npx wrangler dev -c workers/mcp/wrangler.mcp.toml`.
 Wait for the connected notice, mint a new gift and repeat the two prompts.
 A successful Mode A session has `mode: "chnl"` and a session ID. If startup
 fails, check the desk ID, the token roles and runner availability. The server
@@ -116,8 +132,8 @@ deploy. Use a separate pair of tokens for production.
 
 ```sh
 RUNNER_TOKEN="$RUNNER_TOKEN" chnl-desk-runner \
-  --desk desk_telperion_gift --broker https://platform.chnl.dev \
-  --harness-cmd "node $PWD/scripts/gift-turn-handler.mjs"
+  --no-console-transcripts --desk desk_telperion_gift --broker https://platform.chnl.dev \
+  --harness-cmd "node $PWD/scripts/gift-turn-handler.mjs --codex-home /srv/gift/codex"
 ```
 
 With `GIFT_ADMIN_TOKEN` and, when required, `CF_ACCESS_CLIENT_ID` and
@@ -141,7 +157,7 @@ these modes, session creation returns 503.
 
 The page sends encrypted JSON text of type `gift_design_request` with
 `requestId`, `words`, current `species`, `age`, `seed`, `rows`, `ageRange` and
-`speciesOptions`. A manual designer replies with JSON text like this, using
+`speciesOptions`, plus `mcp: { url, sessionCode }` for the live relay. A manual designer replies with JSON text like this, using
 the incoming request ID and only the parameters it wants to change.
 
 ```json

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,7 @@ function run(script, input = "") {
   const cwd = mkdtempSync(join(tmpdir(), "gift-runner-"));
   try {
     const result = spawnSync(process.execPath, [script], {
-      cwd, env: { HOME: cwd, PATH: process.env.PATH, NODE_ENV: "production" },
+      cwd, env: { HOME: cwd, PATH: process.env.PATH, NODE_ENV: "production", GIFT_DESIGNER_MODE: "offline" },
       encoding: "utf8", input,
     });
     // Never include the setup output in an assertion or error report.
@@ -111,4 +111,81 @@ it("finishes only on the structured planting signal", () => {
   expect(turn(request, done)).toEqual({
     finish: { outcome: "resolved", symptom: "gift_planted", summary: expect.stringMatching(/planted/) },
   });
+});
+
+const mcp = { url: "https://telperion.killenberger.com/mcp", sessionCode: "ABCD-1234" };
+const final = { type: "gift_design_update", requestId: "first", species: "silver-birch",
+  age: 30, rows: [{ path: "/surface/cambialFluting", value: 0.5 }], newSpecimen: false,
+  reply: " A birch. ", clue: "Look for silver." };
+
+function visual(connection = mcp, update = final, flags = [], extra = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "gift-test-"));
+  try {
+    const bin = join(dir, "stub"), report = join(dir, "report");
+    writeFileSync(bin, `#!/usr/bin/env node
+      const fs = require("node:fs"), args = process.argv.slice(2);
+      const file = key => args[args.indexOf(key) + 1];
+      fs.writeFileSync(${JSON.stringify(report)}, JSON.stringify({
+        args, env: Object.keys(process.env), home: process.env.CODEX_HOME,
+        cwd: process.cwd(), files: fs.readdirSync("."), prompt: fs.readFileSync(0, "utf8"),
+        schema: JSON.parse(fs.readFileSync(file("--output-schema"), "utf8")),
+      }));
+      console.error("private diagnostic");
+      fs.writeFileSync(file("--output-last-message"), JSON.stringify(${JSON.stringify(update)}));
+    `, { mode: 0o700 });
+    const message = { ...request, mcp: connection, model: "peer-model", codexHome: "peer-home" };
+    const input = JSON.stringify({
+      incoming_messages: [{ text: JSON.stringify(message) }],
+      history: [JSON.stringify({ ...request, requestId: "old", words: "earlier wish", mcp: { sessionCode: "HIDE-ME00" } }),
+        "unstructured secret", JSON.stringify(message)],
+    });
+    const result = spawnSync(process.execPath, [handler, ...flags], {
+      cwd: dir, input, encoding: "utf8",
+      env: { PATH: process.env.PATH, GIFT_CODEX_BIN: bin, RUNNER_TOKEN: "private", ADMIN_TOKEN: "private",
+        CHNL_PLATFORM_TOKEN: "private", GIFT_CODEX_HOME: "/dedicated", ...extra },
+    });
+    expect(result.stderr).toBe(result.status ? "Could not process gift turn.\n" : "");
+    if (result.status) expect(result.stdout).toBe("");
+    const called = existsSync(report) ? JSON.parse(readFileSync(report, "utf8")) : null;
+    if (called) expect(existsSync(called.cwd)).toBe(false);
+    return { called, status: result.status, output: result.stdout };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+it("runs only the configured Codex in an empty directory with bounded conversation context", () => {
+  const { called, output } = visual();
+  expect(JSON.parse(JSON.parse(output).reply)).toEqual({ ...final, reply: "A birch." });
+  expect(called.files).toEqual([]);
+  expect(called.env.sort()).toEqual(["CODEX_HOME", "PATH"]);
+  expect(called.home).toBe("/dedicated");
+  expect(called.args.slice(0, 7)).toEqual(["exec", "--model", "gpt-6.3-astra", "--sandbox", "read-only",
+    "--ephemeral", "--skip-git-repo-check"]);
+  expect(called.args).toContain('mcp_servers.telperion.url="' + mcp.url + '"');
+  expect(called.schema.additionalProperties).toBe(false);
+  expect(called.schema.required.sort()).toEqual(Object.keys(final).sort());
+  for (const item of [mcp.sessionCode, request.words, "earlier wish", "capture_view"]) expect(called.prompt).toContain(item);
+  expect(called.prompt).not.toMatch(/HIDE-ME00|unstructured secret/);
+});
+
+it("rejects untrusted endpoints and codes before spawning and checks the final JSON", () => {
+  for (const url of ["http://localhost:8787/mcp", "https://user@telperion.killenberger.com/mcp",
+    "https://other.example/mcp", mcp.url + "?x", mcp.url + "#", mcp.url + "/../mcp",
+    mcp.url + '"\nother="x', "--model", mcp.url + "\u0000"]) {
+    expect(visual({ ...mcp, url })).toMatchObject({ status: 1, called: null });
+  }
+  for (const sessionCode of ["abcd-1234", "ABCD-1234\n", "ABCD-123", "--model", null])
+    expect(visual({ ...mcp, sessionCode })).toMatchObject({ status: 1, called: null });
+  for (const wrong of [{ age: 90 }, { requestId: "other" }, { clue: mcp.sessionCode },
+    { rows: [{ path: "/traits/wood/rhoDry", value: 400 }] }])
+    expect(visual(mcp, { ...final, ...wrong }).status).toBe(1);
+});
+
+it("supports dedicated runner flags and explicitly allowed endpoints", () => {
+  const local = { ...mcp, url: "http://127.0.0.1:8787/mcp" };
+  const { called } = visual(local, final, ["--allow-local-mcp", "--codex-home", "/runner", "--model", "chosen"]);
+  expect(called.home).toBe("/runner");
+  expect(called.args[2]).toBe("chosen");
+  const url = "https://relay.example/mcp";
+  expect(visual({ ...mcp, url }, final, [], { GIFT_ALLOWED_MCP_URLS: url }).status).toBe(0);
+  expect(visual(mcp, final, ["--offline"])).toMatchObject({ called: null, status: 0 });
 });

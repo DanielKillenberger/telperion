@@ -25,7 +25,7 @@ if (/\s/.test(handler)) {
   process.exit(1);
 }
 const command = "'node " + handler.replaceAll("'", "'\\''") + "'";
-const flags = `--desk "$CHNL_PLATFORM_DESK" --broker https://platform.chnl.dev --harness-cmd ${command}`;
+const flags = `--no-console-transcripts --desk "$CHNL_PLATFORM_DESK" --broker https://platform.chnl.dev --harness-cmd ${command}`;
 
 process.stdout.write(`# Private setup. Keep shell tracing off. Source this file without exporting it.
 # Broker .dev.vars (merge this desk into any existing DESKS_CONFIG_JSON)
@@ -35,7 +35,7 @@ DESKS_CONFIG_JSON='${JSON.stringify(desks)}'
 CHNL_PLATFORM_DESK=${desk}
 CHNL_PLATFORM_TOKEN=${partner}
 
-# Runner host only. Choose one launch command below after sourcing this file.
+# Runner host only. Add --codex-home /absolute/dedicated/home inside --harness-cmd before launch.
 RUNNER_TOKEN=${runner}
 # RUNNER_TOKEN="$RUNNER_TOKEN" chnl-desk-runner ${flags}
 # RUNNER_TOKEN="$RUNNER_TOKEN" node "$CHNL_PLATFORM_DIR/packages/runner/dist/cli.js" ${flags}

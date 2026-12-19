@@ -72,12 +72,12 @@ export function uncited(step: Step) {
 }
 
 /** `source` cites every wood row in the patch; a record cites each by path. */
-export function applyPatch(base: GrowerParams, patch: Patch, source?: string | Citations) {
+export function applyPatch(base: GrowerParams, patch: Patch, source?: string | Citations, catalogue = live) {
   if (!patch || typeof patch !== "object" || !Object.keys(patch).length) throw Error("empty-patch");
   let family = base.family;
   const rows: Citations = {};
   for (const [path,value] of Object.entries(patch)) {
-    const row = live.find(p => p.path === path);
+    const row = catalogue.find(p => p.path === path);
     if (!row) throw Error("unknown-row · " + path);
     if (path === "/age" || path === "/skeleton/seed") throw Error("brief-row · " + path);
     if (value === null && row.optional) {

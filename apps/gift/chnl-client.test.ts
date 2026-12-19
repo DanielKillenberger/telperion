@@ -40,13 +40,15 @@ const gift = { species: null, age: null, family: null, seed: 42, id: "private-gi
 it.each([16, 32])("completes a two-peer handshake (%i byte invite), design, ACK and lock-in", async length => {
   const { relay, session, client, disconnected } = await connect(length);
   const words = "🌲".repeat(250);
-  const answer = client.ask(gift, words);
+  const mcp = { sessionCode: "TREE-1234", url: "https://telperion.killenberger.com/mcp" };
+  const answer = client.ask(gift, words, mcp);
+  expect(new TextDecoder().decode(relay.frames[0])).not.toContain(mcp.sessionCode);
   const envelope = session.decrypt(relay.frames.shift()!);
   if (envelope.type !== "msg") throw new Error("Missing request");
   expect(new TextEncoder().encode(envelope.text).length).toBeLessThan(MAX_MESSAGE_BYTES);
   expect(envelope.text).not.toContain(gift.id);
   const request = JSON.parse(envelope.text);
-  expect(request).toMatchObject({ type: "gift_design_request", words, seed: 42, ageRange: [12, 60] });
+  expect(request).toMatchObject({ type: "gift_design_request", words, mcp, seed: 42, ageRange: [12, 60] });
   expect(request.rows).toContainEqual(expect.objectContaining({ path: "/material/barkRed" }));
   const update = {
     type: "gift_design_update", requestId: request.requestId, reply: "Your maple.", clue: "Fire in the valley.",
@@ -81,4 +83,17 @@ it("settles a pending design on socket close so the page can reconnect", async (
 it("refuses an unusable update immediately instead of spending a turn", () => {
   const text = JSON.stringify({ type: "gift_design_update", requestId: "r", rows: [{ path: "/age", value: -1 }] });
   expect(() => designUpdate(text, "r")).toThrow("no usable changes");
+});
+
+it("gives the visual turn 240 seconds", async () => {
+  vi.useFakeTimers();
+  try {
+    const { client, disconnected, session } = await connect(16);
+    const result = expect(client.ask(gift, "a willow")).rejects.toThrow("No answer yet");
+    vi.advanceTimersByTime(239_999);
+    expect(disconnected).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    await result;
+    session.close();
+  } finally { vi.useRealTimers(); }
 });

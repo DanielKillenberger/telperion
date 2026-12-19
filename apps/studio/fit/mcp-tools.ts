@@ -17,6 +17,9 @@ import { applyPatch, changes, execute, FILTER_MAX, getParameters, groupCounts, t
 
 export interface Host {
   tools: Tools;
+  /** A restricted host can refuse tools or narrow their input before dispatch. */
+  prepare?(tool: LiveTool, args: Record<string, unknown>): Record<string, unknown>;
+  patchRows?: Parameters<typeof applyPatch>[3];
   live(): { steps: Step[]; head: number; stats: (Submitted & { buildMs?: number }) | null; paired: boolean };
   view(): View;
   setView(view: View): void;
@@ -183,7 +186,7 @@ async function patch(host: Host, args: Record<string, unknown>) {
   const shared = (source as string | undefined)?.trim();
   const paths = Object.keys(set && typeof set === "object" ? set : {});
   const cite = checkCitations(Object.fromEntries(paths.map(path => [path, given[path] ?? shared]).filter(([, text]) => text)));
-  const { params, rows } = applyPatch(host.tools.params(), set as Patch, cite);
+  const { params, rows } = applyPatch(host.tools.params(), set as Patch, cite, host.patchRows);
   for (const path of Object.keys(given)) if (path in (set as Patch)) rows[path] = given[path];
   const line = typeof note === "string" && note.trim() ? note.trim().slice(0, 200) : "edit";
   await host.tools.apply(params, rows, "AI · " + line);
@@ -294,6 +297,7 @@ async function publish(host: Host, args: Record<string, unknown>) {
 
 /** One tool call: its result, and whether a screenshot goes with it. */
 export async function run(host: Host, tool: LiveTool, args: Record<string, unknown>): Promise<{ result: object; image?: boolean }> {
+  if (host.prepare) args = host.prepare(tool, args);
   const { tools } = host;
   if (host.live().paired) throw Error("paired · Studio is paired with the local CLI bridge; ask the user to disconnect it");
   if (host.occupied()) throw Error("two-trees");

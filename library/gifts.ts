@@ -21,7 +21,7 @@ export const MAX_TURNS = 15;
 export const GIFT_SLOTS = 16;
 export const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const NO_STORE = { "Cache-Control": "no-store" };
-const LIMITS = { json: 4 * 1024, face: 256 * 1024, preview: 512 * 1024 };
+const LIMITS = { json: 16 * 1024, face: 256 * 1024, preview: 512 * 1024 };
 
 type Row = Record<string, string | number | null>;
 
@@ -150,12 +150,13 @@ export async function giftSession(env: Env, token: string) {
 
 function checkedDesign(input: unknown): Design {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Refusal("Invalid design");
-  const { species, age, rows, newSpecimen } = input as Design;
+  const { species, age, rows, newSpecimen, seed, fromPreset } = input as Design;
   if ((species !== undefined && !speciesId(species)) || (age !== undefined && !Number.isFinite(age)) ||
       (newSpecimen !== undefined && typeof newSpecimen !== "boolean") ||
       (rows !== undefined && (!Array.isArray(rows) || rows.some(r => typeof r?.path !== "string"))) ||
-      !(species || age || newSpecimen || rows?.length)) throw new Refusal("Invalid design");
-  return { species, age, rows, newSpecimen };
+      (fromPreset !== undefined && typeof fromPreset !== "boolean") ||
+      !(species || age || seed !== undefined || newSpecimen || rows?.length)) throw new Refusal("Invalid design");
+  return { species, age, rows, newSpecimen, seed, fromPreset };
 }
 
 /** Rebuild the tree from allowed changes. The client never supplies a
