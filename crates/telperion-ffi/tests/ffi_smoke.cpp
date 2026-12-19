@@ -480,11 +480,11 @@ int main() {
         CHECK(telperion_wind_limb_info(ground_only, i, &info) == TELPERION_OK, "limb info for upper whip");
         if (info.order != 2u || info.length < 0.8f) continue;
         // Impact acceleration acts along local -X; weight by transverse component
-        // |dir x e_x| and slenderness (L / r) so the test selects the slender upper
+        // |dir x e_x| and bending leverage (L² / r) so the test selects the slender upper
         // whip branch rather than a thick dominant scaffold or axial branch.
         const float perp_x = std::sqrt(std::fmax(0.0f, 1.0f - info.dir[0] * info.dir[0]));
         const float leverage =
-            info.pivot[1] * (info.length / std::fmax(info.radius, 0.005f)) * perp_x;
+            info.pivot[1] * (info.length * info.length / std::fmax(info.radius, 0.005f)) * perp_x;
         if (leverage > best_whip_leverage) {
             best_whip_leverage = leverage;
             whip_bough = i;
@@ -525,6 +525,17 @@ int main() {
     slope_plane.friction = 0.4f;
     CHECK(telperion_wind_apply_ground_planes(ground_only, &slope_plane, 1u) == TELPERION_OK, "apply slope plane");
 
+    // Settle all three trees under the same tilt. Otherwise changing gravity
+    // at the first impact frame makes the unstruck control swing as well.
+    constexpr int settle_steps = 360;
+    CHECK(telperion_wind_set_body_motion(impact_only, &static_tilted) == TELPERION_OK, "initial tilt");
+    for (int step = 1; step <= settle_steps; ++step) {
+        for (auto* solver : {control_tilted, ground_only, impact_only}) {
+            CHECK(telperion_wind_step(solver, step / 60.0f, 0.0f, 0.0f, 0.0f) == TELPERION_OK,
+                  "settle tilted tree");
+        }
+    }
+
     // Impact-only: same felled orientation + strong upward world +Y deceleration (-> local +X) & angular stop.
     TelperionBodyMotion impact_motion = static_tilted;
     impact_motion.linear_accel_local[0] = 50.0f; // upward world +Y impact stop -> inertial whip downward (-X local)
@@ -536,7 +547,7 @@ int main() {
     float peak_upper_control_deg = 0.0f;
     float min_whip_world_up_delta = 1e9f;
     for (int step = 1; step <= 180; ++step) {
-        const float t = step / 60.0f;
+        const float t = settle_steps / 60.0f + step / 60.0f;
         // Release the brief ground-slam pulse after 0.35 s so upper branch rebounds elastically.
         if (step == 22) {
             CHECK(telperion_wind_set_body_motion(impact_only, &static_tilted) == TELPERION_OK, "release impact pulse");
@@ -545,7 +556,7 @@ int main() {
         CHECK(telperion_wind_step(ground_only, t, 0.0f, 0.0f, 0.0f) == TELPERION_OK, "step ground_only");
         CHECK(telperion_wind_step(impact_only, t, 0.0f, 0.0f, 0.0f) == TELPERION_OK, "step impact_only");
 
-        if (step <= 35) {
+        {
             const TelperionLimbPose *iposes = nullptr, *cposes = nullptr;
             uint32_t ic = 0, cc = 0;
             CHECK(telperion_wind_limb_poses(impact_only, &iposes, &ic) == TELPERION_OK, "impact poses");

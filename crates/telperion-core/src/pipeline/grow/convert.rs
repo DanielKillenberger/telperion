@@ -334,6 +334,9 @@ fn try_vec<T: Clone>(len: usize, val: T, store: &'static str) -> Result<Vec<T>> 
     Ok(v)
 }
 
+// Keep distinct joints outside the sub-millimetre contact tolerance.
+const JOINT_M: f64 = 0.0004;
+
 #[inline]
 fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
     if is_rosette_stem {
@@ -346,8 +349,7 @@ fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
 }
 
 /// Convert borrowed closed-loop session parts into a `Tree` at `season` without cloning `Arena` or `LightField`.
-/// Below the detail floor, long primary shoots keep a single straight axis.
-/// Short shoots keep their joints so the same sprays fit.
+/// Below the detail floor each primary retains one straight bearing edge.
 #[allow(clippy::too_many_arguments)]
 pub fn convert_to_tree_parts(
     arena: &Arena,
@@ -417,18 +419,12 @@ fn convert_parts(
     } else {
         Vec::new()
     };
-    let ortho = traits.shoot_orthotropy;
-    let has_anchors = has_reiter || ortho > 0.;
-    let mut station_count = if has_anchors {
-        try_vec(n, 0usize, "skeleton")?
-    } else {
-        Vec::new()
-    };
+    let mut station_count = try_vec(n, 0usize, "skeleton")?;
     let mut attachments: Vec<(u32, f64, f64)> = Vec::new();
     let mut basal_feet = Vec::new();
     let mut basal_reiters: Vec<u32> = Vec::new();
     let mut max_basal_eff_r = 0.0_f64;
-    if has_anchors {
+    {
         let mut total_basal = 0usize;
         for i in 0..n {
             let s = &segs[i];
@@ -459,24 +455,16 @@ fn convert_parts(
                     needed: (total_basal as u64) * (std::mem::size_of::<u32>() as u64),
                 })?;
         }
-        // A lateral can open midway along a shoot. Bring its wood socket
-        // back from the tip as the bud turns upward, without changing
-        // where the living shoot itself grew or how much pipe it carries.
+        // Split the parent at each actual bud, independent of launch direction.
         let is_basal = |i: usize| has_reiter && is_basal_birth[i];
         let lateral = |i: usize| {
             let s = &segs[i];
-            ortho > 0.
-                && s.alive()
+            s.alive()
                 && s.parent != u32::MAX
                 && !is_basal(i)
                 && pose.bases[i] != pose.tips[s.parent as usize]
         };
-        let count = total_basal
-            + if ortho > 0. {
-                (0..n).filter(|&i| lateral(i)).count()
-            } else {
-                0
-            };
+        let count = total_basal + (0..n).filter(|&i| lateral(i)).count();
         if count > 0 {
             attachments.try_reserve(count).map_err(|_| Error::Memory {
                 store: "skeleton",
@@ -512,12 +500,9 @@ fn convert_parts(
                         t_station,
                         segs[i].section * segs[i].bearer_share(traits),
                     ));
-                } else {
-                    let t = 1. - ortho * (1. - t_station);
-                    if 1. - t > 1e-4 {
-                        station_count[pu] += 1;
-                        attachments.push((pu as u32, t, 0.));
-                    }
+                } else if (1. - t_station) * par_len_sq.sqrt() > JOINT_M {
+                    station_count[pu] += 1;
+                    attachments.push((pu as u32, t_station, 0.));
                 }
             }
             attachments.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
@@ -529,7 +514,7 @@ fn convert_parts(
     for (i, s) in segs.iter().enumerate() {
         if s.alive() {
             let base = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
-            let extra = if has_anchors { station_count[i] } else { 0 };
+            let extra = station_count[i];
             let seg_cap = base.saturating_add(extra);
             cap = cap.saturating_add(seg_cap);
             if extra > 0 && seg_cap > max_stations {
@@ -760,17 +745,20 @@ fn convert_parts(
         // distance so the rendered run exits directly from its collar station
         // regardless of parent lean or sprout length.
         let basal_anchor = has_reiter && is_basal_birth[i];
-        let lateral_anchor = ortho > 0.
-            && !basal_anchor
+        // A continuation already owns the tip, even after a basal collar moved.
+        let lateral_anchor = !basal_anchor
             && s.parent != u32::MAX
-            && station_count[s.parent as usize] > 0;
+            && station_count[s.parent as usize] > 0
+            && pose.bases[i] != pose.tips[s.parent as usize];
         if (is_lateral && shifted || basal_anchor || lateral_anchor) && s.parent != u32::MAX {
             let pu = s.parent as usize;
             let first = seg_first_node[pu];
             let last = seg_tip_node[pu];
             if first != u32::MAX && last != u32::MAX && first <= last {
+                // Follow any translation of the parent before looking up
+                // the bud. Spring positions already use the emitted base.
                 let target = if lateral_anchor && !shifted {
-                    nodes[last as usize].position.lerp(p0, ortho)
+                    p0 + (seg_p0[pu] - to_yup(pose.bases[pu]))
                 } else {
                     p0
                 };
@@ -799,6 +787,12 @@ fn convert_parts(
                 }
             }
         }
+        // Seat ordinary shoots and their continuations as a rigid
+        // translation. Moving only the base can reverse a short shoot.
+        let ordinary = s.parent != u32::MAX && !basal_anchor && s.flags & FLAG_STOOL == 0;
+        if ordinary {
+            p0 = nodes[par_node as usize].position;
+        }
         let r_base = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
         let r = if elong < 1.0 {
             let scaled = r_base * (0.45 + 0.55 * elong);
@@ -821,7 +815,7 @@ fn convert_parts(
         } else {
             r
         };
-        let p1 = if shifted {
+        let p1 = if shifted || (ordinary && p0 != raw_p0) {
             Vec3::new(
                 p0.x + (raw_p1.x - raw_p0.x) * elong,
                 p0.y + (raw_p1.y - raw_p0.y) * elong,
@@ -842,13 +836,11 @@ fn convert_parts(
         let h_y = to_yup(pose.headings[i]);
         let s_y = to_yup(pose.sides[i]);
         let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
-        let has_extra_stations = has_anchors && station_count[i] > 0;
+        let has_extra_stations = station_count[i] > 0;
         let mut attachment_range = 0usize..0usize;
         if has_extra_stations {
             stations.clear();
-            for st in 1..=steps {
-                stations.push((st as f64) / (steps as f64));
-            }
+
             let start = attachments.partition_point(|&(pu, _, _)| pu < i as u32);
             let mut end = start;
             while end < attachments.len() && attachments[end].0 == i as u32 {
@@ -864,12 +856,20 @@ fn convert_parts(
                 end += 1;
             }
             attachment_range = start..end;
+            // A bud near mid-shoot supplies the subdivision itself.
+            let has_mid = steps == 2 && stations.iter().any(|&t| (t - 0.5).abs() < 0.25);
+            for st in 1..=steps {
+                if !has_mid || st == steps {
+                    stations.push(st as f64 / steps as f64);
+                }
+            }
             stations.sort_by(f64::total_cmp);
+            let length = p1.distance(p0);
             // Deduplicate near-coincident fractions while keeping the terminal 1.0 station.
             let mut w = 0usize;
             for r_idx in 0..stations.len() {
                 let f = stations[r_idx];
-                if w == 0 || (f - stations[w - 1]).abs() > 1e-4 {
+                if w == 0 || (f - stations[w - 1]) * length > JOINT_M {
                     stations[w] = f;
                     w += 1;
                 } else if (f - 1.0).abs() <= 1e-6 {
@@ -966,7 +966,15 @@ fn convert_parts(
             let first_of_lateral = is_lateral && st == 1;
             let idx = nodes.len() as u32;
             let mut node = Node::root();
-            node.identity = NodeIdentity::lineage(s.key.wrapping_add(st as u64));
+            // Keep the tip's birth identity when lateral buds subdivide the run.
+            let ordinal = if st == n_emit {
+                steps
+            } else if st >= steps {
+                st + 1
+            } else {
+                st
+            };
+            node.identity = NodeIdentity::lineage(s.key.wrapping_add(ordinal as u64));
             node.shoot = ShootState {
                 bud_fate: if first_of_lateral {
                     BudFate::Lateral
@@ -1018,7 +1026,7 @@ fn convert_parts(
                 s_y.y as f32,
                 s_y.z as f32,
             ]);
-            keys.push((s.key as u32).wrapping_add(st as u32));
+            keys.push((s.key as u32).wrapping_add(ordinal as u32));
             let step_len = if has_extra_stations {
                 s.length * elong * (f - prev_f)
             } else {
@@ -1144,7 +1152,7 @@ fn convert_parts(
     let mut deposits = Vec::new();
     super::pass2::collect_sagged_light_deposits(
         arena,
-        pose,
+        &|i| seg_spans[i].as_ref().map(|s| (s.p0, s.p1)),
         traits,
         &mc,
         area_scale,

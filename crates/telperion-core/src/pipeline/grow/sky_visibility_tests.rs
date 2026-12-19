@@ -447,7 +447,14 @@ fn benchmark_9_ray_vs_13_ray_sky_visibility() {
         let light = session.last_light();
         let pose = session.try_sag().expect("sag");
         let mut deposits = Vec::new();
-        collect_sagged_light_deposits(arena, &pose, &traits, &mc, 1.0, &mut deposits);
+        collect_sagged_light_deposits(
+            arena,
+            &|i| Some((pose.bases[i], pose.tips[i])),
+            &traits,
+            &mc,
+            1.0,
+            &mut deposits,
+        );
 
         let mut scratch = LightScratch::default();
         let t0 = std::time::Instant::now();

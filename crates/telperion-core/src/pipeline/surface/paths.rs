@@ -108,10 +108,7 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
                 // straight internodes that meet end the run between them:
                 // one tangent cannot follow both.
                 let p = &nodes[nodes[i].parent.unwrap() as usize];
-                let shoot = p.kind == NodeKind::Twig
-                    && p.branch == nodes[i].branch
-                    && p.parent
-                        .is_some_and(|g| nodes[g as usize].kind == NodeKind::Twig);
+                let shoot = p.kind == NodeKind::Twig && p.branch == nodes[i].branch;
                 result.straight[i] |= !shoot;
                 if result.straight[i] && (!shoot || result.straight[at]) {
                     continue;

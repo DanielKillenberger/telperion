@@ -82,23 +82,23 @@ fn retired_fluting_rows_are_refused_by_name() {
     }
 }
 
-/// R3: Pin all ten non-fluted presets to 98fd21bf0 plus the corrected
-/// Date Palm foot. Check the emitted wood against dormant bark-furrow relief.
+/// Pin the ten non-fluted presets after unified shoot development. Check
+/// the emitted wood against dormant bark-furrow relief.
 #[test]
 fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0x1f1aafbf4261fbf6),
-        (Preset::OregonWhiteOak, 0x7720c37644b6b33e),
+        (Preset::Ordinary, 0x146d68692dd80f67),
+        (Preset::OregonWhiteOak, 0x4bfafac264997394),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0xced339ed5852b3e7),
-        (Preset::ScotsPine, 0x6e5c5b566575001b),
-        (Preset::JapaneseMaple, 0xfb0b8047c308bc01),
-        (Preset::EuropeanBeech, 0x4aec5c1a9e4f225b),
-        (Preset::SilverBirch, 0xe27697b8627875c3),
-        (Preset::WeepingWillow, 0x14d9ea0f8cf07f32),
+        (Preset::NorwaySpruce, 0x4cd080403914ff0d),
+        (Preset::ScotsPine, 0x2c0b8a0df40cb38e),
+        (Preset::JapaneseMaple, 0xfd93dc7536d16762),
+        (Preset::EuropeanBeech, 0x7894dc44c481e42c),
+        (Preset::SilverBirch, 0xef366fe73dd31f04),
+        (Preset::WeepingWillow, 0x51f9871a7878ea92),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
-        (Preset::DatePalm, 0x500737f270f1cb00),
-        (Preset::YoshinoCherry, 0x55800b95baf8fd34),
+        (Preset::DatePalm, 0xa39774b7cbf6a43d),
+        (Preset::YoshinoCherry, 0x540cab1fe33c446f),
     ];
     for (preset, expected_digest) in expected {
         let mut f = preset.parameters();

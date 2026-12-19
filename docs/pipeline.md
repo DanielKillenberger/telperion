@@ -85,6 +85,21 @@ The field is a consumer of the drawn stage's output, as the renderer is: it read
 
 The field reads the drawn tree (`pipeline/field.rs`): each solved node's tapered sweep from its parent, and each leaf-bearing record of the leaf plan (`Plan::descriptors`, a frond's leaflets as oriented boxes) with its station count and limb system. Every record writes the cells it reaches by the cell rule (`field/splat.rs`); `Outputs::field` is the grid, one `Occupancy` a cell. A family the plan cannot describe is refused by name, never placed for its field. The field needs the drawn tree, so without the `geometry` feature it is refused. It is the site's field (`src/field/index.ts`, `docs/field-package.md`), built on the CPU by `TreeEngine.build(family, { field })` in `telperion.wasm`, with or without WebGPU; there is no `cut` and no coarse route.
 
+## Branches and fine shoots
+
+During annual growth, the carbon solver prices extensions and stores the
+fine shoots as counts. `grow/shoot.rs` supplies extension, expected lateral
+buds, the launch frame and steering to both the structural proposal and the
+final realization. The gravity response falls to half at 40% of the primary diameter
+and approaches zero on thick wood. Positive values bend a shoot down.
+
+Conversion inserts a parent station at the bud, independent of the launch
+angle. Stations within 0.4 mm share one joint. A fine fork starts from
+the exact indexed node of its parent. When the requested wood floor exceeds
+a primary's base radius, the primary contributes a single straight support
+with no internode walk, secondary forks or terminal blooms. The foliage
+packer reads the ends of that same edge.
+
 ## Flowers (fn-216)
 
 The conversion keeps flowering tips in `Tree::blooms`. Natural shoots use `/bloom/flowering`. When supernatural effects are enabled and any age override is present, the largest explicit share wins, including zero. The same lineage draw recruits the shoot at any seating share.
