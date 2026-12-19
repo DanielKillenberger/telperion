@@ -50,7 +50,11 @@ async function open(browser, url, viewport) {
 const shot = (page, name) => page.screenshot({ path: join(DIR, `${name}.png`) });
 const idle = (page, ms = 240_000) => page.waitForFunction(() => !document.querySelector('.gift-busy'), null, { timeout: ms });
 
-const ready = (page) => page.getByRole('heading', { name: 'Describe your favourite tree' }).waitFor({ timeout: 60_000 });
+async function ready(page, name = 'Describe your favourite tree') {
+  await page.getByRole('heading', { name }).waitFor({ timeout: 60_000 });
+  await idle(page, 60_000);
+  await page.getByRole('heading', { name }).waitFor({ timeout: 5000 });
+}
 
 async function design(page, chip) {
   await page.getByRole('button', { name: chip }).click();
@@ -159,7 +163,7 @@ try {
   await narrow.close();
 
   const cert = await open(browser, GIFT_URL, { width: 390, height: 844 });
-  await cert.getByRole('heading', { name: 'Mia’s tree' }).waitFor({ timeout: 60_000 });
+  await ready(cert, 'Mia’s tree');
   await cert.waitForTimeout(3000);
   await shot(cert, 'phone-certificate');
   await cert.close();

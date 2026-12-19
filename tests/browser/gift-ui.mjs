@@ -104,10 +104,17 @@ try {
   }
   for (const status of ["draft", "planted"]) {
     const { page, gift } = await open();
-    gift.resolve({ json: { status, family: { age: 12 }, id: "tree", turnsLeft: 99 } });
+    gift.resolve({ json: {
+      status, family: { age: 12 }, id: "tree", turnsLeft: 99, previewUrl: "/favicon.svg",
+      dedication: "A long dedication. ".repeat(14), clue: "An extra clue. ".repeat(12),
+    } });
     await page.getByText("Preparing 3D forest…").waitFor();
-    if (status === "planted") await page.getByText("Your tree", { exact: true }).waitFor();
-    else assert.ok(await page.getByRole("button", { name: /Next:/ }).isDisabled());
+    if (status === "planted") {
+      await page.getByText("Your tree", { exact: true }).waitFor();
+      const pill = await page.locator(".gift-busy").boundingBox();
+      const card = await page.locator(".gift-certificate").boundingBox();
+      assert.ok(pill.y + pill.height < card.y, "loading pill must clear a tall certificate");
+    } else assert.ok(await page.getByRole("button", { name: /Next:/ }).isDisabled());
     await page.evaluate(() => window.refuse());
     await page.locator(".gpu-help").waitFor();
     assert.equal(await page.locator(".gift-card, .gift-busy").count(), 0);

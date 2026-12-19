@@ -116,6 +116,10 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflo
   .gift-steps { top: max(8px, env(safe-area-inset-top)); padding: 3px; }
   .gift-steps span { padding: 4px 10px; }
   .gift-busy:not(.gift-opening) { top: calc(max(8px, env(safe-area-inset-top)) + 44px); }
+  .gift-busy:has(+ .gift-certificate) { top: max(8px, env(safe-area-inset-top)); }
+  .gift-busy + .gift-certificate {
+    max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - 44px - max(12px, env(safe-area-inset-bottom)));
+  }
   .gift-card:not(.gift-certificate) {
     bottom: max(8px, env(safe-area-inset-bottom)); max-height: 50dvh; padding: 10px 12px;
     font-size: 14px; line-height: 1.35;
