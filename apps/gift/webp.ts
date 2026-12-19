@@ -29,6 +29,7 @@ class Bits {
     this.acc = 0;
     this.used = 0;
   }
+  get bitCount() { return this.length * 8 + this.used; }
   finish() {
     if (this.used) this.flush();
     return this.bytes.subarray(0, this.length);
@@ -110,8 +111,7 @@ function prefixCode(bits: Bits, counts: ArrayLike<number>): Code {
 
 const clampByte = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
-/** `rgba` (`width` × `height` RGBA8) as a lossless WebP file. */
-export function encodeWebP(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number): Uint8Array {
+function header(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number) {
   const residual = new Uint8Array(rgba.length);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -154,8 +154,23 @@ export function encodeWebP(rgba: Uint8Array | Uint8ClampedArray, width: number, 
     counts[2][residual[i + 2]]++;
     counts[3][residual[i + 3]]++;
   }
-  const [green, red, blue, alpha] = counts.map(c => prefixCode(bits, c));
+  const tables = counts.map(c => prefixCode(bits, c));
   prefixCode(bits, Uint32Array.of(1, ...new Array(39).fill(0)));
+  return { bits, residual, tables, counts };
+}
+
+/** Measure without writing the payload on every crop change. */
+export function webPBytes(rgba: Uint8Array, width: number, height: number): number {
+  const { bits, tables, counts } = header(rgba, width, height);
+  let total = bits.bitCount;
+  for (const [i, table] of tables.entries())
+    for (let j = 0; j < table.lengths.length; j++) total += counts[i][j] * table.lengths[j];
+  return 20 + Math.ceil(total / 16) * 2; // RIFF header and even-sized chunk
+}
+
+/** `rgba` (`width` × `height` RGBA8) as a lossless WebP file. */
+export function encodeWebP(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number): Uint8Array {
+  const { bits, tables: [green, red, blue, alpha], residual } = header(rgba, width, height);
   for (let i = 0; i < residual.length; i += 4) {
     for (const [code, c] of [[green, 1], [red, 0], [blue, 2], [alpha, 3]] as const)
       bits.write(code.codes[residual[i + c]], code.lengths[residual[i + c]]);

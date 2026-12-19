@@ -1,37 +1,30 @@
-/* ------------------------------------------------------------------ *
- * A FACE, CARVED
- *
- * A cropped photo becomes the trunk carving map the renderer reads
- * (512 × 512 RGBA8): R the relief (light stays proud, dark is cut deep),
- * G the wood-burning (edges and shadows scorched), B a soft oval that
- * fades the carving into the bark. Everything runs here in the browser;
- * the photo itself is never uploaded, only this map.
- *
- * The arithmetic is plain arrays so a test can time it and hold its
- * channels to account; `faceTone` is the only part that needs a canvas.
- * ------------------------------------------------------------------ */
+import { webPBytes } from "./webp";
 
+/** The 512px local carving texture. Height above bark is (R - 0.30) * B.
+ * Green is wood burn, blue is coverage and alpha stays opaque. */
 export const SIDE = 512;
-
-/** A square tone image, 0 dark to 1 light, `side` × `side`. */
 export type Tone = Float32Array;
+interface Point { x: number; y: number; z: number }
+export interface Mesh {
+  points: Point[];
+  triangles: number[];
+  outline: number[];
+}
 
 /** Separable box blur by running sums: `passes` passes approach a Gaussian. */
 export function blur(src: Tone, side: number, radius: number, passes = 2): Tone {
   let a = Float32Array.from(src), b = new Float32Array(src.length);
   const width = 2 * radius + 1;
   for (let pass = 0; pass < passes; pass++) {
-    for (const horizontal of [true, false]) {
+    for (const stride of [1, side]) {
       for (let line = 0; line < side; line++) {
-        const at = (i: number) => {
-          const k = Math.min(side - 1, Math.max(0, i));
-          return horizontal ? line * side + k : k * side + line;
-        };
-        let sum = 0;
-        for (let i = -radius; i <= radius; i++) sum += a[at(i)];
+        const start = stride === 1 ? line * side : line;
+        let sum = (radius + 1) * a[start];
+        for (let i = 1; i <= radius; i++) sum += a[start + i * stride];
         for (let i = 0; i < side; i++) {
-          b[at(i)] = sum / width;
-          sum += a[at(i + radius + 1)] - a[at(i - radius)];
+          b[start + i * stride] = sum / width;
+          sum += a[start + Math.min(side - 1, i + radius + 1) * stride]
+            - a[start + Math.max(0, i - radius) * stride];
         }
       }
       [a, b] = [b, a];
@@ -40,90 +33,123 @@ export function blur(src: Tone, side: number, radius: number, passes = 2): Tone 
   return a;
 }
 
-/** The soft oval the carving fades out at: 1 inside, 0 at the corners. */
-export function ovalMask(side: number): Float32Array {
-  const mask = new Float32Array(side * side);
-  const [rx, ry, soft] = [0.43, 0.48, 0.07];
-  for (let y = 0; y < side; y++) {
-    for (let x = 0; x < side; x++) {
-      const u = (x + 0.5) / side - 0.5, v = (y + 0.5) / side - 0.5;
-      const d = Math.hypot(u / rx, v / ry);
-      const t = Math.min(1, Math.max(0, (1 - d) / soft));
-      mask[y * side + x] = t * t * (3 - 2 * t);
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** Rasterise the frontmost triangles. FaceLandmarker z decreases toward
+ * the camera. Align the temples in depth to take yaw out of the relief. */
+function depthField({ points, triangles }: Mesh) {
+  const depth = new Float32Array(SIDE * SIDE);
+  const coverage = new Float32Array(depth.length);
+  const left = points[234], right = points[454];
+  const slope = (right.z - left.z) / Math.max(1, right.x - left.x);
+  const fromTip = (p: Point) => (p.z - points[1].z) - (p.x - points[1].x) * slope;
+  const range = Math.max(1, fromTip(left));
+  const heights = points.map(p => clamp01(1 - 0.92 * fromTip(p) / range));
+  for (let i = 0; i < triangles.length; i += 3) {
+    const ia = triangles[i], ib = triangles[i + 1], ic = triangles[i + 2];
+    const a = points[ia], b = points[ib], c = points[ic];
+    const ux = b.x - a.x, uy = b.y - a.y, vx = c.x - a.x, vy = c.y - a.y;
+    const det = ux * vy - uy * vx;
+    if (Math.abs(det) < 1e-5) continue;
+    const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x)));
+    const x1 = Math.min(SIDE, Math.ceil(Math.max(a.x, b.x, c.x)));
+    const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y)));
+    const y1 = Math.min(SIDE, Math.ceil(Math.max(a.y, b.y, c.y)));
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const dx = x + 0.5 - a.x, dy = y + 0.5 - a.y;
+        const u = (dx * vy - dy * vx) / det, v = (dy * ux - dx * uy) / det;
+        if (u < 0 || v < 0 || u + v > 1) continue;
+        const k = y * SIDE + x;
+        depth[k] = Math.max(depth[k], heights[ia] * (1 - u - v) + heights[ib] * u + heights[ic] * v);
+        coverage[k] = 1;
+      }
     }
   }
-  return mask;
+  // Normalised convolution fills the mesh openings between eyelids and
+  // lips from their rims, without pulling the rim height down to zero.
+  const near = blur(depth, SIDE, 5, 3), weight = blur(coverage, SIDE, 5, 3);
+  const broad = blur(depth, SIDE, 16), support = blur(coverage, SIDE, 16);
+  for (let k = 0; k < depth.length; k++) {
+    const base = (broad[k] + 0.03) / (support[k] + 0.1);
+    depth[k] = (near[k] + 0.1 * base) / (weight[k] + 0.1);
+  }
+  return depth;
 }
 
-/** The tone at the 2nd and 98th percentile inside the mask. */
-function spread(tone: Tone, mask: Float32Array): [number, number] {
-  const bins = new Float64Array(256);
-  let total = 0;
-  for (let i = 0; i < tone.length; i++) {
-    if (mask[i] < 0.5) continue;
-    bins[Math.min(255, Math.max(0, Math.round(tone[i] * 255)))]++;
-    total++;
-  }
-  const at = (share: number) => {
-    let seen = 0;
-    for (let k = 0; k < 256; k++) if ((seen += bins[k]) >= share * total) return k / 255;
-    return 1;
-  };
-  const [low, high] = [at(0.02), at(0.98)];
-  return high - low < 0.05 ? [0, 1] : [low, high];
-}
-
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-
-/** The carving map of a face's tone, `side` × `side` RGBA8. */
-export function carvingMap(tone: Tone, side = SIDE): Uint8Array {
-  const mask = ovalMask(side);
-  const [low, high] = spread(tone, mask);
-  // Even out the light falling across the face, keep its features.
-  const light = blur(tone, side, Math.round(side / 20));
-  const toned = new Float32Array(tone.length);
-  for (let i = 0; i < tone.length; i++) {
-    const global = (tone[i] - low) / (high - low);
-    const local = 0.5 + 1.6 * (tone[i] - light[i]) / (high - low);
-    toned[i] = clamp01(0.55 * global + 0.45 * local);
-  }
-  const relief = blur(toned, side, 2, 1);
-  const out = new Uint8Array(side * side * 4);
-  for (let y = 0; y < side; y++) {
-    for (let x = 0; x < side; x++) {
-      const i = y * side + x;
-      const r = (dx: number, dy: number) =>
-        relief[Math.min(side - 1, Math.max(0, y + dy)) * side + Math.min(side - 1, Math.max(0, x + dx))];
-      const gx = r(1, -1) + 2 * r(1, 0) + r(1, 1) - r(-1, -1) - 2 * r(-1, 0) - r(-1, 1);
-      const gy = r(-1, 1) + 2 * r(0, 1) + r(1, 1) - r(-1, -1) - 2 * r(0, -1) - r(1, -1);
-      const edge = clamp01(Math.hypot(gx, gy) * 2.2);
-      const shade = (1 - relief[i]) ** 2;
-      // Outside the oval nothing is carved: zeros there keep the file small.
-      const inside = mask[i] > 0 ? 1 : 0;
-      out[i * 4] = inside * Math.round(255 * relief[i]);
-      out[i * 4 + 1] = inside * Math.round(255 * clamp01(0.7 * edge + 0.55 * shade));
-      out[i * 4 + 2] = Math.round(255 * mask[i]);
-      out[i * 4 + 3] = 255;
+/** Scan the actual jaw and temple contour, allowing extra room for hair. */
+function silhouette({ points, outline }: Mesh) {
+  const mask = new Float32Array(SIDE * SIDE);
+  const contour = outline.map(i => {
+    const { x, y } = points[i];
+    return { x: x + 0.08 * (x - SIDE / 2), y: y - 42 * clamp01((220 - y) / 140) };
+  });
+  for (let y = 0; y < SIDE; y++) {
+    const cuts: number[] = [];
+    let a = contour[contour.length - 1];
+    for (const b of contour) {
+      if ((a.y > y) !== (b.y > y)) cuts.push(a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y));
+      a = b;
     }
+    cuts.sort((l, r) => l - r);
+    for (let i = 0; i < cuts.length; i += 2)
+      mask.fill(1, y * SIDE + Math.max(0, Math.round(cuts[i])), y * SIDE + Math.min(SIDE, Math.round(cuts[i + 1])));
+  }
+  return blur(mask, SIDE, 17, 3);
+}
+
+/** The mesh carries the broad form. Differences of blurred log luminance
+ * cancel multiplicative light, leaving narrow creases and wider features
+ * (brows, eyes, lips, beard) to incise into that surface. */
+export function carvingMap(tone: Tone, mesh: Mesh): Uint8Array {
+  const depth = depthField(mesh), mask = silhouette(mesh);
+  const log = tone.map(v => Math.log(Math.max(v, 0.025)));
+  const fine = blur(log, SIDE, 2), middle = blur(log, SIDE, 7), broad = blur(log, SIDE, 22);
+  const out = new Uint8Array(SIDE * SIDE * 4);
+  for (let i = 0; i < tone.length; i++) {
+    const detail = Math.tanh((fine[i] - middle[i]) * 1.9 + (middle[i] - broad[i]) * 1.15);
+    const relief = depth[i] + (detail < 0 ? 0.39 : 0.13) * detail;
+    const burn = clamp01(-detail * 1.3);
+    const coverage = Math.round(255 * mask[i]);
+    out[4 * i] = coverage ? Math.round(255 * clamp01(relief)) : 77;
+    out[4 * i + 1] = coverage ? Math.round(255 * burn) : 0;
+    out[4 * i + 2] = coverage;
+    out[4 * i + 3] = 255;
   }
   return out;
 }
 
-/** Where the photo's square crop stands, in the photo's own pixels. */
-export interface Crop { x: number; y: number; size: number }
+/** Reframe the already aligned carving, never resampling a previous crop. */
+export function frameMap(texture: OffscreenCanvas, tx = 0, ty = 0, zoom = 1): Uint8Array {
+  let ctx = texture.getContext("2d")!;
+  if (tx !== 0 || ty !== 0 || zoom !== 1) {
+    ctx = new OffscreenCanvas(SIDE, SIDE).getContext("2d")!;
+    ctx.fillStyle = "#4d0000";
+    ctx.fillRect(0, 0, SIDE, SIDE);
+    ctx.drawImage(texture, tx * SIDE, ty * SIDE, zoom * SIDE, zoom * SIDE);
+  }
+  return finishMap(new Uint8Array(ctx.getImageData(0, 0, SIDE, SIDE).data.buffer));
+}
 
-/** The tone of `crop` of `image`, drawn to `side` × `side` on a canvas. */
-export function faceTone(image: CanvasImageSource, crop: Crop, side = SIDE): Tone {
-  const canvas = new OffscreenCanvas(side, side);
-  const context = canvas.getContext("2d", { willReadFrequently: true })!;
-  context.fillStyle = "#808080";
-  context.fillRect(0, 0, side, side);
-  context.drawImage(image, crop.x, crop.y, crop.size, crop.size, 0, 0, side, side);
-  const { data } = context.getImageData(0, 0, side, side);
-  const tone = new Float32Array(side * side);
-  for (let i = 0; i < tone.length; i++)
-    tone[i] = (0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2]) / 255;
-  return tone;
+/** Keep even a manually enlarged crop from ending in a rectangular seam.
+ * On exceptionally noisy photos soften the detail before previewing, so
+ * the exact same RGBA bytes can always be planted losslessly. */
+export function finishMap(map: Uint8Array): Uint8Array {
+  for (let i = 0; i < SIDE * SIDE; i++) {
+    const x = i % SIDE, y = Math.floor(i / SIDE);
+    const t = clamp01(Math.min(x, y, SIDE - 1 - x, SIDE - 1 - y) / 28);
+    map[4 * i + 2] = Math.round(map[4 * i + 2] * t * t * (3 - 2 * t));
+  }
+  for (let radius = 1; webPBytes(map, SIDE, SIDE) >= 256 * 1024; radius *= 2) {
+    if (radius >= SIDE) throw Error("The carving is too detailed to save. Try a closer crop.");
+    for (const channel of [0, 1]) {
+      const values = new Float32Array(SIDE * SIDE);
+      for (let i = 0; i < values.length; i++) values[i] = map[i * 4 + channel];
+      const softened = blur(values, SIDE, radius);
+      for (let i = 0; i < values.length; i++) map[i * 4 + channel] = Math.round(softened[i]);
+    }
+  }
+  return map;
 }
 
 /** The map as a picture a person can read: the burn over the relief, on

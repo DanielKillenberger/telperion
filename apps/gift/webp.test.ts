@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { webpSize } from "../../library/gift-webp";
-import { carvingMap, SIDE } from "./face";
-import { codeLengths, encodeWebP } from "./webp";
+import { carvingMap, finishMap, SIDE } from "./face";
+import { fixture } from "./face-fixture";
+import { codeLengths, encodeWebP, webPBytes } from "./webp";
 
 function photo(): Float32Array {
   const tone = new Float32Array(SIDE * SIDE);
@@ -29,14 +30,29 @@ describe("lossless WebP", () => {
   });
 
   it("writes a carving map the server admits, under its 256 KiB ceiling", () => {
-    const file = encodeWebP(carvingMap(photo()), SIDE, SIDE);
+    const file = encodeWebP(finishMap(carvingMap(photo(), fixture())), SIDE, SIDE);
     expect(webpSize(file, "face carving")).toEqual([SIDE, SIDE]);
     expect(file.length).toBeLessThan(256 * 1024);
   });
 
+  it("softens exceptionally noisy detail before preview and planting", () => {
+    const map = new Uint8Array(SIDE * SIDE * 4).fill(255);
+    let seed = 781;
+    for (let i = 0; i < map.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      if (i % 4 < 2) map[i] = seed >>> 24;
+    }
+    expect(webPBytes(map, SIDE, SIDE)).toBeGreaterThan(256 * 1024);
+    const finished = finishMap(map);
+    expect(finished[2]).toBe(0);
+    expect(finished[(SIDE / 2 * SIDE + SIDE / 2) * 4 + 2]).toBe(255);
+    expect(encodeWebP(finished, SIDE, SIDE).length).toBeLessThan(256 * 1024);
+  });
+
   it.runIf(ffmpeg())("decodes back to the exact bytes with libwebp", () => {
-    const map = carvingMap(photo());
+    const map = finishMap(carvingMap(photo(), fixture()));
     const file = encodeWebP(map, SIDE, SIDE);
+    expect(webPBytes(map, SIDE, SIDE)).toBe(file.length);
     const decoded = execFileSync("ffmpeg", ["-loglevel", "error", "-f", "webp_pipe", "-i", "pipe:0",
       "-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"], { input: file, maxBuffer: 1 << 24 });
     expect(decoded.length).toBe(map.length);
