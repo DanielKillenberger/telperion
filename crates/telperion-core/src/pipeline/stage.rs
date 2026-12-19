@@ -65,11 +65,7 @@ pub(super) fn leaf_element(
         // assembly too. For non-cards with nonzero `scaleAppress`, derive the
         // grouping ratio from the zero-appression element so fixed-seed walks
         // keep stable shootlet grouping and needle identities across 0 -> 1.
-        let scale_appress = if input.element.card {
-            0.0
-        } else {
-            input.element.scale_appress
-        };
+        let scale_appress = input.element.active_appression();
         let grouping_area = if scale_appress > 0.0 {
             let rows = foliage::ElementParams {
                 scale_appress: 0.0,
@@ -87,13 +83,18 @@ pub(super) fn leaf_element(
                 base,
                 target_area,
                 &carried.traits,
-                scale_appress,
+                &input.element,
                 input.canopy.spray_flatten,
                 Some(area),
                 input.canopy.opposite_leaves,
                 input.canopy.leaf_splay,
             )?;
-            let axis = SprayAxis::new(length, target_area / area, input.canopy.opposite_leaves);
+            let axis = SprayAxis::new(
+                length,
+                target_area / area,
+                input.canopy.opposite_leaves,
+                &input.element,
+            );
             Ok((drawn, axis))
         };
         let flush = foliage::flush(&input.canopy);

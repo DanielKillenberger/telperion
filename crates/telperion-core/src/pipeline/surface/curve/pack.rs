@@ -162,8 +162,9 @@ impl Curve {
             }
             if flags & 128 == 0 {
                 words[10] = links[c.run as usize];
-            } else if last {
-                // 32 stations give at most 31 span bits.
+            } else {
+                // 32 stations give at most 31 span bits. Every cluster uses
+                // the run’s tip flag when choosing its subdivision level.
                 words[10] |= links[c.run as usize] & 0x8000_0000;
             }
             out.push(words);

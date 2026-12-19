@@ -141,7 +141,7 @@ impl AttachmentSurface<'static> {
                 &distance,
                 &mut samples,
             );
-            let straight = |i: usize| paths.straight_into(id, i);
+            let straight = paths.straight_edges(id, samples.len());
             frames(
                 &samples,
                 &mut scratch,

@@ -152,7 +152,12 @@ fn cut_response_follows_the_traits() {
 
     // Whorled laterals and old wood without buds: a lateral takes the lead.
     for seed in [1001, 42, 123] {
-        let mut spruce = session(traits_of(Preset::NorwaySpruce), seed);
+        let mut spruce = session(
+            crate::controls::family(Preset::NorwaySpruce)
+                .traits
+                .to_traits(),
+            seed,
+        );
         spruce.grow_to(25);
         let cut = 0.6 * height(&spruce);
         let trunk: Vec<u64> = spruce

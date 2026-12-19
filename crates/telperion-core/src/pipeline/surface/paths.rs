@@ -16,10 +16,10 @@ pub(super) struct Paths {
     #[cfg(feature = "geometry")]
     pub relief: Vec<super::CambialSite>,
     pub nodes: Vec<usize>,
-    /// Endpoints of bearing twig edges. Bark relief may add girth at these
+    /// Endpoints of straight bearing edges. Bark relief may add girth at these
     /// joints but must not move their axes away from the packed leaves.
     pub pinned: Vec<bool>,
-    /// Distal node of each straight internode of a carried shoot: a
+    /// Distal node of each straight internode: a slender structural
     /// bearing edge, the axis of a rigid spray, or the shoot's first.
     pub straight: Vec<bool>,
     pub runs: Vec<Run>,
@@ -28,16 +28,20 @@ pub(super) struct Paths {
     pub node_to_path: Vec<usize>,
 }
 impl Paths {
-    /// Whether the wood into sample `i` of run `id` is a carried shoot's
-    /// straight internode. A trunk run has none, and a root's run is past
-    /// the paths.
-    pub fn straight_into(&self, id: usize, i: usize) -> bool {
-        self.runs.get(id).is_some_and(|run| {
-            !run.trunk
-                && self.nodes[run.start..run.end]
-                    .get(i)
+    /// Map sample indices to bearing edges once per run. A buried foot
+    /// precedes the trunk's first node. Root runs have no path nodes.
+    pub fn straight_edges(&self, id: usize, samples: usize) -> impl Fn(usize) -> bool + '_ {
+        let nodes = self
+            .runs
+            .get(id)
+            .map_or(&[][..], |run| &self.nodes[run.start..run.end]);
+        let offset = samples.saturating_sub(nodes.len());
+        move |i| {
+            i > offset
+                && nodes
+                    .get(i - offset)
                     .is_some_and(|&node| self.straight.get(node) == Some(&true))
-        })
+        }
     }
 }
 /// The tree's runs: each carries on into the widest child that is not a
@@ -64,11 +68,25 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     if n < 2 {
         return Ok(result);
     }
-    // Only twig sprays require straight runs. A leafy skeletal chord must
-    // retain its spline tangents and bark relief even at the first leaf.
+    // A rigid spray also needs support on a slender structural stem.
+    // For a cubic with one free end the transverse Hermite weight peaks
+    // at 4/27. Keep natural tangents where the bend fits inside the wood.
     let mut edges = tree
         .bearing_edges()
-        .filter(|&i| nodes[i].kind == NodeKind::Twig)
+        .filter(|&i| {
+            let node = &nodes[i];
+            if node.kind == NodeKind::Twig {
+                return true;
+            }
+            let parent = &nodes[node.parent.unwrap() as usize];
+            let Some(before) = parent.parent else {
+                return false;
+            };
+            let chord = node.position - parent.position;
+            let incoming = (parent.position - nodes[before as usize].position).normalized();
+            let tangent = (incoming + chord.normalized()).normalized();
+            chord.cross(tangent).length() * (4. / 27.) > node.radius
+        })
         .peekable();
     if edges.peek().is_some() {
         result.pinned = filled(n, false)?;
@@ -101,19 +119,17 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             if tree.in_clothing(i) && !tree.in_clothing(at) && !nodes[at].stem {
                 continue;
             }
-            if !result.pinned.is_empty() && nodes[i].kind == NodeKind::Twig {
-                // A carried shoot is one run from where it leaves its
-                // bearer, or its seat on it, through every bend. Its first
-                // internode is as straight as the ones that bear, and two
-                // straight internodes that meet end the run between them:
-                // one tangent cannot follow both.
-                let p = &nodes[nodes[i].parent.unwrap() as usize];
-                let shoot = p.kind == NodeKind::Twig
-                    && p.branch == nodes[i].branch
-                    && p.parent
-                        .is_some_and(|g| nodes[g as usize].kind == NodeKind::Twig);
-                result.straight[i] |= !shoot;
-                if result.straight[i] && (!shoot || result.straight[at]) {
+            if !result.straight.is_empty() {
+                // A carried shoot starts a straight run at its own socket.
+                if nodes[i].kind == NodeKind::Twig {
+                    let p = &nodes[nodes[i].parent.unwrap() as usize];
+                    if p.kind != NodeKind::Twig || p.branch != nodes[i].branch {
+                        result.straight[i] = true;
+                        continue;
+                    }
+                }
+                // One tangent cannot follow two adjacent straight chords.
+                if result.straight[i] && result.straight[at] {
                     continue;
                 }
             }
@@ -209,4 +225,58 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
         }
     }
     Ok(result)
+}
+
+#[cfg(test)]
+#[test]
+fn adjacent_structural_spray_seats_have_independent_tangents() {
+    use crate::{
+        math::Vec3,
+        pipeline::grow::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan},
+        tree::Node,
+    };
+
+    let mut tree = Tree::default();
+    for p in [
+        Vec3::ZERO,
+        Vec3::Y,
+        Vec3::Y + Vec3::X,
+        Vec3::Y * 2. + Vec3::X,
+    ] {
+        tree.nodes.push(Node {
+            parent: tree.nodes.len().checked_sub(1).map(|i| i as u32),
+            position: p,
+            radius: 0.002,
+            start_radius: 0.002,
+            ..Node::root()
+        });
+    }
+    tree.carried = Some(CarriedCrown {
+        traits: crate::Family::default().traits.to_traits(),
+        scale: 1.,
+        season_leaf_keep: 1.,
+        season_leaf_scale: 1.,
+        total_leaf: 1.,
+        bearers: vec![CarriedBearer {
+            seg_key: 1,
+            node_idx: 1,
+            pa: 0.,
+            eff_leaf: 1.,
+            sd: [0., 1., 0.],
+            spans: [2, 3]
+                .map(|node| CarriedSpan {
+                    node,
+                    pair_retention: 1.,
+                    weight: 0.5,
+                })
+                .to_vec(),
+        }],
+    });
+    let paths = paths_with(&tree, true).unwrap();
+    assert_ne!(paths.node_to_path[2], paths.node_to_path[3]);
+    assert!(paths.runs[0].trunk);
+    assert!(paths.straight_edges(0, 3)(2));
+    let buried = paths.straight_edges(0, 4);
+    assert!(!buried(2) && buried(3));
+    assert!(paths.straight_edges(1, 2)(1));
 }

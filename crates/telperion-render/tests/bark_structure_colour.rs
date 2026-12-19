@@ -4,6 +4,8 @@
 //! was before the rows existed, and none of them moves a vertex.
 mod common;
 use common::surface;
+#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
+mod controls;
 use telperion_core::{
     material::MaterialParams, math::Vec3, mesh, presets::Preset, surface::SurfaceMesh,
 };
@@ -66,14 +68,14 @@ fn before() -> MaterialParams {
         orientation_blue: 0.0,
         directional_occlusion: 0.0,
         depth_strength: 0.0,
-        ..Preset::OregonWhiteOak.parameters().material
+        ..controls::family(Preset::OregonWhiteOak).material
     }
 }
 
 #[test]
 fn each_structure_colour_row_changes_the_picture_and_moves_no_wood() {
     let Some(gpu) = common::gpu() else { return };
-    let mut family = Preset::OregonWhiteOak.parameters();
+    let mut family = controls::family(Preset::OregonWhiteOak);
     family.skeleton.seed = 7;
     let plain = before();
     let tree = mesh::build(&family).unwrap();

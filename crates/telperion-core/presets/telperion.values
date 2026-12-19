@@ -6,7 +6,7 @@
 
 # Organic cambial sinew and gentle helical spiral grain on mature trunk and lower scaffolds.
 /surface/flareRadius = 2.25
-/surface/cambialFluting = 0.58
+/surface/cambialFluting = 0.83
 /surface/spiralGrain = 0.22
 
 /element/width = 0.072
@@ -20,16 +20,16 @@
 
 /canopy/forwardLean = 0.1
 /canopy/outward = 0.0
-/canopy/upward = 0.39
+/canopy/upward = 0.18
 /canopy/size = 1.1
 /canopy/divergence = 137.5
 /canopy/scatter = 72
 /canopy/sizeVariation = 0.12
 /canopy/shootRadius = 0.018
 
-/material/barkRed = 0.19
-/material/barkGreen = 0.22
-/material/barkBlue = 0.25
+/material/barkRed = 0.23
+/material/barkGreen = 0.26
+/material/barkBlue = 0.29
 /material/barkRoughness = 0.42
 /material/shootRed = 0.205
 /material/shootGreen = 0.225
@@ -45,10 +45,10 @@
 /material/hueRangeHigh = 0.02
 /material/brightnessRangeLow = -0.1
 /material/brightnessRangeHigh = 0.1
-/material/interiorDarkening = 0.35
+/material/interiorDarkening = 0.53
 /material/ridgeScale = 0.064
 /material/plateScale = 1.0
-/material/furrowStrength = 0.18
+/material/furrowStrength = 0.32
 /material/roughnessDetail = 0.08
 /material/veinScale = 7.0
 /material/veinContrast = 0.4
@@ -76,10 +76,10 @@
 /material/skyOcclusionStrength = 0.35
 /material/canopyNormal = 0.8
 /material/lightWrap = 0.4
-/material/diffuseTransmission = 1.0
+/material/diffuseTransmission = 0.65
 /material/leafSheen = 0.08
-/material/crownShade = 0.1
-/material/lobeShade = 0.7
+/material/crownShade = 0.48
+/material/lobeShade = 0.96
 /material/lichenScale = 0.04
 /material/lichenCoverage = 0.1
 /material/lichenRed = 0.8
@@ -109,10 +109,9 @@
 /material/leafDeadBlue = 0.0185
 
 /supernatural/enabled = true
-/supernatural/backReflectance = 0.7
+/supernatural/backReflectance = 0.65
 /supernatural/backRed = 0.95
 /supernatural/backGreen = 0.93
-/supernatural/backBlue = 0.86
 /supernatural/roughness = 0.12
 /supernatural/scale = 3.0
 
@@ -130,14 +129,14 @@
 /supernatural/primary/age7 = 0.024
 /supernatural/primary/age8 = 0.024
 
-/supernatural/canopy/size = 2.3
+/supernatural/canopy/size = 7.4
 
-/supernatural/material/leafFrontRed = 0.006
-/supernatural/material/leafFrontGreen = 0.047
-/supernatural/material/leafFrontBlue = 0.021
-/supernatural/material/leafBackRed = 0.087
-/supernatural/material/leafBackGreen = 0.114
-/supernatural/material/leafBackBlue = 0.128
+/supernatural/material/leafFrontRed = 0.003
+/supernatural/material/leafFrontGreen = 0.032
+/supernatural/material/leafFrontBlue = 0.016
+/supernatural/material/leafBackRed = 0.071
+/supernatural/material/leafBackGreen = 0.094
+/supernatural/material/leafBackBlue = 0.105
 
 /supernatural/flowering/age14 = 0.49
 
@@ -179,52 +178,49 @@
 /traits/wood/extinctionK = 0.52
 
 # Living architecture. Young limbs recover their high pitch even in shade.
-/traits/form/heightScale = 40.0
-/traits/form/shootMaxM = 0.43
-/traits/form/apicalControl = 0.32
-/traits/form/branchReadiness = 1.38
-/traits/form/paStepBranch = 0.185
+/traits/form/heightScale = 27
+/traits/form/shootMaxM = 0.455
+/traits/form/apicalControl = 0.39
+/traits/form/apicalRelax = 0.72
+/traits/form/branchReadiness = 1.8
+/traits/form/paStepBranch = 0.19
 /traits/form/paAgingRate = 0.0045
-/traits/form/insertionRad = 0.36
+/traits/form/insertionRad = 0.5
 /traits/form/insertionPaSlope = 0.65
-/traits/form/lateralAngleTarget = 0.97
-/traits/form/lateralPitchHi = 0.42
+/traits/form/lateralAngleTarget = 0.94
+/traits/form/lateralPitchHi = 0.4
 /traits/form/tropism = 1.2
 /traits/form/tropismHi = 1.1
 /traits/form/phototropism = 0.3
-/traits/form/wanderRadPerM = 0.31
+/traits/form/wanderRadPerM = 0.37
 /traits/form/wanderHi = 0.58
-/traits/form/sympodialAbort = 0.31
-/traits/form/phyllotaxisRad = 2.4
+/traits/form/sympodialAbort = 0.37
+/traits/form/phyllotaxisRad = 1.67
 /traits/form/lateralPlanarity = 0.18
-/traits/form/crownClearFrac = 0.26
-/traits/form/budStockPerM = 45.0
+/traits/form/crownClearFrac = 0.8
+/traits/form/budStockPerM = 32
 /traits/form/budDecayRate = 0.03
 /traits/form/fineShootLenM = 0.075
-/traits/form/fineShootLeafM2 = 0.042
+/traits/form/fineShootLeafM2 = 0.049
 /traits/form/twigDroopLo = 0.1
 /traits/form/twigDroopHi = 0.04
-/traits/form/twigReachM = 0.68
-/traits/form/twigPlagiotropy = 0.3
-/traits/form/twigLightSeek = 0.62
-/traits/form/twigForkProb = 0.9
-/traits/form/boughUpturn = 0.14
+/traits/form/boughUpturn = 0.19
 /traits/form/limbLift = 0.16
 
 # One 28-second cycle. Light concentrates at each flower throat.
 /supernatural/light/red = 0.58
 /supernatural/light/green = 0.84
 /supernatural/light/blue = 1.0
-/supernatural/light/strength = 3.6
+/supernatural/light/strength = 2.85
 /supernatural/light/reach = 1.48
-/supernatural/light/haze = 0.083
+/supernatural/light/haze = 0.021
 /supernatural/light/period = 28
 /supernatural/light/depth = 0.98
 /supernatural/light/shape = 0.32
 /supernatural/light/drops = 0.025
 /supernatural/light/fallSpeed = 3.8
 /supernatural/light/dropSize = 0.047
-/supernatural/light/lustre = 0.47
+/supernatural/light/lustre = 0.38
 /supernatural/light/throat = 0.96
 /traits/roots/plate = 0.96
 /traits/roots/count = 7.0

@@ -82,10 +82,10 @@ const STEPS: usize = 10;
 // clump, the peel, the curtain and the twig length, so the sweep walks
 // those. Every preset is now an engine preset, so every pair is walked.
 const HELD: &[&str] = &[
+    "/supernatural/backBlue",
     // Seasonal fruiting and old-wood recruitment remain dormant on all
     // shipped presets. Active curves are exercised by the bloom tests.
     "/bloom/flowering",
-    "/bloom/axillaryShare",
     "/bloom/oldWoodFlowering",
     "/bloom/fruitSet",
     "/bloom/ovaryExpansion",
@@ -104,14 +104,11 @@ const HELD: &[&str] = &[
     "/canopy/rosettePitch",
     "/canopy/rosettePitchSpread",
     "/canopy/rosetteDepth",
-    "/canopy/leafletCount",
-    "/canopy/rachisLength",
     // palmate-compound-and-fan-fronds: no shipped preset gathers a fan.
     "/canopy/leafletFanSpread",
     "/canopy/leafletFanArc",
     "/canopy/leafletTaper",
     "/canopy/pinnaContinuation",
-    "/canopy/leafletPitch",
     "/canopy/rachisArch",
     "/canopy/terminalLeaflet",
     "/canopy/rachisWidth",
@@ -152,10 +149,8 @@ const HELD: &[&str] = &[
     "/material/peelLateRed",
     "/material/peelLateGreen",
     "/material/peelLateBlue",
-    "/material/plateFurrowWidth",
     "/canopy/maxInstances",
     "/element/card",
-    "/element/cup",
     "/element/curl",
     "/skeleton/seed",
     "/skeleton/twigs/twig/stationsPerInternode",
@@ -227,27 +222,19 @@ const HELD: &[&str] = &[
     "/element/scaleAppress",
     // opposite-attachment: dormant at 0 across all 12 shipped presets.
     "/canopy/oppositeLeaves",
-    "/canopy/axillaryFlush",
-    "/traits/form/oppositeBranching",
     // cambial-storage-parenchyma: no shipped preset deposits any, where
     // both rows are dormant.
     "/traits/wood/storageFocus",
     "/traits/wood/storageParenchyma",
     // basitony-multistem: dormant at 0 across all 12 shipped presets.
-    "/traits/form/basitony",
     "/traits/form/basalStoolSpread",
     "/traits/form/basalBudRelease",
-    "/traits/form/basalDecumbency",
     "/element/marginRoll",
     "/material/leafBackPubescence",
     // umbellate-crown-release: dormant at 0 across all 12 shipped presets.
-    "/traits/form/crownArrest",
     "/canopy/branchRosette",
     "/canopy/apicalTuft",
     "/canopy/basalShedding",
-    "/canopy/caulineStemShare",
-    "/traits/form/shootOrthotropy",
-    "/canopy/leafSplay",
 ];
 
 fn family(id: &str) -> Family {
@@ -369,7 +356,21 @@ fn every_wire_parameter_a_preset_moves_is_walked() {
                     continue;
                 }
                 moved.insert(path.clone());
-                if steps.iter().all(|step| step.get(path) == Some(value)) {
+                // Sections round upward. Walking 4 to 3 has no intermediate
+                // integer, so check the interior values and endpoint.
+                let adjacent_sections = path == "/element/axialSegments"
+                    && value
+                        .as_u64()
+                        .zip(to[path].as_u64())
+                        .is_some_and(|(a, b)| a.abs_diff(b) == 1);
+                if adjacent_sections {
+                    let high = value.as_u64().unwrap().max(to[path].as_u64().unwrap());
+                    assert!(steps.iter().all(|step| step[path].as_u64() == Some(high)));
+                    let end = flat(&params::metadata(
+                        &blend::families(&family(a), &family(b), 1.).unwrap(),
+                    ));
+                    assert_eq!(end[path], to[path]);
+                } else if steps.iter().all(|step| step.get(path) == Some(value)) {
                     still.insert(format!("{path} ({a}->{b})"));
                 }
             }

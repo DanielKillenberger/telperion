@@ -1052,7 +1052,7 @@ fn a_compound_leaf_builds_under_scale_appression_and_a_flattened_spray() {
 #[test]
 fn a_small_leafed_hand_keeps_its_leaflets_on_its_rachis() {
     let _turn = crate::one_tree::turn();
-    let mut f = Preset::EuropeanBeech.parameters();
+    let mut f = crate::controls::family(Preset::EuropeanBeech);
     (f.skeleton.seed, f.age) = (3, 6.0);
     (f.element.length, f.element.width) = (0.02, 0.004);
     f.element.connector_length = 0.01;

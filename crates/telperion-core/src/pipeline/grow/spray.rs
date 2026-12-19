@@ -1,7 +1,7 @@
 //! Generalized real-scale composite foliage spray builder (`fn-384`).
-//! Tiles needle-scale elements (`ratio > 7.5`) into a 3D conifer frond, and groups
+//! Tiles needles and scales (`ratio > 7.5`) into a 3D conifer frond, and groups
 //! broadleaf blades (`k = round(ratio)` in `1..=5`) at `traits.phyllotaxis_rad`
-//! flattened by `twig_plagiotropy` so foliage renders at near-1x botanical scale,
+//! flattened by inherited fine-shoot planarity so foliage renders at near-1x botanical scale,
 //! one instance per composite shootlet. Zero species branches.
 
 use super::rng::{key_mix, unit_f64};
@@ -9,7 +9,7 @@ use super::spray_lod::{build_conifer_levels, ShootNeedle, FAR};
 use super::traits::Traits;
 use crate::math::{Transcendental, Vec3};
 use crate::memory::reserve;
-use crate::pipeline::foliage::{AnatomyGeometry, Element, Level};
+use crate::pipeline::foliage::{AnatomyGeometry, Element, ElementParams, Level};
 use crate::Result;
 
 /// The optical area one composite twiglet or shootlet groups, in square metres
@@ -98,15 +98,12 @@ pub(super) fn append_transformed_aniso(
     }
 }
 
-/// Short primary twigs have two internodes and vary down to roughly
-/// half the authored reach, and longer ones are laid no shorter than
-/// their shortest internode. Size the shared shoot for those shorter
-/// axes, and where the wood crooks for the straight wood its bends
-/// leave of one (`twig_steer::seat_share`): a rigid shoot longer than
-/// its seat is borne by none.
+/// Fit a shootlet to both the requested quarter-reach and the length
+/// supported over the retained leaf years, then to a straight internode.
 pub(super) fn shootlet_spacing(traits: &Traits) -> f64 {
     use super::twig_steer::{seat_share, shortest_internode};
-    (traits.twig_reach_m * 0.25).min(shortest_internode(traits) * seat_share(traits))
+    ((traits.twig_reach_m * 0.25).min(traits.terminal_reach(0.) * 0.25 * traits.leaf_years))
+        .min(shortest_internode(traits) * seat_share(traits))
 }
 
 /// An empty store with room for `n`, or the machine's refusal by name: a
@@ -534,7 +531,8 @@ fn build_conifer_frond(
     let len = fit * shoot_len;
     // Keep the spiral's identities as stations pair. The last fractional
     // blade dwindles to zero before it leaves the shoot.
-    let spiral = ((100.0 + 44.0 * d_c) * fit).round();
+    // A shoot shorter than a needle interval still has its basal blade.
+    let spiral = ((100.0 + 44.0 * d_c) * fit).round().max(1.);
     let pairs = (len / 0.009).round() + 1.;
     let count = spiral + opp * (2. * pairs - spiral);
     // Like axillary flush, omit fractional growth below float resolution.
@@ -654,10 +652,21 @@ fn build_conifer_frond(
         let (dir_0, roll_up_0) = if splay > 0. {
             let (out, up) = open_pitch(f).sin_cos_fixed();
             let spread = splay * (1. - sa);
-            (
-                dir_0.lerp(Vec3::new(rx * out, up, rz * out), spread),
-                roll_up_0.lerp(Vec3::Y, spread),
-            )
+            let open = Vec3::new(rx * out, up, rz * out);
+            let roll = roll_up_0.lerp(Vec3::Y, splay);
+            // Project in the open blade frame before closing. Otherwise
+            // the axis crosses the roll reference and flips a fascicle.
+            let roll = if sa > 0. {
+                let free = Vec3::new(rx * lateral, forward, rz * lateral + 0.05)
+                    .lerp(open, splay)
+                    .normalized();
+                // A flattened or paired blade can depart from the free
+                // axis. Ease in the projection before roll can cross it.
+                roll - free * (free.dot(roll) * crate::math::smoothstep(0., 0.1, sa))
+            } else {
+                roll
+            };
+            (dir_0.lerp(open, spread), roll)
         } else {
             (dir_0, roll_up_0)
         };
@@ -932,7 +941,7 @@ pub fn build_composite_spray(
     mut base: Element,
     target_area: f64,
     traits: &Traits,
-    scale_appress: f64,
+    element: &ElementParams,
     spray_flatten: f64,
     grouping_area: Option<f64>,
     opposite_leaves: f64,
@@ -944,7 +953,7 @@ pub fn build_composite_spray(
     let base_area = grouping_area.unwrap_or_else(|| element_optical_area(&base));
     let ratio = target_area / base_area;
     let opp = opposite_leaves.clamp(0., 1.);
-    if ratio > 7.5 {
+    if element.uses_frond(ratio) {
         let density = ((ratio.ln_fixed() - 7.5_f64.ln_fixed())
             / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed()))
         .clamp(0.0, 1.0);
@@ -952,7 +961,7 @@ pub fn build_composite_spray(
             &base,
             density,
             shootlet_spacing(traits),
-            scale_appress,
+            element.active_appression(),
             spray_flatten,
             opp,
             splay,
@@ -963,10 +972,7 @@ pub fn build_composite_spray(
     if k <= 1 {
         return Ok((base, 0.));
     }
-    let base_planarity = traits
-        .lateral_planarity
-        .max(traits.twig_plagiotropy)
-        .clamp(0.0, 1.0);
+    let base_planarity = traits.fine_planarity(1.).clamp(0.0, 1.0);
     let planarity = if spray_flatten == 0.0 {
         base_planarity
     } else {

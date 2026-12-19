@@ -58,8 +58,8 @@
 /surface/flareRadius = 1.95
 /element/serrationDepth = 0.23
 /element/serrationCount = 20
-/element/length = 0.08
-/element/width = 0.05
+/element/length = 0.09
+/element/width = 0.065
 /element/connectorLength = 0.008
 /element/widestAt = 0.45
 /element/baseFullness = 0.75
@@ -74,27 +74,24 @@
 
 # A beech leaf is held flat and turned every way about its shoot;
 # leaning along it (0.45) laid the leaves down the twig like needles.
-# Scattered 80 degrees rather than 45, fewer lie edge-on to an eye
+# Scattered 82 degrees rather than 45, fewer lie edge-on to an eye
 # below the crown, where a level leaf reads as a needle.
 /canopy/forwardLean = 0.1
 /canopy/outward = 0.0
-/canopy/upward = 0.3
+/canopy/upward = 0.37
 
-# A tenth larger with less spread, so the largest leaf stays inside
+# A 9 cm blade scaled by 1.03 with less spread, so the largest leaf stays inside
 # the sourced 4 to 10 cm.
-/canopy/size = 1.1
+/canopy/size = 1.03
 /canopy/divergence = 180.0
-/canopy/scatter = 80.0
-/canopy/sizeVariation = 0.12
+/canopy/axillaryFlush = 1.0
+/canopy/scatter = 82.0
+/canopy/sizeVariation = 0.075
 
-# Darker, owner (fn-193, 2026-10-04): matched by render, as fn-40 did.
-# The 80-cycle space beech's trunk base, rendered under the stills' sun
-# and sky, reads the mean linear colour of S3's limb bark
-# (.flow/references/european-beech/S3-branching-limbs.jpg, every pixel
-# greener than blue: 0.091/0.086/0.034); the render reads 0.089/0.086/0.035.
-/material/barkRed = 0.135
-/material/barkGreen = 0.14
-/material/barkBlue = 0.142
+# Pale silver-grey bark keeps the fluted base visible in the crown shade.
+/material/barkRed = 0.195
+/material/barkGreen = 0.2
+/material/barkBlue = 0.207
 
 # Rough, not glossy, in the oak's and the spruce's range after the
 # owner read the close-ups as plastic. At B-BASE's own light the old
@@ -115,13 +112,12 @@
 /material/shootBlue = 0.082
 /material/shootRadius = 0.004
 
-# Summer beech green (fn-383 Rung 2A polish): warmer yellow-green leaf
-# matching reference Fagus sylvatica foliage, with deeper interior shade.
-/material/leafFrontRed = 0.042
-/material/leafFrontGreen = 0.074
+# Cooler summer green with a lighter underside.
+/material/leafFrontRed = 0.029
+/material/leafFrontGreen = 0.066
 /material/leafFrontBlue = 0.018
-/material/leafBackRed = 0.058
-/material/leafBackGreen = 0.094
+/material/leafBackRed = 0.042
+/material/leafBackGreen = 0.092
 /material/leafBackBlue = 0.026
 
 /material/hueRangeLow = -0.02
@@ -161,21 +157,21 @@
 /material/marginGreen = 0.04
 /material/marginBlue = 0.008
 
-# A matte cuticle's glint: at 0.48, the glossiest leaf in the
+# A restrained cuticle glint: at 0.48, the glossiest leaf in the
 # catalogue, the sun's white highlight read as plastic (owner,
 # fn-54); the oak's is 0.35 and the birch's 0.28.
-/material/cuticleGloss = 0.12
+/material/cuticleGloss = 0.26
 /material/skyOcclusionStrength = 0.35
 
 # A dense crown lit as one mass (fn-52 / fn-383): softer sheen so flat
 # leaves do not mirror pale blue sky across beech->spruce walks.
-/material/canopyNormal = 0.72
+/material/canopyNormal = 0.82
 /material/lightWrap = 0.35
-/material/diffuseTransmission = 0.85
+/material/diffuseTransmission = 0.56
 /material/leafSheen = 0.03
 
 # Crown and per-clump depth shading (fn-383 Rung 2A polish).
-/material/crownShade = 0.34
+/material/crownShade = 0.65
 
 /material/lobeShade = 0.8
 
@@ -241,38 +237,40 @@
 /traits/wood/lightHalf = 0.095
 /traits/wood/extinctionK = 0.52
 /traits/form/heightScale = 40.0
-/traits/form/shootMaxM = 0.49
-/traits/form/apicalControl = 0.43
-/traits/form/branchReadiness = 1.85
-/traits/form/paStepBranch = 0.245
-/traits/form/paAgingRate = 0.0045
-/traits/form/insertionRad = 0.64
-/traits/form/insertionPaSlope = 0.22
-/traits/form/lateralAngleTarget = 0.64
-/traits/form/lateralPitchHi = 0.08
-/traits/form/tropism = 0.5
-/traits/form/tropismHi = 0.14
-/traits/form/phototropism = 0.3
-/traits/form/wanderRadPerM = 0.22
-/traits/form/wanderHi = 0.58
-/traits/form/sympodialAbort = 0.14
-/traits/form/phyllotaxisRad = 3.141592653589793
-/traits/form/lateralPlanarity = 0.85
-/traits/form/crownClearFrac = 0.26
-/traits/form/budStockPerM = 45.0
+/traits/form/shootMaxM = 0.67
+/traits/form/apicalControl = 0.12
+/traits/form/branchReadiness = 4.45
+/traits/form/paStepBranch = 0.28
+/traits/form/paAgingRate = 0.0278
+/traits/form/insertionPaSlope = 0.32
+/traits/form/lateralAngleTarget = 1.0
+/traits/form/lateralPitchHi = 0.1
+/traits/form/tropism = 0.43
+/traits/form/tropismHi = 0.19
+/traits/form/phototropism = 0.11
+/traits/form/wanderRadPerM = 0.25
+/traits/form/wanderHi = 0.95
+/traits/form/sympodialAbort = 0.265
+/traits/form/phyllotaxisRad = 2.65
+/traits/form/crownArrest = 0.2
+/traits/form/apicalRelax = 0.88
+/traits/form/apicalRelaxHeightM = 10.3
+/traits/form/shootOrthotropy = 0.04
+/traits/form/crownClearStrength = 11.0
+/traits/form/limbLift = 0.05
+/traits/form/lateralPlanarity = 0.38
+/traits/form/crownClearFrac = 0.295
+/traits/form/budStockPerM = 145.0
 /traits/form/budDecayRate = 0.03
-/traits/form/fineShootLenM = 0.075
-/traits/form/fineShootLeafM2 = 0.042
-/traits/form/twigDroopLo = 0.1
-/traits/form/twigDroopHi = 0.28
-/traits/form/twigReachM = 0.82
-/traits/form/twigPlagiotropy = 0.84
-/traits/form/twigLightSeek = 0.62
-/traits/form/twigForkProb = 0.9
+/traits/form/fineShootLenM = 0.02
+/traits/form/fineShootLeafM2 = 0.009
+/traits/form/twigDroopLo = 0.44
+/traits/form/twigDroopHi = 1.6
+/traits/form/twigReachM = 1.08
 /traits/roots/plate = 0.88
 /traits/roots/count = 7.5
-/traits/roots/buttress = 1.32
-/traits/roots/exposure = 0.62
+/traits/roots/buttress = 1.65
+/traits/roots/exposure = 0.32
 /traits/roots/reach = 9.0
 /traits/roots/sinuosity = 0.5
 /traits/roots/forking = 0.4

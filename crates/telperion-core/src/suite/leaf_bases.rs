@@ -11,9 +11,9 @@ use telperion_core::{
 };
 
 fn family(id: &str, seed: u32) -> Family {
-    let mut f = Preset::from_id(id)
-        .unwrap_or_else(|| panic!("{id} is a preset"))
-        .parameters();
+    let preset = Preset::from_id(id).unwrap_or_else(|| panic!("{id} is a preset"));
+    // These station and count checks need a fixed integer-frond control.
+    let mut f = crate::controls::family(preset);
     f.skeleton.seed = seed;
     f
 }

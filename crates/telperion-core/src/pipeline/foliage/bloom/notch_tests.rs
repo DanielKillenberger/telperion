@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn dormant_petals_match_original_mesh_and_levels() {
-    // FNV-1a over the complete organ buffers from 4e2cec761, including signed zero.
+    // FNV-1a over the complete organ buffers for the shipped flowers, including signed zero.
     for &(_, id, _, _) in crate::presets::CATALOGUE {
         let f = crate::presets::by_identity(id).unwrap();
         let p = f.applied().bloom;
@@ -38,7 +38,7 @@ fn dormant_petals_match_original_mesh_and_levels() {
         assert_eq!(p.petal_notch, 0.0);
         let expected = match id {
             "telperion" => 0xf08d05e18d35c350,
-            "laurelin" => 0x9fdb9d0ccc71b37e,
+            "laurelin" => 0x4e4e25012fd56cfc,
             _ => 0x11b1ed218b01c6a7,
         };
         assert_eq!(hash, expected, "{id}");

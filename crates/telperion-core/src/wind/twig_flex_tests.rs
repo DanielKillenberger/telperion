@@ -241,7 +241,11 @@ fn a_struck_bough_whips_its_twigs_past_rest_and_they_settle() {
     while s.limbs[bough].order > 1 {
         bough = s.limbs[bough].parent as usize;
     }
-    s.apply_strike(bough as u32, 0.8, [0.0, -1.0, 0.0], 6.0, 0.0)
+    // Strike across the grown bough, perpendicular to its axis.
+    let dir = s.limbs[bough].dir;
+    let transverse = dir.cross(V3(0., 1., 0.));
+    let V3(x, y, z) = transverse.scale(1. / transverse.len());
+    s.apply_strike(bough as u32, 0.8, [x, y, z], 6.0, 0.0)
         .expect("a blow with no cut");
 
     // The twig against where its limb alone would carry it.

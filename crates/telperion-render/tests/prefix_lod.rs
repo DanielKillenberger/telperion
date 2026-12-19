@@ -1,5 +1,7 @@
 //! fn-389: area-preserving whole-tree foliage prefix LOD and shadow prefix.
 mod common;
+#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
+mod controls;
 
 use telperion_core::{mesh, presets::Preset};
 use telperion_render::{
@@ -115,7 +117,7 @@ fn crown_coverage_is_preserved_across_prefixes() {
         Preset::EuropeanBeech,
         Preset::NorwaySpruce,
     ] {
-        let family = preset.parameters();
+        let family = controls::family(preset);
         let tree = mesh::build(&family).expect("the tree grew");
         renderer.submit(&tree).expect("the tree fits the device");
         renderer.set_family(&family);

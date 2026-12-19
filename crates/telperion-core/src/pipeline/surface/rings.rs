@@ -418,7 +418,7 @@ impl Scratch {
         } else {
             seed(at.tree, at.paths, &at.paths.runs[path_id])
         };
-        let straight = |i: usize| at.paths.straight_into(path_id, i);
+        let straight = at.paths.straight_edges(path_id, self.samples.len());
         frames(
             &self.samples,
             &mut self.directions,

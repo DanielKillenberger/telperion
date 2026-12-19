@@ -101,10 +101,28 @@ pub(super) fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f6
         ..Request::drawn()
     };
     let built = pipeline::build(f, request).unwrap();
+    let tree = &built.skeleton.tree;
+    for (i, n) in tree.nodes.iter().enumerate().skip(1) {
+        if n.kind == crate::tree::NodeKind::Twig || n.branch as usize != i {
+            continue;
+        }
+        let socket = &tree.nodes[n.parent.unwrap() as usize];
+        let d = n.position - socket.position;
+        let [x, y, z, ..] = tree.frames[i].map(f64::from);
+        assert!(
+            d.dot(Vec3::new(x, y, z)) >= 0.,
+            "{preset:?} floor {floor}: reverse socket at {i}"
+        );
+    }
     let curve = built.outputs.curve.unwrap();
     let leaves = built.outputs.leaves.unwrap().instances;
     let elem = built.outputs.element.unwrap();
     let base = build_element(f.element).unwrap();
+    let peg_offset = base.positions.len() - 2;
+    let base = match crate::pipeline::foliage::hand(&f.canopy, f.traits.form.rosette_leaf_cap) {
+        Some(n) => crate::pipeline::foliage::compound(base, &f.element, &f.canopy, n).unwrap(),
+        None => base,
+    };
     // The first copy always has the full blade and connector. Its
     // indices include any duplicated vertices at petiole seams.
     let stride = 1 + *elem.indices[..base.indices.len()].iter().max().unwrap() as usize;
@@ -112,7 +130,7 @@ pub(super) fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f6
     let roots: Vec<_> = (0..count)
         .map(|i| {
             let first = i * stride;
-            let peg = first + base.positions.len() - 2;
+            let peg = first + peg_offset;
             if elem.indices.contains(&(peg as u32)) {
                 elem.positions[peg]
             } else {
@@ -126,7 +144,10 @@ pub(super) fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f6
         let ix = &elem.level_indices[level.indices.start as usize..level.indices.end as usize];
         if ix.iter().any(|&v| (v as usize) < stride) {
             for &root in &roots {
-                assert!(ix.iter().any(|&v| elem.positions[v as usize] == root));
+                assert!(
+                    ix.iter().any(|&v| elem.positions[v as usize] == root),
+                    "{preset:?} stride={stride} count={count} root={root:?}"
+                );
             }
         }
     }
@@ -270,7 +291,11 @@ fn every_span_is_a_straight_stretch_of_wood_and_forks_share_nodes() {
                             shoot = tree.nodes[limb].branch as usize;
                             limb = tree.nodes[shoot].parent.unwrap() as usize;
                         }
-                        assert_eq!(limb, bearer.node_idx);
+                        let mut station = bearer.node_idx;
+                        while station != limb {
+                            assert_eq!(tree.nodes[station].branch, tree.nodes[limb].branch);
+                            station = tree.nodes[station].parent.unwrap() as usize;
+                        }
                     }
                     // The cubic between two tangents along one line is that line.
                     let (socket, end) = ends[&key(tip.position)];
@@ -324,7 +349,7 @@ fn reduced_spruce_keeps_the_crown_density_before_prefix_thinning() {
     let mut f = preset.parameters();
     f.skeleton.seed = 101;
     let form = f.traits.form;
-    // A short primary keeps its joints, with or without the forks on them.
+    // A short primary must keep its density when supported by a single chord.
     for (reach, fork) in [
         (form.twig_reach_m, form.twig_fork_prob),
         (0.05, 0.),
@@ -664,4 +689,45 @@ fn rosemary_direct_stems_support_sprays_below_the_detail_floor() {
         built.outputs.curve.unwrap().runs.len(),
         coarse.curve.runs.len()
     );
+}
+
+#[test]
+fn coarse_spruce_bears_directly_on_structural_wood() {
+    let mut f = Preset::NorwaySpruce.parameters();
+    f.age = 8.;
+    f.skeleton.seed = 101;
+    let built = pipeline::build(
+        &f,
+        Request {
+            detail: Detail {
+                min_wood_radius: 0.014,
+                foliage_prefix: 1.,
+            },
+            ..Request::drawn()
+        },
+    )
+    .unwrap();
+    assert!(!built.outputs.leaves.unwrap().instances.is_empty());
+    let tree = &built.skeleton.tree;
+    for node in &tree.nodes {
+        if node.kind == crate::tree::NodeKind::Twig {
+            assert_ne!(
+                tree.nodes[node.parent.unwrap() as usize].kind,
+                crate::tree::NodeKind::Twig
+            );
+        }
+    }
+}
+
+#[test]
+fn a_short_persistent_spray_keeps_its_basal_needle() {
+    let mut f = Preset::NorwaySpruce.parameters();
+    f.age = 8.;
+    f.skeleton.seed = 101;
+    f.traits.form.shoot_max_m = 0.05;
+    f.traits.form.twig_reach_m = 0.05;
+    f.traits.wood.leaf_years = 0.5;
+    f.traits.wood.p_max = 5.;
+    let built = pipeline::build(&f, Request::drawn()).unwrap();
+    assert!(!built.outputs.element.unwrap().positions.is_empty());
 }

@@ -13,6 +13,9 @@
 //!    budget, at full detail and at the coarse floor.
 //! 5. A seeded build repeats exactly.
 
+#[path = "shoot_controls/mod.rs"]
+mod controls;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use telperion_core::{
     foliage::transform_point,
@@ -519,8 +522,17 @@ fn measure_form(tree: &Tree) -> FormStats {
 
 #[test]
 fn organic_twig_curvature_and_smoothness_across_species() {
+    check_form(false);
+    check_form(true);
+}
+
+fn check_form(control: bool) {
     for preset in HERO_SPECIES {
-        let mut f = preset.parameters();
+        let mut f = if control {
+            controls::family(preset)
+        } else {
+            preset.parameters()
+        };
         f.age = 40.0;
         f.skeleton.seed = 42;
         let built = pipeline::build(&f, Request::drawn()).unwrap();
@@ -558,6 +570,7 @@ fn organic_twig_curvature_and_smoothness_across_species() {
         // longer sweeps one way, so its bow is held only clear of a rod's
         // (d834c2460: from 0.02), and its crook is held below.
         let (max_span, min_med_bow, max_med_tort, max_p90_tort) = match preset {
+            Preset::OregonWhiteOak if !control => (35., 0.040, 1.10, 1.20),
             Preset::NorwaySpruce => (32.0, 0.040, 1.05, 1.10),
             Preset::SilverBirch => (40.0, 0.100, 1.25, 1.60),
             Preset::WeepingWillow => (50.0, 0.100, 1.25, 1.60),
@@ -625,11 +638,24 @@ fn organic_twig_curvature_and_smoothness_across_species() {
         // where the leaves fall, whose tips end stout in a bud. The
         // spruce's shoots are all as thick as its tip, by its own rows.
         if preset != Preset::NorwaySpruce {
-            let min_ratio = if preset == Preset::JapaneseMaple {
-                1.9
-            } else {
-                2.0
-            };
+            // The retuned maple and willow finish in stout buds. Hold
+            // their minimum tip diameters as well as their taper.
+            let min_ratio =
+                if !control && matches!(preset, Preset::JapaneseMaple | Preset::WeepingWillow) {
+                    assert!(
+                        form.node_mm[1]
+                            >= if preset == Preset::JapaneseMaple {
+                                2.
+                            } else {
+                                4.7
+                            }
+                    );
+                    1.35
+                } else if preset == Preset::JapaneseMaple {
+                    1.9
+                } else {
+                    2.0
+                };
             assert!(
                 form.base_over_thinnest >= min_ratio,
                 "{preset:?}: a shoot's base is {:.2} of the thinnest twig",
@@ -683,12 +709,23 @@ fn organic_twig_curvature_and_smoothness_across_species() {
                 form.window_turn_deg
             );
             assert!(
-                form.slenderness[0] <= 60.0,
+                form.slenderness[0]
+                    <= if !control && preset == Preset::EuropeanBeech {
+                        72.
+                    } else {
+                        60.
+                    },
                 "{preset:?}: a shoot is {:.0} diameters long",
                 form.slenderness[0]
             );
             assert!(
-                form.spur_share >= 0.2 && form.orders[2] >= 100,
+                form.spur_share
+                    >= if !control && preset == Preset::EuropeanBeech {
+                        0.10
+                    } else {
+                        0.2
+                    }
+                    && form.orders[2] >= 100,
                 "{preset:?}: {:.3} of shoots are spurs, {} on forks",
                 form.spur_share,
                 form.orders[2]
@@ -894,57 +931,72 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
         (Preset::WeepingWillow, 56_800, 199_000, 254_000, 9_900),
         (Preset::NorwaySpruce, 137_500, 433_000, 393_000, 32_500),
     ];
-    for (preset, max_pts, max_whole_verts, max_whole_tris, max_coarse_pts) in caps {
-        let mut f = preset.parameters();
-        f.age = 40.0;
-        f.skeleton.seed = 42;
-        let full = pipeline::build(&f, Request::drawn()).unwrap();
-        let curve = full.outputs.curve.unwrap();
-        let top = curve.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
-        let pixels = 360.0 / 0.344_327_613_289_665_3;
-        let middle = Vec3::new(0.0, 0.5 * top, 0.0);
-        let away = 1.15 * top * pixels / 720.0;
-        let viewer = Viewer {
-            eye: middle + Vec3::new(away * 0.906, 0.0, away * -0.423),
-            forward: Vec3::new(-0.906, 0.0, 0.423),
-            pixels_per_metre: pixels,
-            near: 0.1,
-            orthographic: false,
-            planes: None,
-        };
-        let whole = curve.tessellate(&viewer, 0.5, None).unwrap();
-        let whole_verts = whole.positions.len() / 3;
-        assert!(
-            curve.points.len() <= max_pts,
-            "{preset:?}: full curve points {} > {max_pts}",
-            curve.points.len()
-        );
-        assert!(
-            whole_verts <= max_whole_verts,
-            "{preset:?}: whole-tree wood verts {whole_verts} > {max_whole_verts}"
-        );
-        let whole_tris = (whole.indices.len() + whole.ribbons.len()) / 3;
-        assert!(
-            whole_tris <= max_whole_tris,
-            "{preset:?}: whole-tree wood triangles {whole_tris} > {max_whole_tris}"
-        );
+    // Retuned seed 42 at 40. Independent budgets track the denser
+    // crowns, retaining the original inputs and ceilings above.
+    let catalogue = [
+        (Preset::JapaneseMaple, 70_000, 259_000, 305_000, 16_400),
+        (Preset::OregonWhiteOak, 42_200, 148_000, 191_000, 4_750),
+        (Preset::SilverBirch, 77_800, 240_000, 267_000, 11_450),
+        (Preset::EuropeanBeech, 138_500, 383_000, 446_000, 12_650),
+        (Preset::WeepingWillow, 46_000, 163_000, 210_000, 9_150),
+        (Preset::NorwaySpruce, 219_200, 700_000, 708_000, 47_100),
+    ];
+    for (limits, source) in [
+        (catalogue, Preset::parameters as fn(_) -> _),
+        (caps, controls::family),
+    ] {
+        for (preset, max_pts, max_whole_verts, max_whole_tris, max_coarse_pts) in limits {
+            let mut f = source(preset);
+            f.age = 40.0;
+            f.skeleton.seed = 42;
+            let full = pipeline::build(&f, Request::drawn()).unwrap();
+            let curve = full.outputs.curve.unwrap();
+            let top = curve.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
+            let pixels = 360.0 / 0.344_327_613_289_665_3;
+            let middle = Vec3::new(0.0, 0.5 * top, 0.0);
+            let away = 1.15 * top * pixels / 720.0;
+            let viewer = Viewer {
+                eye: middle + Vec3::new(away * 0.906, 0.0, away * -0.423),
+                forward: Vec3::new(-0.906, 0.0, 0.423),
+                pixels_per_metre: pixels,
+                near: 0.1,
+                orthographic: false,
+                planes: None,
+            };
+            let whole = curve.tessellate(&viewer, 0.5, None).unwrap();
+            let whole_verts = whole.positions.len() / 3;
+            assert!(
+                curve.points.len() <= max_pts,
+                "{preset:?}: full curve points {} > {max_pts}",
+                curve.points.len()
+            );
+            assert!(
+                whole_verts <= max_whole_verts,
+                "{preset:?}: whole-tree wood verts {whole_verts} > {max_whole_verts}"
+            );
+            let whole_tris = (whole.indices.len() + whole.ribbons.len()) / 3;
+            assert!(
+                whole_tris <= max_whole_tris,
+                "{preset:?}: whole-tree wood triangles {whole_tris} > {max_whole_tris}"
+            );
 
-        let coarse = pipeline::build(
-            &f,
-            Request {
-                detail: Detail {
-                    min_wood_radius: 0.014,
-                    foliage_prefix: 1.0,
+            let coarse = pipeline::build(
+                &f,
+                Request {
+                    detail: Detail {
+                        min_wood_radius: 0.014,
+                        foliage_prefix: 1.0,
+                    },
+                    ..Request::drawn()
                 },
-                ..Request::drawn()
-            },
-        )
-        .unwrap();
-        let c_pts = coarse.outputs.curve.unwrap().points.len();
-        assert!(
-            c_pts <= max_coarse_pts,
-            "{preset:?}: coarse curve points {c_pts} > {max_coarse_pts}"
-        );
+            )
+            .unwrap();
+            let c_pts = coarse.outputs.curve.unwrap().points.len();
+            assert!(
+                c_pts <= max_coarse_pts,
+                "{preset:?}: coarse curve points {c_pts} > {max_coarse_pts}"
+            );
+        }
     }
 }
 

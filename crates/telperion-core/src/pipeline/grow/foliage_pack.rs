@@ -27,8 +27,13 @@ pub(crate) struct SprayAxis {
 }
 
 impl SprayAxis {
-    pub(crate) fn new(length: f64, ratio: f64, opposite: f64) -> Self {
-        let tile_share = if length > 0. {
+    pub(crate) fn new(
+        length: f64,
+        ratio: f64,
+        opposite: f64,
+        element: &crate::pipeline::foliage::ElementParams,
+    ) -> Self {
+        let tile_share = if length > 0. && element.uses_frond(ratio) {
             opposite.clamp(0., 1.) * ((ratio - 7.5) / 4.5).clamp(0., 1.)
         } else {
             0.
@@ -560,7 +565,7 @@ pub fn place_carried_sprays(
         blended
     };
     let traits = &crown.traits;
-    let light_bias = (0.35 + 0.55 * traits.twig_light_seek).clamp(0.0, 0.95);
+    let light_bias = (0.35 + 0.55 * traits.fine_seek()).clamp(0.0, 0.95);
     let opp = if opposite_leaves < 0.0 {
         0.0
     } else if opposite_leaves > 1.0 {
@@ -669,10 +674,7 @@ pub fn place_carried_sprays(
         let base_sc = raw_sc * (1.0 - tile) + needle_sc * tile;
         let n_sp = b.spans.len();
         let use_inst = n_inst;
-        let base_p_eff = traits
-            .planarity_at(b.pa)
-            .max(traits.twig_plagiotropy)
-            .clamp(0.0, 1.0);
+        let base_p_eff = traits.fine_planarity(b.pa).clamp(0.0, 1.0);
         let p_eff = if spray_flatten == 0.0 {
             base_p_eff
         } else {
@@ -909,7 +911,7 @@ pub fn place_carried_sprays(
                 unit_or(
                     add(
                         add(scale(d_tw, 0.82), scale(flank, side_sgn * planar_splay)),
-                        scale([0.0, 0.0, 1.0], 0.14 * traits.twig_light_seek),
+                        scale([0.0, 0.0, 1.0], 0.14 * traits.fine_seek()),
                     ),
                     d_tw,
                 )
@@ -927,7 +929,7 @@ pub fn place_carried_sprays(
                         ),
                         scale(
                             [0.0, 0.0, 1.0],
-                            0.14 * traits.twig_light_seek * (1.0 - spray_flatten),
+                            0.14 * traits.fine_seek() * (1.0 - spray_flatten),
                         ),
                     ),
                     d_tw,
@@ -936,7 +938,7 @@ pub fn place_carried_sprays(
             let dir_spiral = unit_or(
                 add(
                     add(scale(d_tw, 0.45), scale(rad_v, 0.72)),
-                    scale([0.0, 0.0, 1.0], 0.32 * traits.twig_light_seek),
+                    scale([0.0, 0.0, 1.0], 0.32 * traits.fine_seek()),
                 ),
                 rad_v,
             );

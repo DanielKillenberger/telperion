@@ -204,10 +204,13 @@ pub(super) fn build_conifer_levels(
         // - 0° spans X to match `sil_xy` face-on (side view)
         // - 60° and 120° span Z*sin60 to match `sil_zy` (top view) and provide
         //   near-isotropic coverage at 45° oblique (`cos 15° = 0.966`).
+        // The oblique planes also span half the X axis. Include that
+        // share of the side silhouette when the top projection is narrow.
+        let diagonal = h_z_target.max(0.5 * h_x_target + 0.5 * sin60 * h_z_target);
         let planes = [
             (1.0_f64, 0.0_f64, h_x_target),
-            (0.5_f64, sin60, h_z_target),
-            (-0.5_f64, sin60, h_z_target),
+            (0.5_f64, sin60, diagonal),
+            (-0.5_f64, sin60, diagonal),
         ];
         for (dx, dz, target_h) in planes {
             let mut max_h = f64::INFINITY;

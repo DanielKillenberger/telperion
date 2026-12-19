@@ -82,26 +82,30 @@ fn retired_fluting_rows_are_refused_by_name() {
     }
 }
 
-/// R3: Pin all ten non-fluted presets to 98fd21bf0 plus the corrected
-/// Date Palm foot. Check the emitted wood against dormant bark-furrow relief.
+/// Pin the ten non-fluted presets after the root collar turn correction. Check
+/// the emitted wood against dormant bark-furrow relief.
 #[test]
 fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0x1f1aafbf4261fbf6),
-        (Preset::OregonWhiteOak, 0x7720c37644b6b33e),
+        (Preset::Ordinary, 0x7567bad8ba229196),
+        (Preset::OregonWhiteOak, 0x7f7b636b629e6e2d),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0xced339ed5852b3e7),
-        (Preset::ScotsPine, 0x6e5c5b566575001b),
-        (Preset::JapaneseMaple, 0xfb0b8047c308bc01),
-        (Preset::EuropeanBeech, 0x4aec5c1a9e4f225b),
-        (Preset::SilverBirch, 0xe27697b8627875c3),
-        (Preset::WeepingWillow, 0x14d9ea0f8cf07f32),
+        (Preset::NorwaySpruce, 0x9821589cd7177493),
+        (Preset::ScotsPine, 0xe341963acf59be17),
+        (Preset::JapaneseMaple, 0x6d4ea9eb2755785e),
+        (Preset::EuropeanBeech, 0x5f6c63ab6fd02274),
+        (Preset::SilverBirch, 0x6824200e4778daee),
+        (Preset::WeepingWillow, 0x56971ed7ad1cdf1b),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
-        (Preset::DatePalm, 0x500737f270f1cb00),
-        (Preset::YoshinoCherry, 0x55800b95baf8fd34),
+        (Preset::DatePalm, 0xa703c15c6039581e),
+        (Preset::YoshinoCherry, 0x78afc9b8f919df90),
     ];
     for (preset, expected_digest) in expected {
         let mut f = preset.parameters();
+        if preset == Preset::WeepingWillow {
+            assert_eq!(f.surface.cambial_fluting, 0.32);
+            f.surface.cambial_fluting = 0.;
+        }
         assert_eq!(f.surface.cambial_fluting, 0.0, "{preset:?} cambial_fluting");
         assert_eq!(f.surface.spiral_grain, 0.0, "{preset:?} spiral_grain");
         f.age = 20.0;

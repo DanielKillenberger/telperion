@@ -568,9 +568,13 @@ fn scale_appress_walk_keeps_stable_grouping_across_scots_pine_and_threshold_blad
     // stay 100% invariant (no discrete count jump or RNG reseed), and every
     // fine scale vertex moves smoothly without abrupt pops.
     let base_raw = build_element(pine.element).unwrap();
-    let stride = base_raw.positions.len();
-    let n_base_scales = 1 + (*base_elem.indices.iter().max().unwrap() as usize) / stride;
-    let fine_scale_verts = n_base_scales * stride;
+    // Count complete fascicles. A rounded-up single-blade stride also
+    // picked up proxy vertices that follow the optional scale sheath.
+    let count = super::hand(&pine.canopy, pine.traits.form.rosette_leaf_cap).unwrap();
+    let unit = super::compound(base_raw, &pine.element, &pine.canopy, count).unwrap();
+    let stride = unit.positions.len();
+    let fine_scale_verts = 1 + *base_elem.indices.iter().max().unwrap() as usize;
+    assert_eq!(fine_scale_verts % stride, 0);
     let mut prev_pos = base_elem.positions;
     for step in 1..=10 {
         let s = step as f64 / 10.0;
@@ -1293,5 +1297,31 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
         assert!(x_unit(m1).dot(y_unit(m1)).abs() < 1e-2);
         assert!(z_unit(m1).dot(y_unit(m1)).abs() < 1e-2);
         assert!(x_unit(m1).dot(z_unit(m1)).abs() < 1e-2);
+    }
+}
+
+#[test]
+fn splayed_needles_keep_their_roll_as_scales_begin_to_close() {
+    for (flat, opposite) in [(0.5, 0.), (0., 0.5)] {
+        let mut f = Preset::ScotsPine.parameters();
+        f.age = 14.;
+        f.canopy.spray_flatten = flat;
+        f.canopy.opposite_leaves = opposite;
+        let mut spray = |scale| {
+            f.element.scale_appress = scale;
+            pipeline::build(&f, Request::drawn())
+                .unwrap()
+                .outputs
+                .element
+                .unwrap()
+        };
+        let open = spray(0.);
+        let closing = spray(1e-6);
+        let peak = open
+            .indices
+            .iter()
+            .map(|&k| open.positions[k as usize].distance(closing.positions[k as usize]))
+            .fold(0., f64::max);
+        assert!(peak < 1e-5, "flat {flat}, opposite {opposite}: {peak} m");
     }
 }

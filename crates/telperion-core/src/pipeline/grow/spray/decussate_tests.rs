@@ -22,7 +22,12 @@ fn splayed(opp: f64, appress: f64, flatten: f64, splay: f64) -> Vec<[Vec3; 3]> {
         blade,
         SHOOTLET_TARGET_AREA,
         &traits,
-        appress,
+        &ElementParams {
+            length: 0.024,
+            width: 0.003,
+            scale_appress: appress,
+            ..Default::default()
+        },
         flatten,
         None,
         opp,
@@ -167,7 +172,7 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         build_element(f.element).unwrap(),
         SHOOTLET_TARGET_AREA,
         &traits,
-        0.,
+        &f.element,
         0.,
         None,
         1.,
@@ -225,7 +230,7 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         &tree,
         &crown,
         &spray,
-        SprayAxis::new(axis, 12., 1.),
+        SprayAxis::new(axis, 12., 1., &f.element),
         0.,
         0.,
         rf,
@@ -273,7 +278,10 @@ fn fractional_needles_below_float_resolution_leave_valid_sprays() {
                 blade.clone(),
                 SHOOTLET_TARGET_AREA,
                 &f.traits.to_traits(),
-                sa,
+                &ElementParams {
+                    scale_appress: sa,
+                    ..f.element
+                },
                 sf,
                 None,
                 opp,
@@ -293,10 +301,11 @@ fn fractional_needles_below_float_resolution_leave_valid_sprays() {
 #[test]
 fn tiling_share_starts_at_the_needle_boundary_and_tracks_opposite_leaves() {
     use super::super::foliage_pack::SprayAxis;
-    let share = |ratio, opposite| SprayAxis::new(0.023, ratio, opposite).tile_share;
+    let needle = Preset::NorwaySpruce.parameters().element;
+    let share = |ratio, opposite| SprayAxis::new(0.023, ratio, opposite, &needle).tile_share;
     for ratio in [0., 5., 7.5, 9.75, 12., 65.] {
         assert_eq!(share(ratio, 0.).to_bits(), 0_f64.to_bits());
-        assert_eq!(SprayAxis::new(0., ratio, 1.).tile_share, 0.);
+        assert_eq!(SprayAxis::new(0., ratio, 1., &needle).tile_share, 0.);
     }
     for i in 0..=100 {
         let opp = i as f64 / 100.;
@@ -392,4 +401,42 @@ fn splay_opens_mature_needles_but_cups_the_tip() {
         assert!(angles[0] < angles[1] && angles[1] < angles[2]);
         assert!((75.0..85.).contains(&angles[2]));
     }
+}
+
+#[test]
+fn linear_rolled_round_and_appressed_blades_keep_the_frond_boundary() {
+    let flat = ElementParams {
+        length: 0.026,
+        width: 0.0066,
+        ..Default::default()
+    };
+    assert!(!flat.uses_frond(120.));
+    let rolled = ElementParams {
+        margin_roll: -0.74,
+        ..flat
+    };
+    for blade in [
+        rolled,
+        ElementParams {
+            length: 4. * flat.width,
+            ..flat
+        },
+        ElementParams {
+            section_roundness: 1.,
+            ..flat
+        },
+        ElementParams {
+            scale_appress: 0.85,
+            ..flat
+        },
+    ] {
+        assert!(!blade.uses_frond(7.5));
+        assert!(blade.uses_frond(7.51));
+    }
+    assert!(!ElementParams {
+        card: true,
+        scale_appress: 1.,
+        ..rolled
+    }
+    .uses_frond(120.));
 }

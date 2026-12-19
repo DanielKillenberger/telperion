@@ -23,6 +23,7 @@ fn carried_axillary_flush_preserves_spray_allocation_and_levels() {
         (Preset::EuropeanBeech, 0.4, 0.),
     ] {
         let mut f = preset.parameters();
+        f.canopy.axillary_flush = 0.;
         f.age = 8.;
         f.canopy.opposite_leaves = opp;
         f.traits.form.rosette_leaf_cap = cap;

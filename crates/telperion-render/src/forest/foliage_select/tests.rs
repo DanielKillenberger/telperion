@@ -930,10 +930,10 @@ fn fresh_close_view_sizes_output_without_frame_zero_clipping() {
     family.age = 20.0;
     let built = mesh::drawn(&family).expect("oak grew");
 
-    // Place 10 close oaks (> 100k visible placements) so frame 0 would overflow
+    // Place three rows of close oaks (> 64k visible placements) so frame 0 would overflow
     // an underestimated speculative cap on a fresh close view (S6).
     let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
-    for idx in 0..10 {
+    for idx in 0..15 {
         let col = (idx % 5) as f64 - 2.0;
         let row = (idx / 5) as f64;
         forest
@@ -946,7 +946,7 @@ fn fresh_close_view_sizes_output_without_frame_zero_clipping() {
     }
     forest.set_tier_policy(TierPolicy {
         forced: Some(ForestTier::Hero),
-        max_heroes: 10,
+        max_heroes: 15,
         hero_ramp: 1.0,
         hero_ramp_rate: 1.0,
         ..Default::default()
@@ -1783,7 +1783,7 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
     };
     use crate::select::frame::{pixels_per_metre, sphere};
 
-    let mut family = Preset::NorwaySpruce.parameters();
+    let mut family = crate::controls::family(Preset::NorwaySpruce);
     family.age = 20.0;
     family.skeleton.seed = 1;
     let built = mesh::drawn(&family).expect("spruce builds");

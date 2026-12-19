@@ -1,8 +1,7 @@
 //! Exhaustive bit-identical output proof across all 12 shipped presets:
 //! every field of `TreeMesh` (`curve`, `wood`, `foliage`, `organ`, `bounds`,
 //! and `motion`) hashed byte-for-byte via exhaustive struct destructuring
-//! against the zero-fluting baseline (74c34ff2e) with the corrected Date Palm foot
-//! and fitted conifer foliage and crown bounds.
+//! against the zero-fluting baseline after unifying shoot development and correcting the root turn.
 use telperion_core::{
     foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, Level, Reference},
     math::Vec3,
@@ -357,8 +356,11 @@ fn hash_foliage(f: &Foliage) -> u64 {
         sky_visibility,
         development,
     } = instances;
-    assert!(development.is_empty(), "unexpected active fruit state");
     let mut h = Hasher::new();
+    h.usize(development.len());
+    for state in development {
+        h.bytes(state);
+    }
     hash_element(&mut h, element);
     h.vec3(*min);
     h.vec3(*extent);
@@ -408,100 +410,100 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
-        0x2e65bafbd1c4eec5,
-        0xc4fb1e8536fed4df,
-        0x0c234ab78d8e8b35,
+        0xd6905e54ba579edf,
+        0xe6acacaa23ddbd49,
+        0x79b0a194648e49e6,
         0x0000000000000000,
-        0x75d73bf61c21c628,
+        0x275d6b7759bc7544,
     ),
     (
         "oregon-white-oak",
-        0x029f84df4e8a1fc2,
-        0xbcf2671a878fe49f,
-        0x2cc8c86d9a3fb504,
+        0x96c9325cbb125379,
+        0x33b7124b40f81679,
+        0xd1df0360449524f1,
         0x0000000000000000,
-        0xd1b5055bdcfd27c4,
+        0x553af9a5fa0fc637,
     ),
     (
         "norway-spruce",
-        0xc5b974aa9f1904e4,
-        0x9d9baa2d7da0a6dd,
-        0x81ab30a3ba1a2a28,
+        0x8ce9ecb6509d21f0,
+        0x7a5648c962322848,
+        0xf53271aedb3b36e7,
         0x0000000000000000,
-        0x60d55e78861e3130,
+        0x3b4321fd13f93800,
     ),
     (
         "scots-pine",
-        0x89681e7398a51fc8,
-        0x2db6bbc976a86748,
-        0x776833202c84157a,
+        0x21024739a4c02ef6,
+        0xc8965695743a0b81,
+        0x6e2e8534e55fe1b8,
         0x0000000000000000,
-        0x51e9f82cc6b85a4d,
+        0x1e27db7004ae07f1,
     ),
     (
         "japanese-maple",
-        0xc4ac05a96f11c2f9,
-        0x8dcd280e5f3a314d,
-        0xd6427d38a5ac3053,
+        0x309319ede40a60f5,
+        0xa8b3447f84bfa7d4,
+        0xb54fc78b9b95e4df,
         0x0000000000000000,
-        0x89fb9ee9404e1415,
+        0xa053359e65945155,
     ),
     (
         "european-beech",
-        0x35c2a5a98c2e2db9,
-        0x8a98fda39cfceeb9,
-        0x7abb49b1c5932540,
+        0x8e7ff42583aa8c50,
+        0x40061bcd49c87947,
+        0x1891fdae727a93e0,
         0x0000000000000000,
-        0xe608cde03cf6bad5,
+        0x105180331c9c9e56,
     ),
     (
         "silver-birch",
-        0x628007a992d16c16,
-        0x0a5490cd26f09be7,
-        0x6a5a63c3bab80675,
+        0x745033a81f9d267c,
+        0xeb6f389797186f97,
+        0x2cda540d54e6f736,
         0x0000000000000000,
-        0xd13fe6ab1ce3ec94,
+        0x72d200ea9d6d125b,
     ),
     (
         "weeping-willow",
-        0x68199988465d875d,
-        0xec811ef674def7fe,
-        0xf940e17e13209118,
+        0x81f257a3ef885091,
+        0x64bb0eec84cff223,
+        0x5dd8d83674d1db36,
         0x0000000000000000,
-        0xd28d801439943b54,
+        0xbe474a219bd4a9a2,
     ),
     // rosette-collar-sweep: unfolded stem rings, aerial roots absent.
     (
         "date-palm",
-        0x47ade1436e2c8671,
-        0x416660ba689d8ac2,
-        0x893bdbc977fdd597,
+        0x07abbfbfc5008531,
+        0xe5120ec0be9a07ec,
+        0x5b1d536ac880e182,
         0x0000000000000000,
-        0xa37e4cde947ad53d,
+        0x584f8c3f7baed8de,
     ),
     (
         "yoshino-cherry",
-        0x44ea7fc98b485c11,
-        0x54a7b94933555a38,
-        0xe23020bd08f7d300,
-        0x68ac334e37f73297,
-        0xb5fbe6494bc22d3c,
+        0x3958a2ab0f1e93da,
+        0x2b8262e0371c23f2,
+        0xddb199c171f29507,
+        0xb2cc3f63ab395198,
+        0xa068ff57152a478a,
     ),
     (
         "telperion",
-        0x6e1b507ce997c477,
-        0x9f284349d141322d,
-        0x6656afc094c9478a,
-        0xc735e51dc0c53a40,
-        0xb85bdb0341158c7e,
+        0xbb2e2e78e79f9e7a,
+        0xac43615eae71afc1,
+        0x30f18d28f44207b6,
+        0xb5e4e735f8ab2f05,
+        0x5cc26412ac40fff1,
     ),
     (
         "laurelin",
-        0xc0e64aa0321dba77,
-        0xccf1d8db88524635,
-        0x40c74824efaea57b,
-        0x70666ce9ce75b6dd,
-        0x82948e1bb846a329,
+        0x358c443c9430cbbb,
+        0x6716ab0b19336854,
+        0x2bf5d57f678bb191,
+        0x9c56411204f54470,
+        0xbf83f284c8eb0bfb,
     ),
 ];
 

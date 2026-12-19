@@ -25,8 +25,7 @@ pub(super) struct ShootMotion {
     pub planarity: f64,
     /// `0` on a deciduous shoot, up to `1` on one clothed in old needles.
     pub evergreen: f64,
-    /// The share of the species' droop this shoot takes.
-    pub droop_mult: f64,
+    pub radius: f64,
     /// The light at the shoot's bearer, in `[0, 1]`.
     pub light_level: f64,
     /// The shoot's length, in metres.
@@ -56,20 +55,21 @@ pub(super) fn ease_turn(from: V3, to: V3, ds: f64) -> V3 {
     ease_within(from, to, TURN_RATE * ds, 0.0)
 }
 
-/// The most one node turns a shoot, in radians: 26 degrees, a crook and
+/// The most one node turns a shoot, in radians: 22 degrees, a crook and
 /// no elbow.
-const NODE_TURN: f64 = 0.45;
+const NODE_TURN: f64 = 0.38;
 
 /// The least a node turns a shoot whose wood crooks all the way, in
 /// radians: seven degrees, the way it wants to go. Two internodes that
 /// happen to agree are otherwise one ruler twice as long.
-const NODE_LEAST: f64 = 0.12;
+const NODE_LEAST: f64 = 0.125;
 
-/// The least a joint of this wood turns, in radians: `NODE_LEAST` as far
-/// as it crooks, and nothing under kept needles.
+/// Longer internodes on whips and persistent shoots carry more of
+/// the arch at each joint than short, alternating crooks.
 #[inline]
 pub(super) fn node_least(traits: &Traits) -> f64 {
-    NODE_LEAST * crookedness(traits)
+    let crook = crookedness(traits);
+    NODE_LEAST * crook + 0.235 * (1. - crook)
 }
 
 /// The heading the internode after `from` takes when its node wants
@@ -173,14 +173,18 @@ pub(super) fn leaf_persistence(traits: &Traits) -> f64 {
     ((traits.leaf_years - 1.0) / 2.0).clamp(0.0, 1.0)
 }
 
-/// The spacing of a stiff shoot's nodes, in metres: 9 cm where the leaves
+/// The spacing of a stiff shoot's nodes, in metres: 7 cm where the leaves
 /// fall each year, so a shoot turns at every node a hand's width apart
 /// and a leafy spray is sized to the straight wood between two
-/// (`spray_run`), to 33.5 cm under kept needles, whose rigid fronds need
+/// (`spray_run`), to 27.3 cm under kept needles, whose rigid fronds need
 /// the length.
-#[inline]
+#[cfg_attr(not(target_arch = "wasm32"), inline)]
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub(super) fn node_spacing(traits: &Traits) -> f64 {
-    0.09 + 0.245 * leaf_persistence(traits)
+    let p = leaf_persistence(traits);
+    // Ease into the longer internodes as a second leaf cohort persists.
+    let p = p * p * (3. - 2. * p);
+    0.070 + p * (0.359 - 0.156 * p)
 }
 
 /// How far a shoot's wood crooks from one short internode to the next,
@@ -194,9 +198,13 @@ pub(super) fn crookedness(traits: &Traits) -> f64 {
 }
 
 /// What a long whip adds to an internode where it runs straight, in metres.
-#[inline]
+// The reach calculation is shared by spacing, bends and spray fit.
+#[cfg_attr(not(target_arch = "wasm32"), inline)]
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn whip_run(traits: &Traits) -> f64 {
-    0.2 * (traits.twig_reach_m - 0.80).max(0.0)
+    // Only the flexible part of the potential extension can hang.
+    let load = traits.twig_droop_hi.max(0.);
+    0.2 * (traits.fine_reach() * load / (load + 0.15) - 0.80).max(0.0)
 }
 
 /// The share either side of their mean a shoot's internodes shorten by
@@ -353,35 +361,20 @@ pub(super) fn steer_step(
         [0.0; 3]
     };
     let horiz = unit_or([spine[0], spine[1], 0.0], any_perp(spine));
-    // Plagiotropy holds the base of a shoot level and lets its tip rise.
-    let plag_pull = scale(
-        sub(horiz, scale(spine, dot(horiz, spine))),
-        traits.twig_plagiotropy * (0.62 - 0.34 * step_frac),
+    let load = traits.droop(pa, motion.radius);
+    let droop_frac = load.max(0.) / (load.max(0.) + 1.10);
+    let pitch = traits.bough_pitch_at(pa, motion.length * step_frac) * (1. - motion.planarity);
+    let (rise, run) = pitch.sin_cos_fixed();
+    let target = add(scale(horiz, run), [0., 0., rise]);
+    let turn = super::shoot::steer(
+        spine,
+        target,
+        traits.tropism_at(pa),
+        traits.shoot_orthotropy,
+        g_dir,
+        traits.fine_seek() * motion.light_level,
+        load * (0.38 + 0.96 * step_frac),
     );
-    let droop_raw = traits.twig_droop_at(pa) * motion.droop_mult;
-    let droop_frac = droop_raw / (droop_raw + 1.10);
-    // Droop grows from the collar to the tip, as on a loaded beam.
-    let grav = [0.0, 0.0, -droop_raw * (0.38 + 0.96 * step_frac)];
-    // A lit shoot lying low turns its tip up; one already rising, or
-    // weeping, does not.
-    let sky_deficit = if spine[2] < 0.32 {
-        (0.32 - spine[2]) / 0.32
-    } else {
-        0.0
-    };
-    let lift = (1.6 * traits.twig_light_seek + 0.8 * traits.tropism_at(pa))
-        * motion.light_level
-        * sky_deficit
-        * (1.0 - droop_frac)
-        * (1.0 - 0.72 * motion.evergreen)
-        * (0.25 + step_frac);
-    let o = traits.shoot_orthotropy;
-    let (lift, plag_pull) = if o > 0. {
-        let rise = (0.5 + step_frac) * 3. / traits.twig_reach_m.max(0.05);
-        (lift + o * (rise - lift), scale(plag_pull, 1. - o))
-    } else {
-        (lift, plag_pull)
-    };
 
     // The frame across the spine: `side` level, `up_p` in the vertical
     // plane, as the fork loop builds it.
@@ -391,7 +384,7 @@ pub(super) fn steer_step(
     // The shoot's own arch, and a slow wave along it that sways a weeping
     // whip off the plumb line.
     let wander = traits.wander_at(pa);
-    let stiff = 1.0 - 0.74 * motion.evergreen;
+    let stiff = 1.0 - 0.6 * motion.evergreen;
     let flat = 1.0 - 0.18 * motion.planarity;
     let wave = (std::f64::consts::PI * 1.15 * step_frac + motion.wave_phase).sin_fixed();
     // A whip or a needled frond keeps one arch along its length. Stiff
@@ -431,13 +424,7 @@ pub(super) fn steer_step(
     let recoil_vec = scale(side, fork_recoil_sgn * recoil_amp);
 
     let hook = sub(motion.hook, scale(spine, dot(motion.hook, spine)));
-    let phys = scale(
-        add(
-            add(scale(g_dir, traits.twig_light_seek), plag_pull),
-            add(add(grav, [0.0, 0.0, lift]), hook),
-        ),
-        ds,
-    );
+    let phys = scale(add(turn, hook), ds);
     // Arch, wander and recoil together saturate smoothly at half a radian,
     // so draws that happen to agree cannot fold the shoot. Light and droop
     // are not held back here.

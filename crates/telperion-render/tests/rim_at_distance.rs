@@ -2,6 +2,8 @@
 //! leaf space, so a leaf smaller than a pixel takes the area-weighted mix
 //! of blade and rim, not the rim alone.
 mod common;
+#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
+mod controls;
 use telperion_core::material::MaterialParams;
 use telperion_core::presets::Preset;
 use telperion_core::{math::Vec3, mesh, Family};
@@ -17,7 +19,7 @@ const STEP: f64 = 0.03;
 /// grain or per-leaf variation, so the blade and the band each add to the
 /// colour linearly.
 fn beech() -> Family {
-    let mut f = Preset::EuropeanBeech.parameters();
+    let mut f = controls::family(Preset::EuropeanBeech);
     (f.age, f.skeleton.seed) = (10.0, 1);
     let m = &mut f.material;
     (

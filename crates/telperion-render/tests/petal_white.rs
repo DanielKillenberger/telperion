@@ -4,6 +4,8 @@
 //! drawn colour is unmixed per pixel from the whole still against the same
 //! tree without florets and the organ mask: P = (C - (1 - c) B) / c.
 mod common;
+#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
+mod controls;
 use telperion_core::foliage::BloomParams;
 use telperion_core::presets::Preset;
 use telperion_core::{mesh, Family};
@@ -15,7 +17,7 @@ use telperion_render::{
 /// petals the material's default white albedo, its leaves passing a
 /// saturated green.
 fn flowering() -> Family {
-    let mut f = Preset::EuropeanBeech.parameters();
+    let mut f = controls::family(Preset::EuropeanBeech);
     (f.age, f.skeleton.seed) = (20.0, 1);
     f.supernatural.enabled = true;
     f.supernatural.flowering.set(12, 1.0);

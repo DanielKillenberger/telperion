@@ -727,6 +727,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The widest point on the rolled transverse section lies at the vertical tangent or the blade edge."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
     "site": "for r in 0 . . rows - 1 {",
     "classification": "algorithm",
     "reason": "Traverses all adjacent geometry samples/rows; the final sample has no following segment."
@@ -751,9 +757,21 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
+    "site": "if ratio < = 7 . 5 {",
+    "classification": "algorithm",
+    "reason": "The existing optical area boundary selects which geometry represents the shootlet."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
     "site": "if self . positions . iter ( ) . any ( | p | ! p . is_finite ( ) | | [ p . x , p . y , p . z ] . iter ( ) . any ( | v | ! ( * v as f32 ) . is_finite ( ) ) ) | | ! self . indices . len ( ) . is_multiple_of ( 3 ) | | self . indices . iter ( ) . any ( | i | * i as usize > = self . positions . len ( ) ) | | ( ! self . coords . is_empty ( ) & & self . coords . len ( ) ! = 2 * self . positions . len ( ) ) {",
     "classification": "parameter",
     "reason": "Existing named parameter/geometry validation rejects invalid input explicitly; it does not silently truncate generation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
+    "site": "if self . section_roundness > 0 . | | self . active_appression ( ) > 0 . {",
+    "classification": "algorithm",
+    "reason": "Section geometry and scale appression distinguish needle sprays from emerging broad blades."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
@@ -2263,12 +2281,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
-    "site": ". max ( 0 . )",
-    "classification": "algorithm",
-    "reason": "Epitony acts on buds facing the upper side of the axis."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -2392,6 +2404,30 @@
     "site": "if s = = 0 . 0 & & c < = 0 . 0 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Physiological age interpolates the two signed gravity responses."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Only foliage retained beyond the first year slows extension."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Only upward-facing buds receive the extra launch lift."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Bud release probability cannot exceed certainty."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
@@ -2557,6 +2593,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". max ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A positive shoot retains one basal needle even when no complete needle interval fits."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
     "reason": "Normalize the opposite leaf share for both blade sizes."
@@ -2677,9 +2719,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": "if ratio > 7 . 5 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "site": ". min ( traits . terminal_reach ( 0 . ) * 0 . 25 * traits . leaf_years )",
+    "classification": "algorithm",
+    "reason": "Fits the rigid spray to its retained shoot length."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
@@ -3000,10 +3042,22 @@
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/spray_lod.rs",
+    "site": ". max ( 0 . 5 * h_x_target + 0 . 5 * sin60 * h_z_target )",
+    "classification": "numeric",
+    "reason": "Oblique proxy planes cover the top silhouette and half the side projection. Only the representation changes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . 75 * sh . bearer_radius )",
+    "classification": "numeric",
+    "reason": "The fork collar blends into its bearer. This sets a local socket radius without limiting growth."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
-    "site": ". max ( 0 . 05 )",
-    "classification": "algorithm",
-    "reason": "Bound the curvature rate per metre on very short shoots."
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Only downward self-weight lengthens hanging internodes. Signed upward curvature remains active in steering."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
@@ -3054,6 +3108,18 @@
     "reason": "A heading that already falls no steeper than the shoot can level off from is kept; the slope allowed opens continuously to plumb where the rule goes dormant (organic-sympodial-twigs R1)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Only downward load adds whip motion."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Normalize the positive load fraction by its positive magnitude."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
@@ -3085,12 +3151,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". clamp ( 0 . 08 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -3106,12 +3166,6 @@
     "site": ". max ( ( len * bearing . stout ) . min ( 0 . 7 * b_info . r_par ) )",
     "classification": "algorithm",
     "reason": "A shoot off a limb is no thinner than its length needs to carry it, which sizes one shoot and refuses none (organic-sympodial-twigs)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Only the length past the coarse-collapse reach adds an expected flank to a collapsed primary's weight; a shorter one adds nothing (organic-sympodial-twigs)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
@@ -3247,12 +3301,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": ". min ( 1 . 5 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". min ( 1 . 5 * own )",
     "classification": "algorithm",
     "reason": "A shoot's flare out of thicker wood is bounded by half again its own radius; it sizes one node and limits no growth (smooth-organic-twigs R2)."
@@ -3304,6 +3352,24 @@
     "site": "while len - along > 1e - 9 {",
     "classification": "numeric",
     "reason": "A shoot is laid until its length is, to a nanometre of rounding; every internode has positive length, so the loop ends, and it sets no cap on a shoot's internodes (organic-sympodial-twigs)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A primary shorter than the reference internode has no expected flanks."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Only downward load thins basal foliage."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Only positive bud stock beyond the bearer contributes further laterals."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",

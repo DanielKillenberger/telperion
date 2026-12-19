@@ -282,7 +282,7 @@ fn pinna_filter_conserves_projected_area_across_spray_grouping() {
             assert!((filtered / detailed - 1.).abs() < 1e-8);
             for ratio in [7.49, 7.51] {
                 let spray = |b| {
-                    build_composite_spray(b, ratio * area, &traits, 0., 0., Some(area), 0., 0.)
+                    build_composite_spray(b, ratio * area, &traits, &leaf, 0., Some(area), 0., 0.)
                         .unwrap()
                 };
                 let (control, run) = spray(whole.clone());

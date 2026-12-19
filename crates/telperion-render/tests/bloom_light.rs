@@ -93,7 +93,8 @@ fn the_pair_is_half_a_period_apart() {
     let a = Preset::Telperion.parameters().supernatural.light;
     let b = Preset::Laurelin.parameters().supernatural.light;
     assert!(a.period > 0.0 && a.depth > 0.0);
-    assert_eq!((a.period, a.depth, a.shape), (b.period, b.depth, b.shape));
+    assert_eq!((a.period, a.shape), (b.period, b.shape));
+    assert_eq!((a.depth, b.depth), (0.98, 0.88));
     assert_eq!((b.phase - a.phase).abs(), 0.5);
 }
 

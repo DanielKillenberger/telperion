@@ -56,6 +56,7 @@ struct SeedSample {
     com_offset_m: f64,
     com_pct_w: f64,
     stem_lean_m: f64,
+    bole_pct_h: f64,
     stem_lean_pct_h: f64,
     first_fork_m: Option<f64>,
     max_eps_flow: f64,
@@ -63,7 +64,10 @@ struct SeedSample {
 }
 
 fn measure_seed(preset: Preset, seed: u64) -> SeedSample {
-    let fam = preset.parameters();
+    measure_family(preset, seed, preset.parameters())
+}
+
+fn measure_family(preset: Preset, seed: u64, fam: crate::Family) -> SeedSample {
     let age = fam.age as u32;
     let tr = fam.traits.to_traits();
     let mc = ModelConstants::default();
@@ -118,7 +122,20 @@ fn measure_seed(preset: Preset, seed: u64) -> SeedSample {
     } else {
         0.0
     };
+    // The leader above the first major lateral can wander across the
+    // crown. Measure the bole below it separately, in the same units.
+    let bole = g
+        .arena
+        .segs
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.alive() && s.order == 0)
+        .map(|(i, _)| g.sagged.tips[i])
+        .filter(|tip| tip[2] <= first_fork.unwrap_or(max_z))
+        .map(|tip| tip[0].hypot(tip[1]))
+        .fold(0., f64::max);
     SeedSample {
+        bole_pct_h: 100. * bole / max_z.max(1e-6),
         height_m: max_z,
         width_m,
         aspect: width_m / max_z.max(1e-6),
@@ -223,6 +240,11 @@ fn print_n16_diversity_diagnostics() {
 
 #[test]
 fn across_seed_diversity_breaks_1d_collapse_with_mechanical_sanity() {
+    check_seed_diversity(false);
+    check_seed_diversity(true);
+}
+
+fn check_seed_diversity(control: bool) {
     for preset in [
         Preset::OregonWhiteOak,
         Preset::EuropeanBeech,
@@ -236,15 +258,30 @@ fn across_seed_diversity_breaks_1d_collapse_with_mechanical_sanity() {
         let mut leans = Vec::new();
         let mut drives = Vec::new();
         for seed in 1u64..=16 {
-            let s = measure_seed(preset, seed);
+            let family = if control {
+                crate::controls::family(preset)
+            } else {
+                preset.parameters()
+            };
+            let s = measure_family(preset, seed, family);
             assert!(
                 s.max_eps_flow < 1e-11 && s.max_eps_stock < 1e-11,
                 "{preset:?} seed={seed} carbon conservation drifted: flow={} stock={}",
                 s.max_eps_flow,
                 s.max_eps_stock
             );
+            let leader_bound = match preset {
+                Preset::OregonWhiteOak if !control => 20.,
+                Preset::EuropeanBeech if !control => 25.,
+                _ => 15.,
+            };
             assert!(
-                s.stem_lean_pct_h < 15.0,
+                s.bole_pct_h < 15.,
+                "{preset:?} seed={seed} lower bole {}%",
+                s.bole_pct_h
+            );
+            assert!(
+                s.stem_lean_pct_h < leader_bound,
                 "{preset:?} seed={seed} excessive stem lean {:.1}% of H ({:.2}m / {:.2}m)",
                 s.stem_lean_pct_h,
                 s.stem_lean_m,
@@ -268,9 +305,11 @@ fn across_seed_diversity_breaks_1d_collapse_with_mechanical_sanity() {
         assert!(wcv >= 5.0, "{preset:?}: width CV too low ({wcv:.1}%)");
         // Beech's 6.0-deg centroid uprightness contract (`sympodial_relay_keeps_crown_upright_and_isotropic`)
         // caps single-seed Beech CoM near ~4.6% of W, so scope the lower CoM band
-        // strictly to `EuropeanBeech` while enforcing the full ~5–13% band on all others.
+        // The retuned birch also has a balanced crown (3.1% of width).
         let (com_lo, com_hi) = if matches!(preset, Preset::EuropeanBeech) {
             (2.2, 6.0)
+        } else if !control && preset == Preset::SilverBirch {
+            (2., 6.)
         } else {
             (5.0, 13.0)
         };

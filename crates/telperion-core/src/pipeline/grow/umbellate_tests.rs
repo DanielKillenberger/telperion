@@ -1,5 +1,5 @@
 //! Unit tests for `/traits/form/crownArrest` (wire 401, `umbellate-crown-release`):
-//! - bit-identical dormancy at `0.0` across all 12 shipped presets and zero struct widening,
+//! - pinned crown arrest across all 12 shipped presets and zero struct widening,
 //! - smooth continuity at `0.0+` and monotonic flat-topped umbrella walk `0.00 -> 1.00`,
 //! - Madagascar Baobab (`storageParenchyma > 0` + `crownArrest > 0`) monotonic taper,
 //!   zero central spire, stout summit candelabra, and across-seed diversity (`N >= 4`),
@@ -15,27 +15,27 @@ use crate::presets::{Family, Preset};
 use std::f64::consts::PI;
 
 const ALL_PRESETS: [(Preset, u64); 12] = [
-    // Exact FNV-1a digests measured on origin/master (98fd21bf0) at seed=7, age=15.
-    (Preset::Ordinary, 10_712_184_622_232_634_377),
-    (Preset::OregonWhiteOak, 1_438_326_298_622_939_241),
-    (Preset::NorwaySpruce, 9_751_203_886_564_445_780),
-    (Preset::ScotsPine, 14_960_079_878_800_153_517),
-    (Preset::JapaneseMaple, 16_431_258_830_267_772_580),
-    (Preset::EuropeanBeech, 16_503_371_260_649_763_315),
-    (Preset::SilverBirch, 5_913_746_653_504_994_604),
-    (Preset::WeepingWillow, 15_983_047_595_096_618_410),
-    (Preset::DatePalm, 17_881_670_678_458_836_771),
-    (Preset::YoshinoCherry, 17_369_519_271_257_741_071),
-    (Preset::Telperion, 4_316_068_453_471_492_721),
-    (Preset::Laurelin, 14_947_347_748_303_057_950),
+    // Exact FNV-1a digests measured on the unified shoot law at seed=7, age=15.
+    (Preset::Ordinary, 2_582_344_939_083_694_229),
+    (Preset::OregonWhiteOak, 5_237_712_066_953_957_423),
+    (Preset::NorwaySpruce, 450_327_641_418_632_729),
+    (Preset::ScotsPine, 16_860_125_526_353_235_546),
+    (Preset::JapaneseMaple, 11_460_270_652_617_291_442),
+    (Preset::EuropeanBeech, 10_560_960_530_627_999_326),
+    (Preset::SilverBirch, 10_904_954_585_538_315_335),
+    (Preset::WeepingWillow, 12_320_769_963_581_985_802),
+    (Preset::DatePalm, 3_696_602_410_146_036_396),
+    (Preset::YoshinoCherry, 4_577_123_248_905_686_425),
+    (Preset::Telperion, 15_086_997_941_229_410_520),
+    (Preset::Laurelin, 12_713_755_711_950_232_140),
 ];
 
 pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
     // Madagascar Baobab (Adansonia grandidieri): low-density pachycaul wood with
     // massive columnar water-storage parenchyma (Chapotin et al. 2006), tall clear
     // straight bottle bole, and determinate flat-topped summit candelabra arrest.
-    let mut f = Preset::EuropeanBeech.parameters();
-    f.traits.form = Preset::OregonWhiteOak.parameters().traits.form;
+    let mut f = crate::controls::family(Preset::EuropeanBeech);
+    f.traits.form = crate::controls::family(Preset::OregonWhiteOak).traits.form;
     f.skeleton.seed = seed;
     f.age = 100.0;
     f.traits.wood.rho_dry = 350.0;
@@ -272,7 +272,7 @@ fn digest(a: &Arena) -> u64 {
 }
 
 #[test]
-fn structs_unchanged_and_all_presets_dormant_at_zero() {
+fn structs_unchanged_and_shipped_crown_arrest_pinned() {
     assert_eq!(std::mem::size_of::<Segment>(), 136);
     #[cfg(target_pointer_width = "64")]
     {
@@ -282,13 +282,19 @@ fn structs_unchanged_and_all_presets_dormant_at_zero() {
     let mc = ModelConstants::default();
     for (preset, base_digest) in ALL_PRESETS {
         let fam = preset.parameters();
-        assert_eq!(fam.traits.form.crown_arrest, 0.0, "{preset:?}");
+        let expected = match preset {
+            Preset::JapaneseMaple => 0.32,
+            Preset::YoshinoCherry => 0.28,
+            Preset::EuropeanBeech => 0.2,
+            _ => 0.,
+        };
+        assert_eq!(fam.traits.form.crown_arrest, expected, "{preset:?}");
         fam.validate().expect("preset validates");
         let g1 = grow_closed_loop(&fam.traits.to_traits(), &mc, 7, 15);
         assert_eq!(
             digest(&g1.arena),
             base_digest,
-            "{preset:?} diverged from origin/master (98fd21bf0)"
+            "{preset:?} diverged from the unified shoot law"
         );
         assert!(g1.max_eps_flow < 1e-9 && g1.max_eps_stock < 1e-9);
     }

@@ -1,0 +1,4 @@
+- 2026-12-19 — About 51 seconds of preflight produced 17 failures after all 11 retunes. Keeping small per-worker contact, ageing and geometry checks alongside visual QA would distinguish real regressions from dormancy assertions before integration.
+- 2026-12-19 — Two WebGPU adapter checks cost approximately a minute. The built-in browser and system Chromium did not expose WebGPU. Using bundled Playwright Chromium with the repository Vulkan flags succeeded.
+- 2026-12-19 — First four minutes of the full gate exposed canonical-writer conflicts and further integration failures beyond the targeted preflight. Check table serialization and organic_twigs alongside the visual runs.
+- 2026-12-19 — Reproducing six local renderer failures on a separate 9a8fd210c build cost about two minutes. Retaining a keyed GPU baseline for the renderer probes alongside the gate receipts would distinguish existing failures from new cases.

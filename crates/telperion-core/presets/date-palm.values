@@ -6,7 +6,10 @@
 # down are tuning revision 3 of fn-80's live run unless a comment says
 # otherwise; the owner accepted the palm on them in the harness on
 # 2026-09-24 (fn-82).
-/skeleton/bias/supernatural/writheWavelength = 0.35
+# A seed-dependent bend over the length of the established column.
+/skeleton/bias/supernatural/enabled = true
+/skeleton/bias/supernatural/writheAmplitude = 0.102
+/skeleton/bias/supernatural/writheWavelength = 2.87
 
 /skeleton/twigs/twig/diameter = 0.007
 /radii/trunkRadius = 0.013
@@ -17,30 +20,36 @@
 # leaves only in its crown at the stem's apex, none along its wood
 # (Zaid and de Wet 2002, FAO Plant Production and Protection Paper 156,
 # ch. I), so none of its wood is cauline.
-/canopy/rosetteFronds = 42
+/canopy/rosetteFronds = 84.5
 /canopy/cauline = 0.0
-/canopy/rosettePitch = 12.5
-/canopy/rosettePitchSpread = 105.0
+/canopy/rosetteDivergence = 137.8
+/canopy/rosettePitch = 0.0
+/canopy/rosettePitchSpread = 93.0
 /canopy/rosetteDepth = 0.35
-/canopy/leafletCount = 113
-/canopy/rachisLength = 7.0
-/canopy/leafletPitch = 55.0
-/canopy/rachisArch = -0.6
+/canopy/leafletCount = 154.5
+/canopy/rachisLength = 6.1
+/canopy/leafletTaper = 0.18
+/canopy/leafletPitch = 58.0
+/canopy/rachisArch = -0.615
 /canopy/terminalLeaflet = 1.0
 # The rachis drawn as wood (fn-283): "The greatest width of the frond
 # midrib attains 0.5 m, but elsewhere it is only half this size and
 # rapidly narrows from the base upwards" (Zaid and de Wet 2002, FAO Plant
 # Production and Protection Paper 156, ch. I).
-/canopy/rachisWidth = 0.25
-/canopy/size = 2.35
+/canopy/rachisWidth = 0.18
+/canopy/size = 1.86
+/canopy/sizeVariation = 0.42
+/canopy/scatter = 31.0
 /canopy/upward = 0.225
 
 # The leaflet: long, narrow and sharp-tipped, with enough axial
 # stations to bend smoothly along its length.
 /element/length = 0.6197
-/element/width = 0.0725
-/element/tipSharpness = 2.6
-/element/sectionRoundness = 0.15
+/element/curl = -0.22
+/element/cup = 0.48
+/element/width = 0.049
+/element/tipSharpness = 1.65
+/element/sectionRoundness = 0.38
 /element/axialSegments = 13
 
 # The trunk organs (fn-110): the boots of shed fronds clothing the bole
@@ -48,15 +57,15 @@
 # basal leaflets of a Phoenix frond borne as spines. Revision 3 packed
 # 256 boots (owner's call).
 /canopy/leafBases = 256
-/canopy/leafBaseLength = 0.255
+/canopy/leafBaseLength = 0.012
 /canopy/leafBaseRadius = 0.25
-/canopy/leafBasePitch = 55.0
-/canopy/leafBaseWeathering = 0.75
+/canopy/leafBasePitch = 77.0
+/canopy/leafBaseWeathering = 0.79
 
-# The lattice (fn-144): the boots packed edge to edge as flat-faced
-# diamonds; a flat section crowded least at every width.
-/canopy/leafBaseWidth = 0.9
-/canopy/leafBaseFlatness = 1.0
+# The lattice (fn-144): the boots laid out as weathered
+# diamonds, with the older bases worn back toward the bark.
+/canopy/leafBaseWidth = 0.805
+/canopy/leafBaseFlatness = 0.72
 /canopy/acanthophylls = 8
 /canopy/acanthophyllLength = 0.3
 /canopy/acanthophyllPitch = 75.0
@@ -65,16 +74,15 @@
 # against the upper trunk below the living crown. Growers trim the lower
 # leaves (F1), so a partial ring rather than a full petticoat. Set before
 # tuning; revision 3 left them.
-/canopy/skirtFronds = 16
+/canopy/skirtFronds = 9
 /canopy/skirtPitch = 165.0
-/canopy/skirtLength = 0.85
+/canopy/skirtLength = 0.53
 # fn-270 R5b (host, 2026-10-14): leaves of a date palm "have a normal
 # life of 3 to 7 years" (Zaid and de Wet 2002, FAO Plant Production and
 # Protection Paper 156, ch. I): 5, the range's midpoint, which the source
-# does not state. The crown makes its 42 living fronds over that life,
-# 8.4 a year. Cross-check: "approximately 100 to 125 green leaves with an
-# annual formation of 10 to 26 new leaves" (ibid.); this crown, a third of
-# a real one's count, makes 8.4, a sixth under the range's low end.
+# does not state. The crown averages 84.5 living fronds over that life,
+# 16.9 a year. Cross-check: "approximately 100 to 125 green leaves with an
+# annual formation of 10 to 26 new leaves" (ibid.).
 /canopy/frondLife = 5.0
 # fn-275 R1: a palm establishes, "the stem progressively widens as the
 # crown grows to its mature size" before the stem rises (Tomlinson and
@@ -100,53 +108,60 @@
 
 # Bark: warm weathered fibrous brown palm trunk and leaf bases
 # (fn-383 Rung 2A polish).
-/material/barkRed = 0.128
-/material/barkGreen = 0.098
+/material/barkRed = 0.088
+/material/barkGreen = 0.066
+/material/barkBlue = 0.049
+/material/barkMottleScale = 0.23
+/material/barkMottleStrength = 0.45
+/material/barkGrainScale = 0.005
+/material/barkGrainStrength = 0.26
 /material/barkRoughness = 0.92
-/material/furrowStrength = 0.85
+/material/furrowStrength = 0.54
 /material/plateScale = 0.1125
 /material/plateFurrowWidth = 0.0375
 /material/ridgeScale = 0.01
 /material/fissureRed = -0.045
 /material/fissureGreen = -0.04
 /material/fissureBlue = -0.032
-/material/fissureStrength = 0.5
+/material/fissureStrength = 0.15
 /material/crestRed = 0.055
 /material/crestGreen = 0.048
 /material/crestBlue = 0.038
-/material/crestStrength = 0.35
-/material/cavityStrength = 0.48
+/material/crestStrength = 0.17
+/material/cavityStrength = 0.12
 /material/depthStrength = 0.15
 /material/orientationRed = -0.015
 /material/orientationStrength = 0.225
 /material/weatheringRed = 0.015
 /material/weatheringGreen = 0.015
 /material/weatheringBlue = 0.012
-/material/weatheringStrength = 0.35
+/material/weatheringStrength = 0.64
 
-# Leaflets: olive-sage Phoenix dactylifera green (R > B removes mint cast)
+# Leaflets: glaucous blue-green Phoenix dactylifera foliage
 # with wrap lighting and diffuse translucency so shadowed fronds stay legible.
-/material/leafFrontRed = 0.076
-/material/leafFrontGreen = 0.102
-/material/leafFrontBlue = 0.058
-/material/leafBackRed = 0.08
-/material/leafBackGreen = 0.106
-/material/leafBackBlue = 0.062
-/material/hueRangeLow = -0.0275
-/material/hueRangeHigh = 0.0275
-/material/brightnessRangeLow = -0.04
-/material/brightnessRangeHigh = 0.03625
+/material/leafFrontRed = 0.029
+/material/leafFrontGreen = 0.067
+/material/leafFrontBlue = 0.055
+/material/leafBackRed = 0.048
+/material/leafBackGreen = 0.091
+/material/leafBackBlue = 0.078
+/material/hueRangeLow = -0.065
+/material/hueRangeHigh = 0.036
+/material/brightnessRangeLow = -0.031
+/material/brightnessRangeHigh = 0.038
+/material/bladeMottleScale = 6.0
+/material/bladeMottleStrength = 0.24
 /material/interiorDarkening = 0.2
 /material/transmissionStrength = 0.45
-/material/transmissionRed = 0.18
-/material/transmissionGreen = 0.32
-/material/transmissionBlue = 0.12
+/material/transmissionRed = 0.28
+/material/transmissionGreen = 0.35
+/material/transmissionBlue = 0.16
 /material/thickness = 0.85
 /material/cuticleGloss = 0.14
 /material/skyOcclusionStrength = 0.35
 /material/canopyNormal = 0.45
-/material/lightWrap = 0.45
-/material/diffuseTransmission = 0.65
+/material/lightWrap = 0.3
+/material/diffuseTransmission = 0.48
 /material/leafSheen = 0.02
 /material/crownShade = 0.22
 /material/lobeShade = 0.45
@@ -183,20 +198,20 @@
 /traits/wood/fineRootRatio = 0.5
 /traits/wood/coarseRootRatio = 0.15
 /traits/form/heightScale = 42.0
-/traits/form/shootMaxM = 0.44
+/traits/form/shootMaxM = 0.516
 /traits/form/apicalControl = 0.9
 /traits/form/branchReadiness = 0.0
 /traits/form/paStepBranch = 0.5
-/traits/form/paAgingRate = 0.0005
+/traits/form/paAgingRate = 0.003
 /traits/form/insertionRad = 0.5
 /traits/form/insertionPaSlope = 0.0
 /traits/form/lateralAngleTarget = 0.0
 /traits/form/lateralPitchHi = 0.0
-/traits/form/tropism = 0.5
-/traits/form/tropismHi = 0.5
-/traits/form/phototropism = 0.08
-/traits/form/wanderRadPerM = 0.07
-/traits/form/wanderHi = 0.07
+/traits/form/tropism = 0.04
+/traits/form/tropismHi = 0.04
+/traits/form/phototropism = 0.01
+/traits/form/wanderRadPerM = 0.023
+/traits/form/wanderHi = 2.3
 /traits/form/sympodialAbort = 0.0
 /traits/form/acrotonyStart = 0.95
 /traits/form/lateralPlanarity = 0.0
@@ -211,10 +226,6 @@
 /traits/form/fineShootLeafM2 = 2.81
 /traits/form/twigDroopLo = 0.0
 /traits/form/twigDroopHi = 0.0
-/traits/form/twigReachM = 0.25
-/traits/form/twigPlagiotropy = 0.0
-/traits/form/twigLightSeek = 0.0
-/traits/form/twigForkProb = 0.0
 
-/material/leafFormVariation = 0.25
-/material/leafChromaVariation = 0.34
+/material/leafFormVariation = 0.86
+/material/leafChromaVariation = 0.57

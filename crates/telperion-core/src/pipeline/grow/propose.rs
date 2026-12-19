@@ -5,9 +5,10 @@ use super::arena::{
 };
 use super::mechanics::TrialSeg;
 use super::rng::{
-    add, any_perp, cross, dot, key_mix, norm, parallel_transport, rodrigues, scale, sub, unit_f64,
-    unit_or, wander_perp, V3,
+    add, any_perp, cross, dot, key_mix, norm, parallel_transport, scale, sub, unit_f64, unit_or,
+    wander_perp, V3,
 };
+use super::shoot::lateral_frame;
 use super::sinks::{candidate_reiteration, SinkCandidate, SinkKind};
 use super::traits::{ModelConstants, Traits};
 use crate::math::Transcendental;
@@ -395,7 +396,6 @@ fn steer_dir(
         }
     };
 
-    let trop_perp = sub(u_trop, scale(h, dot(u_trop, h)));
     let eta = wander_perp(key_mix(s.key, u64::from(year), TAG_WANDER, 0), h, sd);
     let activity = traits.branch_activity();
     let w_at = traits.wander_at(s.pa);
@@ -428,40 +428,26 @@ fn steer_dir(
     } else {
         scale(eta, w_at)
     };
-    let seek = traits.light_seek(s.order);
-    let mut turn = scale(trop_perp, tau);
-    if s.order > 0 && traits.shoot_orthotropy > 0. {
-        let up = sub([0., 0., 1.], scale(h, h[2]));
-        let weight = traits.shoot_orthotropy * (1. - crown_ceil);
-        turn = add(turn, scale(sub(scale(up, 8.), turn), weight));
-    }
-    add(add(turn, scale(g_perp, seek)), drift_term)
+    let ortho = if s.order > 0 {
+        traits.shoot_orthotropy * (1. - crown_ceil)
+    } else {
+        0.
+    };
+    let radius = (s.section / std::f64::consts::PI).sqrt();
+    let turn = super::shoot::steer(
+        h,
+        u_trop,
+        tau,
+        ortho,
+        g_perp,
+        traits.light_seek(s.order),
+        traits.droop(s.pa, radius),
+    );
+    add(turn, drift_term)
 }
 
 fn tilt_from_frame(h: V3, sd: V3, phi: f64, angle: f64) -> (V3, V3) {
     lateral_frame(h, sd, phi, angle, 0.)
-}
-
-fn lateral_frame(h: V3, sd: V3, phi: f64, angle: f64, orthotropy: f64) -> (V3, V3) {
-    let bn = unit_or(cross(h, sd), any_perp(h));
-    let radial = add(scale(sd, phi.cos_fixed()), scale(bn, phi.sin_fixed()));
-    let rot_ax = unit_or(cross(h, radial), bn);
-    let h_out = unit_or(rodrigues(h, rot_ax, angle), h);
-    // The upper side of a leaning parent favours upright growth.
-    let w = 0.45 * orthotropy * radial[2].max(0.);
-    let mut h_out = if w > 0. {
-        unit_or(add(scale(h_out, 1. - w), [0., 0., w]), h_out)
-    } else {
-        h_out
-    };
-    // A bud on the underside of an arch sweeps outward before turning
-    // upward. Attenuate its dive in the launch frame, before transport.
-    if orthotropy > 0. && h_out[2] < 0. {
-        h_out[2] *= 1. - orthotropy;
-        h_out = unit_or(h_out, [0., 0., 1.]);
-    }
-    let s_out = parallel_transport(sd, h, h_out);
-    (h_out, s_out)
 }
 
 /// Pass 4a: pure monotone proposal generator `BuildProposal(s)` for any scalar `s >= 0`,
