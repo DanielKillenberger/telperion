@@ -727,6 +727,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The widest point on the rolled transverse section lies at the vertical tangent or the blade edge."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
     "site": "for r in 0 . . rows - 1 {",
     "classification": "algorithm",
     "reason": "Traverses all adjacent geometry samples/rows; the final sample has no following segment."
@@ -751,9 +757,21 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
+    "site": "if ratio < = 7 . 5 {",
+    "classification": "algorithm",
+    "reason": "The existing optical area boundary selects which geometry represents the shootlet."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
     "site": "if self . positions . iter ( ) . any ( | p | ! p . is_finite ( ) | | [ p . x , p . y , p . z ] . iter ( ) . any ( | v | ! ( * v as f32 ) . is_finite ( ) ) ) | | ! self . indices . len ( ) . is_multiple_of ( 3 ) | | self . indices . iter ( ) . any ( | i | * i as usize > = self . positions . len ( ) ) | | ( ! self . coords . is_empty ( ) & & self . coords . len ( ) ! = 2 * self . positions . len ( ) ) {",
     "classification": "parameter",
     "reason": "Existing named parameter/geometry validation rejects invalid input explicitly; it does not silently truncate generation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
+    "site": "if self . section_roundness > 0 . | | self . active_appression ( ) > 0 . {",
+    "classification": "algorithm",
+    "reason": "Section geometry and scale appression distinguish needle sprays from emerging broad blades."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
@@ -2696,12 +2714,6 @@
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
     "site": "if k < = 1 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": "if ratio > 7 . 5 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },

@@ -205,6 +205,37 @@ crate::catalogue::rows! {
         },
     }
 }
+impl ElementParams {
+    pub(crate) fn active_appression(&self) -> f64 {
+        if self.card {
+            0.
+        } else {
+            self.scale_appress
+        }
+    }
+
+    /// Small area alone can also mean a newly emerging broad blade.
+    /// Only round, appressed or linear blades tile along a needle spray.
+    pub(crate) fn uses_frond(&self, ratio: f64) -> bool {
+        if ratio <= 7.5 {
+            return false;
+        }
+        if self.section_roundness > 0. || self.active_appression() > 0. {
+            return true;
+        }
+        // A rolled margin is widest at its vertical tangent, or at the
+        // edge if the outer half has not turned through a quarter circle.
+        let roll = outline::roll(self).abs();
+        let width = if self.card || roll == 0. {
+            self.width
+        } else {
+            let u = (0.5 + 0.25 / roll).min(1.);
+            2. * outline::section(self, 0.5 * self.width, u).0
+        };
+        self.length >= 4. * width
+    }
+}
+
 impl Default for ElementParams {
     fn default() -> Self {
         Self {

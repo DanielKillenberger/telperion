@@ -27,8 +27,13 @@ pub(crate) struct SprayAxis {
 }
 
 impl SprayAxis {
-    pub(crate) fn new(length: f64, ratio: f64, opposite: f64) -> Self {
-        let tile_share = if length > 0. {
+    pub(crate) fn new(
+        length: f64,
+        ratio: f64,
+        opposite: f64,
+        element: &crate::pipeline::foliage::ElementParams,
+    ) -> Self {
+        let tile_share = if length > 0. && element.uses_frond(ratio) {
             opposite.clamp(0., 1.) * ((ratio - 7.5) / 4.5).clamp(0., 1.)
         } else {
             0.

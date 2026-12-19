@@ -1,5 +1,5 @@
 //! Generalized real-scale composite foliage spray builder (`fn-384`).
-//! Tiles needle-scale elements (`ratio > 7.5`) into a 3D conifer frond, and groups
+//! Tiles needles and scales (`ratio > 7.5`) into a 3D conifer frond, and groups
 //! broadleaf blades (`k = round(ratio)` in `1..=5`) at `traits.phyllotaxis_rad`
 //! flattened by inherited fine-shoot planarity so foliage renders at near-1x botanical scale,
 //! one instance per composite shootlet. Zero species branches.
@@ -9,7 +9,7 @@ use super::spray_lod::{build_conifer_levels, ShootNeedle, FAR};
 use super::traits::Traits;
 use crate::math::{Transcendental, Vec3};
 use crate::memory::reserve;
-use crate::pipeline::foliage::{AnatomyGeometry, Element, Level};
+use crate::pipeline::foliage::{AnatomyGeometry, Element, ElementParams, Level};
 use crate::Result;
 
 /// The optical area one composite twiglet or shootlet groups, in square metres
@@ -930,7 +930,7 @@ pub fn build_composite_spray(
     mut base: Element,
     target_area: f64,
     traits: &Traits,
-    scale_appress: f64,
+    element: &ElementParams,
     spray_flatten: f64,
     grouping_area: Option<f64>,
     opposite_leaves: f64,
@@ -942,7 +942,7 @@ pub fn build_composite_spray(
     let base_area = grouping_area.unwrap_or_else(|| element_optical_area(&base));
     let ratio = target_area / base_area;
     let opp = opposite_leaves.clamp(0., 1.);
-    if ratio > 7.5 {
+    if element.uses_frond(ratio) {
         let density = ((ratio.ln_fixed() - 7.5_f64.ln_fixed())
             / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed()))
         .clamp(0.0, 1.0);
@@ -950,7 +950,7 @@ pub fn build_composite_spray(
             &base,
             density,
             shootlet_spacing(traits),
-            scale_appress,
+            element.active_appression(),
             spray_flatten,
             opp,
             splay,

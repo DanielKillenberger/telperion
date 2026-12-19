@@ -1,0 +1,1 @@
+- 2026-12-19 — Comparing whole meshes took an extra probe run and a design escalation. The Rosemary fixture uses a 26 × 6.6 mm rolled blade, while the brief described a 28 × 2.5 mm blade. Read study dimensions directly from the overlay when setting geometry boundaries. The original dormant hash helper also needed to serialize active bloom development for this comparison.

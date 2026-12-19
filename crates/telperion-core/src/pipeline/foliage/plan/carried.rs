@@ -36,7 +36,7 @@ fn plan_spray_metrics(element: ElementParams, leaflets: usize, rachis: f64) -> (
         true => own.max(other) + petiole * 1.15,
         false => own,
     };
-    if ratio > 7.5 {
+    if element.uses_frond(ratio) {
         ((0.10 * target_area).max(0.0007), either(frond, grouped(5.)))
     } else {
         let k = ratio.round().clamp(1.0, 5.0);
@@ -248,7 +248,7 @@ fn tiny_flat_broad_leaves_keep_five_copies_without_needle_tiling() {
         base,
         SHOOTLET_TARGET_AREA,
         &traits,
-        blade.scale_appress,
+        &blade,
         0.,
         None,
         1.,
@@ -258,7 +258,7 @@ fn tiny_flat_broad_leaves_keep_five_copies_without_needle_tiling() {
     spray.validate().unwrap();
     assert_eq!(spray.indices.len(), 5 * indices);
     assert!(run > 0.);
-    assert_eq!(SprayAxis::new(run, ratio, 1.).tile_share, 0.);
+    assert_eq!(SprayAxis::new(run, ratio, 1., &blade).tile_share, 0.);
     assert_eq!(
         plan_spray_metrics(blade, 1, 0.),
         (0.002, 0.032 * 5. + blade.length * 1.15)

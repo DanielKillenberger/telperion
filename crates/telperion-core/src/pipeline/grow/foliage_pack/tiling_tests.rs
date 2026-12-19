@@ -74,7 +74,7 @@ fn specimen(
         &tree,
         &crown,
         &spray,
-        SprayAxis::new(axis, 12., 0.),
+        SprayAxis::new(axis, 12., 0., &Preset::NorwaySpruce.parameters().element),
         appress,
         flat,
         Reference::spanning(-Vec3::Y, Vec3::Y),
