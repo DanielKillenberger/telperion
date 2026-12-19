@@ -191,6 +191,7 @@ describe("gift sessions", () => {
       deadlineAt: ready.deadline_at, expiresAt: ready.channel_expires_at });
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://platform.chnl.dev/v1/sessions");
+    expect(init.redirect).toBe("manual");
     expect(init.headers).toMatchObject({ Authorization: "Bearer pk_test" });
     expect(JSON.parse(String(init.body))).toEqual({
       desk: "trees", customer_id: "gift:" + gift.id, summary: "Telperion gift tree design session",
@@ -223,6 +224,16 @@ describe("gift sessions", () => {
     if (status === 429) expect(response.headers.get("Retry-After")).toBe("12");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(await response.text()).not.toContain(channelUrl);
+  });
+
+  it("refuses upstream 3xx redirects without following them or leaking Location", async () => {
+    const lib = local(platform);
+    const gift = await minted(lib);
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 302, headers: { Location: "https://evil.invalid/steal" } }));
+    const response = await session(lib, gift.token);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(await response.text()).not.toContain("evil.invalid");
   });
 
   it("accepts self-serve cp_partner_ tokens from platform.chnl.dev", async () => {
