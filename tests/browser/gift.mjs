@@ -41,7 +41,10 @@ async function open(browser, url, viewport) {
     if (m.text() === 'INFO: Created TensorFlow Lite XNNPACK delegate for CPU.') result.modelStarts++;
     else errors.push(`console.error: ${m.text()}`);
   });
-  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+  if (new URL(url).pathname.startsWith('/tree/gift/')) {
+    assert.equal(await response.headerValue('x-robots-tag'), 'noindex, nofollow');
+  }
   return page;
 }
 const shot = (page, name) => page.screenshot({ path: join(DIR, `${name}.png`) });
@@ -79,8 +82,9 @@ async function inStudio(browser, url, mobile) {
   const page = await open(browser, url, mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 });
   const prefix = mobile ? 'phone' : 'desktop';
   const focus = page.getByRole('button', { name: 'View carving' });
-  await focus.waitFor({ timeout: 90_000 });
-  await page.locator('.gd-note').filter({ hasText: /foliage/ }).first().waitFor({ timeout: 90_000 });
+  // Mobile hides the foliage counter. This button only enables once the
+  // stored tree has been submitted and its carving attached.
+  await focus.click({ trial: true, timeout: 90_000 });
   await page.waitForTimeout(1500);
   assert.equal(new URL(page.url()).pathname, new URL(url).pathname);
   assert.equal(await page.locator('meta[name=robots]').getAttribute('content'), 'noindex, nofollow');
@@ -88,6 +92,9 @@ async function inStudio(browser, url, mobile) {
   await focus.click();
   await page.waitForTimeout(1200);
   await shot(page, prefix + '-studio-carving');
+  await page.getByRole('button', { name: 'Low sun', exact: true }).click();
+  await page.waitForTimeout(900);
+  await shot(page, prefix + '-studio-low-sun');
   if (!mobile) {
     await page.getByRole('button', { name: 'silver birch', exact: true }).click();
     await page.waitForURL('**/tree/silver-birch*');

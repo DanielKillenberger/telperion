@@ -165,7 +165,10 @@ commit a planting.
 
 Build the field package once with `npm run build`. Mint to a new private
 path with `npm run gift:mint -- --out /tmp/card.svg` or use an `.html`
-extension for the print page. Print on A6 at actual size. Each mint reserves
+extension for the print page. Print on A6 at actual size. The QR centres
+share a three by three grid with the spruce. Test the printed card with
+the recipient’s camera before handing it over, since the branches cross
+the usual white margin. Each mint reserves
 a different clearing. The card and terminal QR contain the redemption link.
 Use `--server` for the API origin and `--base` for the recipient-facing
 HTTPS site if the origins differ. Run `node --test scripts/test-gift-card.mjs`
