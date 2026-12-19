@@ -118,6 +118,7 @@ describe("designing in words", () => {
   });
 
   it("holds the turn cap atomically and refuses with 429 after the last turn", async () => {
+    expect(MAX_TURNS).toBe(100);
     const lib = local();
     const gift = await minted(lib);
     for (let i = 0; i < MAX_TURNS - 1; i++) expect((await designs(lib, gift.token, "an oak")).status).toBe(200);
@@ -319,6 +320,32 @@ describe("planting", () => {
     expect((await lib.call(path)).status).toBe(404);
   });
 
+  it("locks an unlisted tree and serves its Studio assets without listing it in the valley", async () => {
+    const lib = local();
+    const gift = await minted(lib);
+    await designs(lib, gift.token, "an oak");
+    expect((await plants(lib, gift.token, { ...details, inLandscape: "false" })).status).toBe(400);
+    const saved = await plants(lib, gift.token, { ...details, inLandscape: false });
+    expect(saved.status).toBe(201);
+    const certificate = await saved.json();
+    expect(certificate).toMatchObject({
+      status: "planted", inLandscape: false, landscapeUrl: null, finderUrl: null, carving,
+    });
+    expect(await (await lib.call("gifts/" + gift.token)).json()).toEqual(certificate);
+    expect((await designs(lib, gift.token, "a birch")).status).toBe(409);
+    expect((await plants(lib, gift.token)).status).toBe(409);
+    expect(await (await lib.call("gifts/planted/" + gift.id)).json()).toMatchObject({
+      id: gift.id, familyJson: certificate.family, carving, faceUrl: certificate.faceUrl,
+    });
+    for (const path of [certificate.faceUrl, certificate.previewUrl])
+      expect((await lib.call(path.slice("/api/".length))).status).toBe(200);
+    const other = await minted(lib);
+    await designs(lib, other.token, "a birch");
+    expect((await plants(lib, other.token, { ...details, inLandscape: true })).status).toBe(201);
+    const { gifts } = await (await lib.call("landscape/gifts")).json();
+    expect(gifts.map((g: { id: string }) => g.id)).toEqual([other.id]);
+  });
+
   it("plants once, serves the valley list and assets, and refuses every later change with 409", async () => {
     const lib = local();
     const gift = await minted(lib);
@@ -326,7 +353,7 @@ describe("planting", () => {
     const certificate = await plants(lib, gift.token);
     expect(certificate.status).toBe(201);
     const planted = await certificate.json();
-    expect(planted).toMatchObject({ status: "planted", landscapeUrl: "/landscape", finderUrl: "/landscape?gift=" + gift.id });
+    expect(planted).toMatchObject({ status: "planted", inLandscape: true, landscapeUrl: "/landscape", finderUrl: "/landscape?gift=" + gift.id });
     expect((await plants(lib, gift.token)).status).toBe(409);
     expect((await lib.call(`gifts/${gift.token}/plant`, { method: "POST" })).status).toBe(409);
     expect((await designs(lib, gift.token, "an oak")).status).toBe(409);

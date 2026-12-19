@@ -29,6 +29,7 @@ export interface GiftState {
   dedication: string;
   previewUrl: string | null;
   faceUrl: string | null;
+  inLandscape: boolean;
   landscapeUrl: string | null;
   finderUrl: string | null;
 }
@@ -64,7 +65,7 @@ export const saveDraft = (token: string, data: {
 /** Plants the designed tree: the details, the carving map and a snapshot,
  *  framed by two byte lengths as the server reads them. */
 export function plantGift(token: string,
-  details: { carving: Carving; recipientName: string; dedication: string; revision: number },
+  details: { carving: Carving; recipientName: string; dedication: string; revision: number; inLandscape: boolean },
   face: Uint8Array, snapshot: Uint8Array | null) {
   const json = new TextEncoder().encode(JSON.stringify(details));
   const parts = [json, face, ...(snapshot ? [snapshot] : [])].map(part => part.slice().buffer);
