@@ -40,6 +40,8 @@ export interface ThumbnailStage {
   look(orbit: Orbit): void;
   frame(): void;
   setView(view: View): void;
+  figure?(): boolean;
+  setFigure?(visible: boolean): void;
   setDiagnosticMode?(mode: DiagnosticMode): void;
   setColliders?(colliders: ColliderOverlayData | null): void;
   capture<T>(read: (canvas: HTMLCanvasElement) => T): Promise<T>;
@@ -294,10 +296,12 @@ export async function captureStageThumbnail(
   }
 
   const savedOrbit = stage.orbit();
+  const savedFigure = stage.figure ? stage.figure() : true;
   let viewArmed = false;
   let cameraArmed = false;
   let diagArmed = false;
   let collidersArmed = false;
+  let figureArmed = false;
   let cancelled = false;
   let squareCanvas: HTMLCanvasElement | null = null;
 
@@ -309,6 +313,10 @@ export async function captureStageThumbnail(
     if (colliders && stage.setColliders) {
       collidersArmed = true;
       stage.setColliders(null);
+    }
+    if (stage.setFigure) {
+      figureArmed = true;
+      stage.setFigure(false);
     }
     // Arm camera restoration BEFORE any view or framing call because leaving
     // leaf view implicitly frames and `stage.frame()` mutates orbit before GPU upload.
@@ -343,6 +351,7 @@ export async function captureStageThumbnail(
   } finally {
     if (viewArmed) safely(() => stage.setView(currentView));
     if (cameraArmed && savedOrbit) safely(() => stage.look(savedOrbit));
+    if (figureArmed && stage.setFigure) safely(() => stage.setFigure!(savedFigure));
     if (collidersArmed && stage.setColliders) safely(() => stage.setColliders!(colliders));
     if (diagArmed && stage.setDiagnosticMode) safely(() => stage.setDiagnosticMode!(diagnosticMode));
   }

@@ -5,6 +5,7 @@ import { LAURELIN, OREGON_WHITE_OAK, TELPERION } from "telperion/presets";
 const state = vi.hoisted(() => ({
   carve: vi.fn(), clear: vi.fn(),
   freeze: vi.fn(), diagnostic: vi.fn(),
+  figure: true, setFigure: vi.fn(),
   contacts: vi.fn(), camera: vi.fn(), colliders: vi.fn(),
   field: vi.fn(), emitter: vi.fn(),
   wind: 0,
@@ -75,6 +76,11 @@ vi.mock("./render", () => ({
       setDiagnosticMode: state.diagnostic,
       setLodFrozen: state.freeze,
       setView: () => undefined,
+      figure: () => state.figure,
+      setFigure: (visible: boolean) => {
+        state.figure = visible;
+        state.setFigure(visible);
+      },
       scene: () => ({ windStrength: state.wind }),
       setScene: (row: SceneRow) => {
         state.wind = row.windStrength ?? 0;

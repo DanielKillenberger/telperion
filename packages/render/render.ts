@@ -231,6 +231,10 @@ export interface Renderer {
   setLodFrozen(frozen: boolean): void;
   setDiagnosticMode(mode: DiagnosticMode): void;
   setView(view: View): void;
+  /** Whether the 1.75 m scale figure is drawn beside the single tree. */
+  figure(): boolean;
+  /** Shows or hides the 1.75 m scale figure beside the single tree. */
+  setFigure(visible: boolean): void;
   /** The sun, sky and ground the next frame is drawn under. */
   scene(): SceneRow;
   /** Stands the sun somewhere else, on top of the row already set. Throws the
@@ -345,6 +349,8 @@ export async function createRenderer(
     setLodFrozen: frozen => renderer.setLodFrozen(frozen),
     setDiagnosticMode: mode => renderer.setDiagnosticMode(mode),
     setView: (view) => renderer.setView(view),
+    figure: () => Boolean(renderer.figure()),
+    setFigure: (visible) => renderer.setFigure(visible),
     scene: () => JSON.parse(renderer.scene()) as SceneRow,
     setScene: (row) => renderer.setScene(JSON.stringify(row)),
     setWindField: (enabled) => renderer.setWindField(enabled),

@@ -312,6 +312,7 @@ describe("captureStageThumbnail", () => {
     framedOrbit: Orbit,
     hooks: {
       initialView?: View;
+      initialFigure?: boolean;
       onFrame?: () => void;
       onSetView?: (next: View) => void;
       capture?: ThumbnailStage["capture"];
@@ -319,6 +320,7 @@ describe("captureStageThumbnail", () => {
   ) {
     let orbit: Orbit | null = initialOrbit;
     let view: View = hooks.initialView ?? "leaf";
+    let figure = hooks.initialFigure ?? true;
     let diag: DiagnosticMode = "lod-tier";
     const savedColliders: ColliderOverlayData = { geometry: new Float32Array(7), runs: new Uint32Array([0]) };
     let colliders: ColliderOverlayData | null = savedColliders;
@@ -339,21 +341,23 @@ describe("captureStageThumbnail", () => {
         if ((next === "leaf") !== wasLeaf) orbit = framedOrbit;
         hooks.onSetView?.(next);
       },
+      figure: () => figure,
+      setFigure: visible => { figure = visible; log.push(`figure:${visible}`); },
       setDiagnosticMode: mode => { diag = mode; log.push(`diag:${mode}`); },
       setColliders: value => { colliders = value; log.push(`colliders:${value ? "on" : "off"}`); },
       capture: hooks.capture ?? (async <T>(read: (c: HTMLCanvasElement) => T) => {
-        log.push(`capture@${view}:${orbit?.distance.toFixed(2)}`);
+        log.push(`capture@${view}:fig=${figure}:${orbit?.distance.toFixed(2)}`);
         return read(canvas);
       }),
     };
     return {
       stage,
       savedColliders,
-      state: () => ({ orbit, view, diag, colliders, log }),
+      state: () => ({ orbit, view, figure, diag, colliders, log }),
     };
   }
 
-  it("frames whole front view, hides overlays during capture, and restores exact state afterward", async () => {
+  it("frames whole front view, hides scale figure and overlays during capture, and restores exact state afterward", async () => {
     const userOrbit: Orbit = { target: [0, 1.3, 0], yaw: 1.2, elevation: 0.1, distance: 0.4, closest: 0.05, furthest: 2 };
     const shrubBounds = { min: [-1.2, 0, -1.2] as const, max: [1.2, 0.8, 1.2] as const };
     const heroOrbit = heroOrbitFor(shrubBounds, 1600, 1000);
@@ -376,14 +380,35 @@ describe("captureStageThumbnail", () => {
     expect(blob.type).toBe("image/webp");
     expect(blob.size).toBe(18_000);
     const after = state();
-    expect(after.log.some(entry => entry.startsWith("capture@whole:"))).toBe(true);
+    expect(after.log.some(entry => entry.startsWith("capture@whole:fig=false:"))).toBe(true);
+    expect(after.log.indexOf("figure:false")).toBeLessThan(after.log.findIndex(e => e.startsWith("capture@")));
     expect(after.view).toBe("leaf");
     expect(after.orbit).toEqual(userOrbit);
+    expect(after.figure).toBe(true);
     expect(after.diag).toBe("lod-tier");
     expect(after.colliders).toBe(savedColliders);
   });
 
-  it("restores saved orbit even when stage.frame() mutates orbit and throws (S1)", async () => {
+  it("restores scale figure to false when it was already hidden before capture", async () => {
+    const userOrbit: Orbit = { target: [0, 6, 0], yaw: 0.4, elevation: 0.3, distance: 20, closest: 1, furthest: 160 };
+    const fake = makeFakeCanvas({
+      width: 1200,
+      height: 900,
+      blobForQuality: type => new Blob([new Uint8Array(14_000)], { type }),
+    });
+    const { stage, state } = fakeStage(fake.source, userOrbit, userOrbit, {
+      initialView: "whole",
+      initialFigure: false,
+    });
+
+    await captureStageThumbnail(stage, { canvas: fake.source, currentView: "whole" });
+    const after = state();
+    expect(after.log.some(entry => entry.startsWith("capture@whole:fig=false:"))).toBe(true);
+    expect(after.figure).toBe(false);
+    expect(after.log).not.toContain("figure:true");
+  });
+
+  it("restores saved orbit and scale figure even when stage.frame() mutates orbit and throws (S1)", async () => {
     const userOrbit: Orbit = { target: [0, 2, 0], yaw: 2, elevation: 0.2, distance: 5, closest: 0.5, furthest: 80 };
     const heroOrbit: Orbit = { target: [0, 6, 0], yaw: 0.4, elevation: 0.3, distance: 20, closest: 1, furthest: 160 };
     const fake = makeFakeCanvas();
@@ -401,6 +426,7 @@ describe("captureStageThumbnail", () => {
 
     const after = state();
     expect(after.orbit).toEqual(userOrbit);
+    expect(after.figure).toBe(true);
     expect(after.diag).toBe("wind-activity");
     expect(after.colliders).toBe(savedColliders);
   });
@@ -508,6 +534,7 @@ describe("captureStageThumbnail", () => {
     // Stage was restored immediately before any late frame arrived.
     expect(state().view).toBe("bare");
     expect(state().orbit).toEqual(userOrbit);
+    expect(state().figure).toBe(true);
     expect(state().colliders).toBe(savedColliders);
 
     // Late rAF delivery after hiding is safely ignored (does not draw or throw).

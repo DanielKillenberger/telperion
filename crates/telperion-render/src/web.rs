@@ -353,6 +353,24 @@ impl WebRenderer {
         Ok(())
     }
 
+    /// Whether the room draws its 1.75 m scale figure beside a single tree.
+    pub fn figure(&self) -> std::result::Result<bool, JsError> {
+        Ok(self.borrow()?.renderer.figure())
+    }
+
+    /// Shows or hides the 1.75 m scale figure beside a single tree.
+    #[wasm_bindgen(js_name = setFigure)]
+    pub fn set_figure(&self, visible: bool) -> std::result::Result<(), JsError> {
+        let mut live = self.borrow()?;
+        live.single("the scale figure")?;
+        if live.renderer.figure() == visible {
+            return Ok(());
+        }
+        live.renderer.set_figure(visible);
+        live.redraw.ask();
+        Ok(())
+    }
+
     /// The sun, sky and ground the next frame is drawn under, as the row's
     /// own JSON. The panel reads the default out of here rather than keeping a
     /// second copy of it.
