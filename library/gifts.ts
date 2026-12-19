@@ -3,8 +3,8 @@
  *
  * An admin mints a one-time token for one of the valley's 16 reserved
  * clearings. Its holder designs a tree in words (at most 100 turns), puts
- * a carved face on its trunk and plants it once; from then on the tree
- * is read-only and grows in /landscape for everyone. Only the token's
+ * a carved face on its trunk and saves it once. The tree is read-only
+ * and optionally visible in /landscape. Only the token's
  * SHA-256 is stored, the designed family is the server's own (a planter
  * never sends parameters), and the raw photo never leaves the browser:
  * only the processed 512 × 512 carving map and a snapshot arrive here.
@@ -75,14 +75,15 @@ const parsed = (json: unknown) => json == null ? null : JSON.parse(String(json))
 
 /** A gift as its holder sees it: never its hash, never another gift. */
 function view(row: Row) {
-  const planted = row.status === "planted";
+  const inLandscape = Boolean(row.in_landscape);
+  const listed = row.status === "planted" && inLandscape;
   return {
     id: row.id, status: row.status, slotIndex: Number(row.slot_index),
     turnsLeft: MAX_TURNS - Number(row.design_turns), revision: Number(row.revision), species: row.favorite_tree || null,
     family: parsed(row.family_json), seed: Number(row.seed), age: row.age == null ? null : Number(row.age),
     carving: parsed(row.carving_json), clue: row.clue, recipientName: row.recipient_name, dedication: row.dedication,
     previewUrl: assetUrl(row.preview_key), faceUrl: assetUrl(row.face_key),
-    landscapeUrl: planted ? "/landscape" : null, finderUrl: planted ? "/landscape?gift=" + row.id : null,
+    inLandscape, landscapeUrl: listed ? "/landscape" : null, finderUrl: listed ? "/landscape?gift=" + row.id : null,
   };
 }
 
@@ -225,6 +226,8 @@ export async function plant(request: Request, env: Env, token: string) {
   const gift = await editable(env, token);
   if (gift.status !== "draft" || gift.family_json == null) throw new Refusal("Design your tree before planting it", 409);
   const { data, face, preview } = await plantParts(request);
+  if (data.inLandscape !== undefined && typeof data.inLandscape !== "boolean")
+    throw new Refusal("Invalid landscape choice");
   const [width, height] = webpSize(face, "face carving");
   if (width !== 512 || height !== 512) throw new Refusal("The face carving must be 512 × 512");
   if (preview.length && webpSize(preview, "snapshot").some(side => side > 1024))
@@ -251,10 +254,10 @@ export async function plant(request: Request, env: Env, token: string) {
     await env.THUMBS.put(faceKey, face);
     if (previewKey) await env.THUMBS.put(previewKey, preview);
     planted = await env.DB.prepare(`UPDATE gifts SET status='planted',chnl_url=NULL,carving_json=?,face_key=?,preview_key=?,
-      recipient_name=?,dedication=?,planted_at=?,updated_at=? WHERE id=? AND status='draft' AND revision=?
+      recipient_name=?,dedication=?,in_landscape=?,planted_at=?,updated_at=? WHERE id=? AND status='draft' AND revision=?
       RETURNING *`)
-      .bind(JSON.stringify(carving), faceKey, previewKey, name, dedication, now, now, String(gift.id),
-        revision as number).first();
+      .bind(JSON.stringify(carving), faceKey, previewKey, name, dedication, data.inLandscape === false ? 0 : 1,
+        now, now, String(gift.id), revision as number).first();
   } catch (error) { await cleanup(); throw error; }
   if (!planted) {
     await cleanup();
@@ -281,10 +284,10 @@ export async function plantedGift(env: Env, id: string) {
   return Response.json({ ...publicTree(row), favoriteTree: row.favorite_tree }, { headers: NO_STORE });
 }
 
-/** Every planted gift, for the valley: no token, no hash, no draft. */
+/** Only gifts planted in the valley: no token, no hash, no draft. */
 export async function landscapeGifts(env: Env) {
   const { results } = await env.DB.prepare(`SELECT id,slot_index,family_json,seed,age,carving_json,face_key,
-    recipient_name,dedication FROM gifts WHERE status='planted' ORDER BY slot_index`).all();
+    recipient_name,dedication FROM gifts WHERE status='planted' AND in_landscape=1 ORDER BY slot_index`).all();
   const gifts = results.map(row => ({
     ...publicTree(row), slotIndex: Number(row.slot_index), placement: { clearing: Number(row.slot_index) },
   }));

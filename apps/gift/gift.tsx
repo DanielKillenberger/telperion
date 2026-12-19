@@ -2,8 +2,8 @@
  * A GIFT TREE
  *
  * The page a gift's QR code opens: /gift/<token>. Three steps over one
- * live tree - design it in words, carve a face into its trunk, plant it
- * in the valley for good - and then its certificate. Hidden: nothing on
+ * live tree - design it in words, carve a face into its trunk, save it
+ * with optional valley planting - and then its certificate. Hidden: nothing on
  * the site links here and robots are asked to stay away.
  * ------------------------------------------------------------------ */
 import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
@@ -66,7 +66,9 @@ function DesignStep({ gift, preparing, busy, reply, problem, reconnect, onDesign
       </div>}
     </div>
     <div className="gift-row">
-      <span className="gift-turns">{gift.turnsLeft} {gift.turnsLeft === 1 ? "change" : "changes"} left</span>
+      <span className="gift-turns">
+        {gift.status === "draft" && <strong>Draft saved</strong>}
+        {gift.turnsLeft} {gift.turnsLeft === 1 ? "change" : "changes"} left</span>
       {gift.family && <>
         <button className="gift-toggle" type="button" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
           {collapsed ? "Expand" : "Minimize"}</button>
@@ -246,7 +248,7 @@ function GiftPage({ token }: { token: string }) {
     {gift && !gpu && <>
       {!planted && <nav className="gift-steps" aria-label="Steps">
         {(["design", "face", "plant"] as Step[]).map((s, i) =>
-          <span key={s} aria-current={step === s ? "step" : undefined}>{i + 1} {["Design", "Face", "Plant"][i]}</span>)}
+          <span key={s} aria-current={step === s ? "step" : undefined}>{i + 1} {["Design", "Face", "Save"][i]}</span>)}
       </nav>}
       {(gpu === undefined || busy) && <div className="gift-busy" role="status">
         {busy ?? "Preparing 3D forest…"}</div>}

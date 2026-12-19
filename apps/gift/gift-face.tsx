@@ -98,7 +98,7 @@ export function FaceStep({ stage, face, onFace, onBack, onNext }: {
 
   return <section className="gift-card gift-face" aria-labelledby="face-title">
     <h1 id="face-title">Put your face on the trunk</h1>
-    <p className="gift-hint">Your photo stays on this device. Only the carving made from it is planted.</p>
+    <p className="gift-hint">Your photo stays on this device. Only the carving and its preview are shared.</p>
     <div className="gift-pick">
       <label className="gift-button">Take a selfie
         <input type="file" accept="image/*" capture="user" onChange={e => open(e.currentTarget)} /></label>
@@ -133,7 +133,7 @@ export function FaceStep({ stage, face, onFace, onBack, onNext }: {
     <div className="gift-row">
       <button onClick={onBack}>Back</button>
       {map && <button className="gift-look" onClick={() => stage.focusTrunk(placement)}>Look at the face</button>}
-      <button className="gift-primary" disabled={busy || !map || face?.map !== map} onClick={onNext}>Next: plant it</button>
+      <button className="gift-primary" disabled={busy || !map || face?.map !== map} onClick={onNext}>Next: save</button>
     </div>
   </section>;
 }

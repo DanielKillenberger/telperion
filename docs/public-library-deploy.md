@@ -44,9 +44,9 @@ D1 keeps only the gift token’s SHA-256. Each gift has 100 saved design changes
 
 The browser sends words, current design rows and live MCP access over the encrypted CHNL socket. The runner replies with a `gift_design_update` for that request. After live edits the browser posts the final preset, age, seed and changed non-wood rows with the clue and revision to `/draft`. Without live edits it checks the returned design against the catalogue. Pages reconstructs and validates the family from the saved tree or a shipped preset. Saving the carving window costs no turn. Planting checks that the draft is still the one the page grew and tells the connected runner `gift_session_done`.
 
-The photo stays in the browser. Only the 512 × 512 carving map (lossless WebP, at most 256 KiB) and a certificate snapshot (at most 512 KiB) reach R2 under `gifts/`. Planting is final, and a 17th mint answers 409 until a gift is deleted.
+The photo stays in the browser. Only the 512 × 512 carving map (lossless WebP, at most 256 KiB) and a certificate snapshot (at most 512 KiB) reach R2 under `gifts/`. Both saving options are final. The default lists the gift in the public valley. Sending `inLandscape: false` in the plant details saves an unlisted Studio link only. Anyone with the link can view the tree and carving. Both options keep the reserved slot, so a 17th mint answers 409 until a gift is deleted.
 
-In production, apply migration `0002_gifts.sql` with the remote command under Provision once before the deploy that carries it, and mint with the admin token (`--server https://<host> --token …`, or `GIFT_ADMIN_TOKEN`); where Access guards `/api/admin/*`, also set `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` to an Access service token.
+In production, apply migrations `0002_gifts.sql` and `0003_gift_visibility.sql` in order with the remote command under Provision once before the deploy that carries it, and mint with the admin token (`--server https://<host> --token …`, or `GIFT_ADMIN_TOKEN`); where Access guards `/api/admin/*`, also set `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` to an Access service token.
 
 ## Rehearse and film a batch
 

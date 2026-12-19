@@ -150,3 +150,19 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflo
   .gift-slider { grid-template-columns: 54px auto 1fr auto; gap: 4px; }
   .gift-slider input { margin: 0; min-width: 0; }
 }
+
+.gift-turns strong { display: block; color: var(--ink); font-weight: 500; }
+.gift-plant fieldset { margin: 0 0 10px; padding: 0; border: 0; }
+.gift-plant legend { padding: 0; color: var(--muted); font-size: 14px; }
+.gift-plant fieldset label { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.gift-plant input { accent-color: var(--warm); }
+.gift-plant input[type="radio"] { margin: 0; width: 18px; height: 18px; }
+@media (width < 900px) {
+  .gift-plant legend { display: none; }
+  .gift-card.gift-plant { max-height: 53dvh; }
+  .gift-plant fieldset { margin-bottom: 4px; }
+  .gift-plant .gift-field { grid-template-columns: 42% 1fr; gap: 8px; align-items: center; }
+  .gift-plant .gift-field :is(input, textarea) { width: 100%; }
+  .gift-plant .gift-field textarea { resize: vertical; }
+  .gift-plant .gift-row button { padding-inline: 10px; }
+}

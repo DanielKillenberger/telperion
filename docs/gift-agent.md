@@ -45,7 +45,7 @@ Check that the second turn keeps the maple. Try the carving and plant the test
 tree. The certificate offers **Open your tree in Tree Studio**, **Find it in
 the Valley Forest**, and a copyable Studio link. Share the unlisted
 `/tree/gift/<id>` URL instead of the redemption link. Anyone with that
-URL can view the planted tree and portrait. The gift stays out of the
+URL can view the planted tree and portrait. Choose **Unlisted link only** before saving to keep the tree out of the public valley as well. This permanently locks the design and face, and the certificate omits the finder and clue. Either way, the gift stays out of the
 Library and species lists. Changing parameters in Studio explores a local
 variation and does not change the tree in the valley. Use **View carving**
 for a close-up. Remove a local test gift with `npm run gift:mint -- --delete <gift-id>`.
@@ -193,7 +193,7 @@ to decode both printable formats without minting a live gift.
 The Face step loads a same-origin MediaPipe model and Wasm runtime.
 Choose a clear portrait with one face, roughly facing the camera. Drag and
 zoom to reframe the alignment. The original stays local. The processed
-relief and rendered postcard are public after planting and may be recognizable.
+relief and rendered postcard may be recognizable. Anyone with the Studio link can view the carving even when public planting is skipped.
 
 For the scripted local check set `GIFT_URL` to a fresh local link and
 `GIFT_PHOTO` to a portrait file, then run `npm run test:gift` in a private

@@ -127,7 +127,7 @@ try {
   await page.getByRole('slider').nth(4).fill('0.9');
   await page.waitForTimeout(800);
   await shot(page, 'desktop-4-face-burned');
-  await page.getByRole('button', { name: 'Next: plant it' }).click();
+  await page.getByRole('button', { name: 'Next: save' }).click();
   await page.getByLabel('Your name (optional)').fill('Mia');
   await page.getByLabel('A dedication (optional)').fill('For the forest walks we never finished. Frohe Weihnachten!');
   await page.getByRole('checkbox').check();
@@ -180,7 +180,7 @@ try {
     await phone.setViewportSize({ width: 375, height: 812 });
     await phone.waitForTimeout(700);
     await shot(phone, 'phone-4-narrow');
-    await phone.getByRole('button', { name: 'Next: plant it' }).click();
+    await phone.getByRole('button', { name: 'Next: save' }).click();
     await phone.getByRole('checkbox').check();
     await phone.getByRole('button', { name: 'Plant my tree in the forest' }).click();
     const link = await phone.getByRole('link', { name: 'Find it in the Valley Forest' }).getAttribute('href');
