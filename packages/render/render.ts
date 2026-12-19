@@ -210,6 +210,9 @@ export interface Renderer {
   /** Uploads a pre-packed `STP1` Studio worker packet without running CPU
    *  growth, mass grid binning, or wind spatial mapping on the render thread. */
   submitStudio?(family: Family, packet: Uint8Array): Submitted;
+  setTrunkCarving: WebRenderer["setTrunkCarving"];
+  clearTrunkCarving(): void;
+  trunkAt(height: number): { x: number; z: number; radius: number } | null;
   /** Two trees side by side on this canvas and device, the first on the
    *  left, each lighting the other. Throws the generator's or the
    *  renderer's words for either family, and what was on the canvas stays.
@@ -315,6 +318,9 @@ export async function createRenderer(
     setTree: (family) => JSON.parse(renderer.setTree(wire(family))) as Submitted,
     submitStudio: (family, packet) =>
       JSON.parse(renderer.submitStudio(wire(family), packet)) as Submitted,
+    setTrunkCarving: (...args) => renderer.setTrunkCarving(...args),
+    clearTrunkCarving: () => renderer.clearTrunkCarving(),
+    trunkAt: height => JSON.parse(renderer.trunkAt(height)),
     setPair: (first, second) => JSON.parse(renderer.setPair(wire(first), wire(second))) as PairSubmitted,
     setTime: (seconds) => renderer.setTime(seconds),
     useAutomaticTime: () => renderer.useAutomaticTime(),

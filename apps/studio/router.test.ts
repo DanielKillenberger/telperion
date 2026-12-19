@@ -35,12 +35,26 @@ function parseEncoded(url: string) {
 }
 
 describe("Studio URL router encode/decode round-trips", () => {
+  it("keeps gift URLs distinct from looks, Library entries, Blend and Two Trees", () => {
+    const path = "/tree/gift/tree-123";
+    const link = parseEncoded(path + "?tree=else&look=else&tab=scene&age=25&seed=44&wind=0.4");
+    expect(link.warning).toBeNull();
+    expect(link.route).toMatchObject({ mode: "tree", giftId: "tree-123", communityId: null, look: null });
+    expect(encodeRoute(link.route)).toBe(path + "?tab=scene&age=25&seed=44&wind=0.4");
+    expect(parseEncoded("/tree/gift").warning).toBeTruthy();
+    expect(parseEncoded("/tree/gift/a%2Fb").warning).toBeTruthy();
+    expect(parseEncoded("/tree/gift/tree-123/scene").warning).toBeTruthy();
+    expect(parseEncoded("/blend?a=gift/tree-123").route).toMatchObject({ ids: DEFAULT_BLEND_IDS });
+    expect(parseEncoded("/two-trees?left=gift/tree-123").route).toMatchObject({ pair: DEFAULT_PAIR_IDS });
+  });
+
   it("omits defaults on single-tree routes for every shipped preset", () => {
     for (const preset of PRESETS) {
       const route: TreeRoute = {
         mode: "tree",
         presetId: preset.id,
         communityId: null,
+        giftId: null,
         look: null,
         lookSpecies: null,
         tab: "Trees",
@@ -75,6 +89,7 @@ describe("Studio URL router encode/decode round-trips", () => {
         mode: "tree",
         presetId: "japanese-maple",
         communityId: null,
+        giftId: null,
         look: null,
         lookSpecies: null,
         tab,
@@ -251,7 +266,7 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
       // The page writes the address back from what it shows: still the Ordinary tree, not beech plus rows.
       const route = routeFromStudioState({
         params: decoded.params, tab: "Trees", view: "whole", wind: 0, colliders: false, panelHidden: false,
-        communityId: null, look: null, explorerIds: [...DEFAULT_BLEND_IDS], explorerWeights: [0.5, 0.5], twoTreesPair: null,
+        giftId: null, communityId: null, look: null, explorerIds: [...DEFAULT_BLEND_IDS], explorerWeights: [0.5, 0.5], twoTreesPair: null,
       });
       expect(encodeRoute(route).split("?")[0]).toBe("/tree/ordinary");
       expect(route.mode === "tree" && route.overrides).toEqual({});
@@ -318,9 +333,10 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
       colliders: false,
       panelHidden: false,
       communityId: null,
+      giftId: null,
       look: "oak-gold",
       lookSpecies: "oregon-white-oak",
-      lookBaselineFamily: lookBase.family,
+      baselineFamily: lookBase.family,
       explorerIds: [...DEFAULT_BLEND_IDS],
       explorerWeights: [0.5, 0.5],
       twoTreesPair: null,
@@ -369,6 +385,7 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
       colliders: false,
       panelHidden: false,
       communityId: "comm-9",
+      giftId: null,
       look: null,
       explorerIds: [...DEFAULT_BLEND_IDS],
       explorerWeights: [0.5, 0.5],
@@ -458,6 +475,7 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
       colliders: true,
       panelHidden: false,
       communityId: null,
+      giftId: null,
       look: null,
       explorerIds: [...DEFAULT_BLEND_IDS],
       explorerWeights: [0.5, 0.5],

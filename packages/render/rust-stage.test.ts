@@ -3,6 +3,7 @@ import type { Pose, Renderer, SceneRow } from "./render";
 import { LAURELIN, OREGON_WHITE_OAK, TELPERION } from "telperion/presets";
 
 const state = vi.hoisted(() => ({
+  carve: vi.fn(), clear: vi.fn(),
   freeze: vi.fn(), diagnostic: vi.fn(),
   contacts: vi.fn(), camera: vi.fn(), colliders: vi.fn(),
   field: vi.fn(), emitter: vi.fn(),
@@ -38,6 +39,9 @@ vi.mock("./render", () => ({
         state.paired = false;
         return { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } };
       },
+      setTrunkCarving: state.carve,
+      clearTrunkCarving: state.clear,
+      trunkAt: height => ({ x: 1, z: 2, radius: height / 10 }),
       setPair: () => {
         if (state.refusePair) throw new Error("the second family was refused");
         state.pairs += 1;
@@ -188,6 +192,23 @@ function listeningCanvas() {
   const wheel = (notches: number) => listeners.get("wheel")!({ deltaY: notches * 53, preventDefault: () => undefined });
   return { canvas, wheel, listeners };
 }
+
+it("wakes the idle canvas for carving and clearing without moving the camera", async () => {
+  const stage = await createStage(listeningCanvas().canvas, { onError: vi.fn() });
+  stage.setTree(OREGON_WHITE_OAK);
+  flushRaf();
+  const camera = stage.orbit();
+  const map = new Uint8Array(4);
+  stage.setTrunkCarving(map, 1, 2, 3, 1.2, 0.75, 0.25);
+  expect(state.carve).toHaveBeenCalledExactlyOnceWith(map, 1, 2, 3, 1.2, 0.75, 0.25);
+  expect(flushRaf()).toBe(1);
+  expect(stage.trunkAt(2)).toEqual({ x: 1, z: 2, radius: 0.2 });
+  stage.clearTrunkCarving();
+  expect(state.clear).toHaveBeenCalledOnce();
+  expect(flushRaf()).toBe(1);
+  expect(stage.orbit()).toBe(camera);
+  stage.dispose();
+});
 
 it("schedules zero idle rAF callbacks when calm and runs continuously only while wind > 0", async () => {
   const canvas = {
