@@ -154,3 +154,24 @@ invocation reads the latest request in `incoming_messages` on stdin.
 On `{"type":"gift_session_done"}` the handler returns a `finish` decision
 with outcome `resolved` and symptom `gift_planted`. Only the gift API can
 commit a planting.
+
+## Print a gift and check a portrait
+
+Build the field package once with `npm run build`. Mint to a new private
+path with `npm run gift:mint -- --out /tmp/card.svg` or use an `.html`
+extension for the print page. Print on A6 at actual size. Each mint reserves
+a different clearing. The card and terminal QR contain the redemption link.
+Use `--server` for the API origin and `--base` for the recipient-facing
+HTTPS site if the origins differ. Run `node --test scripts/test-gift-card.mjs`
+to decode both printable formats without minting a live gift.
+
+The Face step loads a same-origin MediaPipe model and Wasm runtime.
+Choose a clear portrait with one face, roughly facing the camera. Drag and
+zoom to reframe the alignment. The original stays local. The processed
+relief and rendered postcard are public after planting and may be recognizable.
+
+For the scripted local check set `GIFT_URL` to a fresh local link and
+`GIFT_PHOTO` to a portrait file, then run `npm run test:gift` in a private
+shell. It plants that gift. Set `GIFT_PHONE_URL` to a second fresh link
+and optionally `GIFT_PHONE_PHOTO` to a different portrait to check phone
+layouts. Keep `GIFT_STILLS_DIR` in the ignored evidence directory.
