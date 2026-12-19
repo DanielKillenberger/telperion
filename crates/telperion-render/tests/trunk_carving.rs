@@ -179,12 +179,16 @@ fn a_forest_tree_carries_its_carving_at_mid_and_hero_and_its_neighbour_none() {
             ..Default::default()
         });
         let carved = forest
-            .add_tree_with_recipe(
-                &tree,
-                family.clone(),
-                TreePlacement::new(Vec3::ZERO, PLACED_YAW),
-            )
+            .add_tree_streaming(&tree, &family, TreePlacement::new(Vec3::ZERO, PLACED_YAW))
             .unwrap();
+        if tier == ForestTier::Hero {
+            assert!(forest
+                .wanted_heroes(&camera, (SIDE, SIDE))
+                .contains(&carved));
+            forest
+                .submit_hero_mesh(carved, std::sync::Arc::new(mesh::drawn(&family).unwrap()))
+                .unwrap();
+        }
         let neighbour = forest
             .add_tree_with_recipe(
                 &tree,

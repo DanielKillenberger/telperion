@@ -29,7 +29,9 @@ export function FaceStep({ stage, face, onFace, onBack, onNext }: {
   stage: Stage; face: Face | null; onFace: (face: Face) => void; onBack: () => void; onNext: () => void;
 }) {
   const [photo, setPhoto] = useState<Photo | null>(null);
-  const [placement, setPlacement] = useState<Placement>(face?.placement ?? PLACEMENT);
+  const [placement, setPlacement] = useState<Placement>(() => face?.placement ?? {
+    ...PLACEMENT, size: Math.min(1.4, Math.max(0.35, 2.3 * stage.radiusAt(PLACEMENT.height))),
+  });
   const [map, setMap] = useState<Uint8Array | null>(face?.map ?? null);
   const [problem, setProblem] = useState<string | null>(null);
   const cropRef = useRef<HTMLCanvasElement | null>(null);

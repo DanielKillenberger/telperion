@@ -21,13 +21,13 @@ const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() =>
 /** Where the face sits as the person sets it: centre height and size in
  *  metres, angle round the trunk in radians, style 0 carved to 1 burned. */
 export interface Placement { height: number; angle: number; size: number; style: number }
-export const PLACEMENT: Placement = { height: 1.3, angle: 0, size: 0.75, style: 0.35 };
+export const PLACEMENT: Placement = { height: 1.3, angle: 1.1, size: 0.75, style: 0.12 };
 
 /** The renderer's window for a placement on a bole of `radius`: the face
- *  about four fifths as wide as it is tall, however thick the trunk. */
+ *  nearly square when unrolled, however thick the trunk. */
 export function carvingOf(p: Placement, radius: number): Carving {
   const yMin = Math.max(0.05, p.height - p.size / 2);
-  const halfAngle = Math.min(2.6, Math.max(0.2, (0.8 * p.size) / (2 * Math.max(radius, 0.02))));
+  const halfAngle = Math.min(2.6, Math.max(0.2, (0.98 * p.size) / (2 * Math.max(radius, 0.02))));
   return {
     yMin, yMax: yMin + p.size, yaw: p.angle, halfAngle,
     relief: 1 - 0.75 * p.style, burn: 0.2 + 0.8 * p.style,
@@ -127,7 +127,7 @@ export class Stage {
     // On a tall screen the view is narrower and the sheet covers its lower
     // half: stand back a little and look below the face to lift it clear.
     const tall = this.canvas.height > this.canvas.width;
-    const distance = Math.max(1.4, p.size * 2.6 + trunk.radius * 2) * (tall ? 1.5 : 1);
+    const distance = Math.max(0.65, p.size * 1.95 + trunk.radius) * (tall ? 1.65 : 1);
     const lift = tall ? 0.22 * distance : 0;
     const target: Point = [trunk.x, p.height - lift, trunk.z];
     const eye: Point = [target[0] + distance * Math.cos(p.angle), p.height - lift + distance * 0.12,
