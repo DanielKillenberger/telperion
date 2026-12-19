@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pill } from "./Live";
+import type { View } from "@telperion/render";
+import type { Orbit } from "@telperion/render/orbit";
+import { publish, publishing } from "../publish";
+import { captureStageThumbnail, type ThumbnailStage } from "../thumbnail";
+import { createPublishLifecycle, pill } from "./Live";
 import { answer, connect, encode, mcpUrl, prompt, type Open, type Status } from "./mcp-client";
 import { fakeStudio } from "./testing";
 import type { Call, Created } from "../../../workers/mcp/src/protocol";
@@ -227,5 +231,98 @@ describe("MCP client", () => {
     expect(log.order).toEqual(["apply AI · edit"]);
     expect(sent.filter(s => s !== "ping")).toEqual([]);
     expect(statuses.at(-1)).toEqual({ kind: "offline", reason: "disconnected" });
+  });
+
+  it("aborts an in-flight publish on unexpected offline disconnect, restores stage, prevents upload, and releases the lock (S6)", async () => {
+    const { host } = fakeStudio();
+    const { open, wire } = wired();
+    const lifecycle = createPublishLifecycle();
+    const statuses: Status[] = [];
+
+    const userOrbit: Orbit = { target: [0, 2, 0], yaw: 1.2, elevation: 0.2, distance: 6, closest: 0.5, furthest: 80 };
+    const heroOrbit: Orbit = { target: [0, 6, 0], yaw: 0.4, elevation: 0.3, distance: 20, closest: 1, furthest: 160 };
+    let orbit: Orbit | null = userOrbit;
+    let view: View = "bare";
+    let resolveCapture: (() => void) | null = null;
+    const fakeCanvas = {
+      width: 1200,
+      height: 800,
+      ownerDocument: {
+        createElement: () => ({
+          width: 0,
+          height: 0,
+          getContext: () => ({
+            imageSmoothingEnabled: false,
+            imageSmoothingQuality: "low",
+            globalCompositeOperation: "source-over",
+            fillStyle: "",
+            drawImage: () => {},
+            getImageData: () => ({ data: new Uint8ClampedArray([120, 180, 220, 255, 60, 90, 40, 255]) }),
+            fillRect: () => {},
+          }),
+          toBlob: (cb: (b: Blob | null) => void, type: string) => cb(new Blob([new Uint8Array(12_000)], { type })),
+        }),
+      },
+    } as unknown as HTMLCanvasElement;
+
+    const stage: ThumbnailStage = {
+      orbit: () => orbit,
+      look: next => { orbit = next; },
+      frame: () => { orbit = heroOrbit; },
+      setView: next => { view = next; },
+      capture: async <T>(read: (c: HTMLCanvasElement) => T) =>
+        await new Promise<T>(resolve => {
+          resolveCapture = () => resolve(read(fakeCanvas));
+        }),
+    };
+
+    const job = vi.fn(async () => ({ buildMs: 30 })) as unknown as typeof import("../trees").libraryJob;
+    const upload = vi.fn(async () => new Response(JSON.stringify({ id: "t-1", url: "/?tree=t-1" }), {
+      status: 201,
+      headers: { "content-type": "application/json" },
+    })) as unknown as typeof fetch;
+
+    host.send = fields => lifecycle.run(signal =>
+      publish(host.tools.params(), fields, "", signal, {
+        capture: async captureSignal => ({
+          blob: await captureStageThumbnail(stage, {
+            canvas: fakeCanvas,
+            currentView: view,
+            signal: captureSignal,
+            visibility: null,
+          }),
+          buildMs: 35,
+        }),
+        job,
+        send: upload,
+        origin: "https://telperion.test",
+      }),
+    );
+
+    lifecycle.connect(created, host, s => statuses.push(s), open);
+    wire().onopen!();
+    wire().onmessage!({
+      data: JSON.stringify(call("publish_to_library", {
+        common_name: "Beech", author: "ada", licence: "CC0", confirm: true,
+      }, "pub-1")),
+    });
+
+    await vi.waitFor(() => expect(resolveCapture).not.toBeNull());
+    expect(publishing()).toBe(true);
+    expect(view).toBe("whole");
+
+    // Unexpected WebSocket drop transitions to offline mid-capture.
+    wire().onclose!({ code: 1006 });
+
+    await vi.waitFor(() => expect(publishing()).toBe(false));
+    expect(statuses.at(-1)).toEqual({ kind: "offline", reason: "disconnected" });
+    expect(view).toBe("bare");
+    expect(orbit).toEqual(userOrbit);
+
+    // Late frame after disconnect does not trigger validation or upload.
+    resolveCapture!();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(job).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
   });
 });
