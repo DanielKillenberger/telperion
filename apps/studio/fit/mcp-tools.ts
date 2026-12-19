@@ -138,7 +138,7 @@ export function state(host: Host) {
   const { steps, head } = host.live();
   const params = host.tools.params();
   const tree = sourceTree(params);
-  const edited = changes({ ...params, family: params.preset }, params);
+  const edited = changes({ ...params, family: params.preset }, params, host.patchRows);
   const count = Object.keys(edited).length;
   const { published: _, notes, sources, citations, ...metadata } = host.draft();
   const base_name = params.library?.name ?? tree?.name ?? "Custom tree";

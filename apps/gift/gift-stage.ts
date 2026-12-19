@@ -118,6 +118,14 @@ export class Stage {
     this.frameTree();
   }
 
+  /** The recipient always returns to the whole, uncarved tree after inspection. */
+  designView() {
+    this.uncarve();
+    this.renderer.setScene("{}");
+    if (this.view !== "whole") this.setView("whole");
+    else this.frameTree();
+  }
+
   look(orbit: Orbit) {
     this.orbit = orbit;
     this.place();

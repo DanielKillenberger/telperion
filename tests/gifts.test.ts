@@ -158,13 +158,15 @@ describe("designing in words", () => {
     const gift = await minted(lib);
     const first = await (await lib.call("gifts/" + gift.token)).json();
     const design = { species: "japanese-maple", age: 500,
-      rows: [{ path: "/material/barkRed", value: 7 }, { path: "/traits/wood/density", value: 1 },
+      rows: [{ path: "/age", value: 500 }, { path: "/skeleton/seed", value: 99 },
+        { path: "/canopy/clumpSystemOrder", value: 1e20 }, { path: "/material/barkRed", value: 7 }, { path: "/traits/wood/density", value: 1 },
         { path: "/element/lobeCount", value: 4.6 }, { path: "/canopy/size", value: "big" }] };
     const designed = await (await draft(lib, gift.token, { design, revision: 0, clue: "Rot im Tal." })).json();
     expect(designed).toMatchObject({ species: "japanese-maple", clue: "Rot im Tal.", seed: first.seed });
     const maple = CATALOGUE.find(e => e.id === "japanese-maple")!.family;
     expect(designed.family.age).toBe(maple.age);
     expect(designed.family.material.barkRed).toBe(maple.material.barkRed);
+    expect(designed.family.canopy.clumpSystemOrder).toBe(maple.canopy.clumpSystemOrder);
     expect(designed.family.canopy.size).toBe(maple.canopy.size);
     expect(designed.family.element.lobeCount).toBe(5);
     expect((await draft(lib, gift.token, { revision: 1, carving })).status).toBe(200);

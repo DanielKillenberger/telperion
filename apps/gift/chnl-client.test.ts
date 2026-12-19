@@ -97,3 +97,20 @@ it("gives the visual turn 240 seconds", async () => {
     session.close();
   } finally { vi.useRealTimers(); }
 });
+
+it("keeps age and seed out of the patch list and refuses a session code in a clue", async () => {
+  for (const path of ["/skeleton/seed", "/age"]) {
+    const update = { type: "gift_design_update", requestId: "r", rows: [{ path, value: 500 }] };
+    expect(() => designUpdate(JSON.stringify(update), "r")).toThrow("no usable changes");
+  }
+  const { relay, client, session } = await connect(16);
+  const pending = client.ask(gift, "oak", { url: "https://telperion.killenberger.com/mcp", sessionCode: "ABCD-1234" });
+  const envelope = session.decrypt(relay.frames.shift()!);
+  if (envelope.type !== "msg") throw Error();
+  const update = { type: "gift_design_update", requestId: JSON.parse(envelope.text).requestId,
+    age: 24, clue: "abcd I234" };
+  relay.deliver(session.encrypt({ type: "msg", text: JSON.stringify(update), id: "r", sent_at: new Date().toISOString() }));
+  await expect(pending).rejects.toThrow("private session details");
+  client.close();
+  session.close();
+});

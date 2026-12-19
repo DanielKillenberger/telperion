@@ -51,10 +51,10 @@ export function groupCounts(rows: readonly {group: string}[]) {
   return [...counts].map(([name,count]) => ({name,count}));
 }
 
-export function changes(before: GrowerParams, after: GrowerParams) {
+export function changes(before: GrowerParams, after: GrowerParams, catalogue = live) {
   const a = toFamily(before), b = toFamily(after);
   const patch: Patch = {};
-  for (const {path} of live) {
+  for (const {path} of catalogue) {
     const value = readRow(b,path);
     if (value !== readRow(a,path)) patch[path] = value ?? null;
   }
@@ -98,9 +98,9 @@ export function applyPatch(base: GrowerParams, patch: Patch, source?: string | C
   return { params:{...base,family}, rows };
 }
 
-export function branch(history: Step[], head: number, params: GrowerParams, note: string, rows: Citations = {}): Step {
+export function branch(history: Step[], head: number, params: GrowerParams, note: string, rows: Citations = {}, catalogue = live): Step {
   const parent = history[head];
-  const set = parent ? changes(parent.params, params) : {};
+  const set = parent ? changes(parent.params, params, catalogue) : {};
   const inherited = parent?.params.preset === params.preset ? {...parent.rows} : {};
   for (const key of Object.keys(set)) delete inherited[key];
   return { event:"iter", iter:history.length, parent:parent?.iter ?? null,

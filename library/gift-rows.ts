@@ -48,11 +48,13 @@ export function designWindow(path: string): [number, number] | undefined {
  *  design window, or of the wrong type, is dropped, never moved inside. */
 export function admitDesign(path: string, raw: unknown): number | boolean | null {
   const row = designRows.get(path);
-  if (!row) return null;
+  // Studio changes the two brief fields only through set_tree_basics.
+  if (!row || path === "/age" || path === "/skeleton/seed") return null;
   const p = row.parameter;
   if (p.kind === "switch") return raw === true || raw === 1 ? true : raw === false || raw === 0 ? false : null;
   if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
   const whole = p.kind === "count" ? Math.round(raw) : raw;
+  if (p.kind === "count" && !Number.isSafeInteger(whole)) return null;
   return admit(p, whole) === whole ? whole : null;
 }
 

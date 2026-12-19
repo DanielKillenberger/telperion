@@ -126,7 +126,7 @@ function visual(connection = mcp, update = final, flags = [], extra = {}) {
       const fs = require("node:fs"), args = process.argv.slice(2);
       const file = key => args[args.indexOf(key) + 1];
       fs.writeFileSync(${JSON.stringify(report)}, JSON.stringify({
-        args, env: Object.keys(process.env), home: process.env.CODEX_HOME,
+        args, env: Object.keys(process.env), home: process.env.CODEX_HOME, isolated: process.env.HOME,
         cwd: process.cwd(), files: fs.readdirSync("."), prompt: fs.readFileSync(0, "utf8"),
         schema: JSON.parse(fs.readFileSync(file("--output-schema"), "utf8")),
       }));
@@ -156,7 +156,8 @@ it("runs only the configured Codex in an empty directory with bounded conversati
   const { called, output } = visual();
   expect(JSON.parse(JSON.parse(output).reply)).toEqual({ ...final, reply: "A birch." });
   expect(called.files).toEqual([]);
-  expect(called.env.sort()).toEqual(["CODEX_HOME", "PATH"]);
+  expect(called.env.sort()).toEqual(["CODEX_HOME", "HOME", "PATH"]);
+  expect(called.cwd).toBe(join(called.isolated, "work"));
   expect(called.home).toBe("/dedicated");
   expect(called.args.slice(0, 7)).toEqual(["exec", "--model", "gpt-6.3-astra", "--sandbox", "read-only",
     "--ephemeral", "--skip-git-repo-check"]);
@@ -175,7 +176,7 @@ it("rejects untrusted endpoints and codes before spawning and checks the final J
   }
   for (const sessionCode of ["abcd-1234", "ABCD-1234\n", "ABCD-123", "--model", null])
     expect(visual({ ...mcp, sessionCode })).toMatchObject({ status: 1, called: null });
-  for (const wrong of [{ age: 90 }, { requestId: "other" }, { clue: mcp.sessionCode },
+  for (const wrong of [{ age: 90 }, { requestId: "other" }, { clue: mcp.sessionCode }, { reply: "ABCD-I234" },
     { rows: [{ path: "/traits/wood/rhoDry", value: 400 }] }])
     expect(visual(mcp, { ...final, ...wrong }).status).toBe(1);
 });

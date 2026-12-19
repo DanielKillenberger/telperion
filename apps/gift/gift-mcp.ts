@@ -1,12 +1,12 @@
 import { presetById } from "telperion";
 import { presetToParams, toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
-import { AGE_RANGE, DEFAULT_SPECIES, DESIGN_ROWS, readRow, speciesId, type Design } from "../../library/gift-rows";
+import { AGE_RANGE, DEFAULT_SPECIES, DESIGN_ROWS, speciesId, type Design } from "../../library/gift-rows";
 import { validateFamily } from "../../library/schema";
 import { EMPTY } from "../studio/fit/draft";
 import { encode, connect, mcpUrl, startSession } from "../studio/fit/mcp-client";
 import { STEPS, type Host } from "../studio/fit/mcp-tools";
-import { branch, type Step } from "../studio/fit/tools";
+import { branch, changes, type Step } from "../studio/fit/tools";
 import { sourceTree } from "../studio/trees";
 import type { GiftState } from "./gift-api";
 import type { Stage } from "./gift-stage";
@@ -31,12 +31,9 @@ function preset(id: string, seed: number) {
 function design(params: GrowerParams): Design {
   const species = sourceTree(params)?.id;
   if (!species) throw Error("Unknown preset");
-  const rows = [];
-  for (const { path } of patchRows) {
-    if (path === "/age" || path === "/skeleton/seed") continue;
-    const value = readRow(params.family, path);
-    if (value !== readRow(params.preset, path)) rows.push({ path, value: value ?? null });
-  }
+  const rows = Object.entries(changes({ ...params, family: params.preset }, params, patchRows))
+    .filter(([path]) => path !== "/age" && path !== "/skeleton/seed")
+    .map(([path, value]) => ({ path, value }));
   return { species, seed: params.seed, age: params.family.age, fromPreset: true, rows };
 }
 
@@ -65,7 +62,7 @@ export function giftHost(stage: Stage, gift: GiftState) {
       head: () => head, params,
       async apply(next, rows, note = "Gift edit") {
         show(next);
-        steps.push(branch(steps, head, next, note, rows));
+        steps.push(branch(steps, head, next, note, rows, patchRows));
         head = steps.length - 1;
       },
       async revert(step) {
@@ -88,8 +85,17 @@ export function giftHost(stage: Stage, gift: GiftState) {
   return {
     host,
     active: () => active,
-    begin() { active = true; edited = false; },
-    finish() { active = false; return edited ? design(params()) : null; },
+    begin() {
+      stage.uncarve();
+      active = true;
+      edited = false;
+    },
+    finish() {
+      if (!active) return null;
+      active = false;
+      stage.designView();
+      return edited ? design(params()) : null;
+    },
   };
 }
 
@@ -142,7 +148,6 @@ export function giftRelay(stage: Stage, gift: GiftState, busy: (message: string)
     close() {
       controller.abort();
       adapter.finish();
-      if (stage.view !== "whole") stage.setView("whole");
     },
   };
 }

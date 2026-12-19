@@ -85,8 +85,10 @@ export function join(url: string, disconnected: () => void): Promise<Designer> {
           if (!pending) return;
           const answer = designUpdate(envelope.text, pending.requestId);
           if (!answer) return;
-          if (pending.code && [answer.reply, answer.clue].some(text =>
-            text.toUpperCase().replace(/[^A-Z0-9]/g, "").includes(pending!.code!.replace("-", ""))))
+          const compact = (text: string) =>
+            text.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0");
+          const code = pending.code && compact(pending.code);
+          if (code && [answer.reply, answer.clue].some(text => compact(text).includes(code)))
             throw new GiftError("The designer returned private session details. Try again.", 422);
           clearTimeout(timer);
           pending.resolve(answer);

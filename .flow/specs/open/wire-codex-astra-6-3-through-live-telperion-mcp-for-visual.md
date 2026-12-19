@@ -60,4 +60,4 @@ model, offline mode and loopback access. Disable transcript forwarding.
 The server rebuilds a live turn from the preset so resets persist even when
 the species is unchanged. The renderer and public relay protocol stay unchanged.
 
-See the [verification summary](../evidence/wire-codex-astra-6-3-through-live-telperion-mcp-for-visual/SUMMARY.md).
+See the [verification summary](../../evidence/wire-codex-astra-6-3-through-live-telperion-mcp-for-visual/RESULT.md).

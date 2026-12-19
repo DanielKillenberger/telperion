@@ -113,12 +113,11 @@ function GiftPage({ token }: { token: string }) {
         if (map && !gone) stage.renderer.setTrunkCarving(map, c.yMin, c.yMax, c.yaw, c.halfAngle, c.relief, c.burn);
       }
     })();
-    return () => { gone = true; closeRelay(); designer.current?.close(); stage?.dispose(); stageRef.current = null; };
+    return () => { gone = true; closeRelay(); designer.current?.close(); stageRef.current?.dispose(); stageRef.current = null; };
   }, [token]);
 
   async function connect() {
     if (designer.current) return designer.current;
-    setBusy("Connecting to your tree designer…");
     const direct = invite;
     invite = null;
     const session = direct !== null ? { mode: "chnl" as const, channelUrl: direct } : await startSession(token);
@@ -139,6 +138,7 @@ function GiftPage({ token }: { token: string }) {
 
   async function design(words?: string) {
     if (!gift || busy) return false;
+    setBusy("Connecting to your tree designer…");
     try {
       const client = await connect();
       const stage = stageRef.current!;
@@ -165,7 +165,18 @@ function GiftPage({ token }: { token: string }) {
       return true;
     } catch (e) {
       closeRelay();
-      if (gift.family) stageRef.current?.show(gift.family);
+      const stage = stageRef.current;
+      if (gift.family) stage?.show(gift.family);
+      else if (stage?.stats) {
+        // A failed first edit has no saved tree to redraw. Open a clean meadow.
+        stage.dispose();
+        stageRef.current = null;
+        try {
+          const empty = await Stage.open(stage.canvas);
+          if (canvasRef.current) stageRef.current = empty;
+          else empty.dispose();
+        } catch (error) { setGpu(String(error)); }
+      }
       if (!designer.current) setDisconnected(true);
       setReply(e instanceof GiftError ? e.message : "The tree could not grow. Try again.");
       if (e instanceof GiftError && e.status === 409) location.reload();
@@ -207,7 +218,7 @@ function GiftPage({ token }: { token: string }) {
               {saveError && <div className="gift-busy" role="alert">{saveError}</div>}
               <div inert={!!busy}>
                 <FaceStep stage={stageRef.current!} face={face} onFace={setFace}
-                  onBack={() => setStep("design")} onNext={finishCarving} />
+                  onBack={() => { stageRef.current!.designView(); setStep("design"); }} onNext={finishCarving} />
               </div>
             </>
           : <PlantStep token={token} gift={gift} stage={stageRef.current!}

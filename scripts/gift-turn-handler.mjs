@@ -84,8 +84,9 @@ function checked(update, request, { admitDesign, speciesId, AGE_RANGE }) {
   if (type !== "gift_design_update" || requestId !== request.requestId || !species ||
       !Number.isInteger(age) || age < AGE_RANGE[0] || age > AGE_RANGE[1] ||
       typeof newSpecimen !== "boolean" || !Array.isArray(rows)) throw Error();
+  const compact = text => text.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0");
   const clean = (text, limit) => {
-    if (typeof text !== "string" || text.toUpperCase().replace(/[^A-Z0-9]/g, "").includes(request.mcp.sessionCode.replace("-", "")))
+    if (typeof text !== "string" || compact(text).includes(compact(request.mcp.sessionCode)))
       throw Error();
     const result = text.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, limit);
     if (!result) throw Error();
@@ -123,6 +124,7 @@ async function visual(request, history, flags) {
   try {
     const cwd = join(dir, "work"), output = join(dir, "answer.json"), format = join(dir, "schema.json");
     mkdirSync(cwd);
+    env.HOME = dir;
     writeFileSync(format, JSON.stringify(schema));
     const result = spawnSync(bin, [
       "exec", "--model", model, "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check",
