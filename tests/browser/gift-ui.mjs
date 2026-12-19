@@ -21,7 +21,10 @@ async function open() {
       export class Stage {
         static async open() {
           window.opens++;
-          await new Promise(resolve => window.ready = resolve);
+          await new Promise((resolve, reject) => {
+            window.ready = resolve;
+            window.refuse = () => reject(Error("No suitable graphics adapter found"));
+          });
           return new Stage();
         }
         dispose() { window.disposals++; }
@@ -60,6 +63,11 @@ try {
   await page.getByText("Preparing 3D forest…").waitFor();
   const spinner = () => page.locator(".gift-busy").evaluate(el => el.getAnimations({ subtree: true }).length);
   assert.ok(await spinner());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(await spinner(), 0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  assert.ok(await page.locator(".gift-chips").evaluate(strip =>
+    strip.scrollWidth > strip.clientWidth && new Set([...strip.children].map(b => b.offsetTop)).size === 1));
   const prompt = page.getByRole("textbox");
   await prompt.fill("An oak");
   const grow = page.getByRole("button", { name: "Grow", exact: true });
@@ -92,6 +100,17 @@ try {
     if (first !== "unmount") await page.getByText("Unknown gift").waitFor();
     if (first !== "stage") await page.evaluate(() => window.ready());
     await page.waitForFunction(() => window.disposals === 1);
+    await page.close();
+  }
+  for (const status of ["draft", "planted"]) {
+    const { page, gift } = await open();
+    gift.resolve({ json: { status, family: { age: 12 }, id: "tree", turnsLeft: 99 } });
+    await page.getByText("Preparing 3D forest…").waitFor();
+    if (status === "planted") await page.getByText("Your tree", { exact: true }).waitFor();
+    else assert.ok(await page.getByRole("button", { name: /Next:/ }).isDisabled());
+    await page.evaluate(() => window.refuse());
+    await page.locator(".gpu-help").waitFor();
+    assert.equal(await page.locator(".gift-card, .gift-busy").count(), 0);
     await page.close();
   }
   assert.deepEqual(errors, []);

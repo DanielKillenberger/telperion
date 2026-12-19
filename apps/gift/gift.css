@@ -110,6 +110,7 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflo
 @media (min-width: 900px) {
   .gift-steps, .gift-busy:not(.gift-opening) { left: calc((100% - 420px) / 2); max-width: calc(100% - 480px); }
   .gift-design .gift-toggle, .gift-design button span:last-child { display: none; }
+  .gift-face .gift-row button { padding-inline: 10px; }
 }
 @media (width < 900px) {
   .gift-steps { top: max(8px, env(safe-area-inset-top)); padding: 3px; }
