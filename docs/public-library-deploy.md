@@ -36,7 +36,7 @@ npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true --ip 0.0.0.0 --local
 NODE_TLS_REJECT_UNAUTHORIZED=0 npm run gift:mint -- --server https://localhost:8788 --base https://<LAN address>:8788
 ```
 
-D1 keeps only the gift token’s SHA-256. Each gift has 15 saved design changes. Choose how the designer connects before handing out the link.
+D1 keeps only the gift token’s SHA-256. Each gift has 100 saved design changes. Choose how the designer connects before handing out the link.
 
 - **CHNL Mode A.** Set the Pages secret `CHNL_PLATFORM_TOKEN` to the desk’s partner caller token (`pk_` prefix) and set `CHNL_PLATFORM_DESK` to its desk ID. Use the [gift runner configuration](gift-agent.md) with a dedicated Codex home, disabled console transcripts and no transcript sinks. Neither credential belongs in the site bundle. On the first prompt or Reconnect, `POST /api/gifts/:token/session` dispatches to `https://platform.chnl.dev/v1/sessions` with customer ID `gift:<id>` and a fixed summary. Pages returns the ready two-peer invite with `Cache-Control: no-store`. Never log response bodies or persist platform invites, including their fragments.
 - **Direct channel.** Leave the platform token unset. To attach a two-peer CHNL invite to a gift, send `PATCH /api/admin/gifts/:id/channel` with the `ADMIN_TOKEN` bearer and JSON `{"channelUrl":"<invite>"}`. This stores the direct invite in D1 until cleared with `{"channelUrl":null}` or planted. Replace it after the channel closes. For a single browser visit, append `#chnl=<URL-encoded invite>` to a trusted gift link. This overrides session dispatch and the page removes the fragment from history. Treat the complete link as a secret.

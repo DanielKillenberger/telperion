@@ -2,7 +2,7 @@
  * GIFT TREES
  *
  * An admin mints a one-time token for one of the valley's 16 reserved
- * clearings. Its holder designs a tree in words (at most 15 turns), puts
+ * clearings. Its holder designs a tree in words (at most 100 turns), puts
  * a carved face on its trunk and plants it once; from then on the tree
  * is read-only and grows in /landscape for everyone. Only the token's
  * SHA-256 is stored, the designed family is the server's own (a planter
@@ -17,7 +17,7 @@ import { webpSize } from "./gift-webp";
 import { admin, loopback, type Env } from "./publish";
 import { Refusal, validateFamily } from "./schema";
 
-export const MAX_TURNS = 15;
+export const MAX_TURNS = 100;
 export const GIFT_SLOTS = 16;
 export const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const NO_STORE = { "Cache-Control": "no-store" };

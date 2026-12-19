@@ -33,25 +33,28 @@ export function PlantStep({ token, gift, stage, face, onBack, onPlanted }: {
     }
   };
 
-  return <section className="gift-card" aria-labelledby="plant-title">
-    <h1 id="plant-title">Plant it in the forest</h1>
-    {!ready && <p className="gift-problem">Design your tree and add your face before planting.</p>}
-    <label className="gift-field">Your name (optional)
-      <input value={name} maxLength={40} onChange={e => setName(e.target.value)} autoComplete="given-name" /></label>
-    <label className="gift-field">A dedication (optional)
-      <textarea value={dedication} maxLength={280} rows={2} onChange={e => setDedication(e.target.value)} /></label>
-    <label className="gift-check">
-      <input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} />
-      I understand planting is permanent: the tree and its face can’t be changed afterwards,
-      and anyone visiting the valley may pass it.
-    </label>
-    {problem && <p className="gift-problem" role="alert">{problem}</p>}
-    <div className="gift-row">
-      <button onClick={onBack} disabled={busy}>Back</button>
-      <button className="gift-primary" disabled={!ready || !sure || busy} onClick={plant}>
-        {busy ? "Planting…" : "Plant my tree in the forest"}</button>
-    </div>
-  </section>;
+  return <>
+    {busy && <div className="gift-busy" role="status">Planting…</div>}
+    <section className="gift-card gift-plant" aria-labelledby="plant-title">
+      <h1 id="plant-title">Plant it in the forest</h1>
+      {!ready && <p className="gift-problem">Design your tree and add your face before planting.</p>}
+      <label className="gift-field">Your name (optional)
+        <input value={name} maxLength={40} onChange={e => setName(e.target.value)} autoComplete="given-name" /></label>
+      <label className="gift-field">A dedication (optional)
+        <textarea value={dedication} maxLength={280} rows={2} onChange={e => setDedication(e.target.value)} /></label>
+      <label className="gift-check">
+        <input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} />
+        I understand planting is permanent: the tree and its face can’t be changed afterwards,
+        and anyone visiting the valley may pass it.
+      </label>
+      {problem && <p className="gift-problem" role="alert">{problem}</p>}
+      <div className="gift-row">
+        <button onClick={onBack} disabled={busy}>Back</button>
+        <button className="gift-primary" disabled={!ready || !sure || busy} onClick={plant}>
+          {busy ? "Planting…" : "Plant my tree in the forest"}</button>
+      </div>
+    </section>
+  </>;
 }
 
 export function Certificate({ gift }: { gift: GiftState }) {

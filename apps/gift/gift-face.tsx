@@ -128,11 +128,11 @@ export function FaceStep({ stage, face, onFace, onBack, onNext }: {
       <Slider label="Size" min={0.35} max={1.4} step={0.01} value={placement.size} onChange={set("size")} />
       <Slider label="Style" min={0} max={1} step={0.01} value={placement.style} onChange={set("style")}
         ends={["Carved", "Wood-burned"]} />
-      <button className="gift-look" onClick={() => stage.focusTrunk(placement)}>Look at the face</button>
     </div>}
     {problem && <p className="gift-problem" role="alert">{problem}</p>}
     <div className="gift-row">
       <button onClick={onBack}>Back</button>
+      {map && <button className="gift-look" onClick={() => stage.focusTrunk(placement)}>Look at the face</button>}
       <button className="gift-primary" disabled={busy || !map || face?.map !== map} onClick={onNext}>Next: plant it</button>
     </div>
   </section>;

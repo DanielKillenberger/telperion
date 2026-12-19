@@ -24,7 +24,7 @@ comma-separated `GIFT_ALLOWED_MCP_URLS` entries ending in `/mcp`.
 Loopback HTTP requires `--allow-local-mcp` or `ALLOW_LOCAL_MCP=1`.
 
 Pages validates proposed changes and saves
-the draft against its revision. A gift has 15 design turns across all sessions.
+the draft against its revision. A gift has 100 design turns across all sessions.
 Planting is permanent.
 
 ## Try it without a runner
