@@ -74,3 +74,9 @@ The operator selected Main Codex Astra 6.3 for implementation and Gemini 4 Neon 
 ## Friction
 
 The first photo selection triggered a Vite reload while it optimized MediaPipe, costing a 30 s timeout. Warming that local server before capture resolved it. No product change needed.
+
+## Operator addendum · Save without public planting
+
+9. Show that the draft is saved. Let the recipient choose public valley planting (default) or an unlisted Studio link only. Both choices permanently lock the tree and face. Confirmation describes who can see the result.
+10. Migration 0003 adds checked in_landscape with default 1. The plant request accepts optional boolean inLandscape. False excludes the saved tree from the valley feed and both valley URLs. The ID endpoint and certificate retain the Studio link, carving and snapshot. Hide the valley clue and link for unlisted saves.
+11. Exercise both paths with API tests. Inspect the final choice and unlisted certificate on both phones and desktop.
