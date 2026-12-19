@@ -118,3 +118,22 @@ Every fillet cluster now retains the tip flag in bit 31 alongside up to 31 span 
 The earlier gate's retry marker points to the six known local failures as well as the repaired tests. Archived the marker under ignored raw evidence before the fresh full run so the failed-set shortcut cannot prevent the complete suite from running. No filters or test exclusions were added.
 
 After the corrected root turn, the full run reported stale mesh hashes in fluting_dormancy_tests.rs and retire_bit_identity.rs. Regenerated with their own hash routines. Nine age-20 mesh digests changed. Eleven zero-fluting catalogue entries changed only in curve, wood and bounds/motion. Every foliage and organ hash and all Date Palm hashes were unchanged. Both tests passed against the new values, as did both guards. No executable change accompanied this refresh.
+
+## Final local verification
+
+The host reported independent round-four visual QA acceptance of all 11 retunes. The unchanged catalogue inputs, canonical tables and generated TypeScript checks are recorded above. This integration also passed both guards, the focused fillet packing and live palm comparisons, C++ smoke, 8 FFI tests and 12 material tests. The package build measured 1,337,594 bytes of Wasm and 15,973 bytes of Three.js. The historical space_hash example is absent. The exhaustive retire_bit_identity pins provide field-level hashes.
+
+The four-thread 8 GiB full gate on 48ea8c152 completed the Rust pool in 1,202 s against 1,560 s, with 1,452 passed, 8 failed and 67 skipped. The two stale hash tests passed after the test-only refresh 5eb4ba505. Core without default features passed 196 tests with four ignored. The full gate returned nonzero. The remaining six failures are exactly the same six as on the pristine 9a8fd210c RTX build. No assertion was removed or threshold changed for them.
+
+| RTX check | 9a8fd210c | Final controls |
+|---|---|---|
+| Oak mean / p95 | 3.038469 / 13 | 3.034062 / 13 |
+| Mid draws | 15 | 15 |
+| Lower lobe | 0.82 | 0.82 |
+| Backlit petals | 200.5, 204.5, 190.5 | 200.6, 204.5, 190.5 |
+| Oak at 25% prefix | 0.07065 / 0.05346 | 0.07064 / 0.05346 |
+| Thinning | 0.0513 / 0.0390 | 0.0513 / 0.0390 |
+
+A separate clean archive of 5eb4ba505 with only pipeline/roots.rs replaced by the prior version exactly matched all six original measurements. This isolates the small pixel differences above to the corrected root turn. The final build retains the winding correction. Neither the independent archive nor the no-turn comparison was used to count passes.
+
+Node passed 676 tests in 61 files. The gate reported successful Wasm, tune, Node and package suites.
