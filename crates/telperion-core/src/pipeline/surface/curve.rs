@@ -196,8 +196,8 @@ pub(crate) fn traced_with_extra(
     let mut out = rows(height, params, extra)?;
     let height = out.height;
     let has_aerial = tree.roots.iter().any(|r| r.bearer.is_some());
-    // Direct foliage needs its wood even when the wood is thin. These
-    // skeletal runs retain their curved tangents and are never twig pins.
+    // Retain every direct foliage support below the wood floor. Only
+    // bends that would expose a rigid spray need straight framing.
     let mut stems = tree
         .bearing_edges()
         .filter(|&i| tree.nodes[i].kind != crate::tree::NodeKind::Twig)

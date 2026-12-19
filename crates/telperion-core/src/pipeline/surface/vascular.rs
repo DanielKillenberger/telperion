@@ -114,7 +114,7 @@ pub(super) fn prepare(
             &mut segments,
             &mut frame,
             seed(tree, paths, parent),
-            |i| paths.straight_into(id, i),
+            paths.straight_edges(id, samples.len()),
         );
         let offset = samples.len() - (parent.end - parent.start);
         let base = samples[offset].d;

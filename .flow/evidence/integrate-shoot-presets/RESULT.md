@@ -137,3 +137,9 @@ The four-thread 8 GiB full gate on 48ea8c152 completed the Rust pool in 1,202 s 
 A separate clean archive of 5eb4ba505 with only pipeline/roots.rs replaced by the prior version exactly matched all six original measurements. This isolates the small pixel differences above to the corrected root turn. The final build retains the winding correction. Neither the independent archive nor the no-turn comparison was used to count passes.
 
 Node passed 676 tests in 61 files. The gate reported successful Wasm, tune, Node and package suites.
+
+### Review fixes after 61449dc75
+
+S6 reproduced two straight structural spans in one run. A run now splits at adjacent straight spans irrespective of node kind, and sweep, contact and vascular frames share one lookup that accounts for the buried trunk sample. S7 reproduced a 19.145 mm jump on a splayed pine with flattening 0.5 when appression increased from zero to 0.000001. Smoothly introducing the roll projection over the first tenth of appression keeps both flattened and opposite probes below 0.01 mm and the original walk under 15 mm.
+
+Focused reruns passed 64 core tests including both regressions, all 48 contact observations at zero gap, five organic twig tests, the 12-preset identity check without further hash changes, 197 no-default core tests, 12 material tests, eight FFI tests, C++ smoke, both guards and the unchanged GPU palm comparison. The final npm build and budget check measured 1,333,748 bytes of Wasm and 15,973 bytes of Three.js.

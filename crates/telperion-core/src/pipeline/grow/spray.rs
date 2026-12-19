@@ -660,7 +660,9 @@ fn build_conifer_frond(
                 let free = Vec3::new(rx * lateral, forward, rz * lateral + 0.05)
                     .lerp(open, splay)
                     .normalized();
-                roll - free * free.dot(roll)
+                // A flattened or paired blade can depart from the free
+                // axis. Ease in the projection before roll can cross it.
+                roll - free * (free.dot(roll) * crate::math::smoothstep(0., 0.1, sa))
             } else {
                 roll
             };

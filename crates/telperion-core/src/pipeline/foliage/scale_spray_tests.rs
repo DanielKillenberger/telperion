@@ -1299,3 +1299,29 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
         assert!(x_unit(m1).dot(z_unit(m1)).abs() < 1e-2);
     }
 }
+
+#[test]
+fn splayed_needles_keep_their_roll_as_scales_begin_to_close() {
+    for (flat, opposite) in [(0.5, 0.), (0., 0.5)] {
+        let mut f = Preset::ScotsPine.parameters();
+        f.age = 14.;
+        f.canopy.spray_flatten = flat;
+        f.canopy.opposite_leaves = opposite;
+        let mut spray = |scale| {
+            f.element.scale_appress = scale;
+            pipeline::build(&f, Request::drawn())
+                .unwrap()
+                .outputs
+                .element
+                .unwrap()
+        };
+        let open = spray(0.);
+        let closing = spray(1e-6);
+        let peak = open
+            .indices
+            .iter()
+            .map(|&k| open.positions[k as usize].distance(closing.positions[k as usize]))
+            .fold(0., f64::max);
+        assert!(peak < 1e-5, "flat {flat}, opposite {opposite}: {peak} m");
+    }
+}
