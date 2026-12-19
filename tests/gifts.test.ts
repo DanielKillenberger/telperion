@@ -243,10 +243,16 @@ describe("gift sessions", () => {
       vi.stubGlobal("fetch", async () => Response.json({ ...ready, ...invalid }, { status: 201 }));
       expect((await session(lib, gift.token)).status).toBe(502);
     }
-    for (const badToken of ["rt_test", "cp_runner_test", "cp_admin_test", "cp_partner_bad token"]) {
+    const fetch = vi.fn(async () => Response.json(ready, { status: 201 }));
+    vi.stubGlobal("fetch", fetch);
+    for (const badToken of [
+      "rt_test", "cp_runner_test", "cp_admin_test", "cp_direct_test",
+      "pk_", "cp_partner_", "cp_partner_bad token", "cp_partner_bad\u0000tok", "cp_partner_bad\u007ftok",
+    ]) {
       lib.env.CHNL_PLATFORM_TOKEN = badToken;
       expect((await session(lib, gift.token)).status).toBe(503);
     }
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 

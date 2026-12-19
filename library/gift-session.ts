@@ -19,7 +19,7 @@ export async function openSession(env: Env, id: string, direct: unknown) {
     if (env.LOCAL_DEV === "true") return Response.json({ mode: "local_dev" }, { headers: noStore });
     throw new Refusal("Tree designer is not configured.", 503);
   }
-  if (!/^(?:pk_|cp_partner_)\S+$/.test(token) || !desk || !/^[a-z0-9._-]{1,64}$/.test(desk))
+  if (!/^(?:pk_|cp_partner_)[\x21-\x7e]+$/.test(token) || !desk || !/^[a-z0-9._-]{1,64}$/.test(desk))
     throw new Refusal("Tree designer is not configured.", 503);
 
   const signal = AbortSignal.timeout(35_000);
