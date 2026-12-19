@@ -327,9 +327,11 @@ describe("MCP tools", () => {
     expect(await refusal(hidden.host, "publish_to_library", { confirm: true })).toBe("studio-hidden");
 
     const failed = fakeStudio();
-    failed.host.send = async () => { throw Error("capture-unavailable"); };
-    expect(await refusal(failed.host, "publish_to_library", {
-      common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0", confirm: true,
-    })).toBe("publish-refused · capture-unavailable");
+    for (const err of ["capture-unavailable", "capture-lod-frozen · Unfreeze LOD", "capture-scene-mismatch · Clear scene"]) {
+      failed.host.send = async () => { throw Error(err); };
+      expect(await refusal(failed.host, "publish_to_library", {
+        common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0", confirm: true,
+      })).toBe("publish-refused · " + err);
+    }
   });
 });

@@ -56,7 +56,7 @@ import { isOpen, OPEN_SKY } from "@telperion/render/environment";
 import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck, Library } from "./Library";
-import { captureStageThumbnail, raceAbort, type ThumbnailCapture } from "./thumbnail";
+import { captureLiveStudioThumbnail, type LiveStudioCaptureState, type ThumbnailCapture } from "./thumbnail";
 import { libraryTree, sourceTree } from "./trees";
 import { focusCarving, plantedTree, portraitFor, remoteKey, showCarving, type RemoteTree } from "./planted-tree";
 import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
@@ -1006,16 +1006,22 @@ export function GrowerDev() {
     }
     historySyncRef.current?.flush();
   }, []);
-  const captureStateRef = useRef({
+  const captureStateRef = useRef<LiveStudioCaptureState>({
     ready,
     refused,
+    measuring,
     growing,
     working,
     params,
     view,
     exploring,
     paired: two.asked !== null,
+    shaped,
+    sceneModified: !isolated && env.grown !== "",
+    displayedAge,
     stats,
+    stage: stageRef.current,
+    canvas: canvasRef.current,
     diagnosticMode: inspection.mode,
     lodFrozen: inspection.frozen,
     colliders: colliders.enabled && colliders.result && colliders.result.count > 0
@@ -1026,13 +1032,19 @@ export function GrowerDev() {
   captureStateRef.current = {
     ready,
     refused,
+    measuring,
     growing,
     working,
     params,
     view,
     exploring,
     paired: two.asked !== null,
+    shaped,
+    sceneModified: !isolated && env.grown !== "",
+    displayedAge,
     stats,
+    stage: stageRef.current,
+    canvas: canvasRef.current,
     diagnosticMode: inspection.mode,
     lodFrozen: inspection.frozen,
     colliders: colliders.enabled && colliders.result && colliders.result.count > 0
@@ -1040,40 +1052,15 @@ export function GrowerDev() {
       : null,
     wait: fit.tools.wait,
   };
-  const captureThumbnail = useCallback(async (signal: AbortSignal): Promise<ThumbnailCapture> => {
-    signal.throwIfAborted();
-    let state = captureStateRef.current;
-    if (state.paired) throw Error("Exit Two Trees before publishing.");
-    if (state.refused) throw Error("Current tree parameters were refused; adjust them before publishing.");
-    if (!state.ready || !stageRef.current || !canvasRef.current) {
-      throw Error("Wait for the WebGPU preview to finish starting.");
-    }
-    if (typeof document !== "undefined" && document.visibilityState === "hidden") throw Error("studio-hidden");
-    if ((state.working !== state.params || state.growing !== null || !state.stats) && !state.exploring && state.wait) {
-      await raceAbort(state.wait(), signal);
-      state = captureStateRef.current;
-    }
-    if (state.paired) throw Error("Exit Two Trees before publishing.");
-    if (state.refused) throw Error("Current tree parameters were refused; adjust them before publishing.");
-    if (state.working !== state.params || state.growing !== null || !state.stats) {
-      throw Error("Wait for the tree to finish growing before publishing.");
-    }
-    const liveStage = stageRef.current;
-    const liveCanvas = canvasRef.current;
-    if (!state.ready || !liveStage || !liveCanvas) {
-      throw Error("Wait for the WebGPU preview to finish starting.");
-    }
-    const blob = await captureStageThumbnail(liveStage, {
-      canvas: liveCanvas,
-      currentView: state.exploring ? "whole" : state.view,
-      bounds: state.stats.bounds,
-      diagnosticMode: state.diagnosticMode,
-      lodFrozen: state.lodFrozen,
-      colliders: state.colliders,
-      signal,
-    });
-    return { blob, buildMs: state.stats.buildMs };
-  }, []);
+  const captureThumbnail = useCallback(
+    (signal: AbortSignal, expected: GrowerParams): Promise<ThumbnailCapture> =>
+      captureLiveStudioThumbnail(() => ({
+        ...captureStateRef.current,
+        stage: stageRef.current,
+        canvas: canvasRef.current,
+      }), expected, signal),
+    [],
+  );
   // Beside a second tree the brush rests; the mode chosen for one tree is kept for the return.
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
     built: ready && !refused && !!stats });

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SceneRow, View } from "@telperion/render";
+import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
 import type { Created } from "../../../workers/mcp/src/protocol";
 import { publish, publishing } from "../publish";
@@ -46,7 +47,7 @@ export interface Studio {
   occupied: boolean;
   openPublish(): void;
   /** Captures the live WebGPU Library thumbnail from the current stage. */
-  captureThumbnail?: (signal: AbortSignal) => Promise<ThumbnailCapture>;
+  captureThumbnail?: (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
 }
 
 const frames = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
@@ -68,6 +69,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const link = useRef<ReturnType<typeof connect> | null>(null);
+  const publishJob = useRef<AbortController | null>(null);
   // The socket outlives renders, so the host reads the latest props.
   const props = useRef({ fit, studio });
   props.current = { fit, studio };
@@ -91,15 +93,26 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       setDraft: draft => props.current.studio.draft.set(draft),
       get human() { return props.current.studio.human; },
       openPublish: () => props.current.studio.openPublish(),
-      send: fields => publish(props.current.fit.tools.params(), fields, "", new AbortController().signal, {
-        capture: props.current.studio.captureThumbnail,
-      }),
+      send: async fields => {
+        const task = new AbortController();
+        publishJob.current = task;
+        try {
+          return await publish(props.current.fit.tools.params(), fields, "", task.signal, {
+            capture: props.current.studio.captureThumbnail,
+          });
+        } finally {
+          if (publishJob.current === task) publishJob.current = null;
+        }
+      },
       busy: publishing,
       visible: () => document.visibilityState !== "hidden",
       occupied: () => props.current.studio.occupied,
     };
   });
-  useEffect(() => () => link.current?.close(), []);
+  useEffect(() => () => {
+    publishJob.current?.abort();
+    link.current?.close();
+  }, []);
 
   const open = (session: Created) => {
     link.current?.close();
@@ -124,6 +137,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     }
   };
   const stop = () => {
+    publishJob.current?.abort();
     link.current?.close();
     link.current = null;
     setJoined(false);

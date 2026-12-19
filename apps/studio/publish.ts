@@ -25,7 +25,7 @@ export interface PublishOptions {
    *  and never silently fall back to `portrait-raster.ts`; off-thread family
    *  and build validation still runs via `libraryJob(family, false)`. Omit
    *  only when no live WebGPU canvas exists. */
-  capture?: (signal: AbortSignal) => Promise<ThumbnailCapture>;
+  capture?: (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
   /** Override for `libraryJob` (tests). */
   job?: typeof libraryJob;
   /** Override for `fetch` (tests). */
@@ -75,7 +75,7 @@ async function post(params: GrowerParams, fields: Fields, token: string, signal:
   let blob: Blob;
   let buildMs: number;
   if (capture) {
-    const captured = await capture(signal);
+    const captured = await capture(signal, params);
     signal.throwIfAborted();
     if (!captured.blob || captured.blob.type !== "image/webp" || captured.blob.size === 0 || captured.blob.size > THUMBNAIL_MAX_BYTES) {
       throw Error(`Cannot encode a WebP thumbnail under ${Math.round(THUMBNAIL_MAX_BYTES / 1024)} KiB.`);

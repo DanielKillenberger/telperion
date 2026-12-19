@@ -4,12 +4,19 @@
  * the Library's 60 KiB upload ceiling (`library/upload.ts`). */
 
 import type { ColliderOverlayData, DiagnosticMode, Point, View } from "@telperion/render";
+import { toFamily } from "@telperion/render/family";
+import { difference } from "@telperion/render/look";
 import type { Orbit } from "@telperion/render/orbit";
+import type { GrowerParams } from "@telperion/render/params";
 
 export const THUMBNAIL_SIZE = 512;
 export const THUMBNAIL_MAX_BYTES = 60 * 1024;
 export const THUMBNAIL_QUALITIES = [0.88, 0.75, 0.62, 0.48, 0.34, 0.22, 0.12] as const;
 export const THUMBNAIL_BACKGROUND = "#17221e";
+
+/** Renderer camera constants (`crates/telperion-render/src/camera.rs`). */
+const FIELD_OF_VIEW_DEG = 38;
+const FRAME_MARGIN = 1.15;
 
 export interface ThumbnailCapture {
   blob: Blob;
@@ -21,13 +28,19 @@ export interface ThumbnailBounds {
   max: Point;
 }
 
+export interface VisibilitySource {
+  readonly hidden?: boolean;
+  readonly visibilityState?: DocumentVisibilityState;
+  addEventListener(type: "visibilitychange", listener: () => void): void;
+  removeEventListener(type: "visibilitychange", listener: () => void): void;
+}
+
 export interface ThumbnailStage {
   orbit(): Orbit | null;
   look(orbit: Orbit): void;
   frame(): void;
   setView(view: View): void;
   setDiagnosticMode?(mode: DiagnosticMode): void;
-  setLodFrozen?(frozen: boolean): void;
   setColliders?(colliders: ColliderOverlayData | null): void;
   capture<T>(read: (canvas: HTMLCanvasElement) => T): Promise<T>;
 }
@@ -40,9 +53,41 @@ export interface CaptureStageOptions {
   lodFrozen?: boolean;
   colliders?: ColliderOverlayData | null;
   signal?: AbortSignal;
+  visibility?: VisibilitySource | null;
   size?: number;
   maxBytes?: number;
   qualities?: readonly number[];
+}
+
+export interface LiveStudioCaptureState {
+  ready: boolean;
+  refused: boolean;
+  measuring: boolean;
+  growing: string | null;
+  working: GrowerParams | null;
+  params: GrowerParams;
+  view: View;
+  exploring: boolean;
+  paired: boolean;
+  shaped: boolean;
+  sceneModified: boolean;
+  displayedAge: number;
+  stats: { bounds: ThumbnailBounds; buildMs: number } | null;
+  stage: ThumbnailStage | null;
+  canvas: HTMLCanvasElement | null;
+  diagnosticMode: DiagnosticMode;
+  lodFrozen: boolean;
+  colliders: ColliderOverlayData | null;
+  wait?: () => Promise<void>;
+}
+
+function isHidden(source: VisibilitySource | null | undefined): boolean {
+  if (!source) return false;
+  return source.hidden === true || source.visibilityState === "hidden";
+}
+
+function defaultVisibility(): VisibilitySource | null {
+  return typeof document !== "undefined" ? document : null;
 }
 
 export function squareCropRect(width: number, height: number) {
@@ -54,8 +99,10 @@ export function squareCropRect(width: number, height: number) {
   };
 }
 
-/** Pulls back from the hero pose only when the square center crop would clip
- *  a wide shrub on a landscape canvas or a tall tree on a portrait canvas. */
+/** Solves the minimum distance along `framed`'s camera ray so the crown
+ *  ellipsoid inscribed in `bounds` fits inside all four edges of the cropped
+ *  center square at the renderer's 38° vertical FOV and 1.15 frame margin
+ *  (`crates/telperion-render/src/camera.rs`, `reach_along`). */
 export function fitSquareOrbit(
   framed: Orbit,
   width: number,
@@ -64,16 +111,41 @@ export function fitSquareOrbit(
 ): Orbit {
   if (width <= 0 || height <= 0) return framed;
   const aspect = width / height;
-  const h = Math.max(bounds.max[1] - bounds.min[1], 1e-4);
-  const w = Math.hypot(bounds.max[0] - bounds.min[0], bounds.max[2] - bounds.min[2]);
-  let scale = 1;
-  if (aspect > 1) {
-    scale = Math.min(aspect, w / h);
-  } else if (aspect < 1) {
-    scale = Math.min(1 / aspect, h / Math.max(w, 1e-4));
+  // The center square crop (side = min(width, height)) has equal half-angle
+  // tangent `tan(fov / 2) * min(1, aspect)` on both horizontal and vertical axes.
+  const tCrop = Math.tan((FIELD_OF_VIEW_DEG * Math.PI) / 360) * Math.max(0.1, Math.min(1, aspect));
+  const [sinYaw, cosYaw] = [Math.sin(framed.yaw), Math.cos(framed.yaw)];
+  const [sinUp, cosUp] = [Math.sin(framed.elevation), Math.cos(framed.elevation)];
+  const back: readonly [number, number, number] = [cosUp * sinYaw, sinUp, cosUp * cosYaw];
+  const right: readonly [number, number, number] = [cosYaw, 0, -sinYaw];
+  const up: readonly [number, number, number] = [-sinUp * sinYaw, cosUp, -sinUp * cosYaw];
+  const half: readonly [number, number, number] = [
+    (bounds.max[0] - bounds.min[0]) * 0.5,
+    (bounds.max[1] - bounds.min[1]) * 0.5,
+    (bounds.max[2] - bounds.min[2]) * 0.5,
+  ];
+  const off: readonly [number, number, number] = [
+    (bounds.min[0] + bounds.max[0]) * 0.5 - framed.target[0],
+    (bounds.min[1] + bounds.max[1]) * 0.5 - framed.target[1],
+    (bounds.min[2] + bounds.max[2]) * 0.5 - framed.target[2],
+  ];
+  const k = FRAME_MARGIN / tCrop;
+  const edges: readonly (readonly [number, number, number])[] = [
+    [up[0] * k, up[1] * k, up[2] * k],
+    [-up[0] * k, -up[1] * k, -up[2] * k],
+    [right[0] * k, right[1] * k, right[2] * k],
+    [-right[0] * k, -right[1] * k, -right[2] * k],
+  ];
+  let needed = 0;
+  for (const edge of edges) {
+    const dx = back[0] + edge[0];
+    const dy = back[1] + edge[1];
+    const dz = back[2] + edge[2];
+    const reach = off[0] * dx + off[1] * dy + off[2] * dz + Math.hypot(half[0] * dx, half[1] * dy, half[2] * dz);
+    if (reach > needed) needed = reach;
   }
-  if (!(scale > 1)) return framed;
-  const distance = Math.min(framed.furthest, framed.distance * scale);
+  if (!(needed > framed.distance)) return framed;
+  const distance = Math.min(framed.furthest, needed);
   return distance > framed.distance ? { ...framed, distance } : framed;
 }
 
@@ -158,15 +230,35 @@ export async function encodeWebpThumbnail(
   );
 }
 
-export function raceAbort<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
-  if (!signal) return work;
-  if (signal.aborted) return Promise.reject(Error("Cancelled"));
+export function raceAbort<T>(
+  work: Promise<T>,
+  signal?: AbortSignal,
+  visibility?: VisibilitySource | null,
+): Promise<T> {
+  if (signal?.aborted) return Promise.reject(Error("Cancelled"));
+  if (isHidden(visibility)) return Promise.reject(Error("studio-hidden"));
+  if (!signal && !visibility) return work;
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(Error("Cancelled"));
-    signal.addEventListener("abort", onAbort, { once: true });
+    let done = false;
+    const cleanup = () => {
+      signal?.removeEventListener("abort", onAbort);
+      visibility?.removeEventListener("visibilitychange", onVisibility);
+    };
+    const finish = (fn: () => void) => {
+      if (done) return;
+      done = true;
+      cleanup();
+      fn();
+    };
+    const onAbort = () => finish(() => reject(Error("Cancelled")));
+    const onVisibility = () => {
+      if (isHidden(visibility)) finish(() => reject(Error("studio-hidden")));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    visibility?.addEventListener("visibilitychange", onVisibility);
     work.then(
-      value => { signal.removeEventListener("abort", onAbort); resolve(value); },
-      error => { signal.removeEventListener("abort", onAbort); reject(error); },
+      value => finish(() => resolve(value)),
+      error => finish(() => reject(error)),
     );
   });
 }
@@ -189,43 +281,43 @@ export async function captureStageThumbnail(
     lodFrozen = false,
     colliders = null,
     signal,
+    visibility = defaultVisibility(),
     size = THUMBNAIL_SIZE,
     maxBytes = THUMBNAIL_MAX_BYTES,
     qualities = THUMBNAIL_QUALITIES,
   } = options;
 
   if (signal?.aborted) throw Error("Cancelled");
-  if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-    throw Error("studio-hidden");
+  if (isHidden(visibility)) throw Error("studio-hidden");
+  if (lodFrozen) {
+    throw Error("capture-lod-frozen · Unfreeze LOD (press L) before publishing so the live thumbnail can frame the whole tree without overwriting your frozen LOD selection.");
   }
 
   const savedOrbit = stage.orbit();
-  let viewChanged = false;
-  let cameraChanged = false;
-  let diagChanged = false;
-  let lodChanged = false;
-  let collidersCleared = false;
-  let squareCanvas: HTMLCanvasElement;
+  let viewArmed = false;
+  let cameraArmed = false;
+  let diagArmed = false;
+  let collidersArmed = false;
+  let cancelled = false;
+  let squareCanvas: HTMLCanvasElement | null = null;
 
   try {
     if (diagnosticMode !== "off" && stage.setDiagnosticMode) {
+      diagArmed = true;
       stage.setDiagnosticMode("off");
-      diagChanged = true;
-    }
-    if (lodFrozen && stage.setLodFrozen) {
-      stage.setLodFrozen(false);
-      lodChanged = true;
     }
     if (colliders && stage.setColliders) {
+      collidersArmed = true;
       stage.setColliders(null);
-      collidersCleared = true;
     }
+    // Arm camera restoration BEFORE any view or framing call because leaving
+    // leaf view implicitly frames and `stage.frame()` mutates orbit before GPU upload.
+    cameraArmed = true;
     if (currentView !== "whole") {
+      viewArmed = true;
       stage.setView("whole");
-      viewChanged = true;
     }
     stage.frame();
-    cameraChanged = true;
 
     const framed = stage.orbit();
     const width = sourceCanvas?.width ?? 0;
@@ -235,18 +327,98 @@ export async function captureStageThumbnail(
       if (adjusted !== framed) stage.look(adjusted);
     }
 
-    squareCanvas = await raceAbort(
-      stage.capture(canvas => drawSquareThumbnail(canvas, size)),
-      signal,
-    );
+    const frameCapture = stage.capture(canvas => {
+      if (cancelled) return null;
+      return drawSquareThumbnail(canvas, size);
+    });
+    // Suppress unhandled rejection if a late frame fails after abort/hide already rejected.
+    void frameCapture.catch(() => {});
+
+    try {
+      squareCanvas = await raceAbort(frameCapture, signal, visibility);
+    } catch (error) {
+      cancelled = true;
+      throw error;
+    }
   } finally {
-    if (viewChanged) safely(() => stage.setView(currentView));
-    if (cameraChanged && savedOrbit) safely(() => stage.look(savedOrbit));
-    if (collidersCleared && stage.setColliders) safely(() => stage.setColliders!(colliders));
-    if (lodChanged && stage.setLodFrozen) safely(() => stage.setLodFrozen!(true));
-    if (diagChanged && stage.setDiagnosticMode) safely(() => stage.setDiagnosticMode!(diagnosticMode));
+    if (viewArmed) safely(() => stage.setView(currentView));
+    if (cameraArmed && savedOrbit) safely(() => stage.look(savedOrbit));
+    if (collidersArmed && stage.setColliders) safely(() => stage.setColliders!(colliders));
+    if (diagArmed && stage.setDiagnosticMode) safely(() => stage.setDiagnosticMode!(diagnosticMode));
   }
 
   if (signal?.aborted) throw Error("Cancelled");
+  if (!squareCanvas) throw Error("capture-unavailable");
   return encodeWebpThumbnail(squareCanvas, { maxBytes, qualities });
+}
+
+function sameSpecimen(a: GrowerParams | null, b: GrowerParams): boolean {
+  if (!a) return false;
+  if (a === b) return true;
+  if (a.seed !== b.seed || a.family.age !== b.family.age) return false;
+  return difference(toFamily(a), toFamily(b)) === null;
+}
+
+function assertCleanSpecimen(state: LiveStudioCaptureState, expected: GrowerParams) {
+  if (state.paired) throw Error("Exit Two Trees before publishing.");
+  if (state.measuring) throw Error("capture-busy · Wait for GPU timing measurement to finish before publishing.");
+  if (state.refused) throw Error("Current tree parameters were refused; adjust them before publishing.");
+  if (state.lodFrozen) {
+    throw Error("capture-lod-frozen · Unfreeze LOD (press L) before publishing so the live thumbnail can frame the whole tree without overwriting your frozen LOD selection.");
+  }
+  if (state.shaped || state.sceneModified || state.displayedAge !== expected.family.age) {
+    throw Error("capture-scene-mismatch · Clear scene obstacles, pruning, and historical-year inspection so the published thumbnail matches the open-sky tree at its requested age.");
+  }
+}
+
+/** Captures a verified live WebGPU thumbnail for `expected` from Studio state,
+ *  refusing scene-modified/historical/frozen-LOD states and aborting if the
+ *  rendered tree diverges from `expected` before or during capture. */
+export async function captureLiveStudioThumbnail(
+  readState: () => LiveStudioCaptureState,
+  expected: GrowerParams,
+  signal: AbortSignal,
+  visibility: VisibilitySource | null = defaultVisibility(),
+): Promise<ThumbnailCapture> {
+  if (signal.aborted) throw Error("Cancelled");
+  if (isHidden(visibility)) throw Error("studio-hidden");
+  let state = readState();
+  assertCleanSpecimen(state, expected);
+  if (!state.ready || !state.stage || !state.canvas) {
+    throw Error("Wait for the WebGPU preview to finish starting.");
+  }
+  if (!sameSpecimen(state.params, expected)) {
+    throw Error("capture-stale-tree · The tree changed before capture; publish again once it settles.");
+  }
+  if ((!sameSpecimen(state.working, expected) || state.growing !== null || !state.stats) && !state.exploring && state.wait) {
+    await raceAbort(state.wait(), signal, visibility);
+    state = readState();
+  }
+  assertCleanSpecimen(state, expected);
+  if (!state.ready || !state.stage || !state.canvas) {
+    throw Error("Wait for the WebGPU preview to finish starting.");
+  }
+  if (!sameSpecimen(state.params, expected) || !sameSpecimen(state.working, expected) || state.growing !== null || !state.stats) {
+    throw Error("Wait for the tree to finish growing before publishing.");
+  }
+
+  const blob = await captureStageThumbnail(state.stage, {
+    canvas: state.canvas,
+    currentView: state.exploring ? "whole" : state.view,
+    bounds: state.stats.bounds,
+    diagnosticMode: state.diagnosticMode,
+    lodFrozen: state.lodFrozen,
+    colliders: state.colliders,
+    signal,
+    visibility,
+  });
+
+  // Verify the stage still depicts the exact open-sky specimen being uploaded.
+  const after = readState();
+  assertCleanSpecimen(after, expected);
+  if (!sameSpecimen(after.params, expected) || !sameSpecimen(after.working, expected) || after.growing !== null || !after.stats) {
+    throw Error("capture-stale-tree · The tree changed while capturing the thumbnail; publish again.");
+  }
+
+  return { blob, buildMs: after.stats.buildMs };
 }

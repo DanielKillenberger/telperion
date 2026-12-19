@@ -158,7 +158,7 @@ export const humanCheck = !!sitekey;
 
 function Publish({ params, citations, draft, locked, lock, captureThumbnail }: {
   params: GrowerParams; citations: Record<string, string>; draft: DraftState; locked: boolean; lock(pending: boolean): void;
-  captureThumbnail?: (signal: AbortSignal) => Promise<ThumbnailCapture>;
+  captureThumbnail?: (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
 }) {
   const filled = fields(draft.draft, citations);
   const job = useRef<AbortController | null>(null);
@@ -251,7 +251,7 @@ function Publish({ params, citations, draft, locked, lock, captureThumbnail }: {
 export function Library({ params, citations = {}, draft, ask, seen, captureThumbnail, select }: {
   params: GrowerParams; citations?: Record<string, string>; draft?: DraftState;
   ask?: number; seen?: MutableRefObject<number>;
-  captureThumbnail?: (signal: AbortSignal) => Promise<ThumbnailCapture>;
+  captureThumbnail?: (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
   select(params: GrowerParams, id?: string): void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
