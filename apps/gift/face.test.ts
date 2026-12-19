@@ -31,10 +31,14 @@ describe("face carving map", () => {
     expect(elapsed).toBeLessThan(300);
   });
 
-  it("cuts dark features deep and burns them, keeps cheeks proud, and fades out at the oval", () => {
+  it("burns dark features deeply but cuts only shallow grooves, and fades at the contour", () => {
     const map = carvingMap(portrait(), fixture());
     const eye = [0.5 + 0.13, 0.5 - 0.08] as const, cheek = [0.5 + 0.13, 0.58] as const;
-    expect(at(map, ...eye, 0)).toBeLessThan(at(map, ...cheek, 0) - 80);
+    const flat = carvingMap(new Float32Array(SIDE * SIDE).fill(0.5), fixture());
+    const groove = at(flat, ...eye, 0) - at(map, ...eye, 0);
+    expect(groove).toBeGreaterThan(15);
+    expect(groove).toBeLessThanOrEqual(20);
+    expect(at(map, ...eye, 0)).toBeLessThan(at(map, ...cheek, 0));
     expect(at(map, ...eye, 1)).toBeGreaterThan(at(map, ...cheek, 1) + 60);
     expect(at(map, 0.5, 0.5, 2)).toBe(255);
     expect(at(map, 0.01, 0.01, 2)).toBe(0);
@@ -67,6 +71,16 @@ describe("face carving map", () => {
     const moved = carvingMap(tone, mesh);
     expect(at(moved, 0.625, 0.5, 0)).toBeGreaterThan(at(map, 0.625, 0.5, 0) + 70);
     expect(at(moved, 0.5, 0.5, 0)).toBeLessThan(200);
+  });
+
+  it("rolls the forehead back above the brow and preserves the tip", () => {
+    const mesh = fixture(), tone = new Float32Array(SIDE * SIDE).fill(0.5);
+    const map = carvingMap(tone, mesh);
+    mesh.points[9].y = 84;
+    const flat = carvingMap(tone, mesh);
+    expect(at(map, 0.5, 0.27, 0)).toBeLessThan(at(flat, 0.5, 0.27, 0));
+    expect(at(map, 0.5, 0.35, 0)).toBe(at(flat, 0.5, 0.35, 0));
+    expect(at(map, 0.5, 0.5, 0)).toBe(at(flat, 0.5, 0.5, 0));
   });
 
   it("preserves relief and burn when exposure halves", () => {

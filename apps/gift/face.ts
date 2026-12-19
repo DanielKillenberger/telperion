@@ -44,7 +44,12 @@ function depthField({ points, triangles }: Mesh) {
   const slope = (right.z - left.z) / Math.max(1, right.x - left.x);
   const fromTip = (p: Point) => (p.z - points[1].z) - (p.x - points[1].x) * slope;
   const range = Math.max(1, fromTip(left));
-  const heights = points.map(p => clamp01(1 - 0.92 * fromTip(p) / range));
+  // Reserve more depth for the tip and bridge than the shallow cheek
+  // and brow planes. Keep the bark level and the tip fixed.
+  const heights = points.map(p => {
+    const h = clamp01(1 - 0.92 * fromTip(p) / range);
+    return h - 0.65 * Math.max(0, h - 0.3) * (1 - h);
+  });
   for (let i = 0; i < triangles.length; i += 3) {
     const ia = triangles[i], ib = triangles[i + 1], ic = triangles[i + 2];
     const a = points[ia], b = points[ib], c = points[ic];
@@ -70,9 +75,14 @@ function depthField({ points, triangles }: Mesh) {
   // lips from their rims, without pulling the rim height down to zero.
   const near = blur(depth, SIDE, 5, 3), weight = blur(coverage, SIDE, 5, 3);
   const broad = blur(depth, SIDE, 16), support = blur(coverage, SIDE, 16);
+  // Roll the upper forehead back from the brow (9) to the hairline
+  // (10) so the edge of the mesh does not make a shelf in profile.
+  const brow = points[9].y, forehead = Math.max(1, brow - points[10].y);
   for (let k = 0; k < depth.length; k++) {
     const base = (broad[k] + 0.03) / (support[k] + 0.1);
-    depth[k] = (near[k] + 0.1 * base) / (weight[k] + 0.1);
+    const height = (near[k] + 0.1 * base) / (weight[k] + 0.1);
+    const t = clamp01((brow - Math.floor(k / SIDE)) / forehead);
+    depth[k] = height - 0.6 * t * t * (3 - 2 * t) * Math.max(0, height - 0.3);
   }
   return depth;
 }
@@ -108,7 +118,7 @@ export function carvingMap(tone: Tone, mesh: Mesh): Uint8Array {
   const out = new Uint8Array(SIDE * SIDE * 4);
   for (let i = 0; i < tone.length; i++) {
     const detail = Math.tanh((fine[i] - middle[i]) * 1.9 + (middle[i] - broad[i]) * 1.15);
-    const relief = depth[i] + (detail < 0 ? 0.39 : 0.13) * detail;
+    const relief = depth[i] + (detail < 0 ? 0.078 : 0.026) * detail;
     const burn = clamp01(-detail * 1.3);
     const coverage = Math.round(255 * mask[i]);
     out[4 * i] = coverage ? Math.round(255 * clamp01(relief)) : 77;
