@@ -85,11 +85,11 @@ fn flare(own: f64, bearer: f64) -> f64 {
     }
 }
 
-/// The length over diameter a shoot's wood carries it at: 50 where it
-/// holds itself up, to 160 on a whip that hangs.
+/// The length over diameter a shoot's wood carries it at: 36 where it
+/// holds itself up, to 146 on a whip that hangs.
 #[inline]
 fn slenderness(non_weeping: f64) -> f64 {
-    50.0 + 110.0 * (1.0 - non_weeping)
+    36.0 + 110.0 * (1.0 - non_weeping)
 }
 
 struct ActiveMeta {
@@ -1114,7 +1114,9 @@ pub fn append_carried_twigs(
         let non_weeping = 1.0 / (1.0 + traits.twig_droop_at(s.pa) / 1.10);
         let gnarl = leafy * non_weeping;
         // Stiff leafy wood ends stout, in a bud; a whip or a frond fine.
-        let r_floor = (traits.primary_radius_m * (0.09 + 0.16 * gnarl)).max(0.0003);
+        let r_floor = (traits.primary_radius_m
+            * (0.09 + 0.16 * gnarl + 0.105 * leafy * (0.5 - gnarl)))
+            .max(0.0003);
         // A shoot is never thinner at its base than a living tip.
         let r_least = r_floor.max(0.0010);
         let r0 = r_pipe.clamp(r_least, b_info.r_par.min(0.0038).max(r_least));
@@ -1230,9 +1232,13 @@ pub fn append_carried_twigs(
             let d = super::shoot::lateral_frame(h, sd_orth, phi, tilt, traits.shoot_orthotropy).0;
 
             let r_h = p[0].hypot_fixed(p[1]);
+            // Light accumulated over retained foliage sustains the
+            // extension of exposed shoots even near the stem.
+            let persistence = leaf_persistence(traits);
+            let light_vigor = 0.8 * persistence * persistence * b_info.l_seg;
             let rad_scale = if traits.twig_radial_scale > 0.0 {
                 let rf = (r_h / (0.5 * r_h_max).max(0.25)).clamp(0.08, 1.0);
-                1.0 + traits.twig_radial_scale.clamp(0.0, 1.0) * (rf - 1.0)
+                1.0 + traits.twig_radial_scale.clamp(0.0, 1.0) * (rf - 1.0) * (1. - light_vigor)
             } else {
                 1.0
             };
@@ -1295,15 +1301,12 @@ pub fn append_carried_twigs(
                         full
                     }
                 };
-                // Wood thick enough hides a shoot's base: its collar stands
-                // where it comes out. Kept needles hide a base themselves.
-                let leaves = norm(cross(h, dir_s)).max(0.5);
-                let collar = if leafy * b_info.r_par > 2.0 * radius {
-                    b_info.r_par / leaves
-                } else {
-                    0.0
-                };
-                let sweep_mag = 1.1 + 0.9 * wander_s + 0.5 * traits.sympodial_abort;
+                // Lay the buried portion along the launch heading. The
+                // first exposed internode starts at the collar.
+                let collar = b_info.r_par / norm(cross(h, dir_s)).max(0.5);
+                // Short leafy shoots carry a tighter arch per metre.
+                let sweep_mag = (1.1 + 0.9 * wander_s + 0.5 * traits.sympodial_abort)
+                    * (1. + leafy / (1. + 0.4 * traits.fine_reach().powi(4)));
                 // A longer shoot's basal internode bears less as the shoot
                 // weeps, whose whips hang bare near the limb.
                 let basal = 1.0 / (1.0 + traits.droop(s.pa, radius).max(0.) / 1.10);

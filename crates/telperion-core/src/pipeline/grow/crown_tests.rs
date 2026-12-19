@@ -141,13 +141,13 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
 
 // Structural pins after diameter-scaled self-weight.
 const PINS: [(Preset, u32, u64); 7] = [
-    (Preset::Ordinary, 80, 0xd68f_a8d2_4d9e_6ce7),
-    (Preset::NorwaySpruce, 80, 0x40ba_01e8_2e78_d5fc),
-    (Preset::EuropeanBeech, 60, 0xdadf_5a3a_6bff_dfae),
-    (Preset::SilverBirch, 40, 0xbd41_db62_48b7_f471),
+    (Preset::Ordinary, 80, 0x5e0e_27a9_ed51_e967),
+    (Preset::NorwaySpruce, 80, 0x0d96_3a58_a235_fe7b),
+    (Preset::EuropeanBeech, 60, 0x0dc9_0c01_4058_bbc6),
+    (Preset::SilverBirch, 40, 0xce5f_be78_0f39_a2ad),
     (Preset::DatePalm, 80, 0xcc98_244b_04ff_9acd),
-    (Preset::Telperion, 80, 0x2392_10ec_ab6e_15c5),
-    (Preset::Laurelin, 80, 0x90c7_e37f_dffe_d03b),
+    (Preset::Telperion, 80, 0xcce5_be75_bf57_a904),
+    (Preset::Laurelin, 80, 0x930d_7e78_eef8_c5c8),
 ];
 
 /// The upper third of a mature crown widens against its height with every
@@ -190,6 +190,9 @@ fn a_tall_tree_clears_its_bole_above_four_metres() {
         for (kept, clear) in band.iter_mut().zip([0., 0.7]) {
             let mut t = traits(preset);
             t.crown_clear_frac = clear;
+            // Isolate pruning from shoots hanging into the measured band.
+            t.twig_droop_lo = 0.;
+            t.twig_droop_hi = 0.;
             let g = grown(t, 80);
             let h = height(&g);
             assert!(h > 12., "{preset:?} {clear}: {h}");
@@ -269,10 +272,10 @@ fn all_twelve_presets_leave_decurrent_rows_dormant() {
 
 // Structural pins after diameter-scaled self-weight.
 const NEWER_PINS: [(Preset, u32, u64); 4] = [
-    (Preset::ScotsPine, 60, 0x5077_8c97_7b68_718d),
-    (Preset::JapaneseMaple, 40, 0x8caa_e61f_e1ba_a6b8),
-    (Preset::WeepingWillow, 40, 0x04f4_f1bf_d36e_0e6c),
-    (Preset::YoshinoCherry, 40, 0xf30f_629b_42a0_ad72),
+    (Preset::ScotsPine, 60, 0x6766_b31f_9d12_1b0b),
+    (Preset::JapaneseMaple, 40, 0xb15c_6b68_e8af_d824),
+    (Preset::WeepingWillow, 40, 0x152c_9457_5913_2a2f),
+    (Preset::YoshinoCherry, 40, 0xe8bb_a743_a572_f0c3),
 ];
 
 /// R1–R3 follow their continuous curves at fine resolution and act monotonically

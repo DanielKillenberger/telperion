@@ -1152,7 +1152,7 @@ fn convert_parts(
     let mut deposits = Vec::new();
     super::pass2::collect_sagged_light_deposits(
         arena,
-        pose,
+        &|i| seg_spans[i].as_ref().map(|s| (s.p0, s.p1)),
         traits,
         &mc,
         area_scale,

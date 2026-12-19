@@ -4109,7 +4109,7 @@ Leaf area carried by one fine shoot or rosette frond.
 
 ### `/traits/form/twigDroopLo`
 
-Signed self-weight response at the primary diameter, scaled by shoot thickness, at low physiological age.
+Signed self-weight response, halved at 40% of primary diameter, at low physiological age.
 
 - real, -, [-2, 5], default 0.12
 - read by grow, expand; removed growth path: as the direct build
@@ -4118,7 +4118,7 @@ Signed self-weight response at the primary diameter, scaled by shoot thickness, 
 
 ### `/traits/form/twigDroopHi`
 
-Signed self-weight response at the primary diameter, scaled by shoot thickness, at high physiological age.
+Signed self-weight response, halved at 40% of primary diameter, at high physiological age.
 
 - real, -, [-2, 5], default 0.32
 - read by grow, expand; removed growth path: as the direct build

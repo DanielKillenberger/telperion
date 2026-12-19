@@ -5,7 +5,6 @@ use super::arena::{mark_main_stem, Arena, Cohort, FlatCohorts, FLAG_ALIVE, FLAG_
 use super::light::LightField;
 use super::mechanics::AnnualSnapshot;
 use super::rng::V3;
-use super::sag::SaggedPose;
 use super::traits::{round_half_up_u32, ModelConstants, Traits};
 use crate::math::Transcendental;
 
@@ -19,22 +18,22 @@ pub fn collect_light_deposits(
     collect_deposits_inner(arena, None, traits, mc, 1.0, deposits)
 }
 
-/// Realized conversion-time light deposits in sagged growth coordinates (`SaggedPose`),
+/// Conversion-time deposits follow the actual seated segments,
 /// scaled by `area_scale` (e.g. `season.leaf_keep * season.leaf_scale^2`, `1.0` at mature summer).
 pub(super) fn collect_sagged_light_deposits(
     arena: &Arena,
-    pose: &SaggedPose,
+    span: &dyn Fn(usize) -> Option<(V3, V3)>,
     traits: &Traits,
     mc: &ModelConstants,
     area_scale: f64,
     deposits: &mut Vec<(V3, f64)>,
 ) {
-    let _ = collect_deposits_inner(arena, Some(pose), traits, mc, area_scale, deposits);
+    let _ = collect_deposits_inner(arena, Some(span), traits, mc, area_scale, deposits);
 }
 
 fn collect_deposits_inner(
     arena: &Arena,
-    pose: Option<&SaggedPose>,
+    pose: Option<&dyn Fn(usize) -> Option<(V3, V3)>>,
     traits: &Traits,
     mc: &ModelConstants,
     area_scale: f64,
@@ -62,8 +61,7 @@ fn collect_deposits_inner(
         }
         let (mid, tip) = match pose {
             Some(p) => {
-                let b = p.bases[i];
-                let t = p.tips[i];
+                let Some((b, t)) = p(i) else { continue };
                 (
                     [
                         0.5 * (b[0] + t[0]),

@@ -3031,6 +3031,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Only downward self-weight lengthens hanging internodes. Signed upward curvature remains active in steering."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Leaf persistence is a share: 0 where a leaf lives one season, 1 from three years; it blends two internode rules by degree and limits no growth (organic-sympodial-twigs R1)."

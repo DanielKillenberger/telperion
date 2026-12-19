@@ -870,9 +870,9 @@ export interface Family {
       fineShootLenM: number;
       /** Leaf area carried by one fine shoot or rosette frond. */
       fineShootLeafM2: number;
-      /** Signed self-weight response at the primary diameter, scaled by shoot thickness, at low physiological age. */
+      /** Signed self-weight response, halved at 40% of primary diameter, at low physiological age. */
       twigDroopLo: number;
-      /** Signed self-weight response at the primary diameter, scaled by shoot thickness, at high physiological age. */
+      /** Signed self-weight response, halved at 40% of primary diameter, at high physiological age. */
       twigDroopHi: number;
       /** Legacy terminal reach multiplier relative to 0.85 m, applied to shoot vigour and leaf persistence. */
       twigReachM: number;
@@ -1384,8 +1384,8 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/budDecayRate", label: "bud decay rate", kind: "real", optional: false, meaning: "Annual exponential decay rate of dormant epicormic buds.", unit: "1/yr", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/fineShootLenM", label: "fine shoot len m", kind: "real", optional: false, meaning: "Representative fine-shoot twig length.", unit: "m", low: 0.01, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/fineShootLeafM2", label: "fine shoot leaf m2", kind: "real", optional: false, meaning: "Leaf area carried by one fine shoot or rosette frond.", unit: "m2", low: 0.001, high: 10, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
-  { path: "/traits/form/twigDroopLo", label: "twig droop lo", kind: "real", optional: false, meaning: "Signed self-weight response at the primary diameter, scaled by shoot thickness, at low physiological age.", unit: "-", low: -2, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
-  { path: "/traits/form/twigDroopHi", label: "twig droop hi", kind: "real", optional: false, meaning: "Signed self-weight response at the primary diameter, scaled by shoot thickness, at high physiological age.", unit: "-", low: -2, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/twigDroopLo", label: "twig droop lo", kind: "real", optional: false, meaning: "Signed self-weight response, halved at 40% of primary diameter, at low physiological age.", unit: "-", low: -2, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/twigDroopHi", label: "twig droop hi", kind: "real", optional: false, meaning: "Signed self-weight response, halved at 40% of primary diameter, at high physiological age.", unit: "-", low: -2, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigReachM", label: "twig reach m", kind: "real", optional: false, meaning: "Legacy terminal reach multiplier relative to 0.85 m, applied to shoot vigour and leaf persistence.", unit: "m", low: 0.05, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigPlagiotropy", label: "twig plagiotropy", kind: "real", optional: false, meaning: "Legacy bias around lateral planarity, neutral at 0.42.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigLightSeek", label: "twig light seek", kind: "real", optional: false, meaning: "Legacy multiplier on terminal phototropism, neutral at 0.55.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
@@ -1413,5 +1413,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "a776c255a7d34033";
+export const PARAMETERS_REVISION = "50684d316464c391";
 export const CORE_VERSION = "0.1.0";

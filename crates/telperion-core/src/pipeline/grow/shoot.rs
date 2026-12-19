@@ -49,7 +49,7 @@ impl Traits {
     // Diameter ratios equal radius ratios. Keep signed response for
     // upward-curving wood, even though only positive loads make whips.
     pub(super) fn droop(&self, pa: f64, radius: f64) -> f64 {
-        let ratio = radius / self.primary_radius_m;
+        let ratio = radius / (0.4 * self.primary_radius_m);
         (self.twig_droop_lo + (self.twig_droop_hi - self.twig_droop_lo) * pa.clamp(0., 1.))
             / (1. + ratio * ratio)
     }
@@ -97,14 +97,14 @@ mod tests {
     use crate::presets::Preset;
 
     #[test]
-    fn self_weight_follows_diameter_through_the_primary_radius() {
+    fn self_weight_follows_diameter_through_the_reference_radius() {
         for preset in [
             Preset::WeepingWillow,
             Preset::SilverBirch,
             Preset::NorwaySpruce,
         ] {
             let t = preset.parameters().traits.to_traits();
-            let r = t.primary_radius_m;
+            let r = 0.4 * t.primary_radius_m;
             let load = t.droop(1., 0.);
             assert!(load > 0.);
             assert_eq!(t.droop(1., r), load * 0.5);

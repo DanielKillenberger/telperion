@@ -55,20 +55,21 @@ pub(super) fn ease_turn(from: V3, to: V3, ds: f64) -> V3 {
     ease_within(from, to, TURN_RATE * ds, 0.0)
 }
 
-/// The most one node turns a shoot, in radians: 26 degrees, a crook and
+/// The most one node turns a shoot, in radians: 22 degrees, a crook and
 /// no elbow.
-const NODE_TURN: f64 = 0.45;
+const NODE_TURN: f64 = 0.38;
 
 /// The least a node turns a shoot whose wood crooks all the way, in
 /// radians: seven degrees, the way it wants to go. Two internodes that
 /// happen to agree are otherwise one ruler twice as long.
-const NODE_LEAST: f64 = 0.12;
+const NODE_LEAST: f64 = 0.125;
 
-/// The least a joint of this wood turns, in radians: `NODE_LEAST` as far
-/// as it crooks, and nothing under kept needles.
+/// Longer internodes on whips and persistent shoots carry more of
+/// the arch at each joint than short, alternating crooks.
 #[inline]
 pub(super) fn node_least(traits: &Traits) -> f64 {
-    NODE_LEAST * crookedness(traits)
+    let crook = crookedness(traits);
+    NODE_LEAST * crook + 0.235 * (1. - crook)
 }
 
 /// The heading the internode after `from` takes when its node wants
@@ -172,7 +173,7 @@ pub(super) fn leaf_persistence(traits: &Traits) -> f64 {
     ((traits.leaf_years - 1.0) / 2.0).clamp(0.0, 1.0)
 }
 
-/// The spacing of a stiff shoot's nodes, in metres: 6.9 cm where the leaves
+/// The spacing of a stiff shoot's nodes, in metres: 7 cm where the leaves
 /// fall each year, so a shoot turns at every node a hand's width apart
 /// and a leafy spray is sized to the straight wood between two
 /// (`spray_run`), to 27.3 cm under kept needles, whose rigid fronds need
@@ -180,7 +181,7 @@ pub(super) fn leaf_persistence(traits: &Traits) -> f64 {
 #[inline]
 pub(super) fn node_spacing(traits: &Traits) -> f64 {
     let p = leaf_persistence(traits);
-    0.069 + p * (0.36 - 0.156 * p)
+    0.070 + p * (0.359 - 0.156 * p)
 }
 
 /// How far a shoot's wood crooks from one short internode to the next,
@@ -194,9 +195,13 @@ pub(super) fn crookedness(traits: &Traits) -> f64 {
 }
 
 /// What a long whip adds to an internode where it runs straight, in metres.
-#[inline]
+// The reach calculation is shared by spacing, bends and spray fit.
+#[cfg_attr(not(target_arch = "wasm32"), inline)]
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn whip_run(traits: &Traits) -> f64 {
-    0.2 * (traits.fine_reach() - 0.80).max(0.0)
+    // Only the flexible part of the potential extension can hang.
+    let load = traits.twig_droop_hi.max(0.);
+    0.2 * (traits.fine_reach() * load / (load + 0.15) - 0.80).max(0.0)
 }
 
 /// The share either side of their mean a shoot's internodes shorten by
@@ -376,7 +381,7 @@ pub(super) fn steer_step(
     // The shoot's own arch, and a slow wave along it that sways a weeping
     // whip off the plumb line.
     let wander = traits.wander_at(pa);
-    let stiff = 1.0 - 0.74 * motion.evergreen;
+    let stiff = 1.0 - 0.6 * motion.evergreen;
     let flat = 1.0 - 0.18 * motion.planarity;
     let wave = (std::f64::consts::PI * 1.15 * step_frac + motion.wave_phase).sin_fixed();
     // A whip or a needled frond keeps one arch along its length. Stiff
