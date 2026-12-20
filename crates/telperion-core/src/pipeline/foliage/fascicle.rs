@@ -74,3 +74,34 @@ fn axillary_flush_below_float_resolution_keeps_sprays_valid() {
         );
     }
 }
+
+#[cfg(test)]
+#[test]
+fn species_spray_element_deduplicates_across_seeds() {
+    use crate::{mesh, presets::Preset};
+    for preset in [
+        Preset::SilverBirch,
+        Preset::EuropeanBeech,
+        Preset::WeepingWillow,
+        Preset::YoshinoCherry,
+        Preset::OregonWhiteOak,
+        Preset::NorwaySpruce,
+    ] {
+        let mut f = preset.parameters();
+        f.age = 8.;
+        f.skeleton.seed = 1;
+        let first = mesh::drawn(&f).unwrap().foliage;
+        for seed in [7, 42, 99] {
+            f.skeleton.seed = seed;
+            let other = mesh::drawn(&f).unwrap().foliage;
+            assert_eq!(
+                first.element, other.element,
+                "{preset:?} seed {seed} diverged in canonical spray Element"
+            );
+            assert_ne!(
+                first.instances.leaves, other.instances.leaves,
+                "{preset:?} seed {seed} should still diverge in crown leaf placement"
+            );
+        }
+    }
+}
