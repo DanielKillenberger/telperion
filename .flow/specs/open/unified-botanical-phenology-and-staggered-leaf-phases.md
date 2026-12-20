@@ -60,3 +60,7 @@ Verified defects this resolves on `master` (`fbb85fe70`):
 ## Open Questions
 
 - None blocking implementation: keep any new parameter names clean, continuous, and dormant at defaults, and ensure existing deciduous presets (`japanese-maple`, `oregon-white-oak`, `european-beech`, `silver-birch`, `weeping-willow`, `yoshino-cherry`) display botanically faithful autumn colour curves without altering their mature summer silhouettes beyond measured tolerances.
+
+## Verification
+
+[Seasonal proof and decisions](../../evidence/unified-botanical-phenology-and-staggered-leaf-phases/SUMMARY.md)
