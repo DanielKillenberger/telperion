@@ -63,4 +63,4 @@ Verified defects this resolves on `master` (`fbb85fe70`):
 
 ## Verification
 
-[Seasonal proof and decisions](../../evidence/unified-botanical-phenology-and-staggered-leaf-phases/SUMMARY.md)
+[Seasonal proof and decisions](../../evidence/unified-botanical-phenology-and-staggered-leaf-phases/RESULT.md)
