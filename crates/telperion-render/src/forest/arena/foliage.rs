@@ -1042,14 +1042,18 @@ fn build_blade_quad_level(
 
     let mut quad_indices = Vec::new();
     let mut max_mid_dev = 0.0_f64;
+    let mut blade_bases: Vec<[f64; 3]> = Vec::new();
+    let mut connector_comps: Vec<usize> = Vec::new();
 
     for (id, verts) in comp_verts.iter().enumerate() {
         let max_u = verts
             .iter()
             .map(|&v| coords[v * 2])
             .fold(0.0_f32, f32::max);
-        // Petiole/connector component: all vertices sit at u == 0.
+        // Petiole/connector component: all vertices sit at u == 0. Handle after
+        // blade bases are known so we can measure each connector's 3D reach.
         if max_u <= 1e-6 {
+            connector_comps.push(id);
             continue;
         }
         let &v_base = verts
@@ -1087,6 +1091,7 @@ fn build_blade_quad_level(
         let pl = pos(v_left);
         let pr = pos(v_right);
         let pt = pos(v_tip);
+        blade_bases.push(pb);
         let qn = cross(sub(pr, pb), sub(pl, pb));
         if dot(qn, qn) <= 1e-18 {
             return None;
@@ -1129,10 +1134,96 @@ fn build_blade_quad_level(
         let _ = pt;
     }
 
+    if blade_bases.is_empty() {
+        return None;
+    }
+
+    // Drop a connector component only when its 3D reach from the nearest blade
+    // base stays within `l0.deviation`; otherwise preserve its full-length
+    // body so long petioles never vanish from coarse views, shadows, or
+    // reflections, pruning only degree-1 end-cap ear triangles whose height
+    // above a kept body edge stays within `l0.deviation`. Fold every dropped
+    // reach/ear height into `quad_dev`.
+    let mut max_conn_dev = 0.0_f64;
+    let mut keep_connector = vec![false; comp_verts.len()];
+    for &id in &connector_comps {
+        let mut comp_dev = 0.0_f64;
+        for &v in &comp_verts[id] {
+            let pv = pos(v);
+            let nearest_sq = blade_bases
+                .iter()
+                .map(|&b| {
+                    let d = sub(pv, b);
+                    dot(d, d)
+                })
+                .fold(f64::INFINITY, f64::min);
+            comp_dev = comp_dev.max(nearest_sq.sqrt());
+        }
+        if comp_dev > f64::from(l0.deviation) {
+            keep_connector[id] = true;
+        } else {
+            max_conn_dev = max_conn_dev.max(comp_dev);
+        }
+    }
+    if keep_connector.iter().any(|&k| k) {
+        let mut conn_tri_deg = vec![0u32; comp_id.len()];
+        for tri in l0_tris.chunks_exact(3) {
+            if keep_connector[comp_id[tri[0] as usize]] {
+                for &v in tri {
+                    conn_tri_deg[v as usize] += 1;
+                }
+            }
+        }
+        let canon_edge = |a: u32, b: u32| if a < b { (a, b) } else { (b, a) };
+        let mut body_edges = std::collections::HashSet::new();
+        for tri in l0_tris.chunks_exact(3) {
+            if keep_connector[comp_id[tri[0] as usize]]
+                && tri.iter().all(|&v| conn_tri_deg[v as usize] >= 2)
+            {
+                body_edges.insert(canon_edge(tri[0], tri[1]));
+                body_edges.insert(canon_edge(tri[1], tri[2]));
+                body_edges.insert(canon_edge(tri[2], tri[0]));
+            }
+        }
+        for tri in l0_tris.chunks_exact(3) {
+            if !keep_connector[comp_id[tri[0] as usize]] {
+                continue;
+            }
+            let d0 = conn_tri_deg[tri[0] as usize];
+            let d1 = conn_tri_deg[tri[1] as usize];
+            let d2 = conn_tri_deg[tri[2] as usize];
+            let ear = match (d0 == 1, d1 == 1, d2 == 1) {
+                (true, false, false) => Some((tri[0], tri[1], tri[2])),
+                (false, true, false) => Some((tri[1], tri[2], tri[0])),
+                (false, false, true) => Some((tri[2], tri[0], tri[1])),
+                _ => None,
+            };
+            if let Some((e, p, q)) = ear {
+                if body_edges.contains(&canon_edge(p, q)) {
+                    let pe = pos(e as usize);
+                    let pp = pos(p as usize);
+                    let pq = pos(q as usize);
+                    let seg = sub(pq, pp);
+                    let seg_len_sq = dot(seg, seg).max(1e-18);
+                    let t = (dot(sub(pe, pp), seg) / seg_len_sq).clamp(0.0, 1.0);
+                    let proj = [pp[0] + seg[0] * t, pp[1] + seg[1] * t, pp[2] + seg[2] * t];
+                    let diff = sub(pe, proj);
+                    let ear_dev = dot(diff, diff).sqrt();
+                    if ear_dev <= f64::from(l0.deviation) {
+                        max_conn_dev = max_conn_dev.max(ear_dev);
+                        continue;
+                    }
+                }
+            }
+            quad_indices.extend_from_slice(tri);
+        }
+    }
+
     if quad_indices.is_empty() || quad_indices.len() * 2 > l0_tris.len() {
         return None;
     }
-    let quad_dev = (l0.deviation + max_mid_dev as f32)
+    let max_drop_dev = max_mid_dev.max(max_conn_dev);
+    let quad_dev = (l0.deviation + max_drop_dev as f32)
         .max(l0.deviation * 1.25)
         .max(l0.deviation + 1e-4);
     Some((quad_indices, quad_dev))
@@ -1374,6 +1465,88 @@ mod tests {
                     0,
                     "{preset:?} L1 -> L_quad transition must be continuous (non-disjoint)"
                 );
+                // S2 regression: verify L1 at lod_morph=1.0 produces exact
+                // position, normal, and template UV parity with discrete L_quad.
+                let staging = bucket
+                    .staging
+                    .as_ref()
+                    .expect("bucket staging present before GPU upload");
+                let v_count = bucket.vertex_count as usize;
+                let morphed_vtx = |v: usize| -> ([i64; 3], [i64; 3], [i64; 2]) {
+                    let mt = staging.morph_targets[v_count + v];
+                    let p = [
+                        (f64::from(mt.pos[0]) * 100_000.0).round() as i64,
+                        (f64::from(mt.pos[1]) * 100_000.0).round() as i64,
+                        (f64::from(mt.pos[2]) * 100_000.0).round() as i64,
+                    ];
+                    let n = [
+                        (f64::from(mt.nrm[0]) * 10_000.0).round() as i64,
+                        (f64::from(mt.nrm[1]) * 10_000.0).round() as i64,
+                        (f64::from(mt.nrm[2]) * 10_000.0).round() as i64,
+                    ];
+                    // `staging.coords` packs 6 floats per vertex: `[u, v, frame.xyzw]`.
+                    let u = staging.coords[v * 6];
+                    let tv = staging.coords[v * 6 + 1] + mt.nrm[3];
+                    let uv = [
+                        (f64::from(u) * 100_000.0).round() as i64,
+                        (f64::from(tv) * 100_000.0).round() as i64,
+                    ];
+                    (p, n, uv)
+                };
+                let discrete_vtx = |v: usize| -> ([i64; 3], [i64; 3], [i64; 2]) {
+                    let p = [
+                        (f64::from(staging.positions[v * 3]) * 100_000.0).round() as i64,
+                        (f64::from(staging.positions[v * 3 + 1]) * 100_000.0).round() as i64,
+                        (f64::from(staging.positions[v * 3 + 2]) * 100_000.0).round() as i64,
+                    ];
+                    let n = [
+                        (f64::from(staging.normals[v * 3]) * 10_000.0).round() as i64,
+                        (f64::from(staging.normals[v * 3 + 1]) * 10_000.0).round() as i64,
+                        (f64::from(staging.normals[v * 3 + 2]) * 10_000.0).round() as i64,
+                    ];
+                    let uv = [
+                        (f64::from(staging.coords[v * 6]) * 100_000.0).round() as i64,
+                        (f64::from(staging.coords[v * 6 + 1]) * 100_000.0).round() as i64,
+                    ];
+                    (p, n, uv)
+                };
+                let canon_tri = |mut t: [([i64; 3], [i64; 3], [i64; 2]); 3]| {
+                    t.sort();
+                    t
+                };
+                let l0_span =
+                    bucket.levels[0].indices.start as usize..bucket.levels[0].indices.end as usize;
+                let l1_span =
+                    bucket.levels[1].indices.start as usize..bucket.levels[1].indices.end as usize;
+                let mut expected_tris: Vec<_> = staging.indices[l0_span]
+                    .chunks_exact(3)
+                    .map(|t| {
+                        canon_tri([
+                            discrete_vtx(t[0] as usize),
+                            discrete_vtx(t[1] as usize),
+                            discrete_vtx(t[2] as usize),
+                        ])
+                    })
+                    .collect();
+                expected_tris.sort();
+                let mut morphed_tris: Vec<_> = staging.indices[l1_span]
+                    .chunks_exact(3)
+                    .filter_map(|t| {
+                        let a = morphed_vtx(t[0] as usize);
+                        let b = morphed_vtx(t[1] as usize);
+                        let c = morphed_vtx(t[2] as usize);
+                        if a.0 == b.0 || b.0 == c.0 || a.0 == c.0 {
+                            None
+                        } else {
+                            Some(canon_tri([a, b, c]))
+                        }
+                    })
+                    .collect();
+                morphed_tris.sort();
+                assert_eq!(
+                    morphed_tris, expected_tris,
+                    "{preset:?}: L1 at lod_morph=1.0 must match discrete L_quad positions AND UVs identically"
+                );
             } else {
                 assert_eq!(
                     bucket.levels.len(),
@@ -1393,6 +1566,124 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn long_petiole_on_nearly_flat_blade_is_preserved_in_blade_quad_level() {
+        // S1 regression: a long connector (0.04 m) on a nearly flat blade
+        // (l0.deviation = 0.002 m) must never be dropped silently by L_quad.
+        let mut positions = Vec::new();
+        let mut coords = Vec::new();
+        let mut indices = Vec::new();
+        for b in 0..5u32 {
+            let x0 = b as f32 * 0.2;
+            let base = (positions.len() / 3) as u32;
+            // 5-vertex 3-section flat blade (4 tris) starting at y = 0.04
+            for &(x, y, z, u, v) in &[
+                (x0, 0.04, 0.0, 0.0, 0.0),
+                (x0 - 0.03, 0.08, 0.0, 0.5, -1.0),
+                (x0, 0.08, 0.0005, 0.5, 0.0),
+                (x0 + 0.03, 0.08, 0.0, 0.5, 1.0),
+                (x0, 0.12, 0.0, 1.0, 0.0),
+            ] {
+                positions.extend_from_slice(&[x, y, z]);
+                coords.extend_from_slice(&[u, v]);
+            }
+            indices.extend_from_slice(&[
+                base, base + 2, base + 1,
+                base, base + 3, base + 2,
+                base + 2, base + 4, base + 1,
+                base + 2, base + 3, base + 4,
+            ]);
+            // 4-tri long petiole connector (u == 0) reaching down to y = 0.0
+            let cbase = (positions.len() / 3) as u32;
+            for &(x, y) in &[
+                (x0 - 0.002, 0.0),
+                (x0 + 0.002, 0.0),
+                (x0 - 0.002, 0.04),
+                (x0 + 0.002, 0.04),
+            ] {
+                positions.extend_from_slice(&[x, y, 0.0]);
+                coords.extend_from_slice(&[0.0, 0.0]);
+            }
+            indices.extend_from_slice(&[
+                cbase, cbase + 1, cbase + 2,
+                cbase + 1, cbase + 3, cbase + 2,
+                cbase, cbase + 2, cbase + 1,
+                cbase + 1, cbase + 2, cbase + 3,
+            ]);
+        }
+        let l0 = BucketLevel {
+            indices: 0..indices.len() as u32,
+            deviation: 0.002,
+        };
+        // With 4-tri long connectors preserved beside 2-tri blades (30 vs 40 tris),
+        // reduction is < 2x so L_quad declines instead of dropping the long petioles.
+        assert!(
+            build_blade_quad_level(&positions, &coords, &l0, &indices).is_none(),
+            "long connectors exceeding l0.deviation must be preserved, preventing silent petiole loss"
+        );
+
+        // When each 4-tri long petiole has 2 ribbon tris + 2 sub-deviation end-cap
+        // ears (as produced by core's `retain_petiole`), L_quad preserves the full
+        // 0.04 m petiole ribbon (2 tris) and prunes only the sub-deviation caps.
+        let mut r_pos = Vec::new();
+        let mut r_uv = Vec::new();
+        let mut r_idx = Vec::new();
+        for b in 0..5u32 {
+            let x0 = b as f32 * 0.2;
+            let base = (r_pos.len() / 3) as u32;
+            for &(x, y, z, u, v) in &[
+                (x0, 0.04, 0.0, 0.0, 0.0),
+                (x0 - 0.03, 0.08, 0.0, 0.5, -1.0),
+                (x0, 0.08, 0.0005, 0.5, 0.0),
+                (x0 + 0.03, 0.08, 0.0, 0.5, 1.0),
+                (x0, 0.12, 0.0, 1.0, 0.0),
+            ] {
+                r_pos.extend_from_slice(&[x, y, z]);
+                r_uv.extend_from_slice(&[u, v]);
+            }
+            r_idx.extend_from_slice(&[
+                base, base + 2, base + 1,
+                base, base + 3, base + 2,
+                base + 2, base + 4, base + 1,
+                base + 2, base + 3, base + 4,
+            ]);
+            let cbase = (r_pos.len() / 3) as u32;
+            for &(x, y, z) in &[
+                (x0 + 0.0006, 0.0, 0.0),
+                (x0, 0.0, 0.0006),
+                (x0 + 0.0006, 0.04, 0.0),
+                (x0, 0.04, 0.0006),
+                (x0, 0.0, 0.0),  // bottom cap center (ear, height ~0.00042 m <= 0.002 m)
+                (x0, 0.04, 0.0), // top cap center (ear, height ~0.00042 m <= 0.002 m)
+            ] {
+                r_pos.extend_from_slice(&[x, y, z]);
+                r_uv.extend_from_slice(&[0.0, 0.0]);
+            }
+            r_idx.extend_from_slice(&[
+                cbase, cbase + 2, cbase + 3,
+                cbase, cbase + 3, cbase + 1,
+                cbase + 4, cbase, cbase + 1,
+                cbase + 5, cbase + 3, cbase + 2,
+            ]);
+        }
+        let r_l0 = BucketLevel {
+            indices: 0..r_idx.len() as u32,
+            deviation: 0.002,
+        };
+        let (q_idx, q_dev) = build_blade_quad_level(&r_pos, &r_uv, &r_l0, &r_idx)
+            .expect("2-tri blade + 2-tri full-length petiole ribbon halves 40 -> 20 tris");
+        assert_eq!(q_idx.len() / 3, 20, "5*(2 blade + 2 petiole ribbon) = 20 tris");
+        let min_y = q_idx
+            .iter()
+            .map(|&v| r_pos[v as usize * 3 + 1])
+            .fold(f32::INFINITY, f32::min);
+        assert!(
+            min_y <= 1e-5,
+            "full 0.04 m petiole ribbon down to y = 0 must be preserved, min_y={min_y}"
+        );
+        assert!(q_dev > r_l0.deviation);
     }
 }
 

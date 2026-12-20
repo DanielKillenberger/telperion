@@ -149,6 +149,7 @@ fn vertex(
     let lod_morph = f32((item.limb_morph >> 16u) & 0xFFFFu) * (1.0 / 65535.0);
     var mesh_pos = position;
     var mesh_nrm = normal;
+    var mesh_uv = template_uv;
     if (draw_slot.y > 0u && (lod_morph > 0.0 || draw_slot.w != 0u)) {
         let m_idx = min(draw_slot.y * draw_slot.z + vertex_idx, arrayLength(&morph_targets) - 1u);
         let mt = morph_targets[m_idx];
@@ -163,6 +164,7 @@ fn vertex(
             let blended_nrm = mix(normal, mt.nrm.xyz, lod_morph);
             let n_len = length(blended_nrm);
             mesh_nrm = select(normal, blended_nrm / n_len, n_len > 1e-6);
+            mesh_uv.y += mt.nrm.w * lod_morph;
         }
     }
 
@@ -237,7 +239,7 @@ fn vertex(
     let cos_y = tree.sin_cos_mat_h.y;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
 
-    let coord = sheet_coord(template_uv, sheet, mat.bark_height.z);
+    let coord = sheet_coord(mesh_uv, sheet, mat.bark_height.z);
     var bend = 0.0;
     var expanded = mesh_pos;
     var curl_pos = mesh_pos;

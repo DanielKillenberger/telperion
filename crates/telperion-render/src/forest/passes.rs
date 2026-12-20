@@ -528,13 +528,15 @@ impl ForestRenderer {
             self.wind_time,
             Some(forest_bounds),
         );
-        self.wind_pool.dispatch_mid_wind(
+        if let Err(err) = self.wind_pool.dispatch_mid_wind(
             &self.gpu,
             &mut encoder,
             &self.gpu_table,
             &self.shadow.grid,
             self.shadow.grid.running(&world_row, self.wind_time),
-        );
+        ) {
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+        }
         // 5. Compute passes: unified foliage selection + shadow/mirror packing (`sel_w`),
         // then unified wood curve tessellation (`srf_w`).
         self.record_selection_and_pack(&mut encoder, &lod, size, &heroes, map, near_map, sel_w);
