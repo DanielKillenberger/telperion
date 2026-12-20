@@ -50,8 +50,8 @@ fn shadow_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
 }
 
 fn moving_caster(tree: ForestTreeGpu) -> bool {
-    return wind_domain.z > 0.0 || light.caster.y > 0.0
-        || (light.caster.y < 0.0 && tree.wind_meta.y > 0.0);
+    return light.caster.y > 0.0
+        || (light.caster.y < 0.0 && (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0));
 }
 
 fn caster_meta(tree: ForestTreeGpu) -> vec3f {

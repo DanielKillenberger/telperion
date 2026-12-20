@@ -401,8 +401,8 @@ impl ForestRenderer {
         );
 
         // 4. Both cascades use the same resident wood and leaf ranks.
-        let posed = self.shadow.grid.running(&world_row, self.wind_time)
-            || self.hero_pool.slots().any(|s| s.wind.contact_moved());
+        let contact_posed = self.hero_pool.slots().any(|s| s.wind.contact_moved());
+        let grid_pulsing = self.shadow.grid.pulsing(self.wind_time);
         let fruit: Vec<_> = heroes
             .iter()
             .copied()
@@ -428,7 +428,8 @@ impl ForestRenderer {
                 self.wind_revision,
                 self.wind_time,
                 &world_row,
-                posed,
+                contact_posed,
+                grid_pulsing,
                 light,
                 wide,
                 is_near,
