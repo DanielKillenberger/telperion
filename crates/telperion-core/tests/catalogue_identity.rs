@@ -359,7 +359,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
         // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
         // Annual clock and anthocyanin on wires 443–447.
-        1_517_740_063_170_094_883,
+        // The wire now rejects invalid bloom and annual rows before growth, even without flowers.
+        8_661_453_645_025_253_898,
         "{}",
         digest(&text)
     );
