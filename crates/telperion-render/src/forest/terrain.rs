@@ -9,7 +9,9 @@ use crate::{
     buffer::Owned,
     device::{Gpu, RenderError, Result},
     forest::{batch::ForestBatch, reflection::PlanarReflection, ForestRenderer},
-    pass::{depth_pipeline, lit_pipeline, prepass_pipeline, Depth, Stage, Surface},
+    pass::{
+        depth_only_prepass_pipeline, depth_pipeline, lit_pipeline, Depth, Stage, Surface,
+    },
     shaders,
 };
 
@@ -154,11 +156,11 @@ impl TerrainPipelines {
             Some(shadow_layout),
             Some(mirror_layout),
         ];
-        let depth = prepass_pipeline(
+        let depth = depth_only_prepass_pipeline(
             gpu,
             &groups,
             &module,
-            surface,
+            surface.samples,
             &[buffer(&ATTRIBUTES)],
             Stage {
                 vertex: "vertex",
@@ -172,7 +174,7 @@ impl TerrainPipelines {
             &module,
             surface,
             &[buffer(&ATTRIBUTES)],
-            Depth::SurfaceLe,
+            Depth::Prepassed,
             Stage::LIT,
             "forest terrain",
         );

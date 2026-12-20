@@ -22,9 +22,8 @@ struct Targets {
     depth_gen: u64,
     half: (u32, u32),
     _depth_half_view: wgpu::TextureView,
-    _ao_raw_view: wgpu::TextureView,
-    _ao_tmp_view: wgpu::TextureView,
     ao_final_view: wgpu::TextureView,
+    _ao_tmp_view: wgpu::TextureView,
     depth_group: wgpu::BindGroup,
     trace_group: wgpu::BindGroup,
     blur_h_group: wgpu::BindGroup,
@@ -60,9 +59,10 @@ impl Targets {
                 .create_view(&Default::default())
         };
         let depth_half_view = make_tex("ssao half depth", DEPTH_FORMAT_HALF);
-        let ao_raw_view = make_tex("ssao raw", AO_FORMAT);
+        // Ping-pong blur: trace -> ao_final -> blur_h -> ao_tmp -> blur_v -> ao_final,
+        // avoiding a third half-res Rgba16Float texture (3.96 MiB saved at 1080p).
+        let ao_final_view = make_tex("ssao raw/final", AO_FORMAT);
         let ao_tmp_view = make_tex("ssao blur tmp", AO_FORMAT);
-        let ao_final_view = make_tex("ssao final", AO_FORMAT);
         let blur_group = |label: &str, src: &wgpu::TextureView, dst: &wgpu::TextureView| {
             gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some(label),
@@ -79,7 +79,7 @@ impl Targets {
                 ],
             })
         };
-        let blur_h_group = blur_group("ssao blur h", &ao_raw_view, &ao_tmp_view);
+        let blur_h_group = blur_group("ssao blur h", &ao_final_view, &ao_tmp_view);
         let blur_v_group = blur_group("ssao blur v", &ao_tmp_view, &ao_final_view);
         let depth_binding = if ssao.msaa { 4 } else { 0 };
         let depth_group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -110,7 +110,7 @@ impl Targets {
                 },
                 wgpu::BindGroupEntry {
                     binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&ao_raw_view),
+                    resource: wgpu::BindingResource::TextureView(&ao_final_view),
                 },
             ],
         });
@@ -119,9 +119,8 @@ impl Targets {
             depth_gen,
             half,
             _depth_half_view: depth_half_view,
-            _ao_raw_view: ao_raw_view,
-            _ao_tmp_view: ao_tmp_view,
             ao_final_view,
+            _ao_tmp_view: ao_tmp_view,
             depth_group,
             trace_group,
             blur_h_group,
@@ -131,8 +130,8 @@ impl Targets {
 
     fn bytes(&self) -> u64 {
         let pixels = u64::from(self.half.0) * u64::from(self.half.1);
-        // 1× R32Float (4 B) + 3× Rgba16Float (8 B)
-        pixels * (4 + 3 * 8)
+        // 1× R32Float (4 B) + 2× Rgba16Float (8 B)
+        pixels * (4 + 2 * 8)
     }
 }
 

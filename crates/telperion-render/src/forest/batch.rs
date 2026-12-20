@@ -14,7 +14,9 @@ use crate::{
     buffer::Owned,
     device::Gpu,
     forest::arena::FOREST_WOOD_VERTEX_FLOATS,
-    pass::{depth_pipeline, lit_pipeline, prepass_pipeline, Depth, Stage, Surface},
+    pass::{
+        depth_only_prepass_pipeline, depth_pipeline, lit_pipeline, Depth, Stage, Surface,
+    },
     shaders,
 };
 
@@ -193,27 +195,27 @@ impl ForestBatch {
         };
         let wood_buf = [vtx(&WOOD_ATTRS, FOREST_WOOD_VERTEX_FLOATS * 4)];
         let wood_groups = [Some(scene_layout), Some(&table_layout), Some(shadow_layout)];
-        let wood_depth = prepass_pipeline(
+        let wood_depth = depth_only_prepass_pipeline(
             gpu,
             &wood_groups,
             &wood_mod,
-            surface,
+            surface.samples,
             &wood_buf,
             Stage {
-                vertex: "vertex",
+                vertex: "depth_vertex",
                 fragment: "depth_only",
             },
             "forest wood depth",
         );
-        let wood_depth_fade = prepass_pipeline(
+        let wood_depth_fade = depth_only_prepass_pipeline(
             gpu,
             &wood_groups,
             &wood_mod,
-            surface,
+            surface.samples,
             &wood_buf,
             Stage {
-                vertex: "vertex",
-                fragment: "depth_fade",
+                vertex: "depth_vertex",
+                fragment: "depth_fade_only",
             },
             "forest wood depth fade",
         );
@@ -554,7 +556,7 @@ impl Plain {
                         step_mode: wgpu::VertexStepMode::Vertex,
                         attributes: &WOOD_ATTRS,
                     })],
-                    Depth::SurfaceLe,
+                    Depth::Prepassed,
                     stage,
                     "forest wood",
                 )

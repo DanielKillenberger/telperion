@@ -12,7 +12,7 @@ use wgpu::util::DeviceExt;
 use crate::{
     device::Gpu,
     ibl::Ibl,
-    pass::{prepass_pipeline, Depth, Stage, Surface},
+    pass::{depth_only_prepass_pipeline, prepass_pipeline, Depth, Stage, Surface},
     shaders,
     shadow::{Light, Shadow},
     ssao::Ssao,
@@ -225,6 +225,7 @@ pub struct Scene {
     pipeline: wgpu::RenderPipeline,
     clay_pipeline: wgpu::RenderPipeline,
     depth_pipeline: wgpu::RenderPipeline,
+    depth_only_pipeline: wgpu::RenderPipeline,
     sky: wgpu::RenderPipeline,
     vertices: crate::buffer::Owned,
     indices: crate::buffer::Owned,
@@ -402,6 +403,18 @@ impl Scene {
             },
             "scene depth",
         );
+        let depth_only_pipeline = depth_only_prepass_pipeline(
+            gpu,
+            &groups,
+            &shader,
+            surface.samples,
+            &vertex_layout,
+            Stage {
+                vertex: "vertex",
+                fragment: "depth_only",
+            },
+            "scene depth only",
+        );
         // The sky has no geometry and no depth of its own: one triangle over
         // the frame, drawn before anything else stands in front of it.
         let sky = crate::pipeline(
@@ -466,6 +479,7 @@ impl Scene {
             pipeline,
             clay_pipeline,
             depth_pipeline,
+            depth_only_pipeline,
             sky,
             vertices: vertex_buffer,
             indices: index_buffer,
@@ -798,6 +812,28 @@ impl Scene {
             self.floor_index_count
         };
         pass.set_pipeline(&self.depth_pipeline);
+        pass.set_vertex_buffer(0, self.vertices.slice(..));
+        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..count, 0, 0..1);
+        crate::FrameStats {
+            draw_calls: 1,
+            triangles: 0,
+            instances: 0,
+        }
+    }
+
+    /// Depth-only draw of the floor into a colour-free depth prepass (`pass_depth_only`).
+    pub(crate) fn draw_depth_only(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        figure: bool,
+    ) -> crate::FrameStats {
+        let count = if figure {
+            self.index_count
+        } else {
+            self.floor_index_count
+        };
+        pass.set_pipeline(&self.depth_only_pipeline);
         pass.set_vertex_buffer(0, self.vertices.slice(..));
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..count, 0, 0..1);
