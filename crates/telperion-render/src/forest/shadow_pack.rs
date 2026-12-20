@@ -379,14 +379,21 @@ impl ShadowState {
             let raw_page = bp.1 & !DETAIL_PAGE_FLAG;
             if is_detail {
                 if let Some(dpage) = hero_pool.detail_foliage_page(raw_page) {
-                    if let (Some(pb), Some(lb)) = (dpage.placements_buffer(), dpage.limbs_buffer())
-                    {
-                        slot.sync_group(gpu, batch, pb, dpage.generation(), lb);
+                    if let (Some(pb), Some(lb), Some(svb)) = (
+                        dpage.placements_buffer(),
+                        dpage.limbs_buffer(),
+                        dpage.sky_vis_buffer(),
+                    ) {
+                        slot.sync_group(gpu, batch, pb, dpage.generation(), lb, svb);
                     }
                 }
             } else if let Some(page) = foliage_arena.page(raw_page) {
-                if let (Some(pb), Some(lb)) = (page.buffer(), page.limbs.buffer()) {
-                    slot.sync_group(gpu, batch, pb, page.generation(), lb);
+                if let (Some(pb), Some(lb), Some(svb)) = (
+                    page.buffer(),
+                    page.limbs.buffer(),
+                    page.sky_vis_buffer(),
+                ) {
+                    slot.sync_group(gpu, batch, pb, page.generation(), lb, svb);
                 }
             }
         }

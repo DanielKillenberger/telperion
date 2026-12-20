@@ -402,7 +402,7 @@ impl Select {
         self.prefix.reset_counts(instances);
         self.reference = reference;
         self.levels = element.levels.iter().map(|l| l.indices.clone()).collect();
-        self.sphere = frame::sphere(element);
+        self.sphere = frame::cull_sphere(element);
         self.thin_radius = frame::thin_radius(element);
         self.rachis_levels = crate::card::rachis_levels(element) as u32;
         let sizes = sizes(

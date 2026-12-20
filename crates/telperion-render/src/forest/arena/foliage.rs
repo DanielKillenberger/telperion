@@ -153,7 +153,7 @@ impl ElementBucket {
         let coarsest_range = levels
             .first()
             .map_or(0..element.indices.len() as u32, |l| l.indices.clone());
-        let sphere = crate::select::frame::sphere(element);
+        let sphere = crate::select::frame::cull_sphere(element);
         let elem_normal = element_mean_normal(element);
         // Origin-centered bounding radius (`max_v ||v||`) bounds off-center
         // blades/sprays (e.g. extending `y = 0..1` -> `1.0 m` vs sphere radius `0.5 m`).

@@ -164,6 +164,7 @@ impl ForestBatch {
                 storage_entry(0, wgpu::ShaderStages::VERTEX, true),
                 storage_entry(1, wgpu::ShaderStages::VERTEX, true),
                 storage_entry(2, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(3, wgpu::ShaderStages::VERTEX, true),
             ],
         );
         let [domain, field, linear] = crate::wind::grid::Bindings::layout();
@@ -352,6 +353,7 @@ impl ForestBatch {
         placements: &wgpu::Buffer,
         packed: &wgpu::Buffer,
         leaf_limbs: &wgpu::Buffer,
+        sky_vis: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forest shadow foliage batch"),
@@ -368,6 +370,10 @@ impl ForestBatch {
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: leaf_limbs.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: sky_vis.as_entire_binding(),
                 },
             ],
         })

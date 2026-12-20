@@ -239,6 +239,7 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         1.,
         1.,
         (0., 0.),
+        (0., 0.15),
         Some(&mut owners),
         None,
         None,

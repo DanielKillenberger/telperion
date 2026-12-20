@@ -394,6 +394,7 @@ pub(super) fn carried_sprays(
         prefix,
         p.opposite_leaves,
         (p.apical_tuft, p.basal_shedding * input.envelope.height),
+        (p.scatter, p.size_variation),
         owners,
         coverage,
         axils,

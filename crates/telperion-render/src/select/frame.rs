@@ -74,6 +74,44 @@ pub fn sphere(element: &Element) -> [f32; 4] {
     point(centre, radius)
 }
 
+/// Conservative frustum-culling bounding sphere for an element whose blades
+/// expand, pose around their petioles, or mirror across spray X (`chirality`).
+pub fn cull_sphere(element: &Element) -> [f32; 4] {
+    let Some((min, max)) = element
+        .positions
+        .iter()
+        .fold(None, |bounds, &p| match bounds {
+            None => Some((p, p)),
+            Some((min, max)) => Some((
+                Vec3::new(min.x.min(p.x), min.y.min(p.y), min.z.min(p.z)),
+                Vec3::new(max.x.max(p.x), max.y.max(p.y), max.z.max(p.z)),
+            )),
+        })
+    else {
+        return [0.0; 4];
+    };
+    let abs_x = min.x.abs().max(max.x.abs());
+    let sym_min = Vec3::new(-abs_x, min.y, min.z);
+    let sym_max = Vec3::new(abs_x, max.y, max.z);
+    let centre = (sym_min + sym_max) * 0.5;
+    let radius = element
+        .positions
+        .iter()
+        .fold(0.0_f64, |far, p| {
+            let m = Vec3::new(-p.x, p.y, p.z);
+            far.max(p.distance_squared(centre))
+                .max(m.distance_squared(centre))
+        })
+        .sqrt();
+    let padded = if radius > 0.0 {
+        let extent = (sym_max - sym_min).length();
+        radius * 1.25 + extent * 0.15
+    } else {
+        0.0
+    };
+    point(centre, padded)
+}
+
 /// Characteristic radius used for area-preserving distance thinning
 /// (`leaf_kept` in `leaf.wgsl`).
 ///

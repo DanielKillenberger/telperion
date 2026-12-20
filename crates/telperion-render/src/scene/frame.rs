@@ -12,6 +12,7 @@ pub(crate) struct FrameInput<'a> {
     pub stalk: [f32; 4],
     pub fruit_load: f32,
     pub phase: [f32; 4],
+    pub leaf_pose: [f32; 4],
     pub mask: bool,
     pub section_roundness: f64,
     pub leaf_radius: f32,
@@ -134,6 +135,7 @@ impl Scene {
             stalk: self.stalk,
             fruit_load: self.fruit_load,
             phase: self.phase,
+            leaf_pose: self.leaf_pose,
             mask: self.mask,
             section_roundness: self.section_roundness,
             leaf_radius: self.leaf_radius,
@@ -534,6 +536,7 @@ fn build_uniforms(
         ],
         twig: input.twig_slots.slots,
         wind_frame: input.wind_frame,
+        leaf_pose: input.leaf_pose,
     }
 }
 
@@ -725,6 +728,7 @@ mod tests {
                 stalk: [0.0; 4],
                 fruit_load: 0.,
                 phase: [0.; 4],
+                leaf_pose: [0.; 4],
                 mask: false,
                 section_roundness: 0.0,
                 leaf_radius: 0.0,

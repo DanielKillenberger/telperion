@@ -1861,6 +1861,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( 0 . 0 , 0 . 85 )",
+    "classification": "numeric",
+    "reason": "Keep per-spray relative size variation strictly below 1.0 so (1 +/- sv) leaf scale multipliers stay positive; does not cap leaf count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": ". clamp ( 0 . 0 , 0 . 95 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -1876,6 +1882,12 @@
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "Clamp volumetric sky_visibility fraction to [0, 1] in sun-vs-shade leaf allometry."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Normalize authored /canopy/scatter degrees over 90 deg to [0, 1] for carried-spray angular dispersion; does not cap leaf count."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",

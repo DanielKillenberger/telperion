@@ -91,6 +91,7 @@ void UTelperionTreeComponent::EnsureRenderSubcomponents()
         LeafInstances->bCastStaticShadow = true;
         LeafInstances->bAffectDistanceFieldLighting = true;
         LeafInstances->bEvaluateWorldPositionOffset = true;
+        LeafInstances->bEvaluateWorldPositionOffsetInRayTracing = true;
         LeafInstances->WorldPositionOffsetDisableDistance = 0;
         LeafInstances->SetCastShadow(true);
         LeafInstances->MarkRenderStateDirty();
@@ -107,6 +108,7 @@ void UTelperionTreeComponent::EnsureRenderSubcomponents()
         FlowerInstances->bCastStaticShadow = true;
         FlowerInstances->bAffectDistanceFieldLighting = true;
         FlowerInstances->bEvaluateWorldPositionOffset = true;
+        FlowerInstances->bEvaluateWorldPositionOffsetInRayTracing = true;
         FlowerInstances->WorldPositionOffsetDisableDistance = 0;
         FlowerInstances->SetCastShadow(true);
         FlowerInstances->MarkRenderStateDirty();
@@ -539,6 +541,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     {
         if (telperion_mesh_leaf_phase(Mesh.Get(), LeafPhase) != TELPERION_OK ||
             telperion_mesh_blade_variation(Mesh.Get(), BladeVariation) != TELPERION_OK ||
+            telperion_mesh_leaf_pose_params(Mesh.Get(), LeafPoseParams) != TELPERION_OK ||
             telperion_mesh_leaf_back_pubescence(Mesh.Get(), &LeafBackPubescence) != TELPERION_OK)
         {
             UE_LOG(LogTelperion, Error, TEXT("Could not read leaf variation"));
@@ -828,7 +831,11 @@ void UTelperionTreeComponent::BuildElementStaticMeshes(
     {
         UStaticMesh* LeafMesh = LeafStaticMeshOverride
             ? LeafStaticMeshOverride.Get()
-            : CreateRuntimeStaticMesh(LeafView, TEXT("TelperionLeafElement"), telperion_mesh_leaf_frames(Mesh.Get()));
+            : CreateRuntimeStaticMesh(
+                LeafView,
+                TEXT("TelperionLeafElement"),
+                telperion_mesh_leaf_frames(Mesh.Get()),
+                telperion_mesh_leaf_pivots(Mesh.Get()));
         GeneratedLeafMesh = LeafMesh;
         LeafInstances->SetStaticMesh(LeafMesh);
         LeafInstances->CastShadow = true;
@@ -836,6 +843,7 @@ void UTelperionTreeComponent::BuildElementStaticMeshes(
         LeafInstances->bCastStaticShadow = true;
         LeafInstances->bAffectDistanceFieldLighting = true;
         LeafInstances->bEvaluateWorldPositionOffset = true;
+        LeafInstances->bEvaluateWorldPositionOffsetInRayTracing = true;
         LeafInstances->WorldPositionOffsetDisableDistance = 0;
         LeafInstances->SetCastShadow(true);
         LeafInstances->MarkRenderStateDirty();
@@ -852,6 +860,7 @@ void UTelperionTreeComponent::BuildElementStaticMeshes(
         FlowerInstances->bCastStaticShadow = true;
         FlowerInstances->bAffectDistanceFieldLighting = true;
         FlowerInstances->bEvaluateWorldPositionOffset = true;
+        FlowerInstances->bEvaluateWorldPositionOffsetInRayTracing = true;
         FlowerInstances->WorldPositionOffsetDisableDistance = 0;
         FlowerInstances->SetCastShadow(true);
         FlowerInstances->MarkRenderStateDirty();
@@ -893,7 +902,8 @@ int32 UTelperionTreeComponent::GetFlowerSectionMaterialIndex() const
 UStaticMesh* UTelperionTreeComponent::CreateRuntimeStaticMesh(
     const TelperionElementView& View,
     const FName& MeshName,
-    const float* Frames
+    const float* Frames,
+    const float* Pivots
 )
 {
     if (View.vertex_count == 0 || View.index_count < 3)
@@ -1000,7 +1010,7 @@ UStaticMesh* UTelperionTreeComponent::CreateRuntimeStaticMesh(
         Positions[Vid] = PosUE[i];
     }
 
-    UVs.SetNumChannels(Frames ? 3 : 1);
+    UVs.SetNumChannels(Frames ? (Pivots ? 5 : 3) : 1);
 
     // Register a named material slot on both the FMeshDescription polygon group and
     // UStaticMesh::GetStaticMaterials() BEFORE BuildFromMeshDescriptions so UE 5.9
@@ -1034,6 +1044,12 @@ UStaticMesh* UTelperionTreeComponent::CreateRuntimeStaticMesh(
                 const float* F = Frames + 4 * Idx;
                 UVs.Set(Vi, 1, FVector2f(F[0], F[1]));
                 UVs.Set(Vi, 2, FVector2f(F[2], F[3]));
+                if (Pivots)
+                {
+                    const float* P = Pivots + 4 * Idx;
+                    UVs.Set(Vi, 3, FVector2f(P[0], P[1]));
+                    UVs.Set(Vi, 4, FVector2f(P[2], P[3]));
+                }
             }
             CornerIDs.Add(Vi);
         }
@@ -1051,6 +1067,18 @@ UStaticMesh* UTelperionTreeComponent::CreateRuntimeStaticMesh(
     Params.bBuildSimpleCollision = false;
     Params.bFastBuild = true;
     StaticMesh->BuildFromMeshDescriptions({ &Desc }, Params);
+    if (Frames)
+    {
+        float MaxR = 0.0f;
+        for (int32 i = 0; i < VCount; ++i)
+        {
+            MaxR = FMath::Max(MaxR, PosUE[i].Size());
+        }
+        const FVector Pad(MaxR * 0.35f);
+        StaticMesh->SetPositiveBoundsExtension(Pad);
+        StaticMesh->SetNegativeBoundsExtension(Pad);
+        StaticMesh->CalculateExtendedBounds();
+    }
 
     const FStaticMeshRenderData* RenderData = StaticMesh->GetRenderData();
     const int32 SectionMatIdx = (RenderData && RenderData->LODResources.Num() > 0 && RenderData->LODResources[0].Sections.Num() > 0)
@@ -1775,6 +1803,10 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
             MID->SetVectorParameterValue(TEXT("LeafOpticalExtra"),
                 FLinearColor(U.leaf_diffuse_transmission, bIsFlower ? 0.0f : U.leaf_sheen,
                     bIsFlower ? 0.0f : BladeVariation[0], bIsFlower ? 0.0f : BladeVariation[1]));
+            MID->SetVectorParameterValue(TEXT("LeafPoseParams"),
+                bIsFlower
+                    ? FLinearColor(0.0f, 0.0f, 0.0f, 0.0f)
+                    : FLinearColor(LeafPoseParams[0], LeafPoseParams[1], LeafPoseParams[2], LeafPoseParams[3]));
             MID->SetVectorParameterValue(TEXT("LeafVariationParams"),
                 FLinearColor(
                     bIsFlower ? -0.01f : U.leaf_hue_low,

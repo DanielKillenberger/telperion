@@ -24,7 +24,8 @@ pub(crate) const PREPASS_MAX_COARSEST_TRIS: u32 = 64;
 /// instance any more: the placement is looked up, not fed in.
 const POSITION: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
 const NORMAL: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![1 => Float32x3];
-const COORD: [wgpu::VertexAttribute; 2] = wgpu::vertex_attr_array![2 => Float32x2, 3 => Float32x4];
+const COORD: [wgpu::VertexAttribute; 3] =
+    wgpu::vertex_attr_array![2 => Float32x2, 3 => Float32x4, 4 => Float32x4];
 
 /// One interleaved template format for camera, shadow and creek reflection.
 pub(crate) fn vertex_layout() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] {
@@ -35,11 +36,11 @@ pub(crate) fn vertex_layout() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] 
             attributes,
         })
     };
-    [vertex(&POSITION, 3), vertex(&NORMAL, 3), vertex(&COORD, 6)]
+    [vertex(&POSITION, 3), vertex(&NORMAL, 3), vertex(&COORD, 10)]
 }
 
 pub(crate) fn coordinates(element: &Element) -> Vec<f32> {
-    let frames = telperion_materials::frame::frames(
+    let (frames, pivots) = telperion_materials::frame::frames_and_pivots(
         &element.positions,
         &element.coords,
         &element.indices,
@@ -48,7 +49,10 @@ pub(crate) fn coordinates(element: &Element) -> Vec<f32> {
     let uv = buffer::attributes(&element.coords, element.positions.len() * 2);
     uv.chunks_exact(2)
         .zip(frames)
-        .flat_map(|(c, [x, y, z, w])| [c[0], c[1], x, y, z, w])
+        .zip(pivots)
+        .flat_map(|((c, [fx, fy, fz, fw]), [px, py, pz, pw])| {
+            [c[0], c[1], fx, fy, fz, fw, px, py, pz, pw]
+        })
         .collect()
 }
 

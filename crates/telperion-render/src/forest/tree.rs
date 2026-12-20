@@ -69,6 +69,7 @@ pub(crate) struct ForestTree {
     pub(crate) stalk: [f32; 4],
     pub(crate) fruit_load: f32,
     pub(crate) phase: [f32; 4],
+    pub(crate) leaf_pose: [f32; 4],
     pub(crate) section_roundness: f64,
     pub(crate) band_shares: BandShares,
     pub(crate) crown: Option<Bounds>,
@@ -187,6 +188,7 @@ impl ForestTree {
         }
         let Dressing {
             phase: leaf_phase,
+            leaf_pose,
             material,
             bark_seed,
             reflection,
@@ -209,6 +211,7 @@ impl ForestTree {
             1.0,
         );
         mat_gpu.phenology = leaf_phase;
+        mat_gpu.leaf_pose = leaf_pose;
         mat_gpu.atlas_layers[..2].copy_from_slice(&atlas_layers);
         let material_id = arenas.table.intern_material(mat_gpu)?;
         let curve_span = arenas
@@ -273,6 +276,7 @@ impl ForestTree {
             stalk,
             fruit_load,
             phase: leaf_phase,
+            leaf_pose,
             section_roundness: packed.section_roundness,
             band_shares,
             crown: packed.crown,
@@ -303,6 +307,7 @@ impl ForestTree {
     pub(crate) fn dressing(&self) -> Dressing {
         Dressing {
             phase: self.phase,
+            leaf_pose: self.leaf_pose,
             material: self.material.clone(),
             bark_seed: self.bark_seed,
             reflection: self.reflection,
@@ -418,6 +423,7 @@ impl ForestTree {
             stalk: self.stalk,
             fruit_load: self.fruit_load,
             phase: self.phase,
+            leaf_pose: self.leaf_pose,
             mask: false,
             section_roundness: self.section_roundness,
             leaf_radius: radius,

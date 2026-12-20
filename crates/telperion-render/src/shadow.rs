@@ -213,6 +213,7 @@ impl Shadow {
         contact_posed: bool,
         twig_slots: &crate::wind::TwigSlots,
         form: [f32; 2],
+        pose: [f32; 3],
     ) {
         write_light(
             gpu,
@@ -227,6 +228,7 @@ impl Shadow {
             contact_posed,
             twig_slots,
             form,
+            pose,
         );
     }
 
@@ -362,6 +364,7 @@ pub(crate) fn light_uniform(
     contact_posed: bool,
     twig_slots: &crate::wind::TwigSlots,
     form: [f32; 2],
+    pose: [f32; 3],
 ) -> [f32; LIGHT_FLOATS] {
     let mut uniform = [0.0f32; LIGHT_FLOATS];
     uniform[..16].copy_from_slice(&light.view_projection);
@@ -371,15 +374,25 @@ pub(crate) fn light_uniform(
     uniform[18] = wind_blend.clamp(0.0, 1.0);
     uniform[19] = f32::from(u8::from(contact_posed));
     uniform[20..24].copy_from_slice(&shape);
-    let vector = |v: telperion_core::math::Vec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
-    uniform[24..28].copy_from_slice(&vector(reference.min));
-    uniform[28..32].copy_from_slice(&vector(reference.extent));
+    uniform[24..28].copy_from_slice(&[
+        reference.min.x as f32,
+        reference.min.y as f32,
+        reference.min.z as f32,
+        pose[0],
+    ]);
+    uniform[28..32].copy_from_slice(&[
+        reference.extent.x as f32,
+        reference.extent.y as f32,
+        reference.extent.z as f32,
+        pose[1],
+    ]);
     uniform[32..36].copy_from_slice(&wind[0]);
     uniform[36..40].copy_from_slice(&wind[1]);
     uniform[40..44].copy_from_slice(&wind[2]);
     uniform[44..48].copy_from_slice(&wind[3]);
     uniform[48] = twig_slots.count as f32;
     uniform[49..51].copy_from_slice(&form);
+    uniform[51] = pose[2];
     uniform[52..].copy_from_slice(bytemuck::cast_slice(&twig_slots.slots));
     uniform
 }
@@ -399,6 +412,7 @@ pub(crate) fn write_light(
     contact_posed: bool,
     twig_slots: &crate::wind::TwigSlots,
     form: [f32; 2],
+    pose: [f32; 3],
 ) {
     let uniform = light_uniform(
         light,
@@ -411,6 +425,7 @@ pub(crate) fn write_light(
         contact_posed,
         twig_slots,
         form,
+        pose,
     );
     gpu.queue
         .write_buffer(buffer, 0, bytemuck::cast_slice(&uniform));

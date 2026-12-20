@@ -339,6 +339,7 @@ fn compute_allometry_norm(
     round: f64,
     min_sl_mult: f64,
     min_fit: f64,
+    j_var: f64,
 ) -> f64 {
     let min_sl = elem_y_max * min_sl_mult;
     let mut cumulative = Vec::new();
@@ -349,7 +350,7 @@ fn compute_allometry_norm(
         if n_inst == 0 || b.spans.is_empty() {
             continue;
         }
-        let sum_j2 = (n_inst as f64) * 1.0075;
+        let sum_j2 = (n_inst as f64) * j_var;
         let rel_sc = (eff_raw[bi] / (elem_area * sum_j2.max(1e-9)))
             .sqrt()
             .clamp(0.25, 32.0);
@@ -463,6 +464,7 @@ pub fn place_carried_sprays(
     prefix: f64,
     opposite_leaves: f64,
     (tuft_share, zone): (f64, f64),
+    (scatter_deg, size_variation): (f64, f64),
     mut owners: Option<&mut Vec<u32>>,
     mut coverage: Option<&mut [f32]>,
     mut axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
@@ -594,6 +596,10 @@ pub fn place_carried_sprays(
         full_inst
     };
     let mut full_drawn = 0usize;
+    let sv = size_variation.clamp(0.0, 0.85);
+    let j_var = 1.0 + sv * sv / 3.0;
+    let scatter_norm = (scatter_deg / 90.0).clamp(0.0, 1.0);
+    let scatter_rad = scatter_norm * std::f64::consts::FRAC_PI_2;
     let has_sky = tree.has_sky_visibility();
     let allom_norm = if has_sky {
         compute_allometry_norm(
@@ -609,6 +615,7 @@ pub fn place_carried_sprays(
             round,
             min_sl_mult,
             min_fit,
+            j_var,
         )
     } else {
         1.0
@@ -655,14 +662,14 @@ pub fn place_carried_sprays(
         // Rounded foliage must make the same fit decisions before and
         // after thinning, so it uses the exact full-set scale jitters.
         let sum_j2 = if thinning && tile <= 0.0 && axils.is_none() {
-            // Expected E[j^2] for j ~ Uniform(0.85, 1.15) is 1.0^2 + 0.30^2/12 = 1.0075.
-            (n_inst as f64) * 1.0075
+            // Expected E[j^2] for j ~ Uniform(1 - sv, 1 + sv) is 1 + sv^2 / 3.
+            (n_inst as f64) * j_var
         } else {
             jitters.clear();
             let mut acc = 0.0_f64;
             for slot in 0..n_inst {
                 let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
-                let j = 0.85 + 0.30 * unit_f64(key_mix(k, 10, 11, 12));
+                let j = 1.0 + sv * (2.0 * unit_f64(key_mix(k, 10, 11, 12)) - 1.0);
                 acc += j * j;
                 jitters.push(j);
             }
@@ -713,7 +720,7 @@ pub fn place_carried_sprays(
                 }
             }
             let j = if thinning && tile <= 0.0 {
-                0.85 + 0.30 * unit_f64(key_mix(k, 10, 11, 12))
+                1.0 + sv * (2.0 * unit_f64(key_mix(k, 10, 11, 12)) - 1.0)
             } else {
                 jitters[slot]
             };
@@ -906,46 +913,27 @@ pub fn place_carried_sprays(
             let up_perp = unit_or(cross(d_tw, flank), [0.0, 0.0, 1.0]);
             let side_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
 
-            let raw_phi = unit_f64(key_mix(k, 1, 2, 3)) * std::f64::consts::TAU;
-            let upper_phi = (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * std::f64::consts::PI;
-            let phi_use = raw_phi * (1.0 - light_bias) + upper_phi * light_bias;
-            let rad_v = unit_or(
-                add(
-                    scale(flank, phi_use.sin_fixed()),
-                    scale(up_perp, phi_use.cos_fixed()),
-                ),
-                up_perp,
-            );
+            let u_phi = unit_f64(key_mix(k, 1, 2, 3));
+            let (s_phi, c_phi) = ((u_phi - 0.5) * std::f64::consts::PI * (2.0 - light_bias)).sin_cos_fixed();
+            let rad_v = unit_or(add(scale(flank, s_phi), scale(up_perp, c_phi)), up_perp);
 
             let planar_splay = 0.28 + 0.34 * unit_f64(key_mix(k, 4, 5, 6));
-            let dir_planar = if spray_flatten == 0.0 {
-                unit_or(
+            let dir_planar = unit_or(
+                add(
                     add(
-                        add(scale(d_tw, 0.82), scale(flank, side_sgn * planar_splay)),
-                        scale([0.0, 0.0, 1.0], 0.14 * traits.fine_seek()),
-                    ),
-                    d_tw,
-                )
-            } else {
-                // Tighten single-element carried placement into the lateral
-                // shoot plane with forward imbrication as `spray_flatten` rises.
-                unit_or(
-                    add(
-                        add(
-                            scale(d_tw, 0.82 + 0.10 * spray_flatten),
-                            scale(
-                                flank,
-                                side_sgn * planar_splay * (1.0 - 0.35 * spray_flatten),
-                            ),
-                        ),
+                        scale(d_tw, 0.82 + 0.10 * spray_flatten),
                         scale(
-                            [0.0, 0.0, 1.0],
-                            0.14 * traits.fine_seek() * (1.0 - spray_flatten),
+                            flank,
+                            side_sgn * planar_splay * (1.0 - 0.35 * spray_flatten),
                         ),
                     ),
-                    d_tw,
-                )
-            };
+                    scale(
+                        [0.0, 0.0, 1.0],
+                        0.14 * traits.fine_seek() * (1.0 - spray_flatten),
+                    ),
+                ),
+                d_tw,
+            );
             let dir_spiral = unit_or(
                 add(
                     add(scale(d_tw, 0.45), scale(rad_v, 0.72)),
@@ -965,19 +953,25 @@ pub fn place_carried_sprays(
                         + (pair_idx as f64) * std::f64::consts::FRAC_PI_2
                         + (pair_mem as f64) * std::f64::consts::PI
                 };
-                unit_or(
-                    add(
-                        scale(flank, phi_dec.sin_fixed()),
-                        scale(up_perp, phi_dec.cos_fixed()),
-                    ),
-                    up_perp,
-                )
+                let (s_dec, c_dec) = phi_dec.sin_cos_fixed();
+                unit_or(add(scale(flank, s_dec), scale(up_perp, c_dec)), up_perp)
             } else {
                 up_perp
             };
             if opp > 0.0 && axis_length <= 0.0 {
                 let dir_opp = unit_or(add(scale(d_tw, 0.52), scale(rad_dec, 0.85)), rad_dec);
                 dir_broad = unit_or(add(scale(dir_broad, 1.0 - opp), scale(dir_opp, opp)), d_tw);
+            }
+            if axis_length <= 0.0 && scatter_rad > 0.0 && round < 1.0 {
+                let cone = 0.65 * scatter_rad * (1.0 - round) * (1.0 - 0.5 * spray_flatten) * (1.0 - 0.7 * opp);
+                let az = unit_f64(key_mix(k, 31, 37, 41)) * std::f64::consts::TAU;
+                let tilt = cone * unit_f64(key_mix(k, 43, 47, 53));
+                let p1 = unit_or(any_perp(dir_broad), flank);
+                let p2 = unit_or(cross(dir_broad, p1), up_perp);
+                let (sa_z, ca_z) = az.sin_cos_fixed();
+                let (st, ct) = tilt.sin_cos_fixed();
+                let radial = add(scale(p1, ca_z), scale(p2, sa_z));
+                dir_broad = unit_or(add(scale(dir_broad, ct), scale(radial, st)), dir_broad);
             }
             // Needle shootlets stay locked dead-center on the real woody twig axis
             // (zero angular offset) so every needle peg touches the twig bark from
@@ -998,7 +992,7 @@ pub fn place_carried_sprays(
             // Multi-leaf sprays turn about their stem to face the light.
             // Tilting the whole axis would move the petioles off the wood.
             let roll = if axis_length > 0.0 {
-                (1.0 - round) * (1.0 - p_eff)
+                (1.0 - round) * ((1.0 - p_eff) + p_eff * 0.55 * scatter_norm)
             } else {
                 0.0
             };
@@ -1020,13 +1014,28 @@ pub fn place_carried_sprays(
                 x_base.z * y_ax.x - x_base.x * y_ax.z,
                 x_base.x * y_ax.y - x_base.y * y_ax.x,
             );
-            // Bounded alternating shingle bank (`±0.32 rad ≈ ±18.3 deg`) around
-            // `y_ax` inside the resolved orthonormal frame `(x_base, y_ax, z_base)`,
-            // preserving exact continuity on vertical and near-vertical shoots and
-            // bit-exact dormancy at `spray_flatten == 0`.
-            let (x_ax, z_ax) = if axis_length > 0.0 && spray_flatten > 0.0 {
+            // Symmetric zero-mean organic roll around `y_ax` driven by `/canopy/scatter`
+            // (and natural roll freedom on `k = 1` single-leaf crowns) plus alternating
+            // shingle bank on flattened conifer sprays.
+            let roll_u = unit_f64(key_mix(k, 41, 43, 47)) - 0.5;
+            let organic_roll = if round < 1.0 {
+                let damp = (1.0 - round) * (1.0 - 0.5 * spray_flatten);
+                if axis_length > 0.0 {
+                    roll_u * 2.0 * scatter_rad * damp
+                } else {
+                    roll_u * 2.0 * (0.38 + 0.62 * scatter_norm) * 0.95 * damp
+                }
+            } else {
+                0.0
+            };
+            let bank_theta = if axis_length > 0.0 && spray_flatten > 0.0 {
                 let bank_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
-                let theta = 0.32 * spray_flatten * round * bank_sgn;
+                0.32 * spray_flatten * round * bank_sgn
+            } else {
+                0.0
+            };
+            let theta = organic_roll + bank_theta;
+            let (x_ax, z_ax) = if theta != 0.0 {
                 let (sb, cb) = theta.sin_cos_fixed();
                 (x_base * cb + z_base * sb, z_base * cb - x_base * sb)
             } else {
@@ -1101,5 +1110,7 @@ pub fn place_carried_sprays(
     Ok(instances)
 }
 
+#[cfg(all(test, feature = "geometry"))]
+mod organic_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod tiling_tests;

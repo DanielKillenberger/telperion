@@ -147,6 +147,7 @@ struct Uniforms {
     twig: [crate::wind::TwigImpulseSlot; 8],
     shedding: [[f32; 4]; 4],
     wind_frame: [f32; 4],
+    leaf_pose: [f32; 4],
 }
 
 /// The room and the light every pipeline draws under. Owns the one uniform
@@ -170,6 +171,8 @@ pub struct Scene {
     fruit_load: f32,
     /// Autumn progress, young-tissue flush and anthocyanin propensity.
     pub(crate) phase: [f32; 4],
+    /// Per-blade pose parameters: `(scatter_norm, petiole_slenderness, 0, 0)`.
+    pub(crate) leaf_pose: [f32; 4],
     /// The organ mask (fn-217 M0): in the clay room, the flowers white and
     /// everything else black, unlit. An instrument, off in every picture.
     mask: bool,
@@ -447,6 +450,7 @@ impl Scene {
             stalk: [0.0; 4],
             fruit_load: 0.,
             phase: [0.; 4],
+            leaf_pose: [0.; 4],
             mask: false,
             section_roundness: 0.0,
             leaf_radius: 0.0,
@@ -924,6 +928,16 @@ fn frame_group(
             linear,
         ],
     })
+}
+
+/// Per-blade pose parameters shared by Studio and Forest shaders:
+/// `(scatter_norm, petiole_slenderness, 0, 0)`.
+pub(crate) fn leaf_pose_of(family: &telperion_core::Family) -> [f32; 4] {
+    let f = family.applied();
+    let scatter_norm = (f.canopy.scatter / 45.0).clamp(0.0, 1.0) as f32;
+    let petiole =
+        (f.element.connector_length / f.element.length.max(1e-4) / 0.35).clamp(0.0, 1.0) as f32;
+    [scatter_norm, petiole, 0.0, 0.0]
 }
 
 /// The box these vertices stand in.

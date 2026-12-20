@@ -220,7 +220,7 @@ private:
     bool RebuildMeshAndSolver(bool bPreserveDamage = true);
     void PopulateVisualComponentsFromMesh();
     void BuildElementStaticMeshes(const TelperionElementView& LeafView, const TelperionElementView& OrganView);
-    UStaticMesh* CreateRuntimeStaticMesh(const TelperionElementView& View, const FName& MeshName, const float* Frames = nullptr);
+    UStaticMesh* CreateRuntimeStaticMesh(const TelperionElementView& View, const FName& MeshName, const float* Frames = nullptr, const float* Pivots = nullptr);
     void RebuildLimbCapsules(const TelperionColliderView& Colliders);
 
     void UpdateBodyMotion(float DeltaTime);
@@ -290,6 +290,7 @@ private:
     float LeafBackPubescence{};
     float LeafPhase[4]{};
     float BladeVariation[2]{};
+    float LeafPoseParams[4]{};
     float Shedding[4][4]{};
     bool bHasCachedUnifiedMaterial = false;
 

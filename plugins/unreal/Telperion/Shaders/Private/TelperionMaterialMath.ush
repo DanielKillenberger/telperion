@@ -57,13 +57,13 @@ float bark_noise(float t)
 
 float bark_noise2_(float2 p_1)
 {
-    float2 c = floor(p_1);
+    float2 c_1 = floor(p_1);
     float2 f_1 = frac(p_1);
     float2 w = ((f_1 * f_1) * ((3.0).xx - (2.0 * f_1)));
-    const float _e10 = bark_hash(c);
-    const float _e15 = bark_hash((c + float2(1.0, 0.0)));
-    const float _e22 = bark_hash((c + float2(0.0, 1.0)));
-    const float _e27 = bark_hash((c + float2(1.0, 1.0)));
+    const float _e10 = bark_hash(c_1);
+    const float _e15 = bark_hash((c_1 + float2(1.0, 0.0)));
+    const float _e22 = bark_hash((c_1 + float2(0.0, 1.0)));
+    const float _e27 = bark_hash((c_1 + float2(1.0, 1.0)));
     return lerp(lerp(_e10, _e15, w.x), lerp(_e22, _e27, w.x), w.y);
 }
 
@@ -178,12 +178,12 @@ float2 bark_ibl_ggx_weights(float nv, float rough, float f0_)
 
 float3 cork_filtered(float2 p_3, float2 width)
 {
-    float2 c_1 = floor(p_3);
+    float2 c_2 = floor(p_3);
     float2 f_2 = frac(p_3);
-    const float _e4 = bark_hash(c_1);
-    const float _e9 = bark_hash((c_1 + float2(1.0, 0.0)));
-    const float _e14 = bark_hash((c_1 + float2(0.0, 1.0)));
-    const float _e19 = bark_hash((c_1 + float2(1.0, 1.0)));
+    const float _e4 = bark_hash(c_2);
+    const float _e9 = bark_hash((c_2 + float2(1.0, 0.0)));
+    const float _e14 = bark_hash((c_2 + float2(0.0, 1.0)));
+    const float _e19 = bark_hash((c_2 + float2(1.0, 1.0)));
     float2 w_1 = ((f_2 * f_2) * ((3.0).xx - (2.0 * f_2)));
     float2 slope = ((6.0 * f_2) * ((1.0).xx - f_2));
     float2 rows_1 = lerp(float2(_e4, _e14), float2(_e9, _e19), w_1.x);
@@ -273,9 +273,9 @@ float cork_diffuse(float3 n, float3 eye, float3 light, float rough_1)
     float nv_3 = saturate(dot(n, eye));
     float tang = max(0.0, (dot(eye, light) - (nl_1 * nv_3)));
     float variance_2 = ((0.36 * rough_1) * rough_1);
-    float a = (1.0 - ((0.5 * variance_2) / (variance_2 + 0.33)));
-    float b = ((0.45 * variance_2) / (variance_2 + 0.09));
-    return (a + ((b * tang) / max(0.22, max(nl_1, nv_3))));
+    float a_1 = (1.0 - ((0.5 * variance_2) / (variance_2 + 0.33)));
+    float b_1 = ((0.45 * variance_2) / (variance_2 + 0.09));
+    return (a_1 + ((b_1 * tang) / max(0.22, max(nl_1, nv_3))));
 }
 
 float charlie_sheen_ndf(float rough_2, float nh)
@@ -294,15 +294,15 @@ float bark_rosette_chart(float2 p_uv, float2 w_uv, float fleck)
         return 0.038;
     }
     float2 p_13 = (p_uv * cells);
-    float2 id_2 = floor(p_13);
-    const float _e25 = bark_hash((id_2 + float2(89.2, 23.4)));
+    float2 id_3 = floor(p_13);
+    const float _e25 = bark_hash((id_3 + float2(89.2, 23.4)));
     float present = smoothstep(0.72, 0.84, _e25);
     if ((present <= 0.0)) {
         return lerp(0.038, 0.0, _e15);
     }
-    const float _e37 = bark_hash((id_2 + float2(17.3, 41.9)));
-    const float _e42 = bark_hash((id_2 + float2(53.1, 11.7)));
-    float2 delta = (((p_13 - id_2) - (0.5).xx) - (0.16 * (float2(_e37, _e42) - (0.5).xx)));
+    const float _e37 = bark_hash((id_3 + float2(17.3, 41.9)));
+    const float _e42 = bark_hash((id_3 + float2(53.1, 11.7)));
+    float2 delta = (((p_13 - id_3) - (0.5).xx) - (0.16 * (float2(_e37, _e42) - (0.5).xx)));
     float d2_ = dot(delta, delta);
     if ((d2_ > 0.155)) {
         return lerp(0.038, 0.0, _e15);
@@ -464,11 +464,17 @@ float2 vary(uint id)
     return (float2(float((_e27 >> 8u)), float((second_1 >> 8u))) / (16777216.0).xx);
 }
 
+float2 vary_ch(uint id_1, uint ch)
+{
+    const float2 _e5 = vary((id_1 ^ (ch * 2654435769u)));
+    return _e5;
+}
+
 float3 hue_shift(float3 colour, float turns)
 {
-    float3 axis = (0.5773503).xxx;
-    float angle = (turns * 6.2831855);
-    return (((colour * cos(angle)) + (cross(axis, colour) * sin(angle))) + ((axis * dot(axis, colour)) * (1.0 - cos(angle))));
+    float3 axis_1 = (0.5773503).xxx;
+    float angle_1 = (turns * 6.2831855);
+    return (((colour * cos(angle_1)) + (cross(axis_1, colour) * sin(angle_1))) + ((axis_1 * dot(axis_1, colour)) * (1.0 - cos(angle_1))));
 }
 
 float3 crown_outward(float3 position, float3 centre, float3 radii)
@@ -495,6 +501,11 @@ float3 canopy_normal(float3 face, float3 outward, float bend)
     float3 bent = lerp(face, outward, bend);
     float sq_1 = dot(bent, bent);
     return ((sq_1 > 1e-8) ? (bent * rsqrt(sq_1)) : outward);
+}
+
+float canopy_normal_weight(float bend_1, float subpixel)
+{
+    return (bend_1 * lerp(0.1, 1.0, smoothstep(0.03, 0.5, clamp(subpixel, 0.0, 1.0))));
 }
 
 float wrapped(float cosine_2, float wrap)
@@ -573,15 +584,15 @@ float leaf_margin_eval(float field_1, float field_fw_1, float width_5)
 float3 leaf_pigment(bool front, float3 face_1, float relief, float age_1, float mottle)
 {
     float3 warm = float3(1.0, 0.78, 0.32);
-    float3 pigment_1 = (face_1 * ((1.0).xxx + (float3(0.75, 0.12, -0.36) * (age_1 + (0.45 * mottle)))));
-    return lerp(pigment_1, (warm * (0.08 + max(face_1.y, face_1.x))), ((front ? 0.52 : 0.65) * relief));
+    float3 pigment_2 = (face_1 * ((1.0).xxx + (float3(0.75, 0.12, -0.36) * (age_1 + (0.45 * mottle)))));
+    return lerp(pigment_2, (warm * (0.08 + max(face_1.y, face_1.x))), ((front ? 0.52 : 0.65) * relief));
 }
 
-float leaf_roughness(float gloss, float relief_1, float grain, float variance_1, float subpixel)
+float leaf_roughness(float gloss, float relief_1, float grain, float variance_1, float subpixel_1)
 {
-    float rough_8 = clamp((((1.0 - (0.83 * sqrt(gloss))) + (0.12 * relief_1)) + (0.16 * grain)), 0.24, 1.0);
-    float sq_3 = min(1.0, ((rough_8 * rough_8) + variance_1));
-    return sqrt(lerp(sq_3, 1.0, subpixel));
+    float rough_9 = clamp((((1.0 - (0.83 * sqrt(gloss))) + (0.12 * relief_1)) + (0.16 * grain)), 0.24, 1.0);
+    float sq_3 = min(1.0, ((rough_9 * rough_9) + variance_1));
+    return sqrt(lerp(sq_3, 1.0, subpixel_1));
 }
 
 float2 cuticle_ggx(float nl, float nv_1, float nh_1, float rough_4, float f0_3, float rise)
@@ -589,8 +600,8 @@ float2 cuticle_ggx(float nl, float nv_1, float nh_1, float rough_4, float f0_3, 
     float alpha_2 = (rough_4 * rough_4);
     float a2_ = (alpha_2 * alpha_2);
     float d_1 = (1.0 - ((nh_1 * nh_1) * (1.0 - a2_)));
-    float v = ((nl * sqrt((((nv_1 * nv_1) * (1.0 - a2_)) + a2_))) + (nv_1 * sqrt((((nl * nl) * (1.0 - a2_)) + a2_))));
-    float single = (a2_ / max((((2.0 * d_1) * d_1) * v), 1e-6));
+    float v_1 = ((nl * sqrt((((nv_1 * nv_1) * (1.0 - a2_)) + a2_))) + (nv_1 * sqrt((((nl * nl) * (1.0 - a2_)) + a2_))));
+    float single = (a2_ / max((((2.0 * d_1) * d_1) * v_1), 1e-6));
     float k = (0.68 * alpha_2);
     float avg = (1.0 - (k * 0.8333333));
     float weight_1 = smoothstep(0.0, 0.02, f0_3);
@@ -629,9 +640,9 @@ float3 leaf_optical_transmittance(float4 row, float alpha, float along_2, bool f
     float blade = (flower ? 1.0 : smoothstep(0.0, 0.02, along_2));
     float peak = max(row.x, max(row.y, row.z));
     float shoulder = (0.12 * (1.0 - peak));
-    float3 pigment_2 = (row.xyz * rsqrt(((peak * peak) + (shoulder * shoulder))));
+    float3 pigment_3 = (row.xyz * rsqrt(((peak * peak) + (shoulder * shoulder))));
     float red_1 = saturate(((row.x - max(row.y, row.z)) / max(0.06, row.x)));
-    float3 tint = (pigment_2 * float3(1.0, (1.0 - (0.8 * red_1)), 1.0));
+    float3 tint = (pigment_3 * float3(1.0, (1.0 - (0.8 * red_1)), 1.0));
     return (tint * (((row.w * exp(-(depth))) * blade) * (1.0 - (0.75 * saturate(withered)))));
 }
 
@@ -706,188 +717,432 @@ float2 leaf_expansion(float2 p_4, float s, float2 seed, float amount)
     }
     float2 growth = ((seed * 2.0) - (1.0).xx);
     const float _e24 = leaf_fold(dot(seed, float2(3.17, 5.43)));
-    float sweep = (0.055 * ((2.0 * _e24) - 1.0));
-    float width_6 = (((0.18 * growth.x) * p_4.x) * (2.0 - s));
-    return ((amount * s) * float2((width_6 + ((sweep * s) * p_4.y)), ((0.145 * growth.y) * p_4.y)));
+    float sweep = (0.085 * ((2.0 * _e24) - 1.0));
+    float width_6 = (((0.24 * growth.x) * p_4.x) * (2.0 - s));
+    return ((amount * s) * float2((width_6 + ((sweep * s) * p_4.y)), ((0.2 * growth.y) * p_4.y)));
 }
 
 float2 shaft_seed(float4 frame, float2 seed_1)
 {
-    if ((frame.w < 1024.0)) {
+    if ((dot(frame.xyz, frame.xyz) <= 1e-14)) {
         return seed_1;
     }
     float2 phase_2 = float2(dot(frame.xyz, float3(83.0, 137.0, 41.0)), dot(frame.xyz, float3(151.0, -53.0, 107.0)));
-    const float _e21 = leaf_fold((seed_1.x + phase_2.x));
-    const float _e25 = leaf_fold((seed_1.y + phase_2.y));
-    return float2(_e21, _e25);
+    const float _e23 = leaf_fold((seed_1.x + phase_2.x));
+    const float _e27 = leaf_fold((seed_1.y + phase_2.y));
+    return float2(_e23, _e27);
 }
 
-float3 leaf_offset(float4 frame_1, float3 normal_1, float s_1, float2 seed_2, float amount_1)
+float2 blade_seed(float4 frame_1, float4 pivot, float2 seed_2, uint ch_1)
+{
+    if ((dot(frame_1.xyz, frame_1.xyz) <= 1e-14)) {
+        return seed_2;
+    }
+    float c_3 = float(ch_1);
+    float3 k1_ = float3((83.0 + (37.0 * c_3)), (137.0 - (59.0 * c_3)), (41.0 + (73.0 * c_3)));
+    float3 k2_ = float3((67.0 - (43.0 * c_3)), (173.0 + (29.0 * c_3)), (29.0 + (61.0 * c_3)));
+    float3 m1_ = float3((151.0 - (41.0 * c_3)), (-53.0 + (83.0 * c_3)), (107.0 - (37.0 * c_3)));
+    float3 m2_ = float3((-97.0 + (53.0 * c_3)), (131.0 - (47.0 * c_3)), (59.0 + (71.0 * c_3)));
+    float p1_ = ((dot(frame_1.xyz, k1_) + dot(pivot.xyz, k2_)) + (pivot.w * (1.6180339 + (0.7320508 * c_3))));
+    float p2_ = ((dot(frame_1.xyz, m1_) + dot(pivot.xyz, m2_)) + (pivot.w * (2.7182817 + (0.4142136 * c_3))));
+    const float _e88 = leaf_fold((seed_2.x + p1_));
+    const float _e91 = leaf_fold((seed_2.y + p2_));
+    return float2(_e88, _e91);
+}
+
+float leaf_chirality(float seed_u, float form_var)
+{
+    return ((form_var > 0.0) ? ((seed_u < 0.5) ? -1.0 : 1.0) : 1.0);
+}
+
+float4 leaf_qaxis(float3 axis, float angle)
+{
+    float h_6 = (0.5 * angle);
+    return float4((axis * sin(h_6)), cos(h_6));
+}
+
+float4 leaf_qmul(float4 a, float4 b)
+{
+    return float4((((a.w * b.xyz) + (b.w * a.xyz)) + cross(a.xyz, b.xyz)), ((a.w * b.w) - dot(a.xyz, b.xyz)));
+}
+
+float3 leaf_qrot(float4 q_1, float3 v)
+{
+    float3 t_4 = (2.0 * cross(q_1.xyz, v));
+    return ((v + (q_1.w * t_4)) + cross(q_1.xyz, t_4));
+}
+
+float4 leaf_blade_pose(float4 frame_2, float2 pose_a, float2 pose_b, float sky, float thickness, float form_var_1, float scatter, float petiole, float3 spray_up)
 {
     bool local_7 = (bool)0;
     bool local_8 = (bool)0;
-    bool local_9 = (bool)0;
+    float4 q_2 = (float4)0;
 
-    if (!((amount_1 == 0.0))) {
-        local_7 = (s_1 <= 0.0);
+    float span2_ = dot(frame_2.xyz, frame_2.xyz);
+    float flex = ((1.0 - smoothstep(1.15, 2.2, thickness)) * form_var_1);
+    if (!((flex <= 0.001))) {
+        local_7 = (frame_2.w >= 1024.0);
     } else {
         local_7 = true;
     }
-    bool _e13 = local_7;
-    if (_e13) {
-        return (0.0).xxx;
-    }
-    float3 axis_1 = frame_1.xyz;
-    float span_2 = length(axis_1);
-    if ((frame_1.w >= 1024.0)) {
-        local_8 = (span_2 > 1e-7);
+    bool _e27 = local_7;
+    if (!(_e27)) {
+        local_8 = (span2_ <= 1e-14);
     } else {
-        local_8 = false;
+        local_8 = true;
     }
-    bool _e26 = local_8;
-    if (_e26) {
-        float3 n_5 = (axis_1 / (span_2).xxx);
-        float3 reference_axis = ((abs(n_5.z) < 0.9) ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0));
-        float3 x_1 = normalize(cross(n_5, reference_axis));
-        float3 y_1 = cross(n_5, x_1);
-        float pair = (frame_1.w - 1024.0);
-        float hi = floor((pair / 32.0));
-        float3 radial_1 = (((((pair - (32.0 * hi)) - 16.0) * x_1) + ((hi - 16.0) * y_1)) * (span_2 / 128.0));
-        const float2 _e64 = shaft_seed(frame_1, seed_2);
-        const float2 _e68 = leaf_expansion(float2(0.0, (span_2 * s_1)), s_1, _e64, amount_1);
-        float girth_1 = ((((0.18 * ((2.0 * _e64.x) - 1.0)) * amount_1) * s_1) * (2.0 - s_1));
-        return (((n_5 * _e68.y) + (x_1 * _e68.x)) + (radial_1 * girth_1));
+    bool _e34 = local_8;
+    if (_e34) {
+        return float4(0.0, 0.0, 0.0, 1.0);
     }
-    float3 side = cross(axis_1, normal_1);
-    float side_len = length(side);
-    if (!((span_2 < 1e-7))) {
-        local_9 = (side_len < 1e-7);
+    float span_2 = sqrt(span2_);
+    float3 b_axis = (frame_2.xyz / (span_2).xxx);
+    float3 ref_up = ((abs(b_axis.z) > 0.92) ? float3(1.0, 0.0, 0.0) : float3(0.0, 0.0, 1.0));
+    float3 b_side = normalize(cross(b_axis, ref_up));
+    float3 b_face = cross(b_side, b_axis);
+    float sc = clamp(scatter, 0.0, 1.0);
+    float pet = clamp(petiole, 0.0, 1.0);
+    float sv = clamp(sky, 0.0, 1.0);
+    float axis_up = dot(b_axis, spray_up);
+    float twist = (((((pose_a.x * 2.0) - 1.0) * (0.26 + (0.44 * sc))) * (0.65 + (0.65 * pet))) * flex);
+    float sky_incl = ((((-(axis_up) * (1.0 - sv)) * 0.28) * flex) + (((((pose_b.x * 2.0) - 1.0) * sv) * 0.34) * flex));
+    float pitch_1 = (sky_incl + ((((pose_a.y * 2.0) - 1.0) * (0.16 + (0.28 * sc))) * flex));
+    float yaw = (((((pose_b.y * 2.0) - 1.0) * (0.14 + (0.28 * sc))) * (0.75 + (0.45 * pet))) * flex);
+    const float4 _e131 = leaf_qaxis(b_side, pitch_1);
+    const float4 _e132 = leaf_qaxis(b_axis, twist);
+    const float4 _e133 = leaf_qmul(_e131, _e132);
+    q_2 = _e133;
+    const float4 _e135 = leaf_qaxis(b_face, yaw);
+    float4 _e136 = q_2;
+    const float4 _e137 = leaf_qmul(_e135, _e136);
+    q_2 = _e137;
+    float3 g_raw = cross(b_axis, -(spray_up));
+    float g_len = length(g_raw);
+    if ((g_len > 0.0001)) {
+        float load = (clamp((span_2 / 0.09), 0.25, 1.45) * (0.45 + (0.95 * pet)));
+        const float _e160 = leaf_fold(((pose_a.x * 3.17) + (pose_b.y * 5.41)));
+        float droop = ((((0.3 * flex) * load) * g_len) * (0.35 + (1.15 * _e160)));
+        const float4 _e172 = leaf_qaxis((g_raw / (g_len).xxx), droop);
+        float4 _e173 = q_2;
+        const float4 _e174 = leaf_qmul(_e172, _e173);
+        q_2 = _e174;
+    }
+    float4 _e175 = q_2;
+    return _e175;
+}
+
+float2 leaf_cell_hash(int3 c)
+{
+    uint h_7 = (((asuint(c.x) * 73856093u) ^ (asuint(c.y) * 19349663u)) ^ (asuint(c.z) * 83492791u));
+    const float2 _e15 = vary(h_7);
+    return ((_e15 * 2.0) - (1.0).xx);
+}
+
+int3 naga_f2i32(float3 value) {
+    return int3(clamp(value, -2147483600.0, 2147483500.0));
+}
+
+float2 leaf_cohort_shift(uint limb_id, bool has_limb, float3 local_pos, float var_span, float chroma_var)
+{
+    float2 spatial = (0.0).xx;
+    uint i = 0u;
+
+    float strength_5 = clamp(max(chroma_var, smoothstep(0.0, 0.02, var_span)), 0.0, 1.0);
+    if ((strength_5 <= 0.001)) {
+        return (0.0).xx;
+    }
+    float3 p_14 = (local_pos / (0.85).xxx);
+    int3 c_4 = naga_f2i32(floor(p_14));
+    float3 f_3 = frac(p_14);
+    float3 w_2 = ((f_3 * f_3) * ((3.0).xxx - (2.0 * f_3)));
+    uint2 loop_bound = uint2(4294967295u, 4294967295u);
+    bool loop_init = true;
+    while(true) {
+        if (all(loop_bound == uint2(0u, 0u))) { break; }
+        loop_bound -= uint2(loop_bound.y == 0u, 1u);
+        if (!loop_init) {
+            uint _e84 = i;
+            i = (_e84 + 1u);
+        }
+        loop_init = false;
+        uint _e34 = i;
+        if ((_e34 < 8u)) {
+        } else {
+            break;
+        }
+        {
+            uint _e37 = i;
+            uint _e41 = i;
+            uint _e47 = i;
+            int3 o = int3(int((_e37 & 1u)), int(((_e41 >> 1u) & 1u)), int((_e47 >> 2u)));
+            float wt = ((((o.x != int(0)) ? w_2.x : (1.0 - w_2.x)) * ((o.y != int(0)) ? w_2.y : (1.0 - w_2.y))) * ((o.z != int(0)) ? w_2.z : (1.0 - w_2.z)));
+            float2 _e78 = spatial;
+            const float2 _e80 = leaf_cell_hash(asint(asuint(c_4) + asuint(o)));
+            spatial = (_e78 + (_e80 * wt));
+        }
+    }
+    const float2 _e88 = vary((limb_id ^ 1367130551u));
+    float2 limb_v = ((_e88 * 2.0) - (1.0).xx);
+    float2 _e94 = spatial;
+    float2 _e95 = spatial;
+    return ((has_limb ? lerp(_e95, limb_v, 0.55) : _e94) * strength_5);
+}
+
+float3 leaf_blade_color(float3 pigment_1, float2 seed_col, float2 hue_range, float2 bright_range, float along_spray, float2 cohort, float chroma_var_1, float withered_2)
+{
+    float3 col_4 = (float3)0;
+
+    float live = (chroma_var_1 * (1.0 - saturate(withered_2)));
+    float tip = ((clamp(along_spray, 0.0, 1.0) - 0.5) * 2.0);
+    float hue = (lerp(hue_range.x, hue_range.y, seed_col.x) + (live * ((0.018 * ((seed_col.x * 2.0) - 1.0)) + (0.013 * cohort.x))));
+    float bright = max(0.42, ((1.0 + lerp(bright_range.x, bright_range.y, seed_col.y)) + (live * (((0.46 * ((seed_col.y * 2.0) - 1.0)) + (0.24 * cohort.y)) + (0.16 * tip)))));
+    float3 warmth = ((1.0).xxx + (live * ((float3(0.28, 0.09, -0.18) * cohort.x) + (float3(0.08, 0.09, -0.05) * tip))));
+    const float3 _e76 = hue_shift(pigment_1, hue);
+    col_4 = ((_e76 * bright) * warmth);
+    float3 _e80 = col_4;
+    float luma = dot(_e80, float3(0.213, 0.715, 0.072));
+    const float _e95 = leaf_fold(((seed_col.x * 3.7) + (seed_col.y * 2.3)));
+    float sat = ((live * 0.14) * ((_e95 * 2.0) - 1.0));
+    float3 _e101 = col_4;
+    float3 _e102 = col_4;
+    col_4 = (_e101 + ((_e102 - (luma).xxx) * sat));
+    float3 _e107 = col_4;
+    return max(_e107, (0.0).xxx);
+}
+
+float2 leaf_surface_variation(float rough_7, float sky_1, float2 seed_surf, float strength)
+{
+    if ((strength <= 0.001)) {
+        return float2(rough_7, 1.0);
+    }
+    float sv_1 = clamp(sky_1, 0.0, 1.0);
+    float r_3 = clamp((rough_7 + (strength * (((0.5 - sv_1) * 0.14) + (((seed_surf.x * 2.0) - 1.0) * 0.13)))), 0.18, 1.0);
+    float t_5 = clamp((1.0 + (strength * (((0.5 - sv_1) * 0.32) + (((seed_surf.y * 2.0) - 1.0) * 0.14)))), 0.55, 1.45);
+    return float2(r_3, t_5);
+}
+
+float2 leaf_sdf_warp_coord(float2 coord_1, float2 seed_edge, float strength_1)
+{
+    bool local_9 = (bool)0;
+
+    if (!((strength_1 <= 0.001))) {
+        local_9 = (coord_1.x <= 0.0);
     } else {
         local_9 = true;
     }
-    bool _e98 = local_9;
+    bool _e12 = local_9;
+    if (_e12) {
+        return coord_1;
+    }
+    float s_3 = clamp(coord_1.x, 0.0, 1.0);
+    float v_2 = clamp(coord_1.y, -1.0, 1.0);
+    float asym = ((((seed_edge.x * 2.0) - 1.0) * 0.11) * strength_1);
+    float phase_3 = ((((seed_edge.y * 2.0) - 1.0) * 0.075) * strength_1);
+    const float _e44 = leaf_fold(((seed_edge.x * 3.7) + (seed_edge.y * 5.1)));
+    float stagger = ((((_e44 * 2.0) - 1.0) * 0.055) * strength_1);
+    float sw = clamp((s_3 + (((phase_3 + (stagger * v_2)) * s_3) * (1.0 - s_3))), 0.0, 1.0);
+    float vw = clamp((v_2 + ((asym * (1.0 - (v_2 * v_2))) * smoothstep(0.0, 0.2, s_3))), -1.0, 1.0);
+    return float2(sw, vw);
+}
+
+float leaf_edge_cut(float2 coord_2, float field_2, float2 seed_edge_1, float strength_2, float season)
+{
+    bool local_10 = (bool)0;
+
+    if (!((strength_2 <= 0.001))) {
+        local_10 = (coord_2.x <= 0.04);
+    } else {
+        local_10 = true;
+    }
+    bool _e14 = local_10;
+    if (_e14) {
+        return field_2;
+    }
+    const float _e22 = leaf_fold(((seed_edge_1.x * 7.31) + (seed_edge_1.y * 11.17)));
+    float chance = (lerp(0.14, 0.36, saturate(season)) * strength_2);
+    if ((_e22 >= chance)) {
+        return field_2;
+    }
+    const float _e34 = leaf_fold(((seed_edge_1.x * 13.7) + 0.31));
+    float side = ((_e34 > 0.5) ? 1.0 : -1.0);
+    const float _e45 = leaf_fold(((seed_edge_1.y * 5.93) + 0.17));
+    float s0_ = lerp(0.24, 0.78, _e45);
+    const float _e56 = leaf_fold(((seed_edge_1.x * 4.19) + (seed_edge_1.y * 2.83)));
+    float v0_ = (side * lerp(0.58, 0.92, _e56));
+    const float _e67 = leaf_fold((seed_edge_1.x * 9.13));
+    float r_4 = lerp(0.055, 0.115, ((saturate(season) * 0.5) + (0.5 * _e67)));
+    float ds = ((coord_2.x - s0_) / (r_4 * 1.15));
+    float dv = ((coord_2.y - v0_) / (r_4 * 1.45));
+    float bite = max(0.0, (1.0 - ((ds * ds) + (dv * dv))));
+    return max(0.0, (field_2 - (((0.34 * bite) * bite) * strength_2)));
+}
+
+float3 leaf_offset(float4 frame_3, float3 normal_1, float s_1, float2 seed_3, float amount_1)
+{
+    bool local_11 = (bool)0;
+    bool local_12 = (bool)0;
+    bool local_13 = (bool)0;
+
+    if (!((amount_1 == 0.0))) {
+        local_11 = (s_1 <= 0.0);
+    } else {
+        local_11 = true;
+    }
+    bool _e13 = local_11;
+    if (_e13) {
+        return (0.0).xxx;
+    }
+    float3 axis_2 = frame_3.xyz;
+    float span_3 = length(axis_2);
+    if ((frame_3.w >= 1024.0)) {
+        local_12 = (span_3 > 1e-7);
+    } else {
+        local_12 = false;
+    }
+    bool _e26 = local_12;
+    if (_e26) {
+        float3 n_5 = (axis_2 / (span_3).xxx);
+        float3 reference_axis = ((abs(n_5.z) < 0.9) ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0));
+        float3 x_1 = normalize(cross(n_5, reference_axis));
+        float3 y_1 = cross(n_5, x_1);
+        float pair = (frame_3.w - 1024.0);
+        float hi = floor((pair / 32.0));
+        float3 radial_1 = (((((pair - (32.0 * hi)) - 16.0) * x_1) + ((hi - 16.0) * y_1)) * (span_3 / 128.0));
+        const float2 _e64 = shaft_seed(frame_3, seed_3);
+        const float2 _e68 = leaf_expansion(float2(0.0, (span_3 * s_1)), s_1, _e64, amount_1);
+        float girth_1 = ((((0.18 * ((2.0 * _e64.x) - 1.0)) * amount_1) * s_1) * (2.0 - s_1));
+        return (((n_5 * _e68.y) + (x_1 * _e68.x)) + (radial_1 * girth_1));
+    }
+    float3 side_1 = cross(axis_2, normal_1);
+    float side_len = length(side_1);
+    if (!((span_3 < 1e-7))) {
+        local_13 = (side_len < 1e-7);
+    } else {
+        local_13 = true;
+    }
+    bool _e98 = local_13;
     if (_e98) {
         return (0.0).xxx;
     }
-    const float2 _e104 = leaf_expansion(float2(frame_1.w, (span_2 * s_1)), s_1, seed_2, amount_1);
-    return ((side * (_e104.x / side_len)) + (axis_1 * (_e104.y / span_2)));
+    const float2 _e104 = leaf_expansion(float2(frame_3.w, (span_3 * s_1)), s_1, seed_3, amount_1);
+    return ((side_1 * (_e104.x / side_len)) + (axis_2 * (_e104.y / span_3)));
 }
 
-float blade_flex(float2 seed_3, float amount_2)
+float blade_flex(float2 seed_4, float amount_2)
 {
-    const float _e6 = leaf_fold(dot(seed_3, float2(5.37, 2.71)));
+    const float _e6 = leaf_fold(dot(seed_4, float2(5.37, 2.71)));
     return (1.0 + (amount_2 * ((0.85 * _e6) - 0.32)));
 }
 
-float3 leaf_flush(float3 rgb, float2 uv_4, float2 seed_4, float sky, float amount_3)
+float3 leaf_flush(float3 rgb, float2 uv_4, float2 seed_5, float sky_2, float amount_3)
 {
     if ((amount_3 == 0.0)) {
         return rgb;
     }
-    const float _e11 = leaf_fold(dot(seed_4, float2(4.91, 7.13)));
+    const float _e11 = leaf_fold(dot(seed_5, float2(4.91, 7.13)));
     float flush = ((2.0 * _e11) - 1.0);
-    float warmth = ((0.66 * flush) + (0.34 * ((2.0 * sky) - 1.0)));
-    float2 offset_uv = (uv_4 - float2(seed_4.x, ((seed_4.y * 2.0) - 1.0)));
+    float warmth_1 = ((0.66 * flush) + (0.34 * ((2.0 * sky_2) - 1.0)));
+    float2 offset_uv = (uv_4 - float2(seed_5.x, ((seed_5.y * 2.0) - 1.0)));
     float mottle_1 = (0.085 * (max(0.0, (1.0 - (6.0 * dot(offset_uv, offset_uv)))) - 0.12));
-    float luma = dot(rgb, float3(0.213, 0.715, 0.072));
-    float3 saturation = ((rgb - (luma).xxx) * ((0.13 * ((seed_4.y * 2.0) - 1.0)) + (0.05 * flush)));
-    float lightness = ((mottle_1 + (0.24 * max(flush, 0.0))) + (0.06 * sky));
-    float3 gain = ((float3(0.52, 0.21, -0.15) * warmth) + (lightness).xxx);
+    float luma_1 = dot(rgb, float3(0.213, 0.715, 0.072));
+    float3 saturation = ((rgb - (luma_1).xxx) * ((0.13 * ((seed_5.y * 2.0) - 1.0)) + (0.05 * flush)));
+    float lightness = ((mottle_1 + (0.24 * max(flush, 0.0))) + (0.06 * sky_2));
+    float3 gain = ((float3(0.52, 0.21, -0.15) * warmth_1) + (lightness).xxx);
     return saturate((rgb + (amount_3 * ((rgb * gain) + saturation))));
 }
 
-float leaf_senescence(float clock, float sky_1, float axis_x)
+float leaf_senescence(float clock, float sky_3, float axis_x)
 {
-    float delay = ((0.38 * (1.0 - sky_1)) + (0.08 * (1.0 + axis_x)));
+    float delay = ((0.38 * (1.0 - sky_3)) + (0.08 * (1.0 + axis_x)));
     return saturate(((clock - delay) / 0.46));
 }
 
-float leaf_tint(float4 phase, float sky_2, float axis_x_1)
+float leaf_tint(float4 phase, float sky_4, float axis_x_1)
 {
-    bool local_10 = (bool)0;
+    bool local_14 = (bool)0;
 
     if (!((phase.w >= 1.0))) {
-        local_10 = (saturate((0.5 + (0.5 * axis_x_1))) < phase.w);
+        local_14 = (saturate((0.5 + (0.5 * axis_x_1))) < phase.w);
     } else {
-        local_10 = true;
+        local_14 = true;
     }
-    bool _e17 = local_10;
+    bool _e17 = local_14;
     if (_e17) {
         return 0.0;
     }
-    const float _e20 = leaf_senescence(phase.x, sky_2, axis_x_1);
+    const float _e20 = leaf_senescence(phase.x, sky_4, axis_x_1);
     return (_e20 - phase.y);
 }
 
-float3 leaf_season(float3 rgb_1, float3 dead_1, float sky_3, float red, float progress, float young)
+float3 leaf_season(float3 rgb_1, float3 dead_1, float sky_5, float red, float progress, float young)
 {
     float3 flush_1 = (rgb_1 * float3((1.0 + (0.85 * young)), (1.0 + (0.08 * young)), (1.0 - (0.18 * young))));
     float3 gold = float3(0.72, 0.4, 0.024);
     float3 crimson = float3(0.57, 0.018, 0.008);
-    float3 tint_1 = lerp(gold, crimson, ((red * smoothstep(0.02, 0.74, sky_3)) * smoothstep(0.08, 0.48, progress)));
+    float3 tint_1 = lerp(gold, crimson, ((red * smoothstep(0.02, 0.74, sky_5)) * smoothstep(0.08, 0.48, progress)));
     float3 colour_1 = lerp(flush_1, tint_1, smoothstep(0.0, 0.42, progress));
     return lerp(colour_1, dead_1, smoothstep(0.67, 0.96, progress));
 }
 
-float3 leaf_surface_curl(float2 coord_1, float2 seed_5, float thickness, float amount_4, float span, float fold)
+float3 leaf_surface_curl(float2 coord_3, float2 seed_6, float thickness_1, float amount_4, float span, float fold)
 {
-    bool local_11 = (bool)0;
+    bool local_15 = (bool)0;
 
-    float flex = (1.0 - smoothstep(1.15, 2.2, thickness));
-    if (!((coord_1.x <= 0.0))) {
-        local_11 = (flex <= 0.001);
+    float flex_1 = (1.0 - smoothstep(1.15, 2.2, thickness_1));
+    if (!((coord_3.x <= 0.0))) {
+        local_15 = (flex_1 <= 0.001);
     } else {
-        local_11 = true;
+        local_15 = true;
     }
-    bool _e20 = local_11;
+    bool _e20 = local_15;
     if (_e20) {
         return (0.0).xxx;
     }
-    float s_3 = clamp(coord_1.x, 0.0, 1.0);
-    float v_1 = clamp(coord_1.y, -1.0, 1.0);
+    float s_4 = clamp(coord_3.x, 0.0, 1.0);
+    float v_3 = clamp(coord_3.y, -1.0, 1.0);
     float amp_long = (0.068 * (min(span, 0.12) / 0.12));
     float amp_trans = (0.03 * (min(span, 0.12) / 0.12));
-    float r1_ = clamp(seed_5.x, 0.0, 1.0);
-    float r2_ = clamp(seed_5.y, 0.0, 1.0);
+    float r1_ = clamp(seed_6.x, 0.0, 1.0);
+    float r2_ = clamp(seed_6.y, 0.0, 1.0);
     float r3_ = frac(((r1_ * 7.13) + (r2_ * 3.71)));
     float r4_ = frac(((r1_ * 11.37) + (r2_ * 5.29)));
-    float droop = (lerp(0.14, 0.3, r1_) * flex);
-    float arch = (lerp(0.08, 0.2, r2_) * flex);
-    float cup = ((lerp(0.32, 0.56, r3_) + (0.18 * fold)) * flex);
-    float twist = (((r4_ - 0.5) * 0.42) * flex);
-    float wave_amp = (lerp(0.055, 0.115, frac((r1_ + r2_))) * flex);
+    float droop_1 = (lerp(0.14, 0.3, r1_) * flex_1);
+    float arch = (lerp(0.08, 0.2, r2_) * flex_1);
+    float cup = ((lerp(0.32, 0.56, r3_) + (0.18 * fold)) * flex_1);
+    float twist_1 = (((r4_ - 0.5) * 0.56) * flex_1);
+    float wave_amp = (lerp(0.055, 0.115, frac((r1_ + r2_))) * flex_1);
     float wave_ph = (r3_ * 6.2831855);
-    float s2_ = (s_3 * s_3);
-    float v2_ = (v_1 * v_1);
-    float z_long = (amp_long * (((arch * s2_) * (1.0 - (0.65 * s_3))) - (droop * s2_)));
-    float dz_long_ds = (amp_long * ((arch * ((2.0 * s_3) - (1.95 * s2_))) - ((2.0 * droop) * s_3)));
-    float env = (s2_ * (1.75 - (0.75 * s_3)));
-    float denv_ds = (s_3 * (3.5 - (2.25 * s_3)));
+    float s2_ = (s_4 * s_4);
+    float v2_ = (v_3 * v_3);
+    float z_long = (amp_long * (((arch * s2_) * (1.0 - (0.65 * s_4))) - (droop_1 * s2_)));
+    float dz_long_ds = (amp_long * ((arch * ((2.0 * s_4) - (1.95 * s2_))) - ((2.0 * droop_1) * s_4)));
+    float env = (s2_ * (1.75 - (0.75 * s_4)));
+    float denv_ds = (s_4 * (3.5 - (2.25 * s_4)));
     float v_rad = sqrt((v2_ + 0.0225));
     float f_cup = ((0.55 * (v_rad - 0.15)) + (0.45 * v2_));
-    float df_cup_dv = ((0.55 * (v_1 / v_rad)) + (0.9 * v_1));
+    float df_cup_dv = ((0.55 * (v_3 / v_rad)) + (0.9 * v_3));
     float z_cup = (((amp_trans * cup) * env) * f_cup);
     float dz_cup_ds = (((amp_trans * cup) * denv_ds) * f_cup);
     float dz_cup_dv = (((amp_trans * cup) * env) * df_cup_dv);
-    float z_twist = (((amp_trans * twist) * s2_) * v_1);
-    float dz_twist_ds = ((((amp_trans * twist) * 2.0) * s_3) * v_1);
-    float dz_twist_dv = ((amp_trans * twist) * s2_);
-    float w_arg = (((4.4 * s_3) + wave_ph) + (0.85 * v_1));
-    float sw = sin(w_arg);
+    float z_twist = (((amp_trans * twist_1) * s2_) * v_3);
+    float dz_twist_ds = ((((amp_trans * twist_1) * 2.0) * s_4) * v_3);
+    float dz_twist_dv = ((amp_trans * twist_1) * s2_);
+    float w_arg = (((4.4 * s_4) + wave_ph) + (0.85 * v_3));
+    float sw_1 = sin(w_arg);
     float cw = cos(w_arg);
-    float z_wave = ((((amp_trans * wave_amp) * s2_) * v2_) * sw);
-    float dz_wave_ds = (((amp_trans * wave_amp) * v2_) * (((2.0 * s_3) * sw) + ((4.4 * s2_) * cw)));
-    float dz_wave_dv = (((amp_trans * wave_amp) * s2_) * (((2.0 * v_1) * sw) + ((0.85 * v2_) * cw)));
+    float z_wave = ((((amp_trans * wave_amp) * s2_) * v2_) * sw_1);
+    float dz_wave_ds = (((amp_trans * wave_amp) * v2_) * (((2.0 * s_4) * sw_1) + ((4.4 * s2_) * cw)));
+    float dz_wave_dv = (((amp_trans * wave_amp) * s2_) * (((2.0 * v_3) * sw_1) + ((0.85 * v2_) * cw)));
     float z_m = (((z_long + z_cup) + z_twist) + z_wave);
     float dz_ds = (((dz_long_ds + dz_cup_ds) + dz_twist_ds) + dz_wave_ds);
     float dz_dv = ((dz_cup_dv + dz_twist_dv) + dz_wave_dv);
-    const float _e199 = blade_flex(seed_5, amount_4);
+    const float _e199 = blade_flex(seed_6, amount_4);
     return (float3(z_m, dz_ds, dz_dv) * _e199);
 }
 
-float2 leaf_surface_curl_slopes(float2 coord_2, float2 seed_6, float thickness_1, float amount_5, float span_1, float fold_1, float3 dpdx_p, float3 dpdy_p, float2 dpdx_uv, float2 dpdy_uv)
+float2 leaf_surface_curl_slopes(float2 coord_4, float2 seed_7, float thickness_2, float amount_5, float span_1, float fold_1, float3 dpdx_p, float3 dpdy_p, float2 dpdx_uv, float2 dpdy_uv)
 {
-    const float3 _e10 = leaf_surface_curl(coord_2, seed_6, thickness_1, amount_5, span_1, fold_1);
+    const float3 _e10 = leaf_surface_curl(coord_4, seed_7, thickness_2, amount_5, span_1, fold_1);
     if (((abs(_e10.y) + abs(_e10.z)) <= 1e-9)) {
         return (0.0).xx;
     }
@@ -918,24 +1173,24 @@ float3 leaf_surface_normal(float3 n_3, float3 dpdx_w, float3 dpdy_w, float2 dpdx
     float3 across_raw = ((dpdy_w * dpdx_c.x) - (dpdx_w * dpdy_c.x));
     float3 along_4 = (along_raw - (n_3 * dot(n_3, along_raw)));
     float3 across = (across_raw - (n_3 * dot(n_3, across_raw)));
-    float3 t_4 = (along_4 * rsqrt(max(dot(along_4, along_4), 1e-24)));
-    float3 b_1 = (across * rsqrt(max(dot(across, across), 1e-24)));
-    return normalize(((n_3 + (total_tilt.x * t_4)) + (total_tilt.y * b_1)));
+    float3 t_6 = (along_4 * rsqrt(max(dot(along_4, along_4), 1e-24)));
+    float3 b_2 = (across * rsqrt(max(dot(across, across), 1e-24)));
+    return normalize(((n_3 + (total_tilt.x * t_6)) + (total_tilt.y * b_2)));
 }
 
 float3 canopy_interior_bounce(float sky_vis, float exposed, float3 leaf_tint_1, float3 trans_tint)
 {
-    float sv = clamp(sky_vis, 0.0, 1.0);
+    float sv_2 = clamp(sky_vis, 0.0, 1.0);
     float shade_1 = clamp((1.0 - exposed), 0.0, 1.0);
-    float pocket = (0.05 + ((0.62 * sv) * sqrt(sv)));
+    float pocket = (0.05 + ((0.62 * sv_2) * sqrt(sv_2)));
     float3 filtered = lerp(leaf_tint_1, max(trans_tint, leaf_tint_1), 0.68);
     return ((shade_1 * pocket) * ((0.01).xxx + (0.36 * filtered)));
 }
 
-float volumetric_sky_occlusion(float sky_vis_1, float strength, float scale, float floor_min)
+float volumetric_sky_occlusion(float sky_vis_1, float strength_3, float scale, float floor_min)
 {
     float depth_1 = clamp((1.0 - sky_vis_1), 0.0, 1.0);
-    return max((1.0 - ((clamp(strength, 0.0, 1.0) * scale) * depth_1)), floor_min);
+    return max((1.0 - ((clamp(strength_3, 0.0, 1.0) * scale) * depth_1)), floor_min);
 }
 
 PetalSurface ConstructPetalSurface(float3 arg0, float2 arg1, float arg2, float arg3) {
@@ -947,26 +1202,26 @@ PetalSurface ConstructPetalSurface(float3 arg0, float2 arg1, float arg2, float a
     return ret;
 }
 
-PetalSurface petal_surface(float2 p_5, float2 pixel_2, float2 seed_7, float2 radial)
+PetalSurface petal_surface(float2 p_5, float2 pixel_2, float2 seed_8, float2 radial)
 {
     float resolved = (1.0 - smoothstep(0.12, 0.85, max(pixel_2.x, pixel_2.y)));
     float2 direction = (radial * rsqrt(max(dot(radial, radial), 1e-12)));
-    float age_4 = (seed_7.x - 0.5);
-    float petal = dot(direction, (seed_7 - (0.5).xx));
+    float age_4 = (seed_8.x - 0.5);
+    float petal = dot(direction, (seed_8 - (0.5).xx));
     float rim_2 = smoothstep(0.08, 1.0, (p_5.x + ((0.24 * p_5.y) * p_5.y)));
     float blush = ((0.5 - rim_2) * (1.0 + (0.42 * age_4)));
     float flare = (1.18 - (0.46 * p_5.x));
-    float fan = ((p_5.y * flare) + ((0.025 * sin(((5.0 * p_5.x) + (6.28 * seed_7.y)))) * p_5.y));
-    float span_3 = ((1.21 * pixel_2.y) + (0.59 * pixel_2.x));
-    float3 phase_3 = (6.2831855 * float3((3.0 * fan), ((6.0 * fan) + ((1.2 * p_5.x) * p_5.x)), ((19.0 * fan) + seed_7.x)));
-    float3 footprint_6 = float3((3.0 * span_3), ((6.0 * span_3) + (2.4 * pixel_2.x)), (19.0 * span_3));
+    float fan = ((p_5.y * flare) + ((0.025 * sin(((5.0 * p_5.x) + (6.28 * seed_8.y)))) * p_5.y));
+    float span_4 = ((1.21 * pixel_2.y) + (0.59 * pixel_2.x));
+    float3 phase_4 = (6.2831855 * float3((3.0 * fan), ((6.0 * fan) + ((1.2 * p_5.x) * p_5.x)), ((19.0 * fan) + seed_8.x)));
+    float3 footprint_6 = float3((3.0 * span_4), ((6.0 * span_4) + (2.4 * pixel_2.x)), (19.0 * span_4));
     float3 weight_2 = ((1.0).xxx - smoothstep((0.16).xxx, (0.48).xxx, footprint_6));
-    float ribs = dot((cos(phase_3) * weight_2), float3(0.66, 0.34, 0.18));
-    float tilt = dot((sin(phase_3) * weight_2), float3(0.112, 0.066, 0.041));
-    float cell_2 = ((sin(((261.0 * p_5.x) + seed_7.y)) * cos(((176.0 * p_5.y) + seed_7.x))) * (1.0 - smoothstep(0.15, 0.46, ((42.0 * pixel_2.x) + (29.0 * pixel_2.y)))));
+    float ribs = dot((cos(phase_4) * weight_2), float3(0.66, 0.34, 0.18));
+    float tilt = dot((sin(phase_4) * weight_2), float3(0.112, 0.066, 0.041));
+    float cell_2 = ((sin(((261.0 * p_5.x) + seed_8.y)) * cos(((176.0 * p_5.y) + seed_8.x))) * (1.0 - smoothstep(0.15, 0.46, ((42.0 * pixel_2.x) + (29.0 * pixel_2.y)))));
     float density_2 = (((((0.21 * age_4) + (0.145 * petal)) - (0.36 * blush)) - (0.17 * ribs)) + (0.038 * cell_2));
-    float warmth_1 = (((0.23 * blush) + (0.105 * (seed_7.y - 0.5))) + (0.085 * ribs));
-    float3 tint_2 = ((density_2).xxx + (float3(0.45, -0.32, -0.72) * warmth_1));
+    float warmth_2 = (((0.23 * blush) + (0.105 * (seed_8.y - 0.5))) + (0.085 * ribs));
+    float3 tint_2 = ((density_2).xxx + (float3(0.45, -0.32, -0.72) * warmth_2));
     const PetalSurface petalsurface = ConstructPetalSurface(((1.0).xxx + (resolved * tint_2)), (float2((-0.36 * p_5.y), 1.0) * tilt), (1.0 + (resolved * ((0.19 * ribs) - (0.14 * rim_2)))), (resolved * ((0.7 + (0.16 * cell_2)) - (0.09 * ribs))));
     return petalsurface;
 }
@@ -985,44 +1240,40 @@ float fruit_noise(float3 p_6, float footprint_3)
     return ((value_1 - 0.5) * _e2);
 }
 
-int3 naga_f2i32(float3 value) {
-    return int3(clamp(value, -2147483600.0, 2147483500.0));
-}
-
-float4 fruit_glands(float3 p_7, float footprint_4, float2 seed_8)
+float4 fruit_glands(float3 p_7, float footprint_4, float2 seed_9)
 {
-    float4 field_2 = (0.0).xxxx;
-    uint i = 0u;
+    float4 field_3 = (0.0).xxxx;
+    uint i_1 = 0u;
     uint h_2 = (uint)0;
 
     const float _e5 = bark_pass((footprint_4 * 60.0));
     if ((_e5 <= 0.0)) {
         return (0.0).xxxx;
     }
-    float3 q_1 = ((p_7 * 60.0) + float3((seed_8 * 23.0), (seed_8.y * 11.0)));
-    int3 cell_3 = naga_f2i32(floor(q_1));
-    uint2 loop_bound = uint2(4294967295u, 4294967295u);
-    bool loop_init = true;
+    float3 q_3 = ((p_7 * 60.0) + float3((seed_9 * 23.0), (seed_9.y * 11.0)));
+    int3 cell_3 = naga_f2i32(floor(q_3));
+    uint2 loop_bound_1 = uint2(4294967295u, 4294967295u);
+    bool loop_init_1 = true;
     while(true) {
-        if (all(loop_bound == uint2(0u, 0u))) { break; }
-        loop_bound -= uint2(loop_bound.y == 0u, 1u);
-        if (!loop_init) {
-            uint _e105 = i;
-            i = (_e105 + 1u);
+        if (all(loop_bound_1 == uint2(0u, 0u))) { break; }
+        loop_bound_1 -= uint2(loop_bound_1.y == 0u, 1u);
+        if (!loop_init_1) {
+            uint _e105 = i_1;
+            i_1 = (_e105 + 1u);
         }
-        loop_init = false;
-        uint _e26 = i;
+        loop_init_1 = false;
+        uint _e26 = i_1;
         if ((_e26 < 8u)) {
         } else {
             break;
         }
         {
-            uint _e29 = i;
-            uint _e32 = i;
-            uint _e37 = i;
+            uint _e29 = i_1;
+            uint _e32 = i_1;
+            uint _e37 = i_1;
             uint3 corner = uint3((_e29 & 1u), ((_e32 >> 1u) & 1u), (_e37 >> 2u));
-            uint3 v_2 = (asuint(cell_3) + corner);
-            h_2 = (((v_2.x * 73856093u) ^ (v_2.y * 19349663u)) ^ (v_2.z * 83492791u));
+            uint3 v_4 = (asuint(cell_3) + corner);
+            h_2 = (((v_4.x * 73856093u) ^ (v_4.y * 19349663u)) ^ (v_4.z * 83492791u));
             uint _e55 = h_2;
             uint _e56 = h_2;
             h_2 = ((_e55 ^ (_e56 >> 16u)) * 2146121005u);
@@ -1033,77 +1284,77 @@ float4 fruit_glands(float3 p_7, float footprint_4, float2 seed_8)
             uint _e70 = h_2;
             uint _e73 = (_e69 ^ (_e70 >> 16u));
             float4 random = (float4(_e73 & 0xFF, _e73 >> 8 & 0xFF, _e73 >> 16 & 0xFF, _e73 >> 24) / 255.0);
-            float3 d_2 = ((frac(q_1) - float3(corner)) - ((random.xyz - (0.5).xxx) * 0.82));
+            float3 d_2 = ((frac(q_3) - float3(corner)) - ((random.xyz - (0.5).xxx) * 0.82));
             float r2_1 = (0.19 + (0.15 * random.w));
             float k_2 = max((1.0 - (dot(d_2, d_2) / r2_1)), 0.0);
-            float4 _e96 = field_2;
-            field_2 = (_e96 + ((float4(((-6.0 / r2_1) * d_2), k_2) * k_2) * k_2));
+            float4 _e96 = field_3;
+            field_3 = (_e96 + ((float4(((-6.0 / r2_1) * d_2), k_2) * k_2) * k_2));
         }
     }
-    float4 _e107 = field_2;
+    float4 _e107 = field_3;
     return (_e107 * _e5);
 }
 
-float3 fruit_normal(float3 gradient, float rough_7, float3 n_4, float facing_1, float3 mx, float3 my, float3 wx, float3 wy)
+float3 fruit_normal(float3 gradient, float rough_8, float3 n_4, float facing_1, float3 mx, float3 my, float3 wx, float3 wy)
 {
-    bool local_12 = (bool)0;
-    bool local_13 = (bool)0;
-    bool local_14 = (bool)0;
+    bool local_16 = (bool)0;
+    bool local_17 = (bool)0;
+    bool local_18 = (bool)0;
 
-    float span_4 = max(length(wx), length(wy));
+    float span_5 = max(length(wx), length(wy));
     float width_7 = max(length(mx), length(my));
-    if (!((span_4 <= 1e-12))) {
-        local_12 = (width_7 <= 1e-8);
+    if (!((span_5 <= 1e-12))) {
+        local_16 = (width_7 <= 1e-8);
     } else {
-        local_12 = true;
+        local_16 = true;
     }
-    bool _e22 = local_12;
+    bool _e22 = local_16;
     if (!(_e22)) {
-        local_13 = (dot(gradient, gradient) == 0.0);
+        local_17 = (dot(gradient, gradient) == 0.0);
     } else {
-        local_13 = true;
+        local_17 = true;
     }
-    bool _e30 = local_13;
+    bool _e30 = local_17;
     if (_e30) {
         return n_4;
     }
-    float3 x_2 = (wx / (span_4).xxx);
-    float3 y_2 = (wy / (span_4).xxx);
+    float3 x_2 = (wx / (span_5).xxx);
+    float3 y_2 = (wy / (span_5).xxx);
     float3 sx = cross(y_2, n_4);
     float3 sy = cross(n_4, x_2);
     float det_2 = dot(x_2, sx);
     float quality = (abs(det_2) / max((length(x_2) * length(y_2)), 1e-10));
     if (!((abs(det_2) < 1e-6))) {
-        local_14 = (quality < 0.0001);
+        local_18 = (quality < 0.0001);
     } else {
-        local_14 = true;
+        local_18 = true;
     }
-    bool _e54 = local_14;
+    bool _e54 = local_18;
     if (_e54) {
         return n_4;
     }
     float fade_2 = (smoothstep(0.0, 0.4, quality) * smoothstep(0.0, 0.55, facing_1));
     float3 slope_1 = ((sx * dot(gradient, (mx / (width_7).xxx))) + (sy * dot(gradient, (my / (width_7).xxx))));
-    float3 relief_3 = (slope_1 * ((0.017 + (0.085 * rough_7)) / det_2));
+    float3 relief_3 = (slope_1 * ((0.017 + (0.085 * rough_8)) / det_2));
     float3 tilted = (n_4 + (relief_3 * (fade_2 * rsqrt((1.0 + (16.0 * dot(relief_3, relief_3)))))));
     return (tilted * rsqrt(max(dot(tilted, tilted), 1e-12)));
 }
 
-float4 fruit_skin(float3 p_8, float footprint_5, float2 seed_9, float sunward, float ripe, float4 skin, float pore)
+float4 fruit_skin(float3 p_8, float footprint_5, float2 seed_10, float sunward, float ripe, float4 skin, float pore)
 {
-    float3 offset = float3((seed_9 * 23.0), (seed_9.y * 11.0));
+    float3 offset = float3((seed_10 * 23.0), (seed_10.y * 11.0));
     const float _e18 = fruit_noise(((p_8 * 3.5) + offset), (footprint_5 * 3.5));
     const float _e25 = fruit_noise(((p_8 * 13.0) + offset.zxy), (footprint_5 * 13.0));
     const float _e34 = fruit_noise(((p_8 * float3(22.0, 2.7, 22.0)) + offset), (footprint_5 * 22.0));
-    float blush_1 = clamp((((((0.46 + (0.38 * sunward)) + (0.86 * _e18)) + (0.42 * _e25)) + (0.63 * _e34)) + (0.45 * (seed_9.x - 0.5))), 0.0, 1.0);
+    float blush_1 = clamp((((((0.46 + (0.38 * sunward)) + (0.86 * _e18)) + (0.42 * _e25)) + (0.63 * _e34)) + (0.45 * (seed_10.x - 0.5))), 0.0, 1.0);
     float dots = smoothstep(0.86, 0.99, pore);
     float rind = skin.w;
     float3 shift = float3((0.9 + (0.19 * blush_1)), (1.41 - (0.65 * blush_1)), (1.05 - (0.15 * blush_1)));
     float3 unripe = float3(0.1, 0.24, 0.028);
     float3 gold_1 = (float3(0.71, 0.52, 0.075) * max(skin.x, skin.y));
-    float stage = (ripe * (1.0 - ((0.1 * seed_9.y) * (1.0 - blush_1))));
+    float stage = (ripe * (1.0 - ((0.1 * seed_10.y) * (1.0 - blush_1))));
     float3 coloured = lerp(unripe, lerp((skin.xyz * shift), gold_1, (0.42 * pow((1.0 - blush_1), 2.0))), stage);
-    float brightness = (((((0.92 + (0.16 * seed_9.x)) + ((0.27 + (0.31 * rind)) * _e18)) + ((0.25 + (0.45 * rind)) * _e25)) + (0.24 * _e34)) - (0.13 * pore));
+    float brightness = (((((0.92 + (0.16 * seed_10.x)) + ((0.27 + (0.31 * rind)) * _e18)) + ((0.25 + (0.45 * rind)) * _e25)) + (0.24 * _e34)) - (0.13 * pore));
     const float _e134 = fruit_noise(((p_8 * 34.0) + offset.yzx), (footprint_5 * 34.0));
     float wax_1 = (((0.18 * _e25) + (0.24 * _e134)) + (0.1 * _e34));
     float3 lenticel = (float3(0.56, 0.37, 0.15) * (1.0 + _e25));
@@ -1116,12 +1367,12 @@ float4 fruit_skin(float3 p_8, float footprint_5, float2 seed_9, float sunward, f
     return float4(lerp(marked, russet, basin), matte_1);
 }
 
-float2 peel_key(float3 id_1)
+float2 peel_key(float3 id_2)
 {
     uint h_3 = (uint)0;
 
-    uint3 q_2 = asuint(naga_f2i32(id_1));
-    h_3 = ((((q_2.x * 2654435769u) + (q_2.y * 2246822507u)) + (q_2.z * 3266489909u)) + 1757159915u);
+    uint3 q_4 = asuint(naga_f2i32(id_2));
+    h_3 = ((((q_4.x * 2654435769u) + (q_4.y * 2246822507u)) + (q_4.z * 3266489909u)) + 1757159915u);
     uint _e17 = h_3;
     uint _e18 = h_3;
     h_3 = ((_e17 ^ (_e18 >> 16u)) * 2146121005u);
@@ -1138,16 +1389,16 @@ float2 peel_key(float3 id_1)
 
 float peel_noise(float2 p_9)
 {
-    float3 c_2 = float3(floor(p_9), 0.0);
-    float2 f_3 = frac(p_9);
-    float2 w_2 = ((f_3 * f_3) * ((3.0).xx - (2.0 * f_3)));
-    const float2 _e12 = peel_key(c_2);
-    const float2 _e19 = peel_key((c_2 + float3(1.0, 0.0, 0.0)));
-    float lower_1 = lerp(_e12.x, _e19.x, w_2.x);
-    const float2 _e28 = peel_key((c_2 + float3(0.0, 1.0, 0.0)));
-    const float2 _e35 = peel_key((c_2 + float3(1.0, 1.0, 0.0)));
-    float upper_1 = lerp(_e28.x, _e35.x, w_2.x);
-    return (lerp(lower_1, upper_1, w_2.y) - 0.5);
+    float3 c_5 = float3(floor(p_9), 0.0);
+    float2 f_4 = frac(p_9);
+    float2 w_3 = ((f_4 * f_4) * ((3.0).xx - (2.0 * f_4)));
+    const float2 _e12 = peel_key(c_5);
+    const float2 _e19 = peel_key((c_5 + float3(1.0, 0.0, 0.0)));
+    float lower_1 = lerp(_e12.x, _e19.x, w_3.x);
+    const float2 _e28 = peel_key((c_5 + float3(0.0, 1.0, 0.0)));
+    const float2 _e35 = peel_key((c_5 + float3(1.0, 1.0, 0.0)));
+    float upper_1 = lerp(_e28.x, _e35.x, w_3.x);
+    return (lerp(lower_1, upper_1, w_3.y) - 0.5);
 }
 
 float peel_strands(float3 p_10, float2 rate, float2 pixel_3)
@@ -1156,9 +1407,9 @@ float peel_strands(float3 p_10, float2 rate, float2 pixel_3)
     if ((_e10 <= 0.0)) {
         return 0.0;
     }
-    float3 q_3 = (p_10 * rate.xxy);
-    const float _e19 = peel_noise(q_3.xz);
-    const float _e22 = peel_noise(-(q_3.yz));
+    float3 q_5 = (p_10 * rate.xxy);
+    const float _e19 = peel_noise(q_5.xz);
+    const float _e22 = peel_noise(-(q_5.yz));
     return ((0.72 * _e10) * (_e19 + _e22));
 }
 
@@ -1191,7 +1442,7 @@ BarkCell bark_network(float3 p_11, float3 stretch, bool shedding)
     float second = 4096.0;
     float3 nearest = (0.0).xxx;
     float3 next = (0.0).xxx;
-    float seed_10 = 0.0;
+    float seed_11 = 0.0;
     int z = int(-1);
     int y = (int)0;
     int x = (int)0;
@@ -1200,16 +1451,16 @@ BarkCell bark_network(float3 p_11, float3 stretch, bool shedding)
     float age_2 = (float)0;
 
     float3 base_1 = floor(p_11);
-    uint2 loop_bound_1 = uint2(4294967295u, 4294967295u);
-    bool loop_init_1 = true;
+    uint2 loop_bound_2 = uint2(4294967295u, 4294967295u);
+    bool loop_init_2 = true;
     while(true) {
-        if (all(loop_bound_1 == uint2(0u, 0u))) { break; }
-        loop_bound_1 -= uint2(loop_bound_1.y == 0u, 1u);
-        if (!loop_init_1) {
+        if (all(loop_bound_2 == uint2(0u, 0u))) { break; }
+        loop_bound_2 -= uint2(loop_bound_2.y == 0u, 1u);
+        if (!loop_init_2) {
             int _e137 = z;
             z = asint(asuint(_e137) + asuint(int(1)));
         }
-        loop_init_1 = false;
+        loop_init_2 = false;
         int _e18 = z;
         if ((_e18 <= int(1))) {
         } else {
@@ -1217,16 +1468,16 @@ BarkCell bark_network(float3 p_11, float3 stretch, bool shedding)
         }
         {
             y = int(-1);
-            uint2 loop_bound_2 = uint2(4294967295u, 4294967295u);
-            bool loop_init_2 = true;
+            uint2 loop_bound_3 = uint2(4294967295u, 4294967295u);
+            bool loop_init_3 = true;
             while(true) {
-                if (all(loop_bound_2 == uint2(0u, 0u))) { break; }
-                loop_bound_2 -= uint2(loop_bound_2.y == 0u, 1u);
-                if (!loop_init_2) {
+                if (all(loop_bound_3 == uint2(0u, 0u))) { break; }
+                loop_bound_3 -= uint2(loop_bound_3.y == 0u, 1u);
+                if (!loop_init_3) {
                     int _e134 = y;
                     y = asint(asuint(_e134) + asuint(int(1)));
                 }
-                loop_init_2 = false;
+                loop_init_3 = false;
                 int _e23 = y;
                 if ((_e23 <= int(1))) {
                 } else {
@@ -1234,16 +1485,16 @@ BarkCell bark_network(float3 p_11, float3 stretch, bool shedding)
                 }
                 {
                     x = int(-1);
-                    uint2 loop_bound_3 = uint2(4294967295u, 4294967295u);
-                    bool loop_init_3 = true;
+                    uint2 loop_bound_4 = uint2(4294967295u, 4294967295u);
+                    bool loop_init_4 = true;
                     while(true) {
-                        if (all(loop_bound_3 == uint2(0u, 0u))) { break; }
-                        loop_bound_3 -= uint2(loop_bound_3.y == 0u, 1u);
-                        if (!loop_init_3) {
+                        if (all(loop_bound_4 == uint2(0u, 0u))) { break; }
+                        loop_bound_4 -= uint2(loop_bound_4.y == 0u, 1u);
+                        if (!loop_init_4) {
                             int _e131 = x;
                             x = asint(asuint(_e131) + asuint(int(1)));
                         }
-                        loop_init_3 = false;
+                        loop_init_4 = false;
                         int _e28 = x;
                         if ((_e28 <= int(1))) {
                         } else {
@@ -1253,25 +1504,25 @@ BarkCell bark_network(float3 p_11, float3 stretch, bool shedding)
                             int _e31 = x;
                             int _e33 = y;
                             int _e35 = z;
-                            float3 id_3 = (base_1 + float3(float(_e31), float(_e33), float(_e35)));
+                            float3 id_4 = (base_1 + float3(float(_e31), float(_e33), float(_e35)));
                             jitter = ZeroValuefloat3();
                             weight = ZeroValuefloat();
                             age_2 = ZeroValuefloat();
                             if (shedding) {
-                                const float2 _e45 = peel_key(id_3);
+                                const float2 _e45 = peel_key(id_4);
                                 jitter = float3(_e45, frac(((_e45.x * 43.6875) + (_e45.y * 71.3125))));
                                 weight = lerp(0.72, 1.28, frac(((_e45.x * 17.3125) + (_e45.y * 31.125))));
                                 const float _e66 = peel_age(_e45);
                                 age_2 = _e66;
                             } else {
-                                const float _e74 = bark_hash((id_3.xy + (float2(37.0, 17.0) * id_3.z)));
-                                const float _e86 = bark_hash(((id_3.xy + (float2(11.0, 29.0) * id_3.z)) + float2(53.1, 91.7)));
+                                const float _e74 = bark_hash((id_4.xy + (float2(37.0, 17.0) * id_4.z)));
+                                const float _e86 = bark_hash(((id_4.xy + (float2(11.0, 29.0) * id_4.z)) + float2(53.1, 91.7)));
                                 jitter = float3(_e74, _e86, frac(((_e74 * 43.7) + (_e86 * 71.3))));
                                 weight = lerp(0.72, 1.28, frac(((_e74 * 17.3) + (_e86 * 31.1))));
                                 age_2 = frac(((_e74 * 91.7) + (_e86 * 13.9)));
                             }
                             float3 _e112 = jitter;
-                            float3 offset_1 = ((((id_3 + (0.15).xxx) + (0.7 * _e112)) - p_11) * stretch);
+                            float3 offset_1 = ((((id_4 + (0.15).xxx) + (0.7 * _e112)) - p_11) * stretch);
                             float _e119 = weight;
                             float _e120 = weight;
                             float distance_ = (dot(offset_1, offset_1) / (_e119 * _e120));
@@ -1284,7 +1535,7 @@ BarkCell bark_network(float3 p_11, float3 stretch, bool shedding)
                                 first = distance_;
                                 nearest = offset_1;
                                 float _e127 = age_2;
-                                seed_10 = _e127;
+                                seed_11 = _e127;
                             } else {
                                 float _e128 = second;
                                 if ((distance_ < _e128)) {
@@ -1302,7 +1553,7 @@ BarkCell bark_network(float3 p_11, float3 stretch, bool shedding)
     float _e141 = first;
     float3 _e146 = next;
     float3 _e147 = nearest;
-    float _e153 = seed_10;
+    float _e153 = seed_11;
     float _e155 = nearest.z;
     float3 _e160 = next;
     float3 _e161 = nearest;
@@ -1313,10 +1564,10 @@ BarkCell bark_network(float3 p_11, float3 stretch, bool shedding)
 
 float3 peel_pigment(float age_3, float3 fresh, float3 early, float3 late, float3 old)
 {
-    float t_5 = (age_3 * 3.0);
-    float3 first_1 = lerp(fresh, early, smoothstep(0.0, 1.0, t_5));
-    float3 second_2 = lerp(first_1, late, smoothstep(1.0, 2.0, t_5));
-    return lerp(second_2, old, smoothstep(2.0, 3.0, t_5));
+    float t_7 = (age_3 * 3.0);
+    float3 first_1 = lerp(fresh, early, smoothstep(0.0, 1.0, t_7));
+    float3 second_2 = lerp(first_1, late, smoothstep(1.0, 2.0, t_7));
+    return lerp(second_2, old, smoothstep(2.0, 3.0, t_7));
 }
 
 float peel_outer(float fresh_1)
@@ -1329,36 +1580,36 @@ float peel_grain(float signal, float outer, float coverage)
     return ((signal * outer) * (1.0 - ((0.8 * coverage) * smoothstep(0.1, 0.57, -(signal)))));
 }
 
-float peel_amount(float radius_7, float mature, float strength_1, float4 zones)
+float peel_amount(float radius_7, float mature, float strength_4, float4 zones)
 {
     float2 window = float2(0.006, 0.022);
-    bool local_15 = (bool)0;
+    bool local_19 = (bool)0;
 
     if ((mature > 0.0)) {
-        local_15 = (mature < 0.022);
+        local_19 = (mature < 0.022);
     } else {
-        local_15 = false;
+        local_19 = false;
     }
-    bool _e15 = local_15;
+    bool _e15 = local_19;
     if (_e15) {
         float hi_1 = max(0.003, mature);
         window = float2(max(0.0015, (hi_1 * 0.27272728)), hi_1);
     }
     float _e24 = window.x;
     float _e26 = window.y;
-    return ((strength_1 * smoothstep(_e24, _e26, radius_7)) * smoothstep(0.0, 0.002, min(zones.x, zones.w)));
+    return ((strength_4 * smoothstep(_e24, _e26, radius_7)) * smoothstep(0.0, 0.002, min(zones.x, zones.w)));
 }
 
 float peel_maturity(float radius_8, float mature_1, float4 rows[4])
 {
-    bool local_16 = (bool)0;
+    bool local_20 = (bool)0;
 
     if (!((mature_1 <= 0.0))) {
-        local_16 = (mature_1 >= 0.022);
+        local_20 = (mature_1 >= 0.022);
     } else {
-        local_16 = true;
+        local_20 = true;
     }
-    bool _e11 = local_16;
+    bool _e11 = local_20;
     if (_e11) {
         return 0.0;
     }
@@ -1379,15 +1630,15 @@ PeelResponse ConstructPeelResponse(float3 arg0, float arg1, float2 arg2, float a
 
 PeelResponse peel_response(float2 arc, float along_3, float radius_9, float mature_2, float2 foot, float3 old_1, float4 inner, float4 early_1, float4 late_1, float4 zones_1)
 {
-    bool local_17 = (bool)0;
+    bool local_21 = (bool)0;
 
     const float _e11 = peel_amount(radius_9, mature_2, early_1.w, zones_1);
     if (!((inner.w <= 0.0))) {
-        local_17 = (_e11 <= 0.0);
+        local_21 = (_e11 <= 0.0);
     } else {
-        local_17 = true;
+        local_21 = true;
     }
-    bool _e21 = local_17;
+    bool _e21 = local_21;
     if (_e21) {
         const PeelResponse peelresponse = ConstructPeelResponse(old_1, 0.0, (0.0).xx, 0.0, 0.0);
         return peelresponse;
@@ -1398,8 +1649,8 @@ PeelResponse peel_response(float2 arc, float along_3, float radius_9, float matu
     float axial = smoothstep(4.0, 16.0, zones_1.y);
     float transverse = (1.0 - smoothstep(0.0, 1.1, zones_1.y));
     float2 reference = (size * float2(((1.0 + (3.0 * inner.w)) * (1.0 - (0.53 * axial))), (1.0 + zones_1.y)));
-    float2 span_5 = float2((reference.x * branch), reference.y);
-    float pixel_4 = (max(foot.x, foot.y) / min(span_5.x, span_5.y));
+    float2 span_6 = float2((reference.x * branch), reference.y);
+    float pixel_4 = (max(foot.x, foot.y) / min(span_6.x, span_6.y));
     const float _e81 = bark_pass(pixel_4);
     float3 mean_2 = (((inner.xyz + (2.0 * (early_1.xyz + late_1.xyz))) + old_1) / (6.0).xxx);
     float coverage_2 = (_e11 * inner.w);
@@ -1411,13 +1662,13 @@ PeelResponse peel_response(float2 arc, float along_3, float radius_9, float matu
     float3 rest = (float3(arc, along_3) + origin);
     const float _e120 = peel_strands(rest, float2(9.0, (5.5 - (2.5 * axial))), foot);
     const float _e124 = peel_strands(rest, float2(17.0, 12.0), foot);
-    float3 p_14 = (float3(((arc / (branch).xx) + origin.xy), rest.z) / reference.xxy);
-    float unit = min(span_5.x, span_5.y);
+    float3 p_15 = (float3(((arc / (branch).xx) + origin.xy), rest.z) / reference.xxy);
+    float unit = min(span_6.x, span_6.y);
     float2 tangent = (float2(-(arc.y), arc.x) / (radius_9).xx);
-    const float _e146 = peel_strands(p_14, float2(1.6, 1.2), (foot / span_5));
-    const float _e151 = peel_strands(p_14, float2(4.3, 3.1), (foot / span_5));
+    const float _e146 = peel_strands(p_15, float2(1.6, 1.2), (foot / span_6));
+    const float _e151 = peel_strands(p_15, float2(4.3, 3.1), (foot / span_6));
     float2 along_grain = lerp(float2(1.0, 0.21), float2(0.22, 1.0), transverse);
-    const float _e162 = peel_strands(p_14, (10.0 * along_grain), (foot / span_5));
+    const float _e162 = peel_strands(p_15, (10.0 * along_grain), (foot / span_6));
     const float _e165 = peel_strands(rest, (285.0 * along_grain), foot);
     const float _e169 = peel_strands(rest, float2(560.0, 29.0), foot);
     const float _e173 = peel_strands(rest, float2(174.0, 144.0), foot);
@@ -1427,24 +1678,24 @@ PeelResponse peel_response(float2 arc, float along_3, float radius_9, float matu
     float across_warp = ((((0.55 * _e146) + (0.24 * _e151)) + (lerp(0.35, 1.0, transverse) * tear)) + fray);
     float end_warp = ((((0.39 * _e151) - (0.36 * _e146)) + (lerp(1.0, 0.29, transverse) * tear)) - fray);
     float spacing = (transverse * ((0.83 * _e124) + (0.44 * _e151)));
-    float3 q_4 = (p_14 + float3((tangent * across_warp), (end_warp + spacing)));
-    const BarkCell _e235 = bark_network(q_4, (1.0).xxx, true);
-    float3 id_4 = floor((q_4 + _e235.next));
+    float3 q_6 = (p_15 + float3((tangent * across_warp), (end_warp + spacing)));
+    const BarkCell _e235 = bark_network(q_6, (1.0).xxx, true);
+    float3 id_5 = floor((q_6 + _e235.next));
     float oxidation = ((((0.33 * _e146) + (0.2 * _e151)) + (0.095 * _e162)) + (0.06 * _e169));
-    const float2 _e251 = peel_key(id_4);
+    const float2 _e251 = peel_key(id_5);
     const float _e252 = peel_age(_e251);
     float2 sites = float2(_e235.seed, _e252);
     float climate = ((_e120 + (0.42 * _e124)) + (0.16 * _e151));
     float2 released = smoothstep((-0.14).xx, (0.04).xx, ((climate).xx + (0.22 * ((0.5).xx - sites))));
     float2 ages = lerp((1.0).xx, saturate((sites + (oxidation).xx)), released);
-    float across_1 = (length(_e235.inward) / max(length((_e235.inward / span_5.xxy)), 1e-5));
+    float across_1 = (length(_e235.inward) / max(length((_e235.inward / span_6.xxy)), 1e-5));
     float distance_m = (_e235.edge * across_1);
     float px = max(foot.x, foot.y);
     float width_8 = max((0.014 * unit), (px * 1.08));
-    float side_1 = (0.5 + (0.5 * smoothstep(0.0, width_8, distance_m)));
+    float side_2 = (0.5 + (0.5 * smoothstep(0.0, width_8, distance_m)));
     const float3 _e307 = peel_pigment(ages.x, inner.xyz, early_1.xyz, late_1.xyz, old_1);
     const float3 _e312 = peel_pigment(ages.y, inner.xyz, early_1.xyz, late_1.xyz, old_1);
-    float age_5 = lerp(0.5, lerp(ages.y, ages.x, side_1), _e81);
+    float age_5 = lerp(0.5, lerp(ages.y, ages.x, side_2), _e81);
     float gap = (ages.x - ages.y);
     float contrast = smoothstep(0.0, 0.29, abs(gap));
     float detached = smoothstep(-0.27, 0.25, ((_e151 + (0.58 * _e162)) + (0.36 * _e173)));
@@ -1452,15 +1703,15 @@ PeelResponse peel_response(float2 arc, float along_3, float radius_9, float matu
     float d_3 = (distance_m / max(radius_m, px));
     const float _e348 = bark_pass(((0.58 * px) / radius_m));
     float resolved_1 = (_e81 * _e348);
-    float edge_2 = ((((zones_1.z * resolved_1) * contrast) * lerp(0.12, 1.0, detached)) * ((2.0 * side_1) - 1.0));
+    float edge_2 = ((((zones_1.z * resolved_1) * contrast) * lerp(0.12, 1.0, detached)) * ((2.0 * side_2) - 1.0));
     float crest_1 = ((1.0 - smoothstep(0.16, 1.0, d_3)) * ((gap > 0.0) ? edge_2 : 0.0));
     float shade_2 = ((1.0 - smoothstep(0.1, 1.28, d_3)) * ((gap < 0.0) ? edge_2 : 0.0));
-    float2 direction_1 = (float2(dot(_e235.inward.xy, tangent), _e235.inward.z) / span_5);
+    float2 direction_1 = (float2(dot(_e235.inward.xy, tangent), _e235.inward.z) / span_6);
     float2 inward = (direction_1 / (max(length(direction_1), 1e-5)).xx);
     float roll = lerp(1.42, -0.94, smoothstep(0.18, 0.56, d_3));
     float crack = smoothstep(0.2, 0.55, (-(_e169) - (0.28 * _e162)));
     float grain_3 = (((((1.0 + (0.4 * _e169)) + (0.12 * _e162)) + (0.15 * _e151)) + (0.18 * _e173)) - (0.47 * crack));
-    float3 face_2 = (lerp(_e312, _e307, side_1) * grain_3);
+    float3 face_2 = (lerp(_e312, _e307, side_2) * grain_3);
     float3 dry = lerp(face_2, (float3(0.86, 0.75, 0.58) * grain_3), (0.28 * crest_1));
     float3 colour_2 = lerp(mean_2, dry, _e81);
     float fresh_2 = ((coverage_2 * (1.0 - age_5)) * (1.0 - (0.85 * crest_1)));

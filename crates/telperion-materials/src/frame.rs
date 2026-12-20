@@ -37,8 +37,20 @@ fn endpoint(end: &mut Option<(f32, Vec3, usize)>, s: f32, p: Vec3) {
 /// signed surface coordinate. W = 1 with a zero axis identifies an axial
 /// sheath, distinct from a degenerate or isolated LOD vertex.
 pub fn frames(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> Vec<[f32; 4]> {
+    frames_and_pivots(points, uv, triangles, levels).0
+}
+
+/// Per-vertex local sheet frame `(axis.xyz, transverse_or_radial_w)` and
+/// petiole pivot `(origin.xyz, along_spray_frac)` for every vertex of a
+/// foliage template mesh.
+pub fn frames_and_pivots(
+    points: &[Vec3],
+    uv: &[f32],
+    triangles: &[u32],
+    levels: &[u32],
+) -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
     if uv.len() != points.len() * 2 {
-        return vec![[0.; 4]; points.len()];
+        return (vec![[0.; 4]; points.len()], vec![[0., 0., 0., 0.5]; points.len()]);
     }
     let mut parent: Vec<_> = (0..points.len()).collect();
     // Mid-distance sprays have their own shaft vertices. Join the rings of
@@ -73,41 +85,69 @@ pub fn frames(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) ->
         sheet.face += face;
         sheet.area += face.length();
     }
-    points
-        .iter()
-        .enumerate()
-        .map(|(i, &p)| {
-            let sheet = &sheets[root(&mut parent, i)];
-            let (_, lo, n) = sheet.low.unwrap();
-            let (_, hi, m) = sheet.high.unwrap();
+    let mut min_y = f64::INFINITY;
+    let mut max_y = f64::NEG_INFINITY;
+    for (i, sheet) in sheets.iter().enumerate() {
+        if parent[i] != i || !sheet.sided {
+            continue;
+        }
+        if let (Some((_, lo, n)), Some((_, hi, m))) = (sheet.low, sheet.high) {
             let origin = lo / n as f64;
             let axis = hi / m as f64 - origin;
-            // Keep the original open sheet basis and leave distant proxy cards rigid.
-            let across = axis.cross(sheet.primary_face);
-            if !sheet.sided && sheet.low.unwrap().0 + sheet.high.unwrap().0 > 0. {
-                return [0., 0., 0., 1.];
+            if axis.length_squared() > 1e-14 {
+                min_y = min_y.min(origin.y);
+                max_y = max_y.max(origin.y);
             }
-            // Opposing faces of a closed section cancel regardless of its
-            // orientation. Use a relative tolerance for roundoff at the seam.
-            if sheet.sided
-                && sheet.area > 0.
-                && axis.length_squared() > 1e-14
-                && sheet.face.length() <= sheet.area * 1e-6
-            {
-                let w = radial_pair(axis, p - origin);
-                return [axis.x as f32, axis.y as f32, axis.z as f32, w];
-            }
-            if across.length_squared() < 1e-30 {
-                return [0.; 4];
-            }
-            [
-                axis.x as f32,
-                axis.y as f32,
-                axis.z as f32,
-                (p - origin).dot(across.normalized()) as f32,
-            ]
-        })
-        .collect()
+        }
+    }
+    let span_y = if max_y > min_y + 1e-5 { max_y - min_y } else { 0.0 };
+    let mut out_frames = Vec::with_capacity(points.len());
+    let mut out_pivots = Vec::with_capacity(points.len());
+    for (i, &p) in points.iter().enumerate() {
+        let sheet = &sheets[root(&mut parent, i)];
+        let (_, lo, n) = sheet.low.unwrap();
+        let (_, hi, m) = sheet.high.unwrap();
+        let origin = lo / n as f64;
+        let axis = hi / m as f64 - origin;
+        // Keep the original open sheet basis and leave distant proxy cards rigid.
+        let across = axis.cross(sheet.primary_face);
+        if !sheet.sided && sheet.low.unwrap().0 + sheet.high.unwrap().0 > 0. {
+            out_frames.push([0., 0., 0., 1.]);
+            out_pivots.push([0., 0., 0., 0.5]);
+            continue;
+        }
+        let along = if span_y > 0.0 {
+            ((origin.y - min_y) / span_y).clamp(0.0, 1.0) as f32
+        } else {
+            0.5
+        };
+        let pivot = [origin.x as f32, origin.y as f32, origin.z as f32, along];
+        // Opposing faces of a closed section cancel regardless of its
+        // orientation. Use a relative tolerance for roundoff at the seam.
+        if sheet.sided
+            && sheet.area > 0.
+            && axis.length_squared() > 1e-14
+            && sheet.face.length() <= sheet.area * 1e-6
+        {
+            let w = radial_pair(axis, p - origin);
+            out_frames.push([axis.x as f32, axis.y as f32, axis.z as f32, w]);
+            out_pivots.push(pivot);
+            continue;
+        }
+        if across.length_squared() < 1e-30 {
+            out_frames.push([0.; 4]);
+            out_pivots.push([0., 0., 0., 0.5]);
+            continue;
+        }
+        out_frames.push([
+            axis.x as f32,
+            axis.y as f32,
+            axis.z as f32,
+            (p - origin).dot(across.normalized()) as f32,
+        ]);
+        out_pivots.push(pivot);
+    }
+    (out_frames, out_pivots)
 }
 
 // Two signed five-bit components in units of 1/128 of the shaft length.
@@ -209,5 +249,6 @@ fn spruce_keeps_closed_shaft_axis() {
     assert_ne!(d[1], shifted(count + tip)[0]);
     let tone = |k| pigment([0.12, 0.35, 0.08], [0.5, 0.], k, 0.8, 0.54);
     assert_ne!(tone(a), tone(b));
-    assert_eq!(shaft_seed([0., 0.08, 0., 0.01], seed), seed);
+    assert_ne!(shaft_seed([0., 0.08, 0., 0.01], seed), seed);
+    assert_eq!(shaft_seed([0., 0., 0., 0.], seed), seed);
 }

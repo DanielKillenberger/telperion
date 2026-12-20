@@ -44,6 +44,13 @@ struct CasterMaterial { rows: array<vec4f,23>, layers: vec4u, shedding: array<ve
 @group(2) @binding(0) var<storage, read> placements: array<u32>;
 @group(2) @binding(1) var<storage, read> packed: array<vec2<u32>>;
 @group(2) @binding(2) var<storage, read> leaf_limbs: array<u32>;
+@group(2) @binding(3) var<storage, read> sky_vis_buf: array<u32>;
+
+fn forest_shadow_sky_vis(id: u32) -> f32 {
+    let w = id >> 2u;
+    if (w >= arrayLength(&sky_vis_buf)) { return 1.0; }
+    return f32((sky_vis_buf[w] >> ((id & 3u) * 8u)) & 0xFFu) * (1.0 / 255.0);
+}
 
 fn shadow_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
     return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
@@ -102,16 +109,25 @@ struct Caster {
     @builtin(position) @invariant clip: vec4f,
     @location(0) uv: vec2f,
     @location(1) @interpolate(flat) layer: u32,
+    @location(2) @interpolate(flat) edge_meta: vec4f,
 }
 
 @fragment
 fn cutout(in: Caster) {
-    if (in.uv.x <= 0.0) {
-        return;
-    }
+    if (in.uv.x <= 0.0) { return; }
+    let coord = vec2f(in.uv.x, in.uv.y * 2.0 - 1.0);
+    let wcoord = leaf_sdf_warp_coord(coord, in.edge_meta.xy, in.edge_meta.z);
+    let wuv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
     let size = vec2i(textureDimensions(silhouette));
-    let xy = clamp(vec2i(in.uv*vec2f(size)), vec2i(0), size-1);
-    if (textureLoad(silhouette, xy, i32(in.layer), 0).z < 0.5) {
+    let xy = clamp(vec2i(wuv * vec2f(size)), vec2i(0), size - 1);
+    let field = leaf_edge_cut(
+        wcoord,
+        textureLoad(silhouette, xy, i32(in.layer), 0).z,
+        in.edge_meta.xy,
+        in.edge_meta.z,
+        in.edge_meta.w,
+    );
+    if (field < 0.5) {
         discard;
     }
 }
@@ -124,6 +140,7 @@ fn foliage(
     @location(1) normal: vec3f,
     @location(2) template_uv: vec2f,
     @location(3) sheet: vec4f,
+    @location(4) pivot: vec4f,
 ) -> Caster {
     let pair = packed[instance];
     let placement_id = pair.x & 0x7fffffffu;
@@ -135,7 +152,6 @@ fn foliage(
     let weight = select(1.0, tail_area, (pair.x & 0x80000000u) != 0u);
     let expand_scale = min(sqrt(weight * tree.shadow_meta.y / count), light.caster.z);
 
-
     let base = placement_id * LEAF_WORDS;
     let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
     let detail = light.caster.w > 0.5;
@@ -143,15 +159,31 @@ fn foliage(
     let box_ext = select(tree.base_ext_scale.xyz, tree.box_ext_prefix.xyz, detail);
     let scale = select(tree.base_min_scale.w, tree.base_ext_scale.w, detail);
     let placement = leaf_transform(words, box_min, box_ext);
-    let m = caster_materials[u32(tree.sin_cos_mat_h.z+0.5)];
-    let coord = sheet_coord(template_uv, sheet, m.rows[21].z);
-    let p = caster_position(position, normal, coord, sheet, forest_leaf_seed(words, tree_id), vec2f(m.rows[9].x, m.rows[21].z));
-    let expanded = light.centre.xyz + (p - light.centre.xyz) * expand_scale;
+    let frame = leaf_rotation(words.x);
+    let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
+    let m = caster_materials[u32(tree.sin_cos_mat_h.z + 0.5)];
+    let form_var = m.rows[21].z;
+    let seed_id = forest_leaf_seed(words, tree_id);
+    let coord = sheet_coord(template_uv, sheet, form_var);
+    let p = caster_position(
+        position,
+        normal,
+        coord,
+        sheet,
+        pivot,
+        seed_id,
+        vec2f(m.rows[9].x, form_var),
+        m.rows[19].xy,
+        forest_shadow_sky_vis(placement_id),
+        spray_up,
+    );
+    let chir = leaf_chirality(vary_ch(seed_id, 5u).x, form_var);
+    let c = vec3f(light.centre.x * chir, light.centre.yz);
+    let expanded = c + (p - c) * expand_scale;
     let local = scale * select(p * sqrt(weight), expanded, vertex_idx < u32(light.centre.w));
     let local_seat = placement[3].xyz;
     var local_pos = (placement * vec4<f32>(local, 1.0)).xyz;
     if (fell_cut(tree.fell)) {
-        // Every leaf of a felled tree turns with it.
         local_pos = fell_point(local_pos, tree.fell);
     } else if (moving_caster(tree)) {
         let owner = leaf_limbs[min(placement_id, arrayLength(&leaf_limbs) - 1u)];
@@ -162,8 +194,15 @@ fn foliage(
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;
-    let uv = vec2f(coord.x,0.5 + 0.5*coord.y);
-    return Caster(light.matrix * vec4<f32>(world_pos, 1.0), uv, m.layers.y);
+    let uv = vec2f(coord.x, 0.5 + 0.5 * coord.y);
+    let seed_edge = blade_seed(sheet, pivot, vary_ch(seed_id, 4u), 4u);
+    let edge_active = select(0.0, form_var, sheet.w < 1024.0);
+    return Caster(
+        light.matrix * vec4<f32>(world_pos, 1.0),
+        uv,
+        m.layers.y,
+        vec4f(seed_edge, edge_active, m.rows[22].x),
+    );
 }
 
 // Sculpted ground: hillsides and ridges throw their own shadow into the same

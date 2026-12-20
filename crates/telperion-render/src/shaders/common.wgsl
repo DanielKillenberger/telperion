@@ -142,6 +142,7 @@ struct Uniforms {
     twig: array<mat3x4<f32>, 8>,
     shedding: array<vec4f, 4>,
     wind_frame: vec4f, // world xz and (sin, cos) of yaw. No rotation basis on the static mirror page.
+    leaf_pose: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;

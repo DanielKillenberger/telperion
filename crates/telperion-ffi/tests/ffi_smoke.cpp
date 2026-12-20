@@ -847,6 +847,14 @@ int main() {
     CHECK(telperion_mesh_material_params_v2(oak40_mesh, &oak40_mat_v2) == TELPERION_OK, "oak40 material params v2");
     CHECK(telperion_mesh_leaf_frames(oak40_mesh) != nullptr && telperion_mesh_leaf_frames(nullptr) == nullptr,
           "leaf sheet frames belong to the shared element");
+    CHECK(telperion_mesh_leaf_pivots(oak40_mesh) != nullptr && telperion_mesh_leaf_pivots(nullptr) == nullptr,
+          "leaf petiole pivots belong to the shared element");
+    float pose_params[4]{};
+    CHECK(telperion_mesh_leaf_pose_params(oak40_mesh, nullptr) == TELPERION_ERR_NULL_PTR, "null pose params");
+    CHECK(telperion_mesh_leaf_pose_params(oak40_mesh, pose_params) == TELPERION_OK &&
+              pose_params[0] >= 0.0f && pose_params[0] <= 1.0f &&
+              pose_params[1] >= 0.0f && pose_params[1] <= 1.0f,
+          "oak40 leaf pose params in [0, 1]");
     float pubescence = -1.0f;
     CHECK(telperion_mesh_leaf_back_pubescence(oak40_mesh, nullptr) == TELPERION_ERR_NULL_PTR, "null pubescence");
     CHECK(telperion_mesh_leaf_back_pubescence(oak40_mesh, &pubescence) == TELPERION_OK && pubescence == 0.0f,
