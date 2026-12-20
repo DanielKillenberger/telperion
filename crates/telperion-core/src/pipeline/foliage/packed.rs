@@ -235,7 +235,7 @@ fn rotation_word(columns: &[Vec3; 3]) -> u32 {
 
 /// The three columns one rotation word stands for, in the order the transform
 /// keeps them: side, leaf axis, face.
-fn rotation_columns(word: u32) -> [Vec3; 3] {
+pub(crate) fn rotation_columns(word: u32) -> [Vec3; 3] {
     let code = |slot: u32| f64::from((word >> (slot * 10)) & 1023) / CODES * (2.0 * RANGE) - RANGE;
     let (a, b, c) = (code(0), code(1), code(2));
     let dropped = (1.0 - a * a - b * b - c * c).max(0.0).sqrt();

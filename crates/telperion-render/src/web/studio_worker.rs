@@ -138,7 +138,7 @@ impl WebStudioWorker {
         let (built, colouring) = if unfolding {
             (session.drawn_growth(at).map_err(core_error)?, 0.0)
         } else {
-            let c = session.colouring(at).map_err(core_error)?;
+            let c = session.seasonal_tint(at).map_err(core_error)?;
             (session.drawn(at).map_err(core_error)?, c)
         };
         let bytes = encode_studio_packet(&built, colouring, include_wind_maps).map_err(js_error)?;

@@ -296,9 +296,9 @@
 # fn-270 R5c: leaves "turn yellow in autumn" (RHS, Betula pendula):
 # "yellow", #ffff14 in the xkcd colour survey, as linear reflectance;
 # named, not measured.
-/material/leafDeadRed = 1.0
-/material/leafDeadGreen = 1.0
-/material/leafDeadBlue = 0.007
+/material/leafDeadRed = 0.24
+/material/leafDeadGreen = 0.095
+/material/leafDeadBlue = 0.025
 
 # Left at the default family:
 # The shell depth. Sky through the crown: a curtain three and a half metres long fills the
@@ -377,3 +377,5 @@
 
 /material/leafFormVariation = 0.78
 /material/leafChromaVariation = 0.63
+
+/bloom/anthocyanin = 0.08

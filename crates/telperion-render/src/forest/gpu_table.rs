@@ -127,7 +127,7 @@ impl ForestTreeGpu {
     }
 }
 
-/// Deduplicated material row read by batched forest shaders (`432` bytes, 16-byte aligned).
+/// Deduplicated material row read by batched forest shaders (`448` bytes, 16-byte aligned).
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestMaterialGpu {
@@ -154,6 +154,7 @@ pub(crate) struct ForestMaterialGpu {
     pub bark_tint: [f32; 4],
     /// Height-graded bark maturation: `(upper_bark_height, upper_bark_span, form variation, chroma variation)`.
     pub bark_height: [f32; 4],
+    pub phenology: [f32; 4],
     /// Bark and leaf atlas indices, then four UNORM16 lenticel parameters
     /// over their supported ranges (density, length, strength, tint).
     pub atlas_layers: [u32; 4],
@@ -246,6 +247,7 @@ impl ForestMaterialGpu {
                 m.orientation_strength,
                 m.weathering_strength,
             ),
+            phenology: [0.; 4],
             leaf_dead: v4(
                 m.leaf_dead_red,
                 m.leaf_dead_green,
@@ -635,7 +637,7 @@ mod tests {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
         assert_eq!(size_of::<ForestTreeGpu>(), 208);
-        assert_eq!(size_of::<ForestMaterialGpu>(), 432);
+        assert_eq!(size_of::<ForestMaterialGpu>(), 448);
 
         let limits = wgpu::Limits::default();
         let mut table = ForestGpuTable::new(&limits);
@@ -666,7 +668,7 @@ mod tests {
 
         // Hardware storage binding limit returns RenderError::Oversize cleanly without panicking.
         let tiny = wgpu::Limits {
-            max_buffer_size: 432,
+            max_buffer_size: 448,
             max_storage_buffer_binding_size: 416,
             ..wgpu::Limits::default()
         };

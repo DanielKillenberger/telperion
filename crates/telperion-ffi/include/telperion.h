@@ -452,6 +452,8 @@ TelperionStatus telperion_mesh_foliage_attributes(
     const TelperionMesh* mesh,
     TelperionFoliageAttributesView* out_attrs
 );
+/* Autumn clock, flush and anthocyanin propensity, all in [0,1]. */
+TelperionStatus telperion_mesh_leaf_phase(const TelperionMesh* mesh, float out[3]);
 /* Two floats per material, blade expansion then pigment variation. */
 TelperionStatus telperion_mesh_blade_variation(const TelperionMesh* mesh, float out[2]);
 TelperionStatus telperion_mesh_leaf_back_pubescence(const TelperionMesh* mesh, float* out);

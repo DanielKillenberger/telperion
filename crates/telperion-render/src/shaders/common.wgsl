@@ -99,6 +99,7 @@ struct Uniforms {
     /// The colour a withered leaf turns to, both faces alike, and how far
     /// it has turned: the dead fronds a rosette keeps below its living
     /// crown, wholly, and a falling leaf in autumn (fn-270 R5c).
+    phenology: vec4f,
     leaf_dead: vec4<f32>, // RGB, how far
     /// Old bark: its colour and the furrow strength it takes, the radius it
     /// starts at with the span it turns over, and the height above the foot

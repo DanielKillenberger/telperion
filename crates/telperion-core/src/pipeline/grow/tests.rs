@@ -404,8 +404,8 @@ fn incremental_growth_session_and_within_year_unfolding() {
         core.try_grow_to(12).unwrap();
         let sagged = core.try_sag().unwrap();
         let grow_in = GrowInput::of(&spruce).unwrap();
-        let pose_early = SeasonPose::at_age(11.80, 12, traits.leaf_years);
-        let pose_late = SeasonPose::at_age(11.88, 12, traits.leaf_years);
+        let pose_early = SeasonPose::annual(11.80, &Default::default(), traits.leaf_years);
+        let pose_late = SeasonPose::annual(11.88, &Default::default(), traits.leaf_years);
         let t_early = tree_from_parts(
             core.arena(),
             core.last_light(),
@@ -1203,7 +1203,50 @@ fn cherry_blossoms_do_not_overwinter() {
     let f = Preset::from_id("yoshino-cherry").unwrap().parameters();
     let mut session = GrowthSession::begin(f).unwrap();
     session.grow_to(18.0).unwrap();
-    let flowers = |at| session.drawn(at).unwrap().organ.map_or(0, |o| o.instances.len());
+    let flowers = |at| {
+        session
+            .drawn(at)
+            .unwrap()
+            .organ
+            .map_or(0, |o| o.instances.len())
+    };
     assert!(flowers(18.0) > 0);
     assert_eq!(flowers(17.74), 0, "winter blossom count");
+}
+
+#[test]
+fn autumn_retains_exactly_the_still_living_packed_blades() {
+    use crate::{mesh::GrowthSession, presets::Preset};
+    let mut f = Preset::OregonWhiteOak.parameters();
+    f.age = 15.;
+    let mut session = GrowthSession::begin(f.clone()).unwrap();
+    session.grow_to(f.age).unwrap();
+    let summer = session.drawn(15.).unwrap().foliage.instances;
+    let mut previous = summer.len();
+    for age in [14.27, 14.29, 14.31] {
+        let clock = f.leaf_phase(age)[0];
+        let mut expected = summer
+            .leaves
+            .iter()
+            .copied()
+            .enumerate()
+            .filter_map(|(i, leaf)| {
+                let axis = crate::pipeline::foliage::packed::rotation_columns(leaf[0])[1].x;
+                let p = crate::foliage::leaf_senescence(
+                    clock,
+                    summer.sky_visibility_at(i),
+                    axis as f32,
+                );
+                (p < 1.).then_some(leaf)
+            })
+            .collect::<Vec<_>>();
+        let mut late = session.drawn(age).unwrap().foliage.instances;
+        assert_eq!(late.len(), expected.len());
+        assert!(late.len() < previous);
+        // LOD prefix ordering is recomputed after compaction.
+        late.leaves.sort_unstable();
+        expected.sort_unstable();
+        assert!(late.leaves == expected);
+        previous = late.len();
+    }
 }

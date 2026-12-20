@@ -42,6 +42,7 @@ struct ForestMaterialGpu {
     blade_surface: vec4<f32>,
     bark_tint: vec4<f32>,
     bark_height: vec4<f32>, // height, span, blade expansion and chroma variation
+    phenology: vec4f,
     atlas_layers: vec4<u32>, // bark, leaf, lenticel dimensions, strength/tint
     shedding: array<vec4f, 4>,
 };
@@ -105,7 +106,7 @@ struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
     // Only dormant materials retain the historical planar caster.
     @location(9) caster: vec3f,
-    @location(10) @interpolate(flat) flush_seed: vec2f,
+    @location(10) @interpolate(flat) flush_seed: vec4f,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     @location(2) @interpolate(flat) leaf: vec4<f32>,
@@ -239,6 +240,8 @@ fn vertex(
     let cos_y = tree.sin_cos_mat_h.y;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
 
+    let progress = leaf_senescence(mat.phenology.x, own_sky_vis, rot[1].x) * (1.0 - own_withered);
+    let fold = mat.phenology.y + smoothstep(0.62, 1.0, progress);
     let coord = sheet_coord(mesh_uv, sheet, mat.bark_height.z);
     var bend = 0.0;
     var expanded = mesh_pos;
@@ -249,7 +252,7 @@ fn vertex(
         let delta = leaf_offset(sheet, curl_nrm, coord.x, offsets, mat.bark_height.z) * lod_keep;
         expanded += delta;
         curl_pos = expanded;
-        let curl = leaf_surface_curl(coord, offsets, mat.leaf_detail.x, mat.bark_height.z);
+        let curl = leaf_surface_curl(coord, offsets, mat.leaf_detail.x, mat.bark_height.z, length(sheet.xyz), fold);
         bend = curl.x * lod_keep * eff_scale;
         curl_pos += normalize(curl_nrm) * (curl.x * lod_keep);
     }
@@ -321,7 +324,7 @@ fn vertex(
     out.normal = world_nrm;
     out.world = world_pos;
     out.caster = world_pos - world_nrm * select(bend, 0.0, mat.bark_height.z > 0.0);
-    out.flush_seed = shaft_seed(sheet, offsets);
+    out.flush_seed = vec4f(shaft_seed(sheet, offsets), length(sheet.xyz), progress);
     out.leaf = vec4<f32>(offsets, crown_depth, overhead);
     out.coord = coord;
     out.outward_withered = vec4<f32>(outward_world, own_withered);
@@ -393,6 +396,8 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let eye = normalize(u.eye.xyz - in.world);
     let nv_geom = saturate(abs(dot(geometric, eye)));
     let atlas_blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv_geom);
+    let progress = in.flush_seed.w;
+    let dry = smoothstep(0.42, 0.92, progress);
     var curl_slope = vec2f(0.0);
     if (in.coord.x > 0.0 && in.mesh_pos.w > 0.001) {
         curl_slope = leaf_surface_curl_slopes(
@@ -400,6 +405,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
             in.leaf.xy,
             mat.leaf_detail.x,
             mat.bark_height.z,
+            in.flush_seed.z, mat.phenology.y + smoothstep(0.62, 1.0, progress),
             dpdx_m,
             dpdy_m,
             dpdx_c,
@@ -424,8 +430,10 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.warmth;
     let age = (in.leaf.x-0.5)*(mat.leaf_variation.w-mat.leaf_variation.z);
     var pigment = leaf_pigment(front,face,shape.z,age,modulation-1.0);
-    pigment = leaf_flush(pigment, in.coord, in.flush_seed, 1.0 - in.leaf.z,
+    pigment = leaf_flush(pigment, in.coord, in.flush_seed.xy, 1.0 - in.leaf.z,
         mat.bark_height.w * (1.0 - in.outward_withered.w));
+    pigment = leaf_season(pigment, mat.leaf_dead.rgb, 1.0 - in.leaf.z,
+        mat.phenology.z, progress, mat.phenology.y * (1.0 - in.outward_withered.w));
     // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
     // healthy crowns (dormant on withered/autumn leaves or zero-variation tests).
     let var_active = smoothstep(0.0, 0.02, abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z));
@@ -439,7 +447,8 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
             pigment = mix(pigment, bronze, 0.52 * stressed);
         }
     }
-    let tissue_rough = leaf_roughness(mat.leaf_detail.y,shape.z,fields.x,surface.w,subpixel);
+    var tissue_rough = leaf_roughness(mat.leaf_detail.y,shape.z,fields.x,surface.w,subpixel);
+    tissue_rough = mix(tissue_rough, 0.93, dry);
     var coat = leaf_cuticle(front, mat.leaf_detail.z, tissue_rough, mat.canopy.w, 0.0, 0.0);
     if (leaf_felt_enabled && mat.leaf_detail.w > 0.0 && !front && in.coord.x > 0.0) {
         pigment = leaf_felt(pigment, mat.leaf_detail.w, nv_geom, fields.y, subpixel);
@@ -474,7 +483,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let shaded = ((sky_ibl * exposed + wrap_fill) * vol_ambient + shade_floor) * ss.x
         + leaf_indirect * mix(0.55, 1.0, ss.x);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
-    let transmittance = leaf_optical_transmittance(mat.transmission, shape.w, in.coord.x, false, in.outward_withered.w);
+    let transmittance = leaf_optical_transmittance(mat.transmission, shape.w, in.coord.x, false, in.outward_withered.w) * (1.0 - 0.72 * dry);
     let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,mat.canopy.z);
 
     let rough = coat.y;

@@ -413,9 +413,9 @@ pub(crate) fn encode_studio_packet(
     colouring: f64,
     include_wind_maps: bool,
 ) -> Result<Vec<u8>> {
-    if !colouring.is_finite() || !(0.0..=1.0).contains(&colouring) {
+    if !colouring.is_finite() || !(-1.0..=1.0).contains(&colouring) {
         return Err(RenderError::InvalidInput(
-            "studio packet colouring must be finite in 0..=1".into(),
+            "studio packet colouring must be finite in -1..=1".into(),
         ));
     }
     let mesh_bytes = encode_tree_mesh(mesh)?;
@@ -472,7 +472,7 @@ pub(crate) fn decode_studio_packet(bytes: &[u8]) -> Result<StudioPacket> {
         )));
     }
     let colouring = r.f64()?;
-    if !colouring.is_finite() || !(0.0..=1.0).contains(&colouring) {
+    if !colouring.is_finite() || !(-1.0..=1.0).contains(&colouring) {
         return Err(RenderError::InvalidInput(
             "studio packet colouring out of range".into(),
         ));

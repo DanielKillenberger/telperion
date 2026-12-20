@@ -81,6 +81,7 @@ pub struct CarriedCrown {
     pub scale: f64,
     /// Fraction of leaves retained at the current within-year clock (`1.0` at full leaf).
     pub season_leaf_keep: f64,
+    pub senescence: f32,
     /// Relative blade/needle scale during spring leaf expansion (`1.0` at full leaf).
     pub season_leaf_scale: f64,
 }
@@ -697,7 +698,7 @@ pub fn place_carried_sprays(
             let omit = shed || (thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix);
             if thinning && tile <= 0.0 && zone == 0. {
                 full_drawn += usize::from(!shed);
-                if omit && axils.is_none() {
+                if omit && axils.is_none() && crown.senescence == 0. {
                     continue;
                 }
             }
@@ -758,7 +759,7 @@ pub fn place_carried_sprays(
             if zone == 0. && (!thinning || tile > 0.0) {
                 full_drawn += usize::from(!shed);
             }
-            if zone == 0. && omit && axils.is_none() {
+            if zone == 0. && omit && axils.is_none() && crown.senescence == 0. {
                 continue;
             }
             let avail = if span_world > eff_shoot_world {
@@ -875,7 +876,7 @@ pub fn place_carried_sprays(
                 }
                 sc *= basal;
                 full_drawn += usize::from(!shed);
-                if omit && axils.is_none() {
+                if omit && axils.is_none() && crown.senescence == 0. {
                     continue;
                 }
             }
@@ -1030,9 +1031,6 @@ pub fn place_carried_sprays(
                     (y_ax, 0.)
                 };
                 crate::pipeline::foliage::axil(tree, buds, sp.node, k, p, z_ax, leaf, mate)?;
-                if omit {
-                    continue;
-                }
             }
             let m = [
                 x_ax.x as f32 * sc,
@@ -1052,6 +1050,28 @@ pub fn place_carried_sprays(
                 p.z as f32,
                 1.0,
             ];
+            if crown.senescence > 0. {
+                let sky = if has_sky {
+                    f32::from(super::light::quantize_sky_visibility(sky_vis)) / 255.
+                } else {
+                    1.
+                };
+                if crate::pipeline::foliage::leaf_senescence(
+                    crown.senescence,
+                    sky,
+                    crate::pipeline::foliage::packed::rotation_columns(
+                        instances.reference.pack(&m)[0],
+                    )[1]
+                    .x as f32,
+                ) >= 1.
+                {
+                    full_drawn -= 1;
+                    continue;
+                }
+            }
+            if omit {
+                continue;
+            }
             if has_sky {
                 instances.push_with_sky(&m, super::light::quantize_sky_visibility(sky_vis));
             } else {

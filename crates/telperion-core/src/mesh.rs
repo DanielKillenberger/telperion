@@ -283,17 +283,19 @@ impl GrowthSession {
     }
 
     fn season_at(&self, at: f64) -> Result<pipeline::grow::SeasonPose> {
-        let committed = self.validate_at(at)?;
-        Ok(pipeline::grow::SeasonPose::at_age(
-            at,
-            committed,
-            self.inner.traits().leaf_years,
-        ))
+        self.validate_at(at)?;
+        Ok(self.family.season(at))
     }
 
     /// Autumn colouring progress in `[0, 1]` at `at` within the committed year.
     pub fn colouring(&self, at: f64) -> Result<f64> {
         Ok(self.season_at(at)?.colouring)
+    }
+
+    /// The Studio packet carries mutually exclusive flush (negative) and autumn (positive).
+    pub fn seasonal_tint(&self, at: f64) -> Result<f64> {
+        let pose = self.season_at(at)?;
+        Ok(pose.colouring - (1. - pose.leaf_scale))
     }
 
     fn tree_at_season(
@@ -324,11 +326,13 @@ impl GrowthSession {
 
     fn drawn_with_season(
         &self,
+        at: f64,
         season: pipeline::grow::SeasonPose,
         detail: pipeline::Detail,
     ) -> Result<TreeMesh> {
         let (family_at, mut tree) = self.tree_at_season(season, detail)?;
         let request = pipeline::Request {
+            season: Some(family_at.bloom.phase(at)),
             detail,
             ..pipeline::Request::drawn()
         };
@@ -348,6 +352,7 @@ impl GrowthSession {
         let season = self.season_at(at)?;
         let (family_at, mut tree) = self.tree_at_season(season, detail)?;
         let request = pipeline::Request {
+            season: Some(family_at.bloom.phase(at)),
             motion: true,
             detail,
             wood_radial_cap,
@@ -371,7 +376,7 @@ impl GrowthSession {
     pub fn drawn_with_detail(&self, at: f64, detail: pipeline::Detail) -> Result<TreeMesh> {
         detail.validate()?;
         let season = self.season_at(at)?;
-        self.drawn_with_season(season, detail)
+        self.drawn_with_season(at, season, detail)
     }
 
     /// Build the renderer's `TreeMesh` at continuous age `at` for smooth multi-year
@@ -379,7 +384,7 @@ impl GrowthSession {
     pub fn drawn_growth(&self, at: f64) -> Result<TreeMesh> {
         let committed = self.validate_at(at)?;
         let season = pipeline::grow::SeasonPose::growth_unfold(at, committed);
-        self.drawn_with_season(season, pipeline::Detail::FULL)
+        self.drawn_with_season(f64::from(committed), season, pipeline::Detail::FULL)
     }
 }
 

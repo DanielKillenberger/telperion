@@ -605,10 +605,16 @@ fn element_normals_align_with_winding_including_small_flower_organs() {
         );
         let mut mesh: *mut TelperionMesh = ptr::null_mut();
         assert_eq!(
-            telperion_session_build_mesh(session, 13.25, 0.0, 1.0, 0, &mut mesh),
+            telperion_session_build_mesh(session, 14.0, 0.0, 1.0, 0, &mut mesh),
             TelperionStatus::Ok
         );
 
+        let mut phase = [0.; 3];
+        assert_eq!(
+            telperion_mesh_leaf_phase(mesh, &mut phase),
+            TelperionStatus::Ok
+        );
+        assert!(phase[0] == 0. && phase[1] > 0.5 && phase[2] > 0.);
         let mut leaf = std::mem::zeroed::<TelperionElementView>();
         let mut organ = std::mem::zeroed::<TelperionElementView>();
         assert_eq!(

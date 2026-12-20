@@ -166,7 +166,7 @@ fn apply_rosette_establishment(
     Ok(())
 }
 
-/// Within-year botanical unfolding pose (`1.0` / `0.0` dormant at whole integer years).
+/// Within-year botanical unfolding pose.
 #[derive(Debug, Clone, Copy)]
 pub struct SeasonPose {
     /// Elongation share of the committed year's new shoots (`0.0` winter -> `1.0` summer).
@@ -190,57 +190,22 @@ impl SeasonPose {
         }
     }
 
-    /// Evaluate the botanical phenology calendar at continuous age `at` within `(committed-1, committed]`.
-    pub fn at_age(at: f64, committed: u32, leaf_years: f64) -> Self {
-        let frac = at - f64::from(committed.saturating_sub(1));
-        if committed == 0 || frac >= 1.0 - 1e-9 {
-            return Self::summer();
-        }
-        let f = if frac < 0.0 { 0.0 } else { frac };
-        let evergreen = if leaf_years <= 1.0 {
-            0.0
-        } else if leaf_years >= 4.0 {
-            1.0
-        } else {
-            (leaf_years - 1.0) / 3.0
+    pub fn annual(at: f64, p: &crate::foliage::BloomParams, leaf_years: f64) -> Self {
+        let tau = p.phase(at);
+        let ramp = |start: f64, end: f64| {
+            let t = ((tau - start) / (end - start)).clamp(0., 1.);
+            t * t * (3. - 2. * t)
         };
-        let ramp = |x: f64, a: f64, b: f64| -> f64 {
-            if x <= a {
-                0.0
-            } else if x >= b {
-                1.0
-            } else {
-                let u = (x - a) / (b - a);
-                u * u * (3.0 - 2.0 * u)
-            }
-        };
-        // Calendar: 0.0 = previous summer full leaf -> autumn colouring (0.14..0.30) ->
-        // deciduous leaf fall (0.30..0.46) -> bare winter (0.46..0.72) ->
-        // spring budburst & shoot elongation (0.72..0.90) -> leaf expansion (0.76..1.00).
-        let colour_in = ramp(f, 0.14, 0.30);
-        let budburst = ramp(f, 0.72, 0.90);
-        let colouring = if f >= 0.72 {
-            0.0
-        } else {
-            colour_in * (1.0 - evergreen)
-        };
-        let fallen = ramp(f, 0.30, 0.46) * (1.0 - evergreen);
-        let leaf_exp = ramp(f, 0.76, 1.00);
-        let (leaf_keep, leaf_scale) = if f < 0.72 {
-            (1.0 - fallen, 1.0)
-        } else {
-            let dec_keep = if f < 0.76 { 0.0 } else { ramp(f, 0.76, 0.86) };
-            let dec_sc = 0.18 + 0.82 * leaf_exp;
-            let ev_sc = 0.88 + 0.12 * leaf_exp;
-            (
-                dec_keep + evergreen * (1.0 - dec_keep),
-                dec_sc + evergreen * (ev_sc - dec_sc),
-            )
-        };
+        let expansion = ramp(p.budburst, 0.5);
+        // A second persistent leaf cohort increasingly buffers the seasonal loss.
+        let retained = (leaf_years - 1.).clamp(0., 1.);
+        let colouring =
+            (1. - retained) * ((tau - p.senescence) / p.senescence_duration).clamp(0., 1.);
+        let emergence = ramp(p.budburst, p.budburst + 0.10);
         Self {
-            shoot_elong: budburst,
-            leaf_keep,
-            leaf_scale,
+            shoot_elong: ramp(p.budburst - 0.04, p.budburst + 0.14),
+            leaf_keep: emergence + retained * (1. - emergence),
+            leaf_scale: 1. - 0.82 * (1. - retained) * (1. - expansion),
             colouring,
         }
     }
@@ -1131,6 +1096,7 @@ fn convert_parts(
         )?;
         if let Some(c) = carried.as_mut() {
             c.season_leaf_keep = season.leaf_keep;
+            c.senescence = season.colouring as f32;
             c.season_leaf_scale = season.leaf_scale;
         }
         tree.carried = carried;
@@ -1429,7 +1395,8 @@ pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
     let mc = ModelConstants::default();
     let mut session = GrowthSession::begin(traits, mc, u64::from(input.seed));
     session.try_grow_to(age as u32)?;
-    let sagged = session.try_sag()?;
+    let season = input.season;
+    let sagged = session.try_sag_at(season.leaf_keep * season.leaf_scale)?;
     tree_from_parts(
         session.arena(),
         session.last_light(),
@@ -1437,6 +1404,6 @@ pub fn grow(input: GrowInput<'_>) -> Result<Tree> {
         session.committed(),
         session.traits(),
         &input,
-        SeasonPose::summer(),
+        season,
     )
 }

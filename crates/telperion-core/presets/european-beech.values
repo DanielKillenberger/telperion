@@ -202,9 +202,9 @@
 # autumn" (RHS, Fagus sylvatica): "copper", #b66325 in the xkcd colour
 # survey's named colours (Munroe 2010), as linear reflectance; named, not
 # measured.
-/material/leafDeadRed = 0.468
-/material/leafDeadGreen = 0.1246
-/material/leafDeadBlue = 0.0185
+/material/leafDeadRed = 0.24
+/material/leafDeadGreen = 0.095
+/material/leafDeadBlue = 0.025
 
 # Left at the default family:
 # The default dead colour: this table keeps no skirt to show it on.
@@ -277,3 +277,5 @@
 
 /material/leafFormVariation = 0.65
 /material/leafChromaVariation = 0.54
+
+/bloom/anthocyanin = 0.48

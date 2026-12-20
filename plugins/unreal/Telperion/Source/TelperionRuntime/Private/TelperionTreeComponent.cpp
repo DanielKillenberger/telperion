@@ -537,7 +537,8 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
     TelperionUnifiedMaterialParams UnifiedMat{};
     if (telperion_mesh_material_params_v2(Mesh.Get(), &UnifiedMat) == TELPERION_OK)
     {
-        if (telperion_mesh_blade_variation(Mesh.Get(), BladeVariation) != TELPERION_OK ||
+        if (telperion_mesh_leaf_phase(Mesh.Get(), LeafPhase) != TELPERION_OK ||
+            telperion_mesh_blade_variation(Mesh.Get(), BladeVariation) != TELPERION_OK ||
             telperion_mesh_leaf_back_pubescence(Mesh.Get(), &LeafBackPubescence) != TELPERION_OK)
         {
             UE_LOG(LogTelperion, Error, TEXT("Could not read leaf variation"));
@@ -757,7 +758,9 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
             LeafCustomData.Add(static_cast<float>(RestPivotUE.Y));
             LeafCustomData.Add(static_cast<float>(RestPivotUE.Z));
             LeafCustomData.Add(InstSkyVis);
-            LeafCustomData.Add(WitheredFlag);
+            // A negative sentinel leaves [0,1] for the signed axis seed in the same float.
+            const FVector3f Axis(Inst.transform[4], Inst.transform[5], Inst.transform[6]);
+            LeafCustomData.Add(WitheredFlag > 0.f ? -1.f : 0.5f + 0.5f * Axis.GetSafeNormal().X);
             if (bUseCpuPoseFallback)
             {
                 FRestFoliageItem Item;
@@ -1756,7 +1759,9 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
             MID->SetVectorParameterValue(TEXT("LeafFrontColor"), FrontCol);
             MID->SetVectorParameterValue(TEXT("LeafBackColor"), BackCol);
             MID->SetVectorParameterValue(TEXT("LeafDeadColor"),
-                FLinearColor(U.leaf_dead_rgb[0], U.leaf_dead_rgb[1], U.leaf_dead_rgb[2], U.leaf_dead_progress));
+                FLinearColor(U.leaf_dead_rgb[0], U.leaf_dead_rgb[1], U.leaf_dead_rgb[2], 1.f));
+            MID->SetVectorParameterValue(TEXT("LeafPhase"),
+                FLinearColor(LeafPhase[0], LeafPhase[1], LeafPhase[2], 0.f));
             const FLinearColor TransCol = bIsFlower
                 ? FLinearColor(U.petal_rgb[0] * 0.92f, U.petal_rgb[1] * 0.88f, U.petal_rgb[2] * 0.88f, 0.65f)
                 : FLinearColor(U.leaf_transmission_rgb[0], U.leaf_transmission_rgb[1], U.leaf_transmission_rgb[2], U.leaf_transmission_strength);

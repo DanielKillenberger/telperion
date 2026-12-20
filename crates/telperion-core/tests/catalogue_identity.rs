@@ -101,7 +101,8 @@ fn every_preset_is_the_family_it_was() {
         // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
         // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
         // Integrated shoot-law retunes.
-        13_423_772_910_557_330_695,
+        // Annual clock and anthocyanin on wires 443–447.
+        17_977_688_817_480_113_503,
         "{}",
         digest(&text)
     );
@@ -199,7 +200,8 @@ fn every_walk_is_the_walk_it_was() {
         // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
         // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
         // Integrated shoot-law retunes.
-        14_748_601_374_168_634_534,
+        // Annual clock and anthocyanin on wires 443–447.
+        4_636_571_987_436_034_766,
         "{}",
         digest(&text)
     );
@@ -261,7 +263,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
         // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
         // Integrated shoot-law retunes.
-        15_991_354_232_003_288_499,
+        // Annual clock and anthocyanin on wires 443–447.
+        6_921_137_265_941_202_425,
         "{}",
         digest(&text)
     );
@@ -355,7 +358,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // Subshrub establishment adds dormant basalBudRelease and basalDecumbency on 433–434.
         // Rosemary adds axillary flush, tuft, shedding and two bloom shares on 435–439.
         // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
-        14_647_483_799_232_726_407,
+        // Annual clock and anthocyanin on wires 443–447.
+        1_517_740_063_170_094_883,
         "{}",
         digest(&text)
     );

@@ -55,9 +55,9 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         let amount = f32(i) * 0.5;
         let d = leaf_expansion(vec2f(0.02,0.08), coord.x, seed, amount);
         let c = leaf_flush(tint, coord, seed, 0.8, amount);
-        let curl = leaf_surface_curl(coord, seed, 0.55, amount);
+        let curl = leaf_surface_curl(coord, seed, 0.55, amount, 0.12, 0.0);
         let pivot = leaf_expansion(vec2f(0.02,0.08), 0.0, seed, amount);
-        let slopes = leaf_surface_curl_slopes(coord, seed, 0.55, amount,
+        let slopes = leaf_surface_curl_slopes(coord, seed, 0.55, amount, 0.12, 0.0,
             vec3f(0,0.08,0), vec3f(0.02,0,0), vec2f(1,0), vec2f(0,1));
         result[18u+i] = vec4f(d, pivot);
         result[21u+i] = vec4f(c, blade_flex(seed, amount));
@@ -65,6 +65,10 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         let axis = vec4f(0.08/coord.x, 0, 0, 0.02);
         let shift = leaf_offset(axis, vec3f(0,0,1), coord.x, seed, amount);
         let fixed = leaf_offset(axis, vec3f(0,0,1), 0.0, seed, amount);
+        let tiny = leaf_surface_curl(coord, seed, 0.55, amount, 0.005, 0.0);
+        let tilt = leaf_surface_curl_slopes(coord, seed, 0.55, amount, 0.005, 0.0,
+            vec3f(0,0.08,0)/24.0, vec3f(0.02,0,0)/24.0, vec2f(1,0), vec2f(0,1));
+        result[44u+i] = vec4f(length(tiny*24.0-curl), length(tilt-slopes), leaf_senescence(0.5, amount, 0.25), tiny.x);
         result[24u+i] = vec4f(curl, length(fixed));
         result[27u+i] = vec4f(slopes, shift.xy);
         let shaft = vec4f(-0.009,0.016,0.002,1556);
@@ -94,13 +98,13 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         });
     let output = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("transmission values"),
-        size: 44 * 16,
+        size: 47 * 16,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
     let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("transmission readback"),
-        size: 44 * 16,
+        size: 47 * 16,
         usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -119,7 +123,7 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         pass.set_bind_group(0, &group, &[]);
         pass.dispatch_workgroups(1, 1, 1);
     }
-    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, 44 * 16);
+    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, 47 * 16);
     gpu.submit([encoder.finish()]);
     let (send, recv) = std::sync::mpsc::channel();
     readback
@@ -176,6 +180,11 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
 }
 
 fn check_blades(rows: &[[f32; 4]]) {
+    for (i, row) in rows[44..47].iter().enumerate() {
+        assert!(row[0] < 1e-6 && row[1] < 1e-6 && row[3].abs() < 0.005);
+        let cpu = telperion_core::foliage::leaf_senescence(0.5, i as f32 * 0.5, 0.25);
+        assert!((row[2] - cpu).abs() < 1e-6);
+    }
     use telperion_materials::cpu::variation::{expansion, flex, pigment};
     let seed = [0.25, 0.625];
     let tint = [0.2, 0.6, 0.1];

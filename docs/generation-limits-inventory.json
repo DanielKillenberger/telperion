@@ -319,6 +319,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "A leaf progresses from living to fully senescent before abscission."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage.rs",
     "site": "for row in 0 . . 3 {",
     "classification": "algorithm",
     "reason": "Three spatial rows of the leaf transform, not a leaf-count bound."
@@ -1454,6 +1460,24 @@
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Senescence starts at zero and ends at complete abscission."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The persistent share increases through the second leaf cohort."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The annual ramp interpolates between dormant and fully expanded."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
     "reason": "Normalize extension vigour as a share for terminal bud competence."
   },
@@ -1660,12 +1684,6 @@
     "site": "if canopy . rosette_fronds < = 0 . 0 | | canopy . frond_establishment < = 0 . 0 | | tree . nodes . len ( ) < = 1 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": "if committed = = 0 | | frac > = 1 . 0 - 1e - 9 {",
-    "classification": "algorithm",
-    "reason": "Dormant full-summer fast path at whole integer years so mature trees are unchanged (fn-387)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",

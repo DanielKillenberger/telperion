@@ -82,16 +82,16 @@
 /traits/roots/sinuosity = 0.9
 /traits/roots/forking = 0.4
 
-# Small, smooth, cupped blades emerging between flowers at bloom.
+# Mature serrate blades. Leaves begin expanding after flowers open.
 /element/connectorLength = 0.002
 /element/serrationCount = 8
-/element/length = 0.0146
-/element/width = 0.0079
+/element/length = 0.11
+/element/width = 0.05
 /element/widestAt = 0.46
 /element/baseFullness = 0.37
 /element/tipSharpness = 1.2
 /element/cup = 0.36
-/element/axialSegments = 3
+/element/axialSegments = 7
 
 # Leaves spiral 2/5 round the shoot and hang a little under it.
 /canopy/shootRadius = 0.007
@@ -109,9 +109,9 @@
 /material/leafBackRed = 0.124
 /material/leafBackGreen = 0.17
 /material/leafBackBlue = 0.043
-/material/leafDeadRed = 0.9
-/material/leafDeadGreen = 0.55
-/material/leafDeadBlue = 0.02
+/material/leafDeadRed = 0.24
+/material/leafDeadGreen = 0.095
+/material/leafDeadBlue = 0.025
 /material/hueRangeLow = -0.025
 /material/hueRangeHigh = 0.025
 /material/interiorDarkening = 0.45
@@ -196,17 +196,17 @@
 /material/barkGrainScale = 0.002
 /material/barkGrainStrength = 0.15
 
-# Nodding clusters of three along distal leaf axils. Broad petals and
+# Nodding clusters at shoot tips and distal leaf axils. Broad petals and
 # variation in floret size let adjacent sprays overlap at peak bloom.
-/bloom/axillaryShare = 1.0
-/bloom/florets = 3.0
+/bloom/axillaryShare = 0.08
+/bloom/florets = 5.0
 /bloom/rachis = 0.035
 /bloom/droop = 0.64
-/bloom/pedicel = 0.047
+/bloom/pedicel = 0.056
 /bloom/spread = 85.0
 /bloom/open = 85.0
-/bloom/petalLength = 0.029
-/bloom/petalWidth = 0.026
+/bloom/petalLength = 0.034
+/bloom/petalWidth = 0.031
 /bloom/petalWidest = 0.62
 /bloom/petalCup = 0.24
 /bloom/petalCurl = 0.06
@@ -225,3 +225,7 @@
 
 /material/leafFormVariation = 0.66
 /material/leafChromaVariation = 0.49
+
+/bloom/anthocyanin = 0.92
+/bloom/displayPhase = 0.26
+/bloom/budburst = 0.235

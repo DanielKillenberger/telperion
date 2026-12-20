@@ -105,6 +105,8 @@ renderer.setAnimationLoop(ms => { group.updateMotion(ms / 1000); renderer.render
 
 Migrating from 0.1.4 (for a consumer of the published 0.1.4 package, fn-257 R8b): `{ field: true }` is `{ field: { n } }`, and the field is the grid with its answers. The cube query (`tree.field.query(cells)`), the field's `bounds` and `snapshot()` are gone, and nothing replaces them: a page that queried a regular grid asks for its side, and one that queried its own cubes reads the cells of a grid fine enough for them.
 
+In Studio, **Play Year** takes a grown tree through budburst, flowering, leaf expansion, autumn colour and leaf fall. Whole ages show the preset’s display phase. Yoshino cherry opens in spring and most trees open in summer. Advance `/bloom/seasonAdvance` by a fraction of a year to sample another phase. Sunny leaves turn first and dry before dropping. See [the parameter reference](docs/parameters.md) for timing and anthocyanin controls.
+
 ## The field package
 
 `npm install telperion` also ships the slim growth-and-field package: the

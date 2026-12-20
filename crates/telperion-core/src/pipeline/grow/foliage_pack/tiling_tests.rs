@@ -58,6 +58,7 @@ fn specimen(
         traits,
         total_leaf: area,
         scale: 1.,
+        senescence: 0.,
         season_leaf_keep: 1.,
         season_leaf_scale: 1.,
         bearers: vec![CarriedBearer {

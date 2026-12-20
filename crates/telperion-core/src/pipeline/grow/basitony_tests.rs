@@ -541,7 +541,8 @@ fn spring_unfolding_on_basitonic_clump_is_finite_and_grounded() {
     let sagged = session.try_sag().expect("try_sag");
     let input = GrowInput::of(&fam).expect("grow input");
     for frac in [0.1, 0.5, 0.82, 0.95, 1.0] {
-        let season = SeasonPose::at_age(11.0 + frac, 12, fam.traits.wood.leaf_years);
+        let season =
+            SeasonPose::annual(11.0 + frac, &Default::default(), fam.traits.wood.leaf_years);
         let tree = tree_from_parts(
             session.arena(),
             session.last_light(),

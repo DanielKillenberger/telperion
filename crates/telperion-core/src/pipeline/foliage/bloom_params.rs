@@ -55,12 +55,46 @@ crate::catalogue::rows! {
             applies: "no fruit set",
             dial: crate::catalogue::FLOWERS,
         },
-        /// Years after mid-bloom sampled in the absence of an explicit season.
+        /// Annual phase at whole ages, from midwinter through summer at 0.5.
+        #[cfg_attr(feature = "json", serde(default = "default_display_phase"))]
+        pub display_phase: f64 = "displayPhase" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 443,
+            check: input(Site::Bloom, 31, "displayPhase"),
+            dial: FLOWERS,
+        },
+        /// Annual phase when expanding leaves emerge from their buds.
+        #[cfg_attr(feature = "json", serde(default = "default_budburst"))]
+        pub budburst: f64 = "budburst" "share" Bounds::closed(0.12, 0.38) => [Grow] {
+            wire: 444,
+            check: input(Site::Bloom, 32, "budburst"),
+            dial: FLOWERS,
+        },
+        /// Annual onset of chlorophyll breakdown.
+        #[cfg_attr(feature = "json", serde(default = "default_senescence"))]
+        pub senescence: f64 = "senescence" "share" Bounds::closed(0.5, 0.8) => [Grow] {
+            wire: 445,
+            check: input(Site::Bloom, 33, "senescence"),
+            dial: FLOWERS,
+        },
+        /// Years from first autumn colour to complete leaf fall.
+        #[cfg_attr(feature = "json", serde(default = "default_senescence_duration"))]
+        pub senescence_duration: f64 = "senescenceDuration" "share" Bounds::closed(0.04, 0.2) => [Grow] {
+            wire: 446,
+            check: input(Site::Bloom, 34, "senescenceDuration"),
+            dial: FLOWERS,
+        },
+        /// Propensity for exposed leaves to accumulate red autumn pigment.
+        #[cfg_attr(feature = "json", serde(default = "default_anthocyanin"))]
+        pub anthocyanin: f64 = "anthocyanin" "share" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 447,
+            check: input(Site::Bloom, 35, "anthocyanin"),
+            dial: FLOWERS,
+        },
+        /// Advance from the display phase around the annual cycle.
         #[cfg_attr(feature = "json", serde(default))]
-        pub season_advance: f64 = "seasonAdvance" "years" Bounds::closed(0.0, 1.0) => [Expand] {
+        pub season_advance: f64 = "seasonAdvance" "years" Bounds::closed(0.0, 1.0) => [Grow] {
             wire: 412,
             check: input(Site::Bloom, 25, "season advance"),
-            applies: "explicit season or no flowering",
             dial: crate::catalogue::FLOWERS,
         },
         /// Florets on one inflorescence. The fractional part is the last
@@ -264,6 +298,28 @@ fn unit_expansion() -> f64 {
     1.0
 }
 
+fn default_display_phase() -> f64 {
+    0.5
+}
+fn default_budburst() -> f64 {
+    0.26
+}
+fn default_senescence() -> f64 {
+    0.63
+}
+fn default_senescence_duration() -> f64 {
+    0.2
+}
+fn default_anthocyanin() -> f64 {
+    0.0
+}
+
+impl BloomParams {
+    pub fn phase(&self, at: f64) -> f64 {
+        (at.fract() + self.display_phase + self.season_advance).rem_euclid(1.)
+    }
+}
+
 impl Default for BloomParams {
     /// A small five-petalled blossom on a short stalk in spring: dormant
     /// until a bud flowers.
@@ -275,6 +331,11 @@ impl Default for BloomParams {
             fruit_set: 0.0,
             ovary_expansion: 1.0,
             axial_expansion: 1.0,
+            display_phase: default_display_phase(),
+            budburst: default_budburst(),
+            senescence: default_senescence(),
+            senescence_duration: default_senescence_duration(),
+            anthocyanin: default_anthocyanin(),
             season_advance: 0.0,
             florets: 1.0,
             rachis: 0.0,
@@ -297,7 +358,7 @@ impl Default for BloomParams {
             stamen_length: 0.008,
             stamen_width: 0.0004,
             scatter: 0.1,
-            opens: 0.3,
+            opens: 0.45,
             lasts: 0.1,
             stagger: 0.5,
         }

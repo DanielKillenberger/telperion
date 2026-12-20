@@ -254,6 +254,7 @@ fn adjacent_structural_spray_seats_have_independent_tangents() {
     tree.carried = Some(CarriedCrown {
         traits: crate::Family::default().traits.to_traits(),
         scale: 1.,
+        senescence: 0.,
         season_leaf_keep: 1.,
         season_leaf_scale: 1.,
         total_leaf: 1.,

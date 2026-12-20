@@ -523,3 +523,10 @@ pub(crate) fn range(v: f64, lo: f64, hi: f64, name: &'static str) -> Result<()> 
 
 #[cfg(test)]
 mod bounds_tests;
+
+/// The blade's lateral orientation is a stable signed seed even after neighbours shed.
+/// Keep this law in sync with material_math.wgsl. Autumn uses mature sky and sag.
+pub fn leaf_senescence(clock: f32, sky: f32, axis_x: f32) -> f32 {
+    let delay = 0.38 * (1. - sky) + 0.08 * (1. + axis_x);
+    ((clock - delay) / 0.46).clamp(0., 1.)
+}

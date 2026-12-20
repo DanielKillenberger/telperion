@@ -1528,6 +1528,7 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         }],
         total_leaf: elem_area,
         scale: 1.0,
+        senescence: 0.,
         season_leaf_keep: 1.0,
         season_leaf_scale: 1.0,
     };

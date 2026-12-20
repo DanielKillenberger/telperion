@@ -31,6 +31,9 @@ fn axils_share_real_leaf_seats_and_survive_prefix_and_field_requests() {
     let mut f = Preset::YoshinoCherry.parameters();
     f.age = 12.;
     f.supernatural.enabled = false;
+    // Sample both organs at full expansion so every axil has a visible blade.
+    f.bloom.display_phase = 0.5;
+    f.bloom.opens = 0.47;
     f.canopy.opposite_leaves = 1.;
     f.bloom.flowering = 1.;
     f.bloom.axillary_share = 1.;
