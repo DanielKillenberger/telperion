@@ -483,7 +483,17 @@ export interface Family {
     ovaryExpansion: number;
     /** Axial growth relative to radial ovary expansion. */
     axialExpansion: number;
-    /** Years after mid-bloom sampled in the absence of an explicit season. */
+    /** Annual phase at whole ages, from midwinter through summer at 0.5. */
+    displayPhase: number;
+    /** Annual phase when expanding leaves emerge from their buds. */
+    budburst: number;
+    /** Annual onset of chlorophyll breakdown. */
+    senescence: number;
+    /** Years from first autumn colour to complete leaf fall. */
+    senescenceDuration: number;
+    /** Propensity for exposed leaves to accumulate red autumn pigment. */
+    anthocyanin: number;
+    /** Advance from the display phase around the annual cycle. */
     seasonAdvance: number;
     /** Florets on one inflorescence. The fractional part is the last floret's size, so a walk across counts grows one in by degree. */
     florets: number;
@@ -1201,7 +1211,12 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/bloom/fruitSet", label: "fruit set", kind: "real", optional: false, meaning: "Propensity for a floret to retain its ovary after flowering.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/ovaryExpansion", label: "ovary expansion", kind: "real", optional: false, meaning: "Radial ovary expansion in petal lengths.", unit: "petal lengths", low: 0, high: 12, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/bloom/axialExpansion", label: "axial expansion", kind: "real", optional: false, meaning: "Axial growth relative to radial ovary expansion.", unit: "ratio", low: 0.25, high: 4, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
-  { path: "/bloom/seasonAdvance", label: "season advance", kind: "real", optional: false, meaning: "Years after mid-bloom sampled in the absence of an explicit season.", unit: "years", low: 0, high: 1, lowOpen: false, zero: false, applies: "explicit season or no flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/displayPhase", label: "display phase", kind: "real", optional: false, meaning: "Annual phase at whole ages, from midwinter through summer at 0.5.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "flowers" },
+  { path: "/bloom/budburst", label: "budburst", kind: "real", optional: false, meaning: "Annual phase when expanding leaves emerge from their buds.", unit: "share", low: 0.12, high: 0.38, lowOpen: false, zero: false, applies: "", reach: "mature", group: "flowers" },
+  { path: "/bloom/senescence", label: "senescence", kind: "real", optional: false, meaning: "Annual onset of chlorophyll breakdown.", unit: "share", low: 0.5, high: 0.8, lowOpen: false, zero: false, applies: "", reach: "mature", group: "flowers" },
+  { path: "/bloom/senescenceDuration", label: "senescence duration", kind: "real", optional: false, meaning: "Years from first autumn colour to complete leaf fall.", unit: "share", low: 0.04, high: 0.2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "flowers" },
+  { path: "/bloom/anthocyanin", label: "anthocyanin", kind: "real", optional: false, meaning: "Propensity for exposed leaves to accumulate red autumn pigment.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "flowers" },
+  { path: "/bloom/seasonAdvance", label: "season advance", kind: "real", optional: false, meaning: "Advance from the display phase around the annual cycle.", unit: "years", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "flowers" },
   { path: "/bloom/florets", label: "florets", kind: "real", optional: false, meaning: "Florets on one inflorescence. The fractional part is the last floret's size, so a walk across counts grows one in by degree.", unit: "florets", low: 1, high: 64, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/rachis", label: "rachis", kind: "real", optional: false, meaning: "Metres of the inflorescence's axis the florets stand along: zero is a cluster at the node, a few centimetres a raceme or catkin.", unit: "m", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/droop", label: "droop", kind: "real", optional: false, meaning: "How the axis turns from the bud's side as it grows: 1 hangs straight down, -1 stands up as a candle, 0 holds the side.", unit: "share", low: -1, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
@@ -1413,5 +1428,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "50684d316464c391";
+export const PARAMETERS_REVISION = "cd812c9e01fafca3";
 export const CORE_VERSION = "0.1.0";

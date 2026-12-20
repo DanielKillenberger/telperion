@@ -2315,14 +2315,58 @@ Axial growth relative to radial ovary expansion.
 - dormant: no fruit set
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
+### `/bloom/displayPhase`
+
+Annual phase at whole ages, from midwinter through summer at 0.5.
+
+- real, share, [0, 1], default 0.5
+- read by grow; removed growth path: as the direct build
+- checked: Bloom site, rank 31, as invalid input `displayPhase`
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/budburst`
+
+Annual phase when expanding leaves emerge from their buds.
+
+- real, share, [0.12, 0.38], default 0.26
+- read by grow; removed growth path: as the direct build
+- checked: Bloom site, rank 32, as invalid input `budburst`
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/senescence`
+
+Annual onset of chlorophyll breakdown.
+
+- real, share, [0.5, 0.8], default 0.63
+- read by grow; removed growth path: as the direct build
+- checked: Bloom site, rank 33, as invalid input `senescence`
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/senescenceDuration`
+
+Years from first autumn colour to complete leaf fall.
+
+- real, share, [0.04, 0.2], default 0.2
+- read by grow; removed growth path: as the direct build
+- checked: Bloom site, rank 34, as invalid input `senescenceDuration`
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/anthocyanin`
+
+Propensity for exposed leaves to accumulate red autumn pigment.
+
+- real, share, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Bloom site, rank 35, as invalid input `anthocyanin`
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
 ### `/bloom/seasonAdvance`
 
-Years after mid-bloom sampled in the absence of an explicit season.
+Advance from the display phase around the annual cycle.
 
 - real, years, [0, 1], default 0
-- read by expand; removed growth path: as the direct build
+- read by grow; removed growth path: as the direct build
 - checked: Bloom site, rank 25, as invalid input `season advance`
-- dormant: explicit season or no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/florets`
@@ -2539,7 +2583,7 @@ How far a floret's size varies from one to the next, as a share.
 
 Where in the year the flowering window opens, as a share of the year from its start.
 
-- real, share of the year, [0, 1], default 0.3
+- real, share of the year, [0, 1], default 0.45
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 13, as invalid input `bloom opens`
 - dormant: no flowering
