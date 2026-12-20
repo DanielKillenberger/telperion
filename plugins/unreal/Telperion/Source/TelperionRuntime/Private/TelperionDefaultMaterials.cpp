@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 4.7f;
+    constexpr float CurrentPathBMaterialGraphVersion = 4.8f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -671,7 +671,8 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "// Atlas tangent normal: xy.x = circumferential (UE TangentY), xy.y = axial (UE TangentX).\n"
         "float2 xy = float2(lerp(-circle.y * (sampA.x - centre), circle.x * (sampB.x - centre), blend), packed.y - centre) * (255.0 / 127.0);\n"
         "float zN = sqrt(max(0.02, 1.0 - dot(xy, xy)));\n"
-        "float tsScale = slope * grazingN * 1.10;\n"
+        "float macroRelief = ridged * (1.0 - smoothstep(2.0, 4.0, distM));\n"
+        "float tsScale = slope * grazingN * (1.10 + 0.32 * macroRelief);\n"
         "float3 tsNormal = normalize(float3(xy.y * tsScale, xy.x * tsScale, zN));\n"
         "\n"
         "// Canonical fwidth-clamped cork grain & close-up 3-octave bark_micro_fibre.\n"
@@ -746,11 +747,11 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float patchN = bark_noise2_filtered(float2(dot(arc, float2(0.76, -0.65)), alongM) * 4.8, footprint * 4.8);\n"
         "float upward = smoothstep(0.16, 0.72, nWS.z);\n"
         "float matureGirth = smoothstep(0.018, 0.095, radiusM);\n"
-        "float lowZone = matureGirth * (1.0 - smoothstep(0.20, 2.6 + radiusM, aboveM));\n"
+        "float lowZone = matureGirth * (1.0 - smoothstep(0.0, 0.45, aboveM));\n"
         "float mossPatch = smoothstep(0.30, 0.78, patchN + 0.34 * recessH + 0.30 * (1.0 - sampleCavity) + 0.22 * cover);\n"
-        "float moss = saturate(lowZone * upward * baseRough * mossPatch * (0.42 + 0.36 * upward) * 0.60);\n"
+        "float moss = saturate(lowZone * mossPatch * MossStrength * (0.26 + 0.54 * upward));\n"
         "float splash = smoothstep(0.015, 0.085, radiusM) * (1.0 - smoothstep(0.01, 0.23 + 0.12 * patchN, aboveM));\n"
-        "float baseDamp = smoothstep(0.01, 0.10, radiusM) * (1.0 - smoothstep(0.12, 0.85 + radiusM, aboveM)) * saturate(0.65 + recessH);\n"
+        "float baseDamp = lowZone * saturate(0.42 + 0.28 * patchN + cavityStrength * (1.0 - sampleCavity));\n"
         "float damp = saturate(max(baseDamp, 0.76 * splash));\n"
         "float3 weatherStain = (1.0 - moss * float3(0.42, 0.12, 0.50)) * lerp(float3(1.0, 1.0, 1.0), float3(0.52, 0.46, 0.38), 0.68 * splash);\n"
         "float grainMod = 1.0 + detailZ + 0.6 * mottleStrength * smoothstep(0.0, 0.02, BarkMicroParams.z) * detailW;\n"
@@ -787,7 +788,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "// (zero triple-darkening on BaseColor, base roughness [0.78, 0.98] before tissue exposure, capped dielectric specular).\n"
         "float footContact = 1.0 - smoothstep(0.0, 0.22 + radiusM, aboveM);\n"
         "float skyOcc = volumetric_sky_occlusion(skyVis, skyOccStrength, 1.05, 0.40);\n"
-        "float vis = sampleCavity * (1.0 - cavityStrength * 0.45 * footContact);\n"
+        "float vis = sampleCavity * (1.0 - 0.28 * cavityStrength * macroRelief * cavityDepth) * (1.0 - cavityStrength * 0.45 * footContact);\n"
         "float horizonAo = lerp(1.0, horizonShade, 0.44 * dirOcclusion);\n"
         "OutRoughness = max(0.18, clamp(rough, 0.78, 0.98) - 0.19 * freshShare);\n"
         "OutAO = clamp(vis * skyOcc * horizonAo, 0.32, 1.0) * (1.0 - lipShadow);\n"
@@ -821,6 +822,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     AddCustomIn(BarkPbr, TEXT("PeelLate"), PeelLate, 5);
     AddCustomIn(BarkPbr, TEXT("PeelZones"), PeelZones, 5);
     AddCustomIn(BarkPbr, TEXT("BarkOrientationTint"), BarkOrientationTint, 5);
+    AddCustomIn(BarkPbr, TEXT("MossStrength"), AddScalarParam(Mat, TEXT("BarkMossStrength"), 0.0f), 0);
     AddCustomIn(BarkPbr, TEXT("GraphVersion"), BarkGraphVersion, 0);
 
     BarkPbr->AdditionalOutputs.Reset();
@@ -945,7 +947,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     LeafMaskExpr->Code = TEXT(
         "if (IsFlowerOrgan > 0.5) { return 1.0; }\n"
         "float2 uv = float2(UV0.x, 0.5 + 0.5 * UV0.y);\n"
-        "float field = LeafAtlasB.Sample(LeafAtlasBSampler, uv).z;\n"
+        "float field = LeafAtlasB.SampleGrad(LeafAtlasBSampler, uv, ddx(uv), ddy(uv)).z;\n"
         "return leaf_alpha_eval(field, fwidth(field), UV0, fwidth(UV0), false);"
     );
     LeafMaskExpr->Inputs.Reset();
@@ -994,12 +996,20 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "bool front = (TwoSidedSign >= 0.0);\n"
         "// Telperion element coords: UV0.x = s in [0, 1], UV0.y = signed_side in [-1, 1].\n"
         "float2 uv = float2(UV0.x, 0.5 + 0.5 * UV0.y);\n"
-        "float4 shape = LeafAtlasA.Sample(LeafAtlasASampler, uv);\n"
-        "float4 surface = LeafAtlasB.Sample(LeafAtlasBSampler, uv);\n"
+        "float4 shape = LeafAtlasA.SampleGrad(LeafAtlasASampler, uv, ddx(uv), ddy(uv));\n"
+        "float4 surface = LeafAtlasB.SampleGrad(LeafAtlasBSampler, uv, ddx(uv), ddy(uv));\n"
+        "float2 vRnd = vary((uint)(saturate(InstRand) * 16777215.0));\n"
+        "float3 petalTint = 1.0;\n"
+        "float petalNap = 0.0;\n"
         "if (flower) {\n"
+        "    PetalSurface tissue = petal_surface(UV0, fwidth(UV0), vRnd, MeshLocalPos.xy);\n"
         "    float rad = saturate(length(float2(UV0.x, 0.48 * UV0.y)));\n"
-        "    float th = LeafOpticsParams.x * lerp(1.08, 0.52, smoothstep(0.0, 1.0, rad));\n"
-        "    shape = float4(128.0 / 255.0, 128.0 / 255.0, 0.0, th / (1.0 + th));\n"
+        "    float throat = 1.0 - smoothstep(0.02, 0.56, rad);\n"
+        "    petalTint = tissue.tint * lerp(float3(1,1,1), float3(0.76,0.47,0.40), throat);\n"
+        "    petalNap = tissue.nap;\n"
+        "    float2 cup = float2(0.16 - 0.52 * UV0.x, -0.46 * UV0.y);\n"
+        "    float th = tissue.thickness * LeafOpticsParams.x * lerp(1.28, 0.48, smoothstep(0.0, 1.0, rad));\n"
+        "    shape = float4(128.0 / 255.0 + 0.49 * (cup + tissue.slope), 0.0, th / (1.0 + th));\n"
         "    surface = float4(128.0 / 255.0, 128.0 / 255.0, 1.0, 0.0);\n"
         "}\n"
         "float field = surface.z;\n"
@@ -1012,10 +1022,11 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float3 dpdyM = ddy(meshPosM);\n"
         "\n"
         "// Bullation + multi-order venation + exact analytical 3D blade-curl normal perturbation.\n"
-        "float2 vRnd = vary((uint)(saturate(InstRand) * 16777215.0));\n"
         "float width = max(coordFw.x, coordFw.y);\n"
         "float subpixel = leaf_filter(width, surface.w);\n"
         "float2 tilt = (shape.xy - 128.0 / 255.0) * ((1.0 - subpixel) / 0.49);\n"
+        "float veins = saturate(shape.z * 2.0);\n"
+        "tilt *= flower ? 1.0 : (1.20 + 0.40 * veins);\n"
         "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_surface_curl_slopes(UV0, vRnd, LeafOpticsParams.x, LeafOpticalExtra.z, dpdxM, dpdyM, dpdxUV, dpdyUV) * (1.0 - 0.5 * subpixel);\n"
         "OutNormal = normalize(float3(tilt.x - curlSlope.x, tilt.y - curlSlope.y, 1.0));\n"
         "\n"
@@ -1026,17 +1037,21 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float modulation = 1.0 + 0.36 * shape.z + 0.60 * fields.x + LeafOpticsParams.w * fields.y * 1.48;\n"
         "float hue = lerp(LeafVariationParams.x, LeafVariationParams.y, vRnd.x);\n"
         "float bright = 1.0 + lerp(LeafVariationParams.z, LeafVariationParams.w, vRnd.y);\n"
-        "float leafAge = (vRnd.x - 0.5) * (LeafVariationParams.w - LeafVariationParams.z);\n"
+        "float leafAge = (vRnd.x - 0.5 + 0.32 * (0.5 - saturate(SkyVisibility))) * (LeafVariationParams.w - LeafVariationParams.z);\n"
         "float3 pigment = flower ? face : leaf_pigment(front, face, shape.z, leafAge, modulation - 1.0);\n"
         "if (!flower) pigment = leaf_flush(pigment, UV0, shaft_seed(float4(FrameXY, FrameZW), vRnd), saturate(SkyVisibility), LeafOpticalExtra.w * (1.0 - WitheredFlag));\n"
         "float density = (front || flower || UV0.x <= 0.0 || UV0.x > 1.0) ? 0.0 : LeafBackPubescence;\n"
         "float nv = abs(dot(normalize(LeafView), normalize(LeafNormal)));\n"
         "pigment = leaf_felt(pigment, density, nv, fields.y, subpixel);\n"
         "float3 col = saturate(hue_shift(pigment, hue) * bright * modulation + margin * LeafMarginColor.rgb);\n"
-        "if (!flower) {\n"
-        "    col = leaf_aces_diffuse(col);\n"
-        "}\n"
-        "\n"
+        "// Compress high reflectance without changing hue or boosting shadowed pigment.\n"
+        "col = leaf_aces_diffuse(col);\n"
+        "float peak = max(col.r, max(col.g, col.b));\n"
+        "col *= flower ? (0.54 * petalTint) : (0.96 / (1.0 + 0.42 * peak)).xxx;\n"
+        "// Narrow red reflectance can crush canopy shadows after tone mapping. Broaden\n"
+        "// its spectrum while retaining the same peak, including on autumn foliage.\n"
+        "float redPigment = flower ? 0.0 : smoothstep(0.035, 0.22, col.r - max(col.g, col.b));\n"
+        "col.gb = lerp(col.gb, col.rr, redPigment * float2(0.19, 0.15));\n"
         "// Keep the existing AO response independent of pigment development.\n"
         "float skyVis = saturate(SkyVisibility);\n"
         "float crownDepth = 1.0 - skyVis;\n"
@@ -1050,13 +1065,17 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float rough = leaf_roughness(LeafOpticsParams.y, shape.z, fields.x, surface.w, subpixel);\n"
         "float3 coat = leaf_cuticle(front, LeafOpticsParams.z, rough, saturate(LeafOpticalExtra.y), density, fields.y * (1.0 - subpixel));\n"
         "float leafSheen = coat.z * (1.0 - subpixel);\n"
-        "OutRoughness = clamp(coat.y - 0.14 * leafSheen, 0.48, lerp(0.94, 0.99, density));\n"
-        "OutSpecular = min(saturate(((coat.x + 0.012 * leafSheen) / 0.08) * (1.0 - 0.35 * subpixel)), 0.50);\n"
-        // ACES clips the red peak under aligned GGX backlight. Reserve
-        // headroom at strong red dominance without shifting hue.
+        "float wax = saturate(0.72 * sqrt(saturate(LeafOpticsParams.y)) + 0.28 * leafSheen);\n"
+        "float bladeRough = lerp(0.36, 0.22, wax) + 0.085 * veins + 0.06 * fields.x;\n"
+        "float resolvedRough = clamp(bladeRough, 0.22, 0.46);\n"
+        "float upper = lerp(resolvedRough, coat.y, saturate(subpixel + surface.w + WitheredFlag));\n"
+        "OutRoughness = flower ? 0.56 + 0.18 * petalNap : (front ? upper : clamp(coat.y, 0.58, 0.99));\n"
+        "float dielectric = clamp(coat.x / 0.08 + 0.04 * leafSheen, 0.435, 0.56);\n"
+        "OutSpecular = (front ? dielectric : saturate(coat.x / 0.08)) * (1.0 - 0.35 * subpixel);\n"
         "float3 transmittedRGB = leaf_optical_transmittance(LeafTransColor, shape.w, UV0.x, flower, WitheredFlag);\n"
         "float redExcess = transmittedRGB.r - max(transmittedRGB.g, transmittedRGB.b);\n"
-        "OutSSS = transmittedRGB * (1.0 - 0.22 * smoothstep(0.05, 0.32, redExcess));\n"
+        "transmittedRGB.gb = lerp(transmittedRGB.gb, transmittedRGB.rr, smoothstep(0.04, 0.28, redExcess) * float2(0.16, 0.105));\n"
+        "OutSSS = transmittedRGB * (1.0 - 0.32 * smoothstep(0.05, 0.32, redExcess));\n"
         "return saturate(col + 0.0 * GraphVersion);"
     );
 

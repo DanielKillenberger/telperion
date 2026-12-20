@@ -12,6 +12,7 @@ class UCapsuleComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UStaticMesh;
+class UStaticMeshComponent;
 class UTexture2D;
 class ATelperionTreeActor;
 
@@ -127,6 +128,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics")
     TSubclassOf<ATelperionTreeActor> DetachedPieceClass;
 
+    /** Render wood as a runtime static mesh. CPU deformation always uses procedural sections. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
+    bool bUseStaticMeshWood = true;
+
     /** Opt-in O(N_vertices + N_leaves) CPU deformation fallback for custom materials that do not read LimbPoseTex.
      *  Defaults to false so trees deform on the GPU in O(N_limbs) via LimbPoseTex WPO. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics")
@@ -192,7 +197,10 @@ public:
     /** Returns the local UE-space bounds center and radius of the active wood mesh. */
     void GetActiveWoodLocalBounds(FVector& OutCenterUE, float& OutRadiusCm) const;
 
-    UProceduralMeshComponent* GetWoodMeshComponent() const { return WoodMesh; }
+    /** Only the active renderer is returned. Select procedural wood before generation for section access. */
+    UProceduralMeshComponent* GetWoodMeshComponent() const { return bStaticWoodActive ? nullptr : WoodMesh.Get(); }
+    UStaticMeshComponent* GetWoodStaticMeshComponent() const { return bStaticWoodActive ? WoodStaticMeshComponent.Get() : nullptr; }
+    UMeshComponent* GetActiveWoodComponent() const;
     UInstancedStaticMeshComponent* GetLeafInstancesComponent() const { return LeafInstances; }
     UInstancedStaticMeshComponent* GetFlowerInstancesComponent() const { return FlowerInstances; }
     const TArray<TObjectPtr<UCapsuleComponent>>& GetLimbCapsules() const { return LimbCapsules; }
@@ -237,6 +245,11 @@ private:
     bool HandlePendingFractures();
 
     bool FindNearestLimb(const FVector& LocalTelperionPoint, uint32& OutLimbId, float& OutChordS) const;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMeshComponent> WoodStaticMeshComponent = nullptr;
+
+    bool bStaticWoodActive = false;
 
     UPROPERTY(Transient)
     TObjectPtr<UProceduralMeshComponent> WoodMesh = nullptr;

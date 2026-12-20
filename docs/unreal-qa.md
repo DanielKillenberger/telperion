@@ -27,6 +27,8 @@ What this does:
 5. Captures 12 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
 6. Runs the pure-stdlib Python verifier `scripts/check-ue-visual-qa.py`, exiting non-zero if any gate fails.
 
+The commandlet reads the active wood renderer for camera framing and triangle counts. Its default run checks static wood. For the compatibility pass, add `-ProceduralWood` to the offscreen editor command line and use a separate output directory. The commandlet fails on a renderer mismatch or an empty primary wood mesh.
+
 ### Re-cook Packaged Path B Default Material Assets
 
 Whenever `TelperionDefaultMaterials.cpp` or `Shaders/Private/TelperionMaterialMath.ush` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:

@@ -57,6 +57,15 @@ UTelperionTreeComponent::UTelperionTreeComponent()
     }
 }
 
+UMeshComponent* UTelperionTreeComponent::GetActiveWoodComponent() const
+{
+    if (bStaticWoodActive)
+    {
+        return WoodStaticMeshComponent.Get();
+    }
+    return WoodMesh.Get();
+}
+
 void UTelperionTreeComponent::EnsureRenderSubcomponents()
 {
     AActor* Owner = GetOwner();
@@ -65,7 +74,25 @@ void UTelperionTreeComponent::EnsureRenderSubcomponents()
         return;
     }
 
-    if (!WoodMesh)
+    if (bUseStaticMeshWood && !bUseCpuPoseFallback)
+    {
+        if (!WoodStaticMeshComponent)
+        {
+            WoodStaticMeshComponent = NewObject<UStaticMeshComponent>(Owner, TEXT("TelperionWoodStaticMesh"));
+            WoodStaticMeshComponent->SetupAttachment(this);
+            WoodStaticMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            WoodStaticMeshComponent->BoundsScale = 1.35f;
+            WoodStaticMeshComponent->CastShadow = true;
+            WoodStaticMeshComponent->bCastDynamicShadow = true;
+            WoodStaticMeshComponent->bCastStaticShadow = true;
+            WoodStaticMeshComponent->bAffectDistanceFieldLighting = true;
+            WoodStaticMeshComponent->bEvaluateWorldPositionOffset = true;
+            WoodStaticMeshComponent->WorldPositionOffsetDisableDistance = 0;
+            WoodStaticMeshComponent->SetEvaluateWorldPositionOffsetInRayTracing(true);
+            WoodStaticMeshComponent->RegisterComponent();
+        }
+    }
+    else if (!WoodMesh)
     {
         WoodMesh = NewObject<UProceduralMeshComponent>(Owner, TEXT("TelperionWoodMesh"));
         WoodMesh->SetupAttachment(this);
@@ -92,6 +119,7 @@ void UTelperionTreeComponent::EnsureRenderSubcomponents()
         LeafInstances->bAffectDistanceFieldLighting = true;
         LeafInstances->bEvaluateWorldPositionOffset = true;
         LeafInstances->WorldPositionOffsetDisableDistance = 0;
+        LeafInstances->SetEvaluateWorldPositionOffsetInRayTracing(true);
         LeafInstances->SetCastShadow(true);
         LeafInstances->MarkRenderStateDirty();
     }
@@ -108,6 +136,7 @@ void UTelperionTreeComponent::EnsureRenderSubcomponents()
         FlowerInstances->bAffectDistanceFieldLighting = true;
         FlowerInstances->bEvaluateWorldPositionOffset = true;
         FlowerInstances->WorldPositionOffsetDisableDistance = 0;
+        FlowerInstances->SetEvaluateWorldPositionOffsetInRayTracing(true);
         FlowerInstances->SetCastShadow(true);
         FlowerInstances->MarkRenderStateDirty();
     }
@@ -480,9 +509,95 @@ void UTelperionTreeComponent::InitializeDetachedPiece(
     }
 }
 
+static UStaticMesh* BuildRuntimeMesh(UObject* Outer, FName MeshName, FMeshDescription& Desc, FName SlotName)
+{
+    UStaticMesh* StaticMesh = NewObject<UStaticMesh>(Outer, MakeUniqueObjectName(Outer, UStaticMesh::StaticClass(), MeshName), RF_Transient);
+    StaticMesh->bSupportRayTracing = true;
+    FStaticMaterial StaticMat(nullptr, SlotName);
+#if WITH_EDITORONLY_DATA
+    StaticMat.ImportedMaterialSlotName = SlotName;
+#endif
+    StaticMesh->GetStaticMaterials().Add(StaticMat);
+
+    UStaticMesh::FBuildMeshDescriptionsParams Params;
+    Params.bBuildSimpleCollision = false;
+    Params.bFastBuild = true;
+    Params.bCommitMeshDescription = false;
+    // UV1.y stores the integer pose index. Half precision aliases adjacent limbs above 2048.
+    Params.PerLODOverrides.AddDefaulted_GetRef().bUseFullPrecisionUVs = true;
+    if (!StaticMesh->BuildFromMeshDescriptions({ &Desc }, Params))
+    {
+        UE_LOG(LogTelperion, Error, TEXT("Failed building %s"), *MeshName.ToString());
+        return nullptr;
+    }
+
+    const FStaticMeshRenderData* RenderData = StaticMesh->GetRenderData();
+    const int32 SectionMatIdx = (RenderData && RenderData->LODResources.Num() > 0 && RenderData->LODResources[0].Sections.Num() > 0)
+        ? RenderData->LODResources[0].Sections[0].MaterialIndex
+        : INDEX_NONE;
+    if (SectionMatIdx != 0)
+    {
+        UE_LOG(LogTelperion, Error,
+            TEXT("CreateRuntimeStaticMesh('%s') expected LOD0 Section 0 MaterialIndex == 0, got %d (shadows will break)"),
+            *MeshName.ToString(), SectionMatIdx);
+    }
+    return StaticMesh;
+}
+
+static UStaticMesh* BuildWoodMesh(
+    UObject* Outer, const TArray<FVector>& Positions, const TArray<int32>& Indices,
+    const TArray<FVector>& Normals, const TArray<FVector2D>& UV0, const TArray<FVector2D>& UV1,
+    const TArray<FVector2D>& UV2, const TArray<FLinearColor>& Colors, const TArray<FProcMeshTangent>& Tangents)
+{
+    if (Indices.IsEmpty())
+    {
+        return nullptr;
+    }
+    FMeshDescription Desc;
+    FStaticMeshAttributes Attrs(Desc);
+    Attrs.Register();
+    auto Pos = Attrs.GetVertexPositions();
+    auto Normal = Attrs.GetVertexInstanceNormals();
+    auto Tangent = Attrs.GetVertexInstanceTangents();
+    auto Sign = Attrs.GetVertexInstanceBinormalSigns();
+    auto Color = Attrs.GetVertexInstanceColors();
+    auto UV = Attrs.GetVertexInstanceUVs();
+    UV.SetNumChannels(3);
+    const FName Slot(TEXT("TelperionBark"));
+    const FPolygonGroupID Group = Desc.CreatePolygonGroup();
+    Attrs.GetPolygonGroupMaterialSlotNames()[Group] = Slot;
+    Desc.ReserveNewVertices(Positions.Num());
+    Desc.ReserveNewVertexInstances(Positions.Num());
+    Desc.ReserveNewTriangles(Indices.Num() / 3);
+    // FFI vertices already split at seams. Keep one render vertex per input vertex.
+    TArray<FVertexInstanceID> Instances;
+    Instances.Reserve(Positions.Num());
+    for (int32 i = 0; i < Positions.Num(); ++i)
+    {
+        const FVertexID V = Desc.CreateVertex();
+        Pos[V] = FVector3f(Positions[i]);
+        const FVertexInstanceID VI = Desc.CreateVertexInstance(V);
+        Instances.Add(VI);
+        Normal[VI] = FVector3f(Normals[i]);
+        Tangent[VI] = FVector3f(Tangents[i].TangentX);
+        Sign[VI] = Tangents[i].bFlipTangentY ? -1.f : 1.f;
+        UV.Set(VI, 0, FVector2f(UV0[i]));
+        UV.Set(VI, 1, FVector2f(UV1[i]));
+        UV.Set(VI, 2, FVector2f(UV2[i]));
+        // Fast build encodes sRGB. Preserve procedural section bytes (linear UNorm).
+        Color[VI] = FVector4f(FLinearColor::FromSRGBColor(Colors[i].ToFColor(false)));
+    }
+    for (int32 i = 0; i < Indices.Num(); i += 3)
+    {
+        const FVertexInstanceID Face[] = { Instances[Indices[i]], Instances[Indices[i+1]], Instances[Indices[i+2]] };
+        Desc.CreateTriangle(Group, Face);
+    }
+    return BuildRuntimeMesh(Outer, TEXT("TelperionWood"), Desc, Slot);
+}
+
 void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
 {
-    if (!Mesh.IsValid() || !WoodMesh)
+    if (!Mesh.IsValid() || (!WoodMesh && !WoodStaticMeshComponent))
     {
         return;
     }
@@ -667,20 +782,26 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh()
         }
     }
 
-    WoodMesh->ClearAllMeshSections();
-    WoodMesh->CreateMeshSection_LinearColor(
-        0,
-        StaticWoodPositions,
-        StaticWoodIndices,
-        StaticWoodNormals,
-        StaticWoodUV0,
-        StaticWoodUV1,
-        StaticWoodUV2,
-        TArray<FVector2D>(),
-        StaticWoodColors,
-        StaticWoodTangents,
-        false /* collision handled by TreeColliders capsules */
-    );
+    bStaticWoodActive = bUseStaticMeshWood && !bUseCpuPoseFallback;
+    if (WoodMesh)
+    {
+        WoodMesh->ClearAllMeshSections();
+    }
+    if (bStaticWoodActive)
+    {
+        WoodStaticMeshComponent->SetStaticMesh(BuildWoodMesh(this, StaticWoodPositions, StaticWoodIndices,
+            StaticWoodNormals, StaticWoodUV0, StaticWoodUV1, StaticWoodUV2, StaticWoodColors, StaticWoodTangents));
+    }
+    else
+    {
+        if (WoodStaticMeshComponent)
+        {
+            WoodStaticMeshComponent->SetStaticMesh(nullptr);
+        }
+        WoodMesh->CreateMeshSection_LinearColor(0, StaticWoodPositions, StaticWoodIndices, StaticWoodNormals,
+            StaticWoodUV0, StaticWoodUV1, StaticWoodUV2, TArray<FVector2D>(), StaticWoodColors, StaticWoodTangents,
+            false /* collision handled by limb capsules */);
+    }
 
     if (bUseCpuPoseFallback)
     {
@@ -833,6 +954,7 @@ void UTelperionTreeComponent::BuildElementStaticMeshes(
         LeafInstances->bAffectDistanceFieldLighting = true;
         LeafInstances->bEvaluateWorldPositionOffset = true;
         LeafInstances->WorldPositionOffsetDisableDistance = 0;
+        LeafInstances->SetEvaluateWorldPositionOffsetInRayTracing(true);
         LeafInstances->SetCastShadow(true);
         LeafInstances->MarkRenderStateDirty();
     }
@@ -849,6 +971,7 @@ void UTelperionTreeComponent::BuildElementStaticMeshes(
         FlowerInstances->bAffectDistanceFieldLighting = true;
         FlowerInstances->bEvaluateWorldPositionOffset = true;
         FlowerInstances->WorldPositionOffsetDisableDistance = 0;
+        FlowerInstances->SetEvaluateWorldPositionOffsetInRayTracing(true);
         FlowerInstances->SetCastShadow(true);
         FlowerInstances->MarkRenderStateDirty();
     }
@@ -1036,29 +1159,7 @@ UStaticMesh* UTelperionTreeComponent::CreateRuntimeStaticMesh(
         Desc.CreatePolygon(GroupId, CornerIDs);
     }
 
-    UStaticMesh* StaticMesh = NewObject<UStaticMesh>(this, MeshName, RF_Transient);
-    FStaticMaterial StaticMat(nullptr, SlotName);
-#if WITH_EDITORONLY_DATA
-    StaticMat.ImportedMaterialSlotName = SlotName;
-#endif
-    StaticMesh->GetStaticMaterials().Add(StaticMat);
-
-    UStaticMesh::FBuildMeshDescriptionsParams Params;
-    Params.bBuildSimpleCollision = false;
-    Params.bFastBuild = true;
-    StaticMesh->BuildFromMeshDescriptions({ &Desc }, Params);
-
-    const FStaticMeshRenderData* RenderData = StaticMesh->GetRenderData();
-    const int32 SectionMatIdx = (RenderData && RenderData->LODResources.Num() > 0 && RenderData->LODResources[0].Sections.Num() > 0)
-        ? RenderData->LODResources[0].Sections[0].MaterialIndex
-        : INDEX_NONE;
-    if (SectionMatIdx != 0)
-    {
-        UE_LOG(LogTelperion, Error,
-            TEXT("CreateRuntimeStaticMesh('%s') expected LOD0 Section 0 MaterialIndex == 0, got %d (shadows will break)"),
-            *MeshName.ToString(), SectionMatIdx);
-    }
-    return StaticMesh;
+    return BuildRuntimeMesh(this, MeshName, Desc, SlotName);
 }
 
 void UTelperionTreeComponent::RebuildLimbCapsules(const TelperionColliderView& Colliders)
@@ -1330,12 +1431,12 @@ void UTelperionTreeComponent::GatherActorContacts()
 {
     UWorld* World = GetWorld();
     AActor* Owner = GetOwner();
-    if (!World || !Owner || !WoodMesh)
+    if (!World || !Owner || !GetActiveWoodComponent())
     {
         return;
     }
 
-    const FBoxSphereBounds Bounds = WoodMesh->Bounds;
+    const FBoxSphereBounds Bounds = GetActiveWoodComponent()->Bounds;
     if (Bounds.SphereRadius <= KINDA_SMALL_NUMBER)
     {
         return;
@@ -1669,7 +1770,7 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
         DefaultBark,
         BarkMID,
         BarkMIDSource,
-        WoodMesh.Get());
+        GetActiveWoodComponent());
     EnsureMID(
         LeafMaterial.Get(),
         DefaultFoliage,
@@ -1957,10 +2058,10 @@ void UTelperionTreeComponent::UpdateLimbCapsules(const TelperionLimbPose* Poses,
 
 void UTelperionTreeComponent::ApplyLimbPosesToGeometry()
 {
-    if (bUseCpuPoseFallback != bCpuFallbackActive)
+    if (bUseCpuPoseFallback != bCpuFallbackActive || bStaticWoodActive != (bUseStaticMeshWood && !bUseCpuPoseFallback))
     {
         EnsureRenderSubcomponents();
-    PopulateVisualComponentsFromMesh();
+        PopulateVisualComponentsFromMesh();
     }
 
     const TelperionLimbPose* Poses = nullptr;
@@ -2235,6 +2336,7 @@ bool UTelperionTreeComponent::HandlePendingFractures()
                 DetachedActor->TreeComponent->BuiltInIdentityPoseTexture = BuiltInIdentityPoseTexture;
                 DetachedActor->TreeComponent->BuiltInBarkMaterial = BuiltInBarkMaterial;
                 DetachedActor->TreeComponent->BuiltInFoliageMaterial = BuiltInFoliageMaterial;
+                DetachedActor->TreeComponent->bUseStaticMeshWood = bUseStaticMeshWood;
                 DetachedActor->TreeComponent->bUseCpuPoseFallback = bUseCpuPoseFallback;
                 UGameplayStatics::FinishSpawningActor(DetachedActor, ComponentWorld);
 
