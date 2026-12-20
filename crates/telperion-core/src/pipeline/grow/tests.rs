@@ -1311,3 +1311,51 @@ fn persistent_cohort_stays_green_through_midwinter() {
         }
     }
 }
+
+#[cfg(feature = "geometry")]
+#[test]
+fn retained_leaves_keep_their_size_and_prefix_during_budburst() {
+    use crate::{mesh::GrowthSession, pipeline::Detail, presets::Preset};
+    let mut f = Preset::OregonWhiteOak.parameters();
+    f.age = 15.;
+    f.traits.wood.leaf_years = 1.5;
+    let mut session = GrowthSession::begin(f).unwrap();
+    session.grow_to(15.).unwrap();
+    let winter = session.drawn(14.5).unwrap().foliage.instances;
+    let thinned = session
+        .drawn_with_detail(
+            14.5,
+            Detail {
+                min_wood_radius: 0.,
+                foliage_prefix: 0.1,
+            },
+        )
+        .unwrap()
+        .foliage
+        .instances;
+    let implied = thinned.len() as f64 / f64::from(thinned.source_prefix);
+    assert!(
+        (implied - winter.len() as f64).abs() < 1.,
+        "{implied} vs {}",
+        winter.len()
+    );
+    let persistent_mean = |at| {
+        let full = session.drawn(at).unwrap().foliage.instances;
+        let mut count = 0;
+        let mut total = 0.;
+        for &leaf in &full.leaves {
+            let x = crate::pipeline::foliage::packed::rotation_columns(leaf[0])[1].x;
+            if x < 0. {
+                count += 1;
+                total += full.reference.scale(leaf);
+            }
+        }
+        total / f64::from(count)
+    };
+    // The last new leaf has emerged, but has not reached its mature size.
+    let ratio = persistent_mean(14.86001) / persistent_mean(14.85999);
+    assert!(
+        (ratio - 1.).abs() < 0.01,
+        "retained blade size ratio {ratio}"
+    );
+}

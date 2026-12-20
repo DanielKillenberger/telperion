@@ -567,7 +567,11 @@ pub fn place_carried_sprays(
     };
     let traits = &crown.traits;
     let retained = (traits.leaf_years - 1.).clamp(0., 1.);
-    let mixed = retained > 0. && retained < 1. && crown.season_leaf_keep < 1.;
+    let mixed = retained > 0.
+        && retained < 1.
+        && (crown.season_leaf_keep < 1. || crown.season_leaf_scale < 1.);
+    // A thinned slot still counts toward the source prefix if it survives.
+    let resolve_cohort = mixed || crown.senescence > 0.;
     // Resolve older leaves at their mature size. The packed rotation below
     // identifies the same cohort in winter as at the end of autumn.
     let expansion = if mixed { 1. } else { crown.season_leaf_scale };
@@ -704,7 +708,7 @@ pub fn place_carried_sprays(
             let omit = shed || (thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix);
             if thinning && tile <= 0.0 && zone == 0. {
                 full_drawn += usize::from(!shed);
-                if omit && axils.is_none() && crown.senescence == 0. {
+                if omit && axils.is_none() && !resolve_cohort {
                     continue;
                 }
             }
@@ -765,7 +769,7 @@ pub fn place_carried_sprays(
             if zone == 0. && (!thinning || tile > 0.0) {
                 full_drawn += usize::from(!shed);
             }
-            if zone == 0. && omit && axils.is_none() && crown.senescence == 0. {
+            if zone == 0. && omit && axils.is_none() && !resolve_cohort {
                 continue;
             }
             let avail = if span_world > eff_shoot_world {
@@ -882,7 +886,7 @@ pub fn place_carried_sprays(
                 }
                 sc *= basal;
                 full_drawn += usize::from(!shed);
-                if omit && axils.is_none() && crown.senescence == 0. {
+                if omit && axils.is_none() && !resolve_cohort {
                     continue;
                 }
             }
@@ -1056,7 +1060,7 @@ pub fn place_carried_sprays(
                 p.z as f32,
                 1.0,
             ];
-            if !shed && (mixed || crown.senescence > 0.) {
+            if !shed && resolve_cohort {
                 use crate::pipeline::foliage::{leaf_senescence, packed, persistent};
                 let axis = packed::rotation_columns(instances.reference.pack(&m)[0])[1].x as f32;
                 let sky = if has_sky {
