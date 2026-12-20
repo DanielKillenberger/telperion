@@ -192,8 +192,8 @@ impl ShadowState {
         // (its ~20 cm texels hide gentle sway while near cascade animates
         // close shadows); only an explicit gust pulse (`grid_pulsing`) animates
         // wide casters. Tight/near passes follow wind, pulses and contact pushes.
-        let wind =
-            (grid_pulsing || (!wide && (row.wind_strength > 0.0 || contact_posed))).then_some((
+        let wind = (grid_pulsing || (!wide && (row.wind_strength > 0.0 || contact_posed)))
+            .then_some((
                 wind_revision,
                 wind_time,
                 row.wind_direction,
@@ -451,17 +451,108 @@ mod tests {
         };
         let light = crate::shadow::light(&windy, &[]);
         // First draw builds both cascades.
-        assert!(wide.plan(&[], &[], &[], 1, 1, 1.0, &windy, false, false, light, true, false));
-        assert!(near.plan(&[], &[], &[], 1, 1, 1.0, &windy, false, false, light, false, true));
+        assert!(wide.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            1,
+            1.0,
+            &windy,
+            false,
+            false,
+            light,
+            true,
+            false
+        ));
+        assert!(near.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            1,
+            1.0,
+            &windy,
+            false,
+            false,
+            light,
+            false,
+            true
+        ));
         // Advancing steady ambient wind keeps wide cached and redraws near.
-        assert!(!wide.plan(&[], &[], &[], 1, 2, 1.02, &windy, false, false, light, true, false));
+        assert!(!wide.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            2,
+            1.02,
+            &windy,
+            false,
+            false,
+            light,
+            true,
+            false
+        ));
         assert!(wide.cached());
-        assert!(near.plan(&[], &[], &[], 1, 2, 1.02, &windy, false, false, light, false, true));
+        assert!(near.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            2,
+            1.02,
+            &windy,
+            false,
+            false,
+            light,
+            false,
+            true
+        ));
         // An active emitter pulse invalidates the wide cascade, then re-caches once expired.
-        assert!(wide.plan(&[], &[], &[], 1, 3, 1.04, &windy, false, true, light, true, false));
+        assert!(wide.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            3,
+            1.04,
+            &windy,
+            false,
+            true,
+            light,
+            true,
+            false
+        ));
         assert!(!wide.cached());
-        assert!(wide.plan(&[], &[], &[], 1, 4, 4.10, &windy, false, false, light, true, false));
-        assert!(!wide.plan(&[], &[], &[], 1, 5, 4.12, &windy, false, false, light, true, false));
+        assert!(wide.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            4,
+            4.10,
+            &windy,
+            false,
+            false,
+            light,
+            true,
+            false
+        ));
+        assert!(!wide.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            5,
+            4.12,
+            &windy,
+            false,
+            false,
+            light,
+            true,
+            false
+        ));
         assert!(wide.cached());
     }
 }

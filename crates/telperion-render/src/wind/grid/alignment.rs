@@ -84,7 +84,8 @@ fn collar_and_page_owners_stay_locked_during_gust_and_glide() {
         contents: bytemuck::cast_slice(&jobs_data),
         usage: BufferUsages::STORAGE,
     });
-    let mid_mod = crate::shaders::module(&gpu, "forest mid wind", crate::shaders::forest_mid_wind());
+    let mid_mod =
+        crate::shaders::module(&gpu, "forest mid wind", crate::shaders::forest_mid_wind());
     let mid_pipe = gpu
         .device
         .create_compute_pipeline(&ComputePipelineDescriptor {

@@ -109,7 +109,8 @@ impl ForestWindPool {
             .min(gpu.device.limits().max_storage_buffer_binding_size)
             & !3;
         let limbs = create_limbs_buffer(gpu, &[Limb::IDENTITY]);
-        let module = crate::shaders::module(gpu, "forest mid wind", crate::shaders::forest_mid_wind());
+        let module =
+            crate::shaders::module(gpu, "forest mid wind", crate::shaders::forest_mid_wind());
         let mid_pipeline = gpu
             .device
             .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
@@ -173,7 +174,8 @@ impl ForestWindPool {
                 if count as usize == joints.len() {
                     ranges.push((id, base, count));
                     if weight > 0.0 && count > 0 {
-                        self.mid_jobs.push([base, count, id as u32, weight.to_bits()]);
+                        self.mid_jobs
+                            .push([base, count, id as u32, weight.to_bits()]);
                     }
                     continue;
                 }
@@ -232,7 +234,8 @@ impl ForestWindPool {
             self.mid_slots[id] = Some((base, count));
             ranges.push((id, base, count));
             if weight > 0.0 && count > 0 {
-                self.mid_jobs.push([base, count, id as u32, weight.to_bits()]);
+                self.mid_jobs
+                    .push([base, count, id as u32, weight.to_bits()]);
             }
         }
 
@@ -256,10 +259,7 @@ impl ForestWindPool {
             let count = poses.len() as u32;
             self.dynamic_limbs.extend(Limb::pair(poses, twigs));
             let page = if base_curve { -1. } else { 1. };
-            for (row, &owner) in self.dynamic_limbs[local_base..]
-                .iter_mut()
-                .zip(&map.to_mid)
-            {
+            for (row, &owner) in self.dynamic_limbs[local_base..].iter_mut().zip(&map.to_mid) {
                 row.set_mid(owner, page * compact.len() as f32);
             }
             let compact_base = base + count;
@@ -295,7 +295,9 @@ impl ForestWindPool {
         let needed = total_bytes.max(LIMB_BYTES).div_ceil(4) * 4;
         let mut reallocated = false;
         let limbs_usage = if cfg!(test) {
-            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC
+            wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_DST
+                | wgpu::BufferUsages::COPY_SRC
         } else {
             wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST
         };

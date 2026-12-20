@@ -201,8 +201,8 @@ pub(crate) fn build_morph_bundle(
 
                 let min_v = comp.iter().copied().min().unwrap_or(0);
                 let shift = min_v.saturating_sub(base_sec_min);
-                let has_blade_uv = coords.len() < 2 * v_count
-                    || comp.iter().any(|&u| coords[u * 2].abs() > 1e-6);
+                let has_blade_uv =
+                    coords.len() < 2 * v_count || comp.iter().any(|&u| coords[u * 2].abs() > 1e-6);
                 let fits_shifted = valid_base_sections
                     && has_blade_uv
                     && min_v >= base_sec_min

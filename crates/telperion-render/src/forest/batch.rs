@@ -14,9 +14,7 @@ use crate::{
     buffer::Owned,
     device::Gpu,
     forest::arena::FOREST_WOOD_VERTEX_FLOATS,
-    pass::{
-        depth_only_prepass_pipeline, depth_pipeline, lit_pipeline, Depth, Stage, Surface,
-    },
+    pass::{depth_only_prepass_pipeline, depth_pipeline, lit_pipeline, Depth, Stage, Surface},
     shaders,
 };
 

@@ -305,10 +305,7 @@ pub(crate) fn forest_shadow() -> String {
 
 /// Pre-evaluates Mid-tier wind joint chains once per joint on the GPU (`wind_pool.rs`).
 pub(crate) fn forest_mid_wind() -> String {
-    format!(
-        "{WIND}\n{}",
-        include_str!("shaders/forest_mid_wind.wgsl")
-    )
+    format!("{WIND}\n{}", include_str!("shaders/forest_mid_wind.wgsl"))
 }
 
 /// The forest floor's instanced undergrowth, lit like the ground (fn-393).

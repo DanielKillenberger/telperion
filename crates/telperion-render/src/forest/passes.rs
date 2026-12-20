@@ -902,9 +902,9 @@ impl ForestRenderer {
                 || pulsing
                 || tiers[id] != ForestTier::Culled
                 || mirror.is_some_and(|(mt, _)| mt[id] != ForestTier::Culled)
-                || near
-                    .as_ref()
-                    .is_some_and(|(nl, _)| super::csm::intersects_near_frustum(tree.world_bounds, nl));
+                || near.as_ref().is_some_and(|(nl, _)| {
+                    super::csm::intersects_near_frustum(tree.world_bounds, nl)
+                });
             if !animated {
                 return None;
             }

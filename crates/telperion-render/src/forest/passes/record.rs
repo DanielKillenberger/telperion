@@ -186,12 +186,8 @@ impl ForestRenderer {
         // Lightweight depth prepass (ground/terrain + wood) followed by half-res
         // GTAO + screen-space sun contact shadows before lit shading.
         {
-            let mut depth_p = pass_depth_only(
-                encoder,
-                "forest depth prepass",
-                target.depth,
-                take_open(),
-            );
+            let mut depth_p =
+                pass_depth_only(encoder, "forest depth prepass", target.depth, take_open());
             let scene_white = self.scene.bind_group_white();
             depth_p.set_bind_group(0, scene_white, &[]);
             self.shadow.bind(&mut depth_p);

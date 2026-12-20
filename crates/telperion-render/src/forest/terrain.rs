@@ -9,9 +9,7 @@ use crate::{
     buffer::Owned,
     device::{Gpu, RenderError, Result},
     forest::{batch::ForestBatch, reflection::PlanarReflection, ForestRenderer},
-    pass::{
-        depth_only_prepass_pipeline, depth_pipeline, lit_pipeline, Depth, Stage, Surface,
-    },
+    pass::{depth_only_prepass_pipeline, depth_pipeline, lit_pipeline, Depth, Stage, Surface},
     shaders,
 };
 

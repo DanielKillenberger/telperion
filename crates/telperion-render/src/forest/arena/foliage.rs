@@ -1046,10 +1046,7 @@ fn build_blade_quad_level(
     let mut connector_comps: Vec<usize> = Vec::new();
 
     for (id, verts) in comp_verts.iter().enumerate() {
-        let max_u = verts
-            .iter()
-            .map(|&v| coords[v * 2])
-            .fold(0.0_f32, f32::max);
+        let max_u = verts.iter().map(|&v| coords[v * 2]).fold(0.0_f32, f32::max);
         // Petiole/connector component: all vertices sit at u == 0. Handle after
         // blade bases are known so we can measure each connector's 3D reach.
         if max_u <= 1e-6 {
@@ -1080,10 +1077,7 @@ fn build_blade_quad_level(
         interior.sort_by(|&a, &b| coords[a * 2 + 1].total_cmp(&coords[b * 2 + 1]));
         let v_left = interior[0];
         let v_right = *interior.last()?;
-        if v_left == v_right
-            || coords[v_left * 2 + 1] > -0.1
-            || coords[v_right * 2 + 1] < 0.1
-        {
+        if v_left == v_right || coords[v_left * 2 + 1] > -0.1 || coords[v_right * 2 + 1] < 0.1 {
             return None;
         }
 
@@ -1598,10 +1592,18 @@ mod tests {
                 coords.extend_from_slice(&[u, v]);
             }
             indices.extend_from_slice(&[
-                base, base + 2, base + 1,
-                base, base + 3, base + 2,
-                base + 2, base + 4, base + 1,
-                base + 2, base + 3, base + 4,
+                base,
+                base + 2,
+                base + 1,
+                base,
+                base + 3,
+                base + 2,
+                base + 2,
+                base + 4,
+                base + 1,
+                base + 2,
+                base + 3,
+                base + 4,
             ]);
             // 4-tri long petiole connector (u == 0) reaching down to y = 0.0
             let cbase = (positions.len() / 3) as u32;
@@ -1615,10 +1617,18 @@ mod tests {
                 coords.extend_from_slice(&[0.0, 0.0]);
             }
             indices.extend_from_slice(&[
-                cbase, cbase + 1, cbase + 2,
-                cbase + 1, cbase + 3, cbase + 2,
-                cbase, cbase + 2, cbase + 1,
-                cbase + 1, cbase + 2, cbase + 3,
+                cbase,
+                cbase + 1,
+                cbase + 2,
+                cbase + 1,
+                cbase + 3,
+                cbase + 2,
+                cbase,
+                cbase + 2,
+                cbase + 1,
+                cbase + 1,
+                cbase + 2,
+                cbase + 3,
             ]);
         }
         let l0 = BucketLevel {
@@ -1652,10 +1662,18 @@ mod tests {
                 r_uv.extend_from_slice(&[u, v]);
             }
             r_idx.extend_from_slice(&[
-                base, base + 2, base + 1,
-                base, base + 3, base + 2,
-                base + 2, base + 4, base + 1,
-                base + 2, base + 3, base + 4,
+                base,
+                base + 2,
+                base + 1,
+                base,
+                base + 3,
+                base + 2,
+                base + 2,
+                base + 4,
+                base + 1,
+                base + 2,
+                base + 3,
+                base + 4,
             ]);
             let cbase = (r_pos.len() / 3) as u32;
             for &(x, y, z) in &[
@@ -1663,17 +1681,25 @@ mod tests {
                 (x0, 0.0, 0.0006),
                 (x0 + 0.0006, 0.04, 0.0),
                 (x0, 0.04, 0.0006),
-                (x0, 0.0, 0.0),  // bottom cap center (ear, height ~0.00042 m <= 0.002 m)
+                (x0, 0.0, 0.0), // bottom cap center (ear, height ~0.00042 m <= 0.002 m)
                 (x0, 0.04, 0.0), // top cap center (ear, height ~0.00042 m <= 0.002 m)
             ] {
                 r_pos.extend_from_slice(&[x, y, z]);
                 r_uv.extend_from_slice(&[0.0, 0.0]);
             }
             r_idx.extend_from_slice(&[
-                cbase, cbase + 2, cbase + 3,
-                cbase, cbase + 3, cbase + 1,
-                cbase + 4, cbase, cbase + 1,
-                cbase + 5, cbase + 3, cbase + 2,
+                cbase,
+                cbase + 2,
+                cbase + 3,
+                cbase,
+                cbase + 3,
+                cbase + 1,
+                cbase + 4,
+                cbase,
+                cbase + 1,
+                cbase + 5,
+                cbase + 3,
+                cbase + 2,
             ]);
         }
         let r_l0 = BucketLevel {
@@ -1682,7 +1708,11 @@ mod tests {
         };
         let (q_idx, q_dev) = build_blade_quad_level(&r_pos, &r_uv, &r_l0, &r_idx)
             .expect("2-tri blade + 2-tri full-length petiole ribbon halves 40 -> 20 tris");
-        assert_eq!(q_idx.len() / 3, 20, "5*(2 blade + 2 petiole ribbon) = 20 tris");
+        assert_eq!(
+            q_idx.len() / 3,
+            20,
+            "5*(2 blade + 2 petiole ribbon) = 20 tris"
+        );
         let min_y = q_idx
             .iter()
             .map(|&v| r_pos[v as usize * 3 + 1])
@@ -1713,10 +1743,18 @@ mod tests {
                 s_uv.extend_from_slice(&[u, v]);
             }
             s_idx.extend_from_slice(&[
-                base, base + 2, base + 1,
-                base, base + 3, base + 2,
-                base + 2, base + 4, base + 1,
-                base + 2, base + 3, base + 4,
+                base,
+                base + 2,
+                base + 1,
+                base,
+                base + 3,
+                base + 2,
+                base + 2,
+                base + 4,
+                base + 1,
+                base + 2,
+                base + 3,
+                base + 4,
             ]);
         }
         // Two 2-tri 40 mm connectors spanning (0.0 -> 0.04) and (0.20 -> 0.24)
@@ -1731,10 +1769,7 @@ mod tests {
                 s_pos.extend_from_slice(&[x, y, 0.0]);
                 s_uv.extend_from_slice(&[0.0, 0.0]);
             }
-            s_idx.extend_from_slice(&[
-                cbase, cbase + 2, cbase + 3,
-                cbase, cbase + 3, cbase + 1,
-            ]);
+            s_idx.extend_from_slice(&[cbase, cbase + 2, cbase + 3, cbase, cbase + 3, cbase + 1]);
         }
         let s_l0 = BucketLevel {
             indices: 0..s_idx.len() as u32,
