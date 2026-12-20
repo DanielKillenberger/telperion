@@ -1132,8 +1132,8 @@ fn build_blade_quad_level(
     if quad_indices.is_empty() || quad_indices.len() * 2 > l0_tris.len() {
         return None;
     }
-    let quad_dev = (max_mid_dev as f32)
-        .max(l0.deviation * 2.0)
+    let quad_dev = (l0.deviation + max_mid_dev as f32)
+        .max(l0.deviation * 1.25)
         .max(l0.deviation + 1e-4);
     Some((quad_indices, quad_dev))
 }
