@@ -132,3 +132,11 @@ The oak `--leaf-detail` pass also writes `felt-upper-0.png` through
 The five columns use a glossy cuticle and lower-face hair densities of
 0, 0.25, 0.5, 0.75 and 1. Compare each row at a fixed pose. The green upper
 blade retains its glint as the underside becomes pale and matte.
+
+## Runtime wood and graph 4.8 verification, 20 Dec 2026
+
+UE 5.9 Linux Development on the RTX 3080 passed the 1280×720 verifier with both default static wood and `-ProceduralWood`. Each run drew 515,243 oak vertices, 903,238 triangles and 26,096 leaf instances. The maximum normalized mean absolute channel difference between the two renderers across 13 matching images was 0.0031. The static run measured median maple foliage luminance of 0.224 in the full view and 0.248 in the close view. The oak shadow comparison darkened 11.63% of the ground.
+
+A separate offscreen Vulkan SM6 commandlet used the ray-tracing settings in the [plugin guide](unreal-plugin.md), a shadow-casting skylight with a black lower hemisphere and 1920×1080 captures. Seed 42 produced an age-40 oak, age-20 maple and age-14 cherry at season fraction 0.25 for flowering. The three wood meshes, three leaf meshes and cherry flower mesh all had valid LOD0 ray-tracing geometry and bound the owning tree's 512-wide pose texture. The summer oak and maple had no flower elements. No mesh had distance-field or card data. The original implicit atlas samples failed compilation for Vulkan ray and path tracing hit shaders. Explicit gradients passed without material or ray-tracing warnings. This run used hardware Lumen and did not render a path-traced frame.
+
+For the maple contact check, compare `06_maple_no_contact.png` and `06_maple_push.png` at the same simulation tick. The second run delivered a 12 N·s lateral impulse through `ApplyAxeStrike` with zero cut width four ticks before capture. Limb 157 reported zero cut depth and no fracture. The central twig and attached leaves moved together while the adjacent fork stayed in place. The earlier `06_maple_leaf_closeup.png` also differs through wind alone. The bark close view shows raking light across fissures, the oak foliage shows narrow vein highlights and the cherry shows pink throats and shaded folds with zero pure-white pixels.
