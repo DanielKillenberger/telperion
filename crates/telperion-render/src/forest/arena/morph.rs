@@ -478,11 +478,14 @@ fn collapse_component_inferred_sections(
         if is_kept[v] {
             map[v] = v;
         } else {
-            // If every incident fine triangle connects `v` solely to kept
-            // vertices (e.g. a pruned connector cap ear), collapse `v` onto
-            // its nearest kept 1-ring neighbor so those ear triangles turn
-            // exactly degenerate at `lod_morph = 1.0` regardless of 3D tilt.
+            // If `v` is a true degree-1 ear vertex (incident to exactly one
+            // fine triangle whose opposite edge is kept, e.g. a pruned
+            // connector cap ear), collapse `v` onto its nearest kept 1-ring
+            // neighbor so that ear triangle turns degenerate at `lod_morph = 1.0`
+            // regardless of 3D tilt. Interior blade midrib vertices have
+            // `incident_tris >= 2` and stay on the transverse-section path.
             let mut ear_neighbors: Vec<usize> = Vec::new();
+            let mut incident_tris = 0usize;
             let mut all_incident_kept = true;
             for tri in cur_slice.chunks_exact(3) {
                 let (a, b, c) = (tri[0] as usize, tri[1] as usize, tri[2] as usize);
@@ -496,16 +499,16 @@ fn collapse_component_inferred_sections(
                     None
                 };
                 if let Some((o0, o1)) = others {
-                    if is_kept[o0] && is_kept[o1] {
-                        ear_neighbors.push(o0);
-                        ear_neighbors.push(o1);
-                    } else {
+                    incident_tris += 1;
+                    if incident_tris > 1 || !is_kept[o0] || !is_kept[o1] {
                         all_incident_kept = false;
                         break;
                     }
+                    ear_neighbors.push(o0);
+                    ear_neighbors.push(o1);
                 }
             }
-            if all_incident_kept && !ear_neighbors.is_empty() {
+            if incident_tris == 1 && all_incident_kept && !ear_neighbors.is_empty() {
                 ear_neighbors.sort_unstable();
                 ear_neighbors.dedup();
                 map[v] = nearest_in_section(positions, normals, &ear_neighbors, v);

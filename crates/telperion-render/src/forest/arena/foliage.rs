@@ -1147,18 +1147,22 @@ fn build_blade_quad_level(
     let mut max_conn_dev = 0.0_f64;
     let mut keep_connector = vec![false; comp_verts.len()];
     for &id in &connector_comps {
-        let mut comp_dev = 0.0_f64;
-        for &v in &comp_verts[id] {
-            let pv = pos(v);
-            let nearest_sq = blade_bases
-                .iter()
-                .map(|&b| {
-                    let d = sub(pv, b);
-                    dot(d, d)
-                })
-                .fold(f64::INFINITY, f64::min);
-            comp_dev = comp_dev.max(nearest_sq.sqrt());
-        }
+        // Measure each connector's reach against one common blade base
+        // (`min_b max_v ||v - b||`), so a connector spanning two blade bases
+        // cannot look short by matching opposite ends to different bases.
+        let comp_dev = blade_bases
+            .iter()
+            .map(|&b| {
+                comp_verts[id]
+                    .iter()
+                    .map(|&v| {
+                        let d = sub(pos(v), b);
+                        dot(d, d)
+                    })
+                    .fold(0.0_f64, f64::max)
+                    .sqrt()
+            })
+            .fold(f64::INFINITY, f64::min);
         if comp_dev > f64::from(l0.deviation) {
             keep_connector[id] = true;
         } else {
@@ -1440,130 +1444,134 @@ mod tests {
             f.age = 8.0;
             let foliage = mesh::drawn(&f).expect("drawn preset").foliage;
             let elem = &foliage.element;
-            let bucket = ElementBucket::from_element(elem).expect("element bucket");
+            let mut packed_elem = elem.clone();
+            packed_elem.anatomy = None;
+            for (tag, cur_elem) in [("with-anatomy", elem), ("packed-no-anatomy", &packed_elem)] {
+                let bucket = ElementBucket::from_element(cur_elem).expect("element bucket");
 
-            if expect_quad {
-                assert_eq!(
-                    bucket.levels.len(),
-                    elem.levels.len() + 1,
-                    "{preset:?} should prepend a nested 2-tri-per-blade coarsest level"
-                );
-                assert!(
-                    bucket.levels[0].indices.len() * 2 <= bucket.levels[1].indices.len(),
-                    "{preset:?} quad level ({}) should be at most half of L0 ({})",
-                    bucket.levels[0].indices.len(),
-                    bucket.levels[1].indices.len()
-                );
-                assert!(
-                    bucket.levels[0].deviation > bucket.levels[1].deviation,
-                    "{preset:?} deviations must strictly decrease: {} vs {}",
-                    bucket.levels[0].deviation,
-                    bucket.levels[1].deviation
-                );
-                assert_eq!(
-                    bucket.disjoint_mask & (1 << 1),
-                    0,
-                    "{preset:?} L1 -> L_quad transition must be continuous (non-disjoint)"
-                );
-                // S2 regression: verify L1 at lod_morph=1.0 produces exact
-                // position, normal, and template UV parity with discrete L_quad.
-                let staging = bucket
-                    .staging
-                    .as_ref()
-                    .expect("bucket staging present before GPU upload");
-                let v_count = bucket.vertex_count as usize;
-                let morphed_vtx = |v: usize| -> ([i64; 3], [i64; 3], [i64; 2]) {
-                    let mt = staging.morph_targets[v_count + v];
-                    let p = [
-                        (f64::from(mt.pos[0]) * 100_000.0).round() as i64,
-                        (f64::from(mt.pos[1]) * 100_000.0).round() as i64,
-                        (f64::from(mt.pos[2]) * 100_000.0).round() as i64,
-                    ];
-                    let n = [
-                        (f64::from(mt.nrm[0]) * 10_000.0).round() as i64,
-                        (f64::from(mt.nrm[1]) * 10_000.0).round() as i64,
-                        (f64::from(mt.nrm[2]) * 10_000.0).round() as i64,
-                    ];
-                    // `staging.coords` packs 6 floats per vertex: `[u, v, frame.xyzw]`.
-                    let u = staging.coords[v * 6];
-                    let tv = staging.coords[v * 6 + 1] + mt.nrm[3];
-                    let uv = [
-                        (f64::from(u) * 100_000.0).round() as i64,
-                        (f64::from(tv) * 100_000.0).round() as i64,
-                    ];
-                    (p, n, uv)
-                };
-                let discrete_vtx = |v: usize| -> ([i64; 3], [i64; 3], [i64; 2]) {
-                    let p = [
-                        (f64::from(staging.positions[v * 3]) * 100_000.0).round() as i64,
-                        (f64::from(staging.positions[v * 3 + 1]) * 100_000.0).round() as i64,
-                        (f64::from(staging.positions[v * 3 + 2]) * 100_000.0).round() as i64,
-                    ];
-                    let n = [
-                        (f64::from(staging.normals[v * 3]) * 10_000.0).round() as i64,
-                        (f64::from(staging.normals[v * 3 + 1]) * 10_000.0).round() as i64,
-                        (f64::from(staging.normals[v * 3 + 2]) * 10_000.0).round() as i64,
-                    ];
-                    let uv = [
-                        (f64::from(staging.coords[v * 6]) * 100_000.0).round() as i64,
-                        (f64::from(staging.coords[v * 6 + 1]) * 100_000.0).round() as i64,
-                    ];
-                    (p, n, uv)
-                };
-                let canon_tri = |mut t: [([i64; 3], [i64; 3], [i64; 2]); 3]| {
-                    t.sort();
-                    t
-                };
-                let l0_span =
-                    bucket.levels[0].indices.start as usize..bucket.levels[0].indices.end as usize;
-                let l1_span =
-                    bucket.levels[1].indices.start as usize..bucket.levels[1].indices.end as usize;
-                let mut expected_tris: Vec<_> = staging.indices[l0_span]
-                    .chunks_exact(3)
-                    .map(|t| {
-                        canon_tri([
-                            discrete_vtx(t[0] as usize),
-                            discrete_vtx(t[1] as usize),
-                            discrete_vtx(t[2] as usize),
-                        ])
-                    })
-                    .collect();
-                expected_tris.sort();
-                let mut morphed_tris: Vec<_> = staging.indices[l1_span]
-                    .chunks_exact(3)
-                    .filter_map(|t| {
-                        let a = morphed_vtx(t[0] as usize);
-                        let b = morphed_vtx(t[1] as usize);
-                        let c = morphed_vtx(t[2] as usize);
-                        if a.0 == b.0 || b.0 == c.0 || a.0 == c.0 {
-                            None
-                        } else {
-                            Some(canon_tri([a, b, c]))
-                        }
-                    })
-                    .collect();
-                morphed_tris.sort();
-                assert_eq!(
-                    morphed_tris, expected_tris,
-                    "{preset:?}: L1 at lod_morph=1.0 must match discrete L_quad positions AND UVs identically"
-                );
-            } else {
-                assert_eq!(
-                    bucket.levels.len(),
-                    elem.levels.len().max(1),
-                    "{preset:?} should keep its original level count"
-                );
-            }
-            for w in bucket.levels.windows(2) {
-                assert!(
-                    w[0].deviation >= w[1].deviation,
-                    "{preset:?} deviations must be non-increasing: {:?}",
-                    bucket
-                        .levels
-                        .iter()
-                        .map(|l| (l.indices.len() / 3, l.deviation))
-                        .collect::<Vec<_>>()
-                );
+                if expect_quad {
+                    assert_eq!(
+                        bucket.levels.len(),
+                        cur_elem.levels.len() + 1,
+                        "{preset:?} ({tag}) should prepend a nested 2-tri-per-blade coarsest level"
+                    );
+                    assert!(
+                        bucket.levels[0].indices.len() * 2 <= bucket.levels[1].indices.len(),
+                        "{preset:?} ({tag}) quad level ({}) should be at most half of L0 ({})",
+                        bucket.levels[0].indices.len(),
+                        bucket.levels[1].indices.len()
+                    );
+                    assert!(
+                        bucket.levels[0].deviation > bucket.levels[1].deviation,
+                        "{preset:?} ({tag}) deviations must strictly decrease: {} vs {}",
+                        bucket.levels[0].deviation,
+                        bucket.levels[1].deviation
+                    );
+                    assert_eq!(
+                        bucket.disjoint_mask & (1 << 1),
+                        0,
+                        "{preset:?} ({tag}) L1 -> L_quad transition must be continuous (non-disjoint)"
+                    );
+                    // S2 regression: verify L1 at lod_morph=1.0 produces exact
+                    // position, normal, and template UV parity with discrete L_quad.
+                    let staging = bucket
+                        .staging
+                        .as_ref()
+                        .expect("bucket staging present before GPU upload");
+                    let v_count = bucket.vertex_count as usize;
+                    let morphed_vtx = |v: usize| -> ([i64; 3], [i64; 3], [i64; 2]) {
+                        let mt = staging.morph_targets[v_count + v];
+                        let p = [
+                            (f64::from(mt.pos[0]) * 100_000.0).round() as i64,
+                            (f64::from(mt.pos[1]) * 100_000.0).round() as i64,
+                            (f64::from(mt.pos[2]) * 100_000.0).round() as i64,
+                        ];
+                        let n = [
+                            (f64::from(mt.nrm[0]) * 10_000.0).round() as i64,
+                            (f64::from(mt.nrm[1]) * 10_000.0).round() as i64,
+                            (f64::from(mt.nrm[2]) * 10_000.0).round() as i64,
+                        ];
+                        // `staging.coords` packs 6 floats per vertex: `[u, v, frame.xyzw]`.
+                        let u = staging.coords[v * 6];
+                        let tv = staging.coords[v * 6 + 1] + mt.nrm[3];
+                        let uv = [
+                            (f64::from(u) * 100_000.0).round() as i64,
+                            (f64::from(tv) * 100_000.0).round() as i64,
+                        ];
+                        (p, n, uv)
+                    };
+                    let discrete_vtx = |v: usize| -> ([i64; 3], [i64; 3], [i64; 2]) {
+                        let p = [
+                            (f64::from(staging.positions[v * 3]) * 100_000.0).round() as i64,
+                            (f64::from(staging.positions[v * 3 + 1]) * 100_000.0).round() as i64,
+                            (f64::from(staging.positions[v * 3 + 2]) * 100_000.0).round() as i64,
+                        ];
+                        let n = [
+                            (f64::from(staging.normals[v * 3]) * 10_000.0).round() as i64,
+                            (f64::from(staging.normals[v * 3 + 1]) * 10_000.0).round() as i64,
+                            (f64::from(staging.normals[v * 3 + 2]) * 10_000.0).round() as i64,
+                        ];
+                        let uv = [
+                            (f64::from(staging.coords[v * 6]) * 100_000.0).round() as i64,
+                            (f64::from(staging.coords[v * 6 + 1]) * 100_000.0).round() as i64,
+                        ];
+                        (p, n, uv)
+                    };
+                    let canon_tri = |mut t: [([i64; 3], [i64; 3], [i64; 2]); 3]| {
+                        t.sort();
+                        t
+                    };
+                    let l0_span = bucket.levels[0].indices.start as usize
+                        ..bucket.levels[0].indices.end as usize;
+                    let l1_span = bucket.levels[1].indices.start as usize
+                        ..bucket.levels[1].indices.end as usize;
+                    let mut expected_tris: Vec<_> = staging.indices[l0_span]
+                        .chunks_exact(3)
+                        .map(|t| {
+                            canon_tri([
+                                discrete_vtx(t[0] as usize),
+                                discrete_vtx(t[1] as usize),
+                                discrete_vtx(t[2] as usize),
+                            ])
+                        })
+                        .collect();
+                    expected_tris.sort();
+                    let mut morphed_tris: Vec<_> = staging.indices[l1_span]
+                        .chunks_exact(3)
+                        .filter_map(|t| {
+                            let a = morphed_vtx(t[0] as usize);
+                            let b = morphed_vtx(t[1] as usize);
+                            let c = morphed_vtx(t[2] as usize);
+                            if a.0 == b.0 || b.0 == c.0 || a.0 == c.0 {
+                                None
+                            } else {
+                                Some(canon_tri([a, b, c]))
+                            }
+                        })
+                        .collect();
+                    morphed_tris.sort();
+                    assert_eq!(
+                        morphed_tris, expected_tris,
+                        "{preset:?} ({tag}): L1 at lod_morph=1.0 must match discrete L_quad positions, normals AND UVs identically"
+                    );
+                } else {
+                    assert_eq!(
+                        bucket.levels.len(),
+                        cur_elem.levels.len().max(1),
+                        "{preset:?} ({tag}) should keep its original level count"
+                    );
+                }
+                for w in bucket.levels.windows(2) {
+                    assert!(
+                        w[0].deviation >= w[1].deviation,
+                        "{preset:?} ({tag}) deviations must be non-increasing: {:?}",
+                        bucket
+                            .levels
+                            .iter()
+                            .map(|l| (l.indices.len() / 3, l.deviation))
+                            .collect::<Vec<_>>()
+                    );
+                }
             }
         }
     }
@@ -1684,6 +1692,61 @@ mod tests {
             "full 0.04 m petiole ribbon down to y = 0 must be preserved, min_y={min_y}"
         );
         assert!(q_dev > r_l0.deviation);
+
+        // S1 bridging regression: a 40 mm connector spanning between TWO blade
+        // bases (at x=0.0 and x=0.04) has each end within 1 mm of a different
+        // base, yet its reach from any single base is ~40 mm >> l0.deviation.
+        // It must be preserved, never dropped as "short".
+        let mut s_pos = Vec::new();
+        let mut s_uv = Vec::new();
+        let mut s_idx = Vec::new();
+        for &x0 in &[0.0_f32, 0.04, 0.20, 0.24] {
+            let base = (s_pos.len() / 3) as u32;
+            for &(x, y, z, u, v) in &[
+                (x0, 0.0, 0.0, 0.0, 0.0),
+                (x0 - 0.015, 0.04, 0.0, 0.5, -1.0),
+                (x0, 0.04, 0.0005, 0.5, 0.0),
+                (x0 + 0.015, 0.04, 0.0, 0.5, 1.0),
+                (x0, 0.08, 0.0, 1.0, 0.0),
+            ] {
+                s_pos.extend_from_slice(&[x, y, z]);
+                s_uv.extend_from_slice(&[u, v]);
+            }
+            s_idx.extend_from_slice(&[
+                base, base + 2, base + 1,
+                base, base + 3, base + 2,
+                base + 2, base + 4, base + 1,
+                base + 2, base + 3, base + 4,
+            ]);
+        }
+        // Two 2-tri 40 mm connectors spanning (0.0 -> 0.04) and (0.20 -> 0.24)
+        for &x0 in &[0.0_f32, 0.20] {
+            let cbase = (s_pos.len() / 3) as u32;
+            for &(x, y) in &[
+                (x0, -0.001),
+                (x0, 0.001),
+                (x0 + 0.04, -0.001),
+                (x0 + 0.04, 0.001),
+            ] {
+                s_pos.extend_from_slice(&[x, y, 0.0]);
+                s_uv.extend_from_slice(&[0.0, 0.0]);
+            }
+            s_idx.extend_from_slice(&[
+                cbase, cbase + 2, cbase + 3,
+                cbase, cbase + 3, cbase + 1,
+            ]);
+        }
+        let s_l0 = BucketLevel {
+            indices: 0..s_idx.len() as u32,
+            deviation: 0.002,
+        };
+        // 4 blades * 4 tris + 2 bridges * 2 tris = 20 tris. Preserving the
+        // 4 bridge tris beside 4 * 2 blade tris gives 12 tris (> 20 / 2), so
+        // L_quad declines instead of dropping the 40 mm bridges.
+        assert!(
+            build_blade_quad_level(&s_pos, &s_uv, &s_l0, &s_idx).is_none(),
+            "a 40 mm connector spanning two blade bases must not be misclassified as short"
+        );
     }
 }
 
