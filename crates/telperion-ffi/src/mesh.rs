@@ -251,7 +251,7 @@ pub struct TelperionMesh {
     pub(crate) leaf_bake_inputs: LeafBakeInputs,
     pub(crate) shedding: [[f32; 4]; 4],
     pub(crate) leaf_back_pubescence: f32,
-    pub(crate) leaf_phase: [f32; 3],
+    pub(crate) leaf_phase: [f32; 4],
     pub(crate) blade_variation: [f32; 2],
     pub(crate) unified_material: TelperionUnifiedMaterialParams,
 }
@@ -262,7 +262,7 @@ impl TelperionMesh {
         hierarchy: MotionHierarchy,
         mat: &MaterialParams,
         bark_seed: u32,
-        leaf_phase: [f32; 3],
+        leaf_phase: [f32; 4],
     ) -> FfiResult<Self> {
         let autumn_progress = leaf_phase[0];
         let wood = built.wood.as_ref().ok_or_else(|| {
@@ -439,7 +439,7 @@ impl TelperionMesh {
             false,
             leaf_rgb,
             autumn_rgb,
-            autumn_progress,
+            leaf_phase,
             &mut foliage_instances,
             &mut foliage_sky_visibility,
         );
@@ -857,7 +857,7 @@ fn push_foliage_instances(
     is_organ: bool,
     leaf_rgb: [f32; 3],
     autumn_rgb: [f32; 3],
-    autumn_progress: f32,
+    leaf_phase: [f32; 4],
     out: &mut Vec<TelperionFoliageInstance>,
     out_sky: &mut Vec<f32>,
 ) {
@@ -873,9 +873,10 @@ fn push_foliage_instances(
         let scale = inst.reference.scale(leaf) as f32;
         let axis_x = if scale > 0. { m[4] / scale } else { 0. };
         let ap = telperion_core::foliage::leaf_senescence(
-            autumn_progress,
+            leaf_phase[0],
             inst.sky_visibility_at(i),
             axis_x,
+            leaf_phase[3],
         );
         let run = foliage_runs.get(i).copied().unwrap_or(0);
         let limb_id = limb_of(run);

@@ -102,7 +102,7 @@
 /canopy/scatter = 30.0
 /canopy/sizeVariation = 0.25
 
-# Olive-green unfolding leaves, paler beneath, turning yellow-gold as they die.
+# Olive-green unfolding leaves, paler beneath, with dry brown tissue after autumn colour.
 /material/leafFrontRed = 0.072
 /material/leafFrontGreen = 0.116
 /material/leafFrontBlue = 0.021

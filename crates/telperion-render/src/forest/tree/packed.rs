@@ -121,7 +121,7 @@ impl PackedTree {
 /// with. A growing tree keeps it from one year to the next.
 #[derive(Clone)]
 pub(crate) struct Dressing {
-    pub(crate) phase: [f32; 3],
+    pub(crate) phase: [f32; 4],
     pub(crate) material: MaterialParams,
     pub(crate) bark_seed: u32,
     pub(crate) reflection: Reflection,

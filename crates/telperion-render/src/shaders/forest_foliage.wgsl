@@ -240,8 +240,8 @@ fn vertex(
     let cos_y = tree.sin_cos_mat_h.y;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
 
-    let progress = leaf_senescence(mat.phenology.x, own_sky_vis, rot[1].x) * (1.0 - own_withered);
-    let fold = mat.phenology.y + smoothstep(0.62, 1.0, progress);
+    let tint = leaf_tint(mat.phenology, own_sky_vis, rot[1].x) * (1.0 - own_withered);
+    let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
     let coord = sheet_coord(mesh_uv, sheet, mat.bark_height.z);
     var bend = 0.0;
     var expanded = mesh_pos;
@@ -324,7 +324,7 @@ fn vertex(
     out.normal = world_nrm;
     out.world = world_pos;
     out.caster = world_pos - world_nrm * select(bend, 0.0, mat.bark_height.z > 0.0);
-    out.flush_seed = vec4f(shaft_seed(sheet, offsets), length(sheet.xyz), progress);
+    out.flush_seed = vec4f(shaft_seed(sheet, offsets), length(sheet.xyz), tint);
     out.leaf = vec4<f32>(offsets, crown_depth, overhead);
     out.coord = coord;
     out.outward_withered = vec4<f32>(outward_world, own_withered);
@@ -396,7 +396,8 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let eye = normalize(u.eye.xyz - in.world);
     let nv_geom = saturate(abs(dot(geometric, eye)));
     let atlas_blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv_geom);
-    let progress = in.flush_seed.w;
+    let progress = max(in.flush_seed.w, 0.0);
+    let young = max(-in.flush_seed.w, 0.0);
     let dry = smoothstep(0.42, 0.92, progress);
     var curl_slope = vec2f(0.0);
     if (in.coord.x > 0.0 && in.mesh_pos.w > 0.001) {
@@ -405,7 +406,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
             in.leaf.xy,
             mat.leaf_detail.x,
             mat.bark_height.z,
-            in.flush_seed.z, mat.phenology.y + smoothstep(0.62, 1.0, progress),
+            in.flush_seed.z, young + smoothstep(0.62, 1.0, progress),
             dpdx_m,
             dpdy_m,
             dpdx_c,
@@ -433,7 +434,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     pigment = leaf_flush(pigment, in.coord, in.flush_seed.xy, 1.0 - in.leaf.z,
         mat.bark_height.w * (1.0 - in.outward_withered.w));
     pigment = leaf_season(pigment, mat.leaf_dead.rgb, 1.0 - in.leaf.z,
-        mat.phenology.z, progress, mat.phenology.y * (1.0 - in.outward_withered.w));
+        mat.phenology.z, progress, young);
     // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
     // healthy crowns (dormant on withered/autumn leaves or zero-variation tests).
     let var_active = smoothstep(0.0, 0.02, abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z));

@@ -350,11 +350,11 @@ pub unsafe extern "C" fn telperion_mesh_leaf_back_pubescence(
 
 /// Separate query to preserve the material v2 output size.
 /// # Safety
-/// `mesh` must be null or a valid handle and `out` null or writable for three floats.
+/// `mesh` must be null or a valid handle and `out` null or writable for four floats.
 #[no_mangle]
 pub unsafe extern "C" fn telperion_mesh_leaf_phase(
     mesh: *const TelperionMesh,
-    out: *mut [f32; 3],
+    out: *mut [f32; 4],
 ) -> TelperionStatus {
     ffi_guard(|| {
         if mesh.is_null() || out.is_null() {

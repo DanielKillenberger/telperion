@@ -198,10 +198,7 @@
 /material/barkGrainStrength = 0.3
 /material/bladeGrainScale = 90.0
 /material/bladeGrainStrength = 0.3
-# fn-270 R5c: a falling leaf turns "rich golden copper to russet-brown in
-# autumn" (RHS, Fagus sylvatica): "copper", #b66325 in the xkcd colour
-# survey's named colours (Munroe 2010), as linear reflectance; named, not
-# measured.
+# Dry tissue after the autumn pigments have faded.
 /material/leafDeadRed = 0.24
 /material/leafDeadGreen = 0.095
 /material/leafDeadBlue = 0.025

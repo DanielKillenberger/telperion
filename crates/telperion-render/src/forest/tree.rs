@@ -68,7 +68,7 @@ pub(crate) struct ForestTree {
     pub(crate) reflection: Reflection,
     pub(crate) stalk: [f32; 4],
     pub(crate) fruit_load: f32,
-    pub(crate) phase: [f32; 3],
+    pub(crate) phase: [f32; 4],
     pub(crate) section_roundness: f64,
     pub(crate) band_shares: BandShares,
     pub(crate) crown: Option<Bounds>,
@@ -208,7 +208,7 @@ impl ForestTree {
             packed.section_roundness,
             1.0,
         );
-        mat_gpu.phenology = [leaf_phase[0], leaf_phase[1], leaf_phase[2], 0.];
+        mat_gpu.phenology = leaf_phase;
         mat_gpu.atlas_layers[..2].copy_from_slice(&atlas_layers);
         let material_id = arenas.table.intern_material(mat_gpu)?;
         let curve_span = arenas

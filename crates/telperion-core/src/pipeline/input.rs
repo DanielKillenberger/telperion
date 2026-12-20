@@ -71,15 +71,12 @@ impl<'f> GrowInput<'f> {
         if !(0.0..=1.0).contains(&family.canopy.cauline_stem_share) {
             return Err(crate::Error::InvalidInput("cauline stem share"));
         }
-        if !(0.0..=1.0).contains(&family.bloom.flowering) {
-            return Err(crate::Error::InvalidInput("bloom flowering"));
-        }
-        if !(0.0..=1.0).contains(&family.bloom.axillary_share) {
-            return Err(crate::Error::InvalidInput("bloom axillary share"));
-        }
-        if !(0.0..=1.0).contains(&family.bloom.old_wood_flowering) {
-            return Err(crate::Error::InvalidInput("old wood flowering"));
-        }
+        // Even a tree without flowers uses the bloom table for its annual clock.
+        crate::catalogue::check(
+            BloomParams::CHECKS,
+            &family.bloom,
+            crate::catalogue::Site::Bloom,
+        )?;
         Ok(Self {
             ground: None,
             traits: family.traits,

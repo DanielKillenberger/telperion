@@ -526,7 +526,15 @@ mod bounds_tests;
 
 /// The blade's lateral orientation is a stable signed seed even after neighbours shed.
 /// Keep this law in sync with material_math.wgsl. Autumn uses mature sky and sag.
-pub fn leaf_senescence(clock: f32, sky: f32, axis_x: f32) -> f32 {
+pub fn leaf_senescence(clock: f32, sky: f32, axis_x: f32, retained: f32) -> f32 {
+    if persistent(axis_x, retained) {
+        return 0.;
+    }
     let delay = 0.38 * (1. - sky) + 0.08 * (1. + axis_x);
     ((clock - delay) / 0.46).clamp(0., 1.)
+}
+
+// Use the same normalized rotation component in Rust, WGSL and the UE material.
+pub(super) fn persistent(axis_x: f32, retained: f32) -> bool {
+    retained >= 1. || (0.5 + 0.5 * axis_x).clamp(0., 1.) < retained
 }

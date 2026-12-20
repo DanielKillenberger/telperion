@@ -108,13 +108,14 @@ impl Family {
     pub(crate) fn season(&self, at: f64) -> crate::pipeline::grow::SeasonPose {
         crate::pipeline::grow::SeasonPose::annual(at, &self.bloom, self.traits.wood.leaf_years)
     }
-    /// Seasonal material inputs: autumn clock, emerging tissue, red pigment propensity.
-    pub fn leaf_phase(&self, at: f64) -> [f32; 3] {
+    /// Seasonal material inputs: autumn clock, emerging tissue, red pigment propensity, persistent share.
+    pub fn leaf_phase(&self, at: f64) -> [f32; 4] {
         let pose = self.season(at);
         [
             pose.colouring as f32,
             (1. - pose.leaf_scale) as f32,
             self.bloom.anthocyanin as f32,
+            (self.traits.wood.leaf_years - 1.).clamp(0., 1.) as f32,
         ]
     }
 }

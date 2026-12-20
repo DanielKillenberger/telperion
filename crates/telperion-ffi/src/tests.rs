@@ -609,7 +609,7 @@ fn element_normals_align_with_winding_including_small_flower_organs() {
             TelperionStatus::Ok
         );
 
-        let mut phase = [0.; 3];
+        let mut phase = [0.; 4];
         assert_eq!(
             telperion_mesh_leaf_phase(mesh, &mut phase),
             TelperionStatus::Ok

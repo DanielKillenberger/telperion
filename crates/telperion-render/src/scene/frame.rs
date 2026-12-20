@@ -11,7 +11,7 @@ pub(crate) struct FrameInput<'a> {
     pub reflection: &'a Reflection,
     pub stalk: [f32; 4],
     pub fruit_load: f32,
-    pub phase: [f32; 3],
+    pub phase: [f32; 4],
     pub mask: bool,
     pub section_roundness: f64,
     pub leaf_radius: f32,
@@ -481,7 +481,7 @@ fn build_uniforms(
             f64::from(input.wind_blend),
             f64::from(input.hero_fade),
         ),
-        phenology: [input.phase[0], input.phase[1], input.phase[2], 0.],
+        phenology: input.phase,
         leaf_dead: colour(m.leaf_dead_red, m.leaf_dead_green, m.leaf_dead_blue, 1.0),
         mature: colour(
             m.mature_red,
@@ -597,6 +597,7 @@ fn organ(
     );
     // Organ draws can arrive before the family supplies any stalk dimensions.
     u.crown_shade[2] = 1.0;
+    u.phenology = [0.0; 4];
     u.leaf_detail[1] = 0.0;
     u.leaf_colour_detail[1] = 0.0;
     u.margin[3] = 0.0;
@@ -723,7 +724,7 @@ mod tests {
                 reflection: &Reflection::NONE,
                 stalk: [0.0; 4],
                 fruit_load: 0.,
-                phase: [0.; 3],
+                phase: [0.; 4],
                 mask: false,
                 section_roundness: 0.0,
                 leaf_radius: 0.0,

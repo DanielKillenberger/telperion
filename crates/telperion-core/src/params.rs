@@ -85,6 +85,11 @@ pub fn parse(v: &Value) -> Result<Family> {
     // consumer, and the wire is where a value off its range or a range that
     // runs backwards is refused, by the name of the field that was wrong.
     f.material.validate()?;
+    catalogue::check(
+        crate::foliage::BloomParams::CHECKS,
+        &f.bloom,
+        catalogue::Site::Bloom,
+    )?;
     f.traits.validate()?;
     catalogue::check(Family::CHECKS, &f, catalogue::Site::Age)?;
     Ok(f)

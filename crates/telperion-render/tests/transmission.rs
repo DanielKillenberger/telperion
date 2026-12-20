@@ -65,10 +65,11 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         let axis = vec4f(0.08/coord.x, 0, 0, 0.02);
         let shift = leaf_offset(axis, vec3f(0,0,1), coord.x, seed, amount);
         let fixed = leaf_offset(axis, vec3f(0,0,1), 0.0, seed, amount);
+        let palm = leaf_surface_curl(coord, seed, 0.55, amount, 0.62, 0.0);
         let tiny = leaf_surface_curl(coord, seed, 0.55, amount, 0.005, 0.0);
         let tilt = leaf_surface_curl_slopes(coord, seed, 0.55, amount, 0.005, 0.0,
             vec3f(0,0.08,0)/24.0, vec3f(0.02,0,0)/24.0, vec2f(1,0), vec2f(0,1));
-        result[44u+i] = vec4f(length(tiny*24.0-curl), length(tilt-slopes), leaf_senescence(0.5, amount, 0.25), tiny.x);
+        result[44u+i] = vec4f(length(tiny*24.0-curl) + length(palm-curl), length(tilt-slopes), leaf_tint(vec4f(0.5, 0.0, 0.0, amount), amount, 0.25), tiny.x);
         result[24u+i] = vec4f(curl, length(fixed));
         result[27u+i] = vec4f(slopes, shift.xy);
         let shaft = vec4f(-0.009,0.016,0.002,1556);
@@ -182,7 +183,8 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
 fn check_blades(rows: &[[f32; 4]]) {
     for (i, row) in rows[44..47].iter().enumerate() {
         assert!(row[0] < 1e-6 && row[1] < 1e-6 && row[3].abs() < 0.005);
-        let cpu = telperion_core::foliage::leaf_senescence(0.5, i as f32 * 0.5, 0.25);
+        let cpu =
+            telperion_core::foliage::leaf_senescence(0.5, i as f32 * 0.5, 0.25, i as f32 * 0.5);
         assert!((row[2] - cpu).abs() < 1e-6);
     }
     use telperion_materials::cpu::variation::{expansion, flex, pigment};

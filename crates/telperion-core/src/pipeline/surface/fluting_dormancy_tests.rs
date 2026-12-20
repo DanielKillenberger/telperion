@@ -100,7 +100,8 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         (Preset::WeepingWillow, 0x39e3519b9ca7f1db),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
         (Preset::DatePalm, 0xa703c15c6039581e),
-        (Preset::YoshinoCherry, 0x2d1e40969fdd3552),
+        // Spring foliage and blossom placement contribute to the mesh digest.
+        (Preset::YoshinoCherry, 0x55fd3dfa685f6a5c),
     ];
     let mut drifted = Vec::new();
     for (preset, expected_digest) in expected {

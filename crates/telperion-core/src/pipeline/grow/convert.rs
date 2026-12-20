@@ -199,8 +199,11 @@ impl SeasonPose {
         let expansion = ramp(p.budburst, 0.5);
         // A second persistent leaf cohort increasingly buffers the seasonal loss.
         let retained = (leaf_years - 1.).clamp(0., 1.);
-        let colouring =
-            (1. - retained) * ((tau - p.senescence) / p.senescence_duration).clamp(0., 1.);
+        let colouring = if retained == 1. {
+            0.
+        } else {
+            ((tau - p.senescence) / p.senescence_duration).clamp(0., 1.)
+        };
         let emergence = ramp(p.budburst, p.budburst + 0.10);
         Self {
             shoot_elong: ramp(p.budburst - 0.04, p.budburst + 0.14),

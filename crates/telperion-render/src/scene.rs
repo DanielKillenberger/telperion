@@ -169,7 +169,7 @@ pub struct Scene {
     stalk: [f32; 4],
     fruit_load: f32,
     /// Autumn progress, young-tissue flush and anthocyanin propensity.
-    pub(crate) phase: [f32; 3],
+    pub(crate) phase: [f32; 4],
     /// The organ mask (fn-217 M0): in the clay room, the flowers white and
     /// everything else black, unlit. An instrument, off in every picture.
     mask: bool,
@@ -446,7 +446,7 @@ impl Scene {
             reflection: Reflection::NONE,
             stalk: [0.0; 4],
             fruit_load: 0.,
-            phase: [0.; 3],
+            phase: [0.; 4],
             mask: false,
             section_roundness: 0.0,
             leaf_radius: 0.0,

@@ -160,11 +160,11 @@ fn vertex(
     );
     let offsets = vary(id);
     let phase = u.phenology;
-    var progress = 0.0;
-    if (!organ && phase.x > 0.0 && !leaf_withered(words)) {
-        progress = leaf_senescence(phase.x, leaf_sky_visibility(id), leaf_rotation(words.x)[1].x);
+    var tint = 0.0;
+    if (u.crown_shade.z <= 0.0 && (phase.x > 0.0 || phase.y > 0.0) && !leaf_withered(words)) {
+        tint = leaf_tint(phase, leaf_sky_visibility(id), leaf_rotation(words.x)[1].x);
     }
-    let fold = phase.y + smoothstep(0.62, 1.0, progress);
+    let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
     let coord = sheet_coord(template_uv, sheet, select(u.lichen_detail.z, 0.0, organ));
     let kind = coord.x;
     let stalk = kind < -0.5;
@@ -265,7 +265,7 @@ fn vertex(
     } else {
         crown_depth = depth_in_crown(placement[3].xyz);
     }
-    out.flush_seed = vec4f(shaft_seed(sheet, offsets), length(sheet.xyz), progress);
+    out.flush_seed = vec4f(shaft_seed(sheet, offsets), length(sheet.xyz), tint);
     out.leaf = vec4<f32>(offsets, crown_depth, leaf_draw_scale);
     out.mass = 0.0;
     out.withered = select(0.0, 1.0, leaf_withered(words) && !rachis);
@@ -396,7 +396,8 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     let dpdy_m = dpdy(in.mesh_pos);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
-    let progress = in.flush_seed.w;
+    let progress = max(in.flush_seed.w, 0.0);
+    let young = max(-in.flush_seed.w, 0.0);
     let dry = smoothstep(0.42, 0.92, progress);
     var curl_slope = vec2f(0.0);
     if (!flower && in.stalk < 0.5 && in.coord.x > 0.0) {
@@ -405,7 +406,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
             in.leaf.xy,
             u.leaf_detail.w,
             u.lichen_detail.z,
-            in.flush_seed.z, u.phenology.y + smoothstep(0.62, 1.0, progress),
+            in.flush_seed.z, young + smoothstep(0.62, 1.0, progress),
             dpdx_m,
             dpdy_m,
             dpdx_c,
@@ -433,7 +434,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
     pigment = leaf_flush(pigment, in.coord, in.flush_seed.xy, 1.0 - in.leaf.z,
         u.lichen_detail.w * select(1.0 - in.withered, 0.0, flower || in.stalk > 0.5));
     pigment = leaf_season(pigment, u.leaf_dead.rgb, 1.0 - in.leaf.z,
-        u.phenology.z, progress, u.phenology.y * select(1.0 - in.withered, 0.0, flower || in.stalk > 0.5));
+        u.phenology.z, progress, young);
     // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
     // healthy crowns (dormant on flowers, withered/autumn leaves, or zero-variation tests).
     let var_active = smoothstep(0.0, 0.02, abs(u.leaf_variation.y - u.leaf_variation.x) + abs(u.leaf_variation.w - u.leaf_variation.z));

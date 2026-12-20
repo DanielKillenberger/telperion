@@ -293,9 +293,7 @@
 /material/barkGrainStrength = 0.15
 /material/bladeGrainScale = 90.0
 /material/bladeGrainStrength = 0.3
-# fn-270 R5c: leaves "turn yellow in autumn" (RHS, Betula pendula):
-# "yellow", #ffff14 in the xkcd colour survey, as linear reflectance;
-# named, not measured.
+# Dry tissue after the autumn pigments have faded.
 /material/leafDeadRed = 0.24
 /material/leafDeadGreen = 0.095
 /material/leafDeadBlue = 0.025

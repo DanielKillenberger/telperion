@@ -1198,6 +1198,7 @@ fn first_lateral_and_relay_begin_at_vanishing_length() {
 mod old_tree;
 
 #[test]
+#[cfg(feature = "geometry")]
 fn cherry_blossoms_do_not_overwinter() {
     use crate::{mesh::GrowthSession, presets::Preset};
     let f = Preset::from_id("yoshino-cherry").unwrap().parameters();
@@ -1215,6 +1216,7 @@ fn cherry_blossoms_do_not_overwinter() {
 }
 
 #[test]
+#[cfg(feature = "geometry")]
 fn autumn_retains_exactly_the_still_living_packed_blades() {
     use crate::{mesh::GrowthSession, presets::Preset};
     let mut f = Preset::OregonWhiteOak.parameters();
@@ -1236,6 +1238,7 @@ fn autumn_retains_exactly_the_still_living_packed_blades() {
                     clock,
                     summer.sky_visibility_at(i),
                     axis as f32,
+                    0.,
                 );
                 (p < 1.).then_some(leaf)
             })
@@ -1248,5 +1251,63 @@ fn autumn_retains_exactly_the_still_living_packed_blades() {
         expected.sort_unstable();
         assert!(late.leaves == expected);
         previous = late.len();
+    }
+}
+
+#[test]
+fn nonflowering_trees_refuse_invalid_annual_rows_before_growth() {
+    let mut family = crate::presets::Preset::OregonWhiteOak.parameters();
+    for (key, value) in [
+        ("budburst", 0.5),
+        ("senescenceDuration", 0.),
+        ("anthocyanin", 5.),
+    ] {
+        #[cfg(feature = "json")]
+        {
+            let mut wire = crate::params::metadata(&family);
+            wire["bloom"][key] = value.into();
+            assert!(
+                matches!(crate::params::parse(&wire), Err(crate::Error::InvalidInput(name)) if name == key)
+            );
+        }
+        let old = family.bloom;
+        match key {
+            "budburst" => family.bloom.budburst = value,
+            "senescenceDuration" => family.bloom.senescence_duration = value,
+            _ => family.bloom.anthocyanin = value,
+        }
+        assert!(
+            matches!(crate::pipeline::GrowInput::of(&family), Err(crate::Error::InvalidInput(name)) if name == key)
+        );
+        family.bloom = old;
+    }
+}
+
+#[test]
+#[cfg(feature = "geometry")]
+fn persistent_cohort_stays_green_through_midwinter() {
+    use crate::{mesh::GrowthSession, presets::Preset};
+    let mut f = Preset::OregonWhiteOak.parameters();
+    f.age = 15.;
+    f.traits.wood.leaf_years = 1.5;
+    let mut session = GrowthSession::begin(f.clone()).unwrap();
+    session.grow_to(f.age).unwrap();
+    let summer = session.drawn(f.age).unwrap().foliage.instances.len();
+    for at in [14.4999, 14.5, 14.61] {
+        let leaves = session.drawn(at).unwrap().foliage.instances;
+        let [clock, _, _, retained] = f.leaf_phase(at);
+        assert!(
+            leaves.len() > summer / 4 && leaves.len() < summer * 3 / 4,
+            "winter {} of {summer}",
+            leaves.len()
+        );
+        for leaf in &leaves.leaves {
+            let axis = crate::pipeline::foliage::packed::rotation_columns(leaf[0])[1].x as f32;
+            assert!(crate::pipeline::foliage::persistent(axis, retained));
+            assert_eq!(
+                crate::foliage::leaf_senescence(clock, 1., axis, retained),
+                0.
+            );
+        }
     }
 }

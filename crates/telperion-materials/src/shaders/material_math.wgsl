@@ -694,6 +694,13 @@ fn leaf_senescence(clock: f32, sky: f32, axis_x: f32) -> f32 {
     return saturate((clock - delay) / 0.46);
 }
 
+// Signed phase in a single interpolant. A persistent blade neither
+// flushes with the new cohort nor takes on its autumn colour.
+fn leaf_tint(phase: vec4f, sky: f32, axis_x: f32) -> f32 {
+    if (phase.w >= 1.0 || saturate(0.5 + 0.5 * axis_x) < phase.w) { return 0.0; }
+    return leaf_senescence(phase.x, sky, axis_x) - phase.y;
+}
+
 fn leaf_season(rgb: vec3f, dead: vec3f, sky: f32, red: f32, progress: f32, young: f32) -> vec3f {
     let flush = rgb * vec3f(1.0 + 0.85 * young, 1.0 + 0.08 * young, 1.0 - 0.18 * young);
     let gold = vec3f(0.72, 0.40, 0.024);
@@ -720,8 +727,8 @@ fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32, amount: f32, spa
     }
     let s = clamp(coord.x, 0.0, 1.0);
     let v = clamp(coord.y, -1.0, 1.0);
-    let amp_long = 0.068 * (span / 0.12);
-    let amp_trans = 0.030 * (span / 0.12);
+    let amp_long = 0.068 * (min(span, 0.12) / 0.12);
+    let amp_trans = 0.030 * (min(span, 0.12) / 0.12);
 
     let r1 = clamp(seed.x, 0.0, 1.0);
     let r2 = clamp(seed.y, 0.0, 1.0);
