@@ -1196,3 +1196,14 @@ fn first_lateral_and_relay_begin_at_vanishing_length() {
 
 #[path = "old_tree_tests.rs"]
 mod old_tree;
+
+#[test]
+fn cherry_blossoms_do_not_overwinter() {
+    use crate::{mesh::GrowthSession, presets::Preset};
+    let f = Preset::from_id("yoshino-cherry").unwrap().parameters();
+    let mut session = GrowthSession::begin(f).unwrap();
+    session.grow_to(18.0).unwrap();
+    let flowers = |at| session.drawn(at).unwrap().organ.map_or(0, |o| o.instances.len());
+    assert!(flowers(18.0) > 0);
+    assert_eq!(flowers(17.74), 0, "winter blossom count");
+}
