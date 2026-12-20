@@ -133,11 +133,13 @@ impl ForestWindPool {
         mid: impl Iterator<Item = (usize, &'a [telperion_core::motion::MotionLimb])>,
     ) -> Result<Vec<(usize, u32, u32)>> {
         let mut ranges = Vec::with_capacity(entries.len());
-        let prev_static_len = self.static_limbs.len();
+        let mid_items: Vec<(usize, &'a [telperion_core::motion::MotionLimb])> = mid.collect();
+        let active_static: usize = mid_items.iter().map(|(_, j)| j.len()).sum();
+        let mut prev_static_len = self.static_limbs.len();
         let mut new_mid: Vec<(usize, &'a [telperion_core::motion::MotionLimb])> = Vec::new();
         let mut added_static: usize = 0;
 
-        for (id, joints) in mid {
+        for &(id, joints) in &mid_items {
             if let Some((base, count)) = self.mid_slots.get(id).copied().flatten() {
                 if count as usize == joints.len() {
                     ranges.push((id, base, count));
@@ -148,12 +150,32 @@ impl ForestWindPool {
             new_mid.push((id, joints));
         }
 
-        let next_static_len = prev_static_len.saturating_add(added_static);
         let dynamic_count: usize = entries
             .iter()
             .filter(|e| !e.poses.is_empty())
             .map(|e| e.poses.len() + e.compact.len())
             .sum();
+
+        // Compact away culled/inactive Mid trees before growing the GPU buffer
+        // so camera pans across a large valley never accumulate all trees forever.
+        let prospective_total = prev_static_len
+            .saturating_add(added_static)
+            .saturating_add(dynamic_count);
+        let prospective_bytes = (prospective_total as u64)
+            .checked_mul(LIMB_BYTES)
+            .unwrap_or(u64::MAX);
+        if prospective_bytes > self.limbs.size()
+            && active_static < prev_static_len.saturating_add(added_static)
+        {
+            self.static_limbs.clear();
+            self.mid_slots.clear();
+            ranges.clear();
+            new_mid = mid_items;
+            added_static = active_static;
+            prev_static_len = 0;
+        }
+
+        let next_static_len = prev_static_len.saturating_add(added_static);
         let total_limbs = next_static_len.saturating_add(dynamic_count);
         let total_bytes = (total_limbs as u64)
             .checked_mul(LIMB_BYTES)
@@ -412,6 +434,15 @@ mod tests {
             .sync_poses(&gpu, &hero, [(11, mid_b.as_slice())].into_iter())
             .unwrap();
         assert_eq!(r2, vec![(11, 4, 3), (0, 7, 2)]);
+        // Adding a new tree when inactive slots would force buffer growth compacts
+        // away the inactive tree instead of growing the GPU buffer unboundedly.
+        let size_before = pool.bytes();
+        let mid_c = [joint; 5];
+        let r_compact = pool
+            .sync_poses(&gpu, &hero, [(12, mid_c.as_slice())].into_iter())
+            .unwrap();
+        assert_eq!(r_compact, vec![(12, 0, 5), (0, 5, 2)]);
+        assert_eq!(pool.bytes(), size_before);
         // Invalidate resets static slots cleanly.
         pool.invalidate_mid();
         let r3 = pool

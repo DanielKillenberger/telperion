@@ -879,10 +879,24 @@ impl ForestRenderer {
             .collect();
         // Base trees keep their compact chain even when the Hero pool
         // is full. A resident page carries both arrays through the glide.
+        let pulsing = self.shadow.grid.pulsing(self.wind_time);
         let mut mid_blend = vec![0.; self.trees.len()];
         let mid = self.trees.iter().enumerate().filter_map(|(id, tree)| {
             let weight = influence(tree);
             if weight == 0. || self.hero_pool.get(id).is_some() || tree.mid_limbs.is_empty() {
+                return None;
+            }
+            // Wide cascade stays still under steady ambient wind, so culled trees
+            // outside the main view, planar mirror, and near cascade need no GPU
+            // Mid wind limbs until they enter an animated pass or a gust pulse fires.
+            let animated = !wide_shadow
+                || pulsing
+                || tiers[id] != ForestTier::Culled
+                || mirror.is_some_and(|(mt, _)| mt[id] != ForestTier::Culled)
+                || near
+                    .as_ref()
+                    .is_some_and(|(nl, _)| super::csm::intersects_near_frustum(tree.world_bounds, nl));
+            if !animated {
                 return None;
             }
             mid_blend[id] = weight;
