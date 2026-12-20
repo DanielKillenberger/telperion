@@ -401,8 +401,8 @@ impl ForestRenderer {
         );
 
         // 4. Both cascades use the same resident wood and leaf ranks.
-        let posed = self.shadow.grid.running(&world_row, self.wind_time)
-            || self.hero_pool.slots().any(|s| s.wind.contact_moved());
+        let contact_posed = self.hero_pool.slots().any(|s| s.wind.contact_moved());
+        let grid_pulsing = self.shadow.grid.pulsing(self.wind_time);
         let fruit: Vec<_> = heroes
             .iter()
             .copied()
@@ -428,7 +428,8 @@ impl ForestRenderer {
                 self.wind_revision,
                 self.wind_time,
                 &world_row,
-                posed,
+                contact_posed,
+                grid_pulsing,
                 light,
                 wide,
                 is_near,
@@ -527,6 +528,15 @@ impl ForestRenderer {
             self.wind_time,
             Some(forest_bounds),
         );
+        if let Err(err) = self.wind_pool.dispatch_mid_wind(
+            &self.gpu,
+            &mut encoder,
+            &self.gpu_table,
+            &self.shadow.grid,
+            self.shadow.grid.running(&world_row, self.wind_time),
+        ) {
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
+        }
         // 5. Compute passes: unified foliage selection + shadow/mirror packing (`sel_w`),
         // then unified wood curve tessellation (`srf_w`).
         self.record_selection_and_pack(&mut encoder, &lod, size, &heroes, map, near_map, sel_w);
@@ -878,14 +888,28 @@ impl ForestRenderer {
             .collect();
         // Base trees keep their compact chain even when the Hero pool
         // is full. A resident page carries both arrays through the glide.
+        let pulsing = self.shadow.grid.pulsing(self.wind_time);
         let mut mid_blend = vec![0.; self.trees.len()];
         let mid = self.trees.iter().enumerate().filter_map(|(id, tree)| {
             let weight = influence(tree);
             if weight == 0. || self.hero_pool.get(id).is_some() || tree.mid_limbs.is_empty() {
                 return None;
             }
+            // Wide cascade stays still under steady ambient wind, so culled trees
+            // outside the main view, planar mirror, and near cascade need no GPU
+            // Mid wind limbs until they enter an animated pass or a gust pulse fires.
+            let animated = !wide_shadow
+                || pulsing
+                || tiers[id] != ForestTier::Culled
+                || mirror.is_some_and(|(mt, _)| mt[id] != ForestTier::Culled)
+                || near.as_ref().is_some_and(|(nl, _)| {
+                    super::csm::intersects_near_frustum(tree.world_bounds, nl)
+                });
+            if !animated {
+                return None;
+            }
             mid_blend[id] = weight;
-            Some((id, tree.mid_limbs.as_slice()))
+            Some((id, weight, tree.mid_limbs.as_slice()))
         });
         match self.wind_pool.sync_poses(&self.gpu, &wind_entries, mid) {
             Ok(ranges) => {

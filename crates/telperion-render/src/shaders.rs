@@ -303,6 +303,11 @@ pub(crate) fn forest_shadow() -> String {
     )
 }
 
+/// Pre-evaluates Mid-tier wind joint chains once per joint on the GPU (`wind_pool.rs`).
+pub(crate) fn forest_mid_wind() -> String {
+    format!("{WIND}\n{}", include_str!("shaders/forest_mid_wind.wgsl"))
+}
+
 /// The forest floor's instanced undergrowth, lit like the ground (fn-393).
 pub(crate) fn forest_undergrowth() -> String {
     lit(include_str!("shaders/forest_undergrowth.wgsl"))
@@ -397,6 +402,7 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
             "wind grid",
             include_str!("shaders/wind_grid.wgsl").to_owned(),
         ),
+        ("forest mid wind", forest_mid_wind()),
         ("forest terrain", forest_terrain()),
         ("forest sky", forest_sky()),
         ("forest undergrowth", forest_undergrowth()),

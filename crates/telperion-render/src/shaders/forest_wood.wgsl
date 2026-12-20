@@ -156,7 +156,8 @@ fn vertex(
     var world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;
     let world_nrm = forest_rotate_y(local_nrm, sin_y, cos_y);
     let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
-    if (!is_clay() && radius>0.0 && max(radius,charts.parent.z)>0.025) {
+    let eye_delta = u.eye.xyz - world_pos;
+    if (!is_clay() && radius>0.0 && max(radius,charts.parent.z)>0.025 && dot(eye_delta, eye_delta) < 5.5225) {
         let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
         // Keep a felled tree's positive-radius bark rim strictly coincident with
         // its negative-radius cut-face ring by fading displacement to 0 at the cut plane.
@@ -202,8 +203,75 @@ fn vertex(
     return out;
 }
 
+struct DepthVarying {
+    @builtin(position) @invariant clip: vec4<f32>,
+    @location(0) @interpolate(flat) fade: f32,
+};
+
+@vertex
+fn depth_vertex(
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) raw_coord: vec2<f32>,
+    @location(3) raw_radius: f32,
+    @location(4) limb: u32,
+    @location(5) local_limb: u32,
+) -> DepthVarying {
+    let charts = bark_charts(raw_coord, raw_radius);
+    let radius = charts.child.z;
+    let tree_id = limb;
+    let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
+    var local_pos = position;
+    var local_nrm = normal;
+    let limb_id = local_limb & 0xFFFFu;
+    let felled = fell_turns(position.y, local_limb, tree.fell);
+    if (felled) {
+        local_pos = fell_point(position, tree.fell);
+        local_nrm = fell_direction(normal, tree.fell);
+    } else if (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0 || u.wind.z > 0.0) {
+        let xform = forest_wind(position, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
+            tree.sin_cos_mat_h.w, tree.wind_sway.xyw, tree.wind_meta.xyz,
+            limb_id, select(CURVE_OWNER, BASE_OWNER, all(u.wind_frame.zw == vec2f(0.0))), false);
+        local_pos = xform.pos;
+        local_nrm = qrot(xform.rot, normal);
+    }
+    let sin_y = tree.sin_cos_mat_h.x;
+    let cos_y = tree.sin_cos_mat_h.y;
+    var world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;
+    let world_nrm = forest_rotate_y(local_nrm, sin_y, cos_y);
+    let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
+    let eye_delta = u.eye.xyz - world_pos;
+    if (!is_clay() && radius>0.0 && max(radius,charts.parent.z)>0.025 && dot(eye_delta, eye_delta) < 5.5225) {
+        let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
+        let cut_fade = select(
+            1.0,
+            smoothstep(0.005, 0.08, abs(position.y - tree.fell.w)),
+            tree.fell.w > 0.0,
+        );
+        if (cut_fade > 0.0) {
+            var displaced = displace(world_pos, world_nrm, position, charts.child, mat);
+            if (charts.share > 0.0) {
+                displaced = mix(displaced, displace(world_pos, world_nrm, position, charts.parent, mat), charts.share);
+            }
+            world_pos = mix(world_pos, displaced, cut_fade);
+        }
+    }
+    let slot = carving_slot(tree_id);
+    if (slot != CARVING_NONE && !is_clay()) {
+        world_pos += world_nrm * carved_offset(slot, position, radius);
+    }
+    return DepthVarying(u.view_projection * vec4<f32>(world_pos, 1.0), tree.pos_yaw.w);
+}
+
 @fragment
 fn depth_only() {}
+
+@fragment
+fn depth_fade_only(in: DepthVarying) {
+    if (mid_fade_discard(in.clip, in.fade)) {
+        discard;
+    }
+}
 
 @fragment
 fn depth_fade(in: Varying) {

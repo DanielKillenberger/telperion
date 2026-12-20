@@ -182,20 +182,24 @@ impl ShadowState {
         wind_revision: u64,
         wind_time: f32,
         row: &SceneRow,
-        posed: bool,
+        contact_posed: bool,
+        grid_pulsing: bool,
         light: Light,
         wide: bool,
         near: bool,
     ) -> bool {
-        // A contact moving a hero's limbs in calm moves its casters with the
-        // wind clock as wind does (`posed`).
-        let wind = ((!wide && row.wind_strength > 0.0) || posed).then_some((
-            wind_revision,
-            wind_time,
-            row.wind_direction,
-            row.wind_strength,
-            row.wind_gust,
-        ));
+        // The wide cascade stays still and cached under steady ambient wind
+        // (its ~20 cm texels hide gentle sway while near cascade animates
+        // close shadows); only an explicit gust pulse (`grid_pulsing`) animates
+        // wide casters. Tight/near passes follow wind, pulses and contact pushes.
+        let wind = (grid_pulsing || (!wide && (row.wind_strength > 0.0 || contact_posed)))
+            .then_some((
+                wind_revision,
+                wind_time,
+                row.wind_direction,
+                row.wind_strength,
+                row.wind_gust,
+            ));
         let casters = trees
             .iter()
             .zip(rows)
@@ -433,5 +437,122 @@ mod tests {
         assert_eq!(caster_motion(Some((3, 1.5, 35.0, 0.6, 0.5))), 0.6);
         assert_eq!(caster_motion(Some((3, 1.5, 35.0, 0.0, 0.5))), -1.0);
         assert_eq!(caster_motion(None), 0.0);
+    }
+
+    #[test]
+    fn wide_cascade_stays_cached_under_steady_wind_but_redraws_on_pulse() {
+        let mut wide = ShadowState::new();
+        let mut near = ShadowState::new();
+        let windy = SceneRow {
+            wind_strength: 0.4,
+            wind_direction: 30.0,
+            wind_gust: 0.5,
+            ..Default::default()
+        };
+        let light = crate::shadow::light(&windy, &[]);
+        // First draw builds both cascades.
+        assert!(wide.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            1,
+            1.0,
+            &windy,
+            false,
+            false,
+            light,
+            true,
+            false
+        ));
+        assert!(near.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            1,
+            1.0,
+            &windy,
+            false,
+            false,
+            light,
+            false,
+            true
+        ));
+        // Advancing steady ambient wind keeps wide cached and redraws near.
+        assert!(!wide.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            2,
+            1.02,
+            &windy,
+            false,
+            false,
+            light,
+            true,
+            false
+        ));
+        assert!(wide.cached());
+        assert!(near.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            2,
+            1.02,
+            &windy,
+            false,
+            false,
+            light,
+            false,
+            true
+        ));
+        // An active emitter pulse invalidates the wide cascade, then re-caches once expired.
+        assert!(wide.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            3,
+            1.04,
+            &windy,
+            false,
+            true,
+            light,
+            true,
+            false
+        ));
+        assert!(!wide.cached());
+        assert!(wide.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            4,
+            4.10,
+            &windy,
+            false,
+            false,
+            light,
+            true,
+            false
+        ));
+        assert!(!wide.plan(
+            &[],
+            &[],
+            &[],
+            1,
+            5,
+            4.12,
+            &windy,
+            false,
+            false,
+            light,
+            true,
+            false
+        ));
+        assert!(wide.cached());
     }
 }

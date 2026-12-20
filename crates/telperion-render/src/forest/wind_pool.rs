@@ -3,9 +3,10 @@
 //! `forest_foliage.wgsl`, and `forest_shadow.wgsl` via `wind.wgsl`.
 
 use crate::{
-    buffer::{Owned, Region},
+    buffer::{self, Held, Owned, Region},
     device::{Gpu, RenderError, Result},
-    wind::{Limb, LimbPose, TwigPose},
+    forest::gpu_table::ForestGpuTable,
+    wind::{grid::Grid, Limb, LimbPose, TwigPose},
 };
 
 const LIMB_BYTES: u64 = size_of::<Limb>() as u64;
@@ -78,9 +79,21 @@ pub(super) struct HeroWind<'a> {
     pub base_curve: bool,
 }
 
-/// One GPU buffer for animated Hero poses and static Mid joints.
+/// One GPU buffer for static Mid joints (persistent prefix) and animated Hero
+/// poses (appended dynamic tail). Keeping static Mid joints resident avoids
+/// rebuilding and uploading tens of megabytes of unchanging joints every frame.
 pub(crate) struct ForestWindPool {
-    cpu_limbs: Vec<Limb>,
+    static_limbs: Vec<Limb>,
+    mid_slots: Vec<Option<(u32, u32)>>,
+    dynamic_limbs: Vec<Limb>,
+    uploaded_dynamic: Vec<u8>,
+    uploaded_dynamic_offset: u64,
+    mid_jobs: Vec<[u32; 4]>,
+    uploaded_jobs: Vec<u8>,
+    jobs_buf: Option<Held>,
+    jobs_gen: u64,
+    mid_pipeline: wgpu::ComputePipeline,
+    mid_group: Option<((u64, u64, u64), wgpu::BindGroup)>,
     limbs: Owned,
     organ_group: wgpu::BindGroup,
     generation: u64,
@@ -96,8 +109,30 @@ impl ForestWindPool {
             .min(gpu.device.limits().max_storage_buffer_binding_size)
             & !3;
         let limbs = create_limbs_buffer(gpu, &[Limb::IDENTITY]);
+        let module =
+            crate::shaders::module(gpu, "forest mid wind", crate::shaders::forest_mid_wind());
+        let mid_pipeline = gpu
+            .device
+            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("forest mid wind"),
+                layout: None,
+                module: &module,
+                entry_point: Some("eval_mid_joints"),
+                compilation_options: Default::default(),
+                cache: None,
+            });
         Self {
-            cpu_limbs: vec![Limb::IDENTITY],
+            static_limbs: Vec::new(),
+            mid_slots: Vec::new(),
+            dynamic_limbs: Vec::new(),
+            uploaded_dynamic: Vec::new(),
+            uploaded_dynamic_offset: u64::MAX,
+            mid_jobs: Vec::new(),
+            uploaded_jobs: Vec::new(),
+            jobs_buf: None,
+            jobs_gen: 0,
+            mid_pipeline,
+            mid_group: None,
             organ_group: organ_group(gpu, &limbs),
             limbs,
             generation: 1,
@@ -105,16 +140,107 @@ impl ForestWindPool {
         }
     }
 
-    /// Packs every active `(tree_id, poses, twigs)` entry contiguously into the
-    /// shared GPU limb buffer and returns `(tree_id, limb_base, limb_count)` offsets.
+    /// Drops cached static Mid joints after an existing tree's skeleton changes.
+    pub(crate) fn invalidate_mid(&mut self) {
+        self.static_limbs.clear();
+        self.mid_slots.clear();
+        self.uploaded_dynamic.clear();
+        self.uploaded_dynamic_offset = u64::MAX;
+        self.mid_jobs.clear();
+        self.uploaded_jobs.clear();
+    }
+
+    /// Packs every active `(tree_id, poses, twigs)` entry and ensures every
+    /// active static Mid tree is resident in the shared GPU limb buffer,
+    /// returning `(tree_id, limb_base, limb_count)` offsets.
     pub(crate) fn sync_poses<'a>(
         &mut self,
         gpu: &Gpu,
         entries: &[HeroWind<'_>],
-        mid: impl Iterator<Item = (usize, &'a [telperion_core::motion::MotionLimb])>,
+        mid: impl Iterator<Item = (usize, f32, &'a [telperion_core::motion::MotionLimb])>,
     ) -> Result<Vec<(usize, u32, u32)>> {
-        self.cpu_limbs.clear();
         let mut ranges = Vec::with_capacity(entries.len());
+        let mid_items: Vec<(usize, f32, &'a [telperion_core::motion::MotionLimb])> = mid.collect();
+        let active_static: usize = mid_items.iter().map(|(_, _, j)| j.len()).sum();
+        let mut prev_static_len = self.static_limbs.len();
+        let mut new_mid: Vec<(usize, f32, &'a [telperion_core::motion::MotionLimb])> = Vec::new();
+        let mut added_static: usize = 0;
+
+        self.mid_jobs.clear();
+        self.mid_jobs.push([0; 4]); // Header: [count, 0, 0, 0]
+
+        for &(id, weight, joints) in &mid_items {
+            if let Some((base, count)) = self.mid_slots.get(id).copied().flatten() {
+                if count as usize == joints.len() {
+                    ranges.push((id, base, count));
+                    if weight > 0.0 && count > 0 {
+                        self.mid_jobs
+                            .push([base, count, id as u32, weight.to_bits()]);
+                    }
+                    continue;
+                }
+            }
+            added_static = added_static.saturating_add(joints.len());
+            new_mid.push((id, weight, joints));
+        }
+
+        let dynamic_count: usize = entries
+            .iter()
+            .filter(|e| !e.poses.is_empty())
+            .map(|e| e.poses.len() + e.compact.len())
+            .sum();
+
+        // Compact away culled/inactive Mid trees before growing the GPU buffer
+        // so camera pans across a large valley never accumulate all trees forever.
+        let prospective_total = prev_static_len
+            .saturating_add(added_static)
+            .saturating_add(dynamic_count);
+        let prospective_bytes = (prospective_total as u64)
+            .checked_mul(LIMB_BYTES)
+            .unwrap_or(u64::MAX);
+        if prospective_bytes > self.limbs.size()
+            && active_static < prev_static_len.saturating_add(added_static)
+        {
+            self.static_limbs.clear();
+            self.mid_slots.clear();
+            ranges.clear();
+            self.mid_jobs.truncate(1);
+            new_mid = mid_items;
+            added_static = active_static;
+            prev_static_len = 0;
+        }
+
+        let next_static_len = prev_static_len.saturating_add(added_static);
+        let total_limbs = next_static_len.saturating_add(dynamic_count);
+        let total_bytes = (total_limbs as u64)
+            .checked_mul(LIMB_BYTES)
+            .unwrap_or(u64::MAX);
+        if total_limbs > u32::MAX as usize || total_bytes > self.hard_limit {
+            return Err(RenderError::Oversize {
+                buffer: "forest wind limbs",
+                bytes: total_bytes,
+                limit: self.hard_limit,
+            });
+        }
+
+        for (id, weight, joints) in new_mid {
+            let base = self.static_limbs.len() as u32;
+            let count = joints.len() as u32;
+            self.static_limbs
+                .extend(joints.iter().map(|j| Limb::joint(j, joints.len())));
+            if self.mid_slots.len() <= id {
+                self.mid_slots.resize(id + 1, None);
+            }
+            self.mid_slots[id] = Some((base, count));
+            ranges.push((id, base, count));
+            if weight > 0.0 && count > 0 {
+                self.mid_jobs
+                    .push([base, count, id as u32, weight.to_bits()]);
+            }
+        }
+
+        self.dynamic_limbs.clear();
+        self.dynamic_limbs.reserve(dynamic_count);
         for &HeroWind {
             id: tree_id,
             poses,
@@ -128,60 +254,53 @@ impl ForestWindPool {
             if poses.is_empty() {
                 continue;
             }
-            let base = u32::try_from(self.cpu_limbs.len()).map_err(|_| RenderError::Oversize {
-                buffer: "forest wind limbs",
-                bytes: (self.cpu_limbs.len() as u64).saturating_mul(LIMB_BYTES),
-                limit: self.hard_limit,
-            })?;
-            let count = u32::try_from(poses.len()).map_err(|_| RenderError::Oversize {
-                buffer: "forest wind limbs",
-                bytes: (poses.len() as u64).saturating_mul(LIMB_BYTES),
-                limit: self.hard_limit,
-            })?;
-            let next_bytes = (self.cpu_limbs.len() as u64 + (poses.len() + compact.len()) as u64)
-                .checked_mul(LIMB_BYTES)
-                .unwrap_or(u64::MAX);
-            if next_bytes > self.hard_limit {
-                return Err(RenderError::Oversize {
-                    buffer: "forest wind limbs",
-                    bytes: next_bytes,
-                    limit: self.hard_limit,
-                });
-            }
-            self.cpu_limbs.extend(Limb::pair(poses, twigs));
+            let local_base = self.dynamic_limbs.len();
+            let base = (next_static_len + local_base) as u32;
+            let count = poses.len() as u32;
+            self.dynamic_limbs.extend(Limb::pair(poses, twigs));
             let page = if base_curve { -1. } else { 1. };
-            for (row, &owner) in self.cpu_limbs[base as usize..].iter_mut().zip(&map.to_mid) {
+            for (row, &owner) in self.dynamic_limbs[local_base..].iter_mut().zip(&map.to_mid) {
                 row.set_mid(owner, page * compact.len() as f32);
             }
-            self.cpu_limbs
+            let compact_base = base + count;
+            self.dynamic_limbs
                 .extend(compact.iter().zip(&map.to_hero).map(|(j, &owner)| {
                     let mut row = Limb::joint(j, compact.len());
                     row.set_caster_owner(owner);
                     row
                 }));
-            let joints = &mut self.cpu_limbs[base as usize + poses.len()..];
+            let joints = &mut self.dynamic_limbs[local_base + poses.len()..];
             Limb::set_mid_weight(joints, weight);
+            if weight > 0.0 && !compact.is_empty() {
+                self.mid_jobs.push([
+                    compact_base,
+                    compact.len() as u32,
+                    tree_id as u32,
+                    weight.to_bits(),
+                ]);
+            }
             ranges.push((tree_id, base, count));
         }
-        for (id, joints) in mid {
-            let base = self.cpu_limbs.len();
-            let bytes = (base + joints.len()) as u64 * LIMB_BYTES;
-            if bytes > self.hard_limit {
-                return Err(RenderError::Oversize {
-                    buffer: "forest wind limbs",
-                    bytes,
-                    limit: self.hard_limit,
-                });
-            }
-            self.cpu_limbs
-                .extend(joints.iter().map(|j| Limb::joint(j, joints.len())));
-            ranges.push((id, base as u32, joints.len() as u32));
+
+        let job_count = (self.mid_jobs.len() - 1) as u32;
+        self.mid_jobs[0][0] = job_count;
+        if job_count == 0 {
+            self.mid_jobs.clear();
         }
-        if self.cpu_limbs.is_empty() {
+
+        if total_limbs == 0 {
             return Ok(ranges);
         }
-        let bytes: &[u8] = bytemuck::cast_slice(&self.cpu_limbs);
-        let needed = (bytes.len() as u64).max(LIMB_BYTES).div_ceil(4) * 4;
+
+        let needed = total_bytes.max(LIMB_BYTES).div_ceil(4) * 4;
+        let mut reallocated = false;
+        let limbs_usage = if cfg!(test) {
+            wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::COPY_DST
+                | wgpu::BufferUsages::COPY_SRC
+        } else {
+            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST
+        };
         if needed > self.limbs.size() {
             let alloc = Region::capacity_for(needed)
                 .min(self.hard_limit)
@@ -191,24 +310,137 @@ impl ForestWindPool {
                 &wgpu::BufferDescriptor {
                     label: Some("forest wind limbs"),
                     size: alloc,
-                    usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                    usage: limbs_usage,
                     mapped_at_creation: false,
                 },
             );
             self.organ_group = organ_group(gpu, &self.limbs);
             self.generation = self.generation.wrapping_add(1);
+            reallocated = true;
         }
-        gpu.queue.write_buffer(&self.limbs, 0, bytes);
+
+        let static_wrote = reallocated || self.static_limbs.len() > prev_static_len;
+        if reallocated {
+            if !self.static_limbs.is_empty() {
+                gpu.queue
+                    .write_buffer(&self.limbs, 0, bytemuck::cast_slice(&self.static_limbs));
+            }
+        } else if self.static_limbs.len() > prev_static_len {
+            let offset = prev_static_len as u64 * LIMB_BYTES;
+            gpu.queue.write_buffer(
+                &self.limbs,
+                offset,
+                bytemuck::cast_slice(&self.static_limbs[prev_static_len..]),
+            );
+        }
+
+        let dyn_offset = self.static_limbs.len() as u64 * LIMB_BYTES;
+        let dyn_bytes: &[u8] = bytemuck::cast_slice(&self.dynamic_limbs);
+        // Any static write or empty dynamic frame invalidates the cached dynamic
+        // tail so a later compaction restoring the same offset cannot skip uploading.
+        if static_wrote || dyn_bytes.is_empty() {
+            self.uploaded_dynamic.clear();
+            self.uploaded_dynamic_offset = u64::MAX;
+        }
+        if !dyn_bytes.is_empty()
+            && (self.uploaded_dynamic_offset != dyn_offset
+                || self.uploaded_dynamic.as_slice() != dyn_bytes)
+        {
+            gpu.queue.write_buffer(&self.limbs, dyn_offset, dyn_bytes);
+            self.uploaded_dynamic.clear();
+            self.uploaded_dynamic.extend_from_slice(dyn_bytes);
+            self.uploaded_dynamic_offset = dyn_offset;
+        }
         Ok(ranges)
     }
 
+    /// Evaluates every active Mid joint chain once on the GPU right after
+    /// `wind_grid` so all vertex passes read composed `(base_world, base_quat)` in O(1).
+    pub(crate) fn dispatch_mid_wind(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        gpu_table: &ForestGpuTable,
+        grid: &Grid,
+        wind_running: bool,
+    ) -> Result<()> {
+        if !wind_running || self.mid_jobs.len() <= 1 {
+            return Ok(());
+        }
+        let Some(trees_buf) = gpu_table.trees_buffer() else {
+            return Ok(());
+        };
+        let jobs_bytes: &[u8] = bytemuck::cast_slice(&self.mid_jobs);
+        let prev_cap = self.jobs_buf.as_ref().map(|h| h.region().capacity());
+        if self.jobs_buf.is_none() || self.uploaded_jobs.as_slice() != jobs_bytes {
+            buffer::write_clamped(
+                gpu,
+                &mut self.jobs_buf,
+                "forest mid wind jobs",
+                wgpu::BufferUsages::STORAGE,
+                jobs_bytes,
+                self.hard_limit,
+            )?;
+            self.uploaded_jobs.clear();
+            self.uploaded_jobs.extend_from_slice(jobs_bytes);
+            if self.jobs_buf.as_ref().map(|h| h.region().capacity()) != prev_cap {
+                self.jobs_gen = self.jobs_gen.wrapping_add(1);
+            }
+        }
+        let Some(jobs_buf) = self.jobs_buf.as_ref().map(Held::buffer) else {
+            return Ok(());
+        };
+        let key = (gpu_table.generations().0, self.jobs_gen, self.generation);
+        if self.mid_group.as_ref().is_none_or(|(k, _)| *k != key) {
+            let [domain, field, sampler] = grid.bindings.entries();
+            let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("forest mid wind"),
+                layout: &self.mid_pipeline.get_bind_group_layout(0),
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: trees_buf.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: jobs_buf.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: self.limbs.as_entire_binding(),
+                    },
+                    domain,
+                    field,
+                    sampler,
+                ],
+            });
+            self.mid_group = Some((key, group));
+        }
+        let job_count = self.mid_jobs[0][0];
+        let groups = job_count.div_ceil(64);
+        let Some((_, group)) = self.mid_group.as_ref() else {
+            return Ok(());
+        };
+        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("forest mid wind"),
+            timestamp_writes: None,
+        });
+        pass.set_pipeline(&self.mid_pipeline);
+        pass.set_bind_group(0, group, &[]);
+        pass.dispatch_workgroups(groups, 1, 1);
+        Ok(())
+    }
+
     pub(crate) fn clear(&mut self, gpu: &Gpu) {
-        self.cpu_limbs.clear();
-        self.cpu_limbs.push(Limb::IDENTITY);
-        let bytes: &[u8] = bytemuck::cast_slice(&self.cpu_limbs);
+        self.invalidate_mid();
+        self.mid_group = None;
+        self.dynamic_limbs.clear();
+        self.dynamic_limbs.push(Limb::IDENTITY);
+        let bytes: &[u8] = bytemuck::cast_slice(&self.dynamic_limbs);
         if bytes.len() as u64 <= self.limbs.size() {
             gpu.queue.write_buffer(&self.limbs, 0, bytes);
         }
+        self.dynamic_limbs.clear();
     }
 
     pub fn organ_group(&self) -> &wgpu::BindGroup {
@@ -224,7 +456,7 @@ impl ForestWindPool {
     }
 
     pub(crate) fn bytes(&self) -> u64 {
-        self.limbs.size()
+        self.limbs.size() + self.jobs_buf.as_ref().map_or(0, |h| h.buffer().size())
     }
 }
 
@@ -235,12 +467,17 @@ fn organ_group(gpu: &Gpu, limbs: &Owned) -> wgpu::BindGroup {
 fn create_limbs_buffer(gpu: &Gpu, initial: &[Limb]) -> Owned {
     let bytes: &[u8] = bytemuck::cast_slice(initial);
     let size = (bytes.len() as u64).max(LIMB_BYTES).div_ceil(4) * 4;
+    let usage = if cfg!(test) {
+        wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC
+    } else {
+        wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST
+    };
     let buf = Owned::create(
         gpu,
         &wgpu::BufferDescriptor {
             label: Some("forest wind limbs"),
             size,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            usage,
             mapped_at_creation: false,
         },
     );
@@ -303,5 +540,155 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn static_mid_limbs_stay_resident_at_stable_offsets_across_frames() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let mut pool = ForestWindPool::new(&gpu);
+        let joint = telperion_core::motion::MotionLimb {
+            pivot: [0.0, 0.0, 0.0],
+            tip: [0.0, 2.0, 0.0],
+            parent: u32::MAX,
+            run: 0,
+            radius: 0.2,
+            compliance: 0.1,
+            frequency: 1.0,
+            phase: 0.0,
+        };
+        let mid_a = [joint; 4];
+        let mid_b = [joint; 3];
+        let p0 = [LimbPose::IDENTITY; 2];
+        let twigs = [TwigPose::default(); 2];
+        let hero = [HeroWind {
+            id: 0,
+            poses: &p0,
+            twigs: &twigs,
+            compact: &[],
+            map: &JointMap::default(),
+            weight: 0.0,
+            base_curve: false,
+        }];
+        let r1 = pool
+            .sync_poses(
+                &gpu,
+                &hero,
+                [(10, 0.5, mid_a.as_slice()), (11, 0.5, mid_b.as_slice())].into_iter(),
+            )
+            .unwrap();
+        assert_eq!(r1, vec![(10, 0, 4), (11, 4, 3), (0, 7, 2)]);
+        // Subsequent frame with only tree 11 visible keeps tree 11 at its exact
+        // resident offset and places Hero poses right after the static prefix.
+        let r2 = pool
+            .sync_poses(&gpu, &hero, [(11, 0.5, mid_b.as_slice())].into_iter())
+            .unwrap();
+        assert_eq!(r2, vec![(11, 4, 3), (0, 7, 2)]);
+        // Adding a new tree when inactive slots would force buffer growth compacts
+        // away the inactive tree instead of growing the GPU buffer unboundedly.
+        let size_before = pool.bytes();
+        let mid_c = [joint; 5];
+        let r_compact = pool
+            .sync_poses(&gpu, &hero, [(12, 0.5, mid_c.as_slice())].into_iter())
+            .unwrap();
+        assert_eq!(r_compact, vec![(12, 0, 5), (0, 5, 2)]);
+        assert_eq!(pool.bytes(), size_before);
+        // Invalidate resets static slots cleanly.
+        pool.invalidate_mid();
+        let r3 = pool
+            .sync_poses(&gpu, &hero, [(11, 0.5, mid_b.as_slice())].into_iter())
+            .unwrap();
+        assert_eq!(r3, vec![(11, 0, 3), (0, 3, 2)]);
+    }
+
+    #[test]
+    fn dynamic_tail_reuploads_after_static_overwrite_and_compaction() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let mut pool = ForestWindPool::new(&gpu);
+        let joint = telperion_core::motion::MotionLimb {
+            pivot: [0.0, 1.5, 0.0],
+            tip: [0.0, 3.5, 0.0],
+            parent: u32::MAX,
+            run: 0,
+            radius: 0.2,
+            compliance: 0.1,
+            frequency: 1.0,
+            phase: 0.0,
+        };
+        let mid_a = [joint; 4];
+        let mid_b = [joint; 3];
+        let mid_c = [joint; 4];
+        let mut hero_pose = LimbPose::IDENTITY;
+        hero_pose.base_world = [1.25, 2.5, -3.75, 0.5];
+        let poses = [hero_pose; 2];
+        let twigs = [TwigPose::default(); 2];
+        let hero = [HeroWind {
+            id: 0,
+            poses: &poses,
+            twigs: &twigs,
+            compact: &[],
+            map: &JointMap::default(),
+            weight: 0.0,
+            base_curve: false,
+        }];
+
+        // Frame 1: static [0..4) + Hero dynamic [4..6).
+        let r1 = pool
+            .sync_poses(&gpu, &hero, [(10, 0.5, mid_a.as_slice())].into_iter())
+            .unwrap();
+        assert_eq!(r1, vec![(10, 0, 4), (0, 4, 2)]);
+        let cap_before = pool.bytes();
+
+        // Frame 2: Hero disappears, new Mid tree 11 appends into [4..7), overwriting [4..6).
+        let r2 = pool
+            .sync_poses(
+                &gpu,
+                &[],
+                [(10, 0.5, mid_a.as_slice()), (11, 0.5, mid_b.as_slice())].into_iter(),
+            )
+            .unwrap();
+        assert_eq!(r2, vec![(10, 0, 4), (11, 4, 3)]);
+        assert_eq!(pool.bytes(), cap_before);
+
+        // Frame 3: Compaction drops trees 10 & 11, placing tree 12 in [0..4) and
+        // identical Hero bytes back at [4..6) — must NOT skip re-uploading Hero!
+        let r3 = pool
+            .sync_poses(&gpu, &hero, [(12, 0.5, mid_c.as_slice())].into_iter())
+            .unwrap();
+        assert_eq!(r3, vec![(12, 0, 4), (0, 4, 2)]);
+
+        // Read back GPU slots [4..6) and confirm Hero pose bytes (not static joints).
+        let staging = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("wind_pool readback"),
+            size: 6 * LIMB_BYTES,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut encoder = gpu.encoder(&Default::default());
+        encoder.copy_buffer_to_buffer(pool.limbs_buffer(), 0, &staging, 0, 6 * LIMB_BYTES);
+        gpu.submit([encoder.finish()]);
+        let slice = staging.slice(..);
+        let (tx, rx) = std::sync::mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
+        let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        rx.recv().unwrap().unwrap();
+        let raw = slice.get_mapped_range().expect("mapped readback buffer");
+        let gpu_limbs: &[Limb] = bytemuck::cast_slice(&raw);
+        let expected_hero: Vec<Limb> = Limb::pair(&poses, &twigs).collect();
+        assert_eq!(
+            bytemuck::bytes_of(&gpu_limbs[4]),
+            bytemuck::bytes_of(&expected_hero[0]),
+            "Hero slot [4] must be re-uploaded after static overwrite + compaction"
+        );
+        assert_eq!(
+            bytemuck::bytes_of(&gpu_limbs[5]),
+            bytemuck::bytes_of(&expected_hero[1]),
+            "Hero slot [5] must be re-uploaded after static overwrite + compaction"
+        );
     }
 }

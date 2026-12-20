@@ -141,6 +141,10 @@ pub(crate) struct PlanInput {
     /// quantised against grows the wood's extent by.
     #[cfg(feature = "geometry")]
     pub(crate) reach: Result<Reach>,
+    /// Unperturbed species traits for canonical foliage spray assembly so
+    /// trees of the same species share one `ElementBucket` across seeds.
+    #[cfg(feature = "geometry")]
+    pub(crate) traits: crate::pipeline::grow::Traits,
 }
 
 /// The rings and the wood swept on them.
@@ -252,6 +256,8 @@ impl Inputs {
                         canopy,
                     )
                 }),
+                #[cfg(feature = "geometry")]
+                traits: family.traits.to_traits(),
             },
             #[cfg(feature = "geometry")]
             surface: SurfaceInput {

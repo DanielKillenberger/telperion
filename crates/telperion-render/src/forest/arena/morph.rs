@@ -201,7 +201,10 @@ pub(crate) fn build_morph_bundle(
 
                 let min_v = comp.iter().copied().min().unwrap_or(0);
                 let shift = min_v.saturating_sub(base_sec_min);
+                let has_blade_uv =
+                    coords.len() < 2 * v_count || comp.iter().any(|&u| coords[u * 2].abs() > 1e-6);
                 let fits_shifted = valid_base_sections
+                    && has_blade_uv
                     && min_v >= base_sec_min
                     && base_sec_max + shift <= v_count
                     && comp_kept
@@ -227,13 +230,24 @@ pub(crate) fn build_morph_bundle(
                     );
                 } else {
                     collapse_component_inferred_sections(
-                        positions, normals, coords, &comp, &is_kept, &mut map,
+                        positions, normals, coords, cur_slice, &comp, &is_kept, &mut map,
                     );
                 }
             }
         }
-        for &dst in &map {
-            targets.push(target_of(positions, normals, dst));
+        for (v, &dst) in map.iter().enumerate() {
+            let mut t = target_of(positions, normals, dst);
+            // When a dropped interior vertex collapses laterally onto a kept
+            // vertex of the same transverse section (`u` unchanged), carry the
+            // template `v` delta in `nrm[3]` so UV/alpha interpolation matches
+            // the discrete coarse level identically at `lod_morph = 1.0`.
+            if dst != v
+                && coords.len() >= 2 * (v.max(dst) + 1)
+                && (coords[v * 2] - coords[dst * 2]).abs() <= 1e-3
+            {
+                t.nrm[3] = coords[dst * 2 + 1] - coords[v * 2 + 1];
+            }
+            targets.push(t);
         }
     }
 
@@ -379,7 +393,16 @@ fn collapse_component_exact_sections(
             map[v] = v;
         } else {
             let row = &sections[target[home_s[i]]];
-            map[v] = row.start + home_off[i].min(row.len() - 1);
+            let dst = row.start + home_off[i].min(row.len() - 1);
+            map[v] = if is_kept[dst] {
+                dst
+            } else {
+                // Interior vertex dropped from a kept transverse section (e.g. a
+                // 2-triangle blade quad keeping only the section's outer edges):
+                // collapse onto the first kept vertex of the section so adjacent
+                // fan triangles turn degenerate and surviving ones match the quad.
+                row.clone().find(|&u| is_kept[u]).unwrap_or(dst)
+            };
         }
     }
 }
@@ -389,6 +412,7 @@ fn collapse_component_inferred_sections(
     positions: &[f32],
     normals: &[f32],
     coords: &[f32],
+    cur_slice: &[u32],
     comp: &[usize],
     is_kept: &[bool],
     map: &mut [usize],
@@ -454,7 +478,44 @@ fn collapse_component_inferred_sections(
         if is_kept[v] {
             map[v] = v;
         } else {
-            map[v] = nearest_in_section(positions, normals, &section_kept[target[comp_sec[i]]], v);
+            // If `v` is a true degree-1 ear vertex (incident to exactly one
+            // fine triangle whose opposite edge is kept, e.g. a pruned
+            // connector cap ear), collapse `v` onto its nearest kept 1-ring
+            // neighbor so that ear triangle turns degenerate at `lod_morph = 1.0`
+            // regardless of 3D tilt. Interior blade midrib vertices have
+            // `incident_tris >= 2` and stay on the transverse-section path.
+            let mut ear_neighbors: Vec<usize> = Vec::new();
+            let mut incident_tris = 0usize;
+            let mut all_incident_kept = true;
+            for tri in cur_slice.chunks_exact(3) {
+                let (a, b, c) = (tri[0] as usize, tri[1] as usize, tri[2] as usize);
+                let others = if a == v {
+                    Some((b, c))
+                } else if b == v {
+                    Some((a, c))
+                } else if c == v {
+                    Some((a, b))
+                } else {
+                    None
+                };
+                if let Some((o0, o1)) = others {
+                    incident_tris += 1;
+                    if incident_tris > 1 || !is_kept[o0] || !is_kept[o1] {
+                        all_incident_kept = false;
+                        break;
+                    }
+                    ear_neighbors.push(o0);
+                    ear_neighbors.push(o1);
+                }
+            }
+            if incident_tris == 1 && all_incident_kept && !ear_neighbors.is_empty() {
+                ear_neighbors.sort_unstable();
+                ear_neighbors.dedup();
+                map[v] = nearest_in_section(positions, normals, &ear_neighbors, v);
+            } else {
+                map[v] =
+                    nearest_in_section(positions, normals, &section_kept[target[comp_sec[i]]], v);
+            }
         }
     }
 }

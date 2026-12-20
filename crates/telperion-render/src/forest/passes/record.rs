@@ -7,7 +7,7 @@ use crate::{
         passes::FrameContext,
         renderer::{ForestRenderer, ForestStats},
     },
-    pass::{pass, Target},
+    pass::{pass_depth_only, Target},
     view::View,
     Camera,
 };
@@ -186,13 +186,8 @@ impl ForestRenderer {
         // Lightweight depth prepass (ground/terrain + wood) followed by half-res
         // GTAO + screen-space sun contact shadows before lit shading.
         {
-            let mut depth_p = pass(
-                encoder,
-                "forest depth prepass",
-                target,
-                Some(self.scene.background(View::Whole)),
-                take_open(),
-            );
+            let mut depth_p =
+                pass_depth_only(encoder, "forest depth prepass", target.depth, take_open());
             let scene_white = self.scene.bind_group_white();
             depth_p.set_bind_group(0, scene_white, &[]);
             self.shadow.bind(&mut depth_p);
@@ -202,7 +197,7 @@ impl ForestRenderer {
                 terrain.draw_depth(pipelines, &mut depth_p);
                 stats.draw_calls += 1;
             } else {
-                let pre_floor = self.scene.draw_depth(&mut depth_p, false);
+                let pre_floor = self.scene.draw_depth_only(&mut depth_p, false);
                 stats.draw_calls += pre_floor.draw_calls;
             }
             if let Some(table_group) = self.batch_state.table_group() {
@@ -231,8 +226,13 @@ impl ForestRenderer {
         let timestamps = timestamps.filter(|w| {
             w.beginning_of_pass_write_index.is_some() || w.end_of_pass_write_index.is_some()
         });
-        let mut pass =
-            crate::pass::pass_load_depth(encoder, "forest vegetation", target, None, timestamps);
+        let mut pass = crate::pass::pass_load_depth(
+            encoder,
+            "forest vegetation",
+            target,
+            Some(self.scene.background(View::Whole)),
+            timestamps,
+        );
         self.scene.bind(&mut pass);
         self.shadow.bind(&mut pass);
         // Sculpted ground replaces the flat disc under the valley's clouded

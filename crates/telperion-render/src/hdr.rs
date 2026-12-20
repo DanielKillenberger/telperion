@@ -77,6 +77,7 @@ pub(crate) struct Hdr {
     veil: std::sync::OnceLock<veil::Veil>,
     targets: Option<Targets>,
     depth_generation: u64,
+    pub(super) resolved_for_glow: std::sync::atomic::AtomicBool,
 }
 
 impl Hdr {
@@ -249,6 +250,7 @@ impl Hdr {
             veil: Default::default(),
             targets: None,
             depth_generation: 0,
+            resolved_for_glow: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -301,6 +303,8 @@ impl Hdr {
     /// depth: the float picture, or its samples where the frame has several.
     /// No pass resolves them; `present` reads them as they are.
     pub(crate) fn scene(&self) -> Target<'_> {
+        self.resolved_for_glow
+            .store(false, std::sync::atomic::Ordering::Relaxed);
         let targets = self
             .targets
             .as_ref()
@@ -333,21 +337,26 @@ impl Hdr {
             wgpu::StoreOp::Store,
         );
         // The clay room takes no glow, so nothing of it is drawn.
+        let already_resolved = self
+            .resolved_for_glow
+            .swap(false, std::sync::atomic::Ordering::Relaxed);
         if !targets.grade.exact {
             // The glow is gathered from the samples' mean, which no pass
-            // of the scene's resolved: the samples are the composite's.
-            if let Some(samples) = &targets.samples {
-                let mean = Some(&targets.picture);
-                open(
-                    encoder,
-                    "hdr resolve",
-                    samples,
-                    None,
-                    wgpu::LoadOp::Load,
-                    mean,
-                    keep,
-                    None,
-                );
+            // of the scene's resolved unless `scatter` resolved in-pass.
+            if !already_resolved {
+                if let Some(samples) = &targets.samples {
+                    let mean = Some(&targets.picture);
+                    open(
+                        encoder,
+                        "hdr resolve",
+                        samples,
+                        None,
+                        wgpu::LoadOp::Load,
+                        mean,
+                        keep,
+                        None,
+                    );
+                }
             }
             let down =
                 (0..4).map(|i| (i, i, if i == 0 { &self.extract } else { &self.down }, clear));

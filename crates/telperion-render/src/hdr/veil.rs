@@ -161,13 +161,21 @@ impl Hdr {
             pass.set_bind_group(0, &groups.march, &[]);
             pass.dispatch_workgroups(width.div_ceil(8), height.div_ceil(8), 1);
         }
+        let (colour, resolve) = match &targets.samples {
+            Some(samples) => {
+                self.resolved_for_glow
+                    .store(true, std::sync::atomic::Ordering::Relaxed);
+                (samples, Some(&targets.picture))
+            }
+            None => (&targets.picture, None),
+        };
         let mut pass = open(
             encoder,
             "bilateral sunlight",
-            self.scene().colour,
+            colour,
             None,
             wgpu::LoadOp::Load,
-            None,
+            resolve,
             wgpu::StoreOp::Store,
             None,
         );

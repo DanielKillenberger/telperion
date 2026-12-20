@@ -171,13 +171,14 @@ fn growth_near_pcss(uv: vec2<f32>, z: f32, screen_xy: vec2<f32>) -> f32 {
     let dims = vec2<i32>(textureDimensions(near_shadow_map, 0));
     let dims_f = vec2<f32>(dims);
     let angle = shadow_ign(screen_xy) * 6.2831853;
+    let rot0 = vec2<f32>(cos(angle), sin(angle));
     let texel_inv = near_cascade.params.y;
     let filter_scale = max(near_cascade.params.w * 0.5, 0.25);
-    let search_uv = clamp(5.0 * filter_scale, 2.0, 8.0) * texel_inv;
+    let search_rot = rot0 * (clamp(5.0 * filter_scale, 2.0, 8.0) * texel_inv);
     var blocker_sum = 0.0;
     var blocker_count = 0.0;
     for (var i = 0u; i < 6u; i++) {
-        let tap_uv = uv + shadow_vogel(i, 6.0, angle) * search_uv;
+        let tap_uv = uv + vogel_rot(VOGEL_6[i], search_rot);
         if (all(tap_uv >= vec2<f32>(0.0)) && all(tap_uv <= vec2<f32>(1.0))) {
             let px = clamp(vec2<i32>(tap_uv * dims_f), vec2<i32>(0), dims - vec2<i32>(1));
             let d = textureLoad(near_shadow_map, px, 0);
@@ -200,9 +201,10 @@ fn growth_near_pcss(uv: vec2<f32>, z: f32, screen_xy: vec2<f32>) -> f32 {
         0.50 * texel_inv,
         clamp(6.0 * filter_scale, 2.0, 9.0) * texel_inv,
     );
+    let pcf_rot = vogel_rot(rot0, VOGEL_STEP_ROT) * penumbra_uv;
     var sum = 0.0;
     for (var i = 0u; i < 8u; i++) {
-        let tap = uv + shadow_vogel(i, 8.0, angle + 1.13) * penumbra_uv;
+        let tap = uv + vogel_rot(VOGEL_8[i], pcf_rot);
         sum += growth_near_tap(clamp(tap, vec2<f32>(0.0), vec2<f32>(1.0)), z);
     }
     return sum / 8.0;

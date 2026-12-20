@@ -227,6 +227,7 @@ impl ForestRenderer {
         let prev = old.world_bounds;
         self.trees[tree_id].release(arenas!(self));
         self.trees[tree_id] = tree;
+        self.wind_pool.invalidate_mid();
         // A carving stays on the trunk as it grows: its axis is the new state's.
         let trunk = &self.trees[tree_id].trunk_line;
         self.atlas

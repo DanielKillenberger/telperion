@@ -175,13 +175,16 @@ impl Grid {
         self.next = (self.next + 1) % self.sources.len();
     }
 
-    pub fn running(&self, row: &SceneRow, t: f32) -> bool {
+    pub fn pulsing(&self, t: f32) -> bool {
         self.enabled()
-            && (row.wind_strength > 0.
-                || self
-                    .sources
-                    .iter()
-                    .any(|s| s[3] > 0. && (0.0..3.0).contains(&(t - s[4]))))
+            && self
+                .sources
+                .iter()
+                .any(|s| s[3] > 0. && (0.0..3.0).contains(&(t - s[4])))
+    }
+
+    pub fn running(&self, row: &SceneRow, t: f32) -> bool {
+        (self.enabled() && row.wind_strength > 0.) || self.pulsing(t)
     }
 
     /// Returns true on a dispatch or on the single transition back to calm.

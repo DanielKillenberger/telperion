@@ -50,8 +50,8 @@ fn shadow_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
 }
 
 fn moving_caster(tree: ForestTreeGpu) -> bool {
-    return wind_domain.z > 0.0 || light.caster.y > 0.0
-        || (light.caster.y < 0.0 && tree.wind_meta.y > 0.0);
+    return light.caster.y > 0.0
+        || (light.caster.y < 0.0 && (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0));
 }
 
 fn caster_meta(tree: ForestTreeGpu) -> vec3f {
@@ -106,9 +106,12 @@ struct Caster {
 
 @fragment
 fn cutout(in: Caster) {
+    if (in.uv.x <= 0.0) {
+        return;
+    }
     let size = vec2i(textureDimensions(silhouette));
     let xy = clamp(vec2i(in.uv*vec2f(size)), vec2i(0), size-1);
-    if (in.uv.x > 0.0 && textureLoad(silhouette, xy, i32(in.layer), 0).z < 0.5) {
+    if (textureLoad(silhouette, xy, i32(in.layer), 0).z < 0.5) {
         discard;
     }
 }
@@ -160,8 +163,7 @@ fn foliage(
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;
     let uv = vec2f(coord.x,0.5 + 0.5*coord.y);
-    let layer = caster_materials[u32(tree.sin_cos_mat_h.z+0.5)].layers.y;
-    return Caster(light.matrix * vec4<f32>(world_pos, 1.0), uv, layer);
+    return Caster(light.matrix * vec4<f32>(world_pos, 1.0), uv, m.layers.y);
 }
 
 // Sculpted ground: hillsides and ridges throw their own shadow into the same

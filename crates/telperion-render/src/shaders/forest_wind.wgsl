@@ -38,18 +38,10 @@ fn forest_wind(p: vec3f, frame: vec4f, height: f32, sway: vec3f,
         if (descriptor.z >= 1.0) { return placed_wind(hero, height, frame); }
     }
     var pose = LimbTransform(p, vec4f(0,0,0,1), 0.0);
-    if (weight > 0.0 && wind_domain.z > 0.0) {
-        let local = local_wind_basis(frame.zw);
-        for (var depth = 0u; depth < joint_count && mid < joint_count; depth++) {
-            let joint = limbs[joint_base + mid];
-            let pivot = joint.base_rest.xyz;
-            let flow = local * wind_at(frame.xy + transpose(local) * pivot.xz).xy;
-            let turn = cross(joint.dir.xyz, vec3f(flow.x,0,flow.y)) * joint.base_rest.w;
-            let q = quat_from_rotvec(turn * (weight / (1.0 + 4.0 * length(turn))));
-            pose.pos = pivot + qrot(q, pose.pos - pivot);
-            pose.rot = qmul(q, pose.rot);
-            mid = u32(joint.base_world.w);
-        }
+    if (weight > 0.0 && wind_domain.z > 0.0 && mid < joint_count) {
+        let joint = limbs[joint_base + mid];
+        pose.pos = joint.base_world.xyz + qrot(joint.base_quat, pose.pos - joint.base_rest.xyz);
+        pose.rot = joint.base_quat;
     }
     let trunk = blend_far_wind(pose.pos, pose, sway, 0.0);
     pose = LimbTransform(trunk.pos, qmul(trunk.rot, pose.rot), 0.0);

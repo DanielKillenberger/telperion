@@ -37,6 +37,10 @@ fn qrot(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> {
     return v + q.w * t + cross(q.xyz, t);
 }
 
+fn quat_square(q: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(q.xyz * (2.0 * q.w), 2.0 * q.w * q.w - 1.0);
+}
+
 fn quat_from_rotvec(r: vec3<f32>) -> vec4<f32> {
     let angle = length(r);
     if (angle < 1e-5) {
@@ -136,7 +140,7 @@ fn eval_bearer(pos: vec3<f32>, limb: LimbPose) -> LimbTransform {
     let axial = limb.dir.xyz * proj;
     let off = rel - axial;
     let q_chord = quat_from_rotvec(limb.bend.xyz * (0.5 * s));
-    let q_tan = quat_from_rotvec(limb.bend.xyz * s);
+    let q_tan = quat_square(q_chord);
     let local_pos = qrot(q_chord, axial) + qrot(q_tan, off);
     var out: LimbTransform;
     out.pos = limb.base_world.xyz + qrot(limb.base_quat, local_pos);
@@ -174,7 +178,7 @@ fn blend_far_wind(
     let s = clamp(rest_pos.y * far_sway.z, 0.0, 1.0);
     let rv = vec3<f32>(far_sway.y, 0.0, -far_sway.x);
     let q_chord = quat_from_rotvec(rv * (0.5 * s));
-    let q_tan = quat_from_rotvec(rv * s);
+    let q_tan = quat_square(q_chord);
     let far_pos = qrot(q_chord, vec3<f32>(0.0, rest_pos.y, 0.0))
         + qrot(q_tan, vec3<f32>(rest_pos.x, 0.0, rest_pos.z));
     let t = clamp(blend, 0.0, 1.0);
@@ -234,12 +238,17 @@ fn wind_at(xz: vec2f) -> vec3f {
 // An additional world-space sway shared across a whole tree. Evaluating
 // on the already deformed position keeps coincident collars coincident.
 fn gust_transform(pose: LimbTransform, velocity: vec2f, height: f32) -> LimbTransform {
+    let v_len = length(velocity);
+    if (v_len <= 1e-6) {
+        return pose;
+    }
     let s = clamp(pose.pos.y / max(height, 0.5), 0.0, 1.0);
-    let rv = vec3f(velocity.y, 0.0, -velocity.x) * (0.105 * s / (1.0 + 0.35 * length(velocity)));
-    let q = quat_from_rotvec(rv);
-    let p = qrot(quat_from_rotvec(0.5 * rv), vec3f(0.0, pose.pos.y, 0.0))
+    let rv = vec3f(velocity.y, 0.0, -velocity.x) * (0.105 * s / (1.0 + 0.35 * v_len));
+    let q_half = quat_from_rotvec(0.5 * rv);
+    let q = quat_square(q_half);
+    let p = qrot(q_half, vec3f(0.0, pose.pos.y, 0.0))
         + qrot(q, vec3f(pose.pos.x, 0.0, pose.pos.z));
-    return LimbTransform(p, qmul(q, pose.rot), max(pose.gust, length(velocity)));
+    return LimbTransform(p, qmul(q, pose.rot), max(pose.gust, v_len));
 }
 
 fn local_wind_basis(yaw: vec2f) -> mat2x2f {

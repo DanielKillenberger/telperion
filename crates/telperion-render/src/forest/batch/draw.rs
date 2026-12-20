@@ -102,7 +102,9 @@ impl ForestBatch {
         let levels = (slot.max_draw_level() as usize + 1).min(bucket.levels.len());
         let align = slot.slot_align();
         let args = slot.draw_args();
-        for level in 0..levels {
+        // Draw finest (nearest) LOD levels first so foreground crowns populate
+        // the depth buffer for Early-Z rejection of farther foliage behind them.
+        for level in (0..levels).rev() {
             pass.set_bind_group(3, draw_group, &[level as u32 * align]);
             pass.draw_indexed_indirect(args, level as u64 * DRAW_ARG_STRIDE);
         }

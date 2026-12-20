@@ -82,7 +82,7 @@ pub(super) fn leaf_element(
             let (drawn, length) = build_composite_spray(
                 base,
                 target_area,
-                &carried.traits,
+                &input.traits,
                 &input.element,
                 input.canopy.spray_flatten,
                 Some(area),
@@ -112,7 +112,10 @@ pub(super) fn leaf_element(
                 None => whole,
             };
             if expand {
-                leaf = super::grow::spray::fascicle(leaf, flush, input.seed)?;
+                // Use a canonical species seed for the shared spray element so
+                // trees of the same species share one `ElementBucket` across seeds;
+                // per-spray orientation diversity comes from each shoot's 3D frame.
+                leaf = super::grow::spray::fascicle(leaf, flush, 0)?;
             }
             let (drawn, axis) = spray(leaf, Some(area))?;
             return Ok((drawn, axis, Some(reference)));

@@ -150,6 +150,32 @@ pub fn pass<'encoder>(
     })
 }
 
+/// Depth-only render pass (zero colour attachments) for opaque forest depth
+/// prepasses, avoiding clearing, storing and reloading the multisampled HDR
+/// colour target before lit shading begins.
+pub fn pass_depth_only<'encoder>(
+    encoder: &'encoder mut wgpu::CommandEncoder,
+    label: &'static str,
+    depth: &wgpu::TextureView,
+    timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
+) -> wgpu::RenderPass<'encoder> {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some(label),
+        color_attachments: &[],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view: depth,
+            depth_ops: Some(wgpu::Operations {
+                load: wgpu::LoadOp::Clear(1.0),
+                store: wgpu::StoreOp::Store,
+            }),
+            stencil_ops: None,
+        }),
+        timestamp_writes: timestamps,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
+}
+
 /// Like `pass`, clearing colour when requested while preserving the depth
 /// buffer written by an earlier prepass.
 pub fn pass_load_depth<'encoder>(
@@ -368,6 +394,61 @@ pub fn prepass_pipeline(
             multisample: wgpu::MultisampleState {
                 count: surface.samples,
                 alpha_to_coverage_enabled: surface.samples == 4 && label.contains("foliage"),
+                ..Default::default()
+            },
+            multiview_mask: None,
+            cache: None,
+        })
+}
+
+/// Depth-only prepass pipeline with zero colour attachments (`pass_depth_only`).
+/// Opaque stages (`fragment == "depth_only"`) omit the fragment shader entirely;
+/// screen-door fade stages keep a colour-free fragment shader for `discard`.
+pub fn depth_only_prepass_pipeline(
+    gpu: &Gpu,
+    bind_group_layouts: &[Option<&wgpu::BindGroupLayout>],
+    shader: &wgpu::ShaderModule,
+    samples: u32,
+    buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+    stage: Stage,
+    label: &'static str,
+) -> wgpu::RenderPipeline {
+    let layout = gpu
+        .device
+        .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some(label),
+            bind_group_layouts,
+            immediate_size: 0,
+        });
+    gpu.device
+        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: shader,
+                entry_point: Some(stage.vertex),
+                compilation_options: Default::default(),
+                buffers,
+            },
+            fragment: (stage.fragment != "depth_only").then_some(wgpu::FragmentState {
+                module: shader,
+                entry_point: Some(stage.fragment),
+                compilation_options: Default::default(),
+                targets: &[],
+            }),
+            primitive: wgpu::PrimitiveState {
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: wgpu::MultisampleState {
+                count: samples,
                 ..Default::default()
             },
             multiview_mask: None,
