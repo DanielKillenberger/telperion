@@ -366,6 +366,8 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
     let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
     let alpha = leaf_alpha(surface.z,in.coord,false);
+    let width = max(pixel.x,pixel.y);
+    let margin = mix(leaf_margin(surface.z,mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5,2.0,width));
     if (single_sample && alpha < 0.5) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     // Under 4x MSAA alpha-to-coverage, alpha <= 0 covers 0 samples: skip
@@ -385,7 +387,6 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
 
     // The anchor inherits the parent's colour continuously during a split.
     let face = leaf_face(mat.leaf_front.rgb, mat.leaf_back.rgb, mat.leaf_dead, front, in.outward_withered.w);
-    let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
     let eye = normalize(u.eye.xyz - in.world);
     let nv_geom = saturate(abs(dot(geometric, eye)));
@@ -414,7 +415,6 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
         select(-1.0, 1.0, front),
         atlas_blur,
     );
-    let margin = mix(leaf_margin(surface.z,mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5,2.0,width));
     let fields = leaf_detail_fields(surface);
     let modulation = 1.0 + 0.36*shape.z + 0.60*fields.x + mat.leaf_colour_detail.x*fields.y*1.48;
     let hue = mix(mat.leaf_variation.x, mat.leaf_variation.y, in.leaf.x);
