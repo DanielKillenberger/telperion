@@ -379,7 +379,16 @@ fn collapse_component_exact_sections(
             map[v] = v;
         } else {
             let row = &sections[target[home_s[i]]];
-            map[v] = row.start + home_off[i].min(row.len() - 1);
+            let dst = row.start + home_off[i].min(row.len() - 1);
+            map[v] = if is_kept[dst] {
+                dst
+            } else {
+                // Interior vertex dropped from a kept transverse section (e.g. a
+                // 2-triangle blade quad keeping only the section's outer edges):
+                // collapse onto the first kept vertex of the section so adjacent
+                // fan triangles turn degenerate and surviving ones match the quad.
+                row.clone().find(|&u| is_kept[u]).unwrap_or(dst)
+            };
         }
     }
 }

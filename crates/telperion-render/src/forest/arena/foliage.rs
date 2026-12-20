@@ -80,7 +80,7 @@ struct BucketGpu {
 
 impl ElementBucket {
     fn from_element(element: &Element) -> Result<Self> {
-        let raw_levels = if !element.levels.is_empty() && !element.level_indices.is_empty() {
+        let mut raw_levels = if !element.levels.is_empty() && !element.level_indices.is_empty() {
             if element.levels.len() > crate::select::MAX_LEVELS {
                 return Err(RenderError::TooManyLevels {
                     levels: element.levels.len(),
@@ -101,7 +101,7 @@ impl ElementBucket {
                 deviation: 0.0,
             }]
         };
-        let raw_index_data = if !element.level_indices.is_empty() {
+        let mut raw_index_data = if !element.level_indices.is_empty() {
             element.level_indices.clone()
         } else {
             element.indices.clone()
@@ -114,6 +114,21 @@ impl ElementBucket {
                 let coords =
                     buffer::attributes(&element.coords, element.positions.len() * 2).into_owned();
                 let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
+                if element.section_roundness < 0.5 && raw_levels.len() < crate::select::MAX_LEVELS {
+                    if let Some((quad_indices, quad_dev)) =
+                        build_blade_quad_level(&positions, &coords, &raw_levels[0], &raw_index_data)
+                    {
+                        let start = raw_index_data.len() as u32;
+                        raw_index_data.extend_from_slice(&quad_indices);
+                        raw_levels.insert(
+                            0,
+                            BucketLevel {
+                                indices: start..raw_index_data.len() as u32,
+                                deviation: quad_dev,
+                            },
+                        );
+                    }
+                }
                 let bundle = build_morph_bundle(
                     &positions,
                     &normals,
@@ -924,6 +939,205 @@ impl FoliageArena {
     }
 }
 
+/// Builds a nested 2-triangle-per-blade coarsest level (`L_quad`) from a planar
+/// element's coarsest 3-section level (`L0`), dropping sub-pixel connector/petiole
+/// components and collapsing each blade's interior midrib vertices while keeping
+/// exact boundary vertices `[base, left, right, tip]` and identical UV interpolation.
+/// Returns `None` if the element is not composed of 3-section planar blades or
+/// yields less than a 2× triangle reduction.
+fn build_blade_quad_level(
+    positions: &[f32],
+    coords: &[f32],
+    l0: &BucketLevel,
+    indices: &[u32],
+) -> Option<(Vec<u32>, f32)> {
+    let v_count = positions.len() / 3;
+    if v_count == 0 || coords.len() < v_count * 2 || l0.deviation <= 0.0 {
+        return None;
+    }
+    let start = (l0.indices.start as usize).min(indices.len());
+    let end = (l0.indices.end as usize).min(indices.len());
+    let l0_tris = &indices[start..end];
+    // Only prepend a coarse blade-quad level for multi-blade sprays whose
+    // coarsest authored level still exceeds 16 triangles (48 indices).
+    if l0_tris.len() < 48 || !l0_tris.len().is_multiple_of(3) {
+        return None;
+    }
+
+    // Union-find connected components of l0_tris.
+    let mut parent: Vec<usize> = (0..v_count).collect();
+    let mut used = vec![false; v_count];
+    fn find(parent: &mut [usize], mut x: usize) -> usize {
+        while parent[x] != x {
+            parent[x] = parent[parent[x]];
+            x = parent[x];
+        }
+        x
+    }
+    for tri in l0_tris.chunks_exact(3) {
+        let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+        if a >= v_count || b >= v_count || c >= v_count {
+            return None;
+        }
+        used[a] = true;
+        used[b] = true;
+        used[c] = true;
+        let ra = find(&mut parent, a);
+        let rb = find(&mut parent, b);
+        let rc = find(&mut parent, c);
+        if ra != rb {
+            parent[rb] = ra;
+        }
+        let ra = find(&mut parent, a);
+        if ra != rc {
+            parent[rc] = ra;
+        }
+    }
+
+    let mut comp_id = vec![usize::MAX; v_count];
+    let mut comp_verts: Vec<Vec<usize>> = Vec::new();
+    for v in 0..v_count {
+        if !used[v] {
+            continue;
+        }
+        let r = find(&mut parent, v);
+        let id = if comp_id[r] == usize::MAX {
+            let next = comp_verts.len();
+            comp_id[r] = next;
+            comp_verts.push(Vec::new());
+            next
+        } else {
+            comp_id[r]
+        };
+        comp_id[v] = id;
+        comp_verts[id].push(v);
+    }
+
+    // Accumulate area-weighted face normal per component to preserve winding.
+    let mut comp_nrm = vec![[0.0_f64; 3]; comp_verts.len()];
+    let pos = |v: usize| -> [f64; 3] {
+        [
+            f64::from(positions[v * 3]),
+            f64::from(positions[v * 3 + 1]),
+            f64::from(positions[v * 3 + 2]),
+        ]
+    };
+    let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let cross = |a: [f64; 3], b: [f64; 3]| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    for tri in l0_tris.chunks_exact(3) {
+        let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+        let id = comp_id[a];
+        let n = cross(sub(pos(b), pos(a)), sub(pos(c), pos(a)));
+        for k in 0..3 {
+            comp_nrm[id][k] += n[k];
+        }
+    }
+
+    let mut quad_indices = Vec::new();
+    let mut max_mid_dev = 0.0_f64;
+
+    for (id, verts) in comp_verts.iter().enumerate() {
+        let max_u = verts
+            .iter()
+            .map(|&v| coords[v * 2])
+            .fold(0.0_f32, f32::max);
+        // Petiole/connector component: all vertices sit at u == 0.
+        if max_u <= 1e-6 {
+            continue;
+        }
+        let &v_base = verts
+            .iter()
+            .min_by(|&&a, &&b| coords[a * 2].total_cmp(&coords[b * 2]))?;
+        let &v_tip = verts
+            .iter()
+            .max_by(|&&a, &&b| coords[a * 2].total_cmp(&coords[b * 2]))?;
+        if v_base == v_tip || coords[v_base * 2] > 0.05 || coords[v_tip * 2] < 0.95 {
+            return None;
+        }
+        let mut interior: Vec<usize> = verts
+            .iter()
+            .copied()
+            .filter(|&v| v != v_base && v != v_tip)
+            .collect();
+        if interior.len() < 3 {
+            return None;
+        }
+        let u0 = coords[interior[0] * 2];
+        if interior.iter().any(|&v| (coords[v * 2] - u0).abs() > 1e-3) {
+            return None;
+        }
+        interior.sort_by(|&a, &b| coords[a * 2 + 1].total_cmp(&coords[b * 2 + 1]));
+        let v_left = interior[0];
+        let v_right = *interior.last()?;
+        if v_left == v_right
+            || coords[v_left * 2 + 1] > -0.1
+            || coords[v_right * 2 + 1] < 0.1
+        {
+            return None;
+        }
+
+        let pb = pos(v_base);
+        let pl = pos(v_left);
+        let pr = pos(v_right);
+        let pt = pos(v_tip);
+        let qn = cross(sub(pr, pb), sub(pl, pb));
+        if dot(qn, qn) <= 1e-18 {
+            return None;
+        }
+        if dot(qn, comp_nrm[id]) >= 0.0 {
+            quad_indices.extend_from_slice(&[
+                v_base as u32,
+                v_right as u32,
+                v_left as u32,
+                v_left as u32,
+                v_right as u32,
+                v_tip as u32,
+            ]);
+        } else {
+            quad_indices.extend_from_slice(&[
+                v_base as u32,
+                v_left as u32,
+                v_right as u32,
+                v_right as u32,
+                v_left as u32,
+                v_tip as u32,
+            ]);
+        }
+
+        // Perpendicular distance of dropped interior midrib vertices to the
+        // chord (pl, pr) bounds the 3D V-fold deviation of the 2-triangle quad.
+        let chord = sub(pr, pl);
+        let chord_len_sq = dot(chord, chord).max(1e-18);
+        for &m in &interior[1..interior.len() - 1] {
+            let pm = pos(m);
+            let t = (dot(sub(pm, pl), chord) / chord_len_sq).clamp(0.0, 1.0);
+            let proj = [
+                pl[0] + chord[0] * t,
+                pl[1] + chord[1] * t,
+                pl[2] + chord[2] * t,
+            ];
+            let d = sub(pm, proj);
+            max_mid_dev = max_mid_dev.max(dot(d, d).sqrt());
+        }
+        let _ = pt;
+    }
+
+    if quad_indices.is_empty() || quad_indices.len() * 2 > l0_tris.len() {
+        return None;
+    }
+    let quad_dev = (max_mid_dev as f32)
+        .max(l0.deviation * 2.0)
+        .max(l0.deviation + 1e-4);
+    Some((quad_indices, quad_dev))
+}
+
 /// Deterministic 128-bit FNV-1a content hash of `Element` geometry & levels.
 pub(crate) fn element_hash(element: &Element) -> (u64, u64) {
     let mut h1: u64 = 0xcbf2_9ce4_8422_2325;
@@ -1119,6 +1333,66 @@ mod tests {
             "coincident off-center y=0..1 blade cluster radius must be >= 1.0, got {}",
             l1.radius
         );
+    }
+
+    #[test]
+    fn composite_broadleaf_sprays_prepend_continuous_blade_quad_level() {
+        use telperion_core::{mesh, presets::Preset};
+
+        for (preset, expect_quad) in [
+            (Preset::SilverBirch, true),
+            (Preset::EuropeanBeech, true),
+            (Preset::OregonWhiteOak, false),
+            (Preset::NorwaySpruce, false),
+        ] {
+            let mut f = preset.parameters();
+            f.age = 8.0;
+            let foliage = mesh::drawn(&f).expect("drawn preset").foliage;
+            let elem = &foliage.element;
+            let bucket = ElementBucket::from_element(elem).expect("element bucket");
+
+            if expect_quad {
+                assert_eq!(
+                    bucket.levels.len(),
+                    elem.levels.len() + 1,
+                    "{preset:?} should prepend a nested 2-tri-per-blade coarsest level"
+                );
+                assert!(
+                    bucket.levels[0].indices.len() * 2 <= bucket.levels[1].indices.len(),
+                    "{preset:?} quad level ({}) should be at most half of L0 ({})",
+                    bucket.levels[0].indices.len(),
+                    bucket.levels[1].indices.len()
+                );
+                assert!(
+                    bucket.levels[0].deviation > bucket.levels[1].deviation,
+                    "{preset:?} deviations must strictly decrease: {} vs {}",
+                    bucket.levels[0].deviation,
+                    bucket.levels[1].deviation
+                );
+                assert_eq!(
+                    bucket.disjoint_mask & (1 << 1),
+                    0,
+                    "{preset:?} L1 -> L_quad transition must be continuous (non-disjoint)"
+                );
+            } else {
+                assert_eq!(
+                    bucket.levels.len(),
+                    elem.levels.len().max(1),
+                    "{preset:?} should keep its original level count"
+                );
+            }
+            for w in bucket.levels.windows(2) {
+                assert!(
+                    w[0].deviation >= w[1].deviation,
+                    "{preset:?} deviations must be non-increasing: {:?}",
+                    bucket
+                        .levels
+                        .iter()
+                        .map(|l| (l.indices.len() / 3, l.deviation))
+                        .collect::<Vec<_>>()
+                );
+            }
+        }
     }
 }
 
