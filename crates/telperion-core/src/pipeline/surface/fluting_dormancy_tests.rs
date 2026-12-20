@@ -93,13 +93,16 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         (Preset::NorwaySpruce, 0x9821589cd7177493),
         (Preset::ScotsPine, 0xe341963acf59be17),
         (Preset::JapaneseMaple, 0x6d4ea9eb2755785e),
-        (Preset::EuropeanBeech, 0x5f6c63ab6fd02274),
-        (Preset::SilverBirch, 0x6824200e4778daee),
-        (Preset::WeepingWillow, 0x56971ed7ad1cdf1b),
+        // Canonicalized spray Elements across seeds (perf/landscape-gpu-recovery);
+        // wood curves remain bit-identical across all ten presets.
+        (Preset::EuropeanBeech, 0xf674673927382319),
+        (Preset::SilverBirch, 0xf6d4d6d3f823932c),
+        (Preset::WeepingWillow, 0x39e3519b9ca7f1db),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
         (Preset::DatePalm, 0xa703c15c6039581e),
-        (Preset::YoshinoCherry, 0x78afc9b8f919df90),
+        (Preset::YoshinoCherry, 0x2d1e40969fdd3552),
     ];
+    let mut drifted = Vec::new();
     for (preset, expected_digest) in expected {
         let mut f = preset.parameters();
         if preset == Preset::WeepingWillow {
@@ -110,11 +113,13 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         assert_eq!(f.surface.spiral_grain, 0.0, "{preset:?} spiral_grain");
         f.age = 20.0;
         let actual = fnv_mesh(&f);
-        assert_eq!(
-            actual, expected_digest,
-            "{preset:?} drifted from its dormant baseline: got {actual:#018x}, want {expected_digest:#018x}"
-        );
+        if actual != expected_digest {
+            drifted.push(format!(
+                "{preset:?} drifted from its dormant baseline: got {actual:#018x}, want {expected_digest:#018x}"
+            ));
+        }
     }
+    assert!(drifted.is_empty(), "{}", drifted.join("\n"));
 
     // Verify full CPU wood surface (`mesh::build`) builds cleanly with exact dormant
     // ring sides (`20`) and preserves internal material furrow relief on furrowed bark.
