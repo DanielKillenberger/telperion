@@ -404,8 +404,8 @@ fn incremental_growth_session_and_within_year_unfolding() {
         core.try_grow_to(12).unwrap();
         let sagged = core.try_sag().unwrap();
         let grow_in = GrowInput::of(&spruce).unwrap();
-        let pose_early = SeasonPose::at_age(11.80, 12, traits.leaf_years);
-        let pose_late = SeasonPose::at_age(11.88, 12, traits.leaf_years);
+        let pose_early = SeasonPose::annual(11.80, &Default::default(), traits.leaf_years);
+        let pose_late = SeasonPose::annual(11.88, &Default::default(), traits.leaf_years);
         let t_early = tree_from_parts(
             core.arena(),
             core.last_light(),
@@ -1196,3 +1196,166 @@ fn first_lateral_and_relay_begin_at_vanishing_length() {
 
 #[path = "old_tree_tests.rs"]
 mod old_tree;
+
+#[test]
+#[cfg(feature = "geometry")]
+fn cherry_blossoms_do_not_overwinter() {
+    use crate::{mesh::GrowthSession, presets::Preset};
+    let f = Preset::from_id("yoshino-cherry").unwrap().parameters();
+    let mut session = GrowthSession::begin(f).unwrap();
+    session.grow_to(18.0).unwrap();
+    let flowers = |at| {
+        session
+            .drawn(at)
+            .unwrap()
+            .organ
+            .map_or(0, |o| o.instances.len())
+    };
+    assert!(flowers(18.0) > 0);
+    assert_eq!(flowers(17.74), 0, "winter blossom count");
+}
+
+#[test]
+#[cfg(feature = "geometry")]
+fn autumn_retains_exactly_the_still_living_packed_blades() {
+    use crate::{mesh::GrowthSession, presets::Preset};
+    let mut f = Preset::OregonWhiteOak.parameters();
+    f.age = 15.;
+    let mut session = GrowthSession::begin(f.clone()).unwrap();
+    session.grow_to(f.age).unwrap();
+    let summer = session.drawn(15.).unwrap().foliage.instances;
+    let mut previous = summer.len();
+    for age in [14.27, 14.29, 14.31] {
+        let clock = f.leaf_phase(age)[0];
+        let mut expected = summer
+            .leaves
+            .iter()
+            .copied()
+            .enumerate()
+            .filter_map(|(i, leaf)| {
+                let axis = crate::pipeline::foliage::packed::rotation_columns(leaf[0])[1].x;
+                let p = crate::foliage::leaf_senescence(
+                    clock,
+                    summer.sky_visibility_at(i),
+                    axis as f32,
+                    0.,
+                );
+                (p < 1.).then_some(leaf)
+            })
+            .collect::<Vec<_>>();
+        let mut late = session.drawn(age).unwrap().foliage.instances;
+        assert_eq!(late.len(), expected.len());
+        assert!(late.len() < previous);
+        // LOD prefix ordering is recomputed after compaction.
+        late.leaves.sort_unstable();
+        expected.sort_unstable();
+        assert!(late.leaves == expected);
+        previous = late.len();
+    }
+}
+
+#[test]
+fn nonflowering_trees_refuse_invalid_annual_rows_before_growth() {
+    let mut family = crate::presets::Preset::OregonWhiteOak.parameters();
+    for (key, value) in [
+        ("budburst", 0.5),
+        ("senescenceDuration", 0.),
+        ("anthocyanin", 5.),
+    ] {
+        #[cfg(feature = "json")]
+        {
+            let mut wire = crate::params::metadata(&family);
+            wire["bloom"][key] = value.into();
+            assert!(
+                matches!(crate::params::parse(&wire), Err(crate::Error::InvalidInput(name)) if name == key)
+            );
+        }
+        let old = family.bloom;
+        match key {
+            "budburst" => family.bloom.budburst = value,
+            "senescenceDuration" => family.bloom.senescence_duration = value,
+            _ => family.bloom.anthocyanin = value,
+        }
+        assert!(
+            matches!(crate::pipeline::GrowInput::of(&family), Err(crate::Error::InvalidInput(name)) if name == key)
+        );
+        family.bloom = old;
+    }
+}
+
+#[test]
+#[cfg(feature = "geometry")]
+fn persistent_cohort_stays_green_through_midwinter() {
+    use crate::{mesh::GrowthSession, presets::Preset};
+    let mut f = Preset::OregonWhiteOak.parameters();
+    f.age = 15.;
+    f.traits.wood.leaf_years = 1.5;
+    let mut session = GrowthSession::begin(f.clone()).unwrap();
+    session.grow_to(f.age).unwrap();
+    let summer = session.drawn(f.age).unwrap().foliage.instances.len();
+    for at in [14.4999, 14.5, 14.61] {
+        let leaves = session.drawn(at).unwrap().foliage.instances;
+        let [clock, _, _, retained] = f.leaf_phase(at);
+        assert!(
+            leaves.len() > summer / 4 && leaves.len() < summer * 3 / 4,
+            "winter {} of {summer}",
+            leaves.len()
+        );
+        for leaf in &leaves.leaves {
+            let axis = crate::pipeline::foliage::packed::rotation_columns(leaf[0])[1].x as f32;
+            assert!(crate::pipeline::foliage::persistent(axis, retained));
+            assert_eq!(
+                crate::foliage::leaf_senescence(clock, 1., axis, retained),
+                0.
+            );
+        }
+    }
+}
+
+#[cfg(feature = "geometry")]
+#[test]
+fn retained_leaves_keep_their_size_and_prefix_during_budburst() {
+    use crate::{mesh::GrowthSession, pipeline::Detail, presets::Preset};
+    let mut f = Preset::OregonWhiteOak.parameters();
+    f.age = 15.;
+    f.traits.wood.leaf_years = 1.5;
+    let mut session = GrowthSession::begin(f).unwrap();
+    session.grow_to(15.).unwrap();
+    let winter = session.drawn(14.5).unwrap().foliage.instances;
+    let thinned = session
+        .drawn_with_detail(
+            14.5,
+            Detail {
+                min_wood_radius: 0.,
+                foliage_prefix: 0.1,
+            },
+        )
+        .unwrap()
+        .foliage
+        .instances;
+    let implied = thinned.len() as f64 / f64::from(thinned.source_prefix);
+    assert!(
+        (implied - winter.len() as f64).abs() < 1.,
+        "{implied} vs {}",
+        winter.len()
+    );
+    let persistent_mean = |at| {
+        let full = session.drawn(at).unwrap().foliage.instances;
+        let mut count = 0;
+        let mut total = 0.;
+        for &leaf in &full.leaves {
+            let x = crate::pipeline::foliage::packed::rotation_columns(leaf[0])[1].x;
+            if x < 0. {
+                count += 1;
+                total += full.reference.scale(leaf);
+            }
+        }
+        total / f64::from(count)
+    };
+    // The last new leaf has emerged, but has not reached its mature size.
+    let ratio = persistent_mean(14.86001) / persistent_mean(14.85999);
+    assert!(
+        (ratio - 1.).abs() < 0.01,
+        "retained blade size ratio {ratio}"
+    );
+}

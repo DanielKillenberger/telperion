@@ -81,6 +81,7 @@ pub struct CarriedCrown {
     pub scale: f64,
     /// Fraction of leaves retained at the current within-year clock (`1.0` at full leaf).
     pub season_leaf_keep: f64,
+    pub senescence: f32,
     /// Relative blade/needle scale during spring leaf expansion (`1.0` at full leaf).
     pub season_leaf_scale: f64,
 }
@@ -565,6 +566,15 @@ pub fn place_carried_sprays(
         blended
     };
     let traits = &crown.traits;
+    let retained = (traits.leaf_years - 1.).clamp(0., 1.);
+    let mixed = retained > 0.
+        && retained < 1.
+        && (crown.season_leaf_keep < 1. || crown.season_leaf_scale < 1.);
+    // A thinned slot still counts toward the source prefix if it survives.
+    let resolve_cohort = mixed || crown.senescence > 0.;
+    // Resolve older leaves at their mature size. The packed rotation below
+    // identifies the same cohort in winter as at the end of autumn.
+    let expansion = if mixed { 1. } else { crown.season_leaf_scale };
     let light_bias = (0.35 + 0.55 * traits.fine_seek()).clamp(0.0, 0.95);
     let opp = if opposite_leaves < 0.0 {
         0.0
@@ -689,7 +699,8 @@ pub fn place_carried_sprays(
         for slot in 0..use_inst {
             let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
             // A bud can open before its leaf or keep fruit after leaf fall.
-            let shed = crown.season_leaf_keep < 1.0
+            let shed = !mixed
+                && crown.season_leaf_keep < 1.0
                 && unit_f64(key_mix(k, 21, 22, 23)) >= crown.season_leaf_keep;
             if shed && axils.is_none() {
                 continue;
@@ -697,7 +708,7 @@ pub fn place_carried_sprays(
             let omit = shed || (thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix);
             if thinning && tile <= 0.0 && zone == 0. {
                 full_drawn += usize::from(!shed);
-                if omit && axils.is_none() {
+                if omit && axils.is_none() && !resolve_cohort {
                     continue;
                 }
             }
@@ -758,7 +769,7 @@ pub fn place_carried_sprays(
             if zone == 0. && (!thinning || tile > 0.0) {
                 full_drawn += usize::from(!shed);
             }
-            if zone == 0. && omit && axils.is_none() {
+            if zone == 0. && omit && axils.is_none() && !resolve_cohort {
                 continue;
             }
             let avail = if span_world > eff_shoot_world {
@@ -787,7 +798,7 @@ pub fn place_carried_sprays(
                 f_broad_raw
             };
             let f_needle = avail * strat;
-            let mut sc = base_sc * j * span_fit * crown.season_leaf_scale;
+            let mut sc = base_sc * j * span_fit * expansion;
             // A spray's support is the distance from its first to last peg.
             let (p, sky_vis) = if axis_length > 0.0 {
                 let allom = if has_sky {
@@ -816,7 +827,7 @@ pub fn place_carried_sprays(
                         slots,
                         round,
                         needle_sc,
-                        crown.season_leaf_scale,
+                        expansion,
                         1. + round * (allom - 1.),
                     );
                     sc += tile * (fitted - sc);
@@ -875,7 +886,7 @@ pub fn place_carried_sprays(
                 }
                 sc *= basal;
                 full_drawn += usize::from(!shed);
-                if omit && axils.is_none() {
+                if omit && axils.is_none() && !resolve_cohort {
                     continue;
                 }
             }
@@ -1030,11 +1041,8 @@ pub fn place_carried_sprays(
                     (y_ax, 0.)
                 };
                 crate::pipeline::foliage::axil(tree, buds, sp.node, k, p, z_ax, leaf, mate)?;
-                if omit {
-                    continue;
-                }
             }
-            let m = [
+            let mut m = [
                 x_ax.x as f32 * sc,
                 x_ax.y as f32 * sc,
                 x_ax.z as f32 * sc,
@@ -1052,6 +1060,30 @@ pub fn place_carried_sprays(
                 p.z as f32,
                 1.0,
             ];
+            if !shed && resolve_cohort {
+                use crate::pipeline::foliage::{leaf_senescence, packed, persistent};
+                let axis = packed::rotation_columns(instances.reference.pack(&m)[0])[1].x as f32;
+                let sky = if has_sky {
+                    f32::from(super::light::quantize_sky_visibility(sky_vis)) / 255.
+                } else {
+                    1.
+                };
+                let mut drop = leaf_senescence(crown.senescence, sky, axis, retained as f32) >= 1.;
+                if mixed && !persistent(axis, retained as f32) {
+                    let emergence = (crown.season_leaf_keep - retained) / (1. - retained);
+                    drop |= unit_f64(key_mix(k, 21, 22, 23)) >= emergence;
+                    for value in &mut m[..12] {
+                        *value *= crown.season_leaf_scale as f32;
+                    }
+                }
+                if drop {
+                    full_drawn -= 1;
+                    continue;
+                }
+            }
+            if omit {
+                continue;
+            }
             if has_sky {
                 instances.push_with_sky(&m, super::light::quantize_sky_visibility(sky_vis));
             } else {

@@ -75,9 +75,9 @@
 /material/crownShade = 0.65
 /material/interiorDarkening = 0.81
 /material/lobeShade = 0.84
-/material/leafDeadRed = 0.8
-/material/leafDeadGreen = 0.53
-/material/leafDeadBlue = 0.04
+/material/leafDeadRed = 0.24
+/material/leafDeadGreen = 0.095
+/material/leafDeadBlue = 0.025
 
 # Olive shoots over dark, deeply furrowed grey-brown wood.
 /material/shootRed = 0.092
@@ -118,3 +118,5 @@
 
 /material/leafFormVariation = 0.54
 /material/leafChromaVariation = 0.78
+
+/bloom/anthocyanin = 0.12

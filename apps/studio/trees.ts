@@ -182,6 +182,11 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   if (bloom.fruitSet === undefined) bloom.fruitSet = 0;
   if (bloom.ovaryExpansion === undefined) bloom.ovaryExpansion = 1;
   if (bloom.axialExpansion === undefined) bloom.axialExpansion = 1;
+  bloom.displayPhase ??= 0.5;
+  bloom.budburst ??= 0.26;
+  bloom.senescence ??= 0.63;
+  bloom.senescenceDuration ??= 0.2;
+  bloom.anthocyanin ??= 0;
   if (bloom.seasonAdvance === undefined) bloom.seasonAdvance = 0;
   if (material.fruitRed === undefined) material.fruitRed = 0.55;
   if (material.fruitGreen === undefined) material.fruitGreen = 0.06;

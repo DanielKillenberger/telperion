@@ -746,8 +746,6 @@ fn upload(renderer: &mut Renderer, family: &telperion_core::Family) -> Result<Su
     let mesh = mesh::drawn(family)?;
     let submitted = renderer.submit(&mesh)?;
     renderer.set_family(family);
-    // A whole tree's leaves, whatever a drawn year left them at.
-    renderer.set_colouring(1.0);
     Ok(submitted)
 }
 

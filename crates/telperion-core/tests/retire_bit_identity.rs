@@ -483,11 +483,11 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "yoshino-cherry",
-        0x3958a2ab0f1e93da,
-        0x2b8262e0371c23f2,
-        0x3e1ee90d79ad3f59,
-        0x97ac7cf616e09bf5,
-        0x44af7d3da134ad6a,
+        0x3e86596a2fa84333,
+        0x643c86830a9dc873,
+        0x69e09bb77c33dbd3,
+        0xfe2b21770d316174,
+        0x91b315a0faf27d59,
     ),
     (
         "telperion",

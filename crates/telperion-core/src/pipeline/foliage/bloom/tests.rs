@@ -497,6 +497,7 @@ fn fruit_follows_the_floret_through_set_ripening_and_shedding() {
         ovary_expansion: 3.,
         scatter: 0.,
         stagger: 0.,
+        display_phase: 0.9,
         opens: 0.85,
         lasts: 0.1,
         ..Default::default()

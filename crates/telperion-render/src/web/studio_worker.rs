@@ -63,7 +63,9 @@ impl WebStudioWorker {
         self.release();
         let family = parsed(family)?;
         let built = mesh::drawn(&family).map_err(core_error)?;
-        let bytes = encode_studio_packet(&built, 1.0, include_wind_maps).map_err(js_error)?;
+        let [autumn, flush, ..] = family.leaf_phase(family.age);
+        let tint = f64::from(autumn) - f64::from(flush);
+        let bytes = encode_studio_packet(&built, tint, include_wind_maps).map_err(js_error)?;
         Ok(bytes.into_boxed_slice())
     }
 
@@ -138,7 +140,7 @@ impl WebStudioWorker {
         let (built, colouring) = if unfolding {
             (session.drawn_growth(at).map_err(core_error)?, 0.0)
         } else {
-            let c = session.colouring(at).map_err(core_error)?;
+            let c = session.seasonal_tint(at).map_err(core_error)?;
             (session.drawn(at).map_err(core_error)?, c)
         };
         let bytes = encode_studio_packet(&built, colouring, include_wind_maps).map_err(js_error)?;

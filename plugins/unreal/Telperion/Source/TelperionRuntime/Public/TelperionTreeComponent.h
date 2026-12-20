@@ -82,7 +82,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Species", meta = (ClampMin = "1", ClampMax = "400"))
     int32 MaxAgeYears = 80;
 
-    /** Fractional progress within the committed year in (0, 1] (1.0 = full summer leaf, 0.25 = autumn colour, 0.55 = bare winter, 0.85 = spring budburst). */
+    /** Fractional progress within the committed year in (0, 1] (1.0 = preset display phase, typically summer or peak bloom). */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Phenology", meta = (ClampMin = "0.05", ClampMax = "1.0"))
     float SeasonFraction = 1.0f;
 
@@ -288,6 +288,7 @@ private:
     bool bHasCachedPbrInfo = false;
     TelperionUnifiedMaterialParams CachedUnifiedMaterial{};
     float LeafBackPubescence{};
+    float LeafPhase[4]{};
     float BladeVariation[2]{};
     float Shedding[4][4]{};
     bool bHasCachedUnifiedMaterial = false;

@@ -121,6 +121,7 @@ impl PackedTree {
 /// with. A growing tree keeps it from one year to the next.
 #[derive(Clone)]
 pub(crate) struct Dressing {
+    pub(crate) phase: [f32; 4],
     pub(crate) material: MaterialParams,
     pub(crate) bark_seed: u32,
     pub(crate) reflection: Reflection,
@@ -132,6 +133,7 @@ impl Dressing {
     pub(crate) fn of(family: &Family) -> Self {
         let bloom = &family.applied().bloom;
         Self {
+            phase: family.leaf_phase(family.age),
             material: family.drawn_material(),
             bark_seed: family.skeleton.seed,
             reflection: family.supernatural.reflection(),

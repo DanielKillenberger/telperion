@@ -73,11 +73,9 @@ fn season(p: &BloomParams, now: f64, u: f64) -> f64 {
     smooth(x / GROW).min(smooth((1.0 - x) / GROW))
 }
 
-/// The time of year a request draws: its own, or the offset from mid-bloom.
+/// The time of year a request draws: its own, or the preset display phase with its advance.
 pub(crate) fn now(p: &BloomParams, season: Option<f64>) -> f64 {
-    season
-        .unwrap_or(p.opens + 0.5 * p.lasts + p.season_advance)
-        .rem_euclid(1.0)
+    season.unwrap_or(p.phase(0.)).rem_euclid(1.0)
 }
 
 /// The organ element: one petal built from the bloom's rows and turned

@@ -251,6 +251,7 @@ pub struct TelperionMesh {
     pub(crate) leaf_bake_inputs: LeafBakeInputs,
     pub(crate) shedding: [[f32; 4]; 4],
     pub(crate) leaf_back_pubescence: f32,
+    pub(crate) leaf_phase: [f32; 4],
     pub(crate) blade_variation: [f32; 2],
     pub(crate) unified_material: TelperionUnifiedMaterialParams,
 }
@@ -261,8 +262,9 @@ impl TelperionMesh {
         hierarchy: MotionHierarchy,
         mat: &MaterialParams,
         bark_seed: u32,
-        autumn_progress: f32,
+        leaf_phase: [f32; 4],
     ) -> FfiResult<Self> {
+        let autumn_progress = leaf_phase[0];
         let wood = built.wood.as_ref().ok_or_else(|| {
             (
                 TelperionStatus::ErrInternal,
@@ -437,7 +439,7 @@ impl TelperionMesh {
             false,
             leaf_rgb,
             autumn_rgb,
-            autumn_progress,
+            leaf_phase,
             &mut foliage_instances,
             &mut foliage_sky_visibility,
         );
@@ -629,6 +631,7 @@ impl TelperionMesh {
             leaf_bake_inputs,
             shedding: telperion_materials::inputs::peel_inputs(mat, bark_seed),
             leaf_back_pubescence: mat.leaf_back_pubescence as f32,
+            leaf_phase,
             blade_variation: [
                 mat.leaf_form_variation as f32,
                 mat.leaf_chroma_variation as f32,
@@ -854,7 +857,7 @@ fn push_foliage_instances(
     is_organ: bool,
     leaf_rgb: [f32; 3],
     autumn_rgb: [f32; 3],
-    autumn_progress: f32,
+    leaf_phase: [f32; 4],
     out: &mut Vec<TelperionFoliageInstance>,
     out_sky: &mut Vec<f32>,
 ) {
@@ -863,10 +866,18 @@ fn push_foliage_instances(
     } else {
         TELPERION_ORGAN_LEAF
     };
-    let ap = autumn_progress.clamp(0.0, 1.0);
+
     for (i, &leaf) in inst.leaves.iter().enumerate() {
         let m = inst.reference.unpack(leaf);
         let is_withered = withered(leaf);
+        let scale = inst.reference.scale(leaf) as f32;
+        let axis_x = if scale > 0. { m[4] / scale } else { 0. };
+        let ap = telperion_core::foliage::leaf_senescence(
+            leaf_phase[0],
+            inst.sky_visibility_at(i),
+            axis_x,
+            leaf_phase[3],
+        );
         let run = foliage_runs.get(i).copied().unwrap_or(0);
         let limb_id = limb_of(run);
         let flag = if is_withered {

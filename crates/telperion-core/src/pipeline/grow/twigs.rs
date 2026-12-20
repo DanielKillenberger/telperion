@@ -1435,6 +1435,7 @@ pub fn append_carried_twigs(
         bearers: carried_bearers,
         total_leaf,
         scale: scale_factor,
+        senescence: 0.,
         season_leaf_keep: 1.0,
         season_leaf_scale: 1.0,
     }))

@@ -58,7 +58,7 @@ pub struct Request {
     pub motion: bool,
     pub schedule: Schedule,
     /// The time of year flowers are drawn at, as a share of the year; none
-    /// samples the window's middle plus the family's season advance.
+    /// uses the family’s display phase plus its season advance.
     pub season: Option<f64>,
     /// Milliseconds from any fixed origin; stage timings are its differences.
     pub clock: fn() -> f64,

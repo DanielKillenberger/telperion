@@ -118,9 +118,11 @@
 /material/leafSheen = 0.012
 /material/crownShade = 0.38
 /material/lobeShade = 0.76
-/material/leafDeadRed = 0.41
-/material/leafDeadGreen = 0.035
-/material/leafDeadBlue = 0.012
+/material/leafDeadRed = 0.24
+/material/leafDeadGreen = 0.095
+/material/leafDeadBlue = 0.025
 
 /material/leafFormVariation = 0.72
 /material/leafChromaVariation = 0.46
+
+/bloom/anthocyanin = 1.0

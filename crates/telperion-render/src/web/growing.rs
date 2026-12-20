@@ -57,7 +57,7 @@ impl WebRenderer {
         growth: &mut WebGrowth,
         at: f64,
     ) -> std::result::Result<String, JsError> {
-        let colouring = growth.session.colouring(at).map_err(core_error)?;
+        let colouring = growth.session.seasonal_tint(at).map_err(core_error)?;
         let mesh = growth.session.drawn(at).map_err(core_error)?;
         let mut live = self.borrow()?;
         let submitted = live.renderer.submit(&mesh).map_err(js_error)?;

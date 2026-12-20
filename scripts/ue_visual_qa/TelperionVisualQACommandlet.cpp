@@ -501,7 +501,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             Cherry->TreeComponent->Seed = 42;
             Cherry->TreeComponent->InitialAgeYears = 14;
             Cherry->TreeComponent->MaxAgeYears = 30;
-            Cherry->TreeComponent->SeasonFraction = 0.25f;
+            Cherry->TreeComponent->SeasonFraction = 1.0f; // Canonical peak bloom.
             Cherry->TreeComponent->bAutoGenerateOnBeginPlay = true;
             Cherry->FinishSpawning(FTransform(FVector(50000.0f, 0.0f, 0.0f)));
             if (!Cherry->HasActorBegunPlay())

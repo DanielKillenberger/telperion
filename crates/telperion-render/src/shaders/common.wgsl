@@ -96,10 +96,8 @@ struct Uniforms {
     /// strength, the leaf's cells per leaf length and its strength.
     grain: vec4<f32>,
     plate_profile: vec4<f32>, // edge shape, reserved, reserved, reserved
-    /// The colour a withered leaf turns to, both faces alike, and how far
-    /// it has turned: the dead fronds a rosette keeps below its living
-    /// crown, wholly, and a falling leaf in autumn (fn-270 R5c).
-    leaf_dead: vec4<f32>, // RGB, how far
+    phenology: vec4f, // autumn clock, spring flush, anthocyanin, persistent share
+    leaf_dead: vec4<f32>, // dry RGB, dead-frond blend
     /// Old bark: its colour and the furrow strength it takes, the radius it
     /// starts at with the span it turns over, and the height above the foot
     /// where it starts giving way to upper bark with the span it fades over.

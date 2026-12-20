@@ -616,19 +616,14 @@ impl Renderer {
         self.scene.set_material(material);
     }
 
-    /// What the tree that is up is made of, as `family` states it with its
-    /// supernatural group applied: its material, the group's overrides laid
-    /// over it while the group is on and the bark's lengths at its scale,
-    /// and the group's leaf mirrors.
-    /// How far a withered leaf of the tree up has turned to the colour a
-    /// leaf turns as it dies (fn-270 R5c): 1, the default, draws the dead
-    /// fronds a rosette keeps; a tree drawn within its year states its
-    /// autumn's (`pipeline::growth::colouring`).
+    /// Override the material phase for playback. Negative values are spring
+    /// flush, positive values autumn, and zero denotes mature green foliage.
     pub fn set_colouring(&mut self, colouring: f64) {
         self.scene.set_colouring(colouring);
     }
 
     pub fn set_family(&mut self, family: &telperion_core::Family) {
+        self.scene.phase = family.leaf_phase(family.age);
         self.scene.bark_seed = family.skeleton.seed;
         self.set_material(family.drawn_material());
         self.bloom.rows = family.supernatural.applied().light;

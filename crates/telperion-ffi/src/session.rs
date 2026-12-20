@@ -438,7 +438,6 @@ pub unsafe extern "C" fn telperion_session_build_mesh(
             },
         };
         let cap = (wood_radial_cap > 0).then_some(wood_radial_cap);
-        let autumn = s.inner.colouring(at).map_err(map_core_error)? as f32;
         let (built, hierarchy) = s
             .inner
             .mesh_with_detail(at, detail, cap)
@@ -448,7 +447,7 @@ pub unsafe extern "C" fn telperion_session_build_mesh(
             hierarchy,
             &s.inner.family().material,
             s.inner.family().skeleton.seed,
-            autumn,
+            s.inner.family().leaf_phase(at),
         )?;
         unsafe {
             *out_mesh = Box::into_raw(Box::new(mesh));

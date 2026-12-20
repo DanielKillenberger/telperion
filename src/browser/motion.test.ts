@@ -32,7 +32,7 @@ function run(motion: TreeMotion, from: number, frames: number): number {
 it("keeps ripe fruit and its vertices aligned with the Wasm placement and limb buffers", () => {
   const tree = presetById("yoshino-cherry");
   tree.age = 14;
-  Object.assign(tree.bloom, { fruitSet: 1, seasonAdvance: 0.55, rachis: 0 });
+  Object.assign(tree.bloom, { fruitSet: 1, seasonAdvance: 0.55, rachis: 0, axillaryShare: 0 });
   const organ = engine.build(tree, { foliage: true, motion: true }).organ!;
   expect(organ.coords!.length).toBe(organ.positions.length / 3 * 2);
   expect(organ.coords!.some((x, i) => i % 2 === 0 && x === 2)).toBe(true);

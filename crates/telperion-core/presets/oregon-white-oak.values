@@ -129,13 +129,10 @@
 /material/lobeShade = 0.95
 /material/bladeGrainScale = 90.0
 /material/bladeGrainStrength = 0.22
-# fn-270 R5c: "autumn color is saddle brown, occasionally tinted gold or
-# dull red" (Breen, Landscape Plants, Oregon State University): the xkcd
-# survey has no "saddle brown", so its closest "brown", #653700, as linear
-# reflectance; named, not measured.
-/material/leafDeadRed = 0.13
-/material/leafDeadGreen = 0.0382
-/material/leafDeadBlue = 0.0
+# Dry tissue after the autumn pigments have faded.
+/material/leafDeadRed = 0.24
+/material/leafDeadGreen = 0.095
+/material/leafDeadBlue = 0.025
 
 # Left at the default family:
 # Neutral: a card lit alone, until this table states its canopy.
@@ -216,3 +213,5 @@
 
 /material/leafFormVariation = 0.83
 /material/leafChromaVariation = 0.64
+
+/bloom/anthocyanin = 0.33

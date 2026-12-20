@@ -201,6 +201,7 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
     let crown = CarriedCrown {
         traits,
         scale: 1.,
+        senescence: 0.,
         season_leaf_keep: 1.,
         season_leaf_scale: 1.,
         total_leaf: area,

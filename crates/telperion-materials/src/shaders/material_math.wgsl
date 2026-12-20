@@ -688,6 +688,28 @@ fn leaf_flush(rgb: vec3f, uv: vec2f, seed: vec2f, sky: f32, amount: f32) -> vec3
     return saturate(rgb + amount * (rgb * gain + saturation));
 }
 
+// Shared with foliage::leaf_senescence. The packed blade axis survives compaction.
+fn leaf_senescence(clock: f32, sky: f32, axis_x: f32) -> f32 {
+    let delay = 0.38 * (1.0 - sky) + 0.08 * (1.0 + axis_x);
+    return saturate((clock - delay) / 0.46);
+}
+
+// Signed phase in a single interpolant. A persistent blade neither
+// flushes with the new cohort nor takes on its autumn colour.
+fn leaf_tint(phase: vec4f, sky: f32, axis_x: f32) -> f32 {
+    if (phase.w >= 1.0 || saturate(0.5 + 0.5 * axis_x) < phase.w) { return 0.0; }
+    return leaf_senescence(phase.x, sky, axis_x) - phase.y;
+}
+
+fn leaf_season(rgb: vec3f, dead: vec3f, sky: f32, red: f32, progress: f32, young: f32) -> vec3f {
+    let flush = rgb * vec3f(1.0 + 0.85 * young, 1.0 + 0.08 * young, 1.0 - 0.18 * young);
+    let gold = vec3f(0.72, 0.40, 0.024);
+    let crimson = vec3f(0.57, 0.018, 0.008);
+    let tint = mix(gold, crimson, red * smoothstep(0.02, 0.74, sky) * smoothstep(0.08, 0.48, progress));
+    let colour = mix(flush, tint, smoothstep(0.0, 0.42, progress));
+    return mix(colour, dead, smoothstep(0.67, 0.96, progress));
+}
+
 // Analytic per-blade 3D physical leaf surface deformation z(s, v) and exact
 // parametric partial derivatives (dz/ds, dz/dv), all in metres on the unscaled
 // leaf element mesh. Combines midrib longitudinal arch/droop, smooth transverse
@@ -698,15 +720,15 @@ fn leaf_flush(rgb: vec3f, uv: vec2f, seed: vec2f, sky: f32, amount: f32) -> vec3
 // detachment can ever occur, and vanishes continuously on thick rigid needles.
 // Returns vec3f(z_m, dz_ds, dz_dv). Pair with `leaf_surface_curl_slopes` to divide
 // `(dz_ds, dz_dv)` by each element's actual physical length & half-width `(L, W)`.
-fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32, amount: f32) -> vec3f {
+fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32, amount: f32, span: f32, fold: f32) -> vec3f {
     let flex = 1.0 - smoothstep(1.15, 2.20, thickness);
     if (coord.x <= 0.0 || flex <= 0.001) {
         return vec3f(0.0);
     }
     let s = clamp(coord.x, 0.0, 1.0);
     let v = clamp(coord.y, -1.0, 1.0);
-    let amp_long = 0.068;
-    let amp_trans = 0.030;
+    let amp_long = 0.068 * (min(span, 0.12) / 0.12);
+    let amp_trans = 0.030 * (min(span, 0.12) / 0.12);
 
     let r1 = clamp(seed.x, 0.0, 1.0);
     let r2 = clamp(seed.y, 0.0, 1.0);
@@ -715,7 +737,7 @@ fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32, amount: f32) -> 
 
     let droop = mix(0.14, 0.30, r1) * flex;
     let arch = mix(0.08, 0.20, r2) * flex;
-    let cup = mix(0.32, 0.56, r3) * flex;
+    let cup = (mix(0.32, 0.56, r3) + 0.18 * fold) * flex;
     let twist = (r4 - 0.5) * 0.42 * flex;
     let wave_amp = mix(0.055, 0.115, fract(r1 + r2)) * flex;
     let wave_ph = r3 * 6.2831853;
@@ -766,12 +788,14 @@ fn leaf_surface_curl_slopes(
     seed: vec2f,
     thickness: f32,
     amount: f32,
+    span: f32,
+    fold: f32,
     dpdx_p: vec3f,
     dpdy_p: vec3f,
     dpdx_uv: vec2f,
     dpdy_uv: vec2f,
 ) -> vec2f {
-    let curl = leaf_surface_curl(coord, seed, thickness, amount);
+    let curl = leaf_surface_curl(coord, seed, thickness, amount, span, fold);
     if (abs(curl.y) + abs(curl.z) <= 1e-9) {
         return vec2f(0.0);
     }

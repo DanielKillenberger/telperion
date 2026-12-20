@@ -108,6 +108,12 @@
     "reason": "Degenerate or out-of-domain shell point has no crown volume to sample."
   },
   {
+    "path": "crates/telperion-core/src/family.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The surface material receives the retained cohort as a fraction of the living blades."
+  },
+  {
     "path": "crates/telperion-core/src/math.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -316,6 +322,18 @@
     "site": "if breadth . is_nan ( ) | | breadth < = 0 . {",
     "classification": "parameter",
     "reason": "A box without width is refused explicitly as invalid input; the plan never writes one."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "A leaf progresses from living to fully senescent before abscission."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Normalize the packed rotation component for comparison with the persistent fraction."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage.rs",
@@ -1454,6 +1472,24 @@
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Senescence starts at zero and ends at complete abscission."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The persistent share increases through the second leaf cohort."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The annual ramp interpolates between dormant and fully expanded."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
     "reason": "Normalize extension vigour as a share for terminal bud competence."
   },
@@ -1663,12 +1699,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": "if committed = = 0 | | frac > = 1 . 0 - 1e - 9 {",
-    "classification": "algorithm",
-    "reason": "Dormant full-summer fast path at whole integer years so mature trees are unchanged (fn-387)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": "if parent < = 1e - 9 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -1801,6 +1831,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Leaf lifespan gives the share of persistent leaves at the winter boundary."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": ". max ( 0 . 05 * tile_share )",
     "classification": "numeric",
     "reason": "Use the larger reduction in axial step for flattened and paired sprays."
@@ -1900,6 +1936,12 @@
     "site": ". max ( 1e - 9 )",
     "classification": "numeric",
     "reason": "Positive-denominator guard in optical-area-conserving sun-vs-shade allometry norm."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": "for value in & mut m [ . . 12 ] {",
+    "classification": "numeric",
+    "reason": "Scale the three basis columns of a 4×4 leaf transform, leaving its translation untouched."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",

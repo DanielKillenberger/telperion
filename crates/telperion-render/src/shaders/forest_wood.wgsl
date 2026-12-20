@@ -42,6 +42,7 @@ struct ForestMaterialGpu {
     blade_surface: vec4<f32>,
     bark_tint: vec4<f32>,
     bark_height: vec4<f32>, // height, span, blade expansion and chroma variation
+    phenology: vec4f,
     atlas_layers: vec4<u32>, // bark, leaf, lenticel dimensions, strength/tint
     shedding: array<vec4f, 4>,
 };

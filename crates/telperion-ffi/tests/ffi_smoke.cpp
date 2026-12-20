@@ -647,7 +647,7 @@ int main() {
     CHECK(telperion_session_step_year(cherry_session, 14u, &cherry_age) == TELPERION_OK && cherry_age == 14u,
           "grow cherry to age 14");
     TelperionMesh* cherry_mesh = nullptr;
-    CHECK(telperion_session_build_mesh(cherry_session, 13.25, 0.0f, 1.0f, 0u, &cherry_mesh) == TELPERION_OK,
+    CHECK(telperion_session_build_mesh(cherry_session, 14.0, 0.0f, 1.0f, 0u, &cherry_mesh) == TELPERION_OK,
           "build blooming cherry mesh");
     TelperionWoodView cherry_wood{};
     TelperionElementView cherry_leaf{}, cherry_organ{};

@@ -49,7 +49,7 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 4.7f;
+    constexpr float CurrentPathBMaterialGraphVersion = 4.8f;
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
     {
@@ -250,7 +250,10 @@ namespace
         UMaterialExpression* LeafInstRandExpr = nullptr,
         UMaterialExpression* LeafOpticsParamsExpr = nullptr,
         UMaterialExpression* LeafIsFlowerExpr = nullptr,
-        UMaterialExpression* LeafExtraExpr = nullptr
+        UMaterialExpression* LeafExtraExpr = nullptr,
+        UMaterialExpression* PhaseExpr = nullptr,
+        UMaterialExpression* SeedExpr = nullptr,
+        UMaterialExpression* SkyExpr = nullptr
     )
     {
         auto* TexParam = AddLinearTexParam(Mat, TEXT("LimbPoseTex"), IdentityTex);
@@ -331,7 +334,9 @@ namespace
                 "// matches WebGPU identically across every leaf instance scale).\n"
                 "if (IsFlowerOrgan < 0.5 && LeafUV0.x > 0.0) {\n"
                 "    float2 vRnd = vary((uint)(saturate(LeafInstRand) * 16777215.0));\n"
-                "    float3 curl = leaf_surface_curl(LeafUV0, vRnd, LeafOpticsParams.x, LeafExtra.z);\n"
+                "    float tint = AxisSeed < 0 ? 0 : leaf_tint(Phase, Sky, 2*AxisSeed-1);\n"
+                "    float fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);\n"
+                "    float3 curl = leaf_surface_curl(LeafUV0, vRnd, LeafOpticsParams.x, LeafExtra.z, length(float3(FrameXY, FrameZW.x)), fold);\n"
                 "    float meshLen = length(MeshLocalPos);\n"
                 "    float instScale = (meshLen > 1e-3) ? (length(bladeOff) / meshLen) : 1.0;\n"
                 "    float3 bladeNrmLocal = normalize(mul(GetLocalToWorld3x3(Parameters), LeafVertNormalWS));\n"
@@ -360,6 +365,9 @@ namespace
             AddCustomIn(WpoExpr, TEXT("LeafUV0"), LeafUV0Expr, 0);
             AddCustomIn(WpoExpr, TEXT("LeafInstRand"), LeafInstRandExpr, 0);
             AddCustomIn(WpoExpr, TEXT("LeafOpticsParams"), LeafOpticsParamsExpr, 5);
+            AddCustomIn(WpoExpr, TEXT("Phase"), PhaseExpr, 5);
+            AddCustomIn(WpoExpr, TEXT("AxisSeed"), SeedExpr, 0);
+            AddCustomIn(WpoExpr, TEXT("Sky"), SkyExpr, 0);
             AddCustomIn(WpoExpr, TEXT("LeafExtra"), LeafExtraExpr, 5);
             AddCustomIn(WpoExpr, TEXT("IsFlowerOrgan"), LeafIsFlowerExpr, 0);
         }
@@ -901,7 +909,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     //   [0]    = LimbId
     //   [1..3] = RestPivotUE.XYZ (cm)
     //   [4]    = Volumetric 3D sky_visibility in [0, 1]
-    //   [5]    = WitheredFlag (0 or 1)
+    //   [5]    = Axis seed [0,1] or -1 for withered
     auto* CustomLimbId = AddExpr<UMaterialExpressionPerInstanceCustomData>(Mat);
     CustomLimbId->DataIndex = 0u;
     CustomLimbId->ConstDefaultValue = 0.0f;
@@ -927,6 +935,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     // Packed continuous Path B foliage parameters matching TelperionUnifiedMaterialParams.
     auto* LeafFrontColor = AddVecParam(Mat, TEXT("LeafFrontColor"), FLinearColor(0.14f, 0.28f, 0.07f, 0.35f));
     auto* LeafBackColor = AddVecParam(Mat, TEXT("LeafBackColor"), FLinearColor(0.20f, 0.35f, 0.11f, 0.30f));
+    auto* Phase = AddVecParam(Mat, TEXT("LeafPhase"), FLinearColor::Black);
     auto* LeafDeadColor = AddVecParam(Mat, TEXT("LeafDeadColor"), FLinearColor(0.32f, 0.22f, 0.09f, 0.0f));
     auto* LeafTransColor = AddVecParam(Mat, TEXT("LeafTransColor"), FLinearColor(0.24f, 0.52f, 0.07f, 0.55f));
     auto* LeafMarginColor = AddVecParam(Mat, TEXT("LeafMarginColor"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
@@ -1016,7 +1025,12 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float width = max(coordFw.x, coordFw.y);\n"
         "float subpixel = leaf_filter(width, surface.w);\n"
         "float2 tilt = (shape.xy - 128.0 / 255.0) * ((1.0 - subpixel) / 0.49);\n"
-        "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_surface_curl_slopes(UV0, vRnd, LeafOpticsParams.x, LeafOpticalExtra.z, dpdxM, dpdyM, dpdxUV, dpdyUV) * (1.0 - 0.5 * subpixel);\n"
+        "float WitheredFlag = AxisSeed < 0 ? 1.0 : 0.0;\n"
+        "float tint = flower || AxisSeed < 0 ? 0 : leaf_tint(Phase, SkyVisibility, 2*AxisSeed-1);\n"
+        "float sen = max(tint, 0.0);\n"
+        "float dry = smoothstep(0.42, 0.92, sen);\n"
+        "float fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, sen);\n"
+        "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_surface_curl_slopes(UV0, vRnd, LeafOpticsParams.x, LeafOpticalExtra.z, length(float3(FrameXY, FrameZW.x)), fold, dpdxM, dpdyM, dpdxUV, dpdyUV) * (1.0 - 0.5 * subpixel);\n"
         "OutNormal = normalize(float3(tilt.x - curlSlope.x, tilt.y - curlSlope.y, 1.0));\n"
         "\n"
         "// Canonical front/back albedo, withered blend, margin, pigment, and per-instance hue/value shift.\n"
@@ -1029,6 +1043,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float leafAge = (vRnd.x - 0.5) * (LeafVariationParams.w - LeafVariationParams.z);\n"
         "float3 pigment = flower ? face : leaf_pigment(front, face, shape.z, leafAge, modulation - 1.0);\n"
         "if (!flower) pigment = leaf_flush(pigment, UV0, shaft_seed(float4(FrameXY, FrameZW), vRnd), saturate(SkyVisibility), LeafOpticalExtra.w * (1.0 - WitheredFlag));\n"
+        "if (!flower) pigment = leaf_season(pigment, LeafDeadColor.rgb, SkyVisibility, Phase.z, sen, max(-tint, 0.0));\n"
         "float density = (front || flower || UV0.x <= 0.0 || UV0.x > 1.0) ? 0.0 : LeafBackPubescence;\n"
         "float nv = abs(dot(normalize(LeafView), normalize(LeafNormal)));\n"
         "pigment = leaf_felt(pigment, density, nv, fields.y, subpixel);\n"
@@ -1048,13 +1063,14 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "// UE5 MSM_TwoSidedFoliage already evaluates GGX + Schlick Fresnel from Specular (0.5 == F0 0.04),\n"
         "// so feed ONLY dielectric F0/0.08 + bounded non-Fresnel leaf_sheen modulation (zero Fresnel duplication).\n"
         "float rough = leaf_roughness(LeafOpticsParams.y, shape.z, fields.x, surface.w, subpixel);\n"
+        "rough = lerp(rough, 0.93, dry);\n"
         "float3 coat = leaf_cuticle(front, LeafOpticsParams.z, rough, saturate(LeafOpticalExtra.y), density, fields.y * (1.0 - subpixel));\n"
         "float leafSheen = coat.z * (1.0 - subpixel);\n"
         "OutRoughness = clamp(coat.y - 0.14 * leafSheen, 0.48, lerp(0.94, 0.99, density));\n"
         "OutSpecular = min(saturate(((coat.x + 0.012 * leafSheen) / 0.08) * (1.0 - 0.35 * subpixel)), 0.50);\n"
         // ACES clips the red peak under aligned GGX backlight. Reserve
         // headroom at strong red dominance without shifting hue.
-        "float3 transmittedRGB = leaf_optical_transmittance(LeafTransColor, shape.w, UV0.x, flower, WitheredFlag);\n"
+        "float3 transmittedRGB = leaf_optical_transmittance(LeafTransColor, shape.w, UV0.x, flower, WitheredFlag) * (1.0 - 0.72 * dry);\n"
         "float redExcess = transmittedRGB.r - max(transmittedRGB.g, transmittedRGB.b);\n"
         "OutSSS = transmittedRGB * (1.0 - 0.22 * smoothstep(0.05, 0.32, redExcess));\n"
         "return saturate(col + 0.0 * GraphVersion);"
@@ -1068,7 +1084,8 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("InstRand"), InstRand, 0);
     AddCustomIn(FoliagePbr, TEXT("TwoSidedSign"), TwoSidedSign, 0);
     AddCustomIn(FoliagePbr, TEXT("SkyVisibility"), CustomSkyVis, 0);
-    AddCustomIn(FoliagePbr, TEXT("WitheredFlag"), CustomWithered, 0);
+    AddCustomIn(FoliagePbr, TEXT("Phase"), Phase, 5);
+    AddCustomIn(FoliagePbr, TEXT("AxisSeed"), CustomWithered, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafAtlasA"), LeafAtlasAParam, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafAtlasB"), LeafAtlasBParam, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafFrontColor"), LeafFrontColor, 5);
@@ -1130,7 +1147,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         InstRand,
         LeafOpticsParams,
         IsFlowerOrgan,
-        LeafOpticalExtra);
+        LeafOpticalExtra, Phase, CustomWithered, CustomSkyVis);
 
     UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
     EditorData->BaseColor.Connect(0, FoliagePbr);

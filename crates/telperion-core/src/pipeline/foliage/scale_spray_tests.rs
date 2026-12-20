@@ -1205,6 +1205,7 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             }],
             total_leaf: 0.05,
             scale: 1.0,
+            senescence: 0.,
             season_leaf_keep: 1.0,
             season_leaf_scale: 1.0,
         };
