@@ -156,7 +156,8 @@ fn vertex(
     var world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;
     let world_nrm = forest_rotate_y(local_nrm, sin_y, cos_y);
     let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
-    if (!is_clay() && radius>0.0 && max(radius,charts.parent.z)>0.025) {
+    let eye_delta = u.eye.xyz - world_pos;
+    if (!is_clay() && radius>0.0 && max(radius,charts.parent.z)>0.025 && dot(eye_delta, eye_delta) < 5.5225) {
         let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
         // Keep a felled tree's positive-radius bark rim strictly coincident with
         // its negative-radius cut-face ring by fading displacement to 0 at the cut plane.

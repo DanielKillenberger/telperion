@@ -232,11 +232,31 @@ fn screen_occlusion(clip_xy: vec2<f32>, world_pos: vec3<f32>) -> vec2<f32> {
     return mix(vec2<f32>(1.0), upsampled, confidence);
 }
 
-/// Vogel-disk unit offset for tap `i` of `count`, rotated by `angle` radians.
-fn shadow_vogel(i: u32, count: f32, angle: f32) -> vec2<f32> {
-    let r = sqrt((f32(i) + 0.5) / count);
-    let theta = f32(i) * 2.39996323 + angle;
-    return vec2<f32>(cos(theta), sin(theta)) * r;
+/// Precomputed unit Vogel-disk tap tables for 6-, 8-, and 12-tap PCSS kernels,
+/// avoiding per-tap sqrt/cos/sin evaluations in fragment shaders.
+const VOGEL_6 = array<vec2<f32>, 6>(
+    vec2<f32>(0.2886751, 0.0000000), vec2<f32>(-0.3686844, 0.3377451),
+    vec2<f32>(0.0564331, -0.6430256), vec2<f32>(0.4647029, 0.6061226),
+    vec2<f32>(-0.8527869, -0.1508460), vec2<f32>(0.8078342, -0.5138780),
+);
+const VOGEL_8 = array<vec2<f32>, 8>(
+    vec2<f32>(0.2500000, 0.0000000), vec2<f32>(-0.3192901, 0.2924959),
+    vec2<f32>(0.0488725, -0.5568765), vec2<f32>(0.4024445, 0.5249176),
+    vec2<f32>(-0.7385351, -0.1306365), vec2<f32>(0.6996049, -0.4450314),
+    vec2<f32>(-0.2340042, 0.8704838), vec2<f32>(-0.4462713, -0.8592682),
+);
+const VOGEL_12 = array<vec2<f32>, 12>(
+    vec2<f32>(0.2041241, 0.0000000), vec2<f32>(-0.2606993, 0.2388219),
+    vec2<f32>(0.0399042, -0.4546878), vec2<f32>(0.3285945, 0.4285934),
+    vec2<f32>(-0.6030114, -0.1066642), vec2<f32>(0.5712250, -0.3633666),
+    vec2<f32>(-0.1910636, 0.7107470), vec2<f32>(-0.3643790, -0.7015896),
+    vec2<f32>(0.7905567, 0.2887100), vec2<f32>(-0.8224425, 0.3394923),
+    vec2<f32>(0.3964716, -0.8472368), vec2<f32>(0.2929824, 0.9340742),
+);
+const VOGEL_STEP_ROT = vec2<f32>(0.4266598, 0.9044122); // (cos(1.13), sin(1.13))
+
+fn vogel_rot(v: vec2<f32>, cs: vec2<f32>) -> vec2<f32> {
+    return vec2<f32>(v.x * cs.x - v.y * cs.y, v.x * cs.y + v.y * cs.x);
 }
 
 /// Contact-hardening PCSS evaluation on `shadow_map` (`texture_depth_2d`):
@@ -254,12 +274,14 @@ fn pcss_main_shadow(
 ) -> f32 {
     let dims = vec2<i32>(textureDimensions(shadow_map, 0));
     let dims_f = vec2<f32>(dims);
+    let rot0 = vec2<f32>(cos(angle), sin(angle));
     let filter_scale = max(filter_texels * 0.5, 0.25);
     let search_uv = clamp(5.5 * filter_scale, 2.0, 9.0) * texel_inv;
+    let search_rot = rot0 * search_uv;
     var blocker_sum = 0.0;
     var blocker_count = 0.0;
     for (var i = 0u; i < 8u; i++) {
-        let tap_uv = uv + shadow_vogel(i, 8.0, angle) * search_uv;
+        let tap_uv = uv + vogel_rot(VOGEL_8[i], search_rot);
         if (all(tap_uv >= vec2<f32>(0.0)) && all(tap_uv <= vec2<f32>(1.0))) {
             let px = clamp(vec2<i32>(tap_uv * dims_f), vec2<i32>(0), dims - vec2<i32>(1));
             let d = textureLoad(shadow_map, px, 0);
@@ -281,9 +303,10 @@ fn pcss_main_shadow(
         0.55 * texel_inv,
         clamp(6.5 * filter_scale, 2.0, 11.0) * texel_inv,
     );
+    let pcf_rot = vogel_rot(rot0, VOGEL_STEP_ROT) * penumbra_uv;
     var sum = 0.0;
     for (var i = 0u; i < 12u; i++) {
-        let tap = uv + shadow_vogel(i, 12.0, angle + 1.13) * penumbra_uv;
+        let tap = uv + vogel_rot(VOGEL_12[i], pcf_rot);
         if (any(tap < vec2<f32>(0.0)) || any(tap > vec2<f32>(1.0))) {
             sum += 1.0;
         } else {

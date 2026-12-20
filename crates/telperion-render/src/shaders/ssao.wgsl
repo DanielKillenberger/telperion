@@ -207,12 +207,16 @@ fn eval_contact_single(
     let thickness = clamp(0.024 * z0, 0.014, 0.16);
     let start_bias = max(clamp(0.005 * z0, 0.003, 0.028), 0.90 * depth_slope);
     let origin = world_p + world_n * start_bias;
+    let ray_vec = sun_dir * march_m;
+    let clip0 = u.view_projection * vec4<f32>(origin, 1.0);
+    let clip_d = u.view_projection * vec4<f32>(ray_vec, 0.0);
+    let z_ray0 = dot(origin - u.eye.xyz, u.ray_forward.xyz);
+    let z_ray_d = dot(ray_vec, u.ray_forward.xyz);
 
     var shadow = 1.0;
     for (var i = 1u; i <= 8u; i++) {
         let t = (f32(i) - 0.35) / 8.0;
-        let sample_w = origin + sun_dir * (march_m * t);
-        let clip = u.view_projection * vec4<f32>(sample_w, 1.0);
+        let clip = clip0 + clip_d * t;
         if (clip.w <= 1e-5) {
             continue;
         }
@@ -222,7 +226,8 @@ fn eval_contact_single(
         }
         let uv = vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y);
         let fpx = uv * vec2<f32>(full_size);
-        if (length(fpx - origin_px) < 1.5) {
+        let dpx = fpx - origin_px;
+        if (dot(dpx, dpx) < 2.25) {
             continue;
         }
         let px = clamp(vec2<i32>(fpx), vec2<i32>(0), full_size - vec2<i32>(1));
@@ -230,7 +235,7 @@ fn eval_contact_single(
         if (z_buf <= 0.0) {
             continue;
         }
-        let z_ray = dot(sample_w - u.eye.xyz, u.ray_forward.xyz);
+        let z_ray = z_ray0 + z_ray_d * t;
         let delta = z_ray - z_buf;
         if (delta > start_bias && delta < start_bias + thickness) {
             let edge = 1.0 - smoothstep(0.65, 1.0, t);
@@ -262,12 +267,16 @@ fn eval_contact_msaa(
     let thickness = clamp(0.024 * z0, 0.014, 0.16);
     let start_bias = max(clamp(0.005 * z0, 0.003, 0.028), 0.90 * depth_slope);
     let origin = world_p + world_n * start_bias;
+    let ray_vec = sun_dir * march_m;
+    let clip0 = u.view_projection * vec4<f32>(origin, 1.0);
+    let clip_d = u.view_projection * vec4<f32>(ray_vec, 0.0);
+    let z_ray0 = dot(origin - u.eye.xyz, u.ray_forward.xyz);
+    let z_ray_d = dot(ray_vec, u.ray_forward.xyz);
 
     var shadow = 1.0;
     for (var i = 1u; i <= 8u; i++) {
         let t = (f32(i) - 0.35) / 8.0;
-        let sample_w = origin + sun_dir * (march_m * t);
-        let clip = u.view_projection * vec4<f32>(sample_w, 1.0);
+        let clip = clip0 + clip_d * t;
         if (clip.w <= 1e-5) {
             continue;
         }
@@ -277,7 +286,8 @@ fn eval_contact_msaa(
         }
         let uv = vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y);
         let fpx = uv * vec2<f32>(full_size);
-        if (length(fpx - origin_px) < 1.5) {
+        let dpx = fpx - origin_px;
+        if (dot(dpx, dpx) < 2.25) {
             continue;
         }
         let px = clamp(vec2<i32>(fpx), vec2<i32>(0), full_size - vec2<i32>(1));
@@ -285,7 +295,7 @@ fn eval_contact_msaa(
         if (z_buf <= 0.0) {
             continue;
         }
-        let z_ray = dot(sample_w - u.eye.xyz, u.ray_forward.xyz);
+        let z_ray = z_ray0 + z_ray_d * t;
         let delta = z_ray - z_buf;
         if (delta > start_bias && delta < start_bias + thickness) {
             let edge = 1.0 - smoothstep(0.65, 1.0, t);
