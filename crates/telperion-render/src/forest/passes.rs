@@ -528,6 +528,13 @@ impl ForestRenderer {
             self.wind_time,
             Some(forest_bounds),
         );
+        self.wind_pool.dispatch_mid_wind(
+            &self.gpu,
+            &mut encoder,
+            &self.gpu_table,
+            &self.shadow.grid,
+            self.shadow.grid.running(&world_row, self.wind_time),
+        );
         // 5. Compute passes: unified foliage selection + shadow/mirror packing (`sel_w`),
         // then unified wood curve tessellation (`srf_w`).
         self.record_selection_and_pack(&mut encoder, &lod, size, &heroes, map, near_map, sel_w);
@@ -900,7 +907,7 @@ impl ForestRenderer {
                 return None;
             }
             mid_blend[id] = weight;
-            Some((id, tree.mid_limbs.as_slice()))
+            Some((id, weight, tree.mid_limbs.as_slice()))
         });
         match self.wind_pool.sync_poses(&self.gpu, &wind_entries, mid) {
             Ok(ranges) => {

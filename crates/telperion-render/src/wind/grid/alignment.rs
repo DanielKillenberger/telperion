@@ -70,6 +70,31 @@ fn collar_and_page_owners_stay_locked_during_gust_and_glide() {
         contents: bytemuck::cast_slice(&limbs),
         usage: BufferUsages::STORAGE,
     });
+    let mut tree_words = [[0.0_f32; 4]; 13];
+    tree_words[0] = [-3., 0., 2., 0.];
+    tree_words[1] = [0.6, 0.8, 0., 8.];
+    let trees_buf = gpu.device.create_buffer_init(&util::BufferInitDescriptor {
+        label: Some("wind alignment trees"),
+        contents: bytemuck::cast_slice(&tree_words),
+        usage: BufferUsages::STORAGE,
+    });
+    let jobs_data: [[u32; 4]; 2] = [[1, 0, 0, 0], [3, 3, 0, 1.0_f32.to_bits()]];
+    let jobs_buf = gpu.device.create_buffer_init(&util::BufferInitDescriptor {
+        label: Some("wind alignment jobs"),
+        contents: bytemuck::cast_slice(&jobs_data),
+        usage: BufferUsages::STORAGE,
+    });
+    let mid_mod = crate::shaders::module(&gpu, "forest mid wind", crate::shaders::forest_mid_wind());
+    let mid_pipe = gpu
+        .device
+        .create_compute_pipeline(&ComputePipelineDescriptor {
+            label: Some("forest mid wind"),
+            layout: None,
+            module: &mid_mod,
+            entry_point: Some("eval_mid_joints"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
     let mut held = None;
     crate::buffer::reserve(
         &gpu,
@@ -79,6 +104,28 @@ fn collar_and_page_owners_stay_locked_during_gust_and_glide() {
         80,
     );
     let held = held.unwrap();
+    let [domain, field, sampler] = grid.bindings.entries();
+    let mid_group = gpu.device.create_bind_group(&BindGroupDescriptor {
+        label: Some("wind alignment mid"),
+        layout: &mid_pipe.get_bind_group_layout(0),
+        entries: &[
+            BindGroupEntry {
+                binding: 0,
+                resource: trees_buf.as_entire_binding(),
+            },
+            BindGroupEntry {
+                binding: 1,
+                resource: jobs_buf.as_entire_binding(),
+            },
+            BindGroupEntry {
+                binding: 2,
+                resource: input.as_entire_binding(),
+            },
+            domain,
+            field,
+            sampler,
+        ],
+    });
     let [domain, field, sampler] = grid.bindings.entries();
     let group = gpu.device.create_bind_group(&BindGroupDescriptor {
         label,
@@ -102,6 +149,12 @@ fn collar_and_page_owners_stay_locked_during_gust_and_glide() {
         grid.pulse(-7., 2., 15., 8., 0.);
     }
     grid.record(&gpu, &mut encoder, &SceneRow::default(), 0.5, None);
+    {
+        let mut pass = encoder.begin_compute_pass(&Default::default());
+        pass.set_pipeline(&mid_pipe);
+        pass.set_bind_group(0, &mid_group, &[]);
+        pass.dispatch_workgroups(1, 1, 1);
+    }
     {
         let mut pass = encoder.begin_compute_pass(&Default::default());
         pass.set_pipeline(&pipeline);
