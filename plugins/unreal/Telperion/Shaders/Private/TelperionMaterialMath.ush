@@ -451,19 +451,17 @@ float4 bark_close_surface_mod(float3 col, float sample_height, float sample_cavi
         float crest = (saturate((2.8 * sample_height)) * close);
         float grey = dot(col, float3(0.3, 0.6, 0.1));
         float inner_fissure = ((cavity_depth * smoothstep(0.94, 0.3, sample_cavity)) * ridge_mature);
-        if ((inner_bark.w > 0.001)) {
-            float unweathered = (1.0 - (0.55 * clamp(weathering_strength, 0.0, 1.0)));
-            float wall_blend = clamp((((inner_bark.w * inner_fissure) * unweathered) * 1.15), 0.0, 0.92);
-            float3 _e49 = pigment;
-            pigment = lerp(_e49, inner_bark.xyz, wall_blend);
-            float _e52 = out_rough;
-            float _e53 = out_rough;
-            out_rough = lerp(_e52, clamp((_e53 - 0.22), 0.54, 0.8), (0.78 * wall_blend));
-        } else {
-            float3 warm_inner = (float3(0.3, 0.135, 0.055) * clamp(((grey * 3.4) + 0.26), 0.3, 1.45));
-            float3 _e74 = pigment;
-            pigment = lerp(_e74, warm_inner, (0.54 * inner_fissure));
-        }
+        float3 warm_inner = (float3(0.3, 0.135, 0.055) * clamp(((grey * 3.4) + 0.26), 0.3, 1.45));
+        float3 _e43 = pigment;
+        pigment = lerp(_e43, warm_inner, (0.54 * inner_fissure));
+        float exposure = clamp(inner_bark.w, 0.0, 1.0);
+        float unweathered = (1.0 - (0.55 * clamp(weathering_strength, 0.0, 1.0)));
+        float wall_blend = clamp((((exposure * inner_fissure) * unweathered) * 1.15), 0.0, 0.92);
+        float3 _e65 = pigment;
+        pigment = lerp(_e65, inner_bark.xyz, wall_blend);
+        float _e68 = out_rough;
+        float _e69 = out_rough;
+        out_rough = lerp(_e68, clamp((_e69 - 0.22), 0.54, 0.8), (0.78 * wall_blend));
         float3 _e78 = pigment;
         pigment = (_e78 * ((1.0).xxx - (cavity_depth * float3(0.11, 0.2, 0.28))));
         float ash_boost = (1.0 + (0.45 * clamp(weathering_strength, 0.0, 1.0)));
