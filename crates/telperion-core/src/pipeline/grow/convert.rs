@@ -1319,6 +1319,7 @@ pub(crate) fn tree_from_parts_with_env(
     season: SeasonPose,
     external: &[ExternalCanopy],
     occluders: &Arc<[Occluder]>,
+    owners: Option<&mut Vec<u32>>,
 ) -> Result<Tree> {
     let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
         || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
@@ -1340,7 +1341,7 @@ pub(crate) fn tree_from_parts_with_env(
         input.min_wood_radius,
         input.old_wood_flowering,
         input.ground,
-        None,
+        owners,
         Some((external, occluders)),
     )
 }

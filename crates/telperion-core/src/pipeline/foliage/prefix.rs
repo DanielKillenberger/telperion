@@ -15,6 +15,14 @@ const GOLDEN: f64 = 0.618_033_988_749_894_9;
 /// Reorders `instances` (and `owners`, in lockstep, where recorded) so every
 /// prefix covers the whole crown.
 pub(crate) fn order_prefix(instances: &mut Instances, owners: Option<&mut Vec<u32>>) -> Result<()> {
+    order_with_keys(instances, owners, None)
+}
+
+pub(crate) fn order_with_keys(
+    instances: &mut Instances,
+    owners: Option<&mut Vec<u32>>,
+    keys: Option<&mut Vec<u64>>,
+) -> Result<()> {
     let n = instances.leaves.len();
     if n <= 2 {
         return Ok(());
@@ -40,6 +48,9 @@ pub(crate) fn order_prefix(instances: &mut Instances, owners: Option<&mut Vec<u3
     #[cfg(test)]
     if !instances.unquantised.is_empty() {
         instances.unquantised = permuted(&instances.unquantised, source, "foliage prefix order")?;
+    }
+    if let Some(k) = keys {
+        *k = permuted(k, source, "foliage growth keys")?;
     }
     if let Some(v) = owners {
         *v = permuted(v, source, "foliage motion owners")?;

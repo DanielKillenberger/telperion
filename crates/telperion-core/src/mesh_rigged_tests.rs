@@ -23,3 +23,39 @@ fn a_rigged_mesh_is_the_built_mesh_with_its_limbs() {
     }
     assert!(drawn.iter().all(|&d| d), "every run is drawn by a piece");
 }
+
+#[test]
+fn growth_transition_tracks_survivors_without_changing_summer() {
+    use crate::mesh::{Detail, GrowthSession};
+    use std::collections::HashSet;
+    let mut family = Preset::JapaneseMaple.parameters();
+    family.age = 14.;
+    let mut session = GrowthSession::begin(family).unwrap();
+    let mut previous = HashSet::new();
+    for year in 8..=14 {
+        let at = f64::from(year);
+        session.grow_to(at).unwrap();
+        let (mesh, _, _, growth) = session.mesh_with_growth(at, Detail::FULL, None).unwrap();
+        let (mature, _, _) = session
+            .mesh_with_detail_full_phenology(at, Detail::FULL, None)
+            .unwrap();
+        assert_eq!(mesh.wood, mature.wood);
+        assert_eq!(mesh.foliage.instances, mature.foliage.instances);
+        let leaves = &mesh.foliage.instances;
+        let keys: HashSet<_> = growth.leaf_keys.iter().copied().collect();
+        assert_eq!(keys.len(), leaves.len());
+        if year > 8 {
+            assert!(keys.intersection(&previous).count() > 0);
+        }
+        for (i, &leaf) in leaves.leaves.iter().enumerate() {
+            assert!((0.0..=1.0).contains(&growth.leaf_emergence_order[i]));
+            let m = leaves.reference.unpack(leaf);
+            if growth.leaf_is_new_flush[i] == 0 {
+                assert_eq!(growth.leaf_bud_origins[i], m[12..15]);
+            } else {
+                assert!(!previous.contains(&growth.leaf_keys[i]));
+            }
+        }
+        previous = keys;
+    }
+}
