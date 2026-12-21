@@ -10,6 +10,25 @@ const WIND: &str = include_str!("shaders/wind.wgsl");
 const CANOPY: &str = include_str!("shaders/canopy.wgsl");
 const CASTER: &str = include_str!("shaders/caster.wgsl");
 const LEAF: &str = include_str!("shaders/leaf.wgsl");
+/// Anatomy-neutral aliases over `telperion-materials` leaf helpers for the
+/// generic foliage and shadow shaders verified by `conformance.rs`.
+const LEAF_SHEET: &str = "
+fn leaf_sheet_seed(sheet: vec4f, pivot: vec4f, seed: vec2f, ch: u32) -> vec2f {
+    return blade_seed(sheet, pivot, seed, ch);
+}
+fn leaf_sheet_pose(
+    sheet: vec4f, seed_a: vec2f, seed_b: vec2f, sky: f32, thickness: f32,
+    form_var: f32, scatter: f32, droop_param: f32, spray_up: vec3f, chir: f32,
+) -> vec4f {
+    return leaf_blade_pose(sheet, seed_a, seed_b, sky, thickness, form_var, scatter, droop_param, spray_up, chir);
+}
+fn leaf_sheet_color(
+    base: vec3f, seed: vec2f, hue_range: vec2f, bright_range: vec2f,
+    tip_pos: f32, cohort: vec2f, chroma_var: f32, withered: f32,
+) -> vec3f {
+    return leaf_blade_color(base, seed, hue_range, bright_range, tip_pos, cohort, chroma_var, withered);
+}
+";
 /// An organ's inflorescence as one unit and its rachis's axis (fn-253),
 /// which selection and the organ's draw both read.
 const UNIT: &str = include_str!("shaders/unit.wgsl");
@@ -94,7 +113,7 @@ pub(crate) fn foliage() -> String {
 pub(crate) fn foliage_variant(developing: bool) -> String {
     let stalk = include_str!("shaders/stalk.wgsl");
     let source = lit(&format!(
-        "{LEAF}\n{UNIT}\n{stalk}\n{}",
+        "{LEAF_SHEET}\n{LEAF}\n{UNIT}\n{stalk}\n{}",
         concat!(
             include_str!("shaders/forest_wind.wgsl"),
             include_str!("shaders/foliage.wgsl")
@@ -174,7 +193,7 @@ fn wood_finish(smooth: bool, burls: bool, peeling: bool) -> String {
 
 pub(crate) fn shadow() -> String {
     format!(
-        "{MATERIAL_MATH}\n{CASTER}\n{LEAF}\n{WIND}\n{}",
+        "{MATERIAL_MATH}\n{LEAF_SHEET}\n{CASTER}\n{LEAF}\n{WIND}\n{}",
         concat!(
             include_str!("shaders/chart.wgsl"),
             include_str!("shaders/carving_geometry.wgsl"),

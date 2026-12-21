@@ -963,7 +963,7 @@ pub fn place_carried_sprays(
                 dir_broad = unit_or(add(scale(dir_broad, 1.0 - opp), scale(dir_opp, opp)), d_tw);
             }
             if axis_length <= 0.0 && scatter_rad > 0.0 && round < 1.0 {
-                let cone = 0.65 * scatter_rad * (1.0 - round) * (1.0 - 0.5 * spray_flatten) * (1.0 - 0.7 * opp);
+                let cone = 0.65 * scatter_rad * (1.0 - round) * (1.0 - 0.5 * spray_flatten) * (1.0 - opp);
                 let az = unit_f64(key_mix(k, 31, 37, 41)) * std::f64::consts::TAU;
                 let tilt = cone * unit_f64(key_mix(k, 43, 47, 53));
                 let p1 = unit_or(any_perp(dir_broad), flank);

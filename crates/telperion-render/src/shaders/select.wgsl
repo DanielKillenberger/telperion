@@ -32,8 +32,8 @@ struct Selection {
     // many levels, coarsest first, are the rachis's, and its droop; zero on
     // the leaves.
     stalk: vec4<f32>,
-    // Characteristic thinning radius in `.x` for `leaf_kept` while `sphere.w`
-    // remains the true bounding sphere radius for frustum culling.
+    // Characteristic thinning radius in `.x` for `leaf_kept`, conservative
+    // frustum-only cull radius in `.y` when form variation is active (0 dormant).
     thin: vec4<f32>,
 };
 
@@ -146,7 +146,7 @@ fn level_of(instance: u32) -> u32 {
         // Bound frustum culling by the actual enlargement drawn in foliage.wgsl.
         let cull_scale = scale * emerge_scale;
         let cull_centre = origin + rot * (u.sphere.xyz * cull_scale);
-        let cull_radius = u.sphere.w * cull_scale;
+        let cull_radius = max(u.sphere.w, u.thin.y) * cull_scale;
         for (var plane = 0u; plane < 6u; plane = plane + 1u) {
             if dot(u.planes[plane].xyz, cull_centre) + u.planes[plane].w < -cull_radius {
                 return u.levels;

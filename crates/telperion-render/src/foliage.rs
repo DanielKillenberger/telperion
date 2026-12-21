@@ -521,6 +521,10 @@ impl Foliage {
         self.select.set_emerge_coeff(coeff);
     }
 
+    pub(crate) fn set_form_variation(&mut self, value: f32) {
+        self.select.set_form_variation(value);
+    }
+
     pub fn active_instances(&self) -> u32 {
         self.select.active_instances()
     }

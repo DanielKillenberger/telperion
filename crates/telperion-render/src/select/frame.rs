@@ -31,8 +31,9 @@ pub struct Uniforms {
     /// Zero on the leaves.
     pub stalk: [f32; 4],
     /// Characteristic thinning radius (`thin_radius(element)`) in `.x`, used
-    /// by `leaf_kept` while `sphere.w` stays the true bounding sphere radius
-    /// for frustum culling; `.yzw` reserved.
+    /// by `leaf_kept` while `sphere.w` stays the true bounding sphere radius;
+    /// `.y` carries the conservative frustum-only cull radius when form
+    /// variation is active (`0.0` when dormant); `.zw` reserved.
     pub thin: [f32; 4],
 }
 

@@ -434,6 +434,8 @@ impl Renderer {
             foliage_masses,
             foliage_limbs,
         );
+        self.foliage
+            .set_form_variation(self.scene.material.leaf_form_variation as f32);
         self.submit_organ_with_prepared(mesh.organ.as_ref(), level, organ_masses, organ_limbs);
         let sun = self.scene.row().sun_azimuth;
         self.scene
@@ -613,6 +615,8 @@ impl Renderer {
         {
             self.sun.forget();
         }
+        self.foliage
+            .set_form_variation(material.leaf_form_variation as f32);
         self.scene.set_material(material);
     }
 

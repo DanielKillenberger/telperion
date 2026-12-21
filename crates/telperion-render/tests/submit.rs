@@ -275,7 +275,10 @@ fn a_submitted_tree_is_the_tree_the_core_counted() {
         // bucket for the ones the frame does not show.
         let levels = tree.foliage.element.levels.len();
         let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
-        render(&mut renderer, &camera, 256, 256).expect("the frame was drawn");
+        // The whole tree in 192 pixels puts every leaf's deviation under half
+        // a pixel (even at the upper tail of authored `/canopy/sizeVariation`),
+        // so the coarsest level is the one that can carry it.
+        render(&mut renderer, &camera, 192, 192).expect("the frame was drawn");
         let counted = renderer.level_counts().expect("the pass counted");
         assert_eq!(
             counted.len(),
@@ -287,8 +290,6 @@ fn a_submitted_tree_is_the_tree_the_core_counted() {
             tree.foliage_instances() as u32,
             "{id}: the levels and the unseen bucket do not account for the crown: {counted:?}"
         );
-        // The whole tree in 256 pixels puts every leaf's deviation far under
-        // half a pixel, so the coarsest level is the one that can carry it.
         assert_eq!(
             counted[0] + counted[levels],
             tree.foliage_instances() as u32,
@@ -300,7 +301,7 @@ fn a_submitted_tree_is_the_tree_the_core_counted() {
         // constant.
         // Leaves under a pixel are thinned into the bucket (fn-246), so the
         // levels are read as shares of the leaves each frame drew.
-        render(&mut renderer, &camera, 2_048, 2_048).expect("the larger frame was drawn");
+        render(&mut renderer, &camera, 1_536, 1_536).expect("the larger frame was drawn");
         let near = renderer.level_counts().expect("the pass counted");
         let coarsest = |c: &[u32]| f64::from(c[0]) / f64::from(c[..levels].iter().sum::<u32>());
         assert!(
