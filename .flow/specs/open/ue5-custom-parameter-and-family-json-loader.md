@@ -67,3 +67,16 @@
    - `cargo fmt --all --check`, `cargo test --profile ci -p telperion-ffi`, C++ FFI smoke test pass.
    - Cross-family Flow code review returns **`SHIP`** on `GF-Codex` / `gpt-6.3-astra`.
    - Hosted GitHub Actions CI passes green on the pushed branch, and a clean **Draft PR** is opened (do NOT merge).
+
+## Decision Context
+
+Decided while building, 2026-12-22, from the code the spec said to inspect:
+
+- **Envelope fields are `family` and `family_json` only.** No exporter wraps a family in `rows`, `parameters` or `params`: Studio, `tune export`, the MCP publish payload and a Library submission use `family`, and a Library entry uses `family_json`. A field beside the family that no exporter writes is refused by name.
+- **A `seed` or `age` beside the family must match the family's own.** The Library already refuses a mismatch, so the loader never has to choose between two answers.
+- **An empty family is refused.** `{}` would otherwise grow the `ordinary` preset, which the spec's "never silently fall back" rules out. A partial family is accepted, as `params::parse` defines it.
+- **`FamilyJsonPath` is absolute or relative to the project directory.** `LoadFamilyJsonFile` takes any path Unreal's file API opens.
+- **`BeginPlay` grows `FamilyJsonPath` at the file's own seed and age,** the default of `LoadFamilyJsonFile`.
+- **A refused document or array keeps the current tree.** The component replaces its session, parameters and seed only once the new session exists.
+
+Evidence: `.flow/evidence/ue5-custom-parameter-and-family-json-loader/RESULT.md`.
