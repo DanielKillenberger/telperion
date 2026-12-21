@@ -201,16 +201,16 @@ pub fn peel_inputs(m: &MaterialParams, seed: u32) -> [[f32; 4]; 4] {
     .map(|row| row.map(|v| v as f32))
 }
 
-/// Canonical PCG hash matching WGSL `vary(id)`.
+/// Canonical PCG hash matching WGSL `vary(id)` (`material_math.wgsl:420-426`).
 #[inline]
 pub fn vary_u32(id: u32) -> [f32; 2] {
-    let mut x = id.wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
-    let shift = (x >> 28).wrapping_add(4);
-    x = ((x >> shift) ^ x).wrapping_mul(277_803_737);
-    x = (x >> 22) ^ x;
+    let mut h = id.wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
+    h = ((h >> ((h >> 28) + 4)) ^ h).wrapping_mul(277_803_737);
+    h ^= h >> 22;
+    let second = (h ^ 61).wrapping_mul(2_654_435_761);
     [
-        (x & 0xFFFF) as f32 * (1.0 / 65535.0),
-        (x >> 16) as f32 * (1.0 / 65535.0),
+        (h >> 8) as f32 / 16_777_216.0,
+        (second >> 8) as f32 / 16_777_216.0,
     ]
 }
 

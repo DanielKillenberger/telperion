@@ -188,7 +188,6 @@ fn vertex(
     let seed_shape = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 0u), 0u), is_leaf);
     let seed_col = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 3u), 3u), is_leaf);
     let seed_edge = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 4u), 4u), is_leaf);
-    var bend = 0.0;
     var expanded = position;
     var leaf_pos = position;
     var leaf_nrm = normal;
@@ -197,7 +196,6 @@ fn vertex(
         expanded += delta;
         leaf_pos = expanded;
         let curl = leaf_surface_curl(coord, seed_shape, u.leaf_detail.w, u.lichen_detail.z, length(sheet.xyz), fold);
-        bend = curl.x * leaf_draw_scale;
         leaf_pos += normalize(leaf_nrm) * curl.x;
         if (u.crown_centre.w > 0.5 && sheet.w < 1024.0) {
             let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
@@ -277,7 +275,7 @@ fn vertex(
     }
     out.normal = facing;
     out.world = world.xyz;
-    out.caster = world.xyz - facing * select(bend, 0.0, u.lichen_detail.z > 0.0);
+    out.caster = world.xyz;
     out.stalk = select(0.0, 1.0, stalk);
     out.mesh_pos = expanded;
     // The signed side travels with the leaf in a rotated spray.

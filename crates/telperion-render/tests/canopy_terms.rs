@@ -387,7 +387,7 @@ fn organic_per_blade_pose_warp_and_edge_cut_match_contracts_on_gpu() {
     let Some(gpu) = common::gpu() else { return };
     let rows = evaluate(
         &gpu,
-        6,
+        7,
         r#"
         let frame_a = vec4f(0.0, 0.08, 0.0, 0.01);
         let pivot_a = vec4f(-0.02, 0.02, 0.0, 0.2);
@@ -417,6 +417,7 @@ fn organic_per_blade_pose_warp_and_edge_cut_match_contracts_on_gpu() {
         result[3] = vec4f(w, cut, canopy_normal_weight(0.5, 0.0));
         result[4] = vec4f(canopy_normal_weight(0.5, 1.0), leaf_chirality(0.2, 0.8), leaf_chirality(0.2, 0.0), 0.0);
         result[5] = vec4f(tip_mir, 0.0);
+        result[6] = vec4f(vary_ch(0u, 5u).x, vary_ch(1u, 5u).x, vary_ch(42u, 5u).x, vary_ch(12345u, 5u).x);
     "#,
     );
     let len_a = rows[0].iter().map(|v| v * v).sum::<f32>().sqrt();
@@ -438,4 +439,17 @@ fn organic_per_blade_pose_warp_and_edge_cut_match_contracts_on_gpu() {
         "mirrored blade with spray_up=+X must droop along -X, got {:?}",
         rows[5]
     );
+    for (i, key) in [0u32, 1, 42, 12345].into_iter().enumerate() {
+        let cpu_u = telperion_materials::inputs::vary_ch_u32(key, 5)[0];
+        let gpu_u = rows[6][i];
+        assert!(
+            (cpu_u - gpu_u).abs() < 1e-6,
+            "CPU/GPU vary_ch({key}, 5).x mismatch: cpu={cpu_u}, gpu={gpu_u}"
+        );
+        assert_eq!(
+            telperion_materials::inputs::leaf_chirality_flip(key),
+            gpu_u < 0.5,
+            "CPU/GPU chirality flip parity mismatch for key {key}"
+        );
+    }
 }

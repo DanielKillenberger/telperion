@@ -12,15 +12,11 @@ fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
 }
 
 pub fn vary(id: u32) -> [f32; 2] {
-    let mut h = id.wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
-    h = ((h >> ((h >> 28) + 4)) ^ h).wrapping_mul(277_803_737);
-    h ^= h >> 22;
-    let second = (h ^ 61).wrapping_mul(2_654_435_761);
-    [(h >> 8) as f32 / 16_777_216.0, (second >> 8) as f32 / 16_777_216.0]
+    crate::inputs::vary_u32(id)
 }
 
 pub fn vary_ch(id: u32, ch: u32) -> [f32; 2] {
-    vary(id ^ ch.wrapping_mul(0x9e37_79b9))
+    crate::inputs::vary_ch_u32(id, ch)
 }
 
 pub fn shaft_seed([x, y, z, _w]: [f32; 4], seed: [f32; 2]) -> [f32; 2] {

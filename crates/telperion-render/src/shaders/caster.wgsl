@@ -14,13 +14,13 @@ fn caster_position(
     fold: f32,
     chir: f32,
 ) -> vec3f {
-    if (form.y <= 0.0) { return p; }
+    if (form.y < 0.0) { return p; }
     var out_p = p;
     if (coord.x > 0.0) {
         let seed = blade_seed(sheet, pivot, vary_ch(id, 0u), 0u);
         out_p = p + leaf_offset(sheet, n, coord.x, seed, form.y);
         out_p += normalize(n) * leaf_surface_curl(coord, seed, form.x, form.y, length(sheet.xyz), fold).x;
-        if (sheet.w < 1024.0) {
+        if (form.y > 0.0 && sheet.w < 1024.0) {
             let q = leaf_blade_pose(
                 sheet,
                 blade_seed(sheet, pivot, vary_ch(id, 1u), 1u),

@@ -109,11 +109,12 @@ fn foliage(
     let placement = leaf_transform(words, light.box_min.xyz, light.box_extent.xyz);
     let frame = leaf_rotation(words.x);
     let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
+    let form_var = max(light.twig_meta.z, 0.0);
     let sky = shadow_sky_vis(id);
     let tint = leaf_tint(light.phenology, sky, frame[1].x) * select(1.0, 0.0, leaf_withered(words));
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
-    let chir = leaf_chirality(vary_ch(id, 5u).x, light.twig_meta.z);
-    let coord = sheet_coord(template_uv, sheet, light.twig_meta.z);
+    let chir = leaf_chirality(vary_ch(id, 5u).x, form_var);
+    let coord = sheet_coord(template_uv, sheet, form_var);
     let p = caster_position(
         position,
         normal,
@@ -141,6 +142,6 @@ fn foliage(
     }
     let uv = vec2f(coord.x, 0.5 + 0.5 * coord.y);
     let seed_edge = blade_seed(sheet, pivot, vary_ch(id, 4u), 4u);
-    let edge_active = select(0.0, light.twig_meta.z, sheet.w < 1024.0);
+    let edge_active = select(0.0, form_var, sheet.w < 1024.0);
     return Caster(light.matrix * world, uv, 0u, vec4f(seed_edge, edge_active, light.phenology.x));
 }

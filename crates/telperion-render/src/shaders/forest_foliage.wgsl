@@ -260,7 +260,6 @@ fn vertex(
     let seed_shape = blade_seed(sheet, pivot, ch0, 0u);
     let seed_col = blade_seed(sheet, pivot, ch3, 3u);
     let seed_edge = blade_seed(sheet, pivot, ch4, 4u);
-    var bend = 0.0;
     var expanded = mesh_pos;
     var curl_pos = mesh_pos;
     var curl_nrm = mesh_nrm;
@@ -272,7 +271,6 @@ fn vertex(
         expanded += delta;
         curl_pos = expanded;
         let curl = leaf_surface_curl(coord, seed_shape, mat.leaf_detail.x, mat.bark_height.z, length(sheet.xyz), fold);
-        bend = curl.x * lod_keep * eff_scale;
         curl_pos += normalize(curl_nrm) * (curl.x * lod_keep);
         if (sheet.w < 1024.0) {
             let spray_up = vec3f(rot[0].y, rot[1].y, rot[2].y);
@@ -366,7 +364,7 @@ fn vertex(
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
     out.normal = world_nrm;
     out.world = world_pos;
-    out.caster = world_pos - world_nrm * select(bend, 0.0, mat.bark_height.z > 0.0);
+    out.caster = world_pos;
     out.flush_seed = vec4f(seed_col, length(sheet.xyz), tint);
     out.leaf = vec4<f32>(seed_shape, crown_depth, overhead);
     out.coord = coord;
@@ -381,7 +379,7 @@ fn vertex(
     out.edge_meta = vec4<f32>(seed_edge, select(0.0, mat.bark_height.z, !is_clay() && sheet.w < 1024.0), mat.phenology.x);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
     // INSPECT var cluster = 0u;
-    // INSPECT if (is_cluster) { cluster = clusters[raw_id].sky_vis >> 8u; }
+    // INSPECT if (is_cluster) { cluster = (clusters[raw_id].sky_vis >> 8u) & 0xFFu; }
     // INSPECT out.inspection = inspect_leaf(u32(tree.crown_min_valid.w) >> 2u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
     return out;
 }

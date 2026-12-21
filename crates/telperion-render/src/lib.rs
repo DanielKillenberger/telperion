@@ -1024,7 +1024,7 @@ impl Renderer {
             [
                 self.scene.material.thickness as f32,
                 if self.view == View::Clay {
-                    0.
+                    -1.
                 } else {
                     self.scene.material.leaf_form_variation as f32
                 },
