@@ -375,7 +375,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
     let papery_f = 1.0 - smoothstep(0.12, 0.28, furrow);
     var sample = bark_surface(in.surface, hit, radius, frame, n, mat.bark_profile.x * grown,
-        0.32 + 0.75 * furrow * grown, i32(mat.atlas_layers.x), mat.bark_grain.xy, in.world, mix(1.0,papery_f,grown));
+        bark_macro_slope_strength(mat.bark_profile.x * grown, furrow * grown), i32(mat.atlas_layers.x), mat.bark_grain.xy, in.world, mix(1.0,papery_f,grown));
     var shoot:WoodSkin;
     if (grown<1.0) {
         let dim=unpack2x16unorm(mat.atlas_layers.z)*vec2f(400.0,0.5);

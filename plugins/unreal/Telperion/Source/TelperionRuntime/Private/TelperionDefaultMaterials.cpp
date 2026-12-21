@@ -853,7 +853,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float relief = skin * bark_relief(radiusM, ridgeM);\n"
         "float shallow = skin * (0.32 + 0.24 * smoothstep(0.01, 0.05, radiusM));\n"
         "float ridged = smoothstep(0.0, 0.002, ridgeM);\n"
-        "float strength = 0.32 + 0.75 * furrow;\n"
+        "float strength = bark_macro_slope_strength(ridgeM, furrow);\n"
         "float viewFacing = abs(facing);\n"
         "float grazingN = lerp(0.18, 1.0, smoothstep(0.10, 0.58, viewFacing));\n"
         "float grazingH = lerp(0.32, 1.0, smoothstep(0.10, 0.54, viewFacing));\n"

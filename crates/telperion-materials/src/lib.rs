@@ -333,6 +333,28 @@ mod tests {
             e_coarse > 0.25,
             "Scharr normal magnitude must stay calibrated at coarse ridgeScale=0.12 (1.44 m tile): energy={e_coarse:.4}"
         );
+        // S7 regression: shade-time `bark_macro_slope_strength` calibrates the age-independent
+        // baked atlas (`max(0.0066, 0.45 * ridge)`) continuously across zero, intermediate, and
+        // full local furrow strengths while preserving fine-bark baseline below 0.015 m.
+        let slope_strength = |ridge: f32, furrow: f32| -> f32 {
+            let f = furrow.clamp(0.0, 1.0);
+            let r = ridge.max(0.0);
+            let baked = 0.0066f32.max(0.45 * r);
+            let target = (0.0066 * (0.32 + 0.75 * f)).max(0.45 * r * (0.04 + 1.03 * f));
+            target / baked
+        };
+        let s0 = slope_strength(0.10, 0.0);
+        let s5 = slope_strength(0.10, 0.5);
+        let s1 = slope_strength(0.10, 1.0);
+        assert!(
+            s0 < 0.06 && (s5 - 0.555).abs() < 0.02 && (s1 - 1.07).abs() < 0.02,
+            "coarse ridge=0.10 macro slope strength must scale across local furrow: s0={s0:.4} s5={s5:.4} s1={s1:.4}"
+        );
+        assert!(
+            (slope_strength(0.01, 0.0) - 0.32).abs() < 1e-5
+                && (slope_strength(0.01, 1.0) - 1.07).abs() < 1e-5,
+            "fine bark ridge=0.01 must retain baseline 0.32..1.07 slope strength"
+        );
     }
 
     #[test]

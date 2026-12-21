@@ -97,6 +97,19 @@ fn bark_age_eval(
 // fine/medium bark (ridge <= 0.03 m) and scaling linearly up to 1.44 x 1.92 m
 // for coarse old-growth bark (ridge = 0.12 m) so primary ridges reach 5-15 cm
 // physical width without wallpaper repetition.
+// Physical macro-normal slope strength calibrating the age-independent baked
+// bark atlas (`relief_baked = max(0.0066, 0.45 * ridge)`) to local `ridge * furrow`.
+// Preserves baseline `0.32 + 0.75 * furrow` on fine bark (`ridge <= 0.015 m`) while
+// scaling coarse-ridge macro slopes proportionally with local `furrow` (leaving
+// independent fine `cork()` / `bark_micro_fibre()` grain untouched at `furrow == 0`).
+fn bark_macro_slope_strength(ridge: f32, furrow: f32) -> f32 {
+    let f = clamp(furrow, 0.0, 1.0);
+    let r = max(ridge, 0.0);
+    let baked = max(0.0066, 0.45 * r);
+    let desired = max(0.0066 * (0.32 + 0.75 * f), 0.45 * r * (0.04 + 1.03 * f));
+    return desired / baked;
+}
+
 fn bark_tile_size(ridge: f32) -> vec2f {
     let tile_x = clamp(ridge * 12.0, 0.36, 1.44);
     return vec2f(tile_x, tile_x * (4.0 / 3.0));

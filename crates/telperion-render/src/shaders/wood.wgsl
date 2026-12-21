@@ -227,7 +227,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         ) // PEEL
         ;
 
-    let strength = 0.32 + 0.75 * furrow;
+    let strength = bark_macro_slope_strength(u.bark_detail.x, furrow);
     let scale = smoothstep(1.0, 2.5, radius / max(u.bark_detail.x, 0.0001));
     let depth = grown * parallax_scale(radius, furrow);
     let above = max(in.world.y, 0.0);
