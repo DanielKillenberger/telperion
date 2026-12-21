@@ -7,13 +7,14 @@
 use crate::{shadow::Light, View};
 
 /// What stands between the sun and the ground in a view: nothing in the
-/// leaf view, the wood alone when it is bare, the wood and the crown in
-/// every view that draws the crown.
+/// leaf view, the wood alone when it is bare, flat clay casters in clay view,
+/// and curled/posed foliage casters in the whole view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Casters {
     None,
     Wood,
     Crown,
+    Clay,
 }
 
 impl Casters {
@@ -21,7 +22,8 @@ impl Casters {
         match view {
             View::Leaf => Self::None,
             View::Bare => Self::Wood,
-            View::Whole | View::Clay => Self::Crown,
+            View::Whole => Self::Crown,
+            View::Clay => Self::Clay,
         }
     }
 }
@@ -203,6 +205,19 @@ mod tests {
         assert!(!frame(&mut sun, settled));
         sun.forget();
         assert!(sun.plan(&whole));
+    }
+
+    #[test]
+    fn clay_and_whole_views_do_not_share_cached_shadows() {
+        let calm = [[0.0; 4]; 4];
+        let mut sun = Sun::default();
+        let whole = Key::new(light(30.0), View::Whole, 4, 1_000, true, calm, false);
+        let clay = Key::new(light(30.0), View::Clay, 4, 1_000, true, calm, false);
+        assert!(frame(&mut sun, whole));
+        assert!(!frame(&mut sun, whole));
+        assert!(frame(&mut sun, clay));
+        assert!(!frame(&mut sun, clay));
+        assert!(frame(&mut sun, whole));
     }
 
     #[test]

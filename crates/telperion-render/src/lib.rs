@@ -619,7 +619,11 @@ impl Renderer {
     /// Override the material phase for playback. Negative values are spring
     /// flush, positive values autumn, and zero denotes mature green foliage.
     pub fn set_colouring(&mut self, colouring: f64) {
+        let prev = self.scene.phase;
         self.scene.set_colouring(colouring);
+        if self.scene.phase != prev {
+            self.sun.forget();
+        }
     }
 
     pub fn set_family(&mut self, family: &telperion_core::Family) {
