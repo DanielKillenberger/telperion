@@ -20,25 +20,25 @@ The [commandlet probe](contact-probe.inl) runs inside the grove's per-tree loop 
 ## Regression and material checks
 
 - Base UE commandlet failed with `Collider sweep failed speed=6.8 phase=0 frame=3 clearance=34.64333 stretch=1.000000`.
-- The fixed-pose UE test isolates clearance without generating any spring slot. The Vulkan compute pass reads the actual pose texture, executes the same HLSL function as WPO and checks against the CPU pivot within 0.0001 cm. The test checks both material bindings, attachment, tip distance, edge ratio and monotonic displacement across three sweep tracks (both shoulders and center), four phase offsets, 6.8 and each integer speed from 1 through 15 cm/frame. It tests push angles of 0°, 45° and 90°. All 13,284 sweep samples passed. The 45° track failed on b24d6dd8f at 6.8 cm/frame, offset −19.5, phase 0, frame 8. Additional checks cover a 2 cm wood edge straddling the axis, overlapping colliders, a 0.2 cm gap and 0.5 cm overlap between padded spheres, rejected batches and release.
+- The fixed-pose UE test isolates clearance without generating any spring slot. The Vulkan compute pass reads the actual pose texture, executes the same HLSL function as WPO and checks against the CPU pivot within 0.0001 cm. The test checks both material bindings, attachment, tip distance, edge ratio and monotonic displacement across five sweep tracks (both shoulders, center and two mirrored diagonals), four phase offsets, 6.8 and each integer speed from 1 through 15 cm/frame. It tests push angles of 0°, 45° and 90°. All 22,140 sweep samples passed. The 45° track failed on b24d6dd8f at 6.8 cm/frame, offset −19.5, phase 0, frame 8. The C++ reproduction of the 3D diagonal at (−21.2, −16.0) cm moved the point 100.44 cm for one 6.8 cm step on 5deff7e79 and 3.98 cm with the final shader. Additional checks cover a 2 cm wood edge straddling the axis, overlapping colliders, a 0.2 cm gap and 0.5 cm overlap between padded spheres, rejected batches and release.
 - For pinched contacts, a fixed ray tangent to the line of centers avoids an inward exit across the first sphere. A standalone C++ check of the shared function with 50 cm radii and a 0.2 cm gap gave a 1.61 cm move instead of 100 cm. The 4 cm angled step in review moved a pivot 1.24 cm instead of 98.48 cm.
-- Scripts ran from an isolated staging copy with only the staging and lock paths relocated beneath `/tmp/telperion-ue-collider-fix/`. GPU runs used `flock /tmp/telperion-gpu.lock`. `scripts/ue-visual-qa.sh --skip-cargo --recook-defaults` regenerated all four default assets. Both the cook and `--skip-cargo` QA commandlets reported zero errors and warnings. All 14 visual checks passed including the 62.0 FPS age-40 oak. The engine separately logs an existing 512-byte Vulkan image allocation at shutdown, also seen on the original build.
+- Scripts ran from an isolated staging copy with only the staging and lock paths relocated beneath `/tmp/telperion-ue-collider-fix/`. GPU runs used `flock /tmp/telperion-gpu.lock`. `scripts/ue-visual-qa.sh --skip-cargo --recook-defaults` regenerated all four default assets. Both the cook and `--skip-cargo` QA commandlets reported zero errors and warnings. All 14 visual checks passed including the 208.7 FPS age-40 oak. The engine separately logs an existing 512-byte Vulkan image allocation at shutdown, also seen on the original build.
 - Live data starts at column 8, independently of the eight retained impulses. A 2 cm C1 transition surrounds the physical radius plus the tree's maximum scaled element reach, shared between foliage and wood so pivot and twig move together. Stable custom indices and actor IDs associate consecutive live centers only for travel direction. Pose buffers are retained until the render copy finishes, then reused. New capacity can be allocated on first use or growth. No heap trace of UE internals was taken.
 
 ## Runtime
 
-The separate real-time run used the same grove with `-Hwrt -Brush -Burst -First=210 -Last=995`, no frame saves or vertex probes and a pipeline drain for each 60-frame wall measurement. The final warm run took 5,445.866 ms for 240 frames (44.07 FPS overall). Both brush shots met 40 FPS warm. The wind corridor by itself remained below 40 FPS, as in [PR #309](../ue5-real-time-forest-performance-gpu-twig-flex-and-zero-rebuild-seasons/RESULT.md) at 39.76 FPS.
+The separate real-time run used the same grove with `-Hwrt -Brush -Burst -First=210 -Last=995`, no frame saves or vertex probes and a pipeline drain for each 60-frame wall measurement. The final warm run took 5,407.045 ms for 240 frames (44.39 FPS overall). Both brush shots met 40 FPS warm. The wind corridor by itself remained below 40 FPS, as in [PR #309](../ue5-real-time-forest-performance-gpu-twig-flex-and-zero-rebuild-seasons/RESULT.md) at 39.76 FPS.
 
-| 48-tree shot | Warm wall ms | Warm wall FPS | Loaded wall FPS |
+| 48-tree shot | Warm wall ms | Warm wall FPS | Earlier loaded wall FPS |
 | --- | ---: | ---: | ---: |
-| Wind corridor | 1,556.348 | 38.55 | 38.54 |
-| First-person brush | 1,390.604 | 43.15 | 38.18 |
-| Chase | 1,279.454 | 46.89 | 43.48 |
-| Seasons | 1,219.460 | 49.20 | 49.26 |
+| Wind corridor | 1,548.140 | 38.76 | 38.54 |
+| First-person brush | 1,381.059 | 43.44 | 38.18 |
+| Chase | 1,271.555 | 47.19 | 43.48 |
+| Seasons | 1,206.291 | 49.74 | 49.26 |
 
-The loaded measurement on the same build overlapped a busy period on the shared host (one-minute load near 20). First-person median was 42.40 FPS but frame 521 took 80.94 ms. The warm measurement followed compilation. Before review the same grove measured 44.63 FPS overall, including a 38.94 FPS wind corridor.
+The loaded measurement before the diagonal fix overlapped a busy period on the shared host (one-minute load near 20). First-person median was 42.40 FPS but frame 521 took 80.94 ms. The warm measurement followed compilation. Before review the same grove measured 44.63 FPS overall, including a 38.94 FPS wind corridor.
 
-Timed CPU twig and bake counters stayed at 0 ms. The season batch took 0.0925–0.2948 ms warm (median 0.1713, p95 0.2122) across frames 931–990 and peaked at 0.3011 ms under load. An earlier pre-review run overlapping the cold gate reached 0.6514 ms. The default bark and foliage material instances were bound, with no failed material compiles and zero environment material fallbacks across 27 components. UE logged an RT pipeline warm-up fallback before timing. The scene contained 2,943,813 wood vertices, 451,029 leaves and 11,402 flowers.
+Timed CPU twig and bake counters stayed at 0 ms. The season batch took 0.0594–0.3511 ms warm (median 0.1090, p95 0.1534) across frames 931–990 and peaked at 0.3011 ms in the earlier loaded sample. An earlier pre-review run overlapping the cold gate reached 0.6514 ms. The default bark and foliage material instances were bound, with no failed material compiles and zero environment material fallbacks across 27 components. UE logged an RT pipeline warm-up fallback before timing. The scene contained 2,943,813 wood vertices, 451,029 leaves and 11,402 flowers.
 
 ## Workspace
 
