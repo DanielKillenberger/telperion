@@ -1,1 +1,10 @@
 - 2026-12-21 — UE rejected two temporary probe locals shadowing the grove counters after a cold PCH build (~1 min). Renamed them and retained the probe source to avoid repeating setup.
+- 2026-12-21 — The first recook raised two Vulkan bindless setup warnings (~1 min). Disable the two unsupported runtime options in the disposable QA config so material warnings remain visible.
+- 2026-12-21 — Contact sheet labels failed with the missing DejaVu-Sans alias (~10 s). Resolved the installed sans font through fc-match.
+- 2026-12-21 — The cold local gate reached an inherited renderer failure after ~5 min (oak grazing p95 13 > 12). The host has the Nvidia ICD. Keep this renderer diagnosis with its owner and record the failed gate separately from UE proof.
+- 2026-12-21 — Initial GPU sweep returned code 4 after the single-contact samples without identifying the failed postcondition (~1 min). Added explicit binding, readback and overlap diagnostics.
+- 2026-12-21 — The GPU overlap test caught a 0.001 cm CPU/GPU difference from a second exit at floating-point tangency (~1 min). Separated projection and exit radii for multiple contacts without changing the test tolerance.
+- 2026-12-21 — An incremental mirror probe skipped the QA staging lock and caught SIGBUS during a restage (~1 min lost). Returned to serializing staging and capture through the QA script. No result counted from the interrupted run.
+- 2026-12-21 — A stale /Game/TelperionDefaults graph in the private QA project called a superseded shader signature (~1 min). The staging script now removes only this disposable generated cache before copying the plugin.
+- 2026-12-21 — Queueing the new staging script replaced the running temporary script after UE finished, interrupting its verifier (~20 s). Use one staged script per invocation, wait for the clean final QA run and discard the interrupted wrapper result.
+- 2026-12-21 — The first real-time run waited for nextest GPU work, but the gate still had CPU build and test work in progress (about 1 minute). Retain this loaded measurement separately and measure isolated performance after the entire gate exits.
