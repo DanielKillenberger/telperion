@@ -342,7 +342,7 @@ impl Curve {
                     trunk,
                     root,
                     aerial,
-                    self.relief_eligible
+                    self.has_bark_relief()
                         && (trunk
                             || self
                                 .runs
@@ -541,12 +541,16 @@ impl Curve {
                 && eff_furrow.abs() > 0.008
                 && p.radius > 0.10
             {
-                let near_hi = (p.radius * 10.0).clamp(2.35, 9.0);
-                let dist = p.centre.distance(eye_pos);
-                let close_sub = (1.0 - crate::math::smoothstep(0.65 * near_hi, near_hi, dist))
-                    * crate::math::smoothstep(0.10, 0.20, p.radius)
-                    * crate::math::smoothstep(0.008, 0.024, eff_furrow.abs());
-                eff_furrow *= 1.0 - close_sub;
+                let fg = self.relief_gate_at(p.radius, p.centre.y);
+                if fg > 0.0 {
+                    let near_hi = (p.radius * 10.0).clamp(2.35, 9.0);
+                    let dist = p.centre.distance(eye_pos);
+                    let close_sub = (1.0 - crate::math::smoothstep(0.65 * near_hi, near_hi, dist))
+                        * crate::math::smoothstep(0.10, 0.20, p.radius)
+                        * crate::math::smoothstep(0.008, 0.024, eff_furrow.abs())
+                        * fg;
+                    eff_furrow *= 1.0 - close_sub;
+                }
             }
         }
         let (profile, flute_turn, d_flute_ds) = super::super::fluting::contact_profile(
@@ -717,6 +721,76 @@ impl Curve {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn run_slope_at(&self, g: usize, first: u32, count: u32) -> f64 {
         self.slope(g, first, count)
+    }
+
+    /// Native-only dual-chart parent collar contact `[parent_along, parent_angle_rad, parent_radius]`
+    /// and blend weight `share` for any welded branch or primary surface root vertex
+    /// (independent of macro-displacement eligibility).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn eval_parent_contact(
+        &self,
+        run_idx: usize,
+        along: f64,
+        coord_angle_rad: f64,
+    ) -> Option<([f32; 3], f32)> {
+        let run = self.runs.get(run_idx)?;
+        let fillet = self.fillet(run.first)?;
+        if !fillet.overlaps(along, along) {
+            return None;
+        }
+        let angle = if run.root && !run.aerial {
+            let pts = self.run_points(run);
+            if pts.len() < 2 {
+                coord_angle_rad
+            } else {
+                let hi = pts.partition_point(|p| p.along < along);
+                let idx = if hi == 0 {
+                    1
+                } else if hi >= pts.len() {
+                    pts.len() - 1
+                } else {
+                    hi
+                };
+                let a = &pts[idx - 1];
+                let b = &pts[idx];
+                let span = (b.along - a.along).max(1e-9);
+                let t = ((along - a.along) / span).max(0.0).min(1.0);
+                let pt = Self::hermite_point(a, b, t);
+                let load = super::super::section::root_oval_load(pt.radius, pt.centre.y);
+                if load <= 1e-6 {
+                    coord_angle_rad
+                } else {
+                    let mut est = coord_angle_rad;
+                    for _ in 0..3 {
+                        let (arc, _) = super::super::section::ellipse_arc_uv(
+                            est,
+                            load,
+                            pt.normal.y,
+                            pt.binormal.y,
+                        );
+                        let mut err = coord_angle_rad - arc;
+                        while err > std::f64::consts::PI {
+                            err -= std::f64::consts::TAU;
+                        }
+                        while err < -std::f64::consts::PI {
+                            err += std::f64::consts::TAU;
+                        }
+                        est += err;
+                    }
+                    est.rem_euclid(std::f64::consts::TAU)
+                }
+            }
+        } else {
+            let twist = super::super::fluting::grain_angle(
+                self.spiral_grain,
+                along,
+                self.height,
+                0.0,
+                run.root,
+            );
+            (coord_angle_rad - twist).rem_euclid(std::f64::consts::TAU)
+        };
+        fillet.sample(along, angle)?.parent_contact()
     }
 
     /// Native-only trunk buttress `(r_eff, valley_concavity)` at a vertex `(pos, normal)`

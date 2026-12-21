@@ -447,6 +447,22 @@ fn push(w: ptr<function, Walk>, ring: Ring, held: bool, write: bool, base: vec4<
     (*w).pending = ring;
 }
 
+// Local continuous bark-relief gate [0, 1], matching `Curve::relief_gate_at`.
+fn local_relief_gate(radius: f32, y: f32) -> f32 {
+    let yf = cfg.bark_relief_a.x;
+    let mf = cfg.bark_relief_a.y;
+    if (yf <= 0.14 && mf <= 0.14) { return 0.0; }
+    let mr = cfg.bark_relief_a.z;
+    let ms = cfg.bark_relief_a.w;
+    let uh = cfg.bark_relief_b.x;
+    let us = cfg.bark_relief_b.y;
+    let r_age = select(0.0, smoothstep(mr, mr + max(ms, 1e-6), radius), mr > 0.0);
+    let h_age = select(1.0, 1.0 - smoothstep(uh, uh + max(us, 1e-6), max(y, 0.0)), uh > 0.0);
+    let age = select(r_age, select(h_age, r_age * h_age, mr > 0.0), uh > 0.0);
+    let furrow = select(yf, mix(yf, mf, age), mr > 0.0 || uh > 0.0);
+    return smoothstep(0.14, 0.24, furrow);
+}
+
 fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_root: bool, aerial: bool, relief: bool) -> Ring {
     var r: Ring;
     r.p = p;
@@ -470,12 +486,13 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_ro
     r.sides = sides(rho, 0.5 * error, b_factor, oval);
     // Girth- & furrow-gated close-up tessellation for braided 3D bark silhouette relief.
     if (!shaped && cfg.orthographic == 0u && relief && (!is_trunk || p.centre.y < 6.0) && p.radius > 0.10) {
+        let fg = local_relief_gate(p.radius, p.centre.y);
         let near_hi = clamp(p.radius * 10.0, 2.35, 9.0);
         let dist = distance(p.centre, cfg.eye.xyz);
-        if (dist < near_hi) {
+        if (fg > 0.0 && dist < near_hi) {
             let fade = 1.0 - smoothstep(0.65 * near_hi, near_hi, dist);
             let girth = smoothstep(0.10, 0.28, p.radius);
-            let goal = mix(96.0, 256.0, girth) * fade;
+            let goal = mix(96.0, 256.0, girth) * fade * fg;
             r.sides = max(r.sides, u32(clamp(floor(goal / 8.0 + 0.5) * 8.0, 3.0, 256.0)));
         }
     }
@@ -552,13 +569,14 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let amp=select(0.0,shoot_strength(a,b,min(rho,rho1)),fine && min(rho,rho1)*2.0*error>=cfg.ribbon);
             var n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0,amp);
             if (cfg.orthographic == 0u && c.relief && (!w.trunk || min(a.centre.y, b.centre.y) < 6.0) && max(a.radius, b.radius) > 0.10) {
+                let fg = max(local_relief_gate(a.radius, a.centre.y), local_relief_gate(b.radius, b.centre.y));
                 let hi_r = max(a.radius, b.radius);
                 let near_hi = clamp(hi_r * 10.0, 2.35, 9.0);
                 let dist = distance(0.5 * (a.centre + b.centre), cfg.eye.xyz);
-                if (dist < near_hi) {
+                if (fg > 0.0 && dist < near_hi) {
                     let fade = 1.0 - smoothstep(0.65 * near_hi, near_hi, dist);
                     let girth = smoothstep(0.10, 0.28, hi_r);
-                    let spacing = mix(0.24, 0.075, fade * girth);
+                    let spacing = mix(0.24, 0.075, fade * girth * fg);
                     n = max(n, clamp(u32(ceil(distance(a.centre, b.centre) / spacing)), 1u, MOST_PIECES));
                 }
             }

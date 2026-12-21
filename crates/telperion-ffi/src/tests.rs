@@ -1316,6 +1316,21 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
                 c.vertex_count, 0,
                 "{preset_name} age {age} must not trigger LOD0 relief subdivision"
             );
+            // R2-S6 regression: welded primary roots/branches still populate parent contacts
+            // independently of macro-displacement eligibility.
+            if preset_name == "european-beech" {
+                let mut cp: *const f32 = ptr::null();
+                let mut cc = 0u32;
+                assert_eq!(
+                    telperion_mesh_wood_contacts(mesh, &mut cp, &mut cc),
+                    TelperionStatus::Ok
+                );
+                let cs = std::slice::from_raw_parts(cp, (cc as usize) * 4);
+                assert!(
+                    cs.chunks_exact(4).any(|v| v[3] > 0.05 && v[2] > 0.02),
+                    "smooth-bark european-beech welded collars must still emit nonzero parent contacts"
+                );
+            }
             telperion_mesh_free(mesh);
             telperion_session_free(sess);
         }

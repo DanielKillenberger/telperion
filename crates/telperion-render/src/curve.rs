@@ -99,6 +99,7 @@ pub(crate) struct CurveGpu {
     /// What the most any view could ask of this tree rests on.
     demand: Demand,
     shape: [f32; 4],
+    bark_relief: [f32; 6],
     pub(crate) carving: [f32; 3],
     collars: Vec<TrunkCollar>,
     /// The buffers both views write in turn, and each view's own.
@@ -256,6 +257,7 @@ impl CurveGpu {
                 curve.height as f32,
                 curve.furrow_depth as f32,
             ],
+            bark_relief: curve.bark_relief,
             collars: curve
                 .collars
                 .iter()
@@ -322,6 +324,7 @@ impl CurveGpu {
             curve.height as f32,
             curve.furrow_depth as f32,
         ];
+        self.bark_relief = curve.bark_relief;
         self.collars.clear();
         self.collars
             .extend(curve.collars.iter().copied().take(MAX_TRUNK_COLLARS));
@@ -621,9 +624,9 @@ impl CurveGpu {
         }
     }
 
-    fn config(&self, t: &Target, v: &Viewer) -> [u32; 184] {
+    fn config(&self, t: &Target, v: &Viewer) -> [u32; 192] {
         let f = |x: f64| (x as f32).to_bits();
-        let mut c = [0u32; 184];
+        let mut c = [0u32; 192];
         c[..4].copy_from_slice(&[f(v.eye.x), f(v.eye.y), f(v.eye.z), f(v.near)]);
         let d = v.forward;
         c[4..8].copy_from_slice(&[f(d.x), f(d.y), f(d.z), f(v.pixels_per_metre)]);
@@ -657,7 +660,15 @@ impl CurveGpu {
             c[116 + 4 * k] = col.rise.to_bits();
         }
         c[180] = s[3].to_bits();
-        c[181..].copy_from_slice(&self.carving.map(f32::to_bits));
+        c[181..184].copy_from_slice(&self.carving.map(f32::to_bits));
+        let br = self.bark_relief;
+        c[184..188].copy_from_slice(&[
+            br[0].to_bits(),
+            br[1].to_bits(),
+            br[2].to_bits(),
+            br[3].to_bits(),
+        ]);
+        c[188..192].copy_from_slice(&[br[4].to_bits(), br[5].to_bits(), 0, 0]);
         c
     }
 }

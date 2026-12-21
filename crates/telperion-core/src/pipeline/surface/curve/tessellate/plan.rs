@@ -126,15 +126,16 @@ impl Curve {
                 ));
             }
             let mut sides = sides_for(exact);
-            let relief_run = self.relief_eligible && (run.trunk || self.is_primary_root(run));
+            let relief_run = self.has_bark_relief() && (run.trunk || self.is_primary_root(run));
             if !shaped
                 && !tubes
                 && !viewer.orthographic
                 && relief_run
                 && (!run.trunk || point.centre.y < 6.0)
             {
+                let fg = self.relief_gate_at(point.radius, point.centre.y) as f32;
                 let r_f = point.radius as f32;
-                if r_f > 0.10 {
+                if fg > 0.0 && r_f > 0.10 {
                     let near_hi = (r_f * 10.0).clamp(2.35, 9.0);
                     let dx = point.centre.x as f32 - viewer.eye.x as f32;
                     let dy = point.centre.y as f32 - viewer.eye.y as f32;
@@ -147,7 +148,7 @@ impl Curve {
                         };
                         let fade = 1.0 - smooth(0.65 * near_hi, near_hi, dist);
                         let girth = smooth(0.10, 0.28, r_f);
-                        let target = (96.0 + (256.0 - 96.0) * girth) * fade;
+                        let target = (96.0 + (256.0 - 96.0) * girth) * fade * fg;
                         let relief_sides =
                             (((target / 8.0 + 0.5).floor() * 8.0).clamp(3.0, 256.0)) as u32;
                         sides = sides.max(relief_sides);
@@ -255,14 +256,16 @@ impl Curve {
                 ));
             }
             let mut pieces = (exact as usize).clamp(1, MOST_PIECES);
-            let relief_run = self.relief_eligible && (run.trunk || self.is_primary_root(run));
+            let relief_run = self.has_bark_relief() && (run.trunk || self.is_primary_root(run));
             if !tubes
                 && !viewer.orthographic
                 && relief_run
                 && (!run.trunk || a.centre.y.min(b.centre.y) < 6.0)
             {
+                let fg = (self.relief_gate_at(a.radius, a.centre.y) as f32)
+                    .max(self.relief_gate_at(b.radius, b.centre.y) as f32);
                 let hi_r = (a.radius as f32).max(b.radius as f32);
-                if hi_r > 0.10 {
+                if fg > 0.0 && hi_r > 0.10 {
                     let near_hi = (hi_r * 10.0).clamp(2.35, 9.0);
                     let mx = 0.5 * (a.centre.x as f32 + b.centre.x as f32) - viewer.eye.x as f32;
                     let my = 0.5 * (a.centre.y as f32 + b.centre.y as f32) - viewer.eye.y as f32;
@@ -275,7 +278,7 @@ impl Curve {
                         };
                         let fade = 1.0 - smooth(0.65 * near_hi, near_hi, dist);
                         let girth = smooth(0.10, 0.28, hi_r);
-                        let spacing = 0.24 + (0.075 - 0.24) * (fade * girth);
+                        let spacing = 0.24 + (0.075 - 0.24) * (fade * girth * fg);
                         let sx = b.centre.x as f32 - a.centre.x as f32;
                         let sy = b.centre.y as f32 - a.centre.y as f32;
                         let sz = b.centre.z as f32 - a.centre.z as f32;

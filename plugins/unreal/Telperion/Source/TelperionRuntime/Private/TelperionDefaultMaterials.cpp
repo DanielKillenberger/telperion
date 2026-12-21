@@ -661,8 +661,9 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     //   UV0 = (along_m, angle_turn)
     //   UV1 = (bark_maturation, LimbId)
     //   UV2 = (radius_m, volumetric_sky_visibility)
-    //   UV3 = (parent_along_m, parent_angle_turn) for welded root/branch collars
-    //   UV4 = (parent_radius_m, parent_share)
+    //   UV3 = (parent_along_m * share, parent_radius_m * share) for welded root/branch collars
+    //   UV4 = (cos(parent_angle) * share, sin(parent_angle) * share) — periodic wrap-safe circle
+    //   UV5 = (parent_share, 0)
     auto* UV0 = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
     UV0->CoordinateIndex = 0;
 
@@ -677,6 +678,9 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
 
     auto* UV4 = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
     UV4->CoordinateIndex = 4;
+
+    auto* UV5 = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
+    UV5->CoordinateIndex = 5;
 
     auto* LimbIdMask = AddExpr<UMaterialExpressionComponentMask>(Mat);
     LimbIdMask->R = false;
@@ -857,13 +861,15 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "\n"
         "// Atlas tangent normal: xy.x = circumferential (UE TangentY), xy.y = axial (UE TangentX).\n"
         "float2 xy = float2(lerp(-circle.y * (sampA.x - centre), circle.x * (sampB.x - centre), blend), packed.y - centre) * (255.0 / 127.0);\n"
-        "float parentShare = saturate(UV4.y);\n"
+        "float parentShare = saturate(UV5.x);\n"
         "[branch] if (parentShare > 0.001) {\n"
-        "    float pRadiusM = max(UV4.x, 0.002);\n"
-        "    float pAngleRad = UV3.y * 6.2831855;\n"
-        "    float2 pCircle = float2(cos(pAngleRad), sin(pAngleRad));\n"
+        "    float invShare = 1.0 / max(parentShare, 1e-4);\n"
+        "    float pAlong = UV3.x * invShare;\n"
+        "    float pRadiusM = max(UV3.y * invShare, 0.002);\n"
+        "    float pCircleLen = length(UV4);\n"
+        "    float2 pCircle = (pCircleLen > 1e-4) ? (UV4 / pCircleLen) : float2(1.0, 0.0);\n"
         "    float pFlow = bark_relief(pRadiusM, ridgeM) * smoothstep(0.012, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, papery));\n"
-        "    float4 pUv = bark_coords_collar(pCircle, UV3.x, pRadiusM, ridgeM, pFlow);\n"
+        "    float4 pUv = bark_coords_collar(pCircle, pAlong, pRadiusM, ridgeM, pFlow);\n"
         "    float pBlend = bark_blend(pCircle);\n"
         "    float pLod = clamp(log2(max(1.0, 2.5 * distM)), 0.0, 6.0);\n"
         "    float4 pSampA = (float4)0;\n"
@@ -1016,6 +1022,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     AddCustomIn(BarkPbr, TEXT("UV2"), UV2, 0);
     AddCustomIn(BarkPbr, TEXT("UV3"), UV3, 0);
     AddCustomIn(BarkPbr, TEXT("UV4"), UV4, 0);
+    AddCustomIn(BarkPbr, TEXT("UV5"), UV5, 0);
     AddCustomIn(BarkPbr, TEXT("LocalPos"), LocalPos, 0);
     AddCustomIn(BarkPbr, TEXT("CamRelPos"), CamRelPos, 0);
     AddCustomIn(BarkPbr, TEXT("ViewDirWS"), ViewDirWS, 0);

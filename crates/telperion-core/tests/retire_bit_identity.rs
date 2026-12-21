@@ -71,6 +71,7 @@ fn hash_curve(c: &Curve) -> u64 {
         cambial_fluting,
         spiral_grain,
         furrow_depth,
+        bark_relief: _,
         flute_seed,
         height,
     } = c;

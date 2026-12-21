@@ -117,9 +117,11 @@ pub struct Curve {
     pub cambial_fluting: f64,
     pub spiral_grain: f64,
     pub furrow_depth: f64,
-    /// True when the tree's continuous bark parameters qualify for close-up
-    /// 3D braided macro silhouette relief (excludes smooth and papery bark).
-    pub relief_eligible: bool,
+    /// Continuous bark-relief gating parameters for close-up 3D macro silhouette
+    /// subdivision and legacy furrow handoff:
+    /// `[young_furrow_gated, mature_furrow_gated, mature_radius, mature_span, upper_bark_height, upper_bark_span]`.
+    /// All zeros when bark relief is ineligible (smooth/papery/non-woody).
+    pub bark_relief: [f32; 6],
     pub flute_seed: u32,
     pub height: f64,
 }
@@ -158,7 +160,7 @@ pub(crate) fn rows(height: f64, params: &SurfaceParams, extra: SurfaceExtra) -> 
         cambial_fluting: params.cambial_fluting,
         spiral_grain: params.spiral_grain,
         furrow_depth: extra.furrow_depth,
-        relief_eligible: extra.relief_eligible,
+        bark_relief: extra.bark_relief,
         flute_seed: extra.seed,
         height: height.max(1e-6),
         ..Curve::default()
@@ -661,7 +663,7 @@ impl Curve {
     pub(crate) fn surface_extra(&self) -> SurfaceExtra {
         SurfaceExtra {
             furrow_depth: self.furrow_depth,
-            relief_eligible: self.relief_eligible,
+            bark_relief: self.bark_relief,
             seed: self.flute_seed,
             min_sides: 0,
             max_sides: None,
@@ -676,6 +678,41 @@ impl Curve {
                 .runs
                 .get(run.parent as usize)
                 .is_some_and(|parent| parent.trunk)
+    }
+
+    /// True when the tree carries any locally eligible braided bark relief.
+    pub fn has_bark_relief(&self) -> bool {
+        self.bark_relief[0] > 0.14 || self.bark_relief[1] > 0.14
+    }
+
+    /// Continuous local bark-relief gate `[0, 1]` at `(radius, height_y)`,
+    /// matching `bark_age_eval` and UE5 `local_furrow_gate`.
+    pub fn relief_gate_at(&self, radius: f64, y: f64) -> f64 {
+        let [yf, mf, mr, ms, uh, us] = self.bark_relief.map(f64::from);
+        if yf <= 0.14 && mf <= 0.14 {
+            return 0.0;
+        }
+        let r_age = if mr > 0.0 {
+            crate::math::smoothstep(mr, mr + ms.max(1e-6), radius)
+        } else {
+            0.0
+        };
+        let age = if uh > 0.0 {
+            let h_age = 1.0 - crate::math::smoothstep(uh, uh + us.max(1e-6), y.max(0.0));
+            if mr > 0.0 {
+                r_age * h_age
+            } else {
+                h_age
+            }
+        } else {
+            r_age
+        };
+        let furrow = if mr > 0.0 || uh > 0.0 {
+            yf + age * (mf - yf)
+        } else {
+            yf
+        };
+        crate::math::smoothstep(0.14, 0.24, furrow)
     }
 
     /// The run's points.

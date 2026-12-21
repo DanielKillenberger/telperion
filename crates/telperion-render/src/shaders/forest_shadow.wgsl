@@ -23,6 +23,8 @@ struct ForestTreeGpu {
     fell: vec4<f32>,
     base_min_scale: vec4f,
     base_ext_scale: vec4f,
+    bark_relief_a: vec4<f32>,
+    bark_relief_b: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> light: ForestLight;
@@ -170,10 +172,7 @@ fn wood(
         );
         if (cut_fade > 0.0) {
             let mat = caster_materials[u32(tree.sin_cos_mat_h.z + 0.5)];
-            let dl = unpack2x16unorm(mat.layers.z);
-            let st = unpack2x16unorm(mat.layers.w);
-            let lenticels = st.x * smoothstep(0.0, 0.001, dl.y * 0.5) * smoothstep(0.0, 1.0, dl.x * 400.0);
-            let papery_gate = 1.0 - smoothstep(0.08, 0.35, saturate(lenticels + mat.shedding[0].w));
+            let papery_gate = tree.bark_relief_b.z;
             if (papery_gate > 0.0) {
                 let world_nrm = normalize(shadow_rotate_y(local_nrm, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y));
                 var moved = forest_shadow_displace_chart(world_pos, world_nrm, position.y, charts.child, mat, papery_gate);

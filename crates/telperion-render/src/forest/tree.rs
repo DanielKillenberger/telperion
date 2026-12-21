@@ -258,6 +258,7 @@ impl ForestTree {
             packed.curve_shape,
         );
         gpu_row.wind_sway = far_wind.wind_sway();
+        gpu_row.set_bark_relief(&material);
         if let Err(err) = arenas.table.set_tree(tree_id, gpu_row) {
             curve_span.map(|span| arenas.curve.release(span));
             wood_far.map(|span| arenas.wood.release(span));

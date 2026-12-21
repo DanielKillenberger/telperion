@@ -128,7 +128,7 @@ impl Curve {
                 flags = (flags & 255) | 128 | ((index as u32) << 8);
             }
             let f = |v: f64| (v as f32).to_bits();
-            let relief_run = self.relief_eligible && (run.trunk || self.is_primary_root(run));
+            let relief_run = self.has_bark_relief() && (run.trunk || self.is_primary_root(run));
             let mut words = [
                 c.first,
                 // A cluster has at most 32 points. Bit 31 exempts an independent

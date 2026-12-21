@@ -41,7 +41,7 @@ mod packed;
 pub(crate) use packed::{decode_packed_tree, encode_packed_tree, PackedWire};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 9;
+const VERSION: u32 = 10;
 
 struct Writer {
     out: Vec<u8>,
@@ -356,7 +356,9 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
     w.f64(c.cambial_fluting);
     w.f64(c.spiral_grain);
     w.f64(c.furrow_depth);
-    w.u8(u8::from(c.relief_eligible));
+    for v in c.bark_relief {
+        w.f32(v);
+    }
     w.u32(c.flute_seed);
     w.f64(c.height);
 
@@ -499,15 +501,16 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
     let cambial_fluting = r.f64()?;
     let spiral_grain = r.f64()?;
     let furrow_depth = r.f64()?;
-    let relief_eligible = match r.u8()? {
-        0 => false,
-        1 => true,
-        _ => {
+    let mut bark_relief = [0.0f32; 6];
+    for v in &mut bark_relief {
+        let x = r.f32()?;
+        if !x.is_finite() || x < 0.0 {
             return Err(RenderError::InvalidInput(
-                "invalid curve relief flag".into(),
-            ))
+                "invalid curve bark relief parameters".into(),
+            ));
         }
-    };
+        *v = x;
+    }
     let flute_seed = r.u32()?;
     let height = r.f64()?;
 
@@ -698,7 +701,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         cambial_fluting,
         spiral_grain,
         furrow_depth,
-        relief_eligible,
+        bark_relief,
         flute_seed,
         height,
     };

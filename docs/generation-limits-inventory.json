@@ -6514,5 +6514,53 @@
     "site": "if share < = 1e - 4 {",
     "classification": "algorithm",
     "reason": "Early-out returning no parent chart when blended parent share is negligible."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative ground elevation floor when evaluating height-graded bark relief gate."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive smoothstep transition span guard for bark maturation radius in relief_gate_at."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive smoothstep transition span guard for upper bark height in relief_gate_at."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
+    "site": "if yf < = 0 . 14 & & mf < = 0 . 14 {",
+    "classification": "algorithm",
+    "reason": "Early-out returning zero bark-relief gate when neither young nor mature furrow strength crosses the 0.14 onset threshold; drawing resolution only."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Lower bound of unit interval [0, 1] for segment interpolation parameter t in eval_parent_contact."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Positive segment arc-length denominator guard in eval_parent_contact."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Upper bound of unit interval [0, 1] for segment interpolation parameter t in eval_parent_contact."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": "for _ in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "Fixed 3-iteration fixed-point inversion of ellipse arc-length re-parameterization back to meridian angle; never limits tree growth."
   }
 ]

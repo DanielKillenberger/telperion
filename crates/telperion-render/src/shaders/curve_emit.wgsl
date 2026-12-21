@@ -96,12 +96,16 @@ fn eval_cambial_profile(centre: vec3<f32>, radius: f32, along: f32, slope: f32, 
         var f_scale = max(1.0 - cfg.cambial_fluting, 0.0);
         // Cleanly subsume legacy 5-lobe sine furrow where close-up organic braided 3D relief is active.
         if (cfg.orthographic == 0u && relief_eligible && (!is_trunk || centre.y < 6.0) && abs(furrow_depth) > 0.008 && radius > 0.10) {
-            let near_hi = clamp(radius * 10.0, 2.35, 9.0);
-            let dist = distance(centre, cfg.eye.xyz);
-            let close_sub = (1.0 - smoothstep(0.65 * near_hi, near_hi, dist))
-                * smoothstep(0.10, 0.20, radius)
-                * smoothstep(0.008, 0.024, abs(furrow_depth));
-            f_scale *= (1.0 - close_sub);
+            let fg = local_relief_gate(radius, centre.y);
+            if (fg > 0.0) {
+                let near_hi = clamp(radius * 10.0, 2.35, 9.0);
+                let dist = distance(centre, cfg.eye.xyz);
+                let close_sub = (1.0 - smoothstep(0.65 * near_hi, near_hi, dist))
+                    * smoothstep(0.10, 0.20, radius)
+                    * smoothstep(0.008, 0.024, abs(furrow_depth))
+                    * fg;
+                f_scale *= (1.0 - close_sub);
+            }
         }
         let fwd = select(
             vec2<f32>(furrow_weight(radius), 0.0),

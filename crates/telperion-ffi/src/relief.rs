@@ -158,11 +158,33 @@ pub(crate) fn finalize_wood_buffers(
     along_max: f32,
     mat: &MaterialParams,
 ) -> OwnedWoodBuffers {
+    let raw_v = positions.len() / 3;
+    // Populate dual-chart parent collar contacts for all welded runs (branches & primary roots)
+    // before converting coords from radians to [0, 1) turns, independent of macro-relief eligibility.
+    let mut dummy_contacts;
+    let contacts_vec: &mut Vec<f32> = match parent_contacts_opt.as_mut() {
+        Some(c) => c,
+        None => {
+            dummy_contacts = Vec::with_capacity(raw_v * 4);
+            for v in 0..raw_v {
+                if let Some((p_chart, p_share)) = curve.eval_parent_contact(
+                    run_ids[v] as usize,
+                    f64::from(coords[v * 2]),
+                    f64::from(coords[v * 2 + 1]),
+                ) {
+                    dummy_contacts
+                        .extend_from_slice(&[p_chart[0], p_chart[1], p_chart[2], p_share]);
+                } else {
+                    dummy_contacts.extend_from_slice(&[0.0; 4]);
+                }
+            }
+            &mut dummy_contacts
+        }
+    };
     let inv_tau = 1.0 / std::f32::consts::TAU;
     for uv in coords.chunks_exact_mut(2) {
         uv[1] = (uv[1] * inv_tau).rem_euclid(1.0);
     }
-    let raw_v = positions.len() / 3;
     // Keep effective buttressed radii & root-valley concavity aligned across seam duplication.
     let mut dummy_radii;
     let mut dummy_valley;
@@ -193,14 +215,6 @@ pub(crate) fn finalize_wood_buffers(
                 (&mut dummy_radii, &mut dummy_valley)
             }
         };
-    let mut dummy_contacts;
-    let contacts_vec: &mut Vec<f32> = match parent_contacts_opt.as_mut() {
-        Some(c) => c,
-        None => {
-            dummy_contacts = vec![0.0f32; raw_v * 4];
-            &mut dummy_contacts
-        }
-    };
     split_wood_uv_seam(
         &mut positions,
         &mut normals,
@@ -365,7 +379,16 @@ pub(crate) fn build_lod0_relief_wood(
                     f64::from(flat.coords[old * 2]),
                 ) as f32);
                 valleys.push(0.0);
-                parent_contacts.extend_from_slice(&[0.0; 4]);
+                if let Some((p_chart, p_share)) = curve.eval_parent_contact(
+                    rid as usize,
+                    f64::from(flat.coords[old * 2]),
+                    f64::from(flat.coords[old * 2 + 1]),
+                ) {
+                    parent_contacts
+                        .extend_from_slice(&[p_chart[0], p_chart[1], p_chart[2], p_share]);
+                } else {
+                    parent_contacts.extend_from_slice(&[0.0; 4]);
+                }
                 dst
             };
             indices.push(mapped);
@@ -374,7 +397,6 @@ pub(crate) fn build_lod0_relief_wood(
 
     // 2. Sweep each qualifying trunk/primary-root run with adaptive LOD0 density and bake
     //    rest-pose macro ridge relief + exact area-weighted geometric normals.
-    let inv_tau = 1.0 / std::f32::consts::TAU;
     for (run_idx, run) in curve.runs.iter().enumerate() {
         if !qualifying[run_idx] {
             continue;
@@ -497,12 +519,8 @@ pub(crate) fn build_lod0_relief_wood(
                 radii.push(r_eff);
                 valleys.push(valley);
                 if let Some((p_chart, p_share)) = parent_contact {
-                    parent_contacts.extend_from_slice(&[
-                        p_chart[0],
-                        (p_chart[1] * inv_tau).rem_euclid(1.0),
-                        p_chart[2],
-                        p_share,
-                    ]);
+                    parent_contacts
+                        .extend_from_slice(&[p_chart[0], p_chart[1], p_chart[2], p_share]);
                 } else {
                     parent_contacts.extend_from_slice(&[0.0; 4]);
                 }

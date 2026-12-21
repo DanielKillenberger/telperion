@@ -17,6 +17,8 @@ struct ForestTreeGpu {
     fell: vec4<f32>,
     base_min_scale: vec4f,
     base_ext_scale: vec4f,
+    bark_relief_a: vec4<f32>,
+    bark_relief_b: vec4<f32>,
 };
 
 struct ForestMaterialGpu {
@@ -94,17 +96,7 @@ fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
     return aerial_haze(world, radiance);
 }
 
-fn forest_papery_gate(mat: ForestMaterialGpu) -> f32 {
-    let dl = unpack2x16unorm(mat.atlas_layers.z);
-    let st = unpack2x16unorm(mat.atlas_layers.w);
-    let lenticels = st.x * smoothstep(0.0, 0.001, dl.y * 0.5) * smoothstep(0.0, 1.0, dl.x * 400.0);
-    var peel_curl = 0.0;
-    peel_curl = mat.shedding[0].w; // PEEL
-    let skin = saturate(lenticels + peel_curl);
-    return 1.0 - smoothstep(0.08, 0.35, skin);
-}
-
-fn displace(world_pos: vec3f, world_nrm: vec3f, position: vec3f, v: vec3f, mat: ForestMaterialGpu) -> array<vec3f, 2> {
+fn displace(world_pos: vec3f, world_nrm: vec3f, position: vec3f, v: vec3f, mat: ForestMaterialGpu, papery_gate: f32) -> array<vec3f, 2> {
     let coord = v.xy;
     let radius = v.z;
     let above_v = max(position.y, 0.0);
@@ -116,7 +108,6 @@ fn displace(world_pos: vec3f, world_nrm: vec3f, position: vec3f, v: vec3f, mat: 
         mat.bark_height.x,
         mat.bark_height.y,
     );
-    let papery_gate = forest_papery_gate(mat);
     let furrow_v = mix(mat.bark_detail.w, mat.bark_profile.z, age_v) * papery_gate;
     let ridge_flow_v = bark_relief(radius, mat.bark_profile.x)
         * smoothstep(0.012, 0.032, mat.bark_profile.x)
@@ -184,9 +175,9 @@ fn vertex(
             tree.fell.w > 0.0,
         );
         if (cut_fade > 0.0) {
-            var displaced = displace(world_pos, world_nrm, position, charts.child, mat);
+            var displaced = displace(world_pos, world_nrm, position, charts.child, mat, tree.bark_relief_b.z);
             if (charts.share > 0.0) {
-                let parent_d = displace(world_pos, world_nrm, position, charts.parent, mat);
+                let parent_d = displace(world_pos, world_nrm, position, charts.parent, mat, tree.bark_relief_b.z);
                 displaced[0] = mix(displaced[0], parent_d[0], charts.share);
                 displaced[1] = normalize(mix(displaced[1], parent_d[1], charts.share));
             }
@@ -272,9 +263,9 @@ fn depth_vertex(
             tree.fell.w > 0.0,
         );
         if (cut_fade > 0.0) {
-            var displaced = displace(world_pos, world_nrm, position, charts.child, mat);
+            var displaced = displace(world_pos, world_nrm, position, charts.child, mat, tree.bark_relief_b.z);
             if (charts.share > 0.0) {
-                let parent_d = displace(world_pos, world_nrm, position, charts.parent, mat);
+                let parent_d = displace(world_pos, world_nrm, position, charts.parent, mat, tree.bark_relief_b.z);
                 displaced[0] = mix(displaced[0], parent_d[0], charts.share);
             }
             world_pos = mix(world_pos, displaced[0], cut_fade);

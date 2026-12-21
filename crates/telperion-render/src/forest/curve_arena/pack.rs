@@ -351,7 +351,7 @@ pub(crate) fn pack_tree_curve(
                 flags |= FLAG_AERIAL;
             }
         }
-        if curve.relief_eligible && (run.trunk || curve.is_primary_root(run)) {
+        if curve.has_bark_relief() && (run.trunk || curve.is_primary_root(run)) {
             flags |= FLAG_RELIEF_RUN;
         }
         flags |= directory.add(segments.len(), kept.len() - 1, sites, fillet);
@@ -480,7 +480,7 @@ fn pack_full_curve(
         if is_fine {
             flags |= FLAG_FINE_TWIG;
         }
-        if curve.relief_eligible && (run.trunk || curve.is_primary_root(run)) {
+        if curve.has_bark_relief() && (run.trunk || curve.is_primary_root(run)) {
             flags |= FLAG_RELIEF_RUN;
         }
         flags |= directory.add(segments.len(), kept.len() - 1, sites, fillet);

@@ -51,6 +51,10 @@ pub(crate) struct ForestTreeGpu {
     /// of the resident and refined crowns, including their shadow samples.
     pub base_min_scale: [f32; 4],
     pub base_ext_scale: [f32; 4],
+    /// Local bark-relief gating: `(young_furrow*papery, mature_furrow*papery, mature_radius, mature_span)`.
+    pub bark_relief_a: [f32; 4],
+    /// Local bark-relief gating: `(upper_bark_height, upper_bark_span, papery_gate, 0)`.
+    pub bark_relief_b: [f32; 4],
 }
 
 impl ForestTreeGpu {
@@ -123,6 +127,34 @@ impl ForestTreeGpu {
                 leaf_reference.extent.z as f32,
                 0.,
             ],
+            bark_relief_a: [0.0; 4],
+            bark_relief_b: [0.0, 0.0, 1.0, 0.0],
+        }
+    }
+
+    pub(crate) fn set_bark_relief(&mut self, m: &MaterialParams) {
+        let smoothstep = |e0: f64, e1: f64, x: f64| -> f64 {
+            let t = ((x - e0) / (e1 - e0).max(1e-6)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let eff_lenticel = m.lenticel_strength
+            * smoothstep(0.0, 0.001, m.lenticel_length)
+            * smoothstep(0.0, 1.0, m.lenticel_density);
+        let papery = (eff_lenticel + m.peel_curl).clamp(0.0, 1.0);
+        let papery_gate = 1.0 - smoothstep(0.08, 0.35, papery);
+        let yf = (m.furrow_strength * papery_gate) as f32;
+        let mf = (m.mature_furrow_strength * papery_gate) as f32;
+        if m.ridge_scale > 0.004 && (yf > 0.14 || mf > 0.14) {
+            self.bark_relief_a = [yf, mf, m.mature_radius as f32, m.mature_span as f32];
+            self.bark_relief_b = [
+                m.upper_bark_height as f32,
+                m.upper_bark_span as f32,
+                papery_gate as f32,
+                0.0,
+            ];
+        } else {
+            self.bark_relief_a = [0.0; 4];
+            self.bark_relief_b = [0.0, 0.0, papery_gate as f32, 0.0];
         }
     }
 }
@@ -638,7 +670,7 @@ mod tests {
     fn gpu_table_structs_are_16_byte_aligned_and_deduplicate_materials() {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
-        assert_eq!(size_of::<ForestTreeGpu>(), 208);
+        assert_eq!(size_of::<ForestTreeGpu>(), 240);
         assert_eq!(size_of::<ForestMaterialGpu>(), 464);
 
         let limits = wgpu::Limits::default();
@@ -670,8 +702,8 @@ mod tests {
 
         // Hardware storage binding limit returns RenderError::Oversize cleanly without panicking.
         let tiny = wgpu::Limits {
-            max_buffer_size: 464,
-            max_storage_buffer_binding_size: 416,
+            max_buffer_size: 512,
+            max_storage_buffer_binding_size: 480,
             ..wgpu::Limits::default()
         };
         let mut bounded = ForestGpuTable::new(&tiny);
@@ -679,13 +711,13 @@ mod tests {
         assert_eq!(bounded.push_tree(ForestTreeGpu::zeroed()).unwrap(), 1);
         let err = bounded
             .push_tree(ForestTreeGpu::zeroed())
-            .expect_err("3rd tree (624 B) exceeds 416 B storage binding limit");
+            .expect_err("3rd tree (720 B) exceeds 480 B storage binding limit");
         assert!(matches!(
             err,
             RenderError::Oversize {
                 buffer: "forest trees",
-                bytes: 624,
-                limit: 416,
+                bytes: 720,
+                limit: 480,
             }
         ));
     }

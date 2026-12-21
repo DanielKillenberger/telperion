@@ -1331,13 +1331,21 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
             if (bHasWoodContacts)
             {
                 const float* C = WoodContactsPtr + i * 4;
-                V.UVs[3] = FVector2f(C[0], C[1]);
-                V.UVs[4] = FVector2f(C[2], C[3]);
+                const float PShare = FMath::Clamp(C[3], 0.0f, 1.0f);
+                float SinA = 0.0f;
+                float CosA = 1.0f;
+                FMath::SinCos(&SinA, &CosA, C[1]);
+                // Share-weighted periodic parent chart: eliminates 0/2pi wrap seams and
+                // prevents fade-out boundary triangles from pulling parent coords toward zero.
+                V.UVs[3] = FVector2f(C[0] * PShare, C[2] * PShare);
+                V.UVs[4] = FVector2f(CosA * PShare, SinA * PShare);
+                V.UVs[5] = FVector2f(PShare, 0.0f);
             }
             else
             {
                 V.UVs[3] = FVector2f(0.0f, 0.0f);
                 V.UVs[4] = FVector2f(0.0f, 0.0f);
+                V.UVs[5] = FVector2f(0.0f, 0.0f);
             }
             DirectWoodVerts.Add(V);
             DirectWoodRadiiM.Add(static_cast<float>(RadiusM));
@@ -1454,6 +1462,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
                         V.UVs[2] = FVector2f(CoarseAttrs.radii[i], CoarseAttrs.sky_visibility[i]);
                         V.UVs[3] = FVector2f(0.0f, 0.0f);
                         V.UVs[4] = FVector2f(0.0f, 0.0f);
+                        V.UVs[5] = FVector2f(0.0f, 0.0f);
                         CoarseBaseVerts.Add(V);
                         CoarseBaseRadiiM.Add(CoarseAttrs.radii[i]);
                     }
@@ -1516,7 +1525,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
             this,
             TEXT("TelperionWoodStaticMesh"),
             WoodLods,
-            5,
+            6,
             true,
             true,
             0.0f);
