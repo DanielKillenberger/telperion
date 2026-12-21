@@ -14,13 +14,13 @@
 
 ## UE 5.9 Visual QA & HWRT Lumen Grove
 
-- **Default `.uasset` recook (`scripts/ue-visual-qa.sh --recook-defaults`):** All 4 assets (`M_TelperionDefaultBark.uasset`, `M_TelperionDefaultFoliage.uasset`, `M_TelperionDefaultFoliageRt.uasset`, `T_TelperionIdentityLimbPose.uasset`) compiled and saved cleanly (`0` errors, `0` warnings on `/Telperion/Materials/*`).
-- **`scripts/ue-visual-qa.sh` (`oregon-white-oak` age 40 + `japanese-maple`):** **OVERALL: PASS** (14/14 gates):
-  - `Bark Texture & Relief`: `coverage=68.1%`, `mean_luma=0.527`, `std_norm=0.290 (>=0.14)`, `grad_norm=0.144 (>=0.10)`, `p90-p10=0.427 (>=0.06)`
-  - `Bark Directional Response`: `trunk_px=220849`, `mean_abs_luma_diff=0.264 (>=0.04)`
-  - `Bark Parity & Shadow Floor`: `oak03 med=0.567`, `oak03b med=0.268`, `oak01_trunk med=0.456`, `maple08 med=0.579`
-  - `Japanese Maple Bark Close-Up`: `coverage=33.2%`, `std_norm=0.222`, `grad_norm=0.064`, `fps=296.9`
-  - `Age-40 Vulkan Performance`: `gpu_fps=263.7 (>=60)`, `gpu_frame_ms=3.792 ms`, `cpu_tick_ms=0.5713 ms`
+- **Default `.uasset` recook (`scripts/ue-visual-qa.sh --skip-cargo --recook-defaults` on `origin/master` `ae58b414a`):** All 4 assets (`M_TelperionDefaultBark.uasset`, `M_TelperionDefaultFoliage.uasset`, `M_TelperionDefaultFoliageRt.uasset`, `T_TelperionIdentityLimbPose.uasset`) compiled and saved cleanly in isolated staging (`0` material/shader errors, `0` warnings), combining PR #310's `TelperionClearance.ush` / `LiveCount` continuous collider clearance with Graph `5.4` bark/root-flare shading.
+- **`scripts/ue-visual-qa.sh --skip-cargo` (`oregon-white-oak` age 40 + `japanese-maple` + PR #310 live clearance sweep):** **OVERALL: PASS** (14/14 gates + `Collider sweep passed 22140 samples`):
+  - `Bark Texture & Relief`: `coverage=69.0%`, `mean_luma=0.528`, `std_norm=0.289 (>=0.14)`, `grad_norm=0.143 (>=0.10)`, `p90-p10=0.425 (>=0.06)`
+  - `Bark Directional Response`: `trunk_px=224044`, `mean_abs_luma_diff=0.264 (>=0.04)`
+  - `Bark Parity & Shadow Floor`: `oak03 med=0.567`, `oak03b med=0.269`, `oak01_trunk med=0.456`, `maple08 med=0.579`
+  - `Japanese Maple Bark Close-Up`: `coverage=33.2%`, `std_norm=0.222`, `grad_norm=0.064`, `fps=205.9`
+  - `Age-40 Vulkan Performance`: `gpu_fps=236.9 (>=60)`, `gpu_frame_ms=4.221 ms`, `cpu_tick_ms=0.7019 ms`
 - **48-Tree 1080p HWRT Lumen Grove (`/tmp/telperion-ue-photoreal-grove/bark_after_hwrt`):**
   - `BLAS wood=48 leaf=48 flower=1 RT=1 HWRT=1`, `ENV_AUDIT pt=0 components=27 fallback=0`
   - `~41 FPS` real-time HWRT Lumen excluding synchronous PNG write (~27 FPS including disk PNG write across 20-tick HWRT shots)
