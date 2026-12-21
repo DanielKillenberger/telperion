@@ -1,0 +1,127 @@
+{
+  "spec": "ue5-real-time-forest-performance-gpu-twig-flex-and-zero-rebuild-seasons",
+  "base_commit": "7e1660b8f789969b9ccdebe9770e39d5486e7e48",
+  "hardware": "NVIDIA GeForce RTX 3080 (10 GB), Linux Vulkan SM6, UE 5.9.0",
+  "resolution": "1920x1080",
+  "rendering_stack": "Vulkan HWRT Lumen GI + Reflections + RT Shadows + TSR + Organic PR #308 Leaves + Live Wind (48 trees)",
+  "environment_audit": {
+    "components": 27,
+    "fallbacks": 0,
+    "vulkan_rt_shader_errors": 0
+  },
+  "single_tree_ue5_visual_qa": {
+    "gates_passed": 14,
+    "gates_total": 14,
+    "overall": "PASS",
+    "oak_age40_gpu_fps": 304.1,
+    "oak_age40_gpu_ms": 3.288,
+    "oak_age40_cpu_tick_ms": 0.5572,
+    "maple_gpu_fps": 284.1
+  },
+  "beats": {
+    "beat1_growth_4_competing_trees_age_1_to_42": {
+      "baseline_playback_fps": 2.70,
+      "baseline_playback_ms": 385.03,
+      "baseline_age42_ue_mesh_ms": 624.84,
+      "after_playback_fps": 40.52,
+      "after_playback_median_ms": 24.68,
+      "after_playback_mean_ms": 24.67,
+      "step_ms_by_age": {
+        "age_4": { "frame": 12, "rust_ms": 0.37, "ue_cook_ms": 6.09, "total_ms": 32.72 },
+        "age_18": { "frame": 68, "rust_ms": 4.54, "ue_cook_ms": 66.99, "total_ms": 115.98 },
+        "age_36": { "frame": 140, "rust_ms": 13.86, "ue_cook_ms": 159.33, "total_ms": 232.63 },
+        "age_42": { "frame": 199, "rust_ms": 19.32, "ue_cook_ms": 196.99, "total_ms": 277.73 }
+      },
+      "age42_ue_cook_speedup_x": 3.17
+    },
+    "beat2_wind_corridor_48_trees_live": {
+      "frames": 61,
+      "baseline_fps": 1.27,
+      "baseline_median_ms": 793.26,
+      "baseline_velocity_ms": 347.0,
+      "baseline_basepass_ms": 337.0,
+      "after_gpu_ms": 19.65,
+      "after_gpu_fps": 50.89,
+      "after_velocity_ms": 2.70,
+      "after_basepass_ms": 5.46,
+      "after_raytracing_scene_ms": 1.14,
+      "after_lumen_async_ms": 7.21,
+      "after_sync_mean_ms": 33.31,
+      "after_sync_mean_fps": 30.02,
+      "after_sync_median_ms": 33.77,
+      "after_sync_median_fps": 29.61,
+      "after_wind_cpu_ms": 0.58,
+      "after_pose_upload_ms": 0.37,
+      "after_twig_cpu_ms": 0.0,
+      "after_bake_ms": 0.0,
+      "gpu_speedup_x": 40.37
+    },
+    "beat3_branch_parting_fp": {
+      "frames": 61,
+      "baseline_fps": 1.04,
+      "baseline_median_ms": 988.64,
+      "baseline_twig_cpu_ms": 52.65,
+      "baseline_bake_ms": 465.31,
+      "after_gpu_ms": 18.78,
+      "after_gpu_fps": 53.25,
+      "after_sync_mean_ms": 34.27,
+      "after_sync_mean_fps": 29.18,
+      "after_sync_median_ms": 34.67,
+      "after_sync_median_fps": 28.84,
+      "after_twig_cpu_ms": 0.0,
+      "after_bake_ms": 0.0,
+      "flex_frame_466": {
+        "active_slots": 8,
+        "ball_to_rest_cm": 9.56,
+        "min_rest_cm": 4.80,
+        "min_def_cm": 35.21,
+        "orb_radius_cm": 27.50,
+        "deflection_cm": 40.78
+      }
+    },
+    "beat4_branch_parting_tp": {
+      "frames": 61,
+      "baseline_fps": 1.60,
+      "baseline_median_ms": 621.35,
+      "baseline_twig_cpu_ms": 55.14,
+      "baseline_bake_ms": 467.17,
+      "after_gpu_ms": 19.22,
+      "after_gpu_fps": 52.03,
+      "after_sync_median_ms": 32.15,
+      "after_sync_median_fps": 31.11,
+      "after_sync_mean_ms": 31.77,
+      "after_sync_mean_fps": 31.48,
+      "after_twig_cpu_ms": 0.0,
+      "after_bake_ms": 0.0,
+      "flex_frame_661": {
+        "active_slots": 8,
+        "ball_to_rest_cm": 9.56,
+        "min_rest_cm": 4.80,
+        "min_def_cm": 38.96,
+        "orb_radius_cm": 27.50,
+        "bezel_extent_cm": 34.60,
+        "deflection_cm": 44.04
+      }
+    },
+    "beat5_seasonal_sweep_spring_summer_autumn": {
+      "frames": 61,
+      "baseline_fps": 1.15,
+      "baseline_median_ms": 870.03,
+      "baseline_set_season_ms": 577.86,
+      "after_gpu_ms": 16.37,
+      "after_gpu_fps": 61.09,
+      "after_sync_median_ms": 28.10,
+      "after_sync_median_fps": 35.59,
+      "after_sync_mean_ms": 31.36,
+      "after_sync_mean_fps": 31.89,
+      "after_set_season_cpu_ms_range": [0.041, 0.151],
+      "after_cpu_mesh_rebuilds": 0,
+      "cherry_blossom_instances": 11429
+    }
+  },
+  "ffi_parity": {
+    "rust_ffi_tests": "9/9 passed",
+    "cpp_ffi_smoke": "7/7 passed",
+    "gpu_10row_flex_twig_max_err_cm": 0.00007
+  }
+}
