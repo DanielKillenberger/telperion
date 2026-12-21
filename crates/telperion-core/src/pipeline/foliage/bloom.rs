@@ -311,11 +311,14 @@ fn place_opts(
     season: Option<f64>,
     full_phenology: bool,
 ) -> Result<(Instances, Vec<f32>)> {
-    let step = reference(&matrices(tree, p, season, None, &[], full_phenology)?.0, p)
-        .step()
-        .y;
+    let step = reference(
+        &matrices_opts(tree, p, season, None, &[], full_phenology)?.0,
+        p,
+    )
+    .step()
+    .y;
     let (matrices, data, opening_draws) =
-        matrices(tree, p, season, Some(step), &[], full_phenology)?;
+        matrices_opts(tree, p, season, Some(step), &[], full_phenology)?;
     Ok((
         packed(tree, &matrices, reference(&matrices, p), data)?,
         opening_draws,
@@ -331,7 +334,7 @@ pub(crate) fn place_in(
     within: Reference,
     axils: &[Axil],
 ) -> Result<Instances> {
-    let (matrices, data, _) = matrices(tree, p, season, Some(within.step().y), axils, false)?;
+    let (matrices, data, _) = matrices_opts(tree, p, season, Some(within.step().y), axils, false)?;
     packed(tree, &matrices, within, data)
 }
 
@@ -343,7 +346,7 @@ pub(crate) fn place_in_full_phenology(
     axils: &[Axil],
 ) -> Result<(Instances, Vec<f32>)> {
     let (matrices, data, opening_draws) =
-        matrices(tree, p, season, Some(within.step().y), axils, true)?;
+        matrices_opts(tree, p, season, Some(within.step().y), axils, true)?;
     Ok((packed(tree, &matrices, within, data)?, opening_draws))
 }
 
@@ -375,7 +378,19 @@ pub fn packing_box(leaf: Reference, p: &BloomParams) -> Reference {
 
 /// Every inflorescence's transforms, rested on the ground against a box
 /// whose position code steps `step` in y, or as drawn where none is given.
+#[cfg(test)]
 fn matrices(
+    tree: &Tree,
+    p: &BloomParams,
+    season: Option<f64>,
+    step: Option<f64>,
+    axils: &[Axil],
+) -> Result<(Vec<Matrix>, Vec<[u8; 4]>)> {
+    let (m, d, _) = matrices_opts(tree, p, season, step, axils, false)?;
+    Ok((m, d))
+}
+
+fn matrices_opts(
     tree: &Tree,
     p: &BloomParams,
     season: Option<f64>,
@@ -404,7 +419,7 @@ fn matrices(
         crate::memory::reserve(&mut opening_draws, most, "flower opening draws")?;
     }
     for bloom in &tree.blooms {
-        inflorescence(
+        inflorescence_opts(
             tree,
             bloom,
             p,
@@ -419,7 +434,7 @@ fn matrices(
     let old = tree.wood_blooms.iter().map(|b| (b, None));
     let lateral = axils.iter().map(|a| (&a.bud, Some(a.adaxial)));
     for (bud, adaxial) in old.chain(lateral) {
-        inflorescence(
+        inflorescence_opts(
             tree,
             &bud.bloom,
             p,
@@ -543,8 +558,23 @@ fn reference(matrices: &[Matrix], p: &BloomParams) -> Reference {
 }
 
 /// One node's inflorescence, its florets appended to `out`.
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 fn inflorescence(
+    tree: &Tree,
+    bloom: &Bloom,
+    p: &BloomParams,
+    now: f64,
+    ground: Option<&Ground>,
+    out: &mut Vec<Matrix>,
+    site: Option<(&WoodBloom, Option<Vec3>)>,
+    data: &mut Vec<[u8; 4]>,
+) -> Result<()> {
+    inflorescence_opts(tree, bloom, p, now, ground, out, site, data, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn inflorescence_opts(
     tree: &Tree,
     bloom: &Bloom,
     p: &BloomParams,
