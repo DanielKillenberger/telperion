@@ -145,6 +145,119 @@ static Vec3 eval_gpu_foliage_wpo_ue(const float* pose_tex,
     return v3_add(def_leaf_pivot, rot_blade);
 }
 
+// Exact C++ mirror of the 10-row HLSL wood WPO + GPU twig brush-flex shader in TelperionDefaultMaterials.cpp.
+static Vec3 eval_gpu_wood_twig_wpo_ue(
+    const float* pose_tex,
+    uint32_t tex_width,
+    uint32_t limb_id,
+    uint32_t slot_count,
+    Vec3 local_pos) {
+    const float* r0 = pose_tex + static_cast<size_t>(tex_width) * 0u + limb_id * 4u;
+    const float* r1 = pose_tex + static_cast<size_t>(tex_width) * 4u + limb_id * 4u;
+    const float* r2 = pose_tex + static_cast<size_t>(tex_width) * 8u + limb_id * 4u;
+    const float* r3 = pose_tex + static_cast<size_t>(tex_width) * 12u + limb_id * 4u;
+    const float* r4 = pose_tex + static_cast<size_t>(tex_width) * 16u + limb_id * 4u;
+    const float* r5 = pose_tex + static_cast<size_t>(tex_width) * 20u + limb_id * 4u;
+    const float* r6 = pose_tex + static_cast<size_t>(tex_width) * 24u + limb_id * 4u;
+
+    const Vec3 rest_pivot = {r0[0], r0[1], r0[2]};
+    const float inv_len_cm = r0[3];
+    const Vec3 def_pivot = {r1[0], r1[1], r1[2]};
+    const Quat4 base_q = {r2[0], r2[1], r2[2], r2[3]};
+    const Vec3 dir = {r3[0], r3[1], r3[2]};
+    const float flex_w = r3[3];
+    const Vec3 bend = {r4[0], r4[1], r4[2]};
+    const Vec3 whip = {r5[0], r5[1], r5[2]};
+    const float core_cm = r5[3];
+    const float reach_cm = r6[0];
+    const float root_cm = r6[1];
+
+    const Vec3 rel = v3_sub(local_pos, rest_pivot);
+    const float proj = v3_dot(rel, dir);
+    float s = ((flex_w < 0.0f) ? local_pos.z : proj) * inv_len_cm;
+    s = std::fmax(0.0f, std::fmin(1.0f, s));
+    const Vec3 axial = v3_scale(dir, proj);
+    const Vec3 off = v3_sub(rel, axial);
+
+    const Quat4 q_chord = quat_from_rotvec_ue(v3_scale(bend, 0.5f * s));
+    const Quat4 q_tan = quat_from_rotvec_ue(v3_scale(bend, s));
+    const Vec3 local_def = v3_add(quat_rotate_ue(q_chord, axial), quat_rotate_ue(q_tan, off));
+    Vec3 def_pt = v3_add(def_pivot, quat_rotate_ue(base_q, local_def));
+    const Quat4 posed_rot = {
+        base_q.w * q_tan.x + base_q.x * q_tan.w + base_q.y * q_tan.z - base_q.z * q_tan.y,
+        base_q.w * q_tan.y - base_q.x * q_tan.z + base_q.y * q_tan.w + base_q.z * q_tan.x,
+        base_q.w * q_tan.z + base_q.x * q_tan.y - base_q.y * q_tan.x + base_q.z * q_tan.w,
+        base_q.w * q_tan.w - base_q.x * q_tan.x - base_q.y * q_tan.y - base_q.z * q_tan.z,
+    };
+
+    const uint32_t active_slots = slot_count > 8u ? 8u : slot_count;
+    if (active_slots > 0u || v3_dot(whip, whip) > 0.0f) {
+        const float limb_len = 1.0f / std::fmax(inv_len_cm, 1e-6f);
+        const float stands = std::fmax(0.0f, std::fmin(limb_len, proj));
+        const Vec3 lever_rest = v3_sub(rel, v3_scale(dir, stands));
+        const float far = v3_len(lever_rest);
+        const float lever_len = far - core_cm;
+        const float free_w = root_cm > 0.0f
+            ? std::fmax(0.0f, std::fmin(1.0f, (stands - root_cm) / std::fmax(core_cm, 1e-4f)))
+            : 1.0f;
+        if (lever_len > 0.0f && free_w > 0.0f) {
+            const Vec3 dir_l = v3_scale(lever_rest, 1.0f / far);
+            const Vec3 along = quat_rotate_ue(posed_rot, dir_l);
+            const Vec3 lever = v3_scale(along, lever_len);
+            const Vec3 foot = v3_sub(def_pt, lever);
+            const float reach = std::fmax(reach_cm, lever_len);
+            Vec3 turn = quat_rotate_ue(posed_rot, whip);
+            const Vec3 seg_u = v3_scale(along, reach);
+            const float seg_a = v3_dot(seg_u, seg_u);
+            const float inv_seg_a = seg_a > 0.0f ? (1.0f / seg_a) : 0.0f;
+            for (uint32_t k = 0u; k < active_slots; ++k) {
+                const float* sl7 = pose_tex + static_cast<size_t>(tex_width) * 28u + k * 4u;
+                const float* sl8 = pose_tex + static_cast<size_t>(tex_width) * 32u + k * 4u;
+                const float* sl9 = pose_tex + static_cast<size_t>(tex_width) * 36u + k * 4u;
+                if (sl7[3] <= 0.0f) continue;
+                const Vec3 sl_start = {sl7[0], sl7[1], sl7[2]};
+                const Vec3 sl_span = {sl8[0], sl8[1], sl8[2]};
+                const Vec3 sl_flex = {sl9[0], sl9[1], sl9[2]};
+                const Vec3 r_seg = v3_sub(foot, sl_start);
+                const float b_seg = v3_dot(seg_u, sl_span);
+                const float c_seg = v3_dot(seg_u, r_seg);
+                const float f_seg = v3_dot(sl_span, r_seg);
+                const float denom = seg_a - b_seg * b_seg * sl8[3];
+                float ss = denom > 1e-9f
+                    ? std::fmax(0.0f, std::fmin(1.0f, (b_seg * f_seg * sl8[3] - c_seg) / denom))
+                    : 0.0f;
+                float tt = (b_seg * ss + f_seg) * sl8[3];
+                if (tt < 0.0f) { tt = 0.0f; ss = std::fmax(0.0f, std::fmin(1.0f, -c_seg * inv_seg_a)); }
+                else if (tt > 1.0f) { tt = 1.0f; ss = std::fmax(0.0f, std::fmin(1.0f, (b_seg - c_seg) * inv_seg_a)); }
+                const Vec3 gap_v = v3_sub(v3_add(r_seg, v3_scale(seg_u, ss)), v3_scale(sl_span, tt));
+                const float w_slot = 1.0f - (v3_dot(gap_v, gap_v) / sl7[3]) / sl7[3];
+                if (w_slot > 0.0f) {
+                    turn = v3_add(turn, v3_scale(v3_cross(along, sl_flex), w_slot * w_slot));
+                }
+            }
+            turn = v3_sub(turn, v3_scale(along, v3_dot(turn, along)));
+            const float t_ang = v3_len(turn);
+            if (t_ang > 1e-6f) {
+                const float scale_t = free_w * std::fmin(1.0f, 0.6f / t_ang);
+                turn = v3_scale(turn, scale_t);
+                const float bend_len = 0.5f * reach;
+                const float arc_len = std::fmin(lever_len, bend_len);
+                const Vec3 here = v3_scale(turn, arc_len / std::fmax(bend_len, 1e-4f));
+                const float half_a = 0.5f * v3_len(here);
+                const float chord_f = half_a > 1e-3f ? (std::sin(half_a) / half_a) : 1.0f;
+                const Quat4 q_half = quat_from_rotvec_ue(v3_scale(here, 0.5f));
+                const Quat4 q_full = quat_from_rotvec_ue(here);
+                const Vec3 elbow_dir = quat_rotate_ue(q_half, along);
+                const Vec3 beyond_dir = quat_rotate_ue(q_full, along);
+                const Vec3 end_pt = v3_add(v3_scale(elbow_dir, arc_len * chord_f),
+                                           v3_scale(beyond_dir, lever_len - arc_len));
+                def_pt = v3_add(def_pt, v3_sub(end_pt, lever));
+            }
+        }
+    }
+    return def_pt;
+}
+
 static uint32_t next_pow2(uint32_t v) {
     uint32_t p = 1u;
     while (p < v) {
@@ -1057,6 +1170,64 @@ int main() {
         uint32_t moved = 0u;
         const float held = max_flex(&moved);
         CHECK(held > 0.02f && moved > 10u, "the brush flexes the twigs it reaches");
+
+        // [6c] Verify 10-row GPU LimbPoseTex + HLSL flex_twig matches telperion_wind_deform_twig_point to < 1 mm!
+        {
+            CHECK(telperion_wind_limb_poses(twig_solver, &tposes, &tpose_count) == TELPERION_OK, "poses for gpu parity");
+            CHECK(telperion_wind_twig_poses(twig_solver, &twigs, &twig_count) == TELPERION_OK, "twigs for gpu parity");
+            const uint32_t tex_w = std::max(8u, next_pow2(tpose_count));
+            std::vector<float> tex10(static_cast<size_t>(tex_w) * 10u * 4u, 0.0f);
+            for (uint32_t i = 0u; i < tpose_count; ++i) {
+                const Vec3 r0 = pos_to_ue(tposes[i].base_rest);
+                const Vec3 r1 = pos_to_ue(tposes[i].base_world);
+                const Quat4 r2 = quat_to_ue(tposes[i].base_quat);
+                const Vec3 r3 = vec_to_ue(tposes[i].dir);
+                const Vec3 r4 = axial_to_ue(tposes[i].bend);
+                const Vec3 r5 = axial_to_ue(twigs[i].whip);
+                float* p0 = tex10.data() + static_cast<size_t>(tex_w) * 0u + i * 4u;
+                float* p1 = tex10.data() + static_cast<size_t>(tex_w) * 4u + i * 4u;
+                float* p2 = tex10.data() + static_cast<size_t>(tex_w) * 8u + i * 4u;
+                float* p3 = tex10.data() + static_cast<size_t>(tex_w) * 12u + i * 4u;
+                float* p4 = tex10.data() + static_cast<size_t>(tex_w) * 16u + i * 4u;
+                float* p5 = tex10.data() + static_cast<size_t>(tex_w) * 20u + i * 4u;
+                float* p6 = tex10.data() + static_cast<size_t>(tex_w) * 24u + i * 4u;
+                p0[0] = r0.x; p0[1] = r0.y; p0[2] = r0.z; p0[3] = tposes[i].base_rest[3] * 0.01f;
+                p1[0] = r1.x; p1[1] = r1.y; p1[2] = r1.z; p1[3] = tposes[i].base_world[3];
+                p2[0] = r2.x; p2[1] = r2.y; p2[2] = r2.z; p2[3] = r2.w;
+                p3[0] = r3.x; p3[1] = r3.y; p3[2] = r3.z; p3[3] = tposes[i].dir[3];
+                p4[0] = r4.x; p4[1] = r4.y; p4[2] = r4.z; p4[3] = tposes[i].bend[3] * 100.0f;
+                p5[0] = r5.x; p5[1] = r5.y; p5[2] = r5.z; p5[3] = twigs[i].core * 100.0f;
+                p6[0] = twigs[i].reach * 100.0f; p6[1] = twigs[i].root * 100.0f;
+            }
+            uint32_t packed_slots = 0u;
+            for (uint32_t s = 0u; s < active && s < 8u; ++s) {
+                if (slots[s].start[3] <= 0.0f) continue;
+                const Vec3 st = pos_to_ue(slots[s].start);
+                const Vec3 sp = v3_scale(vec_to_ue(slots[s].span), 100.0f);
+                const Vec3 fl = vec_to_ue(slots[s].flex);
+                float* p7 = tex10.data() + static_cast<size_t>(tex_w) * 28u + packed_slots * 4u;
+                float* p8 = tex10.data() + static_cast<size_t>(tex_w) * 32u + packed_slots * 4u;
+                float* p9 = tex10.data() + static_cast<size_t>(tex_w) * 36u + packed_slots * 4u;
+                p7[0] = st.x; p7[1] = st.y; p7[2] = st.z; p7[3] = slots[s].start[3] * 100.0f;
+                p8[0] = sp.x; p8[1] = sp.y; p8[2] = sp.z; p8[3] = slots[s].span[3] * 1e-4f;
+                p9[0] = fl.x; p9[1] = fl.y; p9[2] = fl.z; p9[3] = slots[s].flex[3];
+                ++packed_slots;
+            }
+            float max_err_cm = 0.0f;
+            const uint32_t step_v = std::max(1u, oak40_wood.vertex_count / 2000u);
+            for (uint32_t v = 0u; v < oak40_wood.vertex_count; v += step_v) {
+                const uint32_t lid = oak40_wood.limb_ids[v];
+                const float* rp = oak40_wood.positions + 3u * v;
+                float cpu_out[3]{};
+                CHECK(telperion_wind_deform_twig_point(twig_solver, lid, rp, cpu_out, nullptr) == TELPERION_OK,
+                      "cpu twig ref");
+                const Vec3 cpu_ue = pos_to_ue(cpu_out);
+                const Vec3 gpu_ue = eval_gpu_wood_twig_wpo_ue(tex10.data(), tex_w, lid, packed_slots, pos_to_ue(rp));
+                max_err_cm = std::fmax(max_err_cm, v3_len(v3_sub(cpu_ue, gpu_ue)));
+            }
+            CHECK(max_err_cm < 0.05f, "10-row GPU HLSL flex_twig matches Rust CPU twig deform within 0.5 mm");
+            std::printf("[6c] 10-row GPU LimbPoseTex flex_twig parity OK: max_err=%.5f cm\n", max_err_cm);
+        }
 
         // Released, the impulse rings on in its slot, then frees it: exact rest again.
         CHECK(telperion_wind_set_contacts(twig_solver, nullptr, 0u) == TELPERION_OK, "release the brush");

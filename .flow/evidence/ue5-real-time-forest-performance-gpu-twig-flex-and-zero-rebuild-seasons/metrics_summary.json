@@ -1,0 +1,149 @@
+{
+  "spec": "ue5-real-time-forest-performance-gpu-twig-flex-and-zero-rebuild-seasons",
+  "base_commit": "7e1660b8f789969b9ccdebe9770e39d5486e7e48",
+  "hardware": "NVIDIA GeForce RTX 3080 (10 GB), Linux Vulkan SM6, UE 5.9.0",
+  "resolution": "1920x1080",
+  "rendering_stack": "Vulkan HWRT Lumen GI + Reflections + RT Shadows + TSR + Organic PR #308 Leaves + Live Wind (48 trees)",
+  "pipelining": "1-frame-in-flight GPU pipelining (MaxFrameLatency=1 via RHICreateGPUFence + FRenderCommandFence, full GPU drain at end of 60-frame burst)",
+  "environment_audit": {
+    "components": 27,
+    "fallbacks": 0,
+    "vulkan_rt_shader_errors": 0
+  },
+  "single_tree_ue5_visual_qa": {
+    "gates_passed": 14,
+    "gates_total": 14,
+    "overall": "PASS",
+    "oak_age40_gpu_fps": 280.3,
+    "oak_age40_gpu_ms": 3.568,
+    "oak_age40_cpu_tick_ms": 0.6080,
+    "maple_gpu_fps": 144.6
+  },
+  "beats": {
+    "beat1_growth_4_competing_trees_age_1_to_42": {
+      "baseline_playback_fps": 2.70,
+      "baseline_playback_ms": 385.03,
+      "baseline_age42_ue_mesh_ms": 624.84,
+      "after_pipelined_playback_median_ms": 22.96,
+      "after_pipelined_playback_fps": 43.56,
+      "after_60f_wall_incl_cooks_avg_ms": 34.25,
+      "step_ms_by_age": {
+        "age_4": { "frame": 12, "rust_ms": 0.37, "ue_cook_ms": 6.09, "total_ms": 32.72 },
+        "age_18": { "frame": 68, "rust_ms": 4.54, "ue_cook_ms": 66.99, "total_ms": 115.98 },
+        "age_36": { "frame": 140, "rust_ms": 13.86, "ue_cook_ms": 159.33, "total_ms": 232.63 },
+        "age_42": { "frame": 199, "rust_ms": 19.32, "ue_cook_ms": 196.99, "total_ms": 277.73 }
+      },
+      "age42_ue_cook_speedup_x": 3.17
+    },
+    "beat2_wind_corridor_48_trees_live": {
+      "frames": 60,
+      "baseline_fps": 1.27,
+      "baseline_median_ms": 793.26,
+      "baseline_velocity_ms": 347.0,
+      "baseline_basepass_ms": 337.0,
+      "after_pipelined_median_ms": 25.01,
+      "after_pipelined_median_fps": 39.98,
+      "after_pipelined_p95_ms": 25.82,
+      "after_60f_wall_total_ms": 1509.03,
+      "after_60f_wall_avg_ms": 25.15,
+      "after_60f_wall_fps": 39.76,
+      "after_velocity_ms": 2.93,
+      "after_basepass_ms": 5.15,
+      "after_raytracing_scene_ms": 1.12,
+      "after_lumen_async_ms": 6.20,
+      "after_wind_cpu_ms": 0.65,
+      "after_pose_upload_ms": 0.35,
+      "after_twig_cpu_ms": 0.0,
+      "after_bake_ms": 0.0,
+      "wall_speedup_x": 31.54
+    },
+    "beat3_branch_parting_fp": {
+      "frames": 60,
+      "brush_enabled": true,
+      "baseline_fps": 1.04,
+      "baseline_median_ms": 988.64,
+      "baseline_twig_cpu_ms": 52.65,
+      "baseline_bake_ms": 465.31,
+      "after_pipelined_median_ms": 24.07,
+      "after_pipelined_median_fps": 41.54,
+      "after_pipelined_p95_ms": 25.13,
+      "after_60f_wall_total_ms": 1454.89,
+      "after_60f_wall_avg_ms": 24.25,
+      "after_60f_wall_fps": 41.24,
+      "after_twig_cpu_ms": 0.0,
+      "after_bake_ms": 0.0,
+      "flex_frame_466": {
+        "active_slots": 7,
+        "ball_to_rest_cm": 9.56,
+        "min_wood_rest_cm": 4.80,
+        "min_wood_def_cm": 44.89,
+        "min_leaf_rest_cm": 3.30,
+        "min_leaf_def_cm": 45.22,
+        "orb_radius_cm": 27.50,
+        "deflection_cm": 45.97
+      }
+    },
+    "beat4_branch_parting_tp": {
+      "frames": 60,
+      "brush_enabled": true,
+      "baseline_fps": 1.60,
+      "baseline_median_ms": 621.35,
+      "baseline_twig_cpu_ms": 55.14,
+      "baseline_bake_ms": 467.17,
+      "after_pipelined_median_ms": 19.09,
+      "after_pipelined_median_fps": 52.39,
+      "after_pipelined_p95_ms": 21.82,
+      "after_60f_wall_total_ms": 1171.35,
+      "after_60f_wall_avg_ms": 19.52,
+      "after_60f_wall_fps": 51.22,
+      "after_twig_cpu_ms": 0.0,
+      "after_bake_ms": 0.0,
+      "flex_frame_661": {
+        "active_slots": 8,
+        "ball_to_rest_cm": 9.56,
+        "min_wood_rest_cm": 4.80,
+        "min_wood_def_cm": 43.55,
+        "min_leaf_rest_cm": 3.30,
+        "min_leaf_def_cm": 44.05,
+        "orb_radius_cm": 27.50,
+        "bezel_extent_cm": 34.60,
+        "deflection_cm": 46.06
+      }
+    },
+    "beat5_seasonal_sweep_spring_summer_autumn": {
+      "frames": 60,
+      "baseline_fps": 1.15,
+      "baseline_median_ms": 870.03,
+      "baseline_set_season_ms": 577.86,
+      "after_pipelined_median_ms": 21.50,
+      "after_pipelined_median_fps": 46.51,
+      "after_pipelined_p95_ms": 22.51,
+      "after_60f_wall_total_ms": 1304.83,
+      "after_60f_wall_avg_ms": 21.75,
+      "after_60f_wall_fps": 45.98,
+      "after_set_season_cpu_ms_range": [0.054, 0.357],
+      "after_cpu_mesh_rebuilds": 0
+    }
+  },
+  "ffi_parity": {
+    "rust_ffi_tests": "9/9 passed",
+    "cpp_ffi_smoke": "7/7 passed",
+    "gpu_10row_flex_twig_max_err_cm": 0.00007
+  },
+  "local_gate": {
+    "commit": "99d6a87f80914f924d85a4d89dfce1a9e3008a78",
+    "package_budgets": "PASS (telperion.wasm 1323466/1338000 B)",
+    "node_tests": "70/70 files, 767/767 tests PASS + tsc --noEmit PASS",
+    "core_no_default_features": "198/198 PASS",
+    "nextest_passed": 1487,
+    "nextest_total": 1492,
+    "nextest_duration_s": 1565,
+    "preexisting_local_rtx_render_failures": [
+      "telperion-render::bark_resolution::grazing_trunks_agree_with_a_box_reduction_at_half_resolution",
+      "telperion-render::lobe_shade::a_lobe_s_face_keeps_its_light_and_its_underside_falls_into_shade",
+      "telperion-render::petal_white::a_white_petal_draws_near_white_at_the_whole_tree_view",
+      "telperion-render::prefix_lod::crown_coverage_is_preserved_across_prefixes",
+      "telperion-render::thinning::a_crown_of_small_leaves_draws_fewer_and_covers_the_same"
+    ]
+  }
+}

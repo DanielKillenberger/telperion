@@ -10,24 +10,41 @@ struct FTelperionAtlasTexturePair
 {
     UTexture2D* AtlasA = nullptr;
     UTexture2D* AtlasB = nullptr;
+    /** Fraction of leaf atlas pixels inside the SDF silhouette (1.0 for bark / solid geometry). */
+    float AlphaCoverage = 1.0f;
 };
 
 /**
  * Provides built-in GPU-WPO Path B materials (canonical 4-pass fracture bark with POM,
  * directional horizon self-shadowing, close-up micro-fibre, and girth-gated trunk displacement
  * + 1024^2 SDF BLEND_Masked two-sided foliage with dual-lobe cuticle & shared leaf transmittance),
- * a 1x5 float32 identity limb-pose kinematics LUT, and a weak-referenced hash-keyed runtime
+ * a 1x10 float32 identity limb-pose kinematics LUT, and a weak-referenced hash-keyed runtime
  * CPU-synthesized linear RGBA8 mip-chain atlas cache backed by libtelperion_ffi (zero static
  * bitmap textures on disk).
  */
 class TELPERIONRUNTIME_API FTelperionDefaultMaterials
 {
 public:
-    static constexpr int32 PoseTextureRows = 5;
+    /**
+     * 10-row PF_A32B32G32R32F pose texture (width = max(8, NextPow2(PoseCount))):
+     *   Row 0: RestPivotUE.xyz, InvLenCm
+     *   Row 1: DeformedPivotUE.xyz, Gust
+     *   Row 2: BaseQuatUE.xyzw
+     *   Row 3: DirUE.xyz, SignedFlexWeight (< 0 = ground-anchored trunk)
+     *   Row 4: BendUE.xyz (rad), GroundPinZCm (passive grounded aerial prop)
+     *   Row 5: TwigWhipUE.xyz (rad, rest-limb space), CoreCm
+     *   Row 6: TwigReachCm, TwigRootCm, 0, 0
+     *   Row 7 (cols 0..7): TwigImpulseSlot.StartUE.xyz (cm), RadiusCm
+     *   Row 8 (cols 0..7): TwigImpulseSlot.SpanUE.xyz (cm), InvSpanLenSqCm
+     *   Row 9 (cols 0..7): TwigImpulseSlot.FlexUE.xyz (rad), PhysClearRadiusCm (0 when idle)
+     */
+    static constexpr int32 PoseTextureRows = 10;
+    static constexpr int32 TwigImpulseSlots = 8;
 
     static UTexture2D* GetIdentityPoseTexture();
     static UMaterialInterface* GetDefaultBarkMaterial();
     static UMaterialInterface* GetDefaultFoliageMaterial();
+    static UMaterialInterface* GetDefaultFoliageRtMaterial();
 
     /** Returns cached runtime-synthesized 1024^2 + full mip-chain Path B bark atlases keyed by BarkParamHash. */
     static FTelperionAtlasTexturePair GetOrBakeBarkAtlases(const TelperionMesh* Mesh, uint64 BarkParamHash);
@@ -39,13 +56,15 @@ public:
     static UTexture2D* LoadPackagedIdentityPoseTexture();
     static UMaterialInterface* LoadPackagedDefaultBarkMaterial();
     static UMaterialInterface* LoadPackagedDefaultFoliageMaterial();
+    static UMaterialInterface* LoadPackagedDefaultFoliageRtMaterial();
 
     /** Registers cooked default assets loaded from any placed component so later
      *  runtime-spawned actors and detached pieces share them even without /Telperion/Materials/. */
     static void RegisterCookedDefaults(
         UTexture2D* InIdentityTex,
         UMaterialInterface* InBarkMat,
-        UMaterialInterface* InFoliageMat
+        UMaterialInterface* InFoliageMat,
+        UMaterialInterface* InFoliageRtMat = nullptr
     );
 
 #if WITH_EDITOR
@@ -53,6 +72,8 @@ public:
     static void PopulateDefaultBarkMaterial(class UMaterial* Mat, UTexture2D* IdentityPoseTex);
     /** Populates a newly created UMaterial with the default Telperion Path B GPU-WPO BLEND_Masked foliage graph. */
     static void PopulateDefaultFoliageMaterial(class UMaterial* Mat, UTexture2D* IdentityPoseTex);
+    /** Populates a lightweight BLEND_Opaque two-sided canopy proxy material for Hardware Ray Tracing (zero AnyHit). */
+    static void PopulateDefaultFoliageRtMaterial(class UMaterial* Mat);
     /**
      * Ensures default GPU-WPO assets exist and are loadable by the current engine version.
      * Preserves any individually loadable assets under /Telperion/Materials/ or
@@ -70,7 +91,8 @@ public:
         UObject* InOuter,
         TObjectPtr<UTexture2D>& InOutIdentityTex,
         TObjectPtr<UMaterialInterface>& InOutBarkMat,
-        TObjectPtr<UMaterialInterface>& InOutFoliageMat
+        TObjectPtr<UMaterialInterface>& InOutFoliageMat,
+        TObjectPtr<UMaterialInterface>* InOutFoliageRtMat = nullptr
     );
 #endif
 

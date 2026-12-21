@@ -294,11 +294,35 @@ pub(crate) fn axil(
 /// The florets rest on the ground against the box their unrested
 /// positions span, whose code step their margin is cleared by.
 pub(crate) fn place(tree: &Tree, p: &BloomParams, season: Option<f64>) -> Result<Instances> {
-    let step = reference(&matrices(tree, p, season, None, &[])?.0, p)
-        .step()
-        .y;
-    let (matrices, data) = matrices(tree, p, season, Some(step), &[])?;
-    packed(tree, &matrices, reference(&matrices, p), data)
+    Ok(place_opts(tree, p, season, false)?.0)
+}
+
+pub(crate) fn place_full_phenology(
+    tree: &Tree,
+    p: &BloomParams,
+    season: Option<f64>,
+) -> Result<(Instances, Vec<f32>)> {
+    place_opts(tree, p, season, true)
+}
+
+fn place_opts(
+    tree: &Tree,
+    p: &BloomParams,
+    season: Option<f64>,
+    full_phenology: bool,
+) -> Result<(Instances, Vec<f32>)> {
+    let step = reference(
+        &matrices_opts(tree, p, season, None, &[], full_phenology)?.0,
+        p,
+    )
+    .step()
+    .y;
+    let (matrices, data, opening_draws) =
+        matrices_opts(tree, p, season, Some(step), &[], full_phenology)?;
+    Ok((
+        packed(tree, &matrices, reference(&matrices, p), data)?,
+        opening_draws,
+    ))
 }
 
 /// The same florets packed against `within`, which holds every one: the
@@ -310,8 +334,20 @@ pub(crate) fn place_in(
     within: Reference,
     axils: &[Axil],
 ) -> Result<Instances> {
-    let (matrices, data) = matrices(tree, p, season, Some(within.step().y), axils)?;
+    let (matrices, data, _) = matrices_opts(tree, p, season, Some(within.step().y), axils, false)?;
     packed(tree, &matrices, within, data)
+}
+
+pub(crate) fn place_in_full_phenology(
+    tree: &Tree,
+    p: &BloomParams,
+    season: Option<f64>,
+    within: Reference,
+    axils: &[Axil],
+) -> Result<(Instances, Vec<f32>)> {
+    let (matrices, data, opening_draws) =
+        matrices_opts(tree, p, season, Some(within.step().y), axils, true)?;
+    Ok((packed(tree, &matrices, within, data)?, opening_draws))
 }
 
 /// The farthest a floret stands from its node: along the axis, then its
@@ -342,6 +378,7 @@ pub fn packing_box(leaf: Reference, p: &BloomParams) -> Reference {
 
 /// Every inflorescence's transforms, rested on the ground against a box
 /// whose position code steps `step` in y, or as drawn where none is given.
+#[cfg(test)]
 fn matrices(
     tree: &Tree,
     p: &BloomParams,
@@ -349,6 +386,18 @@ fn matrices(
     step: Option<f64>,
     axils: &[Axil],
 ) -> Result<(Vec<Matrix>, Vec<[u8; 4]>)> {
+    let (m, d, _) = matrices_opts(tree, p, season, step, axils, false)?;
+    Ok((m, d))
+}
+
+fn matrices_opts(
+    tree: &Tree,
+    p: &BloomParams,
+    season: Option<f64>,
+    step: Option<f64>,
+    axils: &[Axil],
+    full_phenology: bool,
+) -> Result<(Vec<Matrix>, Vec<[u8; 4]>, Vec<f32>)> {
     let now = now(p, season);
     let ground = match step {
         Some(step) => Some(Ground::of(&element(p)?, p, step)),
@@ -365,8 +414,12 @@ fn matrices(
     if fruit::active(p) || !tree.wood_blooms.is_empty() || p.axillary_share > 0. {
         crate::memory::reserve(&mut data, most, "organ development")?;
     }
+    let mut opening_draws = Vec::new();
+    if full_phenology {
+        crate::memory::reserve(&mut opening_draws, most, "flower opening draws")?;
+    }
     for bloom in &tree.blooms {
-        inflorescence(
+        inflorescence_opts(
             tree,
             bloom,
             p,
@@ -375,12 +428,13 @@ fn matrices(
             &mut matrices,
             None,
             &mut data,
+            full_phenology.then_some(&mut opening_draws),
         )?;
     }
     let old = tree.wood_blooms.iter().map(|b| (b, None));
     let lateral = axils.iter().map(|a| (&a.bud, Some(a.adaxial)));
     for (bud, adaxial) in old.chain(lateral) {
-        inflorescence(
+        inflorescence_opts(
             tree,
             &bud.bloom,
             p,
@@ -389,9 +443,10 @@ fn matrices(
             &mut matrices,
             Some((bud, adaxial)),
             &mut data,
+            full_phenology.then_some(&mut opening_draws),
         )?;
     }
-    Ok((matrices, data))
+    Ok((matrices, data, opening_draws))
 }
 
 /// What resting an inflorescence reads: the organ element's box corners,
@@ -503,6 +558,7 @@ fn reference(matrices: &[Matrix], p: &BloomParams) -> Reference {
 }
 
 /// One node's inflorescence, its florets appended to `out`.
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 fn inflorescence(
     tree: &Tree,
@@ -513,6 +569,21 @@ fn inflorescence(
     out: &mut Vec<Matrix>,
     site: Option<(&WoodBloom, Option<Vec3>)>,
     data: &mut Vec<[u8; 4]>,
+) -> Result<()> {
+    inflorescence_opts(tree, bloom, p, now, ground, out, site, data, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn inflorescence_opts(
+    tree: &Tree,
+    bloom: &Bloom,
+    p: &BloomParams,
+    now: f64,
+    ground: Option<&Ground>,
+    out: &mut Vec<Matrix>,
+    site: Option<(&WoodBloom, Option<Vec3>)>,
+    data: &mut Vec<[u8; 4]>,
+    mut opening_draws: Option<&mut Vec<f32>>,
 ) -> Result<()> {
     let node = &tree.nodes[bloom.node as usize];
     let bud = site.map(|(b, _)| b);
@@ -612,7 +683,12 @@ fn inflorescence(
     let roll = TAU * unit(key, ROLL);
     for i in 0..count {
         let (t, floret, vigour, fruit) = floret_at(i);
-        let petals = vigour * season(p, now, unit(floret, OPENING));
+        let opening_u = unit(floret, OPENING);
+        let petals = if opening_draws.is_some() {
+            vigour
+        } else {
+            vigour * season(p, now, opening_u)
+        };
         let size = petals.max(fruit.scale);
         largest = largest.max(size);
         swollen = swollen.max(fruit.scale);
@@ -684,6 +760,9 @@ fn inflorescence(
             face
         };
         out.push((matrix(point, stalk, face, size)?, false));
+        if let Some(draws) = opening_draws.as_deref_mut() {
+            draws.push(opening_u as f32);
+        }
         if let (Some(span), Some(g)) = (span.as_mut(), low) {
             let m = &out[out.len() - 1].0;
             let skin = encode(fruit.scale / size);
@@ -714,6 +793,9 @@ fn inflorescence(
             if stalk_share == 0 {
                 out.truncate(first);
                 data.truncate(first);
+                if let Some(draws) = opening_draws.as_deref_mut() {
+                    draws.truncate(first);
+                }
                 return Ok(());
             }
             let share = f64::from(stalk_share) / (255. * emergence);
@@ -734,6 +816,9 @@ fn inflorescence(
         let face = heading.perpendicular();
         let radius = bud.map_or(node.radius, |b| b.radius.min(p.stamen_width * 3.));
         out.push((matrix(seat, heading, face, radius)?, true));
+        if let Some(draws) = opening_draws.as_deref_mut() {
+            draws.push(-1.0);
+        }
         if developmental {
             data.push([0, 0, 0, stalk_share]);
         }

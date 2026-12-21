@@ -7,6 +7,7 @@
 #include "TelperionTreeComponent.generated.h"
 
 class UProceduralMeshComponent;
+class UStaticMeshComponent;
 class UInstancedStaticMeshComponent;
 class UCapsuleComponent;
 class UMaterialInterface;
@@ -83,7 +84,7 @@ public:
     int32 MaxAgeYears = 80;
 
     /** Fractional progress within the committed year in (0, 1] (1.0 = preset display phase, typically summer or peak bloom). */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Phenology", meta = (ClampMin = "0.05", ClampMax = "1.0"))
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Phenology", meta = (ClampMin = "0.001", ClampMax = "1.0"))
     float SeasonFraction = 1.0f;
 
     /** Optional custom Substrate/Lumen materials for bark, leaves, and flowers. */
@@ -132,9 +133,45 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics")
     bool bUseCpuPoseFallback = false;
 
-    /** Dynamic NextPow2(PoseCount) x 5 PF_A32B32G32R32F texture updated every tick:
-     *  Row 0 = RestPivotUE (W = InvLenCm), Row 1 = DeformedPivotUE (W = Gust),
-     *  Row 2 = BaseQuatUE, Row 3 = DirUE (W = signed flex weight), Row 4 = BendUE (rad).
+    /** Render wood via UStaticMeshComponent with direct FStaticMeshRenderData (HWRT BLAS + multi-LOD).
+     *  Set false to force legacy UProceduralMeshComponent wood (also used automatically if bUseCpuPoseFallback). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
+    bool bUseStaticMeshWood = true;
+
+    /** Generate automatic multi-LOD wood meshes (LOD0 full, LOD1 branches >= 8 mm, LOD2 boughs >= 22 mm). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
+    bool bEnableMultiLodWood = true;
+
+    /** Distance in cm beyond which UE disables WorldPositionOffset on wood and foliage (0 = never disable). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0.0"))
+    float WindWpoDisableDistanceCm = 3200.0f;
+
+    /** Evaluate dynamic WPO in Hardware Ray Tracing BLAS updates for wood and foliage.
+     *  Defaults to false so trees use static HWRT BLAS proxies for Lumen GI and RT shadows
+     *  without per-frame dynamic RT rebuild overhead on dense forests (raster & velocity keep live WPO). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
+    bool bEvaluateWpoInRayTracing = false;
+
+    /** Screen-space pixel error budget at 1080p used to map Element::levels deviation_m to ISM LOD ScreenSize. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0.25", ClampMax = "8.0"))
+    float FoliageLodPixelError = 4.8f;
+
+    /** Bake one merged coarse canopy StaticMesh BLAS per tree for Hardware Ray Tracing (1 TLAS instance
+     *  per tree instead of 10k-30k individual leaf TLAS instances) when HWRT is active. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
+    bool bUseMergedFoliageRayTracingProxy = true;
+
+    /** Minimum wood segment radius (meters) included in the built mesh (0 = keep all hairline shoots). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0.0", ClampMax = "0.05"))
+    float MinWoodRadiusMeters = 0.0f;
+
+    /** Maximum radial ring segments on wood cylinders (0 = uncapped native core detail; 8-12 recommended for dense forests). */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0", ClampMax = "32"))
+    int32 WoodRadialSegmentsCap = 0;
+
+    /** Dynamic NextPow2(max(PoseCount, 8)) x 10 PF_A32B32G32R32F texture updated every tick:
+     *  Rows 0..4 = Limb poses (RestPivot/InvLen, DefPivot/Gust, BaseQuat, Dir/Flex, Bend/GroundPinCm),
+     *  Rows 5..6 = Twig whip/core/reach/root, Rows 7..9 = 8 active contact impulse slots.
      *  Automatically bound as "LimbPoseTex" on component MIDs (identity when bUseCpuPoseFallback). */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Rendering")
     UTexture2D* GetLimbPoseTexture() const { return LimbPoseTexture; }
@@ -192,9 +229,51 @@ public:
     /** Returns the local UE-space bounds center and radius of the active wood mesh. */
     void GetActiveWoodLocalBounds(FVector& OutCenterUE, float& OutRadiusCm) const;
 
+    /** Initializes an age-0 growth session for live competing multi-tree growth stepping. */
+    bool InitializeEmptySession(const FString& InPresetId, int32 InSeed, int32 InMaxAgeYears);
+
+    /** Sets competing neighbor crowns / obstacles on the live growth session. */
+    bool SetGrowthObstacles(const TArray<TelperionObstacle>& Obstacles);
+
+    /** Advances the growth session by Years without rebuilding render geometry yet. */
+    bool StepGrowthYearOnly(int32 Years, int32* OutCommittedAge = nullptr);
+
+    /** Queries the current tree crown summary in local Telperion coordinates (meters). */
+    bool GetCrownSummary(TelperionCrownSummary& OutSummary) const;
+
+    /** Rebuilds render geometry and wind solver from the current growth session.
+     *  When bFastGrowthStep is true, skips coarse wood LODs and capsule rebuild overhead for rapid annual stepping. */
+    bool FinalizeGrowthMesh(bool bFastGrowthStep = false);
+
+    /** Uploads current LimbPoseTex (limb poses + twig poses + 8 contact impulse slots) to GPU immediately. */
+    void UpdateGpuPosesNow();
+
+    /** Sets explicit local-space wind contacts on the active solver (bypasses world overlap query for one step).
+     *  Optional PhysicalRadiiMeters carries each contact's solid collider radius for GPU surface clearance. */
+    void SetCustomWindContacts(
+        const TArray<TelperionContact>& Contacts,
+        const TArray<float>& PhysicalRadiiMeters = TArray<float>());
+
+    /** Evaluates the exact GPU deformed local UE position (cantilever + flex_twig + collider clearance). */
+    FVector EvaluateDeformedPointLocal(uint32 LimbId, const float RestPosT[3]) const;
+
+    /** Evaluates the exact GPU deformed local UE position for a foliage blade vertex
+     *  (pivot cantilever + flex_twig + rotated blade offset + final collider clearance). */
+    FVector EvaluateDeformedFoliageVertexLocal(
+        uint32 LimbId,
+        const float RestPivotT[3],
+        const FVector& RestBladeOffsetLocalUE) const;
+
+    TelperionWindSolver* GetWindSolver() const { return Solver.Get(); }
+    TelperionMesh* GetTelperionMesh() const { return Mesh.Get(); }
+
     UProceduralMeshComponent* GetWoodMeshComponent() const { return WoodMesh; }
+    UStaticMeshComponent* GetWoodStaticMeshComponent() const { return WoodStaticMeshComponent; }
+    UPrimitiveComponent* GetActiveWoodComponent() const;
     UInstancedStaticMeshComponent* GetLeafInstancesComponent() const { return LeafInstances; }
     UInstancedStaticMeshComponent* GetFlowerInstancesComponent() const { return FlowerInstances; }
+    UStaticMeshComponent* GetLeafRtProxyComponent() const { return FoliageRtProxyComponent; }
+    UStaticMesh* GetLeafRtProxyMesh() const { return GeneratedLeafRtProxyMesh; }
     const TArray<TObjectPtr<UCapsuleComponent>>& GetLimbCapsules() const { return LimbCapsules; }
 
     /** Returns LOD0 Section 0 MaterialIndex for the active leaf/flower static mesh (-1 if unbound). */
@@ -211,17 +290,25 @@ public:
     void AssignBuiltInDefaults(
         UTexture2D* InIdentityTex,
         UMaterialInterface* InBarkMat,
-        UMaterialInterface* InFoliageMat
+        UMaterialInterface* InFoliageMat,
+        UMaterialInterface* InFoliageRtMat = nullptr
     );
 
 private:
     void EnsureRenderSubcomponents();
     bool RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge);
-    bool RebuildMeshAndSolver(bool bPreserveDamage = true);
-    void PopulateVisualComponentsFromMesh();
+    bool RebuildMeshAndSolver(bool bPreserveDamage = true, bool bFastGrowthStep = false);
+    void PopulateVisualComponentsFromMesh(bool bFastGrowthStep = false);
     void BuildElementStaticMeshes(const TelperionElementView& LeafView, const TelperionElementView& OrganView);
-    UStaticMesh* CreateRuntimeStaticMesh(const TelperionElementView& View, const FName& MeshName, const float* Frames = nullptr, const float* Pivots = nullptr);
+    UStaticMesh* CreateRuntimeStaticMesh(
+        const TelperionElementView& View,
+        const FName& MeshName,
+        const float* Frames = nullptr,
+        const float* Pivots = nullptr,
+        const TelperionElementLodView* LodView = nullptr);
     void RebuildLimbCapsules(const TelperionColliderView& Colliders);
+    void ApplySeasonalMaterialState();
+    void ApplyWpoDistanceSettings();
 
     void UpdateBodyMotion(float DeltaTime);
     void GatherActorContacts();
@@ -242,6 +329,12 @@ private:
     TObjectPtr<UProceduralMeshComponent> WoodMesh = nullptr;
 
     UPROPERTY(Transient)
+    TObjectPtr<UStaticMeshComponent> WoodStaticMeshComponent = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMesh> GeneratedWoodMesh = nullptr;
+
+    UPROPERTY(Transient)
     TObjectPtr<UInstancedStaticMeshComponent> LeafInstances = nullptr;
 
     UPROPERTY(Transient)
@@ -256,11 +349,37 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UStaticMesh> GeneratedFlowerMesh = nullptr;
 
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMeshComponent> FoliageRtProxyComponent = nullptr;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UStaticMesh> GeneratedLeafRtProxyMesh = nullptr;
+
+    uint64 CachedLeafElementKey = 0u;
+    uint64 CachedFlowerElementKey = 0u;
+    bool bStaticWoodActive = false;
+    bool bHasPendingCustomContacts = false;
+    int32 LastUploadedTwigSlotCount = -1;
+    bool bStaticTwigRowsUploaded = false;
+    TelperionSeasonState CachedSeasonState{};
+    bool bHasCachedSeasonState = false;
+    bool bMaterialParamsDirty = true;
+    bool bSeasonUniformsBound = false;
+    bool bFlowerUniformsBound = false;
+    bool bLeafRtColorBound = false;
+    FLinearColor LastBoundLeafPhase = FLinearColor(-1.0f, -1.0f, -1.0f, -1.0f);
+    FLinearColor LastBoundSeasonLeaf = FLinearColor(-1.0f, -1.0f, -1.0f, -1.0f);
+    FLinearColor LastBoundFlowerSeason = FLinearColor(-1.0f, -1.0f, -1.0f, -1.0f);
+    FLinearColor LastBoundLeafRtColor = FLinearColor(-1.0f, -1.0f, -1.0f, -1.0f);
+
     UPROPERTY()
     TObjectPtr<UMaterialInterface> BuiltInBarkMaterial = nullptr;
 
     UPROPERTY()
     TObjectPtr<UMaterialInterface> BuiltInFoliageMaterial = nullptr;
+
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> BuiltInFoliageRtMaterial = nullptr;
 
     UPROPERTY()
     TObjectPtr<UTexture2D> BuiltInIdentityPoseTexture = nullptr;
@@ -279,9 +398,13 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> FlowerMID = nullptr;
 
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> LeafRtMID = nullptr;
+
     TWeakObjectPtr<UMaterialInterface> BarkMIDSource;
     TWeakObjectPtr<UMaterialInterface> LeafMIDSource;
     TWeakObjectPtr<UMaterialInterface> FlowerMIDSource;
+    TWeakObjectPtr<UMaterialInterface> LeafRtMIDSource;
     FLinearColor CachedLeafColor = FLinearColor(0.14f, 0.28f, 0.07f, 1.0f);
     FLinearColor CachedFlowerColor = FLinearColor(0.95f, 0.80f, 0.85f, 1.0f);
     TelperionProceduralPbrInfo CachedPbrInfo{};
@@ -305,6 +428,8 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UTexture2D> CachedLeafAtlasB = nullptr;
+
+    float CachedLeafAlphaCoverage = 1.0f;
 
     // Native RAII FFI handles.
     FTelperionSession Session;
@@ -344,6 +469,7 @@ private:
         float Pivot[3];
         FTransform RestUETransform;
         uint32 LimbId;
+        float SeasonRandomOrOpening = 0.0f;
         bool bIsFlower;
     };
     struct FCapsuleRef
@@ -376,6 +502,7 @@ private:
     bool bCpuFallbackActive = false;
 
     // Contact & ground-plane throttling state.
+    TArray<FVector4f> ActiveContactClearances;
     float ActiveContactTimer = 0.0f;
     uint32 ContactTickCounter = 0u;
     bool bActorContactsCleared = false;

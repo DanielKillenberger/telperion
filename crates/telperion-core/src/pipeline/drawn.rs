@@ -145,7 +145,7 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         .zip(rings)
         .map(|((faces, _), rings)| rings.into_mesh(faces));
     tag::at(tag::ORGAN);
-    let organ = organ(tree, inputs, request, &prepared, florets.flatten())?;
+    let (organ, organ_opening_draws) = organ(tree, inputs, request, &prepared, florets.flatten())?;
     let traced_curve = drawn_from.or(alone);
     let base_radius = traced_curve
         .as_ref()
@@ -208,6 +208,7 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         curve,
         leaves: leaves.map(|(l, _, _)| l),
         organ,
+        organ_opening_draws,
         field,
         structure,
         motion_rig,
@@ -542,27 +543,43 @@ fn organ(
     request: Request,
     prepared: &Prepared,
     field: Option<Instances>,
-) -> Result<Option<crate::mesh::Foliage>> {
+) -> Result<(Option<crate::mesh::Foliage>, Vec<f32>)> {
     if !request.leaves || (tree.blooms.is_empty() && tree.wood_blooms.is_empty()) {
-        return Ok(None);
+        return Ok((None, Vec::new()));
     }
     let element = foliage::bloom_element(&inputs.bloom)?;
     let p = &inputs.bloom;
-    let instances = match (prepared.reference, field) {
-        (Some(leaf), Some(placed)) => {
+    let (instances, opening_draws) = match (prepared.reference, field) {
+        (Some(leaf), Some(placed)) if !request.full_bloom_phenology => {
             debug_assert_eq!(placed.reference, foliage::bloom_box(leaf, p));
-            placed
+            (placed, Vec::new())
         }
-        (Some(leaf), _) => foliage::place_blooms_in(
+        (Some(leaf), _) if request.full_bloom_phenology => foliage::place_blooms_in_full_phenology(
             tree,
             p,
             request.season,
             foliage::bloom_box(leaf, p),
             &prepared.axils,
         )?,
-        (None, _) => foliage::place_blooms(tree, p, request.season)?,
+        (Some(leaf), _) => (
+            foliage::place_blooms_in(
+                tree,
+                p,
+                request.season,
+                foliage::bloom_box(leaf, p),
+                &prepared.axils,
+            )?,
+            Vec::new(),
+        ),
+        (None, _) if request.full_bloom_phenology => {
+            foliage::place_blooms_full_phenology(tree, p, request.season)?
+        }
+        (None, _) => (foliage::place_blooms(tree, p, request.season)?, Vec::new()),
     };
-    Ok(Some(crate::mesh::Foliage { element, instances }))
+    Ok((
+        Some(crate::mesh::Foliage { element, instances }),
+        opening_draws,
+    ))
 }
 
 /// Merge cauline spray instances and rosette frond instances into one quantized

@@ -200,7 +200,7 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
         return UPackage::SavePackage(Pkg, Obj, *OutFile, Args);
     };
 
-    // 1. Identity 1x5 RGBA32F pose texture.
+    // 1. Identity 1xPoseTextureRows RGBA32F pose texture.
     UPackage* TexPkg = PreparePkg(TEXT("/Telperion/Materials/T_TelperionIdentityLimbPose"));
     UTexture2D* IdentityTex = FindObject<UTexture2D>(TexPkg, TEXT("T_TelperionIdentityLimbPose"));
     if (!IdentityTex)
@@ -216,13 +216,10 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
     IdentityTex->LODGroup = TEXTUREGROUP_Pixels2D;
     IdentityTex->NeverStream = true;
     IdentityTex->MipGenSettings = TMGS_NoMipmaps;
-    const float IdentityPixels[FTelperionDefaultMaterials::PoseTextureRows * 4] = {
-        0.0f, 0.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.0f, 1.0f,
-        0.0f, 0.0f, 1.0f, 0.0f,
-        0.0f, 0.0f, 0.0f, 0.0f
-    };
+    float IdentityPixels[FTelperionDefaultMaterials::PoseTextureRows * 4];
+    FMemory::Memzero(IdentityPixels, sizeof(IdentityPixels));
+    IdentityPixels[2 * 4 + 3] = 1.0f; // Identity BaseQuat W
+    IdentityPixels[3 * 4 + 2] = 1.0f; // Default DirUE +Z
     IdentityTex->Source.Init(
         1, FTelperionDefaultMaterials::PoseTextureRows, 1, 1, TSF_RGBA32F,
         reinterpret_cast<const uint8*>(IdentityPixels));
@@ -271,6 +268,12 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
         TEXT("/Telperion/Materials/M_TelperionDefaultFoliage"), TEXT("M_TelperionDefaultFoliage"), FolPkg);
     FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(FolMat, IdentityTex);
 
+    // 4. Lightweight opaque two-sided HWRT canopy proxy material (zero AnyHit, zero textures).
+    UPackage* FolRtPkg = nullptr;
+    UMaterial* FolRtMat = ObtainFreshMaterial(
+        TEXT("/Telperion/Materials/M_TelperionDefaultFoliageRt"), TEXT("M_TelperionDefaultFoliageRt"), FolRtPkg);
+    FTelperionDefaultMaterials::PopulateDefaultFoliageRtMaterial(FolRtMat);
+
     if (GShaderCompilingManager)
     {
         GShaderCompilingManager->FinishAllCompilation();
@@ -307,14 +310,18 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
     };
 
     if (!VerifyMaterialCompiled(BarkMat, TEXT("M_TelperionDefaultBark")) ||
-        !VerifyMaterialCompiled(FolMat, TEXT("M_TelperionDefaultFoliage")))
+        !VerifyMaterialCompiled(FolMat, TEXT("M_TelperionDefaultFoliage")) ||
+        !VerifyMaterialCompiled(FolRtMat, TEXT("M_TelperionDefaultFoliageRt")))
     {
         return 2;
     }
 
     const FString BarkFile = FPaths::Combine(TargetDir, TEXT("M_TelperionDefaultBark.uasset"));
     const FString FolFile = FPaths::Combine(TargetDir, TEXT("M_TelperionDefaultFoliage.uasset"));
-    if (!SaveAsset(BarkPkg, BarkMat, BarkFile) || !SaveAsset(FolPkg, FolMat, FolFile))
+    const FString FolRtFile = FPaths::Combine(TargetDir, TEXT("M_TelperionDefaultFoliageRt.uasset"));
+    if (!SaveAsset(BarkPkg, BarkMat, BarkFile) ||
+        !SaveAsset(FolPkg, FolMat, FolFile) ||
+        !SaveAsset(FolRtPkg, FolRtMat, FolRtFile))
     {
         UE_LOG(LogTelperionVisualQA, Error, TEXT("Failed to save material uassets into %s"), *TargetDir);
         return 3;
@@ -525,7 +532,61 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     }
     FAssetCompilingManager::Get().FinishAllCompilation();
 
-    UProceduralMeshComponent* WoodComp = TreeComp->GetWoodMeshComponent();
+    auto QueryWoodMeshStats = [](UTelperionTreeComponent* Comp, int32& OutVerts, int32& OutTris, TArray<FVector>* OutPositions)
+    {
+        OutVerts = 0;
+        OutTris = 0;
+        if (OutPositions)
+        {
+            OutPositions->Reset();
+        }
+        if (!Comp)
+        {
+            return;
+        }
+        if (UStaticMeshComponent* SMC = Comp->GetWoodStaticMeshComponent())
+        {
+            if (UStaticMesh* SM = SMC->GetStaticMesh())
+            {
+                if (const FStaticMeshRenderData* RD = SM->GetRenderData())
+                {
+                    if (RD->LODResources.Num() > 0)
+                    {
+                        const FStaticMeshLODResources& Lod0 = RD->LODResources[0];
+                        OutVerts = static_cast<int32>(Lod0.VertexBuffers.PositionVertexBuffer.GetNumVertices());
+                        OutTris = Lod0.GetNumTriangles();
+                        if (OutPositions && OutVerts > 0)
+                        {
+                            OutPositions->Reserve(OutVerts);
+                            for (int32 vi = 0; vi < OutVerts; ++vi)
+                            {
+                                OutPositions->Add(FVector(Lod0.VertexBuffers.PositionVertexBuffer.VertexPosition(vi)));
+                            }
+                        }
+                        return;
+                    }
+                }
+            }
+        }
+        if (UProceduralMeshComponent* PMC = Comp->GetWoodMeshComponent())
+        {
+            if (const FProcMeshSection* Sec = PMC->GetProcMeshSection(0))
+            {
+                OutVerts = Sec->ProcVertexBuffer.Num();
+                OutTris = Sec->ProcIndexBuffer.Num() / 3;
+                if (OutPositions && OutVerts > 0)
+                {
+                    OutPositions->Reserve(OutVerts);
+                    for (const FProcMeshVertex& V : Sec->ProcVertexBuffer)
+                    {
+                        OutPositions->Add(V.Position);
+                    }
+                }
+            }
+        }
+    };
+
+    UPrimitiveComponent* WoodComp = TreeComp->GetActiveWoodComponent();
     UInstancedStaticMeshComponent* LeafComp = TreeComp->GetLeafInstancesComponent();
     UInstancedStaticMeshComponent* FlowerComp = TreeComp->GetFlowerInstancesComponent();
     if (!WoodComp || !LeafComp)
@@ -539,9 +600,10 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     const int32 FlowerSectionMatIdx = TreeComp->GetFlowerSectionMaterialIndex();
     const int32 LeafCount = LeafComp->GetInstanceCount();
     const int32 FlowerCount = FlowerComp ? FlowerComp->GetInstanceCount() : 0;
-    const FProcMeshSection* WoodSec = WoodComp->GetProcMeshSection(0);
-    const int32 WoodVerts = WoodSec ? WoodSec->ProcVertexBuffer.Num() : 0;
-    const int32 WoodTris = WoodSec ? (WoodSec->ProcIndexBuffer.Num() / 3) : 0;
+    int32 WoodVerts = 0;
+    int32 WoodTris = 0;
+    TArray<FVector> WoodVertPositions;
+    QueryWoodMeshStats(TreeComp, WoodVerts, WoodTris, &WoodVertPositions);
     const bool bWoodMatBound = WoodComp->GetMaterial(0) != nullptr;
     const bool bLeafMatBound = LeafComp->GetMaterial(0) != nullptr;
     const bool bLeafCastShadow = LeafComp->CastShadow != 0 && LeafComp->bCastDynamicShadow != 0;
@@ -721,16 +783,16 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     const double TrunkFocusZ = FMath::Clamp(TreeHeight * 0.075, 60.0, 95.0);
     double TrunkRadiusCm = 28.0;
     FVector TrunkAxisXY = FVector::ZeroVector;
-    if (WoodSec && WoodSec->ProcVertexBuffer.Num() > 0)
+    if (WoodVertPositions.Num() > 0)
     {
         FVector SumXY = FVector::ZeroVector;
         int32 BandCount = 0;
-        for (const FProcMeshVertex& V : WoodSec->ProcVertexBuffer)
+        for (const FVector& Pos : WoodVertPositions)
         {
-            if (V.Position.Z >= TrunkFocusZ - 25.0 && V.Position.Z <= TrunkFocusZ + 25.0)
+            if (Pos.Z >= TrunkFocusZ - 25.0 && Pos.Z <= TrunkFocusZ + 25.0)
             {
-                SumXY.X += V.Position.X;
-                SumXY.Y += V.Position.Y;
+                SumXY.X += Pos.X;
+                SumXY.Y += Pos.Y;
                 ++BandCount;
             }
         }
@@ -738,11 +800,11 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         {
             TrunkAxisXY = SumXY / static_cast<double>(BandCount);
             double MaxR = 0.0;
-            for (const FProcMeshVertex& V : WoodSec->ProcVertexBuffer)
+            for (const FVector& Pos : WoodVertPositions)
             {
-                if (V.Position.Z >= TrunkFocusZ - 25.0 && V.Position.Z <= TrunkFocusZ + 25.0)
+                if (Pos.Z >= TrunkFocusZ - 25.0 && Pos.Z <= TrunkFocusZ + 25.0)
                 {
-                    const double R = FVector2D(V.Position.X - TrunkAxisXY.X, V.Position.Y - TrunkAxisXY.Y).Size();
+                    const double R = FVector2D(Pos.X - TrunkAxisXY.X, Pos.Y - TrunkAxisXY.Y).Size();
                     MaxR = FMath::Max(MaxR, R);
                 }
             }
@@ -1136,13 +1198,14 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             }
             WaitGpuIdle();
 
-            UProceduralMeshComponent* MWood = MapleComp->GetWoodMeshComponent();
+            UPrimitiveComponent* MWood = MapleComp->GetActiveWoodComponent();
             UInstancedStaticMeshComponent* MLeaf = MapleComp->GetLeafInstancesComponent();
             MapleLeafMatIdx = MapleComp->GetLeafSectionMaterialIndex();
             MapleLeafCount = MLeaf ? MLeaf->GetInstanceCount() : 0;
             bMapleLeafCastShadow = MLeaf && MLeaf->CastShadow != 0 && MLeaf->bCastDynamicShadow != 0;
-            const FProcMeshSection* MWoodSec = MWood ? MWood->GetProcMeshSection(0) : nullptr;
-            MapleWoodVerts = MWoodSec ? MWoodSec->ProcVertexBuffer.Num() : 0;
+            int32 MapleWoodTris = 0;
+            TArray<FVector> MapleWoodPositions;
+            QueryWoodMeshStats(MapleComp, MapleWoodVerts, MapleWoodTris, &MapleWoodPositions);
 
             FBox MBox = MWood ? MWood->Bounds.GetBox() : FBox(FVector(-100.0), FVector(100.0));
             const FBox MLeafBox = MLeaf ? MLeaf->Bounds.GetBox() : MBox;
@@ -1207,16 +1270,16 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             const double MTrunkFocusZ = FMath::Clamp(MHeight * 0.14, 38.0, 75.0);
             double MTrunkRadiusCm = 10.0;
             FVector MTrunkAxisXY = FVector::ZeroVector;
-            if (MWoodSec && MWoodSec->ProcVertexBuffer.Num() > 0)
+            if (MapleWoodPositions.Num() > 0)
             {
                 FVector MSumXY = FVector::ZeroVector;
                 int32 MBandCount = 0;
-                for (const FProcMeshVertex& V : MWoodSec->ProcVertexBuffer)
+                for (const FVector& Pos : MapleWoodPositions)
                 {
-                    if (V.Position.Z >= MTrunkFocusZ - 18.0 && V.Position.Z <= MTrunkFocusZ + 18.0)
+                    if (Pos.Z >= MTrunkFocusZ - 18.0 && Pos.Z <= MTrunkFocusZ + 18.0)
                     {
-                        MSumXY.X += V.Position.X;
-                        MSumXY.Y += V.Position.Y;
+                        MSumXY.X += Pos.X;
+                        MSumXY.Y += Pos.Y;
                         ++MBandCount;
                     }
                 }
@@ -1224,11 +1287,11 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
                 {
                     MTrunkAxisXY = MSumXY / static_cast<double>(MBandCount);
                     double MMaxR = 0.0;
-                    for (const FProcMeshVertex& V : MWoodSec->ProcVertexBuffer)
+                    for (const FVector& Pos : MapleWoodPositions)
                     {
-                        if (V.Position.Z >= MTrunkFocusZ - 18.0 && V.Position.Z <= MTrunkFocusZ + 18.0)
+                        if (Pos.Z >= MTrunkFocusZ - 18.0 && Pos.Z <= MTrunkFocusZ + 18.0)
                         {
-                            const double R = FVector2D(V.Position.X - MTrunkAxisXY.X, V.Position.Y - MTrunkAxisXY.Y).Size();
+                            const double R = FVector2D(Pos.X - MTrunkAxisXY.X, Pos.Y - MTrunkAxisXY.Y).Size();
                             MMaxR = FMath::Max(MMaxR, R);
                         }
                     }

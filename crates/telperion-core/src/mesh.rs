@@ -287,6 +287,12 @@ impl GrowthSession {
         Ok(self.family.season(at))
     }
 
+    /// Annual phenology pose (`shoot_elong`, `leaf_keep`, `leaf_scale`, `colouring`)
+    /// at continuous age `at` within the committed year.
+    pub fn season_pose(&self, at: f64) -> Result<pipeline::grow::SeasonPose> {
+        self.season_at(at)
+    }
+
     /// Autumn colouring progress in `[0, 1]` at `at` within the committed year.
     pub fn colouring(&self, at: f64) -> Result<f64> {
         Ok(self.season_at(at)?.colouring)
@@ -362,6 +368,44 @@ impl GrowthSession {
         let missing = Error::InvalidInput("rigged mesh needs its motion hierarchy");
         let rig = outputs.motion.take().ok_or(missing)?;
         Ok((assembled(outputs)?, rig))
+    }
+
+    /// Build a full-phenology rigged `TreeMesh` for zero-rebuild GPU seasonal animation:
+    /// keeps the full summer leaf cohort (`SeasonPose::summer()`) alongside peak-bloom
+    /// flowers (midpoint of `[opens, opens + lasts]` when the species blooms) so a GPU
+    /// shader can sweep spring bloom, summer flush, and autumn senescence without
+    /// rebuilding the mesh on CPU.
+    pub fn mesh_with_detail_full_phenology(
+        &self,
+        at: f64,
+        detail: pipeline::Detail,
+        wood_radial_cap: Option<u32>,
+    ) -> Result<(TreeMesh, crate::motion::MotionHierarchy, Vec<f32>)> {
+        detail.validate()?;
+        validate_wood_radial_cap(wood_radial_cap)?;
+        self.validate_at(at)?;
+        let (family_at, mut tree) =
+            self.tree_at_season(pipeline::grow::SeasonPose::summer(), detail)?;
+        let has_bloom = (!tree.blooms.is_empty() || !tree.wood_blooms.is_empty())
+            && family_at.bloom.lasts > 0.0;
+        let bloom_season = if has_bloom {
+            (family_at.bloom.opens + 0.5 * family_at.bloom.lasts).rem_euclid(1.0)
+        } else {
+            family_at.bloom.phase(at)
+        };
+        let request = pipeline::Request {
+            season: Some(bloom_season),
+            motion: true,
+            detail,
+            wood_radial_cap,
+            full_bloom_phenology: has_bloom,
+            ..pipeline::Request::mesh()
+        };
+        let mut outputs = pipeline::from_tree(&family_at, &mut tree, request, 0.0)?;
+        let missing = Error::InvalidInput("rigged mesh needs its motion hierarchy");
+        let rig = outputs.motion.take().ok_or(missing)?;
+        let opening_draws = std::mem::take(&mut outputs.organ_opening_draws);
+        Ok((assembled(outputs)?, rig, opening_draws))
     }
 
     /// Build the renderer's `TreeMesh` at continuous age `at` with full four-season

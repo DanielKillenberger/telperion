@@ -122,6 +122,22 @@ fn null_pointers_and_bad_args_return_clean_status_without_panicking() {
             telperion_wind_step(ptr::null_mut(), 0.1, 0.5, 0.0, 0.5),
             TelperionStatus::ErrNullPtr
         );
+        assert_eq!(
+            telperion_mesh_leaf_element_lods(ptr::null(), ptr::null_mut()),
+            TelperionStatus::ErrNullPtr
+        );
+        assert_eq!(
+            telperion_mesh_organ_element_lods(ptr::null(), ptr::null_mut()),
+            TelperionStatus::ErrNullPtr
+        );
+        assert_eq!(
+            telperion_session_season_state(ptr::null(), 1.0, ptr::null_mut()),
+            TelperionStatus::ErrNullPtr
+        );
+        assert_eq!(
+            telperion_session_build_seasonal_mesh(ptr::null(), 1.0, 0.0, 1.0, 0, ptr::null_mut()),
+            TelperionStatus::ErrNullPtr
+        );
         telperion_session_free(ptr::null_mut());
         telperion_mesh_free(ptr::null_mut());
         telperion_wind_free(ptr::null_mut());
@@ -901,4 +917,273 @@ fn wood_vertex_colors_respond_continuously_to_shoot_and_mature_thresholds() {
         upper_high > upper_low + 0.30,
         "upperBarkHeight must continuously affect mature bark color distribution (low={upper_low}, high={upper_high})"
     );
+}
+
+#[test]
+fn element_lods_and_zero_rebuild_season_state_roundtrip() {
+    let n = telperion_param_count();
+    unsafe {
+        // 1. Conifer multi-LOD spray exposure (finest-first, strictly increasing deviation, valid normals).
+        let mut spruce = vec![0.0f32; n as usize];
+        let spruce_id = CString::new("norway-spruce").unwrap();
+        assert_eq!(
+            telperion_preset_params_by_id(spruce_id.as_ptr(), spruce.as_mut_ptr(), n),
+            TelperionStatus::Ok
+        );
+        let mut spruce_sess: *mut TelperionSession = ptr::null_mut();
+        assert_eq!(
+            telperion_session_create(spruce.as_ptr(), n, 42, 12, &mut spruce_sess),
+            TelperionStatus::Ok
+        );
+        let mut age = 0u32;
+        assert_eq!(
+            telperion_session_step_year(spruce_sess, 10, &mut age),
+            TelperionStatus::Ok
+        );
+        let mut spruce_mesh: *mut TelperionMesh = ptr::null_mut();
+        assert_eq!(
+            telperion_session_build_seasonal_mesh(spruce_sess, 10.0, 0.0, 1.0, 0, &mut spruce_mesh),
+            TelperionStatus::Ok
+        );
+        let mut leaf_elem = std::mem::MaybeUninit::<TelperionElementView>::uninit();
+        assert_eq!(
+            telperion_mesh_leaf_element(spruce_mesh, leaf_elem.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        let leaf_elem = leaf_elem.assume_init();
+        let mut leaf_lods = std::mem::MaybeUninit::<TelperionElementLodView>::uninit();
+        assert_eq!(
+            telperion_mesh_leaf_element_lods(spruce_mesh, leaf_lods.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        let leaf_lods = leaf_lods.assume_init();
+        assert!(
+            leaf_lods.level_count >= 2,
+            "spruce spray must expose >= 2 LOD levels, got {}",
+            leaf_lods.level_count
+        );
+        let levels = std::slice::from_raw_parts(leaf_lods.levels, leaf_lods.level_count as usize);
+        let lod_indices =
+            std::slice::from_raw_parts(leaf_lods.indices, leaf_lods.total_index_count as usize);
+        let normals =
+            std::slice::from_raw_parts(leaf_elem.normals, leaf_elem.vertex_count as usize * 3);
+        assert_eq!(levels[0].deviation_m, 0.0);
+        assert_eq!(levels[0].index_count, leaf_elem.index_count);
+        for w in levels.windows(2) {
+            assert!(
+                w[1].deviation_m > w[0].deviation_m,
+                "element LODs must be finest-first with strictly increasing deviation: {w:?}"
+            );
+            assert!(
+                w[1].index_count <= w[0].index_count,
+                "coarser LOD must not exceed finer index count: {w:?}"
+            );
+        }
+        for lvl in levels {
+            assert!(lvl.index_count >= 3 && lvl.index_count % 3 == 0);
+            let slice = &lod_indices
+                [lvl.index_offset as usize..(lvl.index_offset + lvl.index_count) as usize];
+            for &idx in slice {
+                assert!(idx < leaf_elem.vertex_count);
+                let nx = normals[idx as usize * 3];
+                let ny = normals[idx as usize * 3 + 1];
+                let nz = normals[idx as usize * 3 + 2];
+                let nlen = (nx * nx + ny * ny + nz * nz).sqrt();
+                assert!(
+                    nlen > 0.5,
+                    "every vertex referenced by LOD indices must carry a valid unit normal (idx={idx}, len={nlen})"
+                );
+            }
+        }
+        telperion_mesh_free(spruce_mesh);
+        telperion_session_free(spruce_sess);
+
+        // 2. Yoshino cherry seasonal mesh + O(1) season_state query across Spring -> Summer -> Autumn.
+        let mut cherry = vec![0.0f32; n as usize];
+        let cherry_id = CString::new("yoshino-cherry").unwrap();
+        assert_eq!(
+            telperion_preset_params_by_id(cherry_id.as_ptr(), cherry.as_mut_ptr(), n),
+            TelperionStatus::Ok
+        );
+        let mut cherry_sess: *mut TelperionSession = ptr::null_mut();
+        assert_eq!(
+            telperion_session_create(cherry.as_ptr(), n, 42, 16, &mut cherry_sess),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_session_step_year(cherry_sess, 14, &mut age),
+            TelperionStatus::Ok
+        );
+        // Build at summer (13.35) via seasonal mesh: must STILL keep full summer leaves + peak-bloom flowers!
+        let mut cherry_mesh: *mut TelperionMesh = ptr::null_mut();
+        assert_eq!(
+            telperion_session_build_seasonal_mesh(
+                cherry_sess,
+                13.35,
+                0.0,
+                1.0,
+                0,
+                &mut cherry_mesh
+            ),
+            TelperionStatus::Ok
+        );
+        let mut cherry_fol = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();
+        assert_eq!(
+            telperion_mesh_foliage(cherry_mesh, cherry_fol.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        let cherry_fol = cherry_fol.assume_init();
+        assert!(
+            cherry_fol.leaf_count > 500 && cherry_fol.organ_count > 100,
+            "full-phenology seasonal cherry mesh must retain both leaves ({}) and peak-bloom flowers ({})",
+            cherry_fol.leaf_count,
+            cherry_fol.organ_count
+        );
+        let mut organ_lods = std::mem::MaybeUninit::<TelperionElementLodView>::uninit();
+        assert_eq!(
+            telperion_mesh_organ_element_lods(cherry_mesh, organ_lods.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        let organ_lods = organ_lods.assume_init();
+        assert!(organ_lods.level_count >= 1 && organ_lods.total_index_count >= 3);
+
+        // Sweep season state across the year with zero mesh rebuilds.
+        let mut spring = std::mem::MaybeUninit::<TelperionSeasonState>::uninit();
+        let mut summer = std::mem::MaybeUninit::<TelperionSeasonState>::uninit();
+        let mut autumn = std::mem::MaybeUninit::<TelperionSeasonState>::uninit();
+        assert_eq!(
+            telperion_session_season_state(cherry_sess, 14.0, spring.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_session_season_state(cherry_sess, 13.30, summer.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_session_season_state(cherry_sess, 13.62, autumn.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        let spring = spring.assume_init();
+        let summer = summer.assume_init();
+        let autumn = autumn.assume_init();
+        assert!(
+            spring.flower_presence > 0.5 && spring.bloom_lasts > 0.0,
+            "yoshino-cherry at display phase (14.0) must be in bloom: {spring:?}"
+        );
+        assert_eq!(
+            summer.flower_presence, 0.0,
+            "yoshino-cherry in summer (13.30) must have flower_presence == 0: {summer:?}"
+        );
+        assert!(
+            summer.leaf_scale > 0.9 && summer.leaf_phase[0] < 0.05,
+            "summer cherry must have full expanded green leaves: {summer:?}"
+        );
+        assert!(
+            autumn.leaf_phase[0] > 0.3,
+            "autumn cherry (13.62) must show autumn colouring: {autumn:?}"
+        );
+
+        // Verify full-phenology florets carry canonical opening draws in color[3] without
+        // midpoint dropping or double-scaling even at maximum stagger = 1.0.
+        let stagger_idx = telperion_core::catalogue::entries()
+            .position(|e| e.path() == "/bloom/stagger")
+            .expect("/bloom/stagger parameter must exist");
+        let mut staggered = cherry.clone();
+        staggered[stagger_idx] = 1.0;
+        let mut stag_sess: *mut TelperionSession = ptr::null_mut();
+        assert_eq!(
+            telperion_session_create(staggered.as_ptr(), n, 42, 16, &mut stag_sess),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_session_step_year(stag_sess, 14, &mut age),
+            TelperionStatus::Ok
+        );
+        let mut stag_seasonal: *mut TelperionMesh = ptr::null_mut();
+        let mut stag_mid: *mut TelperionMesh = ptr::null_mut();
+        assert_eq!(
+            telperion_session_build_seasonal_mesh(
+                stag_sess,
+                13.35,
+                0.0,
+                1.0,
+                0,
+                &mut stag_seasonal
+            ),
+            TelperionStatus::Ok
+        );
+        let mid_age = 13.0 + (spring.bloom_opens + 0.5 * spring.bloom_lasts) as f64;
+        assert_eq!(
+            telperion_session_build_mesh(stag_sess, mid_age, 0.0, 1.0, 0, &mut stag_mid),
+            TelperionStatus::Ok
+        );
+        let mut fol_stag = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();
+        let mut fol_mid = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();
+        assert_eq!(
+            telperion_mesh_foliage(stag_seasonal, fol_stag.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_mesh_foliage(stag_mid, fol_mid.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        let fol_stag = fol_stag.assume_init();
+        let fol_mid = fol_mid.assume_init();
+        assert!(
+            fol_stag.organ_count > fol_mid.organ_count,
+            "full-phenology seasonal mesh at stagger=1.0 must retain early/late florets ({} > {})",
+            fol_stag.organ_count,
+            fol_mid.organ_count
+        );
+        let stag_slice =
+            std::slice::from_raw_parts(fol_stag.instances, fol_stag.total_count as usize);
+        for inst in stag_slice {
+            assert_eq!(
+                inst.color[3], 1.0,
+                "TelperionFoliageInstance.color[3] must preserve RGBA alpha == 1.0"
+            );
+        }
+        let mut draws_ptr: *const f32 = ptr::null();
+        let mut draws_count = 0u32;
+        assert_eq!(
+            telperion_mesh_organ_opening_draws(stag_seasonal, &mut draws_ptr, &mut draws_count),
+            TelperionStatus::Ok
+        );
+        assert_eq!(draws_count, fol_stag.organ_count);
+        assert!(!draws_ptr.is_null());
+        let draws_slice = std::slice::from_raw_parts(draws_ptr, draws_count as usize);
+        let mut early_seen = false;
+        let mut late_seen = false;
+        for &u in draws_slice {
+            assert!(
+                (0.0..=1.0).contains(&u) || (u - (-1.0)).abs() < 1e-4,
+                "full-phenology organ opening draw must be in [0,1] or -1.0 rachis, got {u}"
+            );
+            if (0.0..0.15).contains(&u) {
+                early_seen = true;
+            }
+            if (0.85..=1.0).contains(&u) {
+                late_seen = true;
+            }
+        }
+        assert!(
+            early_seen && late_seen,
+            "staggered full-phenology florets must span early and late opening draws"
+        );
+        // Legacy single-phase build preserves alpha == 1.0 and exposes 0 opening draws.
+        let mut mid_draws_ptr: *const f32 = ptr::null();
+        let mut mid_draws_count = 99u32;
+        assert_eq!(
+            telperion_mesh_organ_opening_draws(stag_mid, &mut mid_draws_ptr, &mut mid_draws_count),
+            TelperionStatus::Ok
+        );
+        assert_eq!(mid_draws_count, 0);
+        assert!(mid_draws_ptr.is_null());
+        telperion_mesh_free(stag_mid);
+        telperion_mesh_free(stag_seasonal);
+        telperion_session_free(stag_sess);
+
+        telperion_mesh_free(cherry_mesh);
+        telperion_session_free(cherry_sess);
+    }
 }

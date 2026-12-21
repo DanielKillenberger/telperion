@@ -77,7 +77,8 @@ void FTelperionRuntimeModule::StartupModule()
                     CDO->AssignBuiltInDefaults(
                         FTelperionDefaultMaterials::GetIdentityPoseTexture(),
                         FTelperionDefaultMaterials::GetDefaultBarkMaterial(),
-                        FTelperionDefaultMaterials::GetDefaultFoliageMaterial());
+                        FTelperionDefaultMaterials::GetDefaultFoliageMaterial(),
+                        FTelperionDefaultMaterials::GetDefaultFoliageRtMaterial());
                 }
             }
             ModifyCookHandle = FGameDelegates::Get().GetModifyCookDelegate().AddLambda(
@@ -103,6 +104,7 @@ void FTelperionRuntimeModule::StartupModule()
                         AddPkg(FTelperionDefaultMaterials::GetIdentityPoseTexture());
                         AddPkg(FTelperionDefaultMaterials::GetDefaultBarkMaterial());
                         AddPkg(FTelperionDefaultMaterials::GetDefaultFoliageMaterial());
+                        AddPkg(FTelperionDefaultMaterials::GetDefaultFoliageRtMaterial());
                         if (PackageFiles.Num() > 0)
                         {
                             if (IAssetRegistry* AssetRegistry = IAssetRegistry::Get())

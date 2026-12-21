@@ -22,10 +22,12 @@ pub use materials::{
 };
 pub use mesh::{
     telperion_mesh_colliders, telperion_mesh_foliage, telperion_mesh_foliage_attributes,
-    telperion_mesh_free, telperion_mesh_leaf_element, telperion_mesh_leaf_frames,
-    telperion_mesh_leaf_pivots, telperion_mesh_material, telperion_mesh_organ_element,
-    telperion_mesh_procedural_pbr, telperion_mesh_wood, telperion_mesh_wood_attributes,
-    TelperionCapsule, TelperionColliderView, TelperionElementView, TelperionFoliageAttributesView,
+    telperion_mesh_free, telperion_mesh_leaf_element, telperion_mesh_leaf_element_lods,
+    telperion_mesh_leaf_frames, telperion_mesh_leaf_pivots, telperion_mesh_material,
+    telperion_mesh_organ_element, telperion_mesh_organ_element_lods,
+    telperion_mesh_organ_opening_draws, telperion_mesh_procedural_pbr, telperion_mesh_wood,
+    telperion_mesh_wood_attributes, TelperionCapsule, TelperionColliderView, TelperionElementLod,
+    TelperionElementLodView, TelperionElementView, TelperionFoliageAttributesView,
     TelperionFoliageInstance, TelperionFoliageView, TelperionMaterialInfo, TelperionMesh,
     TelperionProceduralPbrInfo, TelperionWoodAttributesView, TelperionWoodView,
 };
@@ -36,10 +38,11 @@ pub use params::{
 };
 pub use session::{
     telperion_session_add_cut, telperion_session_age, telperion_session_build_mesh,
-    telperion_session_create, telperion_session_crown_summary, telperion_session_free,
-    telperion_session_grow_to, telperion_session_set_obstacles, telperion_session_step_year,
+    telperion_session_build_seasonal_mesh, telperion_session_create,
+    telperion_session_crown_summary, telperion_session_free, telperion_session_grow_to,
+    telperion_session_season_state, telperion_session_set_obstacles, telperion_session_step_year,
     TelperionCrownSummary, TelperionCutOutcome, TelperionCutRegion, TelperionObstacle,
-    TelperionSession,
+    TelperionSeasonState, TelperionSession,
 };
 pub use wind::{
     telperion_wind_apply_ground_planes, telperion_wind_apply_strike, telperion_wind_create,

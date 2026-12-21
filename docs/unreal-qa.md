@@ -35,7 +35,7 @@ Whenever `TelperionDefaultMaterials.cpp` or `Shaders/Private/TelperionMaterialMa
 scripts/ue-visual-qa.sh --recook-defaults
 ```
 
-This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, and `T_TelperionIdentityLimbPose` on UE 5.9 (zero static bitmap textures), fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
+This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, `M_TelperionDefaultFoliageRt`, and `T_TelperionIdentityLimbPose` on UE 5.9 (zero static bitmap textures), fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
 
 ### Re-run Pixel Verifier Standalone
 
