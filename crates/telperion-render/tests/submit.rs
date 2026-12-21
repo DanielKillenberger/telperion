@@ -418,3 +418,71 @@ fn wood_cells_include_the_fillet_rows() {
     );
     fits(&limit(6384), &mesh).unwrap();
 }
+
+#[test]
+fn set_material_invalidates_selection_when_form_variation_crosses_zero() {
+    let Some(gpu) = gpu() else { return };
+    use telperion_core::foliage::{Element, Instances, Level as Section, Reference};
+    use telperion_core::material::MaterialParams;
+    use telperion_core::math::Vec3;
+    use telperion_render::Camera;
+
+    let mut tree = small();
+    // Asymmetric element on +X only (`x in [0.5, 1.5]`): exact sphere radius is
+    // 0.5 at `x = 1.0`, while conservative mirrored/posed cull radius exceeds 1.1.
+    tree.foliage.element = Element {
+        positions: vec![
+            Vec3::new(0.5, 0.0, 0.0),
+            Vec3::new(1.5, 0.0, 0.0),
+            Vec3::new(1.0, 0.5, 0.0),
+        ],
+        coords: vec![0.5, 0.0, 0.5, 0.0, 0.5, 0.0],
+        indices: vec![0, 1, 2],
+        level_indices: vec![0, 1, 2],
+        levels: vec![Section {
+            indices: 0..3,
+            deviation: 0.0,
+        }],
+        ..Element::default()
+    };
+    let mut instances = Instances::new(Reference::spanning(
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 2.0),
+    ));
+    let mut m = [0.0f32; 16];
+    (m[0], m[5], m[10], m[14], m[15]) = (1.0, 1.0, 1.0, 1.0, 1.0);
+    instances.push(&m);
+    tree.foliage.instances = instances;
+
+    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    let mut mat = MaterialParams::default();
+    mat.leaf_form_variation = 0.0;
+    renderer.set_material(mat);
+    renderer.submit(&tree).expect("submitted");
+
+    let camera = Camera {
+        position: Vec3::ZERO,
+        target: Vec3::new(0.0, 0.0, -1.0),
+        field_of_view: 90.0,
+        near: 0.1,
+        far: 10.0,
+    };
+
+    // Dormant (`leaf_form_variation = 0.0`): placement at z = +1.0 (r = 0.5)
+    // stays behind the near plane (z = -0.1) and is culled.
+    render(&mut renderer, &camera, 128, 128).expect("dormant frame");
+    assert_eq!(renderer.level_counts().unwrap(), vec![0, 1]);
+
+    // Stationary camera: enabling form variation invalidates `last_selection`,
+    // re-runs selection with conservative frustum padding, and retains the spray.
+    mat.leaf_form_variation = 0.4;
+    renderer.set_material(mat);
+    render(&mut renderer, &camera, 128, 128).expect("active frame");
+    assert_eq!(renderer.level_counts().unwrap(), vec![1, 0]);
+
+    // Returning to zero invalidates `last_selection` again and restores culling.
+    mat.leaf_form_variation = 0.0;
+    renderer.set_material(mat);
+    render(&mut renderer, &camera, 128, 128).expect("dormant frame again");
+    assert_eq!(renderer.level_counts().unwrap(), vec![0, 1]);
+}

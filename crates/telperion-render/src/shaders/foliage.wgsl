@@ -185,9 +185,9 @@ fn vertex(
     }
     let sky = 1.0 - crown_depth;
     let chir = select(1.0, leaf_chirality(vary_ch(id, 5u).x, u.lichen_detail.z), is_leaf && u.crown_centre.w > 0.5);
-    let seed_shape = select(offsets, leaf_sheet_seed(sheet, pivot, vary_ch(id, 0u), 0u), is_leaf);
-    let seed_col = select(offsets, leaf_sheet_seed(sheet, pivot, vary_ch(id, 3u), 3u), is_leaf);
-    let seed_edge = select(offsets, leaf_sheet_seed(sheet, pivot, vary_ch(id, 4u), 4u), is_leaf);
+    let seed_shape = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 0u), 0u), is_leaf);
+    let seed_col = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 3u), 3u), is_leaf);
+    let seed_edge = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 4u), 4u), is_leaf);
     var expanded = position;
     var leaf_pos = position;
     var leaf_nrm = normal;
@@ -199,10 +199,10 @@ fn vertex(
         leaf_pos += normalize(leaf_nrm) * curl.x;
         if (u.crown_centre.w > 0.5 && sheet.w < 1024.0) {
             let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
-            let q = leaf_sheet_pose(
+            let q = leaf_blade_pose(
                 sheet,
-                leaf_sheet_seed(sheet, pivot, vary_ch(id, 1u), 1u),
-                leaf_sheet_seed(sheet, pivot, vary_ch(id, 2u), 2u),
+                blade_seed(sheet, pivot, vary_ch(id, 1u), 1u),
+                blade_seed(sheet, pivot, vary_ch(id, 2u), 2u),
                 sky,
                 u.leaf_detail.w,
                 u.lichen_detail.z,
@@ -497,7 +497,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         pigment = leaf_felt(pigment, u.volumetric.w, nv_geom, fields.y, subpixel);
         coat = leaf_cuticle(false, u.reflectance.y, tissue_rough, u.canopy.w, u.volumetric.w, fields.y * (1.0 - subpixel));
     }
-    let varied = leaf_sheet_color(
+    let varied = leaf_blade_color(
         pigment,
         seed_col,
         u.leaf_variation.xy,

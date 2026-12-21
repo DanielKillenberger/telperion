@@ -615,6 +615,9 @@ impl Renderer {
         {
             self.sun.forget();
         }
+        if (old.leaf_form_variation > 0.0) != (material.leaf_form_variation > 0.0) {
+            self.last_selection = None;
+        }
         self.foliage
             .set_form_variation(material.leaf_form_variation as f32);
         self.scene.set_material(material);

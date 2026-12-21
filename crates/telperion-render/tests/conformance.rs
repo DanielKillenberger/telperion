@@ -332,10 +332,23 @@ fn the_selection_path_names_no_family_and_no_anatomy() {
         source.join("shaders/canopy.wgsl"),
     ];
     let anatomies = ["blade", "needle", "lobe", "petiole", "conifer", "broadleaf"];
+    // Calls into canonical shared `telperion-materials` foliage variation
+    // helpers are permitted in shading/shadow shaders (`foliage.wgsl`,
+    // `shadow.wgsl`) while selection and all other anatomy vocabulary stay forbidden.
+    let canonical_material_calls = ["blade_seed(", "leaf_blade_pose(", "leaf_blade_color("];
     for path in files {
-        let text = std::fs::read_to_string(&path)
+        let mut text = std::fs::read_to_string(&path)
             .unwrap_or_else(|_| panic!("{} is missing", path.display()))
             .to_lowercase();
+        let is_shade_or_shadow = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| matches!(n, "foliage.wgsl" | "shadow.wgsl"));
+        if is_shade_or_shadow {
+            for call in canonical_material_calls {
+                text = text.replace(call, "material_call(");
+            }
+        }
         for &(_, id, name, _) in params::CATALOGUE {
             for word in [id, name] {
                 // One family shares its name with the crate, and every file

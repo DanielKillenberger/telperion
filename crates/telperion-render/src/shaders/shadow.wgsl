@@ -141,7 +141,7 @@ fn foliage(
         world = vec4<f32>(xform.pos + qrot(xform.rot, world.xyz - seat), 1.0);
     }
     let uv = vec2f(coord.x, 0.5 + 0.5 * coord.y);
-    let seed_edge = leaf_sheet_seed(sheet, pivot, vary_ch(id, 4u), 4u);
+    let seed_edge = blade_seed(sheet, pivot, vary_ch(id, 4u), 4u);
     let edge_active = select(0.0, form_var, sheet.w < 1024.0);
     return Caster(light.matrix * world, uv, 0u, vec4f(seed_edge, edge_active, light.phenology.x));
 }

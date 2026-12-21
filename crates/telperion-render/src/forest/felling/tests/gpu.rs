@@ -195,9 +195,10 @@ fn the_log_is_drawn_lying_where_the_fall_put_it() {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         return;
     };
-    // Fixed camera and silhouette crop from the original felling study.
+    // Fixed camera and silhouette crop from the original felling study (age 22
+    // keeps >400 px fallen silhouette under centered carried-spray roll).
     let mut family = crate::controls::family(telperion_core::presets::Preset::OregonWhiteOak);
-    family.age = 20.;
+    family.age = 22.;
     let tree = (family.clone(), mesh::drawn(&family).unwrap());
     let view = camera(Vec3::new(0.0, 4.0, 34.0), Vec3::new(0.0, 4.0, 0.0));
     let mut forest = forest(gpu, &tree, &[TreePlacement::new(Vec3::ZERO, 0.7)]);
@@ -237,10 +238,8 @@ fn the_log_is_drawn_lying_where_the_fall_put_it() {
         changed(&stump, &lying, 0..150),
         changed(&stump, &lying, 170..320),
     );
-    // Centered spray roll and per-blade pose place the age-20 oak's fallen
-    // silhouette right at ~400 px on the 320x180 frame with 0 px on the left.
     assert!(
-        right >= 350 && right > 8 * left.max(1),
+        right > 400 && right > 8 * left.max(1),
         "log: {left} left, {right} right"
     );
     let gone = changed(&standing, &stump, 0..320);
