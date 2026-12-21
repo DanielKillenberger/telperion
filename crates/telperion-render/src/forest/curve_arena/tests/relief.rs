@@ -348,6 +348,32 @@ fn elliptical_surface_root_keeps_constant_perimeter_chart_radius_around_ring() {
         (max_r - min_r) < 1e-4 && min_r < 0.22,
         "elliptical root chart radius must stay constant around one ring (min={min_r}, max={max_r})"
     );
+
+    // Continuity across the circular->elliptical onset (`y = 0.096` for `r = 0.24`):
+    // chart radius must transition smoothly from `0.24` without jumping by the polygon `r_match` factor.
+    let ring_chart_r = |y: f64| -> f32 {
+        let mut c = synthetic_curve(2, 0.24, false);
+        c.runs[0].root = true;
+        c.runs[0].aerial = false;
+        for (i, p) in c.points.iter_mut().enumerate() {
+            p.centre = Vec3::new(i as f64 - 0.5, y, 0.);
+            p.radius = 0.24;
+            p.along = i as f64;
+            p.normal = Vec3::Y;
+            p.binormal = Vec3::Z;
+        }
+        let bytes = vertices(&gpu, &c);
+        bytemuck::cast_slice::<_, f32>(&bytes)
+            .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+            .find(|v| v[8] > 0.0 && v[6].abs() < 1e-4)
+            .unwrap()[8]
+    };
+    let r_round = ring_chart_r(0.095);
+    let r_onset = ring_chart_r(0.097);
+    assert!(
+        (r_round - 0.24).abs() < 1e-4 && (r_round - r_onset).abs() < 0.002,
+        "surface-root chart radius must stay continuous across elliptical onset (round={r_round}, onset={r_onset})"
+    );
 }
 
 #[test]
