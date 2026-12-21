@@ -13,15 +13,20 @@
 
 #if WITH_EDITOR
 #include "HAL/FileManager.h"
+#include "Materials/MaterialExpressionActorPositionWS.h"
 #include "Materials/MaterialExpressionAppendVector.h"
 #include "Materials/MaterialExpressionAtmosphericLightVector.h"
+#include "Materials/MaterialExpressionCameraPositionWS.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionDistance.h"
 #include "Materials/MaterialExpressionLocalPosition.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionPerInstanceRandom.h"
+#include "Materials/MaterialExpressionRayTracingQualitySwitch.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
@@ -42,15 +47,26 @@ namespace
     const TCHAR* IdentityPoseAssetPath = TEXT("/Telperion/Materials/T_TelperionIdentityLimbPose.T_TelperionIdentityLimbPose");
     const TCHAR* DefaultBarkAssetPath = TEXT("/Telperion/Materials/M_TelperionDefaultBark.M_TelperionDefaultBark");
     const TCHAR* DefaultFoliageAssetPath = TEXT("/Telperion/Materials/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage");
+    const TCHAR* DefaultFoliageRtAssetPath = TEXT("/Telperion/Materials/M_TelperionDefaultFoliageRt.M_TelperionDefaultFoliageRt");
 
     const TCHAR* GameIdentityPoseAssetPath = TEXT("/Game/TelperionDefaults/T_TelperionIdentityLimbPose.T_TelperionIdentityLimbPose");
     const TCHAR* GameDefaultBarkAssetPath = TEXT("/Game/TelperionDefaults/M_TelperionDefaultBark.M_TelperionDefaultBark");
     const TCHAR* GameDefaultFoliageAssetPath = TEXT("/Game/TelperionDefaults/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage");
+    const TCHAR* GameDefaultFoliageRtAssetPath = TEXT("/Game/TelperionDefaults/M_TelperionDefaultFoliageRt.M_TelperionDefaultFoliageRt");
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 4.8f;
-    constexpr float CurrentPathBFoliageMaterialGraphVersion = 4.9f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.2f;
+    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.2f;
+
+    void FillIdentityPosePixels(float* OutPixels)
+    {
+        FMemory::Memzero(OutPixels, static_cast<size_t>(FTelperionDefaultMaterials::PoseTextureRows * 4) * sizeof(float));
+        // Row 2: identity quaternion (0, 0, 0, 1)
+        OutPixels[2 * 4 + 3] = 1.0f;
+        // Row 3: unit +Z axis (0, 0, 1, 0)
+        OutPixels[3 * 4 + 2] = 1.0f;
+    }
 
     bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat, float RequiredVersion)
     {
@@ -78,8 +94,10 @@ namespace
         }
         UTexture* DummyTex = nullptr;
         FLinearColor DummyCol;
+        float DummyScalar = 0.0f;
         return Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("BarkAtlasA")), DummyTex)
-            && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BarkMaturityParams")), DummyCol);
+            && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BarkMaturityParams")), DummyCol)
+            && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("TwigSlotCount")), DummyScalar);
     }
 
     bool IsCurrentPathBFoliageMaterial(UMaterialInterface* Mat)
@@ -90,15 +108,20 @@ namespace
         }
         UTexture* DummyTex = nullptr;
         FLinearColor DummyCol;
+        float DummyScalar = 0.0f;
         return Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("LeafAtlasA")), DummyTex)
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeafOpticalExtra")), DummyCol)
-            && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeafPoseParams")), DummyCol);
+            && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeafPoseParams")), DummyCol)
+            && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("SeasonLeafParams")), DummyCol)
+            && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("SeasonFlowerParams")), DummyCol)
+            && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("TwigSlotCount")), DummyScalar);
     }
 
     struct FCachedAtlasEntry
     {
         TWeakObjectPtr<UTexture2D> AtlasA;
         TWeakObjectPtr<UTexture2D> AtlasB;
+        float AlphaCoverage = 1.0f;
     };
 
     void PruneExpiredAtlasCache(TMap<uint64, FCachedAtlasEntry>& Cache)
@@ -115,6 +138,7 @@ namespace
     TStrongObjectPtr<UTexture2D> GIdentityPoseTexture;
     TStrongObjectPtr<UMaterialInterface> GDefaultBarkMaterial;
     TStrongObjectPtr<UMaterialInterface> GDefaultFoliageMaterial;
+    TStrongObjectPtr<UMaterialInterface> GDefaultFoliageRtMaterial;
     TMap<uint64, FCachedAtlasEntry> GBarkAtlasCache;
     TMap<uint64, FCachedAtlasEntry> GLeafAtlasCache;
 
@@ -231,10 +255,8 @@ namespace
 
     /**
      * Builds the exact O(N_limbs) GPU WorldPositionOffset subgraph reproducing
-     * telperion_core::wind::LimbPose::deform from the 5-row PF_A32B32G32R32F
-     * LimbPoseTex. For wood (LeafPivotExpr == nullptr), optionally applies
-     * canonical girth-gated 3D trunk silhouette ridge displacement via
-     * `TelperionMaterialMath.ush::bark_displacement_offset` (matching WebGPU PR #233).
+     * telperion_core::wind::LimbPose::deform + TwigPose/TwigImpulseSlot flex_twig
+     * from the 10-row PF_A32B32G32R32F LimbPoseTex.
      */
     UMaterialExpressionCustom* BuildLimbPoseWPO(
         UMaterial* Mat,
@@ -256,11 +278,15 @@ namespace
         UMaterialExpression* PhaseExpr = nullptr,
         UMaterialExpression* SeedExpr = nullptr,
         UMaterialExpression* SkyExpr = nullptr,
-        UMaterialExpression* LeafPoseParamsExpr = nullptr
+        UMaterialExpression* LeafPoseParamsExpr = nullptr,
+        UMaterialExpression* SeasonLeafParamsExpr = nullptr,
+        UMaterialExpression* SeasonFlowerParamsExpr = nullptr,
+        UMaterialExpression* TreeDistCmExpr = nullptr
     )
     {
         auto* TexParam = AddLinearTexParam(Mat, TEXT("LimbPoseTex"), IdentityTex);
         auto* WidthParam = AddScalarParam(Mat, TEXT("LimbPoseTexWidth"), 1.0f);
+        auto* TwigSlotCountParam = AddScalarParam(Mat, TEXT("TwigSlotCount"), 0.0f);
 
         auto* UExpr = AddExpr<UMaterialExpressionCustom>(Mat);
         UExpr->Description = TEXT("TelperionLimbPoseU");
@@ -305,6 +331,143 @@ namespace
         WpoExpr->OutputType = CMOT_Float3;
         WpoExpr->Inputs.Reset();
 
+        // Shared HLSL preamble for cantilever limb pose + exact GPU twig brush-flex (`wind.wgsl::flex_twig`).
+        const FString SharedTwigBlock = TEXT(
+            "float3 axial = DirFlex.xyz * proj;\n"
+            "float3 off = rel - axial;\n"
+            "float3 rvC = Bend.xyz * (0.5 * s);\n"
+            "float thC = length(rvC);\n"
+            "float4 qC = (thC < 1e-6) ? normalize(float4(0.5 * rvC, 1.0)) : float4(rvC * (sin(0.5 * thC) / thC), cos(0.5 * thC));\n"
+            "float4 qT = float4(2.0 * qC.w * qC.xyz, 2.0 * qC.w * qC.w - 1.0);\n"
+            "float3 tA = 2.0 * cross(qC.xyz, axial);\n"
+            "float3 rotAxial = axial + qC.w * tA + cross(qC.xyz, tA);\n"
+            "float3 tO = 2.0 * cross(qT.xyz, off);\n"
+            "float3 rotOff = off + qT.w * tO + cross(qT.xyz, tO);\n"
+            "float3 localDef = rotAxial + rotOff;\n"
+            "float3 tB = 2.0 * cross(BaseQuat.xyz, localDef);\n"
+            "float3 defPt = DefPivot.xyz + localDef + BaseQuat.w * tB + cross(BaseQuat.xyz, tB);\n"
+            "float4 posedRot = float4(\n"
+            "    BaseQuat.w * qT.x + BaseQuat.x * qT.w + BaseQuat.y * qT.z - BaseQuat.z * qT.y,\n"
+            "    BaseQuat.w * qT.y - BaseQuat.x * qT.z + BaseQuat.y * qT.w + BaseQuat.z * qT.x,\n"
+            "    BaseQuat.w * qT.z + BaseQuat.x * qT.y - BaseQuat.y * qT.x + BaseQuat.z * qT.w,\n"
+            "    BaseQuat.w * qT.w - BaseQuat.x * qT.x - BaseQuat.y * qT.y - BaseQuat.z * qT.z);\n"
+            "float4 totalRot = posedRot;\n"
+            "// Exact GPU twig whip & 8-slot contact brush-flex matching wind.wgsl::flex_twig\n"
+            "uint slotCount = min((uint)(TwigSlotCount + 0.5), 8u);\n"
+            "if (slotCount > 0u || TwigDetailGate > 0.5) {\n"
+            "    float4 TwigWhipCore = PoseTex.SampleLevel(PoseTexSampler, float2(LimbU, 5.5 / 10.0), 0);\n"
+            "    if (slotCount > 0u || dot(TwigWhipCore.xyz, TwigWhipCore.xyz) > 0.0) {\n"
+            "        float4 TwigReachRoot = PoseTex.SampleLevel(PoseTexSampler, float2(LimbU, 6.5 / 10.0), 0);\n"
+            "        float limbLen = 1.0 / max(RestPivot.w, 1e-6);\n"
+            "        float stands = clamp(proj, 0.0, limbLen);\n"
+            "        float3 leverRest = rel - DirFlex.xyz * stands;\n"
+            "        float far = length(leverRest);\n"
+            "        float coreCm = TwigWhipCore.w;\n"
+            "        float leverLen = far - coreCm;\n"
+            "        float rootCm = TwigReachRoot.y;\n"
+            "        float freeW = (rootCm > 0.0) ? saturate((stands - rootCm) / max(coreCm, 1e-4)) : 1.0;\n"
+            "        if (leverLen > 0.0 && freeW > 0.0) {\n"
+            "            float3 dirL = leverRest / far;\n"
+            "            float3 tAlong = 2.0 * cross(posedRot.xyz, dirL);\n"
+            "            float3 along = dirL + posedRot.w * tAlong + cross(posedRot.xyz, tAlong);\n"
+            "            float3 lever = along * leverLen;\n"
+            "            float3 foot = defPt - lever;\n"
+            "            float reach = max(TwigReachRoot.x, leverLen);\n"
+            "            float3 tWhip = 2.0 * cross(posedRot.xyz, TwigWhipCore.xyz);\n"
+            "            float3 turn = TwigWhipCore.xyz + posedRot.w * tWhip + cross(posedRot.xyz, tWhip);\n"
+            "            float invTexW = 1.0 / max(PoseTexWidth, 1.0);\n"
+            "            float3 segU = along * reach;\n"
+            "            float segA = dot(segU, segU);\n"
+            "            float invSegA = (segA > 0.0) ? (1.0 / segA) : 0.0;\n"
+            "            [loop] for (uint k = 0u; k < slotCount; ++k) {\n"
+            "                float su = ((float)k + 0.5) * invTexW;\n"
+            "                float4 slStart = PoseTex.SampleLevel(PoseTexSampler, float2(su, 7.5 / 10.0), 0);\n"
+            "                if (slStart.w <= 0.0) { continue; }\n"
+            "                float4 slSpan = PoseTex.SampleLevel(PoseTexSampler, float2(su, 8.5 / 10.0), 0);\n"
+            "                float4 slFlex = PoseTex.SampleLevel(PoseTexSampler, float2(su, 9.5 / 10.0), 0);\n"
+            "                float3 rSeg = foot - slStart.xyz;\n"
+            "                float bSeg = dot(segU, slSpan.xyz);\n"
+            "                float cSeg = dot(segU, rSeg);\n"
+            "                float fSeg = dot(slSpan.xyz, rSeg);\n"
+            "                float denom = segA - bSeg * bSeg * slSpan.w;\n"
+            "                float ss = (denom > 1e-9) ? saturate((bSeg * fSeg * slSpan.w - cSeg) / denom) : 0.0;\n"
+            "                float tt = (bSeg * ss + fSeg) * slSpan.w;\n"
+            "                if (tt < 0.0) { tt = 0.0; ss = saturate(-cSeg * invSegA); }\n"
+            "                else if (tt > 1.0) { tt = 1.0; ss = saturate((bSeg - cSeg) * invSegA); }\n"
+            "                float3 gapV = rSeg + segU * ss - slSpan.xyz * tt;\n"
+            "                float gapSq = dot(gapV, gapV);\n"
+            "                float wSlot = 1.0 - (gapSq / slStart.w) / slStart.w;\n"
+            "                if (wSlot > 0.0) {\n"
+            "                    turn += cross(along, slFlex.xyz) * (wSlot * wSlot);\n"
+            "                }\n"
+            "            }\n"
+            "            turn -= along * dot(turn, along);\n"
+            "            float tAng = length(turn);\n"
+            "            if (tAng > 1e-6) {\n"
+            "                turn *= freeW * min(1.0, 0.6 / tAng);\n"
+            "                float bendLen = 0.5 * reach;\n"
+            "                float arcLen = min(leverLen, bendLen);\n"
+            "                float3 here = turn * (arcLen / max(bendLen, 1e-4));\n"
+            "                float halfA = 0.5 * length(here);\n"
+            "                float chordF = (halfA > 1e-3) ? (sin(halfA) / halfA) : 1.0;\n"
+            "                float3 rvH = 0.5 * here;\n"
+            "                float thH = length(rvH);\n"
+            "                float4 qHalf = (thH < 1e-5) ? normalize(float4(0.5 * rvH, 1.0)) : float4(rvH * (sin(0.5 * thH) / thH), cos(0.5 * thH));\n"
+            "                float4 qFull = float4(2.0 * qHalf.w * qHalf.xyz, 2.0 * qHalf.w * qHalf.w - 1.0);\n"
+            "                float3 tE1 = 2.0 * cross(qHalf.xyz, along);\n"
+            "                float3 elbowDir = along + qHalf.w * tE1 + cross(qHalf.xyz, tE1);\n"
+            "                float3 tE2 = 2.0 * cross(qFull.xyz, along);\n"
+            "                float3 beyondDir = along + qFull.w * tE2 + cross(qFull.xyz, tE2);\n"
+            "                float3 endPt = elbowDir * (arcLen * chordF) + beyondDir * (leverLen - arcLen);\n"
+            "                defPt += (endPt - lever);\n"
+            "                totalRot = normalize(float4(\n"
+            "                    qFull.w * posedRot.x + qFull.x * posedRot.w + qFull.y * posedRot.z - qFull.z * posedRot.y,\n"
+            "                    qFull.w * posedRot.y - qFull.x * posedRot.z + qFull.y * posedRot.w + qFull.z * posedRot.x,\n"
+            "                    qFull.w * posedRot.z + qFull.x * posedRot.y - qFull.y * posedRot.x + qFull.z * posedRot.w,\n"
+            "                    qFull.w * posedRot.w - qFull.x * posedRot.x - qFull.y * posedRot.y - qFull.z * posedRot.z));\n"
+            "            }\n"
+            "        }\n"
+            "    }\n"
+            "    // Progressive radial clearance around active physical colliders (Row 9.w = PhysRadiusCm > 0).\n"
+            "    // Zero when no clearance radius is supplied, preserving exact flex_twig parity.\n"
+            "    if (slotCount > 0u) {\n"
+            "        float invTexWClear = 1.0 / max(PoseTexWidth, 1.0);\n"
+            "        [loop] for (uint ck = 0u; ck < slotCount; ++ck) {\n"
+            "            float cu = ((float)ck + 0.5) * invTexWClear;\n"
+            "            float4 cStart = PoseTex.SampleLevel(PoseTexSampler, float2(cu, 7.5 / 10.0), 0);\n"
+            "            float4 cFlex  = PoseTex.SampleLevel(PoseTexSampler, float2(cu, 9.5 / 10.0), 0);\n"
+            "            float clearR = cFlex.w;\n"
+            "            if (clearR > 1.0 && cStart.w > 1.0) {\n"
+            "                float3 toPt = defPt - cStart.xyz;\n"
+            "                float d = length(toPt);\n"
+            "                float envR = max(cStart.w, clearR + 24.0);\n"
+            "                if (d < envR) {\n"
+            "                    float flexMag = length(cFlex.xyz);\n"
+            "                    float3 pushDir = (flexMag > 1e-4) ? (cFlex.xyz / flexMag) : float3(0.0, 0.0, 1.0);\n"
+            "                    // Bias radial parting direction coherently toward pushDir so adjacent rings of\n"
+            "                    // an overhanging branch never split to opposite sides and skewer the collider.\n"
+            "                    float3 biased = toPt + pushDir * (clearR * 1.45);\n"
+            "                    float bLen = length(biased);\n"
+            "                    float3 outDir = (bLen > 1e-3) ? (biased / bLen) : pushDir;\n"
+            "                    float t = saturate(1.0 - d / envR);\n"
+            "                    float minClear = clearR + 5.5;\n"
+            "                    float targetD = max(d, minClear);\n"
+            "                    float pushedD = lerp(d, targetD, smoothstep(0.0, 0.55, t));\n"
+            "                    float3 parted = cStart.xyz + outDir * max(pushedD, minClear * step(d, minClear)) + pushDir * (t * t * 14.0);\n"
+            "                    float3 post = parted - cStart.xyz;\n"
+            "                    float postD = length(post);\n"
+            "                    if (postD < minClear) {\n"
+            "                        float3 nOut = (postD > 1e-3) ? (post / postD) : outDir;\n"
+            "                        parted = cStart.xyz + nOut * minClear;\n"
+            "                    }\n"
+            "                    defPt = parted;\n"
+            "                }\n"
+            "            }\n"
+            "        }\n"
+            "    }\n"
+            "}\n"
+        );
+
         if (LeafPivotExpr)
         {
             auto* MeshLocalPos = AddExpr<UMaterialExpressionLocalPosition>(Mat);
@@ -312,62 +475,88 @@ namespace
             MeshLocalPos->IncludedOffsets = EPositionIncludedOffsets::ExcludeOffsets;
             auto* LeafVertNrmWS = AddExpr<UMaterialExpressionVertexNormalWS>(Mat);
             WpoExpr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
-            WpoExpr->Code = TEXT(
-                "float3 rel = LeafPivot - RestPivot.xyz;\n"
-                "float proj = dot(rel, DirFlex.xyz);\n"
-                "float s = saturate((DirFlex.w < 0.0 ? LeafPivot.z : proj) * RestPivot.w);\n"
-                "float3 axial = DirFlex.xyz * proj;\n"
-                "float3 off = rel - axial;\n"
-                "float3 rvC = Bend.xyz * (0.5 * s);\n"
-                "float thC = length(rvC);\n"
-                "float4 qC = (thC < 1e-6) ? normalize(float4(0.5 * rvC, 1.0)) : float4(rvC * (sin(0.5 * thC) / thC), cos(0.5 * thC));\n"
-                "float3 rvT = Bend.xyz * s;\n"
-                "float thT = length(rvT);\n"
-                "float4 qT = (thT < 1e-6) ? normalize(float4(0.5 * rvT, 1.0)) : float4(rvT * (sin(0.5 * thT) / thT), cos(0.5 * thT));\n"
-                "float3 tA = 2.0 * cross(qC.xyz, axial);\n"
-                "float3 rotAxial = axial + qC.w * tA + cross(qC.xyz, tA);\n"
-                "float3 tO = 2.0 * cross(qT.xyz, off);\n"
-                "float3 rotOff = off + qT.w * tO + cross(qT.xyz, tO);\n"
-                "float3 localDef = rotAxial + rotOff;\n"
-                "float3 tB = 2.0 * cross(BaseQuat.xyz, localDef);\n"
-                "float3 defPivot = DefPivot.xyz + localDef + BaseQuat.w * tB + cross(BaseQuat.xyz, tB);\n"
-                "float3 bladeOff = LocalPos - LeafPivot;\n"
-                "// Canonical per-blade shape, analytic 3D curl, petiole pose, and 50/50 chirality\n"
-                "// (TelperionMaterialMath.ush), matching WebGPU Studio & Forest identically.\n"
-                "if (IsFlowerOrgan < 0.5) {\n"
-                "    uint instId = (uint)(saturate(LeafInstRand) * 16777215.0);\n"
-                "    float4 frame = float4(FrameXY, FrameZW);\n"
-                "    float4 pivot = float4(PivotXY, PivotZW);\n"
-                "    float chir = leaf_chirality(vary_ch(instId, 5u).x, LeafExtra.z);\n"
-                "    float3 pT = float3(-MeshLocalPos.y, MeshLocalPos.z, MeshLocalPos.x) * 0.01;\n"
-                "    float3 posT = pT;\n"
-                "    if (LeafUV0.x > 0.0) {\n"
-                "        float2 seedShape = blade_seed(frame, pivot, vary_ch(instId, 0u), 0u);\n"
-                "        float tint = AxisSeed < 0 ? 0 : leaf_tint(Phase, Sky, 2*AxisSeed-1);\n"
-                "        float fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);\n"
-                "        float3 nInst = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), LeafVertNormalWS));\n"
-                "        float3 nT = normalize(float3(-nInst.y, nInst.z, nInst.x));\n"
-                "        posT += leaf_offset(frame, nT, LeafUV0.x, seedShape, LeafExtra.z);\n"
-                "        float3 curl = leaf_surface_curl(LeafUV0, seedShape, LeafOpticsParams.x, LeafExtra.z, length(frame.xyz), fold);\n"
-                "        posT += nT * curl.x;\n"
-                "        if (frame.w < 1024.0) {\n"
-                "            float3 upInst = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), float3(0.0, 0.0, 1.0)));\n"
-                "            float3 sprayUp = float3(-upInst.y, upInst.z, upInst.x);\n"
-                "            float4 q = leaf_blade_pose(frame, blade_seed(frame, pivot, vary_ch(instId, 1u), 1u), blade_seed(frame, pivot, vary_ch(instId, 2u), 2u), Sky, LeafOpticsParams.x, LeafExtra.z, LeafPoseParams.x, LeafPoseParams.y, sprayUp, chir);\n"
-                "            posT = pivot.xyz + leaf_qrot(q, posT - pivot.xyz);\n"
-                "        }\n"
-                "    }\n"
-                "    posT.x *= chir;\n"
-                "    float3 dT = posT - pT;\n"
-                "    float3 worldDelta = mul(float3(dT.z, -dT.x, dT.y) * 100.0, DFToFloat3x3(GetInstanceToWorldDF(Parameters)));\n"
-                "    bladeOff += mul(worldDelta, DFToFloat3x3(GetWorldToLocalDF(Parameters)));\n"
-                "}\n"
-                "float3 tL1 = 2.0 * cross(qT.xyz, bladeOff);\n"
-                "float3 rL1 = bladeOff + qT.w * tL1 + cross(qT.xyz, tL1);\n"
-                "float3 tL2 = 2.0 * cross(BaseQuat.xyz, rL1);\n"
-                "float3 rL2 = rL1 + BaseQuat.w * tL2 + cross(BaseQuat.xyz, tL2);\n"
-                "return mul((defPivot + rL2) - LocalPos, GetLocalToWorld3x3(Parameters));"
-            );
+            WpoExpr->Code =
+                FString(TEXT(
+                    "OutExpandedMeshLocalPos = MeshLocalPos;\n"
+                    "OutPosedNormalWS = normalize(LeafVertNormalWS);\n"
+                    "float TwigDetailGate = (TreeDistCm < 1250.0) ? 1.0 : 0.0;\n"
+                    "float3 rel = LeafPivot - RestPivot.xyz;\n"
+                    "float proj = dot(rel, DirFlex.xyz);\n"
+                    "float s = saturate((DirFlex.w < 0.0 ? LeafPivot.z : proj) * RestPivot.w);\n"))
+                + SharedTwigBlock
+                + FString(TEXT(
+                    "float3 defPivot = defPt;\n"
+                    "float3 bladeOff = LocalPos - LeafPivot;\n"
+                    "// Zero-rebuild GPU seasonal phenology + single-pass blade pose (shared with BasePass interpolators)\n"
+                    "if (IsFlowerOrgan < 0.5) {\n"
+                    "    float keepRamp = (SeasonLeafParams.y >= 0.999) ? 1.0 : smoothstep(0.0, 0.05, SeasonLeafParams.y - saturate(LeafInstRand));\n"
+                    "    float seasonScale = SeasonLeafParams.x * keepRamp;\n"
+                    "    if (seasonScale <= 0.001) {\n"
+                    "        return mul(defPivot - LocalPos, GetLocalToWorld3x3(Parameters));\n"
+                    "    }\n"
+                    "    if (TreeDistCm < 1250.0) {\n"
+                    "        uint instId = (uint)(saturate(LeafInstRand) * 16777215.0);\n"
+                    "        float4 frame = float4(FrameXY, FrameZW);\n"
+                    "        float4 pivot = float4(PivotXY, PivotZW);\n"
+                    "        float chir = leaf_chirality(vary_ch(instId, 5u).x, LeafExtra.z);\n"
+                    "        float3 pT = float3(-MeshLocalPos.y, MeshLocalPos.z, MeshLocalPos.x) * 0.01;\n"
+                    "        float3 expT = pT;\n"
+                    "        float3 posT = pT;\n"
+                    "        float3x3 instToWorld = DFToFloat3x3(GetInstanceToWorldDF(Parameters));\n"
+                    "        float3 nInst = normalize(mul(instToWorld, LeafVertNormalWS));\n"
+                    "        float3 nT = normalize(float3(-nInst.y, nInst.z, nInst.x));\n"
+                    "        if (LeafUV0.x > 0.0) {\n"
+                    "            float2 seedShape = blade_seed(frame, pivot, vary_ch(instId, 0u), 0u);\n"
+                    "            float tint = AxisSeed < 0 ? 0 : leaf_tint(Phase, Sky, 2*AxisSeed-1);\n"
+                    "            float fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);\n"
+                    "            expT += leaf_offset(frame, nT, LeafUV0.x, seedShape, LeafExtra.z);\n"
+                    "            float3 curl = leaf_surface_curl(LeafUV0, seedShape, LeafOpticsParams.x, LeafExtra.z, length(frame.xyz), fold);\n"
+                    "            if (frame.w < 1024.0) {\n"
+                    "                float3 upInst = normalize(mul(instToWorld, float3(0.0, 0.0, 1.0)));\n"
+                    "                float3 sprayUp = float3(-upInst.y, upInst.z, upInst.x);\n"
+                    "                float4 q = leaf_blade_pose(frame, blade_seed(frame, pivot, vary_ch(instId, 1u), 1u), blade_seed(frame, pivot, vary_ch(instId, 2u), 2u), Sky, LeafOpticsParams.x, LeafExtra.z, LeafPoseParams.x, LeafPoseParams.y, sprayUp, chir);\n"
+                    "                expT = pivot.xyz + leaf_qrot(q, expT - pivot.xyz);\n"
+                    "                nT = leaf_qrot(q, nT);\n"
+                    "            }\n"
+                    "            posT = expT + nT * curl.x;\n"
+                    "        }\n"
+                    "        expT.x *= chir;\n"
+                    "        posT.x *= chir;\n"
+                    "        nT.x *= chir;\n"
+                    "        OutExpandedMeshLocalPos = float3(expT.z, -expT.x, expT.y) * 100.0;\n"
+                    "        OutPosedNormalWS = normalize(mul(float3(nT.z, -nT.x, nT.y), instToWorld));\n"
+                    "        if (seasonScale < 0.999) {\n"
+                    "            posT *= seasonScale;\n"
+                    "        }\n"
+                    "        float3 dT = posT - pT;\n"
+                    "        float3 worldDelta = mul(float3(dT.z, -dT.x, dT.y) * 100.0, instToWorld);\n"
+                    "        bladeOff += mul(worldDelta, DFToFloat3x3(GetWorldToLocalDF(Parameters)));\n"
+                    "    } else if (seasonScale < 0.999) {\n"
+                    "        bladeOff *= seasonScale;\n"
+                    "    }\n"
+                    "} else if (SeasonFlowerParams.z > 1e-5) {\n"
+                    "    float life = max(SeasonFlowerParams.z * (1.0 - 0.5 * SeasonFlowerParams.w), 1e-5);\n"
+                    "    float offset = saturate(LeafInstRand) * (SeasonFlowerParams.z - life);\n"
+                    "    float x = frac(SeasonFlowerParams.x - SeasonFlowerParams.y - offset + 2.0) / life;\n"
+                    "    float fScale = (x >= 1.0) ? 0.0 : min(smoothstep(0.0, 0.25, x), smoothstep(0.0, 0.25, 1.0 - x));\n"
+                    "    bladeOff *= fScale;\n"
+                    "}\n"
+                    "float3 tL = 2.0 * cross(totalRot.xyz, bladeOff);\n"
+                    "float3 rL = bladeOff + totalRot.w * tL + cross(totalRot.xyz, tL);\n"
+                    "return mul((defPivot + rL) - LocalPos, GetLocalToWorld3x3(Parameters));"));
+            WpoExpr->AdditionalOutputs.Reset();
+            {
+                FCustomOutput OutExp;
+                OutExp.OutputName = TEXT("OutExpandedMeshLocalPos");
+                OutExp.OutputType = CMOT_Float3;
+                WpoExpr->AdditionalOutputs.Add(OutExp);
+
+                FCustomOutput OutPN;
+                OutPN.OutputName = TEXT("OutPosedNormalWS");
+                OutPN.OutputType = CMOT_Float3;
+                WpoExpr->AdditionalOutputs.Add(OutPN);
+            }
+            WpoExpr->RebuildOutputs();
             AddCustomIn(WpoExpr, TEXT("LocalPos"), LocalPos, 0);
             AddCustomIn(WpoExpr, TEXT("MeshLocalPos"), MeshLocalPos, 0);
             AddCustomIn(WpoExpr, TEXT("LeafPivot"), LeafPivotExpr, 0);
@@ -393,6 +582,9 @@ namespace
             AddCustomIn(WpoExpr, TEXT("LeafExtra"), LeafExtraExpr, 5);
             AddCustomIn(WpoExpr, TEXT("LeafPoseParams"), LeafPoseParamsExpr, 5);
             AddCustomIn(WpoExpr, TEXT("IsFlowerOrgan"), LeafIsFlowerExpr, 0);
+            AddCustomIn(WpoExpr, TEXT("SeasonLeafParams"), SeasonLeafParamsExpr, 5);
+            AddCustomIn(WpoExpr, TEXT("SeasonFlowerParams"), SeasonFlowerParamsExpr, 5);
+            AddCustomIn(WpoExpr, TEXT("TreeDistCm"), TreeDistCmExpr, 0);
         }
         else if (BarkAtlasAParam && WoodUV0Expr && WoodUV2Expr && BarkReliefParamsExpr && BarkSkinParamsExpr && BarkMaturityParamsExpr)
         {
@@ -401,55 +593,47 @@ namespace
             auto* VertNrmWS = AddExpr<UMaterialExpressionVertexNormalWS>(Mat);
 
             WpoExpr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
-            WpoExpr->Code = TEXT(
-                "float3 rel = LocalPos - RestPivot.xyz;\n"
-                "float proj = dot(rel, DirFlex.xyz);\n"
-                "float s = saturate((DirFlex.w < 0.0 ? LocalPos.z : proj) * RestPivot.w);\n"
-                "float3 axial = DirFlex.xyz * proj;\n"
-                "float3 off = rel - axial;\n"
-                "float3 rvC = Bend.xyz * (0.5 * s);\n"
-                "float thC = length(rvC);\n"
-                "float4 qC = (thC < 1e-6) ? normalize(float4(0.5 * rvC, 1.0)) : float4(rvC * (sin(0.5 * thC) / thC), cos(0.5 * thC));\n"
-                "float3 rvT = Bend.xyz * s;\n"
-                "float thT = length(rvT);\n"
-                "float4 qT = (thT < 1e-6) ? normalize(float4(0.5 * rvT, 1.0)) : float4(rvT * (sin(0.5 * thT) / thT), cos(0.5 * thT));\n"
-                "float3 tA = 2.0 * cross(qC.xyz, axial);\n"
-                "float3 rotAxial = axial + qC.w * tA + cross(qC.xyz, tA);\n"
-                "float3 tO = 2.0 * cross(qT.xyz, off);\n"
-                "float3 rotOff = off + qT.w * tO + cross(qT.xyz, tO);\n"
-                "float3 localDef = rotAxial + rotOff;\n"
-                "float3 tB = 2.0 * cross(BaseQuat.xyz, localDef);\n"
-                "float3 defPos = DefPivot.xyz + localDef + BaseQuat.w * tB + cross(BaseQuat.xyz, tB);\n"
-                "float3 wpo = mul(defPos - LocalPos, GetLocalToWorld3x3(Parameters));\n"
-                "// Canonical girth-gated 3D trunk silhouette ridge displacement using bark_age_eval (TelperionMaterialMath.ush)\n"
-                "float radiusM = UV2.x;\n"
-                "float ridgeM = BarkReliefParams.x;\n"
-                "float barkAge = bark_age_eval(radiusM, max(LocalPos.z * 0.01, 0.0), BarkMaturityParams.x, BarkMaturityParams.y, BarkMaturityParams.z, BarkMaturityParams.w);\n"
-                "float furrow = (BarkMaturityParams.x > 0.0 || BarkMaturityParams.z > 0.0) ? lerp(BarkReliefParams.y, BarkReliefParams.z, barkAge) : BarkReliefParams.y;\n"
-                "float distM = length(CamRelPosNoOff + wpo) * 0.01;\n"
-                "if (radiusM > max(ridgeM, 0.025) && ridgeM > 0.004 && furrow > 0.14 && distM < 2.35 && distM > 0.08) {\n"
-                "    float angle = UV0.y * 6.2831855;\n"
-                "    float2 circle = float2(cos(angle), sin(angle));\n"
-                "    float skin = saturate(BarkSkinParams.y + BarkSkinParams.z);\n"
-                "    float ridgeFlow = bark_relief(radiusM, ridgeM) * smoothstep(0.012, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, skin));\n"
-                "    float4 uv = bark_coords_collar(circle, UV0.x, radiusM, ridgeFlow);\n"
-                "    float blend = bark_blend(circle);\n"
-                "    float lod = lerp(1.5, 2.6, smoothstep(0.4, 2.0, distM));\n"
-                "    float h = 0.0;\n"
-                "    if (blend < 1.0) { h = BarkAtlasA.SampleLevel(BarkAtlasASampler, uv.xy, lod).z; }\n"
-                "    if (blend > 0.0) { h = lerp(h, BarkAtlasA.SampleLevel(BarkAtlasASampler, uv.zw, lod).z, blend); }\n"
-                "    h -= 128.0 / 255.0;\n"
-                "    float dispM = bark_displacement_offset(h, radiusM, ridgeM, furrow, distM);\n"
-                "    if (dispM > 0.0) {\n"
-                "        float3 movedWpo = wpo + normalize(VertNormalWS) * (dispM * 100.0);\n"
-                "        if (LocalPos.z >= 0.0 && (LocalPos.z + movedWpo.z) < 0.0) {\n"
-                "            movedWpo.z = -LocalPos.z;\n"
-                "        }\n"
-                "        wpo = movedWpo;\n"
-                "    }\n"
-                "}\n"
-                "return wpo;"
-            );
+            WpoExpr->Code =
+                FString(TEXT(
+                    "float TwigDetailGate = (length(CamRelPosNoOff) < 1250.0 && UV2.x < 0.035) ? 1.0 : 0.0;\n"
+                    "float3 rel = LocalPos - RestPivot.xyz;\n"
+                    "float proj = dot(rel, DirFlex.xyz);\n"
+                    "float s = saturate((DirFlex.w < 0.0 ? LocalPos.z : proj) * RestPivot.w);\n"))
+                + SharedTwigBlock
+                + FString(TEXT(
+                    "float3 defPos = defPt;\n"
+                    "if (Bend.w > 0.0 && LocalPos.z < Bend.w) {\n"
+                    "    defPos = lerp(LocalPos, defPos, smoothstep(0.0, Bend.w, LocalPos.z));\n"
+                    "}\n"
+                    "float3 wpo = mul(defPos - LocalPos, GetLocalToWorld3x3(Parameters));\n"
+                    "// Canonical girth-gated 3D trunk silhouette ridge displacement using bark_age_eval (TelperionMaterialMath.ush)\n"
+                    "float radiusM = UV2.x;\n"
+                    "float ridgeM = BarkReliefParams.x;\n"
+                    "float barkAge = bark_age_eval(radiusM, max(LocalPos.z * 0.01, 0.0), BarkMaturityParams.x, BarkMaturityParams.y, BarkMaturityParams.z, BarkMaturityParams.w);\n"
+                    "float furrow = (BarkMaturityParams.x > 0.0 || BarkMaturityParams.z > 0.0) ? lerp(BarkReliefParams.y, BarkReliefParams.z, barkAge) : BarkReliefParams.y;\n"
+                    "float distM = length(CamRelPosNoOff + wpo) * 0.01;\n"
+                    "if (radiusM > max(ridgeM, 0.025) && ridgeM > 0.004 && furrow > 0.14 && distM < 2.35 && distM > 0.08) {\n"
+                    "    float angle = UV0.y * 6.2831855;\n"
+                    "    float2 circle = float2(cos(angle), sin(angle));\n"
+                    "    float skin = saturate(BarkSkinParams.y + BarkSkinParams.z);\n"
+                    "    float ridgeFlow = bark_relief(radiusM, ridgeM) * smoothstep(0.012, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, skin));\n"
+                    "    float4 uv = bark_coords_collar(circle, UV0.x, radiusM, ridgeFlow);\n"
+                    "    float blend = bark_blend(circle);\n"
+                    "    float lod = lerp(1.5, 2.6, smoothstep(0.4, 2.0, distM));\n"
+                    "    float h = 0.0;\n"
+                    "    if (blend < 1.0) { h = BarkAtlasA.SampleLevel(BarkAtlasASampler, uv.xy, lod).z; }\n"
+                    "    if (blend > 0.0) { h = lerp(h, BarkAtlasA.SampleLevel(BarkAtlasASampler, uv.zw, lod).z, blend); }\n"
+                    "    h -= 128.0 / 255.0;\n"
+                    "    float dispM = bark_displacement_offset(h, radiusM, ridgeM, furrow, distM);\n"
+                    "    if (dispM > 0.0) {\n"
+                    "        float3 movedWpo = wpo + normalize(VertNormalWS) * (dispM * 100.0);\n"
+                    "        if (LocalPos.z >= 0.0 && (LocalPos.z + movedWpo.z) < 0.0) {\n"
+                    "            movedWpo.z = -LocalPos.z;\n"
+                    "        }\n"
+                    "        wpo = movedWpo;\n"
+                    "    }\n"
+                    "}\n"
+                    "return wpo;"));
             AddCustomIn(WpoExpr, TEXT("LocalPos"), LocalPos, 0);
             AddCustomIn(WpoExpr, TEXT("CamRelPosNoOff"), CamRelNoOff, 0);
             AddCustomIn(WpoExpr, TEXT("VertNormalWS"), VertNrmWS, 0);
@@ -462,27 +646,19 @@ namespace
         }
         else
         {
-            WpoExpr->Code = TEXT(
-                "float3 rel = LocalPos - RestPivot.xyz;\n"
-                "float proj = dot(rel, DirFlex.xyz);\n"
-                "float s = saturate((DirFlex.w < 0.0 ? LocalPos.z : proj) * RestPivot.w);\n"
-                "float3 axial = DirFlex.xyz * proj;\n"
-                "float3 off = rel - axial;\n"
-                "float3 rvC = Bend.xyz * (0.5 * s);\n"
-                "float thC = length(rvC);\n"
-                "float4 qC = (thC < 1e-6) ? normalize(float4(0.5 * rvC, 1.0)) : float4(rvC * (sin(0.5 * thC) / thC), cos(0.5 * thC));\n"
-                "float3 rvT = Bend.xyz * s;\n"
-                "float thT = length(rvT);\n"
-                "float4 qT = (thT < 1e-6) ? normalize(float4(0.5 * rvT, 1.0)) : float4(rvT * (sin(0.5 * thT) / thT), cos(0.5 * thT));\n"
-                "float3 tA = 2.0 * cross(qC.xyz, axial);\n"
-                "float3 rotAxial = axial + qC.w * tA + cross(qC.xyz, tA);\n"
-                "float3 tO = 2.0 * cross(qT.xyz, off);\n"
-                "float3 rotOff = off + qT.w * tO + cross(qT.xyz, tO);\n"
-                "float3 localDef = rotAxial + rotOff;\n"
-                "float3 tB = 2.0 * cross(BaseQuat.xyz, localDef);\n"
-                "float3 defPos = DefPivot.xyz + localDef + BaseQuat.w * tB + cross(BaseQuat.xyz, tB);\n"
-                "return mul(defPos - LocalPos, GetLocalToWorld3x3(Parameters));"
-            );
+            WpoExpr->Code =
+                FString(TEXT(
+                    "float TwigDetailGate = 1.0;\n"
+                    "float3 rel = LocalPos - RestPivot.xyz;\n"
+                    "float proj = dot(rel, DirFlex.xyz);\n"
+                    "float s = saturate((DirFlex.w < 0.0 ? LocalPos.z : proj) * RestPivot.w);\n"))
+                + SharedTwigBlock
+                + FString(TEXT(
+                    "float3 defPos = defPt;\n"
+                    "if (Bend.w > 0.0 && LocalPos.z < Bend.w) {\n"
+                    "    defPos = lerp(LocalPos, defPos, smoothstep(0.0, Bend.w, LocalPos.z));\n"
+                    "}\n"
+                    "return mul(defPos - LocalPos, GetLocalToWorld3x3(Parameters));"));
             AddCustomIn(WpoExpr, TEXT("LocalPos"), LocalPos, 0);
         }
 
@@ -492,6 +668,10 @@ namespace
         AddCustomIn(WpoExpr, TEXT("BaseQuat"), SampleBaseQ, 5);
         AddCustomIn(WpoExpr, TEXT("DirFlex"), SampleDir, 5);
         AddCustomIn(WpoExpr, TEXT("Bend"), SampleBend, 5);
+        AddCustomIn(WpoExpr, TEXT("LimbU"), UExpr, 0);
+        AddCustomIn(WpoExpr, TEXT("PoseTex"), TexParam, 0);
+        AddCustomIn(WpoExpr, TEXT("PoseTexWidth"), WidthParam, 0);
+        AddCustomIn(WpoExpr, TEXT("TwigSlotCount"), TwigSlotCountParam, 0);
         return WpoExpr;
     }
 #endif // WITH_EDITOR
@@ -512,7 +692,8 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     Mat->BlendMode = BLEND_Opaque;
     Mat->SetShadingModel(MSM_DefaultLit);
     Mat->TwoSided = false;
-    Mat->bAlwaysEvaluateWorldPositionOffset = true;
+    // Allow component bEvaluateWorldPositionOffset and WorldPositionOffsetDisableDistance to gate WPO.
+    Mat->bAlwaysEvaluateWorldPositionOffset = false;
 
     // Wood UVs:
     //   UV0 = (along_m, angle_turn)
@@ -891,12 +1072,28 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         BarkSkinParams,
         BarkMaturityParams);
 
+    auto MakeRtSwitch = [&](UMaterialExpression* NormalExpr, int32 NormalIdx, UMaterialExpression* RtExpr, int32 RtIdx)
+    {
+        auto* Sw = AddExpr<UMaterialExpressionRayTracingQualitySwitch>(Mat);
+        Sw->Normal.Connect(NormalIdx, NormalExpr);
+        Sw->RayTraced.Connect(RtIdx, RtExpr);
+        return Sw;
+    };
+    auto* RtFlatNormal = AddExpr<UMaterialExpressionConstant3Vector>(Mat);
+    RtFlatNormal->Constant = FLinearColor(0.0f, 0.0f, 1.0f, 1.0f);
+    auto* RtBarkRough = AddExpr<UMaterialExpressionConstant>(Mat);
+    RtBarkRough->R = 0.85f;
+    auto* RtBarkAO = AddExpr<UMaterialExpressionConstant>(Mat);
+    RtBarkAO->R = 1.0f;
+    auto* RtBarkSpec = AddExpr<UMaterialExpressionConstant>(Mat);
+    RtBarkSpec->R = 0.25f;
+
     UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
-    EditorData->BaseColor.Connect(0, BarkPbr);
-    EditorData->Normal.Connect(1, BarkPbr);
-    EditorData->Roughness.Connect(2, BarkPbr);
-    EditorData->AmbientOcclusion.Connect(3, BarkPbr);
-    EditorData->Specular.Connect(4, BarkPbr);
+    EditorData->BaseColor.Connect(0, MakeRtSwitch(BarkPbr, 0, VertColor, 0));
+    EditorData->Normal.Connect(0, MakeRtSwitch(BarkPbr, 1, RtFlatNormal, 0));
+    EditorData->Roughness.Connect(0, MakeRtSwitch(BarkPbr, 2, RtBarkRough, 0));
+    EditorData->AmbientOcclusion.Connect(0, MakeRtSwitch(BarkPbr, 3, RtBarkAO, 0));
+    EditorData->Specular.Connect(0, MakeRtSwitch(BarkPbr, 4, RtBarkSpec, 0));
     EditorData->WorldPositionOffset.Connect(0, WpoExpr);
 
     Mat->PreEditChange(nullptr);
@@ -920,7 +1117,8 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     Mat->TwoSided = true;
     Mat->bTangentSpaceNormal = false;
     Mat->SetUsageByFlag(MATUSAGE_InstancedStaticMeshes, true);
-    Mat->bAlwaysEvaluateWorldPositionOffset = true;
+    // Allow component bEvaluateWorldPositionOffset and WorldPositionOffsetDisableDistance to gate WPO.
+    Mat->bAlwaysEvaluateWorldPositionOffset = false;
 
     // Element UV0 stores exact Telperion leaf coordinates: (s in [0, 1], signed_side in [-1, 1]).
     auto* UV0 = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
@@ -967,6 +1165,8 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     auto* LeafOpticalExtra = AddVecParam(Mat, TEXT("LeafOpticalExtra"), FLinearColor(0.35f, 0.04f, 0.0f, 0.0f));
     auto* LeafPoseParams = AddVecParam(Mat, TEXT("LeafPoseParams"), FLinearColor(0.35f, 0.35f, 0.0f, 0.0f));
     auto* LeafVariationParams = AddVecParam(Mat, TEXT("LeafVariationParams"), FLinearColor(-0.025f, 0.025f, -0.10f, 0.10f));
+    auto* SeasonLeafParams = AddVecParam(Mat, TEXT("SeasonLeafParams"), FLinearColor(1.0f, 1.0f, 0.0f, 0.0f));
+    auto* SeasonFlowerParams = AddVecParam(Mat, TEXT("SeasonFlowerParams"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
     auto* IsFlowerOrgan = AddScalarParam(Mat, TEXT("IsFlowerOrgan"), 0.0f);
     auto* FoliageGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBFoliageMaterialGraphVersion);
 
@@ -979,6 +1179,12 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     PivotXY->CoordinateIndex = 3;
     PivotZW->CoordinateIndex = 4;
 
+    auto* ActorPosWS = AddExpr<UMaterialExpressionActorPositionWS>(Mat);
+    auto* CamPosWS = AddExpr<UMaterialExpressionCameraPositionWS>(Mat);
+    auto* TreeDistCm = AddExpr<UMaterialExpressionDistance>(Mat);
+    TreeDistCm->A.Connect(0, ActorPosWS);
+    TreeDistCm->B.Connect(0, CamPosWS);
+
     // Lightweight dedicated OpacityMask node so Depth Prepass & Virtual Shadow Map depth passes
     // apply the exact same per-blade SDF warp + weathering cut + canonical leaf_alpha_eval.
     auto* LeafMaskExpr = AddExpr<UMaterialExpressionCustom>(Mat);
@@ -987,6 +1193,11 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     LeafMaskExpr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
     LeafMaskExpr->Code = TEXT(
         "if (IsFlowerOrgan > 0.5) { return 1.0; }\n"
+        "if (TreeDistCm >= 1250.0) {\n"
+        "    if (UV0.x <= 0.0) { return 1.0; }\n"
+        "    float2 uv = float2(UV0.x, 0.5 + 0.5 * UV0.y);\n"
+        "    return saturate(1.30 * Texture2DSample(LeafAtlasB, LeafAtlasBSampler, uv).z);\n"
+        "}\n"
         "uint instId = (uint)(saturate(InstRand) * 16777215.0);\n"
         "float4 frame = float4(FrameXY, FrameZW);\n"
         "float4 pivot = float4(PivotXY, PivotZW);\n"
@@ -994,7 +1205,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float2 seedEdge = (edgeActive > 0.0) ? blade_seed(frame, pivot, vary_ch(instId, 4u), 4u) : float2(0.5, 0.5);\n"
         "float2 wcoord = leaf_sdf_warp_coord(UV0, seedEdge, edgeActive);\n"
         "float2 uv = float2(wcoord.x, 0.5 + 0.5 * wcoord.y);\n"
-        "float rawField = LeafAtlasB.Sample(LeafAtlasBSampler, uv).z;\n"
+        "float rawField = Texture2DSample(LeafAtlasB, LeafAtlasBSampler, uv).z;\n"
         "float field = leaf_edge_cut(wcoord, rawField, seedEdge, edgeActive, Phase.x);\n"
         "return leaf_alpha_eval(field, fwidth(field), wcoord, fwidth(wcoord), false);"
     );
@@ -1009,91 +1220,33 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(LeafMaskExpr, TEXT("Phase"), Phase, 5);
     AddCustomIn(LeafMaskExpr, TEXT("LeafAtlasB"), LeafAtlasBParam, 0);
     AddCustomIn(LeafMaskExpr, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
+    AddCustomIn(LeafMaskExpr, TEXT("TreeDistCm"), TreeDistCm, 0);
 
-    // Interpolate posed & expanded unscaled mesh-local vertex position + posed world normal
-    // from the vertex shader via VertexInterpolators so pixel shading has exact curl slopes and normals.
-    auto* FoliageMeshLocalPos = AddExpr<UMaterialExpressionLocalPosition>(Mat);
-    FoliageMeshLocalPos->LocalOrigin = ELocalPositionOrigin::Instance;
-    FoliageMeshLocalPos->IncludedOffsets = EPositionIncludedOffsets::ExcludeOffsets;
+    // Single-pass vertex-stage blade pose + limb WPO: WpoExpr computes WPO (output 0),
+    // OutExpandedMeshLocalPos (output 1), and OutPosedNormalWS (output 2) once per BasePass vertex.
     auto* LeafVertNrmWS = AddExpr<UMaterialExpressionVertexNormalWS>(Mat);
+    UMaterialExpressionCustom* WpoExpr = BuildLimbPoseWPO(
+        Mat,
+        IdentityPoseTex,
+        CustomLimbId,
+        0,
+        CustomLeafPivot,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        nullptr,
+        UV0,
+        InstRand,
+        LeafOpticsParams,
+        IsFlowerOrgan,
+        LeafOpticalExtra, Phase, CustomWithered, CustomSkyVis, LeafPoseParams,
+        SeasonLeafParams, SeasonFlowerParams, TreeDistCm);
     auto* FoliageMeshLocalPosInterp = AddExpr<UMaterialExpressionVertexInterpolator>(Mat);
-    auto* Expanded = AddExpr<UMaterialExpressionCustom>(Mat);
-    Expanded->OutputType = CMOT_Float3;
-    Expanded->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
-    Expanded->Code = TEXT(
-        "float3 pT = float3(-P.y, P.z, P.x) * 0.01;\n"
-        "float3 expT = pT;\n"
-        "if (IsFlowerOrgan < 0.5) {\n"
-        "    uint instId = (uint)(saturate(RandValue) * 16777215.0);\n"
-        "    float4 frame = float4(FrameXY, FrameZW);\n"
-        "    float4 pivot = float4(PivotXY, PivotZW);\n"
-        "    float chir = leaf_chirality(vary_ch(instId, 5u).x, Extra.z);\n"
-        "    if (Coord.x > 0.0) {\n"
-        "        float2 seedShape = blade_seed(frame, pivot, vary_ch(instId, 0u), 0u);\n"
-        "        float3 nInst = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), NrmWS));\n"
-        "        float3 nT = normalize(float3(-nInst.y, nInst.z, nInst.x));\n"
-        "        expT += leaf_offset(frame, nT, Coord.x, seedShape, Extra.z);\n"
-        "        if (frame.w < 1024.0) {\n"
-        "            float3 upInst = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), float3(0.0, 0.0, 1.0)));\n"
-        "            float3 sprayUp = float3(-upInst.y, upInst.z, upInst.x);\n"
-        "            float4 q = leaf_blade_pose(frame, blade_seed(frame, pivot, vary_ch(instId, 1u), 1u), blade_seed(frame, pivot, vary_ch(instId, 2u), 2u), Sky, Optics.x, Extra.z, PoseParams.x, PoseParams.y, sprayUp, chir);\n"
-        "            expT = pivot.xyz + leaf_qrot(q, expT - pivot.xyz);\n"
-        "        }\n"
-        "    }\n"
-        "    expT.x *= chir;\n"
-        "}\n"
-        "return float3(expT.z, -expT.x, expT.y) * 100.0;");
-    Expanded->Inputs.Reset();
-    AddCustomIn(Expanded, TEXT("P"), FoliageMeshLocalPos, 0);
-    AddCustomIn(Expanded, TEXT("FrameXY"), FrameXY, 0);
-    AddCustomIn(Expanded, TEXT("FrameZW"), FrameZW, 0);
-    AddCustomIn(Expanded, TEXT("PivotXY"), PivotXY, 0);
-    AddCustomIn(Expanded, TEXT("PivotZW"), PivotZW, 0);
-    AddCustomIn(Expanded, TEXT("NrmWS"), LeafVertNrmWS, 0);
-    AddCustomIn(Expanded, TEXT("Coord"), UV0, 0);
-    AddCustomIn(Expanded, TEXT("RandValue"), InstRand, 0);
-    AddCustomIn(Expanded, TEXT("Sky"), CustomSkyVis, 0);
-    AddCustomIn(Expanded, TEXT("Optics"), LeafOpticsParams, 5);
-    AddCustomIn(Expanded, TEXT("Extra"), LeafOpticalExtra, 5);
-    AddCustomIn(Expanded, TEXT("PoseParams"), LeafPoseParams, 5);
-    AddCustomIn(Expanded, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
-    FoliageMeshLocalPosInterp->Input.Connect(0, Expanded);
-
     auto* PosedNormalInterp = AddExpr<UMaterialExpressionVertexInterpolator>(Mat);
-    auto* PosedNormalExpr = AddExpr<UMaterialExpressionCustom>(Mat);
-    PosedNormalExpr->OutputType = CMOT_Float3;
-    PosedNormalExpr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
-    PosedNormalExpr->Code = TEXT(
-        "if (IsFlowerOrgan > 0.5) { return normalize(NrmWS); }\n"
-        "uint instId = (uint)(saturate(RandValue) * 16777215.0);\n"
-        "float4 frame = float4(FrameXY, FrameZW);\n"
-        "float4 pivot = float4(PivotXY, PivotZW);\n"
-        "float chir = leaf_chirality(vary_ch(instId, 5u).x, Extra.z);\n"
-        "float3 nInst = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), NrmWS));\n"
-        "float3 nT = normalize(float3(-nInst.y, nInst.z, nInst.x));\n"
-        "if (Coord.x > 0.0 && frame.w < 1024.0) {\n"
-        "    float3 upInst = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), float3(0.0, 0.0, 1.0)));\n"
-        "    float3 sprayUp = float3(-upInst.y, upInst.z, upInst.x);\n"
-        "    float4 q = leaf_blade_pose(frame, blade_seed(frame, pivot, vary_ch(instId, 1u), 1u), blade_seed(frame, pivot, vary_ch(instId, 2u), 2u), Sky, Optics.x, Extra.z, PoseParams.x, PoseParams.y, sprayUp, chir);\n"
-        "    nT = leaf_qrot(q, nT);\n"
-        "}\n"
-        "nT.x *= chir;\n"
-        "float3 posedInstN = float3(nT.z, -nT.x, nT.y);\n"
-        "return normalize(mul(posedInstN, DFToFloat3x3(GetInstanceToWorldDF(Parameters))));");
-    PosedNormalExpr->Inputs.Reset();
-    AddCustomIn(PosedNormalExpr, TEXT("NrmWS"), LeafVertNrmWS, 0);
-    AddCustomIn(PosedNormalExpr, TEXT("FrameXY"), FrameXY, 0);
-    AddCustomIn(PosedNormalExpr, TEXT("FrameZW"), FrameZW, 0);
-    AddCustomIn(PosedNormalExpr, TEXT("PivotXY"), PivotXY, 0);
-    AddCustomIn(PosedNormalExpr, TEXT("PivotZW"), PivotZW, 0);
-    AddCustomIn(PosedNormalExpr, TEXT("Coord"), UV0, 0);
-    AddCustomIn(PosedNormalExpr, TEXT("RandValue"), InstRand, 0);
-    AddCustomIn(PosedNormalExpr, TEXT("Sky"), CustomSkyVis, 0);
-    AddCustomIn(PosedNormalExpr, TEXT("Optics"), LeafOpticsParams, 5);
-    AddCustomIn(PosedNormalExpr, TEXT("Extra"), LeafOpticalExtra, 5);
-    AddCustomIn(PosedNormalExpr, TEXT("PoseParams"), LeafPoseParams, 5);
-    AddCustomIn(PosedNormalExpr, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
-    PosedNormalInterp->Input.Connect(0, PosedNormalExpr);
+    FoliageMeshLocalPosInterp->Input.Connect(1, WpoExpr);
+    PosedNormalInterp->Input.Connect(2, WpoExpr);
 
     auto* LeafWorldPosExpr = AddExpr<UMaterialExpressionWorldPosition>(Mat);
     LeafWorldPosExpr->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
@@ -1108,25 +1261,57 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float4 frame = float4(FrameXY, FrameZW);\n"
         "float4 pivot = float4(PivotXY, PivotZW);\n"
         "bool isLeaf = !flower;\n"
-        "bool mirrored = isLeaf && (leaf_chirality(vary_ch(instId, 5u).x, LeafOpticalExtra.z) < 0.0);\n"
+        "bool nearTree = (TreeDistCm < 1250.0);\n"
+        "bool mirrored = isLeaf && nearTree && (leaf_chirality(vary_ch(instId, 5u).x, LeafOpticalExtra.z) < 0.0);\n"
         "bool front = (TwoSidedSign >= 0.0) != mirrored;\n"
         "float3 geomN = normalize(front ? PosedNormalWS : -PosedNormalWS);\n"
+        "float WitheredFlag = AxisSeed < 0 ? 1.0 : 0.0;\n"
+        "float tint = flower || AxisSeed < 0 ? 0 : leaf_tint(Phase, SkyVisibility, 2*AxisSeed-1);\n"
+        "float sen = max(tint, 0.0);\n"
+        "float dry = smoothstep(0.42, 0.92, sen);\n"
+        "float skyVis = saturate(SkyVisibility);\n"
+        "if (!nearTree) {\n"
+        "    OutNormal = geomN;\n"
+        "    float3 face = leaf_face(LeafFrontColor.rgb, LeafBackColor.rgb, LeafDeadColor, front, WitheredFlag);\n"
+        "    float3 col = face;\n"
+        "    if (!flower) {\n"
+        "        col = leaf_season(col, LeafDeadColor.rgb, SkyVisibility, Phase.z, sen, max(-tint, 0.0));\n"
+        "        float2 rnd = vary(instId);\n"
+        "        float lumShift = lerp(LeafVariationParams.z, LeafVariationParams.w, rnd.x) * (1.0 - WitheredFlag);\n"
+        "        col = leaf_aces_diffuse(saturate(col * (1.0 + lumShift)));\n"
+        "    }\n"
+        "    float crownDepth = 1.0 - skyVis;\n"
+        "    float interior = 1.0 - LeafFrontColor.w * crownDepth;\n"
+        "    float skyOcc = volumetric_sky_occlusion(skyVis, LeafBackColor.w, 1.75, 0.12);\n"
+        "    OutAO = clamp(interior * skyOcc, 0.12, 1.0);\n"
+        "    OutRoughness = clamp(lerp(LeafOpticsParams.y, 0.93, dry), 0.52, 0.94);\n"
+        "    OutSpecular = min(saturate((LeafOpticsParams.z / 0.08) * 0.65), 0.40);\n"
+        "    float encDepth = LeafOpticsParams.x / (1.0 + LeafOpticsParams.x);\n"
+        "    float3 transmittedRGB = leaf_optical_transmittance(LeafTransColor, encDepth, UV0.x, flower, WitheredFlag) * (1.0 - 0.72 * dry);\n"
+        "    float redExcess = transmittedRGB.r - max(transmittedRGB.g, transmittedRGB.b);\n"
+        "    OutSSS = transmittedRGB * (1.0 - 0.22 * smoothstep(0.05, 0.32, redExcess));\n"
+        "    return saturate(col + 0.0 * GraphVersion);\n"
+        "}\n"
         "float2 baseRnd = vary(instId);\n"
         "float2 seedShape = isLeaf ? blade_seed(frame, pivot, vary_ch(instId, 0u), 0u) : baseRnd;\n"
         "float2 seedCol = isLeaf ? blade_seed(frame, pivot, vary_ch(instId, 3u), 3u) : baseRnd;\n"
         "float2 seedEdge = isLeaf ? blade_seed(frame, pivot, vary_ch(instId, 4u), 4u) : baseRnd;\n"
         "float edgeActive = (isLeaf && LeafOpticalExtra.z > 0.0 && frame.w < 1024.0) ? LeafOpticalExtra.z : 0.0;\n"
-        "float2 wcoord = leaf_sdf_warp_coord(UV0, seedEdge, edgeActive);\n"
+        "float2 wcoord = (edgeActive > 0.0) ? leaf_sdf_warp_coord(UV0, seedEdge, edgeActive) : UV0;\n"
         "float2 uv = float2(wcoord.x, 0.5 + 0.5 * wcoord.y);\n"
-        "float4 shape = LeafAtlasA.Sample(LeafAtlasASampler, uv);\n"
-        "float4 surface = LeafAtlasB.Sample(LeafAtlasBSampler, uv);\n"
+        "float4 shape = float4(128.0 / 255.0, 128.0 / 255.0, 0.0, LeafOpticsParams.x / (1.0 + LeafOpticsParams.x));\n"
+        "float4 surface = float4(128.0 / 255.0, 128.0 / 255.0, 1.0, 0.0);\n"
+        "if (!flower) {\n"
+        "    shape = Texture2DSample(LeafAtlasA, LeafAtlasASampler, uv);\n"
+        "    surface = Texture2DSample(LeafAtlasB, LeafAtlasBSampler, uv);\n"
+        "}\n"
         "if (flower) {\n"
         "    float rad = saturate(length(float2(UV0.x, 0.48 * UV0.y)));\n"
         "    float th = LeafOpticsParams.x * lerp(1.08, 0.52, smoothstep(0.0, 1.0, rad));\n"
         "    shape = float4(128.0 / 255.0, 128.0 / 255.0, 0.0, th / (1.0 + th));\n"
         "    surface = float4(128.0 / 255.0, 128.0 / 255.0, 1.0, 0.0);\n"
         "}\n"
-        "float field = leaf_edge_cut(wcoord, surface.z, seedEdge, edgeActive, Phase.x);\n"
+        "float field = (edgeActive > 0.0) ? leaf_edge_cut(wcoord, surface.z, seedEdge, edgeActive, Phase.x) : surface.z;\n"
         "float fieldFw = fwidth(field);\n"
         "float2 dpdxUV = ddx(UV0);\n"
         "float2 dpdyUV = ddy(UV0);\n"
@@ -1139,10 +1324,6 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "// Bullation + multi-order venation + exact analytical 3D blade-curl world-space normal.\n"
         "float width = max(coordFw.x, coordFw.y);\n"
         "float subpixel = leaf_filter(width, surface.w);\n"
-        "float WitheredFlag = AxisSeed < 0 ? 1.0 : 0.0;\n"
-        "float tint = flower || AxisSeed < 0 ? 0 : leaf_tint(Phase, SkyVisibility, 2*AxisSeed-1);\n"
-        "float sen = max(tint, 0.0);\n"
-        "float dry = smoothstep(0.42, 0.92, sen);\n"
         "float fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, sen);\n"
         "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_surface_curl_slopes(UV0, seedShape, LeafOpticsParams.x, LeafOpticalExtra.z, length(frame.xyz), fold, dpdxM, dpdyM, dpdxUV, dpdyUV) * (1.0 - 0.5 * subpixel);\n"
         "OutNormal = leaf_surface_normal(geomN, ddx(worldPosM), ddy(worldPosM), dpdxUV, dpdyUV, shape.xy, curlSlope, front ? 1.0 : -1.0, subpixel);\n"
@@ -1156,7 +1337,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float2 seedFlush = leaf_flush_seed(seedCol, seedEdge);\n"
         "float3 pigment = flower ? face : leaf_pigment(front, face, shape.z, leafAge, modulation - 1.0);\n"
         "float chromaAct = flower ? 0.0 : LeafOpticalExtra.w;\n"
-        "if (!flower) pigment = leaf_flush(pigment, UV0, seedFlush, saturate(SkyVisibility), chromaAct * (1.0 - WitheredFlag));\n"
+        "if (!flower) pigment = leaf_flush(pigment, UV0, seedFlush, skyVis, chromaAct * (1.0 - WitheredFlag));\n"
         "if (!flower) pigment = leaf_season(pigment, LeafDeadColor.rgb, SkyVisibility, Phase.z, sen, max(-tint, 0.0));\n"
         "float density = (front || flower || UV0.x <= 0.0 || UV0.x > 1.0) ? 0.0 : LeafBackPubescence;\n"
         "float nv = abs(dot(normalize(LeafView), geomN));\n"
@@ -1171,7 +1352,6 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "}\n"
         "\n"
         "// Keep the existing AO response independent of pigment development.\n"
-        "float skyVis = saturate(SkyVisibility);\n"
         "float crownDepth = 1.0 - skyVis;\n"
         "float interior = 1.0 - LeafFrontColor.w * crownDepth;\n"
         "float skyOcc = volumetric_sky_occlusion(skyVis, LeafBackColor.w, 1.75, 0.12);\n"
@@ -1221,6 +1401,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafBackPubescence"), AddScalarParam(Mat, TEXT("LeafBackPubescence"), 0.0f), 0);
     AddCustomIn(FoliagePbr, TEXT("LeafView"), AddExpr<UMaterialExpressionCameraVectorWS>(Mat), 0);
+    AddCustomIn(FoliagePbr, TEXT("TreeDistCm"), TreeDistCm, 0);
     AddCustomIn(FoliagePbr, TEXT("GraphVersion"), FoliageGraphVersion, 0);
 
     FoliagePbr->AdditionalOutputs.Reset();
@@ -1252,33 +1433,107 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     }
     FoliagePbr->RebuildOutputs();
 
-    UMaterialExpressionCustom* WpoExpr = BuildLimbPoseWPO(
-        Mat,
-        IdentityPoseTex,
-        CustomLimbId,
-        0,
-        CustomLeafPivot,
-        nullptr,
-        nullptr,
-        nullptr,
-        nullptr,
-        nullptr,
-        nullptr,
-        UV0,
-        InstRand,
-        LeafOpticsParams,
-        IsFlowerOrgan,
-        LeafOpticalExtra, Phase, CustomWithered, CustomSkyVis, LeafPoseParams);
+    auto MakeRtSwitch = [&](UMaterialExpression* NormalExpr, int32 NormalIdx, UMaterialExpression* RtExpr, int32 RtIdx)
+    {
+        auto* Sw = AddExpr<UMaterialExpressionRayTracingQualitySwitch>(Mat);
+        Sw->Normal.Connect(NormalIdx, NormalExpr);
+        Sw->RayTraced.Connect(RtIdx, RtExpr);
+        return Sw;
+    };
+
+    // Lightweight RayTracing HitLighting shader (Lumen GI bounces): zero texture fetches, zero ddx/ddy.
+    auto* FoliageRtPbr = AddExpr<UMaterialExpressionCustom>(Mat);
+    FoliageRtPbr->Description = TEXT("TelperionFoliageRayTracingPBR");
+    FoliageRtPbr->OutputType = CMOT_Float3;
+    FoliageRtPbr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
+    FoliageRtPbr->Code = TEXT(
+        "bool front = (TwoSidedSign >= 0.0);\n"
+        "float3 baseCol = front ? LeafFrontColor.rgb : LeafBackColor.rgb;\n"
+        "if (IsFlowerOrgan < 0.5) {\n"
+        "    float sen = saturate(Phase.x);\n"
+        "    baseCol = lerp(baseCol, LeafDeadColor.rgb, sen * 0.65);\n"
+        "}\n"
+        "float shade = lerp(0.55, 1.0, saturate(SkyVisibility));\n"
+        "OutSubsurface = LeafTransColor.rgb * (LeafTransColor.a * shade);\n"
+        "return baseCol * shade;");
+    FoliageRtPbr->Inputs.Reset();
+    AddCustomIn(FoliageRtPbr, TEXT("TwoSidedSign"), TwoSidedSign, 0);
+    AddCustomIn(FoliageRtPbr, TEXT("LeafFrontColor"), LeafFrontColor, 5);
+    AddCustomIn(FoliageRtPbr, TEXT("LeafBackColor"), LeafBackColor, 5);
+    AddCustomIn(FoliageRtPbr, TEXT("LeafDeadColor"), LeafDeadColor, 5);
+    AddCustomIn(FoliageRtPbr, TEXT("LeafTransColor"), LeafTransColor, 5);
+    AddCustomIn(FoliageRtPbr, TEXT("Phase"), Phase, 5);
+    AddCustomIn(FoliageRtPbr, TEXT("SkyVisibility"), CustomSkyVis, 0);
+    AddCustomIn(FoliageRtPbr, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
+    FoliageRtPbr->AdditionalOutputs.Reset();
+    {
+        FCustomOutput OutSss;
+        OutSss.OutputName = TEXT("OutSubsurface");
+        OutSss.OutputType = CMOT_Float3;
+        FoliageRtPbr->AdditionalOutputs.Add(OutSss);
+    }
+    FoliageRtPbr->RebuildOutputs();
+
+    // Lightweight Vulkan RT-safe AnyHit OpacityMask (single explicit-LOD mip tap, zero warp/edge_cut/fwidth).
+    auto* LeafRtMask = AddExpr<UMaterialExpressionCustom>(Mat);
+    LeafRtMask->Description = TEXT("TelperionFoliageRayTracingMask");
+    LeafRtMask->OutputType = CMOT_Float1;
+    LeafRtMask->Code = TEXT(
+        "if (IsFlowerOrgan > 0.5) { return 1.0; }\n"
+        "float2 uv = float2(UV0.x, 0.5 + 0.5 * UV0.y);\n"
+        "float rawField = LeafAtlasB.SampleLevel(LeafAtlasBSampler, uv, 2.0).z;\n"
+        "return step(0.45, rawField);");
+    LeafRtMask->Inputs.Reset();
+    AddCustomIn(LeafRtMask, TEXT("UV0"), UV0, 0);
+    AddCustomIn(LeafRtMask, TEXT("LeafAtlasB"), LeafAtlasBParam, 0);
+    AddCustomIn(LeafRtMask, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
+
+    auto* RtFolRough = AddExpr<UMaterialExpressionConstant>(Mat);
+    RtFolRough->R = 0.62f;
+    auto* RtFolSpec = AddExpr<UMaterialExpressionConstant>(Mat);
+    RtFolSpec->R = 0.25f;
+    auto* RtFolAO = AddExpr<UMaterialExpressionConstant>(Mat);
+    RtFolAO->R = 1.0f;
 
     UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
-    EditorData->BaseColor.Connect(0, FoliagePbr);
-    EditorData->Normal.Connect(1, FoliagePbr);
-    EditorData->SubsurfaceColor.Connect(2, FoliagePbr);
-    EditorData->Roughness.Connect(3, FoliagePbr);
-    EditorData->Specular.Connect(4, FoliagePbr);
-    EditorData->AmbientOcclusion.Connect(5, FoliagePbr);
-    EditorData->OpacityMask.Connect(0, LeafMaskExpr);
+    EditorData->BaseColor.Connect(0, MakeRtSwitch(FoliagePbr, 0, FoliageRtPbr, 0));
+    EditorData->Normal.Connect(0, MakeRtSwitch(FoliagePbr, 1, LeafVertNrmWS, 0));
+    EditorData->SubsurfaceColor.Connect(0, MakeRtSwitch(FoliagePbr, 2, FoliageRtPbr, 1));
+    EditorData->Roughness.Connect(0, MakeRtSwitch(FoliagePbr, 3, RtFolRough, 0));
+    EditorData->Specular.Connect(0, MakeRtSwitch(FoliagePbr, 4, RtFolSpec, 0));
+    EditorData->AmbientOcclusion.Connect(0, MakeRtSwitch(FoliagePbr, 5, RtFolAO, 0));
+    EditorData->OpacityMask.Connect(0, MakeRtSwitch(LeafMaskExpr, 0, LeafRtMask, 0));
     EditorData->WorldPositionOffset.Connect(0, WpoExpr);
+
+    Mat->PreEditChange(nullptr);
+    Mat->PostEditChange();
+}
+
+void FTelperionDefaultMaterials::PopulateDefaultFoliageRtMaterial(UMaterial* Mat)
+{
+    if (!Mat)
+    {
+        return;
+    }
+
+    Mat->MaterialDomain = MD_Surface;
+    Mat->BlendMode = BLEND_Opaque;
+    Mat->SetShadingModel(MSM_TwoSidedFoliage);
+    Mat->TwoSided = true;
+    Mat->bAlwaysEvaluateWorldPositionOffset = false;
+
+    auto* LeafRtColor = AddVecParam(Mat, TEXT("LeafRtColor"), FLinearColor(0.14f, 0.28f, 0.07f, 1.0f));
+    auto* LeafRtSubsurface = AddVecParam(Mat, TEXT("LeafRtSubsurfaceColor"), FLinearColor(0.14f, 0.30f, 0.04f, 1.0f));
+    auto* RtRough = AddExpr<UMaterialExpressionConstant>(Mat);
+    RtRough->R = 0.65f;
+    auto* RtSpec = AddExpr<UMaterialExpressionConstant>(Mat);
+    RtSpec->R = 0.18f;
+
+    UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
+    EditorData->BaseColor.Connect(0, LeafRtColor);
+    EditorData->SubsurfaceColor.Connect(0, LeafRtSubsurface);
+    EditorData->Roughness.Connect(0, RtRough);
+    EditorData->Specular.Connect(0, RtSpec);
 
     Mat->PreEditChange(nullptr);
     Mat->PostEditChange();
@@ -1289,6 +1544,7 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
     UTexture2D* IdentityTex = LoadPackagedDefaultAsset<UTexture2D>(IdentityPoseAssetPath, GameIdentityPoseAssetPath);
     UMaterialInterface* BarkMat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultBarkAssetPath, GameDefaultBarkAssetPath);
     UMaterialInterface* FolMat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageAssetPath, GameDefaultFoliageAssetPath);
+    UMaterialInterface* FolRtMat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageRtAssetPath, GameDefaultFoliageRtAssetPath);
 
     // Reject legacy pre-Path-B materials cached under /Game/TelperionDefaults/ so UE 5.4-5.8 upgrades cleanly.
     if (BarkMat && !IsCurrentPathBBarkMaterial(BarkMat))
@@ -1299,9 +1555,9 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
     {
         FolMat = nullptr;
     }
-    if (IdentityTex && BarkMat && FolMat)
+    if (IdentityTex && BarkMat && FolMat && FolRtMat)
     {
-        RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
+        RegisterCookedDefaults(IdentityTex, BarkMat, FolMat, FolRtMat);
         return true;
     }
 
@@ -1368,6 +1624,10 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
         return UPackage::SavePackage(Pkg, Obj, *File, Args);
     };
 
+    if (IdentityTex && IdentityTex->GetSizeY() != PoseTextureRows)
+    {
+        IdentityTex = nullptr;
+    }
     if (!IdentityTex)
     {
         UPackage* TexPkg = PrepareFreshPackage(TargetFolder + TEXT("/T_TelperionIdentityLimbPose"));
@@ -1381,13 +1641,8 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
         NewTex->LODGroup = TEXTUREGROUP_Pixels2D;
         NewTex->NeverStream = true;
         NewTex->MipGenSettings = TMGS_NoMipmaps;
-        const float IdentityPixels[PoseTextureRows * 4] = {
-            0.0f, 0.0f, 0.0f, 0.0f,
-            0.0f, 0.0f, 0.0f, 0.0f,
-            0.0f, 0.0f, 0.0f, 1.0f,
-            0.0f, 0.0f, 1.0f, 0.0f,
-            0.0f, 0.0f, 0.0f, 0.0f
-        };
+        float IdentityPixels[PoseTextureRows * 4];
+        FillIdentityPosePixels(IdentityPixels);
         NewTex->Source.Init(
             1, PoseTextureRows, 1, 1, TSF_RGBA32F,
             reinterpret_cast<const uint8*>(IdentityPixels));
@@ -1444,7 +1699,27 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
         FolMat = NewFol;
     }
 
-    RegisterCookedDefaults(IdentityTex, BarkMat, FolMat);
+    if (!FolRtMat)
+    {
+        UPackage* FolRtPkg = PrepareFreshPackage(TargetFolder + TEXT("/M_TelperionDefaultFoliageRt"));
+        UMaterial* NewFolRt = FindObject<UMaterial>(FolRtPkg, TEXT("M_TelperionDefaultFoliageRt"));
+        if (!NewFolRt)
+        {
+            NewFolRt = NewObject<UMaterial>(
+                FolRtPkg, TEXT("M_TelperionDefaultFoliageRt"), RF_Public | RF_Standalone);
+        }
+        else
+        {
+            ResetMaterialGraph(NewFolRt);
+        }
+        PopulateDefaultFoliageRtMaterial(NewFolRt);
+        if (SavePkg(FolRtPkg, NewFolRt))
+        {
+            FolRtMat = NewFolRt;
+        }
+    }
+
+    RegisterCookedDefaults(IdentityTex, BarkMat, FolMat, FolRtMat);
     return IdentityTex != nullptr && BarkMat != nullptr && FolMat != nullptr;
 }
 
@@ -1459,13 +1734,20 @@ void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
     {
         return;
     }
+    if (InOutIdentityTex && InOutIdentityTex->GetSizeY() != PoseTextureRows)
+    {
+        InOutIdentityTex = nullptr;
+    }
     if (!InOutIdentityTex)
     {
         if (UTexture2D* ExistingTex = FindObject<UTexture2D>(InOuter, TEXT("T_TelperionIdentityLimbPose_Cooked")))
         {
-            InOutIdentityTex = ExistingTex;
+            if (ExistingTex->GetSizeY() == PoseTextureRows)
+            {
+                InOutIdentityTex = ExistingTex;
+            }
         }
-        else
+        if (!InOutIdentityTex)
         {
             UTexture2D* Tex = NewObject<UTexture2D>(
                 InOuter, TEXT("T_TelperionIdentityLimbPose_Cooked"), RF_Public);
@@ -1477,13 +1759,8 @@ void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
             Tex->LODGroup = TEXTUREGROUP_Pixels2D;
             Tex->NeverStream = true;
             Tex->MipGenSettings = TMGS_NoMipmaps;
-            const float IdentityPixels[PoseTextureRows * 4] = {
-                0.0f, 0.0f, 0.0f, 0.0f,
-                0.0f, 0.0f, 0.0f, 0.0f,
-                0.0f, 0.0f, 0.0f, 1.0f,
-                0.0f, 0.0f, 1.0f, 0.0f,
-                0.0f, 0.0f, 0.0f, 0.0f
-            };
+            float IdentityPixels[PoseTextureRows * 4];
+            FillIdentityPosePixels(IdentityPixels);
             Tex->Source.Init(
                 1, PoseTextureRows, 1, 1, TSF_RGBA32F,
                 reinterpret_cast<const uint8*>(IdentityPixels));
@@ -1541,7 +1818,8 @@ void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
 void FTelperionDefaultMaterials::RegisterCookedDefaults(
     UTexture2D* InIdentityTex,
     UMaterialInterface* InBarkMat,
-    UMaterialInterface* InFoliageMat
+    UMaterialInterface* InFoliageMat,
+    UMaterialInterface* InFoliageRtMat
 )
 {
     auto ShouldUpgrade = [](const UObject* Current, const UObject* Candidate) -> bool
@@ -1564,6 +1842,10 @@ void FTelperionDefaultMaterials::RegisterCookedDefaults(
     {
         GDefaultFoliageMaterial.Reset(InFoliageMat);
     }
+    if (ShouldUpgrade(GDefaultFoliageRtMaterial.Get(), InFoliageRtMat))
+    {
+        GDefaultFoliageRtMaterial.Reset(InFoliageRtMat);
+    }
 }
 
 UTexture2D* FTelperionDefaultMaterials::LoadPackagedIdentityPoseTexture()
@@ -1581,6 +1863,11 @@ UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultFoliageMateri
 {
     UMaterialInterface* Mat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageAssetPath, GameDefaultFoliageAssetPath);
     return IsCurrentPathBFoliageMaterial(Mat) ? Mat : nullptr;
+}
+
+UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultFoliageRtMaterial()
+{
+    return LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageRtAssetPath, GameDefaultFoliageRtAssetPath);
 }
 
 UTexture2D* FTelperionDefaultMaterials::GetIdentityPoseTexture()
@@ -1614,13 +1901,8 @@ UTexture2D* FTelperionDefaultMaterials::GetIdentityPoseTexture()
                     FTexture2DMipMap& Mip = PlatformData->Mips[0];
                     if (void* Data = Mip.BulkData.Lock(LOCK_READ_WRITE))
                     {
-                        const float IdentityPixels[PoseTextureRows * 4] = {
-                            0.0f, 0.0f, 0.0f, 0.0f,
-                            0.0f, 0.0f, 0.0f, 0.0f,
-                            0.0f, 0.0f, 0.0f, 1.0f,
-                            0.0f, 0.0f, 1.0f, 0.0f,
-                            0.0f, 0.0f, 0.0f, 0.0f
-                        };
+                        float IdentityPixels[PoseTextureRows * 4];
+                        FillIdentityPosePixels(IdentityPixels);
                         FMemory::Memcpy(Data, IdentityPixels, sizeof(IdentityPixels));
                         Mip.BulkData.Unlock();
                     }
@@ -1647,6 +1929,7 @@ FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeBarkAtlases(
             {
                 Out.AtlasA = Found->AtlasA.Get();
                 Out.AtlasB = Found->AtlasB.Get();
+                Out.AlphaCoverage = Found->AlphaCoverage;
                 return Out;
             }
         }
@@ -1703,6 +1986,7 @@ FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeLeafAtlases(
             {
                 Out.AtlasA = Found->AtlasA.Get();
                 Out.AtlasB = Found->AtlasB.Get();
+                Out.AlphaCoverage = Found->AlphaCoverage;
                 return Out;
             }
         }
@@ -1726,6 +2010,30 @@ FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeLeafAtlases(
         return Out;
     }
 
+    float ComputedCoverage = 1.0f;
+    if (View.atlas_b && View.edge > 0u && View.total_bytes >= View.edge * View.edge * 4u)
+    {
+        const uint32 Stride = FMath::Max(1u, View.edge / 256u);
+        uint64 Inside = 0u;
+        uint64 Total = 0u;
+        for (uint32 y = 0u; y < View.edge; y += Stride)
+        {
+            const uint8* Row = View.atlas_b + static_cast<size_t>(y) * View.edge * 4u;
+            for (uint32 x = 0u; x < View.edge; x += Stride)
+            {
+                if (Row[static_cast<size_t>(x) * 4u + 2u] >= 128u)
+                {
+                    ++Inside;
+                }
+                ++Total;
+            }
+        }
+        if (Total > 0u)
+        {
+            ComputedCoverage = FMath::Clamp(static_cast<float>(Inside) / static_cast<float>(Total), 0.15f, 1.0f);
+        }
+    }
+
     UTexture2D* TexA = CreateRuntimeLinearMipAtlas(
         View.edge, View.mip_count, View.atlas_a, View.total_bytes, TA_Clamp, TEXT("TelperionLeafAtlasA"));
     UTexture2D* TexB = CreateRuntimeLinearMipAtlas(
@@ -1737,10 +2045,12 @@ FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeLeafAtlases(
         FCachedAtlasEntry& Entry = GLeafAtlasCache.FindOrAdd(Key);
         Entry.AtlasA = TexA;
         Entry.AtlasB = TexB;
+        Entry.AlphaCoverage = ComputedCoverage;
         Out.AtlasA = TexA;
         Out.AtlasB = TexB;
-        UE_LOG(LogTelperion, Log, TEXT("Synthesized runtime Path B leaf atlas (%ux%u, %u mips, hash=0x%016llx)."),
-            View.edge, View.edge, View.mip_count, static_cast<unsigned long long>(Key));
+        Out.AlphaCoverage = ComputedCoverage;
+        UE_LOG(LogTelperion, Log, TEXT("Synthesized runtime Path B leaf atlas (%ux%u, %u mips, cov=%.3f, hash=0x%016llx)."),
+            View.edge, View.edge, View.mip_count, ComputedCoverage, static_cast<unsigned long long>(Key));
     }
     return Out;
 }
@@ -1785,10 +2095,31 @@ UMaterialInterface* FTelperionDefaultMaterials::GetDefaultFoliageMaterial()
     return GDefaultFoliageMaterial.Get();
 }
 
+UMaterialInterface* FTelperionDefaultMaterials::GetDefaultFoliageRtMaterial()
+{
+    if (!GDefaultFoliageRtMaterial.IsValid())
+    {
+        if (UMaterialInterface* PackagedMat = LoadPackagedDefaultFoliageRtMaterial())
+        {
+            GDefaultFoliageRtMaterial.Reset(PackagedMat);
+            return GDefaultFoliageRtMaterial.Get();
+        }
+#if WITH_EDITOR
+        UMaterial* Mat = NewObject<UMaterial>(GetTransientPackage(), TEXT("M_TelperionDefaultFoliageRt"), RF_Transient);
+        PopulateDefaultFoliageRtMaterial(Mat);
+        GDefaultFoliageRtMaterial.Reset(Mat);
+#else
+        return GetDefaultFoliageMaterial();
+#endif
+    }
+    return GDefaultFoliageRtMaterial.Get();
+}
+
 void FTelperionDefaultMaterials::Shutdown()
 {
     GLeafAtlasCache.Empty();
     GBarkAtlasCache.Empty();
+    GDefaultFoliageRtMaterial.Reset();
     GDefaultFoliageMaterial.Reset();
     GDefaultBarkMaterial.Reset();
     GIdentityPoseTexture.Reset();
