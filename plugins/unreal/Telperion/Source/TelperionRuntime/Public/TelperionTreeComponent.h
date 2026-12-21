@@ -88,6 +88,14 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Phenology", meta = (ClampMin = "0.001", ClampMax = "1.0"))
     float SeasonFraction = 1.0f;
 
+    /** Animate successive years on the GPU when FinalizeGrowthMesh swaps meshes. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Growth")
+    bool bEnableIntraYearGrowthTransition = false;
+
+    /** Set the current transition fraction. One shows the complete committed tree. */
+    UFUNCTION(BlueprintCallable, Category = "Telperion|Growth")
+    void SetGrowthProgress(float Progress);
+
     /** Optional custom Substrate/Lumen materials for bark, leaves, and flowers. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Materials")
     TObjectPtr<UMaterialInterface> BarkMaterial = nullptr;
@@ -299,7 +307,13 @@ private:
     void EnsureRenderSubcomponents();
     bool RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge);
     bool RebuildMeshAndSolver(bool bPreserveDamage = true, bool bFastGrowthStep = false);
-    void PopulateVisualComponentsFromMesh(bool bFastGrowthStep = false);
+    void PopulateVisualComponentsFromMesh(bool bFastGrowthStep = false,
+        struct FTelperionGrowthTransition* Transition = nullptr);
+    uint32 MeshAge = 0;
+    bool bGrowthTransitionActive = false;
+    float GrowthFold = 0.f;
+    int32 GrowthLeafIndex = INDEX_NONE;
+    int32 GrowthBarkIndex = INDEX_NONE;
     void BuildElementStaticMeshes(const TelperionElementView& LeafView, const TelperionElementView& OrganView);
     UStaticMesh* CreateRuntimeStaticMesh(
         const TelperionElementView& View,

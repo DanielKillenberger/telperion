@@ -1,0 +1,17 @@
+#pragma once
+
+// All rings in this year's shoot and its opening leaves travel from one bud.
+float TelperionShootFold(float fold)
+{
+    return smoothstep(0.0, 1.0, 1.0 - smoothstep(0.0, 0.85, 1.0 - fold));
+}
+
+float TelperionGrowthScale(float cohort, float fold)
+{
+    if (fold <= 0.0001) return cohort < -0.001 ? 0.0 : 1.0;
+    if (abs(cohort) <= 0.001) return 1.0;
+    float stagger = saturate(abs(cohort));
+    float start = 0.22 + 0.23 * stagger;
+    if (cohort < 0.0) return 1.0 - smoothstep(start, start + 0.55, 1.0 - fold);
+    return sqrt(sqrt(smoothstep(0.08 * stagger, 0.92 + 0.08 * stagger, 1.0 - fold)));
+}

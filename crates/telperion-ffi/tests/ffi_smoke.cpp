@@ -424,6 +424,29 @@ int main() {
     std::printf("[1/7] Growth & Mesh OK: age=%u, wood_verts=%u, leaves=%u, capsules=%u\n",
                 age, wood.vertex_count, foliage.leaf_count, colliders.count);
 
+    TelperionMesh* seasonal = nullptr;
+    CHECK(telperion_session_build_seasonal_mesh(session, 14.0, 0.f, 1.f, 0u, &seasonal) == TELPERION_OK,
+          "build full summer cohorts");
+    TelperionWoodGrowthView shoots{};
+    TelperionFoliageGrowthView leaves{};
+    TelperionWoodView sw{};
+    TelperionFoliageView sf{};
+    CHECK(telperion_mesh_wood(seasonal, &sw) == TELPERION_OK &&
+          telperion_mesh_wood_growth(seasonal, &shoots) == TELPERION_OK &&
+          shoots.vertex_count == sw.vertex_count && shoots.vertex_count, "one delta per wood vertex");
+    CHECK(telperion_mesh_foliage(seasonal, &sf) == TELPERION_OK &&
+          telperion_mesh_foliage_growth(seasonal, &leaves) == TELPERION_OK &&
+          leaves.leaf_count == sf.leaf_count && leaves.leaf_count, "one botanical key per summer leaf");
+    for (uint32_t i = 0; i < shoots.vertex_count * 3; ++i)
+        CHECK(std::isfinite(shoots.collapse_deltas[i]), "finite shoot delta");
+    for (uint32_t i = 0; i < leaves.leaf_count; ++i) {
+        CHECK(leaves.keys && leaves.is_new_flush[i] <= 1 && leaves.emergence_order[i] >= 0.f &&
+              leaves.emergence_order[i] <= 1.f, "valid flush metadata");
+        for (uint32_t j = 0; j < 3; ++j)
+            CHECK(std::isfinite(leaves.bud_origins[3*i+j]), "finite bud origin");
+    }
+    telperion_mesh_free(seasonal);
+
     // 2. Multi-hit axe strikes using REAL curve cross-section radius via telperion_wind_limb_sample.
     TelperionWindSolver* solver = nullptr;
     TelperionWindSolver* intact_twin = nullptr;

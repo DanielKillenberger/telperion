@@ -351,6 +351,23 @@ pub(crate) fn from_tree(
     request: Request,
     started: f64,
 ) -> Result<Outputs> {
+    from_tree_tracking(
+        family,
+        tree,
+        request,
+        started,
+        #[cfg(feature = "geometry")]
+        None,
+    )
+}
+
+pub(crate) fn from_tree_tracking(
+    family: &Family,
+    tree: &mut Tree,
+    request: Request,
+    started: f64,
+    #[cfg(feature = "geometry")] growth: Option<&mut crate::mesh::GrowthMetadata>,
+) -> Result<Outputs> {
     request.detail.validate()?;
     crate::memory::stage::at(crate::memory::stage::CLOTHE);
     let inputs = Inputs::grown(family, tree);
@@ -381,6 +398,9 @@ pub(crate) fn from_tree(
     fitted(tree);
     // The skeleton's time keeps the clothing it always held.
     let grown = (request.clock)();
+    #[cfg(feature = "geometry")]
+    let mut outputs = drawn::outputs(tree, &inputs, request, growth)?;
+    #[cfg(not(feature = "geometry"))]
     let mut outputs = outputs(tree, &inputs, request)?;
     outputs.stages.skeleton_ms = grown - started;
     outputs.stages.total_ms = (request.clock)() - started;
@@ -411,7 +431,7 @@ fn fitted(tree: &mut Tree) {
 /// reads the drawn tree, are refused there by name.
 pub(crate) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<Outputs> {
     #[cfg(feature = "geometry")]
-    return drawn::outputs(tree, inputs, request);
+    return drawn::outputs(tree, inputs, request, None);
     #[cfg(not(feature = "geometry"))]
     planned::outputs(tree, inputs, request)
 }
@@ -442,6 +462,8 @@ pub(crate) use {
 mod drawn;
 #[cfg(feature = "geometry")]
 pub mod executor;
+#[cfg(feature = "geometry")]
+pub(crate) mod growth;
 mod input;
 pub mod measures;
 #[cfg(not(feature = "geometry"))]

@@ -25,7 +25,14 @@ pub(super) fn needs_axils(tree: &Tree, inputs: &Inputs, request: Request) -> boo
 }
 
 /// Stages 3 and 4 with the wood and the leaves compiled in.
-pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<Outputs> {
+pub(super) fn outputs(
+    tree: &Tree,
+    inputs: &Inputs,
+    request: Request,
+    tracking: Option<&mut crate::mesh::GrowthMetadata>,
+) -> Result<Outputs> {
+    let mut growth = tracking.filter(|_| !cfg!(target_arch = "wasm32"));
+    let keys = growth.as_mut().map(|g| &mut g.leaf_keys);
     let (surface, leaf) = (&inputs.surface, &inputs.leaves);
     let twig = inputs.plan.twig.as_ref().ok().copied();
     // Leaves are placed for their own sake alone; placed with surface
@@ -86,11 +93,12 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
                         twig,
                         seat,
                         Some(&mut buds),
+                        keys,
                     );
                     prepared.axils = buds;
                     (placed, stage::field(tree, inputs, request, &prepared))
                 }
-                Ok(seat) => leaves_and_field(tree, inputs, request, &prepared, twig, seat),
+                Ok(seat) => leaves_and_field(tree, inputs, request, &prepared, twig, seat, keys),
                 Err(error) => (Err(error), Ok(None)),
             };
             Ok((prepared, made))
@@ -182,6 +190,14 @@ pub(super) fn outputs(tree: &Tree, inputs: &Inputs, request: Request) -> Result<
         .as_ref()
         .filter(|_| request.leaves)
         .map(|(_, _, owners)| owners.as_slice());
+    if let (Some(g), Some((curve, runs)), Some((leaves, _, owners)), Some(mesh)) = (
+        growth,
+        traced_curve.as_ref(),
+        leaves.as_ref(),
+        wood.as_ref(),
+    ) {
+        g.finish(tree, curve, runs, &leaves.instances, owners, mesh.along);
+    }
     let motion = if request.motion {
         match traced_curve.as_ref() {
             Some((c, node_to_run)) => Some(crate::motion::hierarchy_from_curve(
@@ -350,6 +366,7 @@ pub(super) fn leaves_and_field(
     prepared: &Prepared,
     twig: Option<TwigPlacement>,
     seat: Seat,
+    keys: Option<&mut Vec<u64>>,
 ) -> (
     Result<TimedLeaves>,
     Result<Option<(Grid, f64, Option<Instances>)>>,
@@ -357,7 +374,7 @@ pub(super) fn leaves_and_field(
     let both_run = prepared.reference.is_some() && prepared.leaf_plan.is_some();
     both(
         request.schedule == Schedule::Concurrent && both_run,
-        || leaves(tree, inputs, request, prepared, twig, seat, None),
+        || leaves(tree, inputs, request, prepared, twig, seat, None, keys),
         || stage::field(tree, inputs, request, prepared),
     )
 }
@@ -373,6 +390,7 @@ pub(super) fn carried_sprays(
     owners: Option<&mut Vec<u32>>,
     coverage: Option<&mut [f32]>,
     axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
+    keys: Option<&mut Vec<u64>>,
 ) -> Result<Instances> {
     let p = &input.canopy;
     super::grow::place_carried_sprays(
@@ -399,6 +417,7 @@ pub(super) fn carried_sprays(
         owners,
         coverage,
         axils,
+        keys,
     )
 }
 
@@ -413,7 +432,10 @@ fn leaves(
     twig: Option<TwigPlacement>,
     seat: Seat,
     axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
+    keys: Option<&mut Vec<u64>>,
 ) -> Result<TimedLeaves> {
+    // Keep native key generation out of Wasm even when leaves is not inlined.
+    let mut keys = keys.filter(|_| !cfg!(target_arch = "wasm32"));
     let (Some(reference), Some(element)) = (prepared.reference, prepared.element.as_ref()) else {
         return Ok(None);
     };
@@ -449,6 +471,7 @@ fn leaves(
                 record_owners.then_some(&mut cauline_owners),
                 None,
                 axils,
+                keys.as_deref_mut(),
             )?
         } else {
             Instances::new(reference)
@@ -508,7 +531,10 @@ fn leaves(
     drop(own);
     // Every prefix of the leaves covers the whole crown (fn-389 R2); the
     // organs keep their own order, which their rachises read.
-    foliage::order_prefix(&mut placed, record_owners.then_some(&mut owners))?;
+    if let Some(k) = keys.as_mut() {
+        crate::mesh::GrowthMetadata::extend_keys(tree, k, &owners);
+    }
+    foliage::order_with_keys(&mut placed, record_owners.then_some(&mut owners), keys)?;
     // A crown with no carried sprays keeps its detail's prefix of that order.
     if tree.carried.is_none() {
         foliage::truncate_prefix(&mut placed, record_owners.then_some(&mut owners), prefix);
@@ -673,9 +699,10 @@ mod motion_provenance_tests {
             tree.carried.as_mut().unwrap().season_leaf_keep = keep;
             clothe(&mut tree, &inputs, request).unwrap();
             let plan = stage::prepare(&tree, &inputs.plan, request, true).unwrap();
-            let (_, _, owners) = leaves(&tree, &inputs, request, &plan, None, Seat::Free, None)
-                .unwrap()
-                .unwrap();
+            let (_, _, owners) =
+                leaves(&tree, &inputs, request, &plan, None, Seat::Free, None, None)
+                    .unwrap()
+                    .unwrap();
             let mut seated = vec![false; tree.nodes.len()];
             for i in owners {
                 seated[i as usize] = true;

@@ -7,6 +7,7 @@ use crate::{
     surface::{Bounds, SurfaceMesh},
     Error, Result,
 };
+pub use pipeline::growth::GrowthMetadata;
 pub use pipeline::Detail;
 
 /// One element mesh drawn once per instance matrix.
@@ -308,6 +309,7 @@ impl GrowthSession {
         &self,
         season: pipeline::grow::SeasonPose,
         detail: pipeline::Detail,
+        owners: Option<&mut Vec<u32>>,
     ) -> Result<(Family, crate::tree::Tree)> {
         let committed = self.inner.committed();
         let mut family_at = self.family.clone();
@@ -326,6 +328,7 @@ impl GrowthSession {
             season,
             self.inner.committed_external_canopies(),
             self.inner.committed_occluders(),
+            owners,
         )?;
         Ok((family_at, tree))
     }
@@ -336,7 +339,7 @@ impl GrowthSession {
         season: pipeline::grow::SeasonPose,
         detail: pipeline::Detail,
     ) -> Result<TreeMesh> {
-        let (family_at, mut tree) = self.tree_at_season(season, detail)?;
+        let (family_at, mut tree) = self.tree_at_season(season, detail, None)?;
         let request = pipeline::Request {
             season: Some(family_at.bloom.phase(at)),
             detail,
@@ -356,7 +359,7 @@ impl GrowthSession {
         detail.validate()?;
         validate_wood_radial_cap(wood_radial_cap)?;
         let season = self.season_at(at)?;
-        let (family_at, mut tree) = self.tree_at_season(season, detail)?;
+        let (family_at, mut tree) = self.tree_at_season(season, detail, None)?;
         let request = pipeline::Request {
             season: Some(family_at.bloom.phase(at)),
             motion: true,
@@ -381,11 +384,55 @@ impl GrowthSession {
         detail: pipeline::Detail,
         wood_radial_cap: Option<u32>,
     ) -> Result<(TreeMesh, crate::motion::MotionHierarchy, Vec<f32>)> {
+        self.full_phenology(at, detail, wood_radial_cap, None)
+    }
+
+    /// As full phenology, with stable leaf identities and new shoot origins.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn mesh_with_growth(
+        &self,
+        at: f64,
+        detail: pipeline::Detail,
+        wood_radial_cap: Option<u32>,
+    ) -> Result<(
+        TreeMesh,
+        crate::motion::MotionHierarchy,
+        Vec<f32>,
+        GrowthMetadata,
+    )> {
+        let mut growth = GrowthMetadata::default();
+        let (mesh, rig, draws) =
+            self.full_phenology(at, detail, wood_radial_cap, Some(&mut growth))?;
+        Ok((mesh, rig, draws, growth))
+    }
+
+    fn full_phenology(
+        &self,
+        at: f64,
+        detail: pipeline::Detail,
+        wood_radial_cap: Option<u32>,
+        mut growth: Option<&mut GrowthMetadata>,
+    ) -> Result<(TreeMesh, crate::motion::MotionHierarchy, Vec<f32>)> {
         detail.validate()?;
         validate_wood_radial_cap(wood_radial_cap)?;
         self.validate_at(at)?;
-        let (family_at, mut tree) =
-            self.tree_at_season(pipeline::grow::SeasonPose::summer(), detail)?;
+        let mut owners = Vec::new();
+        let (family_at, mut tree) = self.tree_at_season(
+            pipeline::grow::SeasonPose::summer(),
+            detail,
+            growth.is_some().then_some(&mut owners),
+        )?;
+        if let Some(g) = growth.as_mut() {
+            let segs = &self.inner.arena().segs;
+            g.new_nodes = owners
+                .iter()
+                .map(|&i| {
+                    segs.get(i as usize).is_some_and(|s| {
+                        s.parent != u32::MAX && u32::from(s.birth_year) == self.committed()
+                    })
+                })
+                .collect();
+        }
         let has_bloom = (!tree.blooms.is_empty() || !tree.wood_blooms.is_empty())
             && family_at.bloom.lasts > 0.0;
         let bloom_season = if has_bloom {
@@ -401,7 +448,8 @@ impl GrowthSession {
             full_bloom_phenology: has_bloom,
             ..pipeline::Request::mesh()
         };
-        let mut outputs = pipeline::from_tree(&family_at, &mut tree, request, 0.0)?;
+        let mut outputs =
+            pipeline::from_tree_tracking(&family_at, &mut tree, request, 0.0, growth)?;
         let missing = Error::InvalidInput("rigged mesh needs its motion hierarchy");
         let rig = outputs.motion.take().ok_or(missing)?;
         let opening_draws = std::mem::take(&mut outputs.organ_opening_draws);

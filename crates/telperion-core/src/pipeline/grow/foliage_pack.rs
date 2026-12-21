@@ -468,6 +468,7 @@ pub fn place_carried_sprays(
     mut owners: Option<&mut Vec<u32>>,
     mut coverage: Option<&mut [f32]>,
     mut axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
+    mut keys: Option<&mut Vec<u64>>,
 ) -> Result<Instances> {
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
         return Ok(Instances::new(reference));
@@ -1102,6 +1103,9 @@ pub fn place_carried_sprays(
             }
             if let Some(ref mut v) = owners {
                 v.push(sp.node);
+            }
+            if let Some(v) = keys.as_mut() {
+                v.push(k);
             }
         }
     }

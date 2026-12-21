@@ -187,7 +187,7 @@ fn branch_heads_have_independent_arms_and_keep_their_support_over_winter() {
             }
             for age in [summer - 0.5, summer] {
                 let (_, tree) = session
-                    .tree_at_season(session.season_at(age).unwrap(), Detail::FULL)
+                    .tree_at_season(session.season_at(age).unwrap(), Detail::FULL, None)
                     .unwrap();
                 let mut arms = std::collections::HashSet::new();
                 for &(tip, first, _) in &tree.branch_crowns {
@@ -204,7 +204,7 @@ fn branch_heads_have_independent_arms_and_keep_their_support_over_winter() {
         // Isolate the recruited tips from supports already retained for
         // cauline sprays. Compare the very same wood at a high detail floor.
         let (_, mut tree) = session
-            .tree_at_season(session.season_at(19.).unwrap(), Detail::FULL)
+            .tree_at_season(session.season_at(19.).unwrap(), Detail::FULL, None)
             .unwrap();
         tree.carried = None;
         let count = |tree: &mut crate::tree::Tree| {

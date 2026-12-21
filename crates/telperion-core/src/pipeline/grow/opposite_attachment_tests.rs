@@ -1554,6 +1554,7 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         Some(&mut owners0),
         None,
         None,
+        None,
     )
     .unwrap();
     let inst_eps = place_carried_sprays(
@@ -1573,6 +1574,7 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         (0., 0.),
         (0., 0.15),
         Some(&mut owners_eps),
+        None,
         None,
         None,
     )

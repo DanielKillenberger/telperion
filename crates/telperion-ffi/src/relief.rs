@@ -28,6 +28,7 @@ const RELIEF_BAKE_EDGE: u32 = 256;
 const RELIEF_AXIAL_STEP_M: f64 = 0.075;
 
 pub(crate) struct OwnedWoodBuffers {
+    pub collapse_deltas: Vec<[f32; 3]>,
     pub positions: Vec<f32>,
     pub normals: Vec<f32>,
     pub tangents: Vec<f32>,
@@ -157,6 +158,7 @@ pub(crate) fn finalize_wood_buffers(
     curve: &Curve,
     along_max: f32,
     mat: &MaterialParams,
+    growth: Option<&telperion_core::mesh::GrowthMetadata>,
 ) -> OwnedWoodBuffers {
     let raw_v = positions.len() / 3;
     // Populate dual-chart parent collar contacts for all welded runs (branches & primary roots)
@@ -271,7 +273,19 @@ pub(crate) fn finalize_wood_buffers(
         // velvet moss & damp humus weathering (maturation is carried in UV1.x).
         colors.extend_from_slice(&[rgb[0] * tint, rgb[1] * tint, rgb[2] * tint, valley_vec[v]]);
     }
+    // Resolve after UV seam splits and relief remeshing, while each final
+    // vertex still has its botanical run and axial coordinate.
+    let collapse_deltas = growth.map_or_else(Vec::new, |g| {
+        positions
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .enumerate()
+            .map(|(v, &pos)| g.collapse_delta(run_ids[v], coords[v * 2], pos))
+            .collect()
+    });
     OwnedWoodBuffers {
+        collapse_deltas,
         positions,
         normals,
         tangents,
@@ -300,6 +314,7 @@ pub(crate) fn build_lod0_relief_wood(
     mat: &MaterialParams,
     bark_bake_inputs: &BarkBakeInputs,
     along_max: f32,
+    growth: Option<&telperion_core::mesh::GrowthMetadata>,
 ) -> Option<OwnedWoodBuffers> {
     let ridge_m = mat.ridge_scale as f32;
     let papery = effective_papery(mat);
@@ -686,5 +701,6 @@ pub(crate) fn build_lod0_relief_wood(
         curve,
         along_max,
         mat,
+        growth,
     ))
 }

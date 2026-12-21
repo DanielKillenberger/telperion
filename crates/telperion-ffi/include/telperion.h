@@ -470,6 +470,25 @@ TelperionStatus telperion_session_build_seasonal_mesh(
     TelperionMesh** out_mesh
 );
 
+/* Seasonal mesh sidecars borrowed for the mesh lifetime. Non-seasonal
+ * builds (and missing coarse LODs) return zero counts and null pointers. */
+typedef struct TelperionFoliageGrowthView {
+    uint32_t leaf_count;
+    const uint64_t* keys;
+    const float* bud_origins; /* xyz metres per leaf, in foliage view order */
+    const uint8_t* is_new_flush;
+    const float* emergence_order;
+} TelperionFoliageGrowthView;
+
+typedef struct TelperionWoodGrowthView {
+    uint32_t vertex_count;
+    const float* collapse_deltas; /* xyz metres per vertex in the matching view */
+} TelperionWoodGrowthView;
+
+TelperionStatus telperion_mesh_foliage_growth(const TelperionMesh* mesh, TelperionFoliageGrowthView* out_view);
+TelperionStatus telperion_mesh_wood_growth(const TelperionMesh* mesh, TelperionWoodGrowthView* out_view);
+TelperionStatus telperion_mesh_wood_coarse_growth(const TelperionMesh* mesh, TelperionWoodGrowthView* out_view);
+
 /* ---- Mesh, foliage & collider buffer views ---- */
 void telperion_mesh_free(TelperionMesh* mesh);
 TelperionStatus telperion_mesh_wood(const TelperionMesh* mesh, TelperionWoodView* out_wood);
