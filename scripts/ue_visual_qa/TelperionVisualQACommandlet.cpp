@@ -178,6 +178,30 @@ namespace
                 }
             }
         }
+        // A branch straddling the travel axis must not span the sphere
+        // even when both of its vertices are individually clear.
+        FVector Edge[2];
+        for (int32 Side = 0; Side < 2; ++Side)
+        {
+            Tree.SetCustomWindContacts({});
+            TelperionContact Directed{};
+            Directed.radius = 0.88f;
+            Directed.push[0] = 1;
+            Directed.push[2] = 1;
+            for (double X : {-6.8, 0.0})
+            {
+                TelperionCoords::PositionToTelperion(Pivot + FVector(X, Side ? -1 : 1, 0), Directed.center);
+                Tree.SetCustomWindContacts({Directed}, {0.35f});
+            }
+            Edge[Side] = Tree.EvaluateDeformedPointLocal(0, Rest);
+            if (!CheckGpuPivot(Tree, Pivot, Edge[Side], 1)) return false;
+        }
+        if ((Edge[1] - Edge[0]).Size() > 6.0)
+        {
+            UE_LOG(LogTelperionVisualQA, Error, TEXT("Split branch edge %.4f"), (Edge[1] - Edge[0]).Size());
+            return false;
+        }
+
         TelperionContact A{}, B{};
         A.radius = B.radius = 0.88f;
         A.push[2] = B.push[2] = 1;

@@ -25,14 +25,21 @@ float3 TelperionClearance(float3 pointUE, float3 centerUE, float radiusCm, float
     float strength = length(sweep);
     float w = min(1.0f, strength * 3.0f);
     w = w * w * (3.0f - 2.0f * w);
-    // A lateral push opposing this shoulder would reverse the normal
-    // mid-stroke. Use it only for alignment or to break a centerline tie.
-    float3 directed = sweep / max(strength, 0.0001f);
-    if (span <= 0.001f && strength > 0.0001f) shoulder = directed;
-    w *= max(0.0f, dot(shoulder, directed));
-    float3 side = shoulder * (1.0f - w) + directed * w;
     float inward = max(0.0f, depth);
-    float3 outward = gap + side * (inward * inward / radiusCm);
+    float bend = inward * inward / radiusCm;
+    // Turn along the transverse arc without shortening the transverse
+    // vector. Near the axis the whole tube follows the directed shoulder.
+    // The half-way control keeps even opposite directions from cancelling.
+    float3 outward = gap + shoulder * bend;
+    if (strength > 0.0001f && bend > 0.0f) {
+        float3 directed = sweep / strength;
+        float opposite = max(0.0f, -dot(shoulder, directed));
+        float3 mid = normalize(shoulder + directed + cross(travel, directed) * opposite);
+        float t = w * bend / (span + bend);
+        float u = 1.0f - t;
+        shoulder = normalize(shoulder * (u * u) + mid * (2.0f * t * u) + directed * (t * t));
+        outward = travel * dot(travel, gap) + shoulder * (span + bend);
+    }
     float n = length(outward);
     return centerUE + (n > 0.0001f ? outward / n : shoulder) * (d + correction);
 }
