@@ -1,11 +1,13 @@
 //! Presets and the flat 460-float parameter buffer in catalogue order.
 
 use crate::{ffi_guard, ffi_value, map_core_error, FfiResult, TelperionStatus};
+use serde_json::Value;
 use std::ffi::{c_char, CStr, CString};
 use std::sync::OnceLock;
 use telperion_core::{
     blend,
     catalogue::{self, Kind},
+    params,
     presets::{by_identity, CATALOGUE},
     Family,
 };
@@ -94,6 +96,98 @@ pub(crate) fn family_from_params(params: &[f32]) -> FfiResult<Family> {
         entry.put(&mut family, decoded);
     }
     family.validate().map_err(map_core_error)?;
+    Ok(family)
+}
+
+/// Where an exported document keeps its family: `family` in a Studio, `tune` or
+/// MCP export and a Library submission, `family_json` in a Library entry.
+const FAMILY_FIELDS: [&str; 2] = ["family", "family_json"];
+
+/// What those documents state beside the family, apart from the `seed` and `age`
+/// that repeat its own: `Payload` in `apps/studio/fit/tools.ts`, `submission` in
+/// `library/schema.ts` and the `trees` row in `migrations/0001_init.sql`.
+const DESCRIPTIVE_FIELDS: [&str; 23] = [
+    "author",
+    "common_name",
+    "core_version",
+    "created_at",
+    "id",
+    "licence",
+    "metrics",
+    "metrics_json",
+    "ok",
+    "params_revision",
+    "provenance",
+    "provenance_json",
+    "schema_revision",
+    "scientific_name",
+    "slug",
+    "status",
+    "summary",
+    "tags",
+    "tags_json",
+    "thumb_bytes",
+    "thumb_key",
+    "tier",
+    "updated_at",
+];
+
+fn refused<T>(why: String) -> FfiResult<T> {
+    Err((TelperionStatus::ErrInvalidArg, why))
+}
+
+/// The first path `rows` states that the catalogue does not hold: core refuses
+/// an unknown parameter without saying which one it was.
+fn unknown_path(rows: &Value, at: &str) -> Option<String> {
+    rows.as_object()?.iter().find_map(|(key, value)| {
+        let path = format!("{at}/{key}");
+        if path == "/space" || catalogue::entries().any(|e| e.path() == path) {
+            return None;
+        }
+        let group = format!("{path}/");
+        if catalogue::entries().any(|e| e.path().starts_with(&group)) {
+            return unknown_path(value, &path);
+        }
+        Some(path)
+    })
+}
+
+/// The family a JSON document states, bare or in one of the envelopes above.
+fn family_from_json(text: &str) -> FfiResult<Family> {
+    let document: Value = match serde_json::from_str(text) {
+        Ok(document) => document,
+        Err(err) => return refused(format!("malformed family JSON: {err}")),
+    };
+    let field = FAMILY_FIELDS
+        .into_iter()
+        .find(|field| document.get(field).is_some());
+    let rows = field.map_or(&document, |field| &document[field]);
+    if rows.as_object().is_some_and(|rows| rows.is_empty()) {
+        return refused("family JSON states no parameters".into());
+    }
+    let family = params::parse(rows).map_err(|err| {
+        let (status, why) = map_core_error(err);
+        match unknown_path(rows, "") {
+            Some(path) => (status, format!("{why} ({path})")),
+            None => (status, why),
+        }
+    })?;
+    let Some(field) = field else {
+        return Ok(family);
+    };
+    for (key, stated) in document.as_object().into_iter().flatten() {
+        let own = match key.as_str() {
+            "seed" => f64::from(family.skeleton.seed),
+            "age" => family.age,
+            key if key == field || DESCRIPTIVE_FIELDS.contains(&key) => continue,
+            _ => return refused(format!("unknown field \"{key}\" beside \"{field}\"")),
+        };
+        if stated.as_f64() != Some(own) {
+            return refused(format!(
+                "\"{key}\" is {stated} beside a \"{field}\" that states {own}"
+            ));
+        }
+    }
     Ok(family)
 }
 
@@ -203,6 +297,50 @@ pub unsafe extern "C" fn telperion_params_default(
         let family = Family::default();
         let out = unsafe { std::slice::from_raw_parts_mut(out_params, len as usize) };
         write_family_params(&family, out)
+    })
+}
+
+/// # Safety
+/// `json_utf8` must be null or a valid NUL-terminated string; `out_params` must be
+/// null or point to `len` writable `f32` elements; `out_seed` and `out_age_years`
+/// must each be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_params_from_json(
+    json_utf8: *const c_char,
+    out_params: *mut f32,
+    len: u32,
+    out_seed: *mut u32,
+    out_age_years: *mut u32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if json_utf8.is_null() || out_params.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "json_utf8 or out_params is null".into(),
+            ));
+        }
+        let Ok(text) = unsafe { CStr::from_ptr(json_utf8) }.to_str() else {
+            return refused("json_utf8 is not valid UTF-8".into());
+        };
+        let family = family_from_json(text)?;
+        // A session is built from the flat rows, so they are judged as it judges them.
+        let mut rows = vec![0.0; param_count()];
+        write_family_params(&family, &mut rows)?;
+        family_from_params(&rows)?;
+        let out = unsafe { std::slice::from_raw_parts_mut(out_params, len as usize) };
+        write_family_params(&family, out)?;
+        if !out_seed.is_null() {
+            unsafe { *out_seed = family.skeleton.seed };
+        }
+        if !out_age_years.is_null() {
+            let whole = if family.age > 0.0 {
+                family.age.round().max(1.0)
+            } else {
+                0.0
+            };
+            unsafe { *out_age_years = whole as u32 };
+        }
+        Ok(())
     })
 }
 

@@ -447,6 +447,67 @@ int main() {
     }
     telperion_mesh_free(seasonal);
 
+    // 1b. A custom family no preset ships, from its JSON export to a grown, flowering tree.
+    {
+        const char* custom_json = R"({
+            "schema_revision": 1, "core_version": "0.1.0", "seed": 4000000007, "age": 12,
+            "family": {
+                "age": 12,
+                "skeleton": { "seed": 4000000007 },
+                "traits": { "form": { "apicalControl": 0.31, "lateralAngleTarget": 0.87 } },
+                "bloom": { "flowering": 0.8, "florets": 3, "petalLength": 0.021 },
+                "material": { "leafFrontRed": 0.13 }
+            },
+            "metrics": { "height": 5.1 }, "provenance": { "rows": {} }
+        })";
+        std::vector<float> custom_params(param_count);
+        std::vector<float> ordinary_params(param_count);
+        uint32_t json_seed = 0u;
+        uint32_t json_age = 0u;
+        CHECK(telperion_params_from_json(custom_json, custom_params.data(), param_count, &json_seed, &json_age) ==
+                  TELPERION_OK,
+              "parse custom family JSON");
+        CHECK(json_seed == 4000000007u && json_age == 12u, "exact JSON seed and age");
+        CHECK(telperion_preset_params_by_id("ordinary", ordinary_params.data(), param_count) == TELPERION_OK,
+              "load ordinary params");
+        uint32_t moved_rows = 0u;
+        for (uint32_t i = 0u; i < param_count; ++i) {
+            const bool both_unset = std::isnan(custom_params[i]) && std::isnan(ordinary_params[i]);
+            if (!both_unset && custom_params[i] != ordinary_params[i]) {
+                ++moved_rows;
+            }
+        }
+        CHECK(moved_rows == 8u, "exactly the JSON's rows differ from the ordinary family");
+
+        TelperionSession* custom_session = nullptr;
+        TelperionMesh* custom_mesh = nullptr;
+        TelperionWoodView custom_wood{};
+        TelperionFoliageView custom_foliage{};
+        CHECK(telperion_session_create(custom_params.data(), param_count, json_seed, json_age, &custom_session) ==
+                  TELPERION_OK,
+              "create custom-parameter session");
+        CHECK(telperion_session_step_year(custom_session, json_age, nullptr) == TELPERION_OK, "grow custom tree");
+        CHECK(telperion_session_build_mesh(custom_session, 12.0, 0.0f, 1.0f, 0u, &custom_mesh) == TELPERION_OK,
+              "build custom mesh");
+        CHECK(telperion_mesh_wood(custom_mesh, &custom_wood) == TELPERION_OK, "custom wood view");
+        CHECK(telperion_mesh_foliage(custom_mesh, &custom_foliage) == TELPERION_OK, "custom foliage view");
+        CHECK(custom_wood.vertex_count > 100u && custom_foliage.leaf_count > 0u && custom_foliage.organ_count > 0u,
+              "custom tree has wood, leaves and flowers");
+
+        const std::vector<float> loaded = custom_params;
+        CHECK(telperion_params_from_json(R"({"canopy": {"scater": 12}})", custom_params.data(), param_count,
+                                         nullptr, nullptr) == TELPERION_ERR_INVALID_ARG,
+              "refuse an unknown parameter");
+        CHECK(std::strstr(telperion_last_error(), "/canopy/scater") != nullptr, "refusal names the parameter");
+        CHECK(std::memcmp(custom_params.data(), loaded.data(), param_count * sizeof(float)) == 0,
+              "refusal leaves the parameters alone");
+        std::printf("[1b] Family JSON OK: seed=%u, age=%u, wood_verts=%u, leaves=%u, flowers=%u\n",
+                    json_seed, json_age, custom_wood.vertex_count, custom_foliage.leaf_count,
+                    custom_foliage.organ_count);
+        telperion_mesh_free(custom_mesh);
+        telperion_session_free(custom_session);
+    }
+
     // 2. Multi-hit axe strikes using REAL curve cross-section radius via telperion_wind_limb_sample.
     TelperionWindSolver* solver = nullptr;
     TelperionWindSolver* intact_twin = nullptr;

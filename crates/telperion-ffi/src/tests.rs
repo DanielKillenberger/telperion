@@ -1360,3 +1360,274 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
         }
     }
 }
+
+/// A family no preset ships: Yoshino cherry's rows with these laid over them.
+const CUSTOM_CHERRY: [(&str, f64); 6] = [
+    ("/traits/form/apicalControl", 0.31),
+    ("/traits/form/lateralAngleTarget", 0.87),
+    ("/bloom/florets", 3.0),
+    ("/bloom/petalLength", 0.021),
+    ("/material/leafFrontRed", 0.13),
+    ("/supernatural/bloom/petals", 7.0),
+];
+/// Past 2^24, where a float would round it.
+const CUSTOM_SEED: u32 = 4_000_000_007;
+
+fn custom_cherry_json() -> serde_json::Value {
+    let cherry = telperion_core::presets::by_identity("yoshino-cherry").unwrap();
+    let mut family = telperion_core::params::metadata(&cherry);
+    for (path, value) in CUSTOM_CHERRY {
+        *family.pointer_mut(path).expect(path) = value.into();
+    }
+    family["age"] = 9.into();
+    family["skeleton"]["seed"] = CUSTOM_SEED.into();
+    family
+}
+
+/// The status, parameters, seed and age a document loads as, over outputs that
+/// start as sentinels.
+fn load_family_json(text: &str) -> (TelperionStatus, Vec<f32>, u32, u32) {
+    let n = telperion_param_count();
+    let mut params = vec![-77.0f32; n as usize];
+    let (mut seed, mut age) = (77, 77);
+    let json = CString::new(text).unwrap();
+    let status = unsafe {
+        telperion_params_from_json(json.as_ptr(), params.as_mut_ptr(), n, &mut seed, &mut age)
+    };
+    (status, params, seed, age)
+}
+
+fn last_error() -> String {
+    let message = unsafe { CStr::from_ptr(telperion_last_error()) };
+    message.to_str().unwrap().to_owned()
+}
+
+/// Every wood position and foliage instance of the tree `params` grow, as bits.
+fn grown_bits(params: &[f32], seed: u32, age: u32) -> (Vec<u32>, Vec<u32>) {
+    unsafe {
+        let mut session: *mut TelperionSession = ptr::null_mut();
+        assert_eq!(
+            telperion_session_create(
+                params.as_ptr(),
+                params.len() as u32,
+                seed,
+                age,
+                &mut session
+            ),
+            TelperionStatus::Ok,
+            "{}",
+            last_error()
+        );
+        assert_eq!(
+            telperion_session_step_year(session, age, ptr::null_mut()),
+            TelperionStatus::Ok
+        );
+        let mut mesh: *mut TelperionMesh = ptr::null_mut();
+        assert_eq!(
+            telperion_session_build_mesh(session, f64::from(age), 0.0, 1.0, 0, &mut mesh),
+            TelperionStatus::Ok
+        );
+        let mut wood = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
+        let mut foliage = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();
+        assert_eq!(
+            telperion_mesh_wood(mesh, wood.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_mesh_foliage(mesh, foliage.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        let (wood, foliage) = (wood.assume_init(), foliage.assume_init());
+        let positions = std::slice::from_raw_parts(wood.positions, wood.vertex_count as usize * 3);
+        let instances = std::slice::from_raw_parts(foliage.instances, foliage.total_count as usize);
+        let grown = (
+            positions.iter().map(|v| v.to_bits()).collect(),
+            instances
+                .iter()
+                .flat_map(|i| i.transform.iter().chain(&i.color).map(|v| v.to_bits()))
+                .collect(),
+        );
+        telperion_mesh_free(mesh);
+        telperion_session_free(session);
+        grown
+    }
+}
+
+#[test]
+fn family_json_grows_the_same_tree_as_its_parameters_in_every_exported_shape() {
+    let n = telperion_param_count();
+    let row = |path: &str| {
+        telperion_core::catalogue::entries()
+            .position(|e| e.path() == path)
+            .unwrap()
+    };
+    let mut direct = vec![0.0f32; n as usize];
+    let cherry = CString::new("yoshino-cherry").unwrap();
+    unsafe {
+        assert_eq!(
+            telperion_preset_params_by_id(cherry.as_ptr(), direct.as_mut_ptr(), n),
+            TelperionStatus::Ok
+        );
+    }
+    let preset = direct.clone();
+    for (path, value) in CUSTOM_CHERRY {
+        direct[row(path)] = value as f32;
+    }
+    direct[row("/age")] = 9.0;
+    direct[row("/skeleton/seed")] = CUSTOM_SEED as f32;
+    assert!(
+        direct[row("/supernatural/bloom/rachis")].is_nan(),
+        "an optional row left unset travels as NaN"
+    );
+
+    let family = custom_cherry_json();
+    let metrics = serde_json::json!({"height": 5.1, "foliageInstances": 900});
+    let documents = [
+        family.clone(),
+        // Studio's Download JSON, and `tune export` with its `ok`.
+        serde_json::json!({
+            "ok": true, "schema_revision": 1, "core_version": "0.1.0", "family": family,
+            "seed": CUSTOM_SEED, "age": 9, "metrics": metrics, "provenance": {"rows": {}},
+        }),
+        // The Library submission an MCP client reads from `get_publish_payload`.
+        serde_json::json!({
+            "family": family, "seed": CUSTOM_SEED, "age": 9, "core_version": "0.1.0",
+            "params_revision": "r", "common_name": "Sargent cherry", "scientific_name": "",
+            "tags": [], "author": "ada", "licence": "CC0", "summary": "", "metrics": metrics,
+            "provenance": {"sources": [], "notes": "", "citations": {}},
+        }),
+        // GET /api/trees/:id.
+        serde_json::json!({
+            "id": "a", "slug": "a", "tier": "community", "status": "published",
+            "common_name": "Sargent cherry", "scientific_name": "", "tags_json": [],
+            "author": "ada", "licence": "CC0", "summary": "", "family_json": family,
+            "seed": CUSTOM_SEED, "age": 9, "core_version": "0.1.0", "params_revision": "r",
+            "provenance_json": {}, "metrics_json": metrics, "thumb_key": null,
+            "thumb_bytes": 0, "created_at": 0, "updated_at": 0,
+        }),
+    ];
+    let bits = |params: &[f32]| params.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+    for document in &documents {
+        let (status, params, seed, age) = load_family_json(&document.to_string());
+        assert_eq!(status, TelperionStatus::Ok, "{}", last_error());
+        assert_eq!((seed, age), (CUSTOM_SEED, 9));
+        assert_eq!(bits(&params), bits(&direct));
+    }
+
+    let (_, loaded, seed, age) = load_family_json(&documents[0].to_string());
+    let grown = grown_bits(&loaded, seed, age);
+    assert!(!grown.0.is_empty() && !grown.1.is_empty());
+    assert_eq!(grown, grown_bits(&direct, CUSTOM_SEED, 9));
+    assert_ne!(grown, grown_bits(&preset, CUSTOM_SEED, 9));
+}
+
+#[test]
+fn family_json_reads_partial_families_and_whole_year_ages() {
+    let (status, params, seed, age) =
+        load_family_json(r#"{"age": 0.2, "canopy": {"scatter": 12}}"#);
+    assert_eq!(status, TelperionStatus::Ok, "{}", last_error());
+    let ordinary = telperion_core::presets::by_identity("ordinary").unwrap();
+    assert_eq!((seed, age), (ordinary.skeleton.seed, 1));
+    for (entry, &value) in telperion_core::catalogue::entries().zip(&params) {
+        let expected = match entry.path() {
+            "/age" => Some(0.2),
+            "/canopy/scatter" => Some(12.0),
+            _ => entry.get(&ordinary).number(),
+        };
+        let expected = expected.map_or(f32::NAN, |v| v as f32);
+        assert_eq!(value.to_bits(), expected.to_bits(), "{}", entry.path());
+    }
+    for (stated, whole) in [("0", 0), ("12.6", 13), ("40", 40)] {
+        let (status, _, _, age) = load_family_json(&format!(r#"{{"age": {stated}}}"#));
+        assert_eq!((status, age), (TelperionStatus::Ok, whole));
+    }
+
+    // The seed and age are optional outputs.
+    let json = CString::new(r#"{"age": 12}"#).unwrap();
+    let mut params = vec![0.0f32; telperion_param_count() as usize];
+    let status = unsafe {
+        telperion_params_from_json(
+            json.as_ptr(),
+            params.as_mut_ptr(),
+            params.len() as u32,
+            ptr::null_mut(),
+            ptr::null_mut(),
+        )
+    };
+    assert_eq!(status, TelperionStatus::Ok);
+}
+
+#[test]
+fn family_json_refuses_what_it_cannot_read_by_name_and_writes_nothing() {
+    let mut mismatched = serde_json::json!({"family": custom_cherry_json(), "seed": 8});
+    let wrong_seed = mismatched.to_string();
+    mismatched["seed"] = CUSTOM_SEED.into();
+    mismatched["age"] = 10.into();
+    for (document, named) in [
+        ("", "malformed family JSON"),
+        (r#"{"age": 12"#, "malformed family JSON"),
+        (r#"{"age": 12} {}"#, "malformed family JSON"),
+        (r#""yoshino-cherry""#, "not a preset id"),
+        ("[]", "family object"),
+        ("{}", "states no parameters"),
+        (r#"{"family": {}}"#, "states no parameters"),
+        (r#"{"family": null}"#, "family object"),
+        (
+            r#"{"traits": {"form": {"apicalControll": 0.3}}}"#,
+            "/traits/form/apicalControll",
+        ),
+        (r#"{"preset": "yoshino-cherry"}"#, "/preset"),
+        (r#"{"surface": {"lobes": 5}}"#, "/surface/lobes"),
+        (r#"{"canopy": {"scatter": "wide"}}"#, "/canopy/scatter"),
+        (r#"{"age": -1}"#, "age = -1"),
+        (r#"{"bloom": {"petalNotch": 40}}"#, "bloom petal notch"),
+        (
+            r#"{"traits": {"form": {"crownClearFrac": 0.81}}}"#,
+            "crownClearFrac = 0.81",
+        ),
+        (
+            r#"{"family": {"age": 12}, "canopy": {"scatter": 1}}"#,
+            "\"canopy\" beside \"family\"",
+        ),
+        (
+            r#"{"family": {"age": 12}, "family_json": {"age": 9}}"#,
+            "\"family_json\" beside",
+        ),
+        (&wrong_seed, "\"seed\" is 8"),
+        (&mismatched.to_string(), "\"age\" is 10"),
+    ] {
+        let (status, params, seed, age) = load_family_json(document);
+        let why = last_error();
+        assert_eq!(status, TelperionStatus::ErrInvalidArg, "{document}: {why}");
+        assert!(why.contains(named), "{document}: {why}");
+        assert!(params.iter().all(|&v| v == -77.0), "{document}");
+        assert_eq!((seed, age), (77, 77), "{document}");
+    }
+
+    let n = telperion_param_count();
+    let mut params = vec![-77.0f32; n as usize + 1];
+    let json = CString::new(r#"{"age": 12}"#).unwrap();
+    let latin1 = CString::new(vec![b'"', 0xe9, b'"']).unwrap();
+    let (mut seed, mut age) = (77, 77);
+    let mut call = |json: *const std::ffi::c_char, out: *mut f32, len: u32| unsafe {
+        let status = telperion_params_from_json(json, out, len, &mut seed, &mut age);
+        assert_eq!((seed, age), (77, 77));
+        (status, last_error())
+    };
+    let out = params.as_mut_ptr();
+    let null = (
+        TelperionStatus::ErrNullPtr,
+        "json_utf8 or out_params is null".to_owned(),
+    );
+    assert_eq!(call(ptr::null(), out, n), null);
+    assert_eq!(call(json.as_ptr(), ptr::null_mut(), n), null);
+    for len in [0, n - 1, n + 1] {
+        let (status, why) = call(json.as_ptr(), out, len);
+        assert_eq!(status, TelperionStatus::ErrInvalidArg);
+        assert!(why.contains(&format!("expected {n} parameter floats, got {len}")));
+    }
+    let (status, why) = call(latin1.as_ptr(), out, n);
+    assert_eq!(status, TelperionStatus::ErrInvalidArg);
+    assert!(why.contains("not valid UTF-8"), "{why}");
+    assert!(params.iter().all(|&v| v == -77.0));
+}
