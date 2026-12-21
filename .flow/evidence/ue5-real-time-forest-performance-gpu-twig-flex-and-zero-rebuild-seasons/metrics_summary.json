@@ -14,9 +14,9 @@
     "gates_passed": 14,
     "gates_total": 14,
     "overall": "PASS",
-    "oak_age40_gpu_fps": 125.4,
-    "oak_age40_gpu_ms": 7.972,
-    "oak_age40_cpu_tick_ms": 1.0317,
+    "oak_age40_gpu_fps": 280.3,
+    "oak_age40_gpu_ms": 3.568,
+    "oak_age40_cpu_tick_ms": 0.6080,
     "maple_gpu_fps": 144.6
   },
   "beats": {
@@ -73,14 +73,14 @@
       "after_twig_cpu_ms": 0.0,
       "after_bake_ms": 0.0,
       "flex_frame_466": {
-        "active_slots": 8,
+        "active_slots": 7,
         "ball_to_rest_cm": 9.56,
         "min_wood_rest_cm": 4.80,
-        "min_wood_def_cm": 28.88,
+        "min_wood_def_cm": 44.89,
         "min_leaf_rest_cm": 3.30,
-        "min_leaf_def_cm": 28.45,
+        "min_leaf_def_cm": 45.22,
         "orb_radius_cm": 27.50,
-        "deflection_cm": 31.35
+        "deflection_cm": 45.97
       }
     },
     "beat4_branch_parting_tp": {
@@ -102,12 +102,12 @@
         "active_slots": 8,
         "ball_to_rest_cm": 9.56,
         "min_wood_rest_cm": 4.80,
-        "min_wood_def_cm": 36.50,
+        "min_wood_def_cm": 43.55,
         "min_leaf_rest_cm": 3.30,
-        "min_leaf_def_cm": 36.50,
+        "min_leaf_def_cm": 44.05,
         "orb_radius_cm": 27.50,
         "bezel_extent_cm": 34.60,
-        "deflection_cm": 29.15
+        "deflection_cm": 46.06
       }
     },
     "beat5_seasonal_sweep_spring_summer_autumn": {

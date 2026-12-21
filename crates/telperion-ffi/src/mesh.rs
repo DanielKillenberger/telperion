@@ -319,6 +319,7 @@ pub struct TelperionMesh {
     foliage_instances: Vec<TelperionFoliageInstance>,
     foliage_sky_visibility: Vec<f32>,
     has_foliage_volumetric_sky: bool,
+    organ_opening_draws: Vec<f32>,
     leaf_count: u32,
     organ_count: u32,
     // Colliders.
@@ -528,7 +529,6 @@ impl TelperionMesh {
             push_organ_instances(
                 &org.instances,
                 &organ_limbs,
-                organ_opening_draws,
                 petal_rgb,
                 &mut foliage_instances,
                 &mut foliage_sky_visibility,
@@ -679,6 +679,7 @@ impl TelperionMesh {
             foliage_instances,
             foliage_sky_visibility,
             has_foliage_volumetric_sky,
+            organ_opening_draws: organ_opening_draws.to_vec(),
             leaf_count,
             organ_count,
             capsules,
@@ -993,7 +994,6 @@ fn push_foliage_instances(
 fn push_organ_instances(
     inst: &Instances,
     organ_limbs: &[u32],
-    opening_draws: &[f32],
     petal_rgb: [f32; 3],
     out: &mut Vec<TelperionFoliageInstance>,
     out_sky: &mut Vec<f32>,
@@ -1002,14 +1002,6 @@ fn push_organ_instances(
         let m = inst.reference.unpack(leaf);
         let limb_id = organ_limbs.get(i).copied().unwrap_or(0);
         let jitter = 0.94 + 0.12 * (((i as u32).wrapping_mul(2246822519) >> 24) as f32 / 255.0);
-        // Carry canonical floret opening draw in [0, 1) (or -1.0 for rachis) when built with
-        // full_bloom_phenology; -2.0 signals legacy single-phase pre-scaled florets so GPU shaders
-        // never double-scale them.
-        let opening_u =
-            opening_draws
-                .get(i)
-                .copied()
-                .unwrap_or(if withered(leaf) { -1.0 } else { -2.0 });
         out.push(TelperionFoliageInstance {
             transform: m,
             limb_id,
@@ -1018,7 +1010,7 @@ fn push_organ_instances(
                 petal_rgb[0] * jitter,
                 petal_rgb[1] * jitter,
                 petal_rgb[2] * jitter,
-                opening_u,
+                1.0,
             ],
         });
         out_sky.push(inst.sky_visibility_at(i));
@@ -1319,6 +1311,34 @@ pub unsafe extern "C" fn telperion_mesh_organ_element_lods(
         let m = unsafe { &*mesh };
         unsafe {
             *out_lods = m.organ_element.lod_view();
+        }
+        Ok(())
+    })
+}
+
+/// Borrow per-organ canonical opening draws in `[0, 1)` (`-1.0` for rachis stalks)
+/// in lockstep with the organ subset of `telperion_mesh_foliage` when built with
+/// `telperion_session_build_seasonal_mesh`. Returns `out_count = 0` for single-phase builds.
+///
+/// # Safety
+/// `mesh` must be null or valid; `out_draws` and `out_count` must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_organ_opening_draws(
+    mesh: *const TelperionMesh,
+    out_draws: *mut *const f32,
+    out_count: *mut u32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_draws.is_null() || out_count.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh, out_draws, or out_count is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_draws = ptr_or_null(&m.organ_opening_draws);
+            *out_count = m.organ_opening_draws.len() as u32;
         }
         Ok(())
     })

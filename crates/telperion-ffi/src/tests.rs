@@ -1137,27 +1137,48 @@ fn element_lods_and_zero_rebuild_season_state_roundtrip() {
         );
         let stag_slice =
             std::slice::from_raw_parts(fol_stag.instances, fol_stag.total_count as usize);
+        for inst in stag_slice {
+            assert_eq!(
+                inst.color[3], 1.0,
+                "TelperionFoliageInstance.color[3] must preserve RGBA alpha == 1.0"
+            );
+        }
+        let mut draws_ptr: *const f32 = ptr::null();
+        let mut draws_count = 0u32;
+        assert_eq!(
+            telperion_mesh_organ_opening_draws(stag_seasonal, &mut draws_ptr, &mut draws_count),
+            TelperionStatus::Ok
+        );
+        assert_eq!(draws_count, fol_stag.organ_count);
+        assert!(!draws_ptr.is_null());
+        let draws_slice = std::slice::from_raw_parts(draws_ptr, draws_count as usize);
         let mut early_seen = false;
         let mut late_seen = false;
-        for inst in stag_slice {
-            if (inst.organ_flag & TELPERION_ORGAN_FLOWER) != 0 {
-                let u = inst.color[3];
-                assert!(
-                    (0.0..=1.0).contains(&u) || (u - (-1.0)).abs() < 1e-4,
-                    "full-phenology organ color[3] must be opening draw in [0,1] or -1.0 rachis, got {u}"
-                );
-                if (0.0..0.15).contains(&u) {
-                    early_seen = true;
-                }
-                if (0.85..=1.0).contains(&u) {
-                    late_seen = true;
-                }
+        for &u in draws_slice {
+            assert!(
+                (0.0..=1.0).contains(&u) || (u - (-1.0)).abs() < 1e-4,
+                "full-phenology organ opening draw must be in [0,1] or -1.0 rachis, got {u}"
+            );
+            if (0.0..0.15).contains(&u) {
+                early_seen = true;
+            }
+            if (0.85..=1.0).contains(&u) {
+                late_seen = true;
             }
         }
         assert!(
             early_seen && late_seen,
             "staggered full-phenology florets must span early and late opening draws"
         );
+        // Legacy single-phase build preserves alpha == 1.0 and exposes 0 opening draws.
+        let mut mid_draws_ptr: *const f32 = ptr::null();
+        let mut mid_draws_count = 99u32;
+        assert_eq!(
+            telperion_mesh_organ_opening_draws(stag_mid, &mut mid_draws_ptr, &mut mid_draws_count),
+            TelperionStatus::Ok
+        );
+        assert_eq!(mid_draws_count, 0);
+        assert!(mid_draws_ptr.is_null());
         telperion_mesh_free(stag_mid);
         telperion_mesh_free(stag_seasonal);
         telperion_session_free(stag_sess);

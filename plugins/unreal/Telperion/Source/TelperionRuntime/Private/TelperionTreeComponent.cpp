@@ -835,7 +835,9 @@ namespace
                         const FVector PushDir = (FlexMag > 1e-4f) ? (FlexUE / FlexMag) : FVector::UpVector;
                         const FVector TargetBiased = ToPt + PushDir * (ClearR * 1.45f);
                         const FVector CoherentDir = TargetBiased.IsNearlyZero(1e-3f) ? PushDir : TargetBiased.GetSafeNormal();
-                        const float SBias = FMath::SmoothStep(EnvR, MinClear, D);
+                        // UE FMath::SmoothStep(A, B, X) requires A <= B; 1 - SmoothStep(MinClear, EnvR, D)
+                        // matches HLSL smoothstep(envR, minClear, d) identically at inner, midpoint, and outer edges.
+                        const float SBias = 1.0f - FMath::SmoothStep(MinClear, EnvR, D);
                         FVector TargetPt = StartUE + CoherentDir * FMath::Max(D, MinClear) + PushDir * (SBias * 14.0f);
                         const FVector TPost = TargetPt - StartUE;
                         const float TPostD = static_cast<float>(TPost.Size());
@@ -1492,9 +1494,22 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
     FlowerTransforms.Reserve(static_cast<int32>(Foliage.organ_count));
     FlowerCustomData.Reserve(static_cast<int32>(Foliage.organ_count) * 6);
 
+    const float* OrganOpeningDraws = nullptr;
+    uint32 OrganOpeningCount = 0u;
+    telperion_mesh_organ_opening_draws(Mesh.Get(), &OrganOpeningDraws, &OrganOpeningCount);
+    uint32 OrganIdx = 0u;
+
     for (uint32 i = 0; i < Foliage.total_count; ++i)
     {
         const TelperionFoliageInstance& Inst = Foliage.instances[i];
+        const bool bIsFlower = (Inst.organ_flag & TELPERION_ORGAN_FLOWER) != 0;
+        const float FlowerOpeningDraw = (bIsFlower && OrganOpeningDraws && OrganIdx < OrganOpeningCount)
+            ? OrganOpeningDraws[OrganIdx]
+            : -2.0f;
+        if (bIsFlower)
+        {
+            ++OrganIdx;
+        }
         if (bFilter && !IncludedLimbs.Contains(Inst.limb_id))
         {
             continue;
@@ -1506,7 +1521,6 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
         }
         const FTransform RestUETransform = TelperionCoords::MatrixToUETransform(Inst.transform);
         const FVector RestPivotUE = RestUETransform.GetLocation();
-        const bool bIsFlower = (Inst.organ_flag & TELPERION_ORGAN_FLOWER) != 0;
         const float InstSkyVis = bHasFoliageAttrs ? FoliageAttrs.sky_visibility[i] : 1.0f;
         const float WitheredFlag = ((Inst.organ_flag & TELPERION_ORGAN_WITHERED_BIT) != 0 && !bIsFlower) ? 1.0f : 0.0f;
 
@@ -1519,7 +1533,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
             FlowerCustomData.Add(static_cast<float>(RestPivotUE.Z));
             FlowerCustomData.Add(InstSkyVis);
             // Canonical floret opening draw in [0, 1) (or -1.0 rachis, -2.0 legacy pre-scaled).
-            FlowerCustomData.Add(Inst.color[3]);
+            FlowerCustomData.Add(FlowerOpeningDraw);
             if (bUseCpuPoseFallback)
             {
                 FRestFoliageItem Item;
@@ -1528,7 +1542,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
                 Item.Pivot[2] = PivotT[2];
                 Item.RestUETransform = RestUETransform;
                 Item.LimbId = Inst.limb_id;
-                Item.SeasonRandomOrOpening = Inst.color[3];
+                Item.SeasonRandomOrOpening = FlowerOpeningDraw;
                 Item.bIsFlower = true;
                 RestFlowers.Add(Item);
             }
@@ -3256,10 +3270,13 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
     };
 
     const FLinearColor PhaseVec(LeafPhase[0], LeafPhase[1], LeafPhase[2], LeafPhase[3]);
-    const FLinearColor LeafSeasonVec = bHasCachedSeasonState
+    // When CPU pose fallback owns instance transforms, ApplyLimbPosesCpuFallback already
+    // applies leaf expansion/shedding and flower scaling once per instance; keep shader
+    // seasonal gating dormant so OpacityMask never runs a second independent shedding draw.
+    const FLinearColor LeafSeasonVec = (bHasCachedSeasonState && !bUseCpuPoseFallback)
         ? FLinearColor(CachedSeasonState.leaf_scale, CachedSeasonState.leaf_keep, 0.0f, 0.0f)
         : FLinearColor(1.0f, 1.0f, 0.0f, 0.0f);
-    const FLinearColor FlowerSeasonVec = bHasCachedSeasonState
+    const FLinearColor FlowerSeasonVec = (bHasCachedSeasonState && !bUseCpuPoseFallback)
         ? FLinearColor(
             CachedSeasonState.season_now,
             CachedSeasonState.bloom_opens,
