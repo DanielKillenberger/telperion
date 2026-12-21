@@ -257,6 +257,13 @@ public:
     /** Evaluates the exact GPU deformed local UE position (cantilever + flex_twig + collider clearance). */
     FVector EvaluateDeformedPointLocal(uint32 LimbId, const float RestPosT[3]) const;
 
+    /** Evaluates the exact GPU deformed local UE position for a foliage blade vertex
+     *  (pivot cantilever + flex_twig + rotated blade offset + final collider clearance). */
+    FVector EvaluateDeformedFoliageVertexLocal(
+        uint32 LimbId,
+        const float RestPivotT[3],
+        const FVector& RestBladeOffsetLocalUE) const;
+
     TelperionWindSolver* GetWindSolver() const { return Solver.Get(); }
     TelperionMesh* GetTelperionMesh() const { return Mesh.Get(); }
 
@@ -283,7 +290,8 @@ public:
     void AssignBuiltInDefaults(
         UTexture2D* InIdentityTex,
         UMaterialInterface* InBarkMat,
-        UMaterialInterface* InFoliageMat
+        UMaterialInterface* InFoliageMat,
+        UMaterialInterface* InFoliageRtMat = nullptr
     );
 
 private:
@@ -350,6 +358,7 @@ private:
     uint64 CachedLeafElementKey = 0u;
     uint64 CachedFlowerElementKey = 0u;
     bool bStaticWoodActive = false;
+    bool bHasPendingCustomContacts = false;
     int32 LastUploadedTwigSlotCount = -1;
     bool bStaticTwigRowsUploaded = false;
     TelperionSeasonState CachedSeasonState{};
@@ -460,6 +469,7 @@ private:
         float Pivot[3];
         FTransform RestUETransform;
         uint32 LimbId;
+        float SeasonRandomOrOpening = 0.0f;
         bool bIsFlower;
     };
     struct FCapsuleRef

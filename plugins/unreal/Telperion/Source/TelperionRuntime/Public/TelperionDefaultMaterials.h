@@ -91,7 +91,8 @@ public:
         UObject* InOuter,
         TObjectPtr<UTexture2D>& InOutIdentityTex,
         TObjectPtr<UMaterialInterface>& InOutBarkMat,
-        TObjectPtr<UMaterialInterface>& InOutFoliageMat
+        TObjectPtr<UMaterialInterface>& InOutFoliageMat,
+        TObjectPtr<UMaterialInterface>* InOutFoliageRtMat = nullptr
     );
 #endif
 

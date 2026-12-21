@@ -380,7 +380,7 @@ impl GrowthSession {
         at: f64,
         detail: pipeline::Detail,
         wood_radial_cap: Option<u32>,
-    ) -> Result<(TreeMesh, crate::motion::MotionHierarchy)> {
+    ) -> Result<(TreeMesh, crate::motion::MotionHierarchy, Vec<f32>)> {
         detail.validate()?;
         validate_wood_radial_cap(wood_radial_cap)?;
         self.validate_at(at)?;
@@ -398,12 +398,14 @@ impl GrowthSession {
             motion: true,
             detail,
             wood_radial_cap,
+            full_bloom_phenology: has_bloom,
             ..pipeline::Request::mesh()
         };
         let mut outputs = pipeline::from_tree(&family_at, &mut tree, request, 0.0)?;
         let missing = Error::InvalidInput("rigged mesh needs its motion hierarchy");
         let rig = outputs.motion.take().ok_or(missing)?;
-        Ok((assembled(outputs)?, rig))
+        let opening_draws = std::mem::take(&mut outputs.organ_opening_draws);
+        Ok((assembled(outputs)?, rig, opening_draws))
     }
 
     /// Build the renderer's `TreeMesh` at continuous age `at` with full four-season

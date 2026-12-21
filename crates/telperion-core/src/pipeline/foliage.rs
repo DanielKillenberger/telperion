@@ -40,7 +40,9 @@ use crate::envelope::{distance_to_profile, Envelope};
 use crate::{math::Vec3, Error, Result};
 #[cfg(feature = "geometry")]
 pub(crate) use bloom::{
-    axil, element as bloom_element, place as place_blooms, place_in as place_blooms_in, Axil,
+    axil, element as bloom_element, place as place_blooms,
+    place_full_phenology as place_blooms_full_phenology, place_in as place_blooms_in,
+    place_in_full_phenology as place_blooms_in_full_phenology, Axil,
 };
 #[cfg(feature = "geometry")]
 pub use bloom::{packing_box as bloom_box, rachis_low};

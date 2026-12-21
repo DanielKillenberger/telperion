@@ -86,7 +86,8 @@ namespace
         bool bSupportRayTracing,
         float BoundsPadFraction,
         int32 RayTracingMaxTriangles = 0,
-        bool bForceOpaqueRt = false)
+        bool bForceOpaqueRt = false,
+        const FName& SlotName = FName(TEXT("TelperionSlot0")))
     {
         if (!Outer || Lods.Num() == 0 || Lods[0].Vertices.Num() == 0 || Lods[0].Indices.Num() < 3)
         {
@@ -95,7 +96,6 @@ namespace
 
         const int32 NumLods = FMath::Min(Lods.Num(), MAX_STATIC_MESH_LODS);
         const int32 SafeUVChannels = FMath::Clamp(NumUVChannels, 1, MAX_STATIC_TEXCOORDS);
-        const FName SlotName(TEXT("TelperionSlot0"));
 
         UStaticMesh* StaticMesh = NewObject<UStaticMesh>(Outer, MakeUniqueObjectName(Outer, UStaticMesh::StaticClass(), MeshName), RF_Transient);
         StaticMesh->NeverStream = true;
@@ -334,6 +334,14 @@ UPrimitiveComponent* UTelperionTreeComponent::GetActiveWoodComponent() const
 void UTelperionTreeComponent::ApplyWpoDistanceSettings()
 {
     const int32 WpoDist = FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
+    // Keep foliage WPO active at all distances during partial spring leaf expansion so
+    // distant trees scale buds smoothly around each leaf pivot; bare winter and autumn
+    // shedding are enforced independently by component visibility and pixel OpacityMask.
+    const bool bPartialLeafScale = bHasCachedSeasonState
+        && CachedSeasonState.leaf_scale > 0.001f
+        && CachedSeasonState.leaf_scale < 0.995f;
+    const bool bActiveFlowerBloom = bHasCachedSeasonState
+        && CachedSeasonState.flower_presence > 0.001f;
     if (WoodStaticMeshComponent)
     {
         WoodStaticMeshComponent->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
@@ -344,7 +352,7 @@ void UTelperionTreeComponent::ApplyWpoDistanceSettings()
     {
         LeafInstances->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
         LeafInstances->bEvaluateWorldPositionOffsetInRayTracing = bEvaluateWpoInRayTracing && !bUseCpuPoseFallback;
-        LeafInstances->WorldPositionOffsetDisableDistance = WpoDist;
+        LeafInstances->WorldPositionOffsetDisableDistance = bPartialLeafScale ? 0 : WpoDist;
         const bool bMergedRtActive = FoliageRtProxyComponent && FoliageRtProxyComponent->GetStaticMesh() != nullptr;
         LeafInstances->bVisibleInRayTracing = !bMergedRtActive;
         // When HWRT ray-traced shadows are active alongside the merged opaque canopy proxy,
@@ -371,7 +379,7 @@ void UTelperionTreeComponent::ApplyWpoDistanceSettings()
     {
         FlowerInstances->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
         FlowerInstances->bEvaluateWorldPositionOffsetInRayTracing = bEvaluateWpoInRayTracing && !bUseCpuPoseFallback;
-        FlowerInstances->WorldPositionOffsetDisableDistance = WpoDist;
+        FlowerInstances->WorldPositionOffsetDisableDistance = bActiveFlowerBloom ? 0 : WpoDist;
     }
 }
 
@@ -446,7 +454,8 @@ void UTelperionTreeComponent::EnsureRenderSubcomponents()
 void UTelperionTreeComponent::AssignBuiltInDefaults(
     UTexture2D* InIdentityTex,
     UMaterialInterface* InBarkMat,
-    UMaterialInterface* InFoliageMat
+    UMaterialInterface* InFoliageMat,
+    UMaterialInterface* InFoliageRtMat
 )
 {
     if (InIdentityTex)
@@ -460,6 +469,10 @@ void UTelperionTreeComponent::AssignBuiltInDefaults(
     if (InFoliageMat)
     {
         BuiltInFoliageMaterial = InFoliageMat;
+    }
+    if (InFoliageRtMat)
+    {
+        BuiltInFoliageRtMaterial = InFoliageRtMat;
     }
 }
 
@@ -500,7 +513,7 @@ void UTelperionTreeComponent::PostLoad()
 void UTelperionTreeComponent::PreSave(FObjectPreSaveContext SaveContext)
 {
     if (SaveContext.IsCooking() &&
-        (!BuiltInIdentityPoseTexture || !BuiltInBarkMaterial || !BuiltInFoliageMaterial))
+        (!BuiltInIdentityPoseTexture || !BuiltInBarkMaterial || !BuiltInFoliageMaterial || !BuiltInFoliageRtMaterial))
     {
         const bool bSharedReady = FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets();
         if (bSharedReady)
@@ -508,22 +521,26 @@ void UTelperionTreeComponent::PreSave(FObjectPreSaveContext SaveContext)
             AssignBuiltInDefaults(
                 FTelperionDefaultMaterials::GetIdentityPoseTexture(),
                 FTelperionDefaultMaterials::GetDefaultBarkMaterial(),
-                FTelperionDefaultMaterials::GetDefaultFoliageMaterial());
+                FTelperionDefaultMaterials::GetDefaultFoliageMaterial(),
+                FTelperionDefaultMaterials::GetDefaultFoliageRtMaterial());
         }
         // If plugin Content dir was read-only (assets remain missing/transient), fall back to outer-owned cookables.
         if (!bSharedReady ||
             !BuiltInIdentityPoseTexture || BuiltInIdentityPoseTexture->GetOutermost() == GetTransientPackage() ||
             !BuiltInBarkMaterial || BuiltInBarkMaterial->GetOutermost() == GetTransientPackage() ||
-            !BuiltInFoliageMaterial || BuiltInFoliageMaterial->GetOutermost() == GetTransientPackage())
+            !BuiltInFoliageMaterial || BuiltInFoliageMaterial->GetOutermost() == GetTransientPackage() ||
+            !BuiltInFoliageRtMaterial || BuiltInFoliageRtMaterial->GetOutermost() == GetTransientPackage())
         {
             BuiltInIdentityPoseTexture = nullptr;
             BuiltInBarkMaterial = nullptr;
             BuiltInFoliageMaterial = nullptr;
+            BuiltInFoliageRtMaterial = nullptr;
             FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
                 GetOutermost(),
                 BuiltInIdentityPoseTexture,
                 BuiltInBarkMaterial,
-                BuiltInFoliageMaterial);
+                BuiltInFoliageMaterial,
+                &BuiltInFoliageRtMaterial);
         }
     }
     Super::PreSave(SaveContext);
@@ -620,6 +637,15 @@ bool UTelperionTreeComponent::SetSeason(float NewSeasonFraction)
         LeafPhase[i] = State.leaf_phase[i];
     }
     ApplySeasonalMaterialState();
+    if (bUseCpuPoseFallback && Solver.IsValid())
+    {
+        const TelperionLimbPose* Poses = nullptr;
+        uint32 PoseCount = 0u;
+        if (telperion_wind_limb_poses(Solver.Get(), &Poses, &PoseCount) == TELPERION_OK && PoseCount > 0u)
+        {
+            ApplyLimbPosesCpuFallback(Poses, PoseCount);
+        }
+    }
     return true;
 }
 
@@ -756,9 +782,80 @@ void UTelperionTreeComponent::SetCustomWindContacts(
         Solver.Get(),
         Contacts.Num() > 0 ? Contacts.GetData() : nullptr,
         static_cast<uint32>(Contacts.Num()));
-    if (Contacts.Num() > 0)
+    // Hold caller-supplied contacts across the next TickComponent step so GatherActorContacts()
+    // or disabled-actor clearing never overwrites them before telperion_wind_step consumes them.
+    bHasPendingCustomContacts = true;
+    bActorContactsCleared = (Contacts.Num() == 0);
+}
+
+namespace
+{
+    FVector ApplyColliderClearanceLocal(
+        const FVector& InPtUE,
+        const TArray<FVector4f>& ActiveContactClearances,
+        TelperionWindSolver* SolverPtr)
     {
-        ActiveContactTimer = FMath::Max(ActiveContactTimer, 0.5f);
+        FVector ClearPt = InPtUE;
+        const TelperionTwigImpulseSlot* Slots = nullptr;
+        uint32 SlotCount = 0u;
+        if (ActiveContactClearances.Num() > 0 && SolverPtr &&
+            telperion_wind_twig_slots(SolverPtr, &Slots, &SlotCount) == TELPERION_OK && Slots)
+        {
+            const uint32 MaxSlots = FMath::Min<uint32>(SlotCount, static_cast<uint32>(FTelperionDefaultMaterials::TwigImpulseSlots));
+            for (uint32 s = 0u; s < MaxSlots; ++s)
+            {
+                const TelperionTwigImpulseSlot& Sl = Slots[s];
+                if (Sl.start[3] <= 0.0f)
+                {
+                    continue;
+                }
+                const FVector StartUE = TelperionCoords::PositionToUE(Sl.start);
+                const float SlotEnvCm = Sl.start[3] * TelperionCoords::MetersToCm;
+                const FVector FlexUE = TelperionCoords::VectorToUE(Sl.flex);
+                float ClearR = 0.0f;
+                float BestDistSq = FMath::Square(18.0f);
+                for (const FVector4f& Cl : ActiveContactClearances)
+                {
+                    const float D2 = static_cast<float>(FVector::DistSquared(StartUE, FVector(Cl.X, Cl.Y, Cl.Z)));
+                    if (D2 < BestDistSq)
+                    {
+                        BestDistSq = D2;
+                        ClearR = Cl.W;
+                    }
+                }
+                if (ClearR > 1.0f && SlotEnvCm > 1.0f)
+                {
+                    const FVector ToPt = ClearPt - StartUE;
+                    const float D = static_cast<float>(ToPt.Size());
+                    const float MinClear = ClearR + 5.5f;
+                    const float EnvR = FMath::Max(SlotEnvCm, MinClear + 24.0f);
+                    if (D < EnvR)
+                    {
+                        const float FlexMag = static_cast<float>(FlexUE.Size());
+                        const FVector PushDir = (FlexMag > 1e-4f) ? (FlexUE / FlexMag) : FVector::UpVector;
+                        const FVector TargetBiased = ToPt + PushDir * (ClearR * 1.45f);
+                        const FVector CoherentDir = TargetBiased.IsNearlyZero(1e-3f) ? PushDir : TargetBiased.GetSafeNormal();
+                        const float SBias = FMath::SmoothStep(EnvR, MinClear, D);
+                        FVector TargetPt = StartUE + CoherentDir * FMath::Max(D, MinClear) + PushDir * (SBias * 14.0f);
+                        const FVector TPost = TargetPt - StartUE;
+                        const float TPostD = static_cast<float>(TPost.Size());
+                        if (TPostD < MinClear)
+                        {
+                            TargetPt = StartUE + ((TPostD > 1e-3f) ? (TPost / TPostD) : CoherentDir) * MinClear;
+                        }
+                        FVector Parted = FMath::Lerp(ClearPt, TargetPt, SBias);
+                        const FVector Post = Parted - StartUE;
+                        const float PostD = static_cast<float>(Post.Size());
+                        if (PostD < MinClear)
+                        {
+                            Parted = StartUE + ((PostD > 1e-3f) ? (Post / PostD) : CoherentDir) * MinClear;
+                        }
+                        ClearPt = Parted;
+                    }
+                }
+            }
+        }
+        return ClearPt;
     }
 }
 
@@ -774,63 +871,30 @@ FVector UTelperionTreeComponent::EvaluateDeformedPointLocal(uint32 LimbId, const
     {
         DefPtUE = TelperionCoords::PositionToUE(OutT);
     }
-    const TelperionTwigImpulseSlot* Slots = nullptr;
-    uint32 SlotCount = 0u;
-    if (ActiveContactClearances.Num() > 0 &&
-        telperion_wind_twig_slots(Solver.Get(), &Slots, &SlotCount) == TELPERION_OK && Slots)
+    return ApplyColliderClearanceLocal(DefPtUE, ActiveContactClearances, Solver.Get());
+}
+
+FVector UTelperionTreeComponent::EvaluateDeformedFoliageVertexLocal(
+    uint32 LimbId,
+    const float RestPivotT[3],
+    const FVector& RestBladeOffsetLocalUE) const
+{
+    const FVector RestPivotUE = TelperionCoords::PositionToUE(RestPivotT);
+    if (!Solver.IsValid())
     {
-        const uint32 MaxSlots = FMath::Min<uint32>(SlotCount, static_cast<uint32>(FTelperionDefaultMaterials::TwigImpulseSlots));
-        for (uint32 s = 0u; s < MaxSlots; ++s)
-        {
-            const TelperionTwigImpulseSlot& Sl = Slots[s];
-            if (Sl.start[3] <= 0.0f)
-            {
-                continue;
-            }
-            const FVector StartUE = TelperionCoords::PositionToUE(Sl.start);
-            const float SlotEnvCm = Sl.start[3] * TelperionCoords::MetersToCm;
-            const FVector FlexUE = TelperionCoords::VectorToUE(Sl.flex);
-            float ClearR = 0.0f;
-            float BestDistSq = FMath::Square(18.0f);
-            for (const FVector4f& Cl : ActiveContactClearances)
-            {
-                const float D2 = static_cast<float>(FVector::DistSquared(StartUE, FVector(Cl.X, Cl.Y, Cl.Z)));
-                if (D2 < BestDistSq)
-                {
-                    BestDistSq = D2;
-                    ClearR = Cl.W;
-                }
-            }
-            if (ClearR > 1.0f && SlotEnvCm > 1.0f)
-            {
-                const FVector ToPt = DefPtUE - StartUE;
-                const float D = static_cast<float>(ToPt.Size());
-                const float EnvR = FMath::Max(SlotEnvCm, ClearR + 24.0f);
-                if (D < EnvR)
-                {
-                    const float FlexMag = static_cast<float>(FlexUE.Size());
-                    const FVector PushDir = (FlexMag > 1e-4f) ? (FlexUE / FlexMag) : FVector::UpVector;
-                    const FVector Biased = ToPt + PushDir * (ClearR * 1.45f);
-                    const FVector OutDir = Biased.IsNearlyZero(1e-3f) ? PushDir : Biased.GetSafeNormal();
-                    const float T = FMath::Clamp(1.0f - D / EnvR, 0.0f, 1.0f);
-                    const float MinClear = ClearR + 5.5f;
-                    const float TargetD = FMath::Max(D, MinClear);
-                    const float SmoothT = FMath::SmoothStep(0.0f, 0.55f, T);
-                    const float PushedD = FMath::Lerp(D, TargetD, SmoothT);
-                    FVector Parted = StartUE + OutDir * FMath::Max(PushedD, (D <= MinClear) ? MinClear : 0.0f) + PushDir * (T * T * 14.0f);
-                    const FVector Post = Parted - StartUE;
-                    const float PostD = static_cast<float>(Post.Size());
-                    if (PostD < MinClear)
-                    {
-                        const FVector NOut = (PostD > 1e-3f) ? (Post / PostD) : OutDir;
-                        Parted = StartUE + NOut * MinClear;
-                    }
-                    DefPtUE = Parted;
-                }
-            }
-        }
+        return RestPivotUE + RestBladeOffsetLocalUE;
     }
-    return DefPtUE;
+    float OutPivotT[3] = { RestPivotT[0], RestPivotT[1], RestPivotT[2] };
+    float OutQuatT[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+    FVector DefPivotUE = RestPivotUE;
+    FQuat TotalRotUE = FQuat::Identity;
+    if (telperion_wind_deform_twig_point(Solver.Get(), LimbId, RestPivotT, OutPivotT, OutQuatT) == TELPERION_OK)
+    {
+        DefPivotUE = TelperionCoords::PositionToUE(OutPivotT);
+        TotalRotUE = TelperionCoords::QuatToUE(OutQuatT);
+    }
+    const FVector FinalPreClear = DefPivotUE + TotalRotUE.RotateVector(RestBladeOffsetLocalUE);
+    return ApplyColliderClearanceLocal(FinalPreClear, ActiveContactClearances, Solver.Get());
 }
 
 bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge)
@@ -1131,6 +1195,13 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
         {
             UE_LOG(LogTelperion, Error, TEXT("Could not read leaf variation"));
             return;
+        }
+        if (bHasCachedSeasonState)
+        {
+            for (int32 PhaseIdx = 0; PhaseIdx < 4; ++PhaseIdx)
+            {
+                LeafPhase[PhaseIdx] = CachedSeasonState.leaf_phase[PhaseIdx];
+            }
         }
         if (telperion_mesh_exfoliation(Mesh.Get(), Shedding) != TELPERION_OK)
         {
@@ -1447,7 +1518,8 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
             FlowerCustomData.Add(static_cast<float>(RestPivotUE.Y));
             FlowerCustomData.Add(static_cast<float>(RestPivotUE.Z));
             FlowerCustomData.Add(InstSkyVis);
-            FlowerCustomData.Add(0.0f);
+            // Canonical floret opening draw in [0, 1) (or -1.0 rachis, -2.0 legacy pre-scaled).
+            FlowerCustomData.Add(Inst.color[3]);
             if (bUseCpuPoseFallback)
             {
                 FRestFoliageItem Item;
@@ -1456,6 +1528,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
                 Item.Pivot[2] = PivotT[2];
                 Item.RestUETransform = RestUETransform;
                 Item.LimbId = Inst.limb_id;
+                Item.SeasonRandomOrOpening = Inst.color[3];
                 Item.bIsFlower = true;
                 RestFlowers.Add(Item);
             }
@@ -1480,6 +1553,9 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
                 Item.Pivot[2] = PivotT[2];
                 Item.RestUETransform = RestUETransform;
                 Item.LimbId = Inst.limb_id;
+                const uint32 LeafIdx = static_cast<uint32>(RestLeaves.Num());
+                const uint32 Hash = (LeafIdx ^ static_cast<uint32>(Seed * 747796405u + 2891336453u)) * 277803737u;
+                Item.SeasonRandomOrOpening = static_cast<float>((Hash >> 8) & 0x00FFFFFFu) / 16777215.0f;
                 Item.bIsFlower = false;
                 RestLeaves.Add(Item);
             }
@@ -2301,7 +2377,9 @@ UStaticMesh* UTelperionTreeComponent::CreateRuntimeStaticMesh(
         false,
         true,
         Frames ? 0.35f : 0.0f,
-        12);
+        12,
+        false,
+        FName(TEXT("TelperionOrganSlot0")));
     if (!StaticMesh)
     {
         return nullptr;
@@ -2508,7 +2586,12 @@ void UTelperionTreeComponent::TickComponent(
     ActiveContactTimer = FMath::Max(0.0f, ActiveContactTimer - DeltaTime);
     ++ContactTickCounter;
 
-    if (bEnableActorContacts)
+    if (bHasPendingCustomContacts)
+    {
+        // Consume caller-supplied contacts for this solver step before resuming automatic gathering.
+        bHasPendingCustomContacts = false;
+    }
+    else if (bEnableActorContacts)
     {
         bActorContactsCleared = false;
         if (bHighRateContacts || (ContactTickCounter % 4u) == 1u)
@@ -2519,6 +2602,7 @@ void UTelperionTreeComponent::TickComponent(
     else if (!bActorContactsCleared)
     {
         telperion_wind_set_contacts(Solver.Get(), nullptr, 0u);
+        ActiveContactClearances.Reset();
         bActorContactsCleared = true;
     }
 
@@ -3228,6 +3312,13 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
             bLeafRtColorBound = true;
         }
     }
+    const bool bShowLeaves = !bHasCachedSeasonState
+        ? true
+        : (CachedSeasonState.leaf_scale > 0.001f && CachedSeasonState.leaf_keep > 0.001f);
+    if (LeafInstances && LeafInstances->IsVisible() != bShowLeaves)
+    {
+        LeafInstances->SetVisibility(bShowLeaves, false);
+    }
     const bool bHasFlowers = FlowerInstances && FlowerInstances->GetInstanceCount() > 0;
     const bool bShowFlowers = !bHasCachedSeasonState
         ? bHasFlowers
@@ -3259,6 +3350,25 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
         if (FoliageRtProxyComponent->IsVisible() != bShowRtProxy)
         {
             FoliageRtProxyComponent->SetVisibility(bShowRtProxy, false);
+        }
+    }
+    if (!bUseCpuPoseFallback)
+    {
+        const int32 WpoDist = FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
+        const bool bPartialLeafScale = bHasCachedSeasonState
+            && CachedSeasonState.leaf_scale > 0.001f
+            && CachedSeasonState.leaf_scale < 0.995f;
+        const int32 DesiredLeafWpoDist = bPartialLeafScale ? 0 : WpoDist;
+        if (LeafInstances && LeafInstances->WorldPositionOffsetDisableDistance != DesiredLeafWpoDist)
+        {
+            LeafInstances->WorldPositionOffsetDisableDistance = DesiredLeafWpoDist;
+            LeafInstances->MarkRenderStateDirty();
+        }
+        const int32 DesiredFlowerWpoDist = bShowFlowers ? 0 : WpoDist;
+        if (FlowerInstances && FlowerInstances->WorldPositionOffsetDisableDistance != DesiredFlowerWpoDist)
+        {
+            FlowerInstances->WorldPositionOffsetDisableDistance = DesiredFlowerWpoDist;
+            FlowerInstances->MarkRenderStateDirty();
         }
     }
 }
@@ -3478,6 +3588,38 @@ void UTelperionTreeComponent::ApplyLimbPosesCpuFallback(const TelperionLimbPose*
         );
     }
 
+    auto EvalCpuSeasonScale = [&](const FRestFoliageItem& Item) -> float
+    {
+        if (!bHasCachedSeasonState)
+        {
+            return 1.0f;
+        }
+        if (!Item.bIsFlower)
+        {
+            const float Keep = CachedSeasonState.leaf_keep >= 0.999f
+                ? 1.0f
+                : FMath::SmoothStep(0.0f, 0.05f, CachedSeasonState.leaf_keep - FMath::Clamp(Item.SeasonRandomOrOpening, 0.0f, 1.0f));
+            return CachedSeasonState.leaf_scale * Keep;
+        }
+        if (CachedSeasonState.bloom_lasts <= 1e-5f || Item.SeasonRandomOrOpening < -1.5f)
+        {
+            return 1.0f;
+        }
+        if (Item.SeasonRandomOrOpening < -0.5f)
+        {
+            const float Wx = FMath::Frac(CachedSeasonState.season_now - CachedSeasonState.bloom_opens + 2.0f) / CachedSeasonState.bloom_lasts;
+            return (Wx >= 1.0f) ? 0.0f : 1.0f;
+        }
+        const float Life = FMath::Max(CachedSeasonState.bloom_lasts * (1.0f - 0.5f * CachedSeasonState.bloom_stagger), 1e-5f);
+        const float Offset = FMath::Clamp(Item.SeasonRandomOrOpening, 0.0f, 1.0f) * (CachedSeasonState.bloom_lasts - Life);
+        const float X = FMath::Frac(CachedSeasonState.season_now - CachedSeasonState.bloom_opens - Offset + 2.0f) / Life;
+        if (X >= 1.0f)
+        {
+            return 0.0f;
+        }
+        return FMath::Min(FMath::SmoothStep(0.0f, 0.25f, X), FMath::SmoothStep(0.0f, 0.25f, 1.0f - X));
+    };
+
     auto UpdateFoliage = [&](const TArray<FRestFoliageItem>& Items, TArray<FTransform>& OutTransforms, UInstancedStaticMeshComponent* Comp)
     {
         if (!Comp || Items.Num() == 0)
@@ -3492,9 +3634,14 @@ void UTelperionTreeComponent::ApplyLimbPosesCpuFallback(const TelperionLimbPose*
             float OutPos[3], OutQuat[4];
             telperion_wind_deform_point(&Poses[Lid], Item.Pivot, OutPos, OutQuat);
             const FQuat DeltaRotUE = TelperionCoords::QuatToUE(OutQuat);
+            const float SeasonScale = EvalCpuSeasonScale(Item);
             FTransform Xf = Item.RestUETransform;
             Xf.SetLocation(TelperionCoords::PositionToUE(OutPos));
             Xf.SetRotation(DeltaRotUE * Item.RestUETransform.GetRotation());
+            if (SeasonScale < 0.999f)
+            {
+                Xf.SetScale3D(Item.RestUETransform.GetScale3D() * SeasonScale);
+            }
             OutTransforms[i] = Xf;
         }
         Comp->BatchUpdateInstancesTransforms(0, OutTransforms, false, true, false);
@@ -3558,12 +3705,20 @@ void UTelperionTreeComponent::ApplyLimbPosesToGeometry()
     UpdateLimbPoseTexture(Poses, PoseCount);
 
     UPrimitiveComponent* ActiveWood = GetActiveWoodComponent();
+    UMaterialInterface* ExpectedBark = BarkMaterial
+        ? BarkMaterial.Get()
+        : (BuiltInBarkMaterial ? BuiltInBarkMaterial.Get() : FTelperionDefaultMaterials::GetDefaultBarkMaterial());
+    UMaterialInterface* ExpectedFoliage = BuiltInFoliageMaterial
+        ? BuiltInFoliageMaterial.Get()
+        : FTelperionDefaultMaterials::GetDefaultFoliageMaterial();
+    UMaterialInterface* ExpectedLeaf = LeafMaterial ? LeafMaterial.Get() : ExpectedFoliage;
+    UMaterialInterface* ExpectedFlower = FlowerMaterial ? FlowerMaterial.Get() : ExpectedFoliage;
     const bool bNeedMaterialRefresh =
         bMaterialParamsDirty ||
         !BarkMID || !LeafMID || !FlowerMID ||
-        (BarkMaterial && BarkMIDSource.Get() != BarkMaterial.Get()) ||
-        (LeafMaterial && LeafMIDSource.Get() != LeafMaterial.Get()) ||
-        (FlowerMaterial && FlowerMIDSource.Get() != FlowerMaterial.Get()) ||
+        BarkMIDSource.Get() != ExpectedBark ||
+        LeafMIDSource.Get() != ExpectedLeaf ||
+        FlowerMIDSource.Get() != ExpectedFlower ||
         (ActiveWood && ActiveWood->GetMaterial(0) != BarkMID.Get()) ||
         (LeafInstances && LeafInstances->GetMaterial(0) != LeafMID.Get()) ||
         (FlowerInstances && FlowerInstances->GetMaterial(0) != FlowerMID.Get());
@@ -3833,6 +3988,7 @@ bool UTelperionTreeComponent::HandlePendingFractures()
                 DetachedActor->TreeComponent->BuiltInIdentityPoseTexture = BuiltInIdentityPoseTexture;
                 DetachedActor->TreeComponent->BuiltInBarkMaterial = BuiltInBarkMaterial;
                 DetachedActor->TreeComponent->BuiltInFoliageMaterial = BuiltInFoliageMaterial;
+                DetachedActor->TreeComponent->BuiltInFoliageRtMaterial = BuiltInFoliageRtMaterial;
                 DetachedActor->TreeComponent->bUseCpuPoseFallback = bUseCpuPoseFallback;
                 DetachedActor->TreeComponent->bUseStaticMeshWood = bUseStaticMeshWood;
                 DetachedActor->TreeComponent->bEnableMultiLodWood = bEnableMultiLodWood;
@@ -3841,6 +3997,12 @@ bool UTelperionTreeComponent::HandlePendingFractures()
                 DetachedActor->TreeComponent->MinWoodRadiusMeters = MinWoodRadiusMeters;
                 DetachedActor->TreeComponent->WoodRadialSegmentsCap = WoodRadialSegmentsCap;
                 DetachedActor->TreeComponent->SeasonFraction = SeasonFraction;
+                DetachedActor->TreeComponent->CachedSeasonState = CachedSeasonState;
+                DetachedActor->TreeComponent->bHasCachedSeasonState = bHasCachedSeasonState;
+                for (int32 PhaseIdx = 0; PhaseIdx < 4; ++PhaseIdx)
+                {
+                    DetachedActor->TreeComponent->LeafPhase[PhaseIdx] = LeafPhase[PhaseIdx];
+                }
                 UGameplayStatics::FinishSpawningActor(DetachedActor, ComponentWorld);
 
                 const FVector ImpulseDirUE = ComponentWorld.TransformVectorNoScale(

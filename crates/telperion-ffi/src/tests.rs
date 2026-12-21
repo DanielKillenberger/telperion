@@ -1082,6 +1082,86 @@ fn element_lods_and_zero_rebuild_season_state_roundtrip() {
             autumn.leaf_phase[0] > 0.3,
             "autumn cherry (13.62) must show autumn colouring: {autumn:?}"
         );
+
+        // Verify full-phenology florets carry canonical opening draws in color[3] without
+        // midpoint dropping or double-scaling even at maximum stagger = 1.0.
+        let stagger_idx = telperion_core::catalogue::entries()
+            .position(|e| e.path() == "/bloom/stagger")
+            .expect("/bloom/stagger parameter must exist");
+        let mut staggered = cherry.clone();
+        staggered[stagger_idx] = 1.0;
+        let mut stag_sess: *mut TelperionSession = ptr::null_mut();
+        assert_eq!(
+            telperion_session_create(staggered.as_ptr(), n, 42, 16, &mut stag_sess),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_session_step_year(stag_sess, 14, &mut age),
+            TelperionStatus::Ok
+        );
+        let mut stag_seasonal: *mut TelperionMesh = ptr::null_mut();
+        let mut stag_mid: *mut TelperionMesh = ptr::null_mut();
+        assert_eq!(
+            telperion_session_build_seasonal_mesh(
+                stag_sess,
+                13.35,
+                0.0,
+                1.0,
+                0,
+                &mut stag_seasonal
+            ),
+            TelperionStatus::Ok
+        );
+        let mid_age = 13.0 + (spring.bloom_opens + 0.5 * spring.bloom_lasts) as f64;
+        assert_eq!(
+            telperion_session_build_mesh(stag_sess, mid_age, 0.0, 1.0, 0, &mut stag_mid),
+            TelperionStatus::Ok
+        );
+        let mut fol_stag = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();
+        let mut fol_mid = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();
+        assert_eq!(
+            telperion_mesh_foliage(stag_seasonal, fol_stag.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_mesh_foliage(stag_mid, fol_mid.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        let fol_stag = fol_stag.assume_init();
+        let fol_mid = fol_mid.assume_init();
+        assert!(
+            fol_stag.organ_count > fol_mid.organ_count,
+            "full-phenology seasonal mesh at stagger=1.0 must retain early/late florets ({} > {})",
+            fol_stag.organ_count,
+            fol_mid.organ_count
+        );
+        let stag_slice =
+            std::slice::from_raw_parts(fol_stag.instances, fol_stag.total_count as usize);
+        let mut early_seen = false;
+        let mut late_seen = false;
+        for inst in stag_slice {
+            if (inst.organ_flag & TELPERION_ORGAN_FLOWER) != 0 {
+                let u = inst.color[3];
+                assert!(
+                    (0.0..=1.0).contains(&u) || (u - (-1.0)).abs() < 1e-4,
+                    "full-phenology organ color[3] must be opening draw in [0,1] or -1.0 rachis, got {u}"
+                );
+                if (0.0..0.15).contains(&u) {
+                    early_seen = true;
+                }
+                if (0.85..=1.0).contains(&u) {
+                    late_seen = true;
+                }
+            }
+        }
+        assert!(
+            early_seen && late_seen,
+            "staggered full-phenology florets must span early and late opening draws"
+        );
+        telperion_mesh_free(stag_mid);
+        telperion_mesh_free(stag_seasonal);
+        telperion_session_free(stag_sess);
+
         telperion_mesh_free(cherry_mesh);
         telperion_session_free(cherry_sess);
     }

@@ -343,6 +343,7 @@ impl TelperionMesh {
         bark_seed: u32,
         leaf_phase: [f32; 4],
         leaf_pose_params: [f32; 4],
+        organ_opening_draws: &[f32],
     ) -> FfiResult<Self> {
         let autumn_progress = leaf_phase[0];
         let wood = built.wood.as_ref().ok_or_else(|| {
@@ -527,6 +528,7 @@ impl TelperionMesh {
             push_organ_instances(
                 &org.instances,
                 &organ_limbs,
+                organ_opening_draws,
                 petal_rgb,
                 &mut foliage_instances,
                 &mut foliage_sky_visibility,
@@ -991,6 +993,7 @@ fn push_foliage_instances(
 fn push_organ_instances(
     inst: &Instances,
     organ_limbs: &[u32],
+    opening_draws: &[f32],
     petal_rgb: [f32; 3],
     out: &mut Vec<TelperionFoliageInstance>,
     out_sky: &mut Vec<f32>,
@@ -999,6 +1002,14 @@ fn push_organ_instances(
         let m = inst.reference.unpack(leaf);
         let limb_id = organ_limbs.get(i).copied().unwrap_or(0);
         let jitter = 0.94 + 0.12 * (((i as u32).wrapping_mul(2246822519) >> 24) as f32 / 255.0);
+        // Carry canonical floret opening draw in [0, 1) (or -1.0 for rachis) when built with
+        // full_bloom_phenology; -2.0 signals legacy single-phase pre-scaled florets so GPU shaders
+        // never double-scale them.
+        let opening_u =
+            opening_draws
+                .get(i)
+                .copied()
+                .unwrap_or(if withered(leaf) { -1.0 } else { -2.0 });
         out.push(TelperionFoliageInstance {
             transform: m,
             limb_id,
@@ -1007,7 +1018,7 @@ fn push_organ_instances(
                 petal_rgb[0] * jitter,
                 petal_rgb[1] * jitter,
                 petal_rgb[2] * jitter,
-                1.0,
+                opening_u,
             ],
         });
         out_sky.push(inst.sky_visibility_at(i));

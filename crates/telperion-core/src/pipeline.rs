@@ -68,6 +68,10 @@ pub struct Request {
     /// Optional upper bound on CPU wood radial tessellation (`radial_segments`)
     /// applied after curve tracing so the scaffold and colliders stay exact.
     pub wood_radial_cap: Option<u32>,
+    /// Emit every floret at full unscaled vigour alongside its canonical opening
+    /// draw (`Instances::opening_draws`) so a GPU shader can evaluate the seasonal
+    /// bloom window once without dropping staggered florets or double-scaling.
+    pub full_bloom_phenology: bool,
 }
 impl Default for Request {
     fn default() -> Self {
@@ -83,6 +87,7 @@ impl Default for Request {
             clock,
             detail: Detail::FULL,
             wood_radial_cap: None,
+            full_bloom_phenology: false,
         }
     }
 }
@@ -239,6 +244,11 @@ pub struct Outputs {
     /// that flowers nowhere.
     #[cfg(feature = "geometry")]
     pub organ: Option<crate::mesh::Foliage>,
+    /// Canonical per-floret opening draws in `[0, 1)` (`-1.0` for rachis) in
+    /// lockstep with `organ.instances.leaves` when `Request::full_bloom_phenology`
+    /// is set; empty otherwise.
+    #[cfg(feature = "geometry")]
+    pub organ_opening_draws: Vec<f32>,
     /// The field read out to the request's grid (fn-257 R8).
     #[cfg(feature = "geometry")]
     pub field: Option<Grid>,

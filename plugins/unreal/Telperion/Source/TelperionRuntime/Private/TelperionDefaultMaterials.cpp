@@ -56,8 +56,8 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.2f;
-    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.2f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.3f;
+    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.3f;
 
     void FillIdentityPosePixels(float* OutPixels)
     {
@@ -115,6 +115,17 @@ namespace
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("SeasonLeafParams")), DummyCol)
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("SeasonFlowerParams")), DummyCol)
             && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("TwigSlotCount")), DummyScalar);
+    }
+
+    bool IsCurrentPathBFoliageRtMaterial(UMaterialInterface* Mat)
+    {
+        if (!Mat)
+        {
+            return false;
+        }
+        FLinearColor DummyCol;
+        return Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeafRtColor")), DummyCol)
+            && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeafRtSubsurfaceColor")), DummyCol);
     }
 
     struct FCachedAtlasEntry
@@ -428,45 +439,49 @@ namespace
             "            }\n"
             "        }\n"
             "    }\n"
-            "    // Progressive radial clearance around active physical colliders (Row 9.w = PhysRadiusCm > 0).\n"
-            "    // Zero when no clearance radius is supplied, preserving exact flex_twig parity.\n"
-            "    if (slotCount > 0u) {\n"
-            "        float invTexWClear = 1.0 / max(PoseTexWidth, 1.0);\n"
-            "        [loop] for (uint ck = 0u; ck < slotCount; ++ck) {\n"
-            "            float cu = ((float)ck + 0.5) * invTexWClear;\n"
-            "            float4 cStart = PoseTex.SampleLevel(PoseTexSampler, float2(cu, 7.5 / 10.0), 0);\n"
-            "            float4 cFlex  = PoseTex.SampleLevel(PoseTexSampler, float2(cu, 9.5 / 10.0), 0);\n"
-            "            float clearR = cFlex.w;\n"
-            "            if (clearR > 1.0 && cStart.w > 1.0) {\n"
-            "                float3 toPt = defPt - cStart.xyz;\n"
-            "                float d = length(toPt);\n"
-            "                float envR = max(cStart.w, clearR + 24.0);\n"
-            "                if (d < envR) {\n"
-            "                    float flexMag = length(cFlex.xyz);\n"
-            "                    float3 pushDir = (flexMag > 1e-4) ? (cFlex.xyz / flexMag) : float3(0.0, 0.0, 1.0);\n"
-            "                    // Bias radial parting direction coherently toward pushDir so adjacent rings of\n"
-            "                    // an overhanging branch never split to opposite sides and skewer the collider.\n"
-            "                    float3 biased = toPt + pushDir * (clearR * 1.45);\n"
-            "                    float bLen = length(biased);\n"
-            "                    float3 outDir = (bLen > 1e-3) ? (biased / bLen) : pushDir;\n"
-            "                    float t = saturate(1.0 - d / envR);\n"
-            "                    float minClear = clearR + 5.5;\n"
-            "                    float targetD = max(d, minClear);\n"
-            "                    float pushedD = lerp(d, targetD, smoothstep(0.0, 0.55, t));\n"
-            "                    float3 parted = cStart.xyz + outDir * max(pushedD, minClear * step(d, minClear)) + pushDir * (t * t * 14.0);\n"
-            "                    float3 post = parted - cStart.xyz;\n"
-            "                    float postD = length(post);\n"
-            "                    if (postD < minClear) {\n"
-            "                        float3 nOut = (postD > 1e-3) ? (post / postD) : outDir;\n"
-            "                        parted = cStart.xyz + nOut * minClear;\n"
-            "                    }\n"
-            "                    defPt = parted;\n"
+            "}\n"
+        );
+        // C1-continuous coherent radial clearance around active physical colliders (Row 9.w = PhysRadiusCm > 0).
+        // Applied to final deformed wood vertices AND final rotated leaf/flower blade vertices so neither
+        // twigs nor inward-pointing leaf tips penetrate the collider surface, with zero jump at d == envR.
+        const FString SharedClearanceBlock(TEXT(
+            "if (slotCount > 0u) {\n"
+            "    float invTexWClear = 1.0 / max(PoseTexWidth, 1.0);\n"
+            "    [loop] for (uint ck = 0u; ck < slotCount; ++ck) {\n"
+            "        float cu = ((float)ck + 0.5) * invTexWClear;\n"
+            "        float4 cStart = PoseTex.SampleLevel(PoseTexSampler, float2(cu, 7.5 / 10.0), 0);\n"
+            "        float4 cFlex  = PoseTex.SampleLevel(PoseTexSampler, float2(cu, 9.5 / 10.0), 0);\n"
+            "        float clearR = cFlex.w;\n"
+            "        if (clearR > 1.0 && cStart.w > 1.0) {\n"
+            "            float3 toPt = clearPt - cStart.xyz;\n"
+            "            float d = length(toPt);\n"
+            "            float minClear = clearR + 5.5;\n"
+            "            float envR = max(cStart.w, minClear + 24.0);\n"
+            "            if (d < envR) {\n"
+            "                float flexMag = length(cFlex.xyz);\n"
+            "                float3 pushDir = (flexMag > 1e-4) ? (cFlex.xyz / flexMag) : float3(0.0, 0.0, 1.0);\n"
+            "                float3 targetBiased = toPt + pushDir * (clearR * 1.45);\n"
+            "                float tbLen = length(targetBiased);\n"
+            "                float3 coherentDir = (tbLen > 1e-3) ? (targetBiased / tbLen) : pushDir;\n"
+            "                float sBias = smoothstep(envR, minClear, d);\n"
+            "                float3 targetPt = cStart.xyz + coherentDir * max(d, minClear) + pushDir * (sBias * 14.0);\n"
+            "                float3 tPost = targetPt - cStart.xyz;\n"
+            "                float tPostD = length(tPost);\n"
+            "                if (tPostD < minClear) {\n"
+            "                    targetPt = cStart.xyz + ((tPostD > 1e-3) ? (tPost / tPostD) : coherentDir) * minClear;\n"
             "                }\n"
+            "                float3 parted = lerp(clearPt, targetPt, sBias);\n"
+            "                float3 post = parted - cStart.xyz;\n"
+            "                float postD = length(post);\n"
+            "                if (postD < minClear) {\n"
+            "                    parted = cStart.xyz + ((postD > 1e-3) ? (post / postD) : coherentDir) * minClear;\n"
+            "                }\n"
+            "                clearPt = parted;\n"
             "            }\n"
             "        }\n"
             "    }\n"
             "}\n"
-        );
+        ));
 
         if (LeafPivotExpr)
         {
@@ -535,15 +550,26 @@ namespace
                     "        bladeOff *= seasonScale;\n"
                     "    }\n"
                     "} else if (SeasonFlowerParams.z > 1e-5) {\n"
-                    "    float life = max(SeasonFlowerParams.z * (1.0 - 0.5 * SeasonFlowerParams.w), 1e-5);\n"
-                    "    float offset = saturate(LeafInstRand) * (SeasonFlowerParams.z - life);\n"
-                    "    float x = frac(SeasonFlowerParams.x - SeasonFlowerParams.y - offset + 2.0) / life;\n"
-                    "    float fScale = (x >= 1.0) ? 0.0 : min(smoothstep(0.0, 0.25, x), smoothstep(0.0, 0.25, 1.0 - x));\n"
+                    "    float fScale = 1.0;\n"
+                    "    if (AxisSeed < -1.5) {\n"
+                    "        fScale = 1.0;\n"
+                    "    } else if (AxisSeed < -0.5) {\n"
+                    "        float wx = frac(SeasonFlowerParams.x - SeasonFlowerParams.y + 2.0) / SeasonFlowerParams.z;\n"
+                    "        fScale = (wx >= 1.0) ? 0.0 : 1.0;\n"
+                    "    } else {\n"
+                    "        float life = max(SeasonFlowerParams.z * (1.0 - 0.5 * SeasonFlowerParams.w), 1e-5);\n"
+                    "        float offset = saturate(AxisSeed) * (SeasonFlowerParams.z - life);\n"
+                    "        float x = frac(SeasonFlowerParams.x - SeasonFlowerParams.y - offset + 2.0) / life;\n"
+                    "        fScale = (x >= 1.0) ? 0.0 : min(smoothstep(0.0, 0.25, x), smoothstep(0.0, 0.25, 1.0 - x));\n"
+                    "    }\n"
                     "    bladeOff *= fScale;\n"
                     "}\n"
                     "float3 tL = 2.0 * cross(totalRot.xyz, bladeOff);\n"
                     "float3 rL = bladeOff + totalRot.w * tL + cross(totalRot.xyz, tL);\n"
-                    "return mul((defPivot + rL) - LocalPos, GetLocalToWorld3x3(Parameters));"));
+                    "float3 clearPt = defPivot + rL;\n"))
+                + SharedClearanceBlock
+                + FString(TEXT(
+                    "return mul(clearPt - LocalPos, GetLocalToWorld3x3(Parameters));"));
             WpoExpr->AdditionalOutputs.Reset();
             {
                 FCustomOutput OutExp;
@@ -600,8 +626,10 @@ namespace
                     "float proj = dot(rel, DirFlex.xyz);\n"
                     "float s = saturate((DirFlex.w < 0.0 ? LocalPos.z : proj) * RestPivot.w);\n"))
                 + SharedTwigBlock
+                + FString(TEXT("float3 clearPt = defPt;\n"))
+                + SharedClearanceBlock
                 + FString(TEXT(
-                    "float3 defPos = defPt;\n"
+                    "float3 defPos = clearPt;\n"
                     "if (Bend.w > 0.0 && LocalPos.z < Bend.w) {\n"
                     "    defPos = lerp(LocalPos, defPos, smoothstep(0.0, Bend.w, LocalPos.z));\n"
                     "}\n"
@@ -653,8 +681,10 @@ namespace
                     "float proj = dot(rel, DirFlex.xyz);\n"
                     "float s = saturate((DirFlex.w < 0.0 ? LocalPos.z : proj) * RestPivot.w);\n"))
                 + SharedTwigBlock
+                + FString(TEXT("float3 clearPt = defPt;\n"))
+                + SharedClearanceBlock
                 + FString(TEXT(
-                    "float3 defPos = defPt;\n"
+                    "float3 defPos = clearPt;\n"
                     "if (Bend.w > 0.0 && LocalPos.z < Bend.w) {\n"
                     "    defPos = lerp(LocalPos, defPos, smoothstep(0.0, Bend.w, LocalPos.z));\n"
                     "}\n"
@@ -1192,7 +1222,24 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     LeafMaskExpr->OutputType = CMOT_Float1;
     LeafMaskExpr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
     LeafMaskExpr->Code = TEXT(
-        "if (IsFlowerOrgan > 0.5) { return 1.0; }\n"
+        "if (IsFlowerOrgan > 0.5) {\n"
+        "    if (SeasonFlowerParams.z > 1e-5 && AxisSeed >= -1.5) {\n"
+        "        float fScale = 1.0;\n"
+        "        if (AxisSeed < -0.5) {\n"
+        "            float wx = frac(SeasonFlowerParams.x - SeasonFlowerParams.y + 2.0) / SeasonFlowerParams.z;\n"
+        "            fScale = (wx >= 1.0) ? 0.0 : 1.0;\n"
+        "        } else {\n"
+        "            float life = max(SeasonFlowerParams.z * (1.0 - 0.5 * SeasonFlowerParams.w), 1e-5);\n"
+        "            float offset = saturate(AxisSeed) * (SeasonFlowerParams.z - life);\n"
+        "            float x = frac(SeasonFlowerParams.x - SeasonFlowerParams.y - offset + 2.0) / life;\n"
+        "            fScale = (x >= 1.0) ? 0.0 : min(smoothstep(0.0, 0.25, x), smoothstep(0.0, 0.25, 1.0 - x));\n"
+        "        }\n"
+        "        if (fScale <= 0.001) { return 0.0; }\n"
+        "    }\n"
+        "    return 1.0;\n"
+        "}\n"
+        "float keepMask = (SeasonLeafParams.y >= 0.999) ? 1.0 : smoothstep(0.0, 0.05, SeasonLeafParams.y - saturate(InstRand));\n"
+        "if (SeasonLeafParams.x <= 0.001 || keepMask <= 0.001) { return 0.0; }\n"
         "if (TreeDistCm >= 1250.0) {\n"
         "    if (UV0.x <= 0.0) { return 1.0; }\n"
         "    float2 uv = float2(UV0.x, 0.5 + 0.5 * UV0.y);\n"
@@ -1221,6 +1268,9 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(LeafMaskExpr, TEXT("LeafAtlasB"), LeafAtlasBParam, 0);
     AddCustomIn(LeafMaskExpr, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
     AddCustomIn(LeafMaskExpr, TEXT("TreeDistCm"), TreeDistCm, 0);
+    AddCustomIn(LeafMaskExpr, TEXT("SeasonLeafParams"), SeasonLeafParams, 5);
+    AddCustomIn(LeafMaskExpr, TEXT("SeasonFlowerParams"), SeasonFlowerParams, 5);
+    AddCustomIn(LeafMaskExpr, TEXT("AxisSeed"), CustomWithered, 0);
 
     // Single-pass vertex-stage blade pose + limb WPO: WpoExpr computes WPO (output 0),
     // OutExpandedMeshLocalPos (output 1), and OutPosedNormalWS (output 2) once per BasePass vertex.
@@ -1727,7 +1777,8 @@ void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
     UObject* InOuter,
     TObjectPtr<UTexture2D>& InOutIdentityTex,
     TObjectPtr<UMaterialInterface>& InOutBarkMat,
-    TObjectPtr<UMaterialInterface>& InOutFoliageMat
+    TObjectPtr<UMaterialInterface>& InOutFoliageMat,
+    TObjectPtr<UMaterialInterface>* InOutFoliageRtMat
 )
 {
     if (!InOuter)
@@ -1811,6 +1862,30 @@ void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
             PopulateDefaultFoliageMaterial(Fol, InOutIdentityTex.Get());
         }
         InOutFoliageMat = Fol;
+    }
+    if (InOutFoliageRtMat)
+    {
+        if (*InOutFoliageRtMat && !IsCurrentPathBFoliageRtMaterial(InOutFoliageRtMat->Get()))
+        {
+            *InOutFoliageRtMat = nullptr;
+        }
+        if (!*InOutFoliageRtMat)
+        {
+            UMaterial* FolRt = FindObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultFoliageRt_Cooked"));
+            if (!FolRt || !IsCurrentPathBFoliageRtMaterial(FolRt))
+            {
+                if (!FolRt)
+                {
+                    FolRt = NewObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultFoliageRt_Cooked"), RF_Public);
+                }
+                else
+                {
+                    FolRt->GetExpressionCollection().Empty();
+                }
+                PopulateDefaultFoliageRtMaterial(FolRt);
+            }
+            *InOutFoliageRtMat = FolRt;
+        }
     }
 }
 #endif // WITH_EDITOR
