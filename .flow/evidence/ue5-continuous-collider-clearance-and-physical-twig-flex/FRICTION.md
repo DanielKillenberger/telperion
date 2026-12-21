@@ -1,0 +1,1 @@
+- 2026-12-21 — UE rejected two temporary probe locals shadowing the grove counters after a cold PCH build (~1 min). Renamed them and retained the probe source to avoid repeating setup.

@@ -32,6 +32,7 @@
 #include "RenderUtils.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
+#include "TelperionCoords.h"
 #include "TelperionDefaultMaterials.h"
 #include "TelperionTreeActor.h"
 #include "TelperionTreeComponent.h"
@@ -51,6 +52,54 @@ UTelperionVisualQACommandlet::UTelperionVisualQACommandlet()
 
 namespace
 {
+    // A fixed pose isolates clearance from spring motion. The contact must work
+    // even when no retained impulse has ever been written at this position.
+    bool CheckColliderSweep(UTelperionTreeComponent& Tree)
+    {
+        const float Rest[3] = {0, 1, 0};
+        Tree.SetCustomWindContacts({});
+        const FVector Pivot = Tree.EvaluateDeformedPointLocal(0, Rest);
+        int32 Samples = 0;
+        for (int32 Rate = 0; Rate <= 15; ++Rate)
+        {
+            const double Step = Rate ? Rate : 6.8;
+            for (int32 Phase = 0; Phase < 4; ++Phase)
+            {
+                double LastDepth = -100;
+                double LastMove = 0;
+                for (int32 Frame = 0; Frame <= FMath::CeilToInt(100.0 / Step); ++Frame)
+                {
+                    const double X = FMath::Min(100.0, (Frame + Phase * 0.25) * Step);
+                    const FVector Center = Pivot + FVector(X - 50, 18, 0);
+                    TelperionContact Contact{};
+                    TelperionCoords::PositionToTelperion(Center, Contact.center);
+                    Contact.radius = 0.88f;
+                    Contact.push[2] = 1;
+                    Tree.SetCustomWindContacts({Contact}, {0.35f});
+                    const FVector Wood = Tree.EvaluateDeformedPointLocal(0, Rest);
+                    const FVector Base = Tree.EvaluateDeformedFoliageVertexLocal(0, Rest, FVector::ZeroVector);
+                    const FVector Tip = Tree.EvaluateDeformedFoliageVertexLocal(0, Rest, FVector(0, 5, 0));
+                    const double Depth = 35 - (Pivot - Center).Size();
+                    const double Move = (Wood - Pivot).Size();
+                    if ((Wood - Center).Size() < 34.999 || (Tip - Center).Size() < 34.999 ||
+                        !Base.Equals(Wood, 1e-4) || FMath::Abs((Tip - Base).Size() - 5) > 1e-4 ||
+                        (Move - LastMove) * (Depth - LastDepth) < -0.001)
+                    {
+                        UE_LOG(LogTelperionVisualQA, Error, TEXT("Collider sweep failed speed=%.1f phase=%d frame=%d clearance=%.5f stretch=%.6f"),
+                            Step, Phase, Frame, (Wood - Center).Size(), (Tip - Base).Size() / 5);
+                        return false;
+                    }
+                    LastDepth = Depth;
+                    LastMove = Move;
+                    ++Samples;
+                }
+            }
+        }
+        Tree.SetCustomWindContacts({});
+        UE_LOG(LogTelperionVisualQA, Display, TEXT("Collider sweep passed %d samples"), Samples);
+        return Tree.EvaluateDeformedPointLocal(0, Rest).Equals(Pivot, 1e-4);
+    }
+
     UMaterial* CreateMatteGroundMaterial(UObject* Outer)
     {
         UMaterial* Mat = NewObject<UMaterial>(Outer, TEXT("M_TelperionQAGround"), RF_Transient);
@@ -1346,6 +1395,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             MapleGpuFrameMs = ((FPlatformTime::Seconds() - MBenchStart) * 1000.0) / static_cast<double>(MapleBenchFrames);
             MapleGpuFps = MapleGpuFrameMs > 1e-6 ? (1000.0 / MapleGpuFrameMs) : 0.0;
 
+            bAllSaved &= CheckColliderSweep(*MapleComp);
             MapleActor->Destroy();
         }
     }
