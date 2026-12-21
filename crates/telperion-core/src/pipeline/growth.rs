@@ -25,6 +25,13 @@ struct Shoot {
     after: f32,
 }
 
+fn last_old_ring(along: f64, along_max: f64) -> f32 {
+    use super::surface::encode::{coord, uncoord};
+    let packed = uncoord(coord(along, 0., along_max), along_max)[0];
+    // Relief uses raw distances and coarse wood decodes quantized ones.
+    along.max(packed) as f32
+}
+
 fn xyz(p: Vec3) -> [f32; 3] {
     [p.x as f32, p.y as f32, p.z as f32]
 }
@@ -79,16 +86,12 @@ impl GrowthMetadata {
             }
             let p = tree.nodes[base].position;
             let after = if base != 0 && runs[base] == run {
-                // The shared ring belongs to the older edge. Match its
-                // quantized along coordinate, independent of ring sides.
+                // The shared ring belongs to the older edge.
                 curve
                     .run_points(&curve.runs[id])
                     .iter()
                     .min_by(|a, b| a.centre.distance(p).total_cmp(&b.centre.distance(p)))
-                    .map_or(0., |point| {
-                        use super::surface::encode::{coord, uncoord};
-                        uncoord(coord(point.along, 0., along_max), along_max)[0] as f32
-                    })
+                    .map_or(0., |point| last_old_ring(point.along, along_max))
             } else {
                 f32::NEG_INFINITY
             };
@@ -164,5 +167,27 @@ fn growth_transition_new_laterals_and_chained_shoots_share_the_prior_bud() {
             std::array::from_fn::<_, 3, _>(|i| rest[i] + shift[i]),
             [0., 1., 0.]
         );
+    }
+}
+
+#[test]
+fn growth_transition_shared_ring_stays_fixed_on_relief_and_packed_wood() {
+    use super::surface::encode::{coord, uncoord};
+
+    // Exercise both directions of rounding on the shared ring.
+    for d in [1.00001, 1.00002] {
+        let coarse = uncoord(coord(d, 0., 4.), 4.)[0] as f32;
+        let growth = GrowthMetadata {
+            shoots: vec![Some(Shoot {
+                bud: [0., 1., 0.],
+                after: last_old_ring(d, 4.),
+            })],
+            ..Default::default()
+        };
+        let rest = [0.1, 1., 0.];
+        for along in [d as f32, coarse] {
+            assert_eq!(growth.collapse_delta(0, along, rest), [0.; 3]);
+            assert_eq!(growth.collapse_delta(0, along + 0.01, rest), [-0.1, 0., 0.]);
+        }
     }
 }

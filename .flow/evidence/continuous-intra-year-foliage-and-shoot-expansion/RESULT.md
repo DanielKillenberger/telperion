@@ -18,7 +18,7 @@ The 48-tree wind corridor ran in real time at **37.82 wall FPS** (1,586.630 ms /
 
 ## Regression checks
 
-- `cargo fmt --all --check`, core growth transition tests (2), native FFI tests (10), C++17 smoke with warnings as errors (7 sections), `generation_limit_guard` (2) and `compile_size` (2) passed. Adjacent maple summers retain shared keys and equal the existing full-phenology wood and instances. Oak relief and coarse buffers carry finite deltas.
+- `cargo fmt --all --check`, core growth transition tests (3), native FFI tests (10), C++17 smoke with warnings as errors (7 sections), `generation_limit_guard` (2) and `compile_size` (2) passed. Adjacent maple summers retain shared keys and equal the existing full-phenology wood and instances. Oak relief and coarse buffers carry finite deltas.
 - `npm run build && node scripts/artifact-budgets.mjs` passed. Wasm is 1,330,024 bytes (ceiling 1,338,000). Excluding native key generation at leaf placement saved 3,230 bytes.
 - `scripts/ue-visual-qa.sh --skip-cargo --recook-defaults` regenerated all four assets. UE reported zero errors and zero warnings. As on the base, Vulkan separately logs a 512-byte image at shutdown.
 - Final `scripts/ue-visual-qa.sh --skip-cargo` passed 14/14 with no material fallback. The clearance sweep passed 22,140 samples. The age-40 oak bark close-up retained deep vertical furrows (normalized gradient 0.143, directional luma change 0.264).
@@ -33,3 +33,8 @@ The two 36-tile sheets cover all five swaps. The [maple](mapleFinal-zoom.jpg) an
 | Oregon white oak | 0.02275 | 0.03504 |
 
 The separate [brush parity sheet](contact-sheet.jpg) covers frames 490–555 with the PR #310 35 cm collider and growth disabled. I saw no snap-backs in 66 tiles. Both trees' probe rows matched the existing `after.csv` values, with zero penetrations, minimum wood and leaf distances of 51.247 and 36.681 cm and 1.000000× maximum blade stretch. This comparison checks the same deformed vertices and edges as PR #310, before material curl and relief.
+
+## Review check
+
+The first round identified differing axial precision at the last old trunk ring. The new test first measured a spurious −0.1 m shift on an unquantized old relief vertex. It passes after accounting for both distances, including the opposite rounding direction and the growing ring beyond the junction.
+Compared all 6,226,768 bytes of primary and coarse wood growth views (counts and offsets) before and after the fix for the two seed-42 trees, ages 8–14. They were identical.
