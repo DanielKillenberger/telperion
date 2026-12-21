@@ -144,8 +144,7 @@ pub fn leaf_blade_pose(
     let up = [spray_up[0] * chir, spray_up[1], spray_up[2]];
     let axis_up = dot3(b_axis, up);
     let twist = (pose_a[0] * 2.0 - 1.0) * (0.26 + 0.44 * sc) * (0.65 + 0.65 * pet) * flex;
-    let sky_incl =
-        -axis_up * (1.0 - sv) * 0.28 * flex + (pose_b[0] * 2.0 - 1.0) * sv * 0.34 * flex;
+    let sky_incl = -axis_up * (1.0 - sv) * 0.28 * flex + (pose_b[0] * 2.0 - 1.0) * sv * 0.34 * flex;
     let pitch = sky_incl + (pose_a[1] * 2.0 - 1.0) * (0.16 + 0.28 * sc) * flex;
     let yaw = (pose_b[1] * 2.0 - 1.0) * (0.14 + 0.28 * sc) * (0.75 + 0.45 * pet) * flex;
     let mut q = qmul(qaxis(b_side, pitch), qaxis(b_axis, twist));
@@ -157,7 +156,13 @@ pub fn leaf_blade_pose(
         let load = (span / 0.09).clamp(0.25, 1.45) * (0.45 + 0.95 * pet);
         let droop_u = fold(pose_a[0] * 3.17 + pose_b[1] * 5.41);
         let droop = 0.30 * flex * load * g_len * (0.35 + 1.15 * droop_u);
-        q = qmul(qaxis([g_raw[0] / g_len, g_raw[1] / g_len, g_raw[2] / g_len], droop), q);
+        q = qmul(
+            qaxis(
+                [g_raw[0] / g_len, g_raw[1] / g_len, g_raw[2] / g_len],
+                droop,
+            ),
+            q,
+        );
     }
     q
 }
@@ -177,13 +182,27 @@ pub fn leaf_cohort_shift(
     var_span: f32,
     chroma_var: f32,
 ) -> [f32; 2] {
-    let active = chroma_var.max(smoothstep(0.0, 0.02, var_span)).clamp(0.0, 1.0);
+    let active = chroma_var
+        .max(smoothstep(0.0, 0.02, var_span))
+        .clamp(0.0, 1.0);
     if active <= 0.001 {
         return [0.0, 0.0];
     }
-    let p = [local_pos[0] / 0.85, local_pos[1] / 0.85, local_pos[2] / 0.85];
-    let c = [p[0].floor() as i32, p[1].floor() as i32, p[2].floor() as i32];
-    let f = [p[0] - p[0].floor(), p[1] - p[1].floor(), p[2] - p[2].floor()];
+    let p = [
+        local_pos[0] / 0.85,
+        local_pos[1] / 0.85,
+        local_pos[2] / 0.85,
+    ];
+    let c = [
+        p[0].floor() as i32,
+        p[1].floor() as i32,
+        p[2].floor() as i32,
+    ];
+    let f = [
+        p[0] - p[0].floor(),
+        p[1] - p[1].floor(),
+        p[2] - p[2].floor(),
+    ];
     let w = [
         f[0] * f[0] * (3.0 - 2.0 * f[0]),
         f[1] * f[1] * (3.0 - 2.0 * f[1]),
@@ -270,10 +289,10 @@ pub fn leaf_surface_variation(rough: f32, sky: f32, seed_surf: [f32; 2], active:
         return [rough, 1.0];
     }
     let sv = sky.clamp(0.0, 1.0);
-    let r = (rough + active * ((0.5 - sv) * 0.14 + (seed_surf[0] * 2.0 - 1.0) * 0.13))
-        .clamp(0.18, 1.0);
-    let t = (1.0 + active * ((0.5 - sv) * 0.32 + (seed_surf[1] * 2.0 - 1.0) * 0.14))
-        .clamp(0.55, 1.45);
+    let r =
+        (rough + active * ((0.5 - sv) * 0.14 + (seed_surf[0] * 2.0 - 1.0) * 0.13)).clamp(0.18, 1.0);
+    let t =
+        (1.0 + active * ((0.5 - sv) * 0.32 + (seed_surf[1] * 2.0 - 1.0) * 0.14)).clamp(0.55, 1.45);
     [r, t]
 }
 

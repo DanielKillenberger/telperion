@@ -290,7 +290,10 @@ fn multi_scale_color_spread_and_surface_variation() {
     let mut n_end = 0usize;
     let has_sky = inst.sky_visibility.len() == inst.len();
     let has_limbs = hierarchy.foliage_limbs.len() == inst.len();
-    assert!(has_sky && has_limbs, "mature rigged crown must provide sky_visibility and foliage_limbs");
+    assert!(
+        has_sky && has_limbs,
+        "mature rigged crown must provide sky_visibility and foliage_limbs"
+    );
     for id in (0..inst.len()).step_by(step) {
         let m = inst.matrix(id);
         let pos = [m[12], m[13], m[14]];
@@ -304,8 +307,7 @@ fn multi_scale_color_spread_and_surface_variation() {
             let s_edge = blade_seed(frame, pivot, ch4, 4);
             let s_flush = leaf_flush_seed(s_col, s_edge);
             let flushed = pigment(base_rgb, [0.5, 0.0], s_flush, sky, chroma);
-            let col =
-                leaf_blade_color(flushed, s_col, hue_r, br_r, pivot[3], cohort, chroma, 0.0);
+            let col = leaf_blade_color(flushed, s_col, hue_r, br_r, pivot[3], cohort, chroma, 0.0);
             let l = cie_lstar(col);
             lstars.push(l as f64);
             hues.push(rgb_hue_turns(col) as f64);

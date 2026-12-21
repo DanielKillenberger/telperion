@@ -424,14 +424,30 @@ fn organic_per_blade_pose_warp_and_edge_cut_match_contracts_on_gpu() {
     let len_b = rows[1].iter().map(|v| v * v).sum::<f32>().sqrt();
     assert!((len_a - 1.0).abs() < 1e-4 && (len_b - 1.0).abs() < 1e-4);
     assert!(
-        rows[0].iter().zip(rows[1]).any(|(a, b)| (a - b).abs() > 1e-3),
+        rows[0]
+            .iter()
+            .zip(rows[1])
+            .any(|(a, b)| (a - b).abs() > 1e-3),
         "sibling blades with identical axis but distinct pivots must get distinct poses"
     );
-    assert_eq!(rows[2], [0.0, 0.0, 0.0, 1.0], "dormant form_var yields identity pose");
+    assert_eq!(
+        rows[2],
+        [0.0, 0.0, 0.0, 1.0],
+        "dormant form_var yields identity pose"
+    );
     assert!((0.0..=1.0).contains(&rows[3][0]) && (-1.0..=1.0).contains(&rows[3][1]));
-    assert!(rows[3][2] <= 0.62 + 1e-6, "edge cut must be strictly subtractive");
-    assert!((rows[3][3] - 0.05).abs() < 1e-4, "close-up canopy_normal_weight fades to 10%");
-    assert!((rows[4][0] - 0.5).abs() < 1e-4, "distant canopy_normal_weight preserves full bend");
+    assert!(
+        rows[3][2] <= 0.62 + 1e-6,
+        "edge cut must be strictly subtractive"
+    );
+    assert!(
+        (rows[3][3] - 0.05).abs() < 1e-4,
+        "close-up canopy_normal_weight fades to 10%"
+    );
+    assert!(
+        (rows[4][0] - 0.5).abs() < 1e-4,
+        "distant canopy_normal_weight preserves full bend"
+    );
     assert_eq!(rows[4][1], -1.0);
     assert_eq!(rows[4][2], 1.0);
     assert!(

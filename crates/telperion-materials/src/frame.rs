@@ -50,7 +50,10 @@ pub fn frames_and_pivots(
     levels: &[u32],
 ) -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
     if uv.len() != points.len() * 2 {
-        return (vec![[0.; 4]; points.len()], vec![[0., 0., 0., 0.5]; points.len()]);
+        return (
+            vec![[0.; 4]; points.len()],
+            vec![[0., 0., 0., 0.5]; points.len()],
+        );
     }
     let mut parent: Vec<_> = (0..points.len()).collect();
     // Mid-distance sprays have their own shaft vertices. Join the rings of
@@ -100,7 +103,11 @@ pub fn frames_and_pivots(
             }
         }
     }
-    let span_y = if max_y > min_y + 1e-5 { max_y - min_y } else { 0.0 };
+    let span_y = if max_y > min_y + 1e-5 {
+        max_y - min_y
+    } else {
+        0.0
+    };
     let mut out_frames = Vec::with_capacity(points.len());
     let mut out_pivots = Vec::with_capacity(points.len());
     for (i, &p) in points.iter().enumerate() {

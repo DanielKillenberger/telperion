@@ -388,11 +388,9 @@ impl ShadowState {
                     }
                 }
             } else if let Some(page) = foliage_arena.page(raw_page) {
-                if let (Some(pb), Some(lb), Some(svb)) = (
-                    page.buffer(),
-                    page.limbs.buffer(),
-                    page.sky_vis_buffer(),
-                ) {
+                if let (Some(pb), Some(lb), Some(svb)) =
+                    (page.buffer(), page.limbs.buffer(), page.sky_vis_buffer())
+                {
                     slot.sync_group(gpu, batch, pb, page.generation(), lb, svb);
                 }
             }

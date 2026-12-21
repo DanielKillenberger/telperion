@@ -1285,9 +1285,8 @@ mod tests {
         for g in 0..span.l1_count as usize {
             let c = clusters[span.l1_base as usize + g];
             let leaf = leaves[g * CLUSTER_FANOUT];
-            let leaf_bit = telperion_materials::inputs::leaf_chirality_flip(
-                leaf[0] ^ leaf[1] ^ leaf[2],
-            );
+            let leaf_bit =
+                telperion_materials::inputs::leaf_chirality_flip(leaf[0] ^ leaf[1] ^ leaf[2]);
             assert_eq!(
                 (c.sky_vis & CLUSTER_CHIRALITY_BIT) != 0,
                 leaf_bit,

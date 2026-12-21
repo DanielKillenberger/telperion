@@ -914,7 +914,8 @@ pub fn place_carried_sprays(
             let side_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
 
             let u_phi = unit_f64(key_mix(k, 1, 2, 3));
-            let (s_phi, c_phi) = ((u_phi - 0.5) * std::f64::consts::PI * (2.0 - light_bias)).sin_cos_fixed();
+            let (s_phi, c_phi) =
+                ((u_phi - 0.5) * std::f64::consts::PI * (2.0 - light_bias)).sin_cos_fixed();
             let rad_v = unit_or(add(scale(flank, s_phi), scale(up_perp, c_phi)), up_perp);
 
             let planar_splay = 0.28 + 0.34 * unit_f64(key_mix(k, 4, 5, 6));
@@ -963,7 +964,8 @@ pub fn place_carried_sprays(
                 dir_broad = unit_or(add(scale(dir_broad, 1.0 - opp), scale(dir_opp, opp)), d_tw);
             }
             if axis_length <= 0.0 && scatter_rad > 0.0 && round < 1.0 {
-                let cone = 0.65 * scatter_rad * (1.0 - round) * (1.0 - 0.5 * spray_flatten) * (1.0 - opp);
+                let cone =
+                    0.65 * scatter_rad * (1.0 - round) * (1.0 - 0.5 * spray_flatten) * (1.0 - opp);
                 let az = unit_f64(key_mix(k, 31, 37, 41)) * std::f64::consts::TAU;
                 let tilt = cone * unit_f64(key_mix(k, 43, 47, 53));
                 let p1 = unit_or(any_perp(dir_broad), flank);

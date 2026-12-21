@@ -136,7 +136,9 @@ fn carried_sprays_respond_to_scatter_and_size_variation() {
     let high_85 = build(40.0, 0.85);
     let high_90 = build(40.0, 0.90);
     let cv = |inst: &Instances| {
-        let scales: Vec<f64> = (0..inst.len()).map(|i| spray_scale(inst.matrix(i))).collect();
+        let scales: Vec<f64> = (0..inst.len())
+            .map(|i| spray_scale(inst.matrix(i)))
+            .collect();
         let mean = scales.iter().sum::<f64>() / scales.len() as f64;
         std_dev(&scales) / mean
     };
