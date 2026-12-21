@@ -1772,6 +1772,10 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
         if (telperion_wind_limb_poses(Solver.Get(), &Poses, &PoseCount) == TELPERION_OK && PoseCount > 0u)
         {
             UpdateLimbPoseTexture(Poses, PoseCount);
+            if (bUseCpuPoseFallback)
+            {
+                ApplyLimbPosesCpuFallback(Poses, PoseCount);
+            }
         }
     }
     ApplyWpoDistanceSettings();
