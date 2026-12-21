@@ -45,6 +45,7 @@ struct ForestMaterialGpu {
     phenology: vec4f,
     atlas_layers: vec4<u32>, // bark, leaf, lenticel dimensions, strength/tint
     shedding: array<vec4f, 4>,
+    inner_bark: vec4<f32>,
 };
 
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;

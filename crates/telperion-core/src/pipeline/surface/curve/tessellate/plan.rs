@@ -125,7 +125,29 @@ impl Curve {
                     "coarse wood error below tessellation precision",
                 ));
             }
-            let sides = sides_for(exact);
+            let mut sides = sides_for(exact);
+            if !shaped && !tubes && !viewer.orthographic && (self.furrow_depth as f32) > 0.008 {
+                let r_f = point.radius as f32;
+                if r_f > 0.10 {
+                    let near_hi = (r_f * 10.0).clamp(2.35, 9.0);
+                    let dx = point.centre.x as f32 - viewer.eye.x as f32;
+                    let dy = point.centre.y as f32 - viewer.eye.y as f32;
+                    let dz = point.centre.z as f32 - viewer.eye.z as f32;
+                    let dist = (dx * dx + dy * dy + dz * dz).sqrt();
+                    if dist < near_hi {
+                        let smooth = |e0: f32, e1: f32, x: f32| {
+                            let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+                            t * t * (3.0 - 2.0 * t)
+                        };
+                        let fade = 1.0 - smooth(0.65 * near_hi, near_hi, dist);
+                        let girth = smooth(0.10, 0.28, r_f);
+                        let target = (96.0 + (256.0 - 96.0) * girth) * fade;
+                        let relief_sides =
+                            (((target / 8.0 + 0.5).floor() * 8.0).clamp(3.0, 256.0)) as u32;
+                        sides = sides.max(relief_sides);
+                    }
+                }
+            }
             Ok(Ring {
                 socket: None,
                 pole: 0.,
@@ -226,7 +248,32 @@ impl Curve {
                     "coarse wood error below tessellation precision",
                 ));
             }
-            let pieces = (exact as usize).clamp(1, MOST_PIECES);
+            let mut pieces = (exact as usize).clamp(1, MOST_PIECES);
+            if !tubes && !viewer.orthographic && (self.furrow_depth as f32) > 0.008 {
+                let hi_r = (a.radius as f32).max(b.radius as f32);
+                if hi_r > 0.10 {
+                    let near_hi = (hi_r * 10.0).clamp(2.35, 9.0);
+                    let mx = 0.5 * (a.centre.x as f32 + b.centre.x as f32) - viewer.eye.x as f32;
+                    let my = 0.5 * (a.centre.y as f32 + b.centre.y as f32) - viewer.eye.y as f32;
+                    let mz = 0.5 * (a.centre.z as f32 + b.centre.z as f32) - viewer.eye.z as f32;
+                    let dist = (mx * mx + my * my + mz * mz).sqrt();
+                    if dist < near_hi {
+                        let smooth = |e0: f32, e1: f32, x: f32| {
+                            let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+                            t * t * (3.0 - 2.0 * t)
+                        };
+                        let fade = 1.0 - smooth(0.65 * near_hi, near_hi, dist);
+                        let girth = smooth(0.10, 0.28, hi_r);
+                        let spacing = 0.24 + (0.075 - 0.24) * (fade * girth);
+                        let sx = b.centre.x as f32 - a.centre.x as f32;
+                        let sy = b.centre.y as f32 - a.centre.y as f32;
+                        let sz = b.centre.z as f32 - a.centre.z as f32;
+                        let span_f = (sx * sx + sy * sy + sz * sz).sqrt();
+                        let relief_n = ((span_f / spacing).ceil() as usize).clamp(1, MOST_PIECES);
+                        pieces = pieces.max(relief_n);
+                    }
+                }
+            }
             total_rings = total_rings.checked_add(pieces).ok_or(Error::Memory {
                 store: "coarse wood rings",
                 needed: u64::MAX,
@@ -455,8 +502,9 @@ impl Curve {
         let mut sag = hi * phase * phase;
         let c_span = fluting::CAMBIAL_R_HI - fluting::CAMBIAL_R_LO;
         let f_span = fluting::FURROW_R_HI - fluting::FURROW_R_LO;
-        let c_fade =
-            c_max > 0.0 && !root && hi > fluting::CAMBIAL_R_LO && lo < fluting::CAMBIAL_R_HI;
+        let c_fade = c_max > 0.0
+            && hi > if root { 0.10 } else { fluting::CAMBIAL_R_LO }
+            && lo < fluting::CAMBIAL_R_HI;
         let f_fade = f_max > 0.0 && hi > fluting::FURROW_R_LO && lo < fluting::FURROW_R_HI;
         if c_fade {
             sag += 6.0 * fluting::CAMBIAL_R_HI * c_max * (dr / c_span).powi(2);

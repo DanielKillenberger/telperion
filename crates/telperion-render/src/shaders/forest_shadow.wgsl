@@ -6,6 +6,7 @@ struct ForestLight {
     matrix: mat4x4<f32>,
     caster: vec4<f32>, // x = near flag (foliage) or detail texel width (wood), y = wind strength, or < 0 in a calm pass following a contact's push, z = max_scale, w = is_detail (> 0.5)
     centre: vec4<f32>, // xyz = surface centre, w = first connector vertex
+    eye: vec4<f32>,    // xyz = camera world pos, w > 0.5 when bark displacement active
 };
 
 struct ForestTreeGpu {
@@ -37,7 +38,7 @@ fn twig_slot(k: u32) -> mat3x4<f32> {
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
 // ForestMaterialGpu also supplies thickness (row 9.x) and form (row 21.z)
 // in addition to the atlas layer used for cutouts.
-struct CasterMaterial { rows: array<vec4f,23>, layers: vec4u, shedding: array<vec4f,4> }
+struct CasterMaterial { rows: array<vec4f,23>, layers: vec4u, shedding: array<vec4f,4>, inner_bark: vec4f }
 @group(1) @binding(1) var<storage,read> caster_materials: array<CasterMaterial>;
 @group(1) @binding(2) var<storage, read> limbs: array<LimbPose>;
 
@@ -66,10 +67,14 @@ fn caster_meta(tree: ForestTreeGpu) -> vec3f {
     return vec3f(tree.wind_meta.xy, select(blend, blend * tree.shadow_meta.x, blend > 0.0));
 }
 
+@group(3) @binding(4) var bark_atlas_a: texture_2d_array<f32>;
+@group(3) @binding(8) var bark_repeat: sampler;
+
 @vertex
 fn wood(
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
+    @location(2) raw_coord: vec2<f32>,
     @location(3) radius_word: f32,
     @location(4) limb: u32,
     @location(5) local_limb: u32,
@@ -99,8 +104,48 @@ fn wood(
             tree.sin_cos_mat_h.w, tree.wind_sway.xyw, caster_meta(tree),
             local_limb & 0xFFFFu, select(BASE_OWNER, CURVE_OWNER, light.caster.x > 0.0), false).pos;
     }
-    let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
+    var world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;
+    if (light.eye.w > 0.5 && radius > 0.025) {
+        let near_hi = clamp(radius * 10.0, 2.35, 9.0);
+        let dist = length(light.eye.xyz - world_pos);
+        if (dist < near_hi && dist > 0.08) {
+            let mat = caster_materials[u32(tree.sin_cos_mat_h.z + 0.5)];
+            let ridge = mat.rows[16].x;
+            if (radius > ridge && ridge > 0.004) {
+                let age_v = bark_age_eval(
+                    radius,
+                    max(position.y, 0.0),
+                    mat.rows[3].w,
+                    mat.rows[4].x,
+                    mat.rows[21].x,
+                    mat.rows[21].y,
+                );
+                let furrow_v = mix(mat.rows[4].w, mat.rows[16].z, age_v);
+                if (furrow_v > 0.14) {
+                    let c = wood_chart_coord(raw_coord, radius_word);
+                    let circle = vec2f(cos(c.y), sin(c.y));
+                    let flow = bark_relief(radius, ridge)
+                        * smoothstep(0.012, 0.032, ridge)
+                        * smoothstep(0.02, 0.14, furrow_v);
+                    let uv = bark_coords_collar(circle, c.x, radius, ridge, flow);
+                    let w = bark_blend(circle);
+                    let lod = mix(1.5, 2.6, smoothstep(0.4, near_hi * 0.85, dist));
+                    let layer = i32(mat.layers.x);
+                    var h = 0.0;
+                    if (w < 1.0) { h = textureSampleLevel(bark_atlas_a, bark_repeat, uv.xy, layer, lod).z; }
+                    if (w > 0.0) { h = mix(h, textureSampleLevel(bark_atlas_a, bark_repeat, uv.zw, layer, lod).z, w); }
+                    let disp = bark_displacement_offset(h - 128.0 / 255.0, radius, ridge, furrow_v, dist);
+                    if (disp != 0.0) {
+                        let world_nrm = normalize(shadow_rotate_y(normal, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y));
+                        var moved = world_pos + world_nrm * disp;
+                        if (world_pos.y >= 0.0 && moved.y < 0.0) { moved.y = 0.0; }
+                        world_pos = moved;
+                    }
+                }
+            }
+        }
+    }
     return light.matrix * vec4<f32>(world_pos, 1.0);
 }
 

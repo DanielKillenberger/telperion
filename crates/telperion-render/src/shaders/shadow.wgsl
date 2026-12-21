@@ -15,6 +15,9 @@ struct Light {
     phenology: vec4<f32>,
     twig_meta: vec4<f32>, // twig slot count, thickness, form variation, reserved
     twig: array<mat3x4<f32>, 8>, // the frame's twig contact impulses (`wind.wgsl`)
+    bark_eye: vec4<f32>,      // xyz = camera eye, w > 0.5 when bark displacement active
+    bark_relief: vec4<f32>,   // ridge_scale, furrow_strength, mature_furrow_strength, ridge_flow_base
+    bark_maturity: vec4<f32>, // mature_radius, mature_span, upper_bark_height, upper_bark_span
 };
 @group(0) @binding(0) var<uniform> light: Light;
 
@@ -35,15 +38,51 @@ fn figure(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
     return light.matrix * vec4<f32>(position, 1.0);
 }
 
+@group(3) @binding(4) var bark_atlas_a: texture_2d_array<f32>;
+@group(3) @binding(8) var bark_repeat: sampler;
+
 @vertex
 fn wood(
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3f,
+    @location(2) coords: vec2<f32>,
     @location(3) radius: f32,
     @location(4) limb: u32,
 ) -> @builtin(position) vec4<f32> {
     var pos = position;
-    if (carvings.count.x > 0u) { pos += normal * carved_offset(0u,position,wood_radius(radius)); }
+    let r = wood_radius(radius);
+    let ridge = light.bark_relief.x;
+    if (light.bark_eye.w > 0.5 && r > max(ridge, 0.025) && ridge > 0.004) {
+        let dist = length(light.bark_eye.xyz - pos);
+        let near_hi = clamp(r * 10.0, 2.35, 9.0);
+        if (dist < near_hi && dist > 0.08) {
+            let age = bark_age_eval(
+                r, max(pos.y, 0.0),
+                light.bark_maturity.x, light.bark_maturity.y,
+                light.bark_maturity.z, light.bark_maturity.w,
+            );
+            let has_mature = light.bark_maturity.x > 0.0 || light.bark_maturity.z > 0.0;
+            let furrow = select(light.bark_relief.y, mix(light.bark_relief.y, light.bark_relief.z, age), has_mature);
+            if (furrow > 0.14) {
+                let c = wood_chart_coord(coords, radius);
+                let circle = vec2f(cos(c.y), sin(c.y));
+                let flow = bark_relief(r, ridge) * light.bark_relief.w;
+                let uv = bark_coords_collar(circle, c.x, r, ridge, flow);
+                let w = bark_blend(circle);
+                let lod = mix(1.5, 2.6, smoothstep(0.4, near_hi * 0.85, dist));
+                var h = 0.0;
+                if (w < 1.0) { h = textureSampleLevel(bark_atlas_a, bark_repeat, uv.xy, 0, lod).z; }
+                if (w > 0.0) { h = mix(h, textureSampleLevel(bark_atlas_a, bark_repeat, uv.zw, 0, lod).z, w); }
+                let disp = bark_displacement_offset(h - 128.0 / 255.0, r, ridge, furrow, dist);
+                if (disp != 0.0) {
+                    var moved = pos + normal * disp;
+                    if (pos.y >= 0.0 && moved.y < 0.0) { moved.y = 0.0; }
+                    pos = moved;
+                }
+            }
+        }
+    }
+    if (carvings.count.x > 0u) { pos += normal * carved_offset(0u,position,r); }
     if (wind_domain.z > 0.0 || light.wind.z > 0.0 || light.caster.w > 0.0) {
         let idx = min(limb & 0x00FFFFFFu, arrayLength(&limbs) - 1u);
         pos = studio_wind(blend_far_wind(pos, eval_limb(pos, limbs[idx]), light.motion_gust.yzw, light.caster.z), light.motion_trunk.x).pos;

@@ -246,12 +246,7 @@ impl Curve {
         let mut indices = std::collections::BTreeMap::new();
         for id in ordered {
             let run = &self.runs[id];
-            if (run.root && !run.aerial)
-                || run.trunk
-                || run.section.is_some()
-                || run.count < 2
-                || run.largest_radius <= 0.025
-            {
+            if run.trunk || run.section.is_some() || run.count < 2 || run.largest_radius <= 0.025 {
                 continue;
             }
             let Some(parent) = self.runs.get(run.parent as usize) else {
@@ -267,12 +262,28 @@ impl Curve {
                 continue;
             }
             let bearer = self.run_points(parent);
-            let i = bearer
-                .partition_point(|p| p.along < cap)
-                .clamp(1, bearer.len() - 1);
-            let a = station(&bearer[i - 1], &bearer[i], cap);
+            let is_surface_root = run.root && !run.aerial;
+            let (i, bearer_s) = if is_surface_root {
+                let idx = indices
+                    .entry(run.parent)
+                    .or_insert_with(|| projection::Index::new(bearer));
+                let search = projection::Search {
+                    index: Some(idx),
+                    socket: 0,
+                };
+                search.nearest(bearer, child[0].centre)
+            } else {
+                let i = bearer
+                    .partition_point(|p| p.along < cap)
+                    .clamp(1, bearer.len() - 1);
+                (i, cap)
+            };
+            let a = station(&bearer[i - 1], &bearer[i], bearer_s);
             let w = smoothstep(0.025, 0.075, r) * smoothstep(0.045, 0.16, r / a.radius.max(1e-9));
-            if w == 0. || cap < bearer[0].along || cap > bearer.last().unwrap().along {
+            if w == 0.
+                || (!is_surface_root
+                    && (cap < bearer[0].along || cap > bearer.last().unwrap().along))
+            {
                 continue;
             }
             let local = Surface {
@@ -526,7 +537,21 @@ impl Surface<'_> {
                 q.angle,
                 false,
             );
-            let chart = parent_chart(q.p.along - cap, grain, q.p.radius, reference);
+            let parent_r = if parent.run.trunk && !self.curve.collars.is_empty() {
+                let (sin_q, cos_q) = q.angle.sin_cos_fixed();
+                let q_rad = q.p.normal * cos_q + q.p.binormal * sin_q;
+                let q_around = q.p.binormal * cos_q - q.p.normal * sin_q;
+                let (b_m, _, _) = super::super::buttress::eval(
+                    &self.curve.collars,
+                    q.p.centre.y,
+                    q_rad,
+                    q_around,
+                );
+                q.p.radius + b_m
+            } else {
+                q.p.radius
+            };
+            let chart = parent_chart(q.p.along - cap, grain, parent_r, reference);
             return Some(
                 [
                     s,

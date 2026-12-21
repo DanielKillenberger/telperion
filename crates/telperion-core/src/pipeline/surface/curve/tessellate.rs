@@ -274,7 +274,19 @@ impl Curve {
             let mut tube_start = 0;
             if before || after {
                 tube_start = vertices(out);
-                self.polygon(ring, plan.trunk, plan.root, plan.aerial, plan.first, out);
+                self.polygon(
+                    ring,
+                    plan.trunk,
+                    plan.root,
+                    plan.aerial,
+                    plan.first,
+                    if viewer.orthographic {
+                        None
+                    } else {
+                        Some(viewer.eye)
+                    },
+                    out,
+                );
                 if before {
                     zipper(out, previous.0, rings[i - 1].sides, tube_start, ring.sides);
                 }
@@ -307,6 +319,7 @@ impl Curve {
     }
 
     /// A tube ring's vertices.
+    #[allow(clippy::too_many_arguments)]
     fn polygon(
         &self,
         ring: &Ring,
@@ -314,6 +327,7 @@ impl Curve {
         root: bool,
         aerial: bool,
         first: u32,
+        eye: Option<Vec3>,
         out: &mut Tessellation,
     ) {
         for k in 0..ring.sides {
@@ -321,7 +335,7 @@ impl Curve {
             let (position, normal) = match ring.shape {
                 Some(shape) => self.cell_vertex(shape, angle),
                 None if ring.form[0] > 0. => shoot::vertex(ring, angle, self.furrow_depth),
-                None => self.vertex_with_sites(
+                None => self.vertex_with_sites_eye(
                     &ring.point,
                     angle,
                     ring.slope,
@@ -330,20 +344,56 @@ impl Curve {
                     aerial,
                     super::CambialSite::on(&self.sites, first),
                     self.fillet(first),
+                    eye,
                 ),
             };
             let (position, normal) = ring.socket.map_or((position, normal), |s| {
                 s.weld(&ring.point, position, normal, self)
             });
-            let coord_angle = if ring.shape.is_some() {
-                angle
-            } else {
-                super::super::fluting::grain_angle(
-                    self.spiral_grain,
-                    ring.point.along,
-                    self.height,
+            let (coord_angle, emit_radius) = if ring.shape.is_some() {
+                (angle, ring.point.radius)
+            } else if root && !aerial {
+                let load =
+                    super::super::section::root_oval_load(ring.point.radius, ring.point.centre.y);
+                let (arc_ang, perim_scale) = super::super::section::ellipse_arc_uv(
                     angle,
-                    root,
+                    load,
+                    ring.point.normal.y,
+                    ring.point.binormal.y,
+                );
+                (arc_ang, ring.point.radius * perim_scale)
+            } else if trunk && !self.collars.is_empty() {
+                let (sin_a, cos_a) = angle.sin_cos_fixed();
+                let radial = ring.point.normal * cos_a + ring.point.binormal * sin_a;
+                let around = ring.point.binormal * cos_a - ring.point.normal * sin_a;
+                let (b_m, b_dtheta, _) = super::super::buttress::eval(
+                    &self.collars,
+                    ring.point.centre.y,
+                    radial,
+                    around,
+                );
+                let r_eff = ring.point.radius + b_m;
+                let fan = super::super::buttress::azimuth_fan(b_m, b_dtheta, r_eff);
+                (
+                    super::super::fluting::grain_angle(
+                        self.spiral_grain,
+                        ring.point.along,
+                        self.height,
+                        angle + fan,
+                        root,
+                    ),
+                    r_eff,
+                )
+            } else {
+                (
+                    super::super::fluting::grain_angle(
+                        self.spiral_grain,
+                        ring.point.along,
+                        self.height,
+                        angle,
+                        root,
+                    ),
+                    ring.point.radius,
                 )
             };
             push(
@@ -351,7 +401,7 @@ impl Curve {
                 position,
                 normal,
                 [ring.point.along, coord_angle],
-                ring.point.radius,
+                emit_radius,
                 ring.point.sky_visibility,
             );
         }
@@ -454,15 +504,42 @@ impl Curve {
         sites: &[super::CambialSite],
         fillet: Option<&super::Fillet>,
     ) -> (Vec3, Vec3) {
+        self.vertex_with_sites_eye(p, angle, slope, trunk, root, aerial, sites, fillet, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn vertex_with_sites_eye(
+        &self,
+        p: &CurvePoint,
+        angle: f64,
+        slope: f64,
+        trunk: bool,
+        root: bool,
+        aerial: bool,
+        sites: &[super::CambialSite],
+        fillet: Option<&super::Fillet>,
+        eye: Option<Vec3>,
+    ) -> (Vec3, Vec3) {
         let (sin, cos) = angle.sin_cos_fixed();
         let radial = p.normal * cos + p.binormal * sin;
         let around = p.binormal * cos - p.normal * sin;
         let contact = fillet.and_then(|f| f.sample(p.along, angle));
+        let mut eff_furrow = self.furrow_depth;
+        if let Some(eye_pos) = eye {
+            if eff_furrow.abs() > 0.008 && p.radius > 0.10 {
+                let near_hi = (p.radius * 10.0).clamp(2.35, 9.0);
+                let dist = p.centre.distance(eye_pos);
+                let close_sub = (1.0 - crate::math::smoothstep(0.65 * near_hi, near_hi, dist))
+                    * crate::math::smoothstep(0.10, 0.20, p.radius)
+                    * crate::math::smoothstep(0.008, 0.024, eff_furrow.abs());
+                eff_furrow *= 1.0 - close_sub;
+            }
+        }
         let (profile, flute_turn, d_flute_ds) = super::super::fluting::contact_profile(
             contact.as_ref().map(|z| z.signal),
             self.cambial_fluting,
             self.spiral_grain,
-            self.furrow_depth,
+            eff_furrow,
             sites,
             self.height,
             p.radius,
@@ -501,6 +578,150 @@ impl Curve {
         let pos = p.centre + radial * (width * scale);
         let n = normal.normalized();
         contact.map_or((pos, n), |z| z.weld(pos, n))
+    }
+
+    /// Native-only helper for rest-pose LOD0 bark-relief baking (`telperion-ffi`).
+    /// Excluded from `wasm32` so `dist/telperion.wasm` pays zero bytes.
+    /// Returns `(position, normal, [along, angle_rad, r_eff], valley_concavity)`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn eval_relief_vertex(
+        &self,
+        run_idx: usize,
+        p: &CurvePoint,
+        angle: f64,
+        slope: f64,
+        suppress_legacy_furrow: f64,
+    ) -> (Vec3, Vec3, [f64; 3], f32) {
+        let run = &self.runs[run_idx];
+        let sites = super::CambialSite::on(&self.sites, run.first);
+        let fillet = self.fillet(run.first);
+        let (sin, cos) = angle.sin_cos_fixed();
+        let radial = p.normal * cos + p.binormal * sin;
+        let around = p.binormal * cos - p.normal * sin;
+        let contact = fillet.and_then(|f| f.sample(p.along, angle));
+        let eff_furrow = self.furrow_depth * (1.0 - suppress_legacy_furrow.clamp(0.0, 1.0));
+        let (profile, flute_turn, d_flute_ds) = super::super::fluting::contact_profile(
+            contact.as_ref().map(|z| z.signal),
+            self.cambial_fluting,
+            self.spiral_grain,
+            eff_furrow,
+            sites,
+            self.height,
+            p.radius,
+            p.along,
+            slope,
+            angle,
+            run.root,
+        );
+        let load = if run.aerial {
+            0.0
+        } else if run.root {
+            super::super::section::root_oval_load(p.radius, p.centre.y)
+        } else {
+            super::super::section::oval_load(p.radius, self.furrow_depth)
+        };
+        let (scale, derivative) = super::super::section::oval_with_load(load, radial.y, around.y);
+        let turn = flute_turn * scale + profile * derivative;
+        let profile = profile * scale;
+        let (b_m, b_dtheta, b_dy) = if run.trunk && !self.collars.is_empty() {
+            super::super::buttress::eval(&self.collars, p.centre.y, radial, around)
+        } else {
+            (0.0, 0.0, 0.0)
+        };
+        let site = super::CambialSite::eval(sites, p.along, radial, around);
+        let r_eff = p.radius + b_m + site.x;
+        let width = r_eff * profile;
+        let d_width_dtheta = (b_dtheta + site.y) * profile + r_eff * turn;
+        let tg = tangent(p);
+        let d_prof_ds = d_flute_ds * scale;
+        let d_width_ds = (slope + b_dy * tg.y + site.z) * profile + r_eff * d_prof_ds;
+        let normal = radial * width - around * d_width_dtheta - tg * (width * d_width_ds);
+        let f_scale = fillet.map_or(1.0, |f| {
+            let [r, _, _, cap, _, shrink, _] = f.header.map(f64::from);
+            1.0 - shrink * (1.0 - crate::math::smoothstep(0.0, 0.45 * r, p.along - cap))
+        });
+        let pos = p.centre + radial * (width * f_scale);
+        let n = normal.normalized();
+        let (pos, n) = contact.map_or((pos, n), |z| z.weld(pos, n));
+        let (coord_angle, uv_radius) = if run.root && !run.aerial {
+            let (arc_ang, perim_scale) =
+                super::super::section::ellipse_arc_uv(angle, load, p.normal.y, p.binormal.y);
+            (arc_ang, p.radius * perim_scale)
+        } else if run.trunk && !self.collars.is_empty() {
+            let fan = super::super::buttress::azimuth_fan(b_m, b_dtheta, p.radius + b_m);
+            (
+                super::super::fluting::grain_angle(
+                    self.spiral_grain,
+                    p.along,
+                    self.height,
+                    angle + fan,
+                    run.root,
+                ),
+                p.radius + b_m,
+            )
+        } else {
+            (
+                super::super::fluting::grain_angle(
+                    self.spiral_grain,
+                    p.along,
+                    self.height,
+                    angle,
+                    run.root,
+                ),
+                p.radius,
+            )
+        };
+        let valley = if run.trunk && !self.collars.is_empty() {
+            super::super::buttress::valley_concavity(&self.collars, p.centre.y, b_m) as f32
+        } else {
+            0.0
+        };
+        (pos, n, [p.along, coord_angle, uv_radius], valley)
+    }
+
+    /// Native-only Hermite interpolation between two adjacent `CurvePoint`s.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn hermite_point(a: &CurvePoint, b: &CurvePoint, t: f64) -> CurvePoint {
+        plan::hermite(a, b, t)
+    }
+
+    /// Native-only unit tangent for a `CurvePoint`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn tangent_of(p: &CurvePoint) -> Vec3 {
+        tangent(p)
+    }
+
+    /// Native-only central-difference radius slope along a run.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn run_slope_at(&self, g: usize, first: u32, count: u32) -> f64 {
+        self.slope(g, first, count)
+    }
+
+    /// Native-only trunk buttress `(r_eff, valley_concavity)` at a vertex `(pos, normal)`
+    /// on run `run_idx`, for coarse static mesh attributes (`telperion-ffi`).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn eval_buttress_metrics(
+        &self,
+        run_idx: usize,
+        pos: Vec3,
+        normal: Vec3,
+        core_r: f64,
+    ) -> (f64, f32) {
+        let Some(run) = self.runs.get(run_idx) else {
+            return (core_r, 0.0);
+        };
+        if !run.trunk || self.collars.is_empty() {
+            return (core_r, 0.0);
+        }
+        let radial = Vec3::new(normal.x, 0.0, normal.z);
+        if radial.length_squared() <= 1e-10 {
+            return (core_r, 0.0);
+        }
+        let radial = radial.normalized();
+        let around = Vec3::new(-radial.z, 0.0, radial.x);
+        let (b_m, _, _) = super::super::buttress::eval(&self.collars, pos.y, radial, around);
+        let valley = super::super::buttress::valley_concavity(&self.collars, pos.y, b_m) as f32;
+        (core_r + b_m, valley)
     }
 }
 

@@ -95,14 +95,15 @@ impl ForestRenderer {
                 growth.draw_caster(pipelines, pass, light);
             }
         }
-        if let Some(shadow_trees_group) = self.batch_state.shadow_trees_group() {
+        if let Some(table_group) = self.batch_state.table_group() {
             pass.set_bind_group(2, &self.atlas.carvings.caster, &[]);
             if let Some((_, detail)) = &state.detail_light {
                 for (verts, indices, args) in self.curve_arena.detail_draw_targets() {
                     self.batch.draw_shadow_wood_indirect(
                         pass,
                         detail,
-                        shadow_trees_group,
+                        table_group,
+                        &self.atlas.cutout,
                         verts,
                         indices,
                         args,
@@ -125,7 +126,8 @@ impl ForestRenderer {
                     self.batch.draw_shadow_wood(
                         pass,
                         light,
-                        shadow_trees_group,
+                        table_group,
+                        &self.atlas.cutout,
                         verts,
                         indices,
                         pack,
@@ -150,7 +152,7 @@ impl ForestRenderer {
                     self.batch.draw_shadow_foliage(
                         pass,
                         light_group,
-                        self.batch_state.table_group().expect("live shadow tables"),
+                        table_group,
                         batch_group,
                         bucket,
                         &self.atlas.cutout,

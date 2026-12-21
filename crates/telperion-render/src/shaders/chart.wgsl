@@ -9,3 +9,17 @@ fn wood_radius(word: f32) -> f32 {
     if (word < 8589934592.0) { return word; }
     return chart_radius(bitcast<u32>(word) & 4095u);
 }
+
+fn unpack_coord(word: f32) -> vec2f {
+    let code = bitcast<u32>(word) - 0x00800000u;
+    return vec2f(bitcast<f32>(0x3f800000u + ((code >> 11u) << 8u)) - 1.0, f32(code & 2047u) * (6.28318530718 / 2048.0));
+}
+
+fn wood_chart_coord(coord: vec2f, word: f32) -> vec2f {
+    if (word < 8589934592.0) { return coord; }
+    return unpack_coord(coord.x);
+}
+
+fn unpack_valley(z: f32) -> f32 {
+    return f32(bitcast<u32>(z) & 127u) * (1.0 / 127.0);
+}

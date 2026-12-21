@@ -53,13 +53,13 @@ fn straight_tapered_tree() -> Tree {
 #[test]
 fn cambial_fluting_attenuates_on_thin_branches_and_is_irregular_on_trunks() {
     let basis = specimen(42);
-    // Slender branches & twigs (r <= 0.06 m) and surface roots receive exact zero fluting.
+    // Slender branches & twigs (r <= 0.06 m) and slender roots (r <= 0.10 m) receive exact zero fluting.
     for (r, is_root) in [
         (0.003, false),
         (0.025, false),
         (0.06, false),
-        (0.35, true),
-        (0.80, true),
+        (0.04, true),
+        (0.10, true),
     ] {
         for k in 0..16 {
             let theta = TAU * k as f64 / 16.0;
@@ -67,6 +67,24 @@ fn cambial_fluting_attenuates_on_thin_branches_and_is_irregular_on_trunks() {
                 fluting::eval_profile(1.0, 0.5, 0.0, &basis, 20.0, r, 6.0, -0.02, theta, is_root);
             assert_eq!((p, dth, ds), (1.0, 0.0, 0.0), "r={r} root={is_root}");
         }
+    }
+    // Thick exposed root shoulders (r > 0.10 m) express a gentle 0.35x attenuated organic gnarl.
+    for r in [0.35, 0.80] {
+        let mut root_span = 0.0f64;
+        let mut trunk_span = 0.0f64;
+        for k in 0..16 {
+            let theta = TAU * k as f64 / 16.0;
+            let pr =
+                fluting::eval_profile(1.0, 0.5, 0.0, &basis, 20.0, r, 6.0, -0.02, theta, true).0;
+            let pt =
+                fluting::eval_profile(1.0, 0.5, 0.0, &basis, 20.0, r, 6.0, -0.02, theta, false).0;
+            root_span = root_span.max((pr - 1.0).abs());
+            trunk_span = trunk_span.max((pt - 1.0).abs());
+        }
+        assert!(
+            root_span > 0.005 && root_span < 0.45 * trunk_span,
+            "r={r} root_span={root_span} trunk_span={trunk_span}"
+        );
     }
 
     // Mature trunk (r = 0.40 m) has smooth, positive, irregular organic modulation that scales

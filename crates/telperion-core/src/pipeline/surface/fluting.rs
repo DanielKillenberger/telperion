@@ -61,10 +61,27 @@ pub(crate) struct SurfaceExtra {
 
 /// Developmental radial attenuation weight `w ∈ [0, 1]` and its radial
 /// derivative `dw/dr` (`1/m`). Strictly `0.0` on slender branches (`r <= 0.06 m`)
-/// and on surface roots (`is_root == true`).
+/// and slender surface roots (`r <= 0.10 m`), relaxing gently to a subtle
+/// `0.35×` organic gnarl on thick exposed root shoulders (`r > 0.10 m`).
 #[inline]
 pub(crate) fn cambial_weight_and_deriv(radius: f64, is_root: bool) -> (f64, f64) {
-    if is_root || radius <= CAMBIAL_R_LO {
+    if is_root {
+        const ROOT_LO: f64 = 0.10;
+        const ROOT_HI: f64 = 0.24;
+        const ROOT_MAX: f64 = 0.35;
+        if radius <= ROOT_LO {
+            return (0.0, 0.0);
+        }
+        if radius >= ROOT_HI {
+            return (ROOT_MAX, 0.0);
+        }
+        let span = ROOT_HI - ROOT_LO;
+        let t = (radius - ROOT_LO) / span;
+        let w = ROOT_MAX * t * t * (3.0 - 2.0 * t);
+        let dw_dr = ROOT_MAX * 6.0 * t * (1.0 - t) / span;
+        return (w, dw_dr);
+    }
+    if radius <= CAMBIAL_R_LO {
         return (0.0, 0.0);
     }
     if radius >= CAMBIAL_R_HI {

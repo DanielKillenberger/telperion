@@ -342,6 +342,12 @@ pub(crate) fn traced_with_extra(
         .iter()
         .enumerate()
         .filter_map(|(i, &id)| at.bearer(id).map(|_| i));
+    let primary_roots = order.iter().enumerate().filter_map(|(i, &id)| {
+        (id >= paths.runs.len()
+            && tree.roots[id - paths.runs.len()].parent.is_none()
+            && at.bearer(id).is_none())
+        .then_some(i)
+    });
     out.prepare_fillets(
         paths
             .runs
@@ -355,7 +361,8 @@ pub(crate) fn traced_with_extra(
                     && !tree.is_basal_reiter(paths.nodes[path.start + 1]))
                 .then_some(k as usize)
             })
-            .chain(aerial),
+            .chain(aerial)
+            .chain(primary_roots),
     );
     // A mature exit can be free of healed wounds. Carry its own
     // storage fraction in the previously reserved contact word.
@@ -371,6 +378,9 @@ pub(crate) fn traced_with_extra(
                     .get(b.node as usize)
                     .copied()
                     .unwrap_or_default();
+                continue;
+            }
+            if order[run] >= paths.runs.len() {
                 continue;
             }
             let path = &paths.runs[order[run]];

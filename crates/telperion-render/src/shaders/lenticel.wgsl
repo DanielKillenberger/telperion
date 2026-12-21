@@ -187,5 +187,5 @@ fn shoot_skin(surface:vec3f, radius:f32, sample:BarkSample, frame:BarkFrame,
     let colour = base * max(vec3f(0.16), vec3f(1.0) + tone) * (1.0 + row.w * dash.x);
     let groove=-LENTICEL_DEPTH*LENTICEL_THIN*row.y*dash.y;
     return WoodSkin(sample,colour,clamp(rough*shine,0.04,1.0),0.0,
-        sample.cavity*(1.0-0.12*contact),groove,1.0,0.0,frame.uv,bark_blend(circle),abs(frame.ux)+abs(frame.uy));
+        sample.cavity*(1.0-0.12*contact),groove,1.0,0.0,frame.uv,bark_blend(circle),abs(frame.ux)+abs(frame.uy),0.0);
 }

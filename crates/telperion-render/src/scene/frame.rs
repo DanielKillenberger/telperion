@@ -537,6 +537,12 @@ fn build_uniforms(
         twig: input.twig_slots.slots,
         wind_frame: input.wind_frame,
         leaf_pose: input.leaf_pose,
+        inner_bark: colour(
+            m.inner_bark_red,
+            m.inner_bark_green,
+            m.inner_bark_blue,
+            m.inner_bark_exposure,
+        ),
     }
 }
 

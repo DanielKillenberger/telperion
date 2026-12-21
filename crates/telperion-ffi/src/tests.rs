@@ -1187,3 +1187,106 @@ fn element_lods_and_zero_rebuild_season_state_roundtrip() {
         telperion_session_free(cherry_sess);
     }
 }
+
+#[test]
+fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coarse() {
+    let n = telperion_param_count();
+    unsafe {
+        // 1. Thick furrowed old oak gets rest-pose LOD0 macro silhouette relief + un-subdivided coarse LOD.
+        let mut oak_p = vec![0.0f32; n as usize];
+        let oak_id = CString::new("oregon-white-oak").unwrap();
+        assert_eq!(
+            telperion_preset_params_by_id(oak_id.as_ptr(), oak_p.as_mut_ptr(), n),
+            TelperionStatus::Ok
+        );
+        let mut oak_sess: *mut TelperionSession = ptr::null_mut();
+        assert_eq!(
+            telperion_session_create(oak_p.as_ptr(), n, 7, 45, &mut oak_sess),
+            TelperionStatus::Ok
+        );
+        let mut cur_age = 0u32;
+        assert_eq!(
+            telperion_session_grow_to(oak_sess, 45.0, &mut cur_age),
+            TelperionStatus::Ok
+        );
+        let mut oak_mesh: *mut TelperionMesh = ptr::null_mut();
+        assert_eq!(
+            telperion_session_build_mesh(oak_sess, 45.0, 0.0, 1.0, 0, &mut oak_mesh),
+            TelperionStatus::Ok
+        );
+        let mut lod0 = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
+        let mut coarse = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
+        let mut coarse_attrs = std::mem::MaybeUninit::<TelperionWoodAttributesView>::uninit();
+        let mut inner = [9.0f32; 4];
+        assert_eq!(
+            telperion_mesh_wood(oak_mesh, lod0.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_mesh_wood_coarse(oak_mesh, coarse.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_mesh_wood_coarse_attributes(oak_mesh, coarse_attrs.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_mesh_inner_bark(oak_mesh, &mut inner),
+            TelperionStatus::Ok
+        );
+        let lod0 = lod0.assume_init();
+        let coarse = coarse.assume_init();
+        let coarse_attrs = coarse_attrs.assume_init();
+        assert!(
+            coarse.vertex_count > 0 && lod0.vertex_count > coarse.vertex_count,
+            "thick furrowed oak must expose subdivided LOD0 ({}) > coarse LOD ({})",
+            lod0.vertex_count,
+            coarse.vertex_count
+        );
+        assert_eq!(coarse_attrs.vertex_count, coarse.vertex_count);
+        assert!(inner.iter().all(|v| v.is_finite()));
+        telperion_mesh_free(oak_mesh);
+        telperion_session_free(oak_sess);
+
+        // 2. Smooth-bark species (beech & birch) and young trees pay strictly 0 extra LOD0 verts.
+        for (preset_name, age) in [
+            ("european-beech", 30u32),
+            ("silver-birch", 30u32),
+            ("oregon-white-oak", 5u32),
+        ] {
+            let mut p = vec![0.0f32; n as usize];
+            let cid = CString::new(preset_name).unwrap();
+            assert_eq!(
+                telperion_preset_params_by_id(cid.as_ptr(), p.as_mut_ptr(), n),
+                TelperionStatus::Ok
+            );
+            let mut sess: *mut TelperionSession = ptr::null_mut();
+            assert_eq!(
+                telperion_session_create(p.as_ptr(), n, 7, age, &mut sess),
+                TelperionStatus::Ok
+            );
+            let mut grew = 0u32;
+            assert_eq!(
+                telperion_session_grow_to(sess, f64::from(age), &mut grew),
+                TelperionStatus::Ok
+            );
+            let mut mesh: *mut TelperionMesh = ptr::null_mut();
+            assert_eq!(
+                telperion_session_build_mesh(sess, f64::from(age), 0.0, 1.0, 0, &mut mesh),
+                TelperionStatus::Ok
+            );
+            let mut c = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
+            assert_eq!(
+                telperion_mesh_wood_coarse(mesh, c.as_mut_ptr()),
+                TelperionStatus::Ok
+            );
+            let c = c.assume_init();
+            assert_eq!(
+                c.vertex_count, 0,
+                "{preset_name} age {age} must not trigger LOD0 relief subdivision"
+            );
+            telperion_mesh_free(mesh);
+            telperion_session_free(sess);
+        }
+    }
+}

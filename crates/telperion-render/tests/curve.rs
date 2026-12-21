@@ -106,7 +106,8 @@ fn compare(
             // A fillet carries both bark charts in three packed words.
             // Decode its child coordinate as the wood vertex shader does.
             let [along, turn, radius] = if v[8] >= 8589934592.0 {
-                assert!(curve.runs[(limb_word & 0x00FF_FFFF) as usize].aerial);
+                let run = &curve.runs[(limb_word & 0x00FF_FFFF) as usize];
+                assert!(run.aerial || curve.fillet(run.first).is_some());
                 let bits = v[6].to_bits() - 0x00800000;
                 let r = (v[8].to_bits() - 0x50000000) & 4095;
                 [

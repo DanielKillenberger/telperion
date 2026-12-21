@@ -113,6 +113,7 @@ impl BatchState {
         self.table_group.as_ref().map(|(_, _, _, g)| g)
     }
 
+    #[allow(dead_code)]
     pub(super) fn shadow_trees_group(&self) -> Option<&wgpu::BindGroup> {
         self.shadow_trees_group.as_ref().map(|(_, _, g)| g)
     }

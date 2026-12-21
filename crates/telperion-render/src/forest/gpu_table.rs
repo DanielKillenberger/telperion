@@ -127,7 +127,7 @@ impl ForestTreeGpu {
     }
 }
 
-/// Deduplicated material row read by batched forest shaders (`448` bytes, 16-byte aligned).
+/// Deduplicated material row read by batched forest shaders (`464` bytes, 16-byte aligned).
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestMaterialGpu {
@@ -159,6 +159,7 @@ pub(crate) struct ForestMaterialGpu {
     /// over their supported ranges (density, length, strength, tint).
     pub atlas_layers: [u32; 4],
     pub shedding: [[f32; 4]; 4],
+    pub inner_bark: [f32; 4],
 }
 
 impl ForestMaterialGpu {
@@ -183,6 +184,12 @@ impl ForestMaterialGpu {
                 pair(m.lenticel_strength, 0.5 + 0.5 * m.lenticel_tint),
             ],
             shedding: telperion_materials::inputs::peel_inputs(m, bark_seed),
+            inner_bark: v4(
+                m.inner_bark_red,
+                m.inner_bark_green,
+                m.inner_bark_blue,
+                m.inner_bark_exposure,
+            ),
             bark: v4(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
             bark_extra: v4(
                 m.bark_reflectance,
@@ -632,7 +639,7 @@ mod tests {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
         assert_eq!(size_of::<ForestTreeGpu>(), 208);
-        assert_eq!(size_of::<ForestMaterialGpu>(), 448);
+        assert_eq!(size_of::<ForestMaterialGpu>(), 464);
 
         let limits = wgpu::Limits::default();
         let mut table = ForestGpuTable::new(&limits);
@@ -663,7 +670,7 @@ mod tests {
 
         // Hardware storage binding limit returns RenderError::Oversize cleanly without panicking.
         let tiny = wgpu::Limits {
-            max_buffer_size: 448,
+            max_buffer_size: 464,
             max_storage_buffer_binding_size: 416,
             ..wgpu::Limits::default()
         };

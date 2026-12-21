@@ -416,6 +416,7 @@ private:
     float BladeVariation[2]{};
     float LeafPoseParams[4]{};
     float Shedding[4][4]{};
+    float InnerBark[4]{};
     bool bHasCachedUnifiedMaterial = false;
 
     UPROPERTY(Transient)

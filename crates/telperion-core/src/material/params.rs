@@ -986,6 +986,39 @@ crate::catalogue::rows! {
             dial: bounded("material_peel_blue", "the blue in the inner bark a peeled strip shows",
                 [0.15, 0.3]),
         },
+        /// Linear red reflectance of exposed inner periderm/cork tissue along
+        /// deep unweathered fissure walls and fresh cross-cracks.
+        pub inner_bark_red: f64 = "innerBarkRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 448,
+            check: input(Site::Material, 127, "inner bark red"),
+            applies: "`innerBarkExposure` zero",
+            dial: bounded("material_inner_bark_red", "the red in the inner periderm exposed along deep fissure walls",
+                [0.1, 0.2]),
+        },
+        /// Linear green reflectance of exposed inner periderm/cork tissue.
+        pub inner_bark_green: f64 = "innerBarkGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 449,
+            check: input(Site::Material, 128, "inner bark green"),
+            applies: "`innerBarkExposure` zero",
+            dial: bounded("material_inner_bark_green", "the green in the inner periderm exposed along deep fissure walls",
+                [0.1, 0.2]),
+        },
+        /// Linear blue reflectance of exposed inner periderm/cork tissue.
+        pub inner_bark_blue: f64 = "innerBarkBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 450,
+            check: input(Site::Material, 129, "inner bark blue"),
+            applies: "`innerBarkExposure` zero",
+            dial: bounded("material_inner_bark_blue", "the blue in the inner periderm exposed along deep fissure walls",
+                [0.1, 0.2]),
+        },
+        /// How strongly deep unweathered fissure walls and fresh cross-cracks
+        /// expose inner periderm/cork tissue; zero leaves inner stratification dormant.
+        pub inner_bark_exposure: f64 = "innerBarkExposure" "-" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 451,
+            check: input(Site::Material, 130, "inner bark exposure"),
+            dial: bounded("material_inner_bark_exposure", "how strongly deep fissure walls reveal inner periderm tissue",
+                [0.15, 0.3]),
+        },
         /// Propensity for successive shedding to reveal tissue of different ages.
         pub exfoliation: f64 = "exfoliation" "-" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 417,
@@ -1219,6 +1252,10 @@ impl Default for MaterialParams {
             peel_red: 0.0,
             peel_green: 0.0,
             peel_blue: 0.0,
+            inner_bark_red: 0.0,
+            inner_bark_green: 0.0,
+            inner_bark_blue: 0.0,
+            inner_bark_exposure: 0.0,
             exfoliation: 0.0,
             peel_early_red: 0.0,
             peel_early_green: 0.0,

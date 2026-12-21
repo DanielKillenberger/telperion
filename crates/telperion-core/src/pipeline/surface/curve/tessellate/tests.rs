@@ -527,7 +527,7 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
         tube: true,
     };
     let mut mesh = Tessellation::default();
-    curve.polygon(&ring, false, true, false, 0, &mut mesh);
+    curve.polygon(&ring, false, true, false, 0, None, &mut mesh);
     assert_eq!(mesh.radii.len(), 16);
     for k in 0..16 {
         let expected_angle = (std::f64::consts::TAU * k as f64 / 16.0) as f32;
@@ -535,6 +535,19 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
         assert!((mesh.coords[2 * k + 1] - expected_angle).abs() < 1e-6);
         assert!((mesh.radii[k] - 0.05).abs() < 1e-6);
     }
+
+    // Elliptical surface root (`y = 0.04, r = 0.05` -> 3:1 vertical aspect) re-parameterizes
+    // azimuth by ellipse arc length and adjusts perimeter radius so flanks never stretch 2.6x.
+    let mut ell_ring = ring;
+    ell_ring.point.centre.y = 0.04;
+    let mut ell = Tessellation::default();
+    curve.polygon(&ell_ring, false, true, false, 0, None, &mut ell);
+    let ang_q = ell.coords[2 * 2 + 1]; // k = 2 (pi/4)
+    assert!(
+        ang_q > (std::f64::consts::FRAC_PI_4 as f32) + 0.15,
+        "elliptical root arc-length angle at pi/4 must advance toward flank, got {ang_q}"
+    );
+    assert!(ell.radii[0] < 0.05 && ell.radii[0] > 0.025);
 }
 
 /// The 4x pattern every WebGPU device samples.
@@ -725,6 +738,7 @@ fn structural_exit_meets_parent_with_its_normal() {
         false,
         false,
         2,
+        None,
         &mut t,
     );
     assert!((t.positions[0] - 0.5).abs() < 0.00012);

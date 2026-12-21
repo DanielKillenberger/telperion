@@ -5,6 +5,7 @@
 mod materials;
 mod mesh;
 mod params;
+mod relief;
 mod session;
 mod wind;
 
@@ -16,7 +17,7 @@ use telperion_core::Error;
 pub use materials::{
     telperion_bake_bark_maps, telperion_bake_leaf_maps, telperion_baked_maps_free,
     telperion_baked_maps_view, telperion_mesh_blade_variation, telperion_mesh_exfoliation,
-    telperion_mesh_leaf_back_pubescence, telperion_mesh_leaf_phase,
+    telperion_mesh_inner_bark, telperion_mesh_leaf_back_pubescence, telperion_mesh_leaf_phase,
     telperion_mesh_leaf_pose_params, telperion_mesh_material_params_v2, TelperionBakedMaps,
     TelperionBakedMapsView, TelperionUnifiedMaterialParams,
 };
@@ -26,10 +27,12 @@ pub use mesh::{
     telperion_mesh_leaf_frames, telperion_mesh_leaf_pivots, telperion_mesh_material,
     telperion_mesh_organ_element, telperion_mesh_organ_element_lods,
     telperion_mesh_organ_opening_draws, telperion_mesh_procedural_pbr, telperion_mesh_wood,
-    telperion_mesh_wood_attributes, TelperionCapsule, TelperionColliderView, TelperionElementLod,
-    TelperionElementLodView, TelperionElementView, TelperionFoliageAttributesView,
-    TelperionFoliageInstance, TelperionFoliageView, TelperionMaterialInfo, TelperionMesh,
-    TelperionProceduralPbrInfo, TelperionWoodAttributesView, TelperionWoodView,
+    telperion_mesh_wood_attributes, telperion_mesh_wood_coarse,
+    telperion_mesh_wood_coarse_attributes, TelperionCapsule, TelperionColliderView,
+    TelperionElementLod, TelperionElementLodView, TelperionElementView,
+    TelperionFoliageAttributesView, TelperionFoliageInstance, TelperionFoliageView,
+    TelperionMaterialInfo, TelperionMesh, TelperionProceduralPbrInfo, TelperionWoodAttributesView,
+    TelperionWoodView,
 };
 pub use params::{
     telperion_param_count, telperion_params_blend, telperion_params_default,

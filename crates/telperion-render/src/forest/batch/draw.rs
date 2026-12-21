@@ -117,11 +117,13 @@ impl ForestBatch {
     }
 
     /// Draws one packed wood page into the shared shadow map.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_shadow_wood(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         light_group: &wgpu::BindGroup,
-        shadow_trees_group: &wgpu::BindGroup,
+        table_group: &wgpu::BindGroup,
+        cutout: &wgpu::BindGroup,
         wood_vertices: &wgpu::Buffer,
         wood_indices: &wgpu::Buffer,
         draws: &super::WoodDraws,
@@ -132,25 +134,29 @@ impl ForestBatch {
         }
         pass.set_pipeline(&self.shadow_wood);
         pass.set_bind_group(0, light_group, &[]);
-        pass.set_bind_group(1, shadow_trees_group, &[]);
+        pass.set_bind_group(1, table_group, &[]);
+        pass.set_bind_group(3, cutout, &[]);
         pass.set_vertex_buffer(0, wood_vertices.slice(..));
         pass.set_index_buffer(wood_indices.slice(..), wgpu::IndexFormat::Uint32);
         draws.draw(pass);
     }
 
     /// Draws one GPU-tessellated detail wood span into a tight/near shadow map.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_shadow_wood_indirect(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         light_group: &wgpu::BindGroup,
-        shadow_trees_group: &wgpu::BindGroup,
+        table_group: &wgpu::BindGroup,
+        cutout: &wgpu::BindGroup,
         wood_vertices: &wgpu::Buffer,
         wood_indices: &wgpu::Buffer,
         indirect_args: &wgpu::Buffer,
     ) {
         pass.set_pipeline(&self.shadow_wood);
         pass.set_bind_group(0, light_group, &[]);
-        pass.set_bind_group(1, shadow_trees_group, &[]);
+        pass.set_bind_group(1, table_group, &[]);
+        pass.set_bind_group(3, cutout, &[]);
         pass.set_vertex_buffer(0, wood_vertices.slice(..));
         pass.set_index_buffer(wood_indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed_indirect(indirect_args, 0);

@@ -123,7 +123,14 @@ const SPIRAL_SAMPLING: f32 = 9.0;
 const AXIAL_SAMPLING: f32 = 4.5;
 
 fn cambial_weight_and_deriv(radius: f32, is_root: bool) -> vec2<f32> {
-    if (is_root || radius <= CAMBIAL_R_LO) { return vec2<f32>(0.0, 0.0); }
+    if (is_root) {
+        if (radius <= 0.10) { return vec2<f32>(0.0, 0.0); }
+        if (radius >= 0.24) { return vec2<f32>(0.35, 0.0); }
+        let span = 0.24 - 0.10;
+        let t = (radius - 0.10) / span;
+        return vec2<f32>(0.35 * t * t * (3.0 - 2.0 * t), 0.35 * 6.0 * t * (1.0 - t) / span);
+    }
+    if (radius <= CAMBIAL_R_LO) { return vec2<f32>(0.0, 0.0); }
     if (radius >= CAMBIAL_R_HI) { return vec2<f32>(1.0, 0.0); }
     let span = CAMBIAL_R_HI - CAMBIAL_R_LO;
     let t = (radius - CAMBIAL_R_LO) / span;
@@ -263,7 +270,7 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: 
     var winding = shoot_sag(a,b,amp) + hi * phase * phase + select(0.0,6.0*dr,tapered);
     let c_span = CAMBIAL_R_HI - CAMBIAL_R_LO;
     let f_span = FURROW_R_HI - FURROW_R_LO;
-    let c_fade = comps.x > 0.0 && !is_root && hi > CAMBIAL_R_LO && lo < CAMBIAL_R_HI;
+    let c_fade = comps.x > 0.0 && hi > select(CAMBIAL_R_LO, 0.10, is_root) && lo < CAMBIAL_R_HI;
     let f_fade = comps.y > 0.0 && hi > FURROW_R_LO && lo < FURROW_R_HI;
     if (c_fade) {
         winding += 6.0 * CAMBIAL_R_HI * comps.x * (dr / c_span) * (dr / c_span);
@@ -458,6 +465,17 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_ro
     }
     let rho = (p.radius + buttress_amp) * (1.0 + depth) * pixels_at(p.centre);
     r.sides = sides(rho, 0.5 * error, b_factor, oval);
+    // Girth- & furrow-gated close-up tessellation for braided 3D bark silhouette relief.
+    if (!shaped && cfg.orthographic == 0u && cfg.flute_extra.x > 0.008 && p.radius > 0.10) {
+        let near_hi = clamp(p.radius * 10.0, 2.35, 9.0);
+        let dist = distance(p.centre, cfg.eye.xyz);
+        if (dist < near_hi) {
+            let fade = 1.0 - smoothstep(0.65 * near_hi, near_hi, dist);
+            let girth = smoothstep(0.10, 0.28, p.radius);
+            let goal = mix(96.0, 256.0, girth) * fade;
+            r.sides = max(r.sides, u32(clamp(floor(goal / 8.0 + 0.5) * 8.0, 3.0, 256.0)));
+        }
+    }
     let band = cfg.flute_extra.yzw;
     if (is_trunk && band.z > 0.0 && p.centre.y >= band.x-p.radius && p.centre.y <= band.y+p.radius) {
         let density = min(96.0, rho / max(error,0.01));
@@ -529,6 +547,17 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let rho1=b.radius*pixels_at(b.centre)*(0.5/error);
             let amp=select(0.0,shoot_strength(a,b,min(rho,rho1)),fine && min(rho,rho1)*2.0*error>=cfg.ribbon);
             var n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0,amp);
+            if (cfg.orthographic == 0u && cfg.flute_extra.x > 0.008 && max(a.radius, b.radius) > 0.10) {
+                let hi_r = max(a.radius, b.radius);
+                let near_hi = clamp(hi_r * 10.0, 2.35, 9.0);
+                let dist = distance(0.5 * (a.centre + b.centre), cfg.eye.xyz);
+                if (dist < near_hi) {
+                    let fade = 1.0 - smoothstep(0.65 * near_hi, near_hi, dist);
+                    let girth = smoothstep(0.10, 0.28, hi_r);
+                    let spacing = mix(0.24, 0.075, fade * girth);
+                    n = max(n, clamp(u32(ceil(distance(a.centre, b.centre) / spacing)), 1u, MOST_PIECES));
+                }
+            }
             let band = cfg.flute_extra.yzw;
             if (w.trunk && band.z > 0.0 && min(a.centre.y,b.centre.y) < band.y+c.largest
                 && max(a.centre.y,b.centre.y) > band.x-c.largest) {

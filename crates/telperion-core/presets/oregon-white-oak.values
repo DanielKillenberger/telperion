@@ -76,6 +76,11 @@
 /material/ridgeScale = 0.032
 /material/plateScale = 0.055
 /material/furrowStrength = 0.94
+/material/innerBarkRed = 0.16
+/material/innerBarkGreen = 0.095
+/material/innerBarkBlue = 0.055
+/material/innerBarkExposure = 0.42
+/material/lichenStrength = 0.26
 /material/roughnessDetail = 0.12
 /material/veinScale = 7.0
 /material/veinContrast = 0.45

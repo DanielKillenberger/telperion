@@ -115,6 +115,7 @@ mod tests {
             "peel_outer",
             "peel_grain",
             "peel_response",
+            "bark_tile_size",
             "bark_coords_collar",
             "bark_micro_fibre",
             "bark_displacement_offset",
@@ -123,6 +124,7 @@ mod tests {
             "bark_horizon_step",
             "bark_horizon_shade",
             "bark_rosette_patina",
+            "bark_weathering_eval",
             "bark_roughness_eval",
             "bark_ibl_ggx_weights",
             "leaf_alpha_eval",
@@ -244,64 +246,53 @@ mod tests {
     }
 
     #[test]
-    fn stress_field_ridge_and_plate_coords_are_continuous_across_midpoints() {
-        // S1 regression: sweeping finely across q.x at q.y = 0 (and angled slices)
-        // must never jump ridge_u or best_open inside a ridge, and sweeping q.y
-        // inside a ridge must never jump plate_v between jittered cross-cracks.
-        let n_tracks = 9.0f32;
+    fn anastomosing_ridge_field_is_periodic_continuous_and_scale_aware() {
+        // Verify scale-aware tile physical dimensions: anchored at 0.36 x 0.48 m for
+        // ridgeScale <= 0.03 m, scaling linearly up to 1.44 x 1.92 m for ridgeScale = 0.12 m.
+        let lo0 = cpu::bark::bark_tile_size(0.0);
+        assert!((lo0[0] - 0.36).abs() < 1e-5 && (lo0[1] - 0.48).abs() < 1e-5);
+        let lo = cpu::bark::bark_tile_size(0.03);
+        assert!((lo[0] - 0.36).abs() < 1e-5 && (lo[1] - 0.48).abs() < 1e-5);
+        let mid = cpu::bark::bark_tile_size(0.06);
+        assert!((mid[0] - 0.72).abs() < 1e-5 && (mid[1] - 0.96).abs() < 1e-5);
+        let coarse = cpu::bark::bark_tile_size(0.12);
+        assert!((coarse[0] - 1.44).abs() < 1e-5 && (coarse[1] - 1.92).abs() < 1e-5);
+
+        // Sweeping finely across q.x and q.y must keep edge_dist strictly C0-continuous
+        // across every Voronoi bisector and triple-junction, and strictly 2D-periodic.
         for &qy in &[0.0f32, 0.17, 0.53] {
-            let mut prev = cpu::bark::stress_fissure_field(0.0, qy, n_tracks, 0.0);
+            let mut prev = cpu::bark::anastomosing_ridge_field(0.0, qy, 10.0, 3.0, 0.85, 0.0);
+            let wrap = cpu::bark::anastomosing_ridge_field(1.0, qy, 10.0, 3.0, 0.85, 0.0);
+            assert!(
+                (prev[0] - wrap[0]).abs() < 1e-5,
+                "x-periodicity broke at qy={qy}: {} vs {}",
+                prev[0],
+                wrap[0]
+            );
             for i in 1..=2000 {
                 let qx = i as f32 / 2000.0;
-                let cur = cpu::bark::stress_fissure_field(qx, qy, n_tracks, 0.0);
-                // When staying inside the same ridge_id, ridge_u, d_min, and open must move smoothly.
-                if (cur[2] - prev[2]).abs() < 1e-3 {
-                    assert!(
-                        (cur[1] - prev[1]).abs() < 0.05,
-                        "ridge_u jumped at q=({qx},{qy}): {} -> {}",
-                        prev[1],
-                        cur[1]
-                    );
-                    assert!(
-                        (cur[0] - prev[0]).abs() < 0.05,
-                        "d_min jumped at q=({qx},{qy}): {} -> {}",
-                        prev[0],
-                        cur[0]
-                    );
-                    assert!(
-                        (cur[3] - prev[3]).abs() < 0.05,
-                        "openness jumped at q=({qx},{qy}): {} -> {}",
-                        prev[3],
-                        cur[3]
-                    );
-                }
-                prev = cur;
-            }
-        }
-        // Sweep q.y along fixed ridges and verify plate_v has no midpoint discontinuity
-        // and that zero-taper cross-crack transitions never create horizontal shelf steps.
-        for ridge_id in [0.0f32, 1.0, 2.0, 5.0] {
-            let mut prev =
-                cpu::bark::cross_crack_field(0.0, ridge_id, n_tracks, 0.25, 0.12, 0.08, 7.0, 101.0);
-            for i in 1..=2000 {
-                let qy = i as f32 / 2000.0;
-                let cur = cpu::bark::cross_crack_field(
-                    qy, ridge_id, n_tracks, 0.25, 0.12, 0.08, 7.0, 101.0,
+                let cur = cpu::bark::anastomosing_ridge_field(qx, qy, 10.0, 3.0, 0.85, 0.0);
+                assert!(
+                    (cur[0] - prev[0]).abs() < 0.025,
+                    "edge_dist jumped at q=({qx},{qy}): {} -> {}",
+                    prev[0],
+                    cur[0]
                 );
-                if (cur[2] - prev[2]).abs() < 1e-6 {
-                    assert!(
-                        (cur[1] - prev[1]).abs() < 0.05,
-                        "plate_v jumped on ridge {ridge_id} at qy={qy}: {} -> {}",
-                        prev[1],
-                        cur[1]
-                    );
-                }
                 prev = cur;
             }
         }
-        // R1 shingle-ledge regression: on mature Oak bark (1024-equivalent pitch),
-        // adjacent vertical rows inside an uncracked ridge must not exhibit synchronized
-        // horizontal 2-row shelf steps.
+        for &qx in &[0.0f32, 0.23, 0.67] {
+            let a = cpu::bark::anastomosing_ridge_field(qx, 0.0, 10.0, 3.0, 0.85, 0.0);
+            let b = cpu::bark::anastomosing_ridge_field(qx, 1.0, 10.0, 3.0, 0.85, 0.0);
+            assert!(
+                (a[0] - b[0]).abs() < 1e-5,
+                "y-periodicity broke at qx={qx}: {} vs {}",
+                a[0],
+                b[0]
+            );
+        }
+        // R1 shingle-ledge regression: on mature Oak bark (256-equivalent pitch),
+        // adjacent vertical rows must not exhibit synchronized horizontal shelf steps.
         let oak = Preset::from_id("oregon-white-oak").unwrap().parameters();
         let inputs = BarkBakeInputs::from_material(&oak.material);
         let baked = cpu::bake_bark_maps(&inputs, 256, false);
