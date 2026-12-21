@@ -80,6 +80,23 @@ pub struct TelperionElementView {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
+pub struct TelperionElementLod {
+    pub index_offset: u32,
+    pub index_count: u32,
+    pub deviation_m: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct TelperionElementLodView {
+    pub level_count: u32,
+    pub levels: *const TelperionElementLod,
+    pub total_index_count: u32,
+    pub indices: *const u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
 pub struct TelperionFoliageInstance {
     pub transform: [f32; 16],
     pub limb_id: u32,
@@ -137,6 +154,8 @@ pub(crate) struct OwnedElement {
     normals: Vec<f32>,
     uvs: Vec<f32>,
     indices: Vec<u32>,
+    levels: Vec<TelperionElementLod>,
+    level_indices: Vec<u32>,
 }
 
 fn ptr_or_null<T>(v: &[T]) -> *const T {
@@ -155,19 +174,38 @@ impl OwnedElement {
             positions.extend_from_slice(&[p.x as f32, p.y as f32, p.z as f32]);
         }
         let mut normals_f64 = vec![0.0f64; vcount * 3];
-        for tri in elem.indices.chunks_exact(3) {
-            let [i0, i1, i2] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
-            if i0 >= vcount || i1 >= vcount || i2 >= vcount {
-                continue;
+        let accumulate = |tris: &[u32], accum: &mut [f64]| {
+            for tri in tris.chunks_exact(3) {
+                let [i0, i1, i2] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+                if i0 >= vcount || i1 >= vcount || i2 >= vcount {
+                    continue;
+                }
+                let p0 = elem.positions[i0];
+                let p1 = elem.positions[i1];
+                let p2 = elem.positions[i2];
+                let n = (p1 - p0).cross(p2 - p0);
+                for idx in [i0, i1, i2] {
+                    accum[idx * 3] += n.x;
+                    accum[idx * 3 + 1] += n.y;
+                    accum[idx * 3 + 2] += n.z;
+                }
             }
-            let p0 = elem.positions[i0];
-            let p1 = elem.positions[i1];
-            let p2 = elem.positions[i2];
-            let n = (p1 - p0).cross(p2 - p0);
-            for idx in [i0, i1, i2] {
-                normals_f64[idx * 3] += n.x;
-                normals_f64[idx * 3 + 1] += n.y;
-                normals_f64[idx * 3 + 2] += n.z;
+        };
+        accumulate(&elem.indices, &mut normals_f64);
+        if !elem.level_indices.is_empty() {
+            // Coarse conifer spray ribbon cards live in `level_indices` on disjoint vertices.
+            let mut coarse_normals = vec![0.0f64; vcount * 3];
+            accumulate(&elem.level_indices, &mut coarse_normals);
+            for idx in 0..vcount {
+                let b = idx * 3;
+                let l2 = normals_f64[b] * normals_f64[b]
+                    + normals_f64[b + 1] * normals_f64[b + 1]
+                    + normals_f64[b + 2] * normals_f64[b + 2];
+                if l2 <= 1e-24 {
+                    normals_f64[b] = coarse_normals[b];
+                    normals_f64[b + 1] = coarse_normals[b + 1];
+                    normals_f64[b + 2] = coarse_normals[b + 2];
+                }
             }
         }
         let mut normals = vec![0.0f32; vcount * 3];
@@ -188,11 +226,39 @@ impl OwnedElement {
         } else {
             vec![0.0f32; vcount * 2]
         };
+        // Expose nested LOD levels finest-first (LOD0 = finest) matching UE5 StaticMesh LOD ordering.
+        let mut levels = Vec::new();
+        let mut level_indices = Vec::new();
+        if !elem.levels.is_empty() && !elem.level_indices.is_empty() {
+            for lvl in elem.levels.iter().rev() {
+                let start = lvl.indices.start as usize;
+                let end = (lvl.indices.end as usize).min(elem.level_indices.len());
+                if end > start && (end - start).is_multiple_of(3) {
+                    let offset = level_indices.len() as u32;
+                    level_indices.extend_from_slice(&elem.level_indices[start..end]);
+                    levels.push(TelperionElementLod {
+                        index_offset: offset,
+                        index_count: (end - start) as u32,
+                        deviation_m: lvl.deviation as f32,
+                    });
+                }
+            }
+        }
+        if levels.is_empty() && !elem.indices.is_empty() {
+            level_indices.extend_from_slice(&elem.indices);
+            levels.push(TelperionElementLod {
+                index_offset: 0,
+                index_count: elem.indices.len() as u32,
+                deviation_m: 0.0,
+            });
+        }
         Self {
             positions,
             normals,
             uvs,
             indices: elem.indices.clone(),
+            levels,
+            level_indices,
         }
     }
 
@@ -202,6 +268,8 @@ impl OwnedElement {
             normals: Vec::new(),
             uvs: Vec::new(),
             indices: Vec::new(),
+            levels: Vec::new(),
+            level_indices: Vec::new(),
         }
     }
 
@@ -213,6 +281,15 @@ impl OwnedElement {
             normals: ptr_or_null(&self.normals),
             uvs: ptr_or_null(&self.uvs),
             indices: ptr_or_null(&self.indices),
+        }
+    }
+
+    fn lod_view(&self) -> TelperionElementLodView {
+        TelperionElementLodView {
+            level_count: self.levels.len() as u32,
+            levels: ptr_or_null(&self.levels),
+            total_index_count: self.level_indices.len() as u32,
+            indices: ptr_or_null(&self.level_indices),
         }
     }
 }
@@ -1190,6 +1267,50 @@ pub unsafe extern "C" fn telperion_mesh_leaf_frames(mesh: *const TelperionMesh) 
         return std::ptr::null();
     }
     ptr_or_null(unsafe { &(*mesh).leaf_frames }).cast()
+}
+
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_lods` must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_leaf_element_lods(
+    mesh: *const TelperionMesh,
+    out_lods: *mut TelperionElementLodView,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_lods.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_lods is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_lods = m.leaf_element.lod_view();
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_lods` must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_organ_element_lods(
+    mesh: *const TelperionMesh,
+    out_lods: *mut TelperionElementLodView,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_lods.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_lods is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_lods = m.organ_element.lod_view();
+        }
+        Ok(())
+    })
 }
 
 /// Borrow the shared leaf template's petiole pivots, one float4 per vertex.

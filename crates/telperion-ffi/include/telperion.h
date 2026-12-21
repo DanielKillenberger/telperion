@@ -94,6 +94,18 @@ typedef struct TelperionCrownSummary {
     double extinction_k;
 } TelperionCrownSummary;
 
+/* Continuous within-year phenology state for zero-rebuild GPU seasonal animation. */
+typedef struct TelperionSeasonState {
+    float leaf_phase[4];      /* [autumn_clock, 1 - leaf_scale, anthocyanin, persistent_share] */
+    float leaf_scale;         /* [0.18, 1.0] spring budburst expansion scale */
+    float leaf_keep;          /* [0.0, 1.0] retained leaf share (evergreens stay high) */
+    float season_now;         /* [0, 1) annual clock phase */
+    float bloom_opens;        /* [0, 1] flowering window open */
+    float bloom_lasts;        /* [0, 1] flowering window duration (0 = no flowers) */
+    float bloom_stagger;      /* [0, 1] floret opening stagger */
+    float flower_presence;    /* max floret visibility envelope at season_now in [0, 1] */
+} TelperionSeasonState;
+
 /* Linear reflectance material palette extracted from the tree's parameter family. */
 typedef struct TelperionMaterialInfo {
     float bark_rgb[3];
@@ -154,6 +166,21 @@ typedef struct TelperionElementView {
     const float* uvs;              /* 2 floats / vertex */
     const uint32_t* indices;       /* 3 uint32 / triangle */
 } TelperionElementView;
+
+/* One nested LOD level of a foliage or flower element (finest-first, LOD0 = finest). */
+typedef struct TelperionElementLod {
+    uint32_t index_offset;
+    uint32_t index_count;
+    float deviation_m;
+} TelperionElementLod;
+
+/* Borrowed multi-LOD index table referencing the element's shared vertex arrays. */
+typedef struct TelperionElementLodView {
+    uint32_t level_count;
+    const TelperionElementLod* levels;
+    uint32_t total_index_count;
+    const uint32_t* indices;
+} TelperionElementLodView;
 
 /* One 3D leaf or flower instance (column-major 4x4 matrix in tree-local Y-up m). */
 typedef struct TelperionFoliageInstance {
@@ -429,6 +456,19 @@ TelperionStatus telperion_session_build_mesh(
     uint32_t wood_radial_cap,
     TelperionMesh** out_mesh
 );
+TelperionStatus telperion_session_season_state(
+    const TelperionSession* session,
+    double season_age,
+    TelperionSeasonState* out_state
+);
+TelperionStatus telperion_session_build_seasonal_mesh(
+    const TelperionSession* session,
+    double season_age,
+    float min_wood_radius,
+    float foliage_prefix,
+    uint32_t wood_radial_cap,
+    TelperionMesh** out_mesh
+);
 
 /* ---- Mesh, foliage & collider buffer views ---- */
 void telperion_mesh_free(TelperionMesh* mesh);
@@ -438,7 +478,9 @@ const float* telperion_mesh_leaf_frames(const TelperionMesh* mesh);
 /* Four floats per shared template vertex (petiole pivot xyz in m, along-spray fraction), borrowed for the mesh lifetime. */
 const float* telperion_mesh_leaf_pivots(const TelperionMesh* mesh);
 TelperionStatus telperion_mesh_leaf_element(const TelperionMesh* mesh, TelperionElementView* out_elem);
+TelperionStatus telperion_mesh_leaf_element_lods(const TelperionMesh* mesh, TelperionElementLodView* out_lods);
 TelperionStatus telperion_mesh_organ_element(const TelperionMesh* mesh, TelperionElementView* out_elem);
+TelperionStatus telperion_mesh_organ_element_lods(const TelperionMesh* mesh, TelperionElementLodView* out_lods);
 TelperionStatus telperion_mesh_foliage(const TelperionMesh* mesh, TelperionFoliageView* out_foliage);
 TelperionStatus telperion_mesh_colliders(const TelperionMesh* mesh, TelperionColliderView* out_colliders);
 TelperionStatus telperion_mesh_material(const TelperionMesh* mesh, TelperionMaterialInfo* out_material);
