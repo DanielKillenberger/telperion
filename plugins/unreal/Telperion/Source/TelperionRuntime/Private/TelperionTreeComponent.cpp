@@ -762,7 +762,7 @@ void UTelperionTreeComponent::SetCustomWindContacts(
     {
         return;
     }
-    ActiveContactClearances.Reset();
+    BeginLiveContacts();
     for (int32 i = 0; i < Contacts.Num(); ++i)
     {
         const float PhysR = (i < PhysicalRadiiMeters.Num() && PhysicalRadiiMeters[i] > 0.0f)
@@ -770,12 +770,7 @@ void UTelperionTreeComponent::SetCustomWindContacts(
             : 0.0f;
         if (PhysR > 0.0f)
         {
-            const FVector CenterUE = TelperionCoords::PositionToUE(Contacts[i].center);
-            ActiveContactClearances.Add(FVector4f(
-                static_cast<float>(CenterUE.X),
-                static_cast<float>(CenterUE.Y),
-                static_cast<float>(CenterUE.Z),
-                PhysR * TelperionCoords::MetersToCm));
+            AddLiveCollider(Contacts[i], PhysR, -1LL - i);
         }
     }
     telperion_wind_set_contacts(
@@ -788,77 +783,66 @@ void UTelperionTreeComponent::SetCustomWindContacts(
     bActorContactsCleared = (Contacts.Num() == 0);
 }
 
-namespace
+namespace TelperionContactMath
 {
-    FVector ApplyColliderClearanceLocal(
-        const FVector& InPtUE,
-        const TArray<FVector4f>& ActiveContactClearances,
-        TelperionWindSolver* SolverPtr)
+    using float3 = FVector3f;
+    float length(float3 V) { return V.Size(); }
+    float dot(float3 A, float3 B) { return A | B; }
+    float3 cross(float3 A, float3 B) { return A ^ B; }
+    float3 normalize(float3 V) { return V.GetSafeNormal(); }
+    using std::abs;
+    using std::max;
+    using std::min;
+    using std::sqrt;
+    #define TELPERION_CONTACT_CPU
+    #include "../../../Shaders/Private/TelperionClearance.ush"
+    #undef TELPERION_CONTACT_CPU
+}
+
+void UTelperionTreeComponent::BeginLiveContacts()
+{
+    PreviousColliders.Reset();
+    PreviousColliders.Append(LiveColliders);
+    LiveColliders.Reset();
+}
+
+void UTelperionTreeComponent::AddLiveCollider(const TelperionContact& Contact, float RadiusMeters, int64 Source)
+{
+    // Actor ids are stable across overlap reordering. Custom lists use their
+    // caller-defined indices, independently of which contacts have radii.
+    const auto* Previous = PreviousColliders.FindByPredicate(
+        [Source](const auto& Item) { return Item.Source == Source; });
+    const FVector3f Center(TelperionCoords::PositionToUE(Contact.center));
+    const FVector3f Dir(TelperionCoords::VectorToUE(Contact.push));
+    const FVector3f Push = Dir.GetSafeNormal(UE_SMALL_NUMBER, FVector3f::UpVector);
+    const FVector3f Travel = Previous
+        ? (Center - Previous->Center).GetSafeNormal(1e-6f, Previous->Travel) : Push;
+    LiveColliders.Add(FLiveCollider{Center, RadiusMeters * TelperionCoords::MetersToCm, Push, Travel, Source});
+}
+
+FVector UTelperionTreeComponent::ClearPivot(const FVector& Point) const
+{
+    if (LiveColliders.IsEmpty()) return Point;
+    FVector3f P(Point);
+    for (const FLiveCollider& Cl : LiveColliders)
     {
-        FVector ClearPt = InPtUE;
-        const TelperionTwigImpulseSlot* Slots = nullptr;
-        uint32 SlotCount = 0u;
-        if (ActiveContactClearances.Num() > 0 && SolverPtr &&
-            telperion_wind_twig_slots(SolverPtr, &Slots, &SlotCount) == TELPERION_OK && Slots)
-        {
-            const uint32 MaxSlots = FMath::Min<uint32>(SlotCount, static_cast<uint32>(FTelperionDefaultMaterials::TwigImpulseSlots));
-            for (uint32 s = 0u; s < MaxSlots; ++s)
-            {
-                const TelperionTwigImpulseSlot& Sl = Slots[s];
-                if (Sl.start[3] <= 0.0f)
-                {
-                    continue;
-                }
-                const FVector StartUE = TelperionCoords::PositionToUE(Sl.start);
-                const float SlotEnvCm = Sl.start[3] * TelperionCoords::MetersToCm;
-                const FVector FlexUE = TelperionCoords::VectorToUE(Sl.flex);
-                float ClearR = 0.0f;
-                float BestDistSq = FMath::Square(18.0f);
-                for (const FVector4f& Cl : ActiveContactClearances)
-                {
-                    const float D2 = static_cast<float>(FVector::DistSquared(StartUE, FVector(Cl.X, Cl.Y, Cl.Z)));
-                    if (D2 < BestDistSq)
-                    {
-                        BestDistSq = D2;
-                        ClearR = Cl.W;
-                    }
-                }
-                if (ClearR > 1.0f && SlotEnvCm > 1.0f)
-                {
-                    const FVector ToPt = ClearPt - StartUE;
-                    const float D = static_cast<float>(ToPt.Size());
-                    const float MinClear = ClearR + 5.5f;
-                    const float EnvR = FMath::Max(SlotEnvCm, MinClear + 24.0f);
-                    if (D < EnvR)
-                    {
-                        const float FlexMag = static_cast<float>(FlexUE.Size());
-                        const FVector PushDir = (FlexMag > 1e-4f) ? (FlexUE / FlexMag) : FVector::UpVector;
-                        const FVector TargetBiased = ToPt + PushDir * (ClearR * 1.45f);
-                        const FVector CoherentDir = TargetBiased.IsNearlyZero(1e-3f) ? PushDir : TargetBiased.GetSafeNormal();
-                        // UE FMath::SmoothStep(A, B, X) requires A <= B; 1 - SmoothStep(MinClear, EnvR, D)
-                        // matches HLSL smoothstep(envR, minClear, d) identically at inner, midpoint, and outer edges.
-                        const float SBias = 1.0f - FMath::SmoothStep(MinClear, EnvR, D);
-                        FVector TargetPt = StartUE + CoherentDir * FMath::Max(D, MinClear) + PushDir * (SBias * 14.0f);
-                        const FVector TPost = TargetPt - StartUE;
-                        const float TPostD = static_cast<float>(TPost.Size());
-                        if (TPostD < MinClear)
-                        {
-                            TargetPt = StartUE + ((TPostD > 1e-3f) ? (TPost / TPostD) : CoherentDir) * MinClear;
-                        }
-                        FVector Parted = FMath::Lerp(ClearPt, TargetPt, SBias);
-                        const FVector Post = Parted - StartUE;
-                        const float PostD = static_cast<float>(Post.Size());
-                        if (PostD < MinClear)
-                        {
-                            Parted = StartUE + ((PostD > 1e-3f) ? (Post / PostD) : CoherentDir) * MinClear;
-                        }
-                        ClearPt = Parted;
-                    }
-                }
-            }
-        }
-        return ClearPt;
+        const float Radius = TelperionContactMath::TelperionProjectionRadius(Cl.Radius + BladeReachCm, LiveColliders.Num());
+        P = TelperionContactMath::TelperionClearance(P, Cl.Center, Radius, Cl.Push, Cl.Travel);
     }
+    if (LiveColliders.Num() > 1)
+    {
+        const FVector3f Ray = (P - FVector3f(Point)).GetSafeNormal(1e-8f, LiveColliders[0].Push);
+        for (int32 Pass = 0; Pass < LiveColliders.Num(); ++Pass)
+        {
+            const FVector3f Before = P;
+            for (const FLiveCollider& Cl : LiveColliders)
+            {
+                P = TelperionContactMath::TelperionExit(P, Cl.Center, Cl.Radius + BladeReachCm, Ray);
+            }
+            if (P == Before) break;
+        }
+    }
+    return FVector(P);
 }
 
 FVector UTelperionTreeComponent::EvaluateDeformedPointLocal(uint32 LimbId, const float RestPosT[3]) const
@@ -873,7 +857,7 @@ FVector UTelperionTreeComponent::EvaluateDeformedPointLocal(uint32 LimbId, const
     {
         DefPtUE = TelperionCoords::PositionToUE(OutT);
     }
-    return ApplyColliderClearanceLocal(DefPtUE, ActiveContactClearances, Solver.Get());
+    return ClearPivot(DefPtUE);
 }
 
 FVector UTelperionTreeComponent::EvaluateDeformedFoliageVertexLocal(
@@ -895,8 +879,7 @@ FVector UTelperionTreeComponent::EvaluateDeformedFoliageVertexLocal(
         DefPivotUE = TelperionCoords::PositionToUE(OutPivotT);
         TotalRotUE = TelperionCoords::QuatToUE(OutQuatT);
     }
-    const FVector FinalPreClear = DefPivotUE + TotalRotUE.RotateVector(RestBladeOffsetLocalUE);
-    return ApplyColliderClearanceLocal(FinalPreClear, ActiveContactClearances, Solver.Get());
+    return ClearPivot(DefPivotUE) + TotalRotUE.RotateVector(RestBladeOffsetLocalUE);
 }
 
 bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge)
@@ -1480,6 +1463,21 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
 
     BuildElementStaticMeshes(LeafElem, OrganElem);
 
+    // Reserve the same reach at wood and foliage pivots so the two cannot
+    // separate. A rigid rotation preserves this bound for every blade tip.
+    auto Reach = [](const TelperionElementView& Element)
+    {
+        double MaxSq = 0;
+        for (uint32 V = 0; V < Element.vertex_count; ++V)
+        {
+            MaxSq = FMath::Max(MaxSq, TelperionCoords::PositionToUE(Element.positions + 3 * V).SizeSquared());
+        }
+        return FMath::Sqrt(MaxSq);
+    };
+    const double LeafReach = Reach(LeafElem);
+    const double FlowerReach = Reach(OrganElem);
+    BladeReachCm = 0;
+
     RestLeaves.Reset();
     RestFlowers.Reset();
     ScratchLeafTransforms.Reset();
@@ -1521,6 +1519,8 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
         }
         const FTransform RestUETransform = TelperionCoords::MatrixToUETransform(Inst.transform);
         const FVector RestPivotUE = RestUETransform.GetLocation();
+        BladeReachCm = FMath::Max(BladeReachCm, static_cast<float>(
+            (bIsFlower ? FlowerReach : LeafReach) * RestUETransform.GetMaximumAxisScale()));
         const float InstSkyVis = bHasFoliageAttrs ? FoliageAttrs.sky_visibility[i] : 1.0f;
         const float WitheredFlag = ((Inst.organ_flag & TELPERION_ORGAN_WITHERED_BIT) != 0 && !bIsFlower) ? 1.0f : 0.0f;
 
@@ -1758,6 +1758,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
     bTerrainPlanesCleared = false;
     bMaterialParamsDirty = true;
     LastUploadedTwigSlotCount = -1;
+    LastLiveCount = -1;
     bStaticTwigRowsUploaded = false;
 
     if (!bFastGrowthStep)
@@ -2612,7 +2613,7 @@ void UTelperionTreeComponent::TickComponent(
     else if (bEnableActorContacts)
     {
         bActorContactsCleared = false;
-        if (bHighRateContacts || (ContactTickCounter % 4u) == 1u)
+        if (bHighRateContacts || !LiveColliders.IsEmpty() || (ContactTickCounter % 4u) == 1u)
         {
             GatherActorContacts();
         }
@@ -2620,7 +2621,7 @@ void UTelperionTreeComponent::TickComponent(
     else if (!bActorContactsCleared)
     {
         telperion_wind_set_contacts(Solver.Get(), nullptr, 0u);
-        ActiveContactClearances.Reset();
+        LiveColliders.Reset();
         bActorContactsCleared = true;
     }
 
@@ -2725,7 +2726,7 @@ void UTelperionTreeComponent::GatherActorContacts()
         return;
     }
 
-    TArray<FOverlapResult> Overlaps;
+    ActorOverlaps.Reset();
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(TelperionContacts), false, Owner);
     FCollisionObjectQueryParams ObjParams;
     ObjParams.AddObjectTypesToQuery(ECC_Pawn);
@@ -2733,10 +2734,10 @@ void UTelperionTreeComponent::GatherActorContacts()
     ObjParams.AddObjectTypesToQuery(ECC_WorldDynamic);
     ObjParams.AddObjectTypesToQuery(ECC_WorldStatic);
 
-    ActiveContactClearances.Reset();
-    TArray<TelperionContact> Contacts;
+    BeginLiveContacts();
+    ActorContacts.Reset();
     if (World->OverlapMultiByObjectType(
-            Overlaps,
+            ActorOverlaps,
             Bounds.Origin,
             FQuat::Identity,
             ObjParams,
@@ -2744,7 +2745,7 @@ void UTelperionTreeComponent::GatherActorContacts()
             QueryParams))
     {
         const FTransform WorldToLocal = GetComponentTransform().Inverse();
-        for (const FOverlapResult& Res : Overlaps)
+        for (const FOverlapResult& Res : ActorOverlaps)
         {
             UPrimitiveComponent* Prim = Res.GetComponent();
             if (!Prim || Prim->GetOwner() == Owner)
@@ -2842,20 +2843,15 @@ void UTelperionTreeComponent::GatherActorContacts()
             C.push[0] = PushT[0];
             C.push[1] = PushT[1];
             C.push[2] = PushT[2];
-            Contacts.Add(C);
-            ActiveContactClearances.Add(FVector4f(
-                static_cast<float>(LocalPos.X),
-                static_cast<float>(LocalPos.Y),
-                static_cast<float>(LocalPos.Z),
-                PhysRadiusM * TelperionCoords::MetersToCm));
+            ActorContacts.Add(C);
+            AddLiveCollider(C, PhysRadiusM, Prim->GetUniqueID());
         }
     }
-
-    if (Contacts.Num() > 0)
+    if (!ActorContacts.IsEmpty())
     {
         ActiveContactTimer = FMath::Max(ActiveContactTimer, 0.5f);
     }
-    telperion_wind_set_contacts(Solver.Get(), Contacts.GetData(), static_cast<uint32>(Contacts.Num()));
+    telperion_wind_set_contacts(Solver.Get(), ActorContacts.GetData(), static_cast<uint32>(ActorContacts.Num()));
 }
 
 void UTelperionTreeComponent::GatherTerrainGroundPlanes()
@@ -2921,21 +2917,23 @@ void UTelperionTreeComponent::GatherTerrainGroundPlanes()
     telperion_wind_apply_ground_planes(Solver.Get(), Planes.GetData(), static_cast<uint32>(Planes.Num()));
 }
 
-void UTelperionTreeComponent::EnsureLimbPoseTexture(uint32 PoseCount)
+bool UTelperionTreeComponent::EnsureLimbPoseTexture(uint32 PoseCount)
 {
     constexpr int32 Rows = FTelperionDefaultMaterials::PoseTextureRows;
-    const int32 DesiredWidth = FMath::Max<int32>(
-        FTelperionDefaultMaterials::TwigImpulseSlots,
-        static_cast<int32>(FMath::RoundUpToPowerOfTwo(FMath::Max(PoseCount, 1u))));
+    // Keep capacity across contact churn, including on tiny saplings.
+    const int32 Required = FTelperionDefaultMaterials::TwigImpulseSlots + FMath::Max(8, LiveColliders.Num());
+    const int32 DesiredWidth = FMath::Max(LimbPoseTextureWidth, static_cast<int32>(
+        FMath::RoundUpToPowerOfTwo(FMath::Max(PoseCount, static_cast<uint32>(Required)))));
     if (LimbPoseTexture && LimbPoseTextureWidth == DesiredWidth)
     {
-        return;
+        return true;
     }
 
     UTexture2D* Tex = UTexture2D::CreateTransient(DesiredWidth, Rows, PF_A32B32G32R32F);
     if (!Tex)
     {
-        return;
+        UE_LOG(LogTelperion, Error, TEXT("Could not allocate %d x %d limb and contact texture"), DesiredWidth, Rows);
+        return false;
     }
     Tex->SRGB = false;
     Tex->CompressionSettings = TC_HDR_F32;
@@ -2972,14 +2970,21 @@ void UTelperionTreeComponent::EnsureLimbPoseTexture(uint32 PoseCount)
     LimbPoseTexture = Tex;
     LimbPoseTextureWidth = DesiredWidth;
     LastUploadedTwigSlotCount = -1;
+    LastLiveCount = -1;
     bStaticTwigRowsUploaded = false;
     BindLimbPoseParameters();
+    return true;
 }
+
+struct UTelperionTreeComponent::FPoseUpload
+{
+    TArray<float> Pixels;
+    FUpdateTextureRegion2D Region;
+};
 
 void UTelperionTreeComponent::UpdateLimbPoseTexture(const TelperionLimbPose* Poses, uint32 PoseCount)
 {
-    EnsureLimbPoseTexture(PoseCount);
-    if (!LimbPoseTexture || !LimbPoseTexture->GetResource() || LimbPoseTextureWidth <= 0)
+    if (!EnsureLimbPoseTexture(PoseCount) || !LimbPoseTexture->GetResource())
     {
         return;
     }
@@ -2988,11 +2993,16 @@ void UTelperionTreeComponent::UpdateLimbPoseTexture(const TelperionLimbPose* Pos
     const uint32 Width = static_cast<uint32>(LimbPoseTextureWidth);
     const uint32 RowBytes = Width * 4u * static_cast<uint32>(sizeof(float));
     const uint32 TotalBytes = RowBytes * Rows;
-    float* PixelData = static_cast<float*>(FMemory::Malloc(TotalBytes));
-    if (!PixelData)
+    // The render thread retains a reference until its copy completes.
+    // Reuse only buffers owned exclusively by this component.
+    auto* Free = PoseUploads.FindByPredicate([](const auto& Item) { return Item.IsUnique(); });
+    if (!Free)
     {
-        return;
+        Free = &PoseUploads.Add_GetRef(MakeShared<FPoseUpload, ESPMode::ThreadSafe>());
     }
+    auto Upload = *Free;
+    Upload->Pixels.SetNumUninitialized(TotalBytes / sizeof(float), EAllowShrinking::No);
+    float* PixelData = Upload->Pixels.GetData();
     FMemory::Memzero(PixelData, TotalBytes);
 
     float* Row0 = PixelData + Width * 0u;
@@ -3100,49 +3110,42 @@ void UTelperionTreeComponent::UpdateLimbPoseTexture(const TelperionLimbPose* Pos
                 Row8[OutSlot * 4u + 2u] = static_cast<float>(SpanUE.Z);
                 Row8[OutSlot * 4u + 3u] = Sl.span[3] * CmToMetersSq; // 1 / len_cm^2
 
-                float ClearRadiusCm = Sl.flex[3];
-                if (ActiveContactClearances.Num() > 0)
-                {
-                    float BestDistSq = FMath::Square(18.0f);
-                    for (const FVector4f& Cl : ActiveContactClearances)
-                    {
-                        const float D2 = static_cast<float>(FVector::DistSquared(StartUE, FVector(Cl.X, Cl.Y, Cl.Z)));
-                        if (D2 < BestDistSq)
-                        {
-                            BestDistSq = D2;
-                            ClearRadiusCm = Cl.W;
-                        }
-                    }
-                }
                 Row9[OutSlot * 4u + 0u] = static_cast<float>(FlexUE.X);
                 Row9[OutSlot * 4u + 1u] = static_cast<float>(FlexUE.Y);
                 Row9[OutSlot * 4u + 2u] = static_cast<float>(FlexUE.Z);
-                Row9[OutSlot * 4u + 3u] = ClearRadiusCm;
                 ++ActiveSlotCount;
             }
         }
     }
 
-    const uint32 UploadRows = (bStaticTwigRowsUploaded && ActiveSlotCount == 0 && LastUploadedTwigSlotCount == 0)
-        ? 6u
-        : Rows;
+    const int32 LiveCount = bUseCpuPoseFallback ? 0 : LiveColliders.Num();
+    for (int32 I = 0; I < LiveCount; ++I)
+    {
+        const FLiveCollider& Cl = LiveColliders[I];
+        const int32 Offset = (FTelperionDefaultMaterials::TwigImpulseSlots + I) * 4;
+        const FVector4f Sphere(Cl.Center, Cl.Radius);
+        const FVector4f Direction(Cl.Push, BladeReachCm);
+        const FVector4f Travel(Cl.Travel, 0);
+        FMemory::Memcpy(Row9 + Offset, &Travel, sizeof(Travel));
+        FMemory::Memcpy(Row7 + Offset, &Sphere, sizeof(Sphere));
+        FMemory::Memcpy(Row8 + Offset, &Direction, sizeof(Direction));
+    }
+    const bool bStaticRows = bStaticTwigRowsUploaded && ActiveSlotCount == 0 && LastUploadedTwigSlotCount == 0;
+    const uint32 UploadRows = bStaticRows && LiveCount == 0 ? 6u : Rows;
     bStaticTwigRowsUploaded = true;
-
-    FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, Width, UploadRows);
+    Upload->Region = FUpdateTextureRegion2D(0, 0, 0, 0, Width, UploadRows);
     LimbPoseTexture->UpdateTextureRegions(
-        0,
-        1u,
-        Region,
-        RowBytes,
-        static_cast<uint32>(4u * sizeof(float)),
-        reinterpret_cast<uint8*>(PixelData),
-        [](uint8* InSrcData, const FUpdateTextureRegion2D* InRegions)
-        {
-            FMemory::Free(InSrcData);
-            delete InRegions;
-        }
-    );
+        0, 1u, &Upload->Region, RowBytes, 4u * sizeof(float), reinterpret_cast<uint8*>(PixelData),
+        [Upload](uint8*, const FUpdateTextureRegion2D*) {});
 
+    if (LiveCount != LastLiveCount)
+    {
+        LastLiveCount = LiveCount;
+        for (auto* MID : {BarkMID.Get(), LeafMID.Get(), FlowerMID.Get()})
+        {
+            if (MID) MID->SetScalarParameterValue(TEXT("LiveCount"), static_cast<float>(LiveCount));
+        }
+    }
     const int32 EffectiveSlotCount = bUseCpuPoseFallback ? 0 : ActiveSlotCount;
     if (EffectiveSlotCount != LastUploadedTwigSlotCount)
     {
@@ -3572,6 +3575,7 @@ void UTelperionTreeComponent::BindLimbPoseParameters()
             MID->SetTextureParameterValue(TEXT("LimbPoseTex"), Tex);
             MID->SetScalarParameterValue(TEXT("LimbPoseTexWidth"), WidthFloat);
             MID->SetScalarParameterValue(TEXT("TwigSlotCount"), SlotFloat);
+            MID->SetScalarParameterValue(TEXT("LiveCount"), bUseLiveGpuPose ? FMath::Max(0, LastLiveCount) : 0);
         }
     };
     BindOne(BarkMID.Get());
@@ -3588,8 +3592,8 @@ void UTelperionTreeComponent::ApplyLimbPosesCpuFallback(const TelperionLimbPose*
         const FRestWoodVertex& Rv = RestWoodVertices[i];
         const uint32 Lid = Rv.LimbId < PoseCount ? Rv.LimbId : 0u;
         float OutPos[3], OutQuat[4];
-        telperion_wind_deform_point(&Poses[Lid], Rv.Pos, OutPos, OutQuat);
-        DeformedWoodPositions[i] = TelperionCoords::PositionToUE(OutPos);
+        telperion_wind_deform_twig_point(Solver.Get(), Lid, Rv.Pos, OutPos, OutQuat);
+        DeformedWoodPositions[i] = ClearPivot(TelperionCoords::PositionToUE(OutPos));
         const FQuat RotUE = TelperionCoords::QuatToUE(OutQuat);
         DeformedWoodNormals[i] = RotUE.RotateVector(TelperionCoords::VectorToUE(Rv.Normal)).GetSafeNormal();
     }
@@ -3653,11 +3657,11 @@ void UTelperionTreeComponent::ApplyLimbPosesCpuFallback(const TelperionLimbPose*
             const FRestFoliageItem& Item = Items[i];
             const uint32 Lid = Item.LimbId < PoseCount ? Item.LimbId : 0u;
             float OutPos[3], OutQuat[4];
-            telperion_wind_deform_point(&Poses[Lid], Item.Pivot, OutPos, OutQuat);
+            telperion_wind_deform_twig_point(Solver.Get(), Lid, Item.Pivot, OutPos, OutQuat);
             const FQuat DeltaRotUE = TelperionCoords::QuatToUE(OutQuat);
             const float SeasonScale = EvalCpuSeasonScale(Item);
             FTransform Xf = Item.RestUETransform;
-            Xf.SetLocation(TelperionCoords::PositionToUE(OutPos));
+            Xf.SetLocation(ClearPivot(TelperionCoords::PositionToUE(OutPos)));
             Xf.SetRotation(DeltaRotUE * Item.RestUETransform.GetRotation());
             if (SeasonScale < 0.999f)
             {

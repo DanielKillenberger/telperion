@@ -97,7 +97,8 @@ namespace
         float DummyScalar = 0.0f;
         return Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("BarkAtlasA")), DummyTex)
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BarkMaturityParams")), DummyCol)
-            && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("TwigSlotCount")), DummyScalar);
+            && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("TwigSlotCount")), DummyScalar)
+            && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("LiveCount")), DummyScalar);
     }
 
     bool IsCurrentPathBFoliageMaterial(UMaterialInterface* Mat)
@@ -114,7 +115,8 @@ namespace
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeafPoseParams")), DummyCol)
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("SeasonLeafParams")), DummyCol)
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("SeasonFlowerParams")), DummyCol)
-            && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("TwigSlotCount")), DummyScalar);
+            && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("TwigSlotCount")), DummyScalar)
+            && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("LiveCount")), DummyScalar);
     }
 
     bool IsCurrentPathBFoliageRtMaterial(UMaterialInterface* Mat)
@@ -297,6 +299,7 @@ namespace
     {
         auto* TexParam = AddLinearTexParam(Mat, TEXT("LimbPoseTex"), IdentityTex);
         auto* WidthParam = AddScalarParam(Mat, TEXT("LimbPoseTexWidth"), 1.0f);
+        auto* LiveCountParam = AddScalarParam(Mat, TEXT("LiveCount"), 0.0f);
         auto* TwigSlotCountParam = AddScalarParam(Mat, TEXT("TwigSlotCount"), 0.0f);
 
         auto* UExpr = AddExpr<UMaterialExpressionCustom>(Mat);
@@ -441,47 +444,9 @@ namespace
             "    }\n"
             "}\n"
         );
-        // C1-continuous coherent radial clearance around active physical colliders (Row 9.w = PhysRadiusCm > 0).
-        // Applied to final deformed wood vertices AND final rotated leaf/flower blade vertices so neither
-        // twigs nor inward-pointing leaf tips penetrate the collider surface, with zero jump at d == envR.
+        WpoExpr->IncludeFilePaths.Add(TEXT("/Plugin/Telperion/Private/TelperionClearance.ush"));
         const FString SharedClearanceBlock(TEXT(
-            "if (slotCount > 0u) {\n"
-            "    float invTexWClear = 1.0 / max(PoseTexWidth, 1.0);\n"
-            "    [loop] for (uint ck = 0u; ck < slotCount; ++ck) {\n"
-            "        float cu = ((float)ck + 0.5) * invTexWClear;\n"
-            "        float4 cStart = PoseTex.SampleLevel(PoseTexSampler, float2(cu, 7.5 / 10.0), 0);\n"
-            "        float4 cFlex  = PoseTex.SampleLevel(PoseTexSampler, float2(cu, 9.5 / 10.0), 0);\n"
-            "        float clearR = cFlex.w;\n"
-            "        if (clearR > 1.0 && cStart.w > 1.0) {\n"
-            "            float3 toPt = clearPt - cStart.xyz;\n"
-            "            float d = length(toPt);\n"
-            "            float minClear = clearR + 5.5;\n"
-            "            float envR = max(cStart.w, minClear + 24.0);\n"
-            "            if (d < envR) {\n"
-            "                float flexMag = length(cFlex.xyz);\n"
-            "                float3 pushDir = (flexMag > 1e-4) ? (cFlex.xyz / flexMag) : float3(0.0, 0.0, 1.0);\n"
-            "                float3 targetBiased = toPt + pushDir * (clearR * 1.45);\n"
-            "                float tbLen = length(targetBiased);\n"
-            "                float3 coherentDir = (tbLen > 1e-3) ? (targetBiased / tbLen) : pushDir;\n"
-            "                float sBias = smoothstep(envR, minClear, d);\n"
-            "                float3 targetPt = cStart.xyz + coherentDir * max(d, minClear) + pushDir * (sBias * 14.0);\n"
-            "                float3 tPost = targetPt - cStart.xyz;\n"
-            "                float tPostD = length(tPost);\n"
-            "                if (tPostD < minClear) {\n"
-            "                    targetPt = cStart.xyz + ((tPostD > 1e-3) ? (tPost / tPostD) : coherentDir) * minClear;\n"
-            "                }\n"
-            "                float3 parted = lerp(clearPt, targetPt, sBias);\n"
-            "                float3 post = parted - cStart.xyz;\n"
-            "                float postD = length(post);\n"
-            "                if (postD < minClear) {\n"
-            "                    parted = cStart.xyz + ((postD > 1e-3) ? (post / postD) : coherentDir) * minClear;\n"
-            "                }\n"
-            "                clearPt = parted;\n"
-            "            }\n"
-            "        }\n"
-            "    }\n"
-            "}\n"
-        ));
+            "clearPt = TelperionClearPivot(clearPt, PoseTex, PoseTexSampler, PoseTexWidth, LiveCount);\n"));
 
         if (LeafPivotExpr)
         {
@@ -566,10 +531,10 @@ namespace
                     "}\n"
                     "float3 tL = 2.0 * cross(totalRot.xyz, bladeOff);\n"
                     "float3 rL = bladeOff + totalRot.w * tL + cross(totalRot.xyz, tL);\n"
-                    "float3 clearPt = defPivot + rL;\n"))
+                    "float3 clearPt = defPivot;\n"))
                 + SharedClearanceBlock
                 + FString(TEXT(
-                    "return mul(clearPt - LocalPos, GetLocalToWorld3x3(Parameters));"));
+                    "return mul(clearPt + rL - LocalPos, GetLocalToWorld3x3(Parameters));"));
             WpoExpr->AdditionalOutputs.Reset();
             {
                 FCustomOutput OutExp;
@@ -701,6 +666,7 @@ namespace
         AddCustomIn(WpoExpr, TEXT("LimbU"), UExpr, 0);
         AddCustomIn(WpoExpr, TEXT("PoseTex"), TexParam, 0);
         AddCustomIn(WpoExpr, TEXT("PoseTexWidth"), WidthParam, 0);
+        AddCustomIn(WpoExpr, TEXT("LiveCount"), LiveCountParam, 0);
         AddCustomIn(WpoExpr, TEXT("TwigSlotCount"), TwigSlotCountParam, 0);
         return WpoExpr;
     }

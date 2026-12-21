@@ -28,7 +28,10 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
+#include "GlobalShader.h"
+#include "RenderGraphUtils.h"
 #include "RHICommandList.h"
+#include "RHIGPUReadback.h"
 #include "RenderUtils.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
@@ -50,8 +53,77 @@ UTelperionVisualQACommandlet::UTelperionVisualQACommandlet()
     LogToConsole = true;
 }
 
+class FTelperionClearanceTest : public FGlobalShader
+{
+    DECLARE_GLOBAL_SHADER(FTelperionClearanceTest);
+    SHADER_USE_PARAMETER_STRUCT(FTelperionClearanceTest, FGlobalShader);
+    BEGIN_SHADER_PARAMETER_STRUCT(FParameters, )
+        SHADER_PARAMETER_TEXTURE(Texture2D, Pose)
+        SHADER_PARAMETER_SAMPLER(SamplerState, PoseSampler)
+        SHADER_PARAMETER(float, Width)
+        SHADER_PARAMETER(float, Count)
+        SHADER_PARAMETER(FVector3f, Pivot)
+        SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, Result)
+    END_SHADER_PARAMETER_STRUCT()
+};
+
+IMPLEMENT_GLOBAL_SHADER(FTelperionClearanceTest,
+    "/Plugin/Telperion/Private/TelperionClearanceTest.usf", "Main", SF_Compute);
+
 namespace
 {
+    // Dispatch the material's actual clearance function against the live upload.
+    // The synchronous readback is confined to QA, outside both timing windows.
+    bool CheckGpuPivot(UTelperionTreeComponent& Tree, const FVector& Pivot, const FVector& Expected, int32 Count)
+    {
+        Tree.UpdateGpuPosesNow();
+        UTexture2D* Pose = Tree.GetLimbPoseTexture();
+        if (!Pose || !Pose->GetResource()) return false;
+        for (auto* Comp : {Tree.GetActiveWoodComponent(), static_cast<UPrimitiveComponent*>(Tree.GetLeafInstancesComponent())})
+        {
+            float Bound = -1;
+            if (!Comp || !Comp->GetMaterial(0) ||
+                !Comp->GetMaterial(0)->GetScalarParameterValue(FMaterialParameterInfo(TEXT("LiveCount")), Bound) ||
+                Bound != Count)
+            {
+                UE_LOG(LogTelperionVisualQA, Error, TEXT("LiveCount %f expected %d"), Bound, Count);
+                return false;
+            }
+        }
+
+        FVector4f Output(0, 0, 0, 0);
+        ENQUEUE_RENDER_COMMAND(TelperionReadClearance)(
+            [Resource = Pose->GetResource(), Width = Tree.GetLimbPoseTextureWidth(), Count, Pivot, &Output]
+            (FRHICommandListImmediate& Cmd)
+        {
+            FRHIGPUBufferReadback Readback(TEXT("TelperionClearance"));
+            FRDGBuilder Graph(Cmd);
+            auto* Buffer = Graph.CreateBuffer(FRDGBufferDesc::CreateStructuredDesc(sizeof(Output), 1), TEXT("Clearance"));
+            auto* Params = Graph.AllocParameters<FTelperionClearanceTest::FParameters>();
+            Params->Pose = Resource->TextureRHI;
+            Params->PoseSampler = TStaticSamplerState<SF_Point, AM_Clamp, AM_Clamp>::GetRHI();
+            Params->Width = Width;
+            Params->Count = Count;
+            Params->Pivot = FVector3f(Pivot);
+            Params->Result = Graph.CreateUAV(Buffer);
+            TShaderMapRef<FTelperionClearanceTest> Shader(GetGlobalShaderMap(GMaxRHIFeatureLevel));
+            FComputeShaderUtils::AddPass(Graph, RDG_EVENT_NAME("ClearanceTest"), Shader, Params, FIntVector(1, 1, 1));
+            AddEnqueueCopyPass(Graph, &Readback, Buffer, sizeof(Output));
+            Graph.Execute();
+            Cmd.SubmitAndBlockUntilGPUIdle();
+            Output = *static_cast<const FVector4f*>(Readback.Lock(sizeof(Output)));
+            Readback.Unlock();
+        });
+        FlushRenderingCommands();
+        const FVector Actual(Output.X, Output.Y, Output.Z);
+        if (Output.W != 1 || !Actual.Equals(Expected, 0.0001))
+        {
+            UE_LOG(LogTelperionVisualQA, Error, TEXT("LiveCount %d GPU=%s CPU=%s"), Count, *Actual.ToString(), *Expected.ToString());
+            return false;
+        }
+        return true;
+    }
+
     // A fixed pose isolates clearance from spring motion. The contact must work
     // even when no retained impulse has ever been written at this position.
     bool CheckColliderSweep(UTelperionTreeComponent& Tree)
@@ -60,17 +132,23 @@ namespace
         Tree.SetCustomWindContacts({});
         const FVector Pivot = Tree.EvaluateDeformedPointLocal(0, Rest);
         int32 Samples = 0;
-        for (int32 Rate = 0; Rate <= 15; ++Rate)
+        for (int32 Sweep = 0; Sweep < 3 * 16; ++Sweep)
         {
+            const int32 Rate = Sweep % 16;
+            // Both shoulders and the push axis. A fixed transverse bias
+            // cancels the radial normal on the opposite shoulder.
+            const double Offset = Sweep < 16 ? 18.0 : Sweep < 32 ? -19.5 : 0.0;
             const double Step = Rate ? Rate : 6.8;
             for (int32 Phase = 0; Phase < 4; ++Phase)
             {
+                Tree.SetCustomWindContacts({});
                 double LastDepth = -100;
                 double LastMove = 0;
+                FVector Previous = Pivot;
                 for (int32 Frame = 0; Frame <= FMath::CeilToInt(100.0 / Step); ++Frame)
                 {
                     const double X = FMath::Min(100.0, (Frame + Phase * 0.25) * Step);
-                    const FVector Center = Pivot + FVector(X - 50, 18, 0);
+                    const FVector Center = Pivot + FVector(X - 50, Offset, 0);
                     TelperionContact Contact{};
                     TelperionCoords::PositionToTelperion(Center, Contact.center);
                     Contact.radius = 0.88f;
@@ -81,21 +159,39 @@ namespace
                     const FVector Tip = Tree.EvaluateDeformedFoliageVertexLocal(0, Rest, FVector(0, 5, 0));
                     const double Depth = 35 - (Pivot - Center).Size();
                     const double Move = (Wood - Pivot).Size();
-                    if ((Wood - Center).Size() < 34.999 || (Tip - Center).Size() < 34.999 ||
+                    if (!CheckGpuPivot(Tree, Pivot, Wood, 1) || (Wood - Center).Size() < 34.999 || (Tip - Center).Size() < 34.999 ||
                         !Base.Equals(Wood, 1e-4) || FMath::Abs((Tip - Base).Size() - 5) > 1e-4 ||
-                        (Move - LastMove) * (Depth - LastDepth) < -0.001)
+                        (Move - LastMove) * (Depth - LastDepth) < -0.001 ||
+                        (Frame != 0 && (Wood - Previous).Size() > Step * 3))
                     {
-                        UE_LOG(LogTelperionVisualQA, Error, TEXT("Collider sweep failed speed=%.1f phase=%d frame=%d clearance=%.5f stretch=%.6f"),
-                            Step, Phase, Frame, (Wood - Center).Size(), (Tip - Base).Size() / 5);
+                        UE_LOG(LogTelperionVisualQA, Error, TEXT("Collider sweep failed speed=%.1f offset=%.1f phase=%d frame=%d clearance=%.5f stretch=%.6f"),
+                            Step, Offset, Phase, Frame, (Wood - Center).Size(), (Tip - Base).Size() / 5);
                         return false;
                     }
                     LastDepth = Depth;
                     LastMove = Move;
+                    Previous = Wood;
                     ++Samples;
                 }
             }
         }
+        TelperionContact A{}, B{};
+        A.radius = B.radius = 0.88f;
+        A.push[2] = B.push[2] = 1;
+        const FVector First = Pivot - FVector(10, 0, 0);
+        const FVector Second = Pivot + FVector(30, 0, 0);
+        TelperionCoords::PositionToTelperion(First, A.center);
+        TelperionCoords::PositionToTelperion(Second, B.center);
+        Tree.SetCustomWindContacts({A, B}, {0.35f, 0.35f});
+        const FVector Both = Tree.EvaluateDeformedPointLocal(0, Rest);
+        if ((Both - First).Size() < 34.999 || (Both - Second).Size() < 34.999 ||
+            !CheckGpuPivot(Tree, Pivot, Both, 2))
+        {
+            UE_LOG(LogTelperionVisualQA, Error, TEXT("Overlap failed %s"), *Both.ToString());
+            return false;
+        }
         Tree.SetCustomWindContacts({});
+        if (!CheckGpuPivot(Tree, Pivot, Pivot, 0)) return false;
         UE_LOG(LogTelperionVisualQA, Display, TEXT("Collider sweep passed %d samples"), Samples);
         return Tree.EvaluateDeformedPointLocal(0, Rest).Equals(Pivot, 1e-4);
     }

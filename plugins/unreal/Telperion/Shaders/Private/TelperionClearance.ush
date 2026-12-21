@@ -1,0 +1,84 @@
+#ifndef TELPERION_CLEARANCE_USH
+#define TELPERION_CLEARANCE_USH
+
+// Shared verbatim with the CPU fallback. All distances are tree-local cm.
+// Project only the attachment, after spring deformation and before adding the
+// rotated blade offset. The quadratic joins 0 and full correction with C1 slope.
+float3 TelperionClearance(float3 pointUE, float3 centerUE, float radiusCm, float3 pushDir, float3 travel)
+{
+    float3 gap = pointUE - centerUE;
+    float d = length(gap);
+    float depth = radiusCm - d;
+    if (depth <= -1.0f) return pointUE;
+    float join = depth + 1.0f;
+    float correction = depth >= 1.0f ? depth : 0.25f * join * join;
+
+    // At a head-on crossing the radial normal reverses. Turn around a
+    // transverse direction inside the sphere, fading to radial at its rim.
+    float3 up = abs(dot(travel, float3(0, 0, 1))) < 0.95f ? float3(0, 0, 1) : float3(0, 1, 0);
+    float3 transverse = gap - travel * dot(travel, gap);
+    float span = length(transverse);
+    float3 shoulder = span > 0.001f ? transverse / span : normalize(cross(travel, up));
+    // A directed brush can carry the whole twig to one side. For a straight
+    // push use the pivot's own shoulder, including on the return stroke.
+    float3 sweep = pushDir - travel * dot(travel, pushDir);
+    float strength = length(sweep);
+    float w = min(1.0f, strength * 3.0f);
+    w = w * w * (3.0f - 2.0f * w);
+    float3 side = shoulder * (1.0f - w) + sweep * (w / max(strength, 0.0001f));
+    float inward = max(0.0f, depth);
+    float3 outward = gap + side * (inward * inward / radiusCm);
+    float n = length(outward);
+    return centerUE + (n > 0.0001f ? outward / n : shoulder) * (d + correction);
+}
+
+// For overlapping contacts keep the first projection 10 microns outside
+// the exit test. Roundoff at the boundary must not trigger a far-side exit.
+float TelperionProjectionRadius(float radiusCm, int count)
+{
+    return count > 1 ? radiusCm + 0.001f : radiusCm;
+}
+
+// A later sphere may push a point back inside an earlier one. Continue on
+// the same ray to the far intersection, so no sphere is exited twice.
+float3 TelperionExit(float3 pointUE, float3 centerUE, float radiusCm, float3 ray)
+{
+    float3 gap = pointUE - centerUE;
+    float inside = radiusCm * radiusCm - dot(gap, gap);
+    if (inside <= 0.0f) return pointUE;
+    float along = dot(gap, ray);
+    return pointUE + ray * (sqrt(along * along + inside) - along + 0.001f);
+}
+
+#ifndef TELPERION_CONTACT_CPU
+float3 TelperionClearPivot(float3 clearPt, Texture2D PoseTex, SamplerState PoseTexSampler,
+    float PoseTexWidth, float LiveCount)
+{
+    uint live = (uint)(LiveCount + 0.5);
+    float3 startPt = clearPt;
+    [loop] for (uint i = 0; i < live; ++i) {
+        float u = (8.5 + i) / PoseTexWidth;
+        float4 sphere = PoseTex.SampleLevel(PoseTexSampler, float2(u, 0.75), 0);
+        float4 axis = PoseTex.SampleLevel(PoseTexSampler, float2(u, 0.85), 0);
+        float3 travel = PoseTex.SampleLevel(PoseTexSampler, float2(u, 0.95), 0).xyz;
+        float radius = TelperionProjectionRadius(sphere.w + axis.w, int(live));
+        clearPt = TelperionClearance(clearPt, sphere.xyz, radius, axis.xyz, travel);
+    }
+    if (live > 1u) {
+        float3 ray = clearPt - startPt;
+        ray = dot(ray, ray) < 1e-8 ? PoseTex.SampleLevel(PoseTexSampler, float2(8.5 / PoseTexWidth, 0.85), 0).xyz : normalize(ray);
+        [loop] for (uint passIndex = 0; passIndex < live; ++passIndex) {
+            float3 before = clearPt;
+            [loop] for (uint j = 0; j < live; ++j) {
+                float u = (8.5 + j) / PoseTexWidth;
+                float4 sphere = PoseTex.SampleLevel(PoseTexSampler, float2(u, 0.75), 0);
+                float pad = PoseTex.SampleLevel(PoseTexSampler, float2(u, 0.85), 0).w;
+                clearPt = TelperionExit(clearPt, sphere.xyz, sphere.w + pad, ray);
+            }
+            if (all(before == clearPt)) break;
+        }
+    }
+    return clearPt;
+}
+#endif
+#endif

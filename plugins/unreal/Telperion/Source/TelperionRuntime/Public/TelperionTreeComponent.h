@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/SceneComponent.h"
 #include "ProceduralMeshComponent.h"
+#include "Engine/OverlapResult.h"
 #include "TelperionFFIWrappers.h"
 #include "TelperionTreeComponent.generated.h"
 
@@ -169,9 +170,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0", ClampMax = "32"))
     int32 WoodRadialSegmentsCap = 0;
 
-    /** Dynamic NextPow2(max(PoseCount, 8)) x 10 PF_A32B32G32R32F texture updated every tick:
+    /** Dynamic power-of-two width x 10 PF_A32B32G32R32F texture updated every tick:
      *  Rows 0..4 = Limb poses (RestPivot/InvLen, DefPivot/Gust, BaseQuat, Dir/Flex, Bend/GroundPinCm),
-     *  Rows 5..6 = Twig whip/core/reach/root, Rows 7..9 = 8 active contact impulse slots.
+     *  Rows 5..6 = Twig whip/core/reach/root, Rows 7..9 = 8 spring slots plus independent live colliders.
      *  Automatically bound as "LimbPoseTex" on component MIDs (identity when bUseCpuPoseFallback). */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Rendering")
     UTexture2D* GetLimbPoseTexture() const { return LimbPoseTexture; }
@@ -245,7 +246,7 @@ public:
      *  When bFastGrowthStep is true, skips coarse wood LODs and capsule rebuild overhead for rapid annual stepping. */
     bool FinalizeGrowthMesh(bool bFastGrowthStep = false);
 
-    /** Uploads current LimbPoseTex (limb poses + twig poses + 8 contact impulse slots) to GPU immediately. */
+    /** Uploads current LimbPoseTex (limb poses + twig poses + impulses + live colliders) to GPU immediately. */
     void UpdateGpuPosesNow();
 
     /** Sets explicit local-space wind contacts on the active solver (bypasses world overlap query for one step).
@@ -258,7 +259,7 @@ public:
     FVector EvaluateDeformedPointLocal(uint32 LimbId, const float RestPosT[3]) const;
 
     /** Evaluates the exact GPU deformed local UE position for a foliage blade vertex
-     *  (pivot cantilever + flex_twig + rotated blade offset + final collider clearance). */
+     *  (pivot cantilever + flex_twig + rigid pivot clearance + rotated blade offset). */
     FVector EvaluateDeformedFoliageVertexLocal(
         uint32 LimbId,
         const float RestPivotT[3],
@@ -314,7 +315,7 @@ private:
     void GatherActorContacts();
     void GatherTerrainGroundPlanes();
     void ApplyLimbPosesToGeometry();
-    void EnsureLimbPoseTexture(uint32 PoseCount);
+    bool EnsureLimbPoseTexture(uint32 PoseCount);
     void UpdateLimbPoseTexture(const TelperionLimbPose* Poses, uint32 PoseCount);
     void RefreshMaterialInstances();
     void ApplyProceduralMaterialParameters();
@@ -502,7 +503,26 @@ private:
     bool bCpuFallbackActive = false;
 
     // Contact & ground-plane throttling state.
-    TArray<FVector4f> ActiveContactClearances;
+    struct FLiveCollider
+    {
+        FVector3f Center;
+        float Radius;
+        FVector3f Push;
+        FVector3f Travel;
+        int64 Source;
+    };
+    TArray<FLiveCollider, TInlineAllocator<8>> LiveColliders;
+    TArray<FLiveCollider, TInlineAllocator<8>> PreviousColliders;
+    TArray<TelperionContact> ActorContacts;
+    TArray<FOverlapResult> ActorOverlaps;
+    float BladeReachCm = 0;
+    int32 LastLiveCount = -1;
+    void BeginLiveContacts();
+    void AddLiveCollider(const TelperionContact& Contact, float RadiusMeters, int64 Source);
+    FVector ClearPivot(const FVector& Point) const;
+
+    struct FPoseUpload;
+    TArray<TSharedPtr<FPoseUpload, ESPMode::ThreadSafe>> PoseUploads;
     float ActiveContactTimer = 0.0f;
     uint32 ContactTickCounter = 0u;
     bool bActorContactsCleared = false;
