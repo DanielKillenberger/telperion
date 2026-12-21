@@ -75,6 +75,12 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Species")
     FString PresetId = TEXT("oregon-white-oak");
 
+    /** Optional Family JSON file (Studio, MCP or Library export) that BeginPlay grows instead of PresetId, at the
+     *  file's own seed and age. Absolute, or relative to the project directory (e.g. "Content/Species/my-cherry.family.json").
+     *  A file that cannot be read or parsed logs an error and grows no tree. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Species")
+    FString FamilyJsonPath;
+
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Species")
     int32 Seed = 42;
 
@@ -129,7 +135,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics", meta = (ClampMin = "0.0"))
     float TerrainContactFriction = 0.4f;
 
-    /** Whether BeginPlay automatically generates a tree from PresetId (set false for spawned detached pieces). */
+    /** Whether BeginPlay automatically generates a tree from FamilyJsonPath or PresetId (set false for spawned detached pieces). */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Species")
     bool bAutoGenerateOnBeginPlay = true;
 
@@ -200,6 +206,25 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Telperion")
     bool BlendPresets(const FString& PresetIdA, const FString& PresetIdB, float Alpha);
 
+    /** Rebuilds the tree at InitialAgeYears and Seed from telperion_param_count() parameters in catalogue order.
+     *  An unset optional parameter is NaN. A wrong length or a value out of range returns false and keeps the current tree. */
+    UFUNCTION(BlueprintCallable, Category = "Telperion")
+    bool SetParameters(const TArray<float>& Params);
+
+    /** Rebuilds the tree from a Family JSON document, as telperion_params_from_json reads it.
+     *  bUseJsonSeedAndAge also takes Seed and InitialAgeYears from the document.
+     *  A document it refuses returns false, logs why, and keeps the current tree. */
+    UFUNCTION(BlueprintCallable, Category = "Telperion")
+    bool LoadFamilyJson(const FString& FamilyJson, bool bUseJsonSeedAndAge = true);
+
+    /** LoadFamilyJson on a UTF-8 file. FilePath is any path Unreal's file API opens, such as FPaths::ProjectContentDir() / Name. */
+    UFUNCTION(BlueprintCallable, Category = "Telperion")
+    bool LoadFamilyJsonFile(const FString& FilePath, bool bUseJsonSeedAndAge = true);
+
+    /** Returns the parameters of the current growth session, in catalogue order (empty before the first tree). */
+    UFUNCTION(BlueprintCallable, Category = "Telperion")
+    TArray<float> GetCurrentParameters() const;
+
     UFUNCTION(BlueprintCallable, Category = "Telperion")
     bool SetSeason(float NewSeasonFraction);
 
@@ -240,6 +265,12 @@ public:
 
     /** Initializes an age-0 growth session for live competing multi-tree growth stepping. */
     bool InitializeEmptySession(const FString& InPresetId, int32 InSeed, int32 InMaxAgeYears);
+
+    /** InitializeEmptySession from custom parameters, as SetParameters takes them. */
+    bool InitializeEmptySessionFromParams(const TArray<float>& Params, int32 InSeed, int32 InMaxAgeYears);
+
+    /** InitializeEmptySession from a Family JSON document, at its own seed when InSeedOverride is negative. */
+    bool InitializeEmptySessionFromJson(const FString& FamilyJson, int32 InSeedOverride, int32 InMaxAgeYears);
 
     /** Sets competing neighbor crowns / obstacles on the live growth session. */
     bool SetGrowthObstacles(const TArray<TelperionObstacle>& Obstacles);

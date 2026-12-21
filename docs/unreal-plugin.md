@@ -71,8 +71,32 @@ g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
      -Project="$(pwd)/YourProject.uproject" -WaitMutex
    ```
 4. Open the project and verify **Edit -> Plugins -> Procedural -> Telperion Botanical Trees** is enabled.
-5. Drag **`ATelperionTreeActor`** into a level (or attach **`UTelperionTreeComponent`** to any Actor). Call `ApplyAxeStrike`, `PruneAtPoint`, `StepYears`, `SetPreset`, `BlendPresets`, or `SetSeason` from Blueprint or C++.
+5. Drag **`ATelperionTreeActor`** into a level (or attach **`UTelperionTreeComponent`** to any Actor). Call `ApplyAxeStrike`, `PruneAtPoint`, `StepYears`, `SetPreset`, `BlendPresets`, or `SetSeason` from Blueprint or C++. To plant your own species instead of a preset, see [Plant a custom species from JSON](#plant-a-custom-species-from-json).
 6. **Automated Offscreen Vulkan Visual QA:** Before shipping any plugin or shader change, run the permanent headless UE 5.9 Visual QA harness (`scripts/ue-visual-qa.sh`) documented in **[docs/unreal-qa.md](unreal-qa.md)** to verify leaf/blossom shadow casting, procedural bark relief, outward shading, material slots, and Age-40 Vulkan FPS.
+
+### Plant a custom species from JSON
+
+`UTelperionTreeComponent` grows any Family JSON: Studio's **Download JSON**, the `family.json` that `tune` writes, an MCP session's publish payload, or a Species Library entry (`GET /api/trees/<id>`). A document may state only some parameters; the rest keep the `ordinary` preset's values.
+
+To plant a file without code, set **Telperion > Species > Family Json Path** on the component, for example `Content/Species/my-cherry.family.json`. The path is absolute or relative to the project directory. `BeginPlay` then grows that file at its own seed and age instead of `PresetId`. A file it cannot read or parse logs an error and grows no tree. A packaged game includes the file only if its folder is listed under **Project Settings > Packaging > Additional Non-Asset Directories to Package**.
+
+At runtime, from Blueprint or C++:
+
+| Call | What it does |
+|---|---|
+| `LoadFamilyJson(FamilyJson, bUseJsonSeedAndAge = true)` | Rebuilds the tree from a JSON string. With `false`, it keeps the component's `Seed` and `InitialAgeYears`. |
+| `LoadFamilyJsonFile(FilePath, bUseJsonSeedAndAge = true)` | Does the same with a UTF-8 file. Pass an absolute path, or build one with `FPaths::ProjectContentDir()`. |
+| `GetCurrentParameters()` | Returns the current tree's parameters as an array of floats in the library's own order. An unset optional parameter is NaN. |
+| `SetParameters(Params)` | Rebuilds the tree from such an array at `Seed` and `InitialAgeYears`. To change a parameter by name, edit the JSON instead. |
+
+The three that rebuild return `false`, log the reason and keep the current tree when they cannot use what they are given: malformed JSON, an unknown parameter, a value out of range, or an array of the wrong length.
+
+To grow custom trees together, each in the others' shade, start them at age 0 from C++:
+
+- `InitializeEmptySessionFromJson(FamilyJson, InSeedOverride, InMaxAgeYears)` uses the document's own seed when `InSeedOverride` is negative.
+- `InitializeEmptySessionFromParams(Params, InSeed, InMaxAgeYears)` takes a parameter array.
+
+Then continue as after `InitializeEmptySession`: advance each tree with `StepGrowthYearOnly`, pass it its neighbours with `SetGrowthObstacles`, and call `FinalizeGrowthMesh` when you want the mesh. `GetCrownSummary` reports a crown with Z up, but an obstacle has Y up: a crown centred on `(x, y, z)` becomes an obstacle centred on `(x, z, -y)`, plus the offset between the two trees.
 
 ## 4. Path B Mathematical Procedural PBR Bark & Foliage Materials (O(N_limbs) GPU Deformation)
 
