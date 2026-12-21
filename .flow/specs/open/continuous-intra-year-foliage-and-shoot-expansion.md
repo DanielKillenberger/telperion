@@ -90,3 +90,8 @@ Independent frame-by-frame QA (`s-1882`, Round 3) measured an average 1.12 perce
 5. **Documentation & Clean Diff:**
    - Update `docs/unreal-plugin.md` documenting `bEnableIntraYearGrowthTransition` and `SetGrowthProgress(float)`.
    - Pass cross-family Flow code review (`SHIP`), pass hosted GitHub Actions CI, and open a clean **Draft PR** with visual contact-sheet proof paths and benchmark numbers.
+
+## Decision Context
+
+- The operator approved the MID contract on 21 December 2026. Keep `SeasonLeafParams.z` and `BarkGrowthFold`. Zero allocations means zero Telperion-owned allocations on progress changes and zero allocations anywhere on unchanged calls. UE 5.9 internally allocates 2 × 56 bytes in `GameThread_UpdateMIParameter` to enqueue the two render-thread updates. Progress must still cause zero mesh or BLAS rebuilds.
+- The operator allowed adjusting the timing windows if every six-sample maple year rose monotonically and the boundary ratio stayed below 1.0×. The selected emergence interval starts at 0.08 × stagger and lasts 0.92, with a fourth-root lift after smoothstep. Shedding starts at 0.22 + 0.23 × stagger and lasts 0.55. Both use the original bud motion and end at the original mature state.
