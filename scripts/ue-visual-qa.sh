@@ -81,6 +81,9 @@ mkdir -p "$QA_PROJECT_DIR/Config" \
          "$QA_PROJECT_DIR/Plugins/Telperion/Binaries/Linux"
 
 # Sync plugin sources, shaders, config, and packaged materials into the ephemeral project without mutating repo files.
+# Remove the disposable project’s editor-generated defaults so stale graphs
+# cannot hide a missing cooked asset or compile against a newer shader include.
+rm -rf "$QA_PROJECT_DIR/Content/TelperionDefaults"
 rm -rf "$QA_PROJECT_DIR/Plugins/Telperion/Source" \
        "$QA_PROJECT_DIR/Plugins/Telperion/Shaders" \
        "$QA_PROJECT_DIR/Plugins/Telperion/Config" \
