@@ -443,13 +443,11 @@ pub unsafe extern "C" fn telperion_session_build_mesh(
             .mesh_with_detail(at, detail, cap)
             .map_err(map_core_error)?;
         let applied = s.inner.family().applied();
-        let leaf_pose_params = [
-            (applied.canopy.scatter / 45.0).clamp(0.0, 1.0) as f32,
-            (applied.element.connector_length / applied.element.length.max(1e-4) / 0.35)
-                .clamp(0.0, 1.0) as f32,
-            0.0,
-            0.0,
-        ];
+        let leaf_pose_params = telperion_materials::inputs::leaf_pose_params(
+            applied.canopy.scatter,
+            applied.element.connector_length,
+            applied.element.length,
+        );
         let mesh = TelperionMesh::build(
             built,
             hierarchy,

@@ -656,6 +656,13 @@ fn blade_seed(frame: vec4f, pivot: vec4f, seed: vec2f, ch: u32) -> vec2f {
     return vec2f(leaf_fold(seed.x + p1), leaf_fold(seed.y + p2));
 }
 
+fn leaf_flush_seed(seed_col: vec2f, seed_edge: vec2f) -> vec2f {
+    return vec2f(
+        leaf_fold(seed_col.x * 3.1 + seed_edge.y * 5.7),
+        leaf_fold(seed_col.y * 4.3 + seed_edge.x * 2.9),
+    );
+}
+
 fn leaf_chirality(seed_u: f32, form_var: f32) -> f32 {
     return select(1.0, select(1.0, -1.0, seed_u < 0.5), form_var > 0.0);
 }
@@ -687,6 +694,7 @@ fn leaf_blade_pose(
     scatter: f32,
     petiole: f32,
     spray_up: vec3f,
+    chir: f32,
 ) -> vec4f {
     let span2 = dot(frame.xyz, frame.xyz);
     let flex = (1.0 - smoothstep(1.15, 2.20, thickness)) * form_var;
@@ -701,14 +709,15 @@ fn leaf_blade_pose(
     let sc = clamp(scatter, 0.0, 1.0);
     let pet = clamp(petiole, 0.0, 1.0);
     let sv = clamp(sky, 0.0, 1.0);
-    let axis_up = dot(b_axis, spray_up);
+    let up = vec3f(spray_up.x * chir, spray_up.y, spray_up.z);
+    let axis_up = dot(b_axis, up);
     let twist = (pose_a.x * 2.0 - 1.0) * (0.26 + 0.44 * sc) * (0.65 + 0.65 * pet) * flex;
     let sky_incl = -axis_up * (1.0 - sv) * 0.28 * flex + (pose_b.x * 2.0 - 1.0) * sv * 0.34 * flex;
     let pitch = sky_incl + (pose_a.y * 2.0 - 1.0) * (0.16 + 0.28 * sc) * flex;
     let yaw = (pose_b.y * 2.0 - 1.0) * (0.14 + 0.28 * sc) * (0.75 + 0.45 * pet) * flex;
     var q = leaf_qmul(leaf_qaxis(b_side, pitch), leaf_qaxis(b_axis, twist));
     q = leaf_qmul(leaf_qaxis(b_face, yaw), q);
-    let g_raw = cross(b_axis, -spray_up);
+    let g_raw = cross(b_axis, -up);
     let g_len = length(g_raw);
     if (g_len > 1e-4) {
         let load = clamp(span / 0.09, 0.25, 1.45) * (0.45 + 0.95 * pet);

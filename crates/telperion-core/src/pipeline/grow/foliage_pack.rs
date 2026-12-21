@@ -596,7 +596,7 @@ pub fn place_carried_sprays(
         full_inst
     };
     let mut full_drawn = 0usize;
-    let sv = size_variation.clamp(0.0, 0.85);
+    let sv = size_variation.clamp(0.0, 0.9);
     let j_var = 1.0 + sv * sv / 3.0;
     let scatter_norm = (scatter_deg / 90.0).clamp(0.0, 1.0);
     let scatter_rad = scatter_norm * std::f64::consts::FRAC_PI_2;

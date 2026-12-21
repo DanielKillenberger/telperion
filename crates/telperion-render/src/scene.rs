@@ -930,14 +930,15 @@ fn frame_group(
     })
 }
 
-/// Per-blade pose parameters shared by Studio and Forest shaders:
+/// Per-blade pose parameters shared by Studio, Forest, FFI, and UE5:
 /// `(scatter_norm, petiole_slenderness, 0, 0)`.
 pub(crate) fn leaf_pose_of(family: &telperion_core::Family) -> [f32; 4] {
     let f = family.applied();
-    let scatter_norm = (f.canopy.scatter / 45.0).clamp(0.0, 1.0) as f32;
-    let petiole =
-        (f.element.connector_length / f.element.length.max(1e-4) / 0.35).clamp(0.0, 1.0) as f32;
-    [scatter_norm, petiole, 0.0, 0.0]
+    telperion_materials::inputs::leaf_pose_params(
+        f.canopy.scatter,
+        f.element.connector_length,
+        f.element.length,
+    )
 }
 
 /// The box these vertices stand in.

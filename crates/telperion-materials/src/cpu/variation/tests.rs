@@ -99,6 +99,7 @@ fn per_blade_independence_pose_silhouette_and_determinism_inside_spray() {
     let inst1 = vary_ch(id, 1);
     let inst2 = vary_ch(id, 2);
     let inst3 = vary_ch(id, 3);
+    let inst4 = vary_ch(id, 4);
     let sa = blade_seed(fa, pa, inst0, 0);
     let sb = blade_seed(fb, pb, inst0, 0);
     assert_ne!(sa, sb, "two blades in one spray must have distinct seeds");
@@ -119,7 +120,7 @@ fn per_blade_independence_pose_silhouette_and_determinism_inside_spray() {
     ];
     let ca = leaf_blade_color(
         base_rgb,
-        blade_seed(fa, pa, inst2, 2),
+        blade_seed(fa, pa, inst3, 3),
         hue_r,
         br_r,
         pa[3],
@@ -129,7 +130,7 @@ fn per_blade_independence_pose_silhouette_and_determinism_inside_spray() {
     );
     let cb = leaf_blade_color(
         base_rgb,
-        blade_seed(fb, pb, inst2, 2),
+        blade_seed(fb, pb, inst3, 3),
         hue_r,
         br_r,
         pb[3],
@@ -139,29 +140,35 @@ fn per_blade_independence_pose_silhouette_and_determinism_inside_spray() {
     );
     assert_ne!(ca, cb, "two blades in one spray must have distinct colors");
 
-    let scatter = (f.canopy.scatter / 90.0) as f32;
-    let petiole = (f.element.connector_length / f.element.length) as f32;
+    let applied = f.applied();
+    let pose = crate::inputs::leaf_pose_params(
+        applied.canopy.scatter,
+        applied.element.connector_length,
+        applied.element.length,
+    );
     let qa = leaf_blade_pose(
         fa,
         blade_seed(fa, pa, inst1, 1),
-        blade_seed(fa, pa, inst3, 3),
+        blade_seed(fa, pa, inst2, 2),
         0.7,
         f.material.thickness as f32,
         f.material.leaf_form_variation as f32,
-        scatter,
-        petiole,
+        pose[0],
+        pose[1],
         [0.0, 1.0, 0.0],
+        1.0,
     );
     let qb = leaf_blade_pose(
         fb,
         blade_seed(fb, pb, inst1, 1),
-        blade_seed(fb, pb, inst3, 3),
+        blade_seed(fb, pb, inst2, 2),
         0.7,
         f.material.thickness as f32,
         f.material.leaf_form_variation as f32,
-        scatter,
-        petiole,
+        pose[0],
+        pose[1],
         [0.0, 1.0, 0.0],
+        1.0,
     );
     let na = leaf_qrot(qa, [0.0, 0.0, 1.0]);
     let nb = leaf_qrot(qb, [0.0, 0.0, 1.0]);
@@ -172,14 +179,36 @@ fn per_blade_independence_pose_silhouette_and_determinism_inside_spray() {
     );
     assert_eq!(leaf_qrot(qa, [0.0, 0.0, 0.0]), [0.0, 0.0, 0.0]);
 
-    let wa = leaf_sdf_warp_coord([0.5, 0.25], blade_seed(fa, pa, inst3, 3), 0.7);
-    let wb = leaf_sdf_warp_coord([0.5, 0.25], blade_seed(fb, pb, inst3, 3), 0.7);
+    // Mirrored spray with local +X pointing world-up must still droop along -spray_up
+    // (negative X after chirality reflection), never upward.
+    let horiz_frame = [0.0, 0.09, 0.0, 0.01];
+    let q_mir = leaf_blade_pose(
+        horiz_frame,
+        [0.5, 0.5],
+        [0.5, 0.5],
+        0.0,
+        0.35,
+        0.8,
+        0.0,
+        0.6,
+        [1.0, 0.0, 0.0],
+        -1.0,
+    );
+    let tip_pre = leaf_qrot(q_mir, [0.0, 0.09, 0.0]);
+    let tip_final = [-tip_pre[0], tip_pre[1], tip_pre[2]];
+    assert!(
+        tip_final[0] < -0.005,
+        "mirrored blade must droop toward -spray_up (-X), got tip_final={tip_final:?}"
+    );
+
+    let wa = leaf_sdf_warp_coord([0.5, 0.25], blade_seed(fa, pa, inst4, 4), 0.7);
+    let wb = leaf_sdf_warp_coord([0.5, 0.25], blade_seed(fb, pb, inst4, 4), 0.7);
     assert_ne!(wa, wb);
     for w in [wa, wb] {
         assert!((0.0..=1.0).contains(&w[0]) && (-1.0..=1.0).contains(&w[1]));
     }
     for i in 0..500u32 {
-        let se = vary_ch(i, 3);
+        let se = vary_ch(i, 4);
         let cut = leaf_edge_cut([0.5, 0.75], 0.65, se, 0.8, 0.6);
         assert!(
             cut <= 0.65 && cut >= 0.0,
@@ -191,7 +220,7 @@ fn per_blade_independence_pose_silhouette_and_determinism_inside_spray() {
     let mut ys = Vec::with_capacity(2000);
     for i in 0..2000u32 {
         xs.push(blade_seed(fa, pa, vary_ch(i, 0), 0)[0] as f64);
-        ys.push(blade_seed(fa, pa, vary_ch(i, 2), 2)[0] as f64);
+        ys.push(blade_seed(fa, pa, vary_ch(i, 3), 3)[0] as f64);
     }
     let mx = xs.iter().sum::<f64>() / xs.len() as f64;
     let my = ys.iter().sum::<f64>() / ys.len() as f64;
@@ -207,8 +236,37 @@ fn per_blade_independence_pose_silhouette_and_determinism_inside_spray() {
 
 #[test]
 fn multi_scale_color_spread_and_surface_variation() {
-    use telperion_core::presets::Preset;
-    let f = Preset::EuropeanBeech.parameters();
+    use telperion_core::{mesh, presets::Preset};
+    let mut f = Preset::EuropeanBeech.parameters();
+    f.skeleton.seed = 42;
+    f.age = 24.0;
+    let (drawn, hierarchy) = mesh::rigged(&f).expect("mature beech crown");
+    let elem = &drawn.foliage.element;
+    let (frames, pivots) = crate::frame::frames_and_pivots(
+        &elem.positions,
+        &elem.coords,
+        &elem.indices,
+        &elem.level_indices,
+    );
+    let mut blades: Vec<([f32; 4], [f32; 4])> = Vec::new();
+    for (&fr, &pv) in frames.iter().zip(&pivots) {
+        if fr[3] >= 1024.0 || fr[0] * fr[0] + fr[1] * fr[1] + fr[2] * fr[2] <= 1e-12 {
+            continue;
+        }
+        if !blades.iter().any(|(bf, bp)| {
+            (bf[0] - fr[0]).abs() < 1e-4
+                && (bf[1] - fr[1]).abs() < 1e-4
+                && (bf[2] - fr[2]).abs() < 1e-4
+                && (bp[1] - pv[1]).abs() < 1e-4
+        }) {
+            blades.push((fr, pv));
+        }
+    }
+    blades.sort_by(|a, b| a.1[3].total_cmp(&b.1[3]));
+    assert!(blades.len() >= 2, "beech spray must contain >= 2 blades");
+    let inst = &drawn.foliage.instances;
+    assert!(inst.len() > 200, "mature crown must have > 200 sprays");
+
     let base_rgb = [
         f.material.leaf_front_red as f32,
         f.material.leaf_front_green as f32,
@@ -222,36 +280,39 @@ fn multi_scale_color_spread_and_surface_variation() {
         f.material.brightness_range_low as f32,
         f.material.brightness_range_high as f32,
     ];
+    let var_span = (hue_r[1] - hue_r[0]).abs() + (br_r[1] - br_r[0]).abs();
     let chroma = f.material.leaf_chroma_variation as f32;
-    let mut lstars = Vec::with_capacity(2000);
-    let mut hues = Vec::with_capacity(2000);
+    let step = (inst.len() / 600).max(1);
+    let mut lstars = Vec::with_capacity(2400);
+    let mut hues = Vec::with_capacity(2400);
     let mut basal_l = 0.0f64;
     let mut distal_l = 0.0f64;
     let mut n_end = 0usize;
-    for id in 0..500u32 {
-        let limb = id / 10;
-        let pos = [
-            (id % 10) as f32 * 0.4,
-            (limb % 8) as f32 * 0.6,
-            ((id / 7) % 9) as f32 * 0.5,
-        ];
-        let cohort = leaf_cohort_shift(limb, true, pos, 0.2, chroma);
-        let sky = (id % 10) as f32 / 9.0;
-        for b in 0..4usize {
-            let along = b as f32 / 3.0;
-            let frame = [if b % 2 == 0 { 0.05 } else { -0.05 }, 0.07, 0.01, 0.01];
-            let pivot = [0.0, along * 0.12, 0.0, along];
-            let s_flush = blade_seed(frame, pivot, vary_ch(id, 4), 4);
-            let s_col = blade_seed(frame, pivot, vary_ch(id, 2), 2);
+    let has_sky = inst.sky_visibility.len() == inst.len();
+    let has_limbs = hierarchy.foliage_limbs.len() == inst.len();
+    assert!(has_sky && has_limbs, "mature rigged crown must provide sky_visibility and foliage_limbs");
+    for id in (0..inst.len()).step_by(step) {
+        let m = inst.matrix(id);
+        let pos = [m[12], m[13], m[14]];
+        let limb = hierarchy.foliage_limbs[id];
+        let sky = f32::from(inst.sky_visibility[id]) / 255.0;
+        let cohort = leaf_cohort_shift(limb, has_limbs, pos, var_span, chroma);
+        let ch3 = vary_ch(id as u32, 3);
+        let ch4 = vary_ch(id as u32, 4);
+        for (bi, &(frame, pivot)) in blades.iter().enumerate() {
+            let s_col = blade_seed(frame, pivot, ch3, 3);
+            let s_edge = blade_seed(frame, pivot, ch4, 4);
+            let s_flush = leaf_flush_seed(s_col, s_edge);
             let flushed = pigment(base_rgb, [0.5, 0.0], s_flush, sky, chroma);
-            let col = leaf_blade_color(flushed, s_col, hue_r, br_r, along, cohort, chroma, 0.0);
+            let col =
+                leaf_blade_color(flushed, s_col, hue_r, br_r, pivot[3], cohort, chroma, 0.0);
             let l = cie_lstar(col);
             lstars.push(l as f64);
             hues.push(rgb_hue_turns(col) as f64);
-            if b == 0 {
+            if bi == 0 {
                 basal_l += l as f64;
                 n_end += 1;
-            } else if b == 3 {
+            } else if bi + 1 == blades.len() {
                 distal_l += l as f64;
             }
         }

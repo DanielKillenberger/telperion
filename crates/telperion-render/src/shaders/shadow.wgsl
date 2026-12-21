@@ -12,6 +12,7 @@ struct Light {
     motion_trunk: vec4<f32>,
     motion_branch: vec4<f32>,
     motion_gust: vec4<f32>,
+    phenology: vec4<f32>,
     twig_meta: vec4<f32>, // twig slot count, thickness, form variation, reserved
     twig: array<mat3x4<f32>, 8>, // the frame's twig contact impulses (`wind.wgsl`)
 };
@@ -108,6 +109,10 @@ fn foliage(
     let placement = leaf_transform(words, light.box_min.xyz, light.box_extent.xyz);
     let frame = leaf_rotation(words.x);
     let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
+    let sky = shadow_sky_vis(id);
+    let tint = leaf_tint(light.phenology, sky, frame[1].x) * select(1.0, 0.0, leaf_withered(words));
+    let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
+    let chir = leaf_chirality(vary_ch(id, 5u).x, light.twig_meta.z);
     let coord = sheet_coord(template_uv, sheet, light.twig_meta.z);
     let p = caster_position(
         position,
@@ -118,10 +123,11 @@ fn foliage(
         id,
         light.twig_meta.yz,
         vec2f(light.box_min.w, light.box_extent.w),
-        shadow_sky_vis(id),
+        sky,
         spray_up,
+        fold,
+        chir,
     );
-    let chir = leaf_chirality(vary_ch(id, 5u).x, light.twig_meta.z);
     let c = vec3f(light.centre.x * chir, light.centre.yz);
     let expanded = c + (p - c) * light.caster.y;
     let local = select(p, expanded, vertex < u32(light.centre.w));
@@ -136,5 +142,5 @@ fn foliage(
     let uv = vec2f(coord.x, 0.5 + 0.5 * coord.y);
     let seed_edge = blade_seed(sheet, pivot, vary_ch(id, 4u), 4u);
     let edge_active = select(0.0, light.twig_meta.z, sheet.w < 1024.0);
-    return Caster(light.matrix * world, uv, 0u, vec4f(seed_edge, edge_active, light.twig_meta.w));
+    return Caster(light.matrix * world, uv, 0u, vec4f(seed_edge, edge_active, light.phenology.x));
 }

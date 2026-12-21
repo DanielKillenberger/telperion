@@ -11,13 +11,15 @@ fn caster_position(
     pose: vec2f,
     sky: f32,
     spray_up: vec3f,
+    fold: f32,
+    chir: f32,
 ) -> vec3f {
     if (form.y <= 0.0) { return p; }
     var out_p = p;
     if (coord.x > 0.0) {
         let seed = blade_seed(sheet, pivot, vary_ch(id, 0u), 0u);
         out_p = p + leaf_offset(sheet, n, coord.x, seed, form.y);
-        out_p += normalize(n) * leaf_surface_curl(coord, seed, form.x, form.y, length(sheet.xyz), 0.0).x;
+        out_p += normalize(n) * leaf_surface_curl(coord, seed, form.x, form.y, length(sheet.xyz), fold).x;
         if (sheet.w < 1024.0) {
             let q = leaf_blade_pose(
                 sheet,
@@ -29,10 +31,11 @@ fn caster_position(
                 pose.x,
                 pose.y,
                 spray_up,
+                chir,
             );
             out_p = pivot.xyz + leaf_qrot(q, out_p - pivot.xyz);
         }
     }
-    out_p.x *= leaf_chirality(vary_ch(id, 5u).x, form.y);
+    out_p.x *= chir;
     return out_p;
 }

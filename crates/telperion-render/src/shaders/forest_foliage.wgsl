@@ -177,16 +177,20 @@ fn vertex(
     var words = vec3<u32>(0u);
     var own_scale = 0.0;
     var own_sky_vis = 1.0;
+    var chir_bit = 0u;
     if (is_cluster) {
         let c = clusters[min(raw_id, arrayLength(&clusters) - 1u)];
         words = vec3<u32>(c.w0, c.w1, c.w2);
         own_scale = leaf_scale(words);
         own_sky_vis = f32(c.sky_vis & 0xFFu) * (1.0 / 255.0);
+        chir_bit = (c.sky_vis >> 16u) & 1u;
     } else {
         let base = raw_id * LEAF_WORDS;
         words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
         own_scale = leaf_scale(words);
         own_sky_vis = forest_leaf_sky_vis(raw_id);
+        let leaf_key = words.x ^ words.y ^ words.z;
+        chir_bit = select(0u, 1u, vary_ch(leaf_key, 5u).x < 0.5);
     }
 
     let box_min = select(tree.base_min_scale.xyz, tree.box_min_radius.xyz, detail);
@@ -260,6 +264,8 @@ fn vertex(
     var expanded = mesh_pos;
     var curl_pos = mesh_pos;
     var curl_nrm = mesh_nrm;
+    let chir_u = select(0.75, 0.25, ((chir_bit ^ (tree_id & 1u)) != 0u));
+    let chir = select(1.0, leaf_chirality(chir_u, mat.bark_height.z), !is_clay());
     let lod_keep = 1.0 - lod_morph;
     if (!is_clay() && coord.x > 0.0 && lod_keep > 0.001) {
         let delta = leaf_offset(sheet, curl_nrm, coord.x, seed_shape, mat.bark_height.z) * lod_keep;
@@ -280,6 +286,7 @@ fn vertex(
                 mat.leaf_pose.x,
                 mat.leaf_pose.y,
                 spray_up,
+                chir,
             );
             let q_id = vec4f(0.0, 0.0, 0.0, 1.0);
             let q_a = select(q, -q, q.w < 0.0);
@@ -289,7 +296,6 @@ fn vertex(
             curl_nrm = leaf_qrot(q, curl_nrm);
         }
     }
-    let chir = select(1.0, leaf_chirality(vary_ch(own_seed, 5u).x, mat.bark_height.z), !is_clay());
     curl_pos.x *= chir;
     expanded.x *= chir;
     curl_nrm.x *= chir;
@@ -466,10 +472,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let fields = leaf_detail_fields(surface);
     let modulation = 1.0 + 0.36 * shape.z + 0.60 * fields.x + mat.leaf_colour_detail.x * fields.y * 1.48;
     let seed_col = in.flush_seed.xy;
-    let seed_flush = vec2f(
-        leaf_fold(seed_col.x * 3.1 + in.edge_meta.y * 5.7),
-        leaf_fold(seed_col.y * 4.3 + in.edge_meta.x * 2.9),
-    );
+    let seed_flush = leaf_flush_seed(seed_col, in.edge_meta.xy);
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.fade_warmth.y;
     let age = (seed_col.x - 0.5) * (mat.leaf_variation.w - mat.leaf_variation.z);
     var pigment = leaf_pigment(front, face, shape.z, age, modulation - 1.0);

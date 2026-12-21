@@ -133,6 +133,8 @@ fn carried_sprays_respond_to_scatter_and_size_variation() {
 
     let uniform = build(40.0, 0.0);
     let varied = build(40.0, 0.45);
+    let high_85 = build(40.0, 0.85);
+    let high_90 = build(40.0, 0.90);
     let cv = |inst: &Instances| {
         let scales: Vec<f64> = (0..inst.len()).map(|i| spray_scale(inst.matrix(i))).collect();
         let mean = scales.iter().sum::<f64>() / scales.len() as f64;
@@ -140,8 +142,14 @@ fn carried_sprays_respond_to_scatter_and_size_variation() {
     };
     let cv_u = cv(&uniform.foliage.instances);
     let cv_v = cv(&varied.foliage.instances);
+    let cv_85 = cv(&high_85.foliage.instances);
+    let cv_90 = cv(&high_90.foliage.instances);
     assert!(
         cv_v > cv_u + 0.08,
         "/canopy/sizeVariation had no measurable effect: cv(0)={cv_u:.4}, cv(0.45)={cv_v:.4}"
+    );
+    assert!(
+        cv_90 > cv_85 + 0.01,
+        "/canopy/sizeVariation upper validated bound 0.90 must exceed 0.85: cv(0.85)={cv_85:.4}, cv(0.90)={cv_90:.4}"
     );
 }

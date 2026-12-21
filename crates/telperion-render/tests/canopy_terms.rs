@@ -387,7 +387,7 @@ fn organic_per_blade_pose_warp_and_edge_cut_match_contracts_on_gpu() {
     let Some(gpu) = common::gpu() else { return };
     let rows = evaluate(
         &gpu,
-        5,
+        6,
         r#"
         let frame_a = vec4f(0.0, 0.08, 0.0, 0.01);
         let pivot_a = vec4f(-0.02, 0.02, 0.0, 0.2);
@@ -397,15 +397,18 @@ fn organic_per_blade_pose_warp_and_edge_cut_match_contracts_on_gpu() {
             frame_a,
             blade_seed(frame_a, pivot_a, vary_ch(42u, 1u), 1u),
             blade_seed(frame_a, pivot_a, vary_ch(42u, 2u), 2u),
-            0.7, 0.4, 0.85, 0.6, 0.5, up,
+            0.7, 0.4, 0.85, 0.6, 0.5, up, 1.0,
         );
         let qb = leaf_blade_pose(
             frame_a,
             blade_seed(frame_a, pivot_b, vary_ch(42u, 1u), 1u),
             blade_seed(frame_a, pivot_b, vary_ch(42u, 2u), 2u),
-            0.7, 0.4, 0.85, 0.6, 0.5, up,
+            0.7, 0.4, 0.85, 0.6, 0.5, up, 1.0,
         );
-        let q_dormant = leaf_blade_pose(frame_a, vec2f(0.2, 0.8), vec2f(0.7, 0.3), 0.7, 0.4, 0.0, 0.6, 0.5, up);
+        let q_dormant = leaf_blade_pose(frame_a, vec2f(0.2, 0.8), vec2f(0.7, 0.3), 0.7, 0.4, 0.0, 0.6, 0.5, up, 1.0);
+        let q_mir = leaf_blade_pose(frame_a, vec2f(0.5, 0.5), vec2f(0.5, 0.5), 0.0, 0.35, 0.8, 0.0, 0.6, vec3f(1.0, 0.0, 0.0), -1.0);
+        let tip_mir_pre = leaf_qrot(q_mir, vec3f(0.0, 0.08, 0.0));
+        let tip_mir = vec3f(-tip_mir_pre.x, tip_mir_pre.y, tip_mir_pre.z);
         let w = leaf_sdf_warp_coord(vec2f(0.5, 0.4), blade_seed(frame_a, pivot_a, vary_ch(42u, 4u), 4u), 0.85);
         let cut = leaf_edge_cut(vec2f(0.5, 0.75), 0.62, vec2f(0.01, 0.02), 0.85, 0.8);
         result[0] = qa;
@@ -413,6 +416,7 @@ fn organic_per_blade_pose_warp_and_edge_cut_match_contracts_on_gpu() {
         result[2] = q_dormant;
         result[3] = vec4f(w, cut, canopy_normal_weight(0.5, 0.0));
         result[4] = vec4f(canopy_normal_weight(0.5, 1.0), leaf_chirality(0.2, 0.8), leaf_chirality(0.2, 0.0), 0.0);
+        result[5] = vec4f(tip_mir, 0.0);
     "#,
     );
     let len_a = rows[0].iter().map(|v| v * v).sum::<f32>().sqrt();
@@ -429,4 +433,9 @@ fn organic_per_blade_pose_warp_and_edge_cut_match_contracts_on_gpu() {
     assert!((rows[4][0] - 0.5).abs() < 1e-4, "distant canopy_normal_weight preserves full bend");
     assert_eq!(rows[4][1], -1.0);
     assert_eq!(rows[4][2], 1.0);
+    assert!(
+        rows[5][0] < -0.004,
+        "mirrored blade with spray_up=+X must droop along -X, got {:?}",
+        rows[5]
+    );
 }

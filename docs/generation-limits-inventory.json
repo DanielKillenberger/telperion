@@ -1861,7 +1861,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
-    "site": ". clamp ( 0 . 0 , 0 . 85 )",
+    "site": ". clamp ( 0 . 0 , 0 . 9 )",
     "classification": "numeric",
     "reason": "Keep per-spray relative size variation strictly below 1.0 so (1 +/- sv) leaf scale multipliers stay positive; does not cap leaf count."
   },

@@ -49,14 +49,15 @@ namespace
 
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBMaterialGraphVersion = 4.9f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 4.8f;
+    constexpr float CurrentPathBFoliageMaterialGraphVersion = 4.9f;
 
-    bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat)
+    bool HasCurrentMaterialGraphVersion(UMaterialInterface* Mat, float RequiredVersion)
     {
         float Version = 0.0f;
         return Mat
             && Mat->GetScalarParameterValue(FMaterialParameterInfo(MaterialGraphVersionParamName), Version)
-            && Version >= (CurrentPathBMaterialGraphVersion - 0.01f);
+            && Version >= (RequiredVersion - 0.01f);
     }
 
     template <typename T>
@@ -71,7 +72,7 @@ namespace
 
     bool IsCurrentPathBBarkMaterial(UMaterialInterface* Mat)
     {
-        if (!HasCurrentMaterialGraphVersion(Mat))
+        if (!HasCurrentMaterialGraphVersion(Mat, CurrentPathBBarkMaterialGraphVersion))
         {
             return false;
         }
@@ -83,7 +84,7 @@ namespace
 
     bool IsCurrentPathBFoliageMaterial(UMaterialInterface* Mat)
     {
-        if (!HasCurrentMaterialGraphVersion(Mat))
+        if (!HasCurrentMaterialGraphVersion(Mat, CurrentPathBFoliageMaterialGraphVersion))
         {
             return false;
         }
@@ -333,10 +334,11 @@ namespace
                 "float3 bladeOff = LocalPos - LeafPivot;\n"
                 "// Canonical per-blade shape, analytic 3D curl, petiole pose, and 50/50 chirality\n"
                 "// (TelperionMaterialMath.ush), matching WebGPU Studio & Forest identically.\n"
-                "if (IsFlowerOrgan < 0.5 && LeafExtra.z > 0.0) {\n"
+                "if (IsFlowerOrgan < 0.5) {\n"
                 "    uint instId = (uint)(saturate(LeafInstRand) * 16777215.0);\n"
                 "    float4 frame = float4(FrameXY, FrameZW);\n"
                 "    float4 pivot = float4(PivotXY, PivotZW);\n"
+                "    float chir = leaf_chirality(vary_ch(instId, 5u).x, LeafExtra.z);\n"
                 "    float3 pT = float3(-MeshLocalPos.y, MeshLocalPos.z, MeshLocalPos.x) * 0.01;\n"
                 "    float3 posT = pT;\n"
                 "    if (LeafUV0.x > 0.0) {\n"
@@ -351,11 +353,11 @@ namespace
                 "        if (frame.w < 1024.0) {\n"
                 "            float3 upInst = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), float3(0.0, 0.0, 1.0)));\n"
                 "            float3 sprayUp = float3(-upInst.y, upInst.z, upInst.x);\n"
-                "            float4 q = leaf_blade_pose(frame, blade_seed(frame, pivot, vary_ch(instId, 1u), 1u), blade_seed(frame, pivot, vary_ch(instId, 2u), 2u), Sky, LeafOpticsParams.x, LeafExtra.z, LeafPoseParams.x, LeafPoseParams.y, sprayUp);\n"
+                "            float4 q = leaf_blade_pose(frame, blade_seed(frame, pivot, vary_ch(instId, 1u), 1u), blade_seed(frame, pivot, vary_ch(instId, 2u), 2u), Sky, LeafOpticsParams.x, LeafExtra.z, LeafPoseParams.x, LeafPoseParams.y, sprayUp, chir);\n"
                 "            posT = pivot.xyz + leaf_qrot(q, posT - pivot.xyz);\n"
                 "        }\n"
                 "    }\n"
-                "    posT.x *= leaf_chirality(vary_ch(instId, 5u).x, LeafExtra.z);\n"
+                "    posT.x *= chir;\n"
                 "    float3 dT = posT - pT;\n"
                 "    float3 worldDelta = mul(float3(dT.z, -dT.x, dT.y) * 100.0, DFToFloat3x3(GetInstanceToWorldDF(Parameters)));\n"
                 "    bladeOff += mul(worldDelta, DFToFloat3x3(GetWorldToLocalDF(Parameters)));\n"
@@ -564,7 +566,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     auto* PeelEarly = AddVecParam(Mat, TEXT("PeelEarly"), FLinearColor::Transparent);
     auto* PeelLate = AddVecParam(Mat, TEXT("PeelLate"), FLinearColor::Transparent);
     auto* PeelZones = AddVecParam(Mat, TEXT("PeelZones"), FLinearColor::Transparent);
-    auto* BarkGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBMaterialGraphVersion);
+    auto* BarkGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBBarkMaterialGraphVersion);
 
     // Unified Path B Bark PBR shader consuming canonical WGSL->HLSL math from TelperionMaterialMath.ush
     // and runtime-synthesized 1024^2 4-pass fracture bark atlases (zero static bitmaps, zero species switches).
@@ -966,7 +968,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     auto* LeafPoseParams = AddVecParam(Mat, TEXT("LeafPoseParams"), FLinearColor(0.35f, 0.35f, 0.0f, 0.0f));
     auto* LeafVariationParams = AddVecParam(Mat, TEXT("LeafVariationParams"), FLinearColor(-0.025f, 0.025f, -0.10f, 0.10f));
     auto* IsFlowerOrgan = AddScalarParam(Mat, TEXT("IsFlowerOrgan"), 0.0f);
-    auto* FoliageGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBMaterialGraphVersion);
+    auto* FoliageGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBFoliageMaterialGraphVersion);
 
     auto* FrameXY = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
     auto* FrameZW = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
@@ -989,7 +991,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float4 frame = float4(FrameXY, FrameZW);\n"
         "float4 pivot = float4(PivotXY, PivotZW);\n"
         "float edgeActive = (Extra.z > 0.0 && frame.w < 1024.0) ? Extra.z : 0.0;\n"
-        "float2 seedEdge = (UV0.x > 0.0 && edgeActive > 0.0) ? blade_seed(frame, pivot, vary_ch(instId, 4u), 4u) : float2(0.5, 0.5);\n"
+        "float2 seedEdge = (edgeActive > 0.0) ? blade_seed(frame, pivot, vary_ch(instId, 4u), 4u) : float2(0.5, 0.5);\n"
         "float2 wcoord = leaf_sdf_warp_coord(UV0, seedEdge, edgeActive);\n"
         "float2 uv = float2(wcoord.x, 0.5 + 0.5 * wcoord.y);\n"
         "float rawField = LeafAtlasB.Sample(LeafAtlasBSampler, uv).z;\n"
@@ -1021,10 +1023,11 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     Expanded->Code = TEXT(
         "float3 pT = float3(-P.y, P.z, P.x) * 0.01;\n"
         "float3 expT = pT;\n"
-        "if (IsFlowerOrgan < 0.5 && Extra.z > 0.0) {\n"
+        "if (IsFlowerOrgan < 0.5) {\n"
         "    uint instId = (uint)(saturate(RandValue) * 16777215.0);\n"
         "    float4 frame = float4(FrameXY, FrameZW);\n"
         "    float4 pivot = float4(PivotXY, PivotZW);\n"
+        "    float chir = leaf_chirality(vary_ch(instId, 5u).x, Extra.z);\n"
         "    if (Coord.x > 0.0) {\n"
         "        float2 seedShape = blade_seed(frame, pivot, vary_ch(instId, 0u), 0u);\n"
         "        float3 nInst = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), NrmWS));\n"
@@ -1033,11 +1036,11 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "        if (frame.w < 1024.0) {\n"
         "            float3 upInst = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), float3(0.0, 0.0, 1.0)));\n"
         "            float3 sprayUp = float3(-upInst.y, upInst.z, upInst.x);\n"
-        "            float4 q = leaf_blade_pose(frame, blade_seed(frame, pivot, vary_ch(instId, 1u), 1u), blade_seed(frame, pivot, vary_ch(instId, 2u), 2u), Sky, Optics.x, Extra.z, PoseParams.x, PoseParams.y, sprayUp);\n"
+        "            float4 q = leaf_blade_pose(frame, blade_seed(frame, pivot, vary_ch(instId, 1u), 1u), blade_seed(frame, pivot, vary_ch(instId, 2u), 2u), Sky, Optics.x, Extra.z, PoseParams.x, PoseParams.y, sprayUp, chir);\n"
         "            expT = pivot.xyz + leaf_qrot(q, expT - pivot.xyz);\n"
         "        }\n"
         "    }\n"
-        "    expT.x *= leaf_chirality(vary_ch(instId, 5u).x, Extra.z);\n"
+        "    expT.x *= chir;\n"
         "}\n"
         "return float3(expT.z, -expT.x, expT.y) * 100.0;");
     Expanded->Inputs.Reset();
@@ -1061,19 +1064,20 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     PosedNormalExpr->OutputType = CMOT_Float3;
     PosedNormalExpr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
     PosedNormalExpr->Code = TEXT(
-        "if (IsFlowerOrgan > 0.5 || Extra.z <= 0.0) { return normalize(NrmWS); }\n"
+        "if (IsFlowerOrgan > 0.5) { return normalize(NrmWS); }\n"
         "uint instId = (uint)(saturate(RandValue) * 16777215.0);\n"
         "float4 frame = float4(FrameXY, FrameZW);\n"
         "float4 pivot = float4(PivotXY, PivotZW);\n"
+        "float chir = leaf_chirality(vary_ch(instId, 5u).x, Extra.z);\n"
         "float3 nInst = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), NrmWS));\n"
         "float3 nT = normalize(float3(-nInst.y, nInst.z, nInst.x));\n"
         "if (Coord.x > 0.0 && frame.w < 1024.0) {\n"
         "    float3 upInst = normalize(mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), float3(0.0, 0.0, 1.0)));\n"
         "    float3 sprayUp = float3(-upInst.y, upInst.z, upInst.x);\n"
-        "    float4 q = leaf_blade_pose(frame, blade_seed(frame, pivot, vary_ch(instId, 1u), 1u), blade_seed(frame, pivot, vary_ch(instId, 2u), 2u), Sky, Optics.x, Extra.z, PoseParams.x, PoseParams.y, sprayUp);\n"
+        "    float4 q = leaf_blade_pose(frame, blade_seed(frame, pivot, vary_ch(instId, 1u), 1u), blade_seed(frame, pivot, vary_ch(instId, 2u), 2u), Sky, Optics.x, Extra.z, PoseParams.x, PoseParams.y, sprayUp, chir);\n"
         "    nT = leaf_qrot(q, nT);\n"
         "}\n"
-        "nT.x *= leaf_chirality(vary_ch(instId, 5u).x, Extra.z);\n"
+        "nT.x *= chir;\n"
         "float3 posedInstN = float3(nT.z, -nT.x, nT.y);\n"
         "return normalize(mul(posedInstN, DFToFloat3x3(GetInstanceToWorldDF(Parameters))));");
     PosedNormalExpr->Inputs.Reset();
@@ -1103,15 +1107,15 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "uint instId = (uint)(saturate(InstRand) * 16777215.0);\n"
         "float4 frame = float4(FrameXY, FrameZW);\n"
         "float4 pivot = float4(PivotXY, PivotZW);\n"
-        "bool isLeaf = (!flower) && (LeafOpticalExtra.z > 0.0);\n"
+        "bool isLeaf = !flower;\n"
         "bool mirrored = isLeaf && (leaf_chirality(vary_ch(instId, 5u).x, LeafOpticalExtra.z) < 0.0);\n"
         "bool front = (TwoSidedSign >= 0.0) != mirrored;\n"
         "float3 geomN = normalize(front ? PosedNormalWS : -PosedNormalWS);\n"
         "float2 baseRnd = vary(instId);\n"
-        "float2 seedShape = (isLeaf && UV0.x > 0.0) ? blade_seed(frame, pivot, vary_ch(instId, 0u), 0u) : baseRnd;\n"
-        "float2 seedCol = (isLeaf && UV0.x > 0.0) ? blade_seed(frame, pivot, vary_ch(instId, 3u), 3u) : baseRnd;\n"
-        "float2 seedEdge = (isLeaf && UV0.x > 0.0) ? blade_seed(frame, pivot, vary_ch(instId, 4u), 4u) : baseRnd;\n"
-        "float edgeActive = (isLeaf && frame.w < 1024.0) ? LeafOpticalExtra.z : 0.0;\n"
+        "float2 seedShape = isLeaf ? blade_seed(frame, pivot, vary_ch(instId, 0u), 0u) : baseRnd;\n"
+        "float2 seedCol = isLeaf ? blade_seed(frame, pivot, vary_ch(instId, 3u), 3u) : baseRnd;\n"
+        "float2 seedEdge = isLeaf ? blade_seed(frame, pivot, vary_ch(instId, 4u), 4u) : baseRnd;\n"
+        "float edgeActive = (isLeaf && LeafOpticalExtra.z > 0.0 && frame.w < 1024.0) ? LeafOpticalExtra.z : 0.0;\n"
         "float2 wcoord = leaf_sdf_warp_coord(UV0, seedEdge, edgeActive);\n"
         "float2 uv = float2(wcoord.x, 0.5 + 0.5 * wcoord.y);\n"
         "float4 shape = LeafAtlasA.Sample(LeafAtlasASampler, uv);\n"
@@ -1149,7 +1153,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float margin = leaf_margin_eval(field, fieldFw, LeafMarginColor.w);\n"
         "float modulation = 1.0 + 0.36 * shape.z + 0.60 * fields.x + LeafOpticsParams.w * fields.y * 1.48;\n"
         "float leafAge = (seedCol.x - 0.5) * (LeafVariationParams.w - LeafVariationParams.z);\n"
-        "float2 seedFlush = float2(leaf_fold(seedCol.x * 3.1 + seedEdge.y * 5.7), leaf_fold(seedCol.y * 4.3 + seedEdge.x * 2.9));\n"
+        "float2 seedFlush = leaf_flush_seed(seedCol, seedEdge);\n"
         "float3 pigment = flower ? face : leaf_pigment(front, face, shape.z, leafAge, modulation - 1.0);\n"
         "float chromaAct = flower ? 0.0 : LeafOpticalExtra.w;\n"
         "if (!flower) pigment = leaf_flush(pigment, UV0, seedFlush, saturate(SkyVisibility), chromaAct * (1.0 - WitheredFlag));\n"

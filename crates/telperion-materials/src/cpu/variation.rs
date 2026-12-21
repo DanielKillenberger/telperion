@@ -106,6 +106,13 @@ pub fn leaf_qrot(q: [f32; 4], v: [f32; 3]) -> [f32; 3] {
     ]
 }
 
+pub fn leaf_flush_seed(seed_col: [f32; 2], seed_edge: [f32; 2]) -> [f32; 2] {
+    [
+        fold(seed_col[0] * 3.1 + seed_edge[1] * 5.7),
+        fold(seed_col[1] * 4.3 + seed_edge[0] * 2.9),
+    ]
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn leaf_blade_pose(
     frame: [f32; 4],
@@ -117,6 +124,7 @@ pub fn leaf_blade_pose(
     scatter: f32,
     petiole: f32,
     spray_up: [f32; 3],
+    chir: f32,
 ) -> [f32; 4] {
     let span2 = frame[0] * frame[0] + frame[1] * frame[1] + frame[2] * frame[2];
     let flex = (1.0 - smoothstep(1.15, 2.20, thickness)) * form_var;
@@ -137,7 +145,8 @@ pub fn leaf_blade_pose(
     let sc = scatter.clamp(0.0, 1.0);
     let pet = petiole.clamp(0.0, 1.0);
     let sv = sky.clamp(0.0, 1.0);
-    let axis_up = dot3(b_axis, spray_up);
+    let up = [spray_up[0] * chir, spray_up[1], spray_up[2]];
+    let axis_up = dot3(b_axis, up);
     let twist = (pose_a[0] * 2.0 - 1.0) * (0.26 + 0.44 * sc) * (0.65 + 0.65 * pet) * flex;
     let sky_incl =
         -axis_up * (1.0 - sv) * 0.28 * flex + (pose_b[0] * 2.0 - 1.0) * sv * 0.34 * flex;
@@ -145,7 +154,7 @@ pub fn leaf_blade_pose(
     let yaw = (pose_b[1] * 2.0 - 1.0) * (0.14 + 0.28 * sc) * (0.75 + 0.45 * pet) * flex;
     let mut q = qmul(qaxis(b_side, pitch), qaxis(b_axis, twist));
     q = qmul(qaxis(b_face, yaw), q);
-    let neg_up = [-spray_up[0], -spray_up[1], -spray_up[2]];
+    let neg_up = [-up[0], -up[1], -up[2]];
     let g_raw = cross3(b_axis, neg_up);
     let g_len = dot3(g_raw, g_raw).sqrt();
     if g_len > 1e-4 {

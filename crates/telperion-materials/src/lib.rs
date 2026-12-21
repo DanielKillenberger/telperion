@@ -130,6 +130,7 @@ mod tests {
             "vary_ch",
             "shaft_seed",
             "blade_seed",
+            "leaf_flush_seed",
             "leaf_chirality",
             "leaf_qrot",
             "leaf_blade_pose",
@@ -353,7 +354,7 @@ mod tests {
             let droop = mix(0.14, 0.30, r1) * flex;
             let arch = mix(0.08, 0.20, r2) * flex;
             let cup = mix(0.32, 0.56, r3) * flex;
-            let twist = (r4 - 0.5) * 0.42 * flex;
+            let twist = (r4 - 0.5) * 0.56 * flex;
             let wave_amp = mix(0.055, 0.115, (r1 + r2).fract()) * flex;
             let wave_ph = r3 * 6.283_185_5;
             let s2 = s * s;
@@ -470,7 +471,7 @@ mod tests {
         );
 
         // S2 specific check crossing the 0.2 mm full-width boundary: 0.15 mm wide blade
-        // (half_w = 0.075 mm = 7.5e-5 m), seed=(0,0), s=0.5, v=0, full flexibility -> exact -21.0.
+        // (half_w = 0.075 mm = 7.5e-5 m), seed=(0,0), s=0.5, v=0, full flexibility -> exact -28.0.
         let narrow_dpdx_p = [oak_dpdx_uv[1] * 0.000_075, oak_dpdx_uv[0] * 0.050, 0.0];
         let narrow_dpdy_p = [oak_dpdy_uv[1] * 0.000_075, oak_dpdy_uv[0] * 0.050, 0.0];
         let narrow_slope = leaf_blade_curl_slopes_ref(
@@ -484,8 +485,8 @@ mod tests {
             oak_dpdy_uv,
         );
         assert!(
-            (narrow_slope[1] - (-21.0)).abs() < 1e-4,
-            "expected exact 0.15 mm blade dz/dW = -21.0, got {}",
+            (narrow_slope[1] - (-28.0)).abs() < 1e-4,
+            "expected exact 0.15 mm blade dz/dW = -28.0, got {}",
             narrow_slope[1]
         );
         // Degenerate zero Jacobian returns exact 0.0 without NaN.

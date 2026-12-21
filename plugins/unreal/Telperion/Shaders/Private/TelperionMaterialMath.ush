@@ -750,6 +750,13 @@ float2 blade_seed(float4 frame_1, float4 pivot, float2 seed_2, uint ch_1)
     return float2(_e88, _e91);
 }
 
+float2 leaf_flush_seed(float2 seed_col, float2 seed_edge)
+{
+    const float _e9 = leaf_fold(((seed_col.x * 3.1) + (seed_edge.y * 5.7)));
+    const float _e17 = leaf_fold(((seed_col.y * 4.3) + (seed_edge.x * 2.9)));
+    return float2(_e9, _e17);
+}
+
 float leaf_chirality(float seed_u, float form_var)
 {
     return ((form_var > 0.0) ? ((seed_u < 0.5) ? -1.0 : 1.0) : 1.0);
@@ -772,7 +779,7 @@ float3 leaf_qrot(float4 q_1, float3 v)
     return ((v + (q_1.w * t_4)) + cross(q_1.xyz, t_4));
 }
 
-float4 leaf_blade_pose(float4 frame_2, float2 pose_a, float2 pose_b, float sky, float thickness, float form_var_1, float scatter, float petiole, float3 spray_up)
+float4 leaf_blade_pose(float4 frame_2, float2 pose_a, float2 pose_b, float sky, float thickness, float form_var_1, float scatter, float petiole, float3 spray_up, float chir)
 {
     bool local_7 = (bool)0;
     bool local_8 = (bool)0;
@@ -785,14 +792,14 @@ float4 leaf_blade_pose(float4 frame_2, float2 pose_a, float2 pose_b, float sky, 
     } else {
         local_7 = true;
     }
-    bool _e27 = local_7;
-    if (!(_e27)) {
+    bool _e28 = local_7;
+    if (!(_e28)) {
         local_8 = (span2_ <= 1e-14);
     } else {
         local_8 = true;
     }
-    bool _e34 = local_8;
-    if (_e34) {
+    bool _e35 = local_8;
+    if (_e35) {
         return float4(0.0, 0.0, 0.0, 1.0);
     }
     float span_2 = sqrt(span2_);
@@ -803,32 +810,33 @@ float4 leaf_blade_pose(float4 frame_2, float2 pose_a, float2 pose_b, float sky, 
     float sc = clamp(scatter, 0.0, 1.0);
     float pet = clamp(petiole, 0.0, 1.0);
     float sv = clamp(sky, 0.0, 1.0);
-    float axis_up = dot(b_axis, spray_up);
+    float3 up = float3((spray_up.x * chir), spray_up.y, spray_up.z);
+    float axis_up = dot(b_axis, up);
     float twist = (((((pose_a.x * 2.0) - 1.0) * (0.26 + (0.44 * sc))) * (0.65 + (0.65 * pet))) * flex);
     float sky_incl = ((((-(axis_up) * (1.0 - sv)) * 0.28) * flex) + (((((pose_b.x * 2.0) - 1.0) * sv) * 0.34) * flex));
     float pitch_1 = (sky_incl + ((((pose_a.y * 2.0) - 1.0) * (0.16 + (0.28 * sc))) * flex));
     float yaw = (((((pose_b.y * 2.0) - 1.0) * (0.14 + (0.28 * sc))) * (0.75 + (0.45 * pet))) * flex);
-    const float4 _e131 = leaf_qaxis(b_side, pitch_1);
-    const float4 _e132 = leaf_qaxis(b_axis, twist);
-    const float4 _e133 = leaf_qmul(_e131, _e132);
-    q_2 = _e133;
-    const float4 _e135 = leaf_qaxis(b_face, yaw);
-    float4 _e136 = q_2;
-    const float4 _e137 = leaf_qmul(_e135, _e136);
-    q_2 = _e137;
-    float3 g_raw = cross(b_axis, -(spray_up));
+    const float4 _e137 = leaf_qaxis(b_side, pitch_1);
+    const float4 _e138 = leaf_qaxis(b_axis, twist);
+    const float4 _e139 = leaf_qmul(_e137, _e138);
+    q_2 = _e139;
+    const float4 _e141 = leaf_qaxis(b_face, yaw);
+    float4 _e142 = q_2;
+    const float4 _e143 = leaf_qmul(_e141, _e142);
+    q_2 = _e143;
+    float3 g_raw = cross(b_axis, -(up));
     float g_len = length(g_raw);
     if ((g_len > 0.0001)) {
         float load = (clamp((span_2 / 0.09), 0.25, 1.45) * (0.45 + (0.95 * pet)));
-        const float _e160 = leaf_fold(((pose_a.x * 3.17) + (pose_b.y * 5.41)));
-        float droop = ((((0.3 * flex) * load) * g_len) * (0.35 + (1.15 * _e160)));
-        const float4 _e172 = leaf_qaxis((g_raw / (g_len).xxx), droop);
-        float4 _e173 = q_2;
-        const float4 _e174 = leaf_qmul(_e172, _e173);
-        q_2 = _e174;
+        const float _e166 = leaf_fold(((pose_a.x * 3.17) + (pose_b.y * 5.41)));
+        float droop = ((((0.3 * flex) * load) * g_len) * (0.35 + (1.15 * _e166)));
+        const float4 _e178 = leaf_qaxis((g_raw / (g_len).xxx), droop);
+        float4 _e179 = q_2;
+        const float4 _e180 = leaf_qmul(_e178, _e179);
+        q_2 = _e180;
     }
-    float4 _e175 = q_2;
-    return _e175;
+    float4 _e181 = q_2;
+    return _e181;
 }
 
 float2 leaf_cell_hash(int3 c)
@@ -888,20 +896,20 @@ float2 leaf_cohort_shift(uint limb_id, bool has_limb, float3 local_pos, float va
     return ((has_limb ? lerp(_e95, limb_v, 0.55) : _e94) * strength_5);
 }
 
-float3 leaf_blade_color(float3 pigment_1, float2 seed_col, float2 hue_range, float2 bright_range, float along_spray, float2 cohort, float chroma_var_1, float withered_2)
+float3 leaf_blade_color(float3 pigment_1, float2 seed_col_1, float2 hue_range, float2 bright_range, float along_spray, float2 cohort, float chroma_var_1, float withered_2)
 {
     float3 col_4 = (float3)0;
 
     float live = (chroma_var_1 * (1.0 - saturate(withered_2)));
     float tip = ((clamp(along_spray, 0.0, 1.0) - 0.5) * 2.0);
-    float hue = (lerp(hue_range.x, hue_range.y, seed_col.x) + (live * ((0.018 * ((seed_col.x * 2.0) - 1.0)) + (0.013 * cohort.x))));
-    float bright = max(0.42, ((1.0 + lerp(bright_range.x, bright_range.y, seed_col.y)) + (live * (((0.46 * ((seed_col.y * 2.0) - 1.0)) + (0.24 * cohort.y)) + (0.16 * tip)))));
+    float hue = (lerp(hue_range.x, hue_range.y, seed_col_1.x) + (live * ((0.018 * ((seed_col_1.x * 2.0) - 1.0)) + (0.013 * cohort.x))));
+    float bright = max(0.42, ((1.0 + lerp(bright_range.x, bright_range.y, seed_col_1.y)) + (live * (((0.46 * ((seed_col_1.y * 2.0) - 1.0)) + (0.24 * cohort.y)) + (0.16 * tip)))));
     float3 warmth = ((1.0).xxx + (live * ((float3(0.28, 0.09, -0.18) * cohort.x) + (float3(0.08, 0.09, -0.05) * tip))));
     const float3 _e76 = hue_shift(pigment_1, hue);
     col_4 = ((_e76 * bright) * warmth);
     float3 _e80 = col_4;
     float luma = dot(_e80, float3(0.213, 0.715, 0.072));
-    const float _e95 = leaf_fold(((seed_col.x * 3.7) + (seed_col.y * 2.3)));
+    const float _e95 = leaf_fold(((seed_col_1.x * 3.7) + (seed_col_1.y * 2.3)));
     float sat = ((live * 0.14) * ((_e95 * 2.0) - 1.0));
     float3 _e101 = col_4;
     float3 _e102 = col_4;
@@ -921,7 +929,7 @@ float2 leaf_surface_variation(float rough_7, float sky_1, float2 seed_surf, floa
     return float2(r_3, t_5);
 }
 
-float2 leaf_sdf_warp_coord(float2 coord_1, float2 seed_edge, float strength_1)
+float2 leaf_sdf_warp_coord(float2 coord_1, float2 seed_edge_1, float strength_1)
 {
     bool local_9 = (bool)0;
 
@@ -936,16 +944,16 @@ float2 leaf_sdf_warp_coord(float2 coord_1, float2 seed_edge, float strength_1)
     }
     float s_3 = clamp(coord_1.x, 0.0, 1.0);
     float v_2 = clamp(coord_1.y, -1.0, 1.0);
-    float asym = ((((seed_edge.x * 2.0) - 1.0) * 0.11) * strength_1);
-    float phase_3 = ((((seed_edge.y * 2.0) - 1.0) * 0.075) * strength_1);
-    const float _e44 = leaf_fold(((seed_edge.x * 3.7) + (seed_edge.y * 5.1)));
+    float asym = ((((seed_edge_1.x * 2.0) - 1.0) * 0.11) * strength_1);
+    float phase_3 = ((((seed_edge_1.y * 2.0) - 1.0) * 0.075) * strength_1);
+    const float _e44 = leaf_fold(((seed_edge_1.x * 3.7) + (seed_edge_1.y * 5.1)));
     float stagger = ((((_e44 * 2.0) - 1.0) * 0.055) * strength_1);
     float sw = clamp((s_3 + (((phase_3 + (stagger * v_2)) * s_3) * (1.0 - s_3))), 0.0, 1.0);
     float vw = clamp((v_2 + ((asym * (1.0 - (v_2 * v_2))) * smoothstep(0.0, 0.2, s_3))), -1.0, 1.0);
     return float2(sw, vw);
 }
 
-float leaf_edge_cut(float2 coord_2, float field_2, float2 seed_edge_1, float strength_2, float season)
+float leaf_edge_cut(float2 coord_2, float field_2, float2 seed_edge_2, float strength_2, float season)
 {
     bool local_10 = (bool)0;
 
@@ -958,18 +966,18 @@ float leaf_edge_cut(float2 coord_2, float field_2, float2 seed_edge_1, float str
     if (_e14) {
         return field_2;
     }
-    const float _e22 = leaf_fold(((seed_edge_1.x * 7.31) + (seed_edge_1.y * 11.17)));
+    const float _e22 = leaf_fold(((seed_edge_2.x * 7.31) + (seed_edge_2.y * 11.17)));
     float chance = (lerp(0.14, 0.36, saturate(season)) * strength_2);
     if ((_e22 >= chance)) {
         return field_2;
     }
-    const float _e34 = leaf_fold(((seed_edge_1.x * 13.7) + 0.31));
+    const float _e34 = leaf_fold(((seed_edge_2.x * 13.7) + 0.31));
     float side = ((_e34 > 0.5) ? 1.0 : -1.0);
-    const float _e45 = leaf_fold(((seed_edge_1.y * 5.93) + 0.17));
+    const float _e45 = leaf_fold(((seed_edge_2.y * 5.93) + 0.17));
     float s0_ = lerp(0.24, 0.78, _e45);
-    const float _e56 = leaf_fold(((seed_edge_1.x * 4.19) + (seed_edge_1.y * 2.83)));
+    const float _e56 = leaf_fold(((seed_edge_2.x * 4.19) + (seed_edge_2.y * 2.83)));
     float v0_ = (side * lerp(0.58, 0.92, _e56));
-    const float _e67 = leaf_fold((seed_edge_1.x * 9.13));
+    const float _e67 = leaf_fold((seed_edge_2.x * 9.13));
     float r_4 = lerp(0.055, 0.115, ((saturate(season) * 0.5) + (0.5 * _e67)));
     float ds = ((coord_2.x - s0_) / (r_4 * 1.15));
     float dv = ((coord_2.y - v0_) / (r_4 * 1.45));

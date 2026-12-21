@@ -184,9 +184,10 @@ fn vertex(
         crown_depth = depth_in_crown(placement[3].xyz);
     }
     let sky = 1.0 - crown_depth;
-    let seed_shape = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 0u), 0u), is_leaf && coord.x > 0.0);
-    let seed_col = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 3u), 3u), is_leaf && coord.x > 0.0);
-    let seed_edge = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 4u), 4u), is_leaf && coord.x > 0.0);
+    let chir = select(1.0, leaf_chirality(vary_ch(id, 5u).x, u.lichen_detail.z), is_leaf && u.crown_centre.w > 0.5);
+    let seed_shape = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 0u), 0u), is_leaf);
+    let seed_col = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 3u), 3u), is_leaf);
+    let seed_edge = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 4u), 4u), is_leaf);
     var bend = 0.0;
     var expanded = position;
     var leaf_pos = position;
@@ -210,13 +211,13 @@ fn vertex(
                 u.leaf_pose.x,
                 u.leaf_pose.y,
                 spray_up,
+                chir,
             );
             leaf_pos = pivot.xyz + leaf_qrot(q, leaf_pos - pivot.xyz);
             expanded = pivot.xyz + leaf_qrot(q, expanded - pivot.xyz);
             leaf_nrm = leaf_qrot(q, leaf_nrm);
         }
     }
-    let chir = select(1.0, leaf_chirality(vary_ch(id, 5u).x, u.lichen_detail.z), is_leaf && u.crown_centre.w > 0.5);
     leaf_pos.x *= chir;
     expanded.x *= chir;
     leaf_nrm.x *= chir;
@@ -462,10 +463,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let fields = leaf_detail_fields(surface);
     let modulation = 1.0 + 0.36 * shape.z + 0.60 * fields.x + u.leaf_colour_detail.y * fields.y * 1.48;
     let seed_col = in.flush_seed.xy;
-    let seed_flush = vec2f(
-        leaf_fold(seed_col.x * 3.1 + in.edge_meta.y * 5.7),
-        leaf_fold(seed_col.y * 4.3 + in.edge_meta.x * 2.9),
-    );
+    let seed_flush = leaf_flush_seed(seed_col, in.edge_meta.xy);
     let age = (seed_col.x - 0.5) * (u.leaf_variation.w - u.leaf_variation.z);
     let chroma_active = select(u.lichen_detail.w, 0.0, flower || in.stalk > 0.5);
     var pigment = select(leaf_pigment(front, face, shape.z, age, modulation - 1.0), face, flower);

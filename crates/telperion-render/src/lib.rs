@@ -625,7 +625,7 @@ impl Renderer {
     pub fn set_family(&mut self, family: &telperion_core::Family) {
         let next_phase = family.leaf_phase(family.age);
         let next_pose = scene::leaf_pose_of(family);
-        if self.scene.phase[0] != next_phase[0] || self.scene.leaf_pose != next_pose {
+        if self.scene.phase != next_phase || self.scene.leaf_pose != next_pose {
             self.sun.forget();
         }
         self.scene.phase = next_phase;
@@ -1029,11 +1029,8 @@ impl Renderer {
                     self.scene.material.leaf_form_variation as f32
                 },
             ],
-            [
-                self.scene.leaf_pose[0],
-                self.scene.leaf_pose[1],
-                self.scene.phase[0],
-            ],
+            [self.scene.leaf_pose[0], self.scene.leaf_pose[1]],
+            self.scene.phase,
         );
         // The sun's side is drawn again only when what it sees changed
         // (fn-246), its wood surfaced into the buffers the camera's is

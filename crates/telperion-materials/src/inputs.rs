@@ -200,3 +200,37 @@ pub fn peel_inputs(m: &MaterialParams, seed: u32) -> [[f32; 4]; 4] {
     ]
     .map(|row| row.map(|v| v as f32))
 }
+
+/// Canonical PCG hash matching WGSL `vary(id)`.
+#[inline]
+pub fn vary_u32(id: u32) -> [f32; 2] {
+    let mut x = id.wrapping_mul(747_796_405).wrapping_add(2_891_336_453);
+    let shift = (x >> 28).wrapping_add(4);
+    x = ((x >> shift) ^ x).wrapping_mul(277_803_737);
+    x = (x >> 22) ^ x;
+    [
+        (x & 0xFFFF) as f32 * (1.0 / 65535.0),
+        (x >> 16) as f32 * (1.0 / 65535.0),
+    ]
+}
+
+/// Canonical decorrelated channel hash matching WGSL `vary_ch(id, ch)`.
+#[inline]
+pub fn vary_ch_u32(id: u32, ch: u32) -> [f32; 2] {
+    vary_u32(id ^ ch.wrapping_mul(0x9e37_79b9))
+}
+
+/// Canonical 50/50 spray chirality flip bit matching `leaf_chirality(vary_ch(id, 5).x, _) < 0`.
+#[inline]
+pub fn leaf_chirality_flip(seed_id: u32) -> bool {
+    vary_ch_u32(seed_id, 5)[0] < 0.5
+}
+
+/// Canonical per-blade petiole pose parameters shared across Studio, Forest,
+/// FFI, and UE5: `(scatter_norm, petiole_slenderness, 0, 0)`.
+#[inline]
+pub fn leaf_pose_params(scatter_deg: f64, connector_length: f64, leaf_length: f64) -> [f32; 4] {
+    let scatter_norm = (scatter_deg / 45.0).clamp(0.0, 1.0) as f32;
+    let petiole = (connector_length / leaf_length.max(1e-4) / 0.35).clamp(0.0, 1.0) as f32;
+    [scatter_norm, petiole, 0.0, 0.0]
+}

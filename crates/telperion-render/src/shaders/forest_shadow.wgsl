@@ -164,6 +164,13 @@ fn foliage(
     let m = caster_materials[u32(tree.sin_cos_mat_h.z + 0.5)];
     let form_var = m.rows[21].z;
     let seed_id = forest_leaf_seed(words, tree_id);
+    let sky = forest_shadow_sky_vis(placement_id);
+    let tint = leaf_tint(m.rows[22], sky, frame[1].x) * select(1.0, 0.0, leaf_withered(words));
+    let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
+    let leaf_key = words.x ^ words.y ^ words.z;
+    let chir_bit = select(0u, 1u, vary_ch(leaf_key, 5u).x < 0.5);
+    let chir_u = select(0.75, 0.25, ((chir_bit ^ (tree_id & 1u)) != 0u));
+    let chir = leaf_chirality(chir_u, form_var);
     let coord = sheet_coord(template_uv, sheet, form_var);
     let p = caster_position(
         position,
@@ -174,10 +181,11 @@ fn foliage(
         seed_id,
         vec2f(m.rows[9].x, form_var),
         m.rows[19].xy,
-        forest_shadow_sky_vis(placement_id),
+        sky,
         spray_up,
+        fold,
+        chir,
     );
-    let chir = leaf_chirality(vary_ch(seed_id, 5u).x, form_var);
     let c = vec3f(light.centre.x * chir, light.centre.yz);
     let expanded = c + (p - c) * expand_scale;
     let local = scale * select(p * sqrt(weight), expanded, vertex_idx < u32(light.centre.w));
