@@ -408,14 +408,15 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 
 /// Exhaustive output hashes for every
 /// shipped preset: `(id, curve, wood, foliage, organ, bounds+motion)`.
-/// Carried-spray `foliage` (plus `bounds` in `meta` and `yoshino-cherry` axil
-/// organs) updated by `organic-per-blade-leaf-orientation-shape-and-color-variation`;
-/// all 12 `curve` and `wood` hashes and `date-palm` remain bit-identical.
+/// `wood` hashes (plus `scots-pine` after Phase 5 lower-bole calibration) updated by
+/// `photorealistic-deep-furrow-bark-lod0-silhouette-relief-and-root-flare-flow` (Phase 4
+/// buttress UV flow, elliptical root arc-length UVs, and primary-root fillets);
+/// all 11 other `curve`, `foliage`, `organ`, `bounds+motion` hashes and `date-palm` remain bit-identical.
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
         0xd6905e54ba579edf,
-        0xe6acacaa23ddbd49,
+        0x581fe5301b153401,
         0x6ed89aa5b28ab0d1,
         0x0000000000000000,
         0x343c5faf64449395,
@@ -423,7 +424,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "oregon-white-oak",
         0x96c9325cbb125379,
-        0x33b7124b40f81679,
+        0x5460603c412faaae,
         0xde784d2136b2efb2,
         0x0000000000000000,
         0xf190d942a9f4ef4b,
@@ -431,23 +432,23 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "norway-spruce",
         0x8ce9ecb6509d21f0,
-        0x7a5648c962322848,
+        0x8e04ab605426a7f2,
         0x6e1c4b90d03401fd,
         0x0000000000000000,
         0xd39b7027a8226730,
     ),
     (
         "scots-pine",
-        0x21024739a4c02ef6,
-        0xc8965695743a0b81,
-        0xb8baf1fd8462db13,
+        0x715b349c9c5a74ba,
+        0x49da1545fa4fe416,
+        0xce324cd6c49d9216,
         0x0000000000000000,
-        0x1e27db7004ae07f1,
+        0x2ed22bfbf58b5db8,
     ),
     (
         "japanese-maple",
         0x309319ede40a60f5,
-        0xa8b3447f84bfa7d4,
+        0x0519c1bc66df654a,
         0x87fa10b63f4ddec7,
         0x0000000000000000,
         0xd756a074374426c7,
@@ -455,7 +456,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "european-beech",
         0x8e7ff42583aa8c50,
-        0x40061bcd49c87947,
+        0x9855cb13a998ec6e,
         0x3947556926586402,
         0x0000000000000000,
         0x8137358c6be29f19,
@@ -463,7 +464,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "silver-birch",
         0x745033a81f9d267c,
-        0xeb6f389797186f97,
+        0x2b9b93b34dd599a1,
         0x705eb8d7f10b647b,
         0x0000000000000000,
         0x51f495bffa79d5e7,
@@ -471,7 +472,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "weeping-willow",
         0x81f257a3ef885091,
-        0x64bb0eec84cff223,
+        0x2ba7a5eef7ac7493,
         0xd8bfb6516d0e7dd7,
         0x0000000000000000,
         0xb1e53ec35dbee8ff,
@@ -488,7 +489,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "yoshino-cherry",
         0x3e86596a2fa84333,
-        0x643c86830a9dc873,
+        0xa0e6d1761f1af1ff,
         0x24c1bb707f06a099,
         0x1a75a37f25d32a01,
         0x91b315a0faf27d59,
@@ -496,7 +497,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "telperion",
         0xbb2e2e78e79f9e7a,
-        0xac43615eae71afc1,
+        0x30b41667d16998a3,
         0xe8bdc2b96d183d09,
         0xb5e4e735f8ab2f05,
         0x3313e2a1cee8399a,
@@ -504,7 +505,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "laurelin",
         0x358c443c9430cbbb,
-        0x6716ab0b19336854,
+        0x4cd24501b59b9bd2,
         0xf33dbe3207a7d744,
         0x9c56411204f54470,
         0xbf83f284c8eb0bfb,

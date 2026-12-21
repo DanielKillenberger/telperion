@@ -228,7 +228,7 @@ fn ridge_plateau(edge: f32) -> f32 {
     let cliff = smoothstep(0.025, 0.14, edge);
     let shoulder = smoothstep(0.11, 0.30, edge);
     let crown = smoothstep(0.24, 0.52, edge);
-    0.54 * cliff + 0.27 * shoulder + 0.19 * crown - 0.72
+    0.54 * cliff + 0.27 * shoulder + 0.19 * crown - 0.52
 }
 
 #[inline]
@@ -358,7 +358,7 @@ fn colony(field: f32, coverage: f32, keep: f32) -> f32 {
 }
 
 #[inline]
-fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 13]) -> [f32; 4] {
+fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32; 4] {
     let px_x = v[0];
     let px_y = v[1];
     let px_z = v[2];
@@ -789,7 +789,7 @@ pub fn bake_bark_maps(inputs: &BarkBakeInputs, edge: u32, include_mips: bool) ->
                 let fgy = 0.070 * (fb - ft);
 
                 let tile = bark_tile_size(v[0]);
-                let relief_depth = 0.0066f32.max(0.50 * v[0] * v[12]);
+                let relief_depth = 0.0066f32.max(0.45 * v[0]);
                 let nx_raw = -relief_depth * (gx + fgx) / (footprint * tile[0]);
                 let ny_raw = -relief_depth * (gy + fgy) / (footprint * tile[1]);
                 let inv_len = 1.0 / (nx_raw * nx_raw + ny_raw * ny_raw + 1.0).sqrt();

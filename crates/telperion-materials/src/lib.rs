@@ -27,10 +27,7 @@ pub mod wgsl {
 
     /// Composed WGSL module for the 4-pass fracture bark compute bake.
     pub fn bark_bake_module() -> String {
-        format!(
-            "{}\n{BARK_BAKE}",
-            MATERIAL_BAKE.replace("z: vec4f }", "z: vec4f, w: vec4f }")
-        )
+        format!("{MATERIAL_BAKE}\n{BARK_BAKE}")
     }
 
     /// Composed WGSL module for the 1024² SDF leaf compute bake.
@@ -315,15 +312,12 @@ mod tests {
             "excessive synchronized horizontal bark height step across a row: {max_row_mean_step}"
         );
 
-        // R1-7 regression: physical Scharr normal calibration must scale with furrow_strength
-        // at coarse ridgeScale and remain dormant at furrow_strength = 0.
-        let mut zero_f = oak.material;
-        zero_f.ridge_scale = 0.10;
-        zero_f.furrow_strength = 0.0;
-        let mut full_f = zero_f;
-        full_f.furrow_strength = 1.0;
-        let b_zero = cpu::bake_bark_maps(&BarkBakeInputs::from_material(&zero_f), 128, false);
-        let b_full = cpu::bake_bark_maps(&BarkBakeInputs::from_material(&full_f), 128, false);
+        // Physical Scharr normal calibration tracks `ridge_scale` across coarse tile widths
+        // (preserving strong normal energy at ridgeScale=0.12 m rather than flattening 4x
+        // against the 1.44 m tile, while leaving local furrow_strength modulation to shade time).
+        let mut coarse_mat = oak.material;
+        coarse_mat.ridge_scale = 0.12;
+        let b_coarse = cpu::bake_bark_maps(&BarkBakeInputs::from_material(&coarse_mat), 128, false);
         let norm_energy = |mip: &[u8]| -> f64 {
             mip.chunks_exact(4)
                 .map(|px| {
@@ -334,11 +328,10 @@ mod tests {
                 .sum::<f64>()
                 / (mip.len() / 4) as f64
         };
-        let e_zero = norm_energy(b_zero.mip_a(0).unwrap());
-        let e_full = norm_energy(b_full.mip_a(0).unwrap());
+        let e_coarse = norm_energy(b_coarse.mip_a(0).unwrap());
         assert!(
-            e_full > e_zero * 1.4,
-            "Scharr normal magnitude must scale with furrow_strength at ridgeScale=0.10: full={e_full:.4} vs zero={e_zero:.4}"
+            e_coarse > 0.25,
+            "Scharr normal magnitude must stay calibrated at coarse ridgeScale=0.12 (1.44 m tile): energy={e_coarse:.4}"
         );
     }
 

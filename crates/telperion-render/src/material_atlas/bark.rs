@@ -39,13 +39,11 @@ impl Graph {
     ) {
         let edge = pair.edge();
         let groups = edge.div_ceil(8);
-        let mut padded = [0.0f32; 16];
-        padded[..inputs.len().min(16)].copy_from_slice(&inputs[..inputs.len().min(16)]);
         let uniform = gpu
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("bark bake inputs"),
-                contents: bytemuck::cast_slice(&padded),
+                contents: bytemuck::cast_slice(inputs),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
         // Transient 1024^2 Rgba16Float scratch textures for multi-pass height -> curvature/AO -> surface.
@@ -579,14 +577,11 @@ fn seam_direct(@builtin(global_invocation_id) id: vec3u) {
                 compilation_options: Default::default(),
                 cache: None,
             });
-        let mut seam_padded = [0.0f32; 16];
-        let seam_vals = inputs(&material()).values;
-        seam_padded[..seam_vals.len()].copy_from_slice(&seam_vals);
         let uniform = gpu
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("seam inputs"),
-                contents: bytemuck::cast_slice(&seam_padded),
+                contents: bytemuck::bytes_of(&inputs(&material()).values),
                 usage: wgpu::BufferUsages::UNIFORM,
             });
         let mut held = None;

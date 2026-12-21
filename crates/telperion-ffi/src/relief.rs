@@ -37,7 +37,7 @@ pub(crate) struct OwnedWoodBuffers {
     pub bark_maturation: Vec<f32>,
     pub radii: Vec<f32>,
     pub sky_visibility: Vec<f32>,
-    /// Per-vertex dual-chart parent collar contact `[parent_along, parent_angle_turns, parent_radius, parent_share]`.
+    /// Per-vertex dual-chart parent collar contact `[parent_along, parent_angle_rad, parent_radius, parent_share]`.
     pub parent_contacts: Vec<f32>,
     pub indices: Vec<u32>,
 }

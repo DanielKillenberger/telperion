@@ -97,9 +97,9 @@ fn close_silhouette_displaces_mature_trunk_and_leaves_clay_and_twigs_untouched()
         expanded > 40,
         "mature oak close-up silhouette did not displace outward: expanded={expanded}"
     );
-    assert_eq!(
-        receded, 0,
-        "outward-only bark plate displacement must not recede inside the smooth trunk cylinder"
+    assert!(
+        receded > 0 && receded < expanded * 4,
+        "bidirectional braided bark displacement must carve inward V-fissures without collapsing the trunk: expanded={expanded}, receded={receded}"
     );
 
     // At far whole-tree distance (> 10 m), silhouette displacement fades cleanly to 0.

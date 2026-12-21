@@ -179,12 +179,12 @@ fn cross_check_field(
     return vec3f(best_d, signed_d, taper);
 }
 
-// Steep sheared fractured cork ridge profile.
+// Steep sheared fractured cork ridge profile centered near zero for balanced crests and furrows.
 fn ridge_plateau(edge: f32) -> f32 {
     let cliff = smoothstep(0.025, 0.14, edge);
     let shoulder = smoothstep(0.11, 0.30, edge);
     let crown = smoothstep(0.24, 0.52, edge);
-    return 0.54 * cliff + 0.27 * shoulder + 0.19 * crown - 0.72;
+    return 0.54 * cliff + 0.27 * shoulder + 0.19 * crown - 0.52;
 }
 
 // Stratified cork exfoliation terrace ledges along furrow flanks.
@@ -641,7 +641,7 @@ fn bake_surface(@builtin(global_invocation_id) id: vec3u) {
     let fg = 0.070 * vec2f(fr - fl, fb - ft);
 
     let tile = bake_tile_size(params.x.x);
-    let relief_depth = max(0.0066, 0.50 * params.x.x * params.w.x);
+    let relief_depth = max(0.0066, 0.45 * params.x.x);
     let normal = normalize(vec3f(-relief_depth * (vec2f(gx, gy) + fg) / (footprint * tile), 1.0));
 
     let coverage = params.z.z * params.z.y / (0.008 + params.z.y);

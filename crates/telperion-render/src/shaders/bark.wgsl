@@ -436,9 +436,12 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
     // (< 4.5 m), run adaptive 8-12 step POM at sharper mip LOD, smoothly stepping
     // down to 4 steps and 0 beyond 5-8 m so mid/far forest cost stays unchanged.
     let close_pom = 1.0 - smoothstep(2.8, 4.5, distance_to_eye);
+    let tile = bark_tile_size(ridge);
+    let width_px = max(footprint.x / tile.x, footprint.y / tile.y)
+        * f32(textureDimensions(bark_atlas_a, 0).x);
     let far_lod = log2(max(max(1.0, depth / 0.006), 4.0 * distance_to_eye));
     let near_lod = log2(max(1.0, 2.0 * distance_to_eye));
-    let lod = mix(far_lod, near_lod, close_pom);
+    let lod = max(mix(far_lod, near_lod, close_pom), log2(max(1.0, width_px)));
     let near_steps = mix(8.0, 12.0, smoothstep(0.012, 0.042, depth));
     let steps = mix(4.0, near_steps, close_pom);
     let stride = 1.0 / steps;

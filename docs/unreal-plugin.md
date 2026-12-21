@@ -150,7 +150,7 @@ Every tick, `UTelperionTreeComponent` packs the compact `N_limbs` cantilever pos
   - `UV1.y`: integer `LimbId` for `LimbPoseTex` lookup.
   - `UV2.x`: effective wood cross-section radius in metres (`r + buttress` on flared trunks).
   - `UV2.y`: volumetric 3D Beer-Lambert `sky_visibility` in `[0, 1]`.
-  - `UV3.xy` & `UV4.xy`: dual-chart parent collar coordinates `(parent_along, parent_angle_turns)` and `(parent_radius, parent_share)` from `telperion_mesh_wood_contacts` (`parent_share == 0` outside welded collars).
+  - `UV3.xy`, `UV4.xy` & `UV5.x`: wrap-safe share-weighted dual-chart parent collar coordinates `(parent_along * share, parent_radius * share)`, `(cos(parent_angle_rad) * share, sin(parent_angle_rad) * share)`, and `parent_share` packed from `telperion_mesh_wood_contacts` (`parent_share == 0` outside welded collars).
   - `UV0.x`: distance along branch in metres; `UV0.y`: unwrapped circumference angle turn (`[0, 1]` base, extending up to `~1.5` across seam-split triangles so bark interpolates seamlessly — sample periodically via `frac(UV0.y)` or wrap addressing in custom materials).
   - **Substrate Bark Material (`M_TelperionBark`):** enable Substrate in Project Settings; blend two `Substrate Slab BSDF` slabs (fissured mature bark vs smooth young shoot bark) driven by `VertexColor.A`, evaluate procedural bark normal + cavity height along `UV0`, keep Roughness in `0.78–0.92`, and wire `LimbPoseTex` / `LimbPoseTexWidth` + `LocalPosition (Primitive)` into **World Position Offset**.
 - **3D Leaves & Flowers (`UInstancedStaticMeshComponent`):**

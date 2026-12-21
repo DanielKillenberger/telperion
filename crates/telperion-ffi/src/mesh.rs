@@ -1239,7 +1239,7 @@ pub unsafe extern "C" fn telperion_mesh_wood_coarse(
 }
 
 /// Returns per-vertex dual-chart parent collar contacts for `telperion_mesh_wood`
-/// (`4 * vertex_count` floats: `[parent_along, parent_angle_turns, parent_radius, parent_share]`).
+/// (`4 * vertex_count` floats: `[parent_along, parent_angle_rad, parent_radius, parent_share]`).
 ///
 /// # Safety
 /// `mesh` must be null or a valid `TelperionMesh` handle; `out_ptr` and `out_count` must be writable.

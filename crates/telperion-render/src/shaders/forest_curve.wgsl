@@ -920,22 +920,22 @@ fn emit_ring_vertices(
         var buttress = vec3<f32>(0.0);
         ring_valley = 0.0;
         var uv_angle = angle + grain_shift;
-        var uv_radius = base_r;
+        var perim_scale = 1.0;
         if (collar_count > 0u) {
             buttress = eval_forest_buttress(collar_base_pt, collar_count, p.centre.y, rad, around);
             let b_r_eff = base_r + buttress.x;
-            uv_radius = b_r_eff;
             uv_angle += buttress_azimuth_fan(buttress.x, buttress.y, b_r_eff);
             ring_valley = buttress_valley_concavity(buttress_max_amp, buttress.x);
         } else if (is_surface_root && !aerial && load_factor > 1e-4) {
             let eu = ellipse_arc_uv(angle, load_factor, frame[0].y, frame[1].y);
             uv_angle = eu.x;
-            uv_radius = base_r * eu.y;
+            perim_scale = eu.y;
         }
         let r_eff = r + (buttress.x + relief.x) * r_match;
         let nr_eff = max(r_eff, 1e-5);
         let w = r_eff * prof;
         let nw = nr_eff * prof;
+        let uv_radius = w * perim_scale;
         let d_width_dtheta = ((buttress.y + relief.y) * r_match) * prof + nr_eff * turn;
         let d_r_ds = slope + buttress.z * r_match * frame[2].y + relief.z * r_match;
         let d_prof_ds = d_flute_ds * oval_scale;
