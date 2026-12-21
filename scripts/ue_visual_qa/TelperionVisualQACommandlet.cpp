@@ -132,14 +132,15 @@ namespace
         Tree.SetCustomWindContacts({});
         const FVector Pivot = Tree.EvaluateDeformedPointLocal(0, Rest);
         int32 Samples = 0;
-        for (int32 Sweep = 0; Sweep < 9 * 16; ++Sweep)
+        for (int32 Sweep = 0; Sweep < 15 * 16; ++Sweep)
         {
             const int32 Rate = Sweep % 16;
             // Both shoulders and the push axis. A fixed transverse bias
             // cancels the radial normal on the opposite shoulder.
-            const int32 Track = (Sweep / 16) % 3;
-            const int32 Angle = Sweep / 48;
-            const double Offset = Track == 0 ? 18.0 : Track == 1 ? -19.5 : 0.0;
+            const int32 Track = (Sweep / 16) % 5;
+            const int32 Angle = Sweep / 80;
+            const double Offset = Track == 0 ? 18.0 : Track == 1 ? -19.5 : Track == 2 ? 0.0 : -21.2;
+            const double Height = Track == 3 ? -16.0 : Track == 4 ? 16.0 : 0.0;
             const double Step = Rate ? Rate : 6.8;
             for (int32 Phase = 0; Phase < 4; ++Phase)
             {
@@ -150,7 +151,7 @@ namespace
                 for (int32 Frame = 0; Frame <= FMath::CeilToInt(100.0 / Step); ++Frame)
                 {
                     const double X = FMath::Min(100.0, (Frame + Phase * 0.25) * Step);
-                    const FVector Center = Pivot + FVector(X - 50, Offset, 0);
+                    const FVector Center = Pivot + FVector(X - 50, Offset, Height);
                     TelperionContact Contact{};
                     TelperionCoords::PositionToTelperion(Center, Contact.center);
                     Contact.radius = 0.88f;
@@ -167,8 +168,8 @@ namespace
                         (Move - LastMove) * (Depth - LastDepth) < -0.001 ||
                         (Frame != 0 && (Wood - Previous).Size() > Step * 3))
                     {
-                        UE_LOG(LogTelperionVisualQA, Error, TEXT("Collider sweep failed speed=%.1f angle=%d offset=%.1f phase=%d frame=%d clearance=%.5f stretch=%.6f"),
-                            Step, Angle * 45, Offset, Phase, Frame, (Wood - Center).Size(), (Tip - Base).Size() / 5);
+                        UE_LOG(LogTelperionVisualQA, Error, TEXT("Collider sweep failed speed=%.1f angle=%d offset=%.1f height=%.1f phase=%d frame=%d clearance=%.5f stretch=%.6f"),
+                            Step, Angle * 45, Offset, Height, Phase, Frame, (Wood - Center).Size(), (Tip - Base).Size() / 5);
                         return false;
                     }
                     LastDepth = Depth;

@@ -34,7 +34,12 @@ float3 TelperionClearance(float3 pointUE, float3 centerUE, float radiusCm, float
     if (strength > 0.0001f && bend > 0.0f) {
         float3 directed = sweep / strength;
         float opposite = max(0.0f, -dot(shoulder, directed));
-        float3 mid = normalize(shoulder + directed + cross(travel, directed) * opposite);
+        float3 ortho = cross(travel, directed);
+        // Keep one turn within 15 degrees of the antipode so adjacent
+        // vertices can round the axis together. Farther away turn toward
+        // the shoulder's half-plane, never back across the origin.
+        float turn = dot(shoulder, ortho) < -0.258819f ? -1.0f : 1.0f;
+        float3 mid = normalize(shoulder + directed + ortho * (turn * opposite));
         float t = w * bend / (span + bend);
         float u = 1.0f - t;
         shoulder = normalize(shoulder * (u * u) + mid * (2.0f * t * u) + directed * (t * t));
