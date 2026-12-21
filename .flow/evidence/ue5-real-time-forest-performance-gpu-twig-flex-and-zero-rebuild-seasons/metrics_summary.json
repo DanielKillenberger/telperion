@@ -129,5 +129,21 @@
     "rust_ffi_tests": "9/9 passed",
     "cpp_ffi_smoke": "7/7 passed",
     "gpu_10row_flex_twig_max_err_cm": 0.00007
+  },
+  "local_gate": {
+    "commit": "99d6a87f80914f924d85a4d89dfce1a9e3008a78",
+    "package_budgets": "PASS (telperion.wasm 1323466/1338000 B)",
+    "node_tests": "70/70 files, 767/767 tests PASS + tsc --noEmit PASS",
+    "core_no_default_features": "198/198 PASS",
+    "nextest_passed": 1487,
+    "nextest_total": 1492,
+    "nextest_duration_s": 1565,
+    "preexisting_local_rtx_render_failures": [
+      "telperion-render::bark_resolution::grazing_trunks_agree_with_a_box_reduction_at_half_resolution",
+      "telperion-render::lobe_shade::a_lobe_s_face_keeps_its_light_and_its_underside_falls_into_shade",
+      "telperion-render::petal_white::a_white_petal_draws_near_white_at_the_whole_tree_view",
+      "telperion-render::prefix_lod::crown_coverage_is_preserved_across_prefixes",
+      "telperion-render::thinning::a_crown_of_small_leaves_draws_fewer_and_covers_the_same"
+    ]
   }
 }

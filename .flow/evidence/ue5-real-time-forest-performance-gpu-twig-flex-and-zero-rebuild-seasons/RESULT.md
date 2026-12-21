@@ -31,6 +31,11 @@ Measured end-to-end with standard 1-frame-in-flight GPU pipelining (`MaxFrameLat
 - `cargo check --no-default-features -p telperion-core`: **PASS**.
 - `cargo test --profile ci -p telperion-core --test generation_limit_guard`: **2/2 passed**.
 - `cargo test --profile ci -p telperion-render --lib compile_size`: **2/2 passed**.
-- `cargo test -p telperion-ffi`: **9/9 passed** (including `stagger = 1.0` full-phenology canonical floret opening-draw preservation).
+- `cargo test -p telperion-ffi`: **9/9 passed** (including `stagger = 1.0` full-phenology canonical floret opening-draw preservation and `color[3] == 1.0` RGBA ABI check).
 - `crates/telperion-ffi/tests/ffi_smoke.cpp`: **7/7 passed**, including `[6c] 10-row GPU LimbPoseTex flex_twig parity OK: max_err=0.00007 cm`.
-- Raw logs (`burst_v19.log`, `qa_beats_v9.log`, `burst_growth_v2.log`, `gpu_*.json`) archived in ignored `.flow/evidence/ue5-real-time-forest-performance-gpu-twig-flex-and-zero-rebuild-seasons/raw/`.
+- `telperion-heavy 8 --threads 4 -- python3 scripts/gate.py` (on `99d6a87f8`):
+  - `package` (`npm run build` + `artifact-budgets.mjs`): **PASS** (`5 s`, `telperion.wasm = 1,323,466 B <= 1,338,000 B`).
+  - `node` (`vitest` + `tsc --noEmit`): **PASS** (`70/70` test files, `767/767` tests, `173 s`).
+  - `core without geometry` (`telperion-core --no-default-features`): **PASS** (`198/198` tests, `68 s`).
+  - `nextest` workspace gate: **1,487/1,492 passed** (`0` failures in `telperion-core`, `telperion-ffi`, `telperion-materials`, `telperion-wasm`, `telperion-tune`; `1,565 s` vs `1,560 s` budget on RTX 3080). The 5 failures are pre-existing inherited local RTX 3080 Vulkan pixel tests in `telperion-render` (`bark_resolution::grazing_trunks_agree_with_a_box_reduction_at_half_resolution`, `lobe_shade::a_lobe_s_face_keeps_its_light_and_its_underside_falls_into_shade`, `petal_white::a_white_petal_draws_near_white_at_the_whole_tree_view`, `prefix_lod::crown_coverage_is_preserved_across_prefixes`, `thinning::a_crown_of_small_leaves_draws_fewer_and_covers_the_same`), with zero changes to `crates/telperion-render/` or `crates/telperion-materials/`.
+- Raw logs (`burst_v19.log`, `qa_beats_v9.log`, `burst_growth_v2.log`, `qa_flex_v10.log`, `gpu_*.json`) archived in ignored `.flow/evidence/ue5-real-time-forest-performance-gpu-twig-flex-and-zero-rebuild-seasons/raw/`.
