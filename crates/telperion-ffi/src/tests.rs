@@ -1033,6 +1033,15 @@ fn element_lods_and_zero_rebuild_season_state_roundtrip() {
             TelperionStatus::Ok
         );
         let cherry_fol = cherry_fol.assume_init();
+        let mut growth = TelperionFoliageGrowthView::default();
+        assert_eq!(
+            telperion_mesh_foliage_growth(cherry_mesh, &mut growth),
+            TelperionStatus::Ok
+        );
+        assert_eq!(growth.leaf_count, cherry_fol.leaf_count);
+        let buds = std::slice::from_raw_parts(growth.bud_origins, growth.leaf_count as usize * 3);
+        assert!(buds.iter().all(|v| v.is_finite()));
+
         assert!(
             cherry_fol.leaf_count > 500 && cherry_fol.organ_count > 100,
             "full-phenology seasonal cherry mesh must retain both leaves ({}) and peak-bloom flowers ({})",
@@ -1211,7 +1220,7 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
         );
         let mut oak_mesh: *mut TelperionMesh = ptr::null_mut();
         assert_eq!(
-            telperion_session_build_mesh(oak_sess, 45.0, 0.0, 1.0, 0, &mut oak_mesh),
+            telperion_session_build_seasonal_mesh(oak_sess, 45.0, 0.0, 1.0, 0, &mut oak_mesh),
             TelperionStatus::Ok
         );
         let mut lod0 = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
@@ -1236,6 +1245,21 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
         );
         let lod0 = lod0.assume_init();
         let coarse = coarse.assume_init();
+        for (coarse_view, count) in [(false, lod0.vertex_count), (true, coarse.vertex_count)] {
+            let mut growth = std::mem::MaybeUninit::uninit();
+            let query = if coarse_view {
+                telperion_mesh_wood_coarse_growth
+            } else {
+                telperion_mesh_wood_growth
+            };
+            assert_eq!(query(oak_mesh, growth.as_mut_ptr()), TelperionStatus::Ok);
+            let growth = growth.assume_init();
+            assert_eq!(growth.vertex_count, count);
+            let deltas = std::slice::from_raw_parts(growth.collapse_deltas, count as usize * 3);
+            assert!(deltas.iter().all(|v| v.is_finite()));
+            assert!(deltas.iter().any(|&v| v != 0.));
+            assert!(deltas.chunks_exact(3).any(|d| d == [0.; 3]));
+        }
         let coarse_attrs = coarse_attrs.assume_init();
         assert!(
             coarse.vertex_count > 0 && lod0.vertex_count > coarse.vertex_count,

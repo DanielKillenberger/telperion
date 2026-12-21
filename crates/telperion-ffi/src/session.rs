@@ -469,6 +469,7 @@ pub unsafe extern "C" fn telperion_session_build_mesh(
             s.inner.family().leaf_phase(at),
             leaf_pose_params,
             &[],
+            None,
         )?;
         unsafe {
             *out_mesh = Box::into_raw(Box::new(mesh));
@@ -603,9 +604,9 @@ pub unsafe extern "C" fn telperion_session_build_seasonal_mesh(
             },
         };
         let cap = (wood_radial_cap > 0).then_some(wood_radial_cap);
-        let (built, hierarchy, opening_draws) = s
+        let (built, hierarchy, opening_draws, growth) = s
             .inner
-            .mesh_with_detail_full_phenology(at, detail, cap)
+            .mesh_with_growth(at, detail, cap)
             .map_err(map_core_error)?;
         let applied = s.inner.family().applied();
         let leaf_pose_params = telperion_materials::inputs::leaf_pose_params(
@@ -621,6 +622,7 @@ pub unsafe extern "C" fn telperion_session_build_seasonal_mesh(
             s.inner.family().leaf_phase(at),
             leaf_pose_params,
             &opening_draws,
+            Some(growth),
         )?;
         unsafe {
             *out_mesh = Box::into_raw(Box::new(mesh));

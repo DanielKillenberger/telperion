@@ -23,16 +23,17 @@ pub use materials::{
 };
 pub use mesh::{
     telperion_mesh_colliders, telperion_mesh_foliage, telperion_mesh_foliage_attributes,
-    telperion_mesh_free, telperion_mesh_leaf_element, telperion_mesh_leaf_element_lods,
-    telperion_mesh_leaf_frames, telperion_mesh_leaf_pivots, telperion_mesh_material,
-    telperion_mesh_organ_element, telperion_mesh_organ_element_lods,
+    telperion_mesh_foliage_growth, telperion_mesh_free, telperion_mesh_leaf_element,
+    telperion_mesh_leaf_element_lods, telperion_mesh_leaf_frames, telperion_mesh_leaf_pivots,
+    telperion_mesh_material, telperion_mesh_organ_element, telperion_mesh_organ_element_lods,
     telperion_mesh_organ_opening_draws, telperion_mesh_procedural_pbr, telperion_mesh_wood,
     telperion_mesh_wood_attributes, telperion_mesh_wood_coarse,
-    telperion_mesh_wood_coarse_attributes, telperion_mesh_wood_contacts, TelperionCapsule,
+    telperion_mesh_wood_coarse_attributes, telperion_mesh_wood_coarse_growth,
+    telperion_mesh_wood_contacts, telperion_mesh_wood_growth, TelperionCapsule,
     TelperionColliderView, TelperionElementLod, TelperionElementLodView, TelperionElementView,
-    TelperionFoliageAttributesView, TelperionFoliageInstance, TelperionFoliageView,
-    TelperionMaterialInfo, TelperionMesh, TelperionProceduralPbrInfo, TelperionWoodAttributesView,
-    TelperionWoodView,
+    TelperionFoliageAttributesView, TelperionFoliageGrowthView, TelperionFoliageInstance,
+    TelperionFoliageView, TelperionMaterialInfo, TelperionMesh, TelperionProceduralPbrInfo,
+    TelperionWoodAttributesView, TelperionWoodGrowthView, TelperionWoodView,
 };
 pub use params::{
     telperion_param_count, telperion_params_blend, telperion_params_default,

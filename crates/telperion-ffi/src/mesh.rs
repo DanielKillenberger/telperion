@@ -295,6 +295,8 @@ impl OwnedElement {
 }
 
 pub struct TelperionMesh {
+    growth: Option<telperion_core::mesh::GrowthMetadata>,
+    collapse_deltas: Vec<[f32; 3]>,
     // Retained for deterministic WindSolver construction matching wood/foliage limb_ids.
     pub(crate) curve: Curve,
     pub(crate) motion_rig: MotionRig,
@@ -342,6 +344,7 @@ pub struct TelperionMesh {
 }
 
 impl TelperionMesh {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn build(
         built: TreeMesh,
         hierarchy: MotionHierarchy,
@@ -350,6 +353,7 @@ impl TelperionMesh {
         leaf_phase: [f32; 4],
         leaf_pose_params: [f32; 4],
         organ_opening_draws: &[f32],
+        growth: Option<telperion_core::mesh::GrowthMetadata>,
     ) -> FfiResult<Self> {
         let autumn_progress = leaf_phase[0];
         let wood = built.wood.as_ref().ok_or_else(|| {
@@ -395,6 +399,7 @@ impl TelperionMesh {
             mat,
             &bark_bake_inputs,
             along_max,
+            growth.as_ref(),
         );
         let coarse_buffers = crate::relief::finalize_wood_buffers(
             flat.positions,
@@ -410,6 +415,7 @@ impl TelperionMesh {
             &built.curve,
             along_max,
             mat,
+            growth.as_ref(),
         );
         let (primary_wood, wood_coarse) = match lod0_relief {
             Some(lod0) => (lod0, Some(coarse_buffers)),
@@ -608,6 +614,8 @@ impl TelperionMesh {
             .clamp(0.0, 0.35);
 
         Ok(Self {
+            growth,
+            collapse_deltas: primary_wood.collapse_deltas,
             curve: built.curve,
             motion_rig: built.motion,
             bounds: built.bounds,
@@ -1450,4 +1458,95 @@ pub unsafe extern "C" fn telperion_mesh_leaf_pivots(mesh: *const TelperionMesh) 
         return std::ptr::null();
     }
     ptr_or_null(unsafe { &(*mesh).leaf_pivots }).cast()
+}
+
+#[repr(C)]
+#[derive(Default)]
+pub struct TelperionFoliageGrowthView {
+    pub leaf_count: u32,
+    pub keys: *const u64,
+    pub bud_origins: *const f32,
+    pub is_new_flush: *const u8,
+    pub emergence_order: *const f32,
+}
+
+#[repr(C)]
+pub struct TelperionWoodGrowthView {
+    pub vertex_count: u32,
+    pub collapse_deltas: *const f32,
+}
+
+/// # Safety
+/// Mesh must be valid and out writable, or null. Borrowed until mesh free.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_foliage_growth(
+    mesh: *const TelperionMesh,
+    out: *mut TelperionFoliageGrowthView,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        let (Some(m), Some(view)) = (unsafe { mesh.as_ref() }, unsafe { out.as_mut() }) else {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "null foliage growth argument".into(),
+            ));
+        };
+        *view = m
+            .growth
+            .as_ref()
+            .map_or_else(Default::default, |g| TelperionFoliageGrowthView {
+                leaf_count: g.leaf_keys.len() as u32,
+                keys: ptr_or_null(&g.leaf_keys),
+                bud_origins: ptr_or_null(&g.leaf_bud_origins).cast(),
+                is_new_flush: ptr_or_null(&g.leaf_is_new_flush),
+                emergence_order: ptr_or_null(&g.leaf_emergence_order),
+            });
+        Ok(())
+    })
+}
+
+unsafe fn wood_growth(
+    mesh: *const TelperionMesh,
+    out: *mut TelperionWoodGrowthView,
+    coarse: bool,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        let (Some(m), Some(view)) = (unsafe { mesh.as_ref() }, unsafe { out.as_mut() }) else {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "null wood growth argument".into(),
+            ));
+        };
+        let deltas = if coarse {
+            m.wood_coarse
+                .as_ref()
+                .map_or(&[][..], |c| c.collapse_deltas.as_slice())
+        } else {
+            &m.collapse_deltas
+        };
+        *view = TelperionWoodGrowthView {
+            vertex_count: deltas.len() as u32,
+            collapse_deltas: ptr_or_null(deltas).cast(),
+        };
+        Ok(())
+    })
+}
+
+/// # Safety
+/// Mesh must be valid and out writable, or null. Borrowed until mesh free.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_wood_growth(
+    mesh: *const TelperionMesh,
+    out: *mut TelperionWoodGrowthView,
+) -> TelperionStatus {
+    unsafe { wood_growth(mesh, out, false) }
+}
+
+/// # Safety
+/// Mesh must be valid and out writable, or null. Borrowed until mesh free.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_wood_coarse_growth(
+    mesh: *const TelperionMesh,
+    out: *mut TelperionWoodGrowthView,
+) -> TelperionStatus {
+    unsafe { wood_growth(mesh, out, true) }
 }
