@@ -37,6 +37,8 @@ pub(crate) struct OwnedWoodBuffers {
     pub bark_maturation: Vec<f32>,
     pub radii: Vec<f32>,
     pub sky_visibility: Vec<f32>,
+    /// Per-vertex dual-chart parent collar contact `[parent_along, parent_angle_turns, parent_radius, parent_share]`.
+    pub parent_contacts: Vec<f32>,
     pub indices: Vec<u32>,
 }
 
@@ -99,8 +101,15 @@ fn relief_zone_weight(is_trunk: bool, radius: f64, y: f64) -> f64 {
     }
 }
 
-fn ring_sides_for(is_trunk: bool, radius: f64, y: f64) -> u32 {
-    let w = relief_zone_weight(is_trunk, radius, y);
+fn effective_papery(mat: &MaterialParams) -> f32 {
+    let lenticels = mat.lenticel_strength
+        * smoothstep_f64(0.0, 0.001, mat.lenticel_length)
+        * smoothstep_f64(0.0, 1.0, mat.lenticel_density);
+    (lenticels + mat.peel_curl).clamp(0.0, 1.0) as f32
+}
+
+fn ring_sides_for(is_trunk: bool, radius: f64, y: f64, local_gate: f64) -> u32 {
+    let w = relief_zone_weight(is_trunk, radius, y) * local_gate;
     let base = ((radius * 64.0).round() as u32).clamp(12, 32);
     if w <= 1e-4 {
         return base;
@@ -143,6 +152,7 @@ pub(crate) fn finalize_wood_buffers(
     mut sky_visibility: Vec<f32>,
     mut radii_opt: Option<Vec<f32>>,
     mut valley_opt: Option<Vec<f32>>,
+    mut parent_contacts_opt: Option<Vec<f32>>,
     mut indices: Vec<u32>,
     curve: &Curve,
     along_max: f32,
@@ -183,6 +193,14 @@ pub(crate) fn finalize_wood_buffers(
                 (&mut dummy_radii, &mut dummy_valley)
             }
         };
+    let mut dummy_contacts;
+    let contacts_vec: &mut Vec<f32> = match parent_contacts_opt.as_mut() {
+        Some(c) => c,
+        None => {
+            dummy_contacts = vec![0.0f32; raw_v * 4];
+            &mut dummy_contacts
+        }
+    };
     split_wood_uv_seam(
         &mut positions,
         &mut normals,
@@ -192,6 +210,7 @@ pub(crate) fn finalize_wood_buffers(
         &mut sky_visibility,
         radii_vec,
         valley_vec,
+        contacts_vec,
         &mut indices,
     );
     let vcount = positions.len() / 3;
@@ -248,6 +267,7 @@ pub(crate) fn finalize_wood_buffers(
         bark_maturation,
         radii: std::mem::take(radii_vec),
         sky_visibility,
+        parent_contacts: std::mem::take(contacts_vec),
         indices,
     }
 }
@@ -268,35 +288,31 @@ pub(crate) fn build_lod0_relief_wood(
     along_max: f32,
 ) -> Option<OwnedWoodBuffers> {
     let ridge_m = mat.ridge_scale as f32;
-    let papery = (mat.lenticel_strength + mat.peel_curl).clamp(0.0, 1.0) as f32;
-    if ridge_m <= 0.004 || papery >= 0.35 {
-        return None;
-    }
-    let base_r = curve
-        .runs
-        .first()
-        .and_then(|r| curve.points.get(r.first as usize))
-        .map_or(0.0, |p| p.radius);
-    let base_y = curve
-        .runs
-        .first()
-        .and_then(|r| curve.points.get(r.first as usize))
-        .map_or(0.0, |p| p.centre.y.max(0.0));
-    let base_furrow = effective_furrow_at(mat, base_r, base_y);
-    if base_furrow <= 0.14 {
+    let papery = effective_papery(mat);
+    let papery_gate = 1.0 - smoothstep_f32(0.08, 0.35, papery);
+    if ridge_m <= 0.004 || papery_gate <= 0.0 {
         return None;
     }
 
     let mut qualifying = vec![false; curve.runs.len()];
     let mut any_qualifying = false;
     for (idx, run) in curve.runs.iter().enumerate() {
-        if (run.trunk || (run.root && !run.aerial))
+        if (run.trunk || curve.is_primary_root(run))
             && run.section.is_none()
             && run.largest_radius > RELIEF_MIN_RADIUS_M
             && run.count >= 2
         {
-            qualifying[idx] = true;
-            any_qualifying = true;
+            let first = run.first as usize;
+            let end = first + run.count as usize;
+            let has_local_furrow = curve.points[first..end].iter().any(|p| {
+                let z_w = relief_zone_weight(run.trunk, p.radius, p.centre.y);
+                z_w > 1e-4
+                    && effective_furrow_at(mat, p.radius, p.centre.y.max(0.0)) * papery_gate > 0.14
+            });
+            if has_local_furrow {
+                qualifying[idx] = true;
+                any_qualifying = true;
+            }
         }
     }
     if !any_qualifying {
@@ -305,10 +321,9 @@ pub(crate) fn build_lod0_relief_wood(
 
     let baked = bake_bark_maps(bark_bake_inputs, RELIEF_BAKE_EDGE, false);
     let height_atlas = baked.mip_a(0)?;
-    let ridge_flow_base =
-        smoothstep_f32(0.012, 0.032, ridge_m) * (1.0 - smoothstep_f32(0.08, 0.35, papery));
+    let ridge_flow_base = smoothstep_f32(0.012, 0.032, ridge_m) * papery_gate;
 
-    // 1. Copy all non-qualifying runs (branches, twigs, thin roots) compacted from `flat`.
+    // 1. Copy all non-qualifying runs (branches, twigs, secondary/thin roots) compacted from `flat`.
     let raw_vcount = flat.positions.len() / 3;
     let mut remap = vec![u32::MAX; raw_vcount];
     let mut positions = Vec::with_capacity(flat.positions.len() + 60_000);
@@ -319,6 +334,7 @@ pub(crate) fn build_lod0_relief_wood(
     let mut sky_vis = Vec::with_capacity(raw_vcount + 20_000);
     let mut radii = Vec::with_capacity(raw_vcount + 20_000);
     let mut valleys = Vec::with_capacity(raw_vcount + 20_000);
+    let mut parent_contacts = Vec::with_capacity((raw_vcount + 20_000) * 4);
     let mut indices = Vec::with_capacity(flat.indices.len() + 120_000);
 
     for tri in flat.indices.chunks_exact(3) {
@@ -349,6 +365,7 @@ pub(crate) fn build_lod0_relief_wood(
                     f64::from(flat.coords[old * 2]),
                 ) as f32);
                 valleys.push(0.0);
+                parent_contacts.extend_from_slice(&[0.0; 4]);
                 dst
             };
             indices.push(mapped);
@@ -357,6 +374,7 @@ pub(crate) fn build_lod0_relief_wood(
 
     // 2. Sweep each qualifying trunk/primary-root run with adaptive LOD0 density and bake
     //    rest-pose macro ridge relief + exact area-weighted geometric normals.
+    let inv_tau = 1.0 / std::f32::consts::TAU;
     for (run_idx, run) in curve.runs.iter().enumerate() {
         if !qualifying[run_idx] {
             continue;
@@ -367,6 +385,10 @@ pub(crate) fn build_lod0_relief_wood(
         let run_v_start = positions.len() / 3;
         let run_i_start = indices.len();
 
+        let local_furrow_gate = |r: f64, y: f64| -> f64 {
+            let f = f64::from(effective_furrow_at(mat, r, y.max(0.0)) * papery_gate);
+            smoothstep_f64(0.14, 0.24, f)
+        };
         let mut ring_pts: Vec<(CurvePoint, f64, u32)> = Vec::new();
         for k in 0..(count - 1) {
             let ga = first + k;
@@ -376,11 +398,13 @@ pub(crate) fn build_lod0_relief_wood(
             let sa = curve.run_slope_at(ga, run.first, run.count);
             let sb = curve.run_slope_at(gb, run.first, run.count);
             let span = a.centre.distance(b.centre);
+            let seg_fg = local_furrow_gate(a.radius, a.centre.y)
+                .max(local_furrow_gate(b.radius, b.centre.y));
             let w_seg = relief_zone_weight(
                 run.trunk,
                 a.radius.max(b.radius),
                 a.centre.y.min(b.centre.y),
-            );
+            ) * seg_fg;
             let pieces = if w_seg > 1e-4 {
                 let step = 0.28 + (RELIEF_AXIAL_STEP_M - 0.28) * w_seg;
                 ((span / step).ceil() as usize).clamp(1, 64)
@@ -391,15 +415,33 @@ pub(crate) fn build_lod0_relief_wood(
                 let t = j as f64 / pieces as f64;
                 let pt = Curve::hermite_point(a, b, t);
                 let sl = sa + (sb - sa) * t;
-                let sides = ring_sides_for(run.trunk, pt.radius, pt.centre.y);
+                let fg = local_furrow_gate(pt.radius, pt.centre.y);
+                let sides = ring_sides_for(run.trunk, pt.radius, pt.centre.y, fg);
                 ring_pts.push((pt, sl, sides));
             }
         }
         let glast = first + count - 1;
         let last_pt = curve.points[glast];
         let last_sl = curve.run_slope_at(glast, run.first, run.count);
-        let last_sides = ring_sides_for(run.trunk, last_pt.radius, last_pt.centre.y);
+        let last_fg = local_furrow_gate(last_pt.radius, last_pt.centre.y);
+        let last_sides = ring_sides_for(run.trunk, last_pt.radius, last_pt.centre.y, last_fg);
         ring_pts.push((last_pt, last_sl, last_sides));
+
+        let sample_disp = |along: f32, coord_angle: f32, r_eff: f32, y_m: f64| -> f32 {
+            if r_eff <= ridge_m.max(0.025) {
+                return 0.0;
+            }
+            let furrow = effective_furrow_at(mat, f64::from(r_eff), y_m.max(0.0)) * papery_gate;
+            if furrow <= 0.14 {
+                return 0.0;
+            }
+            let circle = [coord_angle.cos(), coord_angle.sin()];
+            let flow = bark_relief_cpu(r_eff, ridge_m) * ridge_flow_base;
+            let uv = bark_coords_collar_cpu(circle, along, r_eff, ridge_m, flow);
+            let blend = bark_blend_cpu(circle);
+            let h = sample_bark_height_bilinear(height_atlas, RELIEF_BAKE_EDGE, uv, blend);
+            bark_displacement_offset_cpu(h, r_eff, ridge_m, furrow, 0.5)
+        };
 
         let mut disp_weights: Vec<f32> = Vec::new();
         let mut prev_start = 0u32;
@@ -413,37 +455,33 @@ pub(crate) fn build_lod0_relief_wood(
                 first_start = ring_start;
                 first_sides = sides;
             }
-            let z_w = relief_zone_weight(run.trunk, pt.radius, pt.centre.y);
-            let sky_f = f32::from(pt.sky_visibility) * (1.0 / 255.0);
+            let fg = local_furrow_gate(pt.radius, pt.centre.y);
+            let z_w = relief_zone_weight(run.trunk, pt.radius, pt.centre.y) * fg;
+            let sky_f = pt.sky_visibility.clamp(0.0, 1.0);
             for k in 0..sides {
                 let angle = std::f64::consts::TAU * f64::from(k) / f64::from(sides);
-                let (mut pos, base_nrm, chart, valley) =
+                let (mut pos, base_nrm, chart, valley, parent_contact) =
                     curve.eval_relief_vertex(run_idx, pt, angle, *sl, z_w);
                 let r_eff = chart[2] as f32;
                 let along = chart[0] as f32;
                 let coord_angle = chart[1] as f32;
                 let mut d_weight = 0.0f32;
-                if z_w > 1e-4 && r_eff > ridge_m.max(0.025) {
-                    let furrow = effective_furrow_at(mat, f64::from(r_eff), pos.y.max(0.0));
-                    if furrow > 0.14 {
-                        let circle = [coord_angle.cos(), coord_angle.sin()];
-                        let flow = bark_relief_cpu(r_eff, ridge_m) * ridge_flow_base;
-                        let uv = bark_coords_collar_cpu(circle, along, r_eff, ridge_m, flow);
-                        let blend = bark_blend_cpu(circle);
-                        let h =
-                            sample_bark_height_bilinear(height_atlas, RELIEF_BAKE_EDGE, uv, blend);
-                        let disp = bark_displacement_offset_cpu(h, r_eff, ridge_m, furrow, 0.5)
-                            * (z_w as f32);
-                        if disp != 0.0 {
-                            let orig_y = pos.y;
-                            pos.x += base_nrm.x * f64::from(disp);
-                            pos.y += base_nrm.y * f64::from(disp);
-                            pos.z += base_nrm.z * f64::from(disp);
-                            if orig_y >= 0.0 && pos.y < 0.0 && !run.root {
-                                pos.y = 0.0;
-                            }
-                            d_weight = z_w as f32;
+                if z_w > 1e-4 {
+                    let mut disp = sample_disp(along, coord_angle, r_eff, pos.y);
+                    if let Some((p_chart, p_share)) = parent_contact {
+                        let p_disp = sample_disp(p_chart[0], p_chart[1], p_chart[2], pos.y);
+                        disp = disp * (1.0 - p_share) + p_disp * p_share;
+                    }
+                    disp *= z_w as f32;
+                    if disp.abs() > 1e-6 {
+                        let orig_y = pos.y;
+                        pos.x += base_nrm.x * f64::from(disp);
+                        pos.y += base_nrm.y * f64::from(disp);
+                        pos.z += base_nrm.z * f64::from(disp);
+                        if orig_y >= 0.0 && pos.y < 0.0 && !run.root {
+                            pos.y = 0.0;
                         }
+                        d_weight = z_w as f32;
                     }
                 }
                 positions.extend_from_slice(&[pos.x as f32, pos.y as f32, pos.z as f32]);
@@ -458,6 +496,16 @@ pub(crate) fn build_lod0_relief_wood(
                 sky_vis.push(sky_f);
                 radii.push(r_eff);
                 valleys.push(valley);
+                if let Some((p_chart, p_share)) = parent_contact {
+                    parent_contacts.extend_from_slice(&[
+                        p_chart[0],
+                        (p_chart[1] * inv_tau).rem_euclid(1.0),
+                        p_chart[2],
+                        p_share,
+                    ]);
+                } else {
+                    parent_contacts.extend_from_slice(&[0.0; 4]);
+                }
                 disp_weights.push(d_weight);
             }
             if ri > 0 {
@@ -543,6 +591,7 @@ pub(crate) fn build_lod0_relief_wood(
                         sky_vis: &mut Vec<f32>,
                         radii: &mut Vec<f32>,
                         valleys: &mut Vec<f32>,
+                        parent_contacts: &mut Vec<f32>,
                         indices: &mut Vec<u32>| {
             let centre_idx = (positions.len() / 3) as u32;
             let tg = Curve::tangent_of(pt) * away;
@@ -555,9 +604,10 @@ pub(crate) fn build_lod0_relief_wood(
             coords.extend_from_slice(&[pt.along as f32, 0.0]);
             run_ids.push(run_idx as u32);
             limb_ids.push(lid);
-            sky_vis.push(f32::from(pt.sky_visibility) * (1.0 / 255.0));
+            sky_vis.push(pt.sky_visibility.clamp(0.0, 1.0));
             radii.push(pt.radius as f32);
             valleys.push(0.0);
+            parent_contacts.extend_from_slice(&[0.0; 4]);
             for k in 0..sides {
                 indices.extend_from_slice(&[
                     centre_idx,
@@ -580,6 +630,7 @@ pub(crate) fn build_lod0_relief_wood(
                 &mut sky_vis,
                 &mut radii,
                 &mut valleys,
+                &mut parent_contacts,
                 &mut indices,
             );
         }
@@ -597,6 +648,7 @@ pub(crate) fn build_lod0_relief_wood(
                 &mut sky_vis,
                 &mut radii,
                 &mut valleys,
+                &mut parent_contacts,
                 &mut indices,
             );
         }
@@ -611,6 +663,7 @@ pub(crate) fn build_lod0_relief_wood(
         sky_vis,
         Some(radii),
         Some(valleys),
+        Some(parent_contacts),
         indices,
         curve,
         along_max,

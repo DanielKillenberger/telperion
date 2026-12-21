@@ -7,11 +7,11 @@ use telperion_core::{foliage::Element, material::MaterialParams};
 /// Default canonical resolution (1024×1024) matching WebGPU `material_atlas`.
 pub const CANONICAL_EDGE: u32 = 1024;
 
-/// 12 continuous `f32` inputs driving the 4-pass fracture bark synthesizer
+/// 13 continuous `f32` inputs driving the 4-pass fracture bark synthesizer
 /// (`bark_bake.wgsl` and `cpu::bake_bark_maps`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarkBakeInputs {
-    pub values: [f32; 12],
+    pub values: [f32; 13],
 }
 
 impl BarkBakeInputs {
@@ -32,6 +32,7 @@ impl BarkBakeInputs {
                 m.lichen_scale,
                 m.lichen_coverage,
                 peel,
+                m.furrow_strength,
             ]
             .map(|x| x as f32),
         }

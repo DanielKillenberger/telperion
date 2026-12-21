@@ -476,20 +476,18 @@ fn bark_close_surface_mod(
         let grey = dot(col, vec3f(0.30, 0.60, 0.10));
 
         // 1. Continuous inner-periderm / cork tissue along deep unweathered fissure walls
-        //    and fresh cross-crack faces (dormant when inner_bark.w == 0, falling back to
-        //    subtle warm cork depth).
+        //    and fresh cross-crack faces (at inner_bark.w == 0, retains the baseline warm
+        //    cork depth and interpolates smoothly toward authored tissue as exposure rises).
         let inner_fissure = cavity_depth * smoothstep(0.94, 0.30, sample_cavity) * ridge_mature;
-        if (inner_bark.w > 0.001) {
-            let unweathered = 1.0 - 0.55 * clamp(weathering_strength, 0.0, 1.0);
-            let wall_blend = clamp(inner_bark.w * inner_fissure * unweathered * 1.15, 0.0, 0.92);
-            pigment = mix(pigment, inner_bark.rgb, wall_blend);
-            // Freshly exposed inner-cork fissure walls keep natural dry-wood contrast
-            // (lower roughness than chalky weathered outer ridge crowns).
-            out_rough = mix(out_rough, clamp(out_rough - 0.22, 0.54, 0.80), 0.78 * wall_blend);
-        } else {
-            let warm_inner = vec3f(0.30, 0.135, 0.055) * clamp(grey * 3.4 + 0.26, 0.30, 1.45);
-            pigment = mix(pigment, warm_inner, 0.54 * inner_fissure);
-        }
+        let warm_inner = vec3f(0.30, 0.135, 0.055) * clamp(grey * 3.4 + 0.26, 0.30, 1.45);
+        pigment = mix(pigment, warm_inner, 0.54 * inner_fissure);
+        let exposure = clamp(inner_bark.w, 0.0, 1.0);
+        let unweathered = 1.0 - 0.55 * clamp(weathering_strength, 0.0, 1.0);
+        let wall_blend = clamp(exposure * inner_fissure * unweathered * 1.15, 0.0, 0.92);
+        pigment = mix(pigment, inner_bark.rgb, wall_blend);
+        // Freshly exposed inner-cork fissure walls keep natural dry-wood contrast
+        // (lower roughness than chalky weathered outer ridge crowns).
+        out_rough = mix(out_rough, clamp(out_rough - 0.22, 0.54, 0.80), 0.78 * wall_blend);
         pigment *= vec3f(1.0) - cavity_depth * vec3f(0.11, 0.20, 0.28);
 
         // 2. Weathered dusty/ash-grey outer cork on convex lifted flake edges & dry ridges.

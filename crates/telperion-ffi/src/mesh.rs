@@ -309,6 +309,7 @@ pub struct TelperionMesh {
     wood_bark_maturation: Vec<f32>,
     wood_radii: Vec<f32>,
     wood_sky_visibility: Vec<f32>,
+    wood_parent_contacts: Vec<f32>,
     has_wood_volumetric_sky: bool,
     wood_indices: Vec<u32>,
     // Optional un-subdivided coarse wood buffers for LOD1/LOD2 when LOD0 carries
@@ -402,6 +403,7 @@ impl TelperionMesh {
             run_ids_raw,
             limb_ids_raw,
             wood_sky_raw,
+            None,
             None,
             None,
             flat.indices,
@@ -618,6 +620,7 @@ impl TelperionMesh {
             wood_bark_maturation: primary_wood.bark_maturation,
             wood_radii: primary_wood.radii,
             wood_sky_visibility: primary_wood.sky_visibility,
+            wood_parent_contacts: primary_wood.parent_contacts,
             has_wood_volumetric_sky,
             wood_indices: primary_wood.indices,
             wood_coarse,
@@ -691,6 +694,7 @@ pub(crate) fn split_wood_uv_seam(
     sky_visibility: &mut Vec<f32>,
     radii: &mut Vec<f32>,
     valleys: &mut Vec<f32>,
+    parent_contacts: &mut Vec<f32>,
     indices: &mut [u32],
 ) {
     use std::collections::HashMap;
@@ -738,6 +742,12 @@ pub(crate) fn split_wood_uv_seam(
                     sky_visibility.push(sky_visibility[idx]);
                     radii.push(radii[idx]);
                     valleys.push(valleys[idx]);
+                    parent_contacts.extend_from_slice(&[
+                        parent_contacts[idx * 4],
+                        parent_contacts[idx * 4 + 1],
+                        parent_contacts[idx * 4 + 2],
+                        parent_contacts[idx * 4 + 3],
+                    ]);
                     new_idx
                 });
                 *corner = dup;
@@ -1223,6 +1233,33 @@ pub unsafe extern "C" fn telperion_mesh_wood_coarse(
                     bounds_max: [b.max.x as f32, b.max.y as f32, b.max.z as f32],
                 }
             };
+        }
+        Ok(())
+    })
+}
+
+/// Returns per-vertex dual-chart parent collar contacts for `telperion_mesh_wood`
+/// (`4 * vertex_count` floats: `[parent_along, parent_angle_turns, parent_radius, parent_share]`).
+///
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_ptr` and `out_count` must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_wood_contacts(
+    mesh: *const TelperionMesh,
+    out_ptr: *mut *const f32,
+    out_count: *mut u32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_ptr.is_null() || out_count.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh, out_ptr, or out_count is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_ptr = ptr_or_null(&m.wood_parent_contacts);
+            *out_count = (m.wood_parent_contacts.len() / 4) as u32;
         }
         Ok(())
     })

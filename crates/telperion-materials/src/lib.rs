@@ -27,7 +27,10 @@ pub mod wgsl {
 
     /// Composed WGSL module for the 4-pass fracture bark compute bake.
     pub fn bark_bake_module() -> String {
-        format!("{MATERIAL_BAKE}\n{BARK_BAKE}")
+        format!(
+            "{}\n{BARK_BAKE}",
+            MATERIAL_BAKE.replace("z: vec4f }", "z: vec4f, w: vec4f }")
+        )
     }
 
     /// Composed WGSL module for the 1024² SDF leaf compute bake.
@@ -310,6 +313,32 @@ mod tests {
         assert!(
             max_row_mean_step < 14.0,
             "excessive synchronized horizontal bark height step across a row: {max_row_mean_step}"
+        );
+
+        // R1-7 regression: physical Scharr normal calibration must scale with furrow_strength
+        // at coarse ridgeScale and remain dormant at furrow_strength = 0.
+        let mut zero_f = oak.material;
+        zero_f.ridge_scale = 0.10;
+        zero_f.furrow_strength = 0.0;
+        let mut full_f = zero_f;
+        full_f.furrow_strength = 1.0;
+        let b_zero = cpu::bake_bark_maps(&BarkBakeInputs::from_material(&zero_f), 128, false);
+        let b_full = cpu::bake_bark_maps(&BarkBakeInputs::from_material(&full_f), 128, false);
+        let norm_energy = |mip: &[u8]| -> f64 {
+            mip.chunks_exact(4)
+                .map(|px| {
+                    let nx = (px[0] as f64 - 128.0) / 127.0;
+                    let ny = (px[1] as f64 - 128.0) / 127.0;
+                    (nx * nx + ny * ny).sqrt()
+                })
+                .sum::<f64>()
+                / (mip.len() / 4) as f64
+        };
+        let e_zero = norm_energy(b_zero.mip_a(0).unwrap());
+        let e_full = norm_energy(b_full.mip_a(0).unwrap());
+        assert!(
+            e_full > e_zero * 1.4,
+            "Scharr normal magnitude must scale with furrow_strength at ridgeScale=0.10: full={e_full:.4} vs zero={e_zero:.4}"
         );
     }
 

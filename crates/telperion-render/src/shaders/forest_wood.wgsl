@@ -94,6 +94,16 @@ fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
     return aerial_haze(world, radiance);
 }
 
+fn forest_papery_gate(mat: ForestMaterialGpu) -> f32 {
+    let dl = unpack2x16unorm(mat.atlas_layers.z);
+    let st = unpack2x16unorm(mat.atlas_layers.w);
+    let lenticels = st.x * smoothstep(0.0, 0.001, dl.y * 0.5) * smoothstep(0.0, 1.0, dl.x * 400.0);
+    var peel_curl = 0.0;
+    peel_curl = mat.shedding[0].w; // PEEL
+    let skin = saturate(lenticels + peel_curl);
+    return 1.0 - smoothstep(0.08, 0.35, skin);
+}
+
 fn displace(world_pos: vec3f, world_nrm: vec3f, position: vec3f, v: vec3f, mat: ForestMaterialGpu) -> array<vec3f, 2> {
     let coord = v.xy;
     let radius = v.z;
@@ -106,10 +116,11 @@ fn displace(world_pos: vec3f, world_nrm: vec3f, position: vec3f, v: vec3f, mat: 
         mat.bark_height.x,
         mat.bark_height.y,
     );
-    let furrow_v = mix(mat.bark_detail.w, mat.bark_profile.z, age_v);
+    let papery_gate = forest_papery_gate(mat);
+    let furrow_v = mix(mat.bark_detail.w, mat.bark_profile.z, age_v) * papery_gate;
     let ridge_flow_v = bark_relief(radius, mat.bark_profile.x)
         * smoothstep(0.012, 0.032, mat.bark_profile.x)
-        * smoothstep(0.02, 0.14, furrow_v);
+        * papery_gate;
     return bark_vertex_displacement_with_normal(
         world_pos,
         normalize(world_nrm),
@@ -158,6 +169,7 @@ fn vertex(
     let cos_y = tree.sin_cos_mat_h.y;
     var world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;
     var world_nrm = forest_rotate_y(local_nrm, sin_y, cos_y);
+    let base_world_nrm = world_nrm;
     let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
     let eye_delta = u.eye.xyz - world_pos;
     let max_rad = max(radius, charts.parent.z);
@@ -188,7 +200,7 @@ fn vertex(
     var offset = 0.0;
     if (slot != CARVING_NONE && !is_clay()) {
         offset = carved_offset(slot, position, radius);
-        world_pos += world_nrm * offset;
+        world_pos += base_world_nrm * offset;
     }
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
     out.normal = world_nrm;

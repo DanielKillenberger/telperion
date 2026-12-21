@@ -579,15 +579,6 @@ fn bark_light(n_in: vec3f, world: vec3f, colour: vec3f, sample: BarkSample,
 }
 
 
-struct BarkCharts { child: vec3f, parent: vec3f, share: f32 }
-
-fn bark_charts(coord: vec2f, word: f32) -> BarkCharts {
-    if (word < 8589934592.0) { return BarkCharts(vec3f(coord, word), vec3f(0.0), 0.0); }
-    let code = bitcast<u32>(word)-0x50000000u;
-    return BarkCharts(vec3f(unpack_coord(coord.x), wood_radius(word)),
-        vec3f(unpack_coord(coord.y), chart_radius((code>>12u)&4095u)), f32(code>>24u)/31.0);
-}
-
 // Premultiplication keeps ordinary vertices out of the parent chart
 // on mixed triangles. Both azimuths cross the rasterizer as circles.
 fn parent_varying(charts: BarkCharts) -> vec4f {

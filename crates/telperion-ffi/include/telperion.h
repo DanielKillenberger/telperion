@@ -507,6 +507,12 @@ TelperionStatus telperion_mesh_wood_coarse_attributes(
     const TelperionMesh* mesh,
     TelperionWoodAttributesView* out_attrs
 );
+/* Per-vertex dual-chart parent collar contact [parent_along, parent_angle_turns, parent_radius, parent_share]. */
+TelperionStatus telperion_mesh_wood_contacts(
+    const TelperionMesh* mesh,
+    const float** out_ptr,
+    uint32_t* out_vertex_count
+);
 TelperionStatus telperion_mesh_foliage_attributes(
     const TelperionMesh* mesh,
     TelperionFoliageAttributesView* out_attrs

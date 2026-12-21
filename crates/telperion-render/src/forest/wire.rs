@@ -356,6 +356,7 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
     w.f64(c.cambial_fluting);
     w.f64(c.spiral_grain);
     w.f64(c.furrow_depth);
+    w.u8(u8::from(c.relief_eligible));
     w.u32(c.flute_seed);
     w.f64(c.height);
 
@@ -498,6 +499,15 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
     let cambial_fluting = r.f64()?;
     let spiral_grain = r.f64()?;
     let furrow_depth = r.f64()?;
+    let relief_eligible = match r.u8()? {
+        0 => false,
+        1 => true,
+        _ => {
+            return Err(RenderError::InvalidInput(
+                "invalid curve relief flag".into(),
+            ))
+        }
+    };
     let flute_seed = r.u32()?;
     let height = r.f64()?;
 
@@ -655,8 +665,13 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         let child = points
             .get(run.first as usize..run.first.checked_add(run.count).ok_or_else(invalid)? as usize)
             .ok_or_else(invalid)?;
+        let invalid_surface_root = run.root
+            && !run.aerial
+            && runs
+                .get(run.parent as usize)
+                .is_none_or(|p| p.root || p.section.is_some() || p.count < 2);
         if run.trunk
-            || (run.root && !run.aerial)
+            || invalid_surface_root
             || run.section.is_some()
             || run.count < 2
             || f.header[0] != child[1].radius as f32
@@ -683,6 +698,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         cambial_fluting,
         spiral_grain,
         furrow_depth,
+        relief_eligible,
         flute_seed,
         height,
     };

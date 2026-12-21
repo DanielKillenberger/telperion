@@ -169,7 +169,7 @@ impl Inputs {
     /// family's own; read off the family as the supernatural group applies it.
     #[cfg(test)]
     pub(crate) fn of(family: &Family, envelope: Envelope) -> Self {
-        Self::with_surface(family, envelope, family.surface, 0.0, 0)
+        Self::with_surface(family, envelope, family.surface, 0.0, false, 0)
     }
 
     /// One ridge depth per tree, using the bark at the base of the stem.
@@ -205,6 +205,13 @@ impl Inputs {
         // Match the renderer's ridge enable ramp.
         let ridges = crate::math::smoothstep(0.0, 0.0001, m.ridge_scale);
         let furrow_depth = 0.9 * 0.08 * furrow * wood * ridges;
+        // Canonical close-up 3D bark-relief eligibility shared by CPU tessellation,
+        // WebGPU Hero/Forest, and UE 5.9 baked LOD0 relief: excludes smooth/papery bark.
+        let eff_lenticel = m.lenticel_strength
+            * crate::math::smoothstep(0.0, 0.001, m.lenticel_length)
+            * crate::math::smoothstep(0.0, 1.0, m.lenticel_density);
+        let papery = (eff_lenticel + m.peel_curl).clamp(0.0, 1.0);
+        let relief_eligible = furrow > 0.14 && m.ridge_scale > 0.004 && papery < 0.35 && wood > 0.0;
         #[cfg(feature = "geometry")]
         let min_sides = crate::pipeline::surface::fluting::GROWN_MIN_SIDES;
         #[cfg(not(feature = "geometry"))]
@@ -214,6 +221,7 @@ impl Inputs {
             grown_envelope(tree),
             surface,
             furrow_depth,
+            relief_eligible,
             min_sides,
         )
     }
@@ -223,6 +231,7 @@ impl Inputs {
         envelope: Envelope,
         surface: SurfaceParams,
         furrow_depth: f64,
+        relief_eligible: bool,
         min_sides: u32,
     ) -> Self {
         let applied = family.applied();
@@ -230,7 +239,7 @@ impl Inputs {
         let skeleton = &family.skeleton;
         let twigs = skeleton.twigs.resolved();
         #[cfg(not(feature = "geometry"))]
-        let _ = min_sides;
+        let _ = (min_sides, relief_eligible);
         Self {
             plan: PlanInput {
                 element: family.element,
@@ -264,6 +273,7 @@ impl Inputs {
                 params: surface,
                 extra: SurfaceExtra {
                     furrow_depth,
+                    relief_eligible,
                     seed: skeleton.seed,
                     min_sides,
                     max_sides: None,

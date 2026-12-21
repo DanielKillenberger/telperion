@@ -1023,19 +1023,27 @@ impl Renderer {
         let (shadow_active, shadow_prefix) = self.foliage.shadow_prefix();
         let effective_stride = self.foliage.effective_caster_stride(stride);
         let mat = &self.scene.material;
-        let skin = ((mat.lenticel_strength + mat.peel_curl) as f32).clamp(0.0, 1.0);
         let smoothstep_f32 = |e0: f32, e1: f32, x: f32| {
             let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
             t * t * (3.0 - 2.0 * t)
         };
-        let ridge_flow_base = smoothstep_f32(0.012, 0.032, mat.ridge_scale as f32)
-            * (1.0 - smoothstep_f32(0.08, 0.35, skin));
+        let eff_lenticel = (mat.lenticel_strength as f32)
+            * smoothstep_f32(0.0, 0.001, mat.lenticel_length as f32)
+            * smoothstep_f32(0.0, 1.0, mat.lenticel_density as f32);
+        let skin = (eff_lenticel + mat.peel_curl as f32).clamp(0.0, 1.0);
+        let papery_gate = 1.0 - smoothstep_f32(0.08, 0.35, skin);
+        let ridge_flow_base = smoothstep_f32(0.012, 0.032, mat.ridge_scale as f32) * papery_gate;
+        let disp_gate = if self.view == View::Clay {
+            0.0
+        } else {
+            papery_gate
+        };
         let bark_disp = [
             [
                 camera.position.x as f32,
                 camera.position.y as f32,
                 camera.position.z as f32,
-                if self.view == View::Clay { 0.0 } else { 1.0 },
+                disp_gate,
             ],
             [
                 mat.ridge_scale as f32,
@@ -1075,6 +1083,36 @@ impl Renderer {
         // The sun's side is drawn again only when what it sees changed
         // (fn-246), its wood surfaced into the buffers the camera's is
         // written over after the map is drawn (fn-258).
+        let max_furrow = (mat.furrow_strength.max(mat.mature_furrow_strength) as f32) * disp_gate;
+        let bark_disp_key = (disp_gate > 0.0
+            && mat.ridge_scale > 0.004
+            && max_furrow > 0.14
+            && !matches!(self.view, View::Leaf | View::Clay))
+        .then(|| {
+            let near_bounds = self.bounds.is_some_and(|b| {
+                let c = (b.min + b.max) * 0.5;
+                let reach = (b.max - b.min).length() * 0.5 + 9.0;
+                (camera.position - c).length() <= reach
+            });
+            let (qx, qy, qz) = if near_bounds {
+                (
+                    (camera.position.x * 20.0).round() as i32 as u32,
+                    (camera.position.y * 20.0).round() as i32 as u32,
+                    (camera.position.z * 20.0).round() as i32 as u32,
+                )
+            } else {
+                (u32::MAX, u32::MAX, u32::MAX)
+            };
+            [
+                qx,
+                qy,
+                qz,
+                (mat.ridge_scale as f32).to_bits(),
+                (mat.furrow_strength as f32).to_bits(),
+                (mat.mature_furrow_strength as f32).to_bits(),
+                disp_gate.to_bits(),
+            ]
+        });
         let key = sun::Key::new(
             light,
             self.view,
@@ -1083,6 +1121,7 @@ impl Renderer {
             figure,
             wind,
             self.scene.contact_posed,
+            bark_disp_key,
         );
         self.wood.carve_band(self.atlas.carvings.bands()[0]);
         let fitted = self.wood.fit(&self.gpu, &lod, size, &light);

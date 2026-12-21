@@ -117,6 +117,9 @@ pub struct Curve {
     pub cambial_fluting: f64,
     pub spiral_grain: f64,
     pub furrow_depth: f64,
+    /// True when the tree's continuous bark parameters qualify for close-up
+    /// 3D braided macro silhouette relief (excludes smooth and papery bark).
+    pub relief_eligible: bool,
     pub flute_seed: u32,
     pub height: f64,
 }
@@ -155,6 +158,7 @@ pub(crate) fn rows(height: f64, params: &SurfaceParams, extra: SurfaceExtra) -> 
         cambial_fluting: params.cambial_fluting,
         spiral_grain: params.spiral_grain,
         furrow_depth: extra.furrow_depth,
+        relief_eligible: extra.relief_eligible,
         flute_seed: extra.seed,
         height: height.max(1e-6),
         ..Curve::default()
@@ -657,10 +661,21 @@ impl Curve {
     pub(crate) fn surface_extra(&self) -> SurfaceExtra {
         SurfaceExtra {
             furrow_depth: self.furrow_depth,
+            relief_eligible: self.relief_eligible,
             seed: self.flute_seed,
             min_sides: 0,
             max_sides: None,
         }
+    }
+
+    /// True when `run` is a primary surface root exiting directly from a trunk run.
+    pub fn is_primary_root(&self, run: &CurveRun) -> bool {
+        run.root
+            && !run.aerial
+            && self
+                .runs
+                .get(run.parent as usize)
+                .is_some_and(|parent| parent.trunk)
     }
 
     /// The run's points.

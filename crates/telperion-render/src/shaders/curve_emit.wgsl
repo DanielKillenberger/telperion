@@ -87,7 +87,7 @@ fn eval_cfg_buttress(y: f32, radial: vec3<f32>, around: vec3<f32>) -> vec3<f32> 
     return buttress_finish(acc);
 }
 
-fn eval_cambial_profile(centre: vec3<f32>, radius: f32, along: f32, slope: f32, angle: f32, is_root: bool) -> vec3<f32> {
+fn eval_cambial_profile(centre: vec3<f32>, radius: f32, along: f32, slope: f32, angle: f32, is_trunk: bool, is_root: bool, relief_eligible: bool) -> vec3<f32> {
     var profile = 1.0;
     var d_theta = 0.0;
     var d_s = 0.0;
@@ -95,7 +95,7 @@ fn eval_cambial_profile(centre: vec3<f32>, radius: f32, along: f32, slope: f32, 
     if (furrow_depth != 0.0 && cfg.cambial_fluting < 1.0) {
         var f_scale = max(1.0 - cfg.cambial_fluting, 0.0);
         // Cleanly subsume legacy 5-lobe sine furrow where close-up organic braided 3D relief is active.
-        if (cfg.orthographic == 0u && abs(furrow_depth) > 0.008 && radius > 0.10) {
+        if (cfg.orthographic == 0u && relief_eligible && (!is_trunk || centre.y < 6.0) && abs(furrow_depth) > 0.008 && radius > 0.10) {
             let near_hi = clamp(radius * 10.0, 2.35, 9.0);
             let dist = distance(centre, cfg.eye.xyz);
             let close_sub = (1.0 - smoothstep(0.65 * near_hi, near_hi, dist))
@@ -143,7 +143,7 @@ fn site_window(tag: u32, along: f32) -> vec2<u32> {
 
 fn fillet_word(i: u32) -> f32 { return sections[i]; }
 
-fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, aerial: bool, site: vec2<u32>, fillet: u32, chart: ptr<function, vec3f>) -> array<vec3<f32>, 2> {
+fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, aerial: bool, relief_eligible: bool, site: vec2<u32>, fillet: u32, chart: ptr<function, vec3f>) -> array<vec3<f32>, 2> {
     let c = cos(angle);
     let s = sin(angle);
     let radial = p.normal * c + p.binormal * s;
@@ -171,7 +171,7 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
     }
     var contact: Contact;
     if (CAMBIAL_SITES && fillet != 0u) { contact = contact_at(fillet,p.along,angle); }
-    let fp = eval_cambial_profile(p.centre, p.radius, p.along, slope, angle, is_root) + strand_profile(q, wd, slope, cfg.cambial_fluting, contact);
+    let fp = eval_cambial_profile(p.centre, p.radius, p.along, slope, angle, is_trunk, is_root, relief_eligible) + strand_profile(q, wd, slope, cfg.cambial_fluting, contact);
     var profile = fp.x;
     let flute_turn = fp.y;
     let d_flute_ds = fp.z;
@@ -328,7 +328,7 @@ fn emit_ring(r: u32,lane:u32) {
                 let turn=load*around.y*rad.y*oval*oval+f.y;
                 at=array(p.centre+rad*(oval*f.x),normalize(rad-around*turn-tangent(p)*(f.z*oval)));
             } else {
-                at = tube_vertex(p, angle, slope, is_trunk, is_root, (flags & 256u) != 0u, sites, fillet, &chart);
+                at = tube_vertex(p, angle, slope, is_trunk, is_root, (flags & 256u) != 0u, (flags & RELIEF_ELIGIBLE) != 0u, sites, fillet, &chart);
             }
             if (socket.weight>0.0) {
                 let rate=TAU*MAX_SPIRAL_TURNS*cfg.spiral_grain/max(cfg.height,1e-6);

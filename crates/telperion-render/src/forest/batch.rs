@@ -30,7 +30,6 @@ pub(crate) struct ForestBatch {
     foliage_draw_layout: wgpu::BindGroupLayout,
     shadow_foliage_batch_layout: wgpu::BindGroupLayout,
     shadow_light_layout: wgpu::BindGroupLayout,
-    shadow_trees_layout: wgpu::BindGroupLayout,
     pub(super) wood_depth: wgpu::RenderPipeline,
     pub(super) wood_depth_fade: wgpu::RenderPipeline,
     plain: Plain,
@@ -177,13 +176,6 @@ impl ForestBatch {
                 linear,
             ],
         );
-        let shadow_trees_layout = layout(
-            "forest shadow trees",
-            &[
-                storage_entry(0, wgpu::ShaderStages::VERTEX, true),
-                storage_entry(2, wgpu::ShaderStages::VERTEX, true),
-            ],
-        );
 
         let vtx = |attributes, stride: u64| {
             Some(wgpu::VertexBufferLayout {
@@ -278,7 +270,6 @@ impl ForestBatch {
             foliage_draw_layout,
             shadow_foliage_batch_layout,
             shadow_light_layout,
-            shadow_trees_layout,
             wood_depth,
             wood_depth_fade,
             plain,
@@ -317,28 +308,6 @@ impl ForestBatch {
                 wgpu::BindGroupEntry {
                     binding: 1,
                     resource: materials.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: limbs.as_entire_binding(),
-                },
-            ],
-        })
-    }
-
-    pub(crate) fn create_shadow_trees_group(
-        &self,
-        gpu: &Gpu,
-        trees: &wgpu::Buffer,
-        limbs: &wgpu::Buffer,
-    ) -> wgpu::BindGroup {
-        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("forest shadow trees"),
-            layout: &self.shadow_trees_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: trees.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,

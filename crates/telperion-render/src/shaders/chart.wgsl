@@ -20,6 +20,18 @@ fn wood_chart_coord(coord: vec2f, word: f32) -> vec2f {
     return unpack_coord(coord.x);
 }
 
+struct BarkCharts { child: vec3f, parent: vec3f, share: f32 }
+
+fn bark_charts(coord: vec2f, word: f32) -> BarkCharts {
+    if (word < 8589934592.0) { return BarkCharts(vec3f(coord, word), vec3f(0.0), 0.0); }
+    let code = bitcast<u32>(word) - 0x50000000u;
+    return BarkCharts(
+        vec3f(unpack_coord(coord.x), wood_radius(word)),
+        vec3f(unpack_coord(coord.y), chart_radius((code >> 12u) & 4095u)),
+        f32(code >> 24u) / 31.0,
+    );
+}
+
 fn unpack_valley(z: f32) -> f32 {
     return f32(bitcast<u32>(z) & 127u) * (1.0 / 127.0);
 }

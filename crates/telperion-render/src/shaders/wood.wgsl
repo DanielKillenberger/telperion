@@ -27,13 +27,14 @@ fn displace(pos: vec3f, nrm: vec3f, position: vec3f, v: vec3f) -> array<vec3f, 2
     let coord = v.xy;
     let radius = v.z;
     let age = bark_age(radius, max(position.y, 0.0));
-    let furrow = bark_furrow(age);
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
         * smoothstep(0.0, 1.0, u.lenticel.x);
     let skin = saturate(lenticels + u.peel.w);
+    let papery_gate = 1.0 - smoothstep(0.08, 0.35, skin);
+    let furrow = bark_furrow(age) * papery_gate;
     let ridge_flow = bark_relief(radius, u.bark_detail.x)
         * smoothstep(0.012, 0.032, u.bark_detail.x)
-        * (1.0 - smoothstep(0.08, 0.35, skin));
+        * papery_gate;
     return bark_vertex_displacement_with_normal(
         pos,
         normalize(nrm),
@@ -70,6 +71,7 @@ fn vertex(
         pos = xform.pos;
         nrm = qrot(xform.rot, normal);
     }
+    let base_nrm = nrm;
     // INSPECT out.inspection = inspect_wood(0u, vertex_id, coord.x, distance(pos, position));
     if (!is_clay() && max(radius, charts.parent.z)>0.025) {
         var displaced = displace(pos, nrm, position, charts.child);
@@ -85,7 +87,7 @@ fn vertex(
     var offset = 0.0;
     if (slot != CARVING_NONE && !is_clay()) {
         offset = carved_offset(slot, position, radius);
-        pos += nrm * offset;
+        pos += base_nrm * offset;
     }
     out.clip = u.view_projection * vec4<f32>(pos, 1.0);
     out.normal = nrm;

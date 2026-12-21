@@ -1243,6 +1243,37 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
             lod0.vertex_count,
             coarse.vertex_count
         );
+        let mut lod0_attrs = std::mem::MaybeUninit::<TelperionWoodAttributesView>::uninit();
+        let mut contacts_ptr: *const f32 = ptr::null();
+        let mut contacts_count = 0u32;
+        assert_eq!(
+            telperion_mesh_wood_attributes(oak_mesh, lod0_attrs.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        assert_eq!(
+            telperion_mesh_wood_contacts(oak_mesh, &mut contacts_ptr, &mut contacts_count),
+            TelperionStatus::Ok
+        );
+        let lod0_attrs = lod0_attrs.assume_init();
+        assert_eq!(lod0_attrs.vertex_count, lod0.vertex_count);
+        assert_eq!(contacts_count, lod0.vertex_count);
+        // R1-1 regression: LOD0 sky_visibility must stay in normalized [0, 1] matching coarse LOD.
+        let lod0_sky =
+            std::slice::from_raw_parts(lod0_attrs.sky_visibility, lod0.vertex_count as usize);
+        let coarse_sky =
+            std::slice::from_raw_parts(coarse_attrs.sky_visibility, coarse.vertex_count as usize);
+        let max_lod0_sky = lod0_sky.iter().copied().fold(0.0f32, f32::max);
+        let max_coarse_sky = coarse_sky.iter().copied().fold(0.0f32, f32::max);
+        assert!(
+            max_lod0_sky > 0.5 && (max_lod0_sky - max_coarse_sky).abs() < 0.15,
+            "LOD0 sky_visibility ({max_lod0_sky}) must match normalized coarse range ({max_coarse_sky})"
+        );
+        // R1-6 regression: welded primary-root contacts carry nonzero parent share.
+        let contacts = std::slice::from_raw_parts(contacts_ptr, (contacts_count as usize) * 4);
+        assert!(
+            contacts.chunks_exact(4).any(|c| c[3] > 0.05 && c[2] > 0.02),
+            "furrowed oak with primary roots must emit nonzero dual-chart parent collar contacts"
+        );
         assert_eq!(coarse_attrs.vertex_count, coarse.vertex_count);
         assert!(inner.iter().all(|v| v.is_finite()));
         telperion_mesh_free(oak_mesh);

@@ -641,7 +641,7 @@ fn bake_surface(@builtin(global_invocation_id) id: vec3u) {
     let fg = 0.070 * vec2f(fr - fl, fb - ft);
 
     let tile = bake_tile_size(params.x.x);
-    let relief_depth = max(0.0066, 0.36 * params.x.x);
+    let relief_depth = max(0.0066, 0.50 * params.x.x * params.w.x);
     let normal = normalize(vec3f(-relief_depth * (vec2f(gx, gy) + fg) / (footprint * tile), 1.0));
 
     let coverage = params.z.z * params.z.y / (0.008 + params.z.y);

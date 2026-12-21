@@ -342,6 +342,13 @@ impl Curve {
                     trunk,
                     root,
                     aerial,
+                    self.relief_eligible
+                        && (trunk
+                            || self
+                                .runs
+                                .iter()
+                                .find(|r| r.first == first)
+                                .is_some_and(|r| self.is_primary_root(r))),
                     super::CambialSite::on(&self.sites, first),
                     self.fillet(first),
                     eye,
@@ -504,7 +511,9 @@ impl Curve {
         sites: &[super::CambialSite],
         fillet: Option<&super::Fillet>,
     ) -> (Vec3, Vec3) {
-        self.vertex_with_sites_eye(p, angle, slope, trunk, root, aerial, sites, fillet, None)
+        self.vertex_with_sites_eye(
+            p, angle, slope, trunk, root, aerial, false, sites, fillet, None,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -516,6 +525,7 @@ impl Curve {
         trunk: bool,
         root: bool,
         aerial: bool,
+        relief_run: bool,
         sites: &[super::CambialSite],
         fillet: Option<&super::Fillet>,
         eye: Option<Vec3>,
@@ -526,7 +536,11 @@ impl Curve {
         let contact = fillet.and_then(|f| f.sample(p.along, angle));
         let mut eff_furrow = self.furrow_depth;
         if let Some(eye_pos) = eye {
-            if eff_furrow.abs() > 0.008 && p.radius > 0.10 {
+            if relief_run
+                && (!trunk || p.centre.y < 6.0)
+                && eff_furrow.abs() > 0.008
+                && p.radius > 0.10
+            {
                 let near_hi = (p.radius * 10.0).clamp(2.35, 9.0);
                 let dist = p.centre.distance(eye_pos);
                 let close_sub = (1.0 - crate::math::smoothstep(0.65 * near_hi, near_hi, dist))
@@ -582,8 +596,9 @@ impl Curve {
 
     /// Native-only helper for rest-pose LOD0 bark-relief baking (`telperion-ffi`).
     /// Excluded from `wasm32` so `dist/telperion.wasm` pays zero bytes.
-    /// Returns `(position, normal, [along, angle_rad, r_eff], valley_concavity)`.
+    /// Returns `(position, normal, [along, angle_rad, r_eff], valley_concavity, parent_contact)`.
     #[cfg(not(target_arch = "wasm32"))]
+    #[allow(clippy::type_complexity)]
     pub fn eval_relief_vertex(
         &self,
         run_idx: usize,
@@ -591,7 +606,7 @@ impl Curve {
         angle: f64,
         slope: f64,
         suppress_legacy_furrow: f64,
-    ) -> (Vec3, Vec3, [f64; 3], f32) {
+    ) -> (Vec3, Vec3, [f64; 3], f32, Option<([f32; 3], f32)>) {
         let run = &self.runs[run_idx];
         let sites = super::CambialSite::on(&self.sites, run.first);
         let fillet = self.fillet(run.first);
@@ -642,6 +657,7 @@ impl Curve {
         });
         let pos = p.centre + radial * (width * f_scale);
         let n = normal.normalized();
+        let parent_contact = contact.as_ref().and_then(|z| z.parent_contact());
         let (pos, n) = contact.map_or((pos, n), |z| z.weld(pos, n));
         let (coord_angle, uv_radius) = if run.root && !run.aerial {
             let (arc_ang, perim_scale) =
@@ -676,7 +692,13 @@ impl Curve {
         } else {
             0.0
         };
-        (pos, n, [p.along, coord_angle, uv_radius], valley)
+        (
+            pos,
+            n,
+            [p.along, coord_angle, uv_radius],
+            valley,
+            parent_contact,
+        )
     }
 
     /// Native-only Hermite interpolation between two adjacent `CurvePoint`s.

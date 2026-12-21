@@ -743,6 +743,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         cambial_fluting: 0.75,
         spiral_grain: 0.35,
         furrow_depth: 0.0,
+        relief_eligible: false,
         flute_seed: 42,
         height: 4.0,
     };

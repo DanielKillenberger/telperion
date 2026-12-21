@@ -128,11 +128,13 @@ impl Curve {
                 flags = (flags & 255) | 128 | ((index as u32) << 8);
             }
             let f = |v: f64| (v as f32).to_bits();
+            let relief_run = self.relief_eligible && (run.trunk || self.is_primary_root(run));
             let mut words = [
                 c.first,
-                // A cluster has at most 32 points. Its high bit exempts
-                // an independent stem from the plane clearance clamp.
-                c.count | (u32::from(run.independent_stem()) << 31),
+                // A cluster has at most 32 points. Bit 31 exempts an independent
+                // stem from the plane clearance clamp; bit 30 marks trunk and
+                // primary-root clusters eligible for close-up braided bark relief.
+                c.count | (u32::from(relief_run) << 30) | (u32::from(run.independent_stem()) << 31),
                 run.first,
                 run.count,
                 flags,

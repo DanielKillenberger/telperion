@@ -6460,5 +6460,59 @@
     "site": "if e2 < = 1e - 4 {",
     "classification": "numeric",
     "reason": "Near-circular eccentricity fast-path returning exact angle without quadrature."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/input.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Clamps combined effective papery skin (lenticels + peel_curl) to [0, 1] for close-up bark relief eligibility."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Clamps dual-chart contact blend weight share to [0, 1] matching fillet.wgsl::contact_charts."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative clamp on outward distance ds in parent collar chart tangent continuation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Singular-denominator guard when decoding rational parent chart coordinates in Fillet::sample."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Singular-denominator guard when decoding rational parent chart coordinates in Fillet::sample."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Zero-length chord and radius denominator guard when advancing parent collar chart coordinates."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Zero-length chord and radius denominator guard when advancing parent collar chart coordinates."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "if self . blend < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Early-out returning no parent chart outside active fillet blend support."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "if share < = 1e - 4 {",
+    "classification": "algorithm",
+    "reason": "Early-out returning no parent chart when blended parent share is negligible."
   }
 ]

@@ -325,7 +325,9 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
         || nodes
             .iter()
             .any(|n| (n.limb_geom & 0xffff) as usize >= count.max(1))
-        || segments.iter().any(|s| (s.flags >> 8) as usize >= count)
+        || segments
+            .iter()
+            .any(|s| ((s.flags >> 8) & 0xffff) as usize >= count || (s.flags & 0x7f00_0000) != 0)
         || wood_vertices
             .iter()
             .any(|v| (v[10] & 0xffff) as usize >= count)
@@ -541,7 +543,10 @@ mod tests {
                     assert_eq!(decoded.mid_limbs[limb.parent as usize].run, parent);
                 }
             }
-            assert!(decoded.segments.iter().any(|s| s.flags >> 8 != 0));
+            assert!(decoded
+                .segments
+                .iter()
+                .any(|s| ((s.flags >> 8) & 0xffff) != 0));
             let f = &decoded.foliage;
             assert!(f.limbs.iter().any(|&id| id != 0));
             for (i, node) in f.nodes[..f.clusters.l1_count as usize].iter().enumerate() {

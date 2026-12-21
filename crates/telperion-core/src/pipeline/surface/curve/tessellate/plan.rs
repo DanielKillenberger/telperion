@@ -126,7 +126,13 @@ impl Curve {
                 ));
             }
             let mut sides = sides_for(exact);
-            if !shaped && !tubes && !viewer.orthographic && (self.furrow_depth as f32) > 0.008 {
+            let relief_run = self.relief_eligible && (run.trunk || self.is_primary_root(run));
+            if !shaped
+                && !tubes
+                && !viewer.orthographic
+                && relief_run
+                && (!run.trunk || point.centre.y < 6.0)
+            {
                 let r_f = point.radius as f32;
                 if r_f > 0.10 {
                     let near_hi = (r_f * 10.0).clamp(2.35, 9.0);
@@ -249,7 +255,12 @@ impl Curve {
                 ));
             }
             let mut pieces = (exact as usize).clamp(1, MOST_PIECES);
-            if !tubes && !viewer.orthographic && (self.furrow_depth as f32) > 0.008 {
+            let relief_run = self.relief_eligible && (run.trunk || self.is_primary_root(run));
+            if !tubes
+                && !viewer.orthographic
+                && relief_run
+                && (!run.trunk || a.centre.y.min(b.centre.y) < 6.0)
+            {
                 let hi_r = (a.radius as f32).max(b.radius as f32);
                 if hi_r > 0.10 {
                     let near_hi = (hi_r * 10.0).clamp(2.35, 9.0);

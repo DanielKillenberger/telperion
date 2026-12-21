@@ -95,7 +95,8 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         (Preset::OregonWhiteOak, 0x12ae02be5a8d90df),
         // The mesh digest includes the fitted shootlet seats.
         (Preset::NorwaySpruce, 0x6b155a616fc207b9),
-        (Preset::ScotsPine, 0xa01a3f89552b971b),
+        // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
+        (Preset::ScotsPine, 0xc91b4d02d0108fda),
         (Preset::JapaneseMaple, 0x63e23448c411af45),
         (Preset::EuropeanBeech, 0x71c373744429d42a),
         (Preset::SilverBirch, 0x7b3127cf264cd573),
