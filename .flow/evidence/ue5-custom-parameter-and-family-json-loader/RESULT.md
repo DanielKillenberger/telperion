@@ -2,6 +2,8 @@
 
 A custom species written as Family JSON now grows in Unreal Engine 5.9 without a built-in preset, from a file path on the component, a JSON string or a parameter array.
 
+Every check below ran after the rebase onto master at `9b48c8690` (#312), unless it gives another date.
+
 ## Native library
 
 - `cargo test --profile ci -p telperion-ffi`: 13 passed, 0 failed. Three tests are new:
@@ -30,7 +32,7 @@ A custom species written as Family JSON now grows in Unreal Engine 5.9 without a
 
 Top left: the Yoshino preset (white) beside the custom cherry (pink), every twig drawn. Top right: the same view at the plugin's default wood LODs. Bottom left: the competing pair. Bottom right: the custom blossom.
 
-`scripts/ue-visual-qa.sh` on the same plugin source: 14 of 14 gates pass, with no magenta pixel, at 279 fps for the age-40 oak. I looked at all 13 captures and saw no defect.
+`scripts/ue-visual-qa.sh` on the same plugin source: 14 of 14 gates pass, with no magenta pixel, at 267 fps for the age-40 oak. I looked at all 13 captures and saw no defect.
 
 ## Found, not changed
 
