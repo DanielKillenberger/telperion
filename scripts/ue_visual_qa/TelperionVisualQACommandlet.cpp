@@ -132,12 +132,14 @@ namespace
         Tree.SetCustomWindContacts({});
         const FVector Pivot = Tree.EvaluateDeformedPointLocal(0, Rest);
         int32 Samples = 0;
-        for (int32 Sweep = 0; Sweep < 3 * 16; ++Sweep)
+        for (int32 Sweep = 0; Sweep < 9 * 16; ++Sweep)
         {
             const int32 Rate = Sweep % 16;
             // Both shoulders and the push axis. A fixed transverse bias
             // cancels the radial normal on the opposite shoulder.
-            const double Offset = Sweep < 16 ? 18.0 : Sweep < 32 ? -19.5 : 0.0;
+            const int32 Track = (Sweep / 16) % 3;
+            const int32 Angle = Sweep / 48;
+            const double Offset = Track == 0 ? 18.0 : Track == 1 ? -19.5 : 0.0;
             const double Step = Rate ? Rate : 6.8;
             for (int32 Phase = 0; Phase < 4; ++Phase)
             {
@@ -152,7 +154,8 @@ namespace
                     TelperionContact Contact{};
                     TelperionCoords::PositionToTelperion(Center, Contact.center);
                     Contact.radius = 0.88f;
-                    Contact.push[2] = 1;
+                    Contact.push[0] = Angle == 0 ? 0 : 1;
+                    Contact.push[2] = Angle == 2 ? 0 : 1;
                     Tree.SetCustomWindContacts({Contact}, {0.35f});
                     const FVector Wood = Tree.EvaluateDeformedPointLocal(0, Rest);
                     const FVector Base = Tree.EvaluateDeformedFoliageVertexLocal(0, Rest, FVector::ZeroVector);
@@ -164,8 +167,8 @@ namespace
                         (Move - LastMove) * (Depth - LastDepth) < -0.001 ||
                         (Frame != 0 && (Wood - Previous).Size() > Step * 3))
                     {
-                        UE_LOG(LogTelperionVisualQA, Error, TEXT("Collider sweep failed speed=%.1f offset=%.1f phase=%d frame=%d clearance=%.5f stretch=%.6f"),
-                            Step, Offset, Phase, Frame, (Wood - Center).Size(), (Tip - Base).Size() / 5);
+                        UE_LOG(LogTelperionVisualQA, Error, TEXT("Collider sweep failed speed=%.1f angle=%d offset=%.1f phase=%d frame=%d clearance=%.5f stretch=%.6f"),
+                            Step, Angle * 45, Offset, Phase, Frame, (Wood - Center).Size(), (Tip - Base).Size() / 5);
                         return false;
                     }
                     LastDepth = Depth;
@@ -189,6 +192,35 @@ namespace
         {
             UE_LOG(LogTelperionVisualQA, Error, TEXT("Overlap failed %s"), *Both.ToString());
             return false;
+        }
+        TelperionContact Bad = A;
+        Bad.radius = 0;
+        Tree.SetCustomWindContacts({Bad}, {0.35f});
+        if (!CheckGpuPivot(Tree, Pivot, Both, 2)) return false;
+        Tree.SetCustomWindContacts({A}, {INFINITY});
+        if (!CheckGpuPivot(Tree, Pivot, Both, 2)) return false;
+
+        // Measure this specimen's padded radius at the center. When the two
+        // transition bands meet, stay near the gap instead of exiting through a pole.
+        Tree.SetCustomWindContacts({});
+        TelperionCoords::PositionToTelperion(Pivot, A.center);
+        Tree.SetCustomWindContacts({A}, {0.35f});
+        const double Radius = (Tree.EvaluateDeformedPointLocal(0, Rest) - Pivot).Size();
+        for (double Gap : {0.2, -0.5})
+        {
+            Tree.SetCustomWindContacts({});
+            const FVector Left = Pivot - FVector(Radius, 0, 0);
+            const FVector Right = Pivot + FVector(Radius + Gap, 0, 0);
+            TelperionCoords::PositionToTelperion(Left, A.center);
+            TelperionCoords::PositionToTelperion(Right, B.center);
+            Tree.SetCustomWindContacts({A, B}, {0.35f, 0.35f});
+            const FVector Pinched = Tree.EvaluateDeformedPointLocal(0, Rest);
+            if ((Pinched - Left).Size() < Radius - 0.001 || (Pinched - Right).Size() < Radius - 0.001 ||
+                (Pinched - Pivot).Size() > 10 || !CheckGpuPivot(Tree, Pivot, Pinched, 2))
+            {
+                UE_LOG(LogTelperionVisualQA, Error, TEXT("Pinched gap %.2f moved %.4f"), Gap, (Pinched - Pivot).Size());
+                return false;
+            }
         }
         Tree.SetCustomWindContacts({});
         if (!CheckGpuPivot(Tree, Pivot, Pivot, 0)) return false;

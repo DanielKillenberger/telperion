@@ -762,21 +762,23 @@ void UTelperionTreeComponent::SetCustomWindContacts(
     {
         return;
     }
-    BeginLiveContacts();
-    for (int32 i = 0; i < Contacts.Num(); ++i)
+    // Reject the whole batch before replacing either snapshot.
+    for (int32 i = 0; i < FMath::Min(Contacts.Num(), PhysicalRadiiMeters.Num()); ++i)
     {
-        const float PhysR = (i < PhysicalRadiiMeters.Num() && PhysicalRadiiMeters[i] > 0.0f)
-            ? PhysicalRadiiMeters[i]
-            : 0.0f;
-        if (PhysR > 0.0f)
+        if (!FMath::IsFinite(PhysicalRadiiMeters[i] * TelperionCoords::MetersToCm)) return;
+    }
+    if (telperion_wind_set_contacts(Solver.Get(), Contacts.GetData(), static_cast<uint32>(Contacts.Num())) != TELPERION_OK)
+    {
+        return;
+    }
+    BeginLiveContacts();
+    for (int32 i = 0; i < FMath::Min(Contacts.Num(), PhysicalRadiiMeters.Num()); ++i)
+    {
+        if (PhysicalRadiiMeters[i] > 0.0f)
         {
-            AddLiveCollider(Contacts[i], PhysR, -1LL - i);
+            AddLiveCollider(Contacts[i], PhysicalRadiiMeters[i], -1LL - i);
         }
     }
-    telperion_wind_set_contacts(
-        Solver.Get(),
-        Contacts.Num() > 0 ? Contacts.GetData() : nullptr,
-        static_cast<uint32>(Contacts.Num()));
     // Hold caller-supplied contacts across the next TickComponent step so GatherActorContacts()
     // or disabled-actor clearing never overwrites them before telperion_wind_step consumes them.
     bHasPendingCustomContacts = true;
@@ -824,20 +826,25 @@ FVector UTelperionTreeComponent::ClearPivot(const FVector& Point) const
 {
     if (LiveColliders.IsEmpty()) return Point;
     FVector3f P(Point);
+    FVector3f LastCenter = P;
     for (const FLiveCollider& Cl : LiveColliders)
     {
         const float Radius = TelperionContactMath::TelperionProjectionRadius(Cl.Radius + BladeReachCm, LiveColliders.Num());
+        const FVector3f Before = P;
         P = TelperionContactMath::TelperionClearance(P, Cl.Center, Radius, Cl.Push, Cl.Travel);
+        if (P != Before) LastCenter = Cl.Center;
     }
     if (LiveColliders.Num() > 1)
     {
-        const FVector3f Ray = (P - FVector3f(Point)).GetSafeNormal(1e-8f, LiveColliders[0].Push);
+        FVector3f Ray = FVector3f::ZeroVector;
         for (int32 Pass = 0; Pass < LiveColliders.Num(); ++Pass)
         {
             const FVector3f Before = P;
             for (const FLiveCollider& Cl : LiveColliders)
             {
-                P = TelperionContactMath::TelperionExit(P, Cl.Center, Cl.Radius + BladeReachCm, Ray);
+                const float Radius = Cl.Radius + BladeReachCm;
+                Ray = TelperionContactMath::TelperionExitRay(Ray, P, FVector3f(Point), Cl.Center, LastCenter, Radius);
+                P = TelperionContactMath::TelperionExit(P, Cl.Center, Radius, Ray);
             }
             if (P == Before) break;
         }

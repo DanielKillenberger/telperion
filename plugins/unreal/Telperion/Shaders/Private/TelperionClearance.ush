@@ -25,7 +25,12 @@ float3 TelperionClearance(float3 pointUE, float3 centerUE, float radiusCm, float
     float strength = length(sweep);
     float w = min(1.0f, strength * 3.0f);
     w = w * w * (3.0f - 2.0f * w);
-    float3 side = shoulder * (1.0f - w) + sweep * (w / max(strength, 0.0001f));
+    // A lateral push opposing this shoulder would reverse the normal
+    // mid-stroke. Use it only for alignment or to break a centerline tie.
+    float3 directed = sweep / max(strength, 0.0001f);
+    if (span <= 0.001f && strength > 0.0001f) shoulder = directed;
+    w *= max(0.0f, dot(shoulder, directed));
+    float3 side = shoulder * (1.0f - w) + directed * w;
     float inward = max(0.0f, depth);
     float3 outward = gap + side * (inward * inward / radiusCm);
     float n = length(outward);
@@ -37,6 +42,22 @@ float3 TelperionClearance(float3 pointUE, float3 centerUE, float radiusCm, float
 float TelperionProjectionRadius(float radiusCm, int count)
 {
     return count > 1 ? radiusCm + 0.001f : radiusCm;
+}
+
+// Fix the direction at the first re-entry. If the net displacement would
+// cross the first sphere, leave through the nearest rim of the pair instead.
+float3 TelperionExitRay(float3 ray, float3 pointUE, float3 startPt, float3 centerUE, float3 lastCenter, float radiusCm)
+{
+    float3 gap = pointUE - centerUE;
+    if (dot(ray, ray) > 0.0f || dot(gap, gap) >= radiusCm * radiusCm) return ray;
+    float3 move = pointUE - startPt;
+    if (dot(move, gap) >= 0.0f && dot(move, move) > 1e-8f) return normalize(move);
+    float3 axis = lastCenter - centerUE;
+    if (dot(axis, axis) <= 1e-8f) return dot(gap, gap) > 1e-8f ? normalize(gap) : float3(0, 0, 1);
+    axis = normalize(axis);
+    float3 rim = gap - axis * dot(gap, axis);
+    float3 up = abs(dot(axis, float3(0, 0, 1))) < 0.95f ? float3(0, 0, 1) : float3(0, 1, 0);
+    return dot(rim, rim) > 1e-6f ? normalize(rim) : normalize(cross(axis, up));
 }
 
 // A later sphere may push a point back inside an earlier one. Continue on
@@ -56,23 +77,26 @@ float3 TelperionClearPivot(float3 clearPt, Texture2D PoseTex, SamplerState PoseT
 {
     uint live = (uint)(LiveCount + 0.5);
     float3 startPt = clearPt;
+    float3 lastCenter = clearPt;
     [loop] for (uint i = 0; i < live; ++i) {
         float u = (8.5 + i) / PoseTexWidth;
         float4 sphere = PoseTex.SampleLevel(PoseTexSampler, float2(u, 0.75), 0);
         float4 axis = PoseTex.SampleLevel(PoseTexSampler, float2(u, 0.85), 0);
         float3 travel = PoseTex.SampleLevel(PoseTexSampler, float2(u, 0.95), 0).xyz;
         float radius = TelperionProjectionRadius(sphere.w + axis.w, int(live));
+        float3 prior = clearPt;
         clearPt = TelperionClearance(clearPt, sphere.xyz, radius, axis.xyz, travel);
+        if (any(clearPt != prior)) lastCenter = sphere.xyz;
     }
     if (live > 1u) {
-        float3 ray = clearPt - startPt;
-        ray = dot(ray, ray) < 1e-8 ? PoseTex.SampleLevel(PoseTexSampler, float2(8.5 / PoseTexWidth, 0.85), 0).xyz : normalize(ray);
+        float3 ray = float3(0, 0, 0);
         [loop] for (uint passIndex = 0; passIndex < live; ++passIndex) {
             float3 before = clearPt;
             [loop] for (uint j = 0; j < live; ++j) {
                 float u = (8.5 + j) / PoseTexWidth;
                 float4 sphere = PoseTex.SampleLevel(PoseTexSampler, float2(u, 0.75), 0);
                 float pad = PoseTex.SampleLevel(PoseTexSampler, float2(u, 0.85), 0).w;
+                ray = TelperionExitRay(ray, clearPt, startPt, sphere.xyz, lastCenter, sphere.w + pad);
                 clearPt = TelperionExit(clearPt, sphere.xyz, sphere.w + pad, ray);
             }
             if (all(before == clearPt)) break;
