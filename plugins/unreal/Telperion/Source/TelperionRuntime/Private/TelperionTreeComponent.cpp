@@ -18,6 +18,7 @@
 #include "StaticMeshResources.h"
 #include "TelperionCoords.h"
 #include "TelperionDefaultMaterials.h"
+#include "TelperionGrowthTransition.h"
 #include "TelperionRuntimeModule.h"
 #include "TelperionSubsystem.h"
 #include "TelperionTreeActor.h"
@@ -346,13 +347,13 @@ void UTelperionTreeComponent::ApplyWpoDistanceSettings()
     {
         WoodStaticMeshComponent->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
         WoodStaticMeshComponent->bEvaluateWorldPositionOffsetInRayTracing = bEvaluateWpoInRayTracing && !bUseCpuPoseFallback;
-        WoodStaticMeshComponent->WorldPositionOffsetDisableDistance = WpoDist;
+        WoodStaticMeshComponent->WorldPositionOffsetDisableDistance = bGrowthTransitionActive ? 0 : WpoDist;
     }
     if (LeafInstances)
     {
         LeafInstances->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
         LeafInstances->bEvaluateWorldPositionOffsetInRayTracing = bEvaluateWpoInRayTracing && !bUseCpuPoseFallback;
-        LeafInstances->WorldPositionOffsetDisableDistance = bPartialLeafScale ? 0 : WpoDist;
+        LeafInstances->WorldPositionOffsetDisableDistance = (bPartialLeafScale || bGrowthTransitionActive) ? 0 : WpoDist;
         const bool bMergedRtActive = FoliageRtProxyComponent && FoliageRtProxyComponent->GetStaticMesh() != nullptr;
         LeafInstances->bVisibleInRayTracing = !bMergedRtActive;
         // When HWRT ray-traced shadows are active alongside the merged opaque canopy proxy,
@@ -682,6 +683,7 @@ bool UTelperionTreeComponent::InitializeEmptySession(const FString& InPresetId, 
         return false;
     }
     Session.Reset(RawSession);
+    MeshAge = 0;
     Mesh.Reset();
     Solver.Reset();
     IncludedLimbs.Empty();
@@ -733,6 +735,17 @@ bool UTelperionTreeComponent::GetCrownSummary(TelperionCrownSummary& OutSummary)
         return false;
     }
     return telperion_session_crown_summary(Session.Get(), &OutSummary) == TELPERION_OK;
+}
+
+void UTelperionTreeComponent::SetGrowthProgress(float Progress)
+{
+    if (!bGrowthTransitionActive || !FMath::IsFinite(Progress)) return;
+    const float Fold = bEnableIntraYearGrowthTransition ? 1.f - FMath::Clamp(Progress, 0.f, 1.f) : 0.f;
+    if (Fold == GrowthFold) return;
+    GrowthFold = Fold;
+    LastBoundSeasonLeaf.B = Fold;
+    if (LeafMID) LeafMID->SetVectorParameterByIndex(GrowthLeafIndex, LastBoundSeasonLeaf);
+    if (BarkMID) BarkMID->SetScalarParameterByIndex(GrowthBarkIndex, Fold);
 }
 
 bool UTelperionTreeComponent::FinalizeGrowthMesh(bool bFastGrowthStep)
@@ -910,6 +923,7 @@ bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Para
         return false;
     }
     Session.Reset(RawSession);
+    MeshAge = 0;
     IncludedLimbs.Empty();
     bIsDetachedPiece = false;
     bHasCutPartition = false;
@@ -945,7 +959,13 @@ bool UTelperionTreeComponent::RebuildMeshAndSolver(bool bPreserveDamage, bool bF
         UE_LOG(LogTelperion, Error, TEXT("telperion_session_build_seasonal_mesh failed: %s"), *FTelperionSession::LastError());
         return false;
     }
+    FTelperionGrowthTransition Transition;
+    const bool bAnimate = bEnableIntraYearGrowthTransition && bPreserveDamage && Mesh.IsValid()
+        && MeshAge > 0 && CommittedAge == MeshAge + 1 && bUseStaticMeshWood && !bUseCpuPoseFallback
+        && !bIsDetachedPiece && !bHasCutPartition && IncludedLimbs.IsEmpty()
+        && Transition.Prepare(Mesh.Get(), RawMesh);
     Mesh.Reset(RawMesh);
+    MeshAge = CommittedAge;
 
     TelperionSeasonState SeasonState{};
     if (telperion_session_season_state(Session.Get(), SeasonAge, &SeasonState) == TELPERION_OK)
@@ -968,7 +988,7 @@ bool UTelperionTreeComponent::RebuildMeshAndSolver(bool bPreserveDamage, bool bF
     RestoreSavedDamage(SavedDamage);
 
     EnsureRenderSubcomponents();
-    PopulateVisualComponentsFromMesh(bFastGrowthStep);
+    PopulateVisualComponentsFromMesh(bFastGrowthStep, bAnimate ? &Transition : nullptr);
     return true;
 }
 
@@ -1122,8 +1142,12 @@ void UTelperionTreeComponent::InitializeDetachedPiece(
     }
 }
 
-void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthStep)
+void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthStep,
+    FTelperionGrowthTransition* Transition)
 {
+    bGrowthTransitionActive = Transition != nullptr;
+    GrowthFold = Transition ? 1.f : 0.f;
+    bSeasonUniformsBound = false;
     const bool bWantStaticWood = bUseStaticMeshWood && !bUseCpuPoseFallback;
     if (!Mesh.IsValid() || (bWantStaticWood ? !WoodStaticMeshComponent : !WoodMesh))
     {
@@ -1143,6 +1167,20 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
     {
         return;
     }
+
+    TelperionWoodGrowthView WoodGrowth{}, CoarseGrowth{};
+    if (Transition)
+    {
+        telperion_mesh_wood_growth(Mesh.Get(), &WoodGrowth);
+        telperion_mesh_wood_coarse_growth(Mesh.Get(), &CoarseGrowth);
+    }
+    auto PackGrowth = [](FStaticMeshBuildVertex& V, const TelperionWoodGrowthView& View, uint32 Index)
+    {
+        const FVector Shift = Index < View.vertex_count
+            ? TelperionCoords::PositionToUE(View.collapse_deltas + 3 * Index) : FVector::ZeroVector;
+        V.UVs[5].Y = float(Shift.X);
+        V.UVs[6] = FVector2f(float(Shift.Y), float(Shift.Z));
+    };
 
     TelperionMaterialInfo MatInfo{};
     if (telperion_mesh_material(Mesh.Get(), &MatInfo) == TELPERION_OK)
@@ -1347,6 +1385,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
                 V.UVs[4] = FVector2f(0.0f, 0.0f);
                 V.UVs[5] = FVector2f(0.0f, 0.0f);
             }
+            PackGrowth(V, WoodGrowth, i);
             DirectWoodVerts.Add(V);
             DirectWoodRadiiM.Add(static_cast<float>(RadiusM));
         }
@@ -1463,6 +1502,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
                         V.UVs[3] = FVector2f(0.0f, 0.0f);
                         V.UVs[4] = FVector2f(0.0f, 0.0f);
                         V.UVs[5] = FVector2f(0.0f, 0.0f);
+                        PackGrowth(V, CoarseGrowth, i);
                         CoarseBaseVerts.Add(V);
                         CoarseBaseRadiiM.Add(CoarseAttrs.radii[i]);
                     }
@@ -1525,7 +1565,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
             this,
             TEXT("TelperionWoodStaticMesh"),
             WoodLods,
-            6,
+            7,
             true,
             true,
             0.0f);
@@ -1617,7 +1657,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
     TArray<float> LeafCustomData;
     TArray<float> FlowerCustomData;
     LeafTransforms.Reserve(static_cast<int32>(Foliage.leaf_count));
-    LeafCustomData.Reserve(static_cast<int32>(Foliage.leaf_count) * 6);
+    LeafCustomData.Reserve(static_cast<int32>(Foliage.leaf_count) * 10);
     FlowerTransforms.Reserve(static_cast<int32>(Foliage.organ_count));
     FlowerCustomData.Reserve(static_cast<int32>(Foliage.organ_count) * 6);
 
@@ -1651,7 +1691,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
         BladeReachCm = FMath::Max(BladeReachCm, static_cast<float>(
             (bIsFlower ? FlowerReach : LeafReach) * RestUETransform.GetMaximumAxisScale()));
         const float InstSkyVis = bHasFoliageAttrs ? FoliageAttrs.sky_visibility[i] : 1.0f;
-        const float WitheredFlag = ((Inst.organ_flag & TELPERION_ORGAN_WITHERED_BIT) != 0 && !bIsFlower) ? 1.0f : 0.0f;
+
 
         if (bIsFlower)
         {
@@ -1679,15 +1719,10 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
         else
         {
             LeafTransforms.Add(RestUETransform);
-            LeafCustomData.Add(static_cast<float>(Inst.limb_id));
-            LeafCustomData.Add(static_cast<float>(RestPivotUE.X));
-            LeafCustomData.Add(static_cast<float>(RestPivotUE.Y));
-            LeafCustomData.Add(static_cast<float>(RestPivotUE.Z));
-            LeafCustomData.Add(InstSkyVis);
-            // A negative sentinel leaves [0,1] for the signed axis seed in the same float.
-            const FVector3f Axis(Inst.transform[4], Inst.transform[5], Inst.transform[6]);
-            const float AxisSeed = FMath::Clamp(0.5f + 0.5f * Axis.GetSafeNormal().X, 0.f, 1.f);
-            LeafCustomData.Add(WitheredFlag > 0.f ? -1.f : AxisSeed);
+            const FTelperionGrowthTransition::FLeaf Leaf{RestUETransform, Inst.limb_id,
+                InstSkyVis, FTelperionGrowthTransition::AxisOf(Inst)};
+            if (Transition) Transition->Match(LeafCustomData, i, Leaf);
+            else FTelperionGrowthTransition::Pack(LeafCustomData, Leaf, 0.f, FVector::ZeroVector);
             if (bUseCpuPoseFallback)
             {
                 FRestFoliageItem Item;
@@ -1705,10 +1740,16 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
         }
     }
 
+    const int32 CurrentLeafCount = LeafTransforms.Num();
+    if (Transition)
+    {
+        Transition->Shed(LeafTransforms, LeafCustomData, telperion_wind_limb_count(Solver.Get()));
+    }
+
     if (LeafInstances)
     {
         LeafInstances->ClearInstances();
-        LeafInstances->SetNumCustomDataFloats(6);
+        LeafInstances->SetNumCustomDataFloats(10);
         // Zero asks UE for a random seed. Keep rebuilds of a tree reproducible.
         LeafInstances->InstancingRandomSeed = Seed == 0 ? 1 : Seed;
         if (LeafTransforms.Num() > 0)
@@ -1726,7 +1767,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
             && bUseMergedFoliageRayTracingProxy
             && !bFastGrowthStep
             && !bUseCpuPoseFallback
-            && LeafTransforms.Num() > 64
+            && CurrentLeafCount > 64
             && LeafInstances->GetStaticMesh() != nullptr;
         if (bBuildMergedRt)
         {
@@ -1738,7 +1779,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
                 const uint32 ElemVCount = CoarseRes.GetNumVertices();
                 const FIndexArrayView ElemIdx = CoarseRes.IndexBuffer.GetArrayView();
                 const int32 ElemICount = ElemIdx.Num();
-                const int32 InstCount = LeafTransforms.Num();
+                const int32 InstCount = CurrentLeafCount;
                 if (ElemVCount > 0u && ElemICount >= 3)
                 {
                     TArray<FVector3f> ElemPos;
@@ -3410,7 +3451,7 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
     // applies leaf expansion/shedding and flower scaling once per instance; keep shader
     // seasonal gating dormant so OpacityMask never runs a second independent shedding draw.
     const FLinearColor LeafSeasonVec = (bHasCachedSeasonState && !bUseCpuPoseFallback)
-        ? FLinearColor(CachedSeasonState.leaf_scale, CachedSeasonState.leaf_keep, 0.0f, 0.0f)
+        ? FLinearColor(CachedSeasonState.leaf_scale, CachedSeasonState.leaf_keep, GrowthFold, 0.0f)
         : FLinearColor(1.0f, 1.0f, 0.0f, 0.0f);
     const FLinearColor FlowerSeasonVec = (bHasCachedSeasonState && !bUseCpuPoseFallback)
         ? FLinearColor(
@@ -3420,6 +3461,10 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
             CachedSeasonState.bloom_stagger)
         : FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
 
+    if (BarkMID && !bSeasonUniformsBound)
+    {
+        BarkMID->InitializeScalarParameterAndGetIndex(TEXT("BarkGrowthFold"), GrowthFold, GrowthBarkIndex);
+    }
     const bool bPhaseChanged = !bSeasonUniformsBound || ColorsDiff(PhaseVec, LastBoundLeafPhase, 1e-3f);
     const bool bLeafSeasonChanged = !bSeasonUniformsBound || ColorsDiff(LeafSeasonVec, LastBoundSeasonLeaf, 1e-3f);
 
@@ -3431,7 +3476,7 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
         }
         if (bLeafSeasonChanged)
         {
-            LeafMID->SetVectorParameterValue(TEXT("SeasonLeafParams"), LeafSeasonVec);
+            LeafMID->InitializeVectorParameterAndGetIndex(TEXT("SeasonLeafParams"), LeafSeasonVec, GrowthLeafIndex);
         }
         if (bPhaseChanged)
         {
@@ -3511,7 +3556,7 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
         const bool bPartialLeafScale = bHasCachedSeasonState
             && CachedSeasonState.leaf_scale > 0.001f
             && CachedSeasonState.leaf_scale < 0.995f;
-        const int32 DesiredLeafWpoDist = bPartialLeafScale ? 0 : WpoDist;
+        const int32 DesiredLeafWpoDist = (bPartialLeafScale || bGrowthTransitionActive) ? 0 : WpoDist;
         if (LeafInstances && LeafInstances->WorldPositionOffsetDisableDistance != DesiredLeafWpoDist)
         {
             LeafInstances->WorldPositionOffsetDisableDistance = DesiredLeafWpoDist;

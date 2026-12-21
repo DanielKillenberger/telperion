@@ -54,10 +54,11 @@ namespace
     const TCHAR* GameDefaultFoliageAssetPath = TEXT("/Game/TelperionDefaults/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage");
     const TCHAR* GameDefaultFoliageRtAssetPath = TEXT("/Game/TelperionDefaults/M_TelperionDefaultFoliageRt.M_TelperionDefaultFoliageRt");
 
+    const TCHAR* GrowthUsh = TEXT("/Plugin/Telperion/Private/TelperionGrowth.ush");
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.4f;
-    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.3f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.5f;
+    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.5f;
 
     void FillIdentityPosePixels(float* OutPixels)
     {
@@ -294,7 +295,9 @@ namespace
         UMaterialExpression* LeafPoseParamsExpr = nullptr,
         UMaterialExpression* SeasonLeafParamsExpr = nullptr,
         UMaterialExpression* SeasonFlowerParamsExpr = nullptr,
-        UMaterialExpression* TreeDistCmExpr = nullptr
+        UMaterialExpression* TreeDistCmExpr = nullptr,
+        UMaterialExpression* GrowthCohort = nullptr,
+        UMaterialExpression* GrowthDelta = nullptr
     )
     {
         auto* TexParam = AddLinearTexParam(Mat, TEXT("LimbPoseTex"), IdentityTex);
@@ -344,6 +347,7 @@ namespace
         WpoExpr->Description = TEXT("TelperionLimbPoseWPO");
         WpoExpr->OutputType = CMOT_Float3;
         WpoExpr->Inputs.Reset();
+        WpoExpr->IncludeFilePaths.Add(GrowthUsh);
 
         // Shared HLSL preamble for cantilever limb pose + exact GPU twig brush-flex (`wind.wgsl::flex_twig`).
         const FString SharedTwigBlock = TEXT(
@@ -460,17 +464,21 @@ namespace
                     "OutExpandedMeshLocalPos = MeshLocalPos;\n"
                     "OutPosedNormalWS = normalize(LeafVertNormalWS);\n"
                     "float TwigDetailGate = (TreeDistCm < 1250.0) ? 1.0 : 0.0;\n"
+                    "float fold = SeasonLeafParams.z;\n"
+                    "float3 bladeOff = LocalPos - LeafPivot;\n"
+                    "if (fold > 0.0001 && IsFlowerOrgan < 0.5 && GrowthCohort >= -0.001) {\n"
+                    "    LeafPivot += GrowthDelta * (GrowthCohort > 0.001 ? TelperionShootFold(fold) : smoothstep(0.0, 1.0, fold));\n"
+                    "}\n"
                     "float3 rel = LeafPivot - RestPivot.xyz;\n"
                     "float proj = dot(rel, DirFlex.xyz);\n"
                     "float s = saturate((DirFlex.w < 0.0 ? LeafPivot.z : proj) * RestPivot.w);\n"))
                 + SharedTwigBlock
                 + FString(TEXT(
                     "float3 defPivot = defPt;\n"
-                    "float3 bladeOff = LocalPos - LeafPivot;\n"
                     "// Zero-rebuild GPU seasonal phenology + single-pass blade pose (shared with BasePass interpolators)\n"
                     "if (IsFlowerOrgan < 0.5) {\n"
                     "    float keepRamp = (SeasonLeafParams.y >= 0.999) ? 1.0 : smoothstep(0.0, 0.05, SeasonLeafParams.y - saturate(LeafInstRand));\n"
-                    "    float seasonScale = SeasonLeafParams.x * keepRamp;\n"
+                    "    float seasonScale = SeasonLeafParams.x * keepRamp * TelperionGrowthScale(GrowthCohort, fold);\n"
                     "    if (seasonScale <= 0.001) {\n"
                     "        return mul(defPivot - LocalPos, GetLocalToWorld3x3(Parameters));\n"
                     "    }\n"
@@ -550,6 +558,8 @@ namespace
             WpoExpr->RebuildOutputs();
             AddCustomIn(WpoExpr, TEXT("LocalPos"), LocalPos, 0);
             AddCustomIn(WpoExpr, TEXT("MeshLocalPos"), MeshLocalPos, 0);
+            AddCustomIn(WpoExpr, TEXT("GrowthCohort"), GrowthCohort, 0);
+            AddCustomIn(WpoExpr, TEXT("GrowthDelta"), GrowthDelta, 0);
             AddCustomIn(WpoExpr, TEXT("LeafPivot"), LeafPivotExpr, 0);
             AddCustomIn(WpoExpr, TEXT("LeafVertNormalWS"), LeafVertNrmWS, 0);
             auto* FrameXY = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
@@ -582,10 +592,17 @@ namespace
             auto* CamRelNoOff = AddExpr<UMaterialExpressionWorldPosition>(Mat);
             CamRelNoOff->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
 
-            // Macro 3D bark silhouette relief is baked into rest-pose LOD0 geometry (Option A),
-            // keeping wood WPO strictly limb-pose + twig-flex + collider clearance (0 ms bark WPO / BLAS refit).
+            auto* UV5 = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
+            UV5->CoordinateIndex = 5;
+            auto* UV6 = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
+            UV6->CoordinateIndex = 6;
+            AddCustomIn(WpoExpr, TEXT("UV5"), UV5, 0);
+            AddCustomIn(WpoExpr, TEXT("UV6"), UV6, 0);
+            AddCustomIn(WpoExpr, TEXT("BarkGrowthFold"), AddScalarParam(Mat, TEXT("BarkGrowthFold"), 0.0f), 0);
             WpoExpr->Code =
                 FString(TEXT(
+                    "float3 rest = LocalPos;\n"
+                    "if (BarkGrowthFold > 0.0001) LocalPos += float3(UV5.y, UV6.xy) * TelperionShootFold(BarkGrowthFold);\n"
                     "float TwigDetailGate = (length(CamRelPosNoOff) < 1250.0 && UV2.x < 0.035) ? 1.0 : 0.0;\n"
                     "float3 rel = LocalPos - RestPivot.xyz;\n"
                     "float proj = dot(rel, DirFlex.xyz);\n"
@@ -598,7 +615,7 @@ namespace
                     "if (Bend.w > 0.0 && LocalPos.z < Bend.w) {\n"
                     "    defPos = lerp(LocalPos, defPos, smoothstep(0.0, Bend.w, LocalPos.z));\n"
                     "}\n"
-                    "return mul(defPos - LocalPos, GetLocalToWorld3x3(Parameters));"));
+                    "return mul(defPos - rest, GetLocalToWorld3x3(Parameters));"));
             AddCustomIn(WpoExpr, TEXT("LocalPos"), LocalPos, 0);
             AddCustomIn(WpoExpr, TEXT("CamRelPosNoOff"), CamRelNoOff, 0);
             AddCustomIn(WpoExpr, TEXT("UV2"), WoodUV2Expr, 0);
@@ -663,7 +680,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     //   UV2 = (radius_m, volumetric_sky_visibility)
     //   UV3 = (parent_along_m * share, parent_radius_m * share) for welded root/branch collars
     //   UV4 = (cos(parent_angle) * share, sin(parent_angle) * share) — periodic wrap-safe circle
-    //   UV5 = (parent_share, 0)
+    //   UV5 = (parent_share, collapse.x), UV6 = collapse.yz (cm)
     auto* UV0 = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
     UV0->CoordinateIndex = 0;
 
@@ -1141,11 +1158,19 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     auto* InstRand = AddExpr<UMaterialExpressionPerInstanceRandom>(Mat);
     auto* TwoSidedSign = AddExpr<UMaterialExpressionTwoSidedSign>(Mat);
 
-    // PerInstanceCustomData layout (6 floats):
+    // PerInstanceCustomData layout (10 floats on leaves, first 6 on flowers):
     //   [0]    = LimbId
     //   [1..3] = RestPivotUE.XYZ (cm)
     //   [4]    = Volumetric 3D sky_visibility in [0, 1]
     //   [5]    = Axis seed [0,1] or -1 for withered
+    //   [6] = signed cohort, [7..9] = pivot shift in cm
+    auto* GrowthCohort = AddExpr<UMaterialExpressionPerInstanceCustomData>(Mat);
+    GrowthCohort->DataIndex = 6u;
+    GrowthCohort->ConstDefaultValue = 0.0f;
+    auto* GrowthDelta = AddExpr<UMaterialExpressionPerInstanceCustomData3Vector>(Mat);
+    GrowthDelta->DataIndex = 7u;
+    GrowthDelta->ConstDefaultValue = FLinearColor::Transparent;
+
     auto* CustomLimbId = AddExpr<UMaterialExpressionPerInstanceCustomData>(Mat);
     CustomLimbId->DataIndex = 0u;
     CustomLimbId->ConstDefaultValue = 0.0f;
@@ -1205,6 +1230,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     LeafMaskExpr->Description = TEXT("TelperionLeafOpacityMask");
     LeafMaskExpr->OutputType = CMOT_Float1;
     LeafMaskExpr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
+    LeafMaskExpr->IncludeFilePaths.Add(GrowthUsh);
     LeafMaskExpr->Code = TEXT(
         "if (IsFlowerOrgan > 0.5) {\n"
         "    if (SeasonFlowerParams.z > 1e-5 && AxisSeed >= -1.5) {\n"
@@ -1223,7 +1249,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "    return 1.0;\n"
         "}\n"
         "float keepMask = (SeasonLeafParams.y >= 0.999) ? 1.0 : smoothstep(0.0, 0.05, SeasonLeafParams.y - saturate(InstRand));\n"
-        "if (SeasonLeafParams.x <= 0.001 || keepMask <= 0.001) { return 0.0; }\n"
+        "if (SeasonLeafParams.x * keepMask * TelperionGrowthScale(GrowthCohort, SeasonLeafParams.z) <= 0.001) { return 0.0; }\n"
         "if (TreeDistCm >= 1250.0) {\n"
         "    if (UV0.x <= 0.0) { return 1.0; }\n"
         "    float2 uv = float2(UV0.x, 0.5 + 0.5 * UV0.y);\n"
@@ -1252,6 +1278,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(LeafMaskExpr, TEXT("LeafAtlasB"), LeafAtlasBParam, 0);
     AddCustomIn(LeafMaskExpr, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
     AddCustomIn(LeafMaskExpr, TEXT("TreeDistCm"), TreeDistCm, 0);
+    AddCustomIn(LeafMaskExpr, TEXT("GrowthCohort"), GrowthCohort, 0);
     AddCustomIn(LeafMaskExpr, TEXT("SeasonLeafParams"), SeasonLeafParams, 5);
     AddCustomIn(LeafMaskExpr, TEXT("SeasonFlowerParams"), SeasonFlowerParams, 5);
     AddCustomIn(LeafMaskExpr, TEXT("AxisSeed"), CustomWithered, 0);
@@ -1276,7 +1303,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         LeafOpticsParams,
         IsFlowerOrgan,
         LeafOpticalExtra, Phase, CustomWithered, CustomSkyVis, LeafPoseParams,
-        SeasonLeafParams, SeasonFlowerParams, TreeDistCm);
+        SeasonLeafParams, SeasonFlowerParams, TreeDistCm, GrowthCohort, GrowthDelta);
     auto* FoliageMeshLocalPosInterp = AddExpr<UMaterialExpressionVertexInterpolator>(Mat);
     auto* PosedNormalInterp = AddExpr<UMaterialExpressionVertexInterpolator>(Mat);
     FoliageMeshLocalPosInterp->Input.Connect(1, WpoExpr);
@@ -1512,12 +1539,16 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     auto* LeafRtMask = AddExpr<UMaterialExpressionCustom>(Mat);
     LeafRtMask->Description = TEXT("TelperionFoliageRayTracingMask");
     LeafRtMask->OutputType = CMOT_Float1;
+    LeafRtMask->IncludeFilePaths.Add(GrowthUsh);
     LeafRtMask->Code = TEXT(
         "if (IsFlowerOrgan > 0.5) { return 1.0; }\n"
+        "if (TelperionGrowthScale(GrowthCohort, SeasonLeafParams.z) <= 0.001) return 0.0;\n"
         "float2 uv = float2(UV0.x, 0.5 + 0.5 * UV0.y);\n"
         "float rawField = LeafAtlasB.SampleLevel(LeafAtlasBSampler, uv, 2.0).z;\n"
         "return step(0.45, rawField);");
     LeafRtMask->Inputs.Reset();
+    AddCustomIn(LeafRtMask, TEXT("GrowthCohort"), GrowthCohort, 0);
+    AddCustomIn(LeafRtMask, TEXT("SeasonLeafParams"), SeasonLeafParams, 5);
     AddCustomIn(LeafRtMask, TEXT("UV0"), UV0, 0);
     AddCustomIn(LeafRtMask, TEXT("LeafAtlasB"), LeafAtlasBParam, 0);
     AddCustomIn(LeafRtMask, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
