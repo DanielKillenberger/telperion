@@ -14,6 +14,8 @@ use telperion_core::wind::{
 
 pub struct TelperionWindSolver {
     inner: WindSolver,
+    /// Reused validation buffer. Invalid batches leave the solver contacts intact.
+    contact_scratch: Vec<Contact>,
     /// Pending fractures kept until `telperion_wind_take_fractures` succeeds with enough capacity.
     fracture_queue: Vec<FractureEvent>,
 }
@@ -178,6 +180,7 @@ pub unsafe extern "C" fn telperion_wind_create(
         solver.set_tree(&m.curve, m.motion_rig, m.bounds, None, None);
         let boxed = Box::new(TelperionWindSolver {
             inner: solver,
+            contact_scratch: Vec::new(),
             fracture_queue: Vec::new(),
         });
         unsafe {
@@ -349,11 +352,12 @@ pub unsafe extern "C" fn telperion_wind_set_contacts(
         } else {
             unsafe { std::slice::from_raw_parts(contacts, count as usize) }
         };
-        let mut parsed = Vec::with_capacity(slice.len());
+        let parsed = &mut s.contact_scratch;
+        parsed.clear();
         for c in slice {
             parsed.push(Contact::new(c.center, c.radius, c.push).map_err(map_core_error)?);
         }
-        s.inner.set_contacts(&parsed);
+        s.inner.set_contacts(parsed);
         Ok(())
     })
 }

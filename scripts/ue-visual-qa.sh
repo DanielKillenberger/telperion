@@ -81,6 +81,9 @@ mkdir -p "$QA_PROJECT_DIR/Config" \
          "$QA_PROJECT_DIR/Plugins/Telperion/Binaries/Linux"
 
 # Sync plugin sources, shaders, config, and packaged materials into the ephemeral project without mutating repo files.
+# Remove the disposable project’s editor-generated defaults so stale graphs
+# cannot hide a missing cooked asset or compile against a newer shader include.
+rm -rf "$QA_PROJECT_DIR/Content/TelperionDefaults"
 rm -rf "$QA_PROJECT_DIR/Plugins/Telperion/Source" \
        "$QA_PROJECT_DIR/Plugins/Telperion/Shaders" \
        "$QA_PROJECT_DIR/Plugins/Telperion/Config" \
@@ -88,6 +91,7 @@ rm -rf "$QA_PROJECT_DIR/Plugins/Telperion/Source" \
 cp -a "$REPO_ROOT/plugins/unreal/Telperion/Telperion.uplugin" "$QA_PROJECT_DIR/Plugins/Telperion/"
 cp -a "$REPO_ROOT/plugins/unreal/Telperion/Config" "$QA_PROJECT_DIR/Plugins/Telperion/"
 cp -a "$REPO_ROOT/plugins/unreal/Telperion/Shaders" "$QA_PROJECT_DIR/Plugins/Telperion/"
+cp "$SCRIPT_DIR/ue_visual_qa/TelperionClearanceTest.usf" "$QA_PROJECT_DIR/Plugins/Telperion/Shaders/Private/"
 if [[ "$RECOOK_DEFAULTS" -eq 1 ]]; then
   mkdir -p "$QA_PROJECT_DIR/Plugins/Telperion/Content/Materials"
 else
@@ -109,7 +113,7 @@ cat > "$QA_PROJECT_DIR/TelperionVisualQA.uproject" <<'EOF'
     {
       "Name": "TelperionVisualQA",
       "Type": "Editor",
-      "LoadingPhase": "Default"
+      "LoadingPhase": "PostConfigInit"
     }
   ],
   "Plugins": [
@@ -128,6 +132,10 @@ r.Shadow.Virtual.Enable=1
 r.DefaultFeature.AutoExposure.ExtendDefaultLuminanceRange=False
 r.DynamicGlobalIlluminationMethod=0
 r.ReflectionMethod=0
+
+[SystemSettings]
+r.Vulkan.DynamicGlobalUBs=0
+r.Vulkan.EnableDefrag=0
 EOF
 
 cat > "$QA_PROJECT_DIR/Source/TelperionVisualQAEditor.Target.cs" <<'EOF'

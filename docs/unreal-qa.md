@@ -29,7 +29,7 @@ What this does:
 
 ### Re-cook Packaged Path B Default Material Assets
 
-Whenever `TelperionDefaultMaterials.cpp` or `Shaders/Private/TelperionMaterialMath.ush` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
+Whenever `TelperionDefaultMaterials.cpp`, `Shaders/Private/TelperionMaterialMath.ush` or `Shaders/Private/TelperionClearance.ush` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
 
 ```bash
 scripts/ue-visual-qa.sh --recook-defaults

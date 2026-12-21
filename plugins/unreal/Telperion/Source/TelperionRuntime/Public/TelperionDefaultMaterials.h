@@ -26,7 +26,7 @@ class TELPERIONRUNTIME_API FTelperionDefaultMaterials
 {
 public:
     /**
-     * 10-row PF_A32B32G32R32F pose texture (width = max(8, NextPow2(PoseCount))):
+     * 10-row PF_A32B32G32R32F pose texture (width covers limbs and 8 + live contacts):
      *   Row 0: RestPivotUE.xyz, InvLenCm
      *   Row 1: DeformedPivotUE.xyz, Gust
      *   Row 2: BaseQuatUE.xyzw
@@ -36,7 +36,8 @@ public:
      *   Row 6: TwigReachCm, TwigRootCm, 0, 0
      *   Row 7 (cols 0..7): TwigImpulseSlot.StartUE.xyz (cm), RadiusCm
      *   Row 8 (cols 0..7): TwigImpulseSlot.SpanUE.xyz (cm), InvSpanLenSqCm
-     *   Row 9 (cols 0..7): TwigImpulseSlot.FlexUE.xyz (rad), PhysClearRadiusCm (0 when idle)
+     *   Row 9 (cols 0..7): TwigImpulseSlot.FlexUE.xyz (rad), unused
+     *   Rows 7..9 (cols 8 onward): center + solid radius cm, push + blade reach cm, travel
      */
     static constexpr int32 PoseTextureRows = 10;
     static constexpr int32 TwigImpulseSlots = 8;

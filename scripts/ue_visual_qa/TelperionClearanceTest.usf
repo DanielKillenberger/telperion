@@ -1,0 +1,15 @@
+#include "/Engine/Public/Platform.ush"
+#include "/Plugin/Telperion/Private/TelperionClearance.ush"
+
+Texture2D Pose;
+SamplerState PoseSampler;
+float Width;
+float Count;
+float3 Pivot;
+RWStructuredBuffer<float4> Result;
+
+[numthreads(1, 1, 1)]
+void Main(uint3 Id : SV_DispatchThreadID)
+{
+    Result[0] = float4(TelperionClearPivot(Pivot, Pose, PoseSampler, Width, Count), 1);
+}
