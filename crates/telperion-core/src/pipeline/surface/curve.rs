@@ -117,6 +117,11 @@ pub struct Curve {
     pub cambial_fluting: f64,
     pub spiral_grain: f64,
     pub furrow_depth: f64,
+    /// Continuous bark-relief gating parameters for close-up 3D macro silhouette
+    /// subdivision and legacy furrow handoff:
+    /// `[young_furrow_gated, mature_furrow_gated, mature_radius, mature_span, upper_bark_height, upper_bark_span]`.
+    /// All zeros when bark relief is ineligible (smooth/papery/non-woody).
+    pub bark_relief: [f32; 6],
     pub flute_seed: u32,
     pub height: f64,
 }
@@ -155,6 +160,7 @@ pub(crate) fn rows(height: f64, params: &SurfaceParams, extra: SurfaceExtra) -> 
         cambial_fluting: params.cambial_fluting,
         spiral_grain: params.spiral_grain,
         furrow_depth: extra.furrow_depth,
+        bark_relief: extra.bark_relief,
         flute_seed: extra.seed,
         height: height.max(1e-6),
         ..Curve::default()
@@ -342,6 +348,12 @@ pub(crate) fn traced_with_extra(
         .iter()
         .enumerate()
         .filter_map(|(i, &id)| at.bearer(id).map(|_| i));
+    let primary_roots = order.iter().enumerate().filter_map(|(i, &id)| {
+        (id >= paths.runs.len()
+            && tree.roots[id - paths.runs.len()].parent.is_none()
+            && at.bearer(id).is_none())
+        .then_some(i)
+    });
     out.prepare_fillets(
         paths
             .runs
@@ -355,7 +367,8 @@ pub(crate) fn traced_with_extra(
                     && !tree.is_basal_reiter(paths.nodes[path.start + 1]))
                 .then_some(k as usize)
             })
-            .chain(aerial),
+            .chain(aerial)
+            .chain(primary_roots),
     );
     // A mature exit can be free of healed wounds. Carry its own
     // storage fraction in the previously reserved contact word.
@@ -371,6 +384,9 @@ pub(crate) fn traced_with_extra(
                     .get(b.node as usize)
                     .copied()
                     .unwrap_or_default();
+                continue;
+            }
+            if order[run] >= paths.runs.len() {
                 continue;
             }
             let path = &paths.runs[order[run]];
@@ -647,10 +663,56 @@ impl Curve {
     pub(crate) fn surface_extra(&self) -> SurfaceExtra {
         SurfaceExtra {
             furrow_depth: self.furrow_depth,
+            bark_relief: self.bark_relief,
             seed: self.flute_seed,
             min_sides: 0,
             max_sides: None,
         }
+    }
+
+    /// True when `run` is a primary surface root exiting directly from a trunk run.
+    pub fn is_primary_root(&self, run: &CurveRun) -> bool {
+        run.root
+            && !run.aerial
+            && self
+                .runs
+                .get(run.parent as usize)
+                .is_some_and(|parent| parent.trunk)
+    }
+
+    /// True when the tree carries any locally eligible braided bark relief.
+    pub fn has_bark_relief(&self) -> bool {
+        self.bark_relief[0] > 0.14 || self.bark_relief[1] > 0.14
+    }
+
+    /// Continuous local bark-relief gate `[0, 1]` at `(radius, height_y)`,
+    /// matching `bark_age_eval` and UE5 `local_furrow_gate`.
+    pub fn relief_gate_at(&self, radius: f64, y: f64) -> f64 {
+        let [yf, mf, mr, ms, uh, us] = self.bark_relief.map(f64::from);
+        if yf <= 0.14 && mf <= 0.14 {
+            return 0.0;
+        }
+        let r_age = if mr > 0.0 {
+            crate::math::smoothstep(mr, mr + ms.max(1e-6), radius)
+        } else {
+            0.0
+        };
+        let age = if uh > 0.0 {
+            let h_age = 1.0 - crate::math::smoothstep(uh, uh + us.max(1e-6), y.max(0.0));
+            if mr > 0.0 {
+                r_age * h_age
+            } else {
+                h_age
+            }
+        } else {
+            r_age
+        };
+        let furrow = if mr > 0.0 || uh > 0.0 {
+            yf + age * (mf - yf)
+        } else {
+            yf
+        };
+        crate::math::smoothstep(0.14, 0.24, furrow)
     }
 
     /// The run's points.

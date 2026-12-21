@@ -72,3 +72,60 @@ pub(crate) fn root_oval_load(radius: f64, y: f64) -> f64 {
     let ratio = radius / a;
     (ratio * ratio - 1.0).max(0.0)
 }
+
+/// 4-point Gauss-Legendre arc integral `∫_0^upper √(a² cos² t + sin² t) dt` on `[0, π/2]`.
+#[inline]
+fn ellipse_gl4(upper: f64, a2: f64) -> f64 {
+    use crate::math::Transcendental;
+    const X: [f64; 4] = [
+        0.069_431_844_202_973_71,
+        0.330_009_478_207_571_87,
+        0.669_990_521_792_428_1,
+        0.930_568_155_797_026_3,
+    ];
+    const W: [f64; 4] = [
+        0.173_927_422_568_726_92,
+        0.326_072_577_431_273_1,
+        0.326_072_577_431_273_1,
+        0.173_927_422_568_726_92,
+    ];
+    let mut sum = 0.0;
+    for k in 0..4 {
+        let (s, c) = (upper * X[k]).sin_cos_fixed();
+        sum += W[k] * (a2 * c * c + s * s).sqrt();
+    }
+    upper * sum
+}
+
+/// Arc-length UV re-parameterization for an elliptical surface-root cross-section
+/// (`scale(θ) = 1 / √(1 + load · around_y²)`). Returns `(arc_angle, perimeter_radius_scale)`
+/// so bark ridges maintain uniform physical width across elliptical root flanks instead of
+/// stretching up to `2.6×`. Bit-identical `(angle, 1.0)` when `load * tilt <= 1e-4`.
+/// Mirrored in `collar.wgsl`.
+#[inline]
+pub(crate) fn ellipse_arc_uv(angle: f64, load: f64, normal_y: f64, binormal_y: f64) -> (f64, f64) {
+    use crate::math::Transcendental;
+    let tilt = normal_y * normal_y + binormal_y * binormal_y;
+    let e2 = load * tilt;
+    if e2 <= 1e-4 {
+        return (angle, 1.0);
+    }
+    let a2 = 1.0 / (1.0 + e2);
+    let a = a2.sqrt();
+    let phi_up = binormal_y.atan2_fixed(normal_y);
+    let phi = angle - phi_up;
+    let (sp, cp) = phi.sin_cos_fixed();
+    let u = sp.atan2_fixed(a * cp);
+    let half_pi = std::f64::consts::FRAC_PI_2;
+    let pi = std::f64::consts::PI;
+    let total_q = ellipse_gl4(half_pi, a2);
+    let abs_u = u.abs();
+    let arc_abs = if abs_u <= half_pi {
+        half_pi * (ellipse_gl4(abs_u, a2) / total_q.max(1e-9))
+    } else {
+        pi - half_pi * (ellipse_gl4((pi - abs_u).max(0.0), a2) / total_q.max(1e-9))
+    };
+    let arc_phi = if u < 0.0 { -arc_abs } else { arc_abs };
+    let perim_scale = (4.0 * total_q) / std::f64::consts::TAU;
+    (phi_up + arc_phi, perim_scale)
+}

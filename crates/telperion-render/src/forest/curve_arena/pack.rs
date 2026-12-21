@@ -33,6 +33,7 @@ const FLAG_FINE_TWIG: u32 = 4;
 pub(super) const FLAG_SURFACE_ROOT: u32 = 8;
 const FLAG_AERIAL: u32 = 128;
 pub(in crate::forest) const FLAG_TRUNK_COLLARS: u32 = 16;
+const FLAG_RELIEF_RUN: u32 = 0x8000_0000;
 const MAX_LOCAL_LIMB: u32 = 0x00FF_FFFF;
 
 /// Location of one tree's curve segments inside a `ForestCurveArena` page.
@@ -350,6 +351,9 @@ pub(crate) fn pack_tree_curve(
                 flags |= FLAG_AERIAL;
             }
         }
+        if curve.has_bark_relief() && (run.trunk || curve.is_primary_root(run)) {
+            flags |= FLAG_RELIEF_RUN;
+        }
         flags |= directory.add(segments.len(), kept.len() - 1, sites, fillet);
         for k in 0..(kept.len() - 1) as u32 {
             segments.push(CurveSegmentGpu {
@@ -475,6 +479,9 @@ fn pack_full_curve(
 
         if is_fine {
             flags |= FLAG_FINE_TWIG;
+        }
+        if curve.has_bark_relief() && (run.trunk || curve.is_primary_root(run)) {
+            flags |= FLAG_RELIEF_RUN;
         }
         flags |= directory.add(segments.len(), kept.len() - 1, sites, fillet);
         // Detail is private. A continuing axis still needs a closed

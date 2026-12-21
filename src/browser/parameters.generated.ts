@@ -441,6 +441,14 @@ export interface Family {
     peelGreen: number;
     /** The blue channel of `peel_red`. */
     peelBlue: number;
+    /** Linear red reflectance of exposed inner periderm/cork tissue along deep unweathered fissure walls and fresh cross-cracks. */
+    innerBarkRed: number;
+    /** Linear green reflectance of exposed inner periderm/cork tissue. */
+    innerBarkGreen: number;
+    /** Linear blue reflectance of exposed inner periderm/cork tissue. */
+    innerBarkBlue: number;
+    /** How strongly deep unweathered fissure walls and fresh cross-cracks expose inner periderm/cork tissue; zero leaves inner stratification dormant. */
+    innerBarkExposure: number;
     /** Propensity for successive shedding to reveal tissue of different ages. */
     exfoliation: number;
     /** Red reflectance of exposed bark during early oxidation. */
@@ -1191,6 +1199,10 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/material/peelRed", label: "peel red", kind: "real", optional: false, meaning: "The inner bark a peeled strip leaves showing, a linear reflectance like the bark's.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`peelCurl` or `ridgeScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/peelGreen", label: "peel green", kind: "real", optional: false, meaning: "The green channel of `peel_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`peelCurl` or `ridgeScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/peelBlue", label: "peel blue", kind: "real", optional: false, meaning: "The blue channel of `peel_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`peelCurl` or `ridgeScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/material/innerBarkRed", label: "inner bark red", kind: "real", optional: false, meaning: "Linear red reflectance of exposed inner periderm/cork tissue along deep unweathered fissure walls and fresh cross-cracks.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`innerBarkExposure` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
+  { path: "/material/innerBarkGreen", label: "inner bark green", kind: "real", optional: false, meaning: "Linear green reflectance of exposed inner periderm/cork tissue.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`innerBarkExposure` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
+  { path: "/material/innerBarkBlue", label: "inner bark blue", kind: "real", optional: false, meaning: "Linear blue reflectance of exposed inner periderm/cork tissue.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`innerBarkExposure` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
+  { path: "/material/innerBarkExposure", label: "inner bark exposure", kind: "real", optional: false, meaning: "How strongly deep unweathered fissure walls and fresh cross-cracks expose inner periderm/cork tissue; zero leaves inner stratification dormant.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/exfoliation", label: "exfoliation", kind: "real", optional: false, meaning: "Propensity for successive shedding to reveal tissue of different ages.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
   { path: "/material/peelEarlyRed", label: "peel early red", kind: "real", optional: false, meaning: "Red reflectance of exposed bark during early oxidation.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
   { path: "/material/peelEarlyGreen", label: "peel early green", kind: "real", optional: false, meaning: "Green reflectance of exposed bark during early oxidation.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
@@ -1428,5 +1440,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "cd812c9e01fafca3";
+export const PARAMETERS_REVISION = "cdffc5a4c38f3929";
 export const CORE_VERSION = "0.1.0";

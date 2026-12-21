@@ -148,6 +148,7 @@ struct Uniforms {
     shedding: [[f32; 4]; 4],
     wind_frame: [f32; 4],
     leaf_pose: [f32; 4],
+    inner_bark: [f32; 4],
 }
 
 /// The room and the light every pipeline draws under. Owns the one uniform

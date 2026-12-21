@@ -2116,6 +2116,45 @@ The blue channel of `peel_red`.
 - dormant: `peelCurl` or `ridgeScale` zero
 - blend: linear; tuning: `material_peel_blue` (the blue in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/material/innerBarkRed`
+
+Linear red reflectance of exposed inner periderm/cork tissue along deep unweathered fissure walls and fresh cross-cracks.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 127, as invalid input `inner bark red`
+- dormant: `innerBarkExposure` zero
+- blend: linear; tuning: `material_inner_bark_red` (the red in the inner periderm exposed along deep fissure walls), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/innerBarkGreen`
+
+Linear green reflectance of exposed inner periderm/cork tissue.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 128, as invalid input `inner bark green`
+- dormant: `innerBarkExposure` zero
+- blend: linear; tuning: `material_inner_bark_green` (the green in the inner periderm exposed along deep fissure walls), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/innerBarkBlue`
+
+Linear blue reflectance of exposed inner periderm/cork tissue.
+
+- real, reflectance, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 129, as invalid input `inner bark blue`
+- dormant: `innerBarkExposure` zero
+- blend: linear; tuning: `material_inner_bark_blue` (the blue in the inner periderm exposed along deep fissure walls), window its bounds (validated bound), steps 0.1 and 0.2
+
+### `/material/innerBarkExposure`
+
+How strongly deep unweathered fissure walls and fresh cross-cracks expose inner periderm/cork tissue; zero leaves inner stratification dormant.
+
+- real, -, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 130, as invalid input `inner bark exposure`
+- blend: linear; tuning: `material_inner_bark_exposure` (how strongly deep fissure walls reveal inner periderm tissue), window its bounds (validated bound), steps 0.15 and 0.3
+
 ### `/material/exfoliation`
 
 Propensity for successive shedding to reveal tissue of different ages.

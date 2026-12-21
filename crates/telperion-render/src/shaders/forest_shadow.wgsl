@@ -6,6 +6,7 @@ struct ForestLight {
     matrix: mat4x4<f32>,
     caster: vec4<f32>, // x = near flag (foliage) or detail texel width (wood), y = wind strength, or < 0 in a calm pass following a contact's push, z = max_scale, w = is_detail (> 0.5)
     centre: vec4<f32>, // xyz = surface centre, w = first connector vertex
+    eye: vec4<f32>,    // xyz = camera world pos, w > 0.5 when bark displacement active
 };
 
 struct ForestTreeGpu {
@@ -22,6 +23,8 @@ struct ForestTreeGpu {
     fell: vec4<f32>,
     base_min_scale: vec4f,
     base_ext_scale: vec4f,
+    bark_relief_a: vec4<f32>,
+    bark_relief_b: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> light: ForestLight;
@@ -37,7 +40,7 @@ fn twig_slot(k: u32) -> mat3x4<f32> {
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
 // ForestMaterialGpu also supplies thickness (row 9.x) and form (row 21.z)
 // in addition to the atlas layer used for cutouts.
-struct CasterMaterial { rows: array<vec4f,23>, layers: vec4u, shedding: array<vec4f,4> }
+struct CasterMaterial { rows: array<vec4f,23>, layers: vec4u, shedding: array<vec4f,4>, inner_bark: vec4f }
 @group(1) @binding(1) var<storage,read> caster_materials: array<CasterMaterial>;
 @group(1) @binding(2) var<storage, read> limbs: array<LimbPose>;
 
@@ -66,10 +69,62 @@ fn caster_meta(tree: ForestTreeGpu) -> vec3f {
     return vec3f(tree.wind_meta.xy, select(blend, blend * tree.shadow_meta.x, blend > 0.0));
 }
 
+@group(3) @binding(4) var bark_atlas_a: texture_2d_array<f32>;
+@group(3) @binding(8) var bark_repeat: sampler;
+
+fn forest_shadow_displace_chart(
+    world_pos: vec3<f32>,
+    world_nrm: vec3<f32>,
+    rest_y: f32,
+    v: vec3<f32>,
+    mat: CasterMaterial,
+    papery_gate: f32,
+) -> vec3<f32> {
+    let r = v.z;
+    let ridge = mat.rows[16].x;
+    if (r <= max(ridge, 0.025) || ridge <= 0.004) {
+        return world_pos;
+    }
+    let dist = length(light.eye.xyz - world_pos);
+    let near_hi = clamp(r * 10.0, 2.35, 9.0);
+    if (dist >= near_hi || dist <= 0.08) {
+        return world_pos;
+    }
+    let age_v = bark_age_eval(
+        r,
+        max(rest_y, 0.0),
+        mat.rows[3].w,
+        mat.rows[4].x,
+        mat.rows[21].x,
+        mat.rows[21].y,
+    );
+    let furrow_v = mix(mat.rows[4].w, mat.rows[16].z, age_v) * papery_gate;
+    if (furrow_v <= 0.14) {
+        return world_pos;
+    }
+    let circle = vec2f(cos(v.y), sin(v.y));
+    let flow = bark_relief(r, ridge) * smoothstep(0.012, 0.032, ridge) * papery_gate;
+    let uv = bark_coords_collar(circle, v.x, r, ridge, flow);
+    let w = bark_blend(circle);
+    let lod = mix(1.4, 2.4, smoothstep(0.5, near_hi, dist));
+    let layer = i32(mat.layers.x);
+    var h = 0.0;
+    if (w < 1.0) { h = textureSampleLevel(bark_atlas_a, bark_repeat, uv.xy, layer, lod).z; }
+    if (w > 0.0) { h = mix(h, textureSampleLevel(bark_atlas_a, bark_repeat, uv.zw, layer, lod).z, w); }
+    let disp = bark_displacement_offset(h - 128.0 / 255.0, r, ridge, furrow_v, dist);
+    if (abs(disp) <= 1e-6) {
+        return world_pos;
+    }
+    var moved = world_pos + world_nrm * disp;
+    if (world_pos.y >= 0.0 && moved.y < 0.0) { moved.y = 0.0; }
+    return moved;
+}
+
 @vertex
 fn wood(
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
+    @location(2) raw_coord: vec2<f32>,
     @location(3) radius_word: f32,
     @location(4) limb: u32,
     @location(5) local_limb: u32,
@@ -78,7 +133,8 @@ fn wood(
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     // The resident wood remains intact. Only the shared curve overlay
     // grows radially, weighted by how much of a light texel it resolves.
-    let radius = wood_radius(radius_word);
+    let charts = bark_charts(raw_coord, radius_word);
+    let radius = charts.child.z;
     var rest = position;
     let slot = carving_slot(tree_id);
     if (slot != CARVING_NONE) { rest += normal * carved_offset(slot, position, radius); }
@@ -92,15 +148,42 @@ fn wood(
         rest -= normal * radius * (1.0 - resolved * detail);
     }
     var local_pos = rest;
+    var local_nrm = normal;
     if (fell_turns(position.y, local_limb, tree.fell)) {
         local_pos = fell_point(rest, tree.fell);
+        local_nrm = fell_direction(normal, tree.fell);
     } else if (moving_caster(tree)) {
-        local_pos = forest_wind(rest, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
+        let xform = forest_wind(rest, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
             tree.sin_cos_mat_h.w, tree.wind_sway.xyw, caster_meta(tree),
-            local_limb & 0xFFFFu, select(BASE_OWNER, CURVE_OWNER, light.caster.x > 0.0), false).pos;
+            local_limb & 0xFFFFu, select(BASE_OWNER, CURVE_OWNER, light.caster.x > 0.0), false);
+        local_pos = xform.pos;
+        local_nrm = qrot(xform.rot, normal);
     }
-    let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
+    var world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;
+    let max_rad = max(radius, charts.parent.z);
+    let near_hi = clamp(max_rad * 10.0, 2.35, 9.0);
+    let eye_delta = light.eye.xyz - world_pos;
+    if (light.eye.w > 0.5 && radius > 0.0 && max_rad > 0.025 && dot(eye_delta, eye_delta) < near_hi * near_hi) {
+        let cut_fade = select(
+            1.0,
+            smoothstep(0.005, 0.08, abs(position.y - tree.fell.w)),
+            tree.fell.w > 0.0,
+        );
+        if (cut_fade > 0.0) {
+            let mat = caster_materials[u32(tree.sin_cos_mat_h.z + 0.5)];
+            let papery_gate = tree.bark_relief_b.z;
+            if (papery_gate > 0.0) {
+                let world_nrm = normalize(shadow_rotate_y(local_nrm, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y));
+                var moved = forest_shadow_displace_chart(world_pos, world_nrm, position.y, charts.child, mat, papery_gate);
+                if (charts.share > 0.0) {
+                    let parent_moved = forest_shadow_displace_chart(world_pos, world_nrm, position.y, charts.parent, mat, papery_gate);
+                    moved = mix(moved, parent_moved, charts.share);
+                }
+                world_pos = mix(world_pos, moved, cut_fade);
+            }
+        }
+    }
     return light.matrix * vec4<f32>(world_pos, 1.0);
 }
 

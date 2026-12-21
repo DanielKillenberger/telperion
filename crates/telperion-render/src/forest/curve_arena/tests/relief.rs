@@ -304,6 +304,79 @@ fn aerial_round_section_matches_analytic_cpu_profile_on_forest_device() {
 }
 
 #[test]
+fn elliptical_surface_root_keeps_constant_perimeter_chart_radius_around_ring() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    // Horizontal exposed surface root at y=0.20 with r=0.24 has strong elliptical flattening
+    // (`a = (r - y)/0.6 = 0.0667`, ~3.6:1 aspect ratio, `load_factor > 10`).
+    // Its 3D cross-section must be strongly elliptical while its emitted bark chart radius
+    // equals the constant perimeter-equivalent `base_r * perim_scale` around the entire ring
+    // (never multiplying `oval_scale` twice).
+    let mut curve = synthetic_curve(2, 0.24, false);
+    curve.runs[0].root = true;
+    curve.runs[0].aerial = false;
+    for (i, p) in curve.points.iter_mut().enumerate() {
+        p.centre = Vec3::new(i as f64 - 0.5, 0.20, 0.);
+        p.radius = 0.24;
+        p.along = i as f64;
+        p.normal = Vec3::Y;
+        p.binormal = Vec3::Z;
+    }
+    let raw = vertices(&gpu, &curve);
+    let mut chart_radii = Vec::new();
+    let mut geom_radii = Vec::new();
+    for v in bytemuck::cast_slice::<_, f32>(&raw).chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize) {
+        if v[8] > 0.0 && (v[6] - 0.0).abs() < 1e-4 {
+            chart_radii.push(v[8]);
+            geom_radii.push((v[1] - 0.20).hypot(v[2]));
+        }
+    }
+    assert!(
+        chart_radii.len() >= 8,
+        "expected full ring of elliptical root vertices"
+    );
+    let min_g = geom_radii.iter().copied().fold(f32::INFINITY, f32::min);
+    let max_g = geom_radii.iter().copied().fold(0.0f32, f32::max);
+    assert!(
+        max_g > min_g * 1.5,
+        "fixture must be strongly elliptical (min_g={min_g}, max_g={max_g})"
+    );
+    let min_r = chart_radii.iter().copied().fold(f32::INFINITY, f32::min);
+    let max_r = chart_radii.iter().copied().fold(0.0f32, f32::max);
+    assert!(
+        (max_r - min_r) < 1e-4 && min_r < 0.22,
+        "elliptical root chart radius must stay constant around one ring (min={min_r}, max={max_r})"
+    );
+
+    // Continuity across the circular->elliptical onset (`y = 0.096` for `r = 0.24`):
+    // chart radius must transition smoothly from `0.24` without jumping by the polygon `r_match` factor.
+    let ring_chart_r = |y: f64| -> f32 {
+        let mut c = synthetic_curve(2, 0.24, false);
+        c.runs[0].root = true;
+        c.runs[0].aerial = false;
+        for (i, p) in c.points.iter_mut().enumerate() {
+            p.centre = Vec3::new(i as f64 - 0.5, y, 0.);
+            p.radius = 0.24;
+            p.along = i as f64;
+            p.normal = Vec3::Y;
+            p.binormal = Vec3::Z;
+        }
+        let bytes = vertices(&gpu, &c);
+        bytemuck::cast_slice::<_, f32>(&bytes)
+            .chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize)
+            .find(|v| v[8] > 0.0 && v[6].abs() < 1e-4)
+            .unwrap()[8]
+    };
+    let r_round = ring_chart_r(0.095);
+    let r_onset = ring_chart_r(0.097);
+    assert!(
+        (r_round - 0.24).abs() < 1e-4 && (r_round - r_onset).abs() < 0.002,
+        "surface-root chart radius must stay continuous across elliptical onset (round={r_round}, onset={r_onset})"
+    );
+}
+
+#[test]
 fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         return;

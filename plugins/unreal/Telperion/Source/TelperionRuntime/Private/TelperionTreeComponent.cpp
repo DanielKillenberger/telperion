@@ -1172,6 +1172,13 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
         WoodAttrs.radii != nullptr &&
         WoodAttrs.sky_visibility != nullptr;
 
+    const float* WoodContactsPtr = nullptr;
+    uint32 WoodContactsCount = 0u;
+    const bool bHasWoodContacts =
+        (telperion_mesh_wood_contacts(Mesh.Get(), &WoodContactsPtr, &WoodContactsCount) == TELPERION_OK) &&
+        WoodContactsPtr != nullptr &&
+        WoodContactsCount == Wood.vertex_count;
+
     TelperionFoliageAttributesView FoliageAttrs{};
     const bool bHasFoliageAttrs = (telperion_mesh_foliage_attributes(Mesh.Get(), &FoliageAttrs) == TELPERION_OK) &&
         FoliageAttrs.total_count == Foliage.total_count &&
@@ -1195,9 +1202,10 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
                 LeafPhase[PhaseIdx] = CachedSeasonState.leaf_phase[PhaseIdx];
             }
         }
-        if (telperion_mesh_exfoliation(Mesh.Get(), Shedding) != TELPERION_OK)
+        if (telperion_mesh_exfoliation(Mesh.Get(), Shedding) != TELPERION_OK ||
+            telperion_mesh_inner_bark(Mesh.Get(), InnerBark) != TELPERION_OK)
         {
-            UE_LOG(LogTelperion, Error, TEXT("Could not read bark exfoliation"));
+            UE_LOG(LogTelperion, Error, TEXT("Could not read bark exfoliation or inner periderm"));
             return;
         }
         CachedUnifiedMaterial = UnifiedMat;
@@ -1320,6 +1328,25 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
             V.UVs[0] = FVector2f(Wood.uvs[i * 2 + 0], Wood.uvs[i * 2 + 1]);
             V.UVs[1] = FVector2f(Wood.bark_maturation[i], static_cast<float>(Lid));
             V.UVs[2] = FVector2f(static_cast<float>(RadiusM), static_cast<float>(SkyVis));
+            if (bHasWoodContacts)
+            {
+                const float* C = WoodContactsPtr + i * 4;
+                const float PShare = FMath::Clamp(C[3], 0.0f, 1.0f);
+                float SinA = 0.0f;
+                float CosA = 1.0f;
+                FMath::SinCos(&SinA, &CosA, C[1]);
+                // Share-weighted periodic parent chart: eliminates 0/2pi wrap seams and
+                // prevents fade-out boundary triangles from pulling parent coords toward zero.
+                V.UVs[3] = FVector2f(C[0] * PShare, C[2] * PShare);
+                V.UVs[4] = FVector2f(CosA * PShare, SinA * PShare);
+                V.UVs[5] = FVector2f(PShare, 0.0f);
+            }
+            else
+            {
+                V.UVs[3] = FVector2f(0.0f, 0.0f);
+                V.UVs[4] = FVector2f(0.0f, 0.0f);
+                V.UVs[5] = FVector2f(0.0f, 0.0f);
+            }
             DirectWoodVerts.Add(V);
             DirectWoodRadiiM.Add(static_cast<float>(RadiusM));
         }
@@ -1365,6 +1392,101 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
 
             if (bEnableMultiLodWood && !bFastGrowthStep && bHasWoodAttrs)
             {
+                // When LOD0 carries rest-pose baked macro bark relief, build LOD1/LOD2 from the
+                // un-subdivided coarse wood so mid/far LODs pay zero extra vertices.
+                TArray<FStaticMeshBuildVertex> CoarseBaseVerts;
+                TArray<float> CoarseBaseRadiiM;
+                TArray<uint32> CoarseBaseIndices;
+                const TArray<FStaticMeshBuildVertex>* LodSourceVerts = &DirectWoodVerts;
+                const TArray<float>* LodSourceRadii = &DirectWoodRadiiM;
+                const TArray<uint32>* LodSourceIndices = &DirectWoodIndices;
+
+                TelperionWoodView CoarseWood{};
+                TelperionWoodAttributesView CoarseAttrs{};
+                if (telperion_mesh_wood_coarse(Mesh.Get(), &CoarseWood) == TELPERION_OK
+                    && CoarseWood.vertex_count > 0u
+                    && CoarseWood.index_count >= 3u
+                    && telperion_mesh_wood_coarse_attributes(Mesh.Get(), &CoarseAttrs) == TELPERION_OK
+                    && CoarseAttrs.vertex_count == CoarseWood.vertex_count
+                    && CoarseAttrs.radii != nullptr
+                    && CoarseAttrs.sky_visibility != nullptr)
+                {
+                    TArray<int32> CoarseOldToNew;
+                    CoarseOldToNew.Init(-1, static_cast<int32>(CoarseWood.vertex_count));
+                    CoarseBaseVerts.Reserve(static_cast<int32>(CoarseWood.vertex_count));
+                    CoarseBaseRadiiM.Reserve(static_cast<int32>(CoarseWood.vertex_count));
+                    for (uint32 i = 0; i < CoarseWood.vertex_count; ++i)
+                    {
+                        const uint32 Lid = CoarseWood.limb_ids[i];
+                        if (bFilter && !IncludedLimbs.Contains(Lid))
+                        {
+                            continue;
+                        }
+                        const float PosT[3] = {
+                            CoarseWood.positions[i * 3 + 0],
+                            CoarseWood.positions[i * 3 + 1],
+                            CoarseWood.positions[i * 3 + 2]
+                        };
+                        if (!PassesCutPartition(Lid, PosT))
+                        {
+                            continue;
+                        }
+                        CoarseOldToNew[i] = CoarseBaseVerts.Num();
+                        const float NormT[3] = {
+                            CoarseWood.normals[i * 3 + 0],
+                            CoarseWood.normals[i * 3 + 1],
+                            CoarseWood.normals[i * 3 + 2]
+                        };
+                        const float TanT[3] = {
+                            CoarseWood.tangents[i * 4 + 0],
+                            CoarseWood.tangents[i * 4 + 1],
+                            CoarseWood.tangents[i * 4 + 2]
+                        };
+                        const FVector PosUE = TelperionCoords::PositionToUE(PosT);
+                        const FVector NormUE = TelperionCoords::VectorToUE(NormT).GetSafeNormal();
+                        const FVector TanUE = TelperionCoords::VectorToUE(TanT).GetSafeNormal();
+                        const bool bFlipBitangent = CoarseWood.tangents[i * 4 + 3] > 0.0f;
+                        const FLinearColor LinearCol(
+                            CoarseWood.colors[i * 4 + 0],
+                            CoarseWood.colors[i * 4 + 1],
+                            CoarseWood.colors[i * 4 + 2],
+                            CoarseWood.colors[i * 4 + 3]);
+                        FStaticMeshBuildVertex V{};
+                        V.Position = FVector3f(PosUE);
+                        V.TangentX = FVector3f(TanUE);
+                        V.TangentZ = FVector3f(NormUE);
+                        V.TangentY = FVector3f::CrossProduct(V.TangentZ, V.TangentX).GetSafeNormal() * (bFlipBitangent ? -1.0f : 1.0f);
+                        V.Color = LinearCol.ToFColor(false);
+                        V.UVs[0] = FVector2f(CoarseWood.uvs[i * 2 + 0], CoarseWood.uvs[i * 2 + 1]);
+                        V.UVs[1] = FVector2f(CoarseWood.bark_maturation[i], static_cast<float>(Lid));
+                        V.UVs[2] = FVector2f(CoarseAttrs.radii[i], CoarseAttrs.sky_visibility[i]);
+                        V.UVs[3] = FVector2f(0.0f, 0.0f);
+                        V.UVs[4] = FVector2f(0.0f, 0.0f);
+                        V.UVs[5] = FVector2f(0.0f, 0.0f);
+                        CoarseBaseVerts.Add(V);
+                        CoarseBaseRadiiM.Add(CoarseAttrs.radii[i]);
+                    }
+                    CoarseBaseIndices.Reserve(static_cast<int32>(CoarseWood.index_count));
+                    for (uint32 t = 0; t + 2 < CoarseWood.index_count; t += 3)
+                    {
+                        const int32 A = CoarseOldToNew[CoarseWood.indices[t + 0]];
+                        const int32 B = CoarseOldToNew[CoarseWood.indices[t + 1]];
+                        const int32 C = CoarseOldToNew[CoarseWood.indices[t + 2]];
+                        if (A >= 0 && B >= 0 && C >= 0)
+                        {
+                            CoarseBaseIndices.Add(static_cast<uint32>(A));
+                            CoarseBaseIndices.Add(static_cast<uint32>(B));
+                            CoarseBaseIndices.Add(static_cast<uint32>(C));
+                        }
+                    }
+                    if (CoarseBaseVerts.Num() > 0 && CoarseBaseIndices.Num() >= 3)
+                    {
+                        LodSourceVerts = &CoarseBaseVerts;
+                        LodSourceRadii = &CoarseBaseRadiiM;
+                        LodSourceIndices = &CoarseBaseIndices;
+                    }
+                }
+
                 const float LodRadiiM[2] = { 0.010f, 0.026f };
                 const float LodScreens[2] = { 2.6f, 1.3f };
                 int32 PrevTriIndices = DirectWoodIndices.Num();
@@ -1372,13 +1494,13 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
                 {
                     const float MinR = LodRadiiM[LodStep];
                     TArray<uint32> Filtered;
-                    Filtered.Reserve(PrevTriIndices);
-                    for (int32 t = 0; t + 2 < DirectWoodIndices.Num(); t += 3)
+                    Filtered.Reserve(LodSourceIndices->Num());
+                    for (int32 t = 0; t + 2 < LodSourceIndices->Num(); t += 3)
                     {
-                        const uint32 I0 = DirectWoodIndices[t + 0];
-                        const uint32 I1 = DirectWoodIndices[t + 1];
-                        const uint32 I2 = DirectWoodIndices[t + 2];
-                        const float MaxR = FMath::Max3(DirectWoodRadiiM[I0], DirectWoodRadiiM[I1], DirectWoodRadiiM[I2]);
+                        const uint32 I0 = (*LodSourceIndices)[t + 0];
+                        const uint32 I1 = (*LodSourceIndices)[t + 1];
+                        const uint32 I2 = (*LodSourceIndices)[t + 2];
+                        const float MaxR = FMath::Max3((*LodSourceRadii)[I0], (*LodSourceRadii)[I1], (*LodSourceRadii)[I2]);
                         if (MaxR >= MinR)
                         {
                             Filtered.Add(I0);
@@ -1389,7 +1511,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
                     if (Filtered.Num() >= 36 && Filtered.Num() < (PrevTriIndices * 85) / 100)
                     {
                         FDirectMeshLod CoarseLod;
-                        if (CompactIndexedLod(DirectWoodVerts, Filtered, LodScreens[LodStep], CoarseLod))
+                        if (CompactIndexedLod(*LodSourceVerts, Filtered, LodScreens[LodStep], CoarseLod))
                         {
                             PrevTriIndices = CoarseLod.Indices.Num();
                             WoodLods.Add(MoveTemp(CoarseLod));
@@ -1403,7 +1525,7 @@ void UTelperionTreeComponent::PopulateVisualComponentsFromMesh(bool bFastGrowthS
             this,
             TEXT("TelperionWoodStaticMesh"),
             WoodLods,
-            3,
+            6,
             true,
             true,
             0.0f);
@@ -3443,6 +3565,8 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
                 FLinearColor(U.crest_rgb[0], U.crest_rgb[1], U.crest_rgb[2], U.crest_strength));
             BarkMID->SetVectorParameterValue(TEXT("BarkWeatheringTint"),
                 FLinearColor(U.weathering_rgb[0], U.weathering_rgb[1], U.weathering_rgb[2], U.weathering_strength));
+            BarkMID->SetVectorParameterValue(TEXT("BarkInnerPeriderm"),
+                FLinearColor(InnerBark[0], InnerBark[1], InnerBark[2], InnerBark[3]));
             BarkMID->SetVectorParameterValue(TEXT("BarkOrientationTint"),
                 FLinearColor(U.orientation_rgb[0], U.orientation_rgb[1], U.orientation_rgb[2], U.orientation_strength));
         }

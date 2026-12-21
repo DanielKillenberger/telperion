@@ -16,6 +16,7 @@ struct Cluster {
     first: u32,
     count: u32,
     grounded: bool,
+    relief: bool,
     run_first: u32,
     run_count: u32,
     flags: u32,
@@ -72,7 +73,8 @@ fn cluster(i: u32) -> Cluster {
     let b = i * CLUSTER_WORDS;
     var c: Cluster;
     c.first = clusters[b];
-    c.count = clusters[b + 1u] & 0x7fffffffu;
+    c.count = clusters[b + 1u] & 0x3fffffffu;
+    c.relief = (clusters[b + 1u] & 0x40000000u) != 0u;
     c.grounded = (clusters[b + 1u] & 0x80000000u) != 0u;
     c.run_first = clusters[b + 2u];
     c.run_count = clusters[b + 3u];
@@ -123,7 +125,14 @@ const SPIRAL_SAMPLING: f32 = 9.0;
 const AXIAL_SAMPLING: f32 = 4.5;
 
 fn cambial_weight_and_deriv(radius: f32, is_root: bool) -> vec2<f32> {
-    if (is_root || radius <= CAMBIAL_R_LO) { return vec2<f32>(0.0, 0.0); }
+    if (is_root) {
+        if (radius <= 0.10) { return vec2<f32>(0.0, 0.0); }
+        if (radius >= 0.24) { return vec2<f32>(0.35, 0.0); }
+        let span = 0.24 - 0.10;
+        let t = (radius - 0.10) / span;
+        return vec2<f32>(0.35 * t * t * (3.0 - 2.0 * t), 0.35 * 6.0 * t * (1.0 - t) / span);
+    }
+    if (radius <= CAMBIAL_R_LO) { return vec2<f32>(0.0, 0.0); }
     if (radius >= CAMBIAL_R_HI) { return vec2<f32>(1.0, 0.0); }
     let span = CAMBIAL_R_HI - CAMBIAL_R_LO;
     let t = (radius - CAMBIAL_R_LO) / span;
@@ -263,7 +272,7 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: 
     var winding = shoot_sag(a,b,amp) + hi * phase * phase + select(0.0,6.0*dr,tapered);
     let c_span = CAMBIAL_R_HI - CAMBIAL_R_LO;
     let f_span = FURROW_R_HI - FURROW_R_LO;
-    let c_fade = comps.x > 0.0 && !is_root && hi > CAMBIAL_R_LO && lo < CAMBIAL_R_HI;
+    let c_fade = comps.x > 0.0 && hi > select(CAMBIAL_R_LO, 0.10, is_root) && lo < CAMBIAL_R_HI;
     let f_fade = comps.y > 0.0 && hi > FURROW_R_LO && lo < FURROW_R_HI;
     if (c_fade) {
         winding += 6.0 * CAMBIAL_R_HI * comps.x * (dr / c_span) * (dr / c_span);
@@ -368,6 +377,7 @@ const QUAD: u32 = 32u;
 const TRUNK: u32 = 64u;
 const ROOT: u32 = 128u;
 const GROUNDED: u32 = 512u;
+const RELIEF_ELIGIBLE: u32 = 1024u;
 
 fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32) {
     let p = ring.p;
@@ -437,7 +447,23 @@ fn push(w: ptr<function, Walk>, ring: Ring, held: bool, write: bool, base: vec4<
     (*w).pending = ring;
 }
 
-fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_root: bool, aerial: bool) -> Ring {
+// Local continuous bark-relief gate [0, 1], matching `Curve::relief_gate_at`.
+fn local_relief_gate(radius: f32, y: f32) -> f32 {
+    let yf = cfg.bark_relief_a.x;
+    let mf = cfg.bark_relief_a.y;
+    if (yf <= 0.14 && mf <= 0.14) { return 0.0; }
+    let mr = cfg.bark_relief_a.z;
+    let ms = cfg.bark_relief_a.w;
+    let uh = cfg.bark_relief_b.x;
+    let us = cfg.bark_relief_b.y;
+    let r_age = select(0.0, smoothstep(mr, mr + max(ms, 1e-6), radius), mr > 0.0);
+    let h_age = select(1.0, 1.0 - smoothstep(uh, uh + max(us, 1e-6), max(y, 0.0)), uh > 0.0);
+    let age = select(r_age, select(h_age, r_age * h_age, mr > 0.0), uh > 0.0);
+    let furrow = select(yf, mix(yf, mf, age), mr > 0.0 || uh > 0.0);
+    return smoothstep(0.14, 0.24, furrow);
+}
+
+fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_root: bool, aerial: bool, relief: bool) -> Ring {
     var r: Ring;
     r.p = p;
     r.slope = slope;
@@ -458,6 +484,18 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_ro
     }
     let rho = (p.radius + buttress_amp) * (1.0 + depth) * pixels_at(p.centre);
     r.sides = sides(rho, 0.5 * error, b_factor, oval);
+    // Girth- & furrow-gated close-up tessellation for braided 3D bark silhouette relief.
+    if (!shaped && cfg.orthographic == 0u && relief && (!is_trunk || p.centre.y < 6.0) && p.radius > 0.10) {
+        let fg = local_relief_gate(p.radius, p.centre.y);
+        let near_hi = clamp(p.radius * 10.0, 2.35, 9.0);
+        let dist = distance(p.centre, cfg.eye.xyz);
+        if (fg > 0.0 && dist < near_hi) {
+            let fade = 1.0 - smoothstep(0.65 * near_hi, near_hi, dist);
+            let girth = smoothstep(0.10, 0.28, p.radius);
+            let goal = mix(96.0, 256.0, girth) * fade * fg;
+            r.sides = max(r.sides, u32(clamp(floor(goal / 8.0 + 0.5) * 8.0, 3.0, 256.0)));
+        }
+    }
     let band = cfg.flute_extra.yzw;
     if (is_trunk && band.z > 0.0 && p.centre.y >= band.x-p.radius && p.centre.y <= band.y+p.radius) {
         let density = min(96.0, rho / max(error,0.01));
@@ -477,7 +515,8 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     w.root = (c.flags & 16u) != 0u;
     w.aerial = w.root && (c.flags & 64u) != 0u;
     w.run_flags = select(0u, TRUNK, w.trunk) | select(0u, ROOT, w.root)
-                | select(0u, 256u, w.aerial) | select(0u, GROUNDED, c.grounded);
+                | select(0u, 256u, w.aerial) | select(0u, GROUNDED, c.grounded)
+                | select(0u, RELIEF_ELIGIBLE, c.relief);
     w.run = c.run;
     if (CAMBIAL_SITES && (c.flags & 160u) != 0u) {
         w.site = select(0x80000000u, 0xc0000000u, (c.flags & 128u) != 0u) | (c.flags >> 8u);
@@ -486,7 +525,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     var held = false;
     if ((c.flags & 4u) != 0u) {
         for (var k = 0u; k < c.count; k++) {
-            var r = ring_at(point(c.first + k), slope(c.first + k, c.run_first, c.run_count,false), error, true, false, false, false);
+            var r = ring_at(point(c.first + k), slope(c.first + k, c.run_first, c.run_count,false), error, true, false, false, false, false);
             r.section = c.flags >> 8u;
             r.index = k;
             r.samples = c.count;
@@ -529,6 +568,18 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let rho1=b.radius*pixels_at(b.centre)*(0.5/error);
             let amp=select(0.0,shoot_strength(a,b,min(rho,rho1)),fine && min(rho,rho1)*2.0*error>=cfg.ribbon);
             var n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0,amp);
+            if (cfg.orthographic == 0u && c.relief && (!w.trunk || min(a.centre.y, b.centre.y) < 6.0) && max(a.radius, b.radius) > 0.10) {
+                let fg = max(local_relief_gate(a.radius, a.centre.y), local_relief_gate(b.radius, b.centre.y));
+                let hi_r = max(a.radius, b.radius);
+                let near_hi = clamp(hi_r * 10.0, 2.35, 9.0);
+                let dist = distance(0.5 * (a.centre + b.centre), cfg.eye.xyz);
+                if (fg > 0.0 && dist < near_hi) {
+                    let fade = 1.0 - smoothstep(0.65 * near_hi, near_hi, dist);
+                    let girth = smoothstep(0.10, 0.28, hi_r);
+                    let spacing = mix(0.24, 0.075, fade * girth * fg);
+                    n = max(n, clamp(u32(ceil(distance(a.centre, b.centre) / spacing)), 1u, MOST_PIECES));
+                }
+            }
             let band = cfg.flute_extra.yzw;
             if (w.trunk && band.z > 0.0 && min(a.centre.y,b.centre.y) < band.y+c.largest
                 && max(a.centre.y,b.centre.y) > band.x-c.largest) {
@@ -572,7 +623,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                     pt.radius=m.x;
                     dr=m.y;
                 }
-                var r=ring_at(pt,dr,error,false,w.trunk,w.root,w.aerial);
+                var r=ring_at(pt,dr,error,false,w.trunk,w.root,w.aerial,c.relief);
                 if (t>0.0 && t<=start && socket.weight>0.0) {r.index=0x80000000u|base.x;}
                 if (amp>0.0 && t>start) {
                     r.sides=sides(pt.radius*pixels_at(pt.centre),half,1.7,0.0);
@@ -589,7 +640,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 held=true;
             }
             if(kb==last){
-                let endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial);
+                let endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial,c.relief);
                 if (abs(len)>=1e-8 && w.pending.tube) {
                     let bands=tip_bands(rho1,len);
                     // All the bands share the endpoint polygon. Count the

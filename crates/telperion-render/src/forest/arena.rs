@@ -112,13 +112,19 @@ fn wood_vertices(coarse: &CoarseWood, run_to_limb: &[u32]) -> Vec<WoodVertex> {
             let n = &mesh.normals[i * 3..i * 3 + 3];
             let c = &mesh.coords[i * 2..i * 2 + 2];
             let sky_u8 = u32::from(mesh.sky_visibility.get(i).copied().unwrap_or(255));
+            let nz_safe = if n[2] < 0.0 {
+                n[2].min(-0.000_976_562_5)
+            } else {
+                n[2].max(0.000_976_562_5)
+            };
+            let nz_packed = nz_safe.to_bits() & !127u32;
             [
                 p[0].to_bits(),
                 p[1].to_bits(),
                 p[2].to_bits(),
                 n[0].to_bits(),
                 n[1].to_bits(),
-                n[2].to_bits(),
+                nz_packed,
                 c[0].to_bits(),
                 c[1].to_bits(),
                 mesh.radii[i].to_bits(),

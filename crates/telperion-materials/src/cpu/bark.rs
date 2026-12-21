@@ -104,130 +104,123 @@ fn stress_knot_warp(ux: f32, uy: f32) -> [f32; 3] {
     [wx, wy, callus]
 }
 
+/// Physical bark atlas tile dimensions (metres), matching `material_math.wgsl::bark_tile_size`.
 #[inline]
-pub(crate) fn stress_fissure_field(qx: f32, qy: f32, n_tracks: f32, seed_off: f32) -> [f32; 4] {
-    let y_ang = TAU * qy;
-    let u_hel = qx * n_tracks;
-    let base = u_hel.floor();
-    let mut left_x = -1e9f32;
-    let mut left_tid = base - 1.0;
-    let mut left_open = 1.0f32;
-    let mut right_x = 1e9f32;
-    let mut right_open = 1.0f32;
-
-    for k in -2..=2 {
-        let tid = base + k as f32;
-        let ph1 = site(tid, seed_off + 1.0, n_tracks, 1.0) * TAU;
-        let ph2 = site(tid, seed_off + 3.0, n_tracks, 1.0) * TAU;
-        let ph3 = site(tid, seed_off + 7.0, n_tracks, 1.0) * TAU;
-        let ph4 = site(tid, seed_off + 19.0, n_tracks, 1.0) * TAU;
-        let amp1 = mix(0.08, 0.18, site01(tid, seed_off + 11.0, n_tracks, 1.0));
-        let amp2 = mix(0.04, 0.10, site01(tid, seed_off + 13.0, n_tracks, 1.0));
-        let amp3 = mix(0.02, 0.06, site01(tid, seed_off + 17.0, n_tracks, 1.0));
-        let amp4 = mix(0.01, 0.03, site01(tid, seed_off + 23.0, n_tracks, 1.0));
-        let x_track = tid
-            + 0.5
-            + amp1 * (y_ang + ph1).sin()
-            + amp2 * (2.0 * y_ang + ph2).sin()
-            + amp3 * (3.0 * y_ang + ph3).cos()
-            + amp4 * (5.0 * y_ang + ph4).sin();
-        let open_wave = 0.5 + 0.5 * (2.0 * y_ang + ph2 * 1.15 + ph3 * 0.6).sin();
-        let open_val = mix(0.62, 1.28, open_wave);
-        if x_track <= u_hel && x_track > left_x {
-            left_x = x_track;
-            left_tid = tid;
-            left_open = open_val;
-        }
-        if x_track > u_hel && x_track < right_x {
-            right_x = x_track;
-            right_open = open_val;
-        }
-    }
-    let d_left = (u_hel - left_x).max(0.0);
-    let d_right = (right_x - u_hel).max(0.0);
-    let span = (right_x - left_x).max(0.15);
-    let frac = (d_left / span).clamp(0.0, 1.0);
-    let ridge_u = frac - 0.5;
-    let best_d = d_left.min(d_right);
-    let best_open = mix(left_open, right_open, frac);
-    [best_d, ridge_u, left_tid, best_open]
+pub fn bark_tile_size(ridge: f32) -> [f32; 2] {
+    let tile_x = (ridge * 12.0).clamp(0.36, 1.44);
+    [tile_x, tile_x * (4.0 / 3.0)]
 }
 
 #[inline]
-pub(crate) fn cross_crack_field(
-    q_y: f32,
-    ridge_id: f32,
-    n_tracks: f32,
-    d_fissure: f32,
-    ridge_u: f32,
-    warp_y: f32,
-    n_seg: f32,
+pub(crate) fn anastomosing_ridge_field(
+    qx: f32,
+    qy: f32,
+    cx: f32,
+    cy: f32,
+    aniso: f32,
     seed_off: f32,
 ) -> [f32; 4] {
-    let y_phase = site01(ridge_id, seed_off + 2.0, n_tracks, 1.0);
-    let slant = 0.54 * site(ridge_id, seed_off + 5.0, n_tracks, 1.0);
-    let bow = 0.24 * site(ridge_id + 17.0, seed_off + 7.0, n_tracks, 1.0);
-    let ru = ridge_u.clamp(-0.5, 0.5);
-    let y_loc = q_y * n_seg + y_phase + slant * ru + bow * (ru * ru - 0.10) + warp_y;
-    let base_s = y_loc.floor();
+    let px = qx * cx;
+    let py = qy * cy;
+    let bx = px.floor();
+    let by = py.floor();
+    let fx = px - bx;
+    let fy = py - by;
 
-    let mut lo_y = -1e9f32;
-    let mut lo_cid = base_s - 1.0;
-    let mut hi_y = 1e9f32;
-    let mut hi_cid = base_s;
-    for k in -2..=2 {
-        let cid = base_s + k as f32;
-        let jitter = 0.36 * site(ridge_id, cid + seed_off, n_tracks, n_seg);
-        let c_pos = cid + 0.5 + jitter;
-        if c_pos <= y_loc && c_pos > lo_y {
-            lo_y = c_pos;
-            lo_cid = cid;
-        }
-        if c_pos > y_loc && c_pos < hi_y {
-            hi_y = c_pos;
-            hi_cid = cid;
+    let mut best_d2 = 1e9f32;
+    let mut best_rx = 0.0f32;
+    let mut best_ry = 0.0f32;
+    let mut best_ix = 0.0f32;
+    let mut best_iy = 0.0f32;
+
+    for y in -2..=2 {
+        for x in -1..=1 {
+            let ox = x as f32;
+            let oy = y as f32;
+            let ix = bx + ox;
+            let iy = by + oy;
+            let jx = 0.38 * site(ix + seed_off + 3.0, iy + 11.0, cx, cy);
+            let jy = 0.38 * site(ix + 17.0, iy + seed_off + 29.0, cx, cy);
+            let rx = ox + 0.5 + jx - fx;
+            let ry = oy + 0.5 + jy - fy;
+            let rmx = rx;
+            let rmy = ry * aniso;
+            let d2 = rmx * rmx + rmy * rmy;
+            if d2 < best_d2 {
+                best_d2 = d2;
+                best_rx = rx;
+                best_ry = ry;
+                best_ix = ix;
+                best_iy = iy;
+            }
         }
     }
-    let d_lo = (y_loc - lo_y).max(0.0);
-    let d_hi = (hi_y - y_loc).max(0.0);
-    let span_y = (hi_y - lo_y).max(0.15);
-    let plate_v = (d_lo / span_y).clamp(0.0, 1.0) - 0.5;
-    let best_dy = d_lo.min(d_hi);
-    let best_crack = if d_lo <= d_hi { lo_cid } else { hi_cid };
-    let plate_seed = site(ridge_id + 13.0, lo_cid + seed_off + 23.0, n_tracks, n_seg);
 
-    let branch_code = site(
-        ridge_id + 5.0,
-        best_crack + seed_off + 19.0,
-        n_tracks,
-        n_seg,
-    );
-    let full_cut = smoothstep(-0.48, 0.12, branch_code);
-    let side_dir = if site(
-        ridge_id + 9.0,
-        best_crack + seed_off + 31.0,
-        n_tracks,
-        n_seg,
-    ) >= 0.0
-    {
-        1.0
+    let mut edge_dist = 1e9f32;
+    let mrx = best_rx;
+    let mry = best_ry * aniso;
+    for y in -2..=2 {
+        for x in -1..=1 {
+            let ox = x as f32;
+            let oy = y as f32;
+            let ix = bx + ox;
+            let iy = by + oy;
+            let dx_id = ix - best_ix;
+            let dy_id = iy - best_iy;
+            if dx_id * dx_id + dy_id * dy_id < 0.5 {
+                continue;
+            }
+            let jx = 0.38 * site(ix + seed_off + 3.0, iy + 11.0, cx, cy);
+            let jy = 0.38 * site(ix + 17.0, iy + seed_off + 29.0, cx, cy);
+            let rx = ox + 0.5 + jx - fx;
+            let ry = oy + 0.5 + jy - fy;
+            let rmx = rx;
+            let rmy = ry * aniso;
+            let diff_x = rmx - mrx;
+            let diff_y = rmy - mry;
+            let diff_len = (diff_x * diff_x + diff_y * diff_y).sqrt();
+            if diff_len > 1e-5 {
+                let d = (0.5 * (mrx + rmx) * diff_x + 0.5 * (mry + rmy) * diff_y) / diff_len;
+                edge_dist = edge_dist.min(d);
+            }
+        }
+    }
+
+    let cell_seed = site(best_ix + seed_off + 71.0, best_iy + 37.0, cx, cy);
+    [
+        edge_dist.max(0.0),
+        (-best_rx).clamp(-0.5, 0.5),
+        (-best_ry).clamp(-0.5, 0.5),
+        cell_seed,
+    ]
+}
+
+#[inline]
+pub(crate) fn cross_check_field(
+    cell_u: f32,
+    cell_v: f32,
+    cell_seed: f32,
+    edge_dist: f32,
+    warp_y: f32,
+) -> [f32; 3] {
+    let slant = 0.44 * cell_seed;
+    let y_line = cell_v + slant * cell_u + warp_y;
+    let c1 = -0.19 + 0.15 * (cell_seed * 11.3).sin();
+    let c2 = 0.23 + 0.14 * (cell_seed * 7.9).cos();
+    let d1 = (y_line - c1).abs();
+    let d2 = (y_line - c2).abs();
+    let best_d = d1.min(d2);
+    let (signed_d, idx_bias) = if d1 <= d2 {
+        (y_line - c1, 0.0)
     } else {
-        -1.0
+        (y_line - c2, 1.7)
     };
-    let side_gate = smoothstep(-0.14, 0.14, ridge_u * side_dir);
-    let blind_reach = smoothstep(0.48, 0.06, d_fissure) * mix(0.22, 1.0, side_gate);
-    let presence = smoothstep(
-        -0.72,
-        0.10,
-        site(
-            ridge_id + 2.0,
-            best_crack + seed_off + 41.0,
-            n_tracks,
-            n_seg,
-        ),
-    );
-    let taper = presence * mix(blind_reach, 1.0, full_cut);
-    [best_dy, plate_v, plate_seed, taper]
+    let presence = smoothstep(-0.62, 0.20, (cell_seed * 19.7 + idx_bias).sin());
+    let full_cut = smoothstep(-0.35, 0.25, (cell_seed * 13.1 + idx_bias).cos());
+    let blind_reach = smoothstep(0.46, 0.06, edge_dist);
+    let edge_guard = smoothstep(0.025, 0.11, edge_dist);
+    let taper = presence * mix(blind_reach, 1.0, full_cut) * edge_guard;
+    [best_d, signed_d, taper]
 }
 
 #[inline]
@@ -235,7 +228,7 @@ fn ridge_plateau(edge: f32) -> f32 {
     let cliff = smoothstep(0.025, 0.14, edge);
     let shoulder = smoothstep(0.11, 0.30, edge);
     let crown = smoothstep(0.24, 0.52, edge);
-    0.54 * cliff + 0.27 * shoulder + 0.19 * crown - 0.72
+    0.54 * cliff + 0.27 * shoulder + 0.19 * crown - 0.52
 }
 
 #[inline]
@@ -391,81 +384,81 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32;
     let oblique = band(ux + uy, 2.0 * uy, 11.0, 4.0, px, py);
     let knot = stress_knot_warp(ux, uy);
 
-    let drift_x = 0.017 * coarse + 0.011 * med + 0.006 * oblique + knot[0] * (1.0 - 0.65 * loose);
+    let helix =
+        0.026 * (TAU * uy + 1.15 * coarse).sin() + 0.012 * (2.0 * TAU * uy - 0.85 * oblique).cos();
+    let drift_x = helix * (1.0 - 0.65 * loose)
+        + 0.022 * coarse
+        + 0.013 * med
+        + 0.009 * oblique
+        + knot[0] * (1.0 - 0.65 * loose);
     let drift_y =
-        0.022 * band(ux, uy, 6.0, 4.0, px, py) + 0.004 * med + knot[1] * (1.0 - 0.65 * loose);
+        0.026 * band(ux, uy, 6.0, 4.0, px, py) + 0.007 * med + knot[1] * (1.0 - 0.65 * loose);
     let qx = ux + drift_x;
     let qy = uy + drift_y;
 
-    let primary = stress_fissure_field(qx, qy, 9.0, 0.0);
-    let secondary = stress_fissure_field(qx + 0.041, qy + 0.19, 15.0, 53.0);
+    let aniso_pri = mix(1.08, 0.80, long_plate);
+    let aniso_sec = mix(1.18, 0.88, long_plate);
+    let primary = anastomosing_ridge_field(qx, qy, 10.0, 3.0, aniso_pri, 0.0);
+    let secondary = anastomosing_ridge_field(qx + 0.17, qy + 0.31, 16.0, 7.0, aniso_sec, 53.0);
 
-    let edge_tear = 0.018 * med + 0.010 * oblique;
-    let pri_edge = (primary[0] / primary[3] + edge_tear).max(0.0);
-    let sec_edge = (secondary[0] / secondary[3] + 0.015 * med).max(0.0);
-
-    let sec_gate = smoothstep(0.11, 0.30, primary[0])
-        * smoothstep(-0.35, 0.38, band(qx, qy, 9.0, 5.0, px, py) + 0.20 * med);
-
-    let cross_warp_pri = 0.26 * oblique + 0.18 * med + 0.09 * chips;
-    let cross_warp_sub = 0.22 * oblique + 0.16 * med + 0.08 * chips;
-    let cross_pri = cross_crack_field(
-        qy,
-        primary[2],
-        9.0,
-        pri_edge,
-        primary[1],
-        cross_warp_pri,
-        7.0,
-        101.0,
+    let pri_open = mix(0.72, 1.28, 0.5 + 0.5 * band(qx, qy, 7.0, 5.0, px, py));
+    let sec_open = mix(
+        0.76,
+        1.24,
+        0.5 + 0.5 * band(qx + 0.31, qy + 0.13, 11.0, 7.0, px, py),
     );
-    let cross_sub = cross_crack_field(
-        qy + 0.13,
-        secondary[2],
-        15.0,
-        sec_edge,
+
+    let edge_tear = 0.020 * med + 0.012 * oblique;
+    let pri_edge = (primary[0] / pri_open + edge_tear).max(0.0);
+    let sec_edge = (secondary[0] / sec_open + 0.016 * med).max(0.0);
+
+    let sec_gate = smoothstep(0.08, 0.26, primary[0])
+        * smoothstep(-0.42, 0.34, band(qx, qy, 9.0, 5.0, px, py) + 0.22 * med);
+
+    let cross_warp_pri = 0.16 * oblique + 0.11 * med + 0.05 * chips;
+    let cross_warp_sub = 0.14 * oblique + 0.10 * med + 0.04 * chips;
+    let cross_pri = cross_check_field(primary[1], primary[2], primary[3], pri_edge, cross_warp_pri);
+    let cross_sub = cross_check_field(
         secondary[1],
+        secondary[2],
+        secondary[3],
+        sec_edge,
         cross_warp_sub,
-        13.0,
-        211.0,
     );
 
-    let pri_cross_edge = (cross_pri[0] + 0.022 * med + 0.012 * oblique).max(0.0);
-    let sub_cross_edge = (cross_sub[0] + 0.018 * med + 0.008 * oblique).max(0.0);
+    let pri_cross_edge = (cross_pri[0] + 0.018 * med + 0.010 * oblique).max(0.0);
+    let sub_cross_edge = (cross_sub[0] + 0.014 * med + 0.008 * oblique).max(0.0);
 
     let pri_plateau = ridge_plateau(pri_edge) * smoothstep(0.0, 0.012, px_y);
     let sec_plateau = ridge_plateau(sec_edge) * sec_gate;
 
-    let pri_slit = 1.0 - smoothstep(0.010, 0.115, pri_edge);
-    let sec_slit = (1.0 - smoothstep(0.010, 0.095, sec_edge)) * sec_gate;
-    let cross_pri_slit = (1.0 - smoothstep(0.012, 0.125, pri_cross_edge))
-        * cross_pri[3]
-        * smoothstep(0.025, 0.11, pri_edge);
-    let cross_sub_slit = (1.0 - smoothstep(0.012, 0.105, sub_cross_edge))
-        * cross_sub[3]
-        * smoothstep(0.025, 0.11, sec_edge);
+    let pri_slit = 1.0 - smoothstep(0.012, 0.125, pri_edge);
+    let sec_slit = (1.0 - smoothstep(0.010, 0.100, sec_edge)) * sec_gate;
+    let cross_pri_slit = (1.0 - smoothstep(0.010, 0.095, pri_cross_edge)) * cross_pri[2];
+    let cross_sub_slit = (1.0 - smoothstep(0.010, 0.085, sub_cross_edge)) * cross_sub[2] * sec_gate;
 
-    let ridge_seed = site(primary[2], 71.0, 9.0, 1.0);
+    let ridge_seed = primary[3];
     let peel_sign = if ridge_seed >= 0.0 { 1.0 } else { -1.0 };
-    let peel_polarity =
-        smoothstep(-0.10, 0.10, primary[1] * peel_sign) * smoothstep(0.05, 0.35, ridge_seed.abs());
+    let peel_polarity = smoothstep(-0.10, 0.10, primary[1] * peel_sign)
+        * smoothstep(0.05, 0.35, ridge_seed.abs())
+        * smoothstep(0.012, 0.075, pri_edge);
     let lifted_flank =
         (smoothstep(0.022, 0.078, pri_edge) - smoothstep(0.085, 0.22, pri_edge)) * peel_polarity;
     let undercut_pocket = (1.0 - smoothstep(0.0, 0.050, pri_edge)) * peel_polarity;
     let strata_detail = terrace_steps(pri_edge, ridge_seed)
-        * (1.0 - 0.65 * peel_polarity)
+        * (1.0 - 0.55 * peel_polarity)
         * smoothstep(0.0, 0.012, px_y)
         + 0.78 * scales * terrace_steps(sec_edge, 0.5 * med) * sec_gate;
 
-    let shingle_lip = (smoothstep(0.020, 0.095, pri_cross_edge)
-        - smoothstep(0.095, 0.24, pri_cross_edge))
-        * smoothstep(-0.08, 0.18, cross_pri[1])
-        * cross_pri[3]
-        * smoothstep(0.035, 0.14, pri_edge);
-    let sub_shingle = (smoothstep(0.018, 0.085, sub_cross_edge)
-        - smoothstep(0.085, 0.22, sub_cross_edge))
-        * smoothstep(-0.08, 0.18, cross_sub[1])
-        * cross_sub[3];
+    let shingle_lip = (smoothstep(0.016, 0.080, pri_cross_edge)
+        - smoothstep(0.080, 0.21, pri_cross_edge))
+        * smoothstep(-0.06, 0.16, cross_pri[1])
+        * cross_pri[2];
+    let sub_shingle = (smoothstep(0.014, 0.070, sub_cross_edge)
+        - smoothstep(0.070, 0.19, sub_cross_edge))
+        * smoothstep(-0.06, 0.16, cross_sub[1])
+        * cross_sub[2]
+        * sec_gate;
     let ridge_undul = band(qx, qy, 9.0, 4.0, px, py);
     let plate_proud = (0.06 * ridge_seed + 0.10 * ridge_undul + 0.07 * oblique)
         * smoothstep(0.025, 0.12, pri_edge);
@@ -509,20 +502,26 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32;
     let fibrous = smoothstep(0.0, 0.10, eff_grain);
     let oak_furrow = fibrous.max(smoothstep(0.052, 0.14, px_y));
 
-    let ridge_h = mix(0.28, 0.36 + 0.24 * broad, oak_furrow) * pri_plateau
-        + plate_proud * mix(0.60, 1.0, oak_furrow)
-        + 0.12 * coarse * mix(0.45, 1.0, oak_furrow)
-        + 0.13 * spine * oak_furrow
+    let meso_steps_h = mix(0.55, 1.0, oak_furrow)
+        * (0.135 * strata_detail
+            + 0.105 * lifted_flank
+            + 0.075 * shingle_lip
+            + 0.055 * scales * sub_shingle);
+    let ridge_h = mix(0.24, 0.34 + 0.18 * broad, oak_furrow) * pri_plateau
+        + plate_proud * mix(0.55, 0.92, oak_furrow)
+        + 0.09 * coarse * mix(0.45, 1.0, oak_furrow)
+        + 0.10 * spine * oak_furrow
         + knot[2] * mix(0.45, 1.0, oak_furrow)
-        - (0.14 + 0.15 * wide) * oak_furrow * v_fissure
-        - mix(0.07, 0.30, oak_furrow) * pri_slit * (0.48 + 0.52 * fracture_var)
-        - mix(0.04, 0.14, oak_furrow) * undercut_pocket
-        - mix(0.07, 0.22, oak_furrow) * cross_pri_slit;
+        + meso_steps_h
+        - (0.11 + 0.11 * wide) * oak_furrow * v_fissure
+        - mix(0.06, 0.22, oak_furrow) * pri_slit * (0.52 + 0.48 * fracture_var)
+        - mix(0.04, 0.11, oak_furrow) * undercut_pocket
+        - mix(0.07, 0.20, oak_furrow) * cross_pri_slit;
 
-    let plate_h = mix(0.76 * scales, scales, oak_furrow)
-        * (mix(0.36, 0.42 - 0.22 * long_plate, oak_furrow) * sec_plateau
-            - mix(0.08, 0.16, oak_furrow) * sec_slit
-            - mix(0.09, 0.16, oak_furrow) * cross_sub_slit);
+    let plate_h = mix(0.68 * scales, scales, oak_furrow)
+        * (mix(0.28, 0.34 - 0.16 * long_plate, oak_furrow) * sec_plateau
+            - mix(0.07, 0.14, oak_furrow) * sec_slit
+            - mix(0.08, 0.14, oak_furrow) * cross_sub_slit);
 
     let lent = torn_lenticels(ux, uy, med, chips, splinters, grit, px, py);
     let peel_band = band(
@@ -789,8 +788,10 @@ pub fn bake_bark_maps(inputs: &BarkBakeInputs, edge: u32, include_mips: bool) ->
                 let fgx = 0.070 * (fr - fl);
                 let fgy = 0.070 * (fb - ft);
 
-                let nx_raw = -0.0066 * (gx + fgx) / (footprint * 0.36);
-                let ny_raw = -0.0066 * (gy + fgy) / (footprint * 0.48);
+                let tile = bark_tile_size(v[0]);
+                let relief_depth = 0.0066f32.max(0.45 * v[0]);
+                let nx_raw = -relief_depth * (gx + fgx) / (footprint * tile[0]);
+                let ny_raw = -relief_depth * (gy + fgy) / (footprint * tile[1]);
                 let inv_len = 1.0 / (nx_raw * nx_raw + ny_raw * ny_raw + 1.0).sqrt();
                 let nx = nx_raw * inv_len;
                 let ny = ny_raw * inv_len;
@@ -934,4 +935,167 @@ pub fn bake_bark_maps(inputs: &BarkBakeInputs, edge: u32, include_mips: bool) ->
         atlas_a,
         atlas_b,
     }
+}
+
+// ---- Canonical CPU parity helpers for rest-pose LOD0 macro silhouette relief ----
+
+#[inline]
+fn bark_hash_cpu(px: f32, py: f32) -> f32 {
+    let mut qx = fract(px * 0.1031);
+    let mut qy = fract(py * 0.1031);
+    let mut qz = fract(px * 0.1031);
+    let d = qx * (qy + 33.33) + qy * (qz + 33.33) + qz * (qx + 33.33);
+    qx += d;
+    qy += d;
+    qz += d;
+    fract((qx + qy) * qz)
+}
+
+#[inline]
+fn bark_noise2_cpu(px: f32, py: f32) -> f32 {
+    let cx = px.floor();
+    let cy = py.floor();
+    let fx = px - cx;
+    let fy = py - cy;
+    let wx = fx * fx * (3.0 - 2.0 * fx);
+    let wy = fy * fy * (3.0 - 2.0 * fy);
+    let a = bark_hash_cpu(cx, cy);
+    let b = bark_hash_cpu(cx + 1.0, cy);
+    let c = bark_hash_cpu(cx, cy + 1.0);
+    let d = bark_hash_cpu(cx + 1.0, cy + 1.0);
+    mix(mix(a, b, wx), mix(c, d, wx), wy)
+}
+
+/// CPU parity mirror of `material_math.wgsl::bark_blend`.
+#[inline]
+pub fn bark_blend_cpu(circle: [f32; 2]) -> f32 {
+    smoothstep(0.36, 0.64, circle[0] * circle[0])
+}
+
+/// CPU parity mirror of `material_math.wgsl::bark_relief`.
+#[inline]
+pub fn bark_relief_cpu(radius: f32, ridge: f32) -> f32 {
+    let ratio = radius / ridge.max(0.0001);
+    smoothstep(0.0, 0.0001, ridge)
+        * smoothstep(1.0, 2.5, ratio)
+        * (0.67 + 0.33 * smoothstep(2.5, 20.0, ratio))
+}
+
+/// CPU parity mirror of `material_math.wgsl::bark_coords_collar`.
+#[inline]
+pub fn bark_coords_collar_cpu(
+    circle: [f32; 2],
+    along: f32,
+    radius: f32,
+    ridge: f32,
+    flow: f32,
+) -> [f32; 4] {
+    let tile = bark_tile_size(ridge);
+    let arc_x = circle[0] * radius;
+    let arc_y = circle[1] * radius;
+    let macro_gate = smoothstep(0.08, 0.28, radius);
+    let macro_u = bark_noise2_cpu(arc_x * 0.62 - arc_y * 0.48, along * 0.58 + 11.3) - 0.5;
+    let macro_v = bark_noise2_cpu(-arc_x * 0.44 + arc_y * 0.66 + 7.1, along * 0.52) - 0.5;
+    let macro_wx = 0.24 * macro_u * macro_gate;
+    let macro_wy = 0.22 * macro_v * macro_gate;
+    let drift = bark_noise2_cpu(arc_x * 5.1 + arc_y * 3.7, along * 2.3) - 0.5;
+    let around_x = arc_x / tile[0] + 0.114 * drift + macro_wx;
+    let around_y = arc_y / tile[0] + 0.114 * drift + macro_wx;
+    let run = along / tile[1] + 0.19 * drift + macro_wy;
+    let skew = 0.32 * (0.36 / tile[0]);
+    let mut uv = [
+        around_x,
+        run + skew * arc_y,
+        around_y + 0.37,
+        run - skew * arc_x + 0.57,
+    ];
+    let warp = clamp01(flow) * smoothstep(0.035, 0.12, radius);
+    if warp > 0.001 {
+        let phase_a = arc_x * 3.4 - arc_y * 2.6 + along * 1.9;
+        let phase_b = arc_x * 2.1 + arc_y * 3.1 - along * 1.35;
+        let site_w = smoothstep(0.28, 0.92, phase_b.sin() * (phase_a * 0.65 + 1.1).sin());
+        let deflect = 0.105 * warp * site_w * phase_a.cos();
+        let compress = -0.072 * warp * site_w * phase_b.sin();
+        let phase_c = -arc_x * 2.8 + arc_y * 3.6 + along * 1.15;
+        let eye = smoothstep(
+            0.42,
+            0.96,
+            phase_c.cos() * (along * 2.4 - phase_a * 0.4).sin(),
+        );
+        let eye_deflect = 0.068 * warp * eye * phase_c.sin();
+        let d = deflect + eye_deflect;
+        uv[0] += d;
+        uv[1] += compress;
+        uv[2] -= d;
+        uv[3] += compress;
+    }
+    uv
+}
+
+/// CPU parity mirror of `material_math.wgsl::bark_displacement_offset`.
+#[inline]
+pub fn bark_displacement_offset_cpu(
+    h: f32,
+    radius: f32,
+    ridge: f32,
+    furrow: f32,
+    dist: f32,
+) -> f32 {
+    if radius <= ridge.max(0.025) || ridge <= 0.004 || furrow <= 0.14 {
+        return 0.0;
+    }
+    let near_hi = (radius * 10.0).clamp(2.35, 9.0);
+    let near_lo = near_hi * 0.70;
+    let near = (1.0 - smoothstep(near_lo, near_hi, dist)) * smoothstep(0.08, 0.24, dist);
+    if near <= 0.0 {
+        return 0.0;
+    }
+    let twig_clear = smoothstep(0.025, 0.065, radius);
+    let furrow_gate = smoothstep(0.14, 0.42, furrow);
+    let relief = bark_relief_cpu(radius, ridge) * twig_clear * furrow_gate;
+    if relief <= 0.0 {
+        return 0.0;
+    }
+    let plate_signal = smoothstep(0.045, 0.12, h.abs());
+    if plate_signal <= 0.0 {
+        return 0.0;
+    }
+    let girth = (radius / 0.14).clamp(0.35, 2.2);
+    let amp = relief * near * girth * (0.018 + 0.030 * furrow);
+    let max_disp = 0.15 * radius;
+    (h * plate_signal * amp).clamp(-max_disp, max_disp)
+}
+
+/// Bilinearly samples signed height (`z - 128/255`) from a periodic RGBA8 `BarkAtlasA` mip.
+#[inline]
+pub fn sample_bark_height_bilinear(atlas_a_mip: &[u8], edge: u32, uv: [f32; 4], blend: f32) -> f32 {
+    let e = edge as i32;
+    let ef = edge as f32;
+    let sample_one = |u: f32, v: f32| -> f32 {
+        let px = fract(u) * ef - 0.5;
+        let py = fract(v) * ef - 0.5;
+        let x0 = px.floor() as i32;
+        let y0 = py.floor() as i32;
+        let tx = px - x0 as f32;
+        let ty = py - y0 as f32;
+        let load_z = |x: i32, y: i32| -> f32 {
+            let wx = ((x % e) + e) % e;
+            let wy = ((y % e) + e) % e;
+            let idx = ((wy * e + wx) as usize) * 4 + 2;
+            dequantize_unorm8(atlas_a_mip[idx])
+        };
+        let a = load_z(x0, y0);
+        let b = load_z(x0 + 1, y0);
+        let c = load_z(x0, y0 + 1);
+        let d = load_z(x0 + 1, y0 + 1);
+        mix(mix(a, b, tx), mix(c, d, tx), ty)
+    };
+    let mut h = 0.0f32;
+    if blend < 1.0 {
+        h = sample_one(uv[0], uv[1]);
+    }
+    if blend > 0.0 {
+        h = mix(h, sample_one(uv[2], uv[3]), blend);
+    }
+    h - 128.0 / 255.0
 }

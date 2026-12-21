@@ -301,3 +301,28 @@ pub(crate) fn vertical_sag_8x(collars: &[TrunkCollar], y0: f64, y1: f64) -> f64 
     }
     std::f64::consts::SQRT_2 * sum_sq.sqrt()
 }
+
+/// Gentle collar-directed azimuth fanning (radians) pulling bark grain smoothly into
+/// adjacent root exits as `y -> 0`. Strictly `0.0` when `buttress_m <= 0.01 m`.
+/// Mirrored in `collar.wgsl`.
+#[inline]
+pub(crate) fn azimuth_fan(buttress_m: f64, buttress_dtheta: f64, r_eff: f64) -> f64 {
+    let gate = smoothstep(0.01, 0.12, buttress_m);
+    if gate <= 0.0 {
+        return 0.0;
+    }
+    (0.18 * (buttress_dtheta / r_eff.max(0.05))).clamp(-0.22, 0.22) * gate
+}
+
+/// Continuous root-buttress valley concavity in `[0, 1]`: peaks inside recessed valleys
+/// between adjacent root collars and vanishes (`0.0`) on rib crests, above `rise`, or when
+/// collars are absent. Mirrored in `collar.wgsl`.
+#[cfg(not(target_arch = "wasm32"))]
+#[inline]
+pub(crate) fn valley_concavity(collars: &[TrunkCollar], y: f64, buttress_m: f64) -> f64 {
+    let max_amp = max_amp_at(collars, y);
+    if max_amp <= 0.02 {
+        return 0.0;
+    }
+    smoothstep(0.02, 0.18, max_amp) * (1.0 - (buttress_m / max_amp.max(1e-4)).clamp(0.0, 1.0))
+}

@@ -70,7 +70,7 @@ fn collar_and_page_owners_stay_locked_during_gust_and_glide() {
         contents: bytemuck::cast_slice(&limbs),
         usage: BufferUsages::STORAGE,
     });
-    let mut tree_words = [[0.0_f32; 4]; 13];
+    let mut tree_words = [[0.0_f32; 4]; 15];
     tree_words[0] = [-3., 0., 2., 0.];
     tree_words[1] = [0.6, 0.8, 0., 8.];
     let trees_buf = gpu.device.create_buffer_init(&util::BufferInitDescriptor {

@@ -95,6 +95,7 @@ impl CurveDraw {
                     Some(shadow.light_layout()),
                     Some(&crate::carving::Carvings::caster_layout(gpu)),
                     Some(wind),
+                    Some(&crate::material_atlas::MaterialAtlas::cutout_layout(gpu)),
                 ],
                 shadow.module(),
                 "wood",
@@ -295,6 +296,7 @@ impl CurveDraw {
         curve: &CurveGpu,
         wind: &wgpu::BindGroup,
         caster: &wgpu::BindGroup,
+        cutout: &wgpu::BindGroup,
         from_camera: bool,
     ) {
         let target = if from_camera {
@@ -306,6 +308,7 @@ impl CurveDraw {
         pass.set_pipeline(&self.shadow);
         pass.set_bind_group(1, caster, &[]);
         pass.set_bind_group(2, wind, &[]);
+        pass.set_bind_group(3, cutout, &[]);
         pass.set_vertex_buffer(0, t.vertices.slice(..));
         pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed_indirect(&t.args, 0);

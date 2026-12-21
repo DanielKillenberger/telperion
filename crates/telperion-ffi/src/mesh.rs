@@ -309,8 +309,12 @@ pub struct TelperionMesh {
     wood_bark_maturation: Vec<f32>,
     wood_radii: Vec<f32>,
     wood_sky_visibility: Vec<f32>,
+    wood_parent_contacts: Vec<f32>,
     has_wood_volumetric_sky: bool,
     wood_indices: Vec<u32>,
+    // Optional un-subdivided coarse wood buffers for LOD1/LOD2 when LOD0 carries
+    // rest-pose baked macro bark relief (None for smooth bark / young / thin trees).
+    wood_coarse: Option<crate::relief::OwnedWoodBuffers>,
     // Foliage & flower meshes + unified per-instance array.
     leaf_element: OwnedElement,
     leaf_frames: Vec<[f32; 4]>,
@@ -329,6 +333,7 @@ pub struct TelperionMesh {
     pub(crate) bark_bake_inputs: BarkBakeInputs,
     pub(crate) leaf_bake_inputs: LeafBakeInputs,
     pub(crate) shedding: [[f32; 4]; 4],
+    pub(crate) inner_bark: [f32; 4],
     pub(crate) leaf_back_pubescence: f32,
     pub(crate) leaf_phase: [f32; 4],
     pub(crate) blade_variation: [f32; 2],
@@ -364,18 +369,11 @@ impl TelperionMesh {
         let run_to_limb = solver.run_to_limb().to_vec();
         let limb_of = |run: u32| run_to_limb.get(run as usize).copied().unwrap_or(0);
 
-        let mut flat = wood.flattened();
-        // Convert decoded azimuth angle from radians [0, TAU] into normalized circumference turn [0, 1]
-        // matching telperion.h (`uvs: along_m, angle_turn`) and split seam-crossing triangles so
-        // UV0.y interpolates smoothly across 1.0 instead of wrapping backward from ~0.95 to 0.0.
-        let inv_tau = 1.0 / std::f32::consts::TAU;
-        for uv in flat.coords.chunks_exact_mut(2) {
-            uv[1] = (uv[1] * inv_tau).rem_euclid(1.0);
-        }
+        let flat = wood.flattened();
         let raw_vcount = flat.positions.len() / 3;
         let has_wood_volumetric_sky =
             flat.sky_visibility.len() == raw_vcount && flat.sky_visibility.iter().any(|&v| v < 255);
-        let mut wood_sky_visibility: Vec<f32> = if flat.sky_visibility.len() == raw_vcount {
+        let wood_sky_raw: Vec<f32> = if flat.sky_visibility.len() == raw_vcount {
             flat.sky_visibility
                 .iter()
                 .map(|&v| f32::from(v) * (1.0 / 255.0))
@@ -383,96 +381,49 @@ impl TelperionMesh {
         } else {
             vec![1.0f32; raw_vcount]
         };
-        let (mut run_ids, mut limb_ids) = compute_wood_run_and_limb_ids(wood, raw_vcount, &limb_of);
-        split_wood_uv_seam(
-            &mut flat.positions,
-            &mut flat.normals,
-            &mut flat.coords,
-            &mut run_ids,
-            &mut limb_ids,
-            &mut wood_sky_visibility,
-            &mut flat.indices,
-        );
-        let vcount = flat.positions.len() / 3;
-        let tangents =
-            compute_tangents(&flat.positions, &flat.normals, &flat.coords, &flat.indices);
-
+        let (run_ids_raw, limb_ids_raw) = compute_wood_run_and_limb_ids(wood, raw_vcount, &limb_of);
         let along_max = (wood.along as f32).max(1e-3);
+        let bark_bake_inputs = BarkBakeInputs::from_material(mat);
+
+        let lod0_relief = crate::relief::build_lod0_relief_wood(
+            &built.curve,
+            &flat,
+            &run_ids_raw,
+            &limb_ids_raw,
+            &wood_sky_raw,
+            &limb_of,
+            mat,
+            &bark_bake_inputs,
+            along_max,
+        );
+        let coarse_buffers = crate::relief::finalize_wood_buffers(
+            flat.positions,
+            flat.normals,
+            flat.coords,
+            run_ids_raw,
+            limb_ids_raw,
+            wood_sky_raw,
+            None,
+            None,
+            None,
+            flat.indices,
+            &built.curve,
+            along_max,
+            mat,
+        );
+        let (primary_wood, wood_coarse) = match lod0_relief {
+            Some(lod0) => (lod0, Some(coarse_buffers)),
+            None => (coarse_buffers, None),
+        };
         let bark_rgb = [
             mat.bark_red as f32,
             mat.bark_green as f32,
             mat.bark_blue as f32,
         ];
-        let mature_rgb = [
-            mat.mature_red as f32,
-            mat.mature_green as f32,
-            mat.mature_blue as f32,
-        ];
-        let shoot_rgb = [
-            mat.shoot_red as f32,
-            mat.shoot_green as f32,
-            mat.shoot_blue as f32,
-        ];
         let smoothstep = |edge0: f64, edge1: f64, x: f64| -> f64 {
             let t = ((x - edge0) / (edge1 - edge0).max(1e-6)).clamp(0.0, 1.0);
             t * t * (3.0 - 2.0 * t)
         };
-        let mut bark_maturation = Vec::with_capacity(vcount);
-        let mut wood_radii = Vec::with_capacity(vcount);
-        let mut wood_colors = Vec::with_capacity(vcount * 4);
-        for v in 0..vcount {
-            let along = flat.coords[v * 2];
-            let frac = (along / along_max).clamp(0.0, 1.0);
-            // Mature rough bark near base (1.0), smooth young shoots at tips (0.0).
-            let maturation = (1.0 - frac).powf(0.75);
-            bark_maturation.push(maturation);
-            let radius = sample_curve_radius(&built.curve, run_ids[v], along as f64);
-            wood_radii.push(radius as f32);
-            let height = (flat.positions[v * 3 + 1] as f64).max(0.0);
-            // Continuous botanical bark age & youth blend matching telperion-core / wood.wgsl.
-            let r_age = if mat.mature_radius > 0.0 {
-                smoothstep(
-                    mat.mature_radius,
-                    mat.mature_radius + mat.mature_span,
-                    radius,
-                )
-            } else {
-                0.0
-            };
-            let mature_weight = if mat.upper_bark_height > 0.0 {
-                let h_age = 1.0
-                    - smoothstep(
-                        mat.upper_bark_height,
-                        mat.upper_bark_height + mat.upper_bark_span,
-                        height,
-                    );
-                if mat.mature_radius > 0.0 {
-                    r_age * h_age
-                } else {
-                    h_age
-                }
-            } else {
-                r_age
-            } as f32;
-            let shoot_weight = if mat.shoot_radius > 0.0 {
-                (1.0 - smoothstep(mat.shoot_radius, (2.0 * mat.shoot_radius).max(1e-6), radius))
-                    as f32
-            } else {
-                0.0
-            };
-            let mut rgb = [0.0f32; 3];
-            for c in 0..3 {
-                let aged = bark_rgb[c] * (1.0 - mature_weight) + mature_rgb[c] * mature_weight;
-                rgb[c] = aged * (1.0 - shoot_weight) + shoot_rgb[c] * shoot_weight;
-            }
-            let tint = 0.90 + 0.10 * (1.0 - maturation);
-            wood_colors.extend_from_slice(&[
-                rgb[0] * tint,
-                rgb[1] * tint,
-                rgb[2] * tint,
-                maturation,
-            ]);
-        }
 
         let element = &built.foliage.element;
         let (leaf_frames, leaf_pivots) = telperion_materials::frame::frames_and_pivots(
@@ -535,7 +486,6 @@ impl TelperionMesh {
             );
         }
 
-        let bark_bake_inputs = BarkBakeInputs::from_material(mat);
         let leaf_anatomy = LeafAnatomy::from_element(&built.foliage.element).unwrap_or_default();
         let leaf_bake_inputs = LeafBakeInputs::from_material_and_anatomy(mat, leaf_anatomy);
         let unified_material = TelperionUnifiedMaterialParams::from_material(
@@ -661,17 +611,19 @@ impl TelperionMesh {
             curve: built.curve,
             motion_rig: built.motion,
             bounds: built.bounds,
-            wood_positions: flat.positions,
-            wood_normals: flat.normals,
-            wood_tangents: tangents,
-            wood_uvs: flat.coords,
-            wood_colors,
-            wood_limb_ids: limb_ids,
-            wood_bark_maturation: bark_maturation,
-            wood_radii,
-            wood_sky_visibility,
+            wood_positions: primary_wood.positions,
+            wood_normals: primary_wood.normals,
+            wood_tangents: primary_wood.tangents,
+            wood_uvs: primary_wood.uvs,
+            wood_colors: primary_wood.colors,
+            wood_limb_ids: primary_wood.limb_ids,
+            wood_bark_maturation: primary_wood.bark_maturation,
+            wood_radii: primary_wood.radii,
+            wood_sky_visibility: primary_wood.sky_visibility,
+            wood_parent_contacts: primary_wood.parent_contacts,
             has_wood_volumetric_sky,
-            wood_indices: flat.indices,
+            wood_indices: primary_wood.indices,
+            wood_coarse,
             leaf_element,
             leaf_frames,
             leaf_pivots,
@@ -714,6 +666,12 @@ impl TelperionMesh {
             bark_bake_inputs,
             leaf_bake_inputs,
             shedding: telperion_materials::inputs::peel_inputs(mat, bark_seed),
+            inner_bark: [
+                mat.inner_bark_red as f32,
+                mat.inner_bark_green as f32,
+                mat.inner_bark_blue as f32,
+                mat.inner_bark_exposure as f32,
+            ],
             leaf_back_pubescence: mat.leaf_back_pubescence as f32,
             leaf_phase,
             blade_variation: [
@@ -726,13 +684,17 @@ impl TelperionMesh {
     }
 }
 
-fn split_wood_uv_seam(
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn split_wood_uv_seam(
     positions: &mut Vec<f32>,
     normals: &mut Vec<f32>,
     coords: &mut Vec<f32>,
     run_ids: &mut Vec<u32>,
     limb_ids: &mut Vec<u32>,
     sky_visibility: &mut Vec<f32>,
+    radii: &mut Vec<f32>,
+    valleys: &mut Vec<f32>,
+    parent_contacts: &mut Vec<f32>,
     indices: &mut [u32],
 ) {
     use std::collections::HashMap;
@@ -778,6 +740,14 @@ fn split_wood_uv_seam(
                     run_ids.push(run_ids[idx]);
                     limb_ids.push(limb_ids[idx]);
                     sky_visibility.push(sky_visibility[idx]);
+                    radii.push(radii[idx]);
+                    valleys.push(valleys[idx]);
+                    parent_contacts.extend_from_slice(&[
+                        parent_contacts[idx * 4],
+                        parent_contacts[idx * 4 + 1],
+                        parent_contacts[idx * 4 + 2],
+                        parent_contacts[idx * 4 + 3],
+                    ]);
                     new_idx
                 });
                 *corner = dup;
@@ -786,7 +756,7 @@ fn split_wood_uv_seam(
     }
 }
 
-fn sample_curve_radius(curve: &Curve, run_id: u32, along: f64) -> f64 {
+pub(crate) fn sample_curve_radius(curve: &Curve, run_id: u32, along: f64) -> f64 {
     let Some(run) = curve.runs.get(run_id as usize) else {
         return 0.0;
     };
@@ -846,7 +816,12 @@ fn compute_wood_run_and_limb_ids(
     (run_ids, limb_ids)
 }
 
-fn compute_tangents(positions: &[f32], normals: &[f32], uvs: &[f32], indices: &[u32]) -> Vec<f32> {
+pub(crate) fn compute_tangents(
+    positions: &[f32],
+    normals: &[f32],
+    uvs: &[f32],
+    indices: &[u32],
+) -> Vec<f32> {
     let vcount = positions.len() / 3;
     let mut tan1 = vec![0.0f32; vcount * 3];
     let mut tan2 = vec![0.0f32; vcount * 3];
@@ -1202,6 +1177,127 @@ pub unsafe extern "C" fn telperion_mesh_procedural_pbr(
         let m = unsafe { &*mesh };
         unsafe {
             *out_pbr = m.procedural_pbr;
+        }
+        Ok(())
+    })
+}
+
+/// Returns the un-subdivided coarse wood mesh for LOD1/LOD2 when LOD0 carries rest-pose
+/// macro bark relief (`vertex_count == 0` when LOD0 was not subdivided).
+///
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_wood` must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_wood_coarse(
+    mesh: *const TelperionMesh,
+    out_wood: *mut TelperionWoodView,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_wood.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_wood is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        let b = m.bounds;
+        unsafe {
+            *out_wood = if let Some(c) = &m.wood_coarse {
+                TelperionWoodView {
+                    vertex_count: (c.positions.len() / 3) as u32,
+                    index_count: c.indices.len() as u32,
+                    positions: ptr_or_null(&c.positions),
+                    normals: ptr_or_null(&c.normals),
+                    tangents: ptr_or_null(&c.tangents),
+                    uvs: ptr_or_null(&c.uvs),
+                    colors: ptr_or_null(&c.colors),
+                    limb_ids: ptr_or_null(&c.limb_ids),
+                    bark_maturation: ptr_or_null(&c.bark_maturation),
+                    indices: ptr_or_null(&c.indices),
+                    bounds_min: [b.min.x as f32, b.min.y as f32, b.min.z as f32],
+                    bounds_max: [b.max.x as f32, b.max.y as f32, b.max.z as f32],
+                }
+            } else {
+                TelperionWoodView {
+                    vertex_count: 0,
+                    index_count: 0,
+                    positions: std::ptr::null(),
+                    normals: std::ptr::null(),
+                    tangents: std::ptr::null(),
+                    uvs: std::ptr::null(),
+                    colors: std::ptr::null(),
+                    limb_ids: std::ptr::null(),
+                    bark_maturation: std::ptr::null(),
+                    indices: std::ptr::null(),
+                    bounds_min: [b.min.x as f32, b.min.y as f32, b.min.z as f32],
+                    bounds_max: [b.max.x as f32, b.max.y as f32, b.max.z as f32],
+                }
+            };
+        }
+        Ok(())
+    })
+}
+
+/// Returns per-vertex dual-chart parent collar contacts for `telperion_mesh_wood`
+/// (`4 * vertex_count` floats: `[parent_along, parent_angle_rad, parent_radius, parent_share]`).
+///
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_ptr` and `out_count` must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_wood_contacts(
+    mesh: *const TelperionMesh,
+    out_ptr: *mut *const f32,
+    out_count: *mut u32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_ptr.is_null() || out_count.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh, out_ptr, or out_count is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_ptr = ptr_or_null(&m.wood_parent_contacts);
+            *out_count = (m.wood_parent_contacts.len() / 4) as u32;
+        }
+        Ok(())
+    })
+}
+
+/// Returns per-vertex attributes for `telperion_mesh_wood_coarse` (`vertex_count == 0` when none).
+///
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_attrs` must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_wood_coarse_attributes(
+    mesh: *const TelperionMesh,
+    out_attrs: *mut TelperionWoodAttributesView,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_attrs.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh or out_attrs is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_attrs = if let Some(c) = &m.wood_coarse {
+                TelperionWoodAttributesView {
+                    vertex_count: c.radii.len() as u32,
+                    radii: ptr_or_null(&c.radii),
+                    sky_visibility: ptr_or_null(&c.sky_visibility),
+                    has_volumetric_sky: u32::from(m.has_wood_volumetric_sky),
+                }
+            } else {
+                TelperionWoodAttributesView {
+                    vertex_count: 0,
+                    radii: std::ptr::null(),
+                    sky_visibility: std::ptr::null(),
+                    has_volumetric_sky: u32::from(m.has_wood_volumetric_sky),
+                }
+            };
         }
         Ok(())
     })

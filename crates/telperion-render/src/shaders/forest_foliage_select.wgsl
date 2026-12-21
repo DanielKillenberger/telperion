@@ -35,6 +35,8 @@ struct ForestTreeGpu {
     fell: vec4<f32>,
     base_min_scale: vec4f,
     base_ext_scale: vec4f,
+    bark_relief_a: vec4<f32>,
+    bark_relief_b: vec4<f32>,
 };
 
 struct FoliageSelectJob {

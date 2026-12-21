@@ -54,3 +54,63 @@ fn buttress_sag_term(amp: f32, rise: f32, lo: f32, hi: f32) -> f32 {
     let second_deriv = 2.0 * amp / (rise * rise);
     return dy * dy * second_deriv;
 }
+
+// Gentle collar-directed azimuth fanning pulling bark grain smoothly into root exits.
+fn buttress_azimuth_fan(buttress_m: f32, buttress_dtheta: f32, r_eff: f32) -> f32 {
+    let gate = smoothstep(0.01, 0.12, buttress_m);
+    if (gate <= 0.0) { return 0.0; }
+    return clamp(0.18 * (buttress_dtheta / max(r_eff, 0.05)), -0.22, 0.22) * gate;
+}
+
+// Continuous root-buttress valley concavity in [0, 1] (mirrored from buttress::valley_concavity).
+fn buttress_valley_concavity(max_amp: f32, buttress_m: f32) -> f32 {
+    if (max_amp <= 0.02) { return 0.0; }
+    return smoothstep(0.02, 0.18, max_amp) * (1.0 - clamp(buttress_m / max(max_amp, 1e-4), 0.0, 1.0));
+}
+
+fn ellipse_gl4(upper: f32, a2: f32) -> f32 {
+    let t0 = upper * 0.069431844;
+    let t1 = upper * 0.330009478;
+    let t2 = upper * 0.669990522;
+    let t3 = upper * 0.930568156;
+    let s0 = sin(t0); let c0 = cos(t0);
+    let s1 = sin(t1); let c1 = cos(t1);
+    let s2 = sin(t2); let c2 = cos(t2);
+    let s3 = sin(t3); let c3 = cos(t3);
+    let acc = 0.173927423 * sqrt(a2 * c0 * c0 + s0 * s0)
+        + 0.326072577 * sqrt(a2 * c1 * c1 + s1 * s1)
+        + 0.326072577 * sqrt(a2 * c2 * c2 + s2 * s2)
+        + 0.173927423 * sqrt(a2 * c3 * c3 + s3 * s3);
+    return upper * acc;
+}
+
+// Elliptical surface-root arc-length UV re-parameterization (mirrored from section::ellipse_arc_uv).
+fn ellipse_arc_uv(angle: f32, load: f32, normal_y: f32, binormal_y: f32) -> vec2<f32> {
+    let tilt = normal_y * normal_y + binormal_y * binormal_y;
+    let e2 = load * tilt;
+    if (e2 <= 1e-4) { return vec2<f32>(angle, 1.0); }
+    let a2 = 1.0 / (1.0 + e2);
+    let a = sqrt(a2);
+    let phi_up = atan2(binormal_y, normal_y);
+    let phi = angle - phi_up;
+    let u = atan2(sin(phi), a * cos(phi));
+    let half_pi = 1.57079632679;
+    let pi = 3.14159265359;
+    let total_q = ellipse_gl4(half_pi, a2);
+    let abs_u = abs(u);
+    var arc_abs = 0.0;
+    if (abs_u <= half_pi) {
+        arc_abs = half_pi * (ellipse_gl4(abs_u, a2) / max(total_q, 1e-9));
+    } else {
+        arc_abs = pi - half_pi * (ellipse_gl4(max(pi - abs_u, 0.0), a2) / max(total_q, 1e-9));
+    }
+    let arc_phi = select(arc_abs, -arc_abs, u < 0.0);
+    let perim_scale = (4.0 * total_q) / 6.28318530718;
+    return vec2<f32>(phi_up + arc_phi, perim_scale);
+}
+
+// Pack 7-bit root-buttress valley concavity in normal.z LSBs (survives FTZ & vertex fetch).
+fn pack_valley(z: f32, v: f32) -> f32 {
+    let safe = select(max(z, 0.0009765625), min(z, -0.0009765625), z < 0.0);
+    return bitcast<f32>((bitcast<u32>(safe) & ~127u) | u32(round(127.0 * clamp(v, 0.0, 1.0))));
+}

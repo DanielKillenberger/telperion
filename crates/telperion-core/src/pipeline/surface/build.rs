@@ -429,10 +429,10 @@ pub(super) fn emit_run(
             let radial = normal * sample.cos + binormal * sample.sin;
             let around = binormal * sample.cos - normal * sample.sin;
             let oval = section::oval_with_load(load, radial.y, around.y).0;
-            let b_m = if trunk && !collars.is_empty() {
-                buttress::eval(collars, s.p.y, radial, around).0
+            let (b_m, b_dtheta, _) = if trunk && !collars.is_empty() {
+                buttress::eval(collars, s.p.y, radial, around)
             } else {
-                0.0
+                (0.0, 0.0, 0.0)
             };
             let (profile, _, _) = fluting::eval_profile(
                 params.cambial_fluting,
@@ -448,7 +448,15 @@ pub(super) fn emit_run(
             );
             let relief = CambialSite::eval(sites, s.d, radial, around);
             let width = (s.r + b_m + relief.x) * (profile * oval);
-            let coord_angle = if params.spiral_grain == 0.0 || root {
+            let coord_angle = if root && !aerial {
+                section::ellipse_arc_uv(sample.angle, load, normal.y, binormal.y)
+                    .0
+                    .rem_euclid(std::f64::consts::TAU)
+            } else if trunk && !collars.is_empty() {
+                let fan = buttress::azimuth_fan(b_m, b_dtheta, s.r + b_m);
+                fluting::grain_angle(params.spiral_grain, s.d, height, sample.angle + fan, root)
+                    .rem_euclid(std::f64::consts::TAU)
+            } else if params.spiral_grain == 0.0 || root {
                 sample.angle
             } else {
                 fluting::grain_angle(params.spiral_grain, s.d, height, sample.angle, root)

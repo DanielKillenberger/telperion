@@ -143,6 +143,7 @@ struct Uniforms {
     shedding: array<vec4f, 4>,
     wind_frame: vec4f, // world xz and (sin, cos) of yaw. No rotation basis on the static mirror page.
     leaf_pose: vec4<f32>,
+    inner_bark: vec4<f32>, // inner periderm RGB, exposure
 };
 
 @group(0) @binding(0) var<uniform> u: Uniforms;

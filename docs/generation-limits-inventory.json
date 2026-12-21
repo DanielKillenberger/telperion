@@ -7,7 +7,7 @@
   },
   {
     "path": "crates/telperion-core/src/catalogue/check.rs",
-    "site": "const GROUP_LIMIT : usize = 128 ;",
+    "site": "const GROUP_LIMIT : usize = 256 ;",
     "classification": "algorithm",
     "reason": "The generated scalar check's stack buffer holds one group's rows; `every_group_fits_the_check` keeps every catalogue group within it, so it never limits a family."
   },
@@ -1953,7 +1953,7 @@
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": "for value in & mut m [ . . 12 ] {",
     "classification": "numeric",
-    "reason": "Scale the three basis columns of a 4×4 leaf transform, leaving its translation untouched."
+    "reason": "Scale the three basis columns of a 4\u00d74 leaf transform, leaving its translation untouched."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
@@ -4923,7 +4923,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "const SECTOR : [ ( f64 , f64 ) ;",
     "classification": "algorithm",
-    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0°, ±18°, ±34°`) for buttress rib clearance (basitony-multistem)."
+    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0\u00b0, \u00b118\u00b0, \u00b134\u00b0`) for buttress rib clearance (basitony-multistem)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
@@ -5019,7 +5019,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
-    "reason": "A child carries at most its bearer’s share."
+    "reason": "A child carries at most its bearer\u2019s share."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
@@ -6340,5 +6340,227 @@
     "site": "if w < = 0 . {",
     "classification": "algorithm",
     "reason": "Skip the correction outside its compact support."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( - 0 . 22 , 0 . 22 )",
+    "classification": "algorithm",
+    "reason": "Bounds the gentle collar-directed azimuth UV fan offset (radians) across flared root buttresses; never limits growth or geometry."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Unit-interval [0, 1] clamp inside smoothstep and normalized valley concavity ratio."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 0 . 05 )",
+    "classification": "numeric",
+    "reason": "Denominator guard on effective trunk radius r_eff in azimuth_fan to avoid amplifying slope on degenerate thin stubs."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 1e - 4 )",
+    "classification": "numeric",
+    "reason": "Non-zero denominator guard when normalizing buttress_m / max_amp in valley_concavity."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if gate < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Early-out when buttress elevation is below the onset threshold so azimuth_fan stays dormant on non-buttressed stems."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": "if max_amp < = 0 . 02 {",
+    "classification": "algorithm",
+    "reason": "Early-out when no buttress collars are active at elevation y so valley_concavity stays dormant."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Unit-interval [0, 1] smoothstep clamp for close-up braided relief fade against legacy furrow lobes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". clamp ( 2 . 35 , 9 . 0 )",
+    "classification": "algorithm",
+    "reason": "Girth-scaled view-distance fade range (meters) matching bark_displacement_offset; controls shading/LOD transition only, never tree growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": "if radial . length_squared ( ) < = 1e - 10 {",
+    "classification": "numeric",
+    "reason": "Degenerate radial vector guard avoiding division by zero when reconstructing trunk collar azimuth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Unit-interval [0, 1] smoothstep clamp for girth- and furrow-gated close-up bark relief tessellation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Unit-interval [0, 1] smoothstep clamp for girth- and furrow-gated close-up bark relief tessellation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". clamp ( 1 , MOST_PIECES )",
+    "classification": "algorithm",
+    "reason": "Clamps per-stretch axial tessellation subdivision to the drawing planner's MOST_PIECES resolution bound; never limits tree growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". clamp ( 2 . 35 , 9 . 0 )",
+    "classification": "algorithm",
+    "reason": "Girth-scaled close-up tessellation fade range (meters) matching bark_displacement_offset; drawing resolution only."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". clamp ( 2 . 35 , 9 . 0 )",
+    "classification": "algorithm",
+    "reason": "Girth-scaled close-up tessellation fade range (meters) matching bark_displacement_offset; drawing resolution only."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
+    "site": ". clamp ( 3 . 0 , 256 . 0 )",
+    "classification": "algorithm",
+    "reason": "Caps close-up bark-relief circumferential tessellation target at 256 sides (below MOST_SIDES = 384); drawing resolution only."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/section.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative square-root radicand guard in elliptical arc-length quadrature."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/section.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Non-zero denominator guard when normalizing elliptical quadrant arc length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/section.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Non-zero denominator guard when normalizing elliptical quadrant arc length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/section.rs",
+    "site": "for k in 0 . . 4 {",
+    "classification": "algorithm",
+    "reason": "Fixed 4-point Gauss-Legendre quadrature loop integrating elliptic arc length on one quadrant."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/section.rs",
+    "site": "if e2 < = 1e - 4 {",
+    "classification": "numeric",
+    "reason": "Near-circular eccentricity fast-path returning exact angle without quadrature."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/input.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Clamps combined effective papery skin (lenticels + peel_curl) to [0, 1] for close-up bark relief eligibility."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Clamps dual-chart contact blend weight share to [0, 1] matching fillet.wgsl::contact_charts."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative clamp on outward distance ds in parent collar chart tangent continuation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Singular-denominator guard when decoding rational parent chart coordinates in Fillet::sample."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Singular-denominator guard when decoding rational parent chart coordinates in Fillet::sample."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Zero-length chord and radius denominator guard when advancing parent collar chart coordinates."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Zero-length chord and radius denominator guard when advancing parent collar chart coordinates."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "if self . blend < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Early-out returning no parent chart outside active fillet blend support."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
+    "site": "if share < = 1e - 4 {",
+    "classification": "algorithm",
+    "reason": "Early-out returning no parent chart when blended parent share is negligible."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Non-negative ground elevation floor when evaluating height-graded bark relief gate."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive smoothstep transition span guard for bark maturation radius in relief_gate_at."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive smoothstep transition span guard for upper bark height in relief_gate_at."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
+    "site": "if yf < = 0 . 14 & & mf < = 0 . 14 {",
+    "classification": "algorithm",
+    "reason": "Early-out returning zero bark-relief gate when neither young nor mature furrow strength crosses the 0.14 onset threshold; drawing resolution only."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Lower bound of unit interval [0, 1] for segment interpolation parameter t in eval_parent_contact."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "Positive segment arc-length denominator guard in eval_parent_contact."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Upper bound of unit interval [0, 1] for segment interpolation parameter t in eval_parent_contact."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": "for _ in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "Fixed 3-iteration fixed-point inversion of ellipse arc-length re-parameterization back to meridian angle; never limits tree growth."
   }
 ]

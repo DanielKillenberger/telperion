@@ -4,7 +4,7 @@ use super::{Bounds, Check, Checked, Refusal, Site};
 use crate::{Error, Result};
 
 /// The most rows one group holds; a test keeps every group under it.
-pub(super) const GROUP_LIMIT: usize = 128;
+pub(super) const GROUP_LIMIT: usize = 256;
 
 /// Refuses the first row `site` judges in `s` whose value is off its bounds.
 /// An unset option is not judged.

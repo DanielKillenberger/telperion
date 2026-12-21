@@ -22,6 +22,7 @@ fn put_index(at: u32, value: u32) {
 // would stand below the ground is set onto it, its normal as it was.
 var<private> clear: bool;
 var<private> ring_maturity: f32; // BURL
+var<private> ring_valley: f32;
 var<private> ring_run: u32;
 
 fn put(at: u32, position: vec3<f32>, normal: vec3<f32>, along: f32, angle: f32, radius: f32) {
@@ -29,9 +30,10 @@ fn put(at: u32, position: vec3<f32>, normal: vec3<f32>, along: f32, angle: f32, 
     let y = select(position.y, 0.0, clear && position.y < 0.0);
     var nx = normal.x;
     nx = pack_maturity(normal.x, ring_maturity); // BURL
+    let nz = pack_valley(normal.z, ring_valley);
     put_pair(b, vec2f(position.x, y));
     put_pair(b + 1u, vec2f(position.z, nx));
-    put_pair(b + 2u, normal.yz);
+    put_pair(b + 2u, vec2f(normal.y, nz));
     put_pair(b + 3u, vec2f(along, angle));
     put_pair(b + 4u, vec2f(radius, bitcast<f32>(ring_run)));
 }
@@ -85,13 +87,26 @@ fn eval_cfg_buttress(y: f32, radial: vec3<f32>, around: vec3<f32>) -> vec3<f32> 
     return buttress_finish(acc);
 }
 
-fn eval_cambial_profile(radius: f32, along: f32, slope: f32, angle: f32, is_root: bool) -> vec3<f32> {
+fn eval_cambial_profile(centre: vec3<f32>, radius: f32, along: f32, slope: f32, angle: f32, is_trunk: bool, is_root: bool, relief_eligible: bool) -> vec3<f32> {
     var profile = 1.0;
     var d_theta = 0.0;
     var d_s = 0.0;
     let furrow_depth = cfg.flute_extra.x;
     if (furrow_depth != 0.0 && cfg.cambial_fluting < 1.0) {
-        let f_scale = max(1.0 - cfg.cambial_fluting, 0.0);
+        var f_scale = max(1.0 - cfg.cambial_fluting, 0.0);
+        // Cleanly subsume legacy 5-lobe sine furrow where close-up organic braided 3D relief is active.
+        if (cfg.orthographic == 0u && relief_eligible && (!is_trunk || centre.y < 6.0) && abs(furrow_depth) > 0.008 && radius > 0.10) {
+            let fg = local_relief_gate(radius, centre.y);
+            if (fg > 0.0) {
+                let near_hi = clamp(radius * 10.0, 2.35, 9.0);
+                let dist = distance(centre, cfg.eye.xyz);
+                let close_sub = (1.0 - smoothstep(0.65 * near_hi, near_hi, dist))
+                    * smoothstep(0.10, 0.20, radius)
+                    * smoothstep(0.008, 0.024, abs(furrow_depth))
+                    * fg;
+                f_scale *= (1.0 - close_sub);
+            }
+        }
         let fwd = select(
             vec2<f32>(furrow_weight(radius), 0.0),
             furrow_weight_and_deriv(radius),
@@ -132,7 +147,7 @@ fn site_window(tag: u32, along: f32) -> vec2<u32> {
 
 fn fillet_word(i: u32) -> f32 { return sections[i]; }
 
-fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, aerial: bool, site: vec2<u32>, fillet: u32, chart: ptr<function, vec3f>) -> array<vec3<f32>, 2> {
+fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, aerial: bool, relief_eligible: bool, site: vec2<u32>, fillet: u32, chart: ptr<function, vec3f>) -> array<vec3<f32>, 2> {
     let c = cos(angle);
     let s = sin(angle);
     let radial = p.normal * c + p.binormal * s;
@@ -160,7 +175,7 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
     }
     var contact: Contact;
     if (CAMBIAL_SITES && fillet != 0u) { contact = contact_at(fillet,p.along,angle); }
-    let fp = eval_cambial_profile(p.radius, p.along, slope, angle, is_root) + strand_profile(q, wd, slope, cfg.cambial_fluting, contact);
+    let fp = eval_cambial_profile(p.centre, p.radius, p.along, slope, angle, is_trunk, is_root, relief_eligible) + strand_profile(q, wd, slope, cfg.cambial_fluting, contact);
     var profile = fp.x;
     let flute_turn = fp.y;
     let d_flute_ds = fp.z;
@@ -177,6 +192,14 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
     var buttress = vec3<f32>(0.0);
     if (is_trunk && cfg.collar_count > 0u) {
         buttress = eval_cfg_buttress(p.centre.y, radial, around);
+        let b_r_eff = p.radius + buttress.x;
+        (*chart).z = b_r_eff;
+        (*chart).y += buttress_azimuth_fan(buttress.x, buttress.y, b_r_eff);
+        ring_valley = buttress_valley_concavity(cfg_buttress_amp_bend(p.centre.y, p.radius).x, buttress.x);
+    } else if (is_root && !aerial && load_factor > 1e-4) {
+        let eu = ellipse_arc_uv(angle, load_factor, p.normal.y, p.binormal.y);
+        (*chart).y = eu.x;
+        (*chart).z = p.radius * eu.y;
     }
     let r_eff = p.radius + buttress.x + relief.x;
     let width = r_eff * profile;
@@ -240,6 +263,7 @@ fn read_point(d: RingRecord) -> Point {
 
 fn emit_ring(r: u32,lane:u32) {
     ring_maturity = 0.0; // BURL
+    ring_valley = 0.0;
     let d = record(r);
     let flags = d.shape.y;
     if (flags == 0u) { return; }
@@ -294,6 +318,7 @@ fn emit_ring(r: u32,lane:u32) {
         for (var k = lane; k < sides; k+=LANES) {
             let angle = TAU * f32(k) / f32(sides);
             ring_maturity = stored; // BURL
+            ring_valley = 0.0;
             var at: array<vec3<f32>, 2>;
             var chart = vec3f(p.along, angle+grain_shift, p.radius);
             if (section != 0xFFFFFFFFu) {
@@ -307,7 +332,7 @@ fn emit_ring(r: u32,lane:u32) {
                 let turn=load*around.y*rad.y*oval*oval+f.y;
                 at=array(p.centre+rad*(oval*f.x),normalize(rad-around*turn-tangent(p)*(f.z*oval)));
             } else {
-                at = tube_vertex(p, angle, slope, is_trunk, is_root, (flags & 256u) != 0u, sites, fillet, &chart);
+                at = tube_vertex(p, angle, slope, is_trunk, is_root, (flags & 256u) != 0u, (flags & RELIEF_ELIGIBLE) != 0u, sites, fillet, &chart);
             }
             if (socket.weight>0.0) {
                 let rate=TAU*MAX_SPIRAL_TURNS*cfg.spiral_grain/max(cfg.height,1e-6);
@@ -319,6 +344,7 @@ fn emit_ring(r: u32,lane:u32) {
         if ((flags & STRIP) != 0u) { t += zipper(lane,t, previous.x, previous.y, polygon, sides); }
     }
     ring_maturity = 0.0; // BURL
+    ring_valley = 0.0;
     if ((flags & RIBBON) != 0u) {
         var view = cfg.forward.xyz;
         if (cfg.orthographic == 0u && dot(p.centre - cfg.eye.xyz, p.centre - cfg.eye.xyz) > 0.0) {

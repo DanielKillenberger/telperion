@@ -102,7 +102,9 @@ fn every_preset_is_the_family_it_was() {
         // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
         // Integrated shoot-law retunes.
         // Annual clock and anthocyanin on wires 443–447.
-        17_977_688_817_480_113_503,
+        // Photorealistic deep-furrow bark spec added 4 continuous `/material/innerBark*` rows
+        // and calibrated `scots-pine` and `oregon-white-oak` lower-bole bark parameters.
+        3_584_361_866_465_897_921,
         "{}",
         digest(&text)
     );
@@ -201,7 +203,7 @@ fn every_walk_is_the_walk_it_was() {
         // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
         // Integrated shoot-law retunes.
         // Annual clock and anthocyanin on wires 443–447.
-        4_636_571_987_436_034_766,
+        520_459_190_686_277_915,
         "{}",
         digest(&text)
     );
@@ -264,7 +266,7 @@ fn every_override_reads_and_writes_as_it_did() {
         // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
         // Integrated shoot-law retunes.
         // Annual clock and anthocyanin on wires 443–447.
-        6_921_137_265_941_202_425,
+        313_032_793_208_295_949,
         "{}",
         digest(&text)
     );
@@ -360,7 +362,7 @@ fn every_refusal_is_the_refusal_it_was() {
         // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
         // Annual clock and anthocyanin on wires 443–447.
         // The wire now rejects invalid bloom and annual rows before growth, even without flowers.
-        8_661_453_645_025_253_898,
+        11_598_988_541_831_070_167,
         "{}",
         digest(&text)
     );

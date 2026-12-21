@@ -498,6 +498,21 @@ TelperionStatus telperion_mesh_wood_attributes(
     const TelperionMesh* mesh,
     TelperionWoodAttributesView* out_attrs
 );
+/* Un-subdivided coarse wood for LOD1/LOD2 when LOD0 carries baked macro bark relief (vertex_count == 0 otherwise). */
+TelperionStatus telperion_mesh_wood_coarse(
+    const TelperionMesh* mesh,
+    TelperionWoodView* out_wood
+);
+TelperionStatus telperion_mesh_wood_coarse_attributes(
+    const TelperionMesh* mesh,
+    TelperionWoodAttributesView* out_attrs
+);
+/* Per-vertex dual-chart parent collar contact [parent_along, parent_angle_rad, parent_radius, parent_share]. */
+TelperionStatus telperion_mesh_wood_contacts(
+    const TelperionMesh* mesh,
+    const float** out_ptr,
+    uint32_t* out_vertex_count
+);
 TelperionStatus telperion_mesh_foliage_attributes(
     const TelperionMesh* mesh,
     TelperionFoliageAttributesView* out_attrs
@@ -512,6 +527,8 @@ TelperionStatus telperion_mesh_leaf_back_pubescence(const TelperionMesh* mesh, f
 /** Four linear vectors: fresh RGB/curl, early RGB/exfoliation, late RGB/specimen phase,
  * cell size (m)/elongation/edge lift/ridge scale (m). All zero when dormant. */
 TelperionStatus telperion_mesh_exfoliation(const TelperionMesh* mesh, float out[4][4]);
+/** Inner-periderm linear reflectance RGB and exposure in [0,1]. All zero when dormant. */
+TelperionStatus telperion_mesh_inner_bark(const TelperionMesh* mesh, float out[4]);
 
 TelperionStatus telperion_mesh_material_params_v2(
     const TelperionMesh* mesh,

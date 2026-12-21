@@ -161,12 +161,42 @@ impl Fillet {
         let bend = 0.5 * (sag + (1. - t) * gap(i + 31) + t * gap(i + 1));
         let dive = ds * smoothstep(0., 0.12 * r, -ds);
         let inset = dive + t * (1. - t) * sag * 0.8 + 0.35 * bend * smoothstep(0., 0.10 * r, ds);
+        #[cfg(not(target_arch = "wasm32"))]
+        let parent_chart = {
+            let ref_r = f64::from(self.header[6]);
+            let decode_bearer = |word: f32| -> [f64; 3] {
+                let bits = word.to_bits().wrapping_sub(0x0080_0000);
+                let s_code = ((bits >> 11) & 1023) as f64 - 512.0;
+                let w_code = (bits >> 21) as f64;
+                let ang = (bits & 2047) as f64 * (TAU / 2048.0);
+                [
+                    cap + ref_r * s_code / (512.0 - s_code.abs()).max(1.0),
+                    ang,
+                    ref_r * w_code / (511.0 - w_code).max(1.0),
+                ]
+            };
+            let ca = decode_bearer(a[15]);
+            let cb = decode_bearer(b[15]);
+            let delta_turn = ((cb[1] - ca[1]) / TAU + 0.5).rem_euclid(1.0) - 0.5;
+            let p_radius = ca[2] + (cb[2] - ca[2]) * t;
+            let chord_x = cb[0] - ca[0];
+            let chord_y = delta_turn * TAU * p_radius;
+            let chord_len = (chord_x * chord_x + chord_y * chord_y).sqrt().max(1e-6);
+            let step = 0.6 * ds.max(0.0) / chord_len;
+            [
+                (ca[0] + (cb[0] - ca[0]) * t) + step * chord_y,
+                ca[1] + delta_turn * TAU * t - step * chord_x / p_radius.max(1e-6),
+                p_radius,
+            ]
+        };
         Some(Contact {
             q: v(2) - u * (0.60 * ds.max(0.)) + n * inset,
             n,
             blend: weight * (1. - smoothstep(0., width, ds.abs())),
             return_at: ds / r,
             support: weight,
+            #[cfg(not(target_arch = "wasm32"))]
+            parent_chart,
             signal: vascular::handoff(ds, r, weight, dw, ds0, signal, da),
         })
     }
@@ -178,6 +208,8 @@ pub(super) struct Contact {
     blend: f64,
     return_at: f64,
     support: f64,
+    #[cfg(not(target_arch = "wasm32"))]
+    parent_chart: [f64; 3],
     pub signal: (Vec3, Vec3),
 }
 impl Contact {
@@ -194,6 +226,28 @@ impl Contact {
             p.lerp(self.q, self.blend),
             n.lerp(self.n, normal_blend).normalized(),
         )
+    }
+
+    /// Dual-chart parent bark coordinates `[parent_along, parent_angle, parent_radius]`
+    /// and blend weight `share ∈ (0, 1]`, matching `fillet.wgsl::contact_charts`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn parent_contact(&self) -> Option<([f32; 3], f32)> {
+        if self.blend <= 0.0 {
+            return None;
+        }
+        let share =
+            (self.support * (1.0 - smoothstep(0.04, 0.78, self.return_at))).clamp(0.0, 1.0) as f32;
+        if share <= 1e-4 {
+            return None;
+        }
+        Some((
+            [
+                self.parent_chart[0] as f32,
+                self.parent_chart[1] as f32,
+                self.parent_chart[2] as f32,
+            ],
+            share,
+        ))
     }
 }
 
@@ -246,12 +300,7 @@ impl Curve {
         let mut indices = std::collections::BTreeMap::new();
         for id in ordered {
             let run = &self.runs[id];
-            if (run.root && !run.aerial)
-                || run.trunk
-                || run.section.is_some()
-                || run.count < 2
-                || run.largest_radius <= 0.025
-            {
+            if run.trunk || run.section.is_some() || run.count < 2 || run.largest_radius <= 0.025 {
                 continue;
             }
             let Some(parent) = self.runs.get(run.parent as usize) else {
@@ -267,12 +316,28 @@ impl Curve {
                 continue;
             }
             let bearer = self.run_points(parent);
-            let i = bearer
-                .partition_point(|p| p.along < cap)
-                .clamp(1, bearer.len() - 1);
-            let a = station(&bearer[i - 1], &bearer[i], cap);
+            let is_surface_root = run.root && !run.aerial;
+            let (i, bearer_s) = if is_surface_root {
+                let idx = indices
+                    .entry(run.parent)
+                    .or_insert_with(|| projection::Index::new(bearer));
+                let search = projection::Search {
+                    index: Some(idx),
+                    socket: 0,
+                };
+                search.nearest(bearer, child[0].centre)
+            } else {
+                let i = bearer
+                    .partition_point(|p| p.along < cap)
+                    .clamp(1, bearer.len() - 1);
+                (i, cap)
+            };
+            let a = station(&bearer[i - 1], &bearer[i], bearer_s);
             let w = smoothstep(0.025, 0.075, r) * smoothstep(0.045, 0.16, r / a.radius.max(1e-9));
-            if w == 0. || cap < bearer[0].along || cap > bearer.last().unwrap().along {
+            if w == 0.
+                || (!is_surface_root
+                    && (cap < bearer[0].along || cap > bearer.last().unwrap().along))
+            {
                 continue;
             }
             let local = Surface {
@@ -526,7 +591,21 @@ impl Surface<'_> {
                 q.angle,
                 false,
             );
-            let chart = parent_chart(q.p.along - cap, grain, q.p.radius, reference);
+            let parent_r = if parent.run.trunk && !self.curve.collars.is_empty() {
+                let (sin_q, cos_q) = q.angle.sin_cos_fixed();
+                let q_rad = q.p.normal * cos_q + q.p.binormal * sin_q;
+                let q_around = q.p.binormal * cos_q - q.p.normal * sin_q;
+                let (b_m, _, _) = super::super::buttress::eval(
+                    &self.curve.collars,
+                    q.p.centre.y,
+                    q_rad,
+                    q_around,
+                );
+                q.p.radius + b_m
+            } else {
+                q.p.radius
+            };
+            let chart = parent_chart(q.p.along - cap, grain, parent_r, reference);
             return Some(
                 [
                     s,

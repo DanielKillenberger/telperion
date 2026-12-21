@@ -446,7 +446,7 @@ fn bark_vertex_displacement_is_exact_zero_on_twigs_clay_and_far_and_outward_clos
     // Test twigs at a small 5 mm ridge scale (where radius > ridge) to prove the independent girth gate holds.
     let twig_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.008, 0.005, 1.0, 0, 0.0) - pos)
         + length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.024, 0.005, 1.0, 0, 0.0) - pos);
-    u.eye = vec4f(0.0, 1.0, -3.0, 0.0);
+    u.eye = vec4f(0.0, 1.0, -3.5, 0.0);
     let far_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0, 1.0) - pos);
     u.eye = vec4f(0.0, 1.0, -1.1, 0.0);
     u.clay = vec4f(0.0, 0.0, 0.0, 1.0);
@@ -459,12 +459,12 @@ fn bark_vertex_displacement_is_exact_zero_on_twigs_clay_and_far_and_outward_clos
     let max_trunk = rows.iter().map(|r| r[0]).fold(0.0f32, f32::max);
     let min_trunk = rows.iter().map(|r| r[0]).fold(f32::INFINITY, f32::min);
     assert!(
-        min_trunk >= 0.0,
-        "displacement must be outward-only, got min={min_trunk}"
+        min_trunk < -0.002 && max_trunk > 0.002,
+        "displacement must be bidirectional (ridge protrusion + V-fissure carving), got min={min_trunk}, max={max_trunk}"
     );
     assert!(
-        max_trunk > 0.002,
-        "mature oak trunk at 1.1 m must displace > 2 mm, got max={max_trunk}"
+        min_trunk.abs() <= 0.15 * 0.28 + 1e-5 && max_trunk <= 0.15 * 0.28 + 1e-5,
+        "displacement must stay clamped to <= 0.15 * radius, got min={min_trunk}, max={max_trunk}"
     );
     assert!(
         rows.iter().all(|r| r[1] == 0.0),
@@ -472,7 +472,7 @@ fn bark_vertex_displacement_is_exact_zero_on_twigs_clay_and_far_and_outward_clos
     );
     assert!(
         rows.iter().all(|r| r[2] == 0.0),
-        "far displacement (> 2.35 m) must be exact 0.0000 mm"
+        "far displacement (>= near_hi = 2.8 m) must be exact 0.0000 mm"
     );
     assert!(
         rows.iter().all(|r| r[3] == 0.0),
@@ -497,7 +497,7 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
     u.clay = vec4f(0.0);
     let d_low = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.12, 0, 0.0) - pos);
     let d_high = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.90, 0, 0.0) - pos);
-    let h = abs(bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22), 0.5, 0, 0.0));
+    let h = abs(bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, u.bark_detail.x), 0.5, 0, 0.0));
     result[id.x] = vec4f(d_low, d_high, h, 0.0);
 "#,
         ) else {
@@ -522,7 +522,7 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         512,
         r#"
     let angle = f32(id.x) * 6.2831853 / 512.0;
-    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22), 0.5, 0, 0.0);
+    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, u.bark_detail.x), 0.5, 0, 0.0);
     result[id.x] = vec4f(h, 0.0, 0.0, 0.0);
 "#,
     );
@@ -535,7 +535,7 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
     let pos = vec3f(0.22 * cos(angle), 1.5, 0.22 * sin(angle));
     u.eye = vec4f(0.0, 1.5, -0.9, 0.0);
     u.clay = vec4f(0.0);
-    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22), 0.5, 0, 0.0);
+    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, u.bark_detail.x), 0.5, 0, 0.0);
     let d_upper = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.16, 0, 0.0) - pos);
     let d_butt = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 1.0, 0, 1.0) - pos);
     result[id.x] = vec4f(h, d_upper, d_butt, 0.0);
@@ -582,7 +582,7 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
     let world = vec3f(0.18 * circle.x, 1.2, 0.18 * circle.y);
     let dx = vec3f(-circle.y, 0.0, circle.x) * 0.0003;
     let dy = vec3f(0.0, 0.0003, 0.0);
-    let uv = bark_coords(circle, 1.2, 0.18);
+    let uv = bark_coords(circle, 1.2, 0.18, u.bark_detail.x);
     let ux = vec4f(0.0003 / 0.36, 0.0, 0.0003 / 0.36, 0.0);
     let uy = vec4f(0.0, 0.0003 / 0.48, 0.0, 0.0003 / 0.48);
     let frame = BarkFrame(dx, dy, vec3f(0.0, 0.0, 0.0), vec3f(0.0003, 0.0, 0.0), vec2f(-circle.y, circle.x) * 0.0016, vec2f(0.0), uv, ux, uy);
