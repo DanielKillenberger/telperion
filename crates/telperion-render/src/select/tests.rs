@@ -580,3 +580,61 @@ fn a_thin_rachis_takes_the_coarsest_ribbon_true_to_its_axis() {
         );
     }
 }
+
+#[test]
+fn form_variation_pads_frustum_cull_without_shifting_sphere() {
+    let Some(gpu) = device() else { return };
+    use telperion_core::foliage::{Element, Instances, Level as Section, Reference};
+    use telperion_core::math::Vec3;
+
+    // Asymmetric element on +X only (`x in [0.5, 1.5]`): exact sphere sits at
+    // `x = 1.0, r = 0.5`; mirrored + posed frustum radius covers `-1.5..+1.5`.
+    let element = Element {
+        positions: vec![Vec3::new(0.5, 0.0, 0.0), Vec3::new(1.5, 0.0, 0.0)],
+        levels: vec![Section {
+            indices: 0..3,
+            deviation: 0.0,
+        }],
+        ..Element::default()
+    };
+    let mut instances = Instances::new(Reference::spanning(
+        Vec3::new(0.0, 0.0, 0.0),
+        Vec3::new(0.0, 0.0, 2.0),
+    ));
+    let mut m = [0.0f32; 16];
+    (m[0], m[5], m[10], m[14], m[15]) = (1.0, 1.0, 1.0, 1.0, 1.0);
+    instances.push(&m);
+    let foliage = mesh::Foliage { element, instances };
+
+    let mut selection = Select::new(&gpu);
+    selection.submit(&gpu, &foliage, &foliage.element, Level::Chosen);
+    let camera = Camera {
+        position: Vec3::ZERO,
+        target: Vec3::new(0.0, 0.0, -1.0),
+        field_of_view: 90.0,
+        near: 0.1,
+        far: 10.0,
+    };
+
+    // Dormant (`form_variation = 0`): sphere at z = +1.0 (r = 0.5) stays behind
+    // the near plane (z = -0.1) and is culled.
+    let dormant = selection.frame(&camera, (256, 256), 1, 1.0);
+    assert!((dormant.sphere[3] - 0.5).abs() < 1e-5);
+    assert_eq!(dormant.thin[1], 0.0);
+    let mut encoder = gpu.encoder(&Default::default());
+    selection.dispatch(&gpu, &mut encoder, &camera, (256, 256), true, None);
+    gpu.submit([encoder.finish()]);
+    assert_eq!(selection.chosen(&gpu)[0], None);
+
+    // Active (`form_variation > 0`): `sphere.w` stays exact while `thin.y`
+    // expands frustum culling so a mirrored/posed sheet reaching across the
+    // plane is retained.
+    selection.set_form_variation(0.4);
+    let active = selection.frame(&camera, (256, 256), 1, 1.0);
+    assert_eq!(active.sphere, dormant.sphere);
+    assert!(active.thin[1] > dormant.sphere[3] * 2.0);
+    let mut encoder = gpu.encoder(&Default::default());
+    selection.dispatch(&gpu, &mut encoder, &camera, (256, 256), true, None);
+    gpu.submit([encoder.finish()]);
+    assert_eq!(selection.chosen(&gpu)[0], Some(0));
+}

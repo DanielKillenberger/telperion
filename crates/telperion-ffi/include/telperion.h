@@ -435,6 +435,8 @@ void telperion_mesh_free(TelperionMesh* mesh);
 TelperionStatus telperion_mesh_wood(const TelperionMesh* mesh, TelperionWoodView* out_wood);
 /* Four floats per shared template vertex, borrowed for the mesh lifetime. */
 const float* telperion_mesh_leaf_frames(const TelperionMesh* mesh);
+/* Four floats per shared template vertex (petiole pivot xyz in m, along-spray fraction), borrowed for the mesh lifetime. */
+const float* telperion_mesh_leaf_pivots(const TelperionMesh* mesh);
 TelperionStatus telperion_mesh_leaf_element(const TelperionMesh* mesh, TelperionElementView* out_elem);
 TelperionStatus telperion_mesh_organ_element(const TelperionMesh* mesh, TelperionElementView* out_elem);
 TelperionStatus telperion_mesh_foliage(const TelperionMesh* mesh, TelperionFoliageView* out_foliage);
@@ -456,6 +458,8 @@ TelperionStatus telperion_mesh_foliage_attributes(
 TelperionStatus telperion_mesh_leaf_phase(const TelperionMesh* mesh, float out[4]);
 /* Two floats per material, blade expansion then pigment variation. */
 TelperionStatus telperion_mesh_blade_variation(const TelperionMesh* mesh, float out[2]);
+/* Per-blade pose inputs: normalized canopy scatter, petiole slenderness, reserved, reserved. */
+TelperionStatus telperion_mesh_leaf_pose_params(const TelperionMesh* mesh, float out[4]);
 TelperionStatus telperion_mesh_leaf_back_pubescence(const TelperionMesh* mesh, float* out);
 /** Four linear vectors: fresh RGB/curl, early RGB/exfoliation, late RGB/specimen phase,
  * cell size (m)/elongation/edge lift/ridge scale (m). All zero when dormant. */

@@ -237,6 +237,7 @@ pub struct TelperionMesh {
     // Foliage & flower meshes + unified per-instance array.
     leaf_element: OwnedElement,
     leaf_frames: Vec<[f32; 4]>,
+    leaf_pivots: Vec<[f32; 4]>,
     organ_element: OwnedElement,
     foliage_instances: Vec<TelperionFoliageInstance>,
     foliage_sky_visibility: Vec<f32>,
@@ -253,6 +254,7 @@ pub struct TelperionMesh {
     pub(crate) leaf_back_pubescence: f32,
     pub(crate) leaf_phase: [f32; 4],
     pub(crate) blade_variation: [f32; 2],
+    pub(crate) leaf_pose_params: [f32; 4],
     pub(crate) unified_material: TelperionUnifiedMaterialParams,
 }
 
@@ -263,6 +265,7 @@ impl TelperionMesh {
         mat: &MaterialParams,
         bark_seed: u32,
         leaf_phase: [f32; 4],
+        leaf_pose_params: [f32; 4],
     ) -> FfiResult<Self> {
         let autumn_progress = leaf_phase[0];
         let wood = built.wood.as_ref().ok_or_else(|| {
@@ -393,7 +396,7 @@ impl TelperionMesh {
         }
 
         let element = &built.foliage.element;
-        let leaf_frames = telperion_materials::frame::frames(
+        let (leaf_frames, leaf_pivots) = telperion_materials::frame::frames_and_pivots(
             &element.positions,
             &element.coords,
             &element.indices,
@@ -592,6 +595,7 @@ impl TelperionMesh {
             wood_indices: flat.indices,
             leaf_element,
             leaf_frames,
+            leaf_pivots,
             organ_element,
             foliage_instances,
             foliage_sky_visibility,
@@ -636,6 +640,7 @@ impl TelperionMesh {
                 mat.leaf_form_variation as f32,
                 mat.leaf_chroma_variation as f32,
             ],
+            leaf_pose_params,
             unified_material,
         })
     }
@@ -1185,4 +1190,16 @@ pub unsafe extern "C" fn telperion_mesh_leaf_frames(mesh: *const TelperionMesh) 
         return std::ptr::null();
     }
     ptr_or_null(unsafe { &(*mesh).leaf_frames }).cast()
+}
+
+/// Borrow the shared leaf template's petiole pivots, one float4 per vertex.
+///
+/// # Safety
+/// `mesh` must be live until the caller finishes reading the returned array.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_leaf_pivots(mesh: *const TelperionMesh) -> *const f32 {
+    if mesh.is_null() {
+        return std::ptr::null();
+    }
+    ptr_or_null(unsafe { &(*mesh).leaf_pivots }).cast()
 }

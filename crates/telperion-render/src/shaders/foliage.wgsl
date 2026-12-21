@@ -41,7 +41,9 @@ struct Varying {
     @builtin(position) @invariant clip: vec4<f32>,
     // Only dormant materials retain the historical planar caster.
     @location(8) caster: vec3f,
+    @location(9) @interpolate(flat) edge_meta: vec4f,
     @location(10) @interpolate(flat) flush_seed: vec4f,
+    @location(12) @interpolate(flat) color_meta: vec4f,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     // Colour variation, crown depth and enlargement per placement.
@@ -121,6 +123,7 @@ fn vertex(
     @location(1) normal: vec3<f32>,
     @location(2) template_uv: vec2<f32>,
     @location(3) sheet: vec4f,
+    @location(4) pivot: vec4f,
 ) -> Varying {
     let id = list[draw_slot.start + instance];
     let base = id * LEAF_WORDS;
@@ -159,46 +162,73 @@ fn vertex(
         organ,
     );
     let offsets = vary(id);
+    let flower = u.crown_shade.z > 0.0;
     let phase = u.phenology;
     var tint = 0.0;
-    if (u.crown_shade.z <= 0.0 && (phase.x > 0.0 || phase.y > 0.0) && !leaf_withered(words)) {
+    if (!flower && (phase.x > 0.0 || phase.y > 0.0) && !leaf_withered(words)) {
         tint = leaf_tint(phase, leaf_sky_visibility(id), leaf_rotation(words.x)[1].x);
     }
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
-    let coord = sheet_coord(template_uv, sheet, select(u.lichen_detail.z, 0.0, organ));
+    let coord = sheet_coord(template_uv, sheet, select(u.lichen_detail.z, 0.0, organ || flower));
     let kind = coord.x;
     let stalk = kind < -0.5;
-    var bend = 0.0;
+    let skin = template_uv.x == 2.0; // FRUIT
+    var is_leaf = !is_clay() && !organ && !flower && !stalk;
+    is_leaf = is_leaf && !skin; // FRUIT
+    let frame = leaf_rotation(words.x);
+    var crown_depth = 0.0;
+    if (u.crown_shade.w > 0.5) {
+        crown_depth = 1.0 - leaf_sky_visibility(id);
+        crown_depth = 1.0 - f32(sky_vis_buf[id*2u+1u]) / 255.0; // FRUIT
+    } else {
+        crown_depth = depth_in_crown(placement[3].xyz);
+    }
+    let sky = 1.0 - crown_depth;
+    let chir = select(1.0, leaf_chirality(vary_ch(id, 5u).x, u.lichen_detail.z), is_leaf && u.crown_centre.w > 0.5);
+    let seed_shape = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 0u), 0u), is_leaf);
+    let seed_col = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 3u), 3u), is_leaf);
+    let seed_edge = select(offsets, blade_seed(sheet, pivot, vary_ch(id, 4u), 4u), is_leaf);
     var expanded = position;
     var leaf_pos = position;
-    let leaf_nrm = normal;
-    let skin = template_uv.x == 2.0; // FRUIT
-    if (!is_clay() && !organ && !stalk && coord.x > 0.0
-        && !skin // FRUIT
-    ) {
-        let delta = leaf_offset(sheet, leaf_nrm, coord.x, offsets, u.lichen_detail.z);
+    var leaf_nrm = normal;
+    if (is_leaf && coord.x > 0.0) {
+        let delta = leaf_offset(sheet, leaf_nrm, coord.x, seed_shape, u.lichen_detail.z);
         expanded += delta;
         leaf_pos = expanded;
-        let curl = leaf_surface_curl(coord, offsets, u.leaf_detail.w, u.lichen_detail.z, length(sheet.xyz), fold);
-        bend = curl.x * leaf_draw_scale;
+        let curl = leaf_surface_curl(coord, seed_shape, u.leaf_detail.w, u.lichen_detail.z, length(sheet.xyz), fold);
         leaf_pos += normalize(leaf_nrm) * curl.x;
+        if (u.crown_centre.w > 0.5 && sheet.w < 1024.0) {
+            let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
+            let q = leaf_blade_pose(
+                sheet,
+                blade_seed(sheet, pivot, vary_ch(id, 1u), 1u),
+                blade_seed(sheet, pivot, vary_ch(id, 2u), 2u),
+                sky,
+                u.leaf_detail.w,
+                u.lichen_detail.z,
+                u.leaf_pose.x,
+                u.leaf_pose.y,
+                spray_up,
+                chir,
+            );
+            leaf_pos = pivot.xyz + leaf_qrot(q, leaf_pos - pivot.xyz);
+            expanded = pivot.xyz + leaf_qrot(q, expanded - pivot.xyz);
+            leaf_nrm = leaf_qrot(q, leaf_nrm);
+        }
     }
+    leaf_pos.x *= chir;
+    expanded.x *= chir;
+    leaf_nrm.x *= chir;
     let organ_state = unpack4x8unorm(sky_vis_buf[id * 2u]); // FRUIT
     if (!stalk) { // FRUIT
         leaf_pos *= select(organ_state.x,organ_state.y,skin); // FRUIT
     } // FRUIT
     var world = placement * vec4<f32>(leaf_pos * leaf_draw_scale, 1.0);
     var facing = (placement * vec4<f32>(leaf_nrm, 0.0)).xyz;
-    // A flower's stalks (fn-253) run between ends no transform of the
-    // floret moves, at widths in metres: laid from the instance, never
-    // scaled with it. An organ's rachis instance draws its rachis alone,
-    // a floret its petals, stamens and pedicel; the rest of the element
-    // folds to a point outside the frame.
     let rachis = u.stalk.x > 0.0 && leaf_withered(words);
     let code = u32(max(coord.y, 0.0) + 0.5);
     let ring = code / STALK_SIDES;
     let side = code % STALK_SIDES;
-    let frame = leaf_rotation(words.x);
     let folded = rachis != (kind < -1.5);
     if (stalk && kind < -1.5) {
         let s = rachis_vertex(placement[3].xyz, frame[1], leaf_scale(words), ring, side, kind < -2.5);
@@ -245,7 +275,7 @@ fn vertex(
     }
     out.normal = facing;
     out.world = world.xyz;
-    out.caster = world.xyz - facing * select(bend, 0.0, u.lichen_detail.z > 0.0);
+    out.caster = world.xyz;
     out.stalk = select(0.0, 1.0, stalk);
     out.mesh_pos = expanded;
     // The signed side travels with the leaf in a rotated spray.
@@ -258,15 +288,22 @@ fn vertex(
         let inward = select(saturate(-dot(normal.xz,ring) / max(length(ring),1e-6)), 1.0, abs(y) == 1.0); // FRUIT
         out.coord = vec2f(2.0 + inward, organ_state.z); // FRUIT
     } // FRUIT
-    var crown_depth = 0.0;
-    if (u.crown_shade.w > 0.5) {
-        crown_depth = 1.0 - leaf_sky_visibility(id);
-        crown_depth = 1.0 - f32(sky_vis_buf[id*2u+1u]) / 255.0; // FRUIT
-    } else {
-        crown_depth = depth_in_crown(placement[3].xyz);
-    }
-    out.flush_seed = vec4f(shaft_seed(sheet, offsets), length(sheet.xyz), tint);
-    out.leaf = vec4<f32>(offsets, crown_depth, leaf_draw_scale);
+    let has_limb = arrayLength(&foliage_limbs) > 1u;
+    let limb_id = select(0u, foliage_limbs[min(id, arrayLength(&foliage_limbs) - 1u)], has_limb);
+    let var_span = abs(u.leaf_variation.y - u.leaf_variation.x) + abs(u.leaf_variation.w - u.leaf_variation.z);
+    let cohort = select(
+        vec2f(0.0),
+        leaf_cohort_shift(limb_id, has_limb, placement[3].xyz, var_span, u.lichen_detail.w),
+        is_leaf && u.crown_centre.w > 0.5,
+    );
+    out.edge_meta = vec4f(
+        seed_edge,
+        select(0.0, u.lichen_detail.z, is_leaf && sheet.w < 1024.0 && u.crown_centre.w > 0.5),
+        u.phenology.x,
+    );
+    out.color_meta = vec4f(cohort, pivot.w, chir);
+    out.flush_seed = vec4f(seed_col, length(sheet.xyz), tint);
+    out.leaf = vec4<f32>(seed_shape, crown_depth, leaf_draw_scale);
     out.mass = 0.0;
     out.withered = select(0.0, 1.0, leaf_withered(words) && !rachis);
     if (u.crown_shade.y > 0.0) {
@@ -280,9 +317,11 @@ fn vertex(
 fn depth_only(in: Varying) -> @location(0) vec4f { return depth_coverage(in); }
 
 fn depth_coverage(in: Varying) -> vec4f {
-    let uv = vec2f(in.coord.x,0.5+0.5*in.coord.y);
-    let field = textureSample(leaf_atlas_b,leaf_clamp,uv,i32(u.atlas_layers.y)).z;
-    let alpha = leaf_alpha(field,in.coord,u.crown_shade.z > 0.0);
+    let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, in.edge_meta.z);
+    let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
+    let raw_field = textureSample(leaf_atlas_b, leaf_clamp, uv, i32(u.atlas_layers.y)).z;
+    let field = leaf_edge_cut(wcoord, raw_field, in.edge_meta.xy, in.edge_meta.z, in.edge_meta.w);
+    let alpha = leaf_alpha(field, wcoord, u.crown_shade.z > 0.0);
     if (single_sample && alpha < 0.5) { discard; }
     return vec4f(0,0,0,alpha);
 }
@@ -325,9 +364,8 @@ fn crown_sky(world: vec3<f32>, depth: f32) -> f32 {
     return through_crown(chord, u.crown_shade.x);
 }
 
-fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
-    // A leaf has no back. Nothing is culled, so the face the eye sees takes the
-    // light; without the flip half the crown would read as holes.
+fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
+    let front = front_raw != (in.color_meta.w < 0.0);
     let geometric = normalize(select(-in.normal, in.normal, front));
 
     // A leaf is paler underneath, and the eye is shown whichever face it is
@@ -351,15 +389,13 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         let feather = select(0.0, min(0.21, u.bloom_eye.w), petal);
         face = mix(face, u.bloom_eye.rgb, band(in.coord.x, 0.0, u.bloom_eye.w, max(pixel.x, feather)));
     }
-    let uv = vec2f(in.coord.x, 0.5 + 0.5*in.coord.y);
+    let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, in.edge_meta.z);
+    let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
     let layer = i32(u.atlas_layers.y);
-    // A prefix representative covers several leaves. Retain the physical
-    // leaf's filtering footprint even when its silhouette is enlarged.
     let dx = dpdx(uv) * in.leaf.w;
     let dy = dpdy(uv) * in.leaf.w;
     var shape = textureSampleGrad(leaf_atlas_a, leaf_clamp, uv, layer, dx, dy);
     var surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
-    // A petal thins from the throat toward its free rim.
     var nap = 0.0;
     if (flower) {
         let radius = saturate(length(vec2f(in.coord.x,0.48*in.coord.y)));
@@ -375,7 +411,8 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         shape = vec4f(vec2f(128.0/255.0) + 0.49*tilt, 0.0, thickness/(1.0+thickness));
         surface = vec4f(vec2f(128.0/255.0), 0.0, 0.0);
     }
-    let alpha = leaf_alpha(surface.z,in.coord,flower);
+    let cut_field = leaf_edge_cut(wcoord, surface.z, in.edge_meta.xy, in.edge_meta.z, in.edge_meta.w);
+    let alpha = leaf_alpha(cut_field, wcoord, flower);
     if (single_sample && alpha < 0.5) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     if (is_clay()) {
@@ -424,45 +461,61 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         select(-1.0, 1.0, front),
         atlas_blur,
     );
-    let margin = mix(leaf_margin(surface.z,u.margin.w), select(u.leaf_colour_detail.w,0.0,flower), smoothstep(0.5,2.0,width));
+    let margin = mix(leaf_margin(cut_field, u.margin.w), select(u.leaf_colour_detail.w, 0.0, flower), smoothstep(0.5, 2.0, width));
     let fields = leaf_detail_fields(surface);
-    let modulation = 1.0 + 0.36*shape.z + 0.60*fields.x + u.leaf_colour_detail.y*fields.y*1.48;
-    let hue = mix(u.leaf_variation.x, u.leaf_variation.y, in.leaf.x);
-    let brightness = 1.0 + mix(u.leaf_variation.z, u.leaf_variation.w, in.leaf.y);
-    let age = (in.leaf.x-0.5)*(u.leaf_variation.w-u.leaf_variation.z);
-    var pigment = select(leaf_pigment(front,face,shape.z,age,modulation-1.0),face,flower);
-    pigment = leaf_flush(pigment, in.coord, in.flush_seed.xy, 1.0 - in.leaf.z,
-        u.lichen_detail.w * select(1.0 - in.withered, 0.0, flower || in.stalk > 0.5));
-    pigment = leaf_season(pigment, u.leaf_dead.rgb, 1.0 - in.leaf.z,
-        u.phenology.z, progress, young);
-    // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
-    // healthy crowns (dormant on flowers, withered/autumn leaves, or zero-variation tests).
+    let modulation = 1.0 + 0.36 * shape.z + 0.60 * fields.x + u.leaf_colour_detail.y * fields.y * 1.48;
+    let seed_col = in.flush_seed.xy;
+    let seed_flush = leaf_flush_seed(seed_col, in.edge_meta.xy);
+    let age = (seed_col.x - 0.5) * (u.leaf_variation.w - u.leaf_variation.z);
+    let chroma_active = select(u.lichen_detail.w, 0.0, flower || in.stalk > 0.5 || u.crown_centre.w < 0.5);
+    var pigment = select(leaf_pigment(front, face, shape.z, age, modulation - 1.0), face, flower);
+    pigment = leaf_flush(pigment, in.coord, seed_flush, 1.0 - in.leaf.z, chroma_active * (1.0 - in.withered));
+    pigment = leaf_season(pigment, u.leaf_dead.rgb, 1.0 - in.leaf.z, u.phenology.z, progress, young);
     let var_active = smoothstep(0.0, 0.02, abs(u.leaf_variation.y - u.leaf_variation.x) + abs(u.leaf_variation.w - u.leaf_variation.z));
     let living_crown = select(1.0, 0.0, flower) * (1.0 - in.withered) * var_active;
     if (living_crown > 0.01) {
         let cluster_wave = 0.5 + 0.5 * sin(dot(in.world, vec3<f32>(0.9, 0.6, -0.75)));
-        let stress_roll = fract(in.leaf.x * 13.7 + in.leaf.y * 7.3 + 0.18 * cluster_wave);
+        let stress_roll = fract(seed_col.x * 13.7 + seed_col.y * 7.3 + 0.18 * cluster_wave);
         let stressed = smoothstep(0.945, 0.992, stress_roll) * living_crown;
         if (stressed > 0.001) {
             let bronze = pigment * vec3<f32>(1.26, 1.06, 0.58);
             pigment = mix(pigment, bronze, 0.52 * stressed);
         }
     }
-    var tissue_rough = leaf_roughness(u.leaf_colour_detail.z,shape.z,fields.x,surface.w,subpixel);
+    var tissue_rough = leaf_roughness(u.leaf_colour_detail.z, shape.z, fields.x, surface.w, subpixel);
     if (flower) { tissue_rough += nap * max(0.86 - tissue_rough, 0.0); }
     tissue_rough = mix(tissue_rough, 0.93, dry);
+    let surf_var = leaf_surface_variation(
+        tissue_rough,
+        1.0 - in.leaf.z,
+        seed_flush,
+        chroma_active * (1.0 - in.withered),
+    );
+    tissue_rough = surf_var.x;
     var coat = leaf_cuticle(front, u.reflectance.y, tissue_rough, u.canopy.w, 0.0, 0.0);
     if (u.volumetric.w > 0.0 && !front && !flower && in.coord.x > 0.0) {
         pigment = leaf_felt(pigment, u.volumetric.w, nv_geom, fields.y, subpixel);
         coat = leaf_cuticle(false, u.reflectance.y, tissue_rough, u.canopy.w, u.volumetric.w, fields.y * (1.0 - subpixel));
     }
-    let colour = clamp(hue_shift(pigment, hue) * brightness
-        * modulation + margin * u.margin.rgb,
-        vec3<f32>(0.0), vec3<f32>(1.0));
-    let interior = 1.0 - u.leaf_front.w*in.leaf.z;
+    let varied = leaf_blade_color(
+        pigment,
+        seed_col,
+        u.leaf_variation.xy,
+        u.leaf_variation.zw,
+        in.color_meta.z,
+        in.color_meta.xy,
+        chroma_active,
+        in.withered,
+    );
+    let colour = clamp(varied * modulation + margin * u.margin.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let interior = 1.0 - u.leaf_front.w * in.leaf.z;
     var lit = n;
     if (u.canopy.x > 0.0 && u.crown_centre.w > 0.5) {
-        lit = canopy_normal(n, crown_outward(in.world, u.crown_centre.xyz, u.crown_radii.xyz), u.canopy.x);
+        lit = canopy_normal(
+            n,
+            crown_outward(in.world, u.crown_centre.xyz, u.crown_radii.xyz),
+            canopy_normal_weight(u.canopy.x, subpixel),
+        );
     }
     // At the canopy surface, partial overhead cover admits oblique sky.
     // The full depth of the local mass applies the authored attenuation.
@@ -493,7 +546,7 @@ fn shade_foliage(in: Varying, front: bool) -> vec4<f32> {
         + leaf_indirect * mix(0.55, 1.0, ss.x)
         + bloom_light(in.world,lit);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
-    let transmittance = leaf_optical_transmittance(u.transmission, shape.w, in.coord.x, flower, in.withered) * (1.0 - 0.72 * dry);
+    let transmittance = leaf_optical_transmittance(u.transmission, shape.w, in.coord.x, flower, in.withered) * (1.0 - 0.72 * dry) * surf_var.y;
     let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,u.canopy.z);
 
     let rough = coat.y;

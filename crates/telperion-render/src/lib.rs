@@ -434,6 +434,8 @@ impl Renderer {
             foliage_masses,
             foliage_limbs,
         );
+        self.foliage
+            .set_form_variation(self.scene.material.leaf_form_variation as f32);
         self.submit_organ_with_prepared(mesh.organ.as_ref(), level, organ_masses, organ_limbs);
         let sun = self.scene.row().sun_azimuth;
         self.scene
@@ -613,17 +615,32 @@ impl Renderer {
         {
             self.sun.forget();
         }
+        if (old.leaf_form_variation > 0.0) != (material.leaf_form_variation > 0.0) {
+            self.last_selection = None;
+        }
+        self.foliage
+            .set_form_variation(material.leaf_form_variation as f32);
         self.scene.set_material(material);
     }
 
     /// Override the material phase for playback. Negative values are spring
     /// flush, positive values autumn, and zero denotes mature green foliage.
     pub fn set_colouring(&mut self, colouring: f64) {
+        let prev = self.scene.phase;
         self.scene.set_colouring(colouring);
+        if self.scene.phase != prev {
+            self.sun.forget();
+        }
     }
 
     pub fn set_family(&mut self, family: &telperion_core::Family) {
-        self.scene.phase = family.leaf_phase(family.age);
+        let next_phase = family.leaf_phase(family.age);
+        let next_pose = scene::leaf_pose_of(family);
+        if self.scene.phase != next_phase || self.scene.leaf_pose != next_pose {
+            self.sun.forget();
+        }
+        self.scene.phase = next_phase;
+        self.scene.leaf_pose = next_pose;
         self.scene.bark_seed = family.skeleton.seed;
         self.set_material(family.drawn_material());
         self.bloom.rows = family.supernatural.applied().light;
@@ -1018,11 +1035,13 @@ impl Renderer {
             [
                 self.scene.material.thickness as f32,
                 if self.view == View::Clay {
-                    0.
+                    -1.
                 } else {
                     self.scene.material.leaf_form_variation as f32
                 },
             ],
+            [self.scene.leaf_pose[0], self.scene.leaf_pose[1]],
+            self.scene.phase,
         );
         // The sun's side is drawn again only when what it sees changed
         // (fn-246), its wood surfaced into the buffers the camera's is

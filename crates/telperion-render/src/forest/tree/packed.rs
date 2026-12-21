@@ -64,7 +64,7 @@ impl PackedTree {
         let (wood_vertices, wood_indices) = pack_far_wood(curve, &owners)?;
         let foliage = PackedFoliage::of(
             &mesh.foliage.instances,
-            crate::select::frame::sphere(element),
+            crate::select::frame::cull_sphere(element),
             element_mean_normal(element),
             resident_prefix,
             |resident| {
@@ -122,6 +122,7 @@ impl PackedTree {
 #[derive(Clone)]
 pub(crate) struct Dressing {
     pub(crate) phase: [f32; 4],
+    pub(crate) leaf_pose: [f32; 4],
     pub(crate) material: MaterialParams,
     pub(crate) bark_seed: u32,
     pub(crate) reflection: Reflection,
@@ -134,6 +135,7 @@ impl Dressing {
         let bloom = &family.applied().bloom;
         Self {
             phase: family.leaf_phase(family.age),
+            leaf_pose: crate::scene::leaf_pose_of(family),
             material: family.drawn_material(),
             bark_seed: family.skeleton.seed,
             reflection: family.supernatural.reflection(),

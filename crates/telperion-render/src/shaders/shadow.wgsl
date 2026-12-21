@@ -12,6 +12,7 @@ struct Light {
     motion_trunk: vec4<f32>,
     motion_branch: vec4<f32>,
     motion_gust: vec4<f32>,
+    phenology: vec4<f32>,
     twig_meta: vec4<f32>, // twig slot count, thickness, form variation, reserved
     twig: array<mat3x4<f32>, 8>, // the frame's twig contact impulses (`wind.wgsl`)
 };
@@ -56,19 +57,38 @@ fn wood(
 /// Wind moves each caster by the exact same rigid limb rule as the visible surface.
 @group(1) @binding(0) var<storage, read> placements: array<u32>;
 @group(1) @binding(4) var<storage, read> foliage_limbs: array<u32>;
+@group(1) @binding(5) var<storage, read> sky_vis_buf: array<u32>;
+
+fn shadow_sky_vis(id: u32) -> f32 {
+    let w = id >> 2u;
+    if (w >= arrayLength(&sky_vis_buf)) { return 1.0; }
+    return f32((sky_vis_buf[w] >> ((id & 3u) * 8u)) & 0xFFu) * (1.0 / 255.0);
+}
 
 @group(3) @binding(7) var silhouette: texture_2d_array<f32>;
 struct Caster {
     @builtin(position) @invariant clip: vec4f,
     @location(0) uv: vec2f,
     @location(1) @interpolate(flat) layer: u32,
+    @location(2) @interpolate(flat) edge_meta: vec4f,
 }
 
 @fragment
 fn cutout(in: Caster) {
+    if (in.uv.x <= 0.0) { return; }
+    let coord = vec2f(in.uv.x, in.uv.y * 2.0 - 1.0);
+    let wcoord = leaf_sdf_warp_coord(coord, in.edge_meta.xy, in.edge_meta.z);
+    let wuv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
     let size = vec2i(textureDimensions(silhouette));
-    let xy = clamp(vec2i(in.uv*vec2f(size)), vec2i(0), size-1);
-    if (in.uv.x > 0.0 && textureLoad(silhouette, xy, i32(in.layer), 0).z < 0.5) {
+    let xy = clamp(vec2i(wuv * vec2f(size)), vec2i(0), size - 1);
+    let field = leaf_edge_cut(
+        wcoord,
+        textureLoad(silhouette, xy, i32(in.layer), 0).z,
+        in.edge_meta.xy,
+        in.edge_meta.z,
+        in.edge_meta.w,
+    );
+    if (field < 0.5) {
         discard;
     }
 }
@@ -81,30 +101,47 @@ fn foliage(
     @location(1) normal: vec3f,
     @location(2) template_uv: vec2f,
     @location(3) sheet: vec4f,
+    @location(4) pivot: vec4f,
 ) -> Caster {
-
     let id = instance * u32(light.caster.x);
-    let coord = sheet_coord(template_uv, sheet, light.twig_meta.z);
-    let p = caster_position(position, normal, coord, sheet, id, light.twig_meta.yz);
-    let expanded = light.centre.xyz + (p - light.centre.xyz) * light.caster.y;
-    let local = select(p, expanded, vertex < u32(light.centre.w));
     let base = id * LEAF_WORDS;
-    let placement = leaf_transform(
-        vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]),
-        light.box_min.xyz,
-        light.box_extent.xyz,
+    let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
+    let placement = leaf_transform(words, light.box_min.xyz, light.box_extent.xyz);
+    let frame = leaf_rotation(words.x);
+    let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
+    let form_var = max(light.twig_meta.z, 0.0);
+    let sky = shadow_sky_vis(id);
+    let tint = leaf_tint(light.phenology, sky, frame[1].x) * select(1.0, 0.0, leaf_withered(words));
+    let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
+    let chir = leaf_chirality(vary_ch(id, 5u).x, form_var);
+    let coord = sheet_coord(template_uv, sheet, form_var);
+    let p = caster_position(
+        position,
+        normal,
+        coord,
+        sheet,
+        pivot,
+        id,
+        light.twig_meta.yz,
+        vec2f(light.box_min.w, light.box_extent.w),
+        sky,
+        spray_up,
+        fold,
+        chir,
     );
+    let c = vec3f(light.centre.x * chir, light.centre.yz);
+    let expanded = c + (p - c) * light.caster.y;
+    let local = select(p, expanded, vertex < u32(light.centre.w));
     var world = placement * vec4<f32>(local, 1.0);
     if (wind_domain.z > 0.0 || light.wind.z > 0.0 || light.caster.w > 0.0) {
-        // Apply smooth hierarchical limb sway to shadow casters without high-frequency
-        // per-leaf flutter, avoiding sub-texel shadow boiling across the canopy.
         let seat = placement[3].xyz;
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
         let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
         let xform = studio_wind(blend_far_wind(seat, eval_bearer(seat, limbs[l_idx]), light.motion_gust.yzw, light.caster.z), light.motion_trunk.x);
         world = vec4<f32>(xform.pos + qrot(xform.rot, world.xyz - seat), 1.0);
     }
-    let uv = vec2f(coord.x,0.5 + 0.5*coord.y);
-    let layer = 0u;
-    return Caster(light.matrix * world, uv, layer);
+    let uv = vec2f(coord.x, 0.5 + 0.5 * coord.y);
+    let seed_edge = blade_seed(sheet, pivot, vary_ch(id, 4u), 4u);
+    let edge_active = select(0.0, form_var, sheet.w < 1024.0);
+    return Caster(light.matrix * world, uv, 0u, vec4f(seed_edge, edge_active, light.phenology.x));
 }

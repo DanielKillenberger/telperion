@@ -442,12 +442,19 @@ pub unsafe extern "C" fn telperion_session_build_mesh(
             .inner
             .mesh_with_detail(at, detail, cap)
             .map_err(map_core_error)?;
+        let applied = s.inner.family().applied();
+        let leaf_pose_params = telperion_materials::inputs::leaf_pose_params(
+            applied.canopy.scatter,
+            applied.element.connector_length,
+            applied.element.length,
+        );
         let mesh = TelperionMesh::build(
             built,
             hierarchy,
             &s.inner.family().material,
             s.inner.family().skeleton.seed,
             s.inner.family().leaf_phase(at),
+            leaf_pose_params,
         )?;
         unsafe {
             *out_mesh = Box::into_raw(Box::new(mesh));

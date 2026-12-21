@@ -23,6 +23,10 @@ pub(crate) const NO_PARENT_CLUSTER: u32 = 0x7FFF_FFFF;
 /// Bit 31 of [`ClusterNodeGpu::parent_anchor`]: marks the anchor child of its parent.
 pub(crate) const CLUSTER_ANCHOR_BIT: u32 = 0x8000_0000;
 
+/// Bit 16 of [`ClusterNodeGpu::sky_vis`]: anchor leaf's spray chirality flip bit,
+/// propagated bottom-up (`L0 -> L1 -> L2 -> L3`) so anchor transitions never mirror-pop.
+pub(crate) const CLUSTER_CHIRALITY_BIT: u32 = 1 << 16;
+
 /// Projected cluster radius thresholds (pixels) over which a cluster splits
 /// continuously into its children (`split_t = smoothstep(LO, HI, err)`).
 pub(crate) const CLUSTER_SPLIT_LO_PX: f32 = 2.8;
@@ -371,12 +375,19 @@ pub(crate) fn build_morton_clusters(
         };
         max_l1_radius = max_l1_radius.max(radius);
         l1_bins[radius_bin(radius)] += 1;
+        let anchor_chir = if telperion_materials::inputs::leaf_chirality_flip(
+            leaves[start][0] ^ leaves[start][1] ^ leaves[start][2],
+        ) {
+            CLUSTER_CHIRALITY_BIT
+        } else {
+            0
+        };
         out_clusters.push(ClusterNodeGpu {
             leaf_words,
             radius,
             parent_anchor: NO_PARENT_CLUSTER,
             limb_geom,
-            sky_vis: mean_sky.min(255) | (1 << 8),
+            sky_vis: mean_sky.min(255) | (1 << 8) | anchor_chir,
         });
     }
 
@@ -593,12 +604,14 @@ fn build_parent_level(
         };
         max_radius = max_radius.max(radius);
         bins[radius_bin(radius)] += 1;
+        let anchor_chir =
+            clusters[child_base as usize + start + anchor_k].sky_vis & CLUSTER_CHIRALITY_BIT;
         clusters.push(ClusterNodeGpu {
             leaf_words,
             radius,
             parent_anchor: NO_PARENT_CLUSTER,
             limb_geom,
-            sky_vis: mean_sky.min(255) | (level << 8),
+            sky_vis: mean_sky.min(255) | (level << 8) | anchor_chir,
         });
     }
 
@@ -1243,5 +1256,53 @@ mod tests {
             "17 separated non-overlapping leaves must preserve 17A at L3, got {}",
             l3_s * l3_s
         );
+    }
+
+    #[test]
+    fn anchor_chirality_bit_matches_descendant_anchor_leaf() {
+        let r = Reference::spanning(Vec3::new(0.0, 0.0, -1.0), Vec3::new(4.0, 4.0, 1.0));
+        let mut leaves: Vec<Leaf> = (0..25)
+            .map(|i| {
+                let x = (i % 5) as f32 * 0.4;
+                let y = (i / 5) as f32 * 0.4;
+                let m = [
+                    1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, y, 0.0, 1.0,
+                ];
+                r.pack(&m)
+            })
+            .collect();
+        let mut clusters = Vec::new();
+        let span = build_morton_clusters(
+            &mut leaves,
+            None,
+            None,
+            r,
+            [0.0, 0.0, 0.0, 0.05],
+            [0.0, 0.0, 1.0],
+            &mut clusters,
+        );
+        // Every L1 cluster matches its slot-0 anchor leaf's chirality bit.
+        for g in 0..span.l1_count as usize {
+            let c = clusters[span.l1_base as usize + g];
+            let leaf = leaves[g * CLUSTER_FANOUT];
+            let leaf_bit =
+                telperion_materials::inputs::leaf_chirality_flip(leaf[0] ^ leaf[1] ^ leaf[2]);
+            assert_eq!(
+                (c.sky_vis & CLUSTER_CHIRALITY_BIT) != 0,
+                leaf_bit,
+                "L1 cluster {g} chirality must match its anchor leaf"
+            );
+        }
+        // Every anchor child in L1/L2 matches its parent cluster's chirality bit.
+        for (idx, c) in clusters.iter().enumerate() {
+            if (c.parent_anchor & CLUSTER_ANCHOR_BIT) != 0 {
+                let parent = clusters[(c.parent_anchor & !CLUSTER_ANCHOR_BIT) as usize];
+                assert_eq!(
+                    c.sky_vis & CLUSTER_CHIRALITY_BIT,
+                    parent.sky_vis & CLUSTER_CHIRALITY_BIT,
+                    "anchor cluster {idx} must match parent chirality bit"
+                );
+            }
+        }
     }
 }

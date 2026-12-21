@@ -381,3 +381,91 @@ fn backlit_lamina_uses_tint_as_colour_and_strength_as_peak() {
     assert!(rows[3][1] > 0. && rows[3][1] < 0.003);
     assert_eq!(rows[4], [0.; 4]);
 }
+
+#[test]
+fn organic_per_blade_pose_warp_and_edge_cut_match_contracts_on_gpu() {
+    let Some(gpu) = common::gpu() else { return };
+    let rows = evaluate(
+        &gpu,
+        7,
+        r#"
+        let frame_a = vec4f(0.0, 0.08, 0.0, 0.01);
+        let pivot_a = vec4f(-0.02, 0.02, 0.0, 0.2);
+        let pivot_b = vec4f( 0.02, 0.06, 0.0, 0.8);
+        let up = vec3f(0.0, 1.0, 0.0);
+        let qa = leaf_blade_pose(
+            frame_a,
+            blade_seed(frame_a, pivot_a, vary_ch(42u, 1u), 1u),
+            blade_seed(frame_a, pivot_a, vary_ch(42u, 2u), 2u),
+            0.7, 0.4, 0.85, 0.6, 0.5, up, 1.0,
+        );
+        let qb = leaf_blade_pose(
+            frame_a,
+            blade_seed(frame_a, pivot_b, vary_ch(42u, 1u), 1u),
+            blade_seed(frame_a, pivot_b, vary_ch(42u, 2u), 2u),
+            0.7, 0.4, 0.85, 0.6, 0.5, up, 1.0,
+        );
+        let q_dormant = leaf_blade_pose(frame_a, vec2f(0.2, 0.8), vec2f(0.7, 0.3), 0.7, 0.4, 0.0, 0.6, 0.5, up, 1.0);
+        let q_mir = leaf_blade_pose(frame_a, vec2f(0.5, 0.5), vec2f(0.5, 0.5), 0.0, 0.35, 0.8, 0.0, 0.6, vec3f(1.0, 0.0, 0.0), -1.0);
+        let tip_mir_pre = leaf_qrot(q_mir, vec3f(0.0, 0.08, 0.0));
+        let tip_mir = vec3f(-tip_mir_pre.x, tip_mir_pre.y, tip_mir_pre.z);
+        let w = leaf_sdf_warp_coord(vec2f(0.5, 0.4), blade_seed(frame_a, pivot_a, vary_ch(42u, 4u), 4u), 0.85);
+        let cut = leaf_edge_cut(vec2f(0.5, 0.75), 0.62, vec2f(0.01, 0.02), 0.85, 0.8);
+        result[0] = qa;
+        result[1] = qb;
+        result[2] = q_dormant;
+        result[3] = vec4f(w, cut, canopy_normal_weight(0.5, 0.0));
+        result[4] = vec4f(canopy_normal_weight(0.5, 1.0), leaf_chirality(0.2, 0.8), leaf_chirality(0.2, 0.0), 0.0);
+        result[5] = vec4f(tip_mir, 0.0);
+        result[6] = vec4f(vary_ch(0u, 5u).x, vary_ch(1u, 5u).x, vary_ch(42u, 5u).x, vary_ch(12345u, 5u).x);
+    "#,
+    );
+    let len_a = rows[0].iter().map(|v| v * v).sum::<f32>().sqrt();
+    let len_b = rows[1].iter().map(|v| v * v).sum::<f32>().sqrt();
+    assert!((len_a - 1.0).abs() < 1e-4 && (len_b - 1.0).abs() < 1e-4);
+    assert!(
+        rows[0]
+            .iter()
+            .zip(rows[1])
+            .any(|(a, b)| (a - b).abs() > 1e-3),
+        "sibling blades with identical axis but distinct pivots must get distinct poses"
+    );
+    assert_eq!(
+        rows[2],
+        [0.0, 0.0, 0.0, 1.0],
+        "dormant form_var yields identity pose"
+    );
+    assert!((0.0..=1.0).contains(&rows[3][0]) && (-1.0..=1.0).contains(&rows[3][1]));
+    assert!(
+        rows[3][2] <= 0.62 + 1e-6,
+        "edge cut must be strictly subtractive"
+    );
+    assert!(
+        (rows[3][3] - 0.05).abs() < 1e-4,
+        "close-up canopy_normal_weight fades to 10%"
+    );
+    assert!(
+        (rows[4][0] - 0.5).abs() < 1e-4,
+        "distant canopy_normal_weight preserves full bend"
+    );
+    assert_eq!(rows[4][1], -1.0);
+    assert_eq!(rows[4][2], 1.0);
+    assert!(
+        rows[5][0] < -0.004,
+        "mirrored blade with spray_up=+X must droop along -X, got {:?}",
+        rows[5]
+    );
+    for (i, key) in [0u32, 1, 42, 12345].into_iter().enumerate() {
+        let cpu_u = telperion_materials::inputs::vary_ch_u32(key, 5)[0];
+        let gpu_u = rows[6][i];
+        assert!(
+            (cpu_u - gpu_u).abs() < 1e-6,
+            "CPU/GPU vary_ch({key}, 5).x mismatch: cpu={cpu_u}, gpu={gpu_u}"
+        );
+        assert_eq!(
+            telperion_materials::inputs::leaf_chirality_flip(key),
+            gpu_u < 0.5,
+            "CPU/GPU chirality flip parity mismatch for key {key}"
+        );
+    }
+}

@@ -425,6 +425,10 @@ fn vary(id: u32) -> vec2f {
     return vec2f(f32(h >> 8u), f32(second >> 8u)) / 16777216.0;
 }
 
+fn vary_ch(id: u32, ch: u32) -> vec2f {
+    return vary(id ^ (ch * 0x9e3779b9u));
+}
+
 fn hue_shift(colour: vec3f, turns: f32) -> vec3f {
     let axis = vec3f(0.5773503);
     let angle = turns * 6.2831855;
@@ -447,6 +451,10 @@ fn canopy_normal(face: vec3f, outward: vec3f, bend: f32) -> vec3f {
     let bent = mix(face, outward, bend);
     let sq = dot(bent, bent);
     return select(outward, bent * inverseSqrt(sq), sq > 1e-8);
+}
+
+fn canopy_normal_weight(bend: f32, subpixel: f32) -> f32 {
+    return bend * mix(0.10, 1.0, smoothstep(0.03, 0.50, clamp(subpixel, 0.0, 1.0)));
 }
 
 fn wrapped(cosine: f32, wrap: f32) -> f32 {
@@ -621,23 +629,191 @@ fn leaf_fold(t: f32) -> f32 {
     return abs(2.0 * fract(t) - 1.0);
 }
 
-// Tangential displacement in the sheet's X (transverse), Y (axial)
-// frame. The expansion envelope and quadratic sweep pin the petiole.
 fn leaf_expansion(p: vec2f, s: f32, seed: vec2f, amount: f32) -> vec2f {
     if (amount == 0.0 || s <= 0.0) { return vec2f(0.0); }
     let growth = seed * 2.0 - 1.0;
-    let sweep = 0.055 * (2.0 * leaf_fold(dot(seed, vec2f(3.17, 5.43))) - 1.0);
-    let width = 0.18 * growth.x * p.x * (2.0 - s);
-    return amount * s * vec2f(width + sweep * s * p.y, 0.145 * growth.y * p.y);
+    let sweep = 0.085 * (2.0 * leaf_fold(dot(seed, vec2f(3.17, 5.43))) - 1.0);
+    let width = 0.24 * growth.x * p.x * (2.0 - s);
+    return amount * s * vec2f(width + sweep * s * p.y, 0.20 * growth.y * p.y);
 }
 
-// A shaft shares one axis on all faces. Fold after the forest's seed
-// interpolation. Preserve the old single-sheet and legacy tint streams.
 fn shaft_seed(frame: vec4f, seed: vec2f) -> vec2f {
-    if (frame.w < 1024.0) { return seed; }
+    if (dot(frame.xyz, frame.xyz) <= 1e-14) { return seed; }
     let phase = vec2f(dot(frame.xyz, vec3f(83.0, 137.0, 41.0)),
                       dot(frame.xyz, vec3f(151.0, -53.0, 107.0)));
     return vec2f(leaf_fold(seed.x + phase.x), leaf_fold(seed.y + phase.y));
+}
+
+fn blade_seed(frame: vec4f, pivot: vec4f, seed: vec2f, ch: u32) -> vec2f {
+    if (dot(frame.xyz, frame.xyz) <= 1e-14) { return seed; }
+    let c = f32(ch);
+    let k1 = vec3f(83.0 + 37.0 * c, 137.0 - 59.0 * c, 41.0 + 73.0 * c);
+    let k2 = vec3f(67.0 - 43.0 * c, 173.0 + 29.0 * c, 29.0 + 61.0 * c);
+    let m1 = vec3f(151.0 - 41.0 * c, -53.0 + 83.0 * c, 107.0 - 37.0 * c);
+    let m2 = vec3f(-97.0 + 53.0 * c, 131.0 - 47.0 * c, 59.0 + 71.0 * c);
+    let p1 = dot(frame.xyz, k1) + dot(pivot.xyz, k2) + pivot.w * (1.6180339 + 0.7320508 * c);
+    let p2 = dot(frame.xyz, m1) + dot(pivot.xyz, m2) + pivot.w * (2.7182818 + 0.4142136 * c);
+    return vec2f(leaf_fold(seed.x + p1), leaf_fold(seed.y + p2));
+}
+
+fn leaf_flush_seed(seed_col: vec2f, seed_edge: vec2f) -> vec2f {
+    return vec2f(
+        leaf_fold(seed_col.x * 3.1 + seed_edge.y * 5.7),
+        leaf_fold(seed_col.y * 4.3 + seed_edge.x * 2.9),
+    );
+}
+
+fn leaf_chirality(seed_u: f32, form_var: f32) -> f32 {
+    return select(1.0, select(1.0, -1.0, seed_u < 0.5), form_var > 0.0);
+}
+
+fn leaf_qaxis(axis: vec3f, angle: f32) -> vec4f {
+    let h = 0.5 * angle;
+    return vec4f(axis * sin(h), cos(h));
+}
+
+fn leaf_qmul(a: vec4f, b: vec4f) -> vec4f {
+    return vec4f(
+        a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz),
+        a.w * b.w - dot(a.xyz, b.xyz),
+    );
+}
+
+fn leaf_qrot(q: vec4f, v: vec3f) -> vec3f {
+    let t = 2.0 * cross(q.xyz, v);
+    return v + q.w * t + cross(q.xyz, t);
+}
+
+fn leaf_blade_pose(
+    frame: vec4f,
+    pose_a: vec2f,
+    pose_b: vec2f,
+    sky: f32,
+    thickness: f32,
+    form_var: f32,
+    scatter: f32,
+    petiole: f32,
+    spray_up: vec3f,
+    chir: f32,
+) -> vec4f {
+    let span2 = dot(frame.xyz, frame.xyz);
+    let flex = (1.0 - smoothstep(1.15, 2.20, thickness)) * form_var;
+    if (flex <= 0.001 || frame.w >= 1024.0 || span2 <= 1e-14) {
+        return vec4f(0.0, 0.0, 0.0, 1.0);
+    }
+    let span = sqrt(span2);
+    let b_axis = frame.xyz / span;
+    let ref_up = select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(b_axis.z) > 0.92);
+    let b_side = normalize(cross(b_axis, ref_up));
+    let b_face = cross(b_side, b_axis);
+    let sc = clamp(scatter, 0.0, 1.0);
+    let pet = clamp(petiole, 0.0, 1.0);
+    let sv = clamp(sky, 0.0, 1.0);
+    let up = vec3f(spray_up.x * chir, spray_up.y, spray_up.z);
+    let axis_up = dot(b_axis, up);
+    let twist = (pose_a.x * 2.0 - 1.0) * (0.26 + 0.44 * sc) * (0.65 + 0.65 * pet) * flex;
+    let sky_incl = -axis_up * (1.0 - sv) * 0.28 * flex + (pose_b.x * 2.0 - 1.0) * sv * 0.34 * flex;
+    let pitch = sky_incl + (pose_a.y * 2.0 - 1.0) * (0.16 + 0.28 * sc) * flex;
+    let yaw = (pose_b.y * 2.0 - 1.0) * (0.14 + 0.28 * sc) * (0.75 + 0.45 * pet) * flex;
+    var q = leaf_qmul(leaf_qaxis(b_side, pitch), leaf_qaxis(b_axis, twist));
+    q = leaf_qmul(leaf_qaxis(b_face, yaw), q);
+    let g_raw = cross(b_axis, -up);
+    let g_len = length(g_raw);
+    if (g_len > 1e-4) {
+        let load = clamp(span / 0.09, 0.25, 1.45) * (0.45 + 0.95 * pet);
+        let droop_u = leaf_fold(pose_a.x * 3.17 + pose_b.y * 5.41);
+        let droop = 0.30 * flex * load * g_len * (0.35 + 1.15 * droop_u);
+        q = leaf_qmul(leaf_qaxis(g_raw / g_len, droop), q);
+    }
+    return q;
+}
+
+fn leaf_cell_hash(c: vec3i) -> vec2f {
+    let h = (bitcast<u32>(c.x) * 73856093u)
+        ^ (bitcast<u32>(c.y) * 19349663u)
+        ^ (bitcast<u32>(c.z) * 83492791u);
+    return vary(h) * 2.0 - 1.0;
+}
+
+fn leaf_cohort_shift(limb_id: u32, has_limb: bool, local_pos: vec3f, var_span: f32, chroma_var: f32) -> vec2f {
+    let strength = clamp(max(chroma_var, smoothstep(0.0, 0.02, var_span)), 0.0, 1.0);
+    if (strength <= 0.001) { return vec2f(0.0); }
+    let p = local_pos / 0.85;
+    let c = vec3i(floor(p));
+    let f = fract(p);
+    let w = f * f * (3.0 - 2.0 * f);
+    var spatial = vec2f(0.0);
+    for (var i = 0u; i < 8u; i++) {
+        let o = vec3i(i32(i & 1u), i32((i >> 1u) & 1u), i32(i >> 2u));
+        let wt = select(1.0 - w.x, w.x, o.x != 0)
+            * select(1.0 - w.y, w.y, o.y != 0)
+            * select(1.0 - w.z, w.z, o.z != 0);
+        spatial += leaf_cell_hash(c + o) * wt;
+    }
+    let limb_v = vary(limb_id ^ 0x517cc1b7u) * 2.0 - 1.0;
+    return select(spatial, mix(spatial, limb_v, 0.55), has_limb) * strength;
+}
+
+fn leaf_blade_color(
+    pigment: vec3f,
+    seed_col: vec2f,
+    hue_range: vec2f,
+    bright_range: vec2f,
+    along_spray: f32,
+    cohort: vec2f,
+    chroma_var: f32,
+    withered: f32,
+) -> vec3f {
+    let live = chroma_var * (1.0 - saturate(withered));
+    let tip = (clamp(along_spray, 0.0, 1.0) - 0.5) * 2.0;
+    let hue = mix(hue_range.x, hue_range.y, seed_col.x)
+        + live * (0.018 * (seed_col.x * 2.0 - 1.0) + 0.013 * cohort.x);
+    let bright = max(
+        0.42,
+        1.0 + mix(bright_range.x, bright_range.y, seed_col.y)
+            + live * (0.46 * (seed_col.y * 2.0 - 1.0) + 0.24 * cohort.y + 0.16 * tip),
+    );
+    let warmth = vec3f(1.0) + live * (vec3f(0.28, 0.09, -0.18) * cohort.x + vec3f(0.08, 0.09, -0.05) * tip);
+    var col = hue_shift(pigment, hue) * bright * warmth;
+    let luma = dot(col, vec3f(0.213, 0.715, 0.072));
+    let sat = live * 0.14 * (leaf_fold(seed_col.x * 3.7 + seed_col.y * 2.3) * 2.0 - 1.0);
+    col = col + (col - vec3f(luma)) * sat;
+    return max(col, vec3f(0.0));
+}
+
+fn leaf_surface_variation(rough: f32, sky: f32, seed_surf: vec2f, strength: f32) -> vec2f {
+    if (strength <= 0.001) { return vec2f(rough, 1.0); }
+    let sv = clamp(sky, 0.0, 1.0);
+    let r = clamp(rough + strength * ((0.5 - sv) * 0.14 + (seed_surf.x * 2.0 - 1.0) * 0.13), 0.18, 1.0);
+    let t = clamp(1.0 + strength * ((0.5 - sv) * 0.32 + (seed_surf.y * 2.0 - 1.0) * 0.14), 0.55, 1.45);
+    return vec2f(r, t);
+}
+
+fn leaf_sdf_warp_coord(coord: vec2f, seed_edge: vec2f, strength: f32) -> vec2f {
+    if (strength <= 0.001 || coord.x <= 0.0) { return coord; }
+    let s = clamp(coord.x, 0.0, 1.0);
+    let v = clamp(coord.y, -1.0, 1.0);
+    let asym = (seed_edge.x * 2.0 - 1.0) * 0.11 * strength;
+    let phase = (seed_edge.y * 2.0 - 1.0) * 0.075 * strength;
+    let stagger = (leaf_fold(seed_edge.x * 3.7 + seed_edge.y * 5.1) * 2.0 - 1.0) * 0.055 * strength;
+    let sw = clamp(s + (phase + stagger * v) * s * (1.0 - s), 0.0, 1.0);
+    let vw = clamp(v + asym * (1.0 - v * v) * smoothstep(0.0, 0.20, s), -1.0, 1.0);
+    return vec2f(sw, vw);
+}
+
+fn leaf_edge_cut(coord: vec2f, field: f32, seed_edge: vec2f, strength: f32, season: f32) -> f32 {
+    if (strength <= 0.001 || coord.x <= 0.04) { return field; }
+    let roll = leaf_fold(seed_edge.x * 7.31 + seed_edge.y * 11.17);
+    let chance = mix(0.14, 0.36, saturate(season)) * strength;
+    if (roll >= chance) { return field; }
+    let side = select(-1.0, 1.0, leaf_fold(seed_edge.x * 13.7 + 0.31) > 0.5);
+    let s0 = mix(0.24, 0.78, leaf_fold(seed_edge.y * 5.93 + 0.17));
+    let v0 = side * mix(0.58, 0.92, leaf_fold(seed_edge.x * 4.19 + seed_edge.y * 2.83));
+    let r = mix(0.055, 0.115, saturate(season) * 0.5 + 0.5 * leaf_fold(seed_edge.x * 9.13));
+    let ds = (coord.x - s0) / (r * 1.15);
+    let dv = (coord.y - v0) / (r * 1.45);
+    let bite = max(0.0, 1.0 - (ds * ds + dv * dv));
+    return max(0.0, field - 0.34 * bite * bite * strength);
 }
 
 // Reconstruct a vector in the local frame of this sheet, independent of
@@ -738,7 +914,7 @@ fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32, amount: f32, spa
     let droop = mix(0.14, 0.30, r1) * flex;
     let arch = mix(0.08, 0.20, r2) * flex;
     let cup = (mix(0.32, 0.56, r3) + 0.18 * fold) * flex;
-    let twist = (r4 - 0.5) * 0.42 * flex;
+    let twist = (r4 - 0.5) * 0.56 * flex;
     let wave_amp = mix(0.055, 0.115, fract(r1 + r2)) * flex;
     let wave_ph = r3 * 6.2831853;
 

@@ -86,22 +86,24 @@ fn retired_fluting_rows_are_refused_by_name() {
 /// the emitted wood against dormant bark-furrow relief.
 #[test]
 fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
+    // Carried-spray foliage placements updated by
+    // `organic-per-blade-leaf-orientation-shape-and-color-variation` (centered
+    // roll arc and wired `/canopy/scatter` + `/canopy/sizeVariation`); wood
+    // curves and `DatePalm` remain bit-identical across all ten presets.
     let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0x7567bad8ba229196),
-        (Preset::OregonWhiteOak, 0x7f7b636b629e6e2d),
+        (Preset::Ordinary, 0xf737cdb64d832206),
+        (Preset::OregonWhiteOak, 0x12ae02be5a8d90df),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0x9821589cd7177493),
-        (Preset::ScotsPine, 0xe341963acf59be17),
-        (Preset::JapaneseMaple, 0x6d4ea9eb2755785e),
-        // Canonicalized spray Elements across seeds (perf/landscape-gpu-recovery);
-        // wood curves remain bit-identical across all ten presets.
-        (Preset::EuropeanBeech, 0xf674673927382319),
-        (Preset::SilverBirch, 0xf6d4d6d3f823932c),
-        (Preset::WeepingWillow, 0x39e3519b9ca7f1db),
+        (Preset::NorwaySpruce, 0x6b155a616fc207b9),
+        (Preset::ScotsPine, 0xa01a3f89552b971b),
+        (Preset::JapaneseMaple, 0x63e23448c411af45),
+        (Preset::EuropeanBeech, 0x71c373744429d42a),
+        (Preset::SilverBirch, 0x7b3127cf264cd573),
+        (Preset::WeepingWillow, 0x13976e8f7c85a4f1),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
         (Preset::DatePalm, 0xa703c15c6039581e),
         // Spring foliage and blossom placement contribute to the mesh digest.
-        (Preset::YoshinoCherry, 0x55fd3dfa685f6a5c),
+        (Preset::YoshinoCherry, 0x97e49faa15ba12dc),
     ];
     let mut drifted = Vec::new();
     for (preset, expected_digest) in expected {

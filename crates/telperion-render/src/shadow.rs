@@ -213,6 +213,8 @@ impl Shadow {
         contact_posed: bool,
         twig_slots: &crate::wind::TwigSlots,
         form: [f32; 2],
+        pose: [f32; 2],
+        phenology: [f32; 4],
     ) {
         write_light(
             gpu,
@@ -227,6 +229,8 @@ impl Shadow {
             contact_posed,
             twig_slots,
             form,
+            pose,
+            phenology,
         );
     }
 
@@ -345,11 +349,11 @@ impl Shadow {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod kernel_test;
 
-/// Floats in the light block: the sun's 48, then how many twig slots can
+/// Floats in the light block: the sun's 52 (including phenology), then how many twig slots can
 /// hold an impulse and the eight slots themselves.
-const LIGHT_FLOATS: usize = 48 + 4 + 96;
+const LIGHT_FLOATS: usize = 52 + 4 + 96;
 
-/// Packs the 592-byte light uniform block read by `shadow.wgsl`.
+/// Packs the 608-byte light uniform block read by `shadow.wgsl`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn light_uniform(
     light: &Light,
@@ -362,6 +366,8 @@ pub(crate) fn light_uniform(
     contact_posed: bool,
     twig_slots: &crate::wind::TwigSlots,
     form: [f32; 2],
+    pose: [f32; 2],
+    phenology: [f32; 4],
 ) -> [f32; LIGHT_FLOATS] {
     let mut uniform = [0.0f32; LIGHT_FLOATS];
     uniform[..16].copy_from_slice(&light.view_projection);
@@ -371,20 +377,30 @@ pub(crate) fn light_uniform(
     uniform[18] = wind_blend.clamp(0.0, 1.0);
     uniform[19] = f32::from(u8::from(contact_posed));
     uniform[20..24].copy_from_slice(&shape);
-    let vector = |v: telperion_core::math::Vec3| [v.x as f32, v.y as f32, v.z as f32, 0.0];
-    uniform[24..28].copy_from_slice(&vector(reference.min));
-    uniform[28..32].copy_from_slice(&vector(reference.extent));
+    uniform[24..28].copy_from_slice(&[
+        reference.min.x as f32,
+        reference.min.y as f32,
+        reference.min.z as f32,
+        pose[0],
+    ]);
+    uniform[28..32].copy_from_slice(&[
+        reference.extent.x as f32,
+        reference.extent.y as f32,
+        reference.extent.z as f32,
+        pose[1],
+    ]);
     uniform[32..36].copy_from_slice(&wind[0]);
     uniform[36..40].copy_from_slice(&wind[1]);
     uniform[40..44].copy_from_slice(&wind[2]);
     uniform[44..48].copy_from_slice(&wind[3]);
-    uniform[48] = twig_slots.count as f32;
-    uniform[49..51].copy_from_slice(&form);
-    uniform[52..].copy_from_slice(bytemuck::cast_slice(&twig_slots.slots));
+    uniform[48..52].copy_from_slice(&phenology);
+    uniform[52] = twig_slots.count as f32;
+    uniform[53..55].copy_from_slice(&form);
+    uniform[56..].copy_from_slice(bytemuck::cast_slice(&twig_slots.slots));
     uniform
 }
 
-/// Writes the 592-byte light uniform block into `buffer`.
+/// Writes the 608-byte light uniform block into `buffer`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn write_light(
     gpu: &Gpu,
@@ -399,6 +415,8 @@ pub(crate) fn write_light(
     contact_posed: bool,
     twig_slots: &crate::wind::TwigSlots,
     form: [f32; 2],
+    pose: [f32; 2],
+    phenology: [f32; 4],
 ) {
     let uniform = light_uniform(
         light,
@@ -411,6 +429,8 @@ pub(crate) fn write_light(
         contact_posed,
         twig_slots,
         form,
+        pose,
+        phenology,
     );
     gpu.queue
         .write_buffer(buffer, 0, bytemuck::cast_slice(&uniform));

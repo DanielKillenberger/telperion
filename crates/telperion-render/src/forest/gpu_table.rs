@@ -150,7 +150,7 @@ pub(crate) struct ForestMaterialGpu {
     pub bark_profile: [f32; 4],
     pub bark_grain: [f32; 4],
     pub lichen: [f32; 4],
-    pub blade_surface: [f32; 4],
+    pub leaf_pose: [f32; 4],
     pub bark_tint: [f32; 4],
     /// Height-graded bark maturation: `(upper_bark_height, upper_bark_span, form variation, chroma variation)`.
     pub bark_height: [f32; 4],
@@ -273,12 +273,7 @@ impl ForestMaterialGpu {
                 m.lichen_blue,
                 m.lichen_strength,
             ),
-            blade_surface: v4(
-                m.vein_scale,
-                m.vein_contrast,
-                m.blade_grain_scale,
-                m.blade_grain_strength,
-            ),
+            leaf_pose: [0.; 4],
             // Signed contrast across one ridge, applied about the bark's mean.
             bark_tint: v4(
                 m.crest_red * m.crest_strength - m.fissure_red * m.fissure_strength,
@@ -574,7 +569,7 @@ mod tests {
         assert_eq!(row.bark_grain, [0.003, 0.35, 0.05, 0.4]);
         assert_eq!(row.lichen, [0.3, 0.5, 0.2, 0.8]);
         assert_eq!(row.leaf_detail[3], 0.7);
-        assert_eq!(row.blade_surface, [7.0, 0.6, 80.0, 0.3]);
+        assert_eq!(row.leaf_pose, [0.0; 4]);
         assert_eq!(row.bark_tint, [0.125, 0.05, -0.05, 0.6]);
         assert_eq!(row.bark_height, [3.5, 2.0, 0.0, 0.0]);
         let dormant = ForestMaterialGpu::from_params(
@@ -625,7 +620,7 @@ mod tests {
             matches_offset!(bark_profile);
             matches_offset!(bark_grain);
             matches_offset!(lichen);
-            matches_offset!(blade_surface);
+            matches_offset!(leaf_pose);
             matches_offset!(bark_tint);
             matches_offset!(bark_height);
             matches_offset!(atlas_layers);

@@ -156,6 +156,11 @@ pub struct Select {
     forced: Level,
     /// The element's bounding sphere at the origin: centre, then radius.
     sphere: [f32; 4],
+    /// Conservative frustum-only radius about `sphere.xyz` when form variation
+    /// is active (bounds mirrored and posed sheets without shifting LOD/thinning).
+    cull_radius: f32,
+    /// Active material form variation (`0` = dormant).
+    form_variation: f32,
     /// Characteristic thinning radius (`frame::thin_radius`) for `leaf_kept`.
     thin_radius: f32,
     /// The box the submitted crown's positions were quantised against.
@@ -239,6 +244,8 @@ impl Select {
             inspecting: false,
             forced: Level::default(),
             sphere: [0.0; 4],
+            cull_radius: 0.0,
+            form_variation: 0.0,
             thin_radius: 0.0,
             stalk: [0.0; 3],
             rachis_levels: 0,
@@ -258,6 +265,11 @@ impl Select {
     /// Sets the smooth leaf-emergence rank transition band coefficient (`0` = dormant).
     pub(crate) fn set_emerge_coeff(&mut self, coeff: f32) {
         self.emerge_coeff = coeff.clamp(0.0, 1.0);
+    }
+
+    /// Sets the active form variation (`0` = dormant, no extra frustum pad).
+    pub(crate) fn set_form_variation(&mut self, value: f32) {
+        self.form_variation = value.max(0.0);
     }
 
     /// The organ's rachis and pedicel lengths, which size its
@@ -402,7 +414,14 @@ impl Select {
         self.prefix.reset_counts(instances);
         self.reference = reference;
         self.levels = element.levels.iter().map(|l| l.indices.clone()).collect();
-        self.sphere = frame::sphere(element);
+        let sphere = frame::sphere(element);
+        let cull = frame::cull_sphere(element);
+        self.sphere = sphere;
+        self.cull_radius = if cull[3] > 0.0 {
+            cull[3] + (sphere[0] - cull[0]).abs()
+        } else {
+            0.0
+        };
         self.thin_radius = frame::thin_radius(element);
         self.rachis_levels = crate::card::rachis_levels(element) as u32;
         let sizes = sizes(
@@ -686,7 +705,16 @@ impl Select {
                 self.rachis_levels as f32,
                 self.stalk[2],
             ],
-            thin: [self.thin_radius, 0.0, 0.0, 0.0],
+            thin: [
+                self.thin_radius,
+                if self.form_variation > 0.0 {
+                    self.cull_radius
+                } else {
+                    0.0
+                },
+                0.0,
+                0.0,
+            ],
         }
     }
 

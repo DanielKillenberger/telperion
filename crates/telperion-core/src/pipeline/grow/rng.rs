@@ -12,7 +12,8 @@ pub fn splitmix64(mut x: u64) -> u64 {
     z ^ (z >> 31)
 }
 
-#[inline]
+#[cfg_attr(not(target_arch = "wasm32"), inline)]
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 pub fn key_mix(a: u64, b: u64, c: u64, d: u64) -> u64 {
     let h = splitmix64(a ^ splitmix64(b));
     let h = splitmix64(h ^ splitmix64(c));

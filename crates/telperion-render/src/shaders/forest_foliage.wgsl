@@ -39,7 +39,7 @@ struct ForestMaterialGpu {
     bark_profile: vec4<f32>,
     bark_grain: vec4<f32>,
     lichen: vec4<f32>,
-    blade_surface: vec4<f32>,
+    leaf_pose: vec4<f32>,
     bark_tint: vec4<f32>,
     bark_height: vec4<f32>, // height, span, blade expansion and chroma variation
     phenology: vec4f,
@@ -113,10 +113,11 @@ struct Varying {
     @location(3) coord: vec2<f32>,
     @location(4) @interpolate(flat) outward_withered: vec4<f32>,
     @location(5) @interpolate(flat) mat_id: u32,
-    @location(6) @interpolate(flat) fade: f32,
-    @location(7) @interpolate(flat) warmth: f32,
+    @location(6) @interpolate(flat) fade_warmth: vec2<f32>,
+    @location(7) @interpolate(flat) color_meta: vec4<f32>,
     // Undisplaced unscaled element-mesh position (metres) + curl LOD weight (`1 - lod_morph`).
     @location(8) mesh_pos: vec4<f32>,
+    @location(12) @interpolate(flat) edge_meta: vec4<f32>,
 };
 
 fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
@@ -135,6 +136,7 @@ fn vertex(
     @location(1) normal: vec3<f32>,
     @location(2) template_uv: vec2<f32>,
     @location(3) sheet: vec4f,
+    @location(4) pivot: vec4f,
 ) -> Varying {
     let item = packed[draw_slot.x + instance];
     let detail = (item.tree_id & 0x80000000u) != 0u;
@@ -175,16 +177,20 @@ fn vertex(
     var words = vec3<u32>(0u);
     var own_scale = 0.0;
     var own_sky_vis = 1.0;
+    var chir_bit = 0u;
     if (is_cluster) {
         let c = clusters[min(raw_id, arrayLength(&clusters) - 1u)];
         words = vec3<u32>(c.w0, c.w1, c.w2);
         own_scale = leaf_scale(words);
         own_sky_vis = f32(c.sky_vis & 0xFFu) * (1.0 / 255.0);
+        chir_bit = (c.sky_vis >> 16u) & 1u;
     } else {
         let base = raw_id * LEAF_WORDS;
         words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
         own_scale = leaf_scale(words);
         own_sky_vis = forest_leaf_sky_vis(raw_id);
+        let leaf_key = words.x ^ words.y ^ words.z;
+        chir_bit = select(0u, 1u, vary_ch(leaf_key, 5u).x < 0.5);
     }
 
     let box_min = select(tree.base_min_scale.xyz, tree.box_min_radius.xyz, detail);
@@ -206,7 +212,11 @@ fn vertex(
     let own_seed = forest_leaf_seed(words, tree_id);
     var p_seed_val = own_seed;
     var morph_hinge = false;
-    var offsets = vary(own_seed);
+    var ch0 = vary_ch(own_seed, 0u);
+    var ch1 = vary_ch(own_seed, 1u);
+    var ch2 = vary_ch(own_seed, 2u);
+    var ch3 = vary_ch(own_seed, 3u);
+    var ch4 = vary_ch(own_seed, 4u);
 
     if (has_parent && split_t < 1.0) {
         let p_node = clusters[min(parent_idx, arrayLength(&clusters) - 1u)];
@@ -226,7 +236,11 @@ fn vertex(
             let p_seed = forest_leaf_seed(p_words, tree_id);
             p_seed_val = p_seed;
             morph_hinge = true;
-            offsets = mix(vary(p_seed), offsets, split_t);
+            ch0 = mix(vary_ch(p_seed, 0u), ch0, split_t);
+            ch1 = mix(vary_ch(p_seed, 1u), ch1, split_t);
+            ch2 = mix(vary_ch(p_seed, 2u), ch2, split_t);
+            ch3 = mix(vary_ch(p_seed, 3u), ch3, split_t);
+            ch4 = mix(vary_ch(p_seed, 4u), ch4, split_t);
             let p_withered = select(0.0, 1.0, leaf_withered(p_words));
             own_withered = mix(p_withered, own_withered, split_t);
             let p_sky = f32(p_node.sky_vis & 0xFFu) * (1.0 / 255.0);
@@ -243,19 +257,46 @@ fn vertex(
     let tint = leaf_tint(mat.phenology, own_sky_vis, rot[1].x) * (1.0 - own_withered);
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
     let coord = sheet_coord(mesh_uv, sheet, mat.bark_height.z);
-    var bend = 0.0;
+    let seed_shape = blade_seed(sheet, pivot, ch0, 0u);
+    let seed_col = blade_seed(sheet, pivot, ch3, 3u);
+    let seed_edge = blade_seed(sheet, pivot, ch4, 4u);
     var expanded = mesh_pos;
     var curl_pos = mesh_pos;
-    let curl_nrm = mesh_nrm;
+    var curl_nrm = mesh_nrm;
+    let chir_u = select(0.75, 0.25, ((chir_bit ^ (tree_id & 1u)) != 0u));
+    let chir = select(1.0, leaf_chirality(chir_u, mat.bark_height.z), !is_clay());
     let lod_keep = 1.0 - lod_morph;
     if (!is_clay() && coord.x > 0.0 && lod_keep > 0.001) {
-        let delta = leaf_offset(sheet, curl_nrm, coord.x, offsets, mat.bark_height.z) * lod_keep;
+        let delta = leaf_offset(sheet, curl_nrm, coord.x, seed_shape, mat.bark_height.z) * lod_keep;
         expanded += delta;
         curl_pos = expanded;
-        let curl = leaf_surface_curl(coord, offsets, mat.leaf_detail.x, mat.bark_height.z, length(sheet.xyz), fold);
-        bend = curl.x * lod_keep * eff_scale;
+        let curl = leaf_surface_curl(coord, seed_shape, mat.leaf_detail.x, mat.bark_height.z, length(sheet.xyz), fold);
         curl_pos += normalize(curl_nrm) * (curl.x * lod_keep);
+        if (sheet.w < 1024.0) {
+            let spray_up = vec3f(rot[0].y, rot[1].y, rot[2].y);
+            var q = leaf_blade_pose(
+                sheet,
+                blade_seed(sheet, pivot, ch1, 1u),
+                blade_seed(sheet, pivot, ch2, 2u),
+                own_sky_vis,
+                mat.leaf_detail.x,
+                mat.bark_height.z,
+                mat.leaf_pose.x,
+                mat.leaf_pose.y,
+                spray_up,
+                chir,
+            );
+            let q_id = vec4f(0.0, 0.0, 0.0, 1.0);
+            let q_a = select(q, -q, q.w < 0.0);
+            q = normalize(mix(q_id, q_a, lod_keep));
+            curl_pos = pivot.xyz + leaf_qrot(q, curl_pos - pivot.xyz);
+            expanded = pivot.xyz + leaf_qrot(q, expanded - pivot.xyz);
+            curl_nrm = leaf_qrot(q, curl_nrm);
+        }
     }
+    curl_pos.x *= chir;
+    expanded.x *= chir;
+    curl_nrm.x *= chir;
 
     var local_pos = local_seat + rot * (curl_pos * eff_scale);
     var local_nrm = rot * curl_nrm;
@@ -323,23 +364,22 @@ fn vertex(
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
     out.normal = world_nrm;
     out.world = world_pos;
-    out.caster = world_pos - world_nrm * select(bend, 0.0, mat.bark_height.z > 0.0);
-    out.flush_seed = vec4f(shaft_seed(sheet, offsets), length(sheet.xyz), tint);
-    out.leaf = vec4<f32>(offsets, crown_depth, overhead);
+    out.caster = world_pos;
+    out.flush_seed = vec4f(seed_col, length(sheet.xyz), tint);
+    out.leaf = vec4<f32>(seed_shape, crown_depth, overhead);
     out.coord = coord;
     out.outward_withered = vec4<f32>(outward_world, own_withered);
     out.mat_id = (mat_id & 0x7FFFFFFFu) | select(0u, 0x80000000u, has_volumetric);
-    out.fade = tree.pos_yaw.w;
-    // Sample before wind, at the continuously moving parent/child seat.
-    // Two oblique waves break up colour over branch-sized groups of leaves.
     let phase = tree.crown_max_phase.w;
-    let sector = sin(dot(local_seat, vec3<f32>(1.8, 2.3, -1.2)) + 6.283 * phase)
-        * sin(dot(local_seat, vec3<f32>(-1.4, 0.8, 2.1)));
-    out.warmth = (phase - 0.5 + 0.55 * sector)
-        * min(0.32, mat.leaf_variation.w - mat.leaf_variation.z) * (1.0 - own_withered);
+    let tree_warmth = (phase - 0.5) * min(0.32, mat.leaf_variation.w - mat.leaf_variation.z) * (1.0 - own_withered);
+    out.fade_warmth = vec2<f32>(tree.pos_yaw.w, tree_warmth);
+    let var_span = abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z);
+    let cohort = leaf_cohort_shift(item.limb_morph & 0xFFFFu, tree.wind_meta.y > 0.0, local_seat, var_span, mat.bark_height.w);
+    out.color_meta = vec4<f32>(cohort, pivot.w, chir);
+    out.edge_meta = vec4<f32>(seed_edge, select(0.0, mat.bark_height.z, !is_clay() && sheet.w < 1024.0), mat.phenology.x);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
     // INSPECT var cluster = 0u;
-    // INSPECT if (is_cluster) { cluster = clusters[raw_id].sky_vis >> 8u; }
+    // INSPECT if (is_cluster) { cluster = (clusters[raw_id].sky_vis >> 8u) & 0xFFu; }
     // INSPECT out.inspection = inspect_leaf(u32(tree.crown_min_valid.w) >> 2u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
     return out;
 }
@@ -349,12 +389,13 @@ fn depth_only() {}
 
 @fragment
 fn depth_fade(in: Varying) {
-    if (mid_fade_discard(in.clip, in.fade)) {
+    if (mid_fade_discard(in.clip, in.fade_warmth.x)) {
         discard;
     }
 }
 
-fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
+fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
+    let front = front_raw != (in.color_meta.w < 0.0);
     let geometric = normalize(select(-in.normal, in.normal, front));
     let pixel = fwidth(in.coord);
     let dpdx_w = dpdx(in.world);
@@ -366,13 +407,15 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let mat_id = in.mat_id & 0x7FFFFFFFu;
     let has_volumetric = (in.mat_id & 0x80000000u) != 0u;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
-    let uv = vec2f(in.coord.x, 0.5 + 0.5*in.coord.y);
+    let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, in.edge_meta.z);
+    let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
     let layer = i32(mat.atlas_layers.y);
     let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
     let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
-    let alpha = leaf_alpha(surface.z,in.coord,false);
-    let width = max(pixel.x,pixel.y);
-    let margin = mix(leaf_margin(surface.z,mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5,2.0,width));
+    let cut_field = leaf_edge_cut(wcoord, surface.z, in.edge_meta.xy, in.edge_meta.z, in.edge_meta.w);
+    let alpha = leaf_alpha(cut_field, wcoord, false);
+    let width = max(pixel.x, pixel.y);
+    let margin = mix(leaf_margin(cut_field, mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5, 2.0, width));
     if (single_sample && alpha < 0.5) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     // Under 4x MSAA alpha-to-coverage, alpha <= 0 covers 0 samples: skip
@@ -425,44 +468,48 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
         atlas_blur,
     );
     let fields = leaf_detail_fields(surface);
-    let modulation = 1.0 + 0.36*shape.z + 0.60*fields.x + mat.leaf_colour_detail.x*fields.y*1.48;
-    let hue = mix(mat.leaf_variation.x, mat.leaf_variation.y, in.leaf.x);
-    let brightness = 1.0 + mix(mat.leaf_variation.z, mat.leaf_variation.w, in.leaf.y);
-    let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.warmth;
-    let age = (in.leaf.x-0.5)*(mat.leaf_variation.w-mat.leaf_variation.z);
-    var pigment = leaf_pigment(front,face,shape.z,age,modulation-1.0);
-    pigment = leaf_flush(pigment, in.coord, in.flush_seed.xy, 1.0 - in.leaf.z,
-        mat.bark_height.w * (1.0 - in.outward_withered.w));
-    pigment = leaf_season(pigment, mat.leaf_dead.rgb, 1.0 - in.leaf.z,
-        mat.phenology.z, progress, young);
-    // Subtle ~4% deterministic organic aging / sun-stress / warm bronzing in
-    // healthy crowns (dormant on withered/autumn leaves or zero-variation tests).
+    let modulation = 1.0 + 0.36 * shape.z + 0.60 * fields.x + mat.leaf_colour_detail.x * fields.y * 1.48;
+    let seed_col = in.flush_seed.xy;
+    let seed_flush = leaf_flush_seed(seed_col, in.edge_meta.xy);
+    let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.fade_warmth.y;
+    let age = (seed_col.x - 0.5) * (mat.leaf_variation.w - mat.leaf_variation.z);
+    var pigment = leaf_pigment(front, face, shape.z, age, modulation - 1.0);
+    pigment = leaf_flush(pigment, in.coord, seed_flush, 1.0 - in.leaf.z, mat.bark_height.w * (1.0 - in.outward_withered.w));
+    pigment = leaf_season(pigment, mat.leaf_dead.rgb, 1.0 - in.leaf.z, mat.phenology.z, progress, young);
     let var_active = smoothstep(0.0, 0.02, abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z));
     let living_crown = (1.0 - in.outward_withered.w) * var_active;
     if (living_crown > 0.01) {
         let cluster_wave = 0.5 + 0.5 * sin(dot(in.world, vec3<f32>(0.9, 0.6, -0.75)));
-        let stress_roll = fract(in.leaf.x * 13.7 + in.leaf.y * 7.3 + 0.18 * cluster_wave);
+        let stress_roll = fract(seed_col.x * 13.7 + seed_col.y * 7.3 + 0.18 * cluster_wave);
         let stressed = smoothstep(0.945, 0.992, stress_roll) * living_crown;
         if (stressed > 0.001) {
             let bronze = pigment * vec3<f32>(1.26, 1.06, 0.58);
             pigment = mix(pigment, bronze, 0.52 * stressed);
         }
     }
-    var tissue_rough = leaf_roughness(mat.leaf_detail.y,shape.z,fields.x,surface.w,subpixel);
+    var tissue_rough = leaf_roughness(mat.leaf_detail.y, shape.z, fields.x, surface.w, subpixel);
     tissue_rough = mix(tissue_rough, 0.93, dry);
+    let surf_var = leaf_surface_variation(tissue_rough, 1.0 - in.leaf.z, seed_flush, mat.bark_height.w * (1.0 - in.outward_withered.w));
+    tissue_rough = surf_var.x;
     var coat = leaf_cuticle(front, mat.leaf_detail.z, tissue_rough, mat.canopy.w, 0.0, 0.0);
     if (leaf_felt_enabled && mat.leaf_detail.w > 0.0 && !front && in.coord.x > 0.0) {
         pigment = leaf_felt(pigment, mat.leaf_detail.w, nv_geom, fields.y, subpixel);
         coat = leaf_cuticle(false, mat.leaf_detail.z, tissue_rough, mat.canopy.w, mat.leaf_detail.w, fields.y * (1.0 - subpixel));
     }
-    let colour = clamp(
-        hue_shift(pigment, hue) * brightness * modulation * vitality + margin * mat.margin.rgb,
-        vec3<f32>(0.0),
-        vec3<f32>(1.0),
+    let varied = leaf_blade_color(
+        pigment,
+        seed_col,
+        mat.leaf_variation.xy,
+        mat.leaf_variation.zw,
+        in.color_meta.z,
+        in.color_meta.xy,
+        mat.bark_height.w,
+        in.outward_withered.w,
     );
+    let colour = clamp(varied * modulation * vitality + margin * mat.margin.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
 
-    let interior = 1.0 - mat.leaf_front.w*in.leaf.z;
-    let lit = canopy_normal(n, in.outward_withered.xyz, mat.canopy.x);
+    let interior = 1.0 - mat.leaf_front.w * in.leaf.z;
+    let lit = canopy_normal(n, in.outward_withered.xyz, canopy_normal_weight(mat.canopy.x, subpixel));
     let exposed = (1.0 - mat.bark_extra.y*in.leaf.z)*interior*in.leaf.w;
     let sky_vis = 1.0 - in.leaf.z;
     let vol_strength = select(0.0, clamp(mat.crown_shade.x * 2.4, 0.0, 1.0), has_volumetric);
@@ -484,7 +531,7 @@ fn shade_forest_foliage(in: Varying, front: bool) -> vec4<f32> {
     let shaded = ((sky_ibl * exposed + wrap_fill) * vol_ambient + shade_floor) * ss.x
         + leaf_indirect * mix(0.55, 1.0, ss.x);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
-    let transmittance = leaf_optical_transmittance(mat.transmission, shape.w, in.coord.x, false, in.outward_withered.w) * (1.0 - 0.72 * dry);
+    let transmittance = leaf_optical_transmittance(mat.transmission, shape.w, in.coord.x, false, in.outward_withered.w) * (1.0 - 0.72 * dry) * surf_var.y;
     let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,mat.canopy.z);
 
     let rough = coat.y;
@@ -518,7 +565,7 @@ fn fragment(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec
 @fragment
 fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let out = shade_forest_foliage(in, front);
-    if (mid_fade_discard(in.clip, in.fade)) {
+    if (mid_fade_discard(in.clip, in.fade_warmth.x)) {
         discard;
     }
     return out;

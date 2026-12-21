@@ -153,7 +153,7 @@ impl ElementBucket {
         let coarsest_range = levels
             .first()
             .map_or(0..element.indices.len() as u32, |l| l.indices.clone());
-        let sphere = crate::select::frame::sphere(element);
+        let sphere = crate::select::frame::cull_sphere(element);
         let elem_normal = element_mean_normal(element);
         // Origin-centered bounding radius (`max_v ||v||`) bounds off-center
         // blades/sprays (e.g. extending `y = 0..1` -> `1.0 m` vs sphere radius `0.5 m`).
@@ -1485,9 +1485,9 @@ mod tests {
                             (f64::from(mt.nrm[1]) * 10_000.0).round() as i64,
                             (f64::from(mt.nrm[2]) * 10_000.0).round() as i64,
                         ];
-                        // `staging.coords` packs 6 floats per vertex: `[u, v, frame.xyzw]`.
-                        let u = staging.coords[v * 6];
-                        let tv = staging.coords[v * 6 + 1] + mt.nrm[3];
+                        // `staging.coords` packs 10 floats per vertex: `[u, v, frame.xyzw, pivot.xyzw]`.
+                        let u = staging.coords[v * 10];
+                        let tv = staging.coords[v * 10 + 1] + mt.nrm[3];
                         let uv = [
                             (f64::from(u) * 100_000.0).round() as i64,
                             (f64::from(tv) * 100_000.0).round() as i64,
@@ -1506,8 +1506,8 @@ mod tests {
                             (f64::from(staging.normals[v * 3 + 2]) * 10_000.0).round() as i64,
                         ];
                         let uv = [
-                            (f64::from(staging.coords[v * 6]) * 100_000.0).round() as i64,
-                            (f64::from(staging.coords[v * 6 + 1]) * 100_000.0).round() as i64,
+                            (f64::from(staging.coords[v * 10]) * 100_000.0).round() as i64,
+                            (f64::from(staging.coords[v * 10 + 1]) * 100_000.0).round() as i64,
                         ];
                         (p, n, uv)
                     };

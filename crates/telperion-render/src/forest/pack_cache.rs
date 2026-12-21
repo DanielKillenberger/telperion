@@ -28,6 +28,7 @@ impl FoliageBatchSlot {
         page_buf: &wgpu::Buffer,
         page_gen: u64,
         leaf_limbs: &wgpu::Buffer,
+        sky_vis: &wgpu::Buffer,
     ) {
         let Some(packed_buf) = self.pack.packed_buffer() else {
             return;
@@ -38,7 +39,8 @@ impl FoliageBatchSlot {
             None => true,
         };
         if needs_rebuild {
-            let group = batch.create_foliage_batch_group(gpu, page_buf, packed_buf, leaf_limbs);
+            let group =
+                batch.create_foliage_batch_group(gpu, page_buf, packed_buf, leaf_limbs, sky_vis);
             self.batch_group = Some((page_gen, packed_gen, group));
         }
     }
