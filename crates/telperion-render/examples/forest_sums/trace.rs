@@ -14,8 +14,8 @@ use super::{
 use std::{path::Path, time::Instant};
 use telperion_core::{math::Vec3, mesh::TreeMesh};
 
-/// Rays along one side of a pixel, and as many again to the sun.
-const RAYS: u32 = 4;
+/// Metres between rays at the stand, whatever a pixel covers there.
+const RAY_M: f64 = 0.0432;
 const FAR_M: f64 = 1e5;
 /// How far off a surface its shadow ray starts.
 const OFF_M: f64 = 1e-4;
@@ -281,11 +281,7 @@ impl Wood {
 
     fn picture(&self, shot: &Shot) -> Picture {
         let size = shot.size();
-        let rays = if shot.distance > 1000.0 {
-            RAYS * 2
-        } else {
-            RAYS
-        };
+        let rays = (shot.pixel_m() / RAY_M).ceil() as u32;
         let share = 1.0 / (rays * rays) as f32;
         let row = |y: u32| {
             let mut out = vec![(0.0f32, [0.0f32; 3]); size.0 as usize];
