@@ -142,8 +142,24 @@ fn bent(s: &WindSolver, branch: &Branch) -> f64 {
     cos.clamp(-1.0, 1.0).acos().to_degrees()
 }
 
+/// The widest any joint stands open, in millimetres: how far the limb that
+/// draws a run puts its first point from where the limb that draws the run
+/// bearing it does, and how many joints two limbs share.
+fn joints(tree: &Tree, s: &WindSolver) -> (f64, usize) {
+    let runs = &tree.built.curve.runs;
+    let shared = (0..runs.len()).filter(|&i| {
+        let parent = runs[i].parent;
+        !runs[i].root && parent != u32::MAX && s.limb_of(i) != s.limb_of(parent as usize)
+    });
+    shared.fold((0.0, 0), |(widest, count), i| {
+        let foot = tree.ends(i).0;
+        let gap = drawn(s, i, foot).0 - drawn(s, runs[i].parent as usize, foot).0;
+        (f64::max(widest, 1e3 * gap.length()), count + 1)
+    })
+}
+
 /// The median turn of the branches of each girth after a stroke, and after
-/// the brush has then been held for three seconds.
+/// the brush has then been held for three seconds. No joint opens meanwhile.
 fn strokes(tree: &Tree, girths: &[(f64, f64)]) -> Vec<[f64; 2]> {
     let one = |branch: &Branch| {
         let mut s = tree.solver();
@@ -153,6 +169,8 @@ fn strokes(tree: &Tree, girths: &[(f64, f64)]) -> Vec<[f64; 2]> {
             s.advance(k as f32 / 60.0, 0.0, 0.0, 0.0);
             if k == STROKE {
                 at[0] = bent(&s, branch);
+                let (open, _) = joints(tree, &s);
+                assert!(open < 1.0, "a joint stands {open:.2} mm open");
             }
         }
         at[1] = bent(&s, branch);
@@ -208,4 +226,83 @@ fn a_stroke_bends_the_branches_of_the_beech() {
 #[test]
 fn a_stroke_bends_the_branches_of_the_birch() {
     a_stroke_bends_the_branches_it_crosses(Preset::SilverBirch);
+}
+
+/// A branch wakes where it hangs: exactly there on a tree at rest, and in a
+/// strong wind within a centimetre at the mean, for its bearer's frame draws
+/// it a little too long or short asleep. It holds its joints while it is
+/// pushed in that wind, and once wind and hand are gone every limb is back
+/// exactly at rest and every branch asleep.
+#[test]
+fn a_branch_wakes_where_it_hangs_and_goes_back_to_rest() {
+    let tree = Tree::new(Preset::SilverBirch);
+    let brush = tree.brush(&tree.branches(15.0, 40.0)[3]);
+    let tips = |s: &WindSolver| -> Vec<Vec3> {
+        let runs = 0..tree.built.curve.runs.len();
+        runs.map(|i| drawn(s, i, tree.ends(i).1).0).collect()
+    };
+    // The millimetres waking moves the tips it hands another limb, at the
+    // mean, and how many those are.
+    let woken = |s: &mut WindSolver| {
+        let runs = 0..tree.built.curve.runs.len();
+        let was: Vec<u32> = runs.clone().map(|i| s.limb_of(i)).collect();
+        let before = tips(s);
+        s.set_contacts(&brush);
+        s.wake();
+        let after = tips(s);
+        let handed: Vec<f64> = runs
+            .filter(|&i| s.limb_of(i) != was[i])
+            .map(|i| 1e3 * (after[i] - before[i]).length())
+            .collect();
+        (
+            handed.iter().sum::<f64>() / handed.len() as f64,
+            handed.len(),
+        )
+    };
+    let (still, count) = woken(&mut tree.solver());
+    assert!(count > 1000, "the brush wakes the branches of {count} runs");
+    assert!(still < 1e-3, "waking at rest moves a tip {still:.4} mm");
+
+    let mut s = tree.solver();
+    let (rest, own) = (s.poses().to_vec(), s.limb_count());
+    let mut step = 0;
+    let mut advance = |s: &mut WindSolver, strength| {
+        step += 1;
+        s.advance(step as f32 / 60.0, strength, 0.6, 0.6);
+    };
+    (0..180).for_each(|_| advance(&mut s, 0.8));
+    let (blown, count) = woken(&mut s);
+    println!("in wind {count} tips wake {blown:.1} mm off");
+    assert!(blown < 10.0, "waking in wind moves a tip {blown:.1} mm");
+
+    (0..60).for_each(|_| advance(&mut s, 0.8));
+    let (open, shared) = joints(&tree, &s);
+    println!("{shared} joints, the widest {open:.3} mm open");
+    assert!(open < 1.0, "a joint stands {open:.2} mm open");
+
+    s.set_contacts(&[]);
+    for _ in 0..60 * 60 {
+        if !s.touched() {
+            break;
+        }
+        advance(&mut s, 0.0);
+    }
+    assert!(!s.touched(), "the tree comes to rest within a minute");
+    assert_eq!(s.limb_count(), own);
+    assert_eq!(s.poses(), rest);
+}
+
+/// Wind moves a waking solver's limbs exactly as it does any other's.
+#[test]
+fn wind_wakes_nothing() {
+    let tree = Tree::new(Preset::SilverBirch);
+    let b = &tree.built;
+    let (mut waking, mut plain) = (tree.solver(), WindSolver::default());
+    plain.set_tree(&b.curve, b.motion, b.bounds, None, None);
+    for k in 1..=120 {
+        for s in [&mut waking, &mut plain] {
+            s.advance(k as f32 / 60.0, 0.8, 0.6, 0.6);
+        }
+        assert_eq!(waking.poses(), plain.poses(), "step {k}");
+    }
 }

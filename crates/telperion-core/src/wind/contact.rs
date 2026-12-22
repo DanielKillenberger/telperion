@@ -108,9 +108,10 @@ fn rotate(q: Quat, v: D3) -> D3 {
     add(add(v, scale(t, q.3 as f64)), cross(qv, t))
 }
 
-/// Newtons a unit of push presses a limb with: a person's shove, 8 units,
-/// leans a bough as thick as a wrist about a hand's width at its tip.
-pub(super) const NEWTONS: f32 = 120.0;
+/// Newtons a unit of push presses a limb with: the Studio brush's 8 units,
+/// held, lean a bough as thick as a forearm about half a metre at its tip,
+/// the reach such a push had when a bough gave to it as it gives to wind.
+pub(super) const NEWTONS: f32 = 400.0;
 /// How fast a held limb follows the hand that holds it, in rad/s, without
 /// overshoot. Its own slower swing takes over as the hand lets go.
 const HAND: f32 = 10.0;

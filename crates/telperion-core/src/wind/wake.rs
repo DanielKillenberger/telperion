@@ -11,7 +11,7 @@ use super::{
     math::{clamp_vec, Quat, V3},
     rig::Wood,
     twig::{self, Twig},
-    Limb, TwigPose, WindSolver,
+    Limb, LimbPose, TwigPose, WindSolver,
 };
 use crate::surface::Curve;
 
@@ -154,14 +154,16 @@ impl Limb {
         (world, self.base_quat.mul(q_tan).normalize(), s)
     }
 
-    /// The bend that lays this limb's chord where `bearer` would carry it
-    /// rigidly, from the base it stands on now. A chord turns half its bend.
-    fn ridden(&self, bearer: &Limb) -> V3 {
-        if bearer.bend.len_sq() == 0.0 {
+    /// The bend that lays this limb's tip toward where its bearer's `pose`
+    /// and the lag of its bearer's `twigs` would draw it asleep, from the base
+    /// it stands on now. A chord turns half its bend.
+    fn ridden(&self, pose: &LimbPose, twigs: &TwigPose) -> V3 {
+        if pose.bend[..3] == [0.0; 3] && twigs.whip == [0.0; 3] {
             return V3::ZERO;
         }
         let tip = self.pivot.add(self.dir.scale(1.0 / self.inv_len));
-        let chord = bearer.carry(tip).0.sub(self.base_world);
+        let (tip, _) = twig::flex(pose, twigs, &[], [tip.0, tip.1, tip.2]);
+        let chord = V3(tip[0], tip[1], tip[2]).sub(self.base_world);
         let chord = self.base_quat.conj().rotate(chord);
         let axis = self.dir.cross(chord);
         let sine = axis.len();
@@ -189,6 +191,12 @@ impl WindSolver {
     /// solver; none on another.
     pub fn run_to_branch(&self) -> &[u32] {
         self.crown.as_ref().map_or(&[], |c| &c.of_run)
+    }
+
+    /// How many branches `run_to_branch` and the lazy maps may name, on a
+    /// `waking` solver.
+    pub fn branch_count(&self) -> usize {
+        self.crown.as_ref().map_or(0, |c| c.branches.len())
     }
 
     /// Each branch's row of `poses` now, and its row at rest, on a `waking`
@@ -230,16 +238,17 @@ impl WindSolver {
     }
 
     /// The hinge of the sleeping `branch`, whose bearer is awake: it starts
-    /// where it is drawn, moving with what bears it.
+    /// where its bearer draws it, moving with that.
     fn rouse(&mut self, crown: &Crown, branch: usize) {
         let b = &crown.branches[branch];
         let bearer = crown.rides[b.parent as usize][0];
-        let (mut limb, pose) = Limb::hinge(branch, b, bearer, crown.wood);
-        let on = &self.limbs[bearer as usize];
-        (limb.base_world, limb.base_quat, _) = on.carry(b.pivot);
-        limb.ride = limb.ridden(on);
+        let (mut limb, mut pose) = Limb::hinge(branch, b, bearer, crown.wood);
+        let on = bearer as usize;
+        (limb.base_world, limb.base_quat, _) = self.limbs[on].carry(b.pivot);
+        limb.ride = limb.ridden(&self.poses[on], &self.twig_poses[on]);
         limb.bend = limb.ride;
         limb.give = crown.asleep[branch].give;
+        limb.draw(&mut pose, self.poses[on].base_world[3]);
         let borne = &crown.branches[b.kids as usize..(b.kids + b.borne) as usize];
         self.twigs.push(Twig::new(limb.omega0, crown.wood.scale));
         self.twig_poses.push(TwigPose {
@@ -257,9 +266,8 @@ impl WindSolver {
         let (before, rest) = self.limbs.split_at_mut(i);
         let limb = &mut rest[0];
         let bearer = limb.parent as usize;
-        let on = &before[bearer];
-        (limb.base_world, limb.base_quat, _) = on.carry(limb.pivot);
-        let ride = limb.ridden(on);
+        (limb.base_world, limb.base_quat, _) = before[bearer].carry(limb.pivot);
+        let ride = limb.ridden(&self.poses[bearer], &self.twig_poses[bearer]);
         limb.bend = limb.bend.add(ride.sub(limb.ride));
         limb.ride = ride;
 
@@ -270,15 +278,10 @@ impl WindSolver {
         let swung = clamp_vec(limb.bend.sub(ride), limb.max_rad * 1.25);
         limb.bend = ride.add(swung);
 
-        // Its twigs lag its own motion on top of its bearer's twigs' lag, and
-        // its leaves flutter in its bearer's gust.
+        // Its twigs lag its own motion, for what it rides has their bearer's
+        // lag in it, and its leaves flutter in its bearer's gust.
         let whip = self.twigs[i].step(twig::rate(swung.sub(own), dt), dt);
-        let bearing = self.twig_poses[bearer].whip;
-        self.twig_poses[i].whip = [
-            bearing[0] + whip.0,
-            bearing[1] + whip.1,
-            bearing[2] + whip.2,
-        ];
+        self.twig_poses[i].whip = [whip.0, whip.1, whip.2];
         let gust = self.poses[bearer].base_world[3];
         limb.draw(&mut self.poses[i], gust);
         pushed.is_some()
