@@ -30,6 +30,8 @@ Water-storing trees use `/traits/wood/storageParenchyma` to swell the bole and r
 
 [Try Tree Studio and Valley Landscape](https://telperion.killenberger.com) in a WebGPU browser. Studio grows the tree in a Web Worker, so the page keeps drawing while the tree grows. Step one year either way beside **Age** or choose **Grow from here** and pause on a later year. **Grow In** replays from year 1. **Play Year** shows the seasons. Age, seed and parameter edits keep your camera in place until you choose **Reframe** or open another species.
 
+On a phone the tree fills the screen. One bar at the bottom holds the age and opens **Grow**, **Light**, **Motion**, **View** or **Edit**, one at a time, and the tree moves into the space each one leaves. **Hide** clears everything but the button that brings it back.
+
 Use **Inspect LOD** in Valley Landscape or under **Scene → Lighting** in Studio. Press **L** to hold the last frame’s camera for detail selection, then move closer to inspect the wood and leaves. Press **L** again to resume. **LOD tier** colors Hero trees mint, Mid amber and Far violet, with alternating brightness across the wood’s rings and sides. **Foliage level** colors leaf mesh levels from blue to gold and Morton clusters violet, pink and red. **Wind activity** shows displacement from rest in blue through cyan and yellow to red (about 51 cm). **Off** restores normal shading. Wind and ongoing growth continue while selection is frozen.
 
 An AI client connected through Studio's MCP session calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning.

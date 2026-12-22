@@ -964,3 +964,54 @@ it("restores the single-tree scale figure after pair mode interrupts a pending c
   expect(stage.figure()).toBe(true);
   stage.dispose();
 });
+
+it("frames the tree in the part the controls leave, glides to a new one, and keeps the hand's own orbit", async () => {
+  const { canvas } = listeningCanvas();
+  Object.assign(canvas, { clientWidth: 390, clientHeight: 844 });
+  const stage = await createStage(canvas, { onError: () => undefined });
+  expect(stage.setFree({ top: 60, right: 0, bottom: 130, left: 0 })).toBeNull();
+  stage.setTree(OREGON_WHITE_OAK);
+  stage.frame();
+  const hand = stage.orbit()!;
+  const resting = state.cameras.at(-1)!;
+  // The bottom bar is the deeper of the two: the eye looks below the tree, which stands above the middle.
+  expect(hand.target).toEqual([0, 1, 0]);
+  expect(resting.target[1]).toBeLessThan(1);
+  while (flushRaf()) wall += 16;
+
+  // A sheet opens: nothing jumps, each frame moves on, and it comes to rest.
+  stage.setFree({ top: 60, right: 0, bottom: 400, left: 0 });
+  expect(state.cameras.at(-1)).toEqual(resting);
+  const before = state.cameras.length;
+  while (flushRaf()) wall += 16;
+  const glided = state.cameras.slice(before).map(pose => pose.target[1]);
+  expect(glided.length).toBeGreaterThan(15);
+  glided.slice(1).forEach((y, i) => expect(y).toBeLessThanOrEqual(glided[i]));
+  expect(queued.size).toBe(0);
+  expect(stage.orbit()).toBe(hand);
+
+  // It closes, and the first picture is back.
+  stage.setFree({ top: 60, right: 0, bottom: 130, left: 0 });
+  while (flushRaf()) wall += 16;
+  state.cameras.at(-1)!.target.forEach((value, i) => expect(value).toBeCloseTo(resting.target[i], 10));
+
+  // Asked not to glide, it is there at once; said to be uncovered, it is the hand's orbit.
+  stage.setFree(null);
+  expect(state.cameras.at(-1)!.target).toEqual(hand.target);
+  stage.dispose();
+});
+
+it("gives the single tree its own frame back after a pair", async () => {
+  const { canvas } = listeningCanvas();
+  Object.assign(canvas, { clientWidth: 390, clientHeight: 844 });
+  const stage = await createStage(canvas, { onError: () => undefined });
+  stage.setFree({ top: 60, right: 0, bottom: 130, left: 0 });
+  stage.setTree(OREGON_WHITE_OAK);
+  stage.frame();
+  const single = state.cameras.at(-1)!;
+  stage.setPair(TELPERION, LAURELIN);
+  expect(state.cameras.at(-1)).not.toEqual(single);
+  stage.setTree(OREGON_WHITE_OAK);
+  expect(state.cameras.at(-1)).toEqual(single);
+  stage.dispose();
+});

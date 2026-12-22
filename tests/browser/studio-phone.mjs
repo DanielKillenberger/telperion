@@ -1,0 +1,223 @@
+// The Studio on a phone (spec studio-on-a-phone-shows-the-tree-first).
+// BROWSER_URL points at npm run dev. Without PHONE_GPU the renderer is held
+// pending, so the layout is checked on no adapter; with it the tree is drawn.
+// PHONE_SHOTS names a directory for pictures; PHONE_ONLY picks viewports.
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const url = process.env.BROWSER_URL ?? 'http://localhost:5173';
+const gpu = !!process.env.PHONE_GPU;
+const shots = process.env.PHONE_SHOTS;
+const only = process.env.PHONE_ONLY?.split(',');
+if (shots) mkdirSync(shots, { recursive: true });
+
+const screens = {
+  390: { width: 390, height: 844 }, 375: { width: 375, height: 812 },
+  320: { width: 320, height: 568 }, side: { width: 844, height: 390 },
+};
+
+/** What a hand and an eye would find wrong with what is on screen now. */
+function audit() {
+  const W = innerWidth, H = innerHeight, wrong = [];
+  const name = el => `${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') ?? el.textContent ?? el.id).trim().slice(0, 28)}"`;
+  const seen = el => {
+    const s = getComputedStyle(el), r = el.getBoundingClientRect();
+    return el.checkVisibility({ visibilityProperty: true }) && s.clipPath === 'none' && r.width > 0 && r.height > 0;
+  };
+  /* The part of a box its scrolling ancestors let through. */
+  const clip = el => {
+    let { left, top, right, bottom } = el.getBoundingClientRect();
+    for (let up = el.parentElement; up; up = up.parentElement) {
+      if (!/auto|scroll|hidden/.test(getComputedStyle(up).overflow)) continue;
+      const r = up.getBoundingClientRect();
+      left = Math.max(left, r.left); top = Math.max(top, r.top); right = Math.min(right, r.right); bottom = Math.min(bottom, r.bottom);
+    }
+    return { left, top, right, bottom };
+  };
+  const root = document.querySelector('dialog[open]') ?? document.querySelector('main');
+  const boxes = [];
+  for (const el of root.querySelectorAll('button,a,select,summary,input')) {
+    if (!seen(el) || el.matches('.age-mark')) continue;
+    const hit = el.matches('[type=checkbox]') && el.closest('label') || el;
+    const r = hit.getBoundingClientRect(), c = clip(hit);
+    if (c.right - c.left < 2 || c.bottom - c.top < 2) continue;
+    if (r.width < 43.5 || r.height < 43.5) wrong.push(`${name(el)} is ${r.width.toFixed(0)}x${r.height.toFixed(0)}`);
+    if (c.left < -0.5 || c.right > W + 0.5 || c.top < -0.5 || c.bottom > H + 0.5) wrong.push(`${name(el)} runs off the screen`);
+    if (el.scrollWidth > el.clientWidth + 1 && el.matches('button') && !el.matches('.phone-name')) wrong.push(`${name(el)} is cut off`);
+    boxes.push([el, c]);
+  }
+  boxes.forEach(([a, r], i) => boxes.slice(i + 1).forEach(([b, q]) => {
+    if (a.contains(b) || b.contains(a)) return;
+    const x = Math.min(r.right, q.right) - Math.max(r.left, q.left), y = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+    if (x > 1 && y > 1) wrong.push(`${name(a)} overlaps ${name(b)}`);
+  }));
+  const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (words.nextNode()) {
+    const el = words.currentNode.parentElement;
+    if (!words.currentNode.data.trim() || !seen(el) || el.closest('svg,option,.said,.poke-status')) continue;
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    if (size < 12) wrong.push(`"${words.currentNode.data.trim().slice(0, 24)}" is ${size}px`);
+  }
+  if (document.documentElement.scrollWidth > W) wrong.push('the page scrolls sideways');
+  return [...new Set(wrong)];
+}
+
+/** How much of the screen the controls cover, and the height they leave. */
+async function cover() {
+  const { covered: read } = await import('/apps/studio/Phone.tsx');
+  const canvas = document.querySelector('.gd-canvas');
+  let on = 0, all = 0;
+  for (let y = 1; y < innerHeight; y += 2) for (let x = 1; x < innerWidth; x += 2) { all++; if (document.elementFromPoint(x, y) !== canvas) on++; }
+  const main = document.querySelector('main').getBoundingClientRect();
+  const top = document.querySelector('.phone-top')?.getBoundingClientRect().bottom ?? 0;
+  const low = [...document.querySelectorAll('.phone-foot, aside:not([hidden])')].map(el => el.getBoundingClientRect());
+  const foot = Math.min(main.height, ...low.filter(r => r.left < innerWidth / 2).map(r => r.top));
+  const insets = read(document.querySelector('main'));
+  return { covered: +(100 * on / all).toFixed(1), frame: +(100 * (foot - top) / main.height).toFixed(1),
+    told: +(100 * (main.height - insets.top - insets.bottom) / main.height).toFixed(1) };
+}
+
+const browser = await chromium.launch({ headless: true, args: gpu
+  ? ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--disable-vulkan-surface', '--ignore-gpu-blocklist']
+  : ['--disable-gpu'] });
+const failed = [];
+try {
+  for (const [size, viewport] of Object.entries(screens)) {
+    if (only && !only.includes(size)) continue;
+    const context = await browser.newContext({ viewport, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', msg => { if (msg.type() === 'error' && !/favicon|401|404|Failed to load/.test(msg.text())) errors.push(msg.text()); });
+    if (!gpu) await page.route('**/telperion-render*.wasm*', () => new Promise(() => {}));
+    const rested = () => page.waitForFunction(() => document.querySelector('.phone-name span')?.textContent.includes('year')
+      && !document.querySelector('.progress'), null, { timeout: 60_000 });
+    const look = async (state, { checks = true } = {}) => {
+      await page.waitForTimeout(gpu ? 700 : 280);
+      if (shots) await page.screenshot({ path: `${shots}/${size}-${state}.png` });
+      if (checks) for (const wrong of await page.evaluate(audit)) failed.push(`${size} ${state}: ${wrong}`);
+      const { covered, frame, told } = await page.evaluate(cover);
+      if (checks) assert(Math.abs(told - frame) < 0.5, `${size} ${state}: the stage is told ${told} % of the height is free`);
+      console.log(`${size} ${state}: controls cover ${covered} %, the tree's frame is ${frame} % of the height`);
+      return { covered, frame };
+    };
+    const tap = name => page.getByRole('button', { name, exact: true }).tap();
+
+    await page.goto(url + '/');
+    await page.locator('.phone-bar').waitFor();
+    if (gpu) await rested();
+    const rest = await look('rest');
+    if (viewport.height > 800) {
+      assert(rest.covered <= 25, `${size}: controls cover ${rest.covered} %`);
+      assert(rest.frame >= 65, `${size}: the tree gets ${rest.frame} %`);
+    }
+    const corner = await page.locator('.phone-hide').boundingBox();
+    await tap('Hide controls');
+    await look('hidden');
+    assert.equal(await page.locator('main :is(button,a,input,select):visible').count(), 1, 'one button remains');
+    const back = await page.locator('.phone-hide').boundingBox();
+    assert(Math.abs(corner.y - back.y) < 1 && Math.abs(corner.x + corner.width - back.x - back.width) < 1, 'Show stands where Hide stood');
+    await page.touchscreen.tap(viewport.width / 2, viewport.height / 2);
+    assert.equal(await page.locator('main.clear').count(), 1, 'a tap on the tree leaves the controls hidden');
+    await tap('Show controls');
+    assert.equal(await page.locator('main.clear').count(), 0);
+
+    // The notch and the home bar, upright and on its side.
+    const cdp = await context.newCDPSession(page);
+    const insets = viewport.height > 500 ? { top: 47, bottom: 34 } : { left: 47, right: 47, bottom: 21 };
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await look('notch');
+    const { top = 0, left = 0, right = 0, bottom = 0 } = insets;
+    for (const part of ['.phone-top', '.phone-hide', '.phone-bar']) {
+      const box = await page.locator(part).boundingBox();
+      assert(box.y >= top && box.x >= left && box.x + box.width <= viewport.width - right && box.y + box.height <= viewport.height - bottom,
+        `${size}: ${part} is under the notch or the home bar`);
+    }
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+
+    for (const name of ['Grow', 'Light', 'Motion', 'View', 'Menu']) {
+      await tap(name);
+      const sheet = page.getByRole('dialog');
+      assert.equal(await sheet.evaluate(el => el === document.activeElement), true, `${name} takes the focus`);
+      await look(name.toLowerCase());
+      const { height } = await sheet.boundingBox();
+      if (viewport.height > 500) assert(height <= 0.45 * viewport.height, `${name} is ${height} px tall`);
+      if (name === 'Light') await tap(name);
+      else if (name === 'View') {
+        const head = await sheet.getByRole('heading').boundingBox();
+        await page.mouse.move(head.x + 20, head.y + 10);
+        await page.mouse.down();
+        await page.mouse.move(head.x + 20, head.y + 110, { steps: 6 });
+        await page.mouse.up();
+      } else await page.getByRole('button', { name: /^Close/ }).tap();
+      await sheet.waitFor({ state: 'detached' });
+      await page.waitForFunction(label => document.activeElement?.getAttribute('aria-label') === label, name);
+    }
+
+    await tap('Edit');
+    await page.waitForFunction(() => document.activeElement?.id === 'drawer');
+    for (const name of ['Trees', 'Sculpt', 'All Traits', 'AI Fit', 'Scene', 'Blend']) {
+      await page.locator('.tabs').getByRole('button', { name, exact: true }).tap();
+      await look('edit-' + name.toLowerCase().replace(' ', '-'));
+    }
+    await page.locator('.tabs').getByRole('button', { name: 'Trees', exact: true }).tap();
+    for (const name of ['Browse Library', 'Publish to Library']) {
+      await tap(name);
+      await look(name.split(' ')[0].toLowerCase());
+      await page.locator('dialog[open]').getByRole('button', { name: 'Close', exact: true }).tap();
+    }
+    if (gpu) {
+      await tap('Close Edit');
+      await tap('Menu');
+      await page.locator('.export-open').tap();
+      await look('export');
+      await page.locator('dialog[open]').getByRole('button', { name: 'Cancel' }).tap();
+      await tap('Edit');
+    }
+    await page.locator('.tabs').getByRole('button', { name: 'Blend', exact: true }).tap();
+    await tap('Close Edit');
+    if (gpu) await rested();
+    await look('blend');
+
+    // The keyboard: the page keeps its size and the visible part shrinks.
+    await page.goto(url + '/');
+    await page.locator('.phone-bar').waitFor();
+    if (gpu) await rested();
+    const keyboard = Math.round(viewport.height * (viewport.height > 500 ? 0.4 : 0.52));
+    const type = up => page.evaluate(by => {
+      Object.defineProperty(visualViewport, 'height', { configurable: true, value: innerHeight - by });
+      visualViewport.dispatchEvent(new Event('resize'));
+    }, up);
+    for (const [field, open] of [['#years'], ['#gd-seed', 'Grow']]) {
+      if (open) await tap(open);
+      await page.locator(field).tap();
+      await type(keyboard);
+      await look('keyboard-' + field.slice(1), { checks: false });
+      const box = await page.locator(field).boundingBox();
+      assert(box.y >= 0 && box.y + box.height <= viewport.height - keyboard, `${size}: ${field} is under the keyboard`);
+      const top = await page.locator('.phone-foot').boundingBox();
+      const head = await page.locator('.phone-top').boundingBox();
+      if (viewport.height > 500) assert(top.y >= head.y + head.height - 1, `${size}: ${field} pushes the bar into the top row`);
+      await page.locator(field).blur();
+      await type(0);
+    }
+    if (gpu) {
+      await page.goto(url + '/two-trees');
+      await page.locator('.phone-cycle').waitFor({ timeout: 60_000 });
+      const pair = await look('pair');
+      if (viewport.height > 800) assert(pair.covered <= 25 && pair.frame >= 65, 'the pair rests as one tree does');
+      for (const name of ['Light', 'Trees', 'View']) {
+        await tap(name);
+        await look('pair-' + name.toLowerCase());
+        await tap(name);
+      }
+      await tap('Hide controls');
+      await look('pair-hidden');
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+} finally { await browser.close(); }
+if (failed.length) throw new Error(`\n${failed.join('\n')}`);
+console.log(`PASS the Studio on a phone${gpu ? '' : ' (layout only, no tree drawn)'}`);
