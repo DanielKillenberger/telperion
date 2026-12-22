@@ -26,6 +26,8 @@ mod solver;
 pub(crate) mod spray;
 #[cfg(feature = "geometry")]
 mod spray_lod;
+#[cfg(feature = "geometry")]
+mod spray_sparse;
 mod storage;
 mod trait_curves;
 mod traits;

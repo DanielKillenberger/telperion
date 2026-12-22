@@ -526,7 +526,7 @@ fn spray_flatten_conserves_optical_area_and_mid_lod_at_nonzero_scale_appress() {
                 rel < tol,
                 "scale_appress={scale_appress} sf={sf}: optical area drifted {area0:.8} -> {area1:.8} (rel={rel:.2e}, tol={tol})"
             );
-            // Mid LOD (level 1 when 4 levels exist) must keep radial area parity.
+            // Mid LOD (two before the finest) must keep radial area parity.
             if e1.levels.len() >= 4 {
                 let slice_area = |lvl_idx: usize| -> f64 {
                     let lvl = &e1.levels[lvl_idx];
@@ -541,7 +541,7 @@ fn spray_flatten_conserves_optical_area_and_mid_lod_at_nonzero_scale_appress() {
                     sum
                 };
                 let fine_a = slice_area(e1.levels.len() - 1);
-                let mid_a = slice_area(1);
+                let mid_a = slice_area(e1.levels.len() - 3);
                 let ratio = mid_a / fine_a;
                 assert!(
                     (0.75..=1.25).contains(&ratio),

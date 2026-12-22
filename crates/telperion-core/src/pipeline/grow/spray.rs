@@ -6,6 +6,7 @@
 
 use super::rng::{key_mix, unit_f64};
 use super::spray_lod::{build_conifer_levels, ShootNeedle, FAR};
+use super::spray_sparse::SPARSE;
 use super::traits::Traits;
 use crate::math::{Transcendental, Vec3};
 use crate::memory::reserve;
@@ -539,11 +540,11 @@ fn build_conifer_frond(
     let n_needles = (count - f64::from(f32::EPSILON)).ceil() as usize;
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
-    // Every needle, the mid level's every third again and the far level's
-    // quads, and a scale spray's sheaths: each store at its final size, so
-    // none grows past its reserve.
+    // Every needle, the mid level's every third again, the sparse level's
+    // spikes, the far level's quads and a scale spray's sheaths: each store
+    // at its final size, so none grows past its reserve.
     let sheath = sheaths();
-    let drawn = n_base_v * (n_needles + n_needles.div_ceil(3)) + FAR.0 + sheath.0;
+    let drawn = n_base_v * (n_needles + n_needles.div_ceil(3)) + SPARSE.0 + FAR.0 + sheath.0;
     let mut positions = room(drawn)?;
     let mut indices = room(fine_indices.len() * n_needles + base.indices.len() + sheath.1)?;
     let mut coarse = room(coarse_indices.len() * n_needles + base.indices.len() + sheath.1)?;

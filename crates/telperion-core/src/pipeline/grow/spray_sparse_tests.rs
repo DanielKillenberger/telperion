@@ -4,7 +4,8 @@
 
 use super::spray::{build_composite_spray, element_optical_area, SHOOTLET_TARGET_AREA};
 use super::spray_lod_tests::{
-    conifer_element, fine_aabb, level_optical_area, projected_silhouette_and_twig_cover, VIEWS,
+    conifer_element, fine_aabb, grown, level_optical_area, projected_silhouette_and_twig_cover,
+    VIEWS,
 };
 use crate::pipeline::foliage::{build_element, Element};
 use crate::presets::{Preset, CATALOGUE};
@@ -126,6 +127,34 @@ fn a_shoot_whose_clusters_are_small_gains_no_level() {
             "reach {reach}: clusters of {clusters} triangles"
         );
         met[usize::from(clusters > MOST)] = true;
+    }
+    assert_eq!(met, [true; 2], "the walk met one side only");
+}
+
+/// Combed and scale-leaved shoots gain the level only where spikes keep their
+/// surface; where they cannot, the ladder is the four levels it was.
+#[test]
+fn a_shoot_spikes_cannot_stand_for_gains_no_level() {
+    let mut met = [false; 2];
+    for preset in [Preset::NorwaySpruce, Preset::ScotsPine] {
+        for step in 0..25 {
+            let mut f = preset.parameters();
+            f.element.scale_appress = f64::from(step / 5) / 4.0;
+            f.canopy.spray_flatten = f64::from(step % 5) / 4.0;
+            let e = grown(f);
+            met[usize::from(sparse(&e).is_some())] = true;
+            let Some(level) = sparse(&e) else {
+                assert_eq!(e.levels.len(), 4, "{preset:?} step {step}");
+                continue;
+            };
+            assert_eq!(e.levels.len(), 5, "{preset:?} step {step}");
+            let fine = e.levels.len() - 1;
+            let area = level_optical_area(&e, level) / level_optical_area(&e, fine);
+            assert!(
+                (0.75..=1.34).contains(&area),
+                "{preset:?} step {step}: area {area:.3}"
+            );
+        }
     }
     assert_eq!(met, [true; 2], "the walk met one side only");
 }

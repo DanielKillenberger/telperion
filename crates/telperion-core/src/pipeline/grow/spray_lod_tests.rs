@@ -6,7 +6,7 @@ use super::spray_lod::FAR;
 use crate::math::Vec3;
 use crate::pipeline::foliage::{build_element, Element};
 use crate::pipeline::{self, Request};
-use crate::presets::Preset;
+use crate::presets::{Family, Preset};
 
 /// The views a shoot's outline is measured in, by the axis across each.
 pub(super) const VIEWS: [(&str, Vec3); 3] = {
@@ -19,7 +19,10 @@ pub(super) const VIEWS: [(&str, Vec3); 3] = {
 };
 
 pub(super) fn conifer_element(preset: Preset) -> Element {
-    let mut f = preset.parameters();
+    grown(preset.parameters())
+}
+
+pub(super) fn grown(mut f: Family) -> Element {
     f.age = 20.0;
     f.skeleton.seed = 1;
     pipeline::build(
