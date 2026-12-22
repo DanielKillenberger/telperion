@@ -1,7 +1,7 @@
 ---
 id: release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip
 title: Release 0.6.0 for npm and a Linux Unreal plugin zip
-after: [ue5-motion-vectors-autumn-shedding-flower-stalks-and-async]
+after: [ue5-motion-vectors-autumn-shedding-flower-stalks-and-async, cherry-flowers-that-hold-up-close]
 ---
 
 # Release 0.6.0 for npm and a Linux Unreal plugin zip
