@@ -240,29 +240,30 @@ fn vertex(
     let ring = code / STALK_SIDES;
     let side = code % STALK_SIDES;
     let folded = rachis != (kind < -1.5);
+    var share = 1.0;
+    share = organ_state.w; // FRUIT
     if (stalk && kind < -1.5) {
         let s = rachis_vertex(placement[3].xyz, frame[1], leaf_scale(words), ring, side, kind < -2.5);
-        world = vec4<f32>(s.at, 1.0);
+        world = vec4<f32>(mix(placement[3].xyz, s.at, share), 1.0);
         facing = s.normal;
     } else if (stalk) {
-        let s = pedicel_vertex(placement[3].xyz, frame, ring, side);
+        let s = pedicel_vertex(placement[3].xyz, frame, ring, side, share);
         world = vec4<f32>(s.at, 1.0);
         facing = s.normal;
-        let t = pedicel_ring(ring).x; // FRUIT
+        let t = pedicel_ring(ring, share).x; // FRUIT
         let size = organ_state.y * leaf_scale(words); // FRUIT
-        world += vec4f(fruit_stalk(frame[1], facing, t, u.stalk.zw, u.leaf_back.w, size), 0.0); // FRUIT
+        let bent = fruit_stalk(frame[1], facing, t, u.stalk.zw, u.leaf_back.w, size); // FRUIT
+        world += vec4f(bent * share, 0.0); // FRUIT
     }
     if (stalk) { // FRUIT
         expanded = world.xyz - placement[3].xyz; // FRUIT
-        world = vec4f(mix(placement[3].xyz,world.xyz,organ_state.w),1.0); // FRUIT
         world.y = max(world.y, 0.0); // FRUIT
     } // FRUIT
     if (organ) {
         world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
     }
     if (stalk && kind > -1.5) {
-        var thick = u.stalk.z / select(1.0, kept, organ);
-        thick *= organ_state.w; // FRUIT
+        let thick = pedicel_radius(share) / select(1.0, kept, organ);
         let stroke = stalk_stroke(world.xyz, frame[1], thick, lod_eye, lod_forward);
         world += vec4f(facing * (stroke - thick), 0.0);
     }

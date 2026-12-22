@@ -719,3 +719,21 @@ fn maturing_fruit_keeps_a_closed_skin_inside_the_fused_floret() {
         e.validate().unwrap();
     }
 }
+
+/// A flower with no stalk has no calyx, which would lie flat under it.
+#[test]
+fn a_sessile_flower_draws_no_calyx() {
+    let calyx = |pedicel| {
+        let p = BloomParams {
+            pedicel,
+            ..Default::default()
+        };
+        let e = element(&p).unwrap();
+        let past = |i: &u32| {
+            let at = &e.coords[2 * *i as usize..][..2];
+            at[0] == PEDICEL && at[1] >= (RINGS * SIDES) as f32
+        };
+        e.level_indices.iter().any(past)
+    };
+    assert!(!calyx(0.) && calyx(0.01));
+}

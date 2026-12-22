@@ -52,8 +52,10 @@ pub(super) fn settle(flowers: &mut [Flower], shoot: &[Vec3]) {
                 let short = ROOM * (a.radius + b.radius) * half - apart.length();
                 if short > 0. {
                     let way = or(apart, a.toward.perpendicular());
-                    flowers[i].push(way, 0.5 * short);
-                    flowers[j].push(-way, 0.5 * short);
+                    // The smaller gives way, so one just begun moves no other.
+                    let yields = b.radius / (a.radius + b.radius);
+                    flowers[i].push(way, yields * short);
+                    flowers[j].push(-way, (1. - yields) * short);
                     moved = true;
                 }
             }

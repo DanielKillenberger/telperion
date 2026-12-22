@@ -1,6 +1,7 @@
 // Lays the same stalk vertices with stalk.wgsl (STALK_WGSL_HLSL, naga's HLSL of
 // it) and with the plugin's TelperionStalk.ush, and prints how far apart the
-// farthest pair stands. Built and read by stalk_parity.rs.
+// farthest pair stands, how far a pedicel doubles back on itself, and its
+// thinnest root. Built and read by stalk_parity.rs.
 #include <cstdint>
 #include <cstdio>
 
@@ -23,6 +24,7 @@ struct float3x3 {
 static float lerp(float a, float b, float t) { return a + (b - a) * t; }
 static float3 lerp(float3 a, float3 b, float t) { return a + (b - a) * t; }
 static float max(float a, double b) { return std::max(a, float(b)); }
+static float min(double a, float b) { return std::min(float(a), b); }
 
 namespace wgsl {
 #include STALK_WGSL_HLSL
@@ -43,7 +45,9 @@ int main() {
     Farthest far;
     // The last two headings run along the axes the rachis turns toward.
     const float3 headings[] = {{0.6f, 0.7f, -0.2f}, {-0.3f, -0.5f, 0.8f}, {1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
-    const float4 rows[] = {{0.035f, 0.64f, 6e-5f, 0.056f}, {0.24f, -1, 4e-4f, 0.104f}, {1, 1, 4e-4f, 0.12f}, {0, 0.3f, 2e-4f, 0.028f}};
+    const float4 rows[] = {{0.035f, 0.64f, 6e-5f, 0.056f}, {0.24f, -1, 4e-4f, 0.104f}, {1, 1, 4e-4f, 0.12f}, {0, 0.3f, 2e-4f, 0.028f},
+                           {0, 0, 5e-4f, 0.025f}};
+    float back = 0, thinnest = 1;
     for (float3 h : headings) {
         const float3 heading = normalize(h);
         const float3 x = wgsl::stalk_perpendicular(heading);
@@ -52,23 +56,35 @@ int main() {
             for (float3 eye : {float3{9, 1.7f, 4}, float3{-2, 14, -3}, seat}) {
                 wgsl::u.stalk = stalk;
                 wgsl::u.eye = {eye.x, eye.y, eye.z, 1};
+                for (float share : {1.f, 0.8f, 0.1f}) {
+                    // A fruiting pedicel's rings, from its root to its flower.
+                    float before = -1;
+                    for (int ring : {0, 2, 4, 6, 9, 10, 11, 12}) {
+                        const float3 at = wgsl::pedicel_vertex(seat, frame, ring, 0, share).at - seat;
+                        back = std::max(back, before - dot(at, heading));
+                        before = dot(at, heading);
+                        if (ring == 0) thinnest = std::min(thinnest, dot(at, x) / stalk.z);
+                    }
+                }
                 for (int ring = 0; ring <= 14; ++ring) {
                     for (int side = 0; side < 6; ++side) {
-                        auto plugin = [&](float kind) {
+                        auto plugin = [&](float kind, float share) {
                             return TelperionStalkVertex({kind, float(6 * ring + side)}, seat, frame[0], heading,
-                                                        frame[2], 0.004f, 1, stalk, eye);
+                                                        frame[2], 0.004f, share, stalk, eye);
                         };
-                        far.hold(wgsl::pedicel_vertex(seat, frame, ring, side), plugin(-1));
+                        for (float share : {1.f, 0.7f, 0.04f}) {
+                            far.hold(wgsl::pedicel_vertex(seat, frame, ring, side, share), plugin(-1, share));
+                        }
                         // Only a pedicel ends in a calyx.
                         if (ring > 8) continue;
                         for (bool ribbon : {false, true}) {
                             far.hold(wgsl::rachis_vertex(seat, heading, 0.004f, ring, side, ribbon),
-                                     plugin(ribbon ? -3 : -2));
+                                     plugin(ribbon ? -3 : -2, 1));
                         }
                     }
                 }
             }
         }
     }
-    std::printf("%d %g %g\n", far.pairs, double(far.at), double(far.normal));
+    std::printf("%d %g %g %g %g\n", far.pairs, double(far.at), double(far.normal), double(back), double(thinnest));
 }

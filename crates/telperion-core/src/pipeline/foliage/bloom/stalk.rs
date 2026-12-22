@@ -73,13 +73,13 @@ pub(super) struct Stalks {
 
 impl Stalks {
     /// The pedicel drawn `round`, and how far it stands off the whole one:
-    /// the calyx it leaves out, or the flats of its three sides.
+    /// the calyx it leaves out, or the flats of its three sides. A flower
+    /// with no stalk has no calyx to end it.
     pub fn pedicel(&self, round: Round, p: &BloomParams) -> (&[u32], f64) {
-        let calyx = if p.pedicel > 0. {
-            0.5 * CUP * p.pedicel_width
-        } else {
-            0.
-        };
+        if p.pedicel <= 0. {
+            return (&self.pedicels[Round::Bare as usize], 0.);
+        }
+        let calyx = 0.5 * CUP * p.pedicel_width;
         let short = match round {
             Round::Bare => calyx,
             Round::Cup => 0.5 * calyx,

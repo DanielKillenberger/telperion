@@ -63,31 +63,36 @@ FTelperionStalk TelperionRachisVertex(float3 seat, float3 heading, float radius,
 }
 
 // How far along the pedicel a ring stands, how wide it is in the stalk's radii
-// and how far its face turns toward the flower. Rings 9 to 14 are the calyx's.
-float3 TelperionPedicelRing(int ring, float4 stalk)
+// and how far its face turns toward the flower. Rings 9 to 14 are the calyx's,
+// and the stalk's own stop where it begins.
+float3 TelperionPedicelRing(int ring, float radius, float along)
 {
-    if (ring < 9) return float3(float(ring) / 8.0f, 1.0f, 0.0f);
+    float reach = max(along, 1e-9f);
+    if (ring < 8) return float3(min(float(ring) / 8.0f, 1.0f - min(15.0f * radius, along) / reach), 1.0f, 0.0f);
     float back = ring == 9 ? 15.0f : ring == 10 ? 11.0f : ring == 11 ? 5.0f : 0.0f;
-    float wide = ring == 9 ? 1.0f : ring == 10 ? 2.3f : ring == 11 ? 3.0f : ring < 14 ? 2.8f : 0.0f;
-    return float3(1.0f - min(back * stalk.z, stalk.w) / max(stalk.w, 1e-9f), wide, ring < 13 ? 0.0f : 1.0f);
+    float wide = ring < 10 ? 1.0f : ring == 10 ? 2.3f : ring == 11 ? 3.0f : ring < 14 ? 2.8f : 0.0f;
+    return float3(1.0f - min(back * radius, along) / reach, wide, ring < 13 ? 0.0f : 1.0f);
 }
 
-// From its root, a pedicel's length back along the floret's axis, to its base.
+// From its root, `share` of the longest pedicel back along the floret's axis,
+// to its base. A short one is as thick as a long one from a tenth on.
 FTelperionStalk TelperionPedicelVertex(float3 base, float3 frameX, float3 axis, float3 frameZ,
-    int ring, int side, float4 stalk)
+    int ring, int side, float share, float4 stalk)
 {
     float turn = 6.2831853f * float(side) / 6.0f;
     float3 outward = frameX * cos(turn) + frameZ * sin(turn);
-    float3 section = TelperionPedicelRing(ring, stalk);
+    float radius = stalk.z * min(10.0f * share, 1.0f);
+    float along = stalk.w * share;
+    float3 section = TelperionPedicelRing(ring, radius, along);
     FTelperionStalk s;
     s.Normal = outward + (axis - outward) * section.z;
-    s.At = base - axis * (stalk.w * (1.0f - section.x)) + outward * (stalk.z * section.y);
+    s.At = base - axis * (along * (1.0f - section.x)) + outward * (radius * section.y);
     return s;
 }
 
 // The stalk vertex an organ element names in its first UV, (kind, 6 ring + side),
-// for a placement at `origin`, `share` of the way out of its bud as foliage.wgsl
-// grows it. Kinds: -1 pedicel, -2 rachis tube, -3 rachis ribbon.
+// for a placement at `origin`, at `share` of the stalk's full length as
+// foliage.wgsl grows it. Kinds: -1 pedicel, -2 rachis tube, -3 rachis ribbon.
 FTelperionStalk TelperionStalkVertex(float2 name, float3 origin, float3 frameX, float3 axis, float3 frameZ,
     float radius, float share, float4 stalk, float3 eye)
 {
@@ -95,9 +100,12 @@ FTelperionStalk TelperionStalkVertex(float2 name, float3 origin, float3 frameX, 
     int ring = code / 6;
     int side = code - ring * 6;
     FTelperionStalk s;
-    if (name.x < -1.5f) s = TelperionRachisVertex(origin, axis, radius, ring, side, name.x < -2.5f, stalk, eye);
-    else s = TelperionPedicelVertex(origin, frameX, axis, frameZ, ring, side, stalk);
-    s.At = origin + (s.At - origin) * share;
+    if (name.x < -1.5f)
+    {
+        s = TelperionRachisVertex(origin, axis, radius, ring, side, name.x < -2.5f, stalk, eye);
+        s.At = origin + (s.At - origin) * share;
+    }
+    else s = TelperionPedicelVertex(origin, frameX, axis, frameZ, ring, side, share, stalk);
     s.At.y = max(s.At.y, 0.0f);
     return s;
 }

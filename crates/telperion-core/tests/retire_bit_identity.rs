@@ -497,8 +497,8 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x3e86596a2fa84333,
         0xa0e6d1761f1af1ff,
         0x24c1bb707f06a099,
-        0x9d4b2cee75c867f2,
-        0x77731be704bbebaa,
+        0x573557ab6abb7720,
+        0x7f720e44b7472929,
     ),
     (
         "telperion",
