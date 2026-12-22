@@ -3,8 +3,8 @@
     uv run --with matplotlib --with pillow --no-project python figures.py planet raw/planet.bin planet.png
     ... climate raw/planet.bin climate.png
     ... range raw/range.bin SOUTH NORTH WEST EAST mountain-range.png
-    ... square raw/square-kilometre.csv raw/square-ground.bin square-kilometre.png
-    ... square raw/tree-line.csv raw/tree-line-ground.bin tree-line.png "A square kilometre at the tree line"
+    ... square raw/square-kilometre-2.csv raw/square-ground.bin square-kilometre.png
+    ... square raw/tree-line-2.csv raw/tree-line-ground.bin tree-line.png "A square kilometre at the tree line"
     ... line raw/line.bin KILOMETRES mountain.png
 """
 import csv

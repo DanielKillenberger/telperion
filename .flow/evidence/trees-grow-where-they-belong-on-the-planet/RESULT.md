@@ -9,7 +9,8 @@ The belts come out by themselves from each species' tolerances: oak, maple and b
 - Trees stand on 21.6 % of the planet. On another 18.6 % trees could grow and none of ours fits, nearly all of it near the equator.
 - Of 29 real places the rule names the right forest at 20, half right at 3, wrong at 5. One could not be confirmed.
 - **The misses share a pattern.** Scots pine loses to beech and spruce where it really rules. The rule knows nothing of poor soil or fire, which are what keep pine there.
-- One square kilometre is a list of 29,714 trees in 15 s, the same on every run.
+- **Poor soil was tried and is left out.** It gave pine back 2 of 5 poor, sandy places and took a real beech forest away. That fails the test written down beforehand ("Does poor soil help?" below).
+- One square kilometre is a list of 27,282 trees in 18 s, the same on every run. **It replaces the first list**, which gave birch too little ground.
 
 | | |
 |---|---|
@@ -33,6 +34,8 @@ The belts come out by themselves from each species' tolerances: oak, maple and b
 ![The tree line](tree-line.png)
 
 On this mountain (36 degrees north, 82 degrees east) beech, oak, birch and some maple hold the ground up to about 1,150 m, Scots pine to about 1,450 m, spruce with pine to the last trees at 1,690 m. Then 1,270 m of bare cold ground, then snow from 2,960 m.
+
+The square kilometre and the tree line were drawn again in the second round. The planet, the range and the mountain are unchanged, since soil is left out.
 
 What looks wrong or needs care:
 
@@ -142,24 +145,88 @@ Measured monthly climates went in; only species of the same part of the world co
 
 - **Only the lower 13 are a clean test.** The first 16 showed that the first tolerances were bad and led to the second. Of the clean 13, 10 are right, but 6 of those are places with no tree of ours. A named forest was right at 4 of 7.
 - **Range maps, the half not used for the limits** (every second square of a chessboard). First number: the tree grows there and the rule agrees. Second: it does not, and the rule agrees. Beech 96 / 87 %, spruce 94 / 91 %, pine 92 / 80 %, birch 93 / 69 %, oak 93 / 82 %. Neighbouring squares are alike, so this flatters the rule.
-- **Why it fails.** At Białystok, Uppsala and Sodankylä Scots pine is well suited and loses to shade-bearing trees: soil and fire are missing. At Braemar and Soria the climate is outside the pine's limits, because the range is mostly Siberia and its small outposts count for little. Beech is given places it has not reached, which climate alone cannot know.
+- **Why it fails.** This was written before soil was tried. At Białystok, Uppsala and Sodankylä Scots pine is well suited and loses to shade-bearing trees: soil and fire are missing. At Braemar and Soria the climate is outside the pine's limits, because the range is mostly Siberia and its small outposts count for little. Beech is given places it has not reached, which climate alone cannot know.
+
+### Does poor soil help?
+
+Second round, 22 Dec 2026. **Not enough. It is left out of the rule.**
+
+Fourteen new places, their expected answers and three conditions were committed before the rule was asked about any of them (`489b8c64c`, `expected-soil.txt`). All three had to hold:
+
+| Condition | Result | |
+|---|---|---|
+| At least two more of the five poor places have the right leading tree | 0 before, 2 with soil | holds |
+| No place loses its right leading tree | Söderåsen loses beech | **fails** |
+| The rule's shares lie closer to the real ones, over 12 places | 0.58 before, 0.63 with soil (1 is a perfect match) | holds |
+
+Share of ground under crowns, in percent:
+
+| New place | Without soil | With soil | Really there (share of plots) | Leading tree |
+|---|---|---|---|---|
+| *Poor, sandy ground* | | | | |
+| Tuchola Forest, Poland | beech 24, pine 15, birch 10, spruce 5 | pine 22, birch 14, beech 12, spruce 6 | pine 83, birch 42, spruce 25 (12 plots) | wrong, then **right** |
+| Rokua, Finland | spruce 53, pine 9, birch 7 | pine 28, spruce 22, birch 19 | pine 97, spruce 20 | wrong, then **right** |
+| Hämeenkangas, Finland | spruce 50, pine 10, birch 8 | spruce 43, pine 15, birch 10 | pine 83, spruce 71 | wrong, wrong |
+| Marcinkonys, Lithuania | spruce 39, pine 12, birch 9 | the same | pine 96, spruce 38 | wrong, wrong |
+| Yaksha, Russia | spruce 56, pine 10, birch 7 | the same | pine, few spruce | wrong, wrong |
+| Nuremberg, Germany | beech 50, birch 10, pine 2 | beech 47, birch 12, pine 3 | pine 88 today, broadleaves by nature | not judged |
+| *Other ground* | | | | |
+| Söderåsen, Sweden | beech 50, birch 11 | birch 49, beech 10, pine 3 | beech by nature, on 43; planted spruce 62 | right, then **wrong** |
+| Hainich, Germany | beech 47, birch 12 | beech 46, birch 13 | beech 75 | right, right |
+| Uholka, Ukraine | beech 38, spruce 35 | the same | beech 97 % of the trees | right, right |
+| Bavarian Forest | beech 38, spruce 36 | spruce 39, beech 35 | spruce 98, beech 38 | right, right |
+| Upper Harz, Germany | spruce 48, beech 13, pine 11 | spruce 48, beech 12, pine 11 | spruce 88, beech 46 | right, right |
+| Paljakka, Finland | spruce 59, pine 9 | spruce 57, pine 11 | pine 82, spruce 74 | right, right |
+| Järvselja, Estonia | spruce 39, pine 12 | the same | spruce 65, pine 59 | right, right |
+| Roseburg, Oregon | oak 49 | the same | oak | right, right |
+
+**The 29 old places, asked again with soil:** the score stays 20 right, 3 half, 5 wrong, 1 open. Six places changed; the rest moved by a point at most:
+
+| Place | Without soil | With soil |
+|---|---|---|
+| Sodankylä | spruce 60, pine 8, birch 7 | spruce 49, pine 15, birch 11 |
+| Uppsala | beech 30, pine 14, birch 10 | beech 23, pine 18, birch 13 |
+| Braemar | beech 49, birch 21 | birch 44, beech 26 |
+| Göttingen | beech 46, birch 10 | beech 32, birch 24 |
+| Navacerrada pass | beech 31, birch 20 | beech 27, birch 23 |
+| Białystok | beech 23, spruce 22, pine 8 | spruce 23, beech 22, pine 8 |
+
+**What it means**
+
+- **Part of it is the soil map.** It calls the dunes of Marcinkonys and Yaksha middling soil. Asked as if their soil were poorer than all of Germany's, pine leads at all five poor places. Asked at the poorest tenth, it leads only at Tuchola.
+- **Part of it is the rule.** Where the map does say poor, much of the ground beech loses goes to birch, not pine: Söderåsen, Göttingen, Braemar. Real beech forests do stand on poor, sour ground. The rule probably reads beech's poor side too strictly.
+- **It would not have helped our planet's square kilometre either.** With soil, pine there goes from 11.8 to 12.3 % of the ground. Beech falls from 31 to 20 %, birch rises from 13 to 20 % and oak from 7 to 11 %.
+- Nothing was tuned after the answers were seen.
+
+**How soil went in**
+
+- **Tolerance:** nutrient position and width from EIVE 1.0 (Dengler and others 2023, doi 10.3897/VCS.98324), scale 0 to 10. At home from the position up, gone half a width below it. Pine 2.69 / -1.33, birch 3.64 / 0.08, spruce 4.31 / 0.90, beech 4.86 / 1.42. Oak, maple and palm have no usable value; the middle of the others stood in.
+- **Soil at real places:** SoilGrids 2.0 at 5 km (Poggio and others 2021), under each forest plot within 25 km. Fine grains, sourness and nitrogen over carbon counted alike, after the Polish forest service's soil index (Brożek 2010), which also counts lime and other bases that the map lacks.
+- **Turned into a nutrient value** by the spread found in Germany's forests (Ewald and Ziche 2017, doi 10.1111/avsc.12278). I could read only the abstract of that paper.
+- **On the planet:** a field of our own for parent rock in waves of 16, 4 and 1 km, poorer on thin, steep and stony ground, richer in hollows. mote's ground was not touched.
+- **I changed one thing before asking.** I first meant to use nitrogen over carbon alone. In this map that says nothing about sand, so sand came in. By then I had seen the map's values by country, not at any of the places.
+- **Not modelled:** sand holds less water. Fire is left out, as decided.
+
+To see it again: build `489b8c64c`, then run `soil.py`, `belong ask` and `compare.py`. The commit after it takes the soil out, so reverting that one brings it back.
 
 ## R5 One square kilometre
 
     cargo build --profile ci -p telperion-core --example belong
     target/ci/examples/belong stand OUT.csv 35.7977 82.22827 1000
 
-- **29,714 trees in 15 to 19 s** on four threads of the busy desk, 58 s of processor time. Half a million seeds are each asked for their own climate and soil, which could be shared between neighbours; not tried.
-- **The same every time.** Five runs gave the same file (sha256 `3ebce73be423...`). A test asks for two overlapping squares and gets the same trees in both.
+- **27,282 trees in 18 s** on four threads of the busy desk. Half a million seeds are each asked for their own climate and soil, which could be shared between neighbours; not tried.
+- **The file:** `raw/square-kilometre-2.csv` in this folder, not committed. sha256 `14f913c9418af147ec572b1ad1c3fab82d63ffcebb78c1bf9eda3b43d3633495`, the same on both runs.
+- **It replaces the first list** (29,714 trees, `3ebce73b...`, still there as `raw/square-kilometre.csv`). In that one birch covered 7 % of the ground where the rule gives it 14 %, because wide crowns seldom found room. Each tree now keeps the room of the spot's usual crown. The soil test brought this to light.
+- **Repeatable.** A test asks for two overlapping squares and gets the same trees in both.
 - Each line: place in mote's own steps of 1/256 m, metres east and north, height of the ground, preset, seed, age, height, crown radius, how well the place suits it.
-- **It keeps to the rule.** On a test square of 400 m each species covers what the rule gives it to within 8 points of a hundred.
-- A second square at the tree line has 10,463 trees, in the same time.
+- **It keeps to the rule.** Each species covers what the rule gives it to within 2 points of a hundred on this square. A test holds 3 points on 400 m.
+- A second square at the tree line has 8,826 trees, in the same time (`raw/tree-line-2.csv`).
 
 For whoever draws it:
 
 - **Every tree has its own seed and an age of 1 to 400 years.** The renderer will want to share trees or cap ages. Growing anything past age 80 was not measured.
 - Heights and crowns come from our presets grown at six ages up to 80 (`sizes.csv`), and stay the same after that. Beech stops at 15 m where real ones reach 25 to 35 m, so birch stands over beech. That is the preset, not this rule.
-- No tree stands under another's crown. Real old forest has young shade-bearers there.
+- Crowns reach into each other: 4 in 100 stems stand under a taller tree's crown. Real old forest has far more young shade-bearers there. The first report said there were none; that was wrong.
 - Ground heights come from 8 m cells without ledges and stones, so each tree's foot must be settled on the drawn ground.
 
 ## R6 The gaps
@@ -180,21 +247,27 @@ On 18.6 % of the planet trees could grow and none of ours fits. That is 46 % of 
 - **How it was matched.** Native regions from the World Checklist of Vascular Plants, sightings there from GBIF, climate from WorldClim. A tree fits a place when 1 in 20 of its native sightings has nearly the same climate. Planted trees inside the native regions could not be told apart. Full lists in `gaps.txt`.
 - **Of the 200 local entries, 130 species are further wild trees.** 49 are shrubs, herbs or climbers, 12 grow only planted, 7 we have. That sorting is mine, from general knowledge. Two of the trees had too few sightings and one is not in the checklist under its name.
 
-## Decisions for the host
+## Decisions
 
-1. **Scots pine needs soil and fire.** A field for poor, sandy soil would move most of the R4 misses. mote has none; its rockiness is the nearest thing. I did not tune pine up, because that would be the special case the spec forbids.
-2. **The grower needs one new input: site vigour**, the share of its yearly growth that the place allows, 0 to 1. Today it takes only age, seed and parameters. A spruce at the tree line therefore comes out as large as one in the valley. The list already carries the number in its last column, `thrives`. Nothing in the grower was changed.
-3. **The equator.** Either mote's snow line rises there, or its lowland stays a cool mountain climate and needs trees such as those above.
+Answered by the host on 22 Dec 2026:
+
+1. **Soil: tried and left out**, see above. Fire: left out.
+2. **Site vigour: goes to the owner**, because it changes how trees grow. What it would change is in the spec's open questions. The list keeps the number in its last column, `thrives`.
+3. **mote's snow line stays.** The equator is cool, wet highland for now.
+
+Open, if soil is to be tried again: it needs a finer soil map or soils measured at the plots, a better reading of beech on poor ground, and new places again. These fourteen are used up.
 
 ## Not checked
 
 - No picture of these trees on mote's ground, and nothing in motion.
-- No real count of trees a hectare to compare the 297 with.
+- No real count of trees a hectare to compare the 273 with.
 - Real rain and temperature against height on one real mountain.
 - The library species themselves.
 
 ## Files
 
-`figures.py` draws the maps. `ranges.py` reads limits off range maps and scores the chessboard. `inventory.py` asks the forest inventories. `library.py` and `gaps.py` make R6. `shader-truth.mjs` asks mote's shader. `places.csv`, `places-new.csv` and `expected-new.txt` are the real places, the last written before the rule was asked. Numbers behind the maps are in `raw/`, which is not committed.
+`figures.py` draws the maps. `ranges.py` reads limits off range maps and scores the chessboard. `inventory.py` asks the forest inventories. `library.py` and `gaps.py` make R6. `shader-truth.mjs` asks mote's shader. `places.csv`, `places-new.csv` and `expected-new.txt` are the real places, the last written before the rule was asked. `soil.py`, `compare.py`, `places-soil.csv`, `truth-soil.csv` and `expected-soil.txt` are the soil test. Numbers behind the maps are in `raw/`, which is not committed.
 
 Forest facts outside Europe: Perm from Perm University's geography journal (press.psu.ru, article 10517), Novosibirsk from One Earth's West Siberian forest page, Victoria from the British Columbia government's Garry oak sheets, Sendai from Tohoku University's plot study, Eugene, Yakutsk, the Tatra, Iceland and Greenland from Wikipedia. Kyoto, Basra, In Salah, Singapore, Riyadh, Manaus, Vardø and the summits of Säntis and Patscherkofel are general knowledge.
+
+Forest facts for the soil test: Dzūkija from the park's own pages and a travel guide, Tuchola from Frontiers in Ecology and Evolution 2021 (747976), Rokua and Hämeenkangas from Metsähallitus, Yaksha from the reserve's description on Wikivoyage, Uholka from the 2010 inventory (waldwissen.net), Nuremberg from Bund Naturschutz. The rest from EU-Forest. Their climates are WorldClim 2.1 cells of about 18 km, not weather stations.

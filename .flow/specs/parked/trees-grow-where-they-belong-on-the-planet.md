@@ -58,11 +58,18 @@ Branch `prototype/trees-where-they-belong`, `.flow/evidence/trees-grow-where-the
 - **R2 done.** All-year snow agrees with mote on 94.8 % of the planet, and rain falls from 1,813 mm on ground without sand to 27 mm on full sand. The planet is colder than the Earth: 17 C at the equator.
 - **R3 done.** Oak, beech and maple in the lowland, Scots pine from about 1,150 m, spruce to the last trees at 1,690 m, bare ground, snow from 2,960 m.
 - **R4 done, with misses.** 20 of 29 real places right, 3 half, 5 wrong, 1 open. Of the 13 asked after the rule was fixed, 10 are right, but only 4 of those name a forest of ours. Scots pine loses where it really rules, because soil and fire are missing.
-- **R5 done.** 29,714 trees on one square kilometre in 15 s, the same on every run. Not yet drawn by a renderer.
+- **Poor soil tried, left out.** On fourteen new places, with the test fixed beforehand, it gave pine back 2 of 5 poor, sandy places and lost one real beech forest. The bar was that no right place is lost. The 29 old places keep their score.
+- **R5 done.** 27,282 trees on one square kilometre in 18 s, the same on every run. This second list replaces the first, which gave birch half its ground. Not yet drawn by a renderer.
 - **R6 done.** Trees could grow on 18.6 % of the planet where none of ours fits, mostly winterless land near the equator. Five library trees would fill about 72 % of it, parameters unchecked.
 
 ## Open Questions
 
-- Does the ground get a field for poor soil and one for fire, so that Scots pine holds what it really holds?
-- Does the grower get a new input, site vigour, the share of its yearly growth that a place allows? Without it a tree at the tree line comes out as large as one in the valley. The list already carries the number.
-- mote's snow line keeps the equator cool. Is that kept, and trees of cool wet highlands added, or is the line raised?
+- **For the owner: does the grower get a new input, site vigour?** It is the share of its yearly growth that a place allows, 0 to 1. Not to be built before the owner answers, because it changes how trees grow.
+  - Today the grower takes age, seed and parameters. A spruce at the tree line comes out as large as one in the valley.
+  - With it, a tree on poor or cold ground adds less wood and fewer shoots each year. It would be smaller at the same age, not a shrunken copy of a large one.
+  - Trees at full vigour, 1, should come out exactly as today, so the presets keep their looks.
+  - Sizes by age (`sizes.csv`) would have to be measured at several vigours, and a renderer would need more different trees.
+  - The list already carries the number, in the column `thrives`.
+- If soil is tried again: which finer soil map, and how is beech on poor ground read? It needs new places again.
+
+Answered by the host, 22 Dec 2026: soil may be a field of our own beside mote's ground (tried, see Results). Fire is left out. mote's snow line stays, and the equator is cool, wet highland for now.

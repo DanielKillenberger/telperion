@@ -43,3 +43,15 @@ GBIF answers slowly when asked for its 80,000th record. The first fetch stood st
 ## 22 Dec 2026, the command guard again
 
 It refused removing a cache folder and taking one file from another branch. Cost: 3 rewrites. Both were done another way: the folder was left alone, the file edited by hand.
+
+## 22 Dec 2026, papers behind closed doors
+
+The paper that turns soil into nutrient values (Ewald and Ziche 2017) could be read only as an abstract, and three of four papers on the Polish soil index were refused. The fetching helper also cannot read a PDF it has saved; `pdftotext` on the saved file could. Cost: about 15 minutes. Trying `pdftotext` first removes half of it.
+
+## 22 Dec 2026, a slow public service asked for too much
+
+A side question to USDA PLANTS, 337 species one by one, had said nothing after 12 minutes and was stopped. It would have given the oak a nutrient value. Cost: none in waiting, one value lost. The script should have printed as it went.
+
+## 22 Dec 2026, a test that was too kind
+
+The tree list gave birch half the ground the rule does. The test allowed 8 points of a hundred and birch was 7 short, so the first round passed. It failed only when soil gave birch more. Cost: 15 minutes and a second list for the renderer. The test now allows 3 points.
