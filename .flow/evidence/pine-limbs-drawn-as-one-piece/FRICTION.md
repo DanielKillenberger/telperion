@@ -37,3 +37,11 @@
   Cost: about 5 minutes, at each of two re-pins. Would have removed it: the
   test listing every row that moved, as `fluting_dormancy_tests` does. The open
   spec "Checks that name every fault at once" covers it.
+- 2026-12-23, CI: `ffi_smoke`, the C++ harness, failed on the open pull request.
+  `scripts/gate.py` does not run it, so neither the desktop nor the MacBook
+  gate could have shown it. Cost: about 25 minutes and a second CI run. Would
+  have removed it: the gate building `telperion-ffi` and running the harness
+  after a core change (25 s to build, a few seconds to run).
+- 2026-12-23, the same check: it judged one bough whose margin was 0.14 degrees
+  above the bar, while the random part of a limb's stiffness is worth about
+  half a degree. Would have removed it: a check that prints its margin.

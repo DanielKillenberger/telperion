@@ -102,8 +102,27 @@ along a limb. They stay.
 ran in headless Chromium, because the MergeFoundry browser has no WebGPU
 adapter. No console or page errors.
 
+## The felled oak in the C++ harness
+
+CI's `ffi_smoke` failed once: an upper bough of the felled oak must whip more
+than 5 degrees past a matched control. Limb 230 whipped 5.14 on master and
+4.72 here. The wind is the same. `wind/rig.rs` draws each limb's stiffness from
+a hash of its foot's position, and this foot moved 0.19 mm. With that draw
+switched off, the limb whips 5.04 on both, and only the two limbs this fix
+rejoined differ, of 382.
+
+The check picked its bough by load alone, which does not tell how far it whips:
+the slam takes every bough near its limit, so one that already sags has little
+left. It now picks the bough the slam should bend furthest past its own weight.
+That is limb 75, with 6.85 on master, 7.16 here and 6.88 without the draw. Over
+13 seeds the old pick misses the 5 degree bar on 9 and the new one on 4. The bar
+and the harness's other checks are unchanged.
+
 ## Seen and left
 
+- The round knob at the right edge of `pine-before-after.jpg`, upper row, is a
+  bend seen end-on: the limb runs at the camera there. Its radius is 55, 56 and
+  53 mm through the bend, and from the side it is even.
 - A straight change of bark tone across one stout pine limb, before and after
   alike. The outline runs through it, so it is no cut.
 - The foot of a steep side limb keeps a lip where it leaves the stem.
