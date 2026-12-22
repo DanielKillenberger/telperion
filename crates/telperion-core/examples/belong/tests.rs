@@ -134,10 +134,10 @@ fn old_ground_goes_to_those_that_bear_shade() {
     let species = species::all();
     let climate = place(36.0, 100.0).climate();
     let site = species::Site::new(&climate, climate.year().water(Soil::LEVEL), Soil::LEVEL);
+    let forest = share::Forest::new(&species, &site);
     let shade = |age: f32| {
-        let shares = share::at_age(&species, &site, age);
-        let each = species.iter().zip(&shares.part);
-        each.map(|(s, p)| s.shade * p).sum::<f32>()
+        let part = forest.at_age(age, 300.0);
+        species.iter().zip(&part).map(|(s, p)| s.shade * p).sum::<f32>()
     };
     assert!(shade(300.0) > shade(100.0) && shade(100.0) > shade(5.0));
 }

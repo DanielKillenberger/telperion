@@ -33,8 +33,11 @@ pub struct Place {
     pub relief: f32,
 }
 
-/// Air cools by this much a metre, C (Rolland 2003: 0.54 to 0.58 a 100 m).
-pub const LAPSE: f32 = 0.0056;
+/// Air cools by this much a metre over the year, C (Rolland 2003: 0.54 to 0.58 a 100 m).
+const LAPSE: f32 = 0.0056;
+/// And by this share more for each degree that a month is warmer than the year
+/// (Kunkel 1989: 4.4 C a km in January, 8.1 in July, where the year swings by 12 C).
+const STEEPER: f32 = 0.02;
 /// Rain at the snow line for which it is read, mm a year.
 const SNOW_RAIN: f32 = 1000.0;
 /// How far the year swings: Conrad's index of central Europe, and of dry inner Asia.
@@ -86,6 +89,12 @@ fn unsmooth(y: f32) -> f32 {
     0.5 - ((1.0 - 2.0 * y.clamp(0.0, 1.0)).asin() / 3.0).sin()
 }
 
+/// A month's warmth `high` metres up, from its warmth on level ground and how
+/// far it stands from the year's mean there.
+fn lifted(level: f32, apart: f32, high: f32) -> f32 {
+    level - LAPSE * (1.0 + STEEPER * apart) * high
+}
+
 impl Place {
     /// mote draws four fifths less sand in the mountains: they are that much less dry.
     fn mountain_wet(self, dryness: f32) -> f32 {
@@ -104,9 +113,9 @@ impl Place {
     }
 
     pub fn climate(self) -> Climate {
-        let usual = swing(self.sine, INLAND[0]);
-        let summer = melt_warmth(SNOW_RAIN) + LAPSE * snow_line(self.sine);
-        let year = summer - SUMMER * usual / 2.0;
+        let summer = SUMMER * swing(self.sine, INLAND[0]) / 2.0;
+        let above = lifted(0.0, summer, snow_line(self.sine));
+        let year = melt_warmth(SNOW_RAIN) - above - summer;
         let half = swing(self.sine, mix(INLAND[0], INLAND[1], self.sand())) / 2.0;
         let north = if self.sine < 0.0 { -1.0 } else { 1.0 };
         // 1 in July and -1 in January, in the north.
@@ -125,7 +134,7 @@ impl Place {
         });
         let sum: f32 = shares.iter().sum();
         Climate {
-            warmth: level.map(|t| t - LAPSE * self.high),
+            warmth: level.map(|t| lifted(t, t - year, self.high)),
             rain: shares.map(|s| total * s / sum),
             ..at_sea
         }

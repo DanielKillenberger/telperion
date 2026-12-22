@@ -14,7 +14,9 @@ const ROOT_BITS: u32 = 30;
 const LIFTED: u32 = 6;
 /// Cells of 8 m: the last level before stones and ledges.
 pub const FINEST: u32 = 15;
-/// Fine bricks kept before all are let go: 27 KB each.
+/// Bricks up to this level are few and stay; finer ones are let go together
+/// once this many are kept, 27 KB each.
+const COARSE: u32 = 4;
 const KEPT: usize = 6000;
 
 pub fn cell_size(level: u32) -> f64 {
@@ -238,7 +240,7 @@ fn spline_slope(t: f64) -> [f64; 4] {
 impl Ground {
     pub fn brick(&mut self, level: u32, at: [i32; 3]) -> Rc<Brick> {
         let key = (level, at);
-        let kept = if level <= LIFTED { &self.coarse } else { &self.fine };
+        let kept = if level <= COARSE { &self.coarse } else { &self.fine };
         if let Some(brick) = kept.get(&key) {
             return brick.clone();
         }
@@ -248,7 +250,7 @@ impl Ground {
             let parent = self.brick(level - 1, at.map(|v| v >> 1));
             child(level, at, &parent)
         });
-        if level <= LIFTED {
+        if level <= COARSE {
             self.coarse.insert(key, made.clone());
         } else {
             if self.fine.len() >= KEPT {
