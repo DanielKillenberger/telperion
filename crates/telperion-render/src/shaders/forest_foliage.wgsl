@@ -479,6 +479,8 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     var pigment = leaf_pigment(front, face, shape.z, age, modulation - 1.0);
     pigment = leaf_flush(pigment, in.coord, seed_flush, 1.0 - in.leaf.z, mat.bark_height.w * (1.0 - in.outward_withered.w));
     pigment = leaf_season(pigment, mat.leaf_dead.rgb, 1.0 - in.leaf.z, mat.phenology.z, progress, young);
+    // Light through the tissue meets the same pigments.
+    let transmission = vec4f(leaf_season(mat.transmission.rgb, mat.leaf_dead.rgb, 1.0 - in.leaf.z, mat.phenology.z, progress, young), mat.transmission.w);
     let var_active = smoothstep(0.0, 0.02, abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z));
     let living_crown = (1.0 - in.outward_withered.w) * var_active;
     if (living_crown > 0.01) {
@@ -526,7 +528,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let sky_ibl = ibl_diffuse(lit);
     let deep_core = (1.0 - sky_vis) * (1.0 - sky_vis);
     let leaf_indirect = sky_mean * vol_ambient * (
-        canopy_interior_bounce(sky_vis, exposed, bounce_tint, mat.transmission.rgb)
+        canopy_interior_bounce(sky_vis, exposed, bounce_tint, transmission.rgb)
         + (1.0 - exposed) * deep_core * (0.066 + 0.68 * bounce_tint)
     );
     let shade_floor = light.below * (1.0 - exposed) * (0.5 - 0.5 * lit.y) * (0.76 + 0.24 * sky_vis);
@@ -534,7 +536,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let shaded = ((sky_ibl * exposed + wrap_fill) * vol_ambient + shade_floor) * ss.x
         + leaf_indirect * mix(0.55, 1.0, ss.x);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
-    let transmittance = leaf_optical_transmittance(mat.transmission, shape.w, in.coord.x, false, in.outward_withered.w) * (1.0 - 0.72 * dry) * surf_var.y;
+    let transmittance = leaf_optical_transmittance(transmission, shape.w, in.coord.x, false, in.outward_withered.w) * (1.0 - 0.72 * dry) * surf_var.y;
     let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,mat.canopy.z);
 
     let rough = coat.y;
