@@ -26,7 +26,7 @@ A Sargent cherry: a blossom cluster from 30 cm, and a crop of the crown.
 
 ![Leaf scale](scale.jpg)
 
-The same birch in May with a leaf season scale of 1 and of 1.6, both after. Before, a scale above 1 was ignored.
+The same birch in spring with a leaf season scale of 1 and of 1.6, both after. Before, a scale above 1 was ignored.
 
 ## Counts
 
@@ -64,7 +64,7 @@ The launch film's 990 frames, live, without readback. Mean frames per second per
 
 - **Below 30:** the crimson walk averages 28.4. Two of its three runs read 29.6 and 30.1, the third 25.4.
 - **Behind master:** every beat but the Retreat, by 2.2 to 4.4 frames per second. About three hours of single-change runs did not find one cause. The branch draws real extra work: a second pose, stalks and a leaf's own fall.
-- **Why the Retreat gains:** a year is built on a worker. The game thread spends about 1 ms on each commit, 6 ms at most. Two or three times a run the film asks for a year before the worker has it and waits up to 33 ms.
+- **Why the Retreat gains:** a year is built on a worker. The game thread spends about 1 ms on each commit, 6 ms at most. Two or three times a run the film asks for a year before the worker has it and waits up to 34 ms.
 - **The desk was in use.** Other programs took 7 to 27% of the GPU during these runs, about the same share for both sides. On the same day master's hinge also read 22.8. Read a difference of one or two frames with care.
 - The 1080p run finished. An earlier attempt ran out of GPU memory while other programs held more of it.
 
@@ -81,11 +81,11 @@ In the close cherry view two blossom clusters show only in the after picture. Th
   - Five fail on master too: `bark_resolution`, `lobe_shade`, `petal_white`, `prefix_lod` and `thinning`. The failure messages match a run on master before #314 to the last digit.
   - `canopy_light` hit its 120 s limit while other work ran on the machine. Alone it passes in 107 s. The same happened for #313.
   - The test run took 2,336 s against its 1,560 s budget, as #313 and #314 recorded too.
-  - No Rust file changed after that commit.
+  - One Rust file changed after that commit, the wind test below. I ran that test, the wind tests and the two quick guards on it, not the whole gate.
 - Hosted `core 3/4` failed on the first head and on master at `a67eae2e5`, on `laurelin_wind_step_and_lazy_map_budget`. The test allowed 80 ms of wall-clock time and read 135 ms here and 105 ms on master, both on a slow runner: that shard took 83 s, against 34 to 57 s in eight earlier runs. The same crates passed on #314's head.
   - The test now times work of a known size beside the map and the step, and allows each twice that. Both cost about 0.9 of it. With eight copies running on four cores they stay between 0.57 and 1.29.
   - It still goes red on more work: 3.4 when the map searches one shell of cells more for every seat, 2.8 when a step does three substeps.
-- The new drawing-setting checks fail on the code before review round 2 (20 of 99) and pass on the final code.
+- The new drawing-setting checks fail on the code that review round 2 read, 20 of 99, and pass on the final code.
 
 ## Limits
 
