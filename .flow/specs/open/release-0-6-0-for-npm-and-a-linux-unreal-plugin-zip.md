@@ -41,6 +41,7 @@ Not checked: whether the packaged plugin loads in a project on a machine without
 
 ## Decision Context
 
+- Prepare the release now, and release only after five more changes are on master: phone (#317), pine (#318), `pushing-moves-branches-not-only-twigs`, `bark-relief-that-is-clean-close-and-lasts-with-distance` and `flower-stalks-and-cups-in-their-own-colour`. The pull request stays a draft until then and until the owner approves (owner, 23 Dec 2026).
 - One version number for both packages, so a user can match them (host, 22 Dec 2026).
 - The merge publishes to npm and cannot be cleanly undone, so it needs the owner's word for this pull request; no approval for another pull request covers it.
 - This spec takes in the README, CHANGELOG and landing page follow-up planned after #314 and the Unreal pull request.
