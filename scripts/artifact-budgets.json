@@ -6,8 +6,8 @@
   "artifacts": [
     {
       "path": "dist/telperion.wasm",
-      "ceilingBytes": 1338000,
-      "reason": "owner, 2026-09-27: headroom for the main module; lowered by fn-366 (14 Nov 2026) to the measured 1,273,894 bytes and the 5% growth share, after its levers took the module's custom sections and rayon out",
+      "ceilingBytes": 1400000,
+      "reason": "owner, 2026-12-22: raised from 1,338,000 for the pine, push, bark and flower-colour fixes, with 591 bytes left after #316; the module is about 410 KB as a compressed download",
       "baselineBytes": 1273894,
       "baselineOn": "fn-366 ef7acb165, npm run build"
     },

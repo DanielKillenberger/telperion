@@ -305,6 +305,29 @@ fn try_vec<T: Clone>(len: usize, val: T, store: &'static str) -> Result<Vec<T>> 
 // Keep distinct joints outside the sub-millimetre contact tolerance.
 const JOINT_M: f64 = 0.0004;
 
+/// The share of its shoot at which a side bud sits, or none for a bud at the
+/// tip. Bending turns a bud's seat by the shoot's whole turn and the drawn
+/// chord by half of it, so the seat leaves the chord and only its distance
+/// from the shoot's foot is kept.
+fn side_seat(pose: &SaggedPose, bud: usize, shoot: usize) -> Option<f64> {
+    let foot = to_yup(pose.bases[shoot]);
+    let length = to_yup(pose.tips[shoot]).distance(foot);
+    let seat = to_yup(pose.bases[bud]).distance(foot);
+    (length - seat > JOINT_M).then(|| (seat / length).max(0.01))
+}
+
+/// The share of its shoot's drawn chord nearest to where `bud` stands.
+fn chord_share(pose: &SaggedPose, bud: usize, shoot: usize) -> f64 {
+    let foot = to_yup(pose.bases[shoot]);
+    let chord = to_yup(pose.tips[shoot]) - foot;
+    let squared = chord.dot(chord);
+    if squared > 1e-12 {
+        ((to_yup(pose.bases[bud]) - foot).dot(chord) / squared).clamp(0.0, 1.0)
+    } else {
+        1.0
+    }
+}
+
 #[inline]
 fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
     if is_rosette_stem {
@@ -425,53 +448,36 @@ fn convert_parts(
         }
         // Split the parent at each actual bud, independent of launch direction.
         let is_basal = |i: usize| has_reiter && is_basal_birth[i];
-        let lateral = |i: usize| {
+        let side_bud = |i: usize| {
             let s = &segs[i];
-            s.alive()
-                && s.parent != u32::MAX
-                && !is_basal(i)
-                && pose.bases[i] != pose.tips[s.parent as usize]
+            if !s.alive() || s.parent == u32::MAX || is_basal(i) {
+                return None;
+            }
+            side_seat(pose, i, s.parent as usize)
         };
-        let count = total_basal + (0..n).filter(|&i| lateral(i)).count();
+        let count = total_basal + (0..n).filter(|&i| side_bud(i).is_some()).count();
         if count > 0 {
             attachments.try_reserve(count).map_err(|_| Error::Memory {
                 store: "skeleton",
                 needed: (count as u64) * (std::mem::size_of::<(u32, f64, f64)>() as u64),
             })?;
             for i in 0..n {
-                if !is_basal(i) && !lateral(i) {
+                if let Some(t) = side_bud(i) {
+                    station_count[segs[i].parent as usize] += 1;
+                    attachments.push((segs[i].parent, t, 0.));
+                }
+                if !is_basal(i) {
                     continue;
                 }
                 let pu = segs[i].parent as usize;
-                let par_p0 = to_yup(pose.bases[pu]);
-                let par_p1 = to_yup(pose.tips[pu]);
-                let par_vec = par_p1 - par_p0;
-                let par_len_sq = par_vec.dot(par_vec);
-                let raw_p0 = to_yup(pose.bases[i]);
-                let t_raw = if par_len_sq > 1e-12 {
-                    (raw_p0 - par_p0).dot(par_vec) / par_len_sq
-                } else {
-                    1.0
-                };
                 // Keep interior collar stations strictly above node 0 so surface/paths.rs
                 // does not treat basal stems as duplicate trunk runs.
-                let t_station = if t_raw < 0.01 {
-                    0.01
-                } else if t_raw > 1.0 {
-                    1.0
-                } else {
-                    t_raw
-                };
-                if is_basal(i) {
-                    attachments.push((
-                        pu as u32,
-                        t_station,
-                        segs[i].section * segs[i].bearer_share(traits),
-                    ));
-                } else if (1. - t_station) * par_len_sq.sqrt() > JOINT_M {
-                    station_count[pu] += 1;
-                    attachments.push((pu as u32, t_station, 0.));
-                }
+                let t_station = chord_share(pose, i, pu).max(0.01);
+                attachments.push((
+                    pu as u32,
+                    t_station,
+                    segs[i].section * segs[i].bearer_share(traits),
+                ));
             }
             attachments.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
         }
@@ -645,6 +651,12 @@ fn convert_parts(
         };
         let raw_p0 = to_yup(pose.bases[i]);
         let raw_p1 = to_yup(pose.tips[i]);
+        let basal_anchor = has_reiter && is_basal_birth[i];
+        let seat = if basal_anchor || s.parent == u32::MAX {
+            None
+        } else {
+            side_seat(pose, i, s.parent as usize)
+        };
         let (mut p0, shifted) = if s.flags & FLAG_STOOL == 0
             && s.parent != u32::MAX
             && seg_elong[s.parent as usize] < 1.0
@@ -653,29 +665,7 @@ fn convert_parts(
             // current shortened span; skip lateral buds not yet reached by the
             // elongating parent shoot.
             let pu = s.parent as usize;
-            let par_full_p0 = to_yup(pose.bases[pu]);
-            let par_full_p1 = to_yup(pose.tips[pu]);
-            let par_vec = Vec3::new(
-                par_full_p1.x - par_full_p0.x,
-                par_full_p1.y - par_full_p0.y,
-                par_full_p1.z - par_full_p0.z,
-            );
-            let par_len_sq = par_vec.x * par_vec.x + par_vec.y * par_vec.y + par_vec.z * par_vec.z;
-            let t_raw = if par_len_sq > 1e-12 {
-                ((raw_p0.x - par_full_p0.x) * par_vec.x
-                    + (raw_p0.y - par_full_p0.y) * par_vec.y
-                    + (raw_p0.z - par_full_p0.z) * par_vec.z)
-                    / par_len_sq
-            } else {
-                1.0
-            };
-            let t_on_par = if t_raw < 0.0 {
-                0.0
-            } else if t_raw > 1.0 {
-                1.0
-            } else {
-                t_raw
-            };
+            let t_on_par = seat.unwrap_or_else(|| chord_share(pose, i, pu));
             if t_on_par >= seg_elong[pu] {
                 continue;
             }
@@ -696,15 +686,8 @@ fn convert_parts(
             if child_elong < elong {
                 elong = child_elong;
             }
-            let pp0 = seg_p0[pu];
-            (
-                Vec3::new(
-                    pp0.x + par_vec.x * t_on_par,
-                    pp0.y + par_vec.y * t_on_par,
-                    pp0.z + par_vec.z * t_on_par,
-                ),
-                true,
-            )
+            let chord = to_yup(pose.tips[pu]) - to_yup(pose.bases[pu]);
+            (seg_p0[pu] + chord * t_on_par, true)
         } else {
             (raw_p0, false)
         };
@@ -712,23 +695,24 @@ fn convert_parts(
         // lateral buds to the closest emitted node along the parent by 3D
         // distance so the rendered run exits directly from its collar station
         // regardless of parent lean or sprout length.
-        let basal_anchor = has_reiter && is_basal_birth[i];
         // A continuation already owns the tip, even after a basal collar moved.
-        let lateral_anchor = !basal_anchor
-            && s.parent != u32::MAX
-            && station_count[s.parent as usize] > 0
-            && pose.bases[i] != pose.tips[s.parent as usize];
+        let lateral_anchor = seat.is_some();
         if (is_lateral && shifted || basal_anchor || lateral_anchor) && s.parent != u32::MAX {
             let pu = s.parent as usize;
             let first = seg_first_node[pu];
             let last = seg_tip_node[pu];
             if first != u32::MAX && last != u32::MAX && first <= last {
-                // Follow any translation of the parent before looking up
-                // the bud. Spring positions already use the emitted base.
-                let target = if lateral_anchor && !shifted {
-                    p0 + (seg_p0[pu] - to_yup(pose.bases[pu]))
-                } else {
-                    p0
+                // A side bud's joint is at its share of the drawn parent, which
+                // moved as a whole unless it is basal and kept its tip. Spring
+                // positions already use the emitted base.
+                let target = match seat {
+                    Some(t) if !shifted => {
+                        let foot = seg_p0[pu];
+                        let basal = has_reiter && is_basal_birth[pu];
+                        let from = if basal { foot } else { to_yup(pose.bases[pu]) };
+                        foot + (to_yup(pose.tips[pu]) - from) * t
+                    }
+                    _ => p0,
                 };
                 let mut best = last;
                 let mut best_d2 = (nodes[last as usize].position - target)
@@ -806,6 +790,7 @@ fn convert_parts(
         let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
         let has_extra_stations = station_count[i] > 0;
         let mut attachment_range = 0usize..0usize;
+        let mut wood_end = p1;
         if has_extra_stations {
             stations.clear();
 
@@ -832,6 +817,23 @@ fn convert_parts(
                 }
             }
             stations.sort_by(f64::total_cmp);
+            // A tip that died in an earlier year is shed down to the last
+            // living bud, which carries the limb on. A cut keeps its stub.
+            if !is_new_flush && !s.terminal_alive() && s.flags & FLAG_SEVERED == 0 {
+                let mut end = 0.0_f64;
+                let mut bud = first_child[i];
+                while bud != u32::MAX {
+                    let b = bud as usize;
+                    if !(has_reiter && is_basal_birth[b]) {
+                        end = end.max(side_seat(pose, b, i).unwrap_or(1.0));
+                    }
+                    bud = next_sibling[b];
+                }
+                if end > 0.0 && end < 1.0 {
+                    stations.retain(|&t| t <= end);
+                    wood_end = p0.lerp(p1, end);
+                }
+            }
             let length = p1.distance(p0);
             // Deduplicate near-coincident fractions while keeping the terminal 1.0 station.
             let mut w = 0usize;
@@ -865,9 +867,9 @@ fn convert_parts(
 
         let first_emitted = nodes.len() as u32;
         let mut mid_pt = Vec3::new(
-            0.5 * (p0.x + p1.x),
-            0.5 * (p0.y + p1.y),
-            0.5 * (p0.z + p1.z),
+            0.5 * (p0.x + wood_end.x),
+            0.5 * (p0.y + wood_end.y),
+            0.5 * (p0.z + wood_end.z),
         );
         let mut prev_f = 0.0_f64;
         let mut prev_r_st = r;
@@ -1056,7 +1058,7 @@ fn convert_parts(
         seg_spans[i] = Some(SegSpan {
             p0: to_zup(p0),
             pm: to_zup(mid_pt),
-            p1: to_zup(p1),
+            p1: to_zup(wood_end),
         });
     }
 

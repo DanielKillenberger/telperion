@@ -77,6 +77,3 @@
 @media (min-width:961px) {
   .gd.open .env-bar { left:calc(50% - 190px) }
 }
-@media (max-width:960px) {
-  .env-bar { top:146px;width:max-content }
-}
