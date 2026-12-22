@@ -4,7 +4,10 @@
 //! Every surface is a set of opaque one-sided sheets. A blade is its own
 //! mesh; a closed needle or a branch counts half its surface, because half of
 //! it faces any eye. A direction `d` then sees `sum a |n.d|` of them.
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    f64::consts::{PI, TAU},
+};
 use telperion_core::{
     foliage::{transform_point, Element, Instances},
     math::Vec3,
@@ -23,6 +26,8 @@ pub const INNER: usize = 3;
 /// Triangles of one leaf element are gathered into patches of this size.
 const PATCH_M: f64 = 0.04;
 const WOOD_STEP_M: f64 = 0.05;
+/// Wood of a larger radius has a near and a far side.
+const ROUND_M: f64 = 0.02;
 /// A finite sheet repeats itself in every scale's variance; that part is not
 /// clumping, and the parent holds an eighth of it.
 pub const SHOT_SHARE: f64 = 7.0 / 8.0;
@@ -186,32 +191,36 @@ fn turned(m: &Sym, c: &[Vec3; 3]) -> Sym {
     [at(0, 0), at(1, 1), at(2, 2), at(0, 1), at(0, 2), at(1, 2)]
 }
 
+/// What a piece of sheet is of, by species.
 #[derive(Clone, Copy)]
-enum Kind {
+pub enum Kind {
     Leaf(usize),
     Wood(usize),
     Flower,
 }
 
-/// Where a tree stands, and the fine areas its cells' unevenness is read from.
-struct Splat {
+/// What takes a tree in, piece by piece. `unit`: the area of the single sheet
+/// the piece is of.
+pub trait Sink {
+    fn put(&mut self, kind: Kind, p: &Patch, unit: f64);
+}
+
+/// Where a tree stands and how it is turned.
+struct Place {
     pos: Vec3,
     sin: f64,
     cos: f64,
+}
+
+/// The fine areas a tree's cells' unevenness is read from.
+#[derive(Default)]
+struct Splat {
     cells: HashMap<[i32; 3], (Cell, Vec<f32>)>,
 }
 
-impl Splat {
-    fn turn(&self, v: Vec3) -> Vec3 {
-        Vec3::new(
-            v.x * self.cos + v.z * self.sin,
-            v.y,
-            -v.x * self.sin + v.z * self.cos,
-        )
-    }
-
+impl Sink for Splat {
     fn put(&mut self, kind: Kind, p: &Patch, unit: f64) {
-        let at = p.at + self.pos;
+        let at = p.at;
         let fine = [at.x, at.y, at.z].map(|v| (v / SCALES_M[0]).floor() as i32);
         let (cell, sub) = self
             .cells
@@ -239,8 +248,25 @@ impl Splat {
         };
         (0..6).for_each(|i| facing[i] += p.facing[i] as f32);
     }
+}
 
-    fn sheets(&mut self, kind: Kind, patches: &[Patch], leaves: &Instances, unit: f64) {
+impl Place {
+    fn turn(&self, v: Vec3) -> Vec3 {
+        Vec3::new(
+            v.x * self.cos + v.z * self.sin,
+            v.y,
+            -v.x * self.sin + v.z * self.cos,
+        )
+    }
+
+    fn sheets(
+        &self,
+        sink: &mut impl Sink,
+        kind: Kind,
+        patches: &[Patch],
+        leaves: &Instances,
+        unit: f64,
+    ) {
         for m in leaves.matrices() {
             let column = |c: usize| Vec3::new(m[c].into(), m[c + 1].into(), m[c + 2].into());
             let scale = column(0).length();
@@ -248,19 +274,20 @@ impl Splat {
             let grown = scale * scale;
             for p in patches {
                 let world = Patch {
-                    at: self.turn(transform_point(&m, p.at)),
+                    at: self.turn(transform_point(&m, p.at)) + self.pos,
                     area: p.area * grown,
                     facing: turned(&p.facing, &turn).map(|v| v * grown),
                     side: (turn[0] * p.side.x + turn[1] * p.side.y + turn[2] * p.side.z) * grown,
                 };
-                self.put(kind, &world, unit * grown);
+                sink.put(kind, &world, unit * grown);
             }
         }
     }
 
     /// Each stretch of wood as the half of its lateral surface an eye sees,
-    /// laid round its girth.
-    fn wood(&mut self, species: usize, tree: &TreeMesh) {
+    /// laid round its girth where that is more than a point. Laid round, every
+    /// piece faces outwards; a whole stretch is one sheet.
+    fn wood(&self, sink: &mut impl Sink, species: usize, tree: &TreeMesh) {
         for run in &tree.curve.runs {
             let points = &tree.curve.points[run.first as usize..(run.first + run.count) as usize];
             for pair in points.windows(2) {
@@ -271,38 +298,47 @@ impl Splat {
                 }
                 let axis = self.turn(along / length);
                 let steps = (length / WOOD_STEP_M).ceil() as usize;
-                let round = if pair[0].radius > 0.04 { 8 } else { 1 };
+                let round = match pair[0].radius {
+                    r if r > ROUND_M => (r * TAU / WOOD_STEP_M).ceil().max(8.0) as usize,
+                    _ => 1,
+                };
                 for i in 0..steps {
                     let t = (i as f64 + 0.5) / steps as f64;
                     let radius = pair[0].radius + (pair[1].radius - pair[0].radius) * t;
-                    let area = std::f64::consts::PI * radius * length / (steps * round) as f64;
-                    let mut facing = outer(axis, -0.5 * area);
-                    (0..3).for_each(|i| facing[i] += 0.5 * area);
-                    for side in 0..round {
-                        let angle = side as f64 / round as f64 * std::f64::consts::TAU;
-                        let out = pair[0].normal * angle.cos() + pair[0].binormal * angle.sin();
-                        let reach = if round > 1 { radius } else { 0.0 };
-                        let at = self.turn(pair[0].centre + along * t + out * reach);
-                        if at.y < 0.0 {
-                            continue;
-                        }
-                        let side = Vec3::ZERO;
-                        self.put(
-                            Kind::Wood(species),
-                            &Patch {
+                    let area = PI * radius * length / (steps * round) as f64;
+                    let middle = pair[0].centre + along * t;
+                    let mut put = |at: Vec3, facing: Sym, side: Vec3| {
+                        let at = self.turn(at);
+                        if at.y >= 0.0 {
+                            let at = at + self.pos;
+                            let patch = Patch {
                                 at,
                                 area,
                                 facing,
                                 side,
-                            },
-                            area,
-                        );
+                            };
+                            sink.put(Kind::Wood(species), &patch, area * round as f64);
+                        }
+                    };
+                    if round == 1 {
+                        let mut facing = outer(axis, -0.5 * area);
+                        (0..3).for_each(|i| facing[i] += 0.5 * area);
+                        put(middle, facing, Vec3::ZERO);
+                        continue;
+                    }
+                    for side in 0..round {
+                        let angle = side as f64 / round as f64 * TAU;
+                        let out = pair[0].normal * angle.cos() + pair[0].binormal * angle.sin();
+                        let n = self.turn(out);
+                        put(middle + out * radius, outer(n, area), n * area);
                     }
                 }
             }
         }
     }
+}
 
+impl Splat {
     /// The fine areas read into the scales below a base cell.
     fn finish(self) -> Vec<([i32; 3], Cell)> {
         let mut out: Vec<_> = self
@@ -338,56 +374,29 @@ pub type Summary = Vec<([i32; 3], Cell)>;
 /// `tree` as it stands at `pos`, turned by `yaw`, summed into base cells.
 pub fn summarise(tree: &TreeMesh, species: usize, pos: Vec3, yaw: f64) -> Summary {
     let kept = outline_share(&tree.foliage.element);
-    summarise_kept(tree, species, pos, yaw, kept, Of::All)
-}
-
-/// Which sheets of a tree are added up: leaves hide each other in their
-/// shoots as stems do not, so each needs its own unevenness.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Of {
-    All,
-    Leaves,
-    Wood,
+    summarise_kept(tree, species, pos, yaw, kept)
 }
 
 /// The same with the share of the leaf's mesh a renderer really draws.
-pub fn summarise_kept(
-    tree: &TreeMesh,
-    species: usize,
-    pos: Vec3,
-    yaw: f64,
-    kept: f64,
-    of: Of,
-) -> Summary {
-    let (sin, cos) = yaw.sin_cos();
-    let cells = HashMap::new();
-    let mut splat = Splat {
-        pos,
-        sin,
-        cos,
-        cells,
-    };
-    if of != Of::Wood {
-        let leaves = &tree.foliage;
-        let unit = blade_area(&leaves.element) * kept / outline_share(&leaves.element);
-        splat.sheets(
-            Kind::Leaf(species),
-            &sheet_of(&leaves.element, kept),
-            &leaves.instances,
-            unit,
-        );
-        if let Some(organ) = &tree.organ {
-            let unit = blade_area(&organ.element);
-            splat.sheets(
-                Kind::Flower,
-                &element_sheet(&organ.element),
-                &organ.instances,
-                unit,
-            );
-        }
-    }
-    if of != Of::Leaves {
-        splat.wood(species, tree);
-    }
+fn summarise_kept(tree: &TreeMesh, species: usize, pos: Vec3, yaw: f64, kept: f64) -> Summary {
+    let mut splat = Splat::default();
+    pour(tree, species, pos, yaw, kept, &mut splat);
     splat.finish()
+}
+
+/// Every piece of a tree's leaves, flowers and wood as it stands. `kept`: the
+/// share of the leaf's mesh that is drawn.
+pub fn pour(tree: &TreeMesh, species: usize, pos: Vec3, yaw: f64, kept: f64, sink: &mut impl Sink) {
+    let (sin, cos) = yaw.sin_cos();
+    let place = Place { pos, sin, cos };
+    let leaves = &tree.foliage;
+    let unit = blade_area(&leaves.element) * kept / outline_share(&leaves.element);
+    let sheet = sheet_of(&leaves.element, kept);
+    place.sheets(sink, Kind::Leaf(species), &sheet, &leaves.instances, unit);
+    if let Some(organ) = &tree.organ {
+        let unit = blade_area(&organ.element);
+        let sheet = element_sheet(&organ.element);
+        place.sheets(sink, Kind::Flower, &sheet, &organ.instances, unit);
+    }
+    place.wood(sink, species, tree);
 }

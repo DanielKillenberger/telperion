@@ -88,7 +88,7 @@ Next attempt for the outliers: grow the real tree well before the form changes a
 
 # One tree and one hectare on mote's ground (R3)
 
-22 Dec 2026. Telperion side: branch `prototype/mote-trees`, `crates/telperion-render/examples/forest_sums/` (`export`, `parts`, `wood`, `flat`). mote side: a local clone, branch `telperion-trees`, not published; its `TREES.md` says how to repeat every number here. Headless Chrome 159, 1920x1080, RTX 3080. The MergeFoundry browser gave no WebGPU adapter in four of four tries.
+22 Dec 2026. Telperion side: branch `prototype/mote-trees`, `crates/telperion-render/examples/forest_sums/` (`export`, `wood`, `flat`; since round 2 `levels`, `pack`, `shade`). mote side: a local clone, branch `telperion-trees`, not published; its `TREES.md` says how to repeat every number here. Headless Chrome 159, 1920x1080, RTX 3080. The MergeFoundry browser gave no WebGPU adapter in four of four tries.
 
 **R3 is met, with three weak points: the real trees sparkle when the eye moves, the sums are soft nearer than about 300 m, and with a low sun behind the forest the sums are up to 12 % darker.** All 400 trees are grown from their own seeds; no tree is repeated and nothing stands in for one.
 
@@ -153,3 +153,99 @@ Walking sideways at 1.4 m/s. How much a pixel changes from one frame to the next
 - Making the hectare took 154 s and 966 MB on disk. Neither was optimised.
 
 Videos, not in Git: `raw/walk-in.mp4` (22 s) and `raw/shimmer.mp4` (3 s; real, scattered, blended), also under `scratch/out/` in the clone.
+
+# Round 2 of R3: sums as sharp as the trees (22 Dec 2026)
+
+Same place, walk, card and window as above. mote side: the local clone, branch `telperion-trees`, at `5ebc4c8`, now also on the owner's Mac, where round 2 goes on (`MOVE.md` there).
+
+**The sums are no longer out of focus, and the change from sums to real trees cannot be seen in still pictures. Two things are not good enough: real trees still sparkle nearer than about 120 m, and cells of one pixel cost too much memory for a square kilometre.** The walk-in clip has to be recorded again: the one on disk is from before the last fix.
+
+## Sharpness
+
+Cells of 0.125, 0.25, 0.5, 1, 2 and 4 m, each size a sum of the same 400 trees (the coarsest within 2.7e-9 of the trees' own total). A cell is at most one pixel wide wherever it is shown, down to 117 m from the eye; nearer, the finest is wider than a pixel. Nothing is painted on top. Pictures: `round2-change-far.jpg` (before and after at 298 and 238 m), `round2-change-138m.jpg` (both forms, the change and the reference).
+
+The reference is 192 samples a pixel of the real trees. Strength: local contrast at 1, 2 and 4 pixels against the reference, 1 is equal. Error: root mean square, in steps of 255.
+
+| to the first tree | sums before (1 m) | sums now | real before (1 sample) | real now (4 samples) |
+|---|---|---|---|---|
+| 238 m, strength | .17 .34 .65 | .83 .94 .99 | not noted | 1.01 .98 .98 |
+| 238 m, error | 20.0 | 10.8 | 23.5 | 13.0 |
+| 138 m, strength | not compared | .85 .95 1.00 | not compared | .99 1.00 .99 |
+| 138 m, error | | **12.1** | | **12.0** |
+| 98 m, strength | | .76 .89 .98 | | .98 1.00 .99 |
+| 98 m, error | | 12.6 | | 10.9 |
+| 43 m, error | | 16.2 | | 10.1 |
+
+- **The change belongs near 138 m**, where both forms are equally far from the reference. It now runs from 180 to 120 m (before: 350 to 200 m).
+- Light along the walk: sums within 3.6 % of the real trees in each colour from 434 to 98 m, as drawn within 3.6 % everywhere. Against the reference at 138 m the sums are 6 to 7 % darker and the real trees 2 to 4 %.
+- Cells of half a pixel raise the strength at 1 pixel only from about .62 to .75 (measured on an earlier version), for 2.75 ms in place of 1.98.
+
+## Sparkle
+
+**Cause: too few samples.** A leaf at 100 to 200 m is smaller than a pixel, so each frame's single sample met another leaf. The figure of 14.3 was also inflated: the settled picture it was compared with has the same fault. The new measure compares moving frames with pictures of 192 samples (128 for some rows).
+
+| flicker, steps of 255 | 100 m | 200 m |
+|---|---|---|
+| real trees before, 1 sample | 10.2 | 5.1 |
+| real trees now, 4 samples | 9.1 | 3.9 |
+| as drawn now | 9.1 | 2.5 |
+| sums alone | 3.2 | 2.1 |
+| mote's ground beside them | 1.5 to 1.8 | 0.7 |
+
+By the old measure: 14.3 to 10.2 at 100 m, 12.6 to 9.0 at 200 m (3.1 as drawn), ground 2.4 and 1.6.
+
+- Four samples on the trees help at 200 m and little at 100 m. mote's own filter over time with 32 or 64 frames instead of 16 does not help (3.6 to 3.7 against 3.5) and lags more.
+- **Sums in place of real trees at 100 m would remove about two thirds** (9.1 to 3.2). They are softer there: .76 at 1 pixel. With the change from 80 to 40 m it was 6.5, measured before the last fix.
+- Cost at 98 m, all trees real: 3.1 ms before, 6.0 to 6.4 ms now. Most of it is not the samples but leaves drawn down to one pixel in place of two.
+
+## Cost on the RTX 3080, trees and sums together
+
+| to the first tree | 434 m | 298 | 238 | 178 | 138 | 98 | 58 | 8 m |
+|---|---|---|---|---|---|---|---|---|
+| ms | 1.8 | 1.6 | 2.0 | 2.4 | 3.3 | 6.4 | 8.7 | 12.2 |
+
+Before: 0.3 ms at 434 m, 9 ms at most. The whole frame along the walk took 13.5 ms in the median and 21.9 ms at most, over 16.7 ms in the last 33 m (before: 10.7 and 15.1); this was taken before the last two code changes. **The sums cost about 21 ns for each pixel of forest** (12 ms for 0.57 million pixels at 100 m). Worked out, not measured: a screen full of summed forest would take about 43 ms.
+
+## Memory
+
+Measured, one hectare of 400 trees, on the card:
+
+| cell | 0.0625 m | 0.125 m | 0.25 m | 0.5 m | 1 m | 2 m | 4 m | real trees |
+|---|---|---|---|---|---|---|---|---|
+| MB | 1,233 in the file format, not loaded | 505 | 133 | 31 | 5.5 | 1.0 | 0.2 | 682 |
+
+Beside them, once for the whole scene: 474 for the draw lists (room for 12 million), 128 the sun's picture, 127 the trees' pictures, 14 the light within. Cells smaller than a leaf save nothing: at 0.0625 m the sums are larger than the trees.
+
+Worked out from these, one square kilometre as dense as our hectare, the eye in the middle, nothing left out for being out of sight:
+
+| cells at most | real trees up to | real | 0.125 m | 0.25 m | 0.5 m and up | all |
+|---|---|---|---|---|---|---|
+| 1 pixel | 180 m | 6.9 GB | 6.4 | 6.9 | 1.0 | **21 GB** |
+| 2 pixels | 180 m | 6.9 GB | 0 | 1.7 | 1.8 | **10 GB** |
+| 2 pixels | 60 m | 0.8 GB | 1.6 | 1.7 | 1.8 | **6 GB** |
+
+- A square kilometre does not fit at one pixel on a card of 10 GB, of which mote asks about 5 (its README). The two finest sizes and the real trees are nearly all of it.
+- R4's 1,000 trees, 2.5 hectares, held whole: about 1.7 GB real, 1.7 GB sums, 0.7 GB shared. Worked out; it fits, barely.
+- Not tried: leaving out what is behind the eye or hidden by the crowns above, and tighter packing (28 bytes a record at 0.125 m).
+
+## Deep shade under spruce is not an error
+
+Rays traced through 89 of the trees, with up to 8 bounces, at the leaves seen from the forest's edge (`forest_sums shade`). Spruce leaves the sun does not reach: 624 of them.
+
+- True light, all bounces: 1.6 to 2.9 % of what a leaf facing the sun gives, for a sky of 0.1 to 0.3 of the sun. What mote draws: 1.7 to 3.7 %. So the picture is 2 to 26 % too bright there, not too dark. In the darkest third (225 leaves) it is 17 to 33 % too dark, of almost nothing.
+- Light bounced between leaves adds a quarter to a third to that shade, and still leaves it nearly black: the preset's spruce leaf gives back 5.8 % of green light (birch 21 %).
+- Not touched. Two real faults were found in other species: shaded beech is drawn 40 to 70 % too bright, shaded birch 18 to 28 % too dark, because sky light is known only for each cubic metre and the bounce is a fixed share.
+
+## A fault found and fixed at the end
+
+Where a real leaf filled a part of a pixel, the ground or sky behind was mixed in before the sums stood in front of it. Snow shone through the trees as grey specks while they changed. Each part of a pixel now goes its own way. The clip and the times of the whole frame are from before this.
+
+## What still looks wrong
+
+- Real trees sparkle nearer than 120 m.
+- Sums lack the glitter of single bright leaves on birches. It shows from about 100 m on when both are side by side.
+- Up to 13.6 % too dark at 8 m if drawn there, which they are not.
+
+## Not measured yet
+
+The clip with the final code; the whole frame's time with it; other hours of the day (before: up to 12 % darker with a low sun behind the forest); 200 m to 2 km with the new cells; sharpness in the middle of the change; more than one hectare.

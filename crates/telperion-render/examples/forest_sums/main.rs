@@ -11,17 +11,21 @@
 //!   forest_sums places <file.json>            where the hectare's trees stand
 //!   forest_sums export <dir> <ground.json or -> <from> <to>
 //!                              trees of the hectare for another renderer (R3)
+//!   forest_sums shade <ground.json> <dir> <out.csv>
+//!            the light in deep shade by exact rays, and with every bounce
 mod bvh;
 mod export;
 mod flat;
 mod grid;
+mod levels;
 mod look;
 mod march;
-mod parts;
+mod pack;
 mod picture;
 mod predict;
 mod scene;
 mod seeds;
+mod shade;
 mod stand;
 mod summary;
 mod trace;
@@ -61,6 +65,7 @@ fn main() -> Result<(), String> {
             number(from)? as usize,
             number(to)? as usize,
         ),
+        ["shade", ground, within, out] => shade::run(ground, Path::new(within), Path::new(out)),
         ["predict", dir] => predict::run(Path::new(dir)),
         _ => Err("probe | stand | trace | look | seeds | predict | export".into()),
     }

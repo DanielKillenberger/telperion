@@ -14,3 +14,15 @@ R3, 22 Dec 2026 (times from the runs' own logs):
 - WGSL mistakes only show in a run on the card (four runs of 5 to 8 s, each behind the queue). A check of the shaders without a card would remove them.
 - The hectare was exported four times at 114 to 154 s, because the format changed. A stand of four trees was enough for all but the last; it should have been used from the start.
 - One shimmer run held the card 140 s, over the two minutes agreed. It was split afterwards.
+
+Round 2 of R3, 22 Dec 2026:
+
+- Waits: single runs of 8 to 105 s waited up to 423 s at 8 GB asked, and 35 to 220 s after the change to 3 GB, now mostly for the card. `run.sh` prints both times.
+- One shimmer run held the card 153 s and one 122 s, over the two minutes agreed: a reference of 192 samples for each of 8 places. 128 samples and one distance a run stay under it.
+- 22:26: I edited a source file while a run was using the page server. The page reloaded and the run was lost (37 s on the card). Fix: no edits under `src/` while a run is queued or going.
+- 22:58: two runs were chained in one command. The parent's message to stop using the card came in between, and the second (74 s) still ran. Fix: one run a command, and the inbox before each.
+- The first reference pictures were wrong twice: the draw lists overflowed and lost the wood, then leaves reached outside their own outline under four samples a pixel (11 % darker). About 25 minutes. Found by comparing the reference's light with the plain picture's; that check now comes first.
+- The old sparkle measure compared with a settled picture that sparkles itself. Its numbers are too high by an unknown amount. A picture of many samples should have been the reference from the start.
+- The fault that let snow shine through changing trees was in every "as drawn" number until the end. Averages did not show it, one enlarged picture did. The clip was recorded before I enlarged a still.
+- 22:36: `/tmp` (memory) was at its limit for this user: 15 GB there belong to another job's `pytest-of-daniel`. Two commands failed. My browser profiles, up to 0.7 GB each, now go to the clone's ignored `scratch/tmp`.
+- WGSL is now compiled without the card in under a second (`scripts/shaders.ts` in the clone), which removes the entry above about it.

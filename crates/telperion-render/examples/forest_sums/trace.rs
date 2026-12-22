@@ -18,7 +18,7 @@ use telperion_core::{math::Vec3, mesh::TreeMesh};
 const RAY_M: f64 = 0.0432;
 const FAR_M: f64 = 1e5;
 /// How far off a surface its shadow ray starts.
-const OFF_M: f64 = 1e-4;
+pub const OFF_M: f64 = 1e-4;
 
 type Corner = [f32; 3];
 
@@ -51,12 +51,12 @@ struct Tree {
 }
 
 #[derive(Clone, Copy)]
-struct Hit {
-    at: f64,
-    normal: Vec3,
-    species: usize,
-    leaf: bool,
-    closed: bool,
+pub struct Hit {
+    pub at: f64,
+    pub normal: Vec3,
+    pub species: usize,
+    pub leaf: bool,
+    pub closed: bool,
 }
 
 /// A number in `0..1` that a ray and a leaf always share.
@@ -236,15 +236,29 @@ fn triangle(corners: &[Corner; 3], o: Vec3, d: Vec3) -> Option<f64> {
     (u >= 0.0 && v >= 0.0 && u + v <= 1.0 && t > 0.0).then_some(t)
 }
 
-struct Wood {
+pub struct Wood {
     trees: Vec<Tree>,
     top: Bvh,
     sun: Sun,
-    paint: Paint,
+    pub paint: Paint,
 }
 
 impl Wood {
-    fn meet(&self, o: Vec3, d: Vec3, any: bool) -> Option<Hit> {
+    /// Grows the trees and holds them.
+    pub fn of(specs: &[Spec]) -> Result<Self, String> {
+        let trees = (specs.iter())
+            .map(|spec| Ok(Tree::of(&scene::grow(spec)?.1, spec)))
+            .collect::<Result<Vec<_>, String>>()?;
+        let top = Bvh::of(&trees.iter().map(Tree::bounds).collect::<Vec<_>>());
+        Ok(Self {
+            trees,
+            top,
+            sun: truth::sun(),
+            paint: stand::paint(),
+        })
+    }
+
+    pub fn meet(&self, o: Vec3, d: Vec3, any: bool) -> Option<Hit> {
         let (mut best, mut near) = (None, FAR_M);
         self.top.walk(o, d, near, |i| {
             if let Some(hit) = self.trees[i].meet(o, d, near, any) {
@@ -312,21 +326,12 @@ impl Wood {
 /// Traces the views of a stand `stand` has written, as `<view>.traced`.
 pub fn run(cols: usize, rows: usize, dir: &Path) -> Result<(), String> {
     let start = Instant::now();
-    let trees = (scene::specs(cols, rows).iter())
-        .map(|spec| Ok(Tree::of(&scene::grow(spec)?.1, spec)))
-        .collect::<Result<Vec<_>, String>>()?;
-    let top = Bvh::of(&trees.iter().map(Tree::bounds).collect::<Vec<_>>());
+    let wood = Wood::of(&scene::specs(cols, rows))?;
     println!(
         "{} trees held in {:.1} s",
-        trees.len(),
+        wood.trees.len(),
         start.elapsed().as_secs_f64()
     );
-    let wood = Wood {
-        trees,
-        top,
-        sun: truth::sun(),
-        paint: stand::paint(),
-    };
     for shot in stand::shots(dir)? {
         if !super::wanted(&shot.name()) {
             continue;

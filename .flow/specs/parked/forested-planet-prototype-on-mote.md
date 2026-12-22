@@ -11,7 +11,7 @@ Walk through a forest of Telperion trees on a planet the size of the Earth, then
 
 The distant forest is a sum of its trees. Owner, 22 Dec 2026: "I think we need an algorithm to average out the multiple trees. But still, the underlying trees should still be the input for how the average looks. I think there should be a way to get an aggregate function on how that looks that isn't too compute-heavy, but still has the unique trees underlying the structure."
 
-Started on 22 Dec 2026 (owner: "ok let's try a prototype then?"). R1 and R2 are done, on the branch `prototype/forest-sums`, no pull request. R3 is done, on the branch `prototype/mote-trees` and a local clone of mote, no pull request. R4 on is not started: the cherry flowers, the film and 0.6.0 need the same graphics card first (host). The file stays parked so that no unattended run picks it up.
+Started on 22 Dec 2026 (owner: "ok let's try a prototype then?"). R1 and R2 are done, on the branch `prototype/forest-sums`, no pull request. R3 is done, on the branch `prototype/mote-trees` and a local clone of mote, no pull request. Its second round (finer cells, sparkle) is nearly done and goes on on the owner's Mac. R4 on is not started: the cherry flowers, the film and 0.6.0 need the same graphics card first (host). The file stays parked so that no unattended run picks it up.
 
 ## Result of R1 and R2 (22 Dec 2026)
 
@@ -38,6 +38,17 @@ Branch `prototype/mote-trees`, `.flow/evidence/forested-planet-prototype-on-mote
 - **Memory of the hectare:** 50 MB as sums at 1 m, 1.2 GB as real trees with room to spare in the draw lists. 1,000 real trees at this size would take about 1.7 GB for leaves, wood and bark alone (arithmetic).
 - **Softness:** a 1 m cell is wider than three pixels nearer than about 300 m. Finer cells nearer to the eye are the next thing to try, for this and for the sparkle.
 - **Not measured:** walking by hand, inside the forest, wind, more than one hectare, cells above 1 m, mote's pop meter.
+
+## Result of R3, round 2 (22 Dec 2026)
+
+Same branches; `RESULT.md`, "Round 2 of R3". Not finished: see "Left" below.
+
+- **Sums are as sharp as the trees where they change places.** Cells from 0.125 m to 4 m, at most one pixel wide from 117 m on, each size a true sum of the same trees. Against a picture of 192 samples a pixel both forms are equally far off at 138 m (12.1 and 12.0 of 255), so the change now runs from 180 to 120 m. Light differs by at most 3.6 % on the way.
+- **Sparkle:** the cause is too few samples of leaves smaller than a pixel. Four samples a pixel take it from 5.1 to 3.9 at 200 m but only from 10.2 to 9.1 at 100 m. Sums at 100 m have 3.2: letting them take over nearer removes about two thirds, for softer trees.
+- **Memory decides R4.** One hectare: 505 MB at 0.125 m, 133 at 0.25, 31 at 0.5, 5.5 at 1 m, and 682 as real trees (measured). One square kilometre by distance: about 21 GB at one pixel a cell, 10 GB at two, 6 GB at two with the change at 60 m (worked out). R4's 1,000 trees need about 4 GB (worked out).
+- **Speed:** 21 ns for each pixel of summed forest. A screen full of it would take about 43 ms (worked out), so R4 and R5 need a cheaper way through the cells or fewer pixels of them. A frame of the walk took 13.5 ms in the median and 21.9 ms at most, before the last changes.
+- **Deep shade under spruce is right, not a fault:** exact rays with all bounces give nearly the same. Spruce leaves give back 5.8 % of green light. Shaded beech is 40 to 70 % too bright and shaded birch 18 to 28 % too dark; not touched.
+- **Left:** the walk-in clip with the final code, other hours of the day, 200 m to 2 km with the new cells, frame times on the RTX 3080 again at the end.
 
 ## Findings on mote (host, 22 Dec 2026)
 
@@ -90,9 +101,11 @@ Arithmetic, not measured:
 - Owner, 22 Dec 2026: the distant forest is an aggregate whose input is the unique trees; start the prototype now.
 - Host, 22 Dec 2026: the ray tracer is accepted as the truth for brightness in R1, because its shadows are exact and its cover agrees with the renderer. The gap to the renderer is a finding for R3, not a pass.
 - Mote's splats are opaque and nearest-wins, while a crown is mostly gaps. A cell that lets light through must be drawn as scattered cover, which may shimmer. R3 tested it: it does, and sums blended along the ray do not.
+- Host, 22 Dec 2026: blended sums replace scattered cover for good. They are the only form drawn.
+- Host, 22 Dec 2026: finer cells come before R4. A cell is about one pixel wide or less wherever sums are shown, and every size stays a true sum of the same trees: no texture, noise or sharpening on top.
 - Contacting mote's author is optional: the licence allows a fork.
 
 ## Open Questions
 
-- When R4 starts, and whether finer cells near the eye come first.
-- Whether blended sums replace scattered cover for good. R3 recommends it.
+- When R4 starts, and with what memory: cells of one pixel or two, and the change at about 140 m or nearer. Nearer means less sparkle and fewer real trees in memory, and softer trees.
+- Whether to leave out of memory what is behind the eye or hidden below the crowns. Not tried.

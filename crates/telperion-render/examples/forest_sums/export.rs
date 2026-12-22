@@ -4,17 +4,18 @@
 //!
 //! Little-endian arrays, one file each, with a manifest that names them.
 use super::{
-    flat,
-    grid::Grid,
-    parts::{self, Tree},
+    flat, levels,
+    pack::Packed,
     scene::{self, Spec, NAMES, SPECIES},
     stand,
-    summary::{outline_share, summarise_kept, Of, Summary},
+    summary::outline_share,
     wood,
 };
 use serde_json::{json, Value};
 use std::{fs, path::Path, time::Instant};
-use telperion_core::{foliage::Element, math::Vec3, mesh::TreeMesh, surface::Bounds};
+use telperion_core::{
+    foliage::Element, material::MaterialParams, math::Vec3, mesh::TreeMesh, surface::Bounds,
+};
 use telperion_materials::{
     cpu::{bake_bark_maps, bake_leaf_maps},
     BarkBakeInputs, LeafBakeInputs,
@@ -27,8 +28,6 @@ const GROUP: usize = 64;
 const OUTLINE: u32 = 256;
 /// Texels along the bark's picture.
 const BARK: u32 = 512;
-/// Level of the grid whose cells are 1 m.
-const METRE: usize = 1;
 
 /// Neighbours drawn or dropped together: a sphere round them, where they lie
 /// in their array, and the size of the largest.
@@ -188,6 +187,17 @@ fn species(dir: &Path, index: usize, e: &Element) -> Result<Value, String> {
     };
     let kept = kept * area(e, finest) / area(e, &e.indices);
     let paint = stand::paint();
+    let through = through(&m);
+    Ok(json!({
+        "name": name, "closed": closed, "levels": levels, "summedKept": kept, "estimate": outline_share(e),
+        "front": paint.front[index], "back": paint.back[index], "bark": paint.bark[index],
+        "through": through, "relief": relief, "ridge": m.ridge_scale,
+        "reach": e.positions.iter().map(|p| p.length()).fold(0.0, f64::max),
+    }))
+}
+
+/// What a leaf lets through of the light on its far side.
+pub fn through(m: &MaterialParams) -> [f64; 3] {
     let peak = m
         .transmission_red
         .max(m.transmission_green)
@@ -197,18 +207,12 @@ fn species(dir: &Path, index: usize, e: &Element) -> Result<Value, String> {
     // mean of all views, and all of it where the family's sheets are matt.
     let lobe = 0.43 + 0.57 * m.diffuse_transmission;
     let strength = lobe * m.transmission_strength * (-m.thickness).exp() / peak.hypot(shoulder);
-    let through = [
+    [
         m.transmission_red,
         m.transmission_green,
         m.transmission_blue,
     ]
-    .map(|c| c * strength);
-    Ok(json!({
-        "name": name, "closed": closed, "levels": levels, "summedKept": kept, "estimate": outline_share(e),
-        "front": paint.front[index], "back": paint.back[index], "bark": paint.bark[index],
-        "through": through, "relief": relief, "ridge": m.ridge_scale,
-        "reach": e.positions.iter().map(|p| p.length()).fold(0.0, f64::max),
-    }))
+    .map(|c| c * strength)
 }
 
 /// Ten bits an axis woven together: neighbours in space are near in number.
@@ -261,7 +265,7 @@ fn leaves(mesh: &TreeMesh, tree: u32, reach: f64) -> (Vec<[u32; 3]>, Vec<Group>)
 }
 
 /// Where the ground is under each tree: metres over the stand's middle.
-fn roots(path: &str, count: usize) -> Result<Vec<f64>, String> {
+pub fn roots(path: &str, count: usize) -> Result<Vec<f64>, String> {
     if path == "-" {
         return Ok(vec![0.0; count]);
     }
@@ -278,26 +282,6 @@ fn roots(path: &str, count: usize) -> Result<Vec<f64>, String> {
 
 fn box_of(b: &Bounds) -> Value {
     json!([three(b.min), three(b.max)])
-}
-
-/// The sums over 1 m cells, kept apart by tree so that any tree can leave
-/// them: every filled cell's place and where its parts lie.
-fn sums(dir: &Path, trees: &[Tree]) -> Result<Value, String> {
-    let whole: Vec<Summary> = trees.iter().map(|t| t.all.clone()).collect();
-    let grid = &Grid::levels(&whole)[METRE];
-    let made = parts::of(grid, trees);
-    println!(
-        "sums: {} cells, {} parts, {:.1e} from the hectare's own at the worst",
-        made.cells.len(),
-        made.parts.len(),
-        parts::apart(grid, &made),
-    );
-    write(dir, "sums.cells", &made.cells)?;
-    write(dir, "sums.parts", &made.parts)?;
-    Ok(json!({
-        "side": grid.side, "origin": three(grid.origin()), "dims": grid.dims,
-        "cells": made.cells.len(), "parts": made.parts.len(),
-    }))
 }
 
 /// Writes trees `from..to` of the hectare, the species' leaves and the sums
@@ -323,7 +307,7 @@ pub fn run(dir: &Path, ground: &str, from: usize, to: usize) -> Result<(), Strin
         *kind = species(dir, i, &scene::grow(&young)?.1.foliage.element)?;
     }
     let mut trees = Vec::new();
-    let mut summaries = Vec::new();
+    let mut sums = Packed::default();
     let mut totals = [0usize; 4];
     for (own, spec) in specs[from..to].iter().enumerate() {
         let (_, mesh) = scene::grow(spec)?;
@@ -354,14 +338,10 @@ pub fn run(dir: &Path, ground: &str, from: usize, to: usize) -> Result<(), Strin
         ];
         totals.iter_mut().zip(counts).for_each(|(t, c)| *t += c);
         let kept = kinds[spec.species]["summedKept"].as_f64().unwrap_or(1.0);
-        let sum = |of| summarise_kept(&mesh, spec.species, spec.pos, spec.yaw, kept, of);
-        summaries.push(Tree {
-            all: sum(Of::All),
-            leaves: sum(Of::Leaves),
-            wood: sum(Of::Wood),
-        });
+        let own_sums = levels::of(&mesh, spec.species, spec.pos, spec.yaw, kept)?;
+        sums.add(own as u16, own_sums);
     }
-    let whole = sums(dir, &summaries)?;
+    let whole = sums.write(dir)?;
     let manifest = json!({ "species": kinds, "trees": trees, "sums": whole });
     fs::write(dir.join("stand.json"), manifest.to_string()).map_err(|e| e.to_string())?;
     println!(
