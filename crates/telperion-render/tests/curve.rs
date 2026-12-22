@@ -172,12 +172,14 @@ fn the_device_surfaces_the_wood_the_cpu_reference_does() {
             field_of_view: 90.0,
             ..nearer(0.05)
         };
-        for (view, camera) in [
-            ("close", nearer(0.15)),
-            ("inside", nearer(0.05)),
-            ("inside, wide", wide),
+        // Wide enough that its corner, not the half, sets the depth share.
+        let wide_size = (SIZE.1 * 2, SIZE.1);
+        for (view, camera, size) in [
+            ("close", nearer(0.15), SIZE),
+            ("inside", nearer(0.05), SIZE),
+            ("inside, wide", wide, wide_size),
         ] {
-            render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+            render(&mut renderer, &camera, size.0, size.1).unwrap();
             let first = renderer.curve_report().unwrap();
             assert!(
                 [1.0, 2.0, 4.0, 8.0].contains(&first.scale),
@@ -187,10 +189,10 @@ fn the_device_surfaces_the_wood_the_cpu_reference_does() {
                 "{id} {view}, first frame: scale {}, overrun {}, budget {:?}, demand {:?}",
                 first.scale, first.overrun, first.budget, first.demand
             );
-            render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+            render(&mut renderer, &camera, size.0, size.1).unwrap();
             let report = renderer.curve_report().unwrap();
             assert_eq!(report.overrun, 0, "{id} {view}, next frame: over budget");
-            let found = compare(&renderer, &curve, &camera, SIZE, report.scale);
+            let found = compare(&renderer, &curve, &camera, size, report.scale);
             println!(
                 "{id} {view}, next frame: scale {}, demand {:?}: {found}",
                 report.scale, report.demand
