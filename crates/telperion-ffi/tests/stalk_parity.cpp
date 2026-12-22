@@ -24,6 +24,9 @@ struct float3 {
     float3 operator*(float s) const { return {x * s, y * s, z * s}; }
     void operator+=(float3 o) { *this = *this + o; }
 };
+struct float2 {
+    float x = 0, y = 0;
+};
 struct float4 {
     float x = 0, y = 0, z = 0, w = 0;
     float3 xyz() const { return {x, y, z}; }
@@ -78,11 +81,14 @@ int main() {
                 wgsl::u.eye = {eye.x, eye.y, eye.z, 1};
                 for (int ring = 0; ring <= 8; ++ring) {
                     for (int side = 0; side < 3; ++side) {
-                        far.hold(wgsl::pedicel_vertex(seat, frame, ring, side),
-                                 TelperionPedicelVertex(seat, frame[0], frame[1], frame[2], ring, side, stalk));
+                        auto plugin = [&](float kind) {
+                            return TelperionStalkVertex({kind, float(3 * ring + side)}, seat, frame[0], heading,
+                                                        frame[2], 0.004f, 1, stalk, eye);
+                        };
+                        far.hold(wgsl::pedicel_vertex(seat, frame, ring, side), plugin(-1));
                         for (bool ribbon : {false, true}) {
                             far.hold(wgsl::rachis_vertex(seat, heading, 0.004f, ring, side, ribbon),
-                                     TelperionRachisVertex(seat, heading, 0.004f, ring, side, ribbon, stalk, eye));
+                                     plugin(ribbon ? -3 : -2));
                         }
                     }
                 }

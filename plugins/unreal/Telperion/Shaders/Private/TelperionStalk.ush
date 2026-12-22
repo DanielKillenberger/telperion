@@ -4,7 +4,8 @@
 // A flower's stalks, as stalk.wgsl and unit.wgsl lay them, in tree space:
 // metres, Y up, the wood's origin on the ground. `stalk` holds the rachis's
 // length, its droop, the stalks' radius and the pedicel's length. Also compiled
-// on the CPU, by the plugin and by stalk_parity.rs, which holds it to the WGSL.
+// on the CPU, by the visual QA's blossom audit and by stalk_parity.rs, which holds
+// it to the WGSL.
 struct FTelperionStalk
 {
     float3 At;
@@ -70,6 +71,34 @@ FTelperionStalk TelperionPedicelVertex(float3 base, float3 frameX, float3 axis, 
     s.Normal = frameX * cos(turn) + frameZ * sin(turn);
     s.At = base - axis * (stalk.w * (1.0f - float(ring) / 8.0f)) + s.Normal * stalk.z;
     return s;
+}
+
+// The stalk vertex an organ element names in its first UV, (kind, 3 ring + side),
+// for a placement at `origin`, `share` of the way out of its bud as foliage.wgsl
+// grows it. Kinds: -1 pedicel, -2 rachis tube, -3 rachis ribbon.
+FTelperionStalk TelperionStalkVertex(float2 name, float3 origin, float3 frameX, float3 axis, float3 frameZ,
+    float radius, float share, float4 stalk, float3 eye)
+{
+    int code = int(name.y + 0.5f);
+    int ring = code / 3;
+    int side = code - ring * 3;
+    FTelperionStalk s;
+    if (name.x < -1.5f) s = TelperionRachisVertex(origin, axis, radius, ring, side, name.x < -2.5f, stalk, eye);
+    else s = TelperionPedicelVertex(origin, frameX, axis, frameZ, ring, side, stalk);
+    s.At = origin + (s.At - origin) * share;
+    s.At.y = max(s.At.y, 0.0f);
+    return s;
+}
+
+// Unreal's directions, Z up and left-handed, to tree space and back.
+float3 TelperionStalkFromUE(float3 v)
+{
+    return float3(-v.y, v.z, v.x);
+}
+
+float3 TelperionStalkToUE(float3 v)
+{
+    return float3(v.z, -v.x, v.y);
 }
 
 #endif
