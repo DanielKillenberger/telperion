@@ -15,6 +15,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 const screens = {
   390: { width: 390, height: 844 }, 375: { width: 375, height: 812 },
   320: { width: 320, height: 568 }, side: { width: 844, height: 390 },
+  low: { width: 667, height: 375 },
 };
 
 /** What a hand and an eye would find wrong with what is on screen now. */
@@ -46,8 +47,11 @@ function audit() {
     if (c.right - c.left < 2 || c.bottom - c.top < 2) continue;
     if (c.left < -0.5 || c.right > W + 0.5 || c.top < -0.5 || c.bottom > H + 0.5) wrong.push(`${name(el)} runs off the screen`);
     if (el.scrollWidth > el.clientWidth + 1 && el.matches('button') && !el.matches('.phone-name')) wrong.push(`${name(el)} is cut off`);
+    if (el.closest('.sheet') && !el.closest('.breadcrumbs') && r.right > c.right + 1) wrong.push(`${name(el)} is cut off by its sheet`);
     boxes.push([el, c]);
   }
+  const sheet = root.querySelector('.sheet');
+  if (sheet) boxes.push([sheet, sheet.getBoundingClientRect()]);
   boxes.forEach(([a, r], i) => boxes.slice(i + 1).forEach(([b, q]) => {
     if (a.contains(b) || b.contains(a)) return;
     const x = Math.min(r.right, q.right) - Math.max(r.left, q.left), y = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
@@ -73,7 +77,7 @@ async function cover() {
   const main = document.querySelector('main').getBoundingClientRect();
   const top = document.querySelector('.phone-top')?.getBoundingClientRect().bottom ?? 0;
   const low = [...document.querySelectorAll('.phone-foot, aside:not([hidden])')].map(el => el.getBoundingClientRect());
-  const foot = Math.min(main.height, ...low.filter(r => r.left < innerWidth / 2).map(r => r.top));
+  const foot = Math.min(main.height, ...low.filter(r => r.left < 0.3 * innerWidth).map(r => r.top));
   const insets = read(document.querySelector('main'));
   return { covered: +(100 * on / all).toFixed(1), frame: +(100 * (foot - top) / main.height).toFixed(1),
     told: +(100 * (main.height - insets.top - insets.bottom) / main.height).toFixed(1) };
@@ -250,6 +254,7 @@ try {
       await tap('Trees');
       await tap('One tree in Studio');
       await page.locator('#drawer').waitFor();
+      await page.waitForFunction(() => document.activeElement?.id === 'drawer');
       await tap('Close Edit');
       await page.locator('.phone-bar').waitFor();
       assert.equal(await page.getByRole('dialog').count(), 0, 'no sheet of the pair outlives it');

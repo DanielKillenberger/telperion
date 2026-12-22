@@ -50,7 +50,7 @@ export function covered(root: HTMLElement) {
   return insets;
 }
 
-/** `panel` is whether the editing panel is open, and `setPanel` opens it;
+/** `panel` is whether the editing panel stands on screen, and `setPanel` opens it;
  *  `subject` is what stands on the canvas, whose sheets close with it;
  *  `layout` names whatever else decides which controls stand on screen. */
 export function usePhone(stage: RefObject<Stage | null>, { on, ready, panel, setPanel, subject, layout }: {

@@ -1068,7 +1068,7 @@ export function GrowerDev() {
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
     built: ready && !refused && !!stats });
   const poke = useLimbPoke(stageRef, pushing.unavailable, mobile && open, pushing.resting);
-  const phone = usePhone(stageRef, { on: mobile, ready, panel: open, setPanel: setOpen,
+  const phone = usePhone(stageRef, { on: mobile, ready, panel: open && two.shown === null, setPanel: setOpen,
     subject: two.shown ? "pair" : exploring ? "blend" : "tree", layout: `${two.shown} ${exploring} ${loadAttempt}` });
   const keys = useRef(phone);
   keys.current = phone;

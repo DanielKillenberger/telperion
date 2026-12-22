@@ -277,13 +277,14 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
     --covers:right;
     position:fixed;
     inset:calc(var(--above) + 56px) var(--after) calc(max(var(--under),var(--keyboard)) + 60px) auto;
-    width:min(46vw,376px);max-width:none;margin:0;
+    width:clamp(352px,46vw,376px);max-width:none;margin:0;
     animation-name:sheet-aside;
   }
   .phone:not([data-typing]) .sheet { max-height:calc(100dvh - var(--above) - var(--under) - 116px) }
   .phone .sheet { height:fit-content;margin-top:auto }
   .phone[data-typing] .sheet { bottom:calc(var(--keyboard) + 4px) }
-  .phone.pair .sheet { bottom:calc(var(--under) + 78px) }
+  .phone[data-typing] .sheet-head { display:none }
+  .phone.pair .sheet { bottom:calc(var(--under) + 78px);max-height:calc(100dvh - var(--above) - var(--under) - 134px) }
   .gd.phone aside:not([hidden]) { height:auto;bottom:max(var(--under),var(--keyboard)) }
   @keyframes sheet-aside { from { opacity:0;transform:translateX(24px) } }
 }
