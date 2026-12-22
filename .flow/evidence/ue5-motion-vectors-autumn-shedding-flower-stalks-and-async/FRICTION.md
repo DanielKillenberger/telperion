@@ -48,3 +48,24 @@
 - **Slowed by:** neither project held the library its name promised. The branch's held one from before #314, master's held one that was not master's build. Nothing in a run's output names the library.
 - **Cost:** about 25 minutes for two release builds and the checks, and every earlier timing is unusable for the final table.
 - **Would have removed it:** the benchmark printing the library's hash and the commit it was built from.
+
+## 22 Dec 2026: a picture check that could not fail
+
+- **Doing:** checking from pictures that every autumn leaf goes at its own moment.
+- **Slowed by:** the first version compared the base colour of two crowns and passed even with a shifted clock, because a missing leaf shows another leaf behind it. The second compared depth and failed on correct trees, because leaves curl with the same clock. Reading a one-channel float target back then crashed on Vulkan.
+- **Cost:** about 50 minutes and six UE runs.
+- **Would have removed it:** breaking the plugin on purpose before trusting a new check. The check now lays every leaf in its own cell and finds a missing or an extra leaf.
+
+## 22 Dec 2026: a benchmark on a desk that is in use
+
+- **Doing:** the final benchmark, master and branch in turn.
+- **Slowed by:** the browser, a video call and the other builder's runs share the GPU. Master's own hinge moved between 22.8 and 32.5 fps in one day. In the first attempt the 1080p run stopped with Vulkan out of memory.
+- **Cost:** one discarded attempt and about 40 minutes of waiting for a quiet machine.
+- **Would have removed it:** a criterion that compares paired runs and names the spread it accepts. The benchmark script now records what other programs take of the GPU beside each run.
+
+## 22 Dec 2026, 18:00: a queued script holds the GPU lock between its GPU runs
+
+- **Doing:** a tree check of about three minutes on the round 2 fixes.
+- **Slowed by:** the other builder's script held `/tmp/telperion-gpu.lock` for the whole script, builds and CPU sums included.
+- **Cost:** about 11 minutes.
+- **Would have removed it:** taking the lock around each GPU run, not around the script.
