@@ -190,6 +190,7 @@ calls meanwhile behave like this:
 | `StepYears`, `StepGrowthYearOnly`, `FinalizeGrowthMesh`, any other rebuild | Waits for the build, commits its year, then does its own work. |
 | `SetSeason` | Acts at once on the tree on screen. The new year takes the same season. |
 | `SetGrowthObstacles` | Kept, and used for the years after the one being built. An obstacle out of range returns `false` and leaves the kept ones as they are. |
+| Changing how the tree is drawn (`MinWoodRadiusMeters`, `WoodRadialSegmentsCap`, `FoliageLodPixelError`, an override mesh, the growth transition and so on) | The year is meshed once more on the game thread when it is committed, with the new setting. Its growth is not repeated. |
 | `GetCrownSummary` | Describes the tree the build started from. |
 | `ApplyAxeStrike`, wind, contacts | Act on the tree on screen. Its notches carry over to the new year. |
 | A cut that severs a limb, `PruneAtPoint` | Waits, commits the year, then makes the same cut on the new tree. |

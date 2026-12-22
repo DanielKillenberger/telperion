@@ -303,7 +303,13 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
     FString Only, Family;
     FParse::Value(*Params, TEXT("Only="), Only);
     FParse::Value(*Params, TEXT("Family="), Family);
-    auto Wanted = [&Only](const TCHAR* Name) { return Only.IsEmpty() || Only == Name; };
+    bool bAny = false;
+    auto Wanted = [&](const TCHAR* Name)
+    {
+        const bool bWanted = Only.IsEmpty() || Only == Name;
+        bAny |= bWanted;
+        return bWanted;
+    };
     FTelperionCheckStage Stage;
     if (GShaderCompilingManager)
     {
@@ -341,5 +347,6 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
     {
         CheckYearBuilds(Stage, Cherry);
     }
+    Stage.Check(bAny, bAny ? TEXT("every check asked for has run") : *FString::Printf(TEXT("there is no check called %s"), *Only));
     return Stage.Failures() > 0 ? 1 : 0;
 }

@@ -302,22 +302,31 @@ namespace
                 { TEXT("coarser far leaves are asked for"), [](UTelperionTreeComponent& T) { T.FoliageLodPixelError = 1.0f; } },
                 { TEXT("the merged shadow is turned off"), [](UTelperionTreeComponent& T) { T.bUseMergedFoliageRayTracingProxy = false; } },
                 { TEXT("the wood's far levels are turned off"), [](UTelperionTreeComponent& T) { T.bEnableMultiLodWood = false; } },
+                { TEXT("the thin wood is left out"), [](UTelperionTreeComponent& T) { T.MinWoodRadiusMeters = 0.02f; } },
+                { TEXT("the wood is given fewer sides"), [](UTelperionTreeComponent& T) { T.WoodRadialSegmentsCap = 5; } },
+                { TEXT("the glide is switched"), [](UTelperionTreeComponent& T) { T.bEnableIntraYearGrowthTransition = !T.bEnableIntraYearGrowthTransition; } },
                 { TEXT("another leaf mesh is given"), [&Cone](UTelperionTreeComponent& T) { T.LeafStaticMeshOverride = Cone.Get(); } },
             };
             for (const auto& Change : Changes)
             {
-                auto Wears = [&Cube](bool bGlide)
+                auto Wears = [&Cube, this](UTelperionTreeComponent& T)
                 {
-                    return [&Cube, bGlide](UTelperionTreeComponent& T) { T.LeafStaticMeshOverride = Cube.Get(); T.bEnableIntraYearGrowthTransition = bGlide; };
+                    T.LeafStaticMeshOverride = Cube.Get();
+                    T.bEnableIntraYearGrowthTransition = bAnimated;
                 };
-                UTelperionTreeComponent& Tree = *Stage.Plant(Specimen, Wears(bAnimated));
-                UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, Wears(false));
+                UTelperionTreeComponent& Tree = *Stage.Plant(Specimen, Wears);
+                UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, Wears);
                 Tree.StepGrowthYearAsync(1);
                 Change.Value(Tree);
                 Change.Value(Twin);
                 Tree.CommitGrowthBuild(true);
                 Twin.StepYears(1);
                 Same(Tree, Twin, *FString::Printf(TEXT("%s, and the new year has it"), Change.Key));
+                const uint32 Folded = DrawnCrc(Tree);
+                Tree.SetGrowthProgress(1.0f);
+                Twin.SetGrowthProgress(1.0f);
+                Stage.Check(DrawnCrc(Tree) == DrawnCrc(Twin) && (DrawnCrc(Tree) != Folded) == Tree.bEnableIntraYearGrowthTransition,
+                    Tree.bEnableIntraYearGrowthTransition ? TEXT("  and it glides in") : TEXT("  and it stands at once"));
                 Stage.Clear();
             }
         }

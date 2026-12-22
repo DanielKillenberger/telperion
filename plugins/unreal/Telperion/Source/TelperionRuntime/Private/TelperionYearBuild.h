@@ -18,6 +18,13 @@ struct FTelperionYearRequest
     FTelperionMesh Shown;
     uint32 ShownAge = 0u;
     FTelperionDraftSettings Draft;
+
+    /** Whether a year built for `Other` is the year this asks for. Its season is only set on the materials. */
+    bool Fits(const FTelperionYearRequest& Other) const
+    {
+        return MinWoodRadiusM == Other.MinWoodRadiusM && WoodRadialCap == Other.WoodRadialCap &&
+            Shown.Get() == Other.Shown.Get() && ShownAge == Other.ShownAge && Draft.Fits(Other.Draft);
+    }
 };
 
 /** A tree built and marshalled, with nothing left to do but the commit. */

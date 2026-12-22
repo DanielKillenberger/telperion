@@ -181,18 +181,17 @@ bool UTelperionTreeComponent::CommitGrowthBuild(bool bWait)
         PlaceObstacles(Session, HeldObstacles.GetValue());
         HeldObstacles.Reset();
     }
-    FTelperionYear& Year = Build->Year;
     const bool bFast = Build->Request.bFastGrowthStep;
-    if (Build->bBuilt && !DraftSettings(bFast).Fits(Build->Request.Draft))
+    const FTelperionYearRequest Now = YearRequest(0, bFast);
+    if (Build->bBuilt && !Now.Fits(Build->Request))
     {
-        // The component was asked to draw another way meanwhile.
-        Year.Draft = FTelperionTreeDraft();
-        Year.bAnimated = false;
-        Build->bBuilt = Year.Draft.Fill(Year.Mesh.Get(), DraftSettings(bFast), nullptr, 0u);
+        // The component was set to draw another way meanwhile: the year is built again, as it is wanted now.
+        Build->Year = FTelperionYear();
+        Build->bBuilt = Build->Year.Build(Session.Get(), Now);
     }
     if (Build->bBuilt)
     {
-        CommitYear(MoveTemp(Year), true, bFast);
+        CommitYear(MoveTemp(Build->Year), true, bFast);
     }
     return Build->bBuilt;
 }
