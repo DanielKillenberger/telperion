@@ -5235,12 +5235,6 @@
     "path": "crates/telperion-core/src/wind.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
-    "reason": "A point's place along its limb's chord stays between the collar and the tip."
-  },
-  {
-    "path": "crates/telperion-core/src/wind.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "algorithm",
     "reason": "Remapped arc-length fraction along a truncated detached limb profile stays within [0, 1]; limits no growth."
   },
   {
@@ -5289,7 +5283,7 @@
     "path": "crates/telperion-core/src/wind.rs",
     "site": "const MAX_LIMBS : usize = 384 ;",
     "classification": "algorithm",
-    "reason": "The limbs the wind solver simulates, chosen top-down by depth and mechanical prominence. Every run past them rides its nearest simulated ancestor (`run_to_limb`) and flexes on it as a twig (`twig`), so the count sets the motion's resolution and the pose buffer's size; the grown tree, its wood and its leaves are untouched by it. Moved with the solver from the render crate (public-wind-and-contact-solver)."
+    "reason": "The tree's own limbs the wind solver simulates, chosen top-down by depth and mechanical prominence. Every branch past them rides its nearest simulated ancestor (`run_to_limb`) and flexes on it as a twig (`twig`), and on a `waking` solver has a hinge of its own while a contact moves it (`wake`), without a limit. So the count sets the motion's resolution at rest and in wind; the grown tree, its wood and its leaves are untouched by it. Moved with the solver from the render crate (public-wind-and-contact-solver)."
   },
   {
     "path": "crates/telperion-core/src/wind.rs",
@@ -5304,10 +5298,88 @@
     "reason": "Validation guard rejecting zero-length or non-finite body-motion quaternions before normalization; limits no growth."
   },
   {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The point of a chord nearest one of the wood's own points stays between its two ends, when a branch is parted where it bows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": ". clamp ( 0 . 0 , arm )",
+    "classification": "algorithm",
+    "reason": "A point's lever along its branch's chord stays between the base and where the wind's drag acts, when its wood's stiffness is summed."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": ". clamp ( 0 . 0 , b . len )",
+    "classification": "algorithm",
+    "reason": "The point of a limb's chord nearest one of its own curve points stays between the collar and the tip, when measuring the radius the limb's own wood stays within."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "A piece of wood that turns back along its branch's chord adds nothing to how far a push bends it."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": ". max ( 0 . 0005 )",
+    "classification": "numeric",
+    "reason": "Sub-millimetre radius floor when reading real curve radii for a limb's stiffness and its profile; prevents degenerate zero radii and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": ". max ( 0 . 0005 )",
+    "classification": "numeric",
+    "reason": "Sub-millimetre radius floor when reading real curve radii for a limb's stiffness and its profile; prevents degenerate zero radii and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": ". max ( 0 . 001 )",
+    "classification": "numeric",
+    "reason": "Radius floor of a millimetre for a limb's stiffness arithmetic; the wood's own radius is unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": ". max ( 0 . 08 )",
+    "classification": "numeric",
+    "reason": "Length floor for a limb whose chord is nearly a point, so its inverse length stays finite; the wood's own length is unchanged."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": ". max ( 1 )",
+    "classification": "numeric",
+    "reason": "Division guard for a limb profile of one ring."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Division guard for a chord of no length; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": "const NONE : u32 = u32 : : MAX ;",
+    "classification": "algorithm",
+    "reason": "The name of no branch, where a run has no parent or nothing goes on from it. It counts nothing."
+  },
+  {
     "path": "crates/telperion-core/src/wind/contact.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
     "reason": "The point of a limb's chord nearest a contact's centre stays between the collar and the tip."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/contact.rs",
+    "site": ". max ( ( 1 . 0 - gap / ( r * r ) ) as f32 )",
+    "classification": "algorithm",
+    "reason": "The firmest of the contacts that reach a limb is the one that holds it."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/contact.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "A hand never slows a limb that sways faster than the hand follows. It shapes how a built tree moves and limits nothing that grows."
   },
   {
     "path": "crates/telperion-core/src/wind/contact.rs",
@@ -5707,12 +5779,6 @@
   },
   {
     "path": "crates/telperion-core/src/wind/rig.rs",
-    "site": ". clamp ( 0 . 0 , raw_lens [ i ] )",
-    "classification": "algorithm",
-    "reason": "The point of a limb's chord nearest one of its own curve points stays between the collar and the tip, when measuring the radius the limb's own wood stays within."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/rig.rs",
     "site": ". clamp ( 0 . 08 , 0 . 28 )",
     "classification": "algorithm",
     "reason": "A trunk's bending compliance, from its slenderness, within the range the wind response was tuned over. It shapes how a built tree moves and limits nothing that grows."
@@ -5797,24 +5863,6 @@
   },
   {
     "path": "crates/telperion-core/src/wind/rig.rs",
-    "site": ". max ( 0 . 0005 )",
-    "classification": "numeric",
-    "reason": "Sub-millimetre radius floor when copying real curve radii onto wind limb profiles; prevents degenerate zero radii and limits no growth."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/rig.rs",
-    "site": ". max ( 0 . 001 )",
-    "classification": "numeric",
-    "reason": "Radius floor of a millimetre for a limb's stiffness arithmetic; the wood's own radius is unchanged."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/rig.rs",
-    "site": ". max ( 0 . 08 )",
-    "classification": "numeric",
-    "reason": "Length floor for a limb whose chord is nearly a point, so its inverse length stays finite; the wood's own length is unchanged."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/rig.rs",
     "site": ". max ( 0 . 35 )",
     "classification": "algorithm",
     "reason": "Spacing of the samples florets are mapped to limbs by: a twentieth of the tree's span, at least 0.35 m."
@@ -5830,12 +5878,6 @@
     "site": ". max ( 1 . 0 )",
     "classification": "numeric",
     "reason": "Height and span floors of a metre for the springs' scale arithmetic on a seedling; the tree's own size is unchanged."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/rig.rs",
-    "site": ". max ( motion . height . max ( 1 . 0 ) )",
-    "classification": "algorithm",
-    "reason": "A trunk's spring reads the taller of its own reach and the tree's height."
   },
   {
     "path": "crates/telperion-core/src/wind/rig.rs",
@@ -5950,6 +5992,18 @@
     "site": "if reached & & stroke . toward . len_sq ( ) > 0 . 0 & & stroke . held ( ) {",
     "classification": "algorithm",
     "reason": "A stroke presses the twigs only when it reaches the tree's box, pushes at all, and single precision can square its ends and span as the kernel does; any other is no stroke, so a tree nothing touches keeps its ring empty and no slot the solver holds is non-finite. The cut is the arithmetic's own overflow, not an authored distance."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/wake.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A point's place along its limb's chord stays between the collar and the tip."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/wake.rs",
+    "site": "if sine < = 1e - 6 * chord . len ( ) {",
+    "classification": "numeric",
+    "reason": "A branch its bearer draws along its own rest direction rides without a bend, and without a division by zero."
   },
   {
     "path": "crates/telperion-wasm/src/measured.rs",
