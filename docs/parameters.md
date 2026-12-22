@@ -2324,6 +2324,16 @@ Surviving buds on aging wood that can initiate flowers.
 - dormant: no surviving buds
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
+### `/bloom/lateralFlowering`
+
+Propensity for an unspent side bud on young wood to open as a flower cluster, as a cherry flowers along last summer's shoots.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: as the direct build
+- checked: Bloom site, rank 36, as invalid input `lateral flowering`
+- dormant: no surviving buds
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
 ### `/bloom/fruitSet`
 
 Propensity for a floret to retain its ovary after flowering.
@@ -2448,6 +2458,26 @@ Metres of stalk between the axis and each floret.
 - dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
+### `/bloom/pedicelWidth`
+
+A stalk's thickness in metres. Under the flower it widens to three times this, the cup its petals stand on.
+
+- real, m, [0.00001, 0.02], default 0.0004
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 37, as invalid input `bloom pedicel width`
+- dormant: no flowering
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/pedicelVariation`
+
+How much shorter than `pedicel` the shortest stalk of a cluster may grow, as a share: each takes its own length between the two.
+
+- real, share, [0, 0.9], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 38, as invalid input `bloom pedicel variation`
+- dormant: no flowering, or `pedicel` zero
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
 ### `/bloom/spread`
 
 The degrees a floret's stalk leaves the axis: small packs a spike, ninety spreads a raceme, more fans a cluster back.
@@ -2455,6 +2485,16 @@ The degrees a floret's stalk leaves the axis: small packs a spike, ninety spread
 - real, degrees, [0, 180], default 60
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 4, as invalid input `bloom spread`
+- dormant: no flowering
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/spreadVariation`
+
+How far each stalk of a cluster takes an angle of its own. At zero all leave at `spread`, as the spokes of a wheel. At one they fill the cone inside it, the first to open outermost, and lean apart until their petals stand clear of one another.
+
+- real, share, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 39, as invalid input `bloom spread variation`
 - dormant: no flowering
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 

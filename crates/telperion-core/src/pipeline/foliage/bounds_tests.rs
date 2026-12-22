@@ -165,7 +165,8 @@ fn stalks_reach_from_each_origin_and_none_without_length() {
         let e = bloom_element(&p).unwrap();
         let long = rachis + pedicel;
         let reach = if long > 0.0 {
-            long + 0.5 * p.stamen_width
+            // To the calyx's edge, three stalks wide.
+            long + 1.5 * p.pedicel_width
         } else {
             0.0
         };

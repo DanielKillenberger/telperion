@@ -490,29 +490,33 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x0000000000000000,
         0x584f8c3f7baed8de,
     ),
+    // cherry-flowers-that-hold-up-close: the three flowering trees' organs
+    // take smooth petals and stalks of their own width, and the bounds
+    // hold them. The cherry's flowers stand along its shoots. Curve, wood and
+    // foliage are untouched.
     (
         "yoshino-cherry",
         0x86ca2c2ac7213cd0,
         0x0da080dadea6e234,
         0xb5f126356db42d87,
-        0x8bc5c86968ff1be3,
-        0x39fd36cd8bb285dc,
+        0x1a671840ce13b258,
+        0x164ca04471e24b0d,
     ),
     (
         "telperion",
         0x6007f10b307e8258,
         0xca185c4ad2a920a8,
         0xac9361338d0a36f8,
-        0x93d5110a6cf175c3,
-        0xa9c4de853e4b17b3,
+        0xa71827b4c290f45b,
+        0xed3cd4728c014826,
     ),
     (
         "laurelin",
         0xbfda68e9c46e0d77,
         0xa452f594bc8ae3f6,
         0x8d20bee297522e5e,
-        0xabbb7eba4b02bf80,
-        0xcd765c68113eaa24,
+        0x7f35788f04dc3f07,
+        0x707422658215f047,
     ),
 ];
 

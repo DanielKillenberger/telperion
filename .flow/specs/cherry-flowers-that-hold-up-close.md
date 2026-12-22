@@ -41,6 +41,18 @@ The shapes come from the core's flower and the species' values, so the browser b
 
 - After the Unreal pull request, because both touch the stalk's drawing code (host).
 - The film uses the Sargent cherry in close view, so this comes before the final shoot (host).
+- **Four new `/bloom` rows** (builder, 22 Dec 2026): `lateralFlowering` (side buds of young wood flower by degree), `pedicelWidth`, `pedicelVariation` and `spreadVariation`. The first and the last two default to 0, where nothing changes. `lateralFlowering` is the route for R6, because a cherry's terminal bud is a leaf bud. The host approved the route and its share of 0.15, the lowest that reads as full bloom at 14 m.
+- **R5's far levels changed, approved by the host** (22 Dec 2026): "R5's aim was cost, and they keep 26 triangles far away with a closer shape." The whole ladder is cut from one petal sheet: 26, 36, 58, 188 and 698 triangles for a flower of five petals, where it was 26, 172 and 242. The host saw it at 26, 78, 248 and 698; a repeated timing then showed the half-distance view at twice master's cost, and the three middle levels were recut to stand as near the petal with fewer triangles.
+- **A petal is a sheet of its own** (`bloom/petal.rs`), no longer the leaf blade with a cleft cut into it. A notched petal is blunt, with one narrow notch. The first version had a kink on each side of the notch and read as ten petals; the host saw it.
+- **Petals keep apart inside a cluster only.** `bloom/umbel.rs` leans the stalks of one cluster apart until their open rims clear. Flowers of different clusters still cross, about one petal in ten, where shoots cross.
+- **In the browser a thin stalk is widened to a pixel** by the twigs' own rule (`ribbon.wgsl`), so R1 adds no second treatment. In Unreal neither twigs nor stalks get one: the plugin draws both at their true width and the engine's temporal anti-aliasing averages them. Widening the stalks alone would draw a 1 mm stalk heavier than the twig that bears it. Review round 1 called this a blocker for R1; it is declined for that reason, and the host agreed (22 Dec 2026): "in Unreal stalks and twigs are treated alike". Drawing both as the browser does is a follow-up. **At 14 m no single stalk can be made out**, in Unreal or in the browser: 1 mm is about a sixteenth of a pixel there. In Unreal a crown without stalks is only a little lighter, and in the browser it differs even less. A stamen is left out of a level once it would cover under an eighth of a pixel.
+- **A stalk is as thick at any length** `pedicelVariation` gives it, and thinner only while its bud is still opening. The organ's one byte for a stalk holds its length, so the drawing reads the thickness from it: whole from a tenth of the longest on.
+- **The calyx is part of the stalk**, three stalks wide under the petals. Fused flowers get it too, which is why a test's rosemary changes.
+- **A family saved before `pedicelWidth`** is given its stamens' width in Studio, the width its stalk was drawn at.
+- **The Wasm ceiling holds.** Master left 4,886 bytes under it and this change took 5,773. Three vector helpers are one copy each on wasm now.
+- **Re-pinned:** the catalogue digests for the new rows, and the flower hashes of Yoshino, Telperion and Laurelin in `retire_bit_identity.rs`. Their curve, wood and leaf hashes did not move; their bounds did, to hold the new flowers.
+- **Stalk colour and anthers are follow-ups** (host, 22 Dec 2026), not part of this change.
+- **Two render tests fail on master too**, `petal_white` and `thinning`, with the same numbers on this desk's card. They are among the five of #311, CI skips them, and this change leaves them alone.
 
 ## Open Questions
 

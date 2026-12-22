@@ -646,9 +646,9 @@ impl Renderer {
         self.bloom.rows = family.supernatural.applied().light;
         self.scene.set_reflection(family.supernatural.reflection());
         // The flowers' stalks (fn-253): the rachis and its droop, the
-        // stamen's half width, and the pedicel.
+        // pedicel's half width and its length.
         let p = &family.applied().bloom;
-        let stalk = [p.rachis, p.droop, 0.5 * p.stamen_width, p.pedicel].map(|v| v as f32);
+        let stalk = [p.rachis, p.droop, 0.5 * p.pedicel_width, p.pedicel].map(|v| v as f32);
         self.scene.set_stalk(stalk, p.fruit_load());
         self.organ.set_stalk(stalk[0], stalk[3], stalk[1]);
         self.last_selection = None;

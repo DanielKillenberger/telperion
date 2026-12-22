@@ -104,7 +104,9 @@ fn every_preset_is_the_family_it_was() {
         // Annual clock and anthocyanin on wires 443–447.
         // Photorealistic deep-furrow bark spec added 4 continuous `/material/innerBark*` rows
         // and calibrated `scots-pine` and `oregon-white-oak` lower-bole bark parameters.
-        3_584_361_866_465_897_921,
+        // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
+        // at wires 452-455 and moves the Yoshino's flowers and the Two Trees' stalk width.
+        4_368_883_976_492_275_521,
         "{}",
         digest(&text)
     );
@@ -203,7 +205,9 @@ fn every_walk_is_the_walk_it_was() {
         // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
         // Integrated shoot-law retunes.
         // Annual clock and anthocyanin on wires 443–447.
-        520_459_190_686_277_915,
+        // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
+        // at wires 452-455 and moves the Yoshino's and the Two Trees' ends.
+        14_823_945_584_560_795_373,
         "{}",
         digest(&text)
     );
@@ -266,7 +270,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
         // Integrated shoot-law retunes.
         // Annual clock and anthocyanin on wires 443–447.
-        313_032_793_208_295_949,
+        // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
+        // at wires 452-455.
+        2_868_875_007_449_443_243,
         "{}",
         digest(&text)
     );
@@ -362,7 +368,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // Wires 440–442 add three zero defaults. Tip sharpness now starts at 0.02.
         // Annual clock and anthocyanin on wires 443–447.
         // The wire now rejects invalid bloom and annual rows before growth, even without flowers.
-        11_598_988_541_831_070_167,
+        // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
+        // at wires 452-455.
+        4_325_810_501_542_928_534,
         "{}",
         digest(&text)
     );

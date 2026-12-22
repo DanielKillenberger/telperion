@@ -316,6 +316,18 @@ fn side_seat(pose: &SaggedPose, bud: usize, shoot: usize) -> Option<f64> {
     (length - seat > JOINT_M).then(|| (seat / length).max(0.01))
 }
 
+/// The share of its shoot's drawn chord nearest to where `bud` stands.
+fn chord_share(pose: &SaggedPose, bud: usize, shoot: usize) -> f64 {
+    let foot = to_yup(pose.bases[shoot]);
+    let chord = to_yup(pose.tips[shoot]) - foot;
+    let squared = chord.dot(chord);
+    if squared > 1e-12 {
+        ((to_yup(pose.bases[bud]) - foot).dot(chord) / squared).clamp(0.0, 1.0)
+    } else {
+        1.0
+    }
+}
+
 #[inline]
 fn seg_steps(length: f64, is_rosette_stem: bool) -> usize {
     if is_rosette_stem {
@@ -359,7 +371,7 @@ pub fn convert_to_tree_parts(
         seed,
         season,
         min_wood_radius,
-        0.0,
+        super::Buds::default(),
         None,
         None,
         None,
@@ -384,7 +396,7 @@ fn convert_parts(
     seed: u32,
     season: SeasonPose,
     min_wood_radius: f64,
-    old_wood: f64,
+    buds: super::Buds,
     ground: Option<&(dyn Fn(f64, f64) -> f64 + Sync)>,
     mut owners: Option<&mut Vec<u32>>,
     sky_env: Option<(&[ExternalCanopy], &Arc<[Occluder]>)>,
@@ -458,25 +470,9 @@ fn convert_parts(
                     continue;
                 }
                 let pu = segs[i].parent as usize;
-                let par_p0 = to_yup(pose.bases[pu]);
-                let par_p1 = to_yup(pose.tips[pu]);
-                let par_vec = par_p1 - par_p0;
-                let par_len_sq = par_vec.dot(par_vec);
-                let raw_p0 = to_yup(pose.bases[i]);
-                let t_raw = if par_len_sq > 1e-12 {
-                    (raw_p0 - par_p0).dot(par_vec) / par_len_sq
-                } else {
-                    1.0
-                };
                 // Keep interior collar stations strictly above node 0 so surface/paths.rs
                 // does not treat basal stems as duplicate trunk runs.
-                let t_station = if t_raw < 0.01 {
-                    0.01
-                } else if t_raw > 1.0 {
-                    1.0
-                } else {
-                    t_raw
-                };
+                let t_station = chord_share(pose, i, pu).max(0.01);
                 attachments.push((
                     pu as u32,
                     t_station,
@@ -669,23 +665,7 @@ fn convert_parts(
             // current shortened span; skip lateral buds not yet reached by the
             // elongating parent shoot.
             let pu = s.parent as usize;
-            let par_full_p0 = to_yup(pose.bases[pu]);
-            let par_full_p1 = to_yup(pose.tips[pu]);
-            let par_vec = Vec3::new(
-                par_full_p1.x - par_full_p0.x,
-                par_full_p1.y - par_full_p0.y,
-                par_full_p1.z - par_full_p0.z,
-            );
-            let par_len_sq = par_vec.x * par_vec.x + par_vec.y * par_vec.y + par_vec.z * par_vec.z;
-            let t_raw = if par_len_sq > 1e-12 {
-                ((raw_p0.x - par_full_p0.x) * par_vec.x
-                    + (raw_p0.y - par_full_p0.y) * par_vec.y
-                    + (raw_p0.z - par_full_p0.z) * par_vec.z)
-                    / par_len_sq
-            } else {
-                1.0
-            };
-            let t_on_par = seat.unwrap_or(t_raw.clamp(0.0, 1.0));
+            let t_on_par = seat.unwrap_or_else(|| chord_share(pose, i, pu));
             if t_on_par >= seg_elong[pu] {
                 continue;
             }
@@ -706,15 +686,8 @@ fn convert_parts(
             if child_elong < elong {
                 elong = child_elong;
             }
-            let pp0 = seg_p0[pu];
-            (
-                Vec3::new(
-                    pp0.x + par_vec.x * t_on_par,
-                    pp0.y + par_vec.y * t_on_par,
-                    pp0.z + par_vec.z * t_on_par,
-                ),
-                true,
-            )
+            let chord = to_yup(pose.tips[pu]) - to_yup(pose.bases[pu]);
+            (seg_p0[pu] + chord * t_on_par, true)
         } else {
             (raw_p0, false)
         };
@@ -1233,16 +1206,17 @@ fn convert_parts(
             lifts[i] = dy;
         }
     }
-    if old_wood > 0.0 {
-        super::wood_buds::place(
-            &mut tree,
+    if buds.any() {
+        let stock = super::wood_buds::Stock {
             arena,
-            (&seg_first_node, &seg_tip_node),
-            &lifts,
+            first: &seg_first_node,
+            tip: &seg_tip_node,
+            lifts: &lifts,
             age,
-            old_wood,
-            traits.phyllotaxis_rad,
-        )?;
+            spacing: scale / traits.bud_stock_per_m,
+            turn: traits.phyllotaxis_rad,
+        };
+        super::wood_buds::place(&mut tree, &stock, buds)?;
     }
     tree.root_wood_radius = if collar.wood_radius == 1.0 || tree.nodes.is_empty() {
         0.0
@@ -1328,7 +1302,7 @@ pub(crate) fn tree_from_parts(
         input.seed,
         season,
         input.min_wood_radius,
-        input.old_wood_flowering,
+        input.buds,
         input.ground,
         None,
         None,
@@ -1368,7 +1342,7 @@ pub(crate) fn tree_from_parts_with_env(
         input.seed,
         season,
         input.min_wood_radius,
-        input.old_wood_flowering,
+        input.buds,
         input.ground,
         owners,
         Some((external, occluders)),
@@ -1402,7 +1376,7 @@ pub(crate) fn tree_with_owners(
         input.seed,
         SeasonPose::summer(),
         input.min_wood_radius,
-        input.old_wood_flowering,
+        input.buds,
         input.ground,
         Some(&mut owners),
         None,

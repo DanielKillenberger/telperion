@@ -44,7 +44,7 @@ impl Stalks {
         let params = TelperionStalkParams {
             rachis_m: bloom.rachis as f32,
             droop: bloom.droop as f32,
-            radius_m: (0.5 * bloom.stamen_width) as f32,
+            radius_m: (0.5 * bloom.pedicel_width) as f32,
             pedicel_m: bloom.pedicel as f32,
             shoot_rgb: [
                 material.shoot_red as f32,
