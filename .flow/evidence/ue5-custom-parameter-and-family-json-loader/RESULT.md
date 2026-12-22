@@ -13,6 +13,7 @@ Every check below ran after the rebase onto master at `9b48c8690` (#312), unless
   - `params_validate_refuses_the_switches_and_counts_a_session_would_coerce`, which also accepts every shipped preset.
 - `ffi_smoke.cpp`, built with CI's flags, passes. Its new block grows a custom cherry from JSON: seed 4000000007, age 12, 44,600 wood vertices, 2,507 leaves, 378 flowers.
 - Once, on 21 Dec 2026, all 11 entries the production Species Library then served (`GET /api/trees/:id`) loaded with their own seed and age.
+- `scripts/gate.py` on `5f64cbf64`, before the review fixes: 1,494 of 1,500 passed. Five failures are the render pixel tests that #311 and #312 record on the base; this branch changes neither the core nor the render crate. The sixth, `canopy_light`, hit the 120 s cut-off while other work ran on the desk, and passed alone in 104 s. The run took 2,192 s against its 1,560 s budget. The core without geometry, Node, package and typecheck steps passed. The review fixes touch only the FFI crate and the plugin, whose checks ran again after them.
 
 ## Unreal Engine 5.9
 
