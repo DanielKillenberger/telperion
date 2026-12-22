@@ -1,0 +1,107 @@
+species,trait,value,source,note
+European beech,scientific,Fagus sylvatica,preset,
+European beech,preset,european-beech,preset,
+European beech,sown,yes,rule,wild tree
+European beech,cold_edge,-3.5,LPJG,mean of the coldest month below which it does not establish
+European beech,mild_edge,6,LPJG,mean of the coldest month above which it does not establish
+European beech,warmth_edge,1500,LPJG,day-degrees above 5 C
+European beech,dry_edge,0.30,LPJG,share of the soil's water left in the growing season
+European beech,shade,4.56,NV06,
+European beech,drought_score,2.40,NV06,shown only: dry_edge is what the rule reads
+European beech,wet_soil,1.02,NV06,
+European beech,life,500,LPJG,
+European beech,height,35,WIKI,typical 25 to 35 m
+European beech,root,,not found,USDA PLANTS lists none
+Norway spruce,scientific,Picea abies,preset,
+Norway spruce,preset,norway-spruce,preset,
+Norway spruce,sown,yes,rule,wild tree
+Norway spruce,cold_edge,-30,LPJG,
+Norway spruce,mild_edge,-1.5,LPJG,
+Norway spruce,warmth_edge,600,LPJG,
+Norway spruce,dry_edge,0.43,LPJG,
+Norway spruce,shade,4.45,NV06,
+Norway spruce,drought_score,1.75,NV06,
+Norway spruce,wet_soil,1.22,NV06,
+Norway spruce,life,500,LPJG,
+Norway spruce,height,55,WIKI,35 to 55 m
+Norway spruce,root,0.71,USDA,28 inches
+Scots pine,scientific,Pinus sylvestris,preset,
+Scots pine,preset,scots-pine,preset,
+Scots pine,sown,yes,rule,wild tree
+Scots pine,cold_edge,-30,LPJG,
+Scots pine,mild_edge,-1.0,LPJG,
+Scots pine,warmth_edge,500,LPJG,
+Scots pine,dry_edge,0.25,LPJG,
+Scots pine,shade,1.67,NV06,
+Scots pine,drought_score,4.34,NV06,
+Scots pine,wet_soil,2.63,NV06,
+Scots pine,life,350,LPJG,
+Scots pine,height,35,WIKI,
+Scots pine,root,0.51,USDA,20 inches
+Silver birch,scientific,Betula pendula,preset,
+Silver birch,preset,silver-birch,preset,
+Silver birch,sown,yes,rule,wild tree
+Silver birch,cold_edge,-30,LPJG,
+Silver birch,mild_edge,7,LPJG,
+Silver birch,warmth_edge,700,LPJG,
+Silver birch,dry_edge,0.42,LPJG,
+Silver birch,shade,2.03,NV06,
+Silver birch,drought_score,1.85,NV06,
+Silver birch,wet_soil,1.67,NV06,
+Silver birch,life,200,LPJG,
+Silver birch,height,25,WIKI,15 to 25 m
+Silver birch,root,0.61,USDA,24 inches
+Oregon white oak,scientific,Quercus garryana,preset,
+Oregon white oak,preset,oregon-white-oak,preset,
+Oregon white oak,sown,yes,rule,wild tree
+Oregon white oak,cold_edge,-2.7,USGS,coldest place in its range
+Oregon white oak,cold_core,-0.8,USGS,5 of 100 places in its range are colder
+Oregon white oak,mild_edge,9.4,USGS,mildest place in its range
+Oregon white oak,mild_core,6.2,USGS,5 of 100 are milder
+Oregon white oak,hot_edge,26.1,USGS,warmest month
+Oregon white oak,hot_core,23.4,USGS,
+Oregon white oak,warmth_edge,930,USGS,
+Oregon white oak,warmth_core,1275,USGS,
+Oregon white oak,dry_edge,0.096,NV06+LPJG,read off the line between the drought score and LPJ-GUESS's limit in 17 European trees (r -0.93)
+Oregon white oak,shade,2.40,NV06,
+Oregon white oak,drought_score,5.00,NV06,
+Oregon white oak,wet_soil,2.00,NV06,
+Oregon white oak,life,500,WIKI,
+Oregon white oak,height,24,WIKI,
+Oregon white oak,root,1.07,USDA,42 inches
+Japanese maple,scientific,Acer palmatum,preset,
+Japanese maple,preset,japanese-maple,preset,
+Japanese maple,sown,yes,rule,wild tree
+Japanese maple,cold_edge,-2.3,JMA+WIKIJA,Nikko (1292 m) brought down to its upper limit of about 1000 m
+Japanese maple,mild_edge,8.7,JMA+WIKIJA,Kagoshima at the warm end of its range
+Japanese maple,warmth_edge,2095,JMA+WIKIJA,as cold_edge
+Japanese maple,dry_edge,0.433,NV06+LPJG,read off the same line as the oak's
+Japanese maple,shade,4.19,NV06,
+Japanese maple,drought_score,1.77,NV06,
+Japanese maple,wet_soil,1.52,NV06,
+Japanese maple,life,,not found,the median of the others stands in
+Japanese maple,height,15,WIKIJA,4 to 15 m
+Japanese maple,root,,not found,USDA PLANTS lists none
+Date palm,scientific,Phoenix dactylifera,preset,
+Date palm,preset,date-palm,preset,
+Date palm,sown,yes,rule,wild populations are known from Oman
+Date palm,cold_edge,7.4,FAO-DP+USGS,leaves dry at -15 C; lowest night turned into the coldest month (r 0.97)
+Date palm,cold_core,13.6,FAO-DP+USGS,first leaf damage at -6 C turned the same way
+Date palm,warmth_base,18,FAO-DP,flowers only above 18 C
+Date palm,warmth_edge,1000,FAO-DP,day-degrees above 18 C for ripe fruit
+Date palm,dry_edge,0.0,FAO56,wilting
+Date palm,dry_core,0.5,FAO56,stress begins with half the soil's water gone
+Date palm,shade,,not found,taken as fully light-seeking
+Date palm,wet_soil,,not found,
+Date palm,life,100,WIKI,more than 100 years
+Date palm,height,30,WIKI,up to 30 m
+Date palm,root,1.5,FAO56,1.5 to 2.5 m
+Yoshino cherry,scientific,Prunus x yedoensis,preset,
+Yoshino cherry,preset,yoshino-cherry,preset,
+Yoshino cherry,sown,no,rule,a garden hybrid: planted only
+Weeping willow,scientific,Salix babylonica,preset,
+Weeping willow,preset,weeping-willow,preset,
+Weeping willow,sown,no,rule,the weeping form is planted only
+Weeping willow,shade,1.35,NV06,
+Weeping willow,drought_score,1.77,NV06,
+Weeping willow,wet_soil,3.43,NV06,
