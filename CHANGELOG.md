@@ -10,13 +10,13 @@ December 2026 · Against 0.5.0.
 
 [docs/migration-0.6.md](docs/migration-0.6.md) has the full steps.
 
-- **Seeds grow different trees.** Every shipped preset grows a different specimen at the same seed and age. The growth laws changed for all of them and most presets were retuned (#240, #241, #249, #299, #307, #316). Stay on 0.5.0 if you need a particular tree again.
+- **Seeds grow different trees.** Every shipped preset grows a different specimen at the same seed and age. The growth laws changed for all of them and most presets were retuned (#240, #241, #249, #299, #307, #316, #318). Stay on 0.5.0 if you need a particular tree again.
 - **Saved families need old parameters removed (#259, #261, #264).** 78 parameters are gone: everything under `/skeleton` except `seed` and `bias/supernatural`, all of `/radii`, `/shellDepth`, and `/surface/lobes`, `lobeDepth` and `twistRate`. The engine refuses a family that still carries one and names it. Delete them, as the migration guide shows. The new parameters may be left out. `/surface/cambialFluting` and `/surface/spiralGrain` take the place of the three surface parameters.
 - **`PRESETS` no longer lists Ordinary (#271).** Use `ORDINARY` or `presetById("ordinary")`, which still work. `PRESETS[0]` is now a different tree.
 - **Lobed leaves draw as smooth ovals from the npm package (#232).** Lobes and teeth used to be cut into the leaf mesh. The reference renderer and the Unreal plugin now cut them from the leaf parameters while drawing. The leaf mesh itself, and so `telperion/three`, shows the uncut blade, which is most visible on the oak. To cut it yourself, use `foliage.coords` and `foliage.anatomy.outline`.
 
-<!-- 0.6.0: PLACE FOR THE FIVE CHANGES STILL TO COME. Remove this comment when all five are in.
-     phone (#317) · pine (#318) · pushing-moves-branches-not-only-twigs ·
+<!-- 0.6.0: PLACE FOR THE CHANGES STILL TO COME. Remove this comment when all are in.
+     pushing-moves-branches-not-only-twigs ·
      bark-relief-that-is-clean-close-and-lasts-with-distance · flower-stalks-and-cups-in-their-own-colour -->
 
 ### Unreal Engine 5.9 plugin (beta, Linux)
@@ -59,6 +59,7 @@ The first plugin release. `Telperion-0.6.0-UE5.9-Linux.zip` on the GitHub releas
 - **Leaf edges (#232, #289).** `palmate`, `serrationDepth`, `serrationCount` and `marginRoll` under `/element` shape rays, teeth and rolled edges.
 - **Tubular and two-lipped flowers (#281).** `corollaFusion`, `bilateralSymmetry` and `lowerLipScale` under `/bloom`.
 - **Joined forks and roots (#266, #270, #275, #283, #311).** Limbs, fine shoots and main roots meet the wood they grow from without a seam.
+- **Limbs in one piece (#318).** A limb used to be drawn as a row of stepped sleeves where its shoots bend, most visibly on the Scots pine. Each limb is now one smooth piece on 11 of the 12 presets; the date palm had no such steps. Close views no longer drop limbs.
 - **Even spacing on conifer twigs (#297).** Shootlets are spread by twig length and reach the tip.
 
 New parameters that no shipped preset sets are at zero there and change nothing. [docs/parameters.md](docs/parameters.md) lists all of them.
@@ -84,6 +85,7 @@ New parameters that no shipped preset sets are at zero there and change nothing.
 
 ### Studio, library and gift apps
 
+- **Studio on a phone (#317).** The tree has the screen. One bar at the bottom holds the age and opens one sheet at a time, and the tree moves into the space that is left. **Hide** clears it all. On a phone of 390×844 the resting controls cover 16% of the screen, down from 62%.
 - **Export and collision shapes (#222).** Studio exports a `.glb` and shows the fitted collision capsules.
 - **Obstacles and pruning (#223).** Place obstacles, schedule cuts and replay how the tree grows around them.
 - **Links (#236).** Every Studio view has its own address, with Back, Forward and Share.

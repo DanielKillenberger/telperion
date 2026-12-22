@@ -1,7 +1,7 @@
 //! The wood surfaced on the device against the CPU reference at the same
 //! view and error (fn-208, host decision 5): the same clusters drawn, the
 //! same counts, and every vertex where the reference puts it.
-use telperion_core::{pipeline::executor, presets::Preset, surface::Curve};
+use telperion_core::{math::Vec3, pipeline::executor, presets::Preset, surface::Curve};
 use telperion_render::{
     curve_viewer, hero_pose, render, Camera, Renderer, GROUND_REACH, STILL_FORMAT,
 };
@@ -142,10 +142,11 @@ fn compare(
     format!("{gpu}; gap {gap:.2e} m, cosine {cosine:.6}{boundary}")
 }
 
-/// The device's wood is the reference's at the hero view and close in, for
-/// a preset of round wood and the palm's shaped cells. The close view's first
-/// frame may pass the capacity the hero sized and draw at the finest scale
-/// that fits; the next frame has the room (`src/curve/feedback.rs`, fn-258).
+/// The device's wood is the reference's at the hero view, close in, and from
+/// inside the crown with wood behind the eye, for a preset of round wood and
+/// the palm's shaped cells. A nearer view's first frame may pass the capacity
+/// the hero sized and draw at the finest scale that fits; the next frame has
+/// the room (`src/curve/feedback.rs`, fn-258).
 #[test]
 fn the_device_surfaces_the_wood_the_cpu_reference_does() {
     let Some(gpu) = gpu() else { return };
@@ -155,8 +156,8 @@ fn the_device_surfaces_the_wood_the_cpu_reference_does() {
         renderer.submit(&mesh).unwrap();
         let aspect = f64::from(SIZE.0) / f64::from(SIZE.1);
         let hero = hero_pose(mesh.bounds, aspect, GROUND_REACH);
-        let close = Camera {
-            position: hero.target + (hero.position - hero.target) * 0.15,
+        let nearer = |share: f64| Camera {
+            position: hero.target + (hero.position - hero.target) * share,
             ..hero
         };
         render(&mut renderer, &hero, SIZE.0, SIZE.1).unwrap();
@@ -167,23 +168,63 @@ fn the_device_surfaces_the_wood_the_cpu_reference_does() {
             "{id} hero: scale {}, demand {:?}: {found}",
             report.scale, report.demand
         );
-        render(&mut renderer, &close, SIZE.0, SIZE.1).unwrap();
-        let first = renderer.curve_report().unwrap();
+        let wide = Camera {
+            field_of_view: 90.0,
+            ..nearer(0.05)
+        };
+        // Wide enough that its corner, not the half, sets the depth share.
+        let wide_size = (SIZE.1 * 2, SIZE.1);
+        for (view, camera, size) in [
+            ("close", nearer(0.15), SIZE),
+            ("inside", nearer(0.05), SIZE),
+            ("inside, wide", wide, wide_size),
+        ] {
+            render(&mut renderer, &camera, size.0, size.1).unwrap();
+            let first = renderer.curve_report().unwrap();
+            assert!(
+                [1.0, 2.0, 4.0, 8.0].contains(&first.scale),
+                "{id} {view}: the first frame drew at no scale `choose` returns: {first:?}"
+            );
+            println!(
+                "{id} {view}, first frame: scale {}, overrun {}, budget {:?}, demand {:?}",
+                first.scale, first.overrun, first.budget, first.demand
+            );
+            render(&mut renderer, &camera, size.0, size.1).unwrap();
+            let report = renderer.curve_report().unwrap();
+            assert_eq!(report.overrun, 0, "{id} {view}, next frame: over budget");
+            let found = compare(&renderer, &curve, &camera, size, report.scale);
+            println!(
+                "{id} {view}, next frame: scale {}, demand {:?}: {found}",
+                report.scale, report.demand
+            );
+        }
+    }
+}
+
+/// Wood in view is drawn for its own depth to the frame's very corner, at
+/// the narrowest and the widest field a shot takes.
+#[test]
+fn wood_in_the_frames_corner_keeps_its_own_depth() {
+    for (field_of_view, size) in [
+        (10.0, (1920, 1080)),
+        (38.0, (1920, 1080)),
+        (90.0, (2400, 1000)),
+    ] {
+        let camera = Camera {
+            position: Vec3::ZERO,
+            target: Vec3::new(0.0, 0.0, -1.0),
+            field_of_view,
+            near: 0.02,
+            far: 500.0,
+        };
+        let viewer = curve_viewer(&camera, size);
+        let up = (field_of_view.to_radians() / 2.0).tan() * 0.999;
+        let side = up * f64::from(size.0) / f64::from(size.1);
+        let corner = Vec3::new(side, up, -1.0) * 3.0;
+        let (asked, own) = (viewer.pixels_at(corner), viewer.pixels_per_metre / 3.0);
         assert!(
-            [1.0, 2.0, 4.0, 8.0].contains(&first.scale),
-            "{id} close: the first frame drew at no scale `choose` returns: {first:?}"
-        );
-        println!(
-            "{id} close, first frame: scale {}, overrun {}, budget {:?}, demand {:?}",
-            first.scale, first.overrun, first.budget, first.demand
-        );
-        render(&mut renderer, &close, SIZE.0, SIZE.1).unwrap();
-        let report = renderer.curve_report().unwrap();
-        assert_eq!(report.overrun, 0, "{id} close, next frame: over budget");
-        let found = compare(&renderer, &curve, &close, SIZE, report.scale);
-        println!(
-            "{id} close, next frame: scale {}, demand {:?}: {found}",
-            report.scale, report.demand
+            (asked / own - 1.0).abs() < 1e-9,
+            "{field_of_view}°: {asked}, not {own}"
         );
     }
 }

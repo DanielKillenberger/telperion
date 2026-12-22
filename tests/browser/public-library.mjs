@@ -21,7 +21,7 @@ try {
   await page.getByLabel("Common name").fill(name);
   await page.getByLabel("Author handle").fill("@studio");
   await page.getByLabel("Licence").fill("CC0");
-  await page.getByLabel("Research notes").fill("Measured in June");
+  await dialog.getByLabel("Research notes").fill("Measured in June");
   await page.setViewportSize({ width: 390, height: 844 });
   await dialog.getByRole("button", { name: "Publish to Library" }).click();
   const link = await page.getByLabel("Public link").inputValue();
@@ -30,8 +30,8 @@ try {
   await page.getByText("Link copied.").waitFor();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), link);
   await page.goto(link, { waitUntil: "domcontentloaded" });
-  await page.locator(".summary strong").filter({hasText: name}).waitFor();
-  await click("Show panel");
+  await page.locator(".phone-name strong").filter({hasText: name}).waitFor();
+  await click("Edit");
   await page.getByText(name + " · @studio · CC0").click();
   await page.getByText("Measured in June").waitFor();
   await click("Browse Library");

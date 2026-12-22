@@ -638,7 +638,8 @@ impl CurveGpu {
         let s = self.shape;
         c[32..36].copy_from_slice(&[f(ERROR), s[0].to_bits(), s[1].to_bits(), s[2].to_bits()]);
         let culling = u32::from(v.planes.is_some());
-        c[36..40].copy_from_slice(&[0, u32::from(v.orthographic), culling, self.count]);
+        let share = f(v.depth_share());
+        c[36..40].copy_from_slice(&[share, u32::from(v.orthographic), culling, self.count]);
         let b = t.budget;
         c[40..44].copy_from_slice(&[b.vertices, b.tube_indices, b.ribbon_indices, b.rings]);
         let groups = self.count.div_ceil(256).max(1);

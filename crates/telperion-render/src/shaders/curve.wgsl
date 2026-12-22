@@ -19,7 +19,7 @@ struct Config {
     cambial_fluting: f32,
     spiral_grain: f32,
     height: f32,
-    _pad_seed: u32,
+    depth_share: f32,      // `Viewer::depth_share`
     orthographic: u32,
     culling: u32,
     clusters: u32,

@@ -183,28 +183,3 @@
   color: #dbe6e0;
   overflow-wrap: anywhere;
 }
-
-@media (max-width: 960px) {
-  .gd input.cp-swatch {
-    width: 38px;
-    height: 36px;
-    padding: 4px;
-  }
-
-  .gd input.cp-hex {
-    width: 84px;
-    height: 36px;
-    font-size: 14px;
-  }
-
-  .gd button.cp-clear,
-  .gd button.cp-set {
-    min-height: 36px;
-    padding: 6px 10px;
-  }
-
-  .gd button.cp-invert {
-    min-height: 30px;
-    padding: 4px 9px;
-  }
-}

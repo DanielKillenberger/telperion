@@ -1,0 +1,35 @@
+---
+id: the-local-gate-runs-the-two-ci-checks-that-stopped-317-and
+title: The local gate runs the two CI checks that stopped 317 and 318
+after: [checks-that-name-every-fault-at-once-and-say-what-they-need]
+---
+
+## Goal
+
+A pull request that passed `scripts/gate.py` does not fail on GitHub for a check the gate never ran. On 22 and 23 Dec 2026 this happened twice: #317 failed in the `bindings` job's Studio export check, #318 in the C++ harness of the `ffi` job. The first cost 25 minutes (phone friction report, entry 7).
+
+No product behaviour, budget or accepted value changes.
+
+## Acceptance Criteria
+
+- **R1:** The gate runs `tests.yml`'s C++ harness commands (build `telperion-ffi`, compile `ffi_smoke.cpp`, run it) when the commit can affect them, decided by the same keys and receipts as its other suites.
+- **R2:** The gate runs the Studio export check with `tests.yml`'s commands when `apps/studio/`, `packages/render/` or what that check reads changes, under the same keys and receipts.
+- **R3:** Both run outside the test run's 1,560 s budget. Their cost, cold and warm, is measured and stated in `AGENTS.md` beside the package check and the core without geometry. A missing tool fails the gate by name.
+- **R4:** Each is proven able to fail the gate, by a fault made on purpose and then restored.
+- **R5:** `docs/gpu-tests.md` states the measured memory of a Studio browser run (near 2 GB) and to declare `telperion-heavy 3` for it. On 22 Dec runs declared at 8 GB waited more than 40 minutes in all.
+
+## Boundaries
+
+- No new framework and no copy of CI's commands that can drift unnoticed: follow how the gate already shares the package check.
+- `tests/browser/public-library.mjs` belongs to `anyone-can-add-their-own-tree-to-the-library`.
+- A way to cancel one queued job belongs to the owner's own `telperion-heavy` script, outside this repository.
+
+## Decision Context
+
+- Set by the host under AGENTS.md, "Friction reports": the cause is named, the remedy changes no product behaviour.
+- Checked on master 3786ef377: `gate.py` names neither check; `tests.yml` lines 198 to 217 hold the harness and line 338 the export check. Not checked: the cost of either on the owner's machine.
+- The gate's test run took 1,521 s of its 1,560 s on a busy machine for #317. That budget is not changed here.
+
+## Open Questions
+
+None.

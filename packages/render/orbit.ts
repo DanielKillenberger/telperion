@@ -31,6 +31,10 @@ export interface Orbit {
   /** How near and how far this subject may be looked at from. */
   readonly closest: number;
   readonly furthest: number;
+  /** What the pose this started from was fitted for: the subject's half
+   *  extents across and up the picture, in any one unit, and the canvas it
+   *  filled then, in CSS pixels. */
+  readonly fitted?: { readonly across: number; readonly up: number; readonly width: number; readonly height: number };
 }
 
 /** A full turn across eight hundred pixels of drag: a whole circuit of

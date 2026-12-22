@@ -1746,6 +1746,30 @@
     "reason": "Bounded slice scan over sorted `attachments` entries belonging to parent segment `i`; sets no cap (basitony-multistem)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . 01 )",
+    "classification": "numeric",
+    "reason": "A side bud at its shoot's foot still stands off the foot, so the station it makes is not the foot's own node."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . 01 )",
+    "classification": "numeric",
+    "reason": "A basal stem's collar station stays above node 0, so the run picker does not take the stem for a second trunk."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Unit-interval [0, 1] share of its bearer at which a basal or tip shoot stands while the bearer elongates in spring."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( side_seat ( pose , b , i ) . unwrap_or ( 1 . 0 ) )",
+    "classification": "algorithm",
+    "reason": "The furthest living bud on a shoot whose tip died: the wood ends where it stands. A maximum over buds, no cap."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/damage.rs",
     "site": ". clamp ( 0 . 0 , * reserve )",
     "classification": "numeric",
@@ -6622,6 +6646,24 @@
     "site": "for _ in 0 . . 3 {",
     "classification": "algorithm",
     "reason": "Fixed 3-iteration fixed-point inversion of ellipse arc-length re-parameterization back to meridian angle; never limits tree growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Unit-interval [0, 1] share along a stretch of its nearest point to the eye."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". min ( 0 . 5 )",
+    "classification": "algorithm",
+    "reason": "That share is the frustum's corner's, or half where the view is narrower. It limits drawing detail, never the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Positive squared-length denominator guard for a stretch of no length."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",

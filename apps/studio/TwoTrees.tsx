@@ -4,6 +4,7 @@ import type { SceneRow } from "@telperion/render";
 import type { Stage } from "@telperion/render/rust-stage";
 import { Icon } from "./Dock";
 import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
+import { BarButtons, PhoneFoot, PhoneTop, Sheet, type BarButton, type Phone } from "./Phone";
 import { buildBreadcrumbs } from "./router";
 import {
   FEATURED, SPEEDS, TWILIGHT, cycleOf, familyOf, openingSeconds, phaseAt, presetOf, valueText, wrap, type Cycle,
@@ -132,6 +133,36 @@ export function useTwoTrees(
   };
 }
 
+function PairTrees({ two, choose }: { two: TwoTrees; choose(side: 0 | 1, id: string): void }) {
+  return <>{(["Left tree", "Right tree"] as const).map((label, side) => <label key={label}>{label}
+    <select value={two.asked![side]} disabled={two.status !== null} onChange={event => choose(side as 0 | 1, event.target.value)}>
+      {PRESETS.map(tree => <option key={tree.id} value={tree.id}>{tree.name}</option>)}
+    </select>
+  </label>)}</>;
+}
+
+function Zoom({ stage }: { stage: Stage }) {
+  return <div className="zoom line" role="group" aria-label="Zoom">
+    <button aria-label="Zoom out" onClick={() => stage.zoom(2)}>−</button>
+    <button aria-label="Zoom in" onClick={() => stage.zoom(-2)}>+</button>
+  </div>;
+}
+
+/** The pair's top row on a phone: the way back, the two names, and Hide. */
+export function PairTop({ phone, two, frozen, onLeave }: {
+  phone: Phone; two: TwoTrees; frozen: boolean; onLeave(): void;
+}) {
+  return <PhoneTop phone={phone}>
+    <button className="glass phone-menu" aria-label="Back to Studio" disabled={two.status !== null} onClick={onLeave}>
+      <Icon name="back"/>
+    </button>
+    <div className="glass phone-name">
+      <strong>{two.shown!.map(id => presetOf(id).name).join(" & ")}</strong>
+      <span role="status">{two.status ?? (frozen ? "LOD frozen" : "Two Trees")}</span>
+    </div>
+  </PhoneTop>;
+}
+
 /** The pair's top row: the way back, which trees, and the camera. */
 export function PairBar({
   two,
@@ -168,18 +199,11 @@ export function PairBar({
     <details className="choose">
       <summary>Choose trees</summary>
       <div className="glass">
-        {(["Left tree", "Right tree"] as const).map((label, side) => <label key={label}>{label}
-          <select value={asked[side]} disabled={busy} onChange={event => choose(side as 0 | 1, event.target.value)}>
-            {PRESETS.map(tree => <option key={tree.id} value={tree.id}>{tree.name}</option>)}
-          </select>
-        </label>)}
+        <PairTrees two={two} choose={choose}/>
       </div>
     </details>
     <ShareButton onBeforeCopy={onBeforeCopy} />
-    <div className="zoom line" role="group" aria-label="Zoom">
-      <button aria-label="Zoom out" onClick={() => stage.zoom(2)}>−</button>
-      <button aria-label="Zoom in" onClick={() => stage.zoom(-2)}>+</button>
-    </div>
+    <Zoom stage={stage}/>
     <button onClick={() => stage.frame()}><Icon name="frame"/>Frame both</button>
   </header>;
 }
@@ -188,10 +212,12 @@ export function PairBar({
  *  instant, change its speed. `listen` is where the stage's frame
  *  callback reports the time, so the scrubber follows playback by
  *  writing two elements and never by re-rendering the Studio. */
-export function LightCycle({ stage, cycle, listen }: {
+export function LightCycle({ stage, cycle, listen, phone }: {
   stage: Stage;
   cycle: Cycle | null;
   listen: MutableRefObject<((seconds: number) => void) | null>;
+  /** On a phone, its bar and sheets, with the pair's other controls. */
+  phone?: { at: Phone; two: TwoTrees; onChoose(side: 0 | 1, id: string): void; onStudio(): void; onBeforeCopy(): void };
 }) {
   const range = useRef<HTMLInputElement>(null);
   const clock = useRef<HTMLOutputElement>(null);
@@ -225,11 +251,8 @@ export function LightCycle({ stage, cycle, listen }: {
     setPlaying(stage.playback()?.playing ?? false);
     show(stage.playback()?.seconds ?? 0, true);
     return () => { listen.current = null; };
-  }, [show, stage, listen]);
-
-  if (cycle === null) return <section className="cycle glass" aria-label="Light cycle">
-    <p>Neither tree carries a light that moves.</p>
-  </section>;
+    // The phone's bar and the wide strip each write to their own slider.
+  }, [show, stage, listen, !phone]);
 
   const run = (next: boolean) => {
     stage.setPlayback({ playing: next });
@@ -238,24 +261,53 @@ export function LightCycle({ stage, cycle, listen }: {
   };
   /* A seek holds: the instant asked for stays up to be looked at. */
   const seek = (seconds: number) => { run(false); stage.setTime(seconds); show(seconds, true); };
+  const still = <p>Neither tree carries a light that moves.</p>;
+  const play = <button className="accent" aria-label={playing ? "Pause the light cycle" : "Play the light cycle"}
+    onClick={() => run(!playing)}><Icon name={playing ? "pause" : "play"}/></button>;
+  const now = <span>{phase && <>{phase} · </>}<output ref={clock}/></span>;
+  const scrub = cycle && <input ref={range} type="range" aria-label="Light cycle position" min={0} max={cycle.period} step={0.01}
+    defaultValue={0} onChange={event => seek(event.target.valueAsNumber)}/>;
+  const rate = <select aria-label="Playback speed" value={speed} onChange={event => {
+    const next = Number(event.target.value);
+    stage.setPlayback({ speed: next });
+    setSpeed(next);
+  }}>{SPEEDS.map(value => <option key={value} value={value}>{value}×</option>)}</select>;
+  const phases = cycle && cycle.checkpoints.length > 0 && <div className="phases" role="group" aria-label="Jump to a phase">
+    {cycle.checkpoints.map(point => <button key={point.name} aria-label={point.name} aria-current={phase === point.name}
+      onClick={() => { seek(point.seconds); say(point.name); }}>{point.label}</button>)}
+  </div>;
+  const aloud = <span className="said" role="status">{said}</span>;
+
+  if (phone) {
+    const { at, two, onChoose, onStudio, onBeforeCopy } = phone;
+    const buttons: BarButton[] = [
+      { opens: "trees", label: "Trees", icon: "leaf" },
+      { opens: "view", label: "View", icon: "frame" },
+    ];
+    if (cycle) buttons.unshift({ opens: "light", label: "Light", icon: "sun" });
+    const sheet = at.sheet === "light" && cycle ? <Sheet key="light" title="Light cycle" onClose={at.close}>
+      {phases}<label className="line speed">Speed {rate}</label></Sheet>
+      : at.sheet === "trees" ? <Sheet key="trees" title="Trees" onClose={at.close}>
+        <PairTrees two={two} choose={onChoose}/><button onClick={onStudio}>One tree in Studio</button></Sheet>
+      : at.sheet === "view" ? <Sheet key="view" title="View" onClose={at.close}><div className="line">
+        <button onClick={() => stage.frame()}><Icon name="frame"/>Frame both</button><Zoom stage={stage}/></div></Sheet>
+      : null;
+    return <PhoneFoot label="Light cycle" sheet={sheet}>
+      {cycle ? <div className="phone-cycle">{play}<div>{now}{scrub}</div></div> : still}
+      <BarButtons phone={at} buttons={buttons}><ShareButton onBeforeCopy={onBeforeCopy}/></BarButtons>
+      {aloud}
+    </PhoneFoot>;
+  }
+  if (cycle === null) return <section className="cycle glass" aria-label="Light cycle">{still}</section>;
   return <section className="cycle glass" aria-label="Light cycle">
-    <button className="accent" aria-label={playing ? "Pause the light cycle" : "Play the light cycle"}
-      onClick={() => run(!playing)}><Icon name={playing ? "pause" : "play"}/></button>
+    {play}
     <div className="now">
       <strong>Light Cycle</strong>
-      <span>{phase && <>{phase} · </>}<output ref={clock}/></span>
+      {now}
     </div>
-    <input ref={range} type="range" aria-label="Light cycle position" min={0} max={cycle.period} step={0.01}
-      defaultValue={0} onChange={event => seek(event.target.valueAsNumber)}/>
-    <select aria-label="Playback speed" value={speed} onChange={event => {
-      const next = Number(event.target.value);
-      stage.setPlayback({ speed: next });
-      setSpeed(next);
-    }}>{SPEEDS.map(value => <option key={value} value={value}>{value}×</option>)}</select>
-    {cycle.checkpoints.length > 0 && <div className="phases" role="group" aria-label="Jump to a phase">
-      {cycle.checkpoints.map(point => <button key={point.name} aria-label={point.name} aria-current={phase === point.name}
-        onClick={() => { seek(point.seconds); say(point.name); }}>{point.label}</button>)}
-    </div>}
-    <span className="said" role="status">{said}</span>
+    {scrub}
+    {rate}
+    {phases}
+    {aloud}
   </section>;
 }

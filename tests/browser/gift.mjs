@@ -96,6 +96,7 @@ async function inStudio(browser, url, mobile) {
   await focus.click();
   await page.waitForTimeout(1200);
   await shot(page, prefix + '-studio-carving');
+  if (mobile) await page.getByRole('button', { name: 'Light', exact: true }).click();
   await page.getByRole('button', { name: 'Low sun', exact: true }).click();
   await page.waitForTimeout(900);
   await shot(page, prefix + '-studio-low-sun');

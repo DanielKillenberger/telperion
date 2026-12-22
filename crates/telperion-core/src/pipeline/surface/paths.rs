@@ -281,3 +281,49 @@ fn adjacent_structural_spray_seats_have_independent_tangents() {
     assert!(!buried(2) && buried(3));
     assert!(paths.straight_edges(1, 2)(1));
 }
+
+/// A limb is one run for as far as its wood goes: none stops at a leftover
+/// of its own shoot while wood at least half as stout leaves the same joint
+/// on a run of its own, which draws a cap and a new socket mid-limb.
+#[cfg(test)]
+#[test]
+fn a_limb_is_one_run_to_the_end_of_its_wood() {
+    use crate::{pipeline, presets, presets::Preset};
+    let mut cut = Vec::new();
+    for &(_, id, _, _) in presets::CATALOGUE {
+        for seed in [1, 42] {
+            let mut f = Preset::from_id(id).unwrap().parameters();
+            f.skeleton.seed = seed;
+            let built = pipeline::build(&f, pipeline::Request::default()).unwrap();
+            let tree = &built.skeleton.tree;
+            let paths = paths_with(tree, false).unwrap();
+            let wood = |i: usize| tree.nodes[i].kind != NodeKind::Twig && !tree.in_clothing(i);
+            let mut bears = vec![false; tree.nodes.len()];
+            for node in &tree.nodes[1..] {
+                bears[node.parent.unwrap() as usize] = true;
+            }
+            let mut stubs = 0;
+            for run in &paths.runs {
+                let end = paths.nodes[run.end - 1];
+                let r = tree.nodes[end].radius;
+                // A side branch of one edge starts at the joint, not through it.
+                let through = run.end - run.start > 2;
+                if !through || !wood(end) || r < 0.01 * f.supernatural.scale {
+                    continue;
+                }
+                let carried_on = (1..tree.nodes.len()).any(|i| {
+                    i != end
+                        && tree.nodes[i].parent == tree.nodes[end].parent
+                        && bears[i]
+                        && wood(i)
+                        && tree.nodes[i].start_radius >= 0.5 * r
+                });
+                stubs += usize::from(!bears[end] && carried_on);
+            }
+            if stubs > 0 {
+                cut.push((id, seed, stubs));
+            }
+        }
+    }
+    assert!(cut.is_empty(), "limbs cut mid-way: {cut:?}");
+}

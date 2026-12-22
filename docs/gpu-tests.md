@@ -91,6 +91,12 @@ GPU process can take WebGPU away until a reboot (fn-235).
   trees on a WebGPU device in a worker. `npm run rust:test:wasm`
   (`scripts/test-wasm.mjs`) runs it, only in a browser that has WebGPU,
   and no CI job runs it: CI has no GPU runner.
+- **The Studio's phone layout needs no GPU; its pictures do.**
+  `BROWSER_URL=<npm run dev> node tests/browser/studio-phone.mjs` opens every
+  sheet at 390, 375 and 320 px and on its side, and checks sizes, overlaps, the
+  keyboard, the notch and the free part the stage is told. `PHONE_GPU=1` draws
+  the tree and adds the Two Trees and the export; `PHONE_SHOTS=<dir>` saves the
+  pictures and `PHONE_ONLY=390` keeps a run to one screen. No CI job runs it.
 
 ## Live harness proof
 

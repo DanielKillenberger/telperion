@@ -48,7 +48,29 @@ export function useLimbPoke(stage: RefObject<Stage | null>, unavailable: string,
   return { events, escape, enabled, hint, overlay, select, drawer, unavailable };
 }
 
-export function LimbPoke({ tool, extra }: { tool: ReturnType<typeof useLimbPoke>; extra?: ReactNode }) {
+export function PokeModes({ tool }: { tool: ReturnType<typeof useLimbPoke> }) {
+  const { enabled, unavailable } = tool;
+  return <div className="glass poke-modes" role="group" aria-label="Drag on the tree">
+    <button aria-pressed={!enabled} onClick={() => tool.select(false)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M5 8C-2 12 4 18 12 18S26 12 19 8Q15 6 9 6m3-3L9 6l3 3"/>
+      </svg>Orbit
+    </button>
+    <button aria-pressed={enabled} disabled={!!unavailable} title={unavailable || undefined}
+      onClick={() => tool.select(true)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M8 21 3 14q-1-3 2-2l3 3V6a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v3-1a1.5 1.5 0 0 1 3 0v2q3-2 3 1v3l-2 4Z M14 5q1-4 7-4-1 5-7 4Z"/>
+      </svg>Push branches
+    </button>
+  </div>;
+}
+
+/** The brush's halo and hint, with the modes beside the tree unless they
+ *  stand elsewhere (`apart`: a phone's sheet). */
+export function LimbPoke({ tool, extra, apart = false }: {
+  tool: ReturnType<typeof useLimbPoke>; extra?: ReactNode; apart?: boolean;
+}) {
   const { enabled, hint, drawer, unavailable } = tool;
   if (drawer) return null;
   return <>
@@ -61,20 +83,7 @@ export function LimbPoke({ tool, extra }: { tool: ReturnType<typeof useLimbPoke>
       <circle r="49" fill="url(#poke-fill)" stroke="#ebffc4" strokeWidth="1.5" vectorEffect="non-scaling-stroke"/>
     </svg>
     <div className="gd-canvas-tools">
-      <div className="glass poke-modes" role="group" aria-label="Drag on the tree">
-        <button aria-pressed={!enabled} onClick={() => tool.select(false)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M5 8C-2 12 4 18 12 18S26 12 19 8Q15 6 9 6m3-3L9 6l3 3"/>
-          </svg>Orbit
-        </button>
-        <button aria-pressed={enabled} disabled={!!unavailable} title={unavailable || undefined}
-          onClick={() => tool.select(true)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8 21 3 14q-1-3 2-2l3 3V6a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v3-1a1.5 1.5 0 0 1 3 0v2q3-2 3 1v3l-2 4Z M14 5q1-4 7-4-1 5-7 4Z"/>
-          </svg>Push branches
-        </button>
-      </div>
+      {!apart && <PokeModes tool={tool}/>}
       {extra}
       <span role="status" className={enabled && hint ? "glass poke-hint" : "poke-status"}>
         {unavailable || (!enabled ? "Drag to orbit" : hint === "reframe" ?
