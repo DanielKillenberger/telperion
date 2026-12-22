@@ -22,6 +22,8 @@ const SEEDS: u32 = 12;
 const SHELL: f64 = 1.0;
 /// Part of the ground that round crowns cover when no more fit between them.
 const PACKED: f32 = 0.55;
+/// Thinner woods than this keep the room of one this thin, and lose trees by chance.
+const THINNEST: f32 = 0.05;
 /// Trees beyond the edge are worked out this far, metres, so that the edge
 /// changes nothing inside it.
 const MARGIN: f64 = 80.0;
@@ -49,6 +51,8 @@ pub struct Tree {
     pub thrives: f32,
     /// Radius of the ground it keeps for itself.
     room: f32,
+    /// False where a thin wood leaves that ground empty.
+    stands: bool,
 }
 
 /// A square of ground, `wide` metres a side, around the direction `up`.
@@ -138,7 +142,8 @@ fn grown(
         tall,
         crown,
         thrives: species[kind].suits(&here.site),
-        room: crown * (PACKED / here.forest.cover).sqrt(),
+        room: crown * (PACKED / here.forest.cover.max(THINNEST)).sqrt(),
+        stands: draw(13) * THINNEST < here.forest.cover,
     })
 }
 
@@ -237,7 +242,7 @@ pub fn trees(square: &Square, species: &[Species], sizes: &Sizes) -> Vec<Tree> {
         Some(tree)
     });
     let mut out = spaced(found.into_iter().flatten().collect());
-    out.retain(|t| t.east.abs() <= half && t.north.abs() <= half);
+    out.retain(|t| t.stands && t.east.abs() <= half && t.north.abs() <= half);
     out
 }
 

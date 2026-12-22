@@ -1,0 +1,34 @@
+none of ours fits on 18.6% of the planet
+winterless and wet, 10.0%: Metrosideros excelsa 13%; Agathis australis 12%; Ravenala madagascariensis 12%; Syagrus romanzoffiana 11%; Erythrina crista-galli 9%; Ficus macrophylla 9%; Ceiba speciosa 9%; Banksia marginata 5%; Hesperocyparis macrocarpa 4%; Wollemia nobilis 4%
+winterless and half dry, 3.7%: Jacaranda mimosifolia 40%; Hesperocyparis macrocarpa 39%; Sequoia sempervirens 29%; Olea europaea 25%; Eucalyptus globulus 20%; Banksia marginata 19%; Vachellia xanthophloea 18%; Pinus pinea 17%; Quercus suber 15%; Ceratonia siliqua 14%
+mild winters, wet, 1.4%: Metrosideros excelsa 13%; Agathis australis 13%; Hesperocyparis macrocarpa 12%; Sequoia sempervirens 10%; Banksia marginata 7%; Eucalyptus globulus 7%; Cedrus deodara 5%; Acacia dealbata 5%; Quercus suber 5%; Ficus macrophylla 3%
+mild winters, half dry, 1.6%: Tamarix gallica 37%; Acacia dealbata 36%; Eucalyptus globulus 36%; Sequoia sempervirens 32%; Banksia marginata 32%; Pinus halepensis 31%; Quercus suber 27%; Ceratonia siliqua 26%; Cedrus atlantica 23%; Quercus ilex 23%
+cool and half dry, 1.2%: Pinus longaeva 31%; Picea pungens 21%; Cedrus atlantica 17%; Pinus ponderosa 14%; Yucca brevifolia 8%; Pseudotsuga menziesii 8%; Aesculus hippocastanum 7%; Tamarix gallica 4%; Larix decidua 4%; Pinus cembra 3%
+cold winters, 0.8%: Picea pungens 9%; Pinus longaeva 7%; Abies nordmanniana 7%; Pinus cembra 4%; Pinus ponderosa 3%; Abies lasiocarpa 3%
+some library tree fits on 46% of that
+1 Hesperocyparis macrocarpa +13%, left 87%
+2 Syagrus romanzoffiana +7%, left 80%
+3 Jacaranda mimosifolia +6%, left 74%
+4 Metrosideros excelsa +4%, left 70%
+5 Tamarix gallica +4%, left 66%
+6 Pinus longaeva +2%, left 64%
+7 Ravenala madagascariensis +2%, left 62%
+8 Colophospermum mopane +1%, left 61%
+
+All rain above 1,500 mm counted alike:
+none of ours fits on 18.6% of the planet
+winterless and wet, 10.0%: Ravenala madagascariensis 52%; Metrosideros excelsa 51%; Syagrus romanzoffiana 50%; Agathis australis 47%; Erythrina crista-galli 44%; Ceiba speciosa 41%; Ficus macrophylla 36%; Bismarckia nobilis 23%; Tamarindus indica 16%; Wollemia nobilis 15%
+winterless and half dry, 3.7%: Jacaranda mimosifolia 40%; Hesperocyparis macrocarpa 39%; Sequoia sempervirens 29%; Olea europaea 25%; Eucalyptus globulus 20%; Banksia marginata 19%; Vachellia xanthophloea 18%; Pinus pinea 17%; Quercus suber 15%; Ceratonia siliqua 14%
+mild winters, wet, 1.4%: Agathis australis 40%; Metrosideros excelsa 39%; Hesperocyparis macrocarpa 38%; Sequoia sempervirens 38%; Banksia marginata 30%; Eucalyptus globulus 28%; Picea sitchensis 26%; Quercus suber 20%; Tsuga heterophylla 19%; Thuja plicata 11%
+mild winters, half dry, 1.6%: Tamarix gallica 37%; Acacia dealbata 36%; Eucalyptus globulus 36%; Sequoia sempervirens 32%; Banksia marginata 32%; Pinus halepensis 31%; Quercus suber 27%; Ceratonia siliqua 26%; Cedrus atlantica 23%; Quercus ilex 23%
+cool and half dry, 1.2%: Pinus longaeva 31%; Picea pungens 21%; Cedrus atlantica 17%; Pinus ponderosa 14%; Yucca brevifolia 8%; Pseudotsuga menziesii 8%; Aesculus hippocastanum 7%; Tamarix gallica 4%; Pinus cembra 4%; Larix decidua 4%
+cold winters, 0.8%: Picea pungens 9%; Pinus longaeva 7%; Abies nordmanniana 7%; Pinus cembra 4%; Pinus ponderosa 3%; Abies lasiocarpa 3%
+some library tree fits on 84% of that
+1 Metrosideros excelsa +31%, left 69%
+2 Syagrus romanzoffiana +20%, left 49%
+3 Hesperocyparis macrocarpa +12%, left 37%
+4 Jacaranda mimosifolia +6%, left 31%
+5 Tamarix gallica +4%, left 28%
+6 Pinus longaeva +2%, left 26%
+7 Vachellia xanthophloea +2%, left 24%
+8 Cedrus deodara +1%, left 23%

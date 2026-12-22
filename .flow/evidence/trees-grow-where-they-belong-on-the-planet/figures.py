@@ -4,6 +4,7 @@
     ... climate raw/planet.bin climate.png
     ... range raw/range.bin SOUTH NORTH WEST EAST mountain-range.png
     ... square raw/square-kilometre.csv raw/square-ground.bin square-kilometre.png
+    ... square raw/tree-line.csv raw/tree-line-ground.bin tree-line.png "A square kilometre at the tree line"
     ... line raw/line.bin KILOMETRES mountain.png
 """
 import csv
@@ -239,7 +240,7 @@ def range_(source, south, north, west, east, target):
     save(fig, target)
 
 
-def square(trees, ground, target):
+def square(trees, ground, target, name="One square kilometre, tree by tree"):
     by_preset = {n.lower().replace(" ", "-"): n for n in TREES}
     rows = list(csv.DictReader(open(trees)))
     rows.sort(key=lambda t: float(t["height m"]))
@@ -260,7 +261,7 @@ def square(trees, ground, target):
     ax.set_xlim(-half, half), ax.set_ylim(-half, half)
     ax.axis("off")
     count = {n: sum(by_preset[t["preset"]] == n for t in rows) for n in TREES}
-    title(fig, "One square kilometre, tree by tree", f"{len(rows):,} trees, each circle one crown at its true width. North is up.")
+    title(fig, name, f"{len(rows):,} trees, each circle one crown at its true width. North is up.")
     marks = [Patch(facecolor=TREES[n], edgecolor="#888888", linewidth=0.5, label=f"{n}: {c:,}") for n, c in count.items() if c]
     marks += [Patch(facecolor="#e4dccb", edgecolor="#888888", linewidth=0.5, label="Open ground")]
     marks += [Line2D([], [], color=INK, lw=0.8, label="Height, every 50 m")]

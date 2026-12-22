@@ -19,3 +19,27 @@ The command guard refused one call that wrote several files at once from the she
 ## 22 Dec 2026, no drawing library
 
 The system Python has no numpy or matplotlib. `uv run --with matplotlib` works and leaves nothing installed.
+
+## 22 Dec 2026, a memory cap met by surprise
+
+The first planet map was killed at 4 GB, because coarse ground pieces were kept for ever. Cost: one lost run and a fix, about 10 minutes. It now fits 3 GB. A run's first try on a small window would have shown it.
+
+## 22 Dec 2026, a map asked for far too finely
+
+One planet map was started eight times finer than needed and ran ten minutes with no sign of progress. Cost: 10 minutes. The map command should say how far it is.
+
+## 22 Dec 2026, maps drawn east for west
+
+The maps were mirrored from the start, and so were the first pictures sent to the host. It showed only when the square kilometre had pine downhill and the range map had it uphill. Cost: about 15 minutes and one full redraw. A test now checks which way east is.
+
+## 22 Dec 2026, a list that did not end
+
+At the tree line the thinnest woods asked for hundreds of metres of room a tree, and the search for neighbours ran for minutes. Cost: 4 minutes. Room is now bounded, and the thinnest woods lose trees by chance.
+
+## 22 Dec 2026, deep pages of a public service
+
+GBIF answers slowly when asked for its 80,000th record. The first fetch stood still for 4 minutes. Asking twelve small areas instead took 8 minutes for 130 species.
+
+## 22 Dec 2026, the command guard again
+
+It refused removing a cache folder and taking one file from another branch. Cost: 3 rewrites. Both were done another way: the folder was left alone, the file edited by hand.

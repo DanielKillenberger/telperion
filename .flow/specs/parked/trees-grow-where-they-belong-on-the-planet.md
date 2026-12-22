@@ -15,7 +15,8 @@ The file is parked because this is a prototype on a branch, so no unattended run
 
 - A place has height, `relief_at` (mountains or plains, waves of 33 km and more), `arid_at` (dryness, with a belt at a middle latitude), `rockiness` (waves of 8 and 16 m) and `snow_on` (height / 3200 m plus a term towards the poles; more than 1 is all white).
 - There is no temperature, rainfall, soil or water. Slope and the direction it faces follow from the ground's shape.
-- Our presets of real species: European beech, Oregon white oak, Norway spruce, Scots pine, silver birch, Japanese maple, weeping willow, Yoshino cherry, date palm. The online library holds 201 species. No species carries climate data today.
+- Our presets of real species: European beech, Oregon white oak, Norway spruce, Scots pine, silver birch, Japanese maple, weeping willow, Yoshino cherry, date palm. No species carries climate data today.
+- The public library holds 11 trees, the official presets (checked 22 Dec 2026; an earlier version of this file wrongly said 201). A further 200 species exist only as unpublished local files made for the film. Many are shrubs or herbs, and their botanical quality is unchecked.
 
 ## Design (host)
 
@@ -34,7 +35,7 @@ The file is parked because this is a prototype on a branch, so no unattended run
 - **R3** Maps of the planet, of one mountain range and of one square kilometre that show what grows where, with density. An altitude profile up one mountain shows the order of belts, the tree line and bare ground.
 - **R4** A check against the real world that was not used for tuning: the same rule fed with real climate values of at least ten known places gives the forest that really grows there, within our species. Misses are listed.
 - **R5** One square kilometre as a list of trees (place, species, seed, age), with the time it takes, ready for the renderer, and the same list on every run.
-- **R6** The gaps: which climates of the planet have no fitting species among our presets, and which species of the library would fill them.
+- **R6** The gaps: which climates of the planet have no fitting species among our presets, and which wild trees among the 200 local species would fill them, marked as unchecked.
 
 ## Boundaries
 
@@ -47,7 +48,21 @@ The file is parked because this is a prototype on a branch, so no unattended run
 
 - Owner, 22 Dec 2026: start.
 - Host: mote's ground is not changed.
+- Host, 22 Dec 2026: the 200 local species files stay out of the repository.
+
+## Results (22 Dec 2026)
+
+Branch `prototype/trees-where-they-belong`, `.flow/evidence/trees-grow-where-they-belong-on-the-planet/RESULT.md` there. No pull request, no review: a prototype.
+
+- **R1 done.** Seven wild species, each number with a source. Five values were not found and are marked. Yoshino cherry and weeping willow are never sown.
+- **R2 done.** All-year snow agrees with mote on 94.8 % of the planet, and rain falls from 1,813 mm on ground without sand to 27 mm on full sand. The planet is colder than the Earth: 17 C at the equator.
+- **R3 done.** Oak, beech and maple in the lowland, Scots pine from about 1,150 m, spruce to the last trees at 1,690 m, bare ground, snow from 2,960 m.
+- **R4 done, with misses.** 20 of 29 real places right, 3 half, 5 wrong, 1 open. Of the 13 asked after the rule was fixed, 10 are right, but only 4 of those name a forest of ours. Scots pine loses where it really rules, because soil and fire are missing.
+- **R5 done.** 29,714 trees on one square kilometre in 15 s, the same on every run. Not yet drawn by a renderer.
+- **R6 done.** Trees could grow on 18.6 % of the planet where none of ours fits, mostly winterless land near the equator. Five library trees would fill about 72 % of it, parameters unchecked.
 
 ## Open Questions
 
-- None.
+- Does the ground get a field for poor soil and one for fire, so that Scots pine holds what it really holds?
+- Does the grower get a new input, site vigour, the share of its yearly growth that a place allows? Without it a tree at the tree line comes out as large as one in the valley. The list already carries the number.
+- mote's snow line keeps the equator cool. Is that kept, and trees of cool wet highlands added, or is the line raised?
