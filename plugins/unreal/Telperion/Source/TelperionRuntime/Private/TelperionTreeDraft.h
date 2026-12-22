@@ -42,9 +42,9 @@ struct FTelperionDraftSettings
     bool bCoarseWood = true;
     bool bShadowPieces = false;
     bool bCpuPose = false;
-    /** An override mesh stands in for the element, and its card is LeafCard. */
-    bool bOwnLeafMesh = false;
-    bool bOwnFlowerMesh = false;
+    /** The override meshes that stand in for the elements. Compared, never followed: a worker holds them too. */
+    const UStaticMesh* OwnLeafMesh = nullptr;
+    const UStaticMesh* OwnFlowerMesh = nullptr;
     /** The meshes the component already holds: an element of the same key is not built again. */
     uint64 LeafKey = 0u;
     uint64 FlowerKey = 0u;
@@ -54,8 +54,11 @@ struct FTelperionDraftSettings
     /** Whether a draft made for `Other` still fits a component that now asks for these. */
     bool Fits(const FTelperionDraftSettings& Other) const
     {
-        return bStaticWood == Other.bStaticWood && bCpuPose == Other.bCpuPose &&
-            bOwnLeafMesh == Other.bOwnLeafMesh && bOwnFlowerMesh == Other.bOwnFlowerMesh;
+        return bStaticWood == Other.bStaticWood && bCoarseWood == Other.bCoarseWood &&
+            bShadowPieces == Other.bShadowPieces && bCpuPose == Other.bCpuPose &&
+            LodPixelError == Other.LodPixelError &&
+            OwnLeafMesh == Other.OwnLeafMesh && OwnFlowerMesh == Other.OwnFlowerMesh &&
+            LeafKey == Other.LeafKey && FlowerKey == Other.FlowerKey && RachisKey == Other.RachisKey;
     }
 };
 

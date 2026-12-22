@@ -52,12 +52,16 @@ public:
     static FTelperionBakedMaps BakeLeafMapsOnce(const TelperionMesh* Mesh, uint64 LeafParamHash, float& OutAlphaCoverage);
 
     /** Returns cached runtime-synthesized 1024^2 + full mip-chain Path B bark atlases keyed by BarkParamHash. */
-    static FTelperionAtlasTexturePair GetOrBakeBarkAtlases(
-        const TelperionMesh* Mesh, uint64 BarkParamHash, FTelperionBakedMaps Baked = FTelperionBakedMaps());
+    static FTelperionAtlasTexturePair GetOrBakeBarkAtlases(const TelperionMesh* Mesh, uint64 BarkParamHash);
 
     /** Returns cached runtime-synthesized 1024^2 + full mip-chain Path B leaf atlases keyed by LeafParamHash. */
-    static FTelperionAtlasTexturePair GetOrBakeLeafAtlases(
-        const TelperionMesh* Mesh, uint64 LeafParamHash, FTelperionBakedMaps Baked = FTelperionBakedMaps());
+    static FTelperionAtlasTexturePair GetOrBakeLeafAtlases(const TelperionMesh* Mesh, uint64 LeafParamHash);
+
+    /** The same atlases from maps BakeBarkMapsOnce or BakeLeafMapsOnce already baked; empty maps are baked here. */
+    static FTelperionAtlasTexturePair BarkAtlasesFrom(
+        FTelperionBakedMaps&& Maps, const TelperionMesh* Mesh, uint64 BarkParamHash);
+    static FTelperionAtlasTexturePair LeafAtlasesFrom(
+        FTelperionBakedMaps&& Maps, const TelperionMesh* Mesh, uint64 LeafParamHash);
 
     /** Quietly loads cooked/packaged defaults from /Telperion/Materials/ or /Game/TelperionDefaults/ without creating fallbacks. */
     static UTexture2D* LoadPackagedIdentityPoseTexture();

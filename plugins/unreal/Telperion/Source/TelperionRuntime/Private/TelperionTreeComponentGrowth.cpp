@@ -22,6 +22,12 @@ namespace
     {
         return Session.IsValid() && telperion_session_crown_summary(Session.Get(), &Out) == TELPERION_OK;
     }
+
+    bool PlaceObstacles(const FTelperionSession& Session, const TArray<TelperionObstacle>& Obstacles)
+    {
+        return Session.IsValid() && telperion_session_set_obstacles(Session.Get(),
+            Obstacles.Num() > 0 ? Obstacles.GetData() : nullptr, static_cast<uint32>(Obstacles.Num())) == TELPERION_OK;
+    }
 }
 
 bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge)
@@ -38,7 +44,7 @@ bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Para
     }
     AbandonGrowthBuild();
     Session = MoveTemp(NewSession);
-    SeasonSession.Reset();
+    SeedlingSession.Reset();
     CurrentParams = Params;
     IncludedLimbs.Empty();
     bIsDetachedPiece = false;
@@ -61,7 +67,7 @@ bool UTelperionTreeComponent::InitializeEmptySessionFromParams(const TArray<floa
     }
     AbandonGrowthBuild();
     Session = MoveTemp(NewSession);
-    SeasonSession.Reset();
+    SeedlingSession.Reset();
     MeshAge = 0;
     CurrentParams = Params;
     Seed = InSeed;
@@ -168,11 +174,11 @@ bool UTelperionTreeComponent::CommitGrowthBuild(bool bWait)
         return false;
     }
     const TSharedPtr<FTelperionYearBuild> Build = MoveTemp(YearBuild);
-    Build->Wait();
+    Build->Take();
     Session = MoveTemp(Build->Session);
     if (HeldObstacles.IsSet())
     {
-        SetGrowthObstacles(HeldObstacles.GetValue());
+        PlaceObstacles(Session, HeldObstacles.GetValue());
         HeldObstacles.Reset();
     }
     FTelperionYear& Year = Build->Year;
@@ -203,13 +209,28 @@ void UTelperionTreeComponent::AbandonGrowthBuild()
 
 bool UTelperionTreeComponent::SetGrowthObstacles(const TArray<TelperionObstacle>& Obstacles)
 {
-    if (YearBuild.IsValid())
+    if (!YearBuild.IsValid())
     {
-        HeldObstacles = Obstacles;
-        return true;
+        return PlaceObstacles(Session, Obstacles);
     }
-    return Session.IsValid() && telperion_session_set_obstacles(Session.Get(),
-        Obstacles.Num() > 0 ? Obstacles.GetData() : nullptr, static_cast<uint32>(Obstacles.Num())) == TELPERION_OK;
+    // The build holds the session. What the seedling refuses, the tree would have refused.
+    if (!PlaceObstacles(Seedling(), Obstacles))
+    {
+        return false;
+    }
+    HeldObstacles = Obstacles;
+    return true;
+}
+
+const FTelperionSession& UTelperionTreeComponent::Seedling()
+{
+    if (!SeedlingSession.IsValid())
+    {
+        SeedlingSession = MakeSession(CurrentParams, Seed, 1);
+        uint32 Age = 0u;
+        telperion_session_step_year(SeedlingSession.Get(), 1u, &Age);
+    }
+    return SeedlingSession;
 }
 
 bool UTelperionTreeComponent::GetCrownSummary(TelperionCrownSummary& OutSummary) const
@@ -227,15 +248,8 @@ bool UTelperionTreeComponent::ReadSeasonState()
     const FTelperionSession* From = &Session;
     if (YearBuild.IsValid())
     {
-        // The build holds the session. The season depends on the parameters and the
-        // fraction of the year alone (season_tests.rs), so a tree one year old knows it.
-        if (!SeasonSession.IsValid())
-        {
-            SeasonSession = MakeSession(CurrentParams, Seed, 1);
-            uint32 Age = 0u;
-            telperion_session_step_year(SeasonSession.Get(), 1u, &Age);
-        }
-        From = &SeasonSession;
+        // The season depends on the parameters and the fraction of the year alone (season_tests.rs).
+        From = &Seedling();
     }
     const uint32 Age = From->IsValid() ? telperion_session_age(From->Get()) : 0u;
     if (Age == 0u)

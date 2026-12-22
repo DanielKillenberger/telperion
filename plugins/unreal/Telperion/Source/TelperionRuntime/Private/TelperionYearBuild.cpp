@@ -8,7 +8,7 @@ namespace
     // The mesh build recurses over the crown, past what a pool thread's stack is made for.
     constexpr uint32 BuildStackBytes = 8u * 1024u * 1024u;
 
-    /** Every build until a later launch, or the module's shutdown, finds it finished. */
+    /** The builds nobody has taken yet. What no component wants any more goes at the next launch, or at shutdown. */
     TArray<TSharedRef<FTelperionYearBuild>> GBuilds;
 
     bool Failed(const TCHAR* Step)
@@ -96,6 +96,12 @@ void FTelperionYearBuild::Wait()
     {
         Thread->WaitForCompletion();
     }
+}
+
+void FTelperionYearBuild::Take()
+{
+    Wait();
+    GBuilds.RemoveAllSwap([this](const TSharedRef<FTelperionYearBuild>& Build) { return &Build.Get() == this; });
 }
 
 void FTelperionYearBuild::Abandon()

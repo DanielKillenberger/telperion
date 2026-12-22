@@ -42,21 +42,24 @@ This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, `M_Telperio
 ```bash
 scripts/ue-visual-qa.sh --tree-checks                       # the shipped presets
 scripts/ue-visual-qa.sh --tree-checks --family=cherry.json  # and the blossoms of your own species
+scripts/ue-visual-qa.sh --tree-checks --only=Years          # one of the checks below
 ```
 
 Some faults are easier to count than to see. This run (`ue_visual_qa/TelperionTreeChecksCommandlet.cpp`)
-prints one `CHECK pass` or `CHECK FAIL` line per question and exits non-zero on a failure:
+prints one `CHECK pass` or `CHECK FAIL` line per question and exits non-zero on a failure. What the
+machine cannot check, such as the ray-traced shadow without ray tracing, is a `CHECK SKIP` and is
+counted apart:
 
 | Check | Question |
 |---|---|
 | `Blossoms` | Does every flower reach the drawn wood through its stalk, within 2 mm, at every flower level? The petals alone must fail the same audit. |
-| `Autumn` | Does the GPU draw as many leaves at each autumn phase as the core counts, and does the crown's shadow follow? |
+| `Autumn` | Does the shedding rule, run on the GPU with what the component gave the material, leave as many leaves standing at each autumn phase as the core counts, and does the crown's ray-traced shadow follow? The rule runs in a compute shader of its own (`TelperionShedTest.usf`), not in the material. |
+| `Picture` | Does the default foliage material itself draw that? Every leaf of the tree is laid in a cell of its own on a sheet and photographed at each autumn phase: a leaf must be seen until its clock and never after. |
 | `Levels` | Does the leaf mesh carry every level the core gives it? |
-| `Pose` | Does a motion vector start at last frame's pose, also over a still frame, two uploads in one frame and a year swap? |
+| `Pose` | Does a motion vector start at last frame's pose, also over a still frame, two uploads in one frame, a crowd of colliders that widens the textures, and a year swap? |
 | `Years` | Is a year built on a worker the same tree as one built at once, whatever happens to the component meanwhile? |
 
-`-Only=<name>` on the commandlet runs one of them. Run all five after a change to the
-plugin's meshes, poses, growth or foliage material.
+Run all six after a change to the plugin's meshes, poses, growth or foliage material.
 
 ### Re-run Pixel Verifier Standalone
 

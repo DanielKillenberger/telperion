@@ -1,5 +1,6 @@
 #include "TelperionElementDraft.h"
 
+#include "Hash/CityHash.h"
 #include "TelperionCoords.h"
 
 namespace
@@ -18,6 +19,14 @@ namespace
         uint32 Bits = 0u;
         FMemory::Memcpy(&Bits, &Value, sizeof(Bits));
         return HashCombine64(Seed, Bits);
+    }
+
+    template <typename T>
+    uint64 HashArray(uint64 Seed, const T* Data, uint32 Count)
+    {
+        return Data && Count > 0u
+            ? CityHash64WithSeed(reinterpret_cast<const char*>(Data), Count * sizeof(T), Seed)
+            : HashCombine64(Seed, 0u);
     }
 
     float PixelBudget(const FTelperionElementSource& Source)
@@ -205,17 +214,18 @@ namespace
 uint64 FTelperionElementSource::Key() const
 {
     uint64 Out = HashCombine64(0x54656c706572696fULL, MaterialHash);
-    Out = HashCombine64(Out, View.vertex_count);
-    Out = HashCombine64(Out, View.index_count);
-    Out = HashCombine64(Out, Levels.level_count);
-    Out = HashCombine64(Out, Levels.total_index_count);
-    Out = HashCombine64(Out, (Frames ? 1u : 0u) | (Pivots ? 2u : 0u));
-    Out = HashFloat(Out, LodPixelError);
-    Out = HashFloat(Out, StalkReachCm);
-    for (uint32 c = 0u; c < 3u && View.vertex_count > 0u; ++c)
+    Out = HashArray(Out, View.positions, 3u * View.vertex_count);
+    Out = HashArray(Out, View.normals, 3u * View.vertex_count);
+    Out = HashArray(Out, View.uvs, 2u * View.vertex_count);
+    Out = HashArray(Out, View.indices, View.index_count);
+    Out = HashArray(Out, Levels.levels, Levels.level_count);
+    Out = HashArray(Out, Levels.indices, Levels.total_index_count);
+    Out = HashArray(Out, Frames, 4u * View.vertex_count);
+    Out = HashArray(Out, Pivots, 4u * View.vertex_count);
+    Out = HashCombine64(Out, bSheathed ? 1u : 0u);
+    for (float Value : { LodPixelError, AlphaCoverage, StalkReachCm })
     {
-        Out = HashFloat(Out, View.positions[c]);
-        Out = HashFloat(Out, View.positions[3u * (View.vertex_count - 1u) + c]);
+        Out = HashFloat(Out, Value);
     }
     return Out == 0u ? 1u : Out;
 }
@@ -303,8 +313,7 @@ FTelperionMeshDraft DraftElement(const FTelperionElementSource& Source, const TA
 
 uint64 RachisKey(const FTelperionElementSource& Organ, const TelperionStalkParams& Stalks, float ThickestSeatM)
 {
-    uint64 Out = HashCombine64(Organ.View.vertex_count, Organ.Levels.total_index_count);
-    Out = HashFloat(Out, Stalks.rachis_m);
+    uint64 Out = HashFloat(Organ.Key(), Stalks.rachis_m);
     Out = HashFloat(Out, Stalks.droop);
     Out = HashFloat(Out, ThickestSeatM);
     return Out == 0u ? 1u : Out;

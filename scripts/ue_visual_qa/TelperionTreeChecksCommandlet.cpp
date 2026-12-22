@@ -12,6 +12,7 @@
 #include "Misc/Parse.h"
 #include "RHIGPUReadback.h"
 #include "RenderGraphUtils.h"
+#include "RenderUtils.h"
 #include "RenderingThread.h"
 #include "ShaderCompiler.h"
 #include "TelperionBlossomAudit.h"
@@ -47,7 +48,7 @@ FTelperionCheckStage::~FTelperionCheckStage()
     World->EndPlay(EEndPlayReason::Quit);
     GEngine->DestroyWorldContext(World);
     World->DestroyWorld(false);
-    UE_LOG(LogTelperionChecks, Display, TEXT("CHECKS passed=%d failed=%d"), Passed, Failed);
+    UE_LOG(LogTelperionChecks, Display, TEXT("CHECKS passed=%d failed=%d skipped=%d"), Passed, Failed, Skipped);
 }
 
 UTelperionTreeComponent* FTelperionCheckStage::Plant(
@@ -118,6 +119,12 @@ bool FTelperionCheckStage::Check(bool bPassed, const FString& What)
     return bPassed;
 }
 
+void FTelperionCheckStage::Skip(const FString& What)
+{
+    ++Skipped;
+    UE_LOG(LogTelperionChecks, Warning, TEXT("CHECK SKIP  %s"), *What);
+}
+
 namespace
 {
     void CheckBlossoms(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen)
@@ -139,7 +146,8 @@ namespace
         Stage.Clear();
     }
 
-    /** The leaves the default material leaves standing, from what the component gave it. */
+    /** The leaves the shedding rule leaves standing, from what the component gave the material. The rule runs
+        here in a shader of its own; CheckShedPicture looks at what the material does with it. */
     int32 StandingOnGpu(const UInstancedStaticMeshComponent& Leaves, FLinearColor& OutPhase)
     {
         TArray<FVector2f> Rows;
@@ -183,7 +191,7 @@ namespace
         return Mesh.IsValid() && telperion_mesh_foliage(Mesh.Get(), &View) == TELPERION_OK ? int32(View.leaf_count) : -1;
     }
 
-    /** The share of the crown's ray-traced shadow the scene still holds; -1 without ray tracing. A hidden piece
+    /** The share of the crown's ray-traced shadow the scene still holds; -1 without any. A hidden piece
         stays in it while it casts a hidden shadow, so the engine is asked and not the visible flag. */
     double ShadowShare(const UTelperionTreeComponent& Tree)
     {
@@ -230,7 +238,7 @@ namespace
             }
             const double Share = double(Gpu) / Count, Shadow = ShadowShare(*Tree);
             bExact &= FMath::Abs(Gpu - Kept) <= Tolerance;
-            bShadow &= Shadow < 0.0 || FMath::Abs(Shadow - Share) < 0.075;
+            bShadow &= FMath::Abs(Shadow - Share) < 0.075;
             ++Phases;
             const bool bPartly = Gpu > 0 && Gpu < static_cast<int32>(Count);
             Partly += bPartly ? 1 : 0;
@@ -243,7 +251,15 @@ namespace
         Stage.Check(bExact && Phases >= 5 && (bEvergreen ? Partly == 0 : Partly >= 5), FString::Printf(
             TEXT("%s: as many leaves standing as the core keeps at %d phases, %d of them half shed"),
             *Specimen.Species, Phases, Partly));
-        Stage.Check(bShadow, FString::Printf(TEXT("%s: the ray-traced shadow thins with the crown"), *Specimen.Species));
+        const FString What = FString::Printf(TEXT("%s: the ray-traced shadow thins with the crown"), *Specimen.Species);
+        if (IsRayTracingEnabled())
+        {
+            Stage.Check(bShadow, What);
+        }
+        else
+        {
+            Stage.Skip(What + TEXT(" (ray tracing is off here)"));
+        }
         Stage.Clear();
     }
 
@@ -307,6 +323,11 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
         CheckAutumn(Stage, { TEXT("japanese-maple"), 7, 20 }, false);
         CheckAutumn(Stage, { TEXT("oregon-white-oak"), 7, 20 }, false);
         CheckAutumn(Stage, { TEXT("norway-spruce"), 7, 12 }, true);
+    }
+    if (Wanted(TEXT("Picture")))
+    {
+        CheckShedPicture(Stage, { TEXT("japanese-maple"), 7, 20 });
+        CheckShedPicture(Stage, { TEXT("oregon-white-oak"), 7, 20 });
     }
     if (Wanted(TEXT("Levels")))
     {

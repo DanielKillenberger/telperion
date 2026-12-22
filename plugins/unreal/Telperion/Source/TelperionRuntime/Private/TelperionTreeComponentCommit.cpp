@@ -49,8 +49,8 @@ FTelperionDraftSettings UTelperionTreeComponent::DraftSettings(bool bFastGrowthS
     Out.bCoarseWood = bEnableMultiLodWood && !bFastGrowthStep;
     Out.bCpuPose = bUseCpuPoseFallback;
     Out.bShadowPieces = IsRayTracingEnabled() && bUseMergedFoliageRayTracingProxy && !bFastGrowthStep && !bUseCpuPoseFallback;
-    Out.bOwnLeafMesh = LeafStaticMeshOverride != nullptr;
-    Out.bOwnFlowerMesh = FlowerStaticMeshOverride != nullptr;
+    Out.OwnLeafMesh = LeafStaticMeshOverride;
+    Out.OwnFlowerMesh = FlowerStaticMeshOverride;
     if (Drawn.IsValid())
     {
         Out.LeafKey = GeneratedLeafMesh ? Drawn->LeafElement.Key : 0u;
@@ -58,7 +58,7 @@ FTelperionDraftSettings UTelperionTreeComponent::DraftSettings(bool bFastGrowthS
         Out.RachisKey = GeneratedRachisMesh ? Drawn->RachisElement.Key : 0u;
         Out.LeafCard = Drawn->LeafCard;
     }
-    if (Out.bOwnLeafMesh && Out.bShadowPieces)
+    if (Out.OwnLeafMesh && Out.bShadowPieces)
     {
         Out.LeafCard = FTelperionLeafCard::FromMesh(LeafStaticMeshOverride);
     }
@@ -147,10 +147,10 @@ bool UTelperionTreeComponent::ReadMeshMaterials(FTelperionTreeDraft& Draft)
     }
     CachedUnifiedMaterial = Unified;
     bHasCachedUnifiedMaterial = true;
-    const FTelperionAtlasTexturePair Bark = FTelperionDefaultMaterials::GetOrBakeBarkAtlases(
-        From, Unified.bark_param_hash, MoveTemp(Draft.BarkMaps));
-    const FTelperionAtlasTexturePair Leaf = FTelperionDefaultMaterials::GetOrBakeLeafAtlases(
-        From, Unified.leaf_param_hash, MoveTemp(Draft.LeafMaps));
+    const FTelperionAtlasTexturePair Bark = FTelperionDefaultMaterials::BarkAtlasesFrom(
+        MoveTemp(Draft.BarkMaps), From, Unified.bark_param_hash);
+    const FTelperionAtlasTexturePair Leaf = FTelperionDefaultMaterials::LeafAtlasesFrom(
+        MoveTemp(Draft.LeafMaps), From, Unified.leaf_param_hash);
     CachedBarkAtlasA = Bark.AtlasA;
     CachedBarkAtlasB = Bark.AtlasB;
     CachedLeafAtlasA = Leaf.AtlasA;

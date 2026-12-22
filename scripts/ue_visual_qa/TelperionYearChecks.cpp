@@ -5,13 +5,11 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
-#include "Engine/Texture2D.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
-#include "RenderingThread.h"
 #include "StaticMeshResources.h"
+#include "UObject/StrongObjectPtr.h"
 #include "TelperionCoords.h"
-#include "TextureResource.h"
 
 namespace
 {
@@ -20,6 +18,7 @@ namespace
         const FStaticMeshRenderData* Data = Mesh ? Mesh->GetRenderData() : nullptr;
         for (int32 l = 0; Data && l < Data->LODResources.Num(); ++l)
         {
+            Crc = FCrc::TypeCrc32(Data->ScreenSize[l].Default, Crc);
             const FPositionVertexBuffer& Positions = Data->LODResources[l].VertexBuffers.PositionVertexBuffer;
             for (uint32 v = 0; v < Positions.GetNumVertices(); ++v)
             {
@@ -100,6 +99,22 @@ namespace
             Notched += Damage.cut_depth > 0.0f && !Damage.severed ? 1 : 0;
         }
         return Notched;
+    }
+
+    /** `Params` with one row of its family moved, found by the two documents that differ in it alone. */
+    TArray<float> With(TArray<float> Params, const char* Group, const char* Name, float Value)
+    {
+        TArray<float> Was = Params, Now = Params;
+        auto Read = [&](TArray<float>& Out, float At)
+        {
+            const FString Json = FString::Printf(TEXT("{\"%hs\":{\"%hs\":%g}}"), Group, Name, At);
+            return telperion_params_from_json(TCHAR_TO_UTF8(*Json), Out.GetData(), Out.Num(), nullptr, nullptr) == TELPERION_OK;
+        };
+        for (int32 i = 0; Read(Was, 0.5f * Value) && Read(Now, Value) && i < Params.Num(); ++i)
+        {
+            Params[i] = Was[i] != Now[i] && !FMath::IsNaN(Now[i]) ? Now[i] : Params[i];
+        }
+        return Params;
     }
 
     struct FYearChecks
@@ -242,6 +257,9 @@ namespace
             Stage.Check(DrawnCrc(Twin) != DrawnCrc(Alone), TEXT("a neighbour changes the year"));
             UTelperionTreeComponent& Tree = Building(TEXT("the neighbours change"));
             Tree.SetGrowthObstacles(Beside);
+            TArray<TelperionObstacle> Flat = Beside;
+            Flat[0].half_extents[1] = 0.0f;
+            Stage.Check(!Tree.SetGrowthObstacles(Flat), TEXT("  one with no height is refused, and the last ones stay"));
             Tree.CommitGrowthBuild(true);
             Tree.StepYears(1);
             Same(Tree, Twin, TEXT("  the year after it grows beside them"));
@@ -260,6 +278,68 @@ namespace
             FPlatformProcess::Sleep(0.5f);
             Stage.Frame();
             Same(Tree, Twin, TEXT("  and the old one's year never comes"));
+            Stage.Clear();
+        }
+
+        /** A flower with a deeper cup is another mesh, though it has as many vertices and the first and last in place. */
+        void Retune() const
+        {
+            UTelperionTreeComponent& Tree = Building(TEXT("the petals are cupped"));
+            const TArray<float> Cupped = With(Tree.GetCurrentParameters(), "bloom", "petalCup", 0.3f);
+            Stage.Check(Cupped != Tree.GetCurrentParameters() && Tree.SetParameters(Cupped), TEXT("  the tree is replaced"));
+            UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, [](UTelperionTreeComponent& Fresh) { Fresh.bAutoGenerateOnBeginPlay = false; });
+            Twin.SetParameters(Cupped);
+            Same(Tree, Twin, TEXT("  and wears its own flowers"));
+            Stage.Clear();
+        }
+
+        /** The year is drawn as the component stands when it is shown, not as it stood when the year was started. */
+        void Settings() const
+        {
+            const TStrongObjectPtr<UStaticMesh> Cube(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+            const TStrongObjectPtr<UStaticMesh> Cone(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")));
+            const TPair<const TCHAR*, TFunction<void(UTelperionTreeComponent&)>> Changes[] = {
+                { TEXT("coarser far leaves are asked for"), [](UTelperionTreeComponent& T) { T.FoliageLodPixelError = 1.0f; } },
+                { TEXT("the merged shadow is turned off"), [](UTelperionTreeComponent& T) { T.bUseMergedFoliageRayTracingProxy = false; } },
+                { TEXT("the wood's far levels are turned off"), [](UTelperionTreeComponent& T) { T.bEnableMultiLodWood = false; } },
+                { TEXT("another leaf mesh is given"), [&Cone](UTelperionTreeComponent& T) { T.LeafStaticMeshOverride = Cone.Get(); } },
+            };
+            for (const auto& Change : Changes)
+            {
+                auto Wears = [&Cube](bool bGlide)
+                {
+                    return [&Cube, bGlide](UTelperionTreeComponent& T) { T.LeafStaticMeshOverride = Cube.Get(); T.bEnableIntraYearGrowthTransition = bGlide; };
+                };
+                UTelperionTreeComponent& Tree = *Stage.Plant(Specimen, Wears(bAnimated));
+                UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, Wears(false));
+                Tree.StepGrowthYearAsync(1);
+                Change.Value(Tree);
+                Change.Value(Twin);
+                Tree.CommitGrowthBuild(true);
+                Twin.StepYears(1);
+                Same(Tree, Twin, *FString::Printf(TEXT("%s, and the new year has it"), Change.Key));
+                Stage.Clear();
+            }
+        }
+
+        /** A year started before the game began is not planted over. */
+        void BeginPlay() const
+        {
+            auto Seedling = [this](UTelperionTreeComponent& Tree)
+            {
+                Tree.bEnableIntraYearGrowthTransition = bAnimated;
+                Tree.InitializeEmptySession(Specimen.Species, Specimen.Seed, 30);
+            };
+            UTelperionTreeComponent& Tree = *Stage.Plant(Specimen, [&](UTelperionTreeComponent& Early)
+            {
+                Seedling(Early);
+                Early.StepGrowthYearAsync(Specimen.Age / 2);
+            });
+            Stage.Check(Tree.IsGrowthBuildRunning(), TEXT("the game begins, while the first years are built"));
+            UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, Seedling);
+            Twin.StepYears(Specimen.Age / 2);
+            Tree.CommitGrowthBuild(true);
+            Same(Tree, Twin, TEXT("  and they are the tree"));
             Stage.Clear();
         }
 
@@ -282,25 +362,6 @@ namespace
             Stage.Clear();
         }
     };
-
-    /** The pose a texture parameter of the tree's wood holds on the GPU. */
-    TArray<FLinearColor> PoseIn(const UTelperionTreeComponent& Tree, const TCHAR* Name)
-    {
-        TArray<FLinearColor> Out;
-        UTexture* Texture = nullptr;
-        if (Tree.GetWoodStaticMeshComponent()->GetMaterial(0)->GetTextureParameterValue(FMaterialParameterInfo(Name), Texture) && Texture)
-        {
-            ENQUEUE_RENDER_COMMAND(TelperionReadPose)([Resource = Texture->GetResource(), &Out](FRHICommandListImmediate& Cmd)
-            {
-                Cmd.ReadSurfaceData(Resource->TextureRHI, FIntRect(0, 0, Resource->GetSizeX(), 6), Out, FReadSurfaceDataFlags(RCM_MinMax));
-            });
-            FlushRenderingCommands();
-        }
-        return Out;
-    }
-
-    TArray<FLinearColor> ThisPose(const UTelperionTreeComponent& Tree) { return PoseIn(Tree, TEXT("LimbPoseTex")); }
-    TArray<FLinearColor> LastPose(const UTelperionTreeComponent& Tree) { return PoseIn(Tree, TEXT("LimbPoseTexPrev")); }
 }
 
 void CheckYearBuilds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen)
@@ -317,51 +378,9 @@ void CheckYearBuilds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Spec
         Checks.SecondStep();
         Checks.Neighbours();
         Checks.Replace();
+        Checks.Retune();
+        Checks.Settings();
+        Checks.BeginPlay();
         Checks.Destroy();
     }
-}
-
-void CheckLastFramesPose(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen)
-{
-    UTelperionTreeComponent& Tree = *Stage.Plant(Specimen);
-    for (int32 i = 0; i < 20; ++i)
-    {
-        Stage.Frame();
-    }
-    float Seconds = 9.0f;
-    auto Blow = [&]
-    {
-        telperion_wind_step(Tree.GetWindSolver(), Seconds += 0.5f, 0.6f, 0.0f, 0.5f);
-        Tree.UpdateGpuPosesNow();
-    };
-    TArray<FLinearColor> Before = ThisPose(Tree);
-    auto Moves = [&](const TCHAR* What)
-    {
-        Stage.Check(Before.Num() > 0 && LastPose(Tree) == Before && ThisPose(Tree) != Before, What);
-        Before = ThisPose(Tree);
-    };
-    auto Stands = [&](const TCHAR* What)
-    {
-        Stage.Check(LastPose(Tree) == ThisPose(Tree), What);
-        Before = ThisPose(Tree);
-    };
-    Stage.Frame();
-    Moves(TEXT("a motion vector starts at last frame's pose"));
-    Stage.Frame([] {});
-    Stands(TEXT("a frame without a new pose stands still"));
-    Stage.Frame([&] { Blow(); Blow(); });
-    Moves(TEXT("two poses in one frame keep last frame's"));
-    for (bool bFast : { false, true })
-    {
-        Stage.Frame([&]
-        {
-            Tree.StepGrowthYearOnly(1);
-            Tree.FinalizeGrowthMesh(bFast);
-            Blow();
-        });
-        Stands(bFast ? TEXT("a fast growth step moves from nowhere") : TEXT("a new year moves from nowhere"));
-        Stage.Frame(Blow);
-        Moves(TEXT("  and moves from there on"));
-    }
-    Stage.Clear();
 }

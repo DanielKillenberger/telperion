@@ -46,6 +46,8 @@ public:
 
     bool IsDone() const { return State.load() == EState::Done; }
     void Wait();
+    /** Waits, and forgets the build: it is freed when the caller lets go of it. */
+    void Take();
     /** Nobody will take the year: whichever finishes last, this call or the build, frees it. */
     void Abandon();
 

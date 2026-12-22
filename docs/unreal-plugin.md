@@ -157,7 +157,8 @@ dynamic material instances (MIDs). Both store 1 minus progress. There are no
 Telperion allocations or mesh or BLAS rebuilds per call. Unchanged calls return
 before entering UE. On a change, UE 5.9 internally allocates two 56-byte blocks
 in `GameThread_UpdateMIParameter` to enqueue the render-thread updates. The
-default merged ray-tracing proxy represents the committed crown throughout.
+merged ray-tracing copies of the crown, one or up to eight, show the committed year
+throughout.
 
 ### Build the next year on a worker
 
@@ -173,8 +174,12 @@ Tree->StepGrowthYearAsync(1, /*bFastGrowthStep=*/true);
 if (Tree->CommitGrowthBuild(/*bWait=*/false)) { /* the new year is on screen */ }
 ```
 
-To swap on a fixed beat, start a year as soon as the last one is shown and call
-`CommitGrowthBuild(true)` on the beat; it waits only if the worker is not done.
+A ticking component shows the year at the first tick after the worker is done, whatever
+the beat. To swap on a fixed beat, turn its tick off (`SetComponentTickEnabled(false)`),
+start a year as soon as the last one is shown and call `CommitGrowthBuild(true)` on the
+beat; it waits only if the worker is not done. Without its tick the component neither
+sways nor follows contacts by itself: step the solver each frame with
+`telperion_wind_step(GetWindSolver(), ...)` and call `UpdateGpuPosesNow()`.
 `IsGrowthBuildRunning()` tells whether a year is still to come. Each component runs one
 build at a time. The build owns the growth session until its year is committed, so other
 calls meanwhile behave like this:
@@ -184,7 +189,7 @@ calls meanwhile behave like this:
 | `StepGrowthYearAsync` | Returns `false`. The running build is not disturbed. |
 | `StepYears`, `StepGrowthYearOnly`, `FinalizeGrowthMesh`, any other rebuild | Waits for the build, commits its year, then does its own work. |
 | `SetSeason` | Acts at once on the tree on screen. The new year takes the same season. |
-| `SetGrowthObstacles` | Kept, and used for the years after the one being built. |
+| `SetGrowthObstacles` | Kept, and used for the years after the one being built. An obstacle out of range returns `false` and leaves the kept ones as they are. |
 | `GetCrownSummary` | Describes the tree the build started from. |
 | `ApplyAxeStrike`, wind, contacts | Act on the tree on screen. Its notches carry over to the new year. |
 | A cut that severs a limb, `PruneAtPoint` | Waits, commits the year, then makes the same cut on the new tree. |

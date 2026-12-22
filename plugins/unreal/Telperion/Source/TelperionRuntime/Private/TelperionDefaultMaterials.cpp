@@ -2204,16 +2204,26 @@ FTelperionBakedMaps FTelperionDefaultMaterials::BakeLeafMapsOnce(
     return GLeafAtlases.BakeOnce(Mesh, LeafParamHash, OutAlphaCoverage);
 }
 
-FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeBarkAtlases(
-    const TelperionMesh* Mesh, uint64 BarkParamHash, FTelperionBakedMaps Baked)
+FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeBarkAtlases(const TelperionMesh* Mesh, uint64 BarkParamHash)
 {
-    return GBarkAtlases.Textures(Mesh, BarkParamHash, MoveTemp(Baked));
+    return BarkAtlasesFrom(FTelperionBakedMaps(), Mesh, BarkParamHash);
 }
 
-FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeLeafAtlases(
-    const TelperionMesh* Mesh, uint64 LeafParamHash, FTelperionBakedMaps Baked)
+FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeLeafAtlases(const TelperionMesh* Mesh, uint64 LeafParamHash)
 {
-    return GLeafAtlases.Textures(Mesh, LeafParamHash, MoveTemp(Baked));
+    return LeafAtlasesFrom(FTelperionBakedMaps(), Mesh, LeafParamHash);
+}
+
+FTelperionAtlasTexturePair FTelperionDefaultMaterials::BarkAtlasesFrom(
+    FTelperionBakedMaps&& Maps, const TelperionMesh* Mesh, uint64 BarkParamHash)
+{
+    return GBarkAtlases.Textures(Mesh, BarkParamHash, MoveTemp(Maps));
+}
+
+FTelperionAtlasTexturePair FTelperionDefaultMaterials::LeafAtlasesFrom(
+    FTelperionBakedMaps&& Maps, const TelperionMesh* Mesh, uint64 LeafParamHash)
+{
+    return GLeafAtlases.Textures(Mesh, LeafParamHash, MoveTemp(Maps));
 }
 
 UMaterialInterface* FTelperionDefaultMaterials::GetDefaultBarkMaterial()

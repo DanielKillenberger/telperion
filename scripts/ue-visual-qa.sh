@@ -34,7 +34,8 @@ for arg in "$@"; do
   case "$arg" in
     --recook-defaults) RECOOK_DEFAULTS=1 ;;
     --tree-checks) TREE_CHECKS+=(-TreeChecks) ;;
-    --family=*) TREE_CHECKS+=("-Family=${arg#*=}") ;;
+    --family=*) TREE_CHECKS+=("-Family=$(realpath -e -- "${arg#*=}")") ;;
+    --only=*) TREE_CHECKS+=("-Only=${arg#*=}") ;;
     --leaf-optics) OPTICS=(-LeafOptics) ;;
     --leaf-tip) OPTICS=(-LeafOptics -LeafDetail -LeafTip) ;;
     --leaf-gallery) OPTICS=(-LeafOptics -LeafDetail -LeafGallery) ;;
@@ -45,7 +46,7 @@ for arg in "$@"; do
     --age=*) AGE_YEARS="${arg#*=}" ;;
     --seed=*) SEED="${arg#*=}" ;;
     -h|--help)
-      echo "Usage: $0 [--recook-defaults] [--tree-checks [--family=FILE]] [--skip-cargo] [--leaf-optics|--leaf-detail|--leaf-gallery|--leaf-tip] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
+      echo "Usage: $0 [--recook-defaults] [--tree-checks [--family=FILE] [--only=NAME]] [--skip-cargo] [--leaf-optics|--leaf-detail|--leaf-gallery|--leaf-tip] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
       exit 0
       ;;
     *)

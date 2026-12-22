@@ -178,8 +178,8 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0.25", ClampMax = "8.0"))
     float FoliageLodPixelError = 4.8f;
 
-    /** Bake one merged coarse canopy StaticMesh BLAS per tree for Hardware Ray Tracing (1 TLAS instance
-     *  per tree instead of 10k-30k individual leaf TLAS instances) when HWRT is active. */
+    /** Merge the coarse canopy into StaticMesh BLASes for Hardware Ray Tracing when HWRT is active: one for an
+     *  evergreen, at most eight for a tree that sheds, instead of 10k-30k individual leaf TLAS instances. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
     bool bUseMergedFoliageRayTracingProxy = true;
 
@@ -280,7 +280,8 @@ public:
     bool InitializeEmptySessionFromJson(const FString& FamilyJson, int32 InSeedOverride, int32 InMaxAgeYears);
 
     /** Sets competing neighbor crowns / obstacles on the live growth session.
-     *  While StepGrowthYearAsync builds, they are kept for the years after that one. */
+     *  While StepGrowthYearAsync builds, they are kept for the years after that one.
+     *  An obstacle out of range returns false and keeps the ones before. */
     bool SetGrowthObstacles(const TArray<TelperionObstacle>& Obstacles);
 
     /** Advances the growth session by Years without rebuilding render geometry yet. */
@@ -377,8 +378,9 @@ private:
     void AbandonGrowthBuild();
     bool ReadSeasonState();
     TSharedPtr<FTelperionYearBuild> YearBuild;
-    /** Answers SetSeason while the build holds the session: a season is the parameters' alone. */
-    FTelperionSession SeasonSession;
+    /** The same parameters one year old: answers for the session while the build holds it. */
+    const FTelperionSession& Seedling();
+    FTelperionSession SeedlingSession;
     TOptional<TArray<TelperionObstacle>> HeldObstacles;
     TOptional<TelperionCrownSummary> CrownAtLaunch;
 
@@ -596,6 +598,7 @@ private:
     void SendPose(UTexture2D* Texture, const FPosePtr& Pose, const FPosePtr& Held);
     void KeepLastFramesPose();
     void ForgetPoses();
+    void WidenPoses();
     void BindPoseCounts();
     TArray<FPosePtr> PoseUploads;
     /** What LimbPoseTexture and LimbPoseTexturePrev hold. */

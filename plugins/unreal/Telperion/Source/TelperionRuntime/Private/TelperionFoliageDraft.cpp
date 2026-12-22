@@ -166,7 +166,7 @@ void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, cons
 void FTelperionTreeDraft::FillLeafElement(const FTelperionElementSource& Leaf, const FTelperionDraftSettings& Settings)
 {
     LeafCard = Settings.LeafCard;
-    LeafElement.Key = Settings.bOwnLeafMesh ? 0u : Leaf.Key();
+    LeafElement.Key = Settings.OwnLeafMesh ? 0u : Leaf.Key();
     if (LeafElement.Key != 0u && LeafElement.Key != Settings.LeafKey)
     {
         const TArray<FTelperionMeshLod> Lods = BuildElementLods(Leaf);
@@ -179,7 +179,7 @@ void FTelperionTreeDraft::FillOrganElements(FTelperionElementSource Organ, const
     const FTelperionDraftSettings& Settings, float ThickestSeatM, float SmallestFlower)
 {
     Organ.StalkReachCm = Stalks.pedicel_m * TelperionCoords::MetersToCm / FMath::Max(SmallestFlower, 1e-3f);
-    FlowerElement.Key = Settings.bOwnFlowerMesh || Organ.View.vertex_count == 0u ? 0u : Organ.Key();
+    FlowerElement.Key = Settings.OwnFlowerMesh || Organ.View.vertex_count == 0u ? 0u : Organ.Key();
     if (FlowerElement.Key != 0u && FlowerElement.Key != Settings.FlowerKey)
     {
         FlowerElement.Mesh = DraftElement(Organ, BuildElementLods(Organ));

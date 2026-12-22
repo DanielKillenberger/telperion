@@ -19,7 +19,7 @@ struct FTelperionElementSource
     /** How far the material carries a pedicel past the flower, in the element's cm. */
     float StalkReachCm = 0.0f;
 
-    /** Equal keys mean equal meshes, so a year that keeps its element keeps its mesh. */
+    /** Covers all the mesh is built from: equal keys mean equal meshes, whatever tree asks. */
     uint64 Key() const;
     float RadiusM() const;
 };

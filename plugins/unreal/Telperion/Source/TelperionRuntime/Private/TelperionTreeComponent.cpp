@@ -245,7 +245,7 @@ void UTelperionTreeComponent::BeginPlay()
     EnsureRenderSubcomponents();
 
     // Detached pieces are initialized directly via InitializeDetachedPiece.
-    if (bAutoGenerateOnBeginPlay && !bIsDetachedPiece && !Session.IsValid())
+    if (bAutoGenerateOnBeginPlay && !bIsDetachedPiece && !Session.IsValid() && !YearBuild.IsValid())
     {
         if (FamilyJsonPath.IsEmpty())
         {
@@ -264,7 +264,7 @@ void UTelperionTreeComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Solver.Reset();
     Mesh.Reset();
     Session.Reset();
-    SeasonSession.Reset();
+    SeedlingSession.Reset();
     Super::EndPlay(EndPlayReason);
 }
 

@@ -35,14 +35,19 @@ public:
 
     /** Logs and tallies one check. */
     bool Check(bool bPassed, const FString& What);
+    /** Tallies apart what this machine cannot check. */
+    void Skip(const FString& What);
     int32 Failures() const { return Failed; }
 
 private:
     UWorld* World = nullptr;
     int32 Passed = 0;
     int32 Failed = 0;
+    int32 Skipped = 0;
 };
 
+/** The default foliage material's autumn, in pictures. */
+void CheckShedPicture(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);
 /** StepGrowthYearAsync against everything a game can do meanwhile. */
 void CheckYearBuilds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);
 /** The two pose textures a motion vector is drawn from. */

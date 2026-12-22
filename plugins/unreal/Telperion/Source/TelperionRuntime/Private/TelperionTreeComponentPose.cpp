@@ -102,6 +102,19 @@ namespace
         return Live;
     }
 
+    /** Every row of a narrower pose at its own columns, and rest poses past them. */
+    void Widen(const TArray<float>& From, int32 Width, TArray<float>& Out)
+    {
+        Out.Reset();
+        Out.SetNumZeroed(Width * Rows * 4);
+        PackLimbs(FTexels{ Out.GetData(), Width }, nullptr, 0);
+        const int32 Narrow = From.Num() / (Rows * 4);
+        for (int32 Row = 0; Row < Rows; ++Row)
+        {
+            FMemory::Memcpy(&Out[Row * Width * 4], &From[Row * Narrow * 4], Narrow * 4 * sizeof(float));
+        }
+    }
+
     UTexture2D* MakePoseTexture(int32 Width)
     {
         UTexture2D* Tex = UTexture2D::CreateTransient(Width, Rows, PF_A32B32G32R32F);
@@ -166,9 +179,32 @@ bool UTelperionTreeComponent::EnsureLimbPoseTexture(uint32 PoseCount)
     LimbPoseTexture = Now;
     LimbPoseTexturePrev = Before;
     LimbPoseTextureWidth = Width;
-    ForgetPoses();
+    WidenPoses();
     BindLimbPoseParameters();
     return true;
+}
+
+void UTelperionTreeComponent::WidenPoses()
+{
+    if (!DrawnPose.IsValid())
+    {
+        ForgetPoses();
+        return;
+    }
+    // More colliders than before, but the same tree: its motion goes on.
+    auto Wide = [this](const FPosePtr& Pose)
+    {
+        const FPosePtr Out = FreePoseUpload();
+        Widen(Pose->Pixels, LimbPoseTextureWidth, Out->Pixels);
+        Out->SlotCount = Pose->SlotCount;
+        Out->LiveCount = Pose->LiveCount;
+        return Out;
+    };
+    const bool bStill = LastFramesPose == DrawnPose;
+    DrawnPose = Wide(DrawnPose);
+    LastFramesPose = bStill || !LastFramesPose.IsValid() ? DrawnPose : Wide(LastFramesPose);
+    SendPose(LimbPoseTexture, DrawnPose, nullptr);
+    SendPose(LimbPoseTexturePrev, LastFramesPose, nullptr);
 }
 
 void UTelperionTreeComponent::ForgetPoses()
