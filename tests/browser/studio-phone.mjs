@@ -39,10 +39,11 @@ function audit() {
   const boxes = [];
   for (const el of root.querySelectorAll('button,a,select,summary,input')) {
     if (!seen(el) || el.matches('.age-mark')) continue;
-    const hit = el.matches('[type=checkbox]') && el.closest('label') || el;
+    const hit = el.matches('[type=checkbox],[type=file]') && el.closest('label') || el;
     const r = hit.getBoundingClientRect(), c = clip(hit);
-    if (c.right - c.left < 2 || c.bottom - c.top < 2) continue;
     if (r.width < 43.5 || r.height < 43.5) wrong.push(`${name(el)} is ${r.width.toFixed(0)}x${r.height.toFixed(0)}`);
+    // Scrolled out of its panel: only its size can be judged.
+    if (c.right - c.left < 2 || c.bottom - c.top < 2) continue;
     if (c.left < -0.5 || c.right > W + 0.5 || c.top < -0.5 || c.bottom > H + 0.5) wrong.push(`${name(el)} runs off the screen`);
     if (el.scrollWidth > el.clientWidth + 1 && el.matches('button') && !el.matches('.phone-name')) wrong.push(`${name(el)} is cut off`);
     boxes.push([el, c]);
@@ -55,9 +56,9 @@ function audit() {
   const words = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   while (words.nextNode()) {
     const el = words.currentNode.parentElement;
-    if (!words.currentNode.data.trim() || !seen(el) || el.closest('svg,option,.said,.poke-status')) continue;
-    const size = parseFloat(getComputedStyle(el).fontSize);
-    if (size < 12) wrong.push(`"${words.currentNode.data.trim().slice(0, 24)}" is ${size}px`);
+    if (!words.currentNode.data.trim() || !seen(el) || el.closest('option,.said,.poke-status')) continue;
+    const size = parseFloat(getComputedStyle(el).fontSize) * (el.closest('svg') ? Math.hypot(el.getScreenCTM().a, el.getScreenCTM().b) : 1);
+    if (size < 11.95) wrong.push(`"${words.currentNode.data.trim().slice(0, 24)}" is ${size.toFixed(1)}px`);
   }
   if (document.documentElement.scrollWidth > W) wrong.push('the page scrolls sideways');
   return [...new Set(wrong)];
@@ -88,7 +89,8 @@ try {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', error => { errors.push(error.message); console.error(error.stack.slice(0, 900)); });
+    page.on('crash', () => console.error('the page crashed'));
     page.on('console', msg => { if (msg.type() === 'error' && !/favicon|401|404|Failed to load/.test(msg.text())) errors.push(msg.text()); });
     if (!gpu) await page.route('**/telperion-render*.wasm*', () => new Promise(() => {}));
     const rested = () => page.waitForFunction(() => document.querySelector('.phone-name span')?.textContent.includes('year')
@@ -157,9 +159,27 @@ try {
 
     await tap('Edit');
     await page.waitForFunction(() => document.activeElement?.id === 'drawer');
+    if (await page.getByRole('button', { name: 'Menu', exact: true }).isVisible()) {
+      await tap('Menu');
+      await page.waitForTimeout(100);
+      assert.equal(await page.getByRole('dialog').evaluate(el => el === document.activeElement), true, 'Menu keeps the focus as Edit closes');
+      await tap('Edit');
+    }
     for (const name of ['Trees', 'Sculpt', 'All Traits', 'AI Fit', 'Scene', 'Blend']) {
       await page.locator('.tabs').getByRole('button', { name, exact: true }).tap();
-      await look('edit-' + name.toLowerCase().replace(' ', '-'));
+      const open = 'edit-' + name.toLowerCase().replace(' ', '-');
+      await look(open);
+      // What is folded away (over 4 GB with a tree drawn, so without one), then the panel's other faces.
+      const folded = !gpu && await page.locator('aside .scroll:not([hidden])').evaluate(at => {
+        const folds = [...at.querySelectorAll('details:not([open])')];
+        folds.forEach(fold => { fold.open = true; });
+        return folds.length;
+      });
+      if (folded) await look(open + '-unfolded');
+      for (const face of { Scene: ['Obstacles & Pruning'], Blend: ['3-Tree Triangle', 'Space Map'] }[name] ?? []) {
+        await page.locator('aside').getByRole('button', { name: face, exact: true }).tap();
+        await look(open + '-' + face.split(' ')[0].toLowerCase());
+      }
     }
     await page.locator('.tabs').getByRole('button', { name: 'Trees', exact: true }).tap();
     for (const name of ['Browse Library', 'Publish to Library']) {
@@ -189,7 +209,7 @@ try {
       Object.defineProperty(visualViewport, 'height', { configurable: true, value: innerHeight - by });
       visualViewport.dispatchEvent(new Event('resize'));
     }, up);
-    for (const [field, open] of [['#years'], ['#gd-seed', 'Grow']]) {
+    for (const [field, open] of [['#years'], ['#gd-seed', 'Grow'], ['#years']]) {
       if (open) await tap(open);
       await page.locator(field).tap();
       await type(keyboard);
@@ -198,6 +218,7 @@ try {
       assert(box.y >= 0 && box.y + box.height <= viewport.height - keyboard, `${size}: ${field} is under the keyboard`);
       const top = await page.locator('.phone-foot').boundingBox();
       const head = await page.locator('.phone-top').boundingBox();
+      assert(await page.locator(field).isVisible(), `${size}: ${field} is gone once the keyboard is up`);
       if (viewport.height > 500) assert(top.y >= head.y + head.height - 1, `${size}: ${field} pushes the bar into the top row`);
       await page.locator(field).blur();
       await type(0);
@@ -214,6 +235,24 @@ try {
       }
       await tap('Hide controls');
       await look('pair-hidden');
+      await tap('Show controls');
+      // A paused light keeps its place as the layout changes, and one tree is two taps away.
+      const light = page.getByRole('slider', { name: 'Light cycle position' });
+      await tap('Pause the light cycle');
+      const at = await light.inputValue();
+      assert.notEqual(at, '0');
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.locator('.cycle').waitFor();
+      assert.equal(await light.inputValue(), at);
+      await page.setViewportSize(viewport);
+      await page.locator('.phone-cycle').waitFor();
+      assert.equal(await light.inputValue(), at);
+      await tap('Trees');
+      await tap('One tree in Studio');
+      await page.locator('#drawer').waitFor();
+      await tap('Close Edit');
+      await page.locator('.phone-bar').waitFor();
+      assert.equal(await page.getByRole('dialog').count(), 0, 'no sheet of the pair outlives it');
     }
     assert.deepEqual(errors, []);
     await context.close();

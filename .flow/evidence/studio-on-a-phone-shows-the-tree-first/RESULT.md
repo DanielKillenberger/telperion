@@ -17,7 +17,7 @@ Pictures looked at by eye: [before and after](before-after.jpg), [every sheet at
 
 The desktop at 1280 x 900 is the same picture as before: with the panel hidden no pixel differs by more than 3 %, and with it open, in Blend and in Two Trees, under 0.1 % of them do, all in thumbnails still loading, the build time in the header, drifting petals and the light cycle's clock. `tests/browser/studio-growth.mjs` passes there.
 
-`node tests/browser/studio-phone.mjs` repeats the measurement and checks each sheet at all four sizes (`docs/gpu-tests.md`).
+`node tests/browser/studio-phone.mjs` repeats the measurement and checks each sheet at all four sizes (`docs/gpu-tests.md`). It passes at all four with the tree drawn, and without one also with every folded section of the editing panel open.
 
 ## Where everything went
 
@@ -46,6 +46,7 @@ Taps from the resting view.
 | Two Trees: jump to a phase, speed | Light | 2 |
 | Two Trees: choose either tree | Trees | 2 |
 | Two Trees: Frame both, zoom | View | 2 |
+| Two Trees: the list of single trees | Trees, One tree in Studio | 2 |
 | Two Trees: Share, Back | the bar, the top left | 1 |
 
 New is Hide, one tap, and Show in the same corner.

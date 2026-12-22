@@ -217,7 +217,7 @@ export function LightCycle({ stage, cycle, listen, phone }: {
   cycle: Cycle | null;
   listen: MutableRefObject<((seconds: number) => void) | null>;
   /** On a phone, its bar and sheets, with the pair's other controls. */
-  phone?: { at: Phone; two: TwoTrees; onChoose(side: 0 | 1, id: string): void; onBeforeCopy(): void };
+  phone?: { at: Phone; two: TwoTrees; onChoose(side: 0 | 1, id: string): void; onStudio(): void; onBeforeCopy(): void };
 }) {
   const range = useRef<HTMLInputElement>(null);
   const clock = useRef<HTMLOutputElement>(null);
@@ -251,7 +251,8 @@ export function LightCycle({ stage, cycle, listen, phone }: {
     setPlaying(stage.playback()?.playing ?? false);
     show(stage.playback()?.seconds ?? 0, true);
     return () => { listen.current = null; };
-  }, [show, stage, listen]);
+    // The phone's bar and the wide strip each write to their own slider.
+  }, [show, stage, listen, !phone]);
 
   const run = (next: boolean) => {
     stage.setPlayback({ playing: next });
@@ -278,7 +279,7 @@ export function LightCycle({ stage, cycle, listen, phone }: {
   const aloud = <span className="said" role="status">{said}</span>;
 
   if (phone) {
-    const { at, two, onChoose, onBeforeCopy } = phone;
+    const { at, two, onChoose, onStudio, onBeforeCopy } = phone;
     const buttons: BarButton[] = [
       { opens: "trees", label: "Trees", icon: "leaf" },
       { opens: "view", label: "View", icon: "frame" },
@@ -286,7 +287,8 @@ export function LightCycle({ stage, cycle, listen, phone }: {
     if (cycle) buttons.unshift({ opens: "light", label: "Light", icon: "sun" });
     const sheet = at.sheet === "light" && cycle ? <Sheet key="light" title="Light cycle" onClose={at.close}>
       {phases}<label className="line speed">Speed {rate}</label></Sheet>
-      : at.sheet === "trees" ? <Sheet key="trees" title="Trees" onClose={at.close}><PairTrees two={two} choose={onChoose}/></Sheet>
+      : at.sheet === "trees" ? <Sheet key="trees" title="Trees" onClose={at.close}>
+        <PairTrees two={two} choose={onChoose}/><button onClick={onStudio}>One tree in Studio</button></Sheet>
       : at.sheet === "view" ? <Sheet key="view" title="View" onClose={at.close}><div className="line">
         <button onClick={() => stage.frame()}><Icon name="frame"/>Frame both</button><Zoom stage={stage}/></div></Sheet>
       : null;

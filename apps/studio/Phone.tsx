@@ -51,9 +51,10 @@ export function covered(root: HTMLElement) {
 }
 
 /** `panel` is whether the editing panel is open, and `setPanel` opens it;
+ *  `subject` is what stands on the canvas, whose sheets close with it;
  *  `layout` names whatever else decides which controls stand on screen. */
-export function usePhone(stage: RefObject<Stage | null>, { on, ready, panel, setPanel, layout }: {
-  on: boolean; ready: boolean; panel: boolean; setPanel(open: boolean): void; layout: string;
+export function usePhone(stage: RefObject<Stage | null>, { on, ready, panel, setPanel, subject, layout }: {
+  on: boolean; ready: boolean; panel: boolean; setPanel(open: boolean): void; subject: string; layout: string;
 }): Phone {
   const root = useRef<HTMLElement>(null);
   const [sheet, setSheet] = useState<SheetName | null>(null);
@@ -77,12 +78,13 @@ export function usePhone(stage: RefObject<Stage | null>, { on, ready, panel, set
     if (was.current === panel) return;
     was.current = panel;
     if (!on) return;
-    if (!panel) return opener(root.current, "edit");
+    if (!panel) return sheet ? undefined : opener(root.current, "edit");
     setSheet(null);
     setHidden(false);
     root.current?.querySelector<HTMLElement>("#drawer")?.focus({ preventScroll: true });
-  }, [on, panel]);
+  }, [on, panel, sheet]);
   useEffect(() => { if (!on) { setSheet(null); setHidden(false); } }, [on]);
+  useEffect(() => setSheet(null), [subject]);
 
   useLayoutEffect(() => {
     const main = root.current, live = stage.current;

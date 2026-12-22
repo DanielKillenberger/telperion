@@ -1068,7 +1068,8 @@ export function GrowerDev() {
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
     built: ready && !refused && !!stats });
   const poke = useLimbPoke(stageRef, pushing.unavailable, mobile && open, pushing.resting);
-  const phone = usePhone(stageRef, { on: mobile, ready, panel: open, setPanel: setOpen, layout: `${two.shown} ${exploring} ${loadAttempt}` });
+  const phone = usePhone(stageRef, { on: mobile, ready, panel: open, setPanel: setOpen,
+    subject: two.shown ? "pair" : exploring ? "blend" : "tree", layout: `${two.shown} ${exploring} ${loadAttempt}` });
   const keys = useRef(phone);
   keys.current = phone;
   useEffect(() => {
@@ -1310,7 +1311,7 @@ export function GrowerDev() {
       </div>
     </aside>
     {paired ? <LightCycle stage={stage} listen={timeRef} cycle={cycle} phone={mobile
-      ? { at: phone, two, onChoose: chooseTwoTrees, onBeforeCopy: flushShareUrl } : undefined}/>
+      ? { at: phone, two, onChoose: chooseTwoTrees, onStudio: returnToStudioFromPair, onBeforeCopy: flushShareUrl } : undefined}/>
       : mobile ? !open && <PhoneStudio phone={phone} stage={stageControls}
         blend={exploring ? explorer.params ? <Weights weights={explorer.weights}/> : <></> : null}
         light={rigs} push={<PokeModes tool={poke}/>} pushing={poke.enabled}
