@@ -1,7 +1,6 @@
 ---
 id: forested-planet-prototype-on-mote
 title: Forested planet prototype on mote
-after: [release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip]
 ---
 
 # Forested planet prototype on mote
@@ -12,7 +11,7 @@ Walk through a forest of Telperion trees on a planet the size of the Earth, then
 
 The distant forest is a sum of its trees. Owner, 22 Dec 2026: "I think we need an algorithm to average out the multiple trees. But still, the underlying trees should still be the input for how the average looks. I think there should be a way to get an aggregate function on how that looks that isn't too compute-heavy, but still has the unique trees underlying the structure."
 
-Parked until 0.6.0 is out (owner: "I think we wait for 0.6").
+Started on 22 Dec 2026 (owner: "ok let's try a prototype then?"), which replaces the earlier wait for 0.6.0. R1 and R2 run first, on the branch `prototype/forest-sums`, with no pull request. The file stays parked so that no unattended run picks up the mote part before their result is read.
 
 ## Findings (host, 22 Dec 2026)
 
@@ -41,7 +40,7 @@ Telperion's side:
 Arithmetic, not measured:
 - At 400 trees a hectare, a circle of 10 km holds about 12.6 million trees, so distant trees cannot each be grown and stored.
 - Walking at 1.5 m/s with a grown circle of 100 m needs about 12 new trees a second. Flying at 40 m/s needs about 320, so fast flight must run on the distant form.
-- At 1080p and a 50 degree view, a 15 m tree is about 9 pixels tall at 2 km and under 2 at 10 km. One tree's height and crown still show at 2 km.
+- At 1080p and a 50 degree view, a pixel covers 0.00086 of the distance: 0.35 m at 400 m, 0.86 m at 1 km. A 15 m tree is about 9 pixels tall at 2 km and under 2 at 10 km. One tree's height and crown still show at 2 km.
 
 ## Proposed shape
 
@@ -56,7 +55,7 @@ What is unproven: step 5, whether height and crown can be predicted from a seed 
 
 ## Acceptance Criteria for a first prototype
 
-- **R1** The sum is right before any planet work. One hectare of 400 grown, unique trees is drawn in full and from its sums, from the same views at growing distance. Cover, brightness and colour are compared, with the tolerance stated, and the pictures are looked at.
+- **R1** The sum is right before any planet work. One hectare of 400 grown, unique trees is drawn in full and from its sums, from the same views at growing distance. Cover, brightness and colour are compared, with the tolerance stated, and the pictures are looked at. Tolerance set before the run (host): from the distance where a summed cell is one pixel, mean cover within 0.03, mean brightness within 5 %, and no difference by eye at normal size.
 - **R2** The prediction is right. For trees not used in the fit, predicted height, crown width and leaf area are compared with the grown tree, per species. If a seed's height or crown cannot be predicted within a pixel at the distance where the form changes, the result says so and names the next attempt.
 - **R3** One Telperion tree stands on mote's ground, hides and is hidden correctly, and takes mote's sun, shadow and air. Looked at from 2 m to 2 km.
 - **R4** A stand of 1,000 trees placed by the climate rule holds 60 fps at 1080p on the RTX 3080 while walking, with memory stated and the cost of the sums stated separately.
@@ -65,14 +64,15 @@ What is unproven: step 5, whether height and crown can be predicted from a seed 
 
 ## Boundaries
 
-- A prototype in its own repository, a fork of mote with its licence kept. The summary read-out may become a Telperion feature by its own spec.
+- A prototype. R1 and R2 live on a Telperion branch; from R3 on it is its own repository, a fork of mote with its licence kept. The summary read-out may become a Telperion feature by its own spec.
 - No water, no animals, no felling. Wind comes after R5.
 - No billboards, and no tree drawn twice under different seeds.
 
 ## Decision Context
 
-- Owner, 22 Dec 2026: wait for 0.6.0; the distant forest is an aggregate whose input is the unique trees.
+- Owner, 22 Dec 2026: the distant forest is an aggregate whose input is the unique trees; start the prototype now.
 - R1 and R2 need no mote code and little GPU time, and they decide whether the rest is worth building, so they come first (host).
+- The Unreal work and 0.6.0 keep priority on the machine: the prototype waits for their timing runs (host).
 - Mote's splats are opaque and nearest-wins, while a crown is mostly gaps. A cell that lets light through must be drawn as scattered cover, which may shimmer. R3 tests it.
 - Contacting mote's author is optional: the licence allows a fork.
 
