@@ -8,8 +8,19 @@
 //!   forest_sums look <dir>                            the sums against it
 //!   forest_sums seeds <species 0-3> <from> <to> <dir>
 //!   forest_sums predict <dir>
+//!
+//! And whether the same stand can be grown at a coarser counting size
+//! (`forest-averages-from-the-growth-law`, R3 and R4):
+//!
+//!   forest_sums counted <cols> <rows> <dir> <bough_m> <years> <every> <threads>
+//!   forest_sums layers <full dir> <dir>...           leaf and wood by height
+//!   forest_sums step <full dir> <dir>...             what an eye sees change
+//!   forest_sums classes <full dir>                   one tree for a class
+//!   forest_sums classed <full dir> <n> <draw> <dir>  such a stand, kept
 mod bvh;
+mod counted;
 mod grid;
+mod layers;
 mod look;
 mod march;
 mod picture;
@@ -17,6 +28,7 @@ mod predict;
 mod scene;
 mod seeds;
 mod stand;
+mod step;
 mod summary;
 mod trace;
 mod truth;
@@ -47,6 +59,25 @@ fn main() -> Result<(), String> {
             number(to)?,
             Path::new(dir),
         ),
+        ["counted", cols, rows, dir, bough, years, every, threads] => counted::run(
+            (number(cols)? as usize, number(rows)? as usize),
+            Path::new(dir),
+            counted::Way {
+                bough: real(bough)?,
+                years: number(years)?,
+                every: number(every)?,
+            },
+            number(threads)? as usize,
+        ),
+        ["layers", full, ref others @ ..] => layers::compare(Path::new(full), others),
+        ["step", full, ref others @ ..] => step::run(Path::new(full), others),
+        ["classed", full, n, draw, dir] => layers::classed(
+            Path::new(full),
+            number(n)? as usize,
+            u64::from(number(draw)?),
+            Path::new(dir),
+        ),
+        ["classes", dir] => layers::classes(Path::new(dir)),
         ["predict", dir] => predict::run(Path::new(dir)),
         _ => Err("probe | stand | trace | look | seeds | predict".into()),
     }

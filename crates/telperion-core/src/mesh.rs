@@ -484,6 +484,11 @@ impl GrowthSession {
 mod pick;
 pub use pick::{WoodHit, WoodPickPiece, WoodPickSnapshot};
 
+#[cfg(feature = "geometry")]
+#[doc(hidden)]
+#[path = "mesh_counted.rs"]
+pub mod counted;
+
 #[cfg(test)]
 #[path = "mesh_detail_tests.rs"]
 mod detail_tests;

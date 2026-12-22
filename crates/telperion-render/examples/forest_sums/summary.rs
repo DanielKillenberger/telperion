@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use telperion_core::{
     foliage::{transform_point, Element, Instances},
     math::Vec3,
-    mesh::TreeMesh,
+    mesh::{counted::Counted, TreeMesh},
 };
 
 /// The finest cell the sums are kept in, metres.
@@ -205,6 +205,23 @@ impl Splat {
         )
     }
 
+    /// A piece of sheet at every place it hangs, `unit` the size of one sheet.
+    fn hang(&mut self, kind: Kind, p: &Patch, unit: f64, places: &[(Vec3, f64)]) {
+        for &(shift, copies) in places {
+            let mut at = p.at + self.turn(shift);
+            if shift != Vec3::ZERO {
+                at.y = at.y.abs();
+            }
+            let there = Patch {
+                at,
+                area: p.area * copies,
+                facing: p.facing.map(|v| v * copies),
+                side: p.side * copies,
+            };
+            self.put(kind, &there, unit);
+        }
+    }
+
     fn put(&mut self, kind: Kind, p: &Patch, unit: f64) {
         let at = p.at + self.pos;
         let fine = [at.x, at.y, at.z].map(|v| (v / SCALES_M[0]).floor() as i32);
@@ -235,9 +252,9 @@ impl Splat {
         (0..6).for_each(|i| facing[i] += p.facing[i] as f32);
     }
 
-    fn sheets(&mut self, kind: Kind, e: &Element, leaves: &Instances, unit: f64) {
+    fn sheets(&mut self, kind: Kind, e: &Element, leaves: &Instances, unit: f64, hung: Hung) {
         let patches = element_sheet(e);
-        for m in leaves.matrices() {
+        for (i, m) in leaves.matrices().enumerate() {
             let column = |c: usize| Vec3::new(m[c].into(), m[c + 1].into(), m[c + 2].into());
             let scale = column(0).length();
             let turn = [column(0), column(4), column(8)].map(|c| self.turn(c / scale));
@@ -249,15 +266,15 @@ impl Splat {
                     facing: turned(&p.facing, &turn).map(|v| v * grown),
                     side: (turn[0] * p.side.x + turn[1] * p.side.y + turn[2] * p.side.z) * grown,
                 };
-                self.put(kind, &world, unit * grown);
+                self.hang(kind, &world, unit * grown, hung(i));
             }
         }
     }
 
     /// Each stretch of wood as the half of its lateral surface an eye sees,
     /// laid round its girth.
-    fn wood(&mut self, species: usize, tree: &TreeMesh) {
-        for run in &tree.curve.runs {
+    fn wood(&mut self, species: usize, tree: &TreeMesh, hung: Hung) {
+        for (r, run) in tree.curve.runs.iter().enumerate() {
             let points = &tree.curve.points[run.first as usize..(run.first + run.count) as usize];
             for pair in points.windows(2) {
                 let along = pair[1].centre - pair[0].centre;
@@ -283,16 +300,13 @@ impl Splat {
                             continue;
                         }
                         let side = Vec3::ZERO;
-                        self.put(
-                            Kind::Wood(species),
-                            &Patch {
-                                at,
-                                area,
-                                facing,
-                                side,
-                            },
+                        let patch = Patch {
+                            at,
                             area,
-                        );
+                            facing,
+                            side,
+                        };
+                        self.hang(Kind::Wood(species), &patch, area, hung(r));
                     }
                 }
             }
@@ -331,28 +345,40 @@ impl Splat {
 /// A tree's summary: its base cells by world cell number.
 pub type Summary = Vec<([i32; 3], Cell)>;
 
+/// Where a leaf or a run of wood hangs, by its number: shifts and copies.
+type Hung<'a> = &'a dyn Fn(usize) -> &'a [(Vec3, f64)];
+const ONCE: [(Vec3, f64); 1] = [(Vec3::ZERO, 1.0)];
+
 /// `tree` as it stands at `pos`, turned by `yaw`, summed into base cells.
 pub fn summarise(tree: &TreeMesh, species: usize, pos: Vec3, yaw: f64) -> Summary {
+    summed(tree, species, pos, yaw, &|_| &ONCE, &|_| &ONCE)
+}
+
+/// The same of a tree whose small boughs are counted.
+pub fn summarise_counted(tree: &Counted, species: usize, pos: Vec3, yaw: f64) -> Summary {
+    let by = |lists: &[u32], i: usize| tree.hung[lists[i] as usize].as_slice();
+    let leaf = |i: usize| by(&tree.leaves, i);
+    let run = |i: usize| by(&tree.runs, i);
+    summed(&tree.mesh, species, pos, yaw, &leaf, &run)
+}
+
+fn summed(tree: &TreeMesh, species: usize, pos: Vec3, yaw: f64, leaf: Hung, run: Hung) -> Summary {
     let (sin, cos) = yaw.sin_cos();
-    let cells = HashMap::new();
     let mut splat = Splat {
         pos,
         sin,
         cos,
-        cells,
+        cells: HashMap::new(),
     };
     let leaves = &tree.foliage;
     let unit = blade_area(&leaves.element);
-    splat.sheets(
-        Kind::Leaf(species),
-        &leaves.element,
-        &leaves.instances,
-        unit,
-    );
+    let kind = Kind::Leaf(species);
+    splat.sheets(kind, &leaves.element, &leaves.instances, unit, leaf);
     if let Some(organ) = &tree.organ {
         let unit = blade_area(&organ.element);
-        splat.sheets(Kind::Flower, &organ.element, &organ.instances, unit);
+        let (kind, once) = (Kind::Flower, &|_| ONCE.as_slice());
+        splat.sheets(kind, &organ.element, &organ.instances, unit, once);
     }
-    splat.wood(species, tree);
+    splat.wood(species, tree, run);
     splat.finish()
 }

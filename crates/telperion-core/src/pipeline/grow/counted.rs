@@ -7,12 +7,40 @@ use super::rng::{norm, sub, V3};
 use super::traits::ModelConstants;
 use crate::presets::Family;
 
+mod gather;
+pub mod race;
+#[cfg(test)]
+mod tests;
+pub use gather::places;
+pub(super) use gather::{gather, hang};
+
+/// What a bough's own future, by the law's yearly steps, says about counting it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fate {
+    /// Nothing: its size today decides.
+    Any,
+    /// It is counted only if it will stay shorter than the counting size.
+    Short,
+    /// It is counted with boughs that will grow about as long.
+    Alike,
+}
+
 /// How large a piece of the crown is counted rather than resolved. The
 /// default is today's grower.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Counting {
     /// Side of a light cell, metres.
     pub cell: f64,
+    /// Boughs of one axis shorter than this and together in one cell of this
+    /// size are carried as one and a count, metres; 0 resolves them all.
+    pub bough: f64,
+    /// The first year boughs are counted in, and the years from one count to
+    /// the next.
+    pub from: u32,
+    pub every: u32,
+    /// Years a bough is resolved before it is counted.
+    pub settled: u32,
+    pub fate: Fate,
     /// Boughs whose own draws are made afresh, all else held: what is left
     /// unknown of a tree when they are not resolved.
     pub redraw: Option<&'static Redraw>,
@@ -25,11 +53,33 @@ pub struct Redraw {
 }
 
 impl Counting {
+    /// Today's grower.
+    pub const RESOLVED: Self = Self {
+        cell: super::light::CELL,
+        bough: 0.0,
+        from: 0,
+        every: 1,
+        settled: 0,
+        fate: Fate::Any,
+        redraw: None,
+    };
+
     pub fn cells(cell: f64) -> Self {
         Self {
             cell,
             ..Self::default()
         }
+    }
+
+    pub fn boughs(bough: f64) -> Self {
+        Self {
+            bough,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn due(&self, year: u32) -> bool {
+        self.bough > 0.0 && year >= self.from && (year - self.from) % self.every == 0
     }
 
     /// The key a new side axis draws from.
@@ -44,10 +94,7 @@ impl Counting {
 
 impl Default for Counting {
     fn default() -> Self {
-        Self {
-            cell: super::light::CELL,
-            redraw: None,
-        }
+        Self::RESOLVED
     }
 }
 
@@ -80,17 +127,24 @@ pub fn shape(session: &GrowthSession) -> Shape {
     let mut out = Shape::default();
     let (mut low, mut high) = ([f64::MAX; 3], [f64::MIN; 3]);
     for (i, s) in arena.segs.iter().enumerate().filter(|(_, s)| s.alive()) {
-        let tip = s.tip_v3();
-        (0..3).for_each(|a| {
-            low[a] = low[a].min(tip[a]);
-            high[a] = high[a].max(tip[a]);
-        });
-        let area = arena.seg_leaf_area(i);
-        out.leaf_area += area;
-        out.wood_volume += s.section * s.length + arena.seg_fine_vol(i);
+        let mut reach = |tip: V3| {
+            (0..3).for_each(|a| {
+                low[a] = low[a].min(tip[a]);
+                high[a] = high[a].max(tip[a]);
+            })
+        };
+        reach(s.tip_v3());
+        let (area, copies) = (arena.seg_leaf_area(i), arena.copies(i));
+        out.leaf_area += copies * area;
+        out.wood_volume += copies * (s.section * s.length + arena.seg_fine_vol(i));
         out.segments += 1;
         if area > 0.0 {
-            out.leaves.push((s.midpoint_v3(), area));
+            let from = out.leaves.len();
+            match arena.counts.get(i) {
+                Some(count) => hang(count, s.key, s.midpoint_v3(), area, &mut out.leaves),
+                None => out.leaves.push((s.midpoint_v3(), area)),
+            }
+            out.leaves[from..].iter().for_each(|&(at, _)| reach(at));
         }
     }
     out.height = high[2];

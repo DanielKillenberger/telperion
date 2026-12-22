@@ -58,4 +58,11 @@ Owner, 22 Dec 2026: go ahead, before the film. The work runs on branch `prototyp
 
 ## Results
 
-See `.flow/evidence/forest-averages-from-the-growth-law/RESULT.md`.
+22 Dec 2026, on the branch. `.flow/evidence/forest-averages-from-the-growth-law/SUMMARY.md` is the short version, `RESULT.md` beside it has every number.
+
+- **R1** passes: byte-equal on 16 trees of 12 presets and on the hectare's 400 sums.
+- **R2** measured on the 800 trees. Counting while the tree grows is wrong, or right and hardly faster. The rule that does not move to counts is a side bough's yearly extension, driven by the light at its own tip.
+- **R3** measured. The best counted hectare holds 2.2 % less leaf and is up to 7.5 % darker. A tree grown in full and counted afterwards stays within 2.8 % in brightness.
+- **R4** measured on 400 trees. Growing every tree in full once takes 51 minutes for a 1 km circle and 3.5 days for 10 km, on 32 threads.
+- **R5** no counting size above 0.5 m serves growth at any distance from every angle.
+- **Open for the owner:** may one grown tree stand for a class? Measured apart; the recommendation is no.

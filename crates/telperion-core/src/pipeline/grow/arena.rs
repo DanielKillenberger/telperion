@@ -220,9 +220,67 @@ pub struct Arena {
     /// Endpoints before annual creep. Only trees that can form aerial
     /// roots need the original wood frame to anchor them through time.
     pub root_frames: Vec<[[f32; 3]; 2]>,
+    /// How many boughs each segment stands for, in the order of `segs`.
+    /// Empty where every bough is resolved.
+    pub counts: Vec<Count>,
+}
+
+/// A segment that stands for `copies` like it. All it holds is per copy; what
+/// it hands to its bearer, to the light and to the tree's budget is counted.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Count {
+    /// Copies in the whole tree.
+    pub copies: f64,
+    /// Copies borne by one copy of the parent segment.
+    pub borne: f64,
+    /// Turn and share of a copy's sideways pull left once the copies' pulls
+    /// are summed, as a complex number.
+    pub pull: [f64; 2],
+    /// Mean and variance of where the copies' leaves hang, from this one's.
+    pub place: V3,
+    pub spread: V3,
+}
+
+impl Count {
+    pub const ONE: Self = Self {
+        copies: 1.0,
+        borne: 1.0,
+        pull: [1.0, 0.0],
+        place: [0.0; 3],
+        spread: [0.0; 3],
+    };
+
+    /// The count a new shoot of this segment starts from.
+    pub fn shoot(self) -> Self {
+        Self {
+            borne: 1.0,
+            pull: [1.0, 0.0],
+            ..self
+        }
+    }
+
+    /// A copy's sideways moment, summed over the copies one bearer holds.
+    #[inline]
+    pub fn pulled(&self, q: [f64; 2]) -> [f64; 2] {
+        let [c, s] = self.pull;
+        let n = self.borne;
+        [n * (c * q[0] - s * q[1]), n * (s * q[0] + c * q[1])]
+    }
 }
 
 impl Arena {
+    /// Boughs of the whole tree that segment `idx` stands for.
+    #[inline]
+    pub fn copies(&self, idx: usize) -> f64 {
+        self.counts.get(idx).map_or(1.0, |c| c.copies)
+    }
+
+    /// Boughs of its parent segment that segment `idx` stands for.
+    #[inline]
+    pub fn borne(&self, idx: usize) -> f64 {
+        self.counts.get(idx).map_or(1.0, |c| c.borne)
+    }
+
     #[inline]
     pub fn seg_cohorts(&self, idx: usize) -> &[Cohort] {
         let s = &self.segs[idx];
@@ -353,6 +411,10 @@ impl Arena {
             let mut live_r = self.segs.iter().map(Segment::alive);
             self.reiter.retain(|_| live_r.next().unwrap());
         }
+        if !self.counts.is_empty() {
+            let mut live = self.segs.iter().map(Segment::alive);
+            self.counts.retain(|_| live.next().unwrap());
+        }
         for i in 0..n {
             if !self.segs[i].alive() {
                 continue;
@@ -428,9 +490,10 @@ pub fn compute_arena_stocks(arena: &Arena, traits: &Traits) -> ArenaStocks {
             continue;
         }
         let st = arena.seg_storage(i);
-        b_wood += (s.section - st) * s.length * rho_c + st * s.length * rho_st;
-        b_fine += arena.seg_fine_vol(i) * rho_c;
-        b_leaf += arena.seg_leaf_area(i) * traits.lma_c;
+        let copies = arena.copies(i);
+        b_wood += copies * ((s.section - st) * s.length * rho_c + st * s.length * rho_st);
+        b_fine += copies * (arena.seg_fine_vol(i) * rho_c);
+        b_leaf += copies * (arena.seg_leaf_area(i) * traits.lma_c);
     }
     let b_croot = (b_wood + b_fine) * traits.coarse_root_ratio;
     let b_froot = b_leaf * traits.fine_root_ratio;

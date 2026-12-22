@@ -12,7 +12,7 @@ pub fn finalize_reserve_and_exude(c_left: f64, arena: &Arena, traits: &Traits) -
         .iter()
         .enumerate()
         .filter(|(_, s)| s.alive())
-        .map(|(i, s)| (s.sapwood * s.length + arena.seg_fine_vol(i)) * rho_c)
+        .map(|(i, s)| arena.copies(i) * ((s.sapwood * s.length + arena.seg_fine_vol(i)) * rho_c))
         .sum();
     let c_res_max = traits.nsc_cap_frac * live_sap_c;
     let c_res_next = c_left.max(0.0).min(c_res_max);
@@ -84,7 +84,8 @@ pub fn run_deficit_branch(
             let d_wood = dt - d_st;
             arena.segs[i].section = snapshot.t_prev[i] + dt;
             arena.segs[i].sapwood = snapshot.s_kept[i] + d_wood;
-            d_b_w += d_wood * arena.segs[i].length * rho_c + d_st * arena.segs[i].length * rho_st;
+            d_b_w += arena.copies(i)
+                * (d_wood * arena.segs[i].length * rho_c + d_st * arena.segs[i].length * rho_st);
             if let Some(st) = scaled.get_mut(i) {
                 *st = st_prev + d_st;
             }
@@ -121,8 +122,9 @@ pub fn run_deficit_branch(
             .then_with(|| arena.segs[a].key.cmp(&arena.segs[b].key))
     });
 
-    let eval_k = |k_tot: u64, calls: &mut usize| -> (Vec<(usize, u32)>, SectionSolve, f64) {
+    let eval_k = |k_tot: u64, calls: &mut usize| -> (Vec<(usize, u32)>, SectionSolve, f64, f64) {
         let mut rem = k_tot;
+        let mut built = 0.0f64;
         let mut picks = Vec::new();
         let mut lf = surv_leaf.to_vec();
         let mut fv = surv_fvol.to_vec();
@@ -132,6 +134,7 @@ pub fn run_deficit_branch(
             }
             let take = rem.min(u64::from(n_rep[idx])) as u32;
             picks.push((idx, take));
+            built += arena.copies(idx) * f64::from(take);
             lf[idx] += f64::from(take) * a_f;
             fv[idx] += f64::from(take) * v_f;
             rem -= u64::from(take);
@@ -147,22 +150,22 @@ pub fn run_deficit_branch(
             traits,
         );
         *calls += 1;
-        let cost = sol.c_wood + (k_tot as f64) * c_shoot;
-        (picks, sol, cost)
+        let cost = sol.c_wood + built * c_shoot;
+        (picks, sol, cost, built)
     };
 
     let mut lo = 0u64;
     let mut hi = total_rep_shoots;
-    let mut best_k = 0u64;
+    let mut best_built = 0.0f64;
     let mut best_picks = Vec::new();
     let mut best_sol = min_sol;
     let mut best_cost = best_sol.c_wood;
     while lo + 1 < hi {
         let mid = lo + (hi - lo) / 2;
-        let (picks, sol, cost) = eval_k(mid, &mut solve_calls);
+        let (picks, sol, cost, built) = eval_k(mid, &mut solve_calls);
         if cost <= c_pool + 1e-12 {
             lo = mid;
-            best_k = mid;
+            best_built = built;
             best_picks = picks;
             best_sol = sol;
             best_cost = cost;
@@ -183,7 +186,7 @@ pub fn run_deficit_branch(
         add_shoots[idx] = add_shoots[idx].saturating_add(take);
     }
     arena.commit_flat_cohorts(cohorts, &add_shoots, year_u16, a_f, v_f);
-    let d_b_fol = (best_k as f64) * c_shoot / (1.0 + traits.growth_resp);
+    let d_b_fol = best_built * c_shoot / (1.0 + traits.growth_resp);
     let d_b = best_sol.d_b_wood * (1.0 + traits.coarse_root_ratio) + d_b_fol;
     let r_g = d_b * traits.growth_resp;
     let c_left = (c_pool - best_cost).max(0.0);

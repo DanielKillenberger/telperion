@@ -3,11 +3,18 @@
 //!
 //!   forest_averages census <species 0-3> <seeds> <age>
 //!   forest_averages cells <species 0-3> <seeds>
+//!   forest_averages boughs <species 0-3> <seeds> <from> <every> <settled> <any|short|alike>
+//!   forest_averages once <species 0-3> <seeds>
+//!   forest_averages race <species 0-3> <seeds>
+//!   forest_averages seeds <species 0-3> <seeds> <threads> <csv>
+mod boughs;
 mod compare;
+mod race;
+mod seeds;
 
 use std::time::Instant;
 use telperion_core::{
-    pipeline::counted::{self, Counting},
+    pipeline::counted::{self, Counting, Fate},
     presets::Preset,
     Family,
 };
@@ -69,6 +76,29 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("census") => census(number(1) as usize, number(2), number(3)),
         Some("cells") => compare::cells(number(1) as usize, number(2)),
-        _ => eprintln!("census <species> <seeds> <age> | cells <species> <seeds>"),
+        Some("boughs") => {
+            let way = Counting {
+                from: number(3),
+                every: number(4),
+                settled: number(5),
+                fate: match args[6].as_str() {
+                    "any" => Fate::Any,
+                    "short" => Fate::Short,
+                    "alike" => Fate::Alike,
+                    other => panic!("no fate {other}"),
+                },
+                ..Counting::RESOLVED
+            };
+            boughs::boughs(number(1) as usize, number(2), way);
+        }
+        Some("seeds") => seeds::run(
+            number(1) as usize,
+            number(2),
+            number(3) as usize,
+            std::path::Path::new(&args[4]),
+        ),
+        Some("race") => race::run(number(1) as usize, number(2)),
+        Some("once") => boughs::once(number(1) as usize, number(2)),
+        _ => eprintln!("census | cells | boughs | once | race | seeds, as the file's head says"),
     }
 }

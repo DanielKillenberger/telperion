@@ -15,6 +15,8 @@ pub struct GrowthMetadata {
     pub leaf_is_new_flush: Vec<u8>,
     pub leaf_emergence_order: Vec<f32>,
     pub(crate) new_nodes: Vec<bool>,
+    /// The run of each node and the node of each leaf, where a prototype asks.
+    pub(crate) traced: Option<(Vec<u32>, Vec<u32>)>,
     shoots: Vec<Option<Shoot>>,
 }
 

@@ -1,7 +1,7 @@
 //! Pure `solve_sections` (pipe + safeguarded bracketed mechanical load wood)
 //! operating on frozen annual snapshot (`BENCH-V2-DESIGN.md` §5).
 
-use super::arena::Segment;
+use super::arena::{Count, Segment};
 use super::rng::V3;
 use super::storage::Deposit;
 use super::traits::{Traits, GRAVITY};
@@ -24,6 +24,8 @@ pub struct AnnualSnapshot {
     pub s_kept: Vec<f64>,
     /// Parenchyma area each section held, as `Arena::storage` keeps it.
     pub st_prev: Vec<f64>,
+    /// What each segment stands for, as `Arena::counts` keeps it.
+    pub(crate) counts: Vec<Count>,
     pub(crate) geom: Vec<BaseGeom>,
 }
 
@@ -33,6 +35,7 @@ impl AnnualSnapshot {
             t_prev: vec![0.0; n],
             s_kept: vec![0.0; n],
             st_prev: Vec::new(),
+            counts: Vec::new(),
             geom: Vec::new(),
         }
     }
@@ -70,8 +73,21 @@ impl AnnualSnapshot {
             t_prev,
             s_kept,
             st_prev: storage.to_vec(),
+            counts: Vec::new(),
             geom,
         }
+    }
+
+    /// Copies a segment stands for in the whole tree; a new shoot stands for
+    /// as many as its bearer.
+    pub(super) fn copies(&self, mut idx: usize, extras: &[TrialSeg]) -> f64 {
+        if self.counts.is_empty() {
+            return 1.0;
+        }
+        while let Some(e) = idx.checked_sub(self.geom.len()) {
+            idx = extras[e].parent;
+        }
+        self.counts[idx].copies
     }
 }
 
@@ -416,7 +432,7 @@ pub fn solve_sections_into_scratch(
             let d_t = t_new.max(0.0);
             t_final[i] = d_t;
             s_final[i] = d_t;
-            d_b_wood += d_t * e.length * rho_c;
+            d_b_wood += snapshot.copies(i, extras) * (d_t * e.length * rho_c);
 
             let w_here = w_sub[i] + w_org + rho_green * d_t * e.length;
             let q_here = [q_ext[0] + own_coeff[0] * d_t, q_ext[1] + own_coeff[1] * d_t];
@@ -576,7 +592,7 @@ pub fn solve_sections_into_scratch(
             let tf = t_prev + d_t + d_st;
             t_final[i] = tf;
             s_final[i] = s_kept + d_t;
-            d_b_wood += d_t * len * rho_c;
+            d_b_wood += snapshot.copies(i, extras) * (d_t * len * rho_c);
             if stored {
                 st_final[i] = st_next;
             }
@@ -585,7 +601,16 @@ pub fn solve_sections_into_scratch(
             let q_here = [q_ext[0] + own_coeff[0] * tf, q_ext[1] + own_coeff[1] * tf];
             if parent != u32::MAX {
                 let p = parent as usize;
-                let share = segs[i].bearer_share(traits);
+                let mut share = segs[i].bearer_share(traits);
+                let (mut q_here, mut qa_here) = (q_here, qa_here);
+                if let Some(count) = snapshot.counts.get(i) {
+                    // Per copy again: `share` below brings the copies in.
+                    let one = 1.0 / count.borne;
+                    q_here = count.pulled(q_here).map(|q| q * one);
+                    let [x, y] = count.pulled([qa_here[0], qa_here[1]]);
+                    qa_here = [x * one, y * one, qa_here[2]];
+                    share *= count.borne;
+                }
                 a_above[p] += share * a_above[i];
                 w_sub[p] += share * w_here;
                 q_sub[p][0] += share * (q_here[0] + w_here * off[0]);
@@ -643,7 +668,8 @@ pub fn solve_sections_into_scratch(
                 continue;
             }
             let st_prev = snapshot.st_prev.get(i).copied().unwrap_or(0.0);
-            d_b_wood += (scratch.st_final[i] - st_prev) * s.length * rho_st;
+            d_b_wood +=
+                snapshot.copies(i, extras) * ((scratch.st_final[i] - st_prev) * s.length * rho_st);
         }
     }
 

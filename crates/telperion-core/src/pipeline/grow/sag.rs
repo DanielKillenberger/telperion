@@ -255,7 +255,14 @@ fn sag_into(
             let p = s.parent as usize;
             let p_tip = segs[p].tip_v3();
             let off = sub(b, p_tip);
-            let share = s.bearer_share(traits);
+            let mut share = s.bearer_share(traits);
+            let mut q_about_base = q_about_base;
+            if let Some(count) = arena.counts.get(i) {
+                let one = 1.0 / count.borne;
+                let [x, y] = count.pulled([q_about_base[0], q_about_base[1]]);
+                q_about_base = [x * one, y * one, q_about_base[2]];
+                share *= count.borne;
+            }
             w_dist[p] += share * w_here;
             q_dist_tip[p] = add(
                 q_dist_tip[p],

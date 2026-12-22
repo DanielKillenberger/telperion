@@ -289,6 +289,7 @@ impl GrowthSession {
             scars: Vec::new(),
             root_frames: Vec::new(),
             reiter: Vec::new(),
+            counts: Vec::new(),
         };
 
         let init_snap = AnnualSnapshot::zero_aging(1);
@@ -397,6 +398,12 @@ impl GrowthSession {
             total.removed_carbon += pass.removed_carbon;
             total.removed_reserve += pass.removed_reserve;
         }
+    }
+
+    /// Counts boughs from here on as `counting` says.
+    #[doc(hidden)]
+    pub fn count_as(&mut self, counting: super::counted::Counting) {
+        self.mc.counting = counting;
     }
 
     /// Whole years simulated so far.
@@ -565,7 +572,8 @@ impl GrowthSession {
                 }
                 let a = self.arena.seg_leaf_area(i);
                 let fv = self.arena.seg_fine_vol(i);
-                l_litter += a * traits.lma_c * (1.0 + traits.fine_root_ratio);
+                l_litter +=
+                    self.arena.copies(i) * (a * traits.lma_c * (1.0 + traits.fine_root_ratio));
                 if fv > 0.0 {
                     empty_cohorts[i].push(Cohort {
                         birth_year: year_u16,
@@ -618,7 +626,7 @@ impl GrowthSession {
             &mut self.solver_scratch.sections,
         );
         laps.lap(3);
-        let c_fol_rep = (p2b.total_rep_shoots as f64) * c_shoot;
+        let c_fol_rep = p2b.counted_rep_shoots * c_shoot;
         let c_base_full = c_fol_rep + base_full.c_wood;
 
         let (d_b_built, r_growth, c_exude, c_res_next) = if c_pool < c_base_full {
@@ -749,6 +757,11 @@ impl GrowthSession {
         self.last_light = light;
         self.committed_external = self.external.clone();
         self.committed_occluders = Arc::clone(&self.occluders);
+
+        if mc.counting.due(y) && super::counted::gather(&mut self.arena, &mc.counting, y, traits) {
+            compact_dead(&mut self.arena, &mut self.strain);
+            self.stocks = compute_arena_stocks(&self.arena, traits);
+        }
 
         // Bake annual living wood biomechanics (creep, torsion, shade opening,
         // reaction-wood straightening) into live segment geometry — lengths and

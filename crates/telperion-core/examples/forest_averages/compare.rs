@@ -1,6 +1,6 @@
 //! One tree at a coarser counting size against its own full growth (R2).
 use super::{family, NAMES};
-use std::{collections::HashMap, time::Instant};
+use std::collections::HashMap;
 use telperion_core::pipeline::counted::{self, Counting, Redraw, Shape};
 
 pub const AGES: [u32; 2] = [25, 50];
@@ -10,17 +10,28 @@ const SIZES: [f64; 4] = [0.25, 1.0, 2.0, 4.0];
 pub type Pair = [(Shape, f64); 2];
 
 pub fn grow(species: usize, seed: u32, counting: Counting) -> Pair {
-    let mut session = counted::session(&family(species, seed), counting);
-    let start = Instant::now();
-    let mut read = 0.0;
-    AGES.map(|age| {
+    let mut both = grow_to(species, seed, counting, &AGES).into_iter();
+    [(); 2].map(|()| both.next().expect("both ages"))
+}
+
+/// Milliseconds this thread has run, which other work on the machine does
+/// not lengthen.
+fn ran_ms() -> f64 {
+    let text = std::fs::read_to_string("/proc/thread-self/schedstat").expect("Linux");
+    let ns = text.split(' ').next().and_then(|v| v.parse::<f64>().ok());
+    ns.expect("nanoseconds first") / 1e6
+}
+
+pub fn grow_to(species: usize, seed: u32, way: Counting, ages: &[u32]) -> Vec<(Shape, f64)> {
+    let mut session = counted::session(&family(species, seed), way);
+    let mut ms = 0.0;
+    let read = |&age: &u32| {
+        let start = ran_ms();
         session.grow_to(age);
-        let ms = start.elapsed().as_secs_f64() * 1e3 - read;
-        let pause = Instant::now();
-        let shape = counted::shape(&session);
-        read += pause.elapsed().as_secs_f64() * 1e3;
-        (shape, ms)
-    })
+        ms += ran_ms() - start;
+        (counted::shape(&session), ms)
+    };
+    ages.iter().map(read).collect()
 }
 
 /// Share of the leaf area that hangs in another cell of this size.
@@ -39,7 +50,7 @@ pub fn misplaced(a: &Shape, b: &Shape, size: f64) -> f64 {
 
 /// Errors of many trees against their full growth: mean, mean size, worst.
 #[derive(Default)]
-struct Errors {
+pub struct Errors {
     height: Vec<f64>,
     width: Vec<f64>,
     leaf: Vec<f64>,
@@ -49,7 +60,7 @@ struct Errors {
 }
 
 impl Errors {
-    fn add(&mut self, full: &Shape, other: &(Shape, f64), size: f64) {
+    pub fn add(&mut self, full: &Shape, other: &(Shape, f64), size: f64) {
         let o = &other.0;
         self.height.push(o.height - full.height);
         self.width.push(o.width - full.width);
@@ -59,7 +70,7 @@ impl Errors {
         self.segments.push(o.segments as f64);
     }
 
-    fn line(&self) -> String {
+    pub fn line(&self) -> String {
         let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
         let size = |v: &[f64]| v.iter().map(|x| x.abs()).sum::<f64>() / v.len() as f64;
         let worst = |v: &[f64]| v.iter().fold(0.0f64, |m, x| m.max(x.abs()));

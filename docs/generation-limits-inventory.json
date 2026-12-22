@@ -1710,6 +1710,108 @@
     "reason": "Bounded slice scan over sorted `attachments` entries belonging to parent segment `i`; sets no cap (basitony-multistem)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/counted.rs",
+    "site": ". max ( 1 )",
+    "classification": "numeric",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: the census divides by the number of flushes that bore a lateral, at least one; it only prints."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted.rs",
+    "site": ". max ( f64 : : from ( s . tip [ 2 ] ) )",
+    "classification": "algorithm",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: the census reads the highest tip."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted.rs",
+    "site": ". min ( 7 )",
+    "classification": "algorithm",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: the census prints orders past the seventh in one column; no axis is dropped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted.rs",
+    "site": "while pa < 1 . 0 {",
+    "classification": "algorithm",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: sums the law's own yearly steps until an axis is fully aged, as the grower ends it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted/gather.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: a variance rounded below zero is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted/gather.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: a variance rounded below zero is zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted/gather.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: leaf moved along an axis cannot leave less than none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted/gather.rs",
+    "site": ". max ( 1e - 300 )",
+    "classification": "numeric",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: keeps a divisor above zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted/gather.rs",
+    "site": ". max ( 1e - 300 )",
+    "classification": "numeric",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: keeps a divisor above zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted/gather.rs",
+    "site": ". max ( 1e - 300 )",
+    "classification": "numeric",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: keeps a divisor above zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted/gather.rs",
+    "site": ". max ( 1e - 300 )",
+    "classification": "numeric",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: keeps a divisor above zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted/gather.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: a bough's sideways pull is scaled at most three times when its copies' pulls are restated by it; it bounds a ratio of nearly cancelled sums, not growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted/gather.rs",
+    "site": "for corner in 0 . . 8 {",
+    "classification": "algorithm",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: copies' leaves shade from one point in each eighth of their box."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted/gather.rs",
+    "site": "if others < = 1e - 9 {",
+    "classification": "numeric",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: a segment that stands for itself alone hangs once."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted/gather.rs",
+    "site": "if square < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: a bough with no sideways pull has none to turn."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/counted/gather.rs",
+    "site": "while pa < 1 . 0 {",
+    "classification": "algorithm",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: sums the law's own yearly steps until an axis is fully aged, as the grower ends it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/propose.rs",
+    "site": "if snapshot . counts . is_empty ( ) | | self . c_fol_fine_new < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Prototype of counted boughs (forest-averages-from-the-growth-law), off unless asked for: with nothing counted, or no new leaf, the foliage cost needs no restating."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/damage.rs",
     "site": ". clamp ( 0 . 0 , * reserve )",
     "classification": "numeric",

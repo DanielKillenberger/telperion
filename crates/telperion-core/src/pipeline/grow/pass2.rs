@@ -87,7 +87,9 @@ fn collect_deposits_inner(
                 ros_share = (a_ex / raw_a).clamp(0.0, 1.0);
             }
         }
-        if ros_share <= 0.0 {
+        if let Some(count) = arena.counts.get(i) {
+            super::counted::hang(count, s.key, mid, a, deposits);
+        } else if ros_share <= 0.0 {
             deposits.push((mid, a));
         } else {
             let a_caul = a * (1.0 - ros_share);
@@ -327,7 +329,7 @@ pub fn run_pass2a_summer_with_reach(
         a_above_summer[i] += arena.seg_leaf_area(i);
         let p = arena.segs[i].parent;
         if p != u32::MAX {
-            a_above_summer[p as usize] += a_above_summer[i];
+            a_above_summer[p as usize] += arena.borne(i) * a_above_summer[i];
             if is_main[i] {
                 junction[p as usize] = arena.segs[i].path_len - arena.segs[i].length;
             }
@@ -479,11 +481,13 @@ pub fn run_pass2a_summer_with_reach(
         let a_i = arena.seg_leaf_area(i);
         let fv_i = arena.seg_fine_vol(i);
         p_mid[i] = p_mid_i;
-        c_gross += a_i * p_mid_i;
-        r_maint_due += (s.sapwood * s.length + fv_i) * rho_c * traits.sapwood_resp
-            + a_i * traits.leaf_maint_m2();
+        let copies = arena.copies(i);
+        c_gross += copies * (a_i * p_mid_i);
+        r_maint_due += copies
+            * ((s.sapwood * s.length + fv_i) * rho_c * traits.sapwood_resp
+                + a_i * traits.leaf_maint_m2());
         // Storage parenchyma is living tissue and respires as sapwood does.
-        r_maint_due += arena.seg_storage(i) * s.length * rho_st * traits.sapwood_resp;
+        r_maint_due += copies * (arena.seg_storage(i) * s.length * rho_st * traits.sapwood_resp);
     }
 
     // Leaders pay full renewal, including where a side shoot takes over.
@@ -522,6 +526,8 @@ pub struct Pass2bState {
     pub rep_leaf: Vec<f64>,
     pub rep_fvol: Vec<f64>,
     pub total_rep_shoots: u64,
+    /// The same over every counted bough.
+    pub counted_rep_shoots: f64,
     pub l_litter: f64,
     pub detached_count: usize,
     pub live_count: usize,
@@ -546,7 +552,8 @@ pub fn run_pass2b_turnover(
     let a_f = traits.fine_shoot_leaf_m2;
     let v_f = traits.fine_shoot_wood_vol(r_ls);
 
-    let snapshot = AnnualSnapshot::from_segments(&arena.segs, &arena.storage, n_sap);
+    let mut snapshot = AnnualSnapshot::from_segments(&arena.segs, &arena.storage, n_sap);
+    snapshot.counts.clone_from(&arena.counts);
     let mut n_cap_by_seg = vec![0u32; n];
     let mut cohorts = FlatCohorts {
         items: Vec::with_capacity(arena.cohorts.len()),
@@ -619,8 +626,9 @@ pub fn run_pass2b_turnover(
             };
             let dwv = (c.wood_vol - new_wv).max(0.0);
             shed_a += da;
-            l_litter += da * traits.lma_c * (1.0 + traits.fine_root_ratio)
-                + dwv * rho_c * (1.0 + traits.coarse_root_ratio);
+            l_litter += arena.copies(i)
+                * (da * traits.lma_c * (1.0 + traits.fine_root_ratio)
+                    + dwv * rho_c * (1.0 + traits.coarse_root_ratio));
             if surv > 0.0 {
                 let eff_shoots = if (surv - 1.0).abs() <= 1e-12 {
                     c.shoot_count
@@ -682,10 +690,12 @@ pub fn run_pass2b_turnover(
             let fv: f64 = slice.iter().map(|c| c.wood_vol).sum();
             let la: f64 = slice.iter().map(|c| c.leaf_area).sum();
             let st = arena.seg_storage(i);
-            l_litter +=
-                ((s.section - st) * s.length + fv) * rho_c * (1.0 + traits.coarse_root_ratio);
-            l_litter += st * s.length * traits.rho_storage_c() * (1.0 + traits.coarse_root_ratio);
-            l_litter += la * traits.lma_c * (1.0 + traits.fine_root_ratio);
+            let copies = arena.copies(i);
+            l_litter += copies
+                * (((s.section - st) * s.length + fv) * rho_c * (1.0 + traits.coarse_root_ratio));
+            l_litter += copies
+                * (st * s.length * traits.rho_storage_c() * (1.0 + traits.coarse_root_ratio));
+            l_litter += copies * (la * traits.lma_c * (1.0 + traits.fine_root_ratio));
             cohorts.clear_seg(i);
         }
     }
@@ -697,6 +707,7 @@ pub fn run_pass2b_turnover(
     let mut rep_leaf = vec![0.0f64; n];
     let mut rep_fvol = vec![0.0f64; n];
     let mut total_rep_shoots = 0u64;
+    let mut counted_rep_shoots = 0.0f64;
 
     for i in 0..n {
         if !arena.segs[i].alive() {
@@ -717,6 +728,7 @@ pub fn run_pass2b_turnover(
         };
         n_rep[i] = want;
         total_rep_shoots += u64::from(want);
+        counted_rep_shoots += arena.copies(i) * f64::from(want);
         rep_leaf[i] = sl + f64::from(want) * a_f;
         rep_fvol[i] = sfv + f64::from(want) * v_f;
     }
@@ -732,6 +744,7 @@ pub fn run_pass2b_turnover(
         rep_leaf,
         rep_fvol,
         total_rep_shoots,
+        counted_rep_shoots,
         l_litter,
         detached_count,
         live_count,

@@ -467,7 +467,10 @@ pub fn build_sink_candidates(
         }
     }
 
-    let w_total: f64 = cands.iter().map(|c| c.weight).sum();
+    let w_total: f64 = cands
+        .iter()
+        .map(|c| arena.copies(c.seg_idx) * c.weight)
+        .sum();
     if w_total > 0.0 {
         for c in &mut cands {
             c.ref_share = (c_avail * (c.weight / w_total)) / c.c_est.max(mc.eps_div);

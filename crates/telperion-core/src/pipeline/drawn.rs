@@ -190,6 +190,13 @@ pub(super) fn outputs(
         .as_ref()
         .filter(|_| request.leaves)
         .map(|(_, _, owners)| owners.as_slice());
+    if let (Some(traced), Some((_, runs)), Some((_, _, owners))) = (
+        growth.as_mut().and_then(|g| g.traced.as_mut()),
+        traced_curve.as_ref(),
+        leaves.as_ref(),
+    ) {
+        *traced = (runs.clone(), owners.clone());
+    }
     if let (Some(g), Some((curve, runs)), Some((leaves, _, owners)), Some(mesh)) = (
         growth,
         traced_curve.as_ref(),

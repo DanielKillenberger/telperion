@@ -23,7 +23,7 @@ pub struct Stand {
 
 type Key = [i32; 3];
 
-fn save_summary(path: &Path, summary: &Summary) -> Result<(), String> {
+pub fn save_summary(path: &Path, summary: &Summary) -> Result<(), String> {
     let keys: Vec<Key> = summary.iter().map(|(k, _)| *k).collect();
     let cells: Vec<Cell> = summary.iter().map(|(_, c)| *c).collect();
     let mut bytes = (keys.len() as u64).to_le_bytes().to_vec();

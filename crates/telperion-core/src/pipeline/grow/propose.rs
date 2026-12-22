@@ -3,7 +3,7 @@
 use super::arena::{
     decussate_flags, Segment, FLAG_ALIVE, FLAG_DECUSSATE_MASK, FLAG_SEVERED, FLAG_TERMINAL_ALIVE,
 };
-use super::mechanics::TrialSeg;
+use super::mechanics::{AnnualSnapshot, TrialSeg};
 use super::rng::{
     add, any_perp, cross, dot, key_mix, norm, parallel_transport, scale, sub, unit_f64, unit_or,
     wander_perp, V3,
@@ -69,6 +69,21 @@ impl Proposal {
         self.epi_parents.clear();
         self.c_fol_fine_new = 0.0;
         self.d_b_fol_fine_new = 0.0;
+    }
+
+    /// Restates the new leaves' cost over every bough a shoot stands for.
+    pub(super) fn weigh(&mut self, snapshot: &AnnualSnapshot, a_f: f64, c_shoot: f64) {
+        if snapshot.counts.is_empty() || self.c_fol_fine_new <= 0.0 {
+            return;
+        }
+        let base = snapshot.counts.len();
+        let borne = self.extras.iter().enumerate();
+        let borne = borne.map(|(j, e)| snapshot.copies(base + j, &self.extras) * e.leaf_area / a_f);
+        let filled = self.bearer_add.iter();
+        let filled = filled.map(|&(i, n)| snapshot.counts[i].copies * f64::from(n));
+        let cost = (borne.sum::<f64>() + filled.sum::<f64>()) * c_shoot;
+        self.d_b_fol_fine_new *= cost / self.c_fol_fine_new;
+        self.c_fol_fine_new = cost;
     }
 }
 

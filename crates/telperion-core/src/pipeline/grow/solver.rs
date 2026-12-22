@@ -97,6 +97,7 @@ pub fn solve_and_select_proposal(
             sections,
         );
         *probes_ref += 1;
+        trial.weigh(snapshot, a_f, traits.fine_shoot_build_cost(r_ls));
         let cost = (summary.c_wood - c_wood_base).max(0.0) + trial.c_fol_fine_new;
         if cost <= c_avail + 1e-12 && s_val >= best_s {
             best_s = s_val;
@@ -251,6 +252,7 @@ pub fn solve_and_select_proposal(
         mc,
         true,
     );
+    proposal.weigh(snapshot, a_f, traits.fine_shoot_build_cost(r_ls));
     let solver_leftover_c = if saturated {
         0.0
     } else {
@@ -404,6 +406,9 @@ pub fn apply_commit(
         });
         if track_reiter {
             arena.reiter.push(m_reiter);
+        }
+        if let Some(count) = arena.counts.get(m.parent) {
+            arena.counts.push(count.shoot());
         }
     }
 
