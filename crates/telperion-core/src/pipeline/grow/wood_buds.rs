@@ -1,99 +1,188 @@
-//! Reproductive reading of the year's unspent dormant bud stock. A bud
-//! keeps the same key and location when another is recruited or lost.
+//! Reproductive reading of the dormant bud stock. A side bud the shoot left
+//! unspent keeps its key and its place on the wood when another is recruited
+//! or lost, and has one fate: it flowers on young wood (`lateral`), or after
+//! years under thick bark (`old`).
 use super::arena::Arena;
 use crate::{
+    math::Vec3,
     support::{
         contract::{child, draw},
         lineage_keys::WOOD_BUD,
     },
-    tree::{Bloom, Tree, WoodBloom},
+    tree::{Bloom, NodeKind, Tree, WoodBloom},
     Result,
 };
 use std::f64::consts::TAU;
+
+/// The wood radius at which a bud is as much a young shoot's as an old limb's.
+const BARK: f64 = 0.03;
+
+/// How readily an unspent side bud flowers, on young wood and on old.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Buds {
+    pub(crate) lateral: f64,
+    pub(crate) old: f64,
+}
+
+impl Buds {
+    pub(super) fn any(self) -> bool {
+        self.lateral > 0. || self.old > 0.
+    }
+
+    /// One bud's share, `years` old on wood `r` thick.
+    fn share(self, r: f64, years: f64) -> f64 {
+        let old = r.powi(2) / (r.powi(2) + BARK.powi(2));
+        self.lateral * (1. - old) + self.old * years / (years + 3.) * old
+    }
+}
+
+/// The grower's bud stock on the drawn wood.
+pub(super) struct Stock<'a> {
+    pub(super) arena: &'a Arena,
+    pub(super) first: &'a [u32],
+    pub(super) tip: &'a [u32],
+    /// The ground under each node.
+    pub(super) lifts: &'a [f64],
+    pub(super) age: u32,
+    /// World metres from one bud to the next on a new shoot.
+    pub(super) spacing: f64,
+    /// The turn from one bud to the next.
+    pub(super) turn: f64,
+}
 
 fn uniform(key: u64) -> f64 {
     draw(key) as f64 / (1u64 << 53) as f64
 }
 
-pub(super) fn place(
-    tree: &mut Tree,
-    arena: &Arena,
-    (first, tip): (&[u32], &[u32]),
-    lifts: &[f64],
-    age: u32,
-    propensity: f64,
-    turn: f64,
-) -> Result<()> {
-    for (i, s) in arena.segs.iter().enumerate() {
-        let years = age.saturating_sub(u32::from(s.birth_year)) as f64;
+/// The bark `distance` along the edge into `node`, turned `angle` about it.
+fn seat(tree: &Tree, node: usize, distance: f64, angle: f64) -> Option<WoodBloom> {
+    let end = &tree.nodes[node];
+    let start = &tree.nodes[end.parent? as usize];
+    let step = tree.grown[node];
+    let origin = tree.cane_foot(node).unwrap_or(start.position);
+    let delta = end.position - origin;
+    if step <= 0. || delta.length_squared() < 1e-20 {
+        return None;
+    }
+    let axis = delta.normalized();
+    let [_, _, _, x, y, z] = tree.frames[node];
+    let side = Vec3::new(x.into(), y.into(), z.into());
+    let transverse = side - axis * side.dot(axis);
+    if transverse.length_squared() < 1e-20 {
+        return None;
+    }
+    let outward = transverse.normalized().rotate(axis, angle);
+    let f = (distance / step).clamp(0., 1.);
+    let radius = end.start_radius + (end.radius - end.start_radius) * f;
+    let origin = origin + delta * f;
+    Some(WoodBloom {
+        bloom: Bloom {
+            node: node as u32,
+            share: 0.,
+        },
+        key: 0,
+        origin,
+        seat: origin + outward * radius,
+        outward,
+        radius,
+    })
+}
+
+/// Keep `bud` where its own draw passes `share`.
+fn recruit(tree: &mut Tree, bud: WoodBloom, key: u64, share: f64) -> Result<()> {
+    if !crate::pipeline::foliage::recruited(key, share) {
+        return Ok(());
+    }
+    let buds = &mut tree.wood_blooms;
+    buds.try_reserve(1).map_err(|_| crate::Error::Memory {
+        store: "wood flower seats",
+        needed: ((buds.len() + 1) * std::mem::size_of::<WoodBloom>()) as u64,
+    })?;
+    let node = bud.bloom.node;
+    buds.push(WoodBloom {
+        bloom: Bloom { node, share },
+        key,
+        ..bud
+    });
+    Ok(())
+}
+
+pub(super) fn place(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
+    on_limbs(tree, stock, buds)?;
+    if buds.lateral > 0. && stock.spacing.is_finite() {
+        on_twigs(tree, stock, buds.lateral)?;
+    }
+    Ok(())
+}
+
+/// The buds the grower still counts on each year's wood.
+fn on_limbs(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
+    for (i, s) in stock.arena.segs.iter().enumerate() {
+        let years = stock.age.saturating_sub(u32::from(s.birth_year)) as f64;
+        let (first, tip) = (stock.first[i], stock.tip[i]);
         if !s.alive()
             || years == 0.0
             || s.dormant_buds <= 0.0
-            || first[i] == u32::MAX
-            || tip[i] == u32::MAX
+            || first == u32::MAX
+            || tip == u32::MAX
         {
             continue;
         }
         let family = child(s.key, WOOD_BUD);
         let roll = TAU * uniform(family);
-        let span = first[i] as usize..=tip[i] as usize;
+        let span = first as usize..=tip as usize;
         let length: f64 = tree.grown[span.clone()].iter().sum();
         for j in 0..s.dormant_buds.ceil() as u64 {
             let key = child(family, j);
             let mut distance = uniform(key) * length;
-            for node in span.clone() {
-                let step = tree.grown[node];
-                if distance > step && node != tip[i] as usize {
-                    distance -= step;
-                    continue;
-                }
-                let end = &tree.nodes[node];
-                let Some(parent) = end.parent else { break };
-                let start = &tree.nodes[parent as usize];
-                let origin = tree.cane_foot(node).unwrap_or(start.position);
-                let delta = end.position - origin;
-                if step <= 0. || delta.length_squared() < 1e-20 {
-                    break;
-                }
-                let axis = delta.normalized();
-                let [_, _, _, x, y, z] = tree.frames[node];
-                let side = crate::math::Vec3::new(x.into(), y.into(), z.into());
-                let transverse = side - axis * side.dot(axis);
-                if transverse.length_squared() < 1e-20 {
-                    break;
-                }
-                let outward = transverse.normalized().rotate(axis, roll + j as f64 * turn);
-                let f = (distance / step).clamp(0., 1.);
-                let r = end.start_radius + (end.radius - end.start_radius) * f;
-                let seat = origin + delta * f + outward * r;
-                if seat.y <= lifts.get(node).copied().unwrap_or_default() {
-                    break;
-                }
-                let share = propensity * (s.dormant_buds - j as f64).min(1.) * years / (years + 3.)
-                    * r.powi(2)
-                    / (r.powi(2) + 0.03_f64.powi(2));
-                if !crate::pipeline::foliage::recruited(key, share) {
-                    break;
-                }
-                let buds = &mut tree.wood_blooms;
-                buds.try_reserve(1).map_err(|_| crate::Error::Memory {
-                    store: "old wood flower seats",
-                    needed: ((buds.len() + 1) * std::mem::size_of::<WoodBloom>()) as u64,
-                })?;
-                buds.push(WoodBloom {
-                    bloom: Bloom {
-                        node: node as u32,
-                        share,
-                    },
-                    key,
-                    origin: origin + delta * f,
-                    seat,
-                    outward,
-                    radius: r,
-                });
-                break;
+            let mut node = first as usize;
+            while node < tip as usize && distance > tree.grown[node] {
+                distance -= tree.grown[node];
+                node += 1;
             }
+            let Some(bud) = seat(tree, node, distance, roll + j as f64 * stock.turn) else {
+                continue;
+            };
+            if bud.seat.y <= stock.lifts.get(node).copied().unwrap_or_default() {
+                continue;
+            }
+            let kept = (s.dormant_buds - j as f64).min(1.);
+            let share = kept * buds.share(bud.radius, years);
+            recruit(tree, bud, key, share)?;
         }
+    }
+    Ok(())
+}
+
+/// The buds of last summer's shoots, one at every node in the shoot's own
+/// spiral. The bearer's wood covers those at its foot.
+fn on_twigs(tree: &mut Tree, stock: &Stock, lateral: f64) -> Result<()> {
+    let buds = Buds { lateral, old: 0. };
+    let (mut family, mut roll, mut along, mut next) = (0, 0., 0., 0u64);
+    for node in tree.crossover..tree.nodes.len() {
+        let n = &tree.nodes[node];
+        if n.kind != NodeKind::Twig {
+            continue;
+        }
+        if n.branch as usize == node {
+            family = child(n.identity.birth_order(), WOOD_BUD);
+            roll = TAU * uniform(family);
+            let bearer = n.parent.map_or(0., |p| tree.nodes[p as usize].radius);
+            along = 0.;
+            next = (bearer / stock.spacing).ceil() as u64;
+        }
+        let step = tree.grown[node];
+        while (next as f64 + 0.5) * stock.spacing < along + step {
+            let at = (next as f64 + 0.5) * stock.spacing - along;
+            let key = child(family, next);
+            if let Some(bud) = seat(tree, node, at, roll + next as f64 * stock.turn) {
+                if bud.seat.y > stock.lifts.get(node).copied().unwrap_or_default() {
+                    recruit(tree, bud, key, buds.share(bud.radius, 1.))?;
+                }
+            }
+            next += 1;
+        }
+        along += step;
     }
     Ok(())
 }
@@ -109,6 +198,7 @@ fn fruit_on_living_wood_is_repeatable_without_terminal_flowers() {
     let mut family = Preset::YoshinoCherry.parameters();
     family.age = 17.;
     family.supernatural.enabled = false;
+    family.bloom.lateral_flowering = 0.;
     family.bloom.florets = 1.;
     family.bloom.rachis = 0.;
     family.bloom.pedicel = 0.;
@@ -181,4 +271,37 @@ fn fruit_on_living_wood_is_repeatable_without_terminal_flowers() {
     }
     assert_eq!(seats, &sample(1, 1.).skeleton.tree.wood_blooms);
     assert_ne!(seats, &sample(7, 1.).skeleton.tree.wood_blooms);
+}
+
+/// Side buds open along young wood by degree, and move nothing they stand on.
+#[cfg(all(test, feature = "geometry"))]
+#[test]
+fn side_buds_flower_along_young_wood_by_degree() {
+    use crate::{
+        pipeline::{build, Request},
+        presets::Preset,
+    };
+    let tree = |share| {
+        let mut f = Preset::YoshinoCherry.parameters();
+        f.age = 12.;
+        f.bloom.lateral_flowering = share;
+        build(&f, Request::default()).unwrap().skeleton.tree
+    };
+    let (none, some, more) = (tree(0.), tree(0.1), tree(0.3));
+    assert!(none.wood_blooms.is_empty());
+    let keys = |t: &Tree| {
+        let keys = t.wood_blooms.iter().map(|b| b.key);
+        keys.collect::<std::collections::BTreeSet<_>>()
+    };
+    let (few, many) = (keys(&some), keys(&more));
+    assert!(few.len() > 100 && few.is_subset(&many));
+    let grown = many.len() as f64 / few.len() as f64;
+    assert!((2.6..3.4).contains(&grown), "three times the buds: {grown}");
+    // The trunk's old wood bears almost none of them.
+    let thick = more.wood_blooms.iter().filter(|b| b.radius > BARK).count();
+    assert!(thick * 20 < many.len(), "{thick} of {}", many.len());
+    for (a, b) in none.nodes.iter().zip(&more.nodes) {
+        assert_eq!((a.position, a.radius), (b.position, b.radius));
+    }
+    assert_eq!(more.wood_blooms, tree(0.3).wood_blooms);
 }

@@ -179,6 +179,12 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   if (bloom.bilateralSymmetry === undefined) bloom.bilateralSymmetry = 0;
   if (bloom.lowerLipScale === undefined) bloom.lowerLipScale = 0;
   if (bloom.oldWoodFlowering === undefined) bloom.oldWoodFlowering = 0;
+  bloom.lateralFlowering ??= 0;
+  // A stalk was as thick as the stamens drawn before it had a width of its own.
+  const { enabled, bloom: glow } = copy.supernatural;
+  bloom.pedicelWidth ??= (enabled ? glow?.stamenWidth : undefined) ?? bloom.stamenWidth ?? 0.0004;
+  bloom.pedicelVariation ??= 0;
+  bloom.spreadVariation ??= 0;
   if (bloom.fruitSet === undefined) bloom.fruitSet = 0;
   if (bloom.ovaryExpansion === undefined) bloom.ovaryExpansion = 1;
   if (bloom.axialExpansion === undefined) bloom.axialExpansion = 1;

@@ -36,6 +36,7 @@ fn axils_share_real_leaf_seats_and_survive_prefix_and_field_requests() {
     f.bloom.opens = 0.47;
     f.canopy.opposite_leaves = 1.;
     f.bloom.flowering = 1.;
+    f.bloom.lateral_flowering = 0.;
     f.bloom.axillary_share = 1.;
     f.bloom.florets = 1.;
     f.bloom.pedicel = 0.;

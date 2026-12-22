@@ -65,12 +65,14 @@ fn the_plugins_stalks_stand_where_the_renderers_do() {
         .split_whitespace()
         .map(|v| v.parse().unwrap())
         .collect();
-    let [pairs, at, normal] = read[..] else {
+    let [pairs, at, normal, back, thinnest] = read[..] else {
         panic!("unexpected output: {text}")
     };
     println!("{pairs} pairs, farthest {at} m apart, normals {normal}");
-    assert_eq!(pairs, 5. * 4. * 3. * 9. * 3. * 3.);
+    assert_eq!(pairs, 5. * 5. * 3. * (3. * 15. + 2. * 9.) * 6.);
     // A single-precision rounding step two metres from the origin is 0.24 um.
     assert!(at < 2e-6, "vertices stand {at} m apart");
     assert!(normal < 2e-5, "normals stand {normal} apart");
+    assert!(back < 1e-6, "a pedicel doubles back {back} m");
+    assert!(thinnest > 0.99, "a short pedicel is {thinnest} as thick");
 }

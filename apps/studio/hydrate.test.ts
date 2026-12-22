@@ -66,6 +66,17 @@ describe("hydrate", () => {
     expect(hydrated.surface.spiralGrain).toBe(0);
   });
 
+  it("gives an older family the stalk its stamens drew", () => {
+    const older = structuredClone(family);
+    Reflect.deleteProperty(older.bloom, "pedicelWidth");
+    older.bloom.stamenWidth = 0.0004;
+    older.supernatural.bloom = { ...older.supernatural.bloom, stamenWidth: 0.0018 };
+    for (const [enabled, width] of [[true, 0.0018], [false, 0.0004]] as const) {
+      older.supernatural.enabled = enabled;
+      expect(hydrate(older).bloom.pedicelWidth).toBe(width);
+    }
+  });
+
   it("refuses unknown children inside retired groups and non-object retired groups", () => {
     for (const [group, value] of [
       ["habit", { apicalDominance: 0.5, unrecognizedField: 1 }],

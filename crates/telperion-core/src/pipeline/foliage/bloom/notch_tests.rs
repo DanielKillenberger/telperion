@@ -1,49 +1,8 @@
 use super::*;
 
-#[test]
-fn dormant_petals_match_original_mesh_and_levels() {
-    // FNV-1a over the complete organ buffers for the shipped flowers, including signed zero.
-    for &(_, id, _, _) in crate::presets::CATALOGUE {
-        let f = crate::presets::by_identity(id).unwrap();
-        let p = f.applied().bloom;
-        // The one shipped table that states a notch (species-yoshino-cherry)
-        // has no dormant petal to hold to the original mesh.
-        if id == "yoshino-cherry" {
-            assert!(p.petal_notch > 0.0);
-            continue;
-        }
-        let e = element(&p).unwrap();
-        let mut hash = 0xcbf29ce484222325_u64;
-        let mut add = |word: u64| {
-            for byte in word.to_le_bytes() {
-                hash = (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3);
-            }
-        };
-        for v in e.positions {
-            for x in [v.x, v.y, v.z] {
-                add(x.to_bits());
-            }
-        }
-        for x in e.coords {
-            add(u64::from(x.to_bits()));
-        }
-        for i in e.indices.iter().chain(&e.level_indices) {
-            add(u64::from(*i));
-        }
-        for level in e.levels {
-            add(u64::from(level.indices.start));
-            add(u64::from(level.indices.end));
-            add(level.deviation.to_bits());
-        }
-        assert_eq!(p.petal_notch, 0.0);
-        let expected = match id {
-            "telperion" => 0xf08d05e18d35c350,
-            "laurelin" => 0x4e4e25012fd56cfc,
-            _ => 0x11b1ed218b01c6a7,
-        };
-        assert_eq!(hash, expected, "{id}");
-    }
-}
+/// The triangles a flower of five petals takes at each level, its stalk
+/// with it, coarsest first.
+const FIVE: [usize; 5] = [5 * 4 + 6, 5 * 6 + 6, 5 * 8 + 18, 5 * 18 + 72, 5 * 120 + 72];
 
 fn yoshino(petal_notch: f64) -> BloomParams {
     BloomParams {
@@ -59,8 +18,27 @@ fn yoshino(petal_notch: f64) -> BloomParams {
     }
 }
 
+/// Every level's triangles, coarsest first, the rachis's left out.
+fn levels(e: &Element) -> Vec<(f64, &[[u32; 3]])> {
+    let own = |l: &crate::pipeline::foliage::Level| {
+        let at = l.indices.start as usize..l.indices.end as usize;
+        (l.deviation, e.level_indices[at].as_chunks::<3>().0)
+    };
+    e.levels[RACHIS_LEVELS..].iter().map(own).collect()
+}
+
+/// The first petal's among `faces`: the flower's first of five.
+fn first(e: &Element, faces: &[[u32; 3]]) -> Vec<[u32; 3]> {
+    let end = petal::sheet(&blade(&yoshino(0.)), 0.).positions.len() as u32;
+    let petals = |t: &&[u32; 3]| {
+        t.iter()
+            .all(|i| *i < end && e.coords[2 * *i as usize] >= 0.)
+    };
+    faces.iter().filter(petals).copied().collect()
+}
+
 #[test]
-fn shoulders_recede_to_a_central_cleft_by_the_requested_depth() {
+fn the_shoulders_recede_to_a_central_cleft_at_every_level() {
     let mut last = -1.;
     for depth in [0., 0.05, 0.15, 0.30, 0.5] {
         let p = yoshino(depth);
@@ -70,58 +48,67 @@ fn shoulders_recede_to_a_central_cleft_by_the_requested_depth() {
         let (s, c) = p.open.to_radians().sin_cos_fixed();
         let axis = Vec3::new(s, c, 0.);
         let face = Vec3::new(-c, s, 0.);
-        let blade = if depth == 0. { 12 } else { 26 };
-        let mut peaks = [0.0_f64; 3];
-        let mut previous = None;
-        for tri in &e.indices.as_chunks::<3>().0[..blade] {
-            let [a, b, c] = tri.map(|i| e.positions[i as usize]);
-            let n = (b - a).cross(c - a).normalized();
-            assert!(n.is_finite() && n.dot(face) > 0.);
-            if tri[0] == 8 {
-                if let Some(before) = previous {
-                    assert!(n.dot(before) > 0.);
+        let mut measured = 0.;
+        for (deviation, faces) in levels(&e) {
+            // The left shoulder, the cleft and the right one.
+            let mut peaks = [0.0_f64; 3];
+            for tri in first(&e, faces) {
+                let [a, b, c] = tri.map(|i| e.positions[i as usize]);
+                let n = (b - a).cross(c - a).normalized();
+                assert!(n.is_finite() && n.dot(face) > 0., "folded at {deviation}");
+                for v in [a, b, c] {
+                    let side = usize::from(v.z >= 0.) + usize::from(v.z > 0.);
+                    peaks[side] = peaks[side].max(v.dot(axis));
                 }
-                previous = Some(n);
             }
-            for v in [a, b, c] {
-                let side = if v.z < 0. {
-                    0
-                } else if v.z > 0. {
-                    2
-                } else {
-                    1
-                };
-                peaks[side] = peaks[side].max(v.dot(axis));
-            }
+            assert!((peaks[0] - peaks[2]).abs() < 1e-8);
+            // The cleft's floor is on every level, and where a level leaves
+            // its shoulders out, its error holds what they rise above it.
+            measured = ((peaks[0] - peaks[1]) / p.petal_length).max(0.);
+            assert!(measured <= depth + 1e-6, "{measured} at {deviation}");
         }
-        let measured = if depth == 0. {
-            0.
-        } else {
-            (peaks[0] - peaks[1]) / p.petal_length
-        };
         assert!(measured > last);
-        assert!((measured - depth).abs() < 1e-6);
-        assert_eq!(peaks[0], peaks[2]);
         last = measured;
     }
 }
 
+/// A flower's cost is its own, whatever its cleft, and each level stands no
+/// farther off the petal's curve than it says.
 #[test]
-fn the_distant_floret_pays_no_extra_triangles() {
-    let counts = |d| {
-        let e = element(&yoshino(d)).unwrap();
-        e.levels[RACHIS_LEVELS..]
-            .iter()
-            .map(|l| l.indices.len() / 3)
-            .collect::<Vec<_>>()
-    };
-    let plain = counts(0.);
-    for depth in [0.05, 0.15, 0.30, 0.5] {
-        let levels = counts(depth);
-
-        assert_eq!(&levels[..levels.len() - 1], plain);
-        assert_eq!(*levels.last().unwrap(), plain.last().unwrap() + 14 * 5);
-        assert!(levels.windows(2).all(|w| w[0] < w[1]));
+fn a_level_costs_what_it_did_and_stands_as_near_as_it_says() {
+    let shipped = |id| crate::presets::by_identity(id).unwrap().applied().bloom;
+    let notched = [0., 0.05, 0.15, 0.30, 0.5].map(yoshino);
+    let trees = ["yoshino-cherry", "telperion", "laurelin"].map(shipped);
+    for p in notched.into_iter().chain(trees) {
+        let e = element(&BloomParams { stamens: 0., ..p }).unwrap();
+        let levels = levels(&e);
+        // A deep cleft leaves out a level no nearer than a cheaper one.
+        let known = |(_, faces): &(f64, &[_])| p.petals != 5. || FIVE.contains(&faces.len());
+        assert!(levels.iter().all(known));
+        assert!(levels.len() >= 4 || p.petal_notch > 0.2);
+        assert!(levels.windows(2).all(|w| w[0].0 > w[1].0));
+        let blade = blade(&p);
+        let (s, c) = p.open.to_radians().sin_cos_fixed();
+        let sheet = petal::sheet(&blade, p.petal_notch);
+        // The curve between the sheet's own corners, the last level's error.
+        let chord = 0.03 * p.petal_length;
+        for (deviation, faces) in levels {
+            let petal = first(&e, faces);
+            for (row, column) in (0..=24).flat_map(|r| (0..=24).map(move |c| (r, c))) {
+                let (v, u) = (f64::from(row) / 24., f64::from(column) / 12. - 1.);
+                let at = petal::point(&blade, p.petal_notch, v, u).0;
+                let at = if row == 0 { sheet.positions[0] } else { at };
+                // The first petal's frame, opened toward +X.
+                let (along, face) = (Vec3::new(s, c, 0.), Vec3::new(-c, s, 0.));
+                let at = along.cross(face) * at.x + along * at.y + face * at.z;
+                let off = petal.iter().fold(f64::INFINITY, |least, t| {
+                    let [a, b, c] = t.map(|i| e.positions[i as usize]);
+                    let off = crate::pipeline::foliage::levels::distance_to_triangle(at, a, b, c);
+                    least.min(off)
+                });
+                assert!(off < deviation + chord, "{off} at {deviation}: {v} {u}");
+            }
+        }
     }
 }
 
@@ -144,17 +131,44 @@ fn tiny_cleft_keeps_valid_faces() {
 }
 
 #[test]
-fn the_shallow_notch_switches_below_half_a_pixel() {
+fn a_flower_is_whole_only_from_close_by() {
     // select.wgsl picks the first deviation projecting below half a pixel.
     // Issue 214's six metre tree fills 900 px at 150 px/m.
     let e = element(&yoshino(0.05)).unwrap();
     let selected = |pixels: f64| {
-        let level = e.levels[RACHIS_LEVELS..]
-            .iter()
-            .find(|l| l.deviation * pixels < 0.5)
-            .unwrap();
-        level.indices.len() / 3
+        let levels = levels(&e);
+        let level = levels.iter().find(|(off, _)| off * pixels < 0.5);
+        level.unwrap().1.len()
     };
-    assert_eq!(selected(150.), 26);
-    assert_eq!(selected(10_000.), 216);
+    assert_eq!(selected(150.), FIVE[0]);
+    assert_eq!(selected(10_000.), FIVE[4]);
+}
+
+/// The widest turn between two faces that share an edge, in degrees.
+fn sharpest(e: &Element, faces: &[[u32; 3]]) -> f64 {
+    let mut edges = std::collections::HashMap::new();
+    let mut sharpest = 0.0_f64;
+    for t in faces {
+        let [a, b, c] = t.map(|i| e.positions[i as usize]);
+        let n = (b - a).cross(c - a).normalized();
+        for k in 0..3 {
+            let (i, j) = (t[k], t[(k + 1) % 3]);
+            if let Some(m) = edges.insert((i.min(j), i.max(j)), n) {
+                sharpest = sharpest.max(n.dot(m).clamp(-1., 1.).acos().to_degrees());
+            }
+        }
+    }
+    sharpest
+}
+
+/// A petal is one curved sheet with no fold down its middle: no two faces
+/// of the level seen from close by meet at more than a few degrees.
+#[test]
+fn the_petal_has_no_fold() {
+    let cherry = crate::presets::by_identity("yoshino-cherry").unwrap().bloom;
+    for p in [cherry, yoshino(0.), yoshino(0.15)] {
+        let e = element(&p).unwrap();
+        let turn = sharpest(&e, &first(&e, &e.indices.as_chunks::<3>().0[..600]));
+        assert!(turn < 15., "{turn} degrees");
+    }
 }

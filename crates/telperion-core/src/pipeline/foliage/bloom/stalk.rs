@@ -4,11 +4,12 @@
 //! stalk runs between ends the floret's transforms never move (its seat on
 //! the rachis or the wood, and the floret's base), at a width in metres
 //! the floret's size never touches. So every stalk vertex stands within
-//! `TINY` of the element's origin, on its own section's shape so that its
-//! triangles keep an area, where no bound, sphere or deviation of the
-//! floret reads it; its surface coordinate names it instead: `x` its kind,
-//! `y` its ring along the stalk times `SIDES` plus its side. The organ's
-//! vertex stage lays it from the instance (`foliage.wgsl`).
+//! ten `TINY` of the element's origin, on its own section's shape, its rings
+//! one apart so that its triangles keep an area and a normal, where no bound,
+//! sphere or deviation of the floret reads it; its surface coordinate names
+//! it instead: `x` its kind, `y` its ring along the stalk times `SIDES` plus
+//! its side. The organ's vertex stage lays it from the instance
+//! (`foliage.wgsl`).
 //!
 //! A floret's pedicel is in each of its levels. The rachis is drawn by its
 //! own instance alone, so its levels stand in front of the floret's, at
@@ -19,21 +20,33 @@
 //! off the axis the pedicels are seated on, as every level is chosen by
 //! its error, and the tube above. No floret runs the rachis's vertices,
 //! nor a rachis the petals'.
-use super::super::Element;
+//!
+//! The levels seen from close by end the pedicel in the flower's base: the
+//! calyx's tube, `CUP` stalks wide, closed under the petals in the finest.
+//! Its rings stand past the stalk's own (`CALYX`), and the vertex stage holds
+//! how far back and how wide each is.
+use super::super::{BloomParams, Element};
 use crate::math::{Transcendental, Vec3};
 use std::f64::consts::TAU;
 
-/// The sides of a stalk's section.
-pub const SIDES: u32 = 3;
+/// The sides of a stalk's section seen from close by. A farther level draws
+/// every other one.
+pub const SIDES: u32 = 6;
 /// The rachis's rings, one at each of the axis's points (`bloom.rs`'s
 /// `SEGMENTS` + 1); loaded pedicels also use intermediate rings.
 pub const RINGS: u32 = 9;
+/// The calyx's rings, named after the stalk's own.
+const CALYX: std::ops::Range<u32> = RINGS..RINGS + 6;
+/// The calyx's width in stalks' (`stalk.wgsl`'s `pedicel_ring`). A cherry's
+/// is 3 mm round on a stalk of 1 mm.
+pub const CUP: f64 = 3.0;
 /// The surface coordinate's `x` on a pedicel's vertex, a rachis tube's and
 /// a rachis ribbon's (two sides, its edges).
 pub const PEDICEL: f32 = -1.0;
 pub const RACHIS: f32 = -2.0;
 pub const RIBBON: f32 = -3.0;
-/// The size a stalk's vertices stand at in the element, in metres.
+/// The radius and the step between rings a stalk's vertices stand at in the
+/// element, in metres.
 const TINY: f64 = 1e-6;
 /// The coarsest rachis level's deviation, and each finer one's a tenth of
 /// the one before: past any a floret's size on screen meets, so selection
@@ -42,42 +55,78 @@ pub const RACHIS_LEVEL: f64 = 1e30;
 /// The rachis's levels.
 pub const RACHIS_LEVELS: usize = 4;
 
-/// The stalks' triangles: the pedicel's, in every floret level and in the
-/// element's own, and the rachis's levels, coarsest first.
+/// How round a level draws the pedicel: three bare sides, three that end in
+/// the calyx, or all six with the calyx closed under the petals.
+#[derive(Clone, Copy)]
+pub(super) enum Round {
+    Bare,
+    Cup,
+    Whole,
+}
+
+/// The stalks' triangles: the pedicel's by how round it is drawn, and the
+/// rachis's levels, coarsest first.
 pub(super) struct Stalks {
-    pub pedicel: Vec<u32>,
+    pedicels: [Vec<u32>; 3],
     pub rachis: [Vec<u32>; RACHIS_LEVELS],
 }
 
-/// The stalks appended to `e`: one pedicel's tube, among its triangles,
-/// and one rachis's levels, at the origin.
+impl Stalks {
+    /// The pedicel drawn `round`, and how far it stands off the whole one:
+    /// the calyx it leaves out, or the flats of its three sides. A flower
+    /// with no stalk has no calyx to end it.
+    pub fn pedicel(&self, round: Round, p: &BloomParams) -> (&[u32], f64) {
+        if p.pedicel <= 0. {
+            return (&self.pedicels[Round::Bare as usize], 0.);
+        }
+        let calyx = 0.5 * CUP * p.pedicel_width;
+        let short = match round {
+            Round::Bare => calyx,
+            Round::Cup => 0.5 * calyx,
+            Round::Whole => 0.,
+        };
+        (&self.pedicels[round as usize], short)
+    }
+}
+
+/// The stalks appended to `e`: one pedicel's tubes and one rachis's levels,
+/// at the origin.
 pub(super) fn append(e: &mut Element, curved: bool) -> Stalks {
-    let rings: &[u32] = if curved {
+    let bare: &[u32] = if curved {
         &[0, 2, 4, 6, 8]
     } else {
         &[0, RINGS - 1]
     };
-    let pedicel = tube(e, (PEDICEL, SIDES), rings);
-    e.indices.extend_from_slice(&pedicel);
+    // The calyx's rings stand in for the stalk's last.
+    let below = &bare[..bare.len() - 1];
+    let mut cup = below.to_vec();
+    cup.extend([CALYX.start, CALYX.start + 2, CALYX.start + 3]);
+    let mut whole = below.to_vec();
+    whole.extend(CALYX);
+    let pedicels = [
+        tube(e, (PEDICEL, SIDES / 2), bare),
+        tube(e, (PEDICEL, SIDES / 2), &cup),
+        tube(e, (PEDICEL, SIDES), &whole),
+    ];
     let rings: Vec<u32> = (0..RINGS).collect();
     let rachis = [
         tube(e, (RIBBON, 2), &[0, 4, 8]),
         tube(e, (RIBBON, 2), &[0, 2, 4, 6, 8]),
         tube(e, (RIBBON, 2), &rings),
-        tube(e, (RACHIS, SIDES), &rings),
+        tube(e, (RACHIS, SIDES / 2), &rings),
     ];
-    Stalks { pedicel, rachis }
+    Stalks { pedicels, rachis }
 }
 
 /// A tube of `sides` sides through `rings`, its vertices named `kind`; a
-/// ribbon is a tube of two sides, one quad a segment.
+/// ribbon is a tube of two sides, one quad a segment, named first and second.
 fn tube(e: &mut Element, (kind, sides): (f32, u32), rings: &[u32]) -> Vec<u32> {
     let first = e.positions.len() as u32;
-    for ring in rings {
-        for side in 0..sides {
+    let every = if sides == 2 { 1 } else { SIDES / sides };
+    for (along, ring) in rings.iter().enumerate() {
+        for side in (0..sides).map(|s| s * every) {
             let (sin, cos) = (TAU * f64::from(side) / f64::from(SIDES)).sin_cos_fixed();
-            let along = f64::from(*ring) / f64::from(RINGS - 1);
-            e.positions.push(Vec3::new(cos, along, sin) * TINY);
+            e.positions.push(Vec3::new(cos, along as f64, sin) * TINY);
             e.coords.extend([kind, (ring * SIDES + side) as f32]);
         }
     }

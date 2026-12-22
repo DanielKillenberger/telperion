@@ -1346,8 +1346,8 @@ PetalSurface petal_surface(float2 p_5, float2 pixel_2, float2 seed_8, float2 rad
     float3 phase_4 = (6.2831855 * float3((3.0 * fan), ((6.0 * fan) + ((1.2 * p_5.x) * p_5.x)), ((19.0 * fan) + seed_8.x)));
     float3 footprint_7 = float3((3.0 * span_4), ((6.0 * span_4) + (2.4 * pixel_2.x)), (19.0 * span_4));
     float3 weight_2 = ((1.0).xxx - smoothstep((0.16).xxx, (0.48).xxx, footprint_7));
-    float ribs = dot((cos(phase_4) * weight_2), float3(0.66, 0.34, 0.18));
-    float tilt = dot((sin(phase_4) * weight_2), float3(0.112, 0.066, 0.041));
+    float ribs = dot((cos(phase_4) * weight_2), float3(0.24, 0.2, 0.18));
+    float tilt = dot((sin(phase_4) * weight_2), float3(0.036, 0.034, 0.041));
     float cell_2 = ((sin(((261.0 * p_5.x) + seed_8.y)) * cos(((176.0 * p_5.y) + seed_8.x))) * (1.0 - smoothstep(0.15, 0.46, ((42.0 * pixel_2.x) + (29.0 * pixel_2.y)))));
     float density_2 = (((((0.21 * age_4) + (0.145 * petal)) - (0.36 * blush)) - (0.17 * ribs)) + (0.038 * cell_2));
     float warmth_2 = (((0.23 * blush) + (0.105 * (seed_8.y - 0.5))) + (0.085 * ribs));

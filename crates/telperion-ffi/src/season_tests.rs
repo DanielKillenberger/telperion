@@ -98,7 +98,10 @@ fn off_the_wood(mesh: &TelperionMesh, p: [f32; 3]) -> f64 {
 #[test]
 fn every_flowers_stalks_reach_the_wood_its_petals_do_not() {
     for (rachis, name) in [(0.035, "on a rachis"), (0.0, "on its own pedicel")] {
-        let mesh = Grown::new("yoshino-cherry", &[("/bloom/rachis", rachis)], 9).seasonal();
+        // The curve's rings leave out the buttresses, whose bark stands proud
+        // of them and bears flowers too, so this foot has none.
+        let rows = [("/bloom/rachis", rachis), ("/traits/roots/plate", 0.)];
+        let mesh = Grown::new("yoshino-cherry", &rows, 9).seasonal();
         let mut params = TelperionStalkParams::default();
         let mut view = std::mem::MaybeUninit::uninit();
         let view: TelperionOrganSeatView = unsafe {

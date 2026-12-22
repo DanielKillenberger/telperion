@@ -485,6 +485,8 @@ export interface Family {
     axillaryShare: number;
     /** Surviving buds on aging wood that can initiate flowers. */
     oldWoodFlowering: number;
+    /** Propensity for an unspent side bud on young wood to open as a flower cluster, as a cherry flowers along last summer's shoots. */
+    lateralFlowering: number;
     /** Propensity for a floret to retain its ovary after flowering. */
     fruitSet: number;
     /** Radial ovary expansion in petal lengths. */
@@ -511,8 +513,14 @@ export interface Family {
     droop: number;
     /** Metres of stalk between the axis and each floret. */
     pedicel: number;
+    /** A stalk's thickness in metres. Under the flower it widens to three times this, the cup its petals stand on. */
+    pedicelWidth: number;
+    /** How much shorter than `pedicel` the shortest stalk of a cluster may grow, as a share: each takes its own length between the two. */
+    pedicelVariation: number;
     /** The degrees a floret's stalk leaves the axis: small packs a spike, ninety spreads a raceme, more fans a cluster back. */
     spread: number;
+    /** How far each stalk of a cluster takes an angle of its own. At zero all leave at `spread`, as the spokes of a wheel. At one they fill the cone inside it, the first to open outermost, and lean apart until their petals stand clear of one another. */
+    spreadVariation: number;
     /** How much smaller the floret at the axis's tip is than the one at its base, as a share. */
     taper: number;
     /** Petals on a floret, turned evenly about it by the count. The fractional part is the last petal's size (host decision 4), so a walk across counts changes a flower by degree. */
@@ -1220,6 +1228,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/bloom/flowering", label: "flowering", kind: "real", optional: false, meaning: "Propensity for a leafy shoot to flower. Enabled age overrides take precedence.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "enabled flowering ages or no shoots", reach: "mature", group: "flowers" },
   { path: "/bloom/axillaryShare", label: "axillary share", kind: "real", optional: false, meaning: "How strongly flower buds develop in distal leaf axils instead of at shoot tips.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering shoots", reach: "mature", group: "flowers" },
   { path: "/bloom/oldWoodFlowering", label: "old wood flowering", kind: "real", optional: false, meaning: "Surviving buds on aging wood that can initiate flowers.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no surviving buds", reach: "mature", group: "flowers" },
+  { path: "/bloom/lateralFlowering", label: "lateral flowering", kind: "real", optional: false, meaning: "Propensity for an unspent side bud on young wood to open as a flower cluster, as a cherry flowers along last summer's shoots.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no surviving buds", reach: "mature", group: "flowers" },
   { path: "/bloom/fruitSet", label: "fruit set", kind: "real", optional: false, meaning: "Propensity for a floret to retain its ovary after flowering.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/ovaryExpansion", label: "ovary expansion", kind: "real", optional: false, meaning: "Radial ovary expansion in petal lengths.", unit: "petal lengths", low: 0, high: 12, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/bloom/axialExpansion", label: "axial expansion", kind: "real", optional: false, meaning: "Axial growth relative to radial ovary expansion.", unit: "ratio", low: 0.25, high: 4, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
@@ -1233,7 +1242,10 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/bloom/rachis", label: "rachis", kind: "real", optional: false, meaning: "Metres of the inflorescence's axis the florets stand along: zero is a cluster at the node, a few centimetres a raceme or catkin.", unit: "m", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/droop", label: "droop", kind: "real", optional: false, meaning: "How the axis turns from the bud's side as it grows: 1 hangs straight down, -1 stands up as a candle, 0 holds the side.", unit: "share", low: -1, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/pedicel", label: "pedicel", kind: "real", optional: false, meaning: "Metres of stalk between the axis and each floret.", unit: "m", low: 0, high: 0.5, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/pedicelWidth", label: "pedicel width", kind: "real", optional: false, meaning: "A stalk's thickness in metres. Under the flower it widens to three times this, the cup its petals stand on.", unit: "m", low: 0.00001, high: 0.02, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/pedicelVariation", label: "pedicel variation", kind: "real", optional: false, meaning: "How much shorter than `pedicel` the shortest stalk of a cluster may grow, as a share: each takes its own length between the two.", unit: "share", low: 0, high: 0.9, lowOpen: false, zero: false, applies: "no flowering, or `pedicel` zero", reach: "mature", group: "flowers" },
   { path: "/bloom/spread", label: "spread", kind: "real", optional: false, meaning: "The degrees a floret's stalk leaves the axis: small packs a spike, ninety spreads a raceme, more fans a cluster back.", unit: "degrees", low: 0, high: 180, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
+  { path: "/bloom/spreadVariation", label: "spread variation", kind: "real", optional: false, meaning: "How far each stalk of a cluster takes an angle of its own. At zero all leave at `spread`, as the spokes of a wheel. At one they fill the cone inside it, the first to open outermost, and lean apart until their petals stand clear of one another.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/taper", label: "taper", kind: "real", optional: false, meaning: "How much smaller the floret at the axis's tip is than the one at its base, as a share.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/petals", label: "petals", kind: "real", optional: false, meaning: "Petals on a floret, turned evenly about it by the count. The fractional part is the last petal's size (host decision 4), so a walk across counts changes a flower by degree.", unit: "petals", low: 1, high: 12, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
   { path: "/bloom/open", label: "open", kind: "real", optional: false, meaning: "The degrees a petal opens from the floret's axis: a bud near zero, an open blossom near ninety.", unit: "degrees", low: 0, high: 180, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
@@ -1440,5 +1452,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "cdffc5a4c38f3929";
+export const PARAMETERS_REVISION = "a2bed4a8ab472a65";
 export const CORE_VERSION = "0.1.0";
