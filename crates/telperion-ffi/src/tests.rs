@@ -1571,6 +1571,12 @@ fn family_json_refuses_what_it_cannot_read_by_name_and_writes_nothing() {
         ("[]", "family object"),
         ("{}", "states no parameters"),
         (r#"{"family": {}}"#, "states no parameters"),
+        (r#"{"traits": {"form": {}}}"#, "states no parameters"),
+        (r#"{"age": 12, "space": {"ages": 7}}"#, "(/space)"),
+        (
+            r#"{"surface": {"cambialFluting": 1.00000001}}"#,
+            "cambialFluting = 1.00000001",
+        ),
         (r#"{"family": null}"#, "family object"),
         (
             r#"{"traits": {"form": {"apicalControll": 0.3}}}"#,
@@ -1630,4 +1636,42 @@ fn family_json_refuses_what_it_cannot_read_by_name_and_writes_nothing() {
     assert_eq!(status, TelperionStatus::ErrInvalidArg);
     assert!(why.contains("not valid UTF-8"), "{why}");
     assert!(params.iter().all(|&v| v == -77.0));
+}
+
+#[test]
+fn params_validate_refuses_the_switches_and_counts_a_session_would_coerce() {
+    let n = telperion_param_count();
+    let check = |params: &[f32]| {
+        let status = unsafe { telperion_params_validate(params.as_ptr(), params.len() as u32) };
+        (status, last_error())
+    };
+    let mut preset = vec![0.0f32; n as usize];
+    for index in 0..telperion_preset_count() {
+        let status = unsafe { telperion_preset_params(index, preset.as_mut_ptr(), n) };
+        assert_eq!(status, TelperionStatus::Ok);
+        assert_eq!(check(&preset).0, TelperionStatus::Ok, "{}", last_error());
+    }
+    // The largest seed rounds up past u32 as a float, and is still a seed.
+    let (status, params, seed, _) = load_family_json(r#"{"skeleton": {"seed": 4294967295}}"#);
+    assert_eq!((status, seed), (TelperionStatus::Ok, u32::MAX));
+    assert_eq!(check(&params).0, TelperionStatus::Ok, "{}", last_error());
+
+    for (path, value, why) in [
+        ("/element/card", 2.0, "/element/card = 2 is not a switch"),
+        ("/element/card", -5.0, "/element/card = -5 is not a switch"),
+        ("/surface/radialSegments", 64.5, "= 64.5 is not a count"),
+        ("/surface/radialSegments", 65.0, "surface parameters"),
+    ] {
+        let mut wild = params.clone();
+        let index = telperion_core::catalogue::entries()
+            .position(|e| e.path() == path)
+            .unwrap();
+        wild[index] = value;
+        let (status, said) = check(&wild);
+        assert_eq!(status, TelperionStatus::ErrInvalidArg, "{path} = {value}");
+        assert!(said.contains(why), "{path} = {value}: {said}");
+    }
+    assert_eq!(check(&params[1..]).0, TelperionStatus::ErrInvalidArg);
+    let null = unsafe { telperion_params_validate(ptr::null(), n) };
+    assert_eq!(null, TelperionStatus::ErrNullPtr);
 }

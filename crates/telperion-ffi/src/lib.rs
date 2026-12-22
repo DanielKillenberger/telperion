@@ -37,8 +37,9 @@ pub use mesh::{
 };
 pub use params::{
     telperion_param_count, telperion_params_blend, telperion_params_default,
-    telperion_params_from_json, telperion_preset_count, telperion_preset_info,
-    telperion_preset_params, telperion_preset_params_by_id, TelperionPresetInfo,
+    telperion_params_from_json, telperion_params_validate, telperion_preset_count,
+    telperion_preset_info, telperion_preset_params, telperion_preset_params_by_id,
+    TelperionPresetInfo,
 };
 pub use session::{
     telperion_session_add_cut, telperion_session_age, telperion_session_build_mesh,

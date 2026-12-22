@@ -53,6 +53,16 @@ namespace
         return true;
     }
 
+    bool ValidateParameters(const TArray<float>& Params)
+    {
+        if (telperion_params_validate(Params.GetData(), static_cast<uint32>(Params.Num())) != TELPERION_OK)
+        {
+            UE_LOG(LogTelperion, Error, TEXT("Parameters refused: %s"), *FTelperionSession::LastError());
+            return false;
+        }
+        return true;
+    }
+
     struct FDirectMeshLod
     {
         TArray<FStaticMeshBuildVertex> Vertices;
@@ -617,7 +627,7 @@ bool UTelperionTreeComponent::BlendPresets(const FString& PresetIdA, const FStri
 
 bool UTelperionTreeComponent::SetParameters(const TArray<float>& Params)
 {
-    return RebuildSessionFromParams(Params, InitialAgeYears);
+    return ValidateParameters(Params) && RebuildSessionFromParams(Params, InitialAgeYears);
 }
 
 bool UTelperionTreeComponent::LoadFamilyJson(const FString& FamilyJson, bool bUseJsonSeedAndAge)
@@ -629,12 +639,20 @@ bool UTelperionTreeComponent::LoadFamilyJson(const FString& FamilyJson, bool bUs
     {
         return false;
     }
+    const int32 CurrentSeed = Seed;
+    const int32 CurrentAgeYears = InitialAgeYears;
     if (bUseJsonSeedAndAge)
     {
         Seed = JsonSeed;
         InitialAgeYears = JsonAgeYears;
     }
-    return SetParameters(Params);
+    if (!SetParameters(Params))
+    {
+        Seed = CurrentSeed;
+        InitialAgeYears = CurrentAgeYears;
+        return false;
+    }
+    return true;
 }
 
 bool UTelperionTreeComponent::LoadFamilyJsonFile(const FString& FilePath, bool bUseJsonSeedAndAge)
@@ -750,6 +768,10 @@ bool UTelperionTreeComponent::InitializeEmptySessionFromJson(const FString& Fami
 
 bool UTelperionTreeComponent::InitializeEmptySessionFromParams(const TArray<float>& Params, int32 InSeed, int32 InMaxAgeYears)
 {
+    if (!ValidateParameters(Params))
+    {
+        return false;
+    }
     const int32 SafeMaxAge = FMath::Max(InMaxAgeYears, 1);
     TelperionSession* RawSession = nullptr;
     if (telperion_session_create(
@@ -999,25 +1021,22 @@ bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Para
         UE_LOG(LogTelperion, Error, TEXT("telperion_session_create failed: %s"), *FTelperionSession::LastError());
         return false;
     }
-    Session.Reset(RawSession);
-    MeshAge = 0;
-    CurrentParams = Params;
-    CachedLeafElementKey = 0u;
-    CachedFlowerElementKey = 0u;
-    GeneratedLeafMesh = nullptr;
-    GeneratedFlowerMesh = nullptr;
-    GeneratedLeafRtProxyMesh = nullptr;
-    IncludedLimbs.Empty();
-    bIsDetachedPiece = false;
-    bHasCutPartition = false;
-
+    FTelperionSession NewSession(RawSession);
     uint32 CommittedAge = 0;
-    if (telperion_session_step_year(Session.Get(), static_cast<uint32>(FMath::Max(TargetAge, 1)), &CommittedAge) != TELPERION_OK)
+    if (telperion_session_step_year(NewSession.Get(), static_cast<uint32>(FMath::Max(TargetAge, 1)), &CommittedAge) != TELPERION_OK)
     {
         UE_LOG(LogTelperion, Error, TEXT("Initial step_year failed: %s"), *FTelperionSession::LastError());
         return false;
     }
-    return RebuildMeshAndSolver(false, false);
+    // The new tree replaces the current one only once its mesh is built.
+    Swap(Session, NewSession);
+    if (!RebuildMeshAndSolver(false, false))
+    {
+        Swap(Session, NewSession);
+        return false;
+    }
+    CurrentParams = Params;
+    return true;
 }
 
 bool UTelperionTreeComponent::RebuildMeshAndSolver(bool bPreserveDamage, bool bFastGrowthStep)
@@ -1069,6 +1088,17 @@ bool UTelperionTreeComponent::RebuildMeshAndSolver(bool bPreserveDamage, bool bF
     }
     Solver.Reset(RawSolver);
     RestoreSavedDamage(SavedDamage);
+    if (!bPreserveDamage)
+    {
+        CachedLeafElementKey = 0u;
+        CachedFlowerElementKey = 0u;
+        GeneratedLeafMesh = nullptr;
+        GeneratedFlowerMesh = nullptr;
+        GeneratedLeafRtProxyMesh = nullptr;
+        IncludedLimbs.Empty();
+        bIsDetachedPiece = false;
+        bHasCutPartition = false;
+    }
 
     EnsureRenderSubcomponents();
     PopulateVisualComponentsFromMesh(bFastGrowthStep, bAnimate ? &Transition : nullptr);

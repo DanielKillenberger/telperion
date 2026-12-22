@@ -74,9 +74,12 @@ Decided while building, 2026-12-22, from the code the spec said to inspect:
 
 - **Envelope fields are `family` and `family_json` only.** No exporter wraps a family in `rows`, `parameters` or `params`: Studio, `tune export`, the MCP publish payload and a Library submission use `family`, and a Library entry uses `family_json`. A field beside the family that no exporter writes is refused by name.
 - **A `seed` or `age` beside the family must match the family's own.** The Library already refuses a mismatch, so the loader never has to choose between two answers.
-- **An empty family is refused.** `{}` would otherwise grow the `ordinary` preset, which the spec's "never silently fall back" rules out. A partial family is accepted, as `params::parse` defines it.
+- **A family that states no value is refused,** whether it is `{}` or holds only empty groups. It would otherwise grow the `ordinary` preset, which the spec's "never silently fall back" rules out. A partial family is accepted, as `params::parse` defines it.
+- **`/space` is refused as unknown.** Core still reads the retired engine species' rows and drops them. No Library entry has any.
+- **Values are judged as written, then as floats.** A value just past its bound would otherwise round onto it and pass.
 - **`FamilyJsonPath` is absolute or relative to the project directory.** `LoadFamilyJsonFile` takes any path Unreal's file API opens.
 - **`BeginPlay` grows `FamilyJsonPath` at the file's own seed and age,** the default of `LoadFamilyJsonFile`.
-- **A refused document or array keeps the current tree.** The component replaces its session, parameters and seed only once the new session exists.
+- **A refused document or array keeps the current tree.** The component replaces its session, parameters, seed and age only once the new tree's mesh exists.
+- **`telperion_params_validate` is one more additive C function.** `telperion_session_create` turns any number into a switch or a count, so an array with a switch of 2 grew a tree. Refusing it there would change an existing function, which the spec rules out. The component calls the new function before it uses an array.
 
 Evidence: `.flow/evidence/ue5-custom-parameter-and-family-json-loader/RESULT.md`.

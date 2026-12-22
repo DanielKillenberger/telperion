@@ -213,11 +213,28 @@ int32 UTelperionParamQACommandlet::Main(const FString& Params)
     Short.Pop();
     TArray<float> Wild = CustomParams;
     Wild[0] = -5.0f;
+    // The switch /element/card is the row two documents that differ only in it disagree on.
+    TArray<float> Coerced = CustomParams, Card, NoCard;
+    Card.SetNumZeroed(ParamCount);
+    NoCard.SetNumZeroed(ParamCount);
+    telperion_params_from_json("{\"element\":{\"card\":true}}", Card.GetData(), ParamCount, nullptr, nullptr);
+    telperion_params_from_json("{\"element\":{\"card\":false}}", NoCard.GetData(), ParamCount, nullptr, nullptr);
+    int32 Switch = 0;
+    while (Switch < ParamCount - 1 && !(Card[Switch] != NoCard[Switch] && !FMath::IsNaN(Card[Switch])))
+    {
+        ++Switch;
+    }
+    Coerced[Switch] = 2.0f;
+    Check(!Live->SetParameters(Coerced) && !Live->InitializeEmptySessionFromParams(Coerced, 1, 30), TEXT("a switch of 2 is refused"));
+    // This document parses and grows, and only its mesh is refused.
+    Check(!Live->LoadFamilyJson(TEXT("{\"age\": 9, \"skeleton\": {\"seed\": 5}, \"canopy\": {\"maxInstances\": 1}}")) &&
+        Live->InitialAgeYears == 16, TEXT("a tree whose mesh cannot be built is refused"));
     Check(!Live->SetParameters(Short) && !Live->SetParameters(TArray<float>()) && !Live->SetParameters(Wild) &&
         !Live->LoadFamilyJson(TEXT("{\"age\": 12")) && !Live->LoadFamilyJsonFile(Species / TEXT("absent.family.json")),
         TEXT("wrong length, out of range, malformed and missing are refused"));
-    Check(SameBits(Live->GetCurrentParameters(), CustomParams) && SizeOf(Live) == Before && Live->Seed == 42 && Live->StepYears(1),
-        TEXT("a refusal keeps the tree, which still grows"));
+    int32 LiveAge = 0;
+    Check(SameBits(Live->GetCurrentParameters(), CustomParams) && SizeOf(Live) == Before && Live->Seed == 42 &&
+        Live->StepYears(1) && Live->StepGrowthYearOnly(1, &LiveAge) && LiveAge == 18, TEXT("a refusal keeps the tree, which still grows"));
 
     // Two custom trees 1.5 m apart grow a year at a time, each in the other's shade.
     UTelperionTreeComponent* A = Plant(4000.0, [](UTelperionTreeComponent& T) { T.bAutoGenerateOnBeginPlay = false; });

@@ -495,6 +495,7 @@ int main() {
               "custom tree has wood, leaves and flowers");
 
         const std::vector<float> loaded = custom_params;
+        CHECK(telperion_params_validate(loaded.data(), param_count) == TELPERION_OK, "loaded parameters are valid");
         CHECK(telperion_params_from_json(R"({"canopy": {"scater": 12}})", custom_params.data(), param_count,
                                          nullptr, nullptr) == TELPERION_ERR_INVALID_ARG,
               "refuse an unknown parameter");

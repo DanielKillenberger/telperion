@@ -440,6 +440,12 @@ TelperionStatus telperion_params_from_json(
     uint32_t* out_seed,
     uint32_t* out_age_years
 );
+/**
+ * Refuses parameters that telperion_session_create would refuse, and also a switch
+ * other than 0 or 1 or a count that is not whole, which it would convert. Presets,
+ * blends and telperion_params_from_json always write parameters that pass.
+ */
+TelperionStatus telperion_params_validate(const float* params, uint32_t len);
 
 /* ---- GrowthSession lifecycle ---- */
 TelperionStatus telperion_session_create(

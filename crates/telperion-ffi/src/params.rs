@@ -141,7 +141,7 @@ fn refused<T>(why: String) -> FfiResult<T> {
 fn unknown_path(rows: &Value, at: &str) -> Option<String> {
     rows.as_object()?.iter().find_map(|(key, value)| {
         let path = format!("{at}/{key}");
-        if path == "/space" || catalogue::entries().any(|e| e.path() == path) {
+        if catalogue::entries().any(|e| e.path() == path) {
             return None;
         }
         let group = format!("{path}/");
@@ -150,6 +150,12 @@ fn unknown_path(rows: &Value, at: &str) -> Option<String> {
         }
         Some(path)
     })
+}
+
+/// Whether `rows` states any value, however deep in its groups.
+fn states_parameter(rows: &Value) -> bool {
+    rows.as_object()
+        .map_or(true, |rows| rows.values().any(states_parameter))
 }
 
 /// The family a JSON document states, bare or in one of the envelopes above.
@@ -162,8 +168,9 @@ fn family_from_json(text: &str) -> FfiResult<Family> {
         .into_iter()
         .find(|field| document.get(field).is_some());
     let rows = field.map_or(&document, |field| &document[field]);
-    if rows.as_object().is_some_and(|rows| rows.is_empty()) {
-        return refused("family JSON states no parameters".into());
+    // Core reads the retired engine species' rows and drops them.
+    if rows.get("space").is_some() {
+        return refused("unknown family parameter (/space)".into());
     }
     let family = params::parse(rows).map_err(|err| {
         let (status, why) = map_core_error(err);
@@ -172,6 +179,9 @@ fn family_from_json(text: &str) -> FfiResult<Family> {
             None => (status, why),
         }
     })?;
+    if !states_parameter(rows) {
+        return refused("family JSON states no parameters".into());
+    }
     let Some(field) = field else {
         return Ok(family);
     };
@@ -323,7 +333,9 @@ pub unsafe extern "C" fn telperion_params_from_json(
             return refused("json_utf8 is not valid UTF-8".into());
         };
         let family = family_from_json(text)?;
-        // A session is built from the flat rows, so they are judged as it judges them.
+        // Judged as written, before an f32 can round a value onto its bound, and
+        // then as a session judges the flat rows it is built from.
+        family.validate().map_err(map_core_error)?;
         let mut rows = vec![0.0; param_count()];
         write_family_params(&family, &mut rows)?;
         family_from_params(&rows)?;
@@ -339,6 +351,33 @@ pub unsafe extern "C" fn telperion_params_from_json(
                 0.0
             };
             unsafe { *out_age_years = whole as u32 };
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `params` must be null or point to `len` readable `f32` elements.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_params_validate(
+    params: *const f32,
+    len: u32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if params.is_null() {
+            return Err((TelperionStatus::ErrNullPtr, "params is null".into()));
+        }
+        let given = unsafe { std::slice::from_raw_parts(params, len as usize) };
+        let family = family_from_params(given)?;
+        let mut kept = vec![0.0; given.len()];
+        write_family_params(&family, &mut kept)?;
+        // Decoding turns any number into a switch or a count, so one that comes
+        // back changed was neither.
+        for ((entry, given), kept) in catalogue::entries().zip(given).zip(&kept) {
+            if given != kept && !(given.is_nan() && kept.is_nan()) {
+                let kind = entry.get(&family).kind().name();
+                return refused(format!("{} = {given} is not a {kind}", entry.path()));
+            }
         }
         Ok(())
     })
