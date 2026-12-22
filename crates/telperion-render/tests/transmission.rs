@@ -79,6 +79,14 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         result[30u+i] = vec4f(a, length(b-a));
         result[33u+i] = vec4f(leaf_flush(tint,coord,local,0.8,amount),local.y);
     }
+    // At rest, then crimson and gold, as the leaf shaders season the row.
+    let progress = array<f32,3>(0.0, 0.55, 0.55);
+    for (var i=0u; i<3u; i++) {
+        let red = select(1.0, 0.0, i == 2u);
+        let seasoned = leaf_season(row.rgb, vec3f(0.24,0.15,0.08), 1.0, red, progress[i], 0.0);
+        result[47u+i] = vec4f(leaf_optical_transmittance(vec4f(seasoned,row.w),0.5,0.5,false,0.0),0.0);
+    }
+    result[50] = vec4f(leaf_optical_transmittance(row,0.5,0.5,false,0.0),0.0);
 }
 "#;
     let shader = gpu
@@ -99,13 +107,13 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         });
     let output = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("transmission values"),
-        size: 47 * 16,
+        size: 51 * 16,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     });
     let readback = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("transmission readback"),
-        size: 47 * 16,
+        size: 51 * 16,
         usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -124,7 +132,7 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         pass.set_bind_group(0, &group, &[]);
         pass.dispatch_workgroups(1, 1, 1);
     }
-    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, 47 * 16);
+    encoder.copy_buffer_to_buffer(&output, 0, &readback, 0, 51 * 16);
     gpu.submit([encoder.finish()]);
     let (send, recv) = std::sync::mpsc::channel();
     readback
@@ -141,6 +149,17 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
     for i in [6, 7, 11] {
         assert_eq!(rows[i], [0.; 4], "disabled, connector or dark {i}");
     }
+    assert_eq!(
+        rows[47], rows[50],
+        "a leaf at rest passes its own row exactly"
+    );
+    let ([r, g, _, _], [gr, gg, gb, _]) = (rows[48], rows[49]);
+    assert!(r > 10.0 * g, "a crimson leaf passes {:?}", rows[48]);
+    assert!(
+        gr > gg && gg > 4.0 * gb,
+        "a gold leaf passes {:?}",
+        rows[49]
+    );
     check_blades(rows);
     assert_eq!(rows[39], [1.; 4], "unresolved pigment and thickness");
     assert_eq!(rows[43], [0.; 4], "unresolved relief and nap");
