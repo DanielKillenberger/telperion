@@ -505,3 +505,60 @@ fn buttress_vertical_subdivision_holds_error_for_overlapping_ribs() {
         }
     }
 }
+
+/// A cluster the frustum touches is built whole, so its wood behind the eye
+/// counts. It is built for how far away it is: turning the eye's back on a
+/// limb five metres off asks no more than facing it at half that.
+#[test]
+fn wood_behind_the_eye_is_built_for_its_distance() {
+    let mut points = straight(CLUSTER, 6.0);
+    for p in &mut points {
+        p.centre.x = 0.2 * (p.along - 3.0).powi(2) / 9.0;
+    }
+    let run = CurveRun {
+        first: 0,
+        count: CLUSTER as u32,
+        trunk: false,
+        aerial: false,
+        root: false,
+        parent: u32::MAX,
+        section: None,
+        largest_radius: 0.1,
+    };
+    let curve = Curve::of_runs(points, vec![run]);
+    let asked = |z: f64, facing: f64| {
+        let view = Viewer {
+            eye: Vec3::new(0.0, 3.0, z),
+            forward: Vec3::new(0.0, 0.0, facing),
+            pixels_per_metre: 1000.0,
+            near: 0.02,
+            orthographic: false,
+            planes: None,
+        };
+        curve.tessellate(&view, 0.5, None).unwrap().radii.len()
+    };
+    let (behind, half) = (asked(5.0, 1.0), asked(2.5, -1.0));
+    assert!(
+        behind <= half,
+        "{behind} vertices behind the eye, {half} facing it at half the distance"
+    );
+}
+
+/// A stretch that passes the eye is cut for where it passes, not for its
+/// ends, which stand farther off.
+#[test]
+fn a_stretch_that_passes_the_eye_is_cut_for_where_it_passes() {
+    let view = Viewer {
+        eye: Vec3::ZERO,
+        forward: Vec3::new(0.0, 0.0, -1.0),
+        pixels_per_metre: 1000.0,
+        near: 0.02,
+        orthographic: false,
+        planes: None,
+    };
+    let (a, b) = (Vec3::new(0.1, 0.0, 1.0), Vec3::new(0.1, 0.0, -1.0));
+    assert!(view.pixels_along(a, b) >= 1000.0 / 0.1);
+    // One wholly ahead is cut for its nearer end, as its depth says.
+    let ahead = Vec3::new(0.1, 0.0, -3.0);
+    assert_eq!(view.pixels_along(b, ahead), 1000.0);
+}

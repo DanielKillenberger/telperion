@@ -475,7 +475,7 @@ impl Curve {
             // Socket weathering measures normal differences. Increase sampling
             // on resolved folds, reserving the full weight for viewless demand.
             let detail = viewer.map_or(1., |v| {
-                let pixels = v.pixels_at(a.centre).max(v.pixels_at(b.centre));
+                let pixels = v.pixels_along(a.centre, b.centre);
                 crate::math::smoothstep(64., 420., r * pixels)
             });
             let local = sites.iter().any(|s| !s.strand());
@@ -670,7 +670,7 @@ fn exact_pieces(
     outline: f64,
     depth: f64,
 ) -> f64 {
-    let pixels = viewer.pixels_at(a.centre).max(viewer.pixels_at(b.centre));
+    let pixels = viewer.pixels_along(a.centre, b.centre);
     let count = |inset| {
         (sag(a, b, outline, inset) * pixels / (8.0 * error))
             .sqrt()

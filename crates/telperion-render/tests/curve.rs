@@ -142,10 +142,11 @@ fn compare(
     format!("{gpu}; gap {gap:.2e} m, cosine {cosine:.6}{boundary}")
 }
 
-/// The device's wood is the reference's at the hero view and close in, for
-/// a preset of round wood and the palm's shaped cells. The close view's first
-/// frame may pass the capacity the hero sized and draw at the finest scale
-/// that fits; the next frame has the room (`src/curve/feedback.rs`, fn-258).
+/// The device's wood is the reference's at the hero view, close in, and from
+/// inside the crown with wood behind the eye, for a preset of round wood and
+/// the palm's shaped cells. A nearer view's first frame may pass the capacity
+/// the hero sized and draw at the finest scale that fits; the next frame has
+/// the room (`src/curve/feedback.rs`, fn-258).
 #[test]
 fn the_device_surfaces_the_wood_the_cpu_reference_does() {
     let Some(gpu) = gpu() else { return };
@@ -155,8 +156,8 @@ fn the_device_surfaces_the_wood_the_cpu_reference_does() {
         renderer.submit(&mesh).unwrap();
         let aspect = f64::from(SIZE.0) / f64::from(SIZE.1);
         let hero = hero_pose(mesh.bounds, aspect, GROUND_REACH);
-        let close = Camera {
-            position: hero.target + (hero.position - hero.target) * 0.15,
+        let nearer = |share: f64| Camera {
+            position: hero.target + (hero.position - hero.target) * share,
             ..hero
         };
         render(&mut renderer, &hero, SIZE.0, SIZE.1).unwrap();
@@ -167,24 +168,26 @@ fn the_device_surfaces_the_wood_the_cpu_reference_does() {
             "{id} hero: scale {}, demand {:?}: {found}",
             report.scale, report.demand
         );
-        render(&mut renderer, &close, SIZE.0, SIZE.1).unwrap();
-        let first = renderer.curve_report().unwrap();
-        assert!(
-            [1.0, 2.0, 4.0, 8.0].contains(&first.scale),
-            "{id} close: the first frame drew at no scale `choose` returns: {first:?}"
-        );
-        println!(
-            "{id} close, first frame: scale {}, overrun {}, budget {:?}, demand {:?}",
-            first.scale, first.overrun, first.budget, first.demand
-        );
-        render(&mut renderer, &close, SIZE.0, SIZE.1).unwrap();
-        let report = renderer.curve_report().unwrap();
-        assert_eq!(report.overrun, 0, "{id} close, next frame: over budget");
-        let found = compare(&renderer, &curve, &close, SIZE, report.scale);
-        println!(
-            "{id} close, next frame: scale {}, demand {:?}: {found}",
-            report.scale, report.demand
-        );
+        for (view, camera) in [("close", nearer(0.15)), ("inside", nearer(0.05))] {
+            render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+            let first = renderer.curve_report().unwrap();
+            assert!(
+                [1.0, 2.0, 4.0, 8.0].contains(&first.scale),
+                "{id} {view}: the first frame drew at no scale `choose` returns: {first:?}"
+            );
+            println!(
+                "{id} {view}, first frame: scale {}, overrun {}, budget {:?}, demand {:?}",
+                first.scale, first.overrun, first.budget, first.demand
+            );
+            render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
+            let report = renderer.curve_report().unwrap();
+            assert_eq!(report.overrun, 0, "{id} {view}, next frame: over budget");
+            let found = compare(&renderer, &curve, &camera, SIZE, report.scale);
+            println!(
+                "{id} {view}, next frame: scale {}, demand {:?}: {found}",
+                report.scale, report.demand
+            );
+        }
     }
 }
 

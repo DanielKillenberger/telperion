@@ -29,12 +29,27 @@ pub struct Viewer {
 }
 
 impl Viewer {
-    /// Pixels a metre spans at `point`'s depth.
+    /// Pixels a metre spans at `point`'s depth, which counts as half its
+    /// distance at least: a cluster the view touches is built whole, and its
+    /// wood beside or behind the eye has no depth to be built for. Nothing
+    /// within 60° of the view's axis is closer than that.
     pub fn pixels_at(&self, point: Vec3) -> f64 {
         if self.orthographic {
             return self.pixels_per_metre;
         }
-        self.pixels_per_metre / (point - self.eye).dot(self.forward).max(self.near)
+        let v = point - self.eye;
+        let depth = v.dot(self.forward).max(0.5 * v.length());
+        self.pixels_per_metre / depth.max(self.near)
+    }
+
+    /// The most pixels a metre spans between `a` and `b`: at an end, or
+    /// where the stretch passes the eye.
+    fn pixels_along(&self, a: Vec3, b: Vec3) -> f64 {
+        let chord = b - a;
+        let t = (self.eye - a).dot(chord) / chord.length_squared().max(1e-12);
+        self.pixels_at(a)
+            .max(self.pixels_at(b))
+            .max(self.pixels_at(a + chord * t.clamp(0.0, 1.0)))
     }
 
     /// The direction from the eye towards `point`.

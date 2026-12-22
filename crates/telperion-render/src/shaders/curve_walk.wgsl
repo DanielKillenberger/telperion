@@ -90,10 +90,19 @@ fn ladder(i: u32, k: u32) -> f32 {
     return bitcast<f32>(clusters[i * CLUSTER_WORDS + 10u + k]);
 }
 
-
+// As `Viewer::pixels_at`: a depth counts as half the distance at least, for
+// the wood beside or behind the eye.
 fn pixels_at(c: vec3<f32>) -> f32 {
     if (cfg.orthographic != 0u) { return cfg.forward.w; }
-    return cfg.forward.w / max(dot(c - cfg.eye.xyz, cfg.forward.xyz), cfg.eye.w);
+    let v = c - cfg.eye.xyz;
+    return cfg.forward.w / max(max(dot(v, cfg.forward.xyz), 0.5 * length(v)), cfg.eye.w);
+}
+
+// As `Viewer::pixels_along`.
+fn pixels_along(a: vec3<f32>, b: vec3<f32>) -> f32 {
+    let chord = b - a;
+    let t = dot(cfg.eye.xyz - a, chord) / max(dot(chord, chord), 1e-12);
+    return max(max(pixels_at(a), pixels_at(b)), pixels_at(a + chord * clamp(t, 0.0, 1.0)));
 }
 
 fn nearest(c: Cluster) -> f32 {
@@ -254,7 +263,7 @@ fn pieces(a: Point, b: Point, error: f32, is_trunk: bool, is_root: bool, flags: 
     let tb = tangent(b);
     let turn = acos(clamp(dot(ta, tb), -1.0, 1.0));
     let span = distance(a.centre, b.centre);
-    let pixels = max(pixels_at(a.centre), pixels_at(b.centre));
+    let pixels = pixels_along(a.centre, b.centre);
     let chord = b.centre - a.centre;
     let start = chord - (ta * 2.0 + tb) * (span / 3.0);
     let end = (ta + tb * 2.0) * (span / 3.0) - chord;
