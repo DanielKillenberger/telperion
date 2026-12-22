@@ -1,0 +1,50 @@
+//! Can a distant forest be drawn from sums of its unique trees, and can a
+//! tree's size be known before it is grown? (`forested-planet-prototype-on-mote`,
+//! R1 and R2.) A throwaway prototype.
+//!
+//!   forest_sums probe
+//!   forest_sums stand <cols> <rows> <dir> <sample_cm>  grow, sum, draw the truth
+//!   forest_sums look <dir>                            the sums against it
+//!   forest_sums seeds <species 0-3> <from> <to> <dir>
+//!   forest_sums predict <dir>
+mod grid;
+mod look;
+mod march;
+mod picture;
+mod predict;
+mod scene;
+mod seeds;
+mod stand;
+mod summary;
+mod truth;
+mod views;
+
+use std::path::Path;
+
+fn main() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let number = |v: &str| v.parse::<u32>().map_err(|e| format!("{v}: {e}"));
+    let real = |v: &str| v.parse::<f64>().map_err(|e| format!("{v}: {e}"));
+    match args[..] {
+        ["probe"] => scene::probe(),
+        ["stand", cols, rows, dir, sample_cm] => {
+            let size = (number(cols)? as usize, number(rows)? as usize);
+            stand::run(size.0, size.1, Path::new(dir), real(sample_cm)? / 100.0)
+        }
+        ["look", dir] => look::run(Path::new(dir)),
+        ["seeds", species, from, to, dir] => seeds::grow(
+            number(species)? as usize,
+            number(from)?,
+            number(to)?,
+            Path::new(dir),
+        ),
+        ["predict", dir] => predict::run(Path::new(dir)),
+        _ => Err("probe | stand | look | seeds | predict".into()),
+    }
+}
+
+/// Whether a view is among those `FS_VIEWS` names; all of them without it.
+fn wanted(view: &str) -> bool {
+    std::env::var("FS_VIEWS").map_or(true, |v| v.split(',').any(|w| view == w))
+}
