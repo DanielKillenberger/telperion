@@ -19,16 +19,37 @@ const SIDE: f64 = 5. / 6.;
 /// The half width of the notch, as a share of the petal's own at the end of
 /// its sides: a column of the sheet, so its corner is kept.
 const CLEFT: f64 = 2. / ACROSS as f64;
-/// What each level keeps of the sheet, coarsest first: its columns, its rows,
-/// how round its stalk is and how many times the fruit's skin is halved. The
-/// notch's two columns come first, then the shoulders'.
-const LEVELS: [(&[usize], &[usize], Round, usize); 4] = [
-    (&[0, 3, 4, 5, 8], &[8], Round::Bare, 2),
-    (&[0, 3, 4, 5, 8], &[5, 8], Round::Cup, 1),
-    (&[0, 1, 3, 4, 5, 7, 8], &[3, 6, 8], Round::Whole, 0),
+/// The rows a level keeps, from the base to the end, and each one's columns.
+type Rows = &'static [(usize, &'static [usize])];
+
+const EVERY: &[usize] = &[0, 1, 2, 3, 4, 5, 6, 7, ACROSS];
+/// Each level, coarsest first: the corners it keeps, how round its stalk is
+/// and how many times the fruit's skin is halved. A row near the base bends
+/// least and keeps the fewest columns. The end keeps the notch's floor.
+const LEVELS: [(Rows, Round, usize); 5] = [
+    (&[(ALONG, &[0, 3, 4, 5, 8])], Round::Bare, 2),
+    (&[(3, &[0, 8]), (ALONG, &[0, 2, 4, 6, 8])], Round::Bare, 2),
+    (&[(5, &[0, 4, 8]), (ALONG, &[0, 3, 4, 5, 8])], Round::Cup, 1),
     (
-        &[0, 1, 2, 3, 4, 5, 6, 7, ACROSS],
-        &[1, 2, 3, 4, 5, 6, 7, ALONG],
+        &[
+            (4, &[0, 4, 8]),
+            (6, &[0, 3, 4, 5, 8]),
+            (ALONG, &[0, 1, 3, 4, 5, 7, 8]),
+        ],
+        Round::Whole,
+        0,
+    ),
+    (
+        &[
+            (1, EVERY),
+            (2, EVERY),
+            (3, EVERY),
+            (4, EVERY),
+            (5, EVERY),
+            (6, EVERY),
+            (7, EVERY),
+            (ALONG, EVERY),
+        ],
         Round::Whole,
         0,
     ),
@@ -84,8 +105,8 @@ pub(super) fn sheet(p: &ElementParams, notch: f64) -> Petal {
             coords.extend([t as f32, u as f32]);
         }
     }
-    let levels = LEVELS.map(|(columns, rows, stalk, halved)| {
-        let petals = triangles(columns, rows);
+    let levels = LEVELS.map(|(rows, stalk, halved)| {
+        let petals = triangles(rows);
         Cut {
             deviation: off(&positions, &petals),
             petals,
@@ -100,19 +121,31 @@ pub(super) fn sheet(p: &ElementParams, notch: f64) -> Petal {
     }
 }
 
-/// The triangles of the sheet that keeps `columns` and `rows`, fanned from
-/// its base to the first row.
-fn triangles(columns: &[usize], rows: &[usize]) -> Vec<u32> {
-    let at = |row: usize, column: usize| (1 + (row - 1) * (ACROSS + 1) + column) as u32;
+/// The triangles between the base and each of `rows` in turn. Two rows are
+/// stitched from one side to the other, always across the edge whose middle
+/// comes first, so they need not keep the same columns.
+fn triangles(rows: Rows) -> Vec<u32> {
     let mut out = Vec::new();
-    for side in columns.windows(2) {
-        let (left, right) = (side[0], side[1]);
-        out.extend([0, at(rows[0], right), at(rows[0], left)]);
-        for step in rows.windows(2) {
-            let (a, b) = (at(step[0], left), at(step[0], right));
-            let (d, e) = (at(step[1], left), at(step[1], right));
-            out.extend([a, b, e, a, e, d]);
+    let mut below = vec![(0, 0)];
+    for (row, columns) in rows {
+        let first = 1 + (row - 1) * (ACROSS + 1);
+        let corner = |c: &usize| (*c, (first + c) as u32);
+        let above: Vec<_> = columns.iter().map(corner).collect();
+        let middle = |row: &[(usize, u32)]| match row {
+            [a, b, ..] => a.0 + b.0,
+            _ => usize::MAX,
+        };
+        let (mut low, mut high) = (&below[..], &above[..]);
+        while low.len() + high.len() > 2 {
+            if middle(high) <= middle(low) {
+                out.extend([low[0].1, high[1].1, high[0].1]);
+                high = &high[1..];
+            } else {
+                out.extend([low[0].1, low[1].1, high[0].1]);
+                low = &low[1..];
+            }
         }
+        below = above;
     }
     out
 }

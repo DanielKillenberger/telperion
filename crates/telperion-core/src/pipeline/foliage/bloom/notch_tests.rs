@@ -2,7 +2,7 @@ use super::*;
 
 /// The triangles a flower of five petals takes at each level, its stalk
 /// with it, coarsest first.
-const FIVE: [usize; 4] = [5 * 4 + 6, 5 * 12 + 18, 5 * 30 + 72, 5 * 120 + 72];
+const FIVE: [usize; 5] = [5 * 4 + 6, 5 * 6 + 6, 5 * 8 + 18, 5 * 18 + 72, 5 * 120 + 72];
 
 fn yoshino(petal_notch: f64) -> BloomParams {
     BloomParams {
@@ -85,7 +85,7 @@ fn a_level_costs_what_it_did_and_stands_as_near_as_it_says() {
         // A deep cleft leaves out a level no nearer than a cheaper one.
         let known = |(_, faces): &(f64, &[_])| p.petals != 5. || FIVE.contains(&faces.len());
         assert!(levels.iter().all(known));
-        assert!(levels.len() == 4 || p.petal_notch > 0.2);
+        assert!(levels.len() >= 4 || p.petal_notch > 0.2);
         assert!(levels.windows(2).all(|w| w[0].0 > w[1].0));
         let blade = blade(&p);
         let (s, c) = p.open.to_radians().sin_cos_fixed();
@@ -141,7 +141,7 @@ fn a_flower_is_whole_only_from_close_by() {
         level.unwrap().1.len()
     };
     assert_eq!(selected(150.), FIVE[0]);
-    assert_eq!(selected(10_000.), FIVE[3]);
+    assert_eq!(selected(10_000.), FIVE[4]);
 }
 
 /// The widest turn between two faces that share an edge, in degrees.

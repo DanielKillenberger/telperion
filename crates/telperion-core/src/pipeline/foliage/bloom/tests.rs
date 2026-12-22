@@ -441,7 +441,7 @@ fn the_stalks_stand_at_the_origin_in_their_levels() {
             .count()
     };
     // Bare, ending in the calyx, then round with all of the calyx's rings.
-    let round = [3, 3 * 3, 6 * 6, 6 * 6].map(|quads| quads * SIDES as usize);
+    let round = [3, 3, 3 * 3, 6 * 6, 6 * 6].map(|quads| quads * SIDES as usize);
     assert_eq!(florets.len(), round.len());
     for (l, each) in florets.iter().zip(round) {
         assert_eq!(pedicels(&level(l)), each);
