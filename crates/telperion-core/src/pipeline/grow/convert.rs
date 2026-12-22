@@ -348,7 +348,7 @@ pub fn convert_to_tree_parts(
         seed,
         season,
         min_wood_radius,
-        0.0,
+        super::Buds::default(),
         None,
         None,
         None,
@@ -373,7 +373,7 @@ fn convert_parts(
     seed: u32,
     season: SeasonPose,
     min_wood_radius: f64,
-    old_wood: f64,
+    buds: super::Buds,
     ground: Option<&(dyn Fn(f64, f64) -> f64 + Sync)>,
     mut owners: Option<&mut Vec<u32>>,
     sky_env: Option<(&[ExternalCanopy], &Arc<[Occluder]>)>,
@@ -1204,16 +1204,17 @@ fn convert_parts(
             lifts[i] = dy;
         }
     }
-    if old_wood > 0.0 {
-        super::wood_buds::place(
-            &mut tree,
+    if buds.any() {
+        let stock = super::wood_buds::Stock {
             arena,
-            (&seg_first_node, &seg_tip_node),
-            &lifts,
+            first: &seg_first_node,
+            tip: &seg_tip_node,
+            lifts: &lifts,
             age,
-            old_wood,
-            traits.phyllotaxis_rad,
-        )?;
+            spacing: scale / traits.bud_stock_per_m,
+            turn: traits.phyllotaxis_rad,
+        };
+        super::wood_buds::place(&mut tree, &stock, buds)?;
     }
     tree.root_wood_radius = if collar.wood_radius == 1.0 || tree.nodes.is_empty() {
         0.0
@@ -1299,7 +1300,7 @@ pub(crate) fn tree_from_parts(
         input.seed,
         season,
         input.min_wood_radius,
-        input.old_wood_flowering,
+        input.buds,
         input.ground,
         None,
         None,
@@ -1339,7 +1340,7 @@ pub(crate) fn tree_from_parts_with_env(
         input.seed,
         season,
         input.min_wood_radius,
-        input.old_wood_flowering,
+        input.buds,
         input.ground,
         owners,
         Some((external, occluders)),
@@ -1373,7 +1374,7 @@ pub(crate) fn tree_with_owners(
         input.seed,
         SeasonPose::summer(),
         input.min_wood_radius,
-        input.old_wood_flowering,
+        input.buds,
         input.ground,
         Some(&mut owners),
         None,

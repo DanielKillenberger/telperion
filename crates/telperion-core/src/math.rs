@@ -52,6 +52,9 @@ impl Vec3 {
     pub fn lerp(self, b: Self, t: f64) -> Self {
         self + (b - self) * t
     }
+    // One copy each on wasm: the package has a size ceiling, and a tree grows
+    // as fast through the call.
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub fn perpendicular(self) -> Self {
         let a = Self::new(self.x.abs(), self.y.abs(), self.z.abs());
         let reference = if a.x <= a.y && a.x <= a.z {
@@ -63,6 +66,7 @@ impl Vec3 {
         };
         reference.cross(self).normalized()
     }
+    #[cfg_attr(target_arch = "wasm32", inline(never))]
     pub fn rotate(self, axis: Self, angle: f64) -> Self {
         self.rotate_sin_cos(axis, angle.sin_cos_fixed())
     }

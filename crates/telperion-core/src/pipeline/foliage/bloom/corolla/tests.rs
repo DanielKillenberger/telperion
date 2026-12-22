@@ -398,8 +398,8 @@ fn free_blade_landmarks_survive_the_first_grid_step() {
                 ..p
             })
             .unwrap();
-            let margin = if petal_notch > 0. { 21..36 } else { 10..11 };
-            for i in (1..10).chain(margin) {
+            let petal = petal::sheet(&blade(&p), petal_notch).positions.len();
+            for i in 1..petal {
                 assert!(
                     e.positions
                         .iter()

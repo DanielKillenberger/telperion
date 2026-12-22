@@ -379,12 +379,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
-    "site": ". max ( skin . as_ref ( ) . map_or ( 0 . , | s | { s . level ( & mut e . level_indices , petal . levels . len ( ) - 1 - index ) } ) )",
-    "classification": "algorithm",
-    "reason": "Use the larger geometric error of the petal and ovary levels for selection."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
     "site": ". min ( 1 . 0 )",
     "classification": "algorithm",
     "reason": "A floret's place along its axis and its count's fraction held to the unit interval; it limits no population."
@@ -409,9 +403,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
-    "site": ". min ( p . stamen_width * 3 . )",
+    "site": ". min ( p . pedicel_width * 3 . )",
     "classification": "algorithm",
-    "reason": "Rachis thickness at an old-wood seat derives from the local twig radius and stamen scale."
+    "reason": "Rachis thickness at a side bud derives from the local twig radius and the stalks it bears."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
@@ -634,6 +628,66 @@
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
     "reason": "The shared recruitment window yields a fractional presence."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom_params.rs",
+    "site": "if share < = 0 . {",
+    "classification": "numeric",
+    "reason": "No side bud opens at a share of zero, where the window it grows in has no width."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
+    "site": "const ALONG : usize = 8 ;",
+    "classification": "algorithm",
+    "reason": "The petal is sampled in eight rows; the resolution of one mesh, not a limit on growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
+    "site": "for _ in 0 . . 30 {",
+    "classification": "numeric",
+    "reason": "Thirty halvings find where the outline has the width asked, to a billionth of its length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
+    "site": "for row in 1 . . = ALONG {",
+    "classification": "algorithm",
+    "reason": "Walks the petal's rows."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Guards a square root, or a rank of a fractional last floret, against a value under zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Guards a square root, or a rank of a fractional last floret, against a value under zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Guards a square root, or a rank of a fractional last floret, against a value under zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "A stalk's rank in its cluster held to the unit interval; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": "const ROUNDS : usize = 24 ;",
+    "classification": "numeric",
+    "reason": "Rounds of relaxation that lean the stalks of one cluster apart; it ends when none moves. It drops no flower."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/umbel.rs",
+    "site": "for _ in 0 . . ROUNDS {",
+    "classification": "numeric",
+    "reason": "Relaxes the stalks of one cluster; it ends when none moves."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/clumping.rs",
@@ -925,12 +979,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
-    "site": ". max ( 6 . 0 * spacing / half )",
-    "classification": "numeric",
-    "reason": "The three steps to a petal crest each need two float32 spacings to stay distinct after rotation."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
     "reason": "The axial carrier fits the specified blade width."
@@ -952,18 +1000,6 @@
     "site": ". min ( 1 . )",
     "classification": "algorithm",
     "reason": "The cupped carrier reaches full width at one tenth margin displacement."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
-    "site": ". min ( 1 . 0 )",
-    "classification": "algorithm",
-    "reason": "The shoulder blend reaches full rounding at a five percent cleft. Depth continues to increase over the full dial."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
-    "site": "for i in 0 . . = 8 {",
-    "classification": "algorithm",
-    "reason": "Each side of the petal fan samples three intervals to the crest and five to the margin."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/packed.rs",
@@ -3466,6 +3502,12 @@
     "site": "if transverse . length_squared ( ) < 1e - 20 {",
     "classification": "numeric",
     "reason": "Skip a singular transported side before normalization."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
+    "site": "while ( next as f64 + 0 . 5 ) * stock . spacing < along + step {",
+    "classification": "algorithm",
+    "reason": "Visits each bud the species' stock seats along a twig's segment, until the segment ends."
   },
   {
     "path": "crates/telperion-core/src/pipeline/input/folds.rs",
@@ -6580,5 +6622,47 @@
     "site": "for _ in 0 . . 3 {",
     "classification": "algorithm",
     "reason": "Fixed 3-iteration fixed-point inversion of ellipse arc-length re-parameterization back to meridian angle; never limits tree growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": ". min ( THIN * p . stamen_width )",
+    "classification": "algorithm",
+    "reason": "A level leaves the stamens out once its error passes four of their widths; it chooses what a level draws, not what grows."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
+    "site": "const ACROSS : usize = 8 ;",
+    "classification": "algorithm",
+    "reason": "The petal is sampled in eight columns; the resolution of one mesh, not a limit on growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
+    "site": "for column in 0 . . = ACROSS {",
+    "classification": "algorithm",
+    "reason": "Walks the petal's columns."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
+    "site": "while low . len ( ) + high . len ( ) > 2 {",
+    "classification": "algorithm",
+    "reason": "Stitches two rows of a petal's corners until both reach its side."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Eases a petal's blunt end in over the first twentieth of notch depth; a share, never a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "The notch is cut only inside its own width."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/stalk.rs",
+    "site": "if p . pedicel < = 0 . {",
+    "classification": "algorithm",
+    "reason": "A flower with no stalk has no calyx to end it, so its levels draw the bare stalk; it limits no population."
   }
 ]

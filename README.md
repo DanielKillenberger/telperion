@@ -155,7 +155,9 @@ Paths below `pipeline/` are in `crates/telperion-core/src`.
 
 `crates/telperion-export` writes a grown tree as glTF 2.0 binary for game engines and DCC tools: the wood's CPU surface, the leaves and flowers instanced with `EXT_mesh_gpu_instancing`, a skin whose joints are the scaffold limbs of `MotionHierarchy`, and the fitted capsules as nodes with `extras` (the layout is in the crate's documentation). `telperion.wasm` does not link it; Tree Studio loads it lazily on demand through its own browser Wasm worker (`crates/telperion-studio-export`). `cargo run --release -p telperion-export -- <preset-id> <out.glb>` writes a preset's tree.
 
-To flower a natural tree, set `/bloom/flowering` between 0 and 1. With supernatural effects enabled, an explicit flowering age value takes precedence, even at zero. Raise `/bloom/axillaryShare` to move flowering from the tips into distal leaf axils. The stalks rise above the leaf blade and paired flowers fan apart. For rosemary-like clusters, raise `/canopy/oppositeLeaves`, keep the rachis short and use two or three florets per cluster. Both new flowering parameters default to zero.
+To flower a natural tree, set `/bloom/flowering` between 0 and 1. Cherries flower along their young shoots instead of at the tips: raise `/bloom/lateralFlowering` to open the side buds there, as Yoshino cherry does. With supernatural effects enabled, an explicit flowering age value takes precedence, even at zero. Raise `/bloom/axillaryShare` to move flowering from the tips into distal leaf axils. The stalks rise above the leaf blade and paired flowers fan apart. For rosemary-like clusters, raise `/canopy/oppositeLeaves`, keep the rachis short and use two or three florets per cluster. All of these flowering parameters default to zero.
+
+A flower's stalk has a thickness of its own, `/bloom/pedicelWidth`, and widens under the petals into the cup they stand on. Raise `/bloom/pedicelVariation` for stalks of different lengths in one cluster, and `/bloom/spreadVariation` to turn a flat wheel of flowers into a loose umbel whose blossoms lean clear of one another. Each petal is one smooth curved surface, drawn with more triangles the closer the camera comes.
 
 Under `/bloom`, increase `corollaFusion` to grow a common tube beneath the lobes. Raise `bilateralSymmetry` to lift the upper petals and spread the lower ones. `lowerLipScale` emphasises or shortens the lower lip as symmetry increases. All three default to zero.
 
@@ -468,7 +470,7 @@ in `setTree` and `beginGrowth`. These methods reject a preset id alone. Native
 consumers use `Preset::OregonWhiteOak.parameters()` or
 `Preset::NorwaySpruce.parameters()`. Unknown identities are rejected. Natural
 presets disable the separate supernatural group; Telperion and Laurelin enable
-it explicitly, and so does Yoshino cherry, for its blossom alone. Botanical lean and gravitropism remain independent.
+it explicitly. Botanical lean and gravitropism remain independent.
 
 Leaf and needle placement is a stage of the pipeline and private to it; a
 native consumer takes the placed leaves from `pipeline::build`'s `leaves`

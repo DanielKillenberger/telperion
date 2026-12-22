@@ -9,7 +9,7 @@ const BELOW: f64 = 1e-4;
 
 /// The vertices of a floret's pedicel as the renderer rebuilds them
 /// (`stalk.wgsl`'s `pedicel_vertex`): from its seat a pedicel back along
-/// the floret's axis to its base, a tube the stamen's half width round.
+/// the floret's axis to its base, a tube the pedicel's half width round.
 fn pedicel(m: &[f32; 16], p: &BloomParams) -> Vec<Vec3> {
     let column = |c: usize| {
         Vec3::new(m[c * 4].into(), m[c * 4 + 1].into(), m[c * 4 + 2].into()).normalized()
@@ -21,7 +21,7 @@ fn pedicel(m: &[f32; 16], p: &BloomParams) -> Vec<Vec3> {
             let turn = std::f64::consts::TAU * f64::from(side) / 3.0;
             let round = column(0) * turn.cos() + column(2) * turn.sin();
             let at = base - column(1) * (p.pedicel * (1.0 - along));
-            out.push(at + round * (0.5 * p.stamen_width));
+            out.push(at + round * (0.5 * p.pedicel_width));
         }
     }
     out
@@ -131,7 +131,7 @@ fn a_thick_pedicel_rests_with_its_floret() {
         petal_length: 1e-4,
         petal_width: 1e-4,
         stamens: 0.0,
-        stamen_width: 0.01,
+        pedicel_width: 0.01,
         ..p
     };
     let drawn = matrices(&tree, &p, None, None, &[]).unwrap().0;

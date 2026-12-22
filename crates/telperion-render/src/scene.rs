@@ -119,7 +119,7 @@ struct Uniforms {
     /// the share of their length it reaches (fn-217 F1); none on a leaf.
     bloom_eye: [f32; 4], // eye RGB, share of the petal
     /// A floret's stalks (fn-253): the rachis's length, its droop, the
-    /// stamen's half width the stalks narrow to, and the pedicel's length.
+    /// pedicel's half width the stalks narrow to, and the pedicel's length.
     /// Zero on every leaf, and the organ's rachis instances are none.
     stalk: [f32; 4],
     /// The scene row's air (fn-310 D4): the glow round the sun as a

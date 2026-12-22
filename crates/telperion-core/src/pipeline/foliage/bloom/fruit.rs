@@ -137,7 +137,6 @@ impl Skin {
                 e.coords.extend([2., latitude as f32]);
             }
         }
-        skin.triangles(&mut e.indices, 1);
         skin
     }
 
@@ -167,14 +166,10 @@ impl Skin {
         }
     }
 
-    pub fn level(&self, indices: &mut Vec<u32>, remaining: usize) -> f64 {
-        let (step, error) = match remaining {
-            0 => (1, 0.),
-            1 => (2, 0.26),
-            // Extra petal levels (e.g. a notch) may reuse this skin, but
-            // their combined error ladder must remain strictly ordered.
-            n => (4, 0.68 + 0.01 * (n - 2) as f64),
-        };
+    /// The skin with every ring and meridian halved `halved` times over, and
+    /// how far that stands off the whole one.
+    pub fn level(&self, indices: &mut Vec<u32>, halved: usize) -> f64 {
+        let (step, error) = [(1, 0.), (2, 0.26), (4, 0.68)][halved];
         self.triangles(indices, step);
         self.radius * error
     }

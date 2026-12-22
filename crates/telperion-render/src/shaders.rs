@@ -96,6 +96,7 @@ pub(crate) fn foliage_variant(developing: bool) -> String {
     let source = lit(&format!(
         "{LEAF}\n{UNIT}\n{stalk}\n{}",
         concat!(
+            include_str!("shaders/ribbon.wgsl"),
             include_str!("shaders/forest_wind.wgsl"),
             include_str!("shaders/foliage.wgsl")
         )
