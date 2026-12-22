@@ -12,6 +12,8 @@
 #include "LandscapeHeightfieldCollisionComponent.h"
 #include "LandscapeProxy.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "ProceduralMeshComponent.h"
 #include "RenderUtils.h"
@@ -33,6 +35,33 @@ namespace
     constexpr int32 MaxLimbCapsules = 64;
     constexpr float CapsulePosEpsilonSqCm = 0.1f * 0.1f; // 1 mm
     constexpr float CapsuleRotEpsilon = 0.001f;
+
+    bool ParseFamilyJson(const FString& FamilyJson, TArray<float>& OutParams, int32& OutSeed, int32& OutAgeYears)
+    {
+        const uint32 ParamCount = telperion_param_count();
+        OutParams.SetNumZeroed(static_cast<int32>(ParamCount));
+        const FTCHARToUTF8 Utf8(*FamilyJson);
+        uint32 JsonSeed = 0u;
+        uint32 JsonAge = 0u;
+        if (telperion_params_from_json(Utf8.Get(), OutParams.GetData(), ParamCount, &JsonSeed, &JsonAge) != TELPERION_OK)
+        {
+            UE_LOG(LogTelperion, Error, TEXT("Family JSON refused: %s"), *FTelperionSession::LastError());
+            return false;
+        }
+        OutSeed = static_cast<int32>(JsonSeed);
+        OutAgeYears = FMath::Max(static_cast<int32>(JsonAge), 1);
+        return true;
+    }
+
+    bool ValidateParameters(const TArray<float>& Params)
+    {
+        if (telperion_params_validate(Params.GetData(), static_cast<uint32>(Params.Num())) != TELPERION_OK)
+        {
+            UE_LOG(LogTelperion, Error, TEXT("Parameters refused: %s"), *FTelperionSession::LastError());
+            return false;
+        }
+        return true;
+    }
 
     struct FDirectMeshLod
     {
@@ -486,7 +515,14 @@ void UTelperionTreeComponent::BeginPlay()
     // Detached pieces are initialized directly via InitializeDetachedPiece.
     if (bAutoGenerateOnBeginPlay && !bIsDetachedPiece && !Session.IsValid())
     {
-        SetPreset(PresetId);
+        if (FamilyJsonPath.IsEmpty())
+        {
+            SetPreset(PresetId);
+        }
+        else
+        {
+            LoadFamilyJsonFile(FPaths::ConvertRelativePathToFull(FPaths::ProjectDir(), FamilyJsonPath));
+        }
     }
 }
 
@@ -589,6 +625,57 @@ bool UTelperionTreeComponent::BlendPresets(const FString& PresetIdA, const FStri
     return RebuildSessionFromParams(Blended, InitialAgeYears);
 }
 
+bool UTelperionTreeComponent::SetParameters(const TArray<float>& Params)
+{
+    return ValidateParameters(Params) && RebuildSessionFromParams(Params, InitialAgeYears);
+}
+
+bool UTelperionTreeComponent::LoadFamilyJson(const FString& FamilyJson, bool bUseJsonSeedAndAge)
+{
+    TArray<float> Params;
+    int32 JsonSeed = 0;
+    int32 JsonAgeYears = 0;
+    if (!ParseFamilyJson(FamilyJson, Params, JsonSeed, JsonAgeYears))
+    {
+        return false;
+    }
+    const int32 CurrentSeed = Seed;
+    const int32 CurrentAgeYears = InitialAgeYears;
+    if (bUseJsonSeedAndAge)
+    {
+        Seed = JsonSeed;
+        InitialAgeYears = JsonAgeYears;
+    }
+    if (!SetParameters(Params))
+    {
+        Seed = CurrentSeed;
+        InitialAgeYears = CurrentAgeYears;
+        return false;
+    }
+    return true;
+}
+
+bool UTelperionTreeComponent::LoadFamilyJsonFile(const FString& FilePath, bool bUseJsonSeedAndAge)
+{
+    FString FamilyJson;
+    if (!FFileHelper::LoadFileToString(FamilyJson, *FilePath))
+    {
+        UE_LOG(LogTelperion, Error, TEXT("Cannot read Family JSON file '%s'"), *FilePath);
+        return false;
+    }
+    if (!LoadFamilyJson(FamilyJson, bUseJsonSeedAndAge))
+    {
+        UE_LOG(LogTelperion, Error, TEXT("Family JSON file '%s' grew no tree"), *FilePath);
+        return false;
+    }
+    return true;
+}
+
+TArray<float> UTelperionTreeComponent::GetCurrentParameters() const
+{
+    return CurrentParams;
+}
+
 bool UTelperionTreeComponent::StepYears(int32 Years)
 {
     if (!Session.IsValid() || Years < 0)
@@ -653,9 +740,6 @@ bool UTelperionTreeComponent::SetSeason(float NewSeasonFraction)
 bool UTelperionTreeComponent::InitializeEmptySession(const FString& InPresetId, int32 InSeed, int32 InMaxAgeYears)
 {
     PresetId = InPresetId;
-    Seed = InSeed;
-    MaxAgeYears = FMath::Max(InMaxAgeYears, 1);
-
     const uint32 ParamCount = telperion_param_count();
     if (ParamCount == 0u)
     {
@@ -670,13 +754,31 @@ bool UTelperionTreeComponent::InitializeEmptySession(const FString& InPresetId, 
             *PresetId, *FTelperionSession::LastError());
         return false;
     }
-    CurrentParams = Params;
+    return InitializeEmptySessionFromParams(Params, InSeed, InMaxAgeYears);
+}
+
+bool UTelperionTreeComponent::InitializeEmptySessionFromJson(const FString& FamilyJson, int32 InSeedOverride, int32 InMaxAgeYears)
+{
+    TArray<float> Params;
+    int32 JsonSeed = 0;
+    int32 JsonAgeYears = 0;
+    return ParseFamilyJson(FamilyJson, Params, JsonSeed, JsonAgeYears) &&
+        InitializeEmptySessionFromParams(Params, InSeedOverride < 0 ? JsonSeed : InSeedOverride, InMaxAgeYears);
+}
+
+bool UTelperionTreeComponent::InitializeEmptySessionFromParams(const TArray<float>& Params, int32 InSeed, int32 InMaxAgeYears)
+{
+    if (!ValidateParameters(Params))
+    {
+        return false;
+    }
+    const int32 SafeMaxAge = FMath::Max(InMaxAgeYears, 1);
     TelperionSession* RawSession = nullptr;
     if (telperion_session_create(
-            CurrentParams.GetData(),
-            static_cast<uint32>(CurrentParams.Num()),
-            static_cast<uint32>(Seed),
-            static_cast<uint32>(MaxAgeYears),
+            Params.GetData(),
+            static_cast<uint32>(Params.Num()),
+            static_cast<uint32>(InSeed),
+            static_cast<uint32>(SafeMaxAge),
             &RawSession) != TELPERION_OK)
     {
         UE_LOG(LogTelperion, Error, TEXT("telperion_session_create failed: %s"), *FTelperionSession::LastError());
@@ -684,6 +786,9 @@ bool UTelperionTreeComponent::InitializeEmptySession(const FString& InPresetId, 
     }
     Session.Reset(RawSession);
     MeshAge = 0;
+    CurrentParams = Params;
+    Seed = InSeed;
+    MaxAgeYears = SafeMaxAge;
     Mesh.Reset();
     Solver.Reset();
     IncludedLimbs.Empty();
@@ -904,17 +1009,11 @@ FVector UTelperionTreeComponent::EvaluateDeformedFoliageVertexLocal(
 
 bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge)
 {
-    CurrentParams = Params;
-    CachedLeafElementKey = 0u;
-    CachedFlowerElementKey = 0u;
-    GeneratedLeafMesh = nullptr;
-    GeneratedFlowerMesh = nullptr;
-    GeneratedLeafRtProxyMesh = nullptr;
     const uint32 SafeMaxAge = static_cast<uint32>(FMath::Max(MaxAgeYears, TargetAge));
     TelperionSession* RawSession = nullptr;
     if (telperion_session_create(
-            CurrentParams.GetData(),
-            static_cast<uint32>(CurrentParams.Num()),
+            Params.GetData(),
+            static_cast<uint32>(Params.Num()),
             static_cast<uint32>(Seed),
             SafeMaxAge,
             &RawSession) != TELPERION_OK)
@@ -922,19 +1021,22 @@ bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Para
         UE_LOG(LogTelperion, Error, TEXT("telperion_session_create failed: %s"), *FTelperionSession::LastError());
         return false;
     }
-    Session.Reset(RawSession);
-    MeshAge = 0;
-    IncludedLimbs.Empty();
-    bIsDetachedPiece = false;
-    bHasCutPartition = false;
-
+    FTelperionSession NewSession(RawSession);
     uint32 CommittedAge = 0;
-    if (telperion_session_step_year(Session.Get(), static_cast<uint32>(FMath::Max(TargetAge, 1)), &CommittedAge) != TELPERION_OK)
+    if (telperion_session_step_year(NewSession.Get(), static_cast<uint32>(FMath::Max(TargetAge, 1)), &CommittedAge) != TELPERION_OK)
     {
         UE_LOG(LogTelperion, Error, TEXT("Initial step_year failed: %s"), *FTelperionSession::LastError());
         return false;
     }
-    return RebuildMeshAndSolver(false, false);
+    // The new tree replaces the current one only once its mesh is built.
+    Swap(Session, NewSession);
+    if (!RebuildMeshAndSolver(false, false))
+    {
+        Swap(Session, NewSession);
+        return false;
+    }
+    CurrentParams = Params;
+    return true;
 }
 
 bool UTelperionTreeComponent::RebuildMeshAndSolver(bool bPreserveDamage, bool bFastGrowthStep)
@@ -986,6 +1088,17 @@ bool UTelperionTreeComponent::RebuildMeshAndSolver(bool bPreserveDamage, bool bF
     }
     Solver.Reset(RawSolver);
     RestoreSavedDamage(SavedDamage);
+    if (!bPreserveDamage)
+    {
+        CachedLeafElementKey = 0u;
+        CachedFlowerElementKey = 0u;
+        GeneratedLeafMesh = nullptr;
+        GeneratedFlowerMesh = nullptr;
+        GeneratedLeafRtProxyMesh = nullptr;
+        IncludedLimbs.Empty();
+        bIsDetachedPiece = false;
+        bHasCutPartition = false;
+    }
 
     EnsureRenderSubcomponents();
     PopulateVisualComponentsFromMesh(bFastGrowthStep, bAnimate ? &Transition : nullptr);

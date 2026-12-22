@@ -9,5 +9,6 @@ description = "Zero-panic C99 ABI for Telperion botanical tree generation and al
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
-telperion-core = { path = "../telperion-core" }
+telperion-core = { path = "../telperion-core", features = ["json"] }
 telperion-materials = { path = "../telperion-materials", features = ["cpu"] }
+serde_json = "1"

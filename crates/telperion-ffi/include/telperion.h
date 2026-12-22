@@ -413,6 +413,39 @@ TelperionStatus telperion_params_blend(
     float t,
     float* out_params
 );
+/**
+ * Parses a Family JSON document through telperion_core::params::parse and writes
+ * its parameters into out_params in catalogue order (len == telperion_param_count()).
+ *
+ * The document is one of:
+ *   - a bare family object: { "age": 40, "skeleton": { "seed": 7, ... }, ... }
+ *   - a Studio, tune or MCP export, or a Library submission, with the family
+ *     object under "family"
+ *   - a Library entry (GET /api/trees/:id), with the family object under "family_json"
+ *
+ * A parameter the family leaves out keeps the "ordinary" preset's value.
+ * An unknown parameter or field, a value out of range, an empty family, or a
+ * "seed" or "age" beside the family that differs from its own is refused with
+ * TELPERION_ERR_INVALID_ARG, a null json_utf8 or out_params with
+ * TELPERION_ERR_NULL_PTR. A refusal writes none of the outputs.
+ *
+ * out_seed and out_age_years may be NULL. out_seed receives /skeleton/seed exactly;
+ * its float in out_params is exact only up to 2^24. out_age_years receives /age in
+ * whole years, at least 1 unless the family's age is 0.
+ */
+TelperionStatus telperion_params_from_json(
+    const char* json_utf8,
+    float* out_params,
+    uint32_t len,
+    uint32_t* out_seed,
+    uint32_t* out_age_years
+);
+/**
+ * Refuses parameters that telperion_session_create would refuse, and also a switch
+ * other than 0 or 1 or a count that is not whole, which it would convert. Presets,
+ * blends and telperion_params_from_json always write parameters that pass.
+ */
+TelperionStatus telperion_params_validate(const float* params, uint32_t len);
 
 /* ---- GrowthSession lifecycle ---- */
 TelperionStatus telperion_session_create(
