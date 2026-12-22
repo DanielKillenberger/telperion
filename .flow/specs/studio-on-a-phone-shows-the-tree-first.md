@@ -46,6 +46,7 @@ On a phone the tree fills the screen, and the controls stay out of its way. Owne
 ## Decision Context
 
 - Owner, 22 Dec 2026: fix the phone layout now; photo mode waits.
+- Builder, 22 Dec 2026: the five buttons are Grow (with the seed), Light, Motion, View (with Colliders) and Edit. On its side a phone opens sheets at the right. The canvas keeps its size and the stage turns and steps back the eye (`packages/render/free-frame.ts`), so nothing is reallocated as a sheet opens. `RESULT.md` in the evidence says why.
 - Owner's standing rules: readable at rest on a real phone, native gestures over extra buttons, calm screens.
 
 ## Open Questions

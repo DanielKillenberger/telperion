@@ -91,20 +91,20 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     // roll arc and wired `/canopy/scatter` + `/canopy/sizeVariation`); wood
     // curves and `DatePalm` remain bit-identical across all ten presets.
     let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0xf737cdb64d832206),
-        (Preset::OregonWhiteOak, 0x12ae02be5a8d90df),
+        (Preset::Ordinary, 0xa6533531441b1614),
+        (Preset::OregonWhiteOak, 0x008e06c1b75a94b9),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0x6b155a616fc207b9),
+        (Preset::NorwaySpruce, 0x2aa55d1545eeac5e),
         // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
-        (Preset::ScotsPine, 0xc91b4d02d0108fda),
-        (Preset::JapaneseMaple, 0x63e23448c411af45),
-        (Preset::EuropeanBeech, 0x71c373744429d42a),
-        (Preset::SilverBirch, 0x7b3127cf264cd573),
-        (Preset::WeepingWillow, 0x13976e8f7c85a4f1),
+        (Preset::ScotsPine, 0xb22fad0297e7077c),
+        (Preset::JapaneseMaple, 0xe0c7cabaf1284510),
+        (Preset::EuropeanBeech, 0xb681c676bf1fa50b),
+        (Preset::SilverBirch, 0xe0d45e01a0bb3dca),
+        (Preset::WeepingWillow, 0xc522207beef7becf),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
         (Preset::DatePalm, 0xa703c15c6039581e),
         // Spring foliage and blossom placement contribute to the mesh digest.
-        (Preset::YoshinoCherry, 0x97e49faa15ba12dc),
+        (Preset::YoshinoCherry, 0x60fa70bb9ccbfdb7),
     ];
     let mut drifted = Vec::new();
     for (preset, expected_digest) in expected {

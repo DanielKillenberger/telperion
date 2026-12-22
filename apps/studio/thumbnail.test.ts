@@ -389,6 +389,22 @@ describe("captureStageThumbnail", () => {
     expect(after.colliders).toBe(savedColliders);
   });
 
+  it("centres the tree for the crop where a phone's controls had it off centre, and gives the frame back", async () => {
+    const orbit: Orbit = { target: [0, 6, 0], yaw: 0, elevation: 0.2, distance: 20, closest: 1, furthest: 160 };
+    const fake = makeFakeCanvas({ width: 1170, height: 2532, blobForQuality: type => new Blob([new Uint8Array(9_000)], { type }) });
+    const { stage } = fakeStage(fake.source, orbit, orbit, { initialView: "whole" });
+    const phone = { top: 60, right: 0, bottom: 130, left: 0 };
+    let free: typeof phone | null = phone;
+    let shot: typeof phone | null | undefined;
+    const { capture } = stage;
+    stage.setFree = next => { const was = free; free = next as typeof phone | null; return was; };
+    stage.capture = read => { shot = free; return capture(read); };
+
+    await captureStageThumbnail(stage, { canvas: fake.source });
+    expect(shot).toBeNull();
+    expect(free).toBe(phone);
+  });
+
   it("restores scale figure to false when it was already hidden before capture", async () => {
     const userOrbit: Orbit = { target: [0, 6, 0], yaw: 0.4, elevation: 0.3, distance: 20, closest: 1, furthest: 160 };
     const fake = makeFakeCanvas({

@@ -731,3 +731,87 @@ fn a_short_persistent_spray_keeps_its_basal_needle() {
     let built = pipeline::build(&f, Request::drawn()).unwrap();
     assert!(!built.outputs.element.unwrap().positions.is_empty());
 }
+
+/// Two buds a centimetre apart on a shoot that bent after they were set each
+/// keep a joint of their own. A joint no shoot leaves is a stub at full
+/// girth, and the limb would start again beside it.
+#[test]
+fn close_buds_on_a_bent_shoot_keep_their_own_joints() {
+    use super::arena::{Arena, Segment as Shoot, FLAG_ALIVE};
+    use super::convert::{tree_from_parts, SeasonPose};
+    use super::{light::LightField, sag::SaggedPose};
+
+    let f = Preset::ScotsPine.parameters();
+    let traits = f.traits.to_traits();
+    let input = pipeline::GrowInput::of(&f).unwrap();
+    let light = LightField::build(&[], traits.extinction_k);
+    // A trunk, and its bearer after it along x; the bearer's buds' seats
+    // turned 0.13 rad off it.
+    let seat = |d: f64| [d * 0.13_f64.cos(), 0., -d * 0.13_f64.sin()];
+    let ends = [
+        (u32::MAX, [-1., 0., 0.], [0., 0., 0.]),
+        (0, [0., 0., 0.], [1., 0., 0.]),
+        (1, seat(0.80), [0.9, 0.2, 0.2]),
+        (1, seat(0.81), [1.1, -0.2, 0.1]),
+    ];
+    // Grown long ago, and in this spring with the bearer.
+    for (birth, elong) in [(1, 1.), (5, 0.9)] {
+        let mut arena = Arena::default();
+        let mut pose = SaggedPose::default();
+        for (i, &(parent, base, tip)) in ends.iter().enumerate() {
+            let chord = [0, 1, 2].map(|k: usize| tip[k] - base[k]);
+            let length = chord.iter().map(|c| c * c).sum::<f64>().sqrt();
+            let heading = chord.map(|c| c / length);
+            let single = |v: [f64; 3]| v.map(|c| c as f32);
+            arena.segs.push(Shoot {
+                parent,
+                key: i as u64 + 1,
+                drive: 0.,
+                recruitment: 1.,
+                base: single(base),
+                tip: single(tip),
+                heading: single(heading),
+                side: [0., 1., 0.],
+                length,
+                path_len: length,
+                section: 0.001,
+                sapwood: 0.001,
+                pa: 0.05,
+                peak_distal_leaf: 0.,
+                dormant_buds: 0.,
+                cohort_start: 0,
+                cohort_len: 0,
+                birth_year: if i == 0 { 0 } else { birth },
+                bare_years: 0,
+                order: u8::from(i > 1),
+                flags: FLAG_ALIVE,
+                wound: 0,
+            });
+            pose.bases.push(base);
+            pose.tips.push(tip);
+            pose.headings.push(heading);
+            pose.sides.push([0., 1., 0.]);
+        }
+        let season = SeasonPose {
+            shoot_elong: elong,
+            ..SeasonPose::summer()
+        };
+        let tree = tree_from_parts(&arena, &light, &pose, 5, &traits, &input, season).unwrap();
+        // The joints stand on the bearer's line, y and z both nought.
+        let mut joints: Vec<_> = tree
+            .nodes
+            .iter()
+            .skip(1)
+            .filter(|n| n.position.y.abs() + n.position.z.abs() > 1e-6)
+            .map(|n| tree.nodes[n.parent.unwrap() as usize].position)
+            .filter(|p| p.y.abs() + p.z.abs() < 1e-6)
+            .map(|p| p.x)
+            .collect();
+        joints.sort_by(f64::total_cmp);
+        assert_eq!(joints.len(), 2, "{birth}: {joints:?}");
+        assert!(
+            (joints[0] - 0.80).abs() < 1e-3 && (joints[1] - 0.81).abs() < 1e-3,
+            "born in year {birth}: buds at 0.80 and 0.81 m leave the shoot at {joints:?}"
+        );
+    }
+}
