@@ -27,6 +27,8 @@ mod gust;
 mod math;
 #[cfg(test)]
 mod physical_tests;
+#[cfg(test)]
+mod push_tests;
 mod rig;
 #[cfg(test)]
 mod tests;
