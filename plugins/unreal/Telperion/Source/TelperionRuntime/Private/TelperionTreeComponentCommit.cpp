@@ -192,7 +192,7 @@ void UTelperionTreeComponent::CommitElements(FTelperionTreeDraft& Draft)
 {
     auto Take = [this](FTelperionElementDraft& Element, UStaticMesh* Own, TObjectPtr<UStaticMesh>& Shown, const TCHAR* Name)
     {
-        if (Own)
+        if (Own || Element.Key == 0u)
         {
             Shown = Own;
         }
@@ -283,7 +283,8 @@ void UTelperionTreeComponent::ApplyShadowPieceVisibility()
     for (int32 i = 0; i < ShadowPieces.Num(); ++i)
     {
         const bool bShow = bLeaves && ShadowPieceHidesAt.IsValidIndex(i) && ShadowPieceHidesAt[i] > LeafPhase[0];
-        if (ShadowPieces[i]->IsVisible() != bShow)
+        // IsVisible is false for a piece only rays may see, hidden or not.
+        if (ShadowPieces[i]->GetVisibleFlag() != bShow)
         {
             ShadowPieces[i]->SetVisibility(bShow, false);
         }

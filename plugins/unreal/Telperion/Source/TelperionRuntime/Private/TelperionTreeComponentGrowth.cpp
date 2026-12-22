@@ -238,8 +238,12 @@ bool UTelperionTreeComponent::ReadSeasonState()
         From = &SeasonSession;
     }
     const uint32 Age = From->IsValid() ? telperion_session_age(From->Get()) : 0u;
+    if (Age == 0u)
+    {
+        return false;
+    }
     TelperionSeasonState State{};
-    if (Age == 0u || telperion_session_season_state(From->Get(),
+    if (telperion_session_season_state(From->Get(),
             static_cast<double>(Age - 1u) + static_cast<double>(FMath::Clamp(SeasonFraction, 0.001f, 1.0f)), &State) != TELPERION_OK)
     {
         UE_LOG(LogTelperion, Warning, TEXT("telperion_session_season_state failed: %s"), *FTelperionSession::LastError());
