@@ -56,7 +56,8 @@ cp -a "$SRC/plugins/unreal/Telperion/." "$STAGE/"
 mkdir -p "$STAGE/ThirdParty/Telperion/include" "$STAGE/Binaries/Linux"
 cp "$SRC/crates/telperion-ffi/include/telperion.h" "$STAGE/ThirdParty/Telperion/include/"
 cp "$WORK/target/$TRIPLE/release/libtelperion_ffi.so" "$STAGE/Binaries/Linux/"
-env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH \
+# UBT_EXTRA_ARGS: wait for another Unreal build on this machine, don't fail.
+env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH UBT_EXTRA_ARGS=-WaitMutex \
   "$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh" BuildPlugin \
   -Plugin="$STAGE/Telperion.uplugin" -Package="$PACKAGE" \
   -TargetPlatforms=Linux -Rocket

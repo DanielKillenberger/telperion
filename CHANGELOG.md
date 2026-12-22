@@ -2,35 +2,97 @@
 
 ## Unreleased
 
-Not yet released. This section lists #255 to #268. Other merges since 0.5.0 are not listed here yet.
+## 0.6.0
+
+December 2026 · Against 0.5.0.
+
+### Breaking changes and migration
+
+[docs/migration-0.6.md](docs/migration-0.6.md) has the full steps.
+
+- **Seeds grow different trees.** Every shipped preset grows a different specimen at the same seed and age. The growth laws changed for all of them and most presets were retuned (#240, #241, #249, #299, #307, #316). Stay on 0.5.0 if you need a particular tree again.
+- **Saved families need converting (#259, #261, #264).** 78 parameters are gone: the old scaffold under `/skeleton` except the seed and `bias/supernatural`, all of `/radii`, `/shellDepth`, and `/surface/lobes`, `lobeDepth` and `twistRate`. The engine refuses a family that still carries them, or that lacks the new ones. Start from a 0.6.0 preset and copy across the values both versions know. `/surface/cambialFluting` and `/surface/spiralGrain` take the place of the three surface parameters.
+- **`PRESETS` no longer lists Ordinary (#271).** Use `ORDINARY` or `presetById("ordinary")`, which still work. `PRESETS[0]` is now a different tree.
+- **Leaf outlines are no longer cut into the mesh (#232).** Lobes and teeth are drawn from the leaf parameters by the reference renderer and the Unreal plugin. The npm package returns the uncut blade, so oak and maple leaves look plainer than in 0.5.0 when you draw the mesh yourself or through `telperion/three`. `foliage.coords` and `foliage.anatomy.outline` carry what a shader needs to cut them.
+
+<!-- 0.6.0: PLACE FOR THE FIVE CHANGES STILL TO COME. Remove this comment when all five are in.
+     phone (#317) · pine (#318) · pushing-moves-branches-not-only-twigs ·
+     bark-relief-that-is-clean-close-and-lasts-with-distance · flower-stalks-and-cups-in-their-own-colour -->
+
+### Unreal Engine 5.9 plugin (beta, Linux)
+
+The first plugin release. `Telperion-0.6.0-UE5.9-Linux.zip` on the GitHub release needs no Rust toolchain and no copy of this repository. See [docs/unreal-plugin.md](docs/unreal-plugin.md).
+
+- **Trees that grow, bend and fall (#228).** `ATelperionTreeActor` grows any shipped preset or a blend of two at runtime. Wind, pushes, axe strikes, pruning and felling move the same limbs, and boughs come to rest on the ground.
+- **Procedural bark and leaves (#237, #242, #251, #311).** The default materials use the same formulas as Tree Studio and ship no image textures.
+- **Your own species (#313).** `LoadFamilyJson`, `LoadFamilyJsonFile`, `SetParameters` or the component's **Family Json Path** grow a species exported from Studio, MCP or `tune`. Input it cannot use is refused with the reason, and the current tree stays.
+- **Many trees in real time (#309, #310).** 48 trees with wind, ray-traced shadows and Lumen drew at 40 to 52 FPS at 1080p on an RTX 3080. `SetSeason` changes the season without rebuilding the tree, and moving colliders push wood and leaves aside.
+- **Growth on screen (#312, #315).** `StepGrowthYearAsync` builds the next year on a worker thread. `SetGrowthProgress` moves leaves and shoots through the year. The largest frame at a year change fell from 213–219 ms to 37–53 ms.
+- **Autumn and motion (#315).** Leaves write motion vectors, fall one by one with their shadow, and take their autumn colour against the light. Blossoms hang on stalks.
+
+### npm package
+
+- **Fruit and developing flowers (#276, #307).** `organ.coords` and `organ.development` give each flower's petal size, fruit size, ripeness and stalk growth. `telperion/three` draws them. With `WebGPURenderer`, pass `three/tsl` as the third argument of `buildThreeTree`.
+- **Leaf coordinates (#232).** `foliage.coords` holds two blade coordinates for every leaf vertex.
+- **Aerial roots stay planted (#278).** `deformPoint` and `telperion/three` hold the foot of a prop root still while its branch moves.
+
+### Species
+
+- **Four new trees (#227).** Yoshino cherry, Scots pine, weeping willow and Japanese maple. With them, 11 species and the Ordinary baseline ship.
+- **Oregon white oak (#241).** The crown is upright, broad and lobed at ages 40 and 80, where it used to be sparse around a few poles.
+- **Cherry flowers (#316).** The Yoshino cherry carries flowers of their real size on their own stalks. The median width went from 41 to 32 mm, petals of one cluster almost never cut through each other, and side buds of young wood flower too.
 
 ### Growth and geometry
 
-- **Basal reiteration (#255).** `/traits/form/basitony` (0 to 1, default 0) releases buds at the root collar and grows them on as further trunks by degree, so a single seed grows a multi-stem clump such as river birch, hazel or a coppiced olive. At 0 the row is dormant, and no shipped preset sets it.
-- **Determinate crown arrest (#258).** `/traits/form/crownArrest` (0 to 1, default 0) relaxes apical control near the tree's release height, stops the leader and spreads the summit into radiating codominant boughs. The crown ceiling flattens into the umbrella and tabular forms of baobab, umbrella acacia and stone pine. At 0 the row is dormant.
-- **Amphora storage profile (#263).** Annual storage allocation under `storageParenchyma` and `storageFocus` builds a broad lower bole that narrows below the primary arms, and keeps the mechanical taper of every living fork.
-- **Bough knuckles and dieback tufts (#265).** Old boughs lose terminal vigour locally, turn at blunt knuckles and release clusters of fine subterminal shoots through the same annual bud competition. With zero storage, all 12 shipped presets keep their bytes.
+- **More difference between seeds (#249).** Seeds of one species now differ in vigour, branching, lean, clear trunk height and yearly growth.
+- **One law for branches and twigs (#225, #240, #299).** Twigs extend, fork and steer as branches do, with bends at their nodes, collars and tapered tips. Close views draw more wood triangles than before.
+- **A year in the tree's life (#307).** One yearly clock opens flowers, grows leaves, sets fruit, and colours and sheds leaves. `/bloom/displayPhase` sets the time of year a whole age shows, and `/bloom/seasonAdvance` moves it.
+- **Fruit (#276).** Nine parameters set flowering on old wood, fruit set, growth, ripening time and skin.
+- **Tall broadleaved crowns (#238).** `apicalRelaxHeightM`, `sympodialOrderDecay` and `crownClearStrength` under `/traits/form` let main boughs fork while finer branches stay calm.
+- **Multi-stem trees and shrubs (#255, #288, #296, #298).** `basitony` grows more stems from the root collar and `basalStoolSpread` roots each on its own. `basalBudRelease`, `basalDecumbency` and `shootOrthotropy` shape low shrubs. `caulineStemShare` puts leaves directly on young stems. `heightScale` now goes down to 0.25 m.
+- **Flat-topped crowns (#258).** `/traits/form/crownArrest` stops the leader near its final height and spreads the top into radiating boughs, as in baobab, umbrella acacia and stone pine.
+- **Water-storing trunks (#250, #254, #262, #263, #268).** `/traits/wood/storageParenchyma` and `storageFocus` swell the trunk, narrow it below the main arms and raise shoulders, burls and folds.
+- **Old boughs (#265).** A bough that loses its tip turns at a blunt knuckle and puts out a tuft of fine shoots.
+- **Fluted and twisted trunks (#261, #264).** `/surface/cambialFluting` raises ridges that run from real roots to real branches, and `/surface/spiralGrain` winds them.
+- **Aerial roots (#278).** `adventitiousRooting`, `aerialPersistence` and `rootGravitropism` under `/traits/roots` grow hanging roots that become props once they reach the soil. Palm stems no longer fold into a cuff at the ground.
+- **Leaf and branch arrangement (#244, #245, #246, #273, #277, #298).** New parameters grow opposite pairs, flat conifer sprays and scales, palmate leaves and fan palms, twice-divided leaves, rosettes on branch tips, and needles that open with age.
+- **Leaf edges (#232, #289).** `palmate`, `serrationDepth`, `serrationCount` and `marginRoll` under `/element` shape rays, teeth and rolled edges.
+- **Tubular and two-lipped flowers (#281).** `corollaFusion`, `bilateralSymmetry` and `lowerLipScale` under `/bloom`.
+- **Joined forks and roots (#266, #270, #275, #283, #311).** Limbs, fine shoots and main roots meet the wood they grow from without a seam.
+- **Even spacing on conifer twigs (#297).** Shootlets are spread by twig length and reach the tip.
 
-### Materials and surface
+New parameters that no shipped preset sets are at zero there and change nothing. [docs/parameters.md](docs/parameters.md) lists all of them.
 
-- **Per-leaf blade and pigment variation (#260).** `/material/leafFormVariation` and `/material/leafChromaVariation` (0 to 1) vary each leaf's blade proportions, sweep, fold and pigment response from the existing instance seed. They add no instance data or draw calls, and Studio, the WebGPU forest and the Unreal materials read them.
-- **Cambial fluting and spiral grain (#261, #264).** `/surface/cambialFluting` and `/surface/spiralGrain` replace the retired periodic `/surface/lobes`, `lobeDepth` and `twistRate` rows. Ridges follow vascular strands that run between real root collars and scaffold exits. Studio refuses them by name with their replacement paths when it opens a library tree.
-- **Branch shoulders and callus knots (#262).** Storage-weighted shoulders rise where branches leave the stem, and shed lateral sites heal as callus on the surviving wood.
-- **Seamless branch junctions (#266).** Structural exits are welded to the parent by a fillet skirt. The skirt blends from the parent's bark material into the limb's own and carries the trunk's vascular phase into the bough, on the CPU, Hero and Forest paths.
-- **Burls and compression wrinkles (#268).** Mature storage boles grow asymmetric callus clusters of different sizes, and partial folds weighted by load form under heavy limbs. The fine detail is shaded in the material and adds no polygons. At zero storage, all 12 shipped presets match byte for byte.
+### Studio and Forest materials and light
 
-### Parameters
+- **Bark (#230, #233, #242, #282, #311).** Furrows, plates, fibres and torn edges come from a stress model of the bark, with relief at the trunk's outline close up. Moss, runoff and soil splash follow the tree's shape.
+- **Peeling bark (#280, #282).** `/material/exfoliation` and six colour parameters show several ages of peeling bark and narrow the sheets on smaller branches.
+- **Leaves (#232, #242, #251, #260, #289, #308).** Every leaf has its own pose, outline and colour. Light through a leaf depends on its pigment and thickness. `leafFormVariation`, `leafChromaVariation` and `leafBackPubescence` are under `/material`.
+- **Autumn against the light (#314).** A backlit autumn leaf glows in its autumn colour. It used to glow green.
+- **Petals and fruit (#279, #284).** Petals show veins, a warmer throat and a soft sheen. Fruit shows wax, russet and shadow.
+- **Shade inside the crown (#235).** Each leaf's light comes from the real leaves around it. Studio has Daylight, Overcast, Backlight and Low sun.
+- **Sky, sunbeams and bloom (#234, #286, #290).** Neutral daylight colour, soft contact shadows, sun shafts through the crown and a four-level glow.
 
-- **75 dead legacy rows retired (#259).** 67 `/skeleton/*` rows, 7 `/radii/*` rows and `/shellDepth` that no stage read are gone, and the catalogue went from 476 to 401 rows. `telperion.wasm` shrank by 15,585 bytes (1.27%). The five `/skeleton/bias/supernatural/*` writhe rows were found to be live and stay. Studio drops the retired keys when it opens a library tree that still carries them, and the Wasm binding refuses them.
+### Studio and Forest speed and motion
 
-### Reference renderer, apps and workspace
+- **Smooth growth (#256).** Studio grows the tree in a Web Worker. Growing the 80-year Oregon white oak went from 33.3 to 57.2 FPS on an RTX 3080. Frames over 50 ms fell from 242 to 21 across seven measured scenes.
+- **Landscape (#285, #306).** The valley with 1,024 trees went from 22.6 to 44.0 FPS in the browser and uses about 100 MiB less graphics memory. A gust travels across trees, shadows and water.
+- **Distant conifers (#224, #314).** Norway spruce and Scots pine keep their needles' area with distance and have a new middle level of detail. A view of eight conifers went from 12.4 to 6.85 ms.
+- **Twigs move (#243).** Fine twigs bend from their base when brushed, spring back and settle.
+- **Felling (#227).** A tree in Landscape can be cut and falls onto the slope against its neighbours.
+- **LOD inspection (#287).** Press **L** to hold the detail levels while the camera moves on, and colour them by level or wind.
 
-- **Studio growth in a Web Worker (#256).** Tree Studio grows the tree and prepares its buffers in a Web Worker and reuses GPU buffers on the render thread. On an RTX 3080, growing the 80-year Oregon white oak went from 33.3 to 57.2 FPS. Across seven measured scenarios, frames over 50 ms fell from 242 to 21.
-- **MCP parameter search (#257).** The Studio MCP bridge adds `search_parameters`, which ranks live rows against a few words with group, changed-only and active-only filters. `get_parameters` filters case-insensitively on several words, and its first unfiltered page lists the groups.
-- **Studio wording.** Studio calls the values on the panel parameters, never dials.
-- **MCP relay deploys with the site.** `deploy-site.yml` now also deploys the `telperion-mcp` Worker (`workers/mcp/wrangler.mcp.toml`) on every green `Tests` run of a `master` push and on dispatch, with the same Cloudflare secrets as the Pages deploy.
-- **Public library binds production D1.** `wrangler.toml` names the provisioned `telperion-library` D1 database, so `deploy-site.yml` deploys the site with `functions/` and its D1 and R2 bindings instead of the static site alone.
-- **Ordinary leaves the species lists.** Studio's preset cards, Library, Tree Space and Two Trees, the MCP `list_presets` tool and the Library seed list the eleven real and legendary species. `ORDINARY` and `presetById("ordinary")` stay as the engine's neutral baseline, and older `?species=ordinary`, `/tree/ordinary` and `?tree=ordinary` links still open it. The Side Wall and Topped Trunk scenes now grow the European beech.
+### Studio, library and gift apps
+
+- **Export and collision shapes (#222).** Studio exports a `.glb` and shows the fitted collision capsules.
+- **Obstacles and pruning (#223).** Place obstacles, schedule cuts and replay how the tree grows around them.
+- **Links (#236).** Every Studio view has its own address, with Back, Forward and Share.
+- **Growth controls (#274).** Step one year either way, or grow on and pause. The camera stays on its branch.
+- **Library and Tree Space (#252, #305).** The library updates while it is open and shows pictures of the drawn tree. The Tree-Space map blends the three nearest trees.
+- **MCP (#257, #267).** `search_parameters` finds parameters by a few words, and `get_parameters` filters and lists groups.
+- **Species lists (#269, #271).** Lists show the 11 species without the Ordinary baseline. Studio says "parameters" throughout.
+- **Gift trees (#300 to #304).** A private link lets someone design a tree in words, carve a face into its trunk and plant it in the valley.
+- **Deployment (#272).** CI deploys the site with its library database and the MCP relay from the same commit.
 
 ## 0.5.0
 
