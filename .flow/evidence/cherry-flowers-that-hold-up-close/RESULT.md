@@ -82,11 +82,13 @@ Unreal keeps three of the five levels, at 698, 188 and 26 triangles. Its frame r
 
 - **Telperion and Laurelin** keep their flowers' size, number and places. Close up their petals are smooth sheets with softer ribs, and the calyx closes a star-shaped hole at the centre of Telperion's flower. Both changes are wanted.
 - **Rosemary**, a test's tree, gains a short dark calyx under each flower.
-- A family saved before `pedicelWidth` keeps a stalk as wide as its stamens, as it was drawn.
+- **A family saved before `pedicelWidth`** gets its stamens' width in Studio, as it was drawn. Read by the core alone, as Unreal does, it gets the row's default of 0.4 mm.
 
 ## Checks
 
-CHECKS
+- Core library 778 passed, with the parameter reference, generation limits, ground reach and the re-pinned hashes. `tune` and materials passed.
+- C interface 19 passed, and its C++ smoke test ran through.
+- The web tests passed (767), `tsc` is clean, and `dist/telperion.wasm` is 1,337,240 bytes under a ceiling of 1,338,000.
 
 ## Left for later
 
