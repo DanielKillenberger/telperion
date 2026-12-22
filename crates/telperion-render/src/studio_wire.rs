@@ -427,7 +427,7 @@ pub(crate) fn encode_studio_packet(
             .then(|| mass::grid(&o.instances, crown_of(o)))
     });
     let (foliage_limbs, organ_limbs) = if include_wind_maps {
-        let mut solver = WindSolver::default();
+        let mut solver = WindSolver::waking();
         solver.set_tree(
             &mesh.curve,
             mesh.motion,
