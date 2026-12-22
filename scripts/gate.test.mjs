@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
+import { chmodSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -340,5 +340,98 @@ describe('the gate reruns only what a change can affect', () => {
     const run = gate({ EXTRA_PACKAGE: 'telperion-new' });
     expect(run.status).toBe(1);
     expect(run.stderr).toMatch(/telperion-new: in no suite/);
+  });
+
+  it('flushes its own lines before a piped or redirected run dies mid-flight', () => {
+    const killed = gate({ KILL_ON: '-p telperion-render' });
+    expect(killed.status).not.toBe(0);
+    expect(killed.stdout).toMatch(/gate: rust-render runs, key /);
+    expect(killed.stdout).toMatch(/gate: build and listing /);
+
+    mkdirSync(join(repo, 'target'), { recursive: true });
+    const outPath = join(repo, 'target', 'gate.out');
+    const fd = openSync(outPath, 'w');
+    try {
+      spawnSync('python3', ['scripts/gate.py', '--base', 'HEAD'], {
+        cwd: repo,
+        stdio: ['ignore', fd, 'pipe'],
+        env: {
+          ...process.env,
+          PATH: `${join(repo, 'fake')}:${process.env.PATH}`,
+          CARGO_NEXTEST: join(repo, 'fake', 'cargo-nextest'),
+          FAIL_ON: '',
+          KILL_ON: '-p telperion-render',
+          STOP_ON: '',
+          CANCEL_IN: '',
+        },
+      });
+    } finally {
+      closeSync(fd);
+    }
+    const logged = readFileSync(outPath, 'utf8');
+    expect(logged).toMatch(/gate: rust-render runs, key /);
+    expect(logged).toMatch(/gate: build and listing /);
+  });
+
+  it('records the failed run before reading or judging the JUnit report', () => {
+    const fake = join(repo, 'fake', 'cargo-nextest');
+    const original = readFileSync(fake, 'utf8');
+    writeFileSync(fake, original.replace('<testsuites>', '<broken'));
+    const failed = gate({ FAIL_ON: '-p telperion-render' });
+    expect(failed.status).not.toBe(0);
+    expect(readFileSync(join(repo, 'target', 'gate', 'failed-run'), 'utf8').trim()).toBe('abc123');
+
+    writeFileSync(fake, original);
+    const next = gate();
+    expect(next.status, next.stderr).toBe(0);
+    expect(next.log.trim().split('\n')[0]).toMatch(/run -R abc123 /);
+  });
+
+  it('says plainly when the per-test memory limit is not enforced off x86-64 Linux', () => {
+    const runAs = (system, machine) => spawnSync(
+      'python3',
+      [
+        '-c',
+        `import sys, unittest.mock as m; sys.path.insert(0, 'scripts'); import gate; ` +
+        `sys.argv = ['scripts/gate.py', '--base', 'HEAD']; ` +
+        `p1 = m.patch('platform.system', return_value=${JSON.stringify(system)}); ` +
+        `p2 = m.patch('platform.machine', return_value=${JSON.stringify(machine)}); ` +
+        `p1.start(); p2.start(); sys.exit(gate.main())`,
+      ],
+      {
+        cwd: repo,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${join(repo, 'fake')}:${process.env.PATH}`,
+          CARGO_NEXTEST: join(repo, 'fake', 'cargo-nextest'),
+          FAIL_ON: '',
+          KILL_ON: '',
+          STOP_ON: '',
+          CANCEL_IN: '',
+        },
+      },
+    );
+    const mac = runAs('Darwin', 'arm64');
+    expect(mac.status, mac.stderr).toBe(0);
+    expect(mac.stdout).toMatch(/per-test memory limit.*not enforced.*Darwin arm64/);
+
+    commitChange('crates/telperion-core/file');
+    const linux = runAs('Linux', 'x86_64');
+    expect(linux.status, linux.stderr).toBe(0);
+    expect(linux.stdout).not.toMatch(/per-test memory limit.*not enforced/);
+  });
+
+  it('names the CI jobs it did not run and their commands at the end without running them', () => {
+    const run = gate();
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toMatch(/gate: CI jobs not run here \(\.github\/workflows\/tests\.yml\):/);
+    expect(run.stdout).toContain('fmt: cargo fmt --all --check');
+    expect(run.stdout).toContain('native FFI & C++ harness:');
+    expect(run.stdout).toContain('ffi_smoke.cpp');
+    expect(run.stdout).toContain('npm run studio:export:verify');
+    expect(run.stdout).toContain('package tarball check: npm run test:dist');
+    expect(run.log).not.toContain('studio:export:verify');
+    expect(run.log).not.toContain('test:dist');
   });
 });

@@ -222,7 +222,67 @@ fn older_material_documents_gain_only_inert_detail_defaults() {
             .remove(key)
             .is_some());
     }
-    assert_eq!(stripped, old);
+    assert_json_eq(&stripped, &old);
+}
+
+fn diff_json(
+    left: &serde_json::Value,
+    right: &serde_json::Value,
+    path: &str,
+    out: &mut Vec<String>,
+) {
+    if out.len() >= 10 || left == right {
+        return;
+    }
+    match (left, right) {
+        (serde_json::Value::Object(a), serde_json::Value::Object(b)) => {
+            for (k, av) in a {
+                let next = format!("{path}/{k}");
+                match b.get(k) {
+                    Some(bv) => diff_json(av, bv, &next, out),
+                    None => out.push(format!("{next}: left={av}, right=<missing>")),
+                }
+                if out.len() >= 10 {
+                    return;
+                }
+            }
+            for (k, bv) in b {
+                if !a.contains_key(k) {
+                    out.push(format!("{path}/{k}: left=<missing>, right={bv}"));
+                    if out.len() >= 10 {
+                        return;
+                    }
+                }
+            }
+        }
+        (serde_json::Value::Array(a), serde_json::Value::Array(b)) => {
+            for i in 0..a.len().max(b.len()) {
+                let next = format!("{path}/{i}");
+                match (a.get(i), b.get(i)) {
+                    (Some(av), Some(bv)) => diff_json(av, bv, &next, out),
+                    (Some(av), None) => out.push(format!("{next}: left={av}, right=<missing>")),
+                    (None, Some(bv)) => out.push(format!("{next}: left=<missing>, right={bv}")),
+                    (None, None) => {}
+                }
+                if out.len() >= 10 {
+                    return;
+                }
+            }
+        }
+        _ => {
+            let at = if path.is_empty() { "/" } else { path };
+            out.push(format!("{at}: left={left}, right={right}"));
+        }
+    }
+}
+
+fn assert_json_eq(left: &serde_json::Value, right: &serde_json::Value) {
+    if left == right {
+        return;
+    }
+    let mut diffs = Vec::new();
+    diff_json(left, right, "", &mut diffs);
+    panic!("family JSON diverged:\n  {}", diffs.join("\n  "));
 }
 
 /// The page sends a family as its wire text and the native still takes the

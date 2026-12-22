@@ -645,4 +645,117 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn flower_lod_levels_state_their_triangles_and_draw_distances() {
+        use telperion_core::pipeline::{self, Request};
+        use telperion_core::presets::Preset;
+
+        // Keep the CPU distance rule locked to `select.wgsl`'s `THRESHOLD`.
+        const DEVIATION_THRESHOLD: f64 = 0.5;
+        assert!(
+            include_str!("../shaders/select.wgsl").contains("const THRESHOLD: f32 = 0.5;"),
+            "select.wgsl THRESHOLD changed; update DEVIATION_THRESHOLD"
+        );
+        let level_from_distance = |deviation: f64, height: f64, fov: f64| {
+            deviation * pixels_per_metre(height, fov) / DEVIATION_THRESHOLD
+        };
+
+        let height = 1080.0;
+        let fov = crate::FIELD_OF_VIEW;
+
+        // Each flowering shipped preset's floret levels (coarsest first, skipping
+        // the rachis levels at deviation >= 1e20): (exact triangles, max metres
+        // from which that level is drawn at 1080p, 38 deg FOV). Raising any
+        // level's deviation pushes the next heavier level farther out and fails.
+        let expected: &[(Preset, &str, &[(usize, f64)])] = &[
+            (
+                Preset::YoshinoCherry,
+                "yoshino-cherry",
+                &[(26, 7.1), (36, 4.8), (58, 2.4), (188, 0.95), (698, 0.0)],
+            ),
+            (
+                Preset::Telperion,
+                "telperion",
+                &[(26, 87.0), (36, 42.0), (58, 21.2), (186, 10.8), (696, 0.0)],
+            ),
+            (
+                Preset::Laurelin,
+                "laurelin",
+                &[(30, 187.0), (42, 95.0), (66, 49.0), (180, 28.0), (802, 0.0)],
+            ),
+        ];
+
+        let mut reports = Vec::new();
+        for &(preset, id, spec) in expected {
+            let mut f = preset.parameters();
+            f.age = 2.0;
+            f.skeleton.seed = 1;
+            f.bloom.flowering = 1.0;
+            let organ = pipeline::build(&f, Request::mesh())
+                .expect(id)
+                .outputs
+                .organ
+                .expect(id);
+            let levels: Vec<(usize, f64)> = organ
+                .element
+                .levels
+                .iter()
+                .filter(|l| l.deviation < 1e20)
+                .map(|l| {
+                    let tris = (l.indices.end - l.indices.start) as usize / 3;
+                    let from_m = level_from_distance(l.deviation, height, fov);
+                    (tris, from_m)
+                })
+                .collect();
+
+            let table: Vec<String> = levels
+                .iter()
+                .enumerate()
+                .map(|(i, &(tris, from_m))| {
+                    let until = if i == 0 {
+                        "inf".to_owned()
+                    } else {
+                        format!("{:.2} m", levels[i - 1].1)
+                    };
+                    format!("  L{i}: {tris} tris, drawn from {from_m:.2} m to {until}")
+                })
+                .collect();
+
+            let mut faults = Vec::new();
+            if levels.len() != spec.len() {
+                faults.push(format!(
+                    "{id}: expected {} floret levels, got {}",
+                    spec.len(),
+                    levels.len()
+                ));
+            }
+            for (i, (&(got_tris, got_from), &(exp_tris, max_from))) in
+                levels.iter().zip(spec.iter()).enumerate()
+            {
+                if got_tris != exp_tris {
+                    faults.push(format!(
+                        "{id} L{i}: triangle count {got_tris} != expected {exp_tris}"
+                    ));
+                }
+                if got_from > max_from {
+                    let heavier = levels
+                        .get(i + 1)
+                        .map(|(t, _)| format!(" (draws {t}-tri L{} out to {got_from:.2} m)", i + 1))
+                        .unwrap_or_default();
+                    faults.push(format!(
+                        "{id} L{i} ({got_tris} tris): drawn from {got_from:.2} m, past {max_from:.2} m{heavier}"
+                    ));
+                }
+            }
+            if !faults.is_empty() {
+                reports.push(format!(
+                    "{id} flower LOD table failed:\n{}\nActual ladder (1080p, {fov} deg FOV):\n{}",
+                    faults.join("\n"),
+                    table.join("\n"),
+                ));
+            }
+        }
+        assert!(reports.is_empty(), "{}", reports.join("\n\n"));
+    }
 }

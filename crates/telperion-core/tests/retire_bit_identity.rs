@@ -521,6 +521,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
 #[test]
 fn all_12_presets_are_bit_identical_at_zero_fluting() {
     assert_eq!(telperion_core::presets::CATALOGUE.len(), BASELINES.len());
+    let mut diffs = Vec::new();
     for &(id, exp_curve, exp_wood, exp_foliage, exp_organ, exp_meta) in BASELINES {
         let preset = Preset::from_id(id).expect(id);
         let mut family = preset.parameters();
@@ -535,15 +536,34 @@ fn all_12_presets_are_bit_identical_at_zero_fluting() {
             bounds,
             motion,
         } = &built;
-        let curve_h = hash_curve(curve);
-        let wood_h = hash_wood(wood.as_ref().expect("wood"));
-        let foliage_h = hash_foliage(foliage);
-        let organ_h = organ.as_ref().map_or(0, hash_foliage);
-        let meta_h = hash_meta(*bounds, *motion);
-        assert_eq!(curve_h, exp_curve, "{id}: curve hash diverged");
-        assert_eq!(wood_h, exp_wood, "{id}: wood hash diverged");
-        assert_eq!(foliage_h, exp_foliage, "{id}: foliage hash diverged");
-        assert_eq!(organ_h, exp_organ, "{id}: organ hash diverged");
-        assert_eq!(meta_h, exp_meta, "{id}: bounds/motion hash diverged");
+        let actual = [
+            ("curve", hash_curve(curve), exp_curve),
+            ("wood", hash_wood(wood.as_ref().expect("wood")), exp_wood),
+            ("foliage", hash_foliage(foliage), exp_foliage),
+            ("organ", organ.as_ref().map_or(0, hash_foliage), exp_organ),
+            ("bounds/motion", hash_meta(*bounds, *motion), exp_meta),
+        ];
+        let changed: Vec<_> = actual
+            .iter()
+            .filter(|(_, got, exp)| got != exp)
+            .map(|(name, got, exp)| format!("  {name}: was {exp:#018x}, got {got:#018x}"))
+            .collect();
+        if !changed.is_empty() {
+            diffs.push(format!(
+                "{id}:\n{}\n    (\n        \"{id}\",\n        {:#018x},\n        {:#018x},\n        {:#018x},\n        {:#018x},\n        {:#018x},\n    ),",
+                changed.join("\n"),
+                actual[0].1,
+                actual[1].1,
+                actual[2].1,
+                actual[3].1,
+                actual[4].1,
+            ));
+        }
     }
+    assert!(
+        diffs.is_empty(),
+        "retire_bit_identity baselines diverged ({} species):\n\n{}",
+        diffs.len(),
+        diffs.join("\n\n")
+    );
 }

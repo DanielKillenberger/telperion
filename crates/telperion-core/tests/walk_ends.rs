@@ -1,7 +1,10 @@
 //! fn-308 R6: a walk's ends are its ends. `families(a, b, 0)` is `a` and
 //! `families(a, b, 1)` is `b`, row for row, on every film walk, so the
 //! rule fn-308 applies between the ends never reaches them.
+use serde_json::Value;
 use telperion_core::blend::families;
+use telperion_core::catalogue;
+use telperion_core::params;
 use telperion_core::presets::{by_identity, Family};
 
 /// The film's walks (fn-272's `release.json`).
@@ -20,6 +23,64 @@ fn at(id: &str, age: f64, seed: u32) -> Family {
     f
 }
 
+fn diff_json(left: &Value, right: &Value, path: &str, out: &mut Vec<String>) {
+    if out.len() >= 10 || left == right {
+        return;
+    }
+    match (left, right) {
+        (Value::Object(a), Value::Object(b)) => {
+            for (k, av) in a {
+                let next = format!("{path}/{k}");
+                match b.get(k) {
+                    Some(bv) => diff_json(av, bv, &next, out),
+                    None => out.push(format!("{next}: got={av}, expected=<missing>")),
+                }
+                if out.len() >= 10 {
+                    return;
+                }
+            }
+            for (k, bv) in b {
+                if !a.contains_key(k) {
+                    out.push(format!("{path}/{k}: got=<missing>, expected={bv}"));
+                    if out.len() >= 10 {
+                        return;
+                    }
+                }
+            }
+        }
+        _ => {
+            let at = if path.is_empty() { "/" } else { path };
+            out.push(format!("{at}: got={left}, expected={right}"));
+        }
+    }
+}
+
+fn assert_family_eq(got: &Family, expected: &Family, context: &str) {
+    if format!("{got:?}") == format!("{expected:?}") {
+        return;
+    }
+    let mut diffs: Vec<String> = catalogue::entries()
+        .filter_map(|row| {
+            let (a, b) = (row.get(got).number(), row.get(expected).number());
+            (a.map(f64::to_bits) != b.map(f64::to_bits))
+                .then(|| format!("{}: got={a:?}, expected={b:?}", row.path()))
+        })
+        .take(10)
+        .collect();
+    if diffs.len() < 10 {
+        diff_json(
+            &params::metadata(got)["space"],
+            &params::metadata(expected)["space"],
+            "/space",
+            &mut diffs,
+        );
+    }
+    if diffs.is_empty() {
+        diffs.push("non-catalogue fields differ".to_owned());
+    }
+    panic!("family diverged ({context}):\n  {}", diffs.join("\n  "));
+}
+
 #[test]
 fn every_film_walk_returns_its_ends_unchanged() {
     for (a, b, age) in WALKS {
@@ -27,12 +88,7 @@ fn every_film_walk_returns_its_ends_unchanged() {
             let (x, y) = (at(a, age, seed), at(b, age, seed));
             for (t, end) in [(0.0, &x), (1.0, &y)] {
                 let f = families(&x, &y, t).expect("an end");
-                // Debug text, as `walk_midpoint::the_ends_written` compares.
-                assert_eq!(
-                    format!("{f:?}"),
-                    format!("{end:?}"),
-                    "{a} > {b} at {age}, seed {seed}, t {t}"
-                );
+                assert_family_eq(&f, end, &format!("{a} > {b} at {age}, seed {seed}, t {t}"));
             }
         }
     }

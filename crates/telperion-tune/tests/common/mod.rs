@@ -113,3 +113,59 @@ pub fn size(path: &str) -> (u32, u32) {
     let info = reader.info();
     (info.width, info.height)
 }
+
+fn diff_json(left: &Value, right: &Value, path: &str, out: &mut Vec<String>) {
+    if out.len() >= 10 || left == right {
+        return;
+    }
+    match (left, right) {
+        (Value::Object(a), Value::Object(b)) => {
+            for (k, av) in a {
+                let next = format!("{path}/{k}");
+                match b.get(k) {
+                    Some(bv) => diff_json(av, bv, &next, out),
+                    None => out.push(format!("{next}: left={av}, right=<missing>")),
+                }
+                if out.len() >= 10 {
+                    return;
+                }
+            }
+            for (k, bv) in b {
+                if !a.contains_key(k) {
+                    out.push(format!("{path}/{k}: left=<missing>, right={bv}"));
+                    if out.len() >= 10 {
+                        return;
+                    }
+                }
+            }
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            for i in 0..a.len().max(b.len()) {
+                let next = format!("{path}/{i}");
+                match (a.get(i), b.get(i)) {
+                    (Some(av), Some(bv)) => diff_json(av, bv, &next, out),
+                    (Some(av), None) => out.push(format!("{next}: left={av}, right=<missing>")),
+                    (None, Some(bv)) => out.push(format!("{next}: left=<missing>, right={bv}")),
+                    (None, None) => {}
+                }
+                if out.len() >= 10 {
+                    return;
+                }
+            }
+        }
+        _ => {
+            let at = if path.is_empty() { "/" } else { path };
+            out.push(format!("{at}: left={left}, right={right}"));
+        }
+    }
+}
+
+/// Asserts two JSON family objects are equal, naming only the first differing paths on failure.
+pub fn assert_json_eq(left: &Value, right: &Value) {
+    if left == right {
+        return;
+    }
+    let mut diffs = Vec::new();
+    diff_json(left, right, "", &mut diffs);
+    panic!("family JSON diverged:\n  {}", diffs.join("\n  "));
+}

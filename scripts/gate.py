@@ -41,6 +41,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import subprocess
 import sys
 import time
@@ -192,6 +193,26 @@ NO_GEOMETRY = ("core without geometry", [
     ["cargo", "build", "--profile", "ci", "-p", "telperion-core", "--no-default-features"],
     ["cargo", "test", "--profile", "ci", "-p", "telperion-core", "--no-default-features", "--lib"],
 ])
+# CI jobs in `.github/workflows/tests.yml` that the local gate does not run:
+# printed at the end so a green gate is not mistaken for green CI.
+CI_NOT_RUN = (
+    ("fmt", "cargo fmt --all --check"),
+    (
+        "native FFI & C++ harness",
+        "cargo test --profile ci -p telperion-materials --all-features && "
+        "cargo build --profile ci -p telperion-ffi && "
+        "g++ -std=c++17 -Wall -Wextra -Werror -Icrates/telperion-ffi/include "
+        "crates/telperion-ffi/tests/ffi_smoke.cpp -Ltarget/ci -ltelperion_ffi "
+        "-Wl,-rpath,'$ORIGIN' -o target/ci/ffi_smoke && ./target/ci/ffi_smoke && "
+        "python3 -m py_compile scripts/fetch-swissalti3d.py && "
+        "python3 -m unittest -v scripts/test_fetch_swissalti3d.py",
+    ),
+    (
+        "bindings (binding, Three.js, Studio export)",
+        "npm run test:bindings && npm run test:three && npm run site:build && npm run studio:export:verify",
+    ),
+    ("package tarball check", "npm run test:dist"),
+)
 
 
 def ci_check(name: str, commands: list[list[str]]) -> list[str]:
@@ -268,6 +289,11 @@ def write_receipt(suite: str, key: str) -> None:
     os.replace(f"{path}.tmp", path)
 
 
+def memory_limit_enforced() -> bool:
+    """Whether Cargo invokes `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER` on this host."""
+    return platform.system() == "Linux" and platform.machine() == "x86_64"
+
+
 def recorded_env() -> dict[str, str]:
     env = dict(os.environ)
     env["CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER"] = os.path.join(ROOT, "scripts", "gate_test.py")
@@ -332,8 +358,10 @@ def run_rust(suites: list[str], budgets: str, expected: dict[str, set[str]]) -> 
     if code == TESTS_FAILED:
         run_id = latest_run()
         if run_id:
-            with open(FAILED_RUN, "w") as f:
+            os.makedirs(os.path.dirname(FAILED_RUN), exist_ok=True)
+            with open(f"{FAILED_RUN}.tmp", "w") as f:
                 f.write(run_id)
+            os.replace(f"{FAILED_RUN}.tmp", FAILED_RUN)
     return (green_suites(suites, expected) if code in (0, TESTS_FAILED) else []), seconds
 
 
@@ -345,6 +373,9 @@ def local_key(key: str) -> str:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="master")
     parser.add_argument("--full", action="store_true", help="ignore the receipts and run every suite")
@@ -373,6 +404,11 @@ def main() -> int:
         if missing:
             print(missing, file=sys.stderr)
             return 1
+        if not memory_limit_enforced():
+            print(
+                f"gate: per-test memory limit (scripts/gate_test.py) is not enforced on "
+                f"{platform.system()} {platform.machine()} (only x86_64 Linux)"
+            )
         before = time.monotonic()
         problems, expected = stale(listed)
         errors += problems
@@ -409,6 +445,9 @@ def main() -> int:
         print("gate: failed: " + ", ".join(failed), file=sys.stderr)
         return 1
     print("gate: green")
+    print("gate: CI jobs not run here (.github/workflows/tests.yml):")
+    for job, cmd in CI_NOT_RUN:
+        print(f"  {job}: {cmd}")
     return 0
 
 
