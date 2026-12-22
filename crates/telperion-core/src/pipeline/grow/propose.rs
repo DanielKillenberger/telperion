@@ -230,7 +230,9 @@ pub fn plan_proposals_with_reiter(
                     path_back,
                     heading: h_epi,
                     side: parallel_transport(sd_par, h_par, h_epi),
-                    key: key_mix(s.key, u64::from(year), TAG_EPI_KEY, 0),
+                    key: mc
+                        .counting
+                        .drawn(key_mix(s.key, u64::from(year), TAG_EPI_KEY, 0)),
                 }
             }
             SinkKind::Apex => CandPlan::Apex {
@@ -719,7 +721,9 @@ pub fn build_proposal_with_reiter(
                 // arbitrarily small as their recruitment rises from zero.
                 let length = share * l_new;
                 if length > 0.0 {
-                    let key = key_mix(s.key, u64::from(year), TAG_RELAY_SIS, 0);
+                    let key = mc
+                        .counting
+                        .drawn(key_mix(s.key, u64::from(year), TAG_RELAY_SIS, 0));
                     let skew = unit_f64(key) - 0.5;
                     let phi = phi0 + std::f64::consts::PI + skew;
                     let angle = mc.relay_sis_angle_frac * ins * (1.0 + 0.45 * skew);
@@ -833,6 +837,7 @@ pub fn build_proposal_with_reiter(
                     let mut dec_phase = s.decussate_phase();
                     for j in 0..expected.ceil() as u32 {
                         let lat_key = key_mix(s.key, u64::from(year), TAG_LAT_KEY, u64::from(j));
+                        let lat_key = mc.counting.drawn(lat_key);
                         let bud_raw = super::trait_curves::smoothstep(
                             0.0,
                             0.22,

@@ -6,6 +6,8 @@ mod bough;
 mod competition;
 pub use competition::{CrownSummary, ExternalCanopy};
 pub(crate) mod convert;
+#[doc(hidden)]
+pub mod counted;
 mod damage;
 pub use damage::CutOutcome;
 mod deficit;

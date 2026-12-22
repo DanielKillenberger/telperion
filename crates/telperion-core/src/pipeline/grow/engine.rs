@@ -4,6 +4,7 @@ use super::arena::{
     compute_arena_stocks, merge_year_cohort, Arena, ArenaStocks, Cohort, Segment, FLAG_ALIVE,
     FLAG_TERMINAL_ALIVE,
 };
+use super::counted::Laps;
 use super::damage::{sever, CutOutcome};
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
 use super::light::{sky_directions_tilted, LightField, LightScratch};
@@ -506,6 +507,7 @@ impl GrowthSession {
         }
         let mc = &self.mc;
         let year_u16 = y as u16;
+        let mut laps = Laps::start();
         let h_tree = collect_light_deposits(&self.arena, &self.traits, mc, &mut self.deposits);
         let traits = &self.traits.matured(h_tree, mc);
 
@@ -521,7 +523,8 @@ impl GrowthSession {
         let clim = tanh_fixed(0.95 * next_climate_z);
         let yr_mod = ((0.14 * clim - 0.0025) * traits.branch_activity()).exp_fixed();
         let a_f = traits.fine_shoot_leaf_m2;
-        let light = LightField::try_build_with_neighbors_and_sky(
+        let light = LightField::try_build_in_cells(
+            mc.counting.cell,
             &self.deposits,
             traits.extinction_k,
             &mut self.light_scratch,
@@ -531,6 +534,7 @@ impl GrowthSession {
         )?;
         self.age = y;
         self.climate_z = next_climate_z;
+        laps.lap(0);
 
         let r_ls = traits.r_ls(h_tree, mc);
         let n_sap = traits.n_sap(y, mc);
@@ -587,6 +591,7 @@ impl GrowthSession {
 
         let r_maint_paid = summer.r_maint_due;
         let c_pool = c_in - r_maint_paid;
+        laps.lap(1);
         let p2b = run_pass2b_turnover(
             &mut self.arena,
             &summer,
@@ -600,6 +605,7 @@ impl GrowthSession {
         );
         let n = self.arena.segs.len();
 
+        laps.lap(2);
         let base_full = solve_sections_with_scratch(
             &p2b.snapshot,
             &self.arena.segs,
@@ -611,6 +617,7 @@ impl GrowthSession {
             traits,
             &mut self.solver_scratch.sections,
         );
+        laps.lap(3);
         let c_fol_rep = (p2b.total_rep_shoots as f64) * c_shoot;
         let c_base_full = c_fol_rep + base_full.c_wood;
 
@@ -663,6 +670,7 @@ impl GrowthSession {
                 Vec::new()
             };
 
+            laps.lap(4);
             if cands.is_empty() {
                 for i in 0..n {
                     if self.arena.segs[i].alive() {
@@ -696,6 +704,7 @@ impl GrowthSession {
                     mc,
                     &mut self.solver_scratch,
                 );
+                laps.lap(5);
                 let d_b = outcome.sections.d_b_wood * (1.0 + traits.coarse_root_ratio)
                     + (c_fol_rep + outcome.proposal.c_fol_fine_new) / (1.0 + traits.growth_resp);
                 let r_g = d_b * traits.growth_resp;
@@ -744,6 +753,7 @@ impl GrowthSession {
         // Bake annual living wood biomechanics (creep, torsion, shade opening,
         // reaction-wood straightening) into live segment geometry — lengths and
         // sections stay invariant so carbon stocks conserve to machine precision.
+        laps.lap(6);
         self.pending_creep = true;
         apply_annual_creep(
             &mut self.arena,
@@ -753,6 +763,7 @@ impl GrowthSession {
             &mut self.strain,
             &mut self.sag_scratch,
         )?;
+        laps.lap(7);
         self.pending_creep = false;
         Ok(())
     }

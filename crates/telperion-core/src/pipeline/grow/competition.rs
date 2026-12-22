@@ -115,7 +115,7 @@ impl ExternalCanopy {
 
     /// For a horizontal lattice slice, clip work to the projection of the
     /// spheroid along the sky ray. No distance cutoff or shared world grid.
-    pub(super) fn add_depth(&self, depth: &mut [f32], nx: usize, origin: V3, ray: V3) {
+    pub(super) fn add_depth(&self, depth: &mut [f32], nx: usize, cell: f64, origin: V3, ray: V3) {
         let c = self.0;
         let dz = c.center[2] - origin[2];
         if dz <= -c.half_height || c.leaf_area == 0. || c.extinction_k == 0. {
@@ -125,8 +125,8 @@ impl ExternalCanopy {
             let slope = ray[axis] / ray[2];
             let center = c.center[axis] - origin[axis] - dz * slope;
             let extent = c.radius + c.half_height * slope.abs();
-            let lo = ((center - extent) / CELL).ceil() as usize;
-            let hi = (((center + extent) / CELL).floor() + 1.) as usize;
+            let lo = ((center - extent) / cell).ceil() as usize;
+            let hi = (((center + extent) / cell).floor() + 1.) as usize;
             lo..hi.min(n)
         };
         let xs = span(0, nx);
@@ -148,11 +148,11 @@ impl ExternalCanopy {
         let attenuation =
             c.extinction_k * c.leaf_area / (4. * std::f64::consts::PI / 3. * r2 * c.half_height);
         for j in ys {
-            let y = c.center[1] - origin[1] - j as f64 * CELL;
+            let y = c.center[1] - origin[1] - j as f64 * cell;
             let b = y * ray[1] + z * vz;
             let d = y * y + z * z - r2;
             for i in xs.clone() {
-                let x = c.center[0] - origin[0] - i as f64 * CELL;
+                let x = c.center[0] - origin[0] - i as f64 * cell;
                 let mid = (x * ray[0] + b) * inv_a;
                 let chord2 = mid * mid - (x * x + d) * inv_a;
                 if chord2 > 0. {

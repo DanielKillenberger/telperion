@@ -18,6 +18,9 @@ query-count = []
 # Lifts the Wasm kept-phytomer refusal so `scripts/wasm-ceiling.mjs` can find
 # where 32-bit Wasm memory traps; a measurement build only, never shipped.
 measure-ceiling = []
+# Times the parts of the yearly step for the forest-averages prototype; off,
+# the library reads no clock.
+growth-clock = []
 json = ["dep:serde", "dep:serde_json", "slotmap/serde"]
 # `wind::LimbPose` as plain bytes, for a renderer that uploads the poses as
 # they stand.

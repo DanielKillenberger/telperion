@@ -1,9 +1,6 @@
 //! Convex solids in a tree's growth coordinates: what stands between it and
 //! the sky (`Occluder`), and the region a cut removes (fn-16).
-use super::{
-    light::CELL,
-    rng::{dot, V3},
-};
+use super::rng::{dot, V3};
 use crate::math::Transcendental;
 
 /// A line within about this angle of a face, in radians, runs beside it and
@@ -184,16 +181,16 @@ impl Occluder {
 
     /// Adds this solid's optical depth along `ray` to a horizontal lattice
     /// slice whose first node stands at `origin`, as `ExternalCanopy::add_depth`.
-    pub(super) fn add_depth(&self, depth: &mut [f32], nx: usize, origin: V3, ray: V3) {
+    pub(super) fn add_depth(&self, depth: &mut [f32], nx: usize, side: f64, origin: V3, ray: V3) {
         if self.attenuation == 0. {
             return;
         }
         for (j, row) in depth.chunks_exact_mut(nx).enumerate() {
-            let y = origin[1] + j as f64 * CELL;
+            let y = origin[1] + j as f64 * side;
             for (i, cell) in row.iter_mut().enumerate() {
                 let chord = self
                     .solid
-                    .chord([origin[0] + i as f64 * CELL, y, origin[2]], ray);
+                    .chord([origin[0] + i as f64 * side, y, origin[2]], ray);
                 if chord > 0. {
                     *cell += (self.attenuation * chord) as f32;
                 }

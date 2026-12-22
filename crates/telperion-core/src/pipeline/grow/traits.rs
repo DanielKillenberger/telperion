@@ -160,6 +160,8 @@ pub struct ModelConstants {
     pub seed_init_nsc: f64,
     pub fine_slot_salt: u64,
     pub wind_drag_pa: f64,
+    /// How large a piece of the crown is counted rather than resolved.
+    pub counting: super::counted::Counting,
 }
 
 impl Default for ModelConstants {
@@ -201,6 +203,7 @@ impl Default for ModelConstants {
             seed_init_nsc: 0.05,
             fine_slot_salt: 0,
             wind_drag_pa: 30.0,
+            counting: super::counted::Counting::default(),
         }
     }
 }

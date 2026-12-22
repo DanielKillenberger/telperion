@@ -445,6 +445,9 @@ mod foliage;
 #[cfg(all(test, feature = "geometry"))]
 mod footprint;
 pub(crate) mod grow;
+/// Prototype: growth at a coarser counting size.
+#[doc(hidden)]
+pub use grow::counted;
 /// Thinnest resolved wood radius in metres (shared by surface and leaflet bounds).
 pub(crate) const FINEST: f64 = 2e-4;
 

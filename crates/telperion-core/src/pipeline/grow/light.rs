@@ -8,6 +8,7 @@ use crate::math::Transcendental;
 use std::sync::Arc;
 
 pub const CELL: f64 = 0.5;
+#[cfg(test)]
 const INV_CELL_VOL: f32 = 8.0; // 1 / 0.5^3
 
 /// Fast inline `exp(-d)` for `d >= 0.0` accurate to `< 2e-7` (full f32 precision),
@@ -132,6 +133,8 @@ pub fn quantize_sky_visibility(v: f64) -> u8 {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct LightField {
+    /// Side of a cell, metres: the size shoots are counted at.
+    pub(super) cell: f64,
     low: [i32; 3],
     size: [usize; 3],
     light: Vec<f32>,
@@ -208,7 +211,29 @@ impl LightField {
         occluders: &Arc<[Occluder]>,
         dirs: &[(V3, f64); 9],
     ) -> crate::Result<Self> {
+        Self::try_build_in_cells(
+            CELL,
+            deposits,
+            extinction_k,
+            scratch,
+            external,
+            occluders,
+            dirs,
+        )
+    }
+
+    /// The yearly sweep on a lattice of cells `cell` metres wide.
+    pub(super) fn try_build_in_cells(
+        cell: f64,
+        deposits: &[(V3, f64)],
+        extinction_k: f64,
+        scratch: &mut LightScratch,
+        external: &[ExternalCanopy],
+        occluders: &Arc<[Occluder]>,
+        dirs: &[(V3, f64); 9],
+    ) -> crate::Result<Self> {
         Self::try_build_inner(
+            cell,
             deposits,
             extinction_k,
             scratch,
@@ -234,6 +259,7 @@ impl LightField {
         if use_13_rays {
             let dirs = sky_directions_13();
             Self::try_build_inner(
+                CELL,
                 deposits,
                 extinction_k,
                 scratch,
@@ -246,6 +272,7 @@ impl LightField {
         } else {
             let dirs = sky_directions();
             Self::try_build_inner(
+                CELL,
                 deposits,
                 extinction_k,
                 scratch,
@@ -260,6 +287,7 @@ impl LightField {
 
     #[allow(clippy::too_many_arguments)]
     fn try_build_inner(
+        cell: f64,
         deposits: &[(V3, f64)],
         extinction_k: f64,
         scratch: &mut LightScratch,
@@ -290,13 +318,14 @@ impl LightField {
             }
             for a in 0..3 {
                 let shift = if a < 2 { 0.5 } else { 0.0 };
-                let n = (p[a] / CELL + shift).floor() as i32;
+                let n = (p[a] / cell + shift).floor() as i32;
                 low[a] = low[a].min(n);
                 high[a] = high[a].max(n + 1);
             }
         }
         if low[0] > high[0] || (extinction_k <= 0.0 && open_sky) {
             return Ok(Self {
+                cell,
                 low: [0; 3],
                 // With no deposits, evaluate the external sky at every query.
                 size: [usize::from(open_sky); 3],
@@ -337,14 +366,15 @@ impl LightField {
         scratch.density.try_reserve_exact(nodes).map_err(refused)?;
         scratch.density.resize(nodes, 0.0f32);
         let density = &mut scratch.density;
+        let inv_cell_vol = (1.0 / (cell * cell * cell)) as f32;
 
         for &(p, area) in deposits {
             if area <= 0.0 {
                 continue;
             }
-            let sx = p[0] / CELL + 0.5;
-            let sy = p[1] / CELL + 0.5;
-            let sz = p[2] / CELL;
+            let sx = p[0] / cell + 0.5;
+            let sy = p[1] / cell + 0.5;
+            let sz = p[2] / cell;
             let ix = sx.floor() as i32;
             let iy = sy.floor() as i32;
             let iz = sz.floor() as i32;
@@ -354,7 +384,7 @@ impl LightField {
 
             let base = ((iz - low[2]) as usize * ny + (iy - low[1]) as usize) * nx
                 + (ix - low[0]) as usize;
-            let a_rho = (area as f32) * INV_CELL_VOL;
+            let a_rho = (area as f32) * inv_cell_vol;
             let wx = [1.0 - fx, fx];
             let wy = [1.0 - fy, fy];
             let wz = [1.0 - fz, fz];
@@ -399,7 +429,7 @@ impl LightField {
             above_depth.fill(0.0);
             let ox = (toward[0] / toward[2]) as f32;
             let oy = (toward[1] / toward[2]) as f32;
-            let half_k_path = (0.5 * extinction_k * (CELL / toward[2])) as f32;
+            let half_k_path = (0.5 * extinction_k * (cell / toward[2])) as f32;
             let share_f32 = share as f32;
             let is_zenith = ox == 0.0 && oy == 0.0;
 
@@ -427,15 +457,15 @@ impl LightField {
                 if !open_sky {
                     shade.fill(0.);
                     let origin = [
-                        (low[0] as f64 - 0.5) * CELL,
-                        (low[1] as f64 - 0.5) * CELL,
-                        (low[2] as f64 + k as f64) * CELL,
+                        (low[0] as f64 - 0.5) * cell,
+                        (low[1] as f64 - 0.5) * cell,
+                        (low[2] as f64 + k as f64) * cell,
                     ];
                     for crown in external {
-                        crown.add_depth(shade, nx, origin, toward);
+                        crown.add_depth(shade, nx, cell, origin, toward);
                     }
                     for solid in occluders.iter() {
-                        solid.add_depth(shade, nx, origin, toward);
+                        solid.add_depth(shade, nx, cell, origin, toward);
                     }
                 }
                 let flux = |idx: usize, d: f32| {
@@ -521,6 +551,7 @@ impl LightField {
         density_out.try_reserve_exact(nodes).map_err(refused)?;
         density_out.extend_from_slice(density);
         Ok(Self {
+            cell,
             low,
             size,
             light,
@@ -535,9 +566,9 @@ impl LightField {
     #[inline]
     fn sample_field(&self, field: &[f32], outside: f64, p: V3) -> f64 {
         let [nx, ny, nz] = self.size;
-        let sx = p[0] * (1.0 / CELL) + 0.5;
-        let sy = p[1] * (1.0 / CELL) + 0.5;
-        let sz = p[2] * (1.0 / CELL);
+        let sx = p[0] * (1.0 / self.cell) + 0.5;
+        let sy = p[1] * (1.0 / self.cell) + 0.5;
+        let sz = p[2] * (1.0 / self.cell);
         let ix = sx.floor() as i32;
         let iy = sy.floor() as i32;
         let iz = sz.floor() as i32;
@@ -592,10 +623,10 @@ impl LightField {
                 .map(|&(ray, share)| {
                     let mut depth = [0.];
                     for crown in &self.external {
-                        crown.add_depth(&mut depth, 1, p, ray);
+                        crown.add_depth(&mut depth, 1, self.cell, p, ray);
                     }
                     for solid in self.occluders.iter() {
-                        solid.add_depth(&mut depth, 1, p, ray);
+                        solid.add_depth(&mut depth, 1, self.cell, p, ray);
                     }
                     share * f64::from(fast_exp_neg(depth[0]))
                 })
@@ -681,30 +712,32 @@ impl LightField {
         [side[0] / *HALF, side[1] / *HALF]
     }
 
-    /// Finite-difference 3D light gradient at `p` over +/- CELL.
+    /// Finite-difference 3D light gradient at `p` over +/- one cell.
     pub fn gradient(&self, p: V3) -> V3 {
-        let gx = (self.sample([p[0] + CELL, p[1], p[2]]) - self.sample([p[0] - CELL, p[1], p[2]]))
-            / (2.0 * CELL);
-        let gy = (self.sample([p[0], p[1] + CELL, p[2]]) - self.sample([p[0], p[1] - CELL, p[2]]))
-            / (2.0 * CELL);
-        let gz = (self.sample([p[0], p[1], p[2] + CELL]) - self.sample([p[0], p[1], p[2] - CELL]))
-            / (2.0 * CELL);
+        let cell = self.cell;
+        let gx = (self.sample([p[0] + cell, p[1], p[2]]) - self.sample([p[0] - cell, p[1], p[2]]))
+            / (2.0 * cell);
+        let gy = (self.sample([p[0], p[1] + cell, p[2]]) - self.sample([p[0], p[1] - cell, p[2]]))
+            / (2.0 * cell);
+        let gz = (self.sample([p[0], p[1], p[2] + cell]) - self.sample([p[0], p[1], p[2] - cell]))
+            / (2.0 * cell);
         [gx, gy, gz]
     }
 
     /// Local 3D crowding-avoidance vector (`-grad(density)` / `(1 + density)`) pointing
     /// away from occupied neighbouring foliage into open crown space.
     pub fn crowding_avoidance(&self, p: V3) -> V3 {
+        let cell = self.cell;
         let rho = self.sample_field(&self.density, 0.0, p);
-        let denom = (2.0 * CELL) * (1.0 + rho);
-        let gx = (self.sample_field(&self.density, 0.0, [p[0] - CELL, p[1], p[2]])
-            - self.sample_field(&self.density, 0.0, [p[0] + CELL, p[1], p[2]]))
+        let denom = (2.0 * cell) * (1.0 + rho);
+        let gx = (self.sample_field(&self.density, 0.0, [p[0] - cell, p[1], p[2]])
+            - self.sample_field(&self.density, 0.0, [p[0] + cell, p[1], p[2]]))
             / denom;
-        let gy = (self.sample_field(&self.density, 0.0, [p[0], p[1] - CELL, p[2]])
-            - self.sample_field(&self.density, 0.0, [p[0], p[1] + CELL, p[2]]))
+        let gy = (self.sample_field(&self.density, 0.0, [p[0], p[1] - cell, p[2]])
+            - self.sample_field(&self.density, 0.0, [p[0], p[1] + cell, p[2]]))
             / denom;
-        let gz = (self.sample_field(&self.density, 0.0, [p[0], p[1], p[2] - CELL])
-            - self.sample_field(&self.density, 0.0, [p[0], p[1], p[2] + CELL]))
+        let gz = (self.sample_field(&self.density, 0.0, [p[0], p[1], p[2] - cell])
+            - self.sample_field(&self.density, 0.0, [p[0], p[1], p[2] + cell]))
             / denom;
         [gx, gy, gz]
     }
@@ -719,6 +752,7 @@ impl LightField {
     pub fn build_naive_reference(deposits: &[(V3, f64)], extinction_k: f64) -> Self {
         if deposits.is_empty() || extinction_k <= 0.0 {
             return Self {
+                cell: CELL,
                 low: [0; 3],
                 size: [1, 1, 1],
                 light: vec![1.0],
@@ -743,6 +777,7 @@ impl LightField {
         }
         if low[0] > high[0] {
             return Self {
+                cell: CELL,
                 low: [0; 3],
                 size: [1, 1, 1],
                 light: vec![1.0],
@@ -823,6 +858,7 @@ impl LightField {
             }
         }
         Self {
+            cell: CELL,
             low,
             size,
             light,
