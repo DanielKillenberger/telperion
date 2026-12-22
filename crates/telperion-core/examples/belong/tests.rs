@@ -4,8 +4,10 @@ use super::{
     ground::{Ground, FINEST},
     mote::{self, Spot},
     share,
-    site::direction,
-    species, water::Soil,
+    site::{direction, dot, level_axes},
+    sizes::Sizes,
+    species, stand,
+    water::Soil,
 };
 
 /// What mote's own shaders gave, run by `shader-truth.mjs` in the evidence folder.
@@ -17,7 +19,9 @@ fn numbers(line: &str) -> Vec<f64> {
 }
 
 fn rows(kind: &str) -> Vec<Vec<f64>> {
-    let of_kind = TRUTH.lines().filter(|l| l.split_whitespace().next() == Some(kind));
+    let of_kind = TRUTH
+        .lines()
+        .filter(|l| l.split_whitespace().next() == Some(kind));
     of_kind.map(numbers).collect()
 }
 
@@ -53,7 +57,12 @@ fn climate_fields_match_the_shader() {
             rest: [0.0; 3],
         };
         let relief = mote::relief(spot);
-        let ours = [relief, mote::arid(spot), mote::rockiness(spot, relief), spot.sine_latitude()];
+        let ours = [
+            relief,
+            mote::arid(spot),
+            mote::rockiness(spot, relief),
+            spot.sine_latitude(),
+        ];
         for (ours, theirs) in ours.into_iter().zip(&row[3..]) {
             assert!((f64::from(ours) - theirs).abs() < 2e-5, "{row:?}: {ours}");
         }
@@ -109,7 +118,10 @@ fn no_tree_stands_above_the_tree_line_or_on_bare_rock() {
     let (_, high) = share::on_level(&species, &place(36.0, 2000.0).climate());
     assert_eq!(high.cover, 0.0);
     let climate = place(36.0, 200.0).climate();
-    let rock = Soil { depth: 0.0, ..Soil::LEVEL };
+    let rock = Soil {
+        depth: 0.0,
+        ..Soil::LEVEL
+    };
     let site = species::Site::new(&climate, climate.year().water(rock), rock);
     assert_eq!(share::usual(&species, &site).cover, 0.0);
     let (_, low) = share::on_level(&species, &climate);
@@ -137,7 +149,96 @@ fn old_ground_goes_to_those_that_bear_shade() {
     let forest = share::Forest::new(&species, &site);
     let shade = |age: f32| {
         let part = forest.at_age(age, 300.0);
-        species.iter().zip(&part).map(|(s, p)| s.shade * p).sum::<f32>()
+        species
+            .iter()
+            .zip(&part)
+            .map(|(s, p)| s.shade * p)
+            .sum::<f32>()
     };
     assert!(shade(300.0) > shade(100.0) && shade(100.0) > shade(5.0));
+}
+
+#[test]
+fn longitude_grows_to_the_right_of_someone_facing_north() {
+    for [latitude, longitude] in [[0.0, 0.0], [36.0, 82.0], [-50.0, -170.0]] {
+        let [east, north] = level_axes(direction(latitude, longitude));
+        assert!(dot(direction(latitude, longitude + 1.0), east) > 0.01);
+        assert!(dot(direction(latitude + 1.0, longitude), north) > 0.01);
+    }
+}
+
+/// Where beech, birch, oak and pine meet on a mountain's flank.
+const FLANK: [f64; 2] = [35.7977, 82.228_27];
+
+fn square(north: f64, wide: f64) -> stand::Square {
+    let up = direction(FLANK[0], FLANK[1]);
+    let [_, along] = level_axes(up);
+    let p = [0, 1, 2].map(|k| up[k] * mote::RADIUS + along[k] * north);
+    let size = p.iter().map(|v| v * v).sum::<f64>().sqrt();
+    stand::Square {
+        up: p.map(|v| v / size),
+        wide,
+    }
+}
+
+#[test]
+fn a_tree_stands_in_every_square_that_holds_its_place() {
+    let species = species::all();
+    let sizes = Sizes::new(&species);
+    let (a, b) = (square(0.0, 120.0), square(50.0, 120.0));
+    let inside = |square: &stand::Square, at: [i32; 3]| {
+        let p = at.map(|v| f64::from(v) * f64::from(mote::STEP));
+        let axes = level_axes(square.up);
+        axes.iter()
+            .all(|a| dot(p, *a).abs() < square.wide / 2.0 - 0.1)
+    };
+    let shared = |square: &stand::Square| {
+        let mut out: Vec<_> = stand::trees(square, &species, &sizes)
+            .into_iter()
+            .filter(|t| inside(&a, t.at) && inside(&b, t.at))
+            .map(|t| (t.at, t.seed, t.species, t.age.to_bits()))
+            .collect();
+        out.sort_unstable();
+        out
+    };
+    let one = shared(&a);
+    assert!(one.len() > 100, "{}", one.len());
+    assert_eq!(one, shared(&b));
+}
+
+#[test]
+fn trees_cover_the_ground_the_rule_gives_them() {
+    let species = species::all();
+    let sizes = Sizes::new(&species);
+    let wide = 400.0;
+    let square = square(0.0, wide);
+    let mut stood = vec![0.0; species.len()];
+    for t in stand::trees(&square, &species, &sizes) {
+        stood[t.species] += std::f64::consts::PI * f64::from(t.crown).powi(2) / (wide * wide);
+    }
+    let mut ground = Ground::default();
+    let mut wanted = vec![0.0; species.len()];
+    let [east, north] = level_axes(square.up);
+    const SIDE: usize = 40;
+    for k in 0..SIDE * SIDE {
+        let off = |i: usize| ((i as f64 + 0.5) / SIDE as f64 - 0.5) * wide;
+        let (e, n) = (off(k % SIDE), off(k / SIDE));
+        let p = [0, 1, 2].map(|a| square.up[a] * mote::RADIUS + east[a] * e + north[a] * n);
+        let size = dot(p, p).sqrt();
+        let spot = stand::spot(&mut ground, &species, p.map(|v| v / size));
+        let parts = spot.forest.at_age(spot.opening.age, spot.opening.area);
+        for (w, part) in wanted.iter_mut().zip(parts) {
+            *w += f64::from(part * spot.forest.cover) / (SIDE * SIDE) as f64;
+        }
+    }
+    for (s, (stood, wanted)) in species.iter().zip(stood.iter().zip(&wanted)) {
+        println!("{}: {stood:.3} stood, {wanted:.3} wanted", s.name);
+    }
+    for (s, (stood, wanted)) in species.iter().zip(stood.iter().zip(&wanted)) {
+        assert!(
+            (stood - wanted).abs() < 0.08,
+            "{}: {stood} for {wanted}",
+            s.name
+        );
+    }
 }

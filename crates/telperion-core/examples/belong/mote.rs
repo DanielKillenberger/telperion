@@ -135,6 +135,7 @@ pub fn dryness(noise: f32, belt: f32) -> f32 {
 }
 
 /// 0 to 1: how far sand covers level ground outside the mountains.
+#[cfg(test)]
 pub fn arid(s: Spot) -> f32 {
     smoothstep(0.0, 0.3, dryness(dry_noise(s), dry_belt(s.sine_latitude())))
 }

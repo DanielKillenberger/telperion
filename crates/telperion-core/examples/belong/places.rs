@@ -30,7 +30,8 @@ pub fn answer(species: &[Species], asked: &str) -> String {
         let climate = climate(&cells);
         let mut here = species.to_vec();
         if let Some(came) = cells.get(CAME) {
-            here.iter_mut().for_each(|s| s.sown &= came.contains(&s.name));
+            here.iter_mut()
+                .for_each(|s| s.sown &= came.contains(&s.name));
         }
         let (site, shares) = on_level(&here, &climate);
         let year = [

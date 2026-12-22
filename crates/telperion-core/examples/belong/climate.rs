@@ -125,7 +125,12 @@ impl Place {
 
         let wet = wetness(self.dryness(self.sine));
         let sun = sunshine(wet);
-        let at_sea = Climate { warmth: level, rain: [0.0; 12], sun, sine: self.sine };
+        let at_sea = Climate {
+            warmth: level,
+            rain: [0.0; 12],
+            sun,
+            sine: self.sine,
+        };
         let total = wet * potential(&at_sea);
         let shares = months.map(|m| {
             // The belt stands nearer the pole in summer: the place then sees what lies equatorward.
@@ -145,7 +150,12 @@ impl Climate {
     /// A real place, from its monthly means. Without a record of the sun, the
     /// rule's own guess from how wet it is.
     pub fn measured(sine: f32, warmth: [f32; 12], rain: [f32; 12], sun: Option<f32>) -> Self {
-        let mut climate = Self { warmth, rain, sun: 0.5, sine };
+        let mut climate = Self {
+            warmth,
+            rain,
+            sun: 0.5,
+            sine,
+        };
         let wet = climate.rainfall() / potential(&climate).max(1.0);
         climate.sun = sun.unwrap_or_else(|| sunshine(wet));
         climate

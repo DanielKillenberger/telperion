@@ -168,7 +168,10 @@ fn child(level: u32, at: [i32; 3], parent: &Brick) -> Brick {
     let relief_at = |corner: usize| {
         let on = [corner & 1, (corner >> 1) & 1, corner >> 2];
         let c = [0, 1, 2].map(|k| (at[k] + on[k] as i32) << (ROOT_BITS - level));
-        relief(Spot { at: c, rest: [0.0; 3] })
+        relief(Spot {
+            at: c,
+            rest: [0.0; 3],
+        })
     };
     let reliefs: Vec<f32> = if level >= 10 {
         (0..8).map(relief_at).collect()
@@ -240,7 +243,11 @@ fn spline_slope(t: f64) -> [f64; 4] {
 impl Ground {
     pub fn brick(&mut self, level: u32, at: [i32; 3]) -> Rc<Brick> {
         let key = (level, at);
-        let kept = if level <= COARSE { &self.coarse } else { &self.fine };
+        let kept = if level <= COARSE {
+            &self.coarse
+        } else {
+            &self.fine
+        };
         if let Some(brick) = kept.get(&key) {
             return brick.clone();
         }

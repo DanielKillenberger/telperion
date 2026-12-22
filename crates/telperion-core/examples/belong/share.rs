@@ -2,7 +2,10 @@
 //! suits it, and grows on under the others by the light it needs. Openings
 //! come at a steady rate, so young ground belongs to those that love light and
 //! old ground to those that bear shade.
-use super::{species::{Site, Species}, water::Soil};
+use super::{
+    species::{Site, Species},
+    water::Soil,
+};
 
 /// New openings a year, as a share of the forest (Runkle 1982).
 pub const OPENINGS: f32 = 0.01;
@@ -64,10 +67,17 @@ impl<'a> Forest<'a> {
             .collect();
         let best = suits.iter().copied().fold(0.0, f32::max);
         // Openings are taken at TAKES and made at OPENINGS: what stays covered (Levins 1969).
-        let closed = if best > 0.0 { 1.0 - OPENINGS / (TAKES * best) } else { 0.0 };
+        let closed = if best > 0.0 {
+            1.0 - OPENINGS / (TAKES * best)
+        } else {
+            0.0
+        };
         // Dry ground carries the leaves its water keeps.
         let cover = closed * site.water.supply;
-        let heights = species.iter().zip(&suits).map(|(s, suits)| s.height * suits);
+        let heights = species
+            .iter()
+            .zip(&suits)
+            .map(|(s, suits)| s.height * suits);
         let mut forest = Self {
             species,
             seed: vec![1.0; species.len()],

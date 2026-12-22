@@ -18,10 +18,11 @@ pub struct Found {
     pub spot: Spot,
 }
 
-/// Unit vector for a latitude and longitude in degrees; the axis is y.
+/// Unit vector for a latitude and longitude in degrees; the axis is y. mote's
+/// camera has its right at ahead x up, which puts the east of x at -z.
 pub fn direction(latitude: f64, longitude: f64) -> [f64; 3] {
     let (la, lo) = (latitude.to_radians(), longitude.to_radians());
-    [la.cos() * lo.cos(), la.sin(), la.cos() * lo.sin()]
+    [la.cos() * lo.cos(), la.sin(), -la.cos() * lo.sin()]
 }
 
 pub fn find(ground: &mut Ground, up: [f64; 3], level: u32) -> Found {

@@ -1,6 +1,10 @@
 //! The table of what each species stands, and how well one does at a place.
 //! The rule reads numbers only: no species is named outside `species.csv`.
-use super::{climate::Climate, mote::smoothstep, water::{Soil, Water}};
+use super::{
+    climate::Climate,
+    mote::smoothstep,
+    water::{Soil, Water},
+};
 use std::collections::HashMap;
 
 const TABLE: &str = include_str!("species.csv");

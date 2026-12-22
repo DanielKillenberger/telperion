@@ -64,12 +64,15 @@ fn row(ground: &mut Ground, species: &[Species], up: Up, detail: &Detail) -> Vec
 }
 
 /// `work` over the points on four threads, each with a ground of its own.
-pub fn spread<T: Send>(points: &[Up], work: impl Fn(&mut Ground, Up) -> T + Sync) -> Vec<T> {
+pub fn spread<P: Copy + Sync, T: Send>(
+    points: &[P],
+    work: impl Fn(&mut Ground, P) -> T + Sync,
+) -> Vec<T> {
     let each = points.len().div_ceil(4).max(1);
-    let one = |part: &[Up]| {
+    let one = |part: &[P]| {
         let mut ground = Ground::default();
         part.iter()
-            .map(|up| work(&mut ground, *up))
+            .map(|point| work(&mut ground, *point))
             .collect::<Vec<_>>()
     };
     std::thread::scope(|scope| {
@@ -92,8 +95,7 @@ pub fn write(path: &Path, species: &[Species], points: &[Up], detail: &Detail) -
         .collect();
     let mut out = format!("{} {} {}\n", detail.wide, detail.high, names.join(",")).into_bytes();
     for field in 0..names.len() {
-        rows.iter()
-            .for_each(|r| out.extend(r[field].to_le_bytes()));
+        rows.iter().for_each(|r| out.extend(r[field].to_le_bytes()));
     }
     fs::write(path, out)
 }

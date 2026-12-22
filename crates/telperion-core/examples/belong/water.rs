@@ -17,7 +17,11 @@ pub struct Soil {
 }
 
 impl Soil {
-    pub const LEVEL: Self = Self { depth: 1.0, facing: 1.0, gathers: 0.0 };
+    pub const LEVEL: Self = Self {
+        depth: 1.0,
+        facing: 1.0,
+        gathers: 0.0,
+    };
     pub const METRES: f32 = 1.5;
 }
 

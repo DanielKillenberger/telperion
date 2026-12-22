@@ -4,10 +4,13 @@ mod climate;
 mod ground;
 mod maps;
 mod mote;
+mod openings;
 mod places;
 mod share;
 mod site;
+mod sizes;
 mod species;
+mod stand;
 #[cfg(test)]
 mod tests;
 mod water;
@@ -17,6 +20,10 @@ use std::{path::Path, process::ExitCode};
 
 const HELP: &str = "belong map OUT WIDE HIGH LEVEL SOIL SOUTH NORTH WEST EAST
 belong line OUT COUNT LEVEL SOIL LAT LON LAT LON
+belong stand OUT LAT LON WIDE
+Every tree of a square WIDE metres a side.
+belong sizes OUT
+Grows each species at six ages and measures it.
 belong ask PLACES OUT
 PLACES has a line for each real place: name, latitude, share of sun or nothing,
 twelve monthly means in C, twelve sums of rain in mm and, if wanted, the only
@@ -28,6 +35,21 @@ fn run(args: &[String]) -> Option<()> {
     let count = |k: usize| args.get(k)?.parse::<usize>().ok();
     let species = species::all();
     let out = Path::new(args.get(1)?);
+    if args[0] == "sizes" {
+        std::fs::write(out, sizes::grown(&species)).expect("the output file");
+        return Some(());
+    }
+    if args[0] == "stand" {
+        let square = stand::Square {
+            up: site::direction(number(2)?, number(3)?),
+            wide: number(4)?,
+        };
+        let begun = std::time::Instant::now();
+        let trees = stand::trees(&square, &species, &sizes::Sizes::new(&species));
+        eprintln!("{} trees in {:.2?}", trees.len(), begun.elapsed());
+        std::fs::write(out, stand::listed(&trees, &species)).expect("the output file");
+        return Some(());
+    }
     if args[0] == "ask" {
         let asked = std::fs::read_to_string(out).expect("the places");
         std::fs::write(args.get(2)?, places::answer(&species, &asked)).expect("the output file");
