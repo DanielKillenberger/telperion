@@ -517,6 +517,7 @@ pub unsafe extern "C" fn telperion_session_season_state(
         let now = b.phase(at);
         let has_bloom = b.lasts > 0.0
             && (b.flowering > 0.0
+                || b.lateral_flowering > 0.0
                 || b.old_wood_flowering > 0.0
                 || (fam.supernatural.enabled
                     && fam

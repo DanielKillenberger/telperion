@@ -158,6 +158,7 @@
 /supernatural/bloom/stamenLength = 0.05
 /supernatural/bloom/stamenWidth = 0.0012
 /supernatural/bloom/scatter = 0.2
+/bloom/pedicelWidth = 0.0012
 
 # Unchanged Fagus physiology.
 /traits/wood/rhoDry = 580.0

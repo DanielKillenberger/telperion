@@ -31,6 +31,15 @@ crate::catalogue::rows! {
             applies: "no surviving buds",
             dial: crate::catalogue::FLOWERS,
         },
+        /// Propensity for an unspent side bud on young wood to open as a flower
+        /// cluster, as a cherry flowers along last summer's shoots.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub lateral_flowering: f64 = "lateralFlowering" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 452,
+            check: input(Site::Bloom, 36, "lateral flowering"),
+            applies: "no surviving buds",
+            dial: FLOWERS,
+        },
         /// Propensity for a floret to retain its ovary after flowering.
         #[cfg_attr(feature = "json", serde(default))]
         pub fruit_set: f64 = "fruitSet" "share" Bounds::closed(0.0, 1.0) => [Expand] {
@@ -128,11 +137,40 @@ crate::catalogue::rows! {
             applies: "no flowering",
             dial: FLOWERS,
         },
+        /// A stalk's thickness in metres. Under the flower it widens to three
+        /// times this, the cup its petals stand on.
+        #[cfg_attr(feature = "json", serde(default = "default_pedicel_width"))]
+        pub pedicel_width: f64 = "pedicelWidth" "m" Bounds::closed(1e-5, 0.02) => [Expand] {
+            wire: 453,
+            check: input(Site::Bloom, 37, "bloom pedicel width"),
+            applies: "no flowering",
+            dial: FLOWERS,
+        },
+        /// How much shorter than `pedicel` the shortest stalk of a cluster
+        /// may grow, as a share: each takes its own length between the two.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub pedicel_variation: f64 = "pedicelVariation" "share" Bounds::closed(0.0, 0.9) => [Expand] {
+            wire: 454,
+            check: input(Site::Bloom, 38, "bloom pedicel variation"),
+            applies: "no flowering, or `pedicel` zero",
+            dial: FLOWERS,
+        },
         /// The degrees a floret's stalk leaves the axis: small packs a
         /// spike, ninety spreads a raceme, more fans a cluster back.
         pub spread: f64 = "spread" "degrees" Bounds::closed(0.0, 180.0) => [Expand] {
             wire: 180,
             check: input(Site::Bloom, 4, "bloom spread"),
+            applies: "no flowering",
+            dial: FLOWERS,
+        },
+        /// How far each stalk of a cluster takes an angle of its own. At zero
+        /// all leave at `spread`, as the spokes of a wheel. At one they fill
+        /// the cone inside it, the first to open outermost, and lean apart
+        /// until their petals stand clear of one another.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub spread_variation: f64 = "spreadVariation" "share" Bounds::closed(0.0, 1.0) => [Expand] {
+            wire: 455,
+            check: input(Site::Bloom, 39, "bloom spread variation"),
             applies: "no flowering",
             dial: FLOWERS,
         },
@@ -298,6 +336,9 @@ fn unit_expansion() -> f64 {
     1.0
 }
 
+fn default_pedicel_width() -> f64 {
+    0.0004
+}
 fn default_display_phase() -> f64 {
     0.5
 }
@@ -328,6 +369,7 @@ impl Default for BloomParams {
             flowering: 0.,
             axillary_share: 0.,
             old_wood_flowering: 0.0,
+            lateral_flowering: 0.0,
             fruit_set: 0.0,
             ovary_expansion: 1.0,
             axial_expansion: 1.0,
@@ -341,7 +383,10 @@ impl Default for BloomParams {
             rachis: 0.0,
             droop: 0.0,
             pedicel: 0.01,
+            pedicel_width: default_pedicel_width(),
+            pedicel_variation: 0.0,
             spread: 60.0,
+            spread_variation: 0.0,
             taper: 0.0,
             petals: 5.0,
             open: 70.0,
@@ -387,15 +432,44 @@ const WINDOW: f64 = 0.1;
 /// How grown a bloom of `share` is for its draw `u`: none until the share
 /// passes the draw, whole a window past it.
 pub(super) fn presence(share: f64, u: f64) -> f64 {
-    ((share - u * (1.0 - WINDOW)) / WINDOW).clamp(0.0, 1.0)
+    within(WINDOW, share, u)
 }
 
-/// Reject unrecruited old-wood buds before reserving their floret stores.
+/// How grown the cluster of a side bud is. Most side buds stay shut, so the
+/// window narrows with the share: a bud that opens does so at full size.
+pub(super) fn bud_presence(share: f64, u: f64) -> f64 {
+    if share <= 0. {
+        return 0.;
+    }
+    within(WINDOW * share, share, u)
+}
+
+fn within(window: f64, share: f64, u: f64) -> f64 {
+    ((share - u * (1.0 - window)) / window).clamp(0.0, 1.0)
+}
+
+/// Reject unrecruited side buds before reserving their floret stores.
 pub(crate) fn recruited(key: u64, share: f64) -> bool {
     use crate::support::{
         contract::{child, draw},
         lineage_keys::BLOOM,
     };
     let sample = draw(child(key, BLOOM)) as f64 / (1u64 << 53) as f64;
-    presence(share, sample) > 0.
+    bud_presence(share, sample) > 0.
+}
+
+#[cfg(test)]
+#[test]
+fn a_side_bud_opens_whole_or_not_at_all() {
+    let grown = |share: f64| (0..1000).map(move |u| bud_presence(share, f64::from(u) / 1000.));
+    for share in [0.05, 0.15, 0.6] {
+        let open = grown(share).filter(|g| *g > 0.).count() as f64;
+        let partly = grown(share).filter(|g| *g > 0. && *g < 1.).count() as f64;
+        assert!(
+            (open / 1000. - share).abs() < 0.07 * share,
+            "{open} at {share}"
+        );
+        assert!(partly < 0.12 * open, "{partly} of {open} at {share}");
+    }
+    assert!(grown(0.).all(|g| g == 0.) && grown(1.).all(|g| g > 0.));
 }

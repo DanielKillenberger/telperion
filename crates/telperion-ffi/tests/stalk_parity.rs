@@ -69,7 +69,7 @@ fn the_plugins_stalks_stand_where_the_renderers_do() {
         panic!("unexpected output: {text}")
     };
     println!("{pairs} pairs, farthest {at} m apart, normals {normal}");
-    assert_eq!(pairs, 5. * 4. * 3. * 9. * 3. * 3.);
+    assert_eq!(pairs, 5. * 4. * 3. * (15. + 2. * 9.) * 6.);
     // A single-precision rounding step two metres from the origin is 0.24 um.
     assert!(at < 2e-6, "vertices stand {at} m apart");
     assert!(normal < 2e-5, "normals stand {normal} apart");

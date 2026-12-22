@@ -1,7 +1,13 @@
 // A flower's stalks (fn-253, `bloom/stalk.rs`): a stalk vertex's surface
 // coordinate is its kind, then its ring times `STALK_SIDES` plus its side.
-const STALK_SIDES: u32 = 3u;
+const STALK_SIDES: u32 = 6u;
 const STALK_SEGMENTS: f32 = 8.0;
+// The calyx a pedicel ends in, its rings past the stalk's own: how far each
+// stands back from the flower's base and how wide, both in the stalk's
+// radii, and how far its face turns toward the flower.
+const CALYX_RING: u32 = 9u;
+const CALYX = array<vec3<f32>, 6>(vec3f(15.0, 1.0, 0.0), vec3f(11.0, 2.3, 0.0),
+    vec3f(5.0, 3.0, 0.0), vec3f(0.0, 2.8, 0.0), vec3f(0.0, 2.8, 1.0), vec3f(0.0, 0.0, 1.0));
 const STALK_TAU: f32 = 6.283185307179586;
 
 // Where a stalk vertex stands and which way its surface faces.
@@ -11,7 +17,7 @@ struct Stalk {
 }
 
 // A rachis vertex at `ring`, `side` of the rachis that stands at `seat`
-// along `heading`, `radius` thick there and the stamen's half width at its
+// along `heading`, `radius` thick there and the pedicel's half width at its
 // end: the axis's points in the plane its heading turns in, none below the
 // ground. A ribbon's two sides are its edges, turned to face the eye.
 fn rachis_vertex(seat: vec3<f32>, heading: vec3<f32>, radius: f32, ring: u32, side: u32, ribbon: bool) -> Stalk {
@@ -40,13 +46,24 @@ fn rachis_vertex(seat: vec3<f32>, heading: vec3<f32>, radius: f32, ring: u32, si
     return Stalk(vertex, normal);
 }
 
+// How far along the pedicel `ring` stands, how wide it is in the stalk's
+// radii and how far its face turns toward the flower.
+fn pedicel_ring(ring: u32) -> vec3<f32> {
+    if ring < CALYX_RING {
+        return vec3f(f32(ring) / STALK_SEGMENTS, 1.0, 0.0);
+    }
+    let calyx = CALYX[min(ring - CALYX_RING, 5u)];
+    let back = min(calyx.x * u.stalk.z, u.stalk.w);
+    return vec3f(1.0 - back / max(u.stalk.w, 1e-9), calyx.yz);
+}
+
 // A pedicel vertex at `ring`, `side` under the floret whose base and frame
 // are `base` and `frame`: from its seat on the rachis, a pedicel's length
-// back along the floret's axis, to the base, the stamen's width round.
+// back along the floret's axis, to the base, the pedicel's width round.
 fn pedicel_vertex(base: vec3<f32>, frame: mat3x3<f32>, ring: u32, side: u32) -> Stalk {
     let turn = STALK_TAU * f32(side) / f32(STALK_SIDES);
     let out = frame[0] * cos(turn) + frame[2] * sin(turn);
-    let along = f32(ring) / STALK_SEGMENTS;
-    let at = base - frame[1] * (u.stalk.w * (1.0 - along));
-    return Stalk(at + out * u.stalk.z, out);
+    let section = pedicel_ring(ring);
+    let at = base - frame[1] * (u.stalk.w * (1.0 - section.x));
+    return Stalk(at + out * (u.stalk.z * section.y), mix(out, frame[1], section.z));
 }

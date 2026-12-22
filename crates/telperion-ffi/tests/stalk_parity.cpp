@@ -51,13 +51,15 @@ int main() {
             for (float3 eye : {float3{9, 1.7f, 4}, float3{-2, 14, -3}, seat}) {
                 wgsl::u.stalk = stalk;
                 wgsl::u.eye = {eye.x, eye.y, eye.z, 1};
-                for (int ring = 0; ring <= 8; ++ring) {
-                    for (int side = 0; side < 3; ++side) {
+                for (int ring = 0; ring <= 14; ++ring) {
+                    for (int side = 0; side < 6; ++side) {
                         auto plugin = [&](float kind) {
-                            return TelperionStalkVertex({kind, float(3 * ring + side)}, seat, frame[0], heading,
+                            return TelperionStalkVertex({kind, float(6 * ring + side)}, seat, frame[0], heading,
                                                         frame[2], 0.004f, 1, stalk, eye);
                         };
                         far.hold(wgsl::pedicel_vertex(seat, frame, ring, side), plugin(-1));
+                        // Only a pedicel ends in a calyx.
+                        if (ring > 8) continue;
                         for (bool ribbon : {false, true}) {
                             far.hold(wgsl::rachis_vertex(seat, heading, 0.004f, ring, side, ribbon),
                                      plugin(ribbon ? -3 : -2));

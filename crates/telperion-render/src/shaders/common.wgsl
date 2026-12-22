@@ -112,7 +112,7 @@ struct Uniforms {
     /// the share of their length it reaches. Zero on every leaf.
     bloom_eye: vec4<f32>, // eye RGB, share of the petal
     /// A floret's stalks (fn-253): the rachis's length, its droop, the
-    /// stamen's half width the stalks narrow to, and the pedicel's length.
+    /// pedicel's half width the stalks narrow to, and the pedicel's length.
     /// Zero on every leaf; the organ's rachis instances are none there.
     stalk: vec4<f32>,
     /// The scene row's air: the glow round the sun as a multiple of it, the

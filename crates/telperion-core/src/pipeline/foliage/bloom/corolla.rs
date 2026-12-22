@@ -300,7 +300,7 @@ pub(super) fn fused(p: &BloomParams, petal: &Element) -> Result<Element> {
         indices: split..petals.level_indices.len() as u32,
         deviation: 0.0,
     });
-    finish(p, e, &petals, 1, 0)
+    finish(p, e, &petals, 1, None)
 }
 
 #[cfg(test)]

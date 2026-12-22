@@ -7,7 +7,11 @@
 # (NCSU), "Glossy bark with prominent horizontal lenticels" (NCSU), elliptic
 # serrate leaves 6 to 15 cm by 4 to 7 cm (Wikipedia; about 12 cm, OSU), and
 # five-petalled white to pale pink flowers 3 to 3.5 cm across in clusters of
-# five or six, open before the leaves.
+# five or six, open before the leaves (Wikipedia; 3.5 cm, OSU). The Flora of
+# China's text (naturelib.net/plantae/prunus-yedoensis) has the same width,
+# pedicels of 2 to 2.5 cm on a very short peduncle, and a calyx tube about
+# 3 mm across. No source found gives the pedicel's own thickness for this
+# species; 1 mm is a sweet cherry's, Prunus avium 'Brown' (US PP15386).
 #
 # Tuned with `tune`: session yoshino, iteration 8 (species-yoshino-cherry).
 # Form, canopy, leaf, material, bloom and root rows are fitted by eye on GPU
@@ -196,32 +200,31 @@
 /material/barkGrainScale = 0.002
 /material/barkGrainStrength = 0.15
 
-# Nodding clusters at shoot tips and distal leaf axils. Broad petals and
-# variation in floret size let adjacent sprays overlap at peak bloom.
-/bloom/axillaryShare = 0.08
+# Sessile umbels of five on the side buds of young wood, the way a cherry
+# flowers: the bud at a shoot's tip stays a leaf bud. The share of side buds
+# that flower is fitted by eye to a full bloom at 14 m.
+/bloom/lateralFlowering = 0.15
 /bloom/florets = 5.0
-/bloom/rachis = 0.035
-/bloom/droop = 0.64
-/bloom/pedicel = 0.056
-/bloom/spread = 85.0
-/bloom/open = 85.0
-/bloom/petalLength = 0.034
-/bloom/petalWidth = 0.031
+/bloom/rachis = 0.0
+/bloom/droop = 0.5
+/bloom/pedicel = 0.025
+/bloom/pedicelVariation = 0.2
+/bloom/pedicelWidth = 0.001
+/bloom/spread = 65.0
+/bloom/spreadVariation = 1.0
+/bloom/open = 80.0
+/bloom/petalLength = 0.0155
+/bloom/petalWidth = 0.0135
 /bloom/petalWidest = 0.62
 /bloom/petalCup = 0.24
 /bloom/petalCurl = 0.06
-/bloom/petalNotch = 0.14
+/bloom/petalNotch = 0.1
 /bloom/stamens = 13.0
 /bloom/stamenWidth = 0.00012
-/bloom/scatter = 0.51
+/bloom/scatter = 0.07
 /bloom/opens = 0.23
 /bloom/lasts = 0.06
 /bloom/stagger = 0.3
-
-# The existing age override recruits all eligible shoots at maturity.
-# Axillary placement carries flowers along their outer lengths.
-/supernatural/enabled = true
-/supernatural/flowering/age14 = 1.0
 
 /material/leafFormVariation = 0.66
 /material/leafChromaVariation = 0.49

@@ -60,6 +60,16 @@ struct Varying {
     @location(7) mesh_pos: vec3<f32>,
 };
 
+/// The half width a flower's stalk of half width `thick` is drawn at from
+/// `at`, along `axis`: the least a twig as thin gets (`ribbon.wgsl`), so
+/// neither breaks into beads while it still covers a share of its pixel.
+fn stalk_stroke(at: vec3f, axis: vec3f, thick: f32, eye: vec4f, forward: vec3f) -> f32 {
+    let view = at - eye.xyz;
+    let pixels = eye.w / max(dot(view, forward), 1e-4);
+    let side = stalk_or(cross(axis, view), axis);
+    return ribbon_width(thick, pixels, side, forward, 1.0, ribbon_weight(thick, pixels, true));
+}
+
 /// The depth in its own mass of the cell a placement stands in. A grid of no
 /// cells, as the leaf view binds, reads none.
 fn mass_depth(at: vec3<f32>) -> f32 {
@@ -238,7 +248,7 @@ fn vertex(
         let s = pedicel_vertex(placement[3].xyz, frame, ring, side);
         world = vec4<f32>(s.at, 1.0);
         facing = s.normal;
-        let t = f32(ring) / STALK_SEGMENTS; // FRUIT
+        let t = pedicel_ring(ring).x; // FRUIT
         let size = organ_state.y * leaf_scale(words); // FRUIT
         world += vec4f(fruit_stalk(frame[1], facing, t, u.stalk.zw, u.leaf_back.w, size), 0.0); // FRUIT
     }
@@ -249,6 +259,12 @@ fn vertex(
     } // FRUIT
     if (organ) {
         world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
+    }
+    if (stalk && kind > -1.5) {
+        var thick = u.stalk.z / select(1.0, kept, organ);
+        thick *= organ_state.w; // FRUIT
+        let stroke = stalk_stroke(world.xyz, frame[1], thick, lod_eye, lod_forward);
+        world += vec4f(facing * (stroke - thick), 0.0);
     }
     // INSPECT let rest = world.xyz;
     if (foliage_moving()) {

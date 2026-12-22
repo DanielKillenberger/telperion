@@ -5,9 +5,11 @@ use crate::tree::{Node, NodeIdentity};
 
 /// A floret's transform before packing.
 type Matrix = [f32; 16];
-/// The vertices of the element's stalks (`stalk.rs`): the pedicel, the
-/// rachis's three ribbons (three rings, five and nine) and its tube.
-const STALKS: usize = (SIDES * (2 + RINGS) + 2 * (3 + 5 + RINGS)) as usize;
+/// The vertices of the element's stalks (`stalk.rs`): the pedicel, the one
+/// seen from close by with its calyx's six rings, the rachis's three
+/// ribbons (three rings, five and nine) and its tube.
+const STALKS: usize = PEDICELS + (2 * (3 + 5 + RINGS) + SIDES / 2 * RINGS) as usize;
+const PEDICELS: usize = (SIDES / 2 * 2 + SIDES * 7) as usize;
 
 /// A stem of `count` nodes a metre apart, each a tip bloom of `share`.
 fn stem(count: u32, share: f64) -> Tree {
@@ -153,18 +155,23 @@ fn a_walk_across_the_petal_count_has_no_pop() {
     let more = at(5.001);
     let n = (five.positions.len() - STALKS) / 5;
     assert_eq!(more.positions.len(), 6 * n + STALKS);
+    // The blades stand first, then the petals seen from close by.
+    let blade = five.indices[0] as usize / 5;
     let far = |a: &[Vec3], b: &[Vec3]| {
         a.iter()
             .zip(b)
             .map(|(p, q)| p.distance(*q))
             .fold(0.0, f64::max)
     };
-    assert!(far(&five.positions, &more.positions[..5 * n]) < 1e-4);
-    let sixth = &more.positions[5 * n..];
-    assert!(
-        sixth.iter().all(|p| p.length() < 1e-4),
-        "the sixth petal popped"
-    );
+    for (at, each) in [(0, blade), (blade, n - blade)] {
+        let (was, is) = (&five.positions[5 * at..], &more.positions[6 * at..]);
+        assert!(far(&was[..5 * each], &is[..5 * each]) < 1e-4);
+        let sixth = &is[5 * each..6 * each];
+        assert!(
+            sixth.iter().all(|p| p.length() < 1e-4),
+            "the sixth petal popped"
+        );
+    }
     assert_eq!(five.levels.len(), at(1.0).levels.len());
     five.validate().unwrap();
 }
@@ -382,7 +389,7 @@ fn a_rachis_stands_at_each_flowering_tip() {
     assert!(none(&p, Some(p.opens + 0.5)), "no floret, no rachis");
 }
 
-/// fn-253: the element's stalks stand within a micrometre of its origin,
+/// fn-253: the element's stalks stand within two micrometres of its origin,
 /// named by their coordinate, so no bound of the floret reads them; every
 /// floret level draws the pedicel, and the rachis's ribbons and tube are
 /// levels of their own in front of them, coarsest first.
@@ -390,9 +397,9 @@ fn a_rachis_stands_at_each_flowering_tip() {
 fn the_stalks_stand_at_the_origin_in_their_levels() {
     let e = element(&raceme()).unwrap();
     let first = e.positions.len() - STALKS;
-    assert!(e.positions[first..].iter().all(|v| v.length() < 2e-6));
+    assert!(e.positions[first..].iter().all(|v| v.length() < 2.1e-6));
     let kinds: Vec<f32> = e.coords[2 * first..].iter().step_by(2).copied().collect();
-    let pedicel = (SIDES * 2) as usize;
+    let pedicel = PEDICELS;
     assert!(kinds[..pedicel].iter().all(|k| *k == PEDICEL));
     let ribbon = 2 * (3 + 5 + RINGS as usize);
     assert!(kinds[pedicel..pedicel + ribbon]
@@ -422,10 +429,7 @@ fn the_stalks_stand_at_the_origin_in_their_levels() {
     let (front, florets) = e.levels.split_at(RACHIS_LEVELS);
     let triangles: Vec<usize> = front.iter().map(|l| level(l).len() / 3).collect();
     let segments = RINGS as usize - 1;
-    assert_eq!(
-        triangles,
-        [4, 8, 2 * segments, 2 * SIDES as usize * segments]
-    );
+    assert_eq!(triangles, [4, 8, 2 * segments, SIDES as usize * segments]);
     assert_eq!(front[0].deviation, RACHIS_LEVEL);
     for (l, expected) in front.iter().zip(&rings_of) {
         assert!(level(l).iter().all(|&i| i as usize >= rachis));
@@ -436,8 +440,11 @@ fn the_stalks_stand_at_the_origin_in_their_levels() {
             .filter(|&&i| (first..rachis).contains(&(i as usize)))
             .count()
     };
-    for l in florets {
-        assert_eq!(pedicels(&level(l)), 6 * SIDES as usize);
+    for (k, l) in florets.iter().enumerate() {
+        // Six rings' worth of quads round in the one seen from close by.
+        let near = k + 1 == florets.len();
+        let each = if near { 6 * 6 } else { 3 } * SIDES as usize;
+        assert_eq!(pedicels(&level(l)), each);
         assert!(level(l).iter().all(|&i| (i as usize) < rachis));
     }
     assert!(e.indices.iter().all(|&i| (i as usize) < rachis));

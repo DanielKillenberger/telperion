@@ -7,7 +7,7 @@
 //! (`stalk.wgsl`). Developing clusters instead share one clearance
 //! scale for the floret and the entire articulated stalk.
 use super::super::rest::{best, margin, turned, upright};
-use super::Matrix;
+use super::{stalk::CUP, Matrix};
 use crate::math::{Transcendental, Vec3};
 
 /// The box of the points one inflorescence draws, as offsets from its seat.
@@ -35,7 +35,7 @@ impl Span {
     }
 
     /// One floret: its pedicel from `at` on the axis to its matrix's origin,
-    /// a tube `tube` thick about both ends (`stalk.wgsl`'s
+    /// a tube `tube` thick that ends in the calyx (`stalk.wgsl`'s
     /// `pedicel_vertex`), and its element's corners `element` under its
     /// matrix.
     pub(super) fn floret(
@@ -45,8 +45,9 @@ impl Span {
         m: &[f32; 16],
         element: &[Vec3; 8],
     ) {
-        let round = Vec3::new(tube, tube, tube);
-        for end in [at, Vec3::new(m[12].into(), m[13].into(), m[14].into())] {
+        let base = Vec3::new(m[12].into(), m[13].into(), m[14].into());
+        for (end, wide) in [(at, tube), (base, CUP * tube)] {
+            let round = Vec3::new(wide, wide, wide);
             self.take(end - seat - round);
             self.take(end - seat + round);
         }

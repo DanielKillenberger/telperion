@@ -143,7 +143,7 @@ impl Dressing {
             stalk: [
                 bloom.rachis,
                 bloom.droop,
-                0.5 * bloom.stamen_width,
+                0.5 * bloom.pedicel_width,
                 bloom.pedicel,
             ]
             .map(|v| v as f32),
