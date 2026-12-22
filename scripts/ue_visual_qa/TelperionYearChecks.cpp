@@ -59,7 +59,7 @@ namespace
         Crc = CrcOf(Tree.GetRachisInstancesComponent(), CrcOf(Tree.GetFlowerInstancesComponent(), Crc));
         for (const UStaticMeshComponent* Piece : Tree.GetLeafShadowPieces())
         {
-            Crc = CrcOf(Piece->GetStaticMesh(), FCrc::TypeCrc32(Piece->GetVisibleFlag(), Crc));
+            Crc = CrcOf(Piece->GetStaticMesh(), FCrc::TypeCrc32(Piece->ShouldComponentAddToScene(), Crc));
         }
         Crc = FCrc::TypeCrc32(VectorOf(Leaves, TEXT("LeafPhase")), Crc);
         return FCrc::TypeCrc32(VectorOf(Leaves, TEXT("SeasonLeafParams")), Crc);

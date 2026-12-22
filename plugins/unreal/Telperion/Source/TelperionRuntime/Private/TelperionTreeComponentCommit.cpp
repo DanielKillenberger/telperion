@@ -283,11 +283,9 @@ void UTelperionTreeComponent::ApplyShadowPieceVisibility()
     for (int32 i = 0; i < ShadowPieces.Num(); ++i)
     {
         const bool bShow = bLeaves && ShadowPieceHidesAt.IsValidIndex(i) && ShadowPieceHidesAt[i] > LeafPhase[0];
-        // IsVisible is false for a piece only rays may see, hidden or not.
-        if (ShadowPieces[i]->GetVisibleFlag() != bShow)
-        {
-            ShadowPieces[i]->SetVisibility(bShow, false);
-        }
+        // A piece is never drawn: these two hold it in the scene, whatever its visible flag says.
+        ShadowPieces[i]->SetCastHiddenShadow(bShow);
+        ShadowPieces[i]->SetAffectIndirectLightingWhileHidden(bShow);
     }
 }
 

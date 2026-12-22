@@ -183,7 +183,8 @@ namespace
         return Mesh.IsValid() && telperion_mesh_foliage(Mesh.Get(), &View) == TELPERION_OK ? int32(View.leaf_count) : -1;
     }
 
-    /** The share of the crown's ray-traced shadow that is showing; -1 without ray tracing. */
+    /** The share of the crown's ray-traced shadow the scene still holds; -1 without ray tracing. A hidden piece
+        stays in it while it casts a hidden shadow, so the engine is asked and not the visible flag. */
     double ShadowShare(const UTelperionTreeComponent& Tree)
     {
         double Showing = 0.0, All = 0.0;
@@ -191,7 +192,7 @@ namespace
         {
             const double Triangles = Piece->GetStaticMesh()->GetNumTriangles(0);
             All += Triangles;
-            Showing += Piece->GetVisibleFlag() ? Triangles : 0.0;
+            Showing += Piece->ShouldComponentAddToScene() ? Triangles : 0.0;
         }
         return All > 0.0 ? Showing / All : -1.0;
     }
