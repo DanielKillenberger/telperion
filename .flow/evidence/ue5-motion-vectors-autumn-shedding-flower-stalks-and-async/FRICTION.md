@@ -27,3 +27,24 @@
 - **Hindered by:** the other builder's `scripts/gate.py --full` runs inside `flock /tmp/telperion-gpu.lock`, so every Unreal run on the machine waits for the whole gate, most of which never touches the GPU. My queued run hit its own background time limit before the lock came free and had to be started again.
 - **Cost:** 27 minutes of waiting so far, from 12:14.
 - **Would have removed it:** `gate.py` taking the GPU lock itself, only around the render suites.
+
+## 22 Dec 2026: three hours spent on one or two frames per second
+
+- **Doing:** finding out why the hinge and the two walks run about 1 to 2 fps slower than master, to meet R8's "no loss in any other beat".
+- **Slowed by:** the unchanged build alone moves between about 27 and 34 ms a frame from run to run, a spread larger than the effect. No time limit was set beforehand. A message from the host that would have ended the hunt stayed queued, because the session was in one long turn.
+- **Cost:** about three hours and dozens of UE runs, without an isolated cause. The host then changed R8.
+- **Would have removed it:** a criterion that names the smallest loss worth finding, measured against the spread first, and a time limit on the search.
+
+## 22 Dec 2026: a check that read the switch instead of the scene
+
+- **Doing:** the stills of a bare maple with its shadow in frame.
+- **Slowed by:** the tree check said the shadow thins with the crown, but the picture showed a full summer shadow. The check read `GetVisibleFlag()`, the switch the plugin sets. Unreal keeps a hidden primitive in the scene while `bCastHiddenShadow` or `bAffectIndirectLightingWhileHidden` is on, whatever that switch says.
+- **Cost:** about 40 minutes and eight UE runs, first spent on suspecting stale virtual shadow pages.
+- **Would have removed it:** a check that asks the engine what it draws (`ShouldComponentAddToScene()`), which it does now, and a look at the bare tree's shadow when the pieces were built.
+
+## 22 Dec 2026: benchmark projects with old native libraries
+
+- **Doing:** taking over the two staging projects for the stills and the benchmark.
+- **Slowed by:** neither project held the library its name promised. The branch's held one from before #314, master's held one that was not master's build. Nothing in a run's output names the library.
+- **Cost:** about 25 minutes for two release builds and the checks, and every earlier timing is unusable for the final table.
+- **Would have removed it:** the benchmark printing the library's hash and the commit it was built from.
